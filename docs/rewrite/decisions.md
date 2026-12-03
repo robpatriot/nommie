@@ -399,6 +399,8 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
 
 **What v2 did:** errors were raised two ways, so the same code came back with different statuses depending on where it was raised. Data was tunnelled through strings: a version conflict was formatted into an English sentence and parsed back. Of 61 codes about 15 were never used and several overlapped. Streams used a second error type with no trace id, and malformed requests, unknown routes and rate-limit rejections bypassed the system altogether. In the browser, 54 translated error messages existed in all five locales but were used in one place; everywhere else the user saw the server's English text. The trace id sat behind a link in a toast that vanished after three seconds, and session expiry was handled in four separate places.
 
+**Prune when the codes are defined.** Four codes in this list no longer fit later decisions: `INVALID_ID_TOKEN` (the browser never holds a token, D-10), `SEAT_TAKEN` (players do not choose seats, D-23), `NOT_A_MEMBER` (any signed-in user may view any game, D-25) and `AI_PROFILE_NOT_FOUND` (AI configuration is a personality and a difficulty, D-01). Remove each, or keep it only if a real case for it remains.
+
 **Trade-offs:** adding an error means editing the protobuf file and five translation files; parameters need care so messages read naturally in every language; server logs remain in English.
 
 ### D-21 — Rate limiting, trace ids and shutdown
