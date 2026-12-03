@@ -906,7 +906,8 @@ Keep everything in one repository.
 
 ### D-44 — Task runner, toolchains and environment
 
-- **Task runner:** use `just`, with short named commands such as `just test`, `just dev` and `just generate`. CI calls the same commands, so local and CI runs cannot drift apart.
+- **Task runner:** use `just` as a lightweight menu of short named commands such as `just dev` and `just generate`. A task with real logic is a script, and `just` only calls it. CI calls the same commands and scripts, so local and CI runs cannot drift apart.
+- **Tests:** `scripts/test` is the one entry point for running tests, used by people, agents and CI. `just test` only forwards to it. Revisit if this split works badly.
 - **Development processes:** `just dev` starts everything in the foreground under one process manager: Postgres, the backends (D-09), the frontend dev server and Caddy. Postgres runs in Docker; the backends and the frontend dev server run directly on the host. How Caddy runs in development is settled when the skeleton is built.
 - **Toolchain versions:** pin them in the repository. Go pins itself in `go.mod`; pin the code generators there too with Go's `tool` directive. Pin Node with a version file.
 - **Environment:** load it automatically from a git-ignored `.env` file in development. Commit an example file. Use one env file per environment.
@@ -940,8 +941,10 @@ Set up CI before any feature code. v2 had none; its only gate was a local hook t
 
 **Working rules**
 
-- Protect the main branch.
+- Protect the main branch. Protection requires the checks to pass and blocks direct pushes. It requires no reviewer, because the repository has one maintainer; the maintainer's approval of the change summary is the human check.
 - Land every change through a pull request, including changes written by agents.
+- The agent opens the pull request, watches the checks with the GitHub command-line tool, and merges by squash once they pass.
+- These rules start when CI exists. Until then, changes merge directly.
 
 **Why:** nothing reaches the main branch without passing the checks, and each change has a reviewable record. The cost is one extra step when working alone.
 
