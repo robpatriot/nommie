@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Single entry point for all tests. Knowledge of how tests are run lives here
+# and nowhere else.
+set -u
+
+usage() {
+  cat <<'EOF'
+Usage: scripts/test [AREA] [TIER...] [-- RUNNER_ARGS]
+
+AREA    all (default) | backend | frontend
+TIER    --unit (default) | --integration | --e2e | --all-tiers
+--      pass remaining arguments to the runner (needs one area and one tier)
+-h, --help
+
+Output: one line on success; failing tests and their errors on failure.
+Exit:   0 pass, 1 fail, 2 usage error, 3 scope not wired yet
+EOF
+}
+
+area=all
+tiers=()
+runner_args=()
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    all | backend | frontend) area=$1 ;;
+    --unit) tiers+=(unit) ;;
+    --integration) tiers+=(integration) ;;
+    --e2e) tiers+=(e2e) ;;
+    --all-tiers) tiers=(unit integration e2e) ;;
+    -h | --help) usage; exit 0 ;;
+    --) shift; runner_args=("$@"); break ;;
+    *) echo "unknown argument: $1 (see --help)" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+[ ${#tiers[@]} -eq 0 ] && tiers=(unit)
+if [ "$area" = all ]; then areas=(backend frontend); else areas=("$area"); fi
+
+if [ ${#runner_args[@]} -gt 0 ] && { [ ${#areas[@]} -ne 1 ] || [ ${#tiers[@]} -ne 1 ]; }; then
+  echo "runner arguments need one area and one tier (see --help)" >&2
+  exit 2
+fi
+
+# run AREA TIER [RUNNER_ARGS...]
+# Runs one scope. Prints nothing on pass; prints only the failing tests and
+# their errors on failure. Returns 0 pass, 1 fail, 3 not wired.
+run() {
+  # SLOT (later stage): wire each area/tier to its real runner.
+  return 3
+}
+
+passed=0
+failed=()
+unwired=()
+for a in "${areas[@]}"; do
+  for t in "${tiers[@]}"; do
+    run "$a" "$t" "${runner_args[@]}"
+    case $? in
+      0) passed=$((passed + 1)) ;;
+      3) unwired+=("$a/$t") ;;
+      *) failed+=("$a/$t") ;;
+    esac
+  done
+done
+
+if [ ${#failed[@]} -gt 0 ]; then
+  echo "FAIL: ${failed[*]}"
+  exit 1
+fi
+if [ ${#unwired[@]} -gt 0 ]; then
+  echo "not wired yet: ${unwired[*]}"
+  exit 3
+fi
+echo "ok: $passed scope(s) passed"
