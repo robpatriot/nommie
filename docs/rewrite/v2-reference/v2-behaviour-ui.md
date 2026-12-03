@@ -806,9 +806,7 @@ Guide page (`FE/app/guide/page.tsx`), structure only: max-width 896px column; ti
 
 ---
 
-## 14. Accidental or inconsistent behaviour, and assets worth porting
-
-### 14.1 Behaviours that look accidental or inconsistent
+## 14. Accidental or inconsistent behaviour
 
 Layout and hand:
 
@@ -832,7 +830,7 @@ Seats and table:
 
 Trick area and pause:
 
-15. **No winner indication and no play animation** (5.5). May be deliberate minimalism; flagged because the brief asks about both.
+15. **No winner indication and no play animation** (5.5). May be deliberate minimalism.
 16. **Final trick of a round is never paused**; instead it is shown throughout the next bidding phase, but not in trump selection (5.6, 5.7). The code comment says "Bidding or TrumpSelect", yet the caller passes an explicit `false` in TrumpSelect, which defeats the fallback (`GC/game-room-view.tsx:436-439`, `GR/TrickArea.tsx:204-206`).
 17. **Seat cards show last round's bids for the whole of bidding** from round 2 onward, so live bids are visible only in the bidding panel (2.2).
 18. **Spectators are treated as seat 0 for pause logic** (`GC/game-room-view.tsx:496`): when seat 0 leads the next trick and plays, a spectator's pause is cut short; and tricks that complete during a running pause (possible with fast AI play) get no pause of their own.
@@ -865,24 +863,3 @@ Status and feedback:
 39. **Card faces and suit colours bypass the theme tokens**, contrary to the theme document's own rule; `oldtime-trick-bg` class is always present on the trick area.
 40. **Docs/code mismatch on storage keys** (`theme_name` vs `nommie.theme_name`) and a stray leading character in the theme doc's title.
 41. **Gameplay settings are read only at page load** (section 13).
-
-### 14.2 Assets worth porting as code
-
-| File | What it is | Dependencies / notes |
-|---|---|---|
-| `GR/layout-engine.ts` (427 lines) | Pure row-and-order decision tree for the hand (3.2). | Only `CARD_DIMENSIONS.md.width` (80) and the `Card` string type. Its `MAX_OVERLAP`/`fitsInOneRow` must stay in step with the geometry constants. Port with `FE/test/components/layout-engine.test.ts` (plain Vitest, no DOM). |
-| `GR/PlayerHand.tsx:33-185` | Geometry: `overlapForRow`, row geometry, `computeLayoutPositions` and constants (3.1, 3.3). | Pure functions embedded in a component file; extract. Decide on item 1 above when porting. |
-| `GR/utils.ts` | `getOrientation`, `shortenNameForDisplay`, `buildSeatSummaries`, `ORIENTATION_ORDER_MOBILE`, `calculateCardScale`, small phase accessors. | Types from `FE/lib/game-room/types.ts`; `CARD_DIMENSIONS`. Pure. |
-| `GR/phase-helpers.ts`, `FE/lib/game-room/state/phase-guards.ts` | Phase type guards, `getLastTrick`, `getHistoricalStats`, phase → message key. | Types only. Merge the duplicates. |
-| `FE/lib/game-room/types.ts` | Snapshot and history types. | None. Must match the new API contract. |
-| `FE/lib/game-room/game-stats.ts` | Game-over statistics. | Types only. No tests exist; see item 30. |
-| `GR/TrickArea.tsx:22-207` and `:453-514` | Trick-area dimension constants, height formula, play-order position table, seeded jitter. | Pure once lifted out; `CARD_DIMENSIONS`. |
-| `GR/PlayingCard.tsx` | CSS-only card. | Tailwind utility classes; translation calls for rank letters and suit names; `cn` (clsx + tailwind-merge). |
-| `FE/app/globals.css` | Tokens for three themes × two schemes, felt background, `card-wrapper`, `shadow-elevated`, base focus/border rules, degraded overlay. | Tailwind v4 `@theme`. Oldtime needs `public/images/left.webp`, `right.webp` and three extra fonts. Font variables are currently injected by the Next font loader and need replacing. |
-| `FE/components/theme-provider.tsx` + boot script in `FE/app/layout.tsx:59-107` | Theme/scheme state, DOM application, storage and cross-tab sync, OS-change tracking. | Calls a server action to persist; replace with an API call. Boot script is framework-free. |
-| `FE/hooks/useMediaQuery.ts` | `matchMedia` hook via `useSyncExternalStore`. | React only. |
-| `FE/utils/player-names.ts`, `FE/utils/number-formatting.ts`, `FE/utils/version-formatting.ts` | Name fallback ("Seat N") and "You" substitution; `Intl` number formatting; version trimming. | None. |
-| `FE/i18n/locale.ts` | Supported locales and resolution order. | None (the `Accept-Language` part is server-side). |
-| `FE/messages/*/game.json`, `settings.json`, `toasts.json` | All wording, in five locales. | ICU message syntax (plurals) as used by next-intl. |
-| `FE/components/ui/Button.tsx`, `ui/Card.tsx`, `StatCard.tsx`, `PageContainer.tsx`, `PageHero.tsx` | Small presentational primitives carrying the visual language (radii, borders, kickers). | `cn`, Tailwind. |
-| `FE/test/components/*.test.tsx` (trick-area, player-hand, bidding-panel, score-sidebar, game-room-view) | Statements of intended behaviour: validation messages, pause labels, previous-round seat stats, legal-card gating, immediate play. | Testing Library + Vitest; mocks for next-intl and `useMediaQuery` would need adapting. |

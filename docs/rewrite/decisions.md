@@ -1,23 +1,25 @@
-# Nommie rewrite — decisions (canonical)
+# Nommie rewrite — decisions
 
-**Status:** the canonical record of what has been decided for the rewrite. Last updated 2026-12-03.
+The design decisions for rewriting Nommie in Go, grouped by area. Each decision states what to do and why.
 
-Read this document first and keep it up to date. Each decision states what to do and why.
+- **This document is the authority on what to build.** Keep it true: a change that contradicts a decision updates the decision in the same change.
+- `open-items.md` lists what is still undecided.
+- `v2-reference/` describes the Rust version, `nommie-v2`, kept in a separate repository checked out beside this one. It is background, not instruction; where it differs from a decision, the decision wins.
+- Delete this document and `v2-reference/` once the rewrite has fully superseded v2.
 
-`v2-audit.md` is the audit of nommie-v2 and the source of the `F-nn` findings and `R-nn` recommendations referred to here. Its recommendations are proposals only. Where a decision here conflicts with one, **this document wins**; the affected `R-nn` items are named under each decision.
+**Contents**
 
-Everything not yet decided is in `open-items.md`.
-
-**Reference documents** (descriptions of nommie-v2, extracted by reading its code and history; none of them is a decision):
-
-| Document | Contents |
-|---|---|
-| `v2-audit.md` | Audit of v2's architecture: findings and recommendations |
-| `v2-behaviour-lobby.md` | The lobby and seat lifecycle rules as implemented, with unintended behaviours and open product questions |
-| `v2-behaviour-ui.md` | The game room interface: layout rules, breakpoints, the hand layout algorithm and constants, timings, themes, and which files to port as code |
-| `v2-behaviour-ai.md` | What each AI player does, with formulae and constants; the memory model; simulator gaps; candidate personality sets |
-| `v2-test-scenarios.md` | Every behaviour v2's tests assert, as a checklist organised for the new architecture, plus the gaps |
-| `v2-history-lessons.md` | Lessons from v2's git history: bugs fixed, approaches abandoned, and hazards for the rewrite |
+- **Scope:** D-01 to D-02
+- **Architecture:** D-03 to D-09
+- **Accounts and sign-in:** D-10 to D-11
+- **Game engine:** D-12 to D-14
+- **Storage and transactions:** D-15 to D-17
+- **API and connections:** D-18 to D-21
+- **Lobby and game lifecycle:** D-22 to D-29
+- **AI players:** D-30 to D-32
+- **Frontend:** D-33 to D-37
+- **Testing:** D-38 to D-42
+- **Process and operations:** D-43 to D-51
 
 ---
 
@@ -36,15 +38,68 @@ Everything not yet decided is in `open-items.md`.
 
 ---
 
-## D-01 — Backend language: Go
+## Scope
+
+### D-01 — Feature scope for the first version
+
+**Keep as in v2**
+
+- Lobby: create a game with a name, list joinable games, list the user's own games; join, leave, rejoin; ready-up, after which the host starts the game (D-22); the host can delete a game.
+- Spectating. Any signed-in user may watch any game, since all games are public (D-02).
+- The host adds and removes AI seats. A human who leaves mid-game is replaced by an AI and may rejoin.
+- The full 26-round game with the current rules; score table and round history; last-trick display.
+- Settings: theme, colour scheme, language, card-play confirmation, trick display pause.
+- Five languages. The guide page.
+- Admin page: search users, grant and revoke admin, audit log.
+- Rate limiting and redaction of personal data from logs, with simpler implementations.
+- The AI simulator, as a developer tool for choosing and tuning the AI players.
+
+**Reduce**
+
+- **AI players: three distinct personalities**, down from five. Make the difference between them obvious to players. Improve them further later, using the simulator.
+- **AI difficulty: three fixed levels per AI seat** — strong, medium and weak — chosen independently of personality. Strong is the default and gives the AI perfect memory of the cards played; medium and weak degrade its memory. A host who changes nothing gets the personality at its best.
+- **AI configuration:** drop the free-form per-game configuration overrides and the 0–100 memory level. Personality and difficulty are the only choices.
+- **Backend-status banner:** replace the healthy / suspect / degraded machinery with a simple "reconnecting…" indicator driven by the stream.
+
+**Add**
+
+- **Admins may delete any game** (D-24).
+- **Close games that have only AI players.** When the last human explicitly leaves a game, end it. Closing the browser is not leaving. Full all-AI games remain possible in the engine and simulator, which have no server or database; server-level tests use a scripted player in a human seat.
+
+**Play patterns to support**
+
+Games are often played in one sitting of 30–60 minutes, and sometimes paused and resumed later. Support both: a game in progress with human players never expires because of inactivity.
+
+**Defer**
+
+- Stats and leaderboards (the bids and plays tables retain the data).
+- "It's your turn" notifications by email or push.
+- Installing to a phone home screen.
+- Private games (D-02).
+
+**Not planned:** in-game chat, sound.
+
+**Lobby clean-up:** a lobby is deleted when its last human leaves (D-24). Otherwise, do not remove idle lobby games automatically. The host or an admin deletes them by hand. Add automatic removal later only if it proves necessary.
+
+**Still open:** which three AI personalities, and how each is described to players (`open-items.md`). The memory settings behind the medium and weak levels are set by measurement (D-31).
+
+### D-02 — Private games: out of scope for now
+
+Leave private games out of the first version. They may be added in a later update. All games are visible to every signed-in user, as in v2.
+
+Who may view a game is decided in D-25; revisit it when private games are added.
+
+---
+
+## Architecture
+
+### D-03 — Backend language: Go
 
 Write the entire backend in Go, including the game engine, AI players and simulator.
 
 **Consequence:** Go has no sum types, so making illegal states unrepresentable is harder than in Rust. Compensate with a small engine package with unexported fields, sealed interfaces for phases and actions, an exhaustiveness lint, and property tests.
 
-**Affects the audit:** R-14 (axum) is void; R-02, R-03 and R-24 need rewording for Go; the Rust-specific parts of R-08, R-25 and R-38 no longer apply.
-
-## D-02 — Go stack
+### D-04 — Go stack
 
 - HTTP: use the standard library `net/http`. No web framework.
 - Logging: use the standard library `log/slog`. Attach a request id to every line and return it to the user on errors.
@@ -52,36 +107,21 @@ Write the entire backend in Go, including the game engine, AI players and simula
 - Lint: use `golangci-lint`, including an exhaustiveness check.
 - Google sign-in: use the standard `oauth2` and `go-oidc` packages.
 
-## D-03 — No Next.js; a static single-page app
+### D-05 — No Next.js; a static single-page app
 
 - Build the frontend with React, TypeScript and Vite, rewritten from scratch.
 - Serve it as static files. The page loads as an empty shell and fetches its data from the backend. Run no Node server in production.
 - Have the browser call the backend directly for everything.
-- Treat the v2 frontend as a reference, not a source. Carry over data only: the translation files and the theme's colour values. Reimplement everything else (D-36).
-- Use `use-intl` for internationalisation (the framework-free core of next-intl, with the same message format), so the five locales' message files carry over.
+- Treat the v2 frontend as a reference, not a source. **Carry nothing over from it**, including the translation files and the theme's colour values: the wording will change with the new interface, and the colours may be adjusted. Reimplement everything (D-33).
+- Use `use-intl` for internationalisation. Write the message files for the five locales afresh.
 
-**Affects the audit:** this is R-28, agreed.
-
-## D-04 — Authentication: the backend runs Google sign-in; cookie session
-
-- Run the whole Google sign-in in the Go backend (authorization-code flow with PKCE): redirect to Google, handle the callback, verify identity, apply the sign-up rules (D-16), create a session row in Postgres, set an httpOnly session cookie.
-- Never expose a token to browser code. Every call and stream carries the cookie.
-- Make sessions opaque and store them in Postgres, with an absolute expiry as well as a sliding one, and make them revocable.
-- Protect against cross-site requests with a SameSite cookie plus an origin check.
-- In local development, proxy `/api` from the Vite dev server to Go so the cookie works.
-- When a deep link is opened while signed out, return the user to it after sign-in, and validate the return address.
-
-**Why:** it is the recommended pattern for browser apps with their own backend, and it removes v2's two drifting sessions and the sign-out that did not end the backend session.
-
-**Affects the audit:** covers R-17 and R-19.
-
-## D-05 — Caddy as the single front door
+### D-06 — Caddy as the single front door
 
 Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api` to Go. Do **not** serve static files from Go. The choice of proxy may be revisited if a reason appears.
 
 Check during setup whether v2's custom Caddy image with the Cloudflare DNS plugin is still needed, or whether the stock image can obtain certificates directly.
 
-## D-06 — Protobuf with Connect
+### D-07 — Protobuf with Connect
 
 - Define the client–backend API in protobuf.
 - Use Connect as the RPC layer (`connect-go` on the server, `connect-es` in the browser), not gRPC-Web. Use the Buf tooling for linting, generation and breaking-change checks.
@@ -92,9 +132,7 @@ Check during setup whether v2's custom Caddy image with the Cloudflare DNS plugi
 
 **Condition:** run an early spike to prove long-lived server streams from the browser through Caddy: stream, heartbeat, forced network drop, resume, and no proxy buffering.
 
-**Affects the audit:** replaces R-24 (type generation) and settles R-23.
-
-## D-07 — Server push by streaming RPC; no WebSockets
+### D-08 — Server push by streaming RPC; no WebSockets
 
 - Make actions (bid, pick trump, play, ready, and so on) ordinary unary calls.
 - Deliver updates on two server-streaming calls per tab:
@@ -104,92 +142,7 @@ Check during setup whether v2's custom Caddy image with the Cloudflare DNS plugi
 - Require HTTP/2 between browser and Caddy (the default). A user forced down to HTTP/1.1 still gets a working app, limited to about six connections per site.
 - **Fallback if the spike fails:** carry the same protobuf messages over a WebSocket. Only the transport layer changes.
 
-## D-08 — Connection liveness and resync rules
-
-Apply these rules whatever the transport. They come from the investigation of v2's stale-state bug (see "Investigation results").
-
-1. **The client owns liveness.** The server sends heartbeats; if the client hears nothing for a set time, it tears the stream down and reconnects, whatever the browser reports.
-2. **No terminal state.** Retry forever with capped backoff and jitter. Focus and online events only speed it up.
-3. **Subscription belongs to the connection**, not to UI state. Reconnecting is calling `WatchGame` again with the last version seen.
-4. **The server's snapshot always wins** over optimistic local state. Track pending moves separately from server state.
-5. **The heartbeat carries the current version**, so a client that missed an update notices within one interval.
-6. **Register the subscriber before building the snapshot**, so a commit in between is not missed.
-7. **The server never sends an older version on a stream.** It tracks the last version sent on each stream. The client keeps its own check as well.
-
-## D-09 — Storage model: normalised tables, facts only
-
-Store games in normalised tables. A snapshot-per-game design was considered and rejected.
-
-**Why:** it is the mainstream approach; games are easy to inspect in SQL; the database can enforce constraints; data changes are ordinary migrations. v2's high query count came from its implementation, not from normalisation.
-
-**Rules:**
-
-1. **Store facts, plus derived data only once it is final and only as written from the engine's result** in the same transaction as the facts.
-   - Facts: seating, each bid, each trump choice, each card played, in order.
-   - Allowed derived data: round scores written when a round ends; index-style columns for the waiting-games list (D-13); similar final values if they prove painful to compute (a completed trick's winner, a finished game's result).
-   - Forbidden: SQL or service code computing a rule for itself; storing values that are not final yet (v2 stored a placeholder winner of 255); treating a stored derived value as the authority. Stored derived values must be recomputable from the facts, and a test must check they match.
-2. **One loader.** A single function turns rows into engine state; everything goes through it.
-3. **No rules in SQL.** Queries fetch rows by key and order; they never decide who won.
-
-**Shape:** roughly `games`, `game_seats`, `rounds` (dealer, trump), `bids`, `plays`, `round_scores`, plus users, sessions, settings and admin audit. Hands need no table: dealing is deterministic from the game seed, so a hand is the dealt cards minus the cards played. The `bids` and `plays` tables double as the action log.
-
-**Per move:** about four keyed queries to load (constant, regardless of progress through the round), the engine applies the move, then one insert and a version bump.
-
-**Affects the audit:** replaces R-05. R-07 (constraints, real nullability, canonical card encoding) applies in full.
-
-## D-10 — Database tooling: pgx + sqlc + goose
-
-- Use `pgx` as driver and pool, `sqlc` to generate typed Go from hand-written SQL, and `goose` for numbered SQL migrations.
-- Use Postgres-specific features and hand-written SQL freely.
-- Open transactions in one layer only. Everything below takes the transaction as a parameter, so nothing nests.
-- Reconsider an ORM later only if it would add value (ent would be the candidate).
-
-**One schema file until go-live**
-
-- Build the migration infrastructure from the start: the migration runner, its task-runner command, the CI step and the deploy step (D-42). All of it runs for real.
-- **Before go-live, keep the whole schema in a single migration file** (`0001_initial.sql`). Edit that file directly when the schema changes. Never add a second file.
-- `sqlc` reads the same file, so the schema is defined in exactly one place.
-- To apply a schema change, drop the database and recreate it from the file. No data matters before go-live.
-- **An edited file does not update a database that has already applied it.** `goose` records that migration 1 has run and will not run it again. Any environment deployed before go-live must have its database wiped when the schema changes.
-- **At go-live, freeze the file.** From then on migrations are append-only: every change is a new numbered file, and the edit-in-place rule no longer applies.
-
-**Why:** before go-live a chain of migrations records only the history of design changes, which nobody needs. A single file keeps the schema readable in one place while still exercising the migration path that production will depend on.
-
-**Affects the audit:** settles R-06 and R-08.
-
-## D-11 — Test isolation: hybrid, chosen explicitly per test
-
-- Engine and AI tests touch no database.
-- Run each query-level test in a transaction that is rolled back.
-- Give each test whose code under test must really commit its own database, cloned from a migrated template. This covers one AI move per transaction, racing connections, anything that pushes on a stream, and sign-in flows.
-- Choose explicitly per test. The question is "does the code under test commit?"
-- Keep test plumbing out of production code paths.
-
-**Affects the audit:** settles R-27.
-
-## D-12 — Time and network-fault testing
-
-- **Go side:** use `testing/synctest` with in-memory connections, so tests can stall or drop the transport and advance a fake clock with no sleeps.
-- **Browser side:** write the connection logic as a plain class that takes its clock and transport as arguments. Tests pass fakes that can drop, delay or go silent. Do not patch global timers.
-- **Add a small number of real-browser tests** (Playwright, with the network switched off and on) as a final check.
-- A single simulated clock spanning the Go server and a real browser is not practical. Test each side deterministically against the same scenario list.
-- Start the scenario list from the v2 failures: dead-but-open connection, long outage, reconnect while it is the user's turn, move made while offline, update missed during reconnect.
-
-## D-13 — Waiting-games list pushed by the server
-
-Replace v2's "next waiting game" cache with a list the server pushes.
-
-- Record, per game and per seat, whether the game is waiting on that user and since when. Write it from the engine's result in the same transaction as every move, leave, rejoin, ready change, end and delete.
-- Return a user's waiting games with one indexed query, ordered: games with another human first, then longest-waiting, then id.
-- Send the user's whole list on the `WatchUser` stream when it opens and whenever it changes. Carry a version or hash of the list in the heartbeat so a missed update is corrected.
-- Hold just that list on the client, replaced wholesale on each message.
-- **Behaviour:**
-  - The "Next Game" button goes to the first entry that is not the game on screen.
-  - The button shows a **count** of waiting games, not counting the game on screen. There is no cap.
-  - A game counts as waiting on a user when it is their turn to bid, pick trump or play, **and also when the game is in the lobby waiting for them to mark ready**.
-- **Design note:** a lobby can be waiting on several users at once, so the waiting marker must be per seat (for example a `waiting_since` on `game_seats`), not a single user column on `games`.
-
-## D-14 — Designed for horizontal scaling from the start
+### D-09 — Designed for horizontal scaling from the start
 
 Follow the rules that are expensive to retrofit from day one. Add extra components only when needed.
 
@@ -213,15 +166,24 @@ Follow the rules that are expensive to retrofit from day one. Add extra componen
 - Run **two backend instances** behind Caddy in end-to-end tests and in local development, with a player on each.
 - Deploy by rolling restart, so games are not interrupted.
 
-**Affects the audit:** R-15 stands (no Redis at the start), for different reasons; R-16 is **withdrawn** (it advised against designing for horizontal scaling and proposed holding live games in memory).
+**Rejected alternative:** holding live games in memory in a single backend process. It is simpler, but it rules out a second instance and makes every restart interrupt play.
 
-## D-15 — Private games: out of scope for now
+---
 
-Leave private games out of the first version. They may be added in a later update. All games are visible to every signed-in user, as in v2.
+## Accounts and sign-in
 
-Still to settle as part of the shared access check (audit R-18): who may view a game they are not seated in.
+### D-10 — Authentication: the backend runs Google sign-in; cookie session
 
-## D-16 — Sign-up allowlist and bootstrap admin, by environment variable
+- Run the whole Google sign-in in the Go backend (authorization-code flow with PKCE): redirect to Google, handle the callback, verify identity, apply the sign-up rules (D-11), create a session row in Postgres, set an httpOnly session cookie.
+- Never expose a token to browser code. Every call and stream carries the cookie.
+- Make sessions opaque and store them in Postgres, with an absolute expiry as well as a sliding one, and make them revocable.
+- Protect against cross-site requests with a SameSite cookie plus an origin check.
+- In local development, proxy `/api` from the Vite dev server to Go so the cookie works.
+- When a deep link is opened while signed out, return the user to it after sign-in, and validate the return address.
+
+**Why:** it is the recommended pattern for browser apps with their own backend, and it removes v2's two drifting sessions and the sign-out that did not end the backend session.
+
+### D-11 — Sign-up allowlist and bootstrap admin, by environment variable
 
 Control who may join and who is admin through configuration, never through values in the codebase.
 
@@ -249,54 +211,97 @@ Control who may join and who is admin through configuration, never through value
 
 **Deferred alternatives:** an allowlist managed on the admin page (no restart; not an approval queue), and single-use invite links (useful when a person's Google address is not known in advance).
 
-## D-17 — Feature scope for the first version
+---
 
-**Keep as in v2**
+## Game engine
 
-- Lobby: create a game with a name, list joinable games, list the user's own games; join, leave, rejoin; ready-up with automatic start; the host can delete a game.
-- Spectating. Any signed-in user may watch any game, since all games are public (D-15).
-- The host adds and removes AI seats. A human who leaves mid-game is replaced by an AI and may rejoin.
-- The full 26-round game with the current rules; score table and round history; last-trick display.
-- Settings: theme, colour scheme, language, card-play confirmation, trick display pause.
-- Five languages. The guide page.
-- Admin page: search users, grant and revoke admin, audit log. Nothing added.
-- Rate limiting and redaction of personal data from logs, with simpler implementations.
-- The AI simulator, as a developer tool for choosing and tuning the AI players.
+### D-12 — One pure engine package
 
-**Reduce**
+Put all game rules in one Go package with no database, network or concurrency dependencies.
 
-- **AI players: three distinct personalities**, down from five. Make the difference between them obvious to players. Improve them further later, using the simulator.
-- **AI difficulty: three fixed levels per AI seat** — strong, medium and weak — chosen independently of personality. Strong is the default and gives the AI perfect memory of the cards played; medium and weak degrade its memory. A host who changes nothing gets the personality at its best.
-- **AI configuration:** drop the free-form per-game configuration overrides and the 0–100 memory level. Personality and difficulty are the only choices.
-- **Backend-status banner:** replace the healthy / suspect / degraded machinery with a simple "reconnecting…" indicator driven by the stream.
+- Its core is one function that takes a state, a seat and an action, and returns the new state, a list of events, or an error.
+- Derive everything else from the same state with functions in the same package: who is to act, the legal actions for a seat, the view a seat is allowed to see, the scores.
+- **Include the lobby.** Joining, readiness, AI seats and starting are actions on the same state machine, so there is one set of rules from creation to finish.
+- The server, the AI players, the simulator, the snapshot builder and the waiting-games marker call the engine and nothing else. No other package implements a rule.
+- The state carries everything a rule needs, including each player's recent bids for the zero-bid limit and the results of completed rounds.
+- The engine never reads a clock and never generates randomness. The game seed is part of the state; the same inputs always produce the same result.
+- **Dealing is deterministic:** each round's shuffle is derived from the per-game seed.
+- **One card encoding:** a single compact form in the database (for example `QS`) and a defined protobuf type on the wire. Treat an unreadable card as an error; never read a bad hand as empty.
 
-**Add**
+**Why:** v2 implemented "whose turn", winning bidder, scoring and follow-suit in three to five places each, across domain code, services, repositories, SQL and the frontend, and this had already produced a wrong answer for who leads the first trick (`v2-reference/v2-audit.md`, F-01).
 
-- **Close games that have only AI players.** When the last human explicitly leaves a game, end it. Closing the browser is not leaving. Full all-AI games remain possible in the engine and simulator, which have no server or database; server-level tests use a scripted player in a human seat.
+**Holding the line:** a lint rule or dependency check prevents server packages from reimplementing rule helpers.
 
-**Play patterns to support**
+### D-13 — Engine state: one struct per phase
 
-Games are often played in one sitting of 30–60 minutes, and sometimes paused and resumed later. Support both: a game in progress with human players never expires because of inactivity.
+Model game phases as a sealed interface with one struct per phase: lobby, bidding, trump selection, playing, finished, abandoned. Each struct holds only what that phase has, so a playing state has a trump by construction and a bidding state has nowhere to put one.
 
-**Defer**
+- Use named types for seat and player id, so one cannot be passed as the other.
+- Use one card type and one phase type across the whole codebase.
+- **Abandoned is its own phase, not a kind of finished.** An abandoned game (D-24) has no final scores and no winner, and must never be read as a completed game.
+- Scoring and dealing are not phases. They happen inside the transition from a round's last trick to the next round's bidding.
+- Enforce with the linter that every switch over phases handles all of them.
+- Map rows to the correct phase struct in the loader and nowhere else (D-15).
 
-- Stats and leaderboards (the bids and plays tables retain the data).
-- "It's your turn" notifications by email or push.
-- Installing to a phone home screen.
-- Private games (D-15).
+**Why:** v2 used one struct with a phase flag and optional fields, guarded by six runtime checks, and its scoring function silently did nothing when it found an inconsistent state (F-02).
 
-**Not planned:** in-game chat, sound.
+**Limits:** Go's protection is weaker than a true sum type. Code inside the engine package can still build a nonsensical value within a phase. The property tests (D-40) cover what the types cannot.
 
-**Lobby clean-up:** do not remove idle lobby games automatically. The host or an admin deletes them by hand. Add automatic removal later only if it proves necessary.
+**Rejected alternative:** a single struct with a phase field and a validation method called after every change. Less code, but it depends on validation never being skipped.
 
-**Open details**
+### D-14 — Views, hidden information and legal actions
 
-- Which three AI personalities, and how each is described to players.
-- The memory settings behind the medium and weak levels.
+- **The engine's view-for-seat function is the only way to produce data sent to a browser or given to an AI player.** Nothing outside the engine builds a view from raw state. The view is a separate type from the state.
+- **Test it as a property:** for every generated state and every seat, the view contains no card from another seat's hand, and a spectator's view contains no hand at all.
+- **Each view includes the viewer's legal actions** when it is their turn: the allowed bids, or the playable cards, and for a forbidden bid the reason (dealer restriction or zero-bid limit). The interface displays these and contains no rule logic.
+- **Choose the first dealer at random** when the game starts, derived from the game seed.
 
-## D-18 — Transaction rules
+**Why:** v2 had no test anywhere asserting that hands stay hidden. Its frontend re-implemented the bid rules and the follow-suit rule in TypeScript. Seat 0 always dealt first, which fixed by seating order who deals seven times and who deals six.
 
-v2 has no nested transactions in production: only route handlers open them and services take the transaction as a parameter. Its awkwardness came entirely from making handlers run inside a test's transaction, which required a transaction smuggled in through the request, a process-wide commit-or-rollback switch, and two code paths in extractors and the WebSocket session. The hybrid test approach (D-11) removes the cause.
+---
+
+## Storage and transactions
+
+### D-15 — Storage model: normalised tables, facts only
+
+Store games in normalised tables. A snapshot-per-game design was considered and rejected.
+
+**Why:** it is the mainstream approach; games are easy to inspect in SQL; the database can enforce constraints; data changes are ordinary migrations. v2's high query count came from its implementation, not from normalisation.
+
+**Rules:**
+
+1. **Store facts, plus derived data only once it is final and only as written from the engine's result** in the same transaction as the facts.
+   - Facts: seating, each bid, each trump choice, each card played, in order.
+   - Allowed derived data: round scores written when a round ends; index-style columns for the waiting-games list (D-29); similar final values if they prove painful to compute (a completed trick's winner, a finished game's result).
+   - Forbidden: SQL or service code computing a rule for itself; storing values that are not final yet (v2 stored a placeholder winner of 255); treating a stored derived value as the authority. Stored derived values must be recomputable from the facts, and a test must check they match.
+2. **One loader.** A single function turns rows into engine state; everything goes through it.
+3. **No rules in SQL.** Queries fetch rows by key and order; they never decide who won.
+
+**Shape:** roughly `games`, `game_seats`, `rounds` (dealer, trump), `bids`, `plays`, `round_scores`, plus users, sessions, settings and admin audit. Hands need no table: dealing is deterministic from the game seed, so a hand is the dealt cards minus the cards played. The `bids` and `plays` tables double as the action log.
+
+**Constraints:** use database constraints and real nullability. Never store a sentinel value in place of "not known yet". Use the one card encoding (D-12).
+
+**Per move:** about four keyed queries to load (constant, regardless of progress through the round), the engine applies the move, then one insert and a version bump.
+
+### D-16 — Database tooling: pgx + sqlc + goose
+
+- Use `pgx` as driver and pool, `sqlc` to generate typed Go from hand-written SQL, and `goose` for numbered SQL migrations.
+- Use Postgres-specific features and hand-written SQL freely.
+- Open transactions in one layer only. Everything below takes the transaction as a parameter, so nothing nests.
+- Reconsider an ORM later only if it would add value (ent would be the candidate).
+
+**One schema file until go-live**
+
+- Build the migration infrastructure from the start: the migration runner, its task-runner command, the CI step and the deploy step (D-47). All of it runs for real.
+- **Before go-live, keep the whole schema in a single migration file** (`0001_initial.sql`). Edit that file directly when the schema changes. Never add a second file.
+- `sqlc` reads the same file, so the schema is defined in exactly one place.
+- To apply a schema change, drop the database and recreate it from the file. No data matters before go-live.
+- **An edited file does not update a database that has already applied it.** `goose` records that migration 1 has run and will not run it again. Any environment deployed before go-live must have its database wiped when the schema changes.
+- **At go-live, freeze the file.** From then on migrations are append-only: every change is a new numbered file, and the edit-in-place rule no longer applies.
+
+**Why:** before go-live a chain of migrations records only the history of design changes, which nobody needs. A single file keeps the schema readable in one place while still exercising the migration path that production will depend on.
+
+### D-17 — Transaction rules
 
 **Rules for a move**
 
@@ -304,36 +309,59 @@ v2 has no nested transactions in production: only route handlers open them and s
 2. **Lock the game row first** (`SELECT … FOR UPDATE`). Simultaneous moves on one game queue briefly; none fails part-way through its writes. Keep the version check as well: it catches a client acting on a stale view.
 3. **Check access inside the transaction.** The loader reads the seats, so the check is one function on the loaded game that returns the user's seat or role. The engine's apply function takes a seat, and that function is the only way to obtain one, so the check cannot be skipped.
 4. **Make retried moves safe.** Every action carries a client-generated id, stored with the bid or play. If the server receives an id it has already applied, it returns the original result, not a conflict. A client whose response was lost can retry without knowing whether the move landed.
-5. **Notify after commit, best-effort.** A failed notification never fails the response. The heartbeat's version (D-08) covers a lost notification.
+5. **Notify after commit, best-effort.** A failed notification never fails the response. The heartbeat's version (D-19) covers a lost notification.
 6. **Build each snapshot from one consistent read.** v2 built snapshots from two transactions, so the public and viewer parts could come from different versions.
 
 **Tests for access:** test the access function once (player, spectator, host, stranger); let each action's tests assume a valid player; and keep one table-driven test that calls every game action as a non-member and as a spectator and expects refusal. Adding an action adds one line to that table.
 
-**Affects the audit:** settles R-18's mechanism (the policy question of who may view a game remains under D-15).
+**Why:** v2 had no nested transactions in production: only route handlers opened them and services took the transaction as a parameter. Its awkwardness came entirely from making handlers run inside a test's transaction, which required a transaction smuggled in through the request, a process-wide commit-or-rollback switch, and two code paths in extractors and the WebSocket session. The hybrid test approach (D-38) removes the cause.
 
-## D-19 — AI turns: one move per transaction, triggered by events
+---
 
-Run each AI move as its own transaction, after the preceding move has committed. Do not run AI moves inside a human's request.
+## API and connections
 
-The database always records that it is an AI's turn. Three events act on that fact; there is **no periodic sweep**.
+### D-18 — API definitions: unset values, events, and health checks
 
-1. **A move commits.** The instance that committed the move plays the AI's move immediately. On a transient database error the same task retries with backoff.
-2. **A backend starts.** On startup, query once for games waiting on an AI and play them. This recovers every game stranded by a crash, reboot, deploy or rolling restart.
-3. **Someone opens the game.** When a `WatchGame` stream opens and an AI's turn is overdue, play it.
+**Unset values must not read as real values**
 
-Duplicate attempts by two instances are harmless: the row lock and version check let one through and the other drops its attempt.
+In protobuf an unset number reads as 0. Follow three rules in the API definitions:
 
-**Why no sweep:** a query every few seconds, forever, is out of proportion to a failure that occurs around restarts. The startup check is the same query, run once.
+1. **Number seats 1 to 4 on the wire**, so 0 can only mean "no seat". Translate to the engine's own numbering in one function at the boundary.
+2. **Make every enum's zero value "unspecified"**, never a real choice.
+3. **Mark a number field optional wherever "absent" differs from zero.** A bid of 0 is a real bid and must not be confused with "has not bid".
 
-**Known gap:** an instance is hard-killed and never replaced, and nobody opens the game. On a single host with automatic container restarts this does not arise. If instances are ever scaled down abruptly, add a graceful shutdown that finishes pending AI moves, or turn the startup check into a periodic sweep.
+Check the first two with a lint rule. Reject any request that contains an unspecified value.
 
-**Engine guard:** validate every AI output in the engine. On an error, an illegal move or a panic, log it and play a legal fallback move. An AI fault must never fail a request or stall a game.
+**Events alongside state**
 
-**Affects the audit:** settles R-09 and R-10.
+- Each update on the game stream carries the new state and the list of things that just happened: a bid made, a card played, a trick won and by whom, a round scored, the game finished. The engine produces this list (D-12).
+- **The state is always the truth; events are for presentation only.** A reconnecting client receives the current state and no old events. No client logic may depend on having seen an event.
 
-## D-20 — Error handling
+**Health checks**
 
-Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP error by one response builder, with a code and a trace id) surrounded by conflicting side channels, and its frontend discards most of it. See "Investigation results" for what was found.
+- Exit at startup if the database is unreachable or migrations are missing.
+- Provide one liveness endpoint that always answers and one readiness endpoint that runs a trivial query, as v2 does, without v2's readiness state machine behind them.
+- Let the container runtime restart a failed process.
+
+**Why:** v2 had bugs where a missing seat or id silently became 0, and seat 0 was a real seat. Its interface worked out what had happened by comparing successive states; the pause after a trick alone took 120 lines. Its readiness subsystem was about 525 lines of state machine plus middleware, mirrored in the frontend.
+
+### D-19 — Connection liveness and resync rules
+
+Apply these rules whatever the transport.
+
+1. **The client owns liveness.** The server sends heartbeats; if the client hears nothing for a set time, it tears the stream down and reconnects, whatever the browser reports.
+2. **No terminal state.** Retry forever with capped backoff and jitter. Focus and online events only speed it up.
+3. **Subscription belongs to the connection**, not to UI state. Reconnecting is calling `WatchGame` again with the last version seen.
+4. **The server's snapshot always wins** over optimistic local state. Track pending moves separately from server state.
+5. **The heartbeat carries the current version**, so a client that missed an update notices within one interval.
+6. **Register the subscriber before building the snapshot**, so a commit in between is not missed.
+7. **The server never sends an older version on a stream.** It tracks the last version sent on each stream. The client keeps its own check as well.
+
+**Why:** v2 clients went stale after a network outage and stayed that way. The client reconnected only when the browser reported the socket closed, which often never happens on a silent drop; it had no heartbeat of its own; it gave up for good after ten attempts; and nothing refetched state as a safety net. The server also registered a subscription after building the snapshot, so an update in between was lost. No v2 test covered a dead-but-open connection or a full disconnect, reconnect and resync.
+
+### D-20 — Error handling
+
+Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP error by one response builder, with a code and a trace id) surrounded by conflicting side channels, and its frontend discards most of it.
 
 1. **One error type on the server**, with three parts: a category, a specific code, and named parameters — for example `BID_NOT_ALLOWED {reason: dealer_sum, forbidden: 3}`. The engine and services return these. No call site chooses a transport status by hand.
 2. **Define codes once, in protobuf**, and generate the Go and TypeScript enums. Aim for about 35 codes: drop v2's dead and overlapping codes, and add specific codes for situations that had none (game full, already a member, not the host, each bid rule).
@@ -345,7 +373,7 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
    - Signed out → return the user to sign-in.
    - Version conflict → silently take the latest state; tell the user only if their move was rejected.
    - Rate limited or unavailable → wait as instructed and show one "reconnecting" indicator.
-   - Network failure → retry reads once; retry a move only with its original action id (D-18).
+   - Network failure → retry reads once; retry a move only with its original action id (D-17).
 8. **Never treat "unavailable" as "signed out".** Only an explicit unauthenticated error ends the session in the browser. Unavailable, timeout and network errors show the reconnecting indicator. In v2, outages used to sign users out.
 
 **Categories**, mapped to Connect's standard codes: invalid argument, unauthenticated, permission denied, not found, conflict, rule violation, rate limited, unavailable, timeout, internal.
@@ -360,293 +388,18 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
 - Generic: `VALIDATION_ERROR{field}`, `PAYLOAD_TOO_LARGE{max}`, `NOT_FOUND`, `RATE_LIMITED{retry_after}`, `SERVICE_UNAVAILABLE{retry_after}`, `TIMEOUT`, `INTERNAL`
 - Client-only: `NETWORK_ERROR`, `UNKNOWN`
 
+**What v2 did:** errors were raised two ways, so the same code came back with different statuses depending on where it was raised. Data was tunnelled through strings: a version conflict was formatted into an English sentence and parsed back. Of 61 codes about 15 were never used and several overlapped. Streams used a second error type with no trace id, and malformed requests, unknown routes and rate-limit rejections bypassed the system altogether. In the browser, 54 translated error messages existed in all five locales but were used in one place; everywhere else the user saw the server's English text. The trace id sat behind a link in a toast that vanished after three seconds, and session expiry was handled in four separate places.
+
 **Trade-offs:** adding an error means editing the protobuf file and five translation files; parameters need care so messages read naturally in every language; server logs remain in English.
 
-**Affects the audit:** settles R-25 and R-31.
-
-## D-21 — One pure engine package
-
-Put all game rules in one Go package with no database, network or concurrency dependencies.
-
-- Its core is one function that takes a state, a seat and an action, and returns the new state, a list of events, or an error.
-- Derive everything else from the same state with functions in the same package: who is to act, the legal actions for a seat, the view a seat is allowed to see, the scores.
-- **Include the lobby.** Joining, readiness, AI seats and starting are actions on the same state machine, so there is one set of rules from creation to finish.
-- The server, the AI players, the simulator, the snapshot builder and the waiting-games marker call the engine and nothing else. No other package implements a rule.
-- The state carries everything a rule needs, including each player's recent bids for the zero-bid limit and the results of completed rounds.
-- The engine never reads a clock and never generates randomness. The game seed is part of the state; the same inputs always produce the same result.
-- **Dealing is deterministic:** each round's shuffle is derived from the per-game seed.
-- **One card encoding:** a single compact form in the database (for example `QS`) and a defined protobuf type on the wire. Treat an unreadable card as an error; never read a bad hand as empty.
-
-**Why:** v2 implemented "whose turn", winning bidder, scoring and follow-suit in three to five places each, across domain code, services, repositories, SQL and the frontend, and this had already produced a wrong answer for who leads the first trick (audit F-01).
-
-**Holding the line:** a lint rule or dependency check prevents server packages from reimplementing rule helpers.
-
-**Affects the audit:** settles R-01 and R-04, and the card-encoding part of R-07.
-
-## D-22 — Engine state: one struct per phase
-
-Model game phases as a sealed interface with one struct per phase: lobby, bidding, trump selection, playing, finished. Each struct holds only what that phase has, so a playing state has a trump by construction and a bidding state has nowhere to put one.
-
-- Use named types for seat and player id, so one cannot be passed as the other.
-- Use one card type and one phase type across the whole codebase.
-- Scoring and dealing are not phases. They happen inside the transition from a round's last trick to the next round's bidding.
-- Enforce with the linter that every switch over phases handles all of them.
-- Map rows to the correct phase struct in the loader and nowhere else (D-09).
-
-**Why:** v2 used one struct with a phase flag and optional fields, guarded by six runtime checks, and its scoring function silently did nothing when it found an inconsistent state (audit F-02).
-
-**Limits:** Go's protection is weaker than a true sum type. Code inside the engine package can still build a nonsensical value within a phase. The property tests (see the testing decisions) cover what the types cannot.
-
-**Rejected alternative:** a single struct with a phase field and a validation method called after every change. Less code, but it depends on validation never being skipped.
-
-**Affects the audit:** settles R-02.
-
-## D-23 — The engine's specification and tests
-
-1. **The rules document is the specification.** Carry over v2's `docs/game-rules.md`. Any rule change starts there.
-2. **Port v2's single-step properties** (bids and tricks) as a starting point. Run thousands of cases each, not v2's default of 8. Drop the three that only test their own generators. Check follow-suit against the engine's own rule, not a copy in the test.
-3. **Add whole-game properties.** Generate random legal games from start to finish, by choosing at random from the engine's legal actions, and check for every game:
-   - it finishes after exactly 26 rounds with the correct hand sizes;
-   - in every round, tricks won add up to the hand size;
-   - final scores equal a recomputation written independently of the engine's scoring code;
-   - no accepted bid broke the dealer restriction or the zero-bid limit;
-   - every action offered as legal is accepted, and every action not offered is refused;
-   - replaying the recorded actions from the seed reproduces the same game exactly.
-4. **Add a few hand-written example games** that document what the rules mean, such as a dealer forced off a preferred bid and a game ending in a tie.
-
-**Why:** v2 had 18 properties, all about a single bid or trick, and none that played a whole game or tested the end of one. Its latent bug in who leads the first trick sat in a transition that no test covered. The replay property also proves the storage rule: if the facts always rebuild the same state, storing only facts is safe (D-09).
-
-**Affects the audit:** settles R-03. The audit's description of the property tests as a ready-made specification (K-02) overstated them.
-
-## D-24 — Views, hidden information and legal actions
-
-- **The engine's view-for-seat function is the only way to produce data sent to a browser or given to an AI player.** Nothing outside the engine builds a view from raw state. The view is a separate type from the state.
-- **Test it as a property:** for every generated state and every seat, the view contains no card from another seat's hand, and a spectator's view contains no hand at all.
-- **Each view includes the viewer's legal actions** when it is their turn: the allowed bids, or the playable cards, and for a forbidden bid the reason (dealer restriction or zero-bid limit). The interface displays these and contains no rule logic.
-- **Choose the first dealer at random** when the game starts, derived from the game seed.
-
-**Why:** v2 had no test anywhere asserting that hands stay hidden. Its frontend re-implemented the bid rules and the follow-suit rule in TypeScript. Seat 0 always dealt first, which fixed by seating order who deals seven times and who deals six.
-
-## D-25 — Lobby: starting a game
-
-- **The host starts the game by pressing Start.** The button is enabled once four seats are filled and every human player is marked ready. Nothing starts automatically.
-- **Keep the ready step.** AI players count as ready.
-- **Clear the other human players' ready flags whenever the table changes:** someone joins or leaves, or an AI is added, removed or changed.
-- **Announce every change to the table immediately**, including a player leaving mid-game. Every change goes through the one commit-then-notify path (D-18).
-- **Finished games are read-only.** There is no leave action on a finished game.
-
-**Why:** v2 started a game the instant four seats were filled and everyone was ready, and never cleared ready flags. A host adding an AI to the fourth seat started the game at once, and a game could begin with a line-up some ready players had never seen. A mid-game leave was not announced unless an AI then moved, and leaving a finished game turned the seat into an AI.
-
-## D-26 — Lobby: taking a seat
-
-- **A joining player takes the lowest free seat.** Players do not choose a seat in the first version.
-- **A human may take an AI's seat in a lobby.** When a lobby has no free seat but contains an AI, the join action is offered as taking the AI's seat: the lowest-seated AI is removed and the human sits there. This needs no approval from the host. It is a visible, deliberate action in the interface, not a hidden side effect.
-- Taking an AI's seat is a table change, so it clears ready flags (D-25). The host stays in control by not pressing Start, and may add the AI back by removing a seat.
-- **Opening a game's link shows the game, with the action that fits its state:**
-
-  | Game state | What the visitor sees |
-  |---|---|
-  | Lobby with a free or AI seat | The table, with a **Take a seat** button |
-  | Lobby, four humans seated | The table, read-only, marked as full |
-  | In progress or finished | The game, as a spectator |
-  | A game the visitor left | **Take your seat back** |
-
-- **Never seat someone automatically** on opening a link.
-- The game's link is the main way to invite people; the setup screen keeps a copy-link control.
-
-**Why:** v2's server already let a joining human displace an AI, but silently and without any control in the interface. Its "Copy invite" link opened a read-only view, so the recipient had to find the game in the lobby list to join.
-
-## D-27 — Lobby: the host, and how games end early
-
-**The host**
-
-- The host is the player who created the game. Show host controls to the actual host, never by seat number.
-- **When the host leaves a lobby, pass the role to the human who has been seated longest.**
-- Host powers: manage AI seats (lobby), remove a player (lobby), start the game, delete the game.
-- **Remove player** works in the lobby only, never mid-game. A removed player may rejoin if a seat is available.
-- Renaming a game after creation is deferred.
-
-**Empty lobbies**
-
-- Delete a lobby the moment its last human leaves.
-
-**Abandoned games**
-
-- When the last human explicitly leaves a started game, the game enters a terminal **abandoned** state (D-17).
-- An abandoned game appears in no list and cannot be rejoined by anyone, including the player who left last.
-- Spectators do not count as humans for this rule.
-- The last human's leave confirmation states that leaving will end the game.
-
-**Deleting**
-
-- The host may delete a lobby or a game in progress, after a confirmation. Everyone in the game is told and returned to the lobby. The game's data is removed.
-- A finished game cannot be deleted by the host.
-
-**Why:** in v2 the creator stayed host forever, even after leaving, and host controls were shown to whoever sat in seat 0. Empty lobbies stayed listed indefinitely. Deletion was allowed in any state, including finished games, and notified nobody.
-
-## D-28 — Leaving, rejoining and watching
-
-**Leaving a game in progress**
-
-- The seat is taken over by an AI with a fixed default personality at strong difficulty.
-- The seat keeps the human's name with a marker, for example "Alice (AI)", so the scoreboard and history stay readable.
-- The AI inherits the hand, bid and score.
-
-**Rejoining**
-
-- Only the original player may take the seat back, at any time and any number of times.
-- Make it explicit: the game page shows a "Take your seat back" action, and the game stays in the player's own list while it is in progress.
-- No other person may take over an AI-substituted seat in a started game. Handing a seat to someone else is deferred.
-
-**Who may view a game**
-
-- Any signed-in user may see any game's public state, its history and its live updates.
-- Only a seated player receives a hand, and only their own.
-- One access function decides this for every call and stream (D-18). Revisit when private games are added (D-15).
-
-**Spectators**
-
-- Spectating is simply viewing. Store nothing for it; a game's version and the lobby lists are unaffected by who is watching.
-- Spectators see the game as it happens, with no delay.
-- Showing players a count of watchers is deferred; it can be derived from open streams without storing anything.
-
-**Why:** v2 gave the substitute AI a random name that changed on every leave. Its read rules were inconsistent: any signed-in user could read state, while history and live updates required membership. A spectator was a stored membership whose arrival bumped the game's version, re-ordered lobby lists and pushed an update to every player.
-
-**Affects the audit:** settles R-18.
-
-## D-29 — Finished games
-
-- Keep finished games indefinitely.
-- The lobby shows each player a short list of their own five most recently finished games, with date, players and final scores.
-- A link from that list leads to a separate page with the player's full game history, paginated.
-- Both list only games the player was seated in, including games they left part-way. Games merely watched are not listed.
-- "Play again with the same players" is deferred.
-- Opening a finished game shows the final scoreboard and round history. Finished games remain viewable by address.
-
-**Why:** in v2 a finished game appeared in no list and could be reached only by its address.
-
-## D-30 — Display names and game names
-
-**Display names**
-
-- A user's name defaults to the one from their Google account and can be edited in settings.
-- Limit names in characters, not bytes, to a maximum of 20.
-- Names need not be unique across the site. When two players at one table share a name, tell them apart in the display, for example "Sam" and "Sam (2)".
-- An AI's name never matches a seated human's.
-
-**Game names and limits**
-
-- A game's name is optional, trimmed, and limited to 40 characters, counted in characters, not bytes.
-- When none is given it defaults to "{host}'s game", as in v2. Produce the default on the server so every client sees the same name.
-- No per-user limit on games created or joined in the first version.
-
-**Why:** in v2 names could not be edited and nothing told apart two players with the same name; the game-name limit was counted in bytes, which cut non-Latin names short; and the default name was produced in the browser, with a different fallback on the server.
-
-## D-31 — The lobby's lists and the lobby stream
-
-**Lists**
-
-| List | Contents | Kept current by |
-|---|---|---|
-| My games | Lobbies and games in progress where the user is seated, or that they left and can rejoin | The user stream |
-| Games to join | Lobbies with a free or AI seat | The lobby stream |
-| Games to watch | Games in progress that the user is not in | The lobby stream |
-| Recently finished | The user's own five most recent finished games, linking to the full history page (D-29) | Fetched when the lobby opens |
-
-Each entry shows the game's name, the host and the players' names. Do not paginate the lobby lists until they are long enough to need it.
-
-**The lobby stream**
-
-- Add a third server stream, `WatchLobby`, open only while the lobby page is showing. A tab therefore never holds more than two streams: the user stream plus either the lobby stream or a game stream (D-07).
-- It carries the public lists, which are the same for every user. Send the full lists when the stream opens and whenever they change.
-- Each backend instance computes the lists once per change and sends the same message to every lobby stream it holds.
-- After any commit that changes a public list (a game created, joined, started, finished or deleted), publish a "lobby changed" notification with no data; each instance re-runs the query (D-14).
-- Limit updates to at most one per second per stream, combining changes in between.
-- Apply the same liveness rules as the other streams: a heartbeat carrying a version, so a missed update corrects itself (D-08).
-
-**Why:** v2 fetched one unpaginated list of every game every 5 seconds and split it up in the browser. A pushed list follows the same principle as the waiting-games list (D-13): the server sends the answer when it changes.
-
-**Later:** with very many public games, sending whole lists will need pagination or sending only changes.
-
-## D-32 — AI players: a shared toolkit
-
-- Build the AI players on one shared toolkit holding the calculations they all need: how many tricks a hand is worth, which cards are still out, who is void in which suit, how likely a card is to win, how to choose trump.
-- These are the same calculations v2's AI players use. Keep them, but keep one copy.
-- Define each personality as a named set of settings plus the few behaviours unique to it. Put no constants inline in logic.
-- Make memory degradation a pure function over the engine's trick history and a seed, with no database access. The server and the simulator use the same view builder (D-24).
-
-**Why:** v2's Strategic and Reckoner each carry their own near-identical copy of these helpers with slightly different constants, and there is no shared module. v2 loaded AI memory with a database query per trick on every decision.
-
-**Affects the audit:** settles R-12 and the construction part of R-11. Which personalities to build remains open.
-
-## D-33 — AI players: difficulty, pace and the simulator
-
-**Difficulty must be felt**
-
-- Make card play in the shared toolkit depend on memory of the cards played: trumps remaining, higher cards still out, who has shown out of a suit. An AI that has forgotten these then makes real mistakes.
-- Set the memory levels behind medium and weak by measurement in the simulator, so the three levels produce clearly different results.
-- Expect the strong level to play better than v2's AI players, because it counts cards.
-
-**Pace**
-
-- **AI players move instantly.** Add no artificial thinking delay; it would slow the game down.
-- Each AI move is still its own transaction and its own update (D-19).
-
-**The simulator**
-
-Build it on the new engine, as a command-line program with no database:
-
-- rotate seats across games and choose the first dealer at random, so no seat is favoured;
-- derive a different game for each run from one run seed, so a run is repeatable but varied;
-- set a memory level per seat, so difficulty can be measured;
-- record every action, so play style can be examined and any game replayed;
-- report results with a margin of error.
-
-Judge changes to AI settings by simulator results, not by reading the code. No formal acceptance bar is set; when an AI player is good enough to release is a judgement made with the simulator's results in hand.
-
-**Deferred:** an AI that samples possible opponent hands and plays them out. Nothing in the design prevents adding it later.
-
-**Why:** v2's AI players use only "exact card" and "suit" memories, ignore the vaguer levels and never count trumps, so weakening memory would cost them little. v2's simulator always used perfect memory, never rotated seats, always dealt first from seat 0, replayed the same game when given a seed, and recorded no card plays.
-
-**Affects the audit:** settles R-13 (deferred) and the measurement part of R-11.
-
-## D-34 — API definitions: unset values, events, and health checks
-
-**Unset values must not read as real values**
-
-In protobuf an unset number reads as 0. Follow three rules in the API definitions:
-
-1. **Number seats 1 to 4 on the wire**, so 0 can only mean "no seat". Translate to the engine's own numbering in one function at the boundary.
-2. **Make every enum's zero value "unspecified"**, never a real choice.
-3. **Mark a number field optional wherever "absent" differs from zero.** A bid of 0 is a real bid and must not be confused with "has not bid".
-
-Check the first two with a lint rule. Reject any request that contains an unspecified value.
-
-**Events alongside state**
-
-- Each update on the game stream carries the new state and the list of things that just happened: a bid made, a card played, a trick won and by whom, a round scored, the game finished. The engine produces this list (D-21).
-- **The state is always the truth; events are for presentation only.** A reconnecting client receives the current state and no old events. No client logic may depend on having seen an event.
-
-**Health checks**
-
-- Exit at startup if the database is unreachable or migrations are missing.
-- Provide one liveness endpoint that always answers and one readiness endpoint that runs a trivial query, as v2 does, without v2's readiness state machine behind them.
-- Let the container runtime restart a failed process.
-
-**Confirmed:** the engine validates every AI output and plays a legal fallback move on an error, an illegal move or a crash (D-19).
-
-**Why:** v2 had bugs where a missing seat or id silently became 0, and seat 0 was a real seat. Its interface worked out what had happened by comparing successive states; the pause after a trick alone took 120 lines. Its readiness subsystem was about 525 lines of state machine plus middleware, mirrored in the frontend.
-
-**Affects the audit:** settles R-10, R-21, R-22 and R-26.
-
-## D-35 — Rate limiting, trace ids and shutdown
+### D-21 — Rate limiting, trace ids and shutdown
 
 **Rate limiting**
 
 - Enforce in each backend instance, with counters in memory.
 - Key by session for signed-in calls, and by network address for the sign-in endpoints.
 - Set generous limits for normal play and tight ones for sign-in. Cover the streaming endpoints.
-- Accept that the limit is approximate across instances. Its purpose is stopping abuse and runaway clients, not precise metering (D-14 allows per-instance limits as an optimisation).
+- Accept that the limit is approximate across instances. Its purpose is stopping abuse and runaway clients, not precise metering (D-09 allows per-instance limits as an optimisation).
 - A shared, exact limiter may be added later behind an interface.
 
 **Trace ids**
@@ -664,17 +417,241 @@ When told to stop, an instance:
 3. closes its streams cleanly, so browsers reconnect at once to another instance without waiting for a heartbeat to time out;
 4. exits within a short deadline (about ten seconds) regardless.
 
-Test that a stream closed this way reconnects immediately. This also narrows the known gap in D-19, since an instance finishes a pending AI move before leaving.
+Test that a stream closed this way reconnects immediately. This also narrows the known gap in D-32, since an instance finishes a pending AI move before leaving.
 
 **Why:** v2 counted limits separately in each worker process and keyed them by network address, so most users shared one bucket, and its streaming endpoint had no limit. Its trace ids were generated only on the server, so errors that began in the browser could not be matched to logs. Restarts are routine in this design (rolling deploys, allowlist changes), so they must be invisible to players.
 
-**Affects the audit:** settles R-20.
+---
 
-## D-36 — Frontend: reimplement cleanly; layout by what fits
+## Lobby and game lifecycle
+
+### D-22 — Lobby: starting a game
+
+- **The host starts the game by pressing Start.** The button is enabled once four seats are filled and every human player is marked ready. Nothing starts automatically.
+- **Keep the ready step.** AI players count as ready.
+- **Clear the other human players' ready flags whenever the table changes:** someone joins or leaves, or an AI is added, removed or changed.
+- **Announce every change to the table immediately**, including a player leaving mid-game. Every change goes through the one commit-then-notify path (D-17).
+- **Finished games are read-only.** There is no leave action on a finished game.
+
+**Why:** v2 started a game the instant four seats were filled and everyone was ready, and never cleared ready flags. A host adding an AI to the fourth seat started the game at once, and a game could begin with a line-up some ready players had never seen. A mid-game leave was not announced unless an AI then moved, and leaving a finished game turned the seat into an AI.
+
+### D-23 — Lobby: taking a seat
+
+- **A joining player takes the lowest free seat.** Players do not choose a seat in the first version.
+- **A human may take an AI's seat in a lobby.** When a lobby has no free seat but contains an AI, the join action is offered as taking the AI's seat: the lowest-seated AI is removed and the human sits there. This needs no approval from the host. It is a visible, deliberate action in the interface, not a hidden side effect.
+- Taking an AI's seat is a table change, so it clears ready flags (D-22). The host stays in control by not pressing Start, and may add the AI back by removing a seat.
+- **Opening a game's link shows the game, with the action that fits its state:**
+
+  | Game state | What the visitor sees |
+  |---|---|
+  | Lobby with a free or AI seat | The table, with a **Take a seat** button |
+  | Lobby, four humans seated | The table, read-only, marked as full |
+  | In progress or finished | The game, as a spectator |
+  | A game the visitor left | **Take your seat back** |
+
+- **Never seat someone automatically** on opening a link.
+- The game's link is the main way to invite people; the setup screen keeps a copy-link control.
+
+**Why:** v2's server already let a joining human displace an AI, but silently and without any control in the interface. Its "Copy invite" link opened a read-only view, so the recipient had to find the game in the lobby list to join.
+
+### D-24 — Lobby: the host, and how games end early
+
+**The host**
+
+- The host is the player who created the game. Show host controls to the actual host, never by seat number.
+- **When the host leaves a lobby, pass the role to the human who has been seated longest.**
+- Host powers: manage AI seats (lobby), remove a player (lobby), start the game, delete the game.
+- **Remove player** works in the lobby only, never mid-game. A removed player may rejoin if a seat is available.
+- Renaming a game after creation is deferred.
+
+**Empty lobbies**
+
+- Delete a lobby the moment its last human leaves.
+
+**Abandoned games**
+
+- When the last human explicitly leaves a started game, the game enters the terminal **abandoned** phase (D-01, D-13).
+- An abandoned game appears in no list and cannot be rejoined by anyone, including the player who left last.
+- Spectators do not count as humans for this rule.
+- The last human's leave confirmation states that leaving will end the game.
+
+**Deleting**
+
+- The host may delete a lobby or a game in progress, after a confirmation. Everyone in the game is told and returned to the lobby. The game's data is removed.
+- A finished game cannot be deleted by the host.
+- **An admin may delete any game in any state,** including a finished one, from the game's page. The same confirmation and notification apply, and the deletion is recorded in the admin audit log.
+
+**Why:** in v2 the creator stayed host forever, even after leaving, and host controls were shown to whoever sat in seat 0. Empty lobbies stayed listed indefinitely. Deletion was allowed in any state, including finished games, and notified nobody.
+
+### D-25 — Leaving, rejoining and watching
+
+**Leaving a game in progress**
+
+- The seat is taken over by an AI with a fixed default personality at strong difficulty.
+- The seat keeps the human's name with a marker, for example "Alice (AI)", so the scoreboard and history stay readable.
+- The AI inherits the hand, bid and score.
+
+**Rejoining**
+
+- Only the original player may take the seat back, at any time and any number of times.
+- Make it explicit: the game page shows a "Take your seat back" action, and the game stays in the player's own list while it is in progress.
+- No other person may take over an AI-substituted seat in a started game. Handing a seat to someone else is deferred.
+
+**Who may view a game**
+
+- Any signed-in user may see any game's public state, its history and its live updates.
+- Only a seated player receives a hand, and only their own.
+- One access function decides this for every call and stream (D-17). Revisit when private games are added (D-02).
+
+**Spectators**
+
+- Spectating is simply viewing. Store nothing for it; a game's version and the lobby lists are unaffected by who is watching.
+- Spectators see the game as it happens, with no delay.
+- Showing players a count of watchers is deferred; it can be derived from open streams without storing anything.
+
+**Why:** v2 gave the substitute AI a random name that changed on every leave. Its read rules were inconsistent: any signed-in user could read state, while history and live updates required membership. A spectator was a stored membership whose arrival bumped the game's version, re-ordered lobby lists and pushed an update to every player.
+
+### D-26 — Finished games
+
+- Keep finished games indefinitely.
+- The lobby shows each player a short list of their own five most recently finished games, with date, players and final scores.
+- A link from that list leads to a separate page with the player's full game history, paginated.
+- Both list only games the player was seated in, including games they left part-way. Games merely watched are not listed.
+- "Play again with the same players" is deferred.
+- Opening a finished game shows the final scoreboard and round history. Finished games remain viewable by address.
+
+**Why:** in v2 a finished game appeared in no list and could be reached only by its address.
+
+### D-27 — Display names and game names
+
+**Display names**
+
+- A user's name defaults to the one from their Google account and can be edited in settings.
+- Limit names in characters, not bytes, to a maximum of 20.
+- Names need not be unique across the site. When two players at one table share a name, tell them apart in the display, for example "Sam" and "Sam (2)".
+- An AI's name never matches a seated human's.
+
+**Game names and limits**
+
+- A game's name is optional, trimmed, and limited to 40 characters, counted in characters, not bytes.
+- When none is given it defaults to "{host}'s game", as in v2. Produce the default on the server so every client sees the same name.
+- No per-user limit on games created or joined in the first version.
+
+**Why:** in v2 names could not be edited and nothing told apart two players with the same name; the game-name limit was counted in bytes, which cut non-Latin names short; and the default name was produced in the browser, with a different fallback on the server.
+
+### D-28 — The lobby's lists and the lobby stream
+
+**Lists**
+
+| List | Contents | Kept current by |
+|---|---|---|
+| My games | Lobbies and games in progress where the user is seated, or that they left and can rejoin | The user stream |
+| Games to join | Lobbies with a free or AI seat | The lobby stream |
+| Games to watch | Games in progress that the user is not in | The lobby stream |
+| Recently finished | The user's own five most recent finished games, linking to the full history page (D-26) | Fetched when the lobby opens |
+
+Each entry shows the game's name, the host and the players' names. Do not paginate the lobby lists until they are long enough to need it.
+
+**The lobby stream**
+
+- Add a third server stream, `WatchLobby`, open only while the lobby page is showing. A tab therefore never holds more than two streams: the user stream plus either the lobby stream or a game stream (D-08).
+- It carries the public lists, which are the same for every user. Send the full lists when the stream opens and whenever they change.
+- Each backend instance computes the lists once per change and sends the same message to every lobby stream it holds.
+- After any commit that changes a public list (a game created, joined, started, finished or deleted), publish a "lobby changed" notification with no data; each instance re-runs the query (D-09).
+- Limit updates to at most one per second per stream, combining changes in between.
+- Apply the same liveness rules as the other streams: a heartbeat carrying a version, so a missed update corrects itself (D-19).
+
+**Why:** v2 fetched one unpaginated list of every game every 5 seconds and split it up in the browser. A pushed list follows the same principle as the waiting-games list (D-29): the server sends the answer when it changes.
+
+**Later:** with very many public games, sending whole lists will need pagination or sending only changes.
+
+### D-29 — Waiting-games list pushed by the server
+
+Replace v2's "next waiting game" cache with a list the server pushes.
+
+- Record, per game and per seat, whether the game is waiting on that user and since when. Write it from the engine's result in the same transaction as every move, leave, rejoin, ready change, end and delete.
+- Return a user's waiting games with one indexed query, ordered: games with another human first, then longest-waiting, then id.
+- Send the user's whole list on the `WatchUser` stream when it opens and whenever it changes. Carry a version or hash of the list in the heartbeat so a missed update is corrected.
+- Hold just that list on the client, replaced wholesale on each message.
+- **Behaviour:**
+  - The "Next Game" button goes to the first entry that is not the game on screen.
+  - The button shows a **count** of waiting games, not counting the game on screen. There is no cap.
+  - A game counts as waiting on a user when it is their turn to bid, pick trump or play, **and also when the game is in the lobby waiting for them to mark ready**.
+  - A full lobby in which every player is ready counts as **waiting on the host**, who must press Start (D-22).
+- **Design note:** a lobby can be waiting on several users at once, so the waiting marker must be per seat (for example a `waiting_since` on `game_seats`), not a single user column on `games`.
+
+**Why:** v2's server said only "something changed" and left the browser to work out the answer, which took about 420 lines of client code and 950 lines of tests and was still not correct: a failed refetch froze the button until the page was reloaded, other tabs and devices never learned that a turn had ended, and leaving or deleting a game notified nobody.
+
+---
+
+## AI players
+
+### D-30 — AI players: a shared toolkit
+
+- Build the AI players on one shared toolkit holding the calculations they all need: how many tricks a hand is worth, which cards are still out, who is void in which suit, how likely a card is to win, how to choose trump.
+- These are the same calculations v2's AI players use. Keep them, but keep one copy.
+- Define each personality as a named set of settings plus the few behaviours unique to it. Put no constants inline in logic.
+- Make memory degradation a pure function over the engine's trick history and a seed, with no database access. The server and the simulator use the same view builder (D-14).
+- Which personalities to build is still open (`open-items.md`).
+
+**Why:** v2's Strategic and Reckoner each carry their own near-identical copy of these helpers with slightly different constants, and there is no shared module. v2 loaded AI memory with a database query per trick on every decision.
+
+### D-31 — AI players: difficulty, pace and the simulator
+
+**Difficulty must be felt**
+
+- Make card play in the shared toolkit depend on memory of the cards played: trumps remaining, higher cards still out, who has shown out of a suit. An AI that has forgotten these then makes real mistakes.
+- Set the memory levels behind medium and weak by measurement in the simulator, so the three levels produce clearly different results.
+- Expect the strong level to play better than v2's AI players, because it counts cards.
+
+**Pace**
+
+- **AI players move instantly.** Add no artificial thinking delay; it would slow the game down.
+- Each AI move is still its own transaction and its own update (D-32).
+
+**The simulator**
+
+Build it on the new engine, as a command-line program with no database:
+
+- rotate seats across games and choose the first dealer at random, so no seat is favoured;
+- derive a different game for each run from one run seed, so a run is repeatable but varied;
+- set a memory level per seat, so difficulty can be measured;
+- record every action, so play style can be examined and any game replayed;
+- report results with a margin of error.
+
+Judge changes to AI settings by simulator results, not by reading the code. No formal acceptance bar is set; when an AI player is good enough to release is a judgement made with the simulator's results in hand.
+
+**Deferred:** an AI that samples possible opponent hands and plays them out. Nothing in the design prevents adding it later.
+
+**Why:** v2's AI players use only "exact card" and "suit" memories, ignore the vaguer levels and never count trumps, so weakening memory would cost them little. v2's simulator always used perfect memory, never rotated seats, always dealt first from seat 0, replayed the same game when given a seed, and recorded no card plays.
+
+### D-32 — AI turns: one move per transaction, triggered by events
+
+Run each AI move as its own transaction, after the preceding move has committed. Do not run AI moves inside a human's request.
+
+The database always records that it is an AI's turn. Three events act on that fact; there is **no periodic sweep**.
+
+1. **A move commits.** The instance that committed the move plays the AI's move immediately. On a transient database error the same task retries with backoff.
+2. **A backend starts.** On startup, query once for games waiting on an AI and play them. This recovers every game stranded by a crash, reboot, deploy or rolling restart.
+3. **Someone opens the game.** When a `WatchGame` stream opens and an AI's turn is overdue, play it.
+
+Duplicate attempts by two instances are harmless: the row lock and version check let one through and the other drops its attempt.
+
+**Why no sweep:** a query every few seconds, forever, is out of proportion to a failure that occurs around restarts. The startup check is the same query, run once.
+
+**Known gap:** an instance is hard-killed and never replaced, and nobody opens the game. On a single host with automatic container restarts this does not arise. Graceful shutdown (D-21) finishes a pending AI move before an instance leaves, which narrows the gap further. If instances are ever removed abruptly at scale, turn the startup check into a periodic sweep.
+
+**Engine guard:** validate every AI output in the engine. On an error, an illegal move or a panic, log it and play a legal fallback move. An AI fault must never fail a request or stall a game.
+
+---
+
+## Frontend
+
+### D-33 — Frontend: reimplement cleanly; layout by what fits
 
 **Principles**
 
-- **The v2 frontend is a reference, not a source.** It grew organically. Reimplement it cleanly, as with the backend. `v2-behaviour-ui.md` records what v2 does so that nothing good is lost; copy nothing across by default.
+- **The v2 frontend is a reference, not a source.** It grew organically. Reimplement it cleanly, as with the backend. `v2-reference/v2-behaviour-ui.md` records what v2 does so that nothing good is lost; copy nothing across (D-05).
 - Preserve what the layout achieves and the calculations behind it, and improve them. Do not preserve specific files or pixel values.
 - Aim for a frontend that is clean, consistent and current best practice. Do each thing one way: one way to fetch, one way to show an error, one way to lay out.
 
@@ -690,15 +667,13 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 
 **Other rules**
 
-- Define colours, spacing and sizes once as named tokens. Extend v2's colour token system to spacing and sizing.
+- Define colours, spacing and sizes once as named tokens. Use tokens for spacing and sizing as well as colour.
 - Seat cards show the current round's bids as they are made, and nothing for seats yet to bid. v2 shows the previous round's bids throughout bidding.
 - Show errors as decided in D-20. Leave no hard-coded English strings. The translation checks cover every part of the app, with no exemptions.
 - Keep components small and single-purpose. Avoid manual performance workarounds unless measured; v2 has 89.
-- Reimplement the connection logic to the liveness rules (D-08), using v2's as a reference.
+- Reimplement the connection logic to the liveness rules (D-19), using v2's as a reference.
 
-**Affects the audit:** replaces R-33 and amends D-03.
-
-## D-37 — Frontend structure: routing, live state, optimistic moves, the game room
+### D-34 — Frontend structure: routing, live state, optimistic moves, the game room
 
 **Routing and data**
 
@@ -709,7 +684,7 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 **Live state**
 
 - One plain object per stream, created outside React, owns the connection and the latest state. Components subscribe to it.
-- It follows D-08: apply an update if its version is higher. It takes its clock and transport as arguments, so it can be tested with fakes (D-12).
+- It follows D-19: apply an update if its version is higher. It takes its clock and transport as arguments, so it can be tested with fakes (D-39).
 
 **Optimistic moves**
 
@@ -719,7 +694,7 @@ Test that a stream closed this way reconnects immediately. This also narrows the
   - the server confirms: the new state already contains the move; drop the pending action;
   - the server refuses: drop the pending action and show the error; the card is back in the hand;
   - an older update arrives meanwhile: it replaces server state and the pending action is still laid on top;
-  - the connection drops: keep the pending action visible as sending, and retry it with its original action id (D-18).
+  - the connection drops: keep the pending action visible as sending, and retry it with its original action id (D-17).
 - **Show only the player's own action, never its consequences.** Do not work out locally who won a trick or what phase comes next; wait for the server. The function that lays a pending action over a state contains no game rules.
 - Apply the same to bids and trump choice.
 
@@ -728,17 +703,15 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 - The app remains a single-page application, and a game keeps one address for its whole life.
 - Behind that address, a small parent component looks at the game's phase and shows exactly one of three components: Setup (lobby), Table (bidding, trump choice, play) or Game Over (finished).
 - Do not give the phases separate addresses. The phase is a fact held by the server, so the screen can never disagree with the game.
-- Create the trick area once; the layout function arranges it (D-36).
+- Create the trick area once; the layout function arranges it (D-33).
 
 **Why:** in v2 the connection was owned by a React component, and duplicate connections arose four different ways. Optimistic moves edited the browser's copy of the state directly, giving it two authors, which produced three bugs: a server update overwriting a pending move, a rollback restoring an out-of-date copy, and a played card not leaving the hand. One 991-line component held all three interfaces, and the trick area was created twice with one copy hidden.
 
-**Affects the audit:** settles R-29 and R-30.
-
-## D-38 — The table: tricks, pauses, end of round, small screens
+### D-35 — The table: tricks, pauses, end of round, small screens
 
 **Completed tricks**
 
-- When a trick completes, highlight the winning card and the winner's seat for the duration of the pause. The server states the winner as an event (D-34); the interface works nothing out.
+- When a trick completes, highlight the winning card and the winner's seat for the duration of the pause. The server states the winner as an event (D-18); the interface works nothing out.
 - The pause is controlled by three per-user settings:
   - **pause length** in seconds, defaulting to 2; 0 means no pause anywhere;
   - **pause between tricks**, a checkbox;
@@ -753,7 +726,7 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 - **Everything on screen reflects the moment being displayed, not the latest state received.** During a player's pause, do not show the game as waiting on them, even if the others have already played and it is now their turn. Turn indicators, prompts and highlighted cards follow the displayed moment and catch up when the pause ends.
 - Playing through the pause still works: the next leader may play without waiting, but the screen does not prompt them to.
 - **Any pause ends early on a click or tap anywhere.**
-- The "Next Game" button and its count always leave out the game on screen (D-13), so the header never contradicts the table.
+- The "Next Game" button and its count always leave out the game on screen (D-29), so the header never contradicts the table.
 
 **End of round**
 
@@ -765,9 +738,60 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 - On narrow layouts, list seats in play order starting from the viewer, and mark the viewer's own seat. v2's order ran against play order with no marker.
 - The round history must be usable at phone width. v2's history dialog needs about 836px.
 
-## D-39 — Accessibility baseline and required tests
+### D-36 — Interface details changed from v2
 
-**Accessibility baseline**
+`v2-reference/v2-behaviour-ui.md` §14 lists 41 behaviours in v2's interface that look accidental. Item numbers below refer to that list.
+
+**The hand**
+
+- Show the hand at full brightness during bidding and trump choice. Dim only cards that cannot be played, and only on the viewer's turn to play. (7)
+
+**Seats and scores**
+
+- Show the viewer the same way everywhere: their display name with a "you" marker beside it. (11)
+- Key the scoreboard by seat, never by name. List seats in seat order starting from the viewer, so positions stay stable, and highlight the current leader. (28)
+
+**The trick area**
+
+- Keep two arrangements for trick cards: a cross, with each card in front of the seat that played it, and a single row in play order with name labels. **The layout function chooses by the height available**, not the width: the cross when it fits, the row when it does not. A wide but short window therefore gets the row. (12)
+- The "Last trick" panel follows the displayed moment (D-35). While a completed trick is held on the table, the panel still shows the trick before it, and changes when the table clears. (19)
+- Spectators get the normal pause, with no "next leader" exception. A spectator can fall behind when the players play through their own pauses; if several tricks complete during one pause, show each in order and give only the latest the full pause. This cannot happen to a seated player. (18)
+
+**Controls and status**
+
+- **The control that needs input is always visible without scrolling.** On stacked layouts, put the bidding and trump controls where the trick area is; it is empty in those phases once the end-of-round pause (D-35) has finished. (14)
+- Status text says whose turn it is, in the same words in every phase. Never reuse a button label as a status. (23)
+
+**Colour**
+
+- Define card face and suit colours as theme tokens, and check suit-symbol contrast in every theme and scheme. v2 showed near-black symbols on dark tiles. (27, 39)
+- Keep a white card face in every theme for now. The token allows this to change later. (39)
+
+**Messages and errors**
+
+- **Use exactly two floating surfaces, in the same corner, visible at every size:**
+  - a toast for a one-off event, including a failed action; an error toast stays until dismissed and carries the copyable trace id (D-20);
+  - a persistent indicator for a continuing condition such as reconnecting or the server being unavailable; it clears itself when the condition ends. (35, 37)
+- Do not show an error box inside the page for live state. v2's sat below the table on small screens. A page that fails to load at all shows its error in the page, with a retry button. (37)
+- Show no toast for a successful card, bid or trump choice. The move appearing on the table is the confirmation. (36)
+- Confirm leaving a game with an in-app dialog, styled, translated and usable from the keyboard (D-37), not the browser's native box. (38)
+
+**Game over**
+
+- Compute game-over statistics from the stored bids and tricks (D-15), not backwards from scores. Drop "perfect rounds", which duplicates bid accuracy. (30)
+- Take the number of rounds from the game; do not hard-code it. (31)
+
+**Settings**
+
+- Apply a changed setting immediately, in every open tab. Settings arrive on the user stream (D-08). (41)
+
+**Items needing no separate decision**
+
+- Faults and duplication in v2's layout code, replaced by the single layout function (D-33): 1, 2, 3, 5, 6, 8, 20.
+- Already decided: 4 (D-37); 9, 10, 15, 16, 29 (D-35); 17, 24, 33 (D-33); 25, 26 (D-14).
+- Code faults, stale message keys and document mismatches with no behaviour to choose: 13, 21, 22, 32, 34, 40.
+
+### D-37 — Accessibility baseline
 
 1. Honour the system's reduced-motion setting: replace movement with simple appearance.
 2. Make keyboard focus order match the order on screen.
@@ -775,39 +799,121 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 
 A full audit against accessibility standards and screen-reader testing are not in scope for the first version.
 
+**Why:** v2 had no reduced-motion handling and a tab order that differed from the visual order.
+
+---
+
+## Testing
+
+### D-38 — Test isolation: hybrid, chosen explicitly per test
+
+- Engine and AI tests touch no database.
+- Run each query-level test in a transaction that is rolled back.
+- Give each test whose code under test must really commit its own database, cloned from a migrated template. This covers one AI move per transaction, racing connections, anything that pushes on a stream, and sign-in flows.
+- Choose explicitly per test. The question is "does the code under test commit?"
+- Keep test plumbing out of production code paths.
+
+### D-39 — Time and network-fault testing
+
+- **Go side:** use `testing/synctest` with in-memory connections, so tests can stall or drop the transport and advance a fake clock with no sleeps.
+- **Browser side:** write the connection logic as a plain class that takes its clock and transport as arguments. Tests pass fakes that can drop, delay or go silent. Do not patch global timers.
+- **Add a small number of real-browser tests** (Playwright, with the network switched off and on) as a final check.
+- A single simulated clock spanning the Go server and a real browser is not practical. Test each side deterministically against the same scenario list.
+- Start the scenario list from the v2 failures: dead-but-open connection, long outage, reconnect while it is the user's turn, move made while offline, update missed during reconnect.
+
+### D-40 — The engine's specification and tests
+
+1. **The rules document is the specification.** Carry over v2's `docs/game-rules.md`. Any rule change starts there.
+2. **Port v2's single-step properties** (bids and tricks) as a starting point. Run thousands of cases each, not v2's default of 8. Drop the three that only test their own generators. Check follow-suit against the engine's own rule, not a copy in the test.
+3. **Add whole-game properties.** Generate random legal games from start to finish, by choosing at random from the engine's legal actions, and check for every game:
+   - it finishes after exactly 26 rounds with the correct hand sizes;
+   - in every round, tricks won add up to the hand size;
+   - final scores equal a recomputation written independently of the engine's scoring code;
+   - no accepted bid broke the dealer restriction or the zero-bid limit;
+   - every action offered as legal is accepted, and every action not offered is refused;
+   - replaying the recorded actions from the seed reproduces the same game exactly.
+4. **Add a few hand-written example games** that document what the rules mean, such as a dealer forced off a preferred bid and a game ending in a tie.
+
+**Why:** v2 had 18 properties, all about a single bid or trick, and none that played a whole game or tested the end of one. Its latent bug in who leads the first trick sat in a transition that no test covered. The replay property also proves the storage rule: if the facts always rebuild the same state, storing only facts is safe (D-15).
+
+### D-41 — Required tests and the v2 scenario checklist
+
 **Required tests**
 
 These are mandatory:
 
-1. the whole-game properties (D-23);
-2. the hidden-information property (D-24);
+1. the whole-game properties (D-40);
+2. the hidden-information property (D-14);
 3. two connections racing to move in the same game, proving exactly one succeeds;
-4. the disconnect-and-resync scenarios (D-12);
+4. the disconnect-and-resync scenarios (D-39);
 5. lobby lifecycle tests: join, leave, rejoin, ready, start, host transfer, AI seats;
-6. one complete game against AI players in a real browser, run against two backend instances (D-14).
+6. one complete game against AI players in a real browser, run against two backend instances (D-09).
 
 **Using the v2 scenario checklist**
 
-- Treat `v2-test-scenarios.md` as the list to port from.
+- Treat `v2-reference/v2-test-scenarios.md` as the list to port from.
 - As each area is built, go through its section and for every line either write the test or record why it no longer applies, so that dropping a v2 test is a decision and not an oversight.
 - Start with engine rules, error codes, sign-up and admin rules, version handling, and waiting-games ordering.
 
-**Why:** v2 had no reduced-motion handling and a tab order that differed from the visual order. It had no whole-game property, no hidden-information assertion, no concurrent race, no disconnect-and-resync sequence, no lobby tests and no browser tests.
+**Why:** v2 had no whole-game property, no hidden-information assertion, no concurrent race, no disconnect-and-resync sequence, no lobby tests and no browser tests.
 
-## D-40 — Frontend tests: fake only the server
+### D-42 — Frontend tests: fake only the server
 
 - Test things on screen using the real components, the real helpers, the real state object and the real connection code. Replace only the server, at the network boundary.
 - Write each test as a player's experience: the server sends a state, the player acts, the server receives the action, the server replies, the screen shows the result.
 - Build one fake server for tests that speaks the real protocol, including the streams. A test tells it what to send and can ask what it received. Share the generated protobuf types with it so it cannot send something the real server never would.
-- Use the same fake to go silent, drop a stream or send an old version on command, for the connection scenarios (D-12).
-- Test pure calculations directly and alone: the layout function (D-36), and the function that lays a pending move over a state (D-37).
-- Keep a small number of real-browser tests against the real backend (D-39) to prove the two halves agree.
+- Use the same fake to go silent, drop a stream or send an old version on command, for the connection scenarios (D-39).
+- Test pure calculations directly and alone: the layout function (D-33), and the function that lays a pending move over a state (D-34).
+- Keep a small number of real-browser tests against the real backend (D-41) to prove the two halves agree.
 
 **Why:** v2's tests replaced a component's own helpers with stand-ins in 67 places. Each piece was tested in isolation and nothing tested that the pieces worked together, so tests could pass while a feature was broken, and fail when code was reorganised without any change in behaviour.
 
-**Affects the audit:** settles R-32.
+---
 
-## D-41 — Continuous integration from the first commit
+## Process and operations
+
+### D-43 — Repository layout and generated code
+
+Keep everything in one repository.
+
+| Folder | Contents |
+|---|---|
+| `cmd/` | The programs: server, simulator, migration runner |
+| `internal/` | Go packages: engine, AI, storage, API handlers, auth |
+| `proto/` | The API definitions |
+| `web/` | The frontend |
+| `deploy/` | Container and Caddy configuration |
+| `docs/` | Documentation |
+
+**Generated code**
+
+- Commit all generated code, Go and TypeScript, under one rule.
+- Keep the conventional `// Code generated ... DO NOT EDIT.` header on every generated file.
+- Mark the generated folders in `.gitattributes` so they are collapsed in pull requests.
+- Fail CI when committed generated code is out of date (D-46).
+
+**Why:** a fresh checkout builds with only the language toolchains, and a change to generated code is visible in review. This is the norm for Go; applying it to TypeScript as well avoids having two rules.
+
+### D-44 — Task runner, toolchains and environment
+
+- **Task runner:** use `just`, with short named commands such as `just test`, `just dev` and `just generate`. CI calls the same commands, so local and CI runs cannot drift apart.
+- **Development processes:** `just dev` starts everything in the foreground under one process manager: Postgres, two backends (D-09), the frontend dev server and Caddy.
+- **Toolchain versions:** pin them in the repository. Go pins itself in `go.mod`; pin the code generators there too with Go's `tool` directive. Pin Node with a version file.
+- **Environment:** load it automatically from a git-ignored `.env` file in development. Commit an example file.
+- **Database URL:** one complete URL per role, not assembled from parts.
+- **Configuration:** read and validate it once at start-up. Refuse to start on anything missing or malformed.
+
+**Status:** agreed in outline. Review the details when the skeleton is built (D-51).
+
+### D-45 — Dependency policy
+
+- One library per concern.
+- Prefer the standard library. Adding a dependency needs a reason.
+- No pre-release libraries on the sign-in path.
+- Automate update pull requests, grouped weekly.
+- Run a vulnerability check in CI: `govulncheck` for Go and the package manager's audit for the frontend.
+
+### D-46 — Continuous integration from the first commit
 
 Set up CI before any feature code. v2 had none; its only gate was a local hook that did not run tests.
 
@@ -828,13 +934,11 @@ Set up CI before any feature code. v2 had none; its only gate was a local hook t
 
 **Why:** nothing reaches the main branch without passing the checks, and each change has a reviewable record. The cost is one extra step when working alone.
 
----
-
-## D-42 — Deployment
+### D-47 — Deployment
 
 - **Build in CI, not on the host.** CI builds the images, tags each with the exact commit, and pushes them to a registry. The host only pulls and runs them.
-- **Run migrations as an explicit step** before the rolling restart (D-14), never implicitly at backend start-up. A migration that fails then does so before any instance has restarted.
-- Before go-live the schema is a single file edited in place (D-10), so on a deployed environment this step means recreating the database whenever the schema has changed.
+- **Run migrations as an explicit step** before the rolling restart (D-09), never implicitly at backend start-up. A migration that fails then does so before any instance has restarted.
+- Before go-live the schema is a single file edited in place (D-16), so on a deployed environment this step means recreating the database whenever the schema has changed.
 - **Tag each deploy in git.**
 - **Keep one version number** for the project.
 
@@ -842,33 +946,7 @@ Set up CI before any feature code. v2 had none; its only gate was a local hook t
 
 **Accepted cost:** this is more set-up work than v2's approach. Do it once, at the first deploy.
 
----
-
-## D-43 — Repository layout and generated code
-
-Keep everything in one repository.
-
-| Folder | Contents |
-|---|---|
-| `cmd/` | The programs: server, simulator, migration runner |
-| `internal/` | Go packages: engine, AI, storage, API handlers, auth |
-| `proto/` | The API definitions |
-| `web/` | The frontend |
-| `deploy/` | Container and Caddy configuration |
-| `docs/` | Documentation |
-
-**Generated code**
-
-- Commit all generated code, Go and TypeScript, under one rule.
-- Keep the conventional `// Code generated ... DO NOT EDIT.` header on every generated file.
-- Mark the generated folders in `.gitattributes` so they are collapsed in pull requests.
-- Fail CI when committed generated code is out of date (D-41).
-
-**Why:** a fresh checkout builds with only the language toolchains, and a change to generated code is visible in review. This is the norm for Go; applying it to TypeScript as well avoids having two rules.
-
----
-
-## D-44 — Backups
+### D-48 — Backups
 
 - Take a nightly dump of the database with `pg_dump`. Compress it, encrypt it, and upload it to object storage off the host.
 - **Encrypt before upload.** The dump contains users' email addresses.
@@ -877,188 +955,38 @@ Keep everything in one repository.
 - **Test one restore for real:** download a dump, load it into a scratch Postgres, and check the row counts. Repeat after any change to the backup job.
 - Set this up as part of the first production deploy.
 
-**Why:** finished games are kept indefinitely (D-29) and the database holds real accounts. v2 had no backups of any kind.
+**Why:** finished games are kept indefinitely (D-26) and the database holds real accounts. v2 had no backups of any kind.
 
----
-
-## D-45 — No TLS between backend and Postgres on one host
+### D-49 — No TLS between backend and Postgres on one host
 
 - Do not encrypt the connection between the backend and Postgres while both run on the same host's private container network. Do not carry over v2's private certificate authority, custom Postgres image or certificate scripts.
 - **Require `sslmode=verify-full` whenever the database is on a different machine from any backend.** A managed database supplies the certificates. For a self-hosted one, give Postgres a single long-lived self-signed certificate that the backend trusts directly; no certificate authority is needed.
 
-**Why:** on one host, anyone able to read traffic on the private network already has root and can read the database files directly, so encryption there protects nothing. The scaling rules (D-14) may later put backends on other machines; the second rule covers that.
+**Why:** on one host, anyone able to read traffic on the private network already has root and can read the database files directly, so encryption there protects nothing. The scaling rules (D-09) may later put backends on other machines; the second rule covers that.
 
-**Affects the audit:** settles R-36.
-
----
-
-## D-46 — Task runner, toolchains and environment
-
-- **Task runner:** use `just`, with short named commands such as `just test`, `just dev` and `just generate`. CI calls the same commands, so local and CI runs cannot drift apart.
-- **Development processes:** `just dev` starts everything in the foreground under one process manager: Postgres, two backends (D-14), the frontend dev server and Caddy.
-- **Toolchain versions:** pin them in the repository. Go pins itself in `go.mod`; pin the code generators there too with Go's `tool` directive. Pin Node with a version file.
-- **Environment:** load it automatically from a git-ignored `.env` file in development. Commit an example file.
-- **Database URL:** one complete URL per role, not assembled from parts.
-- **Configuration:** read and validate it once at start-up. Refuse to start on anything missing or malformed.
-
-**Status:** agreed in outline. Review the details when the skeleton is built.
-
-**Affects the audit:** settles R-37.
-
----
-
-## D-47 — Dependency policy
-
-- One library per concern.
-- Prefer the standard library. Adding a dependency needs a reason.
-- No pre-release libraries on the sign-in path.
-- Automate update pull requests, grouped weekly.
-- Run a vulnerability check in CI: `govulncheck` for Go and the package manager's audit for the frontend.
-
-**Affects the audit:** settles R-38.
-
----
-
-## D-48 — Observability: logs first
+### D-50 — Observability: logs first
 
 **At the start**
 
-- Structured logs, one line per request, carrying the trace id (D-35). Let the container runtime keep them, with a size limit.
-- An external uptime check on the health endpoint. The same service receives the backup job's success reports (D-44).
+- Structured logs, one line per request, carrying the trace id (D-21). Let the container runtime keep them, with a size limit.
+- An external uptime check on the health endpoint. The same service receives the backup job's success reports (D-48).
 
 **Deferred**
 
 - **Error reporting to a service** (such as Sentry). Start with logs only. Reconsider once everything is working.
 - **Metrics and dashboards.** Wanted, and part of the scalability learning goal. Add them later; the first load test is the natural point.
 
-**Affects the audit:** settles R-40.
-
----
-
-## D-49 — Build order
+### D-51 — Build order
 
 Each step ends with something that runs.
 
-1. **Skeleton:** repository, CI and task runner (D-41, D-43, D-46), so every later step is checked.
-2. **Streaming spike:** a throwaway Connect stream from browser through Caddy to Go. This is the condition attached to D-06.
+1. **Skeleton:** repository, CI and task runner (D-46, D-43, D-44), so every later step is checked.
+2. **Streaming spike:** a throwaway Connect stream from browser through Caddy to Go. This is the condition attached to D-07.
 3. **Engine,** with its property tests. It depends on nothing.
 4. **AI players and simulator.** This also provides the evidence for choosing the personalities.
 5. **Storage and transactions:** schema, loader, the one-move transaction.
 6. **API and auth:** RPCs, streams, sign-in, two instances.
 7. **Frontend:** layout function first, then the game room, then the lobby and the rest.
-8. **Deployment and backups** (D-42, D-44).
+8. **Deployment and backups** (D-47, D-48).
 
 **Accepted cost:** nothing is playable in a browser until step 7. A thin end-to-end slice after step 3 was considered and rejected: it would build on an engine and API still in motion, and the spike in step 2 already covers the riskiest integration.
-
----
-
-## D-50 — Interface details changed from v2
-
-`v2-behaviour-ui.md` §14 lists 41 behaviours in v2's interface that look accidental. Item numbers below refer to that list.
-
-**The hand**
-
-- Show the hand at full brightness during bidding and trump choice. Dim only cards that cannot be played, and only on the viewer's turn to play. (7)
-
-**Seats and scores**
-
-- Show the viewer the same way everywhere: their display name with a "you" marker beside it. (11)
-- Key the scoreboard by seat, never by name. List seats in seat order starting from the viewer, so positions stay stable, and highlight the current leader. (28)
-
-**The trick area**
-
-- Keep two arrangements for trick cards: a cross, with each card in front of the seat that played it, and a single row in play order with name labels. **The layout function chooses by the height available**, not the width: the cross when it fits, the row when it does not. A wide but short window therefore gets the row. (12)
-- The "Last trick" panel follows the displayed moment (D-38). While a completed trick is held on the table, the panel still shows the trick before it, and changes when the table clears. (19)
-- Spectators get the normal pause, with no "next leader" exception. A spectator can fall behind when the players play through their own pauses; if several tricks complete during one pause, show each in order and give only the latest the full pause. This cannot happen to a seated player. (18)
-
-**Controls and status**
-
-- **The control that needs input is always visible without scrolling.** On stacked layouts, put the bidding and trump controls where the trick area is; it is empty in those phases once the end-of-round pause (D-38) has finished. (14)
-- Status text says whose turn it is, in the same words in every phase. Never reuse a button label as a status. (23)
-
-**Colour**
-
-- Define card face and suit colours as theme tokens, and check suit-symbol contrast in every theme and scheme. v2 showed near-black symbols on dark tiles. (27, 39)
-- Keep a white card face in every theme for now. The token allows this to change later. (39)
-
-**Messages and errors**
-
-- **Use exactly two floating surfaces, in the same corner, visible at every size:**
-  - a toast for a one-off event, including a failed action; an error toast stays until dismissed and carries the copyable trace id (D-20);
-  - a persistent indicator for a continuing condition such as reconnecting or the server being unavailable; it clears itself when the condition ends. (35, 37)
-- Do not show an error box inside the page for live state. v2's sat below the table on small screens. A page that fails to load at all shows its error in the page, with a retry button. (37)
-- Show no toast for a successful card, bid or trump choice. The move appearing on the table is the confirmation. (36)
-- Confirm leaving a game with an in-app dialog, styled, translated and usable from the keyboard (D-39), not the browser's native box. (38)
-
-**Game over**
-
-- Compute game-over statistics from the stored bids and tricks (D-09), not backwards from scores. Drop "perfect rounds", which duplicates bid accuracy. (30)
-- Take the number of rounds from the game; do not hard-code it. (31)
-
-**Settings**
-
-- Apply a changed setting immediately, in every open tab. Settings arrive on the user stream (D-07). (41)
-
-**Items needing no separate decision**
-
-- Faults and duplication in v2's layout code, replaced by the single layout function (D-36): 1, 2, 3, 5, 6, 8, 20.
-- Already decided: 4 (D-39); 9, 10, 15, 16, 29 (D-38); 17, 24, 33 (D-36); 25, 26 (D-24).
-- Code faults, stale message keys and document mismatches with no behaviour to choose: 13, 21, 22, 32, 34, 40.
-
----
-
----
-
-## Investigation results that informed these decisions
-
-Both investigations were done by reading v2's code; nothing was run. Paths are relative to the v2 repo root.
-
-### Why v2 clients go stale after a network outage
-
-The v2 client only reconnects when the browser reports the socket closed, and nothing else notices a dead socket or stale state.
-
-1. **Dead socket never detected.** On a silent network drop the browser often fires no close event. The server discards the session after 40 seconds; its close message cannot reach the client. When the network returns, the resume handler sees the socket as open and does nothing (`apps/frontend/lib/providers/web-socket-provider.tsx:523-530`). The client has no heartbeat of its own and sends nothing after subscribing. If it is the user's turn, no further events occur.
-2. **Reconnect gives up.** If the close does fire, the client stops for good after 10 attempts, about 3–5 minutes (`:319-325`). Only focus, visibility or "online" events restart it, and a router or ISP outage usually triggers none of them.
-3. **No safety net.** The game-state query never refetches on its own (`apps/frontend/hooks/queries/useGameRoomState.ts:78-80`).
-4. **Smaller defects:** a socket replaced on a health-mode flip is not resubscribed; a snapshot at the same version as an optimistic local state is rejected; the server registers the subscription after building the snapshot; events lost during a Redis reconnect are never replayed.
-5. **Test gap:** no test covers a dead-but-open socket, exhausting the reconnect attempts, or a full disconnect → reconnect → resync sequence.
-
-### Whether v2's next-waiting-game cache is correct
-
-It works for one tab on a healthy network but is not correct in general.
-
-1. A failed refetch request leaves the in-flight flag set permanently; only a page reload recovers (`apps/frontend/lib/queries/lw-cache.ts:97-110`).
-2. Other tabs and devices never learn that a turn ended.
-3. Leaving an active game or deleting a game notifies nobody.
-4. A refetch in flight can re-add the game just acted in.
-5. Local ordering shortcuts can suggest a game that is waiting but not the longest-waiting.
-6. A coalesced invalidation is dropped when a fetch errors.
-
-The complexity (about 420 lines of client code and 950 lines of tests) exists because the server says "something changed" and leaves the client to work out the answer.
-
-### How v2 handles errors
-
-**Backend**
-
-- Two ways to raise an error: the engine uses a domain error type, while many services build the HTTP error directly and choose their own status. The same code is returned with different statuses depending on where it was raised.
-- Data is tunnelled through strings: a version conflict is encoded as JSON inside a database error, formatted into an English sentence, then re-parsed to recover the two numbers.
-- About 25 unofficial codes are passed as free text and flattened to a generic code.
-- 61 codes, of which roughly 15 are never constructed; several overlap (three for "no permission", two for "internal error").
-- WebSockets use a second error enum with no trace id.
-- Malformed query parameters, unknown routes and rate-limit rejections bypass the system and return plain framework responses.
-- Each error is logged two or three times; the underlying cause is never logged.
-- Error detail returned to clients includes internals such as user and game ids.
-
-**Frontend**
-
-- All five locales contain 54 translated error messages, used in exactly one place. Everywhere else the user sees the backend's English text.
-- The trace id sits behind "Show details" in a toast that disappears after three seconds, and cannot be copied.
-- Game full, already a member, not the host, and both bid rules arrive as generic codes; the frontend guesses from the status number.
-- A version conflict shows an English "lock version mismatch" toast and triggers nothing.
-- Session expiry is handled in four separate places.
-
----
-
-## Still to decide
-
-Everything not yet decided is listed in `open-items.md`. Work through that list; record each outcome here and delete the item there.
