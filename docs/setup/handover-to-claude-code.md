@@ -36,11 +36,12 @@ folder is temporary: delete it once the setup stages below are finished.
    layout, CI and the task runner. This step also:
    - needs tools that are missing on the development machine as of 2026-12-03:
      - `just` is not installed;
-     - Docker does not run: Docker Desktop's WSL integration is switched off
-       for this distribution, and D-44 runs Postgres in Docker;
+     - Docker works only while Docker Desktop is running on the host; D-44
+       runs Postgres in Docker;
      - `sqlc` and `goose` are not installed; D-44 pins the generators through
        Go's `tool` directive, so they may need no separate install;
-     - Go 1.27, Node 20, pnpm, `buf`, `psql` 16 and `gh` are present;
+     - Go 1.27, Node 20, pnpm, `buf`, `psql` 16, Docker 29 with Compose and
+       `gh` are present;
    - wires `scripts/test` to real runners and adds the `just test` alias (D-44);
    - starts the pull request flow and protection on `main` (D-46);
    - reviews the remaining details of D-44.
