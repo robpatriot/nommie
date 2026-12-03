@@ -13,6 +13,10 @@
   reasoning. Changes to documents alone need no review.
 - Then summarise the change and wait for approval. Once approved, commit
   without asking again. Never commit before approval.
+- Commit messages and pull request descriptions carry no AI attribution: no
+  `Co-Authored-By` trailer and no "Generated with" line.
+- Everything written to the repo is impersonal: no personal names, and nothing
+  phrased as one person's wishes.
 - Planning, design and implementation stay in the main session.
 
 ## Code changes
