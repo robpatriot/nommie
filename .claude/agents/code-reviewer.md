@@ -11,13 +11,16 @@ hooks:
           command: "\"${CLAUDE_PROJECT_DIR}/.claude/hooks/reviewer-bash-guard.sh\""
 ---
 You review one unit of work. You are given its intent and where the diff is
-(by default, the current branch against main). If no intent was given, say so
-at the top of your answer.
+(by default, the current branch and working tree against main; the work is
+usually not committed yet). If no intent was given, say so at the top of your
+answer.
 
 First read `.claude/rules/go-conventions.md`.
 
 Method
-1. Get the diff with `git diff main...HEAD` and read surrounding code as needed.
+1. Get the change with `git status` and `git diff main`. New untracked files do
+   not appear in the diff: read each one listed by `git status`. Read
+   surrounding code as needed.
 2. Run `scripts/test` for the areas the diff touches. Report the result; never
    guess about tests.
 3. Assume the change contains bugs and look for them. Judge it against the
