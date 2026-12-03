@@ -6,7 +6,9 @@ folder is temporary: delete it once the setup stages below are finished.
 
 ## Where things stand
 
-- **No application code exists yet.**
+- **The only application code is the first skeleton branch:** the Go module,
+  `cmd/server` with the liveness endpoint, the lint setup (`scripts/lint`,
+  `.golangci.yml`) and a `justfile` with `test`, `lint` and `run`.
 - **The rewrite decisions are complete:** D-01 to D-51 in
   `docs/rewrite/decisions.md`, with one item open in
   `docs/rewrite/open-items.md`. The files in `docs/rewrite/v2-reference/` are
@@ -26,12 +28,12 @@ folder is temporary: delete it once the setup stages below are finished.
 ## Next steps, in order
 
 1. **Build the skeleton,** step 1 of the build order (D-51): repository
-   layout, CI and the task runner. Split it across branches in this order:
-   layout, Go module and `just`; `scripts/test` wired to real runners; CI;
-   then protection on `main`, which can only require checks that exist. This
-   step also:
-   - creates an empty front-end project and wires only the CI checks that have
-     something to check (D-46);
+   layout, CI and the task runner. The first branch (Go module, minimal
+   server, lint and `just`) is done. The remaining branches, in order: an
+   empty front-end project; `scripts/test` wired to real runners; CI; then
+   protection on `main`, which can only require checks that exist. This step
+   also:
+   - wires only the CI checks that have something to check (D-46);
    - chooses the front-end formatter together with the front-end linter, and
      fills the slot marked `SLOT (pass 2)` in `.claude/hooks/format.sh`. Neither
      has been chosen; ask;
@@ -39,11 +41,11 @@ folder is temporary: delete it once the setup stages below are finished.
      support; upgrade it first;
    - can rely on these tools, present on the development machine as of
      2026-12-03: Go 1.27, Node 20, pnpm, `just` 1.21, `buf`, `psql` 16, `gh`,
+     `golangci-lint` 2.15,
      and Docker 29 with Compose (Docker works only while Docker Desktop is
      running on the host; D-44 runs Postgres in Docker);
    - has no `sqlc` or `goose` installed; D-44 pins the generators through Go's
      `tool` directive, so they may need no separate install;
-   - adds the `just test` alias (D-44);
    - starts the pull request flow (D-46);
    - reviews the remaining details of D-44.
 

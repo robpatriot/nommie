@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Single entry point for linting. The golangci-lint version is pinned in
+# .golangci-lint-version; a different installed version is an error, so local
+# and CI results cannot differ.
+set -eu
+cd "$(dirname "$0")/.."
+
+want=$(cat .golangci-lint-version)
+have=$(golangci-lint version --short 2>/dev/null || true)
+if [ "v$have" != "$want" ]; then
+  echo "golangci-lint $want is required; found ${have:-none}. Install it with:" >&2
+  echo "  curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b \"\$(go env GOPATH)/bin\" $want" >&2
+  exit 1
+fi
+
+golangci-lint run ./...

@@ -912,6 +912,7 @@ Keep everything in one repository.
 - **Tests:** `scripts/test` is the one entry point for running tests, used by people, agents and CI. `just test` only forwards to it. Revisit if this split works badly.
 - **Development processes:** `just dev` starts everything in the foreground under one process manager: Postgres, the backends (D-09), the frontend dev server and Caddy. Postgres runs in Docker; the backends and the frontend dev server run directly on the host. How Caddy runs in development is settled when the skeleton is built.
 - **Toolchain versions:** pin them in the repository. Go pins itself in `go.mod`; pin the code generators there too with Go's `tool` directive. Pin Node with a version file.
+- **`golangci-lint` is the exception to the `tool` directive.** Pin its version in `.golangci-lint-version` and install the released binary; `scripts/lint` refuses to run any other version, and CI reads the same file. Its maintainers do not support installing it as a Go tool: its several hundred dependencies would join the project's in `go.mod`.
 - **Environment:** load it automatically from a git-ignored `.env` file in development. Commit an example file. Use one env file per environment.
 - **Database URL:** one complete URL per role, not assembled from parts.
 - **Configuration:** read and validate it once at start-up. Refuse to start on anything missing or malformed.

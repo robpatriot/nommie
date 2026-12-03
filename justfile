@@ -1,0 +1,15 @@
+# List the commands.
+default:
+    @just --list
+
+# Run tests. Arguments pass through to scripts/test.
+test *args:
+    @scripts/test {{args}}
+
+# Run the linters.
+lint:
+    @scripts/lint
+
+# Run the server.
+run:
+    go run ./cmd/server
