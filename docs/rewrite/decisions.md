@@ -119,7 +119,15 @@ Write the entire backend in Go, including the game engine, AI players and simula
 
 Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api` to Go. Do **not** serve static files from Go. The choice of proxy may be revisited if a reason appears.
 
-Check during setup whether v2's custom Caddy image with the Cloudflare DNS plugin is still needed, or whether the stock image can obtain certificates directly.
+**Why Caddy serves the files:** each frontend build gives its files new names. During a rolling restart an old backend would not have the files the new page asks for; Caddy always has the current set. The page also still loads while no backend is up, so the app can show "reconnecting". Compression, caching headers and the fallback to the app page are Caddy configuration, not Go code.
+
+**A custom Caddy image, with two plugins**
+
+- Production runs on a home connection with a changing address, and certificates come from Let's Encrypt by the Cloudflare DNS challenge. Keep v2's custom image with the Cloudflare DNS plugin.
+- Add the dynamic DNS plugin (`caddy-dynamicdns`) to the same image, so Caddy also keeps the DNS record pointed at the current address. This replaces the separate updater process on the host. The record is DNS-only, not proxied.
+- Retire the old updater only after the plugin has been seen to update the record. If the plugin proves unreliable, keep the updater.
+- Copy the built frontend files into this image (D-47).
+- Development needs neither plugin.
 
 ### D-07 — Protobuf with Connect
 
@@ -163,8 +171,9 @@ Follow the rules that are expensive to retrofit from day one. Add extra componen
 
 **Keeping it honest:**
 
-- Run **two backend instances** behind Caddy in end-to-end tests and in local development, with a player on each.
-- Deploy by rolling restart, so games are not interrupted.
+- **The number of backend instances is one setting, honoured in every environment:** development, tests and production. Run one everywhere until a second becomes useful.
+- With one instance, a deploy causes a brief reconnect for anyone playing, which the liveness rules make harmless (D-19). With two or more, deploy by rolling restart, so games are not interrupted.
+- **One test sets the count to two:** the complete game in a real browser (D-41), with a player on each instance. It is the only check that the rules above still hold while everything else runs one instance.
 
 **Rejected alternative:** holding live games in memory in a single backend process. It is simpler, but it rules out a second instance and makes every restart interrupt play.
 
@@ -207,7 +216,7 @@ Control who may join and who is admin through configuration, never through value
 - Perform the "does an admin exist?" check and the grant in one transaction, so two instances cannot both act on it.
 - Grant and revoke all further admins on the admin page, with an audit log, as in v2.
 
-**Why environment variables:** standard practice for a small, slowly changing list; nothing extra to build; nothing for bots to submit. Cost: adding a person means editing the env file on the host and restarting the backend (a rolling restart, so games are not interrupted).
+**Why environment variables:** standard practice for a small, slowly changing list; nothing extra to build; nothing for bots to submit. Cost: adding a person means editing the env file on the host and restarting the backend (D-09).
 
 **Deferred alternatives:** an allowlist managed on the admin page (no restart; not an approval queue), and single-use invite links (useful when a person's Google address is not known in advance).
 
@@ -810,6 +819,7 @@ A full audit against accessibility standards and screen-reader testing are not i
 - Engine and AI tests touch no database.
 - Run each query-level test in a transaction that is rolled back.
 - Give each test whose code under test must really commit its own database, cloned from a migrated template. This covers one AI move per transaction, racing connections, anything that pushes on a stream, and sign-in flows.
+- **The test command prepares the migrated database once, before any test runs,** using the same migration runner as production. No test creates the schema itself. v2 let every test process prepare the database and managed the resulting race with a lock, retries and backoff.
 - Choose explicitly per test. The question is "does the code under test commit?"
 - Keep test plumbing out of production code paths.
 
@@ -897,9 +907,9 @@ Keep everything in one repository.
 ### D-44 — Task runner, toolchains and environment
 
 - **Task runner:** use `just`, with short named commands such as `just test`, `just dev` and `just generate`. CI calls the same commands, so local and CI runs cannot drift apart.
-- **Development processes:** `just dev` starts everything in the foreground under one process manager: Postgres, two backends (D-09), the frontend dev server and Caddy.
+- **Development processes:** `just dev` starts everything in the foreground under one process manager: Postgres, the backends (D-09), the frontend dev server and Caddy. Postgres runs in Docker; the backends and the frontend dev server run directly on the host. How Caddy runs in development is settled when the skeleton is built.
 - **Toolchain versions:** pin them in the repository. Go pins itself in `go.mod`; pin the code generators there too with Go's `tool` directive. Pin Node with a version file.
-- **Environment:** load it automatically from a git-ignored `.env` file in development. Commit an example file.
+- **Environment:** load it automatically from a git-ignored `.env` file in development. Commit an example file. Use one env file per environment.
 - **Database URL:** one complete URL per role, not assembled from parts.
 - **Configuration:** read and validate it once at start-up. Refuse to start on anything missing or malformed.
 
@@ -924,6 +934,7 @@ Set up CI before any feature code. v2 had none; its only gate was a local hook t
 - Frontend tests and type checking.
 - Protobuf lint, and a check for changes that would break existing clients.
 - A check that generated code is current.
+- A build of the production images, published nowhere (D-47).
 - The translation checks.
 - A check that every path named in the agent documentation exists.
 
@@ -936,15 +947,36 @@ Set up CI before any feature code. v2 had none; its only gate was a local hook t
 
 ### D-47 — Deployment
 
-- **Build in CI, not on the host.** CI builds the images, tags each with the exact commit, and pushes them to a registry. The host only pulls and runs them.
-- **Run migrations as an explicit step** before the rolling restart (D-09), never implicitly at backend start-up. A migration that fails then does so before any instance has restarted.
-- Before go-live the schema is a single file edited in place (D-16), so on a deployed environment this step means recreating the database whenever the schema has changed.
+**Building**
+
+- **One command builds the images.** A `just` command builds them from a clean, committed checkout and tags each with the exact commit. It refuses to run with uncommitted changes. No image is ever tagged only "latest".
+- **The deploy script on the host runs that command,** then the migration step, then restarts the backends (D-09). Go and Vite builds are light enough for the host.
+- **CI runs the same build on every change and publishes nothing** (D-46), so a broken build is found before a deploy.
+- Keep the previous images on the host. Rolling back is "run the previous image".
+- **A second command runs the whole production stack locally** from the same images, as a check before deploying.
 - **Tag each deploy in git.**
 - **Keep one version number** for the project.
 
-**Why:** rolling back becomes "run the previous image". v2 built on the production host and tagged images only "latest", so there was nothing to roll back to.
+**Images and containers**
 
-**Accepted cost:** this is more set-up work than v2's approach. Do it once, at the first deploy.
+- **Containers in production:** Caddy, the backend (D-09), Postgres, and the migration runner as a one-shot step. Only Caddy publishes ports; the others are reachable only on the private container network.
+- **Backend image:** a multi-stage build that leaves a static Go binary in a minimal base image with no shell or package manager, running as a non-root user. The same image carries the server and the migration runner.
+- **Caddy image:** the custom build (D-06) with the built frontend files copied in.
+- **Postgres:** the stock official image, pinned to a version, with no changes (D-49). Give it a health check; the migration runner and the backends start only once it reports healthy. Production has no test database.
+- **Define each service once.** One compose file describes the services; a small file per environment holds only the differences.
+- **Give each container only the variables it needs** (D-44).
+- **Two database roles.** An owner role changes the schema and is used only by the migration runner. The backend connects as a restricted role and never holds the owner's credentials.
+
+**Migrations**
+
+- **Run migrations as an explicit step** before the backends restart, never implicitly at backend start-up. A migration that fails then does so before any instance has restarted. A backend that finds migrations missing exits (D-18).
+- The step is automatic: it is part of the deploy script, not something to remember.
+- Leave locking to `goose` (D-16). Write no lock, retry or backoff code.
+- Before go-live the schema is a single file edited in place (D-16), so on a deployed environment this step means recreating the database whenever the schema has changed.
+
+**Why:** rolling back becomes "run the previous image". v2 tagged images only "latest", so there was nothing to roll back to; the fault was the missing tags, not where the images were built. v2's development and production compose files were separate copies and had drifted: they created the database with different collations. Its backend container was given the Postgres superuser and owner passwords. Every worker, and every test process, ran the migrations at start-up, which took about 1,000 lines of supporting code to make safe.
+
+**Deferred:** building in CI, pushing to a registry and having the host only pull. It needs a registry credential on the host and adds a wait to each deploy, and the goals above are met without it. The build command is the same, so the move is small.
 
 ### D-48 — Backups
 
@@ -985,7 +1017,7 @@ Each step ends with something that runs.
 3. **Engine,** with its property tests. It depends on nothing.
 4. **AI players and simulator.** This also provides the evidence for choosing the personalities.
 5. **Storage and transactions:** schema, loader, the one-move transaction.
-6. **API and auth:** RPCs, streams, sign-in, two instances.
+6. **API and auth:** RPCs, streams, sign-in, and the two-instance test (D-09).
 7. **Frontend:** layout function first, then the game room, then the lobby and the rest.
 8. **Deployment and backups** (D-47, D-48).
 
