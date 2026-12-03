@@ -25,23 +25,26 @@ folder is temporary: delete it once the setup stages below are finished.
 
 ## Next steps, in order
 
-1. **Fill the three empty slots** left for content that needed the decisions
-   file. Each is marked `SLOT (pass 2)`:
-   - the project description at the top of `CLAUDE.md`;
-   - `.claude/rules/go-conventions.md`, which should point to the decisions
-     and hold only what they do not already say;
-   - the front-end formatter in `.claude/hooks/format.sh`. No formatter has
-     been chosen; ask.
-2. **Build the skeleton,** step 1 of the build order (D-51): repository
-   layout, CI and the task runner. This step also:
+1. **Build the skeleton,** step 1 of the build order (D-51): repository
+   layout, CI and the task runner. Split it across branches in this order:
+   layout, Go module and `just`; `scripts/test` wired to real runners; CI;
+   then protection on `main`, which can only require checks that exist. This
+   step also:
+   - creates an empty front-end project and wires only the CI checks that have
+     something to check (D-46);
+   - chooses the front-end formatter together with the front-end linter, and
+     fills the slot marked `SLOT (pass 2)` in `.claude/hooks/format.sh`. Neither
+     has been chosen; ask;
+   - pins a current Node LTS (D-44). Node 20 is installed and is out of
+     support; upgrade it first;
    - can rely on these tools, present on the development machine as of
      2026-12-03: Go 1.27, Node 20, pnpm, `just` 1.21, `buf`, `psql` 16, `gh`,
      and Docker 29 with Compose (Docker works only while Docker Desktop is
      running on the host; D-44 runs Postgres in Docker);
    - has no `sqlc` or `goose` installed; D-44 pins the generators through Go's
      `tool` directive, so they may need no separate install;
-   - wires `scripts/test` to real runners and adds the `just test` alias (D-44);
-   - starts the pull request flow and protection on `main` (D-46);
+   - adds the `just test` alias (D-44);
+   - starts the pull request flow (D-46);
    - reviews the remaining details of D-44.
 
 ## Later setup stages

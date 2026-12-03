@@ -941,6 +941,16 @@ Set up CI before any feature code. v2 had none; its only gate was a local hook t
 - The translation checks.
 - A check that every path named in the agent documentation exists.
 
+**Adding the checks**
+
+- Wire each check in the change that introduces what it checks. Do not add placeholder content to make a check run.
+- The skeleton (D-51) wires the Go checks, the agent-documentation path check, and the frontend checks against an empty frontend project that it creates.
+- Not yet wired; delete each line when its check is added:
+  - protobuf lint and the breaking-change check;
+  - the generated-code check;
+  - the production image build;
+  - the translation checks.
+
 **Working rules**
 
 - Protect the main branch. Protection requires the checks to pass and blocks direct pushes. It requires no reviewer, because the repository has one maintainer; the maintainer's approval of the change summary is the human check.

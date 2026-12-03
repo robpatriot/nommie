@@ -1,6 +1,13 @@
 # Nommie
 
-<!-- SLOT (pass 2): project shape: back end, front end, how they communicate -->
+Nommie is a four-player trick-taking card game for the web, with AI players.
+
+- **Back end:** Go on the standard library, with Postgres as the only store.
+  Processes hold no authoritative state.
+- **Front end:** a static React and TypeScript app built with Vite and served
+  by Caddy. No Node server runs in production.
+- **Between them:** a protobuf API over Connect. Actions are unary calls;
+  updates arrive on server streams.
 
 ## How we work
 - Plan before coding. Propose the approach and wait for approval.
