@@ -3,7 +3,9 @@ paths: "docs/**/*.md"
 ---
 # Documentation rules
 
-Apply to everything under `docs/` except `docs/setup/`.
+Apply to everything under `docs/` except `docs/setup/` and `docs/rewrite/`.
+`docs/rewrite/` is temporary: it is deleted once the Go version has superseded
+the Rust one.
 
 - A document describes how one topic works in the codebase now. No plans,
   history or roadmap.

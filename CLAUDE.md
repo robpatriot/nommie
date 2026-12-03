@@ -8,8 +8,9 @@
 - One task, one branch.
 - Finish a set of edits before running tests.
 - Run tests only through `scripts/test` (`scripts/test --help` lists scopes).
-- At the end of a unit of work, request the `code-reviewer` subagent. Give it
-  the task's intent and the branch, not your reasoning.
+- At the end of a unit of work that changes code files, request the
+  `code-reviewer` subagent. Give it the task's intent and the branch, not your
+  reasoning. Changes to documents alone need no review.
 - Then summarise the change and wait for approval. Once approved, commit
   without asking again. Never commit before approval.
 - Planning, design and implementation stay in the main session.
