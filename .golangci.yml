@@ -1,5 +1,10 @@
 version: "2"
 
+# Integration tests are behind a build tag (docs/testing.md); lint them too.
+run:
+  build-tags:
+    - integration
+
 linters:
   enable:
     - exhaustive

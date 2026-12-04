@@ -20,8 +20,8 @@ folder is temporary: delete it once the setup stages below are finished.
     `scripts/test` and read-only git;
   - a hook that formats every edited file: `gofmt` for Go, and Prettier for
     files under `web/`, which needs `pnpm install` to have been run there;
-  - `scripts/test`, a stub that defines the interface and exits 3 ("not wired
-    yet") for every scope;
+  - `scripts/test`, wired for the unit tier of both areas; the integration and
+    end-to-end tiers exit 3 ("not wired yet") until tests of that kind exist;
   - `docs/testing.md`.
 - `stage-1-claude-setup-brief.md` records the design principles behind the
   setup. Its deliverables are done. Its "explicitly deferred" list is replaced
@@ -30,10 +30,12 @@ folder is temporary: delete it once the setup stages below are finished.
 ## Next steps, in order
 
 1. **Build the skeleton,** step 1 of the build order (D-51): repository
-   layout, CI and the task runner. The first two branches (the Go module with a
-   minimal server, lint and `just`; the empty front-end project) are done. The
-   remaining branches, in order: `scripts/test` wired to real runners; CI;
-   then protection on `main`, which can only require checks that exist. This
+   layout, CI and the task runner. Three branches are done: the Go module with a
+   minimal server, lint and `just`; the empty front-end project; and
+   `scripts/test` wired to real runners. Next, build the Stop hook quality gate
+   from the table below, whose trigger has occurred. Then the remaining
+   branches, in order: CI; then protection on `main`, which can only require
+   checks that exist. This
    step also:
    - wires only the CI checks that have something to check (D-46);
    - can rely on these tools, present on the development machine as of
@@ -53,7 +55,7 @@ Each is built when its trigger occurs, not before.
 | Stage | Build it when |
 |---|---|
 | Permissions: commands allowed without asking, and commands forbidden | Approval prompts become a nuisance, or a week of real use has shown which commands recur |
-| Stop hook quality gate: runs the fast tests when a turn ends and feeds failures back | The first Go package with a test exists |
+| Stop hook quality gate: runs the fast tests when a turn ends and feeds failures back | Due now: Go tests exist and `scripts/test` runs them |
 | Test engineer subagent: works from the spec and public interfaces, reports failures without fixing code | A spec and an interface exist for it to test against |
 | Rules for the review loop: when the reviewer and test engineer run, what each receives, a cap of one or two rounds | The reviewer has been used on several real changes |
 | Worktrees for parallel agents | Two agents are actually wanted at once |

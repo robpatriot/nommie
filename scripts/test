@@ -2,6 +2,7 @@
 # Single entry point for all tests. Knowledge of how tests are run lives here
 # and nowhere else.
 set -u
+cd "$(dirname "$0")/.." || exit 2
 
 usage() {
   cat <<'EOF'
@@ -11,6 +12,12 @@ AREA    all (default) | backend | frontend
 TIER    --unit (default) | --integration | --e2e | --all-tiers
 --      pass remaining arguments to the runner (needs one area and one tier)
 -h, --help
+
+Go runs every package unless one is named, as ./path or by import path.
+
+Examples:
+  scripts/test backend -- -run TestLiveness ./cmd/server
+  scripts/test frontend -- src/App.test.tsx
 
 Output: one line on success; failing tests and their errors on failure.
 Exit:   0 pass, 1 fail, 2 usage error, 3 scope not wired yet
@@ -47,8 +54,40 @@ fi
 # Runs one scope. Prints nothing on pass; prints only the failing tests and
 # their errors on failure. Returns 0 pass, 1 fail, 3 not wired.
 run() {
-  # SLOT (later stage): wire each area/tier to its real runner.
-  return 3
+  local scope=$1/$2 out
+  shift 2
+  case "$scope" in
+    backend/unit)
+      # go test needs a package; default to all of them when none is named.
+      local arg mod has_pkg= targeted=$#
+      mod=$(go list -m)
+      for arg in "$@"; do
+        case "$arg" in ./* | . | "$mod" | "$mod"/*) has_pkg=1 ;; esac
+      done
+      [ -n "$has_pkg" ] || set -- "$@" ./...
+      # The race detector otherwise sleeps for a second as each package exits.
+      if out=$(GORACE=atexit_sleep_ms=0 go test -race "$@" 2>&1); then
+        # go test exits 0 when a filter matches nothing; a mistyped test name
+        # must not read as a pass.
+        if [ "$targeted" -gt 0 ] && ! printf '%s\n' "$out" | grep -E '^ok ' | grep -qv 'no tests to run'; then
+          echo "no Go tests matched: $*"
+          return 1
+        fi
+        return 0
+      fi
+      printf '%s\n' "$out" | grep -Ev '^(ok|\?) |^FAIL$'
+      return 1
+      ;;
+    frontend/unit)
+      # The dot reporter does not list passing files.
+      out=$(pnpm --dir web --silent exec vitest run --reporter=dot "$@" 2>&1) && return 0
+      printf '%s\n' "$out"
+      return 1
+      ;;
+    *)
+      return 3
+      ;;
+  esac
 }
 
 passed=0

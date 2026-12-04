@@ -7,6 +7,13 @@ Run everything through `scripts/test`. `scripts/test --help` lists the scopes.
 - Integration: uses a real database or services.
 - End to end: the whole app driven through the browser.
 
+A scope with no runner yet exits 3; `scripts/test --help` gives the exit codes.
+
+## Go
+- Every run uses the race detector.
+- A file of integration tests begins with `//go:build integration`, so the
+  unit run never compiles it and cannot touch a database.
+
 ## Writing tests
 - Tests are deterministic. Never wait on real time: no sleeps or delays.
   Control when asynchronous work progresses.
