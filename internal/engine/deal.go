@@ -57,14 +57,7 @@ func Deal(seed Seed, round int) (Hands, error) {
 		return Hands{}, fmt.Errorf("dealing: %w", err)
 	}
 
-	deck := newDeck()
-	src := newStream(seed, labelDeal, round)
-	// Fisher-Yates: every ordering of the deck is equally likely.
-	for i := DeckSize - 1; i > 0; i-- {
-		j := src.below(uint64(i) + 1)
-		deck[i], deck[j] = deck[j], deck[i]
-	}
-
+	deck := shuffledDeck(seed, round)
 	var hands Hands
 	for seat := range Seats {
 		hand := slices.Clone(deck[seat*size : (seat+1)*size])
@@ -72,6 +65,19 @@ func Deal(seed Seed, round int) (Hands, error) {
 		hands[seat] = hand
 	}
 	return hands, nil
+}
+
+// shuffledDeck returns the whole deck in the round's shuffled order. The cards
+// past the four hands are never dealt.
+func shuffledDeck(seed Seed, round int) [DeckSize]Card {
+	deck := newDeck()
+	src := newStream(seed, labelDeal, round)
+	// Fisher-Yates: every ordering of the deck is equally likely.
+	for i := DeckSize - 1; i > 0; i-- {
+		j := src.below(uint64(i) + 1)
+		deck[i], deck[j] = deck[j], deck[i]
+	}
+	return deck
 }
 
 // FirstDealer returns the seat that deals round 1.
