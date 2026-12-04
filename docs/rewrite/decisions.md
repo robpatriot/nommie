@@ -919,14 +919,14 @@ Keep everything in one repository.
 - **Database URL:** one complete URL per role, not assembled from parts.
 - **Configuration:** read and validate it once at start-up. Refuse to start on anything missing or malformed.
 
-**Status:** agreed in outline. Review the details when the skeleton is built (D-51).
+**Status:** the task runner, the test entry point and the version pins are built as described. The rest is agreed in outline and settled by the step that first needs it: `just dev` and how Caddy runs in development at the streaming spike (D-51), and the environment and configuration rules with the first code that reads configuration.
 
 ### D-45 — Dependency policy
 
 - One library per concern.
 - Prefer the standard library. Adding a dependency needs a reason.
 - No pre-release libraries on the sign-in path.
-- Automate update pull requests, grouped weekly.
+- Automate update pull requests, grouped weekly, one group each for Go modules, frontend packages and GitHub Actions. Propose a release only once it is a week old. The `golangci-lint` version file and the Node major version are not covered; update them by hand.
 - Run a vulnerability check in CI: `govulncheck` for Go and the package manager's audit for the frontend. A finding blocks merging. Audit the frontend's production dependencies only: advisories against development tools do not reach users.
 - Refer to each GitHub Action by exact commit, with its version in a comment. A version tag can be moved to different code; a commit cannot.
 
@@ -962,6 +962,14 @@ Set up CI before any feature code. v2 had none; its only gate was a local hook t
 - Land every change through a pull request, including changes written by agents.
 - The agent opens the pull request, watches the checks with the GitHub command-line tool, and merges by squash once they pass.
 - These rules start when CI exists. Until then, changes merge directly.
+
+**Repository settings**
+
+These live on GitHub, not in the repository's files:
+
+- A ruleset on the main branch requires a pull request with no approving review, requires the `checks` and `vulnerabilities` jobs to pass, and blocks force pushes and deletion. Nobody is exempt, the owner included; in an emergency, disable the ruleset and enable it again afterwards.
+- A branch need not be up to date with the main branch before merging. Revisit if two people or agents work in parallel.
+- Squash is the only merge method. A branch is deleted when its pull request merges.
 
 **Why:** nothing reaches the main branch without passing the checks, and each change has a reviewable record. The cost is one extra step when working alone.
 
