@@ -2,7 +2,7 @@
 name: test-engineer
 description: Writes and runs tests for one package or feature from its specification and public interface. Use when a specification and an interface exist and independent tests are wanted. It reports failures; it never changes the code under test.
 tools: Read, Grep, Glob, Edit, Write, Bash
-model: fable
+model: sonnet
 hooks:
   PreToolUse:
     - matcher: "Bash"
