@@ -59,23 +59,64 @@ run() {
   case "$scope" in
     backend/unit)
       # go test needs a package; default to all of them when none is named.
-      local arg mod has_pkg= targeted=$#
+      local arg mod flags=() pkgs=() targeted=$#
       mod=$(go list -m)
+      local prev=
       for arg in "$@"; do
-        case "$arg" in ./* | . | "$mod" | "$mod"/*) has_pkg=1 ;; esac
+        case "$prev" in
+          # The value of a flag, which may look like a package: "-run .".
+          -run | -skip | -count | -timeout) flags+=("$arg"); prev=; continue ;;
+        esac
+        case "$arg" in
+          ./* | . | "$mod" | "$mod"/*) pkgs+=("$arg") ;;
+          *) flags+=("$arg") ;;
+        esac
+        prev=$arg
       done
-      [ -n "$has_pkg" ] || set -- "$@" ./...
-      # The race detector otherwise sleeps for a second as each package exits.
-      if out=$(GORACE=atexit_sleep_ms=0 go test -race "$@" 2>&1); then
+      [ ${#pkgs[@]} -gt 0 ] || pkgs=(./...)
+
+      # The race detector slows tests several times over. The engine starts
+      # no goroutines (a test in the package checks), so run that package
+      # without it and every other package with it. docs/testing.md gives the
+      # rule this places on the engine's tests.
+      local pkg listed raced=() unraced=() status=0 part
+      # Standard output alone is the package list; go list also writes
+      # warnings and download progress to standard error.
+      if ! listed=$(go list "${pkgs[@]}" 2>/dev/null); then
+        go list "${pkgs[@]}" 2>&1 >/dev/null
+        return 1
+      fi
+      if [ -z "$listed" ]; then
+        echo "no Go packages matched: ${pkgs[*]}"
+        return 1
+      fi
+      for pkg in $listed; do
+        case "$pkg" in
+          "$mod"/internal/engine) unraced+=("$pkg") ;;
+          *) raced+=("$pkg") ;;
+        esac
+      done
+      out=
+      if [ ${#raced[@]} -gt 0 ]; then
+        # The race detector otherwise sleeps for a second as each package exits.
+        part=$(GORACE=atexit_sleep_ms=0 go test -race "${flags[@]}" "${raced[@]}" 2>&1) || status=1
+        out+=$part$'\n'
+      fi
+      if [ ${#unraced[@]} -gt 0 ]; then
+        part=$(go test "${flags[@]}" "${unraced[@]}" 2>&1) || status=1
+        out+=$part$'\n'
+      fi
+
+      if [ $status -eq 0 ]; then
         # go test exits 0 when a filter matches nothing; a mistyped test name
         # must not read as a pass.
-        if [ "$targeted" -gt 0 ] && ! printf '%s\n' "$out" | grep -E '^ok ' | grep -qv 'no tests to run'; then
+        if [ "$targeted" -gt 0 ] && ! printf '%s' "$out" | grep -E '^ok ' | grep -qv 'no tests to run'; then
           echo "no Go tests matched: $*"
           return 1
         fi
         return 0
       fi
-      printf '%s\n' "$out" | grep -Ev '^(ok|\?) |^FAIL$'
+      printf '%s' "$out" | grep -Ev '^(ok|\?) |^FAIL$'
       return 1
       ;;
     frontend/unit)

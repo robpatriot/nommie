@@ -7,7 +7,7 @@ folder is temporary: delete it once the setup stages below are finished.
 ## Where things stand
 
 - **The application code is the skeleton and the start of the engine:**
-  - `internal/engine`: cards, seats and the deal;
+  - `internal/engine`: the rules of play, from the deal to the final scores;
   - the Go module, `cmd/server` with the liveness endpoint, and a `justfile`;
   - `web/`, an empty front-end project with one placeholder page and its test;
   - `scripts/lint`, which covers both and checks the paths named in the
@@ -43,22 +43,21 @@ streaming spike, whose findings are in D-07, D-19, D-21 and D-39. The spike's
 code is on the unmerged branch `spike-streaming`; delete that branch once the
 real streams exist (step 6).
 
-Step 3, the engine (D-12 to D-14, D-40), is built in four branches. The first
-is done: `docs/game-rules.md`, the specification, and `internal/engine` with
-cards, seats and the deterministic deal. A lint rule limits what that package
-may import.
+Step 3, the engine (D-12 to D-14, D-40), is built in branches. Two are done:
+`internal/engine` holds cards, seats and the deterministic deal; the phases
+from bidding to finished; the single `Apply` function with its events and
+rule errors; scoring; and the legal actions for the seat to act. Lint rules
+limit what the package may import and check that every switch over its sealed
+types is complete. `docs/game-rules.md` is the specification.
 
-1. **Engine, play:** the phases for bidding, trump choice and trick play, the
-   single apply function, scoring, the 26 rounds and the event list (D-18),
-   with the whole-game properties of D-40. Add the linter that checks every
-   switch over phases is complete (D-13). Use the `test-engineer` subagent
-   for the whole-game properties: its first real use.
-2. **Engine, views and legal actions** (D-14), with the hidden-information
-   property.
-3. **Engine, lobby and lifecycle:** joining, leaving, readiness, AI seats,
+1. **Engine, views** (D-14): the view each seat may see, built only by the
+   engine and carrying the viewer's legal actions, with the
+   hidden-information property.
+2. **Engine, lobby and lifecycle:** joining, leaving, readiness, AI seats,
    starting, host transfer, rejoining and the abandoned phase (D-22 to D-25).
-   The player id type is defined here. The check that keeps other packages
-   from implementing rules (D-12) is added when such packages exist.
+   The player id type is defined here, and the lobby's start action takes
+   over from `engine.Start`. The check that keeps other packages from
+   implementing rules (D-12) is added when such packages exist.
 
 The work:
 - can rely on these tools, present on the development machine as of
