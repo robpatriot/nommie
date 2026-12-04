@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Single entry point for the vulnerability checks (D-45).
+set -eu
+cd "$(dirname "$0")/.."
+
+# Reports only vulnerabilities in code the module actually calls.
+go tool govulncheck ./...
+
+# Production dependencies only: advisories against development tools do not
+# reach users.
+pnpm --dir web audit --prod

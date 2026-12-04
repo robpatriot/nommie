@@ -927,7 +927,8 @@ Keep everything in one repository.
 - Prefer the standard library. Adding a dependency needs a reason.
 - No pre-release libraries on the sign-in path.
 - Automate update pull requests, grouped weekly.
-- Run a vulnerability check in CI: `govulncheck` for Go and the package manager's audit for the frontend.
+- Run a vulnerability check in CI: `govulncheck` for Go and the package manager's audit for the frontend. A finding blocks merging. Audit the frontend's production dependencies only: advisories against development tools do not reach users.
+- Refer to each GitHub Action by exact commit, with its version in a comment. A version tag can be moved to different code; a commit cannot.
 
 ### D-46 — Continuous integration from the first commit
 
@@ -947,7 +948,8 @@ Set up CI before any feature code. v2 had none; its only gate was a local hook t
 **Adding the checks**
 
 - Wire each check in the change that introduces what it checks. Do not add placeholder content to make a check run.
-- The skeleton (D-51) wires the Go checks, the agent-documentation path check, and the frontend checks against an empty frontend project that it creates.
+- The skeleton (D-51) wires the Go checks, the agent-documentation path check, the vulnerability checks (D-45), and the frontend checks against an empty frontend project that it creates.
+- CI runs `scripts/lint`, `scripts/test` and `scripts/vuln`, the same entry points used locally (D-44).
 - Not yet wired; delete each line when its check is added:
   - protobuf lint and the breaking-change check;
   - the generated-code check;
