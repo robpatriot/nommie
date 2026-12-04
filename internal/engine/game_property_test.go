@@ -371,10 +371,29 @@ func audit(t *rapid.T, g game) {
 	}
 }
 
-func TestGameFollowsRules(t *testing.T) {
+// TestWholeGames plays random games and makes three checks on each: that
+// LegalActions and Apply agree at the states passed through, that the game
+// followed the rules, and that replaying its actions reproduces it.
+//
+// One game passes through every round and hand size, so a few dozen games
+// reach the rare situations many times. rapid sets its number of cases for
+// the whole run, not per test, so this property plays a game in one case in
+// four of the default hundred: about 25 games.
+func TestWholeGames(t *testing.T) {
+	t.Parallel()
+	games := 0
 	rapid.Check(t, func(t *rapid.T) {
-		audit(t, playGame(t, nil))
+		if rapid.IntRange(0, 3).Draw(t, "one case in four plays a game") != 0 {
+			return
+		}
+		games++
+		g := playGame(t, legalActionsProbe(t))
+		audit(t, g)
+		replay(t, g)
 	})
+	if games == 0 {
+		t.Fatal("every case was skipped: no game was played")
+	}
 }
 
 // candidates is every action worth trying for a round of hand size hs: bids
@@ -414,94 +433,92 @@ func isRuleError(err error) bool {
 	return errors.As(err, &re)
 }
 
-func TestLegalActionsMatchApply(t *testing.T) {
-	rapid.Check(t, func(t *rapid.T) {
-		cardStates := 0
-		playGame(t, func(state engine.State, toAct engine.Seat, legal []engine.Action) {
-			// Card play is most of a game. Probing one such state in three
-			// keeps the run short and still covers thousands of them.
-			if _, playing := state.(engine.Playing); playing {
-				cardStates++
-				if cardStates%3 != 0 {
-					return
-				}
-			}
-			_, active := engine.ToAct(state)
-			for _, seat := range []engine.Seat{0, 1, 2, 3} {
-				if active && seat == toAct {
-					continue
-				}
-				// A seat that is not to act is refused, even with an action
-				// that is legal for the seat to act.
-				probes := legal
-				if !active {
-					probes = candidates(0)[:3]
-				}
-				if len(probes) > 3 {
-					probes = []engine.Action{probes[0], probes[len(probes)-1]}
-				}
-				for _, a := range probes {
-					next, events, err := engine.Apply(state, seat, a)
-					if err == nil {
-						t.Fatalf("seat %d (to act: %d) had %#v accepted in %T", seat, toAct, a, state)
-					}
-					if !isRuleError(err) || next != nil || events != nil {
-						t.Fatalf("seat %d: %#v gave state %v, events %v, error %v", seat, a, next, events, err)
-					}
-					if active {
-						var oot engine.OutOfTurnError
-						if !errors.As(err, &oot) || oot.ToAct != toAct {
-							t.Fatalf("seat %d: error %v, want OutOfTurnError for seat %d", seat, err, toAct)
-						}
-					}
-				}
-			}
-			if !active {
+// legalActionsProbe returns a visitor for playGame that checks, at the states
+// it is shown, that Apply accepts exactly the actions LegalActions offers.
+func legalActionsProbe(t *rapid.T) func(engine.State, engine.Seat, []engine.Action) {
+	cardStates := 0
+	return func(state engine.State, toAct engine.Seat, legal []engine.Action) {
+		// Card play is most of a game. Probing one such state in three
+		// keeps the run short and still covers thousands of them.
+		if _, playing := state.(engine.Playing); playing {
+			cardStates++
+			if cardStates%3 != 0 {
 				return
 			}
-			for _, a := range candidates(roundHandSize(state)) {
-				next, _, err := engine.Apply(state, toAct, a)
-				if slices.Contains(legal, a) {
-					if err != nil || next == nil {
-						t.Fatalf("offered %#v refused in %T: %v", a, state, err)
+		}
+		_, active := engine.ToAct(state)
+		for _, seat := range []engine.Seat{0, 1, 2, 3} {
+			if active && seat == toAct {
+				continue
+			}
+			// A seat that is not to act is refused, even with an action
+			// that is legal for the seat to act.
+			probes := legal
+			if !active {
+				probes = candidates(0)[:3]
+			}
+			if len(probes) > 3 {
+				probes = []engine.Action{probes[0], probes[len(probes)-1]}
+			}
+			for _, a := range probes {
+				next, events, err := engine.Apply(state, seat, a)
+				if err == nil {
+					t.Fatalf("seat %d (to act: %d) had %#v accepted in %T", seat, toAct, a, state)
+				}
+				if !isRuleError(err) || next != nil || events != nil {
+					t.Fatalf("seat %d: %#v gave state %v, events %v, error %v", seat, a, next, events, err)
+				}
+				if active {
+					var oot engine.OutOfTurnError
+					if !errors.As(err, &oot) || oot.ToAct != toAct {
+						t.Fatalf("seat %d: error %v, want OutOfTurnError for seat %d", seat, err, toAct)
 					}
-				} else if err == nil || !isRuleError(err) {
-					t.Fatalf("not offered %#v in %T: error %v, want a RuleError", a, state, err)
 				}
 			}
-		})
-	})
+		}
+		if !active {
+			return
+		}
+		for _, a := range candidates(roundHandSize(state)) {
+			next, _, err := engine.Apply(state, toAct, a)
+			if slices.Contains(legal, a) {
+				if err != nil || next == nil {
+					t.Fatalf("offered %#v refused in %T: %v", a, state, err)
+				}
+			} else if err == nil || !isRuleError(err) {
+				t.Fatalf("not offered %#v in %T: error %v, want a RuleError", a, state, err)
+			}
+		}
+	}
 }
 
-func TestReplayReproducesGame(t *testing.T) {
-	rapid.Check(t, func(t *rapid.T) {
-		g := playGame(t, nil)
-
-		start, err := engine.Start(g.seed)
+// replay applies the game's recorded actions again from its seed and checks
+// that the same states and events come back.
+func replay(t *rapid.T, g game) {
+	start, err := engine.Start(g.seed)
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if !reflect.DeepEqual(start, g.start) {
+		t.Fatalf("Start gave a different first state from the same seed")
+	}
+	var state engine.State = start
+	for i, m := range g.moves {
+		next, events, err := engine.Apply(state, m.seat, m.action)
 		if err != nil {
-			t.Fatalf("Start: %v", err)
+			t.Fatalf("replay move %d: %v", i, err)
 		}
-		if !reflect.DeepEqual(start, g.start) {
-			t.Fatalf("Start gave a different first state from the same seed")
+		if !reflect.DeepEqual(events, m.events) {
+			t.Fatalf("replay move %d (%#v by seat %d) gave different events", i, m.action, m.seat)
 		}
-		var state engine.State = start
-		for i, m := range g.moves {
-			next, events, err := engine.Apply(state, m.seat, m.action)
-			if err != nil {
-				t.Fatalf("replay move %d: %v", i, err)
-			}
-			if !reflect.DeepEqual(events, m.events) {
-				t.Fatalf("replay move %d (%#v by seat %d) gave different events", i, m.action, m.seat)
-			}
-			// Comparing whole states is slow and they grow through the game,
-			// so compare when a trick or round ends and at intervals between.
-			if (len(events) > 1 || i%5 == 0) && !reflect.DeepEqual(next, m.after) {
-				t.Fatalf("replay move %d (%#v by seat %d) differs from the original", i, m.action, m.seat)
-			}
-			state = next
+		// Comparing whole states is slow and they grow through the game,
+		// so compare when a trick or round ends and at intervals between.
+		if (len(events) > 1 || i%5 == 0) && !reflect.DeepEqual(next, m.after) {
+			t.Fatalf("replay move %d (%#v by seat %d) differs from the original", i, m.action, m.seat)
 		}
-		if !reflect.DeepEqual(state, g.final) {
-			t.Fatalf("replayed final state differs from the original")
-		}
-	})
+		state = next
+	}
+	if !reflect.DeepEqual(state, g.final) {
+		t.Fatalf("replayed final state differs from the original")
+	}
 }

@@ -76,8 +76,9 @@ run() {
       [ ${#pkgs[@]} -gt 0 ] || pkgs=(./...)
 
       # The race detector slows tests several times over. The engine starts
-      # no goroutines (a test in the package checks), so there it can find
-      # nothing: run that package without it and every other package with it.
+      # no goroutines (a test in the package checks), so run that package
+      # without it and every other package with it. docs/testing.md gives the
+      # rule this places on the engine's tests.
       local pkg listed raced=() unraced=() status=0 part
       # Standard output alone is the package list; go list also writes
       # warnings and download progress to standard error.

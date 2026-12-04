@@ -95,6 +95,7 @@ func undealt(seed Seed, round int) []Card {
 }
 
 func TestDealSuitsAreFairToEverySeat(t *testing.T) {
+	t.Parallel()
 	for _, round := range fairnessRounds {
 		for batch := range fairnessBatches {
 			var bySeat [Seats][4]int
@@ -131,6 +132,7 @@ func TestDealSuitsAreFairToEverySeat(t *testing.T) {
 }
 
 func TestDealRanksAreFairToEverySeat(t *testing.T) {
+	t.Parallel()
 	for _, round := range fairnessRounds {
 		for batch := range fairnessBatches {
 			var bySeat [Seats][13]int
@@ -185,6 +187,7 @@ func TestDealRanksAreFairToEverySeat(t *testing.T) {
 // Long suits and voids are what players notice in a 13-card hand, so no seat
 // may receive them more often than the others.
 func TestDealLongSuitsAndVoidsAreFairToEverySeat(t *testing.T) {
+	t.Parallel()
 	const (
 		round = 1
 		// The widest allowed gap between two seats' rates of holding a suit
@@ -238,6 +241,7 @@ func TestDealLongSuitsAndVoidsAreFairToEverySeat(t *testing.T) {
 // since the deck starts sorted by suit. In a well-shuffled deck the number of
 // neighbouring pairs of the same suit averages 51 x 12/51 = 12.
 func TestShuffleDoesNotClumpSuits(t *testing.T) {
+	t.Parallel()
 	const (
 		round        = 1
 		expectedMean = 12.0
