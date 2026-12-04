@@ -1,6 +1,6 @@
 # Handover: state of the Claude Code setup
 
-Last updated 2026-12-03. A new session reads this first, then
+Last updated 2026-12-04. A new session reads this first, then
 `docs/rewrite/decisions.md`, which is the authority on what to build. This
 folder is temporary: delete it once the setup stages below are finished.
 
@@ -17,7 +17,7 @@ folder is temporary: delete it once the setup stages below are finished.
 - **Stage 1 of the setup is built and tested in a live session:**
   - `CLAUDE.md` and the rules in `.claude/rules/`;
   - the `code-reviewer` subagent, whose Bash is limited by a guard hook to
-    `scripts/test` and read-only git;
+    `scripts/test`, `scripts/lint` and read-only git;
   - a hook that formats every edited file: `gofmt` for Go, and Prettier for
     files under `web/`, which needs `pnpm install` to have been run there;
   - `scripts/test`, wired for the unit tier of both areas; the integration and
@@ -32,10 +32,8 @@ folder is temporary: delete it once the setup stages below are finished.
 1. **Build the skeleton,** step 1 of the build order (D-51): repository
    layout, CI and the task runner. Three branches are done: the Go module with a
    minimal server, lint and `just`; the empty front-end project; and
-   `scripts/test` wired to real runners. Next, build the Stop hook quality gate
-   from the table below, whose trigger has occurred. Then the remaining
-   branches, in order: CI; then protection on `main`, which can only require
-   checks that exist. This
+   `scripts/test` wired to real runners. The remaining branches, in order: CI;
+   then protection on `main`, which can only require checks that exist. This
    step also:
    - wires only the CI checks that have something to check (D-46);
    - can rely on these tools, present on the development machine as of
@@ -55,7 +53,6 @@ Each is built when its trigger occurs, not before.
 | Stage | Build it when |
 |---|---|
 | Permissions: commands allowed without asking, and commands forbidden | Approval prompts become a nuisance, or a week of real use has shown which commands recur |
-| Stop hook quality gate: runs the fast tests when a turn ends and feeds failures back | Due now: Go tests exist and `scripts/test` runs them |
 | Test engineer subagent: works from the spec and public interfaces, reports failures without fixing code | A spec and an interface exist for it to test against |
 | Rules for the review loop: when the reviewer and test engineer run, what each receives, a cap of one or two rounds | The reviewer has been used on several real changes |
 | Worktrees for parallel agents | Two agents are actually wanted at once |
@@ -100,8 +97,14 @@ Checked on 2026-12-03 with version 2.1.335. Check again before relying on them.
 
 ## Things to carry forward
 
+- No Stop hook runs the tests when a turn ends. A turn can end with a task
+  half done, when failing tests are expected. The reviewer runs the tests and
+  the linters on every finished unit of work. It is the only check until CI
+  and protection on `main` are built; from then CI gates `main` as well.
+  Reconsider only if work is seen being presented with failing tests.
 - Explain the reasoning when building the container and deployment setup
   (D-47). Understanding it is a goal, not only having it work.
-- The reviewer has been run once, on a planted test. It found every planted
-  fault and stayed within its limits, but once listed findings out of severity
-  order. Adjust its instructions only after several real reviews.
+- The reviewer has been run on a planted test and on the skeleton branches.
+  It stayed within its limits and found real faults. Its instructions were
+  changed once, to make running the tests and the linters a precondition of
+  every review.
