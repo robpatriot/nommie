@@ -12,7 +12,9 @@ folder is temporary: delete it once the setup stages below are finished.
   - `scripts/lint`, which covers both and checks the paths named in the
     agent documentation; `scripts/vuln`, the vulnerability checks;
   - `.github/workflows/ci.yml`, which runs those scripts and `scripts/test`
-    on every pull request and every push to `main`.
+    on every pull request and every push to `main`;
+  - `.github/dependabot.yml`, the weekly dependency update pull requests.
+- **`main` is protected** by a ruleset on GitHub; D-46 records its settings.
 - **The rewrite decisions are complete:** D-01 to D-51 in
   `docs/rewrite/decisions.md`, with one item open in
   `docs/rewrite/open-items.md`. The files in `docs/rewrite/v2-reference/` are
@@ -32,21 +34,22 @@ folder is temporary: delete it once the setup stages below are finished.
 
 ## Next steps, in order
 
-1. **Build the skeleton,** step 1 of the build order (D-51): repository
-   layout, CI and the task runner. Four branches are done: the Go module with a
-   minimal server, lint and `just`; the empty front-end project; `scripts/test`
-   wired to real runners; and CI. What remains is protection on `main`,
-   requiring the CI jobs `checks` and `vulnerabilities`, and automated
-   dependency update pull requests (D-45). This
-   step also:
+The skeleton, step 1 of the build order (D-51), is finished: `main` is
+protected, CI runs on every pull request, and dependency updates arrive as
+weekly pull requests.
+
+1. **Build the streaming spike,** step 2 of the build order: a throwaway
+   Connect stream from the browser through Caddy to Go. It is the condition
+   attached to D-07. This step also:
+   - settles `just dev` and how Caddy runs in development (D-44);
+   - adds the protobuf checks to CI if any API definition is kept (D-46);
    - can rely on these tools, present on the development machine as of
-     2026-12-03: Go 1.27, Node 26 (through `nvm`), pnpm 12, `just` 1.21,
+     2026-12-04: Go 1.27, Node 26 (through `nvm`), pnpm 12, `just` 1.21,
      `buf`, `psql` 16, `gh`, `golangci-lint` 2.15, and Docker 29 with Compose
      (Docker works only while Docker Desktop is running on the host; D-44 runs
      Postgres in Docker);
-   - has no `sqlc` or `goose` installed; D-44 pins the generators through Go's
-     `tool` directive, so they may need no separate install;
-   - reviews the remaining details of D-44.
+   - has no `sqlc`, `goose` or Caddy installed; D-44 pins the generators
+     through Go's `tool` directive, so they may need no separate install.
 
 ## Later setup stages
 
