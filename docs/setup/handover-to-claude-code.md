@@ -6,10 +6,13 @@ folder is temporary: delete it once the setup stages below are finished.
 
 ## Where things stand
 
-- **The only application code is the first two skeleton branches:**
+- **The only application code is the skeleton:**
   - the Go module, `cmd/server` with the liveness endpoint, and a `justfile`;
   - `web/`, an empty front-end project with one placeholder page and its test;
-  - `scripts/lint`, which covers both.
+  - `scripts/lint`, which covers both and checks the paths named in the
+    agent documentation; `scripts/vuln`, the vulnerability checks;
+  - `.github/workflows/ci.yml`, which runs those scripts and `scripts/test`
+    on every pull request and every push to `main`.
 - **The rewrite decisions are complete:** D-01 to D-51 in
   `docs/rewrite/decisions.md`, with one item open in
   `docs/rewrite/open-items.md`. The files in `docs/rewrite/v2-reference/` are
@@ -30,12 +33,12 @@ folder is temporary: delete it once the setup stages below are finished.
 ## Next steps, in order
 
 1. **Build the skeleton,** step 1 of the build order (D-51): repository
-   layout, CI and the task runner. Three branches are done: the Go module with a
-   minimal server, lint and `just`; the empty front-end project; and
-   `scripts/test` wired to real runners. The remaining branches, in order: CI;
-   then protection on `main`, which can only require checks that exist. This
+   layout, CI and the task runner. Four branches are done: the Go module with a
+   minimal server, lint and `just`; the empty front-end project; `scripts/test`
+   wired to real runners; and CI. What remains is protection on `main`,
+   requiring the CI jobs `checks` and `vulnerabilities`, and automated
+   dependency update pull requests (D-45). This
    step also:
-   - wires only the CI checks that have something to check (D-46);
    - can rely on these tools, present on the development machine as of
      2026-12-03: Go 1.27, Node 26 (through `nvm`), pnpm 12, `just` 1.21,
      `buf`, `psql` 16, `gh`, `golangci-lint` 2.15, and Docker 29 with Compose
@@ -43,7 +46,6 @@ folder is temporary: delete it once the setup stages below are finished.
      Postgres in Docker);
    - has no `sqlc` or `goose` installed; D-44 pins the generators through Go's
      `tool` directive, so they may need no separate install;
-   - starts the pull request flow (D-46);
    - reviews the remaining details of D-44.
 
 ## Later setup stages
@@ -62,9 +64,9 @@ Each is built when its trigger occurs, not before.
 ## How changes land
 
 - Follow "How we work" in `CLAUDE.md`.
-- Until CI exists: after approval, commit on the task's branch, fast-forward
-  `main`, push and delete the branch. From the skeleton step the pull request
-  flow in D-46 replaces this.
+- After approval, commit on the task's branch, push it and open a pull
+  request. Watch the checks with the GitHub command-line tool and merge by
+  squash once they pass (D-46).
 - Pushing needs the session to see a loaded SSH agent: start the agent and add
   the key in a shell, then launch the editor from that shell. The GitHub
   command-line tool is installed and signed in.

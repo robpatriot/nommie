@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Single entry point for linting: Go, then the front end (formatting, lint and
-# type checking). The golangci-lint version is pinned in
+# Single entry point for linting: Go, the front end (formatting, lint and
+# type checking), then the paths named in the agent documentation. The golangci-lint version is pinned in
 # .golangci-lint-version; a different installed version is an error, so local
 # and CI results cannot differ.
 set -eu
@@ -19,3 +19,5 @@ golangci-lint run ./...
 for check in format:check lint typecheck; do
   pnpm --dir web --silent run "$check"
 done
+
+scripts/check-doc-paths

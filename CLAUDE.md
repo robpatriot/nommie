@@ -18,8 +18,9 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
 - At the end of a unit of work that changes code files, request the
   `code-reviewer` subagent. Give it the task's intent and the branch, not your
   reasoning. Changes to documents alone need no review.
-- Then summarise the change and wait for approval. Once approved, commit
-  without asking again. Never commit before approval.
+- Then commit on the task's branch, push it and open a pull request, and fix
+  the change until its checks pass. Summarise it and wait for approval. Once
+  approved, merge by squash without asking again. Never merge before approval.
 - Commit messages and pull request descriptions carry no AI attribution: no
   `Co-Authored-By` trailer and no "Generated with" line.
 - Everything written to the repo is impersonal: no personal names, and nothing

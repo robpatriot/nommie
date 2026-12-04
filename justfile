@@ -10,6 +10,10 @@ test *args:
 lint:
     @scripts/lint
 
+# Run the vulnerability checks.
+vuln:
+    @scripts/vuln
+
 # Run the server.
 run:
     go run ./cmd/server
