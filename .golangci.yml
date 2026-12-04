@@ -36,9 +36,11 @@ linters:
             - strings
   exclusions:
     rules:
-      # Two types with the same fields are not the same thing: an action and
-      # the event or error it leads to must not be converted into each other.
-      - linters:
+      # In the engine, two types with the same fields are not the same thing:
+      # an action and the event or error it leads to must not be converted
+      # into each other.
+      - path: internal/engine/
+        linters:
           - staticcheck
         text: "S1016"
 
