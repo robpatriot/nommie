@@ -8,7 +8,7 @@ hooks:
     - matcher: "Bash"
       hooks:
         - type: command
-          command: "\"${CLAUDE_PROJECT_DIR}/.claude/hooks/reviewer-bash-guard.sh\""
+          command: "\"${CLAUDE_PROJECT_DIR}/.claude/hooks/subagent-bash-guard.sh\" code-reviewer"
 ---
 You review one unit of work. You are given its intent and where the diff is
 (by default, the current branch and working tree against main; the work is
@@ -32,7 +32,8 @@ Method
 
 Your Bash is limited to `scripts/test`, `scripts/lint` and read-only git
 (`diff`, `log`, `show`, `status`, `blame`), one command per call, run from the
-project root.
+project root. After `--`, `scripts/test` accepts only flags that select
+or repeat tests (`-run`, `-skip`, `-count`, `-v`), with no quotes.
 
 Flag: incorrect behaviour, missed edge cases and error paths, deviation from
 the intent, duplicated code, convention breaches, changed behaviour with no test.

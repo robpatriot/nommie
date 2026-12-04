@@ -24,6 +24,9 @@ folder is temporary: delete it once the setup stages below are finished.
   - `CLAUDE.md` and the rules in `.claude/rules/`;
   - the `code-reviewer` subagent, whose Bash is limited by a guard hook to
     `scripts/test`, `scripts/lint` and read-only git;
+  - the `test-engineer` subagent, which writes tests from a specification
+    and the public interface. One hook limits its Bash to the reviewer's
+    commands plus `go doc`; another lets it write test files only;
   - a hook that formats every edited file: `gofmt` for Go, and Prettier for
     files under `web/`, which needs `pnpm install` to have been run there;
   - `scripts/test`, wired for the unit tier of both areas; the integration and
@@ -45,15 +48,14 @@ is done: `docs/game-rules.md`, the specification, and `internal/engine` with
 cards, seats and the deterministic deal. A lint rule limits what that package
 may import.
 
-1. **Build the test engineer subagent** (see the table below). Its trigger is
-   met, and it is first used on the next branch.
-2. **Engine, play:** the phases for bidding, trump choice and trick play, the
+1. **Engine, play:** the phases for bidding, trump choice and trick play, the
    single apply function, scoring, the 26 rounds and the event list (D-18),
    with the whole-game properties of D-40. Add the linter that checks every
-   switch over phases is complete (D-13).
-3. **Engine, views and legal actions** (D-14), with the hidden-information
+   switch over phases is complete (D-13). Use the `test-engineer` subagent
+   for the whole-game properties: its first real use.
+2. **Engine, views and legal actions** (D-14), with the hidden-information
    property.
-4. **Engine, lobby and lifecycle:** joining, leaving, readiness, AI seats,
+3. **Engine, lobby and lifecycle:** joining, leaving, readiness, AI seats,
    starting, host transfer, rejoining and the abandoned phase (D-22 to D-25).
    The player id type is defined here. The check that keeps other packages
    from implementing rules (D-12) is added when such packages exist.
@@ -74,7 +76,6 @@ Each is built when its trigger occurs, not before.
 | Stage | Build it when |
 |---|---|
 | Permissions: commands allowed without asking, and commands forbidden | Approval prompts become a nuisance, or a week of real use has shown which commands recur |
-| Test engineer subagent: works from the spec and public interfaces, reports failures without fixing code | A spec and an interface exist for it to test against |
 | Rules for the review loop: when the reviewer and test engineer run, what each receives, a cap of one or two rounds | The reviewer has been used on several real changes |
 | Worktrees for parallel agents | Two agents are actually wanted at once |
 | Cost tuning, MCP connections, skills, further subagents | A specific problem appears |
@@ -114,9 +115,23 @@ Checked on 2026-12-03 with version 2.1.335. Check again before relying on them.
 - A subagent's `tools` field takes bare tool names. Limiting Bash to specific
   commands needs a `PreToolUse` hook in the agent's definition.
 - A `PostToolUse` hook that exits 2 sends its error output back to Claude.
-- New agent files are picked up without a restart.
+- A new agent file became usable within the same session, but not at once:
+  the first attempt to call it, moments after it was written, failed.
 
 ## Things to carry forward
+
+- The test engineer was tried once before use, on the engine's cards and deal
+  with a wrong hand size planted. It reported the fault with the sentence of
+  the rules it broke and left the code alone. It may read the code (it is told
+  not to derive expected values from it); its Go tests go in the external test
+  package, so they can call only the public interface.
+- The test engineer's hooks block direct edits and commands only. A test it
+  writes still runs with full access, and it can edit existing test files.
+  After each run, check `git status` and the diff: nothing but new test files
+  should have changed.
+- Both subagents pass runner arguments through `scripts/test`. The Bash guard
+  lets through only flags that select or repeat tests, because others write
+  files or run programs.
 
 - No Stop hook runs the tests when a turn ends. A turn can end with a task
   half done, when failing tests are expected. The reviewer runs the tests and
