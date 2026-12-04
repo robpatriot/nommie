@@ -1,0 +1,182 @@
+package engine
+
+import "slices"
+
+// Viewer is who a view is for: one of the seats, or a spectator. The zero
+// value is a spectator.
+type Viewer struct {
+	seat   Seat
+	seated bool
+}
+
+// SeatViewer returns the viewer sitting at seat. A seat that is not one of
+// the four gives a spectator, so that a bad seat number can never be handed
+// somebody's cards.
+func SeatViewer(seat Seat) Viewer {
+	return Viewer{seat: seat, seated: seat.Valid()}
+}
+
+// Spectator returns a viewer with no seat.
+func Spectator() Viewer {
+	return Viewer{}
+}
+
+// Seat returns the viewer's seat, or false for a spectator.
+func (v Viewer) Seat() (Seat, bool) {
+	return v.seat, v.seated
+}
+
+// View is what one viewer may see of a game. It is the only form in which a
+// game leaves this package for a browser or an AI player, and ViewFor is the
+// only way to make one. It mirrors State, one type per phase, and has nowhere
+// to hold what must stay hidden: the seed, from which every deal follows, and
+// the other seats' hands.
+//
+//sumtype:decl
+type View interface {
+	Phase() Phase
+	isView()
+}
+
+// GameView is the part of every view that describes the game so far.
+type GameView struct {
+	Viewer    Viewer
+	Completed []RoundResult
+	Totals    [Seats]int
+}
+
+// RoundView is the part of a view that describes a round in progress.
+type RoundView struct {
+	Number    int
+	Dealer    Seat
+	HandSize  int // cards dealt to each seat this round
+	ToAct     Seat
+	CardsHeld [Seats]int // how many cards each seat still holds
+	// Hand is the viewer's own cards. It is empty for a spectator.
+	Hand []Card
+}
+
+// BiddingView is a view of a round being bid.
+type BiddingView struct {
+	GameView
+	RoundView
+	Bids []SeatBid // in the order made, starting left of the dealer
+	// Options is every bid in range, each with the reason it is refused if it
+	// is. It is set only when the viewer is to act.
+	Options []BidOption
+}
+
+// SeatBid is a bid and the seat that made it.
+type SeatBid struct {
+	Seat   Seat
+	Tricks int
+}
+
+// TrumpSelectionView is a view of a round awaiting its trump.
+type TrumpSelectionView struct {
+	GameView
+	RoundView
+	Bids [Seats]int
+	// Choices is the trumps that may be chosen. It is set only when the
+	// viewer is to act.
+	Choices []Trump
+}
+
+// PlayingView is a view of a round whose tricks are being played.
+type PlayingView struct {
+	GameView
+	RoundView
+	Bids      [Seats]int
+	Trump     Trump
+	Tricks    []Trick // completed tricks of this round, in order
+	TricksWon [Seats]int
+	Leader    Seat   // led the current trick, or will lead it
+	Plays     []Card // the current trick so far, starting with the leader's card
+	// Playable is the cards of Hand that may be played. It is set only when
+	// the viewer is to act.
+	Playable []Card
+}
+
+// FinishedView is a view of a finished game.
+type FinishedView struct {
+	GameView
+	Winners []Seat
+}
+
+func (BiddingView) Phase() Phase        { return PhaseBidding }
+func (TrumpSelectionView) Phase() Phase { return PhaseTrumpSelection }
+func (PlayingView) Phase() Phase        { return PhasePlaying }
+func (FinishedView) Phase() Phase       { return PhaseFinished }
+
+func (BiddingView) isView()        {}
+func (TrumpSelectionView) isView() {}
+func (PlayingView) isView()        {}
+func (FinishedView) isView()       {}
+
+// ViewFor returns what viewer may see of state. Everything in it is a copy:
+// changing a view cannot change the state. It returns nil for a nil state.
+func ViewFor(state State, viewer Viewer) View {
+	switch s := state.(type) {
+	case Bidding:
+		v := BiddingView{
+			GameView:  s.gameView(viewer),
+			RoundView: s.roundView(viewer, s.nextBidder()),
+		}
+		for i, tricks := range s.Bids {
+			v.Bids = append(v.Bids, SeatBid{Seat: seatOffset(s.Dealer, 1+i), Tricks: tricks})
+		}
+		if toActIs(viewer, v.ToAct) {
+			v.Options = s.BidOptions()
+		}
+		return v
+	case TrumpSelection:
+		v := TrumpSelectionView{
+			GameView:  s.gameView(viewer),
+			RoundView: s.roundView(viewer, s.WinningBidder()),
+			Bids:      s.Bids,
+		}
+		if toActIs(viewer, v.ToAct) {
+			v.Choices = slices.Clone(trumps[:])
+		}
+		return v
+	case Playing:
+		v := PlayingView{
+			GameView:  s.gameView(viewer),
+			RoundView: s.roundView(viewer, s.nextPlayer()),
+			Bids:      s.Bids,
+			Trump:     s.Trump,
+			Tricks:    slices.Clone(s.Tricks),
+			TricksWon: s.tricksWon(),
+			Leader:    s.Leader,
+			Plays:     slices.Clone(s.Plays),
+		}
+		if toActIs(viewer, v.ToAct) {
+			v.Playable = slices.Clone(s.playable())
+		}
+		return v
+	case Finished:
+		return FinishedView{GameView: s.gameView(viewer), Winners: s.Winners()}
+	}
+	return nil
+}
+
+func (g Game) gameView(viewer Viewer) GameView {
+	return GameView{Viewer: viewer, Completed: slices.Clone(g.Completed), Totals: g.Totals()}
+}
+
+func (r Round) roundView(viewer Viewer, toAct Seat) RoundView {
+	v := RoundView{Number: r.Number, Dealer: r.Dealer, HandSize: r.HandSize(), ToAct: toAct}
+	for seat, hand := range r.Hands {
+		v.CardsHeld[seat] = len(hand)
+	}
+	if seat, ok := viewer.Seat(); ok {
+		v.Hand = slices.Clone(r.Hands[seat])
+	}
+	return v
+}
+
+// toActIs reports whether viewer is the seat to act.
+func toActIs(viewer Viewer, toAct Seat) bool {
+	seat, ok := viewer.Seat()
+	return ok && seat == toAct
+}

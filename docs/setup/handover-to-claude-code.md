@@ -43,21 +43,21 @@ streaming spike, whose findings are in D-07, D-19, D-21 and D-39. The spike's
 code is on the unmerged branch `spike-streaming`; delete that branch once the
 real streams exist (step 6).
 
-Step 3, the engine (D-12 to D-14, D-40), is built in branches. Two are done:
+Step 3, the engine (D-12 to D-14, D-40), is built in branches. Three are done:
 `internal/engine` holds cards, seats and the deterministic deal; the phases
 from bidding to finished; the single `Apply` function with its events and
-rule errors; scoring; and the legal actions for the seat to act. Lint rules
-limit what the package may import and check that every switch over its sealed
-types is complete. `docs/game-rules.md` is the specification.
+rule errors; scoring; the legal actions for the seat to act; and `ViewFor`,
+the only way a game leaves the package, which gives each seat or a spectator
+what it may see. Lint rules limit what the package may import and check that
+every switch over its sealed types is complete. `docs/game-rules.md` is the
+specification.
 
-1. **Engine, views** (D-14): the view each seat may see, built only by the
-   engine and carrying the viewer's legal actions, with the
-   hidden-information property.
-2. **Engine, lobby and lifecycle:** joining, leaving, readiness, AI seats,
+1. **Engine, lobby and lifecycle:** joining, leaving, readiness, AI seats,
    starting, host transfer, rejoining and the abandoned phase (D-22 to D-25).
-   The player id type is defined here, and the lobby's start action takes
-   over from `engine.Start`. The check that keeps other packages from
-   implementing rules (D-12) is added when such packages exist.
+   The player id type is defined here, the views gain the lobby and abandoned
+   phases, and the lobby's start action takes over from `engine.Start`. The
+   check that keeps other packages from implementing rules (D-12) is added
+   when such packages exist.
 
 The work:
 - can rely on these tools, present on the development machine as of

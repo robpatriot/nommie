@@ -293,13 +293,19 @@ func trickWinner(trick Trick, trump Trump) Seat {
 	return winner
 }
 
+// tricksWon returns how many of the round's completed tricks each seat won.
+func (p Playing) tricksWon() [Seats]int {
+	var won [Seats]int
+	for _, trick := range p.Tricks {
+		won[trick.Winner]++
+	}
+	return won
+}
+
 // score returns the result of a round whose tricks have all been played: one
 // point per trick won, and the bonus for winning exactly the number bid.
 func (p Playing) score() RoundResult {
-	result := RoundResult{Dealer: p.Dealer, Bids: p.Bids, Trump: p.Trump}
-	for _, trick := range p.Tricks {
-		result.Tricks[trick.Winner]++
-	}
+	result := RoundResult{Dealer: p.Dealer, Bids: p.Bids, Trump: p.Trump, Tricks: p.tricksWon()}
 	for seat, won := range result.Tricks {
 		result.Scores[seat] = won
 		if won == p.Bids[seat] {
