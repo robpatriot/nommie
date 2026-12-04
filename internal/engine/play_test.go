@@ -17,6 +17,11 @@ func TestConstantsMatchTheRules(t *testing.T) {
 	}
 }
 
+// aiTable is a table of four AI players, for a game with no lobby.
+func aiTable() [Seats]Occupant {
+	return [Seats]Occupant{AI{}, AI{}, AI{}, AI{}}
+}
+
 // cards reads a space-separated list such as "AS KH 2C".
 func cards(t *testing.T, text string) []Card {
 	t.Helper()
@@ -615,13 +620,16 @@ func deepCopy(state State) State {
 	case Finished:
 		s.Game = copyGame(s.Game)
 		return s
+	case Lobby:
+		// A lobby holds no slices: copying the value copies everything.
+		return s
 	}
 	return nil
 }
 
 func TestAGamePlaysThroughAllRounds(t *testing.T) {
 	seed := pinnedSeed()
-	start, err := Start(seed)
+	start, err := Start(seed, aiTable())
 	if err != nil {
 		t.Fatal(err)
 	}

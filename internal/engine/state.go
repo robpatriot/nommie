@@ -9,13 +9,14 @@ import (
 type Phase uint8
 
 const (
-	PhaseBidding Phase = iota + 1
+	PhaseLobby Phase = iota + 1
+	PhaseBidding
 	PhaseTrumpSelection
 	PhasePlaying
 	PhaseFinished
 )
 
-// State is a game at one moment. It is one of Bidding, TrumpSelection,
+// State is a game at one moment. It is one of Lobby, Bidding, TrumpSelection,
 // Playing or Finished, and each holds only what its phase has: a Playing
 // state always has a trump, and a Bidding state has nowhere to put one.
 //
@@ -24,6 +25,8 @@ const (
 //sumtype:decl
 type State interface {
 	Phase() Phase
+	// seating returns who is in each seat. A free seat is nil.
+	seating() [Seats]Occupant
 	isState()
 }
 
@@ -56,11 +59,18 @@ func (t Trump) Suit() (Suit, bool) {
 	return 0, false
 }
 
-// Game is what every phase carries: the seed and the rounds already played.
+// Game is what every phase of a started game carries: the seed, who is in
+// each seat, the host, and the rounds already played.
 type Game struct {
-	Seed      Seed
+	Seed Seed
+	// Seats holds the occupant of each seat. None is free once a game starts.
+	Seats [Seats]Occupant
+	// Host is the player with the host's powers, or zero if there is none.
+	Host      PlayerID
 	Completed []RoundResult
 }
+
+func (g Game) seating() [Seats]Occupant { return g.Seats }
 
 // RoundResult is the outcome of a completed round. Arrays are indexed by Seat.
 type RoundResult struct {
@@ -169,10 +179,18 @@ func (f Finished) Winners() []Seat {
 	return winners
 }
 
-// Start returns the state at the start of round 1: the first dealer chosen
-// and the first hands dealt, both from the seed.
-func Start(seed Seed) (Bidding, error) {
-	return startRound(Game{Seed: seed}, 1, FirstDealer(seed))
+// Start returns the state at the start of round 1 of a game with the given
+// seating and no host: the first dealer chosen and the first hands dealt,
+// both from the seed. It is how a game with no lobby begins, such as one
+// played wholly by AI players; a lobby begins its game with the StartGame
+// action. Every seat must be occupied.
+func Start(seed Seed, seats [Seats]Occupant) (Bidding, error) {
+	for seat, occupant := range seats {
+		if occupant == nil {
+			return Bidding{}, fmt.Errorf("starting game: seat %d is free", seat)
+		}
+	}
+	return startRound(Game{Seed: seed, Seats: seats}, 1, FirstDealer(seed))
 }
 
 func startRound(game Game, number int, dealer Seat) (Bidding, error) {
@@ -186,9 +204,12 @@ func startRound(game Game, number int, dealer Seat) (Bidding, error) {
 	}, nil
 }
 
-// ToAct returns the seat whose move it is, or false when the game is over.
+// ToAct returns the seat whose move it is, or false when no card-game move
+// is due: in a lobby, and when the game is over.
 func ToAct(state State) (Seat, bool) {
 	switch s := state.(type) {
+	case Lobby:
+		return 0, false
 	case Bidding:
 		return s.nextBidder(), true
 	case TrumpSelection:

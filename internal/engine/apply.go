@@ -110,6 +110,8 @@ func Apply(state State, seat Seat, action Action) (State, []Event, error) {
 	}
 
 	switch s := state.(type) {
+	case Lobby:
+		// Unreachable: ToAct reported that nobody is to act.
 	case Bidding:
 		return s.bid(seat, action.(Bid).Tricks)
 	case TrumpSelection:
@@ -257,7 +259,8 @@ func (p Playing) play(seat Seat, card Card) (State, []Event, error) {
 
 	result := next.score()
 	events = append(events, RoundScored{Number: p.Number, Result: result})
-	game := Game{Seed: p.Seed, Completed: append(slices.Clone(p.Completed), result)}
+	game := p.Game
+	game.Completed = append(slices.Clone(p.Completed), result)
 	if p.Number == Rounds {
 		finished := Finished{Game: game}
 		events = append(events, GameFinished{Totals: game.Totals(), Winners: finished.Winners()})
