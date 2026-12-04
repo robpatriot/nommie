@@ -114,6 +114,8 @@ Write the entire backend in Go, including the game engine, AI players and simula
 - Have the browser call the backend directly for everything.
 - Treat the v2 frontend as a reference, not a source. **Carry nothing over from it**, including the translation files and the theme's colour values: the wording will change with the new interface, and the colours may be adjusted. Reimplement everything (D-33).
 - Use `use-intl` for internationalisation. Write the message files for the five locales afresh.
+- Tooling: `pnpm` for packages; ESLint with the type-checked rules of `typescript-eslint` for lint; Prettier for formatting; Vitest with Testing Library for tests.
+- Keep TypeScript on the newest version `typescript-eslint` supports. That is 6.0 at present: `typescript-eslint` does not yet support TypeScript 7.
 
 ### D-06 — Caddy as the single front door
 
@@ -911,7 +913,7 @@ Keep everything in one repository.
 - **Task runner:** use `just` as a lightweight menu of short named commands such as `just dev` and `just generate`. A task with real logic is a script, and `just` only calls it. CI calls the same commands and scripts, so local and CI runs cannot drift apart.
 - **Tests:** `scripts/test` is the one entry point for running tests, used by people, agents and CI. `just test` only forwards to it. Revisit if this split works badly.
 - **Development processes:** `just dev` starts everything in the foreground under one process manager: Postgres, the backends (D-09), the frontend dev server and Caddy. Postgres runs in Docker; the backends and the frontend dev server run directly on the host. How Caddy runs in development is settled when the skeleton is built.
-- **Toolchain versions:** pin them in the repository. Go pins itself in `go.mod`; pin the code generators there too with Go's `tool` directive. Pin Node with a version file.
+- **Toolchain versions:** pin them in the repository. Go pins itself in `go.mod`; pin the code generators there too with Go's `tool` directive. Pin Node in `.nvmrc`, and `pnpm` in the `packageManager` field of `web/package.json`.
 - **`golangci-lint` is the exception to the `tool` directive.** Pin its version in `.golangci-lint-version` and install the released binary; `scripts/lint` refuses to run any other version, and CI reads the same file. Its maintainers do not support installing it as a Go tool: its several hundred dependencies would join the project's in `go.mod`.
 - **Environment:** load it automatically from a git-ignored `.env` file in development. Commit an example file. Use one env file per environment.
 - **Database URL:** one complete URL per role, not assembled from parts.

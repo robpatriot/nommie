@@ -13,3 +13,7 @@ lint:
 # Run the server.
 run:
     go run ./cmd/server
+
+# Run the front-end dev server.
+run-web:
+    pnpm --dir web dev

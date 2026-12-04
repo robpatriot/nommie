@@ -6,9 +6,10 @@ folder is temporary: delete it once the setup stages below are finished.
 
 ## Where things stand
 
-- **The only application code is the first skeleton branch:** the Go module,
-  `cmd/server` with the liveness endpoint, the lint setup (`scripts/lint`,
-  `.golangci.yml`) and a `justfile` with `test`, `lint` and `run`.
+- **The only application code is the first two skeleton branches:**
+  - the Go module, `cmd/server` with the liveness endpoint, and a `justfile`;
+  - `web/`, an empty front-end project with one placeholder page and its test;
+  - `scripts/lint`, which covers both.
 - **The rewrite decisions are complete:** D-01 to D-51 in
   `docs/rewrite/decisions.md`, with one item open in
   `docs/rewrite/open-items.md`. The files in `docs/rewrite/v2-reference/` are
@@ -17,7 +18,8 @@ folder is temporary: delete it once the setup stages below are finished.
   - `CLAUDE.md` and the rules in `.claude/rules/`;
   - the `code-reviewer` subagent, whose Bash is limited by a guard hook to
     `scripts/test` and read-only git;
-  - a hook that runs `gofmt` on every edited Go file;
+  - a hook that formats every edited file: `gofmt` for Go, and Prettier for
+    files under `web/`, which needs `pnpm install` to have been run there;
   - `scripts/test`, a stub that defines the interface and exits 3 ("not wired
     yet") for every scope;
   - `docs/testing.md`.
@@ -28,22 +30,17 @@ folder is temporary: delete it once the setup stages below are finished.
 ## Next steps, in order
 
 1. **Build the skeleton,** step 1 of the build order (D-51): repository
-   layout, CI and the task runner. The first branch (Go module, minimal
-   server, lint and `just`) is done. The remaining branches, in order: an
-   empty front-end project; `scripts/test` wired to real runners; CI; then
-   protection on `main`, which can only require checks that exist. This step
-   also:
+   layout, CI and the task runner. The first two branches (the Go module with a
+   minimal server, lint and `just`; the empty front-end project) are done. The
+   remaining branches, in order: `scripts/test` wired to real runners; CI;
+   then protection on `main`, which can only require checks that exist. This
+   step also:
    - wires only the CI checks that have something to check (D-46);
-   - chooses the front-end formatter together with the front-end linter, and
-     fills the slot marked `SLOT (pass 2)` in `.claude/hooks/format.sh`. Neither
-     has been chosen; ask;
-   - pins a current Node LTS (D-44). Node 20 is installed and is out of
-     support; upgrade it first;
    - can rely on these tools, present on the development machine as of
-     2026-12-03: Go 1.27, Node 20, pnpm, `just` 1.21, `buf`, `psql` 16, `gh`,
-     `golangci-lint` 2.15,
-     and Docker 29 with Compose (Docker works only while Docker Desktop is
-     running on the host; D-44 runs Postgres in Docker);
+     2026-12-03: Go 1.27, Node 26 (through `nvm`), pnpm 12, `just` 1.21,
+     `buf`, `psql` 16, `gh`, `golangci-lint` 2.15, and Docker 29 with Compose
+     (Docker works only while Docker Desktop is running on the host; D-44 runs
+     Postgres in Docker);
    - has no `sqlc` or `goose` installed; D-44 pins the generators through Go's
      `tool` directive, so they may need no separate install;
    - starts the pull request flow (D-46);
