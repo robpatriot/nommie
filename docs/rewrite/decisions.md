@@ -134,13 +134,20 @@ Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api`
 ### D-07 — Protobuf with Connect
 
 - Define the client–backend API in protobuf.
-- Use Connect as the RPC layer (`connect-go` on the server, `connect-es` in the browser), not gRPC-Web. Use the Buf tooling for linting, generation and breaking-change checks.
+- Use Connect as the RPC layer (`connect-go` on the server, `connect-es` in the browser, major version 2 of each), not gRPC-Web. Use the Buf tooling for linting, generation and breaking-change checks.
 - Use the binary encoding in production. Development builds may use the JSON encoding for readability. The server accepts both.
 - Define error codes, message parameters for translation, and the trace id in protobuf, and carry them in Connect's error details.
 
 **Why Connect over gRPC-Web:** no translating proxy is needed; handlers are plain `net/http`; calls can be debugged with ordinary HTTP tools; the same server still answers gRPC and gRPC-Web clients, so the choice is cheap to reverse.
 
-**Condition:** run an early spike to prove long-lived server streams from the browser through Caddy: stream, heartbeat, forced network drop, resume, and no proxy buffering.
+**Condition, now met:** an early spike had to prove long-lived server streams from the browser through Caddy: stream, heartbeat, forced network drop, resume, and no proxy buffering. It did, in Chromium against Caddy 2.11, with HTTP/1.1 between Caddy and Go. The code is on the unmerged branch `spike-streaming`.
+
+**What the spike found**
+
+- **Caddy does not buffer the stream.** Its default reverse-proxy settings pass each message on within a few milliseconds, over HTTP/2 and over HTTP/1.1. No flush setting is needed.
+- **Two streams and unary calls share one tab** without trouble, over HTTP/2 and over HTTP/1.1, in both the binary and the JSON encoding.
+- **A stream with a heartbeat every 30 seconds stayed open** for the 150 seconds watched, with no reconnect.
+- **Not tested:** a browser other than Chromium, and a real mobile network. The second can only be tested once something is deployed (D-47).
 
 ### D-08 — Server push by streaming RPC; no WebSockets
 
@@ -150,7 +157,7 @@ Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api`
   - `WatchUser()` — per-user updates, including the waiting-games list. Keep it open on every page, not only in a game.
 - Accept two streams per tab. Merge them into one only if problems appear.
 - Require HTTP/2 between browser and Caddy (the default). A user forced down to HTTP/1.1 still gets a working app, limited to about six connections per site.
-- **Fallback if the spike fails:** carry the same protobuf messages over a WebSocket. Only the transport layer changes.
+- **Fallback:** the spike passed (D-07), so this is not planned. If a real network later defeats the streams, carry the same protobuf messages over a WebSocket; only the transport layer changes.
 
 ### D-09 — Designed for horizontal scaling from the start
 
@@ -368,6 +375,12 @@ Apply these rules whatever the transport.
 6. **Register the subscriber before building the snapshot**, so a commit in between is not missed.
 7. **The server never sends an older version on a stream.** It tracks the last version sent on each stream. The client keeps its own check as well.
 
+**Confirmed by the spike (D-07)**
+
+- With the connection silent but not closed, the browser reported nothing at all. The client's own timer noticed at its limit, reconnected, and the first message was a snapshot at the version it had missed.
+- A killed proxy was seen as an error within about 50 ms. In both cases the stream was live again as soon as the path returned.
+- While no backend is up, Caddy answers 502, which the Connect client reports as unavailable. That is the case D-20 rule 8 keeps apart from signed out.
+
 **Why:** v2 clients went stale after a network outage and stayed that way. The client reconnected only when the browser reported the socket closed, which often never happens on a silent drop; it had no heartbeat of its own; it gave up for good after ten attempts; and nothing refetched state as a safety net. The server also registered a subscription after building the snapshot, so an update in between was lost. No v2 test covered a dead-but-open connection or a full disconnect, reconnect and resync.
 
 ### D-20 — Error handling
@@ -427,7 +440,7 @@ When told to stop, an instance:
 
 1. stops accepting new calls;
 2. finishes calls in progress and any AI move it has started;
-3. closes its streams cleanly, so browsers reconnect at once to another instance without waiting for a heartbeat to time out;
+3. closes its streams cleanly, so browsers reconnect at once to another instance without waiting for a heartbeat to time out. `http.Server.Shutdown` does not do this: it waits for open streams to finish. Signal every stream handler to return first, then call it. In the spike (D-07) the browser saw its streams end within about 40 ms of the stop signal;
 4. exits within a short deadline (about ten seconds) regardless.
 
 Test that a stream closed this way reconnects immediately. This also narrows the known gap in D-32, since an instance finishes a pending AI move before leaving.
@@ -831,7 +844,8 @@ A full audit against accessibility standards and screen-reader testing are not i
 
 - **Go side:** use `testing/synctest` with in-memory connections, so tests can stall or drop the transport and advance a fake clock with no sleeps.
 - **Browser side:** write the connection logic as a plain class that takes its clock and transport as arguments. Tests pass fakes that can drop, delay or go silent. Do not patch global timers.
-- **Add a small number of real-browser tests** (Playwright, with the network switched off and on) as a final check.
+- **Add a small number of real-browser tests** (Playwright, with the network switched off and on) as a final check. Cut the network path itself, by pausing the proxy's container or detaching it from its network. Chromium's offline emulation is no use: it fails new requests but leaves open streams receiving.
+- **Never assert on real intervals.** In the spike (D-07) a timer inside Docker fired more than a second early about once a minute, with the proxy and the browser out of the path.
 - A single simulated clock spanning the Go server and a real browser is not practical. Test each side deterministically against the same scenario list.
 - Start the scenario list from the v2 failures: dead-but-open connection, long outage, reconnect while it is the user's turn, move made while offline, update missed during reconnect.
 
@@ -919,7 +933,7 @@ Keep everything in one repository.
 - **Database URL:** one complete URL per role, not assembled from parts.
 - **Configuration:** read and validate it once at start-up. Refuse to start on anything missing or malformed.
 
-**Status:** the task runner, the test entry point and the version pins are built as described. The rest is agreed in outline and settled by the step that first needs it: `just dev` and how Caddy runs in development at the streaming spike (D-51), and the environment and configuration rules with the first code that reads configuration.
+**Status:** the task runner, the test entry point and the version pins are built as described. The rest is agreed in outline and settled by the step that first needs it: `just dev` and how Caddy runs in development with the API step (D-51), and the environment and configuration rules with the first code that reads configuration. The spike ran Caddy and the backend together in Docker, which does not answer how Caddy reaches backends running on the host. Until then the Vite dev server proxies `/api` to Go (D-10).
 
 ### D-45 — Dependency policy
 
@@ -1041,7 +1055,7 @@ These live on GitHub, not in the repository's files:
 Each step ends with something that runs.
 
 1. **Skeleton:** repository, CI and task runner (D-46, D-43, D-44), so every later step is checked.
-2. **Streaming spike:** a throwaway Connect stream from browser through Caddy to Go. This is the condition attached to D-07.
+2. **Streaming spike:** a throwaway Connect stream from browser through Caddy to Go. This is the condition attached to D-07. Done; the condition is met.
 3. **Engine,** with its property tests. It depends on nothing.
 4. **AI players and simulator.** This also provides the evidence for choosing the personalities.
 5. **Storage and transactions:** schema, loader, the one-move transaction.
