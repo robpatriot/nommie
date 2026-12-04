@@ -10,7 +10,9 @@ Run everything through `scripts/test`. `scripts/test --help` lists the scopes.
 A scope with no runner yet exits 3; `scripts/test --help` gives the exit codes.
 
 ## Go
-- Every run uses the race detector.
+- Every run uses the race detector, except for `internal/engine`. That
+  package and its tests start no goroutines, which a test in the package
+  checks, so the detector can find nothing there and only slows its tests.
 - A file of integration tests begins with `//go:build integration`, so the
   unit run never compiles it and cannot touch a database.
 
