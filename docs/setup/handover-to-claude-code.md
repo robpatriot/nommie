@@ -6,7 +6,8 @@ folder is temporary: delete it once the setup stages below are finished.
 
 ## Where things stand
 
-- **The only application code is the skeleton:**
+- **The application code is the skeleton and the start of the engine:**
+  - `internal/engine`: cards, seats and the deal;
   - the Go module, `cmd/server` with the liveness endpoint, and a `justfile`;
   - `web/`, an empty front-end project with one placeholder page and its test;
   - `scripts/lint`, which covers both and checks the paths named in the
@@ -39,19 +40,32 @@ streaming spike, whose findings are in D-07, D-19, D-21 and D-39. The spike's
 code is on the unmerged branch `spike-streaming`; delete that branch once the
 real streams exist (step 6).
 
-1. **Build the engine,** step 3 of the build order: the pure rules package
-   with its property tests (D-12 to D-14, D-40). It depends on nothing. This
-   step also:
-   - carries over v2's `docs/game-rules.md` as the specification (D-40);
-   - adds the dependency check that keeps rules inside the engine (D-12);
-   - meets the trigger for the test engineer subagent in the table below;
-   - can rely on these tools, present on the development machine as of
-     2026-12-04: Go 1.27, Node 26 (through `nvm`), pnpm 12, `just` 1.21,
-     `buf`, `psql` 16, `gh`, `golangci-lint` 2.15, Playwright's Chromium with
-     its system libraries, and Docker 29 with Compose (Docker works only while
-     Docker Desktop is running on the host; D-44 runs Postgres in Docker);
-   - has no `sqlc`, `goose` or Caddy installed; D-44 pins the generators
-     through Go's `tool` directive, so they may need no separate install.
+Step 3, the engine (D-12 to D-14, D-40), is built in four branches. The first
+is done: `docs/game-rules.md`, the specification, and `internal/engine` with
+cards, seats and the deterministic deal. A lint rule limits what that package
+may import.
+
+1. **Build the test engineer subagent** (see the table below). Its trigger is
+   met, and it is first used on the next branch.
+2. **Engine, play:** the phases for bidding, trump choice and trick play, the
+   single apply function, scoring, the 26 rounds and the event list (D-18),
+   with the whole-game properties of D-40. Add the linter that checks every
+   switch over phases is complete (D-13).
+3. **Engine, views and legal actions** (D-14), with the hidden-information
+   property.
+4. **Engine, lobby and lifecycle:** joining, leaving, readiness, AI seats,
+   starting, host transfer, rejoining and the abandoned phase (D-22 to D-25).
+   The player id type is defined here. The check that keeps other packages
+   from implementing rules (D-12) is added when such packages exist.
+
+The work:
+- can rely on these tools, present on the development machine as of
+  2026-12-04: Go 1.27, Node 26 (through `nvm`), pnpm 12, `just` 1.21,
+  `buf`, `psql` 16, `gh`, `golangci-lint` 2.15, Playwright's Chromium with
+  its system libraries, and Docker 29 with Compose (Docker works only while
+  Docker Desktop is running on the host; D-44 runs Postgres in Docker);
+- has no `sqlc`, `goose` or Caddy installed; D-44 pins the generators
+  through Go's `tool` directive, so they may need no separate install.
 
 ## Later setup stages
 

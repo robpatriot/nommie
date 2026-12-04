@@ -244,11 +244,13 @@ Put all game rules in one Go package with no database, network or concurrency de
 - The state carries everything a rule needs, including each player's recent bids for the zero-bid limit and the results of completed rounds.
 - The engine never reads a clock and never generates randomness. The game seed is part of the state; the same inputs always produce the same result.
 - **Dealing is deterministic:** each round's shuffle is derived from the per-game seed.
+  - The seed is 32 bytes, generated outside the engine when the game is created.
+  - The derivation is a permanent format, because stored games recompute their hands from it (D-15). It uses only SHA-256, not a library shuffle or generator whose output could change between Go versions, and a test pins known deals.
 - **One card encoding:** a single compact form in the database (for example `QS`) and a defined protobuf type on the wire. Treat an unreadable card as an error; never read a bad hand as empty.
 
 **Why:** v2 implemented "whose turn", winning bidder, scoring and follow-suit in three to five places each, across domain code, services, repositories, SQL and the frontend, and this had already produced a wrong answer for who leads the first trick (`v2-reference/v2-audit.md`, F-01).
 
-**Holding the line:** a lint rule or dependency check prevents server packages from reimplementing rule helpers.
+**Holding the line:** a lint rule or dependency check prevents server packages from reimplementing rule helpers. A lint rule also limits the engine package to an allow-list of pure standard-library imports.
 
 ### D-13 — Engine state: one struct per phase
 

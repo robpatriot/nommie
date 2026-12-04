@@ -7,7 +7,28 @@ run:
 
 linters:
   enable:
+    - depguard
     - exhaustive
+  settings:
+    depguard:
+      rules:
+        # The engine is pure (D-12): no clock, randomness source, I/O or
+        # concurrency. Only the packages listed here may be imported by it.
+        # Its tests are not restricted.
+        engine:
+          list-mode: strict
+          files:
+            - "**/internal/engine/*.go"
+            - "!$test"
+          allow:
+            - cmp
+            - crypto/sha256
+            - encoding/binary
+            - errors
+            - fmt
+            - maps
+            - slices
+            - strings
 
 formatters:
   enable:
