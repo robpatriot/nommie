@@ -34,20 +34,22 @@ folder is temporary: delete it once the setup stages below are finished.
 
 ## Next steps, in order
 
-The skeleton, step 1 of the build order (D-51), is finished: `main` is
-protected, CI runs on every pull request, and dependency updates arrive as
-weekly pull requests.
+Steps 1 and 2 of the build order (D-51) are finished: the skeleton, and the
+streaming spike, whose findings are in D-07, D-19, D-21 and D-39. The spike's
+code is on the unmerged branch `spike-streaming`; delete that branch once the
+real streams exist (step 6).
 
-1. **Build the streaming spike,** step 2 of the build order: a throwaway
-   Connect stream from the browser through Caddy to Go. It is the condition
-   attached to D-07. This step also:
-   - settles `just dev` and how Caddy runs in development (D-44);
-   - adds the protobuf checks to CI if any API definition is kept (D-46);
+1. **Build the engine,** step 3 of the build order: the pure rules package
+   with its property tests (D-12 to D-14, D-40). It depends on nothing. This
+   step also:
+   - carries over v2's `docs/game-rules.md` as the specification (D-40);
+   - adds the dependency check that keeps rules inside the engine (D-12);
+   - meets the trigger for the test engineer subagent in the table below;
    - can rely on these tools, present on the development machine as of
      2026-12-04: Go 1.27, Node 26 (through `nvm`), pnpm 12, `just` 1.21,
-     `buf`, `psql` 16, `gh`, `golangci-lint` 2.15, and Docker 29 with Compose
-     (Docker works only while Docker Desktop is running on the host; D-44 runs
-     Postgres in Docker);
+     `buf`, `psql` 16, `gh`, `golangci-lint` 2.15, Playwright's Chromium with
+     its system libraries, and Docker 29 with Compose (Docker works only while
+     Docker Desktop is running on the host; D-44 runs Postgres in Docker);
    - has no `sqlc`, `goose` or Caddy installed; D-44 pins the generators
      through Go's `tool` directive, so they may need no separate install.
 
