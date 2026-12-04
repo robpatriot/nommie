@@ -2,3 +2,5 @@
 .env
 node_modules/
 /web/dist/
+# Reproduction files rapid writes when a property test fails.
+**/testdata/rapid/

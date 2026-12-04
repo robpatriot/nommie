@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# PreToolUse (Bash) for the project's subagents: allow only the commands the
+# named agent needs. Exit 2 blocks the command and sends stderr to the agent.
+#
+# Usage: subagent-bash-guard.sh code-reviewer|test-engineer
+agent=${1:-}
+cmd=$(jq -r '.tool_input.command // empty')
+
+case "$agent" in
+  code-reviewer)
+    allowed="scripts/test, scripts/lint and git diff|log|show|status|blame"
+    ;;
+  test-engineer)
+    allowed="scripts/test, scripts/lint, go doc and git diff|log|show|status|blame"
+    ;;
+  *)
+    echo "subagent-bash-guard: unknown agent '$agent'; blocking every command." >&2
+    exit 2
+    ;;
+esac
+
+deny() {
+  echo "Blocked: $cmd" >&2
+  echo "$agent may run only $allowed, one command per call, no chaining or redirection." >&2
+  exit 2
+}
+
+# No chaining, substitution, redirection or multi-line commands.
+case "$cmd" in
+  *[';&|<>`$']* | *$'\n'* | *--output*) deny ;;
+esac
+
+# The words of the command. Quotes and backslashes are refused where words
+# are checked, since the shell would strip them and reveal a different word.
+read -r -a words <<<"$cmd"
+no_quoting() {
+  case "$cmd" in *[\'\"\\]*) deny ;; esac
+}
+
+if [[ "$cmd" =~ ^(\./)?scripts/lint$ ]]; then
+  exit 0
+fi
+
+# scripts/test checks its own arguments. Those after "--" go to the test
+# runner, which has flags that write files or run programs (-o, -exec,
+# -coverprofile, --config), so only flags that select or repeat tests pass.
+if [[ "$cmd" =~ ^(\./)?scripts/test([[:space:]]|$) ]]; then
+  no_quoting
+  runner=0
+  for w in "${words[@]:1}"; do
+    if ((!runner)); then
+      [[ "$w" == "--" ]] && runner=1
+      continue
+    fi
+    case "$w" in
+      -run | -skip | -count | -timeout | -v | -short | -failfast) ;;
+      -run=* | -skip=* | -count=* | -timeout=*) ;;
+      -rapid.checks=* | -rapid.steps=* | -rapid.seed=*) ;;
+      -t | --testNamePattern | --testNamePattern=*) ;;
+      -*) deny ;;
+    esac
+  done
+  exit 0
+fi
+
+if [[ "$cmd" =~ ^git[[:space:]]+(diff|log|show|status|blame)([[:space:]]|$) ]]; then
+  exit 0
+fi
+
+# go doc: -http would download and start a web server.
+if [[ "$agent" == test-engineer && "$cmd" =~ ^go[[:space:]]+doc([[:space:]]|$) ]]; then
+  no_quoting
+  for w in "${words[@]:2}"; do
+    case "$w" in
+      -all | -short | -src | -u | -c | -cmd) ;;
+      -*) deny ;;
+    esac
+  done
+  exit 0
+fi
+deny
