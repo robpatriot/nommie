@@ -1,0 +1,30 @@
+{
+	auto_https disable_redirects
+	servers :8444 {
+		protocols h1
+	}
+}
+
+(app) {
+	tls internal
+	handle_path /api/* {
+		reverse_proxy backend:8081 {
+			import /etc/caddy/proxy.conf
+		}
+	}
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+# HTTP/2, as in production.
+localhost:8443 {
+	import app
+}
+
+# HTTP/1.1 only, to see the fallback.
+localhost:8444 {
+	import app
+}

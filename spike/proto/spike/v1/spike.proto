@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+package spike.v1;
+
+option go_package = "github.com/robpatriot/nommie/spike/gen/spike/v1;spikev1";
+
+service SpikeService {
+  // Watch sends the current state, then every change and a regular heartbeat.
+  rpc Watch(WatchRequest) returns (stream WatchResponse);
+  // Bump raises a topic's version, as a move would.
+  rpc Bump(BumpRequest) returns (BumpResponse);
+}
+
+message WatchRequest {
+  string topic = 1;
+  uint64 last_version = 2;
+}
+
+message WatchResponse {
+  oneof kind {
+    Snapshot snapshot = 1;
+    Heartbeat heartbeat = 2;
+  }
+}
+
+message Snapshot {
+  uint64 version = 1;
+  int64 sent_unix_ms = 2;
+}
+
+message Heartbeat {
+  uint64 version = 1;
+  int64 sent_unix_ms = 2;
+}
+
+message BumpRequest {
+  string topic = 1;
+}
+
+message BumpResponse {
+  uint64 version = 1;
+}

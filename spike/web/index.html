@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Streaming spike</title>
+    <style>
+      body { font: 14px/1.4 monospace; margin: 1rem; }
+      #status { display: flex; gap: 2rem; margin: 1rem 0; }
+      #log { white-space: pre; max-height: 70vh; overflow: auto; border: 1px solid #999; padding: 0.5rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Streaming spike</h1>
+    <div>
+      <button id="bump-a">Bump a</button>
+      <button id="bump-b">Bump b</button>
+      <span id="proto"></span>
+    </div>
+    <div id="status"></div>
+    <div id="log"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

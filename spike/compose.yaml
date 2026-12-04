@@ -1,0 +1,21 @@
+name: spike
+services:
+  caddy:
+    image: caddy:2
+    ports:
+      - "8443:8443"
+      - "8444:8444"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./proxy.conf:/etc/caddy/proxy.conf:ro
+      - ./web/dist:/srv/web:ro
+  backend:
+    image: alpine:3
+    command: /srv/server
+    stop_grace_period: 15s
+    environment:
+      HEARTBEAT_MS: ${HEARTBEAT_MS:-2000}
+    ports:
+      - "8081:8081"
+    volumes:
+      - ./bin/server:/srv/server:ro
