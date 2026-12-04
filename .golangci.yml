@@ -9,7 +9,12 @@ linters:
   enable:
     - depguard
     - exhaustive
+    - gochecksumtype
   settings:
+    # A default case does not excuse a missing phase, action or error kind
+    # (D-13): every switch over a sealed interface names each variant.
+    gochecksumtype:
+      default-signifies-exhaustive: false
     depguard:
       rules:
         # The engine is pure (D-12): no clock, randomness source, I/O or

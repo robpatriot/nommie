@@ -260,7 +260,7 @@ Model game phases as a sealed interface with one struct per phase: lobby, biddin
 - Use one card type and one phase type across the whole codebase.
 - **Abandoned is its own phase, not a kind of finished.** An abandoned game (D-24) has no final scores and no winner, and must never be read as a completed game.
 - Scoring and dealing are not phases. They happen inside the transition from a round's last trick to the next round's bidding.
-- Enforce with the linter that every switch over phases handles all of them.
+- Enforce with the linter that every switch over phases handles all of them. The same check covers the engine's other sealed sets: actions, events and rule errors. A `default` case does not count as handling a variant.
 - Map rows to the correct phase struct in the loader and nowhere else (D-15).
 
 **Why:** v2 used one struct with a phase flag and optional fields, guarded by six runtime checks, and its scoring function silently did nothing when it found an inconsistent state (F-02).
@@ -389,7 +389,8 @@ Apply these rules whatever the transport.
 
 Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP error by one response builder, with a code and a trace id) surrounded by conflicting side channels, and its frontend discards most of it.
 
-1. **One error type on the server**, with three parts: a category, a specific code, and named parameters — for example `BID_NOT_ALLOWED {reason: dealer_sum, forbidden: 3}`. The engine and services return these. No call site chooses a transport status by hand.
+1. **One error type on the server**, with three parts: a category, a specific code, and named parameters — for example `BID_NOT_ALLOWED {reason: dealer_sum, forbidden: 3}`. Services return these. No call site chooses a transport status by hand.
+   - **The engine is the exception.** It must import nothing generated (D-12), so it returns its own rule errors: a sealed set of types, one per kind of refused move, each carrying its details. One function at the API boundary translates them to this error type, in a switch the linter checks for completeness, so an engine error with no code cannot be added unnoticed.
 2. **Define codes once, in protobuf**, and generate the Go and TypeScript enums. Aim for about 35 codes: drop v2's dead and overlapping codes, and add specific codes for situations that had none (game full, already a member, not the host, each bid rule).
 3. **Produce every error response in one place:** a single interceptor that handles engine errors, sign-in failures, rate limits, malformed requests and panics alike. Every error carries the trace id. Streams use the same shape as unary calls.
 4. **Never send user-facing text from the server.** The client builds the message from the code and parameters in the user's language. Fail the build if any code lacks a translation in any locale.
