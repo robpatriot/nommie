@@ -59,6 +59,7 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
 - **AI players: three distinct personalities**, down from five. Make the difference between them obvious to players. Improve them further later, using the simulator.
 - **AI difficulty: three fixed levels per AI seat** — strong, medium and weak — chosen independently of personality. Strong is the default and gives the AI perfect memory of the cards played; medium and weak degrade its memory. A host who changes nothing gets the personality at its best.
 - **AI configuration:** drop the free-form per-game configuration overrides and the 0–100 memory level. Personality and difficulty are the only choices.
+- **The AI package owns what a personality and a difficulty mean, and which exist.** The engine stores both for a seat as labels it never interprets; the server checks a host's choice against the AI package before it reaches the engine. A stored game may carry a label that has since been renamed or dropped, so the AI package must have a rule for a label it does not recognise.
 - **Backend-status banner:** replace the healthy / suspect / degraded machinery with a simple "reconnecting…" indicator driven by the stream.
 
 **Add**
@@ -240,6 +241,8 @@ Put all game rules in one Go package with no database, network or concurrency de
 - Its core is one function that takes a state, a seat and an action, and returns the new state, a list of events, or an error.
 - Derive everything else from the same state with functions in the same package: who is to act, the legal actions for a seat, the view a seat is allowed to see, the scores.
 - **Include the lobby.** Joining, readiness, AI seats and starting are actions on the same state machine, so there is one set of rules from creation to finish.
+  - A move in the card game is made by a seat. A change to the table is made by a person, who may have no seat yet, so it goes through a second function that takes a player. The engine also answers which seat a player holds; nothing else works that out.
+  - Player ids are whole numbers that the engine only compares.
 - The server, the AI players, the simulator, the snapshot builder and the waiting-games marker call the engine and nothing else. No other package implements a rule.
 - The state carries everything a rule needs, including each player's recent bids for the zero-bid limit and the results of completed rounds.
 - The engine never reads a clock and never generates randomness. The game seed is part of the state; the same inputs always produce the same result.
@@ -457,8 +460,8 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 ### D-22 — Lobby: starting a game
 
 - **The host starts the game by pressing Start.** The button is enabled once four seats are filled and every human player is marked ready. Nothing starts automatically.
-- **Keep the ready step.** AI players count as ready.
-- **Clear the other human players' ready flags whenever the table changes:** someone joins or leaves, or an AI is added, removed or changed.
+- **Keep the ready step.** AI players count as ready. The host marks ready like every other human, so the others can see when the host is ready to start; pressing Start does not stand in for it.
+- **Clear the other human players' ready flags whenever the table changes:** someone joins or leaves, or an AI is added, removed or changed. The player who made the change keeps their own flag. Setting an AI to the settings it already has is not a change.
 - **Announce every change to the table immediately**, including a player leaving mid-game. Every change goes through the one commit-then-notify path (D-17).
 - **Finished games are read-only.** There is no leave action on a finished game.
 
@@ -489,13 +492,14 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 
 - The host is the player who created the game. Show host controls to the actual host, never by seat number.
 - **When the host leaves a lobby, pass the role to the human who has been seated longest.**
+- **The same rule applies in a game in progress:** when the host leaves, the role passes to the human seated longest among those still playing. Otherwise nobody but an admin could delete the game. A former host who takes their seat back does not get the role back.
 - Host powers: manage AI seats (lobby), remove a player (lobby), start the game, delete the game.
 - **Remove player** works in the lobby only, never mid-game. A removed player may rejoin if a seat is available.
 - Renaming a game after creation is deferred.
 
 **Empty lobbies**
 
-- Delete a lobby the moment its last human leaves.
+- Delete a lobby the moment its last human leaves. The engine treats such a lobby as closed: it has no host and refuses every further change, so nobody can sit down at it before it is deleted.
 
 **Abandoned games**
 

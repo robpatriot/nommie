@@ -38,12 +38,51 @@ type View interface {
 	isView()
 }
 
-// GameView is the part of every view that describes the game so far.
+// GameView is the part of a started game's view that describes the game so
+// far.
 type GameView struct {
-	Viewer    Viewer
+	Viewer Viewer
+	// Seats holds who is in each seat, and Host the player with the host's
+	// powers. Both are public.
+	Seats     [Seats]Occupant
+	Host      PlayerID
 	Completed []RoundResult
 	Totals    [Seats]int
 }
+
+// LobbyView is a view of a game that has not started. Everything about a
+// lobby is public; only the choices offered differ between viewers.
+type LobbyView struct {
+	Viewer Viewer
+	Seats  [Seats]Occupant // nil for a free seat
+	Ready  [Seats]bool
+	Host   PlayerID
+	// Start says what stops the game from starting, for everyone to see.
+	Start StartBlock
+	// ViewerIsHost is set when the viewer is seated and is the host. A host
+	// may start the game when Start is not blocked.
+	ViewerIsHost bool
+	// Join says how a viewer with no seat may take one. It is JoinNotOffered
+	// for a seated viewer.
+	Join JoinOption
+}
+
+// JoinOption says how a viewer with no seat may take one.
+type JoinOption uint8
+
+const (
+	// JoinNotOffered: the viewer already has a seat.
+	JoinNotOffered JoinOption = iota
+	// JoinFreeSeat: a seat is free; the Join action takes it.
+	JoinFreeSeat
+	// JoinAISeat: no seat is free but an AI player is seated; the TakeAISeat
+	// action takes its seat.
+	JoinAISeat
+	// JoinFull: four humans are seated.
+	JoinFull
+	// JoinClosed: the last human has left, which closes the lobby.
+	JoinClosed
+)
 
 // RoundView is the part of a view that describes a round in progress.
 type RoundView struct {
@@ -103,11 +142,13 @@ type FinishedView struct {
 	Winners []Seat
 }
 
+func (LobbyView) Phase() Phase          { return PhaseLobby }
 func (BiddingView) Phase() Phase        { return PhaseBidding }
 func (TrumpSelectionView) Phase() Phase { return PhaseTrumpSelection }
 func (PlayingView) Phase() Phase        { return PhasePlaying }
 func (FinishedView) Phase() Phase       { return PhaseFinished }
 
+func (LobbyView) isView()          {}
 func (BiddingView) isView()        {}
 func (TrumpSelectionView) isView() {}
 func (PlayingView) isView()        {}
@@ -117,6 +158,21 @@ func (FinishedView) isView()       {}
 // changing a view cannot change the state. It returns nil for a nil state.
 func ViewFor(state State, viewer Viewer) View {
 	switch s := state.(type) {
+	case Lobby:
+		v := LobbyView{
+			Viewer: viewer,
+			Seats:  s.Seats,
+			Ready:  s.Ready,
+			Host:   s.Host,
+			Start:  s.startBlock(),
+		}
+		if seat, ok := viewer.Seat(); ok {
+			human, isHuman := s.Seats[seat].(Human)
+			v.ViewerIsHost = isHuman && human.Player == s.Host
+		} else {
+			v.Join = s.joinOption()
+		}
+		return v
 	case Bidding:
 		v := BiddingView{
 			GameView:  s.gameView(viewer),
@@ -161,7 +217,13 @@ func ViewFor(state State, viewer Viewer) View {
 }
 
 func (g Game) gameView(viewer Viewer) GameView {
-	return GameView{Viewer: viewer, Completed: slices.Clone(g.Completed), Totals: g.Totals()}
+	return GameView{
+		Viewer:    viewer,
+		Seats:     g.Seats,
+		Host:      g.Host,
+		Completed: slices.Clone(g.Completed),
+		Totals:    g.Totals(),
+	}
 }
 
 func (r Round) roundView(viewer Viewer, toAct Seat) RoundView {

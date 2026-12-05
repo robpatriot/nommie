@@ -31,8 +31,8 @@ Where the tests come from
   untested and report the question.
 
 Method
-1. Read the specification. List the behaviours it requires, the edge cases and
-   the errors.
+1. Read the specification with the Read tool; your Bash cannot search files.
+   List the behaviours it requires, the edge cases and the errors.
 2. Learn the public interface with `go doc` or by reading the code. Read the
    existing tests and do not repeat them.
 3. Write the tests, then run them with `scripts/test` and run `scripts/lint`.

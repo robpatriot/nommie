@@ -92,3 +92,89 @@ func (InvalidTrumpError) isRuleError()   {}
 func (InvalidCardError) isRuleError()    {}
 func (CardNotInHandError) isRuleError()  {}
 func (MustFollowSuitError) isRuleError() {}
+
+// NotInLobbyError: the change to the table is allowed only in a lobby.
+type NotInLobbyError struct {
+	Phase Phase
+}
+
+// LobbyClosedError: the lobby's last human has left, which closes it.
+type LobbyClosedError struct{}
+
+// NotHostError: only the host may make this change.
+type NotHostError struct{}
+
+// AlreadySeatedError: the player already has a seat in this game.
+type AlreadySeatedError struct {
+	Seat Seat
+}
+
+// NotSeatedError: Player has no seat in this game.
+type NotSeatedError struct {
+	Player PlayerID
+}
+
+// GameFullError: no seat can be taken. Join gives it when no seat is free,
+// and TakeAISeat when no AI player is seated either.
+type GameFullError struct{}
+
+// FreeSeatAvailableError: an AI player's seat may be taken only when no seat
+// is free.
+type FreeSeatAvailableError struct{}
+
+// SeatNotAIError: Seat does not hold an AI player.
+type SeatNotAIError struct {
+	Seat Seat
+}
+
+// CannotRemoveSelfError: the host removes other players, and leaves to give
+// up their own seat.
+type CannotRemoveSelfError struct{}
+
+// CannotStartError: the game may not start yet, for the reasons in Block.
+type CannotStartError struct {
+	Block StartBlock
+}
+
+func (e NotInLobbyError) Error() string {
+	return fmt.Sprintf("the table can be changed only in a lobby, game is in phase %d", e.Phase)
+}
+
+func (LobbyClosedError) Error() string { return "the lobby is closed: its last human has left" }
+
+func (NotHostError) Error() string { return "only the host may do this" }
+
+func (e AlreadySeatedError) Error() string {
+	return fmt.Sprintf("player is already in seat %d", e.Seat)
+}
+
+func (e NotSeatedError) Error() string {
+	return fmt.Sprintf("player %d has no seat", e.Player)
+}
+
+func (GameFullError) Error() string { return "no seat can be taken" }
+
+func (FreeSeatAvailableError) Error() string {
+	return "an AI player's seat may be taken only when no seat is free"
+}
+
+func (e SeatNotAIError) Error() string {
+	return fmt.Sprintf("seat %d does not hold an AI player", e.Seat)
+}
+
+func (CannotRemoveSelfError) Error() string { return "the host cannot remove themself" }
+
+func (e CannotStartError) Error() string {
+	return fmt.Sprintf("game cannot start: free seats %v, humans not ready %v", e.Block.Free, e.Block.NotReady)
+}
+
+func (NotInLobbyError) isRuleError()        {}
+func (LobbyClosedError) isRuleError()       {}
+func (NotHostError) isRuleError()           {}
+func (AlreadySeatedError) isRuleError()     {}
+func (NotSeatedError) isRuleError()         {}
+func (GameFullError) isRuleError()          {}
+func (FreeSeatAvailableError) isRuleError() {}
+func (SeatNotAIError) isRuleError()         {}
+func (CannotRemoveSelfError) isRuleError()  {}
+func (CannotStartError) isRuleError()       {}

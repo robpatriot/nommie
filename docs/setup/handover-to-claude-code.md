@@ -43,21 +43,20 @@ streaming spike, whose findings are in D-07, D-19, D-21 and D-39. The spike's
 code is on the unmerged branch `spike-streaming`; delete that branch once the
 real streams exist (step 6).
 
-Step 3, the engine (D-12 to D-14, D-40), is built in branches. Three are done:
-`internal/engine` holds cards, seats and the deterministic deal; the phases
-from bidding to finished; the single `Apply` function with its events and
-rule errors; scoring; the legal actions for the seat to act; and `ViewFor`,
-the only way a game leaves the package, which gives each seat or a spectator
-what it may see. Lint rules limit what the package may import and check that
-every switch over its sealed types is complete. `docs/game-rules.md` is the
-specification.
+Step 3, the engine (D-12 to D-14, D-40), is built in branches. Four are done:
+`internal/engine` holds cards, seats and the deterministic deal; the lobby,
+with `ApplyTable` for changes to who is at the table; the phases from bidding
+to finished, with `Apply` for moves in the card game, its events and rule
+errors; scoring; the legal actions for the seat to act; and `ViewFor`, the
+only way a game leaves the package. Lint rules limit what the package may
+import and check that every switch over its sealed types is complete.
+`docs/game-rules.md` is the specification of play; D-22 to D-25 specify the
+table.
 
-1. **Engine, lobby and lifecycle:** joining, leaving, readiness, AI seats,
-   starting, host transfer, rejoining and the abandoned phase (D-22 to D-25).
-   The player id type is defined here, the views gain the lobby and abandoned
-   phases, and the lobby's start action takes over from `engine.Start`. The
-   check that keeps other packages from implementing rules (D-12) is added
-   when such packages exist.
+1. **Engine, lifecycle of a started game** (D-24, D-25): leaving, after which
+   an AI plays the seat for its owner; taking the seat back; the host role
+   passing on; and the abandoned phase. The check that keeps other packages
+   from implementing rules (D-12) is added when such packages exist.
 
 The work:
 - can rely on these tools, present on the development machine as of
@@ -118,6 +117,13 @@ Checked on 2026-12-03 with version 2.1.335. Check again before relying on them.
   the first attempt to call it, moments after it was written, failed.
 
 ## Things to carry forward
+
+- Who writes which tests: the test engineer writes every test that comes from
+  a specification, worked examples and properties alike. The main session
+  writes only tests of what no specification mentions, such as "a view is a
+  copy" or a pinned format. After each run of the test engineer, plant faults
+  in the code one at a time and confirm its tests catch them; this has found
+  a gap once.
 
 - The test engineer was tried once before use, on the engine's cards and deal
   with a wrong hand size planted. It reported the fault with the sentence of

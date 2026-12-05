@@ -34,6 +34,15 @@ linters:
             - maps
             - slices
             - strings
+  exclusions:
+    rules:
+      # In the engine, two types with the same fields are not the same thing:
+      # an action and the event or error it leads to must not be converted
+      # into each other.
+      - path: internal/engine/
+        linters:
+          - staticcheck
+        text: "S1016"
 
 formatters:
   enable:
