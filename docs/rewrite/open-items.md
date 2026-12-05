@@ -1,6 +1,6 @@
 # Nommie rewrite — open items
 
-**Status:** the list of everything not yet decided. Three items remain; each is waiting for a later point in the build. Last updated 2026-12-05.
+**Status:** the list of everything not yet decided. Four items remain; each is waiting for a later point in the build. Last updated 2026-12-05.
 
 When an item is decided, record the outcome in `decisions.md` and delete the item here. When the list is empty, delete this file; `decisions.md` is then the complete record.
 
@@ -40,6 +40,10 @@ When an item is decided, record the outcome in `decisions.md` and delete the ite
 1. The mechanism: a deploy script that starts, checks and stops containers in order, or an orchestrator that does it.
 2. Whether two backend instances run all the time or the second exists only during a deploy.
 3. How Caddy learns which instances may receive calls.
-4. How far "no downtime" extends. The frontend files are in the Caddy image (D-06), so a frontend change replaces Caddy, which interrupts every connection; so does replacing Postgres. Either accept those interruptions or change where the files live.
-5. What a page does when it is older or newer than the backend answering it.
+4. Whether to accept that replacing Caddy or Postgres interrupts every connection. A frontend change no longer replaces Caddy (D-47); a new Caddy image or a Postgres upgrade still does.
 **When:** at step 11 of the build order (D-51), with stage two working in production.
+
+### O-33 — How long old frontend assets are kept [Operations]
+**Question:** When does the publish step (D-47) remove an old asset from the volume?
+**Background:** Assets accumulate so that a page loaded before a deploy can still fetch its own files. Too short a limit, and a tab left open loses them; with no limit the volume grows without bound.
+**When:** at step 9 of the build order (D-51), with the publish step.
