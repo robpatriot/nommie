@@ -10,8 +10,8 @@ A new session reads this document, then:
 1. `docs/rewrite/decisions.md`: the authority on what to build. Read the
    build order (D-51) and the decisions for the step in hand; for step 5
    those are D-15 to D-17 and D-38.
-2. `docs/rewrite/open-items.md`: the three questions not yet decided (O-30
-   to O-32), each waiting for a later step.
+2. `docs/rewrite/open-items.md`: the four questions not yet decided (O-30
+   to O-33), each waiting for a later step.
 3. `docs/rewrite/v2-reference/`: how the Rust version behaves. Background,
    not instruction. Read a file when work reaches its area; step 8
    needs `v2-behaviour-ai.md`.
@@ -33,7 +33,7 @@ A new session reads this document, then:
   - `.github/dependabot.yml`, the weekly dependency update pull requests.
 - **`main` is protected** by a ruleset on GitHub; D-46 records its settings.
 - **The rewrite decisions are complete:** D-01 to D-51 in
-  `docs/rewrite/decisions.md`, with three items open in
+  `docs/rewrite/decisions.md`, with four items open in
   `docs/rewrite/open-items.md`. The files in `docs/rewrite/v2-reference/` are
   background; read each one when work reaches its area, not up front.
 - **Stage 1 of the setup is built and tested in a live session:**
@@ -94,6 +94,15 @@ live there; step 10 makes deployment automatic; step 11 adds rolling updates
 and the second backend instance in production. Steps 10 and 11 are learning
 goals. How each works is open (O-31, O-32) and is decided when its step is
 reached.
+
+What must stay compatible across a deploy is decided (D-47): the frontend
+is published to a Docker volume by a one-shot step, last in a deploy and
+first in a rollback; old pages keep working unless a change raises the
+minimum page version; a migration removes something only one deploy after
+the backend stopped using it; a rollback goes back one deploy and never
+reverses a migration. The volume and the publish step belong to step 9. The
+rest belongs to step 11. Three details are open (O-33); how long old assets
+are kept is the one needed at step 9.
 
 Until step 11, build to the scaling rules (D-09) and build graceful shutdown
 (D-21), but build nothing else for the later stages. The test against two

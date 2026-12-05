@@ -123,14 +123,14 @@ Write the entire backend in Go, including the game engine, AI players and simula
 
 Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api` to Go. Do **not** serve static files from Go. The choice of proxy may be revisited if a reason appears.
 
-**Why Caddy serves the files:** each frontend build gives its files new names. During a rolling restart an old backend would not have the files the new page asks for; Caddy always has the current set. The page also still loads while no backend is up, so the app can show "reconnecting". Compression, caching headers and the fallback to the app page are Caddy configuration, not Go code.
+**Why Caddy serves the files:** each frontend build gives its files new names. During a rolling restart an old backend would not have the files the new page asks for. Caddy serves them from one place that holds the current build and the builds before it (D-47), so a page finds its files whichever backend answers its calls. The page also still loads while no backend is up, so the app can show "reconnecting". Compression, caching headers and the fallback to the app page are Caddy configuration, not Go code.
 
 **A custom Caddy image, with two plugins**
 
 - Production runs on a home connection with a changing address, and certificates come from Let's Encrypt by the Cloudflare DNS challenge. Keep v2's custom image with the Cloudflare DNS plugin.
 - Add the dynamic DNS plugin (`caddy-dynamicdns`) to the same image, so Caddy also keeps the DNS record pointed at the current address. This replaces the separate updater process on the host. The record is DNS-only, not proxied.
 - Retire the old updater only after the plugin has been seen to update the record. If the plugin proves unreliable, keep the updater.
-- Copy the built frontend files into this image (D-47).
+- The image carries no frontend files. Caddy serves them from a volume that a deploy fills (D-47), so a frontend change does not replace Caddy.
 - Development needs neither plugin.
 
 ### D-07 — Protobuf with Connect
@@ -364,7 +364,7 @@ Check the first two with a lint rule. Reject any request that contains an unspec
 
 **Health checks**
 
-- Exit at startup if the database is unreachable or migrations are missing.
+- Exit at startup if the database is unreachable or migrations are missing. A schema newer than the backend expects is not a fault: a backend rolled back by one deploy runs against exactly that (D-47).
 - Provide one liveness endpoint that always answers and one readiness endpoint that runs a trivial query, as v2 does, without v2's readiness state machine behind them.
 - Let the container runtime restart a failed process.
 
@@ -405,6 +405,7 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
    - Signed out → return the user to sign-in.
    - Version conflict → silently take the latest state; tell the user only if their move was rejected.
    - Rate limited or unavailable → wait as instructed and show one "reconnecting" indicator.
+   - Page too old → show a screen that asks the user to reload (D-47).
    - Network failure → retry reads once; retry a move only with its original action id (D-17).
 8. **Never treat "unavailable" as "signed out".** Only an explicit unauthenticated error ends the session in the browser. Unavailable, timeout and network errors show the reconnecting indicator. In v2, outages used to sign users out.
 
@@ -417,7 +418,7 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
 - Play: `PHASE_MISMATCH{expected, actual}`, `OUT_OF_TURN{current_seat}`, `BID_NOT_ALLOWED{reason, min, max, forbidden}`, `CARD_NOT_IN_HAND{card}`, `MUST_FOLLOW_SUIT{suit}`, `INVALID_CARD`, `INVALID_TRUMP`
 - Concurrency: `VERSION_CONFLICT{expected, actual}`
 - Admin: `USER_NOT_FOUND{user_id}`, `CANNOT_REVOKE_OWN_ADMIN`, `LAST_ADMIN_PROTECTION`, `INVALID_CURSOR`, `INVALID_SEARCH_QUERY`
-- Generic: `VALIDATION_ERROR{field}`, `PAYLOAD_TOO_LARGE{max}`, `NOT_FOUND`, `RATE_LIMITED{retry_after}`, `SERVICE_UNAVAILABLE{retry_after}`, `TIMEOUT`, `INTERNAL`
+- Generic: `VALIDATION_ERROR{field}`, `PAYLOAD_TOO_LARGE{max}`, `NOT_FOUND`, `RATE_LIMITED{retry_after}`, `SERVICE_UNAVAILABLE{retry_after}`, `TIMEOUT`, `INTERNAL`, `CLIENT_TOO_OLD` (added with rolling updates, D-47)
 - Client-only: `NETWORK_ERROR`, `UNKNOWN`
 
 **What v2 did:** errors were raised two ways, so the same code came back with different statuses depending on where it was raised. Data was tunnelled through strings: a version conflict was formatted into an English sentence and parsed back. Of 61 codes about 15 were never used and several overlapped. Streams used a second error type with no trace id, and malformed requests, unknown routes and rate-limit rejections bypassed the system altogether. In the browser, 54 translated error messages existed in all five locales but were used in one place; everywhere else the user saw the server's English text. The trace id sat behind a link in a toast that vanished after three seconds, and session expiry was handled in four separate places.
@@ -976,7 +977,7 @@ Set up CI before any feature code. v2 had none; its only gate was a local hook t
 - Formatting and lint, for Go and for the frontend.
 - Go tests against a real Postgres.
 - Frontend tests and type checking.
-- Protobuf lint, and a check for changes that would break existing clients.
+- Protobuf lint, and a check for changes that would break existing clients. Once the backend enforces a minimum page version (stage three of D-47), a change that overrides this check raises that minimum in the same pull request.
 - A check that generated code is current.
 - A build of the production images (D-47). It is published nowhere until deployment is automatic (step 10 of D-51).
 - The translation checks.
@@ -1022,25 +1023,26 @@ Build deployment in three stages. Each works before the next begins (D-51).
 
 Stages two and three are more than the project needs; they are built to learn how they work (see the goals).
 
-**Build stage one so that the later stages add to it and replace little.** The scaling rules (D-09) and graceful shutdown (D-21) are followed from the start. Images are tagged by commit, one command builds them, and migrations are a separate step; all three are what the later stages build on. Do not build any part of stage two or three early.
+**Build stage one so that the later stages add to it and replace little.** The scaling rules (D-09) and graceful shutdown (D-21) are followed from the start. Images are tagged by commit, one command builds them, migrations are a separate step, and the frontend files are published to a volume; all four are what the later stages build on. Do not build any part of stage two or three early.
 
-The sections from "Building" to "Migrations" describe stage one.
+The sections from "Building" to "Publishing the frontend" describe stage one.
 
 **Building**
 
 - **One command builds the images.** A `just` command builds them from a clean, committed checkout and tags each with the exact commit. It refuses to run with uncommitted changes. No image is ever tagged only "latest".
-- **The deploy script on the host runs that command,** then the migration step, then restarts the backends (D-09). Go and Vite builds are light enough for the host.
+- **The deploy script on the host runs that command,** then the migration step, then restarts the backends (D-09), then publishes the frontend. Go and Vite builds are light enough for the host.
 - **CI runs the same build on every change and, in this stage, publishes nothing** (D-46), so a broken build is found before a deploy.
-- Keep the previous images on the host. Rolling back is "run the previous image".
+- Keep the previous images on the host. Rolling back is "run the previous image": for the frontend, run the publish step from the previous frontend image.
 - **A second command runs the whole production stack locally** from the same images, as a check before deploying.
 - **Tag each deploy in git.**
 - **Keep one version number** for the project.
 
 **Images and containers**
 
-- **Containers in production:** Caddy, the backend (D-09), Postgres, and the migration runner as a one-shot step. Only Caddy publishes ports; the others are reachable only on the private container network.
+- **Containers in production:** Caddy, the backend (D-09), Postgres, and two one-shot steps: the migration runner and the frontend publish step. Only Caddy publishes ports; the others are reachable only on the private container network.
 - **Backend image:** a multi-stage build that leaves a static Go binary in a minimal base image with no shell or package manager, running as a non-root user. The same image carries the server and the migration runner.
-- **Caddy image:** the custom build (D-06) with the built frontend files copied in.
+- **Caddy image:** the custom build (D-06). It holds no frontend files.
+- **Frontend image:** the built frontend files and the means to copy them. It runs only as the publish step.
 - **Postgres:** the stock official image, pinned to a version, with no changes (D-49). Give it a health check; the migration runner and the backends start only once it reports healthy. Production has no test database.
 - **Define each service once.** One compose file describes the services; a small file per environment holds only the differences.
 - **Give each container only the variables it needs** (D-44).
@@ -1052,6 +1054,20 @@ The sections from "Building" to "Migrations" describe stage one.
 - The step is automatic: it is part of the deploy script, not something to remember.
 - Leave locking to `goose` (D-16). Write no lock, retry or backoff code.
 - Before go-live the schema is a single file edited in place (D-16), so on a deployed environment this step means recreating the database whenever the schema has changed.
+
+**Publishing the frontend**
+
+- **Caddy serves the frontend files from a Docker volume,** mounted read-only. The deploy writes nothing to the host's own filesystem.
+- **A one-shot publish step is the volume's only writer.** It runs from the frontend image with the volume mounted: it copies the new files in, replaces `index.html` last, removes old assets, and exits. If it fails part-way, the previous page is still being served and its files are still there.
+- **Files accumulate.** Each build names its assets by a hash of their contents, so new files sit beside old ones and replace none. A page loaded before a deploy can still fetch its own files afterwards.
+- **The publish step always copies explicitly.** Docker fills an empty volume from an image once, when the volume is first mounted, and never updates it.
+- **The volume holds nothing that cannot be rebuilt.** If it is damaged or in doubt, remove it and run the publish step again; pages loaded from an earlier build then need a reload. It needs no backup, and it is not state (D-09).
+- **The publish step runs last in a deploy,** after the backends have restarted, so a newly loaded page is not answered by a backend older than itself.
+- **Caching:** `index.html` is never cached. Hashed assets are cached for a long time.
+- **A request for an asset that does not exist answers 404,** not the fallback to the app page (D-06).
+- How long old assets are kept is not decided (O-33 in `open-items.md`).
+
+**Why a volume:** with the files in the Caddy image, every frontend change would replace Caddy and drop every connection, and a page loaded before the deploy could no longer fetch its own files. One directory per build, switched by a symbolic link, was considered and rejected: the switch hides the earlier build's files from pages still using them unless a further rule keeps them reachable, and accumulating needs no such rule. The volume is built in stage one so that frontend delivery is built once.
 
 **Why:** rolling back becomes "run the previous image". v2 tagged images only "latest", so there was nothing to roll back to; the fault was the missing tags, not where the images were built. v2's development and production compose files were separate copies and had drifted: they created the database with different collations. Its backend container was given the Postgres superuser and owner passwords. Every worker, and every test process, ran the migrations at start-up, which took about 1,000 lines of supporting code to make safe.
 
@@ -1068,10 +1084,31 @@ The sections from "Building" to "Migrations" describe stage one.
 
 - A deploy starts a backend on the new version and waits for it to report ready before the old one is told to stop. The old one shuts down gracefully (D-21), and its streams reconnect to the new one at once.
 - Two backend instances therefore run at the same time, at least during a deploy. Caddy spreads calls across them and sends none to an instance that is not yet ready or is stopping. This is where production first relies on the scaling rules (D-09).
-- **Old and new backends share one database during a deploy.** A migration must leave the schema usable by the version still running: add in one deploy, and remove what is no longer used in a later one. The same holds for anything else both versions read.
-- **The page and the backend may be of different versions during a deploy.** The check for protobuf changes that would break existing clients (D-46) covers a page older than the backend.
+- **Old and new backends share one database during a deploy.** A migration must leave the schema usable by the version still running. The same holds for anything else both versions read.
+- **A migration removes a column or table only when the backend of the previous deploy had already stopped reading and writing it.** Adding is always safe; removing waits one deploy. All migrations still run before the backends, as in stage one.
+  - Only backends matter to this rule. A page never sees the schema; it sees the API, and the backend answers from whatever schema it has.
+  - At most two backend versions ever run together, and only for the length of a deploy. Pages are different: a tab can stay open for days.
+  - Take a backup (D-48) immediately before a migration that removes anything. It guards against a mistaken removal. It is not a way to roll back: restoring it loses every game played since.
+- **A page is never newer than a backend that may answer it.** The frontend is published only once every backend is on the new version. A rollback goes the other way: the frontend first, then the backends.
+- **A page older than the backend works by default.** The check for protobuf changes that would break existing clients (D-46) keeps every page ever published working, across any number of deploys. That check sees the shape of the API, not its meaning: a field that keeps its shape and changes what it means is caught only in review.
+- **The backend enforces a minimum page version, for the rare change that must break older pages.**
+  - Each page sends its version with every call, streams included.
+  - The minimum is a constant in the backend's code, not a runtime setting. It states what that build can serve, so during a deploy each backend rightly enforces its own.
+  - A call from a page below the minimum is refused with `CLIENT_TOO_OLD` (D-20), and the page shows a screen asking the user to reload.
+  - The minimum does not move with each deploy. A change that must break older pages raises it, in the same pull request, to the first page version that works with the change (D-46).
+  - A window of "the current version and the one before" was considered and rejected: with a deploy on every merge it would turn away a tab a few hours old when nothing had broken.
+  - Log the page version of each request (it is not personal data), so the effect of raising the minimum can be seen beforehand.
+- **Tell an open page when a different one has been published.**
+  - The publish step writes a small version file beside `index.html`, at the same moment.
+  - The page fetches that file when a stream reconnects and when its tab regains focus. If the version differs from its own, it shows a prompt to reload, which the user may dismiss. The page never reloads itself, so nobody is interrupted during a hand.
+  - "Differs", not "is newer": after a rollback, pages loaded from the withdrawn build are prompted too.
+  - The version comes from a file, not from a header on the backend's responses: the question is about the frontend, and a backend's answer would change back and forth during a deploy.
+- **Rolling back is running the previous images,** frontend first. The database stays as it is; no migration is ever reversed.
+  - One deploy back always works: the removal rule means the previous backend depends on nothing the current schema lacks, and a backend accepts a schema newer than it expects (D-18).
+  - Further back is not supported. Fix the fault and deploy forward.
+  - The guarantee holds only while the removal rule is followed, which rests on review. Rehearsing each rollback against a copy of the database was considered and rejected as more machinery than the project warrants. A check in CI is an open option (O-33).
 - **Prove it:** deploy while a game is in play and confirm that nobody is disconnected for longer than a stream takes to reconnect and that no move is lost.
-- **Not decided** (O-32 in `open-items.md`): the mechanism for the switch on one host; whether two instances run all the time or only during a deploy; and how far "no downtime" extends beyond the backend, since the frontend files are in the Caddy image (D-06) and replacing Caddy or Postgres interrupts every connection.
+- **Not decided:** the mechanism for the switch on one host, whether two instances run all the time or only during a deploy, and whether to accept that replacing Caddy or Postgres interrupts every connection (O-32 in `open-items.md`); the form of the page version, and whether CI checks the removal rule (O-33).
 
 **Why three stages:** each adds one new thing to something already working, so a fault has one place to be. A playable game in production comes first because nothing else is worth deploying carefully until it exists. Automatic deployment comes before rolling updates because a rolling update is a longer deploy procedure: building it by hand first would mean building it twice.
 

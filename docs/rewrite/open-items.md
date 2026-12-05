@@ -1,6 +1,6 @@
 # Nommie rewrite — open items
 
-**Status:** the list of everything not yet decided. Three items remain; each is waiting for a later point in the build. Last updated 2026-12-05.
+**Status:** the list of everything not yet decided. Four items remain; each is waiting for a later point in the build. Last updated 2026-12-05.
 
 When an item is decided, record the outcome in `decisions.md` and delete the item here. When the list is empty, delete this file; `decisions.md` is then the complete record.
 
@@ -40,6 +40,14 @@ When an item is decided, record the outcome in `decisions.md` and delete the ite
 1. The mechanism: a deploy script that starts, checks and stops containers in order, or an orchestrator that does it.
 2. Whether two backend instances run all the time or the second exists only during a deploy.
 3. How Caddy learns which instances may receive calls.
-4. How far "no downtime" extends. The frontend files are in the Caddy image (D-06), so a frontend change replaces Caddy, which interrupts every connection; so does replacing Postgres. Either accept those interruptions or change where the files live.
-5. What a page does when it is older or newer than the backend answering it.
+4. Whether to accept that replacing Caddy or Postgres interrupts every connection. A frontend change no longer replaces Caddy (D-47); a new Caddy image or a Postgres upgrade still does.
 **When:** at step 11 of the build order (D-51), with stage two working in production.
+
+### O-33 — Loose ends in publishing and version compatibility [Operations]
+**Question:** Three details that D-47 leaves open.
+**Background:** D-47 fixes how the frontend is published, how pages and backends of different versions get along, and when a migration may remove something. It leaves these to the step that builds them.
+**Decide:**
+1. How long the publish step keeps old assets in the volume. Too short, and a tab left open loses its files; with no limit the volume grows without bound.
+2. The form of the page version. The minimum page version needs versions that can be ordered, which a commit hash cannot be; the project keeps one version number (D-47), and it is not yet settled whether that number changes on every deploy.
+3. Whether CI checks the rule for removing from the schema, for example by running the previous deploy's database tests against the new schema, or whether it rests on review alone.
+**When:** item 1 at step 9 of the build order (D-51), with the publish step; items 2 and 3 at step 11.
