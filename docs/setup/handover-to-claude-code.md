@@ -313,6 +313,15 @@ Checked on 2026-12-03 with version 2.1.335. Check again before relying on them.
     nothing connects to the template: tests that roll back use a second,
     shared copy.
 
+- CI's time is compiling, not testing: with a warm build cache both test
+  tiers take about ten seconds together. The Go cache in CI is saved once for
+  each `go.sum`, under a key that does not name the job, so only the `checks`
+  job caches; the `vulnerabilities` job has caching off. If a step of
+  `checks` downloads modules or takes half a minute again, look at which job
+  saved the cache (`gh cache list`) before looking at the tests. After a
+  change to what is cached, delete the old caches, or the old one is restored
+  until `go.sum` next changes.
+
 - The order in which a game's humans sat down is held only as the `Joined`
   number on each seat. No count of joins is stored: the next human to sit
   down takes one above the highest number at the table. A number can be given
