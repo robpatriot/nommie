@@ -53,7 +53,6 @@ func CreateGame(ctx context.Context, tx pgx.Tx, name string, lobby engine.Lobby)
 		Seed:   lobby.Seed[:],
 		HostID: playerColumn(lobby.Host),
 		Phase:  db.GamePhaseLobby,
-		Joins:  int32(lobby.Joins),
 	})
 	if err != nil {
 		return Game{}, fmt.Errorf("creating a game: %w", err)

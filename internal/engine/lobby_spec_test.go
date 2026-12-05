@@ -765,7 +765,6 @@ func (m lsModel) clone() lsModel {
 }
 
 func lsStrip(l engine.Lobby) engine.Lobby {
-	l.Joins = 0
 	for i, o := range l.Seats {
 		if h, ok := o.(engine.Human); ok {
 			h.Joined = 0

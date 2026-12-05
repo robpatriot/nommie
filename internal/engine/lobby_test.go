@@ -100,7 +100,7 @@ func TestApplyTableLeavesItsInputUnchanged(t *testing.T) {
 // round to the end.
 func TestSeatingAndHostLastTheWholeGame(t *testing.T) {
 	seats := [Seats]Occupant{Human{Player: 7, Joined: 1}, AI{Personality: "a", Difficulty: "b"}, Human{Player: 9, Joined: 2}, AI{Personality: "c", Difficulty: "d"}}
-	var state State = Lobby{Seed: pinnedSeed(), Host: 7, Seats: seats, Ready: [Seats]bool{true, false, true, false}, Joins: 2}
+	var state State = Lobby{Seed: pinnedSeed(), Host: 7, Seats: seats, Ready: [Seats]bool{true, false, true, false}}
 	state, _, err := ApplyTable(state, 7, StartGame{})
 	if err != nil {
 		t.Fatal(err)

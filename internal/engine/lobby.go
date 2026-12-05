@@ -56,8 +56,6 @@ type Lobby struct {
 	Seats [Seats]Occupant
 	// Ready marks the seats whose human has said they are ready to start.
 	Ready [Seats]bool
-	// Joins counts the humans who have sat down so far.
-	Joins int
 }
 
 func (Lobby) Phase() Phase               { return PhaseLobby }
@@ -71,7 +69,7 @@ func NewLobby(seed Seed, host PlayerID) (Lobby, error) {
 	if host <= 0 {
 		return Lobby{}, fmt.Errorf("creating lobby: invalid player id %d", host)
 	}
-	l := Lobby{Seed: seed, Host: host, Joins: 1}
+	l := Lobby{Seed: seed, Host: host}
 	l.Seats[0] = Human{Player: host, Joined: 1}
 	return l, nil
 }
@@ -539,11 +537,24 @@ func (l *Lobby) tableChanged(by Seat) {
 // seatHuman puts player in seat, which is free or, with replacingAI, an AI
 // player's.
 func (l Lobby) seatHuman(player PlayerID, seat Seat, replacingAI bool) (State, []Event, error) {
-	l.Joins++
-	l.Seats[seat] = Human{Player: player, Joined: l.Joins}
+	l.Seats[seat] = Human{Player: player, Joined: l.lastJoined() + 1}
 	l.Ready[seat] = false
 	l.tableChanged(seat)
 	return l, []Event{PlayerJoined{Player: player, Seat: seat, ReplacedAI: replacingAI}}, nil
+}
+
+// lastJoined returns the highest Joined among the humans seated, or zero if
+// there is none. The next human to sit down takes the number above it. A
+// number freed by the latest to join leaving is given out again, which keeps
+// the order: it is still above that of everyone seated.
+func (l Lobby) lastJoined() int {
+	last := 0
+	for _, occupant := range l.Seats {
+		if human, ok := occupant.(Human); ok {
+			last = max(last, human.Joined)
+		}
+	}
+	return last
 }
 
 // unseatHuman frees the human's seat. by is the seat of the player who made

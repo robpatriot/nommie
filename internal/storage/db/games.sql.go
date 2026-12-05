@@ -35,7 +35,7 @@ func (q *Queries) DeleteSeats(ctx context.Context, gameID int64) error {
 }
 
 const getGame = `-- name: GetGame :one
-SELECT id, name, seed, host_id, phase, joins, version
+SELECT id, name, seed, host_id, phase, version
 FROM games
 WHERE id = $1
 `
@@ -46,7 +46,6 @@ type GetGameRow struct {
 	Seed    []byte
 	HostID  pgtype.Int8
 	Phase   GamePhase
-	Joins   int32
 	Version int64
 }
 
@@ -59,15 +58,14 @@ func (q *Queries) GetGame(ctx context.Context, id int64) (GetGameRow, error) {
 		&i.Seed,
 		&i.HostID,
 		&i.Phase,
-		&i.Joins,
 		&i.Version,
 	)
 	return i, err
 }
 
 const insertGame = `-- name: InsertGame :one
-INSERT INTO games (name, seed, host_id, phase, joins)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO games (name, seed, host_id, phase)
+VALUES ($1, $2, $3, $4)
 RETURNING id
 `
 
@@ -76,7 +74,6 @@ type InsertGameParams struct {
 	Seed   []byte
 	HostID pgtype.Int8
 	Phase  GamePhase
-	Joins  int32
 }
 
 func (q *Queries) InsertGame(ctx context.Context, arg InsertGameParams) (int64, error) {
@@ -85,7 +82,6 @@ func (q *Queries) InsertGame(ctx context.Context, arg InsertGameParams) (int64, 
 		arg.Seed,
 		arg.HostID,
 		arg.Phase,
-		arg.Joins,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -168,7 +164,7 @@ func (q *Queries) ListSeats(ctx context.Context, gameID int64) ([]ListSeatsRow, 
 }
 
 const lockGame = `-- name: LockGame :one
-SELECT id, name, seed, host_id, phase, joins, version
+SELECT id, name, seed, host_id, phase, version
 FROM games
 WHERE id = $1
 FOR UPDATE
@@ -180,7 +176,6 @@ type LockGameRow struct {
 	Seed    []byte
 	HostID  pgtype.Int8
 	Phase   GamePhase
-	Joins   int32
 	Version int64
 }
 
@@ -193,7 +188,6 @@ func (q *Queries) LockGame(ctx context.Context, id int64) (LockGameRow, error) {
 		&i.Seed,
 		&i.HostID,
 		&i.Phase,
-		&i.Joins,
 		&i.Version,
 	)
 	return i, err
@@ -204,16 +198,14 @@ UPDATE games
 SET version    = version + 1,
     host_id    = $1,
     phase      = $2,
-    joins      = COALESCE($3, joins),
-    started_at = CASE WHEN $4::boolean THEN now() ELSE started_at END,
-    ended_at   = CASE WHEN $5::boolean THEN now() ELSE ended_at END
-WHERE id = $6 AND version = $7
+    started_at = CASE WHEN $3::boolean THEN now() ELSE started_at END,
+    ended_at   = CASE WHEN $4::boolean THEN now() ELSE ended_at END
+WHERE id = $5 AND version = $6
 `
 
 type UpdateGameParams struct {
 	HostID  pgtype.Int8
 	Phase   GamePhase
-	Joins   pgtype.Int4
 	Started bool
 	Ended   bool
 	ID      int64
@@ -226,7 +218,6 @@ func (q *Queries) UpdateGame(ctx context.Context, arg UpdateGameParams) (int64, 
 	result, err := q.db.Exec(ctx, updateGame,
 		arg.HostID,
 		arg.Phase,
-		arg.Joins,
 		arg.Started,
 		arg.Ended,
 		arg.ID,

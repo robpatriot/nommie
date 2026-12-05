@@ -313,6 +313,12 @@ Checked on 2026-12-03 with version 2.1.335. Check again before relying on them.
     nothing connects to the template: tests that roll back use a second,
     shared copy.
 
+- The order in which a game's humans sat down is held only as the `Joined`
+  number on each seat. No count of joins is stored: the next human to sit
+  down takes one above the highest number at the table. A number can be given
+  out twice over a lobby's life, so it orders the humans seated now and
+  identifies nobody.
+
 - No Stop hook runs the tests when a turn ends. A turn can end with a task
   half done, when failing tests are expected. The reviewer runs the tests and
   the linters on every finished unit of work, and CI gates `main`.
