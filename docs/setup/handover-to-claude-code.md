@@ -85,6 +85,15 @@ are to call it and not the players.
 1. **Storage and transactions** (step 5 of D-51): schema, loader, the
    one-move transaction. No plan has been proposed.
 
+The work:
+- can rely on these tools, present on the development machine as of
+  2026-12-04: Go 1.27, Node 26 (through `nvm`), pnpm 12, `just` 1.21,
+  `buf`, `psql` 16, `gh`, `golangci-lint` 2.15, Playwright's Chromium with
+  its system libraries, and Docker 29 with Compose (Docker works only while
+  Docker Desktop is running on the host; D-44 runs Postgres in Docker);
+- has no `sqlc`, `goose` or Caddy installed; D-44 pins the generators
+  through Go's `tool` directive, so they may need no separate install.
+
 ### Step 8: a proposed plan, not approved
 
 The plan below was proposed when all of the AI work was step 4, before
@@ -114,15 +123,6 @@ Proposed with it, equally undecided:
   the two reference players are the benchmark.
 - The simulator applies every AI output through the engine and reports an
   illegal move as a fault; the server needs the same guard (D-32).
-
-The work:
-- can rely on these tools, present on the development machine as of
-  2026-12-04: Go 1.27, Node 26 (through `nvm`), pnpm 12, `just` 1.21,
-  `buf`, `psql` 16, `gh`, `golangci-lint` 2.15, Playwright's Chromium with
-  its system libraries, and Docker 29 with Compose (Docker works only while
-  Docker Desktop is running on the host; D-44 runs Postgres in Docker);
-- has no `sqlc`, `goose` or Caddy installed; D-44 pins the generators
-  through Go's `tool` directive, so they may need no separate install.
 
 ## Later setup stages
 
@@ -213,8 +213,7 @@ Checked on 2026-12-03 with version 2.1.335. Check again before relying on them.
 
 - No Stop hook runs the tests when a turn ends. A turn can end with a task
   half done, when failing tests are expected. The reviewer runs the tests and
-  the linters on every finished unit of work. It is the only check until CI
-  and protection on `main` are built; from then CI gates `main` as well.
+  the linters on every finished unit of work, and CI gates `main`.
   Reconsider only if work is seen being presented with failing tests.
 - Explain the reasoning when building the container and deployment setup
   (D-47). Understanding it is a goal, not only having it work.
