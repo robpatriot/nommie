@@ -39,7 +39,9 @@ jobs:
           install-only: true
       - run: pnpm --dir web install --frozen-lockfile
       - run: scripts/lint
+      - run: scripts/generate --check
       - run: scripts/test
+      - run: scripts/test backend --integration
 
   vulnerabilities:
     runs-on: ubuntu-24.04

@@ -34,7 +34,18 @@ linters:
             - maps
             - slices
             - strings
+        # The generated query code knows rows, not the game: the loader in
+        # internal/storage is what turns one into the other (D-15).
+        generated-queries:
+          files:
+            - "**/internal/storage/db/*.go"
+          deny:
+            - pkg: github.com/robpatriot/nommie/internal/engine
+              desc: generated query code must not use the engine
   exclusions:
+    # Generated code is linted too. By default it is skipped, and the rule
+    # that keeps the engine out of the generated queries would never fire.
+    generated: disable
     rules:
       # In the engine, two types with the same fields are not the same thing:
       # an action and the event or error it leads to must not be converted

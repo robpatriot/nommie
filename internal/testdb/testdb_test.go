@@ -1,0 +1,94 @@
+//go:build integration
+
+package testdb_test
+
+import (
+	"context"
+	"database/sql"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+	_ "github.com/jackc/pgx/v5/stdlib"
+
+	"github.com/robpatriot/nommie/internal/storage/migrations"
+	"github.com/robpatriot/nommie/internal/testdb"
+)
+
+// querier is what a transaction and a pool have in common.
+type querier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+func createUser(t *testing.T, q querier) {
+	t.Helper()
+	var id int64
+	if err := q.QueryRow(t.Context(), "INSERT INTO users DEFAULT VALUES RETURNING id").Scan(&id); err != nil {
+		t.Fatalf("creating a user: %v", err)
+	}
+}
+
+func countUsers(t *testing.T, q querier) int {
+	t.Helper()
+	var n int
+	if err := q.QueryRow(t.Context(), "SELECT count(*) FROM users").Scan(&n); err != nil {
+		t.Fatalf("counting users: %v", err)
+	}
+	return n
+}
+
+func TestTxIsRolledBack(t *testing.T) {
+	t.Run("write", func(t *testing.T) {
+		tx := testdb.Tx(t)
+		createUser(t, tx)
+		if got := countUsers(t, tx); got != 1 {
+			t.Fatalf("users inside the transaction: got %d, want 1", got)
+		}
+	})
+	// The subtest has ended, and with it its transaction.
+	if got := countUsers(t, testdb.Tx(t)); got != 0 {
+		t.Errorf("users after the writing test ended: got %d, want 0", got)
+	}
+}
+
+func TestNewDatabasesAreSeparate(t *testing.T) {
+	t.Parallel()
+	first, second := testdb.New(t), testdb.New(t)
+	createUser(t, first)
+	if got := countUsers(t, first); got != 1 {
+		t.Errorf("users in the database written to: got %d, want 1", got)
+	}
+	if got := countUsers(t, second); got != 0 {
+		t.Errorf("users in the other database: got %d, want 0", got)
+	}
+}
+
+func TestNewDatabasesCanBeMadeAtOnce(t *testing.T) {
+	for range 8 {
+		t.Run("", func(t *testing.T) {
+			t.Parallel()
+			if got := countUsers(t, testdb.New(t)); got != 0 {
+				t.Errorf("users in a new database: got %d, want 0", got)
+			}
+		})
+	}
+}
+
+// The template was migrated by scripts/test, so a copy of it has nothing
+// left to apply.
+func TestTemplateIsCurrent(t *testing.T) {
+	t.Parallel()
+	pool := testdb.New(t)
+	sqlDB, err := sql.Open("pgx", pool.Config().ConnString())
+	if err != nil {
+		t.Fatalf("opening the database: %v", err)
+	}
+	t.Cleanup(func() { _ = sqlDB.Close() })
+
+	applied, err := migrations.Apply(t.Context(), sqlDB)
+	if err != nil {
+		t.Fatalf("applying the migrations: %v", err)
+	}
+	if len(applied) != 0 {
+		t.Errorf("migrations applied to a copy of the template: got %v, want none", applied)
+	}
+}

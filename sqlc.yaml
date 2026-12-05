@@ -1,0 +1,13 @@
+# Generates internal/storage/db from the schema and the queries (D-16).
+# The schema and the queries are separate folders, so that each can be taken
+# from a different commit (D-46).
+version: "2"
+sql:
+  - engine: postgresql
+    schema: internal/storage/migrations
+    queries: internal/storage/queries
+    gen:
+      go:
+        package: db
+        out: internal/storage/db
+        sql_package: pgx/v5
