@@ -61,7 +61,8 @@ A new session reads this document, then:
     files under `web/`, which needs `pnpm install` to have been run there;
   - `scripts/test`, wired for the unit tier of both areas and the backend's
     integration tier; the other tiers exit 3 ("not wired yet") until tests of
-    that kind exist;
+    that kind exist; `--verbose` shows all the runner prints, for a person
+    watching a run;
   - `docs/testing.md`.
 - `stage-1-claude-setup-brief.md` records the design principles behind the
   setup. Its deliverables are done. Its "explicitly deferred" list is replaced
