@@ -101,7 +101,7 @@ func TestWholeGamesAreCompleted(t *testing.T) {
 }
 
 // fixedSeeds are the games played by the tests whose checks cost too much to
-// run over hundreds of generated games.
+// run over every generated game.
 var fixedSeeds = [...]engine.Seed{{1}, {2}, {3}, {4}, {5}}
 
 func TestEveryMoveIsLegal(t *testing.T) {

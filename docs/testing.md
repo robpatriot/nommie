@@ -28,6 +28,17 @@ A scope with no runner yet exits 3; `scripts/test --help` gives the exit codes.
 - A file of integration tests begins with `//go:build integration`, so the
   unit run never compiles it and cannot touch a database.
 
+## Property tests
+- Each property runs 25 generated cases, set in `scripts/test`, not the
+  library's 100. Every run draws fresh cases, so coverage builds up over the
+  many runs made locally and in CI; one run need not be exhaustive.
+- A failure prints the seed that reproduces it. It may come from a case no
+  earlier run drew, and so appear in a change that did not cause it.
+- Do not write a test that needs more cases to pass or to mean something.
+  Where one case is costly, make each case cheaper; do not skip cases.
+- For a deliberate deep run, pass a count:
+  `scripts/test backend -- -rapid.checks=2000 ./internal/engine`.
+
 ## Writing tests
 - Tests are deterministic. Never wait on real time: no sleeps or delays.
   Control when asynchronous work progresses.

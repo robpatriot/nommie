@@ -17,6 +17,7 @@ Go runs every package unless one is named, as ./path or by import path.
 
 Examples:
   scripts/test backend -- -run TestLiveness ./cmd/server
+  scripts/test backend -- -rapid.checks=2000 ./internal/engine
   scripts/test frontend -- src/App.test.tsx
 
 Output: one line on success; failing tests and their errors on failure.
@@ -50,6 +51,9 @@ if [ ${#runner_args[@]} -gt 0 ] && { [ ${#areas[@]} -ne 1 ] || [ ${#tiers[@]} -n
   exit 2
 fi
 
+# The number of generated cases each property test runs.
+PROPERTY_CASES=25
+
 # run AREA TIER [RUNNER_ARGS...]
 # Runs one scope. Prints nothing on pass; prints only the failing tests and
 # their errors on failure. Returns 0 pass, 1 fail, 3 not wired.
@@ -59,7 +63,7 @@ run() {
   case "$scope" in
     backend/unit)
       # go test needs a package; default to all of them when none is named.
-      local arg mod flags=() pkgs=() targeted=$#
+      local arg mod flags=() prop_flags=() pkgs=() targeted=$#
       mod=$(go list -m)
       local prev=
       for arg in "$@"; do
@@ -69,6 +73,13 @@ run() {
         esac
         case "$arg" in
           ./* | . | "$mod" | "$mod"/*) pkgs+=("$arg") ;;
+          # A value given as a separate argument would be left behind when
+          # the flag is moved after the packages.
+          -rapid.checks | -rapid.steps | -rapid.seed | -rapid.failfile | -rapid.shrinktime)
+            echo "give $arg its value with '=': $arg=VALUE"
+            return 1
+            ;;
+          -rapid.*) prop_flags+=("$arg") ;;
           *) flags+=("$arg") ;;
         esac
         prev=$arg
@@ -79,10 +90,20 @@ run() {
       # no goroutines (a test in the package checks), so run that package
       # without it and every other package with it. docs/testing.md gives the
       # rule this places on the engine's tests.
-      local pkg listed raced=() unraced=() status=0 part
+      #
+      # A property test runs PROPERTY_CASES generated cases, not the
+      # library's 100 (docs/testing.md gives the reason). Only a package
+      # whose tests import the library accepts its flags, so those packages
+      # run apart from the rest. go test passes on a flag it does not know
+      # only when it follows the packages. A -rapid.checks among the runner's
+      # arguments comes last and so overrides the default.
+      prop_flags=(-rapid.checks="$PROPERTY_CASES" "${prop_flags[@]}")
+      local pkg imports listed status=0 part group
+      local race_prop=() race_plain=() norace_prop=() norace_plain=()
       # Standard output alone is the package list; go list also writes
       # warnings and download progress to standard error.
-      if ! listed=$(go list "${pkgs[@]}" 2>/dev/null); then
+      local format='{{.ImportPath}}{{range .TestImports}} {{.}}{{end}}{{range .XTestImports}} {{.}}{{end}}'
+      if ! listed=$(go list -f "$format" "${pkgs[@]}" 2>/dev/null); then
         go list "${pkgs[@]}" 2>&1 >/dev/null
         return 1
       fi
@@ -90,20 +111,36 @@ run() {
         echo "no Go packages matched: ${pkgs[*]}"
         return 1
       fi
-      for pkg in $listed; do
-        case "$pkg" in
-          "$mod"/internal/engine) unraced+=("$pkg") ;;
-          *) raced+=("$pkg") ;;
+      while read -r pkg imports; do
+        group=race
+        [ "$pkg" = "$mod/internal/engine" ] && group=norace
+        case " $imports " in
+          *" pgregory.net/rapid "*) group+=_prop ;;
+          *) group+=_plain ;;
         esac
-      done
+        case "$group" in
+          race_prop) race_prop+=("$pkg") ;;
+          race_plain) race_plain+=("$pkg") ;;
+          norace_prop) norace_prop+=("$pkg") ;;
+          norace_plain) norace_plain+=("$pkg") ;;
+        esac
+      done <<<"$listed"
       out=
-      if [ ${#raced[@]} -gt 0 ]; then
-        # The race detector otherwise sleeps for a second as each package exits.
-        part=$(GORACE=atexit_sleep_ms=0 go test -race "${flags[@]}" "${raced[@]}" 2>&1) || status=1
+      # The race detector otherwise sleeps for a second as each package exits.
+      if [ ${#race_prop[@]} -gt 0 ]; then
+        part=$(GORACE=atexit_sleep_ms=0 go test -race "${flags[@]}" "${race_prop[@]}" "${prop_flags[@]}" 2>&1) || status=1
         out+=$part$'\n'
       fi
-      if [ ${#unraced[@]} -gt 0 ]; then
-        part=$(go test "${flags[@]}" "${unraced[@]}" 2>&1) || status=1
+      if [ ${#race_plain[@]} -gt 0 ]; then
+        part=$(GORACE=atexit_sleep_ms=0 go test -race "${flags[@]}" "${race_plain[@]}" 2>&1) || status=1
+        out+=$part$'\n'
+      fi
+      if [ ${#norace_prop[@]} -gt 0 ]; then
+        part=$(go test "${flags[@]}" "${norace_prop[@]}" "${prop_flags[@]}" 2>&1) || status=1
+        out+=$part$'\n'
+      fi
+      if [ ${#norace_plain[@]} -gt 0 ]; then
+        part=$(go test "${flags[@]}" "${norace_plain[@]}" 2>&1) || status=1
         out+=$part$'\n'
       fi
 

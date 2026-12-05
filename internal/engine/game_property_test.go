@@ -378,25 +378,15 @@ func audit(t *rapid.T, g game) {
 // LegalActions and Apply agree at the states passed through, that the game
 // followed the rules, and that replaying its actions reproduces it.
 //
-// One game passes through every round and hand size, so a few dozen games
-// reach the rare situations many times. rapid sets its number of cases for
-// the whole run, not per test, so this property plays a game in one case in
-// four of the default hundred: about 25 games.
+// One game passes through every round and hand size, so the few dozen games
+// of one run reach the rare situations many times.
 func TestWholeGames(t *testing.T) {
 	t.Parallel()
-	games := 0
 	rapid.Check(t, func(t *rapid.T) {
-		if rapid.IntRange(0, 3).Draw(t, "one case in four plays a game") != 0 {
-			return
-		}
-		games++
 		g := playGame(t, legalActionsProbe(t))
 		audit(t, g)
 		replay(t, g)
 	})
-	if games == 0 {
-		t.Fatal("every case was skipped: no game was played")
-	}
 }
 
 // candidates is every action worth trying for a round of hand size hs: bids
