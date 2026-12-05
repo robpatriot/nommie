@@ -306,7 +306,7 @@ Store games in normalised tables. A snapshot-per-game design was considered and 
 
 1. **Store facts, plus derived data only once it is final and only as written from the engine's result** in the same transaction as the facts.
    - Facts: seating, each bid, each trump choice, each card played, in order.
-   - Allowed derived data: round scores written when a round ends; index-style columns for the waiting-games list (D-29); and the values the loader needs that follow from a rule, each written once the engine has stated it and it can no longer change: the game's phase, a round's dealer, a trick's leader, a completed trick's winner. A finished game's result may be added if it proves painful to compute.
+   - Allowed derived data: round scores written when a round ends; index-style columns for the waiting-games list (D-29); and the values the loader needs that follow from a rule, each written once the engine has stated it and it can no longer change: the game's phase, a round's dealer, a trick's leader, a completed trick's winner. A finished game's result may be added if it proves painful to compute (O-38 in `open-items.md`).
    - The loader copies these back. It never works one out, which would be a second copy of a rule (D-12), and it treats rows that disagree with each other as an error, never as something to guess from.
    - Forbidden: SQL or service code computing a rule for itself; storing values that are not final yet (v2 stored a placeholder winner of 255). The facts stay the authority: every stored derived value must be recomputable from them, a test replays the facts through the engine and checks that each one matches, and a mismatch is a fault in the writer.
 2. **One loader.** A single function turns rows into engine state; everything goes through it.
@@ -326,7 +326,7 @@ Store games in normalised tables. A snapshot-per-game design was considered and 
 
 **Considered from v2's schema and left out:** a rules version on each game and a visibility column, since either can be added later with one value for every existing game; pointers on the game to its current round and trick, which repeat what the rows say; a trick's lead suit and the parts of a round score, which repeat facts held elsewhere; deleting a user's seats with the user, which would rewrite finished games.
 
-**Per move:** about four keyed queries to load (constant, regardless of progress through the round), the engine applies the move, then one insert and a version bump.
+**Per move:** a fixed number of keyed queries to load, whatever the progress through the game: five (the game, its seats, rounds, bids and round scores), and seven while cards are being played, which adds the current round's tricks and plays. The engine applies the move. A card then costs one insert and the version bump; a move that ends a trick or a round writes the few rows that became final.
 
 ### D-16 — Database tooling: pgx + sqlc + goose
 
@@ -365,7 +365,7 @@ These cover a move in the card game and a change to the table alike.
    - The version is a column on the game, starts at 1, and goes up by one with every committed change to the game or its seats, AI moves included. A request with no version reads as 0 (D-18) and is refused as malformed, not as a conflict.
    - Write the bump as an update that also matches the version read under the lock. It can never miss; if it does, the locking is broken, and that is a fault.
 5. **Notify after commit, best-effort.** A failed notification never fails the response. The heartbeat's version (D-19) covers a lost notification.
-6. **Build each snapshot from one consistent read.** v2 built snapshots from two transactions, so the public and viewer parts could come from different versions.
+6. **Build each snapshot from one consistent read.** v2 built snapshots from two transactions, so the public and viewer parts could come from different versions. A game is read in several queries, so a read that takes no lock runs in a transaction at the repeatable read isolation level, which gives every query one view of the database. At the default level a move that commits between two queries gives a game that never existed.
 
 **Which actions carry a version**
 
@@ -616,7 +616,7 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 - A user's name defaults to the one from their Google account and can be edited in settings.
 - Limit names in characters, not bytes, to a maximum of 20.
 - Names need not be unique across the site. When two players at one table share a name, tell them apart in the display, for example "Sam" and "Sam (2)".
-- An AI's name never matches a seated human's.
+- An AI's name never matches a seated human's. What an AI seat is called until its naming is decided is open (O-39 in `open-items.md`).
 
 **Game names and limits**
 

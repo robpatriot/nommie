@@ -5,8 +5,211 @@
 package db
 
 import (
+	"database/sql/driver"
+	"fmt"
+
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+type GamePhase string
+
+const (
+	GamePhaseLobby          GamePhase = "lobby"
+	GamePhaseBidding        GamePhase = "bidding"
+	GamePhaseTrumpSelection GamePhase = "trump_selection"
+	GamePhasePlaying        GamePhase = "playing"
+	GamePhaseFinished       GamePhase = "finished"
+	GamePhaseAbandoned      GamePhase = "abandoned"
+)
+
+func (e *GamePhase) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = GamePhase(s)
+	case string:
+		*e = GamePhase(s)
+	default:
+		return fmt.Errorf("unsupported scan type for GamePhase: %T", src)
+	}
+	return nil
+}
+
+type NullGamePhase struct {
+	GamePhase GamePhase
+	Valid     bool // Valid is true if GamePhase is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullGamePhase) Scan(value interface{}) error {
+	if value == nil {
+		ns.GamePhase, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.GamePhase.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullGamePhase) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.GamePhase), nil
+}
+
+type OccupantKind string
+
+const (
+	OccupantKindHuman OccupantKind = "human"
+	OccupantKindAi    OccupantKind = "ai"
+)
+
+func (e *OccupantKind) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = OccupantKind(s)
+	case string:
+		*e = OccupantKind(s)
+	default:
+		return fmt.Errorf("unsupported scan type for OccupantKind: %T", src)
+	}
+	return nil
+}
+
+type NullOccupantKind struct {
+	OccupantKind OccupantKind
+	Valid        bool // Valid is true if OccupantKind is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullOccupantKind) Scan(value interface{}) error {
+	if value == nil {
+		ns.OccupantKind, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.OccupantKind.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullOccupantKind) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.OccupantKind), nil
+}
+
+type Trump string
+
+const (
+	TrumpClubs    Trump = "clubs"
+	TrumpDiamonds Trump = "diamonds"
+	TrumpHearts   Trump = "hearts"
+	TrumpSpades   Trump = "spades"
+	TrumpNoTrumps Trump = "no_trumps"
+)
+
+func (e *Trump) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = Trump(s)
+	case string:
+		*e = Trump(s)
+	default:
+		return fmt.Errorf("unsupported scan type for Trump: %T", src)
+	}
+	return nil
+}
+
+type NullTrump struct {
+	Trump Trump
+	Valid bool // Valid is true if Trump is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullTrump) Scan(value interface{}) error {
+	if value == nil {
+		ns.Trump, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.Trump.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullTrump) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.Trump), nil
+}
+
+type Bid struct {
+	GameID    int64
+	Round     int16
+	Position  int16
+	Seat      int16
+	Tricks    int16
+	CreatedAt pgtype.Timestamptz
+}
+
+type Game struct {
+	ID        int64
+	Name      string
+	Seed      []byte
+	HostID    pgtype.Int8
+	Phase     GamePhase
+	Joins     int32
+	Version   int64
+	CreatedAt pgtype.Timestamptz
+	StartedAt pgtype.Timestamptz
+	EndedAt   pgtype.Timestamptz
+}
+
+type GameSeat struct {
+	GameID        int64
+	Seat          int16
+	Kind          OccupantKind
+	UserID        pgtype.Int8
+	Joined        pgtype.Int4
+	AiPersonality pgtype.Text
+	AiDifficulty  pgtype.Text
+	Ready         bool
+}
+
+type Play struct {
+	GameID    int64
+	Round     int16
+	Trick     int16
+	Position  int16
+	Seat      int16
+	Card      string
+	CreatedAt pgtype.Timestamptz
+}
+
+type Round struct {
+	GameID    int64
+	Number    int16
+	Dealer    int16
+	Trump     NullTrump
+	CreatedAt pgtype.Timestamptz
+}
+
+type RoundScore struct {
+	GameID    int64
+	Round     int16
+	Seat      int16
+	TricksWon int16
+	Score     int16
+}
+
+type Trick struct {
+	GameID int64
+	Round  int16
+	Number int16
+	Leader int16
+	Winner pgtype.Int2
+}
 
 type User struct {
 	ID        int64

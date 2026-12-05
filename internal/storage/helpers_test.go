@@ -1,0 +1,201 @@
+//go:build integration
+
+package storage_test
+
+import (
+	"context"
+	"math/rand/v2"
+	"reflect"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/robpatriot/nommie/internal/engine"
+	"github.com/robpatriot/nommie/internal/storage"
+)
+
+// tb is what the helpers need of a *testing.T or a *rapid.T.
+type tb interface {
+	Fatalf(format string, args ...any)
+	Context() context.Context
+}
+
+var (
+	cautious = engine.AI{Personality: "cautious", Difficulty: "strong"}
+	reckless = engine.AI{Personality: "reckless", Difficulty: "weak"}
+	standIn  = engine.AI{Personality: "standin", Difficulty: "medium"}
+)
+
+// seedFrom returns a distinct, fixed seed for each n.
+func seedFrom(n int) engine.Seed {
+	var s engine.Seed
+	for i := range s {
+		s[i] = byte(n*31 + i*7 + 1)
+	}
+	return s
+}
+
+func newUser(t tb, tx pgx.Tx) engine.PlayerID {
+	id, err := storage.CreateUser(t.Context(), tx)
+	if err != nil {
+		t.Fatalf("creating a user: %v", err)
+	}
+	return id
+}
+
+// table is a stored game being changed one saved change at a time. Every
+// change is saved and loaded back, and the loaded game must equal the saved
+// one.
+type table struct {
+	t     tb
+	tx    pgx.Tx
+	g     storage.Game
+	saves int64
+}
+
+// newTable creates a user and a lobby that the user hosts.
+func newTable(t tb, tx pgx.Tx, seed engine.Seed) (*table, engine.PlayerID) {
+	host := newUser(t, tx)
+	lobby, err := engine.NewLobby(seed, host)
+	if err != nil {
+		t.Fatalf("new lobby: %v", err)
+	}
+	created, err := storage.CreateGame(t.Context(), tx, "test game", lobby)
+	if err != nil {
+		t.Fatalf("creating a game: %v", err)
+	}
+	if created.Version != 1 {
+		t.Fatalf("a new game is at version %d, want 1", created.Version)
+	}
+	loaded, err := storage.Load(t.Context(), tx, created.ID)
+	if err != nil {
+		t.Fatalf("loading a new game: %v", err)
+	}
+	if !reflect.DeepEqual(loaded, created) {
+		t.Fatalf("a new game loads as\n%+v\nwant\n%+v", loaded, created)
+	}
+	return &table{t: t, tx: tx, g: loaded}, host
+}
+
+// startedTable returns a game that has started, with the given number of
+// humans (the first is the host) and AI players in the other seats.
+func startedTable(t tb, tx pgx.Tx, seed engine.Seed, humans int) (*table, []engine.PlayerID) {
+	h, host := newTable(t, tx, seed)
+	users := []engine.PlayerID{host}
+	for len(users) < humans {
+		u := newUser(t, tx)
+		h.must(u, engine.Join{})
+		users = append(users, u)
+	}
+	for range engine.Seats - humans {
+		h.must(host, engine.AddAI{AI: cautious})
+	}
+	for _, u := range users {
+		h.must(u, engine.SetReady{Ready: true})
+	}
+	h.must(host, engine.StartGame{})
+	return h, users
+}
+
+// change applies a change to the table and saves it. A change the rules
+// refuse is returned and nothing is saved.
+func (h *table) change(player engine.PlayerID, action engine.TableAction) error {
+	after, events, err := engine.ApplyTable(h.g.State, player, action)
+	if err != nil {
+		return err
+	}
+	h.save(after, events)
+	return nil
+}
+
+func (h *table) must(player engine.PlayerID, action engine.TableAction) {
+	if err := h.change(player, action); err != nil {
+		h.t.Fatalf("player %d: %T refused: %v", player, action, err)
+	}
+}
+
+func (h *table) move(seat engine.Seat, action engine.Action) {
+	after, events, err := engine.Apply(h.g.State, seat, action)
+	if err != nil {
+		h.t.Fatalf("seat %d: %+v refused: %v", seat, action, err)
+	}
+	h.save(after, events)
+}
+
+// save stores a change, loads the game back and requires both to agree with
+// the engine.
+func (h *table) save(after engine.State, events []engine.Event) {
+	ctx := h.t.Context()
+	saved, err := storage.Save(ctx, h.tx, h.g, after, events)
+	if err != nil {
+		h.t.Fatalf("saving %+v: %v", events, err)
+	}
+	if saved.Version != h.g.Version+1 {
+		h.t.Fatalf("saving %+v moved version %d to %d", events, h.g.Version, saved.Version)
+	}
+	if saved.ID != h.g.ID || saved.Name != h.g.Name {
+		h.t.Fatalf("saving %+v changed the game's identity: %+v", events, saved)
+	}
+	if !reflect.DeepEqual(saved.State, after) {
+		h.t.Fatalf("Save returned state\n%+v\nwant the engine's\n%+v", saved.State, after)
+	}
+	loaded, err := storage.Load(ctx, h.tx, h.g.ID)
+	if err != nil {
+		h.t.Fatalf("loading after %+v: %v", events, err)
+	}
+	if !reflect.DeepEqual(loaded, saved) {
+		h.t.Fatalf("after %+v the game loads as\n%+v\nwant\n%+v", events, loaded, saved)
+	}
+	h.g = loaded
+	h.saves++
+}
+
+// play makes up to n card-game moves, each chosen at random from the legal
+// ones. A negative n plays to the end. It returns at once when no move is due.
+func (h *table) play(rng *rand.Rand, n int) {
+	for ; n != 0; n-- {
+		seat, ok := engine.ToAct(h.g.State)
+		if !ok {
+			return
+		}
+		legal := engine.LegalActions(h.g.State)
+		if len(legal) == 0 {
+			h.t.Fatalf("seat %d is to act and has no legal action in %+v", seat, h.g.State)
+		}
+		h.move(seat, legal[rng.IntN(len(legal))])
+	}
+}
+
+// startedGameAfter returns a started game of two humans and two AI players,
+// played for the given number of moves.
+func startedGameAfter(t tb, tx pgx.Tx, n int, moves int) (*table, []engine.PlayerID) {
+	h, users := startedTable(t, tx, seedFrom(n), 2)
+	h.play(rand.New(rand.NewPCG(uint64(n), 7)), moves)
+	return h, users
+}
+
+func hostOf(t tb, state engine.State) engine.PlayerID {
+	switch s := state.(type) {
+	case engine.Lobby:
+		return s.Host
+	case engine.Bidding:
+		return s.Host
+	case engine.TrumpSelection:
+		return s.Host
+	case engine.Playing:
+		return s.Host
+	case engine.Finished:
+		return s.Host
+	case engine.Abandoned:
+		return s.Host
+	}
+	t.Fatalf("no host in %+v", state)
+	return 0
+}
+
+func queryInt(t tb, tx pgx.Tx, sql string, args ...any) int {
+	var n int
+	if err := tx.QueryRow(t.Context(), sql, args...).Scan(&n); err != nil {
+		t.Fatalf("%s: %v", sql, err)
+	}
+	return n
+}

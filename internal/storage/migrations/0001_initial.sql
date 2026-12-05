@@ -1,6 +1,11 @@
 -- The whole schema. Until go-live this file is edited in place and no second
 -- migration is added (D-16): a database that has already applied it must be
 -- recreated to pick up a change.
+--
+-- The game tables hold facts, and values that follow from a rule only as the
+-- engine stated them once they could no longer change (D-15). Nothing here
+-- works out a rule. A column that is not known yet is null, never a
+-- placeholder.
 
 -- +goose Up
 
@@ -9,6 +14,120 @@ CREATE TABLE users (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TYPE game_phase AS ENUM (
+    'lobby', 'bidding', 'trump_selection', 'playing', 'finished', 'abandoned'
+);
+
+CREATE TYPE trump AS ENUM ('clubs', 'diamonds', 'hearts', 'spades', 'no_trumps');
+
+CREATE TYPE occupant_kind AS ENUM ('human', 'ai');
+
+CREATE TABLE games (
+    id         bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name       text        NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
+    -- The source of every deal (D-12). It never leaves the server.
+    seed       bytea       NOT NULL CHECK (octet_length(seed) = 32),
+    -- Null when nobody holds the host's powers.
+    host_id    bigint      REFERENCES users,
+    phase      game_phase  NOT NULL,
+    -- How many humans have sat down so far. It numbers the next to join.
+    joins      integer     NOT NULL CHECK (joins >= 0),
+    -- Goes up by one with every committed change to the game (D-17).
+    version    bigint      NOT NULL DEFAULT 1 CHECK (version >= 1),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    started_at timestamptz,
+    ended_at   timestamptz
+);
+
+-- One row for each occupied seat; a free seat has none. The seat is the
+-- stable thing and its occupant changes.
+CREATE TABLE game_seats (
+    game_id        bigint        NOT NULL REFERENCES games ON DELETE CASCADE,
+    seat           smallint      NOT NULL CHECK (seat BETWEEN 0 AND 3),
+    kind           occupant_kind NOT NULL,
+    -- The human in the seat. On an AI's row it is the human whose seat this
+    -- is, for whom the AI is playing since they left (D-25); it is null for
+    -- an AI the host added.
+    user_id        bigint        REFERENCES users,
+    -- That human's place in the order the game's humans sat down.
+    joined         integer       CHECK (joined >= 1),
+    -- Labels the AI package owns; null on a human's row.
+    ai_personality text,
+    ai_difficulty  text,
+    ready          boolean       NOT NULL DEFAULT false,
+    PRIMARY KEY (game_id, seat),
+    -- Nobody holds two seats in one game.
+    UNIQUE (game_id, user_id),
+    CHECK ((user_id IS NULL) = (joined IS NULL)),
+    CHECK ((ai_personality IS NULL) = (ai_difficulty IS NULL)),
+    CHECK ((kind = 'ai') = (ai_personality IS NOT NULL)),
+    CHECK (kind = 'ai' OR user_id IS NOT NULL)
+);
+
+CREATE TABLE rounds (
+    game_id    bigint      NOT NULL REFERENCES games ON DELETE CASCADE,
+    number     smallint    NOT NULL CHECK (number BETWEEN 1 AND 26),
+    dealer     smallint    NOT NULL CHECK (dealer BETWEEN 0 AND 3),
+    -- Null until the winning bidder has chosen.
+    trump      trump,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (game_id, number)
+);
+
+CREATE TABLE bids (
+    game_id    bigint      NOT NULL,
+    round      smallint    NOT NULL,
+    -- The order of bidding within the round, from 0.
+    position   smallint    NOT NULL CHECK (position BETWEEN 0 AND 3),
+    seat       smallint    NOT NULL CHECK (seat BETWEEN 0 AND 3),
+    tricks     smallint    NOT NULL CHECK (tricks BETWEEN 0 AND 13),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (game_id, round, position),
+    UNIQUE (game_id, round, seat),
+    FOREIGN KEY (game_id, round) REFERENCES rounds ON DELETE CASCADE
+);
+
+CREATE TABLE tricks (
+    game_id bigint   NOT NULL,
+    round   smallint NOT NULL,
+    number  smallint NOT NULL CHECK (number BETWEEN 1 AND 13),
+    leader  smallint NOT NULL CHECK (leader BETWEEN 0 AND 3),
+    -- Null until the trick's fourth card has been played.
+    winner  smallint CHECK (winner BETWEEN 0 AND 3),
+    PRIMARY KEY (game_id, round, number),
+    FOREIGN KEY (game_id, round) REFERENCES rounds ON DELETE CASCADE
+);
+
+CREATE TABLE plays (
+    game_id    bigint      NOT NULL,
+    round      smallint    NOT NULL,
+    trick      smallint    NOT NULL,
+    -- The order of play within the trick, from 0.
+    position   smallint    NOT NULL CHECK (position BETWEEN 0 AND 3),
+    seat       smallint    NOT NULL CHECK (seat BETWEEN 0 AND 3),
+    -- The engine's text form of a card, such as QS (D-12).
+    card       text        NOT NULL CHECK (card ~ '^[2-9TJQKA][CDHS]$'),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (game_id, round, trick, position),
+    UNIQUE (game_id, round, trick, seat),
+    -- A card is played once in a round.
+    UNIQUE (game_id, round, card),
+    FOREIGN KEY (game_id, round, trick) REFERENCES tricks ON DELETE CASCADE
+);
+
+-- Written when a round ends. Each value can be recomputed from the bids and
+-- the plays, and a test checks that it matches.
+CREATE TABLE round_scores (
+    game_id    bigint   NOT NULL,
+    round      smallint NOT NULL,
+    seat       smallint NOT NULL CHECK (seat BETWEEN 0 AND 3),
+    tricks_won smallint NOT NULL CHECK (tricks_won BETWEEN 0 AND 13),
+    score      smallint NOT NULL CHECK (score >= 0),
+    PRIMARY KEY (game_id, round, seat),
+    FOREIGN KEY (game_id, round) REFERENCES rounds ON DELETE CASCADE
+);
+
 -- +goose Down
 
-DROP TABLE users;
+DROP TABLE round_scores, plays, tricks, bids, rounds, game_seats, games, users;
+DROP TYPE occupant_kind, trump, game_phase;
