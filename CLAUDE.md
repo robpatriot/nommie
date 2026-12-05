@@ -21,6 +21,10 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
 - Then commit on the task's branch, push it and open a pull request, and fix
   the change until its checks pass. Summarise it and wait for approval. Once
   approved, merge by squash without asking again. Never merge before approval.
+- Before ending a unit of work, update
+  `docs/setup/handover-to-claude-code.md` in the same pull request, so that a
+  new session can continue from it: what was built, what comes next, any plan
+  proposed but not approved, and anything learned the hard way.
 - Commit messages and pull request descriptions carry no AI attribution: no
   `Co-Authored-By` trailer and no "Generated with" line.
 - Everything written to the repo is impersonal: no personal names, and nothing
