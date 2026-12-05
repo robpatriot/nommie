@@ -1,6 +1,6 @@
 # Nommie rewrite — open items
 
-**Status:** the list of everything not yet decided. One item remains; it is waiting for a later point in the build. Last updated 2026-12-03.
+**Status:** the list of everything not yet decided. One item remains; it is waiting for a later point in the build. Last updated 2026-12-05.
 
 When an item is decided, record the outcome in `decisions.md` and delete the item here. When the list is empty, delete this file; `decisions.md` is then the complete record.
 
@@ -21,4 +21,4 @@ When an item is decided, record the outcome in `decisions.md` and delete the ite
 3. Persistent named characters whose personality is not stated: players learn what a character is like by playing against it, as they would a person. This conflicts with the host knowingly choosing a personality (D-01) unless the host picks a character, not a description.
 4. Ask whether a "temperament" is a deviation from best play. If so, personalities trade strength for flavour, and at strong difficulty they should converge.
 **Also decide here:** how AI seats are named. v2 picks a random name from a pool of 16. If personalities become named characters, the name is the personality; otherwise use a name pool that avoids names already at the table.
-**When:** at step 4 of the build order (D-51), once the simulator can show how candidates actually play.
+**When:** at step 8 of the build order (D-51), once the simulator can show how candidates actually play and the interface lets a person play against them.

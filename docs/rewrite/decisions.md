@@ -632,6 +632,13 @@ Replace v2's "next waiting game" cache with a list the server pushes.
 - Make memory degradation a pure function over the engine's trick history and a seed, with no database access. The server and the simulator use the same view builder (D-14).
 - Which personalities to build is still open (`open-items.md`).
 
+**Built in two parts** (D-51)
+
+- **First, the player interface and one player that chooses at random** among the engine's legal actions. Storage, the API and the frontend are built against it.
+- **Later, after the frontend:** the toolkit, the personalities, the difficulty levels and the simulator (D-31).
+- The AI package takes its randomness only from a seed it is given, so a game replays identically.
+- The first deployment has the three personalities (D-01), not the random player alone.
+
 **Why:** v2's Strategic and Reckoner each carry their own near-identical copy of these helpers with slightly different constants, and there is no shared module. v2 loaded AI memory with a database query per trick on every decision.
 
 ### D-31 — AI players: difficulty, pace and the simulator
@@ -1069,10 +1076,16 @@ Each step ends with something that runs.
 1. **Skeleton:** repository, CI and task runner (D-46, D-43, D-44), so every later step is checked.
 2. **Streaming spike:** a throwaway Connect stream from browser through Caddy to Go. This is the condition attached to D-07. Done; the condition is met.
 3. **Engine,** with its property tests. It depends on nothing.
-4. **AI players and simulator.** This also provides the evidence for choosing the personalities.
+4. **The AI player interface and a random player** (D-30). Enough for every later step to have AI seats that move.
 5. **Storage and transactions:** schema, loader, the one-move transaction.
 6. **API and auth:** RPCs, streams, sign-in, and the two-instance test (D-09).
 7. **Frontend:** layout function first, then the game room, then the lobby and the rest.
-8. **Deployment and backups** (D-47, D-48).
+8. **AI players and simulator:** the toolkit, the three personalities and the difficulty levels (D-30, D-31). The personalities are chosen here.
+9. **Deployment and backups** (D-47, D-48).
 
-**Accepted cost:** nothing is playable in a browser until step 7. A thin end-to-end slice after step 3 was considered and rejected: it would build on an engine and API still in motion, and the spike in step 2 already covers the riskiest integration.
+**Accepted costs**
+
+- Nothing is playable in a browser until step 7. A thin end-to-end slice after step 3 was considered and rejected: it would build on an engine and API still in motion, and the spike in step 2 already covers the riskiest integration.
+- From step 4 to step 8 the only AI player chooses at random, so games against it show that the game works, not how it plays.
+
+**Why the AI players come after the frontend:** no step before them needs an AI that plays well, so building them first would only delay a playable game. Personalities must also be obviously different to a person (D-01), which the simulator cannot show; with the frontend built, candidates can be played against as well as measured.
