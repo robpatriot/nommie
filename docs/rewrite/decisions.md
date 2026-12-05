@@ -1061,12 +1061,20 @@ The sections from "Building" to "Publishing the frontend" describe stage one.
 - **Caddy serves the frontend files from a Docker volume,** mounted read-only. The deploy writes nothing to the host's own filesystem.
 - **A one-shot publish step is the volume's only writer.** It runs from the frontend image with the volume mounted: it copies the new files in, replaces `index.html` last, removes old assets, and exits. If it fails part-way, the previous page is still being served and its files are still there.
 - **Files accumulate.** Each build names its assets by a hash of their contents, so new files sit beside old ones and replace none. A page loaded before a deploy can still fetch its own files afterwards.
+- **Everything a page depends on gets a hashed name.** Import it through the build. A file in Vite's `public` folder keeps one name in every build, so each publish overwrites it and an older page receives the newer copy. Put there only what is safe to share across every build, such as the favicon; never card images or translations.
 - **The publish step always copies explicitly.** Docker fills an empty volume from an image once, when the volume is first mounted, and never updates it.
 - **The volume holds nothing that cannot be rebuilt.** If it is damaged or in doubt, remove it and run the publish step again; pages loaded from an earlier build then need a reload. It needs no backup, and it is not state (D-09).
 - **The publish step runs last in a deploy,** after the backends have restarted, so a newly loaded page is not answered by a backend older than itself.
 - **Caching:** `index.html` is never cached. Hashed assets are cached for a long time.
 - **A request for an asset that does not exist answers 404,** not the fallback to the app page (D-06).
-- How long old assets are kept is not decided (O-33 in `open-items.md`).
+- **Remove a build's files once it has been replaced for 30 days.**
+  - Count from the publishing of the build that replaced it, not from its own. Otherwise a build that had been current for two months would lose its files at the next deploy, under pages loaded that morning.
+  - Never remove the current build's files, however old.
+  - Builds share files: one whose contents did not change keeps its name. Remove a file only when no kept build lists it.
+  - The publish step records in the volume each build's file list and when it was replaced. Nothing else holds this, and it is rebuilt with the volume.
+- **A missing file is harmless.** A page that asks for one of its own files and gets 404 shows a screen asking the user to reload. That screen is part of the page's main file, never fetched on demand, or it could itself be missing.
+  - The 30 days are therefore a courtesy, not a guarantee, and the exact figure matters little.
+  - Removing a build's files when it falls below the compatibility number (stage three) was considered and rejected. It is safe, but that number rarely moves, so the age rule is needed regardless and a second rule would add little.
 
 **Why a volume:** with the files in the Caddy image, every frontend change would replace Caddy and drop every connection, and a page loaded before the deploy could no longer fetch its own files. One directory per build, switched by a symbolic link, was considered and rejected: the switch hides the earlier build's files from pages still using them unless a further rule keeps them reachable, and accumulating needs no such rule. The volume is built in stage one so that frontend delivery is built once.
 
@@ -1096,7 +1104,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one.
 - **A page older than the backend works by default.** The check for protobuf changes that would break existing clients (D-46) keeps every page ever published working, across any number of deploys. That check sees the shape of the API, not its meaning: a field that keeps its shape and changes what it means is caught only in review.
 - **The backend refuses a page that is too old, for the rare change that must break older pages.**
   - One compatibility number, a whole number, is kept in one place in the repository and built into both the page and the backend.
-  - Each page sends its number with every call, streams included. A backend refuses a call whose number is lower than its own with `CLIENT_TOO_OLD` (D-20), and the page shows a screen asking the user to reload.
+  - Each page sends its number with every call, streams included. A backend refuses a call whose number is lower than its own with `CLIENT_TOO_OLD` (D-20), and the page shows the screen asking the user to reload (stage one).
   - The number does not move with each deploy. A change that must break older pages adds one to it in the same pull request (D-46). That one edit marks every page built from then on as compatible and makes the new backend refuse the rest, so neither half can be forgotten.
   - It is built in, not a runtime setting. It states what that build can serve, so during a deploy each backend rightly enforces its own.
   - It is not the project's version number (stage one), which is for people and for tagging deploys.
