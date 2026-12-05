@@ -2,6 +2,16 @@
 
 Run everything through `scripts/test`. `scripts/test --help` lists the scopes.
 
+To run part of a suite, name the area and put the runner's arguments after
+`--`:
+
+```
+scripts/test backend -- -count=1 -run TestName ./internal/engine
+scripts/test frontend -- src/App.test.tsx
+```
+
+Go caches passing results; add `-count=1` to force a run or to time one.
+
 ## Tiers
 - Unit: no network, database or filesystem. Runs in seconds. The default.
 - Integration: uses a real database or services.

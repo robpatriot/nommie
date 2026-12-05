@@ -48,3 +48,9 @@ Tier definitions and rules for writing tests: `docs/testing.md`.
 
 ## Gotchas
 <!-- Grows only from real mistakes -->
+- Arguments for the test runner go after `--`, with the area named first:
+  `scripts/test backend -- -count=1 -run TestName ./internal/engine`. Never
+  call `go test` or `vitest` directly.
+- Do not poll GitHub in a tight loop; it draws a rate-limit warning. Wait for
+  a pull request's checks with `gh pr checks <number> --watch --interval 15`,
+  then confirm they ran on the latest commit.

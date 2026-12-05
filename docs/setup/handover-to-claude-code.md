@@ -1,8 +1,20 @@
 # Handover: state of the Claude Code setup
 
-Last updated 2026-12-04. A new session reads this first, then
-`docs/rewrite/decisions.md`, which is the authority on what to build. This
-folder is temporary: delete it once the setup stages below are finished.
+Last updated 2026-12-05. This folder is temporary: delete it once the setup
+stages below are finished.
+
+## Read first
+
+A new session reads this document, then:
+
+1. `docs/rewrite/decisions.md`: the authority on what to build. Read the
+   build order (D-51) and the decisions for the step in hand; for step 4
+   those are D-01, D-14 and D-30 to D-32.
+2. `docs/rewrite/open-items.md`: the one question not yet decided (O-30).
+3. `docs/rewrite/v2-reference/`: how the Rust version behaves. Background,
+   not instruction. Read a file when work reaches its area; for step 4 that
+   is `v2-behaviour-ai.md`.
+4. `docs/game-rules.md` and `docs/testing.md`.
 
 ## Where things stand
 
@@ -58,7 +70,44 @@ table. The check that keeps other packages from implementing rules (D-12) is
 added when such packages exist.
 
 1. **AI players and the simulator** (step 4 of D-51). The open item O-30,
-   which three personalities to build, is decided here. Bring a plan first.
+   which three personalities to build, is decided here.
+
+### Step 4: a proposed plan, not approved
+
+The plan below has been proposed and is not approved. It is to be discussed
+before any of it is built: start by discussing it, do not start work on it,
+and expect it to change.
+
+O-30 is to be decided with the simulator's results in hand, so the proposed
+order is the measuring tool, then one good player, then candidates.
+
+1. **Player interface and simulator.** `internal/ai`: a player is given the
+   engine's view for its seat and returns a bid, a trump or a card. Two
+   simple reference players to measure against: one random, one with the
+   basic rules of v2's Heuristic player. `cmd/simulator` as D-31 describes.
+2. **Toolkit and memory.** The shared calculations of D-30, one copy, and
+   memory as a pure function of the trick history, a level and a seed.
+3. **The core player.** One card-counting player built only from the
+   toolkit, every tunable number in a named settings struct. The simulator
+   shows it beating both reference players.
+4. **Personalities and difficulty.** Candidate personalities as settings plus
+   a few behaviours each; style measures in the simulator (how often each
+   bids high, chooses trump, leads trumps); then O-30 is decided and the
+   medium and weak memory levels are set by measurement.
+
+Proposed with it, equally undecided:
+
+- Do not port v2's three main players. The toolkit keeps their calculations;
+  the two reference players are the benchmark.
+- A personality or difficulty label the AI package does not recognise plays
+  as the default personality at strong (D-01 requires a rule).
+- The simulator applies every AI output through the engine and reports an
+  illegal move as a fault; the server needs the same guard (D-32).
+- The AI package takes its randomness only from a seed it is given, so a game
+  replays identically.
+- Known limit: the simulator measures results and style, not whether
+  personalities feel different to a person. That waits for the interface
+  (step 7).
 
 The work:
 - can rely on these tools, present on the development machine as of
