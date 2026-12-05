@@ -10,7 +10,8 @@ A new session reads this document, then:
 1. `docs/rewrite/decisions.md`: the authority on what to build. Read the
    build order (D-51) and the decisions for the step in hand; for step 5
    those are D-15 to D-17 and D-38.
-2. `docs/rewrite/open-items.md`: the one question not yet decided (O-30).
+2. `docs/rewrite/open-items.md`: the three questions not yet decided (O-30
+   to O-32), each waiting for a later step.
 3. `docs/rewrite/v2-reference/`: how the Rust version behaves. Background,
    not instruction. Read a file when work reaches its area; step 8
    needs `v2-behaviour-ai.md`.
@@ -32,7 +33,7 @@ A new session reads this document, then:
   - `.github/dependabot.yml`, the weekly dependency update pull requests.
 - **`main` is protected** by a ruleset on GitHub; D-46 records its settings.
 - **The rewrite decisions are complete:** D-01 to D-51 in
-  `docs/rewrite/decisions.md`, with one item open in
+  `docs/rewrite/decisions.md`, with three items open in
   `docs/rewrite/open-items.md`. The files in `docs/rewrite/v2-reference/` are
   background; read each one when work reaches its area, not up front.
 - **Stage 1 of the setup is built and tested in a live session:**
@@ -84,6 +85,19 @@ are to call it and not the players.
 
 1. **Storage and transactions** (step 5 of D-51): schema, loader, the
    one-move transaction. No plan has been proposed.
+
+### Deployment comes in three stages
+
+The build order now ends with three deployment steps (D-47, D-51): step 9
+deploys one backend by a script run on the host, and the first version goes
+live there; step 10 makes deployment automatic; step 11 adds rolling updates
+and the second backend instance in production. Steps 10 and 11 are learning
+goals. How each works is open (O-31, O-32) and is decided when its step is
+reached.
+
+Until step 11, build to the scaling rules (D-09) and build graceful shutdown
+(D-21), but build nothing else for the later stages. The test against two
+backend instances stays in step 6.
 
 The work:
 - can rely on these tools, present on the development machine as of
@@ -216,7 +230,8 @@ Checked on 2026-12-03 with version 2.1.335. Check again before relying on them.
   the linters on every finished unit of work, and CI gates `main`.
   Reconsider only if work is seen being presented with failing tests.
 - Explain the reasoning when building the container and deployment setup
-  (D-47). Understanding it is a goal, not only having it work.
+  (D-47), and again for automatic deployment and rolling updates.
+  Understanding it is a goal, not only having it work.
 - The reviewer has been run on a planted test and on the skeleton branches.
   It stayed within its limits and found real faults. Its instructions were
   changed once, to make running the tests and the linters a precondition of

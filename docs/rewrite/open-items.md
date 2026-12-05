@@ -1,6 +1,6 @@
 # Nommie rewrite — open items
 
-**Status:** the list of everything not yet decided. One item remains; it is waiting for a later point in the build. Last updated 2026-12-05.
+**Status:** the list of everything not yet decided. Three items remain; each is waiting for a later point in the build. Last updated 2026-12-05.
 
 When an item is decided, record the outcome in `decisions.md` and delete the item here. When the list is empty, delete this file; `decisions.md` is then the complete record.
 
@@ -22,3 +22,24 @@ When an item is decided, record the outcome in `decisions.md` and delete the ite
 4. Ask whether a "temperament" is a deviation from best play. If so, personalities trade strength for flavour, and at strong difficulty they should converge.
 **Also decide here:** how AI seats are named. v2 picks a random name from a pool of 16. If personalities become named characters, the name is the personality; otherwise use a name pool that avoids names already at the table.
 **When:** at step 8 of the build order (D-51), once the simulator can show how candidates actually play and the interface lets a person play against them.
+
+### O-31 — How a merged change reaches the host [Operations]
+**Question:** In stage two of deployment (D-47), what carries a change from the main branch to production?
+**Background:** In stage one the host builds the images itself, from a script run by hand. The host is on a home connection with a changing address (D-06).
+**Directions to consider:**
+1. CI builds the images and pushes them to a registry; the host notices a new image and pulls it. The host needs a registry credential and makes only outbound connections.
+2. CI connects to the host and runs the deploy script. CI then holds a credential that can change production, and the host must accept inbound connections from CI.
+3. A CI runner on the host itself runs the deploy script. Nothing is published and no inbound connection is needed, but the host runs whatever the workflow says.
+**Also decide here:** where the images are built from then on, and how a failed deploy is reported.
+**When:** at step 10 of the build order (D-51), with stage one working in production.
+
+### O-32 — How a rolling update works on one host [Operations]
+**Question:** In stage three of deployment (D-47), what performs the switch from the old backend to the new one?
+**Background:** D-47 fixes the outcome: the new backend is ready before the old one stops, and the old one shuts down gracefully (D-21). It does not fix the means. Everything runs on one host under Compose, which has no rolling update of its own.
+**Decide:**
+1. The mechanism: a deploy script that starts, checks and stops containers in order, or an orchestrator that does it.
+2. Whether two backend instances run all the time or the second exists only during a deploy.
+3. How Caddy learns which instances may receive calls.
+4. How far "no downtime" extends. The frontend files are in the Caddy image (D-06), so a frontend change replaces Caddy, which interrupts every connection; so does replacing Postgres. Either accept those interruptions or change where the files live.
+5. What a page does when it is older or newer than the backend answering it.
+**When:** at step 11 of the build order (D-51), with stage two working in production.
