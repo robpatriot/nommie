@@ -99,7 +99,7 @@ func TestApplyTableLeavesItsInputUnchanged(t *testing.T) {
 // The seating and host chosen in the lobby stay with the game through every
 // round to the end.
 func TestSeatingAndHostLastTheWholeGame(t *testing.T) {
-	seats := [Seats]Occupant{Human{Player: 7, Joined: 1}, AI{"a", "b"}, Human{Player: 9, Joined: 2}, AI{"c", "d"}}
+	seats := [Seats]Occupant{Human{Player: 7, Joined: 1}, AI{Personality: "a", Difficulty: "b"}, Human{Player: 9, Joined: 2}, AI{Personality: "c", Difficulty: "d"}}
 	var state State = Lobby{Seed: pinnedSeed(), Host: 7, Seats: seats, Ready: [Seats]bool{true, false, true, false}, Joins: 2}
 	state, _, err := ApplyTable(state, 7, StartGame{})
 	if err != nil {
@@ -162,5 +162,75 @@ func TestSettingTheSameReadyFlagAgainIsNotAnEvent(t *testing.T) {
 	}
 	if _, events, _ := ApplyTable(lobby, 7, SetReady{Ready: false}); events != nil {
 		t.Errorf("SetReady(false) on a player who is not ready gave events %v", events)
+	}
+}
+
+// Only leaving a started game gives an AI seat an original human. A caller
+// that supplies one itself has made a mistake, which must not seat an AI that
+// some player could then "take back".
+func TestAnActionCannotSupplyAnOriginalHuman(t *testing.T) {
+	lobby, _ := NewLobby(pinnedSeed(), 7)
+	withAI, _, err := ApplyTable(lobby, 7, AddAI{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	planted := AI{Original: Human{Player: 8, Joined: 5}}
+	for _, action := range []TableAction{
+		AddAI{AI: planted},
+		ChangeAI{Seat: 1, AI: planted},
+		Leave{StandIn: planted},
+	} {
+		next, events, err := ApplyTable(withAI, 7, action)
+		if err == nil || next != nil || events != nil {
+			t.Fatalf("%#v: got %v, %v, %v; want only an error", action, next, events, err)
+		}
+		if _, isRule := errors.AsType[RuleError](err); isRule {
+			t.Errorf("%#v: error %v is a RuleError", action, err)
+		}
+	}
+}
+
+// Leaving and returning give new states and leave the old ones as they were.
+func TestTableChangesInAStartedGameLeaveTheirInputUnchanged(t *testing.T) {
+	seats := [Seats]Occupant{Human{Player: 7, Joined: 1}, AI{}, Human{Player: 9, Joined: 2}, AI{}}
+	start, err := Start(pinnedSeed(), seats)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var state State = start
+	for i, step := range []struct {
+		player PlayerID
+		action TableAction
+	}{
+		{7, Leave{StandIn: AI{Personality: "a", Difficulty: "b"}}},
+		{7, TakeSeatBack{}},
+		{9, Leave{}},
+		{7, Leave{}},
+	} {
+		before := deepCopy(state)
+		next, _, err := ApplyTable(state, step.player, step.action)
+		if err != nil {
+			t.Fatalf("step %d (%#v): %v", i, step.action, err)
+		}
+		if !reflect.DeepEqual(state, before) {
+			t.Fatalf("step %d (%#v) changed the state it was given", i, step.action)
+		}
+		state = next
+	}
+	if _, ok := state.(Abandoned); !ok {
+		t.Errorf("after every human left the state is %T", state)
+	}
+}
+
+// A viewer cannot claim a seat by saying they left it: the table decides.
+func TestAwayViewerIsCheckedAgainstTheTable(t *testing.T) {
+	start, _ := Start(pinnedSeed(), [Seats]Occupant{Human{Player: 7, Joined: 1}, AI{}, AI{}, AI{}})
+	forged := Viewer{seat: 1, away: true}
+	v := ViewFor(start, forged).(BiddingView)
+	if v.CanTakeSeatBack || len(v.Hand) != 0 {
+		t.Errorf("a forged away viewer is offered the seat (%v) or shown a hand (%v)", v.CanTakeSeatBack, v.Hand)
+	}
+	if got := ViewerFor(nil, 7); got != Spectator() {
+		t.Errorf("ViewerFor(nil) = %+v", got)
 	}
 }

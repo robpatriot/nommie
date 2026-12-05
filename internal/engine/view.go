@@ -2,15 +2,16 @@ package engine
 
 import "slices"
 
-// Viewer is who a view is for: one of the seats, or a spectator. The zero
-// value is a spectator.
+// Viewer is who a view is for: someone playing a seat, someone who left a
+// seat that is still theirs, or a spectator. The zero value is a spectator.
 type Viewer struct {
 	seat   Seat
-	seated bool
+	seated bool // playing the seat
+	away   bool // left the seat, which an AI plays for them
 }
 
-// SeatViewer returns the viewer sitting at seat. A seat that is not one of
-// the four gives a spectator, so that a bad seat number can never be handed
+// SeatViewer returns the viewer playing seat. A seat that is not one of the
+// four gives a spectator, so that a bad seat number can never be handed
 // somebody's cards.
 func SeatViewer(seat Seat) Viewer {
 	return Viewer{seat: seat, seated: seat.Valid()}
@@ -21,9 +22,30 @@ func Spectator() Viewer {
 	return Viewer{}
 }
 
-// Seat returns the viewer's seat, or false for a spectator.
+// ViewerFor returns the viewer that player is in state: playing a seat, away
+// from a seat they left in a started game, or a spectator. It is the only
+// place that decides this.
+func ViewerFor(state State, player PlayerID) Viewer {
+	if state == nil {
+		return Spectator()
+	}
+	if seat, ok := seatOfPlayer(state.seating(), player); ok {
+		return SeatViewer(seat)
+	}
+	if seat, ok := seatLeftBy(state.seating(), player); ok {
+		return Viewer{seat: seat, away: true}
+	}
+	return Spectator()
+}
+
+// Seat returns the seat the viewer is playing, or false for anyone else.
 func (v Viewer) Seat() (Seat, bool) {
 	return v.seat, v.seated
+}
+
+// AwayFrom returns the seat the viewer left and may take back, or false.
+func (v Viewer) AwayFrom() (Seat, bool) {
+	return v.seat, v.away
 }
 
 // View is what one viewer may see of a game. It is the only form in which a
@@ -48,6 +70,20 @@ type GameView struct {
 	Host      PlayerID
 	Completed []RoundResult
 	Totals    [Seats]int
+	// CanTakeSeatBack is set when the viewer left a seat in this game and may
+	// return to it with the TakeSeatBack action.
+	CanTakeSeatBack bool
+	// LeaveEndsGame is set when the viewer is the last human playing, so
+	// that their leaving would abandon the game.
+	LeaveEndsGame bool
+}
+
+// AbandonedView is a view of a game that ended because its last human left.
+// It shows who was at the table and nothing of the play: an abandoned game
+// has no result.
+type AbandonedView struct {
+	Viewer Viewer
+	Seats  [Seats]Occupant
 }
 
 // LobbyView is a view of a game that has not started. Everything about a
@@ -147,12 +183,14 @@ func (BiddingView) Phase() Phase        { return PhaseBidding }
 func (TrumpSelectionView) Phase() Phase { return PhaseTrumpSelection }
 func (PlayingView) Phase() Phase        { return PhasePlaying }
 func (FinishedView) Phase() Phase       { return PhaseFinished }
+func (AbandonedView) Phase() Phase      { return PhaseAbandoned }
 
 func (LobbyView) isView()          {}
 func (BiddingView) isView()        {}
 func (TrumpSelectionView) isView() {}
 func (PlayingView) isView()        {}
 func (FinishedView) isView()       {}
+func (AbandonedView) isView()      {}
 
 // ViewFor returns what viewer may see of state. Everything in it is a copy:
 // changing a view cannot change the state. It returns nil for a nil state.
@@ -175,7 +213,7 @@ func ViewFor(state State, viewer Viewer) View {
 		return v
 	case Bidding:
 		v := BiddingView{
-			GameView:  s.gameView(viewer),
+			GameView:  s.gameView(viewer, true),
 			RoundView: s.roundView(viewer, s.nextBidder()),
 		}
 		for i, tricks := range s.Bids {
@@ -187,7 +225,7 @@ func ViewFor(state State, viewer Viewer) View {
 		return v
 	case TrumpSelection:
 		v := TrumpSelectionView{
-			GameView:  s.gameView(viewer),
+			GameView:  s.gameView(viewer, true),
 			RoundView: s.roundView(viewer, s.WinningBidder()),
 			Bids:      s.Bids,
 		}
@@ -197,7 +235,7 @@ func ViewFor(state State, viewer Viewer) View {
 		return v
 	case Playing:
 		v := PlayingView{
-			GameView:  s.gameView(viewer),
+			GameView:  s.gameView(viewer, true),
 			RoundView: s.roundView(viewer, s.nextPlayer()),
 			Bids:      s.Bids,
 			Trump:     s.Trump,
@@ -211,19 +249,36 @@ func ViewFor(state State, viewer Viewer) View {
 		}
 		return v
 	case Finished:
-		return FinishedView{GameView: s.gameView(viewer), Winners: s.Winners()}
+		return FinishedView{GameView: s.gameView(viewer, false), Winners: s.Winners()}
+	case Abandoned:
+		return AbandonedView{Viewer: viewer, Seats: s.Seats}
 	}
 	return nil
 }
 
-func (g Game) gameView(viewer Viewer) GameView {
-	return GameView{
+// gameView returns the game's part of a view. inProgress says whether the
+// game can still be left and returned to.
+func (g Game) gameView(viewer Viewer, inProgress bool) GameView {
+	v := GameView{
 		Viewer:    viewer,
 		Seats:     g.Seats,
 		Host:      g.Host,
 		Completed: slices.Clone(g.Completed),
 		Totals:    g.Totals(),
 	}
+	if !inProgress {
+		return v
+	}
+	if seat, ok := viewer.AwayFrom(); ok {
+		// Checked against the table, not taken from the viewer's word.
+		ai, isAI := g.Seats[seat].(AI)
+		v.CanTakeSeatBack = isAI && ai.standsIn()
+	}
+	if seat, ok := viewer.Seat(); ok {
+		_, viewerIsHuman := g.Seats[seat].(Human)
+		v.LeaveEndsGame = viewerIsHuman && humansPlaying(g.Seats) == 1
+	}
+	return v
 }
 
 func (r Round) roundView(viewer Viewer, toAct Seat) RoundView {

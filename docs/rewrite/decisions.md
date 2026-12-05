@@ -506,7 +506,8 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 - When the last human explicitly leaves a started game, the game enters the terminal **abandoned** phase (D-01, D-13).
 - An abandoned game appears in no list and cannot be rejoined by anyone, including the player who left last.
 - Spectators do not count as humans for this rule.
-- The last human's leave confirmation states that leaving will end the game.
+- The last human's leave confirmation states that leaving will end the game. The engine's view tells a player when they are the last human, so the interface does not work it out.
+- A human who has left is not playing, so does not count: when the last human still playing leaves, the game is abandoned even if others could have returned.
 
 **Deleting**
 
@@ -521,12 +522,16 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 **Leaving a game in progress**
 
 - The seat is taken over by an AI with a fixed default personality at strong difficulty.
+  - The table records such a seat as an AI seat with its original human filled in. It stays that human's seat; the AI player knows nothing of this.
+  - The server supplies the default AI's settings when it applies the leave, from the AI package. The stored game then records what played the seat, and a later change of default does not alter games in progress.
 - The seat keeps the human's name with a marker, for example "Alice (AI)", so the scoreboard and history stay readable.
 - The AI inherits the hand, bid and score.
 
 **Rejoining**
 
-- Only the original player may take the seat back, at any time and any number of times.
+- Only the original player may take the seat back, at any time and any number of times, while the game is in progress. A finished or abandoned game is read-only: nobody may leave it or return to it.
+- A returning player keeps their original place in the order of who has been seated longest (D-24).
+- A player who has left sees the game as a spectator does, with no hand, until they return.
 - Make it explicit: the game page shows a "Take your seat back" action, and the game stays in the player's own list while it is in progress.
 - No other person may take over an AI-substituted seat in a started game. Handing a seat to someone else is deferred.
 

@@ -14,10 +14,11 @@ const (
 	PhaseTrumpSelection
 	PhasePlaying
 	PhaseFinished
+	PhaseAbandoned
 )
 
 // State is a game at one moment. It is one of Lobby, Bidding, TrumpSelection,
-// Playing or Finished, and each holds only what its phase has: a Playing
+// Playing, Finished or Abandoned, and each holds only what its phase has: a Playing
 // state always has a trump, and a Bidding state has nowhere to put one.
 //
 // A State is never changed after it is made. Apply returns a new one.
@@ -152,6 +153,15 @@ type Finished struct {
 	Game
 }
 
+// Abandoned is a started game that ended because its last human left. It is
+// not a kind of finished game: it has no final scores and no winner, and
+// nothing more can be done to it.
+type Abandoned struct {
+	Game
+}
+
+func (Abandoned) Phase() Phase      { return PhaseAbandoned }
+func (Abandoned) isState()          {}
 func (Bidding) Phase() Phase        { return PhaseBidding }
 func (TrumpSelection) Phase() Phase { return PhaseTrumpSelection }
 func (Playing) Phase() Phase        { return PhasePlaying }
@@ -216,7 +226,7 @@ func ToAct(state State) (Seat, bool) {
 		return s.WinningBidder(), true
 	case Playing:
 		return s.nextPlayer(), true
-	case Finished:
+	case Finished, Abandoned:
 		return 0, false
 	}
 	return 0, false

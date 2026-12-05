@@ -84,8 +84,8 @@ type facts struct {
 func factsOf(t *rapid.T, state engine.State) facts {
 	var f facts
 	switch s := state.(type) {
-	case engine.Lobby:
-		t.Fatalf("a started game is in a lobby")
+	case engine.Lobby, engine.Abandoned:
+		t.Fatalf("a game played by AI players alone is in phase %v", state.Phase())
 	case engine.Bidding:
 		f.seed, f.hands = s.Seed, s.Hands
 	case engine.TrumpSelection:
@@ -125,8 +125,8 @@ type viewParts struct {
 func partsOf(t *rapid.T, v engine.View) viewParts {
 	var p viewParts
 	switch w := v.(type) {
-	case engine.LobbyView:
-		t.Fatalf("a started game has a lobby view")
+	case engine.LobbyView, engine.AbandonedView:
+		t.Fatalf("a game in play has a view of phase %v", v.Phase())
 	case engine.BiddingView:
 		p.round, p.game = &w.RoundView, w.GameView
 		for _, o := range w.Options {
@@ -156,8 +156,8 @@ func partsOf(t *rapid.T, v engine.View) viewParts {
 // cleared, so that views of one state can be compared.
 func publicPart(t *rapid.T, v engine.View) engine.View {
 	switch w := v.(type) {
-	case engine.LobbyView:
-		t.Fatalf("a started game has a lobby view")
+	case engine.LobbyView, engine.AbandonedView:
+		t.Fatalf("a game in play has a view of phase %v", v.Phase())
 	case engine.BiddingView:
 		w.Viewer, w.Hand, w.Options = engine.Viewer{}, nil, nil
 		return w
@@ -198,8 +198,8 @@ func checkPublic(t *rapid.T, state engine.State, view engine.View) {
 		}
 	}
 	switch s := state.(type) {
-	case engine.Lobby:
-		t.Fatalf("a started game is in a lobby")
+	case engine.Lobby, engine.Abandoned:
+		t.Fatalf("a game played by AI players alone is in phase %v", state.Phase())
 	case engine.Bidding:
 		v := view.(engine.BiddingView)
 		game(s.Game, v.GameView)
