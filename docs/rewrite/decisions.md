@@ -172,10 +172,10 @@ Follow the rules that are expensive to retrofit from day one. Add extra componen
 **Rules:**
 
 1. Backend processes hold no authoritative state. Everything that matters is in Postgres; any instance can serve any request.
-2. Settle concurrency in the database (the version check on the game), never with an in-process lock or a per-game goroutine.
+2. Settle concurrency in the database (the lock on the game's row, D-17), never with an in-process lock or a per-game goroutine.
 3. Keep sessions in shared storage (Postgres).
 4. Notifications cross instances and carry no data, only "game G is at version N" or "user U's list changed". The instance holding the stream reads current state from Postgres. Correctness must never depend on a notification arriving.
-5. Background work, including AI turns, must be safe with several instances. The version check makes duplicate attempts harmless.
+5. Background work, including AI turns, must be safe with several instances. Each attempt takes the game's lock and acts on the state it then loads, which makes duplicate attempts harmless (D-32).
 6. No sticky routing.
 7. Rate limits and caches are either shared or purely an optimisation. A per-instance cache keyed by game and version is safe.
 
@@ -259,7 +259,12 @@ Put all game rules in one Go package with no database, network or concurrency de
 
 **Why:** v2 implemented "whose turn", winning bidder, scoring and follow-suit in three to five places each, across domain code, services, repositories, SQL and the frontend, and this had already produced a wrong answer for who leads the first trick (`v2-reference/v2-audit.md`, F-01).
 
-**Holding the line:** a lint rule or dependency check prevents server packages from reimplementing rule helpers. A lint rule also limits the engine package to an allow-list of pure standard-library imports.
+**Holding the line**
+
+- A lint rule limits the engine package to an allow-list of pure standard-library imports, so nothing can leak into it.
+- A lint rule keeps the engine out of the generated query code (D-16), so that code knows rows and not the game.
+- Nothing mechanical stops a server package from writing a rule of its own: no tool can recognise one. The engine answers every question a server package has in one call, which removes the reason, and review covers the rest.
+- A check that server packages may hold a game's state but not look inside it was considered and left out. It would guard two small packages and needed an exception before it was built. Add it if a rule is ever found outside the engine.
 
 ### D-13 — Engine state: one struct per phase
 
@@ -301,14 +306,25 @@ Store games in normalised tables. A snapshot-per-game design was considered and 
 
 1. **Store facts, plus derived data only once it is final and only as written from the engine's result** in the same transaction as the facts.
    - Facts: seating, each bid, each trump choice, each card played, in order.
-   - Allowed derived data: round scores written when a round ends; index-style columns for the waiting-games list (D-29); similar final values if they prove painful to compute (a completed trick's winner, a finished game's result).
-   - Forbidden: SQL or service code computing a rule for itself; storing values that are not final yet (v2 stored a placeholder winner of 255); treating a stored derived value as the authority. Stored derived values must be recomputable from the facts, and a test must check they match.
+   - Allowed derived data: round scores written when a round ends; index-style columns for the waiting-games list (D-29); and the values the loader needs that follow from a rule, each written once the engine has stated it and it can no longer change: the game's phase, a round's dealer, a trick's leader, a completed trick's winner. A finished game's result may be added if it proves painful to compute.
+   - The loader copies these back. It never works one out, which would be a second copy of a rule (D-12), and it treats rows that disagree with each other as an error, never as something to guess from.
+   - Forbidden: SQL or service code computing a rule for itself; storing values that are not final yet (v2 stored a placeholder winner of 255). The facts stay the authority: every stored derived value must be recomputable from them, a test replays the facts through the engine and checks that each one matches, and a mismatch is a fault in the writer.
 2. **One loader.** A single function turns rows into engine state; everything goes through it.
 3. **No rules in SQL.** Queries fetch rows by key and order; they never decide who won.
 
-**Shape:** roughly `games`, `game_seats`, `rounds` (dealer, trump), `bids`, `plays`, `round_scores`, plus users, sessions, settings and admin audit. Hands need no table: dealing is deterministic from the game seed, so a hand is the dealt cards minus the cards played. The `bids` and `plays` tables double as the action log.
+**Shape:** `games`, `game_seats`, `rounds` (dealer, trump), `bids`, `tricks` (leader, winner), `plays`, `round_scores`, plus users, sessions, settings and admin audit. Hands need no table: dealing is deterministic from the game seed, so a hand is the dealt cards minus the cards played. The `bids` and `plays` tables double as the action log.
+
+- **Key every game table by the game's id first,** then round, trick and position. Each table is then read with one query for the whole game or round. v2 gave every row its own id and chained round to trick to play, which cost a query per trick.
+- **Record when things happened:** when a game was created, started and ended, and when each bid and card was made. The engine reads no clock (D-12), so storage stamps them. They cannot be recovered later for rows already written. Keep no general "updated at": v2 reused one to order "waiting longest" and had to replace it.
+- **A seat row is the stable thing and its occupant changes.** A seat an AI is playing for a human who left keeps that human on the row (D-25). A user holds at most one seat in a game.
 
 **Constraints:** use database constraints and real nullability. Never store a sentinel value in place of "not known yet". Use the one card encoding (D-12).
+
+- Use a database enum for each closed set: phase, trump, kind of occupant. `sqlc` turns each into a Go type, so the linter checks that the loader handles every value.
+- Enforce order and uniqueness: one bid for each seat and for each position in a round, and the same for the cards of a trick.
+- Check ranges: seats 0 to 3, bids 0 to 13, rounds 1 to 26, a 32-byte seed, a readable card.
+
+**Considered from v2's schema and left out:** a rules version on each game and a visibility column, since either can be added later with one value for every existing game; pointers on the game to its current round and trick, which repeat what the rows say; a trick's lead suit and the parts of a round score, which repeat facts held elsewhere; deleting a user's seats with the user, which would rewrite finished games.
 
 **Per move:** about four keyed queries to load (constant, regardless of progress through the round), the engine applies the move, then one insert and a version bump.
 
@@ -317,6 +333,10 @@ Store games in normalised tables. A snapshot-per-game design was considered and 
 - Use `pgx` as driver and pool, `sqlc` to generate typed Go from hand-written SQL, and `goose` for numbered SQL migrations.
 - Use Postgres-specific features and hand-written SQL freely.
 - Open transactions in one layer only. Everything below takes the transaction as a parameter, so nothing nests.
+  - `internal/gameservice` is that layer for games: one function for each operation, which opens the transaction and runs the steps of D-17. API handlers call it and never see a transaction.
+  - `internal/storage` holds the loader and the writer (D-15). Its functions take a transaction and never begin one.
+  - `internal/storage/db` is the code `sqlc` generates. Only `internal/storage` uses it.
+- Keep the schema and the queries in separate folders, so that a check can take each from a different commit (D-46).
 - Reconsider an ORM later only if it would add value (ent would be the candidate).
 
 **One schema file until go-live**
@@ -332,14 +352,34 @@ Store games in normalised tables. A snapshot-per-game design was considered and 
 
 ### D-17 — Transaction rules
 
-**Rules for a move**
+**Rules for a change to a game**
 
-1. **One transaction per move:** lock the game row, load, check access, apply in the engine, write, bump the version, commit.
-2. **Lock the game row first** (`SELECT … FOR UPDATE`). Simultaneous moves on one game queue briefly; none fails part-way through its writes. Keep the version check as well: it catches a client acting on a stale view.
+These cover a move in the card game and a change to the table alike.
+
+1. **One transaction per change:** lock the game row, check the version, load, check access, apply in the engine, write, bump the version, commit.
+2. **Lock the game row first** (`SELECT … FOR UPDATE`). Simultaneous changes to one game queue briefly; none fails part-way through its writes. The lock is what stops two changes colliding; the version check (rule 4) has a different job.
 3. **Check access inside the transaction.** The loader reads the seats, so the check is one function on the loaded game that returns the user's seat or role. The engine's apply function takes a seat, and that function is the only way to obtain one, so the check cannot be skipped.
-4. **Make retried moves safe.** Every action carries a client-generated id, stored with the bid or play. If the server receives an id it has already applied, it returns the original result, not a conflict. A client whose response was lost can retry without knowing whether the move landed.
+4. **Every action a client takes on a game carries the version it was based on.** The server compares it with the game's version once, straight after the lock, and refuses the action with a version conflict if they differ.
+   - **It stops someone agreeing to what they have not seen:** a card played into a trick not yet shown, a ready flag set for a line-up that has just changed (D-22), a leave confirmed without the warning that it ends the game (D-24). Nothing is overwritten in any of these, so "would this destroy someone else's change?" is the wrong test for a game.
+   - **It makes a retry safe.** A client whose response was lost sends the same action with the same version. If the first attempt landed, the version has moved on and the retry is refused, so nothing is applied twice; if it did not land, the retry is applied. No action carries an id of its own.
+   - The version is a column on the game, starts at 1, and goes up by one with every committed change to the game or its seats, AI moves included. A request with no version reads as 0 (D-18) and is refused as malformed, not as a conflict.
+   - Write the bump as an update that also matches the version read under the lock. It can never miss; if it does, the locking is broken, and that is a fault.
 5. **Notify after commit, best-effort.** A failed notification never fails the response. The heartbeat's version (D-19) covers a lost notification.
 6. **Build each snapshot from one consistent read.** v2 built snapshots from two transactions, so the public and viewer parts could come from different versions.
+
+**Which actions carry a version**
+
+| Action | Version | Why |
+|---|---|---|
+| Every action a client takes on an existing game | Yes | Each is a decision made from a view of the table |
+| Creating a game | No | No game exists yet. A repeated request makes a second lobby, which its host leaves and so deletes (D-24) |
+| An AI move (D-32) | No | The server moves from the state it has just loaded under the lock |
+| A user's own settings and display name | No | Each change sets one value outright; the last write wins and nothing else is lost |
+| Granting and revoking admin | No | Setting a state twice is harmless; the last-admin rule is checked inside the transaction |
+
+The rule applies to some actions that would be safe without it, such as a host adding an AI at the moment someone else marks ready. One rule for every action on a game is worth an occasional needless refusal, which costs one more click. A separate version for the line-up alone would refuse less; add it only if collisions in the lobby prove a nuisance.
+
+**Considered and rejected:** a client-generated id on every action, stored so that a repeat returns the original result. Once every action carries the version, the id only changes a repeat's answer from "conflict" to "success", and the client does the same thing either way (D-20).
 
 **Tests for access:** test the access function once (player, spectator, host, stranger); let each action's tests assume a valid player; and keep one table-driven test that calls every game action as a non-member and as a spectator and expects refusal. Adding an action adds one line to that table.
 
@@ -407,10 +447,10 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
 6. **Make the trace id usable:** shown on every error surface, persistent until dismissed, with a copy button.
 7. **Write each standard client reaction once:**
    - Signed out → return the user to sign-in.
-   - Version conflict → silently take the latest state; tell the user only if their move was rejected.
+   - Version conflict → take the latest state. Tell the user only if their action was rejected: a conflict on a first attempt means exactly that, so say that the game changed and to try again. A conflict on a request being repeated after a lost response usually means the first attempt landed, so say nothing; the state shows what is true.
    - Rate limited or unavailable → wait as instructed and show one "reconnecting" indicator.
    - Page too old → show a screen that asks the user to reload (D-47).
-   - Network failure → retry reads once; retry a move only with its original action id (D-17).
+   - Network failure → retry reads once; repeat an action only as it was first sent, with the same version (D-17).
 8. **Never treat "unavailable" as "signed out".** Only an explicit unauthenticated error ends the session in the browser. Unavailable, timeout and network errors show the reconnecting indicator. In v2, outages used to sign users out.
 
 **Categories**, mapped to Connect's standard codes: invalid argument, unauthenticated, permission denied, not found, conflict, rule violation, rate limited, unavailable, timeout, internal.
@@ -689,7 +729,7 @@ The database always records that it is an AI's turn. Three events act on that fa
 2. **A backend starts.** On startup, query once for games waiting on an AI and play them. This recovers every game stranded by a crash, reboot, deploy or rolling restart.
 3. **Someone opens the game.** When a `WatchGame` stream opens and an AI's turn is overdue, play it.
 
-Duplicate attempts by two instances are harmless: the row lock and version check let one through and the other drops its attempt.
+Duplicate attempts by two instances are harmless. An attempt carries no version (D-17): it takes the game's lock, loads the game, and makes the move of the AI player whose turn it then is, or does nothing if no AI is to act. The second attempt therefore never repeats the first one's move. Either it finds nothing to do, or it makes the next AI player's move, which was about to be made anyway.
 
 **Why no sweep:** a query every few seconds, forever, is out of proportion to a failure that occurs around restarts. The startup check is the same query, run once.
 
@@ -746,9 +786,9 @@ Duplicate attempts by two instances are harmless: the row lock and version check
 - **Keep server state and the pending action separate, and combine them only when drawing.** Server state is written only by updates from the server. The pending action is held beside it. What is drawn is server state with the pending action laid on top. Nothing is edited locally, so nothing is ever rolled back.
 - Outcomes:
   - the server confirms: the new state already contains the move; drop the pending action;
-  - the server refuses: drop the pending action and show the error; the card is back in the hand;
+  - the server refuses: drop the pending action and show the error; the card is back in the hand. A version conflict on a request repeated after a lost response is the exception: it shows nothing (D-20);
   - an older update arrives meanwhile: it replaces server state and the pending action is still laid on top;
-  - the connection drops: keep the pending action visible as sending, and retry it with its original action id (D-17).
+  - the connection drops: keep the pending action visible as sending, and repeat it as it was first sent, with the same version (D-17).
 - **Show only the player's own action, never its consequences.** Do not work out locally who won a trick or what phase comes next; wait for the server. The function that lays a pending action over a state contains no game rules.
 - Apply the same to bids and trump choice.
 
@@ -935,7 +975,7 @@ Keep everything in one repository.
 | Folder | Contents |
 |---|---|
 | `cmd/` | The programs: server, simulator, migration runner |
-| `internal/` | Go packages: engine, AI, storage, API handlers, auth |
+| `internal/` | Go packages: engine, AI, storage, game service, API handlers, auth |
 | `proto/` | The API definitions |
 | `web/` | The frontend |
 | `deploy/` | Container and Caddy configuration |
@@ -961,7 +1001,7 @@ Keep everything in one repository.
 - **Database URL:** one complete URL per role, not assembled from parts.
 - **Configuration:** read and validate it once at start-up. Refuse to start on anything missing or malformed.
 
-**Status:** the task runner, the test entry point and the version pins are built as described. The rest is agreed in outline and settled by the step that first needs it: `just dev` and how Caddy runs in development with the API step (D-51), and the environment and configuration rules with the first code that reads configuration. The spike ran Caddy and the backend together in Docker, which does not answer how Caddy reaches backends running on the host. Until then the Vite dev server proxies `/api` to Go (D-10).
+**Status:** the task runner, the test entry point and the version pins are built as described. `just` loads `.env`, and the migration runner reads the one setting that exists, the database URL. The rest is agreed in outline and settled by the step that first needs it: `just dev` and how Caddy runs in development with the API step (D-51), and a configuration loader with the server's first settings. The spike ran Caddy and the backend together in Docker, which does not answer how Caddy reaches backends running on the host. Until then the Vite dev server proxies `/api` to Go (D-10).
 
 ### D-45 — Dependency policy
 
@@ -992,10 +1032,9 @@ Set up CI before any feature code. v2 had none; its only gate was a local hook t
 
 - Wire each check in the change that introduces what it checks. Do not add placeholder content to make a check run.
 - The skeleton (D-51) wires the Go checks, the agent-documentation path check, the vulnerability checks (D-45), and the frontend checks against an empty frontend project that it creates.
-- CI runs `scripts/lint`, `scripts/test` and `scripts/vuln`, the same entry points used locally (D-44).
+- CI runs `scripts/lint`, `scripts/generate --check`, `scripts/test` and `scripts/vuln`, the same entry points used locally (D-44).
 - Not yet wired; delete each line when its check is added:
   - protobuf lint and the breaking-change check;
-  - the generated-code check;
   - the production image build;
   - the translation checks.
 

@@ -1,0 +1,10 @@
+# Development and tests. scripts/test and .env.example name the same user,
+# password and port.
+services:
+  postgres:
+    environment:
+      POSTGRES_USER: nommie
+      POSTGRES_PASSWORD: nommie
+      POSTGRES_DB: nommie
+    ports:
+      - "127.0.0.1:5432:5432"

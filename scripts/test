@@ -19,6 +19,10 @@ Examples:
   scripts/test backend -- -run TestLiveness ./cmd/server
   scripts/test backend -- -rapid.checks=2000 ./internal/engine
   scripts/test frontend -- src/App.test.tsx
+  scripts/test backend --integration
+
+The backend integration tier needs Docker: it starts Postgres and rebuilds
+the test databases on every run.
 
 Output: one line on success; failing tests and their errors on failure.
 Exit:   0 pass, 1 fail, 2 usage error, 3 scope not wired yet
@@ -54,6 +58,48 @@ fi
 # The number of generated cases each property test runs.
 PROPERTY_CASES=25
 
+# Postgres for the integration tier: the development server of
+# deploy/compose.dev.yaml, which names the same user, password and port.
+COMPOSE=(docker compose -f deploy/compose.yaml -f deploy/compose.dev.yaml)
+TEST_DB_SERVER=postgres://nommie:nommie@localhost:5432
+TEST_DB_PREFIX=nommie_test_
+TEST_DB_TEMPLATE=${TEST_DB_PREFIX}template
+TEST_DB_SHARED=${TEST_DB_PREFIX}shared
+
+# test_db_sql: runs the SQL on standard input as the server's superuser.
+test_db_sql() {
+  "${COMPOSE[@]}" exec -T postgres psql -U nommie -d postgres -v ON_ERROR_STOP=1 -q
+}
+
+# prepare_test_databases: starts Postgres if it is not running, then builds
+# the databases the integration tests use (D-38). The schema is applied once,
+# here, by the migration runner that production uses; no test creates it.
+#   - the template, which each test that commits clones for itself;
+#   - the shared database, for tests that roll back.
+# Databases left behind by an interrupted run are dropped first.
+prepare_test_databases() {
+  local out
+  out=$("${COMPOSE[@]}" up --detach --wait postgres 2>&1) || {
+    printf 'starting Postgres failed (is Docker running?):\n%s\n' "$out"
+    return 1
+  }
+  out=$(
+    test_db_sql 2>&1 <<SQL
+SELECT format('DROP DATABASE %I WITH (FORCE)', datname)
+  FROM pg_database WHERE datname LIKE '${TEST_DB_PREFIX//_/\\_}%' \\gexec
+CREATE DATABASE $TEST_DB_TEMPLATE;
+SQL
+  ) || { printf 'creating the template database failed:\n%s\n' "$out"; return 1; }
+  out=$(DATABASE_URL=$TEST_DB_SERVER/$TEST_DB_TEMPLATE go run ./cmd/migrate 2>&1) || {
+    printf 'migrating the template database failed:\n%s\n' "$out"
+    return 1
+  }
+  out=$(test_db_sql 2>&1 <<<"CREATE DATABASE $TEST_DB_SHARED TEMPLATE $TEST_DB_TEMPLATE;") || {
+    printf 'creating the shared test database failed:\n%s\n' "$out"
+    return 1
+  }
+}
+
 # run AREA TIER [RUNNER_ARGS...]
 # Runs one scope. Prints nothing on pass; prints only the failing tests and
 # their errors on failure. Returns 0 pass, 1 fail, 3 not wired.
@@ -61,9 +107,29 @@ run() {
   local scope=$1/$2 out
   shift 2
   case "$scope" in
-    backend/unit)
+    backend/unit | backend/integration)
       # go test needs a package; default to all of them when none is named.
       local arg mod flags=() prop_flags=() pkgs=() targeted=$#
+      local tag_flags=() default_pkgs=(./...)
+      if [ "$scope" = backend/integration ]; then
+        # Integration tests are behind a build tag (docs/testing.md). Run the
+        # packages that hold some, not every package a second time.
+        tag_flags=(-tags integration)
+        mapfile -t default_pkgs < <(
+          grep -rl --include='*_test.go' '^//go:build integration$' cmd internal |
+            xargs -r -n1 dirname | sort -u | sed 's|^|./|'
+        )
+        [ ${#default_pkgs[@]} -gt 0 ] || return 3
+        # Every checkout on this machine shares the one server, and a run
+        # drops the databases of the run before it. Hold a lock until this
+        # script exits, so that a second run waits and does not drop them
+        # mid-test.
+        exec {test_db_lock}>"${TMPDIR:-/tmp}/nommie-test-databases.lock"
+        flock "$test_db_lock"
+        prepare_test_databases || return 1
+        export TEST_DATABASE_URL=$TEST_DB_SERVER/$TEST_DB_SHARED
+        export TEST_DATABASE_TEMPLATE=$TEST_DB_TEMPLATE
+      fi
       mod=$(go list -m)
       local prev=
       for arg in "$@"; do
@@ -84,7 +150,8 @@ run() {
         esac
         prev=$arg
       done
-      [ ${#pkgs[@]} -gt 0 ] || pkgs=(./...)
+      [ ${#pkgs[@]} -gt 0 ] || pkgs=("${default_pkgs[@]}")
+      flags=("${tag_flags[@]}" "${flags[@]}")
 
       # The race detector slows tests several times over. The engine starts
       # no goroutines (a test in the package checks), so run that package
@@ -103,8 +170,8 @@ run() {
       # Standard output alone is the package list; go list also writes
       # warnings and download progress to standard error.
       local format='{{.ImportPath}}{{range .TestImports}} {{.}}{{end}}{{range .XTestImports}} {{.}}{{end}}'
-      if ! listed=$(go list -f "$format" "${pkgs[@]}" 2>/dev/null); then
-        go list "${pkgs[@]}" 2>&1 >/dev/null
+      if ! listed=$(go list "${tag_flags[@]}" -f "$format" "${pkgs[@]}" 2>/dev/null); then
+        go list "${tag_flags[@]}" "${pkgs[@]}" 2>&1 >/dev/null
         return 1
       fi
       if [ -z "$listed" ]; then

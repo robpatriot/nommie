@@ -19,6 +19,25 @@ Go caches passing results; add `-count=1` to force a run or to time one.
 
 A scope with no runner yet exits 3; `scripts/test --help` gives the exit codes.
 
+## Integration tests
+- Run them with `scripts/test backend --integration`. It needs Docker: it
+  starts the Postgres of `deploy/compose.yaml` if it is not running.
+- Every run rebuilds the test databases and applies the schema once, with the
+  migration runner production uses. No test creates the schema.
+- A test gets its database from `internal/testdb`, by one question: does the
+  code under test commit?
+  - No: `testdb.Tx`, a transaction on a shared database, rolled back when the
+    test ends.
+  - Yes: `testdb.New`, a database of the test's own, copied from the migrated
+    one. Racing connections and anything that must be seen from a second
+    connection need this.
+- These tests run in parallel, so one must never depend on what another
+  wrote: `testdb.Tx` hides a test's writes and `testdb.New` keeps them apart.
+- Every checkout on the machine shares the one Postgres, so a run holds a
+  lock while it works and a second run waits for it.
+- The run covers the packages that hold integration tests, and their unit
+  tests run again with them.
+
 ## Go
 - Every run uses the race detector, except for `internal/engine`, where it
   made the tests several times slower. That package and its tests start no

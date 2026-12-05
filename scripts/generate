@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Single entry point for generated code (D-43). With --check it also fails if
+# generating changed anything, which means the committed code was out of date.
+set -eu
+cd "$(dirname "$0")/.."
+
+# Every folder of generated code.
+generated=(internal/storage/db)
+
+case "${1:-}" in
+  "" | --check) ;;
+  *) echo "usage: scripts/generate [--check]" >&2; exit 2 ;;
+esac
+
+# A generator leaves alone the output of a source file that has gone, so
+# start from nothing.
+rm -rf "${generated[@]}"
+go tool sqlc generate
+
+if [ "${1:-}" = --check ]; then
+  changed=$(git status --porcelain -- "${generated[@]}")
+  if [ -n "$changed" ]; then
+    echo "generated code is out of date; run scripts/generate and commit the result:" >&2
+    echo "$changed" >&2
+    exit 1
+  fi
+fi

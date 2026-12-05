@@ -1,0 +1,20 @@
+# The services, each defined once (D-47). A file per environment adds only
+# what differs there.
+name: nommie
+
+services:
+  postgres:
+    # The stock image, unchanged (D-49). Update the version by hand.
+    image: postgres:18.7
+    healthcheck:
+      # Over TCP, not the socket: while a new volume is being set up the image
+      # runs a temporary server on the socket alone, and that must not pass.
+      test: ["CMD-SHELL", "pg_isready --host localhost --username \"$$POSTGRES_USER\" --dbname \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - postgres-data:/var/lib/postgresql
+
+volumes:
+  postgres-data:
