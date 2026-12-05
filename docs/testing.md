@@ -12,6 +12,10 @@ scripts/test frontend -- src/App.test.tsx
 
 Go caches passing results; add `-count=1` to force a run or to time one.
 
+A run prints one line when it passes, and only the failing tests when it does
+not. Add `--verbose` to see every test and all the runner prints, as it
+arrives: `scripts/test backend --verbose`.
+
 ## Tiers
 - Unit: no network, database or filesystem. Runs in seconds. The default.
 - Integration: uses a real database or services.
