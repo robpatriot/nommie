@@ -34,6 +34,7 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
 - **Do not migrate v2 data.** The rewrite starts with an empty database.
 - **Prefer simulated clocks in tests**, for speed and repeatability. Do not use short real timeouts to make tests fast.
 - **Treat scalability as a learning goal.** Expected use is friends and family for an extended period, but the system must be designed so that it can scale out.
+- **Treat automatic deployment and updates without downtime as learning goals too.** Both are more than a game for friends and family needs. They are built for the understanding they give, in stages, once the first version is live (D-47, D-51).
 - Everything remains open to discussion, including the capabilities listed above.
 
 ---
@@ -181,9 +182,10 @@ Follow the rules that are expensive to retrofit from day one. Add extra componen
 
 **Keeping it honest:**
 
-- **The number of backend instances is one setting, honoured in every environment:** development, tests and production. Run one everywhere until a second becomes useful.
-- With one instance, a deploy causes a brief reconnect for anyone playing, which the liveness rules make harmless (D-19). With two or more, deploy by rolling restart, so games are not interrupted.
-- **One test sets the count to two:** the complete game in a real browser (D-41), with a player on each instance. It is the only check that the rules above still hold while everything else runs one instance.
+- **Build to the rules above from the first line of code, and run one backend instance until rolling updates are built** (step 11 of D-51). The first version goes live with a single backend.
+- **The number of backend instances is one setting, honoured in every environment:** development, tests and production. It is one everywhere except in the test below, until step 11.
+- While there is one instance, a deploy causes a brief reconnect for anyone playing, which the liveness rules make harmless (D-19). From step 11 a deploy replaces the backend without interrupting games (D-47).
+- **One test sets the count to two:** the complete game in a real browser (D-41), with a player on each instance. It is built with the API (step 6 of D-51), long before production has a second instance, and runs only in the test environment. Until step 11 it is the only check that the rules above still hold; a rule broken unnoticed would otherwise surface only then, in code finished long before.
 
 **Rejected alternative:** holding live games in memory in a single backend process. It is simpler, but it rules out a second instance and makes every restart interrupt play.
 
@@ -446,12 +448,14 @@ When told to stop, an instance:
 
 1. stops accepting new calls;
 2. finishes calls in progress and any AI move it has started;
-3. closes its streams cleanly, so browsers reconnect at once to another instance without waiting for a heartbeat to time out. `http.Server.Shutdown` does not do this: it waits for open streams to finish. Signal every stream handler to return first, then call it. In the spike (D-07) the browser saw its streams end within about 40 ms of the stop signal;
+3. closes its streams cleanly, so browsers reconnect at once without waiting for a heartbeat to time out: to another instance when there is one, and otherwise to the same backend as soon as it is back. `http.Server.Shutdown` does not do this: it waits for open streams to finish. Signal every stream handler to return first, then call it. In the spike (D-07) the browser saw its streams end within about 40 ms of the stop signal;
 4. exits within a short deadline (about ten seconds) regardless.
+
+Build this with the streams (step 6 of D-51), not with rolling updates: it shortens the reconnect on every deploy of a single backend, and rolling updates depend on it (D-47).
 
 Test that a stream closed this way reconnects immediately. This also narrows the known gap in D-32, since an instance finishes a pending AI move before leaving.
 
-**Why:** v2 counted limits separately in each worker process and keyed them by network address, so most users shared one bucket, and its streaming endpoint had no limit. Its trace ids were generated only on the server, so errors that began in the browser could not be matched to logs. Restarts are routine in this design (rolling deploys, allowlist changes), so they must be invisible to players.
+**Why:** v2 counted limits separately in each worker process and keyed them by network address, so most users shared one bucket, and its streaming endpoint had no limit. Its trace ids were generated only on the server, so errors that began in the browser could not be matched to logs. Restarts are routine in this design (deploys, allowlist changes), so they must cost players as little as possible: a brief reconnect while there is one instance, and nothing once deploys are rolling (D-47).
 
 ---
 
@@ -974,7 +978,7 @@ Set up CI before any feature code. v2 had none; its only gate was a local hook t
 - Frontend tests and type checking.
 - Protobuf lint, and a check for changes that would break existing clients.
 - A check that generated code is current.
-- A build of the production images, published nowhere (D-47).
+- A build of the production images (D-47). It is published nowhere until deployment is automatic (step 10 of D-51).
 - The translation checks.
 - A check that every path named in the agent documentation exists.
 
@@ -1008,11 +1012,25 @@ These live on GitHub, not in the repository's files:
 
 ### D-47 — Deployment
 
+**Three stages**
+
+Build deployment in three stages. Each works before the next begins (D-51).
+
+1. **Deploy by hand** (step 9). One backend. A script run on the host builds and deploys. The first version goes live this way.
+2. **Deploy automatically** (step 10). A change that merges to the main branch reaches production with no command run by hand. Still one backend, so each deploy still causes a brief reconnect.
+3. **Rolling updates** (step 11). A deploy replaces the backend without interrupting anyone.
+
+Stages two and three are more than the project needs; they are built to learn how they work (see the goals).
+
+**Build stage one so that the later stages add to it and replace little.** The scaling rules (D-09) and graceful shutdown (D-21) are followed from the start. Images are tagged by commit, one command builds them, and migrations are a separate step; all three are what the later stages build on. Do not build any part of stage two or three early.
+
+The sections from "Building" to "Migrations" describe stage one.
+
 **Building**
 
 - **One command builds the images.** A `just` command builds them from a clean, committed checkout and tags each with the exact commit. It refuses to run with uncommitted changes. No image is ever tagged only "latest".
 - **The deploy script on the host runs that command,** then the migration step, then restarts the backends (D-09). Go and Vite builds are light enough for the host.
-- **CI runs the same build on every change and publishes nothing** (D-46), so a broken build is found before a deploy.
+- **CI runs the same build on every change and, in this stage, publishes nothing** (D-46), so a broken build is found before a deploy.
 - Keep the previous images on the host. Rolling back is "run the previous image".
 - **A second command runs the whole production stack locally** from the same images, as a check before deploying.
 - **Tag each deploy in git.**
@@ -1037,7 +1055,25 @@ These live on GitHub, not in the repository's files:
 
 **Why:** rolling back becomes "run the previous image". v2 tagged images only "latest", so there was nothing to roll back to; the fault was the missing tags, not where the images were built. v2's development and production compose files were separate copies and had drifted: they created the database with different collations. Its backend container was given the Postgres superuser and owner passwords. Every worker, and every test process, ran the migrations at start-up, which took about 1,000 lines of supporting code to make safe.
 
-**Deferred:** building in CI, pushing to a registry and having the host only pull. It needs a registry credential on the host and adds a wait to each deploy, and the goals above are met without it. The build command is the same, so the move is small.
+**Stage two: automatic deployment**
+
+- A change that merges to the main branch with its checks passed is deployed without anyone running a command on the host.
+- Keep the build command, the migration step and the order of a deploy from stage one. What changes is what starts them, and possibly where the images are built.
+- Keep the deploy script usable by hand, for rolling back to a previous image and for when the automation is broken.
+- A deploy that fails must be noticed: it reports its failure, and does not leave production silently on the old version or half updated.
+- A deploy now happens whenever a change merges, whoever is playing. With one backend that is a brief reconnect each time (D-09), accepted until stage three.
+- **How a merged change reaches the host is not decided** (O-31 in `open-items.md`). The host is on a home connection with a changing address (D-06), which rules out some of the usual answers.
+
+**Stage three: rolling updates**
+
+- A deploy starts a backend on the new version and waits for it to report ready before the old one is told to stop. The old one shuts down gracefully (D-21), and its streams reconnect to the new one at once.
+- Two backend instances therefore run at the same time, at least during a deploy. Caddy spreads calls across them and sends none to an instance that is not yet ready or is stopping. This is where production first relies on the scaling rules (D-09).
+- **Old and new backends share one database during a deploy.** A migration must leave the schema usable by the version still running: add in one deploy, and remove what is no longer used in a later one. The same holds for anything else both versions read.
+- **The page and the backend may be of different versions during a deploy.** The check for protobuf changes that would break existing clients (D-46) covers a page older than the backend.
+- **Prove it:** deploy while a game is in play and confirm that nobody is disconnected for longer than a stream takes to reconnect and that no move is lost.
+- **Not decided** (O-32 in `open-items.md`): the mechanism for the switch on one host; whether two instances run all the time or only during a deploy; and how far "no downtime" extends beyond the backend, since the frontend files are in the Caddy image (D-06) and replacing Caddy or Postgres interrupts every connection.
+
+**Why three stages:** each adds one new thing to something already working, so a fault has one place to be. A playable game in production comes first because nothing else is worth deploying carefully until it exists. Automatic deployment comes before rolling updates because a rolling update is a longer deploy procedure: building it by hand first would mean building it twice.
 
 ### D-48 — Backups
 
@@ -1081,9 +1117,15 @@ Each step ends with something that runs.
 6. **API and auth:** RPCs, streams, sign-in, and the two-instance test (D-09).
 7. **Frontend:** layout function first, then the game room, then the lobby and the rest.
 8. **AI players and simulator:** the toolkit, the three personalities and the difficulty levels (D-30, D-31). The personalities are chosen here.
-9. **Deployment and backups** (D-47, D-48).
+9. **Deployment and backups** (D-47, D-48): one backend, deployed by a script run on the host. The first version goes live at the end of this step.
+10. **Automatic deployment** (D-47): a merged change reaches production with no command run by hand. Still one backend.
+11. **Rolling updates** (D-47, D-09): a second backend instance in production, and deploys that interrupt nobody.
+
+Steps 1 to 9 produce the working game. Steps 10 and 11 are learning goals (see the goals); neither starts until the step before it works in production.
 
 **Accepted costs**
+
+- From step 9 to step 11 every deploy briefly disconnects anyone playing. The liveness rules make this harmless (D-19).
 
 - Nothing is playable in a browser until step 7. A thin end-to-end slice after step 3 was considered and rejected: it would build on an engine and API still in motion, and the spike in step 2 already covers the riskiest integration.
 - From step 4 to step 8 the only AI player chooses at random, so games against it show that the game works, not how it plays.
