@@ -324,6 +324,15 @@ Checked on 2026-12-03 with version 2.1.335. Check again before relying on them.
   by a pull request serves that pull request alone, and the one every branch
   restores is saved by the next push to `main`.
 
+- `go test` replays a saved pass when code and environment are unchanged,
+  and it cannot see a database. The integration tier therefore runs with
+  `-count=1`. Before that, `internal/testdb` showed `(cached)` against a
+  database rebuilt a moment earlier; `internal/storage` ran only because a
+  property-test flag happens to turn the cache off.
+- `scripts/test --integration` with no area exits 3: the front end has no
+  integration tier. Name the area, as CI does: `scripts/test backend
+  --integration`.
+
 - The order in which a game's humans sat down is held only as the `Joined`
   number on each seat. No count of joins is stored: the next human to sit
   down takes one above the highest number at the table. A number can be given
