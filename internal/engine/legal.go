@@ -37,7 +37,7 @@ func LegalActions(state State) []Action {
 		for _, card := range s.playable() {
 			actions = append(actions, PlayCard{Card: card})
 		}
-	case Lobby, Finished:
+	case Lobby, Finished, Abandoned:
 	}
 	return actions
 }

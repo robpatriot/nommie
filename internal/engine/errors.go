@@ -101,6 +101,16 @@ type NotInLobbyError struct {
 // LobbyClosedError: the lobby's last human has left, which closes it.
 type LobbyClosedError struct{}
 
+// GameOverError: the game is finished or abandoned, and nobody may leave it
+// or return to it.
+type GameOverError struct {
+	Phase Phase
+}
+
+// NoSeatToTakeBackError: the player has not left a seat in this game that an
+// AI is playing for them.
+type NoSeatToTakeBackError struct{}
+
 // NotHostError: only the host may make this change.
 type NotHostError struct{}
 
@@ -142,6 +152,12 @@ func (e NotInLobbyError) Error() string {
 
 func (LobbyClosedError) Error() string { return "the lobby is closed: its last human has left" }
 
+func (e GameOverError) Error() string {
+	return fmt.Sprintf("the game is over (phase %d)", e.Phase)
+}
+
+func (NoSeatToTakeBackError) Error() string { return "the player has no seat to take back" }
+
 func (NotHostError) Error() string { return "only the host may do this" }
 
 func (e AlreadySeatedError) Error() string {
@@ -170,6 +186,8 @@ func (e CannotStartError) Error() string {
 
 func (NotInLobbyError) isRuleError()        {}
 func (LobbyClosedError) isRuleError()       {}
+func (GameOverError) isRuleError()          {}
+func (NoSeatToTakeBackError) isRuleError()  {}
 func (NotHostError) isRuleError()           {}
 func (AlreadySeatedError) isRuleError()     {}
 func (NotSeatedError) isRuleError()         {}

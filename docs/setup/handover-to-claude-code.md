@@ -6,8 +6,9 @@ folder is temporary: delete it once the setup stages below are finished.
 
 ## Where things stand
 
-- **The application code is the skeleton and the start of the engine:**
-  - `internal/engine`: the rules of play, from the deal to the final scores;
+- **The application code is the skeleton and the engine:**
+  - `internal/engine`: the rules of play and of the table, from the lobby to
+    the final scores;
   - the Go module, `cmd/server` with the liveness endpoint, and a `justfile`;
   - `web/`, an empty front-end project with one placeholder page and its test;
   - `scripts/lint`, which covers both and checks the paths named in the
@@ -43,20 +44,21 @@ streaming spike, whose findings are in D-07, D-19, D-21 and D-39. The spike's
 code is on the unmerged branch `spike-streaming`; delete that branch once the
 real streams exist (step 6).
 
-Step 3, the engine (D-12 to D-14, D-40), is built in branches. Four are done:
-`internal/engine` holds cards, seats and the deterministic deal; the lobby,
-with `ApplyTable` for changes to who is at the table; the phases from bidding
-to finished, with `Apply` for moves in the card game, its events and rule
-errors; scoring; the legal actions for the seat to act; and `ViewFor`, the
-only way a game leaves the package. Lint rules limit what the package may
-import and check that every switch over its sealed types is complete.
+Step 3, the engine (D-12 to D-14, D-40), is finished. `internal/engine` holds
+cards, seats and the deterministic deal; the lobby, with `ApplyTable` for
+changes to who is at the table, before and after the start; the phases from
+bidding to finished, with `Apply` for moves in the card game, its events and
+rule errors; scoring; the legal actions for the seat to act; leaving a started
+game, after which an AI plays the seat for its owner, taking the seat back, the
+host role passing on, and the abandoned phase; and `ViewFor`, the only way a
+game leaves the package. Lint rules limit what the package may import and
+check that every switch over its sealed types is complete.
 `docs/game-rules.md` is the specification of play; D-22 to D-25 specify the
-table.
+table. The check that keeps other packages from implementing rules (D-12) is
+added when such packages exist.
 
-1. **Engine, lifecycle of a started game** (D-24, D-25): leaving, after which
-   an AI plays the seat for its owner; taking the seat back; the host role
-   passing on; and the abandoned phase. The check that keeps other packages
-   from implementing rules (D-12) is added when such packages exist.
+1. **AI players and the simulator** (step 4 of D-51). The open item O-30,
+   which three personalities to build, is decided here. Bring a plan first.
 
 The work:
 - can rely on these tools, present on the development machine as of

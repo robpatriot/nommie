@@ -514,7 +514,8 @@ func TestLobbySpecTableActionsRefusedAfterStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	actions := []engine.TableAction{
-		engine.Join{}, engine.TakeAISeat{}, engine.Leave{}, engine.SetReady{Ready: true},
+		// Not Leave: a started game may be left, which has its own tests.
+		engine.Join{}, engine.TakeAISeat{}, engine.SetReady{Ready: true},
 		engine.AddAI{}, engine.RemoveAI{Seat: 1}, engine.ChangeAI{Seat: 1},
 		engine.RemovePlayer{Player: 1}, engine.StartGame{},
 	}
@@ -704,7 +705,7 @@ func lsGameView(v engine.View) (engine.GameView, bool) {
 		return v.GameView, true
 	case engine.FinishedView:
 		return v.GameView, true
-	case engine.LobbyView:
+	case engine.LobbyView, engine.AbandonedView:
 		return engine.GameView{}, false
 	}
 	return engine.GameView{}, false
@@ -834,6 +835,8 @@ func lsAccepts(l engine.Lobby, m lsModel, player engine.PlayerID, action engine.
 		return host && a.Player != player && targetSeated
 	case engine.StartGame:
 		return host && !lsBlock(l, m).Blocked()
+	case engine.TakeSeatBack:
+		// Leaving a lobby frees the seat, so there is never one to take back.
 	}
 	return false
 }
@@ -886,7 +889,7 @@ func lsExpect(before engine.Lobby, m lsModel, player engine.PlayerID, action eng
 		after.Seats[seat] = nil
 		left = a.Player
 		changed = true
-	case engine.StartGame:
+	case engine.StartGame, engine.TakeSeatBack:
 	}
 	if left != 0 {
 		delete(nm.ready, left)
@@ -1030,7 +1033,7 @@ func lsDrawAction(t *rapid.T) engine.TableAction {
 		Difficulty:  rapid.SampledFrom([]string{"x", "y"}).Draw(t, "difficulty"),
 	}
 	seat := engine.Seat(rapid.IntRange(0, 5).Draw(t, "seat"))
-	switch k := rapid.IntRange(0, 15).Draw(t, "kind"); {
+	switch k := rapid.IntRange(0, 16).Draw(t, "kind"); {
 	case k < 3:
 		return engine.Join{}
 	case k == 3:
@@ -1049,6 +1052,8 @@ func lsDrawAction(t *rapid.T) engine.TableAction {
 		return engine.ChangeAI{Seat: seat, AI: ai}
 	case k == 14:
 		return engine.RemovePlayer{Player: engine.PlayerID(rapid.IntRange(1, 6).Draw(t, "target"))}
+	case k == 15:
+		return engine.TakeSeatBack{}
 	default:
 		return engine.StartGame{}
 	}
@@ -1114,8 +1119,16 @@ func TestLobbySpecPropertyRandomTableActions(t *testing.T) {
 			}
 			if _, start := action.(engine.StartGame); start {
 				lsCheckStarted(rt, l, m, next, events)
-				// A started game refuses every table action.
-				_, _, err := engine.ApplyTable(next, player, lsDrawAction(rt))
+				// A started game refuses every table action of the lobby.
+				// Leaving and returning belong to a started game, and have
+				// their own tests.
+				after := lsDrawAction(rt)
+				_, leave := after.(engine.Leave)
+				_, back := after.(engine.TakeSeatBack)
+				if leave || back {
+					return
+				}
+				_, _, err := engine.ApplyTable(next, player, after)
 				if _, ok := errors.AsType[engine.NotInLobbyError](err); !ok {
 					rt.Fatalf("table action in a started game gave %v", err)
 				}

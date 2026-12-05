@@ -9,7 +9,7 @@ import (
 // player.
 type PlayerID int64
 
-// Occupant is who plays a seat: a Human or an AI.
+// Occupant is who plays a seat now: a Human or an AI.
 //
 //sumtype:decl
 type Occupant interface {
@@ -32,6 +32,15 @@ type Human struct {
 type AI struct {
 	Personality string
 	Difficulty  string
+	// Original is the human whose seat this is, when the AI is playing for
+	// someone who left a started game. Only that player may take the seat
+	// back. It is the zero value for an AI player the host added.
+	Original Human
+}
+
+// standsIn reports whether the AI is playing for a human who left.
+func (a AI) standsIn() bool {
+	return a.Original.Player != 0
 }
 
 func (Human) isOccupant() {}
@@ -71,30 +80,21 @@ func NewLobby(seed Seed, host PlayerID) (Lobby, error) {
 // no host, nobody may join it, and every change to its table is refused. The
 // caller deletes it.
 func (l Lobby) Empty() bool {
-	for _, occupant := range l.Seats {
-		if _, human := occupant.(Human); human {
-			return false
-		}
-	}
-	return true
+	return humansPlaying(l.Seats) == 0
 }
 
-// SeatOf returns the seat the player occupies, or false if they have none.
+// SeatOf returns the seat the player is playing, or false if they have none.
+// A player who left a started game is not playing their seat.
 func SeatOf(state State, player PlayerID) (Seat, bool) {
 	if state == nil {
 		return 0, false
 	}
-	for seat, occupant := range state.seating() {
-		if human, ok := occupant.(Human); ok && human.Player == player {
-			return Seat(seat), true
-		}
-	}
-	return 0, false
+	return seatOfPlayer(state.seating(), player)
 }
 
 // TableAction is a change to who is at the table, made by a person: Join,
-// TakeAISeat, Leave, SetReady, AddAI, RemoveAI, ChangeAI, RemovePlayer or
-// StartGame.
+// TakeAISeat, Leave, TakeSeatBack, SetReady, AddAI, RemoveAI, ChangeAI,
+// RemovePlayer or StartGame.
 //
 //sumtype:decl
 type TableAction interface {
@@ -108,8 +108,16 @@ type Join struct{}
 // allowed only when no seat is free.
 type TakeAISeat struct{}
 
-// Leave gives up the player's seat.
-type Leave struct{}
+// Leave gives up the player's seat. In a lobby the seat becomes free. In a
+// started game it stays the player's, and StandIn plays it until they take it
+// back; the caller supplies StandIn, the AI package's default player, since
+// the engine does not know what that is. A lobby does not use it.
+type Leave struct {
+	StandIn AI
+}
+
+// TakeSeatBack returns the player to the seat they left in a started game.
+type TakeSeatBack struct{}
 
 // SetReady sets whether the player is ready for the game to start.
 type SetReady struct {
@@ -143,6 +151,7 @@ type StartGame struct{}
 func (Join) isTableAction()         {}
 func (TakeAISeat) isTableAction()   {}
 func (Leave) isTableAction()        {}
+func (TakeSeatBack) isTableAction() {}
 func (SetReady) isTableAction()     {}
 func (AddAI) isTableAction()        {}
 func (RemoveAI) isTableAction()     {}
@@ -196,14 +205,25 @@ type HostChanged struct {
 // GameStarted: the host started the game.
 type GameStarted struct{}
 
-func (PlayerJoined) isEvent() {}
-func (PlayerLeft) isEvent()   {}
-func (ReadyChanged) isEvent() {}
-func (AIAdded) isEvent()      {}
-func (AIRemoved) isEvent()    {}
-func (AIChanged) isEvent()    {}
-func (HostChanged) isEvent()  {}
-func (GameStarted) isEvent()  {}
+// PlayerReturned: Player took Seat back from the AI that was playing it.
+type PlayerReturned struct {
+	Player PlayerID
+	Seat   Seat
+}
+
+// GameAbandoned: the last human left a started game, which ended it.
+type GameAbandoned struct{}
+
+func (PlayerJoined) isEvent()   {}
+func (PlayerLeft) isEvent()     {}
+func (ReadyChanged) isEvent()   {}
+func (AIAdded) isEvent()        {}
+func (AIRemoved) isEvent()      {}
+func (AIChanged) isEvent()      {}
+func (HostChanged) isEvent()    {}
+func (GameStarted) isEvent()    {}
+func (PlayerReturned) isEvent() {}
+func (GameAbandoned) isEvent()  {}
 
 // ApplyTable makes player's change to the table and returns the new state
 // with what happened. It leaves state unchanged. A change the rules refuse
@@ -221,10 +241,128 @@ func ApplyTable(state State, player PlayerID, action TableAction) (State, []Even
 		return nil, nil, fmt.Errorf("applying table action: unknown action %T", action)
 	}
 
-	lobby, ok := state.(Lobby)
-	if !ok {
+	if a, ok := newAI(action); ok && a.standsIn() {
+		return nil, nil, fmt.Errorf("applying table action: %T gives an AI player an original human", action)
+	}
+
+	switch s := state.(type) {
+	case Lobby:
+		return s.applyTable(player, action)
+	case Bidding:
+		game, events, err := s.tableChange(s.Phase(), player, action)
+		return afterTableChange(game, events, err, func(g Game) State { s.Game = g; return s })
+	case TrumpSelection:
+		game, events, err := s.tableChange(s.Phase(), player, action)
+		return afterTableChange(game, events, err, func(g Game) State { s.Game = g; return s })
+	case Playing:
+		game, events, err := s.tableChange(s.Phase(), player, action)
+		return afterTableChange(game, events, err, func(g Game) State { s.Game = g; return s })
+	case Finished, Abandoned:
+		// A game that is over is read-only.
+		switch action.(type) {
+		case Leave, TakeSeatBack:
+			return nil, nil, GameOverError{Phase: state.Phase()}
+		case Join, TakeAISeat, SetReady, AddAI, RemoveAI, ChangeAI, RemovePlayer, StartGame:
+		}
 		return nil, nil, NotInLobbyError{Phase: state.Phase()}
 	}
+	return nil, nil, fmt.Errorf("applying table action: unhandled state %T", state)
+}
+
+// newAI returns the AI player an action would seat, if it seats one.
+func newAI(action TableAction) (AI, bool) {
+	switch a := action.(type) {
+	case AddAI:
+		return a.AI, true
+	case ChangeAI:
+		return a.AI, true
+	case Leave:
+		return a.StandIn, true
+	case Join, TakeAISeat, TakeSeatBack, SetReady, RemoveAI, RemovePlayer, StartGame:
+	}
+	return AI{}, false
+}
+
+// afterTableChange returns what follows a change to a started game's table:
+// the refusal if it was refused, the abandoned game if no human is left
+// playing, and otherwise the same phase with the new seating and host.
+func afterTableChange(game *Game, events []Event, err error, with func(Game) State) (State, []Event, error) {
+	if err != nil {
+		return nil, nil, err
+	}
+	if humansPlaying(game.Seats) == 0 {
+		return Abandoned{Game: *game}, append(events, GameAbandoned{}), nil
+	}
+	return with(*game), events, nil
+}
+
+// tableChange makes a change to the table of a started game. Only leaving and
+// taking a seat back are possible; the rest belong to the lobby. It returns
+// nil for the game when the change is refused.
+func (g Game) tableChange(phase Phase, player PlayerID, action TableAction) (*Game, []Event, error) {
+	seat, seated := seatOfPlayer(g.Seats, player)
+	switch a := action.(type) {
+	case Leave:
+		if !seated {
+			return nil, nil, NotSeatedError{Player: player}
+		}
+		standIn := a.StandIn
+		standIn.Original = g.Seats[seat].(Human)
+		g.Seats[seat] = standIn
+		events := []Event{PlayerLeft{Player: player, Seat: seat}}
+		if player == g.Host {
+			g.Host = longestSeated(g.Seats)
+			events = append(events, HostChanged{Host: g.Host})
+		}
+		return &g, events, nil
+	case TakeSeatBack:
+		if seated {
+			return nil, nil, AlreadySeatedError{Seat: seat}
+		}
+		left, ok := seatLeftBy(g.Seats, player)
+		if !ok {
+			return nil, nil, NoSeatToTakeBackError{}
+		}
+		g.Seats[left] = g.Seats[left].(AI).Original
+		return &g, []Event{PlayerReturned{Player: player, Seat: left}}, nil
+	case Join, TakeAISeat, SetReady, AddAI, RemoveAI, ChangeAI, RemovePlayer, StartGame:
+	}
+	return nil, nil, NotInLobbyError{Phase: phase}
+}
+
+// humansPlaying counts the seats a human is playing. A human who left a
+// started game is not playing their seat.
+func humansPlaying(seats [Seats]Occupant) int {
+	n := 0
+	for _, occupant := range seats {
+		if _, human := occupant.(Human); human {
+			n++
+		}
+	}
+	return n
+}
+
+// seatLeftBy returns the seat an AI is playing for player, who left it.
+func seatLeftBy(seats [Seats]Occupant, player PlayerID) (Seat, bool) {
+	for seat, occupant := range seats {
+		if ai, ok := occupant.(AI); ok && ai.standsIn() && ai.Original.Player == player {
+			return Seat(seat), true
+		}
+	}
+	return 0, false
+}
+
+func seatOfPlayer(seats [Seats]Occupant, player PlayerID) (Seat, bool) {
+	for seat, occupant := range seats {
+		if human, ok := occupant.(Human); ok && human.Player == player {
+			return Seat(seat), true
+		}
+	}
+	return 0, false
+}
+
+// applyTable makes a change to a lobby's table.
+func (lobby Lobby) applyTable(player PlayerID, action TableAction) (State, []Event, error) {
 	if lobby.Empty() {
 		return nil, nil, LobbyClosedError{}
 	}
@@ -260,6 +398,9 @@ func ApplyTable(state State, player PlayerID, action TableAction) (State, []Even
 			return nil, nil, NotSeatedError{Player: player}
 		}
 		return lobby.unseatHuman(seat, seat, false)
+	case TakeSeatBack:
+		// Leaving a lobby frees the seat: there is none to take back.
+		return nil, nil, NoSeatToTakeBackError{}
 	case SetReady:
 		if !seated {
 			return nil, nil, NotSeatedError{Player: player}
@@ -337,7 +478,7 @@ func ApplyTable(state State, player PlayerID, action TableAction) (State, []Even
 
 func knownTableAction(action TableAction) bool {
 	switch action.(type) {
-	case Join, TakeAISeat, Leave, SetReady, AddAI, RemoveAI, ChangeAI, RemovePlayer, StartGame:
+	case Join, TakeAISeat, Leave, TakeSeatBack, SetReady, AddAI, RemoveAI, ChangeAI, RemovePlayer, StartGame:
 		return true
 	}
 	return false
@@ -414,17 +555,17 @@ func (l Lobby) unseatHuman(seat, by Seat, removed bool) (State, []Event, error) 
 	l.tableChanged(by)
 	events := []Event{PlayerLeft{Player: leaver, Seat: seat, Removed: removed}}
 	if leaver == l.Host {
-		l.Host = l.longestSeated()
+		l.Host = longestSeated(l.Seats)
 		events = append(events, HostChanged{Host: l.Host})
 	}
 	return l, events, nil
 }
 
-// longestSeated returns the human who sat down earliest, or zero if no human
-// is seated.
-func (l Lobby) longestSeated() PlayerID {
+// longestSeated returns the human who sat down earliest among those playing a
+// seat now, or zero if there is none.
+func longestSeated(seats [Seats]Occupant) PlayerID {
 	var first Human
-	for _, occupant := range l.Seats {
+	for _, occupant := range seats {
 		if human, ok := occupant.(Human); ok && (first.Player == 0 || human.Joined < first.Joined) {
 			first = human
 		}
