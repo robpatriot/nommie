@@ -182,6 +182,12 @@ Checked on 2026-12-03 with version 2.1.335. Check again before relying on them.
   in the code one at a time and confirm its tests catch them; this has found
   a gap once.
 
+- Tests do not check how an AI player chooses its moves, or that it plays as
+  its description says. They check what the game depends on: every move is
+  legal, a game replays identically, and a faulty player cannot stop a game.
+  How well or in what style a player plays is judged with the simulator and
+  by playing against it (D-31).
+
 - Whole-game tests outside the engine run under the race detector, which
   makes them several times slower. In `internal/ai`, comparing every state of
   a game, or trying every legal action at every turn, over a hundred generated

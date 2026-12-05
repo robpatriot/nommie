@@ -46,14 +46,13 @@ func start(tb reporter, seed engine.Seed, seats [engine.Seats]engine.Occupant) e
 // each turn, and returns every state from the start to the end.
 func playOut(tb reporter, state engine.State) []engine.State {
 	tb.Helper()
-	return play(tb, state, nil)
+	return play(tb, state, false)
 }
 
-// play is playOut. With a visit function it also finds each move among the
-// engine's legal actions, requires the turn's state and events to be exactly
-// what the engine gives for that action, and reports the action's place in
-// the list of count legal actions. That costs too much to do in every test.
-func play(tb reporter, state engine.State, visit func(phase engine.Phase, index, count int)) []engine.State {
+// play is playOut. With checkLegal it also finds each move among the engine's
+// legal actions and requires the turn's state and events to be exactly what
+// the engine gives for that action. That costs too much to do in every test.
+func play(tb reporter, state engine.State, checkLegal bool) []engine.State {
 	tb.Helper()
 	states := []engine.State{state}
 	for state.Phase() != engine.PhaseFinished {
@@ -68,7 +67,7 @@ func play(tb reporter, state engine.State, visit func(phase engine.Phase, index,
 		if turn.Fault != nil {
 			tb.Fatalf("fault in phase %v: %v", state.Phase(), turn.Fault)
 		}
-		if visit != nil {
+		if checkLegal {
 			legal := engine.LegalActions(state)
 			index := slices.IndexFunc(legal, func(a engine.Action) bool {
 				next, _, err := engine.Apply(state, seat, a)
@@ -80,7 +79,6 @@ func play(tb reporter, state engine.State, visit func(phase engine.Phase, index,
 			if _, events, _ := engine.Apply(state, seat, legal[index]); !reflect.DeepEqual(events, turn.Events) {
 				tb.Fatalf("events in phase %v = %+v, want %+v", state.Phase(), turn.Events, events)
 			}
-			visit(state.Phase(), index, len(legal))
 		}
 		state = turn.State
 		states = append(states, state)
@@ -109,49 +107,7 @@ var fixedSeeds = [...]engine.Seed{{1}, {2}, {3}, {4}, {5}}
 func TestEveryMoveIsLegal(t *testing.T) {
 	t.Parallel()
 	for _, seed := range fixedSeeds {
-		play(t, start(t, seed, allDefault()), func(engine.Phase, int, int) {})
-	}
-}
-
-// TestMovesAreChosenAtRandom checks that the player does not favour a place
-// in the list of legal moves: over a few games, whenever there are n moves to
-// choose from, each of the n places is chosen at some time. Only counts seen
-// often enough for a miss to be all but impossible are checked.
-func TestMovesAreChosenAtRandom(t *testing.T) {
-	t.Parallel()
-	type choice struct {
-		phase engine.Phase
-		count int
-	}
-	seen := map[choice]map[int]bool{}
-	times := map[choice]int{}
-	for _, seed := range fixedSeeds {
-		play(t, start(t, seed, allDefault()), func(phase engine.Phase, index, count int) {
-			c := choice{phase, count}
-			if seen[c] == nil {
-				seen[c] = map[int]bool{}
-			}
-			seen[c][index] = true
-			times[c]++
-		})
-	}
-	checked := map[engine.Phase]bool{}
-	for c, n := range times {
-		// With n choices among count places, the chance that a given place
-		// is never chosen is (1-1/count)^n: below one in a million here.
-		if c.count < 2 || n < 14*c.count {
-			continue
-		}
-		checked[c.phase] = true
-		if len(seen[c]) != c.count {
-			t.Errorf("phase %v, %d legal moves, %d choices: only %d places ever chosen",
-				c.phase, c.count, n, len(seen[c]))
-		}
-	}
-	for _, phase := range []engine.Phase{engine.PhaseBidding, engine.PhaseTrumpSelection, engine.PhasePlaying} {
-		if !checked[phase] {
-			t.Errorf("phase %v: no choice seen often enough to check", phase)
-		}
+		play(t, start(t, seed, allDefault()), true)
 	}
 }
 
