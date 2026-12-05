@@ -27,6 +27,15 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   phrased as one person's wishes.
 - Planning, design and implementation stay in the main session.
 
+## How to communicate
+- Explain in plain language and keep it light. Lead with the outcome, then
+  the detail that is needed to decide.
+- Raise decisions one at a time, each with a recommendation and its reason.
+- Give the reasoning behind a design choice or a Go idiom. Do not assume
+  familiarity with Go.
+- When points are raised for discussion, start no work until they are
+  resolved.
+
 ## Code changes
 - Keep changes scoped to the goal. No unrelated refactors or cosmetic churn.
 - No legacy or compatibility shims. Change the callers instead.
@@ -48,3 +57,9 @@ Tier definitions and rules for writing tests: `docs/testing.md`.
 
 ## Gotchas
 <!-- Grows only from real mistakes -->
+- Arguments for the test runner go after `--`, with the area named first:
+  `scripts/test backend -- -count=1 -run TestName ./internal/engine`. Never
+  call `go test` or `vitest` directly.
+- Do not poll GitHub in a tight loop; it draws a rate-limit warning. Wait for
+  a pull request's checks with `gh pr checks <number> --watch --interval 15`,
+  then confirm they ran on the latest commit.
