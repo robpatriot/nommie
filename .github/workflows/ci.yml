@@ -53,6 +53,11 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          # Both jobs would share one cache key, and a key is saved once, by
+          # the job that ends first. That is this one, and its cache lacks
+          # what the checks job compiles. So only the checks job caches;
+          # this one restores nothing either and compiles its scanner anew.
+          cache: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
