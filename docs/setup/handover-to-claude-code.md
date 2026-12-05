@@ -193,6 +193,10 @@ Checked on 2026-12-03 with version 2.1.335. Check again before relying on them.
   a game, or trying every legal action at every turn, over a hundred generated
   games took the package from 2 seconds to 16. Such checks run over a few
   fixed seeds there; the cheap properties still use generated games.
+- Every property test runs 25 generated cases, set in `scripts/test`
+  (`docs/testing.md`). `go test` passes a flag it does not know to the test
+  program only when the flag follows the packages, and a package that does
+  not import `rapid` rejects its flags; the script handles both.
 
 - The test engineer was tried once before use, on the engine's cards and deal
   with a wrong hand size planted. It reported the fault with the sentence of

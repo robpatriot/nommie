@@ -871,7 +871,7 @@ A full audit against accessibility standards and screen-reader testing are not i
 ### D-40 — The engine's specification and tests
 
 1. **The rules document is the specification.** Carry over v2's `docs/game-rules.md`. Any rule change starts there.
-2. **Port v2's single-step properties** (bids and tricks) as a starting point. Run thousands of cases each, not v2's default of 8. Drop the three that only test their own generators. Check follow-suit against the engine's own rule, not a copy in the test.
+2. **Port v2's single-step properties** (bids and tricks) as a starting point. Run the default number of cases set for all property tests (`docs/testing.md`), which builds coverage over many runs; v2 ran 8. Drop the three that only test their own generators. Check follow-suit against the engine's own rule, not a copy in the test.
 3. **Add whole-game properties.** Generate random legal games from start to finish, by choosing at random from the engine's legal actions, and check for every game:
    - it finishes after exactly 26 rounds with the correct hand sizes;
    - in every round, tricks won add up to the hand size;

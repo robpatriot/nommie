@@ -343,12 +343,7 @@ func checkViews(t *rapid.T, state engine.State) {
 // through in random whole games.
 func TestViewsOfWholeGames(t *testing.T) {
 	t.Parallel()
-	games := 0
 	rapid.Check(t, func(t *rapid.T) {
-		if rapid.IntRange(0, 3).Draw(t, "one case in four plays a game") != 0 {
-			return
-		}
-		games++
 		// Five views of every state would make this the slowest test in the
 		// package. One state in four still covers thousands, of every phase;
 		// the finished state is always checked.
@@ -360,7 +355,4 @@ func TestViewsOfWholeGames(t *testing.T) {
 			}
 		})
 	})
-	if games == 0 {
-		t.Fatal("every case was skipped: no game was played")
-	}
 }
