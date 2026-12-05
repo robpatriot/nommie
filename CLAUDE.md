@@ -27,6 +27,15 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   phrased as one person's wishes.
 - Planning, design and implementation stay in the main session.
 
+## How to communicate
+- Explain in plain language and keep it light. Lead with the outcome, then
+  the detail that is needed to decide.
+- Raise decisions one at a time, each with a recommendation and its reason.
+- Give the reasoning behind a design choice or a Go idiom. Do not assume
+  familiarity with Go.
+- When points are raised for discussion, start no work until they are
+  resolved.
+
 ## Code changes
 - Keep changes scoped to the goal. No unrelated refactors or cosmetic churn.
 - No legacy or compatibility shims. Change the callers instead.
