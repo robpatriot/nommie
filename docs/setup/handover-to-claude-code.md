@@ -98,11 +98,12 @@ reached.
 What must stay compatible across a deploy is decided (D-47): the frontend
 is published to a Docker volume by a one-shot step, last in a deploy and
 first in a rollback; old pages keep working unless a change raises the
-minimum page version; a migration removes something only one deploy after
-the backend stopped using it; a rollback goes back one deploy and never
-reverses a migration. The volume and the publish step belong to step 9. The
-rest belongs to step 11. Three details are open (O-33); how long old assets
-are kept is the one needed at step 9.
+compatibility number; an open page is prompted to reload when the published
+build differs from its own; a migration removes something only one deploy
+after the backend stopped using it, which CI checks; a rollback goes back
+one deploy and never reverses a migration. The volume and the publish step
+belong to step 9. The rest belongs to step 11. How long old assets are kept
+is open (O-33) and is needed at step 9.
 
 Until step 11, build to the scaling rules (D-09) and build graceful shutdown
 (D-21), but build nothing else for the later stages. The test against two

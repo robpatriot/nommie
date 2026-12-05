@@ -43,11 +43,7 @@ When an item is decided, record the outcome in `decisions.md` and delete the ite
 4. Whether to accept that replacing Caddy or Postgres interrupts every connection. A frontend change no longer replaces Caddy (D-47); a new Caddy image or a Postgres upgrade still does.
 **When:** at step 11 of the build order (D-51), with stage two working in production.
 
-### O-33 — Loose ends in publishing and version compatibility [Operations]
-**Question:** Three details that D-47 leaves open.
-**Background:** D-47 fixes how the frontend is published, how pages and backends of different versions get along, and when a migration may remove something. It leaves these to the step that builds them.
-**Decide:**
-1. How long the publish step keeps old assets in the volume. Too short, and a tab left open loses its files; with no limit the volume grows without bound.
-2. The form of the page version. The minimum page version needs versions that can be ordered, which a commit hash cannot be; the project keeps one version number (D-47), and it is not yet settled whether that number changes on every deploy.
-3. Whether CI checks the rule for removing from the schema, for example by running the previous deploy's database tests against the new schema, or whether it rests on review alone.
-**When:** item 1 at step 9 of the build order (D-51), with the publish step; items 2 and 3 at step 11.
+### O-33 — How long old frontend assets are kept [Operations]
+**Question:** When does the publish step (D-47) remove an old asset from the volume?
+**Background:** Assets accumulate so that a page loaded before a deploy can still fetch its own files. Too short a limit, and a tab left open loses them; with no limit the volume grows without bound.
+**When:** at step 9 of the build order (D-51), with the publish step.

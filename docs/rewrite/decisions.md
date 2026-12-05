@@ -977,7 +977,8 @@ Set up CI before any feature code. v2 had none; its only gate was a local hook t
 - Formatting and lint, for Go and for the frontend.
 - Go tests against a real Postgres.
 - Frontend tests and type checking.
-- Protobuf lint, and a check for changes that would break existing clients. Once the backend enforces a minimum page version (stage three of D-47), a change that overrides this check raises that minimum in the same pull request.
+- Protobuf lint, and a check for changes that would break existing clients. Once the backend refuses pages that are too old (stage three of D-47), a change that overrides this check raises the compatibility number in the same pull request.
+- From stage three of D-47: a check that a migration removes nothing the main branch's queries still use.
 - A check that generated code is current.
 - A build of the production images (D-47). It is published nowhere until deployment is automatic (step 10 of D-51).
 - The translation checks.
@@ -1088,27 +1089,32 @@ The sections from "Building" to "Publishing the frontend" describe stage one.
 - **A migration removes a column or table only when the backend of the previous deploy had already stopped reading and writing it.** Adding is always safe; removing waits one deploy. All migrations still run before the backends, as in stage one.
   - Only backends matter to this rule. A page never sees the schema; it sees the API, and the backend answers from whatever schema it has.
   - At most two backend versions ever run together, and only for the length of a deploy. Pages are different: a tab can stay open for days.
+  - CI checks the rule (D-46): it compiles the main branch's queries against the changed schema with `sqlc` (D-16) and fails if any no longer compiles. With automatic deployment, the main branch is the previous deploy. No database runs and no earlier backend is built. Confirm when building it that `sqlc` can take its queries from one commit and its schema from another.
+  - The check cannot see a column that keeps its name and changes its meaning. That rests on review.
   - Take a backup (D-48) immediately before a migration that removes anything. It guards against a mistaken removal. It is not a way to roll back: restoring it loses every game played since.
 - **A page is never newer than a backend that may answer it.** The frontend is published only once every backend is on the new version. A rollback goes the other way: the frontend first, then the backends.
 - **A page older than the backend works by default.** The check for protobuf changes that would break existing clients (D-46) keeps every page ever published working, across any number of deploys. That check sees the shape of the API, not its meaning: a field that keeps its shape and changes what it means is caught only in review.
-- **The backend enforces a minimum page version, for the rare change that must break older pages.**
-  - Each page sends its version with every call, streams included.
-  - The minimum is a constant in the backend's code, not a runtime setting. It states what that build can serve, so during a deploy each backend rightly enforces its own.
-  - A call from a page below the minimum is refused with `CLIENT_TOO_OLD` (D-20), and the page shows a screen asking the user to reload.
-  - The minimum does not move with each deploy. A change that must break older pages raises it, in the same pull request, to the first page version that works with the change (D-46).
+- **The backend refuses a page that is too old, for the rare change that must break older pages.**
+  - One compatibility number, a whole number, is kept in one place in the repository and built into both the page and the backend.
+  - Each page sends its number with every call, streams included. A backend refuses a call whose number is lower than its own with `CLIENT_TOO_OLD` (D-20), and the page shows a screen asking the user to reload.
+  - The number does not move with each deploy. A change that must break older pages adds one to it in the same pull request (D-46). That one edit marks every page built from then on as compatible and makes the new backend refuse the rest, so neither half can be forgotten.
+  - It is built in, not a runtime setting. It states what that build can serve, so during a deploy each backend rightly enforces its own.
+  - It is not the project's version number (stage one), which is for people and for tagging deploys.
   - A window of "the current version and the one before" was considered and rejected: with a deploy on every merge it would turn away a tab a few hours old when nothing had broken.
-  - Log the page version of each request (it is not personal data), so the effect of raising the minimum can be seen beforehand.
+  - Each page also sends its build id (below). Log both with each request (neither is personal data), so the effect of raising the number can be seen beforehand.
 - **Tell an open page when a different one has been published.**
-  - The publish step writes a small version file beside `index.html`, at the same moment.
-  - The page fetches that file when a stream reconnects and when its tab regains focus. If the version differs from its own, it shows a prompt to reload, which the user may dismiss. The page never reloads itself, so nobody is interrupted during a hand.
-  - "Differs", not "is newer": after a rollback, pages loaded from the withdrawn build are prompted too.
-  - The version comes from a file, not from a header on the backend's responses: the question is about the frontend, and a backend's answer would change back and forth during a deploy.
+  - Each page carries a build id: the commit its frontend was built from. Nothing sets it by hand.
+  - The publish step writes a small file holding the build id beside `index.html`, at the same moment.
+  - The page fetches that file when a stream reconnects and when its tab regains focus. If the build id differs from its own, it shows a prompt to reload, which the user may dismiss. The page never reloads itself, so nobody is interrupted during a hand.
+  - "Differs", not "is newer": after a rollback, pages loaded from the withdrawn build are prompted too. Build ids therefore need no order, which commits do not have.
+  - The prompt is the everyday case, where the old page still works and the user may carry on. The refusal above is the rare case, where it cannot.
+  - The build id comes from a file, not from a header on the backend's responses: the question is about the frontend, and a backend's answer would change back and forth during a deploy.
 - **Rolling back is running the previous images,** frontend first. The database stays as it is; no migration is ever reversed.
   - One deploy back always works: the removal rule means the previous backend depends on nothing the current schema lacks, and a backend accepts a schema newer than it expects (D-18).
   - Further back is not supported. Fix the fault and deploy forward.
-  - The guarantee holds only while the removal rule is followed, which rests on review. Rehearsing each rollback against a copy of the database was considered and rejected as more machinery than the project warrants. A check in CI is an open option (O-33).
+  - The guarantee holds only while the removal rule is followed. Rehearsing each rollback against a copy of the database was considered and rejected as more machinery than the project warrants.
 - **Prove it:** deploy while a game is in play and confirm that nobody is disconnected for longer than a stream takes to reconnect and that no move is lost.
-- **Not decided:** the mechanism for the switch on one host, whether two instances run all the time or only during a deploy, and whether to accept that replacing Caddy or Postgres interrupts every connection (O-32 in `open-items.md`); the form of the page version, and whether CI checks the removal rule (O-33).
+- **Not decided:** the mechanism for the switch on one host, whether two instances run all the time or only during a deploy, and whether to accept that replacing Caddy or Postgres interrupts every connection (O-32 in `open-items.md`).
 
 **Why three stages:** each adds one new thing to something already working, so a fault has one place to be. A playable game in production comes first because nothing else is worth deploying carefully until it exists. Automatic deployment comes before rolling updates because a rolling update is a longer deploy procedure: building it by hand first would mean building it twice.
 
