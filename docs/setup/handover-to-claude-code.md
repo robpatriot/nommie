@@ -9,11 +9,11 @@ A new session reads this document, then:
 
 1. `docs/rewrite/decisions.md`: the authority on what to build. Read the
    build order (D-51) and the decisions for the step in hand; for step 4
-   those are D-01, D-14 and D-30 to D-32.
+   those are D-01, D-14, D-30 and D-32.
 2. `docs/rewrite/open-items.md`: the one question not yet decided (O-30).
 3. `docs/rewrite/v2-reference/`: how the Rust version behaves. Background,
-   not instruction. Read a file when work reaches its area; for step 4 that
-   is `v2-behaviour-ai.md`.
+   not instruction. Read a file when work reaches its area; step 4 needs
+   none of them, and step 8 needs `v2-behaviour-ai.md`.
 4. `docs/game-rules.md` and `docs/testing.md`.
 
 ## Where things stand
@@ -69,22 +69,40 @@ check that every switch over its sealed types is complete.
 table. The check that keeps other packages from implementing rules (D-12) is
 added when such packages exist.
 
-1. **AI players and the simulator** (step 4 of D-51). The open item O-30,
-   which three personalities to build, is decided here.
+1. **The AI player interface and a random player** (step 4 of D-51).
 
-### Step 4: a proposed plan, not approved
+### Step 4: agreed in outline, no detailed plan yet
 
-The plan below has been proposed and is not approved. It is to be discussed
-before any of it is built: start by discussing it, do not start work on it,
-and expect it to change.
+The AI work is split in two (D-30, D-51). Step 4 is now small; the players
+that play well, the simulator and O-30 are step 8, after the frontend.
 
-O-30 is to be decided with the simulator's results in hand, so the proposed
-order is the measuring tool, then one good player, then candidates.
+Agreed for step 4:
 
-1. **Player interface and simulator.** `internal/ai`: a player is given the
-   engine's view for its seat and returns a bid, a trump or a card. Two
-   simple reference players to measure against: one random, one with the
-   basic rules of v2's Heuristic player. `cmd/simulator` as D-31 describes.
+1. `internal/ai` with the player interface, and one player that chooses at
+   random among the engine's legal actions. It takes its randomness only from
+   a seed it is given.
+2. The lists of personalities and difficulties the package offers, with one
+   personality for now, and the rule for a label it does not recognise (D-01).
+3. A test that plays whole games with four random players through that
+   interface.
+
+Not yet proposed or agreed: the shape of the interface, how the seed for a
+decision is derived, and what the difficulty list holds while the only player
+is random. Propose these before building.
+
+### Step 8: a proposed plan, not approved
+
+The plan below was proposed when all of the AI work was step 4. It is not
+approved. Discuss it when step 8 is reached, do not start work on it, and
+expect it to change.
+
+O-30 is to be decided with the simulator's results in hand and after playing
+against the candidates, so the proposed order is the measuring tool, then one
+good player, then candidates.
+
+1. **Simulator.** `cmd/simulator` as D-31 describes, with a second simple
+   reference player to measure against beside the random one: the basic rules
+   of v2's Heuristic player.
 2. **Toolkit and memory.** The shared calculations of D-30, one copy, and
    memory as a pure function of the trick history, a level and a seed.
 3. **The core player.** One card-counting player built only from the
@@ -99,15 +117,8 @@ Proposed with it, equally undecided:
 
 - Do not port v2's three main players. The toolkit keeps their calculations;
   the two reference players are the benchmark.
-- A personality or difficulty label the AI package does not recognise plays
-  as the default personality at strong (D-01 requires a rule).
 - The simulator applies every AI output through the engine and reports an
   illegal move as a fault; the server needs the same guard (D-32).
-- The AI package takes its randomness only from a seed it is given, so a game
-  replays identically.
-- Known limit: the simulator measures results and style, not whether
-  personalities feel different to a person. That waits for the interface
-  (step 7).
 
 The work:
 - can rely on these tools, present on the development machine as of
