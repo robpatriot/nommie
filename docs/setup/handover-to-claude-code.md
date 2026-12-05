@@ -8,19 +8,21 @@ stages below are finished.
 A new session reads this document, then:
 
 1. `docs/rewrite/decisions.md`: the authority on what to build. Read the
-   build order (D-51) and the decisions for the step in hand; for step 4
-   those are D-01, D-14, D-30 and D-32.
+   build order (D-51) and the decisions for the step in hand; for step 5
+   those are D-15 to D-17 and D-38.
 2. `docs/rewrite/open-items.md`: the one question not yet decided (O-30).
 3. `docs/rewrite/v2-reference/`: how the Rust version behaves. Background,
-   not instruction. Read a file when work reaches its area; step 4 needs
-   none of them, and step 8 needs `v2-behaviour-ai.md`.
+   not instruction. Read a file when work reaches its area; step 8
+   needs `v2-behaviour-ai.md`.
 4. `docs/game-rules.md` and `docs/testing.md`.
 
 ## Where things stand
 
-- **The application code is the skeleton and the engine:**
+- **The application code is the skeleton, the engine and a random AI player:**
   - `internal/engine`: the rules of play and of the table, from the lobby to
     the final scores;
+  - `internal/ai`: the AI player interface and one player that chooses at
+    random;
   - the Go module, `cmd/server` with the liveness endpoint, and a `justfile`;
   - `web/`, an empty front-end project with one placeholder page and its test;
   - `scripts/lint`, which covers both and checks the paths named in the
@@ -66,35 +68,28 @@ host role passing on, and the abandoned phase; and `ViewFor`, the only way a
 game leaves the package. Lint rules limit what the package may import and
 check that every switch over its sealed types is complete.
 `docs/game-rules.md` is the specification of play; D-22 to D-25 specify the
-table. The check that keeps other packages from implementing rules (D-12) is
-added when such packages exist.
+table. The check that keeps server packages from implementing rules (D-12)
+is not built: add it with the first server package (step 5). `internal/ai` is
+not covered by one.
 
-1. **The AI player interface and a random player** (step 4 of D-51).
+Step 4, the AI player interface and a random player (D-30), is finished.
+`internal/ai` holds the `Player` interface, with one method for each kind of
+decision; the random player; the personalities and difficulties a host may
+choose (one personality, `random`, and three difficulties that do not yet
+differ); the default player; and `TakeTurn`, which makes the move of the AI
+player whose turn it is. `TakeTurn` gives the player only its seat's view,
+derives a seed for each decision from the game's seed, and plays the first
+legal move in place of a faulty player's (D-32). The server and the simulator
+are to call it and not the players.
 
-### Step 4: agreed in outline, no detailed plan yet
-
-The AI work is split in two (D-30, D-51). Step 4 is now small; the players
-that play well, the simulator and O-30 are step 8, after the frontend.
-
-Agreed for step 4:
-
-1. `internal/ai` with the player interface, and one player that chooses at
-   random among the engine's legal actions. It takes its randomness only from
-   a seed it is given.
-2. The lists of personalities and difficulties the package offers, with one
-   personality for now, and the rule for a label it does not recognise (D-01).
-3. A test that plays whole games with four random players through that
-   interface.
-
-Not yet proposed or agreed: the shape of the interface, how the seed for a
-decision is derived, and what the difficulty list holds while the only player
-is random. Propose these before building.
+1. **Storage and transactions** (step 5 of D-51): schema, loader, the
+   one-move transaction. No plan has been proposed.
 
 ### Step 8: a proposed plan, not approved
 
-The plan below was proposed when all of the AI work was step 4. It is not
-approved. Discuss it when step 8 is reached, do not start work on it, and
-expect it to change.
+The plan below was proposed when all of the AI work was step 4, before
+`internal/ai` existed. It is not approved. Discuss it when step 8 is
+reached, do not start work on it, and expect it to change.
 
 O-30 is to be decided with the simulator's results in hand and after playing
 against the candidates, so the proposed order is the measuring tool, then one
@@ -186,6 +181,18 @@ Checked on 2026-12-03 with version 2.1.335. Check again before relying on them.
   copy" or a pinned format. After each run of the test engineer, plant faults
   in the code one at a time and confirm its tests catch them; this has found
   a gap once.
+
+- Tests do not check how an AI player chooses its moves, or that it plays as
+  its description says. They check what the game depends on: every move is
+  legal, a game replays identically, and a faulty player cannot stop a game.
+  How well or in what style a player plays is judged with the simulator and
+  by playing against it (D-31).
+
+- Whole-game tests outside the engine run under the race detector, which
+  makes them several times slower. In `internal/ai`, comparing every state of
+  a game, or trying every legal action at every turn, over a hundred generated
+  games took the package from 2 seconds to 16. Such checks run over a few
+  fixed seeds there; the cheap properties still use generated games.
 
 - The test engineer was tried once before use, on the engine's cards and deal
   with a wrong hand size planted. It reported the fault with the sentence of
