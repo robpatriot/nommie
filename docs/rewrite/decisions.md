@@ -5,7 +5,11 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
 - **This document is the authority on what to build.** Keep it true: a change that contradicts a decision updates the decision in the same change.
 - `open-items.md` lists what is still undecided.
 - `v2-reference/` describes the Rust version, `nommie-v2`, kept in a separate repository checked out beside this one. It is background, not instruction; where it differs from a decision, the decision wins.
-- Delete this document and `v2-reference/` once the rewrite has fully superseded v2.
+- This document and `v2-reference/` are temporary. Once the rewrite has fully superseded v2, sort this document's content, then delete both:
+  - a choice that is costly to reverse, and whose reason the code cannot show, goes to a permanent record of decisions with that reason and the alternatives rejected. Choose the record's form then;
+  - how the system behaves goes to the topic documents under `docs/`;
+  - the build order, status notes and comparisons with v2 are deleted.
+- Until then, do not move decisions out or renumber them: other documents and the code cite them by number.
 
 **Contents**
 
@@ -83,7 +87,7 @@ Games are often played in one sitting of 30–60 minutes, and sometimes paused a
 
 **Lobby clean-up:** a lobby is deleted when its last human leaves (D-24). Otherwise, do not remove idle lobby games automatically. The host or an admin deletes them by hand. Add automatic removal later only if it proves necessary.
 
-**Still open:** which three AI personalities, and how each is described to players (`open-items.md`). The memory settings behind the medium and weak levels are set by measurement (D-31).
+**Still open** (`open-items.md`): which three AI personalities, and how each is described to players (O-30); and the memory settings behind the medium and weak levels, which are set by measurement (D-31, O-33).
 
 ### D-02 — Private games: out of scope for now
 
@@ -423,7 +427,7 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
 
 **What v2 did:** errors were raised two ways, so the same code came back with different statuses depending on where it was raised. Data was tunnelled through strings: a version conflict was formatted into an English sentence and parsed back. Of 61 codes about 15 were never used and several overlapped. Streams used a second error type with no trace id, and malformed requests, unknown routes and rate-limit rejections bypassed the system altogether. In the browser, 54 translated error messages existed in all five locales but were used in one place; everywhere else the user saw the server's English text. The trace id sat behind a link in a toast that vanished after three seconds, and session expiry was handled in four separate places.
 
-**Prune when the codes are defined.** Four codes in this list no longer fit later decisions: `INVALID_ID_TOKEN` (the browser never holds a token, D-10), `SEAT_TAKEN` (players do not choose seats, D-23), `NOT_A_MEMBER` (any signed-in user may view any game, D-25) and `AI_PROFILE_NOT_FOUND` (AI configuration is a personality and a difficulty, D-01). Remove each, or keep it only if a real case for it remains.
+**Prune when the codes are defined.** Four codes in this list no longer fit later decisions: `INVALID_ID_TOKEN` (the browser never holds a token, D-10), `SEAT_TAKEN` (players do not choose seats, D-23), `NOT_A_MEMBER` (any signed-in user may view any game, D-25) and `AI_PROFILE_NOT_FOUND` (AI configuration is a personality and a difficulty, D-01). Remove each, or keep it only if a real case for it remains (O-34 in `open-items.md`).
 
 **Trade-offs:** adding an error means editing the protobuf file and five translation files; parameters need care so messages read naturally in every language; server logs remain in English.
 
@@ -635,7 +639,7 @@ Replace v2's "next waiting game" cache with a list the server pushes.
 - These are the same calculations v2's AI players use. Keep them, but keep one copy.
 - Define each personality as a named set of settings plus the few behaviours unique to it. Put no constants inline in logic.
 - Make memory degradation a pure function over the engine's trick history and a seed, with no database access. The server and the simulator use the same view builder (D-14).
-- Which personalities to build is still open (`open-items.md`).
+- Which personalities to build is still open (O-30 in `open-items.md`).
 
 **Built in two parts** (D-51)
 
@@ -651,7 +655,7 @@ Replace v2's "next waiting game" cache with a list the server pushes.
 **Difficulty must be felt**
 
 - Make card play in the shared toolkit depend on memory of the cards played: trumps remaining, higher cards still out, who has shown out of a suit. An AI that has forgotten these then makes real mistakes.
-- Set the memory levels behind medium and weak by measurement in the simulator, so the three levels produce clearly different results.
+- Set the memory levels behind medium and weak by measurement in the simulator, so the three levels produce clearly different results (O-33 in `open-items.md`).
 - Expect the strong level to play better than v2's AI players, because it counts cards.
 
 **Pace**
@@ -729,7 +733,7 @@ Duplicate attempts by two instances are harmless: the row lock and version check
 
 - Use TanStack Router for pages. It checks every route, parameter and link at compile time and is built for single-page apps.
 - Use TanStack Query for ordinary request-and-response data only (history, settings, admin). Never use it to hold live game state.
-- Confirm the current state of both libraries when frontend work starts.
+- Confirm the current state of both libraries when frontend work starts (O-36 in `open-items.md`).
 
 **Live state**
 
@@ -950,7 +954,7 @@ Keep everything in one repository.
 
 - **Task runner:** use `just` as a lightweight menu of short named commands such as `just dev` and `just generate`. A task with real logic is a script, and `just` only calls it. CI calls the same commands and scripts, so local and CI runs cannot drift apart.
 - **Tests:** `scripts/test` is the one entry point for running tests, used by people, agents and CI. `just test` only forwards to it. Revisit if this split works badly.
-- **Development processes:** `just dev` starts everything in the foreground under one process manager: Postgres, the backends (D-09), the frontend dev server and Caddy. Postgres runs in Docker; the backends and the frontend dev server run directly on the host. How Caddy runs in development is settled when the skeleton is built.
+- **Development processes:** `just dev` starts everything in the foreground under one process manager: Postgres, the backends (D-09), the frontend dev server and Caddy. Postgres runs in Docker; the backends and the frontend dev server run directly on the host. How Caddy runs in development is not decided (O-35 in `open-items.md`).
 - **Toolchain versions:** pin them in the repository. Go pins itself in `go.mod`; pin the code generators there too with Go's `tool` directive. Pin Node in `.nvmrc`, and `pnpm` in the `packageManager` field of `web/package.json`.
 - **`golangci-lint` is the exception to the `tool` directive.** Pin its version in `.golangci-lint-version` and install the released binary; `scripts/lint` refuses to run any other version, and CI reads the same file. Its maintainers do not support installing it as a Go tool: its several hundred dependencies would join the project's in `go.mod`.
 - **Environment:** load it automatically from a git-ignored `.env` file in development. Commit an example file. Use one env file per environment.
@@ -1097,7 +1101,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one.
 - **A migration removes a column or table only when the backend of the previous deploy had already stopped reading and writing it.** Adding is always safe; removing waits one deploy. All migrations still run before the backends, as in stage one.
   - Only backends matter to this rule. A page never sees the schema; it sees the API, and the backend answers from whatever schema it has.
   - At most two backend versions ever run together, and only for the length of a deploy. Pages are different: a tab can stay open for days.
-  - CI checks the rule (D-46): it compiles the main branch's queries against the changed schema with `sqlc` (D-16) and fails if any no longer compiles. With automatic deployment, the main branch is the previous deploy. No database runs and no earlier backend is built. Confirm when building it that `sqlc` can take its queries from one commit and its schema from another.
+  - CI checks the rule (D-46): it compiles the main branch's queries against the changed schema with `sqlc` (D-16) and fails if any no longer compiles. With automatic deployment, the main branch is the previous deploy. No database runs and no earlier backend is built. Confirm when building it that `sqlc` can take its queries from one commit and its schema from another (O-37 in `open-items.md`).
   - The check cannot see a column that keeps its name and changes its meaning. That rests on review.
   - Take a backup (D-48) immediately before a migration that removes anything. It guards against a mistaken removal. It is not a way to roll back: restoring it loses every game played since.
 - **A page is never newer than a backend that may answer it.** The frontend is published only once every backend is on the new version. A rollback goes the other way: the frontend first, then the backends.
