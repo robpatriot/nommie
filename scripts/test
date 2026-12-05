@@ -137,11 +137,15 @@ run() {
     backend/unit | backend/integration)
       # go test needs a package; default to all of them when none is named.
       local arg mod flags=() prop_flags=() pkgs=() targeted=$#
-      local tag_flags=() default_pkgs=(./...)
+      local tag_flags=() fresh_flags=() default_pkgs=(./...)
       if [ "$scope" = backend/integration ]; then
         # Integration tests are behind a build tag (docs/testing.md). Run the
         # packages that hold some, not every package a second time.
         tag_flags=(-tags integration)
+        # go test replays a saved pass when the code and environment are
+        # unchanged. It cannot see the database, so never let it. A -count
+        # among the runner's arguments comes later and so overrides this.
+        fresh_flags=(-count=1)
         mapfile -t default_pkgs < <(
           grep -rl --include='*_test.go' '^//go:build integration$' cmd internal |
             xargs -r -n1 dirname | sort -u | sed 's|^|./|'
@@ -178,7 +182,7 @@ run() {
         prev=$arg
       done
       [ ${#pkgs[@]} -gt 0 ] || pkgs=("${default_pkgs[@]}")
-      flags=("${tag_flags[@]}" "${flags[@]}")
+      flags=("${tag_flags[@]}" "${fresh_flags[@]}" "${flags[@]}")
       [ $verbose -eq 1 ] && flags+=(-v)
 
       # The race detector slows tests several times over. The engine starts

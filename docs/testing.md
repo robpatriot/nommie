@@ -10,7 +10,8 @@ scripts/test backend -- -count=1 -run TestName ./internal/engine
 scripts/test frontend -- src/App.test.tsx
 ```
 
-Go caches passing results; add `-count=1` to force a run or to time one.
+Go caches passing unit results; add `-count=1` to force a run or to time one.
+Integration tests always run.
 
 A run prints one line when it passes, and only the failing tests when it does
 not. Add `--verbose` to see every test and all the runner prints, as it
@@ -37,6 +38,8 @@ A scope with no runner yet exits 3; `scripts/test --help` gives the exit codes.
     connection need this.
 - These tests run in parallel, so one must never depend on what another
   wrote: `testdb.Tx` hides a test's writes and `testdb.New` keeps them apart.
+- No result is replayed from Go's test cache: a saved pass says nothing about
+  the database as it is now.
 - Every checkout on the machine shares the one Postgres, so a run holds a
   lock while it works and a second run waits for it.
 - The run covers the packages that hold integration tests, and their unit
