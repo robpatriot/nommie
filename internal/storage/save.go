@@ -203,9 +203,7 @@ func (w *writer) writeGame(ctx context.Context, version int64) error {
 	update := db.UpdateGameParams{ID: int64(w.id), Version: version, Phase: phase}
 	if lobby, ok := w.after.(engine.Lobby); ok {
 		update.HostID = playerColumn(lobby.Host)
-		update.Joins = pgtype.Int4{Int32: int32(lobby.Joins), Valid: true}
 	} else if game, ok := started(w.after); ok {
-		// A started game seats nobody new, so its count of joins stays.
 		update.HostID = playerColumn(game.Host)
 	}
 	wasLobby := w.before.Phase() == engine.PhaseLobby

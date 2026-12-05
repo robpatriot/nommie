@@ -87,7 +87,7 @@ func loadState(ctx context.Context, q *db.Queries, row db.GetGameRow) (engine.St
 		if rounds.stored > 0 {
 			return nil, fmt.Errorf("the game is in its lobby but has %d rounds", rounds.stored)
 		}
-		return engine.Lobby{Seed: seed, Host: host, Seats: seats, Ready: ready, Joins: int(row.Joins)}, nil
+		return engine.Lobby{Seed: seed, Host: host, Seats: seats, Ready: ready}, nil
 	}
 
 	for seat, occupant := range seats {

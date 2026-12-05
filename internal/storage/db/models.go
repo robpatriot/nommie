@@ -159,7 +159,6 @@ type Game struct {
 	Seed      []byte
 	HostID    pgtype.Int8
 	Phase     GamePhase
-	Joins     int32
 	Version   int64
 	CreatedAt pgtype.Timestamptz
 	StartedAt pgtype.Timestamptz

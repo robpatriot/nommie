@@ -30,8 +30,6 @@ CREATE TABLE games (
     -- Null when nobody holds the host's powers.
     host_id    bigint      REFERENCES users,
     phase      game_phase  NOT NULL,
-    -- How many humans have sat down so far. It numbers the next to join.
-    joins      integer     NOT NULL CHECK (joins >= 0),
     -- Goes up by one with every committed change to the game (D-17).
     version    bigint      NOT NULL DEFAULT 1 CHECK (version >= 1),
     created_at timestamptz NOT NULL DEFAULT now(),
