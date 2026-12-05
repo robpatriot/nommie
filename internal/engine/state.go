@@ -189,12 +189,12 @@ func (f Finished) Winners() []Seat {
 	return winners
 }
 
-// Start returns the state at the start of round 1 of a game with the given
-// seating and no host: the first dealer chosen and the first hands dealt,
-// both from the seed. It is how a game with no lobby begins, such as one
-// played wholly by AI players; a lobby begins its game with the StartGame
+// StartWithoutLobby returns the state at the start of round 1 of a game with
+// the given seating and no host: the first dealer chosen and the first hands
+// dealt, both from the seed. It is how a game with no lobby begins, such as
+// one played wholly by AI players; a lobby begins its game with the StartGame
 // action. Every seat must be occupied.
-func Start(seed Seed, seats [Seats]Occupant) (Bidding, error) {
+func StartWithoutLobby(seed Seed, seats [Seats]Occupant) (Bidding, error) {
 	for seat, occupant := range seats {
 		if occupant == nil {
 			return Bidding{}, fmt.Errorf("starting game: seat %d is free", seat)

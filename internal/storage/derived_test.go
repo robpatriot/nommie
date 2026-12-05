@@ -105,7 +105,7 @@ func checkDerived(t tb, tx pgx.Tx, id storage.GameID) {
 	plays := collect[playRow](t, tx, "SELECT round, trick, position, seat, card FROM plays WHERE game_id = $1 ORDER BY round, trick, position", id)
 	scores := collect[scoreRow](t, tx, "SELECT round, seat, tricks_won, score FROM round_scores WHERE game_id = $1 ORDER BY round, seat", id)
 
-	start, err := engine.Start(seed, seats)
+	start, err := engine.StartWithoutLobby(seed, seats)
 	if err != nil {
 		t.Fatalf("starting the replay: %v", err)
 	}

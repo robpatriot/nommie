@@ -46,7 +46,7 @@ func TestFaultyPlayerNeverStopsTheGame(t *testing.T) {
 			for i := range seats {
 				seats[i] = Default()
 			}
-			start, err := engine.Start(engine.Seed{1}, seats)
+			start, err := engine.StartWithoutLobby(engine.Seed{1}, seats)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -82,7 +82,7 @@ func TestDecisionSeedsDiffer(t *testing.T) {
 	for i := range seats {
 		seats[i] = Default()
 	}
-	start, err := engine.Start(engine.Seed{2}, seats)
+	start, err := engine.StartWithoutLobby(engine.Seed{2}, seats)
 	if err != nil {
 		t.Fatal(err)
 	}

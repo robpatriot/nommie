@@ -632,12 +632,12 @@ func deepCopy(state State) State {
 
 func TestAGamePlaysThroughAllRounds(t *testing.T) {
 	seed := pinnedSeed()
-	start, err := Start(seed, aiTable())
+	start, err := StartWithoutLobby(seed, aiTable())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if start.Number != 1 || start.Dealer != FirstDealer(seed) || len(start.Completed) != 0 {
-		t.Fatalf("Start gave round %d, dealer %d, %d completed rounds", start.Number, start.Dealer, len(start.Completed))
+		t.Fatalf("StartWithoutLobby gave round %d, dealer %d, %d completed rounds", start.Number, start.Dealer, len(start.Completed))
 	}
 
 	finished, events := playOut(t, start)
