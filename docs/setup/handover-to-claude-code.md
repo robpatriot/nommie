@@ -315,12 +315,14 @@ Checked on 2026-12-03 with version 2.1.335. Check again before relying on them.
 
 - CI's time is compiling, not testing: with a warm build cache both test
   tiers take about ten seconds together. The Go cache in CI is saved once for
-  each `go.sum`, under a key that does not name the job, so only the `checks`
-  job caches; the `vulnerabilities` job has caching off. If a step of
-  `checks` downloads modules or takes half a minute again, look at which job
-  saved the cache (`gh cache list`) before looking at the tests. After a
-  change to what is cached, delete the old caches, or the old one is restored
-  until `go.sum` next changes.
+  each Go version and `go.sum`, under a key that does not name the job, so
+  only the `checks` job caches; the `vulnerabilities` job has caching off. If
+  a step of `checks` downloads modules or takes half a minute again, look at
+  which job saved the cache (`gh cache list`) before looking at the tests.
+  After a change to what is cached, delete the old cache on `main`, or it is
+  restored until the key next changes. Caches belong to a branch: one saved
+  by a pull request serves that pull request alone, and the one every branch
+  restores is saved by the next push to `main`.
 
 - The order in which a game's humans sat down is held only as the `Joined`
   number on each seat. No count of joins is stored: the next human to sit
