@@ -1,8 +1,8 @@
 # Nommie rewrite — open items
 
-**Status:** the list of everything not yet decided. Three items remain; each is waiting for a later point in the build. Last updated 2026-12-05.
+**Status:** the list of everything not yet decided. Eight items remain; each is waiting for a later point in the build. O-30 to O-32 are questions with options to weigh. O-33 to O-37 are smaller points that a decision left to be settled or confirmed during the build. Last updated 2026-12-05.
 
-When an item is decided, record the outcome in `decisions.md` and delete the item here. When the list is empty, delete this file; `decisions.md` is then the complete record.
+When an item is decided, record the outcome in `decisions.md`, remove the decision's pointer to the item, and delete the item here. A decision that leaves a point unsettled adds an item here and cites it. When the list is empty, delete this file; `decisions.md` is then the complete record.
 
 **Sources** are cited as: `D-nn` = `decisions.md`. Background on v2's AI players is in `v2-reference/v2-behaviour-ai.md`.
 
@@ -42,3 +42,28 @@ When an item is decided, record the outcome in `decisions.md` and delete the ite
 3. How Caddy learns which instances may receive calls.
 4. Whether to accept that replacing Caddy or Postgres interrupts every connection. A frontend change no longer replaces Caddy (D-47); a new Caddy image or a Postgres upgrade still does.
 **When:** at step 11 of the build order (D-51), with stage two working in production.
+
+### O-33 — The memory behind medium and weak difficulty [Product]
+**Question:** What memory settings define the medium and weak levels?
+**Background:** Strong has perfect memory of the cards played; medium and weak degrade it (D-01). The settings are found by measurement in the simulator, so that the three levels produce clearly different results (D-31).
+**When:** at step 8 of the build order (D-51), once a card-counting player and the simulator exist.
+
+### O-34 — Which of four doubtful error codes survive [API]
+**Question:** Are `INVALID_ID_TOKEN`, `SEAT_TAKEN`, `NOT_A_MEMBER` and `AI_PROFILE_NOT_FOUND` removed from the starting inventory?
+**Background:** Later decisions took away the case for each (D-20 gives the reasons). Remove a code unless a real case for it remains.
+**When:** at step 6 of the build order (D-51), when the codes are defined in protobuf.
+
+### O-35 — How Caddy runs in development [Process]
+**Question:** Does Caddy run in Docker or on the host in development, and how does it reach the backends?
+**Background:** In development Postgres runs in Docker, and the backends and the frontend dev server run on the host (D-44). The spike ran Caddy and the backend together in Docker, which does not answer how Caddy reaches backends on the host. Until this is decided the Vite dev server proxies `/api` to Go (D-10).
+**When:** at step 6 of the build order (D-51), with `just dev`.
+
+### O-36 — Whether TanStack Router and Query are still the right choice [Frontend]
+**Question:** Do the two libraries chosen in D-34 still fit when frontend work starts?
+**Background:** D-34 chose them some time before the frontend is built and asks for their current state to be confirmed first. If either no longer fits, D-34 changes.
+**When:** at the start of step 7 of the build order (D-51).
+
+### O-37 — Whether `sqlc` can check the removal rule [Operations]
+**Question:** Can `sqlc` compile the queries from one commit against the schema from another?
+**Background:** The CI check that a migration removes nothing the main branch's queries still use is designed on that assumption (D-47). If `sqlc` cannot do it, the check needs another means.
+**When:** at step 11 of the build order (D-51), when the check is built.

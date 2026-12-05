@@ -10,8 +10,10 @@ A new session reads this document, then:
 1. `docs/rewrite/decisions.md`: the authority on what to build. Read the
    build order (D-51) and the decisions for the step in hand; for step 5
    those are D-15 to D-17 and D-38.
-2. `docs/rewrite/open-items.md`: the three questions not yet decided (O-30
-   to O-32), each waiting for a later step.
+2. `docs/rewrite/open-items.md`: the eight items not yet decided, each
+   waiting for a later step. O-30 to O-32 are questions with options to
+   weigh; O-33 to O-37 are smaller points to settle or confirm while
+   building. On reaching a step, look there for its items.
 3. `docs/rewrite/v2-reference/`: how the Rust version behaves. Background,
    not instruction. Read a file when work reaches its area; step 8
    needs `v2-behaviour-ai.md`.
@@ -33,8 +35,10 @@ A new session reads this document, then:
   - `.github/dependabot.yml`, the weekly dependency update pull requests.
 - **`main` is protected** by a ruleset on GitHub; D-46 records its settings.
 - **The rewrite decisions are complete:** D-01 to D-51 in
-  `docs/rewrite/decisions.md`, with three items open in
-  `docs/rewrite/open-items.md`. The files in `docs/rewrite/v2-reference/` are
+  `docs/rewrite/decisions.md`, with eight items open in
+  `docs/rewrite/open-items.md`. `decisions.md` stays as it is, edited in
+  place, until the rewrite has superseded v2; its opening says how its
+  content is sorted before it is deleted. The files in `docs/rewrite/v2-reference/` are
   background; read each one when work reaches its area, not up front.
 - **Stage 1 of the setup is built and tested in a live session:**
   - `CLAUDE.md` and the rules in `.claude/rules/`;
