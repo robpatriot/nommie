@@ -15,8 +15,12 @@ import (
 // events it returned with it. game is the game as loaded, before the change.
 // It returns the game after the change, one version on.
 //
-// Each event says what to write, and every value written comes from the
-// engine, in the event or in its states; nothing is worked out here.
+// The events say what to write. For the rows of play (rounds, bids, tricks,
+// plays and scores) an event says what happened, such as who bid what or
+// which card was played, and the states say where it belongs when the event
+// does not: which round, which trick and which position. The game's own row
+// and its seats are written whole from the new state, whichever events call
+// for it. Nothing is worked out here.
 func Save(ctx context.Context, tx pgx.Tx, game Game, after engine.State, events []engine.Event) (Game, error) {
 	w := writer{q: db.New(tx), id: game.ID, before: game.State, after: after}
 	for _, event := range events {
@@ -60,14 +64,13 @@ func (w *writer) write(ctx context.Context, event engine.Event) error {
 		w.seatsChanged = true
 
 	case engine.RoundStarted:
-		bidding, ok := w.after.(engine.Bidding)
-		if !ok {
-			return fmt.Errorf("a round started into phase %d, not bidding", w.after.Phase())
+		if bidding, ok := w.after.(engine.Bidding); !ok || bidding.Number != e.Number {
+			return fmt.Errorf("round %d started, but the game is not bidding in it", e.Number)
 		}
 		return w.q.InsertRound(ctx, db.InsertRoundParams{
 			GameID: int64(w.id),
-			Number: int16(bidding.Number),
-			Dealer: int16(bidding.Dealer),
+			Number: int16(e.Number),
+			Dealer: int16(e.Dealer),
 		})
 
 	case engine.BidMade:
@@ -109,7 +112,7 @@ func (w *writer) write(ctx context.Context, event engine.Event) error {
 			GameID: int64(w.id),
 			Round:  int16(playing.Number),
 			Number: int16(len(playing.Tricks) + 1),
-			Leader: int16(playing.Leader),
+			Leader: int16(e.Leader),
 		})
 
 	case engine.TrickWon:

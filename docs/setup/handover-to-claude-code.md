@@ -110,9 +110,9 @@ comes in three pull requests.
    tables of D-15. `Save` stores one change: it takes the game as loaded
    and the state and events the engine returned, and moves the version on
    by one. `Load` and `LoadForUpdate` read a game back, the second locking
-   it. All take a transaction and begin none. `Save` makes one write for
-   each event and infers nothing from the order of play: the engine says
-   when a round or a trick begins, with `RoundStarted` and `TrickStarted`.
+   it. All take a transaction and begin none. `Save` writes what each event
+   reports and infers nothing from the order of play: the engine says when a
+   round or a trick begins, with `RoundStarted` and `TrickStarted`.
    A game begun with `StartWithoutLobby` returns its `RoundStarted` too.
 3. **The transactions.** Next. `internal/gameservice`: create a game, change the
    table, make a move, make one AI move, view a game. Each opens the

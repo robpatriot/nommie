@@ -32,8 +32,10 @@ func (Bid) isAction()         {}
 func (ChooseTrump) isAction() {}
 func (PlayCard) isAction()    {}
 
-// Event is something that just happened, for presentation only. The state is
-// always the truth: nothing may depend on having seen an event.
+// Event is something that just happened. Events have two readers. Storage
+// writes a change from the events returned with it. A client only presents
+// them: the state is always the truth, and no client may depend on having
+// seen an event (D-18).
 //
 //sumtype:decl
 type Event interface {
