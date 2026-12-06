@@ -15,8 +15,12 @@ import (
 // events it returned with it. game is the game as loaded, before the change.
 // It returns the game after the change, one version on.
 //
-// Each event says what to write, and every value written is read from the
-// engine's states; nothing is worked out here.
+// The events say what to write. For the rows of play (rounds, bids, tricks,
+// plays and scores) an event says what happened, such as who bid what or
+// which card was played, and the states say where it belongs when the event
+// does not: which round, which trick and which position. The game's own row
+// and its seats are written whole from the new state, whichever events call
+// for it. Nothing is worked out here.
 func Save(ctx context.Context, tx pgx.Tx, game Game, after engine.State, events []engine.Event) (Game, error) {
 	w := writer{q: db.New(tx), id: game.ID, before: game.State, after: after}
 	for _, event := range events {
@@ -58,11 +62,16 @@ func (w *writer) write(ctx context.Context, event engine.Event) error {
 	case engine.GameStarted:
 		// Starting clears the ready flags.
 		w.seatsChanged = true
-		first, ok := w.after.(engine.Bidding)
-		if !ok {
-			return fmt.Errorf("the game started into phase %d, not bidding", w.after.Phase())
+
+	case engine.RoundStarted:
+		if bidding, ok := w.after.(engine.Bidding); !ok || bidding.Number != e.Number {
+			return fmt.Errorf("round %d started, but the game is not bidding in it", e.Number)
 		}
-		return w.insertRound(ctx, first.Round)
+		return w.q.InsertRound(ctx, db.InsertRoundParams{
+			GameID: int64(w.id),
+			Number: int16(e.Number),
+			Dealer: int16(e.Dealer),
+		})
 
 	case engine.BidMade:
 		bidding, ok := w.before.(engine.Bidding)
@@ -94,6 +103,18 @@ func (w *writer) write(ctx context.Context, event engine.Event) error {
 			Card:     e.Card.String(),
 		})
 
+	case engine.TrickStarted:
+		playing, ok := w.after.(engine.Playing)
+		if !ok {
+			return fmt.Errorf("a trick started into phase %d, not playing", w.after.Phase())
+		}
+		return w.q.InsertTrick(ctx, db.InsertTrickParams{
+			GameID: int64(w.id),
+			Round:  int16(playing.Number),
+			Number: int16(len(playing.Tricks) + 1),
+			Leader: int16(e.Leader),
+		})
+
 	case engine.TrickWon:
 		return w.writeTrickWon(ctx, e)
 
@@ -110,32 +131,15 @@ func (w *writer) write(ctx context.Context, event engine.Event) error {
 				return err
 			}
 		}
-		// The next round has begun unless that was the last.
-		if next, ok := w.after.(engine.Bidding); ok {
-			return w.insertRound(ctx, next.Round)
-		}
 	}
 	return nil
 }
 
-func (w *writer) insertRound(ctx context.Context, round engine.Round) error {
-	return w.q.InsertRound(ctx, db.InsertRoundParams{
-		GameID: int64(w.id),
-		Number: int16(round.Number),
-		Dealer: int16(round.Dealer),
-	})
-}
-
-// writeTrump stores the round's trump and opens its first trick, whose leader
-// the engine has now named.
+// writeTrump stores the round's trump.
 func (w *writer) writeTrump(ctx context.Context, e engine.TrumpChosen) error {
 	selection, ok := w.before.(engine.TrumpSelection)
 	if !ok {
 		return fmt.Errorf("trump was chosen in phase %d", w.before.Phase())
-	}
-	playing, ok := w.after.(engine.Playing)
-	if !ok {
-		return fmt.Errorf("choosing trump led to phase %d, not playing", w.after.Phase())
 	}
 	trump, err := trumpColumn(e.Trump)
 	if err != nil {
@@ -152,11 +156,10 @@ func (w *writer) writeTrump(ctx context.Context, e engine.TrumpChosen) error {
 	if n != 1 {
 		return fmt.Errorf("round %d is not stored as awaiting its trump", selection.Number)
 	}
-	return w.insertTrick(ctx, playing)
+	return nil
 }
 
-// writeTrickWon stores the winner of the trick just completed and, if the
-// round goes on, opens the next trick.
+// writeTrickWon stores the winner of the trick just completed.
 func (w *writer) writeTrickWon(ctx context.Context, e engine.TrickWon) error {
 	playing, ok := w.before.(engine.Playing)
 	if !ok {
@@ -175,21 +178,7 @@ func (w *writer) writeTrickWon(ctx context.Context, e engine.TrickWon) error {
 	if n != 1 {
 		return fmt.Errorf("trick %d of round %d is not stored as in play", number, playing.Number)
 	}
-	if next, ok := w.after.(engine.Playing); ok {
-		return w.insertTrick(ctx, next)
-	}
 	return nil
-}
-
-// insertTrick opens the trick now being played, with the leader the engine
-// has named.
-func (w *writer) insertTrick(ctx context.Context, playing engine.Playing) error {
-	return w.q.InsertTrick(ctx, db.InsertTrickParams{
-		GameID: int64(w.id),
-		Round:  int16(playing.Number),
-		Number: int16(len(playing.Tricks) + 1),
-		Leader: int16(playing.Leader),
-	})
 }
 
 // writeGame writes the game's own row and moves it on one version. The update

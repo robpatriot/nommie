@@ -152,6 +152,7 @@ func TestARoundPlayedByHand(t *testing.T) {
 			Winner: 3,
 		}},
 		RoundScored{Number: 11, Result: want},
+		RoundStarted{Number: 12, Dealer: 0},
 	}
 	if !reflect.DeepEqual(events, wantEvents) {
 		t.Errorf("events of the last card:\n got %#v\nwant %#v", events, wantEvents)
@@ -632,7 +633,7 @@ func deepCopy(state State) State {
 
 func TestAGamePlaysThroughAllRounds(t *testing.T) {
 	seed := pinnedSeed()
-	start, err := StartWithoutLobby(seed, aiTable())
+	start, _, err := StartWithoutLobby(seed, aiTable())
 	if err != nil {
 		t.Fatal(err)
 	}

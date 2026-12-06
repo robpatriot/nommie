@@ -35,7 +35,7 @@ type reporter interface {
 
 func start(tb reporter, seed engine.Seed, seats [engine.Seats]engine.Occupant) engine.State {
 	tb.Helper()
-	s, err := engine.StartWithoutLobby(seed, seats)
+	s, _, err := engine.StartWithoutLobby(seed, seats)
 	if err != nil {
 		tb.Fatalf("StartWithoutLobby: %v", err)
 	}

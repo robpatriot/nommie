@@ -1,6 +1,6 @@
 # Handover: state of the Claude Code setup
 
-Last updated 2026-12-05. This folder is temporary: delete it once the setup
+Last updated 2026-12-06. This folder is temporary: delete it once the setup
 stages below are finished.
 
 ## Read first
@@ -110,7 +110,10 @@ comes in three pull requests.
    tables of D-15. `Save` stores one change: it takes the game as loaded
    and the state and events the engine returned, and moves the version on
    by one. `Load` and `LoadForUpdate` read a game back, the second locking
-   it. All take a transaction and begin none.
+   it. All take a transaction and begin none. `Save` writes what each event
+   reports and infers nothing from the order of play: the engine says when a
+   round or a trick begins, with `RoundStarted` and `TrickStarted`.
+   A game begun with `StartWithoutLobby` returns its `RoundStarted` too.
 3. **The transactions.** Next. `internal/gameservice`: create a game, change the
    table, make a move, make one AI move, view a game. Each opens the
    transaction and follows D-17.

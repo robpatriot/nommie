@@ -403,8 +403,9 @@ Check the first two with a lint rule. Reject any request that contains an unspec
 
 **Events alongside state**
 
-- Each update on the game stream carries the new state and the list of things that just happened: a bid made, a card played, a trick won and by whom, a round scored, the game finished. The engine produces this list (D-12).
-- **The state is always the truth; events are for presentation only.** A reconnecting client receives the current state and no old events. No client logic may depend on having seen an event.
+- Each update on the game stream carries the new state and the list of things that just happened: a bid made, a trump chosen, a trick started and who leads it, a card played, a trick won and by whom, a round scored, a round started and who deals it, the game finished. The engine produces this list (D-12).
+- **The state is always the truth; to a client, events are for presentation only.** A reconnecting client receives the current state and no old events. No client logic may depend on having seen an event.
+- The storage writer is the events' one other reader: it writes a change from the events returned with it (D-15).
 
 **Health checks**
 

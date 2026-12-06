@@ -465,11 +465,11 @@ func (lobby Lobby) applyTable(player PlayerID, action TableAction) (State, []Eve
 			return nil, nil, CannotStartError{Block: block}
 		}
 		game := Game{Seed: lobby.Seed, Seats: lobby.Seats, Host: lobby.Host}
-		bidding, err := startRound(game, 1, FirstDealer(lobby.Seed))
+		bidding, started, err := startRound(game, 1, FirstDealer(lobby.Seed))
 		if err != nil {
 			return nil, nil, fmt.Errorf("applying table action: %w", err)
 		}
-		return bidding, []Event{GameStarted{}}, nil
+		return bidding, []Event{GameStarted{}, started}, nil
 	}
 	return nil, nil, fmt.Errorf("applying table action: unhandled action %T", action)
 }

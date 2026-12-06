@@ -193,25 +193,33 @@ func (f Finished) Winners() []Seat {
 // the given seating and no host: the first dealer chosen and the first hands
 // dealt, both from the seed. It is how a game with no lobby begins, such as
 // one played wholly by AI players; a lobby begins its game with the StartGame
-// action. Every seat must be occupied.
-func StartWithoutLobby(seed Seed, seats [Seats]Occupant) (Bidding, error) {
+// action. Every seat must be occupied. The events are those of the start:
+// round 1 began. There is no GameStarted, which is a host starting a lobby's
+// game.
+func StartWithoutLobby(seed Seed, seats [Seats]Occupant) (Bidding, []Event, error) {
 	for seat, occupant := range seats {
 		if occupant == nil {
-			return Bidding{}, fmt.Errorf("starting game: seat %d is free", seat)
+			return Bidding{}, nil, fmt.Errorf("starting game: seat %d is free", seat)
 		}
 	}
-	return startRound(Game{Seed: seed, Seats: seats}, 1, FirstDealer(seed))
+	bidding, started, err := startRound(Game{Seed: seed, Seats: seats}, 1, FirstDealer(seed))
+	if err != nil {
+		return Bidding{}, nil, err
+	}
+	return bidding, []Event{started}, nil
 }
 
-func startRound(game Game, number int, dealer Seat) (Bidding, error) {
+// startRound deals the round and returns its opening state with the event
+// that announces it. It is the only place a round begins.
+func startRound(game Game, number int, dealer Seat) (Bidding, RoundStarted, error) {
 	hands, err := Deal(game.Seed, number)
 	if err != nil {
-		return Bidding{}, fmt.Errorf("starting round %d: %w", number, err)
+		return Bidding{}, RoundStarted{}, fmt.Errorf("starting round %d: %w", number, err)
 	}
 	return Bidding{
 		Game:  game,
 		Round: Round{Number: number, Dealer: dealer, Hands: hands},
-	}, nil
+	}, RoundStarted{Number: number, Dealer: dealer}, nil
 }
 
 // ToAct returns the seat whose move it is, or false when no card-game move
