@@ -346,6 +346,10 @@ Checked on 2026-12-03 with version 2.1.335. Check again before relying on them.
   `-count=1`. Before that, `internal/testdb` showed `(cached)` against a
   database rebuilt a moment earlier; `internal/storage` ran only because a
   property-test flag happens to turn the cache off.
+- A file behind the `integration` build tag is invisible to the editor's Go
+  language server unless it is given the tag: it reports that no package
+  exists for the file. `.vscode/settings.json` sets the tag for VS Code, as
+  `.golangci.yml` does for the linter.
 - `scripts/test --integration` with no area exits 3: the front end has no
   integration tier. Name the area, as CI does: `scripts/test backend
   --integration`.
