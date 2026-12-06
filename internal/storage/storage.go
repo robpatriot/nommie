@@ -1,13 +1,13 @@
 // Package storage keeps games in the database. It holds the one loader, which
 // turns rows into the engine's state, and the writer, which turns what the
-// engine did into rows (D-15).
+// engine did into rows.
 //
 // Neither works out a rule. The writer copies what the engine stated and the
 // loader copies it back; rows that do not fit together are an error, never
 // something to guess from.
 //
 // Every function takes the transaction it works in and begins none: the
-// caller decides what happens together (D-16).
+// caller decides what happens together.
 package storage
 
 import (
@@ -28,7 +28,7 @@ type GameID int64
 type Game struct {
 	ID   GameID
 	Name string
-	// Version goes up by one with every saved change, from 1 (D-17).
+	// Version goes up by one with every saved change, from 1.
 	Version int64
 	State   engine.State
 }

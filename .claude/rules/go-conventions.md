@@ -3,24 +3,12 @@ paths: "**/*.go"
 ---
 # Go conventions
 
-## Decided elsewhere
-
-`docs/rewrite/decisions.md` is the authority for these. Read the decision
-before working in its area.
-
-- Stack and libraries: D-04. Adding a dependency: D-45.
-- The engine is pure, and no other package implements a game rule: D-12.
-- One struct per phase, named types for seat and player id: D-13.
-- Views and hidden information: D-14.
-- SQL, the loader and who opens transactions: D-15 to D-17.
-- The one error type, its codes and the single interceptor: D-20.
-
 ## Errors
 
 - Wrap an error passed up the stack with what was being done:
   `fmt.Errorf("loading game %d: %w", id, err)`. Use `%w`, lower case, no
   trailing punctuation and no "failed to".
-- Create the D-20 error type only where the meaning is known. Wrap everything
+- Create the API error type only where the meaning is known. Wrap everything
   else; the interceptor classifies it as internal.
 
 ## Interfaces
@@ -29,7 +17,7 @@ before working in its area.
   package calls.
 - Add an interface only when a second implementation or a test fake needs it.
 - Constructors return the concrete type.
-- The sealed interfaces in the engine (D-13) are the exception: they stand in
+- The sealed interfaces in the engine are the exception: they stand in
   for sum types and live with their implementations.
 
 ## Context
@@ -65,7 +53,7 @@ before working in its area.
 - No `init()` that does work. Importing a package has no side effects.
 - A type receives its dependencies through its constructor, the logger
   included. `main` builds everything. No dependency-injection framework.
-- Only the configuration loader reads the environment (D-44).
+- Only the configuration loader reads the environment.
 
 ## Packages
 

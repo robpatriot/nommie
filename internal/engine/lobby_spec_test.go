@@ -11,8 +11,8 @@ import (
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
-// Tests of the lobby against decisions D-14, D-22, D-23 and D-24. Every
-// expected value comes from the decisions, not from the code.
+// Tests of the lobby against the rules of the table. Every expected value
+// comes from those rules, not from the code.
 
 // lsT is what both *testing.T and *rapid.T offer to the helpers.
 type lsT interface {
@@ -95,7 +95,7 @@ func lsView(t lsT, l engine.Lobby, viewer engine.Viewer) engine.LobbyView {
 	return v
 }
 
-// A lobby's creator is its host and sits in seat 0, not ready (D-24).
+// A lobby's creator is its host and sits in seat 0, not ready.
 func TestLobbySpecCreatorIsHostInSeatZero(t *testing.T) {
 	t.Parallel()
 	l := lsNew(t, 7)
@@ -124,7 +124,7 @@ func TestLobbySpecCreatorIsHostInSeatZero(t *testing.T) {
 	}
 }
 
-// A joining player takes the lowest free seat (D-23), including a seat freed
+// A joining player takes the lowest free seat, including a seat freed
 // by someone who left.
 func TestLobbySpecJoinTakesLowestFreeSeat(t *testing.T) {
 	t.Parallel()
@@ -144,7 +144,7 @@ func TestLobbySpecJoinTakesLowestFreeSeat(t *testing.T) {
 	}
 }
 
-// Join is refused for a seated player and for a full table (D-23).
+// Join is refused for a seated player and for a full table.
 func TestLobbySpecJoinRefusals(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2)
@@ -184,7 +184,7 @@ func TestLobbySpecAddAIUsesLowestFreeSeat(t *testing.T) {
 }
 
 // Taking an AI's seat is allowed only when no seat is free, and takes the
-// lowest-seated AI's seat (D-23).
+// lowest-seated AI's seat.
 func TestLobbySpecTakeAISeat(t *testing.T) {
 	t.Parallel()
 	l := lsNew(t, 1)
@@ -252,7 +252,7 @@ func TestLobbySpecLeave(t *testing.T) {
 }
 
 // Only the host may add, remove or change an AI, remove a player or start the
-// game (D-24).
+// game.
 func TestLobbySpecOnlyHostMayManageTable(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2)
@@ -272,7 +272,7 @@ func TestLobbySpecOnlyHostMayManageTable(t *testing.T) {
 	}
 }
 
-// The host cannot remove themself; they leave instead (D-24). Removing
+// The host cannot remove themself; they leave instead. Removing
 // someone with no seat is refused.
 func TestLobbySpecHostCannotRemoveSelf(t *testing.T) {
 	t.Parallel()
@@ -326,7 +326,7 @@ func TestLobbySpecAILabelsAreOpaque(t *testing.T) {
 }
 
 // Setting your own ready flag changes only that flag, and setting it to its
-// current value changes nothing (D-22: it is not a table change).
+// current value changes nothing: it is not a table change.
 func TestLobbySpecSetReadyKeepsOtherFlags(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2, 3)
@@ -350,7 +350,7 @@ func TestLobbySpecSetReadyKeepsOtherFlags(t *testing.T) {
 }
 
 // Every change to the table clears the other flags; the player who made the
-// change keeps their own (D-22).
+// change keeps their own.
 func TestLobbySpecTableChangeClearsOtherReadyFlags(t *testing.T) {
 	t.Parallel()
 	allReady := func(l engine.Lobby) engine.Lobby {
@@ -407,7 +407,7 @@ func TestLobbySpecChangeAIToSameLabelsIsNoChange(t *testing.T) {
 	}
 }
 
-// D-22, why 1: a host adding an AI to the fourth seat does not start the
+// A host adding an AI to the fourth seat does not start the
 // game, and the others must be ready again for the new line-up.
 func TestLobbySpecAddingFourthSeatDoesNotStart(t *testing.T) {
 	t.Parallel()
@@ -428,7 +428,7 @@ func TestLobbySpecAddingFourthSeatDoesNotStart(t *testing.T) {
 	}
 }
 
-// D-22, why 2: a game cannot begin with a line-up a ready player has not
+// A game cannot begin with a line-up a ready player has not
 // seen. The block names that player.
 func TestLobbySpecCannotStartOnLineUpNotSeen(t *testing.T) {
 	t.Parallel()
@@ -453,7 +453,7 @@ func TestLobbySpecCannotStartOnLineUpNotSeen(t *testing.T) {
 }
 
 // Start needs four occupied seats, and the host marks ready like any human:
-// pressing Start does not stand in for it (D-22).
+// pressing Start does not stand in for it.
 func TestLobbySpecStartNeedsFullTableAndHostReady(t *testing.T) {
 	t.Parallel()
 	l := lsNew(t, 1)
@@ -477,7 +477,7 @@ func TestLobbySpecStartNeedsFullTableAndHostReady(t *testing.T) {
 }
 
 // AI players count as ready, and the lobby's seating and host go into the
-// game (D-22, D-14).
+// game.
 func TestLobbySpecStartWithAIsOnlyHostReady(t *testing.T) {
 	t.Parallel()
 	l := lsNew(t, 1)
@@ -529,7 +529,7 @@ func TestLobbySpecTableActionsRefusedAfterStart(t *testing.T) {
 	}
 }
 
-// When the host leaves, the role passes to the human seated longest (D-24),
+// When the host leaves, the role passes to the human seated longest,
 // which is not the human in the lowest seat nor the last to leave.
 func TestLobbySpecHostPassesToHumanSeatedLongest(t *testing.T) {
 	t.Parallel()
@@ -600,7 +600,7 @@ func TestLobbySpecHostStaysWhenOthersGo(t *testing.T) {
 	}
 }
 
-// A removed player may join again if a seat is available (D-24).
+// A removed player may join again if a seat is available.
 func TestLobbySpecRemovedPlayerMayJoinAgain(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2)
@@ -617,7 +617,7 @@ func TestLobbySpecRemovedPlayerMayJoinAgain(t *testing.T) {
 	}
 }
 
-// A lobby whose last human has left is empty and has no host (D-24), even if
+// A lobby whose last human has left is empty and has no host, even if
 // AIs remain.
 func TestLobbySpecEmptyLobbyHasNoHost(t *testing.T) {
 	t.Parallel()
@@ -753,7 +753,7 @@ func TestLobbySpecSeatingAndHostPublicInEveryView(t *testing.T) {
 
 // --- properties ---
 
-// lsModel tracks what the decisions say about ready flags, by player.
+// lsModel tracks what the rules say about ready flags, by player.
 type lsModel struct{ ready map[engine.PlayerID]bool }
 
 func (m lsModel) clone() lsModel {
@@ -808,7 +808,7 @@ func lsBlock(l engine.Lobby, m lsModel) engine.StartBlock {
 	return b
 }
 
-// lsAccepts says from the decisions whether the action is allowed.
+// lsAccepts says from the rules whether the action is allowed.
 func lsAccepts(l engine.Lobby, m lsModel, player engine.PlayerID, action engine.TableAction) bool {
 	_, seated := lsSeatOf(l, player)
 	_, hasFree := lsLowest(l, lsIsFree)
@@ -840,7 +840,7 @@ func lsAccepts(l engine.Lobby, m lsModel, player engine.PlayerID, action engine.
 	return false
 }
 
-// lsExpect builds the lobby the decisions require after an accepted action,
+// lsExpect builds the lobby the rules require after an accepted action,
 // with join numbers zeroed, and the ready model that goes with it.
 func lsExpect(before engine.Lobby, m lsModel, player engine.PlayerID, action engine.TableAction) (engine.Lobby, lsModel) {
 	after := lsStrip(before)
@@ -1085,7 +1085,7 @@ func lsCheckStarted(t lsT, before engine.Lobby, m lsModel, next engine.State, ev
 }
 
 // Over random sequences of table actions by five players (some never seated)
-// the lobby keeps its invariants, refuses and accepts exactly as the decisions
+// the lobby keeps its invariants, refuses and accepts exactly as the rules
 // say, and its views agree with what ApplyTable then does.
 func TestLobbySpecPropertyRandomTableActions(t *testing.T) {
 	t.Parallel()

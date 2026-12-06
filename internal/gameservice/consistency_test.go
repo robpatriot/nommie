@@ -11,7 +11,7 @@ import (
 
 // A view is read in several queries. A change that commits between two of
 // them must not show in the later ones: the view would be of a game that
-// never existed (D-17).
+// never existed.
 //
 // The test holds the view between its queries without any hook in the
 // service. The view reads the game's own row first and its seats after. A

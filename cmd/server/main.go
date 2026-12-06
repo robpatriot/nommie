@@ -78,7 +78,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 }
 
 // openDatabase returns a pool of connections to a database that is reachable
-// and has every migration this program was built with (D-18). The server
+// and has every migration this program was built with. The server
 // exits on either fault and is restarted; it never waits for a database or
 // migrates one.
 func openDatabase(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {

@@ -34,11 +34,10 @@ func (e *PendingError) Error() string {
 // CheckApplied returns a PendingError unless every migration this program was
 // built with has been applied to the database. A migration the program does
 // not know is not a fault: a backend rolled back by one deploy runs against a
-// schema newer than its own (D-18).
+// schema newer than its own.
 //
 // It only reads. The migration library's own check creates its bookkeeping
-// table when that is missing, and the server must never change the schema
-// (D-47).
+// table when that is missing, and the server must never change the schema.
 func CheckApplied(ctx context.Context, db Querier) error {
 	built, err := versions()
 	if err != nil {

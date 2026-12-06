@@ -65,6 +65,12 @@ A new session reads this document, then:
   place, until the rewrite has superseded v2; its opening says how its
   content is sorted before it is deleted. The files in `docs/rewrite/v2-reference/` are
   background; read each one when work reaches its area, not up front.
+- **Nothing permanent cites a decision.** Code, configuration and the
+  permanent documents name no decision or open item, because `docs/rewrite/`
+  is deleted at the end; `.claude/rules/rewrite.md` holds the rule. The rules
+  of the table (the lobby, leaving, returning, the host) have no permanent
+  document yet: the engine's specification tests say only "the rules of the
+  table". Give them one when the decisions are sorted.
 - **Stage 1 of the setup is built and tested in a live session:**
   - `CLAUDE.md` and the rules in `.claude/rules/`;
   - the `code-reviewer` subagent, whose Bash is limited by a guard hook to

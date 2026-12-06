@@ -1,6 +1,6 @@
 // Command migrate brings the database named by DATABASE_URL up to the newest
-// schema. It is an explicit step of a deploy, run before the backends start
-// (D-47); the backends never migrate.
+// schema. It is an explicit step of a deploy, run before the backends start;
+// the backends never migrate.
 package main
 
 import (

@@ -22,7 +22,7 @@ func validDomain(domain string) bool {
 	return domain != "" && !strings.ContainsAny(domain, "@*, \t\r\n")
 }
 
-// An Allowlist says which emails may create an account (D-11). The zero
+// An Allowlist says which emails may create an account. The zero
 // value is open: it allows every email.
 type Allowlist struct {
 	emails  map[string]bool

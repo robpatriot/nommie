@@ -11,13 +11,13 @@ linters:
     - exhaustive
     - gochecksumtype
   settings:
-    # A default case does not excuse a missing phase, action or error kind
-    # (D-13): every switch over a sealed interface names each variant.
+    # A default case does not excuse a missing phase, action or error kind:
+    # every switch over a sealed interface names each variant.
     gochecksumtype:
       default-signifies-exhaustive: false
     depguard:
       rules:
-        # The engine is pure (D-12): no clock, randomness source, I/O or
+        # The engine is pure: no clock, randomness source, I/O or
         # concurrency. Only the packages listed here may be imported by it.
         # Its tests are not restricted.
         engine:
@@ -35,7 +35,7 @@ linters:
             - slices
             - strings
         # The generated query code knows rows, not the game: the loader in
-        # internal/storage is what turns one into the other (D-15).
+        # internal/storage is what turns one into the other.
         generated-queries:
           files:
             - "**/internal/storage/db/*.go"
@@ -44,7 +44,7 @@ linters:
               desc: generated query code must not use the engine
         # The fake identity provider signs in anyone. Only its own program
         # and tests may use it: the server runs its ordinary sign-in against
-        # it and holds no code for it (D-10).
+        # it and holds no code for it.
         fake-identity-provider:
           files:
             - "!$test"

@@ -13,8 +13,8 @@ import (
 )
 
 // Properties of views over the states of whole random games. The expected
-// side is built from the state's own public fields and from the rules in
-// docs/game-rules.md and decisions D-14 and D-25, not from the views.
+// side is built from the state's own public fields, the rules in
+// docs/game-rules.md and what each viewer may see, not from the views.
 
 var (
 	cardType = reflect.TypeFor[engine.Card]()

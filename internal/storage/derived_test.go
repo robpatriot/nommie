@@ -73,7 +73,7 @@ var phaseByName = map[string]engine.Phase{
 
 // checkDerived reads the facts of a stored game with SQL, replays them through
 // the engine from the stored seed, and requires every stored value that follows
-// from a rule to match the replay (D-15): each round's dealer, each trick's
+// from a rule to match the replay: each round's dealer, each trick's
 // leader and winner, each round's scores, and the game's phase.
 func checkDerived(t tb, tx pgx.Tx, id storage.GameID) {
 	ctx := t.Context()

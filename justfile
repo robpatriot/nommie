@@ -1,4 +1,4 @@
-# Development settings come from .env (D-44); .env.example lists them.
+# Development settings come from .env; .env.example lists them.
 set dotenv-load
 
 compose := "docker compose -f deploy/compose.yaml -f deploy/compose.dev.yaml"
@@ -36,7 +36,7 @@ migrate: db-up
     go run ./cmd/migrate
 
 # Recreate the development database from the schema, losing its data. Needed
-# after every change to the schema file (D-16).
+# after every change to the schema file.
 db-reset: db-up
     {{compose}} exec -T postgres psql -U nommie -d postgres -q -c 'DROP DATABASE IF EXISTS nommie WITH (FORCE)' -c 'CREATE DATABASE nommie'
     go run ./cmd/migrate

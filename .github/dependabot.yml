@@ -1,4 +1,4 @@
-# Weekly update pull requests, one group per area (D-45). A new release waits
+# Weekly update pull requests, one group per area. A new release waits
 # a week before it is proposed, so a withdrawn bad release is never offered.
 #
 # Not covered, update by hand: .golangci-lint-version and the Node major
@@ -25,7 +25,7 @@ updates:
       web:
         patterns: ["*"]
     ignore:
-      # typescript-eslint does not support TypeScript 6.1 or later yet (D-05).
+      # typescript-eslint does not support TypeScript 6.1 or later yet.
       - dependency-name: typescript
         versions: [">=6.1.0"]
 

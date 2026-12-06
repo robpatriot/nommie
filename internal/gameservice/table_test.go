@@ -141,7 +141,7 @@ func TestAddAndChangeAIRefuseUnknownAI(t *testing.T) {
 		engine.ChangeAI{Seat: 1, AI: unknown},
 	} {
 		// The version is checked first, then the game's existence, and only
-		// then the action (D-17).
+		// then the action.
 		_, err := e.svc.ChangeTable(t.Context(), id, host, 0, action)
 		if !errors.Is(err, gameservice.ErrNoVersion) {
 			t.Fatalf("%T with no version: got %v, want ErrNoVersion", action, err)

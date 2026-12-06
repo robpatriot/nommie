@@ -183,7 +183,7 @@ func (w *writer) writeTrickWon(ctx context.Context, e engine.TrickWon) error {
 
 // writeGame writes the game's own row and moves it on one version. The update
 // also matches the version the game was loaded at. Under the row lock it
-// cannot miss; if it does, the caller did not hold the lock (D-17).
+// cannot miss; if it does, the caller did not hold the lock.
 func (w *writer) writeGame(ctx context.Context, version int64) error {
 	phase, err := phaseColumn(w.after.Phase())
 	if err != nil {

@@ -80,7 +80,7 @@ type resolved struct {
 }
 
 // Middleware refuses a request from another site that could change
-// something (D-10), then works out who the request is from, for UserFrom.
+// something, then works out who the request is from, for UserFrom.
 // It refuses nobody for being signed out: each call decides whether it needs
 // a user.
 func (s *Service) Middleware(next http.Handler) http.Handler {
@@ -94,7 +94,7 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 // UserFrom returns the signed-in user of a request that came through
 // Middleware. The error is ErrSignedOut when nobody is signed in. Any other
 // error means the session could not be looked up: answer that as
-// unavailable, never as signed out (D-20).
+// unavailable, never as signed out.
 func UserFrom(ctx context.Context) (storage.User, error) {
 	r, ok := ctx.Value(userKey{}).(resolved)
 	if !ok {

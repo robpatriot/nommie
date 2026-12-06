@@ -35,7 +35,7 @@ func (PlayCard) isAction()    {}
 // Event is something that just happened. Events have two readers. Storage
 // writes a change from the events returned with it. A client only presents
 // them: the state is always the truth, and no client may depend on having
-// seen an event (D-18).
+// seen an event.
 //
 //sumtype:decl
 type Event interface {
