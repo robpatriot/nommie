@@ -25,3 +25,8 @@ SELECT EXISTS (SELECT 1 FROM users WHERE is_admin);
 -- the same answer.
 -- name: LockAdmins :exec
 SELECT pg_advisory_xact_lock(hashtext('nommie.admins'));
+
+-- name: DisplayNames :many
+SELECT id, display_name
+FROM users
+WHERE id = ANY(sqlc.arg(ids)::bigint[]);

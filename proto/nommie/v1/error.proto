@@ -18,6 +18,55 @@ enum ErrorCode {
   ERROR_CODE_TIMEOUT = 4;
   // A fault in the server.
   ERROR_CODE_INTERNAL = 5;
+
+  // The request is malformed. Parameter field: the field at fault, which
+  // is missing, unspecified or out of bounds.
+  ERROR_CODE_VALIDATION_ERROR = 6;
+  // No game has the id. A game that was deleted answers the same.
+  ERROR_CODE_GAME_NOT_FOUND = 7;
+  // The game has changed since the version the action was based on, so the
+  // action was not made. Parameters sent and current: the two versions.
+  ERROR_CODE_VERSION_CONFLICT = 8;
+
+  // The action does not belong to the game's phase. Parameters expected and
+  // actual: the phase the action belongs to and the game's, as Phase names.
+  ERROR_CODE_PHASE_MISMATCH = 9;
+  // The move is another seat's to make. Parameter to_act: that seat's
+  // number.
+  ERROR_CODE_OUT_OF_TURN = 10;
+  // The bid breaks a bidding rule. Parameters reason, a BidReason name;
+  // bid; and min and max, the least and the most that may be bid.
+  ERROR_CODE_BID_NOT_ALLOWED = 11;
+  // The caller does not hold the card. Parameter card, as rank then suit:
+  // QS is the queen of spades and TH the ten of hearts.
+  ERROR_CODE_CARD_NOT_IN_HAND = 12;
+  // The caller holds a card of the suit led and played another. Parameter
+  // suit, a Suit name.
+  ERROR_CODE_MUST_FOLLOW_SUIT = 13;
+  // The change to the table is allowed only before the game starts.
+  // Parameter phase, a Phase name.
+  ERROR_CODE_NOT_IN_LOBBY = 14;
+  // The game is finished or abandoned. Parameter phase, a Phase name.
+  ERROR_CODE_GAME_OVER = 15;
+  // The caller has not left a seat in this game that an AI plays for them.
+  ERROR_CODE_NO_SEAT_TO_TAKE_BACK = 16;
+  // Only the host may do this.
+  ERROR_CODE_NOT_HOST = 17;
+  // The caller already has a seat in this game. Parameter seat: its number.
+  ERROR_CODE_ALREADY_SEATED = 18;
+  // Someone has no seat in this game: the caller, or the person an action
+  // named. Parameter user_id: who.
+  ERROR_CODE_NOT_SEATED = 19;
+  // No seat can be taken.
+  ERROR_CODE_GAME_FULL = 20;
+  // An AI player's seat may be taken only when no seat is free.
+  ERROR_CODE_FREE_SEAT_AVAILABLE = 21;
+  // The seat does not hold an AI player. Parameter seat: its number.
+  ERROR_CODE_SEAT_NOT_AI = 22;
+  // The host removes other people, and leaves to give up their own seat.
+  ERROR_CODE_CANNOT_REMOVE_SELF = 23;
+  // The game may not start yet: a seat is free or someone is not ready.
+  ERROR_CODE_CANNOT_START = 24;
 }
 
 // ErrorDetail is carried in the details of every error the server's own code

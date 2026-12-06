@@ -20,6 +20,37 @@ func (q *Queries) AdminExists(ctx context.Context) (bool, error) {
 	return exists, err
 }
 
+const displayNames = `-- name: DisplayNames :many
+SELECT id, display_name
+FROM users
+WHERE id = ANY($1::bigint[])
+`
+
+type DisplayNamesRow struct {
+	ID          int64
+	DisplayName string
+}
+
+func (q *Queries) DisplayNames(ctx context.Context, ids []int64) ([]DisplayNamesRow, error) {
+	rows, err := q.db.Query(ctx, displayNames, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DisplayNamesRow
+	for rows.Next() {
+		var i DisplayNamesRow
+		if err := rows.Scan(&i.ID, &i.DisplayName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertUser = `-- name: InsertUser :one
 INSERT INTO users (subject, email, display_name)
 VALUES ($1, $2, $3)

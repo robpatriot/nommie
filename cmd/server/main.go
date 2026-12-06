@@ -18,6 +18,7 @@ import (
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/auth"
 	"github.com/robpatriot/nommie/internal/config"
+	"github.com/robpatriot/nommie/internal/gameservice"
 	"github.com/robpatriot/nommie/internal/storage/migrations"
 	"github.com/robpatriot/nommie/internal/trace"
 )
@@ -70,6 +71,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	apiHandler := api.NewHandler(api.Config{
 		Log:     log,
 		Auth:    authn,
+		Games:   gameservice.New(pool, log),
 		Proxies: cfg.TrustedProxies,
 		Limits:  api.DefaultLimits,
 	})

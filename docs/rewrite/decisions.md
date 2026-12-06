@@ -157,7 +157,8 @@ Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api`
 
 ### D-08 — Server push by streaming RPC; no WebSockets
 
-- Make actions (bid, pick trump, play, ready, and so on) ordinary unary calls.
+- Make actions (bid, pick trump, play, ready, and so on) ordinary unary calls, one call for each action.
+- An action's response carries the game's new version and nothing of its state. The stream delivers every change, the caller's own included, so a response that carried state would give the page two sources to put in order. The version tells the page which update confirms its pending move (D-19). A unary call that returns the state exists for reads outside a stream.
 - Deliver updates on two server-streaming calls per tab:
   - `WatchGame(game_id, last_version)` — game snapshots, events and heartbeats.
   - `WatchUser()` — per-user updates, including the waiting-games list. Keep it open on every page, not only in a game.
@@ -471,9 +472,8 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
 **Starting inventory of codes** (parameters in braces):
 
 - Auth: `UNAUTHENTICATED`, `PERMISSION_DENIED{required}`
-- Lobby: `GAME_NOT_FOUND{game_id}`, `GAME_FULL`, `INVALID_SEAT{seat}`, `ALREADY_MEMBER`, `GAME_NOT_JOINABLE{state}`
-- Play: `PHASE_MISMATCH{expected, actual}`, `OUT_OF_TURN{current_seat}`, `BID_NOT_ALLOWED{reason, min, max, forbidden}`, `CARD_NOT_IN_HAND{card}`, `MUST_FOLLOW_SUIT{suit}`, `INVALID_CARD`, `INVALID_TRUMP`
-- Concurrency: `VERSION_CONFLICT{expected, actual}`
+- Lobby and play: defined, one for each rule error of the engine that a request can cause; `docs/api.md` lists them. Three rule errors have no code because no request can cause them: an invalid card or trump cannot be named in the API, and a closed lobby is deleted in the transaction that empties it.
+- Concurrency: `VERSION_CONFLICT{sent, current}`, and `GAME_NOT_FOUND`
 - Admin: `USER_NOT_FOUND{user_id}`, `CANNOT_REVOKE_OWN_ADMIN`, `LAST_ADMIN_PROTECTION`, `INVALID_CURSOR`, `INVALID_SEARCH_QUERY`
 - Generic: `VALIDATION_ERROR{field}`, `NOT_FOUND`, `RATE_LIMITED{retry_after}`, `SERVICE_UNAVAILABLE{retry_after}`, `TIMEOUT`, `INTERNAL`, `CLIENT_TOO_OLD` (added with rolling updates, D-47)
 - Client-only: `NETWORK_ERROR`, `UNKNOWN`
@@ -585,7 +585,9 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 **Deleting**
 
 - The host may delete a lobby or a game in progress, after a confirmation. Everyone in the game is told and returned to the lobby. The game's data is removed.
-- A finished game cannot be deleted by the host.
+- A finished game cannot be deleted by the host. Nor can an abandoned one, which has no host.
+- **Who may delete is decided by the game service, not the engine.** It is a rule about what the site keeps, not about play: deleting moves the game to no next state, and an admin's deletion is the same operation under a different permission. The engine says who the host is, since the role passes on by a rule of the table.
+- The engine emits no event when a game is gone, whether its host deleted it or its last human left the lobby. To a client an event is presentation only (D-18), and a client that reconnects later must learn it from the state: the game is not found. The game service reports the deletion, and the stream carries a message of its own for it.
 - **An admin may delete any game in any state,** including a finished one, from the game's page. The same confirmation and notification apply, and the deletion is recorded in the admin audit log.
 
 **Why:** in v2 the creator stayed host forever, even after leaving, and host controls were shown to whoever sat in seat 0. Empty lobbies stayed listed indefinitely. Deletion was allowed in any state, including finished games, and notified nobody.

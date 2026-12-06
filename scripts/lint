@@ -26,10 +26,7 @@ if ! git rev-parse --verify --quiet origin/main >/dev/null; then
   echo "origin/main is needed to compare the API definitions with; fetch it." >&2
   exit 1
 fi
-# Nothing to compare with until the main branch holds definitions.
-if git cat-file -e origin/main:proto 2>/dev/null; then
-  buf breaking --against '.git#ref=origin/main'
-fi
+buf breaking --against '.git#ref=origin/main'
 
 for check in format:check lint typecheck; do
   pnpm --dir web --silent run "$check"

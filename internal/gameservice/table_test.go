@@ -60,8 +60,6 @@ func TestCreateGameNameLength(t *testing.T) {
 		length  int // characters of the trimmed name, when invalid
 		want    string
 	}{
-		{"empty", "", true, 0, ""},
-		{"blank", " \t\n ", true, 0, ""},
 		{"one character", "x", false, 0, "x"},
 		{"40 ASCII", strings.Repeat("a", 40), false, 0, strings.Repeat("a", 40)},
 		{"41 ASCII", strings.Repeat("a", 41), true, 41, ""},

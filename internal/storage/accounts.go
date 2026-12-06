@@ -59,6 +59,24 @@ func UserBySubject(ctx context.Context, tx pgx.Tx, subject string) (User, error)
 	return User{ID: engine.PlayerID(row.ID), Email: row.Email, DisplayName: row.DisplayName, Admin: row.IsAdmin}, nil
 }
 
+// DisplayNames returns the display name of each of the users. A user that
+// does not exist has no entry.
+func DisplayNames(ctx context.Context, tx pgx.Tx, users []engine.PlayerID) (map[engine.PlayerID]string, error) {
+	ids := make([]int64, len(users))
+	for i, user := range users {
+		ids[i] = int64(user)
+	}
+	rows, err := db.New(tx).DisplayNames(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("reading display names: %w", err)
+	}
+	names := make(map[engine.PlayerID]string, len(rows))
+	for _, row := range rows {
+		names[engine.PlayerID(row.ID)] = row.DisplayName
+	}
+	return names, nil
+}
+
 // CreateUser adds a user who is not an admin. If a user with the subject
 // already exists, which a racing first sign-in can cause, it returns that
 // user with the email brought up to date and changes nothing else.
