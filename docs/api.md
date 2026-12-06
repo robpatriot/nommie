@@ -104,6 +104,7 @@ error response.
 | Nobody is signed in, or the session has ended | `UNAUTHENTICATED` | `unauthenticated` |
 | The caller is over the rate limit | `RATE_LIMITED` | `resource_exhausted` |
 | The session could not be looked up | `SERVICE_UNAVAILABLE` | `unavailable` |
+| The database could not be reached | `SERVICE_UNAVAILABLE` | `unavailable` |
 | The call's own deadline passed | `TIMEOUT` | `deadline_exceeded` |
 | A panic, or any error that neither is nor wraps an `*apierror.Error` | `INTERNAL` | `internal` |
 | The request is malformed | `VALIDATION_ERROR` | `invalid_argument` |
@@ -112,8 +113,22 @@ error response.
 | The caller is not who may do this | `NOT_HOST`, `NOT_SEATED` | `permission_denied` |
 | The rules refuse the action as things stand | the codes below | `failed_precondition` |
 
+- **A unary call has three seconds.** The interceptor sets the deadline,
+  and the pool and every statement inherit it through the context, so a
+  database that has stopped answering holds no call, and no connection,
+  for longer. A stream has no deadline. The look-up of the session comes
+  before the interceptor and has three seconds of its own; running out of
+  them is a session that could not be looked up.
 - A step inside a call that ran out of a time limit of its own is not a
   timeout of the call: it is `INTERNAL`, like any other unnamed error.
+- **The database could not be reached** when no connection could be made or
+  the one in use was lost. `storage.Unreachable` decides, because only that
+  package knows the driver's errors; no handler names the fault. An error
+  the database returned for a statement it ran is `INTERNAL`: trying again
+  will not cure it.
+- The page treats `SERVICE_UNAVAILABLE` and `TIMEOUT` alike. The logs keep
+  them apart: a database that refused or dropped a connection, and one that
+  stopped answering.
 - A session that could not be looked up is never answered as signed out: the
   session may well be valid, and the page must not sign the person out.
 - A call whose caller went away is answered `canceled`, with no detail.
