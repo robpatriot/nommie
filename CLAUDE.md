@@ -10,6 +10,11 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   updates arrive on server streams.
 
 ## How we work
+- Before the first step of a unit, list the open pull requests
+  (`gh pr list --state open`) and report any left by the previous unit.
+  Planning may start while one is open. Create no branch and edit no file
+  until it has merged; then `git fetch` and branch from `origin/main`. If it
+  took a fix that changed behaviour, check the plan against that fix first.
 - Plan before coding. Propose the approach and wait for approval.
 - Ask when a decision is unclear. Do not assume.
 - One task, one branch.
@@ -19,6 +24,9 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   `code-reviewer` subagent and fix what it finds. Give it the task's intent
   and the branch, not your reasoning. Changes to documents alone need no
   review.
+- Before presenting a unit of work that changes code files, run the checks
+  CI makes and the reviewer does not: `scripts/generate --check`,
+  `scripts/test backend --integration` and `scripts/vuln`.
 - Before presenting a unit of work for review, update the documents so that
   a fresh session, with no memory of this one, could carry out the next
   unit: what was built, what comes next, the open points to raise, and
@@ -29,11 +37,15 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   summarise it. The diff is reviewed in the editor. Do not commit, push or
   open a pull request before approval.
 - Once approved, commit on the task's branch, push it, open a pull request
-  and merge by squash when its checks pass, without asking again.
+  and set it to merge by squash when its checks pass
+  (`gh pr merge --auto --squash`), without asking again. Watch the checks in
+  the background and report the result. Do not wait for the run on `main`
+  that follows the merge.
 - If a check fails after approval, a fix that changes no behaviour
-  (formatting, a lint complaint, a re-run) is made, merged and reported.
-  Any other fix stops for review again, left uncommitted in the working
-  tree.
+  (formatting, a lint complaint, a re-run) is made, pushed and reported; the
+  pull request then merges itself. For any other fix, cancel the merge
+  (`gh pr merge --disable-auto`) and stop for review again, with the fix
+  left uncommitted in the working tree.
 - Commit messages and pull request descriptions carry no AI attribution: no
   `Co-Authored-By` trailer and no "Generated with" line.
 - Everything written to the repo is impersonal: no personal names, and nothing
