@@ -5,12 +5,17 @@ package api_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
+	"net"
 	"net/http"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/auth"
@@ -107,4 +112,138 @@ func TestAnInnerDeadlineWithALiveCallIsInternal(t *testing.T) {
 		t.Errorf("code = %v, want internal", ce.Code())
 	}
 	requireOneLineWithCode(t, logs, "INTERNAL")
+}
+
+// A unary call that is still running when its time limit passes is ended
+// and answered as a timeout. No client set a deadline here: the limit is
+// the server's own.
+func TestAUnaryCallIsGivenATimeLimit(t *testing.T) {
+	a := newAccounts(t, nil)
+	token, _ := a.signIn("sub-1", "one@example.test", "One")
+	ctx := signedInContext(t, a, token)
+	if _, ok := ctx.Deadline(); ok {
+		t.Fatal("the request already has a deadline")
+	}
+
+	// Inside the bubble time is faked, so the limit passes at once.
+	synctest.Test(t, func(t *testing.T) {
+		logs := &sink{}
+		call := api.NewInterceptor(slogTo(logs)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
+			<-ctx.Done()
+			return nil, fmt.Errorf("loading the game: %w", ctx.Err())
+		})
+		began := time.Now()
+		_, err := call(ctx, connect.NewRequest(&nommiev1.GetMeRequest{}))
+
+		if got := time.Since(began); got != 3*time.Second {
+			t.Errorf("the call was ended after %v, want 3s", got)
+		}
+		if got := connect.CodeOf(err); got != connect.CodeDeadlineExceeded {
+			t.Errorf("code = %v, want deadline_exceeded", got)
+		}
+		requireOneLineWithCode(t, logs, "TIMEOUT")
+	})
+}
+
+// A call that cancels a step of its own once the limit has passed, and
+// reports that step's error, has timed out. Its caller has not gone away.
+func TestAStepCancelledAtTheTimeLimitIsATimeout(t *testing.T) {
+	a := newAccounts(t, nil)
+	token, _ := a.signIn("sub-1", "one@example.test", "One")
+	ctx := signedInContext(t, a, token)
+
+	synctest.Test(t, func(t *testing.T) {
+		logs := &sink{}
+		call := api.NewInterceptor(slogTo(logs)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
+			step, cancel := context.WithCancel(context.Background())
+			<-ctx.Done()
+			cancel()
+			return nil, fmt.Errorf("loading the game: %w", step.Err())
+		})
+		_, err := call(ctx, connect.NewRequest(&nommiev1.GetMeRequest{}))
+
+		if got := connect.CodeOf(err); got != connect.CodeDeadlineExceeded {
+			t.Errorf("code = %v, want deadline_exceeded", got)
+		}
+		requireOneLineWithCode(t, logs, "TIMEOUT")
+	})
+}
+
+// A stream is given no time limit: it stays open for as long as its caller
+// watches.
+func TestAStreamIsGivenNoTimeLimit(t *testing.T) {
+	a := newAccounts(t, nil)
+	token, _ := a.signIn("sub-1", "one@example.test", "One")
+	ran := false
+	stream := api.NewInterceptor(discard()).WrapStreamingHandler(func(ctx context.Context, _ connect.StreamingHandlerConn) error {
+		ran = true
+		if deadline, ok := ctx.Deadline(); ok {
+			t.Errorf("the stream has a deadline, %v", deadline)
+		}
+		return nil
+	})
+	if err := stream(signedInContext(t, a, token), specOnly{}); err != nil {
+		t.Fatal(err)
+	}
+	if !ran {
+		t.Fatal("the stream did not run")
+	}
+}
+
+// specOnly is a stream of which only the description is asked.
+type specOnly struct{ connect.StreamingHandlerConn }
+
+func (specOnly) Spec() connect.Spec { return connect.Spec{Procedure: getMe} }
+
+// A call that could not reach the database is answered unavailable, with a
+// warning in the logs and nothing of the cause in the answer.
+func TestACallThatCannotReachTheDatabaseIsUnavailable(t *testing.T) {
+	a := newAccounts(t, nil)
+	token, _ := a.signIn("sub-1", "one@example.test", "One")
+
+	// A pool whose database refuses every connection: the address is of a
+	// listener that has closed.
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone := "postgres://nobody@" + ln.Addr().String() + "/nothing"
+	if err := ln.Close(); err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pgxpool.New(t.Context(), gone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	logs := &sink{}
+	srv := serveUnary(t, userFunc(func(ctx context.Context, _ *connect.Request[nommiev1.GetMeRequest]) (*connect.Response[nommiev1.GetMeResponse], error) {
+		_, err := pool.Begin(ctx)
+		return nil, fmt.Errorf("moving in game 7: %w", err)
+	}), api.NewInterceptor(slogTo(logs)), a.front())
+
+	_, err = callUnary(t, srv.URL, srv.Client(), cookie(token))
+	header := metaOf(t, err)
+	detail := requireFailure(t, err, header, failure{connect.CodeUnavailable, nommiev1.ErrorCode_ERROR_CODE_SERVICE_UNAVAILABLE, nil})
+	requireNoLeak(t, err, header, detail, "nobody")
+	if line := requireLoggedOnce(t, logs, "SERVICE_UNAVAILABLE"); line.level != slog.LevelWarn {
+		t.Errorf("logged at %v, want a warning", line.level)
+	}
+}
+
+// An error the database returned for a statement it ran stays an internal
+// fault.
+func TestAStatementTheDatabaseRefusesIsInternal(t *testing.T) {
+	a := newAccounts(t, nil)
+	token, _ := a.signIn("sub-1", "one@example.test", "One")
+	logs := &sink{}
+	srv := serveUnary(t, userFunc(func(ctx context.Context, _ *connect.Request[nommiev1.GetMeRequest]) (*connect.Response[nommiev1.GetMeResponse], error) {
+		_, err := a.pool.Exec(ctx, "SELECT 1/0")
+		return nil, fmt.Errorf("moving in game 7: %w", err)
+	}), api.NewInterceptor(slogTo(logs)), a.front())
+
+	_, err := callUnary(t, srv.URL, srv.Client(), cookie(token))
+	requireFailure(t, err, metaOf(t, err), failure{connect.CodeInternal, nommiev1.ErrorCode_ERROR_CODE_INTERNAL, nil})
+	requireLoggedOnce(t, logs, "INTERNAL")
 }

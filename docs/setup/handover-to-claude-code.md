@@ -294,6 +294,38 @@ then.
    - `mux.Handle(newXServiceHandler(...))` works because a call returning
      two values may be the whole argument list of another call. It may not
      be mixed with other arguments.
+   **Added after the fourth: the answers to a database outage** (D-20,
+   rules 9 and 10). Done, and described in `docs/api.md`. A unary call has
+   three seconds, and a call that could not reach the database is answered
+   `SERVICE_UNAVAILABLE`.
+   - `storage.Unreachable` is the only code that names the driver's errors.
+     Its integration tests make the real failures (a refused connection, a
+     connection cut in a transaction and during a statement, a session the
+     server ended) and name no error themselves. Keep it so: what the
+     driver returns was found by trying, and differed from what its source
+     suggested. A connection cut without a word shows only as
+     `pgconn.ErrConnClosed`, on a write and on a read alike.
+   - It names no error of the network or of data that ended early. None
+     was seen, and `io.ErrUnexpectedEOF` is also what a decoder returns
+     for damaged stored data, which is a fault. If the logs ever show a
+     lost connection answered `INTERNAL`, add its error with a test that
+     produces it.
+   - Never classify by `net.Error`: `context.DeadlineExceeded` is one, so
+     every time limit would count as an outage. An attempt to connect that
+     its context ended is a `pgconn.ConnectError` too, which is why the
+     function looks for the context's errors first.
+   - The limit on the look-up of the session (`lookupTimeout` in
+     `internal/auth`) has no test. One needs a database that accepts a
+     connection and never answers, and waiting three real seconds for it
+     is ruled out by `docs/testing.md`.
+   - Three paths have no limit yet. Raise each when its work is reached:
+     the database work of a stream (the fifth pull request: the snapshot a
+     stream loads, and whatever it reads after a notification); an AI turn,
+     which runs outside any request (the fifth); and the sign-in endpoints,
+     which are plain HTTP handlers outside the interceptor.
+   - `SERVICE_UNAVAILABLE` carries no `retry_after` parameter, though the
+     inventory in D-20 gives it one. Decide with the page (step 7) whether
+     it needs one or backs off by itself.
 5. **The game stream and AI turns.** The notifier over `LISTEN/NOTIFY`
    (D-09), `WatchGame` (D-19), the three triggers for AI turns (D-32), and
    graceful shutdown that closes streams first (D-21). Its tests: the

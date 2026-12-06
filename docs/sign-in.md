@@ -100,7 +100,9 @@ things.
   always trusted. A request with neither header is not from a browser and is
   let through.
 - It looks up the session and records the outcome for `auth.UserFrom`. It
-  refuses nobody for being signed out.
+  refuses nobody for being signed out. The look-up has three seconds; a
+  database that has not answered by then is a session that could not be
+  looked up.
 
 `auth.UserFrom(ctx)` returns the user, `auth.ErrSignedOut`, or another error
 when the session could not be looked up. That last case is "unavailable",

@@ -16,6 +16,7 @@ import (
 	"github.com/robpatriot/nommie/internal/auth"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/ratelimit"
+	"github.com/robpatriot/nommie/internal/storage"
 	"github.com/robpatriot/nommie/internal/trace"
 )
 
@@ -23,9 +24,16 @@ import (
 // whole seconds to wait.
 const RetryAfterParam = "retry_after"
 
+// callTimeout is how long a unary call may take. A call does a few small
+// statements, so one that takes this long is waiting on a database that has
+// stopped answering, and each call left waiting holds a connection the
+// others need. A stream has no limit: it is meant to stay open.
+const callTimeout = 3 * time.Second
+
 // An Interceptor stands around every call and stream of the API. Before one
 // runs it refuses a caller over the rate limit, requires a signed-in user,
-// and refuses a request in which a choice was left unspecified. After, it
+// refuses a request in which a choice was left unspecified, and gives a
+// unary call its time limit. After, it
 // turns whatever error came back, or a panic, into the one shape of error
 // response, and logs it once. No handler builds an error response.
 //
@@ -62,6 +70,8 @@ func LimitCalls(limit *ratelimit.ByAddress, identify func(http.Handler) http.Han
 
 func (i *Interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+		ctx, cancel := context.WithTimeout(ctx, callTimeout)
+		defer cancel()
 		var res connect.AnyResponse
 		err := i.guard(ctx, req.Spec(), func() error {
 			if err := checkRequest(req.Any()); err != nil {
@@ -143,7 +153,7 @@ func admit(ctx context.Context) error {
 // fail logs the error a call ended with and returns the response for it.
 func (i *Interceptor) fail(ctx context.Context, spec connect.Spec, err error) error {
 	// The caller went away, so nobody reads the answer. It is no fault.
-	if errors.Is(err, context.Canceled) && ctx.Err() != nil {
+	if errors.Is(err, context.Canceled) && errors.Is(ctx.Err(), context.Canceled) {
 		i.log.InfoContext(ctx, "call cancelled", "procedure", spec.Procedure)
 		return connect.NewError(connect.CodeCanceled, context.Canceled)
 	}
@@ -152,9 +162,15 @@ func (i *Interceptor) fail(ctx context.Context, spec connect.Spec, err error) er
 	switch {
 	case errors.As(err, &apiErr):
 	// Only the call's own deadline is a timeout. A step inside the call
-	// that ran out of its own time is a fault like any other.
-	case errors.Is(err, context.DeadlineExceeded) && errors.Is(ctx.Err(), context.DeadlineExceeded):
+	// that ran out of its own time is a fault like any other. A step the
+	// call cancelled because its deadline passed ended for that deadline.
+	case errors.Is(ctx.Err(), context.DeadlineExceeded) &&
+		(errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled)):
 		apiErr = apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_TIMEOUT)
+	// The call may well succeed once the database is back, so the caller is
+	// told to wait, not that the server is at fault.
+	case storage.Unreachable(err):
+		apiErr = apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_SERVICE_UNAVAILABLE)
 	default:
 		apiErr = apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_INTERNAL)
 	}

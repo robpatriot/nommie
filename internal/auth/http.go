@@ -50,6 +50,10 @@ const (
 
 	// providerTimeout bounds each call to the identity provider.
 	providerTimeout = 10 * time.Second
+
+	// lookupTimeout bounds the look-up of a request's session, which comes
+	// before every call and stream.
+	lookupTimeout = 3 * time.Second
 )
 
 // The reasons a sign-in did not succeed, as the home page receives them.
@@ -85,10 +89,19 @@ type resolved struct {
 // a user.
 func (s *Service) Middleware(next http.Handler) http.Handler {
 	return s.origin.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, err := s.Authenticate(r.Context(), s.sessionToken(r), time.Now())
+		user, err := s.authenticateWithin(r.Context(), s.sessionToken(r))
 		ctx := context.WithValue(r.Context(), userKey{}, resolved{user: user, err: err})
 		next.ServeHTTP(w, r.WithContext(ctx))
 	}))
+}
+
+// authenticateWithin is Authenticate with a time limit, so that a database
+// that has stopped answering holds no request up for longer. Running out of
+// it is an error like any other: the session could not be looked up.
+func (s *Service) authenticateWithin(ctx context.Context, token string) (storage.User, error) {
+	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
+	defer cancel()
+	return s.Authenticate(ctx, token, time.Now())
 }
 
 // UserFrom returns the signed-in user of a request that came through
