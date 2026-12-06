@@ -21,6 +21,10 @@ flow with PKCE. The browser never sees a token from the identity provider.
 These three are plain HTTP endpoints, not calls of the API: the browser
 navigates to the first two.
 
+Each network address may make only so many requests to them: over the limit
+they answer 429. `docs/api.md` gives the limit and says whose address is
+counted.
+
 An attempt lasts ten minutes and is used once. It lives in a cookie and not
 in the database, so any instance can answer the callback and nothing needs
 cleaning up. A second attempt in the same browser replaces the first.

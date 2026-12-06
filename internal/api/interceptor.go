@@ -1,0 +1,211 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"runtime/debug"
+	"strconv"
+	"time"
+
+	"connectrpc.com/connect"
+
+	"github.com/robpatriot/nommie/internal/apierror"
+	"github.com/robpatriot/nommie/internal/auth"
+	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
+	"github.com/robpatriot/nommie/internal/ratelimit"
+	"github.com/robpatriot/nommie/internal/trace"
+)
+
+// RetryAfterParam is the parameter of a rate-limited error that holds the
+// whole seconds to wait.
+const RetryAfterParam = "retry_after"
+
+// An Interceptor stands around every call and stream of the API. Before one
+// runs it refuses a caller over the rate limit and requires a signed-in
+// user. After, it
+// turns whatever error came back, or a panic, into the one shape of error
+// response, and logs it once. No handler builds an error response.
+//
+// The requests the transport refuses itself never reach it: a body that
+// cannot be decoded or is too large, an unknown path. Those answers carry
+// the transport's code and no detail.
+type Interceptor struct {
+	log *slog.Logger
+}
+
+// NewInterceptor returns an interceptor. Serve its calls through LimitCalls.
+func NewInterceptor(log *slog.Logger) *Interceptor {
+	return &Interceptor{log: log}
+}
+
+type overLimitKey struct{}
+
+// LimitCalls returns a handler that counts each request against limit. One
+// within it goes through identify, which works out its user, to calls. One
+// over it goes straight to calls, marked for the Interceptor to refuse: the
+// refusal then has the shape of every other error, and no session was
+// looked up for it.
+func LimitCalls(limit *ratelimit.ByAddress, identify func(http.Handler) http.Handler, calls http.Handler) http.Handler {
+	identified := identify(calls)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ok, wait := limit.Check(r)
+		if ok {
+			identified.ServeHTTP(w, r)
+			return
+		}
+		calls.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), overLimitKey{}, wait)))
+	})
+}
+
+func (i *Interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
+	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+		var res connect.AnyResponse
+		err := i.guard(ctx, req.Spec(), func() error {
+			var err error
+			res, err = next(ctx, req)
+			return err
+		})
+		if err != nil {
+			return nil, err
+		}
+		return res, nil
+	}
+}
+
+// WrapStreamingClient does nothing: the server makes no calls.
+func (i *Interceptor) WrapStreamingClient(next connect.StreamingClientFunc) connect.StreamingClientFunc {
+	return next
+}
+
+func (i *Interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
+	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
+		return i.guard(ctx, conn.Spec(), func() error {
+			return next(ctx, conn)
+		})
+	}
+}
+
+// guard runs a call if its caller may make it, and returns the error to
+// answer with, if any.
+func (i *Interceptor) guard(ctx context.Context, spec connect.Spec, call func() error) (answer error) {
+	defer func() {
+		panicked := recover()
+		if panicked == nil {
+			return
+		}
+		// A handler panics with this value to abort a response on purpose.
+		if panicked == http.ErrAbortHandler {
+			panic(panicked)
+		}
+		i.log.ErrorContext(ctx, "call panicked",
+			"procedure", spec.Procedure,
+			"code", nommiev1.ErrorCode_ERROR_CODE_INTERNAL.String(),
+			"panic", fmt.Sprint(panicked),
+			"stack", string(debug.Stack()),
+		)
+		answer = response(ctx, apierror.New(nommiev1.ErrorCode_ERROR_CODE_INTERNAL))
+	}()
+
+	err := admit(ctx)
+	if err == nil {
+		err = call()
+	}
+	if err == nil {
+		return nil
+	}
+	return i.fail(ctx, spec, err)
+}
+
+// admit returns the error that refuses the caller, or nil.
+func admit(ctx context.Context) error {
+	if wait, over := ctx.Value(overLimitKey{}).(time.Duration); over {
+		return apierror.New(nommiev1.ErrorCode_ERROR_CODE_RATE_LIMITED,
+			RetryAfterParam, strconv.Itoa(ratelimit.RetryAfterSeconds(wait)))
+	}
+	_, err := auth.UserFrom(ctx)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, auth.ErrSignedOut):
+		return apierror.New(nommiev1.ErrorCode_ERROR_CODE_UNAUTHENTICATED)
+	default:
+		// The session could not be looked up, and may well be valid.
+		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_SERVICE_UNAVAILABLE)
+	}
+}
+
+// fail logs the error a call ended with and returns the response for it.
+func (i *Interceptor) fail(ctx context.Context, spec connect.Spec, err error) error {
+	// The caller went away, so nobody reads the answer. It is no fault.
+	if errors.Is(err, context.Canceled) && ctx.Err() != nil {
+		i.log.InfoContext(ctx, "call cancelled", "procedure", spec.Procedure)
+		return connect.NewError(connect.CodeCanceled, context.Canceled)
+	}
+
+	var apiErr *apierror.Error
+	switch {
+	case errors.As(err, &apiErr):
+	// Only the call's own deadline is a timeout. A step inside the call
+	// that ran out of its own time is a fault like any other.
+	case errors.Is(err, context.DeadlineExceeded) && errors.Is(ctx.Err(), context.DeadlineExceeded):
+		apiErr = apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_TIMEOUT)
+	default:
+		apiErr = apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_INTERNAL)
+	}
+
+	level := slog.LevelInfo
+	switch apiErr.Category() {
+	case apierror.Internal:
+		level = slog.LevelError
+	case apierror.Unavailable, apierror.Timeout:
+		level = slog.LevelWarn
+	case apierror.Unauthenticated, apierror.RateLimited:
+	}
+	i.log.Log(ctx, level, "call failed",
+		"procedure", spec.Procedure,
+		"code", apiErr.Code.String(),
+		"error", err.Error(),
+	)
+	return response(ctx, apiErr)
+}
+
+// response returns the error as the transport sends it. It holds the code,
+// the parameters and the trace id, and nothing of the cause.
+func response(ctx context.Context, apiErr *apierror.Error) *connect.Error {
+	code := apiErr.Code
+	if code == nommiev1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		code = nommiev1.ErrorCode_ERROR_CODE_INTERNAL
+	}
+	answer := connect.NewError(transportCode(apierror.CategoryOf(code)), errors.New(code.String()))
+	detail, err := connect.NewErrorDetail(&nommiev1.ErrorDetail{
+		Code:    code,
+		Params:  apiErr.Params,
+		TraceId: trace.ID(ctx),
+	})
+	if err != nil {
+		// Encoding a message of this program's own cannot fail.
+		panic(fmt.Sprintf("api: encoding an error detail: %v", err))
+	}
+	answer.AddDetail(detail)
+	return answer
+}
+
+// transportCode returns the transport's status for a category.
+func transportCode(category apierror.Category) connect.Code {
+	switch category {
+	case apierror.Unauthenticated:
+		return connect.CodeUnauthenticated
+	case apierror.RateLimited:
+		return connect.CodeResourceExhausted
+	case apierror.Unavailable:
+		return connect.CodeUnavailable
+	case apierror.Timeout:
+		return connect.CodeDeadlineExceeded
+	case apierror.Internal:
+		return connect.CodeInternal
+	}
+	return connect.CodeInternal
+}

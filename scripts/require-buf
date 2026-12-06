@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Fails unless the installed Buf is the version pinned in .buf-version, so
+# that local and CI results cannot differ.
+set -eu
+cd "$(dirname "$0")/.."
+
+want=$(cat .buf-version)
+have=$(buf --version 2>/dev/null || true)
+if [ "$have" != "$want" ]; then
+  echo "buf $want is required; found ${have:-none}. Install it with:" >&2
+  echo "  GOBIN=\"\$(go env GOPATH)/bin\" go install github.com/bufbuild/buf/cmd/buf@v$want" >&2
+  exit 1
+fi

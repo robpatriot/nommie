@@ -1,2 +1,3 @@
 # Generated code is collapsed in pull requests.
 internal/storage/db/** linguist-generated=true
+internal/gen/** linguist-generated=true

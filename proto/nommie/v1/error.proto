@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package nommie.v1;
+
+// ErrorCode says exactly what went wrong. The page builds the message a
+// person reads from the code and the parameters of ErrorDetail; the server
+// sends no text for people.
+enum ErrorCode {
+  ERROR_CODE_UNSPECIFIED = 0;
+  // Nobody is signed in, or the session has ended.
+  ERROR_CODE_UNAUTHENTICATED = 1;
+  // The caller is making calls too fast. Parameter retry_after: the whole
+  // seconds to wait before the next call.
+  ERROR_CODE_RATE_LIMITED = 2;
+  // The server cannot answer now. This never means signed out.
+  ERROR_CODE_SERVICE_UNAVAILABLE = 3;
+  // The call took too long.
+  ERROR_CODE_TIMEOUT = 4;
+  // A fault in the server.
+  ERROR_CODE_INTERNAL = 5;
+}
+
+// ErrorDetail is carried in the details of every error the server's own code
+// answers with, on unary calls and streams alike.
+message ErrorDetail {
+  ErrorCode code = 1;
+  // The named values the code's message needs. Each code's comment lists
+  // its parameters.
+  map<string, string> params = 2;
+  // The id of the call in the server's logs: 32 lower-case hex characters.
+  string trace_id = 3;
+}

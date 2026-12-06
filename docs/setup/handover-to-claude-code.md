@@ -12,11 +12,11 @@ A new session reads this document, then:
    those are D-07 to D-11 (the API's transport, scaling and sign-in), D-18
    to D-21 (the API, liveness, errors, rate limits and shutdown), D-24 to
    D-29 (deleting a game, watching, the lists and names), D-32 (AI turns)
-   and D-41 (required tests). Its open items are O-34, O-35 and O-38.
-2. `docs/rewrite/open-items.md`: the ten items not yet decided, each
+   and D-41 (required tests). Its open items are O-35 and O-38.
+2. `docs/rewrite/open-items.md`: the nine items not yet decided, each
    waiting for a later step. O-30 to O-32 are questions with options to
-   weigh; O-33 to O-39 are smaller points to settle or confirm while
-   building. On reaching a step, look there for its items.
+   weigh; O-33 and O-35 to O-39 are smaller points to settle or confirm
+   while building. On reaching a step, look there for its items.
 3. `docs/rewrite/v2-reference/`: how the Rust version behaves. Background,
    not instruction. Read a file when work reaches its area; step 8
    needs `v2-behaviour-ai.md`.
@@ -25,7 +25,7 @@ A new session reads this document, then:
 ## Where things stand
 
 - **The application code is the skeleton, the engine, a random AI player,
-  storage, the game service and sign-in:**
+  storage, the game service, sign-in and the API's foundations:**
   - `internal/engine`: the rules of play and of the table, from the lobby to
     the final scores;
   - `internal/ai`: the AI player interface and one player that chooses at
@@ -46,13 +46,21 @@ A new session reads this document, then:
   - `internal/gameservice`: each operation on a game as one transaction;
   - `internal/auth`: sign-in, sessions and the user of a request;
     `docs/sign-in.md` describes it;
+  - `proto/`: the API definitions, with `buf.yaml` and `buf.gen.yaml`;
+    `internal/gen`, the Go code generated from them;
+  - `internal/api`: everything served under `/api/`, with the interceptor
+    that requires a user, limits the rate and produces every error
+    response; `internal/apierror`, the one error type;
+    `internal/ratelimit`, the limiter and the rule for whose address is
+    counted. `docs/api.md` describes all three;
   - `internal/fakeidp` and `cmd/fakeidp`: the fake identity provider that
     tests and development sign in with;
   - `deploy/compose.yaml` and `deploy/compose.dev.yaml`: Postgres for
     development and tests;
   - `internal/testdb`, which hands integration tests their databases;
   - `web/`, an empty front-end project with one placeholder page and its test;
-  - `scripts/lint`, which covers both and checks the paths named in the
+  - `scripts/lint`, which covers both, lints the API definitions and
+    compares them with those on `main`, and checks the paths named in the
     agent documentation; `scripts/vuln`, the vulnerability checks;
   - `.github/workflows/ci.yml`, which runs those scripts, the check that
     generated code is current, and both backend test tiers, on every pull
@@ -60,7 +68,7 @@ A new session reads this document, then:
   - `.github/dependabot.yml`, the weekly dependency update pull requests.
 - **`main` is protected** by a ruleset on GitHub; D-46 records its settings.
 - **The rewrite decisions are complete:** D-01 to D-51 in
-  `docs/rewrite/decisions.md`, with ten items open in
+  `docs/rewrite/decisions.md`, with nine items open in
   `docs/rewrite/open-items.md`. `decisions.md` stays as it is, edited in
   place, until the rewrite has superseded v2; its opening says how its
   content is sorted before it is deleted. The files in `docs/rewrite/v2-reference/` are
@@ -159,10 +167,11 @@ what step 5 built.
 
 ### Step 6: the approved plan
 
-Seven pull requests, in order, each ending with something that runs. The
-first two are done; the third is next and no approach for it has been
+Eight pull requests, in order, each ending with something that runs. The
+plan had seven; the third was split in two when its approach was agreed. The
+first three are done; the fourth is next and no approach for it has been
 proposed.
-Propose each one's approach before building it, and raise its open point
+Propose each one's approach before building it, and raise its open points
 then.
 
 1. **Server foundations.** Done. A configuration loader read once at
@@ -181,12 +190,12 @@ then.
      lines in a readable form in the terminal and needs `jq`. For the raw
      JSON, run the command itself: `go run ./cmd/server`.
    - The request log wraps the response writer. The wrapper passes flushing
-     through, which the streams of the fourth pull request depend on; prove
+     through, which the streams of the fifth pull request depend on; prove
      it again there with a real stream.
    - The request log also logs a handler's panic, with the trace id, and
-     aborts the connection. The interceptor of the third pull request
-     turns a panic in a call into an error response (D-20) before it gets
-     that far; this is the net beneath it.
+     aborts the connection. The API's interceptor turns a panic in a call
+     into an error response (D-20) before it gets that far; this is the net
+     beneath it.
    - `DATABASE_URL` must name its host and database. The driver would fill
      either from variables such as `PGHOST`, which would be settings read
      outside the loader.
@@ -194,7 +203,7 @@ then.
      package and the main session writes them. Keep logic worth independent
      tests in packages under `internal/`.
 2. **Accounts and sign-in** (D-10, D-11). Done: `internal/auth`, described
-   in `docs/sign-in.md`. Read that document before the third pull request.
+   in `docs/sign-in.md`. Read that document before the fourth pull request.
    - A `.env` made before this needs the new lines from `.env.example`, and
      the development database needs `just db-reset`.
    - To sign in locally, run `just fakeidp` beside `just run`. An agent
@@ -203,47 +212,103 @@ then.
    - The three sign-in endpoints are plain HTTP, not calls of the API, and
      everything under `/api/` passes through `auth.Middleware`. Mount the
      Connect handlers on the mux that `cmd/server` already serves there.
-   - The middleware refuses nobody for being signed out. The interceptor of
-     the third pull request calls `auth.UserFrom` and answers
-     `auth.ErrSignedOut` as unauthenticated and any other error as
-     unavailable (D-20).
-   - Nothing rate-limits the sign-in endpoints yet (D-21). They are outside
-     Connect, so the interceptor does not cover them: the limiter of the
-     third pull request needs to wrap plain handlers too. Tests sign in
-     many people quickly, so a test must be able to set its own limits.
-   - No call yet tells the page who is signed in; it comes with the API.
+   - The middleware refuses nobody for being signed out. The API's
+     interceptor does that.
    - A failed sign-in redirects to `/?sign_in_error=` and a reason. The
      home page of step 7 shows the message for each.
    - `PUBLIC_URL` is the server's own address for now. When the frontend's
      development server exists it becomes that server's address, because
      the callback must arrive where the browser keeps the cookie.
    - `storage.LockAdmins` is taken before anything is decided from whether
-     an admin exists. Revoking admin (the sixth pull request) takes it too,
+     an admin exists. Revoking admin (the seventh pull request) takes it too,
      before applying the last-admin rule.
    - Functions in `internal/storage` that run one statement take a
      `storage.Conn`, which a pool satisfies, and need no transaction.
    - Tests that need a user call `storage.CreateUser` with a `NewUser`; the
      game service's default game name (D-27) can now read the host's
      display name.
-3. **The API definitions and the game actions.** `proto/` with Buf and its
-   lint and breaking-change checks in CI (D-07, D-18, D-46); the one error
-   type and the interceptor that produces every error response (D-20); rate
-   limiting (D-21); every game action as a unary call, with the default game
-   name (D-27) and deleting a game (D-24). Open point: O-34.
-4. **The game stream and AI turns.** The notifier over `LISTEN/NOTIFY`
+3. **The API's foundations** (D-07, D-18, D-20, D-21, D-46). Done, and
+   described in `docs/api.md`; read it before the fourth pull request.
+   `proto/` with Buf, its lint and breaking-change checks in CI; the one
+   error type and the interceptor; rate limiting; and one call, `GetMe`,
+   which tells the page who is signed in.
+   - A fresh machine needs Buf at the version in `.buf-version`;
+     `scripts/require-buf` prints the command. The automatic dependency
+     updates do not cover that file.
+   - `scripts/lint` skips the breaking-change check while `origin/main`
+     holds no `proto/` folder, which was true only until this pull request
+     merged. Delete that condition in the fourth pull request.
+   - `scripts/generate --check` reports generated files that git does not
+     know yet. It can pass only once new generated files are committed, so
+     before a commit that adds some, check instead that a second
+     `scripts/generate` changes nothing.
+   - Only Go is generated. Generating TypeScript is a task of step 7: add
+     the plugin to `buf.gen.yaml` and the folder to `scripts/generate`
+     (D-43).
+   - **A code is defined in the change that first returns it** (D-20). Five
+     exist. The rest of the inventory in D-20 is a list to draw from.
+   - O-34 is decided: six doubtful codes are gone from the inventory, and an
+     AI's personality and difficulty travel as enums (D-20).
+   - Connect answers some bad requests before any interceptor runs, with
+     no detail of this server's: a body it cannot decode or that is too
+     large, among others. That is accepted (D-20, rule 3). Its message for
+     an undecodable body names the Go type of the request.
+   - Every limit counts by network address, not by session, and runs before
+     the session is looked up (D-21). A call over the limit reaches the
+     interceptor marked by `api.LimitCalls`, without passing
+     `auth.Middleware`, so nothing may read its user.
+   - Add a service to the API in `api.NewHandler`, on the mux of calls and
+     with the shared options, so that the limit, the interceptor and the
+     size limit cover it. The interceptor
+     requires a signed-in user for every call and already wraps streams.
+   - The interceptor treats a call as cancelled only when its error is
+     `context.Canceled`. With the streams of the fifth pull request, check
+     what a browser that went away looks like there: a failed write may
+     arrive as another error and would be logged as `INTERNAL`.
+   - A handler gets its user from `auth.UserFrom`, which cannot fail behind
+     the interceptor, and returns a plain wrapped error for anything it
+     cannot name; the interceptor answers that as `INTERNAL`.
+   - Tests that make many calls or sign-ins quickly pass their own limits
+     in `api.Config.Limits`. The limits are counted in memory by each
+     handler built, so two handlers in one test count apart.
+   - The readiness endpoint runs a query on every request and has no
+     limit. That is safe only while the public cannot reach it: when Caddy
+     is configured (the eighth pull request, and step 9), forward `/api`
+     alone and keep `/healthz` and `/readyz` off the public side (D-06).
+   - `TRUSTED_PROXIES` is unset in development, where the browser reaches
+     the server directly. When Caddy joins (the eighth pull request) and in
+     production (step 9), set it to `private` (D-21).
+   - The check for unspecified enum values in a request (D-18) is not
+     built: no request holds an enum yet. It comes with the fourth pull
+     request, as one generic walk over the message in the interceptor,
+     with the code `VALIDATION_ERROR`.
+4. **The game actions.** Every game action as a unary call, with the
+   messages for seats, cards and the view of a game; the translation of the
+   engine's rule errors and the game service's errors to the one error type,
+   in a switch the linter checks is complete (D-20); the default game name
+   (D-27) and the host's deletion of a game (D-24). Open points:
+   - the list of game codes: one for each rule error of the engine, plus a
+     version conflict and a game not found;
+   - where the rule "the host may delete a game that is not finished"
+     lives, since only the engine may hold a game rule (D-12). It touches
+     the question of the next pull request, whether the engine emits an
+     event when a game is gone;
+   - whether an action's response carries the new state or only the new
+     version.
+5. **The game stream and AI turns.** The notifier over `LISTEN/NOTIFY`
    (D-09), `WatchGame` (D-19), the three triggers for AI turns (D-32), and
    graceful shutdown that closes streams first (D-21). Its tests: the
    disconnect-and-resync scenarios on the Go side (D-39), two connections
    racing to move (D-41), and a move made through one of two instances
    arriving on a stream held by the other (D-09). Open point: whether the
    engine emits an event when a lobby closes.
-5. **The user and lobby streams.** The waiting marker on each seat and
+6. **The user and lobby streams.** The waiting marker on each seat and
    `WatchUser` (D-29); the lobby lists and `WatchLobby` (D-28); the
    finished-games list and the history (D-26). Open point: O-38.
-6. **Settings and admin.** Settings and the display name (D-27); user
+7. **Settings and admin.** Settings and the display name (D-27); user
    search, granting and revoking admin, the audit log, and an admin's
    deletion of a game (D-11, D-24).
-7. **Running it all together.** `just dev` with Caddy (D-44), then delete
+8. **Running it all together.** `just dev` with Caddy (D-44), then delete
    the `spike-streaming` branch. Open point: O-35.
 
 The complete game in a real browser against two instances (D-41) moved to
@@ -293,7 +358,7 @@ across two backend instances; the browser game against two comes in step 7.
 The work:
 - can rely on these tools, present on the development machine as of
   2026-12-04: Go 1.27, Node 26 (through `nvm`), pnpm 12, `just` 1.21,
-  `buf`, `psql` 16, `gh`, `jq` 1.7, `golangci-lint` 2.15, Playwright's Chromium with
+  `buf` 1.66.1, `psql` 16, `gh`, `jq` 1.7, `golangci-lint` 2.15, Playwright's Chromium with
   its system libraries, and Docker 29 with Compose (Docker works only while
   Docker Desktop is running on the host; D-44 runs Postgres in Docker);
 - needs no install of `sqlc` or `goose`: `sqlc` is a Go tool in `go.mod`

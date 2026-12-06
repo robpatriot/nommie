@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Single entry point for linting: Go, the front end (formatting, lint and
-# type checking), then the paths named in the agent documentation. The golangci-lint version is pinned in
-# .golangci-lint-version; a different installed version is an error, so local
-# and CI results cannot differ.
+# Single entry point for linting: Go, the API definitions, the front end
+# (formatting, lint and type checking), then the paths named in the agent
+# documentation. The golangci-lint version is pinned in
+# .golangci-lint-version and Buf's in .buf-version; a different installed
+# version is an error, so local and CI results cannot differ.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -15,6 +16,20 @@ if [ "v$have" != "$want" ]; then
 fi
 
 golangci-lint run ./...
+
+scripts/require-buf
+buf format --diff --exit-code
+buf lint
+# A change to the definitions must not break a page loaded before it: they
+# are compared with those on the main branch.
+if ! git rev-parse --verify --quiet origin/main >/dev/null; then
+  echo "origin/main is needed to compare the API definitions with; fetch it." >&2
+  exit 1
+fi
+# Nothing to compare with until the main branch holds definitions.
+if git cat-file -e origin/main:proto 2>/dev/null; then
+  buf breaking --against '.git#ref=origin/main'
+fi
 
 for check in format:check lint typecheck; do
   pnpm --dir web --silent run "$check"
