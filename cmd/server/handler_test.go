@@ -25,7 +25,7 @@ func serveOne(t *testing.T, db pinger, r *http.Request) (*httptest.ResponseRecor
 	var out bytes.Buffer
 	log := slog.New(trace.NewLogHandler(slog.NewJSONHandler(&out, nil)))
 	rec := httptest.NewRecorder()
-	newHandler(log, db).ServeHTTP(rec, r)
+	newHandler(log, db, http.NotFoundHandler()).ServeHTTP(rec, r)
 
 	var lines []map[string]any
 	for _, raw := range bytes.Split(bytes.TrimSpace(out.Bytes()), []byte("\n")) {

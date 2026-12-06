@@ -1,0 +1,147 @@
+# Sign-in and sessions
+
+How a person signs in, how a request knows its user, and how to sign in
+without Google in development. The code is `internal/auth`.
+
+## The flow
+
+The backend runs the whole sign-in, as an OpenID Connect authorization-code
+flow with PKCE. The browser never sees a token from the identity provider.
+
+1. The browser navigates to `GET /api/auth/sign-in`, optionally with
+   `return_to`, the page to come back to. The server stores the attempt in a
+   short-lived cookie and redirects to the identity provider.
+2. The provider redirects back to `GET /api/auth/callback`. The server checks
+   that the answer belongs to the attempt, exchanges the code, verifies the
+   identity token, applies the sign-up rules, creates a session, sets the
+   session cookie and redirects to the return address.
+3. `POST /api/auth/sign-out` deletes the session and clears the cookie. It
+   answers 204 whether or not anyone was signed in.
+
+These three are plain HTTP endpoints, not calls of the API: the browser
+navigates to the first two.
+
+An attempt lasts ten minutes and is used once. It lives in a cookie and not
+in the database, so any instance can answer the callback and nothing needs
+cleaning up. A second attempt in the same browser replaces the first.
+
+The return address must be a path on this site. Anything else gives `/`:
+another site, a path under `/api/`, or a path with a `.` or `..` segment,
+which a browser would resolve to somewhere else.
+
+## When sign-in does not succeed
+
+The callback redirects to `/?sign_in_error=<reason>`, never to the return
+address. The reasons:
+
+| Reason | Meaning |
+|---|---|
+| `cancelled` | The person declined at the identity provider. |
+| `restricted` | They have no account and the allowlist does not let them create one. |
+| `unverified` | The provider has not verified their email. This is checked before the allowlist. |
+| `failed` | Anything else: no matching attempt, a token that does not verify, the provider or the database unreachable. Trying again may work. |
+
+No session is created and no account is created or changed in any of them.
+
+## Who may sign in
+
+- A person is found by the provider's id for their account (the subject),
+  never by email. Their stored email follows the provider's at each sign-in.
+- Emails are compared and stored trimmed and in lower case.
+- `ALLOWED_EMAILS` gates the creation of an account and nothing else. Its
+  entries are exact emails or `*@domain`, separated by commas; a domain
+  entry does not cover its subdomains. Unset or
+  blank, anyone with a verified email may sign up. A malformed entry, an
+  empty one included, stops the server starting. Someone who already has an
+  account signs in whatever the list says.
+- `ADMIN_EMAIL` names the bootstrap admin. While no user is an admin, the
+  person who signs in with that email becomes one, whether or not they had
+  an account and whether or not the allowlist allows them. Once any admin
+  exists the setting does nothing; if the last admin is removed it takes
+  effect again. The check and the grant happen in one transaction under a
+  lock, so two instances cannot both grant.
+- A new user's display name is the name from the provider with the spaces
+  at its ends removed and those inside collapsed, or the part of the email
+  before the `@` when that leaves nothing. It is cut to 20 characters, and
+  a space the cut leaves at the end is removed. Later sign-ins never change
+  it.
+
+## Sessions
+
+- The cookie `nommie_session` holds a random token. On an https site the
+  cookie is named `__Host-nommie_session`: the prefix makes a browser accept
+  it only from this exact host over an encrypted connection, so that no
+  other site can plant one. The cookie of a sign-in attempt,
+  `nommie_sign_in`, is prefixed in the same way. The database holds only
+  the token's SHA-256, so a copy of the `sessions` table signs nobody in.
+- The cookie is `HttpOnly` and `SameSite=Lax`, and `Secure` when `PUBLIC_URL`
+  is https. Its path is `/` and it lasts 90 days.
+- A session ends 14 days after it was last used, and 90 days after it began
+  however much it is used. At exactly that instant it has ended. Deleting
+  its row ends it at once.
+- A session's last use is recorded at most once an hour, so most calls write
+  nothing.
+- Signing in again from a browser that holds a session ends that session.
+  Each sign-in also removes every session that has ended, after it has
+  succeeded.
+
+## Knowing the user of a request
+
+Everything under `/api/` passes through `auth.Middleware`, which does two
+things.
+
+- It refuses, with 403, a request from another site that could change
+  something: any method other than `GET`, `HEAD` and `OPTIONS` whose
+  `Sec-Fetch-Site` or `Origin` header shows another origin. `PUBLIC_URL` is
+  always trusted. A request with neither header is not from a browser and is
+  let through.
+- It looks up the session and records the outcome for `auth.UserFrom`. It
+  refuses nobody for being signed out.
+
+`auth.UserFrom(ctx)` returns the user, `auth.ErrSignedOut`, or another error
+when the session could not be looked up. That last case is "unavailable",
+never "signed out": the session may well be valid.
+
+## Settings
+
+| Setting | Meaning |
+|---|---|
+| `PUBLIC_URL` | The origin people reach the site at, with no path, query or fragment. It is kept in the form a browser writes an origin: lower case, no trailing slash, no port that is the scheme's own. Plain http only on this machine. |
+| `OIDC_ISSUER_URL` | The identity provider. `https://accounts.google.com` in production. Plain http only when `PUBLIC_URL` is on this machine. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The site's credentials at the provider. |
+| `ALLOWED_EMAILS`, `ADMIN_EMAIL` | Optional; described above. |
+
+The provider must be told the redirect address `PUBLIC_URL` followed by
+`/api/auth/callback`.
+
+The server contacts the provider on the first sign-in, not at start-up, so
+that the provider being down does not stop people who are signed in from
+playing.
+
+## Signing in without Google
+
+`internal/fakeidp` is a small identity provider that vouches for whoever it
+is told to. The server runs its ordinary sign-in against it and holds no code
+for it; a lint rule keeps it out of the server.
+
+**In development,** run `just fakeidp` beside the server, with the settings
+of `.env.example`. Its sign-in page asks for an email: one not seen before is
+a new person, and the same email is the same person every time. It listens
+on this machine only and refuses any other address, because it will sign in
+anyone, the admin included.
+
+**A program signs in** with two requests and a cookie jar, with no browser:
+
+```
+jar=$(mktemp)
+url=$(curl -s -c "$jar" -o /dev/null -w '%{redirect_url}' http://localhost:8080/api/auth/sign-in)
+curl -s -b "$jar" -c "$jar" -L -o /dev/null --data-urlencode email=player1@example.test "$url"
+```
+
+The jar then holds the session cookie. The form's other fields are `name`,
+`subject` (to choose the provider's id, for instance to change a person's
+email), `unverified=1` and `decision=deny`.
+
+**In tests,** create a provider for each test with `fakeidp.New` and script
+it with `SignInNext`: the next sign-in is answered as that person with no
+form, optionally with a fault such as a wrong nonce or a bad signature.

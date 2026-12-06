@@ -36,15 +36,6 @@ type Game struct {
 // ErrNoGame is returned when no game has the id asked for.
 var ErrNoGame = errors.New("no such game")
 
-// CreateUser adds a user and returns their id.
-func CreateUser(ctx context.Context, tx pgx.Tx) (engine.PlayerID, error) {
-	id, err := db.New(tx).CreateUser(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("creating a user: %w", err)
-	}
-	return engine.PlayerID(id), nil
-}
-
 // CreateGame stores a new game in its lobby and returns it at version 1.
 func CreateGame(ctx context.Context, tx pgx.Tx, name string, lobby engine.Lobby) (Game, error) {
 	q := db.New(tx)

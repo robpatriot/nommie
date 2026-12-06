@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/robpatriot/nommie/internal/auth"
 	"github.com/robpatriot/nommie/internal/config"
 	"github.com/robpatriot/nommie/internal/storage/migrations"
 	"github.com/robpatriot/nommie/internal/trace"
@@ -54,11 +55,26 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	}
 	defer pool.Close()
 
+	authn, err := auth.New(pool, log, auth.Config{
+		PublicURL:    cfg.PublicURL,
+		IssuerURL:    cfg.IssuerURL,
+		ClientID:     cfg.ClientID,
+		ClientSecret: cfg.ClientSecret,
+		Allowlist:    cfg.Allowlist,
+		AdminEmail:   cfg.AdminEmail,
+	})
+	if err != nil {
+		return err
+	}
+	apiMux := http.NewServeMux()
+	authn.Register(apiMux)
+	api := authn.Middleware(apiMux)
+
 	ln, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
 		return fmt.Errorf("listening on %s: %w", cfg.ListenAddr, err)
 	}
-	return serve(ctx, log, ln, newHandler(log, pool))
+	return serve(ctx, log, ln, newHandler(log, pool, api))
 }
 
 // openDatabase returns a pool of connections to a database that is reachable

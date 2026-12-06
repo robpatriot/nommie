@@ -22,7 +22,9 @@ type querier interface {
 func createUser(t *testing.T, q querier) {
 	t.Helper()
 	var id int64
-	if err := q.QueryRow(t.Context(), "INSERT INTO users DEFAULT VALUES RETURNING id").Scan(&id); err != nil {
+	const insert = `INSERT INTO users (subject, email, display_name)
+		VALUES (gen_random_uuid()::text, 'someone@example.test', 'Someone') RETURNING id`
+	if err := q.QueryRow(t.Context(), insert).Scan(&id); err != nil {
 		t.Fatalf("creating a user: %v", err)
 	}
 }

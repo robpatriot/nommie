@@ -48,3 +48,8 @@ run:
 # Run the front-end dev server.
 run-web:
     pnpm --dir web dev
+
+# Run the fake identity provider that development signs in with. It listens
+# on this machine only.
+fakeidp *args:
+    go run ./cmd/fakeidp {{args}}

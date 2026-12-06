@@ -4,6 +4,7 @@ package storage_test
 
 import (
 	"context"
+	crand "crypto/rand"
 	"math/rand/v2"
 	"reflect"
 
@@ -35,11 +36,16 @@ func seedFrom(n int) engine.Seed {
 }
 
 func newUser(t tb, tx pgx.Tx) engine.PlayerID {
-	id, err := storage.CreateUser(t.Context(), tx)
+	name := crand.Text()
+	user, err := storage.CreateUser(t.Context(), tx, storage.NewUser{
+		Subject:     name,
+		Email:       name + "@example.test",
+		DisplayName: name[:12],
+	})
 	if err != nil {
 		t.Fatalf("creating a user: %v", err)
 	}
-	return id
+	return user.ID
 }
 
 // table is a stored game being changed one saved change at a time. Every

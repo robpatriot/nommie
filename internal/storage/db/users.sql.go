@@ -9,14 +9,115 @@ import (
 	"context"
 )
 
-const createUser = `-- name: CreateUser :one
-INSERT INTO users DEFAULT VALUES
-RETURNING id
+const adminExists = `-- name: AdminExists :one
+SELECT EXISTS (SELECT 1 FROM users WHERE is_admin)
 `
 
-func (q *Queries) CreateUser(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, createUser)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
+func (q *Queries) AdminExists(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, adminExists)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const insertUser = `-- name: InsertUser :one
+INSERT INTO users (subject, email, display_name)
+VALUES ($1, $2, $3)
+ON CONFLICT (subject) DO UPDATE SET email = EXCLUDED.email
+RETURNING id, email, display_name, is_admin
+`
+
+type InsertUserParams struct {
+	Subject     string
+	Email       string
+	DisplayName string
+}
+
+type InsertUserRow struct {
+	ID          int64
+	Email       string
+	DisplayName string
+	IsAdmin     bool
+}
+
+// Two first sign-ins of one account may race. The second finds the row the
+// first made and gets it back, so neither fails.
+func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (InsertUserRow, error) {
+	row := q.db.QueryRow(ctx, insertUser, arg.Subject, arg.Email, arg.DisplayName)
+	var i InsertUserRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.DisplayName,
+		&i.IsAdmin,
+	)
+	return i, err
+}
+
+const lockAdmins = `-- name: LockAdmins :exec
+SELECT pg_advisory_xact_lock(hashtext('nommie.admins'))
+`
+
+// Held until the transaction ends. Everything that decides from whether an
+// admin exists takes it first, so that two instances cannot both decide from
+// the same answer (D-11).
+func (q *Queries) LockAdmins(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockAdmins)
+	return err
+}
+
+const setUserAdmin = `-- name: SetUserAdmin :execrows
+UPDATE users SET is_admin = $2 WHERE id = $1
+`
+
+type SetUserAdminParams struct {
+	ID      int64
+	IsAdmin bool
+}
+
+func (q *Queries) SetUserAdmin(ctx context.Context, arg SetUserAdminParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setUserAdmin, arg.ID, arg.IsAdmin)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setUserEmail = `-- name: SetUserEmail :exec
+UPDATE users SET email = $2 WHERE id = $1
+`
+
+type SetUserEmailParams struct {
+	ID    int64
+	Email string
+}
+
+func (q *Queries) SetUserEmail(ctx context.Context, arg SetUserEmailParams) error {
+	_, err := q.db.Exec(ctx, setUserEmail, arg.ID, arg.Email)
+	return err
+}
+
+const userBySubject = `-- name: UserBySubject :one
+SELECT id, email, display_name, is_admin
+FROM users
+WHERE subject = $1
+`
+
+type UserBySubjectRow struct {
+	ID          int64
+	Email       string
+	DisplayName string
+	IsAdmin     bool
+}
+
+func (q *Queries) UserBySubject(ctx context.Context, subject string) (UserBySubjectRow, error) {
+	row := q.db.QueryRow(ctx, userBySubject, subject)
+	var i UserBySubjectRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.DisplayName,
+		&i.IsAdmin,
+	)
+	return i, err
 }
