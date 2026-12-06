@@ -55,6 +55,19 @@ func CreateGame(ctx context.Context, tx pgx.Tx, name string, lobby engine.Lobby)
 	return game, nil
 }
 
+// GameVersion returns the version the game is at. It returns ErrNoGame if
+// there is no game with that id.
+func GameVersion(ctx context.Context, conn Conn, id GameID) (int64, error) {
+	row, err := db.New(conn).GetGame(ctx, int64(id))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, fmt.Errorf("reading the version of game %d: %w", id, ErrNoGame)
+		}
+		return 0, fmt.Errorf("reading the version of game %d: %w", id, err)
+	}
+	return row.Version, nil
+}
+
 // DeleteGame removes a game and everything stored for it.
 func DeleteGame(ctx context.Context, tx pgx.Tx, id GameID) error {
 	n, err := db.New(tx).DeleteGame(ctx, int64(id))

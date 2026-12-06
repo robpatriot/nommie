@@ -1,6 +1,6 @@
 # Nommie rewrite — open items
 
-**Status:** the list of everything not yet decided. Nine items remain; each is waiting for a later point in the build. O-30 and O-32 are questions with options to weigh. O-31 is what remains of one now mostly decided. O-33 and O-35 to O-39 are smaller points that a decision left to be settled or confirmed during the build. Last updated 2026-12-06.
+**Status:** the list of everything not yet decided. Ten items remain; each is waiting for a later point in the build. O-30 and O-32 are questions with options to weigh. O-31 is what remains of one now mostly decided. O-33 and O-35 to O-40 are smaller points that a decision left to be settled or confirmed during the build. Last updated 2026-12-06.
 
 When an item is decided, record the outcome in `decisions.md`, remove the decision's pointer to the item, and delete the item here. A decision that leaves a point unsettled adds an item here and cites it. When the list is empty, delete this file; `decisions.md` is then the complete record.
 
@@ -75,3 +75,8 @@ When an item is decided, record the outcome in `decisions.md`, remove the decisi
 **Question:** What name does an AI seat show from step 7, when the frontend is built, until O-30 decides how AI seats are named?
 **Background:** The engine's AI seat holds a personality and a difficulty and no name, and nothing stores one (D-15). An AI's name must never match a seated human's (D-27). O-30 settles naming for good at step 8, after the frontend needs something to show. If a name is chosen for each seat and not derived, the seat's row needs a column for it.
 **When:** at step 7 of the build order (D-51), with the game room.
+
+### O-40 — Whether to record when an AI played a seat for a human [Storage]
+**Question:** Should the stored game say which bids and cards of a seat were made by the AI standing in for a human who had left?
+**Background:** A seat's row holds who is in it now (D-15, D-25). The bids and plays record the seat and not who was playing it, so a game replayed from its rows shows what each seat did and cannot show which moves were the human's. Nothing reads this today: the scoreboard and the history are by seat.
+**When:** before go-live, or when the history page (D-26) or anything else needs to tell a human's moves from a stand-in's.

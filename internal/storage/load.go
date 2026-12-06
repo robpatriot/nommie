@@ -96,6 +96,11 @@ func loadState(ctx context.Context, q *db.Queries, row db.GetGameRow) (engine.St
 		}
 	}
 	game := engine.Game{Seed: seed, Seats: seats, Host: host, Completed: rounds.completed}
+	if completed := len(rounds.completed); completed > 0 {
+		if game.LastTrick, err = loadFinalTrick(ctx, q, row.ID, completed); err != nil {
+			return nil, err
+		}
+	}
 
 	switch row.Phase {
 	case db.GamePhaseFinished:
@@ -316,4 +321,29 @@ func loadTricks(ctx context.Context, q *db.Queries, id int64, playing *engine.Pl
 		}
 	}
 	return nil
+}
+
+// loadFinalTrick returns the last trick of a round that has been scored.
+func loadFinalTrick(ctx context.Context, q *db.Queries, id int64, round int) (*engine.Trick, error) {
+	rows, err := q.ListFinalTrickPlays(ctx, db.ListFinalTrickPlaysParams{GameID: id, Round: int16(round)})
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) != engine.Seats {
+		return nil, fmt.Errorf("round %d has scores but its last trick has %d cards", round, len(rows))
+	}
+	first := rows[0]
+	if !first.Winner.Valid {
+		return nil, fmt.Errorf("round %d has scores but trick %d has no winner", round, first.Number)
+	}
+	trick := engine.Trick{Leader: engine.Seat(first.Leader), Winner: engine.Seat(first.Winner.Int16)}
+	for i, r := range rows {
+		if int(r.Position) != i {
+			return nil, fmt.Errorf("trick %d of round %d has a card at position %d where position %d should be", r.Number, round, r.Position, i)
+		}
+		if trick.Cards[r.Seat], err = engine.ParseCard(r.Card); err != nil {
+			return nil, fmt.Errorf("trick %d of round %d: %w", r.Number, round, err)
+		}
+	}
+	return &trick, nil
 }

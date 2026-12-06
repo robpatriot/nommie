@@ -39,6 +39,8 @@ const (
 	GameServiceGetGameProcedure = "/nommie.v1.GameService/GetGame"
 	// GameServiceDeleteGameProcedure is the fully-qualified name of the GameService's DeleteGame RPC.
 	GameServiceDeleteGameProcedure = "/nommie.v1.GameService/DeleteGame"
+	// GameServiceWatchGameProcedure is the fully-qualified name of the GameService's WatchGame RPC.
+	GameServiceWatchGameProcedure = "/nommie.v1.GameService/WatchGame"
 	// GameServiceJoinGameProcedure is the fully-qualified name of the GameService's JoinGame RPC.
 	GameServiceJoinGameProcedure = "/nommie.v1.GameService/JoinGame"
 	// GameServiceTakeAISeatProcedure is the fully-qualified name of the GameService's TakeAISeat RPC.
@@ -80,6 +82,11 @@ type GameServiceClient interface {
 	// DeleteGame removes a game and everything stored for it. Only the host
 	// may, and not once the game is finished or abandoned.
 	DeleteGame(context.Context, *connect.Request[v1.DeleteGameRequest]) (*connect.Response[v1.DeleteGameResponse], error)
+	// WatchGame sends the game as the caller may see it, now and after every
+	// change, until the caller closes the stream. Anyone signed in may watch
+	// any game. A stream the server ends without an error is to be opened
+	// again at once: the server is stopping.
+	WatchGame(context.Context, *connect.Request[v1.WatchGameRequest]) (*connect.ServerStreamForClient[v1.WatchGameResponse], error)
 	// JoinGame takes the lowest free seat of a lobby.
 	JoinGame(context.Context, *connect.Request[v1.JoinGameRequest]) (*connect.Response[v1.JoinGameResponse], error)
 	// TakeAISeat takes the seat of the lowest-seated AI player of a lobby,
@@ -140,6 +147,12 @@ func NewGameServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+GameServiceDeleteGameProcedure,
 			connect.WithSchema(gameServiceMethods.ByName("DeleteGame")),
+			connect.WithClientOptions(opts...),
+		),
+		watchGame: connect.NewClient[v1.WatchGameRequest, v1.WatchGameResponse](
+			httpClient,
+			baseURL+GameServiceWatchGameProcedure,
+			connect.WithSchema(gameServiceMethods.ByName("WatchGame")),
 			connect.WithClientOptions(opts...),
 		),
 		joinGame: connect.NewClient[v1.JoinGameRequest, v1.JoinGameResponse](
@@ -228,6 +241,7 @@ type gameServiceClient struct {
 	createGame   *connect.Client[v1.CreateGameRequest, v1.CreateGameResponse]
 	getGame      *connect.Client[v1.GetGameRequest, v1.GetGameResponse]
 	deleteGame   *connect.Client[v1.DeleteGameRequest, v1.DeleteGameResponse]
+	watchGame    *connect.Client[v1.WatchGameRequest, v1.WatchGameResponse]
 	joinGame     *connect.Client[v1.JoinGameRequest, v1.JoinGameResponse]
 	takeAISeat   *connect.Client[v1.TakeAISeatRequest, v1.TakeAISeatResponse]
 	leaveGame    *connect.Client[v1.LeaveGameRequest, v1.LeaveGameResponse]
@@ -256,6 +270,11 @@ func (c *gameServiceClient) GetGame(ctx context.Context, req *connect.Request[v1
 // DeleteGame calls nommie.v1.GameService.DeleteGame.
 func (c *gameServiceClient) DeleteGame(ctx context.Context, req *connect.Request[v1.DeleteGameRequest]) (*connect.Response[v1.DeleteGameResponse], error) {
 	return c.deleteGame.CallUnary(ctx, req)
+}
+
+// WatchGame calls nommie.v1.GameService.WatchGame.
+func (c *gameServiceClient) WatchGame(ctx context.Context, req *connect.Request[v1.WatchGameRequest]) (*connect.ServerStreamForClient[v1.WatchGameResponse], error) {
+	return c.watchGame.CallServerStream(ctx, req)
 }
 
 // JoinGame calls nommie.v1.GameService.JoinGame.
@@ -334,6 +353,11 @@ type GameServiceHandler interface {
 	// DeleteGame removes a game and everything stored for it. Only the host
 	// may, and not once the game is finished or abandoned.
 	DeleteGame(context.Context, *connect.Request[v1.DeleteGameRequest]) (*connect.Response[v1.DeleteGameResponse], error)
+	// WatchGame sends the game as the caller may see it, now and after every
+	// change, until the caller closes the stream. Anyone signed in may watch
+	// any game. A stream the server ends without an error is to be opened
+	// again at once: the server is stopping.
+	WatchGame(context.Context, *connect.Request[v1.WatchGameRequest], *connect.ServerStream[v1.WatchGameResponse]) error
 	// JoinGame takes the lowest free seat of a lobby.
 	JoinGame(context.Context, *connect.Request[v1.JoinGameRequest]) (*connect.Response[v1.JoinGameResponse], error)
 	// TakeAISeat takes the seat of the lowest-seated AI player of a lobby,
@@ -390,6 +414,12 @@ func NewGameServiceHandler(svc GameServiceHandler, opts ...connect.HandlerOption
 		GameServiceDeleteGameProcedure,
 		svc.DeleteGame,
 		connect.WithSchema(gameServiceMethods.ByName("DeleteGame")),
+		connect.WithHandlerOptions(opts...),
+	)
+	gameServiceWatchGameHandler := connect.NewServerStreamHandler(
+		GameServiceWatchGameProcedure,
+		svc.WatchGame,
+		connect.WithSchema(gameServiceMethods.ByName("WatchGame")),
 		connect.WithHandlerOptions(opts...),
 	)
 	gameServiceJoinGameHandler := connect.NewUnaryHandler(
@@ -478,6 +508,8 @@ func NewGameServiceHandler(svc GameServiceHandler, opts ...connect.HandlerOption
 			gameServiceGetGameHandler.ServeHTTP(w, r)
 		case GameServiceDeleteGameProcedure:
 			gameServiceDeleteGameHandler.ServeHTTP(w, r)
+		case GameServiceWatchGameProcedure:
+			gameServiceWatchGameHandler.ServeHTTP(w, r)
 		case GameServiceJoinGameProcedure:
 			gameServiceJoinGameHandler.ServeHTTP(w, r)
 		case GameServiceTakeAISeatProcedure:
@@ -523,6 +555,10 @@ func (UnimplementedGameServiceHandler) GetGame(context.Context, *connect.Request
 
 func (UnimplementedGameServiceHandler) DeleteGame(context.Context, *connect.Request[v1.DeleteGameRequest]) (*connect.Response[v1.DeleteGameResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nommie.v1.GameService.DeleteGame is not implemented"))
+}
+
+func (UnimplementedGameServiceHandler) WatchGame(context.Context, *connect.Request[v1.WatchGameRequest], *connect.ServerStream[v1.WatchGameResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("nommie.v1.GameService.WatchGame is not implemented"))
 }
 
 func (UnimplementedGameServiceHandler) JoinGame(context.Context, *connect.Request[v1.JoinGameRequest]) (*connect.Response[v1.JoinGameResponse], error) {

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"log/slog"
 
 	"connectrpc.com/connect"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/robpatriot/nommie/internal/auth"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
+	"github.com/robpatriot/nommie/internal/gamestream"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/storage"
 )
@@ -17,7 +19,26 @@ import (
 // action of the engine the call is and leaves the rest to the game service:
 // no rule and no access check is written here.
 type gameService struct {
-	games *gameservice.Service
+	games    Games
+	notifier Notifier
+	streams  *gamestream.Streams
+	log      *slog.Logger
+}
+
+// announce tells every server that the game changed, so that each wakes the
+// streams watching it. The change has committed, so a failure here fails
+// nothing: a stream learns of the change at its next heartbeat instead.
+func (g gameService) announce(ctx context.Context, id storage.GameID, change gameservice.Change) {
+	if len(change.Events) == 0 && !change.Deleted {
+		return
+	}
+	// The change stands even if its caller has gone, so the news of it is
+	// sent regardless, within a limit of its own.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), callTimeout)
+	defer cancel()
+	if err := g.notifier.GameChanged(ctx, id); err != nil {
+		g.log.WarnContext(ctx, "a game change was not announced", "game", int64(id), "error", err)
+	}
 }
 
 // caller returns the player making the call.
@@ -33,7 +54,11 @@ func (g gameService) changeTable(ctx context.Context, gameID, version int64, act
 		return gameservice.Change{}, err
 	}
 	change, err := g.games.ChangeTable(ctx, storage.GameID(gameID), player, version, action)
-	return change, gameError(err)
+	if err != nil {
+		return gameservice.Change{}, gameError(err)
+	}
+	g.announce(ctx, storage.GameID(gameID), change)
+	return change, nil
 }
 
 // move makes the caller's move in the card game.
@@ -43,7 +68,11 @@ func (g gameService) move(ctx context.Context, gameID, version int64, action eng
 		return gameservice.Change{}, err
 	}
 	change, err := g.games.Move(ctx, storage.GameID(gameID), player, version, action)
-	return change, gameError(err)
+	if err != nil {
+		return gameservice.Change{}, gameError(err)
+	}
+	g.announce(ctx, storage.GameID(gameID), change)
+	return change, nil
 }
 
 func (g gameService) CreateGame(ctx context.Context, req *connect.Request[nommiev1.CreateGameRequest]) (*connect.Response[nommiev1.CreateGameResponse], error) {
@@ -76,9 +105,12 @@ func (g gameService) DeleteGame(ctx context.Context, req *connect.Request[nommie
 	if err != nil {
 		return nil, err
 	}
-	if _, err := g.games.Delete(ctx, storage.GameID(req.Msg.GetGameId()), player, req.Msg.GetVersion()); err != nil {
+	id := storage.GameID(req.Msg.GetGameId())
+	change, err := g.games.Delete(ctx, id, player, req.Msg.GetVersion())
+	if err != nil {
 		return nil, gameError(err)
 	}
+	g.announce(ctx, id, change)
 	return connect.NewResponse(&nommiev1.DeleteGameResponse{}), nil
 }
 

@@ -7,7 +7,8 @@ import "nommie/v1/game.proto";
 // GameService holds every action a person takes on a game. Each action on
 // an existing game carries the version of the game it was based on, and is
 // refused if the game has changed since. An action that changes the game
-// answers with its new version; the state itself is read with GetGame.
+// answers with its new version; the state itself is read with GetGame or
+// arrives on WatchGame.
 service GameService {
   // CreateGame makes a new game in its lobby, with the caller seated as its
   // host.
@@ -18,6 +19,11 @@ service GameService {
   // DeleteGame removes a game and everything stored for it. Only the host
   // may, and not once the game is finished or abandoned.
   rpc DeleteGame(DeleteGameRequest) returns (DeleteGameResponse);
+  // WatchGame sends the game as the caller may see it, now and after every
+  // change, until the caller closes the stream. Anyone signed in may watch
+  // any game. A stream the server ends without an error is to be opened
+  // again at once: the server is stopping.
+  rpc WatchGame(WatchGameRequest) returns (stream WatchGameResponse);
 
   // JoinGame takes the lowest free seat of a lobby.
   rpc JoinGame(JoinGameRequest) returns (JoinGameResponse);
@@ -78,6 +84,37 @@ message DeleteGameRequest {
 }
 
 message DeleteGameResponse {}
+
+message WatchGameRequest {
+  int64 game_id = 1;
+  // The version of the game the caller already holds, or 0 for none. When
+  // the game is still at it, the stream opens with a heartbeat and sends no
+  // snapshot until the game changes.
+  int64 last_version = 2;
+}
+
+// WatchGameResponse is one message of the stream. The versions a stream
+// sends never go down.
+message WatchGameResponse {
+  oneof message {
+    // The whole game, as it now stands. It replaces whatever the caller
+    // held.
+    GameSnapshot snapshot = 1;
+    Heartbeat heartbeat = 2;
+    GameDeleted deleted = 3;
+  }
+}
+
+// Heartbeat says the stream is alive. It is sent whenever a set time has
+// passed with the game unchanged.
+message Heartbeat {
+  // The game's version, which the caller already holds.
+  int64 version = 1;
+}
+
+// GameDeleted says the game is gone: its host deleted it, or the last
+// person left its lobby. It is the stream's last message.
+message GameDeleted {}
 
 message JoinGameRequest {
   int64 game_id = 1;

@@ -70,6 +70,9 @@ type GameView struct {
 	Host      PlayerID
 	Completed []RoundResult
 	Totals    [Seats]int
+	// LastTrick is the final trick of the round completed most recently, or
+	// nil if none has been.
+	LastTrick *Trick
 	// CanTakeSeatBack is set when the viewer left a seat in this game and may
 	// return to it with the TakeSeatBack action.
 	CanTakeSeatBack bool
@@ -265,6 +268,10 @@ func (g Game) gameView(viewer Viewer, inProgress bool) GameView {
 		Host:      g.Host,
 		Completed: slices.Clone(g.Completed),
 		Totals:    g.Totals(),
+	}
+	if g.LastTrick != nil {
+		trick := *g.LastTrick
+		v.LastTrick = &trick
 	}
 	if !inProgress {
 		return v

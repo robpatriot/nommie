@@ -3,12 +3,12 @@
 How the page talks to the server: the calls, the errors they answer with,
 and the rate limits. The definitions are in `proto/`; the code is
 `internal/api`, `internal/apierror` and `internal/ratelimit`. Sign-in is in
-`docs/sign-in.md`.
+`docs/sign-in.md`, and the game stream in `docs/live-updates.md`.
 
 ## Definitions and transport
 
 - The API is defined in protobuf under `proto/nommie/v1/` and served with
-  Connect. Actions are unary calls.
+  Connect. Actions are unary calls; `WatchGame` is a server stream.
 - A call is a `POST` to `/api/<package>.<Service>/<Method>`, such as
   `/api/nommie.v1.UserService/GetMe`. The server accepts the binary and the
   JSON encoding.
@@ -31,8 +31,8 @@ limit straight to the interceptor to refuse.
 ## The calls
 
 `UserService.GetMe` returns the signed-in user. `GameService` holds every
-action a person takes on a game; the comments in
-`proto/nommie/v1/game_service.proto` say what each does.
+action a person takes on a game, and the stream that follows one; the
+comments in `proto/nommie/v1/game_service.proto` say what each does.
 
 - **Each call is one action of the engine.** A handler names the action and
   passes it to the game service (`internal/gameservice`), which loads the
@@ -41,9 +41,10 @@ action a person takes on a game; the comments in
 - **Every action on an existing game carries the version it was based on.**
   The game service refuses it with `VERSION_CONFLICT` if the game has moved
   on, and with `VALIDATION_ERROR` for the field `version` if it carries
-  none. `CreateGame` and `GetGame` carry no version.
+  none. `CreateGame`, `GetGame` and `WatchGame` carry no version to check.
 - **An action answers with the game's new version and nothing of its
-  state.** `GetGame` returns the state. An action that changed nothing, such
+  state.** `GetGame` returns the state, and `WatchGame` sends it after every
+  change, the caller's own included. An action that changed nothing, such
   as marking ready when already ready, answers with the version unchanged.
   `LeaveGame` also says when it deleted the game: the caller was the last
   human of a lobby. Its version is then 0.
@@ -53,6 +54,10 @@ action a person takes on a game; the comments in
   own. The choices open to the caller are in the snapshot, set only when it
   is their turn: the bids with the reason any is refused, the trumps, the
   playable cards.
+- **A snapshot holds no account of what happened,** only what is now true.
+  It carries the completed tricks of the round being played, and the last
+  trick of the round before (`docs/live-updates.md`), so a page can show how
+  a trick or a round ended from the state alone.
 - **Seats are numbered 1 to 4 in the API** and 0 to 3 in the engine, so an
   unset seat in a message is never a real one. A list "by seat" holds four
   entries, the first being seat 1's.
@@ -81,7 +86,8 @@ action a person takes on a game; the comments in
   is unspecified or holds a number its definition lacks, at any depth, with
   `VALIDATION_ERROR` and the path of the field, such as `seat` or
   `card.rank`. A message field left out is treated as empty, so a `PlayCard`
-  with no card is refused for `card.rank`.
+  with no card is refused for `card.rank`. A stream's request is checked in
+  the same way.
 - **A bid of 0 is a real bid.** `Bid` marks its number optional, and a
   request with none is refused with `VALIDATION_ERROR` for `tricks`.
 - **`RemovePlayer` must name a user.** A `user_id` below 1 is refused with
@@ -116,11 +122,14 @@ error response.
 - **A unary call has three seconds.** The interceptor sets the deadline,
   and the pool and every statement inherit it through the context, so a
   database that has stopped answering holds no call, and no connection,
-  for longer. A stream has no deadline. The look-up of the session comes
+  for longer. A stream has no deadline; each read of the database it makes
+  has three seconds, and running out of them ends the stream with
+  `TIMEOUT`. The look-up of the session comes
   before the interceptor and has three seconds of its own; running out of
   them is a session that could not be looked up.
-- A step inside a call that ran out of a time limit of its own is not a
-  timeout of the call: it is `INTERNAL`, like any other unnamed error.
+- Any other step inside a call that ran out of a time limit of its own is
+  not a timeout of the call: it is `INTERNAL`, like any other unnamed
+  error.
 - **The database could not be reached** when no connection could be made or
   the one in use was lost. `storage.Unreachable` decides, because only that
   package knows the driver's errors; no handler names the fault. An error
@@ -132,7 +141,8 @@ error response.
 - A session that could not be looked up is never answered as signed out: the
   session may well be valid, and the page must not sign the person out.
 - A call whose caller went away is answered `canceled`, with no detail.
-  Nobody reads it.
+  Nobody reads it. A stream whose message could not be sent is treated the
+  same.
 - `RATE_LIMITED` has one parameter, `retry_after`: the whole seconds to
   wait, rounded up, at least 1.
 
@@ -187,6 +197,9 @@ Some answers never reach the interceptor, and hold no `ErrorDetail`:
 - Connect refuses, by itself, a body it cannot decode (`invalid_argument`),
   one over the size limit (`resource_exhausted`), and a malformed timeout or
   an unknown compression or content type.
+- A stream's request is read inside the call, so the same refusals of it
+  pass through the interceptor. They are sent unchanged, with no
+  `ErrorDetail`, and logged.
 - A path under `/api/` that no call has is a plain 404.
 - A proxy in front answers for itself when no server is up.
 

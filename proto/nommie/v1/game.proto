@@ -192,6 +192,10 @@ message GameProgress {
   // Whether the viewer is the last human playing, so that their leaving
   // would end the game.
   bool leave_ends_game = 6;
+  // The final trick of the round completed most recently, so that a page
+  // can show how the round ended once the next has begun. Unset until a
+  // round has been completed.
+  Trick last_trick = 7;
 }
 
 // RoundState is the part of a snapshot that describes a round in progress.

@@ -295,6 +295,248 @@ func (*DeleteGameResponse) Descriptor() ([]byte, []int) {
 	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{5}
 }
 
+type WatchGameRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	GameId int64                  `protobuf:"varint,1,opt,name=game_id,json=gameId,proto3" json:"game_id,omitempty"`
+	// The version of the game the caller already holds, or 0 for none. When
+	// the game is still at it, the stream opens with a heartbeat and sends no
+	// snapshot until the game changes.
+	LastVersion   int64 `protobuf:"varint,2,opt,name=last_version,json=lastVersion,proto3" json:"last_version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchGameRequest) Reset() {
+	*x = WatchGameRequest{}
+	mi := &file_nommie_v1_game_service_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchGameRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchGameRequest) ProtoMessage() {}
+
+func (x *WatchGameRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_game_service_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchGameRequest.ProtoReflect.Descriptor instead.
+func (*WatchGameRequest) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *WatchGameRequest) GetGameId() int64 {
+	if x != nil {
+		return x.GameId
+	}
+	return 0
+}
+
+func (x *WatchGameRequest) GetLastVersion() int64 {
+	if x != nil {
+		return x.LastVersion
+	}
+	return 0
+}
+
+// WatchGameResponse is one message of the stream. The versions a stream
+// sends never go down.
+type WatchGameResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Message:
+	//
+	//	*WatchGameResponse_Snapshot
+	//	*WatchGameResponse_Heartbeat
+	//	*WatchGameResponse_Deleted
+	Message       isWatchGameResponse_Message `protobuf_oneof:"message"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchGameResponse) Reset() {
+	*x = WatchGameResponse{}
+	mi := &file_nommie_v1_game_service_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchGameResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchGameResponse) ProtoMessage() {}
+
+func (x *WatchGameResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_game_service_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchGameResponse.ProtoReflect.Descriptor instead.
+func (*WatchGameResponse) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *WatchGameResponse) GetMessage() isWatchGameResponse_Message {
+	if x != nil {
+		return x.Message
+	}
+	return nil
+}
+
+func (x *WatchGameResponse) GetSnapshot() *GameSnapshot {
+	if x != nil {
+		if x, ok := x.Message.(*WatchGameResponse_Snapshot); ok {
+			return x.Snapshot
+		}
+	}
+	return nil
+}
+
+func (x *WatchGameResponse) GetHeartbeat() *Heartbeat {
+	if x != nil {
+		if x, ok := x.Message.(*WatchGameResponse_Heartbeat); ok {
+			return x.Heartbeat
+		}
+	}
+	return nil
+}
+
+func (x *WatchGameResponse) GetDeleted() *GameDeleted {
+	if x != nil {
+		if x, ok := x.Message.(*WatchGameResponse_Deleted); ok {
+			return x.Deleted
+		}
+	}
+	return nil
+}
+
+type isWatchGameResponse_Message interface {
+	isWatchGameResponse_Message()
+}
+
+type WatchGameResponse_Snapshot struct {
+	// The whole game, as it now stands. It replaces whatever the caller
+	// held.
+	Snapshot *GameSnapshot `protobuf:"bytes,1,opt,name=snapshot,proto3,oneof"`
+}
+
+type WatchGameResponse_Heartbeat struct {
+	Heartbeat *Heartbeat `protobuf:"bytes,2,opt,name=heartbeat,proto3,oneof"`
+}
+
+type WatchGameResponse_Deleted struct {
+	Deleted *GameDeleted `protobuf:"bytes,3,opt,name=deleted,proto3,oneof"`
+}
+
+func (*WatchGameResponse_Snapshot) isWatchGameResponse_Message() {}
+
+func (*WatchGameResponse_Heartbeat) isWatchGameResponse_Message() {}
+
+func (*WatchGameResponse_Deleted) isWatchGameResponse_Message() {}
+
+// Heartbeat says the stream is alive. It is sent whenever a set time has
+// passed with the game unchanged.
+type Heartbeat struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The game's version, which the caller already holds.
+	Version       int64 `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Heartbeat) Reset() {
+	*x = Heartbeat{}
+	mi := &file_nommie_v1_game_service_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Heartbeat) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Heartbeat) ProtoMessage() {}
+
+func (x *Heartbeat) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_game_service_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Heartbeat.ProtoReflect.Descriptor instead.
+func (*Heartbeat) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *Heartbeat) GetVersion() int64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+// GameDeleted says the game is gone: its host deleted it, or the last
+// person left its lobby. It is the stream's last message.
+type GameDeleted struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GameDeleted) Reset() {
+	*x = GameDeleted{}
+	mi := &file_nommie_v1_game_service_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GameDeleted) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GameDeleted) ProtoMessage() {}
+
+func (x *GameDeleted) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_game_service_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GameDeleted.ProtoReflect.Descriptor instead.
+func (*GameDeleted) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{9}
+}
+
 type JoinGameRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	GameId        int64                  `protobuf:"varint,1,opt,name=game_id,json=gameId,proto3" json:"game_id,omitempty"`
@@ -305,7 +547,7 @@ type JoinGameRequest struct {
 
 func (x *JoinGameRequest) Reset() {
 	*x = JoinGameRequest{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[6]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -317,7 +559,7 @@ func (x *JoinGameRequest) String() string {
 func (*JoinGameRequest) ProtoMessage() {}
 
 func (x *JoinGameRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[6]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -330,7 +572,7 @@ func (x *JoinGameRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JoinGameRequest.ProtoReflect.Descriptor instead.
 func (*JoinGameRequest) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{6}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *JoinGameRequest) GetGameId() int64 {
@@ -356,7 +598,7 @@ type JoinGameResponse struct {
 
 func (x *JoinGameResponse) Reset() {
 	*x = JoinGameResponse{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[7]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -368,7 +610,7 @@ func (x *JoinGameResponse) String() string {
 func (*JoinGameResponse) ProtoMessage() {}
 
 func (x *JoinGameResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[7]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -381,7 +623,7 @@ func (x *JoinGameResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JoinGameResponse.ProtoReflect.Descriptor instead.
 func (*JoinGameResponse) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{7}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *JoinGameResponse) GetVersion() int64 {
@@ -401,7 +643,7 @@ type TakeAISeatRequest struct {
 
 func (x *TakeAISeatRequest) Reset() {
 	*x = TakeAISeatRequest{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[8]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -413,7 +655,7 @@ func (x *TakeAISeatRequest) String() string {
 func (*TakeAISeatRequest) ProtoMessage() {}
 
 func (x *TakeAISeatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[8]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -426,7 +668,7 @@ func (x *TakeAISeatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakeAISeatRequest.ProtoReflect.Descriptor instead.
 func (*TakeAISeatRequest) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{8}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *TakeAISeatRequest) GetGameId() int64 {
@@ -452,7 +694,7 @@ type TakeAISeatResponse struct {
 
 func (x *TakeAISeatResponse) Reset() {
 	*x = TakeAISeatResponse{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[9]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -464,7 +706,7 @@ func (x *TakeAISeatResponse) String() string {
 func (*TakeAISeatResponse) ProtoMessage() {}
 
 func (x *TakeAISeatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[9]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -477,7 +719,7 @@ func (x *TakeAISeatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakeAISeatResponse.ProtoReflect.Descriptor instead.
 func (*TakeAISeatResponse) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{9}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *TakeAISeatResponse) GetVersion() int64 {
@@ -497,7 +739,7 @@ type LeaveGameRequest struct {
 
 func (x *LeaveGameRequest) Reset() {
 	*x = LeaveGameRequest{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[10]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -509,7 +751,7 @@ func (x *LeaveGameRequest) String() string {
 func (*LeaveGameRequest) ProtoMessage() {}
 
 func (x *LeaveGameRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[10]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -522,7 +764,7 @@ func (x *LeaveGameRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveGameRequest.ProtoReflect.Descriptor instead.
 func (*LeaveGameRequest) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{10}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *LeaveGameRequest) GetGameId() int64 {
@@ -551,7 +793,7 @@ type LeaveGameResponse struct {
 
 func (x *LeaveGameResponse) Reset() {
 	*x = LeaveGameResponse{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[11]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -563,7 +805,7 @@ func (x *LeaveGameResponse) String() string {
 func (*LeaveGameResponse) ProtoMessage() {}
 
 func (x *LeaveGameResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[11]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -576,7 +818,7 @@ func (x *LeaveGameResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveGameResponse.ProtoReflect.Descriptor instead.
 func (*LeaveGameResponse) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{11}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *LeaveGameResponse) GetVersion() int64 {
@@ -603,7 +845,7 @@ type TakeSeatBackRequest struct {
 
 func (x *TakeSeatBackRequest) Reset() {
 	*x = TakeSeatBackRequest{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[12]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -615,7 +857,7 @@ func (x *TakeSeatBackRequest) String() string {
 func (*TakeSeatBackRequest) ProtoMessage() {}
 
 func (x *TakeSeatBackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[12]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -628,7 +870,7 @@ func (x *TakeSeatBackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakeSeatBackRequest.ProtoReflect.Descriptor instead.
 func (*TakeSeatBackRequest) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{12}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *TakeSeatBackRequest) GetGameId() int64 {
@@ -654,7 +896,7 @@ type TakeSeatBackResponse struct {
 
 func (x *TakeSeatBackResponse) Reset() {
 	*x = TakeSeatBackResponse{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[13]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -666,7 +908,7 @@ func (x *TakeSeatBackResponse) String() string {
 func (*TakeSeatBackResponse) ProtoMessage() {}
 
 func (x *TakeSeatBackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[13]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -679,7 +921,7 @@ func (x *TakeSeatBackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakeSeatBackResponse.ProtoReflect.Descriptor instead.
 func (*TakeSeatBackResponse) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{13}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *TakeSeatBackResponse) GetVersion() int64 {
@@ -700,7 +942,7 @@ type SetReadyRequest struct {
 
 func (x *SetReadyRequest) Reset() {
 	*x = SetReadyRequest{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[14]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -712,7 +954,7 @@ func (x *SetReadyRequest) String() string {
 func (*SetReadyRequest) ProtoMessage() {}
 
 func (x *SetReadyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[14]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -725,7 +967,7 @@ func (x *SetReadyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetReadyRequest.ProtoReflect.Descriptor instead.
 func (*SetReadyRequest) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{14}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SetReadyRequest) GetGameId() int64 {
@@ -758,7 +1000,7 @@ type SetReadyResponse struct {
 
 func (x *SetReadyResponse) Reset() {
 	*x = SetReadyResponse{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[15]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -770,7 +1012,7 @@ func (x *SetReadyResponse) String() string {
 func (*SetReadyResponse) ProtoMessage() {}
 
 func (x *SetReadyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[15]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -783,7 +1025,7 @@ func (x *SetReadyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetReadyResponse.ProtoReflect.Descriptor instead.
 func (*SetReadyResponse) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{15}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SetReadyResponse) GetVersion() int64 {
@@ -805,7 +1047,7 @@ type AddAIRequest struct {
 
 func (x *AddAIRequest) Reset() {
 	*x = AddAIRequest{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[16]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -817,7 +1059,7 @@ func (x *AddAIRequest) String() string {
 func (*AddAIRequest) ProtoMessage() {}
 
 func (x *AddAIRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[16]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -830,7 +1072,7 @@ func (x *AddAIRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddAIRequest.ProtoReflect.Descriptor instead.
 func (*AddAIRequest) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{16}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *AddAIRequest) GetGameId() int64 {
@@ -870,7 +1112,7 @@ type AddAIResponse struct {
 
 func (x *AddAIResponse) Reset() {
 	*x = AddAIResponse{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[17]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -882,7 +1124,7 @@ func (x *AddAIResponse) String() string {
 func (*AddAIResponse) ProtoMessage() {}
 
 func (x *AddAIResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[17]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -895,7 +1137,7 @@ func (x *AddAIResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddAIResponse.ProtoReflect.Descriptor instead.
 func (*AddAIResponse) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{17}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *AddAIResponse) GetVersion() int64 {
@@ -916,7 +1158,7 @@ type RemoveAIRequest struct {
 
 func (x *RemoveAIRequest) Reset() {
 	*x = RemoveAIRequest{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[18]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -928,7 +1170,7 @@ func (x *RemoveAIRequest) String() string {
 func (*RemoveAIRequest) ProtoMessage() {}
 
 func (x *RemoveAIRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[18]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -941,7 +1183,7 @@ func (x *RemoveAIRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveAIRequest.ProtoReflect.Descriptor instead.
 func (*RemoveAIRequest) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{18}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *RemoveAIRequest) GetGameId() int64 {
@@ -974,7 +1216,7 @@ type RemoveAIResponse struct {
 
 func (x *RemoveAIResponse) Reset() {
 	*x = RemoveAIResponse{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[19]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -986,7 +1228,7 @@ func (x *RemoveAIResponse) String() string {
 func (*RemoveAIResponse) ProtoMessage() {}
 
 func (x *RemoveAIResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[19]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -999,7 +1241,7 @@ func (x *RemoveAIResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveAIResponse.ProtoReflect.Descriptor instead.
 func (*RemoveAIResponse) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{19}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *RemoveAIResponse) GetVersion() int64 {
@@ -1022,7 +1264,7 @@ type ChangeAIRequest struct {
 
 func (x *ChangeAIRequest) Reset() {
 	*x = ChangeAIRequest{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[20]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1034,7 +1276,7 @@ func (x *ChangeAIRequest) String() string {
 func (*ChangeAIRequest) ProtoMessage() {}
 
 func (x *ChangeAIRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[20]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1047,7 +1289,7 @@ func (x *ChangeAIRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeAIRequest.ProtoReflect.Descriptor instead.
 func (*ChangeAIRequest) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{20}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ChangeAIRequest) GetGameId() int64 {
@@ -1094,7 +1336,7 @@ type ChangeAIResponse struct {
 
 func (x *ChangeAIResponse) Reset() {
 	*x = ChangeAIResponse{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[21]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1106,7 +1348,7 @@ func (x *ChangeAIResponse) String() string {
 func (*ChangeAIResponse) ProtoMessage() {}
 
 func (x *ChangeAIResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[21]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1119,7 +1361,7 @@ func (x *ChangeAIResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeAIResponse.ProtoReflect.Descriptor instead.
 func (*ChangeAIResponse) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{21}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ChangeAIResponse) GetVersion() int64 {
@@ -1140,7 +1382,7 @@ type RemovePlayerRequest struct {
 
 func (x *RemovePlayerRequest) Reset() {
 	*x = RemovePlayerRequest{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[22]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1152,7 +1394,7 @@ func (x *RemovePlayerRequest) String() string {
 func (*RemovePlayerRequest) ProtoMessage() {}
 
 func (x *RemovePlayerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[22]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1165,7 +1407,7 @@ func (x *RemovePlayerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemovePlayerRequest.ProtoReflect.Descriptor instead.
 func (*RemovePlayerRequest) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{22}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *RemovePlayerRequest) GetGameId() int64 {
@@ -1198,7 +1440,7 @@ type RemovePlayerResponse struct {
 
 func (x *RemovePlayerResponse) Reset() {
 	*x = RemovePlayerResponse{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[23]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1210,7 +1452,7 @@ func (x *RemovePlayerResponse) String() string {
 func (*RemovePlayerResponse) ProtoMessage() {}
 
 func (x *RemovePlayerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[23]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1223,7 +1465,7 @@ func (x *RemovePlayerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemovePlayerResponse.ProtoReflect.Descriptor instead.
 func (*RemovePlayerResponse) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{23}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *RemovePlayerResponse) GetVersion() int64 {
@@ -1243,7 +1485,7 @@ type StartGameRequest struct {
 
 func (x *StartGameRequest) Reset() {
 	*x = StartGameRequest{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[24]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1255,7 +1497,7 @@ func (x *StartGameRequest) String() string {
 func (*StartGameRequest) ProtoMessage() {}
 
 func (x *StartGameRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[24]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1268,7 +1510,7 @@ func (x *StartGameRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartGameRequest.ProtoReflect.Descriptor instead.
 func (*StartGameRequest) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{24}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *StartGameRequest) GetGameId() int64 {
@@ -1294,7 +1536,7 @@ type StartGameResponse struct {
 
 func (x *StartGameResponse) Reset() {
 	*x = StartGameResponse{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[25]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1306,7 +1548,7 @@ func (x *StartGameResponse) String() string {
 func (*StartGameResponse) ProtoMessage() {}
 
 func (x *StartGameResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[25]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1319,7 +1561,7 @@ func (x *StartGameResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartGameResponse.ProtoReflect.Descriptor instead.
 func (*StartGameResponse) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{25}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *StartGameResponse) GetVersion() int64 {
@@ -1341,7 +1583,7 @@ type BidRequest struct {
 
 func (x *BidRequest) Reset() {
 	*x = BidRequest{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[26]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1353,7 +1595,7 @@ func (x *BidRequest) String() string {
 func (*BidRequest) ProtoMessage() {}
 
 func (x *BidRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[26]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1366,7 +1608,7 @@ func (x *BidRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BidRequest.ProtoReflect.Descriptor instead.
 func (*BidRequest) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{26}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *BidRequest) GetGameId() int64 {
@@ -1399,7 +1641,7 @@ type BidResponse struct {
 
 func (x *BidResponse) Reset() {
 	*x = BidResponse{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[27]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1411,7 +1653,7 @@ func (x *BidResponse) String() string {
 func (*BidResponse) ProtoMessage() {}
 
 func (x *BidResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[27]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1424,7 +1666,7 @@ func (x *BidResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BidResponse.ProtoReflect.Descriptor instead.
 func (*BidResponse) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{27}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *BidResponse) GetVersion() int64 {
@@ -1445,7 +1687,7 @@ type ChooseTrumpRequest struct {
 
 func (x *ChooseTrumpRequest) Reset() {
 	*x = ChooseTrumpRequest{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[28]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1457,7 +1699,7 @@ func (x *ChooseTrumpRequest) String() string {
 func (*ChooseTrumpRequest) ProtoMessage() {}
 
 func (x *ChooseTrumpRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[28]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1470,7 +1712,7 @@ func (x *ChooseTrumpRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChooseTrumpRequest.ProtoReflect.Descriptor instead.
 func (*ChooseTrumpRequest) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{28}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ChooseTrumpRequest) GetGameId() int64 {
@@ -1503,7 +1745,7 @@ type ChooseTrumpResponse struct {
 
 func (x *ChooseTrumpResponse) Reset() {
 	*x = ChooseTrumpResponse{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[29]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1515,7 +1757,7 @@ func (x *ChooseTrumpResponse) String() string {
 func (*ChooseTrumpResponse) ProtoMessage() {}
 
 func (x *ChooseTrumpResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[29]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1528,7 +1770,7 @@ func (x *ChooseTrumpResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChooseTrumpResponse.ProtoReflect.Descriptor instead.
 func (*ChooseTrumpResponse) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{29}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ChooseTrumpResponse) GetVersion() int64 {
@@ -1549,7 +1791,7 @@ type PlayCardRequest struct {
 
 func (x *PlayCardRequest) Reset() {
 	*x = PlayCardRequest{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[30]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1561,7 +1803,7 @@ func (x *PlayCardRequest) String() string {
 func (*PlayCardRequest) ProtoMessage() {}
 
 func (x *PlayCardRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[30]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1574,7 +1816,7 @@ func (x *PlayCardRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlayCardRequest.ProtoReflect.Descriptor instead.
 func (*PlayCardRequest) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{30}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *PlayCardRequest) GetGameId() int64 {
@@ -1607,7 +1849,7 @@ type PlayCardResponse struct {
 
 func (x *PlayCardResponse) Reset() {
 	*x = PlayCardResponse{}
-	mi := &file_nommie_v1_game_service_proto_msgTypes[31]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1619,7 +1861,7 @@ func (x *PlayCardResponse) String() string {
 func (*PlayCardResponse) ProtoMessage() {}
 
 func (x *PlayCardResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_service_proto_msgTypes[31]
+	mi := &file_nommie_v1_game_service_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1632,7 +1874,7 @@ func (x *PlayCardResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlayCardResponse.ProtoReflect.Descriptor instead.
 func (*PlayCardResponse) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{31}
+	return file_nommie_v1_game_service_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *PlayCardResponse) GetVersion() int64 {
@@ -1659,7 +1901,18 @@ const file_nommie_v1_game_service_proto_rawDesc = "" +
 	"\x11DeleteGameRequest\x12\x17\n" +
 	"\agame_id\x18\x01 \x01(\x03R\x06gameId\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\"\x14\n" +
-	"\x12DeleteGameResponse\"D\n" +
+	"\x12DeleteGameResponse\"N\n" +
+	"\x10WatchGameRequest\x12\x17\n" +
+	"\agame_id\x18\x01 \x01(\x03R\x06gameId\x12!\n" +
+	"\flast_version\x18\x02 \x01(\x03R\vlastVersion\"\xbf\x01\n" +
+	"\x11WatchGameResponse\x125\n" +
+	"\bsnapshot\x18\x01 \x01(\v2\x17.nommie.v1.GameSnapshotH\x00R\bsnapshot\x124\n" +
+	"\theartbeat\x18\x02 \x01(\v2\x14.nommie.v1.HeartbeatH\x00R\theartbeat\x122\n" +
+	"\adeleted\x18\x03 \x01(\v2\x16.nommie.v1.GameDeletedH\x00R\adeletedB\t\n" +
+	"\amessage\"%\n" +
+	"\tHeartbeat\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\x03R\aversion\"\r\n" +
+	"\vGameDeleted\"D\n" +
 	"\x0fJoinGameRequest\x12\x17\n" +
 	"\agame_id\x18\x01 \x01(\x03R\x06gameId\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\",\n" +
@@ -1742,13 +1995,14 @@ const file_nommie_v1_game_service_proto_rawDesc = "" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\x12#\n" +
 	"\x04card\x18\x03 \x01(\v2\x0f.nommie.v1.CardR\x04card\",\n" +
 	"\x10PlayCardResponse\x12\x18\n" +
-	"\aversion\x18\x01 \x01(\x03R\aversion2\xfb\b\n" +
+	"\aversion\x18\x01 \x01(\x03R\aversion2\xc5\t\n" +
 	"\vGameService\x12I\n" +
 	"\n" +
 	"CreateGame\x12\x1c.nommie.v1.CreateGameRequest\x1a\x1d.nommie.v1.CreateGameResponse\x12@\n" +
 	"\aGetGame\x12\x19.nommie.v1.GetGameRequest\x1a\x1a.nommie.v1.GetGameResponse\x12I\n" +
 	"\n" +
-	"DeleteGame\x12\x1c.nommie.v1.DeleteGameRequest\x1a\x1d.nommie.v1.DeleteGameResponse\x12C\n" +
+	"DeleteGame\x12\x1c.nommie.v1.DeleteGameRequest\x1a\x1d.nommie.v1.DeleteGameResponse\x12H\n" +
+	"\tWatchGame\x12\x1b.nommie.v1.WatchGameRequest\x1a\x1c.nommie.v1.WatchGameResponse0\x01\x12C\n" +
 	"\bJoinGame\x12\x1a.nommie.v1.JoinGameRequest\x1a\x1b.nommie.v1.JoinGameResponse\x12I\n" +
 	"\n" +
 	"TakeAISeat\x12\x1c.nommie.v1.TakeAISeatRequest\x1a\x1d.nommie.v1.TakeAISeatResponse\x12F\n" +
@@ -1778,7 +2032,7 @@ func file_nommie_v1_game_service_proto_rawDescGZIP() []byte {
 	return file_nommie_v1_game_service_proto_rawDescData
 }
 
-var file_nommie_v1_game_service_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_nommie_v1_game_service_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_nommie_v1_game_service_proto_goTypes = []any{
 	(*CreateGameRequest)(nil),    // 0: nommie.v1.CreateGameRequest
 	(*CreateGameResponse)(nil),   // 1: nommie.v1.CreateGameResponse
@@ -1786,86 +2040,95 @@ var file_nommie_v1_game_service_proto_goTypes = []any{
 	(*GetGameResponse)(nil),      // 3: nommie.v1.GetGameResponse
 	(*DeleteGameRequest)(nil),    // 4: nommie.v1.DeleteGameRequest
 	(*DeleteGameResponse)(nil),   // 5: nommie.v1.DeleteGameResponse
-	(*JoinGameRequest)(nil),      // 6: nommie.v1.JoinGameRequest
-	(*JoinGameResponse)(nil),     // 7: nommie.v1.JoinGameResponse
-	(*TakeAISeatRequest)(nil),    // 8: nommie.v1.TakeAISeatRequest
-	(*TakeAISeatResponse)(nil),   // 9: nommie.v1.TakeAISeatResponse
-	(*LeaveGameRequest)(nil),     // 10: nommie.v1.LeaveGameRequest
-	(*LeaveGameResponse)(nil),    // 11: nommie.v1.LeaveGameResponse
-	(*TakeSeatBackRequest)(nil),  // 12: nommie.v1.TakeSeatBackRequest
-	(*TakeSeatBackResponse)(nil), // 13: nommie.v1.TakeSeatBackResponse
-	(*SetReadyRequest)(nil),      // 14: nommie.v1.SetReadyRequest
-	(*SetReadyResponse)(nil),     // 15: nommie.v1.SetReadyResponse
-	(*AddAIRequest)(nil),         // 16: nommie.v1.AddAIRequest
-	(*AddAIResponse)(nil),        // 17: nommie.v1.AddAIResponse
-	(*RemoveAIRequest)(nil),      // 18: nommie.v1.RemoveAIRequest
-	(*RemoveAIResponse)(nil),     // 19: nommie.v1.RemoveAIResponse
-	(*ChangeAIRequest)(nil),      // 20: nommie.v1.ChangeAIRequest
-	(*ChangeAIResponse)(nil),     // 21: nommie.v1.ChangeAIResponse
-	(*RemovePlayerRequest)(nil),  // 22: nommie.v1.RemovePlayerRequest
-	(*RemovePlayerResponse)(nil), // 23: nommie.v1.RemovePlayerResponse
-	(*StartGameRequest)(nil),     // 24: nommie.v1.StartGameRequest
-	(*StartGameResponse)(nil),    // 25: nommie.v1.StartGameResponse
-	(*BidRequest)(nil),           // 26: nommie.v1.BidRequest
-	(*BidResponse)(nil),          // 27: nommie.v1.BidResponse
-	(*ChooseTrumpRequest)(nil),   // 28: nommie.v1.ChooseTrumpRequest
-	(*ChooseTrumpResponse)(nil),  // 29: nommie.v1.ChooseTrumpResponse
-	(*PlayCardRequest)(nil),      // 30: nommie.v1.PlayCardRequest
-	(*PlayCardResponse)(nil),     // 31: nommie.v1.PlayCardResponse
-	(*GameSnapshot)(nil),         // 32: nommie.v1.GameSnapshot
-	(AiPersonality)(0),           // 33: nommie.v1.AiPersonality
-	(AiDifficulty)(0),            // 34: nommie.v1.AiDifficulty
-	(Seat)(0),                    // 35: nommie.v1.Seat
-	(Trump)(0),                   // 36: nommie.v1.Trump
-	(*Card)(nil),                 // 37: nommie.v1.Card
+	(*WatchGameRequest)(nil),     // 6: nommie.v1.WatchGameRequest
+	(*WatchGameResponse)(nil),    // 7: nommie.v1.WatchGameResponse
+	(*Heartbeat)(nil),            // 8: nommie.v1.Heartbeat
+	(*GameDeleted)(nil),          // 9: nommie.v1.GameDeleted
+	(*JoinGameRequest)(nil),      // 10: nommie.v1.JoinGameRequest
+	(*JoinGameResponse)(nil),     // 11: nommie.v1.JoinGameResponse
+	(*TakeAISeatRequest)(nil),    // 12: nommie.v1.TakeAISeatRequest
+	(*TakeAISeatResponse)(nil),   // 13: nommie.v1.TakeAISeatResponse
+	(*LeaveGameRequest)(nil),     // 14: nommie.v1.LeaveGameRequest
+	(*LeaveGameResponse)(nil),    // 15: nommie.v1.LeaveGameResponse
+	(*TakeSeatBackRequest)(nil),  // 16: nommie.v1.TakeSeatBackRequest
+	(*TakeSeatBackResponse)(nil), // 17: nommie.v1.TakeSeatBackResponse
+	(*SetReadyRequest)(nil),      // 18: nommie.v1.SetReadyRequest
+	(*SetReadyResponse)(nil),     // 19: nommie.v1.SetReadyResponse
+	(*AddAIRequest)(nil),         // 20: nommie.v1.AddAIRequest
+	(*AddAIResponse)(nil),        // 21: nommie.v1.AddAIResponse
+	(*RemoveAIRequest)(nil),      // 22: nommie.v1.RemoveAIRequest
+	(*RemoveAIResponse)(nil),     // 23: nommie.v1.RemoveAIResponse
+	(*ChangeAIRequest)(nil),      // 24: nommie.v1.ChangeAIRequest
+	(*ChangeAIResponse)(nil),     // 25: nommie.v1.ChangeAIResponse
+	(*RemovePlayerRequest)(nil),  // 26: nommie.v1.RemovePlayerRequest
+	(*RemovePlayerResponse)(nil), // 27: nommie.v1.RemovePlayerResponse
+	(*StartGameRequest)(nil),     // 28: nommie.v1.StartGameRequest
+	(*StartGameResponse)(nil),    // 29: nommie.v1.StartGameResponse
+	(*BidRequest)(nil),           // 30: nommie.v1.BidRequest
+	(*BidResponse)(nil),          // 31: nommie.v1.BidResponse
+	(*ChooseTrumpRequest)(nil),   // 32: nommie.v1.ChooseTrumpRequest
+	(*ChooseTrumpResponse)(nil),  // 33: nommie.v1.ChooseTrumpResponse
+	(*PlayCardRequest)(nil),      // 34: nommie.v1.PlayCardRequest
+	(*PlayCardResponse)(nil),     // 35: nommie.v1.PlayCardResponse
+	(*GameSnapshot)(nil),         // 36: nommie.v1.GameSnapshot
+	(AiPersonality)(0),           // 37: nommie.v1.AiPersonality
+	(AiDifficulty)(0),            // 38: nommie.v1.AiDifficulty
+	(Seat)(0),                    // 39: nommie.v1.Seat
+	(Trump)(0),                   // 40: nommie.v1.Trump
+	(*Card)(nil),                 // 41: nommie.v1.Card
 }
 var file_nommie_v1_game_service_proto_depIdxs = []int32{
-	32, // 0: nommie.v1.GetGameResponse.game:type_name -> nommie.v1.GameSnapshot
-	33, // 1: nommie.v1.AddAIRequest.personality:type_name -> nommie.v1.AiPersonality
-	34, // 2: nommie.v1.AddAIRequest.difficulty:type_name -> nommie.v1.AiDifficulty
-	35, // 3: nommie.v1.RemoveAIRequest.seat:type_name -> nommie.v1.Seat
-	35, // 4: nommie.v1.ChangeAIRequest.seat:type_name -> nommie.v1.Seat
-	33, // 5: nommie.v1.ChangeAIRequest.personality:type_name -> nommie.v1.AiPersonality
-	34, // 6: nommie.v1.ChangeAIRequest.difficulty:type_name -> nommie.v1.AiDifficulty
-	36, // 7: nommie.v1.ChooseTrumpRequest.trump:type_name -> nommie.v1.Trump
-	37, // 8: nommie.v1.PlayCardRequest.card:type_name -> nommie.v1.Card
-	0,  // 9: nommie.v1.GameService.CreateGame:input_type -> nommie.v1.CreateGameRequest
-	2,  // 10: nommie.v1.GameService.GetGame:input_type -> nommie.v1.GetGameRequest
-	4,  // 11: nommie.v1.GameService.DeleteGame:input_type -> nommie.v1.DeleteGameRequest
-	6,  // 12: nommie.v1.GameService.JoinGame:input_type -> nommie.v1.JoinGameRequest
-	8,  // 13: nommie.v1.GameService.TakeAISeat:input_type -> nommie.v1.TakeAISeatRequest
-	10, // 14: nommie.v1.GameService.LeaveGame:input_type -> nommie.v1.LeaveGameRequest
-	12, // 15: nommie.v1.GameService.TakeSeatBack:input_type -> nommie.v1.TakeSeatBackRequest
-	14, // 16: nommie.v1.GameService.SetReady:input_type -> nommie.v1.SetReadyRequest
-	16, // 17: nommie.v1.GameService.AddAI:input_type -> nommie.v1.AddAIRequest
-	18, // 18: nommie.v1.GameService.RemoveAI:input_type -> nommie.v1.RemoveAIRequest
-	20, // 19: nommie.v1.GameService.ChangeAI:input_type -> nommie.v1.ChangeAIRequest
-	22, // 20: nommie.v1.GameService.RemovePlayer:input_type -> nommie.v1.RemovePlayerRequest
-	24, // 21: nommie.v1.GameService.StartGame:input_type -> nommie.v1.StartGameRequest
-	26, // 22: nommie.v1.GameService.Bid:input_type -> nommie.v1.BidRequest
-	28, // 23: nommie.v1.GameService.ChooseTrump:input_type -> nommie.v1.ChooseTrumpRequest
-	30, // 24: nommie.v1.GameService.PlayCard:input_type -> nommie.v1.PlayCardRequest
-	1,  // 25: nommie.v1.GameService.CreateGame:output_type -> nommie.v1.CreateGameResponse
-	3,  // 26: nommie.v1.GameService.GetGame:output_type -> nommie.v1.GetGameResponse
-	5,  // 27: nommie.v1.GameService.DeleteGame:output_type -> nommie.v1.DeleteGameResponse
-	7,  // 28: nommie.v1.GameService.JoinGame:output_type -> nommie.v1.JoinGameResponse
-	9,  // 29: nommie.v1.GameService.TakeAISeat:output_type -> nommie.v1.TakeAISeatResponse
-	11, // 30: nommie.v1.GameService.LeaveGame:output_type -> nommie.v1.LeaveGameResponse
-	13, // 31: nommie.v1.GameService.TakeSeatBack:output_type -> nommie.v1.TakeSeatBackResponse
-	15, // 32: nommie.v1.GameService.SetReady:output_type -> nommie.v1.SetReadyResponse
-	17, // 33: nommie.v1.GameService.AddAI:output_type -> nommie.v1.AddAIResponse
-	19, // 34: nommie.v1.GameService.RemoveAI:output_type -> nommie.v1.RemoveAIResponse
-	21, // 35: nommie.v1.GameService.ChangeAI:output_type -> nommie.v1.ChangeAIResponse
-	23, // 36: nommie.v1.GameService.RemovePlayer:output_type -> nommie.v1.RemovePlayerResponse
-	25, // 37: nommie.v1.GameService.StartGame:output_type -> nommie.v1.StartGameResponse
-	27, // 38: nommie.v1.GameService.Bid:output_type -> nommie.v1.BidResponse
-	29, // 39: nommie.v1.GameService.ChooseTrump:output_type -> nommie.v1.ChooseTrumpResponse
-	31, // 40: nommie.v1.GameService.PlayCard:output_type -> nommie.v1.PlayCardResponse
-	25, // [25:41] is the sub-list for method output_type
-	9,  // [9:25] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	36, // 0: nommie.v1.GetGameResponse.game:type_name -> nommie.v1.GameSnapshot
+	36, // 1: nommie.v1.WatchGameResponse.snapshot:type_name -> nommie.v1.GameSnapshot
+	8,  // 2: nommie.v1.WatchGameResponse.heartbeat:type_name -> nommie.v1.Heartbeat
+	9,  // 3: nommie.v1.WatchGameResponse.deleted:type_name -> nommie.v1.GameDeleted
+	37, // 4: nommie.v1.AddAIRequest.personality:type_name -> nommie.v1.AiPersonality
+	38, // 5: nommie.v1.AddAIRequest.difficulty:type_name -> nommie.v1.AiDifficulty
+	39, // 6: nommie.v1.RemoveAIRequest.seat:type_name -> nommie.v1.Seat
+	39, // 7: nommie.v1.ChangeAIRequest.seat:type_name -> nommie.v1.Seat
+	37, // 8: nommie.v1.ChangeAIRequest.personality:type_name -> nommie.v1.AiPersonality
+	38, // 9: nommie.v1.ChangeAIRequest.difficulty:type_name -> nommie.v1.AiDifficulty
+	40, // 10: nommie.v1.ChooseTrumpRequest.trump:type_name -> nommie.v1.Trump
+	41, // 11: nommie.v1.PlayCardRequest.card:type_name -> nommie.v1.Card
+	0,  // 12: nommie.v1.GameService.CreateGame:input_type -> nommie.v1.CreateGameRequest
+	2,  // 13: nommie.v1.GameService.GetGame:input_type -> nommie.v1.GetGameRequest
+	4,  // 14: nommie.v1.GameService.DeleteGame:input_type -> nommie.v1.DeleteGameRequest
+	6,  // 15: nommie.v1.GameService.WatchGame:input_type -> nommie.v1.WatchGameRequest
+	10, // 16: nommie.v1.GameService.JoinGame:input_type -> nommie.v1.JoinGameRequest
+	12, // 17: nommie.v1.GameService.TakeAISeat:input_type -> nommie.v1.TakeAISeatRequest
+	14, // 18: nommie.v1.GameService.LeaveGame:input_type -> nommie.v1.LeaveGameRequest
+	16, // 19: nommie.v1.GameService.TakeSeatBack:input_type -> nommie.v1.TakeSeatBackRequest
+	18, // 20: nommie.v1.GameService.SetReady:input_type -> nommie.v1.SetReadyRequest
+	20, // 21: nommie.v1.GameService.AddAI:input_type -> nommie.v1.AddAIRequest
+	22, // 22: nommie.v1.GameService.RemoveAI:input_type -> nommie.v1.RemoveAIRequest
+	24, // 23: nommie.v1.GameService.ChangeAI:input_type -> nommie.v1.ChangeAIRequest
+	26, // 24: nommie.v1.GameService.RemovePlayer:input_type -> nommie.v1.RemovePlayerRequest
+	28, // 25: nommie.v1.GameService.StartGame:input_type -> nommie.v1.StartGameRequest
+	30, // 26: nommie.v1.GameService.Bid:input_type -> nommie.v1.BidRequest
+	32, // 27: nommie.v1.GameService.ChooseTrump:input_type -> nommie.v1.ChooseTrumpRequest
+	34, // 28: nommie.v1.GameService.PlayCard:input_type -> nommie.v1.PlayCardRequest
+	1,  // 29: nommie.v1.GameService.CreateGame:output_type -> nommie.v1.CreateGameResponse
+	3,  // 30: nommie.v1.GameService.GetGame:output_type -> nommie.v1.GetGameResponse
+	5,  // 31: nommie.v1.GameService.DeleteGame:output_type -> nommie.v1.DeleteGameResponse
+	7,  // 32: nommie.v1.GameService.WatchGame:output_type -> nommie.v1.WatchGameResponse
+	11, // 33: nommie.v1.GameService.JoinGame:output_type -> nommie.v1.JoinGameResponse
+	13, // 34: nommie.v1.GameService.TakeAISeat:output_type -> nommie.v1.TakeAISeatResponse
+	15, // 35: nommie.v1.GameService.LeaveGame:output_type -> nommie.v1.LeaveGameResponse
+	17, // 36: nommie.v1.GameService.TakeSeatBack:output_type -> nommie.v1.TakeSeatBackResponse
+	19, // 37: nommie.v1.GameService.SetReady:output_type -> nommie.v1.SetReadyResponse
+	21, // 38: nommie.v1.GameService.AddAI:output_type -> nommie.v1.AddAIResponse
+	23, // 39: nommie.v1.GameService.RemoveAI:output_type -> nommie.v1.RemoveAIResponse
+	25, // 40: nommie.v1.GameService.ChangeAI:output_type -> nommie.v1.ChangeAIResponse
+	27, // 41: nommie.v1.GameService.RemovePlayer:output_type -> nommie.v1.RemovePlayerResponse
+	29, // 42: nommie.v1.GameService.StartGame:output_type -> nommie.v1.StartGameResponse
+	31, // 43: nommie.v1.GameService.Bid:output_type -> nommie.v1.BidResponse
+	33, // 44: nommie.v1.GameService.ChooseTrump:output_type -> nommie.v1.ChooseTrumpResponse
+	35, // 45: nommie.v1.GameService.PlayCard:output_type -> nommie.v1.PlayCardResponse
+	29, // [29:46] is the sub-list for method output_type
+	12, // [12:29] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_nommie_v1_game_service_proto_init() }
@@ -1874,14 +2137,19 @@ func file_nommie_v1_game_service_proto_init() {
 		return
 	}
 	file_nommie_v1_game_proto_init()
-	file_nommie_v1_game_service_proto_msgTypes[26].OneofWrappers = []any{}
+	file_nommie_v1_game_service_proto_msgTypes[7].OneofWrappers = []any{
+		(*WatchGameResponse_Snapshot)(nil),
+		(*WatchGameResponse_Heartbeat)(nil),
+		(*WatchGameResponse_Deleted)(nil),
+	}
+	file_nommie_v1_game_service_proto_msgTypes[30].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nommie_v1_game_service_proto_rawDesc), len(file_nommie_v1_game_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   32,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

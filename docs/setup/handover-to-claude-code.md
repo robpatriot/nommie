@@ -13,20 +13,22 @@ A new session reads this document, then:
    to D-21 (the API, liveness, errors, rate limits and shutdown), D-24 to
    D-29 (deleting a game, watching, the lists and names), D-32 (AI turns)
    and D-41 (required tests). Its open items are O-35 and O-38.
-2. `docs/rewrite/open-items.md`: the nine items not yet decided, each
+2. `docs/rewrite/open-items.md`: the ten items not yet decided, each
    waiting for a later step. O-30 and O-32 are questions with options to
    weigh; O-31 is what remains of one now mostly decided; O-33 and O-35 to
-   O-39 are smaller points to settle or confirm while building. On reaching
+   O-40 are smaller points to settle or confirm while building. On reaching
    a step, look there for its items.
 3. `docs/rewrite/v2-reference/`: how the Rust version behaves. Background,
    not instruction. Read a file when work reaches its area; step 8
    needs `v2-behaviour-ai.md`.
-4. `docs/game-rules.md` and `docs/testing.md`.
+4. `docs/game-rules.md` and `docs/testing.md`; `docs/api.md` and
+   `docs/live-updates.md` before working on the API.
 
 ## Where things stand
 
 - **The application code is the skeleton, the engine, a random AI player,
-  storage, the game service, sign-in and the API's foundations:**
+  storage, the game service, sign-in, the API's actions and the game
+  stream:**
   - `internal/engine`: the rules of play and of the table, from the lobby to
     the final scores;
   - `internal/ai`: the AI player interface and one player that chooses at
@@ -55,6 +57,10 @@ A new session reads this document, then:
     response, and the handler of each game action; `internal/apierror`, the one error type;
     `internal/ratelimit`, the limiter and the rule for whose address is
     counted. `docs/api.md` describes all three;
+  - `internal/notify`, which tells every server process that a game
+    changed, and `internal/gamestream`, which decides what a stream of a
+    game sends and when. `docs/live-updates.md` describes both, with
+    shutdown;
   - `internal/fakeidp` and `cmd/fakeidp`: the fake identity provider that
     tests and development sign in with;
   - `deploy/compose.yaml` and `deploy/compose.dev.yaml`: Postgres for
@@ -70,7 +76,7 @@ A new session reads this document, then:
   - `.github/dependabot.yml`, the weekly dependency update pull requests.
 - **`main` is protected** by a ruleset on GitHub; D-46 records its settings.
 - **The rewrite decisions are complete:** D-01 to D-51 in
-  `docs/rewrite/decisions.md`, with nine items open in
+  `docs/rewrite/decisions.md`, with ten items open in
   `docs/rewrite/open-items.md`. `decisions.md` stays as it is, edited in
   place, until the rewrite has superseded v2; its opening says how its
   content is sorted before it is deleted. The files in `docs/rewrite/v2-reference/` are
@@ -103,8 +109,8 @@ A new session reads this document, then:
 
 Steps 1 and 2 of the build order (D-51) are finished: the skeleton, and the
 streaming spike, whose findings are in D-07, D-19, D-21 and D-39. The spike's
-code is on the unmerged branch `spike-streaming`; delete that branch once the
-real streams exist (step 6).
+code is on the unmerged branch `spike-streaming`; delete that branch with the
+ninth pull request of step 6.
 
 Step 3, the engine (D-12 to D-14, D-40), is finished. `internal/engine` holds
 cards, seats and the deterministic deal; the lobby, with `ApplyTable` for
@@ -162,10 +168,11 @@ what step 5 built.
 
 ### Step 6: the approved plan
 
-Eight pull requests, in order, each ending with something that runs. The
-plan had seven; the third was split in two when its approach was agreed. The
-first four are done; the fifth is next and no approach for it has been
-proposed.
+Nine pull requests, in order, each ending with something that runs. The
+plan had seven; the third was split in two when its approach was agreed,
+and the fifth likewise, into the game stream and AI turns. The first five
+are done; the sixth, AI turns, is next. Its outline was agreed with the
+fifth's and is given there; its approach has not been proposed.
 Propose each one's approach before building it, and raise its open points
 then.
 
@@ -185,8 +192,8 @@ then.
      lines in a readable form in the terminal and needs `jq`. For the raw
      JSON, run the command itself: `go run ./cmd/server`.
    - The request log wraps the response writer. The wrapper passes flushing
-     through, which the streams of the fifth pull request depend on; prove
-     it again there with a real stream.
+     through, which the game stream depends on; its tests prove it with a
+     real stream.
    - The request log also logs a handler's panic, with the trace id, and
      aborts the connection. The API's interceptor turns a panic in a call
      into an error response (D-20) before it gets that far; this is the net
@@ -215,7 +222,7 @@ then.
      development server exists it becomes that server's address, because
      the callback must arrive where the browser keeps the cookie.
    - `storage.LockAdmins` is taken before anything is decided from whether
-     an admin exists. Revoking admin (the seventh pull request) takes it too,
+     an admin exists. Revoking admin (the eighth pull request) takes it too,
      before applying the last-admin rule.
    - Functions in `internal/storage` that run one statement take a
      `storage.Conn`, which a pool satisfies, and need no transaction.
@@ -253,10 +260,9 @@ then.
      with the shared options, so that the limit, the interceptor and the
      size limit cover it. The interceptor
      requires a signed-in user for every call and already wraps streams.
-   - The interceptor treats a call as cancelled only when its error is
-     `context.Canceled`. With the streams of the fifth pull request, check
-     what a browser that went away looks like there: a failed write may
-     arrive as another error and would be logged as `INTERNAL`.
+   - The interceptor treats a call as cancelled when its error is
+     `context.Canceled`, and when a stream's message could not be sent
+     (`errPageGone`), which may arrive as another error.
    - A handler gets its user from `auth.UserFrom`, which cannot fail behind
      the interceptor, and returns a plain wrapped error for anything it
      cannot name; the interceptor answers that as `INTERNAL`.
@@ -265,17 +271,17 @@ then.
      handler built, so two handlers in one test count apart.
    - The readiness endpoint runs a query on every request and has no
      limit. That is safe only while the public cannot reach it: when Caddy
-     is configured (the eighth pull request, and step 9), forward `/api`
+     is configured (the ninth pull request, and step 9), forward `/api`
      alone and keep `/healthz` and `/readyz` off the public side (D-06).
    - `TRUSTED_PROXIES` is unset in development, where the browser reaches
-     the server directly. When Caddy joins (the eighth pull request) and in
+     the server directly. When Caddy joins (the ninth pull request) and in
      production (step 9), set it to `private` (D-21).
 4. **The game actions** (D-08, D-17, D-18, D-20, D-24, D-27). Done, and
    described in `docs/api.md`. `GameService` has one call for each action,
    with `GetGame` for the state; `internal/api` converts the engine's views
    to the snapshot and names the engine's rule errors.
    - **AI players do not move yet.** Nothing triggers their turns until
-     the next pull request, so a game with an AI seat stops at that seat's
+     the sixth pull request, so a game with an AI seat stops at that seat's
      turn. Tests that play a game use four humans.
    - A new action needs four things: the call in
      `proto/nommie/v1/game_service.proto`, its handler in
@@ -286,11 +292,11 @@ then.
      `apierror.CategoryOf` gives it a category.
    - The game service keeps its own error types and `gameError` names
      them, so it does not import the API's error type.
-   - The check for unspecified values runs on unary requests only. A
-     stream's request never passes it: the streams of the next pull request
-     need it applied to the message they receive.
+   - The check for unspecified values runs on a stream's request too: the
+     interceptor wraps the stream's connection and checks what it
+     receives, so a new stream needs nothing written for it.
    - A snapshot's display names are read with the game. A change of
-     display name (the seventh pull request) does not move a game's
+     display name (the eighth pull request) does not move a game's
      version, so nothing tells an open page; decide there whether it should.
    - `mux.Handle(newXServiceHandler(...))` works because a call returning
      two values may be the whole argument list of another call. It may not
@@ -319,31 +325,97 @@ then.
      `internal/auth`) has no test. One needs a database that accepts a
      connection and never answers, and waiting three real seconds for it
      is ruled out by `docs/testing.md`.
-   - Three paths have no limit yet. Raise each when its work is reached:
-     the database work of a stream (the fifth pull request: the snapshot a
-     stream loads, and whatever it reads after a notification); an AI turn,
-     which runs outside any request (the fifth); and the sign-in endpoints,
-     which are plain HTTP handlers outside the interceptor.
+   - Two paths have no limit yet. Raise each when its work is reached: an
+     AI turn, which runs outside any request (the sixth pull request); and
+     the sign-in endpoints, which are plain HTTP handlers outside the
+     interceptor. A stream's reads have three seconds each (D-20).
    - `SERVICE_UNAVAILABLE` carries no `retry_after` parameter, though the
      inventory in D-20 gives it one. Decide with the page (step 7) whether
      it needs one or backs off by itself.
-5. **The game stream and AI turns.** The notifier over `LISTEN/NOTIFY`
-   (D-09), `WatchGame` (D-19), the three triggers for AI turns (D-32), and
-   graceful shutdown that closes streams first (D-21). Its tests: the
-   disconnect-and-resync scenarios on the Go side (D-39), two connections
-   racing to move (D-41), and a move made through one of two instances
-   arriving on a stream held by the other (D-09). Settled in advance: the
-   engine emits no event when a game is gone (D-24). `Change.Deleted` from
-   the game service is the signal, and the stream needs a message of its
-   own for it. The messages for the engine's events are still to define.
-6. **The user and lobby streams.** The waiting marker on each seat and
+5. **The game stream** (D-08, D-09, D-18, D-19, D-21). Done, and described
+   in `docs/live-updates.md`; read it before the sixth pull request.
+   `internal/notify` over `LISTEN/NOTIFY`, `WatchGame`, a round's last
+   trick in the snapshot, and a shutdown that ends streams first.
+   - **The stream sends state and no events** (D-18, rewritten). A page is
+     never told what happened; the snapshot holds what it must show. The
+     engine's events stay inside the server.
+   - **No history of events is stored and none is needed.** This was
+     argued through: the rounds, bids, tricks and plays are the history of
+     play, and with the seed they replay a game. Do not add an events
+     table or a version column to those rows.
+   - A round's last trick is `Game.LastTrick` in the engine, kept when a
+     round is scored. The loader reads it with one query once a round has
+     been completed. The hidden-information test leaves its cards out of
+     the cards it checks against the hands: the same card may be dealt
+     again in the round being played.
+   - The stream's logic is `internal/gamestream`, which knows nothing of
+     the transport, so that its tests run on a fake clock with fakes of the
+     game reader, the notifier and the place it sends. `internal/api` only
+     turns what it sends into messages. Build the user and lobby streams
+     the same way.
+   - `api.Config` takes the game service and the notifier as interfaces
+     (`api.Games`, `api.Notifier`), and `Stopping`, a channel `main` closes
+     before shutting the HTTP server down.
+   - A handler announces a change after its call to the game service
+     succeeds (`announce` in `internal/api/game.go`). A new action that goes
+     through `changeTable` or `move` is announced without a line written.
+     Creating a game announces nothing: nobody can be watching it.
+   - The listener takes one connection out of the pool for good
+     (`Hijack`), so the pool's limit does not count it.
+   - Connect reads a stream's request inside the call, so its own refusals
+     of that request (a body it cannot decode, one too large) reach the
+     interceptor, which sends them on unchanged.
+   - Tests of streams in `internal/api` need a notifier that listens; the
+     helper for the game actions builds one that does not.
+   - A stream test cannot tell an announcement from its absence: the
+     stream finds the change at its next check anyway, ten real seconds
+     later, and the test passes slowly. `announce_integration_test.go`
+     checks the announcements themselves with a recording notifier. Do the
+     same for the user and lobby streams.
+   - `internal/api` has one file of tests inside the package
+     (`watch_internal_test.go`), for what cannot be caused from outside
+     without waiting. The main session writes those.
+   - A caller's session is looked up once, when its stream opens, so a
+     stream outlives a session that ends. This is accepted (D-19, rule
+     10); revisit it if signing out everywhere or removing a user at once
+     is ever built.
+   - A stream stuck sending to a caller that stopped reading without
+     closing is not ended by shutdown, which then takes its full ten
+     seconds and exits with an error. This is accepted (D-21): behind Caddy
+     the caller is always Caddy, which reads. A write deadline on each send
+     would cure it, and needs the response writer passed to the stream;
+     look again with the ninth pull request if it is ever seen.
+6. **AI turns** (D-32, D-21). The outline agreed with the fifth: a small
+   runner that, after any committed change, plays AI moves one transaction
+   at a time until a human is to act, announcing each; the three triggers
+   (a committed move, a stream opening, the server starting); a retry with
+   backoff on a database outage, each attempt with three seconds of its
+   own; and shutdown waiting for the move in hand. The game service is to
+   say with each change and view whether an AI is due, so nothing is loaded
+   to find out. The start-up query lists started games with an AI seat and
+   attempts each: no SQL works out whose turn it is. Its tests: a game with
+   AI seats playing on with one version for each AI move, recovery at
+   start-up, and a retry after an outage. Go through section C ("AI
+   orchestration") of the v2 checklist.
+7. **The user and lobby streams.** The waiting marker on each seat and
    `WatchUser` (D-29); the lobby lists and `WatchLobby` (D-28); the
    finished-games list and the history (D-26). Open point: O-38.
-7. **Settings and admin.** Settings and the display name (D-27); user
+8. **Settings and admin.** Settings and the display name (D-27); user
    search, granting and revoking admin, the audit log, and an admin's
    deletion of a game (D-11, D-24).
-8. **Running it all together.** `just dev` with Caddy (D-44), then delete
+9. **Running it all together.** `just dev` with Caddy (D-44), then delete
    the `spike-streaming` branch. Open point: O-35.
+
+Two things were set aside while the fifth was discussed:
+- **The engine's events carry details nobody reads.** Their only readers
+  are now the storage writer and the check that anything changed. Remove
+  what neither reads (whether a player who left was removed, a finished
+  game's totals and winners, and the like) and update the engine's tests,
+  as a small change of its own. Propose it before or after the sixth pull
+  request; it is not part of one.
+- **Whether to store when an AI played a seat for a human who had left**
+  (O-40). A replay shows what each seat did, not who was in it at the
+  time.
 
 The complete game in a real browser against two instances (D-41) moved to
 step 7: no page exists for a browser to play until the game room does.
@@ -351,10 +423,9 @@ step 7: no page exists for a browser to play until the game room does.
 In each of these, go through the matching sections of
 `docs/rewrite/v2-reference/v2-test-scenarios.md` (D-41).
 
-Left for step 6, not forgotten: notifying after a commit, noted above; the
-waiting-games marker (D-29); the settings and the admin audit tables; the
-lobby lists; an admin's deletion of a game; and the triggers for AI turns
-(D-32).
+Left for step 6, not forgotten: the waiting-games marker (D-29); the
+settings and the admin audit tables; the lobby lists; an admin's deletion
+of a game; and the triggers for AI turns (D-32).
 
 The schema raised two points for later steps, now open items: how the
 finished-games list gets its final scores (O-38, step 6) and what an AI seat
