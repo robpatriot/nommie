@@ -362,7 +362,8 @@ These cover a move in the card game and a change to the table alike.
 4. **Every action a client takes on a game carries the version it was based on.** The server compares it with the game's version once, straight after the lock, and refuses the action with a version conflict if they differ.
    - **It stops someone agreeing to what they have not seen:** a card played into a trick not yet shown, a ready flag set for a line-up that has just changed (D-22), a leave confirmed without the warning that it ends the game (D-24). Nothing is overwritten in any of these, so "would this destroy someone else's change?" is the wrong test for a game.
    - **It makes a retry safe.** A client whose response was lost sends the same action with the same version. If the first attempt landed, the version has moved on and the retry is refused, so nothing is applied twice; if it did not land, the retry is applied. No action carries an id of its own.
-   - The version is a column on the game, starts at 1, and goes up by one with every committed change to the game or its seats, AI moves included. A request with no version reads as 0 (D-18) and is refused as malformed, not as a conflict.
+   - The version is a column on the game, starts at 1, and goes up by one with every committed change to the game or its seats, AI moves included.
+   - **A request that changes nothing stores nothing and leaves the version where it was.** Marking ready when already ready is the example. It is answered as a success. The version means "the game changed": moving it for nothing would refuse every other player's next action as out of date and redraw every screen. The engine returns no events exactly when nothing changed, which a test checks, and that is the test the service uses. The request's own version is still checked first. A request with no version reads as 0 (D-18) and is refused as malformed, not as a conflict.
    - Write the bump as an update that also matches the version read under the lock. It can never miss; if it does, the locking is broken, and that is a fault.
 5. **Notify after commit, best-effort.** A failed notification never fails the response. The heartbeat's version (D-19) covers a lost notification.
 6. **Build each snapshot from one consistent read.** v2 built snapshots from two transactions, so the public and viewer parts could come from different versions. A game is read in several queries, so a read that takes no lock runs in a transaction at the repeatable read isolation level, which gives every query one view of the database. At the default level a move that commits between two queries gives a game that never existed.
@@ -549,7 +550,7 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 
 **Empty lobbies**
 
-- Delete a lobby the moment its last human leaves. The engine treats such a lobby as closed: it has no host and refuses every further change, so nobody can sit down at it before it is deleted.
+- Delete a lobby the moment its last human leaves, in the same transaction as the leave. An empty lobby is then never stored, so none can be listed, joined or stranded by a crash. The engine treats such a lobby as closed all the same: it has no host and refuses every further change.
 
 **Abandoned games**
 

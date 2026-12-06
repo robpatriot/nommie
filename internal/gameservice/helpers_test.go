@@ -1,0 +1,327 @@
+//go:build integration
+
+package gameservice_test
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"reflect"
+	"sync"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/robpatriot/nommie/internal/ai"
+	"github.com/robpatriot/nommie/internal/engine"
+	"github.com/robpatriot/nommie/internal/gameservice"
+	"github.com/robpatriot/nommie/internal/storage"
+	"github.com/robpatriot/nommie/internal/testdb"
+)
+
+// missingGame is an id no test game has: ids come from a sequence that does
+// not reach it in a fresh database.
+const missingGame storage.GameID = 1 << 50
+
+// env is a service on a database of the test's own.
+type env struct {
+	t    *testing.T
+	pool *pgxpool.Pool
+	svc  *gameservice.Service
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	pool := testdb.New(t)
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	// Every game's seed is drawn at random, so a failure names the seeds that
+	// let it be replayed. Cleanups run last in, first out, so this runs before
+	// the pool closes.
+	t.Cleanup(func() {
+		if !t.Failed() {
+			return
+		}
+		rows, err := pool.Query(context.Background(), "SELECT id, seed FROM games ORDER BY id")
+		if err != nil {
+			t.Logf("reading the seeds of the games: %v", err)
+			return
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id int64
+			var seed []byte
+			if err := rows.Scan(&id, &seed); err != nil {
+				t.Logf("reading a seed: %v", err)
+				return
+			}
+			t.Logf("game %d has seed %x", id, seed)
+		}
+	})
+	return &env{t: t, pool: pool, svc: gameservice.New(pool, log)}
+}
+
+// advanceUntil makes legal human moves and AI moves until done is true of the
+// human's view. It fails if that does not happen within a bounded number of
+// steps.
+func (e *env) advanceUntil(id storage.GameID, human engine.PlayerID, done func(engine.View) bool) gameservice.Viewed {
+	e.t.Helper()
+	for range 200 {
+		v := e.view(id, human)
+		if done(v.View) {
+			return v
+		}
+		seat, ok := toAct(v.View)
+		if !ok {
+			e.t.Fatalf("no one is to act in a %T, and the wanted situation did not arise", v.View)
+		}
+		if mine, seated := viewerOf(v.View).Seat(); seated && mine == seat {
+			e.move(id, human, legalMove(e.t, v.View))
+		} else {
+			e.aiMove(id, human)
+		}
+	}
+	e.t.Fatalf("the wanted situation did not arise in 200 steps")
+	return gameservice.Viewed{}
+}
+
+func (e *env) user() engine.PlayerID {
+	e.t.Helper()
+	var id engine.PlayerID
+	err := pgx.BeginFunc(e.t.Context(), e.pool, func(tx pgx.Tx) error {
+		var err error
+		id, err = storage.CreateUser(e.t.Context(), tx)
+		return err
+	})
+	if err != nil {
+		e.t.Fatalf("creating a user: %v", err)
+	}
+	return id
+}
+
+// lobby creates a user and a lobby they host.
+func (e *env) lobby() (storage.GameID, engine.PlayerID) {
+	e.t.Helper()
+	host := e.user()
+	created, err := e.svc.CreateGame(e.t.Context(), host, "table")
+	if err != nil {
+		e.t.Fatalf("creating a game: %v", err)
+	}
+	if created.Version != 1 {
+		e.t.Fatalf("a new game is at version %d, want 1", created.Version)
+	}
+	return created.ID, host
+}
+
+func (e *env) view(id storage.GameID, player engine.PlayerID) gameservice.Viewed {
+	e.t.Helper()
+	v, err := e.svc.View(e.t.Context(), id, player)
+	if err != nil {
+		e.t.Fatalf("viewing game %d: %v", id, err)
+	}
+	return v
+}
+
+// table makes a change to the table at the game's current version, and
+// requires it to succeed with a version that agrees with its events.
+func (e *env) table(id storage.GameID, player engine.PlayerID, action engine.TableAction) gameservice.Change {
+	e.t.Helper()
+	before := e.view(id, player).Version
+	c, err := e.svc.ChangeTable(e.t.Context(), id, player, before, action)
+	if err != nil {
+		e.t.Fatalf("player %d: %T refused: %v", player, action, err)
+	}
+	e.checkStep(id, player, before, c)
+	return c
+}
+
+// checkStep requires a change's version to follow from its events and to be
+// the one a view then reports.
+func (e *env) checkStep(id storage.GameID, viewer engine.PlayerID, before int64, c gameservice.Change) {
+	e.t.Helper()
+	want := before
+	if len(c.Events) > 0 {
+		want = before + 1
+	}
+	if c.Version != want {
+		e.t.Fatalf("a change with %d events moved version %d to %d, want %d", len(c.Events), before, c.Version, want)
+	}
+	if got := e.view(id, viewer).Version; got != want {
+		e.t.Fatalf("the change reported version %d but View reports %d", want, got)
+	}
+}
+
+// started returns a started game of the given number of humans (the first is
+// the host) with AI players in the other seats.
+func (e *env) started(humans int) (storage.GameID, []engine.PlayerID) {
+	e.t.Helper()
+	id, host := e.lobby()
+	users := []engine.PlayerID{host}
+	for len(users) < humans {
+		u := e.user()
+		e.table(id, u, engine.Join{})
+		users = append(users, u)
+	}
+	for range engine.Seats - humans {
+		e.table(id, host, engine.AddAI{AI: ai.Default()})
+	}
+	for _, u := range users {
+		e.table(id, u, engine.SetReady{Ready: true})
+	}
+	e.table(id, host, engine.StartGame{})
+	return id, users
+}
+
+// move makes a move at the game's current version.
+func (e *env) move(id storage.GameID, player engine.PlayerID, action engine.Action) gameservice.Change {
+	e.t.Helper()
+	before := e.view(id, player).Version
+	c, err := e.svc.Move(e.t.Context(), id, player, before, action)
+	if err != nil {
+		e.t.Fatalf("player %d: %+v refused: %v", player, action, err)
+	}
+	e.checkStep(id, player, before, c)
+	return c
+}
+
+func (e *env) aiMove(id storage.GameID, viewer engine.PlayerID) gameservice.Change {
+	e.t.Helper()
+	before := e.view(id, viewer).Version
+	c, err := e.svc.AIMove(e.t.Context(), id)
+	if err != nil {
+		e.t.Fatalf("AIMove: %v", err)
+	}
+	e.checkStep(id, viewer, before, c)
+	return c
+}
+
+// advanceToHuman makes AI moves until the human's seat is to act.
+func (e *env) advanceToHuman(id storage.GameID, human engine.PlayerID) gameservice.Viewed {
+	e.t.Helper()
+	for range 20 {
+		v := e.view(id, human)
+		if seat, ok := toAct(v.View); ok {
+			if mine, seated := viewerOf(v.View).Seat(); seated && mine == seat {
+				return v
+			}
+		}
+		e.aiMove(id, human)
+	}
+	e.t.Fatalf("the human was not to act after 20 AI moves")
+	return gameservice.Viewed{}
+}
+
+func toAct(v engine.View) (engine.Seat, bool) {
+	switch v := v.(type) {
+	case engine.BiddingView:
+		return v.ToAct, true
+	case engine.TrumpSelectionView:
+		return v.ToAct, true
+	case engine.PlayingView:
+		return v.ToAct, true
+	case engine.LobbyView, engine.FinishedView, engine.AbandonedView:
+	}
+	return 0, false
+}
+
+func viewerOf(v engine.View) engine.Viewer {
+	switch v := v.(type) {
+	case engine.LobbyView:
+		return v.Viewer
+	case engine.BiddingView:
+		return v.Viewer
+	case engine.TrumpSelectionView:
+		return v.Viewer
+	case engine.PlayingView:
+		return v.Viewer
+	case engine.FinishedView:
+		return v.Viewer
+	case engine.AbandonedView:
+		return v.Viewer
+	}
+	return engine.Spectator()
+}
+
+func seatsOf(t *testing.T, v engine.View) [engine.Seats]engine.Occupant {
+	t.Helper()
+	switch v := v.(type) {
+	case engine.LobbyView:
+		return v.Seats
+	case engine.BiddingView:
+		return v.Seats
+	case engine.TrumpSelectionView:
+		return v.Seats
+	case engine.PlayingView:
+		return v.Seats
+	case engine.FinishedView:
+		return v.Seats
+	case engine.AbandonedView:
+		return v.Seats
+	}
+	t.Fatalf("no seats in view %T", v)
+	return [engine.Seats]engine.Occupant{}
+}
+
+func handOf(v engine.View) []engine.Card {
+	switch v := v.(type) {
+	case engine.BiddingView:
+		return v.Hand
+	case engine.TrumpSelectionView:
+		return v.Hand
+	case engine.PlayingView:
+		return v.Hand
+	case engine.LobbyView, engine.FinishedView, engine.AbandonedView:
+	}
+	return nil
+}
+
+// legalMove returns a move the view offers its viewer, taken from the view's
+// own options.
+func legalMove(t *testing.T, v engine.View) engine.Action {
+	t.Helper()
+	switch v := v.(type) {
+	case engine.BiddingView:
+		for _, o := range v.Options {
+			if o.Reason == 0 {
+				return engine.Bid{Tricks: o.Tricks}
+			}
+		}
+	case engine.TrumpSelectionView:
+		if len(v.Choices) > 0 {
+			return engine.ChooseTrump{Trump: v.Choices[0]}
+		}
+	case engine.PlayingView:
+		if len(v.Playable) > 0 {
+			return engine.PlayCard{Card: v.Playable[0]}
+		}
+	case engine.LobbyView, engine.FinishedView, engine.AbandonedView:
+	}
+	t.Fatalf("the view %T offers no move", v)
+	return nil
+}
+
+func sameGame(t *testing.T, got, want gameservice.Viewed) {
+	t.Helper()
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("the game changed:\n%+v\nwas\n%+v", got, want)
+	}
+}
+
+// together runs f(0) to f(n-1) in goroutines that are released at once, and
+// returns what each returned.
+func together[T any](n int, f func(i int) T) []T {
+	out := make([]T, n)
+	ready := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-ready
+			out[i] = f(i)
+		}()
+	}
+	close(ready)
+	wg.Wait()
+	return out
+}
