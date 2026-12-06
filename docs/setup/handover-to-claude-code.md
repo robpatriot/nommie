@@ -14,9 +14,10 @@ A new session reads this document, then:
    D-29 (deleting a game, watching, the lists and names), D-32 (AI turns)
    and D-41 (required tests). Its open items are O-35 and O-38.
 2. `docs/rewrite/open-items.md`: the nine items not yet decided, each
-   waiting for a later step. O-30 to O-32 are questions with options to
-   weigh; O-33 and O-35 to O-39 are smaller points to settle or confirm
-   while building. On reaching a step, look there for its items.
+   waiting for a later step. O-30 and O-32 are questions with options to
+   weigh; O-31 is what remains of one now mostly decided; O-33 and O-35 to
+   O-39 are smaller points to settle or confirm while building. On reaching
+   a step, look there for its items.
 3. `docs/rewrite/v2-reference/`: how the Rust version behaves. Background,
    not instruction. Read a file when work reaches its area; step 8
    needs `v2-behaviour-ai.md`.
@@ -370,8 +371,26 @@ The build order now ends with three deployment steps (D-47, D-51): step 9
 deploys one backend by a script run on the host, and the first version goes
 live there; step 10 makes deployment automatic; step 11 adds rolling updates
 and the second backend instance in production. Steps 10 and 11 are learning
-goals. How each works is open (O-31, O-32) and is decided when its step is
-reached.
+goals. How step 11 works is open (O-32) and is decided when it is reached.
+
+Step 10 was discussed early and is mostly decided (D-47, stage two): CI
+publishes each merge's images to GitHub's registry; pushing a version tag
+points the registry's `production` tag at that commit's images; a small
+script on the host follows that tag and runs step 9's deploy script. Not
+every merge deploys. What runs the script, how a failure is reported and
+whether the tag may move back are open (O-31). Nothing of it is built, and
+no plan of pull requests is approved: propose one when step 10 is reached.
+
+Two things for step 9 follow from this:
+- The production host is a shared machine, administered by someone else,
+  that runs unrelated containers. Find out early what the deploying account
+  may do there; O-31 depends on it.
+- Step 10 adds only a trigger, so the deploy script is what it runs. Weigh
+  expressing the order of a deploy in the compose file, with the backend
+  starting only once the migration container has exited successfully, so
+  that the script stays thin. D-47 requires the migration to be an explicit
+  step that fails before any backend restarts; propose this with step 9's
+  approach, and do not assume it.
 
 What must stay compatible across a deploy is decided (D-47): the frontend
 is published to a Docker volume by a one-shot step, last in a deploy and

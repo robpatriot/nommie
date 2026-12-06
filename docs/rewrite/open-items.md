@@ -1,6 +1,6 @@
 # Nommie rewrite — open items
 
-**Status:** the list of everything not yet decided. Nine items remain; each is waiting for a later point in the build. O-30 to O-32 are questions with options to weigh. O-33 and O-35 to O-39 are smaller points that a decision left to be settled or confirmed during the build. Last updated 2026-12-06.
+**Status:** the list of everything not yet decided. Nine items remain; each is waiting for a later point in the build. O-30 and O-32 are questions with options to weigh. O-31 is what remains of one now mostly decided. O-33 and O-35 to O-39 are smaller points that a decision left to be settled or confirmed during the build. Last updated 2026-12-06.
 
 When an item is decided, record the outcome in `decisions.md`, remove the decision's pointer to the item, and delete the item here. A decision that leaves a point unsettled adds an item here and cites it. When the list is empty, delete this file; `decisions.md` is then the complete record.
 
@@ -23,14 +23,17 @@ When an item is decided, record the outcome in `decisions.md`, remove the decisi
 **Also decide here:** how AI seats are named. v2 picks a random name from a pool of 16. If personalities become named characters, the name is the personality; otherwise use a name pool that avoids names already at the table.
 **When:** at step 8 of the build order (D-51), once the simulator can show how candidates actually play and the interface lets a person play against them.
 
-### O-31 — How a merged change reaches the host [Operations]
-**Question:** In stage two of deployment (D-47), what carries a change from the main branch to production?
-**Background:** In stage one the host builds the images itself, from a script run by hand. The host is on a home connection with a changing address (D-06).
-**Directions to consider:**
-1. CI builds the images and pushes them to a registry; the host notices a new image and pulls it. The host needs a registry credential and makes only outbound connections.
-2. CI connects to the host and runs the deploy script. CI then holds a credential that can change production, and the host must accept inbound connections from CI.
-3. A CI runner on the host itself runs the deploy script. Nothing is published and no inbound connection is needed, but the host runs whatever the workflow says.
-**Also decide here:** where the images are built from then on, and how a failed deploy is reported.
+### O-31 — What runs the deploy trigger, and how a failure is reported [Operations]
+**Question:** In stage two of deployment (D-47), what runs the host's script on its schedule, and how does a failed deploy reach a person?
+**Background:** D-47 fixes the rest: CI publishes the images, a version tag moves the registry's `production` tag, and a script in `deploy/` on the host follows that tag and runs the deploy script. The host is a shared machine administered by someone else, so what may be installed on it is not this project's to decide alone.
+**Decide:**
+1. What runs the script. It does not care what starts it, so this is a few lines either way.
+   - The schedule of the account that deploys (a crontab entry or a user-level systemd timer), with a lock so that runs do not overlap. Needs no root and changes nothing system-wide. Preferred if that account can run Docker.
+   - A small container in this project's compose project. Nothing is installed outside Docker, and it is visible and removable with the rest. It needs Docker's control socket and an image of its own, and must not restart itself during a deploy.
+   - A system-wide systemd timer. Prevents overlap and keeps logs without extra work, but needs root on a machine that is not this project's.
+2. How a failure is reported. The monitoring service that receives the backup job's reports (D-48, D-50) is the first candidate.
+3. Whether moving `production` back to an earlier commit is a supported way to roll back, given that a rollback publishes the frontend first (D-47), or whether a rollback is always made by hand.
+**Before deciding:** find out what access the deploying account has on the host; step 9 establishes it. Tell the host's administrator that deploys will restart containers unattended, and ask which of the first two is preferred. Look again at the existing tools, which change quickly: Doco-CD, which polls and applies a compose project, and the maintained forks of Watchtower, whose original was archived in December 2025. D-47 records why none was chosen; confirm that the reasons still hold.
 **When:** at step 10 of the build order (D-51), with stage one working in production.
 
 ### O-32 — How a rolling update works on one host [Operations]
@@ -60,7 +63,7 @@ When an item is decided, record the outcome in `decisions.md`, remove the decisi
 
 ### O-37 — Whether `sqlc` can check the removal rule [Operations]
 **Question:** Can `sqlc` compile the queries from one commit against the schema from another?
-**Background:** The CI check that a migration removes nothing the main branch's queries still use is designed on that assumption (D-47). If `sqlc` cannot do it, the check needs another means.
+**Background:** The CI check that a migration removes nothing the deployed version's queries still use is designed on that assumption (D-47). If `sqlc` cannot do it, the check needs another means.
 **When:** at step 11 of the build order (D-51), when the check is built.
 
 ### O-38 — How the finished-games list gets its final scores [Storage]
