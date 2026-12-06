@@ -132,6 +132,12 @@ proposed.
    - It returns the new version and the events and does nothing after the
      commit: notifying (D-17 rule 5) and triggering AI turns (D-32) are the
      API's, in step 6.
+   - `Change.Deleted` says a game is gone. When the last human leaves a
+     lobby the engine emits nothing to say it closed, unlike `GameAbandoned`
+     for a started game. Whether to add such an event was raised and left
+     for step 6, to be settled with the stream's messages; it would be
+     added beside `Deleted`, which a host's or an admin's deletion needs
+     too.
    - `CreateGame` requires a name. The default of D-27 needs the host's
      display name, which arrives with the rest of the `users` table.
 
