@@ -12,12 +12,19 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/robpatriot/nommie/internal/config"
+	"github.com/robpatriot/nommie/internal/storage/migrations"
+	"github.com/robpatriot/nommie/internal/trace"
 )
 
 const (
-	listenAddr        = "localhost:8080"
 	readHeaderTimeout = 10 * time.Second
 	shutdownTimeout   = 10 * time.Second
+	// startupTimeout bounds the checks of the database made before serving.
+	startupTimeout = 10 * time.Second
 )
 
 func main() {
@@ -27,22 +34,61 @@ func main() {
 	// signal ends the process at once.
 	context.AfterFunc(ctx, stop)
 
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	ln, err := net.Listen("tcp", listenAddr)
+	log := slog.New(trace.NewLogHandler(slog.NewJSONHandler(os.Stdout, nil)))
+	cfg, err := config.Load()
 	if err != nil {
-		log.Error("listening", "addr", listenAddr, "error", err)
+		log.Error("reading the configuration", "error", err)
 		os.Exit(1)
 	}
-	if err := run(ctx, log, ln); err != nil {
+	if err := run(ctx, log, cfg); err != nil {
 		log.Error("server stopped", "error", err)
 		os.Exit(1)
 	}
 }
 
-// run serves on ln until ctx is cancelled, then shuts down within
+// run starts the server and serves until ctx is cancelled.
+func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
+	pool, err := openDatabase(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	ln, err := net.Listen("tcp", cfg.ListenAddr)
+	if err != nil {
+		return fmt.Errorf("listening on %s: %w", cfg.ListenAddr, err)
+	}
+	return serve(ctx, log, ln, newHandler(log, pool))
+}
+
+// openDatabase returns a pool of connections to a database that is reachable
+// and has every migration this program was built with (D-18). The server
+// exits on either fault and is restarted; it never waits for a database or
+// migrates one.
+func openDatabase(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
+	ctx, cancel := context.WithTimeout(ctx, startupTimeout)
+	defer cancel()
+
+	// Creating a pool connects to nothing; the ping is the first use.
+	pool, err := pgxpool.New(ctx, databaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("opening the database: %w", err)
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("reaching the database: %w", err)
+	}
+	if err := migrations.CheckApplied(ctx, pool); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("checking the schema: %w", err)
+	}
+	return pool, nil
+}
+
+// serve answers calls on ln until ctx is cancelled, then shuts down within
 // shutdownTimeout. It closes ln.
-func run(ctx context.Context, log *slog.Logger, ln net.Listener) error {
-	srv := &http.Server{Handler: newHandler(), ReadHeaderTimeout: readHeaderTimeout}
+func serve(ctx context.Context, log *slog.Logger, ln net.Listener, handler http.Handler) error {
+	srv := &http.Server{Handler: handler, ReadHeaderTimeout: readHeaderTimeout}
 	served := make(chan error, 1)
 	go func() { served <- srv.Serve(ln) }()
 	log.Info("listening", "addr", ln.Addr().String())
@@ -64,16 +110,4 @@ func run(ctx context.Context, log *slog.Logger, ln net.Listener) error {
 		return fmt.Errorf("shutting down: %w", shutdownErr)
 	}
 	return nil
-}
-
-func newHandler() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", handleLiveness)
-	return mux
-}
-
-// handleLiveness answers whenever the process can serve HTTP. It checks no
-// dependency, so a database outage never gets the process restarted.
-func handleLiveness(w http.ResponseWriter, _ *http.Request) {
-	w.WriteHeader(http.StatusNoContent)
 }
