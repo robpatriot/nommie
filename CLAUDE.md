@@ -41,6 +41,10 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   (`gh pr merge --auto --squash`), without asking again. Watch the checks in
   the background and report the result. Do not wait for the run on `main`
   that follows the merge.
+- Once the pull request has merged, switch to `main`, fast-forward it
+  (`git pull --ff-only origin main`) and delete the task's local branch
+  (`git branch -D`). A merge set with `--auto` happens on GitHub and leaves
+  the local branch behind; the squash makes the safe delete refuse it.
 - If a check fails after approval, a fix that changes no behaviour
   (formatting, a lint complaint, a re-run) is made, pushed and reported; the
   pull request then merges itself. For any other fix, cancel the merge
