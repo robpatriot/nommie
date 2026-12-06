@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robpatriot/nommie/internal/auth"
+	"github.com/robpatriot/nommie/internal/ratelimit"
 )
 
 // The environment variables that hold the settings.
@@ -24,9 +25,10 @@ const (
 	IssuerURLVar   = "OIDC_ISSUER_URL"
 	ClientIDVar    = "GOOGLE_CLIENT_ID"
 	// ClientSecretVar holds a secret: never log its value.
-	ClientSecretVar  = "GOOGLE_CLIENT_SECRET"
-	AllowedEmailsVar = "ALLOWED_EMAILS"
-	AdminEmailVar    = "ADMIN_EMAIL"
+	ClientSecretVar   = "GOOGLE_CLIENT_SECRET"
+	AllowedEmailsVar  = "ALLOWED_EMAILS"
+	AdminEmailVar     = "ADMIN_EMAIL"
+	TrustedProxiesVar = "TRUSTED_PROXIES"
 )
 
 // Config holds every setting of the server. A Config from Load is valid.
@@ -55,6 +57,9 @@ type Config struct {
 	// AdminEmail is the bootstrap admin's email, normalized, or empty when
 	// there is none.
 	AdminEmail string
+	// TrustedProxies says which proxies are believed about the address a
+	// request came from. Unset, none is.
+	TrustedProxies ratelimit.Proxies
 }
 
 // Load reads and checks every setting. Its error names each setting that is
@@ -77,6 +82,12 @@ func Load() (Config, error) {
 		allowlistErr = fmt.Errorf("%s is malformed: %w", AllowedEmailsVar, allowlistErr)
 	}
 	cfg.Allowlist = allowlist
+	proxies, proxiesErr := ratelimit.ParseProxies(os.Getenv(TrustedProxiesVar))
+	if proxiesErr != nil {
+		proxiesErr = fmt.Errorf("%s is malformed: %w", TrustedProxiesVar, proxiesErr)
+	}
+	cfg.TrustedProxies = proxies
+
 	var adminErr error
 	if cfg.AdminEmail != "" && !auth.ValidEmail(cfg.AdminEmail) {
 		adminErr = fmt.Errorf("%s is malformed", AdminEmailVar)
@@ -90,6 +101,7 @@ func Load() (Config, error) {
 		check(ClientSecretVar, cfg.ClientSecret, notBlank),
 		allowlistErr,
 		adminErr,
+		proxiesErr,
 	); err != nil {
 		return Config{}, err
 	}

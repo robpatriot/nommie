@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package nommie.v1;
+
+// UserService answers questions about the person making the call.
+service UserService {
+  // GetMe returns the signed-in user.
+  rpc GetMe(GetMeRequest) returns (GetMeResponse);
+}
+
+message GetMeRequest {}
+
+message GetMeResponse {
+  User user = 1;
+}
+
+// User is a person with an account.
+message User {
+  int64 id = 1;
+  string display_name = 2;
+  // Whether the user is an admin of the site.
+  bool admin = 3;
+}

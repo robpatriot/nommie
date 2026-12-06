@@ -15,7 +15,7 @@ set -u
 cd "$(dirname "$0")/.." || exit 2
 
 root_dirs=" .claude .github cmd deploy docs internal proto scripts web "
-root_files=" CLAUDE.md go.mod go.sum justfile .nvmrc .gitignore .golangci.yml .golangci-lint-version "
+root_files=" CLAUDE.md go.mod go.sum justfile .nvmrc .gitignore .golangci.yml .golangci-lint-version .buf-version buf.yaml buf.gen.yaml "
 
 known=$(git ls-files --cached --others --exclude-standard) || exit 2
 docs=$(printf '%s\n' "$known" |

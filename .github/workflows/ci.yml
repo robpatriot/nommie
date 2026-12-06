@@ -22,6 +22,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Every branch, not only the commit under test: the API
+          # definitions are compared with those on main.
+          fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -37,6 +40,12 @@ jobs:
         with:
           version-file: .golangci-lint-version
           install-only: true
+      - id: buf-version
+        run: echo "version=$(cat .buf-version)" >> "$GITHUB_OUTPUT"
+      - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
+        with:
+          version: ${{ steps.buf-version.outputs.version }}
+          setup_only: true
       - run: pnpm --dir web install --frozen-lockfile
       - run: scripts/lint
       - run: scripts/generate --check

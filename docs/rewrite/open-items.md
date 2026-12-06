@@ -1,6 +1,6 @@
 # Nommie rewrite — open items
 
-**Status:** the list of everything not yet decided. Ten items remain; each is waiting for a later point in the build. O-30 to O-32 are questions with options to weigh. O-33 to O-39 are smaller points that a decision left to be settled or confirmed during the build. Last updated 2026-12-05.
+**Status:** the list of everything not yet decided. Nine items remain; each is waiting for a later point in the build. O-30 to O-32 are questions with options to weigh. O-33 and O-35 to O-39 are smaller points that a decision left to be settled or confirmed during the build. Last updated 2026-12-06.
 
 When an item is decided, record the outcome in `decisions.md`, remove the decision's pointer to the item, and delete the item here. A decision that leaves a point unsettled adds an item here and cites it. When the list is empty, delete this file; `decisions.md` is then the complete record.
 
@@ -47,11 +47,6 @@ When an item is decided, record the outcome in `decisions.md`, remove the decisi
 **Question:** What memory settings define the medium and weak levels?
 **Background:** Strong has perfect memory of the cards played; medium and weak degrade it (D-01). The settings are found by measurement in the simulator, so that the three levels produce clearly different results (D-31).
 **When:** at step 8 of the build order (D-51), once a card-counting player and the simulator exist.
-
-### O-34 — Which of four doubtful error codes survive [API]
-**Question:** Are `INVALID_ID_TOKEN`, `SEAT_TAKEN`, `NOT_A_MEMBER` and `AI_PROFILE_NOT_FOUND` removed from the starting inventory?
-**Background:** Later decisions took away the case for each (D-20 gives the reasons). Remove a code unless a real case for it remains.
-**When:** at step 6 of the build order (D-51), when the codes are defined in protobuf.
 
 ### O-35 — How Caddy runs in development [Process]
 **Question:** Does Caddy run in Docker or on the host in development, and how does it reach the backends?

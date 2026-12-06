@@ -451,7 +451,8 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
 1. **One error type on the server**, with three parts: a category, a specific code, and named parameters — for example `BID_NOT_ALLOWED {reason: dealer_sum, forbidden: 3}`. Services return these. No call site chooses a transport status by hand.
    - **The engine is the exception.** It must import nothing generated (D-12), so it returns its own rule errors: a sealed set of types, one per kind of refused move, each carrying its details. One function at the API boundary translates them to this error type, in a switch the linter checks for completeness, so an engine error with no code cannot be added unnoticed.
 2. **Define codes once, in protobuf**, and generate the Go and TypeScript enums. Aim for about 35 codes: drop v2's dead and overlapping codes, and add specific codes for situations that had none (game full, already a member, not the host, each bid rule).
-3. **Produce every error response in one place:** a single interceptor that handles engine errors, sign-in failures, rate limits, malformed requests and panics alike. Every error carries the trace id. Streams use the same shape as unary calls.
+3. **Produce every error response in one place:** a single interceptor that handles engine errors, a missing or unreadable session, rate limits and panics alike. Every error carries the trace id. Streams use the same shape as unary calls.
+   - **The transport's own refusals are the exception.** Connect answers a body it cannot decode, one over the size limit, and a malformed timeout, compression or content type before any interceptor runs, and offers no hook to change the answer. An unknown path is a plain 404. These carry Connect's code and no code of this list; the trace id is in the `X-Trace-Id` header, as on every response. A correct page never causes one, and the page already needs a rule for an error the server did not write, because a proxy answers for itself when no backend is up (D-19): handle it by its Connect code. Giving them the common shape would mean rewriting Connect's responses for each of its three wire formats.
 4. **Never send user-facing text from the server.** The client builds the message from the code and parameters in the user's language. Fail the build if any code lacks a translation in any locale.
 5. **Keep internal detail in the logs.** Log each error once, at the boundary, with its full cause chain and the trace id. Never return internal detail to the client.
 6. **Make the trace id usable:** shown on every error surface, persistent until dismissed, with a copy button.
@@ -465,19 +466,28 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
 
 **Categories**, mapped to Connect's standard codes: invalid argument, unauthenticated, permission denied, not found, conflict, rule violation, rate limited, unavailable, timeout, internal.
 
+**A code is defined in the change that first returns it,** not ahead of time. The list below is the starting inventory to draw from, not a list of what exists; `proto/` holds that.
+
 **Starting inventory of codes** (parameters in braces):
 
-- Auth: `UNAUTHENTICATED{reason}`, `INVALID_ID_TOKEN`, `EMAIL_NOT_ALLOWED`, `ACCOUNT_LINK_MISMATCH`, `PERMISSION_DENIED{required}`, `NOT_A_MEMBER{game_id}`
-- Lobby: `GAME_NOT_FOUND{game_id}`, `GAME_FULL`, `SEAT_TAKEN{seat}`, `INVALID_SEAT{seat}`, `ALREADY_MEMBER`, `GAME_NOT_JOINABLE{state}`, `AI_PROFILE_NOT_FOUND{profile}`
+- Auth: `UNAUTHENTICATED`, `PERMISSION_DENIED{required}`
+- Lobby: `GAME_NOT_FOUND{game_id}`, `GAME_FULL`, `INVALID_SEAT{seat}`, `ALREADY_MEMBER`, `GAME_NOT_JOINABLE{state}`
 - Play: `PHASE_MISMATCH{expected, actual}`, `OUT_OF_TURN{current_seat}`, `BID_NOT_ALLOWED{reason, min, max, forbidden}`, `CARD_NOT_IN_HAND{card}`, `MUST_FOLLOW_SUIT{suit}`, `INVALID_CARD`, `INVALID_TRUMP`
 - Concurrency: `VERSION_CONFLICT{expected, actual}`
 - Admin: `USER_NOT_FOUND{user_id}`, `CANNOT_REVOKE_OWN_ADMIN`, `LAST_ADMIN_PROTECTION`, `INVALID_CURSOR`, `INVALID_SEARCH_QUERY`
-- Generic: `VALIDATION_ERROR{field}`, `PAYLOAD_TOO_LARGE{max}`, `NOT_FOUND`, `RATE_LIMITED{retry_after}`, `SERVICE_UNAVAILABLE{retry_after}`, `TIMEOUT`, `INTERNAL`, `CLIENT_TOO_OLD` (added with rolling updates, D-47)
+- Generic: `VALIDATION_ERROR{field}`, `NOT_FOUND`, `RATE_LIMITED{retry_after}`, `SERVICE_UNAVAILABLE{retry_after}`, `TIMEOUT`, `INTERNAL`, `CLIENT_TOO_OLD` (added with rolling updates, D-47)
 - Client-only: `NETWORK_ERROR`, `UNKNOWN`
 
 **What v2 did:** errors were raised two ways, so the same code came back with different statuses depending on where it was raised. Data was tunnelled through strings: a version conflict was formatted into an English sentence and parsed back. Of 61 codes about 15 were never used and several overlapped. Streams used a second error type with no trace id, and malformed requests, unknown routes and rate-limit rejections bypassed the system altogether. In the browser, 54 translated error messages existed in all five locales but were used in one place; everywhere else the user saw the server's English text. The trace id sat behind a link in a toast that vanished after three seconds, and session expiry was handled in four separate places.
 
-**Prune when the codes are defined.** Four codes in this list no longer fit later decisions: `INVALID_ID_TOKEN` (the browser never holds a token, D-10), `SEAT_TAKEN` (players do not choose seats, D-23), `NOT_A_MEMBER` (any signed-in user may view any game, D-25) and `AI_PROFILE_NOT_FOUND` (AI configuration is a personality and a difficulty, D-01). Remove each, or keep it only if a real case for it remains (O-34 in `open-items.md`).
+**Removed from the inventory,** because later decisions took away the case for each:
+
+- `INVALID_ID_TOKEN`: the browser never holds a token (D-10).
+- `EMAIL_NOT_ALLOWED` and `ACCOUNT_LINK_MISMATCH`: a sign-in that does not succeed is reported by a redirect with a reason, not by a call of the API (D-10).
+- `SEAT_TAKEN`: players do not choose seats (D-23).
+- `NOT_A_MEMBER`: any signed-in user may view any game (D-25), and an action by someone with no seat is one of the engine's rule errors.
+- `AI_PROFILE_NOT_FOUND`: an AI's personality and difficulty are enums in the API, so an unknown one cannot be sent and an unset one is refused like any unspecified value (D-18). The page must know every personality anyway, to supply its translated label.
+- `PAYLOAD_TOO_LARGE`: Connect refuses an oversized body itself (rule 3).
 
 **Trade-offs:** adding an error means editing the protobuf file and five translation files; parameters need care so messages read naturally in every language; server logs remain in English.
 
@@ -486,10 +496,13 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
 **Rate limiting**
 
 - Enforce in each backend instance, with counters in memory.
-- Key by session for signed-in calls, and by network address for the sign-in endpoints.
-- Set generous limits for normal play and tight ones for sign-in. Cover the streaming endpoints.
+- Key every limit by network address: one for the calls of the API, one for the sign-in endpoints. Counting by session was the first intent and was dropped: a session must be looked up before it can be counted, so the limit could not protect that query, and a caller inventing a session cookie for each request would cause a query each time. An address needs no look-up, so the limit runs first and a refused request costs nothing.
+- Set generous limits for normal play and tight ones for sign-in. Cover the streaming endpoints. Everyone behind one address shares its count, and a mobile network may put many phones behind one, so the limit on calls must stay well above what a table of players needs. Count an IPv6 caller by its /64.
 - Accept that the limit is approximate across instances. Its purpose is stopping abuse and runaway clients, not precise metering (D-09 allows per-instance limits as an optimisation).
 - A shared, exact limiter may be added later behind an interface.
+- The limiter is a token bucket written in the repository, in `internal/ratelimit`: the standard library has none, and the bucket is a few lines beside the table of keys and the forgetting of idle ones, which a library would not supply. The limits are constants in code, not settings.
+- **Whose address.** Behind Caddy every connection comes from Caddy, which names the caller in `X-Forwarded-For`. The header is believed only from a proxy named in the `TRUSTED_PROXIES` setting: unset, none is trusted; `private` trusts a proxy on any private address; otherwise it lists address ranges. Unset fails closed, and is right in development, where the browser reaches the backend directly. Production sets `private` (step 9 of D-51): Docker always places its networks in the private ranges, so nothing has to be kept in step with the network's range. Ranges are for a proxy on another machine.
+- A request that carries the header on a connection that is not trusted logs an error, at most once a minute: a proxy stands in front and has not been declared, so everyone shares one limit. The line never holds an address.
 
 **Trace ids**
 
@@ -995,7 +1008,7 @@ Keep everything in one repository.
 
 **Generated code**
 
-- Commit all generated code, Go and TypeScript, under one rule.
+- Commit all generated code, Go and TypeScript, under one rule. The TypeScript generated from the API definitions is added with the frontend (step 7 of D-51), when something uses it; until then only Go is generated from them.
 - Keep the conventional `// Code generated ... DO NOT EDIT.` header on every generated file.
 - Mark the generated folders in `.gitattributes` so they are collapsed in pull requests.
 - Fail CI when committed generated code is out of date (D-46).
@@ -1009,6 +1022,7 @@ Keep everything in one repository.
 - **Development processes:** `just dev` starts everything in the foreground under one process manager: Postgres, the backends (D-09), the frontend dev server and Caddy. Postgres runs in Docker; the backends and the frontend dev server run directly on the host. How Caddy runs in development is not decided (O-35 in `open-items.md`).
 - **Toolchain versions:** pin them in the repository. Go pins itself in `go.mod`; pin the code generators there too with Go's `tool` directive. Pin Node in `.nvmrc`, and `pnpm` in the `packageManager` field of `web/package.json`.
 - **`golangci-lint` is the exception to the `tool` directive.** Pin its version in `.golangci-lint-version` and install the released binary; `scripts/lint` refuses to run any other version, and CI reads the same file. Its maintainers do not support installing it as a Go tool: its several hundred dependencies would join the project's in `go.mod`.
+- **Buf is a second exception.** Pin its version in `.buf-version`; `scripts/lint` and `scripts/generate` refuse to run any other, and CI installs the version the file names. As a Go tool its container, registry and network libraries would join the project's in `go.mod`, where the vulnerability check would report advisories against code the server never runs. The two generator plugins it runs are small and are pinned with the `tool` directive.
 - **Environment:** load it automatically from a git-ignored `.env` file in development. Commit an example file. Use one env file per environment.
 - **Database URL:** one complete URL per role, not assembled from parts.
 - **Configuration:** read and validate it once at start-up. Refuse to start on anything missing or malformed.
@@ -1046,7 +1060,6 @@ Set up CI before any feature code. v2 had none; its only gate was a local hook t
 - The skeleton (D-51) wires the Go checks, the agent-documentation path check, the vulnerability checks (D-45), and the frontend checks against an empty frontend project that it creates.
 - CI runs `scripts/lint`, `scripts/generate --check`, `scripts/test` and `scripts/vuln`, the same entry points used locally (D-44).
 - Not yet wired; delete each line when its check is added:
-  - protobuf lint and the breaking-change check;
   - the production image build;
   - the translation checks.
 

@@ -1,0 +1,12 @@
+version: v2
+modules:
+  - path: proto
+lint:
+  use:
+    - STANDARD
+breaking:
+  # The server accepts the binary and the JSON encoding, so a change must
+  # break neither for a page already loaded. Renaming a Go or TypeScript
+  # identifier breaks no client and is allowed.
+  use:
+    - WIRE_JSON
