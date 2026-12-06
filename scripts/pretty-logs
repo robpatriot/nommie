@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Runs a command and prints its JSON log lines in a form made for reading:
+#
+#   10:15:04.123 INFO  request  method=GET path=/games status=200 duration_ms=3
+#
+# The command still writes JSON, as it does in production; only the terminal
+# shows it differently. A line that is not a JSON object, such as a compiler
+# error or a crash dump, passes through unchanged. The exit status is the
+# command's own.
+set -u
+
+if [ $# -eq 0 ]; then
+  echo "usage: scripts/pretty-logs <command> [arguments]" >&2
+  exit 2
+fi
+if ! command -v jq >/dev/null; then
+  echo "scripts/pretty-logs needs jq, which is not installed" >&2
+  exit 1
+fi
+
+color=false
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+  color=true
+fi
+
+filter='
+  def paint(code): if $color then "\u001b[\(code)m\(.)\u001b[0m" else . end;
+
+  # A value is quoted only when it would otherwise read as several words.
+  # Quoting also keeps control characters escaped: a logged request path
+  # could otherwise send escape sequences to the terminal.
+  def value:
+    if type == "string" then
+      if test("^[^\\s\"=\\p{Cc}]+$") then . else tojson end
+    else tojson end;
+
+  # Text shown as it is, apart from control characters other than the given
+  # ones, which stay escaped.
+  def printable(allowed):
+    gsub("(?<c>\\p{Cc})"; .c as $c | if (allowed | index($c)) then $c else ($c | tojson | .[1:-1]) end);
+
+  # A nested object becomes dotted keys: {"user":{"id":1}} reads user.id=1.
+  def fields(prefix):
+    to_entries | map(
+      if (.value | type) == "object"
+      then .key as $k | .value | fields("\(prefix)\($k).")
+      else ["\(prefix)\(.key)" | paint("2")] + [.value | value] | join("=")
+      end
+    ) | join(" ");
+
+  def level_color:
+    if startswith("ERROR") then "31" elif startswith("WARN") then "33"
+    elif startswith("DEBUG") then "2" else "32" end;
+
+  . as $line
+  | (try fromjson catch null) as $entry
+  | if ($entry | type) != "object" or ($entry | has("msg") | not) then $line
+    else
+      ($entry.time // "" | tostring
+        | (capture("T(?<clock>[0-9:]{8})(\\.(?<ms>[0-9]{1,3}))?")
+            | "\(.clock).\((.ms // "") + "000" | .[:3])")? // .) as $clock
+      | ($entry.level // "?" | tostring) as $level
+      # A stack trace is printed whole beneath the line, not squeezed into it.
+      # The trace id goes last: it is long, and the fields that describe the
+      # event read better first.
+      | ($entry | del(.time, .level, .msg, .stack, .trace_id)
+          + (if has("trace_id") then {trace_id} else {} end)) as $rest
+      | [ ($clock | paint("2")),
+          ($level | printable("") | if length < 5 then (. + "     ")[:5] else . end
+            | paint($level | level_color)),
+          ($entry.msg | tostring | printable("")),
+          (if $rest == {} then empty else " " + ($rest | fields("")) end)
+        ] | join(" ")
+      | if $entry.stack then . + "\n" + ($entry.stack | tostring | printable("\n\t") | paint("2")) else . end
+    end
+'
+
+# jq ignores the signals the terminal sends for Ctrl-C and Ctrl-\, so that it
+# outlives the command and prints what the command writes while it shuts down
+# or dumps its goroutines.
+"$@" 2>&1 | (trap '' INT QUIT; exec jq --raw-input --raw-output --unbuffered --argjson color "$color" "$filter")
+exit "${PIPESTATUS[0]}"
