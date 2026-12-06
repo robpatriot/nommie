@@ -16,15 +16,24 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
 - Finish a set of edits before running tests.
 - Run tests only through `scripts/test` (`scripts/test --help` lists scopes).
 - At the end of a unit of work that changes code files, request the
-  `code-reviewer` subagent. Give it the task's intent and the branch, not your
-  reasoning. Changes to documents alone need no review.
-- Then commit on the task's branch, push it and open a pull request, and fix
-  the change until its checks pass. Summarise it and wait for approval. Once
-  approved, merge by squash without asking again. Never merge before approval.
-- Before ending a unit of work, update
-  `docs/setup/handover-to-claude-code.md` in the same pull request, so that a
-  new session can continue from it: what was built, what comes next, any plan
-  proposed but not approved, and anything learned the hard way.
+  `code-reviewer` subagent and fix what it finds. Give it the task's intent
+  and the branch, not your reasoning. Changes to documents alone need no
+  review.
+- Before presenting a unit of work for review, update the documents so that
+  a fresh session, with no memory of this one, could carry out the next
+  unit: what was built, what comes next, the open points to raise, and
+  anything learned the hard way. `docs/setup/handover-to-claude-code.md` is
+  the entry point. Do not plan the next unit: proposing its plan is the next
+  session's task.
+- Then stop, with every change uncommitted in the working tree, and
+  summarise it. The diff is reviewed in the editor. Do not commit, push or
+  open a pull request before approval.
+- Once approved, commit on the task's branch, push it, open a pull request
+  and merge by squash when its checks pass, without asking again.
+- If a check fails after approval, a fix that changes no behaviour
+  (formatting, a lint complaint, a re-run) is made, merged and reported.
+  Any other fix stops for review again, left uncommitted in the working
+  tree.
 - Commit messages and pull request descriptions carry no AI attribution: no
   `Co-Authored-By` trailer and no "Generated with" line.
 - Everything written to the repo is impersonal: no personal names, and nothing
