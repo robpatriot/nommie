@@ -33,17 +33,17 @@ db-down:
 
 # Apply the schema to the development database.
 migrate: db-up
-    go run ./cmd/migrate
+    scripts/pretty-logs go run ./cmd/migrate
 
 # Recreate the development database from the schema, losing its data. Needed
 # after every change to the schema file.
 db-reset: db-up
     {{compose}} exec -T postgres psql -U nommie -d postgres -q -c 'DROP DATABASE IF EXISTS nommie WITH (FORCE)' -c 'CREATE DATABASE nommie'
-    go run ./cmd/migrate
+    scripts/pretty-logs go run ./cmd/migrate
 
-# Run the server.
+# Run the server. Its JSON log lines are shown in a readable form.
 run:
-    go run ./cmd/server
+    scripts/pretty-logs go run ./cmd/server
 
 # Run the front-end dev server.
 run-web:

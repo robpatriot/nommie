@@ -176,6 +176,10 @@ then.
      when it is missing, and the server must never change the schema.
    - A log line carries the trace id only when it is written with the
      request's context: `log.InfoContext`, not `log.Info`.
+   - The server and the migrator always write JSON log lines (D-50). The
+     `just` recipes run them through `scripts/pretty-logs`, which shows the
+     lines in a readable form in the terminal and needs `jq`. For the raw
+     JSON, run the command itself: `go run ./cmd/server`.
    - The request log wraps the response writer. The wrapper passes flushing
      through, which the streams of the fourth pull request depend on; prove
      it again there with a real stream.
@@ -289,7 +293,7 @@ across two backend instances; the browser game against two comes in step 7.
 The work:
 - can rely on these tools, present on the development machine as of
   2026-12-04: Go 1.27, Node 26 (through `nvm`), pnpm 12, `just` 1.21,
-  `buf`, `psql` 16, `gh`, `golangci-lint` 2.15, Playwright's Chromium with
+  `buf`, `psql` 16, `gh`, `jq` 1.7, `golangci-lint` 2.15, Playwright's Chromium with
   its system libraries, and Docker 29 with Compose (Docker works only while
   Docker Desktop is running on the host; D-44 runs Postgres in Docker);
 - needs no install of `sqlc` or `goose`: `sqlc` is a Go tool in `go.mod`
