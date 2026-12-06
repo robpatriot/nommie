@@ -50,10 +50,10 @@ func TestMalformedTableCallsAreFaults(t *testing.T) {
 func TestStartWithoutLobbyNeedsEverySeatOccupied(t *testing.T) {
 	seats := aiTable()
 	seats[2] = nil
-	if _, err := StartWithoutLobby(pinnedSeed(), seats); err == nil {
+	if _, _, err := StartWithoutLobby(pinnedSeed(), seats); err == nil {
 		t.Error("StartWithoutLobby accepted a free seat")
 	}
-	start, err := StartWithoutLobby(pinnedSeed(), aiTable())
+	start, _, err := StartWithoutLobby(pinnedSeed(), aiTable())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestAnActionCannotSupplyAnOriginalHuman(t *testing.T) {
 // Leaving and returning give new states and leave the old ones as they were.
 func TestTableChangesInAStartedGameLeaveTheirInputUnchanged(t *testing.T) {
 	seats := [Seats]Occupant{Human{Player: 7, Joined: 1}, AI{}, Human{Player: 9, Joined: 2}, AI{}}
-	start, err := StartWithoutLobby(pinnedSeed(), seats)
+	start, _, err := StartWithoutLobby(pinnedSeed(), seats)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +224,7 @@ func TestTableChangesInAStartedGameLeaveTheirInputUnchanged(t *testing.T) {
 
 // A viewer cannot claim a seat by saying they left it: the table decides.
 func TestAwayViewerIsCheckedAgainstTheTable(t *testing.T) {
-	start, _ := StartWithoutLobby(pinnedSeed(), [Seats]Occupant{Human{Player: 7, Joined: 1}, AI{}, AI{}, AI{}})
+	start, _, _ := StartWithoutLobby(pinnedSeed(), [Seats]Occupant{Human{Player: 7, Joined: 1}, AI{}, AI{}, AI{}})
 	forged := Viewer{seat: 1, away: true}
 	v := ViewFor(start, forged).(BiddingView)
 	if v.CanTakeSeatBack || len(v.Hand) != 0 {

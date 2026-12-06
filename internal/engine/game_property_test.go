@@ -69,7 +69,7 @@ func playGame(t *rapid.T, visit func(state engine.State, toAct engine.Seat, lega
 	g := game{seed: drawSeed(t)}
 	rng := rand.New(rand.NewPCG(rapid.Uint64().Draw(t, "pick seed 1"), rapid.Uint64().Draw(t, "pick seed 2")))
 
-	start, err := engine.StartWithoutLobby(g.seed, aiSeats)
+	start, _, err := engine.StartWithoutLobby(g.seed, aiSeats)
 	if err != nil {
 		t.Fatalf("StartWithoutLobby: %v", err)
 	}
@@ -488,7 +488,7 @@ func legalActionsProbe(t *rapid.T) func(engine.State, engine.Seat, []engine.Acti
 // replay applies the game's recorded actions again from its seed and checks
 // that the same states and events come back.
 func replay(t *rapid.T, g game) {
-	start, err := engine.StartWithoutLobby(g.seed, aiSeats)
+	start, _, err := engine.StartWithoutLobby(g.seed, aiSeats)
 	if err != nil {
 		t.Fatalf("StartWithoutLobby: %v", err)
 	}

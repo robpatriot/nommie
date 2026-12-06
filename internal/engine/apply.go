@@ -58,6 +58,11 @@ type CardPlayed struct {
 	Card Card
 }
 
+// TrickStarted: a trick began, with Leader to play first.
+type TrickStarted struct {
+	Leader Seat
+}
+
 // TrickWon: a trick was completed.
 type TrickWon struct {
 	Trick Trick
@@ -69,6 +74,12 @@ type RoundScored struct {
 	Result RoundResult
 }
 
+// RoundStarted: round Number was dealt, with Dealer dealing.
+type RoundStarted struct {
+	Number int
+	Dealer Seat
+}
+
 // GameFinished: the last round was scored.
 type GameFinished struct {
 	Totals  [Seats]int
@@ -78,8 +89,10 @@ type GameFinished struct {
 func (BidMade) isEvent()      {}
 func (TrumpChosen) isEvent()  {}
 func (CardPlayed) isEvent()   {}
+func (TrickStarted) isEvent() {}
 func (TrickWon) isEvent()     {}
 func (RoundScored) isEvent()  {}
+func (RoundStarted) isEvent() {}
 func (GameFinished) isEvent() {}
 
 // ExactBidBonus is the score for winning exactly the number of tricks bid, on
@@ -199,7 +212,7 @@ func (t TrumpSelection) chooseTrump(seat Seat, trump Trump) (State, []Event, err
 		Trump:  trump,
 		Leader: t.Dealer.Next(),
 	}
-	return next, []Event{TrumpChosen{Seat: seat, Trump: trump}}, nil
+	return next, []Event{TrumpChosen{Seat: seat, Trump: trump}, TrickStarted{Leader: next.Leader}}, nil
 }
 
 // playable returns the cards the seat to act may play: those of the suit led
@@ -254,7 +267,7 @@ func (p Playing) play(seat Seat, card Card) (State, []Event, error) {
 	next.Leader = trick.Winner
 	next.Plays = nil
 	if len(next.Tricks) < p.HandSize() {
-		return next, events, nil
+		return next, append(events, TrickStarted{Leader: next.Leader}), nil
 	}
 
 	result := next.score()
@@ -266,11 +279,11 @@ func (p Playing) play(seat Seat, card Card) (State, []Event, error) {
 		events = append(events, GameFinished{Totals: game.Totals(), Winners: finished.Winners()})
 		return finished, events, nil
 	}
-	bidding, err := startRound(game, p.Number+1, p.Dealer.Next())
+	bidding, started, err := startRound(game, p.Number+1, p.Dealer.Next())
 	if err != nil {
 		return nil, nil, err
 	}
-	return bidding, events, nil
+	return bidding, append(events, started), nil
 }
 
 // trickWinner returns the seat that played the highest trump, or with no

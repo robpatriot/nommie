@@ -384,7 +384,7 @@ func TestLifecycleSpecReturnsGoToOwnSeats(t *testing.T) {
 func TestLifecycleSpecHostAddedAISeatCannotBeTaken(t *testing.T) {
 	t.Parallel()
 	seats := [engine.Seats]engine.Occupant{engine.Human{Player: 1, Joined: 1}, engine.AI{}, engine.AI{}, engine.AI{}}
-	bidding, err := engine.StartWithoutLobby(lsSeed(), seats)
+	bidding, _, err := engine.StartWithoutLobby(lsSeed(), seats)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -581,7 +581,7 @@ func TestLifecycleSpecAbandonedGameRefusesLeaveAndReturn(t *testing.T) {
 func TestLifecycleSpecOneHumanAmongAIsAbandonsOnLeave(t *testing.T) {
 	t.Parallel()
 	seats := [engine.Seats]engine.Occupant{engine.Human{Player: 1, Joined: 1}, engine.AI{}, engine.AI{}, engine.AI{}}
-	bidding, err := engine.StartWithoutLobby(lsSeed(), seats)
+	bidding, _, err := engine.StartWithoutLobby(lsSeed(), seats)
 	if err != nil {
 		t.Fatal(err)
 	}
