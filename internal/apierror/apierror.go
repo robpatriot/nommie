@@ -20,6 +20,16 @@ const (
 	Unavailable
 	Timeout
 	Internal
+	// InvalidArgument: the request itself is malformed.
+	InvalidArgument
+	// PermissionDenied: the caller is not someone who may do this.
+	PermissionDenied
+	NotFound
+	// Conflict: the request was based on a state that has since changed.
+	Conflict
+	// RuleViolation: the rules of the game refuse the action as things
+	// stand.
+	RuleViolation
 )
 
 // Error is an error with a code the page can act on.
@@ -79,6 +89,30 @@ func CategoryOf(code nommiev1.ErrorCode) Category {
 		return Timeout
 	case nommiev1.ErrorCode_ERROR_CODE_INTERNAL, nommiev1.ErrorCode_ERROR_CODE_UNSPECIFIED:
 		return Internal
+	case nommiev1.ErrorCode_ERROR_CODE_VALIDATION_ERROR:
+		return InvalidArgument
+	case nommiev1.ErrorCode_ERROR_CODE_GAME_NOT_FOUND:
+		return NotFound
+	case nommiev1.ErrorCode_ERROR_CODE_VERSION_CONFLICT:
+		return Conflict
+	case nommiev1.ErrorCode_ERROR_CODE_NOT_HOST,
+		nommiev1.ErrorCode_ERROR_CODE_NOT_SEATED:
+		return PermissionDenied
+	case nommiev1.ErrorCode_ERROR_CODE_PHASE_MISMATCH,
+		nommiev1.ErrorCode_ERROR_CODE_OUT_OF_TURN,
+		nommiev1.ErrorCode_ERROR_CODE_BID_NOT_ALLOWED,
+		nommiev1.ErrorCode_ERROR_CODE_CARD_NOT_IN_HAND,
+		nommiev1.ErrorCode_ERROR_CODE_MUST_FOLLOW_SUIT,
+		nommiev1.ErrorCode_ERROR_CODE_NOT_IN_LOBBY,
+		nommiev1.ErrorCode_ERROR_CODE_GAME_OVER,
+		nommiev1.ErrorCode_ERROR_CODE_NO_SEAT_TO_TAKE_BACK,
+		nommiev1.ErrorCode_ERROR_CODE_ALREADY_SEATED,
+		nommiev1.ErrorCode_ERROR_CODE_GAME_FULL,
+		nommiev1.ErrorCode_ERROR_CODE_FREE_SEAT_AVAILABLE,
+		nommiev1.ErrorCode_ERROR_CODE_SEAT_NOT_AI,
+		nommiev1.ErrorCode_ERROR_CODE_CANNOT_REMOVE_SELF,
+		nommiev1.ErrorCode_ERROR_CODE_CANNOT_START:
+		return RuleViolation
 	}
 	return Internal
 }

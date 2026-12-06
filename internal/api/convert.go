@@ -1,0 +1,225 @@
+package api
+
+import (
+	"github.com/robpatriot/nommie/internal/ai"
+	"github.com/robpatriot/nommie/internal/engine"
+	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
+)
+
+// This file is the one place where the engine's values and the API's meet.
+// Seats are numbered from 0 in the engine and from 1 in the API, so that an
+// unset seat in a message can never be read as a real one.
+
+func seatToWire(seat engine.Seat) nommiev1.Seat {
+	return nommiev1.Seat(seat) + nommiev1.Seat_SEAT_1
+}
+
+// seatFromWire returns the engine's seat. The interceptor has refused a
+// request whose seat is not one of the four.
+func seatFromWire(seat nommiev1.Seat) engine.Seat {
+	return engine.Seat(seat - nommiev1.Seat_SEAT_1)
+}
+
+func seatsToWire(seats []engine.Seat) []nommiev1.Seat {
+	wire := make([]nommiev1.Seat, len(seats))
+	for i, seat := range seats {
+		wire[i] = seatToWire(seat)
+	}
+	return wire
+}
+
+// marked returns the seats that are set, in order.
+func marked(seats [engine.Seats]bool) []nommiev1.Seat {
+	var wire []nommiev1.Seat
+	for seat, set := range seats {
+		if set {
+			wire = append(wire, seatToWire(engine.Seat(seat)))
+		}
+	}
+	return wire
+}
+
+// bySeat returns four numbers in seat order.
+func bySeat(numbers [engine.Seats]int) []int32 {
+	wire := make([]int32, len(numbers))
+	for i, n := range numbers {
+		wire[i] = int32(n)
+	}
+	return wire
+}
+
+func suitToWire(suit engine.Suit) nommiev1.Suit {
+	switch suit {
+	case engine.Clubs:
+		return nommiev1.Suit_SUIT_CLUBS
+	case engine.Diamonds:
+		return nommiev1.Suit_SUIT_DIAMONDS
+	case engine.Hearts:
+		return nommiev1.Suit_SUIT_HEARTS
+	case engine.Spades:
+		return nommiev1.Suit_SUIT_SPADES
+	}
+	return nommiev1.Suit_SUIT_UNSPECIFIED
+}
+
+func suitFromWire(suit nommiev1.Suit) engine.Suit {
+	switch suit {
+	case nommiev1.Suit_SUIT_CLUBS:
+		return engine.Clubs
+	case nommiev1.Suit_SUIT_DIAMONDS:
+		return engine.Diamonds
+	case nommiev1.Suit_SUIT_HEARTS:
+		return engine.Hearts
+	case nommiev1.Suit_SUIT_SPADES:
+		return engine.Spades
+	case nommiev1.Suit_SUIT_UNSPECIFIED:
+	}
+	return 0
+}
+
+// A rank's number is the same in both: the two of a suit is 2 and its ace
+// is 14.
+func cardToWire(card engine.Card) *nommiev1.Card {
+	return &nommiev1.Card{Rank: nommiev1.Rank(card.Rank), Suit: suitToWire(card.Suit)}
+}
+
+func cardFromWire(card *nommiev1.Card) engine.Card {
+	return engine.Card{Rank: engine.Rank(card.GetRank()), Suit: suitFromWire(card.GetSuit())}
+}
+
+func cardsToWire(cards []engine.Card) []*nommiev1.Card {
+	wire := make([]*nommiev1.Card, len(cards))
+	for i, card := range cards {
+		wire[i] = cardToWire(card)
+	}
+	return wire
+}
+
+func trumpToWire(trump engine.Trump) nommiev1.Trump {
+	switch trump {
+	case engine.TrumpClubs:
+		return nommiev1.Trump_TRUMP_CLUBS
+	case engine.TrumpDiamonds:
+		return nommiev1.Trump_TRUMP_DIAMONDS
+	case engine.TrumpHearts:
+		return nommiev1.Trump_TRUMP_HEARTS
+	case engine.TrumpSpades:
+		return nommiev1.Trump_TRUMP_SPADES
+	case engine.NoTrumps:
+		return nommiev1.Trump_TRUMP_NONE
+	}
+	return nommiev1.Trump_TRUMP_UNSPECIFIED
+}
+
+func trumpFromWire(trump nommiev1.Trump) engine.Trump {
+	switch trump {
+	case nommiev1.Trump_TRUMP_CLUBS:
+		return engine.TrumpClubs
+	case nommiev1.Trump_TRUMP_DIAMONDS:
+		return engine.TrumpDiamonds
+	case nommiev1.Trump_TRUMP_HEARTS:
+		return engine.TrumpHearts
+	case nommiev1.Trump_TRUMP_SPADES:
+		return engine.TrumpSpades
+	case nommiev1.Trump_TRUMP_NONE:
+		return engine.NoTrumps
+	case nommiev1.Trump_TRUMP_UNSPECIFIED:
+	}
+	return 0
+}
+
+func phaseToWire(phase engine.Phase) nommiev1.Phase {
+	switch phase {
+	case engine.PhaseLobby:
+		return nommiev1.Phase_PHASE_LOBBY
+	case engine.PhaseBidding:
+		return nommiev1.Phase_PHASE_BIDDING
+	case engine.PhaseTrumpSelection:
+		return nommiev1.Phase_PHASE_TRUMP_SELECTION
+	case engine.PhasePlaying:
+		return nommiev1.Phase_PHASE_PLAYING
+	case engine.PhaseFinished:
+		return nommiev1.Phase_PHASE_FINISHED
+	case engine.PhaseAbandoned:
+		return nommiev1.Phase_PHASE_ABANDONED
+	}
+	return nommiev1.Phase_PHASE_UNSPECIFIED
+}
+
+func bidReasonToWire(reason engine.BidReason) nommiev1.BidReason {
+	switch reason {
+	case engine.BidOutOfRange:
+		return nommiev1.BidReason_BID_REASON_OUT_OF_RANGE
+	case engine.BidZeroLimit:
+		return nommiev1.BidReason_BID_REASON_ZERO_LIMIT
+	case engine.BidDealerSum:
+		return nommiev1.BidReason_BID_REASON_DEALER_SUM
+	}
+	return nommiev1.BidReason_BID_REASON_UNSPECIFIED
+}
+
+func joinOptionToWire(option engine.JoinOption) nommiev1.JoinOption {
+	switch option {
+	case engine.JoinNotOffered:
+		return nommiev1.JoinOption_JOIN_OPTION_NOT_OFFERED
+	case engine.JoinFreeSeat:
+		return nommiev1.JoinOption_JOIN_OPTION_FREE_SEAT
+	case engine.JoinAISeat:
+		return nommiev1.JoinOption_JOIN_OPTION_AI_SEAT
+	case engine.JoinFull:
+		return nommiev1.JoinOption_JOIN_OPTION_FULL
+	case engine.JoinClosed:
+		// A lobby whose last human has left is deleted in the same
+		// transaction, so no view of one is ever made.
+	}
+	return nommiev1.JoinOption_JOIN_OPTION_UNSPECIFIED
+}
+
+// The engine keeps an AI player's personality and difficulty as labels that
+// the AI package owns. The API names each one, so that the page can only ask
+// for one that exists.
+
+func personalityFromWire(personality nommiev1.AiPersonality) string {
+	switch personality {
+	case nommiev1.AiPersonality_AI_PERSONALITY_RANDOM:
+		return ai.Random
+	case nommiev1.AiPersonality_AI_PERSONALITY_UNSPECIFIED:
+	}
+	return ""
+}
+
+func personalityToWire(personality string) nommiev1.AiPersonality {
+	if personality == ai.Random {
+		return nommiev1.AiPersonality_AI_PERSONALITY_RANDOM
+	}
+	return nommiev1.AiPersonality_AI_PERSONALITY_UNSPECIFIED
+}
+
+func difficultyFromWire(difficulty nommiev1.AiDifficulty) string {
+	switch difficulty {
+	case nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG:
+		return ai.Strong
+	case nommiev1.AiDifficulty_AI_DIFFICULTY_MEDIUM:
+		return ai.Medium
+	case nommiev1.AiDifficulty_AI_DIFFICULTY_WEAK:
+		return ai.Weak
+	case nommiev1.AiDifficulty_AI_DIFFICULTY_UNSPECIFIED:
+	}
+	return ""
+}
+
+func difficultyToWire(difficulty string) nommiev1.AiDifficulty {
+	switch difficulty {
+	case ai.Strong:
+		return nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG
+	case ai.Medium:
+		return nommiev1.AiDifficulty_AI_DIFFICULTY_MEDIUM
+	case ai.Weak:
+		return nommiev1.AiDifficulty_AI_DIFFICULTY_WEAK
+	}
+	return nommiev1.AiDifficulty_AI_DIFFICULTY_UNSPECIFIED
+}
+
+func aiFromWire(personality nommiev1.AiPersonality, difficulty nommiev1.AiDifficulty) engine.AI {
+	return engine.AI{Personality: personalityFromWire(personality), Difficulty: difficultyFromWire(difficulty)}
+}

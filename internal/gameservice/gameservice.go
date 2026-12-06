@@ -1,7 +1,8 @@
 // Package gameservice runs each operation on a game as one transaction.
 // It is the only code that opens a transaction for a game: it loads
 // the game, asks the engine, and stores what the engine answered. It works
-// out no rule of its own.
+// out no rule of play. The one rule it decides is who may delete a game,
+// which is about what the site keeps.
 package gameservice
 
 import (
@@ -39,13 +40,27 @@ func (e VersionConflictError) Error() string {
 	return fmt.Sprintf("the change was based on version %d of the game, which is at version %d", e.Sent, e.Current)
 }
 
-// InvalidNameError: the game's name is empty or too long once trimmed.
+// InvalidNameError: the game's name is too long once trimmed.
 type InvalidNameError struct {
 	Length int // in characters
 }
 
 func (e InvalidNameError) Error() string {
-	return fmt.Sprintf("a game's name has 1 to %d characters, not %d", MaxNameLength, e.Length)
+	return fmt.Sprintf("a game's name has at most %d characters, not %d", MaxNameLength, e.Length)
+}
+
+// ErrNotHost is returned when someone other than the host asks to delete a
+// game.
+var ErrNotHost = errors.New("only the host may delete the game")
+
+// GameOverError: the game is finished or abandoned, and its host may no
+// longer delete it.
+type GameOverError struct {
+	Phase engine.Phase
+}
+
+func (e GameOverError) Error() string {
+	return fmt.Sprintf("a game in phase %d cannot be deleted by its host", e.Phase)
 }
 
 // UnknownAIError: the AI package offers no such player for a seat.
@@ -82,8 +97,8 @@ type Change struct {
 	Version int64
 	// Events says what happened, in order. It is empty when nothing changed.
 	Events []engine.Event
-	// Deleted is set when the change emptied a lobby of humans, which
-	// deletes the game.
+	// Deleted is set when the game is gone: its host deleted it, or the
+	// change emptied a lobby of humans.
 	Deleted bool
 }
 
@@ -92,13 +107,16 @@ type Viewed struct {
 	Name    string
 	Version int64
 	View    engine.View
+	// Names holds the display name of everyone the view names.
+	Names map[engine.PlayerID]string
 }
 
 // CreateGame stores a new game in its lobby, with host seated as its host.
-// The name is trimmed.
+// The name is trimmed. An empty one names the game after its host, here and
+// not in the page, so that everyone sees the same name.
 func (s *Service) CreateGame(ctx context.Context, host engine.PlayerID, name string) (Created, error) {
 	name = strings.TrimSpace(name)
-	if n := utf8.RuneCountInString(name); n < 1 || n > MaxNameLength {
+	if n := utf8.RuneCountInString(name); n > MaxNameLength {
 		return Created{}, InvalidNameError{Length: n}
 	}
 	// The seed decides every deal of the game. The engine generates no
@@ -112,6 +130,18 @@ func (s *Service) CreateGame(ctx context.Context, host engine.PlayerID, name str
 
 	var created Created
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if name == "" {
+			names, err := storage.DisplayNames(ctx, tx, []engine.PlayerID{host})
+			if err != nil {
+				return err
+			}
+			hostName, found := names[host]
+			if !found {
+				return fmt.Errorf("the host is user %d: %w", host, storage.ErrNoUser)
+			}
+			// A display name is short enough that this always fits.
+			name = hostName + "'s game"
+		}
 		game, err := storage.CreateGame(ctx, tx, name, lobby)
 		created = Created{ID: game.ID, Version: game.Version}
 		return err
@@ -224,11 +254,12 @@ func (s *Service) View(ctx context.Context, id storage.GameID, player engine.Pla
 		if err != nil {
 			return err
 		}
-		viewed = Viewed{
-			Name:    game.Name,
-			Version: game.Version,
-			View:    engine.ViewFor(game.State, engine.ViewerFor(game.State, player)),
+		view := engine.ViewFor(game.State, engine.ViewerFor(game.State, player))
+		names, err := storage.DisplayNames(ctx, tx, people(view))
+		if err != nil {
+			return err
 		}
+		viewed = Viewed{Name: game.Name, Version: game.Version, View: view, Names: names}
 		return nil
 	})
 	if err != nil {
@@ -237,21 +268,92 @@ func (s *Service) View(ctx context.Context, id storage.GameID, player engine.Pla
 	return viewed, nil
 }
 
-// change runs the steps every change to a game shares: lock the game,
-// check the version, ask the engine through apply, store the answer. version
-// is nil for a change the server makes from the state it has just loaded.
-func (s *Service) change(ctx context.Context, id storage.GameID, version *int64, apply func(engine.State) (engine.State, []engine.Event, error)) (Change, error) {
-	if version != nil && *version == 0 {
-		return Change{}, ErrNoVersion
+// people returns everyone a view names: the humans seated, and those whose
+// seat an AI is playing.
+func people(view engine.View) []engine.PlayerID {
+	var seats [engine.Seats]engine.Occupant
+	switch v := view.(type) {
+	case engine.LobbyView:
+		seats = v.Seats
+	case engine.BiddingView:
+		seats = v.Seats
+	case engine.TrumpSelectionView:
+		seats = v.Seats
+	case engine.PlayingView:
+		seats = v.Seats
+	case engine.FinishedView:
+		seats = v.Seats
+	case engine.AbandonedView:
+		seats = v.Seats
 	}
-	var change Change
+	var players []engine.PlayerID
+	for _, occupant := range seats {
+		switch o := occupant.(type) {
+		case engine.Human:
+			players = append(players, o.Player)
+		case engine.AI:
+			if o.Original.Player != 0 {
+				players = append(players, o.Original.Player)
+			}
+		}
+	}
+	return players
+}
+
+// Delete removes a game and everything stored for it, for its host. version
+// is the version of the game the decision was based on.
+//
+// Who may delete is decided here and not by the engine: it is a rule about
+// what the site keeps, not about play. A finished game belongs to the
+// history of everyone who played it, and an abandoned one has no host. The
+// engine says who the host is.
+func (s *Service) Delete(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64) (Change, error) {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		game, err := storage.LoadForUpdate(ctx, tx, id)
+		game, err := lockAt(ctx, tx, id, &version)
 		if err != nil {
 			return err
 		}
-		if version != nil && *version != game.Version {
-			return VersionConflictError{Sent: *version, Current: game.Version}
+		switch phase := game.State.Phase(); phase {
+		case engine.PhaseFinished, engine.PhaseAbandoned:
+			return GameOverError{Phase: phase}
+		case engine.PhaseLobby, engine.PhaseBidding, engine.PhaseTrumpSelection, engine.PhasePlaying:
+		}
+		if host, ok := engine.HostOf(game.State); !ok || host != player {
+			return ErrNotHost
+		}
+		return storage.DeleteGame(ctx, tx, id)
+	})
+	if err != nil {
+		return Change{}, fmt.Errorf("deleting game %d: %w", id, err)
+	}
+	return Change{Deleted: true}, nil
+}
+
+// lockAt locks the game and checks that it is still at the version the
+// caller decided on. version is nil for a change the server makes from the
+// state it has just loaded.
+func lockAt(ctx context.Context, tx pgx.Tx, id storage.GameID, version *int64) (storage.Game, error) {
+	if version != nil && *version == 0 {
+		return storage.Game{}, ErrNoVersion
+	}
+	game, err := storage.LoadForUpdate(ctx, tx, id)
+	if err != nil {
+		return storage.Game{}, err
+	}
+	if version != nil && *version != game.Version {
+		return storage.Game{}, VersionConflictError{Sent: *version, Current: game.Version}
+	}
+	return game, nil
+}
+
+// change runs the steps every change to a game shares: lock the game at its
+// version, ask the engine through apply, store the answer.
+func (s *Service) change(ctx context.Context, id storage.GameID, version *int64, apply func(engine.State) (engine.State, []engine.Event, error)) (Change, error) {
+	var change Change
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		game, err := lockAt(ctx, tx, id, version)
+		if err != nil {
+			return err
 		}
 		after, events, err := apply(game.State)
 		if err != nil {

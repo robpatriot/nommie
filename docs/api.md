@@ -28,6 +28,65 @@ request (`docs/sign-in.md`) and the interceptor refuses a call without one.
 `api.LimitCalls` stands in front of both, and passes a request over the rate
 limit straight to the interceptor to refuse.
 
+## The calls
+
+`UserService.GetMe` returns the signed-in user. `GameService` holds every
+action a person takes on a game; the comments in
+`proto/nommie/v1/game_service.proto` say what each does.
+
+- **Each call is one action of the engine.** A handler names the action and
+  passes it to the game service (`internal/gameservice`), which loads the
+  game, asks the engine and stores the answer in one transaction. No handler
+  holds a rule or checks who may act.
+- **Every action on an existing game carries the version it was based on.**
+  The game service refuses it with `VERSION_CONFLICT` if the game has moved
+  on, and with `VALIDATION_ERROR` for the field `version` if it carries
+  none. `CreateGame` and `GetGame` carry no version.
+- **An action answers with the game's new version and nothing of its
+  state.** `GetGame` returns the state. An action that changed nothing, such
+  as marking ready when already ready, answers with the version unchanged.
+  `LeaveGame` also says when it deleted the game: the caller was the last
+  human of a lobby. Its version is then 0.
+- **`GetGame` returns a `GameSnapshot`:** the game as the caller may see it,
+  built from the engine's view and nothing else. Anyone signed in may view
+  any game. Only a caller playing a seat is shown a hand, and only their
+  own. The choices open to the caller are in the snapshot, set only when it
+  is their turn: the bids with the reason any is refused, the trumps, the
+  playable cards.
+- **Seats are numbered 1 to 4 in the API** and 0 to 3 in the engine, so an
+  unset seat in a message is never a real one. A list "by seat" holds four
+  entries, the first being seat 1's.
+- **Names.** A snapshot gives each person at the table their display name,
+  read in the same transaction as the game. An AI player has no name; the
+  snapshot gives its personality and difficulty, and the person it is
+  playing for if it took over a seat.
+- **A game's name** is trimmed and may have 40 characters at most, counted
+  as characters and not bytes; a longer one is refused with
+  `VALIDATION_ERROR` for the field `name`. Left empty or blank, the game is
+  named after its host: the host's display name followed by `'s game`.
+- **Deleting a game.** The host may delete a game that is neither finished
+  nor abandoned; `DeleteGame` then removes everything stored for it. Anyone
+  else is refused with `NOT_HOST`. A finished or abandoned game answers
+  `GAME_OVER` to everyone who asks, the host included: the phase is checked
+  before the caller. The game service decides this and not the engine:
+  it is a rule about what the site keeps, not about play. The engine says
+  who the host is. A game that is gone answers `GAME_NOT_FOUND` to every
+  call.
+
+### What a request must hold
+
+- **No enum may be left unspecified.** Every enum of the API keeps its zero
+  value for "unspecified", which is what an unset field reads as. The
+  interceptor refuses, before the handler runs, a request in which any enum
+  is unspecified or holds a number its definition lacks, at any depth, with
+  `VALIDATION_ERROR` and the path of the field, such as `seat` or
+  `card.rank`. A message field left out is treated as empty, so a `PlayCard`
+  with no card is refused for `card.rank`.
+- **A bid of 0 is a real bid.** `Bid` marks its number optional, and a
+  request with none is refused with `VALIDATION_ERROR` for `tricks`.
+- **`RemovePlayer` must name a user.** A `user_id` below 1 is refused with
+  `VALIDATION_ERROR` for `user_id`.
+
 ## Errors
 
 **One type.** Code that knows what went wrong returns an `*apierror.Error`:
@@ -47,6 +106,11 @@ error response.
 | The session could not be looked up | `SERVICE_UNAVAILABLE` | `unavailable` |
 | The call's own deadline passed | `TIMEOUT` | `deadline_exceeded` |
 | A panic, or any error that neither is nor wraps an `*apierror.Error` | `INTERNAL` | `internal` |
+| The request is malformed | `VALIDATION_ERROR` | `invalid_argument` |
+| No such game | `GAME_NOT_FOUND` | `not_found` |
+| The game moved on since the version sent | `VERSION_CONFLICT` | `aborted` |
+| The caller is not who may do this | `NOT_HOST`, `NOT_SEATED` | `permission_denied` |
+| The rules refuse the action as things stand | the codes below | `failed_precondition` |
 
 - A step inside a call that ran out of a time limit of its own is not a
   timeout of the call: it is `INTERNAL`, like any other unnamed error.
@@ -56,6 +120,40 @@ error response.
   Nobody reads it.
 - `RATE_LIMITED` has one parameter, `retry_after`: the whole seconds to
   wait, rounded up, at least 1.
+
+**The engine's rule errors.** The engine imports nothing of the API, so it
+returns its own errors: one type for each kind of refused move.
+`gameError` in `internal/api` gives each its code, in a switch the linter
+checks is complete, so a rule error with no code cannot be added unnoticed.
+It names the game service's own errors too.
+
+| The engine refuses because | Code and parameters |
+|---|---|
+| The action does not belong to the game's phase | `PHASE_MISMATCH{expected, actual}` |
+| The move is another seat's | `OUT_OF_TURN{to_act}` |
+| The bid breaks a bidding rule | `BID_NOT_ALLOWED{reason, bid, min, max}` |
+| The caller does not hold the card | `CARD_NOT_IN_HAND{card}` |
+| The caller could follow suit and did not | `MUST_FOLLOW_SUIT{suit}` |
+| The table changes only before the start | `NOT_IN_LOBBY{phase}` |
+| The game is finished or abandoned | `GAME_OVER{phase}` |
+| The caller left no seat an AI plays for them | `NO_SEAT_TO_TAKE_BACK` |
+| Only the host may | `NOT_HOST` |
+| The caller already has a seat | `ALREADY_SEATED{seat}` |
+| The caller, or the person named, has no seat | `NOT_SEATED{user_id}` |
+| No seat can be taken | `GAME_FULL` |
+| An AI's seat is taken only when none is free | `FREE_SEAT_AVAILABLE` |
+| The seat holds no AI player | `SEAT_NOT_AI{seat}` |
+| The host cannot remove themselves | `CANNOT_REMOVE_SELF` |
+| A seat is free or someone is not ready | `CANNOT_START` |
+
+- A parameter that is a seat holds its number, 1 to 4. One that is a phase,
+  a suit or a bid reason holds the name the definitions give it, such as
+  `PHASE_LOBBY`. A card is its rank letter then its suit letter: `QS` is the
+  queen of spades and `TH` the ten of hearts.
+- Three rule errors have no code of their own, because no request can cause
+  them. An invalid card or trump cannot be sent, since the API names each
+  one; it would be answered `VALIDATION_ERROR`. A closed lobby is deleted in
+  the transaction that empties it; it would be answered `GAME_NOT_FOUND`.
 
 **What a response holds.** The error's details hold one
 `nommie.v1.ErrorDetail`: the code, the parameters and the trace id of the

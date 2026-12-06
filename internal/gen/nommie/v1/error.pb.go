@@ -39,25 +39,110 @@ const (
 	ErrorCode_ERROR_CODE_TIMEOUT ErrorCode = 4
 	// A fault in the server.
 	ErrorCode_ERROR_CODE_INTERNAL ErrorCode = 5
+	// The request is malformed. Parameter field: the field at fault, which
+	// is missing, unspecified or out of bounds.
+	ErrorCode_ERROR_CODE_VALIDATION_ERROR ErrorCode = 6
+	// No game has the id. A game that was deleted answers the same.
+	ErrorCode_ERROR_CODE_GAME_NOT_FOUND ErrorCode = 7
+	// The game has changed since the version the action was based on, so the
+	// action was not made. Parameters sent and current: the two versions.
+	ErrorCode_ERROR_CODE_VERSION_CONFLICT ErrorCode = 8
+	// The action does not belong to the game's phase. Parameters expected and
+	// actual: the phase the action belongs to and the game's, as Phase names.
+	ErrorCode_ERROR_CODE_PHASE_MISMATCH ErrorCode = 9
+	// The move is another seat's to make. Parameter to_act: that seat's
+	// number.
+	ErrorCode_ERROR_CODE_OUT_OF_TURN ErrorCode = 10
+	// The bid breaks a bidding rule. Parameters reason, a BidReason name;
+	// bid; and min and max, the least and the most that may be bid.
+	ErrorCode_ERROR_CODE_BID_NOT_ALLOWED ErrorCode = 11
+	// The caller does not hold the card. Parameter card, as rank then suit:
+	// QS is the queen of spades and TH the ten of hearts.
+	ErrorCode_ERROR_CODE_CARD_NOT_IN_HAND ErrorCode = 12
+	// The caller holds a card of the suit led and played another. Parameter
+	// suit, a Suit name.
+	ErrorCode_ERROR_CODE_MUST_FOLLOW_SUIT ErrorCode = 13
+	// The change to the table is allowed only before the game starts.
+	// Parameter phase, a Phase name.
+	ErrorCode_ERROR_CODE_NOT_IN_LOBBY ErrorCode = 14
+	// The game is finished or abandoned. Parameter phase, a Phase name.
+	ErrorCode_ERROR_CODE_GAME_OVER ErrorCode = 15
+	// The caller has not left a seat in this game that an AI plays for them.
+	ErrorCode_ERROR_CODE_NO_SEAT_TO_TAKE_BACK ErrorCode = 16
+	// Only the host may do this.
+	ErrorCode_ERROR_CODE_NOT_HOST ErrorCode = 17
+	// The caller already has a seat in this game. Parameter seat: its number.
+	ErrorCode_ERROR_CODE_ALREADY_SEATED ErrorCode = 18
+	// Someone has no seat in this game: the caller, or the person an action
+	// named. Parameter user_id: who.
+	ErrorCode_ERROR_CODE_NOT_SEATED ErrorCode = 19
+	// No seat can be taken.
+	ErrorCode_ERROR_CODE_GAME_FULL ErrorCode = 20
+	// An AI player's seat may be taken only when no seat is free.
+	ErrorCode_ERROR_CODE_FREE_SEAT_AVAILABLE ErrorCode = 21
+	// The seat does not hold an AI player. Parameter seat: its number.
+	ErrorCode_ERROR_CODE_SEAT_NOT_AI ErrorCode = 22
+	// The host removes other people, and leaves to give up their own seat.
+	ErrorCode_ERROR_CODE_CANNOT_REMOVE_SELF ErrorCode = 23
+	// The game may not start yet: a seat is free or someone is not ready.
+	ErrorCode_ERROR_CODE_CANNOT_START ErrorCode = 24
 )
 
 // Enum value maps for ErrorCode.
 var (
 	ErrorCode_name = map[int32]string{
-		0: "ERROR_CODE_UNSPECIFIED",
-		1: "ERROR_CODE_UNAUTHENTICATED",
-		2: "ERROR_CODE_RATE_LIMITED",
-		3: "ERROR_CODE_SERVICE_UNAVAILABLE",
-		4: "ERROR_CODE_TIMEOUT",
-		5: "ERROR_CODE_INTERNAL",
+		0:  "ERROR_CODE_UNSPECIFIED",
+		1:  "ERROR_CODE_UNAUTHENTICATED",
+		2:  "ERROR_CODE_RATE_LIMITED",
+		3:  "ERROR_CODE_SERVICE_UNAVAILABLE",
+		4:  "ERROR_CODE_TIMEOUT",
+		5:  "ERROR_CODE_INTERNAL",
+		6:  "ERROR_CODE_VALIDATION_ERROR",
+		7:  "ERROR_CODE_GAME_NOT_FOUND",
+		8:  "ERROR_CODE_VERSION_CONFLICT",
+		9:  "ERROR_CODE_PHASE_MISMATCH",
+		10: "ERROR_CODE_OUT_OF_TURN",
+		11: "ERROR_CODE_BID_NOT_ALLOWED",
+		12: "ERROR_CODE_CARD_NOT_IN_HAND",
+		13: "ERROR_CODE_MUST_FOLLOW_SUIT",
+		14: "ERROR_CODE_NOT_IN_LOBBY",
+		15: "ERROR_CODE_GAME_OVER",
+		16: "ERROR_CODE_NO_SEAT_TO_TAKE_BACK",
+		17: "ERROR_CODE_NOT_HOST",
+		18: "ERROR_CODE_ALREADY_SEATED",
+		19: "ERROR_CODE_NOT_SEATED",
+		20: "ERROR_CODE_GAME_FULL",
+		21: "ERROR_CODE_FREE_SEAT_AVAILABLE",
+		22: "ERROR_CODE_SEAT_NOT_AI",
+		23: "ERROR_CODE_CANNOT_REMOVE_SELF",
+		24: "ERROR_CODE_CANNOT_START",
 	}
 	ErrorCode_value = map[string]int32{
-		"ERROR_CODE_UNSPECIFIED":         0,
-		"ERROR_CODE_UNAUTHENTICATED":     1,
-		"ERROR_CODE_RATE_LIMITED":        2,
-		"ERROR_CODE_SERVICE_UNAVAILABLE": 3,
-		"ERROR_CODE_TIMEOUT":             4,
-		"ERROR_CODE_INTERNAL":            5,
+		"ERROR_CODE_UNSPECIFIED":          0,
+		"ERROR_CODE_UNAUTHENTICATED":      1,
+		"ERROR_CODE_RATE_LIMITED":         2,
+		"ERROR_CODE_SERVICE_UNAVAILABLE":  3,
+		"ERROR_CODE_TIMEOUT":              4,
+		"ERROR_CODE_INTERNAL":             5,
+		"ERROR_CODE_VALIDATION_ERROR":     6,
+		"ERROR_CODE_GAME_NOT_FOUND":       7,
+		"ERROR_CODE_VERSION_CONFLICT":     8,
+		"ERROR_CODE_PHASE_MISMATCH":       9,
+		"ERROR_CODE_OUT_OF_TURN":          10,
+		"ERROR_CODE_BID_NOT_ALLOWED":      11,
+		"ERROR_CODE_CARD_NOT_IN_HAND":     12,
+		"ERROR_CODE_MUST_FOLLOW_SUIT":     13,
+		"ERROR_CODE_NOT_IN_LOBBY":         14,
+		"ERROR_CODE_GAME_OVER":            15,
+		"ERROR_CODE_NO_SEAT_TO_TAKE_BACK": 16,
+		"ERROR_CODE_NOT_HOST":             17,
+		"ERROR_CODE_ALREADY_SEATED":       18,
+		"ERROR_CODE_NOT_SEATED":           19,
+		"ERROR_CODE_GAME_FULL":            20,
+		"ERROR_CODE_FREE_SEAT_AVAILABLE":  21,
+		"ERROR_CODE_SEAT_NOT_AI":          22,
+		"ERROR_CODE_CANNOT_REMOVE_SELF":   23,
+		"ERROR_CODE_CANNOT_START":         24,
 	}
 )
 
@@ -164,14 +249,34 @@ const file_nommie_v1_error_proto_rawDesc = "" +
 	"\btrace_id\x18\x03 \x01(\tR\atraceId\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\xb9\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\x80\x06\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aERROR_CODE_UNAUTHENTICATED\x10\x01\x12\x1b\n" +
 	"\x17ERROR_CODE_RATE_LIMITED\x10\x02\x12\"\n" +
 	"\x1eERROR_CODE_SERVICE_UNAVAILABLE\x10\x03\x12\x16\n" +
 	"\x12ERROR_CODE_TIMEOUT\x10\x04\x12\x17\n" +
-	"\x13ERROR_CODE_INTERNAL\x10\x05B\x9e\x01\n" +
+	"\x13ERROR_CODE_INTERNAL\x10\x05\x12\x1f\n" +
+	"\x1bERROR_CODE_VALIDATION_ERROR\x10\x06\x12\x1d\n" +
+	"\x19ERROR_CODE_GAME_NOT_FOUND\x10\a\x12\x1f\n" +
+	"\x1bERROR_CODE_VERSION_CONFLICT\x10\b\x12\x1d\n" +
+	"\x19ERROR_CODE_PHASE_MISMATCH\x10\t\x12\x1a\n" +
+	"\x16ERROR_CODE_OUT_OF_TURN\x10\n" +
+	"\x12\x1e\n" +
+	"\x1aERROR_CODE_BID_NOT_ALLOWED\x10\v\x12\x1f\n" +
+	"\x1bERROR_CODE_CARD_NOT_IN_HAND\x10\f\x12\x1f\n" +
+	"\x1bERROR_CODE_MUST_FOLLOW_SUIT\x10\r\x12\x1b\n" +
+	"\x17ERROR_CODE_NOT_IN_LOBBY\x10\x0e\x12\x18\n" +
+	"\x14ERROR_CODE_GAME_OVER\x10\x0f\x12#\n" +
+	"\x1fERROR_CODE_NO_SEAT_TO_TAKE_BACK\x10\x10\x12\x17\n" +
+	"\x13ERROR_CODE_NOT_HOST\x10\x11\x12\x1d\n" +
+	"\x19ERROR_CODE_ALREADY_SEATED\x10\x12\x12\x19\n" +
+	"\x15ERROR_CODE_NOT_SEATED\x10\x13\x12\x18\n" +
+	"\x14ERROR_CODE_GAME_FULL\x10\x14\x12\"\n" +
+	"\x1eERROR_CODE_FREE_SEAT_AVAILABLE\x10\x15\x12\x1a\n" +
+	"\x16ERROR_CODE_SEAT_NOT_AI\x10\x16\x12!\n" +
+	"\x1dERROR_CODE_CANNOT_REMOVE_SELF\x10\x17\x12\x1b\n" +
+	"\x17ERROR_CODE_CANNOT_START\x10\x18B\x9e\x01\n" +
 	"\rcom.nommie.v1B\n" +
 	"ErrorProtoP\x01Z<github.com/robpatriot/nommie/internal/gen/nommie/v1;nommiev1\xa2\x02\x03NXX\xaa\x02\tNommie.V1\xca\x02\tNommie\\V1\xe2\x02\x15Nommie\\V1\\GPBMetadata\xea\x02\n" +
 	"Nommie::V1b\x06proto3"

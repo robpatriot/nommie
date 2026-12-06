@@ -24,8 +24,8 @@ import (
 const RetryAfterParam = "retry_after"
 
 // An Interceptor stands around every call and stream of the API. Before one
-// runs it refuses a caller over the rate limit and requires a signed-in
-// user. After, it
+// runs it refuses a caller over the rate limit, requires a signed-in user,
+// and refuses a request in which a choice was left unspecified. After, it
 // turns whatever error came back, or a panic, into the one shape of error
 // response, and logs it once. No handler builds an error response.
 //
@@ -64,6 +64,9 @@ func (i *Interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 		var res connect.AnyResponse
 		err := i.guard(ctx, req.Spec(), func() error {
+			if err := checkRequest(req.Any()); err != nil {
+				return err
+			}
 			var err error
 			res, err = next(ctx, req)
 			return err
@@ -162,7 +165,8 @@ func (i *Interceptor) fail(ctx context.Context, spec connect.Spec, err error) er
 		level = slog.LevelError
 	case apierror.Unavailable, apierror.Timeout:
 		level = slog.LevelWarn
-	case apierror.Unauthenticated, apierror.RateLimited:
+	case apierror.Unauthenticated, apierror.RateLimited, apierror.InvalidArgument,
+		apierror.PermissionDenied, apierror.NotFound, apierror.Conflict, apierror.RuleViolation:
 	}
 	i.log.Log(ctx, level, "call failed",
 		"procedure", spec.Procedure,
@@ -206,6 +210,16 @@ func transportCode(category apierror.Category) connect.Code {
 		return connect.CodeDeadlineExceeded
 	case apierror.Internal:
 		return connect.CodeInternal
+	case apierror.InvalidArgument:
+		return connect.CodeInvalidArgument
+	case apierror.PermissionDenied:
+		return connect.CodePermissionDenied
+	case apierror.NotFound:
+		return connect.CodeNotFound
+	case apierror.Conflict:
+		return connect.CodeAborted
+	case apierror.RuleViolation:
+		return connect.CodeFailedPrecondition
 	}
 	return connect.CodeInternal
 }

@@ -90,6 +90,27 @@ func SeatOf(state State, player PlayerID) (Seat, bool) {
 	return seatOfPlayer(state.seating(), player)
 }
 
+// HostOf returns the player with the host's powers, or false if the game has
+// none: every human has left it.
+func HostOf(state State) (PlayerID, bool) {
+	var host PlayerID
+	switch s := state.(type) {
+	case Lobby:
+		host = s.Host
+	case Bidding:
+		host = s.Host
+	case TrumpSelection:
+		host = s.Host
+	case Playing:
+		host = s.Host
+	case Finished:
+		host = s.Host
+	case Abandoned:
+		host = s.Host
+	}
+	return host, host != 0
+}
+
 // TableAction is a change to who is at the table, made by a person: Join,
 // TakeAISeat, Leave, TakeSeatBack, SetReady, AddAI, RemoveAI, ChangeAI,
 // RemovePlayer or StartGame.

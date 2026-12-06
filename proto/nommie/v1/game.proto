@@ -1,0 +1,291 @@
+syntax = "proto3";
+
+package nommie.v1;
+
+// Seat is a position at the table. Seats are numbered clockwise, so play
+// passes from each seat to the next and from the fourth back to the first.
+// Unspecified means no seat.
+enum Seat {
+  SEAT_UNSPECIFIED = 0;
+  SEAT_1 = 1;
+  SEAT_2 = 2;
+  SEAT_3 = 3;
+  SEAT_4 = 4;
+}
+
+enum Suit {
+  SUIT_UNSPECIFIED = 0;
+  SUIT_CLUBS = 1;
+  SUIT_DIAMONDS = 2;
+  SUIT_HEARTS = 3;
+  SUIT_SPADES = 4;
+}
+
+// Rank is a card's rank. A higher number beats a lower one of the same suit.
+enum Rank {
+  RANK_UNSPECIFIED = 0;
+  RANK_TWO = 2;
+  RANK_THREE = 3;
+  RANK_FOUR = 4;
+  RANK_FIVE = 5;
+  RANK_SIX = 6;
+  RANK_SEVEN = 7;
+  RANK_EIGHT = 8;
+  RANK_NINE = 9;
+  RANK_TEN = 10;
+  RANK_JACK = 11;
+  RANK_QUEEN = 12;
+  RANK_KING = 13;
+  RANK_ACE = 14;
+}
+
+message Card {
+  Rank rank = 1;
+  Suit suit = 2;
+}
+
+// Trump is the choice the winning bidder makes: a suit, or no trumps.
+enum Trump {
+  TRUMP_UNSPECIFIED = 0;
+  TRUMP_CLUBS = 1;
+  TRUMP_DIAMONDS = 2;
+  TRUMP_HEARTS = 3;
+  TRUMP_SPADES = 4;
+  TRUMP_NONE = 5;
+}
+
+enum Phase {
+  PHASE_UNSPECIFIED = 0;
+  PHASE_LOBBY = 1;
+  PHASE_BIDDING = 2;
+  PHASE_TRUMP_SELECTION = 3;
+  PHASE_PLAYING = 4;
+  PHASE_FINISHED = 5;
+  // The game ended because its last human left. It has no result.
+  PHASE_ABANDONED = 6;
+}
+
+// AiPersonality is how an AI player plays.
+enum AiPersonality {
+  AI_PERSONALITY_UNSPECIFIED = 0;
+  // Chooses among the legal moves with equal chance.
+  AI_PERSONALITY_RANDOM = 1;
+}
+
+// AiDifficulty is how well an AI player plays its personality.
+enum AiDifficulty {
+  AI_DIFFICULTY_UNSPECIFIED = 0;
+  AI_DIFFICULTY_STRONG = 1;
+  AI_DIFFICULTY_MEDIUM = 2;
+  AI_DIFFICULTY_WEAK = 3;
+}
+
+// HumanPlayer is a person at the table.
+message HumanPlayer {
+  int64 user_id = 1;
+  string display_name = 2;
+}
+
+// AiPlayer is an AI player in a seat.
+message AiPlayer {
+  AiPersonality personality = 1;
+  AiDifficulty difficulty = 2;
+  // The person whose seat this is, when the AI is playing for someone who
+  // left a started game. Only they may take the seat back. Unset for an AI
+  // player the host added.
+  HumanPlayer original = 3;
+}
+
+// Occupant is who plays a seat. Neither is set for a free seat.
+message Occupant {
+  oneof kind {
+    HumanPlayer human = 1;
+    AiPlayer ai = 2;
+  }
+}
+
+// Viewer says where the person the snapshot was made for stands. Someone
+// with neither seat is a spectator.
+message Viewer {
+  // The seat the viewer is playing.
+  Seat seat = 1;
+  // The seat the viewer left in a started game, which an AI plays for them.
+  Seat away_from = 2;
+}
+
+// GameSnapshot is a game as one person may see it. It holds no card of
+// another seat's hand.
+message GameSnapshot {
+  int64 game_id = 1;
+  string name = 2;
+  // The version goes up by one with every change to the game. Every action
+  // on the game carries the version it was based on.
+  int64 version = 3;
+  Viewer viewer = 4;
+  oneof state {
+    LobbyState lobby = 5;
+    BiddingState bidding = 6;
+    TrumpSelectionState trump_selection = 7;
+    PlayingState playing = 8;
+    FinishedState finished = 9;
+    AbandonedState abandoned = 10;
+  }
+}
+
+// JoinOption says how a viewer with no seat may take one.
+enum JoinOption {
+  JOIN_OPTION_UNSPECIFIED = 0;
+  // The viewer already has a seat.
+  JOIN_OPTION_NOT_OFFERED = 1;
+  // A seat is free; JoinGame takes it.
+  JOIN_OPTION_FREE_SEAT = 2;
+  // No seat is free but an AI player is seated; TakeAISeat takes its seat.
+  JOIN_OPTION_AI_SEAT = 3;
+  // Four humans are seated.
+  JOIN_OPTION_FULL = 4;
+}
+
+message LobbySeat {
+  Occupant occupant = 1;
+  // Whether the human in the seat has said they are ready to start.
+  bool ready = 2;
+}
+
+// LobbyState is a game that has not started.
+message LobbyState {
+  // The four seats, the first being seat 1.
+  repeated LobbySeat seats = 1;
+  int64 host_user_id = 2;
+  // What stops the game from starting: the seats nobody occupies, and the
+  // seats whose human is not ready. The game may start when both are empty.
+  repeated Seat free_seats = 3;
+  repeated Seat not_ready_seats = 4;
+  // Whether the viewer is seated and is the host.
+  bool viewer_is_host = 5;
+  JoinOption join = 6;
+}
+
+// RoundResult is the outcome of a completed round. Each list holds four
+// numbers, the first being seat 1's.
+message RoundResult {
+  Seat dealer = 1;
+  repeated int32 bids = 2;
+  Trump trump = 3;
+  // Tricks won.
+  repeated int32 tricks = 4;
+  // Points earned in this round alone.
+  repeated int32 scores = 5;
+}
+
+// GameProgress is the part of a started game that describes the game so
+// far.
+message GameProgress {
+  // The four seats, the first being seat 1. None is free.
+  repeated Occupant seats = 1;
+  // The player with the host's powers, or 0 if there is none.
+  int64 host_user_id = 2;
+  repeated RoundResult completed = 3;
+  // Each seat's total points, the first being seat 1's.
+  repeated int32 totals = 4;
+  // Whether the viewer left a seat in this game and may return to it.
+  bool can_take_seat_back = 5;
+  // Whether the viewer is the last human playing, so that their leaving
+  // would end the game.
+  bool leave_ends_game = 6;
+}
+
+// RoundState is the part of a snapshot that describes a round in progress.
+message RoundState {
+  int32 number = 1;
+  Seat dealer = 2;
+  // Cards dealt to each seat this round.
+  int32 hand_size = 3;
+  Seat to_act = 4;
+  // How many cards each seat still holds, the first being seat 1's.
+  repeated int32 cards_held = 5;
+  // The viewer's own cards. Empty for anyone not playing a seat.
+  repeated Card hand = 6;
+}
+
+message SeatBid {
+  Seat seat = 1;
+  int32 tricks = 2;
+}
+
+// BidReason says why a bid is refused.
+enum BidReason {
+  BID_REASON_UNSPECIFIED = 0;
+  // Below the least or above the most that may be bid.
+  BID_REASON_OUT_OF_RANGE = 1;
+  // The seat bid 0 in each of the last three rounds.
+  BID_REASON_ZERO_LIMIT = 2;
+  // The dealer's bid would make the bids add up to the hand size.
+  BID_REASON_DEALER_SUM = 3;
+}
+
+message BidOption {
+  int32 tricks = 1;
+  // Why the bid is refused. Unspecified when it is allowed.
+  BidReason refused = 2;
+}
+
+// BiddingState is a round being bid.
+message BiddingState {
+  GameProgress game = 1;
+  RoundState round = 2;
+  // The bids in the order made, starting left of the dealer.
+  repeated SeatBid bids = 3;
+  // Every bid in range. Set only when the viewer is to act.
+  repeated BidOption options = 4;
+}
+
+// TrumpSelectionState is a round awaiting its trump.
+message TrumpSelectionState {
+  GameProgress game = 1;
+  RoundState round = 2;
+  // Each seat's bid, the first being seat 1's.
+  repeated int32 bids = 3;
+  // The trumps that may be chosen. Set only when the viewer is to act.
+  repeated Trump choices = 4;
+}
+
+// Trick is a completed trick.
+message Trick {
+  Seat leader = 1;
+  // The card each seat played, the first being seat 1's.
+  repeated Card cards = 2;
+  Seat winner = 3;
+}
+
+// PlayingState is a round whose tricks are being played.
+message PlayingState {
+  GameProgress game = 1;
+  RoundState round = 2;
+  // Each seat's bid, the first being seat 1's.
+  repeated int32 bids = 3;
+  Trump trump = 4;
+  // The completed tricks of this round, in order.
+  repeated Trick tricks = 5;
+  // Tricks won by each seat, the first being seat 1's.
+  repeated int32 tricks_won = 6;
+  // Who led the current trick, or will lead it.
+  Seat leader = 7;
+  // The current trick so far, starting with the leader's card.
+  repeated Card plays = 8;
+  // The cards of the hand that may be played. Set only when the viewer is
+  // to act.
+  repeated Card playable = 9;
+}
+
+// FinishedState is a finished game.
+message FinishedState {
+  GameProgress game = 1;
+  repeated Seat winners = 2;
+}
+
+// AbandonedState is a game that ended because its last human left. It shows
+// who was at the table and nothing of the play.
+message AbandonedState {
+  // The four seats, the first being seat 1.
+  repeated Occupant seats = 1;
+}

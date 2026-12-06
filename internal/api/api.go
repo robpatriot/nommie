@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/robpatriot/nommie/internal/auth"
+	"github.com/robpatriot/nommie/internal/gameservice"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
 	"github.com/robpatriot/nommie/internal/ratelimit"
 )
@@ -43,8 +44,9 @@ type Limits struct {
 
 // Config holds what the API is built from.
 type Config struct {
-	Log  *slog.Logger
-	Auth *auth.Service
+	Log   *slog.Logger
+	Auth  *auth.Service
+	Games *gameservice.Service
 	// Proxies says which proxies are believed about a caller's address.
 	Proxies ratelimit.Proxies
 	Limits  Limits
@@ -66,8 +68,8 @@ func NewHandler(cfg Config) http.Handler {
 		connect.WithReadMaxBytes(maxRequestBytes),
 	)
 	calls := http.NewServeMux()
-	path, handler := nommiev1connect.NewUserServiceHandler(userService{}, options)
-	calls.Handle(path, handler)
+	calls.Handle(nommiev1connect.NewUserServiceHandler(userService{}, options))
+	calls.Handle(nommiev1connect.NewGameServiceHandler(gameService{games: cfg.Games}, options))
 	callLimit := ratelimit.NewByAddress(cfg.Log, cfg.Limits.Calls, cfg.Proxies)
 	mux.Handle(Prefix+"/", http.StripPrefix(Prefix, LimitCalls(callLimit, cfg.Auth.Middleware, calls)))
 

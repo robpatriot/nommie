@@ -1,0 +1,212 @@
+syntax = "proto3";
+
+package nommie.v1;
+
+import "nommie/v1/game.proto";
+
+// GameService holds every action a person takes on a game. Each action on
+// an existing game carries the version of the game it was based on, and is
+// refused if the game has changed since. An action that changes the game
+// answers with its new version; the state itself is read with GetGame.
+service GameService {
+  // CreateGame makes a new game in its lobby, with the caller seated as its
+  // host.
+  rpc CreateGame(CreateGameRequest) returns (CreateGameResponse);
+  // GetGame returns a game as the caller may see it. Anyone signed in may
+  // view any game.
+  rpc GetGame(GetGameRequest) returns (GetGameResponse);
+  // DeleteGame removes a game and everything stored for it. Only the host
+  // may, and not once the game is finished or abandoned.
+  rpc DeleteGame(DeleteGameRequest) returns (DeleteGameResponse);
+
+  // JoinGame takes the lowest free seat of a lobby.
+  rpc JoinGame(JoinGameRequest) returns (JoinGameResponse);
+  // TakeAISeat takes the seat of the lowest-seated AI player of a lobby,
+  // removing it. It is allowed only when no seat is free.
+  rpc TakeAISeat(TakeAISeatRequest) returns (TakeAISeatResponse);
+  // LeaveGame gives up the caller's seat. In a lobby the seat becomes free,
+  // and the lobby is deleted when its last human leaves. In a started game
+  // an AI plays the seat until the caller takes it back, and the game is
+  // abandoned when its last human leaves.
+  rpc LeaveGame(LeaveGameRequest) returns (LeaveGameResponse);
+  // TakeSeatBack returns the caller to the seat they left in a started
+  // game.
+  rpc TakeSeatBack(TakeSeatBackRequest) returns (TakeSeatBackResponse);
+  // SetReady says whether the caller is ready for the game to start.
+  rpc SetReady(SetReadyRequest) returns (SetReadyResponse);
+  // AddAI puts an AI player in the lowest free seat. Host only.
+  rpc AddAI(AddAIRequest) returns (AddAIResponse);
+  // RemoveAI frees the seat of an AI player. Host only.
+  rpc RemoveAI(RemoveAIRequest) returns (RemoveAIResponse);
+  // ChangeAI replaces the AI player in a seat with another. Host only.
+  rpc ChangeAI(ChangeAIRequest) returns (ChangeAIResponse);
+  // RemovePlayer frees the seat of another person. Host only.
+  rpc RemovePlayer(RemovePlayerRequest) returns (RemovePlayerResponse);
+  // StartGame begins the first round. Host only.
+  rpc StartGame(StartGameRequest) returns (StartGameResponse);
+
+  // Bid bids to win exactly a number of tricks.
+  rpc Bid(BidRequest) returns (BidResponse);
+  // ChooseTrump is the winning bidder's choice of trump.
+  rpc ChooseTrump(ChooseTrumpRequest) returns (ChooseTrumpResponse);
+  // PlayCard plays a card to the current trick.
+  rpc PlayCard(PlayCardRequest) returns (PlayCardResponse);
+}
+
+message CreateGameRequest {
+  // At most 40 characters once the spaces at its ends are removed. Left
+  // empty, the game is named after its host.
+  string name = 1;
+}
+
+message CreateGameResponse {
+  int64 game_id = 1;
+  int64 version = 2;
+}
+
+message GetGameRequest {
+  int64 game_id = 1;
+}
+
+message GetGameResponse {
+  GameSnapshot game = 1;
+}
+
+message DeleteGameRequest {
+  int64 game_id = 1;
+  int64 version = 2;
+}
+
+message DeleteGameResponse {}
+
+message JoinGameRequest {
+  int64 game_id = 1;
+  int64 version = 2;
+}
+
+message JoinGameResponse {
+  int64 version = 1;
+}
+
+message TakeAISeatRequest {
+  int64 game_id = 1;
+  int64 version = 2;
+}
+
+message TakeAISeatResponse {
+  int64 version = 1;
+}
+
+message LeaveGameRequest {
+  int64 game_id = 1;
+  int64 version = 2;
+}
+
+message LeaveGameResponse {
+  // 0 when the game was deleted.
+  int64 version = 1;
+  // Whether the caller was the last human of a lobby, which deleted it.
+  bool deleted = 2;
+}
+
+message TakeSeatBackRequest {
+  int64 game_id = 1;
+  int64 version = 2;
+}
+
+message TakeSeatBackResponse {
+  int64 version = 1;
+}
+
+message SetReadyRequest {
+  int64 game_id = 1;
+  int64 version = 2;
+  bool ready = 3;
+}
+
+message SetReadyResponse {
+  int64 version = 1;
+}
+
+message AddAIRequest {
+  int64 game_id = 1;
+  int64 version = 2;
+  AiPersonality personality = 3;
+  AiDifficulty difficulty = 4;
+}
+
+message AddAIResponse {
+  int64 version = 1;
+}
+
+message RemoveAIRequest {
+  int64 game_id = 1;
+  int64 version = 2;
+  Seat seat = 3;
+}
+
+message RemoveAIResponse {
+  int64 version = 1;
+}
+
+message ChangeAIRequest {
+  int64 game_id = 1;
+  int64 version = 2;
+  Seat seat = 3;
+  AiPersonality personality = 4;
+  AiDifficulty difficulty = 5;
+}
+
+message ChangeAIResponse {
+  int64 version = 1;
+}
+
+message RemovePlayerRequest {
+  int64 game_id = 1;
+  int64 version = 2;
+  int64 user_id = 3;
+}
+
+message RemovePlayerResponse {
+  int64 version = 1;
+}
+
+message StartGameRequest {
+  int64 game_id = 1;
+  int64 version = 2;
+}
+
+message StartGameResponse {
+  int64 version = 1;
+}
+
+message BidRequest {
+  int64 game_id = 1;
+  int64 version = 2;
+  // A bid of 0 is a real bid, so a request with no bid is refused.
+  optional int32 tricks = 3;
+}
+
+message BidResponse {
+  int64 version = 1;
+}
+
+message ChooseTrumpRequest {
+  int64 game_id = 1;
+  int64 version = 2;
+  Trump trump = 3;
+}
+
+message ChooseTrumpResponse {
+  int64 version = 1;
+}
+
+message PlayCardRequest {
+  int64 game_id = 1;
+  int64 version = 2;
+  Card card = 3;
+}
+
+message PlayCardResponse {
+  int64 version = 1;
+}
