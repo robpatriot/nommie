@@ -342,8 +342,16 @@ Each is built when its trigger occurs, not before.
 - Follow "How we work" in `CLAUDE.md`.
 - A finished change waits uncommitted in the working tree, where its diff
   is reviewed in the editor. After approval, commit on the task's branch,
-  push it and open a pull request. Watch the checks with the GitHub
-  command-line tool and merge by squash once they pass (D-46).
+  push it, open a pull request and set it to merge by squash when its checks
+  pass (D-46). The repository's settings allow auto-merge for this, and the
+  rules for `main` let nothing merge with a failing check.
+- The next unit may be planned in a new session while those checks run. Only
+  one session writes to the working tree: the new one creates no branch and
+  edits no file until the pull request has merged. Nothing enforces this; add
+  a hook if it is seen broken.
+- The run on `main` after a merge repeats the pull request's checks and is
+  not waited for. Keep it: it saves the build cache that every branch
+  restores.
 - Pushing needs the session to see a loaded SSH agent: start the agent and add
   the key in a shell, then launch the editor from that shell. The GitHub
   command-line tool is installed and signed in.
