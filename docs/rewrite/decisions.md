@@ -489,6 +489,7 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
 **Trace ids**
 
 - The browser creates an id for each call and sends it. The server uses it if it is well-formed and otherwise generates its own.
+- The id is 32 lower-case hex characters, carried in the `X-Trace-Id` header of the call and of its response. That is the shape of the trace id in the W3C `traceparent` header, so adopting that standard later would not change the ids.
 - The id appears in the server's logs and on any error shown to the user (D-20), including errors that arise in the browser before the server replies.
 - Use a client-supplied id for matching logs only; never trust it for anything else.
 
@@ -1007,7 +1008,7 @@ Keep everything in one repository.
 - **Database URL:** one complete URL per role, not assembled from parts.
 - **Configuration:** read and validate it once at start-up. Refuse to start on anything missing or malformed.
 
-**Status:** the task runner, the test entry point and the version pins are built as described. `just` loads `.env`, and the migration runner reads the one setting that exists, the database URL. The rest is agreed in outline and settled by the step that first needs it: `just dev` and how Caddy runs in development with the API step (D-51), and a configuration loader with the server's first settings. The spike ran Caddy and the backend together in Docker, which does not answer how Caddy reaches backends running on the host. Until then the Vite dev server proxies `/api` to Go (D-10).
+**Status:** the task runner, the test entry point and the version pins are built as described. `just` loads `.env`, and `internal/config` reads and checks the server's settings. The migration runner reads its one setting, the database URL, for itself: it is a separate program that will connect as a different role (D-47). The rest is agreed in outline and settled by the step that first needs it: `just dev` and how Caddy runs in development with the API step (D-51). The spike ran Caddy and the backend together in Docker, which does not answer how Caddy reaches backends running on the host. Until then the Vite dev server proxies `/api` to Go (D-10).
 
 ### D-45 — Dependency policy
 

@@ -1,0 +1,96 @@
+package config_test
+
+import (
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/robpatriot/nommie/internal/config"
+)
+
+const validURL = "postgres://nommie:pw@localhost:5432/nommie?sslmode=disable"
+
+// set gives a setting a value for the test; an empty value unsets it.
+func set(t *testing.T, name, value string) {
+	t.Helper()
+	t.Setenv(name, value) // registers the restore of the original value
+	if value == "" {
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestLoadValid(t *testing.T) {
+	for _, addr := range []string{":8080", "localhost:8080", "0.0.0.0:80", "[::1]:9000"} {
+		t.Run(addr, func(t *testing.T) {
+			set(t, config.DatabaseURLVar, validURL)
+			set(t, config.ListenAddrVar, addr)
+			cfg, err := config.Load()
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if cfg.DatabaseURL != validURL {
+				t.Errorf("DatabaseURL = %q, want %q", cfg.DatabaseURL, validURL)
+			}
+			if cfg.ListenAddr != addr {
+				t.Errorf("ListenAddr = %q, want %q", cfg.ListenAddr, addr)
+			}
+		})
+	}
+}
+
+func TestLoadRefusesEachSetting(t *testing.T) {
+	const secret = "s3cr3t-pw"
+	cases := []struct {
+		name       string
+		url, addr  string
+		wantNamed  []string
+		wantAbsent []string
+	}{
+		{"url missing", "", ":8080", []string{config.DatabaseURLVar}, []string{config.ListenAddrVar}},
+		{"addr missing", validURL, "", []string{config.ListenAddrVar}, []string{config.DatabaseURLVar}},
+		{"both missing", "", "", []string{config.DatabaseURLVar, config.ListenAddrVar}, nil},
+		{"url malformed", "postgres://u:" + secret + "@localhost:notaport/db", ":8080", []string{config.DatabaseURLVar}, []string{config.ListenAddrVar}},
+		{"addr without port", validURL, "localhost", []string{config.ListenAddrVar}, []string{config.DatabaseURLVar}},
+		{"addr bare port", validURL, "8080", []string{config.ListenAddrVar}, []string{config.DatabaseURLVar}},
+		{"addr port not a number", validURL, "localhost:abc", []string{config.ListenAddrVar}, []string{config.DatabaseURLVar}},
+		{"addr port too large", validURL, "localhost:99999", []string{config.ListenAddrVar}, []string{config.DatabaseURLVar}},
+		{"addr empty port", validURL, "localhost:", []string{config.ListenAddrVar}, []string{config.DatabaseURLVar}},
+		{"addr colon only", validURL, ":", []string{config.ListenAddrVar}, []string{config.DatabaseURLVar}},
+		{"addr port zero", validURL, "localhost:0", []string{config.ListenAddrVar}, []string{config.DatabaseURLVar}},
+		{"url keyword form", "host=localhost dbname=nommie", ":8080", []string{config.DatabaseURLVar}, []string{config.ListenAddrVar}},
+		{"url other scheme", "mysql://u:" + secret + "@localhost/db", ":8080", []string{config.DatabaseURLVar}, []string{config.ListenAddrVar}},
+		{"url without host", "postgres:///nommie", ":8080", []string{config.DatabaseURLVar}, []string{config.ListenAddrVar}},
+		{"url without database", "postgres://u:" + secret + "@localhost:5432", ":8080", []string{config.DatabaseURLVar}, []string{config.ListenAddrVar}},
+		{"url scheme only", "postgres://", ":8080", []string{config.DatabaseURLVar}, []string{config.ListenAddrVar}},
+		{"both malformed", "postgres://u:" + secret + "@localhost:notaport/db", "nonsense", []string{config.DatabaseURLVar, config.ListenAddrVar}, nil},
+		{"url malformed, addr missing", "postgres://u:" + secret + "@localhost:notaport/db", "", []string{config.DatabaseURLVar, config.ListenAddrVar}, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			set(t, config.DatabaseURLVar, tc.url)
+			set(t, config.ListenAddrVar, tc.addr)
+			cfg, err := config.Load()
+			if err == nil {
+				t.Fatalf("Load = %+v, want an error", cfg)
+			}
+			msg := err.Error()
+			for _, name := range tc.wantNamed {
+				if !strings.Contains(msg, name) {
+					t.Errorf("error does not name %s: %q", name, msg)
+				}
+			}
+			for _, name := range tc.wantAbsent {
+				if strings.Contains(msg, name) {
+					t.Errorf("error names %s, which is fine: %q", name, msg)
+				}
+			}
+			for _, value := range []string{secret, tc.addr, tc.url} {
+				if value != "" && strings.Contains(msg, value) {
+					t.Errorf("error repeats a value %q: %q", value, msg)
+				}
+			}
+		})
+	}
+}

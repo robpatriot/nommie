@@ -24,7 +24,7 @@ func TestLiveness(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			newHandler().ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
+			newHandler(slog.New(slog.DiscardHandler), fakeDB{}).ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
 			if rec.Code != tt.want {
 				t.Errorf("%s %s: got status %d, want %d", tt.method, tt.path, rec.Code, tt.want)
 			}
@@ -32,14 +32,15 @@ func TestLiveness(t *testing.T) {
 	}
 }
 
-func TestRunStopsCleanlyOnCancel(t *testing.T) {
+func TestServeStopsCleanlyOnCancel(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listening: %v", err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- run(ctx, slog.New(slog.DiscardHandler), ln) }()
+	log := slog.New(slog.DiscardHandler)
+	go func() { done <- serve(ctx, log, ln, newHandler(log, fakeDB{})) }()
 
 	// Without keep-alive the connection is closed before shutdown begins.
 	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
@@ -55,9 +56,9 @@ func TestRunStopsCleanlyOnCancel(t *testing.T) {
 
 	cancel()
 	if err := <-done; err != nil {
-		t.Errorf("run returned %v after cancel, want nil", err)
+		t.Errorf("serve returned %v after cancel, want nil", err)
 	}
 	if _, err := net.Dial("tcp", ln.Addr().String()); err == nil {
-		t.Error("the listener still accepts connections after run returned")
+		t.Error("the listener still accepts connections after serve returned")
 	}
 }

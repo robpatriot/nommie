@@ -30,7 +30,11 @@ A new session reads this document, then:
     the final scores;
   - `internal/ai`: the AI player interface and one player that chooses at
     random;
-  - the Go module, `cmd/server` with the liveness endpoint, and a `justfile`;
+  - the Go module and a `justfile`;
+  - `cmd/server`, which checks the database at start-up and serves the
+    liveness and readiness endpoints, with one log line for each request;
+  - `internal/config`, the only reader of the environment, and
+    `internal/trace`, the trace id of a request and its place in the logs;
   - `cmd/migrate` and `internal/storage/migrations`: the migration runner and
     the one schema file, which holds the game tables and a minimal `users`
     table;
@@ -145,13 +149,35 @@ what step 5 built.
 
 ### Step 6: the approved plan
 
-Seven pull requests, in order, each ending with something that runs. None
-is started. Propose each one's approach before building it, and raise its
-open point then.
+Seven pull requests, in order, each ending with something that runs. The
+first is done; the second is next and no approach for it has been proposed.
+Propose each one's approach before building it, and raise its open point
+then.
 
-1. **Server foundations.** A configuration loader read once at start-up
-   (D-44), the database pool, the readiness endpoint and the start-up check
-   (D-18), trace ids and one log line for each request (D-21, D-50).
+1. **Server foundations.** Done. A configuration loader read once at
+   start-up (D-44), the database pool, the readiness endpoint and the
+   start-up check (D-18), trace ids and one log line for each request (D-21,
+   D-50).
+   - The server needs `LISTEN_ADDR` as well as `DATABASE_URL`; a `.env` made
+     before this needs the line added from `.env.example`.
+   - The start-up check reads the migration library's table itself
+     (`migrations.CheckApplied`). The library's own check creates that table
+     when it is missing, and the server must never change the schema.
+   - A log line carries the trace id only when it is written with the
+     request's context: `log.InfoContext`, not `log.Info`.
+   - The request log wraps the response writer. The wrapper passes flushing
+     through, which the streams of the fourth pull request depend on; prove
+     it again there with a real stream.
+   - The request log also logs a handler's panic, with the trace id, and
+     aborts the connection. The interceptor of the third pull request
+     turns a panic in a call into an error response (D-20) before it gets
+     that far; this is the net beneath it.
+   - `DATABASE_URL` must name its host and database. The driver would fill
+     either from variables such as `PGHOST`, which would be settings read
+     outside the loader.
+   - `cmd/server` is package `main`, so its tests cannot be in an external
+     package and the main session writes them. Keep logic worth independent
+     tests in packages under `internal/`.
 2. **Accounts and sign-in** (D-10, D-11). The rest of the `users` table and
    the sessions table; the Google flow, the allowlist, the bootstrap admin,
    the session cookie with the origin check, sign-out and the validated
@@ -188,8 +214,7 @@ In each of these, go through the matching sections of
 Left for step 6, not forgotten: notifying after a commit and the default
 game name, both noted above; the waiting-games marker (D-29); sessions,
 settings and the admin audit tables; the lobby lists; deleting a game;
-connecting the server to the database, with the readiness endpoint and the
-start-up check of D-18; the triggers for AI turns (D-32); and the rest of the
+the triggers for AI turns (D-32); and the rest of the
 `users` table, keyed on the Google subject with the email treated as
 changeable.
 
