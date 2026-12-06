@@ -8,9 +8,11 @@ stages below are finished.
 A new session reads this document, then:
 
 1. `docs/rewrite/decisions.md`: the authority on what to build. Read the
-   build order (D-51) and the decisions for the step in hand; for step 5
-   those are D-15 to D-17, D-38 and the version rules that D-20 takes from
-   D-17.
+   build order (D-51) and the decisions for the step in hand. For step 6
+   those are D-07 to D-11 (the API's transport, scaling and sign-in), D-18
+   to D-21 (the API, liveness, errors, rate limits and shutdown), D-24 to
+   D-29 (deleting a game, watching, the lists and names), D-32 (AI turns)
+   and D-41 (required tests). Its open items are O-34, O-35 and O-38.
 2. `docs/rewrite/open-items.md`: the ten items not yet decided, each
    waiting for a later step. O-30 to O-32 are questions with options to
    weigh; O-33 to O-39 are smaller points to settle or confirm while
@@ -50,7 +52,7 @@ A new session reads this document, then:
   - `.github/dependabot.yml`, the weekly dependency update pull requests.
 - **`main` is protected** by a ruleset on GitHub; D-46 records its settings.
 - **The rewrite decisions are complete:** D-01 to D-51 in
-  `docs/rewrite/decisions.md`, with eight items open in
+  `docs/rewrite/decisions.md`, with ten items open in
   `docs/rewrite/open-items.md`. `decisions.md` stays as it is, edited in
   place, until the rewrite has superseded v2; its opening says how its
   content is sorted before it is deleted. The files in `docs/rewrite/v2-reference/` are
@@ -353,6 +355,26 @@ Checked on 2026-12-03 with version 2.1.335. Check again before relying on them.
   down takes one above the highest number at the table. A number can be given
   out twice over a lobby's life, so it orders the humans seated now and
   identifies nobody.
+
+- Keeping every bid and card of a finished game was questioned and kept
+  (D-15, D-26): about 1,150 small rows a game. If size ever becomes a
+  problem, trim finished games then, to their scores or to their bids and
+  scores; rows can be removed later and never recovered.
+
+- Testing the game service, learned while building it:
+  - The service draws each game's seed at random, so its tests cannot fix a
+    deal. A test never skips on a deal it does not suit: it advances the game
+    until the situation it needs exists. On failure the shared helper logs
+    the seeds of the games the test made.
+  - To hold a read between two of its queries with no hook in the code, lock
+    a table it reads later and wait until `pg_locks` shows it waiting
+    (`consistency_test.go`). Match the wait to the test's own database:
+    copies of one template share table ids.
+  - To make a save fail part-way, a row planted for it to collide with does
+    not work: the loader reads the row and the service sees another game. A
+    trigger that refuses the save's last write does (`failure_test.go`).
+  - A planted fault must still compile. One that leaves an import unused
+    fails the build, which looks like the tests catching it.
 
 - No Stop hook runs the tests when a turn ends. A turn can end with a task
   half done, when failing tests are expected. The reviewer runs the tests and
