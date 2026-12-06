@@ -106,8 +106,8 @@ legal move in place of a faulty player's (D-32). The server and the simulator
 are to call it and not the players.
 
 Step 5, storage and transactions, is finished. It came in three pull
-requests. Step 6, the API and sign-in, is next; no plan for it has been
-proposed.
+requests. Step 6, the API and sign-in, is next; its plan is below, after
+what step 5 built.
 
 1. **Database plumbing.** Done.
 2. **Saving and loading a game.** Done: `internal/storage`, with the game
@@ -143,7 +143,46 @@ proposed.
    - `CreateGame` requires a name. The default of D-27 needs the host's
      display name, which arrives with the rest of the `users` table.
 
-In step 6, go through the matching sections of
+### Step 6: the approved plan
+
+Seven pull requests, in order, each ending with something that runs. None
+is started. Propose each one's approach before building it, and raise its
+open point then.
+
+1. **Server foundations.** A configuration loader read once at start-up
+   (D-44), the database pool, the readiness endpoint and the start-up check
+   (D-18), trace ids and one log line for each request (D-21, D-50).
+2. **Accounts and sign-in** (D-10, D-11). The rest of the `users` table and
+   the sessions table; the Google flow, the allowlist, the bootstrap admin,
+   the session cookie with the origin check, sign-out and the validated
+   return address. Tests run against a small fake identity provider, so no
+   test plumbing enters production code. Open point: how a developer signs
+   in locally without Google.
+3. **The API definitions and the game actions.** `proto/` with Buf and its
+   lint and breaking-change checks in CI (D-07, D-18, D-46); the one error
+   type and the interceptor that produces every error response (D-20); rate
+   limiting (D-21); every game action as a unary call, with the default game
+   name (D-27) and deleting a game (D-24). Open point: O-34.
+4. **The game stream and AI turns.** The notifier over `LISTEN/NOTIFY`
+   (D-09), `WatchGame` (D-19), the three triggers for AI turns (D-32), and
+   graceful shutdown that closes streams first (D-21). Its tests: the
+   disconnect-and-resync scenarios on the Go side (D-39), two connections
+   racing to move (D-41), and a move made through one of two instances
+   arriving on a stream held by the other (D-09). Open point: whether the
+   engine emits an event when a lobby closes.
+5. **The user and lobby streams.** The waiting marker on each seat and
+   `WatchUser` (D-29); the lobby lists and `WatchLobby` (D-28); the
+   finished-games list and the history (D-26). Open point: O-38.
+6. **Settings and admin.** Settings and the display name (D-27); user
+   search, granting and revoking admin, the audit log, and an admin's
+   deletion of a game (D-11, D-24).
+7. **Running it all together.** `just dev` with Caddy (D-44), then delete
+   the `spike-streaming` branch. Open point: O-35.
+
+The complete game in a real browser against two instances (D-41) moved to
+step 7: no page exists for a browser to play until the game room does.
+
+In each of these, go through the matching sections of
 `docs/rewrite/v2-reference/v2-test-scenarios.md` (D-41).
 
 Left for step 6, not forgotten: notifying after a commit and the default
@@ -184,8 +223,8 @@ once it has been replaced for 30 days, and a page that finds one of its
 files missing asks the user to reload. The rest belongs to step 11.
 
 Until step 11, build to the scaling rules (D-09) and build graceful shutdown
-(D-21), but build nothing else for the later stages. The test against two
-backend instances stays in step 6.
+(D-21), but build nothing else for the later stages. Step 6 still tests a stream
+across two backend instances; the browser game against two comes in step 7.
 
 The work:
 - can rely on these tools, present on the development machine as of

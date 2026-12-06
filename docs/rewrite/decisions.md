@@ -187,9 +187,12 @@ Follow the rules that are expensive to retrofit from day one. Add extra componen
 **Keeping it honest:**
 
 - **Build to the rules above from the first line of code, and run one backend instance until rolling updates are built** (step 11 of D-51). The first version goes live with a single backend.
-- **The number of backend instances is one setting, honoured in every environment:** development, tests and production. It is one everywhere except in the test below, until step 11.
+- **The number of backend instances is one setting, honoured in every environment:** development, tests and production. It is one everywhere except in the tests below, until step 11.
 - While there is one instance, a deploy causes a brief reconnect for anyone playing, which the liveness rules make harmless (D-19). From step 11 a deploy replaces the backend without interrupting games (D-47).
-- **One test sets the count to two:** the complete game in a real browser (D-41), with a player on each instance. It is built with the API (step 6 of D-51), long before production has a second instance, and runs only in the test environment. Until step 11 it is the only check that the rules above still hold; a rule broken unnoticed would otherwise surface only then, in code finished long before.
+- **Two tests set the count to two.** Both are built long before production has a second instance and run only in the test environment.
+  - With the streams (step 6 of D-51): two instances share one database, and a move made through one arrives on a stream held by the other. It is a Go test and needs no browser.
+  - With the game room (step 7): the complete game in a real browser (D-41), with a player on each instance. It waits for step 7 because until then no page exists for a browser to play.
+  - Until step 11 they are the only checks that the rules above still hold; a rule broken unnoticed would otherwise surface only then, in code finished long before.
 
 **Rejected alternative:** holding live games in memory in a single backend process. It is simpler, but it rules out a second instance and makes every restart interrupt play.
 
@@ -945,7 +948,8 @@ These are mandatory:
 3. two connections racing to move in the same game, proving exactly one succeeds;
 4. the disconnect-and-resync scenarios (D-39);
 5. lobby lifecycle tests: join, leave, rejoin, ready, start, host transfer, AI seats;
-6. one complete game against AI players in a real browser, run against two backend instances (D-09).
+6. one complete game against AI players in a real browser, run against two backend instances (D-09), built with the game room (step 7 of D-51);
+7. a move made through one backend instance arriving on a stream held by another (D-09), built with the streams (step 6).
 
 **Using the v2 scenario checklist**
 
@@ -1210,8 +1214,8 @@ Each step ends with something that runs.
 3. **Engine,** with its property tests. It depends on nothing.
 4. **The AI player interface and a random player** (D-30). Enough for every later step to have AI seats that move.
 5. **Storage and transactions:** schema, loader, the one-move transaction.
-6. **API and auth:** RPCs, streams, sign-in, and the two-instance test (D-09).
-7. **Frontend:** layout function first, then the game room, then the lobby and the rest.
+6. **API and auth:** RPCs, streams, sign-in, and the test of a stream across two instances (D-09).
+7. **Frontend:** layout function first, then the game room, then the lobby and the rest. The complete game in a real browser against two instances (D-41) comes with the game room.
 8. **AI players and simulator:** the toolkit, the three personalities and the difficulty levels (D-30, D-31). The personalities are chosen here.
 9. **Deployment and backups** (D-47, D-48): one backend, deployed by a script run on the host. The first version goes live at the end of this step.
 10. **Automatic deployment** (D-47): a merged change reaches production with no command run by hand. Still one backend.
