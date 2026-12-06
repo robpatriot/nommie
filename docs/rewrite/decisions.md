@@ -1056,7 +1056,7 @@ Set up CI before any feature code. v2 had none; its only gate was a local hook t
 - Go tests against a real Postgres.
 - Frontend tests and type checking.
 - Protobuf lint, and a check for changes that would break existing clients. Once the backend refuses pages that are too old (stage three of D-47), a change that overrides this check raises the compatibility number in the same pull request.
-- From stage three of D-47: a check that a migration removes nothing the main branch's queries still use.
+- From stage three of D-47: a check that a migration removes nothing the deployed version's queries still use.
 - A check that generated code is current.
 - A build of the production images (D-47). It is published nowhere until deployment is automatic (step 10 of D-51).
 - The translation checks.
@@ -1096,7 +1096,7 @@ These live on GitHub, not in the repository's files:
 Build deployment in three stages. Each works before the next begins (D-51).
 
 1. **Deploy by hand** (step 9). One backend. A script run on the host builds and deploys. The first version goes live this way.
-2. **Deploy automatically** (step 10). A change that merges to the main branch reaches production with no command run by hand. Still one backend, so each deploy still causes a brief reconnect.
+2. **Deploy automatically** (step 10). A version chosen for release reaches production with no command run on the host. Still one backend, so each deploy still causes a brief reconnect.
 3. **Rolling updates** (step 11). A deploy replaces the backend without interrupting anyone.
 
 Stages two and three are more than the project needs; they are built to learn how they work (see the goals).
@@ -1159,12 +1159,20 @@ The sections from "Building" to "Publishing the frontend" describe stage one.
 
 **Stage two: automatic deployment**
 
-- A change that merges to the main branch with its checks passed is deployed without anyone running a command on the host.
-- Keep the build command, the migration step and the order of a deploy from stage one. What changes is what starts them, and possibly where the images are built.
-- Keep the deploy script usable by hand, for rolling back to a previous image and for when the automation is broken.
-- A deploy that fails must be noticed: it reports its failure, and does not leave production silently on the old version or half updated.
-- A deploy now happens whenever a change merges, whoever is playing. With one backend that is a brief reconnect each time (D-09), accepted until stage three.
-- **How a merged change reaches the host is not decided** (O-31 in `open-items.md`). The host is on a home connection with a changing address (D-06), which rules out some of the usual answers.
+- **CI publishes; the host fetches.** Once a merge to the main branch has passed its checks, CI pushes its images to GitHub's container registry, tagged by commit. The host pulls them. It makes only outbound connections, and nothing outside it holds a credential that can change production.
+- **The images are public.** The repository is public and an image holds no secret, so the host needs no registry credential.
+- **Publishing is not deploying.** A deploy is requested by pushing a version tag in git, which is also the tag of that deploy and its version number (stage one). CI then points the registry's `production` tag at the images already published for that commit. It rebuilds nothing, so what runs is what was tested. CI refuses a version tag on a commit that has no published images.
+- **The host follows `production` and nothing else.** A merge that is not tagged, a change to documents included, deploys nothing.
+- Deploying on every merge was the first intent and is deferred. It would be a small change in CI: move `production` on each merge. Make it only once deploys by tag have proved reliable.
+- **A small script on the host starts the deploy.** It runs on a schedule, looks up the commit `production` names, and if that is not the commit running, checks that commit out and runs its deploy script. It runs one deploy at a time. It lives in `deploy/` as shell, outside the Go code and the images.
+- **The script touches only this project's containers.** The host is a shared machine that runs unrelated containers and is administered by someone else. The script runs this project's compose project and nothing more.
+- Keep the migration step and the order of a deploy from stage one. What changes is what starts them, and that the images are pulled, not built.
+- **Keep the build command and the deploy script usable by hand,** for building images on the host, for rolling back to a previous image, and for when the automation is broken.
+- **A deploy that fails stops and alerts.** It reports its failure and does not leave production silently on the old version or half updated. It does not roll back and does not try that commit again by itself. Reconsider if failures prove frequent.
+- A deploy happens when a version is tagged, whoever is playing. With one backend that is a brief reconnect each time (D-09), accepted until stage three.
+- **Not decided:** what runs the script on its schedule, how a failure is reported, and whether moving `production` back is a way to roll back (O-31 in `open-items.md`).
+
+**Why not an existing updater:** Watchtower and tools like it replace a running container when its image changes. They do not run a deploy in order: the migration and publish steps are one-shot containers they never see. They also need control of Docker itself, which on a shared host is control of every container there. The order of a deploy and stopping on failure are in the stage-one deploy script whatever starts it, so what stage two writes is only the trigger. Having CI connect to the host, or run on it, was rejected: the first gives CI a credential that can change production and needs an inbound connection to a home address (D-06); the second runs whatever a workflow says on the production host, from a public repository.
 
 **Stage three: rolling updates**
 
@@ -1174,7 +1182,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one.
 - **A migration removes a column or table only when the backend of the previous deploy had already stopped reading and writing it.** Adding is always safe; removing waits one deploy. All migrations still run before the backends, as in stage one.
   - Only backends matter to this rule. A page never sees the schema; it sees the API, and the backend answers from whatever schema it has.
   - At most two backend versions ever run together, and only for the length of a deploy. Pages are different: a tab can stay open for days.
-  - CI checks the rule (D-46): it compiles the main branch's queries against the changed schema with `sqlc` (D-16) and fails if any no longer compiles. With automatic deployment, the main branch is the previous deploy. No database runs and no earlier backend is built. Confirm when building it that `sqlc` can take its queries from one commit and its schema from another (O-37 in `open-items.md`).
+  - CI checks the rule (D-46): it compiles the deployed version's queries against the changed schema with `sqlc` (D-16) and fails if any no longer compiles. The previous deploy is the commit `production` names, not the main branch: several merges may wait between two deploys (stage two), so the check takes its queries from the newest version tag. No database runs and no earlier backend is built. Confirm when building it that `sqlc` can take its queries from one commit and its schema from another (O-37 in `open-items.md`).
   - The check cannot see a column that keeps its name and changes its meaning. That rests on review.
   - Take a backup (D-48) immediately before a migration that removes anything. It guards against a mistaken removal. It is not a way to roll back: restoring it loses every game played since.
 - **A page is never newer than a backend that may answer it.** The frontend is published only once every backend is on the new version. A rollback goes the other way: the frontend first, then the backends.
@@ -1246,7 +1254,7 @@ Each step ends with something that runs.
 7. **Frontend:** layout function first, then the game room, then the lobby and the rest. The complete game in a real browser against two instances (D-41) comes with the game room.
 8. **AI players and simulator:** the toolkit, the three personalities and the difficulty levels (D-30, D-31). The personalities are chosen here.
 9. **Deployment and backups** (D-47, D-48): one backend, deployed by a script run on the host. The first version goes live at the end of this step.
-10. **Automatic deployment** (D-47): a merged change reaches production with no command run by hand. Still one backend.
+10. **Automatic deployment** (D-47): a version tagged for release reaches production with no command run on the host. Still one backend.
 11. **Rolling updates** (D-47, D-09): a second backend instance in production, and deploys that interrupt nobody.
 
 Steps 1 to 9 produce the working game. Steps 10 and 11 are learning goals (see the goals); neither starts until the step before it works in production.
