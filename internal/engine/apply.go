@@ -32,10 +32,9 @@ func (Bid) isAction()         {}
 func (ChooseTrump) isAction() {}
 func (PlayCard) isAction()    {}
 
-// Event is something that just happened. Events have two readers. Storage
-// writes a change from the events returned with it. A client only presents
-// them: the state is always the truth, and no client may depend on having
-// seen an event.
+// Event is something that just happened. Storage writes a change from the
+// events returned with it, and a change with no events changed nothing.
+// Events never leave the server: a page is sent the state and nothing else.
 //
 //sumtype:decl
 type Event interface {
@@ -276,6 +275,7 @@ func (p Playing) play(seat Seat, card Card) (State, []Event, error) {
 	events = append(events, RoundScored{Number: p.Number, Result: result})
 	game := p.Game
 	game.Completed = append(slices.Clone(p.Completed), result)
+	game.LastTrick = &trick
 	if p.Number == Rounds {
 		finished := Finished{Game: game}
 		events = append(events, GameFinished{Totals: game.Totals(), Winners: finished.Winners()})

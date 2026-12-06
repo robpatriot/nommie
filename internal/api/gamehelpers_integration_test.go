@@ -19,6 +19,7 @@ import (
 	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
+	"github.com/robpatriot/nommie/internal/notify"
 	"github.com/robpatriot/nommie/internal/ratelimit"
 	"github.com/robpatriot/nommie/internal/trace"
 )
@@ -53,10 +54,12 @@ func newGameEnvLimited(t *testing.T, limits api.Limits) *gameEnv {
 	a := newAccounts(t, nil)
 	logs := &sink{}
 	h := api.NewHandler(api.Config{
-		Log:    slogTo(logs),
-		Auth:   a.svc,
-		Games:  gameservice.New(a.pool, discard()),
-		Limits: limits,
+		Log:   slogTo(logs),
+		Auth:  a.svc,
+		Games: gameservice.New(a.pool, discard()),
+		// Nothing listens: these tests open no stream.
+		Notifier: notify.New(a.pool, discard()),
+		Limits:   limits,
 	})
 	srv := start(t, h)
 	base := srv.URL + api.Prefix

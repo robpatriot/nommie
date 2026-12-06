@@ -41,7 +41,16 @@ func walkView(v reflect.Value, seed engine.Seed, cards *[]engine.Card, leaks *[]
 		}
 	case reflect.Struct:
 		for i := range v.NumField() {
-			walkView(v.Field(i), seed, cards, leaks, path+"."+v.Type().Field(i).Name)
+			name := v.Type().Field(i).Name
+			into := cards
+			if name == "LastTrick" {
+				// The cards of an earlier round's trick are public, and say
+				// nothing of this round's hands: the same card may have been
+				// dealt again and be hidden now. checkPublic compares the
+				// trick with the state's.
+				into = new([]engine.Card)
+			}
+			walkView(v.Field(i), seed, into, leaks, path+"."+name)
 		}
 	case reflect.Map:
 		for it := v.MapRange(); it.Next(); {
@@ -189,6 +198,12 @@ func checkPublic(t *rapid.T, state engine.State, view engine.View) {
 		if !reflect.DeepEqual(got.Completed, want.Completed) || got.Totals != totals {
 			t.Fatalf("view has completed rounds %+v and totals %v; state has %+v, totals %v",
 				got.Completed, got.Totals, want.Completed, totals)
+		}
+		if !reflect.DeepEqual(got.LastTrick, want.LastTrick) {
+			t.Fatalf("view has last trick %+v, state has %+v", got.LastTrick, want.LastTrick)
+		}
+		if got.LastTrick != nil && got.LastTrick == want.LastTrick {
+			t.Fatalf("the view's last trick is the state's own, not a copy")
 		}
 	}
 	round := func(want engine.Round, got engine.RoundView) {

@@ -96,6 +96,7 @@ type Change struct {
 	// before it when nothing changed, and zero when the game was deleted.
 	Version int64
 	// Events says what happened, in order. It is empty when nothing changed.
+	// It is for telling whether anything did: nothing sends it on.
 	Events []engine.Event
 	// Deleted is set when the game is gone: its host deleted it, or the
 	// change emptied a lobby of humans.
@@ -266,6 +267,12 @@ func (s *Service) View(ctx context.Context, id storage.GameID, player engine.Pla
 		return Viewed{}, fmt.Errorf("viewing game %d: %w", id, err)
 	}
 	return viewed, nil
+}
+
+// Version returns the version the game is at, which is all that someone
+// already holding the game needs to learn that it has not changed.
+func (s *Service) Version(ctx context.Context, id storage.GameID) (int64, error) {
+	return storage.GameVersion(ctx, s.pool, id)
 }
 
 // people returns everyone a view names: the humans seated, and those whose

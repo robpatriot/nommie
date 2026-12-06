@@ -160,7 +160,7 @@ Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api`
 - Make actions (bid, pick trump, play, ready, and so on) ordinary unary calls, one call for each action.
 - An action's response carries the game's new version and nothing of its state. The stream delivers every change, the caller's own included, so a response that carried state would give the page two sources to put in order. The version tells the page which update confirms its pending move (D-19). A unary call that returns the state exists for reads outside a stream.
 - Deliver updates on two server-streaming calls per tab:
-  - `WatchGame(game_id, last_version)` — game snapshots, events and heartbeats.
+  - `WatchGame(game_id, last_version)` — game snapshots and heartbeats, and a message for a game that was deleted (D-24). It carries no events (D-18).
   - `WatchUser()` — per-user updates, including the waiting-games list. Keep it open on every page, not only in a game.
 - Accept two streams per tab. Merge them into one only if problems appear.
 - Require HTTP/2 between browser and Caddy (the default). A user forced down to HTTP/1.1 still gets a working app, limited to about six connections per site.
@@ -175,7 +175,10 @@ Follow the rules that are expensive to retrofit from day one. Add extra componen
 1. Backend processes hold no authoritative state. Everything that matters is in Postgres; any instance can serve any request.
 2. Settle concurrency in the database (the lock on the game's row, D-17), never with an in-process lock or a per-game goroutine.
 3. Keep sessions in shared storage (Postgres).
-4. Notifications cross instances and carry no data, only "game G is at version N" or "user U's list changed". The instance holding the stream reads current state from Postgres. Correctness must never depend on a notification arriving.
+4. Notifications cross instances and carry no data, only "game G changed" or "user U's list changed". The instance holding the stream reads current state from Postgres. Correctness must never depend on a notification arriving.
+   - A notification names the game and not its version: the reader must read the game anyway, and a version would only invite deciding from the notification.
+   - Every notification goes through Postgres, to the instance that made it as to the others, so one instance already exercises the path that two depend on.
+   - Which streams watch which game is held in memory by the instance holding them, and nowhere else.
 5. Background work, including AI turns, must be safe with several instances. Each attempt takes the game's lock and acts on the state it then loads, which makes duplicate attempts harmless (D-32).
 6. No sticky routing.
 7. Rate limits and caches are either shared or purely an optimisation. A per-instance cache keyed by game and version is safe.
@@ -335,7 +338,7 @@ Store games in normalised tables. A snapshot-per-game design was considered and 
 
 **Considered from v2's schema and left out:** a rules version on each game and a visibility column, since either can be added later with one value for every existing game; pointers on the game to its current round and trick, which repeat what the rows say; a trick's lead suit and the parts of a round score, which repeat facts held elsewhere; deleting a user's seats with the user, which would rewrite finished games.
 
-**Per move:** a fixed number of keyed queries to load, whatever the progress through the game: five (the game, its seats, rounds, bids and round scores), and seven while cards are being played, which adds the current round's tricks and plays. The engine applies the move. A card then costs one insert and the version bump; a move that ends a trick or a round writes the few rows that became final.
+**Per move:** a fixed number of keyed queries to load, whatever the progress through the game: five (the game, its seats, rounds, bids and round scores), and seven while cards are being played, which adds the current round's tricks and plays. Once a round has been completed there is one more, for that round's last trick (D-18). The engine applies the move. A card then costs one insert and the version bump; a move that ends a trick or a round writes the few rows that became final.
 
 ### D-16 — Database tooling: pgx + sqlc + goose
 
@@ -411,11 +414,16 @@ In protobuf an unset number reads as 0. Follow three rules in the API definition
 
 Check the first two with a lint rule. Reject any request that contains an unspecified value.
 
-**Events alongside state**
+**State alone; no events for the page**
 
-- Each update on the game stream carries the new state and the list of things that just happened: a bid made, a trump chosen, a trick started and who leads it, a card played, a trick won and by whom, a round scored, a round started and who deals it, the game finished. The engine produces this list (D-12).
-- **The state is always the truth; to a client, events are for presentation only.** A reconnecting client receives the current state and no old events. No client logic may depend on having seen an event.
-- The storage writer is the events' one other reader: it writes a change from the events returned with it (D-15).
+- **An update on the game stream is the game's state and nothing else.** The page is never told what happened. It shows the state it was sent, and each snapshot replaces the one before, so a page that is several versions behind, or has just reconnected, needs nothing more than the latest.
+- **The state holds everything a page must show.** v2's interface worked out what had happened by comparing states because its state left things out. Where the page must show something that has just passed, the state carries it:
+  - a round being played holds its completed tricks, each with its cards, leader and winner;
+  - a started game holds the last trick of the round completed most recently, because that round's own state ends with its last card and the next snapshot is the next round's bidding. The engine keeps the trick when it scores the round, and the loader reads it back from that round's stored cards.
+- **The engine's events stay inside the server** (D-12). They have two uses: the storage writer writes a change from the events returned with it (D-15), and a change with no events changed nothing (D-17).
+- **No history of events is stored.** The rounds, bids, tricks and plays are the complete record of play, in order, and with the seed they replay a game exactly (D-15). Changes at the table leave no record: the seats hold who is there now.
+
+**Considered and rejected:** events on the stream, as first decided here. The notification carries no data (D-09), so a stream on another instance could learn the events only from a stored copy of them, or from the notification itself, where a lost one would lose them. Both were weighed and dropped once it was clear that the only thing a page could not show from the state was a round's last trick.
 
 **Health checks**
 
@@ -436,6 +444,9 @@ Apply these rules whatever the transport.
 5. **The heartbeat carries the current version**, so a client that missed an update notices within one interval.
 6. **Register the subscriber before building the snapshot**, so a commit in between is not missed.
 7. **The server never sends an older version on a stream.** It tracks the last version sent on each stream. The client keeps its own check as well.
+8. **The heartbeat interval is 10 seconds,** counted from the last message of any kind. After that silence the stream reads the game's version and sends the snapshot if the game has moved on, which is what covers a lost notification (D-17), and a heartbeat if not. Ten seconds has a dropped connection noticed in about 25; the cost is one small query for each open stream. How long the page waits before giving up is set with the page (step 7 of D-51).
+9. **A stream opens with a snapshot,** or with a heartbeat when the version the client sent is still current.
+10. **A stream's session is looked up once, when it opens.** A stream that is open when its session ends goes on until its connection closes. This is accepted: an action is still refused, because every call looks the session up; the page closes its own streams on signing out; and what is seen is a person's own game on a browser they had signed in on. Rechecking at each heartbeat would cost a query for every open stream. Revisit it if signing out everywhere, or removing a user at once, is ever built.
 
 **Confirmed by the spike (D-07)**
 
@@ -466,7 +477,7 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
 8. **Never treat "unavailable" as "signed out".** Only an explicit unauthenticated error ends the session in the browser. Unavailable, timeout and network errors show the reconnecting indicator. In v2, outages used to sign users out.
 9. **A failure to reach the database is "unavailable", never "internal".** When a connection cannot be made or is lost during a request, answer `SERVICE_UNAVAILABLE`, so the page shows the reconnecting indicator (rule 7) and not an error. Classify it in the one place that produces error responses (rule 3); no service decides for itself. Only the storage package knows the driver's errors, so the interceptor asks it. An error the database returns for a statement it ran, such as a broken constraint, stays internal: it is a fault in the code, and waiting will not cure it. v2 reached a single public code for outages only after reporting them several ways.
 10. **Give every unary call a time limit of three seconds.** Set it once, in the interceptor; the pool and every statement inherit it through the request's context. A call that reaches it answers `TIMEOUT`, which the page treats as it does "unavailable" (rule 8), and which the logs keep apart from it: a timeout is a database that stopped answering, "unavailable" one that refused or dropped the connection.
-    - Streams have no limit; they are meant to stay open.
+    - Streams have no limit; they are meant to stay open. Each read of the database a stream makes has the same three seconds. A read that fails or runs out of them ends the stream with the error a call would answer, and the page reconnects as after any failure. Keeping the stream open and trying again was rejected: the page would show a stale game with no indicator.
     - The look-up of the session runs before the interceptor, for calls and streams alike, and has the same limit of its own. Running out of it is a look-up that failed, so it answers "unavailable".
     - The readiness check keeps its own, shorter limit (D-18), so the proxy and the uptime check learn of a database that has stopped answering before players' calls start to time out.
     - **Why three seconds:** a call is a few small statements against a database on the same host, so it normally takes milliseconds, and a player waiting longer already takes the game for broken. Ending early costs little, because a repeated action cannot be applied twice (D-17). Much lower and a disk stall on a small host, or two actions on one game queueing briefly, would raise the indicator for nothing. Without any limit a database that hangs, where it does not refuse, leaves every call waiting and holding a connection.
@@ -525,6 +536,10 @@ When told to stop, an instance:
 2. finishes calls in progress and any AI move it has started;
 3. closes its streams cleanly, so browsers reconnect at once without waiting for a heartbeat to time out: to another instance when there is one, and otherwise to the same backend as soon as it is back. `http.Server.Shutdown` does not do this: it waits for open streams to finish. Signal every stream handler to return first, then call it. In the spike (D-07) the browser saw its streams end within about 40 ms of the stop signal;
 4. exits within a short deadline (about ten seconds) regardless.
+
+A stream opened once the instance has begun to stop is answered "unavailable", so that its page waits before trying again and does not reconnect in a loop to a server that is leaving.
+
+A stream that is stuck sending to a caller that has stopped reading without closing does not see the signal, so the instance waits out its deadline and exits with an error. This is accepted: behind Caddy the caller is always Caddy, which reads, so it can arise only where a browser reaches the backend directly. A time limit on each send would cure it.
 
 Build this with the streams (step 6 of D-51), not with rolling updates: it shortens the reconnect on every deploy of a single backend, and rolling updates depend on it (D-47).
 
@@ -593,7 +608,7 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 - The host may delete a lobby or a game in progress, after a confirmation. Everyone in the game is told and returned to the lobby. The game's data is removed.
 - A finished game cannot be deleted by the host. Nor can an abandoned one, which has no host.
 - **Who may delete is decided by the game service, not the engine.** It is a rule about what the site keeps, not about play: deleting moves the game to no next state, and an admin's deletion is the same operation under a different permission. The engine says who the host is, since the role passes on by a rule of the table.
-- The engine emits no event when a game is gone, whether its host deleted it or its last human left the lobby. To a client an event is presentation only (D-18), and a client that reconnects later must learn it from the state: the game is not found. The game service reports the deletion, and the stream carries a message of its own for it.
+- The engine emits no event when a game is gone, whether its host deleted it or its last human left the lobby. The game service reports the deletion. A stream watching the game sends a message of its own for it and ends; a client that connects later learns it from the state: the game is not found.
 - **An admin may delete any game in any state,** including a finished one, from the game's page. The same confirmation and notification apply, and the deletion is recorded in the admin audit log.
 
 **Why:** in v2 the creator stayed host forever, even after leaving, and host controls were shown to whoever sat in seat 0. Empty lobbies stayed listed indefinitely. Deletion was allowed in any state, including finished games, and notified nobody.
@@ -607,6 +622,7 @@ Test that a stream closed this way reconnects immediately. This also narrows the
   - The server supplies the default AI's settings when it applies the leave, from the AI package. The stored game then records what played the seat, and a later change of default does not alter games in progress.
 - The seat keeps the human's name with a marker, for example "Alice (AI)", so the scoreboard and history stay readable.
 - The AI inherits the hand, bid and score.
+- Nothing stored says which of a seat's bids and cards the stand-in made. Whether it should is open (O-40 in `open-items.md`).
 
 **Rejoining**
 
@@ -837,14 +853,14 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 
 **Completed tricks**
 
-- When a trick completes, highlight the winning card and the winner's seat for the duration of the pause. The server states the winner as an event (D-18); the interface works nothing out.
+- When a trick completes, highlight the winning card and the winner's seat for the duration of the pause. The server states the winner in the state (D-18); the interface works nothing out.
 - The pause is controlled by three per-user settings:
   - **pause length** in seconds, defaulting to 2; 0 means no pause anywhere;
   - **pause between tricks**, a checkbox;
   - **pause at the end of a round**, a checkbox.
   The one length applies wherever a box is ticked. Both boxes are ticked by default.
 - The player who leads next may play through the pause.
-- **The end-of-round pause holds the round's last trick on the table.** v2 never paused there, so the last trick vanished as bidding appeared.
+- **The end-of-round pause holds the round's last trick on the table.** v2 never paused there, so the last trick vanished as bidding appeared. The snapshot carries that trick for this (D-18).
 
 **The pause is local and never holds up the game**
 

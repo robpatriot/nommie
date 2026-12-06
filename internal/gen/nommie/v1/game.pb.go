@@ -1283,6 +1283,10 @@ type GameProgress struct {
 	// Whether the viewer is the last human playing, so that their leaving
 	// would end the game.
 	LeaveEndsGame bool `protobuf:"varint,6,opt,name=leave_ends_game,json=leaveEndsGame,proto3" json:"leave_ends_game,omitempty"`
+	// The final trick of the round completed most recently, so that a page
+	// can show how the round ended once the next has begun. Unset until a
+	// round has been completed.
+	LastTrick     *Trick `protobuf:"bytes,7,opt,name=last_trick,json=lastTrick,proto3" json:"last_trick,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1357,6 +1361,13 @@ func (x *GameProgress) GetLeaveEndsGame() bool {
 		return x.LeaveEndsGame
 	}
 	return false
+}
+
+func (x *GameProgress) GetLastTrick() *Trick {
+	if x != nil {
+		return x.LastTrick
+	}
+	return nil
 }
 
 // RoundState is the part of a snapshot that describes a round in progress.
@@ -2027,7 +2038,7 @@ const file_nommie_v1_game_proto_rawDesc = "" +
 	"\x04bids\x18\x02 \x03(\x05R\x04bids\x12&\n" +
 	"\x05trump\x18\x03 \x01(\x0e2\x10.nommie.v1.TrumpR\x05trump\x12\x16\n" +
 	"\x06tricks\x18\x04 \x03(\x05R\x06tricks\x12\x16\n" +
-	"\x06scores\x18\x05 \x03(\x05R\x06scores\"\xfe\x01\n" +
+	"\x06scores\x18\x05 \x03(\x05R\x06scores\"\xaf\x02\n" +
 	"\fGameProgress\x12)\n" +
 	"\x05seats\x18\x01 \x03(\v2\x13.nommie.v1.OccupantR\x05seats\x12 \n" +
 	"\fhost_user_id\x18\x02 \x01(\x03R\n" +
@@ -2035,7 +2046,9 @@ const file_nommie_v1_game_proto_rawDesc = "" +
 	"\tcompleted\x18\x03 \x03(\v2\x16.nommie.v1.RoundResultR\tcompleted\x12\x16\n" +
 	"\x06totals\x18\x04 \x03(\x05R\x06totals\x12+\n" +
 	"\x12can_take_seat_back\x18\x05 \x01(\bR\x0fcanTakeSeatBack\x12&\n" +
-	"\x0fleave_ends_game\x18\x06 \x01(\bR\rleaveEndsGame\"\xd6\x01\n" +
+	"\x0fleave_ends_game\x18\x06 \x01(\bR\rleaveEndsGame\x12/\n" +
+	"\n" +
+	"last_trick\x18\a \x01(\v2\x10.nommie.v1.TrickR\tlastTrick\"\xd6\x01\n" +
 	"\n" +
 	"RoundState\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12'\n" +
@@ -2227,36 +2240,37 @@ var file_nommie_v1_game_proto_depIdxs = []int32{
 	3,  // 22: nommie.v1.RoundResult.trump:type_name -> nommie.v1.Trump
 	12, // 23: nommie.v1.GameProgress.seats:type_name -> nommie.v1.Occupant
 	17, // 24: nommie.v1.GameProgress.completed:type_name -> nommie.v1.RoundResult
-	0,  // 25: nommie.v1.RoundState.dealer:type_name -> nommie.v1.Seat
-	0,  // 26: nommie.v1.RoundState.to_act:type_name -> nommie.v1.Seat
-	9,  // 27: nommie.v1.RoundState.hand:type_name -> nommie.v1.Card
-	0,  // 28: nommie.v1.SeatBid.seat:type_name -> nommie.v1.Seat
-	8,  // 29: nommie.v1.BidOption.refused:type_name -> nommie.v1.BidReason
-	18, // 30: nommie.v1.BiddingState.game:type_name -> nommie.v1.GameProgress
-	19, // 31: nommie.v1.BiddingState.round:type_name -> nommie.v1.RoundState
-	20, // 32: nommie.v1.BiddingState.bids:type_name -> nommie.v1.SeatBid
-	21, // 33: nommie.v1.BiddingState.options:type_name -> nommie.v1.BidOption
-	18, // 34: nommie.v1.TrumpSelectionState.game:type_name -> nommie.v1.GameProgress
-	19, // 35: nommie.v1.TrumpSelectionState.round:type_name -> nommie.v1.RoundState
-	3,  // 36: nommie.v1.TrumpSelectionState.choices:type_name -> nommie.v1.Trump
-	0,  // 37: nommie.v1.Trick.leader:type_name -> nommie.v1.Seat
-	9,  // 38: nommie.v1.Trick.cards:type_name -> nommie.v1.Card
-	0,  // 39: nommie.v1.Trick.winner:type_name -> nommie.v1.Seat
-	18, // 40: nommie.v1.PlayingState.game:type_name -> nommie.v1.GameProgress
-	19, // 41: nommie.v1.PlayingState.round:type_name -> nommie.v1.RoundState
-	3,  // 42: nommie.v1.PlayingState.trump:type_name -> nommie.v1.Trump
-	24, // 43: nommie.v1.PlayingState.tricks:type_name -> nommie.v1.Trick
-	0,  // 44: nommie.v1.PlayingState.leader:type_name -> nommie.v1.Seat
-	9,  // 45: nommie.v1.PlayingState.plays:type_name -> nommie.v1.Card
-	9,  // 46: nommie.v1.PlayingState.playable:type_name -> nommie.v1.Card
-	18, // 47: nommie.v1.FinishedState.game:type_name -> nommie.v1.GameProgress
-	0,  // 48: nommie.v1.FinishedState.winners:type_name -> nommie.v1.Seat
-	12, // 49: nommie.v1.AbandonedState.seats:type_name -> nommie.v1.Occupant
-	50, // [50:50] is the sub-list for method output_type
-	50, // [50:50] is the sub-list for method input_type
-	50, // [50:50] is the sub-list for extension type_name
-	50, // [50:50] is the sub-list for extension extendee
-	0,  // [0:50] is the sub-list for field type_name
+	24, // 25: nommie.v1.GameProgress.last_trick:type_name -> nommie.v1.Trick
+	0,  // 26: nommie.v1.RoundState.dealer:type_name -> nommie.v1.Seat
+	0,  // 27: nommie.v1.RoundState.to_act:type_name -> nommie.v1.Seat
+	9,  // 28: nommie.v1.RoundState.hand:type_name -> nommie.v1.Card
+	0,  // 29: nommie.v1.SeatBid.seat:type_name -> nommie.v1.Seat
+	8,  // 30: nommie.v1.BidOption.refused:type_name -> nommie.v1.BidReason
+	18, // 31: nommie.v1.BiddingState.game:type_name -> nommie.v1.GameProgress
+	19, // 32: nommie.v1.BiddingState.round:type_name -> nommie.v1.RoundState
+	20, // 33: nommie.v1.BiddingState.bids:type_name -> nommie.v1.SeatBid
+	21, // 34: nommie.v1.BiddingState.options:type_name -> nommie.v1.BidOption
+	18, // 35: nommie.v1.TrumpSelectionState.game:type_name -> nommie.v1.GameProgress
+	19, // 36: nommie.v1.TrumpSelectionState.round:type_name -> nommie.v1.RoundState
+	3,  // 37: nommie.v1.TrumpSelectionState.choices:type_name -> nommie.v1.Trump
+	0,  // 38: nommie.v1.Trick.leader:type_name -> nommie.v1.Seat
+	9,  // 39: nommie.v1.Trick.cards:type_name -> nommie.v1.Card
+	0,  // 40: nommie.v1.Trick.winner:type_name -> nommie.v1.Seat
+	18, // 41: nommie.v1.PlayingState.game:type_name -> nommie.v1.GameProgress
+	19, // 42: nommie.v1.PlayingState.round:type_name -> nommie.v1.RoundState
+	3,  // 43: nommie.v1.PlayingState.trump:type_name -> nommie.v1.Trump
+	24, // 44: nommie.v1.PlayingState.tricks:type_name -> nommie.v1.Trick
+	0,  // 45: nommie.v1.PlayingState.leader:type_name -> nommie.v1.Seat
+	9,  // 46: nommie.v1.PlayingState.plays:type_name -> nommie.v1.Card
+	9,  // 47: nommie.v1.PlayingState.playable:type_name -> nommie.v1.Card
+	18, // 48: nommie.v1.FinishedState.game:type_name -> nommie.v1.GameProgress
+	0,  // 49: nommie.v1.FinishedState.winners:type_name -> nommie.v1.Seat
+	12, // 50: nommie.v1.AbandonedState.seats:type_name -> nommie.v1.Occupant
+	51, // [51:51] is the sub-list for method output_type
+	51, // [51:51] is the sub-list for method input_type
+	51, // [51:51] is the sub-list for extension type_name
+	51, // [51:51] is the sub-list for extension extendee
+	0,  // [0:51] is the sub-list for field type_name
 }
 
 func init() { file_nommie_v1_game_proto_init() }

@@ -162,6 +162,58 @@ func (q *Queries) ListBids(ctx context.Context, gameID int64) ([]ListBidsRow, er
 	return items, nil
 }
 
+const listFinalTrickPlays = `-- name: ListFinalTrickPlays :many
+SELECT t.number, t.leader, t.winner, p.position, p.seat, p.card
+FROM tricks t
+JOIN plays p ON p.game_id = t.game_id AND p.round = t.round AND p.trick = t.number
+WHERE t.game_id = $1 AND t.round = $2
+  AND t.number = (SELECT max(number) FROM tricks WHERE game_id = $1 AND round = $2)
+ORDER BY p.position
+`
+
+type ListFinalTrickPlaysParams struct {
+	GameID int64
+	Round  int16
+}
+
+type ListFinalTrickPlaysRow struct {
+	Number   int16
+	Leader   int16
+	Winner   pgtype.Int2
+	Position int16
+	Seat     int16
+	Card     string
+}
+
+// The cards of the last trick stored for a round, with who led and who won
+// it.
+func (q *Queries) ListFinalTrickPlays(ctx context.Context, arg ListFinalTrickPlaysParams) ([]ListFinalTrickPlaysRow, error) {
+	rows, err := q.db.Query(ctx, listFinalTrickPlays, arg.GameID, arg.Round)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFinalTrickPlaysRow
+	for rows.Next() {
+		var i ListFinalTrickPlaysRow
+		if err := rows.Scan(
+			&i.Number,
+			&i.Leader,
+			&i.Winner,
+			&i.Position,
+			&i.Seat,
+			&i.Card,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPlays = `-- name: ListPlays :many
 SELECT trick, position, seat, card
 FROM plays

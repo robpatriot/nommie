@@ -57,3 +57,13 @@ SELECT round, seat, tricks_won, score
 FROM round_scores
 WHERE game_id = $1
 ORDER BY round, seat;
+
+-- name: ListFinalTrickPlays :many
+-- The cards of the last trick stored for a round, with who led and who won
+-- it.
+SELECT t.number, t.leader, t.winner, p.position, p.seat, p.card
+FROM tricks t
+JOIN plays p ON p.game_id = t.game_id AND p.round = t.round AND p.trick = t.number
+WHERE t.game_id = $1 AND t.round = $2
+  AND t.number = (SELECT max(number) FROM tricks WHERE game_id = $1 AND round = $2)
+ORDER BY p.position;

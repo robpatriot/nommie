@@ -67,11 +67,7 @@ func snapshot(id storage.GameID, viewed gameservice.Viewed) *nommiev1.GameSnapsh
 			Playable:  cardsToWire(v.Playable),
 		}
 		for _, trick := range v.Tricks {
-			playing.Tricks = append(playing.Tricks, &nommiev1.Trick{
-				Leader: seatToWire(trick.Leader),
-				Cards:  cardsToWire(trick.Cards[:]),
-				Winner: seatToWire(trick.Winner),
-			})
+			playing.Tricks = append(playing.Tricks, trickToWire(trick))
 		}
 		snap.State = &nommiev1.GameSnapshot_Playing{Playing: playing}
 	case engine.FinishedView:
@@ -131,6 +127,9 @@ func progress(game engine.GameView, names map[engine.PlayerID]string) *nommiev1.
 		CanTakeSeatBack: game.CanTakeSeatBack,
 		LeaveEndsGame:   game.LeaveEndsGame,
 	}
+	if game.LastTrick != nil {
+		wire.LastTrick = trickToWire(*game.LastTrick)
+	}
 	for _, occupant := range game.Seats {
 		wire.Seats = append(wire.Seats, occupantToWire(occupant, names))
 	}
@@ -144,6 +143,14 @@ func progress(game engine.GameView, names map[engine.PlayerID]string) *nommiev1.
 		})
 	}
 	return wire
+}
+
+func trickToWire(trick engine.Trick) *nommiev1.Trick {
+	return &nommiev1.Trick{
+		Leader: seatToWire(trick.Leader),
+		Cards:  cardsToWire(trick.Cards[:]),
+		Winner: seatToWire(trick.Winner),
+	}
 }
 
 func round(r engine.RoundView) *nommiev1.RoundState {

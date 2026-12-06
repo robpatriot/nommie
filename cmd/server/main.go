@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/robpatriot/nommie/internal/auth"
 	"github.com/robpatriot/nommie/internal/config"
 	"github.com/robpatriot/nommie/internal/gameservice"
+	"github.com/robpatriot/nommie/internal/notify"
 	"github.com/robpatriot/nommie/internal/storage/migrations"
 	"github.com/robpatriot/nommie/internal/trace"
 )
@@ -68,19 +70,32 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	if err != nil {
 		return err
 	}
+
+	// The listener for game changes runs until this function returns, and
+	// is waited for before the pool it draws on is closed.
+	ctx, cancel := context.WithCancel(ctx)
+	var background sync.WaitGroup
+	defer background.Wait()
+	defer cancel()
+	notifier := notify.New(pool, log)
+	background.Go(func() { notifier.Listen(ctx) })
+
+	stopping := make(chan struct{})
 	apiHandler := api.NewHandler(api.Config{
-		Log:     log,
-		Auth:    authn,
-		Games:   gameservice.New(pool, log),
-		Proxies: cfg.TrustedProxies,
-		Limits:  api.DefaultLimits,
+		Log:      log,
+		Auth:     authn,
+		Games:    gameservice.New(pool, log),
+		Notifier: notifier,
+		Stopping: stopping,
+		Proxies:  cfg.TrustedProxies,
+		Limits:   api.DefaultLimits,
 	})
 
 	ln, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
 		return fmt.Errorf("listening on %s: %w", cfg.ListenAddr, err)
 	}
-	return serve(ctx, log, ln, newHandler(log, pool, apiHandler))
+	return serve(ctx, log, ln, newHandler(log, pool, apiHandler), func() { close(stopping) })
 }
 
 // openDatabase returns a pool of connections to a database that is reachable
@@ -109,7 +124,12 @@ func openDatabase(ctx context.Context, databaseURL string) (*pgxpool.Pool, error
 
 // serve answers calls on ln until ctx is cancelled, then shuts down within
 // shutdownTimeout. It closes ln.
-func serve(ctx context.Context, log *slog.Logger, ln net.Listener, handler http.Handler) error {
+//
+// endStreams is called first when shutting down, and must make every open
+// stream return. The HTTP server's own shutdown waits for each request to
+// finish and ends none, so a stream left open would hold it until the
+// timeout, and its page would learn nothing until it missed a heartbeat.
+func serve(ctx context.Context, log *slog.Logger, ln net.Listener, handler http.Handler, endStreams func()) error {
 	srv := &http.Server{Handler: handler, ReadHeaderTimeout: readHeaderTimeout}
 	served := make(chan error, 1)
 	go func() { served <- srv.Serve(ln) }()
@@ -124,6 +144,7 @@ func serve(ctx context.Context, log *slog.Logger, ln net.Listener, handler http.
 	// The parent context is already cancelled; the deadline must outlive it.
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 	defer cancel()
+	endStreams()
 	shutdownErr := srv.Shutdown(shutdownCtx)
 	if err := <-served; !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("serving: %w", err)

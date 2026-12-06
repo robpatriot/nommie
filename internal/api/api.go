@@ -5,6 +5,7 @@
 package api
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"time"
@@ -12,9 +13,12 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/robpatriot/nommie/internal/auth"
+	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
+	"github.com/robpatriot/nommie/internal/gamestream"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
 	"github.com/robpatriot/nommie/internal/ratelimit"
+	"github.com/robpatriot/nommie/internal/storage"
 )
 
 // Prefix is the path everything in this package is served under.
@@ -42,11 +46,36 @@ type Limits struct {
 	SignIn ratelimit.Limit
 }
 
+// Games is what the API asks of the game service, which is one.
+type Games interface {
+	CreateGame(ctx context.Context, host engine.PlayerID, name string) (gameservice.Created, error)
+	ChangeTable(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.TableAction) (gameservice.Change, error)
+	Move(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.Action) (gameservice.Change, error)
+	Delete(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64) (gameservice.Change, error)
+	View(ctx context.Context, id storage.GameID, player engine.PlayerID) (gameservice.Viewed, error)
+	Version(ctx context.Context, id storage.GameID) (int64, error)
+}
+
+// A Notifier carries the news that a game changed to every server process.
+// The news holds nothing of the game, and may not arrive.
+type Notifier interface {
+	// GameChanged announces a change that has committed.
+	GameChanged(ctx context.Context, id storage.GameID) error
+	// WatchGame returns a channel that receives whenever the game may have
+	// changed, and a function that ends the watch.
+	WatchGame(id storage.GameID) (changed <-chan struct{}, stop func())
+}
+
 // Config holds what the API is built from.
 type Config struct {
-	Log   *slog.Logger
-	Auth  *auth.Service
-	Games *gameservice.Service
+	Log      *slog.Logger
+	Auth     *auth.Service
+	Games    Games
+	Notifier Notifier
+	// Stopping is closed when the server begins to shut down. Every open
+	// stream then ends, so that its page connects again at once and does
+	// not wait to miss a heartbeat. Nil for a server that is never stopped.
+	Stopping <-chan struct{}
 	// Proxies says which proxies are believed about a caller's address.
 	Proxies ratelimit.Proxies
 	Limits  Limits
@@ -69,7 +98,13 @@ func NewHandler(cfg Config) http.Handler {
 	)
 	calls := http.NewServeMux()
 	calls.Handle(nommiev1connect.NewUserServiceHandler(userService{}, options))
-	calls.Handle(nommiev1connect.NewGameServiceHandler(gameService{games: cfg.Games}, options))
+	games := gameService{
+		games:    cfg.Games,
+		notifier: cfg.Notifier,
+		streams:  gamestream.New(cfg.Games, cfg.Notifier, cfg.Stopping),
+		log:      cfg.Log,
+	}
+	calls.Handle(nommiev1connect.NewGameServiceHandler(games, options))
 	callLimit := ratelimit.NewByAddress(cfg.Log, cfg.Limits.Calls, cfg.Proxies)
 	mux.Handle(Prefix+"/", http.StripPrefix(Prefix, LimitCalls(callLimit, cfg.Auth.Middleware, calls)))
 

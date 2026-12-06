@@ -40,7 +40,7 @@ func TestServeStopsCleanlyOnCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	log := slog.New(slog.DiscardHandler)
-	go func() { done <- serve(ctx, log, ln, newHandler(log, fakeDB{}, http.NotFoundHandler())) }()
+	go func() { done <- serve(ctx, log, ln, newHandler(log, fakeDB{}, http.NotFoundHandler()), func() {}) }()
 
 	// Without keep-alive the connection is closed before shutdown begins.
 	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
@@ -77,5 +77,53 @@ func TestAPIPathsReachTheAPIHandler(t *testing.T) {
 		if rec.Code != want {
 			t.Errorf("GET %s: got status %d, want %d", path, rec.Code, want)
 		}
+	}
+}
+
+// A stream that is open when the server stops is ended first, so shutdown
+// does not wait for it and its caller sees it end cleanly. The stream's
+// first message reaches the caller while the stream is still open, which
+// also shows that flushing passes through the request log's wrapper.
+func TestServeEndsOpenStreamsBeforeShuttingDown(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listening: %v", err)
+	}
+	stopping := make(chan struct{})
+	stream := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "first\n")
+		_ = http.NewResponseController(w).Flush()
+		<-stopping
+		_, _ = io.WriteString(w, "last\n")
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	log := slog.New(slog.DiscardHandler)
+	go func() {
+		done <- serve(ctx, log, ln, newHandler(log, fakeDB{}, stream), func() { close(stopping) })
+	}()
+
+	resp, err := http.Get("http://" + ln.Addr().String() + "/api/stream")
+	if err != nil {
+		t.Fatalf("opening the stream: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	first := make([]byte, len("first\n"))
+	if _, err := io.ReadFull(resp.Body, first); err != nil {
+		t.Fatalf("reading the stream's first message while it is open: %v", err)
+	}
+
+	cancel()
+	// Checked first: if the stream were left open it would never end, and
+	// reading it would wait for good.
+	if err := <-done; err != nil {
+		t.Fatalf("serve returned %v, want nil: shutdown must not wait out an open stream", err)
+	}
+	rest, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Errorf("the stream did not end cleanly: %v", err)
+	}
+	if string(rest) != "last\n" {
+		t.Errorf("after the stop the stream sent %q, want its last message", rest)
 	}
 }

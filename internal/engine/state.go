@@ -69,6 +69,12 @@ type Game struct {
 	// Host is the player with the host's powers, or zero if there is none.
 	Host      PlayerID
 	Completed []RoundResult
+	// LastTrick is the final trick of the round completed most recently. The
+	// round's own state ends with its last card, so the trick is kept here
+	// for a page to show how the round ended. It is nil until a round has
+	// been completed, and is never changed once set: a later round replaces
+	// it.
+	LastTrick *Trick
 }
 
 func (g Game) seating() [Seats]Occupant { return g.Seats }

@@ -96,10 +96,38 @@ func (i *Interceptor) WrapStreamingClient(next connect.StreamingClientFunc) conn
 func (i *Interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
 	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
 		return i.guard(ctx, conn.Spec(), func() error {
-			return next(ctx, conn)
+			return next(ctx, checkedConn{conn})
 		})
 	}
 }
+
+// A checkedConn checks each request a stream receives as a unary call's is
+// checked before its handler runs.
+type checkedConn struct {
+	connect.StreamingHandlerConn
+}
+
+func (c checkedConn) Receive(msg any) error {
+	if err := c.StreamingHandlerConn.Receive(msg); err != nil {
+		// A stream's request is read inside the call, so what the transport
+		// refuses by itself arrives here, where a unary call's never does.
+		if code := connect.CodeOf(err); code == connect.CodeInvalidArgument || code == connect.CodeResourceExhausted {
+			return transportRefusal{err}
+		}
+		return err
+	}
+	return checkRequest(msg)
+}
+
+// A transportRefusal is the transport's own answer to a request it could not
+// read. It is sent as it is.
+type transportRefusal struct {
+	error
+}
+
+// errPageGone marks a message that could not be sent on a stream. Whoever
+// held the other end has gone.
+var errPageGone = errors.New("the stream's caller has gone")
 
 // guard runs a call if its caller may make it, and returns the error to
 // answer with, if any.
@@ -153,9 +181,16 @@ func admit(ctx context.Context) error {
 // fail logs the error a call ended with and returns the response for it.
 func (i *Interceptor) fail(ctx context.Context, spec connect.Spec, err error) error {
 	// The caller went away, so nobody reads the answer. It is no fault.
-	if errors.Is(err, context.Canceled) && errors.Is(ctx.Err(), context.Canceled) {
+	cancelled := errors.Is(err, context.Canceled) && errors.Is(ctx.Err(), context.Canceled)
+	if cancelled || errors.Is(err, errPageGone) {
 		i.log.InfoContext(ctx, "call cancelled", "procedure", spec.Procedure)
 		return connect.NewError(connect.CodeCanceled, context.Canceled)
+	}
+	var refusal transportRefusal
+	if errors.As(err, &refusal) {
+		i.log.InfoContext(ctx, "call refused by the transport",
+			"procedure", spec.Procedure, "error", err.Error())
+		return refusal.error
 	}
 
 	var apiErr *apierror.Error
