@@ -111,7 +111,7 @@ func TestEveryMoveIsLegal(t *testing.T) {
 	}
 }
 
-// TestStandInPlaysForALeaver follows D-25: a human who leaves a started game
+// TestStandInPlaysForALeaver checks that a human who leaves a started game
 // is replaced by the default AI player, which then takes the seat's turns
 // until the human takes the seat back.
 func TestStandInPlaysForALeaver(t *testing.T) {

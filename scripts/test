@@ -76,7 +76,7 @@ test_db_sql() {
 }
 
 # prepare_test_databases: starts Postgres if it is not running, then builds
-# the databases the integration tests use (D-38). The schema is applied once,
+# the databases the integration tests use. The schema is applied once,
 # here, by the migration runner that production uses; no test creates it.
 #   - the template, which each test that commits clones for itself;
 #   - the shared database, for tests that roll back.

@@ -1,9 +1,9 @@
 -- The whole schema. Until go-live this file is edited in place and no second
--- migration is added (D-16): a database that has already applied it must be
+-- migration is added: a database that has already applied it must be
 -- recreated to pick up a change.
 --
 -- The game tables hold facts, and values that follow from a rule only as the
--- engine stated them once they could no longer change (D-15). Nothing here
+-- engine stated them once they could no longer change. Nothing here
 -- works out a rule. A column that is not known yet is null, never a
 -- placeholder.
 
@@ -12,7 +12,7 @@
 CREATE TABLE users (
     id           bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     -- The identity provider's id for the account. It is what finds a user at
-    -- sign-in: it never changes, and an email can (D-10).
+    -- sign-in: it never changes, and an email can.
     subject      text        NOT NULL UNIQUE CHECK (subject <> ''),
     -- The verified email of the latest sign-in, trimmed and in lower case.
     email        text        NOT NULL CHECK (email <> ''),
@@ -21,7 +21,7 @@ CREATE TABLE users (
     created_at   timestamptz NOT NULL DEFAULT now()
 );
 
--- One row for each signed-in browser (D-10). Deleting the row ends the
+-- One row for each signed-in browser. Deleting the row ends the
 -- session.
 CREATE TABLE sessions (
     -- The SHA-256 of the token in the cookie. The token itself is stored
@@ -49,12 +49,12 @@ CREATE TYPE occupant_kind AS ENUM ('human', 'ai');
 CREATE TABLE games (
     id         bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name       text        NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
-    -- The source of every deal (D-12). It never leaves the server.
+    -- The source of every deal. It never leaves the server.
     seed       bytea       NOT NULL CHECK (octet_length(seed) = 32),
     -- Null when nobody holds the host's powers.
     host_id    bigint      REFERENCES users,
     phase      game_phase  NOT NULL,
-    -- Goes up by one with every committed change to the game (D-17).
+    -- Goes up by one with every committed change to the game.
     version    bigint      NOT NULL DEFAULT 1 CHECK (version >= 1),
     created_at timestamptz NOT NULL DEFAULT now(),
     started_at timestamptz,
@@ -68,7 +68,7 @@ CREATE TABLE game_seats (
     seat           smallint      NOT NULL CHECK (seat BETWEEN 0 AND 3),
     kind           occupant_kind NOT NULL,
     -- The human in the seat. On an AI's row it is the human whose seat this
-    -- is, for whom the AI is playing since they left (D-25); it is null for
+    -- is, for whom the AI is playing since they left; it is null for
     -- an AI the host added.
     user_id        bigint        REFERENCES users,
     -- That human's place in the order the game's humans sat down.
@@ -127,7 +127,7 @@ CREATE TABLE plays (
     -- The order of play within the trick, from 0.
     position   smallint    NOT NULL CHECK (position BETWEEN 0 AND 3),
     seat       smallint    NOT NULL CHECK (seat BETWEEN 0 AND 3),
-    -- The engine's text form of a card, such as QS (D-12).
+    -- The engine's text form of a card, such as QS.
     card       text        NOT NULL CHECK (card ~ '^[2-9TJQKA][CDHS]$'),
     created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (game_id, round, trick, position),

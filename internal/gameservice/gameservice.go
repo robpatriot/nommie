@@ -1,5 +1,5 @@
-// Package gameservice runs each operation on a game as one transaction
-// (D-17). It is the only code that opens a transaction for a game: it loads
+// Package gameservice runs each operation on a game as one transaction.
+// It is the only code that opens a transaction for a game: it loads
 // the game, asks the engine, and stores what the engine answered. It works
 // out no rule of its own.
 package gameservice
@@ -21,11 +21,11 @@ import (
 	"github.com/robpatriot/nommie/internal/storage"
 )
 
-// MaxNameLength is the most characters a game's name may have (D-27).
+// MaxNameLength is the most characters a game's name may have.
 const MaxNameLength = 40
 
 // ErrNoVersion is returned when a change to a game does not say which
-// version of the game it was based on. Such a request is malformed (D-17).
+// version of the game it was based on. Such a request is malformed.
 var ErrNoVersion = errors.New("the change names no version of the game")
 
 // VersionConflictError: the change was based on a version of the game that
@@ -83,7 +83,7 @@ type Change struct {
 	// Events says what happened, in order. It is empty when nothing changed.
 	Events []engine.Event
 	// Deleted is set when the change emptied a lobby of humans, which
-	// deletes the game (D-24).
+	// deletes the game.
 	Deleted bool
 }
 
@@ -126,12 +126,12 @@ func (s *Service) CreateGame(ctx context.Context, host engine.PlayerID, name str
 // is the version of the game the change was based on.
 //
 // A leave from a started game is given the AI package's default player to
-// play the seat, whatever the action carried (D-25).
+// play the seat, whatever the action carried.
 func (s *Service) ChangeTable(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.TableAction) (Change, error) {
 	change, err := s.change(ctx, id, &version, func(state engine.State) (engine.State, []engine.Event, error) {
 		// Checked here and not before the transaction, so that a request
 		// with no version, a stale one or a missing game is refused for
-		// that first, as every other is (D-17).
+		// that first, as every other is.
 		switch a := action.(type) {
 		case engine.Leave:
 			a.StandIn = ai.Default()
@@ -169,7 +169,7 @@ func (s *Service) Move(ctx context.Context, id storage.GameID, player engine.Pla
 		return Change{}, fmt.Errorf("moving in game %d: invalid player id %d", id, player)
 	}
 	change, err := s.change(ctx, id, &version, func(state engine.State) (engine.State, []engine.Event, error) {
-		// The engine takes a seat, and this is the only way to one (D-17).
+		// The engine takes a seat, and this is the only way to one.
 		seat, seated := engine.ViewerFor(state, player).Seat()
 		if !seated {
 			return nil, nil, engine.NotSeatedError{Player: player}
@@ -184,7 +184,7 @@ func (s *Service) Move(ctx context.Context, id storage.GameID, player engine.Pla
 
 // AIMove makes the move of the AI player whose turn it is. If no AI player is
 // to act it changes nothing, which is not an error: a second attempt at the
-// same move finds it made (D-32).
+// same move finds it made.
 func (s *Service) AIMove(ctx context.Context, id storage.GameID) (Change, error) {
 	var fault error
 	change, err := s.change(ctx, id, nil, func(state engine.State) (engine.State, []engine.Event, error) {
@@ -209,7 +209,7 @@ func (s *Service) AIMove(ctx context.Context, id storage.GameID) (Change, error)
 }
 
 // View returns the game as player may see it. Anyone may view a game; only
-// a player in a seat is shown a hand, and only their own (D-25).
+// a player in a seat is shown a hand, and only their own.
 func (s *Service) View(ctx context.Context, id storage.GameID, player engine.PlayerID) (Viewed, error) {
 	if player <= 0 {
 		return Viewed{}, fmt.Errorf("viewing game %d: invalid player id %d", id, player)
@@ -217,7 +217,7 @@ func (s *Service) View(ctx context.Context, id storage.GameID, player engine.Pla
 	var viewed Viewed
 	// The game is read in several queries with no lock. Repeatable read
 	// gives them all one moment of the database, so a move that commits
-	// part-way through cannot show in some and not in others (D-17).
+	// part-way through cannot show in some and not in others.
 	options := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 	err := pgx.BeginTxFunc(ctx, s.pool, options, func(tx pgx.Tx) error {
 		game, err := storage.Load(ctx, tx, id)
@@ -237,7 +237,7 @@ func (s *Service) View(ctx context.Context, id storage.GameID, player engine.Pla
 	return viewed, nil
 }
 
-// change runs the steps every change to a game shares (D-17): lock the game,
+// change runs the steps every change to a game shares: lock the game,
 // check the version, ask the engine through apply, store the answer. version
 // is nil for a change the server makes from the state it has just loaded.
 func (s *Service) change(ctx context.Context, id storage.GameID, version *int64, apply func(engine.State) (engine.State, []engine.Event, error)) (Change, error) {

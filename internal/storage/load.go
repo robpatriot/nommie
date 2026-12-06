@@ -19,7 +19,7 @@ import (
 // one view of the database: begin it at the repeatable read isolation level.
 // At the default level each query sees the changes committed before it, and
 // a move that lands between two of them gives a game that never existed: one
-// version's number with the next version's cards (D-17).
+// version's number with the next version's cards.
 func Load(ctx context.Context, tx pgx.Tx, id GameID) (Game, error) {
 	q := db.New(tx)
 	row, err := q.GetGame(ctx, int64(id))
@@ -31,7 +31,7 @@ func Load(ctx context.Context, tx pgx.Tx, id GameID) (Game, error) {
 
 // LoadForUpdate returns the game and locks it until the transaction ends: a
 // second transaction that asks for the same game waits. It is how a change to
-// a game begins (D-17). The lock keeps the game still while it is read, so
+// a game begins. The lock keeps the game still while it is read, so
 // any isolation level will do.
 func LoadForUpdate(ctx context.Context, tx pgx.Tx, id GameID) (Game, error) {
 	q := db.New(tx)
@@ -49,7 +49,7 @@ func loadError(id GameID, err error) error {
 	return fmt.Errorf("loading game %d: %w", id, err)
 }
 
-// load is the one place that turns rows into the engine's state (D-15).
+// load is the one place that turns rows into the engine's state.
 func load(ctx context.Context, q *db.Queries, row db.GetGameRow) (Game, error) {
 	state, err := loadState(ctx, q, row)
 	if err != nil {
@@ -122,7 +122,7 @@ func loadState(ctx context.Context, q *db.Queries, row db.GetGameRow) (engine.St
 // A bid and a played card each record both their place in the order and their
 // seat. The loader uses whichever the engine's state holds and does not check
 // one against the other: saying which seat acts at which place is the turn
-// order, a rule (D-12).
+// order, a rule.
 type storedRound struct {
 	number int
 	dealer engine.Seat

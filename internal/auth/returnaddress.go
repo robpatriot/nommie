@@ -9,7 +9,7 @@ import (
 const maxReturnAddress = 2000
 
 // ReturnAddress returns where to send the browser after sign-in, given the
-// address a request asked for (D-10). Only a path on this site is accepted:
+// address a request asked for. Only a path on this site is accepted:
 // it is returned in a normal form, with its query and fragment. Anything
 // else gives "/", so that a crafted link cannot send a person who has just
 // signed in to another site. A path under /api/ is not a page and gives "/"

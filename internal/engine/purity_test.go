@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// The engine does nothing concurrently (D-12), and scripts/test relies on
+// The engine does nothing concurrently, and scripts/test relies on
 // that to run this package without the race detector. So neither the package
 // nor its tests may start a goroutine: a race here would go unseen. Tests may
 // run in parallel with each other, and nothing checks them for races, so

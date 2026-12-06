@@ -1,4 +1,4 @@
-// Package config reads the server's settings from the environment (D-44). It
+// Package config reads the server's settings from the environment. It
 // is the only code that reads the environment: everything else receives its
 // settings as values.
 package config
@@ -42,7 +42,7 @@ type Config struct {
 	// is not the scheme's own, and nothing after. It is https unless the
 	// host is this machine.
 	PublicURL string
-	// IssuerURL is the OpenID Connect issuer that signs people in (D-10):
+	// IssuerURL is the OpenID Connect issuer that signs people in:
 	// Google in production. It is https unless PublicURL is on this machine,
 	// so that a deployed server cannot be pointed at the fake provider of
 	// development.
@@ -50,10 +50,10 @@ type Config struct {
 	// ClientID and ClientSecret are the site's credentials at the issuer.
 	ClientID     string
 	ClientSecret string
-	// Allowlist says who may create an account (D-11). Unset, it is open.
+	// Allowlist says who may create an account. Unset, it is open.
 	Allowlist auth.Allowlist
 	// AdminEmail is the bootstrap admin's email, normalized, or empty when
-	// there is none (D-11).
+	// there is none.
 	AdminEmail string
 }
 

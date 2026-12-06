@@ -1,5 +1,5 @@
 // Package trace gives every request an id that ties its log lines to the
-// error a user sees (D-21).
+// error a user sees.
 package trace
 
 import (

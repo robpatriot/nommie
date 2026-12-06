@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Single entry point for the vulnerability checks (D-45).
+# Single entry point for the vulnerability checks.
 set -eu
 cd "$(dirname "$0")/.."
 

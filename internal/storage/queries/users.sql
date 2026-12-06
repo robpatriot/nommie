@@ -22,6 +22,6 @@ SELECT EXISTS (SELECT 1 FROM users WHERE is_admin);
 
 -- Held until the transaction ends. Everything that decides from whether an
 -- admin exists takes it first, so that two instances cannot both decide from
--- the same answer (D-11).
+-- the same answer.
 -- name: LockAdmins :exec
 SELECT pg_advisory_xact_lock(hashtext('nommie.admins'));

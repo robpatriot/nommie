@@ -96,7 +96,7 @@ func SetUserAdmin(ctx context.Context, tx pgx.Tx, id engine.PlayerID, admin bool
 
 // LockAdmins makes every other transaction that calls it wait until this one
 // ends. Call it before deciding anything from AdminExists, so that two
-// transactions cannot both decide from the same answer (D-11).
+// transactions cannot both decide from the same answer.
 func LockAdmins(ctx context.Context, tx pgx.Tx) error {
 	if err := db.New(tx).LockAdmins(ctx); err != nil {
 		return fmt.Errorf("locking the admins: %w", err)

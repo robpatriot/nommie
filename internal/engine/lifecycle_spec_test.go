@@ -12,9 +12,8 @@ import (
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
-// Tests of leaving and returning in a started game against decisions D-24 and
-// D-25 (with D-12 and D-22 for context). Every expected value comes from the
-// decisions, not from the code.
+// Tests of leaving and returning in a started game against the rules of the
+// table. Every expected value comes from those rules, not from the code.
 //
 // The games here have four humans, players 1 to 4, who joined in that order,
 // so player n sits in seat n-1 and player 1 is the host.
@@ -218,9 +217,9 @@ func lcGV(t lsT, v engine.View) engine.GameView {
 
 // --- worked examples ---
 
-// D-25: the seat is taken over by the AI the caller supplies, recording the
+// The seat is taken over by the AI the caller supplies, recording the
 // original human, and the AI inherits the hand, bid and score: nothing but the
-// seating changes (D-25).
+// seating changes.
 func TestLifecycleSpecLeaveGivesSeatToStandIn(t *testing.T) {
 	t.Parallel()
 	for _, c := range lcPhases(t) {
@@ -279,7 +278,7 @@ func TestLifecycleSpecEachStandInKeepsItsOwnLabels(t *testing.T) {
 }
 
 // Play continues after a leave, and the stand-in's seat can be acted for,
-// including when it is that seat's turn at the moment of leaving (D-25).
+// including when it is that seat's turn at the moment of leaving.
 func TestLifecycleSpecPlayContinuesForStandIn(t *testing.T) {
 	t.Parallel()
 	for _, c := range lcPhases(t) {
@@ -317,7 +316,7 @@ func TestLifecycleSpecPlayContinuesForStandIn(t *testing.T) {
 }
 
 // Only the original player may take the seat back, and they get their own
-// seat, with the seat otherwise exactly as it was (D-25).
+// seat, with the seat otherwise exactly as it was.
 func TestLifecycleSpecOnlyOriginalPlayerTakesSeatBack(t *testing.T) {
 	t.Parallel()
 	for _, c := range lcPhases(t) {
@@ -380,7 +379,7 @@ func TestLifecycleSpecReturnsGoToOwnSeats(t *testing.T) {
 }
 
 // A seat an AI holds that the host put there has no original human, so nobody
-// can take it back (D-25: only the original player may).
+// can take it back: only the original player may.
 func TestLifecycleSpecHostAddedAISeatCannotBeTaken(t *testing.T) {
 	t.Parallel()
 	seats := [engine.Seats]engine.Occupant{engine.Human{Player: 1, Joined: 1}, engine.AI{}, engine.AI{}, engine.AI{}}
@@ -396,7 +395,7 @@ func TestLifecycleSpecHostAddedAISeatCannotBeTaken(t *testing.T) {
 	}
 }
 
-// A player may leave and return any number of times, in any phase (D-25).
+// A player may leave and return any number of times, in any phase.
 func TestLifecycleSpecLeaveAndReturnAnyNumberOfTimes(t *testing.T) {
 	t.Parallel()
 	for _, c := range lcPhases(t) {
@@ -446,7 +445,7 @@ func lcJoinedOrder(s engine.State) bool {
 	return true
 }
 
-// D-24 and D-25: when the host leaves the role passes to the longest-seated
+// When the host leaves the role passes to the longest-seated
 // human still playing; a returning player keeps their original place in that
 // order; a returning former host does not get the role back.
 func TestLifecycleSpecHostPassesInSeatedLongestOrder(t *testing.T) {
@@ -506,7 +505,7 @@ func TestLifecycleSpecHostSkipsAwayHumans(t *testing.T) {
 }
 
 // The game is abandoned exactly when the last human still playing leaves,
-// even though humans who left could have returned (D-24).
+// even though humans who left could have returned.
 func TestLifecycleSpecAbandonedWhenLastPlayingHumanLeaves(t *testing.T) {
 	t.Parallel()
 	state := lcGame(t)
@@ -596,7 +595,7 @@ func TestLifecycleSpecOneHumanAmongAIsAbandonsOnLeave(t *testing.T) {
 }
 
 // A finished game is read-only: nobody may leave it or return to it, even a
-// player who left part-way (D-22, D-25).
+// player who left part-way.
 func TestLifecycleSpecFinishedGameRefusesLeaveAndReturn(t *testing.T) {
 	t.Parallel()
 	state := lcGame(t)
@@ -618,7 +617,7 @@ func TestLifecycleSpecFinishedGameRefusesLeaveAndReturn(t *testing.T) {
 
 // A player who has left sees the game as a spectator does: no hand and none
 // of the choices, even when it is their seat's turn; the one difference is
-// that they are offered the seat back (D-25).
+// that they are offered the seat back.
 func TestLifecycleSpecAwayViewMatchesSpectator(t *testing.T) {
 	t.Parallel()
 	for _, c := range lcPhases(t) {
@@ -720,7 +719,7 @@ func lcAsSpectator(v engine.View) engine.View {
 }
 
 // A player with no seat and no seat left cannot leave or take a seat back,
-// and is a plain spectator (D-24, D-25: spectators are not players).
+// and is a plain spectator: spectators are not players.
 func TestLifecycleSpecSpectatorCannotLeaveOrReturn(t *testing.T) {
 	t.Parallel()
 	for _, c := range lcPhases(t) {
@@ -759,7 +758,7 @@ func TestLifecycleSpecAwayPlayerCannotLeaveAgain(t *testing.T) {
 
 // --- the property ---
 
-// lcModel is the lifecycle as the decisions describe it, for players 1 to 4
+// lcModel is the lifecycle as the rules describe it, for players 1 to 4
 // who joined in that order.
 type lcModel struct {
 	away map[engine.PlayerID]bool

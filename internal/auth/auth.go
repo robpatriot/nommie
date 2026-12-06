@@ -1,9 +1,9 @@
-// Package auth signs people in and knows who is making a request (D-10,
-// D-11). The identity provider says who a person is; this package decides
+// Package auth signs people in and knows who is making a request.
+// The identity provider says who a person is; this package decides
 // whether they may have an account, keeps their session, and gives each
 // request its user.
 //
-// It is the layer that opens transactions for accounts and sessions (D-16).
+// It is the layer that opens transactions for accounts and sessions.
 package auth
 
 import (
@@ -31,24 +31,24 @@ import (
 
 const (
 	// IdleLifetime is how long a session lasts without being used, and
-	// AbsoluteLifetime how long it lasts however much it is used (D-10).
+	// AbsoluteLifetime how long it lasts however much it is used.
 	IdleLifetime     = 14 * 24 * time.Hour
 	AbsoluteLifetime = 90 * 24 * time.Hour
 	// TouchInterval is the least time between two recordings of a session's
 	// use. Without it every call would write to the database.
 	TouchInterval = time.Hour
 
-	// MaxDisplayName is the most characters a display name may have (D-27).
+	// MaxDisplayName is the most characters a display name may have.
 	MaxDisplayName = 20
 )
 
 var (
 	// ErrSignedOut: the request carries no session, or one that has ended.
 	// No other error means signed out: a session that could not be looked up
-	// may well be valid (D-20).
+	// may well be valid.
 	ErrSignedOut = errors.New("signed out")
 	// ErrRestricted: the person has no account and the allowlist does not
-	// let them create one (D-11).
+	// let them create one.
 	ErrRestricted = errors.New("sign-up is restricted")
 	// ErrUnverified: the identity provider has not verified the email.
 	ErrUnverified = errors.New("the email is not verified")
@@ -127,7 +127,7 @@ type Identity struct {
 
 // SignIn gives the person a session that begins at now, creating their
 // account if they have none and may have one, and returns the session's
-// token. It applies the rules of D-11:
+// token. It applies these rules:
 //
 //   - Someone with an account always signs in; the allowlist is not checked
 //     again. Their stored email follows the identity's.
@@ -276,7 +276,7 @@ func hashToken(token string) [storage.TokenHashSize]byte {
 	return sha256.Sum256([]byte(token))
 }
 
-// displayName returns a new user's display name (D-27): the name from the
+// displayName returns a new user's display name: the name from the
 // identity provider, or failing that the part of the email before the @, cut
 // to the most characters a name may have.
 func displayName(name, email string) string {

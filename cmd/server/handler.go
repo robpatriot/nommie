@@ -41,8 +41,8 @@ func handleLiveness(w http.ResponseWriter, _ *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// handleReadiness answers whether the server can reach the database now
-// (D-18). Nothing remembers the answer: each call asks again.
+// handleReadiness answers whether the server can reach the database now.
+// Nothing remembers the answer: each call asks again.
 func handleReadiness(log *slog.Logger, db pinger) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), readinessTimeout)
@@ -56,7 +56,7 @@ func handleReadiness(log *slog.Logger, db pinger) http.Handler {
 	})
 }
 
-// logRequests logs one line for each request, when it ends (D-50). A health
+// logRequests logs one line for each request, when it ends. A health
 // check that succeeds is not logged: a monitor calls one every few seconds.
 //
 // The line names the path and never the query, which can carry a secret such

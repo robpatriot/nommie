@@ -1,7 +1,7 @@
 //go:build integration
 
 // Package testdb gives an integration test a database that already has the
-// schema (D-38). scripts/test builds the databases before any test runs; this
+// schema. scripts/test builds the databases before any test runs; this
 // package only hands them out.
 //
 // A test chooses by one question: does the code under test commit?

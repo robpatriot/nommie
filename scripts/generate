@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Single entry point for generated code (D-43). With --check it also fails if
+# Single entry point for generated code. With --check it also fails if
 # generating changed anything, which means the committed code was out of date.
 set -eu
 cd "$(dirname "$0")/.."

@@ -1,6 +1,6 @@
-# Generates internal/storage/db from the schema and the queries (D-16).
-# The schema and the queries are separate folders, so that each can be taken
-# from a different commit (D-46).
+# Generates internal/storage/db from the schema and the queries.
+# The schema and the queries are separate folders, so that a check can compile
+# one commit's queries against another commit's schema.
 version: "2"
 sql:
   - engine: postgresql

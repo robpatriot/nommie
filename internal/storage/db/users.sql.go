@@ -60,7 +60,7 @@ SELECT pg_advisory_xact_lock(hashtext('nommie.admins'))
 
 // Held until the transaction ends. Everything that decides from whether an
 // admin exists takes it first, so that two instances cannot both decide from
-// the same answer (D-11).
+// the same answer.
 func (q *Queries) LockAdmins(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockAdmins)
 	return err
