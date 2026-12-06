@@ -1046,9 +1046,10 @@ Set up CI before any feature code. v2 had none; its only gate was a local hook t
 
 **Working rules**
 
-- Protect the main branch. Protection requires the checks to pass and blocks direct pushes. It requires no reviewer, because the repository has one maintainer; the maintainer's approval of the change summary is the human check.
+- Protect the main branch. Protection requires the checks to pass and blocks direct pushes. It requires no reviewer, because the repository has one maintainer; the maintainer's review of the change is the human check.
 - Land every change through a pull request, including changes written by agents.
-- The agent opens the pull request, watches the checks with the GitHub command-line tool, and merges by squash once they pass.
+- The maintainer reviews a change before it is committed, as a diff in the working tree. Once it is approved, the agent commits it, opens the pull request, watches the checks with the GitHub command-line tool, and merges by squash once they pass.
+- A check that fails after approval is fixed and merged without a second review only if the fix changes no behaviour. Any other fix returns to the working tree for review.
 - These rules start when CI exists. Until then, changes merge directly.
 
 **Repository settings**

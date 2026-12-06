@@ -280,9 +280,10 @@ Each is built when its trigger occurs, not before.
 ## How changes land
 
 - Follow "How we work" in `CLAUDE.md`.
-- After approval, commit on the task's branch, push it and open a pull
-  request. Watch the checks with the GitHub command-line tool and merge by
-  squash once they pass (D-46).
+- A finished change waits uncommitted in the working tree, where its diff
+  is reviewed in the editor. After approval, commit on the task's branch,
+  push it and open a pull request. Watch the checks with the GitHub
+  command-line tool and merge by squash once they pass (D-46).
 - Pushing needs the session to see a loaded SSH agent: start the agent and add
   the key in a shell, then launch the editor from that shell. The GitHub
   command-line tool is installed and signed in.
