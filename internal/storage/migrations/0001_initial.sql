@@ -10,9 +10,33 @@
 -- +goose Up
 
 CREATE TABLE users (
-    id         bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    created_at timestamptz NOT NULL DEFAULT now()
+    id           bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    -- The identity provider's id for the account. It is what finds a user at
+    -- sign-in: it never changes, and an email can (D-10).
+    subject      text        NOT NULL UNIQUE CHECK (subject <> ''),
+    -- The verified email of the latest sign-in, trimmed and in lower case.
+    email        text        NOT NULL CHECK (email <> ''),
+    display_name text        NOT NULL CHECK (char_length(display_name) BETWEEN 1 AND 20),
+    is_admin     boolean     NOT NULL DEFAULT false,
+    created_at   timestamptz NOT NULL DEFAULT now()
 );
+
+-- One row for each signed-in browser (D-10). Deleting the row ends the
+-- session.
+CREATE TABLE sessions (
+    -- The SHA-256 of the token in the cookie. The token itself is stored
+    -- nowhere, so a copy of this table signs nobody in.
+    token_hash   bytea       PRIMARY KEY CHECK (octet_length(token_hash) = 32),
+    user_id      bigint      NOT NULL REFERENCES users ON DELETE CASCADE,
+    created_at   timestamptz NOT NULL,
+    -- Moved on as the session is used, though not on every call. A session
+    -- unused for too long has ended.
+    last_seen_at timestamptz NOT NULL,
+    -- The session ends here however much it is used.
+    expires_at   timestamptz NOT NULL
+);
+
+CREATE INDEX sessions_user_id ON sessions (user_id);
 
 CREATE TYPE game_phase AS ENUM (
     'lobby', 'bidding', 'trump_selection', 'playing', 'finished', 'abandoned'

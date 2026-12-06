@@ -1,0 +1,298 @@
+// Package auth signs people in and knows who is making a request (D-10,
+// D-11). The identity provider says who a person is; this package decides
+// whether they may have an account, keeps their session, and gives each
+// request its user.
+//
+// It is the layer that opens transactions for accounts and sessions (D-16).
+package auth
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/oauth2"
+
+	"github.com/robpatriot/nommie/internal/storage"
+)
+
+const (
+	// IdleLifetime is how long a session lasts without being used, and
+	// AbsoluteLifetime how long it lasts however much it is used (D-10).
+	IdleLifetime     = 14 * 24 * time.Hour
+	AbsoluteLifetime = 90 * 24 * time.Hour
+	// TouchInterval is the least time between two recordings of a session's
+	// use. Without it every call would write to the database.
+	TouchInterval = time.Hour
+
+	// MaxDisplayName is the most characters a display name may have (D-27).
+	MaxDisplayName = 20
+)
+
+var (
+	// ErrSignedOut: the request carries no session, or one that has ended.
+	// No other error means signed out: a session that could not be looked up
+	// may well be valid (D-20).
+	ErrSignedOut = errors.New("signed out")
+	// ErrRestricted: the person has no account and the allowlist does not
+	// let them create one (D-11).
+	ErrRestricted = errors.New("sign-up is restricted")
+	// ErrUnverified: the identity provider has not verified the email.
+	ErrUnverified = errors.New("the email is not verified")
+	// ErrInvalidIdentity: the identity provider's answer lacks a subject or
+	// a usable email.
+	ErrInvalidIdentity = errors.New("the identity is incomplete")
+)
+
+// Config holds the settings of sign-in. The configuration loader has checked
+// them.
+type Config struct {
+	// PublicURL is the origin people reach the site at, such as
+	// https://nommie.example, with no path.
+	PublicURL string
+	// IssuerURL is the OpenID Connect issuer that signs people in.
+	IssuerURL string
+	// ClientID and ClientSecret are this site's credentials there.
+	ClientID     string
+	ClientSecret string
+	// Allowlist says who may create an account.
+	Allowlist Allowlist
+	// AdminEmail, normalized, is the email that becomes admin while no admin
+	// exists. Empty means nobody.
+	AdminEmail string
+}
+
+// Service signs people in and out and resolves sessions.
+type Service struct {
+	pool   *pgxpool.Pool
+	log    *slog.Logger
+	cfg    Config
+	secure bool
+	origin *http.CrossOriginProtection
+	// client makes the calls to the identity provider.
+	client *http.Client
+
+	// mu guards provider, which is discovered on first use and not at
+	// start-up, so that the identity provider being down never stops the
+	// server starting: people already signed in can still play.
+	mu       sync.Mutex
+	provider *provider
+}
+
+type provider struct {
+	oauth    oauth2.Config
+	verifier *oidc.IDTokenVerifier
+}
+
+// New returns the service. It contacts nothing.
+func New(pool *pgxpool.Pool, log *slog.Logger, cfg Config) (*Service, error) {
+	origin := http.NewCrossOriginProtection()
+	// A proxy in front may present a different host to this server than the
+	// browser used; the public origin is same-origin whatever it does.
+	if err := origin.AddTrustedOrigin(cfg.PublicURL); err != nil {
+		return nil, fmt.Errorf("trusting the public origin: %w", err)
+	}
+	return &Service{
+		pool:   pool,
+		log:    log,
+		cfg:    cfg,
+		secure: strings.HasPrefix(cfg.PublicURL, "https://"),
+		origin: origin,
+		client: &http.Client{Timeout: providerTimeout},
+	}, nil
+}
+
+// Identity is what the identity provider vouches for.
+type Identity struct {
+	// Subject is the provider's id for the account. It never changes.
+	Subject       string
+	Email         string
+	EmailVerified bool
+	// Name is the person's name there. It may be empty.
+	Name string
+}
+
+// SignIn gives the person a session that begins at now, creating their
+// account if they have none and may have one, and returns the session's
+// token. It applies the rules of D-11:
+//
+//   - Someone with an account always signs in; the allowlist is not checked
+//     again. Their stored email follows the identity's.
+//   - Someone without one gets an account only if the allowlist allows
+//     their email, else ErrRestricted.
+//   - While no admin exists, the person whose email is the configured admin
+//     email becomes admin, with or without an account, whatever the
+//     allowlist says.
+//
+// The session whose token is replaces, if any, is ended: it is the one the
+// browser held before. Sessions that have ended by now are removed.
+func (s *Service) SignIn(ctx context.Context, identity Identity, now time.Time, replaces string) (string, storage.User, error) {
+	email := NormalizeEmail(identity.Email)
+	if identity.Subject == "" || !ValidEmail(email) {
+		return "", storage.User{}, ErrInvalidIdentity
+	}
+	if !identity.EmailVerified {
+		return "", storage.User{}, ErrUnverified
+	}
+
+	token, hash, err := newToken()
+	if err != nil {
+		return "", storage.User{}, err
+	}
+	var user storage.User
+	var created bool
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		bootstrap := false
+		if s.cfg.AdminEmail != "" && email == s.cfg.AdminEmail {
+			if err := storage.LockAdmins(ctx, tx); err != nil {
+				return err
+			}
+			exists, err := storage.AdminExists(ctx, tx)
+			if err != nil {
+				return err
+			}
+			bootstrap = !exists
+		}
+
+		user, err = storage.UserBySubject(ctx, tx, identity.Subject)
+		switch {
+		case errors.Is(err, storage.ErrNoUser):
+			if !bootstrap && !s.cfg.Allowlist.Allows(email) {
+				return ErrRestricted
+			}
+			user, err = storage.CreateUser(ctx, tx, storage.NewUser{
+				Subject:     identity.Subject,
+				Email:       email,
+				DisplayName: displayName(identity.Name, email),
+			})
+			if err != nil {
+				return err
+			}
+			created = true
+		case err != nil:
+			return err
+		case user.Email != email:
+			if err := storage.SetUserEmail(ctx, tx, user.ID, email); err != nil {
+				return err
+			}
+			user.Email = email
+		}
+
+		if bootstrap && !user.Admin {
+			if err := storage.SetUserAdmin(ctx, tx, user.ID, true); err != nil {
+				return err
+			}
+			user.Admin = true
+			s.log.InfoContext(ctx, "made the bootstrap admin", "user_id", int64(user.ID))
+		}
+
+		if replaces != "" {
+			if err := storage.DeleteSession(ctx, tx, hashToken(replaces)); err != nil {
+				return err
+			}
+		}
+		return storage.CreateSession(ctx, tx, hash, user.ID, now, now.Add(AbsoluteLifetime))
+	})
+	if errors.Is(err, ErrRestricted) {
+		s.log.InfoContext(ctx, "sign-up refused by the allowlist", "email_hash", maskEmail(email))
+		return "", storage.User{}, ErrRestricted
+	}
+	if err != nil {
+		return "", storage.User{}, fmt.Errorf("signing in: %w", err)
+	}
+	s.log.InfoContext(ctx, "signed in", "user_id", int64(user.ID), "new_account", created)
+	// Housekeeping, outside the transaction: there it would lock rows that
+	// other sign-ins also delete, and the sign-in has succeeded without it.
+	if err := storage.DeleteEndedSessions(ctx, s.pool, now, now.Add(-IdleLifetime)); err != nil {
+		s.log.WarnContext(ctx, "removing ended sessions", "error", err)
+	}
+	return token, user, nil
+}
+
+// Authenticate returns the user of the session with the token, as of now.
+// It returns ErrSignedOut when there is no such session or it has ended;
+// any other error means the answer is not known.
+func (s *Service) Authenticate(ctx context.Context, token string, now time.Time) (storage.User, error) {
+	if token == "" {
+		return storage.User{}, ErrSignedOut
+	}
+	hash := hashToken(token)
+	session, err := storage.SessionByTokenHash(ctx, s.pool, hash)
+	if errors.Is(err, storage.ErrNoSession) {
+		return storage.User{}, ErrSignedOut
+	}
+	if err != nil {
+		return storage.User{}, fmt.Errorf("authenticating: %w", err)
+	}
+	if !now.Before(session.ExpiresAt) || !now.Before(session.LastSeenAt.Add(IdleLifetime)) {
+		return storage.User{}, ErrSignedOut
+	}
+	if now.Sub(session.LastSeenAt) >= TouchInterval {
+		// The session is valid whether or not its use gets recorded.
+		if err := storage.TouchSession(ctx, s.pool, hash, now); err != nil {
+			s.log.WarnContext(ctx, "recording the use of a session", "error", err)
+		}
+	}
+	return session.User, nil
+}
+
+// SignOut ends the session with the token. Ending one that does not exist
+// is no error.
+func (s *Service) SignOut(ctx context.Context, token string) error {
+	if token == "" {
+		return nil
+	}
+	if err := storage.DeleteSession(ctx, s.pool, hashToken(token)); err != nil {
+		return fmt.Errorf("signing out: %w", err)
+	}
+	return nil
+}
+
+// newToken returns a new session token and the hash it is stored under. The
+// token is 256 random bits: knowing it is the whole proof of the session.
+func newToken() (string, [storage.TokenHashSize]byte, error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", [storage.TokenHashSize]byte{}, fmt.Errorf("drawing a session token: %w", err)
+	}
+	token := base64.RawURLEncoding.EncodeToString(raw)
+	return token, hashToken(token), nil
+}
+
+func hashToken(token string) [storage.TokenHashSize]byte {
+	return sha256.Sum256([]byte(token))
+}
+
+// displayName returns a new user's display name (D-27): the name from the
+// identity provider, or failing that the part of the email before the @, cut
+// to the most characters a name may have.
+func displayName(name, email string) string {
+	name = strings.Join(strings.Fields(name), " ")
+	if name == "" {
+		name, _, _ = strings.Cut(email, "@")
+	}
+	if utf8.RuneCountInString(name) > MaxDisplayName {
+		name = strings.TrimSpace(string([]rune(name)[:MaxDisplayName]))
+	}
+	return name
+}
+
+// maskEmail returns what the logs may hold of an email: enough of its hash
+// to tell two apart, from which the email cannot be read.
+func maskEmail(email string) string {
+	sum := sha256.Sum256([]byte(email))
+	return hex.EncodeToString(sum[:6])
+}

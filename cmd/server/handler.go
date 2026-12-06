@@ -24,12 +24,14 @@ type pinger interface {
 	Ping(ctx context.Context) error
 }
 
-// newHandler returns the server's whole HTTP handler. Every request gets a
-// trace id first, so that the line logged for it carries one.
-func newHandler(log *slog.Logger, db pinger) http.Handler {
+// newHandler returns the server's whole HTTP handler: the health checks, and
+// api for everything under /api/. Every request gets a trace id first, so
+// that the line logged for it carries one.
+func newHandler(log *slog.Logger, db pinger, api http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+livenessPath, handleLiveness)
 	mux.Handle("GET "+readinessPath, handleReadiness(log, db))
+	mux.Handle("/api/", api)
 	return trace.Middleware(logRequests(log, mux))
 }
 

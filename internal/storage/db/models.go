@@ -202,6 +202,14 @@ type RoundScore struct {
 	Score     int16
 }
 
+type Session struct {
+	TokenHash  []byte
+	UserID     int64
+	CreatedAt  pgtype.Timestamptz
+	LastSeenAt pgtype.Timestamptz
+	ExpiresAt  pgtype.Timestamptz
+}
+
 type Trick struct {
 	GameID int64
 	Round  int16
@@ -211,6 +219,10 @@ type Trick struct {
 }
 
 type User struct {
-	ID        int64
-	CreatedAt pgtype.Timestamptz
+	ID          int64
+	Subject     string
+	Email       string
+	DisplayName string
+	IsAdmin     bool
+	CreatedAt   pgtype.Timestamptz
 }

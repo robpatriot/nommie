@@ -42,6 +42,16 @@ linters:
           deny:
             - pkg: github.com/robpatriot/nommie/internal/engine
               desc: generated query code must not use the engine
+        # The fake identity provider signs in anyone. Only its own program
+        # and tests may use it: the server runs its ordinary sign-in against
+        # it and holds no code for it (D-10).
+        fake-identity-provider:
+          files:
+            - "!$test"
+            - "!**/cmd/fakeidp/*.go"
+          deny:
+            - pkg: github.com/robpatriot/nommie/internal/fakeidp
+              desc: only cmd/fakeidp and tests may use the fake identity provider
   exclusions:
     # Generated code is linted too. By default it is skipped, and the rule
     # that keeps the engine out of the generated queries would never fire.

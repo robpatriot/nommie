@@ -4,6 +4,7 @@ package gameservice_test
 
 import (
 	"context"
+	"crypto/rand"
 	"io"
 	"log/slog"
 	"reflect"
@@ -89,8 +90,13 @@ func (e *env) user() engine.PlayerID {
 	e.t.Helper()
 	var id engine.PlayerID
 	err := pgx.BeginFunc(e.t.Context(), e.pool, func(tx pgx.Tx) error {
-		var err error
-		id, err = storage.CreateUser(e.t.Context(), tx)
+		name := rand.Text()
+		user, err := storage.CreateUser(e.t.Context(), tx, storage.NewUser{
+			Subject:     name,
+			Email:       name + "@example.test",
+			DisplayName: name[:12],
+		})
+		id = user.ID
 		return err
 	})
 	if err != nil {

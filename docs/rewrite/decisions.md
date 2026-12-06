@@ -208,6 +208,11 @@ Follow the rules that are expensive to retrofit from day one. Add extra componen
 - Protect against cross-site requests with a SameSite cookie plus an origin check.
 - In local development, proxy `/api` from the Vite dev server to Go so the cookie works.
 - When a deep link is opened while signed out, return the user to it after sign-in, and validate the return address.
+- A session ends 14 days after its last use and 90 days after it began. Store only a hash of its token.
+- Make the identity provider a setting (`OIDC_ISSUER_URL`), so that the server holds one sign-in flow and no code for development or tests. Development and tests point it at a fake provider (`internal/fakeidp`) that signs in whoever it is told to. Two guards keep that out of production: the server accepts a plain-http issuer only when its own public address is on the same machine, and the fake provider listens on the loopback address only.
+- Contact the provider on the first sign-in, not at start-up: the provider being down must not stop the server starting.
+
+**Status:** built as described, except the Vite proxy, which comes with the frontend. `docs/sign-in.md` describes it.
 
 **Why:** it is the recommended pattern for browser apps with their own backend, and it removes v2's two drifting sessions and the sign-out that did not end the backend session.
 
@@ -218,7 +223,7 @@ Control who may join and who is admin through configuration, never through value
 **`ALLOWED_EMAILS` — who may create an account (behaviour as v2)**
 
 - Empty or unset: sign-up is open to anyone with a verified Google account.
-- Set: only emails matching an entry may create an account. Entries are exact emails or wildcard patterns such as `*@example.com`.
+- Set: only emails matching an entry may create an account. Entries are exact emails or a whole domain, written `*@example.com`. No other pattern is accepted.
 - It is a **sign-up gate, checked only when an account is first created**. Do not re-check existing users on later sign-ins; removing an entry does not lock anyone out.
 - Read it directly from the environment. Keep no copy in a database table (v2 copied entries into a table that only ever grew).
 - Refuse to start if the value contains a malformed entry.

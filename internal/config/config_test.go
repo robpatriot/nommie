@@ -24,6 +24,7 @@ func set(t *testing.T, name, value string) {
 func TestLoadValid(t *testing.T) {
 	for _, addr := range []string{":8080", "localhost:8080", "0.0.0.0:80", "[::1]:9000"} {
 		t.Run(addr, func(t *testing.T) {
+			setSignIn(t)
 			set(t, config.DatabaseURLVar, validURL)
 			set(t, config.ListenAddrVar, addr)
 			cfg, err := config.Load()
@@ -69,6 +70,7 @@ func TestLoadRefusesEachSetting(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			setSignIn(t)
 			set(t, config.DatabaseURLVar, tc.url)
 			set(t, config.ListenAddrVar, tc.addr)
 			cfg, err := config.Load()
