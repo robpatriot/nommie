@@ -18,7 +18,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/robpatriot/nommie/internal/api"
-	"github.com/robpatriot/nommie/internal/auth"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
@@ -135,7 +134,7 @@ func (g *gameEnv) watchWith(client nommiev1connect.GameServiceClient, name, toke
 	}
 	req := connect.NewRequest(&nommiev1.WatchGameRequest{GameId: id, LastVersion: last})
 	if token != "" {
-		req.Header().Set("Cookie", auth.SessionCookie+"="+token)
+		req.Header().Set("Cookie", sessionCookie+"="+token)
 	}
 	go func() {
 		defer close(w.done)

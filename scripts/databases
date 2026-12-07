@@ -1,0 +1,318 @@
+#!/usr/bin/env bash
+# Single entry point for the development Postgres server and the databases
+# on it. Every checkout on the machine shares the one server, so knowledge of
+# how it is started, how databases are named and which may be dropped lives
+# here and nowhere else.
+set -u
+cd "$(dirname "$0")/.." || exit 2
+
+usage() {
+  cat <<'EOF'
+Usage: scripts/databases COMMAND
+
+  up                 start Postgres if it is not running. A running server
+                     is never recreated, whatever the compose files say.
+  recreate           recreate the server from this checkout's compose files,
+                     keeping its data. It ends every connection of every
+                     checkout: the one way a changed setting is applied.
+  create-dev         create this checkout's development database if it is
+                     missing.
+  reset-dev          drop this checkout's development database and create
+                     it empty.
+  prune [--older-than AGE] [--allow-recent] [--dry-run]
+                     drop test databases left behind by runs that could not
+                     tidy up: those older than AGE (a number and s, m, h or
+                     d; default 1d, or NOMMIE_TEST_DB_MAX_AGE) that nothing
+                     is connected to. An AGE under 1h is refused: nothing is
+                     connected to the template of a run that is under way,
+                     in this checkout or another. --allow-recent accepts
+                     one, for when no run is under way anywhere.
+  drop-slug SLUG [--dry-run]
+                     drop every database of the worktree with that slug: its
+                     test databases and its development database. Refused
+                     while a worktree holds the slug.
+
+For scripts/test:
+  cap                print the most test databases one slug may hold
+                     (NOMMIE_TEST_DB_CAP, default 150).
+  check-cap          fail if this checkout's slug already holds that many.
+  run-prefix         print the prefix of the database names of a new run.
+  slug-pattern       print the pattern that matches the test databases of
+                     this checkout's slug.
+  drop-run PREFIX    drop the databases of the run with that prefix.
+  sql                run the SQL on standard input as the server's superuser.
+
+Names:
+  nommie                               the main checkout's development database
+  nommie_dev_<slug>                    a worktree's development database
+  nommie_test_<slug>_<run>_<role>      a test database
+
+A slug is a letter, then up to 19 lower-case letters, digits and
+underscores; the main checkout's is main. A run is 8 lower-case letters and
+digits, chosen at random. A role is template, shared, or 12 lower-case
+letters and digits. No command drops a test database whose whole name is not
+of that form.
+
+Exit: 0 done, 1 failed, 2 usage error
+EOF
+}
+
+die() { echo "databases: $*" >&2; exit 1; }
+
+COMPOSE=(docker compose -f deploy/compose.yaml -f deploy/compose.dev.yaml)
+
+TEST_PREFIX=nommie_test_
+DEV_PREFIX=nommie_dev_
+MAIN_DEV_DATABASE=nommie
+MAIN_SLUG=main
+# The parts of a name, as regular expressions. None of them matches an
+# underscore inside a run or a role, so a name divides in one way only: the
+# databases of slug a can never be taken for those of slug a_b.
+SLUG_RE='[a-z][a-z0-9_]{0,19}'
+RUN_RE='[a-z0-9]{8}'
+ROLE_RE='(template|shared|[a-z0-9]{12})'
+
+# One run holds some 45 test databases at its peak.
+DEFAULT_CAP=150
+DEFAULT_MAX_AGE=1d
+# No run lasts this long, so a database this old belongs to none.
+MIN_AGE_SECONDS=3600
+
+# sql [PSQL_ARGS]: runs the SQL on standard input as the server's superuser
+# and prints bare rows.
+sql() {
+  "${COMPOSE[@]}" exec -T postgres psql -U nommie -d postgres -v ON_ERROR_STOP=1 -q -At "$@"
+}
+
+valid_slug() { [[ "$1" =~ ^${SLUG_RE}$ ]]; }
+
+# checkout_slug: the slug of this checkout.
+checkout_slug() {
+  local slug
+  # shellcheck disable=SC2016
+  slug=$(scripts/dev-env sh -c 'printf %s "${WORKTREE_SLUG:-}"') || exit 1
+  [ -n "$slug" ] || slug=$MAIN_SLUG
+  valid_slug "$slug" || die "the slug of this checkout is malformed: $slug"
+  printf '%s' "$slug"
+}
+
+# slug_pattern SLUG: the pattern that matches the whole name of each test
+# database of that slug. A slug holds no character that is special in a
+# pattern.
+slug_pattern() { printf '^%s%s_%s_%s$' "$TEST_PREFIX" "$1" "$RUN_RE" "$ROLE_RE"; }
+
+# dev_database: the name of this checkout's development database.
+dev_database() {
+  local slug
+  slug=$(checkout_slug) || exit 1
+  if [ "$slug" = "$MAIN_SLUG" ]; then
+    printf '%s' "$MAIN_DEV_DATABASE"
+  else
+    printf '%s%s' "$DEV_PREFIX" "$slug"
+  fi
+}
+
+# matching PATTERN: the databases whose whole name matches, one to a line.
+matching() {
+  sql -v pattern="$1" <<'SQL'
+SELECT datname FROM pg_database WHERE datname ~ :'pattern' ORDER BY datname;
+SQL
+}
+
+# drop_named PATTERN FORCE DRY_RUN: drops the databases named on standard
+# input, one to a line. Each name is checked against the pattern again here,
+# so nothing is dropped on the strength of the query alone. With FORCE the
+# connections to a database are ended; without, a database in use is kept.
+# Returns 1 if any of them is still there afterwards.
+drop_named() {
+  local pattern=$1 force=$2 dry_run=$3 name names=() statements='' left
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    [[ "$name" =~ $pattern ]] || die "refusing to drop $name: it does not match $pattern"
+    names+=("$name")
+  done
+  [ ${#names[@]} -gt 0 ] || return 0
+  if [ "$dry_run" -eq 1 ]; then
+    printf 'would drop  %s\n' "${names[@]}"
+    return 0
+  fi
+  for name in "${names[@]}"; do
+    # The pattern admits only letters, digits and underscores, so the name
+    # needs no escaping inside the quotes.
+    statements+="DROP DATABASE IF EXISTS \"$name\""
+    [ "$force" -eq 1 ] && statements+=" WITH (FORCE)"
+    statements+=$';\n'
+  done
+  # One failure must not keep the rest from being dropped; what is left is
+  # found below.
+  sql -v ON_ERROR_STOP=0 <<<"$statements" >/dev/null 2>&1
+  left=$(sql <<<"SELECT datname FROM pg_database WHERE datname IN ($(printf "'%s'," "${names[@]}" | sed 's/,$//')) ORDER BY datname;") ||
+    die "could not confirm what was dropped"
+  for name in "${names[@]}"; do
+    if grep -qxF "$name" <<<"$left"; then
+      echo "kept     $name: it is in use, or dropping it failed"
+    else
+      echo "dropped  $name"
+    fi
+  done
+  [ -z "$left" ]
+}
+
+cmd_up() {
+  local out
+  # --no-recreate: the server belongs to every checkout. A branch whose
+  # compose files differ must not replace it under the others.
+  out=$("${COMPOSE[@]}" up --detach --wait --no-recreate postgres 2>&1) || {
+    printf 'starting Postgres failed (is Docker running?):\n%s\n' "$out" >&2
+    exit 1
+  }
+}
+
+cmd_recreate() {
+  "${COMPOSE[@]}" up --detach --wait --force-recreate postgres || die "recreating Postgres failed"
+}
+
+cmd_create_dev() {
+  local name
+  name=$(dev_database) || exit 1
+  sql -v name="$name" <<'SQL' || die "creating $name failed"
+SELECT format('CREATE DATABASE %I', :'name')
+ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'name') \gexec
+SQL
+}
+
+cmd_reset_dev() {
+  local name
+  name=$(dev_database) || exit 1
+  sql -v name="$name" <<'SQL' || die "recreating $name failed"
+SELECT format('DROP DATABASE IF EXISTS %I WITH (FORCE)', :'name') \gexec
+SELECT format('CREATE DATABASE %I', :'name') \gexec
+SQL
+}
+
+# seconds_of AGE: an age such as 90s, 30m, 12h or 1d, in seconds.
+seconds_of() {
+  [[ "$1" =~ ^([0-9]{1,6})([smhd])$ ]] || die "an age is a number and s, m, h or d: $1"
+  local n=$((10#${BASH_REMATCH[1]}))
+  case "${BASH_REMATCH[2]}" in
+    s) echo "$n" ;;
+    m) echo $((n * 60)) ;;
+    h) echo $((n * 3600)) ;;
+    d) echo $((n * 86400)) ;;
+  esac
+}
+
+cmd_prune() {
+  local age=${NOMMIE_TEST_DB_MAX_AGE:-$DEFAULT_MAX_AGE} dry_run=0 allow_recent=0 seconds pattern names
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --older-than) [ $# -ge 2 ] || { usage >&2; exit 2; }; age=$2; shift ;;
+      --allow-recent) allow_recent=1 ;;
+      --dry-run) dry_run=1 ;;
+      *) usage >&2; exit 2 ;;
+    esac
+    shift
+  done
+  seconds=$(seconds_of "$age") || exit 1
+  # Nothing is connected to a run's template while its tests clone it, so
+  # only its age tells it from a leftover.
+  [ "$seconds" -ge "$MIN_AGE_SECONDS" ] || [ "$allow_recent" -eq 1 ] ||
+    die "an age under 1h could drop the databases of a run under way in any checkout: $age. If none is, add --allow-recent"
+  pattern="^${TEST_PREFIX}${SLUG_RE}_${RUN_RE}_${ROLE_RE}\$"
+  # Postgres keeps no record of when a database was made. Its version file
+  # is written once, then, and never again.
+  names=$(sql -v pattern="$pattern" -v seconds="$seconds" <<'SQL'
+SELECT d.datname FROM pg_database d
+ WHERE d.datname ~ :'pattern'
+   AND (pg_stat_file('base/' || d.oid || '/PG_VERSION', true)).modification
+       < now() - make_interval(secs => :seconds)
+   AND NOT EXISTS (SELECT FROM pg_stat_activity a WHERE a.datid = d.oid)
+ ORDER BY d.datname;
+SQL
+  ) || die "listing the test databases failed (is Postgres running? scripts/databases up)"
+  if [ -z "$names" ]; then
+    echo "no test database is older than $age and unused"
+    return 0
+  fi
+  drop_named "$pattern" 0 "$dry_run" <<<"$names"
+}
+
+cmd_drop_slug() {
+  local slug=$1 dry_run=$2 pattern names
+  valid_slug "$slug" || die "a slug is a letter, then up to 19 lower-case letters, digits and underscores: $slug"
+  [ "$slug" != "$MAIN_SLUG" ] || die "$MAIN_SLUG is the main checkout, not a worktree; its leftovers go with prune"
+  # A slug is dropped once its worktree is gone. One that a worktree still
+  # holds, or holds again because a name was reused, is that worktree's.
+  local path
+  while IFS= read -r path; do
+    grep -qsxF "WORKTREE_SLUG=$slug" "$path/.env.worktree" &&
+      die "the worktree at $path holds the slug $slug; its databases are in use"
+  done < <(git worktree list --porcelain | sed -n 's/^worktree //p')
+  pattern="^(${TEST_PREFIX}${slug}_${RUN_RE}_${ROLE_RE}|${DEV_PREFIX}${slug})\$"
+  names=$(matching "$pattern") || die "listing the databases of $slug failed (is Postgres running? scripts/databases up)"
+  if [ -z "$names" ]; then
+    echo "no databases belong to $slug"
+    return 0
+  fi
+  drop_named "$pattern" 1 "$dry_run" <<<"$names"
+}
+
+cmd_cap() {
+  local cap=${NOMMIE_TEST_DB_CAP:-$DEFAULT_CAP}
+  [[ "$cap" =~ ^[1-9][0-9]{0,5}$ ]] || die "NOMMIE_TEST_DB_CAP is not a number above 0: $cap"
+  printf '%s\n' "$cap"
+}
+
+cmd_check_cap() {
+  local cap slug names count
+  cap=$(cmd_cap) || exit 1
+  slug=$(checkout_slug) || exit 1
+  names=$(matching "$(slug_pattern "$slug")") || die "counting the test databases failed"
+  count=$(grep -c . <<<"$names")
+  [ "$count" -lt "$cap" ] ||
+    die "$slug holds $count test databases and the cap is $cap (NOMMIE_TEST_DB_CAP). Leftovers of interrupted runs are dropped by scripts/databases prune"
+}
+
+cmd_run_prefix() {
+  local slug run
+  slug=$(checkout_slug) || exit 1
+  run=$(LC_ALL=C tr -dc 'a-z0-9' </dev/urandom | head -c 8)
+  [[ "$run" =~ ^${RUN_RE}$ ]] || die "could not draw a random name"
+  printf '%s%s_%s_\n' "$TEST_PREFIX" "$slug" "$run"
+}
+
+cmd_drop_run() {
+  local prefix=$1 pattern names
+  [[ "$prefix" =~ ^${TEST_PREFIX}${SLUG_RE}_${RUN_RE}_$ ]] || die "not the prefix of a run: $prefix"
+  pattern="^${prefix}${ROLE_RE}\$"
+  names=$(matching "$pattern") || die "listing the databases of the run failed"
+  drop_named "$pattern" 1 0 <<<"$names" >/dev/null
+}
+
+case "${1:-}" in
+  up) [ $# -eq 1 ] || { usage >&2; exit 2; }; cmd_up ;;
+  recreate) [ $# -eq 1 ] || { usage >&2; exit 2; }; cmd_recreate ;;
+  create-dev) [ $# -eq 1 ] || { usage >&2; exit 2; }; cmd_create_dev ;;
+  reset-dev) [ $# -eq 1 ] || { usage >&2; exit 2; }; cmd_reset_dev ;;
+  prune) shift; cmd_prune "$@" ;;
+  drop-slug)
+    case "${3:-}" in
+      "") [ $# -eq 2 ] || { usage >&2; exit 2; }; cmd_drop_slug "$2" 0 ;;
+      --dry-run) [ $# -eq 3 ] || { usage >&2; exit 2; }; cmd_drop_slug "$2" 1 ;;
+      *) usage >&2; exit 2 ;;
+    esac
+    ;;
+  cap) [ $# -eq 1 ] || { usage >&2; exit 2; }; cmd_cap ;;
+  check-cap) [ $# -eq 1 ] || { usage >&2; exit 2; }; cmd_check_cap ;;
+  run-prefix) [ $# -eq 1 ] || { usage >&2; exit 2; }; cmd_run_prefix ;;
+  slug-pattern)
+    [ $# -eq 1 ] || { usage >&2; exit 2; }
+    slug=$(checkout_slug) || exit 1
+    slug_pattern "$slug"
+    echo
+    ;;
+  drop-run) [ $# -eq 2 ] || { usage >&2; exit 2; }; cmd_drop_run "$2" ;;
+  sql) [ $# -eq 1 ] || { usage >&2; exit 2; }; sql ;;
+  -h | --help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

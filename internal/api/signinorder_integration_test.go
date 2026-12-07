@@ -105,7 +105,7 @@ func TestARefusedSignInRequestCostsNoQuery(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		req.Header.Set("Cookie", auth.SessionCookie+"="+token)
+		req.Header.Set("Cookie", sessionCookie+"="+token)
 		client := *srv.Client()
 		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 		res, err := client.Do(req)

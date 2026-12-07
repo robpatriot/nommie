@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Runs a command with the settings of this checkout. It is the one place
+# that reads .env.worktree; docs/worktrees.md describes that file.
+#
+# In the main checkout, which has no such file, the command runs with the
+# environment as it is. In a worktree the settings already in the
+# environment (just loads them from .env, a copy of the main checkout's) are
+# moved to values no other checkout uses:
+#   - the port of LISTEN_ADDR, and of PUBLIC_URL and OIDC_ISSUER_URL when
+#     they name this machine, has the worktree's port offset added;
+#   - DATABASE_URL names the worktree's own development database.
+# WORKTREE_SLUG and WORKTREE_PORT_OFFSET are exported for the command.
+set -u
+
+die() { echo "dev-env: $*" >&2; exit 1; }
+
+if [ $# -eq 0 ]; then
+  echo "usage: scripts/dev-env COMMAND [ARGUMENTS]" >&2
+  exit 2
+fi
+
+root=$(cd "$(dirname "$0")/.." && pwd -P) || exit 2
+file=$root/.env.worktree
+
+if [ ! -f "$file" ]; then
+  # In a worktree .git is a file. One that was never set up must not pass
+  # for the main checkout and use its database and ports.
+  [ -d "$root/.git" ] || die "$file is missing; run scripts/worktree setup"
+  unset WORKTREE_SLUG WORKTREE_PORT_OFFSET
+  exec "$@"
+fi
+
+# The settings were moved already by a call further out. Moving them again
+# would add the offset twice.
+[ "${WORKTREE_ENV_ROOT:-}" = "$root" ] && exec "$@"
+
+slug=$(sed -n 's/^WORKTREE_SLUG=//p' "$file" | head -n 1)
+offset=$(sed -n 's/^WORKTREE_PORT_OFFSET=//p' "$file" | head -n 1)
+[[ "$slug" =~ ^[a-z][a-z0-9_]{0,19}$ ]] || die "WORKTREE_SLUG in $file is malformed"
+[[ "$offset" =~ ^[1-9][0-9]*00$ ]] || die "WORKTREE_PORT_OFFSET in $file is not a multiple of 100 above 0"
+
+# moved_port PORT: the port with the offset added.
+moved_port() {
+  local port=$((10#$1 + offset))
+  [ "$port" -le 65535 ] || die "port $1 plus the offset $offset is above 65535"
+  printf '%s' "$port"
+}
+
+if [ -n "${LISTEN_ADDR:-}" ]; then
+  [[ "$LISTEN_ADDR" =~ ^(.*):([0-9]+)$ ]] || die "LISTEN_ADDR has no port to move"
+  host=${BASH_REMATCH[1]}
+  port=$(moved_port "${BASH_REMATCH[2]}") || exit 1
+  export LISTEN_ADDR="$host:$port"
+fi
+
+# A URL elsewhere, such as a real identity provider's, is left as it is.
+this_machine='^(http://(localhost|127\.[0-9]+\.[0-9]+\.[0-9]+|\[::1\])):([0-9]+)(/.*)?$'
+for name in PUBLIC_URL OIDC_ISSUER_URL; do
+  value=${!name:-}
+  if [[ "$value" =~ $this_machine ]]; then
+    origin=${BASH_REMATCH[1]}
+    rest=${BASH_REMATCH[4]}
+    port=$(moved_port "${BASH_REMATCH[3]}") || exit 1
+    export "$name=$origin:$port$rest"
+  fi
+done
+
+if [ -n "${DATABASE_URL:-}" ]; then
+  [[ "$DATABASE_URL" =~ ^(postgres(ql)?://[^/?]+/)[^?]*(\?.*)?$ ]] ||
+    die "DATABASE_URL is not a URL that names a database"
+  export DATABASE_URL="${BASH_REMATCH[1]}nommie_dev_$slug${BASH_REMATCH[3]}"
+fi
+
+export WORKTREE_SLUG=$slug WORKTREE_PORT_OFFSET=$offset WORKTREE_ENV_ROOT=$root
+exec "$@"

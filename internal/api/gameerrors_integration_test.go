@@ -19,7 +19,6 @@ import (
 	"google.golang.org/protobuf/types/dynamicpb"
 
 	"github.com/robpatriot/nommie/internal/api"
-	"github.com/robpatriot/nommie/internal/auth"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 )
 
@@ -444,7 +443,7 @@ func TestLeavingTellsWhoseLeaveEndsTheGame(t *testing.T) {
 func (g *gameEnv) postJSON(t *testing.T, p *gamer, method string, body []byte) (string, *nommiev1.ErrorDetail) {
 	t.Helper()
 	res, out := post(t, g.base+"/nommie.v1.GameService/"+method, "application/json", body,
-		http.Header{"Cookie": {auth.SessionCookie + "=" + p.token}})
+		http.Header{"Cookie": {sessionCookie + "=" + p.token}})
 	var answer struct {
 		Code    string `json:"code"`
 		Message string `json:"message"`

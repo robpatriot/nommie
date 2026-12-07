@@ -551,13 +551,66 @@ Built on 2026-12-07. `docs/worktrees.md` describes the workflow and
 `CLAUDE.md` holds the rules; `scripts/worktree` creates, sets up, lists and
 removes worktrees.
 
-- **Next:** nothing reads `.env.worktree` yet. Making the code use the slug
-  and the port offset (test database names, the ports the server and the
-  fake identity provider bind, anything written outside the worktree) is a
-  separate task and should be the first stream. Until it lands, only one
-  checkout at a time can run the server or reset the development database.
-  Removing a worktree will then also need to drop that slug's databases;
-  `cmd_clean` in `scripts/worktree` is where that goes.
+- **Checkouts no longer interfere** (built on 2026-12-07 by the first
+  stream; `docs/worktrees.md` describes it). `scripts/dev-env` reads
+  `.env.worktree` and moves the ports and the development database;
+  `scripts/databases` starts the shared Postgres and names, counts and drops
+  databases; `scripts/test` gives each run its own databases and no longer
+  takes a lock; `scripts/worktree clean` drops a removed worktree's
+  databases.
+  - **Hazard until every checkout carries this change:** a checkout cut
+    before it still runs a plain `docker compose up`, which recreates the
+    shared Postgres from that checkout's compose files, back to 100
+    connections, ending every connection. Its `scripts/test` also drops
+    every database named `nommie_test_*` when it starts, other checkouts'
+    live ones included. Merge `origin/main` into any such stream before it
+    starts Postgres or runs integration tests. If the server has gone back,
+    run `just db-recreate` from the main checkout.
+  - **Learned the hard way:** two overlapping integration runs restarted
+    Postgres twice. A health probe overran its limit, Docker ended the
+    probe's shell, and the orphaned `pg_isready` was adopted by Postgres,
+    which was process 1. When the orphan exited with a failure, Postgres
+    took it for a crashed child and restarted every connection.
+    `deploy/compose.yaml` now runs an init as process 1 and starts the probe
+    with `exec`. The probe's timings are unchanged on purpose, so that a
+    late probe stays visible.
+  - **Learned the hard way:** the late probes, and one test that passed its
+    10-second deadline, came from the drive and not from load. Every one to
+    three integration runs, each request to confirm a write took 30 to 300
+    ms for 6 to 12 seconds, where it normally takes half a millisecond. A
+    plain file on the Windows side stalled in the same second, so the cause
+    is the physical drive or its driver, below WSL and Docker. Discard was
+    ruled out. The development server now runs with `fsync` and
+    `synchronous_commit` off; six runs then took 33 to 36 seconds with no
+    stall. A slow run on another machine is worth checking the same way: a
+    small write and `fdatasync` every 100 ms beside the run.
+  - Limiting how many packages a run tests at once was considered and not
+    done: two overlapping runs peaked at a load of 12 on 16 cores.
+  - The WSL clock on the development machine is stepped back about 1.9
+    seconds every 30 seconds to follow Windows. No test is known to fail
+    from it.
+  - A run that starts while Postgres recovers from a restart fails at once,
+    and a run in flight when it restarts leaves its databases for `prune`.
+    Both are accepted.
+  - The server was recreated with 500 connections, the init and the durability settings on
+    2026-12-07 from the stream's worktree. `just db-down` removes the container; the next
+    `just db-up` makes it from the files of the checkout that runs it.
+  - Two databases in the old form, `nommie_test_template` and
+    `nommie_test_shared`, may remain on the server. `prune` rightly refuses
+    them. Drop them by hand once, by exact name.
+  - **Measured on a 16-core machine:** one integration run takes about 40
+    seconds, as before, and peaks at about 60 connections and 45 databases.
+    Both grow with the number of cores, since tests run in parallel.
+  - **Not yet proven:** `clean` dropping the databases of a really removed
+    worktree. `scripts/databases drop-slug` was exercised on a made-up
+    slug beside near-miss names; the call from `clean` has only been read.
+  - **Residual risks:** a run killed outright (`kill -9`, a closed
+    terminal that takes the shell with it) leaves databases until
+    `just db-prune`; a machine under the load of many runs could push a
+    test past one of its real-time bounds (the three-second session
+    look-up, the ten-second start-up check), though two runs at once did
+    not; `scripts/dev-env` trusts the slug and offset in `.env.worktree`
+    to be unique, which only `scripts/worktree setup` ensures.
 - **The ruleset on `main` now requires a branch to be up to date** (D-46).
   When another stream merges first, a pull request waits until `origin/main`
   is merged into its branch.
@@ -584,9 +637,12 @@ removes worktrees.
   folder a session started in even after it enters a worktree, and the
   format hook and the test engineer's edit guard depend on it: so a stream's
   session is started in its worktree, never switched into it.
-- **Not verified:** that auto memory is shared with a worktree outside the
-  repository's folder. The documentation says worktrees of one repository
-  share it and does not cover this layout. Check in the first stream.
+- **Auto memory is shared** with a worktree beside the repository's folder:
+  the first stream's session loaded the main checkout's memory index. A
+  session started in a worktree also loaded that worktree's `CLAUDE.md` and
+  rules.
+- The main checkout had no local agent settings when the first worktree was
+  made, so setup's copy of them is still unexercised.
 - A worktree cut from a commit older than the one that ignores
   `.env.worktree` shows that file as untracked, and `clean` refuses it.
 

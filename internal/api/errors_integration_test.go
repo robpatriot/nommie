@@ -243,7 +243,7 @@ func TestACancelledCallIsAnsweredCanceledWithoutDetail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Set("Cookie", auth.SessionCookie+"="+token)
+	req.Header.Set("Cookie", sessionCookie+"="+token)
 	h.ServeHTTP(discardWriter{}, req)
 	ctx, cancel := context.WithCancel(<-captured)
 	cancel()

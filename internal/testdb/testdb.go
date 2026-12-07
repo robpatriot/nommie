@@ -15,6 +15,8 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -26,6 +28,18 @@ const (
 	// database that New clones. scripts/test sets both.
 	urlVar      = "TEST_DATABASE_URL"
 	templateVar = "TEST_DATABASE_TEMPLATE"
+	// capPatternVar holds the pattern that matches every test database of
+	// this checkout, and capVar how many of them it may hold. scripts/test
+	// sets both.
+	capPatternVar = "TEST_DATABASE_CAP_PATTERN"
+	capVar        = "TEST_DATABASE_CAP"
+
+	// templateRole ends the template's name. A clone has the same name with
+	// cloneRoleLen random characters in its place: the form scripts/databases
+	// knows a test database by, and short enough that a name stays within
+	// the 63 bytes Postgres keeps.
+	templateRole = "template"
+	cloneRoleLen = 12
 )
 
 // Tx returns a transaction on the shared test database. It is rolled back
@@ -59,12 +73,17 @@ func New(t *testing.T) *pgxpool.Pool {
 	if err != nil {
 		t.Fatalf("testdb: reading %s: %v", urlVar, err)
 	}
-	// Named after the template, so that scripts/test finds and drops any
-	// database an interrupted run leaves behind.
-	name := pgx.Identifier{template + "_" + rand.Text()}.Sanitize()
+	run, ok := strings.CutSuffix(template, templateRole)
+	if !ok {
+		t.Fatalf("testdb: %s does not end in %q", templateVar, templateRole)
+	}
+	// Named after the run, so that scripts/test finds and drops any database
+	// the run leaves behind.
+	name := pgx.Identifier{run + strings.ToLower(rand.Text())[:cloneRoleLen]}.Sanitize()
 	u.Path = "/" + name[1:len(name)-1]
 
 	admin := connect(t, shared)
+	requireRoom(t, admin)
 	create := fmt.Sprintf("CREATE DATABASE %s TEMPLATE %s", name, pgx.Identifier{template}.Sanitize())
 	if _, err := admin.Exec(t.Context(), create); err != nil {
 		t.Fatalf("testdb: cloning the template: %v", err)
@@ -84,6 +103,26 @@ func New(t *testing.T) *pgxpool.Pool {
 	}
 	t.Cleanup(pool.Close)
 	return pool
+}
+
+// requireRoom fails the test if this checkout already holds as many test
+// databases as it may. A run that leaks them, or too many runs at once, then
+// stops with a reason, before the server's disk or memory is the limit.
+func requireRoom(t *testing.T, admin *pgx.Conn) {
+	t.Helper()
+	limit, err := strconv.Atoi(setting(t, capVar))
+	if err != nil || limit < 1 {
+		t.Fatalf("testdb: %s is not a number above 0", capVar)
+	}
+	var held int
+	const count = "SELECT count(*) FROM pg_database WHERE datname ~ $1"
+	if err := admin.QueryRow(t.Context(), count, setting(t, capPatternVar)).Scan(&held); err != nil {
+		t.Fatalf("testdb: counting the test databases: %v", err)
+	}
+	if held >= limit {
+		t.Fatalf("testdb: this checkout holds %d test databases and the cap is %d (NOMMIE_TEST_DB_CAP); "+
+			"scripts/databases prune drops those left behind", held, limit)
+	}
 }
 
 // connect opens one connection that is closed when the test ends.

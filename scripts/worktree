@@ -108,7 +108,8 @@ write_env_file() {
     return 0
   fi
 
-  local path slugs=" " offsets=" "
+  # The main checkout has no file; its databases go by the slug main.
+  local path slugs=" main " offsets=" "
   while IFS= read -r path; do
     [ "$path" = "$here" ] && continue
     slugs+="$(env_value "$path/$ENV_FILE" WORKTREE_SLUG) "
@@ -545,10 +546,15 @@ cmd_clean() {
     fi
   done < <(worktree_paths)
 
+  local slug
   for path in "${removable[@]}"; do
     branch=${branch_of[$path]}
+    # Read now: the file goes with the worktree.
+    slug=$(env_value "$path/$ENV_FILE" WORKTREE_SLUG)
     if [ "$dry_run" -eq 1 ]; then
       echo "would remove  $path and branch $branch"
+      [ -z "$slug" ] || scripts/databases drop-slug "$slug" --dry-run ||
+        echo "              the databases of $slug could not be listed"
       continue
     fi
     # Not forced: git refuses if anything changed since the checks.
@@ -559,6 +565,12 @@ cmd_clean() {
     fi
     echo "removed  $path"
     delete_branch "$branch" "${tip_of[$path]}" "${remote_of[$path]}" || failed=1
+    # The worktree's databases go last, and only once it is gone: they are
+    # never dropped for a worktree that was kept.
+    if [ -n "$slug" ] && ! scripts/databases drop-slug "$slug"; then
+      echo "kept     the databases of $slug; to try again: scripts/databases drop-slug $slug"
+      failed=1
+    fi
   done
 
   [ ${#removable[@]} -gt 0 ] || [ $kept -gt 0 ] || echo "no worktrees to examine"

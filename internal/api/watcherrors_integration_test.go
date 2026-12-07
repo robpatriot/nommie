@@ -17,7 +17,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robpatriot/nommie/internal/api"
-	"github.com/robpatriot/nommie/internal/auth"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	"github.com/robpatriot/nommie/internal/gamestream"
@@ -136,7 +135,7 @@ func TestTheTransportsRefusalOfAStreamsRequestIsSentUnchanged(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, out := post(t, g.base+nommiev1connect.GameServiceWatchGameProcedure, "application/connect+json",
-				envelope(tt.message), http.Header{"Cookie": {auth.SessionCookie + "=" + hana.token}})
+				envelope(tt.message), http.Header{"Cookie": {sessionCookie + "=" + hana.token}})
 			if !bytes.Contains(out, []byte(`"`+tt.code+`"`)) {
 				t.Errorf("answered %q, want the code %s", out, tt.code)
 			}

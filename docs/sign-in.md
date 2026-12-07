@@ -78,6 +78,11 @@ No session is created and no account is created or changed in any of them.
   other site can plant one. The cookie of a sign-in attempt,
   `nommie_sign_in`, is prefixed in the same way. The database holds only
   the token's SHA-256, so a copy of the `sessions` table signs nobody in.
+- On a plain-http site, which is only ever this machine, both names end
+  with the site's port instead: `nommie_session_8080`. A browser keeps one
+  set of cookies for a host whatever the port, so two servers on
+  `localhost` would otherwise replace each other's sessions. An https
+  site's names never carry a port.
 - The cookie is `HttpOnly` and `SameSite=Lax`, and `Secure` when `PUBLIC_URL`
   is https. Its path is `/` and it lasts 90 days.
 - A session ends 14 days after it was last used, and 90 days after it began

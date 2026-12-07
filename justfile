@@ -1,7 +1,9 @@
 # Development settings come from .env; .env.example lists them.
 set dotenv-load
 
-compose := "docker compose -f deploy/compose.yaml -f deploy/compose.dev.yaml"
+# In a worktree the settings are moved to that worktree's own ports and
+# database before a command sees them: scripts/dev-env does it.
+dev := "scripts/dev-env"
 
 # List the commands.
 default:
@@ -28,33 +30,47 @@ generate:
 worktree *args:
     @scripts/worktree {{args}}
 
-# Start Postgres and wait until it accepts connections.
+# Start Postgres, if it is not running, and wait until it accepts
+# connections. Every checkout shares the one server.
 db-up:
-    {{compose}} up --detach --wait postgres
+    @scripts/databases up
 
-# Stop Postgres. Its data is kept.
+# Stop Postgres, for every checkout. Its data is kept.
 db-down:
-    {{compose}} down
+    docker compose -f deploy/compose.yaml -f deploy/compose.dev.yaml down
 
-# Apply the schema to the development database.
+# Recreate Postgres from this checkout's compose files, ending every
+# checkout's connections. Its data is kept. The one way a changed setting of
+# the server is applied.
+db-recreate:
+    scripts/databases recreate
+
+# Drop test databases that interrupted runs left behind. Arguments pass
+# through to scripts/databases prune.
+db-prune *args:
+    @scripts/databases prune {{args}}
+
+# Apply the schema to this checkout's development database.
 migrate: db-up
-    scripts/pretty-logs go run ./cmd/migrate
+    scripts/databases create-dev
+    {{dev}} scripts/pretty-logs go run ./cmd/migrate
 
-# Recreate the development database from the schema, losing its data. Needed
-# after every change to the schema file.
+# Recreate this checkout's development database from the schema, losing its
+# data. Needed after every change to the schema file.
 db-reset: db-up
-    {{compose}} exec -T postgres psql -U nommie -d postgres -q -c 'DROP DATABASE IF EXISTS nommie WITH (FORCE)' -c 'CREATE DATABASE nommie'
-    scripts/pretty-logs go run ./cmd/migrate
+    scripts/databases reset-dev
+    {{dev}} scripts/pretty-logs go run ./cmd/migrate
 
 # Run the server. Its JSON log lines are shown in a readable form.
 run:
-    scripts/pretty-logs go run ./cmd/server
+    {{dev}} scripts/pretty-logs go run ./cmd/server
 
 # Run the front-end dev server.
 run-web:
-    pnpm --dir web dev
+    {{dev}} pnpm --dir web dev
 
-# Run the fake identity provider that development signs in with. It listens
-# on this machine only.
+# Run the fake identity provider that development signs in with, at the
+# address the server expects it when that is on this machine. It listens on
+# this machine only.
 fakeidp *args:
-    go run ./cmd/fakeidp {{args}}
+    {{dev}} sh -c 'case "${OIDC_ISSUER_URL:-}" in http://*) set -- -addr "${OIDC_ISSUER_URL#http://}" -redirect-url "${PUBLIC_URL:-http://localhost:8080}/api/auth/callback" "$@" ;; esac; exec go run ./cmd/fakeidp "$@"' fakeidp {{args}}

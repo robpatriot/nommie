@@ -64,12 +64,79 @@ and agent configuration is tracked, and the repository has no git hooks.
   inside a database name.
 - `WORKTREE_PORT_OFFSET`: a multiple of 100 that no other worktree holds.
 
-The main checkout has no such file: it is the plain checkout, with offset 0.
+The main checkout has no such file: it is the plain checkout, with offset 0
+and, for its test databases, the slug `main`, which no worktree is given.
 
-Nothing reads these values yet. Until something does, every checkout shares
-the development database and the ports in `.env`, so only one can run the
-server or `just db-reset` at a time. Integration tests are safe to run in
-several worktrees at once: `scripts/test` makes them take turns.
+`scripts/dev-env` is the one place that turns the file into settings. It
+runs a command with the settings of `.env` moved to the worktree's own values, and the
+`just` recipes that run something go through it. `.env` itself stays a copy
+of the main checkout's. A command run without `just` sees neither file:
+prefix it with `scripts/dev-env` after loading `.env`.
+
+## What a checkout has to itself
+
+Every checkout can run the server, the fake identity provider, the
+front-end dev server and the tests at the same time as the others.
+
+| | Main checkout | Worktree |
+|---|---|---|
+| Server (`LISTEN_ADDR`, `PUBLIC_URL`) | port 8080 | 8080 plus the offset |
+| Fake identity provider (`OIDC_ISSUER_URL`) | port 8081 | 8081 plus the offset |
+| Front-end dev server | port 5173, or the next free one | 5173 plus the offset; it fails if that is taken |
+| Development database | `nommie` | `nommie_dev_<slug>` |
+| Test databases | `nommie_test_main_<run>_<role>` | `nommie_test_<slug>_<run>_<role>` |
+
+- The ports are whatever `.env` holds, plus the offset. A URL that is not on
+  this machine, such as a real identity provider's, is left alone.
+- `just migrate` and `just db-reset` act on the checkout's own development
+  database, and create it if it is missing.
+- A browser keeps one set of cookies for `localhost` whatever the port, so
+  on a plain-http site the cookies' names end with the port
+  (`docs/sign-in.md`). Signing in to one checkout's server leaves another's
+  session alone.
+- Nothing is written outside the checkout except to the caches named under
+  "What setup does", which are safe to share.
+
+## What the checkouts share
+
+- **The Postgres server:** one container for the machine.
+  - `just db-up` and `scripts/test` start it only if it is not running and
+    never recreate it, so a branch that changes the compose files cannot
+    replace it under the other checkouts.
+  - A changed setting is applied on purpose, with `just db-recreate`, from
+    the checkout whose compose files are wanted. It keeps the data and ends
+    every checkout's connections, so run it when no other checkout is
+    testing or serving.
+  - `just db-down` stops it for every checkout.
+- **Its connections:** one integration run holds about sixty at its peak,
+  and the development server allows 500.
+- **Its durability:** the development server does not wait for the disk to
+  confirm a write, because a drive that pauses under an integration run's
+  requests to do so stalls every checkout's connections. After a crash of
+  the machine or a power cut its data may be corrupt: remove the volume
+  `nommie_postgres-data` and run `just db-reset` in each checkout.
+- **The linter's lock:** `golangci-lint` runs one instance on the machine at
+  a time. `scripts/lint` waits for it.
+
+## Databases
+
+`scripts/databases` defines the forms of the names (`--help` gives them)
+and is the only command that drops databases. `internal/testdb` makes and
+drops each test's own copy, in the same form.
+
+- A test run creates its databases under a random run name and drops them
+  as it exits, so runs in one checkout or in several never meet
+  (`docs/testing.md`).
+- A run that is killed outright leaves its databases behind.
+  `just db-prune` drops test databases older than a day that nothing is
+  connected to; `--older-than 2h` sets another age. An age under an hour is
+  refused, because nothing is connected to the template of a run under way
+  and age alone tells it from a leftover; `--allow-recent` overrides that
+  when no checkout is running tests.
+- A slug may hold 150 test databases (`NOMMIE_TEST_DB_CAP`); one run holds
+  about 45 at its peak. A run that would go over fails and names the cap.
+- No command drops a database whose whole name is not of a form it made:
+  underscores are matched as themselves, and each name is checked twice.
 
 ## Seeing where streams stand
 
@@ -112,7 +179,8 @@ too if it is still there at the same commit. If the branch fails the checks,
 `clean` reports why and stops without examining any worktree.
 
 `clean` then updates `main` and examines every worktree. A worktree is
-removed, with its branch, only if:
+removed, with its branch and then the databases of its slug (its test
+databases and its development database), only if:
 
 - a pull request for its branch is merged into `main`, its merge commit is
   on `origin/main`, and the branch's tip is the commit that was that pull
@@ -122,6 +190,11 @@ removed, with its branch, only if:
   `.env.worktree`, the installed dependencies, the front end's build
   output, and a `.env` or local agent settings that still match their
   source.
+
+The databases are dropped last, once the worktree is gone, and never for a
+worktree that was kept: the drop is refused while any worktree holds the
+slug. If Postgres is not running they stay, and `clean`
+prints the command that drops them later.
 
 Anything else is left alone and reported with the reason. So is a worktree
 that is locked, has no branch checked out, or holds the folder the command

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -32,12 +33,12 @@ const (
 	// sign-in did not succeed. Its values are the SignInError constants.
 	ErrorParam = "sign_in_error"
 
-	// SessionCookie holds the session's token. On an https site its name
-	// carries HostPrefix.
+	// SessionCookie holds the session's token. cookieNameAt gives the name
+	// it goes by on a site.
 	SessionCookie = "nommie_session"
 	// attemptCookie holds a sign-in in progress, between leaving for the
-	// identity provider and coming back. On an https site its name carries
-	// HostPrefix.
+	// identity provider and coming back. cookieNameAt gives the name it goes
+	// by on a site.
 	attemptCookie   = "nommie_sign_in"
 	attemptLifetime = 10 * time.Minute
 	// HostPrefix makes a browser accept a cookie only from this exact host
@@ -116,12 +117,32 @@ func UserFrom(ctx context.Context) (storage.User, error) {
 	return r.user, r.err
 }
 
-// cookieName returns the name a cookie goes by on this site.
-func (s *Service) cookieName(name string) string {
-	if s.secure {
+// SessionCookieName returns the name the session cookie goes by on the site
+// at publicURL.
+func SessionCookieName(publicURL string) string {
+	return cookieNameAt(publicURL, SessionCookie)
+}
+
+// cookieNameAt returns the name a cookie goes by on the site at publicURL.
+// On an https site it carries HostPrefix and nothing else.
+//
+// On a plain-http site, which is only ever this machine, it ends with the
+// site's port. A browser keeps one set of cookies for a host whatever the
+// port, so two sites on localhost would otherwise replace each other's
+// cookies and sign each other's people out.
+func cookieNameAt(publicURL, name string) string {
+	if strings.HasPrefix(publicURL, "https://") {
 		return HostPrefix + name
 	}
+	if u, err := url.Parse(publicURL); err == nil && u.Port() != "" {
+		return name + "_" + u.Port()
+	}
 	return name
+}
+
+// cookieName returns the name a cookie goes by on this site.
+func (s *Service) cookieName(name string) string {
+	return cookieNameAt(s.cfg.PublicURL, name)
 }
 
 func (s *Service) sessionToken(r *http.Request) string {

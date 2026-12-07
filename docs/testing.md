@@ -27,8 +27,15 @@ A scope with no runner yet exits 3; `scripts/test --help` gives the exit codes.
 ## Integration tests
 - Run them with `scripts/test backend --integration`. It needs Docker: it
   starts the Postgres of `deploy/compose.yaml` if it is not running.
-- Every run rebuilds the test databases and applies the schema once, with the
-  migration runner production uses. No test creates the schema.
+- Every run builds test databases of its own and applies the schema once,
+  with the migration runner production uses. No test creates the schema.
+- Every checkout on the machine shares the one Postgres, and runs overlap.
+  A run's databases are named `nommie_test_<slug>_<run>_<role>`: the
+  checkout's slug (`docs/worktrees.md`), eight random characters for the
+  run, and `template`, `shared` or twelve random characters for one test's
+  copy. The run drops them as it exits, whether it passed, failed or was
+  interrupted. `docs/worktrees.md` covers what a killed run leaves behind
+  and the cap on how many a checkout may hold.
 - A test gets its database from `internal/testdb`, by one question: does the
   code under test commit?
   - No: `testdb.Tx`, a transaction on a shared database, rolled back when the
@@ -40,8 +47,10 @@ A scope with no runner yet exits 3; `scripts/test --help` gives the exit codes.
   wrote: `testdb.Tx` hides a test's writes and `testdb.New` keeps them apart.
 - No result is replayed from Go's test cache: a saved pass says nothing about
   the database as it is now.
-- Every checkout on the machine shares the one Postgres, so a run holds a
-  lock while it works and a second run waits for it.
+- A test never looks at the server as a whole. A query of the server's own
+  tables, such as its locks or its sessions, is narrowed to the test's
+  database or to a session the test opened: other runs are on the same
+  server.
 - The run covers the packages that hold integration tests, and their unit
   tests run again with them.
 
