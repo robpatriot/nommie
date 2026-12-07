@@ -23,6 +23,11 @@ vuln:
 generate:
     @scripts/generate
 
+# Manage the worktrees of parallel streams. Arguments pass through to
+# scripts/worktree.
+worktree *args:
+    @scripts/worktree {{args}}
+
 # Start Postgres and wait until it accepts connections.
 db-up:
     {{compose}} up --detach --wait postgres

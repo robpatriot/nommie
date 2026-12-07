@@ -10,14 +10,27 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   updates arrive on server streams.
 
 ## How we work
+- A task is done in one of two places, chosen when it starts;
+  `docs/worktrees.md` describes both.
+  - As a parallel stream: its own branch and its own worktree beside the
+    main checkout, made from the main checkout with `scripts/worktree new`,
+    with one lead session started in that worktree.
+  - In the main checkout, on a branch from `origin/main` (`git fetch`
+    first). Only one task at a time is done this way: start none while the
+    main checkout is off `main` or holds uncommitted work.
+- A session is in a worktree if its folder is under the `-worktrees`
+  folder beside the main checkout and holds `.env.worktree`; otherwise it
+  is in the main checkout. `git worktree list` names the main checkout
+  first.
+- Stay inside the checkout the session started in. Never edit a file or run
+  a command in another worktree, and never check out `main` in a worktree.
+  Subagents work in their lead's checkout.
 - Before the first step of a unit, list the open pull requests
-  (`gh pr list --state open`) and report any left by the previous unit.
-  Planning may start while one is open. Create no branch and edit no file
-  until it has merged; then `git fetch` and branch from `origin/main`. If it
-  took a fix that changed behaviour, check the plan against that fix first.
+  (`gh pr list --state open`) and report them. Another task's open pull
+  request blocks nothing; if it changes the area in hand, say so in the plan.
 - Plan before coding. Propose the approach and wait for approval.
 - Ask when a decision is unclear. Do not assume.
-- One task, one branch.
+- One task, one branch, one checkout.
 - Finish a set of edits before running tests.
 - Run tests only through `scripts/test` (`scripts/test --help` lists scopes).
 - At the end of a unit of work that changes code files, request the
@@ -32,7 +45,8 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   unit: what was built, what comes next, the open points to raise, and
   anything learned the hard way. `docs/setup/handover-to-claude-code.md` is
   the entry point. Do not plan the next unit: proposing its plan is the next
-  session's task.
+  session's task. A task edits only the parts of the handover that are
+  about its own work.
 - Then stop, with every change uncommitted in the working tree, and
   summarise it. The diff is reviewed in the editor. Do not commit, push or
   open a pull request before approval.
@@ -41,10 +55,20 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   (`gh pr merge --auto --squash`), without asking again. Watch the checks in
   the background and report the result. Do not wait for the run on `main`
   that follows the merge.
-- Once the pull request has merged, switch to `main`, fast-forward it
-  (`git pull --ff-only origin main`) and delete the task's local branch
-  (`git branch -D`). A merge set with `--auto` happens on GitHub and leaves
-  the local branch behind; the squash makes the safe delete refuse it.
+- A pull request merges only when its branch is up to date with `main`.
+  When one falls behind or conflicts (`gh pr view --json mergeStateStatus`
+  shows `BEHIND` or `DIRTY`), `git fetch` and merge `origin/main` into the
+  branch in its checkout. Never rebase, and never use
+  `gh pr update-branch`: nothing is force-pushed, and the local branch must
+  stay the pull request's head. A merge without conflicts is pushed and
+  reported. With conflicts, cancel the automatic merge
+  (`gh pr merge --disable-auto`), resolve them, run the checks and stop for
+  review with the merge uncommitted. Never resolve a conflict in generated
+  code by hand: run `scripts/generate`.
+- Once the pull request has merged, a stream is finished: its session
+  reports that and stops. It never removes its own worktree or branch. A
+  session whose task was done in the main checkout tidies up itself, with
+  `scripts/worktree clean` and nothing else.
 - If a check fails after approval, a fix that changes no behaviour
   (formatting, a lint complaint, a re-run) is made, pushed and reported; the
   pull request then merges itself. For any other fix, cancel the merge
@@ -54,7 +78,46 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   `Co-Authored-By` trailer and no "Generated with" line.
 - Everything written to the repo is impersonal: no personal names, and nothing
   phrased as one person's wishes.
-- Planning, design and implementation stay in the main session.
+- Planning, design and implementation stay in the task's lead session.
+  They are not handed to subagents.
+
+## Cleaning up after merges
+Pull requests merge by squash, so git cannot tell that a branch was merged.
+The pull request on GitHub is the evidence, and `scripts/worktree clean`
+checks it. Only the session in the main checkout cleans up, and only with
+that command: after its own task has merged, or when asked. No branch is
+deleted by hand.
+
+- If the main checkout is on a task's branch, that branch must pass the
+  checks below, less the one on ignored files. The checkout then returns to
+  `main`, `main` is updated and the branch is deleted. If it fails them,
+  the command stops there.
+- It updates `main` from the remote, then examines every worktree, not only
+  the one asked about. Run it with `--dry-run` first to see what it would do.
+- A worktree is removed only if all of these hold:
+  - GitHub reports a pull request for its branch as merged into `main`,
+    and its merge commit is on `origin/main`;
+  - the local branch tip is the commit that was the head of that pull
+    request when it merged. The commit is matched, not the branch name,
+    because names are used again; it also shows that the branch holds no
+    commit the pull request did not;
+  - there are no uncommitted changes, no untracked files, and no ignored
+    files other than those setup or a build recreates.
+- Only then is the worktree deleted, then its local branch, then the branch
+  on GitHub if GitHub has not already deleted it. Deleting the local branch
+  needs force (`git branch -D`), because git does not see the squash. That
+  is the one permitted use of force, and only after the checks pass. Never
+  force anything else, and never use force to get past a failed check.
+- A worktree or branch that fails a check is left alone and reported with
+  the reason:
+  an open pull request, one closed without merging, none at all, a branch
+  tip that differs from the merged commit, files that would be lost, a
+  locked worktree, or one with no branch checked out.
+- If the command exits 3, GitHub or the remote could not be consulted or an
+  answer was ambiguous. Stop and ask. Do not fall back to a weaker check, and
+  do not remove a worktree by hand.
+- Cleanup runs from the main checkout, never from inside a worktree being
+  removed.
 
 ## How to communicate
 - Explain in plain language and keep it light. Lead with the outcome, then

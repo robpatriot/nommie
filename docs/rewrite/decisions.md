@@ -1100,7 +1100,7 @@ Set up CI before any feature code. v2 had none; its only gate was a local hook t
 These live on GitHub, not in the repository's files:
 
 - A ruleset on the main branch requires a pull request with no approving review, requires the `checks` and `vulnerabilities` jobs to pass, and blocks force pushes and deletion. Nobody is exempt, the owner included; in an emergency, disable the ruleset and enable it again afterwards.
-- A branch need not be up to date with the main branch before merging. Revisit if two people or agents work in parallel.
+- A branch must be up to date with the main branch before merging. Streams of work run in parallel, and two changes that each pass the checks can fail together; this makes the checks run on the combination.
 - Squash is the only merge method. A branch is deleted when its pull request merges.
 
 **Why:** nothing reaches the main branch without passing the checks, and each change has a reviewable record. The cost is one extra step when working alone.

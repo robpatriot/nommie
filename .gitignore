@@ -1,5 +1,6 @@
 .claude/settings.local.json
 .env
+.env.worktree
 node_modules/
 /web/dist/
 # Reproduction files rapid writes when a property test fails.
