@@ -1,6 +1,6 @@
 # Handover: state of the Claude Code setup
 
-Last updated 2026-12-06. This folder is temporary: delete it once the setup
+Last updated 2026-12-07. This folder is temporary: delete it once the setup
 stages below are finished.
 
 ## Read first
@@ -525,7 +525,6 @@ Each is built when its trigger occurs, not before.
 |---|---|
 | Permissions: commands allowed without asking, and commands forbidden | Approval prompts become a nuisance, or a week of real use has shown which commands recur |
 | Rules for the review loop: when the reviewer and test engineer run, what each receives, a cap of one or two rounds | The reviewer has been used on several real changes |
-| Worktrees for parallel agents | Two agents are actually wanted at once |
 | Cost tuning, MCP connections, skills, further subagents | A specific problem appears |
 | Architecture and gotchas sections of `CLAUDE.md` | Real code and real mistakes exist to record |
 
@@ -537,16 +536,59 @@ Each is built when its trigger occurs, not before.
   push it, open a pull request and set it to merge by squash when its checks
   pass (D-46). The repository's settings allow auto-merge for this, and the
   rules for `main` let nothing merge with a failing check.
-- The next unit may be planned in a new session while those checks run. Only
-  one session writes to the working tree: the new one creates no branch and
-  edits no file until the pull request has merged. Nothing enforces this; add
-  a hook if it is seen broken.
+- Streams of work run in parallel, each in its own worktree; see "Parallel
+  streams" below.
 - The run on `main` after a merge repeats the pull request's checks and is
   not waited for. Keep it: it saves the build cache that every branch
   restores.
 - Pushing needs the session to see a loaded SSH agent: start the agent and add
   the key in a shell, then launch the editor from that shell. The GitHub
   command-line tool is installed and signed in.
+
+## Parallel streams
+
+Built on 2026-12-07. `docs/worktrees.md` describes the workflow and
+`CLAUDE.md` holds the rules; `scripts/worktree` creates, sets up, lists and
+removes worktrees.
+
+- **Next:** nothing reads `.env.worktree` yet. Making the code use the slug
+  and the port offset (test database names, the ports the server and the
+  fake identity provider bind, anything written outside the worktree) is a
+  separate task and should be the first stream. Until it lands, only one
+  checkout at a time can run the server or reset the development database.
+  Removing a worktree will then also need to drop that slug's databases;
+  `cmd_clean` in `scripts/worktree` is where that goes.
+- **The ruleset on `main` now requires a branch to be up to date** (D-46).
+  When another stream merges first, a pull request waits until `origin/main`
+  is merged into its branch.
+- **A task may still be done in the main checkout,** one at a time, on a
+  branch from `origin/main`. `scripts/worktree clean` tidies up after it
+  too: it checks the branch as it would a worktree's, returns the checkout
+  to `main` and deletes the branch.
+- **Not yet proven against GitHub:**
+  - removing a worktree whose own pull request has merged. The checks were
+    exercised on worktrees made at the head commits of old merged pull
+    requests, and on every reason to refuse; the first real removal is the
+    proof. Run `scripts/worktree clean --dry-run` first.
+  - the conflict flow. Rehearse it once: open a throwaway pull request from
+    a stream cut before another merged and changing the same line; confirm
+    `scripts/worktree list` shows the conflict, merge `origin/main` in, then
+    close it unmerged and confirm `clean` refuses it.
+- **Staying inside a worktree is a rule, not a guard.** Git refuses to check
+  out `main` twice; nothing stops a session editing another worktree's
+  files by path. Add a `PreToolUse` hook if it is seen broken.
+- **Claude Code's own worktree support is not used.** Checked on 2026-12-07
+  against the documentation: it places worktrees under `.claude/worktrees/`
+  and no setting moves them; only a `WorktreeCreate` hook can, and that
+  changes every native worktree feature. `CLAUDE_PROJECT_DIR` stays at the
+  folder a session started in even after it enters a worktree, and the
+  format hook and the test engineer's edit guard depend on it: so a stream's
+  session is started in its worktree, never switched into it.
+- **Not verified:** that auto memory is shared with a worktree outside the
+  repository's folder. The documentation says worktrees of one repository
+  share it and does not cover this layout. Check in the first stream.
+- A worktree cut from a commit older than the one that ignores
+  `.env.worktree` shows that file as untracked, and `clean` refuses it.
 
 ## Choices made while building stage 1
 

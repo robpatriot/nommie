@@ -1,0 +1,590 @@
+#!/usr/bin/env bash
+# Single entry point for the worktrees that parallel streams of work run in.
+# Knowledge of where they live, what a fresh one needs and when one may be
+# removed lives here and nowhere else. docs/worktrees.md describes the
+# workflow.
+set -u
+
+usage() {
+  cat <<'EOF'
+Usage: scripts/worktree COMMAND
+
+  new NAME          create branch NAME from origin/main in a new worktree,
+                    set it up and open an editor window on it. Run from the
+                    main checkout.
+  setup             make this checkout usable: environment files and
+                    dependencies. Safe to run again.
+  list              every worktree with its pull request, uncommitted and
+                    untracked files, and unpushed commits.
+  clean [--dry-run] tidy up after merges. If the main checkout is on a
+                    task's branch whose pull request has merged, return it
+                    to main and delete the branch. Then update main and
+                    remove every worktree whose pull request has merged and
+                    which holds nothing else. Run from the main checkout.
+                    --dry-run reports only.
+  -h, --help
+
+Worktrees live beside the main checkout, in <repository>-worktrees/NAME.
+
+Exit: 0 done, 1 failed, 2 usage error,
+      3 GitHub or the remote could not be consulted, or an answer was
+        ambiguous: nothing was removed; stop and ask.
+EOF
+}
+
+die() { echo "worktree: $*" >&2; exit 1; }
+ask() { echo "worktree: $*" >&2; echo "worktree: nothing was removed; stop and ask." >&2; exit 3; }
+
+# Where the command was called from, before moving to the checkout that
+# holds this script.
+caller_dir=$(pwd -P)
+cd "$(dirname "$0")/.." || exit 2
+here=$(pwd -P)
+
+common_dir=$(git rev-parse --path-format=absolute --git-common-dir) || exit 2
+# The main checkout is the one that holds the repository itself.
+main_root=$(dirname "$common_dir")
+worktrees_dir=$(dirname "$main_root")/$(basename "$main_root")-worktrees
+
+ENV_FILE=.env.worktree
+# A database name holds 63 bytes, and the slug shares it with a prefix and a
+# suffix.
+SLUG_MAX=20
+# Adjacent ports are in use (the server and the fake identity provider), so
+# offsets are spaced well apart.
+OFFSET_STEP=100
+OFFSET_MAX=9900
+
+# Ignored files a worktree may hold when it is removed, because setup or a
+# build recreates them. .env and the local agent settings are disposable
+# only while they still match their source; kept_ignored checks that.
+is_rebuildable() {
+  case "$1" in
+    "$ENV_FILE" | web/dist/ | node_modules/ | */node_modules/) return 0 ;;
+  esac
+  return 1
+}
+
+require_main_checkout() {
+  [ "$here" = "$main_root" ] ||
+    die "run this from the main checkout: $main_root/scripts/worktree $1"
+}
+
+# worktree_paths: the path of every worktree, the main checkout first.
+worktree_paths() {
+  git worktree list --porcelain | sed -n 's/^worktree //p'
+}
+
+# env_value FILE KEY: the value of KEY in an environment file, or nothing.
+env_value() {
+  [ -f "$1" ] || return 0
+  sed -n "s/^$2=//p" "$1" | head -n 1
+}
+
+# slug_for NAME: NAME made safe inside a database identifier: lower-case
+# letters, digits and underscores, starting with a letter.
+slug_for() {
+  local slug
+  slug=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '_')
+  case "$slug" in [a-z]*) ;; *) slug=w$slug ;; esac
+  printf '%s' "${slug:0:SLUG_MAX}"
+}
+
+# write_env_file: gives this worktree its slug and port offset. Both are
+# chosen once, against the values the other worktrees hold, and the file is
+# never rewritten: they stay the same for the worktree's life.
+write_env_file() {
+  local file=$here/$ENV_FILE lock
+  # Two setups at once must not choose the same values, nor both write this
+  # worktree's file.
+  exec {lock}>"$common_dir/worktree-setup.lock"
+  flock "$lock" || die "could not lock $common_dir/worktree-setup.lock"
+
+  if [ -f "$file" ]; then
+    [ -n "$(env_value "$file" WORKTREE_SLUG)" ] && [ -n "$(env_value "$file" WORKTREE_PORT_OFFSET)" ] ||
+      die "$file lacks WORKTREE_SLUG or WORKTREE_PORT_OFFSET; delete it and run setup again"
+    echo "kept     $ENV_FILE ($(env_value "$file" WORKTREE_SLUG), offset $(env_value "$file" WORKTREE_PORT_OFFSET))"
+    exec {lock}>&-
+    return 0
+  fi
+
+  local path slugs=" " offsets=" "
+  while IFS= read -r path; do
+    [ "$path" = "$here" ] && continue
+    slugs+="$(env_value "$path/$ENV_FILE" WORKTREE_SLUG) "
+    offsets+="$(env_value "$path/$ENV_FILE" WORKTREE_PORT_OFFSET) "
+  done < <(worktree_paths)
+
+  local base slug suffix n=1
+  base=$(slug_for "$(basename "$here")")
+  slug=$base
+  while [[ "$slugs" == *" $slug "* ]]; do
+    n=$((n + 1))
+    suffix=_$n
+    slug=${base:0:$((SLUG_MAX - ${#suffix}))}$suffix
+  done
+
+  # The main checkout has no file and uses the ports as they are: offset 0.
+  local offset=$OFFSET_STEP
+  while [[ "$offsets" == *" $offset "* ]]; do
+    offset=$((offset + OFFSET_STEP))
+  done
+  [ "$offset" -le "$OFFSET_MAX" ] || die "no port offset is free up to $OFFSET_MAX; remove finished worktrees"
+
+  cat >"$file.tmp" <<EOF
+# Written once by scripts/worktree setup. It identifies this worktree among
+# those sharing the machine. Do not edit or copy it.
+WORKTREE_SLUG=$slug
+WORKTREE_PORT_OFFSET=$offset
+EOF
+  mv "$file.tmp" "$file"
+  exec {lock}>&-
+  echo "wrote    $ENV_FILE ($slug, offset $offset)"
+}
+
+# copy_from_main FILE [FALLBACK]: untracked files do not come with a new
+# worktree. Takes the main checkout's copy, or the fallback, and never
+# replaces a file already here.
+copy_from_main() {
+  local file=$1 fallback=${2:-}
+  if [ -e "$here/$file" ]; then
+    echo "kept     $file"
+  elif [ -f "$main_root/$file" ]; then
+    mkdir -p "$(dirname "$here/$file")"
+    cp -p "$main_root/$file" "$here/$file"
+    echo "copied   $file from the main checkout"
+  elif [ -n "$fallback" ] && [ -f "$here/$fallback" ]; then
+    cp "$here/$fallback" "$here/$file"
+    echo "copied   $file from $fallback"
+  fi
+}
+
+# check_tools: reports each tool that is missing, and each version that
+# differs from the one the checkout pins and that no other script checks.
+# A warning does not fail setup: the checkout is complete, and the script
+# that needs the tool says how to install it.
+check_tools() {
+  local tool have want problems=0
+  for tool in go node pnpm buf golangci-lint just docker gh jq; do
+    command -v "$tool" >/dev/null || { echo "warning  $tool is not installed"; problems=1; }
+  done
+  want=$(cat .nvmrc)
+  have=$(node --version 2>/dev/null | sed 's/^v//; s/\..*//')
+  [ "$have" = "$want" ] || { echo "warning  node $want is pinned in .nvmrc; found ${have:-none}"; problems=1; }
+  want=$(sed -n 's/.*"packageManager": *"pnpm@\([^"]*\)".*/\1/p' web/package.json)
+  have=$(pnpm --version 2>/dev/null)
+  [ "$have" = "$want" ] || { echo "warning  pnpm $want is pinned in web/package.json; found ${have:-none}"; problems=1; }
+  have=$(scripts/require-buf 2>&1) || { printf 'warning  %s\n' "$have"; problems=1; }
+  [ $problems -ne 0 ] || echo "ok       tools are installed at their pinned versions"
+  return 0
+}
+
+cmd_setup() {
+  local out
+  if [ "$here" = "$main_root" ]; then
+    # The main checkout is the plain one: it has no worktree file.
+    copy_from_main .env .env.example
+  else
+    copy_from_main .env .env.example
+    copy_from_main .claude/settings.local.json
+    write_env_file
+  fi
+
+  out=$(pnpm --dir web install --frozen-lockfile 2>&1) ||
+    { printf '%s\n' "$out"; die "installing the front end's dependencies failed"; }
+  echo "ok       front-end dependencies"
+  out=$(go mod download 2>&1) ||
+    { printf '%s\n' "$out"; die "downloading the Go modules failed"; }
+  echo "ok       Go modules"
+  check_tools
+}
+
+cmd_new() {
+  local name=$1 path=$worktrees_dir/$1
+  require_main_checkout "new $name"
+  [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] && git check-ref-format --branch "$name" >/dev/null 2>&1 ||
+    die "a name is letters, digits, dots, dashes and underscores: $name"
+
+  git fetch --prune --quiet origin || die "fetching from origin failed"
+  git show-ref --verify --quiet "refs/heads/$name" && die "branch $name already exists"
+  git show-ref --verify --quiet "refs/remotes/origin/$name" && die "branch $name already exists on origin"
+  [ -e "$path" ] && die "$path already exists"
+
+  # Without --no-track the branch would follow origin/main, and a plain push
+  # from it would aim at main.
+  git worktree add --quiet --no-track -b "$name" "$path" origin/main || die "creating the worktree failed"
+  echo "created  $path on branch $name"
+  "$path/scripts/worktree" setup ||
+    die "setup failed; fix the cause, then run scripts/worktree setup in $path"
+  echo
+  # A stream's session must start in its worktree, so give it a window there.
+  if command -v code >/dev/null && code "$path"; then
+    echo "Ready. Opened an editor window on $path: start the stream's session there."
+  else
+    echo "Ready. Open $path in the editor and start the stream's session there."
+  fi
+}
+
+# pull_requests BRANCH: one line for each pull request from this
+# repository's branch of that name: number, state, head commit, base branch,
+# merge commit, then how it stands against its base.
+pull_requests() {
+  gh pr list --head "$1" --state all --limit 100 \
+    --json number,state,headRefOid,baseRefName,mergeCommit,mergeStateStatus,isCrossRepository \
+    --jq '.[] | select(.isCrossRepository | not)
+          | [.number, .state, .headRefOid, .baseRefName, (.mergeCommit.oid // "-"), .mergeStateStatus]
+          | @tsv'
+}
+
+require_github() {
+  command -v gh >/dev/null || ask "the GitHub command-line tool (gh) is not installed"
+  gh auth status >/dev/null 2>&1 || ask "gh is not signed in to GitHub (gh auth status)"
+}
+
+cmd_list() {
+  local github=1 fetched=1
+  if ! command -v gh >/dev/null || ! gh auth status >/dev/null 2>&1; then
+    github=0
+  fi
+  git fetch --prune --quiet origin 2>/dev/null || fetched=0
+
+  local path branch tip prs pr status changed untracked unpushed offset rows
+  rows=$'WORKTREE\tBRANCH\tPULL REQUEST\tCHANGED\tUNTRACKED\tUNPUSHED\tOFFSET\n'
+  while IFS= read -r path; do
+    if [ ! -d "$path" ]; then
+      rows+="$path"$'\t-\t-\t-\t-\t-\t-  (directory missing)\n'
+      continue
+    fi
+    branch=$(git -C "$path" symbolic-ref --quiet --short HEAD) || branch=
+    tip=$(git -C "$path" rev-parse HEAD)
+    status=$(git -C "$path" status --porcelain)
+    untracked=$(printf '%s' "$status" | grep -c '^??')
+    changed=$(printf '%s' "$status" | grep -vc '^??')
+    # The main checkout has no file and uses the ports as they are.
+    offset=$(env_value "$path/$ENV_FILE" WORKTREE_PORT_OFFSET)
+    [ -n "$offset" ] || { [ "$path" = "$main_root" ] && offset=0 || offset="none (run setup)"; }
+
+    pr=-
+    local pushed_as_pr=0
+    if [ "$path" = "$main_root" ] || [ -z "$branch" ]; then
+      :
+    elif [ $github -eq 0 ]; then
+      pr=unknown
+    elif ! prs=$(pull_requests "$branch"); then
+      github=0
+      pr=unknown
+    else
+      pr=$(describe_pull_requests "$tip" "$prs")
+      [[ "$prs" == *$'\t'"$tip"$'\t'* ]] && pushed_as_pr=1
+    fi
+
+    # Commits GitHub does not hold. The head of a pull request is held even
+    # after its branch is deleted.
+    if [ -z "$branch" ]; then
+      unpushed=-
+    elif [ $pushed_as_pr -eq 1 ]; then
+      unpushed=0
+    elif git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+      unpushed=$(git rev-list --count "origin/$branch..$tip")
+    else
+      unpushed=$(git rev-list --count "origin/main..$tip")
+      [ "$unpushed" -eq 0 ] || unpushed+=" (branch not pushed)"
+    fi
+
+    rows+="$(basename "$path")"$'\t'"${branch:-(detached)}"$'\t'"$pr"$'\t'"$changed"$'\t'"$untracked"$'\t'"$unpushed"$'\t'"$offset"$'\n'
+  done < <(worktree_paths)
+  printf '%s' "$rows" | column -t -s $'\t'
+
+  [ $fetched -eq 1 ] || echo "warning: fetching from origin failed; the unpushed counts may be stale" >&2
+  if [ $github -eq 0 ]; then
+    echo "warning: GitHub could not be consulted (is gh installed and signed in?); pull requests are unknown" >&2
+    exit 3
+  fi
+}
+
+# describe_pull_requests TIP LINES: the pull request that matters for a
+# branch, in words. One whose head is the branch's tip comes first, since a
+# branch name can be used again; then an open one; then the newest.
+describe_pull_requests() {
+  local tip=$1 lines=$2 number state head base merge standing chosen=
+  [ -n "$lines" ] || { echo none; return; }
+  chosen=$(printf '%s\n' "$lines" | awk -F'\t' -v tip="$tip" '$3 == tip' | head -n 1)
+  [ -n "$chosen" ] || chosen=$(printf '%s\n' "$lines" | awk -F'\t' '$2 == "OPEN"' | head -n 1)
+  [ -n "$chosen" ] || chosen=$(printf '%s\n' "$lines" | sort -t$'\t' -k1,1nr | head -n 1)
+  IFS=$'\t' read -r number state head base merge standing <<<"$chosen"
+  case "$state" in
+    OPEN)
+      case "$standing" in
+        BEHIND) standing="behind $base" ;;
+        DIRTY) standing="conflicts with $base" ;;
+        CLEAN | HAS_HOOKS) standing="ready" ;;
+        BLOCKED | UNSTABLE) standing="checks pending or failing" ;;
+        *) standing="state not yet known" ;;
+      esac
+      [ "$head" = "$tip" ] || standing+=", local tip differs"
+      echo "#$number open, $standing"
+      ;;
+    MERGED)
+      if [ "$head" = "$tip" ]; then echo "#$number merged"; else echo "#$number merged, local tip differs"; fi
+      ;;
+    *) echo "#$number closed unmerged" ;;
+  esac
+}
+
+# kept_ignored PATH: prints the ignored files in a worktree that are not
+# known to be recreated by setup or a build. git removes ignored files with
+# a worktree without a word, so this is their only guard: it fails if git
+# cannot list them.
+kept_ignored() {
+  local path=$1 file listed
+  listed=$(git -C "$path" status --porcelain --ignored) || return 1
+  while IFS= read -r file; do
+    [[ "$file" == '!! '* ]] || continue
+    file=${file#'!! '}
+    is_rebuildable "$file" && continue
+    case "$file" in
+      .env)
+        cmp -s "$path/.env" "$main_root/.env" && continue
+        cmp -s "$path/.env" "$path/.env.example" && continue
+        ;;
+      .claude/settings.local.json)
+        cmp -s "$path/$file" "$main_root/$file" && continue
+        ;;
+    esac
+    printf '%s\n' "$file"
+  done <<<"$listed"
+}
+
+# examine PATH: decides whether a worktree may be removed, or, for the main
+# checkout, whether the task branch it is on may be. Sets `reasons` to why
+# not (empty when it may), and `branch`, `tip` and `remote` for the removal.
+# Returns 3 when git or GitHub could not give an answer.
+examine() {
+  local path=$1 prs line number state head base merge standing
+  reasons=()
+  branch=
+  tip=
+  remote=gone
+
+  [ -d "$path" ] || { reasons+=("its directory is missing (git worktree prune clears the record)"); return 0; }
+  if [ "$path" != "$main_root" ]; then
+    case "$caller_dir/" in
+      "$path"/*) reasons+=("the command was run from inside it") ;;
+    esac
+  fi
+  git worktree list --porcelain | awk -v p="$path" '$0 == "worktree " p {f=1; next} /^worktree /{f=0} f && /^locked/{found=1} END{exit !found}' &&
+    reasons+=("it is locked")
+
+  branch=$(git -C "$path" symbolic-ref --quiet --short HEAD) || {
+    reasons+=("no branch is checked out (a detached HEAD, or a rebase in progress)")
+    return 0
+  }
+  tip=$(git -C "$path" rev-parse HEAD)
+
+  local status changed untracked kept
+  # An answer git could not give must not read as "nothing to lose".
+  status=$(git -C "$path" status --porcelain) || return 3
+  untracked=$(printf '%s' "$status" | grep -c '^??')
+  changed=$(printf '%s' "$status" | grep -vc '^??')
+  [ "$changed" -eq 0 ] || reasons+=("$changed uncommitted change(s)")
+  [ "$untracked" -eq 0 ] || reasons+=("$untracked untracked file(s)")
+  # The main checkout stays where it is, with its ignored files.
+  kept=
+  if [ "$path" != "$main_root" ]; then
+    kept=$(kept_ignored "$path") || return 3
+    kept=$(printf '%s' "$kept" | paste -sd' ')
+  fi
+  [ -z "$kept" ] || reasons+=("ignored files that setup would not recreate: $kept")
+
+  prs=$(pull_requests "$branch") || return 3
+  # The pull request must be the one this very commit was merged by: a
+  # branch name can be used again, so the name alone proves nothing. A tip
+  # equal to the merged head also means the branch holds no commit that the
+  # pull request did not.
+  local matched=0 merged_other='' open='' closed=''
+  while IFS=$'\t' read -r number state head base merge standing; do
+    [ -n "$number" ] || continue
+    case "$state" in
+      MERGED)
+        if [ "$head" != "$tip" ]; then
+          merged_other="#$number merged at ${head:0:7}"
+        elif [ "$base" != main ]; then
+          reasons+=("pull request #$number merged into $base, not main")
+          matched=1
+        elif ! git merge-base --is-ancestor "$merge" origin/main 2>/dev/null; then
+          reasons+=("the merge commit of pull request #$number is not on origin/main")
+          matched=1
+        else
+          matched=1
+        fi
+        ;;
+      OPEN) open="#$number" ;;
+      *) closed="#$number" ;;
+    esac
+  done <<<"$prs"
+
+  if [ -n "$open" ]; then
+    reasons+=("pull request $open is open")
+  elif [ $matched -eq 0 ]; then
+    if [ -n "$merged_other" ]; then
+      reasons+=("the branch tip ${tip:0:7} is not the commit that merged ($merged_other)")
+    elif [ -n "$closed" ]; then
+      reasons+=("pull request $closed was closed without merging")
+    else
+      reasons+=("there is no pull request for branch $branch")
+    fi
+  fi
+
+  # The branch on GitHub, asked of GitHub: the local record of it can be
+  # stale. GitHub deletes it on merge; it is deleted here only if it is
+  # still there and still the merged commit.
+  local out
+  if out=$(gh api "repos/{owner}/{repo}/git/ref/heads/$branch" --jq .object.sha 2>&1); then
+    if [ "$out" = "$tip" ]; then remote=same; else remote=differs; fi
+  elif [[ "$out" == *"HTTP 404"* ]]; then
+    remote=gone
+  else
+    return 3
+  fi
+  return 0
+}
+
+# delete_branch BRANCH TIP REMOTE: deletes a branch whose pull request
+# checks have passed, here and then on GitHub. git cannot see that a
+# squashed branch was merged, so the delete is forced. It is safe only
+# because those checks passed and the branch is still at the commit they
+# passed for. Returns 1 if anything was left behind.
+delete_branch() {
+  local branch=$1 tip=$2 remote=$3 left=0
+  if [ "$(git rev-parse "refs/heads/$branch")" = "$tip" ] && git branch --quiet -D "$branch"; then
+    echo "removed  branch $branch"
+  else
+    echo "kept     branch $branch: it moved during the run, or deleting it failed"
+    left=1
+  fi
+  case "$remote" in
+    same)
+      # Asked again at the last moment: the first answer may be as old as
+      # the examination of every worktree.
+      if [ "$(gh api "repos/{owner}/{repo}/git/ref/heads/$branch" --jq .object.sha 2>/dev/null)" = "$tip" ] &&
+        git push --quiet origin ":refs/heads/$branch"; then
+        echo "removed  origin/$branch"
+      else
+        echo "kept     origin/$branch: it changed during the run, or deleting it failed"
+        left=1
+      fi
+      ;;
+    differs) echo "kept     origin/$branch: it holds commits other than the merged one" ;;
+  esac
+  return $left
+}
+
+cmd_clean() {
+  local dry_run=$1
+  require_main_checkout clean
+  case "$caller_dir/" in
+    "$main_root"/*) ;;
+    *) die "run this from inside the main checkout: $main_root" ;;
+  esac
+  require_github
+  git fetch --prune --quiet origin || ask "fetching from origin failed"
+
+  local failed=0 own_branch='' own_tip='' own_remote=''
+  local reasons branch tip remote
+
+  # A task done in the main checkout leaves it on the task's branch. That
+  # branch passes the same checks as a worktree's before the checkout
+  # returns to main. If it fails them the run ends here: main cannot be
+  # updated from another branch, and the worktrees are judged against main.
+  if [ "$(git symbolic-ref --quiet --short HEAD)" != main ]; then
+    examine "$main_root" || ask "git or GitHub gave no clear answer about the main checkout"
+    if [ ${#reasons[@]} -gt 0 ]; then
+      echo "kept     the main checkout on ${branch:-a detached HEAD}"
+      printf '           %s\n' "${reasons[@]}"
+      echo "worktree: the main checkout is not on main; no worktree was examined." >&2
+      exit 1
+    fi
+    own_branch=$branch
+    own_tip=$tip
+    own_remote=$remote
+    [ "$dry_run" -eq 0 ] || echo "would switch  the main checkout to main and remove branch $own_branch"
+  fi
+
+  if [ "$dry_run" -eq 0 ]; then
+    # Known before the checkout leaves the task's branch: a later run looks
+    # only at the branch the checkout is on.
+    git merge-base --is-ancestor main origin/main ||
+      ask "main holds commits that origin/main does not, so it cannot be fast-forwarded"
+    if [ -n "$own_branch" ]; then
+      git switch --quiet main || die "switching the main checkout to main failed"
+      echo "switched the main checkout to main"
+    fi
+    git merge --quiet --ff-only origin/main || ask "main could not be fast-forwarded to origin/main"
+    if [ -n "$own_branch" ] && ! delete_branch "$own_branch" "$own_tip" "$own_remote"; then
+      echo "worktree: to try again, switch the main checkout back to $own_branch and run clean." >&2
+      failed=1
+    fi
+  fi
+
+  # Every worktree is judged before any is removed, so that a doubtful
+  # answer about one stops the run with all of them in place.
+  local path removable=() kept=0
+  local -A branch_of tip_of remote_of
+  while IFS= read -r path; do
+    [ "$path" = "$main_root" ] && continue
+    examine "$path" || ask "git or GitHub gave no clear answer about $path"
+    if [ ${#reasons[@]} -eq 0 ]; then
+      removable+=("$path")
+      branch_of[$path]=$branch
+      tip_of[$path]=$tip
+      remote_of[$path]=$remote
+    else
+      kept=$((kept + 1))
+      echo "kept     $path"
+      printf '           %s\n' "${reasons[@]}"
+    fi
+  done < <(worktree_paths)
+
+  for path in "${removable[@]}"; do
+    branch=${branch_of[$path]}
+    if [ "$dry_run" -eq 1 ]; then
+      echo "would remove  $path and branch $branch"
+      continue
+    fi
+    # Not forced: git refuses if anything changed since the checks.
+    if ! git worktree remove "$path"; then
+      echo "kept     $path: git would not remove it"
+      failed=1
+      continue
+    fi
+    echo "removed  $path"
+    delete_branch "$branch" "${tip_of[$path]}" "${remote_of[$path]}" || failed=1
+  done
+
+  [ ${#removable[@]} -gt 0 ] || [ $kept -gt 0 ] || echo "no worktrees to examine"
+  exit $failed
+}
+
+case "${1:-}" in
+  new)
+    [ $# -eq 2 ] || { usage >&2; exit 2; }
+    cmd_new "$2"
+    ;;
+  setup)
+    [ $# -eq 1 ] || { usage >&2; exit 2; }
+    cmd_setup
+    ;;
+  list)
+    [ $# -eq 1 ] || { usage >&2; exit 2; }
+    cmd_list
+    ;;
+  clean)
+    case "${2:-}" in
+      "") [ $# -eq 1 ] || { usage >&2; exit 2; }; cmd_clean 0 ;;
+      --dry-run) [ $# -eq 2 ] || { usage >&2; exit 2; }; cmd_clean 1 ;;
+      *) usage >&2; exit 2 ;;
+    esac
+    ;;
+  -h | --help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

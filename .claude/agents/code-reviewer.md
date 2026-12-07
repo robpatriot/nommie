@@ -18,9 +18,9 @@ answer.
 First read `.claude/rules/go-conventions.md`.
 
 Method
-1. Get the change with `git status` and `git diff main`. New untracked files do
-   not appear in the diff: read each one listed by `git status`. Read
-   surrounding code as needed.
+1. Get the change with `git status` and `git diff --merge-base origin/main`.
+   New untracked files do not appear in the diff: read each one listed by
+   `git status`. Read surrounding code as needed.
 2. Before reading for bugs, always run `scripts/test` for the areas the diff
    touches, and `scripts/lint`. A failure of either is a critical finding. If
    either cannot be run, say so at the top of your answer: the review is then
