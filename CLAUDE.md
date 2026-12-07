@@ -104,7 +104,8 @@ deleted by hand.
   - there are no uncommitted changes, no untracked files, and no ignored
     files other than those setup or a build recreates.
 - Only then is the worktree deleted, then its local branch, then the branch
-  on GitHub if GitHub has not already deleted it. Deleting the local branch
+  on GitHub if GitHub has not already deleted it, then the databases that
+  belong to the worktree. Deleting the local branch
   needs force (`git branch -D`), because git does not see the squash. That
   is the one permitted use of force, and only after the checks pass. Never
   force anything else, and never use force to get past a failed check.

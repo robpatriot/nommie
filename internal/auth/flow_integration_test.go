@@ -73,8 +73,8 @@ func TestSignInSucceeds(t *testing.T) {
 	if c.Secure {
 		t.Error("the session cookie is Secure on a plain http site")
 	}
-	if c.Name != auth.SessionCookie {
-		t.Errorf("cookie name %q on a plain http site, want %q", c.Name, auth.SessionCookie)
+	if c.Name != s.sessionCookie() {
+		t.Errorf("cookie name %q on a plain http site, want %q", c.Name, s.sessionCookie())
 	}
 	if c.Path != "/" {
 		t.Errorf("Path = %q, want /", c.Path)
@@ -214,7 +214,7 @@ func TestSignInRedirectsToTheProvider(t *testing.T) {
 	var attempt *http.Cookie
 	for _, h := range b.rec.hops {
 		for _, c := range h.cookies {
-			if c.Name == auth.SessionCookie {
+			if c.Name == s.sessionCookie() {
 				t.Errorf("sign-in set a session cookie")
 			}
 			attempt = c
@@ -229,8 +229,8 @@ func TestSignInRedirectsToTheProvider(t *testing.T) {
 	if attempt.MaxAge != 600 {
 		t.Errorf("attempt cookie MaxAge = %d, want 600 (ten minutes)", attempt.MaxAge)
 	}
-	if attempt.Name != "nommie_sign_in" {
-		t.Errorf("attempt cookie name %q on a plain http site, want nommie_sign_in", attempt.Name)
+	if attempt.Name != s.attemptCookie() {
+		t.Errorf("attempt cookie name %q on a plain http site, want %q", attempt.Name, s.attemptCookie())
 	}
 	if attempt.Path != "/" {
 		t.Errorf("attempt cookie Path = %q, want /", attempt.Path)
@@ -460,7 +460,7 @@ func TestCallbackCannotBeReplayed(t *testing.T) {
 	}
 	var attempt []*http.Cookie
 	for _, c := range b.jar.Cookies(cbURL) {
-		if c.Name != auth.SessionCookie {
+		if c.Name != s.sessionCookie() {
 			attempt = append(attempt, c)
 		}
 	}
@@ -584,7 +584,7 @@ func TestSignOutOverHTTP(t *testing.T) {
 	hop := b.rec.find(t, auth.SignOutPath)
 	var cleared bool
 	for _, c := range hop.cookies {
-		if c.Name == auth.SessionCookie && (c.MaxAge < 0 || c.Value == "") {
+		if c.Name == s.sessionCookie() && (c.MaxAge < 0 || c.Value == "") {
 			cleared = true
 		}
 	}
@@ -619,7 +619,7 @@ func TestSignOutWhenNobodyIsSignedIn(t *testing.T) {
 	if r := b.step(http.MethodPost, s.url+auth.SignOutPath); r.status != http.StatusNoContent {
 		t.Errorf("without a cookie: %d, want 204", r.status)
 	}
-	unknown := withCookie(&http.Cookie{Name: auth.SessionCookie, Value: "no-such-session"})
+	unknown := withCookie(&http.Cookie{Name: s.sessionCookie(), Value: "no-such-session"})
 	if r := b.step(http.MethodPost, s.url+auth.SignOutPath, unknown); r.status != http.StatusNoContent {
 		t.Errorf("with an unknown session: %d, want 204", r.status)
 	}
@@ -633,7 +633,7 @@ func TestCrossSiteRequests(t *testing.T) {
 	do := func(method, path string, headers map[string]string, host string) int {
 		t.Helper()
 		mods := []func(*http.Request){
-			withCookie(&http.Cookie{Name: auth.SessionCookie, Value: token}),
+			withCookie(&http.Cookie{Name: s.sessionCookie(), Value: token}),
 			func(r *http.Request) {
 				for k, v := range headers {
 					r.Header.Set(k, v)
@@ -697,7 +697,7 @@ func TestUserFromBehindTheMiddleware(t *testing.T) {
 		t.Helper()
 		var mods []func(*http.Request)
 		if token != "" {
-			mods = append(mods, withCookie(&http.Cookie{Name: auth.SessionCookie, Value: token}))
+			mods = append(mods, withCookie(&http.Cookie{Name: s.sessionCookie(), Value: token}))
 		}
 		return b.step(http.MethodGet, s.url+"/api/whoami", mods...)
 	}
@@ -741,7 +741,7 @@ func TestUserFromWhenTheDatabaseIsDown(t *testing.T) {
 	b := s.newBrowser()
 	s.pool.Close()
 
-	r := b.step(http.MethodGet, s.url+"/api/whoami", withCookie(&http.Cookie{Name: auth.SessionCookie, Value: token}))
+	r := b.step(http.MethodGet, s.url+"/api/whoami", withCookie(&http.Cookie{Name: s.sessionCookie(), Value: token}))
 	if r.status == http.StatusUnauthorized {
 		t.Error("an unreachable database was answered as signed out")
 	}

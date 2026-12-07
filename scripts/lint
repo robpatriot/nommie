@@ -15,7 +15,9 @@ if [ "v$have" != "$want" ]; then
   exit 1
 fi
 
-golangci-lint run ./...
+# golangci-lint lets one instance run on the machine at a time and fails a
+# second. Checkouts lint at once, so wait for the first to finish.
+golangci-lint run --allow-serial-runners ./...
 
 scripts/require-buf
 buf format --diff --exit-code

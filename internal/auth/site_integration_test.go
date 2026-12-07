@@ -10,6 +10,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -309,9 +310,26 @@ func (b *browser) session() string {
 	return ""
 }
 
-// isSessionCookie accepts the session cookie under either of its names.
+// isSessionCookie accepts the session cookie under any of its names: bare,
+// with a plain-http site's port after it, or with the prefix of an https
+// site.
 func isSessionCookie(name string) bool {
-	return name == auth.SessionCookie || name == auth.HostPrefix+auth.SessionCookie
+	return strings.HasPrefix(strings.TrimPrefix(name, auth.HostPrefix), auth.SessionCookie)
+}
+
+// sessionCookie returns the name of the session cookie on this site.
+func (s *site) sessionCookie() string {
+	return auth.SessionCookieName(s.url)
+}
+
+// attemptCookie returns the name of the cookie of a sign-in attempt on this
+// site, when it is a plain-http one: the name ends with the site's port.
+func (s *site) attemptCookie() string {
+	u, err := url.Parse(s.url)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return "nommie_sign_in_" + u.Port()
 }
 
 func person(subject, email string) fakeidp.Identity {

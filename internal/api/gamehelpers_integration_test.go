@@ -15,7 +15,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/robpatriot/nommie/internal/api"
-	"github.com/robpatriot/nommie/internal/auth"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
@@ -91,7 +90,7 @@ func (g *gameEnv) person(name string) *gamer {
 // gcall makes one call as the person, with the generated client.
 func gcall[Req, Res any](p *gamer, rpc func(context.Context, *connect.Request[Req]) (*connect.Response[Res], error), msg *Req) (*Res, error) {
 	req := connect.NewRequest(msg)
-	req.Header().Set("Cookie", auth.SessionCookie+"="+p.token)
+	req.Header().Set("Cookie", sessionCookie+"="+p.token)
 	ctx, cancel := context.WithTimeout(p.g.t.Context(), time.Minute)
 	defer cancel()
 	res, err := rpc(ctx, req)

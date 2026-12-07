@@ -6,10 +6,17 @@ services:
   postgres:
     # The stock image, unchanged. Update the version by hand.
     image: postgres:18.7
+    # An init process is process 1, not Postgres. A process orphaned inside
+    # the container is then adopted by the init. Adopted by Postgres, one that
+    # exits with a failure is taken for a crashed child, and Postgres restarts
+    # every connection.
+    init: true
     healthcheck:
       # Over TCP, not the socket: while a new volume is being set up the image
       # runs a temporary server on the socket alone, and that must not pass.
-      test: ["CMD-SHELL", "pg_isready --host localhost --username \"$$POSTGRES_USER\" --dbname \"$$POSTGRES_DB\""]
+      # exec leaves no shell between Docker and pg_isready, so a probe that
+      # Docker ends for overrunning leaves no orphan.
+      test: ["CMD-SHELL", "exec pg_isready --host localhost --username \"$$POSTGRES_USER\" --dbname \"$$POSTGRES_DB\""]
       interval: 2s
       timeout: 5s
       retries: 30

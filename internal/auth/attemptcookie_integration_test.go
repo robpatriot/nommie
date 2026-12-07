@@ -12,8 +12,8 @@ import (
 // sign-in succeeds: nothing of a finished attempt stays in the browser.
 func TestCallbackRemovesTheAttemptCookie(t *testing.T) {
 	t.Parallel()
-	const attemptCookie = "nommie_sign_in"
 	s := newSite(t, siteOptions{})
+	attemptCookie := s.attemptCookie()
 	b := s.newBrowser()
 	b.signIn(person("sub-1", "a@example.test"), "/")
 

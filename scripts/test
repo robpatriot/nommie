@@ -22,8 +22,8 @@ Examples:
   scripts/test frontend -- src/App.test.tsx
   scripts/test backend --integration
 
-The backend integration tier needs Docker: it starts Postgres and rebuilds
-the test databases on every run.
+The backend integration tier needs Docker: it starts Postgres if it is not
+running, and builds its own test databases on every run.
 
 Output: one line on success; failing tests and their errors on failure.
         With --verbose, everything the runner prints, then that one line.
@@ -64,15 +64,17 @@ PROPERTY_CASES=25
 
 # Postgres for the integration tier: the development server of
 # deploy/compose.dev.yaml, which names the same user, password and port.
-COMPOSE=(docker compose -f deploy/compose.yaml -f deploy/compose.dev.yaml)
+# scripts/databases starts it and knows how its databases are named.
 TEST_DB_SERVER=postgres://nommie:nommie@localhost:5432
-TEST_DB_PREFIX=nommie_test_
-TEST_DB_TEMPLATE=${TEST_DB_PREFIX}template
-TEST_DB_SHARED=${TEST_DB_PREFIX}shared
+# The prefix of the names of this run's databases, once they exist.
+test_db_run=
 
-# test_db_sql: runs the SQL on standard input as the server's superuser.
-test_db_sql() {
-  "${COMPOSE[@]}" exec -T postgres psql -U nommie -d postgres -v ON_ERROR_STOP=1 -q
+# drop_test_databases: drops the databases of this run. It runs as the
+# script exits, however it exits.
+drop_test_databases() {
+  [ -n "$test_db_run" ] || return 0
+  scripts/databases drop-run "$test_db_run" ||
+    echo "test databases named $test_db_run* were left behind; scripts/databases prune drops them" >&2
 }
 
 # prepare_test_databases: starts Postgres if it is not running, then builds
@@ -80,28 +82,34 @@ test_db_sql() {
 # here, by the migration runner that production uses; no test creates it.
 #   - the template, which each test that commits clones for itself;
 #   - the shared database, for tests that roll back.
-# Databases left behind by an interrupted run are dropped first.
+# Every checkout on this machine shares the one server, and runs overlap. So
+# the names are this run's alone: they carry the checkout's slug and a
+# random part.
 prepare_test_databases() {
   local out
-  out=$("${COMPOSE[@]}" up --detach --wait postgres 2>&1) || {
-    printf 'starting Postgres failed (is Docker running?):\n%s\n' "$out"
+  out=$(scripts/databases up 2>&1) || { printf '%s\n' "$out"; return 1; }
+  out=$(scripts/databases check-cap 2>&1) || { printf '%s\n' "$out"; return 1; }
+  TEST_DATABASE_CAP=$(scripts/databases cap) || return 1
+  TEST_DATABASE_CAP_PATTERN=$(scripts/databases slug-pattern) || return 1
+  test_db_run=$(scripts/databases run-prefix) || return 1
+  trap drop_test_databases EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM HUP
+  out=$(scripts/databases sql 2>&1 <<<"CREATE DATABASE ${test_db_run}template;") || {
+    printf 'creating the template database failed:\n%s\n' "$out"
     return 1
   }
-  out=$(
-    test_db_sql 2>&1 <<SQL
-SELECT format('DROP DATABASE %I WITH (FORCE)', datname)
-  FROM pg_database WHERE datname LIKE '${TEST_DB_PREFIX//_/\\_}%' \\gexec
-CREATE DATABASE $TEST_DB_TEMPLATE;
-SQL
-  ) || { printf 'creating the template database failed:\n%s\n' "$out"; return 1; }
-  out=$(DATABASE_URL=$TEST_DB_SERVER/$TEST_DB_TEMPLATE go run ./cmd/migrate 2>&1) || {
+  out=$(DATABASE_URL=$TEST_DB_SERVER/${test_db_run}template go run ./cmd/migrate 2>&1) || {
     printf 'migrating the template database failed:\n%s\n' "$out"
     return 1
   }
-  out=$(test_db_sql 2>&1 <<<"CREATE DATABASE $TEST_DB_SHARED TEMPLATE $TEST_DB_TEMPLATE;") || {
+  out=$(scripts/databases sql 2>&1 <<<"CREATE DATABASE ${test_db_run}shared TEMPLATE ${test_db_run}template;") || {
     printf 'creating the shared test database failed:\n%s\n' "$out"
     return 1
   }
+  export TEST_DATABASE_URL=$TEST_DB_SERVER/${test_db_run}shared
+  export TEST_DATABASE_TEMPLATE=${test_db_run}template
+  export TEST_DATABASE_CAP TEST_DATABASE_CAP_PATTERN
 }
 
 # The script's own standard output, for go_test to write to from inside a
@@ -151,15 +159,7 @@ run() {
             xargs -r -n1 dirname | sort -u | sed 's|^|./|'
         )
         [ ${#default_pkgs[@]} -gt 0 ] || return 3
-        # Every checkout on this machine shares the one server, and a run
-        # drops the databases of the run before it. Hold a lock until this
-        # script exits, so that a second run waits and does not drop them
-        # mid-test.
-        exec {test_db_lock}>"${TMPDIR:-/tmp}/nommie-test-databases.lock"
-        flock "$test_db_lock"
         prepare_test_databases || return 1
-        export TEST_DATABASE_URL=$TEST_DB_SERVER/$TEST_DB_SHARED
-        export TEST_DATABASE_TEMPLATE=$TEST_DB_TEMPLATE
       fi
       mod=$(go list -m)
       local prev=

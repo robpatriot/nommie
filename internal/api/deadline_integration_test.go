@@ -18,7 +18,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robpatriot/nommie/internal/api"
-	"github.com/robpatriot/nommie/internal/auth"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/trace"
 )
@@ -35,7 +34,7 @@ func signedInContext(t *testing.T, a *accounts, token string) context.Context {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Set("Cookie", auth.SessionCookie+"="+token)
+	req.Header.Set("Cookie", sessionCookie+"="+token)
 	h.ServeHTTP(discardWriter{}, req)
 	return trace.WithID(<-captured, trace.NewID())
 }

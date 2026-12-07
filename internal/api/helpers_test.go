@@ -87,9 +87,14 @@ func slogTo(s *sink) *slog.Logger { return slog.New(s) }
 
 func discard() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
+const publicURL = "http://localhost:8080"
+
+// sessionCookie is the name of the session cookie on the site of authConfig.
+var sessionCookie = auth.SessionCookieName(publicURL)
+
 func authConfig() auth.Config {
 	return auth.Config{
-		PublicURL:    "http://localhost:8080",
+		PublicURL:    publicURL,
 		IssuerURL:    "http://localhost:9000",
 		ClientID:     "client-id",
 		ClientSecret: "client-secret",
@@ -289,5 +294,5 @@ func requireLoggedOnce(t testing.TB, logs *sink, codeName string) logged {
 }
 
 func cookie(token string) http.Header {
-	return http.Header{"Cookie": {auth.SessionCookie + "=" + token}}
+	return http.Header{"Cookie": {sessionCookie + "=" + token}}
 }

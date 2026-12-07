@@ -213,6 +213,7 @@ Follow the rules that are expensive to retrofit from day one. Add extra componen
 - In local development, proxy `/api` from the Vite dev server to Go so the cookie works.
 - When a deep link is opened while signed out, return the user to it after sign-in, and validate the return address.
 - A session ends 14 days after its last use and 90 days after it began. Store only a hash of its token.
+- Name the cookies with the `__Host-` prefix on an https site and nothing else. On a plain-http site, which is only ever a developer's machine, end the names with the site's port: a browser shares cookies between the ports of one host, and several checkouts serve on `localhost` at once.
 - Make the identity provider a setting (`OIDC_ISSUER_URL`), so that the server holds one sign-in flow and no code for development or tests. Development and tests point it at a fake provider (`internal/fakeidp`) that signs in whoever it is told to. Two guards keep that out of production: the server accepts a plain-http issuer only when its own public address is on the same machine, and the fake provider listens on the loopback address only.
 - Contact the provider on the first sign-in, not at start-up: the provider being down must not stop the server starting.
 
@@ -954,6 +955,9 @@ A full audit against accessibility standards and screen-reader testing are not i
 - Give each test whose code under test must really commit its own database, cloned from a migrated template. This covers one AI move per transaction, racing connections, anything that pushes on a stream, and sign-in flows.
 - **The test command prepares the migrated database once, before any test runs,** using the same migration runner as production. No test creates the schema itself. v2 let every test process prepare the database and managed the resulting race with a lock, retries and backoff.
 - Choose explicitly per test. The question is "does the code under test commit?"
+- **Runs overlap on one server.** Several checkouts share the development Postgres, and nothing makes their runs take turns. Each run builds its own template and shared database, named from a fixed prefix, the checkout's slug and a random run name, and drops them as it exits. A cleanup command drops what a killed run leaves, by age, and a cap limits how many one checkout holds. No command drops a database whose whole name is not of that form. No test reads the server's own tables without narrowing the query to its own database or session.
+- The development server allows more connections than the stock image does, set in the development compose file only: overlapping runs need them. Production keeps the stock setting (D-47).
+- The development server does not wait for the disk to confirm a write (`fsync` and `synchronous_commit` off), set in the development compose file only. No test depends on surviving a crash of the machine, and a drive that pauses under an integration run's flushes stalled every connection for seconds. Production keeps the stock settings.
 - Keep test plumbing out of production code paths.
 
 ### D-39 — Time and network-fault testing
