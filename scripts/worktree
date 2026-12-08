@@ -21,12 +21,14 @@ Usage: scripts/worktree COMMAND
                     worktree.
   list              every worktree with its pull request, uncommitted and
                     untracked files, and unpushed commits.
-  clean [--dry-run] tidy up after merges. If the main checkout is on a
-                    task's branch whose pull request has merged, return it
-                    to main and delete the branch. Then update main and
-                    remove every worktree whose pull request has merged and
-                    which holds nothing else. Run from the main checkout.
-                    --dry-run reports only.
+  clean [--dry-run] [WORKTREE...]
+                    tidy up after merges, from the main checkout. Alone:
+                    if the main checkout is on a task's branch that holds
+                    nothing unmerged, return it to main and delete the
+                    branch; then update main. With WORKTREE: remove each
+                    worktree named, with its branch and databases, if it
+                    holds nothing unmerged. No worktree is touched unless it
+                    is named. --dry-run reports only.
   -h, --help
 
 Worktrees live beside the main checkout, in <repository>-worktrees/NAME.
@@ -385,9 +387,11 @@ kept_ignored() {
   done <<<"$listed"
 }
 
-# examine PATH WHAT: decides whether something may be removed. WHAT is
-# `worktree` for the worktree at PATH together with its branch, or `branch`
-# for the branch alone, when the checkout at PATH stays. Sets `reasons` to
+# examine PATH WHAT: decides whether something may be removed: whether its
+# branch holds nothing that is not on main, and the checkout nothing that
+# would be lost with it. WHAT is `worktree` for the worktree at PATH
+# together with its branch, `step` for the branch alone when the worktree at
+# PATH stays, or `main` for the branch the main checkout is on. Sets `reasons` to
 # why not (empty when it may), and `branch`, `tip` and `remote` for the
 # removal. For a worktree it reads `listing`, git's list of the worktrees,
 # from its caller. Returns 3 when git or GitHub could not give an answer.
@@ -432,7 +436,10 @@ examine() {
   # The pull request must be the one this very commit was merged by: a
   # branch name can be used again, so the name alone proves nothing. A tip
   # equal to the merged head also means the branch holds no commit that the
-  # pull request did not.
+  # pull request did not. A stream's branch whose commits are all on
+  # origin/main needs no pull request: it was made for a step that was then
+  # dropped. The main checkout's is not taken on that ground: a task just
+  # begun there looks the same, and the checkout would be moved under it.
   local matched=0 merged_other='' open='' closed=''
   while IFS=$'\t' read -r number state head base merge standing; do
     [ -n "$number" ] || continue
@@ -455,9 +462,11 @@ examine() {
     esac
   done <<<"$prs"
 
+  local on_main=0
+  [ "$what" = main ] || ! git merge-base --is-ancestor "$tip" origin/main 2>/dev/null || on_main=1
   if [ -n "$open" ]; then
     reasons+=("pull request $open is open")
-  elif [ $matched -eq 0 ]; then
+  elif [ $matched -eq 0 ] && [ $on_main -eq 0 ]; then
     if [ -n "$merged_other" ]; then
       reasons+=("the branch tip ${tip:0:7} is not the commit that merged ($merged_other)")
     elif [ -n "$closed" ]; then
@@ -481,8 +490,8 @@ examine() {
   return 0
 }
 
-# delete_branch BRANCH TIP REMOTE: deletes a branch whose pull request
-# checks have passed, here and then on GitHub. git cannot see that a
+# delete_branch BRANCH TIP REMOTE: deletes a branch that examine found to
+# hold nothing unmerged, here and then on GitHub. git cannot see that a
 # squashed branch was merged, so the delete is forced. It is safe only
 # because those checks passed and the branch is still at the commit they
 # passed for. Returns 1 if anything was left behind.
@@ -506,7 +515,7 @@ delete_branch() {
         left=1
       fi
       ;;
-    differs) echo "kept     origin/$branch: it holds commits other than the merged one" ;;
+    differs) echo "kept     origin/$branch: it is at a commit other than the local branch's" ;;
   esac
   return $left
 }
@@ -514,7 +523,8 @@ delete_branch() {
 # cmd_step NAME: a task too large for one pull request is merged in steps,
 # each on its own branch, in one worktree. The branch being left passes the
 # checks clean makes of a branch before anything changes, so it is deleted
-# here: nothing of it is left for a later sweep to judge. The new branch is
+# here: nothing of it is left behind once the worktree has moved on. The
+# new branch is
 # made only once the old one is gone. A deletion that fails puts the
 # worktree back on the old branch, so that the command can be run again;
 # were the new branch made first, no command could finish the job.
@@ -531,7 +541,7 @@ cmd_step() {
   require_new_branch "$name"
 
   local reasons branch tip remote
-  examine "$here" branch || ask "git or GitHub gave no clear answer about this worktree's branch"
+  examine "$here" step || ask "git or GitHub gave no clear answer about this worktree's branch"
   if [ ${#reasons[@]} -gt 0 ]; then
     echo "kept     this worktree on ${branch:-a detached HEAD}"
     printf '           %s\n' "${reasons[@]}"
@@ -561,67 +571,76 @@ cmd_step() {
   scripts/worktree setup || die "setup failed; fix the cause, then run scripts/worktree setup"
 }
 
-cmd_clean() {
-  local dry_run=$1
-  require_main_checkout clean
-  case "$caller_dir/" in
-    "$main_root"/*) ;;
-    *) die "run this from inside the main checkout: $main_root" ;;
-  esac
-  require_github
-  git fetch --prune --quiet origin || ask "fetching from origin failed"
-  # Taken once, before anything changes, so that a failure ends the run with
-  # everything in place. examine reads it too.
-  local listing paths
-  listing=$(git worktree list --porcelain) || ask "git could not list the worktrees"
-  paths=$(sed -n 's/^worktree //p' <<<"$listing")
-
-  local failed=0 own_branch='' own_tip='' own_remote=''
+# clean_main_checkout DRY_RUN: a task done in the main checkout leaves it on
+# the task's branch. That branch passes the same checks as a worktree's
+# before the checkout returns to main, and main is then brought up to date.
+clean_main_checkout() {
+  local dry_run=$1 own_branch=''
   local reasons branch tip remote
-
-  # A task done in the main checkout leaves it on the task's branch. That
-  # branch passes the same checks as a worktree's before the checkout
-  # returns to main. If it fails them the run ends here: main cannot be
-  # updated from another branch, and the worktrees are judged against main.
   if [ "$(git symbolic-ref --quiet --short HEAD)" != main ]; then
-    examine "$main_root" branch || ask "git or GitHub gave no clear answer about the main checkout"
+    examine "$main_root" main || ask "git or GitHub gave no clear answer about the main checkout"
     if [ ${#reasons[@]} -gt 0 ]; then
       echo "kept     the main checkout on ${branch:-a detached HEAD}"
       printf '           %s\n' "${reasons[@]}"
-      echo "worktree: the main checkout is not on main; no worktree was examined." >&2
       exit 1
     fi
     own_branch=$branch
-    own_tip=$tip
-    own_remote=$remote
-    [ "$dry_run" -eq 0 ] || echo "would switch  the main checkout to main and remove branch $own_branch"
+  fi
+  if [ "$dry_run" -eq 1 ]; then
+    [ -z "$own_branch" ] || echo "would switch  the main checkout to main and remove branch $own_branch"
+    if ! git merge-base --is-ancestor main origin/main; then
+      echo "would stop    main holds commits that origin/main does not"
+    elif [ "$(git rev-parse main)" != "$(git rev-parse origin/main)" ]; then
+      echo "would update  main to origin/main"
+    fi
+    return 0
   fi
 
-  if [ "$dry_run" -eq 0 ]; then
-    # Known before the checkout leaves the task's branch: a later run looks
-    # only at the branch the checkout is on.
-    git merge-base --is-ancestor main origin/main ||
-      ask "main holds commits that origin/main does not, so it cannot be fast-forwarded"
-    # By default git would replace an ignored file that main has since
-    # begun to track, in the switch or in the fast-forward.
-    if [ -n "$own_branch" ]; then
-      git switch --quiet --no-overwrite-ignore main || die "switching the main checkout to main failed"
-      echo "switched the main checkout to main"
-    fi
-    git merge --quiet --ff-only --no-overwrite-ignore origin/main ||
-      ask "main could not be fast-forwarded to origin/main"
-    if [ -n "$own_branch" ] && ! delete_branch "$own_branch" "$own_tip" "$own_remote"; then
-      echo "worktree: to try again, switch the main checkout back to $own_branch and run clean." >&2
-      failed=1
-    fi
+  git merge-base --is-ancestor main origin/main ||
+    ask "main holds commits that origin/main does not, so it cannot be fast-forwarded"
+  # By default git would replace an ignored file that main has since
+  # begun to track, in the switch or in the fast-forward.
+  if [ -n "$own_branch" ]; then
+    git switch --quiet --no-overwrite-ignore main || die "switching the main checkout to main failed"
+    echo "switched the main checkout to main"
   fi
+  local before
+  before=$(git rev-parse HEAD)
+  git merge --quiet --ff-only --no-overwrite-ignore origin/main ||
+    ask "main could not be fast-forwarded to origin/main"
+  [ "$(git rev-parse HEAD)" = "$before" ] || echo "updated  main to origin/main"
+  if [ -n "$own_branch" ] && ! delete_branch "$own_branch" "$tip" "$remote"; then
+    echo "worktree: to try again, switch the main checkout back to $own_branch and run clean." >&2
+    exit 1
+  fi
+}
 
-  # Every worktree is judged before any is removed, so that a doubtful
+# clean_worktrees DRY_RUN NAME...: removes the worktrees named. Whether a
+# stream is finished is never inferred: a worktree between two steps looks
+# just like one whose last step has merged.
+clean_worktrees() {
+  local dry_run=$1
+  shift
+  # Taken once, before anything changes. examine reads it too.
+  local listing
+  listing=$(git worktree list --porcelain) || ask "git could not list the worktrees"
+
+  local name path paths=()
+  local -A seen
+  for name in "$@"; do
+    path=$worktrees_dir/$name
+    [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] && grep -qxF "worktree $path" <<<"$listing" ||
+      die "there is no worktree named $name in $worktrees_dir; nothing was removed"
+    [ -n "${seen[$path]:-}" ] || paths+=("$path")
+    seen[$path]=1
+  done
+
+  # Every worktree named is judged before any is removed, so that a doubtful
   # answer about one stops the run with all of them in place.
-  local path removable=() kept=0
+  local failed=0 removable=()
+  local reasons branch tip remote
   local -A branch_of tip_of remote_of
-  while IFS= read -r path; do
-    [ "$path" = "$main_root" ] && continue
+  for path in "${paths[@]}"; do
     examine "$path" worktree || ask "git or GitHub gave no clear answer about $path"
     if [ ${#reasons[@]} -eq 0 ]; then
       removable+=("$path")
@@ -629,11 +648,11 @@ cmd_clean() {
       tip_of[$path]=$tip
       remote_of[$path]=$remote
     else
-      kept=$((kept + 1))
+      failed=1
       echo "kept     $path"
       printf '           %s\n' "${reasons[@]}"
     fi
-  done <<<"$paths"
+  done
 
   local slug
   for path in "${removable[@]}"; do
@@ -661,9 +680,24 @@ cmd_clean() {
       failed=1
     fi
   done
-
-  [ ${#removable[@]} -gt 0 ] || [ $kept -gt 0 ] || echo "no worktrees to examine"
   exit $failed
+}
+
+cmd_clean() {
+  local dry_run=$1
+  shift
+  require_main_checkout clean
+  case "$caller_dir/" in
+    "$main_root"/*) ;;
+    *) die "run this from inside the main checkout: $main_root" ;;
+  esac
+  require_github
+  git fetch --prune --quiet origin || ask "fetching from origin failed"
+  if [ $# -eq 0 ]; then
+    clean_main_checkout "$dry_run"
+  else
+    clean_worktrees "$dry_run" "$@"
+  fi
 }
 
 case "${1:-}" in
@@ -684,11 +718,14 @@ case "${1:-}" in
     cmd_list
     ;;
   clean)
-    case "${2:-}" in
-      "") [ $# -eq 1 ] || { usage >&2; exit 2; }; cmd_clean 0 ;;
-      --dry-run) [ $# -eq 2 ] || { usage >&2; exit 2; }; cmd_clean 1 ;;
-      *) usage >&2; exit 2 ;;
-    esac
+    shift
+    if [ "${1:-}" = --dry-run ]; then
+      shift
+      cmd_clean 1 "$@"
+    else
+      [[ "${1:-}" != -* ]] || { usage >&2; exit 2; }
+      cmd_clean 0 "$@"
+    fi
     ;;
   -h | --help) usage ;;
   *) usage >&2; exit 2 ;;
