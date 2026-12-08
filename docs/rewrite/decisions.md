@@ -840,11 +840,14 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 
 - **No fixed viewport breakpoints.** v2 switches arrangement at 640px and 1024px with smaller adjustments at 320, 380, 400 and 768px; these are guesses about the screen.
 - **Decide by the space a component has**, using container queries, not by the size of the window.
-- **Derive every switch point from the content.** Use the cross-shaped table when a seat on each side plus the trick area fits; otherwise stack. Compute that from the card size, so the switch point moves if the card size changes.
+- **Derive every switch point from the content.** Each arrangement needs so many card widths across and down. Use the arrangement that allows the largest cards, and between equal sizes prefer the cross-shaped table, then the cross of the trick, then one row of the hand. The switch points therefore move if a size changes.
 - **Use card width as the base unit** for gaps, seat sizes and the trick area. Scale sizes smoothly between a minimum and a maximum.
 - **Put all of it in one pure layout function.** It takes the available width and height and the number of cards, and returns the arrangement to use and the card positions. It never measures what is on screen and feeds that back in; doing so caused jitter on mobile in v2. Start from v2's hand-fitting algorithm and improve it.
+- **A hand too wide for one row is rebalanced into two,** as in v2: suits are paired across the rows so that the rows are even and neighbouring suits differ in colour, and a suit is cut in two only when no pairing of whole suits is even enough. A short or missing suit is common, so breaking a fixed order would often leave lopsided rows. One search over every pairing replaces v2's four steps.
+- **The split is chosen once and remembered** until the hand fits in one row or a new round is dealt. While it has two rows, a played card leaves its row and no other card moves. Rebalancing after every card was rejected: suits would jump between rows during play. The layout function keeps nothing, so the hand's component remembers the split and passes the rows in.
 - **Handle height as well as width**, including short screens and a phone turned sideways. v2 has no height rules.
 - Keep the behaviours v2 achieves: the same kinds of arrangement, a fixed-height trick area, and a usable game down to very small screens.
+- `docs/table-layout.md` is the specification of all of it.
 
 **Other rules**
 
@@ -935,8 +938,9 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 
 **The trick area**
 
-- Keep two arrangements for trick cards: a cross, with each card in front of the seat that played it, and a single row in play order with name labels. **The layout function chooses by the height available**, not the width: the cross when it fits, the row when it does not. A wide but short window therefore gets the row. (12)
+- Keep two arrangements for trick cards: a cross, with each card in front of the seat that played it, and a single row in play order with name labels. **The layout function chooses between them as it chooses everything** (D-33): the one that allows the larger cards, and the cross when they allow the same. The row is the shorter, so it wins only where height is the limit, never by the window's width: a wide but short window gets the row. (12)
 - **Stack a trick's cards in the order played**, as v2 did: the first card played lies at the bottom and each later card on top of it, so that the last card played is the one fully visible. This is how a player reads the order of play. It applies to the current trick and to the "Last trick" panel. The layout function (D-33) returns the cards in play order with their place in the stack, and overlaps them in the cross enough for the stack to show. A completed trick lists its cards by seat and names its leader; play order is the seats from the leader round.
+- **Keep v2's jitter in the cross:** each card is moved a few hundredths of its width, by an amount fixed for the round and trick. Without it the cards line up exactly and are hard to tell apart at a glance. The trick's box is sized for every card moved its furthest, so the jitter never changes the layout. A slight rotation of each card as well is worth trying once a table can be seen; the box leaves room for it.
 - The "Last trick" panel follows the displayed moment (D-35). While a completed trick is held on the table, the panel still shows the trick before it, and changes when the table clears. (19)
 - Spectators get the normal pause, with no "next leader" exception. A spectator can fall behind when the players play through their own pauses; if several tricks complete during one pause, show each in order and give only the latest the full pause. This cannot happen to a seated player. (18)
 

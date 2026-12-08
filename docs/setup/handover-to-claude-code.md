@@ -208,7 +208,7 @@ then.
      package and the main session writes them. Keep logic worth independent
      tests in packages under `internal/`.
 2. **Accounts and sign-in** (D-10, D-11). Done: `internal/auth`, described
-   in `docs/sign-in.md`. Read that document before the fourth pull request.
+   in `docs/sign-in.md`. Read that document before the fourth unit.
    - A `.env` made before this needs the new lines from `.env.example`, and
      the development database needs `just db-reset`.
    - To sign in locally, run `just fakeidp` beside `just run`. An agent
@@ -473,14 +473,47 @@ D-33 to D-37, D-39 and D-42, with D-19 and D-20 for the connection and
 errors. Read `docs/rewrite/v2-reference/v2-behaviour-ui.md` when work
 reaches its area.
 
-Eight pull requests, in order. None is built yet; the first, the layout
-function, is next, and its approach has not been proposed. Propose each
-one's approach before building it.
+Eight units, in order, merged as three pull requests. The first unit is
+done; the second, the app's foundations, is next, and its approach has not
+been proposed. Propose each one's approach before building it.
 
-1. **The layout function** (D-33, D-36). One pure function with its tests:
-   the width, the height and the number of cards in; the arrangement and
-   the card positions out. It returns a trick's cards in play order with
-   their place in the stack (D-36).
+- **Each unit is reviewed alone and then committed on the branch, not
+  pushed.** It is built, reviewed and checked as `CLAUDE.md` says, and
+  presented uncommitted; on approval it is committed locally and the next
+  begins. Merging each unit was dropped after the first: nothing used the
+  layout function, and its sizes had not been seen on a screen.
+- **A pull request is opened where something runs and can be judged:**
+  after the fourth unit, when a game can be watched; after the seventh,
+  when one can be played to its end; and after the eighth.
+- CI runs only on a push, so between pull requests the checks are the ones
+  run locally. Merge `origin/main` into the branch at the start of each
+  unit.
+
+1. **The layout function** (D-33, D-36). Done: `web/src/table`, specified
+   in `docs/table-layout.md`. Read that document before the fourth pull
+   request.
+   - Nothing draws with it yet. `layoutTable` lays out the seats, the
+     trick area and the hand; `placeTrick` and `trickJitter` place a
+     trick's cards; `splitHand` and `oneRow` order a hand.
+   - **The hand's component must remember the split** of a hand in two
+     rows (D-33): the functions keep nothing. The specification says when
+     it is chosen and forgotten. Build that with the table.
+   - The functions name suits and positions with types of their own. Map
+     the generated `Suit` and `Seat` to them where the table is drawn; a
+     position is a seat as its viewer sees it, and someone watching needs a
+     seat chosen to stand at.
+   - Where the scoreboard and the bidding controls go is not laid out.
+     Decide it with the table, and give `layoutTable` the space left.
+   - Every size is in `METRICS`, chosen by arithmetic and not yet seen on
+     a screen. Expect to tune them with the table; the tests name the
+     sizes and hold no numbers. The tokens of the second unit
+     should take the card's sizes from there, not repeat them.
+   - The arrangement that allows the largest cards wins, so the stacked
+     table is used whenever the cross would cost any card size: the cross
+     appears from about 550 pixels of width. If that proves too eager to
+     stack, give the cross a margin in `choose`.
+   - To try, once a table can be seen: a slight rotation of each card of
+     the cross (D-36).
 2. **App foundations.** TypeScript generated from `proto/` (D-43) and the
    Connect transport; the Vite proxy for `/api` and sign-in, with
    `PUBLIC_URL` moved to the development server (D-10); TanStack Router
