@@ -49,6 +49,12 @@ type Notifier interface {
 	WatchGame(id storage.GameID) (changed <-chan struct{}, stop func())
 }
 
+// AITurns has the moves of AI players made.
+type AITurns interface {
+	// Play has the AI moves due in the game made. It does not wait for them.
+	Play(ctx context.Context, id storage.GameID)
+}
+
 // A Sink is where a stream sends. An error from it ends the stream.
 type Sink interface {
 	// Snapshot sends the whole game as it now stands.
@@ -63,13 +69,14 @@ type Sink interface {
 type Streams struct {
 	games    Games
 	notifier Notifier
+	aiTurns  AITurns
 	stopping <-chan struct{}
 }
 
 // New returns what opens streams. Closing stopping ends every open stream,
 // so that its page connects again at once; nil never does.
-func New(games Games, notifier Notifier, stopping <-chan struct{}) *Streams {
-	return &Streams{games: games, notifier: notifier, stopping: stopping}
+func New(games Games, notifier Notifier, aiTurns AITurns, stopping <-chan struct{}) *Streams {
+	return &Streams{games: games, notifier: notifier, aiTurns: aiTurns, stopping: stopping}
 }
 
 // A stream is one person following one game.
@@ -109,6 +116,12 @@ func (s *Streams) Run(ctx context.Context, id storage.GameID, player engine.Play
 	viewed, err := st.view(ctx)
 	if err != nil {
 		return err
+	}
+	if viewed.AIDue {
+		// AI players move as soon as their turn comes, so one found waiting
+		// was left behind: the server that should have moved it stopped
+		// first. Opening the game is what sets it going again.
+		s.aiTurns.Play(ctx, id)
 	}
 	if lastVersion != 0 && lastVersion == viewed.Version {
 		err = st.heartbeat(lastVersion)

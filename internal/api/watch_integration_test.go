@@ -73,6 +73,7 @@ func (s *streamEnv) serve(log *slog.Logger) (nommiev1connect.GameServiceClient, 
 		Auth:     s.acc.svc,
 		Games:    gameservice.New(s.acc.pool, discard()),
 		Notifier: n,
+		AITurns:  noAITurns{},
 		Stopping: s.stopping,
 		Limits:   s.limits,
 	})

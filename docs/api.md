@@ -54,6 +54,9 @@ comments in `proto/nommie/v1/game_service.proto` say what each does.
   own. The choices open to the caller are in the snapshot, set only when it
   is their turn: the bids with the reason any is refused, the trumps, the
   playable cards.
+- **An action answers before any AI player has moved.** Where it leaves an
+  AI to act, that move follows as a change of its own
+  (`docs/ai-turns.md`), and reaches the page on the game stream.
 - **A snapshot holds no account of what happened,** only what is now true.
   It carries the completed tricks of the round being played, and the last
   trick of the round before (`docs/live-updates.md`), so a page can show how

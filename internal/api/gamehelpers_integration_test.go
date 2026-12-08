@@ -20,6 +20,7 @@ import (
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
 	"github.com/robpatriot/nommie/internal/notify"
 	"github.com/robpatriot/nommie/internal/ratelimit"
+	"github.com/robpatriot/nommie/internal/storage"
 	"github.com/robpatriot/nommie/internal/trace"
 )
 
@@ -30,6 +31,12 @@ var gameLimit = ratelimit.Limit{Burst: 1 << 24, Every: time.Nanosecond}
 // missingGameID is an id no game has: ids come from a sequence that does not
 // reach it in a fresh database.
 const missingGameID int64 = 1 << 50
+
+// noAITurns leaves every AI player's move unmade, so that a test of
+// something else finds its game where it left it.
+type noAITurns struct{}
+
+func (noAITurns) Play(context.Context, storage.GameID) {}
 
 // gameEnv serves the whole API over real HTTP, on a database of the test's
 // own, and calls it with the generated client.
@@ -58,6 +65,7 @@ func newGameEnvLimited(t *testing.T, limits api.Limits) *gameEnv {
 		Games: gameservice.New(a.pool, discard()),
 		// Nothing listens: these tests open no stream.
 		Notifier: notify.New(a.pool, discard()),
+		AITurns:  noAITurns{},
 		Limits:   limits,
 	})
 	srv := start(t, h)

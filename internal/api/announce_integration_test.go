@@ -54,6 +54,7 @@ func newAnnouncedEnv(t *testing.T) (*gameEnv, *announced) {
 		Auth:     acc.svc,
 		Games:    gameservice.New(acc.pool, discard()),
 		Notifier: notifier,
+		AITurns:  noAITurns{},
 		Limits:   api.Limits{Calls: gameLimit, SignIn: gameLimit},
 	}))
 	base := srv.URL + api.Prefix

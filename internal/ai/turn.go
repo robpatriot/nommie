@@ -32,14 +32,27 @@ func TakeTurn(state engine.State) (Turn, error) {
 	return takeTurn(state, playerFor)
 }
 
-func takeTurn(state engine.State, pick func(engine.AI) Player) (Turn, error) {
+// Due reports whether the move due is an AI player's, which is when TakeTurn
+// has a move to make.
+func Due(state engine.State) bool {
+	_, _, _, due := toAct(state)
+	return due
+}
+
+// toAct returns the AI player whose move is due, with its seat and its game.
+func toAct(state engine.State) (engine.Seat, engine.Game, engine.AI, bool) {
 	seat, due := engine.ToAct(state)
 	game, started := gameOf(state)
 	if !due || !started {
-		return Turn{}, ErrNotAITurn
+		return 0, engine.Game{}, engine.AI{}, false
 	}
 	occupant, isAI := game.Seats[seat].(engine.AI)
-	if !isAI {
+	return seat, game, occupant, isAI
+}
+
+func takeTurn(state engine.State, pick func(engine.AI) Player) (Turn, error) {
+	seat, game, occupant, due := toAct(state)
+	if !due {
 		return Turn{}, ErrNotAITurn
 	}
 

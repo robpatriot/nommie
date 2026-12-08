@@ -10,6 +10,8 @@ import (
 	"testing"
 )
 
+func finishNothing(context.Context) error { return nil }
+
 func TestLiveness(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -40,7 +42,9 @@ func TestServeStopsCleanlyOnCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	log := slog.New(slog.DiscardHandler)
-	go func() { done <- serve(ctx, log, ln, newHandler(log, fakeDB{}, http.NotFoundHandler()), func() {}) }()
+	go func() {
+		done <- serve(ctx, log, ln, newHandler(log, fakeDB{}, http.NotFoundHandler()), func() {}, finishNothing)
+	}()
 
 	// Without keep-alive the connection is closed before shutdown begins.
 	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
@@ -100,7 +104,7 @@ func TestServeEndsOpenStreamsBeforeShuttingDown(t *testing.T) {
 	done := make(chan error, 1)
 	log := slog.New(slog.DiscardHandler)
 	go func() {
-		done <- serve(ctx, log, ln, newHandler(log, fakeDB{}, stream), func() { close(stopping) })
+		done <- serve(ctx, log, ln, newHandler(log, fakeDB{}, stream), func() { close(stopping) }, finishNothing)
 	}()
 
 	resp, err := http.Get("http://" + ln.Addr().String() + "/api/stream")
@@ -125,5 +129,60 @@ func TestServeEndsOpenStreamsBeforeShuttingDown(t *testing.T) {
 	}
 	if string(rest) != "last\n" {
 		t.Errorf("after the stop the stream sent %q, want its last message", rest)
+	}
+}
+
+// Shutdown waits for the work left running, after the calls have ended, and
+// reports it when that work does not finish in time.
+func TestServeFinishesBackgroundWorkLast(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		finish  error
+		wantErr bool
+	}{
+		{"finished", nil, false},
+		{"not finished", context.DeadlineExceeded, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ln, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatalf("listening: %v", err)
+			}
+			var order []string
+			ctx, cancel := context.WithCancel(t.Context())
+			log := slog.New(slog.DiscardHandler)
+			done := make(chan error, 1)
+			go func() {
+				done <- serve(ctx, log, ln, newHandler(log, fakeDB{}, http.NotFoundHandler()),
+					func() { order = append(order, "streams") },
+					func(ctx context.Context) error {
+						order = append(order, "finish")
+						if ctx.Err() != nil {
+							t.Error("finish was given a context that had already ended")
+						}
+						if _, err := net.Dial("tcp", ln.Addr().String()); err == nil {
+							t.Error("the server still accepted connections when finish was called")
+						}
+						return tt.finish
+					})
+			}()
+			// A call answered shows the server is serving. Stopped before
+			// that, it would close the listener only later.
+			client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
+			resp, err := client.Get("http://" + ln.Addr().String() + "/healthz")
+			if err != nil {
+				t.Fatalf("calling the running server: %v", err)
+			}
+			_ = resp.Body.Close()
+
+			cancel()
+			err = <-done
+			if (err != nil) != tt.wantErr {
+				t.Errorf("serve returned %v, want an error: %t", err, tt.wantErr)
+			}
+			if len(order) != 2 || order[0] != "streams" || order[1] != "finish" {
+				t.Errorf("shutdown ran %v, want streams then finish", order)
+			}
+		})
 	}
 }

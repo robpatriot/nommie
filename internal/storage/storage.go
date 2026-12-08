@@ -68,6 +68,20 @@ func GameVersion(ctx context.Context, conn Conn, id GameID) (int64, error) {
 	return row.Version, nil
 }
 
+// StartedGamesWithAI returns the id of every game being played that has an AI
+// player in a seat, oldest first.
+func StartedGamesWithAI(ctx context.Context, conn Conn) ([]GameID, error) {
+	rows, err := db.New(conn).ListStartedGamesWithAI(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("listing the started games with an AI player: %w", err)
+	}
+	ids := make([]GameID, len(rows))
+	for i, id := range rows {
+		ids[i] = GameID(id)
+	}
+	return ids, nil
+}
+
 // DeleteGame removes a game and everything stored for it.
 func DeleteGame(ctx context.Context, tx pgx.Tx, id GameID) error {
 	n, err := db.New(tx).DeleteGame(ctx, int64(id))
