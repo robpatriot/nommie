@@ -1,0 +1,69 @@
+{
+  "app": {
+    "name": "Nommie"
+  },
+  "loading": "Chargement…",
+  "signIn": {
+    "prompt": "Connectez-vous pour jouer.",
+    "button": "Se connecter",
+    "failed": {
+      "cancelled": "La connexion a été annulée.",
+      "restricted": "Votre adresse e-mail n’est pas autorisée à créer un compte ici.",
+      "unverified": "Votre fournisseur de connexion n’a pas vérifié votre adresse e-mail.",
+      "failed": "La connexion n’a pas abouti. Veuillez réessayer."
+    }
+  },
+  "header": {
+    "signOut": "Se déconnecter",
+    "signingOut": "Déconnexion…"
+  },
+  "home": {
+    "welcome": "Bienvenue, {name}"
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "body": "Il n’y a rien à cette adresse.",
+    "home": "Aller à l’accueil"
+  },
+  "startFailed": {
+    "title": "Nommie n’a pas pu démarrer",
+    "retry": "Réessayer"
+  },
+  "toast": {
+    "region": "Notifications",
+    "dismiss": "Fermer"
+  },
+  "traceId": {
+    "label": "Référence",
+    "copy": "Copier",
+    "copied": "Copié"
+  },
+  "errors": {
+    "UNAUTHENTICATED": "Vous êtes déconnecté. Connectez-vous pour continuer.",
+    "RATE_LIMITED": "Trop de requêtes. Réessayez dans {retry_after, plural, one {# seconde} other {# secondes}}.",
+    "SERVICE_UNAVAILABLE": "Le serveur est injoignable pour le moment.",
+    "TIMEOUT": "Le serveur a mis trop de temps à répondre.",
+    "INTERNAL": "Une erreur s’est produite sur le serveur.",
+    "VALIDATION_ERROR": "La requête n’était pas valide.",
+    "GAME_NOT_FOUND": "Cette partie n’existe pas ou a été supprimée.",
+    "VERSION_CONFLICT": "La partie a changé avant l’arrivée de votre action. Veuillez réessayer.",
+    "PHASE_MISMATCH": "Impossible à ce stade de la partie.",
+    "OUT_OF_TURN": "Ce n’est pas votre tour.",
+    "BID_NOT_ALLOWED": "{reason, select, BID_REASON_OUT_OF_RANGE {Annoncez entre {min} et {max}.} BID_REASON_ZERO_LIMIT {Vous avez annoncé 0 à chacune des trois dernières manches : vous ne pouvez plus annoncer 0.} BID_REASON_DEALER_SUM {En tant que donneur, votre annonce ne peut pas porter le total des annonces au nombre de plis.} other {Cette annonce n’est pas autorisée.}}",
+    "CARD_NOT_IN_HAND": "Vous n’avez pas cette carte.",
+    "MUST_FOLLOW_SUIT": "Vous devez fournir la couleur demandée.",
+    "NOT_IN_LOBBY": "Ce n’est possible qu’avant le début de la partie.",
+    "GAME_OVER": "Cette partie est terminée.",
+    "NO_SEAT_TO_TAKE_BACK": "Vous n’avez pas de place à reprendre dans cette partie.",
+    "NOT_HOST": "Seul l’hôte peut faire cela.",
+    "ALREADY_SEATED": "Vous avez déjà une place dans cette partie.",
+    "NOT_SEATED": "Cette personne n’a pas de place dans cette partie.",
+    "GAME_FULL": "Cette partie est complète.",
+    "FREE_SEAT_AVAILABLE": "Une place est libre. Prenez-la plutôt que celle d’un joueur IA.",
+    "SEAT_NOT_AI": "Cette place n’est pas occupée par un joueur IA.",
+    "CANNOT_REMOVE_SELF": "Vous ne pouvez pas vous retirer vous-même. Quittez plutôt la partie.",
+    "CANNOT_START": "La partie ne peut commencer que lorsque toutes les places sont prises et que tout le monde est prêt.",
+    "NETWORK_ERROR": "Connexion impossible. Vérifiez votre connexion et réessayez.",
+    "UNKNOWN": "Une erreur s’est produite."
+  }
+}

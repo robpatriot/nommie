@@ -1,0 +1,69 @@
+{
+  "app": {
+    "name": "Nommie"
+  },
+  "loading": "Wird geladen …",
+  "signIn": {
+    "prompt": "Melde dich an, um zu spielen.",
+    "button": "Anmelden",
+    "failed": {
+      "cancelled": "Die Anmeldung wurde abgebrochen.",
+      "restricted": "Mit deiner E-Mail-Adresse kann hier kein Konto angelegt werden.",
+      "unverified": "Dein Anmeldedienst hat deine E-Mail-Adresse nicht bestätigt.",
+      "failed": "Die Anmeldung hat nicht geklappt. Bitte versuche es noch einmal."
+    }
+  },
+  "header": {
+    "signOut": "Abmelden",
+    "signingOut": "Abmeldung …"
+  },
+  "home": {
+    "welcome": "Willkommen, {name}"
+  },
+  "notFound": {
+    "title": "Seite nicht gefunden",
+    "body": "Unter dieser Adresse gibt es nichts.",
+    "home": "Zur Startseite"
+  },
+  "startFailed": {
+    "title": "Nommie konnte nicht starten",
+    "retry": "Erneut versuchen"
+  },
+  "toast": {
+    "region": "Benachrichtigungen",
+    "dismiss": "Schließen"
+  },
+  "traceId": {
+    "label": "Referenz",
+    "copy": "Kopieren",
+    "copied": "Kopiert"
+  },
+  "errors": {
+    "UNAUTHENTICATED": "Du bist abgemeldet. Melde dich an, um weiterzumachen.",
+    "RATE_LIMITED": "Zu viele Anfragen. Versuche es in {retry_after, plural, one {# Sekunde} other {# Sekunden}} noch einmal.",
+    "SERVICE_UNAVAILABLE": "Der Server ist gerade nicht erreichbar.",
+    "TIMEOUT": "Der Server hat zu lange für die Antwort gebraucht.",
+    "INTERNAL": "Auf dem Server ist ein Fehler aufgetreten.",
+    "VALIDATION_ERROR": "Die Anfrage war ungültig.",
+    "GAME_NOT_FOUND": "Dieses Spiel gibt es nicht, oder es wurde gelöscht.",
+    "VERSION_CONFLICT": "Das Spiel hat sich geändert, bevor deine Aktion ankam. Bitte versuche es noch einmal.",
+    "PHASE_MISMATCH": "Das ist in diesem Abschnitt des Spiels nicht möglich.",
+    "OUT_OF_TURN": "Du bist nicht an der Reihe.",
+    "BID_NOT_ALLOWED": "{reason, select, BID_REASON_OUT_OF_RANGE {Sage zwischen {min} und {max} an.} BID_REASON_ZERO_LIMIT {Du hast in jeder der letzten drei Runden 0 angesagt und kannst nicht noch einmal 0 ansagen.} BID_REASON_DEALER_SUM {Als Geber darfst du nicht so ansagen, dass die Ansagen zusammen die Zahl der Stiche ergeben.} other {Diese Ansage ist nicht erlaubt.}}",
+    "CARD_NOT_IN_HAND": "Du hast diese Karte nicht.",
+    "MUST_FOLLOW_SUIT": "Du musst Farbe bekennen.",
+    "NOT_IN_LOBBY": "Das geht nur, bevor das Spiel beginnt.",
+    "GAME_OVER": "Dieses Spiel ist beendet.",
+    "NO_SEAT_TO_TAKE_BACK": "Du hast in diesem Spiel keinen Platz, den du zurücknehmen kannst.",
+    "NOT_HOST": "Das kann nur der Gastgeber.",
+    "ALREADY_SEATED": "Du hast in diesem Spiel schon einen Platz.",
+    "NOT_SEATED": "Diese Person hat in diesem Spiel keinen Platz.",
+    "GAME_FULL": "Dieses Spiel ist voll.",
+    "FREE_SEAT_AVAILABLE": "Ein Platz ist frei. Nimm diesen statt des Platzes eines KI-Spielers.",
+    "SEAT_NOT_AI": "Dieser Platz gehört keinem KI-Spieler.",
+    "CANNOT_REMOVE_SELF": "Du kannst dich nicht selbst entfernen. Verlasse stattdessen das Spiel.",
+    "CANNOT_START": "Das Spiel kann erst beginnen, wenn alle Plätze besetzt und alle bereit sind.",
+    "NETWORK_ERROR": "Keine Verbindung. Prüfe deine Verbindung und versuche es noch einmal.",
+    "UNKNOWN": "Etwas ist schiefgelaufen."
+  }
+}

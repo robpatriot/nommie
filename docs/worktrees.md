@@ -106,9 +106,9 @@ front-end dev server and the tests at the same time as the others.
 
 | | Main checkout | Worktree |
 |---|---|---|
-| Server (`LISTEN_ADDR`, `PUBLIC_URL`) | port 8080 | 8080 plus the offset |
+| Server (`LISTEN_ADDR`) | port 8080 | 8080 plus the offset |
 | Fake identity provider (`OIDC_ISSUER_URL`) | port 8081 | 8081 plus the offset |
-| Front-end dev server | port 5173, or the next free one | 5173 plus the offset; it fails if that is taken |
+| Front-end dev server (`PUBLIC_URL`) | port 5173 | 5173 plus the offset |
 | Development database | `nommie` | `nommie_dev_<slug>` |
 | Test databases | `nommie_test_main_<run>_<role>` | `nommie_test_<slug>_<run>_<role>` |
 

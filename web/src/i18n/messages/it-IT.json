@@ -1,0 +1,69 @@
+{
+  "app": {
+    "name": "Nommie"
+  },
+  "loading": "Caricamento…",
+  "signIn": {
+    "prompt": "Accedi per giocare.",
+    "button": "Accedi",
+    "failed": {
+      "cancelled": "L’accesso è stato annullato.",
+      "restricted": "Il tuo indirizzo email non è autorizzato a creare un account qui.",
+      "unverified": "Il tuo provider di accesso non ha verificato il tuo indirizzo email.",
+      "failed": "L’accesso non è riuscito. Riprova."
+    }
+  },
+  "header": {
+    "signOut": "Esci",
+    "signingOut": "Uscita in corso…"
+  },
+  "home": {
+    "welcome": "Benvenuto, {name}"
+  },
+  "notFound": {
+    "title": "Pagina non trovata",
+    "body": "Non c’è niente a questo indirizzo.",
+    "home": "Vai alla pagina iniziale"
+  },
+  "startFailed": {
+    "title": "Impossibile avviare Nommie",
+    "retry": "Riprova"
+  },
+  "toast": {
+    "region": "Notifiche",
+    "dismiss": "Chiudi"
+  },
+  "traceId": {
+    "label": "Riferimento",
+    "copy": "Copia",
+    "copied": "Copiato"
+  },
+  "errors": {
+    "UNAUTHENTICATED": "Sei disconnesso. Accedi per continuare.",
+    "RATE_LIMITED": "Troppe richieste. Riprova tra {retry_after, plural, one {# secondo} other {# secondi}}.",
+    "SERVICE_UNAVAILABLE": "Al momento il server non è raggiungibile.",
+    "TIMEOUT": "Il server ha impiegato troppo tempo a rispondere.",
+    "INTERNAL": "Si è verificato un errore sul server.",
+    "VALIDATION_ERROR": "La richiesta non era valida.",
+    "GAME_NOT_FOUND": "Questa partita non esiste o è stata eliminata.",
+    "VERSION_CONFLICT": "La partita è cambiata prima che arrivasse la tua azione. Riprova.",
+    "PHASE_MISMATCH": "Non è possibile in questa fase della partita.",
+    "OUT_OF_TURN": "Non è il tuo turno.",
+    "BID_NOT_ALLOWED": "{reason, select, BID_REASON_OUT_OF_RANGE {Dichiara tra {min} e {max}.} BID_REASON_ZERO_LIMIT {Hai dichiarato 0 in ciascuno degli ultimi tre giri, quindi non puoi dichiarare di nuovo 0.} BID_REASON_DEALER_SUM {Come mazziere, la tua dichiarazione non può far sì che il totale delle dichiarazioni sia uguale al numero di prese.} other {Questa dichiarazione non è consentita.}}",
+    "CARD_NOT_IN_HAND": "Non hai quella carta.",
+    "MUST_FOLLOW_SUIT": "Devi rispondere al seme.",
+    "NOT_IN_LOBBY": "Si può fare solo prima che la partita inizi.",
+    "GAME_OVER": "Questa partita è finita.",
+    "NO_SEAT_TO_TAKE_BACK": "Non hai un posto da riprendere in questa partita.",
+    "NOT_HOST": "Solo l’host può farlo.",
+    "ALREADY_SEATED": "Hai già un posto in questa partita.",
+    "NOT_SEATED": "Questa persona non ha un posto in questa partita.",
+    "GAME_FULL": "Questa partita è al completo.",
+    "FREE_SEAT_AVAILABLE": "C’è un posto libero. Prendi quello invece del posto di un giocatore IA.",
+    "SEAT_NOT_AI": "Quel posto non è occupato da un giocatore IA.",
+    "CANNOT_REMOVE_SELF": "Non puoi rimuovere te stesso. Abbandona invece la partita.",
+    "CANNOT_START": "La partita può iniziare solo quando tutti i posti sono occupati e tutti sono pronti.",
+    "NETWORK_ERROR": "Impossibile connettersi. Controlla la connessione e riprova.",
+    "UNKNOWN": "Qualcosa è andato storto."
+  }
+}

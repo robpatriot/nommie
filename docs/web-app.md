@@ -1,0 +1,180 @@
+# The web app
+
+How the front end is put together, and the one way each thing is done. The
+code is under `web/`. The table's layout has its own document,
+`docs/table-layout.md`; the API is in `docs/api.md` and sign-in in
+`docs/sign-in.md`.
+
+## Running it
+
+Run `just run`, `just fakeidp` and `just run-web` side by side, and open
+`PUBLIC_URL` (`http://localhost:5173` in the main checkout). The dev server
+serves the page and passes everything under `/api` to the Go server at
+`LISTEN_ADDR`, so the page and the API share one origin, as they do behind
+Caddy. `PUBLIC_URL` must therefore be the dev server's address: sign-in comes
+back to it, the session cookie is named after its port, and the server refuses
+a change from any other origin. The dev server will not start on another port
+if its own is taken.
+
+## Starting the app
+
+`createApp` in `web/src/app/createApp.tsx` is the one way the app starts. It
+is handed how calls reach the server (a Connect transport), the call that ends
+the session, the browser's languages, and optionally where the address is
+kept. `main.tsx` hands it the network's; a test hands it the fake server's
+(see Testing). As it is created, it asks the server who is signed in, once.
+
+Components reach what `createApp` made through `useServices()`: the API's
+clients, the session, the toasts and the sign-out call.
+
+## Calling the server
+
+- The TypeScript for the API is generated from `proto/` into `web/src/gen` by
+  `scripts/generate`, and committed. Never edit it.
+- Every call goes through the clients of `createApi` (`web/src/api/client.ts`):
+  `api.user` and `api.game`. They use Connect's JSON encoding, which can be
+  read in the browser's network tab.
+- Every call, unary or stream, is sent with a new trace id in the
+  `X-Trace-Id` header: 32 lower-case hex characters.
+- **Every failure is an `ApiError`**, with a code, the parameters its message
+  needs, and a trace id. Nothing else is thrown by a call, and a stream that
+  fails part-way fails with one too.
+
+| The failure | Code | Trace id |
+|---|---|---|
+| The server's own error, with its `ErrorDetail` | the detail's code and parameters; an unspecified code, or one this page does not know, is `UNKNOWN` | the detail's, or the one sent if it has none |
+| No `ErrorDetail`, Connect code `unavailable` (a proxy with no server behind it) | `SERVICE_UNAVAILABLE` | the one sent |
+| No `ErrorDetail`, Connect code `deadline_exceeded` | `TIMEOUT` | the one sent |
+| The browser's `fetch` failed: no answer arrived, or it refused the one that did, such as a redirect | `NETWORK_ERROR` | the one sent |
+| Anything else without an `ErrorDetail` | `UNKNOWN` | the one sent |
+
+- `UNAUTHENTICATED` comes only from the server's `ErrorDetail`. A bare
+  Connect `unauthenticated`, which a proxy could cause, is `UNKNOWN`.
+- **Signed out is handled in one place:** when any call fails with
+  `UNAUTHENTICATED`, the client tells the session, and the person sees
+  sign-in in place of the page. No other code reacts to it.
+- `SERVICE_UNAVAILABLE`, `TIMEOUT` and `NETWORK_ERROR` never mean signed out.
+
+### Signing in and out
+
+The sign-in endpoints are plain HTTP, not calls of the API
+(`web/src/api/auth.ts`). Signing in is a link the browser follows. `signOut()`
+posts to `/api/auth/sign-out` with a trace id of its own, and fails with an
+`ApiError` too:
+
+| The answer | Code |
+|---|---|
+| None at all | `NETWORK_ERROR` |
+| 429 with a `Retry-After` header | `RATE_LIMITED`, with `retry_after` as the header gives it |
+| 502, 503 or 504 | `SERVICE_UNAVAILABLE` |
+| Any other that is not a success | `UNKNOWN` |
+
+## Who is signed in
+
+The session (`web/src/session/session.ts`) is `loading`, `signedIn` with the
+user, `signedOut`, or `failed` with an error. Reading the user:
+
+- calls `GetMe`, and calls it once more if the first failed with
+  `NETWORK_ERROR`;
+- is `signedOut` if it fails with `UNAUTHENTICATED`;
+- is `failed` for any other failure, `SERVICE_UNAVAILABLE` included.
+
+What the root shows, at every address:
+
+| Session | Shown |
+|---|---|
+| `loading` | a loading line |
+| `failed` | a page saying the app could not start, with the error's message, its trace id and a button that reads the user again |
+| `signedOut` | sign-in, at the same address |
+| `signedIn` | the header and the page for the address |
+
+A page is shown only to someone signed in, so a page gets the user from
+`useUser()`.
+
+**Signed out,** sign-in shows the app's name, a prompt and a sign-in link to
+`/api/auth/sign-in?return_to=<path>`, where the path is the current address's
+path and query without `sign_in_error`. Signing in therefore returns the
+person to where they were. When the address carries `sign_in_error`, a
+message for its reason is shown: `cancelled`, `restricted`, `unverified` or
+`failed`; any other value is shown as `failed`.
+
+**Signed in,** the header shows the app's name, linking home, the person's
+display name, and a sign-out button. While signing out the button is
+disabled. Once the session has ended the person sees sign-in at the same
+address; if it could not be ended, an error toast says why and the button can
+be used again.
+
+## Pages
+
+- Routes are written in code in `web/src/app/router.tsx`, with TanStack
+  Router; each page is a component in `web/src/pages`. A route is added
+  there, as a child of the root route.
+- `/` is the home page, which welcomes the person by display name.
+- An address no route has shows a page saying so, with a link home.
+
+## Text and languages
+
+- **Every word on screen comes from the message files** in
+  `web/src/i18n/messages`, one for each of en-GB, fr-FR, de-DE, es-ES and
+  it-IT. en-GB is the reference the others follow.
+- The locale comes from the browser's languages, taken in order of
+  preference: the first that names a locale exactly, or else shares its
+  language, decides (`fr-CA` gives fr-FR, even ahead of an exact `de-DE`).
+  With no match, en-GB. The page's `lang` is set to it.
+- Messages use ICU syntax: `{name}`, `{n, plural, …}`, `{x, select, …}`.
+  Write apostrophes as `’`: a straight one starts a quotation in ICU.
+- An error's message is `errors.<CODE>`, given the error's parameters.
+  `ErrorDetails` (`web/src/errors`) is the one way to show an error: the
+  message, then the trace id with a button that copies it.
+- Three checks keep the files whole:
+  - the type check: every key a component uses must be in en-GB, which has
+    a message for every code an `ApiError` can have;
+  - `web/src/i18n/messages.test.ts`: every locale has exactly en-GB's keys,
+    each message parses, and each has the same placeholders and the same
+    options in each `plural` and `select`;
+  - the lint rule `nommie/no-literal-text` (`web/eslint-rules`), which
+    refuses text written directly in a component, and text written
+    directly into an attribute a person reads or hears, such as `alt`,
+    `title`, `placeholder` and `aria-label`. A string with no letters is
+    allowed. Text put together in code and then shown is not seen by the
+    rule.
+- A new message is added to all five files in the same change.
+
+## Styles
+
+- Each component has its styles beside it in a CSS Module.
+- Every colour, space, size and radius is a custom property in
+  `web/src/styles/tokens.css`, and components use only those. A colour gives
+  its light and its dark value with `light-dark()`; the browser's scheme
+  chooses.
+- The card's sizes are not tokens: the table's layout computes them for the
+  space it has.
+- Buttons take their look from `web/src/styles/controls.module.css`.
+
+## Toasts
+
+- Toasts appear in one corner of the screen, at the bottom on the right, at
+  every size.
+- A failed action is reported with `toasts.showError(error)`. An error toast
+  shows the error as `ErrorDetails` does and stays until it is dismissed.
+- A page that cannot load at all shows its error in the page, with a button
+  to try again, and raises no toast.
+
+## Testing
+
+Tests replace only the server, and use the real components, helpers and
+connection code (`docs/testing.md` has the general rules).
+
+- `createFakeServer(handlers)` (`web/src/test/fakeServer.ts`) is a server on
+  Connect's in-memory transport. A test writes its answers as handlers of
+  the generated services; a method without one answers "unimplemented".
+  `received` lists every call it got, with the trace id it carried. While
+  `offline` is true, every call fails as the browser's `fetch` does when no
+  answer arrives. `serverError(code, params)` is an error as the server's
+  code answers it, for a handler to throw; `aUser()` makes a user.
+- `renderApp({ server, path, languages, signOut })`
+  (`web/src/test/renderApp.tsx`) starts the whole app on the fake, at an
+  address, and returns the sign-out call as a mock. `t` gives the en-GB text
+  of a message, so that a test finds what is on screen without repeating its
+  wording.
+- Pure functions are tested directly.

@@ -1,0 +1,69 @@
+{
+  "app": {
+    "name": "Nommie"
+  },
+  "loading": "Loading…",
+  "signIn": {
+    "prompt": "Sign in to play.",
+    "button": "Sign in",
+    "failed": {
+      "cancelled": "Sign-in was cancelled.",
+      "restricted": "Your email address isn’t allowed to create an account here.",
+      "unverified": "Your sign-in provider hasn’t verified your email address.",
+      "failed": "Sign-in didn’t work. Please try again."
+    }
+  },
+  "header": {
+    "signOut": "Sign out",
+    "signingOut": "Signing out…"
+  },
+  "home": {
+    "welcome": "Welcome, {name}"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "There’s nothing at this address.",
+    "home": "Go to the home page"
+  },
+  "startFailed": {
+    "title": "Nommie couldn’t start",
+    "retry": "Try again"
+  },
+  "toast": {
+    "region": "Notifications",
+    "dismiss": "Dismiss"
+  },
+  "traceId": {
+    "label": "Reference",
+    "copy": "Copy",
+    "copied": "Copied"
+  },
+  "errors": {
+    "UNAUTHENTICATED": "You’re signed out. Sign in to carry on.",
+    "RATE_LIMITED": "Too many requests. Try again in {retry_after, plural, one {# second} other {# seconds}}.",
+    "SERVICE_UNAVAILABLE": "The server can’t be reached just now.",
+    "TIMEOUT": "The server took too long to answer.",
+    "INTERNAL": "Something went wrong on the server.",
+    "VALIDATION_ERROR": "The request wasn’t valid.",
+    "GAME_NOT_FOUND": "This game doesn’t exist, or has been deleted.",
+    "VERSION_CONFLICT": "The game changed before your action arrived. Please try again.",
+    "PHASE_MISMATCH": "That can’t be done at this stage of the game.",
+    "OUT_OF_TURN": "It isn’t your turn.",
+    "BID_NOT_ALLOWED": "{reason, select, BID_REASON_OUT_OF_RANGE {Bid between {min} and {max}.} BID_REASON_ZERO_LIMIT {You’ve bid 0 in each of the last three rounds, so you can’t bid 0 again.} BID_REASON_DEALER_SUM {As dealer, your bid can’t make the bids add up to the number of tricks.} other {That bid isn’t allowed.}}",
+    "CARD_NOT_IN_HAND": "You don’t hold that card.",
+    "MUST_FOLLOW_SUIT": "You must follow suit.",
+    "NOT_IN_LOBBY": "That can only be done before the game starts.",
+    "GAME_OVER": "This game has ended.",
+    "NO_SEAT_TO_TAKE_BACK": "You have no seat to take back in this game.",
+    "NOT_HOST": "Only the host can do that.",
+    "ALREADY_SEATED": "You already have a seat in this game.",
+    "NOT_SEATED": "That person has no seat in this game.",
+    "GAME_FULL": "This game is full.",
+    "FREE_SEAT_AVAILABLE": "A seat is free. Take that one instead of an AI player’s.",
+    "SEAT_NOT_AI": "That seat isn’t held by an AI player.",
+    "CANNOT_REMOVE_SELF": "You can’t remove yourself. Leave the game instead.",
+    "CANNOT_START": "The game can’t start until every seat is filled and everyone is ready.",
+    "NETWORK_ERROR": "Couldn’t connect. Check your connection and try again.",
+    "UNKNOWN": "Something went wrong."
+  }
+}

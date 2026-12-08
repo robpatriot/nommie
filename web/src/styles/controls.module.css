@@ -1,0 +1,23 @@
+/* The look of the app's buttons, shared by every component that has one. */
+.button {
+  display: inline-block;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-small);
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.quiet {
+  composes: button;
+  background: transparent;
+  color: var(--color-text);
+  border-color: var(--color-border);
+}

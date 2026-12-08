@@ -12,13 +12,14 @@ and the rate limits. The definitions are in `proto/`; the code is
 - A call is a `POST` to `/api/<package>.<Service>/<Method>`, such as
   `/api/nommie.v1.UserService/GetMe`. The server accepts the binary and the
   JSON encoding.
-- The Go code generated from the definitions is committed in
-  `internal/gen`. `scripts/generate` regenerates it. No TypeScript is
-  generated yet.
+- The code generated from the definitions is committed: Go in
+  `internal/gen`, TypeScript in `web/src/gen`. `scripts/generate`
+  regenerates both.
 - `scripts/lint` lints the definitions and compares them with those on the
   main branch: a change that would break a page loaded before it, in either
-  encoding, fails. Buf's version is pinned in `.buf-version`, and the two
-  generator plugins in `go.mod`.
+  encoding, fails. Buf's version is pinned in `.buf-version`, the two Go
+  generator plugins in `go.mod`, and the TypeScript one in
+  `web/package.json`.
 - A request message may be 64 KiB at most.
 
 ## Who may call
