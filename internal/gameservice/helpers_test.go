@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -133,7 +134,7 @@ func (e *env) view(id storage.GameID, player engine.PlayerID) gameservice.Viewed
 func (e *env) table(id storage.GameID, player engine.PlayerID, action engine.TableAction) gameservice.Change {
 	e.t.Helper()
 	before := e.view(id, player).Version
-	c, err := e.svc.ChangeTable(e.t.Context(), id, player, before, action)
+	c, err := e.svc.ChangeTable(e.t.Context(), id, player, before, action, time.Now())
 	if err != nil {
 		e.t.Fatalf("player %d: %T refused: %v", player, action, err)
 	}
@@ -182,7 +183,7 @@ func (e *env) started(humans int) (storage.GameID, []engine.PlayerID) {
 func (e *env) move(id storage.GameID, player engine.PlayerID, action engine.Action) gameservice.Change {
 	e.t.Helper()
 	before := e.view(id, player).Version
-	c, err := e.svc.Move(e.t.Context(), id, player, before, action)
+	c, err := e.svc.Move(e.t.Context(), id, player, before, action, time.Now())
 	if err != nil {
 		e.t.Fatalf("player %d: %+v refused: %v", player, action, err)
 	}
@@ -193,7 +194,7 @@ func (e *env) move(id storage.GameID, player engine.PlayerID, action engine.Acti
 func (e *env) aiMove(id storage.GameID, viewer engine.PlayerID) gameservice.Change {
 	e.t.Helper()
 	before := e.view(id, viewer).Version
-	c, err := e.svc.AIMove(e.t.Context(), id)
+	c, err := e.svc.AIMove(e.t.Context(), id, time.Now())
 	if err != nil {
 		e.t.Fatalf("AIMove: %v", err)
 	}

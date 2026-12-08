@@ -7,6 +7,7 @@ import (
 	crand "crypto/rand"
 	"math/rand/v2"
 	"reflect"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -131,7 +132,7 @@ func (h *table) move(seat engine.Seat, action engine.Action) {
 // the engine.
 func (h *table) save(after engine.State, events []engine.Event) {
 	ctx := h.t.Context()
-	saved, err := storage.Save(ctx, h.tx, h.g, after, events)
+	saved, err := storage.Save(ctx, h.tx, h.g, after, events, time.Now())
 	if err != nil {
 		h.t.Fatalf("saving %+v: %v", events, err)
 	}

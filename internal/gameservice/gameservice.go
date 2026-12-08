@@ -11,7 +11,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -104,6 +106,10 @@ type Change struct {
 	// AIDue says that the move now due is an AI player's, so that whoever
 	// made the change can have it played without loading the game to ask.
 	AIDue bool
+	// Waited holds everyone the game was waiting on before the operation or
+	// is waiting on after it: the people whose list of waiting games it may
+	// have changed. It is empty when nothing changed.
+	Waited []engine.PlayerID
 }
 
 // Viewed is a game as one person may see it.
@@ -159,12 +165,13 @@ func (s *Service) CreateGame(ctx context.Context, host engine.PlayerID, name str
 }
 
 // ChangeTable makes player's change to who is at the game's table. version
-// is the version of the game the change was based on.
+// is the version of the game the change was based on, and at the instant of
+// the change.
 //
 // A leave from a started game is given the AI package's default player to
 // play the seat, whatever the action carried.
-func (s *Service) ChangeTable(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.TableAction) (Change, error) {
-	change, err := s.change(ctx, id, &version, func(state engine.State) (engine.State, []engine.Event, error) {
+func (s *Service) ChangeTable(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.TableAction, at time.Time) (Change, error) {
+	change, err := s.change(ctx, id, &version, at, func(state engine.State) (engine.State, []engine.Event, error) {
 		// Checked here and not before the transaction, so that a request
 		// with no version, a stale one or a missing game is refused for
 		// that first, as every other is.
@@ -199,12 +206,13 @@ func offered(seat engine.AI) error {
 }
 
 // Move makes player's move in the card game: a bid, a choice of trump or a
-// card. version is the version of the game the move was based on.
-func (s *Service) Move(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.Action) (Change, error) {
+// card. version is the version of the game the move was based on, and at the
+// instant of the move.
+func (s *Service) Move(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.Action, at time.Time) (Change, error) {
 	if player <= 0 {
 		return Change{}, fmt.Errorf("moving in game %d: invalid player id %d", id, player)
 	}
-	change, err := s.change(ctx, id, &version, func(state engine.State) (engine.State, []engine.Event, error) {
+	change, err := s.change(ctx, id, &version, at, func(state engine.State) (engine.State, []engine.Event, error) {
 		// The engine takes a seat, and this is the only way to one.
 		seat, seated := engine.ViewerFor(state, player).Seat()
 		if !seated {
@@ -220,10 +228,10 @@ func (s *Service) Move(ctx context.Context, id storage.GameID, player engine.Pla
 
 // AIMove makes the move of the AI player whose turn it is. If no AI player is
 // to act it changes nothing, which is not an error: a second attempt at the
-// same move finds it made.
-func (s *Service) AIMove(ctx context.Context, id storage.GameID) (Change, error) {
+// same move finds it made. at is the instant of the move.
+func (s *Service) AIMove(ctx context.Context, id storage.GameID, at time.Time) (Change, error) {
 	var fault error
-	change, err := s.change(ctx, id, nil, func(state engine.State) (engine.State, []engine.Event, error) {
+	change, err := s.change(ctx, id, nil, at, func(state engine.State) (engine.State, []engine.Event, error) {
 		turn, err := ai.TakeTurn(state)
 		if errors.Is(err, ai.ErrNotAITurn) {
 			return state, nil, nil
@@ -287,6 +295,12 @@ func (s *Service) View(ctx context.Context, id storage.GameID, player engine.Pla
 	return viewed, nil
 }
 
+// WaitingGames returns the games waiting on player, the first being the one
+// to go to next.
+func (s *Service) WaitingGames(ctx context.Context, player engine.PlayerID) ([]storage.GameID, error) {
+	return storage.WaitingGames(ctx, s.pool, player)
+}
+
 // Version returns the version the game is at, which is all that someone
 // already holding the game needs to learn that it has not changed.
 func (s *Service) Version(ctx context.Context, id storage.GameID) (int64, error) {
@@ -333,6 +347,7 @@ func people(view engine.View) []engine.PlayerID {
 // history of everyone who played it, and an abandoned one has no host. The
 // engine says who the host is.
 func (s *Service) Delete(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64) (Change, error) {
+	var waited []engine.PlayerID
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		game, err := lockAt(ctx, tx, id, &version)
 		if err != nil {
@@ -346,12 +361,13 @@ func (s *Service) Delete(ctx context.Context, id storage.GameID, player engine.P
 		if host, ok := engine.HostOf(game.State); !ok || host != player {
 			return ErrNotHost
 		}
+		waited = engine.WaitingOn(game.State)
 		return storage.DeleteGame(ctx, tx, id)
 	})
 	if err != nil {
 		return Change{}, fmt.Errorf("deleting game %d: %w", id, err)
 	}
-	return Change{Deleted: true}, nil
+	return Change{Deleted: true, Waited: waited}, nil
 }
 
 // lockAt locks the game and checks that it is still at the version the
@@ -372,8 +388,9 @@ func lockAt(ctx context.Context, tx pgx.Tx, id storage.GameID, version *int64) (
 }
 
 // change runs the steps every change to a game shares: lock the game at its
-// version, ask the engine through apply, store the answer.
-func (s *Service) change(ctx context.Context, id storage.GameID, version *int64, apply func(engine.State) (engine.State, []engine.Event, error)) (Change, error) {
+// version, ask the engine through apply, store the answer. at is the instant
+// of the change: the game waits from then on whoever it newly waits on.
+func (s *Service) change(ctx context.Context, id storage.GameID, version *int64, at time.Time, apply func(engine.State) (engine.State, []engine.Event, error)) (Change, error) {
 	var change Change
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		game, err := lockAt(ctx, tx, id, version)
@@ -396,12 +413,29 @@ func (s *Service) change(ctx context.Context, id storage.GameID, version *int64,
 			change = Change{Events: events, Deleted: true}
 			return storage.DeleteGame(ctx, tx, id)
 		}
-		saved, err := storage.Save(ctx, tx, game, after, events)
-		change = Change{Version: saved.Version, Events: events, AIDue: ai.Due(after)}
+		saved, err := storage.Save(ctx, tx, game, after, events, at)
+		change = Change{
+			Version: saved.Version,
+			Events:  events,
+			AIDue:   ai.Due(after),
+			Waited:  waited(game.State, after),
+		}
 		return err
 	})
 	if err != nil {
 		return Change{}, err
 	}
 	return change, nil
+}
+
+// waited returns everyone a game was waiting on before a change or is
+// waiting on after it, each once.
+func waited(before, after engine.State) []engine.PlayerID {
+	players := engine.WaitingOn(before)
+	for _, player := range engine.WaitingOn(after) {
+		if !slices.Contains(players, player) {
+			players = append(players, player)
+		}
+	}
+	return players
 }

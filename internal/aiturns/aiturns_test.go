@@ -85,7 +85,7 @@ func newFakes() *fakes { return &fakes{log: &recorder{}} }
 
 func (f *fakes) logger() *slog.Logger { return slog.New(f.log) }
 
-func (f *fakes) AIMove(ctx context.Context, id storage.GameID) (gameservice.Change, error) {
+func (f *fakes) AIMove(ctx context.Context, id storage.GameID, _ time.Time) (gameservice.Change, error) {
 	f.mu.Lock()
 	f.moves = append(f.moves, moveCall{id, time.Now()})
 	n := len(f.moves)
@@ -117,7 +117,7 @@ func (f *fakes) StartedWithAI(ctx context.Context) ([]storage.GameID, error) {
 	return hook(ctx, n)
 }
 
-func (f *fakes) GameChanged(ctx context.Context, id storage.GameID) error {
+func (f *fakes) GameChanged(ctx context.Context, id storage.GameID, _ []engine.PlayerID) error {
 	f.mu.Lock()
 	f.announceN++
 	n := f.announceN

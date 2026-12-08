@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -72,7 +73,7 @@ func TestSaveGivenAStaleVersionIsAnError(t *testing.T) {
 		if err != nil {
 			t.Fatalf("savepoint: %v", err)
 		}
-		_, err = storage.Save(t.Context(), sp, stale, after, events)
+		_, err = storage.Save(t.Context(), sp, stale, after, events, time.Now())
 		if err == nil {
 			t.Fatalf("saving from version %d when the game is at %d succeeded", stale.Version, current.Version)
 		}
@@ -91,7 +92,7 @@ func TestSaveGivenAStaleVersionIsAnError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("applying: %v", err)
 	}
-	saved, err := storage.Save(t.Context(), tx, current, after, events)
+	saved, err := storage.Save(t.Context(), tx, current, after, events, time.Now())
 	if err != nil || saved.Version != 4 {
 		t.Fatalf("saving at the current version: version %d, error %v", saved.Version, err)
 	}
@@ -234,7 +235,7 @@ func TestStorageBeginsNoTransactionOfItsOwn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("applying: %v", err)
 	}
-	if _, err := storage.Save(ctx, tx, created, after, events); err != nil {
+	if _, err := storage.Save(ctx, tx, created, after, events, time.Now()); err != nil {
 		t.Fatalf("saving: %v", err)
 	}
 	if err := tx.Rollback(ctx); err != nil {

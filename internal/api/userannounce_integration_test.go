@@ -1,0 +1,268 @@
+//go:build integration
+
+package api_test
+
+import (
+	"context"
+	"slices"
+	"sync"
+	"testing"
+
+	"github.com/robpatriot/nommie/internal/api"
+	"github.com/robpatriot/nommie/internal/engine"
+	"github.com/robpatriot/nommie/internal/gameservice"
+	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
+	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
+	"github.com/robpatriot/nommie/internal/storage"
+)
+
+// A stream finds any change by itself at its next check, so the stream tests
+// cannot tell a missing announcement of a user from a present one without
+// waiting. These tests look at the announcements themselves, with the users
+// each names.
+
+// announcement is one call of GameChanged.
+type announcement struct {
+	game  storage.GameID
+	users []int64
+}
+
+// recorded is a notifier that records what is announced. Nothing watches
+// through it.
+type recorded struct {
+	mu    sync.Mutex
+	calls []announcement
+}
+
+func (r *recorded) GameChanged(_ context.Context, id storage.GameID, waited []engine.PlayerID) error {
+	users := make([]int64, 0, len(waited))
+	for _, w := range waited {
+		users = append(users, int64(w))
+	}
+	// Who is named is a set: the order and a repeated name carry nothing.
+	slices.Sort(users)
+	users = slices.Compact(users)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.calls = append(r.calls, announcement{game: id, users: users})
+	return nil
+}
+
+func (r *recorded) WatchGame(storage.GameID) (<-chan struct{}, func()) { return nil, func() {} }
+
+func (r *recorded) WatchUser(engine.PlayerID) (<-chan struct{}, func()) { return nil, func() {} }
+
+// take returns the announcements made since it was last called.
+func (r *recorded) take() []announcement {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	calls := r.calls
+	r.calls = nil
+	return calls
+}
+
+func newRecordedEnv(t *testing.T) (*gameEnv, *recorded) {
+	t.Helper()
+	acc := newAccounts(t, nil)
+	notifier := &recorded{}
+	logs := &sink{}
+	srv := start(t, api.NewHandler(api.Config{
+		Log:      slogTo(logs),
+		Auth:     acc.svc,
+		Games:    gameservice.New(acc.pool, discard()),
+		Notifier: notifier,
+		AITurns:  noAITurns{},
+		Limits:   api.Limits{Calls: gameLimit, SignIn: gameLimit},
+	}))
+	base := srv.URL + api.Prefix
+	return &gameEnv{
+		t:      t,
+		acc:    acc,
+		base:   base,
+		client: nommiev1connect.NewGameServiceClient(srv.Client(), base),
+		logs:   logs,
+	}, notifier
+}
+
+// requireAnnounced requires that exactly one announcement was made, of the
+// game, naming exactly the people.
+func requireAnnounced(t *testing.T, what string, got []announcement, game int64, people ...*gamer) {
+	t.Helper()
+	want := make([]int64, 0, len(people))
+	for _, p := range people {
+		want = append(want, p.id)
+	}
+	slices.Sort(want)
+	want = slices.Compact(want)
+	if len(got) != 1 {
+		t.Errorf("%s made %d announcements %v, want one of game %d naming %v", what, len(got), got, game, want)
+		return
+	}
+	if got[0].game != storage.GameID(game) || !slices.Equal(got[0].users, want) {
+		t.Errorf("%s announced game %d naming %v, want game %d naming %v", what, got[0].game, got[0].users, game, want)
+	}
+}
+
+func requireNothingAnnounced(t *testing.T, what string, got []announcement) {
+	t.Helper()
+	if len(got) != 0 {
+		t.Errorf("%s announced %v, want nothing", what, got)
+	}
+}
+
+func ready(p *gamer, id int64) *nommiev1.SetReadyResponse {
+	p.g.t.Helper()
+	return gok(p, p.g.client.SetReady, &nommiev1.SetReadyRequest{GameId: id, Version: p.current(id), Ready: true})
+}
+
+func join(p *gamer, id int64) {
+	p.g.t.Helper()
+	gok(p, p.g.client.JoinGame, &nommiev1.JoinGameRequest{GameId: id, Version: p.current(id)})
+}
+
+// Creating a game is not announced: nobody can be watching it, and a lobby
+// waits on nobody.
+func TestCreatingAGameAnnouncesNothing(t *testing.T) {
+	t.Parallel()
+	g, notifier := newRecordedEnv(t)
+	host := g.person("Hana")
+	host.create("table")
+	requireNothingAnnounced(t, "creating a game", notifier.take())
+}
+
+// Every change that leaves a game in its lobby is announced for the game's own
+// stream and names no user.
+func TestAChangeThatLeavesAGameInItsLobbyNamesNoUser(t *testing.T) {
+	t.Parallel()
+	g, notifier := newRecordedEnv(t)
+	host, a, b, c := g.person("Hana"), g.person("Amy"), g.person("Bo"), g.person("Cy")
+	id, _ := host.create("table")
+	notifier.take()
+
+	join(a, id)
+	requireAnnounced(t, "the first join", notifier.take(), id)
+	join(b, id)
+	requireAnnounced(t, "the second join", notifier.take(), id)
+	join(c, id)
+	requireAnnounced(t, "the third join", notifier.take(), id)
+
+	ready(host, id)
+	requireAnnounced(t, "the first being ready", notifier.take(), id)
+	ready(a, id)
+	requireAnnounced(t, "the second being ready", notifier.take(), id)
+	ready(b, id)
+	requireAnnounced(t, "the third being ready", notifier.take(), id)
+	// Every seat taken and every human ready: the lobby still waits on nobody.
+	ready(c, id)
+	requireAnnounced(t, "the last being ready in a full lobby", notifier.take(), id)
+}
+
+// Starting a game names the human who must bid first, and nobody else.
+func TestStartingAGameNamesTheFirstBidder(t *testing.T) {
+	t.Parallel()
+	g, notifier := newRecordedEnv(t)
+	id, seats := g.fullLobby("Hana", "Amy", "Bo", "Cy")
+	for _, p := range seats {
+		ready(p, id)
+	}
+	notifier.take()
+
+	host := seats[0]
+	gok(host, g.client.StartGame, &nommiev1.StartGameRequest{GameId: id, Version: host.current(id)})
+	snap := host.game(id)
+	due := seats[roundOf(snap).GetToAct()-1]
+	requireAnnounced(t, "starting the game", notifier.take(), id, due)
+}
+
+// A guest leaving a lobby is announced naming no user.
+func TestALeaveThatLeavesTheLobbyNamesNoUser(t *testing.T) {
+	t.Parallel()
+	g, notifier := newRecordedEnv(t)
+	host, guest := g.person("Hana"), g.person("Gus")
+	id, _ := host.create("table")
+	join(guest, id)
+	notifier.take()
+
+	gok(guest, g.client.LeaveGame, &nommiev1.LeaveGameRequest{GameId: id, Version: guest.current(id)})
+	requireAnnounced(t, "a guest leaving", notifier.take(), id)
+}
+
+// A leave that deletes the lobby is announced naming nobody.
+func TestALeaveThatDeletesALobbyNamesNoUser(t *testing.T) {
+	t.Parallel()
+	g, notifier := newRecordedEnv(t)
+	host := g.person("Hana")
+	id, version := host.create("table")
+	notifier.take()
+
+	res := gok(host, g.client.LeaveGame, &nommiev1.LeaveGameRequest{GameId: id, Version: version})
+	if res.GetVersion() != 0 {
+		t.Fatalf("the last person leaving is answered version %d, want 0 for a deleted game", res.GetVersion())
+	}
+	requireAnnounced(t, "the last person leaving", notifier.take(), id)
+}
+
+// An action that changes nothing, and one that is refused, announces nothing.
+func TestAnActionThatChangesNothingAnnouncesNoUser(t *testing.T) {
+	t.Parallel()
+	g, notifier := newRecordedEnv(t)
+	host, guest := g.person("Hana"), g.person("Gus")
+	id, _ := host.create("table")
+	join(guest, id)
+	version := ready(guest, id).GetVersion()
+	notifier.take()
+
+	again := gok(guest, g.client.SetReady, &nommiev1.SetReadyRequest{GameId: id, Version: version, Ready: true})
+	if again.GetVersion() != version {
+		t.Fatalf("marking ready twice moved version %d to %d", version, again.GetVersion())
+	}
+	requireNothingAnnounced(t, "an action that changed nothing", notifier.take())
+
+	if _, err := gcall(guest, g.client.DeleteGame, &nommiev1.DeleteGameRequest{GameId: id, Version: version}); err == nil {
+		t.Fatal("a guest deleted the game")
+	}
+	requireNothingAnnounced(t, "a refused action", notifier.take())
+}
+
+// A move names the player who made it, whom the game waited on, and the human
+// now due, and nobody else: through the bidding, the choice of trump and the
+// first card.
+func TestAMoveNamesThePlayerWhoMadeItAndTheOneNowDue(t *testing.T) {
+	t.Parallel()
+	g, notifier := newRecordedEnv(t)
+	tb := g.startedTable("North", "East", "South", "West")
+	notifier.take()
+
+	snap := tb.seats[0].game(tb.id)
+	for move := range 4 + 1 + 1 {
+		actor, own := tb.toAct(snap)
+		tb.move(actor, own, 0)
+		snap = actor.game(tb.id)
+		due, _ := tb.toAct(snap)
+		requireAnnounced(t, "a move by "+actor.name, notifier.take(), tb.id, actor, due)
+		// The first three bids pass the turn on.
+		if due == actor && move < 3 {
+			t.Fatalf("after %s bid, the game still waits on them", actor.name)
+		}
+	}
+}
+
+// The host's delete of a lobby names nobody; of a game being played, those it
+// was waiting on.
+func TestADeleteNamesThoseTheGameWasWaitingOn(t *testing.T) {
+	t.Parallel()
+	g, notifier := newRecordedEnv(t)
+
+	id, people := g.fullLobby("Hana", "Amy", "Bo")
+	ready(people[0], id)
+	ready(people[1], id)
+	notifier.take()
+	gok(people[0], g.client.DeleteGame, &nommiev1.DeleteGameRequest{GameId: id, Version: people[0].current(id)})
+	requireAnnounced(t, "deleting a lobby", notifier.take(), id)
+
+	tb := g.startedTable("North", "East", "South", "West")
+	due, _ := tb.toAct(tb.seats[0].game(tb.id))
+	notifier.take()
+	gok(tb.seats[0], g.client.DeleteGame, &nommiev1.DeleteGameRequest{GameId: tb.id, Version: tb.seats[0].current(tb.id)})
+	requireAnnounced(t, "deleting a game being played", notifier.take(), tb.id, due)
+}

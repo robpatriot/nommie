@@ -5,6 +5,7 @@ package gameservice_test
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
@@ -56,7 +57,7 @@ func TestStrangersJoiningTheLastSeatTogether(t *testing.T) {
 		strangers[i] = e.user()
 	}
 	outs := together(len(strangers), func(i int) outcome {
-		c, err := e.svc.ChangeTable(t.Context(), id, strangers[i], before.Version, engine.Join{})
+		c, err := e.svc.ChangeTable(t.Context(), id, strangers[i], before.Version, engine.Join{}, time.Now())
 		return outcome{c, err}
 	})
 	requireOneWinner(t, outs, before.Version)
@@ -85,7 +86,7 @@ func TestTheSameBidSentTwiceAtOnce(t *testing.T) {
 	move := legalMove(t, v.View)
 
 	outs := together(2, func(int) outcome {
-		c, err := e.svc.Move(t.Context(), id, host, v.Version, move)
+		c, err := e.svc.Move(t.Context(), id, host, v.Version, move, time.Now())
 		return outcome{c, err}
 	})
 	requireOneWinner(t, outs, v.Version)
@@ -109,7 +110,7 @@ func TestAIMovesAtOnce(t *testing.T) {
 
 	const calls = 6
 	outs := together(calls, func(int) outcome {
-		c, err := e.svc.AIMove(t.Context(), id)
+		c, err := e.svc.AIMove(t.Context(), id, time.Now())
 		return outcome{c, err}
 	})
 	moved := int64(0)

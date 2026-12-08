@@ -1,22 +1,25 @@
 # Live updates
 
-How a change to a game reaches every page showing it: the announcement
-between server processes, the game stream, and what happens when a server
-stops. The code is `internal/notify`, which carries the announcements, and
-`internal/gamestream`, which decides what a stream sends and when;
-`internal/api/watch.go` turns that into the API's messages. The
-definitions are in `proto/nommie/v1/game_service.proto`. The rest of the API
-is in `docs/api.md`.
+How a change to a game reaches every page it matters to: the announcement
+between server processes, the game stream, the user stream, and what happens
+when a server stops. The code is `internal/notify`, which carries the
+announcements; `internal/gamestream` and `internal/userstream`, which decide
+what a stream sends and when, with `internal/liveness` for what they share;
+and `internal/api`, which turns that into the API's messages. The
+definitions are in `proto/nommie/v1/`. The rest of the API is in
+`docs/api.md`.
 
 ## The shape of it
 
-- A page holds one stream open on the game it shows, `WatchGame`.
+- A page holds one stream open on the game it shows, `WatchGame`, and one
+  on the games waiting on its user, `WatchUser`, whatever it shows.
 - The stream sends the whole game, as its caller may see it, after every
   change. It sends nothing about what happened: a page shows the state it
   was sent, and every snapshot replaces the one before.
 - A server that commits a change announces "this game changed" to every
   server process. Each wakes its own streams of that game, and each stream
-  reads the game from the database and sends it.
+  reads the game from the database and sends it. The user streams of the
+  people the game was or is waiting on are woken by the same announcement.
 - The database is the only source of the game. An announcement carries
   nothing of it, so a lost one loses nothing: every stream also checks for
   itself after ten seconds of silence.
@@ -26,9 +29,10 @@ is in `docs/api.md`.
 `notify.Postgres` uses the database's `LISTEN` and `NOTIFY`, so several
 server processes hear each other with nothing else to run.
 
-- **An announcement is a game's id.** It holds no version and no state. It
-  goes to every process alike, so it could carry nothing that one player may
-  not see.
+- **An announcement is a game's id and the ids of the users it was waiting
+  on before the change or is waiting on after it.** It holds no version and
+  no state. It goes to every process alike, so it could carry nothing that
+  one player may not see.
 - **It is made after the commit,** by the handler of the call that changed
   the game, or by the runner that made an AI player's move
   (`docs/ai-turns.md`), and only when something changed. A failure to announce is
@@ -36,8 +40,8 @@ server processes hear each other with nothing else to run.
   even if the caller has gone, within three seconds of its own.
 - **Every announcement goes through the database,** to the process that made
   it as to the others. There is one path, whatever the number of processes.
-- **Who watches what is held in memory by the process holding the stream**
-  and nowhere else. No process knows another's streams. When a stream ends
+- **Who watches which game or user is held in memory by the process
+  holding the stream** and nowhere else. No process knows another's streams. When a stream ends
   its entry goes with it.
 - **Each process holds one connection that listens,** outside the pool. When
   it is lost it is replaced: at once the first time, then after a wait that
@@ -121,6 +125,66 @@ counts against the rate limit as one call.
 that is open when its session ends, by signing out or by running out, goes
 on until its connection closes.
 
+## The user stream
+
+`WatchUser(last_token)` is a server stream of the games waiting on its
+caller: the games that cannot go on without them. A page uses it to offer
+the next game to go to, and to count them.
+
+**When a game waits on someone**
+
+- A started game waits on the human whose bid, choice of trump or card is
+  due. It waits on nobody while an AI player is to act, and that includes
+  an AI playing for a human who left.
+- A game that has not started waits on nobody, whoever has yet to say they
+  are ready or to start it. So a lobby is never in the list.
+- A finished or abandoned game waits on nobody.
+
+The engine decides this (`engine.WaitingOn`). Storage writes it on each
+seat's row with every change, with the time the wait began, and the list is
+read from those rows. A wait that continues across a change keeps its time.
+
+**The list**
+
+- It holds the ids of the games, the first being the one to go to next:
+  games in which another human is playing come first, then the game that
+  has waited longest, then the lower id.
+- It has no cap, and it includes the game a page may be showing.
+
+**Messages**
+
+| Message | Meaning |
+|---|---|
+| `waiting_games` | The whole list as it now stands, with its token. |
+| `heartbeat` | The stream is alive and the list is still the one its token names. |
+
+- A token names a list by its content: the same games in the same order
+  always have the same token, and it is never empty. A caller compares it
+  and sends it back, and reads nothing else from it.
+- The first message is the list. When `last_token` names the list as it
+  now stands, it is a heartbeat instead, and no list is sent until the list
+  changes. An empty `last_token` means the caller holds nothing, and is
+  always sent the list, even an empty one.
+- After an announcement that names the caller, the stream reads the list
+  and sends it if it differs from the one the caller holds. Otherwise it
+  sends nothing.
+- After 10 seconds in which it sent nothing, the stream reads the list. If
+  it has changed, the stream sends it: this is what covers a lost
+  announcement. If not, it sends a heartbeat. Any message starts the 10
+  seconds again.
+- The stream watches for announcements before it first reads the list.
+
+**Who is woken.** A change wakes the streams of everyone the game was
+waiting on before it or is waiting on after it: for a move, the player who
+made it and the human now due. A change to a game's table can alter the
+order of a list without altering who is waited on, and the same rule covers
+it. Nobody else's list can have changed. A change that leaves a game in
+its lobby wakes no user stream, and creating a game is not announced:
+nobody can be watching it.
+
+Failures of the database, the ways a stream ends, the check of its request,
+its rate limit and its session are as for the game stream.
+
 ## A round's last trick
 
 A snapshot of a started game carries `last_trick`: the final trick of the
@@ -147,6 +211,7 @@ lets the calls in progress finish, then waits for the AI moves in hand
 - The HTTP server's own shutdown waits for open requests and ends none, so
   streams are ended first. A page then connects again at once, and does not
   wait to miss a heartbeat.
+- This goes for every stream, of a game and of a user alike.
 - A stream opened once the server has begun to stop is answered
   `SERVICE_UNAVAILABLE`, so that its page waits before trying again.
 - A stream that is stuck sending to a caller that has stopped reading

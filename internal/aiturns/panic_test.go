@@ -6,8 +6,10 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/robpatriot/nommie/internal/aiturns"
+	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	"github.com/robpatriot/nommie/internal/storage"
 )
@@ -15,7 +17,7 @@ import (
 // panicking is a game service that panics on every use.
 type panicking struct{}
 
-func (panicking) AIMove(context.Context, storage.GameID) (gameservice.Change, error) {
+func (panicking) AIMove(context.Context, storage.GameID, time.Time) (gameservice.Change, error) {
 	panic("the move went wrong")
 }
 
@@ -25,7 +27,7 @@ func (panicking) StartedWithAI(context.Context) ([]storage.GameID, error) {
 
 type silent struct{}
 
-func (silent) GameChanged(context.Context, storage.GameID) error { return nil }
+func (silent) GameChanged(context.Context, storage.GameID, []engine.PlayerID) error { return nil }
 
 // A task runs outside any call, where nothing else would catch a panic and
 // it would end the process. The runner logs it and carries on.

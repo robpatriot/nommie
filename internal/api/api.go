@@ -19,6 +19,7 @@ import (
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
 	"github.com/robpatriot/nommie/internal/ratelimit"
 	"github.com/robpatriot/nommie/internal/storage"
+	"github.com/robpatriot/nommie/internal/userstream"
 )
 
 // Prefix is the path everything in this package is served under.
@@ -49,21 +50,27 @@ type Limits struct {
 // Games is what the API asks of the game service, which is one.
 type Games interface {
 	CreateGame(ctx context.Context, host engine.PlayerID, name string) (gameservice.Created, error)
-	ChangeTable(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.TableAction) (gameservice.Change, error)
-	Move(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.Action) (gameservice.Change, error)
+	ChangeTable(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.TableAction, at time.Time) (gameservice.Change, error)
+	Move(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.Action, at time.Time) (gameservice.Change, error)
 	Delete(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64) (gameservice.Change, error)
 	View(ctx context.Context, id storage.GameID, player engine.PlayerID) (gameservice.Viewed, error)
 	Version(ctx context.Context, id storage.GameID) (int64, error)
+	WaitingGames(ctx context.Context, player engine.PlayerID) ([]storage.GameID, error)
 }
 
 // A Notifier carries the news that a game changed to every server process.
 // The news holds nothing of the game, and may not arrive.
 type Notifier interface {
-	// GameChanged announces a change that has committed.
-	GameChanged(ctx context.Context, id storage.GameID) error
+	// GameChanged announces a change that has committed. waited names the
+	// people the game was waiting on before the change or is waiting on
+	// after it.
+	GameChanged(ctx context.Context, id storage.GameID, waited []engine.PlayerID) error
 	// WatchGame returns a channel that receives whenever the game may have
 	// changed, and a function that ends the watch.
 	WatchGame(id storage.GameID) (changed <-chan struct{}, stop func())
+	// WatchUser returns a channel that receives whenever the games waiting
+	// on the user may have changed, and a function that ends the watch.
+	WatchUser(id engine.PlayerID) (changed <-chan struct{}, stop func())
 }
 
 // AITurns has the moves of AI players made. They are made outside any call.
@@ -104,7 +111,8 @@ func NewHandler(cfg Config) http.Handler {
 		connect.WithReadMaxBytes(maxRequestBytes),
 	)
 	calls := http.NewServeMux()
-	calls.Handle(nommiev1connect.NewUserServiceHandler(userService{}, options))
+	users := userService{streams: userstream.New(cfg.Games, cfg.Notifier, cfg.Stopping)}
+	calls.Handle(nommiev1connect.NewUserServiceHandler(users, options))
 	games := gameService{
 		games:    cfg.Games,
 		notifier: cfg.Notifier,

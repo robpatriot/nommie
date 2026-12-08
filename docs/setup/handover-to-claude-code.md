@@ -27,8 +27,8 @@ A new session reads this document, then:
 ## Where things stand
 
 - **The application code is the skeleton, the engine, a random AI player,
-  storage, the game service, sign-in, the API's actions, the game stream
-  and AI turns:**
+  storage, the game service, sign-in, the API's actions, the game stream,
+  AI turns and the user stream:**
   - `internal/engine`: the rules of play and of the table, from the lobby to
     the final scores;
   - `internal/ai`: the AI player interface, one player that chooses at
@@ -61,6 +61,9 @@ A new session reads this document, then:
     changed, and `internal/gamestream`, which decides what a stream of a
     game sends and when. `docs/live-updates.md` describes both, with
     shutdown;
+  - `internal/userstream`, which decides what a stream of the games
+    waiting on a user sends and when; the same document describes it.
+    `internal/liveness` holds what the two kinds of stream share;
   - `internal/aiturns`, which has the moves of AI players made, after a
     change, when a stream opens and when the server starts.
     `docs/ai-turns.md` describes it;
@@ -173,11 +176,14 @@ what step 5 built.
 
 Nine pull requests, in order, each ending with something that runs. The
 plan had seven; the third was split in two when its approach was agreed,
-and the fifth likewise, into the game stream and AI turns. The first six
-are done; the seventh, the user and lobby streams, is next. Its approach
-has not been proposed.
-Propose each one's approach before building it, and raise its open points
-then.
+and the fifth likewise, into the game stream and AI turns. The seventh
+comes in three parts, each a pull request of its own, so that the eighth
+and ninth keep their numbers. The first six are done, and the first part
+of the seventh; its second part, the lobby stream, is next. The approach of
+the second and third parts is agreed and recorded under the seventh below:
+confirm it before building, and do not plan it afresh.
+Propose each other one's approach before building it, and raise its open
+points then.
 
 1. **Server foundations.** Done. A configuration loader read once at
    start-up (D-44), the database pool, the readiness endpoint and the
@@ -429,9 +435,76 @@ then.
    - A game of AI players alone cannot exist: the last human leaving
      abandons it (D-24). If one is ever allowed, the runner plays it
      through with no pause and needs no change.
-7. **The user and lobby streams.** The waiting marker on each seat and
-   `WatchUser` (D-29); the lobby lists and `WatchLobby` (D-28); the
-   finished-games list and the history (D-26). Open point: O-38.
+7. **The user and lobby streams,** in three parts.
+
+   **First part: the waiting marker and `WatchUser`** (D-29). Done, and
+   described in `docs/live-updates.md`; read it before the second part.
+   - **Only a started game waits on anyone:** on the human whose move is
+     due. Lobbies were counted at first, waiting on unready humans and on
+     the host of a ready table, and that was reversed before this merged.
+   - `engine.WaitingOn` says whom a game waits on. The storage writer
+     marks the seats with it on every change (`game_seats.waiting_since`),
+     and `storage.WaitingGames` reads a user's list in one statement.
+   - **The user stream carries the waiting games and nothing else:** their
+     ids, in order. "My games" moved to the lobby stream (D-28).
+   - A list is named by a token made from its content. Nothing is stored
+     for it.
+   - **One announcement serves both streams.** `GameChanged` names the game
+     and the users it was or is waiting on, as one JSON payload; the game
+     service reports them as `Change.Waited`. A new action that goes
+     through `changeTable` or `move` needs nothing written.
+   - `writeSeats` deletes and rewrites a game's seat rows. A column on
+     `game_seats` that must outlive a rewrite has to be carried across it,
+     as `waiting_since` is.
+   - `internal/liveness` holds what the streams share: the heartbeat
+     interval, the limit on a read and the two errors a stream ends with.
+     `streamError` in `internal/api` names those errors for every stream.
+     Build the lobby stream on both.
+   - **The instant of a change is a parameter all the way down.** The API
+     handlers and the AI runner read the clock and pass it through
+     `ChangeTable`, `Move` and `AIMove` to `storage.Save`, which gives it to
+     a wait that begins. No query reads the database's clock for it,
+     because the time orders the list. Tests of the order choose their
+     instants; none may rely on the clock moving forward between two
+     changes, since this machine's clock is stepped back every 30 seconds.
+     The order is therefore tested in storage and the game service, and
+     not through the API, which offers no way to choose the instant.
+   - A development database made before this needs `just db-reset`.
+   - **Learned the hard way:** the notifier's tests wait for a wake-up, so
+     a fault that loses one makes them hang until the run's limit and
+     fails none by name. Plant such faults with a short `-timeout`.
+   - **Learned the hard way:** a planted fault that no test caught was no
+     fault. A list's token is never empty, so the special case for a
+     caller holding nothing could not matter, and it was removed. Read an
+     uncaught fault as a question about the code before adding a test.
+
+   **Second part: the lobby lists and `WatchLobby`** (D-28). Next. Agreed:
+   - Each process reads every lobby and game in progress once for each
+     public change, at most once a second, and hands the result to every
+     lobby stream it holds. Each stream divides it for its own user, in
+     memory, into "my games", games to join and games to watch.
+   - The engine says whether a lobby can be joined by someone with no
+     seat, through a new helper; no query decides it.
+   - The game service marks a change as public when it is a change to the
+     table, a creation, a deletion or the end of a game. A bid or a card is
+     not one. The announcement gains a mark for it.
+   - The heartbeat carries a token made from the content of the shared
+     read, as the user stream's is.
+   - `WatchLobby` goes in a new `LobbyService`, with the third part's call.
+   - The lobby page of step 7 can mark which of "my games" are waiting from
+     the user stream, which it also holds.
+
+   **Third part: finished games** (D-26). Agreed:
+   - One unary call, `ListFinishedGames`, paged by the time a game ended
+     and its id. The lobby asks for five and the history page for more.
+   - It lists finished games in which the user holds a seat row, which
+     includes games they left part-way. Abandoned games are left out.
+   - **O-38 is agreed but not yet recorded:** store the result. Two
+     nullable columns on `game_seats`, the final score and whether the
+     seat won, written once from the engine's result when the game
+     finishes, with the replay test extended to check them. The reason is
+     the winner, which is a rule; summing in a query would be fast enough.
+     Record it in D-15 and D-26 and delete the item with this part.
 8. **Settings and admin.** Settings and the display name (D-27); user
    search, granting and revoking admin, the audit log, and an admin's
    deletion of a game (D-11, D-24).
@@ -441,10 +514,11 @@ then.
 Two things were set aside while the fifth was discussed:
 - **The engine's events carry details nobody reads.** Their only readers
   are now the storage writer and the check that anything changed. Remove
-  what neither reads (whether a player who left was removed, a finished
-  game's totals and winners, and the like) and update the engine's tests,
-  as a small change of its own, after the sixth pull request and apart
-  from the seventh. `AIDue` on a change does not come from the events.
+  what neither reads (whether a player who left was removed, and the like)
+  and update the engine's tests, as a small change of its own, apart from
+  the seventh pull request. Keep a finished game's totals and winners: the
+  third part of the seventh gives them a reader. `AIDue` and `Waited` on a
+  change do not come from the events.
 - **Whether to store when an AI played a seat for a human who had left**
   (O-40). A replay shows what each seat did, not who was in it at the
   time.
@@ -455,9 +529,8 @@ step 7: no page exists for a browser to play until the game room does.
 In each of these, go through the matching sections of
 `docs/rewrite/v2-reference/v2-test-scenarios.md` (D-41).
 
-Left for step 6, not forgotten: the waiting-games marker (D-29); the
-settings and the admin audit tables; the lobby lists; and an admin's
-deletion of a game.
+Left for step 6, not forgotten: the settings and the admin audit tables;
+the lobby lists; and an admin's deletion of a game.
 
 The schema raised two points for later steps, now open items: how the
 finished-games list gets its final scores (O-38, step 6) and what an AI seat

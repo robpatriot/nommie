@@ -24,14 +24,37 @@ func (q *Queries) DeleteGame(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
-const deleteSeats = `-- name: DeleteSeats :exec
+const deleteSeats = `-- name: DeleteSeats :many
 DELETE FROM game_seats
 WHERE game_id = $1
+RETURNING user_id, waiting_since
 `
 
-func (q *Queries) DeleteSeats(ctx context.Context, gameID int64) error {
-	_, err := q.db.Exec(ctx, deleteSeats, gameID)
-	return err
+type DeleteSeatsRow struct {
+	UserID       pgtype.Int8
+	WaitingSince pgtype.Timestamptz
+}
+
+// Returns since when the game had been waiting on each user, so that the
+// rows written in their place can keep it.
+func (q *Queries) DeleteSeats(ctx context.Context, gameID int64) ([]DeleteSeatsRow, error) {
+	rows, err := q.db.Query(ctx, deleteSeats, gameID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DeleteSeatsRow
+	for rows.Next() {
+		var i DeleteSeatsRow
+		if err := rows.Scan(&i.UserID, &i.WaitingSince); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getGame = `-- name: GetGame :one
@@ -89,8 +112,8 @@ func (q *Queries) InsertGame(ctx context.Context, arg InsertGameParams) (int64, 
 }
 
 const insertSeat = `-- name: InsertSeat :exec
-INSERT INTO game_seats (game_id, seat, kind, user_id, joined, ai_personality, ai_difficulty, ready)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO game_seats (game_id, seat, kind, user_id, joined, ai_personality, ai_difficulty, ready, waiting_since)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 `
 
 type InsertSeatParams struct {
@@ -102,6 +125,7 @@ type InsertSeatParams struct {
 	AiPersonality pgtype.Text
 	AiDifficulty  pgtype.Text
 	Ready         bool
+	WaitingSince  pgtype.Timestamptz
 }
 
 func (q *Queries) InsertSeat(ctx context.Context, arg InsertSeatParams) error {
@@ -114,6 +138,7 @@ func (q *Queries) InsertSeat(ctx context.Context, arg InsertSeatParams) error {
 		arg.AiPersonality,
 		arg.AiDifficulty,
 		arg.Ready,
+		arg.WaitingSince,
 	)
 	return err
 }
@@ -192,6 +217,40 @@ func (q *Queries) ListStartedGamesWithAI(ctx context.Context) ([]int64, error) {
 	return items, nil
 }
 
+const listWaitingGames = `-- name: ListWaitingGames :many
+SELECT s.game_id
+FROM game_seats s
+WHERE s.user_id = $1 AND s.waiting_since IS NOT NULL
+ORDER BY NOT EXISTS (
+             SELECT 1 FROM game_seats o
+             WHERE o.game_id = s.game_id AND o.kind = 'human' AND o.seat <> s.seat
+         ),
+         s.waiting_since,
+         s.game_id
+`
+
+// The games waiting on a user: those with another human playing first, then
+// the longest waiting, then by id.
+func (q *Queries) ListWaitingGames(ctx context.Context, userID pgtype.Int8) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listWaitingGames, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var game_id int64
+		if err := rows.Scan(&game_id); err != nil {
+			return nil, err
+		}
+		items = append(items, game_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockGame = `-- name: LockGame :one
 SELECT id, name, seed, host_id, phase, version
 FROM games
@@ -220,6 +279,29 @@ func (q *Queries) LockGame(ctx context.Context, id int64) (LockGameRow, error) {
 		&i.Version,
 	)
 	return i, err
+}
+
+const setWaiting = `-- name: SetWaiting :exec
+UPDATE game_seats
+SET waiting_since = CASE
+        WHEN kind = 'human' AND user_id = ANY($1::bigint[])
+            THEN COALESCE(waiting_since, $2::timestamptz)
+    END
+WHERE game_id = $3
+`
+
+type SetWaitingParams struct {
+	Users  []int64
+	Since  pgtype.Timestamptz
+	GameID int64
+}
+
+// Marks the game as waiting on the users given and on nobody else. A seat it
+// was already waiting on keeps its time, and a wait that begins is given the
+// instant passed.
+func (q *Queries) SetWaiting(ctx context.Context, arg SetWaitingParams) error {
+	_, err := q.db.Exec(ctx, setWaiting, arg.Users, arg.Since, arg.GameID)
+	return err
 }
 
 const updateGame = `-- name: UpdateGame :execrows

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"maps"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -99,7 +100,7 @@ func TestDeleteByTheHostOfALobby(t *testing.T) {
 	if _, err := e.svc.Delete(t.Context(), id, host, 1); !errors.Is(err, storage.ErrNoGame) {
 		t.Errorf("Delete of the deleted game: %v, want ErrNoGame", err)
 	}
-	if _, err := e.svc.ChangeTable(t.Context(), id, guest, 1, engine.SetReady{Ready: true}); !errors.Is(err, storage.ErrNoGame) {
+	if _, err := e.svc.ChangeTable(t.Context(), id, guest, 1, engine.SetReady{Ready: true}, time.Now()); !errors.Is(err, storage.ErrNoGame) {
 		t.Errorf("ChangeTable on the deleted game: %v, want ErrNoGame", err)
 	}
 	sameGame(t, e.view(otherID, otherHost), other)

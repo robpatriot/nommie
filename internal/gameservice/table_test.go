@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
@@ -140,22 +141,22 @@ func TestAddAndChangeAIRefuseUnknownAI(t *testing.T) {
 	} {
 		// The version is checked first, then the game's existence, and only
 		// then the action.
-		_, err := e.svc.ChangeTable(t.Context(), id, host, 0, action)
+		_, err := e.svc.ChangeTable(t.Context(), id, host, 0, action, time.Now())
 		if !errors.Is(err, gameservice.ErrNoVersion) {
 			t.Fatalf("%T with no version: got %v, want ErrNoVersion", action, err)
 		}
-		_, err = e.svc.ChangeTable(t.Context(), id, host, before.Version-1, action)
+		_, err = e.svc.ChangeTable(t.Context(), id, host, before.Version-1, action, time.Now())
 		var vc gameservice.VersionConflictError
 		if !errors.As(err, &vc) {
 			t.Fatalf("%T with a stale version: got %v, want a VersionConflictError", action, err)
 		}
-		_, err = e.svc.ChangeTable(t.Context(), missingGame, host, before.Version, action)
+		_, err = e.svc.ChangeTable(t.Context(), missingGame, host, before.Version, action, time.Now())
 		if !errors.Is(err, storage.ErrNoGame) {
 			t.Fatalf("%T on a missing game: got %v, want ErrNoGame", action, err)
 		}
 		sameGame(t, e.view(id, host), before)
 
-		_, err = e.svc.ChangeTable(t.Context(), id, host, before.Version, action)
+		_, err = e.svc.ChangeTable(t.Context(), id, host, before.Version, action, time.Now())
 		var u gameservice.UnknownAIError
 		if !errors.As(err, &u) {
 			t.Fatalf("%T: got %v, want an UnknownAIError", action, err)
@@ -199,7 +200,7 @@ func TestLastHumanLeavingALobbyDeletesTheGame(t *testing.T) {
 	id, host := e.lobby()
 	version := e.view(id, host).Version
 
-	c, err := e.svc.ChangeTable(t.Context(), id, host, version, engine.Leave{})
+	c, err := e.svc.ChangeTable(t.Context(), id, host, version, engine.Leave{}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,9 +213,9 @@ func TestLastHumanLeavingALobbyDeletesTheGame(t *testing.T) {
 
 	ctx := t.Context()
 	_, viewErr := e.svc.View(ctx, id, host)
-	_, tableErr := e.svc.ChangeTable(ctx, id, host, version, engine.Join{})
-	_, moveErr := e.svc.Move(ctx, id, host, version, engine.Bid{Tricks: 0})
-	_, aiErr := e.svc.AIMove(ctx, id)
+	_, tableErr := e.svc.ChangeTable(ctx, id, host, version, engine.Join{}, time.Now())
+	_, moveErr := e.svc.Move(ctx, id, host, version, engine.Bid{Tricks: 0}, time.Now())
+	_, aiErr := e.svc.AIMove(ctx, id, time.Now())
 	for name, err := range map[string]error{"View": viewErr, "ChangeTable": tableErr, "Move": moveErr, "AIMove": aiErr} {
 		if !errors.Is(err, storage.ErrNoGame) {
 			t.Errorf("%s on a deleted game: got %v, want ErrNoGame", name, err)
@@ -274,7 +275,7 @@ func TestSettingTheSameThingChangesNothing(t *testing.T) {
 	for name, action := range same {
 		t.Run(name, func(t *testing.T) {
 			before := e.view(id, host)
-			c, err := e.svc.ChangeTable(t.Context(), id, host, before.Version, action)
+			c, err := e.svc.ChangeTable(t.Context(), id, host, before.Version, action, time.Now())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -284,7 +285,7 @@ func TestSettingTheSameThingChangesNothing(t *testing.T) {
 			sameGame(t, e.view(id, host), before)
 
 			// A stale version is refused even though nothing would change.
-			_, err = e.svc.ChangeTable(t.Context(), id, host, before.Version-1, action)
+			_, err = e.svc.ChangeTable(t.Context(), id, host, before.Version-1, action, time.Now())
 			var vc gameservice.VersionConflictError
 			if !errors.As(err, &vc) {
 				t.Fatalf("a stale no-op: got %v, want a VersionConflictError", err)
@@ -311,7 +312,7 @@ func TestEveryChangeMovesTheVersionByOne(t *testing.T) {
 		{host, engine.RemovePlayer{Player: guest}},
 	}
 	for _, s := range steps {
-		c, err := e.svc.ChangeTable(t.Context(), id, s.player, version, s.action)
+		c, err := e.svc.ChangeTable(t.Context(), id, s.player, version, s.action, time.Now())
 		if err != nil {
 			t.Fatalf("%T: %v", s.action, err)
 		}

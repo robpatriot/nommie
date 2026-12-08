@@ -161,7 +161,7 @@ Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api`
 - An action's response carries the game's new version and nothing of its state. The stream delivers every change, the caller's own included, so a response that carried state would give the page two sources to put in order. The version tells the page which update confirms its pending move (D-19). A unary call that returns the state exists for reads outside a stream.
 - Deliver updates on two server-streaming calls per tab:
   - `WatchGame(game_id, last_version)` — game snapshots and heartbeats, and a message for a game that was deleted (D-24). It carries no events (D-18).
-  - `WatchUser()` — per-user updates, including the waiting-games list. Keep it open on every page, not only in a game.
+  - `WatchUser(last_token)` — the user's waiting-games list (D-29) and nothing else. Keep it open on every page, not only in a game.
 - Accept two streams per tab. Merge them into one only if problems appear.
 - Require HTTP/2 between browser and Caddy (the default). A user forced down to HTTP/1.1 still gets a working app, limited to about six connections per site.
 - **Fallback:** the spike passed (D-07), so this is not planned. If a real network later defeats the streams, carry the same protobuf messages over a WebSocket; only the transport layer changes.
@@ -175,7 +175,7 @@ Follow the rules that are expensive to retrofit from day one. Add extra componen
 1. Backend processes hold no authoritative state. Everything that matters is in Postgres; any instance can serve any request.
 2. Settle concurrency in the database (the lock on the game's row, D-17), never with an in-process lock or a per-game goroutine.
 3. Keep sessions in shared storage (Postgres).
-4. Notifications cross instances and carry no data, only "game G changed" or "user U's list changed". The instance holding the stream reads current state from Postgres. Correctness must never depend on a notification arriving.
+4. Notifications cross instances and carry no data, only "game G changed", with the users whose waiting-games list the change may have altered (D-29). The instance holding the stream reads current state from Postgres. Correctness must never depend on a notification arriving.
    - A notification names the game and not its version: the reader must read the game anyway, and a version would only invite deciding from the notification.
    - Every notification goes through Postgres, to the instance that made it as to the others, so one instance already exercises the path that two depend on.
    - Which streams watch which game is held in memory by the instance holding them, and nowhere else.
@@ -681,7 +681,7 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 
 | List | Contents | Kept current by |
 |---|---|---|
-| My games | Lobbies and games in progress where the user is seated, or that they left and can rejoin | The user stream |
+| My games | Lobbies and games in progress where the user is seated, or that they left and can rejoin | The lobby stream |
 | Games to join | Lobbies with a free or AI seat | The lobby stream |
 | Games to watch | Games in progress that the user is not in | The lobby stream |
 | Recently finished | The user's own five most recent finished games, linking to the full history page (D-26) | Fetched when the lobby opens |
@@ -691,8 +691,9 @@ Each entry shows the game's name, the host and the players' names. Do not pagina
 **The lobby stream**
 
 - Add a third server stream, `WatchLobby`, open only while the lobby page is showing. A tab therefore never holds more than two streams: the user stream plus either the lobby stream or a game stream (D-08).
-- It carries the public lists, which are the same for every user. Send the full lists when the stream opens and whenever they change.
-- Each backend instance computes the lists once per change and sends the same message to every lobby stream it holds.
+- It carries the two public lists and the caller's own games. Send the full lists when the stream opens and whenever they change.
+- Each backend instance reads the lobbies and games in progress once per change, for every lobby stream it holds. Each stream's message is divided from that one read for its own user, in memory: the user's own games, and the two public lists.
+- **"My games" is on this stream and not the user stream.** It is shown only on the lobby page, every change to one of its entries is already a change to a public list, and it costs no query of its own. On the user stream it would be sent to every page, and every move would have to wake everyone seated.
 - After any commit that changes a public list (a game created, joined, started, finished or deleted), publish a "lobby changed" notification with no data; each instance re-runs the query (D-09).
 - Limit updates to at most one per second per stream, combining changes in between.
 - Apply the same liveness rules as the other streams: a heartbeat carrying a version, so a missed update corrects itself (D-19).
@@ -707,14 +708,16 @@ Replace v2's "next waiting game" cache with a list the server pushes.
 
 - Record, per game and per seat, whether the game is waiting on that user and since when. Write it from the engine's result in the same transaction as every move, leave, rejoin, ready change, end and delete.
 - Return a user's waiting games with one indexed query, ordered: games with another human first, then longest-waiting, then id.
-- Send the user's whole list on the `WatchUser` stream when it opens and whenever it changes. Carry a version or hash of the list in the heartbeat so a missed update is corrected.
+- Send the user's whole list on the `WatchUser` stream when it opens and whenever it changes. The list is the games' ids, in order.
+- Name each list by a token made from its content, and carry the token in the heartbeat so a missed update is corrected. A stored count of changes for each user was rejected: it would add a write to every move, where the token costs nothing to keep.
+- **A change wakes the streams of the users the game was waiting on before it or is waiting on after it,** and nobody else's: only their lists can have changed. That covers a change to the table that reorders a list without changing who is waited on. The game's announcement names them (D-09), so one notification serves the game stream and the user streams. The stream also reads the list after ten seconds of silence, as the game stream does (D-19).
 - Hold just that list on the client, replaced wholesale on each message.
 - **Behaviour:**
   - The "Next Game" button goes to the first entry that is not the game on screen.
   - The button shows a **count** of waiting games, not counting the game on screen. There is no cap.
-  - A game counts as waiting on a user when it is their turn to bid, pick trump or play, **and also when the game is in the lobby waiting for them to mark ready**.
-  - A full lobby in which every player is ready counts as **waiting on the host**, who must press Start (D-22).
-- **Design note:** a lobby can be waiting on several users at once, so the waiting marker must be per seat (for example a `waiting_since` on `game_seats`), not a single user column on `games`.
+  - A game counts as waiting on a user when it has started and it is their turn to bid, pick trump or play.
+  - **A game that has not started waits on nobody.** A lobby waiting for a ready mark, or for its host to press Start, is not in the list. Counting those was decided first and reversed: the list is for games in play.
+- The waiting marker is per seat (a `waiting_since` on `game_seats`), written with the instant the wait began. The instant is passed to the query and not read from the database's clock, because it orders the list.
 
 **Why:** v2's server said only "something changed" and left the browser to work out the answer, which took about 420 lines of client code and 950 lines of tests and was still not correct: a failed refetch froze the button until the page was reloaded, other tabs and devices never learned that a turn had ended, and leaving or deleting a game notified nobody.
 
