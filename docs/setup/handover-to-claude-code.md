@@ -718,6 +718,14 @@ removes worktrees.
     look-up, the ten-second start-up check), though two runs at once did
     not; `scripts/dev-env` trusts the slug and offset in `.env.worktree`
     to be unique, which only `scripts/worktree setup` ensures.
+- **`clean` discards the reproduction files of failed property tests**
+  (`testdata/rapid/`, built on 2026-12-08). They kept the first merged
+  stream that had any from being removed. `rapid` has no setting for where
+  it writes them, and replays each at the start of every run, so they stay
+  where they are during a task. An ignored file elsewhere under `testdata`
+  still keeps a worktree. Exercised by hand on a throwaway repository and,
+  reading only, on two live worktrees; not yet seen removing a merged
+  worktree that holds such files.
 - **The ruleset on `main` now requires a branch to be up to date** (D-46).
   When another stream merges first, a pull request waits until `origin/main`
   is merged into its branch.

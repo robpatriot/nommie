@@ -186,10 +186,14 @@ databases and its development database), only if:
   on `origin/main`, and the branch's tip is the commit that was that pull
   request's head when it merged;
 - it has no uncommitted changes and no untracked files;
-- its ignored files are only those setup or a build recreates:
-  `.env.worktree`, the installed dependencies, the front end's build
+- its ignored files are only those setup or a build recreates
+  (`.env.worktree`, the installed dependencies, the front end's build
   output, and a `.env` or local agent settings that still match their
-  source.
+  source) and whatever lies in a `testdata/rapid/` folder, where the
+  reproduction files of failed property tests are written. A failure that
+  repeats would have failed the task's own runs, which replay those files.
+  The record of one that does not repeat, or whose test was renamed since,
+  is lost with the worktree; that is accepted.
 
 The databases are dropped last, once the worktree is gone, and never for a
 worktree that was kept: the drop is refused while any worktree holds the

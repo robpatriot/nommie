@@ -102,7 +102,8 @@ deleted by hand.
     because names are used again; it also shows that the branch holds no
     commit the pull request did not;
   - there are no uncommitted changes, no untracked files, and no ignored
-    files other than those setup or a build recreates.
+    files other than those setup or a build recreates and the reproduction
+    files of failed property tests (`testdata/rapid/`).
 - Only then is the worktree deleted, then its local branch, then the branch
   on GitHub if GitHub has not already deleted it, then the databases that
   belong to the worktree. Deleting the local branch
