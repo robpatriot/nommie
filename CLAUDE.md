@@ -73,10 +73,10 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   `scripts/worktree step <branch>`. The command makes the step's branch from
   `origin/main` and deletes the merged branch it leaves, after the checks
   cleanup makes of a branch; if it refuses, report the reason and stop. A
-  stream is finished when its last step has merged. Its session never
-  removes its own worktree, and deletes no branch any other way. A session
-  whose task was done in the main checkout tidies up itself, with
-  `scripts/worktree clean` and nothing else.
+  stream is finished when its last step has merged and it is said to be
+  finished. Its session never removes its own worktree, and deletes no
+  branch any other way. A session whose task was done in the main checkout
+  tidies up itself, with `scripts/worktree clean` and nothing else.
 - If a check fails after approval, a fix that changes no behaviour
   (formatting, a lint complaint, a re-run) is made, pushed and reported; the
   pull request then merges itself. For any other fix, cancel the merge
@@ -93,24 +93,29 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
 Pull requests merge by squash, so git cannot tell that a branch was merged.
 The pull request on GitHub is the evidence, and `scripts/worktree clean`
 checks it. Only the session in the main checkout cleans up, and only with
-that command: after its own task has merged, or when asked. No branch is
-deleted by hand. The one deletion made elsewhere is by
-`scripts/worktree step`, which applies the checks below to the branch a
-stream leaves for its next step.
+that command. No branch is deleted by hand. The one deletion made
+elsewhere is by `scripts/worktree step`, which applies the checks below to
+the branch a stream leaves for its next step.
 
-- If the main checkout is on a task's branch, that branch must pass the
-  checks below, less the one on ignored files. The checkout then returns to
-  `main`, `main` is updated and the branch is deleted. If it fails them,
-  the command stops there.
-- It updates `main` from the remote, then examines every worktree, not only
-  the one asked about. Run it with `--dry-run` first to see what it would do.
+- `scripts/worktree clean` alone tidies the main checkout after its own
+  task has merged, and touches no worktree. If the checkout is on a task's
+  branch, that branch must pass the checks below, less the one on ignored
+  files. The checkout then returns to `main`, `main` is updated and the
+  branch is deleted. If it fails them, the command stops there.
+- `scripts/worktree clean <worktree>` removes the worktrees named, and is
+  run only when asked to remove those streams. Never infer that a stream is
+  finished from a merge: between steps a worktree looks the same as a
+  finished one. Run it with `--dry-run` first to see what it would do.
 - A worktree is removed only if all of these hold:
-  - GitHub reports a pull request for its branch as merged into `main`,
-    and its merge commit is on `origin/main`;
-  - the local branch tip is the commit that was the head of that pull
-    request when it merged. The commit is matched, not the branch name,
-    because names are used again; it also shows that the branch holds no
-    commit the pull request did not;
+  - nothing on its branch is missing from `main`. Either GitHub reports a
+    pull request for the branch as merged into `main`, its merge commit is
+    on `origin/main`, and the local branch tip is the commit that was the
+    head of that pull request when it merged; or every commit on the branch
+    is already on `origin/main` (a step that was dropped; not for the main
+    checkout's own branch, where a task just begun looks the same). The
+    commit is matched, not the branch name, because names are used again;
+    it also shows that the branch holds no commit the pull request did
+    not. No pull request for the branch may be open;
   - there are no uncommitted changes, no untracked files, and no ignored
     files other than those setup or a build recreates and the reproduction
     files of failed property tests (`testdata/rapid/`).
@@ -123,9 +128,9 @@ stream leaves for its next step.
   force to get past a failed check.
 - A worktree or branch that fails a check is left alone and reported with
   the reason:
-  an open pull request, one closed without merging, none at all, a branch
-  tip that differs from the merged commit, files that would be lost, a
-  locked worktree, or one with no branch checked out.
+  an open pull request, commits on the branch with no merged pull request
+  for them, a branch tip that differs from the merged commit, files that
+  would be lost, a locked worktree, or one with no branch checked out.
 - If the command exits 3, GitHub or the remote could not be consulted or an
   answer was ambiguous. Stop and ask. Do not fall back to a weaker check, and
   do not remove a worktree by hand.

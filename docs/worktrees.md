@@ -55,8 +55,8 @@ did the last one or by a new one started in the same window.
 
 It changes nothing unless the worktree has no uncommitted changes and no
 untracked files, and the branch it is on passes the first check under
-"Tidying up after merges". A branch that never had a pull request is
-therefore refused. So is a switch that would replace an ignored file which
+"Tidying up after merges". A branch with commits that are not on `main`
+and no merged pull request is therefore refused. So is a switch that would replace an ignored file which
 `main` now tracks. If the merged branch cannot be deleted, the worktree is
 put back on it and the command can be run again. Exit code 3 has the
 meaning it has for `clean`.
@@ -187,32 +187,47 @@ by hand.
 
 ## Tidying up after merges
 
-From the main checkout:
+From the main checkout, once its own task has merged:
 
 ```
 scripts/worktree clean --dry-run
 scripts/worktree clean
 ```
 
+and to remove streams that are finished, naming each:
+
+```
+scripts/worktree clean --dry-run <worktree>...
+scripts/worktree clean <worktree>...
+```
+
 Pull requests merge by squash, so git cannot tell that a branch was merged;
 the pull request on GitHub is the evidence. `clean` deletes branches, and
 so does `step`, for the branch it leaves; nothing else does.
 
-If the main checkout is on a task's branch, `clean` deals with that first.
-The branch must pass the first two checks below. The checkout then switches
-to `main`, `main` is fast-forwarded, and the branch is deleted, on GitHub
-too if it is still there at the same commit. If the branch fails the checks,
-`clean` reports why and stops without examining any worktree. It also stops
+A worktree is removed only when it is named. A merge does not show that a
+stream is finished: between two steps a worktree looks just like one whose
+last step has merged.
+
+Alone, `clean` tidies the main checkout and touches no worktree. If the
+checkout is on a task's branch, the branch must pass the first two checks
+below, except that it needs a merged pull request even if it holds no
+commits of its own: a task just begun there looks the same.
+The checkout then switches to `main`, `main` is fast-forwarded, and the
+branch is deleted, on GitHub too if it is still there at the same commit.
+If the branch fails them, `clean` reports why and stops. It also stops
 where moving the checkout to the latest `main` would replace an ignored
 file which `main` now tracks.
 
-`clean` then updates `main` and examines every worktree. A worktree is
-removed, with its branch and then the databases of its slug (its test
-databases and its development database), only if:
+A worktree named is removed, with its branch and then the databases of its
+slug (its test databases and its development database), only if:
 
-- a pull request for its branch is merged into `main`, its merge commit is
-  on `origin/main`, and the branch's tip is the commit that was that pull
-  request's head when it merged;
+- nothing on its branch is missing from `main`. Either a pull request for
+  the branch is merged into `main`, its merge commit is on `origin/main`,
+  and the branch's tip is the commit that was that pull request's head when
+  it merged; or every commit on the branch is already on `origin/main`, as
+  on a branch `step` made for a step that was then dropped. Either way no
+  pull request for the branch is open;
 - it has no uncommitted changes and no untracked files;
 - its ignored files are only those setup or a build recreates
   (`.env.worktree`, the installed dependencies, the front end's build
@@ -229,8 +244,9 @@ slug. If Postgres is not running they stay, and `clean`
 prints the command that drops them later. `clean --dry-run` lists the
 databases it would drop.
 
-Anything else is left alone and reported with the reason. So is a worktree
-that is locked, has no branch checked out, or holds the folder the command
-was run from. Exit code 3 means
+Anything else is left alone and reported with the reason, and the command
+exits 1. So is a worktree that is locked, has no branch checked out, or
+holds the folder the command was run from. A name that is not a worktree
+stops the command before anything is removed. Exit code 3 means
 GitHub or the remote could not be consulted, or gave an unclear answer;
 nothing is removed.

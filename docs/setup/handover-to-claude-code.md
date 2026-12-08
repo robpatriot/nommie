@@ -895,13 +895,24 @@ removes worktrees.
   - A branch with commits past its merged pull request is refused, as
     `clean` refuses it. A stream that carried on that way on one branch
     name finishes by merging a pull request for its present tip.
+- **`clean` removes only the worktrees it is named** (built on
+  2026-12-08). Alone it tidies the main checkout and touches no worktree.
+  The sweep of every worktree was dropped because a worktree between two
+  steps looks just like a finished one, so a tidy-up after any task in the
+  main checkout would have removed streams with work still to come. A
+  branch whose commits are all on `origin/main` now counts as holding
+  nothing unmerged, in `clean` of a named worktree and in `step`, so a step
+  made and then dropped can be removed by name. The main checkout's own
+  branch still needs a merged pull request: a task just begun there looks
+  the same. Exercised by hand on a throwaway repository with a stand-in
+  for `gh`; not yet run against GitHub.
 - **The ruleset on `main` now requires a branch to be up to date** (D-46).
   When another stream merges first, a pull request waits until `origin/main`
   is merged into its branch.
 - **A task may still be done in the main checkout,** one at a time, on a
-  branch from `origin/main`. `scripts/worktree clean` tidies up after it
-  too: it checks the branch as it would a worktree's, returns the checkout
-  to `main` and deletes the branch.
+  branch from `origin/main`. `scripts/worktree clean` tidies up after it:
+  it checks the branch as it would a worktree's, returns the checkout to
+  `main` and deletes the branch.
 - **Not yet proven against GitHub:**
   - deleting a branch GitHub left behind. The first real removal of a
     worktree after its own merge worked (2026-12-07), but GitHub had already
