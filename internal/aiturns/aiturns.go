@@ -45,8 +45,8 @@ type Games interface {
 type Notifier interface {
 	// GameChanged announces a change that has committed. waited names the
 	// people the game was waiting on before the change or is waiting on
-	// after it.
-	GameChanged(ctx context.Context, id storage.GameID, waited []engine.PlayerID) error
+	// after it, and lobby says whether it may have altered the lobby's lists.
+	GameChanged(ctx context.Context, id storage.GameID, waited []engine.PlayerID, lobby bool) error
 }
 
 // A Runner plays the moves of AI players.
@@ -236,7 +236,7 @@ func (r *Runner) play(ctx context.Context, id storage.GameID, quit <-chan struct
 			// due.
 			return
 		}
-		r.announce(ctx, id, change.Waited)
+		r.announce(ctx, id, change.Waited, change.Lobby)
 		if !change.AIDue {
 			return
 		}
@@ -279,10 +279,10 @@ func (r *Runner) waiting(ctx context.Context, quit <-chan struct{}) ([]storage.G
 // announce tells every server that the game changed. The move has
 // committed, so a failure here fails nothing: a stream learns of the change
 // at its next heartbeat instead.
-func (r *Runner) announce(ctx context.Context, id storage.GameID, waited []engine.PlayerID) {
+func (r *Runner) announce(ctx context.Context, id storage.GameID, waited []engine.PlayerID, lobby bool) {
 	ctx, cancel := context.WithTimeout(ctx, attemptTimeout)
 	defer cancel()
-	if err := r.notifier.GameChanged(ctx, id, waited); err != nil {
+	if err := r.notifier.GameChanged(ctx, id, waited, lobby); err != nil {
 		r.log.WarnContext(ctx, "an AI move was not announced", "game", int64(id), "error", err)
 	}
 }

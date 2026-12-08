@@ -35,7 +35,7 @@ type aiRecorder struct {
 	n  int
 }
 
-func (r *aiRecorder) GameChanged(ctx context.Context, id storage.GameID, waited []engine.PlayerID) error {
+func (r *aiRecorder) GameChanged(ctx context.Context, id storage.GameID, waited []engine.PlayerID, lobby bool) error {
 	r.mu.Lock()
 	r.n++
 	r.mu.Unlock()
@@ -43,7 +43,7 @@ func (r *aiRecorder) GameChanged(ctx context.Context, id storage.GameID, waited 
 	case r.signal <- struct{}{}:
 	default:
 	}
-	return r.inner.GameChanged(ctx, id, waited)
+	return r.inner.GameChanged(ctx, id, waited, lobby)
 }
 
 func (r *aiRecorder) WatchGame(id storage.GameID) (<-chan struct{}, func()) {

@@ -17,6 +17,7 @@ import (
 	"github.com/robpatriot/nommie/internal/gameservice"
 	"github.com/robpatriot/nommie/internal/gamestream"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
+	"github.com/robpatriot/nommie/internal/lobbystream"
 	"github.com/robpatriot/nommie/internal/ratelimit"
 	"github.com/robpatriot/nommie/internal/storage"
 	"github.com/robpatriot/nommie/internal/userstream"
@@ -63,8 +64,8 @@ type Games interface {
 type Notifier interface {
 	// GameChanged announces a change that has committed. waited names the
 	// people the game was waiting on before the change or is waiting on
-	// after it.
-	GameChanged(ctx context.Context, id storage.GameID, waited []engine.PlayerID) error
+	// after it, and lobby says whether it may have altered the lobby's lists.
+	GameChanged(ctx context.Context, id storage.GameID, waited []engine.PlayerID, lobby bool) error
 	// WatchGame returns a channel that receives whenever the game may have
 	// changed, and a function that ends the watch.
 	WatchGame(id storage.GameID) (changed <-chan struct{}, stop func())
@@ -86,6 +87,8 @@ type Config struct {
 	Games    Games
 	Notifier Notifier
 	AITurns  AITurns
+	// Lobby holds the streams of the lobby. Its Run must be running.
+	Lobby *lobbystream.Hub
 	// Stopping is closed when the server begins to shut down. Every open
 	// stream then ends, so that its page connects again at once and does
 	// not wait to miss a heartbeat. Nil for a server that is never stopped.
@@ -121,6 +124,7 @@ func NewHandler(cfg Config) http.Handler {
 		log:      cfg.Log,
 	}
 	calls.Handle(nommiev1connect.NewGameServiceHandler(games, options))
+	calls.Handle(nommiev1connect.NewLobbyServiceHandler(lobbyService{hub: cfg.Lobby}, options))
 	callLimit := ratelimit.NewByAddress(cfg.Log, cfg.Limits.Calls, cfg.Proxies)
 	mux.Handle(Prefix+"/", http.StripPrefix(Prefix, LimitCalls(callLimit, cfg.Auth.Middleware, calls)))
 

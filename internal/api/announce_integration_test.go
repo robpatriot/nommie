@@ -25,7 +25,7 @@ type announced struct {
 	fail  error
 }
 
-func (a *announced) GameChanged(_ context.Context, id storage.GameID, _ []engine.PlayerID) error {
+func (a *announced) GameChanged(_ context.Context, id storage.GameID, _ []engine.PlayerID, _ bool) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.games = append(a.games, id)
@@ -37,6 +37,10 @@ func (a *announced) WatchGame(storage.GameID) (<-chan struct{}, func()) {
 }
 
 func (a *announced) WatchUser(engine.PlayerID) (<-chan struct{}, func()) {
+	return nil, func() {}
+}
+
+func (a *announced) WatchLobby() (<-chan struct{}, func()) {
 	return nil, func() {}
 }
 
@@ -81,10 +85,11 @@ func TestEachChangeToAGameIsAnnouncedOnce(t *testing.T) {
 	host, guest := g.person("Host"), g.person("Guest")
 
 	id, version := host.create("")
-	if got := notifier.take(); len(got) != 0 {
-		t.Errorf("creating a game announced %v; nobody can be watching it yet", got)
-	}
 	want := []storage.GameID{storage.GameID(id)}
+	// Nobody can be watching the game yet, but the lobby lists it.
+	if got := notifier.take(); !slices.Equal(got, want) {
+		t.Errorf("creating a game announced %v, want %v", got, want)
+	}
 
 	joined, err := gcall(guest, g.client.JoinGame, &nommiev1.JoinGameRequest{GameId: id, Version: version})
 	if err != nil {

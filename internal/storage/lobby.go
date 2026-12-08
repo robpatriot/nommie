@@ -1,0 +1,62 @@
+package storage
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/robpatriot/nommie/internal/engine"
+	"github.com/robpatriot/nommie/internal/storage/db"
+)
+
+// ListedGame is a game as the lobby lists it: who is at its table, and not
+// how play stands.
+type ListedGame struct {
+	ID      GameID
+	Name    string
+	Started bool
+	// Host is zero when nobody holds the host's powers.
+	Host  engine.PlayerID
+	Seats [engine.Seats]engine.Occupant
+	// Names holds the display name of everyone the seats name.
+	Names map[engine.PlayerID]string
+}
+
+// LobbyGames returns every game not yet started and every game in
+// progress, newest first. It is one statement, so it sees one moment of the
+// database.
+func LobbyGames(ctx context.Context, conn Conn) ([]ListedGame, error) {
+	rows, err := db.New(conn).ListLobbyGames(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("listing the games for the lobby: %w", err)
+	}
+	var games []ListedGame
+	for _, row := range rows {
+		// The rows of one game are together, as the query orders them.
+		if len(games) == 0 || games[len(games)-1].ID != GameID(row.ID) {
+			games = append(games, ListedGame{
+				ID:      GameID(row.ID),
+				Name:    row.Name,
+				Started: row.Phase != db.GamePhasePregame,
+				Host:    engine.PlayerID(row.HostID.Int64),
+				Names:   map[engine.PlayerID]string{},
+			})
+		}
+		game := &games[len(games)-1]
+		occupant, err := occupantOf(db.ListSeatsRow{
+			Seat:          row.Seat,
+			Kind:          row.Kind,
+			UserID:        row.UserID,
+			Joined:        row.Joined,
+			AiPersonality: row.AiPersonality,
+			AiDifficulty:  row.AiDifficulty,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("listing the games for the lobby: game %d: %w", row.ID, err)
+		}
+		game.Seats[row.Seat] = occupant
+		if row.UserID.Valid {
+			game.Names[engine.PlayerID(row.UserID.Int64)] = row.DisplayName.String
+		}
+	}
+	return games, nil
+}

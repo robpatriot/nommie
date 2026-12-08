@@ -77,3 +77,16 @@ ORDER BY NOT EXISTS (
          ),
          s.waiting_since,
          s.game_id;
+
+-- name: ListLobbyGames :many
+-- Every game not yet started or in progress, newest first, with a row for
+-- each occupied seat and the name of the person on it. Every such game has
+-- a seat occupied: an unstarted one is deleted when its last human leaves.
+SELECT g.id, g.name, g.phase, g.host_id,
+       s.seat, s.kind, s.user_id, s.joined, s.ai_personality, s.ai_difficulty,
+       u.display_name
+FROM games g
+JOIN game_seats s ON s.game_id = g.id
+LEFT JOIN users u ON u.id = s.user_id
+WHERE g.phase IN ('pregame', 'bidding', 'trump_selection', 'playing')
+ORDER BY g.id DESC, s.seat;

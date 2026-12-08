@@ -17,7 +17,7 @@ import (
 
 func announceTo(t *testing.T, n *notify.Postgres, id storage.GameID, waited ...engine.PlayerID) {
 	t.Helper()
-	if err := n.GameChanged(t.Context(), id, waited); err != nil {
+	if err := n.GameChanged(t.Context(), id, waited, false); err != nil {
 		t.Fatalf("announcing game %d to %v: %v", id, waited, err)
 	}
 }
@@ -62,7 +62,7 @@ func TestAnAnnouncementNamingNoUserWakesNoUserWatcher(t *testing.T) {
 
 	announceTo(t, n, 7)
 	receive(t, game)
-	if err := n.GameChanged(t.Context(), 7, nil); err != nil {
+	if err := n.GameChanged(t.Context(), 7, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	receive(t, game)

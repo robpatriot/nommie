@@ -1,25 +1,29 @@
 # Live updates
 
 How a change to a game reaches every page it matters to: the announcement
-between server processes, the game stream, the user stream, and what happens
-when a server stops. The code is `internal/notify`, which carries the
-announcements; `internal/gamestream` and `internal/userstream`, which decide
-what a stream sends and when, with `internal/liveness` for what they share;
-and `internal/api`, which turns that into the API's messages. The
+between server processes, the game stream, the user stream, the lobby
+stream, and what happens when a server stops. The code is `internal/notify`,
+which carries the announcements; `internal/gamestream`,
+`internal/userstream` and `internal/lobbystream`, which decide what a stream
+sends and when, with `internal/liveness` for what they share; and
+`internal/api`, which turns that into the API's messages. The
 definitions are in `proto/nommie/v1/`. The rest of the API is in
 `docs/api.md`.
 
 ## The shape of it
 
-- A page holds one stream open on the game it shows, `WatchGame`, and one
-  on the games waiting on its user, `WatchUser`, whatever it shows.
+- A page holds one stream open on the games waiting on its user,
+  `WatchUser`, whatever it shows. Beside it, it holds one on the game it
+  shows, `WatchGame`, or on the lobby's lists, `WatchLobby`, when it shows
+  the lobby.
 - The stream sends the whole game, as its caller may see it, after every
   change. It sends nothing about what happened: a page shows the state it
   was sent, and every snapshot replaces the one before.
 - A server that commits a change announces "this game changed" to every
   server process. Each wakes its own streams of that game, and each stream
   reads the game from the database and sends it. The user streams of the
-  people the game was or is waiting on are woken by the same announcement.
+  people the game was or is waiting on are woken by the same announcement,
+  and so is each process's lobby when the change may alter its lists.
 - The database is the only source of the game. An announcement carries
   nothing of it, so a lost one loses nothing: every stream also checks for
   itself after ten seconds of silence.
@@ -29,10 +33,17 @@ definitions are in `proto/nommie/v1/`. The rest of the API is in
 `notify.Postgres` uses the database's `LISTEN` and `NOTIFY`, so several
 server processes hear each other with nothing else to run.
 
-- **An announcement is a game's id and the ids of the users it was waiting
-  on before the change or is waiting on after it.** It holds no version and
-  no state. It goes to every process alike, so it could carry nothing that
-  one player may not see.
+- **An announcement is a game's id, the ids of the users it was waiting
+  on before the change or is waiting on after it, and a mark saying
+  whether the change may alter the lobby's lists.** It says who should look
+  again and never what changed: it holds no version and no state. It goes
+  to every process alike, so it could carry nothing that one player may not
+  see.
+- **The lobby's mark is set by the game service** for a change to who is
+  at the table, including the start and a leave; for a deletion; and for
+  the move that ends a game. A bid, a choice of trump or a card that does
+  not end the game is not marked, and nor is a ready mark, which the lists
+  do not show. Creating a game is announced with the mark alone.
 - **It is made after the commit,** by the handler of the call that changed
   the game, or by the runner that made an AI player's move
   (`docs/ai-turns.md`), and only when something changed. A failure to announce is
@@ -179,11 +190,82 @@ waiting on before it or is waiting on after it: for a move, the player who
 made it and the human now due. A change to a game's table can alter the
 order of a list without altering who is waited on, and the same rule covers
 it. Nobody else's list can have changed. A change that leaves a game in
-its pregame wakes no user stream, and creating a game is not announced:
-nobody can be watching it.
+its pregame wakes no user stream, and creating a game is announced for the
+lobby alone: nobody can be watching the game yet.
 
 Failures of the database, the ways a stream ends, the check of its request,
 its rate limit and its session are as for the game stream.
+
+## The lobby stream
+
+`WatchLobby(last_token)` is a server stream of the games not yet started
+and the games in progress, divided into three lists for its caller. A page
+holds it only while it shows the lobby.
+
+**The lists**
+
+| List | Holds |
+|---|---|
+| `my_games` | The games the caller is seated in, and the games in progress whose seat they left and may take back. |
+| `games_to_join` | The games not yet started in which the caller may take a free seat or an AI player's seat. Each says which, as its game would. |
+| `games_to_watch` | The games in progress the caller has no seat in. |
+
+- A game is in one list at most. A game not yet started that four humans
+  fill is in no list but its players'.
+- Each list is newest first. An entry is the game's id, its name, whether it
+  has started, its host and its four seats with the names on them. It says
+  nothing of how play stands, so a move changes no entry.
+
+**One read for every stream**
+
+- Each server process has one hub (`lobbystream.Hub`), which reads the
+  games for every lobby stream the process holds: one statement, game and
+  seat rows and display names, with no rounds or cards. Each stream divides
+  that read for its own caller, in memory.
+- The hub reads when an announcement carries the lobby's mark, and after
+  ten seconds without a read, which finds a change whose announcement was
+  lost. These reads begin at least a second apart, so a burst of changes
+  costs one read, and no stream is sent more than one update a second.
+- **While the process holds no lobby stream the hub reads nothing,** and
+  its ten-second read stops with the last stream.
+- **A stream opens at once.** While the hub holds a stream it heeds every
+  announcement, so its latest read holds every change but those whose read
+  is coming, and a new stream is sent that read straight away, with no
+  query; a change on its way follows, as it does for every stream.
+- While the hub holds no stream it heeds no announcement, so a read from
+  before such a spell is not trusted. A stream that opens with no trusted
+  read reads at once, without waiting out the second, or takes the trusted
+  read already under way.
+
+**Messages**
+
+| Message | Meaning |
+|---|---|
+| `lists` | All three lists as they now stand, with their token. |
+| `heartbeat` | The stream is alive and the lists are still the ones the token names. |
+
+- A token names the lists by their content: the same lists always have the
+  same token, so a change to a game the caller is not shown leaves it
+  alone. It is never empty. A caller compares it and sends it back, and
+  reads nothing else from it.
+- The first message is the lists, or a heartbeat when `last_token` names
+  them as they now stand. An empty `last_token` is always sent the lists.
+- After each read the stream sends the lists if they differ from the ones
+  the caller holds, and otherwise nothing. After 10 seconds in which it
+  sent nothing it sends a heartbeat: the hub's own reads are what find a
+  change that went unannounced.
+
+**When the database fails.** A read has three seconds, as a stream's always
+does. One that fails ends every lobby stream of the process with the error a
+call would answer, as a failed read ends any other stream, and each page
+connects again. The next stream to open is read for afresh. A read that
+panics fails in the same way, and the hub goes on.
+
+**When the server stops,** the hub is stopped only after every stream has
+been ended, so a lobby stream ends cleanly, as the others do.
+
+The ways a stream ends, the check of its request, its rate limit and its
+session are as for the game stream.
 
 ## A round's last trick
 
@@ -211,7 +293,7 @@ lets the calls in progress finish, then waits for the AI moves in hand
 - The HTTP server's own shutdown waits for open requests and ends none, so
   streams are ended first. A page then connects again at once, and does not
   wait to miss a heartbeat.
-- This goes for every stream, of a game and of a user alike.
+- This goes for every stream, of a game, of a user and of the lobby alike.
 - A stream opened once the server has begun to stop is answered
   `SERVICE_UNAVAILABLE`, so that its page waits before trying again.
 - A stream that is stuck sending to a caller that has stopped reading

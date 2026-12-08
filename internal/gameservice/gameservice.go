@@ -110,6 +110,11 @@ type Change struct {
 	// is waiting on after it: the people whose list of waiting games it may
 	// have changed. It is empty when nothing changed.
 	Waited []engine.PlayerID
+	// Lobby says that the change may alter the lobby's lists: it changed
+	// who is at the table, ended the game or deleted it. A bid, a choice of
+	// trump or a card that does not end the game is not one, and nor is a
+	// ready mark, which the lists do not show.
+	Lobby bool
 }
 
 // Viewed is a game as one person may see it.
@@ -194,6 +199,9 @@ func (s *Service) ChangeTable(ctx context.Context, id storage.GameID, player eng
 	})
 	if err != nil {
 		return Change{}, fmt.Errorf("changing the table of game %d: %w", id, err)
+	}
+	if _, ready := action.(engine.SetReady); len(change.Events) > 0 && !ready {
+		change.Lobby = true
 	}
 	return change, nil
 }
@@ -301,6 +309,12 @@ func (s *Service) WaitingGames(ctx context.Context, player engine.PlayerID) ([]s
 	return storage.WaitingGames(ctx, s.pool, player)
 }
 
+// LobbyGames returns every game not yet started and every game in
+// progress, newest first, as the lobby lists them.
+func (s *Service) LobbyGames(ctx context.Context) ([]storage.ListedGame, error) {
+	return storage.LobbyGames(ctx, s.pool)
+}
+
 // Version returns the version the game is at, which is all that someone
 // already holding the game needs to learn that it has not changed.
 func (s *Service) Version(ctx context.Context, id storage.GameID) (int64, error) {
@@ -367,7 +381,7 @@ func (s *Service) Delete(ctx context.Context, id storage.GameID, player engine.P
 	if err != nil {
 		return Change{}, fmt.Errorf("deleting game %d: %w", id, err)
 	}
-	return Change{Deleted: true, Waited: waited}, nil
+	return Change{Deleted: true, Waited: waited, Lobby: true}, nil
 }
 
 // lockAt locks the game and checks that it is still at the version the
@@ -410,7 +424,7 @@ func (s *Service) change(ctx context.Context, id storage.GameID, version *int64,
 		if pregame, ok := after.(engine.Pregame); ok && pregame.Empty() {
 			// The last human left before the start. The game goes in the same
 			// transaction, so an empty game is never there to be found.
-			change = Change{Events: events, Deleted: true}
+			change = Change{Events: events, Deleted: true, Lobby: true}
 			return storage.DeleteGame(ctx, tx, id)
 		}
 		saved, err := storage.Save(ctx, tx, game, after, events, at)
@@ -419,6 +433,7 @@ func (s *Service) change(ctx context.Context, id storage.GameID, version *int64,
 			Events:  events,
 			AIDue:   ai.Due(after),
 			Waited:  waited(game.State, after),
+			Lobby:   ended(after),
 		}
 		return err
 	})
@@ -426,6 +441,16 @@ func (s *Service) change(ctx context.Context, id storage.GameID, version *int64,
 		return Change{}, err
 	}
 	return change, nil
+}
+
+// ended reports whether the game is over, which takes it out of the lobby.
+func ended(state engine.State) bool {
+	switch phase := state.Phase(); phase {
+	case engine.PhaseFinished, engine.PhaseAbandoned:
+		return true
+	case engine.PhasePregame, engine.PhaseBidding, engine.PhaseTrumpSelection, engine.PhasePlaying:
+	}
+	return false
 }
 
 // waited returns everyone a game was waiting on before a change or is

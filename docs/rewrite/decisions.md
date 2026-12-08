@@ -175,7 +175,7 @@ Follow the rules that are expensive to retrofit from day one. Add extra componen
 1. Backend processes hold no authoritative state. Everything that matters is in Postgres; any instance can serve any request.
 2. Settle concurrency in the database (the lock on the game's row, D-17), never with an in-process lock or a per-game goroutine.
 3. Keep sessions in shared storage (Postgres).
-4. Notifications cross instances and carry no data, only "game G changed", with the users whose waiting-games list the change may have altered (D-29). The instance holding the stream reads current state from Postgres. Correctness must never depend on a notification arriving.
+4. Notifications cross instances and carry no data, only "game G changed", with the users whose waiting-games list the change may have altered (D-29) and whether it may have altered the lobby's lists (D-28). The instance holding the stream reads current state from Postgres. Correctness must never depend on a notification arriving.
    - A notification names the game and not its version: the reader must read the game anyway, and a version would only invite deciding from the notification.
    - Every notification goes through Postgres, to the instance that made it as to the others, so one instance already exercises the path that two depend on.
    - Which streams watch which game is held in memory by the instance holding them, and nowhere else.
@@ -702,17 +702,20 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 | Games to watch | Games in progress that the user is not in | The lobby stream |
 | Recently finished | The user's own five most recent finished games, linking to the full history page (D-26) | Fetched when the lobby opens |
 
-Each entry shows the game's name, the host and the players' names. Do not paginate the lobby lists until they are long enough to need it.
+Each entry shows the game's name, whether it has started, the host and the players' names, and a game to join says whether its seat is a free one or an AI's. An entry says nothing of how play stands, so a move changes none. A game not yet started that four humans fill is in no list but its players'. Each list is newest first. Do not paginate the lobby lists until they are long enough to need it.
 
 **The lobby stream**
 
 - Add a third server stream, `WatchLobby`, open only while the lobby page is showing. A tab therefore never holds more than two streams: the user stream plus either the lobby stream or a game stream (D-08).
 - It carries the two public lists and the caller's own games. Send the full lists when the stream opens and whenever they change.
-- Each backend instance reads the games not yet started and the games in progress once per change, for every lobby stream it holds. Each stream's message is divided from that one read for its own user, in memory: the user's own games, and the two public lists.
+- Each backend instance reads the games not yet started and the games in progress once per change, for every lobby stream it holds, in one statement. Each stream's message is divided from that one read for its own user, in memory: the user's own games, and the two public lists. Whether a game may be joined is the engine's answer (`engine.JoinOptionFor`); no query decides it.
+- The instance also reads every ten seconds while it holds a lobby stream, which finds a change whose notification was lost, and reads nothing while it holds none.
+- **A lobby opens at once.** A new stream is sent the instance's latest read when the instance has held a stream, and so heeded every notification, since that read began; otherwise it reads at once, outside the one-a-second limit. Waiting for a fresh read, which made a page wait up to a second, was rejected.
+- A read that fails ends every lobby stream of the instance with the error, as a failed read ends any other stream (D-19, D-20).
 - **"My games" is on this stream and not the user stream.** It is shown only on the lobby page, every change to one of its entries is already a change to a public list, and it costs no query of its own. On the user stream it would be sent to every page, and every move would have to wake everyone seated.
-- After any commit that changes a public list (a game created, joined, started, finished or deleted), publish a "lobby changed" notification with no data; each instance re-runs the query (D-09).
+- After any commit that changes a public list, the game's one announcement (D-09, D-29) carries a mark for the lobby; each instance then re-runs the query. The game service sets it for a change to who is at the table (a join, a leave, a start, a change of AI, a removal), a creation, a deletion and the move that ends a game. A bid, a choice of trump or a card that does not end the game is not marked, and nor is a ready mark, which the lists do not show. A separate "lobby changed" notification was considered and rejected: the change is one event, and one announcement cannot be half sent.
 - Limit updates to at most one per second per stream, combining changes in between.
-- Apply the same liveness rules as the other streams: a heartbeat carrying a version, so a missed update corrects itself (D-19).
+- Apply the same liveness rules as the other streams: a heartbeat carrying a token, so a missed update corrects itself (D-19). The token is made from the content of the caller's own lists, divided from the shared read, so a change the caller is not shown sends them nothing; nothing is stored for it.
 
 **Why:** v2 fetched one unpaginated list of every game every 5 seconds and split it up in the browser. A pushed list follows the same principle as the waiting-games list (D-29): the server sends the answer when it changes.
 
