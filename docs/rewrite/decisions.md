@@ -61,7 +61,7 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
 
 **Reduce**
 
-- **AI players: three distinct personalities**, down from five. Make the difference between them obvious to players. Improve them further later, using the simulator.
+- **AI players: one strong player first, then up to three personalities**, down from five. A personality is kept only if it plays differently and comparably well; none is weakened to make it different (D-30). Improve them further later, using the simulator.
 - **AI difficulty: three fixed levels per AI seat** — strong, medium and weak — chosen independently of personality. Strong is the default and gives the AI perfect memory of the cards played; medium and weak degrade its memory. A host who changes nothing gets the personality at its best.
 - **AI configuration:** drop the free-form per-game configuration overrides and the 0–100 memory level. Personality and difficulty are the only choices.
 - **The AI package owns what a personality and a difficulty mean, and which exist.** The engine stores both for a seat as labels it never interprets; the server checks a host's choice against the AI package before it reaches the engine. A stored game may carry a label that has since been renamed or dropped, so the AI package must have a rule for a label it does not recognise.
@@ -725,17 +725,24 @@ Replace v2's "next waiting game" cache with a list the server pushes.
 ### D-30 — AI players: a shared toolkit
 
 - Build the AI players on one shared toolkit holding the calculations they all need: how many tricks a hand is worth, which cards are still out, who is void in which suit, how likely a card is to win, how to choose trump.
-- These are the same calculations v2's AI players use. Keep them, but keep one copy.
-- Define each personality as a named set of settings plus the few behaviours unique to it. Put no constants inline in logic.
+- Design the toolkit and the players afresh. v2's players are not a foundation: `v2-reference/v2-behaviour-ai.md` is read only for ideas worth keeping and mistakes to avoid. Keep one copy of each calculation.
+- **Work from chances, not card-value tables.** The toolkit holds what a seat knows for certain (cards gone, seats that have shown out of a suit) and derives the chance that an unseen card is in a hand that can use it. Most of the deck is undealt in a small round, and the chances account for it.
+- **Bid, choose trump and play for the best score to expect, the bonus included**, from the chance of each number of tricks, not from an expected number of tricks.
+  - A bid is judged twice: as the bid that wins the choice of trump, and as a bid under a trump someone else chooses. The two estimates of tricks are never merged. Their scores are weighed by the chance that the bid ends up highest, which depends on how many bid later, how many tricks are left unclaimed, and the size of the bid against the hand.
+  - The choice of trump uses the same valuation as the bid.
+- **Every piece of reasoning is a switch in one settings struct, and every number it uses is a field of it.** Put no constants inline in logic. A piece of reasoning gets a switch only while its worth is in doubt. The simulator compares any two configurations and knows nothing of the switches; a switch whose worth is settled either way is deleted, with its reasoning kept or removed.
+- **Build one strongest player first**, with every idea that proves useful, and measure what each is worth. Only then look for up to three personalities that play differently and comparably well. Withhold no useful capability from one to make it different. If strength converges on one style, report that with the measured cost of any handicap, and leave the decision open.
+- **No AI player targets an individual opponent.** A player counts only its own score while its bid can still be made. Once its bid is lost it may play so that as few opponents as possible make theirs, counting every opponent alike.
+- Each decision works out a score for every legal choice and then takes the best, so the reasoning behind a move can be examined by calling the scoring on a recorded position. Nothing is stored for it.
 - Make memory degradation a pure function over the engine's trick history and a seed, with no database access. The server and the simulator use the same view builder (D-14).
 - Which personalities to build is still open (O-30 in `open-items.md`).
 
 **Built in two parts** (D-51)
 
 - **First, the player interface and one player that chooses at random** among the engine's legal actions. Storage, the API and the frontend are built against it.
-- **Later, after the frontend:** the toolkit, the personalities, the difficulty levels and the simulator (D-31).
+- **Later:** the toolkit, the players, the difficulty levels and the simulator (D-31). A rule player built on the toolkit comes first; the medium and weak levels wait until a strong player with perfect memory exists.
 - The AI package takes its randomness only from a seed it is given, so a game replays identically.
-- The first deployment has the three personalities (D-01), not the random player alone.
+- The first deployment has the strong player and whichever personalities were kept (D-01), not the random player alone.
 
 **Why:** v2's Strategic and Reckoner each carry their own near-identical copy of these helpers with slightly different constants, and there is no shared module. v2 loaded AI memory with a database query per trick on every decision.
 
@@ -764,7 +771,9 @@ Build it on the new engine, as a command-line program with no database:
 
 Judge changes to AI settings by simulator results, not by reading the code. No formal acceptance bar is set; when an AI player is good enough to release is a judgement made with the simulator's results in hand.
 
-**Deferred:** an AI that samples possible opponent hands and plays them out. Nothing in the design prevents adding it later.
+**Held until the simulator can judge it:** a player that samples deals of the unseen cards consistent with what is known for certain, plays each out with the rule player in every seat, and chooses by the results. It is one switch on top of the rule player, and is deleted if it shows no gain. It works to a fixed number of samples, never a time limit, so that a game still replays identically; the target is about 50 ms for a decision on one core.
+
+**Measure against a varied pool.** Players are tuned and compared against a pool that includes crude players, not only copies of the candidate, and against an opponent tuned to beat the candidate. No record of human games exists; the first evidence about play against people comes from games on the live site.
 
 **Why:** v2's AI players use only "exact card" and "suit" memories, ignore the vaguer levels and never count trumps, so weakening memory would cost them little. v2's simulator always used perfect memory, never rotated seats, always dealt first from seat 0, replayed the same game when given a seed, and recorded no card plays.
 

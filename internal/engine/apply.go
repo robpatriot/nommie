@@ -288,23 +288,28 @@ func (p Playing) play(seat Seat, card Card) (State, []Event, error) {
 	return bidding, append(events, started), nil
 }
 
-// trickWinner returns the seat that played the highest trump, or with no
-// trump played, the highest card of the suit led.
-func trickWinner(trick Trick, trump Trump) Seat {
-	trumpSuit, hasTrump := trump.Suit()
-
+// Beats reports whether card takes a trick from best, the card winning it so
+// far, when card is played after it. A card of the same suit must be higher;
+// a card of another suit wins only as a trump. It is the only statement of
+// which card wins a trick.
+func Beats(card, best Card, trump Trump) bool {
+	if card.Suit == best.Suit {
+		return card.Rank > best.Rank
+	}
 	// The best card so far is always of the suit led or a trump, since it
 	// starts as the card led. So a card of another suit beats it only as a
 	// trump, and a discard never wins.
+	trumpSuit, hasTrump := trump.Suit()
+	return hasTrump && card.Suit == trumpSuit
+}
+
+// trickWinner returns the seat that played the highest trump, or with no
+// trump played, the highest card of the suit led.
+func trickWinner(trick Trick, trump Trump) Seat {
 	winner := trick.Leader
 	for i := 1; i < Seats; i++ {
 		seat := seatOffset(trick.Leader, i)
-		c, best := trick.Cards[seat], trick.Cards[winner]
-		if c.Suit == best.Suit {
-			if c.Rank > best.Rank {
-				winner = seat
-			}
-		} else if hasTrump && c.Suit == trumpSuit {
+		if Beats(trick.Cards[seat], trick.Cards[winner], trump) {
 			winner = seat
 		}
 	}

@@ -53,7 +53,7 @@ func TestFaultyPlayerNeverStopsTheGame(t *testing.T) {
 			var state engine.State = start
 			for state.Phase() != engine.PhaseFinished {
 				legal := engine.LegalActions(state)
-				turn, err := takeTurn(state, func(engine.AI) Player { return player })
+				turn, err := takeTurn(state, func(engine.Seat, engine.AI) Player { return player })
 				if err != nil {
 					t.Fatalf("turn not taken: %v", err)
 				}
