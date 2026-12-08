@@ -35,12 +35,18 @@ const (
 const (
 	// UserServiceGetMeProcedure is the fully-qualified name of the UserService's GetMe RPC.
 	UserServiceGetMeProcedure = "/nommie.v1.UserService/GetMe"
+	// UserServiceWatchUserProcedure is the fully-qualified name of the UserService's WatchUser RPC.
+	UserServiceWatchUserProcedure = "/nommie.v1.UserService/WatchUser"
 )
 
 // UserServiceClient is a client for the nommie.v1.UserService service.
 type UserServiceClient interface {
 	// GetMe returns the signed-in user.
 	GetMe(context.Context, *connect.Request[v1.GetMeRequest]) (*connect.Response[v1.GetMeResponse], error)
+	// WatchUser sends the games waiting on the caller, now and whenever the
+	// list changes, with a heartbeat while it does not. A page keeps it open
+	// whatever it is showing.
+	WatchUser(context.Context, *connect.Request[v1.WatchUserRequest]) (*connect.ServerStreamForClient[v1.WatchUserResponse], error)
 }
 
 // NewUserServiceClient constructs a client for the nommie.v1.UserService service. By default, it
@@ -60,12 +66,19 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(userServiceMethods.ByName("GetMe")),
 			connect.WithClientOptions(opts...),
 		),
+		watchUser: connect.NewClient[v1.WatchUserRequest, v1.WatchUserResponse](
+			httpClient,
+			baseURL+UserServiceWatchUserProcedure,
+			connect.WithSchema(userServiceMethods.ByName("WatchUser")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // userServiceClient implements UserServiceClient.
 type userServiceClient struct {
-	getMe *connect.Client[v1.GetMeRequest, v1.GetMeResponse]
+	getMe     *connect.Client[v1.GetMeRequest, v1.GetMeResponse]
+	watchUser *connect.Client[v1.WatchUserRequest, v1.WatchUserResponse]
 }
 
 // GetMe calls nommie.v1.UserService.GetMe.
@@ -73,10 +86,19 @@ func (c *userServiceClient) GetMe(ctx context.Context, req *connect.Request[v1.G
 	return c.getMe.CallUnary(ctx, req)
 }
 
+// WatchUser calls nommie.v1.UserService.WatchUser.
+func (c *userServiceClient) WatchUser(ctx context.Context, req *connect.Request[v1.WatchUserRequest]) (*connect.ServerStreamForClient[v1.WatchUserResponse], error) {
+	return c.watchUser.CallServerStream(ctx, req)
+}
+
 // UserServiceHandler is an implementation of the nommie.v1.UserService service.
 type UserServiceHandler interface {
 	// GetMe returns the signed-in user.
 	GetMe(context.Context, *connect.Request[v1.GetMeRequest]) (*connect.Response[v1.GetMeResponse], error)
+	// WatchUser sends the games waiting on the caller, now and whenever the
+	// list changes, with a heartbeat while it does not. A page keeps it open
+	// whatever it is showing.
+	WatchUser(context.Context, *connect.Request[v1.WatchUserRequest], *connect.ServerStream[v1.WatchUserResponse]) error
 }
 
 // NewUserServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -92,10 +114,18 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(userServiceMethods.ByName("GetMe")),
 		connect.WithHandlerOptions(opts...),
 	)
+	userServiceWatchUserHandler := connect.NewServerStreamHandler(
+		UserServiceWatchUserProcedure,
+		svc.WatchUser,
+		connect.WithSchema(userServiceMethods.ByName("WatchUser")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/nommie.v1.UserService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case UserServiceGetMeProcedure:
 			userServiceGetMeHandler.ServeHTTP(w, r)
+		case UserServiceWatchUserProcedure:
+			userServiceWatchUserHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -107,4 +137,8 @@ type UnimplementedUserServiceHandler struct{}
 
 func (UnimplementedUserServiceHandler) GetMe(context.Context, *connect.Request[v1.GetMeRequest]) (*connect.Response[v1.GetMeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nommie.v1.UserService.GetMe is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) WatchUser(context.Context, *connect.Request[v1.WatchUserRequest], *connect.ServerStream[v1.WatchUserResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("nommie.v1.UserService.WatchUser is not implemented"))
 }

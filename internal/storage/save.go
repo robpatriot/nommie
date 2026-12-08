@@ -3,6 +3,8 @@ package storage
 import (
 	"context"
 	"fmt"
+	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -20,8 +22,12 @@ import (
 // which card was played, and the states say where it belongs when the event
 // does not: which round, which trick and which position. The game's own row
 // and its seats are written whole from the new state, whichever events call
-// for it. Nothing is worked out here.
-func Save(ctx context.Context, tx pgx.Tx, game Game, after engine.State, events []engine.Event) (Game, error) {
+// for it, and the seats are marked with whom the engine says the game now
+// waits on. Nothing is worked out here.
+//
+// at is the instant of the change. A wait that begins with it is recorded as
+// beginning then, and that time orders the lists of waiting games.
+func Save(ctx context.Context, tx pgx.Tx, game Game, after engine.State, events []engine.Event, at time.Time) (Game, error) {
 	w := writer{q: db.New(tx), id: game.ID, before: game.State, after: after}
 	for _, event := range events {
 		if err := w.write(ctx, event); err != nil {
@@ -30,6 +36,13 @@ func Save(ctx context.Context, tx pgx.Tx, game Game, after engine.State, events 
 	}
 	if w.seatsChanged {
 		if err := writeSeats(ctx, w.q, game.ID, after); err != nil {
+			return Game{}, fmt.Errorf("saving game %d: %w", game.ID, err)
+		}
+	}
+	// Most moves leave the game waiting on whom it was, and the seats' rows
+	// then already say so.
+	if waiting := engine.WaitingOn(after); w.seatsChanged || !slices.Equal(waiting, engine.WaitingOn(game.State)) {
+		if err := writeWaiting(ctx, w.q, game.ID, waiting, at); err != nil {
 			return Game{}, fmt.Errorf("saving game %d: %w", game.ID, err)
 		}
 	}
@@ -222,16 +235,45 @@ func writeSeats(ctx context.Context, q *db.Queries, id GameID, state engine.Stat
 	} else if game, ok := started(state); ok {
 		seats = game.Seats
 	}
-	if err := q.DeleteSeats(ctx, int64(id)); err != nil {
+	old, err := q.DeleteSeats(ctx, int64(id))
+	if err != nil {
 		return err
+	}
+	// A human the game was waiting on keeps the time the wait began, which
+	// would otherwise go with the row. writeWaiting then says who it waits
+	// on now.
+	since := map[int64]pgtype.Timestamptz{}
+	for _, row := range old {
+		if row.UserID.Valid {
+			since[row.UserID.Int64] = row.WaitingSince
+		}
 	}
 	for seat, occupant := range seats {
 		if occupant == nil {
 			continue
 		}
-		if err := q.InsertSeat(ctx, seatRow(id, seat, occupant, ready[seat])); err != nil {
+		row := seatRow(id, seat, occupant, ready[seat])
+		if human, ok := occupant.(engine.Human); ok {
+			row.WaitingSince = since[int64(human.Player)]
+		}
+		if err := q.InsertSeat(ctx, row); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// writeWaiting marks the game as waiting on the people given, who are the
+// engine's answer, and on nobody else. A wait that begins is recorded as
+// beginning at the instant given.
+func writeWaiting(ctx context.Context, q *db.Queries, id GameID, waiting []engine.PlayerID, at time.Time) error {
+	users := make([]int64, len(waiting))
+	for i, player := range waiting {
+		users[i] = int64(player)
+	}
+	return q.SetWaiting(ctx, db.SetWaitingParams{
+		GameID: int64(id),
+		Users:  users,
+		Since:  pgtype.Timestamptz{Time: at, Valid: true},
+	})
 }

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
@@ -22,13 +23,13 @@ func TestCancelledTableChangeLeavesTheGameAsItWas(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := e.svc.ChangeTable(ctx, id, host, before.Version, engine.AddAI{AI: ai.Default()}); err == nil {
+	if _, err := e.svc.ChangeTable(ctx, id, host, before.Version, engine.AddAI{AI: ai.Default()}, time.Now()); err == nil {
 		t.Fatal("a change with a cancelled context succeeded")
 	}
 	sameGame(t, e.view(id, host), before)
 
 	// No lock was left held, and the change is still possible at the version.
-	c, err := e.svc.ChangeTable(t.Context(), id, host, before.Version, engine.AddAI{AI: ai.Default()})
+	c, err := e.svc.ChangeTable(t.Context(), id, host, before.Version, engine.AddAI{AI: ai.Default()}, time.Now())
 	if err != nil {
 		t.Fatalf("the same change with a live context: %v", err)
 	}
@@ -47,12 +48,12 @@ func TestCancelledMoveLeavesTheGameAsItWas(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := e.svc.Move(ctx, id, host, before.Version, move); err == nil {
+	if _, err := e.svc.Move(ctx, id, host, before.Version, move, time.Now()); err == nil {
 		t.Fatal("a move with a cancelled context succeeded")
 	}
 	sameGame(t, e.view(id, host), before)
 
-	c, err := e.svc.Move(t.Context(), id, host, before.Version, move)
+	c, err := e.svc.Move(t.Context(), id, host, before.Version, move, time.Now())
 	if err != nil {
 		t.Fatalf("the same move with a live context: %v", err)
 	}
@@ -122,7 +123,7 @@ func TestSaveFailingPartWayStoresNothing(t *testing.T) {
 	}
 	rowsBefore := e.storedRows(id)
 
-	_, err := e.svc.Move(t.Context(), id, host, v.Version, move)
+	_, err := e.svc.Move(t.Context(), id, host, v.Version, move, time.Now())
 	if err == nil {
 		t.Fatal("the move succeeded though the change could not be stored")
 	}

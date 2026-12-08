@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -27,8 +28,9 @@ type gameService struct {
 }
 
 // announce tells every server that the game changed, so that each wakes the
-// streams watching it. The change has committed, so a failure here fails
-// nothing: a stream learns of the change at its next heartbeat instead.
+// streams watching it and those of the people whose waiting games it may
+// have changed. The change has committed, so a failure here fails nothing: a
+// stream learns of the change at its next heartbeat instead.
 //
 // It then has the move of an AI player made, if one is now due. That move
 // is no part of the call: the call answers without waiting for it.
@@ -43,7 +45,7 @@ func (g gameService) announce(ctx context.Context, id storage.GameID, change gam
 	// sent regardless, within a limit of its own.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), callTimeout)
 	defer cancel()
-	if err := g.notifier.GameChanged(ctx, id); err != nil {
+	if err := g.notifier.GameChanged(ctx, id, change.Waited); err != nil {
 		g.log.WarnContext(ctx, "a game change was not announced", "game", int64(id), "error", err)
 	}
 }
@@ -60,7 +62,7 @@ func (g gameService) changeTable(ctx context.Context, gameID, version int64, act
 	if err != nil {
 		return gameservice.Change{}, err
 	}
-	change, err := g.games.ChangeTable(ctx, storage.GameID(gameID), player, version, action)
+	change, err := g.games.ChangeTable(ctx, storage.GameID(gameID), player, version, action, time.Now())
 	if err != nil {
 		return gameservice.Change{}, gameError(err)
 	}
@@ -74,7 +76,7 @@ func (g gameService) move(ctx context.Context, gameID, version int64, action eng
 	if err != nil {
 		return gameservice.Change{}, err
 	}
-	change, err := g.games.Move(ctx, storage.GameID(gameID), player, version, action)
+	change, err := g.games.Move(ctx, storage.GameID(gameID), player, version, action, time.Now())
 	if err != nil {
 		return gameservice.Change{}, gameError(err)
 	}

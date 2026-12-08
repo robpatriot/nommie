@@ -15,6 +15,7 @@ import (
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	"github.com/robpatriot/nommie/internal/gamestream"
+	"github.com/robpatriot/nommie/internal/liveness"
 	"github.com/robpatriot/nommie/internal/storage"
 )
 
@@ -742,7 +743,7 @@ func TestAReadThatOutlastsThreeSecondsEndsTheStreamWhenOpening(t *testing.T) {
 		h.mustBeOpen()
 		h.pass(readLimit)
 		err := h.result()
-		if !errors.Is(err, gamestream.ErrReadTimeout) {
+		if !errors.Is(err, liveness.ErrReadTimeout) {
 			t.Fatalf("the stream ended with %v, want ErrReadTimeout", err)
 		}
 		if took := h.endedAt.Sub(h.begin); took != readLimit {
@@ -772,7 +773,7 @@ func TestAReadThatOutlastsThreeSecondsEndsTheStreamAfterAnAnnouncement(t *testin
 		h.mustBeOpen()
 		h.pass(justUnder)
 		err := h.result()
-		if !errors.Is(err, gamestream.ErrReadTimeout) {
+		if !errors.Is(err, liveness.ErrReadTimeout) {
 			t.Fatalf("the stream ended with %v, want ErrReadTimeout", err)
 		}
 		if took := h.endedAt.Sub(woken); took != readLimit {
@@ -794,7 +795,7 @@ func TestAReadThatOutlastsThreeSecondsEndsTheStreamAfterTheSilence(t *testing.T)
 		h.mustBeOpen()
 		h.pass(readLimit)
 		err := h.result()
-		if !errors.Is(err, gamestream.ErrReadTimeout) {
+		if !errors.Is(err, liveness.ErrReadTimeout) {
 			t.Fatalf("the stream ended with %v, want ErrReadTimeout", err)
 		}
 		if took := h.endedAt.Sub(h.begin); took != silence+readLimit {
@@ -854,7 +855,7 @@ func TestAReadThatFailsEndsTheStreamWithItsError(t *testing.T) {
 				if !errors.Is(err, boom) {
 					t.Fatalf("the stream ended with %v, want the read's error", err)
 				}
-				if errors.Is(err, gamestream.ErrReadTimeout) {
+				if errors.Is(err, liveness.ErrReadTimeout) {
 					t.Errorf("the error %v is taken for a timeout", err)
 				}
 				h.watchEnded()
@@ -888,7 +889,7 @@ func TestAStreamOpenedAfterStoppingIsRefused(t *testing.T) {
 		close(h.stopping)
 		h.start(0)
 		defer h.end()
-		if err := h.result(); !errors.Is(err, gamestream.ErrStopping) {
+		if err := h.result(); !errors.Is(err, liveness.ErrStopping) {
 			t.Fatalf("the stream ended with %v, want ErrStopping", err)
 		}
 		h.expect()
@@ -903,7 +904,7 @@ func TestAStreamOpenedAfterStoppingIsRefusedWhateverTheCallerHolds(t *testing.T)
 		close(h.stopping)
 		h.start(5)
 		defer h.end()
-		if err := h.result(); !errors.Is(err, gamestream.ErrStopping) {
+		if err := h.result(); !errors.Is(err, liveness.ErrStopping) {
 			t.Fatalf("the stream ended with %v, want ErrStopping", err)
 		}
 		h.expect()
@@ -972,7 +973,7 @@ func TestTheCallerGoingDuringAReadIsNotATimeout(t *testing.T) {
 		h.cancel()
 		synctest.Wait()
 		err := h.result()
-		if !errors.Is(err, context.Canceled) || errors.Is(err, gamestream.ErrReadTimeout) {
+		if !errors.Is(err, context.Canceled) || errors.Is(err, liveness.ErrReadTimeout) {
 			t.Fatalf("the stream ended with %v, want the context's error and no timeout", err)
 		}
 		h.watchEnded()

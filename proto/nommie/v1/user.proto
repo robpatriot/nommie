@@ -6,6 +6,11 @@ package nommie.v1;
 service UserService {
   // GetMe returns the signed-in user.
   rpc GetMe(GetMeRequest) returns (GetMeResponse);
+
+  // WatchUser sends the games waiting on the caller, now and whenever the
+  // list changes, with a heartbeat while it does not. A page keeps it open
+  // whatever it is showing.
+  rpc WatchUser(WatchUserRequest) returns (stream WatchUserResponse);
 }
 
 message GetMeRequest {}
@@ -20,4 +25,34 @@ message User {
   string display_name = 2;
   // Whether the user is an admin of the site.
   bool admin = 3;
+}
+
+message WatchUserRequest {
+  // The token of the list the caller already holds, from the last message
+  // of an earlier stream. Empty when it holds none.
+  string last_token = 1;
+}
+
+message WatchUserResponse {
+  oneof message {
+    // The whole list, replacing whatever the caller held.
+    WaitingGames waiting_games = 1;
+    // The stream is alive and the list is still the one the token names.
+    UserHeartbeat heartbeat = 2;
+  }
+}
+
+// WaitingGames lists the games that cannot go on without the caller: the
+// started games in which their bid, choice of trump or card is due. A game
+// that has not started is never one.
+message WaitingGames {
+  // The first is the game to go to next: games with another human playing
+  // come first, then the longest waiting.
+  repeated int64 game_ids = 1;
+  // Names this list. It means nothing else: compare it and send it back.
+  string token = 2;
+}
+
+message UserHeartbeat {
+  string token = 1;
 }

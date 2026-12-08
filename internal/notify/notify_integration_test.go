@@ -78,7 +78,7 @@ func requireQuiet(t *testing.T, name string, ch <-chan struct{}) {
 
 func announce(t *testing.T, n *notify.Postgres, id storage.GameID) {
 	t.Helper()
-	if err := n.GameChanged(t.Context(), id); err != nil {
+	if err := n.GameChanged(t.Context(), id, nil); err != nil {
 		t.Fatalf("announcing game %d: %v", id, err)
 	}
 }

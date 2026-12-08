@@ -128,6 +128,10 @@ func (f userFunc) GetMe(ctx context.Context, r *connect.Request[nommiev1.GetMeRe
 	return f(ctx, r)
 }
 
+func (userFunc) WatchUser(context.Context, *connect.Request[nommiev1.WatchUserRequest], *connect.ServerStream[nommiev1.WatchUserResponse]) error {
+	return errors.New("not served")
+}
+
 type streamFunc func(context.Context, *connect.Request[nommiev1.GetMeRequest], *connect.ServerStream[nommiev1.GetMeResponse]) error
 
 // unreachable is a call that fails the test if it runs.

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/robpatriot/nommie/internal/api"
+	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
@@ -24,7 +25,7 @@ type announced struct {
 	fail  error
 }
 
-func (a *announced) GameChanged(_ context.Context, id storage.GameID) error {
+func (a *announced) GameChanged(_ context.Context, id storage.GameID, _ []engine.PlayerID) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.games = append(a.games, id)
@@ -32,6 +33,10 @@ func (a *announced) GameChanged(_ context.Context, id storage.GameID) error {
 }
 
 func (a *announced) WatchGame(storage.GameID) (<-chan struct{}, func()) {
+	return nil, func() {}
+}
+
+func (a *announced) WatchUser(engine.PlayerID) (<-chan struct{}, func()) {
 	return nil, func() {}
 }
 

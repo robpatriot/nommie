@@ -19,9 +19,9 @@ import (
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
-	"github.com/robpatriot/nommie/internal/gamestream"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
+	"github.com/robpatriot/nommie/internal/liveness"
 	"github.com/robpatriot/nommie/internal/storage"
 )
 
@@ -80,7 +80,7 @@ func requireStreamLogged(t *testing.T, g *gameEnv, code string, level slog.Level
 // with a warning and not an error in the logs.
 func TestAStreamWhoseReadRanOutOfTimeIsATimeout(t *testing.T) {
 	t.Parallel()
-	g := envOver(t, failingGames{err: fmt.Errorf("viewing game 7: %w: %w", gamestream.ErrReadTimeout, context.DeadlineExceeded)})
+	g := envOver(t, failingGames{err: fmt.Errorf("viewing game 7: %w: %w", liveness.ErrReadTimeout, context.DeadlineExceeded)})
 	hana := g.person("Hana")
 	g.watch(hana, 7, 0).failed(failure{connect.CodeDeadlineExceeded, nommiev1.ErrorCode_ERROR_CODE_TIMEOUT, nil})
 	requireStreamLogged(t, g, "TIMEOUT", slog.LevelWarn)

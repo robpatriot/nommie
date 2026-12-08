@@ -5,6 +5,7 @@ package gameservice_test
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
@@ -76,7 +77,7 @@ func TestStrangerAndNonHostAreRefused(t *testing.T) {
 	for name, row := range lobbyChanges {
 		t.Run("stranger "+name+" in a lobby", func(t *testing.T) {
 			before := e.view(lobbyID, stranger)
-			_, err := e.svc.ChangeTable(t.Context(), lobbyID, stranger, before.Version, row.action)
+			_, err := e.svc.ChangeTable(t.Context(), lobbyID, stranger, before.Version, row.action, time.Now())
 			if err == nil || !row.strangerWants(err) {
 				t.Fatalf("got %v", err)
 			}
@@ -87,7 +88,7 @@ func TestStrangerAndNonHostAreRefused(t *testing.T) {
 		}
 		t.Run("guest "+name+" in a lobby", func(t *testing.T) {
 			before := e.view(lobbyID, guest)
-			_, err := e.svc.ChangeTable(t.Context(), lobbyID, guest, before.Version, row.action)
+			_, err := e.svc.ChangeTable(t.Context(), lobbyID, guest, before.Version, row.action, time.Now())
 			if err == nil || !row.memberWants(err) {
 				t.Fatalf("got %v", err)
 			}
@@ -97,7 +98,7 @@ func TestStrangerAndNonHostAreRefused(t *testing.T) {
 	for name, row := range startedChanges {
 		t.Run("stranger "+name+" in a started game", func(t *testing.T) {
 			before := e.view(startedID, stranger)
-			_, err := e.svc.ChangeTable(t.Context(), startedID, stranger, before.Version, row.action)
+			_, err := e.svc.ChangeTable(t.Context(), startedID, stranger, before.Version, row.action, time.Now())
 			if err == nil || !row.want(err) {
 				t.Fatalf("got %v", err)
 			}
@@ -107,7 +108,7 @@ func TestStrangerAndNonHostAreRefused(t *testing.T) {
 	for name, row := range strangerMoves {
 		t.Run("stranger "+name, func(t *testing.T) {
 			before := e.view(startedID, stranger)
-			_, err := e.svc.Move(t.Context(), startedID, stranger, before.Version, row.action)
+			_, err := e.svc.Move(t.Context(), startedID, stranger, before.Version, row.action, time.Now())
 			if err == nil || !row.want(err) {
 				t.Fatalf("got %v", err)
 			}

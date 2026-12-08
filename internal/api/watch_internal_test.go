@@ -11,8 +11,8 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/robpatriot/nommie/internal/apierror"
-	"github.com/robpatriot/nommie/internal/gamestream"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
+	"github.com/robpatriot/nommie/internal/liveness"
 	"github.com/robpatriot/nommie/internal/storage"
 )
 
@@ -27,8 +27,8 @@ func TestStreamErrorNamesWhatAStreamEndsWith(t *testing.T) {
 		err  error
 		want nommiev1.ErrorCode
 	}{
-		{"a read out of time", fmt.Errorf("%w: %w", gamestream.ErrReadTimeout, context.DeadlineExceeded), nommiev1.ErrorCode_ERROR_CODE_TIMEOUT},
-		{"a stopping server", gamestream.ErrStopping, nommiev1.ErrorCode_ERROR_CODE_SERVICE_UNAVAILABLE},
+		{"a read out of time", fmt.Errorf("%w: %w", liveness.ErrReadTimeout, context.DeadlineExceeded), nommiev1.ErrorCode_ERROR_CODE_TIMEOUT},
+		{"a stopping server", liveness.ErrStopping, nommiev1.ErrorCode_ERROR_CODE_SERVICE_UNAVAILABLE},
 		{"no such game", fmt.Errorf("viewing game 7: %w", storage.ErrNoGame), nommiev1.ErrorCode_ERROR_CODE_GAME_NOT_FOUND},
 	}
 	for _, tt := range tests {
