@@ -9,8 +9,8 @@ import (
 
 	"github.com/robpatriot/nommie/internal/apierror"
 	"github.com/robpatriot/nommie/internal/gameservice"
-	"github.com/robpatriot/nommie/internal/gamestream"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
+	"github.com/robpatriot/nommie/internal/liveness"
 	"github.com/robpatriot/nommie/internal/storage"
 )
 
@@ -23,12 +23,12 @@ func (g gameService) WatchGame(ctx context.Context, req *connect.Request[nommiev
 	return streamError(g.streams.Run(ctx, id, player, req.Msg.GetLastVersion(), wireSink{id: id, stream: stream}))
 }
 
-// streamError names the errors a stream of a game ends with.
+// streamError names the errors a stream ends with.
 func streamError(err error) error {
 	switch {
-	case errors.Is(err, gamestream.ErrStopping):
+	case errors.Is(err, liveness.ErrStopping):
 		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_SERVICE_UNAVAILABLE)
-	case errors.Is(err, gamestream.ErrReadTimeout):
+	case errors.Is(err, liveness.ErrReadTimeout):
 		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_TIMEOUT)
 	}
 	return gameError(err)

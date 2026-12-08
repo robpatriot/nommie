@@ -174,6 +174,7 @@ type GameSeat struct {
 	AiPersonality pgtype.Text
 	AiDifficulty  pgtype.Text
 	Ready         bool
+	WaitingSince  pgtype.Timestamptz
 }
 
 type Play struct {

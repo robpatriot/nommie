@@ -246,6 +246,22 @@ func ToAct(state State) (Seat, bool) {
 	return 0, false
 }
 
+// WaitingOn returns the people the game cannot go on without: the human
+// whose move it is in a started game, and nobody otherwise. An AI player's
+// move waits on nobody, and that includes an AI playing for a human who
+// left. A lobby waits on nobody, whoever has yet to say they are ready, and
+// so does a game that is over.
+func WaitingOn(state State) []PlayerID {
+	seat, due := ToAct(state)
+	if !due {
+		return nil
+	}
+	if human, ok := state.seating()[seat].(Human); ok {
+		return []PlayerID{human.Player}
+	}
+	return nil
+}
+
 // seatOffset returns the seat n places clockwise of s.
 func seatOffset(s Seat, n int) Seat {
 	return Seat((int(s) + n) % Seats)

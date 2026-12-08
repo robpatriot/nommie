@@ -82,6 +82,21 @@ func StartedGamesWithAI(ctx context.Context, conn Conn) ([]GameID, error) {
 	return ids, nil
 }
 
+// WaitingGames returns the games waiting on the user: the started games in
+// which their move is due. Games with another human playing come first,
+// then the longest waiting, then by id.
+func WaitingGames(ctx context.Context, conn Conn, user engine.PlayerID) ([]GameID, error) {
+	rows, err := db.New(conn).ListWaitingGames(ctx, playerColumn(user))
+	if err != nil {
+		return nil, fmt.Errorf("listing the games waiting on user %d: %w", user, err)
+	}
+	ids := make([]GameID, len(rows))
+	for i, id := range rows {
+		ids[i] = GameID(id)
+	}
+	return ids, nil
+}
+
 // DeleteGame removes a game and everything stored for it.
 func DeleteGame(ctx context.Context, tx pgx.Tx, id GameID) error {
 	n, err := db.New(tx).DeleteGame(ctx, int64(id))

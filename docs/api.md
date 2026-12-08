@@ -3,12 +3,13 @@
 How the page talks to the server: the calls, the errors they answer with,
 and the rate limits. The definitions are in `proto/`; the code is
 `internal/api`, `internal/apierror` and `internal/ratelimit`. Sign-in is in
-`docs/sign-in.md`, and the game stream in `docs/live-updates.md`.
+`docs/sign-in.md`, and the streams in `docs/live-updates.md`.
 
 ## Definitions and transport
 
 - The API is defined in protobuf under `proto/nommie/v1/` and served with
-  Connect. Actions are unary calls; `WatchGame` is a server stream.
+  Connect. Actions are unary calls; `WatchGame` and `WatchUser` are server
+  streams.
 - A call is a `POST` to `/api/<package>.<Service>/<Method>`, such as
   `/api/nommie.v1.UserService/GetMe`. The server accepts the binary and the
   JSON encoding.
@@ -31,9 +32,11 @@ limit straight to the interceptor to refuse.
 
 ## The calls
 
-`UserService.GetMe` returns the signed-in user. `GameService` holds every
-action a person takes on a game, and the stream that follows one; the
-comments in `proto/nommie/v1/game_service.proto` say what each does.
+`UserService.GetMe` returns the signed-in user, and `WatchUser` is the
+stream of the games waiting on them (`docs/live-updates.md`). `GameService`
+holds every action a person takes on a game, and the stream that follows
+one; the comments in `proto/nommie/v1/game_service.proto` say what each
+does.
 
 - **Each call is one action of the engine.** A handler names the action and
   passes it to the game service (`internal/gameservice`), which loads the

@@ -163,6 +163,238 @@ func (x *User) GetAdmin() bool {
 	return false
 }
 
+type WatchUserRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The token of the list the caller already holds, from the last message
+	// of an earlier stream. Empty when it holds none.
+	LastToken     string `protobuf:"bytes,1,opt,name=last_token,json=lastToken,proto3" json:"last_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchUserRequest) Reset() {
+	*x = WatchUserRequest{}
+	mi := &file_nommie_v1_user_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchUserRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchUserRequest) ProtoMessage() {}
+
+func (x *WatchUserRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_user_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchUserRequest.ProtoReflect.Descriptor instead.
+func (*WatchUserRequest) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_user_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *WatchUserRequest) GetLastToken() string {
+	if x != nil {
+		return x.LastToken
+	}
+	return ""
+}
+
+type WatchUserResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Message:
+	//
+	//	*WatchUserResponse_WaitingGames
+	//	*WatchUserResponse_Heartbeat
+	Message       isWatchUserResponse_Message `protobuf_oneof:"message"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchUserResponse) Reset() {
+	*x = WatchUserResponse{}
+	mi := &file_nommie_v1_user_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchUserResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchUserResponse) ProtoMessage() {}
+
+func (x *WatchUserResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_user_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchUserResponse.ProtoReflect.Descriptor instead.
+func (*WatchUserResponse) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_user_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *WatchUserResponse) GetMessage() isWatchUserResponse_Message {
+	if x != nil {
+		return x.Message
+	}
+	return nil
+}
+
+func (x *WatchUserResponse) GetWaitingGames() *WaitingGames {
+	if x != nil {
+		if x, ok := x.Message.(*WatchUserResponse_WaitingGames); ok {
+			return x.WaitingGames
+		}
+	}
+	return nil
+}
+
+func (x *WatchUserResponse) GetHeartbeat() *UserHeartbeat {
+	if x != nil {
+		if x, ok := x.Message.(*WatchUserResponse_Heartbeat); ok {
+			return x.Heartbeat
+		}
+	}
+	return nil
+}
+
+type isWatchUserResponse_Message interface {
+	isWatchUserResponse_Message()
+}
+
+type WatchUserResponse_WaitingGames struct {
+	// The whole list, replacing whatever the caller held.
+	WaitingGames *WaitingGames `protobuf:"bytes,1,opt,name=waiting_games,json=waitingGames,proto3,oneof"`
+}
+
+type WatchUserResponse_Heartbeat struct {
+	// The stream is alive and the list is still the one the token names.
+	Heartbeat *UserHeartbeat `protobuf:"bytes,2,opt,name=heartbeat,proto3,oneof"`
+}
+
+func (*WatchUserResponse_WaitingGames) isWatchUserResponse_Message() {}
+
+func (*WatchUserResponse_Heartbeat) isWatchUserResponse_Message() {}
+
+// WaitingGames lists the games that cannot go on without the caller: the
+// started games in which their bid, choice of trump or card is due. A game
+// that has not started is never one.
+type WaitingGames struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The first is the game to go to next: games with another human playing
+	// come first, then the longest waiting.
+	GameIds []int64 `protobuf:"varint,1,rep,packed,name=game_ids,json=gameIds,proto3" json:"game_ids,omitempty"`
+	// Names this list. It means nothing else: compare it and send it back.
+	Token         string `protobuf:"bytes,2,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WaitingGames) Reset() {
+	*x = WaitingGames{}
+	mi := &file_nommie_v1_user_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WaitingGames) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WaitingGames) ProtoMessage() {}
+
+func (x *WaitingGames) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_user_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WaitingGames.ProtoReflect.Descriptor instead.
+func (*WaitingGames) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_user_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *WaitingGames) GetGameIds() []int64 {
+	if x != nil {
+		return x.GameIds
+	}
+	return nil
+}
+
+func (x *WaitingGames) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+type UserHeartbeat struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UserHeartbeat) Reset() {
+	*x = UserHeartbeat{}
+	mi := &file_nommie_v1_user_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UserHeartbeat) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UserHeartbeat) ProtoMessage() {}
+
+func (x *UserHeartbeat) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_user_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UserHeartbeat.ProtoReflect.Descriptor instead.
+func (*UserHeartbeat) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_user_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *UserHeartbeat) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
 var File_nommie_v1_user_proto protoreflect.FileDescriptor
 
 const file_nommie_v1_user_proto_rawDesc = "" +
@@ -174,9 +406,22 @@ const file_nommie_v1_user_proto_rawDesc = "" +
 	"\x04User\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x14\n" +
-	"\x05admin\x18\x03 \x01(\bR\x05admin2I\n" +
+	"\x05admin\x18\x03 \x01(\bR\x05admin\"1\n" +
+	"\x10WatchUserRequest\x12\x1d\n" +
+	"\n" +
+	"last_token\x18\x01 \x01(\tR\tlastToken\"\x98\x01\n" +
+	"\x11WatchUserResponse\x12>\n" +
+	"\rwaiting_games\x18\x01 \x01(\v2\x17.nommie.v1.WaitingGamesH\x00R\fwaitingGames\x128\n" +
+	"\theartbeat\x18\x02 \x01(\v2\x18.nommie.v1.UserHeartbeatH\x00R\theartbeatB\t\n" +
+	"\amessage\"?\n" +
+	"\fWaitingGames\x12\x19\n" +
+	"\bgame_ids\x18\x01 \x03(\x03R\agameIds\x12\x14\n" +
+	"\x05token\x18\x02 \x01(\tR\x05token\"%\n" +
+	"\rUserHeartbeat\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token2\x93\x01\n" +
 	"\vUserService\x12:\n" +
-	"\x05GetMe\x12\x17.nommie.v1.GetMeRequest\x1a\x18.nommie.v1.GetMeResponseB\x9d\x01\n" +
+	"\x05GetMe\x12\x17.nommie.v1.GetMeRequest\x1a\x18.nommie.v1.GetMeResponse\x12H\n" +
+	"\tWatchUser\x12\x1b.nommie.v1.WatchUserRequest\x1a\x1c.nommie.v1.WatchUserResponse0\x01B\x9d\x01\n" +
 	"\rcom.nommie.v1B\tUserProtoP\x01Z<github.com/robpatriot/nommie/internal/gen/nommie/v1;nommiev1\xa2\x02\x03NXX\xaa\x02\tNommie.V1\xca\x02\tNommie\\V1\xe2\x02\x15Nommie\\V1\\GPBMetadata\xea\x02\n" +
 	"Nommie::V1b\x06proto3"
 
@@ -192,21 +437,29 @@ func file_nommie_v1_user_proto_rawDescGZIP() []byte {
 	return file_nommie_v1_user_proto_rawDescData
 }
 
-var file_nommie_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_nommie_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_nommie_v1_user_proto_goTypes = []any{
-	(*GetMeRequest)(nil),  // 0: nommie.v1.GetMeRequest
-	(*GetMeResponse)(nil), // 1: nommie.v1.GetMeResponse
-	(*User)(nil),          // 2: nommie.v1.User
+	(*GetMeRequest)(nil),      // 0: nommie.v1.GetMeRequest
+	(*GetMeResponse)(nil),     // 1: nommie.v1.GetMeResponse
+	(*User)(nil),              // 2: nommie.v1.User
+	(*WatchUserRequest)(nil),  // 3: nommie.v1.WatchUserRequest
+	(*WatchUserResponse)(nil), // 4: nommie.v1.WatchUserResponse
+	(*WaitingGames)(nil),      // 5: nommie.v1.WaitingGames
+	(*UserHeartbeat)(nil),     // 6: nommie.v1.UserHeartbeat
 }
 var file_nommie_v1_user_proto_depIdxs = []int32{
 	2, // 0: nommie.v1.GetMeResponse.user:type_name -> nommie.v1.User
-	0, // 1: nommie.v1.UserService.GetMe:input_type -> nommie.v1.GetMeRequest
-	1, // 2: nommie.v1.UserService.GetMe:output_type -> nommie.v1.GetMeResponse
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	5, // 1: nommie.v1.WatchUserResponse.waiting_games:type_name -> nommie.v1.WaitingGames
+	6, // 2: nommie.v1.WatchUserResponse.heartbeat:type_name -> nommie.v1.UserHeartbeat
+	0, // 3: nommie.v1.UserService.GetMe:input_type -> nommie.v1.GetMeRequest
+	3, // 4: nommie.v1.UserService.WatchUser:input_type -> nommie.v1.WatchUserRequest
+	1, // 5: nommie.v1.UserService.GetMe:output_type -> nommie.v1.GetMeResponse
+	4, // 6: nommie.v1.UserService.WatchUser:output_type -> nommie.v1.WatchUserResponse
+	5, // [5:7] is the sub-list for method output_type
+	3, // [3:5] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_nommie_v1_user_proto_init() }
@@ -214,13 +467,17 @@ func file_nommie_v1_user_proto_init() {
 	if File_nommie_v1_user_proto != nil {
 		return
 	}
+	file_nommie_v1_user_proto_msgTypes[4].OneofWrappers = []any{
+		(*WatchUserResponse_WaitingGames)(nil),
+		(*WatchUserResponse_Heartbeat)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nommie_v1_user_proto_rawDesc), len(file_nommie_v1_user_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

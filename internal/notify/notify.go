@@ -1,7 +1,8 @@
 // Package notify tells every server process that a game has changed.
 //
-// An announcement holds the game's id and nothing of the game: whoever
-// hears one reads the game from the database. Nothing is kept, so an
+// An announcement names the game and the people whose list of waiting games
+// the change may have altered, and holds nothing of the game: whoever hears
+// one reads what it needs from the database. Nothing is kept, so an
 // announcement made while a process was not listening is lost to it, and no
 // caller may depend on one arriving. A watcher is woken without one whenever
 // the process may have missed some.
@@ -9,16 +10,17 @@ package notify
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"runtime/debug"
-	"strconv"
 	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/storage"
 )
 
@@ -40,25 +42,40 @@ type Postgres struct {
 	pool *pgxpool.Pool
 	log  *slog.Logger
 
-	mu       sync.Mutex
-	watchers map[storage.GameID]map[chan struct{}]struct{}
+	mu    sync.Mutex
+	games watchers[storage.GameID]
+	users watchers[engine.PlayerID]
+}
+
+// watchers holds the channels to wake for each thing watched.
+type watchers[K comparable] map[K]map[chan struct{}]struct{}
+
+// announcement is what one NOTIFY carries.
+type announcement struct {
+	Game  storage.GameID    `json:"game"`
+	Users []engine.PlayerID `json:"users,omitempty"`
 }
 
 // New returns a notifier on the pool's database. It hears nothing until
 // Listen runs.
 func New(pool *pgxpool.Pool, log *slog.Logger) *Postgres {
 	return &Postgres{
-		pool:     pool,
-		log:      log,
-		watchers: map[storage.GameID]map[chan struct{}]struct{}{},
+		pool:  pool,
+		log:   log,
+		games: watchers[storage.GameID]{},
+		users: watchers[engine.PlayerID]{},
 	}
 }
 
 // GameChanged announces that the game changed, to this process and every
-// other. Call it after the change has committed.
-func (p *Postgres) GameChanged(ctx context.Context, id storage.GameID) error {
-	_, err := p.pool.Exec(ctx, "SELECT pg_notify($1, $2)", channel, strconv.FormatInt(int64(id), 10))
+// other. waited names the people the game was waiting on before the change
+// or is waiting on after it. Call it after the change has committed.
+func (p *Postgres) GameChanged(ctx context.Context, id storage.GameID, waited []engine.PlayerID) error {
+	payload, err := json.Marshal(announcement{Game: id, Users: waited})
 	if err != nil {
+		return fmt.Errorf("announcing a change to game %d: %w", id, err)
+	}
+	if _, err := p.pool.Exec(ctx, "SELECT pg_notify($1, $2)", channel, string(payload)); err != nil {
 		return fmt.Errorf("announcing a change to game %d: %w", id, err)
 	}
 	return nil
@@ -70,21 +87,33 @@ func (p *Postgres) GameChanged(ctx context.Context, id storage.GameID) error {
 // reads the game each time and decides for itself. Watch before reading the
 // game: a change that commits in between then still wakes the watcher.
 func (p *Postgres) WatchGame(id storage.GameID) (changed <-chan struct{}, stop func()) {
+	return watch(p, p.games, id)
+}
+
+// WatchUser returns a channel that receives whenever the games waiting on
+// the user may have changed, and a function that ends the watch. It wakes as
+// WatchGame's does: perhaps once for several changes, perhaps for none, so
+// the watcher reads the list each time. Watch before reading the list.
+func (p *Postgres) WatchUser(id engine.PlayerID) (changed <-chan struct{}, stop func()) {
+	return watch(p, p.users, id)
+}
+
+func watch[K comparable](p *Postgres, watching watchers[K], key K) (<-chan struct{}, func()) {
 	// One slot: a watcher that has not yet read holds one wake-up, and more
 	// would tell it nothing new.
 	ch := make(chan struct{}, 1)
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.watchers[id] == nil {
-		p.watchers[id] = map[chan struct{}]struct{}{}
+	if watching[key] == nil {
+		watching[key] = map[chan struct{}]struct{}{}
 	}
-	p.watchers[id][ch] = struct{}{}
+	watching[key][ch] = struct{}{}
 	return ch, func() {
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		delete(p.watchers[id], ch)
-		if len(p.watchers[id]) == 0 {
-			delete(p.watchers, id)
+		delete(watching[key], ch)
+		if len(watching[key]) == 0 {
+			delete(watching, key)
 		}
 	}
 }
@@ -152,28 +181,38 @@ func (p *Postgres) listen(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("waiting for an announcement: %w", err)
 		}
-		id, err := strconv.ParseInt(notification.Payload, 10, 64)
-		if err != nil {
+		var heard announcement
+		if err := json.Unmarshal([]byte(notification.Payload), &heard); err != nil || heard.Game == 0 {
 			p.log.ErrorContext(ctx, "an announcement of a game change names no game", "payload", notification.Payload)
 			continue
 		}
-		p.wake(storage.GameID(id))
+		p.wake(heard)
 	}
 }
 
-func (p *Postgres) wake(id storage.GameID) {
+func (p *Postgres) wake(heard announcement) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	for ch := range p.watchers[id] {
+	for ch := range p.games[heard.Game] {
 		wake(ch)
+	}
+	for _, user := range heard.Users {
+		for ch := range p.users[user] {
+			wake(ch)
+		}
 	}
 }
 
 func (p *Postgres) wakeAll() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	for _, watchers := range p.watchers {
-		for ch := range watchers {
+	for _, watching := range p.games {
+		for ch := range watching {
+			wake(ch)
+		}
+	}
+	for _, watching := range p.users {
+		for ch := range watching {
 			wake(ch)
 		}
 	}

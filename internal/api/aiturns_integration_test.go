@@ -14,6 +14,7 @@ import (
 
 	"github.com/robpatriot/nommie/internal/aiturns"
 	"github.com/robpatriot/nommie/internal/api"
+	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
@@ -34,7 +35,7 @@ type aiRecorder struct {
 	n  int
 }
 
-func (r *aiRecorder) GameChanged(ctx context.Context, id storage.GameID) error {
+func (r *aiRecorder) GameChanged(ctx context.Context, id storage.GameID, waited []engine.PlayerID) error {
 	r.mu.Lock()
 	r.n++
 	r.mu.Unlock()
@@ -42,11 +43,15 @@ func (r *aiRecorder) GameChanged(ctx context.Context, id storage.GameID) error {
 	case r.signal <- struct{}{}:
 	default:
 	}
-	return r.inner.GameChanged(ctx, id)
+	return r.inner.GameChanged(ctx, id, waited)
 }
 
 func (r *aiRecorder) WatchGame(id storage.GameID) (<-chan struct{}, func()) {
 	return r.inner.WatchGame(id)
+}
+
+func (r *aiRecorder) WatchUser(id engine.PlayerID) (<-chan struct{}, func()) {
+	return r.inner.WatchUser(id)
 }
 
 func (r *aiRecorder) count() int {
@@ -415,11 +420,11 @@ func (f *flakyGames) down() bool {
 	return false
 }
 
-func (f *flakyGames) AIMove(ctx context.Context, id storage.GameID) (gameservice.Change, error) {
+func (f *flakyGames) AIMove(ctx context.Context, id storage.GameID, at time.Time) (gameservice.Change, error) {
 	if f.down() {
-		return f.dead.AIMove(ctx, id)
+		return f.dead.AIMove(ctx, id, at)
 	}
-	return f.real.AIMove(ctx, id)
+	return f.real.AIMove(ctx, id, at)
 }
 
 func (f *flakyGames) StartedWithAI(ctx context.Context) ([]storage.GameID, error) {

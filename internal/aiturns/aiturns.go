@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	"github.com/robpatriot/nommie/internal/storage"
 )
@@ -34,15 +35,18 @@ const (
 // Games makes the moves. The game service is one.
 type Games interface {
 	// AIMove makes the move of the AI player whose turn it is, and changes
-	// nothing if none is to act.
-	AIMove(ctx context.Context, id storage.GameID) (gameservice.Change, error)
+	// nothing if none is to act. at is the instant of the move.
+	AIMove(ctx context.Context, id storage.GameID, at time.Time) (gameservice.Change, error)
 	// StartedWithAI lists the games in which an AI's move may be due.
 	StartedWithAI(ctx context.Context) ([]storage.GameID, error)
 }
 
 // A Notifier carries the news that a game changed to every server process.
 type Notifier interface {
-	GameChanged(ctx context.Context, id storage.GameID) error
+	// GameChanged announces a change that has committed. waited names the
+	// people the game was waiting on before the change or is waiting on
+	// after it.
+	GameChanged(ctx context.Context, id storage.GameID, waited []engine.PlayerID) error
 }
 
 // A Runner plays the moves of AI players.
@@ -202,7 +206,7 @@ func (r *Runner) play(ctx context.Context, id storage.GameID, quit <-chan struct
 		}
 
 		change, err := attempt(ctx, func(ctx context.Context) (gameservice.Change, error) {
-			return r.games.AIMove(ctx, id)
+			return r.games.AIMove(ctx, id, time.Now())
 		})
 		switch {
 		case err == nil:
@@ -232,7 +236,7 @@ func (r *Runner) play(ctx context.Context, id storage.GameID, quit <-chan struct
 			// due.
 			return
 		}
-		r.announce(ctx, id)
+		r.announce(ctx, id, change.Waited)
 		if !change.AIDue {
 			return
 		}
@@ -275,10 +279,10 @@ func (r *Runner) waiting(ctx context.Context, quit <-chan struct{}) ([]storage.G
 // announce tells every server that the game changed. The move has
 // committed, so a failure here fails nothing: a stream learns of the change
 // at its next heartbeat instead.
-func (r *Runner) announce(ctx context.Context, id storage.GameID) {
+func (r *Runner) announce(ctx context.Context, id storage.GameID, waited []engine.PlayerID) {
 	ctx, cancel := context.WithTimeout(ctx, attemptTimeout)
 	defer cancel()
-	if err := r.notifier.GameChanged(ctx, id); err != nil {
+	if err := r.notifier.GameChanged(ctx, id, waited); err != nil {
 		r.log.WarnContext(ctx, "an AI move was not announced", "game", int64(id), "error", err)
 	}
 }

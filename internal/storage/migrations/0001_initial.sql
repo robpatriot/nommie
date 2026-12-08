@@ -77,14 +77,22 @@ CREATE TABLE game_seats (
     ai_personality text,
     ai_difficulty  text,
     ready          boolean       NOT NULL DEFAULT false,
+    -- Since when the game has been waiting for this seat's human to move.
+    -- Null when it is not waiting on them. Who a game waits on is the
+    -- engine's statement, written with every change.
+    waiting_since  timestamptz,
     PRIMARY KEY (game_id, seat),
     -- Nobody holds two seats in one game.
     UNIQUE (game_id, user_id),
     CHECK ((user_id IS NULL) = (joined IS NULL)),
     CHECK ((ai_personality IS NULL) = (ai_difficulty IS NULL)),
     CHECK ((kind = 'ai') = (ai_personality IS NOT NULL)),
-    CHECK (kind = 'ai' OR user_id IS NOT NULL)
+    CHECK (kind = 'ai' OR user_id IS NOT NULL),
+    CHECK (waiting_since IS NULL OR kind = 'human')
 );
+
+-- Finds the games waiting on one user without reading their other seats.
+CREATE INDEX game_seats_waiting ON game_seats (user_id) WHERE waiting_since IS NOT NULL;
 
 CREATE TABLE rounds (
     game_id    bigint      NOT NULL REFERENCES games ON DELETE CASCADE,

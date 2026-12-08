@@ -6,35 +6,13 @@ package gamestream
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
+	"github.com/robpatriot/nommie/internal/liveness"
 	"github.com/robpatriot/nommie/internal/storage"
 )
-
-const (
-	// heartbeatInterval is how long a stream stays silent. It bounds two
-	// things: how long a page shows a game whose change was never announced
-	// to this server, and, a few times over, how long a page takes to notice
-	// a connection that died without a word.
-	heartbeatInterval = 10 * time.Second
-
-	// readTimeout is how long one read of the database may take: what a
-	// unary call has. A stream has no limit of its own, so without this a
-	// database that stopped answering would hold the stream, and a
-	// connection, for good.
-	readTimeout = 3 * time.Second
-)
-
-// ErrStopping is returned for a stream opened once the server has begun to
-// stop.
-var ErrStopping = errors.New("the server is stopping")
-
-// ErrReadTimeout is returned when a read of the database ran out of its
-// time.
-var ErrReadTimeout = errors.New("reading the game took too long")
 
 // Games reads games. The game service is one.
 type Games interface {
@@ -103,7 +81,7 @@ func (s *Streams) Run(ctx context.Context, id storage.GameID, player engine.Play
 	case <-s.stopping:
 		// Ending this stream cleanly would have the page open another at
 		// once, on a server that is leaving.
-		return ErrStopping
+		return liveness.ErrStopping
 	default:
 	}
 
@@ -132,7 +110,7 @@ func (s *Streams) Run(ctx context.Context, id storage.GameID, player engine.Play
 		return err
 	}
 
-	silence := time.NewTimer(heartbeatInterval)
+	silence := time.NewTimer(liveness.HeartbeatInterval)
 	defer silence.Stop()
 	for {
 		var gone bool
@@ -157,7 +135,7 @@ func (s *Streams) Run(ctx context.Context, id storage.GameID, player engine.Play
 		// new leaves the heartbeat due when it was, or wake-ups arriving
 		// often enough would hold it off for good.
 		if st.sent != before {
-			silence.Reset(heartbeatInterval)
+			silence.Reset(liveness.HeartbeatInterval)
 		}
 	}
 }
@@ -181,7 +159,7 @@ func (st *stream) update(ctx context.Context) (gone bool, err error) {
 // check is what a stream does after a silence: it sends the game if a change
 // went unannounced, and a heartbeat if there was none.
 func (st *stream) check(ctx context.Context) (gone bool, err error) {
-	version, err := read(ctx, func(ctx context.Context) (int64, error) {
+	version, err := liveness.Read(ctx, func(ctx context.Context) (int64, error) {
 		return st.games.Version(ctx, st.id)
 	})
 	if err != nil && !errors.Is(err, storage.ErrNoGame) {
@@ -200,7 +178,7 @@ func (st *stream) check(ctx context.Context) (gone bool, err error) {
 }
 
 func (st *stream) view(ctx context.Context) (gameservice.Viewed, error) {
-	return read(ctx, func(ctx context.Context) (gameservice.Viewed, error) {
+	return liveness.Read(ctx, func(ctx context.Context) (gameservice.Viewed, error) {
 		return st.games.View(ctx, st.id, st.player)
 	})
 }
@@ -221,16 +199,4 @@ func (st *stream) heartbeat(version int64) error {
 	st.held = version
 	st.sent++
 	return nil
-}
-
-// read runs one read of the database within readTimeout.
-func read[T any](ctx context.Context, query func(context.Context) (T, error)) (T, error) {
-	limited, cancel := context.WithTimeout(ctx, readTimeout)
-	defer cancel()
-	value, err := query(limited)
-	if err != nil && ctx.Err() == nil && errors.Is(limited.Err(), context.DeadlineExceeded) &&
-		(errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled)) {
-		return value, fmt.Errorf("%w: %w", ErrReadTimeout, err)
-	}
-	return value, err
 }
