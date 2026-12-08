@@ -12,9 +12,9 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
 ## How we work
 - A task is done in one of two places, chosen when it starts;
   `docs/worktrees.md` describes both.
-  - As a parallel stream: its own branch and its own worktree beside the
-    main checkout, made from the main checkout with `scripts/worktree new`,
-    with one lead session started in that worktree.
+  - As a parallel stream: its own worktree beside the main checkout, made
+    from the main checkout with `scripts/worktree new`, a branch for each
+    of its steps, and one lead session at a time, started in that worktree.
   - In the main checkout, on a branch from `origin/main` (`git fetch`
     first). Only one task at a time is done this way: start none while the
     main checkout is off `main` or holds uncommitted work.
@@ -30,7 +30,9 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   request blocks nothing; if it changes the area in hand, say so in the plan.
 - Plan before coding. Propose the approach and wait for approval.
 - Ask when a decision is unclear. Do not assume.
-- One task, one branch, one checkout.
+- One task, one checkout. A task too large for one pull request is done
+  in steps. Each step is a unit of work with its own branch and its own pull
+  request, and one step is in hand at a time.
 - Finish a set of edits before running tests.
 - Run tests only through `scripts/test` (`scripts/test --help` lists scopes).
 - At the end of a unit of work that changes code files, request the
@@ -65,9 +67,15 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   (`gh pr merge --disable-auto`), resolve them, run the checks and stop for
   review with the merge uncommitted. Never resolve a conflict in generated
   code by hand: run `scripts/generate`.
-- Once the pull request has merged, a stream is finished: its session
-  reports that and stops. It never removes its own worktree or branch. A
-  session whose task was done in the main checkout tidies up itself, with
+- Once the pull request has merged, a stream's session reports that and
+  stops. If the task has a further step, it is started when asked for, in
+  the same worktree, by the same session or a new one, with
+  `scripts/worktree step <branch>`. The command makes the step's branch from
+  `origin/main` and deletes the merged branch it leaves, after the checks
+  cleanup makes of a branch; if it refuses, report the reason and stop. A
+  stream is finished when its last step has merged. Its session never
+  removes its own worktree, and deletes no branch any other way. A session
+  whose task was done in the main checkout tidies up itself, with
   `scripts/worktree clean` and nothing else.
 - If a check fails after approval, a fix that changes no behaviour
   (formatting, a lint complaint, a re-run) is made, pushed and reported; the
@@ -86,7 +94,9 @@ Pull requests merge by squash, so git cannot tell that a branch was merged.
 The pull request on GitHub is the evidence, and `scripts/worktree clean`
 checks it. Only the session in the main checkout cleans up, and only with
 that command: after its own task has merged, or when asked. No branch is
-deleted by hand.
+deleted by hand. The one deletion made elsewhere is by
+`scripts/worktree step`, which applies the checks below to the branch a
+stream leaves for its next step.
 
 - If the main checkout is on a task's branch, that branch must pass the
   checks below, less the one on ignored files. The checkout then returns to
@@ -108,8 +118,9 @@ deleted by hand.
   on GitHub if GitHub has not already deleted it, then the databases that
   belong to the worktree. Deleting the local branch
   needs force (`git branch -D`), because git does not see the squash. That
-  is the one permitted use of force, and only after the checks pass. Never
-  force anything else, and never use force to get past a failed check.
+  is the one permitted use of force, made only by `scripts/worktree` and
+  only after the checks pass. Never force anything else, and never use
+  force to get past a failed check.
 - A worktree or branch that fails a check is left alone and reported with
   the reason:
   an open pull request, one closed without merging, none at all, a branch

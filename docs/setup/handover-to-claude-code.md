@@ -726,6 +726,27 @@ removes worktrees.
   still keeps a worktree. Exercised by hand on a throwaway repository and,
   reading only, on two live worktrees; not yet seen removing a merged
   worktree that holds such files.
+- **A stream may merge in steps** (built on 2026-12-08). A task too large
+  for one pull request keeps its worktree: after a merge,
+  `scripts/worktree step <branch>` makes the next branch from `origin/main`
+  there and deletes the merged one, after the checks `clean` makes of a
+  branch. The next step may be done by the same session or a new one, so
+  each step still ends with this document brought up to date.
+  - Exercised by hand on a throwaway repository with a stand-in for `gh`:
+    each refusal, a remote that refused the deletion (the worktree went
+    back to the old branch and a second run finished), two steps in a row
+    (the left branch still on the remote, and already deleted there), then
+    `clean` removing the worktree after the last step. Not yet run in a
+    live worktree or against GitHub.
+  - `step`, and `clean` when it moves the main checkout to the latest
+    `main`, refuse a switch or fast-forward that would replace an ignored
+    file `main` has begun to track; git replaces such a file silently by
+    default. Both were seen refusing on the throwaway repository.
+  - The worktree's folder, slug and databases keep the stream's first name
+    whatever branch it is on.
+  - A branch with commits past its merged pull request is refused, as
+    `clean` refuses it. A stream that carried on that way on one branch
+    name finishes by merging a pull request for its present tip.
 - **The ruleset on `main` now requires a branch to be up to date** (D-46).
   When another stream merges first, a pull request waits until `origin/main`
   is merged into its branch.

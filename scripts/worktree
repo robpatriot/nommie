@@ -14,6 +14,11 @@ Usage: scripts/worktree COMMAND
                     main checkout.
   setup             make this checkout usable: environment files and
                     dependencies. Safe to run again.
+  step NAME         start a task's next step in this worktree, once the pull
+                    request of the branch it is on has merged: create branch
+                    NAME from origin/main, switch to it, delete the merged
+                    branch and bring the dependencies up to date. Run in the
+                    worktree.
   list              every worktree with its pull request, uncommitted and
                     untracked files, and unpushed commits.
   clean [--dry-run] tidy up after merges. If the main checkout is on a
@@ -214,15 +219,22 @@ cmd_setup() {
   check_tools
 }
 
+# require_new_branch NAME: stops unless NAME is a well-formed name that no
+# branch holds, here or on origin. Call it after a fetch.
+require_new_branch() {
+  local name=$1
+  [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] && git check-ref-format --branch "$name" >/dev/null 2>&1 ||
+    die "a name is letters, digits, dots, dashes and underscores: $name"
+  git show-ref --verify --quiet "refs/heads/$name" && die "branch $name already exists"
+  git show-ref --verify --quiet "refs/remotes/origin/$name" && die "branch $name already exists on origin"
+  return 0
+}
+
 cmd_new() {
   local name=$1 path=$worktrees_dir/$1
   require_main_checkout "new $name"
-  [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] && git check-ref-format --branch "$name" >/dev/null 2>&1 ||
-    die "a name is letters, digits, dots, dashes and underscores: $name"
-
   git fetch --prune --quiet origin || die "fetching from origin failed"
-  git show-ref --verify --quiet "refs/heads/$name" && die "branch $name already exists"
-  git show-ref --verify --quiet "refs/remotes/origin/$name" && die "branch $name already exists on origin"
+  require_new_branch "$name"
   [ -e "$path" ] && die "$path already exists"
 
   # Without --no-track the branch would follow origin/main, and a plain push
@@ -373,26 +385,27 @@ kept_ignored() {
   done <<<"$listed"
 }
 
-# examine PATH: decides whether a worktree may be removed, or, for the main
-# checkout, whether the task branch it is on may be. Sets `reasons` to why
-# not (empty when it may), and `branch`, `tip` and `remote` for the removal.
-# Reads `listing`, git's list of the worktrees, from its caller.
-# Returns 3 when git or GitHub could not give an answer.
+# examine PATH WHAT: decides whether something may be removed. WHAT is
+# `worktree` for the worktree at PATH together with its branch, or `branch`
+# for the branch alone, when the checkout at PATH stays. Sets `reasons` to
+# why not (empty when it may), and `branch`, `tip` and `remote` for the
+# removal. For a worktree it reads `listing`, git's list of the worktrees,
+# from its caller. Returns 3 when git or GitHub could not give an answer.
 examine() {
-  local path=$1 prs line number state head base merge standing
+  local path=$1 what=$2 prs line number state head base merge standing
   reasons=()
   branch=
   tip=
   remote=gone
 
   [ -d "$path" ] || { reasons+=("its directory is missing (git worktree prune clears the record)"); return 0; }
-  if [ "$path" != "$main_root" ]; then
+  if [ "$what" = worktree ]; then
     case "$caller_dir/" in
       "$path"/*) reasons+=("the command was run from inside it") ;;
     esac
+    awk -v p="$path" '$0 == "worktree " p {f=1; next} /^worktree /{f=0} f && /^locked/{found=1} END{exit !found}' <<<"$listing" &&
+      reasons+=("it is locked")
   fi
-  awk -v p="$path" '$0 == "worktree " p {f=1; next} /^worktree /{f=0} f && /^locked/{found=1} END{exit !found}' <<<"$listing" &&
-    reasons+=("it is locked")
 
   branch=$(git -C "$path" symbolic-ref --quiet --short HEAD) || {
     reasons+=("no branch is checked out (a detached HEAD, or a rebase in progress)")
@@ -407,9 +420,9 @@ examine() {
   changed=$(printf '%s' "$status" | grep -vc '^??')
   [ "$changed" -eq 0 ] || reasons+=("$changed uncommitted change(s)")
   [ "$untracked" -eq 0 ] || reasons+=("$untracked untracked file(s)")
-  # The main checkout stays where it is, with its ignored files.
+  # A checkout that stays keeps its ignored files.
   kept=
-  if [ "$path" != "$main_root" ]; then
+  if [ "$what" = worktree ]; then
     kept=$(kept_ignored "$path") || return 3
     kept=$(printf '%s' "$kept" | paste -sd' ')
   fi
@@ -498,6 +511,56 @@ delete_branch() {
   return $left
 }
 
+# cmd_step NAME: a task too large for one pull request is merged in steps,
+# each on its own branch, in one worktree. The branch being left passes the
+# checks clean makes of a branch before anything changes, so it is deleted
+# here: nothing of it is left for a later sweep to judge. The new branch is
+# made only once the old one is gone. A deletion that fails puts the
+# worktree back on the old branch, so that the command can be run again;
+# were the new branch made first, no command could finish the job.
+cmd_step() {
+  local name=$1
+  [ "$here" != "$main_root" ] ||
+    die "step is for a worktree; a task in the main checkout ends with clean and starts on a new branch"
+  case "$caller_dir/" in
+    "$here"/*) ;;
+    *) die "run this from inside the worktree: $here" ;;
+  esac
+  require_github
+  git fetch --prune --quiet origin || ask "fetching from origin failed"
+  require_new_branch "$name"
+
+  local reasons branch tip remote
+  examine "$here" branch || ask "git or GitHub gave no clear answer about this worktree's branch"
+  if [ ${#reasons[@]} -gt 0 ]; then
+    echo "kept     this worktree on ${branch:-a detached HEAD}"
+    printf '           %s\n' "${reasons[@]}"
+    exit 1
+  fi
+
+  # A branch cannot be deleted while it is checked out, so the worktree
+  # holds no branch in between. By default git would replace an ignored file
+  # that main has since begun to track.
+  git switch --quiet --detach --no-overwrite-ignore origin/main ||
+    die "switching to origin/main failed; nothing was changed"
+  if ! delete_branch "$branch" "$tip" "$remote"; then
+    if git show-ref --verify --quiet "refs/heads/$branch"; then
+      git switch --quiet "$branch"
+    else
+      git switch --quiet --no-track -c "$branch" "$tip"
+    fi || die "returning to $branch at ${tip:0:7} failed; the worktree is at origin/main with no branch checked out"
+    die "the worktree is back on $branch; fix the cause, then run step again"
+  fi
+  # Without --no-track the branch would follow origin/main, and a plain push
+  # from it would aim at main.
+  git switch --quiet --no-track -c "$name" ||
+    die "creating branch $name failed; the worktree is at origin/main with no branch checked out"
+  echo "switched this worktree to the new branch $name"
+  # main has moved since the worktree was set up, and its dependencies with
+  # it.
+  scripts/worktree setup || die "setup failed; fix the cause, then run scripts/worktree setup"
+}
+
 cmd_clean() {
   local dry_run=$1
   require_main_checkout clean
@@ -521,7 +584,7 @@ cmd_clean() {
   # returns to main. If it fails them the run ends here: main cannot be
   # updated from another branch, and the worktrees are judged against main.
   if [ "$(git symbolic-ref --quiet --short HEAD)" != main ]; then
-    examine "$main_root" || ask "git or GitHub gave no clear answer about the main checkout"
+    examine "$main_root" branch || ask "git or GitHub gave no clear answer about the main checkout"
     if [ ${#reasons[@]} -gt 0 ]; then
       echo "kept     the main checkout on ${branch:-a detached HEAD}"
       printf '           %s\n' "${reasons[@]}"
@@ -539,11 +602,14 @@ cmd_clean() {
     # only at the branch the checkout is on.
     git merge-base --is-ancestor main origin/main ||
       ask "main holds commits that origin/main does not, so it cannot be fast-forwarded"
+    # By default git would replace an ignored file that main has since
+    # begun to track, in the switch or in the fast-forward.
     if [ -n "$own_branch" ]; then
-      git switch --quiet main || die "switching the main checkout to main failed"
+      git switch --quiet --no-overwrite-ignore main || die "switching the main checkout to main failed"
       echo "switched the main checkout to main"
     fi
-    git merge --quiet --ff-only origin/main || ask "main could not be fast-forwarded to origin/main"
+    git merge --quiet --ff-only --no-overwrite-ignore origin/main ||
+      ask "main could not be fast-forwarded to origin/main"
     if [ -n "$own_branch" ] && ! delete_branch "$own_branch" "$own_tip" "$own_remote"; then
       echo "worktree: to try again, switch the main checkout back to $own_branch and run clean." >&2
       failed=1
@@ -556,7 +622,7 @@ cmd_clean() {
   local -A branch_of tip_of remote_of
   while IFS= read -r path; do
     [ "$path" = "$main_root" ] && continue
-    examine "$path" || ask "git or GitHub gave no clear answer about $path"
+    examine "$path" worktree || ask "git or GitHub gave no clear answer about $path"
     if [ ${#reasons[@]} -eq 0 ]; then
       removable+=("$path")
       branch_of[$path]=$branch
@@ -608,6 +674,10 @@ case "${1:-}" in
   setup)
     [ $# -eq 1 ] || { usage >&2; exit 2; }
     cmd_setup
+    ;;
+  step)
+    [ $# -eq 2 ] || { usage >&2; exit 2; }
+    cmd_step "$2"
     ;;
   list)
     [ $# -eq 1 ] || { usage >&2; exit 2; }
