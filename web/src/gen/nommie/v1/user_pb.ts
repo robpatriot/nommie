@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file nommie/v1/user.proto.
  */
 export const file_nommie_v1_user: GenFile = /*@__PURE__*/
-  fileDesc("ChRub21taWUvdjEvdXNlci5wcm90bxIJbm9tbWllLnYxIg4KDEdldE1lUmVxdWVzdCIuCg1HZXRNZVJlc3BvbnNlEh0KBHVzZXIYASABKAsyDy5ub21taWUudjEuVXNlciI3CgRVc2VyEgoKAmlkGAEgASgDEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRINCgVhZG1pbhgDIAEoCDJJCgtVc2VyU2VydmljZRI6CgVHZXRNZRIXLm5vbW1pZS52MS5HZXRNZVJlcXVlc3QaGC5ub21taWUudjEuR2V0TWVSZXNwb25zZUKdAQoNY29tLm5vbW1pZS52MUIJVXNlclByb3RvUAFaPGdpdGh1Yi5jb20vcm9icGF0cmlvdC9ub21taWUvaW50ZXJuYWwvZ2VuL25vbW1pZS92MTtub21taWV2MaICA05YWKoCCU5vbW1pZS5WMcoCCU5vbW1pZVxWMeICFU5vbW1pZVxWMVxHUEJNZXRhZGF0YeoCCk5vbW1pZTo6VjFiBnByb3RvMw");
+  fileDesc("ChRub21taWUvdjEvdXNlci5wcm90bxIJbm9tbWllLnYxIg4KDEdldE1lUmVxdWVzdCIuCg1HZXRNZVJlc3BvbnNlEh0KBHVzZXIYASABKAsyDy5ub21taWUudjEuVXNlciI3CgRVc2VyEgoKAmlkGAEgASgDEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRINCgVhZG1pbhgDIAEoCCImChBXYXRjaFVzZXJSZXF1ZXN0EhIKCmxhc3RfdG9rZW4YASABKAkifwoRV2F0Y2hVc2VyUmVzcG9uc2USMAoNd2FpdGluZ19nYW1lcxgBIAEoCzIXLm5vbW1pZS52MS5XYWl0aW5nR2FtZXNIABItCgloZWFydGJlYXQYAiABKAsyGC5ub21taWUudjEuVXNlckhlYXJ0YmVhdEgAQgkKB21lc3NhZ2UiLwoMV2FpdGluZ0dhbWVzEhAKCGdhbWVfaWRzGAEgAygDEg0KBXRva2VuGAIgASgJIh4KDVVzZXJIZWFydGJlYXQSDQoFdG9rZW4YASABKAkykwEKC1VzZXJTZXJ2aWNlEjoKBUdldE1lEhcubm9tbWllLnYxLkdldE1lUmVxdWVzdBoYLm5vbW1pZS52MS5HZXRNZVJlc3BvbnNlEkgKCVdhdGNoVXNlchIbLm5vbW1pZS52MS5XYXRjaFVzZXJSZXF1ZXN0Ghwubm9tbWllLnYxLldhdGNoVXNlclJlc3BvbnNlMAFCnQEKDWNvbS5ub21taWUudjFCCVVzZXJQcm90b1ABWjxnaXRodWIuY29tL3JvYnBhdHJpb3Qvbm9tbWllL2ludGVybmFsL2dlbi9ub21taWUvdjE7bm9tbWlldjGiAgNOWFiqAglOb21taWUuVjHKAglOb21taWVcVjHiAhVOb21taWVcVjFcR1BCTWV0YWRhdGHqAgpOb21taWU6OlYxYgZwcm90bzM");
 
 /**
  * @generated from message nommie.v1.GetMeRequest
@@ -74,6 +74,107 @@ export const UserSchema: GenMessage<User> = /*@__PURE__*/
   messageDesc(file_nommie_v1_user, 2);
 
 /**
+ * @generated from message nommie.v1.WatchUserRequest
+ */
+export type WatchUserRequest = Message<"nommie.v1.WatchUserRequest"> & {
+  /**
+   * The token of the list the caller already holds, from the last message
+   * of an earlier stream. Empty when it holds none.
+   *
+   * @generated from field: string last_token = 1;
+   */
+  lastToken: string;
+};
+
+/**
+ * Describes the message nommie.v1.WatchUserRequest.
+ * Use `create(WatchUserRequestSchema)` to create a new message.
+ */
+export const WatchUserRequestSchema: GenMessage<WatchUserRequest> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_user, 3);
+
+/**
+ * @generated from message nommie.v1.WatchUserResponse
+ */
+export type WatchUserResponse = Message<"nommie.v1.WatchUserResponse"> & {
+  /**
+   * @generated from oneof nommie.v1.WatchUserResponse.message
+   */
+  message: {
+    /**
+     * The whole list, replacing whatever the caller held.
+     *
+     * @generated from field: nommie.v1.WaitingGames waiting_games = 1;
+     */
+    value: WaitingGames;
+    case: "waitingGames";
+  } | {
+    /**
+     * The stream is alive and the list is still the one the token names.
+     *
+     * @generated from field: nommie.v1.UserHeartbeat heartbeat = 2;
+     */
+    value: UserHeartbeat;
+    case: "heartbeat";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message nommie.v1.WatchUserResponse.
+ * Use `create(WatchUserResponseSchema)` to create a new message.
+ */
+export const WatchUserResponseSchema: GenMessage<WatchUserResponse> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_user, 4);
+
+/**
+ * WaitingGames lists the games that cannot go on without the caller: the
+ * started games in which their bid, choice of trump or card is due. A game
+ * that has not started is never one.
+ *
+ * @generated from message nommie.v1.WaitingGames
+ */
+export type WaitingGames = Message<"nommie.v1.WaitingGames"> & {
+  /**
+   * The first is the game to go to next: games with another human playing
+   * come first, then the longest waiting.
+   *
+   * @generated from field: repeated int64 game_ids = 1;
+   */
+  gameIds: bigint[];
+
+  /**
+   * Names this list. It means nothing else: compare it and send it back.
+   *
+   * @generated from field: string token = 2;
+   */
+  token: string;
+};
+
+/**
+ * Describes the message nommie.v1.WaitingGames.
+ * Use `create(WaitingGamesSchema)` to create a new message.
+ */
+export const WaitingGamesSchema: GenMessage<WaitingGames> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_user, 5);
+
+/**
+ * @generated from message nommie.v1.UserHeartbeat
+ */
+export type UserHeartbeat = Message<"nommie.v1.UserHeartbeat"> & {
+  /**
+   * @generated from field: string token = 1;
+   */
+  token: string;
+};
+
+/**
+ * Describes the message nommie.v1.UserHeartbeat.
+ * Use `create(UserHeartbeatSchema)` to create a new message.
+ */
+export const UserHeartbeatSchema: GenMessage<UserHeartbeat> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_user, 6);
+
+/**
  * UserService answers questions about the person making the call.
  *
  * @generated from service nommie.v1.UserService
@@ -88,6 +189,18 @@ export const UserService: GenService<{
     methodKind: "unary";
     input: typeof GetMeRequestSchema;
     output: typeof GetMeResponseSchema;
+  },
+  /**
+   * WatchUser sends the games waiting on the caller, now and whenever the
+   * list changes, with a heartbeat while it does not. A page keeps it open
+   * whatever it is showing.
+   *
+   * @generated from rpc nommie.v1.UserService.WatchUser
+   */
+  watchUser: {
+    methodKind: "server_streaming";
+    input: typeof WatchUserRequestSchema;
+    output: typeof WatchUserResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_nommie_v1_user, 0);
