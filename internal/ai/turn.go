@@ -29,7 +29,24 @@ type Turn struct {
 // move the engine refuses, a legal move is played for it and the fault is
 // reported in the result.
 func TakeTurn(state engine.State) (Turn, error) {
-	return takeTurn(state, playerFor)
+	return TakeTurnWith(state, [engine.Seats]Player{})
+}
+
+// TakeTurnWith is TakeTurn with the players of some seats given directly:
+// the move of a seat is made by its entry in players, or, where that is nil,
+// by the player its labels name. It is how a player that no label describes,
+// such as one built from its own settings, is put in a seat. The seat must
+// still hold an AI player in the state, whatever its labels say.
+//
+// The same state and the same players always give the same move, provided
+// each player is itself repeatable.
+func TakeTurnWith(state engine.State, players [engine.Seats]Player) (Turn, error) {
+	return takeTurn(state, func(seat engine.Seat, labels engine.AI) Player {
+		if player := players[seat]; player != nil {
+			return player
+		}
+		return playerFor(labels)
+	})
 }
 
 // Due reports whether the move due is an AI player's, which is when TakeTurn
@@ -50,7 +67,7 @@ func toAct(state engine.State) (engine.Seat, engine.Game, engine.AI, bool) {
 	return seat, game, occupant, isAI
 }
 
-func takeTurn(state engine.State, pick func(engine.AI) Player) (Turn, error) {
+func takeTurn(state engine.State, pick func(engine.Seat, engine.AI) Player) (Turn, error) {
 	seat, game, occupant, due := toAct(state)
 	if !due {
 		return Turn{}, ErrNotAITurn
@@ -61,7 +78,7 @@ func takeTurn(state engine.State, pick func(engine.AI) Player) (Turn, error) {
 	view := engine.ViewFor(state, engine.SeatViewer(seat))
 	rng := rand.New(rand.NewChaCha8(decisionSeed(game.Seed, seat, view)))
 
-	action, fault := decide(pick(occupant), view, rng)
+	action, fault := decide(pick(seat, occupant), view, rng)
 	if fault == nil {
 		next, events, err := engine.Apply(state, seat, action)
 		if err == nil {
