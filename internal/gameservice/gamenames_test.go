@@ -94,7 +94,7 @@ func TestViewedNames(t *testing.T) {
 	want := map[engine.PlayerID]string{host: "Hana", guest: "Bo"}
 	for who, viewer := range map[string]engine.PlayerID{"a seated player": guest, "a stranger": stranger} {
 		if got := names(viewer); !maps.Equal(got, want) {
-			t.Errorf("in a lobby, for %s: names %v, want %v", who, got, want)
+			t.Errorf("in the pregame, for %s: names %v, want %v", who, got, want)
 		}
 	}
 

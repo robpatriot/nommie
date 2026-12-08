@@ -51,15 +51,15 @@ func hostNone(t fataler, state engine.State) {
 	}
 }
 
-// hostLobby returns a lobby that player 1 created, with players 2 to n seated
-// after them, in that order.
-func hostLobby(t fataler, seed engine.Seed, n int) engine.State {
+// hostPregame returns an unstarted game that player 1 created, with players 2
+// to n seated after them, in that order.
+func hostPregame(t fataler, seed engine.Seed, n int) engine.State {
 	t.Helper()
-	lobby, err := engine.NewLobby(seed, 1)
+	pregame, err := engine.NewPregame(seed, 1)
 	if err != nil {
-		t.Fatalf("NewLobby: %v", err)
+		t.Fatalf("NewPregame: %v", err)
 	}
-	var state engine.State = lobby
+	var state engine.State = pregame
 	for p := 2; p <= n; p++ {
 		state = hostStep(t, state, engine.PlayerID(p), engine.Join{})
 	}
@@ -70,22 +70,22 @@ func hostLobby(t fataler, seed engine.Seed, n int) engine.State {
 // that order, player 1 having created it.
 func hostGame(t fataler, seed engine.Seed) engine.State {
 	t.Helper()
-	state := hostLobby(t, seed, engine.Seats)
+	state := hostPregame(t, seed, engine.Seats)
 	for p := 1; p <= engine.Seats; p++ {
 		state = hostStep(t, state, engine.PlayerID(p), engine.SetReady{Ready: true})
 	}
 	return hostStep(t, state, 1, engine.StartGame{})
 }
 
-func TestHostOfANewLobbyIsItsCreator(t *testing.T) {
+func TestHostOfANewPregameIsItsCreator(t *testing.T) {
 	t.Parallel()
-	hostIs(t, hostLobby(t, hostSeed(), 1), 1)
-	hostIs(t, hostLobby(t, hostSeed(), 3), 1)
+	hostIs(t, hostPregame(t, hostSeed(), 1), 1)
+	hostIs(t, hostPregame(t, hostSeed(), 3), 1)
 }
 
-func TestHostOfALobbyPassesToTheHumanSeatedLongest(t *testing.T) {
+func TestHostOfAPregamePassesToTheHumanSeatedLongest(t *testing.T) {
 	t.Parallel()
-	state := hostLobby(t, hostSeed(), 3) // 1, 2 and 3 in seats 0, 1 and 2
+	state := hostPregame(t, hostSeed(), 3) // 1, 2 and 3 in seats 0, 1 and 2
 	state = hostStep(t, state, 1, engine.AddAI{AI: hostStandIn})
 	// The host leaves: the next human to have sat down takes the role, and an
 	// AI player never does.
@@ -101,9 +101,9 @@ func TestHostOfALobbyPassesToTheHumanSeatedLongest(t *testing.T) {
 	hostIs(t, hostStep(t, state, 5, engine.Join{}), 3)
 }
 
-func TestHostOfALobbyWithNoHumanIsNone(t *testing.T) {
+func TestHostOfAPregameWithNoHumanIsNone(t *testing.T) {
 	t.Parallel()
-	state := hostLobby(t, hostSeed(), 1)
+	state := hostPregame(t, hostSeed(), 1)
 	state = hostStep(t, state, 1, engine.AddAI{AI: hostStandIn})
 	state = hostStep(t, state, 1, engine.Leave{})
 	hostNone(t, state)
@@ -146,8 +146,8 @@ func TestHostOfAGameInProgressPassesOnWhenTheHostLeaves(t *testing.T) {
 
 func TestHostOfAnAbandonedGameIsNone(t *testing.T) {
 	t.Parallel()
-	lobby := hostLobby(t, hostSeed(), 1)
-	state := lobby
+	pregame := hostPregame(t, hostSeed(), 1)
+	state := pregame
 	for range engine.Seats - 1 {
 		state = hostStep(t, state, 1, engine.AddAI{AI: hostStandIn})
 	}

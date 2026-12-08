@@ -500,7 +500,7 @@ func (x *Heartbeat) GetVersion() int64 {
 }
 
 // GameDeleted says the game is gone: its host deleted it, or the last
-// person left its lobby. It is the stream's last message.
+// person left it before it started. It is the stream's last message.
 type GameDeleted struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -785,7 +785,8 @@ type LeaveGameResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 0 when the game was deleted.
 	Version int64 `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
-	// Whether the caller was the last human of a lobby, which deleted it.
+	// Whether the caller was the last human of an unstarted game, which deleted
+	// it.
 	Deleted       bool `protobuf:"varint,2,opt,name=deleted,proto3" json:"deleted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -56,7 +56,7 @@ enum Trump {
 
 enum Phase {
   PHASE_UNSPECIFIED = 0;
-  PHASE_LOBBY = 1;
+  PHASE_PREGAME = 1;
   PHASE_BIDDING = 2;
   PHASE_TRUMP_SELECTION = 3;
   PHASE_PLAYING = 4;
@@ -123,7 +123,7 @@ message GameSnapshot {
   int64 version = 3;
   Viewer viewer = 4;
   oneof state {
-    LobbyState lobby = 5;
+    PregameState pregame = 5;
     BiddingState bidding = 6;
     TrumpSelectionState trump_selection = 7;
     PlayingState playing = 8;
@@ -145,16 +145,16 @@ enum JoinOption {
   JOIN_OPTION_FULL = 4;
 }
 
-message LobbySeat {
+message PregameSeat {
   Occupant occupant = 1;
   // Whether the human in the seat has said they are ready to start.
   bool ready = 2;
 }
 
-// LobbyState is a game that has not started.
-message LobbyState {
+// PregameState is a game that has not started.
+message PregameState {
   // The four seats, the first being seat 1.
-  repeated LobbySeat seats = 1;
+  repeated PregameSeat seats = 1;
   int64 host_user_id = 2;
   // What stops the game from starting: the seats nobody occupies, and the
   // seats whose human is not ready. The game may start when both are empty.

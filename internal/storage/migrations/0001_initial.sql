@@ -39,7 +39,7 @@ CREATE TABLE sessions (
 CREATE INDEX sessions_user_id ON sessions (user_id);
 
 CREATE TYPE game_phase AS ENUM (
-    'lobby', 'bidding', 'trump_selection', 'playing', 'finished', 'abandoned'
+    'pregame', 'bidding', 'trump_selection', 'playing', 'finished', 'abandoned'
 );
 
 CREATE TYPE trump AS ENUM ('clubs', 'diamonds', 'hearts', 'spades', 'no_trumps');

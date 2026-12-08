@@ -9,7 +9,7 @@ import (
 type Phase uint8
 
 const (
-	PhaseLobby Phase = iota + 1
+	PhasePregame Phase = iota + 1
 	PhaseBidding
 	PhaseTrumpSelection
 	PhasePlaying
@@ -17,9 +17,9 @@ const (
 	PhaseAbandoned
 )
 
-// State is a game at one moment. It is one of Lobby, Bidding, TrumpSelection,
-// Playing, Finished or Abandoned, and each holds only what its phase has: a Playing
-// state always has a trump, and a Bidding state has nowhere to put one.
+// State is a game at one moment. It is one of Pregame, Bidding, TrumpSelection,
+// Playing, Finished or Abandoned, and each holds only what its phase has: a
+// Playing state always has a trump, and a Bidding state has nowhere to put one.
 //
 // A State is never changed after it is made. Apply returns a new one.
 //
@@ -195,14 +195,14 @@ func (f Finished) Winners() []Seat {
 	return winners
 }
 
-// StartWithoutLobby returns the state at the start of round 1 of a game with
+// StartWithoutPregame returns the state at the start of round 1 of a game with
 // the given seating and no host: the first dealer chosen and the first hands
-// dealt, both from the seed. It is how a game with no lobby begins, such as
-// one played wholly by AI players; a lobby begins its game with the StartGame
-// action. Every seat must be occupied. The events are those of the start:
-// round 1 began. There is no GameStarted, which is a host starting a lobby's
-// game.
-func StartWithoutLobby(seed Seed, seats [Seats]Occupant) (Bidding, []Event, error) {
+// dealt, both from the seed. It is how a game with no pregame begins, such as
+// one played wholly by AI players; a game with a pregame leaves it with the
+// StartGame action. Every seat must be occupied. The events are those of the
+// start: round 1 began. There is no GameStarted, which is a host ending the
+// pregame.
+func StartWithoutPregame(seed Seed, seats [Seats]Occupant) (Bidding, []Event, error) {
 	for seat, occupant := range seats {
 		if occupant == nil {
 			return Bidding{}, nil, fmt.Errorf("starting game: seat %d is free", seat)
@@ -229,10 +229,10 @@ func startRound(game Game, number int, dealer Seat) (Bidding, RoundStarted, erro
 }
 
 // ToAct returns the seat whose move it is, or false when no card-game move
-// is due: in a lobby, and when the game is over.
+// is due: in the pregame, and when the game is over.
 func ToAct(state State) (Seat, bool) {
 	switch s := state.(type) {
-	case Lobby:
+	case Pregame:
 		return 0, false
 	case Bidding:
 		return s.nextBidder(), true
@@ -246,11 +246,11 @@ func ToAct(state State) (Seat, bool) {
 	return 0, false
 }
 
-// WaitingOn returns the people the game cannot go on without: the human
-// whose move it is in a started game, and nobody otherwise. An AI player's
-// move waits on nobody, and that includes an AI playing for a human who
-// left. A lobby waits on nobody, whoever has yet to say they are ready, and
-// so does a game that is over.
+// WaitingOn returns the people the game cannot go on without: the human whose
+// move it is in a started game, and nobody otherwise. An AI player's move waits
+// on nobody, and that includes an AI playing for a human who left. An unstarted
+// game waits on nobody, whoever has yet to say they are ready, and so does a
+// game that is over.
 func WaitingOn(state State) []PlayerID {
 	seat, due := ToAct(state)
 	if !due {

@@ -278,7 +278,7 @@ Still needed:
    levels after a strong player; until then every player has perfect
    memory.
 
-The engine needs no change: `StartWithoutLobby`, `Apply`, `ViewFor`, `Deal`
+The engine needs no change: `StartWithoutPregame`, `Apply`, `ViewFor`, `Deal`
 and the events are enough. `TakeTurnWith` requires each seat to hold an AI
 in the state, whatever its labels say.
 

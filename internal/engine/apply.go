@@ -124,7 +124,7 @@ func Apply(state State, seat Seat, action Action) (State, []Event, error) {
 	}
 
 	switch s := state.(type) {
-	case Lobby:
+	case Pregame:
 		// Unreachable: ToAct reported that nobody is to act.
 	case Bidding:
 		return s.bid(seat, action.(Bid).Tricks)

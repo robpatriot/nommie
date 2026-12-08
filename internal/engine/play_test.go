@@ -17,7 +17,7 @@ func TestConstantsMatchTheRules(t *testing.T) {
 	}
 }
 
-// aiTable is a table of four AI players, for a game with no lobby.
+// aiTable is a table of four AI players, for a game with no pregame.
 func aiTable() [Seats]Occupant {
 	return [Seats]Occupant{AI{}, AI{}, AI{}, AI{}}
 }
@@ -621,8 +621,9 @@ func deepCopy(state State) State {
 	case Finished:
 		s.Game = copyGame(s.Game)
 		return s
-	case Lobby:
-		// A lobby holds no slices: copying the value copies everything.
+	case Pregame:
+		// An unstarted game holds no slices: copying the value copies
+		// everything.
 		return s
 	case Abandoned:
 		s.Game = copyGame(s.Game)
@@ -633,12 +634,12 @@ func deepCopy(state State) State {
 
 func TestAGamePlaysThroughAllRounds(t *testing.T) {
 	seed := pinnedSeed()
-	start, _, err := StartWithoutLobby(seed, aiTable())
+	start, _, err := StartWithoutPregame(seed, aiTable())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if start.Number != 1 || start.Dealer != FirstDealer(seed) || len(start.Completed) != 0 {
-		t.Fatalf("StartWithoutLobby gave round %d, dealer %d, %d completed rounds", start.Number, start.Dealer, len(start.Completed))
+		t.Fatalf("StartWithoutPregame gave round %d, dealer %d, %d completed rounds", start.Number, start.Dealer, len(start.Completed))
 	}
 
 	finished, events := playOut(t, start)

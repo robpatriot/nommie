@@ -93,7 +93,7 @@ type facts struct {
 func factsOf(t *rapid.T, state engine.State) facts {
 	var f facts
 	switch s := state.(type) {
-	case engine.Lobby, engine.Abandoned:
+	case engine.Pregame, engine.Abandoned:
 		t.Fatalf("a game played by AI players alone is in phase %v", state.Phase())
 	case engine.Bidding:
 		f.seed, f.hands = s.Seed, s.Hands
@@ -134,7 +134,7 @@ type viewParts struct {
 func partsOf(t *rapid.T, v engine.View) viewParts {
 	var p viewParts
 	switch w := v.(type) {
-	case engine.LobbyView, engine.AbandonedView:
+	case engine.PregameView, engine.AbandonedView:
 		t.Fatalf("a game in play has a view of phase %v", v.Phase())
 	case engine.BiddingView:
 		p.round, p.game = &w.RoundView, w.GameView
@@ -165,7 +165,7 @@ func partsOf(t *rapid.T, v engine.View) viewParts {
 // cleared, so that views of one state can be compared.
 func publicPart(t *rapid.T, v engine.View) engine.View {
 	switch w := v.(type) {
-	case engine.LobbyView, engine.AbandonedView:
+	case engine.PregameView, engine.AbandonedView:
 		t.Fatalf("a game in play has a view of phase %v", v.Phase())
 	case engine.BiddingView:
 		w.Viewer, w.Hand, w.Options = engine.Viewer{}, nil, nil
@@ -213,7 +213,7 @@ func checkPublic(t *rapid.T, state engine.State, view engine.View) {
 		}
 	}
 	switch s := state.(type) {
-	case engine.Lobby, engine.Abandoned:
+	case engine.Pregame, engine.Abandoned:
 		t.Fatalf("a game played by AI players alone is in phase %v", state.Phase())
 	case engine.Bidding:
 		v := view.(engine.BiddingView)

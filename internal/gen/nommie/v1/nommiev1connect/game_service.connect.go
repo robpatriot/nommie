@@ -73,7 +73,7 @@ const (
 
 // GameServiceClient is a client for the nommie.v1.GameService service.
 type GameServiceClient interface {
-	// CreateGame makes a new game in its lobby, with the caller seated as its
+	// CreateGame makes a new game in its pregame, with the caller seated as its
 	// host.
 	CreateGame(context.Context, *connect.Request[v1.CreateGameRequest]) (*connect.Response[v1.CreateGameResponse], error)
 	// GetGame returns a game as the caller may see it. Anyone signed in may
@@ -87,13 +87,13 @@ type GameServiceClient interface {
 	// any game. A stream the server ends without an error is to be opened
 	// again at once: the server is stopping.
 	WatchGame(context.Context, *connect.Request[v1.WatchGameRequest]) (*connect.ServerStreamForClient[v1.WatchGameResponse], error)
-	// JoinGame takes the lowest free seat of a lobby.
+	// JoinGame takes the lowest free seat of an unstarted game.
 	JoinGame(context.Context, *connect.Request[v1.JoinGameRequest]) (*connect.Response[v1.JoinGameResponse], error)
-	// TakeAISeat takes the seat of the lowest-seated AI player of a lobby,
-	// removing it. It is allowed only when no seat is free.
+	// TakeAISeat takes the seat of the lowest-seated AI player of an unstarted
+	// game, removing it. It is allowed only when no seat is free.
 	TakeAISeat(context.Context, *connect.Request[v1.TakeAISeatRequest]) (*connect.Response[v1.TakeAISeatResponse], error)
-	// LeaveGame gives up the caller's seat. In a lobby the seat becomes free,
-	// and the lobby is deleted when its last human leaves. In a started game
+	// LeaveGame gives up the caller's seat. In an unstarted game the seat becomes
+	// free, and the game is deleted when its last human leaves. In a started game
 	// an AI plays the seat until the caller takes it back, and the game is
 	// abandoned when its last human leaves.
 	LeaveGame(context.Context, *connect.Request[v1.LeaveGameRequest]) (*connect.Response[v1.LeaveGameResponse], error)
@@ -344,7 +344,7 @@ func (c *gameServiceClient) PlayCard(ctx context.Context, req *connect.Request[v
 
 // GameServiceHandler is an implementation of the nommie.v1.GameService service.
 type GameServiceHandler interface {
-	// CreateGame makes a new game in its lobby, with the caller seated as its
+	// CreateGame makes a new game in its pregame, with the caller seated as its
 	// host.
 	CreateGame(context.Context, *connect.Request[v1.CreateGameRequest]) (*connect.Response[v1.CreateGameResponse], error)
 	// GetGame returns a game as the caller may see it. Anyone signed in may
@@ -358,13 +358,13 @@ type GameServiceHandler interface {
 	// any game. A stream the server ends without an error is to be opened
 	// again at once: the server is stopping.
 	WatchGame(context.Context, *connect.Request[v1.WatchGameRequest], *connect.ServerStream[v1.WatchGameResponse]) error
-	// JoinGame takes the lowest free seat of a lobby.
+	// JoinGame takes the lowest free seat of an unstarted game.
 	JoinGame(context.Context, *connect.Request[v1.JoinGameRequest]) (*connect.Response[v1.JoinGameResponse], error)
-	// TakeAISeat takes the seat of the lowest-seated AI player of a lobby,
-	// removing it. It is allowed only when no seat is free.
+	// TakeAISeat takes the seat of the lowest-seated AI player of an unstarted
+	// game, removing it. It is allowed only when no seat is free.
 	TakeAISeat(context.Context, *connect.Request[v1.TakeAISeatRequest]) (*connect.Response[v1.TakeAISeatResponse], error)
-	// LeaveGame gives up the caller's seat. In a lobby the seat becomes free,
-	// and the lobby is deleted when its last human leaves. In a started game
+	// LeaveGame gives up the caller's seat. In an unstarted game the seat becomes
+	// free, and the game is deleted when its last human leaves. In a started game
 	// an AI plays the seat until the caller takes it back, and the game is
 	// abandoned when its last human leaves.
 	LeaveGame(context.Context, *connect.Request[v1.LeaveGameRequest]) (*connect.Response[v1.LeaveGameResponse], error)

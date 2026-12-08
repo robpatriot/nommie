@@ -12,14 +12,14 @@ import (
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 )
 
-func lobbyOf(t testing.TB, s *nommiev1.GameSnapshot) *nommiev1.LobbyState {
+func pregameOf(t testing.TB, s *nommiev1.GameSnapshot) *nommiev1.PregameState {
 	t.Helper()
-	l := s.GetLobby()
+	l := s.GetPregame()
 	if l == nil {
-		t.Fatalf("the game is in %v, want its lobby", phaseOf(s))
+		t.Fatalf("the game is in %v, want its pregame", phaseOf(s))
 	}
 	if len(l.GetSeats()) != 4 {
-		t.Fatalf("a lobby lists %d seats, want 4", len(l.GetSeats()))
+		t.Fatalf("an unstarted game lists %d seats, want 4", len(l.GetSeats()))
 	}
 	return l
 }
@@ -57,26 +57,26 @@ func TestEveryCallOnItsOrdinaryPath(t *testing.T) {
 	if snap.GetGameId() != id || snap.GetName() != "Friday night" || snap.GetVersion() != 1 {
 		t.Fatalf("snapshot of the new game: id %d name %q version %d", snap.GetGameId(), snap.GetName(), snap.GetVersion())
 	}
-	lobby := lobbyOf(t, snap)
-	if human := lobby.GetSeats()[0].GetOccupant().GetHuman(); human.GetUserId() != hana.id || human.GetDisplayName() != "Hana" {
-		t.Errorf("seat 1 holds %v, want Hana", lobby.GetSeats()[0])
+	pregame := pregameOf(t, snap)
+	if human := pregame.GetSeats()[0].GetOccupant().GetHuman(); human.GetUserId() != hana.id || human.GetDisplayName() != "Hana" {
+		t.Errorf("seat 1 holds %v, want Hana", pregame.GetSeats()[0])
 	}
 	for i := 1; i < 4; i++ {
-		if !isFree(lobby.GetSeats()[i].GetOccupant()) {
-			t.Errorf("seat %d holds %v, want it free", i+1, lobby.GetSeats()[i])
+		if !isFree(pregame.GetSeats()[i].GetOccupant()) {
+			t.Errorf("seat %d holds %v, want it free", i+1, pregame.GetSeats()[i])
 		}
 	}
-	if lobby.GetHostUserId() != hana.id {
-		t.Errorf("host is %d, want %d", lobby.GetHostUserId(), hana.id)
+	if pregame.GetHostUserId() != hana.id {
+		t.Errorf("host is %d, want %d", pregame.GetHostUserId(), hana.id)
 	}
-	seatsAre(t, "free_seats", lobby.GetFreeSeats(), seat2, seat3, seat4)
-	seatsAre(t, "not_ready_seats", lobby.GetNotReadySeats(), seat1)
-	if lobby.GetViewerIsHost() || lobby.GetJoin() != nommiev1.JoinOption_JOIN_OPTION_FREE_SEAT || snap.GetViewer().GetSeat() != 0 {
-		t.Errorf("a viewer with no seat sees host=%v join=%v seat=%v", lobby.GetViewerIsHost(), lobby.GetJoin(), snap.GetViewer().GetSeat())
+	seatsAre(t, "free_seats", pregame.GetFreeSeats(), seat2, seat3, seat4)
+	seatsAre(t, "not_ready_seats", pregame.GetNotReadySeats(), seat1)
+	if pregame.GetViewerIsHost() || pregame.GetJoin() != nommiev1.JoinOption_JOIN_OPTION_FREE_SEAT || snap.GetViewer().GetSeat() != 0 {
+		t.Errorf("a viewer with no seat sees host=%v join=%v seat=%v", pregame.GetViewerIsHost(), pregame.GetJoin(), snap.GetViewer().GetSeat())
 	}
 	own := hana.game(id)
-	if !lobbyOf(t, own).GetViewerIsHost() || own.GetViewer().GetSeat() != seat1 ||
-		lobbyOf(t, own).GetJoin() != nommiev1.JoinOption_JOIN_OPTION_NOT_OFFERED {
+	if !pregameOf(t, own).GetViewerIsHost() || own.GetViewer().GetSeat() != seat1 ||
+		pregameOf(t, own).GetJoin() != nommiev1.JoinOption_JOIN_OPTION_NOT_OFFERED {
 		t.Errorf("the host's own snapshot: %v", own)
 	}
 
@@ -131,24 +131,24 @@ func TestEveryCallOnItsOrdinaryPath(t *testing.T) {
 
 	// JoinGame takes the lowest free seat.
 	snap = step("Bo joins", join(bo))
-	lobby = lobbyOf(t, snap)
-	if h := lobby.GetSeats()[1].GetOccupant().GetHuman(); h.GetUserId() != bo.id || h.GetDisplayName() != "Bo" {
-		t.Errorf("seat 2 holds %v, want Bo", lobby.GetSeats()[1])
+	pregame = pregameOf(t, snap)
+	if h := pregame.GetSeats()[1].GetOccupant().GetHuman(); h.GetUserId() != bo.id || h.GetDisplayName() != "Bo" {
+		t.Errorf("seat 2 holds %v, want Bo", pregame.GetSeats()[1])
 	}
-	seatsAre(t, "free_seats", lobby.GetFreeSeats(), seat3, seat4)
+	seatsAre(t, "free_seats", pregame.GetFreeSeats(), seat3, seat4)
 	if got := bo.game(id).GetViewer().GetSeat(); got != seat2 {
 		t.Errorf("Bo's seat is %v, want SEAT_2", got)
 	}
 
 	// AddAI puts an AI player in the lowest free seat.
 	snap = step("AI added", addAI(nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG))
-	lobby = lobbyOf(t, snap)
-	ai3 := lobby.GetSeats()[2].GetOccupant().GetAi()
+	pregame = pregameOf(t, snap)
+	ai3 := pregame.GetSeats()[2].GetOccupant().GetAi()
 	if ai3.GetPersonality() != nommiev1.AiPersonality_AI_PERSONALITY_RANDOM ||
 		ai3.GetDifficulty() != nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG || ai3.GetOriginal() != nil {
-		t.Errorf("seat 3 holds %v, want the strong random AI the host added", lobby.GetSeats()[2])
+		t.Errorf("seat 3 holds %v, want the strong random AI the host added", pregame.GetSeats()[2])
 	}
-	seatsAre(t, "free_seats", lobby.GetFreeSeats(), seat4)
+	seatsAre(t, "free_seats", pregame.GetFreeSeats(), seat4)
 
 	// ChangeAI replaces the AI player in a seat; asking for what is there
 	// changes nothing.
@@ -161,45 +161,45 @@ func TestEveryCallOnItsOrdinaryPath(t *testing.T) {
 		}
 	}
 	snap = step("AI changed", changeAI(nommiev1.AiDifficulty_AI_DIFFICULTY_MEDIUM))
-	if got := lobbyOf(t, snap).GetSeats()[2].GetOccupant().GetAi().GetDifficulty(); got != nommiev1.AiDifficulty_AI_DIFFICULTY_MEDIUM {
+	if got := pregameOf(t, snap).GetSeats()[2].GetOccupant().GetAi().GetDifficulty(); got != nommiev1.AiDifficulty_AI_DIFFICULTY_MEDIUM {
 		t.Errorf("seat 3's difficulty is %v, want medium", got)
 	}
 	nothing("AI changed to what it is", changeAI(nommiev1.AiDifficulty_AI_DIFFICULTY_MEDIUM))
 
 	snap = step("second AI added", addAI(nommiev1.AiDifficulty_AI_DIFFICULTY_WEAK))
-	lobby = lobbyOf(t, snap)
-	if got := lobby.GetSeats()[3].GetOccupant().GetAi().GetDifficulty(); got != nommiev1.AiDifficulty_AI_DIFFICULTY_WEAK {
-		t.Errorf("seat 4 holds %v, want the weak AI", lobby.GetSeats()[3])
+	pregame = pregameOf(t, snap)
+	if got := pregame.GetSeats()[3].GetOccupant().GetAi().GetDifficulty(); got != nommiev1.AiDifficulty_AI_DIFFICULTY_WEAK {
+		t.Errorf("seat 4 holds %v, want the weak AI", pregame.GetSeats()[3])
 	}
-	seatsAre(t, "free_seats", lobby.GetFreeSeats())
-	if got := lobbyOf(t, eve.game(id)).GetJoin(); got != nommiev1.JoinOption_JOIN_OPTION_AI_SEAT {
+	seatsAre(t, "free_seats", pregame.GetFreeSeats())
+	if got := pregameOf(t, eve.game(id)).GetJoin(); got != nommiev1.JoinOption_JOIN_OPTION_AI_SEAT {
 		t.Errorf("with no free seat and AI players seated, join is %v, want AI_SEAT", got)
 	}
 
 	// SetReady says whether the caller is ready; saying it again changes
 	// nothing.
 	snap = step("Bo ready", ready(bo, true))
-	lobby = lobbyOf(t, snap)
-	if !lobby.GetSeats()[1].GetReady() {
+	pregame = pregameOf(t, snap)
+	if !pregame.GetSeats()[1].GetReady() {
 		t.Error("Bo is not shown as ready")
 	}
-	seatsAre(t, "not_ready_seats", lobby.GetNotReadySeats(), seat1)
+	seatsAre(t, "not_ready_seats", pregame.GetNotReadySeats(), seat1)
 	nothing("Bo ready again", ready(bo, true))
 	snap = step("Hana ready", ready(hana, true))
-	seatsAre(t, "not_ready_seats", lobbyOf(t, snap).GetNotReadySeats())
+	seatsAre(t, "not_ready_seats", pregameOf(t, snap).GetNotReadySeats())
 
 	// RemoveAI frees an AI player's seat. A change to the table clears the
 	// other people's ready flags and not the flag of the one who made it.
 	snap = step("AI removed", func(v int64) (int64, error) {
 		return gver(hana, c.RemoveAI, &nommiev1.RemoveAIRequest{GameId: id, Version: v, Seat: seat4})
 	})
-	lobby = lobbyOf(t, snap)
-	if !isFree(lobby.GetSeats()[3].GetOccupant()) {
-		t.Errorf("seat 4 holds %v, want it free", lobby.GetSeats()[3])
+	pregame = pregameOf(t, snap)
+	if !isFree(pregame.GetSeats()[3].GetOccupant()) {
+		t.Errorf("seat 4 holds %v, want it free", pregame.GetSeats()[3])
 	}
-	if lobby.GetSeats()[1].GetReady() || !lobby.GetSeats()[0].GetReady() {
+	if pregame.GetSeats()[1].GetReady() || !pregame.GetSeats()[0].GetReady() {
 		t.Errorf("after the host changed the table, ready flags are %v %v, want Bo cleared and Hana kept",
-			lobby.GetSeats()[0].GetReady(), lobby.GetSeats()[1].GetReady())
+			pregame.GetSeats()[0].GetReady(), pregame.GetSeats()[1].GetReady())
 	}
 
 	// TakeAISeat takes the seat of the lowest-seated AI player when no seat is
@@ -208,14 +208,14 @@ func TestEveryCallOnItsOrdinaryPath(t *testing.T) {
 	snap = step("Cy takes an AI seat", func(v int64) (int64, error) {
 		return gver(cy, c.TakeAISeat, &nommiev1.TakeAISeatRequest{GameId: id, Version: v})
 	})
-	lobby = lobbyOf(t, snap)
-	if h := lobby.GetSeats()[2].GetOccupant().GetHuman(); h.GetUserId() != cy.id {
-		t.Errorf("seat 3 holds %v, want Cy in the seat of the lowest-seated AI", lobby.GetSeats()[2])
+	pregame = pregameOf(t, snap)
+	if h := pregame.GetSeats()[2].GetOccupant().GetHuman(); h.GetUserId() != cy.id {
+		t.Errorf("seat 3 holds %v, want Cy in the seat of the lowest-seated AI", pregame.GetSeats()[2])
 	}
-	if got := lobby.GetSeats()[3].GetOccupant().GetAi().GetDifficulty(); got != nommiev1.AiDifficulty_AI_DIFFICULTY_WEAK {
-		t.Errorf("seat 4 holds %v, want the AI that was not taken", lobby.GetSeats()[3])
+	if got := pregame.GetSeats()[3].GetOccupant().GetAi().GetDifficulty(); got != nommiev1.AiDifficulty_AI_DIFFICULTY_WEAK {
+		t.Errorf("seat 4 holds %v, want the AI that was not taken", pregame.GetSeats()[3])
 	}
-	if lobby.GetSeats()[0].GetReady() {
+	if pregame.GetSeats()[0].GetReady() {
 		t.Error("taking an AI's seat is a change to the table and must clear Hana's flag")
 	}
 
@@ -230,11 +230,11 @@ func TestEveryCallOnItsOrdinaryPath(t *testing.T) {
 	snap = step("Dee removed", func(v int64) (int64, error) {
 		return gver(hana, c.RemovePlayer, &nommiev1.RemovePlayerRequest{GameId: id, Version: v, UserId: dee.id})
 	})
-	if !isFree(lobbyOf(t, snap).GetSeats()[3].GetOccupant()) || dee.game(id).GetViewer().GetSeat() != 0 {
-		t.Errorf("after Dee was removed seat 4 holds %v", lobbyOf(t, snap).GetSeats()[3])
+	if !isFree(pregameOf(t, snap).GetSeats()[3].GetOccupant()) || dee.game(id).GetViewer().GetSeat() != 0 {
+		t.Errorf("after Dee was removed seat 4 holds %v", pregameOf(t, snap).GetSeats()[3])
 	}
 
-	// LeaveGame in a lobby frees the seat and deletes nothing while a human
+	// LeaveGame in the pregame frees the seat and deletes nothing while a human
 	// remains.
 	var left *nommiev1.LeaveGameResponse
 	snap = step("Cy leaves", func(v int64) (int64, error) {
@@ -242,10 +242,10 @@ func TestEveryCallOnItsOrdinaryPath(t *testing.T) {
 		return left.GetVersion(), nil
 	})
 	if left.GetDeleted() {
-		t.Error("Cy's leaving deleted a lobby that still held two people")
+		t.Error("Cy's leaving deleted an unstarted game that still held two people")
 	}
-	if !isFree(lobbyOf(t, snap).GetSeats()[2].GetOccupant()) {
-		t.Errorf("seat 3 holds %v after Cy left", lobbyOf(t, snap).GetSeats()[2])
+	if !isFree(pregameOf(t, snap).GetSeats()[2].GetOccupant()) {
+		t.Errorf("seat 3 holds %v after Cy left", pregameOf(t, snap).GetSeats()[2])
 	}
 	step("Cy joins again", join(cy))
 	step("Dee joins again", join(dee))
@@ -257,9 +257,9 @@ func TestEveryCallOnItsOrdinaryPath(t *testing.T) {
 	for _, p := range []*gamer{hana, bo, cy, dee} {
 		step(p.name+" ready", ready(p, true))
 	}
-	lobby = lobbyOf(t, eve.game(id))
-	seatsAre(t, "free_seats", lobby.GetFreeSeats())
-	seatsAre(t, "not_ready_seats", lobby.GetNotReadySeats())
+	pregame = pregameOf(t, eve.game(id))
+	seatsAre(t, "free_seats", pregame.GetFreeSeats())
+	seatsAre(t, "not_ready_seats", pregame.GetNotReadySeats())
 	started := step("started", func(v int64) (int64, error) {
 		return gver(hana, c.StartGame, &nommiev1.StartGameRequest{GameId: id, Version: v})
 	})
@@ -370,14 +370,15 @@ func TestEveryCallOnItsOrdinaryPath(t *testing.T) {
 		refused(t, err, wantNotFound)
 	}
 
-	// GetGame, and LeaveGame of the last human of a lobby, which deletes it.
+	// GetGame, and LeaveGame of the last human of an unstarted game, which
+	// deletes it.
 	lone := dee
-	lobbyID, _ := lone.create("")
-	res := gok(lone, c.LeaveGame, &nommiev1.LeaveGameRequest{GameId: lobbyID, Version: 1})
+	pregameID, _ := lone.create("")
+	res := gok(lone, c.LeaveGame, &nommiev1.LeaveGameRequest{GameId: pregameID, Version: 1})
 	if !res.GetDeleted() || res.GetVersion() != 0 {
-		t.Errorf("the last human leaving a lobby answered deleted=%v version=%d, want true and 0", res.GetDeleted(), res.GetVersion())
+		t.Errorf("the last human leaving an unstarted game answered deleted=%v version=%d, want true and 0", res.GetDeleted(), res.GetVersion())
 	}
-	_, err := lone.get(lobbyID)
+	_, err := lone.get(pregameID)
 	refused(t, err, wantNotFound)
 }
 
@@ -406,10 +407,10 @@ func TestSeatsAreNumberedFromOneOnTheWire(t *testing.T) {
 	gok(hana, c.AddAI, &nommiev1.AddAIRequest{GameId: id, Version: 2,
 		Personality: nommiev1.AiPersonality_AI_PERSONALITY_RANDOM, Difficulty: nommiev1.AiDifficulty_AI_DIFFICULTY_WEAK})
 	snap := hana.game(id)
-	if lobbyOf(t, snap).GetSeats()[2].GetOccupant().GetAi() == nil {
-		t.Fatalf("the AI is not in the third entry of the seats: %v", lobbyOf(t, snap).GetSeats())
+	if pregameOf(t, snap).GetSeats()[2].GetOccupant().GetAi() == nil {
+		t.Fatalf("the AI is not in the third entry of the seats: %v", pregameOf(t, snap).GetSeats())
 	}
-	seatsAre(t, "free_seats", lobbyOf(t, snap).GetFreeSeats(), seat4)
+	seatsAre(t, "free_seats", pregameOf(t, snap).GetFreeSeats(), seat4)
 
 	// In a request: SEAT_1 is the host's own seat, which holds no AI player.
 	// In the answer's parameters: the same number.
@@ -424,7 +425,7 @@ func TestSeatsAreNumberedFromOneOnTheWire(t *testing.T) {
 	refused(t, err, wantRule(nommiev1.ErrorCode_ERROR_CODE_ALREADY_SEATED, "seat", "1"))
 	// SEAT_3 names the AI: removing it works.
 	gok(hana, c.RemoveAI, &nommiev1.RemoveAIRequest{GameId: id, Version: 3, Seat: seat3})
-	seatsAre(t, "free_seats", lobbyOf(t, hana.game(id)).GetFreeSeats(), seat3, seat4)
+	seatsAre(t, "free_seats", pregameOf(t, hana.game(id)).GetFreeSeats(), seat3, seat4)
 
 	// In a started game: four entries by seat, the first being seat 1's, and
 	// the first to bid is left of the dealer.

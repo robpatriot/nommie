@@ -103,7 +103,7 @@ func CategoryOf(code nommiev1.ErrorCode) Category {
 		nommiev1.ErrorCode_ERROR_CODE_BID_NOT_ALLOWED,
 		nommiev1.ErrorCode_ERROR_CODE_CARD_NOT_IN_HAND,
 		nommiev1.ErrorCode_ERROR_CODE_MUST_FOLLOW_SUIT,
-		nommiev1.ErrorCode_ERROR_CODE_NOT_IN_LOBBY,
+		nommiev1.ErrorCode_ERROR_CODE_NOT_IN_PREGAME,
 		nommiev1.ErrorCode_ERROR_CODE_GAME_OVER,
 		nommiev1.ErrorCode_ERROR_CODE_NO_SEAT_TO_TAKE_BACK,
 		nommiev1.ErrorCode_ERROR_CODE_ALREADY_SEATED,

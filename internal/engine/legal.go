@@ -18,8 +18,8 @@ func (b Bidding) BidOptions() []BidOption {
 }
 
 // LegalActions returns every move the seat to act may make. Apply accepts
-// each of them from that seat and refuses every other move. It is empty in a
-// lobby and when the game is over.
+// each of them from that seat and refuses every other move. It is empty
+// before the game starts and when it is over.
 func LegalActions(state State) []Action {
 	var actions []Action
 	switch s := state.(type) {
@@ -37,7 +37,7 @@ func LegalActions(state State) []Action {
 		for _, card := range s.playable() {
 			actions = append(actions, PlayCard{Card: card})
 		}
-	case Lobby, Finished, Abandoned:
+	case Pregame, Finished, Abandoned:
 	}
 	return actions
 }

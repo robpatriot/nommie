@@ -106,8 +106,8 @@ func (e *env) user() engine.PlayerID {
 	return id
 }
 
-// lobby creates a user and a lobby they host.
-func (e *env) lobby() (storage.GameID, engine.PlayerID) {
+// pregame creates a user and an unstarted game they host.
+func (e *env) pregame() (storage.GameID, engine.PlayerID) {
 	e.t.Helper()
 	host := e.user()
 	created, err := e.svc.CreateGame(e.t.Context(), host, "table")
@@ -162,7 +162,7 @@ func (e *env) checkStep(id storage.GameID, viewer engine.PlayerID, before int64,
 // the host) with AI players in the other seats.
 func (e *env) started(humans int) (storage.GameID, []engine.PlayerID) {
 	e.t.Helper()
-	id, host := e.lobby()
+	id, host := e.pregame()
 	users := []engine.PlayerID{host}
 	for len(users) < humans {
 		u := e.user()
@@ -226,14 +226,14 @@ func toAct(v engine.View) (engine.Seat, bool) {
 		return v.ToAct, true
 	case engine.PlayingView:
 		return v.ToAct, true
-	case engine.LobbyView, engine.FinishedView, engine.AbandonedView:
+	case engine.PregameView, engine.FinishedView, engine.AbandonedView:
 	}
 	return 0, false
 }
 
 func viewerOf(v engine.View) engine.Viewer {
 	switch v := v.(type) {
-	case engine.LobbyView:
+	case engine.PregameView:
 		return v.Viewer
 	case engine.BiddingView:
 		return v.Viewer
@@ -252,7 +252,7 @@ func viewerOf(v engine.View) engine.Viewer {
 func seatsOf(t *testing.T, v engine.View) [engine.Seats]engine.Occupant {
 	t.Helper()
 	switch v := v.(type) {
-	case engine.LobbyView:
+	case engine.PregameView:
 		return v.Seats
 	case engine.BiddingView:
 		return v.Seats
@@ -277,7 +277,7 @@ func handOf(v engine.View) []engine.Card {
 		return v.Hand
 	case engine.PlayingView:
 		return v.Hand
-	case engine.LobbyView, engine.FinishedView, engine.AbandonedView:
+	case engine.PregameView, engine.FinishedView, engine.AbandonedView:
 	}
 	return nil
 }
@@ -301,7 +301,7 @@ func legalMove(t *testing.T, v engine.View) engine.Action {
 		if len(v.Playable) > 0 {
 			return engine.PlayCard{Card: v.Playable[0]}
 		}
-	case engine.LobbyView, engine.FinishedView, engine.AbandonedView:
+	case engine.PregameView, engine.FinishedView, engine.AbandonedView:
 	}
 	t.Fatalf("the view %T offers no move", v)
 	return nil

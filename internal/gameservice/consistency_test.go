@@ -21,7 +21,7 @@ func TestViewShowsOneMomentOfTheGame(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	ctx := t.Context()
-	id, host := e.lobby()
+	id, host := e.pregame()
 	before := e.view(id, host)
 
 	change, err := e.pool.Begin(ctx)
@@ -84,19 +84,19 @@ func TestViewShowsOneMomentOfTheGame(t *testing.T) {
 	if got.err != nil {
 		t.Fatalf("viewing the game: %v", got.err)
 	}
-	lobby, ok := got.viewed.View.(engine.LobbyView)
+	pregame, ok := got.viewed.View.(engine.PregameView)
 	if !ok {
-		t.Fatalf("the view is a %T, not a lobby", got.viewed.View)
+		t.Fatalf("the view is a %T, not an unstarted game", got.viewed.View)
 	}
-	if got.viewed.Version != before.Version || lobby.Ready[0] {
+	if got.viewed.Version != before.Version || pregame.Ready[0] {
 		t.Errorf("the view has version %d with the host ready = %v; the game at version %d had the host not ready",
-			got.viewed.Version, lobby.Ready[0], before.Version)
+			got.viewed.Version, pregame.Ready[0], before.Version)
 	}
 
 	// A view begun after the change shows all of it.
 	after := e.view(id, host)
-	if lobby := after.View.(engine.LobbyView); after.Version != before.Version+1 || !lobby.Ready[0] {
+	if pregame := after.View.(engine.PregameView); after.Version != before.Version+1 || !pregame.Ready[0] {
 		t.Errorf("a later view has version %d with the host ready = %v, want version %d and ready",
-			after.Version, lobby.Ready[0], before.Version+1)
+			after.Version, pregame.Ready[0], before.Version+1)
 	}
 }

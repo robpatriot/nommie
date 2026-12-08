@@ -23,7 +23,7 @@ var specHandSizes = [engine.Rounds]int{
 	3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
 }
 
-// aiSeats is a table of four AI players, for a game with no lobby.
+// aiSeats is a table of four AI players, for a game with no pregame.
 var aiSeats = [engine.Seats]engine.Occupant{engine.AI{}, engine.AI{}, engine.AI{}, engine.AI{}}
 
 // move is one accepted action and what the engine returned for it.
@@ -69,9 +69,9 @@ func playGame(t *rapid.T, visit func(state engine.State, toAct engine.Seat, lega
 	g := game{seed: drawSeed(t)}
 	rng := rand.New(rand.NewPCG(rapid.Uint64().Draw(t, "pick seed 1"), rapid.Uint64().Draw(t, "pick seed 2")))
 
-	start, _, err := engine.StartWithoutLobby(g.seed, aiSeats)
+	start, _, err := engine.StartWithoutPregame(g.seed, aiSeats)
 	if err != nil {
-		t.Fatalf("StartWithoutLobby: %v", err)
+		t.Fatalf("StartWithoutPregame: %v", err)
 	}
 	g.start = start
 	var state engine.State = start
@@ -416,7 +416,7 @@ func roundHandSize(state engine.State) int {
 		return specHandSizes[s.Number-1]
 	case engine.Playing:
 		return specHandSizes[s.Number-1]
-	case engine.Lobby, engine.Finished, engine.Abandoned:
+	case engine.Pregame, engine.Finished, engine.Abandoned:
 	}
 	return 0
 }
@@ -488,12 +488,12 @@ func legalActionsProbe(t *rapid.T) func(engine.State, engine.Seat, []engine.Acti
 // replay applies the game's recorded actions again from its seed and checks
 // that the same states and events come back.
 func replay(t *rapid.T, g game) {
-	start, _, err := engine.StartWithoutLobby(g.seed, aiSeats)
+	start, _, err := engine.StartWithoutPregame(g.seed, aiSeats)
 	if err != nil {
-		t.Fatalf("StartWithoutLobby: %v", err)
+		t.Fatalf("StartWithoutPregame: %v", err)
 	}
 	if !reflect.DeepEqual(start, g.start) {
-		t.Fatalf("StartWithoutLobby gave a different first state from the same seed")
+		t.Fatalf("StartWithoutPregame gave a different first state from the same seed")
 	}
 	var state engine.State = start
 	for i, m := range g.moves {

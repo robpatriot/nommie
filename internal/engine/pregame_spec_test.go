@@ -11,7 +11,7 @@ import (
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
-// Tests of the lobby against the rules of the table. Every expected value
+// Tests of the pregame against the rules of the table. Every expected value
 // comes from those rules, not from the code.
 
 // lsT is what both *testing.T and *rapid.T offer to the helpers.
@@ -26,30 +26,31 @@ func lsAI(personality, difficulty string) engine.AI {
 	return engine.AI{Personality: personality, Difficulty: difficulty}
 }
 
-func lsNew(t lsT, host engine.PlayerID) engine.Lobby {
+func lsNew(t lsT, host engine.PlayerID) engine.Pregame {
 	t.Helper()
-	l, err := engine.NewLobby(lsSeed(), host)
+	l, err := engine.NewPregame(lsSeed(), host)
 	if err != nil {
-		t.Fatalf("NewLobby(%d): %v", host, err)
+		t.Fatalf("NewPregame(%d): %v", host, err)
 	}
 	return l
 }
 
-// lsDo applies an action that must be accepted and leaves the lobby a lobby.
-func lsDo(t lsT, l engine.Lobby, player engine.PlayerID, action engine.TableAction) (engine.Lobby, []engine.Event) {
+// lsDo applies an action that must be accepted and leaves the game in its
+// pregame.
+func lsDo(t lsT, l engine.Pregame, player engine.PlayerID, action engine.TableAction) (engine.Pregame, []engine.Event) {
 	t.Helper()
 	next, events, err := engine.ApplyTable(l, player, action)
 	if err != nil {
 		t.Fatalf("player %d, %#v: %v", player, action, err)
 	}
-	after, ok := next.(engine.Lobby)
+	after, ok := next.(engine.Pregame)
 	if !ok {
-		t.Fatalf("player %d, %#v: state is %T, want a Lobby", player, action, next)
+		t.Fatalf("player %d, %#v: state is %T, want a Pregame", player, action, next)
 	}
 	return after, events
 }
 
-func lsJoin(t lsT, l engine.Lobby, players ...engine.PlayerID) engine.Lobby {
+func lsJoin(t lsT, l engine.Pregame, players ...engine.PlayerID) engine.Pregame {
 	t.Helper()
 	for _, p := range players {
 		l, _ = lsDo(t, l, p, engine.Join{})
@@ -77,7 +78,7 @@ func lsHas(events []engine.Event, want engine.Event) bool {
 	return slices.Contains(events, want)
 }
 
-func lsSeatOf(l engine.Lobby, player engine.PlayerID) (engine.Seat, bool) {
+func lsSeatOf(l engine.Pregame, player engine.PlayerID) (engine.Seat, bool) {
 	for i, o := range l.Seats {
 		if h, ok := o.(engine.Human); ok && h.Player == player {
 			return engine.Seat(i), true
@@ -86,17 +87,17 @@ func lsSeatOf(l engine.Lobby, player engine.PlayerID) (engine.Seat, bool) {
 	return 0, false
 }
 
-func lsView(t lsT, l engine.Lobby, viewer engine.Viewer) engine.LobbyView {
+func lsView(t lsT, l engine.Pregame, viewer engine.Viewer) engine.PregameView {
 	t.Helper()
-	v, ok := engine.ViewFor(l, viewer).(engine.LobbyView)
+	v, ok := engine.ViewFor(l, viewer).(engine.PregameView)
 	if !ok {
-		t.Fatalf("view of a lobby is %T, want a LobbyView", engine.ViewFor(l, viewer))
+		t.Fatalf("view of an unstarted game is %T, want a PregameView", engine.ViewFor(l, viewer))
 	}
 	return v
 }
 
-// A lobby's creator is its host and sits in seat 0, not ready.
-func TestLobbySpecCreatorIsHostInSeatZero(t *testing.T) {
+// An unstarted game's creator is its host and sits in seat 0, not ready.
+func TestPregameSpecCreatorIsHostInSeatZero(t *testing.T) {
 	t.Parallel()
 	l := lsNew(t, 7)
 	if l.Host != 7 {
@@ -116,7 +117,7 @@ func TestLobbySpecCreatorIsHostInSeatZero(t *testing.T) {
 	if seat, ok := engine.SeatOf(l, 7); !ok || seat != 0 {
 		t.Errorf("SeatOf(creator) = %d, %v", seat, ok)
 	}
-	if l.Empty() || l.Phase() != engine.PhaseLobby {
+	if l.Empty() || l.Phase() != engine.PhasePregame {
 		t.Errorf("Empty = %v, Phase = %v", l.Empty(), l.Phase())
 	}
 	if _, ok := engine.SeatOf(l, 8); ok {
@@ -126,7 +127,7 @@ func TestLobbySpecCreatorIsHostInSeatZero(t *testing.T) {
 
 // A joining player takes the lowest free seat, including a seat freed
 // by someone who left.
-func TestLobbySpecJoinTakesLowestFreeSeat(t *testing.T) {
+func TestPregameSpecJoinTakesLowestFreeSeat(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2, 3)
 	for p, want := range map[engine.PlayerID]engine.Seat{2: 1, 3: 2} {
@@ -145,7 +146,7 @@ func TestLobbySpecJoinTakesLowestFreeSeat(t *testing.T) {
 }
 
 // Join is refused for a seated player and for a full table.
-func TestLobbySpecJoinRefusals(t *testing.T) {
+func TestPregameSpecJoinRefusals(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2)
 	if err := lsRefused(t, l, 2, engine.Join{}); !errors.As(err, new(engine.AlreadySeatedError)) {
@@ -164,7 +165,7 @@ func TestLobbySpecJoinRefusals(t *testing.T) {
 }
 
 // The host's AI goes in the lowest free seat and the event says so.
-func TestLobbySpecAddAIUsesLowestFreeSeat(t *testing.T) {
+func TestPregameSpecAddAIUsesLowestFreeSeat(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2)
 	l, events := lsDo(t, l, 1, engine.AddAI{AI: lsAI("p", "d")})
@@ -185,7 +186,7 @@ func TestLobbySpecAddAIUsesLowestFreeSeat(t *testing.T) {
 
 // Taking an AI's seat is allowed only when no seat is free, and takes the
 // lowest-seated AI's seat.
-func TestLobbySpecTakeAISeat(t *testing.T) {
+func TestPregameSpecTakeAISeat(t *testing.T) {
 	t.Parallel()
 	l := lsNew(t, 1)
 	l, _ = lsDo(t, l, 1, engine.AddAI{AI: lsAI("a", "x")}) // seat 1
@@ -211,7 +212,7 @@ func TestLobbySpecTakeAISeat(t *testing.T) {
 }
 
 // With two AIs the lower seat goes first.
-func TestLobbySpecTakeAISeatTakesLowestAI(t *testing.T) {
+func TestPregameSpecTakeAISeatTakesLowestAI(t *testing.T) {
 	t.Parallel()
 	l := lsNew(t, 1)
 	for range 3 {
@@ -230,7 +231,7 @@ func TestLobbySpecTakeAISeatTakesLowestAI(t *testing.T) {
 }
 
 // Leaving frees the seat; a player with no seat cannot leave.
-func TestLobbySpecLeave(t *testing.T) {
+func TestPregameSpecLeave(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2, 3)
 	l, events := lsDo(t, l, 2, engine.Leave{})
@@ -253,7 +254,7 @@ func TestLobbySpecLeave(t *testing.T) {
 
 // Only the host may add, remove or change an AI, remove a player or start the
 // game.
-func TestLobbySpecOnlyHostMayManageTable(t *testing.T) {
+func TestPregameSpecOnlyHostMayManageTable(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2)
 	l, _ = lsDo(t, l, 1, engine.AddAI{AI: lsAI("a", "b")}) // seat 2
@@ -274,7 +275,7 @@ func TestLobbySpecOnlyHostMayManageTable(t *testing.T) {
 
 // The host cannot remove themself; they leave instead. Removing
 // someone with no seat is refused.
-func TestLobbySpecHostCannotRemoveSelf(t *testing.T) {
+func TestPregameSpecHostCannotRemoveSelf(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2)
 	if err := lsRefused(t, l, 1, engine.RemovePlayer{Player: 1}); !errors.As(err, new(engine.CannotRemoveSelfError)) {
@@ -291,7 +292,7 @@ func TestLobbySpecHostCannotRemoveSelf(t *testing.T) {
 
 // RemoveAI and ChangeAI refuse a seat that holds no AI, including a seat
 // number outside the table.
-func TestLobbySpecAIActionsNeedAnAI(t *testing.T) {
+func TestPregameSpecAIActionsNeedAnAI(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2)
 	for _, seat := range []engine.Seat{0, 1, 3, 4, 200} {
@@ -306,7 +307,7 @@ func TestLobbySpecAIActionsNeedAnAI(t *testing.T) {
 
 // The engine does not interpret an AI's labels: any text is kept as given and
 // a change to either label is a change.
-func TestLobbySpecAILabelsAreOpaque(t *testing.T) {
+func TestPregameSpecAILabelsAreOpaque(t *testing.T) {
 	t.Parallel()
 	odd := lsAI("no such personality \u2603", "")
 	l, _ := lsDo(t, lsNew(t, 1), 1, engine.AddAI{AI: odd})
@@ -327,7 +328,7 @@ func TestLobbySpecAILabelsAreOpaque(t *testing.T) {
 
 // Setting your own ready flag changes only that flag, and setting it to its
 // current value changes nothing: it is not a table change.
-func TestLobbySpecSetReadyKeepsOtherFlags(t *testing.T) {
+func TestPregameSpecSetReadyKeepsOtherFlags(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2, 3)
 	for _, p := range []engine.PlayerID{1, 2, 3} {
@@ -345,15 +346,15 @@ func TestLobbySpecSetReadyKeepsOtherFlags(t *testing.T) {
 	}
 	again, _ := lsDo(t, l, 2, engine.SetReady{Ready: false})
 	if !reflect.DeepEqual(again, l) {
-		t.Errorf("setting the same flag changed the lobby: %v", again)
+		t.Errorf("setting the same flag changed the game: %v", again)
 	}
 }
 
 // Every change to the table clears the other flags; the player who made the
 // change keeps their own.
-func TestLobbySpecTableChangeClearsOtherReadyFlags(t *testing.T) {
+func TestPregameSpecTableChangeClearsOtherReadyFlags(t *testing.T) {
 	t.Parallel()
-	allReady := func(l engine.Lobby) engine.Lobby {
+	allReady := func(l engine.Pregame) engine.Pregame {
 		for _, o := range l.Seats {
 			if h, ok := o.(engine.Human); ok {
 				l, _ = lsDo(t, l, h.Player, engine.SetReady{Ready: true})
@@ -362,18 +363,18 @@ func TestLobbySpecTableChangeClearsOtherReadyFlags(t *testing.T) {
 		return l
 	}
 	// Three humans in seats 0 to 2, seat 3 free.
-	withFree := func() engine.Lobby { return allReady(lsJoin(t, lsNew(t, 1), 2, 3)) }
+	withFree := func() engine.Pregame { return allReady(lsJoin(t, lsNew(t, 1), 2, 3)) }
 	// The same with an AI in seat 3.
-	withAI := func() engine.Lobby {
+	withAI := func() engine.Pregame {
 		l, _ := lsDo(t, lsJoin(t, lsNew(t, 1), 2, 3), 1, engine.AddAI{AI: lsAI("a", "b")})
 		return allReady(l)
 	}
 	tests := []struct {
-		name   string
-		lobby  engine.Lobby
-		player engine.PlayerID
-		action engine.TableAction
-		want   [engine.Seats]bool
+		name    string
+		pregame engine.Pregame
+		player  engine.PlayerID
+		action  engine.TableAction
+		want    [engine.Seats]bool
 	}{
 		{"join", withFree(), 4, engine.Join{}, [engine.Seats]bool{}},
 		{"leave", withFree(), 3, engine.Leave{}, [engine.Seats]bool{}},
@@ -386,7 +387,7 @@ func TestLobbySpecTableChangeClearsOtherReadyFlags(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			after, _ := lsDo(t, tt.lobby, tt.player, tt.action)
+			after, _ := lsDo(t, tt.pregame, tt.player, tt.action)
 			if after.Ready != tt.want {
 				t.Errorf("Ready = %v, want %v", after.Ready, tt.want)
 			}
@@ -396,20 +397,20 @@ func TestLobbySpecTableChangeClearsOtherReadyFlags(t *testing.T) {
 
 // Changing an AI to the labels it already has leaves the table exactly as it
 // was.
-func TestLobbySpecChangeAIToSameLabelsIsNoChange(t *testing.T) {
+func TestPregameSpecChangeAIToSameLabelsIsNoChange(t *testing.T) {
 	t.Parallel()
 	l, _ := lsDo(t, lsNew(t, 1), 1, engine.AddAI{AI: lsAI("a", "b")})
 	l = lsJoin(t, l, 2)
 	l, _ = lsDo(t, l, 2, engine.SetReady{Ready: true})
 	after, _ := lsDo(t, l, 1, engine.ChangeAI{Seat: 1, AI: lsAI("a", "b")})
 	if !reflect.DeepEqual(after, l) {
-		t.Errorf("lobby changed: %v, was %v", after, l)
+		t.Errorf("game changed: %v, was %v", after, l)
 	}
 }
 
 // A host adding an AI to the fourth seat does not start the
 // game, and the others must be ready again for the new line-up.
-func TestLobbySpecAddingFourthSeatDoesNotStart(t *testing.T) {
+func TestPregameSpecAddingFourthSeatDoesNotStart(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2)
 	l, _ = lsDo(t, l, 1, engine.AddAI{}) // seat 2
@@ -419,10 +420,10 @@ func TestLobbySpecAddingFourthSeatDoesNotStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if next.Phase() != engine.PhaseLobby {
-		t.Fatalf("phase after adding the fourth seat = %v, want the lobby", next.Phase())
+	if next.Phase() != engine.PhasePregame {
+		t.Fatalf("phase after adding the fourth seat = %v, want the pregame", next.Phase())
 	}
-	l = next.(engine.Lobby)
+	l = next.(engine.Pregame)
 	if l.Ready != [engine.Seats]bool{true} {
 		t.Errorf("Ready = %v, want only the host", l.Ready)
 	}
@@ -430,7 +431,7 @@ func TestLobbySpecAddingFourthSeatDoesNotStart(t *testing.T) {
 
 // A game cannot begin with a line-up a ready player has not
 // seen. The block names that player.
-func TestLobbySpecCannotStartOnLineUpNotSeen(t *testing.T) {
+func TestPregameSpecCannotStartOnLineUpNotSeen(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2)
 	l, _ = lsDo(t, l, 1, engine.AddAI{})
@@ -454,7 +455,7 @@ func TestLobbySpecCannotStartOnLineUpNotSeen(t *testing.T) {
 
 // Start needs four occupied seats, and the host marks ready like any human:
 // pressing Start does not stand in for it.
-func TestLobbySpecStartNeedsFullTableAndHostReady(t *testing.T) {
+func TestPregameSpecStartNeedsFullTableAndHostReady(t *testing.T) {
 	t.Parallel()
 	l := lsNew(t, 1)
 	err := lsRefused(t, l, 1, engine.StartGame{})
@@ -476,9 +477,9 @@ func TestLobbySpecStartNeedsFullTableAndHostReady(t *testing.T) {
 	}
 }
 
-// AI players count as ready, and the lobby's seating and host go into the
-// game.
-func TestLobbySpecStartWithAIsOnlyHostReady(t *testing.T) {
+// AI players count as ready, and the seating and host chosen in the pregame go
+// into the game.
+func TestPregameSpecStartWithAIsOnlyHostReady(t *testing.T) {
 	t.Parallel()
 	l := lsNew(t, 1)
 	l, _ = lsDo(t, l, 1, engine.AddAI{AI: lsAI("a", "b")})
@@ -502,7 +503,7 @@ func TestLobbySpecStartWithAIsOnlyHostReady(t *testing.T) {
 }
 
 // Table actions are refused once the game has started.
-func TestLobbySpecTableActionsRefusedAfterStart(t *testing.T) {
+func TestPregameSpecTableActionsRefusedAfterStart(t *testing.T) {
 	t.Parallel()
 	l := lsNew(t, 1)
 	for range 3 {
@@ -522,7 +523,7 @@ func TestLobbySpecTableActionsRefusedAfterStart(t *testing.T) {
 	for _, p := range []engine.PlayerID{1, 2} {
 		for _, a := range actions {
 			err := lsRefused(t, started, p, a)
-			if e, ok := errors.AsType[engine.NotInLobbyError](err); !ok || e.Phase != engine.PhaseBidding {
+			if e, ok := errors.AsType[engine.NotInPregameError](err); !ok || e.Phase != engine.PhaseBidding {
 				t.Errorf("player %d, %#v gave %v", p, a, err)
 			}
 		}
@@ -531,7 +532,7 @@ func TestLobbySpecTableActionsRefusedAfterStart(t *testing.T) {
 
 // When the host leaves, the role passes to the human seated longest,
 // which is not the human in the lowest seat nor the last to leave.
-func TestLobbySpecHostPassesToHumanSeatedLongest(t *testing.T) {
+func TestPregameSpecHostPassesToHumanSeatedLongest(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2, 3) // seats 0, 1, 2
 	l, _ = lsDo(t, l, 2, engine.Leave{})
@@ -551,7 +552,7 @@ func TestLobbySpecHostPassesToHumanSeatedLongest(t *testing.T) {
 
 // Earlier joiners who have left do not count: the longest-seated of those
 // still present becomes host.
-func TestLobbySpecHostTransferAfterEarlierJoinersLeft(t *testing.T) {
+func TestPregameSpecHostTransferAfterEarlierJoinersLeft(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2, 3, 4) // seats 0 to 3
 	l, _ = lsDo(t, l, 2, engine.Leave{})
@@ -568,7 +569,7 @@ func TestLobbySpecHostTransferAfterEarlierJoinersLeft(t *testing.T) {
 
 // A host who leaves passes the role over AIs; a former host who returns does
 // not get it back; AIs are never host.
-func TestLobbySpecFormerHostDoesNotGetRoleBack(t *testing.T) {
+func TestPregameSpecFormerHostDoesNotGetRoleBack(t *testing.T) {
 	t.Parallel()
 	l, _ := lsDo(t, lsNew(t, 1), 1, engine.AddAI{})
 	l = lsJoin(t, l, 2)
@@ -586,7 +587,7 @@ func TestLobbySpecFormerHostDoesNotGetRoleBack(t *testing.T) {
 }
 
 // Removing another player or leaving as a non-host leaves the host as it was.
-func TestLobbySpecHostStaysWhenOthersGo(t *testing.T) {
+func TestPregameSpecHostStaysWhenOthersGo(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2, 3)
 	l, events := lsDo(t, l, 1, engine.RemovePlayer{Player: 2})
@@ -601,7 +602,7 @@ func TestLobbySpecHostStaysWhenOthersGo(t *testing.T) {
 }
 
 // A removed player may join again if a seat is available.
-func TestLobbySpecRemovedPlayerMayJoinAgain(t *testing.T) {
+func TestPregameSpecRemovedPlayerMayJoinAgain(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2)
 	l, events := lsDo(t, l, 1, engine.RemovePlayer{Player: 2})
@@ -617,9 +618,9 @@ func TestLobbySpecRemovedPlayerMayJoinAgain(t *testing.T) {
 	}
 }
 
-// A lobby whose last human has left is empty and has no host, even if
+// An unstarted game whose last human has left is empty and has no host, even if
 // AIs remain.
-func TestLobbySpecEmptyLobbyHasNoHost(t *testing.T) {
+func TestPregameSpecEmptyPregameHasNoHost(t *testing.T) {
 	t.Parallel()
 	l, _ := lsDo(t, lsNew(t, 1), 1, engine.AddAI{})
 	l = lsJoin(t, l, 2)
@@ -639,9 +640,9 @@ func TestLobbySpecEmptyLobbyHasNoHost(t *testing.T) {
 	}
 }
 
-// The lobby view is public: every viewer sees the same table, ready flags,
+// The pregame view is public: every viewer sees the same table, ready flags,
 // host and start block; only ViewerIsHost and Join differ.
-func TestLobbySpecViewIsPublic(t *testing.T) {
+func TestPregameSpecViewIsPublic(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2)
 	l, _ = lsDo(t, l, 1, engine.AddAI{AI: lsAI("a", "b")})
@@ -673,7 +674,7 @@ func TestLobbySpecViewIsPublic(t *testing.T) {
 
 // The view says how a viewer with no seat may join: a free seat, an AI's seat
 // or full; a seated viewer is offered nothing.
-func TestLobbySpecViewJoinOptions(t *testing.T) {
+func TestPregameSpecViewJoinOptions(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2)
 	if got := lsView(t, l, engine.Spectator()).Join; got != engine.JoinFreeSeat {
@@ -705,15 +706,15 @@ func lsGameView(v engine.View) (engine.GameView, bool) {
 		return v.GameView, true
 	case engine.FinishedView:
 		return v.GameView, true
-	case engine.LobbyView, engine.AbandonedView:
+	case engine.PregameView, engine.AbandonedView:
 		return engine.GameView{}, false
 	}
 	return engine.GameView{}, false
 }
 
-// The seating and host chosen in the lobby are public in every view of every
+// The seating and host chosen in the pregame are public in every view of every
 // later state, for every viewer.
-func TestLobbySpecSeatingAndHostPublicInEveryView(t *testing.T) {
+func TestPregameSpecSeatingAndHostPublicInEveryView(t *testing.T) {
 	t.Parallel()
 	l := lsJoin(t, lsNew(t, 1), 2)
 	l, _ = lsDo(t, l, 1, engine.AddAI{AI: lsAI("a", "b")})
@@ -764,7 +765,7 @@ func (m lsModel) clone() lsModel {
 	return c
 }
 
-func lsStrip(l engine.Lobby) engine.Lobby {
+func lsStrip(l engine.Pregame) engine.Pregame {
 	for i, o := range l.Seats {
 		if h, ok := o.(engine.Human); ok {
 			h.Joined = 0
@@ -774,7 +775,7 @@ func lsStrip(l engine.Lobby) engine.Lobby {
 	return l
 }
 
-func lsLowest(l engine.Lobby, match func(engine.Occupant) bool) (engine.Seat, bool) {
+func lsLowest(l engine.Pregame, match func(engine.Occupant) bool) (engine.Seat, bool) {
 	for i, o := range l.Seats {
 		if match(o) {
 			return engine.Seat(i), true
@@ -790,11 +791,11 @@ func lsIsAI(o engine.Occupant) bool {
 	return ok
 }
 
-func lsHoldsAI(l engine.Lobby, seat engine.Seat) bool {
+func lsHoldsAI(l engine.Pregame, seat engine.Seat) bool {
 	return int(seat) < engine.Seats && lsIsAI(l.Seats[seat])
 }
 
-func lsBlock(l engine.Lobby, m lsModel) engine.StartBlock {
+func lsBlock(l engine.Pregame, m lsModel) engine.StartBlock {
 	var b engine.StartBlock
 	for i, o := range l.Seats {
 		switch o := o.(type) {
@@ -809,7 +810,7 @@ func lsBlock(l engine.Lobby, m lsModel) engine.StartBlock {
 }
 
 // lsAccepts says from the rules whether the action is allowed.
-func lsAccepts(l engine.Lobby, m lsModel, player engine.PlayerID, action engine.TableAction) bool {
+func lsAccepts(l engine.Pregame, m lsModel, player engine.PlayerID, action engine.TableAction) bool {
 	_, seated := lsSeatOf(l, player)
 	_, hasFree := lsLowest(l, lsIsFree)
 	_, hasAI := lsLowest(l, lsIsAI)
@@ -835,14 +836,15 @@ func lsAccepts(l engine.Lobby, m lsModel, player engine.PlayerID, action engine.
 	case engine.StartGame:
 		return host && !lsBlock(l, m).Blocked()
 	case engine.TakeSeatBack:
-		// Leaving a lobby frees the seat, so there is never one to take back.
+		// Leaving an unstarted game frees the seat, so there is never one to
+		// take back.
 	}
 	return false
 }
 
-// lsExpect builds the lobby the rules require after an accepted action,
+// lsExpect builds the game the rules require after an accepted action,
 // with join numbers zeroed, and the ready model that goes with it.
-func lsExpect(before engine.Lobby, m lsModel, player engine.PlayerID, action engine.TableAction) (engine.Lobby, lsModel) {
+func lsExpect(before engine.Pregame, m lsModel, player engine.PlayerID, action engine.TableAction) (engine.Pregame, lsModel) {
 	after := lsStrip(before)
 	nm := m.clone()
 	joined := map[engine.PlayerID]int{}
@@ -920,8 +922,8 @@ func lsExpect(before engine.Lobby, m lsModel, player engine.PlayerID, action eng
 	return after, nm
 }
 
-// lsCheckInvariants checks what must hold of every lobby.
-func lsCheckInvariants(t lsT, l engine.Lobby, m lsModel) {
+// lsCheckInvariants checks what must hold of every game in its pregame.
+func lsCheckInvariants(t lsT, l engine.Pregame, m lsModel) {
 	t.Helper()
 	seen := map[engine.PlayerID]engine.Seat{}
 	joined := map[int]bool{}
@@ -972,7 +974,7 @@ func lsCheckInvariants(t lsT, l engine.Lobby, m lsModel) {
 
 // lsCheckViews checks every viewer's view against the table and against what
 // ApplyTable then accepts.
-func lsCheckViews(t lsT, l engine.Lobby, m lsModel, players []engine.PlayerID) {
+func lsCheckViews(t lsT, l engine.Pregame, m lsModel, players []engine.PlayerID) {
 	t.Helper()
 	wantStart := lsBlock(l, m)
 	_, hasFree := lsLowest(l, lsIsFree)
@@ -1059,7 +1061,7 @@ func lsDrawAction(t *rapid.T) engine.TableAction {
 }
 
 // lsCheckStarted checks a state that StartGame produced from before.
-func lsCheckStarted(t lsT, before engine.Lobby, m lsModel, next engine.State, events []engine.Event) {
+func lsCheckStarted(t lsT, before engine.Pregame, m lsModel, next engine.State, events []engine.Event) {
 	t.Helper()
 	b, ok := next.(engine.Bidding)
 	if !ok {
@@ -1085,9 +1087,9 @@ func lsCheckStarted(t lsT, before engine.Lobby, m lsModel, next engine.State, ev
 }
 
 // Over random sequences of table actions by five players (some never seated)
-// the lobby keeps its invariants, refuses and accepts exactly as the rules
+// the game keeps its invariants, refuses and accepts exactly as the rules
 // say, and its views agree with what ApplyTable then does.
-func TestLobbySpecPropertyRandomTableActions(t *testing.T) {
+func TestPregameSpecPropertyRandomTableActions(t *testing.T) {
 	t.Parallel()
 	players := []engine.PlayerID{1, 2, 3, 4, 5}
 	rapid.Check(t, func(rt *rapid.T) {
@@ -1118,7 +1120,7 @@ func TestLobbySpecPropertyRandomTableActions(t *testing.T) {
 			}
 			if _, start := action.(engine.StartGame); start {
 				lsCheckStarted(rt, l, m, next, events)
-				// A started game refuses every table action of the lobby.
+				// A started game refuses every table action of the pregame.
 				// Leaving and returning belong to a started game, and have
 				// their own tests.
 				after := lsDrawAction(rt)
@@ -1128,14 +1130,14 @@ func TestLobbySpecPropertyRandomTableActions(t *testing.T) {
 					return
 				}
 				_, _, err := engine.ApplyTable(next, player, after)
-				if _, ok := errors.AsType[engine.NotInLobbyError](err); !ok {
+				if _, ok := errors.AsType[engine.NotInPregameError](err); !ok {
 					rt.Fatalf("table action in a started game gave %v", err)
 				}
 				return
 			}
-			after, ok := next.(engine.Lobby)
+			after, ok := next.(engine.Pregame)
 			if !ok {
-				rt.Fatalf("state is %T, want a Lobby", next)
+				rt.Fatalf("state is %T, want a Pregame", next)
 			}
 			want, nm := lsExpect(l, m, player, action)
 			if got := lsStrip(after); !reflect.DeepEqual(got, want) {
@@ -1159,7 +1161,7 @@ func TestLobbySpecPropertyRandomTableActions(t *testing.T) {
 			if err != nil {
 				break
 			}
-			l = next.(engine.Lobby)
+			l = next.(engine.Pregame)
 		}
 		m = lsModel{ready: map[engine.PlayerID]bool{}}
 		for _, o := range l.Seats {
@@ -1178,7 +1180,7 @@ func TestLobbySpecPropertyRandomTableActions(t *testing.T) {
 
 // lsCheckJoined checks join numbers: unchanged for those who stayed seated,
 // and higher than everyone else's for a player who has just sat down.
-func lsCheckJoined(t lsT, before, after engine.Lobby) {
+func lsCheckJoined(t lsT, before, after engine.Pregame) {
 	t.Helper()
 	old := map[engine.PlayerID]int{}
 	maxOld := 0

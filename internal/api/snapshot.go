@@ -14,9 +14,9 @@ func snapshot(id storage.GameID, viewed gameservice.Viewed) *nommiev1.GameSnapsh
 	names := viewed.Names
 	snap := &nommiev1.GameSnapshot{GameId: int64(id), Name: viewed.Name, Version: viewed.Version}
 	switch v := viewed.View.(type) {
-	case engine.LobbyView:
+	case engine.PregameView:
 		snap.Viewer = viewerToWire(v.Viewer)
-		lobby := &nommiev1.LobbyState{
+		pregame := &nommiev1.PregameState{
 			HostUserId:    int64(v.Host),
 			FreeSeats:     marked(v.Start.Free),
 			NotReadySeats: marked(v.Start.NotReady),
@@ -24,12 +24,12 @@ func snapshot(id storage.GameID, viewed gameservice.Viewed) *nommiev1.GameSnapsh
 			Join:          joinOptionToWire(v.Join),
 		}
 		for seat, occupant := range v.Seats {
-			lobby.Seats = append(lobby.Seats, &nommiev1.LobbySeat{
+			pregame.Seats = append(pregame.Seats, &nommiev1.PregameSeat{
 				Occupant: occupantToWire(occupant, names),
 				Ready:    v.Ready[seat],
 			})
 		}
-		snap.State = &nommiev1.GameSnapshot_Lobby{Lobby: lobby}
+		snap.State = &nommiev1.GameSnapshot_Pregame{Pregame: pregame}
 	case engine.BiddingView:
 		snap.Viewer = viewerToWire(v.Viewer)
 		bidding := &nommiev1.BiddingState{Game: progress(v.GameView, names), Round: round(v.RoundView)}

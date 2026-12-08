@@ -59,14 +59,14 @@ type table struct {
 	saves int64
 }
 
-// newTable creates a user and a lobby that the user hosts.
+// newTable creates a user and an unstarted game that the user hosts.
 func newTable(t tb, tx pgx.Tx, seed engine.Seed) (*table, engine.PlayerID) {
 	host := newUser(t, tx)
-	lobby, err := engine.NewLobby(seed, host)
+	pregame, err := engine.NewPregame(seed, host)
 	if err != nil {
-		t.Fatalf("new lobby: %v", err)
+		t.Fatalf("new game: %v", err)
 	}
-	created, err := storage.CreateGame(t.Context(), tx, "test game", lobby)
+	created, err := storage.CreateGame(t.Context(), tx, "test game", pregame)
 	if err != nil {
 		t.Fatalf("creating a game: %v", err)
 	}
@@ -182,7 +182,7 @@ func startedGameAfter(t tb, tx pgx.Tx, n int, moves int) (*table, []engine.Playe
 
 func hostOf(t tb, state engine.State) engine.PlayerID {
 	switch s := state.(type) {
-	case engine.Lobby:
+	case engine.Pregame:
 		return s.Host
 	case engine.Bidding:
 		return s.Host

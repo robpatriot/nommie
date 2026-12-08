@@ -64,7 +64,7 @@ const (
 	ErrorCode_ERROR_CODE_MUST_FOLLOW_SUIT ErrorCode = 13
 	// The change to the table is allowed only before the game starts.
 	// Parameter phase, a Phase name.
-	ErrorCode_ERROR_CODE_NOT_IN_LOBBY ErrorCode = 14
+	ErrorCode_ERROR_CODE_NOT_IN_PREGAME ErrorCode = 14
 	// The game is finished or abandoned. Parameter phase, a Phase name.
 	ErrorCode_ERROR_CODE_GAME_OVER ErrorCode = 15
 	// The caller has not left a seat in this game that an AI plays for them.
@@ -105,7 +105,7 @@ var (
 		11: "ERROR_CODE_BID_NOT_ALLOWED",
 		12: "ERROR_CODE_CARD_NOT_IN_HAND",
 		13: "ERROR_CODE_MUST_FOLLOW_SUIT",
-		14: "ERROR_CODE_NOT_IN_LOBBY",
+		14: "ERROR_CODE_NOT_IN_PREGAME",
 		15: "ERROR_CODE_GAME_OVER",
 		16: "ERROR_CODE_NO_SEAT_TO_TAKE_BACK",
 		17: "ERROR_CODE_NOT_HOST",
@@ -132,7 +132,7 @@ var (
 		"ERROR_CODE_BID_NOT_ALLOWED":      11,
 		"ERROR_CODE_CARD_NOT_IN_HAND":     12,
 		"ERROR_CODE_MUST_FOLLOW_SUIT":     13,
-		"ERROR_CODE_NOT_IN_LOBBY":         14,
+		"ERROR_CODE_NOT_IN_PREGAME":       14,
 		"ERROR_CODE_GAME_OVER":            15,
 		"ERROR_CODE_NO_SEAT_TO_TAKE_BACK": 16,
 		"ERROR_CODE_NOT_HOST":             17,
@@ -249,7 +249,7 @@ const file_nommie_v1_error_proto_rawDesc = "" +
 	"\btrace_id\x18\x03 \x01(\tR\atraceId\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\x80\x06\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\x82\x06\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aERROR_CODE_UNAUTHENTICATED\x10\x01\x12\x1b\n" +
@@ -265,8 +265,8 @@ const file_nommie_v1_error_proto_rawDesc = "" +
 	"\x12\x1e\n" +
 	"\x1aERROR_CODE_BID_NOT_ALLOWED\x10\v\x12\x1f\n" +
 	"\x1bERROR_CODE_CARD_NOT_IN_HAND\x10\f\x12\x1f\n" +
-	"\x1bERROR_CODE_MUST_FOLLOW_SUIT\x10\r\x12\x1b\n" +
-	"\x17ERROR_CODE_NOT_IN_LOBBY\x10\x0e\x12\x18\n" +
+	"\x1bERROR_CODE_MUST_FOLLOW_SUIT\x10\r\x12\x1d\n" +
+	"\x19ERROR_CODE_NOT_IN_PREGAME\x10\x0e\x12\x18\n" +
 	"\x14ERROR_CODE_GAME_OVER\x10\x0f\x12#\n" +
 	"\x1fERROR_CODE_NO_SEAT_TO_TAKE_BACK\x10\x10\x12\x17\n" +
 	"\x13ERROR_CODE_NOT_HOST\x10\x11\x12\x1d\n" +

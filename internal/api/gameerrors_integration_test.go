@@ -175,7 +175,7 @@ func TestARepeatedActionIsRefusedAndAnEmptyOneKeepsTheVersion(t *testing.T) {
 	_, err := gcall(hana, c.AddAI, add)
 	refused(t, err, wantConflict(2, 3))
 	hana.unchanged(id, after)
-	if seats := lobbyOf(t, after).GetSeats(); !isFree(seats[3].GetOccupant()) {
+	if seats := pregameOf(t, after).GetSeats(); !isFree(seats[3].GetOccupant()) {
 		t.Errorf("a repeat of AddAI filled a second seat: %v", seats)
 	}
 
@@ -199,9 +199,9 @@ func TestARepeatedActionIsRefusedAndAnEmptyOneKeepsTheVersion(t *testing.T) {
 	refused(t, err, wantConflict(3, 4))
 }
 
-// Each refusal the lobby and the table can cause, with its code, Connect code
+// Each refusal the pregame and the table can cause, with its code, Connect code
 // and parameters.
-func TestRefusalsOfTheLobby(t *testing.T) {
+func TestRefusalsOfThePregame(t *testing.T) {
 	t.Parallel()
 	g := newGameEnv(t)
 	c := g.client
@@ -246,31 +246,31 @@ func TestRefusalsOfTheLobby(t *testing.T) {
 	gok(hana, c.RemoveAI, &nommiev1.RemoveAIRequest{GameId: id, Version: v, Seat: nommiev1.Seat_SEAT_3})
 	gok(hana, c.SetReady, &nommiev1.SetReadyRequest{GameId: id, Version: hana.current(id), Ready: true})
 	refused(t, actions["StartGame"].call(hana, id, hana.current(id)), wantRule(nommiev1.ErrorCode_ERROR_CODE_CANNOT_START))
-	// A move of the card game does not belong to a lobby.
+	// A move of the card game does not belong to an unstarted game.
 	refused(t, actions["Bid"].call(hana, id, hana.current(id)),
 		wantRule(nommiev1.ErrorCode_ERROR_CODE_PHASE_MISMATCH,
-			"expected", nommiev1.Phase_PHASE_BIDDING.String(), "actual", nommiev1.Phase_PHASE_LOBBY.String()))
+			"expected", nommiev1.Phase_PHASE_BIDDING.String(), "actual", nommiev1.Phase_PHASE_PREGAME.String()))
 	refused(t, actions["PlayCard"].call(hana, id, hana.current(id)),
 		wantRule(nommiev1.ErrorCode_ERROR_CODE_PHASE_MISMATCH,
-			"expected", nommiev1.Phase_PHASE_PLAYING.String(), "actual", nommiev1.Phase_PHASE_LOBBY.String()))
+			"expected", nommiev1.Phase_PHASE_PLAYING.String(), "actual", nommiev1.Phase_PHASE_PREGAME.String()))
 	refused(t, actions["ChooseTrump"].call(hana, id, hana.current(id)),
 		wantRule(nommiev1.ErrorCode_ERROR_CODE_PHASE_MISMATCH,
-			"expected", nommiev1.Phase_PHASE_TRUMP_SELECTION.String(), "actual", nommiev1.Phase_PHASE_LOBBY.String()))
+			"expected", nommiev1.Phase_PHASE_TRUMP_SELECTION.String(), "actual", nommiev1.Phase_PHASE_PREGAME.String()))
 }
 
-// No seat can be taken in a lobby of four people.
-func TestAFullLobbyCannotBeJoined(t *testing.T) {
+// No seat can be taken in an unstarted game of four people.
+func TestAFullPregameCannotBeJoined(t *testing.T) {
 	t.Parallel()
 	g := newGameEnv(t)
-	id, people := g.fullLobby("Ann", "Ben", "Cat", "Don")
+	id, people := g.fullPregame("Ann", "Ben", "Cat", "Don")
 	eve := g.person("Eve")
 	actions := map[string]gameAction{}
 	for _, a := range g.gameActions(eve.id) {
 		actions[a.name] = a
 	}
 	v := people[0].current(id)
-	if got := lobbyOf(t, eve.game(id)).GetJoin(); got != nommiev1.JoinOption_JOIN_OPTION_FULL {
-		t.Errorf("join is %v for a lobby of four humans, want FULL", got)
+	if got := pregameOf(t, eve.game(id)).GetJoin(); got != nommiev1.JoinOption_JOIN_OPTION_FULL {
+		t.Errorf("join is %v for an unstarted game of four humans, want FULL", got)
 	}
 	refused(t, actions["JoinGame"].call(eve, id, v), wantRule(nommiev1.ErrorCode_ERROR_CODE_GAME_FULL))
 	refused(t, actions["TakeAISeat"].call(eve, id, v), wantRule(nommiev1.ErrorCode_ERROR_CODE_GAME_FULL))
@@ -389,20 +389,20 @@ func TestSetReadyFalse(t *testing.T) {
 	t.Parallel()
 	g := newGameEnv(t)
 	c := g.client
-	id, people := g.fullLobby("Ann", "Ben")
+	id, people := g.fullPregame("Ann", "Ben")
 	ben := people[1]
 	set := func(on bool) int64 {
 		return gok(ben, c.SetReady, &nommiev1.SetReadyRequest{GameId: id, Version: ben.current(id), Ready: on}).GetVersion()
 	}
 	v := set(true)
-	if l := lobbyOf(t, ben.game(id)); !l.GetSeats()[1].GetReady() {
+	if l := pregameOf(t, ben.game(id)); !l.GetSeats()[1].GetReady() {
 		t.Fatal("Ben is not ready after marking ready")
 	}
 	if got := set(false); got != v+1 {
 		t.Errorf("SetReady false answered version %d, want %d", got, v+1)
 	}
 	snap := ben.game(id)
-	l := lobbyOf(t, snap)
+	l := pregameOf(t, snap)
 	if snap.GetVersion() != v+1 || l.GetSeats()[1].GetReady() {
 		t.Errorf("after SetReady false: version %d, ready %v", snap.GetVersion(), l.GetSeats()[1].GetReady())
 	}
@@ -696,8 +696,8 @@ func TestEveryActionIsRefusedToThoseWithNoSeat(t *testing.T) {
 		name  string
 		setup func() (int64, *gamer)
 	}{
-		{"a lobby of four people", func() (int64, *gamer) {
-			id, people := g.fullLobby("Ann", "Ben", "Cat", "Don")
+		{"an unstarted game of four people", func() (int64, *gamer) {
+			id, people := g.fullPregame("Ann", "Ben", "Cat", "Don")
 			return id, people[0]
 		}},
 		{"a game being bid", func() (int64, *gamer) {

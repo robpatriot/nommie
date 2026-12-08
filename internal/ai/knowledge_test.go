@@ -37,7 +37,7 @@ func aiSeats() [engine.Seats]engine.Occupant {
 // every state from the start to the end.
 func gameStates(tb testing.TB, seed engine.Seed, player Player) []engine.State {
 	tb.Helper()
-	start, _, err := engine.StartWithoutLobby(seed, aiSeats())
+	start, _, err := engine.StartWithoutPregame(seed, aiSeats())
 	if err != nil {
 		tb.Fatal(err)
 	}

@@ -216,7 +216,7 @@ export const HeartbeatSchema: GenMessage<Heartbeat> = /*@__PURE__*/
 
 /**
  * GameDeleted says the game is gone: its host deleted it, or the last
- * person left its lobby. It is the stream's last message.
+ * person left it before it started. It is the stream's last message.
  *
  * @generated from message nommie.v1.GameDeleted
  */
@@ -342,7 +342,8 @@ export type LeaveGameResponse = Message<"nommie.v1.LeaveGameResponse"> & {
   version: bigint;
 
   /**
-   * Whether the caller was the last human of a lobby, which deleted it.
+   * Whether the caller was the last human of an unstarted game, which deleted
+   * it.
    *
    * @generated from field: bool deleted = 2;
    */
@@ -814,7 +815,7 @@ export const PlayCardResponseSchema: GenMessage<PlayCardResponse> = /*@__PURE__*
  */
 export const GameService: GenService<{
   /**
-   * CreateGame makes a new game in its lobby, with the caller seated as its
+   * CreateGame makes a new game in its pregame, with the caller seated as its
    * host.
    *
    * @generated from rpc nommie.v1.GameService.CreateGame
@@ -860,7 +861,7 @@ export const GameService: GenService<{
     output: typeof WatchGameResponseSchema;
   },
   /**
-   * JoinGame takes the lowest free seat of a lobby.
+   * JoinGame takes the lowest free seat of an unstarted game.
    *
    * @generated from rpc nommie.v1.GameService.JoinGame
    */
@@ -870,8 +871,8 @@ export const GameService: GenService<{
     output: typeof JoinGameResponseSchema;
   },
   /**
-   * TakeAISeat takes the seat of the lowest-seated AI player of a lobby,
-   * removing it. It is allowed only when no seat is free.
+   * TakeAISeat takes the seat of the lowest-seated AI player of an unstarted
+   * game, removing it. It is allowed only when no seat is free.
    *
    * @generated from rpc nommie.v1.GameService.TakeAISeat
    */
@@ -881,8 +882,8 @@ export const GameService: GenService<{
     output: typeof TakeAISeatResponseSchema;
   },
   /**
-   * LeaveGame gives up the caller's seat. In a lobby the seat becomes free,
-   * and the lobby is deleted when its last human leaves. In a started game
+   * LeaveGame gives up the caller's seat. In an unstarted game the seat becomes
+   * free, and the game is deleted when its last human leaves. In a started game
    * an AI plays the seat until the caller takes it back, and the game is
    * abandoned when its last human leaves.
    *

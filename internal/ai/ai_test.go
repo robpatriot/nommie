@@ -35,9 +35,9 @@ type reporter interface {
 
 func start(tb reporter, seed engine.Seed, seats [engine.Seats]engine.Occupant) engine.State {
 	tb.Helper()
-	s, _, err := engine.StartWithoutLobby(seed, seats)
+	s, _, err := engine.StartWithoutPregame(seed, seats)
 	if err != nil {
-		tb.Fatalf("StartWithoutLobby: %v", err)
+		tb.Fatalf("StartWithoutPregame: %v", err)
 	}
 	return s
 }
@@ -275,13 +275,13 @@ func TestHumanToActIsNotAITurn(t *testing.T) {
 	})
 }
 
-func TestLobbyIsNotAITurn(t *testing.T) {
+func TestPregameIsNotAITurn(t *testing.T) {
 	t.Parallel()
-	lobby, err := engine.NewLobby(engine.Seed{1}, 1)
+	pregame, err := engine.NewPregame(engine.Seed{1}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ai.TakeTurn(lobby); !errors.Is(err, ai.ErrNotAITurn) {
+	if _, err := ai.TakeTurn(pregame); !errors.Is(err, ai.ErrNotAITurn) {
 		t.Fatalf("err = %v, want ErrNotAITurn", err)
 	}
 }

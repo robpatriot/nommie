@@ -57,7 +57,7 @@ func checkOptions(t *testing.T, p RulePlayer, state engine.State) {
 		if got := offered(t, p.plays(view)); !sameSet(got, view.Playable) {
 			t.Fatalf("round %d: cards offered %v, playable %v", view.Number, got, view.Playable)
 		}
-	case engine.LobbyView, engine.FinishedView, engine.AbandonedView:
+	case engine.PregameView, engine.FinishedView, engine.AbandonedView:
 		t.Fatalf("view %T for a seat to act", view)
 	}
 }
