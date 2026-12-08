@@ -1,0 +1,123 @@
+// Package simulator plays whole games between AI players in memory and
+// records how they ended. It is the measuring tool for work on the players.
+//
+// It implements no rule and makes no choice for a player: games start and
+// moves are applied through the engine, and every move is made by the AI
+// package's turn function, as the server's are.
+//
+// A game is a pure function of the run's header and the game's number, so a
+// run can be repeated and any game of it replayed.
+package simulator
+
+import (
+	"encoding/json"
+	"fmt"
+	"reflect"
+	"strings"
+
+	"github.com/robpatriot/nommie/internal/ai"
+)
+
+// Kinds of player.
+const (
+	KindRandom = "random"
+	KindRule   = "rule"
+)
+
+// Player is one of the four players named for a run.
+type Player struct {
+	// Name is the player as it was named on the command line.
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+	// Settings is every setting of a rule player, the defaults included, so
+	// that a record still says what was played after the defaults change. It
+	// is nil for a kind that has none.
+	Settings *ai.Settings `json:"settings,omitempty"`
+}
+
+// ParsePlayer reads a player as it is named on the command line: a kind,
+// and for a rule player any settings that differ from the defaults, as in
+// "rule:ReadBids=false,RuffVoid=0.5". Each setting is named by its field in
+// ai.Settings; what a field means is the AI package's business.
+func ParsePlayer(spec string) (Player, error) {
+	kind, overrides, hasOverrides := strings.Cut(spec, ":")
+	switch kind {
+	case KindRandom:
+		if hasOverrides {
+			return Player{}, fmt.Errorf("player %q: the random player has no settings", spec)
+		}
+		return Player{Name: spec, Kind: KindRandom}, nil
+	case KindRule:
+		settings := ai.DefaultSettings()
+		if hasOverrides {
+			if err := override(&settings, overrides); err != nil {
+				return Player{}, fmt.Errorf("player %q: %w", spec, err)
+			}
+		}
+		return Player{Name: spec, Kind: KindRule, Settings: &settings}, nil
+	}
+	return Player{}, fmt.Errorf("player %q: unknown kind %q; the kinds are %s and %s", spec, kind, KindRandom, KindRule)
+}
+
+// override sets the fields named in a list such as "ReadBids=false,RuffVoid=0.5".
+// The list is turned into a JSON object and decoded over the settings, so a
+// field keeps its own type and a value of the wrong type is an error. A name
+// must be a field's exactly: the decoder alone would also take one that
+// differs in case, and two spellings of one field would then both be set.
+func override(settings *ai.Settings, list string) error {
+	known := make(map[string]bool)
+	for field := range reflect.TypeFor[ai.Settings]().Fields() {
+		known[field.Name] = true
+	}
+	fields := make(map[string]json.RawMessage)
+	for pair := range strings.SplitSeq(list, ",") {
+		name, value, ok := strings.Cut(pair, "=")
+		if !ok || name == "" || value == "" {
+			return fmt.Errorf("setting %q is not name=value", pair)
+		}
+		if !known[name] {
+			return fmt.Errorf("no setting is named %q", name)
+		}
+		if _, twice := fields[name]; twice {
+			return fmt.Errorf("setting %s is given twice", name)
+		}
+		// A null would decode as no change and pass for a setting made.
+		if !json.Valid([]byte(value)) || value == "null" {
+			return fmt.Errorf("setting %s: %q is not a value", name, value)
+		}
+		fields[name] = json.RawMessage(value)
+	}
+	object, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(object, settings); err != nil {
+		return fmt.Errorf("settings: %w", err)
+	}
+	return nil
+}
+
+// same reports whether two players are one configuration, however each was
+// named. Two such players are copies: seating them the other way round is
+// the same arrangement.
+func (p Player) same(other Player) bool {
+	if p.Kind != other.Kind || (p.Settings == nil) != (other.Settings == nil) {
+		return false
+	}
+	return p.Settings == nil || *p.Settings == *other.Settings
+}
+
+// seated returns the player to hand to the turn function, or nil for the
+// random player, which the seat's labels already name. A header may have
+// been read from a record, so the player is checked here and not trusted.
+func (p Player) seated() (ai.Player, error) {
+	switch {
+	case p.Kind == KindRandom && p.Settings == nil:
+		return nil, nil
+	case p.Kind == KindRule && p.Settings != nil:
+		return ai.NewRulePlayer(*p.Settings), nil
+	case p.Kind == KindRandom || p.Kind == KindRule:
+		return nil, fmt.Errorf("player %q: a %s player's settings are wrong", p.Name, p.Kind)
+	}
+	return nil, fmt.Errorf("player %q: unknown kind %q", p.Name, p.Kind)
+}

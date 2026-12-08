@@ -539,6 +539,39 @@ In short:
   stream waits for the simulator to compare two configurations, then
   resumes with calibrating the bidding.
 
+### Step 8: the simulator
+
+**Read `docs/rewrite/simulator-design.md` before working on the simulator.**
+It holds the agreed design, the reasons, what was dropped, and the build
+order. `docs/simulator.md` describes what is built; D-31 records the
+decisions.
+
+Step 1 of that build order is done: `just simulate` plays a run of games one
+after another between four named players, seated in a fixed cycle, and
+writes the record (a header line, then a line of final scores for each game)
+to standard output, with a summary of mean scores and wins on standard
+error. A lint rule now limits what `internal/ai` may import.
+
+Step 2 is next: the same run on every core, with the record byte-identical
+whatever the number of workers. Then the report with margins of error
+(step 3), two runs compared game by game (step 4) and bids set against
+tricks (step 5). The AI players stream restarts after step 5.
+
+Learned on the way:
+
+- `go run` does not record the commit in a program; `go build` does. `just
+  simulate` builds first for that reason, and a program with no commit marks
+  its record as built from modified code.
+- Go marks a build as modified when the checkout holds any untracked file.
+  A record redirected into the checkout is created before the build, so the
+  run is then marked as matching no commit. Keep records outside it. This
+  came from reading and has not been seen on a clean tree: check the first
+  run made after this work is committed.
+- A slice of `engine.Seat` is a slice of bytes, which `encoding/json` writes
+  as base64. The record holds seats as whole numbers.
+- One game takes about 3 ms on one core with the rule player in one seat and
+  7 ms with it in all four.
+
 ## Later setup stages
 
 Each is built when its trigger occurs, not before.

@@ -65,6 +65,15 @@ db-reset: db-up
 run:
     {{dev}} scripts/pretty-logs go run ./cmd/server
 
+# Play games between AI players and print the record. Arguments pass
+# through: `just simulate -games 240 rule random random random`. The
+# program is built first, not run with `go run`, so that it knows the commit
+# it was built from and can write it in the record. Redirect the record to a
+# file outside the checkout: a new file inside it makes the build record
+# that the code differs from its commit.
+simulate *args:
+    @dir=$(mktemp -d) && trap 'rm -rf "$dir"' EXIT && go build -o "$dir/simulator" ./cmd/simulator && "$dir/simulator" {{args}}
+
 # Run the front-end dev server.
 run-web:
     {{dev}} pnpm --dir web dev

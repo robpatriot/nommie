@@ -761,13 +761,16 @@ Replace v2's "next waiting game" cache with a list the server pushes.
 
 **The simulator**
 
-Build it on the new engine, as a command-line program with no database:
+Build it on the new engine, as a command-line program with no database. `simulator-design.md` holds the full design and its build order; `docs/simulator.md` describes what is built.
 
-- rotate seats across games and choose the first dealer at random, so no seat is favoured;
-- derive a different game for each run from one run seed, so a run is repeatable but varied;
-- set a memory level per seat, so difficulty can be measured;
-- record every action, so play style can be examined and any game replayed;
-- report results with a margin of error.
+- Every move is made by the AI package's turn function, as the server's are. The simulator implements no rule and chooses nothing for a player.
+- **A game is a pure function of the run's header and the game's number.** Each game's seed is derived from the run's seed, and decides the first dealer, the cards and every random choice of a player.
+- **Seating follows a fixed cycle** through every different way to seat the four players, so that each holds every seat, and has every other to its left, to its right and opposite, equally often.
+- **The record is a header and each game's final scores.** No action is stored: playing a game again recovers every one. The scores are kept to find games worth examining and to check that a game replays identically.
+- Identical replay is promised under the same commit, Go version and processor type, which the header records. Players follow no arithmetic rule to extend that.
+- Report results with a margin of error, on both the share of wins and the score. Winning is the aim; the score is the more sensitive stand-in.
+- Two runs on one seed are the same games with one thing changed, and are compared game by game.
+- Set a memory level per seat, so difficulty can be measured, once the memory function exists.
 
 Judge changes to AI settings by simulator results, not by reading the code. No formal acceptance bar is set; when an AI player is good enough to release is a judgement made with the simulator's results in hand.
 
@@ -775,7 +778,7 @@ Judge changes to AI settings by simulator results, not by reading the code. No f
 
 **Measure against a varied pool.** Players are tuned and compared against a pool that includes crude players, not only copies of the candidate, and against an opponent tuned to beat the candidate. No record of human games exists; the first evidence about play against people comes from games on the live site.
 
-**Why:** v2's AI players use only "exact card" and "suit" memories, ignore the vaguer levels and never count trumps, so weakening memory would cost them little. v2's simulator always used perfect memory, never rotated seats, always dealt first from seat 0, replayed the same game when given a seed, and recorded no card plays.
+**Why:** v2's AI players use only "exact card" and "suit" memories, ignore the vaguer levels and never count trumps, so weakening memory would cost them little. v2's simulator always used perfect memory, never rotated seats, always dealt first from seat 0, replayed the same game when given a seed, could not replay a game to recover its card plays, and gave no margin of error.
 
 ### D-32 — AI turns: one move per transaction, triggered by events
 
