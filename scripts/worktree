@@ -71,8 +71,13 @@ require_main_checkout() {
 }
 
 # worktree_paths: the path of every worktree, the main checkout first.
+# Fails if git cannot list them. Call it in a command substitution and check
+# the result: a loop fed by a process substitution cannot tell a failure
+# from an empty list.
 worktree_paths() {
-  git worktree list --porcelain | sed -n 's/^worktree //p'
+  local listing
+  listing=$(git worktree list --porcelain) || return 1
+  sed -n 's/^worktree //p' <<<"$listing"
 }
 
 # env_value FILE KEY: the value of KEY in an environment file, or nothing.
@@ -109,12 +114,15 @@ write_env_file() {
   fi
 
   # The main checkout has no file; its databases go by the slug main.
-  local path slugs=" main " offsets=" "
+  local path paths slugs=" main " offsets=" "
+  # Without the list, a slug or an offset another worktree holds would look
+  # free.
+  paths=$(worktree_paths) || die "listing the worktrees failed; $ENV_FILE was not written"
   while IFS= read -r path; do
     [ "$path" = "$here" ] && continue
     slugs+="$(env_value "$path/$ENV_FILE" WORKTREE_SLUG) "
     offsets+="$(env_value "$path/$ENV_FILE" WORKTREE_PORT_OFFSET) "
-  done < <(worktree_paths)
+  done <<<"$paths"
 
   local base slug suffix n=1
   base=$(slug_for "$(basename "$here")")
@@ -249,7 +257,8 @@ cmd_list() {
   fi
   git fetch --prune --quiet origin 2>/dev/null || fetched=0
 
-  local path branch tip prs pr status changed untracked unpushed offset rows
+  local path paths branch tip prs pr status changed untracked unpushed offset rows
+  paths=$(worktree_paths) || die "listing the worktrees failed"
   rows=$'WORKTREE\tBRANCH\tPULL REQUEST\tCHANGED\tUNTRACKED\tUNPUSHED\tOFFSET\n'
   while IFS= read -r path; do
     if [ ! -d "$path" ]; then
@@ -293,7 +302,7 @@ cmd_list() {
     fi
 
     rows+="$(basename "$path")"$'\t'"${branch:-(detached)}"$'\t'"$pr"$'\t'"$changed"$'\t'"$untracked"$'\t'"$unpushed"$'\t'"$offset"$'\n'
-  done < <(worktree_paths)
+  done <<<"$paths"
   printf '%s' "$rows" | column -t -s $'\t'
 
   [ $fetched -eq 1 ] || echo "warning: fetching from origin failed; the unpushed counts may be stale" >&2
@@ -359,6 +368,7 @@ kept_ignored() {
 # examine PATH: decides whether a worktree may be removed, or, for the main
 # checkout, whether the task branch it is on may be. Sets `reasons` to why
 # not (empty when it may), and `branch`, `tip` and `remote` for the removal.
+# Reads `listing`, git's list of the worktrees, from its caller.
 # Returns 3 when git or GitHub could not give an answer.
 examine() {
   local path=$1 prs line number state head base merge standing
@@ -373,7 +383,7 @@ examine() {
       "$path"/*) reasons+=("the command was run from inside it") ;;
     esac
   fi
-  git worktree list --porcelain | awk -v p="$path" '$0 == "worktree " p {f=1; next} /^worktree /{f=0} f && /^locked/{found=1} END{exit !found}' &&
+  awk -v p="$path" '$0 == "worktree " p {f=1; next} /^worktree /{f=0} f && /^locked/{found=1} END{exit !found}' <<<"$listing" &&
     reasons+=("it is locked")
 
   branch=$(git -C "$path" symbolic-ref --quiet --short HEAD) || {
@@ -489,6 +499,11 @@ cmd_clean() {
   esac
   require_github
   git fetch --prune --quiet origin || ask "fetching from origin failed"
+  # Taken once, before anything changes, so that a failure ends the run with
+  # everything in place. examine reads it too.
+  local listing paths
+  listing=$(git worktree list --porcelain) || ask "git could not list the worktrees"
+  paths=$(sed -n 's/^worktree //p' <<<"$listing")
 
   local failed=0 own_branch='' own_tip='' own_remote=''
   local reasons branch tip remote
@@ -544,7 +559,7 @@ cmd_clean() {
       echo "kept     $path"
       printf '           %s\n' "${reasons[@]}"
     fi
-  done < <(worktree_paths)
+  done <<<"$paths"
 
   local slug
   for path in "${removable[@]}"; do

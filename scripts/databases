@@ -245,10 +245,23 @@ cmd_drop_slug() {
   [ "$slug" != "$MAIN_SLUG" ] || die "$MAIN_SLUG is the main checkout, not a worktree; its leftovers go with prune"
   # A slug is dropped once its worktree is gone. One that a worktree still
   # holds, or holds again because a name was reused, is that worktree's.
-  local path holders=()
+  # A holder that goes unseen would have its databases dropped under it, so
+  # a list git cannot give, or a file that cannot be read, ends the command.
+  local path file listing holders=()
+  listing=$(git worktree list --porcelain) || die "listing the worktrees failed; nothing was dropped"
   while IFS= read -r path; do
-    grep -qsxF "WORKTREE_SLUG=$slug" "$path/.env.worktree" && holders+=("$path")
-  done < <(git worktree list --porcelain | sed -n 's/^worktree //p')
+    file=$path/.env.worktree
+    # No holder: a record whose directory is gone, and a checkout that can
+    # be looked into and has no file, as the main checkout has none.
+    [ -d "$path" ] || continue
+    if [ -x "$path" ] && [ ! -e "$file" ] && [ ! -L "$file" ]; then continue; fi
+    grep -qxF "WORKTREE_SLUG=$slug" "$file" 2>/dev/null
+    case $? in
+      0) holders+=("$path") ;;
+      1) ;;
+      *) die "$file cannot be read; nothing was dropped" ;;
+    esac
+  done < <(sed -n 's/^worktree //p' <<<"$listing")
   # A dry run answers what removing the slug's worktree would then drop, so
   # one holder does not stop it. With two, removing one leaves the databases
   # in use by the other, and the drop would still be refused.
