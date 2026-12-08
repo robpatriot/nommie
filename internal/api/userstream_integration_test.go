@@ -184,9 +184,9 @@ func TestAUserWithNoGamesIsSentAnEmptyList(t *testing.T) {
 	}
 }
 
-// seatedLobby creates a lobby for the first person and seats the others in it,
-// in order. Nobody is ready.
-func seatedLobby(people []*gamer) int64 {
+// seatedPregame creates an unstarted game for the first person and seats the
+// others in it, in order. Nobody is ready.
+func seatedPregame(people []*gamer) int64 {
 	g := people[0].g
 	g.t.Helper()
 	id, _ := people[0].create("table")
@@ -204,9 +204,9 @@ func readyAll(id int64, people []*gamer) {
 	}
 }
 
-// startLobby has everyone ready and the first person start the game, and
+// startPregame has everyone ready and the first person start the game, and
 // returns the person due to bid.
-func startLobby(id int64, people []*gamer) *gamer {
+func startPregame(id int64, people []*gamer) *gamer {
 	g := people[0].g
 	g.t.Helper()
 	readyAll(id, people)
@@ -225,10 +225,10 @@ func (g *gameEnv) requireHeld(p *gamer, token string) {
 	}
 }
 
-// Creating a game, sitting in its lobby unready, and being ready in it, leave
+// Creating a game, sitting in its pregame unready, and being ready in it, leave
 // the host's list and the guests' lists empty: a game that has not started
 // waits on nobody.
-func TestALobbyIsInNobodysList(t *testing.T) {
+func TestAPregameIsInNobodysList(t *testing.T) {
 	t.Parallel()
 	e := newStreamEnv(t)
 	people := []*gamer{e.person("Hana"), e.person("Amy"), e.person("Bo"), e.person("Cy")}
@@ -263,7 +263,7 @@ func TestAStartedGameIsInTheListOfThePlayerDue(t *testing.T) {
 	t.Parallel()
 	e := newStreamEnv(t)
 	people := []*gamer{e.person("Hana"), e.person("Amy"), e.person("Bo"), e.person("Cy")}
-	id := seatedLobby(people)
+	id := seatedPregame(people)
 	streams := make([]*userWatcher, len(people))
 	tokens := make([]string, len(people))
 	for i, p := range people {
@@ -271,7 +271,7 @@ func TestAStartedGameIsInTheListOfThePlayerDue(t *testing.T) {
 		tokens[i] = streams[i].requireList().GetToken()
 	}
 
-	due := startLobby(id, people)
+	due := startPregame(id, people)
 	for i, p := range people {
 		if p == due {
 			list := streams[i].requireList(id)
@@ -344,7 +344,7 @@ func TestLastTokenOfTheCurrentListGetsAHeartbeatFirst(t *testing.T) {
 	t.Parallel()
 	e := newStreamEnv(t)
 	people := []*gamer{e.person("Hana"), e.person("Amy"), e.person("Bo"), e.person("Cy")}
-	id := seatedLobby(people)
+	id := seatedPregame(people)
 	tokens := make([]string, len(people))
 	held := make([]*userWatcher, len(people))
 	for i, p := range people {
@@ -358,7 +358,7 @@ func TestLastTokenOfTheCurrentListGetsAHeartbeatFirst(t *testing.T) {
 	}
 
 	// No list is sent until the list changes; then it is the first one.
-	due := startLobby(id, people)
+	due := startPregame(id, people)
 	var p *gamer
 	var token string
 	var list *nommiev1.WaitingGames
@@ -479,7 +479,7 @@ func TestAUserStreamCountsAsOneCallAgainstTheRateLimit(t *testing.T) {
 func TestStoppingTheServerEndsOpenUserStreamsCleanly(t *testing.T) {
 	t.Parallel()
 	e := newStreamEnv(t)
-	id, people := e.fullLobby("Lia", "Max")
+	id, people := e.fullPregame("Lia", "Max")
 	users := []*userWatcher{e.watchUser(people[0], ""), e.watchUser(people[1], "")}
 	for _, w := range users {
 		w.requireList()

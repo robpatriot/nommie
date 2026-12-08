@@ -10,7 +10,7 @@ import "nommie/v1/game.proto";
 // answers with its new version; the state itself is read with GetGame or
 // arrives on WatchGame.
 service GameService {
-  // CreateGame makes a new game in its lobby, with the caller seated as its
+  // CreateGame makes a new game in its pregame, with the caller seated as its
   // host.
   rpc CreateGame(CreateGameRequest) returns (CreateGameResponse);
   // GetGame returns a game as the caller may see it. Anyone signed in may
@@ -25,13 +25,13 @@ service GameService {
   // again at once: the server is stopping.
   rpc WatchGame(WatchGameRequest) returns (stream WatchGameResponse);
 
-  // JoinGame takes the lowest free seat of a lobby.
+  // JoinGame takes the lowest free seat of an unstarted game.
   rpc JoinGame(JoinGameRequest) returns (JoinGameResponse);
-  // TakeAISeat takes the seat of the lowest-seated AI player of a lobby,
-  // removing it. It is allowed only when no seat is free.
+  // TakeAISeat takes the seat of the lowest-seated AI player of an unstarted
+  // game, removing it. It is allowed only when no seat is free.
   rpc TakeAISeat(TakeAISeatRequest) returns (TakeAISeatResponse);
-  // LeaveGame gives up the caller's seat. In a lobby the seat becomes free,
-  // and the lobby is deleted when its last human leaves. In a started game
+  // LeaveGame gives up the caller's seat. In an unstarted game the seat becomes
+  // free, and the game is deleted when its last human leaves. In a started game
   // an AI plays the seat until the caller takes it back, and the game is
   // abandoned when its last human leaves.
   rpc LeaveGame(LeaveGameRequest) returns (LeaveGameResponse);
@@ -113,7 +113,7 @@ message Heartbeat {
 }
 
 // GameDeleted says the game is gone: its host deleted it, or the last
-// person left its lobby. It is the stream's last message.
+// person left it before it started. It is the stream's last message.
 message GameDeleted {}
 
 message JoinGameRequest {
@@ -142,7 +142,8 @@ message LeaveGameRequest {
 message LeaveGameResponse {
   // 0 when the game was deleted.
   int64 version = 1;
-  // Whether the caller was the last human of a lobby, which deleted it.
+  // Whether the caller was the last human of an unstarted game, which deleted
+  // it.
   bool deleted = 2;
 }
 

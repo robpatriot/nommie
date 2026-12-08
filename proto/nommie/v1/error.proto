@@ -45,7 +45,7 @@ enum ErrorCode {
   ERROR_CODE_MUST_FOLLOW_SUIT = 13;
   // The change to the table is allowed only before the game starts.
   // Parameter phase, a Phase name.
-  ERROR_CODE_NOT_IN_LOBBY = 14;
+  ERROR_CODE_NOT_IN_PREGAME = 14;
   // The game is finished or abandoned. Parameter phase, a Phase name.
   ERROR_CODE_GAME_OVER = 15;
   // The caller has not left a seat in this game that an AI plays for them.

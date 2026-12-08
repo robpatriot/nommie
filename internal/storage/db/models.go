@@ -14,7 +14,7 @@ import (
 type GamePhase string
 
 const (
-	GamePhaseLobby          GamePhase = "lobby"
+	GamePhasePregame        GamePhase = "pregame"
 	GamePhaseBidding        GamePhase = "bidding"
 	GamePhaseTrumpSelection GamePhase = "trump_selection"
 	GamePhasePlaying        GamePhase = "playing"

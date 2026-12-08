@@ -36,20 +36,20 @@ type Game struct {
 // ErrNoGame is returned when no game has the id asked for.
 var ErrNoGame = errors.New("no such game")
 
-// CreateGame stores a new game in its lobby and returns it at version 1.
-func CreateGame(ctx context.Context, tx pgx.Tx, name string, lobby engine.Lobby) (Game, error) {
+// CreateGame stores a new game in its pregame and returns it at version 1.
+func CreateGame(ctx context.Context, tx pgx.Tx, name string, pregame engine.Pregame) (Game, error) {
 	q := db.New(tx)
 	id, err := q.InsertGame(ctx, db.InsertGameParams{
 		Name:   name,
-		Seed:   lobby.Seed[:],
-		HostID: playerColumn(lobby.Host),
-		Phase:  db.GamePhaseLobby,
+		Seed:   pregame.Seed[:],
+		HostID: playerColumn(pregame.Host),
+		Phase:  db.GamePhasePregame,
 	})
 	if err != nil {
 		return Game{}, fmt.Errorf("creating a game: %w", err)
 	}
-	game := Game{ID: GameID(id), Name: name, Version: 1, State: lobby}
-	if err := writeSeats(ctx, q, game.ID, lobby); err != nil {
+	game := Game{ID: GameID(id), Name: name, Version: 1, State: pregame}
+	if err := writeSeats(ctx, q, game.ID, pregame); err != nil {
 		return Game{}, fmt.Errorf("creating game %d: %w", id, err)
 	}
 	return game, nil

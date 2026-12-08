@@ -189,11 +189,11 @@ func TestStorageBeginsNoTransactionOfItsOwn(t *testing.T) {
 		t.Fatalf("begin: %v", err)
 	}
 	host := newUser(t, tx)
-	lobby, err := engine.NewLobby(seedFrom(16), host)
+	pregame, err := engine.NewPregame(seedFrom(16), host)
 	if err != nil {
-		t.Fatalf("lobby: %v", err)
+		t.Fatalf("new game: %v", err)
 	}
-	rolledBack, err := storage.CreateGame(ctx, tx, "rolled back", lobby)
+	rolledBack, err := storage.CreateGame(ctx, tx, "rolled back", pregame)
 	if err != nil {
 		t.Fatalf("creating: %v", err)
 	}
@@ -211,11 +211,11 @@ func TestStorageBeginsNoTransactionOfItsOwn(t *testing.T) {
 		t.Fatalf("begin: %v", err)
 	}
 	host = newUser(t, tx)
-	lobby, err = engine.NewLobby(seedFrom(17), host)
+	pregame, err = engine.NewPregame(seedFrom(17), host)
 	if err != nil {
-		t.Fatalf("lobby: %v", err)
+		t.Fatalf("new game: %v", err)
 	}
-	created, err := storage.CreateGame(ctx, tx, "committed", lobby)
+	created, err := storage.CreateGame(ctx, tx, "committed", pregame)
 	if err != nil {
 		t.Fatalf("creating: %v", err)
 	}
@@ -322,11 +322,11 @@ func TestLoadForUpdateLocksTheGame(t *testing.T) {
 		t.Fatalf("begin: %v", err)
 	}
 	host := newUser(t, setup)
-	lobby, err := engine.NewLobby(seedFrom(18), host)
+	pregame, err := engine.NewPregame(seedFrom(18), host)
 	if err != nil {
-		t.Fatalf("lobby: %v", err)
+		t.Fatalf("new game: %v", err)
 	}
-	game, err := storage.CreateGame(ctx, setup, "locked", lobby)
+	game, err := storage.CreateGame(ctx, setup, "locked", pregame)
 	if err != nil {
 		t.Fatalf("creating: %v", err)
 	}

@@ -23,7 +23,7 @@ func lastTrickOf(state engine.State) (*engine.Trick, bool) {
 		return s.LastTrick, true
 	case engine.Finished:
 		return s.LastTrick, true
-	case engine.Lobby, engine.Abandoned:
+	case engine.Pregame, engine.Abandoned:
 	}
 	return nil, false
 }

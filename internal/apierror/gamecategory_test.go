@@ -24,7 +24,7 @@ func TestCategoryOfEachCodeOfTheGameService(t *testing.T) {
 		nommiev1.ErrorCode_ERROR_CODE_BID_NOT_ALLOWED:      apierror.RuleViolation,
 		nommiev1.ErrorCode_ERROR_CODE_CARD_NOT_IN_HAND:     apierror.RuleViolation,
 		nommiev1.ErrorCode_ERROR_CODE_MUST_FOLLOW_SUIT:     apierror.RuleViolation,
-		nommiev1.ErrorCode_ERROR_CODE_NOT_IN_LOBBY:         apierror.RuleViolation,
+		nommiev1.ErrorCode_ERROR_CODE_NOT_IN_PREGAME:       apierror.RuleViolation,
 		nommiev1.ErrorCode_ERROR_CODE_GAME_OVER:            apierror.RuleViolation,
 		nommiev1.ErrorCode_ERROR_CODE_NO_SEAT_TO_TAKE_BACK: apierror.RuleViolation,
 		nommiev1.ErrorCode_ERROR_CODE_ALREADY_SEATED:       apierror.RuleViolation,

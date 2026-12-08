@@ -183,7 +183,7 @@ func TestPlayConstraints(t *testing.T) {
 func TestGameConstraints(t *testing.T) {
 	t.Parallel()
 	tx := testdb.Tx(t)
-	const insert = `INSERT INTO games (name, seed, phase) VALUES ('g', $1, 'lobby')`
+	const insert = `INSERT INTO games (name, seed, phase) VALUES ('g', $1, 'pregame')`
 	for _, n := range []int{0, 1, 31, 33, 64} {
 		requireRefused(t, tx, "a seed of that many bytes", checkViolation, "games_seed_check", insert, make([]byte, n))
 	}
@@ -191,7 +191,7 @@ func TestGameConstraints(t *testing.T) {
 		t.Fatalf("a seed of 32 bytes is refused: %v", err)
 	}
 	requireRefused(t, tx, "an empty name", checkViolation, "games_name_check",
-		`INSERT INTO games (name, seed, phase) VALUES ('', $1, 'lobby')`, make([]byte, 32))
+		`INSERT INTO games (name, seed, phase) VALUES ('', $1, 'pregame')`, make([]byte, 32))
 }
 
 func TestRoundAndScoreConstraints(t *testing.T) {

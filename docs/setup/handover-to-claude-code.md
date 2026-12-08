@@ -29,7 +29,7 @@ A new session reads this document, then:
 - **The application code is the skeleton, the engine, a random AI player,
   storage, the game service, sign-in, the API's actions, the game stream,
   AI turns and the user stream:**
-  - `internal/engine`: the rules of play and of the table, from the lobby to
+  - `internal/engine`: the rules of play and of the table, from the pregame to
     the final scores;
   - `internal/ai`: the AI player interface, one player that chooses at
     random, and a rule player that no seat can be given yet;
@@ -90,7 +90,7 @@ A new session reads this document, then:
 - **Nothing permanent cites a decision.** Code, configuration and the
   permanent documents name no decision or open item, because `docs/rewrite/`
   is deleted at the end; `.claude/rules/rewrite.md` holds the rule. The rules
-  of the table (the lobby, leaving, returning, the host) have no permanent
+  of the table (the pregame, leaving, returning, the host) have no permanent
   document yet: the engine's specification tests say only "the rules of the
   table". Give them one when the decisions are sorted.
 - **Stage 1 of the setup is built and tested in a live session:**
@@ -119,7 +119,7 @@ code is on the unmerged branch `spike-streaming`; delete that branch with the
 ninth pull request of step 6.
 
 Step 3, the engine (D-12 to D-14, D-40), is finished. `internal/engine` holds
-cards, seats and the deterministic deal; the lobby, with `ApplyTable` for
+cards, seats and the deterministic deal; the pregame, with `ApplyTable` for
 changes to who is at the table, before and after the start; the phases from
 bidding to finished, with `Apply` for moves in the card game, its events and
 rule errors; scoring; the legal actions for the seat to act; leaving a started
@@ -153,14 +153,14 @@ what step 5 built.
    it. All take a transaction and begin none. `Save` writes what each event
    reports and infers nothing from the order of play: the engine says when a
    round or a trick begins, with `RoundStarted` and `TrickStarted`.
-   A game begun with `StartWithoutLobby` returns its `RoundStarted` too.
+   A game begun with `StartWithoutPregame` returns its `RoundStarted` too.
 3. **The transactions.** Done: `internal/gameservice`, the only code that
    opens a transaction for a game. `CreateGame`, `ChangeTable`, `Move`,
    `AIMove` and `View`; the three that change a game share one routine for
    the steps of D-17.
    - A change that changes nothing is not saved and leaves the version
      (D-17). The service tells by the engine returning no events.
-   - A lobby is deleted in the transaction of its last human's leave
+   - A game not yet started is deleted in the transaction of its last human's leave
      (D-24); the result says so.
    - `View` reads in a read-only transaction at repeatable read.
    - It returns the engine's errors as they are and adds its own. The API
@@ -169,7 +169,7 @@ what step 5 built.
      commit: notifying (D-17 rule 5) and triggering AI turns (D-32) are the
      API's, in step 6.
    - `Change.Deleted` says a game is gone: its host deleted it, or the
-     last human left its lobby. The engine emits no event for either
+     last human left it before it started. The engine emits no event for either
      (D-24).
 
 ### Step 6: the approved plan
@@ -179,7 +179,8 @@ plan had seven; the third was split in two when its approach was agreed,
 and the fifth likewise, into the game stream and AI turns. The seventh
 comes in three parts, each a pull request of its own, so that the eighth
 and ninth keep their numbers. The first six are done, and the first part
-of the seventh; its second part, the lobby stream, is next. The approach of
+of the seventh; its second part, the lobby stream, is next, after a step of
+its own that renamed the engine's phase before the start (below). The approach of
 the second and third parts is agreed and recorded under the seventh below:
 confirm it before building, and do not plan it afresh. The parts are steps
 of one stream, in the worktree `user-lobby-streams`: once a part has merged
@@ -440,7 +441,7 @@ points then.
    **First part: the waiting marker and `WatchUser`** (D-29). Done, and
    described in `docs/live-updates.md`; read it before the second part.
    - **Only a started game waits on anyone:** on the human whose move is
-     due. Lobbies were counted at first, waiting on unready humans and on
+     due. Unstarted games were counted at first, waiting on unready humans and on
      the host of a ready table, and that was reversed before this merged.
    - `engine.WaitingOn` says whom a game waits on. The storage writer
      marks the seats with it on every change (`game_seats.waiting_since`),
@@ -478,12 +479,31 @@ points then.
      caller holding nothing could not matter, and it was removed. Read an
      uncaught fault as a question about the code before adding a test.
 
+   **Between the first and second parts: "lobby" became "pregame"** in the
+   engine's sense, so that "lobby" means only the page where games are
+   listed and its stream. A rename alone, with no change of behaviour.
+   - The phase before the start is `engine.Pregame`, `PhasePregame`,
+     `PregameView`, `StartWithoutPregame`, `NotInPregameError` and
+     `PregameClosedError`; on the wire `PHASE_PREGAME`, `PregameState`,
+     `PregameSeat` and `ERROR_CODE_NOT_IN_PREGAME`; in the schema the phase
+     `'pregame'`. A development database made before this needs
+     `just db-reset`.
+   - In prose, "the pregame" is the phase, and the game in it is "a game
+     not yet started" or "an unstarted game", never "a pregame". Test names
+     use `Pregame` as the type's name, as others use `Bidding`.
+   - "Lobby" stays wherever it means the page: `WatchLobby`, the lobby
+     lists of D-28 and the `/lobby` path. The v2 reference keeps the old
+     word.
+   - **To do in the second part:** remove the `ignore_only` entry from
+     `buf.yaml`. It let this rename change names on the wire past
+     `buf breaking`; once the rename is on `main` it guards nothing.
+
    **Second part: the lobby lists and `WatchLobby`** (D-28). Next. Agreed:
-   - Each process reads every lobby and game in progress once for each
+   - Each process reads every unstarted game and game in progress once for each
      public change, at most once a second, and hands the result to every
      lobby stream it holds. Each stream divides it for its own user, in
      memory, into "my games", games to join and games to watch.
-   - The engine says whether a lobby can be joined by someone with no
+   - The engine says whether an unstarted game can be joined by someone with no
      seat, through a new helper; no query decides it.
    - The game service marks a change as public when it is a change to the
      table, a creation, a deletion or the end of a game. A bid or a card is
@@ -1082,7 +1102,7 @@ Checked on 2026-12-03 with version 2.1.335. Check again before relying on them.
 - The order in which a game's humans sat down is held only as the `Joined`
   number on each seat. No count of joins is stored: the next human to sit
   down takes one above the highest number at the table. A number can be given
-  out twice over a lobby's life, so it orders the humans seated now and
+  out twice over a game's pregame, so it orders the humans seated now and
   identifies nobody.
 
 - Keeping every bid and card of a finished game was questioned and kept

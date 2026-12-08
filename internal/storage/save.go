@@ -203,13 +203,13 @@ func (w *writer) writeGame(ctx context.Context, version int64) error {
 		return err
 	}
 	update := db.UpdateGameParams{ID: int64(w.id), Version: version, Phase: phase}
-	if lobby, ok := w.after.(engine.Lobby); ok {
-		update.HostID = playerColumn(lobby.Host)
+	if pregame, ok := w.after.(engine.Pregame); ok {
+		update.HostID = playerColumn(pregame.Host)
 	} else if game, ok := started(w.after); ok {
 		update.HostID = playerColumn(game.Host)
 	}
-	wasLobby := w.before.Phase() == engine.PhaseLobby
-	update.Started = wasLobby && w.after.Phase() != engine.PhaseLobby
+	wasPregame := w.before.Phase() == engine.PhasePregame
+	update.Started = wasPregame && w.after.Phase() != engine.PhasePregame
 	update.Ended = !over(w.before) && over(w.after)
 
 	n, err := w.q.UpdateGame(ctx, update)
@@ -230,8 +230,8 @@ func over(state engine.State) bool {
 func writeSeats(ctx context.Context, q *db.Queries, id GameID, state engine.State) error {
 	var seats [engine.Seats]engine.Occupant
 	var ready [engine.Seats]bool
-	if lobby, ok := state.(engine.Lobby); ok {
-		seats, ready = lobby.Seats, lobby.Ready
+	if pregame, ok := state.(engine.Pregame); ok {
+		seats, ready = pregame.Seats, pregame.Ready
 	} else if game, ok := started(state); ok {
 		seats = game.Seats
 	}

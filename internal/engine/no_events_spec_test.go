@@ -105,7 +105,7 @@ func neStep(t *rapid.T, s engine.State, i int) engine.State {
 	}
 }
 
-func TestNoEventsLobbySequences(t *testing.T) {
+func TestNoEventsPregameSequences(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
 		var s engine.State = lsNew(t, 1)
@@ -115,8 +115,8 @@ func TestNoEventsLobbySequences(t *testing.T) {
 	})
 }
 
-// A lobby that fills up and is ready, so that StartGame and the moves of a
-// started game are reached.
+// An unstarted game that fills up and is ready, so that StartGame and the moves
+// of a started game are reached.
 func TestNoEventsStartedGameSequences(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
@@ -127,7 +127,7 @@ func TestNoEventsStartedGameSequences(t *testing.T) {
 	})
 }
 
-func TestNoEventsFullLobbySequences(t *testing.T) {
+func TestNoEventsFullPregameSequences(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
 		l := lsJoin(t, lsNew(t, 1), 2, 3, 4)

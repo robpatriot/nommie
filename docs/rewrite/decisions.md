@@ -19,7 +19,7 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
 - **Game engine:** D-12 to D-14
 - **Storage and transactions:** D-15 to D-17
 - **API and connections:** D-18 to D-21
-- **Lobby and game lifecycle:** D-22 to D-29
+- **Game lifecycle and the lobby:** D-22 to D-29
 - **AI players:** D-30 to D-32
 - **Frontend:** D-33 to D-37
 - **Testing:** D-38 to D-42
@@ -85,7 +85,7 @@ Games are often played in one sitting of 30–60 minutes, and sometimes paused a
 
 **Not planned:** in-game chat, sound.
 
-**Lobby clean-up:** a lobby is deleted when its last human leaves (D-24). Otherwise, do not remove idle lobby games automatically. The host or an admin deletes them by hand. Add automatic removal later only if it proves necessary.
+**Clean-up of unstarted games:** a game not yet started is deleted when its last human leaves (D-24). Otherwise, do not remove idle unstarted games automatically. The host or an admin deletes them by hand. Add automatic removal later only if it proves necessary.
 
 **Still open** (`open-items.md`): which three AI personalities, and how each is described to players (O-30); and the memory settings behind the medium and weak levels, which are set by measurement (D-31, O-33).
 
@@ -259,7 +259,7 @@ Put all game rules in one Go package with no database, network or concurrency de
 
 - Its core is one function that takes a state, a seat and an action, and returns the new state, a list of events, or an error.
 - Derive everything else from the same state with functions in the same package: who is to act, the legal actions for a seat, the view a seat is allowed to see, the scores.
-- **Include the lobby.** Joining, readiness, AI seats and starting are actions on the same state machine, so there is one set of rules from creation to finish.
+- **Include the pregame.** Joining, readiness, AI seats and starting are actions on the same state machine, so there is one set of rules from creation to finish.
   - A move in the card game is made by a seat. A change to the table is made by a person, who may have no seat yet, so it goes through a second function that takes a player. The engine also answers which seat a player holds; nothing else works that out.
   - Player ids are whole numbers that the engine only compares.
 - The server, the AI players, the simulator, the snapshot builder and the waiting-games marker call the engine and nothing else. No other package implements a rule.
@@ -281,7 +281,7 @@ Put all game rules in one Go package with no database, network or concurrency de
 
 ### D-13 — Engine state: one struct per phase
 
-Model game phases as a sealed interface with one struct per phase: lobby, bidding, trump selection, playing, finished, abandoned. Each struct holds only what that phase has, so a playing state has a trump by construction and a bidding state has nowhere to put one.
+Model game phases as a sealed interface with one struct per phase: pregame, bidding, trump selection, playing, finished, abandoned. Each struct holds only what that phase has, so a playing state has a trump by construction and a bidding state has nowhere to put one.
 
 - Use named types for seat and player id, so one cannot be passed as the other.
 - Use one card type and one phase type across the whole codebase.
@@ -386,12 +386,12 @@ These cover a move in the card game and a change to the table alike.
 | Action | Version | Why |
 |---|---|---|
 | Every action a client takes on an existing game | Yes | Each is a decision made from a view of the table |
-| Creating a game | No | No game exists yet. A repeated request makes a second lobby, which its host leaves and so deletes (D-24) |
+| Creating a game | No | No game exists yet. A repeated request makes a second game, which its host leaves and so deletes (D-24) |
 | An AI move (D-32) | No | The server moves from the state it has just loaded under the lock |
 | A user's own settings and display name | No | Each change sets one value outright; the last write wins and nothing else is lost |
 | Granting and revoking admin | No | Setting a state twice is harmless; the last-admin rule is checked inside the transaction |
 
-The rule applies to some actions that would be safe without it, such as a host adding an AI at the moment someone else marks ready. One rule for every action on a game is worth an occasional needless refusal, which costs one more click. A separate version for the line-up alone would refuse less; add it only if collisions in the lobby prove a nuisance.
+The rule applies to some actions that would be safe without it, such as a host adding an AI at the moment someone else marks ready. One rule for every action on a game is worth an occasional needless refusal, which costs one more click. A separate version for the line-up alone would refuse less; add it only if collisions in the pregame prove a nuisance.
 
 **Considered and rejected:** a client-generated id on every action, stored so that a repeat returns the original result. Once every action carries the version, the id only changes a repeat's answer from "conflict" to "success", and the client does the same thing either way (D-20).
 
@@ -500,7 +500,7 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
 **Starting inventory of codes** (parameters in braces):
 
 - Auth: `UNAUTHENTICATED`, `PERMISSION_DENIED{required}`
-- Lobby and play: defined, one for each rule error of the engine that a request can cause; `docs/api.md` lists them. Three rule errors have no code because no request can cause them: an invalid card or trump cannot be named in the API, and a closed lobby is deleted in the transaction that empties it.
+- Pregame and play: defined, one for each rule error of the engine that a request can cause; `docs/api.md` lists them. Three rule errors have no code because no request can cause them: an invalid card or trump cannot be named in the API, and a closed game not yet started is deleted in the transaction that empties it.
 - Concurrency: `VERSION_CONFLICT{sent, current}`, and `GAME_NOT_FOUND`
 - Admin: `USER_NOT_FOUND{user_id}`, `CANNOT_REVOKE_OWN_ADMIN`, `LAST_ADMIN_PROTECTION`, `INVALID_CURSOR`, `INVALID_SEARCH_QUERY`
 - Generic: `VALIDATION_ERROR{field}`, `NOT_FOUND`, `RATE_LIMITED{retry_after}`, `SERVICE_UNAVAILABLE`, `TIMEOUT`, `INTERNAL`, `CLIENT_TOO_OLD` (added with rolling updates, D-47)
@@ -562,9 +562,9 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 
 ---
 
-## Lobby and game lifecycle
+## Game lifecycle and the lobby
 
-### D-22 — Lobby: starting a game
+### D-22 — Pregame: starting a game
 
 - **The host starts the game by pressing Start.** The button is enabled once four seats are filled and every human player is marked ready. Nothing starts automatically.
 - **Keep the ready step.** AI players count as ready. The host marks ready like every other human, so the others can see when the host is ready to start; pressing Start does not stand in for it.
@@ -574,17 +574,17 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 
 **Why:** v2 started a game the instant four seats were filled and everyone was ready, and never cleared ready flags. A host adding an AI to the fourth seat started the game at once, and a game could begin with a line-up some ready players had never seen. A mid-game leave was not announced unless an AI then moved, and leaving a finished game turned the seat into an AI.
 
-### D-23 — Lobby: taking a seat
+### D-23 — Pregame: taking a seat
 
 - **A joining player takes the lowest free seat.** Players do not choose a seat in the first version.
-- **A human may take an AI's seat in a lobby.** When a lobby has no free seat but contains an AI, the join action is offered as taking the AI's seat: the lowest-seated AI is removed and the human sits there. This needs no approval from the host. It is a visible, deliberate action in the interface, not a hidden side effect.
+- **A human may take an AI's seat in the pregame.** When a game not yet started has no free seat but contains an AI, the join action is offered as taking the AI's seat: the lowest-seated AI is removed and the human sits there. This needs no approval from the host. It is a visible, deliberate action in the interface, not a hidden side effect.
 - Taking an AI's seat is a table change, so it clears ready flags (D-22). The host stays in control by not pressing Start, and may add the AI back by removing a seat.
 - **Opening a game's link shows the game, with the action that fits its state:**
 
   | Game state | What the visitor sees |
   |---|---|
-  | Lobby with a free or AI seat | The table, with a **Take a seat** button |
-  | Lobby, four humans seated | The table, read-only, marked as full |
+  | Pregame, with a free or AI seat | The table, with a **Take a seat** button |
+  | Pregame, four humans seated | The table, read-only, marked as full |
   | In progress or finished | The game, as a spectator |
   | A game the visitor left | **Take your seat back** |
 
@@ -593,20 +593,20 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 
 **Why:** v2's server already let a joining human displace an AI, but silently and without any control in the interface. Its "Copy invite" link opened a read-only view, so the recipient had to find the game in the lobby list to join.
 
-### D-24 — Lobby: the host, and how games end early
+### D-24 — Pregame: the host, and how games end early
 
 **The host**
 
 - The host is the player who created the game. Show host controls to the actual host, never by seat number.
-- **When the host leaves a lobby, pass the role to the human who has been seated longest.**
+- **When the host leaves in the pregame, pass the role to the human who has been seated longest.**
 - **The same rule applies in a game in progress:** when the host leaves, the role passes to the human seated longest among those still playing. Otherwise nobody but an admin could delete the game. A former host who takes their seat back does not get the role back.
-- Host powers: manage AI seats (lobby), remove a player (lobby), start the game, delete the game.
-- **Remove player** works in the lobby only, never mid-game. A removed player may rejoin if a seat is available.
+- Host powers: manage AI seats (pregame), remove a player (pregame), start the game, delete the game.
+- **Remove player** works in the pregame only, never mid-game. A removed player may rejoin if a seat is available.
 - Renaming a game after creation is deferred.
 
-**Empty lobbies**
+**Empty games not yet started**
 
-- Delete a lobby the moment its last human leaves, in the same transaction as the leave. An empty lobby is then never stored, so none can be listed, joined or stranded by a crash. The engine treats such a lobby as closed all the same: it has no host and refuses every further change.
+- Delete a game not yet started the moment its last human leaves, in the same transaction as the leave. An empty one is then never stored, so none can be listed, joined or stranded by a crash. The engine treats such a game as closed all the same: it has no host and refuses every further change.
 
 **Abandoned games**
 
@@ -618,13 +618,13 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 
 **Deleting**
 
-- The host may delete a lobby or a game in progress, after a confirmation. Everyone in the game is told and returned to the lobby. The game's data is removed.
+- The host may delete a game not yet started or one in progress, after a confirmation. Everyone in the game is told and returned to the lobby page. The game's data is removed.
 - A finished game cannot be deleted by the host. Nor can an abandoned one, which has no host.
 - **Who may delete is decided by the game service, not the engine.** It is a rule about what the site keeps, not about play: deleting moves the game to no next state, and an admin's deletion is the same operation under a different permission. The engine says who the host is, since the role passes on by a rule of the table.
-- The engine emits no event when a game is gone, whether its host deleted it or its last human left the lobby. The game service reports the deletion. A stream watching the game sends a message of its own for it and ends; a client that connects later learns it from the state: the game is not found.
+- The engine emits no event when a game is gone, whether its host deleted it or its last human left before it started. The game service reports the deletion. A stream watching the game sends a message of its own for it and ends; a client that connects later learns it from the state: the game is not found.
 - **An admin may delete any game in any state,** including a finished one, from the game's page. The same confirmation and notification apply, and the deletion is recorded in the admin audit log.
 
-**Why:** in v2 the creator stayed host forever, even after leaving, and host controls were shown to whoever sat in seat 0. Empty lobbies stayed listed indefinitely. Deletion was allowed in any state, including finished games, and notified nobody.
+**Why:** in v2 the creator stayed host forever, even after leaving, and host controls were shown to whoever sat in seat 0. Empty games not yet started stayed listed indefinitely. Deletion was allowed in any state, including finished games, and notified nobody.
 
 ### D-25 — Leaving, rejoining and watching
 
@@ -697,8 +697,8 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 
 | List | Contents | Kept current by |
 |---|---|---|
-| My games | Lobbies and games in progress where the user is seated, or that they left and can rejoin | The lobby stream |
-| Games to join | Lobbies with a free or AI seat | The lobby stream |
+| My games | Games not yet started and games in progress where the user is seated, or that they left and can rejoin | The lobby stream |
+| Games to join | Games not yet started with a free or AI seat | The lobby stream |
 | Games to watch | Games in progress that the user is not in | The lobby stream |
 | Recently finished | The user's own five most recent finished games, linking to the full history page (D-26) | Fetched when the lobby opens |
 
@@ -708,7 +708,7 @@ Each entry shows the game's name, the host and the players' names. Do not pagina
 
 - Add a third server stream, `WatchLobby`, open only while the lobby page is showing. A tab therefore never holds more than two streams: the user stream plus either the lobby stream or a game stream (D-08).
 - It carries the two public lists and the caller's own games. Send the full lists when the stream opens and whenever they change.
-- Each backend instance reads the lobbies and games in progress once per change, for every lobby stream it holds. Each stream's message is divided from that one read for its own user, in memory: the user's own games, and the two public lists.
+- Each backend instance reads the games not yet started and the games in progress once per change, for every lobby stream it holds. Each stream's message is divided from that one read for its own user, in memory: the user's own games, and the two public lists.
 - **"My games" is on this stream and not the user stream.** It is shown only on the lobby page, every change to one of its entries is already a change to a public list, and it costs no query of its own. On the user stream it would be sent to every page, and every move would have to wake everyone seated.
 - After any commit that changes a public list (a game created, joined, started, finished or deleted), publish a "lobby changed" notification with no data; each instance re-runs the query (D-09).
 - Limit updates to at most one per second per stream, combining changes in between.
@@ -732,7 +732,7 @@ Replace v2's "next waiting game" cache with a list the server pushes.
   - The "Next Game" button goes to the first entry that is not the game on screen.
   - The button shows a **count** of waiting games, not counting the game on screen. There is no cap.
   - A game counts as waiting on a user when it has started and it is their turn to bid, pick trump or play.
-  - **A game that has not started waits on nobody.** A lobby waiting for a ready mark, or for its host to press Start, is not in the list. Counting those was decided first and reversed: the list is for games in play.
+  - **A game that has not started waits on nobody.** A game waiting for a ready mark, or for its host to press Start, is not in the list. Counting those was decided first and reversed: the list is for games in play.
 - The waiting marker is per seat (a `waiting_since` on `game_seats`), written with the instant the wait began. The instant is passed to the query and not read from the database's clock, because it orders the list.
 
 **Why:** v2's server said only "something changed" and left the browser to work out the answer, which took about 420 lines of client code and 950 lines of tests and was still not correct: a failed refetch froze the button until the page was reloaded, other tabs and devices never learned that a turn had ended, and leaving or deleting a game notified nobody.
@@ -896,7 +896,7 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 **The game room**
 
 - The app remains a single-page application, and a game keeps one address for its whole life.
-- Behind that address, a small parent component looks at the game's phase and shows exactly one of three components: Setup (lobby), Table (bidding, trump choice, play) or Game Over (finished).
+- Behind that address, a small parent component looks at the game's phase and shows exactly one of three components: Setup (pregame), Table (bidding, trump choice, play) or Game Over (finished).
 - Do not give the phases separate addresses. The phase is a fact held by the server, so the screen can never disagree with the game.
 - Create the trick area once; the layout function arranges it (D-33).
 
@@ -1049,7 +1049,7 @@ These are mandatory:
 2. the hidden-information property (D-14);
 3. two connections racing to move in the same game, proving exactly one succeeds;
 4. the disconnect-and-resync scenarios (D-39);
-5. lobby lifecycle tests: join, leave, rejoin, ready, start, host transfer, AI seats;
+5. pregame lifecycle tests: join, leave, rejoin, ready, start, host transfer, AI seats;
 6. one complete game against AI players in a real browser, run against two backend instances (D-09), built with the game room (step 7 of D-51);
 7. a move made through one backend instance arriving on a stream held by another (D-09), built with the streams (step 6).
 
@@ -1059,7 +1059,7 @@ These are mandatory:
 - As each area is built, go through its section and for every line either write the test or record why it no longer applies, so that dropping a v2 test is a decision and not an oversight.
 - Start with engine rules, error codes, sign-up and admin rules, version handling, and waiting-games ordering.
 
-**Why:** v2 had no whole-game property, no hidden-information assertion, no concurrent race, no disconnect-and-resync sequence, no lobby tests and no browser tests.
+**Why:** v2 had no whole-game property, no hidden-information assertion, no concurrent race, no disconnect-and-resync sequence, no tests of the pregame and no browser tests.
 
 ### D-42 — Frontend tests: fake only the server
 

@@ -20,7 +20,7 @@ import (
 // other seats. Every change is made at the given instant, so a wait of the
 // host that begins with any of them is dated at that instant.
 func startedHostedBy(t tb, tx pgx.Tx, seed engine.Seed, host engine.PlayerID, humans int, at time.Time) (*table, []engine.PlayerID) {
-	h := newLobbyHostedBy(t, tx, seed, host)
+	h := newPregameHostedBy(t, tx, seed, host)
 	users := []engine.PlayerID{host}
 	for len(users) < humans {
 		u := newUser(t, tx)
@@ -218,12 +218,12 @@ func TestWaitingGamesDoesNotListAStartedGameWhileAnAIPlayerActs(t *testing.T) {
 	}
 }
 
-func TestWaitingGamesNeverListsALobby(t *testing.T) {
+func TestWaitingGamesNeverListsAPregame(t *testing.T) {
 	t.Parallel()
 	tx := testdb.Tx(t)
 	at := day(2020, 1, 1)
 	host, guest := newUser(t, tx), newUser(t, tx)
-	h := newLobbyHostedBy(t, tx, seedFrom(550), host)
+	h := newPregameHostedBy(t, tx, seedFrom(550), host)
 	none := func(step string) {
 		t.Helper()
 		for _, u := range []engine.PlayerID{host, guest} {

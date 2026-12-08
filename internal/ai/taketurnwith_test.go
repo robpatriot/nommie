@@ -100,14 +100,14 @@ func TestTakeTurnWithNotAITurn(t *testing.T) {
 		}
 		human = turn.State
 	}
-	lobby, err := engine.NewLobby(engine.Seed{1}, 1)
+	pregame, err := engine.NewPregame(engine.Seed{1}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	states := playOut(t, start(t, engine.Seed{3}, allDefault()))
 	finished := states[len(states)-1]
 
-	for name, state := range map[string]engine.State{"human": human, "lobby": lobby, "finished": finished} {
+	for name, state := range map[string]engine.State{"human": human, "pregame": pregame, "finished": finished} {
 		if _, err := ai.TakeTurnWith(state, players); !errors.Is(err, ai.ErrNotAITurn) {
 			t.Errorf("%s: err = %v, want ErrNotAITurn", name, err)
 		}

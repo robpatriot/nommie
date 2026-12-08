@@ -33,9 +33,9 @@ func seSeed() engine.Seed { return engine.Seed{3, 1, 4, 1, 5, 9, 2, 6} }
 
 func seStart(t lsT) (engine.Bidding, []engine.Event) {
 	t.Helper()
-	b, events, err := engine.StartWithoutLobby(seSeed(), aiSeats)
+	b, events, err := engine.StartWithoutPregame(seSeed(), aiSeats)
 	if err != nil {
-		t.Fatalf("StartWithoutLobby: %v", err)
+		t.Fatalf("StartWithoutPregame: %v", err)
 	}
 	return b, events
 }
@@ -90,7 +90,7 @@ func TestStartedEventsStartGame(t *testing.T) {
 	}
 }
 
-func TestStartedEventsStartWithoutLobby(t *testing.T) {
+func TestStartedEventsStartWithoutPregame(t *testing.T) {
 	t.Parallel()
 	seed := seSeed()
 	b, events := seStart(t)
@@ -103,12 +103,12 @@ func TestStartedEventsStartWithoutLobby(t *testing.T) {
 	}
 }
 
-func TestStartedEventsStartWithoutLobbyFreeSeat(t *testing.T) {
+func TestStartedEventsStartWithoutPregameFreeSeat(t *testing.T) {
 	t.Parallel()
 	for free := range engine.Seats {
 		seats := aiSeats
 		seats[free] = nil
-		_, events, err := engine.StartWithoutLobby(seSeed(), seats)
+		_, events, err := engine.StartWithoutPregame(seSeed(), seats)
 		if err == nil {
 			t.Errorf("free seat %d: no error", free)
 		}
@@ -246,9 +246,9 @@ func TestStartedEventsWholeGames(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
 		g := playGame(t, nil)
-		_, startEvents, err := engine.StartWithoutLobby(g.seed, aiSeats)
+		_, startEvents, err := engine.StartWithoutPregame(g.seed, aiSeats)
 		if err != nil {
-			t.Fatalf("StartWithoutLobby: %v", err)
+			t.Fatalf("StartWithoutPregame: %v", err)
 		}
 		if want := []engine.Event{engine.RoundStarted{Number: 1, Dealer: g.start.Dealer}}; !slices.Equal(startEvents, want) {
 			t.Fatalf("start events %#v, want %#v", startEvents, want)

@@ -56,7 +56,7 @@
     "BID_NOT_ALLOWED": "{reason, select, BID_REASON_OUT_OF_RANGE {Dichiara tra {min} e {max}.} BID_REASON_ZERO_LIMIT {Hai dichiarato 0 in ciascuno degli ultimi tre giri, quindi non puoi dichiarare di nuovo 0.} BID_REASON_DEALER_SUM {Come mazziere, la tua dichiarazione non può far sì che il totale delle dichiarazioni sia uguale al numero di prese.} other {Questa dichiarazione non è consentita.}}",
     "CARD_NOT_IN_HAND": "Non hai quella carta.",
     "MUST_FOLLOW_SUIT": "Devi rispondere al seme.",
-    "NOT_IN_LOBBY": "Si può fare solo prima che la partita inizi.",
+    "NOT_IN_PREGAME": "Si può fare solo prima che la partita inizi.",
     "GAME_OVER": "Questa partita è finita.",
     "NO_SEAT_TO_TAKE_BACK": "Non hai un posto da riprendere in questa partita.",
     "NOT_HOST": "Solo l’host può farlo.",

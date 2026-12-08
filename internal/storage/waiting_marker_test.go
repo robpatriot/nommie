@@ -64,16 +64,16 @@ func waitTimes(t tb, tx pgx.Tx, id storage.GameID) map[engine.PlayerID]time.Time
 
 // checkMarker requires the seats marked in the database to be exactly the
 // people the engine says the game waits on, no AI seat to be marked, no seat of
-// a lobby to be marked, and the game to be in the list of each given user
-// exactly when they are waited on.
+// an unstarted game to be marked, and the game to be in the list of each given
+// user exactly when they are waited on.
 func checkMarker(t tb, tx pgx.Tx, h *table, users []engine.PlayerID) {
 	want := sortedPlayers(engine.WaitingOn(h.g.State))
 	got := markedUsers(t, tx, h.g.ID)
 	if !slices.Equal(got, want) {
 		t.Fatalf("in %T the marked seats are %v, the engine waits on %v", h.g.State, got, want)
 	}
-	if _, lobby := h.g.State.(engine.Lobby); lobby && len(got) != 0 {
-		t.Fatalf("a lobby has the seats of %v marked", got)
+	if _, pregame := h.g.State.(engine.Pregame); pregame && len(got) != 0 {
+		t.Fatalf("an unstarted game has the seats of %v marked", got)
 	}
 	if n := queryInt(t, tx, "SELECT count(*) FROM game_seats WHERE game_id = $1 AND kind = 'ai' AND waiting_since IS NOT NULL", h.g.ID); n != 0 {
 		t.Fatalf("%d AI seats are marked", n)
@@ -100,13 +100,13 @@ func (c *clock) tick() time.Time {
 	return c.now
 }
 
-// newLobbyHostedBy creates a lobby hosted by host.
-func newLobbyHostedBy(t tb, tx pgx.Tx, seed engine.Seed, host engine.PlayerID) *table {
-	lobby, err := engine.NewLobby(seed, host)
+// newPregameHostedBy creates an unstarted game hosted by host.
+func newPregameHostedBy(t tb, tx pgx.Tx, seed engine.Seed, host engine.PlayerID) *table {
+	pregame, err := engine.NewPregame(seed, host)
 	if err != nil {
-		t.Fatalf("new lobby: %v", err)
+		t.Fatalf("new game: %v", err)
 	}
-	created, err := storage.CreateGame(t.Context(), tx, "test game", lobby)
+	created, err := storage.CreateGame(t.Context(), tx, "test game", pregame)
 	if err != nil {
 		t.Fatalf("creating a game: %v", err)
 	}
@@ -172,14 +172,14 @@ type run struct {
 	startAt time.Time
 }
 
-// newRun creates a lobby hosted by a new user, with the given number of users
-// in all (the first is the host, the others have not joined).
+// newRun creates an unstarted game hosted by a new user, with the given number
+// of users in all (the first is the host, the others have not joined).
 func newRun(t tb, tx pgx.Tx, seed engine.Seed, humans int) *run {
 	host := newUser(t, tx)
 	r := &run{
 		t:     t,
 		tx:    tx,
-		h:     newLobbyHostedBy(t, tx, seed, host),
+		h:     newPregameHostedBy(t, tx, seed, host),
 		users: []engine.PlayerID{host},
 		clk:   newClock(),
 		model: map[engine.PlayerID]time.Time{},
@@ -265,7 +265,7 @@ func (r *run) due(user engine.PlayerID) bool {
 	return slices.Contains(engine.WaitingOn(r.h.g.State), user)
 }
 
-// start fills the lobby to the given number of humans, with AI players in the
+// start fills the game to the given number of humans, with AI players in the
 // other seats, marks everyone ready and starts the game.
 func (r *run) start() {
 	host := r.users[0]
@@ -281,7 +281,7 @@ func (r *run) start() {
 	r.startAndCheck()
 }
 
-// startAndCheck starts a full, ready lobby, and requires the wait of whoever
+// startAndCheck starts a full, ready game, and requires the wait of whoever
 // must bid first, a human, to begin at the instant of the start, and nobody to
 // be marked when an AI player must.
 func (r *run) startAndCheck() {
@@ -327,9 +327,9 @@ func wholeGame(t tb, tx pgx.Tx, n int) int {
 	}
 	r.table(u2, engine.SetReady{Ready: false})
 	r.table(u2, engine.SetReady{Ready: true})
-	// The lobby is full and ready, and waits on nobody.
+	// The game is full and ready, and waits on nobody.
 	if got := markedUsers(t, tx, r.h.g.ID); len(got) != 0 {
-		t.Fatalf("a full, ready lobby has the seats of %v marked", got)
+		t.Fatalf("a full, ready unstarted game has the seats of %v marked", got)
 	}
 	r.startAndCheck()
 	keptAtStart := r.kept
@@ -364,7 +364,7 @@ func TestMarkerMatchesEngineThroughAWholeGame(t *testing.T) {
 	}
 }
 
-func TestNoSeatOfALobbyIsEverMarked(t *testing.T) {
+func TestNoSeatOfAPregameIsEverMarked(t *testing.T) {
 	t.Parallel()
 	tx := testdb.Tx(t)
 	r := newRun(t, tx, seedFrom(305), 2)

@@ -56,7 +56,7 @@
     "BID_NOT_ALLOWED": "{reason, select, BID_REASON_OUT_OF_RANGE {Sage zwischen {min} und {max} an.} BID_REASON_ZERO_LIMIT {Du hast in jeder der letzten drei Runden 0 angesagt und kannst nicht noch einmal 0 ansagen.} BID_REASON_DEALER_SUM {Als Geber darfst du nicht so ansagen, dass die Ansagen zusammen die Zahl der Stiche ergeben.} other {Diese Ansage ist nicht erlaubt.}}",
     "CARD_NOT_IN_HAND": "Du hast diese Karte nicht.",
     "MUST_FOLLOW_SUIT": "Du musst Farbe bekennen.",
-    "NOT_IN_LOBBY": "Das geht nur, bevor das Spiel beginnt.",
+    "NOT_IN_PREGAME": "Das geht nur, bevor das Spiel beginnt.",
     "GAME_OVER": "Dieses Spiel ist beendet.",
     "NO_SEAT_TO_TAKE_BACK": "Du hast in diesem Spiel keinen Platz, den du zurücknehmen kannst.",
     "NOT_HOST": "Das kann nur der Gastgeber.",

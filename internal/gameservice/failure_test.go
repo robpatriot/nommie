@@ -18,7 +18,7 @@ import (
 func TestCancelledTableChangeLeavesTheGameAsItWas(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, host := e.lobby()
+	id, host := e.pregame()
 	before := e.view(id, host)
 
 	ctx, cancel := context.WithCancel(t.Context())

@@ -9,9 +9,9 @@ import (
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 )
 
-// The host deletes a lobby: everything stored for it goes, every later call
-// answers GAME_NOT_FOUND, and another game is left as it was.
-func TestTheHostDeletesALobby(t *testing.T) {
+// The host deletes an unstarted game: everything stored for it goes, every
+// later call answers GAME_NOT_FOUND, and another game is left as it was.
+func TestTheHostDeletesAPregame(t *testing.T) {
 	t.Parallel()
 	g := newGameEnv(t)
 	c := g.client
@@ -23,7 +23,7 @@ func TestTheHostDeletesALobby(t *testing.T) {
 
 	rows := storedRows(t, g.acc.pool, id)
 	if rows["games"] != 1 || rows["game_seats"] != 2 {
-		t.Fatalf("a lobby of two stores %v", rows)
+		t.Fatalf("an unstarted game of two stores %v", rows)
 	}
 	users := countUsers(t, g.acc.pool)
 	gok(hana, c.DeleteGame, &nommiev1.DeleteGameRequest{GameId: id, Version: hana.current(id)})
@@ -49,7 +49,7 @@ func TestTheHostDeletesALobby(t *testing.T) {
 	}
 }
 
-// Anyone but the host is refused, in a lobby and in a game in progress, and
+// Anyone but the host is refused, in the pregame and in a game in progress, and
 // nothing is removed.
 func TestOnlyTheHostMayDelete(t *testing.T) {
 	t.Parallel()
@@ -57,7 +57,7 @@ func TestOnlyTheHostMayDelete(t *testing.T) {
 	c := g.client
 	eve := g.person("Eve")
 
-	lobby, people := g.fullLobby("Ann", "Ben")
+	pregame, people := g.fullPregame("Ann", "Ben")
 	tb := g.startedTable("Cal", "Dot", "Eli", "Fay")
 	for _, s := range []struct {
 		name  string
@@ -65,7 +65,7 @@ func TestOnlyTheHostMayDelete(t *testing.T) {
 		host  *gamer
 		other []*gamer
 	}{
-		{"a lobby", lobby, people[0], []*gamer{people[1], eve}},
+		{"an unstarted game", pregame, people[0], []*gamer{people[1], eve}},
 		{"a game in progress", tb.id, tb.seats[0], []*gamer{tb.seats[1], tb.seats[3], eve}},
 	} {
 		before := s.host.game(s.id)
@@ -129,15 +129,15 @@ func TestTheHostRolePassesOnLeaving(t *testing.T) {
 	g := newGameEnv(t)
 	c := g.client
 
-	// In a lobby.
-	id, people := g.fullLobby("Ann", "Ben", "Cat")
+	// In an unstarted game.
+	id, people := g.fullPregame("Ann", "Ben", "Cat")
 	ann, ben, cat := people[0], people[1], people[2]
 	gok(ann, c.LeaveGame, &nommiev1.LeaveGameRequest{GameId: id, Version: ann.current(id)})
-	lobby := lobbyOf(t, ben.game(id))
-	if lobby.GetHostUserId() != ben.id || !lobby.GetViewerIsHost() {
-		t.Errorf("after the host left the lobby, the host is %d (viewer is host: %v), want Ben, %d", lobby.GetHostUserId(), lobby.GetViewerIsHost(), ben.id)
+	pregame := pregameOf(t, ben.game(id))
+	if pregame.GetHostUserId() != ben.id || !pregame.GetViewerIsHost() {
+		t.Errorf("after the host left the unstarted game, the host is %d (viewer is host: %v), want Ben, %d", pregame.GetHostUserId(), pregame.GetViewerIsHost(), ben.id)
 	}
-	if lobbyOf(t, cat.game(id)).GetViewerIsHost() || lobbyOf(t, ann.game(id)).GetViewerIsHost() {
+	if pregameOf(t, cat.game(id)).GetViewerIsHost() || pregameOf(t, ann.game(id)).GetViewerIsHost() {
 		t.Error("someone other than the new host is shown host controls")
 	}
 	_, err := gcall(ann, c.DeleteGame, &nommiev1.DeleteGameRequest{GameId: id, Version: ben.current(id)})

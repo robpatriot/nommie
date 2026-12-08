@@ -72,7 +72,7 @@ func TestLoadRefusesDamagedRoundInPlay(t *testing.T) {
 		{"the phase says bidding", "UPDATE games SET phase = 'bidding' WHERE id = $1"},
 		{"the phase says trump selection", "UPDATE games SET phase = 'trump_selection' WHERE id = $1"},
 		{"the phase says finished", "UPDATE games SET phase = 'finished' WHERE id = $1"},
-		{"the phase says lobby", "UPDATE games SET phase = 'lobby' WHERE id = $1"},
+		{"the phase says pregame", "UPDATE games SET phase = 'pregame' WHERE id = $1"},
 		{"the seed is not the one the hands were dealt from", "UPDATE games SET seed = decode(repeat('ab', 32), 'hex') WHERE id = $1"},
 	})
 }
@@ -96,7 +96,7 @@ func TestLoadRefusesDamagedBidding(t *testing.T) {
 		{"the phase says trump selection with three bids", "UPDATE games SET phase = 'trump_selection' WHERE id = $1"},
 		{"the phase says playing with three bids", "UPDATE games SET phase = 'playing' WHERE id = $1"},
 		{"the phase says finished", "UPDATE games SET phase = 'finished' WHERE id = $1"},
-		{"the phase says lobby", "UPDATE games SET phase = 'lobby' WHERE id = $1"},
+		{"the phase says pregame", "UPDATE games SET phase = 'pregame' WHERE id = $1"},
 	})
 }
 
@@ -163,7 +163,7 @@ func TestLoadRefusesDamagedFinishedGame(t *testing.T) {
 		{"a round is missing", "DELETE FROM rounds WHERE game_id = $1 AND number = 7"},
 		{"the phase says playing", "UPDATE games SET phase = 'playing' WHERE id = $1"},
 		{"the phase says bidding", "UPDATE games SET phase = 'bidding' WHERE id = $1"},
-		{"the phase says lobby", "UPDATE games SET phase = 'lobby' WHERE id = $1"},
+		{"the phase says pregame", "UPDATE games SET phase = 'pregame' WHERE id = $1"},
 	})
 }
 
@@ -204,23 +204,23 @@ func TestLoadRefusesAStartedGameWithAFreeSeat(t *testing.T) {
 	})
 }
 
-func TestLobbyWithAFreeSeatLoads(t *testing.T) {
+func TestPregameWithAFreeSeatLoads(t *testing.T) {
 	t.Parallel()
 	tx := testdb.Tx(t)
 	h, host := newTable(t, tx, seedFrom(39))
 	h.must(host, engine.AddAI{AI: cautious})
 	h.must(host, engine.RemoveAI{Seat: 1})
-	lobby, ok := h.g.State.(engine.Lobby)
-	if !ok || lobby.Seats[1] != nil {
+	pregame, ok := h.g.State.(engine.Pregame)
+	if !ok || pregame.Seats[1] != nil {
 		t.Fatalf("setup: the game is %+v", h.g.State)
 	}
 	got, err := storage.Load(t.Context(), tx, h.g.ID)
-	if err != nil || got.State.Phase() != engine.PhaseLobby {
-		t.Fatalf("a lobby with free seats: %+v, %v", got.State, err)
+	if err != nil || got.State.Phase() != engine.PhasePregame {
+		t.Fatalf("an unstarted game with free seats: %+v, %v", got.State, err)
 	}
 }
 
-func TestLoadRefusesALobbyWithRounds(t *testing.T) {
+func TestLoadRefusesAPregameWithRounds(t *testing.T) {
 	t.Parallel()
 	tx := testdb.Tx(t)
 	h, _ := newTable(t, tx, seedFrom(35))

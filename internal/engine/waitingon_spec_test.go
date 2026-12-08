@@ -42,15 +42,15 @@ func woMove(t fataler, state engine.State, seat engine.Seat, action engine.Actio
 	return next
 }
 
-// woLobby returns a lobby created by players[0], with the others seated after
-// them in order.
-func woLobby(t fataler, players ...engine.PlayerID) engine.State {
+// woPregame returns an unstarted game created by players[0], with the others
+// seated after them in order.
+func woPregame(t fataler, players ...engine.PlayerID) engine.State {
 	t.Helper()
-	lobby, err := engine.NewLobby(woSeed(), players[0])
+	pregame, err := engine.NewPregame(woSeed(), players[0])
 	if err != nil {
-		t.Fatalf("NewLobby: %v", err)
+		t.Fatalf("NewPregame: %v", err)
 	}
-	var state engine.State = lobby
+	var state engine.State = pregame
 	for _, p := range players[1:] {
 		state = woStep(t, state, p, engine.Join{})
 	}
@@ -61,7 +61,7 @@ func woLobby(t fataler, players ...engine.PlayerID) engine.State {
 // to 3, in bidding.
 func woStarted(t fataler) engine.State {
 	t.Helper()
-	state := woLobby(t, 1, 2, 3, 4)
+	state := woPregame(t, 1, 2, 3, 4)
 	for p := engine.PlayerID(1); p <= 4; p++ {
 		state = woStep(t, state, p, engine.SetReady{Ready: true})
 	}
@@ -82,7 +82,7 @@ func woWant(t fataler, state engine.State, want ...engine.PlayerID) {
 // woSeats returns who sits where, read through the public view.
 func woSeats(state engine.State) [engine.Seats]engine.Occupant {
 	switch v := engine.ViewFor(state, engine.Spectator()).(type) {
-	case engine.LobbyView:
+	case engine.PregameView:
 		return v.Seats
 	case engine.BiddingView:
 		return v.Seats
@@ -98,20 +98,20 @@ func woSeats(state engine.State) [engine.Seats]engine.Occupant {
 	return [engine.Seats]engine.Occupant{}
 }
 
-func TestWaitingOnLobbyHostAloneNotReady(t *testing.T) {
+func TestWaitingOnPregameHostAloneNotReady(t *testing.T) {
 	t.Parallel()
-	woWant(t, woLobby(t, 1))
+	woWant(t, woPregame(t, 1))
 }
 
-func TestWaitingOnLobbyHostAloneReadyWithFreeSeats(t *testing.T) {
+func TestWaitingOnPregameHostAloneReadyWithFreeSeats(t *testing.T) {
 	t.Parallel()
-	state := woStep(t, woLobby(t, 1), 1, engine.SetReady{Ready: true})
+	state := woStep(t, woPregame(t, 1), 1, engine.SetReady{Ready: true})
 	woWant(t, state)
 }
 
-func TestWaitingOnLobbyWaitsOnNobodyWhoeverIsUnready(t *testing.T) {
+func TestWaitingOnPregameWaitsOnNobodyWhoeverIsUnready(t *testing.T) {
 	t.Parallel()
-	state := woLobby(t, 10, 5, 7)
+	state := woPregame(t, 10, 5, 7)
 	woWant(t, state)
 
 	state = woStep(t, state, 5, engine.SetReady{Ready: true})
@@ -124,9 +124,9 @@ func TestWaitingOnLobbyWaitsOnNobodyWhoeverIsUnready(t *testing.T) {
 	woWant(t, state)
 }
 
-func TestWaitingOnLobbyAIPlayersAreNeverWaitedOn(t *testing.T) {
+func TestWaitingOnPregameAIPlayersAreNeverWaitedOn(t *testing.T) {
 	t.Parallel()
-	state := woLobby(t, 1)
+	state := woPregame(t, 1)
 	for range 3 {
 		state = woStep(t, state, 1, engine.AddAI{AI: woStandIn})
 	}
@@ -137,9 +137,9 @@ func TestWaitingOnLobbyAIPlayersAreNeverWaitedOn(t *testing.T) {
 	woWant(t, state)
 }
 
-func TestWaitingOnLobbyFullAndAllReadyWaitsOnNobodyNotEvenTheHost(t *testing.T) {
+func TestWaitingOnPregameFullAndAllReadyWaitsOnNobodyNotEvenTheHost(t *testing.T) {
 	t.Parallel()
-	state := woLobby(t, 1, 2, 3, 4)
+	state := woPregame(t, 1, 2, 3, 4)
 	for p := engine.PlayerID(2); p <= 4; p++ {
 		state = woStep(t, state, p, engine.SetReady{Ready: true})
 	}
@@ -149,18 +149,18 @@ func TestWaitingOnLobbyFullAndAllReadyWaitsOnNobodyNotEvenTheHost(t *testing.T) 
 	woWant(t, state)
 }
 
-func TestWaitingOnLobbyFreeSeatAndEveryoneReadyWaitsOnNobody(t *testing.T) {
+func TestWaitingOnPregameFreeSeatAndEveryoneReadyWaitsOnNobody(t *testing.T) {
 	t.Parallel()
-	state := woLobby(t, 1, 2, 3)
+	state := woPregame(t, 1, 2, 3)
 	for p := engine.PlayerID(1); p <= 3; p++ {
 		state = woStep(t, state, p, engine.SetReady{Ready: true})
 	}
 	woWant(t, state)
 }
 
-func TestWaitingOnLobbyAfterTheHostRolePassed(t *testing.T) {
+func TestWaitingOnPregameAfterTheHostRolePassed(t *testing.T) {
 	t.Parallel()
-	state := woLobby(t, 1, 2, 3)
+	state := woPregame(t, 1, 2, 3)
 	state = woStep(t, state, 1, engine.Leave{}) // seat 0 free; host is now 2
 	woWant(t, state)
 
@@ -207,7 +207,7 @@ func TestWaitingOnFirstStateAfterStart(t *testing.T) {
 
 	t.Run("AI to bid or human to bid", func(t *testing.T) {
 		t.Parallel()
-		state := woLobby(t, 1)
+		state := woPregame(t, 1)
 		for range 3 {
 			state = woStep(t, state, 1, engine.AddAI{AI: woStandIn})
 		}
@@ -273,7 +273,7 @@ func TestWaitingOnFinishedGameIsNobody(t *testing.T) {
 
 func TestWaitingOnAbandonedGameIsNobody(t *testing.T) {
 	t.Parallel()
-	state := woLobby(t, 1)
+	state := woPregame(t, 1)
 	for range 3 {
 		state = woStep(t, state, 1, engine.AddAI{AI: woStandIn})
 	}
@@ -290,7 +290,7 @@ func TestWaitingOnAbandonedGameIsNobody(t *testing.T) {
 // the human seat in seat 0 is waited on when it is theirs.
 func TestWaitingOnHostAddedAIWaitsOnNobody(t *testing.T) {
 	t.Parallel()
-	state := woLobby(t, 1)
+	state := woPregame(t, 1)
 	for range 3 {
 		state = woStep(t, state, 1, engine.AddAI{AI: woStandIn})
 	}
@@ -397,7 +397,7 @@ func woInvariants(t *rapid.T, state engine.State) {
 	}
 
 	switch engine.ViewFor(state, engine.Spectator()).(type) {
-	case engine.LobbyView:
+	case engine.PregameView:
 		woWant(t, state)
 	case engine.BiddingView, engine.TrumpSelectionView, engine.PlayingView:
 		seat, ok := engine.ToAct(state)
@@ -421,8 +421,9 @@ func woInvariants(t *rapid.T, state engine.State) {
 	}
 }
 
-// TestWaitingOnProperty builds a lobby, starts it and plays the game out with
-// humans leaving and returning, checking WaitingOn at every state reached.
+// TestWaitingOnProperty builds an unstarted game, starts it and plays the game
+// out with humans leaving and returning, checking WaitingOn at every state
+// reached.
 func TestWaitingOnProperty(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(rt *rapid.T) {
@@ -434,11 +435,11 @@ func TestWaitingOnProperty(t *testing.T) {
 		seed := drawSeed(rt)
 		rng := rand.New(rand.NewPCG(rapid.Uint64().Draw(rt, "pick 1"), rapid.Uint64().Draw(rt, "pick 2")))
 
-		lobby, err := engine.NewLobby(seed, players[0])
+		pregame, err := engine.NewPregame(seed, players[0])
 		if err != nil {
-			rt.Fatalf("NewLobby: %v", err)
+			rt.Fatalf("NewPregame: %v", err)
 		}
-		var state engine.State = lobby
+		var state engine.State = pregame
 		woInvariants(rt, state)
 		for _, p := range players[1:] {
 			state = woStep(rt, state, p, engine.Join{})

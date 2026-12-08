@@ -137,7 +137,7 @@ the next game to go to, and to count them.
   due. It waits on nobody while an AI player is to act, and that includes
   an AI playing for a human who left.
 - A game that has not started waits on nobody, whoever has yet to say they
-  are ready or to start it. So a lobby is never in the list.
+  are ready or to start it. So it is never in the list.
 - A finished or abandoned game waits on nobody.
 
 The engine decides this (`engine.WaitingOn`). Storage writes it on each
@@ -179,7 +179,7 @@ waiting on before it or is waiting on after it: for a move, the player who
 made it and the human now due. A change to a game's table can alter the
 order of a list without altering who is waited on, and the same rule covers
 it. Nobody else's list can have changed. A change that leaves a game in
-its lobby wakes no user stream, and creating a game is not announced:
+its pregame wakes no user stream, and creating a game is not announced:
 nobody can be watching it.
 
 Failures of the database, the ways a stream ends, the check of its request,

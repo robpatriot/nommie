@@ -15,7 +15,7 @@ import (
 	"github.com/robpatriot/nommie/internal/testdb"
 )
 
-func TestLobbyChangesRoundTrip(t *testing.T) {
+func TestPregameChangesRoundTrip(t *testing.T) {
 	t.Parallel()
 	tx := testdb.Tx(t)
 	h, host := newTable(t, tx, seedFrom(1))
@@ -44,13 +44,13 @@ func TestLobbyChangesRoundTrip(t *testing.T) {
 	}
 }
 
-func TestEmptyLobbyRoundTrips(t *testing.T) {
+func TestEmptyPregameRoundTrips(t *testing.T) {
 	t.Parallel()
 	tx := testdb.Tx(t)
 	h, host := newTable(t, tx, seedFrom(2))
 	h.must(host, engine.Leave{})
-	lobby, ok := h.g.State.(engine.Lobby)
-	if !ok || !lobby.Empty() {
+	pregame, ok := h.g.State.(engine.Pregame)
+	if !ok || !pregame.Empty() {
 		t.Fatalf("after the last human left, the game is %+v", h.g.State)
 	}
 }
@@ -111,15 +111,15 @@ func TestRandomTableChangesRoundTrip(t *testing.T) {
 		// covered as well.
 		if rapid.Bool().Draw(t, "start") {
 			for range engine.Seats {
-				if lobby, ok := h.g.State.(engine.Lobby); ok && !lobby.Empty() {
-					tryChange(t, h, lobby.Host, engine.AddAI{AI: cautious})
+				if pregame, ok := h.g.State.(engine.Pregame); ok && !pregame.Empty() {
+					tryChange(t, h, pregame.Host, engine.AddAI{AI: cautious})
 				}
 			}
 			for _, u := range users {
 				tryChange(t, h, u, engine.SetReady{Ready: true})
 			}
-			if lobby, ok := h.g.State.(engine.Lobby); ok && !lobby.Empty() {
-				tryChange(t, h, lobby.Host, engine.StartGame{})
+			if pregame, ok := h.g.State.(engine.Pregame); ok && !pregame.Empty() {
+				tryChange(t, h, pregame.Host, engine.StartGame{})
 			}
 			for range rapid.IntRange(0, 10).Draw(t, "after start") {
 				tryChange(t, h, who.Draw(t, "player"), drawTableAction(t, users))

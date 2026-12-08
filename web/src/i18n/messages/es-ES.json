@@ -56,7 +56,7 @@
     "BID_NOT_ALLOWED": "{reason, select, BID_REASON_OUT_OF_RANGE {Apuesta entre {min} y {max}.} BID_REASON_ZERO_LIMIT {Has apostado 0 en cada una de las tres últimas rondas, así que no puedes volver a apostar 0.} BID_REASON_DEALER_SUM {Como repartidor, tu apuesta no puede hacer que las apuestas sumen el número de bazas.} other {Esa apuesta no está permitida.}}",
     "CARD_NOT_IN_HAND": "No tienes esa carta.",
     "MUST_FOLLOW_SUIT": "Debes seguir el palo.",
-    "NOT_IN_LOBBY": "Eso solo se puede hacer antes de que empiece la partida.",
+    "NOT_IN_PREGAME": "Eso solo se puede hacer antes de que empiece la partida.",
     "GAME_OVER": "Esta partida ha terminado.",
     "NO_SEAT_TO_TAKE_BACK": "No tienes ningún asiento que recuperar en esta partida.",
     "NOT_HOST": "Solo el anfitrión puede hacer eso.",

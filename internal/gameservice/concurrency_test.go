@@ -47,7 +47,7 @@ func requireOneWinner(t *testing.T, outs []outcome, sent int64) {
 func TestStrangersJoiningTheLastSeatTogether(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, host := e.lobby()
+	id, host := e.pregame()
 	e.table(id, host, engine.AddAI{AI: ai.Default()})
 	e.table(id, host, engine.AddAI{AI: ai.Default()})
 	before := e.view(id, host)

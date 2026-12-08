@@ -24,7 +24,7 @@ func lcStandIn(p engine.PlayerID) engine.AI {
 	return engine.AI{Personality: "standin", Difficulty: string(rune('a' + int(p)))}
 }
 
-// lcGame returns round 1 of a started game of four humans, from the lobby.
+// lcGame returns round 1 of a started game of four humans, from the pregame.
 func lcGame(t lsT) engine.State {
 	t.Helper()
 	l := lsJoin(t, lsNew(t, 1), 2, 3, 4)
@@ -51,7 +51,7 @@ func lcGameOf(s engine.State) (engine.Game, bool) {
 		return s.Game, true
 	case engine.Abandoned:
 		return s.Game, true
-	case engine.Lobby:
+	case engine.Pregame:
 		return engine.Game{}, false
 	}
 	return engine.Game{}, false
@@ -61,7 +61,7 @@ func lcInProgress(s engine.State) bool {
 	switch s.Phase() {
 	case engine.PhaseBidding, engine.PhaseTrumpSelection, engine.PhasePlaying:
 		return true
-	case engine.PhaseLobby, engine.PhaseFinished, engine.PhaseAbandoned:
+	case engine.PhasePregame, engine.PhaseFinished, engine.PhaseAbandoned:
 	}
 	return false
 }
@@ -85,7 +85,7 @@ func lcSansTable(s engine.State) engine.State {
 	case engine.Abandoned:
 		s.Seats, s.Host = [engine.Seats]engine.Occupant{}, 0
 		return s
-	case engine.Lobby:
+	case engine.Pregame:
 		return s
 	}
 	return s
@@ -100,7 +100,7 @@ func lcHands(s engine.State) (engine.Hands, bool) {
 		return s.Hands, true
 	case engine.Playing:
 		return s.Hands, true
-	case engine.Lobby, engine.Finished, engine.Abandoned:
+	case engine.Pregame, engine.Finished, engine.Abandoned:
 	}
 	return engine.Hands{}, false
 }
@@ -330,7 +330,7 @@ func TestLifecycleSpecOnlyOriginalPlayerTakesSeatBack(t *testing.T) {
 			if err := lsRefused(t, left, 9, engine.TakeSeatBack{}); !errors.As(err, new(engine.NoSeatToTakeBackError)) {
 				t.Errorf("stranger's TakeSeatBack gave %T", err)
 			}
-			// Nor can anyone sit in it with the lobby's actions.
+			// Nor can anyone sit in it with the pregame's actions.
 			for _, a := range []engine.TableAction{engine.Join{}, engine.TakeAISeat{}} {
 				for _, p := range []engine.PlayerID{9, 3} {
 					_ = lsRefused(t, left, p, a)
@@ -383,7 +383,7 @@ func TestLifecycleSpecReturnsGoToOwnSeats(t *testing.T) {
 func TestLifecycleSpecHostAddedAISeatCannotBeTaken(t *testing.T) {
 	t.Parallel()
 	seats := [engine.Seats]engine.Occupant{engine.Human{Player: 1, Joined: 1}, engine.AI{}, engine.AI{}, engine.AI{}}
-	bidding, _, err := engine.StartWithoutLobby(lsSeed(), seats)
+	bidding, _, err := engine.StartWithoutPregame(lsSeed(), seats)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -452,7 +452,7 @@ func TestLifecycleSpecHostPassesInSeatedLongestOrder(t *testing.T) {
 	t.Parallel()
 	state := lcGame(t)
 	if !lcJoinedOrder(state) {
-		t.Fatal("the lobby did not number the humans in the order they sat down")
+		t.Fatal("the pregame did not number the humans in the order they sat down")
 	}
 	// Player 2 leaves and returns: if the return counted as sitting down anew,
 	// player 3 would now be longer seated.
@@ -580,7 +580,7 @@ func TestLifecycleSpecAbandonedGameRefusesLeaveAndReturn(t *testing.T) {
 func TestLifecycleSpecOneHumanAmongAIsAbandonsOnLeave(t *testing.T) {
 	t.Parallel()
 	seats := [engine.Seats]engine.Occupant{engine.Human{Player: 1, Joined: 1}, engine.AI{}, engine.AI{}, engine.AI{}}
-	bidding, _, err := engine.StartWithoutLobby(lsSeed(), seats)
+	bidding, _, err := engine.StartWithoutPregame(lsSeed(), seats)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -678,7 +678,7 @@ func lcHandOf(v engine.View) []engine.Card {
 		return v.Hand
 	case engine.PlayingView:
 		return v.Hand
-	case engine.LobbyView, engine.FinishedView, engine.AbandonedView:
+	case engine.PregameView, engine.FinishedView, engine.AbandonedView:
 	}
 	return nil
 }
@@ -692,7 +692,7 @@ func lcChoices(v engine.View) int {
 		return len(v.Choices)
 	case engine.PlayingView:
 		return len(v.Playable)
-	case engine.LobbyView, engine.FinishedView, engine.AbandonedView:
+	case engine.PregameView, engine.FinishedView, engine.AbandonedView:
 	}
 	return 0
 }
@@ -713,7 +713,7 @@ func lcAsSpectator(v engine.View) engine.View {
 		v.Viewer, v.CanTakeSeatBack = engine.Spectator(), false
 		v.Hand, v.Playable = lcNilIfEmpty(v.Hand), lcNilIfEmpty(v.Playable)
 		return v
-	case engine.LobbyView, engine.FinishedView, engine.AbandonedView:
+	case engine.PregameView, engine.FinishedView, engine.AbandonedView:
 	}
 	return v
 }

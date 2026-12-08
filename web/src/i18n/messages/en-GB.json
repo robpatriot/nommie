@@ -56,7 +56,7 @@
     "BID_NOT_ALLOWED": "{reason, select, BID_REASON_OUT_OF_RANGE {Bid between {min} and {max}.} BID_REASON_ZERO_LIMIT {You’ve bid 0 in each of the last three rounds, so you can’t bid 0 again.} BID_REASON_DEALER_SUM {As dealer, your bid can’t make the bids add up to the number of tricks.} other {That bid isn’t allowed.}}",
     "CARD_NOT_IN_HAND": "You don’t hold that card.",
     "MUST_FOLLOW_SUIT": "You must follow suit.",
-    "NOT_IN_LOBBY": "That can only be done before the game starts.",
+    "NOT_IN_PREGAME": "That can only be done before the game starts.",
     "GAME_OVER": "This game has ended.",
     "NO_SEAT_TO_TAKE_BACK": "You have no seat to take back in this game.",
     "NOT_HOST": "Only the host can do that.",

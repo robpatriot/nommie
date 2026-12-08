@@ -82,12 +82,12 @@ func ruleCode(rule engine.RuleError) (nommiev1.ErrorCode, []string) {
 		return nommiev1.ErrorCode_ERROR_CODE_CARD_NOT_IN_HAND, []string{"card", e.Card.String()}
 	case engine.MustFollowSuitError:
 		return nommiev1.ErrorCode_ERROR_CODE_MUST_FOLLOW_SUIT, []string{"suit", suitToWire(e.Suit).String()}
-	case engine.NotInLobbyError:
-		return nommiev1.ErrorCode_ERROR_CODE_NOT_IN_LOBBY, []string{"phase", phaseToWire(e.Phase).String()}
-	case engine.LobbyClosedError:
-		// A lobby is deleted in the transaction that empties it, so a closed
-		// one is never there to act on. To the caller it is a game that is
-		// gone.
+	case engine.NotInPregameError:
+		return nommiev1.ErrorCode_ERROR_CODE_NOT_IN_PREGAME, []string{"phase", phaseToWire(e.Phase).String()}
+	case engine.PregameClosedError:
+		// An unstarted game is deleted in the transaction that empties it, so a
+		// closed one is never there to act on. To the caller it is a game that
+		// is gone.
 		return nommiev1.ErrorCode_ERROR_CODE_GAME_NOT_FOUND, nil
 	case engine.GameOverError:
 		return nommiev1.ErrorCode_ERROR_CODE_GAME_OVER, []string{"phase", phaseToWire(e.Phase).String()}

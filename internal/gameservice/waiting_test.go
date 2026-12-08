@@ -93,11 +93,11 @@ func (e *env) requireNoChange(what string, c gameservice.Change, version int64) 
 	sameWaited(e.t, what, c.Waited)
 }
 
-// fullLobby returns a lobby of two humans and two AI players, with nobody
-// ready.
-func (e *env) fullLobby() (storage.GameID, engine.PlayerID, engine.PlayerID) {
+// fullPregame returns an unstarted game of two humans and two AI players, with
+// nobody ready.
+func (e *env) fullPregame() (storage.GameID, engine.PlayerID, engine.PlayerID) {
 	e.t.Helper()
-	id, host := e.lobby()
+	id, host := e.pregame()
 	guest := e.user()
 	e.table(id, guest, engine.Join{})
 	e.table(id, host, engine.AddAI{AI: ai.Default()})
@@ -186,7 +186,7 @@ func ordered(ws []waitModel) []storage.GameID {
 	return ids
 }
 
-func TestACreatedLobbyIsInNobodysList(t *testing.T) {
+func TestACreatedPregameIsInNobodysList(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	host := e.user()
@@ -198,10 +198,10 @@ func TestACreatedLobbyIsInNobodysList(t *testing.T) {
 	}
 }
 
-func TestLobbyChangesWaitOnNobody(t *testing.T) {
+func TestPregameChangesWaitOnNobody(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, host := e.lobby()
+	id, host := e.pregame()
 	guest := e.user()
 
 	c := e.table(id, guest, engine.Join{})
@@ -220,7 +220,7 @@ func TestLobbyChangesWaitOnNobody(t *testing.T) {
 	e.requireNoChange("a second ready mark", c, before)
 
 	c = e.table(id, guest, engine.SetReady{Ready: true})
-	sameWaited(t, "the last ready mark of a lobby with free seats", c.Waited)
+	sameWaited(t, "the last ready mark of an unstarted game with free seats", c.Waited)
 	e.requireNotListed("the last ready mark", id, host, guest)
 
 	c = e.table(id, guest, engine.SetReady{Ready: false})
@@ -228,17 +228,17 @@ func TestLobbyChangesWaitOnNobody(t *testing.T) {
 	e.requireNotListed("taking back a ready mark", id, host, guest)
 }
 
-func TestWaitedOfTheLastReadyMarkOfAFullLobby(t *testing.T) {
+func TestWaitedOfTheLastReadyMarkOfAFullPregame(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, host, guest := e.fullLobby()
+	id, host, guest := e.fullPregame()
 
 	c := e.table(id, host, engine.SetReady{Ready: true})
 	sameWaited(t, "the host's ready mark", c.Waited)
 
 	c = e.table(id, guest, engine.SetReady{Ready: true})
 	sameWaited(t, "the last ready mark", c.Waited)
-	e.requireNotListed("a full, ready lobby", id, host, guest)
+	e.requireNotListed("a full, ready unstarted game", id, host, guest)
 }
 
 func TestWaitedOfAGameStarting(t *testing.T) {
@@ -247,7 +247,7 @@ func TestWaitedOfAGameStarting(t *testing.T) {
 	// The deal is random, so the first bidder is sometimes an AI player: run
 	// several starts.
 	for range 6 {
-		id, host, guest := e.fullLobby()
+		id, host, guest := e.fullPregame()
 		e.table(id, host, engine.SetReady{Ready: true})
 		e.table(id, guest, engine.SetReady{Ready: true})
 
@@ -339,11 +339,11 @@ func TestWaitedOfAnAIMove(t *testing.T) {
 	}
 }
 
-func TestWaitedOfALeaveThatDeletesTheLobby(t *testing.T) {
+func TestWaitedOfALeaveThatDeletesThePregame(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 
-	id, host := e.lobby()
+	id, host := e.pregame()
 	c, err := e.svc.ChangeTable(t.Context(), id, host, e.view(id, host).Version, engine.Leave{}, time.Now())
 	if err != nil {
 		t.Fatal(err)
@@ -351,12 +351,12 @@ func TestWaitedOfALeaveThatDeletesTheLobby(t *testing.T) {
 	if !c.Deleted || c.Version != 0 {
 		t.Fatalf("the last human leaving: %+v, want a deleted game", c)
 	}
-	sameWaited(t, "the last human leaving an unready lobby", c.Waited)
+	sameWaited(t, "the last human leaving an unready unstarted game", c.Waited)
 	if got := e.waiting(host); len(got) != 0 {
-		t.Fatalf("the list after the lobby is gone is %v", got)
+		t.Fatalf("the list after the game is gone is %v", got)
 	}
 
-	id, host = e.lobby()
+	id, host = e.pregame()
 	e.table(id, host, engine.SetReady{Ready: true})
 	c, err = e.svc.ChangeTable(t.Context(), id, host, e.view(id, host).Version, engine.Leave{}, time.Now())
 	if err != nil {
@@ -365,18 +365,18 @@ func TestWaitedOfALeaveThatDeletesTheLobby(t *testing.T) {
 	if !c.Deleted {
 		t.Fatalf("the last human leaving: %+v, want a deleted game", c)
 	}
-	sameWaited(t, "the last human leaving a ready lobby", c.Waited)
+	sameWaited(t, "the last human leaving a ready unstarted game", c.Waited)
 }
 
-func TestWaitedOfALeaveThatLeavesTheLobby(t *testing.T) {
+func TestWaitedOfALeaveThatLeavesThePregame(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, host := e.lobby()
+	id, host := e.pregame()
 	guest := e.user()
 	e.table(id, guest, engine.Join{})
 	c := e.table(id, guest, engine.Leave{})
 	if c.Deleted {
-		t.Fatal("a guest leaving deleted the lobby")
+		t.Fatal("a guest leaving deleted the game")
 	}
 	sameWaited(t, "a guest leaving", c.Waited)
 	e.requireNotListed("a guest leaving", id, host, guest)
@@ -386,7 +386,7 @@ func TestWaitedOfADelete(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 
-	id, host := e.lobby()
+	id, host := e.pregame()
 	guest := e.user()
 	e.table(id, guest, engine.Join{})
 	c, err := e.svc.Delete(t.Context(), id, host, e.view(id, host).Version)
@@ -396,17 +396,17 @@ func TestWaitedOfADelete(t *testing.T) {
 	if !c.Deleted {
 		t.Fatalf("Delete: %+v, want a deleted game", c)
 	}
-	sameWaited(t, "deleting a lobby", c.Waited)
+	sameWaited(t, "deleting an unstarted game", c.Waited)
 
-	// A full lobby that is ready to be started.
-	id, host, guest = e.fullLobby()
+	// A full game that is ready to be started.
+	id, host, guest = e.fullPregame()
 	e.table(id, host, engine.SetReady{Ready: true})
 	e.table(id, guest, engine.SetReady{Ready: true})
 	c, err = e.svc.Delete(t.Context(), id, host, e.view(id, host).Version)
 	if err != nil {
 		t.Fatal(err)
 	}
-	sameWaited(t, "deleting a ready lobby", c.Waited)
+	sameWaited(t, "deleting a ready unstarted game", c.Waited)
 
 	// A started game: those it was waiting on before.
 	id, users := e.started(2)
@@ -431,12 +431,12 @@ func TestServiceWaitingGamesAgreesWithStorageAndOrdersByWait(t *testing.T) {
 		t.Fatalf("a user with no seats has the list %v", got)
 	}
 
-	// A lobby the user hosts is never listed.
-	if _, err := e.svc.CreateGame(t.Context(), u, "lobby"); err != nil {
+	// An unstarted game the user hosts is never listed.
+	if _, err := e.svc.CreateGame(t.Context(), u, "pregame"); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.waiting(u); len(got) != 0 {
-		t.Fatalf("a lobby is listed: %v", got)
+		t.Fatalf("an unstarted game is listed: %v", got)
 	}
 
 	// The waits begin at chosen instants, not in the order of the games'

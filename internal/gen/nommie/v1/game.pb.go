@@ -280,7 +280,7 @@ type Phase int32
 
 const (
 	Phase_PHASE_UNSPECIFIED     Phase = 0
-	Phase_PHASE_LOBBY           Phase = 1
+	Phase_PHASE_PREGAME         Phase = 1
 	Phase_PHASE_BIDDING         Phase = 2
 	Phase_PHASE_TRUMP_SELECTION Phase = 3
 	Phase_PHASE_PLAYING         Phase = 4
@@ -293,7 +293,7 @@ const (
 var (
 	Phase_name = map[int32]string{
 		0: "PHASE_UNSPECIFIED",
-		1: "PHASE_LOBBY",
+		1: "PHASE_PREGAME",
 		2: "PHASE_BIDDING",
 		3: "PHASE_TRUMP_SELECTION",
 		4: "PHASE_PLAYING",
@@ -302,7 +302,7 @@ var (
 	}
 	Phase_value = map[string]int32{
 		"PHASE_UNSPECIFIED":     0,
-		"PHASE_LOBBY":           1,
+		"PHASE_PREGAME":         1,
 		"PHASE_BIDDING":         2,
 		"PHASE_TRUMP_SELECTION": 3,
 		"PHASE_PLAYING":         4,
@@ -875,7 +875,7 @@ type GameSnapshot struct {
 	Viewer  *Viewer `protobuf:"bytes,4,opt,name=viewer,proto3" json:"viewer,omitempty"`
 	// Types that are valid to be assigned to State:
 	//
-	//	*GameSnapshot_Lobby
+	//	*GameSnapshot_Pregame
 	//	*GameSnapshot_Bidding
 	//	*GameSnapshot_TrumpSelection
 	//	*GameSnapshot_Playing
@@ -951,10 +951,10 @@ func (x *GameSnapshot) GetState() isGameSnapshot_State {
 	return nil
 }
 
-func (x *GameSnapshot) GetLobby() *LobbyState {
+func (x *GameSnapshot) GetPregame() *PregameState {
 	if x != nil {
-		if x, ok := x.State.(*GameSnapshot_Lobby); ok {
-			return x.Lobby
+		if x, ok := x.State.(*GameSnapshot_Pregame); ok {
+			return x.Pregame
 		}
 	}
 	return nil
@@ -1009,8 +1009,8 @@ type isGameSnapshot_State interface {
 	isGameSnapshot_State()
 }
 
-type GameSnapshot_Lobby struct {
-	Lobby *LobbyState `protobuf:"bytes,5,opt,name=lobby,proto3,oneof"`
+type GameSnapshot_Pregame struct {
+	Pregame *PregameState `protobuf:"bytes,5,opt,name=pregame,proto3,oneof"`
 }
 
 type GameSnapshot_Bidding struct {
@@ -1033,7 +1033,7 @@ type GameSnapshot_Abandoned struct {
 	Abandoned *AbandonedState `protobuf:"bytes,10,opt,name=abandoned,proto3,oneof"`
 }
 
-func (*GameSnapshot_Lobby) isGameSnapshot_State() {}
+func (*GameSnapshot_Pregame) isGameSnapshot_State() {}
 
 func (*GameSnapshot_Bidding) isGameSnapshot_State() {}
 
@@ -1045,7 +1045,7 @@ func (*GameSnapshot_Finished) isGameSnapshot_State() {}
 
 func (*GameSnapshot_Abandoned) isGameSnapshot_State() {}
 
-type LobbySeat struct {
+type PregameSeat struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Occupant *Occupant              `protobuf:"bytes,1,opt,name=occupant,proto3" json:"occupant,omitempty"`
 	// Whether the human in the seat has said they are ready to start.
@@ -1054,20 +1054,20 @@ type LobbySeat struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *LobbySeat) Reset() {
-	*x = LobbySeat{}
+func (x *PregameSeat) Reset() {
+	*x = PregameSeat{}
 	mi := &file_nommie_v1_game_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *LobbySeat) String() string {
+func (x *PregameSeat) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*LobbySeat) ProtoMessage() {}
+func (*PregameSeat) ProtoMessage() {}
 
-func (x *LobbySeat) ProtoReflect() protoreflect.Message {
+func (x *PregameSeat) ProtoReflect() protoreflect.Message {
 	mi := &file_nommie_v1_game_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1079,31 +1079,31 @@ func (x *LobbySeat) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use LobbySeat.ProtoReflect.Descriptor instead.
-func (*LobbySeat) Descriptor() ([]byte, []int) {
+// Deprecated: Use PregameSeat.ProtoReflect.Descriptor instead.
+func (*PregameSeat) Descriptor() ([]byte, []int) {
 	return file_nommie_v1_game_proto_rawDescGZIP(), []int{6}
 }
 
-func (x *LobbySeat) GetOccupant() *Occupant {
+func (x *PregameSeat) GetOccupant() *Occupant {
 	if x != nil {
 		return x.Occupant
 	}
 	return nil
 }
 
-func (x *LobbySeat) GetReady() bool {
+func (x *PregameSeat) GetReady() bool {
 	if x != nil {
 		return x.Ready
 	}
 	return false
 }
 
-// LobbyState is a game that has not started.
-type LobbyState struct {
+// PregameState is a game that has not started.
+type PregameState struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The four seats, the first being seat 1.
-	Seats      []*LobbySeat `protobuf:"bytes,1,rep,name=seats,proto3" json:"seats,omitempty"`
-	HostUserId int64        `protobuf:"varint,2,opt,name=host_user_id,json=hostUserId,proto3" json:"host_user_id,omitempty"`
+	Seats      []*PregameSeat `protobuf:"bytes,1,rep,name=seats,proto3" json:"seats,omitempty"`
+	HostUserId int64          `protobuf:"varint,2,opt,name=host_user_id,json=hostUserId,proto3" json:"host_user_id,omitempty"`
 	// What stops the game from starting: the seats nobody occupies, and the
 	// seats whose human is not ready. The game may start when both are empty.
 	FreeSeats     []Seat `protobuf:"varint,3,rep,packed,name=free_seats,json=freeSeats,proto3,enum=nommie.v1.Seat" json:"free_seats,omitempty"`
@@ -1115,20 +1115,20 @@ type LobbyState struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *LobbyState) Reset() {
-	*x = LobbyState{}
+func (x *PregameState) Reset() {
+	*x = PregameState{}
 	mi := &file_nommie_v1_game_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *LobbyState) String() string {
+func (x *PregameState) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*LobbyState) ProtoMessage() {}
+func (*PregameState) ProtoMessage() {}
 
-func (x *LobbyState) ProtoReflect() protoreflect.Message {
+func (x *PregameState) ProtoReflect() protoreflect.Message {
 	mi := &file_nommie_v1_game_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1140,47 +1140,47 @@ func (x *LobbyState) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use LobbyState.ProtoReflect.Descriptor instead.
-func (*LobbyState) Descriptor() ([]byte, []int) {
+// Deprecated: Use PregameState.ProtoReflect.Descriptor instead.
+func (*PregameState) Descriptor() ([]byte, []int) {
 	return file_nommie_v1_game_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *LobbyState) GetSeats() []*LobbySeat {
+func (x *PregameState) GetSeats() []*PregameSeat {
 	if x != nil {
 		return x.Seats
 	}
 	return nil
 }
 
-func (x *LobbyState) GetHostUserId() int64 {
+func (x *PregameState) GetHostUserId() int64 {
 	if x != nil {
 		return x.HostUserId
 	}
 	return 0
 }
 
-func (x *LobbyState) GetFreeSeats() []Seat {
+func (x *PregameState) GetFreeSeats() []Seat {
 	if x != nil {
 		return x.FreeSeats
 	}
 	return nil
 }
 
-func (x *LobbyState) GetNotReadySeats() []Seat {
+func (x *PregameState) GetNotReadySeats() []Seat {
 	if x != nil {
 		return x.NotReadySeats
 	}
 	return nil
 }
 
-func (x *LobbyState) GetViewerIsHost() bool {
+func (x *PregameState) GetViewerIsHost() bool {
 	if x != nil {
 		return x.ViewerIsHost
 	}
 	return false
 }
 
-func (x *LobbyState) GetJoin() JoinOption {
+func (x *PregameState) GetJoin() JoinOption {
 	if x != nil {
 		return x.Join
 	}
@@ -2006,26 +2006,25 @@ const file_nommie_v1_game_proto_rawDesc = "" +
 	"\x04kind\"[\n" +
 	"\x06Viewer\x12#\n" +
 	"\x04seat\x18\x01 \x01(\x0e2\x0f.nommie.v1.SeatR\x04seat\x12,\n" +
-	"\taway_from\x18\x02 \x01(\x0e2\x0f.nommie.v1.SeatR\bawayFrom\"\xe0\x03\n" +
+	"\taway_from\x18\x02 \x01(\x0e2\x0f.nommie.v1.SeatR\bawayFrom\"\xe6\x03\n" +
 	"\fGameSnapshot\x12\x17\n" +
 	"\agame_id\x18\x01 \x01(\x03R\x06gameId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\x03R\aversion\x12)\n" +
-	"\x06viewer\x18\x04 \x01(\v2\x11.nommie.v1.ViewerR\x06viewer\x12-\n" +
-	"\x05lobby\x18\x05 \x01(\v2\x15.nommie.v1.LobbyStateH\x00R\x05lobby\x123\n" +
+	"\x06viewer\x18\x04 \x01(\v2\x11.nommie.v1.ViewerR\x06viewer\x123\n" +
+	"\apregame\x18\x05 \x01(\v2\x17.nommie.v1.PregameStateH\x00R\apregame\x123\n" +
 	"\abidding\x18\x06 \x01(\v2\x17.nommie.v1.BiddingStateH\x00R\abidding\x12I\n" +
 	"\x0ftrump_selection\x18\a \x01(\v2\x1e.nommie.v1.TrumpSelectionStateH\x00R\x0etrumpSelection\x123\n" +
 	"\aplaying\x18\b \x01(\v2\x17.nommie.v1.PlayingStateH\x00R\aplaying\x126\n" +
 	"\bfinished\x18\t \x01(\v2\x18.nommie.v1.FinishedStateH\x00R\bfinished\x129\n" +
 	"\tabandoned\x18\n" +
 	" \x01(\v2\x19.nommie.v1.AbandonedStateH\x00R\tabandonedB\a\n" +
-	"\x05state\"R\n" +
-	"\tLobbySeat\x12/\n" +
+	"\x05state\"T\n" +
+	"\vPregameSeat\x12/\n" +
 	"\boccupant\x18\x01 \x01(\v2\x13.nommie.v1.OccupantR\boccupant\x12\x14\n" +
-	"\x05ready\x18\x02 \x01(\bR\x05ready\"\x94\x02\n" +
-	"\n" +
-	"LobbyState\x12*\n" +
-	"\x05seats\x18\x01 \x03(\v2\x14.nommie.v1.LobbySeatR\x05seats\x12 \n" +
+	"\x05ready\x18\x02 \x01(\bR\x05ready\"\x98\x02\n" +
+	"\fPregameState\x12,\n" +
+	"\x05seats\x18\x01 \x03(\v2\x16.nommie.v1.PregameSeatR\x05seats\x12 \n" +
 	"\fhost_user_id\x18\x02 \x01(\x03R\n" +
 	"hostUserId\x12.\n" +
 	"\n" +
@@ -2138,10 +2137,10 @@ const file_nommie_v1_game_proto_rawDesc = "" +
 	"\fTRUMP_HEARTS\x10\x03\x12\x10\n" +
 	"\fTRUMP_SPADES\x10\x04\x12\x0e\n" +
 	"\n" +
-	"TRUMP_NONE\x10\x05*\x99\x01\n" +
+	"TRUMP_NONE\x10\x05*\x9b\x01\n" +
 	"\x05Phase\x12\x15\n" +
-	"\x11PHASE_UNSPECIFIED\x10\x00\x12\x0f\n" +
-	"\vPHASE_LOBBY\x10\x01\x12\x11\n" +
+	"\x11PHASE_UNSPECIFIED\x10\x00\x12\x11\n" +
+	"\rPHASE_PREGAME\x10\x01\x12\x11\n" +
 	"\rPHASE_BIDDING\x10\x02\x12\x19\n" +
 	"\x15PHASE_TRUMP_SELECTION\x10\x03\x12\x11\n" +
 	"\rPHASE_PLAYING\x10\x04\x12\x12\n" +
@@ -2200,8 +2199,8 @@ var file_nommie_v1_game_proto_goTypes = []any{
 	(*Occupant)(nil),            // 12: nommie.v1.Occupant
 	(*Viewer)(nil),              // 13: nommie.v1.Viewer
 	(*GameSnapshot)(nil),        // 14: nommie.v1.GameSnapshot
-	(*LobbySeat)(nil),           // 15: nommie.v1.LobbySeat
-	(*LobbyState)(nil),          // 16: nommie.v1.LobbyState
+	(*PregameSeat)(nil),         // 15: nommie.v1.PregameSeat
+	(*PregameState)(nil),        // 16: nommie.v1.PregameState
 	(*RoundResult)(nil),         // 17: nommie.v1.RoundResult
 	(*GameProgress)(nil),        // 18: nommie.v1.GameProgress
 	(*RoundState)(nil),          // 19: nommie.v1.RoundState
@@ -2225,17 +2224,17 @@ var file_nommie_v1_game_proto_depIdxs = []int32{
 	0,  // 7: nommie.v1.Viewer.seat:type_name -> nommie.v1.Seat
 	0,  // 8: nommie.v1.Viewer.away_from:type_name -> nommie.v1.Seat
 	13, // 9: nommie.v1.GameSnapshot.viewer:type_name -> nommie.v1.Viewer
-	16, // 10: nommie.v1.GameSnapshot.lobby:type_name -> nommie.v1.LobbyState
+	16, // 10: nommie.v1.GameSnapshot.pregame:type_name -> nommie.v1.PregameState
 	22, // 11: nommie.v1.GameSnapshot.bidding:type_name -> nommie.v1.BiddingState
 	23, // 12: nommie.v1.GameSnapshot.trump_selection:type_name -> nommie.v1.TrumpSelectionState
 	25, // 13: nommie.v1.GameSnapshot.playing:type_name -> nommie.v1.PlayingState
 	26, // 14: nommie.v1.GameSnapshot.finished:type_name -> nommie.v1.FinishedState
 	27, // 15: nommie.v1.GameSnapshot.abandoned:type_name -> nommie.v1.AbandonedState
-	12, // 16: nommie.v1.LobbySeat.occupant:type_name -> nommie.v1.Occupant
-	15, // 17: nommie.v1.LobbyState.seats:type_name -> nommie.v1.LobbySeat
-	0,  // 18: nommie.v1.LobbyState.free_seats:type_name -> nommie.v1.Seat
-	0,  // 19: nommie.v1.LobbyState.not_ready_seats:type_name -> nommie.v1.Seat
-	7,  // 20: nommie.v1.LobbyState.join:type_name -> nommie.v1.JoinOption
+	12, // 16: nommie.v1.PregameSeat.occupant:type_name -> nommie.v1.Occupant
+	15, // 17: nommie.v1.PregameState.seats:type_name -> nommie.v1.PregameSeat
+	0,  // 18: nommie.v1.PregameState.free_seats:type_name -> nommie.v1.Seat
+	0,  // 19: nommie.v1.PregameState.not_ready_seats:type_name -> nommie.v1.Seat
+	7,  // 20: nommie.v1.PregameState.join:type_name -> nommie.v1.JoinOption
 	0,  // 21: nommie.v1.RoundResult.dealer:type_name -> nommie.v1.Seat
 	3,  // 22: nommie.v1.RoundResult.trump:type_name -> nommie.v1.Trump
 	12, // 23: nommie.v1.GameProgress.seats:type_name -> nommie.v1.Occupant
@@ -2283,7 +2282,7 @@ func file_nommie_v1_game_proto_init() {
 		(*Occupant_Ai)(nil),
 	}
 	file_nommie_v1_game_proto_msgTypes[5].OneofWrappers = []any{
-		(*GameSnapshot_Lobby)(nil),
+		(*GameSnapshot_Pregame)(nil),
 		(*GameSnapshot_Bidding)(nil),
 		(*GameSnapshot_TrumpSelection)(nil),
 		(*GameSnapshot_Playing)(nil),

@@ -165,9 +165,9 @@ func (p *gamer) unchanged(id int64, before *nommiev1.GameSnapshot) {
 // current returns the game's version.
 func (p *gamer) current(id int64) int64 { return p.game(id).GetVersion() }
 
-// fullLobby creates a lobby for the first person and seats the others in it,
-// in order. Nobody is ready.
-func (g *gameEnv) fullLobby(names ...string) (int64, []*gamer) {
+// fullPregame creates an unstarted game for the first person and seats the
+// others in it, in order. Nobody is ready.
+func (g *gameEnv) fullPregame(names ...string) (int64, []*gamer) {
 	g.t.Helper()
 	people := make([]*gamer, len(names))
 	for i, n := range names {
@@ -189,7 +189,7 @@ type gameTable struct {
 
 func (g *gameEnv) startedTable(names ...string) *gameTable {
 	g.t.Helper()
-	id, people := g.fullLobby(names...)
+	id, people := g.fullPregame(names...)
 	for _, p := range people {
 		gok(p, g.client.SetReady, &nommiev1.SetReadyRequest{GameId: id, Version: p.current(id), Ready: true})
 	}
@@ -302,8 +302,8 @@ func roundOf(s *nommiev1.GameSnapshot) *nommiev1.RoundState {
 // phaseOf names the phase a snapshot is in.
 func phaseOf(s *nommiev1.GameSnapshot) nommiev1.Phase {
 	switch {
-	case s.GetLobby() != nil:
-		return nommiev1.Phase_PHASE_LOBBY
+	case s.GetPregame() != nil:
+		return nommiev1.Phase_PHASE_PREGAME
 	case s.GetBidding() != nil:
 		return nommiev1.Phase_PHASE_BIDDING
 	case s.GetTrumpSelection() != nil:
