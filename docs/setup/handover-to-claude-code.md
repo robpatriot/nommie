@@ -595,15 +595,17 @@ removes worktrees.
   - The server was recreated with 500 connections, the init and the durability settings on
     2026-12-07 from the stream's worktree. `just db-down` removes the container; the next
     `just db-up` makes it from the files of the checkout that runs it.
-  - Two databases in the old form, `nommie_test_template` and
-    `nommie_test_shared`, may remain on the server. `prune` rightly refuses
-    them. Drop them by hand once, by exact name.
   - **Measured on a 16-core machine:** one integration run takes about 40
     seconds, as before, and peaks at about 60 connections and 45 databases.
     Both grow with the number of cores, since tests run in parallel.
-  - **Not yet proven:** `clean` dropping the databases of a really removed
-    worktree. `scripts/databases drop-slug` was exercised on a made-up
-    slug beside near-miss names; the call from `clean` has only been read.
+  - **Proven on 2026-12-07:** `clean` removed the worktree of the stream
+    that built this, after its own pull request merged, and then dropped
+    the slug's development database.
+  - `clean --dry-run` lists the databases it would drop. `drop-slug
+    --dry-run` allows one worktree to hold the slug and names it; a real
+    drop refuses any holder, and both refuse two. Exercised by calling
+    `drop-slug` with no holder, one and two; not yet seen from
+    `clean --dry-run` on a worktree whose pull request has merged.
   - **Residual risks:** a run killed outright (`kill -9`, a closed
     terminal that takes the shell with it) leaves databases until
     `just db-prune`; a machine under the load of many runs could push a
@@ -619,10 +621,9 @@ removes worktrees.
   too: it checks the branch as it would a worktree's, returns the checkout
   to `main` and deletes the branch.
 - **Not yet proven against GitHub:**
-  - removing a worktree whose own pull request has merged. The checks were
-    exercised on worktrees made at the head commits of old merged pull
-    requests, and on every reason to refuse; the first real removal is the
-    proof. Run `scripts/worktree clean --dry-run` first.
+  - deleting a branch GitHub left behind. The first real removal of a
+    worktree after its own merge worked (2026-12-07), but GitHub had already
+    deleted the branch.
   - the conflict flow. Rehearse it once: open a throwaway pull request from
     a stream cut before another merged and changing the same line; confirm
     `scripts/worktree list` shows the conflict, merge `origin/main` in, then

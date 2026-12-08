@@ -30,7 +30,9 @@ Usage: scripts/databases COMMAND
   drop-slug SLUG [--dry-run]
                      drop every database of the worktree with that slug: its
                      test databases and its development database. Refused
-                     while a worktree holds the slug.
+                     while a worktree holds the slug. With --dry-run, one
+                     such worktree is named and the databases still listed:
+                     what removing it would then drop.
 
 For scripts/test:
   cap                print the most test databases one slug may hold
@@ -243,11 +245,20 @@ cmd_drop_slug() {
   [ "$slug" != "$MAIN_SLUG" ] || die "$MAIN_SLUG is the main checkout, not a worktree; its leftovers go with prune"
   # A slug is dropped once its worktree is gone. One that a worktree still
   # holds, or holds again because a name was reused, is that worktree's.
-  local path
+  local path holders=()
   while IFS= read -r path; do
-    grep -qsxF "WORKTREE_SLUG=$slug" "$path/.env.worktree" &&
-      die "the worktree at $path holds the slug $slug; its databases are in use"
+    grep -qsxF "WORKTREE_SLUG=$slug" "$path/.env.worktree" && holders+=("$path")
   done < <(git worktree list --porcelain | sed -n 's/^worktree //p')
+  # A dry run answers what removing the slug's worktree would then drop, so
+  # one holder does not stop it. With two, removing one leaves the databases
+  # in use by the other, and the drop would still be refused.
+  if [ ${#holders[@]} -eq 1 ] && [ "$dry_run" -eq 1 ]; then
+    echo "held by the worktree at ${holders[0]}: dropped only once it is removed"
+  elif [ ${#holders[@]} -gt 0 ]; then
+    local where=${holders[0]}
+    for path in "${holders[@]:1}"; do where+=" and at $path"; done
+    die "the slug $slug is held by the worktree at $where; its databases are in use"
+  fi
   pattern="^(${TEST_PREFIX}${slug}_${RUN_RE}_${ROLE_RE}|${DEV_PREFIX}${slug})\$"
   names=$(matching "$pattern") || die "listing the databases of $slug failed (is Postgres running? scripts/databases up)"
   if [ -z "$names" ]; then
