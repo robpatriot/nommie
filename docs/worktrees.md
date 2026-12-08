@@ -1,9 +1,10 @@
 # Worktrees for parallel streams
 
-Several streams of work run at once. Each has its own branch, its own git
-worktree and one lead session. `scripts/worktree` is the only tool that
-creates, lists or removes them (`just worktree` passes through to it). The
-rules sessions follow are in `CLAUDE.md`.
+Several streams of work run at once. Each has its own git worktree, a
+branch for each of its pull requests and one lead session at a time.
+`scripts/worktree` is the only tool that creates, lists or removes them
+(`just worktree` passes through to it). The rules sessions follow are in
+`CLAUDE.md`.
 
 A task can also be done without a worktree, on a branch in the main
 checkout, one such task at a time. The same command tidies up after it.
@@ -14,7 +15,8 @@ checkout, one such task at a time. The same command tidies up after it.
 projects/
   nommie/                  the main checkout
   nommie-worktrees/
-    <stream>/              one worktree for each stream, on branch <stream>
+    <stream>/              one worktree for each stream, first on branch
+                           <stream>
 ```
 
 The main checkout starts streams and cleans up after them. It is on `main`
@@ -35,11 +37,35 @@ session in that window. The session must start in the worktree: the agent
 hooks find the project from where the session began. Each stream keeps its
 own window, with its own diff to review.
 
+## Starting a task's next step
+
+A task too large for one pull request is merged in steps, all in one
+worktree. Once a step's pull request has merged, from inside the worktree:
+
+```
+scripts/worktree step <branch>
+```
+
+This fetches, creates `<branch>` from `origin/main`, switches the worktree
+to it, deletes the merged branch it leaves, on GitHub too if it is still
+there at the same commit, and runs the setup below, since the dependencies
+may have changed on `main`. The worktree keeps its folder, its slug, its
+ports and its databases. The step may be carried out by the session that
+did the last one or by a new one started in the same window.
+
+It changes nothing unless the worktree has no uncommitted changes and no
+untracked files, and the branch it is on passes the first check under
+"Tidying up after merges". A branch that never had a pull request is
+therefore refused. So is a switch that would replace an ignored file which
+`main` now tracks. If the merged branch cannot be deleted, the worktree is
+put back on it and the command can be run again. Exit code 3 has the
+meaning it has for `clean`.
+
 ## What setup does
 
 `scripts/worktree setup` makes the checkout it is run in usable. It runs as
-part of `new`, and is safe to run again; it never replaces a file that
-exists.
+part of `new` and of `step`, and is safe to run again; it never replaces a
+file that exists.
 
 | Step | Why |
 |---|---|
@@ -169,14 +195,16 @@ scripts/worktree clean
 ```
 
 Pull requests merge by squash, so git cannot tell that a branch was merged;
-the pull request on GitHub is the evidence, and `clean` is the only thing
-that deletes a branch.
+the pull request on GitHub is the evidence. `clean` deletes branches, and
+so does `step`, for the branch it leaves; nothing else does.
 
 If the main checkout is on a task's branch, `clean` deals with that first.
 The branch must pass the first two checks below. The checkout then switches
 to `main`, `main` is fast-forwarded, and the branch is deleted, on GitHub
 too if it is still there at the same commit. If the branch fails the checks,
-`clean` reports why and stops without examining any worktree.
+`clean` reports why and stops without examining any worktree. It also stops
+where moving the checkout to the latest `main` would replace an ignored
+file which `main` now tracks.
 
 `clean` then updates `main` and examines every worktree. A worktree is
 removed, with its branch and then the databases of its slug (its test
@@ -186,10 +214,14 @@ databases and its development database), only if:
   on `origin/main`, and the branch's tip is the commit that was that pull
   request's head when it merged;
 - it has no uncommitted changes and no untracked files;
-- its ignored files are only those setup or a build recreates:
-  `.env.worktree`, the installed dependencies, the front end's build
+- its ignored files are only those setup or a build recreates
+  (`.env.worktree`, the installed dependencies, the front end's build
   output, and a `.env` or local agent settings that still match their
-  source.
+  source) and whatever lies in a `testdata/rapid/` folder, where the
+  reproduction files of failed property tests are written. A failure that
+  repeats would have failed the task's own runs, which replay those files.
+  The record of one that does not repeat, or whose test was renamed since,
+  is lost with the worktree; that is accepted.
 
 The databases are dropped last, once the worktree is gone, and never for a
 worktree that was kept: the drop is refused while any worktree holds the

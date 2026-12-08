@@ -12,10 +12,14 @@ import (
 	"github.com/robpatriot/nommie/internal/storage"
 )
 
-// panicking is a game service that panics on every use.
-type panicking struct{}
+// panicking is a game service that panics on every use. It closes moving,
+// if that is set, as a move begins, so it can then be asked for only one.
+type panicking struct{ moving chan struct{} }
 
-func (panicking) AIMove(context.Context, storage.GameID) (gameservice.Change, error) {
+func (p panicking) AIMove(context.Context, storage.GameID) (gameservice.Change, error) {
+	if p.moving != nil {
+		close(p.moving)
+	}
 	panic("the move went wrong")
 }
 
@@ -31,9 +35,13 @@ func (silent) GameChanged(context.Context, storage.GameID) error { return nil }
 // it would end the process. The runner logs it and carries on.
 func TestAPanicInATaskIsLoggedAndEndsOnlyThatTask(t *testing.T) {
 	var logs bytes.Buffer
-	runner := aiturns.New(panicking{}, silent{}, slog.New(slog.NewTextHandler(&logs, nil)))
+	moving := make(chan struct{})
+	runner := aiturns.New(panicking{moving: moving}, silent{}, slog.New(slog.NewTextHandler(&logs, nil)))
 
 	runner.Play(t.Context(), 1)
+	// Play returns before its move begins, and a runner stopped by then
+	// begins none.
+	<-moving
 	runner.Recover(t.Context())
 	if err := runner.Stop(t.Context()); err != nil {
 		t.Fatalf("stopping after the panics: %v", err)
