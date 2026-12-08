@@ -445,9 +445,18 @@ Apply these rules whatever the transport.
 5. **The heartbeat carries the current version**, so a client that missed an update notices within one interval.
 6. **Register the subscriber before building the snapshot**, so a commit in between is not missed.
 7. **The server never sends an older version on a stream.** It tracks the last version sent on each stream. The client keeps its own check as well.
-8. **The heartbeat interval is 10 seconds,** counted from the last message of any kind. After that silence the stream reads the game's version and sends the snapshot if the game has moved on, which is what covers a lost notification (D-17), and a heartbeat if not. Ten seconds has a dropped connection noticed in about 25; the cost is one small query for each open stream. How long the page waits before giving up is set with the page (step 7 of D-51).
+8. **The heartbeat interval is 10 seconds,** counted from the last message of any kind. After that silence the stream reads the game's version and sends the snapshot if the game has moved on, which is what covers a lost notification (D-17), and a heartbeat if not. Ten seconds has a dropped connection noticed in about 25; the cost is one small query for each open stream. The page's own timings are below.
 9. **A stream opens with a snapshot,** or with a heartbeat when the version the client sent is still current.
 10. **A stream's session is looked up once, when it opens.** A stream that is open when its session ends goes on until its connection closes. This is accepted: an action is still refused, because every call looks the session up; the page closes its own streams on signing out; and what is seen is a person's own game on a browser they had signed in on. Rechecking at each heartbeat would cost a query for every open stream. Revisit it if signing out everywhere, or removing a user at once, is ever built.
+
+**The page's timings**
+
+- **Silence:** the page tears a stream down after 25 seconds with no message: two missed heartbeats and a margin.
+- **After a clean close by the server,** reconnect at once (D-21).
+- **After a failure,** wait 0.5 seconds, doubling to a cap of 10 seconds, each wait varied at random by a quarter. The wait starts again from 0.5 seconds when a new stream delivers its first message, so a stream that opens and dies at once keeps backing off.
+- **The tab becoming visible, or the browser reporting it is online,** retries at once (rule 2).
+- **The "reconnecting" indicator** (D-20) appears after 2 seconds without a live stream, so that the reconnect of a deploy shows nothing.
+- Each is a named constant of the live-state object (D-34), tested on a fake clock (D-39).
 
 **Confirmed by the spike (D-07)**
 
@@ -472,7 +481,7 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
 7. **Write each standard client reaction once:**
    - Signed out → return the user to sign-in.
    - Version conflict → take the latest state. Tell the user only if their action was rejected: a conflict on a first attempt means exactly that, so say that the game changed and to try again. A conflict on a request being repeated after a lost response usually means the first attempt landed, so say nothing; the state shows what is true.
-   - Rate limited or unavailable → wait as instructed and show one "reconnecting" indicator.
+   - Rate limited → wait as instructed. Unavailable, timeout or network failure → back off by the page's own timings (D-19). Both show the one "reconnecting" indicator.
    - Page too old → show a screen that asks the user to reload (D-47).
    - Network failure → retry reads once; repeat an action only as it was first sent, with the same version (D-17).
 8. **Never treat "unavailable" as "signed out".** Only an explicit unauthenticated error ends the session in the browser. Unavailable, timeout and network errors show the reconnecting indicator. In v2, outages used to sign users out.
@@ -493,8 +502,10 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
 - Lobby and play: defined, one for each rule error of the engine that a request can cause; `docs/api.md` lists them. Three rule errors have no code because no request can cause them: an invalid card or trump cannot be named in the API, and a closed lobby is deleted in the transaction that empties it.
 - Concurrency: `VERSION_CONFLICT{sent, current}`, and `GAME_NOT_FOUND`
 - Admin: `USER_NOT_FOUND{user_id}`, `CANNOT_REVOKE_OWN_ADMIN`, `LAST_ADMIN_PROTECTION`, `INVALID_CURSOR`, `INVALID_SEARCH_QUERY`
-- Generic: `VALIDATION_ERROR{field}`, `NOT_FOUND`, `RATE_LIMITED{retry_after}`, `SERVICE_UNAVAILABLE{retry_after}`, `TIMEOUT`, `INTERNAL`, `CLIENT_TOO_OLD` (added with rolling updates, D-47)
+- Generic: `VALIDATION_ERROR{field}`, `NOT_FOUND`, `RATE_LIMITED{retry_after}`, `SERVICE_UNAVAILABLE`, `TIMEOUT`, `INTERNAL`, `CLIENT_TOO_OLD` (added with rolling updates, D-47)
 - Client-only: `NETWORK_ERROR`, `UNKNOWN`
+
+**`SERVICE_UNAVAILABLE` carries no `retry_after`.** For a rate limit the server knows when the next call is allowed; for an outage any number would be invented. The page needs a back-off of its own anyway, for the failures that arrive with no parameter: a proxy's answer when no backend is up, a dropped network and `TIMEOUT`. One rule covers them all.
 
 **What v2 did:** errors were raised two ways, so the same code came back with different statuses depending on where it was raised. Data was tunnelled through strings: a version conflict was formatted into an English sentence and parsed back. Of 61 codes about 15 were never used and several overlapped. Streams used a second error type with no trace id, and malformed requests, unknown routes and rate-limit rejections bypassed the system altogether. In the browser, 54 translated error messages existed in all five locales but were used in one place; everywhere else the user saw the server's English text. The trace id sat behind a link in a toast that vanished after three seconds, and session expiry was handled in four separate places.
 
@@ -665,7 +676,11 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 - A user's name defaults to the one from their Google account and can be edited in settings.
 - Limit names in characters, not bytes, to a maximum of 20.
 - Names need not be unique across the site. When two players at one table share a name, tell them apart in the display, for example "Sam" and "Sam (2)".
-- An AI's name never matches a seated human's. What an AI seat is called until its naming is decided is open (O-39 in `open-items.md`).
+- **An AI seat's name is a placeholder until its naming is decided** (O-30 in `open-items.md`, step 8 of D-51). The page derives it and nothing stores or sends one:
+  - four names, one for each seat number, held in the message files. A seat keeps its number, so the name lasts the game and two AI players never share one;
+  - an AI playing for a human who left is named after them, as "AI for Sam";
+  - one function produces every seat's displayed name and applies the rule above when two at a table match, an AI's included. An AI seat always carries a marker that it is one.
+  - Numbering the AI players at the table was rejected: a human taking an AI's seat would renumber the rest.
 
 **Game names and limits**
 
@@ -764,13 +779,16 @@ Replace v2's "next waiting game" cache with a list the server pushes.
 
 **The simulator**
 
-Build it on the new engine, as a command-line program with no database:
+Build it on the new engine, as a command-line program with no database. `simulator-design.md` holds the full design and its build order; `docs/simulator.md` describes what is built.
 
-- rotate seats across games and choose the first dealer at random, so no seat is favoured;
-- derive a different game for each run from one run seed, so a run is repeatable but varied;
-- set a memory level per seat, so difficulty can be measured;
-- record every action, so play style can be examined and any game replayed;
-- report results with a margin of error.
+- Every move is made by the AI package's turn function, as the server's are. The simulator implements no rule and chooses nothing for a player.
+- **A game is a pure function of the run's header and the game's number.** Each game's seed is derived from the run's seed, and decides the first dealer, the cards and every random choice of a player.
+- **Seating follows a fixed cycle** through every different way to seat the four players, so that each holds every seat, and has every other to its left, to its right and opposite, equally often.
+- **The record is a header and each game's final scores.** No action is stored: playing a game again recovers every one. The scores are kept to find games worth examining and to check that a game replays identically.
+- Identical replay is promised under the same commit, Go version and processor type, which the header records. Players follow no arithmetic rule to extend that.
+- Report results with a margin of error, on both the share of wins and the score. Winning is the aim; the score is the more sensitive stand-in.
+- Two runs on one seed are the same games with one thing changed, and are compared game by game.
+- Set a memory level per seat, so difficulty can be measured, once the memory function exists.
 
 Judge changes to AI settings by simulator results, not by reading the code. No formal acceptance bar is set; when an AI player is good enough to release is a judgement made with the simulator's results in hand.
 
@@ -778,7 +796,7 @@ Judge changes to AI settings by simulator results, not by reading the code. No f
 
 **Measure against a varied pool.** Players are tuned and compared against a pool that includes crude players, not only copies of the candidate, and against an opponent tuned to beat the candidate. No record of human games exists; the first evidence about play against people comes from games on the live site.
 
-**Why:** v2's AI players use only "exact card" and "suit" memories, ignore the vaguer levels and never count trumps, so weakening memory would cost them little. v2's simulator always used perfect memory, never rotated seats, always dealt first from seat 0, replayed the same game when given a seed, and recorded no card plays.
+**Why:** v2's AI players use only "exact card" and "suit" memories, ignore the vaguer levels and never count trumps, so weakening memory would cost them little. v2's simulator always used perfect memory, never rotated seats, always dealt first from seat 0, replayed the same game when given a seed, could not replay a game to recover its card plays, and gave no margin of error.
 
 ### D-32 — AI turns: one move per transaction, triggered by events
 
@@ -802,7 +820,7 @@ The database always records that it is an AI's turn. Three events act on that fa
 
 **No record of the games being played.** An instance does not track which games have a task running. Two tasks on one game are harmless, as two instances are, and a table of running games is in-process state (D-09) that would need care not to drop a trigger arriving as a task ends.
 
-**A page may see part of a run of AI moves.** Several AI moves made within milliseconds reach a stream as one snapshot or several, by timing. Each is a committed state, and the version check (D-17) refuses any action based on a stale one. Committing a run in one transaction would prevent it and was rejected: it gives up one move per transaction. Showing the cards arriving one at a time, whatever snapshots came, is the page's to decide (step 7 of D-51).
+**A page may see part of a run of AI moves.** Several AI moves made within milliseconds reach a stream as one snapshot or several, by timing. Each is a committed state, and the version check (D-17) refuses any action based on a stale one. Committing a run in one transaction would prevent it and was rejected: it gives up one move per transaction. The page shows each snapshot as it arrives and adds no step between the cards: a delay on every trick would soon annoy, as a thinking delay would (D-31). The order of play shows in how the trick's cards are stacked (D-36). Look again if a run arriving at once proves confusing.
 
 Duplicate attempts by two instances are harmless. An attempt carries no version (D-17): it takes the game's lock, loads the game, and makes the move of the AI player whose turn it then is, or does nothing if no AI is to act. The second attempt therefore never repeats the first one's move. Either it finds nothing to do, or it makes the next AI player's move, which was about to be made anyway.
 
@@ -848,7 +866,8 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 
 - Use TanStack Router for pages. It checks every route, parameter and link at compile time and is built for single-page apps.
 - Use TanStack Query for ordinary request-and-response data only (history, settings, admin). Never use it to hold live game state.
-- Confirm the current state of both libraries when frontend work starts (O-36 in `open-items.md`).
+- Both were confirmed against the package registry on 2026-12-08, when frontend work started: TanStack Router 1.171 and TanStack Query 5.108, each released that week and each accepting React 19; the router's Vite plugin accepts Vite 6 and later.
+- Add TanStack Query in the change that first uses it, not before. Weigh Connect's bridge to it (`@connectrpc/connect-query`) then.
 
 **Live state**
 
@@ -923,6 +942,7 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 **The trick area**
 
 - Keep two arrangements for trick cards: a cross, with each card in front of the seat that played it, and a single row in play order with name labels. **The layout function chooses by the height available**, not the width: the cross when it fits, the row when it does not. A wide but short window therefore gets the row. (12)
+- **Stack a trick's cards in the order played**, as v2 did: the first card played lies at the bottom and each later card on top of it, so that the last card played is the one fully visible. This is how a player reads the order of play. It applies to the current trick and to the "Last trick" panel. The layout function (D-33) returns the cards in play order with their place in the stack, and overlaps them in the cross enough for the stack to show. A completed trick lists its cards by seat and names its leader; play order is the seats from the leader round.
 - The "Last trick" panel follows the displayed moment (D-35). While a completed trick is held on the table, the panel still shows the trick before it, and changes when the table clears. (19)
 - Spectators get the normal pause, with no "next leader" exception. A spectator can fall behind when the players play through their own pauses; if several tricks complete during one pause, show each in order and give only the latest the full pause. This cannot happen to a seated player. (18)
 

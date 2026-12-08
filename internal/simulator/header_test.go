@@ -1,0 +1,109 @@
+package simulator_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/robpatriot/nommie/internal/ai"
+	"github.com/robpatriot/nommie/internal/simulator"
+)
+
+func TestParsePlayerRejectsInexactNames(t *testing.T) {
+	t.Parallel()
+	errs := []string{
+		// A name that differs from the field in case.
+		"rule:readbids=false",
+		"rule:READBIDS=false",
+		"rule:ruffVoid=0.5",
+		// Two spellings of one field, and one field twice.
+		"rule:ReadBids=false,readbids=true",
+		"rule:readbids=false,ReadBids=false",
+		"rule:RuffVoid=0.5,RuffVoid=0.25",
+		// A null that would pass for a setting made.
+		"rule:ReadBids=null",
+		"rule:RuffVoid=null",
+		// Nothing after the colon.
+		"rule:",
+	}
+	for _, spec := range errs {
+		t.Run(spec, func(t *testing.T) {
+			t.Parallel()
+			if p, err := simulator.ParsePlayer(spec); err == nil {
+				t.Errorf("ParsePlayer(%q) = %+v, want an error", spec, p)
+			}
+		})
+	}
+}
+
+func TestBadHeadersAreRefused(t *testing.T) {
+	t.Parallel()
+	defaults := ai.DefaultSettings()
+	// One rule player and three random: a cycle of 4 seatings.
+	valid := func(t *testing.T) simulator.Header {
+		return newHeader(t, 1, 4, "rule", "random", "random", "random")
+	}
+	tests := []struct {
+		name   string
+		change func(h *simulator.Header)
+	}{
+		{"wrong format", func(h *simulator.Header) { h.Format = "nommie-simulator/0" }},
+		{"empty format", func(h *simulator.Header) { h.Format = "" }},
+		{"games not a whole cycle", func(h *simulator.Header) { h.Games = 3 }},
+		{"games just over a cycle", func(h *simulator.Header) { h.Games = 5 }},
+		{"zero games", func(h *simulator.Header) { h.Games = 0 }},
+		{"negative games", func(h *simulator.Header) { h.Games = -4 }},
+		{"unknown kind", func(h *simulator.Header) { h.Players[1].Kind = "other" }},
+		{"rule without settings", func(h *simulator.Header) { h.Players[0].Settings = nil }},
+		{"random with settings", func(h *simulator.Header) { h.Players[2].Settings = &defaults }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			h := valid(t)
+			tt.change(&h)
+			if _, err := simulator.Run(context.Background(), h, &bytes.Buffer{}); err == nil {
+				t.Error("Run accepted the header")
+			}
+			if g, err := simulator.Play(h, 0); err == nil {
+				t.Errorf("Play accepted the header and gave %+v", g)
+			}
+		})
+	}
+}
+
+func TestPlayRefusesAGameOutsideTheRun(t *testing.T) {
+	t.Parallel()
+	h := cheap(t, 1, 2)
+	for _, n := range []int{-1, h.Games, h.Games + 1, 1000} {
+		if g, err := simulator.Play(h, n); err == nil {
+			t.Errorf("Play(%d) in a run of %d games gave %+v, want an error", n, h.Games, g)
+		}
+	}
+}
+
+func TestRunWithACancelledContext(t *testing.T) {
+	t.Parallel()
+	h := cheap(t, 3, 2)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var buf bytes.Buffer
+	_, err := simulator.Run(ctx, h, &buf)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Run returned %v, want an error wrapping context.Canceled", err)
+	}
+	lines := strings.Split(strings.TrimSuffix(buf.String(), "\n"), "\n")
+	if len(lines) != 1 || buf.Len() == 0 {
+		t.Fatalf("record has %d lines, want the header line only:\n%s", len(lines), buf.Bytes())
+	}
+	var header simulator.Header
+	if err := json.Unmarshal([]byte(lines[0]), &header); err != nil {
+		t.Fatalf("decoding header: %v", err)
+	}
+	if header != h {
+		t.Errorf("first line is %+v, want %+v", header, h)
+	}
+}

@@ -13,10 +13,10 @@ A new session reads this document, then:
    to D-21 (the API, liveness, errors, rate limits and shutdown), D-24 to
    D-29 (deleting a game, watching, the lists and names), D-32 (AI turns)
    and D-41 (required tests). Its open items are O-35 and O-38.
-2. `docs/rewrite/open-items.md`: the ten items not yet decided, each
+2. `docs/rewrite/open-items.md`: the eight items not yet decided, each
    waiting for a later step. O-30 and O-32 are questions with options to
-   weigh; O-31 is what remains of one now mostly decided; O-33 and O-35 to
-   O-40 are smaller points to settle or confirm while building. On reaching
+   weigh; O-31 is what remains of one now mostly decided; O-33, O-35, O-37,
+   O-38 and O-40 are smaller points to settle or confirm while building. On reaching
    a step, look there for its items.
 3. `docs/rewrite/v2-reference/`: how the Rust version behaves. Background,
    not instruction. Read a file when work reaches its area; step 8
@@ -82,7 +82,7 @@ A new session reads this document, then:
   - `.github/dependabot.yml`, the weekly dependency update pull requests.
 - **`main` is protected** by a ruleset on GitHub; D-46 records its settings.
 - **The rewrite decisions are complete:** D-01 to D-51 in
-  `docs/rewrite/decisions.md`, with ten items open in
+  `docs/rewrite/decisions.md`, with eight items open in
   `docs/rewrite/open-items.md`. `decisions.md` stays as it is, edited in
   place, until the rewrite has superseded v2; its opening says how its
   content is sorted before it is deleted. The files in `docs/rewrite/v2-reference/` are
@@ -181,7 +181,10 @@ comes in three parts, each a pull request of its own, so that the eighth
 and ninth keep their numbers. The first six are done, and the first part
 of the seventh; its second part, the lobby stream, is next. The approach of
 the second and third parts is agreed and recorded under the seventh below:
-confirm it before building, and do not plan it afresh.
+confirm it before building, and do not plan it afresh. The parts are steps
+of one stream, in the worktree `user-lobby-streams`: once a part has merged
+and the next is asked for, start it there with
+`scripts/worktree step <branch>`.
 Propose each other one's approach before building it, and raise its open
 points then.
 
@@ -338,9 +341,8 @@ points then.
      sign-in endpoints, which are plain HTTP handlers outside the
      interceptor. A stream's reads have three seconds each (D-20), and so
      has each attempt at an AI move (D-32).
-   - `SERVICE_UNAVAILABLE` carries no `retry_after` parameter, though the
-     inventory in D-20 gives it one. Decide with the page (step 7) whether
-     it needs one or backs off by itself.
+   - `SERVICE_UNAVAILABLE` carries no `retry_after` parameter, and is to
+     carry none: the page backs off by itself (D-20).
 5. **The game stream** (D-08, D-09, D-18, D-19, D-21). Done, and described
    in `docs/live-updates.md`; read it before the sixth pull request.
    `internal/notify` over `LISTEN/NOTIFY`, `WatchGame`, a round's last
@@ -427,11 +429,9 @@ points then.
    - The outage test in `internal/api` meets one refused connection and so
      waits 100 ms of real time. The retry waits themselves are tested on a
      fake clock in `internal/aiturns`.
-   - **For the game room (step 7):** several AI moves may reach a page as
-     one snapshot or as several, by timing (D-32). Decide there whether
-     the page lays the cards down one at a time whatever arrived; the
-     snapshot holds the trick's cards in order and the last trick of the
-     round before, which is enough to do it.
+   - Several AI moves may reach a page as one snapshot or as several, by
+     timing (D-32). The page shows each as it arrives and adds no step
+     between the cards.
    - A game of AI players alone cannot exist: the last human leaving
      abandons it (D-24). If one is ever allowed, the runner plays it
      through with no pause and needs no change.
@@ -532,14 +532,62 @@ In each of these, go through the matching sections of
 Left for step 6, not forgotten: the settings and the admin audit tables;
 the lobby lists; and an admin's deletion of a game.
 
-The schema raised two points for later steps, now open items: how the
-finished-games list gets its final scores (O-38, step 6) and what an AI seat
-is called before its naming is decided (O-39, step 7).
+The schema raised two points for later steps: how the finished-games list
+gets its final scores (O-38, step 6), still open, and what an AI seat is
+called before its naming is decided, now settled (D-27).
 
 Both database roles of D-47 come with deployment (step 9). Until then one
 role owns the schema and runs the tests. When the second arrives, the test
 databases need its privileges granted too: default privileges belong to one
 database and are not copied from the server.
+
+### Step 7: the approved plan
+
+Step 7, the front end, runs as a parallel stream on the branch `frontend`,
+ahead of the last three pull requests of step 6. Its decisions are D-05,
+D-33 to D-37, D-39 and D-42, with D-19 and D-20 for the connection and
+errors. Read `docs/rewrite/v2-reference/v2-behaviour-ui.md` when work
+reaches its area.
+
+Eight pull requests, in order. None is built yet; the first, the layout
+function, is next, and its approach has not been proposed. Propose each
+one's approach before building it.
+
+1. **The layout function** (D-33, D-36). One pure function with its tests:
+   the width, the height and the number of cards in; the arrangement and
+   the card positions out. It returns a trick's cards in play order with
+   their place in the stack (D-36).
+2. **App foundations.** TypeScript generated from `proto/` (D-43) and the
+   Connect transport; the Vite proxy for `/api` and sign-in, with
+   `PUBLIC_URL` moved to the development server (D-10); TanStack Router
+   (D-34); `use-intl` with five locales and the translation check (D-05,
+   D-20); the tokens (D-33); the toast and the persistent indicator (D-36);
+   a home page that signs in and shows the sign-in errors; the fake server
+   for tests (D-42). Record D-34's confirmed versions if they have moved.
+3. **The live-state object** (D-19, D-34, D-39), with the timings of D-19
+   as named constants, tested on a fake clock against the disconnect
+   scenarios, and the "reconnecting" indicator.
+4. **The table, read-only.** The game room's parent component and the
+   Table: seats, hand, trick area, scores and status text. The placeholder
+   names of AI seats (D-27); choose the four names here.
+5. **Moves.** Bids, the trump choice and card play, with the pending action
+   laid over the server's state (D-34), and play by keyboard (D-37).
+6. **Pauses and the displayed moment** (D-35): the pauses, the last trick,
+   a spectator catching up, the round history. It uses the default pause
+   settings until settings exist.
+7. **Setup and Game Over,** then the complete game in a real browser
+   (D-41). Its two-instance part needs Caddy, from the ninth pull request
+   of step 6.
+8. **The lobby lists, the history, settings, admin and the guide.** Needs
+   the seventh and eighth pull requests of step 6. Add TanStack Query here
+   (D-34). It may be split when reached.
+
+Decided before any was built, on 2026-12-08, and recorded in the decisions
+named: both TanStack libraries are kept (D-34); `SERVICE_UNAVAILABLE`
+carries no `retry_after` (D-20); the page's connection timings (D-19); the
+placeholder names of AI seats (D-27); AI moves are shown as they arrive,
+with no step between the cards (D-32); a trick's cards are stacked in the
+order played (D-36).
 
 ### Deployment comes in three stages
 
@@ -611,6 +659,39 @@ In short:
 - Nothing about how well the rule player plays has been measured. The
   stream waits for the simulator to compare two configurations, then
   resumes with calibrating the bidding.
+
+### Step 8: the simulator
+
+**Read `docs/rewrite/simulator-design.md` before working on the simulator.**
+It holds the agreed design, the reasons, what was dropped, and the build
+order. `docs/simulator.md` describes what is built; D-31 records the
+decisions.
+
+Step 1 of that build order is done: `just simulate` plays a run of games one
+after another between four named players, seated in a fixed cycle, and
+writes the record (a header line, then a line of final scores for each game)
+to standard output, with a summary of mean scores and wins on standard
+error. A lint rule now limits what `internal/ai` may import.
+
+Step 2 is next: the same run on every core, with the record byte-identical
+whatever the number of workers. Then the report with margins of error
+(step 3), two runs compared game by game (step 4) and bids set against
+tricks (step 5). The AI players stream restarts after step 5.
+
+Learned on the way:
+
+- `go run` does not record the commit in a program; `go build` does. `just
+  simulate` builds first for that reason, and a program with no commit marks
+  its record as built from modified code.
+- Go marks a build as modified when the checkout holds any untracked file.
+  A record redirected into the checkout is created before the build, so the
+  run is then marked as matching no commit. Keep records outside it. This
+  came from reading and has not been seen on a clean tree: check the first
+  run made after this work is committed.
+- A slice of `engine.Seat` is a slice of bytes, which `encoding/json` writes
+  as base64. The record holds seats as whole numbers.
+- One game takes about 3 ms on one core with the rule player in one seat and
+  7 ms with it in all four.
 
 ## Later setup stages
 
@@ -713,6 +794,35 @@ removes worktrees.
     look-up, the ten-second start-up check), though two runs at once did
     not; `scripts/dev-env` trusts the slug and offset in `.env.worktree`
     to be unique, which only `scripts/worktree setup` ensures.
+- **`clean` discards the reproduction files of failed property tests**
+  (`testdata/rapid/`, built on 2026-12-08). They kept the first merged
+  stream that had any from being removed. `rapid` has no setting for where
+  it writes them, and replays each at the start of every run, so they stay
+  where they are during a task. An ignored file elsewhere under `testdata`
+  still keeps a worktree. Exercised by hand on a throwaway repository and,
+  reading only, on two live worktrees; not yet seen removing a merged
+  worktree that holds such files.
+- **A stream may merge in steps** (built on 2026-12-08). A task too large
+  for one pull request keeps its worktree: after a merge,
+  `scripts/worktree step <branch>` makes the next branch from `origin/main`
+  there and deletes the merged one, after the checks `clean` makes of a
+  branch. The next step may be done by the same session or a new one, so
+  each step still ends with this document brought up to date.
+  - Exercised by hand on a throwaway repository with a stand-in for `gh`:
+    each refusal, a remote that refused the deletion (the worktree went
+    back to the old branch and a second run finished), two steps in a row
+    (the left branch still on the remote, and already deleted there), then
+    `clean` removing the worktree after the last step. Not yet run in a
+    live worktree or against GitHub.
+  - `step`, and `clean` when it moves the main checkout to the latest
+    `main`, refuse a switch or fast-forward that would replace an ignored
+    file `main` has begun to track; git replaces such a file silently by
+    default. Both were seen refusing on the throwaway repository.
+  - The worktree's folder, slug and databases keep the stream's first name
+    whatever branch it is on.
+  - A branch with commits past its merged pull request is refused, as
+    `clean` refuses it. A stream that carried on that way on one branch
+    name finishes by merging a pull request for its present tip.
 - **The ruleset on `main` now requires a branch to be up to date** (D-46).
   When another stream merges first, a pull request waits until `origin/main`
   is merged into its branch.
