@@ -55,12 +55,18 @@ SLUG_MAX=20
 OFFSET_STEP=100
 OFFSET_MAX=9900
 
-# Ignored files a worktree may hold when it is removed, because setup or a
-# build recreates them. .env and the local agent settings are disposable
-# only while they still match their source; kept_ignored checks that.
-is_rebuildable() {
+# Ignored files a worktree may hold when it is removed. Setup or a build
+# recreates all but one kind: rapid's reproduction files, each the record of
+# a property test's failure. rapid replays them first in every run, so a
+# failure that repeats would have failed the task's own runs. One that does
+# not repeat, or whose test was since renamed, loses its record here; that
+# is accepted. The whole of a testdata/rapid folder is taken to be rapid's.
+# .env and the local agent settings are disposable only while they still
+# match their source; kept_ignored checks that.
+is_disposable() {
   case "$1" in
     "$ENV_FILE" | web/dist/ | node_modules/ | */node_modules/) return 0 ;;
+    testdata/rapid/ | */testdata/rapid/) return 0 ;;
   esac
   return 1
 }
@@ -341,17 +347,19 @@ describe_pull_requests() {
   esac
 }
 
-# kept_ignored PATH: prints the ignored files in a worktree that are not
-# known to be recreated by setup or a build. git removes ignored files with
-# a worktree without a word, so this is their only guard: it fails if git
-# cannot list them.
+# kept_ignored PATH: prints the ignored files in a worktree that may not be
+# discarded with it. git removes ignored files with a worktree without a
+# word, so this is their only guard: it fails if git cannot list them.
 kept_ignored() {
   local path=$1 file listed
-  listed=$(git -C "$path" status --porcelain --ignored) || return 1
+  # "matching" lists each path an ignore pattern names. The default names
+  # the highest folder holding nothing but ignored files, which would hide
+  # what kind of file lies inside it.
+  listed=$(git -C "$path" status --porcelain --ignored=matching) || return 1
   while IFS= read -r file; do
     [[ "$file" == '!! '* ]] || continue
     file=${file#'!! '}
-    is_rebuildable "$file" && continue
+    is_disposable "$file" && continue
     case "$file" in
       .env)
         cmp -s "$path/.env" "$main_root/.env" && continue
@@ -405,7 +413,7 @@ examine() {
     kept=$(kept_ignored "$path") || return 3
     kept=$(printf '%s' "$kept" | paste -sd' ')
   fi
-  [ -z "$kept" ] || reasons+=("ignored files that setup would not recreate: $kept")
+  [ -z "$kept" ] || reasons+=("ignored files that would be lost: $kept")
 
   prs=$(pull_requests "$branch") || return 3
   # The pull request must be the one this very commit was merged by: a
