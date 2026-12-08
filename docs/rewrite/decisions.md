@@ -855,8 +855,10 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 **Other rules**
 
 - Define colours, spacing and sizes once as named tokens. Use tokens for spacing and sizing as well as colour.
+- **Write styles as plain CSS in CSS Modules, with the tokens as CSS custom properties,** and no styling library to begin with: container queries and custom properties are the platform's own, and nothing is added to the build. Look again once the table is built; a framework adopted then reads the same tokens, and only the components' styles are rewritten.
 - Seat cards show the current round's bids as they are made, and nothing for seats yet to bid. v2 shows the previous round's bids throughout bidding.
 - Show errors as decided in D-20. Leave no hard-coded English strings. The translation checks cover every part of the app, with no exemptions.
+- **Two checks enforce that.** A test compares the message files: the same keys and placeholders in every locale, and a message for every error code. A lint rule kept in the repository refuses text written directly in a component, or given to an attribute a person reads or hears. Text put together in code and then shown is not seen by the rule, and is left to review.
 - Keep components small and single-purpose. Avoid manual performance workarounds unless measured; v2 has 89.
 - Reimplement the connection logic to the liveness rules (D-19), using v2's as a reference.
 
@@ -865,6 +867,7 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 **Routing and data**
 
 - Use TanStack Router for pages. It checks every route, parameter and link at compile time and is built for single-page apps.
+- **Write the routes in code,** not as a folder of files that a plugin ties together. The app has about seven pages; the plugin would be one more dependency and its output a third kind of generated code to keep current. Both ways are checked alike at compile time.
 - Use TanStack Query for ordinary request-and-response data only (history, settings, admin). Never use it to hold live game state.
 - Both were confirmed against the package registry on 2026-12-08, when frontend work started: TanStack Router 1.171 and TanStack Query 5.108, each released that week and each accepting React 19; the router's Vite plugin accepts Vite 6 and later.
 - Add TanStack Query in the change that first uses it, not before. Weigh Connect's bridge to it (`@connectrpc/connect-query`) then.
@@ -1058,6 +1061,8 @@ These are mandatory:
 - Test things on screen using the real components, the real helpers, the real state object and the real connection code. Replace only the server, at the network boundary.
 - Write each test as a player's experience: the server sends a state, the player acts, the server receives the action, the server replies, the screen shows the result.
 - Build one fake server for tests that speaks the real protocol, including the streams. A test tells it what to send and can ask what it received. Share the generated protobuf types with it so it cannot send something the real server never would.
+- **Build it on Connect's in-memory transport:** a test writes the server's side as handlers of the generated services, and the app is handed that transport in place of the network's. Intercepting `fetch` was rejected: the tests would have to build Connect's framing of streams and errors by hand. Connect's own encoding over HTTP is then left to the real-browser tests.
+- **The fake is typed but not ruled:** nothing stops a test sending a state the real server never produces. Consider having the Go side write real snapshots to files for these tests when the table is built.
 - Use the same fake to go silent, drop a stream or send an old version on command, for the connection scenarios (D-39).
 - Test pure calculations directly and alone: the layout function (D-33), and the function that lays a pending move over a state (D-34).
 - Keep a small number of real-browser tests against the real backend (D-41) to prove the two halves agree.
