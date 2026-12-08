@@ -66,12 +66,19 @@ type Notifier interface {
 	WatchGame(id storage.GameID) (changed <-chan struct{}, stop func())
 }
 
+// AITurns has the moves of AI players made. They are made outside any call.
+type AITurns interface {
+	// Play has the AI moves due in the game made. It does not wait for them.
+	Play(ctx context.Context, id storage.GameID)
+}
+
 // Config holds what the API is built from.
 type Config struct {
 	Log      *slog.Logger
 	Auth     *auth.Service
 	Games    Games
 	Notifier Notifier
+	AITurns  AITurns
 	// Stopping is closed when the server begins to shut down. Every open
 	// stream then ends, so that its page connects again at once and does
 	// not wait to miss a heartbeat. Nil for a server that is never stopped.
@@ -101,7 +108,8 @@ func NewHandler(cfg Config) http.Handler {
 	games := gameService{
 		games:    cfg.Games,
 		notifier: cfg.Notifier,
-		streams:  gamestream.New(cfg.Games, cfg.Notifier, cfg.Stopping),
+		aiTurns:  cfg.AITurns,
+		streams:  gamestream.New(cfg.Games, cfg.Notifier, cfg.AITurns, cfg.Stopping),
 		log:      cfg.Log,
 	}
 	calls.Handle(nommiev1connect.NewGameServiceHandler(games, options))

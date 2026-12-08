@@ -67,6 +67,7 @@ type fakeGames struct {
 	log     *callLog
 	version int64
 	gone    bool
+	aiDue   bool
 	views   int
 	reads   int
 	gotID   storage.GameID
@@ -88,6 +89,12 @@ func (g *fakeGames) bump(n int64) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.version += n
+}
+
+func (g *fakeGames) setAIDue(due bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.aiDue = due
 }
 
 func (g *fakeGames) remove() {
@@ -120,7 +127,7 @@ func (g *fakeGames) View(ctx context.Context, id storage.GameID, player engine.P
 	if g.gone {
 		return gameservice.Viewed{}, fmt.Errorf("viewing game %d: %w", id, storage.ErrNoGame)
 	}
-	return gameservice.Viewed{Name: "table", Version: g.version}, nil
+	return gameservice.Viewed{Name: "table", Version: g.version, AIDue: g.aiDue}, nil
 }
 
 func (g *fakeGames) Version(ctx context.Context, id storage.GameID) (int64, error) {
@@ -212,12 +219,31 @@ func (s *fakeSink) messages() []message {
 	return slices.Clone(s.sent)
 }
 
+// fakeAITurns records the games whose AI moves were asked for.
+type fakeAITurns struct {
+	mu     sync.Mutex
+	played []storage.GameID
+}
+
+func (a *fakeAITurns) Play(_ context.Context, id storage.GameID) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.played = append(a.played, id)
+}
+
+func (a *fakeAITurns) games() []storage.GameID {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.played)
+}
+
 // harness runs one stream in a goroutine of the bubble.
 type harness struct {
 	t        *testing.T
 	log      *callLog
 	games    *fakeGames
 	notifier *fakeNotifier
+	aiTurns  *fakeAITurns
 	sink     *fakeSink
 	stopping chan struct{}
 	ctx      context.Context
@@ -238,6 +264,7 @@ func setup(t *testing.T, version int64) *harness {
 		log:      log,
 		games:    &fakeGames{log: log, version: version},
 		notifier: &fakeNotifier{log: log, ch: make(chan struct{}, 1)},
+		aiTurns:  &fakeAITurns{},
 		sink:     &fakeSink{},
 		stopping: make(chan struct{}),
 		done:     make(chan error, 1),
@@ -254,7 +281,7 @@ func (h *harness) start(lastVersion int64) {
 
 func (h *harness) startWith(stopping <-chan struct{}, lastVersion int64) {
 	h.t.Helper()
-	streams := gamestream.New(h.games, h.notifier, stopping)
+	streams := gamestream.New(h.games, h.notifier, h.aiTurns, stopping)
 	h.begin = time.Now()
 	go func() {
 		err := streams.Run(h.ctx, gameID, playerID, lastVersion, h.sink)

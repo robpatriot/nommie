@@ -101,6 +101,9 @@ type Change struct {
 	// Deleted is set when the game is gone: its host deleted it, or the
 	// change emptied a lobby of humans.
 	Deleted bool
+	// AIDue says that the move now due is an AI player's, so that whoever
+	// made the change can have it played without loading the game to ask.
+	AIDue bool
 }
 
 // Viewed is a game as one person may see it.
@@ -110,6 +113,8 @@ type Viewed struct {
 	View    engine.View
 	// Names holds the display name of everyone the view names.
 	Names map[engine.PlayerID]string
+	// AIDue says that the move due is an AI player's.
+	AIDue bool
 }
 
 // CreateGame stores a new game in its lobby, with host seated as its host.
@@ -239,6 +244,13 @@ func (s *Service) AIMove(ctx context.Context, id storage.GameID) (Change, error)
 	return change, nil
 }
 
+// StartedWithAI returns every game being played that has an AI player in a
+// seat: the games in which an AI's move may be due. It does not say in which
+// one is; AIMove finds that out, one game at a time.
+func (s *Service) StartedWithAI(ctx context.Context) ([]storage.GameID, error) {
+	return storage.StartedGamesWithAI(ctx, s.pool)
+}
+
 // View returns the game as player may see it. Anyone may view a game; only
 // a player in a seat is shown a hand, and only their own.
 func (s *Service) View(ctx context.Context, id storage.GameID, player engine.PlayerID) (Viewed, error) {
@@ -260,7 +272,13 @@ func (s *Service) View(ctx context.Context, id storage.GameID, player engine.Pla
 		if err != nil {
 			return err
 		}
-		viewed = Viewed{Name: game.Name, Version: game.Version, View: view, Names: names}
+		viewed = Viewed{
+			Name:    game.Name,
+			Version: game.Version,
+			View:    view,
+			Names:   names,
+			AIDue:   ai.Due(game.State),
+		}
 		return nil
 	})
 	if err != nil {
@@ -369,7 +387,7 @@ func (s *Service) change(ctx context.Context, id storage.GameID, version *int64,
 		if len(events) == 0 {
 			// Nothing happened, so nothing is stored and the version
 			// stays: it moves only when the game changes.
-			change = Change{Version: game.Version}
+			change = Change{Version: game.Version, AIDue: ai.Due(game.State)}
 			return nil
 		}
 		if lobby, ok := after.(engine.Lobby); ok && lobby.Empty() {
@@ -379,7 +397,7 @@ func (s *Service) change(ctx context.Context, id storage.GameID, version *int64,
 			return storage.DeleteGame(ctx, tx, id)
 		}
 		saved, err := storage.Save(ctx, tx, game, after, events)
-		change = Change{Version: saved.Version, Events: events}
+		change = Change{Version: saved.Version, Events: events, AIDue: ai.Due(after)}
 		return err
 	})
 	if err != nil {

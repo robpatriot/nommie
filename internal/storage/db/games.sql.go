@@ -163,6 +163,35 @@ func (q *Queries) ListSeats(ctx context.Context, gameID int64) ([]ListSeatsRow, 
 	return items, nil
 }
 
+const listStartedGamesWithAI = `-- name: ListStartedGamesWithAI :many
+SELECT g.id
+FROM games g
+WHERE g.phase IN ('bidding', 'trump_selection', 'playing')
+  AND EXISTS (SELECT 1 FROM game_seats s WHERE s.game_id = g.id AND s.kind = 'ai')
+ORDER BY g.id
+`
+
+// Whose move it is depends on the rules of play, so this does not ask.
+func (q *Queries) ListStartedGamesWithAI(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listStartedGamesWithAI)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockGame = `-- name: LockGame :one
 SELECT id, name, seed, host_id, phase, version
 FROM games

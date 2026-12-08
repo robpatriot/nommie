@@ -1,6 +1,6 @@
 # Handover: state of the Claude Code setup
 
-Last updated 2026-12-07. This folder is temporary: delete it once the setup
+Last updated 2026-12-08. This folder is temporary: delete it once the setup
 stages below are finished.
 
 ## Read first
@@ -21,14 +21,14 @@ A new session reads this document, then:
 3. `docs/rewrite/v2-reference/`: how the Rust version behaves. Background,
    not instruction. Read a file when work reaches its area; step 8
    needs `v2-behaviour-ai.md`.
-4. `docs/game-rules.md` and `docs/testing.md`; `docs/api.md` and
-   `docs/live-updates.md` before working on the API.
+4. `docs/game-rules.md` and `docs/testing.md`; `docs/api.md`,
+   `docs/live-updates.md` and `docs/ai-turns.md` before working on the API.
 
 ## Where things stand
 
 - **The application code is the skeleton, the engine, a random AI player,
-  storage, the game service, sign-in, the API's actions and the game
-  stream:**
+  storage, the game service, sign-in, the API's actions, the game stream
+  and AI turns:**
   - `internal/engine`: the rules of play and of the table, from the lobby to
     the final scores;
   - `internal/ai`: the AI player interface and one player that chooses at
@@ -61,6 +61,9 @@ A new session reads this document, then:
     changed, and `internal/gamestream`, which decides what a stream of a
     game sends and when. `docs/live-updates.md` describes both, with
     shutdown;
+  - `internal/aiturns`, which has the moves of AI players made, after a
+    change, when a stream opens and when the server starts.
+    `docs/ai-turns.md` describes it;
   - `internal/fakeidp` and `cmd/fakeidp`: the fake identity provider that
     tests and development sign in with;
   - `deploy/compose.yaml` and `deploy/compose.dev.yaml`: Postgres for
@@ -170,9 +173,9 @@ what step 5 built.
 
 Nine pull requests, in order, each ending with something that runs. The
 plan had seven; the third was split in two when its approach was agreed,
-and the fifth likewise, into the game stream and AI turns. The first five
-are done; the sixth, AI turns, is next. Its outline was agreed with the
-fifth's and is given there; its approach has not been proposed.
+and the fifth likewise, into the game stream and AI turns. The first six
+are done; the seventh, the user and lobby streams, is next. Its approach
+has not been proposed.
 Propose each one's approach before building it, and raise its open points
 then.
 
@@ -280,9 +283,9 @@ then.
    described in `docs/api.md`. `GameService` has one call for each action,
    with `GetGame` for the state; `internal/api` converts the engine's views
    to the snapshot and names the engine's rule errors.
-   - **AI players do not move yet.** Nothing triggers their turns until
-     the sixth pull request, so a game with an AI seat stops at that seat's
-     turn. Tests that play a game use four humans.
+   - The tests of the actions and of the stream leave AI players' moves
+     unmade (`noAITurns` in the test helpers), so that a game stays where
+     a test left it. Tests that play a game there use four humans.
    - A new action needs four things: the call in
      `proto/nommie/v1/game_service.proto`, its handler in
      `internal/api/game.go`, a line in the access table test, and nothing in
@@ -325,10 +328,10 @@ then.
      `internal/auth`) has no test. One needs a database that accepts a
      connection and never answers, and waiting three real seconds for it
      is ruled out by `docs/testing.md`.
-   - Two paths have no limit yet. Raise each when its work is reached: an
-     AI turn, which runs outside any request (the sixth pull request); and
-     the sign-in endpoints, which are plain HTTP handlers outside the
-     interceptor. A stream's reads have three seconds each (D-20).
+   - One path has no limit yet; raise it when its work is reached: the
+     sign-in endpoints, which are plain HTTP handlers outside the
+     interceptor. A stream's reads have three seconds each (D-20), and so
+     has each attempt at an AI move (D-32).
    - `SERVICE_UNAVAILABLE` carries no `retry_after` parameter, though the
      inventory in D-20 gives it one. Decide with the page (step 7) whether
      it needs one or backs off by itself.
@@ -385,18 +388,47 @@ then.
      the caller is always Caddy, which reads. A write deadline on each send
      would cure it, and needs the response writer passed to the stream;
      look again with the ninth pull request if it is ever seen.
-6. **AI turns** (D-32, D-21). The outline agreed with the fifth: a small
-   runner that, after any committed change, plays AI moves one transaction
-   at a time until a human is to act, announcing each; the three triggers
-   (a committed move, a stream opening, the server starting); a retry with
-   backoff on a database outage, each attempt with three seconds of its
-   own; and shutdown waiting for the move in hand. The game service is to
-   say with each change and view whether an AI is due, so nothing is loaded
-   to find out. The start-up query lists started games with an AI seat and
-   attempts each: no SQL works out whose turn it is. Its tests: a game with
-   AI seats playing on with one version for each AI move, recovery at
-   start-up, and a retry after an outage. Go through section C ("AI
-   orchestration") of the v2 checklist.
+6. **AI turns** (D-32, D-21). Done, and described in `docs/ai-turns.md`;
+   read it before the seventh pull request. `internal/aiturns` holds the
+   runner; the game service says with each change and view whether an AI is
+   due (`AIDue`); the handlers, the stream and `main` hand games to the
+   runner.
+   - **Nothing polls.** The runner acts only when handed a game, and keeps
+     no record of the games it is playing (D-32).
+   - A new action that goes through `changeTable` or `move` has its AI
+     moves made without a line written: `announce` hands the game on.
+   - `api.Config.AITurns` is required wherever a game may be changed or
+     watched. A test that should leave AI moves unmade passes `noAITurns{}`.
+   - Shutdown now has three parts in `serve`: end the streams, shut the
+     HTTP server down, then stop the runner, which waits for the move in
+     hand. All share the ten seconds.
+   - AI moves go on while the HTTP server shuts down. Once it has, a run
+     of them is cut short after the move in hand. The game is picked up
+     when a server starts, or when a page's stream opens again.
+   - The list read at start-up has no index behind it: it reads `games`
+     and looks for an AI seat in each started one. Look again if the
+     number of games in play ever makes start-up slow.
+   - A move made by recovery at start-up carries no trace id: no call led
+     to it.
+   - **Learned the hard way:** a test that cancels `serve` before any call
+     has been answered can find the listener still open afterwards: the
+     HTTP server closes a listener it was stopped before serving only
+     later. Make one call first.
+   - **Learned the hard way:** a fault planted in the runner's handling of
+     a timeout made a test under `synctest` hang until the runner's
+     ten-minute limit, and did not fail it. Run fault-planting with a short
+     `-timeout`.
+   - The outage test in `internal/api` meets one refused connection and so
+     waits 100 ms of real time. The retry waits themselves are tested on a
+     fake clock in `internal/aiturns`.
+   - **For the game room (step 7):** several AI moves may reach a page as
+     one snapshot or as several, by timing (D-32). Decide there whether
+     the page lays the cards down one at a time whatever arrived; the
+     snapshot holds the trick's cards in order and the last trick of the
+     round before, which is enough to do it.
+   - A game of AI players alone cannot exist: the last human leaving
+     abandons it (D-24). If one is ever allowed, the runner plays it
+     through with no pause and needs no change.
 7. **The user and lobby streams.** The waiting marker on each seat and
    `WatchUser` (D-29); the lobby lists and `WatchLobby` (D-28); the
    finished-games list and the history (D-26). Open point: O-38.
@@ -411,8 +443,8 @@ Two things were set aside while the fifth was discussed:
   are now the storage writer and the check that anything changed. Remove
   what neither reads (whether a player who left was removed, a finished
   game's totals and winners, and the like) and update the engine's tests,
-  as a small change of its own. Propose it before or after the sixth pull
-  request; it is not part of one.
+  as a small change of its own, after the sixth pull request and apart
+  from the seventh. `AIDue` on a change does not come from the events.
 - **Whether to store when an AI played a seat for a human who had left**
   (O-40). A replay shows what each seat did, not who was in it at the
   time.
@@ -424,8 +456,8 @@ In each of these, go through the matching sections of
 `docs/rewrite/v2-reference/v2-test-scenarios.md` (D-41).
 
 Left for step 6, not forgotten: the waiting-games marker (D-29); the
-settings and the admin audit tables; the lobby lists; an admin's deletion
-of a game; and the triggers for AI turns (D-32).
+settings and the admin audit tables; the lobby lists; and an admin's
+deletion of a game.
 
 The schema raised two points for later steps, now open items: how the
 finished-games list gets its final scores (O-38, step 6) and what an AI seat

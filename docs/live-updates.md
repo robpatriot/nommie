@@ -30,7 +30,8 @@ server processes hear each other with nothing else to run.
   goes to every process alike, so it could carry nothing that one player may
   not see.
 - **It is made after the commit,** by the handler of the call that changed
-  the game, and only when something changed. A failure to announce is
+  the game, or by the runner that made an AI player's move
+  (`docs/ai-turns.md`), and only when something changed. A failure to announce is
   logged and fails nothing: the change stands. The announcement is made
   even if the caller has gone, within three seconds of its own.
 - **Every announcement goes through the database,** to the process that made
@@ -76,6 +77,9 @@ A message is one of three:
   the game changes. Any other `last_version` gets the snapshot; 0 means the
   caller holds nothing.
 - A game that does not exist is answered `GAME_NOT_FOUND`, as an error.
+
+- When the game it read shows an AI player to act, the stream has that move
+  made (`docs/ai-turns.md`). It does not wait for it.
 
 **While open**
 
@@ -136,8 +140,9 @@ winner. It is unset until a round has been completed.
 
 ## Stopping a server
 
-When told to stop, the server first ends every open stream, cleanly, and
-then shuts down as before, all within ten seconds.
+When told to stop, the server first ends every open stream, cleanly, then
+lets the calls in progress finish, then waits for the AI moves in hand
+(`docs/ai-turns.md`), all within ten seconds.
 
 - The HTTP server's own shutdown waits for open requests and ends none, so
   streams are ended first. A page then connects again at once, and does not

@@ -36,6 +36,7 @@ func envOver(t *testing.T, games api.Games) *gameEnv {
 		Auth:     acc.svc,
 		Games:    games,
 		Notifier: &announced{},
+		AITurns:  noAITurns{},
 		Limits:   api.Limits{Calls: gameLimit, SignIn: gameLimit},
 	}))
 	base := srv.URL + api.Prefix

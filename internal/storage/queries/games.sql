@@ -25,6 +25,14 @@ SET version    = version + 1,
     ended_at   = CASE WHEN sqlc.arg(ended)::boolean THEN now() ELSE ended_at END
 WHERE id = sqlc.arg(id) AND version = sqlc.arg(version);
 
+-- name: ListStartedGamesWithAI :many
+-- Whose move it is depends on the rules of play, so this does not ask.
+SELECT g.id
+FROM games g
+WHERE g.phase IN ('bidding', 'trump_selection', 'playing')
+  AND EXISTS (SELECT 1 FROM game_seats s WHERE s.game_id = g.id AND s.kind = 'ai')
+ORDER BY g.id;
+
 -- name: DeleteGame :execrows
 DELETE FROM games
 WHERE id = $1;

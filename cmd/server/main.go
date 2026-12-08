@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/robpatriot/nommie/internal/aiturns"
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/auth"
 	"github.com/robpatriot/nommie/internal/config"
@@ -80,12 +81,19 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	notifier := notify.New(pool, log)
 	background.Go(func() { notifier.Listen(ctx) })
 
+	games := gameservice.New(pool, log)
+	aiTurns := aiturns.New(games, notifier, log)
+	// A server that stopped between a change and the AI move that follows
+	// it left the game waiting. Serving does not wait for this.
+	background.Go(func() { aiTurns.Recover(ctx) })
+
 	stopping := make(chan struct{})
 	apiHandler := api.NewHandler(api.Config{
 		Log:      log,
 		Auth:     authn,
-		Games:    gameservice.New(pool, log),
+		Games:    games,
 		Notifier: notifier,
+		AITurns:  aiTurns,
 		Stopping: stopping,
 		Proxies:  cfg.TrustedProxies,
 		Limits:   api.DefaultLimits,
@@ -95,7 +103,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	if err != nil {
 		return fmt.Errorf("listening on %s: %w", cfg.ListenAddr, err)
 	}
-	return serve(ctx, log, ln, newHandler(log, pool, apiHandler), func() { close(stopping) })
+	return serve(ctx, log, ln, newHandler(log, pool, apiHandler), func() { close(stopping) }, aiTurns.Stop)
 }
 
 // openDatabase returns a pool of connections to a database that is reachable
@@ -129,7 +137,11 @@ func openDatabase(ctx context.Context, databaseURL string) (*pgxpool.Pool, error
 // stream return. The HTTP server's own shutdown waits for each request to
 // finish and ends none, so a stream left open would hold it until the
 // timeout, and its page would learn nothing until it missed a heartbeat.
-func serve(ctx context.Context, log *slog.Logger, ln net.Listener, handler http.Handler, endStreams func()) error {
+//
+// finish is called last, once no call is in progress, and must wait for
+// the work that calls started and left running: the AI moves in hand. It
+// shares the one timeout.
+func serve(ctx context.Context, log *slog.Logger, ln net.Listener, handler http.Handler, endStreams func(), finish func(context.Context) error) error {
 	srv := &http.Server{Handler: handler, ReadHeaderTimeout: readHeaderTimeout}
 	served := make(chan error, 1)
 	go func() { served <- srv.Serve(ln) }()
@@ -146,11 +158,12 @@ func serve(ctx context.Context, log *slog.Logger, ln net.Listener, handler http.
 	defer cancel()
 	endStreams()
 	shutdownErr := srv.Shutdown(shutdownCtx)
+	finishErr := finish(shutdownCtx)
 	if err := <-served; !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("serving: %w", err)
 	}
-	if shutdownErr != nil {
-		return fmt.Errorf("shutting down: %w", shutdownErr)
+	if err := errors.Join(shutdownErr, finishErr); err != nil {
+		return fmt.Errorf("shutting down: %w", err)
 	}
 	return nil
 }

@@ -21,6 +21,7 @@ import (
 type gameService struct {
 	games    Games
 	notifier Notifier
+	aiTurns  AITurns
 	streams  *gamestream.Streams
 	log      *slog.Logger
 }
@@ -28,7 +29,13 @@ type gameService struct {
 // announce tells every server that the game changed, so that each wakes the
 // streams watching it. The change has committed, so a failure here fails
 // nothing: a stream learns of the change at its next heartbeat instead.
+//
+// It then has the move of an AI player made, if one is now due. That move
+// is no part of the call: the call answers without waiting for it.
 func (g gameService) announce(ctx context.Context, id storage.GameID, change gameservice.Change) {
+	if change.AIDue {
+		defer g.aiTurns.Play(ctx, id)
+	}
 	if len(change.Events) == 0 && !change.Deleted {
 		return
 	}

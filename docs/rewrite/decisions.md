@@ -534,7 +534,7 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
 When told to stop, an instance:
 
 1. stops accepting new calls;
-2. finishes calls in progress and any AI move it has started;
+2. finishes calls in progress and any AI move it has started. Once the calls have finished it begins no further AI move and waits for the one in hand, so a stop may leave an AI to act; the next instance to start plays it (D-32);
 3. closes its streams cleanly, so browsers reconnect at once without waiting for a heartbeat to time out: to another instance when there is one, and otherwise to the same backend as soon as it is back. `http.Server.Shutdown` does not do this: it waits for open streams to finish. Signal every stream handler to return first, then call it. In the spike (D-07) the browser saw its streams end within about 40 ms of the stop signal;
 4. exits within a short deadline (about ten seconds) regardless.
 
@@ -775,8 +775,22 @@ Run each AI move as its own transaction, after the preceding move has committed.
 The database always records that it is an AI's turn. Three events act on that fact; there is **no periodic sweep**.
 
 1. **A move commits.** The instance that committed the move plays the AI's move immediately. On a transient database error the same task retries with backoff.
-2. **A backend starts.** On startup, query once for games waiting on an AI and play them. This recovers every game stranded by a crash, reboot, deploy or rolling restart.
-3. **Someone opens the game.** When a `WatchGame` stream opens and an AI's turn is overdue, play it.
+2. **A backend starts.** On startup, query once for the started games with an AI seat and attempt each. This recovers every game stranded by a crash, reboot, deploy or rolling restart.
+   - The query does not work out whose turn it is: that is a rule of play (D-12). An attempt on a game where a human is to act does nothing.
+   - The games are attempted one at a time, in the background, so that a start with many waiting does not take every pooled connection from players' calls.
+3. **Someone opens the game.** When a `WatchGame` stream opens and an AI is to act, play it. AI players move instantly (D-31), so one found waiting is overdue. A stream looks only when it opens.
+
+**How the instance knows:** the game service says with every change and every view whether the move now due is an AI's, from the state it has already loaded. Nothing is loaded to find out.
+
+**Failures**
+
+- Each attempt has three seconds of its own, as a unary call has (D-20).
+- **An outage is retried until the instance stops:** a connection refused or lost, or an attempt that ran out of its time. The wait doubles from 100 ms to 5 seconds. Giving up was rejected: it would strand a game nobody is watching until the next restart, to save one attempt every 5 seconds.
+- **Any other failure is a fault and is not retried.** It is logged, and the game waits for the next start or the next person to open it. Waiting does not cure a fault.
+
+**No record of the games being played.** An instance does not track which games have a task running. Two tasks on one game are harmless, as two instances are, and a table of running games is in-process state (D-09) that would need care not to drop a trigger arriving as a task ends.
+
+**A page may see part of a run of AI moves.** Several AI moves made within milliseconds reach a stream as one snapshot or several, by timing. Each is a committed state, and the version check (D-17) refuses any action based on a stale one. Committing a run in one transaction would prevent it and was rejected: it gives up one move per transaction. Showing the cards arriving one at a time, whatever snapshots came, is the page's to decide (step 7 of D-51).
 
 Duplicate attempts by two instances are harmless. An attempt carries no version (D-17): it takes the game's lock, loads the game, and makes the move of the AI player whose turn it then is, or does nothing if no AI is to act. The second attempt therefore never repeats the first one's move. Either it finds nothing to do, or it makes the next AI player's move, which was about to be made anyway.
 
