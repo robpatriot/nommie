@@ -194,7 +194,8 @@ databases and its development database), only if:
 The databases are dropped last, once the worktree is gone, and never for a
 worktree that was kept: the drop is refused while any worktree holds the
 slug. If Postgres is not running they stay, and `clean`
-prints the command that drops them later.
+prints the command that drops them later. `clean --dry-run` lists the
+databases it would drop.
 
 Anything else is left alone and reported with the reason. So is a worktree
 that is locked, has no branch checked out, or holds the folder the command
