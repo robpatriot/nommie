@@ -208,7 +208,7 @@ then.
      package and the main session writes them. Keep logic worth independent
      tests in packages under `internal/`.
 2. **Accounts and sign-in** (D-10, D-11). Done: `internal/auth`, described
-   in `docs/sign-in.md`. Read that document before the fourth pull request.
+   in `docs/sign-in.md`. Read that document before the fourth step.
    - A `.env` made before this needs the new lines from `.env.example`, and
      the development database needs `just db-reset`.
    - To sign in locally, run `just fakeidp` beside `just run`. An agent
@@ -467,30 +467,82 @@ database and are not copied from the server.
 
 ### Step 7: the approved plan
 
-Step 7, the front end, runs as a parallel stream on the branch `frontend`,
-ahead of the last three pull requests of step 6. Its decisions are D-05,
-D-33 to D-37, D-39 and D-42, with D-19 and D-20 for the connection and
-errors. Read `docs/rewrite/v2-reference/v2-behaviour-ui.md` when work
-reaches its area.
+Step 7, the front end, runs as a parallel stream in the worktree
+`frontend`, ahead of the last three pull requests of step 6. Its decisions
+are D-05, D-33 to D-37, D-39 and D-42, with D-19 and D-20 for the
+connection and errors. Read `docs/rewrite/v2-reference/v2-behaviour-ui.md`
+when work reaches its area.
 
-Eight pull requests, in order. None is built yet; the first, the layout
-function, is next, and its approach has not been proposed. Propose each
-one's approach before building it.
+Eight steps, in order, each with its own branch and pull request
+(`scripts/worktree step`, `docs/worktrees.md`). The first is done; the
+second, the app's foundations, is next. Its approach is approved and
+recorded under it: build that, and do not propose it again. Propose the
+approach of each later one before building it.
 
-1. **The layout function** (D-33, D-36). One pure function with its tests:
-   the width, the height and the number of cards in; the arrangement and
-   the card positions out. It returns a trick's cards in play order with
-   their place in the stack (D-36).
-2. **App foundations.** TypeScript generated from `proto/` (D-43) and the
-   Connect transport; the Vite proxy for `/api` and sign-in, with
-   `PUBLIC_URL` moved to the development server (D-10); TanStack Router
-   (D-34); `use-intl` with five locales and the translation check (D-05,
-   D-20); the tokens (D-33); the toast and the persistent indicator (D-36);
-   a home page that signs in and shows the sign-in errors; the fake server
-   for tests (D-42). Record D-34's confirmed versions if they have moved.
+1. **The layout function** (D-33, D-36). Done: `web/src/table`, specified
+   in `docs/table-layout.md`. Read that document before the fourth pull
+   request.
+   - Nothing draws with it yet. `layoutTable` lays out the seats, the
+     trick area and the hand; `placeTrick` and `trickJitter` place a
+     trick's cards; `splitHand` and `oneRow` order a hand.
+   - **The hand's component must remember the split** of a hand in two
+     rows (D-33): the functions keep nothing. The specification says when
+     it is chosen and forgotten. Build that with the table.
+   - The functions name suits and positions with types of their own. Map
+     the generated `Suit` and `Seat` to them where the table is drawn; a
+     position is a seat as its viewer sees it, and someone watching needs a
+     seat chosen to stand at.
+   - Where the scoreboard and the bidding controls go is not laid out.
+     Decide it with the table, and give `layoutTable` the space left.
+   - Every size is in `METRICS`, chosen by arithmetic and not yet seen on
+     a screen. Expect to tune them with the table; the tests name the
+     sizes and hold no numbers. The tokens of the second step
+     should take the card's sizes from there, not repeat them.
+   - The arrangement that allows the largest cards wins, so the stacked
+     table is used whenever the cross would cost any card size: the cross
+     appears from about 550 pixels of width. If that proves too eager to
+     stack, give the cross a margin in `choose`.
+   - To try, once a table can be seen: a slight rotation of each card of
+     the cross (D-36).
+2. **App foundations.** Next; nothing of it is built. Approved:
+   - **Generated TypeScript** (D-43): Buf's TypeScript plugin writing to
+     `web/src/gen`, added to `buf.gen.yaml`, `scripts/generate` and
+     `.gitattributes`, and kept out of the linters.
+   - **One client for the API:** a single module that makes the Connect
+     transport, gives every call a trace id (D-21) and turns every failure
+     into one shape, with the code, the parameters and the trace id
+     (D-20). The reaction to "signed out" is written once, there. Calls
+     use Connect's JSON encoding, which can be read in the browser's
+     network tab; binary is a change of one line.
+   - **The development proxy** (D-10): Vite forwards `/api` to the Go
+     server, and `PUBLIC_URL` becomes the development server's address.
+   - **Routing** (D-34): TanStack Router with routes written in code. The
+     root route calls `GetMe` once and gives every page the user. One real
+     page, the home page, and a page for an address that does not exist.
+   - **The home page:** signed out, a sign-in button and the message for
+     each reason a sign-in failed (`docs/sign-in.md`); signed in, the
+     display name and sign out. A deep link returns after sign-in.
+   - **Translations** (D-05, D-20): `use-intl` with en-GB, fr-FR, de-DE,
+     es-ES and it-IT, a message for every error code included. A test
+     fails if a locale lacks a key, a placeholder or an error code. The
+     language follows the browser until settings exist, falling back to
+     en-GB. The translations are written in the session and not checked
+     by a native speaker; say so when presenting them.
+   - **No hard-coded text** (D-33): a lint rule kept in the repository.
+   - **Styles and tokens** (D-33): plain CSS in CSS Modules, the tokens
+     as custom properties in one file, in light and dark.
+   - **The toast** (D-36), with the error toast that stays and its
+     copyable trace id. The persistent indicator moves to the third step:
+     nothing can raise it before the live-state object exists.
+   - **The fake server for tests** (D-42), on Connect's in-memory
+     transport, in `web/src/test`. The app is started by one function
+     handed its transport and its sign-out call; a test hands it the
+     fake's.
+   - **`docs/web-app.md`:** the one way each thing is done.
+   - Record D-34's confirmed versions if they have moved.
 3. **The live-state object** (D-19, D-34, D-39), with the timings of D-19
    as named constants, tested on a fake clock against the disconnect
-   scenarios, and the "reconnecting" indicator.
+   scenarios, and the persistent "reconnecting" indicator (D-36).
 4. **The table, read-only.** The game room's parent component and the
    Table: seats, hand, trick area, scores and status text. The placeholder
    names of AI seats (D-27); choose the four names here.
