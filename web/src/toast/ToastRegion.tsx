@@ -1,10 +1,14 @@
 import { useTranslations } from "use-intl";
 import { useServices, useToasts } from "../app/services";
 import { ErrorDetails } from "../errors/ErrorDetails";
+import { ConnectionIndicator } from "../live/ConnectionIndicator";
 import controls from "../styles/controls.module.css";
 import styles from "./ToastRegion.module.css";
 
-/** The corner where toasts appear, newest last. */
+/**
+ * The corner where toasts appear, newest last, with the "reconnecting"
+ * indicator below them, nearest the corner.
+ */
 export function ToastRegion() {
   const t = useTranslations("toast");
   const { toasts } = useServices();
@@ -26,6 +30,7 @@ export function ToastRegion() {
           </button>
         </div>
       ))}
+      <ConnectionIndicator />
     </section>
   );
 }

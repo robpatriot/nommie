@@ -2,7 +2,8 @@
 
 How the front end is put together, and the one way each thing is done. The
 code is under `web/`. The table's layout has its own document,
-`docs/table-layout.md`; the API is in `docs/api.md` and sign-in in
+`docs/table-layout.md`; the streams and the reconnecting indicator are in
+`docs/live-state.md`; the API is in `docs/api.md` and sign-in in
 `docs/sign-in.md`.
 
 ## Running it
@@ -22,10 +23,12 @@ if its own is taken.
 is handed how calls reach the server (a Connect transport), the call that ends
 the session, the browser's languages, and optionally where the address is
 kept. `main.tsx` hands it the network's; a test hands it the fake server's
-(see Testing). As it is created, it asks the server who is signed in, once.
+(see Testing), with a fake clock and wake-ups. As it is created, it asks the
+server who is signed in, and while someone is it keeps the user stream open.
 
 Components reach what `createApp` made through `useServices()`: the API's
-clients, the session, the toasts and the sign-out call.
+clients, the session, the toasts, the connections' state and the sign-out
+call.
 
 ## Calling the server
 
@@ -74,10 +77,12 @@ posts to `/api/auth/sign-out` with a trace id of its own, and fails with an
 The session (`web/src/session/session.ts`) is `loading`, `signedIn` with the
 user, `signedOut`, or `failed` with an error. Reading the user:
 
-- calls `GetMe`, and calls it once more if the first failed with
-  `NETWORK_ERROR`;
+- calls `GetMe`;
 - is `signedOut` if it fails with `UNAUTHENTICATED`;
-- is `failed` for any other failure, `SERVICE_UNAVAILABLE` included.
+- stays `loading` and calls again by the back-off, with the reconnecting
+  indicator, for as long as it fails with `SERVICE_UNAVAILABLE`, `TIMEOUT`,
+  `NETWORK_ERROR` or `RATE_LIMITED` (`docs/live-state.md`);
+- is `failed` for any other failure, which waiting would not cure.
 
 What the root shows, at every address:
 
@@ -159,6 +164,9 @@ be used again.
   shows the error as `ErrorDetails` does and stays until it is dismissed.
 - A page that cannot load at all shows its error in the page, with a button
   to try again, and raises no toast.
+- The reconnecting indicator shares the corner, below the toasts
+  (`docs/live-state.md`). A stream's failure is reported there, not by a
+  toast.
 
 ## Testing
 
@@ -170,11 +178,14 @@ connection code (`docs/testing.md` has the general rules).
   the generated services; a method without one answers "unimplemented".
   `received` lists every call it got, with the trace id it carried. While
   `offline` is true, every call fails as the browser's `fetch` does when no
-  answer arrives. `serverError(code, params)` is an error as the server's
-  code answers it, for a handler to throw; `aUser()` makes a user.
+  answer arrives, and `dropStreams()` fails the streams already open.
+  `serverError(code, params)` is an error as the server's code answers it,
+  for a handler to throw; `aUser()` makes a user. Streams a test drives, and
+  the fake clock, are in `docs/live-state.md`.
 - `renderApp({ server, path, languages, signOut })`
   (`web/src/test/renderApp.tsx`) starts the whole app on the fake, at an
-  address, and returns the sign-out call as a mock. `t` gives the en-GB text
+  address, and returns the sign-out call as a mock, and the fake clock and
+  wake-ups the app was given. `t` gives the en-GB text
   of a message, so that a test finds what is on screen without repeating its
   wording.
 - Pure functions are tested directly.

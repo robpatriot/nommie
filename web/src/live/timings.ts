@@ -1,0 +1,23 @@
+/**
+ * The page's connection timings. The server sends a heartbeat after 10
+ * seconds of silence, so these are set against that.
+ */
+
+/** A stream that has sent nothing for this long is torn down: two missed heartbeats and a margin. */
+export const SILENCE_LIMIT_MS = 25_000;
+
+/** The first wait after a failure. Each wait after it is twice the one before. */
+export const FIRST_RETRY_MS = 500;
+
+/** The longest wait between attempts, before the jitter. */
+export const RETRY_CAP_MS = 10_000;
+
+/** Each wait is moved at random by up to this share of itself, either way. */
+export const RETRY_JITTER = 0.25;
+
+/**
+ * How long the page may be without a working connection before the
+ * "reconnecting" indicator shows, so that a server restarting for a deploy
+ * shows nothing.
+ */
+export const INDICATOR_DELAY_MS = 2_000;

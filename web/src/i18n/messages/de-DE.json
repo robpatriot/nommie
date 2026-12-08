@@ -33,6 +33,10 @@
     "region": "Benachrichtigungen",
     "dismiss": "Schließen"
   },
+  "connection": {
+    "reconnecting": "Verbindung wird wiederhergestellt…",
+    "details": "Details"
+  },
   "traceId": {
     "label": "Referenz",
     "copy": "Kopieren",

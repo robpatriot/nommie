@@ -453,9 +453,10 @@ Apply these rules whatever the transport.
 
 - **Silence:** the page tears a stream down after 25 seconds with no message: two missed heartbeats and a margin.
 - **After a clean close by the server,** reconnect at once (D-21).
-- **After a failure,** wait 0.5 seconds, doubling to a cap of 10 seconds, each wait varied at random by a quarter. The wait starts again from 0.5 seconds when a new stream delivers its first message, so a stream that opens and dies at once keeps backing off.
+- **After a failure,** wait 0.5 seconds, doubling to a cap of 10 seconds, each wait varied at random by a quarter. The wait starts again from 0.5 seconds when a new stream delivers its first message, so a stream that opens and dies at once keeps backing off. A stream that failed just after its first message, every time, would therefore be retried at 0.5 seconds without the indicator; this is accepted, because nothing but a fault in the server makes a stream fail that regularly, and the server logs each failure.
 - **The tab becoming visible, or the browser reporting it is online,** retries at once (rule 2).
 - **The "reconnecting" indicator** (D-20) appears after 2 seconds without a live stream, so that the reconnect of a deploy shows nothing.
+- **Start-up follows the same timings.** The first read of the user, when it fails with unavailable, timeout, a network failure or a rate limit, is retried by the same back-off, with the indicator, for as long as it lasts. Any other failure shows the start failure in the page (D-36). Decided on 2026-12-08: a page loaded during a deploy would otherwise show an error.
 - Each is a named constant of the live-state object (D-34), tested on a fake clock (D-39).
 
 **Confirmed by the spike (D-07)**
@@ -483,7 +484,7 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
    - Version conflict → take the latest state. Tell the user only if their action was rejected: a conflict on a first attempt means exactly that, so say that the game changed and to try again. A conflict on a request being repeated after a lost response usually means the first attempt landed, so say nothing; the state shows what is true.
    - Rate limited → wait as instructed. Unavailable, timeout or network failure → back off by the page's own timings (D-19). Both show the one "reconnecting" indicator.
    - Page too old → show a screen that asks the user to reload (D-47).
-   - Network failure → retry reads once; repeat an action only as it was first sent, with the same version (D-17).
+   - Network failure → retry reads by the page's back-off (D-19); repeat an action only as it was first sent, with the same version (D-17).
 8. **Never treat "unavailable" as "signed out".** Only an explicit unauthenticated error ends the session in the browser. Unavailable, timeout and network errors show the reconnecting indicator. In v2, outages used to sign users out.
 9. **A failure to reach the database is "unavailable", never "internal".** When a connection cannot be made or is lost during a request, answer `SERVICE_UNAVAILABLE`, so the page shows the reconnecting indicator (rule 7) and not an error. Classify it in the one place that produces error responses (rule 3); no service decides for itself. Only the storage package knows the driver's errors, so the interceptor asks it. An error the database returns for a statement it ran, such as a broken constraint, stays internal: it is a fault in the code, and waiting will not cure it. v2 reached a single public code for outages only after reporting them several ways.
 10. **Give every unary call a time limit of three seconds.** Set it once, in the interceptor; the pool and every statement inherit it through the request's context. A call that reaches it answers `TIMEOUT`, which the page treats as it does "unavailable" (rule 8), and which the logs keep apart from it: a timeout is a database that stopped answering, "unavailable" one that refused or dropped the connection.
@@ -968,7 +969,8 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 - **Use exactly two floating surfaces, in the same corner, visible at every size:**
   - a toast for a one-off event, including a failed action; an error toast stays until dismissed and carries the copyable trace id (D-20);
   - a persistent indicator for a continuing condition such as reconnecting or the server being unavailable; it clears itself when the condition ends. (35, 37)
-- Do not show an error box inside the page for live state. v2's sat below the table on small screens. A page that fails to load at all shows its error in the page, with a retry button. (37)
+- **A stream's failure raises no toast.** The indicator reports it: a "Details" button unfolds the latest failure's message and its copyable trace id (D-20 rule 6), which change as each retry fails and go when the indicator clears. Decided on 2026-12-08: a toast would repeat the indicator, and a stream retrying for a minute would pile them up.
+- Do not show an error box inside the page for live state. v2's sat below the table on small screens. A page that fails to load at all, for a reason waiting will not cure, shows its error in the page, with a retry button; while waiting may cure it, the page retries with the indicator (D-19). (37)
 - Show no toast for a successful card, bid or trump choice. The move appearing on the table is the confirmation. (36)
 - Confirm leaving a game with an in-app dialog, styled, translated and usable from the keyboard (D-37), not the browser's native box. (38)
 

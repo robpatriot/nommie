@@ -570,9 +570,9 @@ connection and errors. Read `docs/rewrite/v2-reference/v2-behaviour-ui.md`
 when work reaches its area.
 
 Eight steps, in order, each with its own branch and pull request
-(`scripts/worktree step`, `docs/worktrees.md`). The first two are done; the
-third, the live-state object, is next. Its approach has not been proposed.
-Propose the approach of each one before building it.
+(`scripts/worktree step`, `docs/worktrees.md`). The first three are done;
+the fourth, the table, read-only, is next. Its approach has not been
+proposed. Propose the approach of each one before building it.
 
 1. **The layout function** (D-33, D-36). Done: `web/src/table`, specified
    in `docs/table-layout.md`. Read that document before the fourth pull
@@ -628,14 +628,8 @@ Propose the approach of each one before building it.
    - A network failure is told from other unknown errors by its cause: a
      failed `fetch` reaches Connect as a `TypeError`. The fake server's
      `offline` produces exactly that.
-   - A read of the user that cannot reach the server is tried once more;
-     any failure but signed out then shows the start failure, with a retry
-     button (D-36). It does not back off by itself. Decide with the
-     live-state object whether start-up should follow D-19's timings and
-     the indicator instead.
    - The toast has one kind, the error toast. A toast that clears itself
-     is added with its first use. The persistent indicator is to share the
-     toasts' corner, at the bottom on the right.
+     is added with its first use.
    - `use-intl`'s keys are typed from en-GB, so a missing key or error code
      fails the type check as well as the test.
      **Learned the hard way:** the declaration that types them is refused as
@@ -656,9 +650,48 @@ Propose the approach of each one before building it.
    - Stop the development servers by the processes listening on the
      checkout's own ports, never by a pattern of names: another checkout
      runs the same programs.
-3. **The live-state object** (D-19, D-34, D-39), with the timings of D-19
-   as named constants, tested on a fake clock against the disconnect
-   scenarios, and the persistent "reconnecting" indicator (D-36).
+3. **The live-state object** (D-19, D-34, D-39). Done, and described in
+   `docs/live-state.md`; read it before the fourth pull request.
+   `watchGame` and `watchUser` over one loop that never gives up; D-19's
+   timings as named constants; the reconnecting indicator in the toasts'
+   corner; tests on a fake clock with streams a test drives.
+   - Two choices were made with it, on 2026-12-08: start-up retries
+     unavailable, timeout, network and rate-limit failures by the same
+     back-off, with the indicator (D-19); and a stream's failure raises no
+     toast, the indicator unfolding the latest failure's message and trace
+     id instead (D-36).
+   - **Nothing opens a game's stream yet.** How the game room holds its
+     `LiveGame` is the fourth step's to decide: one per game id, closed when
+     the room is left, and not doubled by React's development double mount
+     (v2 opened duplicate connections four ways).
+   - `LiveGame` exposes only the server's state. Whether the stream is live
+     is reported to the indicator and nowhere else; if the moves of the
+     fifth step need it, to resend a pending move after a reconnect (D-34),
+     add it then.
+   - The user stream is opened while someone is signed in, by `createApp`,
+     and its list is held in a local variable there. Nothing shows it; the
+     change that first shows it exposes it to components.
+   - A stream torn down for silence is reported as `NETWORK_ERROR`, with the
+     trace id of the stream that went silent.
+   - The scenarios with moves (a reconnect on the user's turn, a move made
+     while offline) wait for the fifth step; the real-browser ones for the
+     seventh (D-39).
+   - Seen in a real browser only at start-up with no server behind the dev
+     proxy, which answers 502 as Caddy does: the loading line, then the
+     indicator. `--force-dark-mode` gave the light scheme here, so the dark
+     one is unseen.
+   - **Learned the hard way:**
+     - In a test, a signed-in app whose fake server has no `watchUser`
+       handler has a user stream that fails, so the indicator appears once
+       the clock passes two seconds. Give such a test `driveStreams()`.
+     - Calls made while the fake server is `offline` never reach it, so
+       `received` does not count them.
+     - The linter reads a variable set in a callback, or a signal aborted
+       by one, as never changing across an `await`, and calls its check
+       unnecessary. Read it through a function or an object's field.
+     - Connect's in-memory transport passes a message on over several turns
+       of the event loop; the fake clock's `advance` yields a few times
+       before and after each timer for that reason.
 4. **The table, read-only.** The game room's parent component and the
    Table: seats, hand, trick area, scores and status text. The placeholder
    names of AI seats (D-27); choose the four names here.

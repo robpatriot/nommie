@@ -4,6 +4,7 @@ import { createTranslator } from "use-intl";
 import { vi } from "vitest";
 import { createApp } from "../app/createApp";
 import { MESSAGES } from "../i18n/messages";
+import { createFakeClock, createFakeWake } from "./fakeClock";
 import type { FakeServer } from "./fakeServer";
 
 export interface RenderAppOptions {
@@ -17,9 +18,10 @@ export interface RenderAppOptions {
 }
 
 /**
- * Starts the whole app, as the page does, on the fake server. Returns
- * Testing Library's result, the history the address is kept in, and the
- * sign-out call as a mock to inspect.
+ * Starts the whole app, as the page does, on the fake server, with a fake
+ * clock and fake wake-ups. Returns Testing Library's result, the history the
+ * address is kept in, the sign-out call as a mock to inspect, and the clock
+ * and wake-ups to drive. The jitter is always none.
  */
 export function renderApp({
   server,
@@ -29,15 +31,20 @@ export function renderApp({
 }: RenderAppOptions) {
   const history = createMemoryHistory({ initialEntries: [path] });
   const signOutCall = vi.fn(signOut);
+  const clock = createFakeClock();
+  const wake = createFakeWake();
   const result = render(
     createApp({
       transport: server.transport,
       signOut: signOutCall,
       languages,
       history,
+      clock,
+      wake,
+      random: () => 0.5,
     }),
   );
-  return { ...result, history, signOut: signOutCall };
+  return { ...result, history, signOut: signOutCall, clock, wake };
 }
 
 /**
