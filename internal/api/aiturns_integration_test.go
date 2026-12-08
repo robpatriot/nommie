@@ -174,8 +174,9 @@ type aiTable struct {
 	w *watcher
 }
 
-// lobbyOfOne makes a lobby with one person and three AI players, all ready.
-func (e *aiEnv) lobbyOfOne(watch bool) *aiTable {
+// pregameOfOne makes an unstarted game with one person and three AI players,
+// all ready.
+func (e *aiEnv) pregameOfOne(watch bool) *aiTable {
 	e.t.Helper()
 	human := e.person("Hana")
 	id, _ := human.create("table")
@@ -308,7 +309,7 @@ func (a *aiTable) leaveAtAnAIsTurn() *nommiev1.GameSnapshot {
 func TestAIPlayersMoveOnAfterEachHumanAction(t *testing.T) {
 	t.Parallel()
 	e := newAIEnv(t, true)
-	a := e.lobbyOfOne(true)
+	a := e.pregameOfOne(true)
 	snap := a.start()
 	snap, moves := a.play(snap, 40)
 	if moves == 0 && snap.GetFinished() == nil {
@@ -321,7 +322,7 @@ func TestAIPlayersMoveOnAfterEachHumanAction(t *testing.T) {
 func TestAHumanAloneCanPlayAGameWithThreeAIPlayersToItsFinish(t *testing.T) {
 	t.Parallel()
 	e := newAIEnv(t, true)
-	a := e.lobbyOfOne(true)
+	a := e.pregameOfOne(true)
 	snap := a.start()
 	snap, _ = a.play(snap, 100000)
 	fin := snap.GetFinished()
@@ -341,20 +342,20 @@ func TestAHumanAloneCanPlayAGameWithThreeAIPlayersToItsFinish(t *testing.T) {
 func TestRecoverMovesAGameLeftAtAnAIsTurn(t *testing.T) {
 	t.Parallel()
 	e := newAIEnv(t, false)
-	a := e.lobbyOfOne(false)
+	a := e.pregameOfOne(false)
 
-	// Games Recover must leave alone: a lobby with an AI player, and a started
-	// game of four people.
-	lobby := e.person("Lia")
-	lobbyID, _ := lobby.create("lobby")
-	gok(lobby, e.client.AddAI, &nommiev1.AddAIRequest{
-		GameId:      lobbyID,
-		Version:     lobby.current(lobbyID),
+	// Games Recover must leave alone: an unstarted game with an AI player, and
+	// a started game of four people.
+	pregame := e.person("Lia")
+	pregameID, _ := pregame.create("pregame")
+	gok(pregame, e.client.AddAI, &nommiev1.AddAIRequest{
+		GameId:      pregameID,
+		Version:     pregame.current(pregameID),
 		Personality: nommiev1.AiPersonality_AI_PERSONALITY_RANDOM,
 		Difficulty:  nommiev1.AiDifficulty_AI_DIFFICULTY_MEDIUM,
 	})
 	people := e.startedTable("Ann", "Ben", "Cat", "Don")
-	lobbyBefore, peopleBefore := lobby.game(lobbyID), people.seats[0].game(people.id)
+	pregameBefore, peopleBefore := pregame.game(pregameID), people.seats[0].game(people.id)
 
 	stuck := a.leaveAtAnAIsTurn()
 	before := e.rec.count()
@@ -371,7 +372,7 @@ func TestRecoverMovesAGameLeftAtAnAIsTurn(t *testing.T) {
 	if got, want := e.rec.count()-before, int(now.GetVersion()-stuck.GetVersion()); got != want {
 		t.Errorf("%d announcements for %d AI moves", got, want)
 	}
-	lobby.unchanged(lobbyID, lobbyBefore)
+	pregame.unchanged(pregameID, pregameBefore)
 	people.seats[0].unchanged(people.id, peopleBefore)
 	e.requireNoRunnerTrouble()
 }
@@ -380,7 +381,7 @@ func TestRecoverMovesAGameLeftAtAnAIsTurn(t *testing.T) {
 func TestOpeningAStreamMovesAGameLeftAtAnAIsTurn(t *testing.T) {
 	t.Parallel()
 	e := newAIEnv(t, false)
-	a := e.lobbyOfOne(false)
+	a := e.pregameOfOne(false)
 	stuck := a.leaveAtAnAIsTurn()
 	before := e.rec.count()
 
@@ -439,7 +440,7 @@ func (f *flakyGames) StartedWithAI(ctx context.Context) ([]storage.GameID, error
 func TestAnAIMoveIsRetriedAfterAnOutage(t *testing.T) {
 	t.Parallel()
 	e := newAIEnv(t, false)
-	a := e.lobbyOfOne(true)
+	a := e.pregameOfOne(true)
 	stuck := a.leaveAtAnAIsTurn()
 
 	// A pool whose address is of a listener that has closed: every connection

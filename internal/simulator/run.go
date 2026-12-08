@@ -165,7 +165,7 @@ func play(seed engine.Seed, players [engine.Seats]ai.Player) (Game, error) {
 	for seat := range seats {
 		seats[seat] = engine.AI{Personality: ai.Random, Difficulty: ai.Strong}
 	}
-	start, _, err := engine.StartWithoutLobby(seed, seats)
+	start, _, err := engine.StartWithoutPregame(seed, seats)
 	if err != nil {
 		return Game{}, err
 	}

@@ -34,7 +34,7 @@ func TestChangeWithoutAVersionIsRefused(t *testing.T) {
 func TestEveryOtherVersionConflicts(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, host := e.lobby()
+	id, host := e.pregame()
 	for range 3 {
 		e.table(id, host, engine.AddAI{AI: ai.Default()})
 	}
@@ -74,7 +74,7 @@ func TestEveryOtherVersionConflicts(t *testing.T) {
 func TestRepeatedRequestIsNotAppliedTwice(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, host := e.lobby()
+	id, host := e.pregame()
 	guest := e.user()
 	c, err := e.svc.ChangeTable(t.Context(), id, guest, 1, engine.Join{}, time.Now())
 	if err != nil {
@@ -114,7 +114,7 @@ func TestRepeatedMoveIsNotAppliedTwice(t *testing.T) {
 func TestRefusedChangeLeavesTheGameAsItWas(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, host := e.lobby()
+	id, host := e.pregame()
 	guest := e.user()
 	e.table(id, guest, engine.Join{})
 	before := e.view(id, host)
@@ -170,7 +170,7 @@ func TestMoveOutOfTurn(t *testing.T) {
 		action = engine.ChooseTrump{Trump: engine.TrumpClubs}
 	case engine.PlayingView:
 		action = engine.PlayCard{Card: view.Hand[0]}
-	case engine.LobbyView, engine.FinishedView, engine.AbandonedView:
+	case engine.PregameView, engine.FinishedView, engine.AbandonedView:
 		t.Fatalf("unexpected view %T", v.View)
 	}
 	_, err := e.svc.Move(t.Context(), id, host, v.Version, action, time.Now())
@@ -235,7 +235,7 @@ func TestMissingGameIsNotAVersionConflict(t *testing.T) {
 func TestAIMoveWhereNoAIIsToAct(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, host := e.lobby()
+	id, host := e.pregame()
 
 	check := func(label string) {
 		t.Helper()
@@ -249,7 +249,7 @@ func TestAIMoveWhereNoAIIsToAct(t *testing.T) {
 		}
 		sameGame(t, e.view(id, host), before)
 	}
-	check("lobby")
+	check("pregame")
 
 	id, users := e.started(1)
 	host = users[0]

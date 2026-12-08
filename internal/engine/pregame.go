@@ -46,11 +46,11 @@ func (a AI) standsIn() bool {
 func (Human) isOccupant() {}
 func (AI) isOccupant()    {}
 
-// Lobby is a game that has not started: players are taking seats.
-type Lobby struct {
+// Pregame is a game that has not started: players are taking seats.
+type Pregame struct {
 	Seed Seed
 	// Host is the player with the host's powers. It is zero only when no
-	// human is seated, which makes the lobby empty.
+	// human is seated, which makes the game empty.
 	Host PlayerID
 	// Seats holds the occupant of each seat, or nil for a free seat.
 	Seats [Seats]Occupant
@@ -58,26 +58,26 @@ type Lobby struct {
 	Ready [Seats]bool
 }
 
-func (Lobby) Phase() Phase               { return PhaseLobby }
-func (l Lobby) seating() [Seats]Occupant { return l.Seats }
-func (Lobby) isState()                   {}
+func (Pregame) Phase() Phase               { return PhasePregame }
+func (l Pregame) seating() [Seats]Occupant { return l.Seats }
+func (Pregame) isState()                   {}
 
-// NewLobby returns a lobby whose creator is its host, in seat 0 and not yet
-// ready. The seed decides every deal of the game to come, so the caller
+// NewPregame returns an unstarted game whose creator is its host, in seat 0 and
+// not yet ready. The seed decides every deal of the game to come, so the caller
 // generates it once, here.
-func NewLobby(seed Seed, host PlayerID) (Lobby, error) {
+func NewPregame(seed Seed, host PlayerID) (Pregame, error) {
 	if host <= 0 {
-		return Lobby{}, fmt.Errorf("creating lobby: invalid player id %d", host)
+		return Pregame{}, fmt.Errorf("creating game: invalid player id %d", host)
 	}
-	l := Lobby{Seed: seed, Host: host}
+	l := Pregame{Seed: seed, Host: host}
 	l.Seats[0] = Human{Player: host, Joined: 1}
 	return l, nil
 }
 
-// Empty reports whether no human is seated. An empty lobby is closed: it has
+// Empty reports whether no human is seated. An empty game is closed: it has
 // no host, nobody may join it, and every change to its table is refused. The
 // caller deletes it.
-func (l Lobby) Empty() bool {
+func (l Pregame) Empty() bool {
 	return humansPlaying(l.Seats) == 0
 }
 
@@ -95,7 +95,7 @@ func SeatOf(state State, player PlayerID) (Seat, bool) {
 func HostOf(state State) (PlayerID, bool) {
 	var host PlayerID
 	switch s := state.(type) {
-	case Lobby:
+	case Pregame:
 		host = s.Host
 	case Bidding:
 		host = s.Host
@@ -127,10 +127,10 @@ type Join struct{}
 // allowed only when no seat is free.
 type TakeAISeat struct{}
 
-// Leave gives up the player's seat. In a lobby the seat becomes free. In a
-// started game it stays the player's, and StandIn plays it until they take it
-// back; the caller supplies StandIn, the AI package's default player, since
-// the engine does not know what that is. A lobby does not use it.
+// Leave gives up the player's seat. In an unstarted game the seat becomes free.
+// In a started game it stays the player's, and StandIn plays it until they take
+// it back; the caller supplies StandIn, the AI package's default player, since
+// the engine does not know what that is. An unstarted game does not use it.
 type Leave struct {
 	StandIn AI
 }
@@ -265,7 +265,7 @@ func ApplyTable(state State, player PlayerID, action TableAction) (State, []Even
 	}
 
 	switch s := state.(type) {
-	case Lobby:
+	case Pregame:
 		return s.applyTable(player, action)
 	case Bidding:
 		game, events, err := s.tableChange(s.Phase(), player, action)
@@ -283,7 +283,7 @@ func ApplyTable(state State, player PlayerID, action TableAction) (State, []Even
 			return nil, nil, GameOverError{Phase: state.Phase()}
 		case Join, TakeAISeat, SetReady, AddAI, RemoveAI, ChangeAI, RemovePlayer, StartGame:
 		}
-		return nil, nil, NotInLobbyError{Phase: state.Phase()}
+		return nil, nil, NotInPregameError{Phase: state.Phase()}
 	}
 	return nil, nil, fmt.Errorf("applying table action: unhandled state %T", state)
 }
@@ -316,7 +316,7 @@ func afterTableChange(game *Game, events []Event, err error, with func(Game) Sta
 }
 
 // tableChange makes a change to the table of a started game. Only leaving and
-// taking a seat back are possible; the rest belong to the lobby. It returns
+// taking a seat back are possible; the rest belong to the pregame. It returns
 // nil for the game when the change is refused.
 func (g Game) tableChange(phase Phase, player PlayerID, action TableAction) (*Game, []Event, error) {
 	seat, seated := seatOfPlayer(g.Seats, player)
@@ -346,7 +346,7 @@ func (g Game) tableChange(phase Phase, player PlayerID, action TableAction) (*Ga
 		return &g, []Event{PlayerReturned{Player: player, Seat: left}}, nil
 	case Join, TakeAISeat, SetReady, AddAI, RemoveAI, ChangeAI, RemovePlayer, StartGame:
 	}
-	return nil, nil, NotInLobbyError{Phase: phase}
+	return nil, nil, NotInPregameError{Phase: phase}
 }
 
 // humansPlaying counts the seats a human is playing. A human who left a
@@ -380,35 +380,35 @@ func seatOfPlayer(seats [Seats]Occupant, player PlayerID) (Seat, bool) {
 	return 0, false
 }
 
-// applyTable makes a change to a lobby's table.
-func (lobby Lobby) applyTable(player PlayerID, action TableAction) (State, []Event, error) {
-	if lobby.Empty() {
-		return nil, nil, LobbyClosedError{}
+// applyTable makes a change to an unstarted game's table.
+func (pregame Pregame) applyTable(player PlayerID, action TableAction) (State, []Event, error) {
+	if pregame.Empty() {
+		return nil, nil, PregameClosedError{}
 	}
-	seat, seated := SeatOf(lobby, player)
+	seat, seated := SeatOf(pregame, player)
 	// The host is always seated, so seat is the host's wherever isHost holds.
-	isHost := player == lobby.Host
+	isHost := player == pregame.Host
 
 	switch a := action.(type) {
 	case Join:
 		if seated {
 			return nil, nil, AlreadySeatedError{Seat: seat}
 		}
-		if lobby.joinOption() != JoinFreeSeat {
+		if pregame.joinOption() != JoinFreeSeat {
 			return nil, nil, GameFullError{}
 		}
-		free, _ := lobby.lowestFree()
-		return lobby.seatHuman(player, free, false)
+		free, _ := pregame.lowestFree()
+		return pregame.seatHuman(player, free, false)
 	case TakeAISeat:
 		if seated {
 			return nil, nil, AlreadySeatedError{Seat: seat}
 		}
-		switch lobby.joinOption() {
+		switch pregame.joinOption() {
 		case JoinFreeSeat:
 			return nil, nil, FreeSeatAvailableError{}
 		case JoinAISeat:
-			target, _ := lobby.lowestAI()
-			return lobby.seatHuman(player, target, true)
+			target, _ := pregame.lowestAI()
+			return pregame.seatHuman(player, target, true)
 		case JoinFull, JoinClosed, JoinNotOffered:
 		}
 		return nil, nil, GameFullError{}
@@ -416,56 +416,56 @@ func (lobby Lobby) applyTable(player PlayerID, action TableAction) (State, []Eve
 		if !seated {
 			return nil, nil, NotSeatedError{Player: player}
 		}
-		return lobby.unseatHuman(seat, seat, false)
+		return pregame.unseatHuman(seat, seat, false)
 	case TakeSeatBack:
-		// Leaving a lobby frees the seat: there is none to take back.
+		// Leaving an unstarted game frees the seat: there is none to take back.
 		return nil, nil, NoSeatToTakeBackError{}
 	case SetReady:
 		if !seated {
 			return nil, nil, NotSeatedError{Player: player}
 		}
-		if lobby.Ready[seat] == a.Ready {
+		if pregame.Ready[seat] == a.Ready {
 			// The same value again: nothing happened.
-			return lobby, nil, nil
+			return pregame, nil, nil
 		}
 		// Readiness is not a change to the table: other flags stay.
-		lobby.Ready[seat] = a.Ready
-		return lobby, []Event{ReadyChanged{Seat: seat, Ready: a.Ready}}, nil
+		pregame.Ready[seat] = a.Ready
+		return pregame, []Event{ReadyChanged{Seat: seat, Ready: a.Ready}}, nil
 	case AddAI:
 		if !isHost {
 			return nil, nil, NotHostError{}
 		}
-		free, ok := lobby.lowestFree()
+		free, ok := pregame.lowestFree()
 		if !ok {
 			return nil, nil, GameFullError{}
 		}
-		lobby.Seats[free] = a.AI
-		lobby.tableChanged(seat)
-		return lobby, []Event{AIAdded{Seat: free, AI: a.AI}}, nil
+		pregame.Seats[free] = a.AI
+		pregame.tableChanged(seat)
+		return pregame, []Event{AIAdded{Seat: free, AI: a.AI}}, nil
 	case RemoveAI:
 		if !isHost {
 			return nil, nil, NotHostError{}
 		}
-		if !lobby.holdsAI(a.Seat) {
+		if !pregame.holdsAI(a.Seat) {
 			return nil, nil, SeatNotAIError{Seat: a.Seat}
 		}
-		lobby.Seats[a.Seat] = nil
-		lobby.tableChanged(seat)
-		return lobby, []Event{AIRemoved{Seat: a.Seat}}, nil
+		pregame.Seats[a.Seat] = nil
+		pregame.tableChanged(seat)
+		return pregame, []Event{AIRemoved{Seat: a.Seat}}, nil
 	case ChangeAI:
 		if !isHost {
 			return nil, nil, NotHostError{}
 		}
-		if !lobby.holdsAI(a.Seat) {
+		if !pregame.holdsAI(a.Seat) {
 			return nil, nil, SeatNotAIError{Seat: a.Seat}
 		}
-		if lobby.Seats[a.Seat] == Occupant(a.AI) {
+		if pregame.Seats[a.Seat] == Occupant(a.AI) {
 			// The same labels again: nothing at the table changed.
-			return lobby, nil, nil
+			return pregame, nil, nil
 		}
-		lobby.Seats[a.Seat] = a.AI
-		lobby.tableChanged(seat)
-		return lobby, []Event{AIChanged{Seat: a.Seat, AI: a.AI}}, nil
+		pregame.Seats[a.Seat] = a.AI
+		pregame.tableChanged(seat)
+		return pregame, []Event{AIChanged{Seat: a.Seat, AI: a.AI}}, nil
 	case RemovePlayer:
 		if !isHost {
 			return nil, nil, NotHostError{}
@@ -473,20 +473,20 @@ func (lobby Lobby) applyTable(player PlayerID, action TableAction) (State, []Eve
 		if a.Player == player {
 			return nil, nil, CannotRemoveSelfError{}
 		}
-		target, ok := SeatOf(lobby, a.Player)
+		target, ok := SeatOf(pregame, a.Player)
 		if !ok {
 			return nil, nil, NotSeatedError{Player: a.Player}
 		}
-		return lobby.unseatHuman(target, seat, true)
+		return pregame.unseatHuman(target, seat, true)
 	case StartGame:
 		if !isHost {
 			return nil, nil, NotHostError{}
 		}
-		if block := lobby.startBlock(); block.Blocked() {
+		if block := pregame.startBlock(); block.Blocked() {
 			return nil, nil, CannotStartError{Block: block}
 		}
-		game := Game{Seed: lobby.Seed, Seats: lobby.Seats, Host: lobby.Host}
-		bidding, started, err := startRound(game, 1, FirstDealer(lobby.Seed))
+		game := Game{Seed: pregame.Seed, Seats: pregame.Seats, Host: pregame.Host}
+		bidding, started, err := startRound(game, 1, FirstDealer(pregame.Seed))
 		if err != nil {
 			return nil, nil, fmt.Errorf("applying table action: %w", err)
 		}
@@ -503,7 +503,7 @@ func knownTableAction(action TableAction) bool {
 	return false
 }
 
-func (l Lobby) lowestFree() (Seat, bool) {
+func (l Pregame) lowestFree() (Seat, bool) {
 	for seat, occupant := range l.Seats {
 		if occupant == nil {
 			return Seat(seat), true
@@ -512,7 +512,7 @@ func (l Lobby) lowestFree() (Seat, bool) {
 	return 0, false
 }
 
-func (l Lobby) lowestAI() (Seat, bool) {
+func (l Pregame) lowestAI() (Seat, bool) {
 	for seat := range l.Seats {
 		if l.holdsAI(Seat(seat)) {
 			return Seat(seat), true
@@ -521,7 +521,7 @@ func (l Lobby) lowestAI() (Seat, bool) {
 	return 0, false
 }
 
-func (l Lobby) holdsAI(seat Seat) bool {
+func (l Pregame) holdsAI(seat Seat) bool {
 	if !seat.Valid() {
 		return false
 	}
@@ -531,7 +531,7 @@ func (l Lobby) holdsAI(seat Seat) bool {
 
 // joinOption is the only statement of how someone with no seat may take one.
 // Join and TakeAISeat are refused exactly when it does not offer them.
-func (l Lobby) joinOption() JoinOption {
+func (l Pregame) joinOption() JoinOption {
 	if l.Empty() {
 		return JoinClosed
 	}
@@ -547,7 +547,7 @@ func (l Lobby) joinOption() JoinOption {
 // tableChanged records that who is at the table changed: every ready flag is
 // cleared except that of the seat whose player made the change, so that
 // nobody stays ready for a table they have not seen.
-func (l *Lobby) tableChanged(by Seat) {
+func (l *Pregame) tableChanged(by Seat) {
 	for seat := range l.Ready {
 		if Seat(seat) != by {
 			l.Ready[seat] = false
@@ -557,7 +557,7 @@ func (l *Lobby) tableChanged(by Seat) {
 
 // seatHuman puts player in seat, which is free or, with replacingAI, an AI
 // player's.
-func (l Lobby) seatHuman(player PlayerID, seat Seat, replacingAI bool) (State, []Event, error) {
+func (l Pregame) seatHuman(player PlayerID, seat Seat, replacingAI bool) (State, []Event, error) {
 	l.Seats[seat] = Human{Player: player, Joined: l.lastJoined() + 1}
 	l.Ready[seat] = false
 	l.tableChanged(seat)
@@ -568,7 +568,7 @@ func (l Lobby) seatHuman(player PlayerID, seat Seat, replacingAI bool) (State, [
 // there is none. The next human to sit down takes the number above it. A
 // number freed by the latest to join leaving is given out again, which keeps
 // the order: it is still above that of everyone seated.
-func (l Lobby) lastJoined() int {
+func (l Pregame) lastJoined() int {
 	last := 0
 	for _, occupant := range l.Seats {
 		if human, ok := occupant.(Human); ok {
@@ -580,7 +580,7 @@ func (l Lobby) lastJoined() int {
 
 // unseatHuman frees the human's seat. by is the seat of the player who made
 // the change: the human's own, or the host's when removing them.
-func (l Lobby) unseatHuman(seat, by Seat, removed bool) (State, []Event, error) {
+func (l Pregame) unseatHuman(seat, by Seat, removed bool) (State, []Event, error) {
 	leaver := l.Seats[seat].(Human).Player
 	l.Seats[seat] = nil
 	l.Ready[seat] = false
@@ -605,7 +605,7 @@ func longestSeated(seats [Seats]Occupant) PlayerID {
 	return first.Player
 }
 
-// StartBlock says what stops a lobby's game from starting. Arrays are indexed
+// StartBlock says what stops a game from starting. Arrays are indexed
 // by Seat.
 type StartBlock struct {
 	Free     [Seats]bool // seats nobody occupies
@@ -619,7 +619,7 @@ func (b StartBlock) Blocked() bool {
 
 // startBlock is the only statement of when a game may start: every seat
 // occupied and every human ready. AI players are always ready.
-func (l Lobby) startBlock() StartBlock {
+func (l Pregame) startBlock() StartBlock {
 	var block StartBlock
 	for seat, occupant := range l.Seats {
 		switch occupant.(type) {

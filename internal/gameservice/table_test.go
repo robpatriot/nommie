@@ -30,23 +30,23 @@ func TestCreateGameSeatsTheHostInSeatZero(t *testing.T) {
 	if v.Name != "Friday night" || v.Version != 1 {
 		t.Fatalf("view has name %q version %d, want the trimmed name at 1", v.Name, v.Version)
 	}
-	lobby, ok := v.View.(engine.LobbyView)
+	pregame, ok := v.View.(engine.PregameView)
 	if !ok {
-		t.Fatalf("a new game's view is %T, want a LobbyView", v.View)
+		t.Fatalf("a new game's view is %T, want a PregameView", v.View)
 	}
-	if lobby.Host != host {
-		t.Fatalf("host %d, want %d", lobby.Host, host)
+	if pregame.Host != host {
+		t.Fatalf("host %d, want %d", pregame.Host, host)
 	}
-	h, ok := lobby.Seats[0].(engine.Human)
+	h, ok := pregame.Seats[0].(engine.Human)
 	if !ok || h.Player != host {
-		t.Fatalf("seat 0 holds %+v, want the host", lobby.Seats[0])
+		t.Fatalf("seat 0 holds %+v, want the host", pregame.Seats[0])
 	}
-	if !lobby.ViewerIsHost {
+	if !pregame.ViewerIsHost {
 		t.Fatal("the host is not shown as host")
 	}
 	for s := 1; s < engine.Seats; s++ {
-		if lobby.Seats[s] != nil {
-			t.Fatalf("seat %d holds %+v, want it free", s, lobby.Seats[s])
+		if pregame.Seats[s] != nil {
+			t.Fatalf("seat %d holds %+v, want it free", s, pregame.Seats[s])
 		}
 	}
 }
@@ -127,7 +127,7 @@ func TestViewMissingGame(t *testing.T) {
 func TestAddAndChangeAIRefuseUnknownAI(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, host := e.lobby()
+	id, host := e.pregame()
 	unknown := engine.AI{Personality: "no-such", Difficulty: "no-such"}
 	if ai.Offers(unknown.Personality, unknown.Difficulty) {
 		t.Fatal("the test's unknown AI is offered")
@@ -194,10 +194,10 @@ func TestLeaveStartedGameSeatsTheDefaultAI(t *testing.T) {
 	}
 }
 
-func TestLastHumanLeavingALobbyDeletesTheGame(t *testing.T) {
+func TestLastHumanLeavingAPregameDeletesTheGame(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, host := e.lobby()
+	id, host := e.pregame()
 	version := e.view(id, host).Version
 
 	c, err := e.svc.ChangeTable(t.Context(), id, host, version, engine.Leave{}, time.Now())
@@ -223,18 +223,18 @@ func TestLastHumanLeavingALobbyDeletesTheGame(t *testing.T) {
 	}
 }
 
-func TestLobbyWithAnotherHumanIsNotDeletedWhenOneLeaves(t *testing.T) {
+func TestPregameWithAnotherHumanIsNotDeletedWhenOneLeaves(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, host := e.lobby()
+	id, host := e.pregame()
 	guest := e.user()
 	e.table(id, guest, engine.Join{})
 	c := e.table(id, host, engine.Leave{})
 	if c.Deleted || c.Version == 0 {
 		t.Fatalf("got %+v, want the game kept", c)
 	}
-	if _, ok := e.view(id, guest).View.(engine.LobbyView); !ok {
-		t.Fatal("the lobby is gone")
+	if _, ok := e.view(id, guest).View.(engine.PregameView); !ok {
+		t.Fatal("the game is gone")
 	}
 }
 
@@ -264,7 +264,7 @@ func TestLastHumanLeavingAStartedGameAbandonsIt(t *testing.T) {
 func TestSettingTheSameThingChangesNothing(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, host := e.lobby()
+	id, host := e.pregame()
 	e.table(id, host, engine.AddAI{AI: ai.Default()})
 	e.table(id, host, engine.SetReady{Ready: true})
 	// Seat 1 holds ai.Default(), and the host is ready.
@@ -297,7 +297,7 @@ func TestSettingTheSameThingChangesNothing(t *testing.T) {
 func TestEveryChangeMovesTheVersionByOne(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, host := e.lobby()
+	id, host := e.pregame()
 	guest := e.user()
 	version := int64(1)
 	steps := []struct {

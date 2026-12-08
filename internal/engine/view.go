@@ -89,9 +89,9 @@ type AbandonedView struct {
 	Seats  [Seats]Occupant
 }
 
-// LobbyView is a view of a game that has not started. Everything about a
-// lobby is public; only the choices offered differ between viewers.
-type LobbyView struct {
+// PregameView is a view of a game that has not started. Everything about
+// it is public; only the choices offered differ between viewers.
+type PregameView struct {
 	Viewer Viewer
 	Seats  [Seats]Occupant // nil for a free seat
 	Ready  [Seats]bool
@@ -119,7 +119,7 @@ const (
 	JoinAISeat
 	// JoinFull: four humans are seated.
 	JoinFull
-	// JoinClosed: the last human has left, which closes the lobby.
+	// JoinClosed: the last human has left, which closes the game before it starts.
 	JoinClosed
 )
 
@@ -181,14 +181,14 @@ type FinishedView struct {
 	Winners []Seat
 }
 
-func (LobbyView) Phase() Phase          { return PhaseLobby }
+func (PregameView) Phase() Phase        { return PhasePregame }
 func (BiddingView) Phase() Phase        { return PhaseBidding }
 func (TrumpSelectionView) Phase() Phase { return PhaseTrumpSelection }
 func (PlayingView) Phase() Phase        { return PhasePlaying }
 func (FinishedView) Phase() Phase       { return PhaseFinished }
 func (AbandonedView) Phase() Phase      { return PhaseAbandoned }
 
-func (LobbyView) isView()          {}
+func (PregameView) isView()        {}
 func (BiddingView) isView()        {}
 func (TrumpSelectionView) isView() {}
 func (PlayingView) isView()        {}
@@ -199,8 +199,8 @@ func (AbandonedView) isView()      {}
 // changing a view cannot change the state. It returns nil for a nil state.
 func ViewFor(state State, viewer Viewer) View {
 	switch s := state.(type) {
-	case Lobby:
-		v := LobbyView{
+	case Pregame:
+		v := PregameView{
 			Viewer: viewer,
 			Seats:  s.Seats,
 			Ready:  s.Ready,

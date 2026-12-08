@@ -17,8 +17,8 @@ func playerColumn(player engine.PlayerID) pgtype.Int8 {
 
 func phaseColumn(phase engine.Phase) (db.GamePhase, error) {
 	switch phase {
-	case engine.PhaseLobby:
-		return db.GamePhaseLobby, nil
+	case engine.PhasePregame:
+		return db.GamePhasePregame, nil
 	case engine.PhaseBidding:
 		return db.GamePhaseBidding, nil
 	case engine.PhaseTrumpSelection:
@@ -104,7 +104,7 @@ func occupantOf(row db.ListSeatsRow) (engine.Occupant, error) {
 }
 
 // started returns the part every phase of a started game carries, or false
-// for a lobby.
+// for an unstarted game.
 func started(state engine.State) (engine.Game, bool) {
 	switch s := state.(type) {
 	case engine.Bidding:
@@ -117,7 +117,7 @@ func started(state engine.State) (engine.Game, bool) {
 		return s.Game, true
 	case engine.Abandoned:
 		return s.Game, true
-	case engine.Lobby:
+	case engine.Pregame:
 	}
 	return engine.Game{}, false
 }

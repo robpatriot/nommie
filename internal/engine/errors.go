@@ -93,13 +93,14 @@ func (InvalidCardError) isRuleError()    {}
 func (CardNotInHandError) isRuleError()  {}
 func (MustFollowSuitError) isRuleError() {}
 
-// NotInLobbyError: the change to the table is allowed only in a lobby.
-type NotInLobbyError struct {
+// NotInPregameError: the change to the table is allowed only in the pregame.
+type NotInPregameError struct {
 	Phase Phase
 }
 
-// LobbyClosedError: the lobby's last human has left, which closes it.
-type LobbyClosedError struct{}
+// PregameClosedError: the last human has left a game not yet started, which
+// closes it.
+type PregameClosedError struct{}
 
 // GameOverError: the game is finished or abandoned, and nobody may leave it
 // or return to it.
@@ -146,11 +147,13 @@ type CannotStartError struct {
 	Block StartBlock
 }
 
-func (e NotInLobbyError) Error() string {
-	return fmt.Sprintf("the table can be changed only in a lobby, game is in phase %d", e.Phase)
+func (e NotInPregameError) Error() string {
+	return fmt.Sprintf("the table can be changed only in the pregame, game is in phase %d", e.Phase)
 }
 
-func (LobbyClosedError) Error() string { return "the lobby is closed: its last human has left" }
+func (PregameClosedError) Error() string {
+	return "the game is closed: its last human left before it started"
+}
 
 func (e GameOverError) Error() string {
 	return fmt.Sprintf("the game is over (phase %d)", e.Phase)
@@ -184,8 +187,8 @@ func (e CannotStartError) Error() string {
 	return fmt.Sprintf("game cannot start: free seats %v, humans not ready %v", e.Block.Free, e.Block.NotReady)
 }
 
-func (NotInLobbyError) isRuleError()        {}
-func (LobbyClosedError) isRuleError()       {}
+func (NotInPregameError) isRuleError()      {}
+func (PregameClosedError) isRuleError()     {}
 func (GameOverError) isRuleError()          {}
 func (NoSeatToTakeBackError) isRuleError()  {}
 func (NotHostError) isRuleError()           {}

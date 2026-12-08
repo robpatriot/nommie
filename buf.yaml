@@ -10,3 +10,15 @@ breaking:
   # identifier breaks no client and is allowed.
   use:
     - WIRE_JSON
+  # No page is deployed before go-live, so renaming the phase before the
+  # start from "lobby" to "pregame" breaks nothing.
+  ignore_only:
+    ENUM_VALUE_SAME_NAME:
+      - proto/nommie/v1/error.proto
+      - proto/nommie/v1/game.proto
+    FIELD_SAME_JSON_NAME:
+      - proto/nommie/v1/game.proto
+    FIELD_SAME_NAME:
+      - proto/nommie/v1/game.proto
+    FIELD_WIRE_JSON_COMPATIBLE_TYPE:
+      - proto/nommie/v1/game.proto

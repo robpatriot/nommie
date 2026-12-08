@@ -29,7 +29,7 @@ func gameOf(state engine.State) (engine.Game, bool) {
 		return s.Game, true
 	case engine.Finished:
 		return s.Game, true
-	case engine.Lobby, engine.Abandoned:
+	case engine.Pregame, engine.Abandoned:
 	}
 	return engine.Game{}, false
 }
@@ -45,7 +45,7 @@ func lastTrickOfView(view engine.View) (*engine.Trick, bool) {
 		return v.LastTrick, true
 	case engine.FinishedView:
 		return v.LastTrick, true
-	case engine.LobbyView, engine.AbandonedView:
+	case engine.PregameView, engine.AbandonedView:
 	}
 	return nil, false
 }
@@ -207,7 +207,7 @@ func TestAnAbandonedViewHoldsNoLastTrick(t *testing.T) {
 		engine.Human{Player: 3, Joined: 3},
 		engine.Human{Player: 4, Joined: 4},
 	}
-	start, _, err := engine.StartWithoutLobby(seed, seats)
+	start, _, err := engine.StartWithoutPregame(seed, seats)
 	if err != nil {
 		t.Fatal(err)
 	}

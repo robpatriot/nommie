@@ -68,18 +68,18 @@ func (e *env) playOut(id storage.GameID, human engine.PlayerID) {
 	e.t.Fatal("the game did not finish in 3000 moves")
 }
 
-func TestDeleteByTheHostOfALobby(t *testing.T) {
+func TestDeleteByTheHostOfAPregame(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, host := e.lobby()
+	id, host := e.pregame()
 	guest := e.user()
 	e.table(id, guest, engine.Join{})
-	otherID, otherHost := e.lobby()
+	otherID, otherHost := e.pregame()
 	other := e.view(otherID, otherHost)
 	otherRows := e.rowsOfGame(otherID)
 
 	if e.rowsOfGame(id)["game_seats"] != 2 {
-		t.Fatalf("a lobby of two stores %v", e.rowsOfGame(id))
+		t.Fatalf("an unstarted game of two stores %v", e.rowsOfGame(id))
 	}
 	change, err := e.svc.Delete(t.Context(), id, host, e.view(id, host).Version)
 	if err != nil {
@@ -143,8 +143,8 @@ func TestDeleteRefusedToThoseWhoAreNotTheHost(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	for name, build := range map[string]func() (storage.GameID, engine.PlayerID, engine.PlayerID){
-		"a lobby": func() (storage.GameID, engine.PlayerID, engine.PlayerID) {
-			id, host := e.lobby()
+		"an unstarted game": func() (storage.GameID, engine.PlayerID, engine.PlayerID) {
+			id, host := e.pregame()
 			guest := e.user()
 			e.table(id, guest, engine.Join{})
 			return id, host, guest
@@ -178,7 +178,7 @@ func TestDeleteRefusedToThoseWhoAreNotTheHost(t *testing.T) {
 func TestDeleteChecksTheVersionFirst(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, host := e.lobby()
+	id, host := e.pregame()
 	e.table(id, e.user(), engine.Join{})
 	before := e.view(id, host)
 
@@ -250,8 +250,8 @@ func TestDeleteBelongsToTheCurrentHost(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	for name, build := range map[string]func() (storage.GameID, engine.PlayerID, engine.PlayerID){
-		"a lobby": func() (storage.GameID, engine.PlayerID, engine.PlayerID) {
-			id, host := e.lobby()
+		"an unstarted game": func() (storage.GameID, engine.PlayerID, engine.PlayerID) {
+			id, host := e.pregame()
 			guest := e.user()
 			e.table(id, guest, engine.Join{})
 			return id, host, guest

@@ -39,11 +39,12 @@ func (e *env) requireAIDue(id storage.GameID, viewer engine.PlayerID, c gameserv
 	}
 }
 
-// aiDueStart makes a lobby of the given number of humans with AI players in
-// the other seats, readies everyone, starts it and returns the start's change.
+// aiDueStart makes an unstarted game of the given number of humans with AI
+// players in the other seats, readies everyone, starts it and returns the
+// start's change.
 func (e *env) aiDueStart(humans int) (storage.GameID, []engine.PlayerID, gameservice.Change) {
 	e.t.Helper()
-	id, host := e.lobby()
+	id, host := e.pregame()
 	users := []engine.PlayerID{host}
 	for len(users) < humans {
 		u := e.user()
@@ -96,40 +97,40 @@ func (e *env) aiDueStep(id storage.GameID, users []engine.PlayerID) gameservice.
 
 func isFinished(v engine.View) bool { _, ok := v.(engine.FinishedView); return ok }
 
-// A lobby never has an AI due, whoever is seated in it.
-func TestAIDueIsFalseInALobby(t *testing.T) {
+// An unstarted game never has an AI due, whoever is seated in it.
+func TestAIDueIsFalseInAPregame(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, host := e.lobby()
+	id, host := e.pregame()
 	if e.view(id, host).AIDue {
-		t.Fatal("a new lobby has AIDue")
+		t.Fatal("a new game has AIDue")
 	}
 	for range 3 {
 		c := e.table(id, host, engine.AddAI{AI: ai.Default()})
 		if c.AIDue {
-			t.Fatalf("adding an AI to a lobby gave AIDue")
+			t.Fatalf("adding an AI to an unstarted game gave AIDue")
 		}
 		if v := e.view(id, host); v.AIDue {
-			t.Fatalf("a lobby with AI players has AIDue")
+			t.Fatalf("an unstarted game with AI players has AIDue")
 		}
 	}
 	c := e.table(id, host, engine.SetReady{Ready: true})
 	if c.AIDue {
-		t.Fatalf("a ready change in a lobby gave AIDue")
+		t.Fatalf("a ready change in the pregame gave AIDue")
 	}
 }
 
 func TestAIDueIsFalseWhenAGameIsDeleted(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, host := e.lobby()
+	id, host := e.pregame()
 	e.table(id, host, engine.AddAI{AI: ai.Default()})
 	c, err := e.svc.Delete(t.Context(), id, host, e.view(id, host).Version)
 	if err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
 	if !c.Deleted || c.AIDue {
-		t.Fatalf("deleting a lobby gave %+v, want Deleted and no AIDue", c)
+		t.Fatalf("deleting an unstarted game gave %+v, want Deleted and no AIDue", c)
 	}
 }
 
@@ -290,8 +291,8 @@ func TestStartedWithAIListsStartedGamesWithAnAISeatAndNoOthers(t *testing.T) {
 	e.table(standIn, standInUsers[3], engine.Leave{})
 
 	// Not listed.
-	lobby, host := e.lobby()
-	e.table(lobby, host, engine.AddAI{AI: ai.Default()})
+	pregame, host := e.pregame()
+	e.table(pregame, host, engine.AddAI{AI: ai.Default()})
 	e.aiDueStart(4)
 	abandoned, abandonedUsers, _ := e.aiDueStart(1)
 	e.table(abandoned, abandonedUsers[0], engine.Leave{})
@@ -313,7 +314,7 @@ func TestStartedWithAIListsStartedGamesWithAnAISeatAndNoOthers(t *testing.T) {
 func TestStartedWithAIIsEmptyWhenNoGameHasAnAI(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	e.lobby()
+	e.pregame()
 	e.aiDueStart(4)
 	got, err := e.svc.StartedWithAI(t.Context())
 	if err != nil {

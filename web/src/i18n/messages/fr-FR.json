@@ -52,7 +52,7 @@
     "BID_NOT_ALLOWED": "{reason, select, BID_REASON_OUT_OF_RANGE {Annoncez entre {min} et {max}.} BID_REASON_ZERO_LIMIT {Vous avez annoncé 0 à chacune des trois dernières manches : vous ne pouvez plus annoncer 0.} BID_REASON_DEALER_SUM {En tant que donneur, votre annonce ne peut pas porter le total des annonces au nombre de plis.} other {Cette annonce n’est pas autorisée.}}",
     "CARD_NOT_IN_HAND": "Vous n’avez pas cette carte.",
     "MUST_FOLLOW_SUIT": "Vous devez fournir la couleur demandée.",
-    "NOT_IN_LOBBY": "Ce n’est possible qu’avant le début de la partie.",
+    "NOT_IN_PREGAME": "Ce n’est possible qu’avant le début de la partie.",
     "GAME_OVER": "Cette partie est terminée.",
     "NO_SEAT_TO_TAKE_BACK": "Vous n’avez pas de place à reprendre dans cette partie.",
     "NOT_HOST": "Seul l’hôte peut faire cela.",

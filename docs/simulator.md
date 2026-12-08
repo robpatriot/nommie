@@ -5,7 +5,7 @@ they ended. It is how a change to a player is judged. The code is in
 `internal/simulator`; `cmd/simulator` is the program.
 
 It implements no rule and chooses nothing for a player. It starts a game with
-`engine.StartWithoutLobby` and makes every move with `ai.TakeTurnWith`, as
+`engine.StartWithoutPregame` and makes every move with `ai.TakeTurnWith`, as
 the server makes them, so a simulated game is played as a real one is.
 
 ## Running it

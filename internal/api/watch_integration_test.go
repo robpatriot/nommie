@@ -267,17 +267,17 @@ var (
 // ---- opening ----
 
 // A stream opens with a snapshot equal to what GetGame returns the same
-// caller, in a lobby and in a game being played. A seated player's hand is
+// caller, in the pregame and in a game being played. A seated player's hand is
 // theirs alone, and a spectator is shown none.
 func TestAStreamOpensWithTheSnapshotGetGameGives(t *testing.T) {
 	t.Parallel()
 	e := newStreamEnv(t)
 	sid := e.person("Sid")
 
-	lobby, people := e.fullLobby("Lia", "Max")
+	pregame, people := e.fullPregame("Lia", "Max")
 	for _, p := range append(slices.Clone(people), sid) {
-		first := e.watch(p, lobby, 0).nextSnapshot()
-		requireSnapshot(t, p.name+" in a lobby", first, p.game(lobby))
+		first := e.watch(p, pregame, 0).nextSnapshot()
+		requireSnapshot(t, p.name+" in the pregame", first, p.game(pregame))
 	}
 
 	tb := e.startedTable("Ann", "Ben", "Cat", "Don")
@@ -312,7 +312,7 @@ func TestAStreamOpensWithTheSnapshotGetGameGives(t *testing.T) {
 func TestAStreamOpensWithAHeartbeatForACallerWhoIsCurrent(t *testing.T) {
 	t.Parallel()
 	e := newStreamEnv(t)
-	id, people := e.fullLobby("Lia", "Max")
+	id, people := e.fullPregame("Lia", "Max")
 	host, other := people[0], people[1]
 	version := host.current(id)
 
@@ -370,11 +370,11 @@ func TestAChangeArrivesOnEveryStream(t *testing.T) {
 	}
 }
 
-// A table change in a lobby arrives too, with each viewer's own choices.
-func TestATableChangeArrivesOnTheStreamsOfALobby(t *testing.T) {
+// A table change in the pregame arrives too, with each viewer's own choices.
+func TestATableChangeArrivesOnTheStreamsOfAPregame(t *testing.T) {
 	t.Parallel()
 	e := newStreamEnv(t)
-	id, people := e.fullLobby("Lia", "Max")
+	id, people := e.fullPregame("Lia", "Max")
 	sid := e.person("Sid")
 	everyone := append(slices.Clone(people), sid)
 	streams := make([]*watcher, len(everyone))
@@ -528,7 +528,7 @@ func raceMoves(t *testing.T, tb *gameTable, own *nommiev1.GameSnapshot) (first, 
 func TestAnActionThatChangesNothingSendsNothing(t *testing.T) {
 	t.Parallel()
 	e := newStreamEnv(t)
-	id, people := e.fullLobby("Lia", "Max")
+	id, people := e.fullPregame("Lia", "Max")
 	host, other := people[0], people[1]
 	v := gok(host, e.client.SetReady, &nommiev1.SetReadyRequest{GameId: id, Version: host.current(id), Ready: true}).GetVersion()
 
@@ -560,8 +560,8 @@ func TestDeletingAWatchedGameEndsEveryStream(t *testing.T) {
 		name  string
 		setup func() (int64, *gamer, []*gamer)
 	}{
-		{"a lobby", func() (int64, *gamer, []*gamer) {
-			id, people := e.fullLobby("Lia", "Max")
+		{"an unstarted game", func() (int64, *gamer, []*gamer) {
+			id, people := e.fullPregame("Lia", "Max")
 			return id, people[0], people
 		}},
 		{"a game in progress", func() (int64, *gamer, []*gamer) {
@@ -586,20 +586,21 @@ func TestDeletingAWatchedGameEndsEveryStream(t *testing.T) {
 	}
 }
 
-// The last person leaving a watched lobby deletes it, and every stream says so.
-func TestTheLastPersonLeavingAWatchedLobbyEndsEveryStream(t *testing.T) {
+// The last person leaving a watched unstarted game deletes it, and every stream
+// says so.
+func TestTheLastPersonLeavingAWatchedPregameEndsEveryStream(t *testing.T) {
 	t.Parallel()
 	e := newStreamEnv(t)
-	id, people := e.fullLobby("Lia", "Max")
+	id, people := e.fullPregame("Lia", "Max")
 	sid := e.person("Sid")
 	spectator := e.watch(sid, id, 0)
 	spectator.nextSnapshot()
 	staying := e.watch(people[1], id, 0)
 	staying.nextSnapshot()
 
-	// The first to leave changes the lobby; the game is not gone.
+	// The first to leave changes the game; it is not gone.
 	v := gok(people[0], e.client.LeaveGame, &nommiev1.LeaveGameRequest{GameId: id, Version: people[0].current(id)}).GetVersion()
-	if s := spectator.snapshotAt(v, nil); s.GetLobby() == nil {
+	if s := spectator.snapshotAt(v, nil); s.GetPregame() == nil {
 		t.Fatalf("after one person left, the spectator is sent %v", phaseOf(s))
 	}
 	staying.snapshotAt(v, nil)
@@ -662,7 +663,7 @@ func TestAStreamCountsAsOneCallAgainstTheRateLimit(t *testing.T) {
 func TestStoppingTheServerEndsOpenStreamsCleanly(t *testing.T) {
 	t.Parallel()
 	e := newStreamEnv(t)
-	id, people := e.fullLobby("Lia", "Max")
+	id, people := e.fullPregame("Lia", "Max")
 	streams := []*watcher{e.watch(people[0], id, 0), e.watch(people[1], id, 0)}
 	for _, w := range streams {
 		w.nextSnapshot()
@@ -717,7 +718,7 @@ func TestACallerClosingItsStreamIsLoggedAsCancelled(t *testing.T) {
 	}
 	e.client, e.base = e.serve(slog.New(tap{inner: slogTo(logs).Handler(), procedure: nommiev1connect.GameServiceWatchGameProcedure, seen: seen}))
 
-	id, people := e.fullLobby("Lia", "Max")
+	id, people := e.fullPregame("Lia", "Max")
 	w := e.watch(people[0], id, 0)
 	w.nextSnapshot()
 	w.cancel()

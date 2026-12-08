@@ -69,12 +69,12 @@ func TestTimesOfAGameThatIsStartedThenAbandoned(t *testing.T) {
 	checkTimes(t, tx, h.g.ID, true, true)
 }
 
-func TestTimesOfALobbyThatEmpties(t *testing.T) {
+func TestTimesOfAPregameThatEmpties(t *testing.T) {
 	t.Parallel()
 	tx := testdb.Tx(t)
 	h, host := newTable(t, tx, seedFrom(21))
 	h.must(host, engine.Leave{})
-	// An empty lobby is deleted by the caller; it is not an abandoned game.
+	// An empty game not yet started is deleted by the caller; it is not an abandoned game.
 	checkTimes(t, tx, h.g.ID, false, false)
 }
 

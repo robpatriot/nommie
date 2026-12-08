@@ -51,7 +51,7 @@ does.
   change, the caller's own included. An action that changed nothing, such
   as marking ready when already ready, answers with the version unchanged.
   `LeaveGame` also says when it deleted the game: the caller was the last
-  human of a lobby. Its version is then 0.
+  human of a game not yet started. Its version is then 0.
 - **`GetGame` returns a `GameSnapshot`:** the game as the caller may see it,
   built from the engine's view and nothing else. Anyone signed in may view
   any game. Only a caller playing a seat is shown a hand, and only their
@@ -166,7 +166,7 @@ It names the game service's own errors too.
 | The bid breaks a bidding rule | `BID_NOT_ALLOWED{reason, bid, min, max}` |
 | The caller does not hold the card | `CARD_NOT_IN_HAND{card}` |
 | The caller could follow suit and did not | `MUST_FOLLOW_SUIT{suit}` |
-| The table changes only before the start | `NOT_IN_LOBBY{phase}` |
+| The table changes only before the start | `NOT_IN_PREGAME{phase}` |
 | The game is finished or abandoned | `GAME_OVER{phase}` |
 | The caller left no seat an AI plays for them | `NO_SEAT_TO_TAKE_BACK` |
 | Only the host may | `NOT_HOST` |
@@ -180,12 +180,13 @@ It names the game service's own errors too.
 
 - A parameter that is a seat holds its number, 1 to 4. One that is a phase,
   a suit or a bid reason holds the name the definitions give it, such as
-  `PHASE_LOBBY`. A card is its rank letter then its suit letter: `QS` is the
+  `PHASE_PREGAME`. A card is its rank letter then its suit letter: `QS` is the
   queen of spades and `TH` the ten of hearts.
 - Three rule errors have no code of their own, because no request can cause
   them. An invalid card or trump cannot be sent, since the API names each
-  one; it would be answered `VALIDATION_ERROR`. A closed lobby is deleted in
-  the transaction that empties it; it would be answered `GAME_NOT_FOUND`.
+  one; it would be answered `VALIDATION_ERROR`. A closed game not yet
+  started is deleted in the transaction that empties it; it would be
+  answered `GAME_NOT_FOUND`.
 
 **What a response holds.** The error's details hold one
 `nommie.v1.ErrorDetail`: the code, the parameters and the trace id of the

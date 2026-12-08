@@ -130,8 +130,8 @@ func trumpFromWire(trump nommiev1.Trump) engine.Trump {
 
 func phaseToWire(phase engine.Phase) nommiev1.Phase {
 	switch phase {
-	case engine.PhaseLobby:
-		return nommiev1.Phase_PHASE_LOBBY
+	case engine.PhasePregame:
+		return nommiev1.Phase_PHASE_PREGAME
 	case engine.PhaseBidding:
 		return nommiev1.Phase_PHASE_BIDDING
 	case engine.PhaseTrumpSelection:
@@ -169,7 +169,7 @@ func joinOptionToWire(option engine.JoinOption) nommiev1.JoinOption {
 	case engine.JoinFull:
 		return nommiev1.JoinOption_JOIN_OPTION_FULL
 	case engine.JoinClosed:
-		// A lobby whose last human has left is deleted in the same
+		// An unstarted game whose last human has left is deleted in the same
 		// transaction, so no view of one is ever made.
 	}
 	return nommiev1.JoinOption_JOIN_OPTION_UNSPECIFIED

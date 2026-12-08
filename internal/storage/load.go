@@ -83,11 +83,11 @@ func loadState(ctx context.Context, q *db.Queries, row db.GetGameRow) (engine.St
 		return nil, err
 	}
 
-	if row.Phase == db.GamePhaseLobby {
+	if row.Phase == db.GamePhasePregame {
 		if rounds.stored > 0 {
-			return nil, fmt.Errorf("the game is in its lobby but has %d rounds", rounds.stored)
+			return nil, fmt.Errorf("the game is in its pregame but has %d rounds", rounds.stored)
 		}
-		return engine.Lobby{Seed: seed, Host: host, Seats: seats, Ready: ready}, nil
+		return engine.Pregame{Seed: seed, Host: host, Seats: seats, Ready: ready}, nil
 	}
 
 	for seat, occupant := range seats {
@@ -116,7 +116,7 @@ func loadState(ctx context.Context, q *db.Queries, row db.GetGameRow) (engine.St
 			return nil, fmt.Errorf("the game is in phase %q but has no round under way", row.Phase)
 		}
 		return loadRound(ctx, q, row, game, *rounds.current)
-	case db.GamePhaseLobby:
+	case db.GamePhasePregame:
 	}
 	return nil, fmt.Errorf("stored phase %q is not a phase", row.Phase)
 }

@@ -120,8 +120,8 @@ func join(p *gamer, id int64) {
 	gok(p, p.g.client.JoinGame, &nommiev1.JoinGameRequest{GameId: id, Version: p.current(id)})
 }
 
-// Creating a game is not announced: nobody can be watching it, and a lobby
-// waits on nobody.
+// Creating a game is not announced: nobody can be watching it, and an unstarted
+// game waits on nobody.
 func TestCreatingAGameAnnouncesNothing(t *testing.T) {
 	t.Parallel()
 	g, notifier := newRecordedEnv(t)
@@ -130,9 +130,9 @@ func TestCreatingAGameAnnouncesNothing(t *testing.T) {
 	requireNothingAnnounced(t, "creating a game", notifier.take())
 }
 
-// Every change that leaves a game in its lobby is announced for the game's own
-// stream and names no user.
-func TestAChangeThatLeavesAGameInItsLobbyNamesNoUser(t *testing.T) {
+// Every change that leaves a game in its pregame is announced for the game's
+// own stream and names no user.
+func TestAChangeThatLeavesAGameInItsPregameNamesNoUser(t *testing.T) {
 	t.Parallel()
 	g, notifier := newRecordedEnv(t)
 	host, a, b, c := g.person("Hana"), g.person("Amy"), g.person("Bo"), g.person("Cy")
@@ -152,16 +152,17 @@ func TestAChangeThatLeavesAGameInItsLobbyNamesNoUser(t *testing.T) {
 	requireAnnounced(t, "the second being ready", notifier.take(), id)
 	ready(b, id)
 	requireAnnounced(t, "the third being ready", notifier.take(), id)
-	// Every seat taken and every human ready: the lobby still waits on nobody.
+	// Every seat taken and every human ready: the unstarted game still waits on
+	// nobody.
 	ready(c, id)
-	requireAnnounced(t, "the last being ready in a full lobby", notifier.take(), id)
+	requireAnnounced(t, "the last being ready in a full unstarted game", notifier.take(), id)
 }
 
 // Starting a game names the human who must bid first, and nobody else.
 func TestStartingAGameNamesTheFirstBidder(t *testing.T) {
 	t.Parallel()
 	g, notifier := newRecordedEnv(t)
-	id, seats := g.fullLobby("Hana", "Amy", "Bo", "Cy")
+	id, seats := g.fullPregame("Hana", "Amy", "Bo", "Cy")
 	for _, p := range seats {
 		ready(p, id)
 	}
@@ -174,8 +175,8 @@ func TestStartingAGameNamesTheFirstBidder(t *testing.T) {
 	requireAnnounced(t, "starting the game", notifier.take(), id, due)
 }
 
-// A guest leaving a lobby is announced naming no user.
-func TestALeaveThatLeavesTheLobbyNamesNoUser(t *testing.T) {
+// A guest leaving an unstarted game is announced naming no user.
+func TestALeaveThatLeavesThePregameNamesNoUser(t *testing.T) {
 	t.Parallel()
 	g, notifier := newRecordedEnv(t)
 	host, guest := g.person("Hana"), g.person("Gus")
@@ -187,8 +188,8 @@ func TestALeaveThatLeavesTheLobbyNamesNoUser(t *testing.T) {
 	requireAnnounced(t, "a guest leaving", notifier.take(), id)
 }
 
-// A leave that deletes the lobby is announced naming nobody.
-func TestALeaveThatDeletesALobbyNamesNoUser(t *testing.T) {
+// A leave that deletes the unstarted game is announced naming nobody.
+func TestALeaveThatDeletesAPregameNamesNoUser(t *testing.T) {
 	t.Parallel()
 	g, notifier := newRecordedEnv(t)
 	host := g.person("Hana")
@@ -247,18 +248,18 @@ func TestAMoveNamesThePlayerWhoMadeItAndTheOneNowDue(t *testing.T) {
 	}
 }
 
-// The host's delete of a lobby names nobody; of a game being played, those it
-// was waiting on.
+// The host's delete of an unstarted game names nobody; of a game being played,
+// those it was waiting on.
 func TestADeleteNamesThoseTheGameWasWaitingOn(t *testing.T) {
 	t.Parallel()
 	g, notifier := newRecordedEnv(t)
 
-	id, people := g.fullLobby("Hana", "Amy", "Bo")
+	id, people := g.fullPregame("Hana", "Amy", "Bo")
 	ready(people[0], id)
 	ready(people[1], id)
 	notifier.take()
 	gok(people[0], g.client.DeleteGame, &nommiev1.DeleteGameRequest{GameId: id, Version: people[0].current(id)})
-	requireAnnounced(t, "deleting a lobby", notifier.take(), id)
+	requireAnnounced(t, "deleting an unstarted game", notifier.take(), id)
 
 	tb := g.startedTable("North", "East", "South", "West")
 	due, _ := tb.toAct(tb.seats[0].game(tb.id))

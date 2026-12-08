@@ -86,7 +86,7 @@ func New(pool *pgxpool.Pool, log *slog.Logger) *Service {
 	return &Service{pool: pool, log: log}
 }
 
-// Created is a game that was just created, in its lobby.
+// Created is a game that was just created, in its pregame.
 type Created struct {
 	ID      storage.GameID
 	Version int64
@@ -101,7 +101,7 @@ type Change struct {
 	// It is for telling whether anything did: nothing sends it on.
 	Events []engine.Event
 	// Deleted is set when the game is gone: its host deleted it, or the
-	// change emptied a lobby of humans.
+	// change emptied an unstarted game of humans.
 	Deleted bool
 	// AIDue says that the move now due is an AI player's, so that whoever
 	// made the change can have it played without loading the game to ask.
@@ -123,7 +123,7 @@ type Viewed struct {
 	AIDue bool
 }
 
-// CreateGame stores a new game in its lobby, with host seated as its host.
+// CreateGame stores a new game in its pregame, with host seated as its host.
 // The name is trimmed. An empty one names the game after its host, here and
 // not in the page, so that everyone sees the same name.
 func (s *Service) CreateGame(ctx context.Context, host engine.PlayerID, name string) (Created, error) {
@@ -135,7 +135,7 @@ func (s *Service) CreateGame(ctx context.Context, host engine.PlayerID, name str
 	// randomness, so it is drawn here, once. rand.Read never fails.
 	var seed engine.Seed
 	_, _ = rand.Read(seed[:])
-	lobby, err := engine.NewLobby(seed, host)
+	pregame, err := engine.NewPregame(seed, host)
 	if err != nil {
 		return Created{}, fmt.Errorf("creating a game: %w", err)
 	}
@@ -154,7 +154,7 @@ func (s *Service) CreateGame(ctx context.Context, host engine.PlayerID, name str
 			// A display name is short enough that this always fits.
 			name = hostName + "'s game"
 		}
-		game, err := storage.CreateGame(ctx, tx, name, lobby)
+		game, err := storage.CreateGame(ctx, tx, name, pregame)
 		created = Created{ID: game.ID, Version: game.Version}
 		return err
 	})
@@ -312,7 +312,7 @@ func (s *Service) Version(ctx context.Context, id storage.GameID) (int64, error)
 func people(view engine.View) []engine.PlayerID {
 	var seats [engine.Seats]engine.Occupant
 	switch v := view.(type) {
-	case engine.LobbyView:
+	case engine.PregameView:
 		seats = v.Seats
 	case engine.BiddingView:
 		seats = v.Seats
@@ -356,7 +356,7 @@ func (s *Service) Delete(ctx context.Context, id storage.GameID, player engine.P
 		switch phase := game.State.Phase(); phase {
 		case engine.PhaseFinished, engine.PhaseAbandoned:
 			return GameOverError{Phase: phase}
-		case engine.PhaseLobby, engine.PhaseBidding, engine.PhaseTrumpSelection, engine.PhasePlaying:
+		case engine.PhasePregame, engine.PhaseBidding, engine.PhaseTrumpSelection, engine.PhasePlaying:
 		}
 		if host, ok := engine.HostOf(game.State); !ok || host != player {
 			return ErrNotHost
@@ -407,9 +407,9 @@ func (s *Service) change(ctx context.Context, id storage.GameID, version *int64,
 			change = Change{Version: game.Version, AIDue: ai.Due(game.State)}
 			return nil
 		}
-		if lobby, ok := after.(engine.Lobby); ok && lobby.Empty() {
-			// The last human left the lobby. It goes in the same
-			// transaction, so an empty lobby is never there to be found.
+		if pregame, ok := after.(engine.Pregame); ok && pregame.Empty() {
+			// The last human left before the start. The game goes in the same
+			// transaction, so an empty game is never there to be found.
 			change = Change{Events: events, Deleted: true}
 			return storage.DeleteGame(ctx, tx, id)
 		}

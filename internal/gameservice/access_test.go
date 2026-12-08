@@ -38,9 +38,9 @@ var strangerMoves = map[string]struct {
 }
 
 // A change to the table that a person with no seat, or a seated person who is
-// not the host, makes in a lobby. Join and TakeAISeat are absent: a stranger
-// may make them.
-var lobbyChanges = map[string]struct {
+// not the host, makes in the pregame. Join and TakeAISeat are absent: a
+// stranger may make them.
+var pregameChanges = map[string]struct {
 	action        engine.TableAction
 	strangerWants kind
 	memberWants   kind // a seated player who is not the host; nil if allowed
@@ -67,32 +67,32 @@ var startedChanges = map[string]struct {
 func TestStrangerAndNonHostAreRefused(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	lobbyID, host := e.lobby()
-	e.table(lobbyID, host, engine.AddAI{AI: ai.Default()}) // seat 1
+	pregameID, host := e.pregame()
+	e.table(pregameID, host, engine.AddAI{AI: ai.Default()}) // seat 1
 	guest := e.user()
-	e.table(lobbyID, guest, engine.Join{}) // seat 2
+	e.table(pregameID, guest, engine.Join{}) // seat 2
 	startedID, _ := e.started(1)
 	stranger := e.user()
 
-	for name, row := range lobbyChanges {
-		t.Run("stranger "+name+" in a lobby", func(t *testing.T) {
-			before := e.view(lobbyID, stranger)
-			_, err := e.svc.ChangeTable(t.Context(), lobbyID, stranger, before.Version, row.action, time.Now())
+	for name, row := range pregameChanges {
+		t.Run("stranger "+name+" in the pregame", func(t *testing.T) {
+			before := e.view(pregameID, stranger)
+			_, err := e.svc.ChangeTable(t.Context(), pregameID, stranger, before.Version, row.action, time.Now())
 			if err == nil || !row.strangerWants(err) {
 				t.Fatalf("got %v", err)
 			}
-			sameGame(t, e.view(lobbyID, stranger), before)
+			sameGame(t, e.view(pregameID, stranger), before)
 		})
 		if row.memberWants == nil {
 			continue
 		}
-		t.Run("guest "+name+" in a lobby", func(t *testing.T) {
-			before := e.view(lobbyID, guest)
-			_, err := e.svc.ChangeTable(t.Context(), lobbyID, guest, before.Version, row.action, time.Now())
+		t.Run("guest "+name+" in the pregame", func(t *testing.T) {
+			before := e.view(pregameID, guest)
+			_, err := e.svc.ChangeTable(t.Context(), pregameID, guest, before.Version, row.action, time.Now())
 			if err == nil || !row.memberWants(err) {
 				t.Fatalf("got %v", err)
 			}
-			sameGame(t, e.view(lobbyID, guest), before)
+			sameGame(t, e.view(pregameID, guest), before)
 		})
 	}
 	for name, row := range startedChanges {
@@ -117,10 +117,10 @@ func TestStrangerAndNonHostAreRefused(t *testing.T) {
 	}
 }
 
-func TestStrangerMayTakeAnAISeatInAFullLobby(t *testing.T) {
+func TestStrangerMayTakeAnAISeatInAFullPregame(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, host := e.lobby()
+	id, host := e.pregame()
 	e.table(id, host, engine.AddAI{AI: ai.Default()})
 	e.table(id, e.user(), engine.Join{})
 	e.table(id, e.user(), engine.Join{})
