@@ -42,7 +42,7 @@ type named struct {
 	waited [][]engine.PlayerID
 }
 
-func (n *named) GameChanged(_ context.Context, _ storage.GameID, waited []engine.PlayerID) error {
+func (n *named) GameChanged(_ context.Context, _ storage.GameID, waited []engine.PlayerID, _ bool) error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.waited = append(n.waited, waited)

@@ -529,8 +529,16 @@ func (l Pregame) holdsAI(seat Seat) bool {
 	return ai
 }
 
+// JoinOptionFor says how someone with no seat may take one in an unstarted
+// game seated as seats. It answers as the game itself would, so that a list
+// of games can say which may be joined without loading each one.
+func JoinOptionFor(seats [Seats]Occupant) JoinOption {
+	return Pregame{Seats: seats}.joinOption()
+}
+
 // joinOption is the only statement of how someone with no seat may take one.
-// Join and TakeAISeat are refused exactly when it does not offer them.
+// Join and TakeAISeat are refused exactly when it does not offer them. It
+// reads only the seats, which JoinOptionFor relies on.
 func (l Pregame) joinOption() JoinOption {
 	if l.Empty() {
 		return JoinClosed

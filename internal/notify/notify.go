@@ -1,7 +1,8 @@
 // Package notify tells every server process that a game has changed.
 //
-// An announcement names the game and the people whose list of waiting games
-// the change may have altered, and holds nothing of the game: whoever hears
+// An announcement names the game, the people whose list of waiting games
+// the change may have altered and whether it may have altered the lobby's
+// lists, and holds nothing of the game: whoever hears
 // one reads what it needs from the database. Nothing is kept, so an
 // announcement made while a process was not listening is lost to it, and no
 // caller may depend on one arriving. A watcher is woken without one whenever
@@ -45,6 +46,7 @@ type Postgres struct {
 	mu    sync.Mutex
 	games watchers[storage.GameID]
 	users watchers[engine.PlayerID]
+	lobby map[chan struct{}]struct{}
 }
 
 // watchers holds the channels to wake for each thing watched.
@@ -54,6 +56,7 @@ type watchers[K comparable] map[K]map[chan struct{}]struct{}
 type announcement struct {
 	Game  storage.GameID    `json:"game"`
 	Users []engine.PlayerID `json:"users,omitempty"`
+	Lobby bool              `json:"lobby,omitempty"`
 }
 
 // New returns a notifier on the pool's database. It hears nothing until
@@ -64,14 +67,16 @@ func New(pool *pgxpool.Pool, log *slog.Logger) *Postgres {
 		log:   log,
 		games: watchers[storage.GameID]{},
 		users: watchers[engine.PlayerID]{},
+		lobby: map[chan struct{}]struct{}{},
 	}
 }
 
 // GameChanged announces that the game changed, to this process and every
 // other. waited names the people the game was waiting on before the change
-// or is waiting on after it. Call it after the change has committed.
-func (p *Postgres) GameChanged(ctx context.Context, id storage.GameID, waited []engine.PlayerID) error {
-	payload, err := json.Marshal(announcement{Game: id, Users: waited})
+// or is waiting on after it, and lobby says whether the change may have
+// altered the lobby's lists. Call it after the change has committed.
+func (p *Postgres) GameChanged(ctx context.Context, id storage.GameID, waited []engine.PlayerID, lobby bool) error {
+	payload, err := json.Marshal(announcement{Game: id, Users: waited, Lobby: lobby})
 	if err != nil {
 		return fmt.Errorf("announcing a change to game %d: %w", id, err)
 	}
@@ -96,6 +101,21 @@ func (p *Postgres) WatchGame(id storage.GameID) (changed <-chan struct{}, stop f
 // the watcher reads the list each time. Watch before reading the list.
 func (p *Postgres) WatchUser(id engine.PlayerID) (changed <-chan struct{}, stop func()) {
 	return watch(p, p.users, id)
+}
+
+// WatchLobby returns a channel that receives whenever the lobby's lists may
+// have changed, and a function that ends the watch. It wakes as WatchGame's
+// does: perhaps once for several changes, perhaps for none.
+func (p *Postgres) WatchLobby() (changed <-chan struct{}, stop func()) {
+	ch := make(chan struct{}, 1)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.lobby[ch] = struct{}{}
+	return ch, func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		delete(p.lobby, ch)
+	}
 }
 
 func watch[K comparable](p *Postgres, watching watchers[K], key K) (<-chan struct{}, func()) {
@@ -201,6 +221,11 @@ func (p *Postgres) wake(heard announcement) {
 			wake(ch)
 		}
 	}
+	if heard.Lobby {
+		for ch := range p.lobby {
+			wake(ch)
+		}
+	}
 }
 
 func (p *Postgres) wakeAll() {
@@ -215,6 +240,9 @@ func (p *Postgres) wakeAll() {
 		for ch := range watching {
 			wake(ch)
 		}
+	}
+	for ch := range p.lobby {
+		wake(ch)
 	}
 }
 

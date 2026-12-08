@@ -21,6 +21,7 @@ import (
 	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
+	"github.com/robpatriot/nommie/internal/lobbystream"
 	"github.com/robpatriot/nommie/internal/notify"
 	"github.com/robpatriot/nommie/internal/ratelimit"
 )
@@ -54,26 +55,28 @@ func newStreamEnvLimited(t *testing.T, limits api.Limits) *streamEnv {
 }
 
 // serve starts another server over the database, with its own notifier and
-// its own running listener, and returns its client and address.
+// its own running listener and lobby hub, and returns its client and
+// address.
 func (s *streamEnv) serve(log *slog.Logger) (nommiev1connect.GameServiceClient, string) {
 	s.t.Helper()
 	n := notify.New(s.acc.pool, discard())
+	games := gameservice.New(s.acc.pool, discard())
+	lobby := lobbystream.New(games, n, s.stopping, discard())
 	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		n.Listen(ctx)
-	}()
+	var running sync.WaitGroup
+	running.Go(func() { n.Listen(ctx) })
+	running.Go(func() { lobby.Run(ctx) })
 	s.t.Cleanup(func() {
 		cancel()
-		<-done
+		running.Wait()
 	})
 	h := api.NewHandler(api.Config{
 		Log:      log,
 		Auth:     s.acc.svc,
-		Games:    gameservice.New(s.acc.pool, discard()),
+		Games:    games,
 		Notifier: n,
 		AITurns:  noAITurns{},
+		Lobby:    lobby,
 		Stopping: s.stopping,
 		Limits:   s.limits,
 	})

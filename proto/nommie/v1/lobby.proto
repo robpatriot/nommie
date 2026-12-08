@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package nommie.v1;
+
+import "nommie/v1/game.proto";
+
+// LobbyService answers what the lobby page shows.
+service LobbyService {
+  // WatchLobby sends the lobby's lists as the caller sees them, now and
+  // whenever they change, with a heartbeat while they do not. A page keeps
+  // it open only while it shows the lobby.
+  rpc WatchLobby(WatchLobbyRequest) returns (stream WatchLobbyResponse);
+}
+
+message WatchLobbyRequest {
+  // The token of the lists the caller already holds, from the last message
+  // of an earlier stream. Empty when it holds none.
+  string last_token = 1;
+}
+
+message WatchLobbyResponse {
+  oneof message {
+    // All three lists, replacing whatever the caller held.
+    LobbyLists lists = 1;
+    // The stream is alive and the lists are still the ones the token names.
+    LobbyHeartbeat heartbeat = 2;
+  }
+}
+
+// LobbyLists divides the games not yet started and the games in progress
+// for the caller. Each list is newest first. A game is in one list at most:
+// one not started that is full, and has no seat of the caller's, is in none.
+message LobbyLists {
+  // The games the caller is seated in, and the games in progress whose seat
+  // they left and may take back.
+  repeated LobbyGame my_games = 1;
+  // The games not yet started with a free seat or an AI player's seat.
+  repeated LobbyGame games_to_join = 2;
+  // The games in progress the caller has no seat in.
+  repeated LobbyGame games_to_watch = 3;
+  // Names these lists, for this caller. It means nothing else: compare it
+  // and send it back.
+  string token = 4;
+}
+
+// LobbyGame is a game as the lobby lists it: who is at its table, and not
+// how play stands.
+message LobbyGame {
+  int64 game_id = 1;
+  string name = 2;
+  // Whether the game has started. A game in the lobby is not over.
+  bool started = 3;
+  // Zero when nobody holds the host's powers.
+  int64 host_user_id = 4;
+  // The four seats, the first being seat 1.
+  repeated Occupant seats = 5;
+  // How the caller may take a seat. Set only in games_to_join.
+  JoinOption join = 6;
+}
+
+message LobbyHeartbeat {
+  string token = 1;
+}

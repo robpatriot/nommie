@@ -23,16 +23,23 @@ func Spectator() Viewer {
 }
 
 // ViewerFor returns the viewer that player is in state: playing a seat, away
-// from a seat they left in a started game, or a spectator. It is the only
-// place that decides this.
+// from a seat they left in a started game, or a spectator. It and ViewerAt
+// are the only place that decides this.
 func ViewerFor(state State, player PlayerID) Viewer {
 	if state == nil {
 		return Spectator()
 	}
-	if seat, ok := seatOfPlayer(state.seating(), player); ok {
+	return ViewerAt(state.seating(), player)
+}
+
+// ViewerAt returns the viewer that player is at a table seated as seats. It
+// answers as ViewerFor does for the game, so that a list of games can say
+// whose each is without loading it.
+func ViewerAt(seats [Seats]Occupant, player PlayerID) Viewer {
+	if seat, ok := seatOfPlayer(seats, player); ok {
 		return SeatViewer(seat)
 	}
-	if seat, ok := seatLeftBy(state.seating(), player); ok {
+	if seat, ok := seatLeftBy(seats, player); ok {
 		return Viewer{seat: seat, away: true}
 	}
 	return Spectator()

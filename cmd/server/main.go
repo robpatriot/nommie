@@ -21,6 +21,7 @@ import (
 	"github.com/robpatriot/nommie/internal/auth"
 	"github.com/robpatriot/nommie/internal/config"
 	"github.com/robpatriot/nommie/internal/gameservice"
+	"github.com/robpatriot/nommie/internal/lobbystream"
 	"github.com/robpatriot/nommie/internal/notify"
 	"github.com/robpatriot/nommie/internal/storage/migrations"
 	"github.com/robpatriot/nommie/internal/trace"
@@ -88,12 +89,20 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	background.Go(func() { aiTurns.Recover(ctx) })
 
 	stopping := make(chan struct{})
+	lobby := lobbystream.New(games, notifier, stopping, log)
+	// The hub stops only once serve has ended every stream and returned, so
+	// that an open lobby stream ends cleanly, as the others do, and not by
+	// the hub's own end. Deferred last, it runs before the wait above.
+	lobbyCtx, stopLobby := context.WithCancel(context.WithoutCancel(ctx))
+	defer stopLobby()
+	background.Go(func() { lobby.Run(lobbyCtx) })
 	apiHandler := api.NewHandler(api.Config{
 		Log:      log,
 		Auth:     authn,
 		Games:    games,
 		Notifier: notifier,
 		AITurns:  aiTurns,
+		Lobby:    lobby,
 		Stopping: stopping,
 		Proxies:  cfg.TrustedProxies,
 		Limits:   api.DefaultLimits,

@@ -28,7 +28,7 @@ A new session reads this document, then:
 
 - **The application code is the skeleton, the engine, a random AI player,
   storage, the game service, sign-in, the API's actions, the game stream,
-  AI turns and the user stream:**
+  AI turns, the user stream and the lobby stream:**
   - `internal/engine`: the rules of play and of the table, from the pregame to
     the final scores;
   - `internal/ai`: the AI player interface, one player that chooses at
@@ -62,8 +62,10 @@ A new session reads this document, then:
     game sends and when. `docs/live-updates.md` describes both, with
     shutdown;
   - `internal/userstream`, which decides what a stream of the games
-    waiting on a user sends and when; the same document describes it.
-    `internal/liveness` holds what the two kinds of stream share;
+    waiting on a user sends and when, and `internal/lobbystream`, the hub
+    that reads the lobby's games once for every lobby stream of a process
+    and the streams that divide that read; the same document describes
+    both. `internal/liveness` holds what the kinds of stream share;
   - `internal/aiturns`, which has the moves of AI players made, after a
     change, when a stream opens and when the server starts.
     `docs/ai-turns.md` describes it;
@@ -178,11 +180,11 @@ Nine pull requests, in order, each ending with something that runs. The
 plan had seven; the third was split in two when its approach was agreed,
 and the fifth likewise, into the game stream and AI turns. The seventh
 comes in three parts, each a pull request of its own, so that the eighth
-and ninth keep their numbers. The first six are done, and the first part
-of the seventh; its second part, the lobby stream, is next, after a step of
-its own that renamed the engine's phase before the start (below). The approach of
-the second and third parts is agreed and recorded under the seventh below:
-confirm it before building, and do not plan it afresh. The parts are steps
+and ninth keep their numbers. The first six are done, and the first two
+parts of the seventh, with a step between them that renamed the engine's
+phase before the start (below). Its third part, finished games, is next.
+Its approach is agreed and recorded under the seventh below: confirm it
+before building, and do not plan it afresh. The parts are steps
 of one stream, in the worktree `user-lobby-streams`: once a part has merged
 and the next is asked for, start it there with
 `scripts/worktree step <branch>`.
@@ -494,27 +496,58 @@ points then.
    - "Lobby" stays wherever it means the page: `WatchLobby`, the lobby
      lists of D-28 and the `/lobby` path. The v2 reference keeps the old
      word.
-   - **To do in the second part:** remove the `ignore_only` entry from
-     `buf.yaml`. It let this rename change names on the wire past
-     `buf breaking`; once the rename is on `main` it guards nothing.
+   - The `ignore_only` entry this rename needed in `buf.yaml` was removed
+     with the second part.
 
-   **Second part: the lobby lists and `WatchLobby`** (D-28). Next. Agreed:
-   - Each process reads every unstarted game and game in progress once for each
-     public change, at most once a second, and hands the result to every
-     lobby stream it holds. Each stream divides it for its own user, in
-     memory, into "my games", games to join and games to watch.
-   - The engine says whether an unstarted game can be joined by someone with no
-     seat, through a new helper; no query decides it.
-   - The game service marks a change as public when it is a change to the
-     table, a creation, a deletion or the end of a game. A bid or a card is
-     not one. The announcement gains a mark for it.
-   - The heartbeat carries a token made from the content of the shared
-     read, as the user stream's is.
-   - `WatchLobby` goes in a new `LobbyService`, with the third part's call.
-   - The lobby page of step 7 can mark which of "my games" are waiting from
-     the user stream, which it also holds.
+   **Second part: the lobby lists and `WatchLobby`** (D-28). Done, and
+   described in `docs/live-updates.md`; D-28 and D-09 record the decisions.
+   - **One hub per process** (`lobbystream.Hub`, run by `main` beside the
+     listener) reads the games not yet started and in progress in one
+     statement (`storage.LobbyGames`), and each stream divides that read
+     for its caller into "my games", games to join and games to watch.
+   - It reads when an announcement carries the lobby's mark and every ten
+     seconds while it holds a stream, at least a second apart; with no
+     stream it reads nothing. A failed read ends every lobby stream of the
+     process.
+   - **A lobby must open at once:** a wait of up to a second, which the
+     first version had, was refused. A new stream takes the latest read
+     when the hub has held a stream since it began (`Hub.trusted`), and
+     otherwise the hub reads at once, outside the one-a-second gap.
+   - `engine.JoinOptionFor` answers, from a game's seats, how someone with
+     no seat may join it. It is the game's own `joinOption`.
+   - **The announcement carries a `lobby` mark** (`Change.Lobby`): a change
+     to who is at the table, a creation (now announced, with the mark
+     alone), a deletion and the move that ends a game. A ready mark is left
+     out on purpose, since the lists do not show readiness: if they ever
+     do, mark `SetReady` in `ChangeTable`. A separate "lobby changed"
+     message was weighed and rejected: one event, one announcement.
+   - An entry says whether the game has started and not its phase. The
+     phase moves with every round without waking the lobby, so a phase in
+     the entry would go stale and churn the token.
+   - The token is made from the content of the caller's own lists, so a
+     change to a game they are not shown sends them nothing.
+   - `engine.ViewerAt` answers, from a game's seats, whose seat is whose, as
+     `ViewerFor` does; "my games" asks it.
+   - `main` runs the hub on a context that ends only after serving has
+     ended every stream, so a lobby stream ends cleanly at shutdown, as
+     the others do. A read that panics fails that read alone.
+   - `WatchLobby` is in a new `LobbyService` (`proto/nommie/v1/lobby.proto`),
+     which the third part's call joins. Its TypeScript is generated in
+     `web/src/gen`, for the lobby page of step 7, which can mark which of
+     "my games" are waiting from the user stream it also holds.
+   - `api.Config.Lobby` takes the hub, whose `Run` must be running. Test
+     servers that open no lobby stream leave it nil; `newStreamEnv` runs
+     one for each server.
+   - **Learned the hard way:** changes made close together are read
+     together, a second apart at most, so a test following several waits
+     for the lists it expects (`lobbyWatcher.until`) rather than taking
+     each message in turn.
+   - **Learned the hard way:** `scripts/generate --check` fails on
+     generated files that are not yet committed, not only on stale ones.
+     Before a commit, run `scripts/generate` and confirm it changes
+     nothing instead.
 
-   **Third part: finished games** (D-26). Agreed:
+   **Third part: finished games** (D-26). Next. Agreed:
    - One unary call, `ListFinishedGames`, paged by the time a game ended
      and its id. The lobby asks for five and the history page for more.
    - It lists finished games in which the user holds a seat row, which
@@ -550,7 +583,7 @@ In each of these, go through the matching sections of
 `docs/rewrite/v2-reference/v2-test-scenarios.md` (D-41).
 
 Left for step 6, not forgotten: the settings and the admin audit tables;
-the lobby lists; and an admin's deletion of a game.
+the finished-games list; and an admin's deletion of a game.
 
 The schema raised two points for later steps: how the finished-games list
 gets its final scores (O-38, step 6), still open, and what an AI seat is

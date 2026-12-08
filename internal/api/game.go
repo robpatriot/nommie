@@ -28,8 +28,9 @@ type gameService struct {
 }
 
 // announce tells every server that the game changed, so that each wakes the
-// streams watching it and those of the people whose waiting games it may
-// have changed. The change has committed, so a failure here fails nothing: a
+// streams watching it, those of the people whose waiting games it may have
+// changed, and its lobby if the lists may have changed. The change has
+// committed, so a failure here fails nothing: a
 // stream learns of the change at its next heartbeat instead.
 //
 // It then has the move of an AI player made, if one is now due. That move
@@ -38,14 +39,14 @@ func (g gameService) announce(ctx context.Context, id storage.GameID, change gam
 	if change.AIDue {
 		defer g.aiTurns.Play(ctx, id)
 	}
-	if len(change.Events) == 0 && !change.Deleted {
+	if len(change.Events) == 0 && !change.Deleted && !change.Lobby {
 		return
 	}
 	// The change stands even if its caller has gone, so the news of it is
 	// sent regardless, within a limit of its own.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), callTimeout)
 	defer cancel()
-	if err := g.notifier.GameChanged(ctx, id, change.Waited); err != nil {
+	if err := g.notifier.GameChanged(ctx, id, change.Waited, change.Lobby); err != nil {
 		g.log.WarnContext(ctx, "a game change was not announced", "game", int64(id), "error", err)
 	}
 }
@@ -93,6 +94,8 @@ func (g gameService) CreateGame(ctx context.Context, req *connect.Request[nommie
 	if err != nil {
 		return nil, gameError(err)
 	}
+	// Nobody can be watching a new game, but it is new to the lobby.
+	g.announce(ctx, created.ID, gameservice.Change{Version: created.Version, Lobby: true})
 	return connect.NewResponse(&nommiev1.CreateGameResponse{GameId: int64(created.ID), Version: created.Version}), nil
 }
 

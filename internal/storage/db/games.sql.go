@@ -143,6 +143,66 @@ func (q *Queries) InsertSeat(ctx context.Context, arg InsertSeatParams) error {
 	return err
 }
 
+const listLobbyGames = `-- name: ListLobbyGames :many
+SELECT g.id, g.name, g.phase, g.host_id,
+       s.seat, s.kind, s.user_id, s.joined, s.ai_personality, s.ai_difficulty,
+       u.display_name
+FROM games g
+JOIN game_seats s ON s.game_id = g.id
+LEFT JOIN users u ON u.id = s.user_id
+WHERE g.phase IN ('pregame', 'bidding', 'trump_selection', 'playing')
+ORDER BY g.id DESC, s.seat
+`
+
+type ListLobbyGamesRow struct {
+	ID            int64
+	Name          string
+	Phase         GamePhase
+	HostID        pgtype.Int8
+	Seat          int16
+	Kind          OccupantKind
+	UserID        pgtype.Int8
+	Joined        pgtype.Int4
+	AiPersonality pgtype.Text
+	AiDifficulty  pgtype.Text
+	DisplayName   pgtype.Text
+}
+
+// Every game not yet started or in progress, newest first, with a row for
+// each occupied seat and the name of the person on it. Every such game has
+// a seat occupied: an unstarted one is deleted when its last human leaves.
+func (q *Queries) ListLobbyGames(ctx context.Context) ([]ListLobbyGamesRow, error) {
+	rows, err := q.db.Query(ctx, listLobbyGames)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLobbyGamesRow
+	for rows.Next() {
+		var i ListLobbyGamesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Phase,
+			&i.HostID,
+			&i.Seat,
+			&i.Kind,
+			&i.UserID,
+			&i.Joined,
+			&i.AiPersonality,
+			&i.AiDifficulty,
+			&i.DisplayName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSeats = `-- name: ListSeats :many
 SELECT seat, kind, user_id, joined, ai_personality, ai_difficulty, ready
 FROM game_seats

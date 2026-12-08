@@ -117,7 +117,7 @@ func (f *fakes) StartedWithAI(ctx context.Context) ([]storage.GameID, error) {
 	return hook(ctx, n)
 }
 
-func (f *fakes) GameChanged(ctx context.Context, id storage.GameID, _ []engine.PlayerID) error {
+func (f *fakes) GameChanged(ctx context.Context, id storage.GameID, _ []engine.PlayerID, _ bool) error {
 	f.mu.Lock()
 	f.announceN++
 	n := f.announceN

@@ -31,7 +31,7 @@ func (panicking) StartedWithAI(context.Context) ([]storage.GameID, error) {
 
 type silent struct{}
 
-func (silent) GameChanged(context.Context, storage.GameID, []engine.PlayerID) error { return nil }
+func (silent) GameChanged(context.Context, storage.GameID, []engine.PlayerID, bool) error { return nil }
 
 // A task runs outside any call, where nothing else would catch a panic and
 // it would end the process. The runner logs it and carries on.
