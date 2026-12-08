@@ -1,6 +1,7 @@
 import { createContext, use, useSyncExternalStore } from "react";
 import type { Api } from "../api/client";
 import type { User } from "../gen/nommie/v1/user_pb";
+import type { Connectivity, ConnectivityState } from "../live/connectivity";
 import type { Session, SessionState } from "../session/session";
 import type { Toast, Toasts } from "../toast/toasts";
 
@@ -9,6 +10,7 @@ export interface Services {
   readonly api: Api;
   readonly session: Session;
   readonly toasts: Toasts;
+  readonly connectivity: Connectivity;
   readonly signOut: () => Promise<void>;
 }
 
@@ -42,4 +44,9 @@ export function useUser(): User {
 export function useToasts(): readonly Toast[] {
   const { toasts } = useServices();
   return useSyncExternalStore(toasts.subscribe, toasts.list);
+}
+
+export function useConnectivity(): ConnectivityState {
+  const { connectivity } = useServices();
+  return useSyncExternalStore(connectivity.subscribe, connectivity.get);
 }

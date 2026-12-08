@@ -5,6 +5,11 @@ import { IntlProvider } from "use-intl";
 import { createApi } from "../api/client";
 import { pickLocale, type Locale } from "../i18n/locale";
 import { MESSAGES } from "../i18n/messages";
+import { browserClock, type Clock } from "../live/clock";
+import { createConnectivity } from "../live/connectivity";
+import type { LiveDeps } from "../live/liveStream";
+import { watchUser, type LiveUser } from "../live/liveUser";
+import { browserWake, type Wake } from "../live/wake";
 import { createSession } from "../session/session";
 import { createToasts } from "../toast/toasts";
 import { ToastRegion } from "../toast/ToastRegion";
@@ -20,12 +25,16 @@ export interface AppOptions {
   readonly languages: readonly string[];
   /** Where the address is kept. The browser's, unless a test gives one. */
   readonly history?: RouterHistory;
+  /** The connections' time, their jitter and their wake-ups: the browser's unless a test gives fakes. */
+  readonly clock?: Clock;
+  readonly random?: () => number;
+  readonly wake?: Wake;
 }
 
 /**
  * The whole app, ready to render. The one way it is started: the page hands
  * it the network, and a test hands it the fake server. It asks the server who
- * is signed in once, here.
+ * is signed in once, here, and keeps the user stream open while someone is.
  */
 export function createApp(options: AppOptions): ReactElement {
   const api = createApi({
@@ -34,13 +43,32 @@ export function createApp(options: AppOptions): ReactElement {
       session.signedOut();
     },
   });
-  const session = createSession(api);
+  const clock = options.clock ?? browserClock;
+  const live: LiveDeps = {
+    clock,
+    random: options.random ?? Math.random,
+    wake: options.wake ?? browserWake(),
+    connectivity: createConnectivity(clock),
+  };
+  const session = createSession(api, live);
   const services: Services = {
     api,
     session,
     toasts: createToasts(),
+    connectivity: live.connectivity,
     signOut: options.signOut,
   };
+
+  let user: LiveUser | null = null;
+  session.subscribe(() => {
+    const signedIn = session.get().status === "signedIn";
+    if (signedIn && !user) {
+      user = watchUser(api, live);
+    } else if (!signedIn && user) {
+      user.close();
+      user = null;
+    }
+  });
   void session.load();
 
   return (

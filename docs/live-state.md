@@ -1,0 +1,91 @@
+# Live state in the page
+
+How the page keeps a game and the user's waiting games current over the
+API's streams, and what it shows when it cannot. The code is in
+`web/src/live`. What the server sends on each stream is in
+`docs/live-updates.md`; the rest of the app is in `docs/web-app.md`.
+
+## Live objects
+
+- **One plain object per stream, created outside React,** owns the
+  connection and the latest state. Components subscribe to it with
+  `useSyncExternalStore`; no component opens a stream.
+  - `watchGame(api, gameId, deps)` keeps one game over `WatchGame`. Its
+    state is `loading`, `ready` with the latest snapshot, `deleted` or
+    `notFound`.
+  - `watchUser(api, deps)` keeps the games waiting on the user over
+    `WatchUser`, or null until the first list arrives.
+- `createApp` opens the user's object when someone is signed in and closes
+  it when they are not. Nothing shows its list yet.
+- Only the server writes this state. A snapshot replaces the game only if
+  its version is higher than the one held; a list replaces the one held
+  whenever it arrives.
+- `close()` closes the stream and stops every retry. The game and the
+  session are the only final states: a deleted or missing game, and being
+  signed out, which the session reacts to (`docs/web-app.md`).
+
+## Keeping a stream open
+
+`startLiveStream` (`liveStream.ts`) is the one loop both objects use. It
+never gives up.
+
+- **The page decides a stream is dead,** not the browser. A stream that
+  sends nothing for `SILENCE_LIMIT_MS` (25 s, two missed heartbeats and a
+  margin) is torn down and reported as `NETWORK_ERROR`. Any message starts
+  the time again.
+- **Every new stream asks for what was missed:** the game's stream sends the
+  version held and the user's the token held.
+- **A heartbeat that is ahead of what is held** means something was missed:
+  the stream is closed and another opened at once.
+- **A stream the server ends cleanly is opened again at once:** the server
+  is stopping. One that ended before its first message waits by the
+  back-off instead, so a server closing every stream cannot cause a tight
+  loop.
+- **After a failure it waits by the back-off,** whatever the failure, and
+  tries again.
+
+## The back-off
+
+All in `timings.ts` and `backoff.ts`, used by the streams and by start-up
+alike:
+
+| Constant             | Value  | Meaning                                                       |
+| -------------------- | ------ | ------------------------------------------------------------- |
+| `FIRST_RETRY_MS`     | 500 ms | The first wait after a failure.                               |
+| `RETRY_CAP_MS`       | 10 s   | Each wait doubles up to this.                                 |
+| `RETRY_JITTER`       | ¼      | Each wait is moved at random by up to this share, either way. |
+| `INDICATOR_DELAY_MS` | 2 s    | How long a connection is down before the indicator shows.     |
+
+- The wait starts again from the first only when a new stream delivers its
+  first message, so a stream that opens and dies at once keeps backing off.
+- `RATE_LIMITED` waits for its `retry_after` if that is longer.
+- The tab becoming visible, or the browser saying it is online, ends a wait
+  at once. It only speeds a retry up, and never cuts short a `retry_after`:
+  one during it ends the wait when it runs out.
+
+## The reconnecting indicator
+
+- Each stream, and start-up while it retries, reports to `connectivity`
+  whether it works. The indicator shows while any of them has not worked
+  for `INDICATOR_DELAY_MS`, and clears itself when they all work again. A
+  server restarting for a deploy therefore shows nothing.
+- It sits in the toasts' corner, below them. **A stream's failure raises no
+  toast:** the indicator reports it. A "Details" button unfolds the latest
+  failure's message and trace id, as `ErrorDetails` shows them; the id
+  changes as each retry fails.
+
+## Testing
+
+Every live object takes its clock, jitter and wake-ups as `LiveDeps`, so
+tests replace them, and the server, and nothing else.
+
+- `createFakeClock()` (`web/src/test/fakeClock.ts`) moves only when a test
+  calls `advance(ms)`, which fires each timer that falls due and lets the
+  work it starts run. `createFakeWake()` fires a wake-up on `fire()`.
+  `renderApp` passes both, with no jitter, and returns them.
+- `driveStreams()` (`web/src/test/drivenStreams.ts`) is a handler for the
+  fake server whose streams stay open and silent until the test sends,
+  fails or ends the latest one. `requests` lists what each was opened with.
+- The fake server's `dropStreams()` fails every open stream as a dropped
+  network does; with `offline` it makes an outage.
+- No test waits on real time.

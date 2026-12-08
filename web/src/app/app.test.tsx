@@ -13,7 +13,9 @@ import {
   serverError,
   type FakeServer,
 } from "../test/fakeServer";
+import { driveStreams, type UserStreams } from "../test/drivenStreams";
 import { renderApp, t } from "../test/renderApp";
+import { INDICATOR_DELAY_MS } from "../live/timings";
 
 const TRACE_ID = "fedcba9876543210fedcba9876543210";
 
@@ -21,9 +23,12 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, "clipboard");
 });
 
-function signedInServer(displayName = "Ada") {
+function signedInServer(displayName = "Ada", streams?: UserStreams) {
   return createFakeServer({
-    user: { getMe: () => ({ user: aUser({ displayName }) }) },
+    user: {
+      getMe: () => ({ user: aUser({ displayName }) }),
+      ...(streams && { watchUser: streams.handler }),
+    },
   });
 }
 
@@ -210,49 +215,123 @@ describe("reading the user", () => {
     expect(getMeCalls(server)).toBe(1);
   });
 
-  it("retries once after a network failure and shows the page if it works", async () => {
+  it("retries a network failure after the back-off and shows the page when it works", async () => {
     const server = signedInServer();
     const counter = offlineFor(server, 1);
-    renderApp({ server });
+    const { clock } = renderApp({ server });
+    await act(() => clock.advance(0));
+    await act(() => clock.advance(499));
+    expect(counter.calls()).toBe(1);
+    expect(screen.getByText(t("loading"))).toBeTruthy();
+
+    await act(() => clock.advance(1));
     expect(
       await screen.findByText(t("home.welcome", { name: "Ada" })),
     ).toBeTruthy();
-    expect(counter.calls()).toBe(2);
-  });
-
-  it("retries a network failure only once, then shows the start failure", async () => {
-    const server = signedInServer();
-    const counter = offlineFor(server, 100);
-    renderApp({ server });
-    expect(await screen.findByText(t("startFailed.title"))).toBeTruthy();
-    expect(screen.getByText(t("errors.NETWORK_ERROR"))).toBeTruthy();
-    expect(counter.calls()).toBe(2);
-    expect(screen.queryByText(t("signIn.prompt"))).toBeNull();
-  });
-
-  it("shows the start failure, with trace id and message, when the server is unavailable", async () => {
-    const server = failingServer(
-      serverError(ErrorCode.SERVICE_UNAVAILABLE, {}, TRACE_ID),
-    );
-    renderApp({ server });
-    expect(await screen.findByText(t("startFailed.title"))).toBeTruthy();
-    expect(screen.getByText(t("errors.SERVICE_UNAVAILABLE"))).toBeTruthy();
-    expect(screen.getByText(TRACE_ID)).toBeTruthy();
-    expect(screen.queryByText(t("signIn.prompt"))).toBeNull();
     expect(getMeCalls(server)).toBe(1);
   });
 
-  it("shows the start failure for a proxy's bare unavailable, with the id sent", async () => {
-    const server = failingServer(
+  it.each([
+    ["the network fails", null, "NETWORK_ERROR"],
+    [
+      "the server is unavailable",
+      serverError(ErrorCode.SERVICE_UNAVAILABLE),
+      "SERVICE_UNAVAILABLE",
+    ],
+    [
+      "a proxy answers unavailable",
       new ConnectError("no server", Code.Unavailable),
+      "SERVICE_UNAVAILABLE",
+    ],
+    ["the server times out", serverError(ErrorCode.TIMEOUT), "TIMEOUT"],
+  ] as const)(
+    "keeps retrying while %s, with the indicator, never the start failure",
+    async (_name, error, code) => {
+      const server = error ? failingServer(error) : signedInServer();
+      if (!error) {
+        offlineFor(server, Infinity);
+      }
+      const { clock } = renderApp({ server });
+      await act(() => clock.advance(INDICATOR_DELAY_MS - 1));
+      expect(screen.queryByRole("status")).toBeNull();
+
+      await act(() => clock.advance(60_000));
+      expect(screen.getByText(t("loading"))).toBeTruthy();
+      expect(screen.getByRole("status").textContent).toContain(
+        t("connection.reconnecting"),
+      );
+      expect(screen.queryByText(t("startFailed.title"))).toBeNull();
+      expect(screen.queryByText(t("signIn.prompt"))).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+
+      fireEvent.click(
+        screen.getByRole("button", { name: t("connection.details") }),
+      );
+      expect(screen.getByText(t(`errors.${code}`))).toBeTruthy();
+    },
+  );
+
+  it("shows the page and clears the indicator once the server answers", async () => {
+    let failing = true;
+    const streams: UserStreams = driveStreams();
+    const server = createFakeServer({
+      user: {
+        getMe: () => {
+          if (failing) {
+            throw serverError(ErrorCode.SERVICE_UNAVAILABLE);
+          }
+          return { user: aUser({ displayName: "Grace" }) };
+        },
+        watchUser: streams.handler,
+      },
+    });
+    const { clock } = renderApp({ server });
+    await act(() => clock.advance(10_000));
+    expect(screen.getByRole("status")).toBeTruthy();
+
+    failing = false;
+    await act(() => clock.advance(10_000));
+    expect(
+      await screen.findByText(t("home.welcome", { name: "Grace" })),
+    ).toBeTruthy();
+    streams.send({
+      message: { case: "waitingGames", value: { gameIds: [], token: "a" } },
+    });
+    await act(() => clock.advance(0));
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("retries at once when the page wakes", async () => {
+    const server = failingServer(serverError(ErrorCode.SERVICE_UNAVAILABLE));
+    const { clock, wake } = renderApp({ server });
+    await act(() => clock.advance(5_000));
+    const calls = getMeCalls(server);
+    wake.fire();
+    await act(() => clock.advance(0));
+    expect(getMeCalls(server)).toBe(calls + 1);
+  });
+
+  it("waits as long as a rate limit says before reading again, wake-ups or not", async () => {
+    const server = failingServer(
+      serverError(ErrorCode.RATE_LIMITED, { retry_after: "7" }),
     );
+    const { clock, wake } = renderApp({ server });
+    await act(() => clock.advance(1_000));
+    wake.fire();
+    await act(() => clock.advance(5_999));
+    expect(getMeCalls(server)).toBe(1);
+    await act(() => clock.advance(1));
+    expect(getMeCalls(server)).toBe(2);
+  });
+
+  it("shows the start failure, with trace id and message, for a failure waiting cannot cure", async () => {
+    const server = failingServer(serverError(ErrorCode.INTERNAL, {}, TRACE_ID));
     renderApp({ server });
     expect(await screen.findByText(t("startFailed.title"))).toBeTruthy();
-    expect(screen.getByText(t("errors.SERVICE_UNAVAILABLE"))).toBeTruthy();
-    const sent = server.received[0]?.traceId;
-    expect(sent).toBeTruthy();
-    expect(screen.getByText(sent as string)).toBeTruthy();
+    expect(screen.getByText(t("errors.INTERNAL"))).toBeTruthy();
+    expect(screen.getByText(TRACE_ID)).toBeTruthy();
     expect(screen.queryByText(t("signIn.prompt"))).toBeNull();
+    expect(getMeCalls(server)).toBe(1);
   });
 
   it("shows the start failure for any other failure, never sign-in", async () => {
@@ -272,10 +351,11 @@ describe("reading the user", () => {
     expect(screen.queryByText(t("signIn.prompt"))).toBeNull();
   });
 
-  it("does not retry a failure that is not a network failure", async () => {
-    const server = failingServer(serverError(ErrorCode.TIMEOUT));
-    renderApp({ server });
+  it("does not retry a failure that waiting cannot cure", async () => {
+    const server = failingServer(serverError(ErrorCode.INTERNAL));
+    const { clock } = renderApp({ server });
     await screen.findByText(t("startFailed.title"));
+    await act(() => clock.advance(60_000));
     expect(getMeCalls(server)).toBe(1);
   });
 
@@ -285,7 +365,7 @@ describe("reading the user", () => {
       user: {
         getMe: () => {
           if (failing) {
-            throw serverError(ErrorCode.SERVICE_UNAVAILABLE);
+            throw serverError(ErrorCode.INTERNAL);
           }
           return { user: aUser({ displayName: "Grace" }) };
         },
@@ -321,12 +401,15 @@ describe("reading the user", () => {
   it.each([["1"], ["7"]])(
     "builds the RATE_LIMITED message with retry_after %s",
     async (seconds) => {
-      renderApp({
+      const { clock } = renderApp({
         server: failingServer(
           serverError(ErrorCode.RATE_LIMITED, { retry_after: seconds }),
         ),
       });
-      await screen.findByText(t("startFailed.title"));
+      await act(() => clock.advance(INDICATOR_DELAY_MS));
+      fireEvent.click(
+        screen.getByRole("button", { name: t("connection.details") }),
+      );
       expect(
         screen.getByText(
           t("errors.RATE_LIMITED", { retry_after: Number(seconds) }),
@@ -370,6 +453,152 @@ describe("reading the user", () => {
     renderApp({ server: failingServer(serverError(ErrorCode.INTERNAL)) });
     await screen.findByText(t("startFailed.title"));
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("the user stream", () => {
+  async function signedIn(streams: UserStreams) {
+    const rendered = renderApp({ server: signedInServer("Ada", streams) });
+    await screen.findByText(t("home.welcome", { name: "Ada" }));
+    await act(() => rendered.clock.advance(0));
+    return rendered;
+  }
+
+  it("is opened once someone is signed in, holding no list", async () => {
+    const streams: UserStreams = driveStreams();
+    await signedIn(streams);
+    expect(streams.open()).toBe(1);
+    expect(streams.requests.map((r) => r.lastToken)).toEqual([""]);
+  });
+
+  it("is not opened for someone signed out", async () => {
+    const streams: UserStreams = driveStreams();
+    const server = createFakeServer({
+      user: {
+        getMe: () => {
+          throw serverError(ErrorCode.UNAUTHENTICATED);
+        },
+        watchUser: streams.handler,
+      },
+    });
+    const { clock } = renderApp({ server });
+    await screen.findByText(t("signIn.prompt"));
+    await act(() => clock.advance(60_000));
+    expect(streams.requests).toHaveLength(0);
+  });
+
+  it("is closed on signing out", async () => {
+    const streams: UserStreams = driveStreams();
+    const { clock } = await signedIn(streams);
+    fireEvent.click(screen.getByRole("button", { name: t("header.signOut") }));
+    await screen.findByText(t("signIn.prompt"));
+    await act(() => clock.advance(60_000));
+    expect(streams.open()).toBe(0);
+    expect(streams.requests).toHaveLength(1);
+  });
+
+  it("is reopened with the token of the list it holds", async () => {
+    const streams: UserStreams = driveStreams();
+    const { clock } = await signedIn(streams);
+    streams.send({
+      message: {
+        case: "waitingGames",
+        value: { gameIds: [4n, 2n], token: "list-1" },
+      },
+    });
+    await act(() => clock.advance(0));
+    streams.end();
+    await act(() => clock.advance(0));
+    expect(streams.requests.map((r) => r.lastToken)).toEqual(["", "list-1"]);
+  });
+
+  it("is reopened when a heartbeat names another list", async () => {
+    const streams: UserStreams = driveStreams();
+    const { clock } = await signedIn(streams);
+    streams.send({
+      message: { case: "waitingGames", value: { gameIds: [], token: "a" } },
+    });
+    streams.send({ message: { case: "heartbeat", value: { token: "b" } } });
+    await act(() => clock.advance(0));
+    expect(streams.requests.map((r) => r.lastToken)).toEqual(["", "a"]);
+  });
+});
+
+describe("the reconnecting indicator", () => {
+  async function cutOff() {
+    const streams: UserStreams = driveStreams();
+    const server = signedInServer("Ada", streams);
+    const rendered = renderApp({ server });
+    await screen.findByText(t("home.welcome", { name: "Ada" }));
+    await act(() => rendered.clock.advance(0));
+    streams.send({
+      message: { case: "waitingGames", value: { gameIds: [], token: "a" } },
+    });
+    await act(() => rendered.clock.advance(0));
+    server.offline = true;
+    server.dropStreams();
+    return { ...rendered, server, streams };
+  }
+
+  it("shows once a stream has been down for the delay, not before", async () => {
+    const { clock } = await cutOff();
+    await act(() => clock.advance(INDICATOR_DELAY_MS - 1));
+    expect(screen.queryByRole("status")).toBeNull();
+    await act(() => clock.advance(1));
+    expect(screen.getByRole("status").textContent).toContain(
+      t("connection.reconnecting"),
+    );
+  });
+
+  it("raises no toast for a stream's failure", async () => {
+    const { clock } = await cutOff();
+    await act(() => clock.advance(60_000));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps its details folded until asked", async () => {
+    const { clock } = await cutOff();
+    await act(() => clock.advance(INDICATOR_DELAY_MS));
+    const details = screen.getByRole("button", {
+      name: t("connection.details"),
+    });
+    expect(details.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText(t("errors.NETWORK_ERROR"))).toBeNull();
+
+    fireEvent.click(details);
+    expect(details.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText(t("errors.NETWORK_ERROR"))).toBeTruthy();
+    expect(screen.getByText(t("traceId.label"))).toBeTruthy();
+
+    fireEvent.click(details);
+    expect(screen.queryByText(t("errors.NETWORK_ERROR"))).toBeNull();
+  });
+
+  it("shows the trace id of the latest failure", async () => {
+    const streams: UserStreams = driveStreams();
+    const { clock } = renderApp({ server: signedInServer("Ada", streams) });
+    await screen.findByText(t("home.welcome", { name: "Ada" }));
+    await act(() => clock.advance(0));
+    streams.fail(serverError(ErrorCode.INTERNAL, {}, TRACE_ID));
+    await act(() => clock.advance(INDICATOR_DELAY_MS));
+    fireEvent.click(
+      screen.getByRole("button", { name: t("connection.details") }),
+    );
+    expect(screen.getByText(t("errors.INTERNAL"))).toBeTruthy();
+    expect(screen.getByText(TRACE_ID)).toBeTruthy();
+  });
+
+  it("clears by itself when the stream is back", async () => {
+    const { clock, server, streams, wake } = await cutOff();
+    await act(() => clock.advance(30_000));
+    expect(screen.getByRole("status")).toBeTruthy();
+
+    server.offline = false;
+    wake.fire();
+    await act(() => clock.advance(0));
+    streams.send({ message: { case: "heartbeat", value: { token: "a" } } });
+    await act(() => clock.advance(0));
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });
 

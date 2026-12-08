@@ -40,6 +40,11 @@ export interface FakeServer {
    * fetch does when no answer arrives at all.
    */
   offline: boolean;
+  /**
+   * Fails every stream now open as a dropped network does: with no answer
+   * from the server. Combine it with `offline` for an outage.
+   */
+  readonly dropStreams: () => void;
 }
 
 /**
@@ -67,6 +72,8 @@ export function createFakeServer(handlers: FakeHandlers = {}): FakeServer {
     { router: { interceptors: [record] } },
   );
 
+  const drops = new Set<(reason: unknown) => void>();
+
   const server: FakeServer = {
     received,
     offline: false,
@@ -74,16 +81,55 @@ export function createFakeServer(handlers: FakeHandlers = {}): FakeServer {
       unary(...args) {
         return server.offline ? noAnswer() : inMemory.unary(...args);
       },
-      stream(...args) {
-        return server.offline ? noAnswer() : inMemory.stream(...args);
+      async stream(...args) {
+        if (server.offline) {
+          return noAnswer();
+        }
+        const response = await inMemory.stream(...args);
+        return { ...response, message: droppable(response.message, drops) };
       },
+    },
+    dropStreams() {
+      for (const drop of [...drops]) {
+        drop(networkFailure());
+      }
     },
   };
   return server;
 }
 
+function networkFailure(): ConnectError {
+  return ConnectError.from(new TypeError("Failed to fetch"));
+}
+
 function noAnswer(): Promise<never> {
-  return Promise.reject(ConnectError.from(new TypeError("Failed to fetch")));
+  return Promise.reject(networkFailure());
+}
+
+/** A stream's messages, cut off when `dropStreams` is called. */
+async function* droppable<T>(
+  messages: AsyncIterable<T>,
+  drops: Set<(reason: unknown) => void>,
+): AsyncGenerator<T> {
+  const iterator = messages[Symbol.asyncIterator]();
+  let drop: (reason: unknown) => void = () => undefined;
+  const dropped = new Promise<never>((_, reject) => {
+    drop = reject;
+  });
+  dropped.catch(() => undefined);
+  drops.add(drop);
+  try {
+    for (;;) {
+      const next = await Promise.race([iterator.next(), dropped]);
+      if (next.done) {
+        return;
+      }
+      yield next.value;
+    }
+  } finally {
+    drops.delete(drop);
+    void iterator.return?.();
+  }
 }
 
 /** The Connect code the real server answers each of its codes with. */
