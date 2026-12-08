@@ -1,0 +1,42 @@
+/*
+ * Every colour, space, size and radius the app uses, as custom properties.
+ * Components read these and write no values of their own. Each colour gives
+ * its light value then its dark one; the browser's scheme chooses.
+ *
+ * The card's sizes are not here: the table's layout computes them for the
+ * space it has (docs/table-layout.md).
+ */
+:root {
+  color-scheme: light dark;
+
+  --color-background: light-dark(#f4f1ea, #15181c);
+  --color-surface: light-dark(#ffffff, #22262c);
+  --color-text: light-dark(#1d2024, #e9e6df);
+  --color-text-muted: light-dark(#5b6068, #a3a7ad);
+  --color-border: light-dark(#d9d4c9, #3a3f47);
+  --color-accent: light-dark(#1f6f50, #5cc49a);
+  --color-accent-text: light-dark(#ffffff, #0d1f17);
+  --color-danger: light-dark(#a3262a, #f08a8c);
+  --color-focus: light-dark(#2357c6, #8db1ff);
+
+  --font-body: system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
+  --font-size-small: 0.875rem;
+  --font-size-body: 1rem;
+  --font-size-title: 1.5rem;
+  --font-size-display: 2.25rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  --radius-small: 0.25rem;
+  --radius-medium: 0.5rem;
+
+  --shadow-floating: 0 0.25rem 1rem rgb(0 0 0 / 0.25);
+  --toast-width: 24rem;
+  --page-width: 40rem;
+}

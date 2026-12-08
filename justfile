@@ -82,4 +82,4 @@ run-web:
 # address the server expects it when that is on this machine. It listens on
 # this machine only.
 fakeidp *args:
-    {{dev}} sh -c 'case "${OIDC_ISSUER_URL:-}" in http://*) set -- -addr "${OIDC_ISSUER_URL#http://}" -redirect-url "${PUBLIC_URL:-http://localhost:8080}/api/auth/callback" "$@" ;; esac; exec go run ./cmd/fakeidp "$@"' fakeidp {{args}}
+    {{dev}} sh -c 'case "${OIDC_ISSUER_URL:-}" in http://*) set -- -addr "${OIDC_ISSUER_URL#http://}" -redirect-url "${PUBLIC_URL:-http://localhost:5173}/api/auth/callback" "$@" ;; esac; exec go run ./cmd/fakeidp "$@"' fakeidp {{args}}

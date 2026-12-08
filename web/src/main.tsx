@@ -1,6 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App";
+import { signOut } from "./api/auth";
+import { networkTransport } from "./api/client";
+import { createApp } from "./app/createApp";
+import "./styles/tokens.css";
+import "./styles/global.css";
 
 const root = document.getElementById("root");
 if (!root) {
@@ -9,6 +13,10 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    {createApp({
+      transport: networkTransport(),
+      signOut,
+      languages: navigator.languages,
+    })}
   </StrictMode>,
 );

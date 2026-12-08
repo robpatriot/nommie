@@ -79,7 +79,7 @@ No session is created and no account is created or changed in any of them.
   `nommie_sign_in`, is prefixed in the same way. The database holds only
   the token's SHA-256, so a copy of the `sessions` table signs nobody in.
 - On a plain-http site, which is only ever this machine, both names end
-  with the site's port instead: `nommie_session_8080`. A browser keeps one
+  with the site's port instead: `nommie_session_5173`. A browser keeps one
   set of cookies for a host whatever the port, so two servers on
   `localhost` would otherwise replace each other's sessions. An https
   site's names never carry a port.
@@ -141,11 +141,13 @@ a new person, and the same email is the same person every time. It listens
 on this machine only and refuses any other address, because it will sign in
 anyone, the admin included.
 
-**A program signs in** with two requests and a cookie jar, with no browser:
+**A program signs in** with two requests and a cookie jar, with no browser.
+The callback comes back to `PUBLIC_URL`, which in development is the front
+end's dev server, so `just run-web` must be running too:
 
 ```
 jar=$(mktemp)
-url=$(curl -s -c "$jar" -o /dev/null -w '%{redirect_url}' http://localhost:8080/api/auth/sign-in)
+url=$(curl -s -c "$jar" -o /dev/null -w '%{redirect_url}' http://localhost:5173/api/auth/sign-in)
 curl -s -b "$jar" -c "$jar" -L -o /dev/null --data-urlencode email=player1@example.test "$url"
 ```
 

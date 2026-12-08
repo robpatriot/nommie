@@ -550,10 +550,9 @@ connection and errors. Read `docs/rewrite/v2-reference/v2-behaviour-ui.md`
 when work reaches its area.
 
 Eight steps, in order, each with its own branch and pull request
-(`scripts/worktree step`, `docs/worktrees.md`). The first is done; the
-second, the app's foundations, is next. Its approach is approved and
-recorded under it: build that, and do not propose it again. Propose the
-approach of each later one before building it.
+(`scripts/worktree step`, `docs/worktrees.md`). The first two are done; the
+third, the live-state object, is next. Its approach has not been proposed.
+Propose the approach of each one before building it.
 
 1. **The layout function** (D-33, D-36). Done: `web/src/table`, specified
    in `docs/table-layout.md`. Read that document before the fourth pull
@@ -580,42 +579,63 @@ approach of each later one before building it.
      stack, give the cross a margin in `choose`.
    - To try, once a table can be seen: a slight rotation of each card of
      the cross (D-36).
-2. **App foundations.** Next; nothing of it is built. Approved:
-   - **Generated TypeScript** (D-43): Buf's TypeScript plugin writing to
-     `web/src/gen`, added to `buf.gen.yaml`, `scripts/generate` and
-     `.gitattributes`, and kept out of the linters.
-   - **One client for the API:** a single module that makes the Connect
-     transport, gives every call a trace id (D-21) and turns every failure
-     into one shape, with the code, the parameters and the trace id
-     (D-20). The reaction to "signed out" is written once, there. Calls
-     use Connect's JSON encoding, which can be read in the browser's
-     network tab; binary is a change of one line.
-   - **The development proxy** (D-10): Vite forwards `/api` to the Go
-     server, and `PUBLIC_URL` becomes the development server's address.
-   - **Routing** (D-34): TanStack Router with routes written in code. The
-     root route calls `GetMe` once and gives every page the user. One real
-     page, the home page, and a page for an address that does not exist.
-   - **The home page:** signed out, a sign-in button and the message for
-     each reason a sign-in failed (`docs/sign-in.md`); signed in, the
-     display name and sign out. A deep link returns after sign-in.
-   - **Translations** (D-05, D-20): `use-intl` with en-GB, fr-FR, de-DE,
-     es-ES and it-IT, a message for every error code included. A test
-     fails if a locale lacks a key, a placeholder or an error code. The
-     language follows the browser until settings exist, falling back to
-     en-GB. The translations are written in the session and not checked
-     by a native speaker; say so when presenting them.
-   - **No hard-coded text** (D-33): a lint rule kept in the repository.
-   - **Styles and tokens** (D-33): plain CSS in CSS Modules, the tokens
-     as custom properties in one file, in light and dark.
-   - **The toast** (D-36), with the error toast that stays and its
-     copyable trace id. The persistent indicator moves to the third step:
-     nothing can raise it before the live-state object exists.
-   - **The fake server for tests** (D-42), on Connect's in-memory
-     transport, in `web/src/test`. The app is started by one function
-     handed its transport and its sign-out call; a test hands it the
-     fake's.
-   - **`docs/web-app.md`:** the one way each thing is done.
-   - Record D-34's confirmed versions if they have moved.
+2. **App foundations.** Done, and described in `docs/web-app.md`; read it
+   before the third pull request. Generated TypeScript in `web/src/gen`;
+   one client for the API with trace ids and one error shape; the
+   development proxy; routing with the home page and a not-found page;
+   sign-in and sign-out; translations in five locales and their checks; the
+   lint rule against hard-coded text; the tokens; the error toast; the fake
+   server.
+   - **Every `.env` made before this needs
+     `PUBLIC_URL=http://localhost:5173`** (`.env.example` has it). This
+     worktree's has it. The main checkout's must be changed by hand once
+     this has merged and been pulled there, and not before: until then that
+     checkout has no proxy, and sign-in would come back to a dev server that
+     cannot pass it on. A worktree copies the main checkout's `.env`.
+   - Signing in now needs `just run-web` beside `just run` and
+     `just fakeidp`, because the callback comes back to the dev server. The
+     `curl` sign-in in `docs/sign-in.md` goes through it too. The dev server
+     no longer moves to the next port when its own is taken.
+   - The TypeScript generator runs from `web/node_modules`, so
+     `scripts/generate` needs `pnpm --dir web install` first, and says so.
+     Its header is not Go's (D-43 now says so).
+   - The client wraps the transport it is handed rather than using
+     Connect's interceptors, which are given to a transport when it is made:
+     the app is handed its transport, so the network's and the fake's get
+     the same trace ids, error shape and signed-out reaction.
+   - Only the server's `ErrorDetail` signs a person out. Connect turns any
+     HTTP 401 into `unauthenticated`, so a bare one is `UNKNOWN`.
+   - A network failure is told from other unknown errors by its cause: a
+     failed `fetch` reaches Connect as a `TypeError`. The fake server's
+     `offline` produces exactly that.
+   - A read of the user that cannot reach the server is tried once more;
+     any failure but signed out then shows the start failure, with a retry
+     button (D-36). It does not back off by itself. Decide with the
+     live-state object whether start-up should follow D-19's timings and
+     the indicator instead.
+   - The toast has one kind, the error toast. A toast that clears itself
+     is added with its first use. The persistent indicator is to share the
+     toasts' corner, at the bottom on the right.
+   - `use-intl`'s keys are typed from en-GB, so a missing key or error code
+     fails the type check as well as the test.
+     **Learned the hard way:** the declaration that types them is refused as
+     an unknown module unless the file imports `use-intl`'s types, which
+     `web/src/i18n/messages.ts` does for that reason alone.
+   - The message test parses with `@formatjs/icu-messageformat-parser`,
+     the parser `use-intl` itself runs, kept at its version, so that the
+     check and the page read a message alike.
+   - Releases under a week old were not taken (D-45): Connect at 2.3.0,
+     the router at 1.170.46 (D-34 records it), `use-intl` at 4.15.1.
+   - The translations were written in the session and have not been checked
+     by a native speaker.
+   - Signed-out pages can be seen in a real browser with Playwright's
+     headless shell, which takes a screenshot by itself:
+     `~/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell --screenshot=<file> --window-size=900,500 <url>`,
+     with `--force-dark-mode` for the dark scheme. It holds no session, so
+     signed-in pages need the browser tests of the seventh step.
+   - Stop the development servers by the processes listening on the
+     checkout's own ports, never by a pattern of names: another checkout
+     runs the same programs.
 3. **The live-state object** (D-19, D-34, D-39), with the timings of D-19
    as named constants, tested on a fake clock against the disconnect
    scenarios, and the persistent "reconnecting" indicator (D-36).

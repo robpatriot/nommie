@@ -5,7 +5,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 # Every folder of generated code.
-generated=(internal/storage/db internal/gen)
+generated=(internal/storage/db internal/gen web/src/gen)
 
 case "${1:-}" in
   "" | --check) ;;
@@ -15,6 +15,10 @@ esac
 # A generator leaves alone the output of a source file that has gone, so
 # start from nothing.
 scripts/require-buf
+if [ ! -x web/node_modules/.bin/protoc-gen-es ]; then
+  echo "the TypeScript generator is missing; run: pnpm --dir web install" >&2
+  exit 1
+fi
 rm -rf "${generated[@]}"
 go tool sqlc generate
 buf generate

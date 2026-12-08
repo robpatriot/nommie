@@ -1,0 +1,69 @@
+{
+  "app": {
+    "name": "Nommie"
+  },
+  "loading": "Cargando…",
+  "signIn": {
+    "prompt": "Inicia sesión para jugar.",
+    "button": "Iniciar sesión",
+    "failed": {
+      "cancelled": "Se canceló el inicio de sesión.",
+      "restricted": "Tu correo electrónico no tiene permiso para crear una cuenta aquí.",
+      "unverified": "Tu proveedor de inicio de sesión no ha verificado tu correo electrónico.",
+      "failed": "No se pudo iniciar sesión. Inténtalo de nuevo."
+    }
+  },
+  "header": {
+    "signOut": "Cerrar sesión",
+    "signingOut": "Cerrando sesión…"
+  },
+  "home": {
+    "welcome": "Te damos la bienvenida, {name}"
+  },
+  "notFound": {
+    "title": "Página no encontrada",
+    "body": "No hay nada en esta dirección.",
+    "home": "Ir a la página de inicio"
+  },
+  "startFailed": {
+    "title": "Nommie no pudo iniciarse",
+    "retry": "Reintentar"
+  },
+  "toast": {
+    "region": "Notificaciones",
+    "dismiss": "Cerrar"
+  },
+  "traceId": {
+    "label": "Referencia",
+    "copy": "Copiar",
+    "copied": "Copiado"
+  },
+  "errors": {
+    "UNAUTHENTICATED": "Has cerrado sesión. Inicia sesión para continuar.",
+    "RATE_LIMITED": "Demasiadas solicitudes. Inténtalo de nuevo en {retry_after, plural, one {# segundo} other {# segundos}}.",
+    "SERVICE_UNAVAILABLE": "No se puede contactar con el servidor en este momento.",
+    "TIMEOUT": "El servidor tardó demasiado en responder.",
+    "INTERNAL": "Algo ha fallado en el servidor.",
+    "VALIDATION_ERROR": "La solicitud no era válida.",
+    "GAME_NOT_FOUND": "Esta partida no existe o se ha eliminado.",
+    "VERSION_CONFLICT": "La partida cambió antes de que llegara tu acción. Inténtalo de nuevo.",
+    "PHASE_MISMATCH": "No se puede hacer eso en esta fase de la partida.",
+    "OUT_OF_TURN": "No es tu turno.",
+    "BID_NOT_ALLOWED": "{reason, select, BID_REASON_OUT_OF_RANGE {Apuesta entre {min} y {max}.} BID_REASON_ZERO_LIMIT {Has apostado 0 en cada una de las tres últimas rondas, así que no puedes volver a apostar 0.} BID_REASON_DEALER_SUM {Como repartidor, tu apuesta no puede hacer que las apuestas sumen el número de bazas.} other {Esa apuesta no está permitida.}}",
+    "CARD_NOT_IN_HAND": "No tienes esa carta.",
+    "MUST_FOLLOW_SUIT": "Debes seguir el palo.",
+    "NOT_IN_LOBBY": "Eso solo se puede hacer antes de que empiece la partida.",
+    "GAME_OVER": "Esta partida ha terminado.",
+    "NO_SEAT_TO_TAKE_BACK": "No tienes ningún asiento que recuperar en esta partida.",
+    "NOT_HOST": "Solo el anfitrión puede hacer eso.",
+    "ALREADY_SEATED": "Ya tienes un asiento en esta partida.",
+    "NOT_SEATED": "Esa persona no tiene asiento en esta partida.",
+    "GAME_FULL": "Esta partida está completa.",
+    "FREE_SEAT_AVAILABLE": "Hay un asiento libre. Ocupa ese en lugar del de un jugador IA.",
+    "SEAT_NOT_AI": "Ese asiento no lo ocupa un jugador IA.",
+    "CANNOT_REMOVE_SELF": "No puedes quitarte a ti mismo. Abandona la partida.",
+    "CANNOT_START": "La partida no puede empezar hasta que todos los asientos estén ocupados y todos estén listos.",
+    "NETWORK_ERROR": "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo.",
+    "UNKNOWN": "Algo ha fallado."
+  }
+}

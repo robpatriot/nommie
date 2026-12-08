@@ -1,0 +1,22 @@
+/* A page of one column of text, used by every page that is not the table. */
+.page {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-4);
+}
+
+/* The grid's gap is the only space between a page's parts. */
+.page > * {
+  margin: 0;
+}
+
+.title {
+  font-size: var(--font-size-display);
+}
+
+.alert {
+  color: var(--color-danger);
+}
