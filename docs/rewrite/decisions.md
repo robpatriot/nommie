@@ -846,17 +846,22 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 
 - **No fixed viewport breakpoints.** v2 switches arrangement at 640px and 1024px with smaller adjustments at 320, 380, 400 and 768px; these are guesses about the screen.
 - **Decide by the space a component has**, using container queries, not by the size of the window.
-- **Derive every switch point from the content.** Use the cross-shaped table when a seat on each side plus the trick area fits; otherwise stack. Compute that from the card size, so the switch point moves if the card size changes.
+- **Derive every switch point from the content.** Each arrangement needs so many card widths across and down. Use the arrangement that allows the largest cards, and between equal sizes prefer the cross-shaped table, then the cross of the trick, then one row of the hand. The switch points therefore move if a size changes.
 - **Use card width as the base unit** for gaps, seat sizes and the trick area. Scale sizes smoothly between a minimum and a maximum.
 - **Put all of it in one pure layout function.** It takes the available width and height and the number of cards, and returns the arrangement to use and the card positions. It never measures what is on screen and feeds that back in; doing so caused jitter on mobile in v2. Start from v2's hand-fitting algorithm and improve it.
+- **A hand too wide for one row is rebalanced into two,** as in v2: suits are paired across the rows so that the rows are even and neighbouring suits differ in colour, and a suit is cut in two only when no pairing of whole suits is even enough. A short or missing suit is common, so breaking a fixed order would often leave lopsided rows. One search over every pairing replaces v2's four steps.
+- **The split is chosen once and remembered** until the hand fits in one row or a new round is dealt. While it has two rows, a played card leaves its row and no other card moves. Rebalancing after every card was rejected: suits would jump between rows during play. The layout function keeps nothing, so the hand's component remembers the split and passes the rows in.
 - **Handle height as well as width**, including short screens and a phone turned sideways. v2 has no height rules.
 - Keep the behaviours v2 achieves: the same kinds of arrangement, a fixed-height trick area, and a usable game down to very small screens.
+- `docs/table-layout.md` is the specification of all of it.
 
 **Other rules**
 
 - Define colours, spacing and sizes once as named tokens. Use tokens for spacing and sizing as well as colour.
+- **Write styles as plain CSS in CSS Modules, with the tokens as CSS custom properties,** and no styling library to begin with: container queries and custom properties are the platform's own, and nothing is added to the build. Look again once the table is built; a framework adopted then reads the same tokens, and only the components' styles are rewritten.
 - Seat cards show the current round's bids as they are made, and nothing for seats yet to bid. v2 shows the previous round's bids throughout bidding.
 - Show errors as decided in D-20. Leave no hard-coded English strings. The translation checks cover every part of the app, with no exemptions.
+- **Two checks enforce that.** A test compares the message files: the same keys and placeholders in every locale, and a message for every error code. A lint rule kept in the repository refuses text written directly in a component, or given to an attribute a person reads or hears. Text put together in code and then shown is not seen by the rule, and is left to review.
 - Keep components small and single-purpose. Avoid manual performance workarounds unless measured; v2 has 89.
 - Reimplement the connection logic to the liveness rules (D-19), using v2's as a reference.
 
@@ -865,6 +870,7 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 **Routing and data**
 
 - Use TanStack Router for pages. It checks every route, parameter and link at compile time and is built for single-page apps.
+- **Write the routes in code,** not as a folder of files that a plugin ties together. The app has about seven pages; the plugin would be one more dependency and its output a third kind of generated code to keep current. Both ways are checked alike at compile time.
 - Use TanStack Query for ordinary request-and-response data only (history, settings, admin). Never use it to hold live game state.
 - Both were confirmed against the package registry on 2026-12-08, when frontend work started: TanStack Router 1.171 and TanStack Query 5.108, each released that week and each accepting React 19; the router's Vite plugin accepts Vite 6 and later.
 - Add TanStack Query in the change that first uses it, not before. Weigh Connect's bridge to it (`@connectrpc/connect-query`) then.
@@ -941,8 +947,9 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 
 **The trick area**
 
-- Keep two arrangements for trick cards: a cross, with each card in front of the seat that played it, and a single row in play order with name labels. **The layout function chooses by the height available**, not the width: the cross when it fits, the row when it does not. A wide but short window therefore gets the row. (12)
+- Keep two arrangements for trick cards: a cross, with each card in front of the seat that played it, and a single row in play order with name labels. **The layout function chooses between them as it chooses everything** (D-33): the one that allows the larger cards, and the cross when they allow the same. The row is the shorter, so it wins only where height is the limit, never by the window's width: a wide but short window gets the row. (12)
 - **Stack a trick's cards in the order played**, as v2 did: the first card played lies at the bottom and each later card on top of it, so that the last card played is the one fully visible. This is how a player reads the order of play. It applies to the current trick and to the "Last trick" panel. The layout function (D-33) returns the cards in play order with their place in the stack, and overlaps them in the cross enough for the stack to show. A completed trick lists its cards by seat and names its leader; play order is the seats from the leader round.
+- **Keep v2's jitter in the cross:** each card is moved a few hundredths of its width, by an amount fixed for the round and trick. Without it the cards line up exactly and are hard to tell apart at a glance. The trick's box is sized for every card moved its furthest, so the jitter never changes the layout. A slight rotation of each card as well is worth trying once a table can be seen; the box leaves room for it.
 - The "Last trick" panel follows the displayed moment (D-35). While a completed trick is held on the table, the panel still shows the trick before it, and changes when the table clears. (19)
 - Spectators get the normal pause, with no "next leader" exception. A spectator can fall behind when the players play through their own pauses; if several tricks complete during one pause, show each in order and give only the latest the full pause. This cannot happen to a seated player. (18)
 
@@ -1057,6 +1064,8 @@ These are mandatory:
 - Test things on screen using the real components, the real helpers, the real state object and the real connection code. Replace only the server, at the network boundary.
 - Write each test as a player's experience: the server sends a state, the player acts, the server receives the action, the server replies, the screen shows the result.
 - Build one fake server for tests that speaks the real protocol, including the streams. A test tells it what to send and can ask what it received. Share the generated protobuf types with it so it cannot send something the real server never would.
+- **Build it on Connect's in-memory transport:** a test writes the server's side as handlers of the generated services, and the app is handed that transport in place of the network's. Intercepting `fetch` was rejected: the tests would have to build Connect's framing of streams and errors by hand. Connect's own encoding over HTTP is then left to the real-browser tests.
+- **The fake is typed but not ruled:** nothing stops a test sending a state the real server never produces. Consider having the Go side write real snapshots to files for these tests when the table is built.
 - Use the same fake to go silent, drop a stream or send an old version on command, for the connection scenarios (D-39).
 - Test pure calculations directly and alone: the layout function (D-33), and the function that lays a pending move over a state (D-34).
 - Keep a small number of real-browser tests against the real backend (D-41) to prove the two halves agree.
