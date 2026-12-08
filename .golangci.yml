@@ -34,6 +34,28 @@ linters:
             - maps
             - slices
             - strings
+        # A player's move depends only on the view and the generator it is
+        # given, so that a game replays identically: no clock, no I/O, no
+        # concurrency and no other source of randomness. Only the packages
+        # listed here may be imported by the AI package. The list cannot stop
+        # a call to the unseeded functions of math/rand/v2; the tests that
+        # replay games catch that. Its tests are not restricted.
+        ai:
+          list-mode: strict
+          files:
+            - "**/internal/ai/*.go"
+            - "!$test"
+          allow:
+            - cmp
+            - crypto/sha256
+            - errors
+            - fmt
+            - maps
+            - math
+            - math/bits
+            - math/rand/v2
+            - slices
+            - github.com/robpatriot/nommie/internal/engine
         # The generated query code knows rows, not the game: the loader in
         # internal/storage is what turns one into the other.
         generated-queries:
