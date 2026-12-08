@@ -606,6 +606,11 @@ removes worktrees.
     drop refuses any holder, and both refuse two. Exercised by calling
     `drop-slug` with no holder, one and two; not yet seen from
     `clean --dry-run` on a worktree whose pull request has merged.
+  - Every command that lists the worktrees stops if git cannot list them:
+    `drop-slug`, setup choosing a slug and offset, `list`, and `clean`
+    (exit 3). `drop-slug` also stops at an `.env.worktree` it cannot read.
+    A loop fed by `< <(command)` hides the command's failure; capture the
+    output and check it first. Exercised by hand with a `git` that fails.
   - **Residual risks:** a run killed outright (`kill -9`, a closed
     terminal that takes the shell with it) leaves databases until
     `just db-prune`; a machine under the load of many runs could push a
