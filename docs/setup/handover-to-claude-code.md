@@ -1,6 +1,6 @@
 # Handover: state of the Claude Code setup
 
-Last updated 2026-12-08. This folder is temporary: delete it once the setup
+Last updated 2026-12-09. This folder is temporary: delete it once the setup
 stages below are finished.
 
 ## Read first
@@ -115,6 +115,33 @@ A new session reads this document, then:
 
 ## Next steps, in order
 
+### The order of work from here
+
+Agreed on 2026-12-09. Parallel streams are paused: work is done in the
+main checkout, one task at a time, on a branch from `origin/main`
+(`CLAUDE.md`, "How we work"). Both streams had merged their last pull
+requests (#62 and #63) and nothing was started after them. The worktree
+`frontend` has been removed. `user-lobby-streams` was kept by
+`scripts/worktree clean` because of a stale `.env` (see "Parallel
+streams"). If `git worktree list` still names it, delete that file, then
+run `scripts/worktree clean --dry-run user-lobby-streams` and, if it
+reports nothing unexpected, the same without `--dry-run`.
+
+The order, chosen so that each switch between back end and front end
+comes only where a step needs the other:
+
+1. Step 6, seventh pull request, third part: finished games.
+2. Step 7, fifth step: moves.
+3. Step 7, sixth step: pauses and the displayed moment.
+4. Step 6, eighth pull request: settings and admin.
+5. Step 6, ninth pull request: running it all together, with Caddy.
+6. Step 7, seventh step: setup, Game Over and the complete game in a
+   browser, whose two-instance part needs Caddy.
+7. Step 7, eighth step: the lobby lists, the history, settings, admin and
+   the guide, which need finished games and the eighth pull request.
+
+### What came before
+
 Steps 1 and 2 of the build order (D-51) are finished: the skeleton, and the
 streaming spike, whose findings are in D-07, D-19, D-21 and D-39. The spike's
 code is on the unmerged branch `spike-streaming`; delete that branch with the
@@ -183,11 +210,10 @@ comes in three parts, each a pull request of its own, so that the eighth
 and ninth keep their numbers. The first six are done, and the first two
 parts of the seventh, with a step between them that renamed the engine's
 phase before the start (below). Its third part, finished games, is next.
-Its approach is agreed and recorded under the seventh below: confirm it
-before building, and do not plan it afresh. The parts are steps
-of one stream, in the worktree `user-lobby-streams`: once a part has merged
-and the next is asked for, start it there with
-`scripts/worktree step <branch>`.
+Part of its approach is agreed and the rest is drafted, with four points
+still to settle; all of it is under the seventh below. Do not plan it
+afresh: confirm what is agreed and raise the open points. It is done in the
+main checkout (see "The order of work from here").
 Propose each other one's approach before building it, and raise its open
 points then.
 
@@ -547,17 +573,94 @@ points then.
      Before a commit, run `scripts/generate` and confirm it changes
      nothing instead.
 
-   **Third part: finished games** (D-26). Next. Agreed:
-   - One unary call, `ListFinishedGames`, paged by the time a game ended
-     and its id. The lobby asks for five and the history page for more.
+   **Third part: finished games** (D-26). Next. Nothing is built.
+   Agreed:
+   - One unary call, `ListFinishedGames`, in `LobbyService`
+     (`proto/nommie/v1/lobby.proto`). It returns a page at a time, newest
+     first: ordered by the time a game ended, then by id to break ties.
+     The lobby asks for five and the history page for more.
    - It lists finished games in which the user holds a seat row, which
-     includes games they left part-way. Abandoned games are left out.
-   - **O-38 is agreed but not yet recorded:** store the result. Two
-     nullable columns on `game_seats`, the final score and whether the
-     seat won, written once from the engine's result when the game
-     finishes, with the replay test extended to check them. The reason is
-     the winner, which is a rule; summing in a query would be fast enough.
-     Record it in D-15 and D-26 and delete the item with this part.
+     includes games they left part-way. Abandoned games are left out, and
+     so are games the user only watched.
+   - Each entry: the game's id, name and end time; the four seats
+     (`Occupant`), each with its final score and whether it won; and the
+     response carries what fetches the next page.
+   - **The engine decides the winner, and no query or service code may**
+     (D-12, D-15): a win is a rule (the highest total; ties share it).
+     Summing round scores in SQL would be fast enough, so speed is not the
+     reason for any choice below.
+
+   Open, to settle one at a time, in this order, each before building:
+   1. **Where the result lives (O-38).** An earlier session agreed
+      columns on `game_seats`; that was questioned and reopened before
+      anything was built. Three options:
+      - **A. Two columns on `game_seats`**, `final_score` and `won`, both
+        nullable with a check that they are set or empty together. The
+        smallest change, but it mixes seating with results, leaves the
+        columns empty for every unfinished game, and is safe only because
+        `writeSeats` (`internal/storage/save.go`), which deletes and
+        rewrites seat rows when who sits where changes, never runs after a
+        game has finished. The waiting marker already had to be carried
+        across that rewrite by hand.
+      - **B. A new table, `game_results`** (game id, seat, score, won):
+        four rows inserted when the game finishes. It follows
+        `round_scores`, where a row exists only once its value is final:
+        nothing is nullable and the rewrite cannot touch it. The list
+        query gains a join. Recommended.
+      - **C. Store nothing.** The query reads the round rows, and Go adds
+        them up and asks the engine who won, which needs the engine to
+        expose its winner rule as a plain function. Up to 104 rows a game,
+        about 5,000 for a page of 50. Under C, the set-aside removal of
+        unread event details below may drop the totals and winners from
+        `GameFinished` too, since nothing would read them.
+
+      Under A or B the result is written once, by the storage writer, from
+      the engine's `GameFinished` event (`internal/engine/apply.go`), which
+      already carries `Totals` and `Winners`. The loader does not read it,
+      because the engine works the totals out from the round scores. The
+      replay test (`derived_test.go`) is extended to check it, as D-15
+      requires for derived data. Whichever is chosen, record it in D-15
+      and D-26 and delete O-38 with this part.
+   2. **The page cursor.** Three options:
+      - **An opaque `page_token` string**, holding the end time and id,
+        encoded. The client only echoes back what it received and cannot
+        build a cursor of its own, and the server can change what is
+        inside without changing the API. One the server cannot read is
+        refused with `INVALID_CURSOR`, which D-20 lists among the admin
+        codes; a code is defined by the first change that returns it,
+        which would be this one. Recommended.
+      - **Two explicit fields**, `ended_before` and `before_id`, taken
+        from the last game received. Simple to see, but both become part
+        of the API for good, and changing the order later changes the API.
+      - **Page numbers** (an offset). The simplest, but a game finishing
+        while someone pages shifts every page by one, so a game is seen
+        twice, and the database skips all earlier rows each time.
+   3. **Page size.** Proposed: 1 to 50, anything outside refused as
+      `VALIDATION_ERROR`. Not yet discussed.
+   4. **Keeping the lobby's five current.** The lobby stream does not
+      carry finished games. Proposed: the page asks again when a game
+      drops out of "my games". That is front-end work only, to be noted for
+      the eighth step of step 7, not built here. Not yet discussed.
+
+   Drafted build, assuming B and the opaque token; adjust it to what is
+   settled:
+   - Schema, edited in place in `0001_initial.sql`: the results table (or
+     the columns), and an index on `game_seats (user_id)`. The only index
+     there now is the partial one for waiting games.
+   - Writer, in `internal/storage/save.go`: on `GameFinished`, write the
+     four results from the event's totals and winners.
+   - Query, `storage.FinishedGames`: one statement joining seats, games
+     and results, keeping finished games, ordered `ended_at DESC, id DESC`,
+     continuing after the last game of the previous page.
+   - The call in `lobby.proto`, then `scripts/generate`, then the handler.
+   - Storage tests: newest first, with ties on end time broken by id (the
+     tests choose their own instants, because this machine's clock is
+     stepped back every 30 seconds); paging that neither repeats nor skips
+     a game; games left part-way included; abandoned and watched games
+     left out. API tests: the call end to end, and a bad cursor and an
+     out-of-range size each refused.
+   - Documents: `docs/api.md` describes the call; D-15 and D-26 record the
+     result; O-38 is deleted; this document marks the part done.
 8. **Settings and admin.** Settings and the display name (D-27); user
    search, granting and revoking admin, the audit log, and an admin's
    deletion of a game (D-11, D-24).
@@ -596,14 +699,16 @@ database and are not copied from the server.
 
 ### Step 7: the approved plan
 
-Step 7, the front end, runs as a parallel stream in the worktree
-`frontend`, ahead of the last three pull requests of step 6. Its decisions
+Step 7, the front end, ran as a parallel stream in the worktree
+`frontend` until its fourth step, ahead of the last three pull requests of
+step 6. Its remaining steps are done in the main checkout, interleaved with
+step 6 as "The order of work from here" sets out. Its decisions
 are D-05, D-33 to D-37, D-39 and D-42, with D-19 and D-20 for the
 connection and errors. Read `docs/rewrite/v2-reference/v2-behaviour-ui.md`
 when work reaches its area.
 
 Eight steps, in order, each with its own branch and pull request
-(`scripts/worktree step`, `docs/worktrees.md`). The first four are done;
+from `origin/main`. The first four are done;
 the fifth, moves, is next. Its approach has not been
 proposed. Propose the approach of each one before building it.
 
@@ -971,8 +1076,9 @@ Each is built when its trigger occurs, not before.
   push it, open a pull request and set it to merge by squash when its checks
   pass (D-46). The repository's settings allow auto-merge for this, and the
   rules for `main` let nothing merge with a failing check.
-- Streams of work run in parallel, each in its own worktree; see "Parallel
-  streams" below.
+- Streams of work can run in parallel, each in its own worktree; see
+  "Parallel streams" below. They are paused for now, and work is done in
+  the main checkout (see "The order of work from here").
 - The run on `main` after a merge repeats the pull request's checks and is
   not waited for. Keep it: it saves the build cache that every branch
   restores.
@@ -1082,6 +1188,17 @@ removes worktrees.
   - A branch with commits past its merged pull request is refused, as
     `clean` refuses it. A stream that carried on that way on one branch
     name finishes by merging a pull request for its present tip.
+- **A worktree's `.env` goes stale, and then keeps the worktree.** Setup
+  copies the main checkout's `.env` only when the worktree has none, and
+  `step` keeps the one it finds, so a later change to `.env.example`
+  reaches the main checkout's copy by hand and no worktree's. `clean`
+  counts `.env` as disposable only while it matches the main checkout's
+  or `.env.example`, so it kept `user-lobby-streams` on 2026-12-09: its
+  copy still had the `PUBLIC_URL` that step 7's second step changed. The
+  check is right to refuse, since it cannot tell a stale copy from local
+  edits. Compare the file by hand and delete it if nothing in it is worth
+  keeping. Nothing yet refreshes a worktree's `.env`; weigh that before
+  streams resume.
 - **`clean` removes only the worktrees it is named** (built on
   2026-12-08). Alone it tidies the main checkout and touches no worktree.
   The sweep of every worktree was dropped because a worktree between two
