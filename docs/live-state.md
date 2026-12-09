@@ -17,6 +17,14 @@ API's streams, and what it shows when it cannot. The code is in
     `WatchUser`, or null until the first list arrives.
 - `createApp` opens the user's object when someone is signed in and closes
   it when they are not. Nothing shows its list yet.
+- **Games are opened through the registry** `createGames` (`games.ts`),
+  which `createApp` makes and components reach as `useServices().games`.
+  It holds one `LiveGame` for each game id, however many components use
+  it: `take` opens it if need be, and `release` closes it once nothing
+  uses it, after the work in hand. React's development double mount
+  releases and takes a game again within one task, so it keeps the stream
+  rather than opening a second. Components use `useGame(gameId)`
+  (`web/src/game/useGame.ts`), which takes the game while it is mounted.
 - Only the server writes this state. A snapshot replaces the game only if
   its version is higher than the one held; a list replaces the one held
   whenever it arrives.

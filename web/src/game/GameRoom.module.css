@@ -1,0 +1,14 @@
+/*
+ * The room fills the window below the header. The play view is taken out of
+ * the flow so that it adds nothing to the room's height: the room's size
+ * comes from the window alone, and the table is laid out for that size.
+ */
+.room {
+  position: relative;
+  min-height: 0;
+}
+
+.room > * {
+  position: absolute;
+  inset: 0;
+}

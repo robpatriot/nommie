@@ -42,6 +42,46 @@
     "copy": "Copiar",
     "copied": "Copiado"
   },
+  "game": {
+    "notFound": "Esta partida no existe o se ha eliminado.",
+    "deleted": "Esta partida se ha eliminado.",
+    "pregame": "Esta partida aún no ha empezado.",
+    "finished": "Esta partida ha terminado.",
+    "abandoned": "Esta partida terminó cuando se fue su último jugador.",
+    "unknown": "No se puede mostrar esta partida. Recarga la página para volver a intentarlo.",
+    "home": "Ir a la página de inicio"
+  },
+  "table": {
+    "seats": "Jugadores",
+    "trick": "Cartas jugadas",
+    "hand": "Tu mano",
+    "scores": "Puntos",
+    "leading": "en cabeza",
+    "aiName": "{seat, select, 1 {Ada} 2 {Bruno} 3 {Clara} other {Dario}}",
+    "aiFor": "IA por {name}",
+    "repeated": "{name} ({count})",
+    "you": "tú",
+    "ai": "IA",
+    "dealer": "Reparte",
+    "dealerShort": "R",
+    "bid": "Apuesta {n}",
+    "won": "Bazas {n}",
+    "status": {
+      "waiting": "Esperando a que {name} {action, select, bidding {apueste} trump {elija el triunfo} other {juegue}}",
+      "yourTurn": "Te toca {action, select, bidding {apostar} trump {elegir el triunfo} other {jugar}}"
+    },
+    "round": "Ronda {n}",
+    "trumps": "Triunfo: {suit, select, clubs {tréboles} diamonds {diamantes} hearts {corazones} other {picas}}",
+    "noTrumps": "Sin triunfo",
+    "noTrumpsShort": "ST",
+    "trumpsUndecided": "Triunfo: aún sin elegir",
+    "dealerIs": "Reparte: {name}",
+    "bids": "Apuestas: {bids} de {tricks}"
+  },
+  "cards": {
+    "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {J} queen {Q} king {K} other {A}}",
+    "name": "{rank, select, two {Dos} three {Tres} four {Cuatro} five {Cinco} six {Seis} seven {Siete} eight {Ocho} nine {Nueve} ten {Diez} jack {Jota} queen {Reina} king {Rey} other {As}} de {suit, select, clubs {tréboles} diamonds {diamantes} hearts {corazones} other {picas}}"
+  },
   "errors": {
     "UNAUTHENTICATED": "Has cerrado sesión. Inicia sesión para continuar.",
     "RATE_LIMITED": "Demasiadas solicitudes. Inténtalo de nuevo en {retry_after, plural, one {# segundo} other {# segundos}}.",

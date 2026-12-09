@@ -118,7 +118,7 @@ Write the entire backend in Go, including the game engine, AI players and simula
 - Build the frontend with React, TypeScript and Vite, rewritten from scratch.
 - Serve it as static files. The page loads as an empty shell and fetches its data from the backend. Run no Node server in production.
 - Have the browser call the backend directly for everything.
-- Treat the v2 frontend as a reference, not a source. **Carry nothing over from it**, including the translation files and the theme's colour values: the wording will change with the new interface, and the colours may be adjusted. Reimplement everything (D-33).
+- Treat the v2 frontend as a reference, not a source. **Carry over none of its code, nor its translation files**: the code grew organically and is to be reimplemented cleanly (D-33), and the wording will change with the new interface. **Its look is kept:** the colour values of its themes, the felt of the table and the look of its cards are brought across, reimplemented as this frontend's tokens and styles. Decided on 2026-12-08, correcting an earlier rule that the colours too were left behind. Where a value of the light scheme fails contrast, it is darkened just enough to pass, and a test checks the pairs: a button's text is dark on the light orange accent, and the focus ring and muted text are darker than v2's (decided on 2026-12-09).
 - Use `use-intl` for internationalisation. Write the message files for the five locales afresh.
 - Tooling: `pnpm` for packages; ESLint with the type-checked rules of `typescript-eslint` for lint; Prettier for formatting; Vitest with Testing Library for tests.
 - Keep TypeScript on the newest version `typescript-eslint` supports. That is 6.0 at present: `typescript-eslint` does not yet support TypeScript 7.
@@ -678,9 +678,9 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 - Limit names in characters, not bytes, to a maximum of 20.
 - Names need not be unique across the site. When two players at one table share a name, tell them apart in the display, for example "Sam" and "Sam (2)".
 - **An AI seat's name is a placeholder until its naming is decided** (O-30 in `open-items.md`, step 8 of D-51). The page derives it and nothing stores or sends one:
-  - four names, one for each seat number, held in the message files. A seat keeps its number, so the name lasts the game and two AI players never share one;
+  - four names, one for each seat number, held in the message files: Ada, Bruno, Clara and Dario, for seats 1 to 4, the same in every locale (chosen on 2026-12-08). A seat keeps its number, so the name lasts the game and two AI players never share one;
   - an AI playing for a human who left is named after them, as "AI for Sam";
-  - one function produces every seat's displayed name and applies the rule above when two at a table match, an AI's included. An AI seat always carries a marker that it is one.
+  - one function produces every seat's displayed name and applies the rule above when two at a table match, an AI's included. Humans keep their names before AI players, so a person is never the one numbered because an AI shares their name. An AI seat always carries a marker that it is one.
   - Numbering the AI players at the table was rejected: a human taking an AI's seat would renumber the rest.
 
 **Game names and limits**
@@ -842,7 +842,7 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 
 **Principles**
 
-- **The v2 frontend is a reference, not a source.** It grew organically. Reimplement it cleanly, as with the backend. `v2-reference/v2-behaviour-ui.md` records what v2 does so that nothing good is lost; copy nothing across (D-05).
+- **The v2 frontend is a reference, not a source.** It grew organically. Reimplement it cleanly, as with the backend. `v2-reference/v2-behaviour-ui.md` records what v2 does so that nothing good is lost; copy none of its code across, but keep its look: its colours, felt and cards (D-05).
 - Preserve what the layout achieves and the calculations behind it, and improve them. Do not preserve specific files or pixel values.
 - Aim for a frontend that is clean, consistent and current best practice. Do each thing one way: one way to fetch, one way to show an error, one way to lay out.
 
@@ -951,7 +951,7 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 
 **The trick area**
 
-- Keep two arrangements for trick cards: a cross, with each card in front of the seat that played it, and a single row in play order with name labels. **The layout function chooses between them as it chooses everything** (D-33): the one that allows the larger cards, and the cross when they allow the same. The row is the shorter, so it wins only where height is the limit, never by the window's width: a wide but short window gets the row. (12)
+- Keep two arrangements for trick cards: a cross, with each card in front of the seat that played it, and a single row in play order with name labels. **The trick follows the table:** the cross with the seats round the outside, where each card lies towards the seat that names its player; the row, with names, under stacked seats, where no card lies towards its seat. The layout function chooses the table as it chooses everything (D-33), but prefers the seats round the outside whenever their cards are at least 90% as large as the stacked table's, so that the stacked table appears only where the width is short; and the side column goes beside the table only if the table keeps its arrangement there and at least 90% of its cards' size. The row's cards are always less than a card's width apart, so they overlap and read as a pile, and each name is centred under its card. Decided on 2026-12-08: pairing the row with the cross of seats repeated the names and left the row spread out. (12)
 - **Stack a trick's cards in the order played**, as v2 did: the first card played lies at the bottom and each later card on top of it, so that the last card played is the one fully visible. This is how a player reads the order of play. It applies to the current trick and to the "Last trick" panel. The layout function (D-33) returns the cards in play order with their place in the stack, and overlaps them in the cross enough for the stack to show. A completed trick lists its cards by seat and names its leader; play order is the seats from the leader round.
 - **Keep v2's jitter in the cross:** each card is moved a few hundredths of its width, by an amount fixed for the round and trick. Without it the cards line up exactly and are hard to tell apart at a glance. The trick's box is sized for every card moved its furthest, so the jitter never changes the layout. A slight rotation of each card as well is worth trying once a table can be seen; the box leaves room for it.
 - The "Last trick" panel follows the displayed moment (D-35). While a completed trick is held on the table, the panel still shows the trick before it, and changes when the table clears. (19)
@@ -959,8 +959,9 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 
 **Controls and status**
 
-- **The control that needs input is always visible without scrolling.** On stacked layouts, put the bidding and trump controls where the trick area is; it is empty in those phases once the end-of-round pause (D-35) has finished. (14)
+- **The control that needs input is always visible without scrolling.** Put the bidding and trump controls where the trick area is, on every layout; it is empty in those phases once the end-of-round pause (D-35) has finished. The column beside the table, which holds the scores, goes below the table wherever placing it beside would cost the cards more than a little size, so it cannot hold a control that must stay in view. Decided on 2026-12-08. (14)
 - Status text says whose turn it is, in the same words in every phase. Never reuse a button label as a status. (23)
+- **Where the status goes:** whose turn it is heads the side column's card, above the round, the dealer, the trump and the bids, in full, and the scores. The trick area shows the bids as a fraction and the trump as a symbol, in pills at its top corners, beside the cards when there is room and in a strip above them when not; the layout function decides which, as it decides everything. There is no status line above the table: it cost the cards height. Decided on 2026-12-08.
 
 **Colour**
 

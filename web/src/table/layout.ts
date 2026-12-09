@@ -13,6 +13,11 @@ export const POSITIONS = ["bottom", "left", "top", "right"] as const;
 
 export type TableArrangement = "cross" | "stacked";
 export type TrickArrangement = "cross" | "row";
+/**
+ * Where the trick area's pills go: in its top corners, beside the trick's
+ * cards, or in a strip of their own above them.
+ */
+export type PillPlace = "corners" | "strip";
 
 export interface Size {
   width: number;
@@ -66,13 +71,28 @@ export const METRICS = {
   trickCrossY: 0.38,
   /** The furthest a card of the cross is moved to keep edges apart. */
   trickJitter: 0.06,
-  /** The distance between the cards of the row, at its tightest and loosest. */
+  /**
+   * The distance between the cards of the row, at its tightest and loosest.
+   * Below one card's width, so the cards always overlap and read as a pile.
+   */
   trickRowStepMin: 0.6,
-  trickRowStepMax: 1.05,
+  trickRowStepMax: 0.75,
   /** How far the second and fourth cards of the row are raised. */
   trickRowRaise: [0, 0.14, 0, 0.168],
   trickLabelGap: 0.08,
   trickLabelHeight: 0.35,
+
+  /**
+   * The two pills at the trick area's top corners. Their size is fixed, so
+   * that whether they clear the cards is known without measuring them: the
+   * widest text they hold is a bid count such as 13/13.
+   */
+  trickPillWidth: 0.72,
+  trickPillHeight: 0.4,
+  /** The distance from a pill to the trick area's edges. */
+  trickPillInset: 0.12,
+  /** The least space between a pill and a card of the trick beside it. */
+  trickPillClear: 0.08,
 } as const;
 
 const TRICK_ROW_RAISE_MAX = Math.max(...METRICS.trickRowRaise);
@@ -80,6 +100,21 @@ const TRICK_ROW_RAISE_MAX = Math.max(...METRICS.trickRowRaise);
 /** The widths of the row's cards, tightest and loosest. */
 const TRICK_ROW_WIDTH_MIN = 1 + 3 * METRICS.trickRowStepMin;
 const TRICK_ROW_WIDTH_MAX = 1 + 3 * METRICS.trickRowStepMax;
+
+/** What a pill and the space on either side of it take from the trick
+ * area's width, in card widths. */
+const PILL_SPAN =
+  METRICS.trickPillInset + METRICS.trickPillWidth + METRICS.trickPillClear;
+
+/**
+ * How wide, in card widths, the cards are that come as high as the pills,
+ * at their narrowest: only the top card of the cross, moved its furthest
+ * either way, and every card of the row. The cards of the cross beside it
+ * start below the pills.
+ */
+function trickTopWidth(trick: TrickArrangement): number {
+  return trick === "cross" ? 1 + 2 * METRICS.trickJitter : TRICK_ROW_WIDTH_MIN;
+}
 
 /**
  * The box a trick's cards are placed in. The cross's box has room for every
@@ -157,19 +192,19 @@ export function placeTrick(
   return played.map((_, z) => {
     const x = z * step;
     const y = (TRICK_ROW_RAISE_MAX - (m.trickRowRaise[z] ?? 0)) * cardWidth;
-    // A label is as wide as the part of its card that stays in view, so the
-    // names never run into each other.
-    const labelWidth = z === played.length - 1 ? cardWidth : step;
     return {
       x,
       y,
       z,
       label: {
-        x,
+        // A label is centred under its card and as wide as the distance
+        // between cards: the cards' middles are that far apart, so the
+        // labels lie side by side and never run into each other.
+        x: x + (cardWidth - step) / 2,
         // Every label is on one line, below the cards that are not raised:
         // under its own raised card it would lie over the card beside it.
         y: (TRICK_ROW_RAISE_MAX + m.cardHeight + m.trickLabelGap) * cardWidth,
-        width: Math.min(labelWidth, cardWidth),
+        width: step,
         height: m.trickLabelHeight * cardWidth,
       },
     };
@@ -203,6 +238,14 @@ export interface HandLayout {
   cards: CardPlace[];
 }
 
+export interface PillsLayout {
+  place: PillPlace;
+  /** The bids made against the cards dealt, at the left. */
+  bids: Rect;
+  /** The trump, at the right. */
+  trump: Rect;
+}
+
 export interface TableLayout {
   cardWidth: number;
   cardHeight: number;
@@ -216,6 +259,8 @@ export interface TableLayout {
   /** The whole trick area, and within it the box the cards are placed in. */
   trickArea: Rect;
   trickBox: Rect;
+  /** The pills, within the trick area. */
+  pills: PillsLayout;
   /** Null for someone watching. */
   hand: HandLayout | null;
 }
@@ -223,6 +268,7 @@ export interface TableLayout {
 interface Combination {
   table: TableArrangement;
   trick: TrickArrangement;
+  pills: PillPlace;
   handRows: 0 | 1 | 2;
 }
 
@@ -240,15 +286,36 @@ function handHeight(combination: Combination): number {
   );
 }
 
-function trickAreaHeight(trick: TrickArrangement): number {
-  return trickBoxSize(trick, 1).height + 2 * METRICS.trickPadding;
+/** How far below the trick area's top its box starts, in card widths. */
+function trickBoxTop(pills: PillPlace): number {
+  const m = METRICS;
+  return pills === "corners"
+    ? m.trickPadding
+    : 2 * m.trickPillInset + m.trickPillHeight;
+}
+
+function trickAreaHeight(combination: Combination): number {
+  return (
+    trickBoxTop(combination.pills) +
+    trickBoxSize(combination.trick, 1).height +
+    METRICS.trickPadding
+  );
+}
+
+/** The least width of the trick area, in card widths. With the pills in
+ * the corners, it leaves room for them beside the highest cards. */
+function trickAreaWidth(combination: Combination): number {
+  const fitsBox =
+    trickBoxSize(combination.trick, 1, 0).width + 2 * METRICS.trickPadding;
+  return combination.pills === "corners"
+    ? Math.max(fitsBox, trickTopWidth(combination.trick) + 2 * PILL_SPAN)
+    : fitsBox;
 }
 
 /** What a combination needs, in card widths. */
 function needs(combination: Combination, hand: HandRowCounts | null): Size {
   const m = METRICS;
-  const trickWidth =
-    trickBoxSize(combination.trick, 1, 0).width + 2 * m.trickPadding;
+  const trickWidth = trickAreaWidth(combination);
   const handWidth = hand
     ? 1 + Math.max(longestRow(combination, hand) - 1, 0) * m.handStepMin
     : 0;
@@ -258,12 +325,12 @@ function needs(combination: Combination, hand: HandRowCounts | null): Size {
       : Math.max(2 * m.seatWidth + m.gap, trickWidth);
   return {
     width: Math.max(tableWidth, handWidth),
-    // Both tables are the same height: two seats, the trick area and the
-    // hand, one above another.
+    // Both tables are two seats, the trick area and the hand, one above
+    // another.
     height:
       2 * m.seatHeight +
       2 * m.gap +
-      trickAreaHeight(combination.trick) +
+      trickAreaHeight(combination) +
       handHeight(combination),
   };
 }
@@ -271,12 +338,19 @@ function needs(combination: Combination, hand: HandRowCounts | null): Size {
 function combinations(hand: HandRowCounts | null): Combination[] {
   const handRows: (0 | 1 | 2)[] = !hand ? [0] : hand.bottom > 0 ? [1, 2] : [1];
   const result: Combination[] = [];
+  // The trick follows the table. Around the cross of the seats, each card
+  // lies towards the seat that played it, which names its player; under
+  // stacked seats no card lies towards its seat, so the row names each one.
   // The order is the order of preference between combinations that allow
   // cards of the same size.
-  for (const table of ["cross", "stacked"] as const) {
-    for (const trick of ["cross", "row"] as const) {
-      for (const rows of handRows)
-        result.push({ table, trick, handRows: rows });
+  for (const [table, trick] of [
+    ["cross", "cross"],
+    ["stacked", "row"],
+  ] as const) {
+    for (const pills of ["corners", "strip"] as const) {
+      for (const rows of handRows) {
+        result.push({ table, trick, pills, handRows: rows });
+      }
     }
   }
   return result;
@@ -284,6 +358,12 @@ function combinations(hand: HandRowCounts | null): Combination[] {
 
 /** Sizes that differ by less than this are the same size. */
 const SAME_SIZE = 1e-9;
+
+/**
+ * The cross of seats is used when its cards are at least this share of the
+ * largest any combination allows.
+ */
+export const CROSS_PREFERENCE = 0.9;
 
 function choose(space: TableSpace): {
   combination: Combination;
@@ -296,30 +376,58 @@ function choose(space: TableSpace): {
     needs: needs(combination, space.hand),
   }));
 
-  let best: { combination: Combination; cardWidth: number } | undefined;
-  for (const each of all) {
-    const cardWidth = Math.min(
+  const sized = all.map((each) => ({
+    ...each,
+    cardWidth: Math.min(
       space.width / each.needs.width,
       space.height / each.needs.height,
       m.cardWidthMax,
+    ),
+  }));
+  const fitting = sized.filter((each) => each.cardWidth >= m.cardWidthMin);
+  if (fitting.length > 0) {
+    // The cross of seats is preferred whenever its cards are nearly as
+    // large as any: being taller, it would otherwise lose to the stacked
+    // table wherever height is short, and appear only with room to spare.
+    const largest = Math.max(...fitting.map((each) => each.cardWidth));
+    const cross = fitting.filter(
+      (each) =>
+        each.combination.table === "cross" &&
+        each.cardWidth >= CROSS_PREFERENCE * largest - SAME_SIZE,
     );
-    if (cardWidth < m.cardWidthMin) continue;
-    if (!best || cardWidth > best.cardWidth + SAME_SIZE) {
-      best = { combination: each.combination, cardWidth };
+    let best: (typeof fitting)[number] | undefined;
+    for (const each of cross.length > 0 ? cross : fitting) {
+      if (!best || each.cardWidth > best.cardWidth + SAME_SIZE) best = each;
+    }
+    if (best) {
+      return {
+        combination: best.combination,
+        cardWidth: best.cardWidth,
+        fits: true,
+      };
     }
   }
-  if (best) return { ...best, fits: true };
 
   // Nothing fits, so the cards are at their smallest and the page scrolls.
   // It should scroll down and not sideways: of the combinations narrow
-  // enough, take the shortest; if none is, the narrowest.
+  // enough, take the shortest, the cross of seats if it is among them; if
+  // none is narrow enough, the narrowest.
   const cardWidth = m.cardWidthMin;
   const narrowEnough = all.filter(
     (each) => each.needs.width * cardWidth <= space.width,
   );
+  const narrowCross = narrowEnough.filter(
+    (each) => each.combination.table === "cross",
+  );
+  const pool =
+    narrowCross.length > 0
+      ? narrowCross
+      : narrowEnough.length > 0
+        ? narrowEnough
+        : all;
+  const measure = narrowEnough.length > 0 ? "height" : "width";
   let least: (typeof all)[number] | undefined;
-  for (const each of narrowEnough.length > 0 ? narrowEnough : all) {
-    const measure = narrowEnough.length > 0 ? "height" : "width";
+  for (const each of pool) {
     if (!least || each.needs[measure] < least.needs[measure] - SAME_SIZE) {
       least = each;
     }
@@ -328,6 +436,7 @@ function choose(space: TableSpace): {
     combination: least?.combination ?? {
       table: "stacked",
       trick: "row",
+      pills: "strip",
       handRows: space.hand ? 1 : 0,
     },
     cardWidth,
@@ -376,7 +485,7 @@ export function layoutTable(space: TableSpace): TableLayout {
   const gap = m.gap * c;
   const seat = { width: m.seatWidth * c, height: m.seatHeight * c };
   const padding = m.trickPadding * c;
-  const areaHeight = trickAreaHeight(combination.trick) * c;
+  const areaHeight = trickAreaHeight(combination) * c;
 
   let seats: Record<Position, Rect>;
   let trickArea: Rect;
@@ -425,11 +534,34 @@ export function layoutTable(space: TableSpace): TableLayout {
     };
   }
 
-  const box = trickBoxSize(combination.trick, c, trickArea.width - 2 * padding);
+  // With the pills in the corners, the row grows only as far as they let it.
+  const box = trickBoxSize(
+    combination.trick,
+    c,
+    trickArea.width -
+      2 * (combination.pills === "corners" ? PILL_SPAN * c : padding),
+  );
   const trickBox = {
     x: trickArea.x + (trickArea.width - box.width) / 2,
-    y: trickArea.y + padding,
+    y: trickArea.y + trickBoxTop(combination.pills) * c,
     ...box,
+  };
+
+  const pill = {
+    y: trickArea.y + m.trickPillInset * c,
+    width: m.trickPillWidth * c,
+    height: m.trickPillHeight * c,
+  };
+  const pills: PillsLayout = {
+    place: combination.pills,
+    bids: { x: trickArea.x + m.trickPillInset * c, ...pill },
+    trump: {
+      x:
+        trickArea.x +
+        trickArea.width -
+        (m.trickPillInset + m.trickPillWidth) * c,
+      ...pill,
+    },
   };
 
   const tableBottom =
@@ -474,6 +606,7 @@ export function layoutTable(space: TableSpace): TableLayout {
     seats,
     trickArea,
     trickBox,
+    pills,
     hand,
   };
 }

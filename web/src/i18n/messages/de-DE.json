@@ -42,6 +42,46 @@
     "copy": "Kopieren",
     "copied": "Kopiert"
   },
+  "game": {
+    "notFound": "Dieses Spiel gibt es nicht, oder es wurde gelöscht.",
+    "deleted": "Dieses Spiel wurde gelöscht.",
+    "pregame": "Dieses Spiel hat noch nicht begonnen.",
+    "finished": "Dieses Spiel ist beendet.",
+    "abandoned": "Dieses Spiel endete, als der letzte Spieler ging.",
+    "unknown": "Dieses Spiel kann nicht angezeigt werden. Lade die Seite neu, um es erneut zu versuchen.",
+    "home": "Zur Startseite"
+  },
+  "table": {
+    "seats": "Spieler",
+    "trick": "Gespielte Karten",
+    "hand": "Deine Hand",
+    "scores": "Punkte",
+    "leading": "vorne",
+    "aiName": "{seat, select, 1 {Ada} 2 {Bruno} 3 {Clara} other {Dario}}",
+    "aiFor": "KI für {name}",
+    "repeated": "{name} ({count})",
+    "you": "du",
+    "ai": "KI",
+    "dealer": "Geber",
+    "dealerShort": "G",
+    "bid": "Ansage {n}",
+    "won": "Stiche {n}",
+    "status": {
+      "waiting": "Warten, bis {name} {action, select, bidding {ansagt} trump {Trumpf wählt} other {spielt}}",
+      "yourTurn": "Du bist dran: {action, select, bidding {ansagen} trump {Trumpf wählen} other {spielen}}"
+    },
+    "round": "Runde {n}",
+    "trumps": "Trumpf: {suit, select, clubs {Kreuz} diamonds {Karo} hearts {Herz} other {Pik}}",
+    "noTrumps": "Kein Trumpf",
+    "noTrumpsShort": "OT",
+    "trumpsUndecided": "Trumpf: noch nicht gewählt",
+    "dealerIs": "Geber: {name}",
+    "bids": "Ansagen: {bids} von {tricks}"
+  },
+  "cards": {
+    "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {B} queen {D} king {K} other {A}}",
+    "name": "{suit, select, clubs {Kreuz} diamonds {Karo} hearts {Herz} other {Pik}}-{rank, select, two {Zwei} three {Drei} four {Vier} five {Fünf} six {Sechs} seven {Sieben} eight {Acht} nine {Neun} ten {Zehn} jack {Bube} queen {Dame} king {König} other {Ass}}"
+  },
   "errors": {
     "UNAUTHENTICATED": "Du bist abgemeldet. Melde dich an, um weiterzumachen.",
     "RATE_LIMITED": "Zu viele Anfragen. Versuche es in {retry_after, plural, one {# Sekunde} other {# Sekunden}} noch einmal.",

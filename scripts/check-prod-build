@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Fails if the front end's production build holds any module from
+# web/src/dev, the development-only tools. They are left out because the
+# code that loads them is guarded by import.meta.env.DEV, which a production
+# build replaces with false; nothing else would notice if a later import
+# brought them back.
+#
+# The build is Vite's own, with the app's configuration, kept in memory: the
+# check reads the source modules each output chunk was made from, so it does
+# not depend on any text in the tools staying as it is.
+set -eu
+cd "$(dirname "$0")/../web"
+
+# Vite builds for production only when NODE_ENV says so. The script is read
+# from standard input, so its imports resolve from web/ and its packages.
+NODE_ENV=production node --input-type=module <<'EOF'
+import { build } from "vite";
+
+const result = await build({
+  mode: "production",
+  logLevel: "silent",
+  build: { write: false },
+});
+const outputs = (Array.isArray(result) ? result : [result]).flatMap((each) =>
+  "output" in each ? each.output : [],
+);
+const modules = outputs.flatMap((each) =>
+  each.type === "chunk" ? each.moduleIds : [],
+);
+
+if (!modules.some((id) => id.endsWith("/src/main.tsx"))) {
+  console.error("check-prod-build: the build has no src/main.tsx; is the check still reading it?");
+  process.exit(1);
+}
+const dev = modules.filter((id) => id.includes("/src/dev/"));
+if (dev.length > 0) {
+  console.error("The production build holds development-only modules:");
+  for (const id of dev) console.error(`  ${id}`);
+  process.exit(1);
+}
+EOF

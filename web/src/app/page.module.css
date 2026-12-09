@@ -1,3 +1,10 @@
+/* The header, then the page, which has at least the rest of the window. */
+.app {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
 /* A page of one column of text, used by every page that is not the table. */
 .page {
   display: grid;

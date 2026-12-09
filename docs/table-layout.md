@@ -32,16 +32,25 @@ Three things are chosen together.
 
 | Choice | Options |
 |---|---|
-| The table | `cross`: a seat on each side of the trick area. `stacked`: the four seats in two rows of two above it |
-| The trick | `cross`: each card towards the seat that played it. `row`: the cards side by side in the order played |
+| The table and its trick | `cross`: a seat on each side of the trick area, and each card of the trick towards the seat that played it. `stacked`: the four seats in two rows of two above the trick area, and the trick's cards side by side in the order played, each named (the row) |
+| The pills | `corners`: the trick area's two pills in its top corners, beside the cards. `strip`: in a strip of their own above the cards |
 | The hand | One row, or two |
+
+The trick follows the table. Around the cross of seats, each card lies
+towards the seat that played it, and the seat names the player. Under
+stacked seats no card lies towards its seat, so the row names each card
+instead. The types keep the two apart (`table` and `trick`), but only these
+two pairs are laid out.
 
 - The hand may have two rows only when it is given as two (`bottom` above
   0). Someone watching has no hand (`hand: null`) and no place is kept for
   one. An empty hand keeps the place of one row, so the table does not move
   when the last card is played.
-- Both tables are equally tall. The stacked table is the narrower.
-- The row of a trick is shorter than the cross, and wider.
+- The stacked table is the narrower, and is also the shorter, because the
+  row of a trick is shorter than the cross.
+- The pills in the corners take no height, but need the trick area wide
+  enough for them beside the cards that come as high as they do: the top
+  card of the cross, or the whole row. The strip costs height and no width.
 
 ### What each needs
 
@@ -50,7 +59,13 @@ In card widths, with the names of `METRICS`:
 - **Hand width:** `1 + (n − 1) × handStepMin`, where `n` is the number of
   cards in its longest row; 0 for someone watching, 1 for an empty hand.
 - **A seat** is `seatWidth` wide and `seatHeight` high.
-- **Trick area:** the trick's box and `trickPadding` on every side. The box
+- **The pills** are `trickPillWidth` by `trickPillHeight`, `trickPillInset`
+  from the trick area's top and its side. Their size is fixed so that
+  whether they clear the cards is known without measuring their text; the
+  widest they hold is a count of bids such as 13/13.
+- **Trick area:** the trick's box and `trickPadding` on every side; with the
+  pills in a strip, the box starts `2 × trickPillInset + trickPillHeight`
+  below the area's top instead. The box
   of the cross is `1 + 2 × trickCrossX + 2 × trickJitter` wide and
   `cardHeight + 2 × trickCrossY + 2 × trickJitter` high. The box of the row
   is at least `1 + 3 × trickRowStepMin` wide, and
@@ -58,6 +73,12 @@ In card widths, with the names of `METRICS`:
   Given more width it grows, to `1 + 3 × trickRowStepMax` at most, so that
   the cards and their labels spread out: `trickBoxSize` takes the width
   there is as its third argument, and without one gives the widest box.
+- **Width of the trick area with the pills in the corners:** also at least
+  the width of the cards beside the pills, with a pill, `trickPillInset`
+  and `trickPillClear` on each side. Those cards are the top card of the
+  cross moved its furthest either way (`1 + 2 × trickJitter`), and the row
+  at its tightest. The cards of the cross beside the top one start below
+  the pills.
 - **Width of the cross table:** two seats, two gaps and the trick area; or
   the hand, if wider.
 - **Width of the stacked table:** the widest of two seats and a gap, the
@@ -72,21 +93,26 @@ In card widths, with the names of `METRICS`:
    than `cardWidthMax`, at which what it needs fits the space both ways.
 2. A combination whose largest card is narrower than `cardWidthMin` does not
    fit.
-3. Of those that fit, the one with the largest card is used. Between equal
-   sizes the order of preference is: the cross table before the stacked;
-   then the cross of the trick before the row; then one row of the hand
-   before two.
+3. Of those that fit, the one with the largest card is used, except that
+   the cross table is used whenever its largest card is at least
+   `CROSS_PREFERENCE` (0.9) of that. The cross is the taller, so without
+   this it would lose wherever height is short, and appear only where both
+   tables reach `cardWidthMax`. Between equal sizes the order of preference
+   is: the cross table before the stacked; then the pills in the corners
+   before the strip; then one row of the hand before two.
 4. If none fits, `fits` is false and the cards are `cardWidthMin` wide. Of
    the combinations narrow enough for the space, the one needing the least
-   height is used, so that the page scrolls down and never sideways; if none
-   is narrow enough, the one needing the least width. Ties go by the same
-   order of preference.
+   height is used, so that the page scrolls down and never sideways, of the
+   cross table's if any is narrow enough; if none is narrow enough, the one
+   needing the least width. Ties go by the same order of preference.
 
 What follows:
 
-- More space never makes the cards smaller, and fewer cards never do.
-- A wide, short space gets the row of the trick, because the row is what
-  lets the cards be larger there.
+- The seats are round the outside wherever the width allows, and stacked
+  only where it does not.
+- More space never makes the cards smaller, and fewer cards never do,
+  except where the cross table takes over from the stacked: there the cards
+  may become smaller, to no less than `CROSS_PREFERENCE` of their size.
 - Nothing is placed outside the table's `size`. When the table fits, its
   `size` is no larger than the space. A table too wide for the space is
   laid out at the width it needs, in the same way.
@@ -108,9 +134,15 @@ All places are in pixels from the top left corner of the space.
     that the gap between them leaves, half each, up to `seatWidthMax`; the
     pair is centred.
 - `trickArea`, and inside it `trickBox`, where the cards go. The box is
-  centred across the area, `trickPadding` below its top, and is the box
-  `trickBoxSize` gives for the area's width less the padding on both sides. In the stacked table the area is the table's full
+  centred across the area, `trickPadding` below its top or below the strip,
+  and is the box `trickBoxSize` gives for the area's width less the padding
+  on both sides, or, with the pills in the corners, less a pill and the
+  space either side of it on both sides, so that the row grows only as far
+  as the pills let it. In the stacked table the area is the table's full
   width.
+- `pills`: where they go (`place`), and a rectangle for each: `bids` at the
+  trick area's top left and `trump` at its top right. No pill lies over a
+  card of the trick or its label, wherever its cards may go.
 - `hand`: its area, a gap below everything else and the table's full
   width, and a place for each card. With
   two rows the places are the top row's from left to right, then the bottom
@@ -147,12 +179,13 @@ position of whoever played each card, in the order played.
   exactly there.
 - **The row.** The cards run from left to right in the order played, evenly
   spaced so that four of them fill the box's width, the second and fourth
-  raised by `trickRowRaise`. Each has a label for the player's name,
-  starting at the card's left edge. All four labels are on one line,
-  `trickLabelGap` below the cards that are not raised, so that no label
-  lies over a card. A label is as wide as the part of the card
-  left in view, and as wide as the card for the last one played, so labels
-  never overlap.
+  raised by `trickRowRaise`. The distance between cards is below one card's
+  width (`trickRowStepMin` to `trickRowStepMax`), so the cards always
+  overlap and read as a pile, however wide the box. Each has a label for
+  the player's name, centred under the card and as wide as the distance
+  between cards, so labels never overlap; a name too long for it is cut
+  short. All four labels are on one line, `trickLabelGap` below the cards
+  that are not raised, so that no label lies over a card.
 - Neither function depends on a table's layout: a trick can be placed at
   any card size, wherever a box of that size is drawn.
 

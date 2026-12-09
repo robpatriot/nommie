@@ -1,0 +1,305 @@
+import { create } from "@bufbuild/protobuf";
+import { act, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { ErrorCode } from "../gen/nommie/v1/error_pb";
+import {
+  GameSnapshotSchema,
+  Seat,
+  Trump,
+  type Card,
+  type GameSnapshot,
+} from "../gen/nommie/v1/game_pb";
+import { handSuit } from "../table/cards";
+import { rankKey } from "../table/PlayingCard";
+import {
+  driveStreams,
+  type GameStreams,
+  type UserStreams,
+} from "../test/drivenStreams";
+import { aUser, createFakeServer, serverError } from "../test/fakeServer";
+import {
+  ai,
+  biddingGame,
+  cards,
+  human,
+  playingGame,
+} from "../test/gameSnapshots";
+import { renderApp, t } from "../test/renderApp";
+import { setObservedSize } from "../test/resizeObserver";
+
+function setup(path = "/games/7") {
+  const games: GameStreams = driveStreams();
+  const users: UserStreams = driveStreams();
+  const server = createFakeServer({
+    user: { getMe: () => ({ user: aUser() }), watchUser: users.handler },
+    game: { watchGame: games.handler },
+  });
+  const app = renderApp({ server, path });
+  let version = 0n;
+  /** Waits for the room to open the game's stream. */
+  const opened = () =>
+    vi.waitFor(() => {
+      expect(games.open()).toBe(1);
+    });
+  return {
+    ...app,
+    games,
+    opened,
+    /** Sends a game on the open stream, as the next version. */
+    async show(game: GameSnapshot) {
+      await opened();
+      version++;
+      game.version = version;
+      await act(async () => {
+        games.send({ message: { case: "snapshot", value: game } });
+        await Promise.resolve();
+      });
+    },
+  };
+}
+
+function label(card: Card): string {
+  return t("cards.name", {
+    rank: rankKey(card.rank),
+    suit: handSuit(card.suit),
+  });
+}
+
+function seat(name: string) {
+  const seats = screen.getByRole("list", { name: t("table.seats") });
+  const found = within(seats)
+    .getAllByRole("listitem")
+    .find((item) => item.textContent.startsWith(name));
+  if (!found) throw new Error(`no seat for ${name}`);
+  return found;
+}
+
+function handLabels(): (string | null)[] {
+  const hand = screen.getByRole("list", { name: t("table.hand") });
+  return within(hand)
+    .getAllByRole("img")
+    .map((card) => card.getAttribute("aria-label"));
+}
+
+describe("the game room", () => {
+  it("opens one stream for the game, and closes it when the room is left", async () => {
+    const room = setup();
+    await room.show(biddingGame({ viewer: Seat.SEAT_1 }));
+    await screen.findByRole("status");
+    expect(room.games.requests.map((r) => r.gameId)).toEqual([7n]);
+    expect(room.games.open()).toBe(1);
+
+    act(() => {
+      room.history.push("/");
+    });
+    await vi.waitFor(() => {
+      expect(room.games.open()).toBe(0);
+    });
+    expect(room.games.requests).toHaveLength(1);
+  });
+
+  it("says whose turn it is", async () => {
+    const room = setup();
+    await room.show(biddingGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_2 }));
+    expect((await screen.findByRole("status")).textContent).toContain(
+      t("table.status.waiting", { name: "Bruno", action: "bidding" }),
+    );
+
+    await room.show(playingGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_1 }));
+    expect(screen.getByRole("status").textContent).toContain(
+      t("table.status.yourTurn", { action: "playing" }),
+    );
+  });
+
+  it("names every seat, and marks the viewer, the AI players and the dealer", async () => {
+    const room = setup();
+    await room.show(
+      biddingGame({
+        viewer: Seat.SEAT_3,
+        seats: [human(1, "Sam"), ai(), human(3, "Kim"), ai("Sam")],
+        dealer: Seat.SEAT_2,
+      }),
+    );
+    await screen.findByRole("status");
+
+    expect(seat("Kim").textContent).toContain(t("table.you"));
+    expect(seat("Bruno").textContent).toContain(t("table.ai"));
+    expect(seat("Bruno").textContent).toContain(t("table.dealerShort"));
+    expect(seat("AI for Sam").textContent).toContain(t("table.ai"));
+    expect(seat("Sam").textContent).not.toContain(t("table.ai"));
+    expect(seat("Sam").textContent).not.toContain(t("table.you"));
+  });
+
+  it("shows each seat's bid for this round once it is made", async () => {
+    const room = setup();
+    await room.show(
+      biddingGame({ viewer: Seat.SEAT_1, bids: [[Seat.SEAT_2, 4]] }),
+    );
+    await screen.findByRole("status");
+
+    expect(seat("Bruno").textContent).toContain(t("table.bid", { n: 4 }));
+    expect(seat("Kim").textContent).not.toMatch(/\d/);
+  });
+
+  it("shows the bids and the trump in the trick area's pills, and in full with the dealer and round in the side card", async () => {
+    const room = setup();
+    await room.show(
+      biddingGame({
+        viewer: Seat.SEAT_1,
+        round: 3,
+        handSize: 11,
+        dealer: Seat.SEAT_3,
+        bids: [[Seat.SEAT_2, 4]],
+      }),
+    );
+    const status = await screen.findByRole("status");
+    const card = status.parentElement;
+    if (!card) throw new Error("no side card");
+
+    const bids = t("table.bids", { bids: 4, tricks: 11 });
+    expect(screen.getByRole("img", { name: bids }).textContent).toBe("4/11");
+    expect(
+      screen.getByRole("img", { name: t("table.trumpsUndecided") }),
+    ).toBeTruthy();
+    expect(card.textContent).toContain(t("table.round", { n: 3 }));
+    expect(card.textContent).toContain(t("table.dealerIs", { name: "Kim" }));
+    expect(card.textContent).toContain(t("table.trumpsUndecided"));
+    expect(card.textContent).toContain(bids);
+
+    await room.show(playingGame({ viewer: Seat.SEAT_1, trump: Trump.SPADES }));
+    expect(
+      screen.getByRole("img", {
+        name: t("table.trumps", { suit: "spades" }),
+      }).textContent,
+    ).toBe("\u2660");
+
+    await room.show(playingGame({ viewer: Seat.SEAT_1, trump: Trump.NONE }));
+    expect(
+      screen.getByRole("img", { name: t("table.noTrumps") }).textContent,
+    ).toBe(t("table.noTrumpsShort"));
+  });
+
+  it("shows the viewer's hand, and no hand to a spectator", async () => {
+    const room = setup();
+    await room.show(
+      biddingGame({ viewer: Seat.SEAT_1, hand: cards("2S 9H KC") }),
+    );
+    await screen.findByRole("status");
+    expect(handLabels()).toEqual(cards("2S 9H KC").map(label));
+
+    await room.show(biddingGame({}));
+    expect(screen.queryByRole("list", { name: t("table.hand") })).toBeNull();
+  });
+
+  it("dims the cards that may not be played, only on the viewer's turn to play", async () => {
+    const room = setup();
+    const hand = cards("2S 9H KH");
+    await room.show(biddingGame({ viewer: Seat.SEAT_1, hand }));
+    await screen.findByRole("status");
+    expect(document.querySelectorAll("[data-dimmed]")).toHaveLength(0);
+
+    await room.show(
+      playingGame({
+        viewer: Seat.SEAT_1,
+        hand,
+        toAct: Seat.SEAT_1,
+        playable: cards("9H KH"),
+      }),
+    );
+    const dimmed = [...document.querySelectorAll("[data-dimmed]")];
+    expect(dimmed.map((card) => card.getAttribute("aria-label"))).toEqual([
+      label(cards("2S")[0] as Card),
+    ]);
+  });
+
+  it("keeps a hand's two rows as it is played, until the next round", async () => {
+    setObservedSize({ width: 375, height: 640 });
+    const room = setup();
+    const hand = cards("2S 7S 9S QS 3H 10H KH 4C 8C JC 5D 9D KD");
+    await room.show(biddingGame({ viewer: Seat.SEAT_1, hand }));
+    await screen.findByRole("status");
+    const rows = cards("2S 7S 9S QS 5D 9D KD 3H 10H KH 4C 8C JC");
+    expect(handLabels()).toEqual(rows.map(label));
+
+    // Split afresh, the rest would pair spades with hearts: kept, the rows
+    // only lose the card played.
+    const rest = hand.filter(
+      (card) => label(card) !== label(cards("3H")[0] as Card),
+    );
+    await room.show(playingGame({ viewer: Seat.SEAT_1, hand: rest }));
+    expect(handLabels()).toEqual(
+      cards("2S 7S 9S QS 5D 9D KD 10H KH 4C 8C JC").map(label),
+    );
+
+    await room.show(playingGame({ viewer: Seat.SEAT_1, hand: rest, round: 2 }));
+    expect(handLabels()).toEqual(
+      cards("2S 7S 9S QS 10H KH 4C 8C JC 5D 9D KD").map(label),
+    );
+  });
+
+  it("draws the table once a game can be shown, after one that could not", async () => {
+    const room = setup();
+    const partial = biddingGame({ viewer: Seat.SEAT_1 });
+    if (partial.state.case === "bidding") partial.state.value.game = undefined;
+    await room.show(partial);
+    expect(screen.queryByRole("list", { name: t("table.seats") })).toBeNull();
+
+    await room.show(biddingGame({ viewer: Seat.SEAT_1 }));
+    await screen.findByRole("list", { name: t("table.seats") });
+  });
+
+  it("shows the scores beside the table", async () => {
+    const room = setup();
+    await room.show(
+      playingGame({ viewer: Seat.SEAT_1, totals: [12, 7, 0, 23] }),
+    );
+    const scores = await screen.findByRole("table", {
+      name: t("table.scores"),
+    });
+    expect(within(scores).getByText("23")).toBeTruthy();
+  });
+
+  it.each([
+    ["pregame", { case: "pregame", value: {} }],
+    ["finished", { case: "finished", value: {} }],
+    ["abandoned", { case: "abandoned", value: {} }],
+    ["unknown", { case: undefined }],
+  ] as const)(
+    "shows the %s message in place of the table",
+    async (text, state) => {
+      const room = setup();
+      await room.show(create(GameSnapshotSchema, { gameId: 7n, state }));
+      await screen.findByText(t(`game.${text}`));
+      expect(screen.queryByRole("list", { name: t("table.seats") })).toBeNull();
+    },
+  );
+
+  it("says when the game does not exist", async () => {
+    const room = setup();
+    await room.opened();
+    await act(async () => {
+      room.games.fail(serverError(ErrorCode.GAME_NOT_FOUND));
+      await Promise.resolve();
+    });
+    await screen.findByText(t("game.notFound"));
+  });
+
+  it("says when the game is deleted", async () => {
+    const room = setup();
+    await room.show(biddingGame({ viewer: Seat.SEAT_1 }));
+    await act(async () => {
+      room.games.send({ message: { case: "deleted", value: {} } });
+      await Promise.resolve();
+    });
+    await screen.findByText(t("game.deleted"));
+  });
+
+  it.each(["seven", "0", "9223372036854775808"])(
+    "opens no stream for %s, which is no game id",
+    async (id) => {
+      const room = setup(`/games/${id}`);
+      await screen.findByText(t("game.notFound"));
+      expect(room.games.requests).toHaveLength(0);
+    },
+  );
+});

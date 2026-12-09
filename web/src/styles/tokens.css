@@ -9,18 +9,51 @@
 :root {
   color-scheme: light dark;
 
-  --color-background: light-dark(#f4f1ea, #15181c);
-  --color-surface: light-dark(#ffffff, #22262c);
-  --color-text: light-dark(#1d2024, #e9e6df);
-  --color-text-muted: light-dark(#5b6068, #a3a7ad);
-  --color-border: light-dark(#d9d4c9, #3a3f47);
-  --color-accent: light-dark(#1f6f50, #5cc49a);
-  --color-accent-text: light-dark(#ffffff, #0d1f17);
-  --color-danger: light-dark(#a3262a, #f08a8c);
-  --color-focus: light-dark(#2357c6, #8db1ff);
+  /*
+   * The standard theme. Text and the focus ring are checked by a test
+   * against the colours they sit on.
+   */
+  --color-background: light-dark(#e9f2f0, #0a1210);
+  --color-surface: light-dark(#fafcfa, #112620);
+  --color-muted: light-dark(#f4f8f5, #0b1a16);
+  --color-text: light-dark(#12231e, #e5f4ed);
+  --color-text-muted: light-dark(#5b6e66, #849c95);
+  --color-border: light-dark(#becec6, #264439);
+  --color-accent: light-dark(#ef954a, #78e5ab);
+  --color-accent-text: light-dark(#12231e, #092418);
+  --color-danger: light-dark(#dc5252, #f87171);
+  --color-focus: light-dark(#da6200, #fbbc62);
+  --color-success: light-dark(#47b575, #78e5ab);
+  --color-shadow: light-dark(#000000, #000000);
+  --color-marker: color-mix(in srgb, var(--color-text) 12%, transparent);
+  --color-highlight: color-mix(in srgb, var(--color-accent) 15%, transparent);
+
+  /* The felt of the table, which shows in the dark scheme. */
+  --color-felt-highlight: light-dark(#2a705c, #1a4c40);
+  --color-felt-base: light-dark(#0e4335, #06251e);
+  --color-felt-shadow: light-dark(#051b14, #02100c);
+
+  /*
+   * Cards keep a white face in both schemes, shading from the face colour to
+   * its end colour. A test checks the ink and the suits against both.
+   */
+  --color-card-face: light-dark(#fffcf8, #fffcf8);
+  --color-card-face-end: light-dark(#eef2f7, #eef2f7);
+  --color-card-ink: light-dark(#1e293b, #1e293b);
+  --color-suit-red: light-dark(#e11d48, #e11d48);
+  --color-suit-black: light-dark(#0f172a, #0f172a);
+
+  /*
+   * The trump's symbol on a pill of the surface colour, in the scheme's
+   * colours rather than a card's: a black suit is light in the dark scheme.
+   * A test checks both against the surface.
+   */
+  --color-trump-red: light-dark(#e11d48, #e11d48);
+  --color-trump-black: light-dark(#0f172a, #e5f4ed);
 
   --font-body: system-ui, sans-serif;
   --font-mono: ui-monospace, monospace;
+  --font-size-tiny: 0.75rem;
   --font-size-small: 0.875rem;
   --font-size-body: 1rem;
   --font-size-title: 1.5rem;
@@ -35,8 +68,13 @@
 
   --radius-small: 0.25rem;
   --radius-medium: 0.5rem;
+  --radius-large: 1rem;
+  --radius-panel: 2rem;
+  --radius-frame: 2.5rem;
 
   --shadow-floating: 0 0.25rem 1rem rgb(0 0 0 / 0.25);
+  --shadow-elevated: 0 22px 55px -26px
+    color-mix(in srgb, var(--color-shadow) 46%, transparent);
   --toast-width: 24rem;
   --page-width: 40rem;
 }

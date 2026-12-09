@@ -24,6 +24,33 @@ export default defineConfig(
     rules: { "nommie/no-literal-text": "error" },
   },
   {
+    // Development-only tools reach the app only through main.tsx's dynamic
+    // import, which a production build drops. This rule sees static imports
+    // only; scripts/check-prod-build checks the build itself.
+    files: ["src/**"],
+    ignores: ["src/dev/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^\\.{1,2}/(.*/)?dev/",
+              message:
+                "Development-only tools must not be imported by the app.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Development tools are not translated: their words stay out of the
+    // messages, and so out of the production build.
+    files: ["src/dev/**"],
+    rules: { "nommie/no-literal-text": "off" },
+  },
+  {
     files: ["**/*.js"],
     extends: [tseslint.configs.disableTypeChecked],
   },

@@ -603,8 +603,8 @@ connection and errors. Read `docs/rewrite/v2-reference/v2-behaviour-ui.md`
 when work reaches its area.
 
 Eight steps, in order, each with its own branch and pull request
-(`scripts/worktree step`, `docs/worktrees.md`). The first three are done;
-the fourth, the table, read-only, is next. Its approach has not been
+(`scripts/worktree step`, `docs/worktrees.md`). The first four are done;
+the fifth, moves, is next. Its approach has not been
 proposed. Propose the approach of each one before building it.
 
 1. **The layout function** (D-33, D-36). Done: `web/src/table`, specified
@@ -693,10 +693,8 @@ proposed. Propose the approach of each one before building it.
      back-off, with the indicator (D-19); and a stream's failure raises no
      toast, the indicator unfolding the latest failure's message and trace
      id instead (D-36).
-   - **Nothing opens a game's stream yet.** How the game room holds its
-     `LiveGame` is the fourth step's to decide: one per game id, closed when
-     the room is left, and not doubled by React's development double mount
-     (v2 opened duplicate connections four ways).
+   - The game room holds its `LiveGame` through the registry of the fourth
+     step (`docs/live-state.md`).
    - `LiveGame` exposes only the server's state. Whether the stream is live
      is reported to the indicator and nowhere else; if the moves of the
      fifth step need it, to resend a pending move after a reconnect (D-34),
@@ -725,9 +723,112 @@ proposed. Propose the approach of each one before building it.
      - Connect's in-memory transport passes a message on over several turns
        of the event loop; the fake clock's `advance` yields a few times
        before and after each timer for that reason.
-4. **The table, read-only.** The game room's parent component and the
-   Table: seats, hand, trick area, scores and status text. The placeholder
-   names of AI seats (D-27); choose the four names here.
+4. **The table, read-only.** Done, and described in `docs/game-room.md`;
+   read it before the fifth pull request. The game room at
+   `/games/$gameId`, the table drawn from a snapshot, the side card with
+   the status and the scores, the registry that holds one stream per
+   game, and the development-only gallery at `/dev/table`.
+   - Decided with it, on 2026-12-08:
+     - **No status line above the table** (D-36 now says so): it cost
+       the cards height. Whose turn it is heads the side column's card,
+       with the round, the dealer, the trump and the bids in full, then
+       the scores. The trick area repeats the bids ("4/5") and the trump
+       (its symbol) in two pills at its top corners. The
+       layout puts them beside the cards when the area is wide enough and
+       in a strip above them otherwise, as a third choice beside the table
+       and the hand's rows. As in v2; its third pill was not remembered
+       and was left out.
+     - **The bidding and trump controls of the fifth step go in the trick
+       area on every layout,** not only the stacked one (D-36 now says
+       so): the side column, with the scores, goes below the table
+       wherever placing it beside would cost the cards more than 10% of their
+       size, so a control
+       there could need scrolling, as in v2.
+     - The AI seats are Ada, Bruno, Clara and Dario, in every locale
+       (D-27). Humans keep their names before AI players when two match,
+       so a person is never "Ada (2)" because of an AI (D-27 now says so).
+     - The gallery is for development only, and untranslated.
+       `scripts/check-prod-build`, run by `scripts/lint`, checks that the
+       production build has none of it, by the source modules of its
+       chunks rather than by any text; a lint rule refuses a static import
+       of `web/src/dev` from the app. A test that ran the build inside
+       Vitest was replaced: a build does not belong in the unit tier.
+     - **The trick follows the table** (D-36 now says so): the cross of
+       seats has the cross of the trick, and stacked seats have the row
+       with names. The row's cards are 0.6 to 0.75 card widths apart, so
+       they always overlap, and each name is centred under its card, as
+       wide as that distance. The markers (you, AI, dealer) are pills.
+       The cross table is preferred whenever its cards are at least 90%
+       as large as the stacked table's, since it is taller and otherwise
+       appeared only with room to spare; so cards may shrink by up to 10%
+       where it takes over as the space grows. The side column goes
+       beside the table only if the table keeps its arrangement and at
+       least 90% of its cards' size.
+       The row keeps its four fixed places, so a trick of fewer cards sits
+       left of centre: centring the cards played so far was rejected,
+       because it moves cards already on the table.
+     - A short, wide window (700 × 340, like a phone held sideways)
+       still scrolls: at the smallest cards the cross table is 319 px high
+       and the space for it about 280. Phones are expected to be held
+       upright, where the stacked table fits, so this was left.
+   - **v2's look is kept** (D-05 corrected on 2026-12-08): its standard
+     theme's colours, the felt of the room in the dark scheme, the framed
+     table, translucent seats and trick area, and floating cards with two
+     corners. Only its code is left behind. Its other two themes come with
+     the theme setting. Three values of the light scheme failed contrast and
+     were darkened on 2026-12-09 (D-05): a button's text, the focus ring
+     and muted text. `web/src/styles/colours.test.ts` now checks them
+     with the cards' colours. Not brought across: the hand's own panel, which
+     would need room the layout does not leave.
+   - Not built: the seats do not show how many cards each player holds.
+     It was planned, but every hand differs by one card at most, and the
+     seats have room for two short lines at the smallest cards.
+   - The dealer is a one-letter marker beside the name, translated (D,
+     G, R, M), with the full word as its title: "Dealer" did not fit
+     beside a name and its markers at the smallest seats.
+   - `METRICS` were not changed. Seen in the gallery, the seats needed
+     smaller text at the smallest cards, which their own container query
+     gives them. Left to judge in review: the largest card,
+     `cardWidthMax` (88 px), leaves a large window mostly empty.
+   - The trick shown is the current one only. The last trick, held at the
+     end of a round and in its own panel, is the sixth step's.
+   - The pending action, the keyboard and the controls are the fifth
+     step's. The cards are `role="img"`; the fifth makes the playable ones
+     controls.
+   - Translations of the new messages were written in the session, as
+     before, and not checked by a native speaker.
+   - **Learned the hard way:**
+     - The headless shell's `--screenshot` and `--dump-dom` take the page
+       as soon as it loads, before the dev server's modules have run, and
+       neither `--timeout` nor `--virtual-time-budget` waits reliably for a
+       measured layout. What worked: start the shell with
+       `--remote-debugging-port`, drive it from a short Node script over
+       the DevTools protocol (Node has `WebSocket` built in), poll with
+       `Runtime.evaluate` until the table's element exists, then
+       `Page.captureScreenshot`. Emulating `prefers-color-scheme: dark`
+       there (`Emulation.setEmulatedMedia`) shows the dark scheme.
+     - The headless shell falls back to a wider font than a browser's
+       interface font, so text cut short in its screenshots may fit in a
+       real window. Judge whether a name fits in a browser.
+     - A container's own styles cannot use its container units: `cqw` on
+       the card measured the window, and its corners came out huge.
+     - A `1fr` row of a grid with only a `min-height` grows to its content,
+       so a measured stage inside it grew with the table drawn in it and
+       the cards grew past the window. The play view is placed absolutely
+       in the room so that it adds nothing to the room's height. The
+       gallery's fixed frames cannot show this; check the room's height in
+       a real window.
+     - Text hidden for screen readers with `position: absolute` needs a
+       positioned ancestor inside a scroller, or it is placed against the
+       page and makes the page scroll.
+     - Vitest blanks CSS files unless `test.css.include` names them.
+     - Vite builds for production only when `NODE_ENV` is `production`;
+       `scripts/check-prod-build` sets it.
+     - ESLint's `no-restricted-imports` does not see a dynamic `import()`,
+       so the lint rule alone cannot keep the gallery out of the build.
+     - In strict mode, React takes and releases a game within one task, and
+       a game closed at once never reaches the fake server, so only the
+       registry's own test can tell a doubled stream.
 5. **Moves.** Bids, the trump choice and card play, with the pending action
    laid over the server's state (D-34), and play by keyboard (D-37).
 6. **Pauses and the displayed moment** (D-35): the pauses, the last trick,

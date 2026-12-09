@@ -1,0 +1,17 @@
+.gallery {
+  padding: var(--space-4);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+/* A frame stands for the game room's space on one screen. */
+.frame {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+  outline: 1px dashed var(--color-border);
+}

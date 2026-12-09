@@ -1,8 +1,9 @@
 # The web app
 
 How the front end is put together, and the one way each thing is done. The
-code is under `web/`. The table's layout has its own document,
-`docs/table-layout.md`; the streams and the reconnecting indicator are in
+code is under `web/`. The game room and its table are in
+`docs/game-room.md`, and the table's layout in `docs/table-layout.md`; the
+streams and the reconnecting indicator are in
 `docs/live-state.md`; the API is in `docs/api.md` and sign-in in
 `docs/sign-in.md`.
 
@@ -112,10 +113,14 @@ be used again.
 ## Pages
 
 - Routes are written in code in `web/src/app/router.tsx`, with TanStack
-  Router; each page is a component in `web/src/pages`. A route is added
-  there, as a child of the root route.
+  Router. A route is added there, as a child of the root route. A page is a
+  component in `web/src/pages`, or in the folder of its own area when it
+  has one, as the game room has in `web/src/game`.
 - `/` is the home page, which welcomes the person by display name.
+- `/games/$gameId` is the game room (`docs/game-room.md`).
 - An address no route has shows a page saying so, with a link home.
+- The root lays the header above the page and gives the page at least the
+  rest of the window's height, which the game room fills.
 
 ## Text and languages
 
@@ -143,6 +148,8 @@ be used again.
     `title`, `placeholder` and `aria-label`. A string with no letters is
     allowed. Text put together in code and then shown is not seen by the
     rule.
+- Development-only tools, in `web/src/dev`, are not translated: the rule
+  does not apply there, and their words stay out of the message files.
 - A new message is added to all five files in the same change.
 
 ## Styles
@@ -152,8 +159,17 @@ be used again.
   `web/src/styles/tokens.css`, and components use only those. A colour gives
   its light and its dark value with `light-dark()`; the browser's scheme
   chooses.
+- The light scheme is pale green-grey with an orange accent, and the dark
+  scheme deep green with a green accent. `web/src/styles/colours.test.ts`
+  checks, in both schemes, that muted text stands out from the background,
+  surface and muted colours by 4.5 to 1, the focus ring by 3 to 1, and
+  the text of a button from the accent by 4.5 to 1. The accent is light in
+  both schemes, so a button's text is dark in both.
 - The card's sizes are not tokens: the table's layout computes them for the
-  space it has.
+  space it has. The card keeps a white face in both schemes, and the same
+  test checks the contrast against both
+  ends of its shading: 4.5 to 1 for the ranks, which are text, and 3 to 1
+  for the suits' symbols, which are graphics.
 - Buttons take their look from `web/src/styles/controls.module.css`.
 
 ## Toasts
@@ -184,8 +200,13 @@ connection code (`docs/testing.md` has the general rules).
   the fake clock, are in `docs/live-state.md`.
 - `renderApp({ server, path, languages, signOut })`
   (`web/src/test/renderApp.tsx`) starts the whole app on the fake, at an
-  address, and returns the sign-out call as a mock, and the fake clock and
+  address, in React's strict mode as the page does, and returns the sign-out call as a mock, and the fake clock and
   wake-ups the app was given. `t` gives the en-GB text
   of a message, so that a test finds what is on screen without repeating its
   wording.
+- jsdom lays nothing out, so tests have a stand-in `ResizeObserver`
+  (`web/src/test/resizeObserver.ts`) that reports 1024 by 700 pixels for
+  every element, or the size `setObservedSize` gives before rendering.
+- Styles are left out of tests: a CSS file imports as nothing, except the
+  tokens imported as text (`tokens.css?raw`).
 - Pure functions are tested directly.

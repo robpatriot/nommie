@@ -42,6 +42,46 @@
     "copy": "Copier",
     "copied": "Copié"
   },
+  "game": {
+    "notFound": "Cette partie n’existe pas, ou a été supprimée.",
+    "deleted": "Cette partie a été supprimée.",
+    "pregame": "Cette partie n’a pas encore commencé.",
+    "finished": "Cette partie est terminée.",
+    "abandoned": "Cette partie a pris fin quand son dernier joueur est parti.",
+    "unknown": "Cette partie ne peut pas être affichée. Rechargez la page pour réessayer.",
+    "home": "Aller à l’accueil"
+  },
+  "table": {
+    "seats": "Joueurs",
+    "trick": "Cartes jouées",
+    "hand": "Votre main",
+    "scores": "Scores",
+    "leading": "en tête",
+    "aiName": "{seat, select, 1 {Ada} 2 {Bruno} 3 {Clara} other {Dario}}",
+    "aiFor": "IA pour {name}",
+    "repeated": "{name} ({count})",
+    "you": "vous",
+    "ai": "IA",
+    "dealer": "Donneur",
+    "dealerShort": "D",
+    "bid": "Contrat {n}",
+    "won": "Plis {n}",
+    "status": {
+      "waiting": "En attente de {name} pour {action, select, bidding {annoncer} trump {choisir l’atout} other {jouer}}",
+      "yourTurn": "À vous de {action, select, bidding {annoncer} trump {choisir l’atout} other {jouer}}"
+    },
+    "round": "Manche {n}",
+    "trumps": "Atout : {suit, select, clubs {trèfle} diamonds {carreau} hearts {cœur} other {pique}}",
+    "noTrumps": "Sans atout",
+    "noTrumpsShort": "SA",
+    "trumpsUndecided": "Atout : pas encore choisi",
+    "dealerIs": "Donneur : {name}",
+    "bids": "Contrats : {bids} sur {tricks}"
+  },
+  "cards": {
+    "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {V} queen {D} king {R} other {A}}",
+    "name": "{rank, select, two {Deux} three {Trois} four {Quatre} five {Cinq} six {Six} seven {Sept} eight {Huit} nine {Neuf} ten {Dix} jack {Valet} queen {Dame} king {Roi} other {As}} de {suit, select, clubs {trèfle} diamonds {carreau} hearts {cœur} other {pique}}"
+  },
   "errors": {
     "UNAUTHENTICATED": "Vous êtes déconnecté. Connectez-vous pour continuer.",
     "RATE_LIMITED": "Trop de requêtes. Réessayez dans {retry_after, plural, one {# seconde} other {# secondes}}.",
