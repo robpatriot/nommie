@@ -1,0 +1,146 @@
+/*
+ * The stage takes the whole room. Its size comes from here alone, never
+ * from the table drawn in it, because the table is laid out for that size.
+ *
+ * In the dark scheme the room is felt: a gradient lit from two corners,
+ * a glow in the middle and a faint speckle. In the light scheme each of
+ * these colours is transparent, and the plain background shows.
+ */
+.play {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  background-color: var(--color-background);
+  background-image:
+    radial-gradient(
+      circle at 20% 20%,
+      light-dark(
+        transparent,
+        color-mix(in srgb, var(--color-felt-highlight) 40%, transparent)
+      ),
+      transparent 45%
+    ),
+    radial-gradient(
+      circle at 80% 0%,
+      light-dark(
+        transparent,
+        color-mix(in srgb, var(--color-felt-highlight) 25%, transparent)
+      ),
+      transparent 50%
+    ),
+    linear-gradient(
+      135deg,
+      light-dark(
+        transparent,
+        color-mix(in srgb, var(--color-felt-base) 90%, transparent)
+      ),
+      light-dark(
+        transparent,
+        color-mix(in srgb, var(--color-felt-shadow) 85%, transparent)
+      )
+    );
+}
+
+.play::before,
+.play::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.play::before {
+  background: radial-gradient(
+    circle at center,
+    light-dark(
+      transparent,
+      color-mix(in srgb, var(--color-felt-highlight) 16%, transparent)
+    ),
+    transparent 65%
+  );
+}
+
+.play::after {
+  background-image:
+    radial-gradient(
+      light-dark(transparent, rgb(255 255 255 / 0.014)) 1px,
+      transparent 0
+    ),
+    radial-gradient(
+      light-dark(transparent, rgb(0 0 0 / 0.028)) 1px,
+      transparent 0
+    );
+  background-size:
+    120px 120px,
+    200px 200px;
+  background-position:
+    0 0,
+    60px 60px;
+  mix-blend-mode: soft-light;
+}
+
+/* Its scrollbar's place is always kept, so one appearing changes no size. */
+.stage {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: var(--space-2);
+}
+
+.beside {
+  display: flex;
+  align-items: flex-start;
+}
+
+.below {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The table's frame. Its padding, border width and radius come from the
+ * layout's side, as the table is laid out inside them. */
+.frame {
+  flex: none;
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--color-border) 60%, transparent);
+  background: linear-gradient(
+    to bottom,
+    light-dark(
+      var(--color-muted),
+      color-mix(in srgb, var(--color-felt-base) 95%, transparent)
+    ),
+    light-dark(
+      var(--color-surface),
+      color-mix(in srgb, var(--color-felt-base) 95%, transparent)
+    ),
+    light-dark(
+      var(--color-muted),
+      color-mix(in srgb, var(--color-felt-base) 95%, transparent)
+    )
+  );
+  box-shadow: var(--shadow-elevated);
+}
+
+/* Beside the table, the column's width includes the gap before it. */
+.side {
+  padding: 0 0 0 var(--space-4);
+}
+
+.below .side {
+  padding: var(--space-4) 0 0;
+}
+
+/* The side column's card floats over the felt, as the table's parts do. */
+.card {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--color-surface) 85%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-elevated);
+}

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  CROSS_PREFERENCE,
   METRICS,
   POSITIONS,
   layoutTable,
@@ -7,6 +8,7 @@ import {
   trickBoxSize,
   type CardPlace,
   type HandRowCounts,
+  type PillPlace,
   type Position,
   type Rect,
   type TableArrangement,
@@ -63,31 +65,47 @@ function within(inner: Rect, outer: Rect): boolean {
 interface Combo {
   table: TableArrangement;
   trick: TrickArrangement;
+  pills: PillPlace;
   rows: 0 | 1 | 2;
 }
 
-function trickAreaNeeds(trick: TrickArrangement): {
+/** A pill and the space either side of it, in card widths. */
+const PILL_SPAN = M.trickPillInset + M.trickPillWidth + M.trickPillClear;
+/** How far the box starts below the area's top with the pills in a strip. */
+const STRIP_TOP = 2 * M.trickPillInset + M.trickPillHeight;
+
+function trickAreaNeeds(combo: Pick<Combo, "trick" | "pills">): {
   width: number;
   height: number;
 } {
-  if (trick === "cross") {
+  const top = combo.pills === "corners" ? M.trickPadding : STRIP_TOP;
+  if (combo.trick === "cross") {
+    const fits = 1 + 2 * M.trickCrossX + 2 * M.trickJitter + 2 * M.trickPadding;
+    // Beside the pills only the top card reaches as high as they do.
+    const beside = 1 + 2 * M.trickJitter + 2 * PILL_SPAN;
     return {
-      width: 1 + 2 * M.trickCrossX + 2 * M.trickJitter + 2 * M.trickPadding,
+      width: combo.pills === "corners" ? Math.max(fits, beside) : fits,
       height:
+        top +
         M.cardHeight +
         2 * M.trickCrossY +
         2 * M.trickJitter +
-        2 * M.trickPadding,
+        M.trickPadding,
     };
   }
+  const row = 1 + 3 * M.trickRowStepMin;
   return {
-    width: 1 + 3 * M.trickRowStepMin + 2 * M.trickPadding,
+    width:
+      combo.pills === "corners"
+        ? Math.max(row + 2 * M.trickPadding, row + 2 * PILL_SPAN)
+        : row + 2 * M.trickPadding,
     height:
+      top +
       MAX_RAISE +
       M.cardHeight +
       M.trickLabelGap +
       M.trickLabelHeight +
-      2 * M.trickPadding,
+      M.trickPadding,
   };
 }
 
@@ -101,7 +119,7 @@ function needs(
   combo: Combo,
   hand: HandRowCounts | null,
 ): { width: number; height: number } {
-  const area = trickAreaNeeds(combo.trick);
+  const area = trickAreaNeeds(combo);
   let handWidth = 0;
   if (hand) {
     const n = longest(combo, hand);
@@ -124,9 +142,12 @@ function needs(
 function combos(hand: HandRowCounts | null): Combo[] {
   const rows: (0 | 1 | 2)[] = !hand ? [0] : hand.bottom > 0 ? [1, 2] : [1];
   const result: Combo[] = [];
-  for (const table of ["cross", "stacked"] as const) {
-    for (const trick of ["cross", "row"] as const) {
-      for (const r of rows) result.push({ table, trick, rows: r });
+  for (const [table, trick] of [
+    ["cross", "cross"],
+    ["stacked", "row"],
+  ] as const) {
+    for (const pills of ["corners", "strip"] as const) {
+      for (const r of rows) result.push({ table, trick, pills, rows: r });
     }
   }
   return result;
@@ -147,22 +168,36 @@ function expectedChoice(
     combo,
     need: needs(combo, hand),
   }));
-  let best: Choice | undefined;
-  for (const { combo, need } of all) {
-    const cardWidth = Math.min(
-      width / need.width,
-      height / need.height,
-      M.cardWidthMax,
+  const fitting = all
+    .map(({ combo, need }) => ({
+      combo,
+      cardWidth: Math.min(
+        width / need.width,
+        height / need.height,
+        M.cardWidthMax,
+      ),
+    }))
+    .filter(({ cardWidth }) => cardWidth >= M.cardWidthMin);
+  if (fitting.length > 0) {
+    const largest = Math.max(...fitting.map((each) => each.cardWidth));
+    const cross = fitting.filter(
+      ({ combo, cardWidth }) =>
+        combo.table === "cross" &&
+        cardWidth >= CROSS_PREFERENCE * largest - SAME,
     );
-    if (cardWidth < M.cardWidthMin) continue;
-    if (!best || cardWidth > best.cardWidth + SAME) {
-      best = { combo, cardWidth, fits: true };
+    let best: Choice | undefined;
+    for (const { combo, cardWidth } of cross.length > 0 ? cross : fitting) {
+      if (!best || cardWidth > best.cardWidth + SAME) {
+        best = { combo, cardWidth, fits: true };
+      }
     }
+    if (best) return best;
   }
-  if (best) return best;
 
   const narrow = all.filter(({ need }) => need.width * M.cardWidthMin <= width);
-  const pool = narrow.length > 0 ? narrow : all;
+  const narrowCross = narrow.filter(({ combo }) => combo.table === "cross");
+  const pool =
+    narrowCross.length > 0 ? narrowCross : narrow.length > 0 ? narrow : all;
   const by = narrow.length > 0 ? "height" : "width";
   let least: (typeof all)[number] | undefined;
   for (const each of pool) {
@@ -253,6 +288,20 @@ function forEveryCase(
   expect(bad.slice(0, 5)).toEqual([]);
 }
 
+/**
+ * Whether a layout given more room than another keeps cards at least as
+ * large, or smaller only where the cross table has taken over from the
+ * stacked one, and by no more than that preference allows.
+ */
+function noSmaller(before: TableLayout, after: TableLayout): boolean {
+  if (after.cardWidth >= before.cardWidth - TOL) return true;
+  return (
+    before.table === "stacked" &&
+    after.table === "cross" &&
+    after.cardWidth >= CROSS_PREFERENCE * before.cardWidth - TOL
+  );
+}
+
 function seatList(layout: TableLayout): Rect[] {
   return POSITIONS.map((p) => layout.seats[p]);
 }
@@ -285,7 +334,7 @@ describe("layoutTable: the choice", () => {
     }
   });
 
-  test("uses the combination with the largest card, preferring cross table, cross trick and one row between equals", () => {
+  test("uses the combination with the largest card, or the cross table if its card is at least CROSS_PREFERENCE of that; between equals the cross table, then the pills in the corners, then one row", () => {
     forEveryCase(({ width, height, hand, layout }, fail) => {
       const want = expectedChoice(width, height, hand);
       if (!want.fits) return;
@@ -297,6 +346,7 @@ describe("layoutTable: the choice", () => {
       }
       if (layout.table !== want.combo.table) fail(`table ${layout.table}`);
       if (layout.trick !== want.combo.trick) fail(`trick ${layout.trick}`);
+      if (layout.pills.place !== want.combo.pills) fail(layout.pills.place);
       if ((layout.hand?.rows ?? 0) !== want.combo.rows) fail("hand rows");
     });
   });
@@ -324,27 +374,55 @@ describe("layoutTable: the choice", () => {
     expect(big.hand?.rows).toBe(1);
   });
 
-  test("a wide, short space gets the row of the trick", () => {
-    // Exactly tall enough for the row at the largest card, which the cross
-    // of the trick, being taller, cannot reach.
-    const rowCross: Combo = { table: "cross", trick: "row", rows: 0 };
-    const height = needs(rowCross, null).height * M.cardWidthMax;
+  test("the trick follows the table: the cross with the cross, the row with the stacked", () => {
+    forEveryCase(({ layout }, fail) => {
+      const want = layout.table === "cross" ? "cross" : "row";
+      if (layout.trick !== want) fail(`${layout.table} with ${layout.trick}`);
+    });
+  });
+
+  test("a wide, short space gets the cross table, though the stacked would allow larger cards", () => {
+    // Exactly tall enough for the stacked table at the largest card, which
+    // the cross, being taller, cannot reach, but comes within
+    // CROSS_PREFERENCE of.
+    const stacked: Combo = {
+      table: "stacked",
+      trick: "row",
+      pills: "corners",
+      rows: 0,
+    };
+    const cross: Combo = { ...stacked, table: "cross", trick: "cross" };
+    const height = needs(stacked, null).height * M.cardWidthMax;
+    const crossCard = height / needs(cross, null).height;
+    expect(crossCard).toBeLessThan(M.cardWidthMax);
+    expect(crossCard).toBeGreaterThanOrEqual(CROSS_PREFERENCE * M.cardWidthMax);
+
     const layout = layoutTable({ width: 1600, height, hand: null });
     expect(layout.fits).toBe(true);
-    expect(layout.trick).toBe("row");
-    expect(layout.cardWidth).toBeCloseTo(M.cardWidthMax, 6);
+    expect(layout.table).toBe("cross");
+    expect(layout.cardWidth).toBeCloseTo(crossCard, 6);
   });
 
   test("the stacked table is used when only it is narrow enough for the largest card", () => {
-    const wide: Combo = { table: "cross", trick: "cross", rows: 0 };
-    const narrow: Combo = { table: "stacked", trick: "cross", rows: 0 };
+    const wide: Combo = {
+      table: "cross",
+      trick: "cross",
+      pills: "strip",
+      rows: 0,
+    };
+    const narrow: Combo = {
+      table: "stacked",
+      trick: "row",
+      pills: "corners",
+      rows: 0,
+    };
     const between =
       ((needs(wide, null).width + needs(narrow, null).width) / 2) *
       M.cardWidthMax;
     const layout = layoutTable({ width: between, height: 1600, hand: null });
     expect(layout.fits).toBe(true);
     expect(layout.table).toBe("stacked");
-    expect(layout.trick).toBe("cross");
+    expect(layout.trick).toBe("row");
     expect(layout.cardWidth).toBeCloseTo(M.cardWidthMax, 6);
   });
 
@@ -356,6 +434,7 @@ describe("layoutTable: the choice", () => {
       if (!near(layout.cardWidth, M.cardWidthMin)) fail("cardWidth");
       if (layout.table !== want.combo.table) fail(`table ${layout.table}`);
       if (layout.trick !== want.combo.trick) fail(`trick ${layout.trick}`);
+      if (layout.pills.place !== want.combo.pills) fail(layout.pills.place);
       if ((layout.hand?.rows ?? 0) !== want.combo.rows) fail("hand rows");
     });
   });
@@ -371,14 +450,14 @@ describe("layoutTable: the choice", () => {
     }
   });
 
-  test("more space never makes the cards smaller", () => {
+  test("more space never makes the cards smaller, except by less than 1 - CROSS_PREFERENCE where the cross table takes over", () => {
     const bad: string[] = [];
     for (const hand of hands()) {
       for (const h of HEIGHTS) {
         for (let i = 1; i < WIDTHS.length; i++) {
           const narrower = lookup(at(WIDTHS, i - 1), h, hand);
           const wider = lookup(at(WIDTHS, i), h, hand);
-          if (wider.cardWidth < narrower.cardWidth - TOL) {
+          if (!noSmaller(narrower, wider)) {
             bad.push(
               `width ${String(at(WIDTHS, i))}x${String(h)} ${JSON.stringify(hand)}`,
             );
@@ -389,7 +468,7 @@ describe("layoutTable: the choice", () => {
         for (let i = 1; i < HEIGHTS.length; i++) {
           const shorter = lookup(w, at(HEIGHTS, i - 1), hand);
           const taller = lookup(w, at(HEIGHTS, i), hand);
-          if (taller.cardWidth < shorter.cardWidth - TOL) {
+          if (!noSmaller(shorter, taller)) {
             bad.push(
               `height ${String(w)}x${String(at(HEIGHTS, i))} ${JSON.stringify(hand)}`,
             );
@@ -400,7 +479,7 @@ describe("layoutTable: the choice", () => {
     expect(bad.slice(0, 5)).toEqual([]);
   });
 
-  test("fewer cards never make the cards smaller", () => {
+  test("fewer cards never make the cards smaller, except by less than 1 - CROSS_PREFERENCE where the cross table takes over", () => {
     const bad: string[] = [];
     const fewer = (hand: HandRowCounts): HandRowCounts[] => {
       const result: HandRowCounts[] = [];
@@ -416,14 +495,14 @@ describe("layoutTable: the choice", () => {
         for (const h of HEIGHTS) {
           const more = lookupOrLayout(w, h, hand);
           for (const less of fewer(hand)) {
-            if (lookupOrLayout(w, h, less).cardWidth < more.cardWidth - TOL) {
+            if (!noSmaller(more, lookupOrLayout(w, h, less))) {
               bad.push(
                 `${String(w)}x${String(h)} ${JSON.stringify(hand)} -> ${JSON.stringify(less)}`,
               );
             }
           }
           const watcher = lookup(w, h, null);
-          if (watcher.cardWidth < more.cardWidth - TOL) {
+          if (!noSmaller(more, watcher)) {
             bad.push(
               `${String(w)}x${String(h)} watching vs ${JSON.stringify(hand)}`,
             );
@@ -482,6 +561,7 @@ describe("layoutTable: nothing outside the size", () => {
         {
           table: layout.table,
           trick: layout.trick,
+          pills: layout.pills.place,
           rows: layout.hand?.rows ?? 0,
         },
         hand,
@@ -557,7 +637,10 @@ describe("layoutTable: the seats", () => {
       if (!near(top.y, 0)) fail("top seat not at the top");
       if (!near(area.y - bottomOf(top), M.gap * c)) fail("gap above");
       if (!near(bottom.y - bottomOf(area), M.gap * c)) fail("gap below");
-      const need = trickAreaNeeds(layout.trick);
+      const need = trickAreaNeeds({
+        trick: layout.trick,
+        pills: layout.pills.place,
+      });
       if (!near(area.height, need.height * c)) fail("area height");
     });
   });
@@ -619,19 +702,105 @@ describe("layoutTable: the trick area and box", () => {
     });
   });
 
-  test("the box is the one trickBoxSize gives for the area's width less the padding on both sides, trickPadding below the area's top", () => {
+  test("the box is the one trickBoxSize gives for the area's width less the padding on both sides, or less the pills in the corners; trickPadding below the area's top, or below the strip", () => {
     forEveryCase(({ layout }, fail) => {
       const c = layout.cardWidth;
-      const pad = M.trickPadding * c;
+      const corners = layout.pills.place === "corners";
+      const side = (corners ? PILL_SPAN : M.trickPadding) * c;
       const box = trickBoxSize(
         layout.trick,
         c,
-        layout.trickArea.width - 2 * pad,
+        layout.trickArea.width - 2 * side,
       );
       if (!near(layout.trickBox.width, box.width)) fail("width");
       if (!near(layout.trickBox.height, box.height)) fail("height");
-      if (!near(layout.trickBox.y - layout.trickArea.y, pad)) fail("y");
+      const top = (corners ? M.trickPadding : STRIP_TOP) * c;
+      if (!near(layout.trickBox.y - layout.trickArea.y, top)) fail("y");
     });
+  });
+});
+
+describe("layoutTable: the pills", () => {
+  test("bids at the top left and trump at the top right of the trick area, trickPillInset from its edges, trickPillWidth by trickPillHeight", () => {
+    forEveryCase(({ layout }, fail) => {
+      const c = layout.cardWidth;
+      const area = layout.trickArea;
+      const inset = M.trickPillInset * c;
+      const { bids, trump } = layout.pills;
+      for (const pill of [bids, trump]) {
+        if (!near(pill.width, M.trickPillWidth * c)) fail("width");
+        if (!near(pill.height, M.trickPillHeight * c)) fail("height");
+        if (!near(pill.y - area.y, inset)) fail("top");
+      }
+      if (!near(bids.x - area.x, inset)) fail("bids left");
+      if (!near(right(area) - right(trump), inset)) fail("trump right");
+      if (right(bids) > trump.x - TOL) fail("pills overlap");
+    });
+  });
+
+  test("no pill lies over any card or label of the trick, wherever its cards may go", () => {
+    // Every position played, each card moved its furthest either way: the
+    // rectangle a card may take is the one covering both.
+    const most = Object.fromEntries(
+      POSITIONS.map((p) => [p, M.trickJitter]),
+    ) as Record<Position, number>;
+    const least = Object.fromEntries(
+      POSITIONS.map((p) => [p, -M.trickJitter]),
+    ) as Record<Position, number>;
+    forEveryCase(({ layout }, fail) => {
+      const c = layout.cardWidth;
+      const box = layout.trickBox;
+      const card = { width: c, height: layout.cardHeight };
+      const [one, other] = [most, least].map((jitter) =>
+        placeTrick(layout.trick, c, box, POSITIONS, jitter),
+      );
+      if (!one || !other) return;
+      const taken: Rect[] = [];
+      one.forEach((a, i) => {
+        const b = at(other, i);
+        const x = Math.min(a.x, b.x);
+        const y = Math.min(a.y, b.y);
+        taken.push({
+          x: box.x + x,
+          y: box.y + y,
+          width: Math.max(a.x, b.x) - x + card.width,
+          height: Math.max(a.y, b.y) - y + card.height,
+        });
+        if (a.label) {
+          taken.push({
+            ...a.label,
+            x: box.x + a.label.x,
+            y: box.y + a.label.y,
+          });
+        }
+      });
+      for (const pill of [layout.pills.bids, layout.pills.trump]) {
+        if (taken.some((each) => overlap(each, pill))) {
+          fail(`${layout.trick} ${layout.pills.place}`);
+        }
+      }
+    });
+  });
+
+  test("the cross table, given room, keeps its pills in the corners", () => {
+    const big = layoutTable({ width: 1600, height: 1600, hand: null });
+    expect(big.table).toBe("cross");
+    expect(big.pills.place).toBe("corners");
+  });
+
+  test("a stacked table too narrow for the row and the pills beside it puts them in a strip", () => {
+    // Narrower than the row and two pills at the smallest card, but wide
+    // enough for the row and the seats alone.
+    const narrow: Combo = {
+      table: "stacked",
+      trick: "row",
+      pills: "strip",
+      rows: 0,
+    };
+    const width = needs(narrow, null).width * M.cardWidthMin;
+    const layout = layoutTable({ width, height: 1600, hand: null });
+    expect(layout.table).toBe("stacked");
+    expect(layout.pills.place).toBe("strip");
   });
 });
 
@@ -922,6 +1091,15 @@ describe("trickBoxSize", () => {
     }
   });
 
+  test("the row's cards always overlap, however wide the box", () => {
+    for (const c of widths) {
+      for (const room of [0, c * 4, Infinity]) {
+        const box = trickBoxSize("row", c, room);
+        expect((box.width - c) / 3).toBeLessThan(c);
+      }
+    }
+  });
+
   test("the row is shorter than the cross, and wider", () => {
     for (const c of widths) {
       const cross = trickBoxSize("cross", c);
@@ -1116,7 +1294,7 @@ describe("placeTrick", () => {
       }
     });
 
-    test("each has a label starting at its card's left edge, on one line trickLabelGap below the cards that are not raised, the height of trickLabelHeight, inside the box", () => {
+    test("each has a label centred under its card, on one line trickLabelGap below the cards that are not raised, the height of trickLabelHeight, inside the box", () => {
       // The cards that are not raised are the lowest, at max(trickRowRaise).
       const line = (MAX_RAISE + M.cardHeight + M.trickLabelGap) * 1;
       for (const c of sizes) {
@@ -1130,8 +1308,7 @@ describe("placeTrick", () => {
               if (!label) continue;
               expect(label.y).toBeCloseTo(line * c, 6);
               expect(label.height).toBeCloseTo(M.trickLabelHeight * c, 6);
-              expect(label.x).toBeCloseTo(place.x, 6);
-              expect(right(label)).toBeLessThanOrEqual(place.x + c + TOL);
+              expect(label.x + label.width / 2).toBeCloseTo(place.x + c / 2, 6);
               expect(within(label, { x: 0, y: 0, ...box })).toBe(true);
             }
           }
@@ -1139,28 +1316,20 @@ describe("placeTrick", () => {
       }
     });
 
-    test("a label is as wide as the part of its card left in view, and as wide as the card for the last one played, so labels never overlap", () => {
+    test("a label is as wide as the distance between cards, so labels never overlap", () => {
       const bad: string[] = [];
       for (const c of sizes) {
         for (const room of rowBoxes(c)) {
           const box = trickBoxSize("row", c, room);
+          const step = (box.width - c) / 3;
           for (const played of sequences()) {
             const places = placeTrick("row", c, box, played, zero);
-            places.forEach((place, i) => {
+            places.forEach((place) => {
               const label = place.label;
               if (!label) {
                 bad.push("no label");
-                return;
-              }
-              if (i === places.length - 1) {
-                if (!near(label.width, c))
-                  bad.push(`last ${String(c)} ${String(room)}`);
-              } else {
-                const next = at(places, i + 1);
-                const inView = Math.min(next.x - place.x, c);
-                if (!near(label.width, inView)) {
-                  bad.push(`${String(i)} ${String(c)} ${String(room)}`);
-                }
+              } else if (!near(label.width, step)) {
+                bad.push(`${String(c)} ${String(room)}`);
               }
             });
             for (let i = 0; i < places.length; i++) {

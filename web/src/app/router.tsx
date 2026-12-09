@@ -4,6 +4,7 @@ import {
   createRouter,
   type RouterHistory,
 } from "@tanstack/react-router";
+import { GameRoom } from "../game/GameRoom";
 import { HomePage } from "../pages/HomePage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { Root } from "./Root";
@@ -19,7 +20,16 @@ const homeRoute = createRoute({
   component: HomePage,
 });
 
-const routeTree = rootRoute.addChildren([homeRoute]);
+const gameRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/games/$gameId",
+  component: function GamePage() {
+    const { gameId } = gameRoute.useParams();
+    return <GameRoom gameId={gameId} />;
+  },
+});
+
+const routeTree = rootRoute.addChildren([homeRoute, gameRoute]);
 
 /** The app's pages. Without a history, it follows the browser's address. */
 export function createAppRouter(history?: RouterHistory) {

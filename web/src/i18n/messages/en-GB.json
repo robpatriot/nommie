@@ -42,6 +42,46 @@
     "copy": "Copy",
     "copied": "Copied"
   },
+  "game": {
+    "notFound": "This game doesn’t exist, or has been deleted.",
+    "deleted": "This game has been deleted.",
+    "pregame": "This game hasn’t started yet.",
+    "finished": "This game has finished.",
+    "abandoned": "This game ended when its last player left.",
+    "unknown": "This game can’t be shown. Reload the page to try again.",
+    "home": "Go to the home page"
+  },
+  "table": {
+    "seats": "Players",
+    "trick": "Cards played",
+    "hand": "Your hand",
+    "scores": "Scores",
+    "leading": "leading",
+    "aiName": "{seat, select, 1 {Ada} 2 {Bruno} 3 {Clara} other {Dario}}",
+    "aiFor": "AI for {name}",
+    "repeated": "{name} ({count})",
+    "you": "you",
+    "ai": "AI",
+    "dealer": "Dealer",
+    "dealerShort": "D",
+    "bid": "Bid {n}",
+    "won": "Won {n}",
+    "status": {
+      "waiting": "Waiting for {name} to {action, select, bidding {bid} trump {choose trumps} other {play}}",
+      "yourTurn": "Your turn to {action, select, bidding {bid} trump {choose trumps} other {play}}"
+    },
+    "round": "Round {n}",
+    "trumps": "Trumps: {suit, select, clubs {clubs} diamonds {diamonds} hearts {hearts} other {spades}}",
+    "noTrumps": "No trumps",
+    "noTrumpsShort": "NT",
+    "trumpsUndecided": "Trumps: not chosen yet",
+    "dealerIs": "Dealer: {name}",
+    "bids": "Bids: {bids} of {tricks}"
+  },
+  "cards": {
+    "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {J} queen {Q} king {K} other {A}}",
+    "name": "{rank, select, two {Two} three {Three} four {Four} five {Five} six {Six} seven {Seven} eight {Eight} nine {Nine} ten {Ten} jack {Jack} queen {Queen} king {King} other {Ace}} of {suit, select, clubs {clubs} diamonds {diamonds} hearts {hearts} other {spades}}"
+  },
   "errors": {
     "UNAUTHENTICATED": "You’re signed out. Sign in to carry on.",
     "RATE_LIMITED": "Too many requests. Try again in {retry_after, plural, one {# second} other {# seconds}}.",

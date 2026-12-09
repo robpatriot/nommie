@@ -23,10 +23,10 @@ export function Root() {
       return <SignInView />;
     case "signedIn":
       return (
-        <>
+        <div className={styles.app}>
           <Header />
           <Outlet />
-        </>
+        </div>
       );
   }
 }

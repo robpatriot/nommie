@@ -27,6 +27,9 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: "jsdom",
       setupFiles: ["src/test/setup.ts"],
+      // Styles are left out of tests, except the tokens a test reads as
+      // text to check their contrast.
+      css: { include: [/tokens\.css\?raw$/] },
     },
   };
 });

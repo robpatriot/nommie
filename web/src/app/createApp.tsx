@@ -7,6 +7,7 @@ import { pickLocale, type Locale } from "../i18n/locale";
 import { MESSAGES } from "../i18n/messages";
 import { browserClock, type Clock } from "../live/clock";
 import { createConnectivity } from "../live/connectivity";
+import { createGames } from "../live/games";
 import type { LiveDeps } from "../live/liveStream";
 import { watchUser, type LiveUser } from "../live/liveUser";
 import { browserWake, type Wake } from "../live/wake";
@@ -56,6 +57,7 @@ export function createApp(options: AppOptions): ReactElement {
     session,
     toasts: createToasts(),
     connectivity: live.connectivity,
+    games: createGames(api, live),
     signOut: options.signOut,
   };
 

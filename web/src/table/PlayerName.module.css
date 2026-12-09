@@ -1,0 +1,35 @@
+.player {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* A long name is cut short rather than pushing its markers out of view. */
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.marker {
+  flex: none;
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-shadow) 20%, transparent);
+  color: var(--color-text);
+  font-size: var(--font-size-tiny);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.you {
+  background: color-mix(in srgb, var(--color-success) 25%, transparent);
+}
+
+.dealer {
+  background: color-mix(in srgb, var(--color-accent) 30%, transparent);
+}

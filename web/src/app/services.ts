@@ -2,6 +2,7 @@ import { createContext, use, useSyncExternalStore } from "react";
 import type { Api } from "../api/client";
 import type { User } from "../gen/nommie/v1/user_pb";
 import type { Connectivity, ConnectivityState } from "../live/connectivity";
+import type { Games } from "../live/games";
 import type { Session, SessionState } from "../session/session";
 import type { Toast, Toasts } from "../toast/toasts";
 
@@ -11,6 +12,7 @@ export interface Services {
   readonly session: Session;
   readonly toasts: Toasts;
   readonly connectivity: Connectivity;
+  readonly games: Games;
   readonly signOut: () => Promise<void>;
 }
 

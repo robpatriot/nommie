@@ -42,6 +42,46 @@
     "copy": "Copia",
     "copied": "Copiato"
   },
+  "game": {
+    "notFound": "Questa partita non esiste o è stata eliminata.",
+    "deleted": "Questa partita è stata eliminata.",
+    "pregame": "Questa partita non è ancora iniziata.",
+    "finished": "Questa partita è finita.",
+    "abandoned": "Questa partita è finita quando se n’è andato l’ultimo giocatore.",
+    "unknown": "Questa partita non può essere mostrata. Ricarica la pagina per riprovare.",
+    "home": "Vai alla pagina iniziale"
+  },
+  "table": {
+    "seats": "Giocatori",
+    "trick": "Carte giocate",
+    "hand": "La tua mano",
+    "scores": "Punteggi",
+    "leading": "in testa",
+    "aiName": "{seat, select, 1 {Ada} 2 {Bruno} 3 {Clara} other {Dario}}",
+    "aiFor": "IA per {name}",
+    "repeated": "{name} ({count})",
+    "you": "tu",
+    "ai": "IA",
+    "dealer": "Mazziere",
+    "dealerShort": "M",
+    "bid": "Puntata {n}",
+    "won": "Prese {n}",
+    "status": {
+      "waiting": "In attesa che {name} {action, select, bidding {punti} trump {scelga la briscola} other {giochi}}",
+      "yourTurn": "Tocca a te {action, select, bidding {puntare} trump {scegliere la briscola} other {giocare}}"
+    },
+    "round": "Mano {n}",
+    "trumps": "Briscola: {suit, select, clubs {fiori} diamonds {quadri} hearts {cuori} other {picche}}",
+    "noTrumps": "Senza briscola",
+    "noTrumpsShort": "SB",
+    "trumpsUndecided": "Briscola: non ancora scelta",
+    "dealerIs": "Mazziere: {name}",
+    "bids": "Puntate: {bids} su {tricks}"
+  },
+  "cards": {
+    "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {J} queen {Q} king {K} other {A}}",
+    "name": "{rank, select, two {Due} three {Tre} four {Quattro} five {Cinque} six {Sei} seven {Sette} eight {Otto} nine {Nove} ten {Dieci} jack {Fante} queen {Donna} king {Re} other {Asso}} di {suit, select, clubs {fiori} diamonds {quadri} hearts {cuori} other {picche}}"
+  },
   "errors": {
     "UNAUTHENTICATED": "Sei disconnesso. Accedi per continuare.",
     "RATE_LIMITED": "Troppe richieste. Riprova tra {retry_after, plural, one {# secondo} other {# secondi}}.",

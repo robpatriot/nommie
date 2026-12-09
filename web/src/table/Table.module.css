@@ -1,0 +1,75 @@
+/* Every part is placed absolutely, where the layout puts it. */
+.table {
+  position: relative;
+  flex: none;
+}
+
+.list {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The hand's and the trick's lists are given their own place by style. */
+.list[style] {
+  inset: auto;
+}
+
+.trickArea {
+  position: absolute;
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--color-shadow) 25%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-elevated);
+}
+
+.label {
+  position: absolute;
+  overflow: hidden;
+  font-size: var(--font-size-tiny);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * A pill's size comes from the layout, and its text from the pill's height,
+ * so that the widest it holds, a count such as 13/13, fits at any size.
+ */
+.pill {
+  position: absolute;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-surface) 85%, transparent);
+  color: var(--color-text);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* Inside the pill, since a container's own styles cannot use its units. */
+.pill > span {
+  font-size: 50cqh;
+}
+
+.trump[data-suit] > span {
+  font-size: 75cqh;
+}
+
+.trump[data-suit="hearts"],
+.trump[data-suit="diamonds"] {
+  color: var(--color-trump-red);
+}
+
+.trump[data-suit="clubs"],
+.trump[data-suit="spades"] {
+  color: var(--color-trump-black);
+}

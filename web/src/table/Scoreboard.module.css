@@ -1,0 +1,46 @@
+/* Positioned, so that the hidden text below stays inside the scroller. */
+.scores {
+  position: relative;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-small);
+}
+
+.caption {
+  padding-bottom: var(--space-2);
+  font-weight: 600;
+  text-align: start;
+}
+
+.scores th,
+.scores td {
+  padding: var(--space-1) var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.player {
+  max-width: 0;
+  width: 100%;
+  font-weight: normal;
+  text-align: start;
+}
+
+.total {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: end;
+}
+
+.leading {
+  background: var(--color-highlight);
+}
+
+/* Read by a screen reader, not shown: the row's colour says it on screen. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
