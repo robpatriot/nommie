@@ -7,21 +7,23 @@ stages below are finished.
 
 A new session reads this document, then:
 
-1. `docs/rewrite/decisions.md`: the authority on what to build. Read the
+1. `docs/architecture.md`: how the parts fit together and where a change
+   belongs.
+2. `docs/rewrite/decisions.md`: the authority on what to build. Read the
    build order (D-51) and the decisions for the step in hand. For step 6
    those are D-07 to D-11 (the API's transport, scaling and sign-in), D-18
    to D-21 (the API, liveness, errors, rate limits and shutdown), D-24 to
    D-29 (deleting a game, watching, the lists and names), D-32 (AI turns)
    and D-41 (required tests). Its open items are O-35 and O-38.
-2. `docs/rewrite/open-items.md`: the eight items not yet decided, each
+3. `docs/rewrite/open-items.md`: the eight items not yet decided, each
    waiting for a later step. O-30 and O-32 are questions with options to
    weigh; O-31 is what remains of one now mostly decided; O-33, O-35, O-37,
    O-38 and O-40 are smaller points to settle or confirm while building. On reaching
    a step, look there for its items.
-3. `docs/rewrite/v2-reference/`: how the Rust version behaves. Background,
+4. `docs/rewrite/v2-reference/`: how the Rust version behaves. Background,
    not instruction. Read a file when work reaches its area; step 8
    needs `v2-behaviour-ai.md`.
-4. `docs/game-rules.md` and `docs/testing.md`; `docs/api.md`,
+5. `docs/game-rules.md` and `docs/testing.md`; `docs/api.md`,
    `docs/live-updates.md` and `docs/ai-turns.md` before working on the API.
 
 ## Where things stand
