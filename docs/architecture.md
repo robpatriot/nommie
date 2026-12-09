@@ -1,0 +1,212 @@
+# Architecture
+
+How the parts of Nommie fit together, and where a change belongs. Each area
+has its own document, listed at the end; this one is the map between them.
+
+## The shape of it
+
+```
+browser: React app (web/)
+   │  Connect: unary calls for actions, server streams for updates
+   ▼
+dev server or Caddy ── serves the static page, passes /api on
+   ▼
+Go server (cmd/server) × N ── LISTEN/NOTIFY ──┐
+   │                                          │
+   ▼                                          │
+Postgres ◄────────────────────────────────────┘
+```
+
+- The page is a static single-page app. In development the Vite dev server
+  serves it and passes `/api` to the Go server, so the page and the API share
+  one origin. Caddy is the front door in production; its configuration is
+  not in the repository yet.
+- The API is defined once, in `proto/nommie/v1/`. Go and TypeScript are
+  generated from it into `internal/gen` and `web/src/gen`.
+- Any number of server processes can run against one database. They tell
+  each other "this game changed" through Postgres and share nothing else.
+
+## Ideas the code is built on
+
+- **The engine is the game.** `internal/engine` holds every rule of play and
+  of the table, from the pregame to the final scores. It is pure: no I/O, no
+  clock, no randomness (each game carries a seed, and dealing is derived from
+  it). Two functions change a game: `Apply` for a move by a seat, and
+  `ApplyTable` for a change to who sits where, by a player. Each returns the
+  new state and a list of events, or a rule error. Every other package asks
+  the engine; none works out a rule for itself.
+- **One type per phase.** `engine.State` is a sealed interface with one
+  struct per phase (`Pregame`, `Bidding`, `TrumpSelection`, `Playing`,
+  `Finished`, `Abandoned`), so a state cannot hold what its phase lacks. A
+  lint rule makes every switch over a sealed set handle every case.
+- **Views hide what a viewer may not see.** `engine.ViewFor` is the only way
+  a game leaves the engine, for the page and for AI players alike. A view
+  holds the viewer's own hand only, and their legal actions when it is their
+  turn, so the page holds no rule logic.
+- **One transaction per change, opened in one place.**
+  `internal/gameservice` is the only code that opens a transaction for a
+  game: lock the game's row, check the version, load, apply the engine, save,
+  commit. `internal/storage` takes a transaction and never begins one.
+- **Every action carries the game version it was based on.** The version
+  goes up by one with each change that changes something. A stale version is
+  refused, which stops a player acting on a table they have not seen and
+  makes a retry safe. A request that changes nothing stores nothing and
+  keeps the version.
+- **Storage holds facts.** Seats, bids, trump choices and cards played are
+  stored in normalised tables; values that follow from a rule (a trick's
+  winner, a round's score) are stored only once final, written from the
+  engine's events. `storage.Load` is the one loader of a game: it copies
+  stored values back and works none out. Hands are not stored: they are the deal minus the cards played.
+- **Streams send state, never events.** After a change a stream sends the
+  whole game as its viewer may see it, and each snapshot replaces the last.
+  The engine's events stay inside the server.
+- **Announcements carry no data.** An announcement says only which game
+  changed, whom it waits on and whether the lobby may care. Each process
+  wakes its own streams, which re-read the database. A lost announcement
+  loses nothing: every stream also checks for itself after ten seconds of
+  silence.
+- **Nothing polls for AI moves.** A change that leaves an AI to act, a page
+  opening a stream and the server starting each hand the game to
+  `internal/aiturns`, which plays one move per transaction until a human is
+  to act. Duplicate attempts are harmless: each takes the lock and acts on
+  what it then loads.
+- **Stream logic is separate from the network.** Each stream's logic
+  (`internal/gamestream`, `internal/userstream`, `internal/lobbystream`)
+  decides what to send and when, and hands it to a small `Sink` interface.
+  `internal/api` implements that interface by writing Connect messages.
+  Tests swap in a recording sink and a fake clock, so timing is checked
+  without a network or real waits. In the page, the same split: plain
+  objects in `web/src/live` hold each stream and its reconnection; React
+  components only subscribe to their state.
+
+## Life of a move
+
+A card played, from the call to every page showing the game:
+
+1. The page calls `PlayCard` with the game's id, its version and the card,
+   through the client made by `createApi` (`web/src/api/client.ts`).
+2. The rate limit (`api.LimitCalls`) counts the request by address, then
+   `auth.Middleware` finds the caller's session. The interceptor
+   (`internal/api/interceptor.go`) refuses a call without a user, or with
+   any enum left unspecified.
+3. The handler (`internal/api/game.go`) converts the card from the wire and
+   calls `gameservice.Service.Move`.
+4. The service locks the game at its version, loads it, calls
+   `engine.Apply`, and has `storage.Save` write the rows the events report and
+   move the version on. It commits and returns the change: the new version,
+   the events, whom the game waited on, and whether an AI is due.
+5. A rule error from the engine is named as an API error code by `gameError`
+   (`internal/api/gameerror.go`). Every error response is produced by the
+   interceptor.
+6. The handler announces the change (`announce`, through `internal/notify`)
+   and, if an AI is due, hands the game to `internal/aiturns`. It answers
+   with the new version without waiting for either.
+7. In every process, each `WatchGame` stream of that game wakes, reads the
+   game through `gameservice.Service.View` and sends a snapshot built by
+   `internal/api/snapshot.go`. User and lobby streams wake if the
+   announcement names them.
+8. In the page, `liveGame` (`web/src/live`) replaces its snapshot, and the
+   game room (`web/src/game`) redraws the table (`web/src/table`).
+
+A change to the table (joining, leaving, readiness, AI seats, starting)
+takes the same path through `gameservice.Service.ChangeTable` and
+`engine.ApplyTable`.
+
+## Map of the code
+
+Programs, in `cmd/`:
+
+| Program | What it is |
+|---|---|
+| `cmd/server` | The server. `main.go` builds every part and owns shutdown |
+| `cmd/migrate` | Applies the schema |
+| `cmd/fakeidp` | A fake identity provider for development and tests |
+| `cmd/simulator` | Plays AI-only games in memory to compare players |
+
+Go packages, in `internal/`, from the rules outwards:
+
+| Package | Role |
+|---|---|
+| `engine` | The rules, the state, views, legal actions, whom a game waits on |
+| `ai` | AI players, and `TakeTurn`, which makes an AI's move from its view |
+| `storage` | Loader, writer and queries; `storage/db` is generated by `sqlc` from `storage/queries`; the schema is `storage/migrations/0001_initial.sql` |
+| `gameservice` | Each operation on a game as one transaction |
+| `aiturns` | Has AI moves made when one is due |
+| `notify` | Announcements between processes, over `LISTEN/NOTIFY` |
+| `gamestream`, `userstream`, `lobbystream`, `liveness` | What each stream sends and when, and what they share |
+| `api` | Everything under `/api/`: handlers, the interceptor, wire conversion |
+| `apierror` | The one error type the API answers with, and its codes |
+| `auth` | Sign-in, sessions, the user of a request |
+| `ratelimit` | Rate limits, by network address |
+| `config` | The only reader of the environment |
+| `trace` | Trace ids and the log handler that adds them |
+| `simulator` | The simulator's games and records |
+| `fakeidp`, `testdb` | Test support: the fake identity provider, per-test databases |
+| `gen` | Generated from `proto/`; never edited |
+
+The front end, in `web/src/`:
+
+| Folder | Role |
+|---|---|
+| `app` | `createApp`, the one way the app starts; routing; the services components reach with `useServices()` |
+| `api` | The API client, its single error shape (`ApiError`) and trace ids |
+| `live` | Live objects that hold each stream, its back-off and the reconnecting indicator |
+| `game` | The game room page |
+| `table` | Drawing the table, and its layout, calculated from the size available |
+| `pages`, `session`, `toast`, `errors` | Other pages, who is signed in, error toasts, how an error is shown |
+| `i18n` | Locales and message files; every word on screen comes from these |
+| `styles` | Design tokens and global styles |
+| `test` | The fake server, fake clock and helpers tests share |
+| `dev` | Development-only pages, kept out of the production build |
+| `gen` | Generated from `proto/`; never edited |
+
+Elsewhere: `proto/nommie/v1/` defines the API, and `scripts/generate`
+produces both `gen` folders from it; `deploy/` holds the Compose files for
+Postgres in development; `scripts/` holds the tools every check runs
+through; the `justfile` names the everyday commands.
+
+## Where a change goes
+
+- **A rule of play or of the table:** `internal/engine` alone, with its
+  specification tests. `docs/game-rules.md` is the specification of play.
+  If the page or an AI needs to know the outcome, add it to the view.
+- **An action on a game:** the call in `proto/nommie/v1/game_service.proto`,
+  then `scripts/generate`; a handler in `internal/api/game.go` going through
+  `move` or `changeTable`, which announce the change and trigger AI moves
+  without more code; a line in `gameActions`
+  (`internal/api/gameerrors_integration_test.go`). Nothing in the
+  interceptor.
+- **A new service:** register it in `api.NewHandler`, so the limits, the
+  interceptor and the size limit cover it.
+- **An error code:** defined in the change that first returns it. A new rule
+  error fails the lint until `ruleCode` names it; a new code fails it until
+  `apierror.CategoryOf` gives it a category; the page needs a message for it
+  in every locale.
+- **The schema:** edit `internal/storage/migrations/0001_initial.sql` in
+  place, write queries in `internal/storage/queries`, run `scripts/generate`,
+  and change the loader and writer. A stored value derived from a rule must
+  be checked by the replay test (`internal/storage/derived_test.go`).
+- **A stream:** its logic in a package of its own beside the existing
+  three, free of the transport; the shared pieces from `internal/liveness`;
+  a thin handler in `internal/api`. In the page, a live object in
+  `web/src/live`.
+- **Text on screen:** a key in `web/src/i18n/messages/en-GB.json` and the
+  same key in every other locale. A lint rule refuses literal text in
+  components.
+
+## Topic documents
+
+| Area | Document |
+|---|---|
+| The rules of play | `docs/game-rules.md` |
+| Calls, errors and rate limits | `docs/api.md` |
+| Announcements, streams and shutdown | `docs/live-updates.md` |
+| AI moves on the server | `docs/ai-turns.md` |
+| Sign-in and sessions | `docs/sign-in.md` |
+| The simulator | `docs/simulator.md` |
+| The front end's structure | `docs/web-app.md` |
+| Streams in the page | `docs/live-state.md` |
+| The game room | `docs/game-room.md` |
+| The table's layout | `docs/table-layout.md` |
+| Tests | `docs/testing.md` |
+| Worktrees | `docs/worktrees.md` |

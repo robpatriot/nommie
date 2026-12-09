@@ -159,6 +159,8 @@ Go: `.claude/rules/go-conventions.md` (loads automatically with Go files).
 Tier definitions and rules for writing tests: `docs/testing.md`.
 
 ## Architecture
+- `docs/architecture.md` maps the system and where a change belongs. Read
+  it before working in an unfamiliar area.
 - Logs never contain raw personal data. Mask or hash emails and external
   account IDs.
 - Until go-live the database schema is defined from scratch in one place. Edit
