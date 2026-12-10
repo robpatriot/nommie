@@ -88,6 +88,10 @@ A scope with no runner yet exits 3; `scripts/test --help` gives the exit codes.
   clock moving forward between two changes.
 - A test of a game served with a random seed never skips on a deal it does
   not suit: it advances the game until the situation it needs exists.
+- A test that needs a game late in play or finished, but not the play
+  that leads there, stores the moves directly with
+  `storagetest.Advance`. Only the API's whole-game test plays every round
+  through the service or the API.
 - A check that is costly for each case, such as comparing every state of a
   whole game, runs over a few fixed seeds; cheap properties use generated
   games.
