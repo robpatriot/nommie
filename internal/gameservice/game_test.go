@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/robpatriot/nommie/internal/engine"
+	"github.com/robpatriot/nommie/internal/gameservice"
 )
 
 func TestAWholeGameThroughTheService(t *testing.T) {
@@ -14,10 +15,10 @@ func TestAWholeGameThroughTheService(t *testing.T) {
 	id, users := e.started(1)
 	host := users[0]
 
-	version := e.view(id, host).Version
+	v := e.view(id, host)
+	version := v.Version
 	const limit = 5000
 	for range limit {
-		v := e.view(id, host)
 		if v.Version != version {
 			t.Fatalf("View reports version %d, want %d", v.Version, version)
 		}
@@ -28,22 +29,18 @@ func TestAWholeGameThroughTheService(t *testing.T) {
 		if !ok {
 			t.Fatalf("no one is to act in a %T", v.View)
 		}
-		var c = e.aiMove(id, host)
 		if mine, _ := viewerOf(v.View).Seat(); mine == seat {
 			// The host's own turn: AIMove changes nothing, and the host moves.
-			if len(c.Events) != 0 {
+			if c := e.aiMove(id, host); len(c.Events) != 0 {
 				t.Fatalf("AIMove made a move on the host's turn")
 			}
-			c = e.move(id, host, legalMove(t, v.View))
-			if len(c.Events) == 0 {
-				t.Fatal("a legal move returned no events")
-			}
-		} else if len(c.Events) == 0 {
-			t.Fatalf("AIMove made no move on an AI player's turn (seat %d)", seat)
 		}
-		if len(c.Events) > 0 {
-			version++
+		var c gameservice.Change
+		c, v = e.step(id, host, v)
+		if len(c.Events) == 0 {
+			t.Fatal("a move returned no events")
 		}
+		version++
 		if c.Version != version {
 			t.Fatalf("change reports version %d, want %d", c.Version, version)
 		}

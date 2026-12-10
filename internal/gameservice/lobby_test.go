@@ -78,12 +78,14 @@ func TestOnlyTheMoveThatFinishesAGameIsMarkedForTheLobby(t *testing.T) {
 	requireLobby(t, "the start", start, true)
 
 	marked := 0
+	v := e.view(id, users[0])
 	for range 5000 {
-		if isFinished(e.view(id, users[0]).View) {
+		if isFinished(v.View) {
 			break
 		}
-		c := e.aiDueStep(id, users)
-		finished := isFinished(e.view(id, users[0]).View)
+		var c gameservice.Change
+		c, v = e.step(id, users[0], v)
+		finished := isFinished(v.View)
 		if c.Lobby != finished {
 			t.Fatalf("a move with the lobby mark %v left the game finished %v", c.Lobby, finished)
 		}

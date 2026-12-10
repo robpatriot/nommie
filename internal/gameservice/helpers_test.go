@@ -143,8 +143,8 @@ func (e *env) table(id storage.GameID, player engine.PlayerID, action engine.Tab
 }
 
 // checkStep requires a change's version to follow from its events and to be
-// the one a view then reports.
-func (e *env) checkStep(id storage.GameID, viewer engine.PlayerID, before int64, c gameservice.Change) {
+// the one a view then reports, and returns that view.
+func (e *env) checkStep(id storage.GameID, viewer engine.PlayerID, before int64, c gameservice.Change) gameservice.Viewed {
 	e.t.Helper()
 	want := before
 	if len(c.Events) > 0 {
@@ -153,9 +153,63 @@ func (e *env) checkStep(id storage.GameID, viewer engine.PlayerID, before int64,
 	if c.Version != want {
 		e.t.Fatalf("a change with %d events moved version %d to %d, want %d", len(c.Events), before, c.Version, want)
 	}
-	if got := e.view(id, viewer).Version; got != want {
-		e.t.Fatalf("the change reported version %d but View reports %d", want, got)
+	after := e.view(id, viewer)
+	if after.Version != want {
+		e.t.Fatalf("the change reported version %d but View reports %d", want, after.Version)
 	}
+	return after
+}
+
+// step makes the move that is due in a game whose current view, as viewer
+// sees it, is v, and returns the change and viewer's view after it. A seat
+// holding a human moves by a legal move from that human's own view, and one
+// holding an AI moves by AIMove. Every view it uses is read from the
+// database, but v is not read again: a test that plays a whole game passes
+// on each view it is returned, which is the game as the next move finds it.
+func (e *env) step(id storage.GameID, viewer engine.PlayerID, v gameservice.Viewed) (gameservice.Change, gameservice.Viewed) {
+	e.t.Helper()
+	seat, ok := toAct(v.View)
+	if !ok {
+		e.t.Fatalf("no one is to act in a %T", v.View)
+	}
+	h, human := seatsOf(e.t, v.View)[seat].(engine.Human)
+	if !human {
+		c, after := e.aiMoveFrom(id, viewer, v.Version)
+		if len(c.Events) == 0 {
+			e.t.Fatalf("AIMove made no move though seat %d, an AI's, is to act", seat)
+		}
+		return c, after
+	}
+	own := v.View
+	if h.Player != viewer {
+		own = e.view(id, h.Player).View
+	}
+	if mine, seated := viewerOf(own).Seat(); !seated || mine != seat {
+		e.t.Fatalf("player %d holds seat %d, to act, but their view places them at %d (seated %v)", h.Player, seat, mine, seated)
+	}
+	return e.moveFrom(id, h.Player, v.Version, legalMove(e.t, own), viewer)
+}
+
+// moveFrom makes player's move at version, which the caller already knows, and
+// returns the change and viewer's view after it.
+func (e *env) moveFrom(id storage.GameID, player engine.PlayerID, version int64, action engine.Action, viewer engine.PlayerID) (gameservice.Change, gameservice.Viewed) {
+	e.t.Helper()
+	c, err := e.svc.Move(e.t.Context(), id, player, version, action, time.Now())
+	if err != nil {
+		e.t.Fatalf("player %d: %+v refused: %v", player, action, err)
+	}
+	return c, e.checkStep(id, viewer, version, c)
+}
+
+// aiMoveFrom calls AIMove on a game at version, which the caller already knows,
+// and returns the change and viewer's view after it.
+func (e *env) aiMoveFrom(id storage.GameID, viewer engine.PlayerID, version int64) (gameservice.Change, gameservice.Viewed) {
+	e.t.Helper()
+	c, err := e.svc.AIMove(e.t.Context(), id, time.Now())
+	if err != nil {
+		e.t.Fatalf("AIMove: %v", err)
+	}
+	return c, e.checkStep(id, viewer, version, c)
 }
 
 // started returns a started game of the given number of humans (the first is
@@ -182,23 +236,13 @@ func (e *env) started(humans int) (storage.GameID, []engine.PlayerID) {
 // move makes a move at the game's current version.
 func (e *env) move(id storage.GameID, player engine.PlayerID, action engine.Action) gameservice.Change {
 	e.t.Helper()
-	before := e.view(id, player).Version
-	c, err := e.svc.Move(e.t.Context(), id, player, before, action, time.Now())
-	if err != nil {
-		e.t.Fatalf("player %d: %+v refused: %v", player, action, err)
-	}
-	e.checkStep(id, player, before, c)
+	c, _ := e.moveFrom(id, player, e.view(id, player).Version, action, player)
 	return c
 }
 
 func (e *env) aiMove(id storage.GameID, viewer engine.PlayerID) gameservice.Change {
 	e.t.Helper()
-	before := e.view(id, viewer).Version
-	c, err := e.svc.AIMove(e.t.Context(), id, time.Now())
-	if err != nil {
-		e.t.Fatalf("AIMove: %v", err)
-	}
-	e.checkStep(id, viewer, before, c)
+	c, _ := e.aiMoveFrom(id, viewer, e.view(id, viewer).Version)
 	return c
 }
 

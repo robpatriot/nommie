@@ -29,7 +29,12 @@ func aiDueIn(t *testing.T, v engine.View) bool {
 // that an AI is due exactly when the seat to act holds one.
 func (e *env) requireAIDue(id storage.GameID, viewer engine.PlayerID, c gameservice.Change, what string) {
 	e.t.Helper()
-	v := e.view(id, viewer)
+	e.requireAIDueIn(c, e.view(id, viewer), what)
+}
+
+// requireAIDueIn is requireAIDue with the fresh view already read.
+func (e *env) requireAIDueIn(c gameservice.Change, v gameservice.Viewed, what string) {
+	e.t.Helper()
 	want := aiDueIn(e.t, v.View)
 	if c.AIDue != want {
 		e.t.Errorf("%s: the change has AIDue %v, want %v (the view is a %T)", what, c.AIDue, want, v.View)
@@ -65,34 +70,14 @@ func (e *env) aiDueStart(humans int) (storage.GameID, []engine.PlayerID, gameser
 // AIMove makes the AI players'.
 func (e *env) aiDuePlay(id storage.GameID, users []engine.PlayerID, done func(engine.View) bool) {
 	e.t.Helper()
+	v := e.view(id, users[0])
 	for range 5000 {
-		if done(e.view(id, users[0]).View) {
+		if done(v.View) {
 			return
 		}
-		e.aiDueStep(id, users)
+		_, v = e.step(id, users[0], v)
 	}
 	e.t.Fatal("the wanted situation did not arise in 5000 moves")
-}
-
-// aiDueStep makes the one move that is due, and returns its change.
-func (e *env) aiDueStep(id storage.GameID, users []engine.PlayerID) gameservice.Change {
-	e.t.Helper()
-	v := e.view(id, users[0]).View
-	seat, ok := toAct(v)
-	if !ok {
-		e.t.Fatalf("no one is to act in a %T", v)
-	}
-	for _, u := range users {
-		uv := e.view(id, u).View
-		if mine, seated := viewerOf(uv).Seat(); seated && mine == seat {
-			return e.move(id, u, legalMove(e.t, uv))
-		}
-	}
-	c := e.aiMove(id, users[0])
-	if len(c.Events) == 0 {
-		e.t.Fatalf("AIMove made no move though seat %d, an AI's, is to act", seat)
-	}
-	return c
 }
 
 func isFinished(v engine.View) bool { _, ok := v.(engine.FinishedView); return ok }
@@ -167,8 +152,8 @@ func TestAIDueFollowsTheSeatToActThroughAWholeGame(t *testing.T) {
 
 	var humanThenAI, humanThenHuman, aiThenAI, aiThenHuman int
 	finished := false
+	v := e.view(id, human)
 	for range 5000 {
-		v := e.view(id, human)
 		if isFinished(v.View) {
 			finished = true
 			break
@@ -176,9 +161,9 @@ func TestAIDueFollowsTheSeatToActThroughAWholeGame(t *testing.T) {
 		seat, _ := toAct(v.View)
 		mine, _ := viewerOf(v.View).Seat()
 		humanMoved := mine == seat
-		c := e.aiDueStep(id, users)
-		e.requireAIDue(id, human, c, "a move")
-		switch after := e.view(id, human); {
+		c, after := e.step(id, human, v)
+		e.requireAIDueIn(c, after, "a move")
+		switch {
 		case humanMoved && c.AIDue:
 			humanThenAI++
 		case humanMoved && !isFinished(after.View):
@@ -188,6 +173,7 @@ func TestAIDueFollowsTheSeatToActThroughAWholeGame(t *testing.T) {
 		case !humanMoved && !isFinished(after.View):
 			aiThenHuman++
 		}
+		v = after
 	}
 	if !finished {
 		t.Fatal("the game did not finish in 5000 moves")
