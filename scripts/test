@@ -144,7 +144,7 @@ run() {
   case "$scope" in
     backend/unit | backend/integration)
       # go test needs a package; default to all of them when none is named.
-      local arg mod flags=() prop_flags=() pkgs=() targeted=$#
+      local arg mod flags=() prop_flags=() pkgs=() targeted=$# json=0
       local tag_flags=() fresh_flags=() default_pkgs=(./...)
       if [ "$scope" = backend/integration ]; then
         # Integration tests are behind a build tag (docs/testing.md). Run the
@@ -177,6 +177,15 @@ run() {
             return 1
             ;;
           -rapid.*) prop_flags+=("$arg") ;;
+          -json | --json) json=1; flags+=("$arg") ;;
+          # go test takes any of Go's spellings of a boolean.
+          -json=* | --json=*)
+            case "${arg#*=}" in
+              1 | t | T | true | TRUE | True) json=1 ;;
+              *) json=0 ;;
+            esac
+            flags+=("$arg")
+            ;;
           *) flags+=("$arg") ;;
         esac
         prev=$arg
@@ -245,8 +254,16 @@ run() {
 
       if [ $status -eq 0 ]; then
         # go test exits 0 when a filter matches nothing; a mistyped test name
-        # must not read as a pass.
-        if [ "$targeted" -gt 0 ] && ! printf '%s' "$out" | grep -E '^ok ' | grep -qv 'no tests to run'; then
+        # must not read as a pass. With -json there are no "ok" lines, only
+        # events, so a test's pass or skip event shows that one ran, as an
+        # "ok" line does for a package whose tests skipped.
+        local ran=0
+        if [ $json -eq 1 ]; then
+          printf '%s' "$out" | grep -E '"Action":"(pass|skip)"' | grep -q '"Test":' && ran=1
+        else
+          printf '%s' "$out" | grep -E '^ok ' | grep -qv 'no tests to run' && ran=1
+        fi
+        if [ "$targeted" -gt 0 ] && [ $ran -eq 0 ]; then
           echo "no Go tests matched: $*"
           return 1
         fi

@@ -167,9 +167,9 @@ in the order above:
 - In the front end, setting up jsdom is the largest cost left. Most test
   files show no sign of needing a page and could run in Vitest's `node`
   environment.
-- `scripts/test backend -- -json` reports a failure when every test passes:
-  its check that a filter matched something looks for `ok` lines, which
-  `-json` output does not have.
+- Timing a run by test: `scripts/test backend --verbose -- -json` prints
+  `go test`'s events; those that end a test or a package carry its elapsed
+  time.
 
 ### What came before
 
