@@ -167,8 +167,9 @@ type run struct {
 	users   []engine.PlayerID
 	clk     *clock
 	model   map[engine.PlayerID]time.Time
-	kept    int
-	trump   int
+	kept    int // waits that continued across a change
+	trump   int // of those, the last bidder's, who won the bidding
+	led     int // of those, the last player's of a trick, who won it
 	startAt time.Time
 }
 
@@ -227,6 +228,14 @@ func (r *run) step(change func(at time.Time)) time.Time {
 		if wasBidding && nowTrump {
 			r.trump++
 		}
+		// A play that completes a trick, with the round going on, leaves the
+		// winner to lead: a wait that continues across it is the last player's,
+		// who won.
+		wasPlay, wasPlaying := before.(engine.Playing)
+		nowPlay, nowPlaying := r.h.g.State.(engine.Playing)
+		if wasPlaying && nowPlaying && len(nowPlay.Tricks) > len(wasPlay.Tricks) {
+			r.led++
+		}
 	}
 	r.model = next
 	r.check()
@@ -240,6 +249,14 @@ func (r *run) table(player engine.PlayerID, action engine.TableAction) time.Time
 // playOne makes one random legal move as one step. It reports false, with no
 // instant, when no move is due.
 func (r *run) playOne(rng *rand.Rand) (time.Time, bool) {
+	return r.playChosen(func(_ engine.State, legal []engine.Action) engine.Action {
+		return legal[rng.IntN(len(legal))]
+	})
+}
+
+// playChosen makes the legal move that choose picks as one step. It reports
+// false, with no instant, when no move is due.
+func (r *run) playChosen(choose func(state engine.State, legal []engine.Action) engine.Action) (time.Time, bool) {
 	seat, ok := engine.ToAct(r.h.g.State)
 	if !ok {
 		return time.Time{}, false
@@ -248,7 +265,10 @@ func (r *run) playOne(rng *rand.Rand) (time.Time, bool) {
 	if len(legal) == 0 {
 		r.t.Fatalf("seat %d is to act and has no legal action", seat)
 	}
-	action := legal[rng.IntN(len(legal))]
+	action := choose(r.h.g.State, legal)
+	if !slices.Contains(legal, action) {
+		r.t.Fatalf("seat %d was given %#v, which is not a legal move", seat, action)
+	}
 	return r.step(func(at time.Time) { r.h.moveAt(at, seat, action) }), true
 }
 
@@ -519,22 +539,65 @@ func TestWaitKeepsItsInstantWhileAnotherHumanLeavesAndTakesTheSeatBack(t *testin
 func TestWaitOfAPlayerWhoWinsATrickAndLeadsNextKeepsItsInstant(t *testing.T) {
 	t.Parallel()
 	tx := testdb.Tx(t)
-	kept, trump := 0, 0
-	// With four humans every move is a human's. The player who plays the last
-	// card of a trick and wins it leads the next, and the player who makes the
-	// last bid and wins the bidding chooses trump: each is waited on before and
-	// after, and run checks the instant is unchanged. Across a few games both
-	// arise.
-	for n := range 3 {
-		r := startedRun(t, tx, seedFrom(320+n), 4)
-		r.play(rand.New(rand.NewPCG(uint64(n), 11)), -1)
-		kept += r.kept
-		trump += r.trump
+	// With four humans every move is a human's. The player who makes the last
+	// bid and wins the bidding chooses trump, and the player who plays the last
+	// card of a trick and wins it leads the next: each is waited on before and
+	// after, and run checks the instant is unchanged. The moves are chosen so
+	// that both happen in the first round.
+	r := startedRun(t, tx, seedFrom(320), 4)
+	for r.trump == 0 || r.led == 0 {
+		if roundOf(r.h.g.State) != 1 {
+			t.Fatalf("round 1 ended with %d last bidders choosing trump and %d last players leading next, want at least one of each",
+				r.trump, r.led)
+		}
+		if _, ok := r.playChosen(lastToActWins); !ok {
+			t.Fatalf("no move is due in %T", r.h.g.State)
+		}
 	}
-	if kept == 0 {
-		t.Fatalf("no human moved and was then due again, so the test did not exercise it")
+}
+
+// lastToActWins chooses moves that make the last bidder win the bidding, and
+// the last player of a trick win it whenever a card in their hand can.
+func lastToActWins(state engine.State, legal []engine.Action) engine.Action {
+	switch s := state.(type) {
+	case engine.Bidding:
+		// Bids of 0 then 1 are always allowed in round 1: no seat has bid 0
+		// before, and a total of 1 is not the hand size of 13 that the dealer,
+		// who bids last, may not bring it to.
+		if len(s.Bids) == engine.Seats-1 {
+			return engine.Bid{Tricks: 1}
+		}
+		return engine.Bid{Tricks: 0}
+	case engine.Playing:
+		if len(s.Plays) == engine.Seats-1 {
+			best := s.Plays[0]
+			for _, card := range s.Plays[1:] {
+				if engine.Beats(card, best, s.Trump) {
+					best = card
+				}
+			}
+			for _, action := range legal {
+				if engine.Beats(action.(engine.PlayCard).Card, best, s.Trump) {
+					return action
+				}
+			}
+		}
+	case engine.Pregame, engine.TrumpSelection, engine.Finished, engine.Abandoned:
 	}
-	if trump == 0 {
-		t.Fatalf("no winning bidder made the last bid and chose trump, so the test did not exercise it")
+	return legal[0]
+}
+
+// roundOf returns the number of the round a state is in, or 0 for a state
+// outside a round.
+func roundOf(state engine.State) int {
+	switch s := state.(type) {
+	case engine.Bidding:
+		return s.Number
+	case engine.TrumpSelection:
+		return s.Number
+	case engine.Playing:
+		return s.Number
+	case engine.Pregame, engine.Finished, engine.Abandoned:
 	}
+	return 0
 }
