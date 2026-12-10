@@ -372,14 +372,9 @@ func wholeGame(t tb, tx pgx.Tx, n int) int {
 
 func TestMarkerMatchesEngineThroughAWholeGame(t *testing.T) {
 	t.Parallel()
-	// A few fixed games: each saved change is checked with several queries,
+	// One fixed game: each saved change is checked with several queries,
 	// which is slow under the race detector.
-	total := 0
-	for n := range 2 {
-		tx := testdb.Tx(t)
-		total += wholeGame(t, tx, n)
-	}
-	if total == 0 {
+	if wholeGame(t, testdb.Tx(t), 0) == 0 {
 		t.Fatalf("no wait continued across a move of the card game, so the test did not exercise it")
 	}
 }

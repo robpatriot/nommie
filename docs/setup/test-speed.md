@@ -66,8 +66,14 @@ case arises at a known point, and fails at once if it does not.
   trump, so it passed without the trick case; `run` now counts the trick
   case on its own (`led`).
 - Next: tests through the game service or the API that play on until a
-  case arises and need the AI players to cooperate, such as the property
-  test of every kind of hand-over between a person and the AI players. The
+  case arises and need the AI players to cooperate. A survey found one:
+  `TestAIDueFollowsTheSeatToActThroughAGame` in `internal/gameservice`,
+  which plays one person against three AI players, for up to 2,000 moves,
+  until it has seen every kind of hand-over between them; the person
+  moving twice in a row needs them to win a bid or a trick. The
+  `advanceUntil` callers in that package wait for something a move or two
+  away and need no change. This step is for determinism, not speed: the
+  package does not set the pace of the run. The
   agreed approach: a test AI player with simple, known behaviour, kept in
   test code, and the game service taking the players of AI moves as a
   dependency of its constructor, passed to `ai.TakeTurnWith`; production
@@ -76,10 +82,26 @@ case arises at a known point, and fails at once if it does not.
   and the AI's own tests keep the real AI players. Find the tests of this
   kind and propose the change before starting it.
 
+**One whole game in the marker test (done).**
+`TestMarkerMatchesEngineThroughAWholeGame` in `internal/storage` checks
+the waiting marker after every saved change of a whole game. It played two
+fixed games; it now plays one, which still has waits that continue across
+a move. On the development machine the test went from about 10.5 seconds
+to 6.6, `internal/storage` from about 13.5 to 11.5, and the full run
+stayed at about 29.
+
 The slowest tests outside `internal/api` are now, on the development
-machine, `TestMarkerMatchesEngineThroughAWholeGame` (about 10.5 seconds)
-and `TestLoadRefusesAStartedGameWithAFreeSeat` (about 8), both in
+machine, `TestLoadRefusesAStartedGameWithAFreeSeat` (about 8 seconds) and
+`TestLoadRefusesDamagedFinishedGame` (about 7.5), both in
 `internal/storage`. Neither was examined.
+
+**Where the run's time goes now.** On the development machine the full
+run is paced by `internal/api` (about 27.5 of 29 seconds), most of it
+`TestAWholeGamePlayedThroughTheAPI`, which keeps the real AI players.
+Work on other packages saves CPU but not time. A further cut in the run
+needs that test faster, and its levers below were each rejected, set
+aside or parked: reopening one is a decision to raise first. At about 29
+seconds the run may not be worth it.
 
 Three candidates were examined and set aside:
 
