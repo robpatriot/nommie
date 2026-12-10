@@ -56,9 +56,10 @@ comes only where a step needs the other:
 2. Step 7, fifth step: moves.
 3. Step 7, sixth step: pauses and the displayed moment.
 4. Step 6, eighth pull request: settings and admin.
-5. Step 6, ninth pull request: running it all together, with Caddy.
+5. Step 6, ninth pull request: `just dev`, and the staging stack with
+   Caddy.
 6. Step 7, seventh step: setup, Game Over and the complete game in a
-   browser, whose two-instance part needs Caddy.
+   browser, whose two-instance part runs on the staging stack.
 7. Step 7, eighth step: the lobby lists, the history, settings, admin and
    the guide, which need finished games and the eighth pull request.
 

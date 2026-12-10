@@ -5,6 +5,9 @@ the way.
 
 ## The development machine
 
+It hosts both development and staging; `deployment-stream.md` defines the
+two.
+
 - **Tools present** as of 2026-12-04: Go 1.27, Node 26 (through `nvm`),
   pnpm 12, `just` 1.21, `buf` 1.66.1, `psql` 16, `gh`, `jq` 1.7,
   `golangci-lint` 2.15, Playwright's Chromium with its system libraries, and

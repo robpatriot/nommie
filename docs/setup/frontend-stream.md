@@ -30,7 +30,8 @@ building it.
    settings exist.
 7. **Setup and Game Over,** then the complete game in a real browser
    (D-41), with the real-browser scenarios of D-39. The two-instance part
-   needs Caddy, from the ninth pull request of step 6. The browser test can
+   runs on the staging stack, with Caddy, from the ninth pull request of
+   step 6; how is to be discussed when it is reached. The browser test can
    sign its players in as `docs/sign-in.md` shows.
 8. **The lobby lists, the history, settings, admin and the guide.** Needs
    the seventh and eighth pull requests of step 6. Add TanStack Query here

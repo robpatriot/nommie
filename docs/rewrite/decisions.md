@@ -195,7 +195,7 @@ Follow the rules that are expensive to retrofit from day one. Add extra componen
 - While there is one instance, a deploy causes a brief reconnect for anyone playing, which the liveness rules make harmless (D-19). From step 11 a deploy replaces the backend without interrupting games (D-47).
 - **Two tests set the count to two.** Both are built long before production has a second instance and run only in the test environment.
   - With the streams (step 6 of D-51): two instances share one database, and a move made through one arrives on a stream held by the other. It is a Go test and needs no browser.
-  - With the game room (step 7): the complete game in a real browser (D-41), with a player on each instance. It waits for step 7 because until then no page exists for a browser to play.
+  - With the game room (step 7): the complete game in a real browser (D-41), with a player on each instance. It waits for step 7 because until then no page exists for a browser to play. It runs against the staging stack (D-44), where Caddy spreads calls across the two; the Vite dev server sends to one backend only. How it runs there, in CI included, is settled when it is built.
   - Until step 11 they are the only checks that the rules above still hold; a rule broken unnoticed would otherwise surface only then, in code finished long before.
 
 **Rejected alternative:** holding live games in memory in a single backend process. It is simpler, but it rules out a second instance and makes every restart interrupt play.
@@ -1109,7 +1109,8 @@ Keep everything in one repository.
 
 - **Task runner:** use `just` as a lightweight menu of short named commands such as `just dev` and `just generate`. A task with real logic is a script, and `just` only calls it. CI calls the same commands and scripts, so local and CI runs cannot drift apart.
 - **Tests:** `scripts/test` is the one entry point for running tests, used by people, agents and CI. `just test` only forwards to it. Revisit if this split works badly.
-- **Development processes:** `just dev` starts everything in the foreground under one process manager: Postgres, the backends (D-09), the frontend dev server and Caddy. Postgres runs in Docker; the backends and the frontend dev server run directly on the host. How Caddy runs in development is not decided (O-35 in `open-items.md`).
+- **Development processes:** `just dev` starts everything in the foreground under one process manager: Postgres, the backend (D-09) and the frontend dev server. Postgres runs in Docker; the backend and the frontend dev server run directly on the host.
+- **No Caddy in development.** The Vite dev server proxies `/api` to the backend (D-10). Caddy runs only in staging and production. Staging is the whole stack in Docker on the development machine, from the production images, started by the command that runs the production stack locally (D-47), so Caddy's configuration is exercised there before it reaches production.
 - **Toolchain versions:** pin them in the repository. Go pins itself in `go.mod`; pin the code generators there too with Go's `tool` directive. Pin Node in `.nvmrc`, and `pnpm` in the `packageManager` field of `web/package.json`.
 - **`golangci-lint` is the exception to the `tool` directive.** Pin its version in `.golangci-lint-version` and install the released binary; `scripts/lint` refuses to run any other version, and CI reads the same file. Its maintainers do not support installing it as a Go tool: its several hundred dependencies would join the project's in `go.mod`.
 - **Buf is a second exception.** Pin its version in `.buf-version`; `scripts/lint` and `scripts/generate` refuse to run any other, and CI installs the version the file names. As a Go tool its container, registry and network libraries would join the project's in `go.mod`, where the vulnerability check would report advisories against code the server never runs. The two generator plugins it runs are small and are pinned with the `tool` directive.
@@ -1117,7 +1118,7 @@ Keep everything in one repository.
 - **Database URL:** one complete URL per role, not assembled from parts.
 - **Configuration:** read and validate it once at start-up. Refuse to start on anything missing or malformed.
 
-**Status:** the task runner, the test entry point and the version pins are built as described. `just` loads `.env`, and `internal/config` reads and checks the server's settings. The migration runner reads its one setting, the database URL, for itself: it is a separate program that will connect as a different role (D-47). The rest is agreed in outline and settled by the step that first needs it: `just dev` and how Caddy runs in development with the API step (D-51). The spike ran Caddy and the backend together in Docker, which does not answer how Caddy reaches backends running on the host. Until then the Vite dev server proxies `/api` to Go (D-10).
+**Status:** the task runner, the test entry point and the version pins are built as described. `just` loads `.env`, and `internal/config` reads and checks the server's settings. The migration runner reads its one setting, the database URL, for itself: it is a separate program that will connect as a different role (D-47). `just dev` is built with the API step (D-51), and the staging stack with it.
 
 ### D-45 — Dependency policy
 
@@ -1196,11 +1197,13 @@ The sections from "Building" to "Publishing the frontend" describe stage one.
 - **A second command runs the whole production stack locally** from the same images, as a check before deploying.
 - **Tag each deploy in git.**
 - **Keep one version number** for the project.
+- **Each backend knows what it is.** The build stamps the version number and the commit into the Go binary, and a public endpoint returns both, so a deploy can be confirmed from outside. In stage two the host's script reads it to learn which commit is running. Neither is secret: the repository is public.
 
 **Images and containers**
 
 - **Containers in production:** Caddy, the backend (D-09), Postgres, and two one-shot steps: the migration runner and the frontend publish step. Only Caddy publishes ports; the others are reachable only on the private container network.
 - **Backend image:** a multi-stage build that leaves a static Go binary in a minimal base image with no shell or package manager, running as a non-root user. The same image carries the server and the migration runner.
+- **Every container runs as a non-root user** where its image allows it, not only the backend. Check Caddy, Postgres and the one-shot steps when they are built, and record any that cannot, with the reason.
 - **Caddy image:** the custom build (D-06). It holds no frontend files.
 - **Frontend image:** the built frontend files and the means to copy them. It runs only as the publish step.
 - **Postgres:** the stock official image, pinned to a version, with no changes (D-49). Give it a health check; the migration runner and the backends start only once it reports healthy. Production has no test database.
@@ -1299,7 +1302,8 @@ The sections from "Building" to "Publishing the frontend" describe stage one.
 - **Encrypt before upload.** The dump contains users' email addresses.
 - **Limit how many backups are kept.** Set a retention rule so old dumps are deleted automatically, for example after 30 days. Stored backups must never grow without bound.
 - **Alert on a missed run.** The job reports each success to a monitoring service, which alerts when a report is missed. A backup job that stops silently is the main risk.
-- **Test one restore for real:** download a dump, load it into a scratch Postgres, and check the row counts. Repeat after any change to the backup job.
+- **A script in `deploy/` restores a chosen dump** into a database. It is what restores in earnest, so the test below runs it rather than commands typed by hand.
+- **Test one restore for real:** download a dump, load it into a scratch Postgres with that script, and check the row counts. Repeat after any change to the backup job or the script.
 - Set this up as part of the first production deploy.
 
 **Why:** finished games are kept indefinitely (D-26) and the database holds real accounts. v2 had no backups of any kind.
@@ -1322,6 +1326,9 @@ The sections from "Building" to "Publishing the frontend" describe stage one.
 
 - **Error reporting to a service** (such as Sentry). Start with logs only. Reconsider once everything is working.
 - **Metrics and dashboards.** Wanted, and part of the scalability learning goal. Add them later; the first load test is the natural point.
+  - The intended order, each working before the next: logs gathered by Alloy into Loki; then Prometheus with its default scrapes and the Postgres exporter; then tracing, carrying the trace id (D-21) into spans. Keep about six months of each.
+  - The first alerts: the backend's response time, and open streams growing faster than signed-in users, which points to streams that are not being closed.
+  - Each of these is an optional container. Production must run without them (see `deployment-stream.md`).
 
 ### D-51 — Build order
 
