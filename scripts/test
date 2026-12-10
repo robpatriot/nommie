@@ -11,7 +11,8 @@ Usage: scripts/test [AREA] [TIER...] [-- RUNNER_ARGS]
 AREA    all (default) | backend | frontend
 TIER    --unit (default) | --integration | --e2e | --all-tiers
 --      pass remaining arguments to the runner (needs one area and one tier)
--v, --verbose   show every test and the runner's full output as it arrives
+-v, --verbose   show every test and the runner's full output (Go's
+                arrives a batch of packages at a time, as each ends)
 -h, --help
 
 Go runs every package unless one is named, as ./path or by import path.
@@ -92,9 +93,6 @@ prepare_test_databases() {
   TEST_DATABASE_CAP=$(scripts/databases cap) || return 1
   TEST_DATABASE_CAP_PATTERN=$(scripts/databases slug-pattern) || return 1
   test_db_run=$(scripts/databases run-prefix) || return 1
-  trap drop_test_databases EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM HUP
   out=$(scripts/databases sql 2>&1 <<<"CREATE DATABASE ${test_db_run}template;") || {
     printf 'creating the template database failed:\n%s\n' "$out"
     return 1
@@ -112,27 +110,68 @@ prepare_test_databases() {
   export TEST_DATABASE_CAP TEST_DATABASE_CAP_PATTERN
 }
 
-# The script's own standard output, for go_test to write to from inside a
-# command substitution.
-exec 3>&1
+# The go test commands of a run, started at once by start_batch: their
+# process ids and the files that hold their output.
+batch_pids=()
+batch_files=()
+batch_dir=
 
-# go_test COMMAND...: runs a go test command and prints all of its output.
-# With --verbose the output also goes straight to the terminal as it arrives.
-go_test() {
-  if [ $verbose -eq 1 ]; then
-    # Written line by line to the descriptor already open. Opening it again
-    # by path, as tee would, truncates a file and fails on a socket.
-    (
-      set -o pipefail
-      "$@" 2>&1 | while IFS= read -r line || [ -n "$line" ]; do
-        printf '%s\n' "$line"
-        printf '%s\n' "$line" >&3
-      done
-    )
-  else
-    "$@" 2>&1
-  fi
+# start_batch COMMAND...: starts a go test command in the background, its
+# output to a file of its own. A script's background jobs ignore SIGINT, and
+# go test keeps a signal that was ignored at its start ignored, so Ctrl-C
+# would not stop it. Job control (set -m) puts it in a process group of its
+# own instead, which stop_batches signals whole, test binaries included.
+start_batch() {
+  local file=$batch_dir/${#batch_pids[@]}
+  set -m
+  "$@" >"$file" 2>&1 &
+  batch_pids+=($!)
+  set +m
+  batch_files+=("$file")
 }
+
+# wait_batches: waits for every command start_batch started and appends its
+# output to out, in the order they started. With --verbose it prints each
+# command's output as that command ends: printed as it arrived, the
+# commands' lines would interleave. A command leaves batch_pids as soon as
+# it is reaped, so stop_batches never signals a process group whose id may
+# have been reused. Returns 1 if any command failed.
+wait_batches() {
+  local i ended status=0 file
+  local -A index=()
+  for i in "${!batch_pids[@]}"; do index[${batch_pids[$i]}]=$i; done
+  while [ ${#batch_pids[@]} -gt 0 ]; do
+    ended=
+    wait -n -p ended "${batch_pids[@]}" || status=1
+    [ -n "$ended" ] || { status=1; break; }
+    i=${index[$ended]}
+    unset 'batch_pids[i]'
+    [ $verbose -eq 1 ] && cat "${batch_files[$i]}"
+  done
+  for file in "${batch_files[@]}"; do
+    out+=$(<"$file")$'\n'
+  done
+  batch_files=()
+  return $status
+}
+
+# stop_batches: stops any command still running, as the script exits early,
+# and waits for it to end before its databases are dropped.
+stop_batches() {
+  local pid
+  for pid in "${batch_pids[@]}"; do
+    kill -TERM -- "-$pid" 2>/dev/null
+  done
+  for pid in "${batch_pids[@]}"; do
+    wait "$pid" 2>/dev/null
+  done
+  [ -z "$batch_dir" ] || rm -rf "$batch_dir"
+}
+
+# Runs however the script exits. The batches stop before their databases go.
+trap 'stop_batches; drop_test_databases' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
 
 # run AREA TIER [RUNNER_ARGS...]
 # Runs one scope. Prints nothing on pass; prints only the failing tests and
@@ -206,7 +245,7 @@ run() {
       # only when it follows the packages. A -rapid.checks among the runner's
       # arguments comes last and so overrides the default.
       prop_flags=(-rapid.checks="$PROPERTY_CASES" "${prop_flags[@]}")
-      local pkg imports listed status=0 part group
+      local pkg imports listed status=0 group
       local race_prop=() race_plain=() norace_prop=() norace_plain=()
       # Standard output alone is the package list; go list also writes
       # warnings and download progress to standard error.
@@ -233,24 +272,23 @@ run() {
           norace_plain) norace_plain+=("$pkg") ;;
         esac
       done <<<"$listed"
+      # Each group is a go test command of its own, and they run at once:
+      # one alone leaves cores idle while it waits for its slowest test.
+      # Without GORACE's setting the race detector sleeps for a second as
+      # each package exits.
       out=
-      # The race detector otherwise sleeps for a second as each package exits.
-      if [ ${#race_prop[@]} -gt 0 ]; then
-        part=$(GORACE=atexit_sleep_ms=0 go_test go test -race "${flags[@]}" "${race_prop[@]}" "${prop_flags[@]}") || status=1
-        out+=$part$'\n'
-      fi
-      if [ ${#race_plain[@]} -gt 0 ]; then
-        part=$(GORACE=atexit_sleep_ms=0 go_test go test -race "${flags[@]}" "${race_plain[@]}") || status=1
-        out+=$part$'\n'
-      fi
-      if [ ${#norace_prop[@]} -gt 0 ]; then
-        part=$(go_test go test "${flags[@]}" "${norace_prop[@]}" "${prop_flags[@]}") || status=1
-        out+=$part$'\n'
-      fi
-      if [ ${#norace_plain[@]} -gt 0 ]; then
-        part=$(go_test go test "${flags[@]}" "${norace_plain[@]}") || status=1
-        out+=$part$'\n'
-      fi
+      batch_dir=$(mktemp -d) || return 1
+      [ ${#race_prop[@]} -eq 0 ] ||
+        start_batch env GORACE=atexit_sleep_ms=0 go test -race "${flags[@]}" "${race_prop[@]}" "${prop_flags[@]}"
+      [ ${#race_plain[@]} -eq 0 ] ||
+        start_batch env GORACE=atexit_sleep_ms=0 go test -race "${flags[@]}" "${race_plain[@]}"
+      [ ${#norace_prop[@]} -eq 0 ] ||
+        start_batch go test "${flags[@]}" "${norace_prop[@]}" "${prop_flags[@]}"
+      [ ${#norace_plain[@]} -eq 0 ] ||
+        start_batch go test "${flags[@]}" "${norace_plain[@]}"
+      wait_batches || status=1
+      rm -rf "$batch_dir"
+      batch_dir=
 
       if [ $status -eq 0 ]; then
         # go test exits 0 when a filter matches nothing; a mistyped test name

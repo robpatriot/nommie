@@ -30,7 +30,7 @@ background, not instruction: read a file when work reaches its area.
 | AI players (step 8) | `ai-players-stream.md` | Waits for the simulator to compare two configurations |
 | Simulator (step 8) | `simulator-stream.md` | Step 1 of 5 done. Next: the run on every core |
 | Deployment (steps 9 to 11) | `deployment-stream.md` | Not started |
-| Test speed | `test-speed.md` | Open levers, each a decision to raise first |
+| Test speed | `test-speed.md` | Batches of the Go run now run at once; the race detector lever is set aside. Open levers, each a decision to raise first |
 
 Steps 1 to 5 of the build order (the skeleton, the streaming spike, the
 engine, the AI player interface, storage) are finished.
