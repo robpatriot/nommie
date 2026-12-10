@@ -77,6 +77,9 @@ A scope with no runner yet exits 3; `scripts/test --help` gives the exit codes.
 ## Writing tests
 - Tests are deterministic. Never wait on real time: no sleeps or delays.
   Control when asynchronous work progresses.
+- In the front end, let pending asynchronous work run with `settle()` from
+  `web/src/test/fakeClock.ts`, not a zero timer: Node holds each timer for at
+  least a millisecond, which adds up to seconds in a test of many steps.
 - Assert on structure (types, codes, fields), not on message strings.
 - Cover complex logic, edge cases and error paths.
 - When behaviour changes, add or update the tests in the same change.

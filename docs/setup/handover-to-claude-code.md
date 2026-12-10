@@ -142,6 +142,35 @@ comes only where a step needs the other:
 7. Step 7, eighth step: the lobby lists, the history, settings, admin and
    the guide, which need finished games and the eighth pull request.
 
+### Test speed
+
+Timed on 2026-12-10. The fake clock's `settle()` now yields once with
+`setImmediate`, not five times with a zero timer, which took the
+front-end run from about 11 seconds to about 6.5. Five yields had never
+been needed: every count from one up passes, and none fails 39 tests. The
+rest is open, each a decision to raise before any work, and none placed
+in the order above:
+
+- The integration tier is the slowest scope: about 80 seconds here and 70
+  to 115 in CI. Seven tests that play a whole game through the database
+  take 18 to 36 seconds each. One such game sent some 73,600 statements,
+  about 84 a move. The cost is round trips, not slow queries or disk:
+  `deploy/compose.dev.yaml` already turns off `fsync` and
+  `synchronous_commit`, and turning off `full_page_writes` changed nothing.
+- In `internal/gameservice`, the helpers that drive a game (`aiDueStep`,
+  `aiMove`, `table`) read the whole game about 6.7 times a move and write it
+  once. Fewer reads there is a change to tests alone.
+- Every read of a game is eleven round trips: a begin, nine queries in
+  `storage.Load` and a commit. Sending them in one round trip would speed
+  production as well as the tests.
+- Whether every whole-game test needs a game of its own.
+- In the front end, setting up jsdom is the largest cost left. Most test
+  files show no sign of needing a page and could run in Vitest's `node`
+  environment.
+- `scripts/test backend -- -json` reports a failure when every test passes:
+  its check that a filter matched something looks for `ok` lines, which
+  `-json` output does not have.
+
 ### What came before
 
 Steps 1 and 2 of the build order (D-51) are finished: the skeleton, and the
@@ -827,9 +856,10 @@ proposed. Propose the approach of each one before building it.
      - The linter reads a variable set in a callback, or a signal aborted
        by one, as never changing across an `await`, and calls its check
        unnecessary. Read it through a function or an object's field.
-     - Connect's in-memory transport passes a message on over several turns
-       of the event loop; the fake clock's `advance` yields a few times
-       before and after each timer for that reason.
+     - Connect's in-memory transport passes a message on through promises,
+       not within one call; the fake clock's `advance` yields to the event
+       loop once before and after each timer for that reason. One yield is
+       enough: with none, 39 tests fail.
 4. **The table, read-only.** Done, and described in `docs/game-room.md`;
    read it before the fifth pull request. The game room at
    `/games/$gameId`, the table drawn from a snapshot, the side card with

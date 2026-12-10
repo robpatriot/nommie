@@ -60,18 +60,22 @@ export function createFakeClock(): FakeClock {
   };
 }
 
+// Node's, which the app's types leave out. Tests run only on Node.
+declare function setImmediate(callback: () => void): unknown;
+
 /**
  * Lets the work already started run to where it waits on something the
  * test controls: a timer, a message or an answer. It yields to the event
- * loop a few times, which is what Connect's in-memory transport needs to
- * pass a message along; it waits on no time.
+ * loop once: every promise chain already started, Connect's in-memory
+ * transport included, finishes before the turn ends; it waits on no time.
+ * It yields with setImmediate, not a zero timer: Node holds a timer for at
+ * least a millisecond, and tests that advance the clock in many steps then
+ * take seconds.
  */
 export async function settle(): Promise<void> {
-  for (let i = 0; i < 5; i++) {
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 0);
-    });
-  }
+  await new Promise<void>((resolve) => {
+    setImmediate(resolve);
+  });
 }
 
 /** The tab becoming visible or the browser coming online, when a test says. */
