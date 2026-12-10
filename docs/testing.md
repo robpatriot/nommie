@@ -14,8 +14,9 @@ Go caches passing unit results; add `-count=1` to force a run or to time one.
 Integration tests always run.
 
 A run prints one line when it passes, and only the failing tests when it does
-not. Add `--verbose` to see every test and all the runner prints, as it
-arrives: `scripts/test backend --verbose`.
+not. Add `--verbose` to see every test and all the runner prints:
+`scripts/test backend --verbose`. Go's packages run in batches at once, so
+its output arrives a batch at a time, as each batch ends.
 
 ## Tiers
 - Unit: no network, database or filesystem. Runs in seconds. The default.
