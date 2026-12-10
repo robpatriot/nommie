@@ -133,19 +133,51 @@ column's table. And a subquery that finds the round from the outer row's
 game id, not from the parameter, is run for every row: it cost the
 whole-game test 2 of its seconds until it was given the parameter.
 
+**The tests of the API parallel, but one (done).** Go runs a package's tests that
+are not marked parallel first, one at a time, and every parallel test
+waits for the last of them. In `internal/api` 23 of 103 tests were not
+marked (the deadlines, the logging of failures, `GetMe`, the limits on
+calls), and the whole-game test started about 5 seconds into the package.
+Each builds its own database, server and log, so 22 are now marked. The
+one left, `TestACallThatCannotReachTheDatabaseIsUnavailable`, gives up a
+port and needs it to stay free, and takes about 0.3 seconds. On
+the development machine the full run went from about 22 seconds to between
+17.9 and 20.6 (four runs), about 2.5 seconds, not 5: the whole-game test
+shares the CPU with more tests and takes up to 3 seconds longer, and it
+now waits its turn for one of the slots Go gives parallel tests, as many
+as the machine has cores, for anything up to 5 seconds. Two ways round
+that wait were tried and dropped:
+
+- More slots (`-parallel 64`): every run of four failed. One held 215 test
+  databases against the cap of 150, and those that got further were no
+  faster.
+- The whole-game test first in the source, in a file that sorts before the
+  others: it started at once in three runs of six, since the parallel
+  tests are all released together and race for the slots. When it did
+  start at once it took 15.3 to 15.8 seconds, not 12, and the package
+  ended about a second sooner. The run waits on the sum of the work now,
+  not on its order.
+
 The slowest tests outside `internal/api` are now, on the development
-machine, `TestLoadRefusesAStartedGameWithAFreeSeat` (about 8 seconds) and
-`TestLoadRefusesDamagedFinishedGame` (about 7.5), both in
-`internal/storage`. Neither was examined.
+machine, `TestMarkerMatchesEngineThroughAWholeGame` (about 6.5 seconds)
+and `TestMarkerWhenAHumanLeavesWhileDueAndTakesTheSeatBack` (about 6),
+then `TestLoadRefusesAStartedGameWithAFreeSeat` (about 5.5) and
+`TestLoadRefusesDamagedFinishedGame` (about 5), all in `internal/storage`.
+The last three were not examined.
 
 **Where the run's time goes now.** On the development machine the full
-run, of about 20 seconds, is still paced by `internal/api` (about 17
-seconds), most of it `TestAWholeGamePlayedThroughTheAPI` (about 12 within
-a full run), which keeps the real AI players. `internal/storage` follows
-at about 10. Work on other packages saves CPU but not time. A further cut
-in the run needs that test faster, and its levers below were each
-rejected or set aside: reopening one is a decision to raise first. At
-about 20 seconds the run may not be worth it.
+run, of about 19 seconds, is still paced by `internal/api` (15 to 17
+seconds), nearly all of it `TestAWholeGamePlayedThroughTheAPI` (12 to 16
+within a full run), which keeps the real AI players. `internal/storage`
+follows at about 10. Some 3.5 seconds pass outside the Go tests, before
+the first package starts and after the last ends (the databases, the
+build, the drop): not examined. Work on other packages saves CPU but not
+time. A further cut in the run needs the whole-game test faster, and its
+levers below were each rejected or set aside: reopening one is a decision
+to raise first. A start of its own for that test needs a package of its
+own, so that it runs as a separate process, and the game helpers shared
+with it: not thought worth about a second. At about 19 seconds the run may
+not be worth more work.
 
 Two candidates were examined and set aside:
 

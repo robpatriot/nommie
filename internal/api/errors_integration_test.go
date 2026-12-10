@@ -142,6 +142,7 @@ func outcomes() []outcome {
 }
 
 func TestEveryKindOfFailureIsAnsweredAndLoggedOnce(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 
@@ -190,6 +191,7 @@ func checkAfter(t *testing.T, err error, header http.Header, detail *nommiev1.Er
 }
 
 func TestTheWholeChainOfCausesIsLogged(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 	logs := &sink{}
@@ -209,6 +211,7 @@ func TestTheWholeChainOfCausesIsLogged(t *testing.T) {
 }
 
 func TestASuccessfulCallIsAnsweredAndNotLoggedAsAFailure(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 	logs := &sink{}
@@ -231,6 +234,7 @@ func TestASuccessfulCallIsAnsweredAndNotLoggedAsAFailure(t *testing.T) {
 
 // A call whose caller went away is answered canceled, with no detail.
 func TestACancelledCallIsAnsweredCanceledWithoutDetail(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 
