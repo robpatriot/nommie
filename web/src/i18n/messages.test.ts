@@ -1,3 +1,5 @@
+// The parser use-intl itself runs, kept at use-intl's version, so that this
+// check and the page read a message alike.
 import {
   parse,
   TYPE,

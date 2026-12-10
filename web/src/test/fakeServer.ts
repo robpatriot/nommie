@@ -37,7 +37,7 @@ export interface FakeServer {
   readonly received: readonly ReceivedCall[];
   /**
    * While true, no call reaches the server: each fails as the browser's
-   * fetch does when no answer arrives at all.
+   * fetch does when no answer arrives at all, and none is in `received`.
    */
   offline: boolean;
   /**

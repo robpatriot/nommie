@@ -48,7 +48,8 @@ type Game struct {
 	Number int               `json:"game"`
 	Scores [engine.Seats]int `json:"scores"`
 	// Winners are the seats the engine names as winners: more than one when
-	// the top score is shared.
+	// the top score is shared. They are whole numbers because a slice of
+	// engine.Seat is a slice of bytes, which encoding/json writes as base64.
 	Winners []int `json:"winners"`
 	// Faults counts, for each seat, the moves its player failed to make
 	// legally, each replaced by a fallback. It is absent when there were

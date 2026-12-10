@@ -27,6 +27,8 @@ WHERE id = sqlc.arg(id) AND version = sqlc.arg(version);
 
 -- name: ListStartedGamesWithAI :many
 -- Whose move it is depends on the rules of play, so this does not ask.
+-- No index serves it: it is read once, at start-up. Look again if the
+-- number of games in play ever makes start-up slow.
 SELECT g.id
 FROM games g
 WHERE g.phase IN ('bidding', 'trump_selection', 'playing')

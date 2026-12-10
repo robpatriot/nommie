@@ -112,6 +112,13 @@ A change to the table (joining, leaving, readiness, AI seats, starting)
 takes the same path through `gameservice.Service.ChangeTable` and
 `engine.ApplyTable`.
 
+## Words
+
+"The pregame" is the phase before a game starts; a game in it is "a game
+not yet started", never "a pregame". Code names it `Pregame`, as it names
+`Bidding`. "The lobby" is only the page where games are listed, its lists
+and its stream.
+
 ## Map of the code
 
 Programs, in `cmd/`:
@@ -184,7 +191,8 @@ through; the `justfile` names the everyday commands.
   in every locale.
 - **The schema:** edit `internal/storage/migrations/0001_initial.sql` in
   place, write queries in `internal/storage/queries`, run `scripts/generate`,
-  and change the loader and writer. A stored value derived from a rule must
+  and change the loader and writer. Then `just db-reset` rebuilds the
+  development database; the test databases are rebuilt on every run. A stored value derived from a rule must
   be checked by the replay test (`internal/storage/derived_test.go`).
 - **A stream:** its logic in a package of its own beside the existing
   three, free of the transport; the shared pieces from `internal/liveness`;

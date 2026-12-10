@@ -63,7 +63,7 @@ When an item is decided, record the outcome in `decisions.md`, remove the decisi
 
 ### O-38 — How the finished-games list gets its final scores [Storage]
 **Question:** Are a finished game's final scores summed from its round scores when the list is read, or stored when it finishes; and if stored, in two columns on `game_seats` or in a table of their own?
-**Background:** The lobby lists each player's five most recent finished games with their final scores, and a history page lists all of them (D-26). Stored round scores are per round (D-15). Summing 104 rows for each game listed may be fine. D-15 allows storing a finished game's result, written from the engine's result, if it is not. Whatever is chosen, the winner comes from the engine, never from a query (D-12). Columns on `game_seats` were once agreed and then reopened before anything was built; the options and their trade-offs are set out in the handover, under the third part of step 6's seventh pull request.
+**Background:** The lobby lists each player's five most recent finished games with their final scores, and a history page lists all of them (D-26). Stored round scores are per round (D-15). Summing 104 rows for each game listed may be fine. D-15 allows storing a finished game's result, written from the engine's result, if it is not. Whatever is chosen, the winner comes from the engine, never from a query (D-12). Columns on `game_seats` were once agreed and then reopened before anything was built; the options and their trade-offs are set out in `docs/setup/backend-stream.md`, under finished games.
 **When:** at step 6 of the build order (D-51), with the query for the list.
 
 ### O-40 — Whether to record when an AI played a seat for a human [Storage]

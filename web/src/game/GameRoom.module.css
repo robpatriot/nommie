@@ -2,6 +2,8 @@
  * The room fills the window below the header. The play view is taken out of
  * the flow so that it adds nothing to the room's height: the room's size
  * comes from the window alone, and the table is laid out for that size.
+ * In the flow, the grid row of 1fr with only a minimum height would grow to
+ * its content, and the table drawn in it would grow past the window.
  */
 .room {
   position: relative;

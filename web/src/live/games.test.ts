@@ -6,6 +6,10 @@ import { createFakeServer } from "../test/fakeServer";
 import { createConnectivity } from "./connectivity";
 import { createGames } from "./games";
 
+// Only these tests can tell a doubled stream: in strict mode React takes and
+// releases a game within one task, and a game closed at once never reaches
+// the fake server, so a page's test sees nothing amiss.
+
 function setup() {
   const streams: GameStreams = driveStreams();
   const server = createFakeServer({ game: { watchGame: streams.handler } });

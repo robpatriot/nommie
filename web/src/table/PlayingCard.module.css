@@ -1,6 +1,8 @@
 /*
  * The card is the container its face measures: every size on the face is a
  * share of the card's width (cqw), so one card looks alike at any size.
+ * The card's own rules cannot use cqw: a container's own styles measure the
+ * container above it, here the window.
  */
 .card {
   position: absolute;

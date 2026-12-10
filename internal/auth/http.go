@@ -53,7 +53,9 @@ const (
 	providerTimeout = 10 * time.Second
 
 	// lookupTimeout bounds the look-up of a request's session, which comes
-	// before every call and stream.
+	// before every call and stream. It has no test: one needs a database
+	// that accepts a connection and never answers, and a test may not wait
+	// three real seconds.
 	lookupTimeout = 3 * time.Second
 )
 

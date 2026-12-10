@@ -324,6 +324,7 @@ Store games in normalised tables. A snapshot-per-game design was considered and 
    - Forbidden: SQL or service code computing a rule for itself; storing values that are not final yet (v2 stored a placeholder winner of 255). The facts stay the authority: every stored derived value must be recomputable from them, a test replays the facts through the engine and checks that each one matches, and a mismatch is a fault in the writer.
 2. **One loader.** A single function turns rows into engine state; everything goes through it.
 3. **No rules in SQL.** Queries fetch rows by key and order; they never decide who won.
+4. **A finished game keeps every bid and card,** about 1,150 small rows a game. This was questioned and kept. If size ever becomes a problem, trim finished games then, to their scores or to their bids and scores: rows can be removed later and never recovered.
 
 **Shape:** `games`, `game_seats`, `rounds` (dealer, trump), `bids`, `tricks` (leader, winner), `plays`, `round_scores`, plus users, sessions, settings and admin audit. Hands need no table: dealing is deterministic from the game seed, so a hand is the dealt cards minus the cards played. The `bids` and `plays` tables double as the action log.
 

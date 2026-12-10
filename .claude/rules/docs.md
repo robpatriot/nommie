@@ -13,3 +13,9 @@ the Rust one.
 - When a code change makes a document wrong, fix the document in the same change.
 - Keep documents short and dense. Include code only where it clarifies an
   interface, invariant or data structure.
+
+Everywhere, `docs/setup/` included: a trap learned the hard way goes, in
+order of preference, into a check (a lint rule or a test), a comment where
+the edit is made, or a rules file in `.claude/rules/` scoped by `paths` to
+its area. A rules file holds only traps with no single place in the code, at
+most about a dozen of them.

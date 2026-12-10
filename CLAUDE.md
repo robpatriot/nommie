@@ -46,9 +46,11 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   a fresh session, with no memory of this one, could carry out the next
   unit: what was built, what comes next, the open points to raise, and
   anything learned the hard way. `docs/setup/handover-to-claude-code.md` is
-  the entry point. Do not plan the next unit: proposing its plan is the next
-  session's task. A task edits only the parts of the handover that are
-  about its own work.
+  the entry point and says which file holds each track of work. Do not plan
+  the next unit: proposing its plan is the next session's task. A task edits
+  its own track's file, and in the handover only its status line and the
+  order of work; work on the Claude Code setup itself also keeps its
+  "Later setup stages" section.
 - Then stop, with every change uncommitted in the working tree, and
   summarise it. The diff is reviewed in the editor. Do not commit, push or
   open a pull request before approval.
@@ -177,3 +179,6 @@ Tier definitions and rules for writing tests: `docs/testing.md`.
 - Do not poll GitHub in a tight loop; it draws a rate-limit warning. Wait for
   a pull request's checks with `gh pr checks <number> --watch --interval 15`,
   then confirm they ran on the latest commit.
+- `scripts/generate --check` compares with what git has committed, so it
+  fails on uncommitted work that changes or adds generated code. Check
+  instead that a second `scripts/generate` changes nothing.
