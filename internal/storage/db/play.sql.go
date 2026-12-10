@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const insertBid = `-- name: InsertBid :exec
+const InsertBid = `-- name: InsertBid :exec
 INSERT INTO bids (game_id, round, position, seat, tricks)
 VALUES ($1, $2, $3, $4, $5)
 `
@@ -25,7 +25,7 @@ type InsertBidParams struct {
 }
 
 func (q *Queries) InsertBid(ctx context.Context, arg InsertBidParams) error {
-	_, err := q.db.Exec(ctx, insertBid,
+	_, err := q.db.Exec(ctx, InsertBid,
 		arg.GameID,
 		arg.Round,
 		arg.Position,
@@ -35,7 +35,7 @@ func (q *Queries) InsertBid(ctx context.Context, arg InsertBidParams) error {
 	return err
 }
 
-const insertPlay = `-- name: InsertPlay :exec
+const InsertPlay = `-- name: InsertPlay :exec
 INSERT INTO plays (game_id, round, trick, position, seat, card)
 VALUES ($1, $2, $3, $4, $5, $6)
 `
@@ -50,7 +50,7 @@ type InsertPlayParams struct {
 }
 
 func (q *Queries) InsertPlay(ctx context.Context, arg InsertPlayParams) error {
-	_, err := q.db.Exec(ctx, insertPlay,
+	_, err := q.db.Exec(ctx, InsertPlay,
 		arg.GameID,
 		arg.Round,
 		arg.Trick,
@@ -61,7 +61,7 @@ func (q *Queries) InsertPlay(ctx context.Context, arg InsertPlayParams) error {
 	return err
 }
 
-const insertRound = `-- name: InsertRound :exec
+const InsertRound = `-- name: InsertRound :exec
 INSERT INTO rounds (game_id, number, dealer)
 VALUES ($1, $2, $3)
 `
@@ -73,11 +73,11 @@ type InsertRoundParams struct {
 }
 
 func (q *Queries) InsertRound(ctx context.Context, arg InsertRoundParams) error {
-	_, err := q.db.Exec(ctx, insertRound, arg.GameID, arg.Number, arg.Dealer)
+	_, err := q.db.Exec(ctx, InsertRound, arg.GameID, arg.Number, arg.Dealer)
 	return err
 }
 
-const insertRoundScore = `-- name: InsertRoundScore :exec
+const InsertRoundScore = `-- name: InsertRoundScore :exec
 INSERT INTO round_scores (game_id, round, seat, tricks_won, score)
 VALUES ($1, $2, $3, $4, $5)
 `
@@ -91,7 +91,7 @@ type InsertRoundScoreParams struct {
 }
 
 func (q *Queries) InsertRoundScore(ctx context.Context, arg InsertRoundScoreParams) error {
-	_, err := q.db.Exec(ctx, insertRoundScore,
+	_, err := q.db.Exec(ctx, InsertRoundScore,
 		arg.GameID,
 		arg.Round,
 		arg.Seat,
@@ -101,7 +101,7 @@ func (q *Queries) InsertRoundScore(ctx context.Context, arg InsertRoundScorePara
 	return err
 }
 
-const insertTrick = `-- name: InsertTrick :exec
+const InsertTrick = `-- name: InsertTrick :exec
 INSERT INTO tricks (game_id, round, number, leader)
 VALUES ($1, $2, $3, $4)
 `
@@ -114,7 +114,7 @@ type InsertTrickParams struct {
 }
 
 func (q *Queries) InsertTrick(ctx context.Context, arg InsertTrickParams) error {
-	_, err := q.db.Exec(ctx, insertTrick,
+	_, err := q.db.Exec(ctx, InsertTrick,
 		arg.GameID,
 		arg.Round,
 		arg.Number,
@@ -123,7 +123,7 @@ func (q *Queries) InsertTrick(ctx context.Context, arg InsertTrickParams) error 
 	return err
 }
 
-const listBids = `-- name: ListBids :many
+const ListBids = `-- name: ListBids :many
 SELECT round, position, seat, tricks
 FROM bids
 WHERE game_id = $1
@@ -138,7 +138,7 @@ type ListBidsRow struct {
 }
 
 func (q *Queries) ListBids(ctx context.Context, gameID int64) ([]ListBidsRow, error) {
-	rows, err := q.db.Query(ctx, listBids, gameID)
+	rows, err := q.db.Query(ctx, ListBids, gameID)
 	if err != nil {
 		return nil, err
 	}
@@ -162,19 +162,15 @@ func (q *Queries) ListBids(ctx context.Context, gameID int64) ([]ListBidsRow, er
 	return items, nil
 }
 
-const listFinalTrickPlays = `-- name: ListFinalTrickPlays :many
+const ListFinalTrickPlays = `-- name: ListFinalTrickPlays :many
 SELECT t.number, t.leader, t.winner, p.position, p.seat, p.card
 FROM tricks t
 JOIN plays p ON p.game_id = t.game_id AND p.round = t.round AND p.trick = t.number
-WHERE t.game_id = $1 AND t.round = $2
-  AND t.number = (SELECT max(number) FROM tricks WHERE game_id = $1 AND round = $2)
+WHERE t.game_id = $1
+  AND t.round = (SELECT max(s.round) FROM round_scores s WHERE s.game_id = $1)
+  AND t.number = (SELECT max(tl.number) FROM tricks tl WHERE tl.game_id = t.game_id AND tl.round = t.round)
 ORDER BY p.position
 `
-
-type ListFinalTrickPlaysParams struct {
-	GameID int64
-	Round  int16
-}
 
 type ListFinalTrickPlaysRow struct {
 	Number   int16
@@ -185,10 +181,10 @@ type ListFinalTrickPlaysRow struct {
 	Card     string
 }
 
-// The cards of the last trick stored for a round, with who led and who won
-// it.
-func (q *Queries) ListFinalTrickPlays(ctx context.Context, arg ListFinalTrickPlaysParams) ([]ListFinalTrickPlaysRow, error) {
-	rows, err := q.db.Query(ctx, listFinalTrickPlays, arg.GameID, arg.Round)
+// The cards of the last trick stored for the latest round that has scores,
+// with who led and who won it.
+func (q *Queries) ListFinalTrickPlays(ctx context.Context, gameID int64) ([]ListFinalTrickPlaysRow, error) {
+	rows, err := q.db.Query(ctx, ListFinalTrickPlays, gameID)
 	if err != nil {
 		return nil, err
 	}
@@ -214,34 +210,31 @@ func (q *Queries) ListFinalTrickPlays(ctx context.Context, arg ListFinalTrickPla
 	return items, nil
 }
 
-const listPlays = `-- name: ListPlays :many
-SELECT trick, position, seat, card
-FROM plays
-WHERE game_id = $1 AND round = $2
-ORDER BY trick, position
+const ListLatestRoundPlays = `-- name: ListLatestRoundPlays :many
+SELECT p.trick, p.position, p.seat, p.card
+FROM plays p
+WHERE p.game_id = $1
+  AND p.round = (SELECT max(r.number) FROM rounds r WHERE r.game_id = $1)
+ORDER BY p.trick, p.position
 `
 
-type ListPlaysParams struct {
-	GameID int64
-	Round  int16
-}
-
-type ListPlaysRow struct {
+type ListLatestRoundPlaysRow struct {
 	Trick    int16
 	Position int16
 	Seat     int16
 	Card     string
 }
 
-func (q *Queries) ListPlays(ctx context.Context, arg ListPlaysParams) ([]ListPlaysRow, error) {
-	rows, err := q.db.Query(ctx, listPlays, arg.GameID, arg.Round)
+// The cards played in the latest round stored for the game.
+func (q *Queries) ListLatestRoundPlays(ctx context.Context, gameID int64) ([]ListLatestRoundPlaysRow, error) {
+	rows, err := q.db.Query(ctx, ListLatestRoundPlays, gameID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListPlaysRow
+	var items []ListLatestRoundPlaysRow
 	for rows.Next() {
-		var i ListPlaysRow
+		var i ListLatestRoundPlaysRow
 		if err := rows.Scan(
 			&i.Trick,
 			&i.Position,
@@ -258,7 +251,45 @@ func (q *Queries) ListPlays(ctx context.Context, arg ListPlaysParams) ([]ListPla
 	return items, nil
 }
 
-const listRoundScores = `-- name: ListRoundScores :many
+const ListLatestRoundTricks = `-- name: ListLatestRoundTricks :many
+SELECT t.number, t.leader, t.winner
+FROM tricks t
+WHERE t.game_id = $1
+  AND t.round = (SELECT max(r.number) FROM rounds r WHERE r.game_id = $1)
+ORDER BY t.number
+`
+
+type ListLatestRoundTricksRow struct {
+	Number int16
+	Leader int16
+	Winner pgtype.Int2
+}
+
+// The tricks of the latest round stored for the game. The loader's queries
+// are sent together, so none can be given a round that another found.
+// The subquery is given the game's id and not the outer row's: it is then
+// run once, where one tied to the outer row is run for every row.
+func (q *Queries) ListLatestRoundTricks(ctx context.Context, gameID int64) ([]ListLatestRoundTricksRow, error) {
+	rows, err := q.db.Query(ctx, ListLatestRoundTricks, gameID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLatestRoundTricksRow
+	for rows.Next() {
+		var i ListLatestRoundTricksRow
+		if err := rows.Scan(&i.Number, &i.Leader, &i.Winner); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ListRoundScores = `-- name: ListRoundScores :many
 SELECT round, seat, tricks_won, score
 FROM round_scores
 WHERE game_id = $1
@@ -273,7 +304,7 @@ type ListRoundScoresRow struct {
 }
 
 func (q *Queries) ListRoundScores(ctx context.Context, gameID int64) ([]ListRoundScoresRow, error) {
-	rows, err := q.db.Query(ctx, listRoundScores, gameID)
+	rows, err := q.db.Query(ctx, ListRoundScores, gameID)
 	if err != nil {
 		return nil, err
 	}
@@ -297,7 +328,7 @@ func (q *Queries) ListRoundScores(ctx context.Context, gameID int64) ([]ListRoun
 	return items, nil
 }
 
-const listRounds = `-- name: ListRounds :many
+const ListRounds = `-- name: ListRounds :many
 SELECT number, dealer, trump
 FROM rounds
 WHERE game_id = $1
@@ -311,7 +342,7 @@ type ListRoundsRow struct {
 }
 
 func (q *Queries) ListRounds(ctx context.Context, gameID int64) ([]ListRoundsRow, error) {
-	rows, err := q.db.Query(ctx, listRounds, gameID)
+	rows, err := q.db.Query(ctx, ListRounds, gameID)
 	if err != nil {
 		return nil, err
 	}
@@ -330,45 +361,7 @@ func (q *Queries) ListRounds(ctx context.Context, gameID int64) ([]ListRoundsRow
 	return items, nil
 }
 
-const listTricks = `-- name: ListTricks :many
-SELECT number, leader, winner
-FROM tricks
-WHERE game_id = $1 AND round = $2
-ORDER BY number
-`
-
-type ListTricksParams struct {
-	GameID int64
-	Round  int16
-}
-
-type ListTricksRow struct {
-	Number int16
-	Leader int16
-	Winner pgtype.Int2
-}
-
-func (q *Queries) ListTricks(ctx context.Context, arg ListTricksParams) ([]ListTricksRow, error) {
-	rows, err := q.db.Query(ctx, listTricks, arg.GameID, arg.Round)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListTricksRow
-	for rows.Next() {
-		var i ListTricksRow
-		if err := rows.Scan(&i.Number, &i.Leader, &i.Winner); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const setTrickWinner = `-- name: SetTrickWinner :execrows
+const SetTrickWinner = `-- name: SetTrickWinner :execrows
 UPDATE tricks
 SET winner = $4
 WHERE game_id = $1 AND round = $2 AND number = $3 AND winner IS NULL
@@ -382,7 +375,7 @@ type SetTrickWinnerParams struct {
 }
 
 func (q *Queries) SetTrickWinner(ctx context.Context, arg SetTrickWinnerParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setTrickWinner,
+	result, err := q.db.Exec(ctx, SetTrickWinner,
 		arg.GameID,
 		arg.Round,
 		arg.Number,
@@ -394,7 +387,7 @@ func (q *Queries) SetTrickWinner(ctx context.Context, arg SetTrickWinnerParams) 
 	return result.RowsAffected(), nil
 }
 
-const setTrump = `-- name: SetTrump :execrows
+const SetTrump = `-- name: SetTrump :execrows
 UPDATE rounds
 SET trump = $3
 WHERE game_id = $1 AND number = $2 AND trump IS NULL
@@ -407,7 +400,7 @@ type SetTrumpParams struct {
 }
 
 func (q *Queries) SetTrump(ctx context.Context, arg SetTrumpParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setTrump, arg.GameID, arg.Number, arg.Trump)
+	result, err := q.db.Exec(ctx, SetTrump, arg.GameID, arg.Number, arg.Trump)
 	if err != nil {
 		return 0, err
 	}

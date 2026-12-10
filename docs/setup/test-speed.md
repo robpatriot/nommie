@@ -115,32 +115,40 @@ server should leave small answers uncompressed in production
 (`connect.WithCompressMinBytes`), which is a change of behaviour and a
 decision to raise.
 
+**A game loaded in one round trip (done).** Every read of a game was
+up to ten round trips: a begin, up to eight queries and a commit. The loader now
+sends its queries as one batch (`internal/storage/fetch.go`), so a read
+is three. The batch is written by hand with the query text and row types
+`sqlc` generates, which `emit_exported_queries` in `sqlc.yaml` makes
+visible to `internal/storage`; the tricks, plays and final-trick queries
+find their round for themselves. On the development machine the
+whole-game API test alone went from about 15 seconds to about 10, and the
+full run from between 25.4 and 26.6 seconds to between 19.4 and 21.6
+(four runs). Learned on the
+way: a hand-written file cannot live in `internal/storage/db`, because
+`scripts/generate` empties that folder. `sqlc` rejects an unqualified
+column in a subquery on a table that shares the column's name with the
+outer one ("column reference is ambiguous"), so those queries name each
+column's table. And a subquery that finds the round from the outer row's
+game id, not from the parameter, is run for every row: it cost the
+whole-game test 2 of its seconds until it was given the parameter.
+
 The slowest tests outside `internal/api` are now, on the development
 machine, `TestLoadRefusesAStartedGameWithAFreeSeat` (about 8 seconds) and
 `TestLoadRefusesDamagedFinishedGame` (about 7.5), both in
 `internal/storage`. Neither was examined.
 
 **Where the run's time goes now.** On the development machine the full
-run is paced by `internal/api` (about 27.5 of 29 seconds), most of it
-`TestAWholeGamePlayedThroughTheAPI`, which keeps the real AI players.
-Work on other packages saves CPU but not time. A further cut in the run
-needs that test faster, and its levers below were each rejected, set
-aside or parked: reopening one is a decision to raise first. At about 29
-seconds the run may not be worth it.
+run, of about 20 seconds, is still paced by `internal/api` (about 17
+seconds), most of it `TestAWholeGamePlayedThroughTheAPI` (about 12 within
+a full run), which keeps the real AI players. `internal/storage` follows
+at about 10. Work on other packages saves CPU but not time. A further cut
+in the run needs that test faster, and its levers below were each
+rejected or set aside: reopening one is a decision to raise first. At
+about 20 seconds the run may not be worth it.
 
-Three candidates were examined and set aside:
+Two candidates were examined and set aside:
 
-- **Loading a game in one round trip.** Every read of a game is eleven
-  round trips: a begin, nine queries in `storage.Load` and a commit. With
-  the profile above, sending them together would trim perhaps 10 to 15%
-  from the API's whole-game test and a millisecond or two from a request
-  in production. sqlc cannot send different queries together, so the
-  loader would need batching written by hand beside the generated code, a
-  change to `sqlc.yaml` and a note in D-15. Parked: a modest gain for that
-  cost. That estimate came from the cloud session's profile. On the
-  development machine, where the test waits on Postgres for about 7 of
-  its seconds and `storage.Load` for about half of those, the gain may be
-  3 to 4 of the test's 15 seconds: an estimate, not trialled.
 - **Fewer requests in the API's whole-game test.** It makes about 3,000
   requests for some 900 moves: the player to act reads its own view,
   moves, and reads the game again; about 380 more read the game as every

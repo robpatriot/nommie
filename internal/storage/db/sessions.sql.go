@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const deleteEndedSessions = `-- name: DeleteEndedSessions :exec
+const DeleteEndedSessions = `-- name: DeleteEndedSessions :exec
 DELETE FROM sessions
 WHERE expires_at <= $1 OR last_seen_at <= $2
 `
@@ -24,20 +24,20 @@ type DeleteEndedSessionsParams struct {
 // Removes every session past its expiry, or last used at or before the
 // given instant.
 func (q *Queries) DeleteEndedSessions(ctx context.Context, arg DeleteEndedSessionsParams) error {
-	_, err := q.db.Exec(ctx, deleteEndedSessions, arg.Now, arg.UnusedSince)
+	_, err := q.db.Exec(ctx, DeleteEndedSessions, arg.Now, arg.UnusedSince)
 	return err
 }
 
-const deleteSession = `-- name: DeleteSession :exec
+const DeleteSession = `-- name: DeleteSession :exec
 DELETE FROM sessions WHERE token_hash = $1
 `
 
 func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
-	_, err := q.db.Exec(ctx, deleteSession, tokenHash)
+	_, err := q.db.Exec(ctx, DeleteSession, tokenHash)
 	return err
 }
 
-const insertSession = `-- name: InsertSession :exec
+const InsertSession = `-- name: InsertSession :exec
 INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, expires_at)
 VALUES ($1, $2, $3, $3, $4)
 `
@@ -50,7 +50,7 @@ type InsertSessionParams struct {
 }
 
 func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) error {
-	_, err := q.db.Exec(ctx, insertSession,
+	_, err := q.db.Exec(ctx, InsertSession,
 		arg.TokenHash,
 		arg.UserID,
 		arg.CreatedAt,
@@ -59,7 +59,7 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) er
 	return err
 }
 
-const sessionByTokenHash = `-- name: SessionByTokenHash :one
+const SessionByTokenHash = `-- name: SessionByTokenHash :one
 SELECT s.user_id, s.created_at, s.last_seen_at, s.expires_at,
        u.email, u.display_name, u.is_admin
 FROM sessions s
@@ -78,7 +78,7 @@ type SessionByTokenHashRow struct {
 }
 
 func (q *Queries) SessionByTokenHash(ctx context.Context, tokenHash []byte) (SessionByTokenHashRow, error) {
-	row := q.db.QueryRow(ctx, sessionByTokenHash, tokenHash)
+	row := q.db.QueryRow(ctx, SessionByTokenHash, tokenHash)
 	var i SessionByTokenHashRow
 	err := row.Scan(
 		&i.UserID,
@@ -92,7 +92,7 @@ func (q *Queries) SessionByTokenHash(ctx context.Context, tokenHash []byte) (Ses
 	return i, err
 }
 
-const touchSession = `-- name: TouchSession :exec
+const TouchSession = `-- name: TouchSession :exec
 UPDATE sessions SET last_seen_at = $2
 WHERE token_hash = $1 AND last_seen_at < $2
 `
@@ -104,6 +104,6 @@ type TouchSessionParams struct {
 
 // Never moves the time backwards: two calls may arrive out of order.
 func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) error {
-	_, err := q.db.Exec(ctx, touchSession, arg.TokenHash, arg.LastSeenAt)
+	_, err := q.db.Exec(ctx, TouchSession, arg.TokenHash, arg.LastSeenAt)
 	return err
 }

@@ -11,20 +11,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const deleteGame = `-- name: DeleteGame :execrows
+const DeleteGame = `-- name: DeleteGame :execrows
 DELETE FROM games
 WHERE id = $1
 `
 
 func (q *Queries) DeleteGame(ctx context.Context, id int64) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteGame, id)
+	result, err := q.db.Exec(ctx, DeleteGame, id)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
 }
 
-const deleteSeats = `-- name: DeleteSeats :many
+const DeleteSeats = `-- name: DeleteSeats :many
 DELETE FROM game_seats
 WHERE game_id = $1
 RETURNING user_id, waiting_since
@@ -38,7 +38,7 @@ type DeleteSeatsRow struct {
 // Returns since when the game had been waiting on each user, so that the
 // rows written in their place can keep it.
 func (q *Queries) DeleteSeats(ctx context.Context, gameID int64) ([]DeleteSeatsRow, error) {
-	rows, err := q.db.Query(ctx, deleteSeats, gameID)
+	rows, err := q.db.Query(ctx, DeleteSeats, gameID)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +57,7 @@ func (q *Queries) DeleteSeats(ctx context.Context, gameID int64) ([]DeleteSeatsR
 	return items, nil
 }
 
-const getGame = `-- name: GetGame :one
+const GetGame = `-- name: GetGame :one
 SELECT id, name, seed, host_id, phase, version
 FROM games
 WHERE id = $1
@@ -73,7 +73,7 @@ type GetGameRow struct {
 }
 
 func (q *Queries) GetGame(ctx context.Context, id int64) (GetGameRow, error) {
-	row := q.db.QueryRow(ctx, getGame, id)
+	row := q.db.QueryRow(ctx, GetGame, id)
 	var i GetGameRow
 	err := row.Scan(
 		&i.ID,
@@ -86,7 +86,7 @@ func (q *Queries) GetGame(ctx context.Context, id int64) (GetGameRow, error) {
 	return i, err
 }
 
-const insertGame = `-- name: InsertGame :one
+const InsertGame = `-- name: InsertGame :one
 INSERT INTO games (name, seed, host_id, phase)
 VALUES ($1, $2, $3, $4)
 RETURNING id
@@ -100,7 +100,7 @@ type InsertGameParams struct {
 }
 
 func (q *Queries) InsertGame(ctx context.Context, arg InsertGameParams) (int64, error) {
-	row := q.db.QueryRow(ctx, insertGame,
+	row := q.db.QueryRow(ctx, InsertGame,
 		arg.Name,
 		arg.Seed,
 		arg.HostID,
@@ -111,7 +111,7 @@ func (q *Queries) InsertGame(ctx context.Context, arg InsertGameParams) (int64, 
 	return id, err
 }
 
-const insertSeat = `-- name: InsertSeat :exec
+const InsertSeat = `-- name: InsertSeat :exec
 INSERT INTO game_seats (game_id, seat, kind, user_id, joined, ai_personality, ai_difficulty, ready, waiting_since)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 `
@@ -129,7 +129,7 @@ type InsertSeatParams struct {
 }
 
 func (q *Queries) InsertSeat(ctx context.Context, arg InsertSeatParams) error {
-	_, err := q.db.Exec(ctx, insertSeat,
+	_, err := q.db.Exec(ctx, InsertSeat,
 		arg.GameID,
 		arg.Seat,
 		arg.Kind,
@@ -143,7 +143,7 @@ func (q *Queries) InsertSeat(ctx context.Context, arg InsertSeatParams) error {
 	return err
 }
 
-const listLobbyGames = `-- name: ListLobbyGames :many
+const ListLobbyGames = `-- name: ListLobbyGames :many
 SELECT g.id, g.name, g.phase, g.host_id,
        s.seat, s.kind, s.user_id, s.joined, s.ai_personality, s.ai_difficulty,
        u.display_name
@@ -172,7 +172,7 @@ type ListLobbyGamesRow struct {
 // each occupied seat and the name of the person on it. Every such game has
 // a seat occupied: an unstarted one is deleted when its last human leaves.
 func (q *Queries) ListLobbyGames(ctx context.Context) ([]ListLobbyGamesRow, error) {
-	rows, err := q.db.Query(ctx, listLobbyGames)
+	rows, err := q.db.Query(ctx, ListLobbyGames)
 	if err != nil {
 		return nil, err
 	}
@@ -203,7 +203,7 @@ func (q *Queries) ListLobbyGames(ctx context.Context) ([]ListLobbyGamesRow, erro
 	return items, nil
 }
 
-const listSeats = `-- name: ListSeats :many
+const ListSeats = `-- name: ListSeats :many
 SELECT seat, kind, user_id, joined, ai_personality, ai_difficulty, ready
 FROM game_seats
 WHERE game_id = $1
@@ -221,7 +221,7 @@ type ListSeatsRow struct {
 }
 
 func (q *Queries) ListSeats(ctx context.Context, gameID int64) ([]ListSeatsRow, error) {
-	rows, err := q.db.Query(ctx, listSeats, gameID)
+	rows, err := q.db.Query(ctx, ListSeats, gameID)
 	if err != nil {
 		return nil, err
 	}
@@ -248,7 +248,7 @@ func (q *Queries) ListSeats(ctx context.Context, gameID int64) ([]ListSeatsRow, 
 	return items, nil
 }
 
-const listStartedGamesWithAI = `-- name: ListStartedGamesWithAI :many
+const ListStartedGamesWithAI = `-- name: ListStartedGamesWithAI :many
 SELECT g.id
 FROM games g
 WHERE g.phase IN ('bidding', 'trump_selection', 'playing')
@@ -260,7 +260,7 @@ ORDER BY g.id
 // No index serves it: it is read once, at start-up. Look again if the
 // number of games in play ever makes start-up slow.
 func (q *Queries) ListStartedGamesWithAI(ctx context.Context) ([]int64, error) {
-	rows, err := q.db.Query(ctx, listStartedGamesWithAI)
+	rows, err := q.db.Query(ctx, ListStartedGamesWithAI)
 	if err != nil {
 		return nil, err
 	}
@@ -279,7 +279,7 @@ func (q *Queries) ListStartedGamesWithAI(ctx context.Context) ([]int64, error) {
 	return items, nil
 }
 
-const listWaitingGames = `-- name: ListWaitingGames :many
+const ListWaitingGames = `-- name: ListWaitingGames :many
 SELECT s.game_id
 FROM game_seats s
 WHERE s.user_id = $1 AND s.waiting_since IS NOT NULL
@@ -294,7 +294,7 @@ ORDER BY NOT EXISTS (
 // The games waiting on a user: those with another human playing first, then
 // the longest waiting, then by id.
 func (q *Queries) ListWaitingGames(ctx context.Context, userID pgtype.Int8) ([]int64, error) {
-	rows, err := q.db.Query(ctx, listWaitingGames, userID)
+	rows, err := q.db.Query(ctx, ListWaitingGames, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -313,7 +313,7 @@ func (q *Queries) ListWaitingGames(ctx context.Context, userID pgtype.Int8) ([]i
 	return items, nil
 }
 
-const lockGame = `-- name: LockGame :one
+const LockGame = `-- name: LockGame :one
 SELECT id, name, seed, host_id, phase, version
 FROM games
 WHERE id = $1
@@ -330,7 +330,7 @@ type LockGameRow struct {
 }
 
 func (q *Queries) LockGame(ctx context.Context, id int64) (LockGameRow, error) {
-	row := q.db.QueryRow(ctx, lockGame, id)
+	row := q.db.QueryRow(ctx, LockGame, id)
 	var i LockGameRow
 	err := row.Scan(
 		&i.ID,
@@ -343,7 +343,7 @@ func (q *Queries) LockGame(ctx context.Context, id int64) (LockGameRow, error) {
 	return i, err
 }
 
-const setWaiting = `-- name: SetWaiting :exec
+const SetWaiting = `-- name: SetWaiting :exec
 UPDATE game_seats
 SET waiting_since = CASE
         WHEN kind = 'human' AND user_id = ANY($1::bigint[])
@@ -362,11 +362,11 @@ type SetWaitingParams struct {
 // was already waiting on keeps its time, and a wait that begins is given the
 // instant passed.
 func (q *Queries) SetWaiting(ctx context.Context, arg SetWaitingParams) error {
-	_, err := q.db.Exec(ctx, setWaiting, arg.Users, arg.Since, arg.GameID)
+	_, err := q.db.Exec(ctx, SetWaiting, arg.Users, arg.Since, arg.GameID)
 	return err
 }
 
-const updateGame = `-- name: UpdateGame :execrows
+const UpdateGame = `-- name: UpdateGame :execrows
 UPDATE games
 SET version    = version + 1,
     host_id    = $1,
@@ -388,7 +388,7 @@ type UpdateGameParams struct {
 // Matches the version as well as the id, so that a change made from a stale
 // read touches no row.
 func (q *Queries) UpdateGame(ctx context.Context, arg UpdateGameParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateGame,
+	result, err := q.db.Exec(ctx, UpdateGame,
 		arg.HostID,
 		arg.Phase,
 		arg.Started,
