@@ -50,20 +50,12 @@ func (e *env) rowsOfGame(id storage.GameID) map[string]int {
 // playOut moves a game, whose seats the human and AI players hold, to its end.
 func (e *env) playOut(id storage.GameID, human engine.PlayerID) {
 	e.t.Helper()
+	v := e.view(id, human)
 	for range 3000 {
-		v := e.view(id, human)
 		if _, done := v.View.(engine.FinishedView); done {
 			return
 		}
-		seat, ok := toAct(v.View)
-		if !ok {
-			e.t.Fatalf("no one is to act in a %T", v.View)
-		}
-		if mine, seated := viewerOf(v.View).Seat(); seated && mine == seat {
-			e.move(id, human, legalMove(e.t, v.View))
-		} else {
-			e.aiMove(id, human)
-		}
+		_, v = e.step(id, human, v)
 	}
 	e.t.Fatal("the game did not finish in 3000 moves")
 }

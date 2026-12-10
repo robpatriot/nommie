@@ -147,19 +147,28 @@ comes only where a step needs the other:
 Timed on 2026-12-10. The fake clock's `settle()` now yields once with
 `setImmediate`, not five times with a zero timer, which took the
 front-end run from about 11 seconds to about 6.5. Five yields had never
-been needed: every count from one up passes, and none fails 39 tests. The
-rest is open, each a decision to raise before any work, and none placed
-in the order above:
+been needed: every count from one up passes, and none fails 39 tests.
 
-- The integration tier is the slowest scope: about 80 seconds here and 70
-  to 115 in CI. Seven tests that play a whole game through the database
-  take 18 to 36 seconds each. One such game sent some 73,600 statements,
-  about 84 a move. The cost is round trips, not slow queries or disk:
-  `deploy/compose.dev.yaml` already turns off `fsync` and
-  `synchronous_commit`, and turning off `full_page_writes` changed nothing.
-- In `internal/gameservice`, the helpers that drive a game (`aiDueStep`,
-  `aiMove`, `table`) read the whole game about 6.7 times a move and write it
-  once. Fewer reads there is a change to tests alone.
+In `internal/gameservice`, the tests that play a whole game read it about
+6.7 times a move. They now drive it with the helper `step`, which carries
+each view it returns into the next move and so reads once a move, twice
+for a move by a human other than the one viewing.
+The package's statements fell from 368,000 to 151,000 and its time alone
+from 37 seconds to 18. `advanceUntil` and `advanceToHuman` still read
+afresh each move: they are short, and they move only one human. Planted
+faults in the lobby mark and in `AIDue` still failed the tests.
+
+The rest is open, each a decision to raise before any work, and none
+placed in the order above:
+
+- The integration tier was the slowest scope: about 80 seconds here and 70
+  to 115 in CI, before the change above. A game played through the
+  database sent some 73,600 statements, about 84 a move. The cost is round
+  trips, not slow queries or disk: `deploy/compose.dev.yaml` already turns
+  off `fsync` and `synchronous_commit`, and turning off `full_page_writes`
+  changed nothing. `internal/api` (about 40 seconds) is now the package
+  the run waits for; its whole-game test reads every player's snapshot on
+  purpose.
 - Every read of a game is eleven round trips: a begin, nine queries in
   `storage.Load` and a commit. Sending them in one round trip would speed
   production as well as the tests.
@@ -170,6 +179,10 @@ in the order above:
 - Timing a run by test: `scripts/test backend --verbose -- -json` prints
   `go test`'s events; those that end a test or a package carry its elapsed
   time.
+- Counting statements: set Postgres's `log_statement` to `all` for one
+  run, then count the lines `docker logs` shows matching
+  `LOG:  (execute [^:]*|statement):`. The driver logs `execute` with the
+  statement's name before the colon.
 
 ### What came before
 
@@ -1317,6 +1330,13 @@ Checked on 2026-12-03 with version 2.1.335. Check again before relying on them.
   It waits for checks by subscribing to the pull request's activity, not
   with `gh pr checks --watch`. Whether `CLAUDE.md` should name these is
   open.
+- The cloud environment's setup script, kept in the environment's settings
+  and not in the repository, installs the golangci-lint that
+  `.golangci-lint-version` names (the image's own copy is older), `column`
+  for `scripts/worktree list`, and a session-start hook in
+  `/root/.claude/settings.json` that starts Docker when it is not running.
+  Whether that hook runs in a new session was not yet seen: if Docker is
+  down, start it with `setsid dockerd >/tmp/dockerd.log 2>&1 &`.
 
 - Who writes which tests: the test engineer writes every test that comes from
   a specification, worked examples and properties alike. The main session
