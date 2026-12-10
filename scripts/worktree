@@ -254,25 +254,59 @@ cmd_new() {
   fi
 }
 
+# GitHub is asked only through its REST API: some environments, cloud
+# sessions among them, refuse its GraphQL API, which gh auth status and
+# gh pr use.
+
+# The login of the repository's owner, set by require_github or cmd_list.
+repo_owner=
+
+# github_owner: prints the login of the repository's owner. Reading the
+# repository shows that GitHub can be consulted about it.
+github_owner() {
+  local owner
+  owner=$(gh api 'repos/{owner}/{repo}' --jq .owner.login 2>/dev/null) && [ -n "$owner" ] || return 1
+  echo "$owner"
+}
+
 # pull_requests BRANCH: one line for each pull request from this
-# repository's branch of that name: number, state, head commit, base branch,
-# merge commit, then how it stands against its base.
+# repository's branch of that name: number, state (OPEN, MERGED or CLOSED),
+# head commit, base branch and merge commit. The REST API gives a merge
+# commit to an open pull request too, the trial merge GitHub keeps; only a
+# merged one's is reported, and "-" otherwise. No field is empty: read
+# splits on tabs and would merge an empty field into the next. The branch
+# is matched here as well as by GitHub's filter, which is not relied on
+# alone.
 pull_requests() {
-  gh pr list --head "$1" --state all --limit 100 \
-    --json number,state,headRefOid,baseRefName,mergeCommit,mergeStateStatus,isCrossRepository \
-    --jq '.[] | select(.isCrossRepository | not)
-          | [.number, .state, .headRefOid, .baseRefName, (.mergeCommit.oid // "-"), .mergeStateStatus]
-          | @tsv'
+  local lines
+  lines=$(gh api -X GET 'repos/{owner}/{repo}/pulls' \
+    -f head="$repo_owner:$1" -f state=all -f per_page=100 \
+    --jq '.[] | select(.head.repo.full_name == .base.repo.full_name)
+          | [.head.ref, .number,
+             (if .state == "open" then "OPEN" elif .merged_at then "MERGED" else "CLOSED" end),
+             .head.sha, .base.ref,
+             (if .merged_at then (.merge_commit_sha // "-") else "-" end)]
+          | @tsv') || return 1
+  awk -F'\t' -v branch="$1" '$1 == branch' <<<"$lines" | cut -f2-
+}
+
+# merge_standing NUMBER: how an open pull request stands against its base,
+# as GitHub names it (BEHIND, DIRTY, CLEAN and so on). It is shown, never
+# decided on, so a failure to read it shows as UNKNOWN.
+merge_standing() {
+  gh api "repos/{owner}/{repo}/pulls/$1" --jq '(.mergeable_state // "unknown") | ascii_upcase' 2>/dev/null ||
+    echo UNKNOWN
 }
 
 require_github() {
   command -v gh >/dev/null || ask "the GitHub command-line tool (gh) is not installed"
-  gh auth status >/dev/null 2>&1 || ask "gh is not signed in to GitHub (gh auth status)"
+  repo_owner=$(github_owner) ||
+    ask "GitHub could not be consulted about this repository (gh api repos/{owner}/{repo})"
 }
 
 cmd_list() {
   local github=1 fetched=1
-  if ! command -v gh >/dev/null || ! gh auth status >/dev/null 2>&1; then
+  if ! command -v gh >/dev/null || ! repo_owner=$(github_owner); then
     github=0
   fi
   git fetch --prune --quiet origin 2>/dev/null || fetched=0
@@ -341,9 +375,10 @@ describe_pull_requests() {
   chosen=$(printf '%s\n' "$lines" | awk -F'\t' -v tip="$tip" '$3 == tip' | head -n 1)
   [ -n "$chosen" ] || chosen=$(printf '%s\n' "$lines" | awk -F'\t' '$2 == "OPEN"' | head -n 1)
   [ -n "$chosen" ] || chosen=$(printf '%s\n' "$lines" | sort -t$'\t' -k1,1nr | head -n 1)
-  IFS=$'\t' read -r number state head base merge standing <<<"$chosen"
+  IFS=$'\t' read -r number state head base merge <<<"$chosen"
   case "$state" in
     OPEN)
+      standing=$(merge_standing "$number")
       case "$standing" in
         BEHIND) standing="behind $base" ;;
         DIRTY) standing="conflicts with $base" ;;
@@ -396,7 +431,7 @@ kept_ignored() {
 # removal. For a worktree it reads `listing`, git's list of the worktrees,
 # from its caller. Returns 3 when git or GitHub could not give an answer.
 examine() {
-  local path=$1 what=$2 prs line number state head base merge standing
+  local path=$1 what=$2 prs line number state head base merge
   reasons=()
   branch=
   tip=
@@ -441,7 +476,7 @@ examine() {
   # dropped. The main checkout's is not taken on that ground: a task just
   # begun there looks the same, and the checkout would be moved under it.
   local matched=0 merged_other='' open='' closed=''
-  while IFS=$'\t' read -r number state head base merge standing; do
+  while IFS=$'\t' read -r number state head base merge; do
     [ -n "$number" ] || continue
     case "$state" in
       MERGED)

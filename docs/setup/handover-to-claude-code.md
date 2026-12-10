@@ -1305,6 +1305,19 @@ Checked on 2026-12-03 with version 2.1.335. Check again before relying on them.
 
 ## Things to carry forward
 
+- Cloud sessions refuse GitHub's GraphQL API, so every `gh pr` command and
+  `gh auth status` fail there; `gh auth status` then calls a working token
+  invalid. `scripts/worktree` asks GitHub through the REST API alone for
+  that reason. In place of the `gh pr` commands in `CLAUDE.md`, a cloud
+  session lists and opens pull requests with GitHub's REST API (`gh api
+  repos/{owner}/{repo}/pulls`). GitHub's REST API cannot turn on merging
+  when checks pass; a cloud session does it through a route its own proxy
+  adds, which exists nowhere else: `gh api -X PUT
+  repos/{owner}/{repo}/pulls/<n>/ccr/auto_merge -f merge_method=squash`.
+  It waits for checks by subscribing to the pull request's activity, not
+  with `gh pr checks --watch`. Whether `CLAUDE.md` should name these is
+  open.
+
 - Who writes which tests: the test engineer writes every test that comes from
   a specification, worked examples and properties alike. The main session
   writes only tests of what no specification mentions, such as "a view is a
