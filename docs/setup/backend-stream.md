@@ -6,7 +6,7 @@ described in `docs/api.md`, `docs/live-updates.md`, `docs/ai-turns.md` and
 `docs/sign-in.md`. This file holds what is left.
 
 Read before working here: the decisions D-07 to D-11, D-18 to D-21, D-24 to
-D-29, D-32 and D-41, and the open items O-35 and O-38. In each pull request,
+D-29, D-32 and D-41, and the open item O-38. In each pull request,
 go through the matching sections of
 `docs/rewrite/v2-reference/v2-test-scenarios.md` (D-41).
 
@@ -122,14 +122,18 @@ settings and the admin audit tables come with it.
 
 ## Ninth pull request: running it all together
 
-`just dev` with Caddy (D-44), then delete the unmerged `spike-streaming`
-branch. Open point: O-35.
+`just dev` without Caddy, and the staging stack with it (D-44): Caddy, the
+backend and Postgres in Docker on the development machine, from the
+production images. Then delete the unmerged `spike-streaming` branch. The
+complete game in a browser against two backends (step 7) runs on the
+staging stack; how is to be discussed here, before anything is built.
 
 - Forward `/api` alone. The readiness endpoint runs a query on every
   request and has no limit, so `/healthz` and `/readyz` stay off the public
   side (D-06).
 - Set `TRUSTED_PROXIES` to `private` behind Caddy (D-21); it is unset in
-  development, where the browser reaches the server directly.
+  development, where the dev server passes calls on and adds no
+  `X-Forwarded-For`.
 - A stream stuck sending to a caller that stopped reading without closing
   is not ended by shutdown, which then takes its full ten seconds and exits
   with an error. Accepted (D-21): behind Caddy the caller is always Caddy,

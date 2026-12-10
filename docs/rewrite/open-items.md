@@ -1,6 +1,6 @@
 # Nommie rewrite — open items
 
-**Status:** the list of everything not yet decided. Eight items remain; each is waiting for a later point in the build. O-30 and O-32 are questions with options to weigh. O-31 is what remains of one now mostly decided. O-33, O-35, O-37, O-38 and O-40 are smaller points that a decision left to be settled or confirmed during the build. Last updated 2026-12-08.
+**Status:** the list of everything not yet decided. Seven items remain; each is waiting for a later point in the build. O-30 and O-32 are questions with options to weigh. O-31 is what remains of one now mostly decided. O-33, O-37, O-38 and O-40 are smaller points that a decision left to be settled or confirmed during the build. Last updated 2026-12-10.
 
 When an item is decided, record the outcome in `decisions.md`, remove the decision's pointer to the item, and delete the item here. A decision that leaves a point unsettled adds an item here and cites it. When the list is empty, delete this file; `decisions.md` is then the complete record.
 
@@ -34,6 +34,7 @@ When an item is decided, record the outcome in `decisions.md`, remove the decisi
 2. How a failure is reported. The monitoring service that receives the backup job's reports (D-48, D-50) is the first candidate.
 3. Whether moving `production` back to an earlier commit is a supported way to roll back, given that a rollback publishes the frontend first (D-47), or whether a rollback is always made by hand.
 **Before deciding:** find out what access the deploying account has on the host; step 9 establishes it. Tell the host's administrator that deploys will restart containers unattended, and ask which of the first two is preferred. Look again at the existing tools, which change quickly: Doco-CD, which polls and applies a compose project, and the maintained forks of Watchtower, whose original was archived in December 2025. D-47 records why none was chosen; confirm that the reasons still hold.
+**A further candidate, raised after D-47:** a small deployer on the host that GitHub calls when a version is tagged. It accepts only requests signed by GitHub's OIDC provider for this repository's release workflow, with tests that the others are refused, and may reach Docker through a socket proxy that limits what it can do. OIDC answers D-47's objection about a credential that can change production: nothing outside holds one. It does not answer the other two: it needs an inbound connection to a home address, and it controls Docker on a shared host. If chosen, it stays optional, and deploying by hand over SSH still works without it.
 **When:** at step 10 of the build order (D-51), with stage one working in production.
 
 ### O-32 — How a rolling update works on one host [Operations]
@@ -44,17 +45,19 @@ When an item is decided, record the outcome in `decisions.md`, remove the decisi
 2. Whether two backend instances run all the time or the second exists only during a deploy.
 3. How Caddy learns which instances may receive calls.
 4. Whether to accept that replacing Caddy or Postgres interrupts every connection. A frontend change no longer replaces Caddy (D-47); a new Caddy image or a Postgres upgrade still does.
+**A candidate for the mechanism: Docker Swarm on the one host.** It performs rolling updates itself. Adopting it would change several things D-47 assumes of Compose:
+- Swarm has no `depends_on`, so the backend must retry its database connection at startup instead of relying on Postgres's health check. Today it pings once and exits.
+- Credentials become Swarm secrets, read by the backend through `_FILE` variables; other settings stay plain variables. Autolock would be off, so the host restarts unattended.
+- `docker stack deploy` does not merge files as Compose does. The per-environment file is merged with `docker compose config` first, and the result deployed.
+- The ingress network hides callers' addresses, which the rate limits key on (D-21). Caddy's port must be published in host mode.
+- Ports 2377, 7946 and 4789 must not be reachable from outside the host's network.
+- `docker swarm init` changes the Docker daemon for every container on the host, which is administered by someone else. Ask before choosing it.
 **When:** at step 11 of the build order (D-51), with stage two working in production.
 
 ### O-33 — The memory behind medium and weak difficulty [Product]
 **Question:** What memory settings define the medium and weak levels?
 **Background:** Strong has perfect memory of the cards played; medium and weak degrade it (D-01). The settings are found by measurement in the simulator, so that the three levels produce clearly different results (D-31).
 **When:** at step 8 of the build order (D-51), once a card-counting player and the simulator exist.
-
-### O-35 — How Caddy runs in development [Process]
-**Question:** Does Caddy run in Docker or on the host in development, and how does it reach the backends?
-**Background:** In development Postgres runs in Docker, and the backends and the frontend dev server run on the host (D-44). The spike ran Caddy and the backend together in Docker, which does not answer how Caddy reaches backends on the host. Until this is decided the Vite dev server proxies `/api` to Go (D-10).
-**When:** at step 6 of the build order (D-51), with `just dev`.
 
 ### O-37 — Whether `sqlc` can check the removal rule [Operations]
 **Question:** Can `sqlc` compile the queries from one commit against the schema from another?

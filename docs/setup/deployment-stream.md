@@ -11,6 +11,16 @@ goals: explain the reasoning while building each of the three, since
 understanding it is a goal, not only having it work. How step 11 works is
 open (O-32) and is decided when it is reached.
 
+## Environments
+
+- **Development:** the development machine, with the backend and the
+  frontend dev server running on it directly and only Postgres in Docker.
+- **Staging:** the same machine, running the whole stack in Docker exactly
+  as production does, from the same images. D-47's command that runs the
+  production stack locally is what starts it.
+- **Production:** the production host, the shared machine described under
+  step 9.
+
 ## Step 9
 
 - The production host is a shared machine, administered by someone else,
@@ -30,9 +40,31 @@ open (O-32) and is decided when it is reached.
   schema and runs the tests. When the second arrives, the test databases
   need its privileges granted too: default privileges belong to one
   database and are not copied from the server.
-- Behind Caddy in production, as in development: forward `/api` alone, keep
+- Behind Caddy in production, as in staging: forward `/api` alone, keep
   `/healthz` and `/readyz` private, and set `TRUSTED_PROXIES` to `private`
   (`backend-stream.md`, ninth pull request).
+
+Points to check or propose while building step 9:
+
+- Set each backend's `stop_grace_period` above its shutdown deadline (about
+  ten seconds, D-21). Docker's default is also ten seconds, after which it
+  kills the process, so the two collide unless one is changed. Put the reason
+  in a comment beside the setting.
+- Confirm that the backend sees callers' real addresses, as logged and as
+  counted by the rate limits. Check that the host's router forwards the port
+  rather than proxying it, and that Docker's port publishing keeps the
+  source address.
+- Pass credentials as files mounted into the container, read through
+  `_FILE` variables, rather than as variables that `docker inspect` shows.
+  Other settings stay plain variables.
+- Make the containers that production can run without (the backup job, and
+  later the metrics exporter, monitoring and any deployer) genuinely
+  optional, perhaps as Compose profiles, so that a fault in one never stops
+  a deploy.
+- For the backup job (D-48), look at `postgres-backup-local`. It writes dumps
+  to a volume on the host, which alone does not meet D-48: the dumps must
+  also be encrypted and copied off the host.
+- A `just` command that shows production's logs, pretty-printed by `jq`.
 
 ## Step 10
 
@@ -43,6 +75,11 @@ host follows that tag and runs step 9's deploy script. Not every merge
 deploys. What runs the script, how a failure is reported and whether the tag
 may move back are open (O-31). No plan of pull requests is approved: propose
 one when step 10 is reached.
+
+Before the first automatic deploy to production, run the whole of it end to
+end on staging, with its own OAuth redirect address and its own secrets,
+following a tag that accepts pre-release versions, so that a release
+candidate can be deployed there without moving `production`.
 
 ## Step 11
 
