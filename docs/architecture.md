@@ -57,7 +57,8 @@ Postgres ◄──────────────────────�
   stored in normalised tables; values that follow from a rule (a trick's
   winner, a round's score) are stored only once final, written from the
   engine's events. `storage.Load` is the one loader of a game: it copies
-  stored values back and works none out. Hands are not stored: they are the deal minus the cards played.
+  stored values back and works none out. It sends its queries together, so a
+  game is read in one round trip. Hands are not stored: they are the deal minus the cards played.
 - **Streams send state, never events.** After a change a stream sends the
   whole game as its viewer may see it, and each snapshot replaces the last.
   The engine's events stay inside the server.
@@ -192,7 +193,8 @@ through; the `justfile` names the everyday commands.
   in every locale.
 - **The schema:** edit `internal/storage/migrations/0001_initial.sql` in
   place, write queries in `internal/storage/queries`, run `scripts/generate`,
-  and change the loader and writer. Then `just db-reset` rebuilds the
+  and change the loader and writer. A query of the loader is also added to
+  the batch in `internal/storage/fetch.go`, and takes the game's id alone. Then `just db-reset` rebuilds the
   development database; the test databases are rebuilt on every run. A stored value derived from a rule must
   be checked by the replay test (`internal/storage/derived_test.go`).
 - **A stream:** its logic in a package of its own beside the existing

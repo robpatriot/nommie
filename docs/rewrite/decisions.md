@@ -323,6 +323,7 @@ Store games in normalised tables. A snapshot-per-game design was considered and 
    - The loader copies these back. It never works one out, which would be a second copy of a rule (D-12), and it treats rows that disagree with each other as an error, never as something to guess from.
    - Forbidden: SQL or service code computing a rule for itself; storing values that are not final yet (v2 stored a placeholder winner of 255). The facts stay the authority: every stored derived value must be recomputable from them, a test replays the facts through the engine and checks that each one matches, and a mismatch is a fault in the writer.
 2. **One loader.** A single function turns rows into engine state; everything goes through it.
+   - It reads a game in one round trip: its queries are sent to the database together. `sqlc` generates a call for one query at a time, so the sending is written by hand in `internal/storage`, with the query text and the row types `sqlc` generates (D-16). Each of its queries therefore takes the game's id alone, and a query that needs the latest round finds it for itself.
 3. **No rules in SQL.** Queries fetch rows by key and order; they never decide who won.
 4. **A finished game keeps every bid and card,** about 1,150 small rows a game. This was questioned and kept. If size ever becomes a problem, trim finished games then, to their scores or to their bids and scores: rows can be removed later and never recovered.
 
@@ -349,7 +350,7 @@ Store games in normalised tables. A snapshot-per-game design was considered and 
 - Open transactions in one layer only. Everything below takes the transaction as a parameter, so nothing nests.
   - `internal/gameservice` is that layer for games: one function for each operation, which opens the transaction and runs the steps of D-17. API handlers call it and never see a transaction.
   - `internal/storage` holds the loader and the writer (D-15). Its functions take a transaction and never begin one.
-  - `internal/storage/db` is the code `sqlc` generates. Only `internal/storage` uses it.
+  - `internal/storage/db` is the code `sqlc` generates. Only `internal/storage` uses it. `sqlc` exports the text of each query, for the loader to send its queries together (D-15); every other query is run through the generated call.
 - Keep the schema and the queries in separate folders, so that a check can take each from a different commit (D-46).
 - Reconsider an ORM later only if it would add value (ent would be the candidate).
 

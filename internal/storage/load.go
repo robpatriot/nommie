@@ -17,16 +17,16 @@ import (
 //
 // It reads the game in several queries, so the transaction must give them all
 // one view of the database: begin it at the repeatable read isolation level.
-// At the default level each query sees the changes committed before it, and
-// a move that lands between two of them gives a game that never existed: one
-// version's number with the next version's cards.
+// At the default level each query sees the changes committed before it, even
+// when they are sent together, and a move that lands between two of them
+// gives a game that never existed: one version's number with the next
+// version's cards.
 func Load(ctx context.Context, tx pgx.Tx, id GameID) (Game, error) {
-	q := db.New(tx)
-	row, err := q.GetGame(ctx, int64(id))
+	rows, err := fetch(ctx, tx, id, false)
 	if err != nil {
 		return Game{}, loadError(id, err)
 	}
-	return load(ctx, q, row)
+	return load(rows)
 }
 
 // LoadForUpdate returns the game and locks it until the transaction ends: a
@@ -34,12 +34,11 @@ func Load(ctx context.Context, tx pgx.Tx, id GameID) (Game, error) {
 // a game begins. The lock keeps the game still while it is read, so
 // any isolation level will do.
 func LoadForUpdate(ctx context.Context, tx pgx.Tx, id GameID) (Game, error) {
-	q := db.New(tx)
-	row, err := q.LockGame(ctx, int64(id))
+	rows, err := fetch(ctx, tx, id, true)
 	if err != nil {
 		return Game{}, loadError(id, err)
 	}
-	return load(ctx, q, db.GetGameRow(row))
+	return load(rows)
 }
 
 func loadError(id GameID, err error) error {
@@ -50,35 +49,34 @@ func loadError(id GameID, err error) error {
 }
 
 // load is the one place that turns rows into the engine's state.
-func load(ctx context.Context, q *db.Queries, row db.GetGameRow) (Game, error) {
-	state, err := loadState(ctx, q, row)
+func load(rows gameRows) (Game, error) {
+	row := rows.game
+	state, err := loadState(rows)
 	if err != nil {
 		return Game{}, fmt.Errorf("loading game %d: %w", row.ID, err)
 	}
 	return Game{ID: GameID(row.ID), Name: row.Name, Version: row.Version, State: state}, nil
 }
 
-func loadState(ctx context.Context, q *db.Queries, row db.GetGameRow) (engine.State, error) {
+func loadState(rows gameRows) (engine.State, error) {
+	row := rows.game
 	if len(row.Seed) != len(engine.Seed{}) {
 		return nil, fmt.Errorf("the stored seed is %d bytes long", len(row.Seed))
 	}
 	seed := engine.Seed(row.Seed)
 	host := engine.PlayerID(row.HostID.Int64)
 
-	seatRows, err := q.ListSeats(ctx, row.ID)
-	if err != nil {
-		return nil, err
-	}
 	var seats [engine.Seats]engine.Occupant
 	var ready [engine.Seats]bool
-	for _, r := range seatRows {
+	for _, r := range rows.seats {
+		var err error
 		if seats[r.Seat], err = occupantOf(r); err != nil {
 			return nil, err
 		}
 		ready[r.Seat] = r.Ready
 	}
 
-	rounds, err := loadRounds(ctx, q, row.ID)
+	rounds, err := loadRounds(rows)
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +95,7 @@ func loadState(ctx context.Context, q *db.Queries, row db.GetGameRow) (engine.St
 	}
 	game := engine.Game{Seed: seed, Seats: seats, Host: host, Completed: rounds.completed}
 	if completed := len(rounds.completed); completed > 0 {
-		if game.LastTrick, err = loadFinalTrick(ctx, q, row.ID, completed); err != nil {
+		if game.LastTrick, err = loadFinalTrick(rows.finalTrick, completed); err != nil {
 			return nil, err
 		}
 	}
@@ -115,7 +113,7 @@ func loadState(ctx context.Context, q *db.Queries, row db.GetGameRow) (engine.St
 		if rounds.current == nil {
 			return nil, fmt.Errorf("the game is in phase %q but has no round under way", row.Phase)
 		}
-		return loadRound(ctx, q, row, game, *rounds.current)
+		return loadRound(rows, game, *rounds.current)
 	case db.GamePhasePregame:
 	}
 	return nil, fmt.Errorf("stored phase %q is not a phase", row.Phase)
@@ -144,20 +142,8 @@ type storedRounds struct {
 	current *storedRound
 }
 
-func loadRounds(ctx context.Context, q *db.Queries, id int64) (storedRounds, error) {
-	roundRows, err := q.ListRounds(ctx, id)
-	if err != nil {
-		return storedRounds{}, err
-	}
-	bidRows, err := q.ListBids(ctx, id)
-	if err != nil {
-		return storedRounds{}, err
-	}
-	scoreRows, err := q.ListRoundScores(ctx, id)
-	if err != nil {
-		return storedRounds{}, err
-	}
-
+func loadRounds(rows gameRows) (storedRounds, error) {
+	roundRows, bidRows, scoreRows := rows.rounds, rows.bids, rows.scores
 	rounds := storedRounds{stored: len(roundRows)}
 	for i, r := range roundRows {
 		number := int(r.Number)
@@ -185,6 +171,7 @@ func loadRounds(ctx context.Context, q *db.Queries, id int64) (storedRounds, err
 			return storedRounds{}, fmt.Errorf("round %d has scores for %d seats", number, len(scores))
 		}
 		result := engine.RoundResult{Dealer: engine.Seat(r.Dealer)}
+		var err error
 		if result.Bids, err = bidsBySeat(number, bids); err != nil {
 			return storedRounds{}, err
 		}
@@ -216,7 +203,8 @@ func bidsBySeat(round int, bids []db.ListBidsRow) ([engine.Seats]int, error) {
 }
 
 // loadRound returns the state of a game whose round is under way.
-func loadRound(ctx context.Context, q *db.Queries, row db.GetGameRow, game engine.Game, r storedRound) (engine.State, error) {
+func loadRound(rows gameRows, game engine.Game, r storedRound) (engine.State, error) {
+	row := rows.game
 	hands, err := engine.Deal(game.Seed, r.number)
 	if err != nil {
 		return nil, err
@@ -256,7 +244,7 @@ func loadRound(ctx context.Context, q *db.Queries, row db.GetGameRow, game engin
 		return nil, err
 	}
 	playing := engine.Playing{Game: game, Round: round, Bids: bids, Trump: trump}
-	if err := loadTricks(ctx, q, row.ID, &playing); err != nil {
+	if err := loadTricks(rows, &playing); err != nil {
 		return nil, err
 	}
 	return playing, nil
@@ -264,16 +252,12 @@ func loadRound(ctx context.Context, q *db.Queries, row db.GetGameRow, game engin
 
 // loadTricks fills in the tricks of a round being played: those completed,
 // the one in play, and the hands with every card played taken out.
-func loadTricks(ctx context.Context, q *db.Queries, id int64, playing *engine.Playing) error {
-	round := int16(playing.Number)
-	trickRows, err := q.ListTricks(ctx, db.ListTricksParams{GameID: id, Round: round})
-	if err != nil {
-		return err
-	}
-	playRows, err := q.ListPlays(ctx, db.ListPlaysParams{GameID: id, Round: round})
-	if err != nil {
-		return err
-	}
+//
+// The rows it reads are those of the latest round stored. That is the round
+// being played: loadRounds takes as the round under way only the last one
+// stored.
+func loadTricks(rows gameRows, playing *engine.Playing) error {
+	trickRows, playRows := rows.tricks, rows.plays
 	if len(trickRows) == 0 {
 		return fmt.Errorf("round %d is being played but has no trick", playing.Number)
 	}
@@ -283,7 +267,7 @@ func loadTricks(ctx context.Context, q *db.Queries, id int64, playing *engine.Pl
 			return fmt.Errorf("trick %d of round %d is stored where trick %d should be", t.Number, playing.Number, i+1)
 		}
 		// The plays are in trick order, so this trick's come first.
-		var plays []db.ListPlaysRow
+		var plays []db.ListLatestRoundPlaysRow
 		for len(playRows) > 0 && playRows[0].Trick == t.Number {
 			plays, playRows = append(plays, playRows[0]), playRows[1:]
 		}
@@ -292,6 +276,7 @@ func loadTricks(ctx context.Context, q *db.Queries, id int64, playing *engine.Pl
 			if int(p.Position) != j {
 				return fmt.Errorf("trick %d of round %d has a card at position %d where position %d should be", t.Number, playing.Number, p.Position, j)
 			}
+			var err error
 			if cards[j], err = engine.ParseCard(p.Card); err != nil {
 				return fmt.Errorf("trick %d of round %d: %w", t.Number, playing.Number, err)
 			}
@@ -323,12 +308,13 @@ func loadTricks(ctx context.Context, q *db.Queries, id int64, playing *engine.Pl
 	return nil
 }
 
-// loadFinalTrick returns the last trick of a round that has been scored.
-func loadFinalTrick(ctx context.Context, q *db.Queries, id int64, round int) (*engine.Trick, error) {
-	rows, err := q.ListFinalTrickPlays(ctx, db.ListFinalTrickPlaysParams{GameID: id, Round: int16(round)})
-	if err != nil {
-		return nil, err
-	}
+// loadFinalTrick returns the last trick of the latest round that has been
+// scored, which is round.
+//
+// The rows are those of the latest round that has scores. That is the last
+// of the completed rounds: loadRounds refuses a round without scores that
+// has a later round.
+func loadFinalTrick(rows []db.ListFinalTrickPlaysRow, round int) (*engine.Trick, error) {
 	if len(rows) != engine.Seats {
 		return nil, fmt.Errorf("round %d has scores but its last trick has %d cards", round, len(rows))
 	}
@@ -341,6 +327,7 @@ func loadFinalTrick(ctx context.Context, q *db.Queries, id int64, round int) (*e
 		if int(r.Position) != i {
 			return nil, fmt.Errorf("trick %d of round %d has a card at position %d where position %d should be", r.Number, round, r.Position, i)
 		}
+		var err error
 		if trick.Cards[r.Seat], err = engine.ParseCard(r.Card); err != nil {
 			return nil, fmt.Errorf("trick %d of round %d: %w", r.Number, round, err)
 		}

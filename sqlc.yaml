@@ -11,3 +11,5 @@ sql:
         package: db
         out: internal/storage/db
         sql_package: pgx/v5
+        # The loader sends its queries together, with the text generated here.
+        emit_exported_queries: true
