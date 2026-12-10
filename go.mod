@@ -1,6 +1,6 @@
 module github.com/robpatriot/nommie
 
-go 1.27.4
+go 1.27.5
 
 tool (
 	connectrpc.com/connect/cmd/protoc-gen-connect-go
