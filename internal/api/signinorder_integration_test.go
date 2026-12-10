@@ -51,6 +51,7 @@ func tracedService(t *testing.T, a *accounts) (*auth.Service, *queryCounter) {
 // costs no query. The first call, within the limit, does look it up: that is
 // what makes the count of zero mean something.
 func TestARefusedCallCostsNoQuery(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 	svc, counter := tracedService(t, a)
@@ -89,6 +90,7 @@ func TestARefusedCallCostsNoQuery(t *testing.T) {
 // A sign-in endpoint applies its limit before it looks up the session, so a
 // refused request costs no query.
 func TestARefusedSignInRequestCostsNoQuery(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 	svc, counter := tracedService(t, a)

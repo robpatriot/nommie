@@ -41,6 +41,7 @@ func signedInContext(t *testing.T, a *accounts, token string) context.Context {
 
 // The call's own deadline passing is a timeout of the call.
 func TestTheCallsOwnDeadlineIsATimeout(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 	logs := &sink{}
@@ -90,6 +91,7 @@ func requireOneLineWithCode(t *testing.T, logs *sink, codeName string) {
 // The same error from a step that ran out of its own limit, while the call's
 // context is live, is an internal fault.
 func TestAnInnerDeadlineWithALiveCallIsInternal(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 	logs := &sink{}
@@ -117,6 +119,7 @@ func TestAnInnerDeadlineWithALiveCallIsInternal(t *testing.T) {
 // and answered as a timeout. No client set a deadline here: the limit is
 // the server's own.
 func TestAUnaryCallIsGivenATimeLimit(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 	ctx := signedInContext(t, a, token)
@@ -147,6 +150,7 @@ func TestAUnaryCallIsGivenATimeLimit(t *testing.T) {
 // A call that cancels a step of its own once the limit has passed, and
 // reports that step's error, has timed out. Its caller has not gone away.
 func TestAStepCancelledAtTheTimeLimitIsATimeout(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 	ctx := signedInContext(t, a, token)
@@ -171,6 +175,7 @@ func TestAStepCancelledAtTheTimeLimitIsATimeout(t *testing.T) {
 // A stream is given no time limit: it stays open for as long as its caller
 // watches.
 func TestAStreamIsGivenNoTimeLimit(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 	ran := false
@@ -196,6 +201,9 @@ func (specOnly) Spec() connect.Spec { return connect.Spec{Procedure: getMe} }
 
 // A call that could not reach the database is answered unavailable, with a
 // warning in the logs and nothing of the cause in the answer.
+//
+// Not parallel: the port the test gives up must stay free until the pool
+// dials it, and a parallel test starting a server could be handed it.
 func TestACallThatCannotReachTheDatabaseIsUnavailable(t *testing.T) {
 	a := newAccounts(t, nil)
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
@@ -234,6 +242,7 @@ func TestACallThatCannotReachTheDatabaseIsUnavailable(t *testing.T) {
 // An error the database returned for a statement it ran stays an internal
 // fault.
 func TestAStatementTheDatabaseRefusesIsInternal(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 	logs := &sink{}

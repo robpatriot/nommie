@@ -28,6 +28,7 @@ func apiServer(t *testing.T, a *accounts, limits api.Limits, proxies ratelimit.P
 func generous() api.Limits { return api.Limits{Calls: roomy, SignIn: roomy} }
 
 func TestGetMeReturnsTheSignedInUser(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, func(c *auth.Config) { c.AdminEmail = "boss@example.test" })
 	srv, _ := apiServer(t, a, generous(), ratelimit.Proxies{})
 	base := srv.URL + api.Prefix
@@ -59,6 +60,7 @@ func TestGetMeReturnsTheSignedInUser(t *testing.T) {
 }
 
 func TestGetMeAnswersEachUserWithTheirOwnRecord(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	srv, _ := apiServer(t, a, generous(), ratelimit.Proxies{})
 	tokenA, userA := a.signIn("sub-a", "a@example.test", "Ann")
@@ -82,6 +84,7 @@ func TestGetMeAnswersEachUserWithTheirOwnRecord(t *testing.T) {
 }
 
 func TestGetMeSignedOutIsUnauthenticated(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	srv, _ := apiServer(t, a, generous(), ratelimit.Proxies{})
 	base := srv.URL + api.Prefix
@@ -107,6 +110,7 @@ func TestGetMeSignedOutIsUnauthenticated(t *testing.T) {
 
 // A session that ended is signed out, and the call refuses it so.
 func TestGetMeWithAnEndedSessionIsUnauthenticated(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	srv, _ := apiServer(t, a, generous(), ratelimit.Proxies{})
 	// Signed in long before the idle lifetime, so the session has ended.
@@ -123,6 +127,7 @@ func TestGetMeWithAnEndedSessionIsUnauthenticated(t *testing.T) {
 
 // A session that could not be looked up is never answered as signed out.
 func TestGetMeWhenTheSessionCannotBeLookedUpIsUnavailable(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	srv, logs := apiServer(t, a, generous(), ratelimit.Proxies{})
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
@@ -169,6 +174,7 @@ func requireRateLimited(t *testing.T, err error) {
 // Everyone at one address shares its count, signed in or not, whichever
 // session they hold.
 func TestCallsAtOneAddressShareOneCount(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	srv, logs := apiServer(t, a, api.Limits{Calls: slow(4), SignIn: roomy}, privateProxies(t))
 	base := srv.URL + api.Prefix
@@ -209,6 +215,7 @@ func TestCallsAtOneAddressShareOneCount(t *testing.T) {
 }
 
 func TestCallsAtDifferentAddressesAreCountedApart(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	srv, _ := apiServer(t, a, api.Limits{Calls: slow(1), SignIn: roomy}, privateProxies(t))
 	base := srv.URL + api.Prefix
@@ -239,6 +246,7 @@ func TestCallsAtDifferentAddressesAreCountedApart(t *testing.T) {
 }
 
 func TestADifferentSessionDoesNotEscapeTheLimit(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	srv, _ := apiServer(t, a, api.Limits{Calls: slow(1), SignIn: roomy}, ratelimit.Proxies{})
 	base := srv.URL + api.Prefix
@@ -278,6 +286,7 @@ func signInRequest(t *testing.T, srv *httptest.Server, i int, forwarded string) 
 }
 
 func TestSignInEndpointsAreLimitedByAddressWithTheirOwnLimit(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	proxies, err := ratelimit.ParseProxies("private")
 	if err != nil {
@@ -318,6 +327,7 @@ func TestSignInEndpointsAreLimitedByAddressWithTheirOwnLimit(t *testing.T) {
 }
 
 func TestTheCallLimitDoesNotSpendTheSignInLimit(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	srv, _ := apiServer(t, a, api.Limits{
 		Calls:  slow(1),
