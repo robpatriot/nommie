@@ -45,10 +45,41 @@ round. A person moving twice in a row needs them to win a bid or a
 trick, and in one seed of ten no round did; such a test plays on until
 it has seen each case.
 
-The slowest test outside `internal/api` is now
-`TestWaitOfAPlayerWhoWinsATrickAndLeadsNextKeepsItsInstant` in
-`internal/storage`, at 24 to 35 seconds in a full run. It was not
-examined.
+**Tests that set up their cases (started).** A test that plays random
+moves until a case happens to arise is slow, and fragile rather than
+flaky: the seed is fixed, so it plays the same game every run, but nobody
+chose when the case comes, and a change to dealing or to the AI can make
+it come later or not at all. Such a test now chooses its moves so that the
+case arises at a known point, and fails at once if it does not.
+
+- Done: `TestWaitOfAPlayerWhoWinsATrickAndLeadsNextKeepsItsInstant` in
+  `internal/storage`. It played three whole random games; it now plays one
+  game with chosen moves (`lastToActWins`): the dealer, who bids last, bids
+  1 after three bids of 0, and the last player of a trick plays a card that
+  takes it whenever one can. Both cases arise in the first trick, and the
+  test fails if round 1 ends without them. On the development machine (16
+  cores) the test went from about 15 seconds to 0.1, `internal/storage`
+  from about 18 to 13.5, and the full run stayed at about 29:
+  `internal/api` sets its pace there, at about 27.5. Learned on the way:
+  the old test's check that a trick winner led the next trick was hollow.
+  Its counter of continued waits also counts the last bidder choosing
+  trump, so it passed without the trick case; `run` now counts the trick
+  case on its own (`led`).
+- Next: tests through the game service or the API that play on until a
+  case arises and need the AI players to cooperate, such as the property
+  test of every kind of hand-over between a person and the AI players. The
+  agreed approach: a test AI player with simple, known behaviour, kept in
+  test code, and the game service taking the players of AI moves as a
+  dependency of its constructor, passed to `ai.TakeTurnWith`; production
+  passes none and plays every seat by its labels. The list of
+  personalities a host can choose is not changed. The whole-game API test
+  and the AI's own tests keep the real AI players. Find the tests of this
+  kind and propose the change before starting it.
+
+The slowest tests outside `internal/api` are now, on the development
+machine, `TestMarkerMatchesEngineThroughAWholeGame` (about 10.5 seconds)
+and `TestLoadRefusesAStartedGameWithAFreeSeat` (about 8), both in
+`internal/storage`. Neither was examined.
 
 Three candidates were examined and set aside:
 
