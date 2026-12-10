@@ -13,6 +13,7 @@ import (
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	"github.com/robpatriot/nommie/internal/storage"
+	"github.com/robpatriot/nommie/internal/storage/storagetest"
 )
 
 // rowsOfGame counts, for each table that holds rows of a game, the rows of
@@ -45,19 +46,6 @@ func (e *env) rowsOfGame(id storage.GameID) map[string]int {
 	}
 	counts["games"] = n
 	return counts
-}
-
-// playOut moves a game, whose seats the human and AI players hold, to its end.
-func (e *env) playOut(id storage.GameID, human engine.PlayerID) {
-	e.t.Helper()
-	v := e.view(id, human)
-	for range 3000 {
-		if _, done := v.View.(engine.FinishedView); done {
-			return
-		}
-		_, v = e.step(id, human, v)
-	}
-	e.t.Fatal("the game did not finish in 3000 moves")
 }
 
 func TestDeleteByTheHostOfAPregame(t *testing.T) {
@@ -198,7 +186,7 @@ func TestDeleteRefusedForAFinishedGame(t *testing.T) {
 	e := newEnv(t)
 	id, users := e.started(1)
 	host := users[0]
-	e.playOut(id, host)
+	e.advanceStored(id, storagetest.Finished)
 	before := e.view(id, host)
 	rows := e.rowsOfGame(id)
 

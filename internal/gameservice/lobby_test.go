@@ -11,6 +11,7 @@ import (
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	"github.com/robpatriot/nommie/internal/storage"
+	"github.com/robpatriot/nommie/internal/storage/storagetest"
 )
 
 func requireLobby(t *testing.T, what string, c gameservice.Change, want bool) {
@@ -68,9 +69,10 @@ func TestAChangeThatChangesNothingIsNotMarkedForTheLobby(t *testing.T) {
 	requireLobby(t, "marking ready again", c, false)
 }
 
-// Through a whole game, a bid, a choice of trump or a card is marked for the
-// lobby only when it finishes the game, whether a human or an AI made it.
-// The start is marked.
+// Through the first round, the move into the second, and the last round to
+// the finish, a bid, a choice of trump or a card is marked for the lobby only
+// when it finishes the game, whether a human or an AI made it. The start is
+// marked. The rounds between repeat what these hold.
 func TestOnlyTheMoveThatFinishesAGameIsMarkedForTheLobby(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -78,21 +80,29 @@ func TestOnlyTheMoveThatFinishesAGameIsMarkedForTheLobby(t *testing.T) {
 	requireLobby(t, "the start", start, true)
 
 	marked := 0
-	v := e.view(id, users[0])
-	for range 5000 {
-		if isFinished(v.View) {
-			break
+	play := func(done func(engine.View) bool) {
+		t.Helper()
+		v := e.view(id, users[0])
+		for range 500 {
+			if done(v.View) {
+				return
+			}
+			var c gameservice.Change
+			c, v = e.step(id, users[0], v)
+			finished := isFinished(v.View)
+			if c.Lobby != finished {
+				t.Fatalf("a move with the lobby mark %v left the game finished %v", c.Lobby, finished)
+			}
+			if c.Lobby {
+				marked++
+			}
 		}
-		var c gameservice.Change
-		c, v = e.step(id, users[0], v)
-		finished := isFinished(v.View)
-		if c.Lobby != finished {
-			t.Fatalf("a move with the lobby mark %v left the game finished %v", c.Lobby, finished)
-		}
-		if c.Lobby {
-			marked++
-		}
+		t.Fatal("the wanted point was not reached in 500 moves")
 	}
+	play(func(v engine.View) bool { return roundsCompleted(v) == 1 })
+	e.advanceStored(id, storagetest.RoundBegun(engine.Rounds))
+	play(isFinished)
+
 	if marked != 1 {
 		t.Fatalf("%d moves were marked for the lobby, want only the last", marked)
 	}
@@ -143,8 +153,8 @@ func TestLobbyGamesListsTheGamesNotOver(t *testing.T) {
 	abandoned, alone, _ := e.aiDueStart(1)
 	e.table(abandoned, alone[0], engine.Leave{})
 
-	finished, finishers, _ := e.aiDueStart(1)
-	e.aiDuePlay(finished, finishers, isFinished)
+	finished, _, _ := e.aiDueStart(1)
+	e.advanceStored(finished, storagetest.Finished)
 
 	games, err := e.svc.LobbyGames(t.Context())
 	if err != nil {

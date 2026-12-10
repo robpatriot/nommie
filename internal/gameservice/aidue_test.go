@@ -10,6 +10,7 @@ import (
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	"github.com/robpatriot/nommie/internal/storage"
+	"github.com/robpatriot/nommie/internal/storage/storagetest"
 )
 
 // aiDueIn says, from a view alone, whether the move due is an AI player's:
@@ -141,9 +142,12 @@ func TestAStartSetsAIDueExactlyWhenAnAIBidsFirst(t *testing.T) {
 	t.Fatalf("in 80 starts an AI bid first: %v; a human bid first: %v", sawAI, sawHuman)
 }
 
-// Through a whole game of one person against three AI players, every change
-// and every view agrees with the seat to act, and the finished game has none.
-func TestAIDueFollowsTheSeatToActThroughAWholeGame(t *testing.T) {
+// Through a game of one person against three AI players, played until it has
+// passed from the first round into the next and shown every kind of hand-over
+// between person and AI, then from the start of the last round to the finish,
+// every change and every view agrees with the seat to act, and the finished
+// game has none. The rounds skipped repeat what these hold.
+func TestAIDueFollowsTheSeatToActThroughAGame(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	id, users, c := e.aiDueStart(1)
@@ -151,33 +155,40 @@ func TestAIDueFollowsTheSeatToActThroughAWholeGame(t *testing.T) {
 	e.requireAIDue(id, human, c, "the start")
 
 	var humanThenAI, humanThenHuman, aiThenAI, aiThenHuman int
-	finished := false
-	v := e.view(id, human)
-	for range 5000 {
-		if isFinished(v.View) {
-			finished = true
-			break
+	play := func(done func(engine.View) bool) {
+		t.Helper()
+		v := e.view(id, human)
+		for range 2000 {
+			if done(v.View) {
+				return
+			}
+			seat, _ := toAct(v.View)
+			mine, _ := viewerOf(v.View).Seat()
+			humanMoved := mine == seat
+			c, after := e.step(id, human, v)
+			e.requireAIDueIn(c, after, "a move")
+			switch {
+			case humanMoved && c.AIDue:
+				humanThenAI++
+			case humanMoved && !isFinished(after.View):
+				humanThenHuman++
+			case !humanMoved && c.AIDue:
+				aiThenAI++
+			case !humanMoved && !isFinished(after.View):
+				aiThenHuman++
+			}
+			v = after
 		}
-		seat, _ := toAct(v.View)
-		mine, _ := viewerOf(v.View).Seat()
-		humanMoved := mine == seat
-		c, after := e.step(id, human, v)
-		e.requireAIDueIn(c, after, "a move")
-		switch {
-		case humanMoved && c.AIDue:
-			humanThenAI++
-		case humanMoved && !isFinished(after.View):
-			humanThenHuman++
-		case !humanMoved && c.AIDue:
-			aiThenAI++
-		case !humanMoved && !isFinished(after.View):
-			aiThenHuman++
-		}
-		v = after
+		t.Fatal("the wanted point was not reached in 2000 moves")
 	}
-	if !finished {
-		t.Fatal("the game did not finish in 5000 moves")
-	}
+	// The person moving twice in a row needs them to win a bid or a trick,
+	// which one round need not hold.
+	play(func(v engine.View) bool {
+		return roundsCompleted(v) >= 1 && humanThenAI > 0 && humanThenHuman > 0 && aiThenAI > 0 && aiThenHuman > 0
+	})
+	e.advanceStored(id, storagetest.RoundBegun(engine.Rounds))
+	play(isFinished)
+
 	if v := e.view(id, human); v.AIDue {
 		t.Error("a finished game has AIDue")
 	}
@@ -188,7 +199,7 @@ func TestAIDueFollowsTheSeatToActThroughAWholeGame(t *testing.T) {
 		"an AI move that left a human next":   aiThenHuman,
 	} {
 		if n == 0 {
-			t.Errorf("a whole game held no case of %s", name)
+			t.Errorf("the moves played held no case of %s", name)
 		}
 	}
 }
@@ -282,8 +293,8 @@ func TestStartedWithAIListsStartedGamesWithAnAISeatAndNoOthers(t *testing.T) {
 	e.aiDueStart(4)
 	abandoned, abandonedUsers, _ := e.aiDueStart(1)
 	e.table(abandoned, abandonedUsers[0], engine.Leave{})
-	over, overUsers, _ := e.aiDueStart(1)
-	e.aiDuePlay(over, overUsers, isFinished)
+	over, _, _ := e.aiDueStart(1)
+	e.advanceStored(over, storagetest.Finished)
 
 	got, err := e.svc.StartedWithAI(t.Context())
 	if err != nil {

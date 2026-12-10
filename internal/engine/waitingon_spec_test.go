@@ -466,6 +466,11 @@ func TestWaitingOnProperty(t *testing.T) {
 			if step > 5000 {
 				rt.Fatalf("game not finished")
 			}
+			// An ended game refuses leaving and returning, though it still
+			// shows who had left, so the game's end is checked first.
+			if _, live := engine.ToAct(state); !live {
+				break
+			}
 			if rng.IntN(25) == 0 {
 				p := players[rng.IntN(len(players))]
 				viewer := engine.ViewerFor(state, p)

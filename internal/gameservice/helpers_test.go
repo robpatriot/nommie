@@ -19,6 +19,7 @@ import (
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	"github.com/robpatriot/nommie/internal/storage"
+	"github.com/robpatriot/nommie/internal/storage/storagetest"
 	"github.com/robpatriot/nommie/internal/testdb"
 )
 
@@ -233,6 +234,14 @@ func (e *env) started(humans int) (storage.GameID, []engine.PlayerID) {
 	return id, users
 }
 
+// advanceStored brings a started game to where done holds, by moves stored
+// directly rather than made through the service, for a test that needs the
+// game at that point but not the play that leads to it.
+func (e *env) advanceStored(id storage.GameID, done func(engine.State) bool) {
+	e.t.Helper()
+	storagetest.Advance(e.t, e.pool, id, time.Now(), done)
+}
+
 // move makes a move at the game's current version.
 func (e *env) move(id storage.GameID, player engine.PlayerID, action engine.Action) gameservice.Change {
 	e.t.Helper()
@@ -311,6 +320,22 @@ func seatsOf(t *testing.T, v engine.View) [engine.Seats]engine.Occupant {
 	}
 	t.Fatalf("no seats in view %T", v)
 	return [engine.Seats]engine.Occupant{}
+}
+
+// roundsCompleted returns the number of rounds a view shows as completed.
+func roundsCompleted(v engine.View) int {
+	switch v := v.(type) {
+	case engine.BiddingView:
+		return len(v.Completed)
+	case engine.TrumpSelectionView:
+		return len(v.Completed)
+	case engine.PlayingView:
+		return len(v.Completed)
+	case engine.FinishedView:
+		return len(v.Completed)
+	case engine.PregameView, engine.AbandonedView:
+	}
+	return 0
 }
 
 func handOf(v engine.View) []engine.Card {

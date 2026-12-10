@@ -20,6 +20,7 @@ import (
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
 	"github.com/robpatriot/nommie/internal/notify"
 	"github.com/robpatriot/nommie/internal/storage"
+	"github.com/robpatriot/nommie/internal/storage/storagetest"
 	"log/slog"
 )
 
@@ -319,12 +320,20 @@ func TestAIPlayersMoveOnAfterEachHumanAction(t *testing.T) {
 }
 
 // A person can play a game against three AI players alone, to its finish.
-func TestAHumanAloneCanPlayAGameWithThreeAIPlayersToItsFinish(t *testing.T) {
+// The rounds before the last are stored directly: the whole-game test plays
+// them all through the API, and what this test adds is the AI players and the
+// runner carrying the game through its last round to the finish.
+func TestAHumanAloneCanPlayTheLastRoundWithThreeAIPlayersToTheFinish(t *testing.T) {
 	t.Parallel()
 	e := newAIEnv(t, true)
 	a := e.pregameOfOne(true)
-	snap := a.start()
-	snap, _ = a.play(snap, 100000)
+	a.start()
+	// With one person at the table, the game waits on someone only when it is
+	// that person's turn, so no AI move is left for the runner to find.
+	storagetest.Advance(t, e.acc.pool, storage.GameID(a.id), time.Now(), func(s engine.State) bool {
+		return storagetest.RoundBegun(engine.Rounds)(s) && len(engine.WaitingOn(s)) > 0
+	})
+	snap, _ := a.play(a.human.game(a.id), 500)
 	fin := snap.GetFinished()
 	if fin == nil {
 		t.Fatalf("the game ended in phase %v, want finished", phaseOf(snap))
