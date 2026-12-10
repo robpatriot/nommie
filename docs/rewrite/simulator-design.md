@@ -168,8 +168,8 @@ commands, since they are statistical:
 - **A real difference is found:** the rule player is reported as better than
   the random player.
 
-Tests, none of which examines how a player chooses (the testing rule in the
-handover):
+Tests, none of which examines how a player chooses (`docs/testing.md`,
+"Writing tests"):
 
 - one worker and many workers give byte-identical records;
 - every game of a small run replays to its recorded scores;

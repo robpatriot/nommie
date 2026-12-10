@@ -257,6 +257,8 @@ ORDER BY g.id
 `
 
 // Whose move it is depends on the rules of play, so this does not ask.
+// No index serves it: it is read once, at start-up. Look again if the
+// number of games in play ever makes start-up slow.
 func (q *Queries) ListStartedGamesWithAI(ctx context.Context) ([]int64, error) {
 	rows, err := q.db.Query(ctx, listStartedGamesWithAI)
 	if err != nil {

@@ -83,3 +83,30 @@ A scope with no runner yet exits 3; `scripts/test --help` gives the exit codes.
 - Assert on structure (types, codes, fields), not on message strings.
 - Cover complex logic, edge cases and error paths.
 - When behaviour changes, add or update the tests in the same change.
+- A test that depends on time chooses its instants. None may rely on the
+  clock moving forward between two changes.
+- A test of a game served with a random seed never skips on a deal it does
+  not suit: it advances the game until the situation it needs exists.
+- A check that is costly for each case, such as comparing every state of a
+  whole game, runs over a few fixed seeds; cheap properties use generated
+  games.
+- Tests do not check how an AI player chooses its moves, or that it plays as
+  its description says. They check what the game depends on: every move is
+  legal, a game replays identically, and a faulty player cannot stop a
+  game. How well or in what style it plays is judged with the simulator.
+
+## Who writes the tests
+- The `test-engineer` subagent writes every test that comes from a
+  specification, worked examples and properties alike. The main session
+  writes only tests of what no specification mentions, such as "a view is a
+  copy", and tests that must sit inside a package: those of `cmd/server`,
+  which is package `main`, and files such as `watch_internal_test.go`.
+- After each run of the test engineer, check `git status` and the diff:
+  nothing but new test files should have changed. Its hooks block direct
+  edits and commands only; a test it writes still runs with full access.
+- Then plant faults in the code one at a time and confirm its tests catch
+  them. A planted fault must still compile: one that leaves an import unused
+  fails the build, which looks like the tests catching it. Run with a short
+  `-timeout`: a fault that loses a wake-up makes a test hang until the
+  run's limit, not fail by name. A fault no test catches is first a question
+  about the code: it may be no fault at all.
