@@ -70,11 +70,16 @@ func newGameEnvLimited(t *testing.T, limits api.Limits) *gameEnv {
 	})
 	srv := start(t, h)
 	base := srv.URL + api.Prefix
+	// The client asks for no compressed answers. Under the race detector
+	// compressing each answer is a large part of the cost of a test that
+	// makes thousands of calls. TestACompressedAnswerReadsTheSame covers the
+	// compressed path.
+	uncompressed := connect.WithAcceptCompression("gzip", nil, nil)
 	return &gameEnv{
 		t:      t,
 		acc:    a,
 		base:   base,
-		client: nommiev1connect.NewGameServiceClient(srv.Client(), base),
+		client: nommiev1connect.NewGameServiceClient(srv.Client(), base, uncompressed),
 		logs:   logs,
 	}
 }

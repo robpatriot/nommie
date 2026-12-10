@@ -3,13 +3,16 @@
 package api_test
 
 import (
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
+	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
 )
 
 func pregameOf(t testing.TB, s *nommiev1.GameSnapshot) *nommiev1.PregameState {
@@ -486,5 +489,31 @@ func TestGameNameLimitCountsCharacters(t *testing.T) {
 	for _, name := range []string{strings.Repeat("界", 41), strings.Repeat("a", 41)} {
 		_, err := gcall(hana, g.client.CreateGame, &nommiev1.CreateGameRequest{Name: name})
 		refused(t, err, wantInvalid("name"))
+	}
+}
+
+// A client with Connect's defaults, as a browser's is, accepts gzip: the
+// answer comes compressed and holds the same game. The client of every other
+// game test asks for no compression.
+func TestACompressedAnswerReadsTheSame(t *testing.T) {
+	t.Parallel()
+	g := newGameEnv(t)
+	tb := g.startedTable("Ann", "Ben", "Cat", "Don")
+	ann := tb.seats[0]
+	want := ann.game(tb.id)
+
+	hc := &http.Client{}
+	t.Cleanup(hc.CloseIdleConnections)
+	req := connect.NewRequest(&nommiev1.GetGameRequest{GameId: tb.id})
+	req.Header().Set("Cookie", sessionCookie+"="+ann.token)
+	res, err := nommiev1connect.NewGameServiceClient(hc, g.base).GetGame(t.Context(), req)
+	if err != nil {
+		t.Fatalf("GetGame with a client that accepts gzip: %v", err)
+	}
+	if got := res.Header().Get("Content-Encoding"); got != "gzip" {
+		t.Errorf("the answer's Content-Encoding is %q, want gzip", got)
+	}
+	if !proto.Equal(res.Msg.GetGame(), want) {
+		t.Errorf("the compressed answer holds\n%v\nwant\n%v", res.Msg.GetGame(), want)
 	}
 }

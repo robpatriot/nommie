@@ -19,10 +19,17 @@ about 50), so the gain is the idle time in each batch's tail, not the
 shorter batch whole. Measure the full run, not a package alone, before
 calling a change a gain.
 
-What the integration run waits on is CPU, not the database. A CPU profile
-of `TestAWholeGamePlayedThroughTheAPI`, the slowest test, showed the CPU
+What the integration run waits on depends on the machine. In the 4-core
+cloud session it was CPU, not the database: a CPU profile of
+`TestAWholeGamePlayedThroughTheAPI`, the slowest test, showed the CPU
 busy for 84% of the time: the race detector's own work at least a quarter
 of it, garbage collection about 11%, loading games from storage about 9%.
+On the development machine (16 cores) the same test, run alone, waits as
+much as it works: of about 19 seconds, about 7 were spent waiting for
+Postgres to answer (some 3,000 requests made one after another, each
+about a dozen round trips), and the CPU was busy 61% of the time. An
+execution trace shows the waits (`-trace`, then
+`go tool trace -pprof=net`); a CPU profile alone does not.
 
 **Fewer whole games (done).** Nine integration tests played all 26
 rounds; one still does, `TestAWholeGamePlayedThroughTheAPI`. The rest
@@ -90,6 +97,24 @@ a move. On the development machine the test went from about 10.5 seconds
 to 6.6, `internal/storage` from about 13.5 to 11.5, and the full run
 stayed at about 29.
 
+**No compressed answers in the game tests (done).** The server compresses
+every answer with gzip, whatever its size: Connect's default, which no
+code changes. In the whole-game test nearly 90% of the memory allocated
+(1.7 of 1.9 GB) was gzip writers, and the race detector's bookkeeping for
+that memory about 2.5 seconds of CPU. Connect keeps the writers in a pool
+and they were not being reused; whether that is the race detector's doing
+(it makes a pool drop items) or also happens in a normal build was not
+checked. The client of `newGameEnv` now asks for no compression, and
+`TestACompressedAnswerReadsTheSame` reads one compressed answer with a
+default client. On the development machine the whole-game test alone went
+from about 19 seconds to about 15, and the full run from 28.9 to between
+25.4 and 26.6 (three runs). The clients the other tests of `internal/api`
+build for themselves (the streams, the AI turns, the announcements) still
+accept gzip. Not examined: which test paces the run now, and whether the
+server should leave small answers uncompressed in production
+(`connect.WithCompressMinBytes`), which is a change of behaviour and a
+decision to raise.
+
 The slowest tests outside `internal/api` are now, on the development
 machine, `TestLoadRefusesAStartedGameWithAFreeSeat` (about 8 seconds) and
 `TestLoadRefusesDamagedFinishedGame` (about 7.5), both in
@@ -112,7 +137,10 @@ Three candidates were examined and set aside:
   in production. sqlc cannot send different queries together, so the
   loader would need batching written by hand beside the generated code, a
   change to `sqlc.yaml` and a note in D-15. Parked: a modest gain for that
-  cost.
+  cost. That estimate came from the cloud session's profile. On the
+  development machine, where the test waits on Postgres for about 7 of
+  its seconds and `storage.Load` for about half of those, the gain may be
+  3 to 4 of the test's 15 seconds: an estimate, not trialled.
 - **Fewer requests in the API's whole-game test.** It makes about 3,000
   requests for some 900 moves: the player to act reads its own view,
   moves, and reads the game again; about 380 more read the game as every
