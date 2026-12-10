@@ -7,17 +7,22 @@ import (
 
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
+	"github.com/robpatriot/nommie/internal/storage/storagetest"
 )
 
-func TestAWholeGameThroughTheService(t *testing.T) {
+// The last round, played through the service from its first bid, finishes the
+// game. The API's whole-game test plays every round; the rounds before the
+// last are stored directly here.
+func TestTheLastRoundFinishesTheGameThroughTheService(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	id, users := e.started(1)
 	host := users[0]
+	e.advanceStored(id, storagetest.RoundBegun(engine.Rounds))
 
 	v := e.view(id, host)
 	version := v.Version
-	const limit = 5000
+	const limit = 500
 	for range limit {
 		if v.Version != version {
 			t.Fatalf("View reports version %d, want %d", v.Version, version)

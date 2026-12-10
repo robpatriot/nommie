@@ -24,6 +24,32 @@ of `TestAWholeGamePlayedThroughTheAPI`, the slowest test, showed the CPU
 busy for 84% of the time: the race detector's own work at least a quarter
 of it, garbage collection about 11%, loading games from storage about 9%.
 
+**Fewer whole games (done).** Nine integration tests played all 26
+rounds; one still does, `TestAWholeGamePlayedThroughTheAPI`. The rest
+take the game where they need it with `storagetest.Advance`
+(`internal/storage/storagetest`): it stores the engine's first legal move
+for whoever is to act, one change at a time in one transaction, with no
+service and no AI choosing, about 1.5 seconds for a whole game. A test
+that needs a finished game gets one that way; a test of the finish plays
+round 26 alone; a test of a property of every move plays through the
+service from the start until it has seen each case it requires, then
+skips to round 26 and plays it out. Two full runs each, before and after,
+with the batches run at once: the run from 59 to 63 seconds to 50 to 52,
+`internal/api` from 55 to 59 to about 47, `internal/gameservice` from 46
+to 50 to about 20, `internal/storage` from 46 to 49 to 38 to 40 (it
+shares the CPU with the others, so it gains too). `internal/api` still
+sets the pace, and its whole-game test is now well over half of it.
+Learned the hard way: a property test that requires every kind of
+hand-over between a person and the AI players cannot stop after one
+round. A person moving twice in a row needs them to win a bid or a
+trick, and in one seed of ten no round did; such a test plays on until
+it has seen each case.
+
+The slowest test outside `internal/api` is now
+`TestWaitOfAPlayerWhoWinsATrickAndLeadsNextKeepsItsInstant` in
+`internal/storage`, at 24 to 35 seconds in a full run. It was not
+examined.
+
 Three candidates were examined and set aside:
 
 - **Loading a game in one round trip.** Every read of a game is eleven
@@ -54,10 +80,6 @@ Three candidates were examined and set aside:
 
 Open:
 
-- Whether every whole-game test needs a game of its own.
-  `TestAHumanAloneCanPlayAGameWithThreeAIPlayersToItsFinish` in
-  `internal/api` is the second slowest test, at 11 to 17 seconds. With
-  CPU the limit, the levers left reduce work rather than rearrange it.
 - In the front end, setting up jsdom is the largest cost left. Most test
   files show no sign of needing a page and could run in Vitest's `node`
   environment.

@@ -44,9 +44,10 @@ Postgres ◄──────────────────────�
   holds the viewer's own hand only, and their legal actions when it is their
   turn, so the page holds no rule logic.
 - **One transaction per change, opened in one place.**
-  `internal/gameservice` is the only code that opens a transaction for a
-  game: lock the game's row, check the version, load, apply the engine, save,
-  commit. `internal/storage` takes a transaction and never begins one.
+  Outside test support, `internal/gameservice` is the only code that opens
+  a transaction for a game: lock the game's row, check the version, load,
+  apply the engine, save, commit. `internal/storage` takes a transaction and
+  never begins one.
 - **Every action carries the game version it was based on.** The version
   goes up by one with each change that changes something. A stale version is
   refused, which stops a player acting on a table they have not seen and
@@ -148,7 +149,7 @@ Go packages, in `internal/`, from the rules outwards:
 | `config` | The only reader of the environment |
 | `trace` | Trace ids and the log handler that adds them |
 | `simulator` | The simulator's games and records |
-| `fakeidp`, `testdb` | Test support: the fake identity provider, per-test databases |
+| `fakeidp`, `testdb`, `storage/storagetest` | Test support: the fake identity provider, per-test databases, stored games brought to a late point of play |
 | `gen` | Generated from `proto/`; never edited |
 
 The front end, in `web/src/`:
