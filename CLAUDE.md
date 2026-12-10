@@ -76,7 +76,9 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   stream is finished when its last step has merged and it is said to be
   finished. Its session never removes its own worktree, and deletes no
   branch any other way. A session whose task was done in the main checkout
-  tidies up itself, with `scripts/worktree clean` and nothing else.
+  tidies up itself, with `scripts/worktree clean` and nothing else. A
+  session told to work on a named branch makes that branch again from
+  `origin/main` once `clean` has removed the merged one.
 - If a check fails after approval, a fix that changes no behaviour
   (formatting, a lint complaint, a re-run) is made, pushed and reported; the
   pull request then merges itself. For any other fix, cancel the merge
