@@ -43,11 +43,7 @@ resume).
 
 Agreed on 2026-12-09. Parallel streams are paused: work is done in the
 main checkout, one task at a time, on a branch from `origin/main`
-(`CLAUDE.md`, "How we work"). The worktree `user-lobby-streams` was kept
-by `scripts/worktree clean` because of a stale `.env`. If
-`git worktree list` still names it, delete that file, then run
-`scripts/worktree clean --dry-run user-lobby-streams` and, if it reports
-nothing unexpected, the same without `--dry-run`.
+(`CLAUDE.md`, "How we work").
 
 The order, chosen so that each switch between back end and front end
 comes only where a step needs the other:
