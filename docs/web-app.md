@@ -171,6 +171,12 @@ be used again.
   ends of its shading: 4.5 to 1 for the ranks, which are text, and 3 to 1
   for the suits' symbols, which are graphics.
 - Buttons take their look from `web/src/styles/controls.module.css`.
+- **Nothing changes at a set width or height of the window.** A component
+  changes by the space it has, and smoothly where it can: sizes scale
+  between a least and a most, and what does not fit gives way by the
+  space and the words, as the strip above the hand does
+  (`docs/game-room.md`). The table's arrangements follow from what fits
+  (`docs/table-layout.md`).
 
 ## Toasts
 

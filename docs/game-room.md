@@ -34,8 +34,9 @@ is in `docs/live-state.md`.
   `ResizeObserver` (`useElementSize`). It scrolls when the table does not
   fit, and always keeps a place for its scrollbar, so one appearing changes
   no size.
-- In the stage, **the table and the side column.** The column holds one
-  floating card: whose turn it is, in the same words in every phase
+- In the stage, **the table and the side column.** The column holds the
+  panel of the round's choices while there is one to make (below), and
+  under it a floating card: whose turn it is, in the same words in every phase
   ("Waiting for Kim to bid", "Your turn to play"), announced to screen
   readers; then the round, the dealer, the trump (or that it is not chosen
   yet) and the bids made against the cards dealt, in full; then the scores.
@@ -44,13 +45,20 @@ is in `docs/live-state.md`.
   cards at least `SIDE_COLUMN_SHARE` (0.9) of their size in the whole
   width, and keeps its arrangement: the column never turns the cross of
   seats into the stacked table. Otherwise it goes below the table, which
-  then has the stage's full size. The column holds nothing that must stay
-  in view.
+  then has the stage's full size, and the column, with the bid and trump
+  forms, is below the hand. The column is `SIDE_COLUMN_WIDTH` (320 px) wide
+  beside the table.
 
 ## What the table shows
 
 `tableModel` reads a snapshot into what the table draws, and works out
 nothing the snapshot does not say.
+
+The viewer's pending move (`docs/live-state.md`) is then laid over it by
+`withPending`: their bid on their seat, their trump named, or their card
+out of the hand and in the trick. It shows the move alone. Whose turn is
+next, who wins a trick and what phase follows are never worked out in the
+page. A move is laid only over the version of the game it was made on.
 
 - **Where each seat is.** The viewer's seat is at the bottom. Someone
   watching stands at seat 1, or at the seat they left while an AI plays it
@@ -101,6 +109,74 @@ as `docs/table-layout.md` requires:
   the hand holds a card the split does not.
 - One row is ordered by `oneRow`. Within a suit, cards rise in rank from
   left to right.
+
+## Making a move
+
+Every control shows what the server allows: the bids it lists with its
+reason for each it refuses, the trumps it lists, the cards it lists as
+playable. The page holds no rule of the game. While a move is pending no
+other can be made. A move the server accepts raises no toast: the move on
+the table is the confirmation. One it refuses goes back, with a toast.
+
+### The bid and trump panel
+
+`ActionPanel`, at the head of the side column during bidding and the
+choice of trump. Everyone sees its title, a badge saying whose turn it is
+("Your turn", "Waiting for Kim"), and every seat's bid, listed from the
+viewer round the table in the order of play, with the seat to act marked.
+
+- **The bid** is a number typed into a field and submitted. A seated
+  viewer who has not bid has the form.
+  - It can be typed before their turn; it can be submitted only on it. The
+    field takes the focus when their turn comes, which also brings it into
+    view where the column is below the hand.
+  - A bid that would be refused is left as typed and not sent, with the
+    reason beneath the field: nothing typed, more than may be bid, the
+    limit on bids of 0, or the dealer's sum. The range and the reasons are
+    those of the options the server lists on the viewer's turn; before it
+    no range is shown and nothing is flagged. The field and the reason
+    pulse once, unless the system asks for less movement.
+  - The form goes while the bid is pending and once it is made. A bid the
+    server refuses comes back in the field as it was typed.
+- **The trump** is chosen and then confirmed, by the winning bidder alone:
+  a tile for each suit the server lists, in the order of the hand's suits
+  (spades, hearts, clubs, diamonds), "No trumps" beneath if it is listed,
+  and a "Confirm trumps" button that is disabled until one is chosen.
+  Pressing the chosen one again puts it back. The first tile takes the focus
+  when the choice comes, if nothing else has it.
+
+### Playing a card
+
+On the viewer's turn to play, each card the server lists as playable is a
+button, named as the card is spoken; the rest stay pictures. The buttons
+are in the order the hand is shown, so the keyboard's order is the
+screen's.
+
+- **The focus goes to the first playable card** when the viewer's turn
+  comes, if nothing else has it, as after their last move took its control
+  away. It is never taken from another control.
+- **Choosing, then playing.** Pressing a card chooses it: it rises, with
+  a ring. The strip's button then plays it. Pressing the chosen card again
+  puts it back, as does pressing anywhere else on the page; from the
+  keyboard, pressing it again plays it, so a card can be played without
+  leaving the hand.
+- **The strip above the hand** (`HandStrip`) has three places:
+  - in the middle, during play, the button: "Play card" on the viewer's
+    turn, enabled once a card is chosen; "Playing…" while a card is
+    pending; "Waiting for Kim" otherwise;
+  - at the right, "Any card", on the viewer's turn when every card of the
+    hand is playable, so that a hand with nothing dimmed is known to be the
+    server's answer;
+  - at the left, the title, "Your hand".
+- **What shows in the strip follows from its own width and the words,** at
+  no set size: the button always, the note while it fits beside the
+  button, the title while it fits in half of what is then left.
+- A card chosen and not played is forgotten when it can no longer be
+  played, and is not chosen when the turn next comes.
+- The button's spoken name starts with the words it shows, and adds the
+  card chosen.
+- A card that is slow to send is greyed in the trick until the server
+  answers, and a bid shown faint in the panel's list.
 
 ## The look
 
@@ -157,3 +233,7 @@ refuses a static import of one from the app.
 - The room's tests (`gameRoom.test.tsx`) run the whole app on the fake
   server, send snapshots on a driven stream, and read the page as a person
   would: by role and by the en-GB text of a message.
+- The tests of moves (`moves.test.tsx`) do the same and act as a player
+  does, then read what the server received. A press by a pointer is a
+  click that counts itself (`detail: 1`); a key on a button is one that
+  does not, as in a browser.

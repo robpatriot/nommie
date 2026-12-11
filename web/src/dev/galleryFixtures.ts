@@ -1,7 +1,14 @@
-import { Seat, Trump, type GameSnapshot } from "../gen/nommie/v1/game_pb";
+import {
+  BidReason,
+  Seat,
+  Trump,
+  type GameSnapshot,
+} from "../gen/nommie/v1/game_pb";
+import type { Move } from "../live/pendingMove";
 import {
   ai,
   biddingGame,
+  card,
   cards,
   human,
   playingGame,
@@ -14,6 +21,8 @@ const THIRTEEN = cards("2S 7S 9S QS AS 3H 10H KH 4C 8C JC 5D 9D");
 export const FIXTURES: readonly {
   readonly id: string;
   readonly game: GameSnapshot;
+  /** A move the viewer has made and the server has not yet shown. */
+  readonly pending?: Move;
 }[] = [
   {
     id: "bidding-13",
@@ -34,6 +43,34 @@ export const FIXTURES: readonly {
       dealer: Seat.SEAT_4,
       toAct: Seat.SEAT_1,
       totals: [24, 31, 12, 18],
+    }),
+  },
+  {
+    id: "bidding-dealer",
+    game: biddingGame({
+      viewer: Seat.SEAT_1,
+      round: 7,
+      hand: cards("4S JS 2H 9H 3C KC 6D"),
+      dealer: Seat.SEAT_1,
+      toAct: Seat.SEAT_1,
+      bids: [
+        [Seat.SEAT_2, 2],
+        [Seat.SEAT_3, 1],
+        [Seat.SEAT_4, 1],
+      ],
+      refused: { 3: BidReason.DEALER_SUM },
+      totals: [40, 52, 33, 47],
+    }),
+  },
+  {
+    id: "trump-your-turn",
+    game: trumpGame({
+      viewer: Seat.SEAT_1,
+      round: 6,
+      hand: cards("4S JS 2H 9H 3C KC 6D 8D"),
+      toAct: Seat.SEAT_1,
+      bids: [4, 1, 2, 0],
+      totals: [40, 52, 33, 47],
     }),
   },
   {
@@ -64,6 +101,42 @@ export const FIXTURES: readonly {
       tricksWon: [0, 1, 0, 0],
       totals: [61, 70, 55, 64],
     }),
+  },
+  {
+    id: "playing-any-card",
+    game: playingGame({
+      viewer: Seat.SEAT_1,
+      round: 9,
+      hand: cards("4S JS 9H 3C"),
+      handSize: 5,
+      toAct: Seat.SEAT_1,
+      leader: Seat.SEAT_1,
+      tricksDone: 1,
+      playable: cards("4S JS 9H 3C"),
+      bids: [2, 1, 0, 1],
+      trump: Trump.SPADES,
+      tricksWon: [0, 1, 0, 0],
+      totals: [61, 70, 55, 64],
+    }),
+  },
+  {
+    id: "playing-card-pending",
+    game: playingGame({
+      viewer: Seat.SEAT_1,
+      round: 9,
+      hand: cards("4S JS 9H 3C"),
+      handSize: 5,
+      toAct: Seat.SEAT_1,
+      leader: Seat.SEAT_2,
+      tricksDone: 1,
+      plays: cards("10H QH 2H"),
+      playable: cards("9H"),
+      bids: [2, 1, 0, 1],
+      trump: Trump.SPADES,
+      tricksWon: [0, 1, 0, 0],
+      totals: [61, 70, 55, 64],
+    }),
+    pending: { kind: "card", card: card("9H") },
   },
   {
     id: "spectator",

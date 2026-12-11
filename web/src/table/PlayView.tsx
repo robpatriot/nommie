@@ -1,6 +1,9 @@
 import { useRef } from "react";
 import { useTranslations } from "use-intl";
 import type { GameSnapshot } from "../gen/nommie/v1/game_pb";
+import type { Move, PendingMove } from "../live/pendingMove";
+import { ActionPanel } from "./ActionPanel";
+import { withPending } from "./withPending";
 import type { Size } from "./layout";
 import { GameStatus } from "./GameStatus";
 import { Scoreboard } from "./Scoreboard";
@@ -27,7 +30,16 @@ export function useNameWords(): NameWords {
  * in a phase the table shows. The stage is drawn either way, so that it is
  * measured from the first render and a later snapshot can be shown in it.
  */
-export function PlayView({ snapshot }: { snapshot: GameSnapshot }) {
+export function PlayView({
+  snapshot,
+  pending = null,
+  onMove = () => undefined,
+}: {
+  snapshot: GameSnapshot;
+  /** The viewer's move the server has not yet shown, if any. */
+  pending?: PendingMove | null;
+  onMove?: (move: Move) => void;
+}) {
   const words = useNameWords();
   const stage = useRef<HTMLDivElement>(null);
   const space = useElementSize(stage);
@@ -39,12 +51,17 @@ export function PlayView({ snapshot }: { snapshot: GameSnapshot }) {
     state.case === "playing"
       ? (state.value.game?.seats ?? [])
       : [];
-  const model = tableModel(snapshot, seatNames(seats, words));
+  const served = tableModel(snapshot, seatNames(seats, words));
+  // A move is laid over the game it was made on, and no other.
+  const laid = pending?.basedOn === snapshot.version ? pending : null;
+  const model = served && withPending(served, laid?.move ?? null);
 
   return (
     <div className={styles.play}>
       <div className={styles.stage} ref={stage}>
-        {model && space && <Stage model={model} space={space} />}
+        {model && space && (
+          <Stage model={model} space={space} pending={laid} onMove={onMove} />
+        )}
       </div>
     </div>
   );
@@ -62,7 +79,17 @@ export function frameInset(width: number): number {
 /** The frame's border, which the layout leaves room for as well. */
 const FRAME_BORDER = 1;
 
-function Stage({ model, space }: { model: TableModel; space: Size }) {
+function Stage({
+  model,
+  space,
+  pending,
+  onMove,
+}: {
+  model: TableModel;
+  space: Size;
+  pending: PendingMove | null;
+  onMove: (move: Move) => void;
+}) {
   const inset = frameInset(space.width);
   const around = 2 * (inset + FRAME_BORDER);
   const placed = useTableLayout(
@@ -81,7 +108,15 @@ function Stage({ model, space }: { model: TableModel; space: Size }) {
           borderRadius: inset * 1.7,
         }}
       >
-        <Table model={model} layout={placed.layout} hand={placed.hand} />
+        <Table
+          model={model}
+          layout={placed.layout}
+          hand={placed.hand}
+          pending={pending}
+          onPlay={(card) => {
+            onMove({ kind: "card", card });
+          }}
+        />
       </div>
       <aside
         className={styles.side}
@@ -89,6 +124,12 @@ function Stage({ model, space }: { model: TableModel; space: Size }) {
           placed.side === "beside" ? { width: SIDE_COLUMN_WIDTH } : undefined
         }
       >
+        <ActionPanel
+          key={model.round}
+          model={model}
+          pending={pending}
+          onMove={onMove}
+        />
         <div className={styles.card}>
           <GameStatus model={model} />
           <Scoreboard seats={model.seats} />

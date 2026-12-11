@@ -130,7 +130,11 @@ function needs(
       ? 2 * M.seatWidth + 2 * M.gap + area.width
       : Math.max(2 * M.seatWidth + M.gap, area.width);
   const handHeight = hand
-    ? M.gap + M.cardHeight + (combo.rows === 2 ? M.handRowOffset : 0)
+    ? M.gap +
+      M.handStripHeight +
+      M.gap +
+      M.cardHeight +
+      (combo.rows === 2 ? M.handRowOffset : 0)
     : 0;
   return {
     width: Math.max(tableWidth, handWidth),
@@ -858,16 +862,23 @@ describe("layoutTable: the hand", () => {
     });
   });
 
-  test("the hand's area is below everything else and as high as one or two rows of cards", () => {
+  test("the hand's strip is a gap below everything else, and its area a gap below the strip and as high as one or two rows of cards", () => {
     forEveryCase(({ layout }, fail) => {
       const area = layout.hand?.area;
-      if (!area || !layout.hand) return;
+      const strip = layout.hand?.strip;
+      if (!area || !strip || !layout.hand) return;
       const lowest = Math.max(
         bottomOf(layout.trickArea),
         ...seatList(layout).map(bottomOf),
       );
-      if (!near(area.y, lowest + M.gap * layout.cardWidth))
-        fail("not a gap below everything else");
+      if (!near(strip.y, lowest + M.gap * layout.cardWidth))
+        fail("strip not a gap below everything else");
+      if (!near(strip.height, M.handStripHeight * layout.cardWidth))
+        fail("strip height");
+      if (!near(strip.x, 0) || !near(strip.width, layout.size.width))
+        fail("strip not the table's full width");
+      if (!near(area.y, bottomOf(strip) + M.gap * layout.cardWidth))
+        fail("not a gap below the strip");
       if (!near(area.x, 0) || !near(area.width, layout.size.width))
         fail("not the table's full width");
       const rows = layout.hand.rows;

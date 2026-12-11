@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import { useTranslations } from "use-intl";
 import { Rank, type Card } from "../gen/nommie/v1/game_pb";
 import { handSuit } from "./cards";
@@ -24,15 +24,21 @@ export function suitSymbol(suit: HandSuit): string {
 /**
  * One card. Its size and place come from the layout, by `style`. Everything
  * on its face is a share of its width, so it looks the same at any size.
+ * A card given `onChoose` is a control that may be chosen, and `chosen`
+ * says whether it is; any other card is a picture.
  */
 export function PlayingCard({
   card,
   style,
   dimmed = false,
+  chosen = false,
+  onChoose,
 }: {
   card: Card;
   style: CSSProperties;
   dimmed?: boolean;
+  chosen?: boolean;
+  onChoose?: (event: MouseEvent) => void;
 }) {
   const t = useTranslations("cards");
   const suit = handSuit(card.suit);
@@ -45,30 +51,48 @@ export function PlayingCard({
     </>
   );
 
+  const name = t("name", { rank: rankKey(card.rank), suit });
+  const face = (
+    <div
+      className={[
+        styles.face,
+        red ? styles.red : styles.black,
+        dimmed && styles.dimmed,
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      aria-hidden="true"
+    >
+      <span className={styles.corner}>{corner}</span>
+      <span className={styles.pip}>{SYMBOLS[suit]}</span>
+      <span className={[styles.corner, styles.turned].join(" ")}>{corner}</span>
+    </div>
+  );
+
+  if (onChoose) {
+    return (
+      <button
+        type="button"
+        aria-label={name}
+        aria-pressed={chosen}
+        className={[styles.card, styles.control].join(" ")}
+        style={style}
+        onClick={onChoose}
+        data-card-control
+      >
+        {face}
+      </button>
+    );
+  }
   return (
     <div
       role="img"
-      aria-label={t("name", { rank: rankKey(card.rank), suit })}
+      aria-label={name}
       className={styles.card}
       data-dimmed={dimmed || undefined}
       style={style}
     >
-      <div
-        className={[
-          styles.face,
-          red ? styles.red : styles.black,
-          dimmed && styles.dimmed,
-        ]
-          .filter(Boolean)
-          .join(" ")}
-        aria-hidden="true"
-      >
-        <span className={styles.corner}>{corner}</span>
-        <span className={styles.pip}>{SYMBOLS[suit]}</span>
-        <span className={[styles.corner, styles.turned].join(" ")}>
-          {corner}
-        </span>
-      </div>
+      {face}
     </div>
   );
 }

@@ -84,7 +84,8 @@ In card widths, with the names of `METRICS`:
 - **Width of the stacked table:** the widest of two seats and a gap, the
   trick area, and the hand.
 - **Height of either:** two seats, two gaps and the trick area; then, with a
-  hand, a gap and the hand. The hand is `cardHeight` high, and
+  hand, a gap, the hand's strip, a gap and the hand. The strip is
+  `handStripHeight` high. The hand is `cardHeight` high, and
   `handRowOffset` more with two rows.
 
 ### How one is chosen
@@ -143,8 +144,11 @@ All places are in pixels from the top left corner of the space.
 - `pills`: where they go (`place`), and a rectangle for each: `bids` at the
   trick area's top left and `trump` at its top right. No pill lies over a
   card of the trick or its label, wherever its cards may go.
-- `hand`: its area, a gap below everything else and the table's full
-  width, and a place for each card. With
+- `hand`: its strip, a gap below everything else and the table's full
+  width, which holds the control that plays a card (`docs/game-room.md`);
+  its area, a gap below the strip and as wide; and a place for each card.
+  The strip's place is kept through every phase, so the table does not
+  move when play begins. Someone watching has neither. With
   two rows the places are the top row's from left to right, then the bottom
   row's. With one row, every card of the hand is in it.
 
