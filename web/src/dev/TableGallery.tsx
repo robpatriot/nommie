@@ -50,12 +50,20 @@ function Gallery({
   const fixture = FIXTURES.find((each) => each.id === fixtureId) ?? FIXTURES[0];
   if (!fixture) return null;
 
+  const pending = fixture.pending
+    ? {
+        move: fixture.pending,
+        basedOn: fixture.game.version,
+        sending: true,
+      }
+    : null;
+
   const width = Number(params.get("width"));
   const height = Number(params.get("height"));
   if (width > 0 && height > 0) {
     return (
       <div className={styles.frame} style={{ width, height }}>
-        <PlayView snapshot={fixture.game} />
+        <PlayView snapshot={fixture.game} pending={pending} />
       </div>
     );
   }
@@ -101,7 +109,7 @@ function Gallery({
             {frame.width} × {frame.height}
           </figcaption>
           <div className={styles.frame} style={frame}>
-            <PlayView snapshot={fixture.game} />
+            <PlayView snapshot={fixture.game} pending={pending} />
           </div>
         </figure>
       ))}

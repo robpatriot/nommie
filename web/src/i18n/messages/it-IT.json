@@ -76,7 +76,48 @@
     "noTrumpsShort": "SB",
     "trumpsUndecided": "Briscola: non ancora scelta",
     "dealerIs": "Mazziere: {name}",
-    "bids": "Puntate: {bids} su {tricks}"
+    "bids": "Puntate: {bids} su {tricks}",
+    "suit": "{suit, select, clubs {Fiori} diamonds {Quadri} hearts {Cuori} other {Picche}}",
+    "play": {
+      "button": "Gioca la carta",
+      "playing": "Invio…",
+      "waiting": "In attesa di {name}",
+      "chosen": "Gioca la carta: {card}",
+      "anyCard": "Qualsiasi carta",
+      "anyCardFull": "Si può giocare qualsiasi carta"
+    },
+    "panel": {
+      "yourTurn": "Tocca a te",
+      "waiting": "In attesa di {name}",
+      "tableBids": "Puntate del tavolo",
+      "position": "{position, select, bottom {basso} left {sinistra} top {alto} other {destra}}",
+      "bidding": {
+        "title": "Puntate",
+        "subtitle": "Le puntate di tutti restano visibili qui sotto."
+      },
+      "bid": {
+        "label": "La tua puntata",
+        "submit": "Invia puntata",
+        "range": "Intervallo consentito: {min} – {max}.",
+        "ready": "Scegli un valore e invialo quando vuoi.",
+        "waiting": "In attesa della puntata di {name}.",
+        "early": "Puoi inserire la tua puntata ora e inviarla quando è il tuo turno.",
+        "problem": {
+          "empty": "Inserisci una puntata prima di inviarla.",
+          "tooHigh": "La puntata non può superare {max}.",
+          "zeroLimit": "Hai puntato 0 in ognuna delle ultime tre mani, quindi non puoi puntare di nuovo 0.",
+          "dealerSum": "Il totale delle puntate non può essere {tricks}. Scegli un altro numero."
+        }
+      },
+      "trump": {
+        "title": "Scegli la briscola",
+        "subtitle": "Scegli il seme di briscola per questa mano. Le briscole battono tutti gli altri semi.",
+        "subtitleOther": "{name} sta scegliendo il seme di briscola…",
+        "confirm": "Conferma la briscola",
+        "choosing": "Scelta in corso…",
+        "hint": "Scegli un seme di briscola e conferma per passare alle prese."
+      }
+    }
   },
   "cards": {
     "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {J} queen {Q} king {K} other {A}}",

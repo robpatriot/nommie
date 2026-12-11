@@ -73,3 +73,95 @@
 .trump[data-suit="spades"] {
   color: var(--color-trump-black);
 }
+
+/*
+ * The strip above the hand. The button keeps its size, and the note at the
+ * right its own while there is room for it beside the button. The space
+ * left over is shared between the title's box at the left and an empty box
+ * of the same size after the button, which so stays in the middle of it.
+ * The title and the note are each the only thing in a wrapping box one line
+ * high, behind an empty first item: where one does not fit its box, it
+ * wraps to a second line and is out of sight. So what shows follows from
+ * the space and the words, at no set width: the button always, then the
+ * note, then the title.
+ */
+.strip {
+  position: absolute;
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+}
+
+.stripTitle,
+.stripNote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.stripTitle::before,
+.stripNote::before {
+  content: "";
+  height: 100%;
+}
+
+.stripTitle,
+.stripSpace {
+  flex: 1 1 0;
+}
+
+.stripTitle {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-tiny);
+  font-weight: 600;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Out of sight, the note gives its room up before the button gives any. */
+.stripNote {
+  flex: 0 1000 auto;
+  justify-content: flex-end;
+}
+
+/* A long name in it is cut short rather than pushing the strip wider. */
+.play {
+  flex: 0 1 auto;
+  align-self: center;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: var(--space-1) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-large);
+  background: var(--color-accent);
+  box-shadow: 0 0.5rem 1rem -0.5rem
+    color-mix(in srgb, var(--color-accent) 60%, transparent);
+  color: var(--color-accent-text);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.play:disabled {
+  background: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  box-shadow: none;
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  cursor: not-allowed;
+}
+
+.note {
+  padding: var(--space-1) var(--space-3);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-shadow) 20%, transparent);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+  white-space: nowrap;
+}

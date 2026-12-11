@@ -76,7 +76,48 @@
     "noTrumpsShort": "NT",
     "trumpsUndecided": "Trumps: not chosen yet",
     "dealerIs": "Dealer: {name}",
-    "bids": "Bids: {bids} of {tricks}"
+    "bids": "Bids: {bids} of {tricks}",
+    "suit": "{suit, select, clubs {Clubs} diamonds {Diamonds} hearts {Hearts} other {Spades}}",
+    "play": {
+      "button": "Play card",
+      "playing": "Playing…",
+      "waiting": "Waiting for {name}",
+      "chosen": "Play card: {card}",
+      "anyCard": "Any card",
+      "anyCardFull": "Any card can be played"
+    },
+    "panel": {
+      "yourTurn": "Your turn",
+      "waiting": "Waiting for {name}",
+      "tableBids": "Table bids",
+      "position": "{position, select, bottom {bottom} left {left} top {top} other {right}}",
+      "bidding": {
+        "title": "Bidding",
+        "subtitle": "Everyone’s bids stay visible below."
+      },
+      "bid": {
+        "label": "Your bid",
+        "submit": "Submit bid",
+        "range": "Allowed range: {min} – {max}.",
+        "ready": "Choose a value and submit when you’re ready.",
+        "waiting": "Waiting for {name} to bid.",
+        "early": "You can enter your bid now and submit it when it’s your turn.",
+        "problem": {
+          "empty": "Enter a bid before submitting.",
+          "tooHigh": "Bid cannot exceed {max}.",
+          "zeroLimit": "You’ve bid 0 in each of the last three rounds, so you can’t bid 0 again.",
+          "dealerSum": "Total bids cannot equal {tricks}. Choose another number."
+        }
+      },
+      "trump": {
+        "title": "Select trumps",
+        "subtitle": "Choose the trump suit for this round. Trump cards outrank all other suits.",
+        "subtitleOther": "{name} is choosing the trump suit…",
+        "confirm": "Confirm trumps",
+        "choosing": "Choosing…",
+        "hint": "Select a trump suit and confirm to continue to trick play."
+      }
+    }
   },
   "cards": {
     "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {J} queen {Q} king {K} other {A}}",

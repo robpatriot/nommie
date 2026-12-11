@@ -4,6 +4,7 @@ import { createFakeClock, createFakeWake } from "../test/fakeClock";
 import { driveStreams, type GameStreams } from "../test/drivenStreams";
 import { createFakeServer } from "../test/fakeServer";
 import { createConnectivity } from "./connectivity";
+import { createToasts } from "../toast/toasts";
 import { createGames } from "./games";
 
 // Only these tests can tell a doubled stream: in strict mode React takes and
@@ -15,7 +16,7 @@ function setup() {
   const server = createFakeServer({ game: { watchGame: streams.handler } });
   const api = createApi({ transport: server.transport, onSignedOut: vi.fn() });
   const clock = createFakeClock();
-  const games = createGames(api, {
+  const games = createGames(api, createToasts(), {
     clock,
     random: () => 0.5,
     wake: createFakeWake(),
@@ -59,5 +60,27 @@ describe("createGames", () => {
       expect(streams.open()).toBe(0);
     });
     expect(games.get(7n)).toEqual({ status: "loading" });
+  });
+
+  it("drops a game's pending move when the game is closed", async () => {
+    const { games, streams } = setup();
+    games.take(7n);
+    await vi.waitFor(() => {
+      expect(streams.open()).toBe(1);
+    });
+    streams.send({
+      message: { case: "snapshot", value: { gameId: 7n, version: 1n } },
+    });
+    await vi.waitFor(() => {
+      expect(games.get(7n).status).toBe("ready");
+    });
+    games.send(7n, { kind: "bid", tricks: 2 });
+    expect(games.pending(7n)?.basedOn).toBe(1n);
+
+    games.release(7n);
+    await vi.waitFor(() => {
+      expect(streams.open()).toBe(0);
+    });
+    expect(games.pending(7n)).toBeNull();
   });
 });

@@ -21,3 +21,9 @@ export const RETRY_JITTER = 0.25;
  * shows nothing.
  */
 export const INDICATOR_DELAY_MS = 2_000;
+
+/**
+ * How long a move may go unanswered before it is marked as still being
+ * sent, so that a move the server answers promptly is never marked.
+ */
+export const SENDING_DELAY_MS = 1_000;

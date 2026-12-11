@@ -76,7 +76,48 @@
     "noTrumpsShort": "SA",
     "trumpsUndecided": "Atout : pas encore choisi",
     "dealerIs": "Donneur : {name}",
-    "bids": "Contrats : {bids} sur {tricks}"
+    "bids": "Contrats : {bids} sur {tricks}",
+    "suit": "{suit, select, clubs {Trèfle} diamonds {Carreau} hearts {Cœur} other {Pique}}",
+    "play": {
+      "button": "Jouer la carte",
+      "playing": "Envoi…",
+      "waiting": "En attente de {name}",
+      "chosen": "Jouer la carte : {card}",
+      "anyCard": "Toute carte",
+      "anyCardFull": "Toute carte peut être jouée"
+    },
+    "panel": {
+      "yourTurn": "À vous",
+      "waiting": "En attente de {name}",
+      "tableBids": "Contrats de la table",
+      "position": "{position, select, bottom {bas} left {gauche} top {haut} other {droite}}",
+      "bidding": {
+        "title": "Contrats",
+        "subtitle": "Les contrats de chacun restent visibles ci-dessous."
+      },
+      "bid": {
+        "label": "Votre contrat",
+        "submit": "Valider le contrat",
+        "range": "Plage autorisée : {min} – {max}.",
+        "ready": "Choisissez une valeur et validez quand vous êtes prêt.",
+        "waiting": "En attente du contrat de {name}.",
+        "early": "Vous pouvez saisir votre contrat maintenant et le valider quand ce sera votre tour.",
+        "problem": {
+          "empty": "Saisissez un contrat avant de valider.",
+          "tooHigh": "Le contrat ne peut pas dépasser {max}.",
+          "zeroLimit": "Votre contrat était de 0 à chacune des trois dernières manches : il ne peut plus être de 0.",
+          "dealerSum": "Le total des contrats ne peut pas être {tricks}. Choisissez un autre nombre."
+        }
+      },
+      "trump": {
+        "title": "Choisir l’atout",
+        "subtitle": "Choisissez la couleur d’atout pour cette manche. Les atouts l’emportent sur toutes les autres couleurs.",
+        "subtitleOther": "{name} choisit la couleur d’atout…",
+        "confirm": "Confirmer l’atout",
+        "choosing": "Choix en cours…",
+        "hint": "Choisissez une couleur d’atout et confirmez pour passer aux plis."
+      }
+    }
   },
   "cards": {
     "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {V} queen {D} king {R} other {A}}",

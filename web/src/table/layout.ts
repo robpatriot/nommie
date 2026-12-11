@@ -63,6 +63,8 @@ export const METRICS = {
   handStepMax: 0.9,
   /** How far below the top row the bottom row starts. */
   handRowOffset: 0.84,
+  /** The strip above the hand, which holds the control that plays a card. */
+  handStripHeight: 0.65,
 
   /** The space between the trick area's edge and its cards. */
   trickPadding: 0.2,
@@ -229,6 +231,9 @@ export interface TableSpace {
 }
 
 export interface HandLayout {
+  /** The strip above the cards, as wide as the table. */
+  strip: Rect;
+  /** Where the cards go. */
   area: Rect;
   rows: 1 | 2;
   /**
@@ -282,7 +287,11 @@ function handHeight(combination: Combination): number {
   const m = METRICS;
   if (combination.handRows === 0) return 0;
   return (
-    m.gap + m.cardHeight + (combination.handRows === 2 ? m.handRowOffset : 0)
+    m.gap +
+    m.handStripHeight +
+    m.gap +
+    m.cardHeight +
+    (combination.handRows === 2 ? m.handRowOffset : 0)
   );
 }
 
@@ -573,9 +582,15 @@ export function layoutTable(space: TableSpace): TableLayout {
   let height = tableBottom;
   if (space.hand && combination.handRows !== 0) {
     const rows = combination.handRows;
-    const area = {
+    const strip = {
       x: 0,
       y: tableBottom + gap,
+      width,
+      height: m.handStripHeight * c,
+    };
+    const area = {
+      x: 0,
+      y: strip.y + strip.height + gap,
       width,
       height: (m.cardHeight + (rows === 2 ? m.handRowOffset : 0)) * c,
     };
@@ -592,7 +607,7 @@ export function layoutTable(space: TableSpace): TableLayout {
             ),
           ]
         : placeRow(space.hand.top + space.hand.bottom, c, area, area.y, 0);
-    hand = { area, rows, cards };
+    hand = { strip, area, rows, cards };
     height = area.y + area.height;
   }
 

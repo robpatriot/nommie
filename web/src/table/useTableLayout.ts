@@ -10,7 +10,7 @@ import {
 } from "./layout";
 
 /** The width of the column beside the table, in pixels. */
-export const SIDE_COLUMN_WIDTH = 240;
+export const SIDE_COLUMN_WIDTH = 320;
 
 /**
  * The column goes beside the table when the cards keep at least this share

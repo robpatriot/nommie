@@ -76,7 +76,48 @@
     "noTrumpsShort": "ST",
     "trumpsUndecided": "Triunfo: aún sin elegir",
     "dealerIs": "Reparte: {name}",
-    "bids": "Apuestas: {bids} de {tricks}"
+    "bids": "Apuestas: {bids} de {tricks}",
+    "suit": "{suit, select, clubs {Tréboles} diamonds {Diamantes} hearts {Corazones} other {Picas}}",
+    "play": {
+      "button": "Jugar carta",
+      "playing": "Jugando…",
+      "waiting": "Esperando a {name}",
+      "chosen": "Jugar carta: {card}",
+      "anyCard": "Cualquier carta",
+      "anyCardFull": "Se puede jugar cualquier carta"
+    },
+    "panel": {
+      "yourTurn": "Tu turno",
+      "waiting": "Esperando a {name}",
+      "tableBids": "Apuestas de la mesa",
+      "position": "{position, select, bottom {abajo} left {izquierda} top {arriba} other {derecha}}",
+      "bidding": {
+        "title": "Apuestas",
+        "subtitle": "Las apuestas de todos siguen visibles abajo."
+      },
+      "bid": {
+        "label": "Tu apuesta",
+        "submit": "Enviar apuesta",
+        "range": "Rango permitido: {min} – {max}.",
+        "ready": "Elige un valor y envíalo cuando quieras.",
+        "waiting": "Esperando la apuesta de {name}.",
+        "early": "Puedes escribir tu apuesta ahora y enviarla cuando sea tu turno.",
+        "problem": {
+          "empty": "Escribe una apuesta antes de enviarla.",
+          "tooHigh": "La apuesta no puede superar {max}.",
+          "zeroLimit": "Has apostado 0 en cada una de las tres últimas rondas, así que no puedes volver a apostar 0.",
+          "dealerSum": "El total de apuestas no puede ser {tricks}. Elige otro número."
+        }
+      },
+      "trump": {
+        "title": "Elegir triunfo",
+        "subtitle": "Elige el palo de triunfo para esta ronda. Las cartas de triunfo ganan a todos los demás palos.",
+        "subtitleOther": "{name} está eligiendo el palo de triunfo…",
+        "confirm": "Confirmar triunfo",
+        "choosing": "Eligiendo…",
+        "hint": "Elige un palo de triunfo y confirma para pasar a las bazas."
+      }
+    }
   },
   "cards": {
     "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {J} queen {Q} king {K} other {A}}",

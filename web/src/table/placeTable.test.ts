@@ -21,7 +21,7 @@ describe("placeTable", () => {
   it("puts it beside a table whose cards keep SIDE_COLUMN_SHARE of their size", () => {
     // The cross fits at the largest cards in the whole width; beside the
     // column, with its pills in a strip, at a little less.
-    const space = { width: 740, height: 930 };
+    const space = { width: 820, height: 1000 };
     const full = layoutTable({ ...space, hand: HAND });
     const placed = placeTable(space, HAND);
     expect(placed.side).toBe("beside");
@@ -49,7 +49,7 @@ describe("placeTable", () => {
   it("puts it below where beside it the cross of seats would become the stacked table", () => {
     // Room for the cross at the largest cards in the whole width; beside
     // the column, only the stacked table keeps them that large.
-    const space = { width: 700, height: 930 };
+    const space = { width: 780, height: 1000 };
     const narrowed = layoutTable({
       width: space.width - SIDE_COLUMN_WIDTH,
       height: space.height,

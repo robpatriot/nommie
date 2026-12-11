@@ -1,0 +1,237 @@
+/*
+ * The panel floats over the felt as the side card does, tinted with the
+ * accent so that the round's choice stands out from the scores below it.
+ */
+.panel {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 50%, transparent);
+  border-radius: var(--radius-panel);
+  background: color-mix(
+    in srgb,
+    var(--color-accent) 10%,
+    color-mix(in srgb, var(--color-surface) 85%, transparent)
+  );
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-elevated);
+}
+
+/* The badge goes beside the heading, and beneath it where both do not fit. */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.heading {
+  flex: 1 1 12.5rem;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+}
+
+.subtitle,
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-tiny);
+}
+
+.badge {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 40%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-accent) 15%, transparent);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.badge[data-turn] {
+  border-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 25%, transparent);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.label {
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.field {
+  width: 6rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+}
+
+.field[aria-invalid="true"] {
+  border-color: var(--color-danger);
+  outline-color: var(--color-danger);
+}
+
+.submit {
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-large);
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.submit:disabled {
+  background: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  cursor: not-allowed;
+}
+
+.problem {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-tiny);
+  font-weight: 600;
+}
+
+/* A bid that was not sent draws the eye to why, unless less movement is asked for. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-pulsing] {
+    animation: pulse 600ms ease-in-out;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.suits {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-2);
+}
+
+.suit,
+.noTrumps {
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-large);
+  cursor: pointer;
+}
+
+/* A tile has a card's face, and its symbol a card's colours. */
+.suit {
+  padding: var(--space-2) 0;
+  background: var(--color-card-face);
+  font-size: 3rem;
+  line-height: 1;
+}
+
+.suit [data-suit="hearts"],
+.suit [data-suit="diamonds"] {
+  color: var(--color-suit-red);
+}
+
+.suit [data-suit="clubs"],
+.suit [data-suit="spades"] {
+  color: var(--color-suit-black);
+}
+
+.noTrumps {
+  padding: var(--space-2);
+  background: color-mix(in srgb, var(--color-surface) 85%, transparent);
+  color: var(--color-text);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.suit[aria-pressed="true"],
+.noTrumps[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 30%, transparent);
+}
+
+.noTrumps[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--color-accent) 30%, transparent);
+}
+
+.bids {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.bidsTitle {
+  margin: 0;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.bidList {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bidRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-medium);
+  font-size: var(--font-size-small);
+}
+
+.bidRow[aria-current] {
+  background: color-mix(in srgb, var(--color-accent) 20%, transparent);
+}
+
+.who {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.position {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-tiny);
+  text-transform: uppercase;
+}
+
+.bid {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.bid[data-sending] {
+  opacity: 0.5;
+}
