@@ -94,6 +94,10 @@ CREATE TABLE game_seats (
 -- Finds the games waiting on one user without reading their other seats.
 CREATE INDEX game_seats_waiting ON game_seats (user_id) WHERE waiting_since IS NOT NULL;
 
+-- Finds every game one user holds a seat in, for the list of their finished
+-- games.
+CREATE INDEX game_seats_user ON game_seats (user_id);
+
 CREATE TABLE rounds (
     game_id    bigint      NOT NULL REFERENCES games ON DELETE CASCADE,
     number     smallint    NOT NULL CHECK (number BETWEEN 1 AND 26),
@@ -157,7 +161,21 @@ CREATE TABLE round_scores (
     FOREIGN KEY (game_id, round) REFERENCES rounds ON DELETE CASCADE
 );
 
+-- A finished game's result, four rows written when it finishes, as the
+-- engine states it. The loader does not read them: the engine works the
+-- totals out from the round scores. They are kept for the lists of finished
+-- games, and a test checks that they match a replay. An abandoned game has
+-- none.
+CREATE TABLE game_results (
+    game_id bigint   NOT NULL REFERENCES games ON DELETE CASCADE,
+    seat    smallint NOT NULL CHECK (seat BETWEEN 0 AND 3),
+    score   smallint NOT NULL CHECK (score >= 0),
+    -- Whether the seat won. Seats tied on the highest score all won.
+    won     boolean  NOT NULL,
+    PRIMARY KEY (game_id, seat)
+);
+
 -- +goose Down
 
-DROP TABLE round_scores, plays, tricks, bids, rounds, game_seats, games, users;
+DROP TABLE game_results, round_scores, plays, tricks, bids, rounds, game_seats, games, users;
 DROP TYPE occupant_kind, trump, game_phase;

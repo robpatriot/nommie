@@ -39,8 +39,9 @@ building it.
    - The user stream's list of waiting games is held in a local variable
      in `createApp`, and nothing shows it. Expose it to components here,
      so the lobby can mark which of "my games" are waiting.
-   - Keeping the lobby's five finished games current: see the fourth open
-     point of finished games in `backend-stream.md`.
+   - The lobby's five finished games come from `ListFinishedGames`
+     (`docs/api.md`), fetched when the lobby opens and not refreshed while
+     it shows (D-26). The history page pages through the same call.
 
 ## Open in any step
 

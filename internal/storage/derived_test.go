@@ -4,6 +4,7 @@ package storage_test
 
 import (
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -42,6 +43,11 @@ type playRow struct {
 
 type scoreRow struct{ Round, Seat, TricksWon, Score int }
 
+type resultRow struct {
+	Seat, Score int
+	Won         bool
+}
+
 func collect[T any](t tb, tx pgx.Tx, sql string, args ...any) []T {
 	rows, err := tx.Query(t.Context(), sql, args...)
 	if err != nil {
@@ -74,7 +80,8 @@ var phaseByName = map[string]engine.Phase{
 // checkDerived reads the facts of a stored game with SQL, replays them through
 // the engine from the stored seed, and requires every stored value that follows
 // from a rule to match the replay: each round's dealer, each trick's
-// leader and winner, each round's scores, and the game's phase.
+// leader and winner, each round's scores, the game's phase, and a finished
+// game's result.
 func checkDerived(t tb, tx pgx.Tx, id storage.GameID) {
 	ctx := t.Context()
 	var seedBytes []byte
@@ -104,6 +111,7 @@ func checkDerived(t tb, tx pgx.Tx, id storage.GameID) {
 	tricks := collect[trickRow](t, tx, "SELECT round, number, leader, winner FROM tricks WHERE game_id = $1 ORDER BY round, number", id)
 	plays := collect[playRow](t, tx, "SELECT round, trick, position, seat, card FROM plays WHERE game_id = $1 ORDER BY round, trick, position", id)
 	scores := collect[scoreRow](t, tx, "SELECT round, seat, tricks_won, score FROM round_scores WHERE game_id = $1 ORDER BY round, seat", id)
+	results := collect[resultRow](t, tx, "SELECT seat, score, won FROM game_results WHERE game_id = $1 ORDER BY seat", id)
 
 	start, _, err := engine.StartWithoutPregame(seed, seats)
 	if err != nil {
@@ -111,6 +119,7 @@ func checkDerived(t tb, tx pgx.Tx, id storage.GameID) {
 	}
 	var state engine.State = start
 	var events []engine.Event
+	var finished *engine.GameFinished
 	apply := func(seat int, action engine.Action) {
 		var err error
 		state, events, err = engine.Apply(state, engine.Seat(seat), action)
@@ -167,6 +176,9 @@ func checkDerived(t tb, tx pgx.Tx, id storage.GameID) {
 						if e, ok := e.(engine.RoundScored); ok {
 							scored = &e
 						}
+						if e, ok := e.(engine.GameFinished); ok {
+							finished = &e
+						}
 					}
 				}
 				switch {
@@ -200,6 +212,21 @@ func checkDerived(t tb, tx pgx.Tx, id storage.GameID) {
 					t.Fatalf("round %d seat %d: stored tricks %d score %d, replay tricks %d score %d",
 						r.Number, s.Seat, s.TricksWon, s.Score, scored.Result.Tricks[s.Seat], scored.Result.Scores[s.Seat])
 				}
+			}
+		}
+	}
+
+	switch {
+	case finished == nil && len(results) != 0:
+		t.Fatalf("the game has %d stored results, but the replay has not finished it", len(results))
+	case finished != nil && len(results) != engine.Seats:
+		t.Fatalf("the replay finishes the game and it has %d stored results", len(results))
+	case finished != nil:
+		for _, r := range results {
+			won := slices.Contains(finished.Winners, engine.Seat(r.Seat))
+			if r.Score != finished.Totals[r.Seat] || r.Won != won {
+				t.Fatalf("seat %d: stored score %d won %t, replay score %d won %t",
+					r.Seat, r.Score, r.Won, finished.Totals[r.Seat], won)
 			}
 		}
 	}

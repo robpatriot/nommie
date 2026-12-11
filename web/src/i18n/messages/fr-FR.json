@@ -107,6 +107,7 @@
     "SEAT_NOT_AI": "Cette place n’est pas occupée par un joueur IA.",
     "CANNOT_REMOVE_SELF": "Vous ne pouvez pas vous retirer vous-même. Quittez plutôt la partie.",
     "CANNOT_START": "La partie ne peut commencer que lorsque toutes les places sont prises et que tout le monde est prêt.",
+    "INVALID_CURSOR": "Cette liste a changé. Rechargez-la pour reprendre depuis le début.",
     "NETWORK_ERROR": "Connexion impossible. Vérifiez votre connexion et réessayez.",
     "UNKNOWN": "Une erreur s’est produite."
   }

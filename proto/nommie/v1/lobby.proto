@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package nommie.v1;
 
+import "google/protobuf/timestamp.proto";
 import "nommie/v1/game.proto";
 
 // LobbyService answers what the lobby page shows.
@@ -10,6 +11,10 @@ service LobbyService {
   // whenever they change, with a heartbeat while they do not. A page keeps
   // it open only while it shows the lobby.
   rpc WatchLobby(WatchLobbyRequest) returns (stream WatchLobbyResponse);
+  // ListFinishedGames returns a page of the finished games the caller holds
+  // a seat in, those they left part-way included, newest first. Abandoned
+  // games and games the caller only watched are not listed.
+  rpc ListFinishedGames(ListFinishedGamesRequest) returns (ListFinishedGamesResponse);
 }
 
 message WatchLobbyRequest {
@@ -60,4 +65,39 @@ message LobbyGame {
 
 message LobbyHeartbeat {
   string token = 1;
+}
+
+message ListFinishedGamesRequest {
+  // How many games to return: 1 to 50.
+  int32 page_size = 1;
+  // Where to continue: the next_page_token of the page before. Empty for
+  // the first page. The caller sends back what it received and never makes
+  // one.
+  string page_token = 2;
+}
+
+message ListFinishedGamesResponse {
+  // Newest first: by the time each game ended, then by id.
+  repeated FinishedGame games = 1;
+  // Asks for the page after this one. Empty when there is none.
+  string next_page_token = 2;
+}
+
+// FinishedGame is a finished game as the lists of finished games show it.
+message FinishedGame {
+  int64 game_id = 1;
+  string name = 2;
+  // When the game ended.
+  google.protobuf.Timestamp ended_at = 3;
+  // The four seats as they were at the end, the first being seat 1. A
+  // person who left part-way is named on the AI player that took the seat.
+  repeated FinishedSeat seats = 4;
+}
+
+message FinishedSeat {
+  Occupant occupant = 1;
+  // The seat's total over the whole game.
+  int32 score = 2;
+  // Whether the seat won. Seats tied on the highest score all won.
+  bool won = 3;
 }

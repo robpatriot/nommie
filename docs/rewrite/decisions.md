@@ -319,7 +319,7 @@ Store games in normalised tables. A snapshot-per-game design was considered and 
 
 1. **Store facts, plus derived data only once it is final and only as written from the engine's result** in the same transaction as the facts.
    - Facts: seating, each bid, each trump choice, each card played, in order.
-   - Allowed derived data: round scores written when a round ends; index-style columns for the waiting-games list (D-29); and the values the loader needs that follow from a rule, each written once the engine has stated it and it can no longer change: the game's phase, a round's dealer, a trick's leader, a completed trick's winner. A finished game's result may be added if it proves painful to compute (O-38 in `open-items.md`).
+   - Allowed derived data: round scores written when a round ends; index-style columns for the waiting-games list (D-29); and the values the loader needs that follow from a rule, each written once the engine has stated it and it can no longer change: the game's phase, a round's dealer, a trick's leader, a completed trick's winner; and a finished game's result (D-26), each seat's total and whether it won, written from the engine's `GameFinished` event into `game_results` and read only by the lists of finished games.
    - The loader copies these back. It never works one out, which would be a second copy of a rule (D-12), and it treats rows that disagree with each other as an error, never as something to guess from.
    - Forbidden: SQL or service code computing a rule for itself; storing values that are not final yet (v2 stored a placeholder winner of 255). The facts stay the authority: every stored derived value must be recomputable from them, a test replays the facts through the engine and checks that each one matches, and a mismatch is a fault in the writer.
 2. **One loader.** A single function turns rows into engine state; everything goes through it.
@@ -327,7 +327,7 @@ Store games in normalised tables. A snapshot-per-game design was considered and 
 3. **No rules in SQL.** Queries fetch rows by key and order; they never decide who won.
 4. **A finished game keeps every bid and card,** about 1,150 small rows a game. This was questioned and kept. If size ever becomes a problem, trim finished games then, to their scores or to their bids and scores: rows can be removed later and never recovered.
 
-**Shape:** `games`, `game_seats`, `rounds` (dealer, trump), `bids`, `tricks` (leader, winner), `plays`, `round_scores`, plus users, sessions, settings and admin audit. Hands need no table: dealing is deterministic from the game seed, so a hand is the dealt cards minus the cards played. The `bids` and `plays` tables double as the action log.
+**Shape:** `games`, `game_seats`, `rounds` (dealer, trump), `bids`, `tricks` (leader, winner), `plays`, `round_scores`, `game_results`, plus users, sessions, settings and admin audit. Hands need no table: dealing is deterministic from the game seed, so a hand is the dealt cards minus the cards played. The `bids` and `plays` tables double as the action log.
 
 - **Key every game table by the game's id first,** then round, trick and position. Each table is then read with one query for the whole game or round. v2 gave every row its own id and chained round to trick to play, which cost a query per trick.
 - **Record when things happened:** when a game was created, started and ended, and when each bid and card was made. The engine reads no clock (D-12), so storage stamps them. They cannot be recovered later for rows already written. Keep no general "updated at": v2 reused one to order "waiting longest" and had to replace it.
@@ -504,7 +504,8 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
 - Auth: `UNAUTHENTICATED`, `PERMISSION_DENIED{required}`
 - Pregame and play: defined, one for each rule error of the engine that a request can cause; `docs/api.md` lists them. Three rule errors have no code because no request can cause them: an invalid card or trump cannot be named in the API, and a closed game not yet started is deleted in the transaction that empties it.
 - Concurrency: `VERSION_CONFLICT{sent, current}`, and `GAME_NOT_FOUND`
-- Admin: `USER_NOT_FOUND{user_id}`, `CANNOT_REVOKE_OWN_ADMIN`, `LAST_ADMIN_PROTECTION`, `INVALID_CURSOR`, `INVALID_SEARCH_QUERY`
+- Admin: `USER_NOT_FOUND{user_id}`, `CANNOT_REVOKE_OWN_ADMIN`, `LAST_ADMIN_PROTECTION`, `INVALID_SEARCH_QUERY`
+- Paging: `INVALID_CURSOR`, defined with the list of finished games (D-26) and used by any later paged list
 - Generic: `VALIDATION_ERROR{field}`, `NOT_FOUND`, `RATE_LIMITED{retry_after}`, `SERVICE_UNAVAILABLE`, `TIMEOUT`, `INTERNAL`, `CLIENT_TOO_OLD` (added with rolling updates, D-47)
 - Client-only: `NETWORK_ERROR`, `UNKNOWN`
 
@@ -669,8 +670,13 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 - Both list only games the player was seated in, including games they left part-way. Games merely watched are not listed.
 - "Play again with the same players" is deferred.
 - Opening a finished game shows the final scoreboard and round history. Finished games remain viewable by address.
+- **One unary call, `ListFinishedGames` in `LobbyService`,** serves both lists. It returns a page newest first, by the time the game ended and then by id. Each entry holds the game's id, name and end, and its four seats, each with its occupant at the end, its total and whether it won. Abandoned games are left out.
+- **The result is stored when the game finishes,** in a table of its own, `game_results`: four rows, one a seat, written from the engine's `GameFinished` event (D-15). A row exists only once its value is final, as with `round_scores`, so nothing is nullable, and the rewrite of the seat rows when who sits where changes cannot touch it. The engine decides the winner; no query or service code does (D-12).
+- **The end of a game is the instant of the change that finished it,** passed to the writer, not the database's clock, because it orders the list.
+- **Paging is by an opaque `page_token`,** holding the end and id of the last game of a page. The caller only sends back what it received, so the server can change what the token holds without changing the API. A page continues strictly after that game, so a game finishing while someone pages shifts nothing. A token the server cannot read is refused with `INVALID_CURSOR`. A page holds 1 to 50 games; any other size is refused with `VALIDATION_ERROR`.
+- **No stream carries finished games.** The lobby fetches its five when it opens and does not refresh them while it shows: a game a person sat in finishing while they look at the lobby is rare, and the list is current the next time the lobby opens.
 
-**Why:** in v2 a finished game appeared in no list and could be reached only by its address.
+**Why:** in v2 a finished game appeared in no list and could be reached only by its address. Columns for the result on `game_seats` were weighed and rejected: they mix seating with results, stay empty for every game not finished, and are safe only because the seat rows are never rewritten after a game finishes, which nothing enforces. Summing the round scores when the list is read was rejected: it reads up to 104 rows a game, and needs the engine's winner rule exposed for the list. Two explicit cursor fields would fix the order in the API for good; page numbers repeat a game when one finishes during paging.
 
 ### D-27 — Display names and game names
 

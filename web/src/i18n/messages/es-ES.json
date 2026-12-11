@@ -107,6 +107,7 @@
     "SEAT_NOT_AI": "Ese asiento no lo ocupa un jugador IA.",
     "CANNOT_REMOVE_SELF": "No puedes quitarte a ti mismo. Abandona la partida.",
     "CANNOT_START": "La partida no puede empezar hasta que todos los asientos estén ocupados y todos estén listos.",
+    "INVALID_CURSOR": "Esta lista ha cambiado. Vuelve a cargarla para empezar desde el principio.",
     "NETWORK_ERROR": "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo.",
     "UNKNOWN": "Algo ha fallado."
   }

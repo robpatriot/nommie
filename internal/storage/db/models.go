@@ -165,6 +165,13 @@ type Game struct {
 	EndedAt   pgtype.Timestamptz
 }
 
+type GameResult struct {
+	GameID int64
+	Seat   int16
+	Score  int16
+	Won    bool
+}
+
 type GameSeat struct {
 	GameID        int64
 	Seat          int16

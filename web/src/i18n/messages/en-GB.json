@@ -107,6 +107,7 @@
     "SEAT_NOT_AI": "That seat isn’t held by an AI player.",
     "CANNOT_REMOVE_SELF": "You can’t remove yourself. Leave the game instead.",
     "CANNOT_START": "The game can’t start until every seat is filled and everyone is ready.",
+    "INVALID_CURSOR": "This list has changed. Reload it to start again from the top.",
     "NETWORK_ERROR": "Couldn’t connect. Check your connection and try again.",
     "UNKNOWN": "Something went wrong."
   }

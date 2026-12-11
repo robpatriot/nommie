@@ -107,6 +107,7 @@
     "SEAT_NOT_AI": "Dieser Platz gehört keinem KI-Spieler.",
     "CANNOT_REMOVE_SELF": "Du kannst dich nicht selbst entfernen. Verlasse stattdessen das Spiel.",
     "CANNOT_START": "Das Spiel kann erst beginnen, wenn alle Plätze besetzt und alle bereit sind.",
+    "INVALID_CURSOR": "Diese Liste hat sich geändert. Lade sie neu, um von vorn zu beginnen.",
     "NETWORK_ERROR": "Keine Verbindung. Prüfe deine Verbindung und versuche es noch einmal.",
     "UNKNOWN": "Etwas ist schiefgelaufen."
   }

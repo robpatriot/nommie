@@ -9,6 +9,7 @@ package nommiev1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -362,11 +363,255 @@ func (x *LobbyHeartbeat) GetToken() string {
 	return ""
 }
 
+type ListFinishedGamesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// How many games to return: 1 to 50.
+	PageSize int32 `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// Where to continue: the next_page_token of the page before. Empty for
+	// the first page. The caller sends back what it received and never makes
+	// one.
+	PageToken     string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListFinishedGamesRequest) Reset() {
+	*x = ListFinishedGamesRequest{}
+	mi := &file_nommie_v1_lobby_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListFinishedGamesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListFinishedGamesRequest) ProtoMessage() {}
+
+func (x *ListFinishedGamesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_lobby_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListFinishedGamesRequest.ProtoReflect.Descriptor instead.
+func (*ListFinishedGamesRequest) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_lobby_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ListFinishedGamesRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListFinishedGamesRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListFinishedGamesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Newest first: by the time each game ended, then by id.
+	Games []*FinishedGame `protobuf:"bytes,1,rep,name=games,proto3" json:"games,omitempty"`
+	// Asks for the page after this one. Empty when there is none.
+	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListFinishedGamesResponse) Reset() {
+	*x = ListFinishedGamesResponse{}
+	mi := &file_nommie_v1_lobby_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListFinishedGamesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListFinishedGamesResponse) ProtoMessage() {}
+
+func (x *ListFinishedGamesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_lobby_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListFinishedGamesResponse.ProtoReflect.Descriptor instead.
+func (*ListFinishedGamesResponse) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_lobby_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ListFinishedGamesResponse) GetGames() []*FinishedGame {
+	if x != nil {
+		return x.Games
+	}
+	return nil
+}
+
+func (x *ListFinishedGamesResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+// FinishedGame is a finished game as the lists of finished games show it.
+type FinishedGame struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	GameId int64                  `protobuf:"varint,1,opt,name=game_id,json=gameId,proto3" json:"game_id,omitempty"`
+	Name   string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// When the game ended.
+	EndedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	// The four seats as they were at the end, the first being seat 1. A
+	// person who left part-way is named on the AI player that took the seat.
+	Seats         []*FinishedSeat `protobuf:"bytes,4,rep,name=seats,proto3" json:"seats,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishedGame) Reset() {
+	*x = FinishedGame{}
+	mi := &file_nommie_v1_lobby_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishedGame) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishedGame) ProtoMessage() {}
+
+func (x *FinishedGame) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_lobby_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishedGame.ProtoReflect.Descriptor instead.
+func (*FinishedGame) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_lobby_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *FinishedGame) GetGameId() int64 {
+	if x != nil {
+		return x.GameId
+	}
+	return 0
+}
+
+func (x *FinishedGame) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *FinishedGame) GetEndedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndedAt
+	}
+	return nil
+}
+
+func (x *FinishedGame) GetSeats() []*FinishedSeat {
+	if x != nil {
+		return x.Seats
+	}
+	return nil
+}
+
+type FinishedSeat struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Occupant *Occupant              `protobuf:"bytes,1,opt,name=occupant,proto3" json:"occupant,omitempty"`
+	// The seat's total over the whole game.
+	Score int32 `protobuf:"varint,2,opt,name=score,proto3" json:"score,omitempty"`
+	// Whether the seat won. Seats tied on the highest score all won.
+	Won           bool `protobuf:"varint,3,opt,name=won,proto3" json:"won,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishedSeat) Reset() {
+	*x = FinishedSeat{}
+	mi := &file_nommie_v1_lobby_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishedSeat) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishedSeat) ProtoMessage() {}
+
+func (x *FinishedSeat) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_lobby_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishedSeat.ProtoReflect.Descriptor instead.
+func (*FinishedSeat) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_lobby_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *FinishedSeat) GetOccupant() *Occupant {
+	if x != nil {
+		return x.Occupant
+	}
+	return nil
+}
+
+func (x *FinishedSeat) GetScore() int32 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
+func (x *FinishedSeat) GetWon() bool {
+	if x != nil {
+		return x.Won
+	}
+	return false
+}
+
 var File_nommie_v1_lobby_proto protoreflect.FileDescriptor
 
 const file_nommie_v1_lobby_proto_rawDesc = "" +
 	"\n" +
-	"\x15nommie/v1/lobby.proto\x12\tnommie.v1\x1a\x14nommie/v1/game.proto\"2\n" +
+	"\x15nommie/v1/lobby.proto\x12\tnommie.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x14nommie/v1/game.proto\"2\n" +
 	"\x11WatchLobbyRequest\x12\x1d\n" +
 	"\n" +
 	"last_token\x18\x01 \x01(\tR\tlastToken\"\x89\x01\n" +
@@ -389,10 +634,27 @@ const file_nommie_v1_lobby_proto_rawDesc = "" +
 	"\x05seats\x18\x05 \x03(\v2\x13.nommie.v1.OccupantR\x05seats\x12)\n" +
 	"\x04join\x18\x06 \x01(\x0e2\x15.nommie.v1.JoinOptionR\x04join\"&\n" +
 	"\x0eLobbyHeartbeat\x12\x14\n" +
-	"\x05token\x18\x01 \x01(\tR\x05token2[\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"V\n" +
+	"\x18ListFinishedGamesRequest\x12\x1b\n" +
+	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\"r\n" +
+	"\x19ListFinishedGamesResponse\x12-\n" +
+	"\x05games\x18\x01 \x03(\v2\x17.nommie.v1.FinishedGameR\x05games\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xa1\x01\n" +
+	"\fFinishedGame\x12\x17\n" +
+	"\agame_id\x18\x01 \x01(\x03R\x06gameId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x125\n" +
+	"\bended_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12-\n" +
+	"\x05seats\x18\x04 \x03(\v2\x17.nommie.v1.FinishedSeatR\x05seats\"g\n" +
+	"\fFinishedSeat\x12/\n" +
+	"\boccupant\x18\x01 \x01(\v2\x13.nommie.v1.OccupantR\boccupant\x12\x14\n" +
+	"\x05score\x18\x02 \x01(\x05R\x05score\x12\x10\n" +
+	"\x03won\x18\x03 \x01(\bR\x03won2\xbb\x01\n" +
 	"\fLobbyService\x12K\n" +
 	"\n" +
-	"WatchLobby\x12\x1c.nommie.v1.WatchLobbyRequest\x1a\x1d.nommie.v1.WatchLobbyResponse0\x01B\x9e\x01\n" +
+	"WatchLobby\x12\x1c.nommie.v1.WatchLobbyRequest\x1a\x1d.nommie.v1.WatchLobbyResponse0\x01\x12^\n" +
+	"\x11ListFinishedGames\x12#.nommie.v1.ListFinishedGamesRequest\x1a$.nommie.v1.ListFinishedGamesResponseB\x9e\x01\n" +
 	"\rcom.nommie.v1B\n" +
 	"LobbyProtoP\x01Z<github.com/robpatriot/nommie/internal/gen/nommie/v1;nommiev1\xa2\x02\x03NXX\xaa\x02\tNommie.V1\xca\x02\tNommie\\V1\xe2\x02\x15Nommie\\V1\\GPBMetadata\xea\x02\n" +
 	"Nommie::V1b\x06proto3"
@@ -409,31 +671,42 @@ func file_nommie_v1_lobby_proto_rawDescGZIP() []byte {
 	return file_nommie_v1_lobby_proto_rawDescData
 }
 
-var file_nommie_v1_lobby_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_nommie_v1_lobby_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_nommie_v1_lobby_proto_goTypes = []any{
-	(*WatchLobbyRequest)(nil),  // 0: nommie.v1.WatchLobbyRequest
-	(*WatchLobbyResponse)(nil), // 1: nommie.v1.WatchLobbyResponse
-	(*LobbyLists)(nil),         // 2: nommie.v1.LobbyLists
-	(*LobbyGame)(nil),          // 3: nommie.v1.LobbyGame
-	(*LobbyHeartbeat)(nil),     // 4: nommie.v1.LobbyHeartbeat
-	(*Occupant)(nil),           // 5: nommie.v1.Occupant
-	(JoinOption)(0),            // 6: nommie.v1.JoinOption
+	(*WatchLobbyRequest)(nil),         // 0: nommie.v1.WatchLobbyRequest
+	(*WatchLobbyResponse)(nil),        // 1: nommie.v1.WatchLobbyResponse
+	(*LobbyLists)(nil),                // 2: nommie.v1.LobbyLists
+	(*LobbyGame)(nil),                 // 3: nommie.v1.LobbyGame
+	(*LobbyHeartbeat)(nil),            // 4: nommie.v1.LobbyHeartbeat
+	(*ListFinishedGamesRequest)(nil),  // 5: nommie.v1.ListFinishedGamesRequest
+	(*ListFinishedGamesResponse)(nil), // 6: nommie.v1.ListFinishedGamesResponse
+	(*FinishedGame)(nil),              // 7: nommie.v1.FinishedGame
+	(*FinishedSeat)(nil),              // 8: nommie.v1.FinishedSeat
+	(*Occupant)(nil),                  // 9: nommie.v1.Occupant
+	(JoinOption)(0),                   // 10: nommie.v1.JoinOption
+	(*timestamppb.Timestamp)(nil),     // 11: google.protobuf.Timestamp
 }
 var file_nommie_v1_lobby_proto_depIdxs = []int32{
-	2, // 0: nommie.v1.WatchLobbyResponse.lists:type_name -> nommie.v1.LobbyLists
-	4, // 1: nommie.v1.WatchLobbyResponse.heartbeat:type_name -> nommie.v1.LobbyHeartbeat
-	3, // 2: nommie.v1.LobbyLists.my_games:type_name -> nommie.v1.LobbyGame
-	3, // 3: nommie.v1.LobbyLists.games_to_join:type_name -> nommie.v1.LobbyGame
-	3, // 4: nommie.v1.LobbyLists.games_to_watch:type_name -> nommie.v1.LobbyGame
-	5, // 5: nommie.v1.LobbyGame.seats:type_name -> nommie.v1.Occupant
-	6, // 6: nommie.v1.LobbyGame.join:type_name -> nommie.v1.JoinOption
-	0, // 7: nommie.v1.LobbyService.WatchLobby:input_type -> nommie.v1.WatchLobbyRequest
-	1, // 8: nommie.v1.LobbyService.WatchLobby:output_type -> nommie.v1.WatchLobbyResponse
-	8, // [8:9] is the sub-list for method output_type
-	7, // [7:8] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	2,  // 0: nommie.v1.WatchLobbyResponse.lists:type_name -> nommie.v1.LobbyLists
+	4,  // 1: nommie.v1.WatchLobbyResponse.heartbeat:type_name -> nommie.v1.LobbyHeartbeat
+	3,  // 2: nommie.v1.LobbyLists.my_games:type_name -> nommie.v1.LobbyGame
+	3,  // 3: nommie.v1.LobbyLists.games_to_join:type_name -> nommie.v1.LobbyGame
+	3,  // 4: nommie.v1.LobbyLists.games_to_watch:type_name -> nommie.v1.LobbyGame
+	9,  // 5: nommie.v1.LobbyGame.seats:type_name -> nommie.v1.Occupant
+	10, // 6: nommie.v1.LobbyGame.join:type_name -> nommie.v1.JoinOption
+	7,  // 7: nommie.v1.ListFinishedGamesResponse.games:type_name -> nommie.v1.FinishedGame
+	11, // 8: nommie.v1.FinishedGame.ended_at:type_name -> google.protobuf.Timestamp
+	8,  // 9: nommie.v1.FinishedGame.seats:type_name -> nommie.v1.FinishedSeat
+	9,  // 10: nommie.v1.FinishedSeat.occupant:type_name -> nommie.v1.Occupant
+	0,  // 11: nommie.v1.LobbyService.WatchLobby:input_type -> nommie.v1.WatchLobbyRequest
+	5,  // 12: nommie.v1.LobbyService.ListFinishedGames:input_type -> nommie.v1.ListFinishedGamesRequest
+	1,  // 13: nommie.v1.LobbyService.WatchLobby:output_type -> nommie.v1.WatchLobbyResponse
+	6,  // 14: nommie.v1.LobbyService.ListFinishedGames:output_type -> nommie.v1.ListFinishedGamesResponse
+	13, // [13:15] is the sub-list for method output_type
+	11, // [11:13] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_nommie_v1_lobby_proto_init() }
@@ -452,7 +725,7 @@ func file_nommie_v1_lobby_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nommie_v1_lobby_proto_rawDesc), len(file_nommie_v1_lobby_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

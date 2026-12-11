@@ -26,9 +26,11 @@ import (
 // waits on. Nothing is worked out here.
 //
 // at is the instant of the change. A wait that begins with it is recorded as
-// beginning then, and that time orders the lists of waiting games.
+// beginning then, and that time orders the lists of waiting games. A game
+// that ends with it is recorded as ending then, which orders the lists of
+// finished games.
 func Save(ctx context.Context, tx pgx.Tx, game Game, after engine.State, events []engine.Event, at time.Time) (Game, error) {
-	w := writer{q: db.New(tx), id: game.ID, before: game.State, after: after}
+	w := writer{q: db.New(tx), id: game.ID, before: game.State, after: after, at: at}
 	for _, event := range events {
 		if err := w.write(ctx, event); err != nil {
 			return Game{}, fmt.Errorf("saving game %d: %w", game.ID, err)
@@ -58,6 +60,7 @@ type writer struct {
 	q             *db.Queries
 	id            GameID
 	before, after engine.State
+	at            time.Time
 	// seatsChanged is set by any event that changes who is at the table or
 	// who is ready. The seats are then written afresh from the new state.
 	seatsChanged bool
@@ -69,8 +72,27 @@ func (w *writer) write(ctx context.Context, event engine.Event) error {
 		engine.AIAdded, engine.AIChanged, engine.AIRemoved, engine.ReadyChanged:
 		w.seatsChanged = true
 
-	case engine.HostChanged, engine.GameFinished, engine.GameAbandoned:
+	case engine.HostChanged, engine.GameAbandoned:
 		// Held on the game's own row, which every save writes.
+
+	case engine.GameFinished:
+		// The phase is held on the game's own row; the result is the
+		// engine's, stored as it states it.
+		won := [engine.Seats]bool{}
+		for _, seat := range e.Winners {
+			won[seat] = true
+		}
+		for seat := range engine.Seats {
+			err := w.q.InsertGameResult(ctx, db.InsertGameResultParams{
+				GameID: int64(w.id),
+				Seat:   int16(seat),
+				Score:  int16(e.Totals[seat]),
+				Won:    won[seat],
+			})
+			if err != nil {
+				return err
+			}
+		}
 
 	case engine.GameStarted:
 		// Starting clears the ready flags.
@@ -211,6 +233,7 @@ func (w *writer) writeGame(ctx context.Context, version int64) error {
 	wasPregame := w.before.Phase() == engine.PhasePregame
 	update.Started = wasPregame && w.after.Phase() != engine.PhasePregame
 	update.Ended = !over(w.before) && over(w.after)
+	update.At = pgtype.Timestamptz{Time: w.at, Valid: true}
 
 	n, err := w.q.UpdateGame(ctx, update)
 	if err != nil {

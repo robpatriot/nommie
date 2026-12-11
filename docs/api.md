@@ -37,7 +37,8 @@ stream of the games waiting on them (`docs/live-updates.md`). `GameService`
 holds every action a person takes on a game, and the stream that follows
 one; the comments in `proto/nommie/v1/game_service.proto` say what each
 does. `LobbyService.WatchLobby` is the stream of the lobby's lists
-(`docs/live-updates.md`).
+(`docs/live-updates.md`), and `ListFinishedGames` the list of the caller's
+finished games.
 
 - **Each call is one action of the engine.** A handler names the action and
   passes it to the game service (`internal/gameservice`), which loads the
@@ -100,6 +101,31 @@ does. `LobbyService.WatchLobby` is the stream of the lobby's lists
   request with none is refused with `VALIDATION_ERROR` for `tricks`.
 - **`RemovePlayer` must name a user.** A `user_id` below 1 is refused with
   `VALIDATION_ERROR` for `user_id`.
+- **A page of finished games holds 1 to 50.** Any other `page_size` is
+  refused with `VALIDATION_ERROR` for `page_size`.
+
+### Finished games
+
+`ListFinishedGames` returns the finished games the caller holds a seat in,
+those they left part-way included, a page at a time. Abandoned games and
+games only watched are not listed, since watching is not stored.
+
+- **Newest first:** by the time the game ended, then by the higher id. The
+  end is the instant of the change that finished the game.
+- **Each entry** is the game's id, name and end, and its four seats as they
+  were at the end, each with its total and whether it won. A person who left
+  part-way is named on the AI player that took their seat.
+- **The result is the engine's.** `storage.Save` stores it in
+  `game_results` from the event that finishes the game, and the list reads it
+  from there. No query adds up scores or decides who won.
+- **Paging.** A response carries `next_page_token` when more games follow;
+  the next request sends it back as `page_token`. The token holds where the
+  page ended, the end and id of its last game, and a page continues strictly
+  after it, so a game that finishes meanwhile shifts nothing. The caller
+  never reads it or makes one. A token the server cannot read is refused
+  with `INVALID_CURSOR`.
+- **No stream carries it.** A caller sees a game that has finished since
+  it last asked only by asking again.
 
 ## Errors
 
@@ -122,6 +148,7 @@ error response.
 | The call's own deadline passed | `TIMEOUT` | `deadline_exceeded` |
 | A panic, or any error that neither is nor wraps an `*apierror.Error` | `INTERNAL` | `internal` |
 | The request is malformed | `VALIDATION_ERROR` | `invalid_argument` |
+| A page token the server did not give | `INVALID_CURSOR` | `invalid_argument` |
 | No such game | `GAME_NOT_FOUND` | `not_found` |
 | The game moved on since the version sent | `VERSION_CONFLICT` | `aborted` |
 | The caller is not who may do this | `NOT_HOST`, `NOT_SEATED` | `permission_denied` |

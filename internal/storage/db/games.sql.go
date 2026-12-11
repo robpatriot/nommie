@@ -111,6 +111,28 @@ func (q *Queries) InsertGame(ctx context.Context, arg InsertGameParams) (int64, 
 	return id, err
 }
 
+const InsertGameResult = `-- name: InsertGameResult :exec
+INSERT INTO game_results (game_id, seat, score, won)
+VALUES ($1, $2, $3, $4)
+`
+
+type InsertGameResultParams struct {
+	GameID int64
+	Seat   int16
+	Score  int16
+	Won    bool
+}
+
+func (q *Queries) InsertGameResult(ctx context.Context, arg InsertGameResultParams) error {
+	_, err := q.db.Exec(ctx, InsertGameResult,
+		arg.GameID,
+		arg.Seat,
+		arg.Score,
+		arg.Won,
+	)
+	return err
+}
+
 const InsertSeat = `-- name: InsertSeat :exec
 INSERT INTO game_seats (game_id, seat, kind, user_id, joined, ai_personality, ai_difficulty, ready, waiting_since)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -141,6 +163,93 @@ func (q *Queries) InsertSeat(ctx context.Context, arg InsertSeatParams) error {
 		arg.WaitingSince,
 	)
 	return err
+}
+
+const ListFinishedGames = `-- name: ListFinishedGames :many
+WITH page AS (
+    SELECT g.id, g.name, g.ended_at
+    FROM game_seats me
+    JOIN games g ON g.id = me.game_id
+    WHERE me.user_id = $1
+      AND g.phase = 'finished'
+      AND ($2::bigint IS NULL
+           OR (g.ended_at, g.id) < ($3::timestamptz, $2::bigint))
+    ORDER BY g.ended_at DESC, g.id DESC
+    LIMIT $4
+)
+SELECT p.id, p.name, p.ended_at,
+       s.seat, s.kind, s.user_id, s.joined, s.ai_personality, s.ai_difficulty,
+       u.display_name, r.score, r.won
+FROM page p
+JOIN game_seats s ON s.game_id = p.id
+JOIN game_results r ON r.game_id = p.id AND r.seat = s.seat
+LEFT JOIN users u ON u.id = s.user_id
+ORDER BY p.ended_at DESC, p.id DESC, s.seat
+`
+
+type ListFinishedGamesParams struct {
+	UserID     pgtype.Int8
+	AfterID    pgtype.Int8
+	AfterEnded pgtype.Timestamptz
+	PageSize   int32
+}
+
+type ListFinishedGamesRow struct {
+	ID            int64
+	Name          string
+	EndedAt       pgtype.Timestamptz
+	Seat          int16
+	Kind          OccupantKind
+	UserID        pgtype.Int8
+	Joined        pgtype.Int4
+	AiPersonality pgtype.Text
+	AiDifficulty  pgtype.Text
+	DisplayName   pgtype.Text
+	Score         int16
+	Won           bool
+}
+
+// A page of the finished games a user holds a seat in, those they left
+// part-way included, newest first: by the end, then by id. A page continues
+// after the game given, or starts from the newest when none is. Each game
+// has a row for each seat, with its occupant, the name of the person on it
+// and its result. Every seat of a started game is occupied.
+func (q *Queries) ListFinishedGames(ctx context.Context, arg ListFinishedGamesParams) ([]ListFinishedGamesRow, error) {
+	rows, err := q.db.Query(ctx, ListFinishedGames,
+		arg.UserID,
+		arg.AfterID,
+		arg.AfterEnded,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFinishedGamesRow
+	for rows.Next() {
+		var i ListFinishedGamesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.EndedAt,
+			&i.Seat,
+			&i.Kind,
+			&i.UserID,
+			&i.Joined,
+			&i.AiPersonality,
+			&i.AiDifficulty,
+			&i.DisplayName,
+			&i.Score,
+			&i.Won,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const ListLobbyGames = `-- name: ListLobbyGames :many
@@ -372,8 +481,8 @@ SET version    = version + 1,
     host_id    = $1,
     phase      = $2,
     started_at = CASE WHEN $3::boolean THEN now() ELSE started_at END,
-    ended_at   = CASE WHEN $4::boolean THEN now() ELSE ended_at END
-WHERE id = $5 AND version = $6
+    ended_at   = CASE WHEN $4::boolean THEN $5::timestamptz ELSE ended_at END
+WHERE id = $6 AND version = $7
 `
 
 type UpdateGameParams struct {
@@ -381,18 +490,21 @@ type UpdateGameParams struct {
 	Phase   GamePhase
 	Started bool
 	Ended   bool
+	At      pgtype.Timestamptz
 	ID      int64
 	Version int64
 }
 
 // Matches the version as well as the id, so that a change made from a stale
-// read touches no row.
+// read touches no row. The end is the instant of the change, passed in,
+// because it orders the lists of finished games.
 func (q *Queries) UpdateGame(ctx context.Context, arg UpdateGameParams) (int64, error) {
 	result, err := q.db.Exec(ctx, UpdateGame,
 		arg.HostID,
 		arg.Phase,
 		arg.Started,
 		arg.Ended,
+		arg.At,
 		arg.ID,
 		arg.Version,
 	)

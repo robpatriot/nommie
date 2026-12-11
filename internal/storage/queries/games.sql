@@ -16,13 +16,14 @@ FOR UPDATE;
 
 -- name: UpdateGame :execrows
 -- Matches the version as well as the id, so that a change made from a stale
--- read touches no row.
+-- read touches no row. The end is the instant of the change, passed in,
+-- because it orders the lists of finished games.
 UPDATE games
 SET version    = version + 1,
     host_id    = sqlc.narg(host_id),
     phase      = sqlc.arg(phase),
     started_at = CASE WHEN sqlc.arg(started)::boolean THEN now() ELSE started_at END,
-    ended_at   = CASE WHEN sqlc.arg(ended)::boolean THEN now() ELSE ended_at END
+    ended_at   = CASE WHEN sqlc.arg(ended)::boolean THEN sqlc.arg(at)::timestamptz ELSE ended_at END
 WHERE id = sqlc.arg(id) AND version = sqlc.arg(version);
 
 -- name: ListStartedGamesWithAI :many
@@ -92,3 +93,33 @@ JOIN game_seats s ON s.game_id = g.id
 LEFT JOIN users u ON u.id = s.user_id
 WHERE g.phase IN ('pregame', 'bidding', 'trump_selection', 'playing')
 ORDER BY g.id DESC, s.seat;
+
+-- name: InsertGameResult :exec
+INSERT INTO game_results (game_id, seat, score, won)
+VALUES ($1, $2, $3, $4);
+
+-- name: ListFinishedGames :many
+-- A page of the finished games a user holds a seat in, those they left
+-- part-way included, newest first: by the end, then by id. A page continues
+-- after the game given, or starts from the newest when none is. Each game
+-- has a row for each seat, with its occupant, the name of the person on it
+-- and its result. Every seat of a started game is occupied.
+WITH page AS (
+    SELECT g.id, g.name, g.ended_at
+    FROM game_seats me
+    JOIN games g ON g.id = me.game_id
+    WHERE me.user_id = sqlc.arg(user_id)
+      AND g.phase = 'finished'
+      AND (sqlc.narg(after_id)::bigint IS NULL
+           OR (g.ended_at, g.id) < (sqlc.narg(after_ended)::timestamptz, sqlc.narg(after_id)::bigint))
+    ORDER BY g.ended_at DESC, g.id DESC
+    LIMIT sqlc.arg(page_size)
+)
+SELECT p.id, p.name, p.ended_at,
+       s.seat, s.kind, s.user_id, s.joined, s.ai_personality, s.ai_difficulty,
+       u.display_name, r.score, r.won
+FROM page p
+JOIN game_seats s ON s.game_id = p.id
+JOIN game_results r ON r.game_id = p.id AND r.seat = s.seat
+LEFT JOIN users u ON u.id = s.user_id
+ORDER BY p.ended_at DESC, p.id DESC, s.seat;
