@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Fails if a plan file is tracked. A plan is committed on its task's branch
+# while the work is done and removed in the commit that goes up for the pull
+# request, so that none reaches main. Run by CI only: locally a plan is
+# expected to be there.
+set -u
+cd "$(dirname "$0")/.." || exit 2
+
+found=$(git ls-files -- plans) || exit 2
+[ -z "$found" ] && exit 0
+
+echo "check-no-plans: remove these before the pull request merges:" >&2
+printf '  %s\n' "$found" >&2
+exit 1

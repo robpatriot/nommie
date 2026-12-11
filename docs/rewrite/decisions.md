@@ -6,10 +6,10 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
 - `open-items.md` lists what is still undecided.
 - `v2-reference/` describes the Rust version, `nommie-v2`, kept in a separate repository checked out beside this one. It is background, not instruction; where it differs from a decision, the decision wins.
 - This document and `v2-reference/` are temporary. Once the rewrite has fully superseded v2, sort this document's content, then delete both:
-  - a choice that is costly to reverse, and whose reason the code cannot show, goes to a permanent record of decisions with that reason and the alternatives rejected. Choose the record's form then;
+  - a choice that is costly to reverse, and whose reason the code cannot show, goes to a record in `docs/adr/`, with that reason and the alternatives rejected;
   - how the system behaves goes to the topic documents under `docs/`;
   - the build order, status notes and comparisons with v2 are deleted.
-- Until then, do not move decisions out or renumber them: other documents and the code cite them by number.
+- Until then, do not renumber decisions, and move one out only as a task agreed for that purpose, which moves the citations with it: other documents cite them by number.
 
 **Contents**
 
@@ -1151,12 +1151,13 @@ Set up CI before any feature code. v2 had none; its only gate was a local hook t
 - A build of the production images (D-47). It is published nowhere until deployment is automatic (step 10 of D-51).
 - The translation checks.
 - A check that every path named in the agent documentation exists.
+- A check that no plan file is tracked. A plan is committed on its task's branch and removed in the commit that goes up for the pull request.
 
 **Adding the checks**
 
 - Wire each check in the change that introduces what it checks. Do not add placeholder content to make a check run.
 - The skeleton (D-51) wires the Go checks, the agent-documentation path check, the vulnerability checks (D-45), and the frontend checks against an empty frontend project that it creates.
-- CI runs `scripts/lint`, `scripts/generate --check`, `scripts/test` and `scripts/vuln`, the same entry points used locally (D-44).
+- CI runs `scripts/lint`, `scripts/generate --check`, `scripts/test` and `scripts/vuln`, the same entry points used locally (D-44). It alone runs `scripts/check-no-plans`: locally a plan is expected to be there.
 - Not yet wired; delete each line when its check is added:
   - the production image build;
   - the translation checks.

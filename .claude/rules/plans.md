@@ -1,0 +1,36 @@
+---
+paths: "/plans/**"
+---
+# Plans
+
+A plan is the whole handover from design to implementation: the implementer
+has seen none of the design discussion. One plan for each unit of work, at
+`plans/<branch>.md`.
+
+## What a plan holds
+
+Under these headings, in this order:
+
+- **Goal:** what the unit is for, in a few sentences.
+- **Acceptance criteria:** each one a behaviour that a test or a named check
+  can show. The test engineer writes the tests from these, so a criterion
+  that needs the code read to be understood is not finished.
+- **Decisions:** each with its reason and the alternatives rejected. Mark
+  with "ADR" each one that `docs/adr/README.md` says deserves a record.
+- **Affected:** the files and areas that change, and what must not change.
+- **Open questions:** what is not settled. The implementer asks each one
+  before starting and never guesses.
+- **Tasks:** a checklist. The implementer ticks each task as it is done.
+- **Notes:** empty at first. Implementation adds the decisions agreed since
+  the plan was written and, if the work stops stuck, what was tried and
+  where it stands.
+
+## Rules
+
+- A plan stands on its own. It names real paths and states each decision in
+  full; it never refers to a discussion.
+- A plan is public for good: the repository is public and GitHub keeps
+  every commit pushed to a pull request. No secrets and no personal data.
+  It is impersonal, like everything written to the repository.
+- A plan never reaches `main`. The commit that goes up for the pull request
+  removes it, and CI runs `scripts/check-no-plans`.

@@ -1,6 +1,6 @@
 # Handover: where the work stands
 
-Last updated 2026-12-10. This folder is temporary: delete it once the setup
+Last updated 2026-12-11. This folder is temporary: delete it once the setup
 stages below are finished.
 
 ## Read first
@@ -81,12 +81,30 @@ comes only where a step needs the other:
 
 Stage 1 of the setup is built: `CLAUDE.md`, the rules in `.claude/rules/`
 (`claude-setup.md` holds its principles), the two subagents and their
-hooks, the format hook and `scripts/test`. Each later stage is built when
-its trigger occurs, not before.
+hooks, the format hook and `scripts/test`.
+
+Stage 2 is built and not yet used on a unit of work: a design session on
+Fable that ends with a plan, an implementation session on Opus that works
+from it, the `plan-reader` subagent, the review against the plan with its
+cap of two rounds, and the records in `docs/adr/` (`CLAUDE.md`, "Design,
+then implementation"). After its first few units, look at: whether plans
+were enough to implement from, whether the test engineer's tests cover the
+acceptance criteria on Sonnet or it should move to Opus, and whether the
+limits that define "stuck" are right.
+
+Open point, to raise before the first unit that might be dropped: a unit
+abandoned after its plan was committed cannot be tidied up. Its branch
+holds a commit that is not on `main` and has no merged pull request, so
+`scripts/worktree step` and `clean` refuse it, and no branch is deleted by
+hand. One answer is for the script to accept a branch whose only changes
+from `origin/main` are under `plans/`; that changes code and is a unit of
+its own.
+
+Each later stage is built when its trigger occurs, not before.
 
 | Stage | Build it when |
 |---|---|
 | Permissions: commands allowed without asking, and commands forbidden | Approval prompts become a nuisance, or a week of real use has shown which commands recur |
-| Rules for the review loop: when the reviewer and test engineer run, what each receives, a cap of one or two rounds | The reviewer has been used on several real changes |
+| Move the lasting decisions of finished areas from `docs/rewrite/decisions.md` to `docs/adr/`, with the citations of them | Asked for. Agreed on 2026-12-11 as a task of its own, with a design session |
 | A Stop hook that runs the fast tests when a turn ends. Run it only when relevant files changed, scope it by area, and stop its loop with the flag Claude Code passes when a stop hook is already continuing. Not built because a turn can end with a task half done, when failing tests are expected; the reviewer and CI catch failures | Work is seen presented with failing tests |
 | Cost tuning, MCP connections, skills, further subagents | A specific problem appears |

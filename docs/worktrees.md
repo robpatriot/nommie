@@ -50,8 +50,8 @@ This fetches, creates `<branch>` from `origin/main`, switches the worktree
 to it, deletes the merged branch it leaves, on GitHub too if it is still
 there at the same commit, and runs the setup below, since the dependencies
 may have changed on `main`. The worktree keeps its folder, its slug, its
-ports and its databases. The step may be carried out by the session that
-did the last one or by a new one started in the same window.
+ports and its databases. The step begins with a new design session, started in
+the same window, which runs this command.
 
 It changes nothing unless the worktree has no uncommitted changes and no
 untracked files, and the branch it is on passes the first check under

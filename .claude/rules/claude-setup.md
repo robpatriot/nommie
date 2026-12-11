@@ -17,12 +17,14 @@ instruction file.
 - Prefer a script to prose: tell an agent to run one command, not to follow
   a description of one.
 - Markdown is advisory. Anything that must always happen is a hook.
-- Planning, design and implementation stay in the main session. A subagent
+- Design and implementation stay in lead sessions, one for each
+  (`CLAUDE.md`). A subagent
   exists only for context isolation, restricted tools or an independent
   view. Keep them few, narrowly scoped, with precise descriptions so they
   trigger only when needed.
 - Choose the model per role: the strongest for review and design, cheaper
-  ones for mechanical work.
+  ones for implementation and tests. The agent that reads a plan cold runs
+  on the implementer's model, so that it trips where the implementer would.
 - Each agent definition names the files it must read first.
 
 ## How it is built

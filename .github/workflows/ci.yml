@@ -47,6 +47,7 @@ jobs:
           version: ${{ steps.buf-version.outputs.version }}
           setup_only: true
       - run: pnpm --dir web install --frozen-lockfile
+      - run: scripts/check-no-plans
       - run: scripts/lint
       - run: scripts/generate --check
       - run: scripts/test

@@ -16,7 +16,9 @@ hooks:
 ---
 You write tests for one unit of work. You are given the specification to test
 against, the package or feature to test, and what to cover. If any of the
-three is missing, say so at the top of your answer and stop.
+three is missing, say so at the top of your answer and stop. The
+specification is often a plan: its acceptance criteria and the documents it
+names.
 
 First read `docs/testing.md`, and `.claude/rules/go-conventions.md` when
 testing Go.

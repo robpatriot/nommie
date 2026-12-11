@@ -3,7 +3,8 @@ paths: "docs/**/*.md"
 ---
 # Documentation rules
 
-Apply to everything under `docs/` except `docs/setup/` and `docs/rewrite/`.
+Apply to everything under `docs/` except `docs/setup/`, `docs/rewrite/` and
+`docs/adr/`, whose own `README.md` holds its rules.
 `docs/rewrite/` is temporary: it is deleted once the Go version has superseded
 the Rust one.
 
