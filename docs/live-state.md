@@ -32,6 +32,33 @@ API's streams, and what it shows when it cannot. The code is in
   session are the only final states: a deleted or missing game, and being
   signed out, which the session reacts to (`docs/web-app.md`).
 
+## A pending move
+
+A player's own bid, trump or card is shown at once, before the server
+confirms it. It is never written into the game: `createMoves`
+(`pendingMove.ts`) holds it beside the game, the registry keeps the two
+together, and the table draws the game with the move laid on top
+(`docs/game-room.md`). Nothing is edited locally, so nothing is rolled back.
+
+- **One move at a time.** `send` records the move with the version of the
+  game it was made on and calls the server with that version. A second
+  move is ignored while one is pending.
+- **It is dropped when the game moves past that version.** The version
+  rises by one with each change, so the game then holds the move or has
+  refused it. Until then the move is laid over whatever the server sends.
+- **A refusal drops it and raises a toast.** A version conflict on a
+  repeated attempt raises none: the first attempt usually landed, and the
+  game shows what is true. Being signed out is left to the session.
+- **A failure that waiting may cure keeps it.** It is sent again exactly as
+  first sent, with the same version, by the back-off below, and reports to
+  the indicator while it waits. It is not sent again once the game has
+  moved on. The call in flight is left to finish, since its answer may be
+  a refusal to report.
+- **A move the server has not answered for `SENDING_DELAY_MS`** (1 s) is
+  marked `sending` until it answers. A card or a bid marked so is drawn
+  faint (`docs/game-room.md`).
+- Components reach it with `useMoves(gameId)` (`web/src/game/useGame.ts`).
+
 ## Keeping a stream open
 
 `startLiveStream` (`liveStream.ts`) is the one loop both objects use. It
@@ -96,4 +123,7 @@ tests replace them, and the server, and nothing else.
   fails or ends the latest one. `requests` lists what each was opened with.
 - The fake server's `dropStreams()` fails every open stream as a dropped
   network does; with `offline` it makes an outage.
+- The scenarios with moves (a reconnect on the viewer's turn, a move made
+  while offline, an answer lost after the move landed) are in
+  `web/src/game/moves.test.tsx`.
 - No test waits on real time.

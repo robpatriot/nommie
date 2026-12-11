@@ -4,6 +4,7 @@
 import {
   Seat,
   Trump,
+  type BidOption,
   type Card,
   type GameProgress,
   type GameSnapshot,
@@ -50,6 +51,12 @@ export interface TableModel {
   /** The four seats, in the order of play from the seat at the bottom. */
   readonly seats: readonly SeatView[];
   readonly toAct: SeatView;
+  /** The seat the viewer plays, or null for anyone not playing one. */
+  readonly viewer: SeatView | null;
+  /** Every bid in range, set only when it is the viewer's turn to bid. */
+  readonly bidOptions: readonly BidOption[] | null;
+  /** The trumps to choose from, set only when the viewer is to choose. */
+  readonly trumpChoices: readonly Trump[] | null;
   /** The viewer's cards, or null for anyone not playing a seat. */
   readonly hand: readonly Card[] | null;
   /** The cards the viewer may play, set only when it is their turn to. */
@@ -85,6 +92,8 @@ interface TableParts {
   readonly won: readonly number[] | null;
   readonly trump: Trump | null;
   readonly playable: readonly Card[];
+  readonly bidOptions: readonly BidOption[];
+  readonly trumpChoices: readonly Trump[];
   readonly trick: { readonly number: number; readonly leader: Seat };
   readonly plays: readonly Card[];
 }
@@ -105,6 +114,8 @@ function parts(snapshot: GameSnapshot): TableParts | null {
         won: null,
         trump: null,
         playable: [],
+        bidOptions: state.value.options,
+        trumpChoices: [],
         trick: { number: 1, leader: Seat.SEAT_UNSPECIFIED },
         plays: [],
       };
@@ -118,6 +129,8 @@ function parts(snapshot: GameSnapshot): TableParts | null {
         won: null,
         trump: null,
         playable: [],
+        bidOptions: [],
+        trumpChoices: state.value.choices,
         trick: { number: 1, leader: Seat.SEAT_UNSPECIFIED },
         plays: [],
       };
@@ -130,6 +143,8 @@ function parts(snapshot: GameSnapshot): TableParts | null {
         won: state.value.tricksWon,
         trump: state.value.trump,
         playable: state.value.playable,
+        bidOptions: [],
+        trumpChoices: [],
         trick: {
           number: state.value.tricks.length + 1,
           leader: state.value.leader,
@@ -191,6 +206,9 @@ export function tableModel(
     bidsMade: p.bids.reduce<number>((sum, bid) => sum + (bid ?? 0), 0),
     seats,
     toAct,
+    viewer: seats.find((each) => each.viewer) ?? null,
+    bidOptions: p.bidOptions.length > 0 ? p.bidOptions : null,
+    trumpChoices: p.trumpChoices.length > 0 ? p.trumpChoices : null,
     hand: viewerSeat === Seat.SEAT_UNSPECIFIED ? null : round.hand,
     playable: p.playable.length > 0 ? p.playable : null,
     trick: {

@@ -84,3 +84,46 @@
   font-size: 45cqw;
   font-weight: 600;
 }
+
+/*
+ * A card that may be chosen. It rises a little under the pointer, and
+ * further, with a ring, once chosen. Movement is replaced by simple
+ * appearance for anyone who asks for less of it.
+ */
+.control {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 300ms ease-out;
+  transform-origin: center bottom;
+}
+
+.control:hover {
+  transform: translateY(-2%) scale(1.05);
+}
+
+.control[aria-pressed="true"] {
+  transform: translateY(-9%) scale(1.1);
+}
+
+.control[aria-pressed="true"] .face {
+  outline: max(2px, 3cqw) solid var(--color-accent);
+  outline-offset: max(2px, 3cqw);
+}
+
+.control:focus-visible {
+  outline: none;
+}
+
+.control:focus-visible .face {
+  outline: max(2px, 3cqw) solid var(--color-focus);
+  outline-offset: max(2px, 3cqw);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .control {
+    transition: none;
+  }
+}

@@ -52,12 +52,13 @@ export function createApp(options: AppOptions): ReactElement {
     connectivity: createConnectivity(clock),
   };
   const session = createSession(api, live);
+  const toasts = createToasts();
   const services: Services = {
     api,
     session,
-    toasts: createToasts(),
+    toasts,
     connectivity: live.connectivity,
-    games: createGames(api, live),
+    games: createGames(api, toasts, live),
     signOut: options.signOut,
   };
 

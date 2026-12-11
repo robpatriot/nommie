@@ -1,9 +1,11 @@
-import type { CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "use-intl";
 import type { Card } from "../gen/nommie/v1/game_pb";
 import { cardKey, sameCard, trumpSuit } from "./cards";
+import type { PendingMove } from "../live/pendingMove";
 import { placeTrick, type Rect, type TableLayout } from "./layout";
-import { PlayingCard, suitSymbol } from "./PlayingCard";
+import { PlayingCard, rankKey, suitSymbol } from "./PlayingCard";
+import { handSuit } from "./cards";
 import { SeatPlate } from "./SeatPlate";
 import type { TableModel } from "./tableModel";
 import { trickJitter } from "./trickJitter";
@@ -21,18 +23,77 @@ function place(rect: Rect): CSSProperties {
 /**
  * The seats, the trick and the viewer's hand, each where the layout puts
  * it. It draws what it is given and decides nothing.
+ *
+ * On the viewer's turn to play, the cards they may play are controls:
+ * choosing one raises it, and the strip's button plays it. Choosing the
+ * raised card again puts it back, except from the keyboard, where it plays
+ * the card, so that a card can be played without leaving the hand.
  */
 export function Table({
   model,
   layout,
   hand,
+  pending,
+  onPlay,
 }: {
   model: TableModel;
   layout: TableLayout;
   /** The hand's cards, in the order of the layout's places for them. */
   hand: readonly Card[];
+  /** The viewer's move the server has not yet shown, if any. */
+  pending: PendingMove | null;
+  onPlay: (card: Card) => void;
 }) {
   const t = useTranslations("table");
+  const [chosenCard, setChosenCard] = useState<Card | null>(null);
+  const playable = pending ? null : model.playable;
+  // A card stays chosen only while it may still be played.
+  const chosen =
+    chosenCard && playable?.some((each) => sameCard(each, chosenCard))
+      ? chosenCard
+      : null;
+  const isChosen = chosen !== null;
+  // Forgotten, not only hidden: it must not come back chosen on a later
+  // turn, when one key would play it.
+  if (chosenCard && !chosen) {
+    setChosenCard(null);
+  }
+
+  // When the viewer's turn to play comes and nothing has the focus, as
+  // after their last move took its control away, the first card they may
+  // play takes it, so that the keyboard is already in the hand.
+  const handList = useRef<HTMLUListElement>(null);
+  const canChoose = playable !== null;
+  useEffect(() => {
+    if (
+      canChoose &&
+      (!document.activeElement || document.activeElement === document.body)
+    ) {
+      handList.current?.querySelector<HTMLElement>("button")?.focus();
+    }
+  }, [canChoose]);
+
+  useEffect(() => {
+    if (!isChosen) return;
+    // Pressing anywhere but a card or the strip's button puts the card back.
+    const onPointerDown = (event: PointerEvent) => {
+      if (
+        !(event.target instanceof Element) ||
+        !event.target.closest("[data-card-control]")
+      ) {
+        setChosenCard(null);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [isChosen]);
+
+  const play = (each: Card) => {
+    setChosenCard(null);
+    onPlay(each);
+  };
   const card = { width: layout.cardWidth, height: layout.cardHeight };
   const box = layout.trickBox;
   const trick = placeTrick(
@@ -78,6 +139,12 @@ export function Table({
               <li key={cardKey(play.card)}>
                 <PlayingCard
                   card={play.card}
+                  // The viewer's own card, greyed while it is slow to send.
+                  dimmed={
+                    pending?.sending === true &&
+                    pending.move.kind === "card" &&
+                    sameCard(pending.move.card, play.card)
+                  }
                   style={{ ...card, left: at.x, top: at.y, zIndex: at.z }}
                 />
                 {at.label && (
@@ -92,7 +159,19 @@ export function Table({
       </div>
 
       {layout.hand && (
+        <HandStrip
+          model={model}
+          pending={pending}
+          chosen={chosen}
+          allPlayable={playable !== null && playable.length === hand.length}
+          onPlay={play}
+          style={place(layout.hand.strip)}
+        />
+      )}
+
+      {layout.hand && (
         <ul
+          ref={handList}
           className={styles.list}
           aria-label={t("hand")}
           style={place(layout.hand.area)}
@@ -101,19 +180,35 @@ export function Table({
             const at = layout.hand?.cards[i];
             if (!at) return null;
             const area = layout.hand?.area ?? { x: 0, y: 0 };
+            const mayPlay =
+              playable?.some((other) => sameCard(other, each)) ?? false;
+            const raised = chosen !== null && sameCard(chosen, each);
             return (
               <li key={cardKey(each)}>
                 <PlayingCard
                   card={each}
-                  dimmed={
-                    model.playable !== null &&
-                    !model.playable.some((playable) => sameCard(playable, each))
+                  dimmed={model.playable !== null && !mayPlay}
+                  chosen={raised}
+                  onChoose={
+                    mayPlay
+                      ? (event) => {
+                          if (!raised) {
+                            setChosenCard(each);
+                          } else if (event.detail === 0) {
+                            // Activated from the keyboard, not by a pointer.
+                            play(each);
+                          } else {
+                            setChosenCard(null);
+                          }
+                        }
+                      : undefined
                   }
                   style={{
                     ...card,
                     left: at.x - area.x,
                     top: at.y - area.y,
-                    zIndex: at.z,
+                    // Over every other card of both rows.
+                    zIndex: raised ? at.z + 1000 : at.z,
                   }}
                 />
               </li>
@@ -121,6 +216,85 @@ export function Table({
           })}
         </ul>
       )}
+    </div>
+  );
+}
+
+/**
+ * The strip above the hand: its title, the button that plays the chosen
+ * card, and a note when any card may be played, so that a hand with nothing
+ * dimmed is known to be the server's answer. The button is always shown;
+ * the note and the title are shown where they fit beside it, the note
+ * first.
+ */
+function HandStrip({
+  model,
+  pending,
+  chosen,
+  allPlayable,
+  onPlay,
+  style,
+}: {
+  model: TableModel;
+  pending: PendingMove | null;
+  chosen: Card | null;
+  allPlayable: boolean;
+  onPlay: (card: Card) => void;
+  style: CSSProperties;
+}) {
+  const t = useTranslations("table");
+  const cards = useTranslations("cards");
+  const playing = pending?.move.kind === "card";
+  const canPlay = !pending && model.playable !== null;
+
+  // The spoken name starts with the words shown, and adds the card chosen.
+  let text = t("play.button");
+  let label: string | undefined;
+  if (playing) {
+    text = t("play.playing");
+  } else if (canPlay && chosen) {
+    label = t("play.chosen", {
+      card: cards("name", {
+        rank: rankKey(chosen.rank),
+        suit: handSuit(chosen.suit),
+      }),
+    });
+  } else if (!canPlay && !model.toAct.viewer) {
+    text = t("play.waiting", { name: model.toAct.name.name });
+  }
+
+  return (
+    <div className={styles.strip} style={style}>
+      <div className={styles.stripTitle} aria-hidden="true">
+        <span>{t("hand")}</span>
+      </div>
+      {model.phase === "playing" && (
+        <button
+          type="button"
+          className={styles.play}
+          aria-label={label}
+          disabled={!canPlay || !chosen}
+          data-card-control
+          onClick={() => {
+            if (chosen) onPlay(chosen);
+          }}
+        >
+          {text}
+        </button>
+      )}
+      <div className={styles.stripSpace} />
+      <div className={styles.stripNote}>
+        {canPlay && allPlayable && (
+          <span
+            className={styles.note}
+            role="img"
+            aria-label={t("play.anyCardFull")}
+            title={t("play.anyCardFull")}
+          >
+            <span aria-hidden="true">{t("play.anyCard")}</span>
+          </span>
+        )}
+      </div>
     </div>
   );
 }

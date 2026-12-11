@@ -3,6 +3,7 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import {
   BiddingStateSchema,
+  BidReason,
   CardSchema,
   GameProgressSchema,
   GameSnapshotSchema,
@@ -99,6 +100,7 @@ export interface TableOptions {
   readonly hand?: readonly Card[];
   readonly handSize?: number;
   readonly totals?: readonly number[];
+  readonly version?: bigint;
 }
 
 function progress(options: TableOptions) {
@@ -121,6 +123,14 @@ function roundState(options: TableOptions) {
   });
 }
 
+/** Whether the viewer plays the seat whose turn it is. */
+function viewerToAct(options: TableOptions): boolean {
+  return (
+    options.viewer !== undefined &&
+    options.viewer === (options.toAct ?? Seat.SEAT_1)
+  );
+}
+
 function snapshot(
   options: TableOptions,
   state: MessageInitShape<typeof GameSnapshotSchema>["state"],
@@ -128,7 +138,7 @@ function snapshot(
   return create(GameSnapshotSchema, {
     gameId: 7n,
     name: "Sam’s game",
-    version: 1n,
+    version: options.version ?? 1n,
     viewer: {
       seat: options.viewer ?? Seat.SEAT_UNSPECIFIED,
       awayFrom: options.awayFrom ?? Seat.SEAT_UNSPECIFIED,
@@ -137,23 +147,47 @@ function snapshot(
   });
 }
 
-/** A round being bid. `bids` are those made so far, by seat. */
+/**
+ * A round being bid. `bids` are those made so far, by seat. `refused` gives
+ * the bids the viewer may not make, with the reason; every other bid in
+ * range is allowed. The options are listed only when the viewer is to act.
+ */
 export function biddingGame(
   options: TableOptions & {
     readonly bids?: readonly (readonly [Seat, number])[];
+    readonly refused?: Readonly<Record<number, BidReason>>;
   } = {},
 ): GameSnapshot {
+  const round = roundState(options);
   return snapshot(options, {
     case: "bidding",
     value: create(BiddingStateSchema, {
       game: progress(options),
-      round: roundState(options),
+      round,
       bids: (options.bids ?? []).map(([seat, tricks]) => ({ seat, tricks })),
+      options: viewerToAct(options)
+        ? Array.from({ length: round.handSize + 1 }, (_, tricks) => ({
+            tricks,
+            refused: options.refused?.[tricks] ?? BidReason.UNSPECIFIED,
+          }))
+        : [],
     }),
   });
 }
 
-/** A round awaiting its trump, with every seat's bid. */
+/** Every trump, in the order the server lists them. */
+const ALL_TRUMPS = [
+  Trump.CLUBS,
+  Trump.DIAMONDS,
+  Trump.HEARTS,
+  Trump.SPADES,
+  Trump.NONE,
+];
+
+/**
+ * A round awaiting its trump, with every seat's bid. The choices are listed
+ * only when the viewer is to act.
+ */
 export function trumpGame(
   options: TableOptions & { readonly bids?: readonly number[] } = {},
 ): GameSnapshot {
@@ -163,6 +197,7 @@ export function trumpGame(
       game: progress(options),
       round: roundState(options),
       bids: [...(options.bids ?? [1, 2, 3, 2])],
+      choices: viewerToAct(options) ? ALL_TRUMPS : [],
     }),
   });
 }

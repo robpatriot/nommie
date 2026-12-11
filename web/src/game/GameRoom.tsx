@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
 import { PlayView } from "../table/PlayView";
-import { useGame } from "./useGame";
+import { useGame, useMoves } from "./useGame";
 import pageStyles from "../app/page.module.css";
 import styles from "./GameRoom.module.css";
 
@@ -32,6 +32,7 @@ export function GameRoom({ gameId }: { gameId: string }) {
 function OpenGame({ gameId }: { gameId: bigint }) {
   const t = useTranslations();
   const state = useGame(gameId);
+  const moves = useMoves(gameId);
 
   switch (state.status) {
     case "loading":
@@ -47,7 +48,11 @@ function OpenGame({ gameId }: { gameId: bigint }) {
         case "playing":
           return (
             <main className={styles.room}>
-              <PlayView snapshot={state.game} />
+              <PlayView
+                snapshot={state.game}
+                pending={moves.pending}
+                onMove={moves.send}
+              />
             </main>
           );
         case "pregame":

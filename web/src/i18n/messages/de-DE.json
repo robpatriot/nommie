@@ -76,7 +76,48 @@
     "noTrumpsShort": "OT",
     "trumpsUndecided": "Trumpf: noch nicht gewählt",
     "dealerIs": "Geber: {name}",
-    "bids": "Ansagen: {bids} von {tricks}"
+    "bids": "Ansagen: {bids} von {tricks}",
+    "suit": "{suit, select, clubs {Kreuz} diamonds {Karo} hearts {Herz} other {Pik}}",
+    "play": {
+      "button": "Karte spielen",
+      "playing": "Wird gespielt…",
+      "waiting": "Warten auf {name}",
+      "chosen": "Karte spielen: {card}",
+      "anyCard": "Jede Karte",
+      "anyCardFull": "Jede Karte kann gespielt werden"
+    },
+    "panel": {
+      "yourTurn": "Du bist dran",
+      "waiting": "Warten auf {name}",
+      "tableBids": "Ansagen am Tisch",
+      "position": "{position, select, bottom {unten} left {links} top {oben} other {rechts}}",
+      "bidding": {
+        "title": "Ansagen",
+        "subtitle": "Alle Ansagen bleiben unten sichtbar."
+      },
+      "bid": {
+        "label": "Deine Ansage",
+        "submit": "Ansage abgeben",
+        "range": "Erlaubter Bereich: {min} – {max}.",
+        "ready": "Wähle einen Wert und gib ihn ab, wenn du bereit bist.",
+        "waiting": "Warten auf die Ansage von {name}.",
+        "early": "Du kannst deine Ansage schon eingeben und abgeben, sobald du dran bist.",
+        "problem": {
+          "empty": "Gib eine Ansage ein, bevor du sie abgibst.",
+          "tooHigh": "Die Ansage darf höchstens {max} sein.",
+          "zeroLimit": "Du hast in den letzten drei Runden jeweils 0 angesagt und kannst nicht noch einmal 0 ansagen.",
+          "dealerSum": "Die Summe der Ansagen darf nicht {tricks} ergeben. Wähle eine andere Zahl."
+        }
+      },
+      "trump": {
+        "title": "Trumpf wählen",
+        "subtitle": "Wähle die Trumpffarbe für diese Runde. Trumpfkarten schlagen alle anderen Farben.",
+        "subtitleOther": "{name} wählt die Trumpffarbe…",
+        "confirm": "Trumpf bestätigen",
+        "choosing": "Wird gewählt…",
+        "hint": "Wähle eine Trumpffarbe und bestätige, um mit den Stichen zu beginnen."
+      }
+    }
   },
   "cards": {
     "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {B} queen {D} king {K} other {A}}",
