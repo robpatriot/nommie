@@ -66,9 +66,16 @@
     "dealerShort": "D",
     "bid": "Contrat {n}",
     "won": "Plis {n}",
+    "wonTrick": "A remporté le pli",
+    "madeBid": "Contrat réussi",
+    "missedBid": "Contrat manqué",
+    "points": "+{n}",
     "status": {
       "waiting": "En attente de {name} pour {action, select, bidding {annoncer} trump {choisir l’atout} other {jouer}}",
-      "yourTurn": "À vous de {action, select, bidding {annoncer} trump {choisir l’atout} other {jouer}}"
+      "yourTurn": "À vous de {action, select, bidding {annoncer} trump {choisir l’atout} other {jouer}}",
+      "wonTrick": "{name} a remporté le pli",
+      "youWonTrick": "Vous avez remporté le pli",
+      "roundOver": "La manche {n} est terminée"
     },
     "round": "Manche {n}",
     "trumps": "Atout : {suit, select, clubs {trèfle} diamonds {carreau} hearts {cœur} other {pique}}",
@@ -81,6 +88,7 @@
     "play": {
       "button": "Jouer la carte",
       "playing": "Envoi…",
+      "pausing": "Pause…",
       "waiting": "En attente de {name}",
       "chosen": "Jouer la carte : {card}",
       "anyCard": "Toute carte",
@@ -117,11 +125,29 @@
         "choosing": "Choix en cours…",
         "hint": "Choisissez une couleur d’atout et confirmez pour passer aux plis."
       }
+    },
+    "lastTrick": {
+      "title": "Dernier pli",
+      "none": "Aucun pli terminé pour l’instant"
+    },
+    "history": {
+      "button": "Historique",
+      "title": "Feuille de score",
+      "close": "Fermer",
+      "none": "Aucune manche terminée pour l’instant",
+      "cards": "{n, plural, one {# carte} other {# cartes}}",
+      "trump": "{trump, select, clubs {Trèfle} diamonds {Carreau} hearts {Cœur} spades {Pique} other {Sans atout}} par {name}",
+      "trumpShort": "{trump} par {name}",
+      "dealer": "Donneur {name}",
+      "chose": "A choisi l’atout",
+      "total": "Total {n}",
+      "key": "Contrat / plis, points, total"
     }
   },
   "cards": {
     "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {V} queen {D} king {R} other {A}}",
-    "name": "{rank, select, two {Deux} three {Trois} four {Quatre} five {Cinq} six {Six} seven {Sept} eight {Huit} nine {Neuf} ten {Dix} jack {Valet} queen {Dame} king {Roi} other {As}} de {suit, select, clubs {trèfle} diamonds {carreau} hearts {cœur} other {pique}}"
+    "name": "{rank, select, two {Deux} three {Trois} four {Quatre} five {Cinq} six {Six} seven {Sept} eight {Huit} nine {Neuf} ten {Dix} jack {Valet} queen {Dame} king {Roi} other {As}} de {suit, select, clubs {trèfle} diamonds {carreau} hearts {cœur} other {pique}}",
+    "winning": "{card}, carte gagnante"
   },
   "errors": {
     "UNAUTHENTICATED": "Vous êtes déconnecté. Connectez-vous pour continuer.",

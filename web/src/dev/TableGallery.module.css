@@ -15,3 +15,9 @@
   overflow: hidden;
   outline: 1px dashed var(--color-border);
 }
+
+/* The round history's sheet, at one width, on the dialog's background. */
+.sheet {
+  outline: 1px dashed var(--color-border);
+  background: var(--color-surface);
+}

@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { createTranslator } from "use-intl";
 import { vi } from "vitest";
 import { createApp } from "../app/createApp";
+import type { PauseSettings } from "../live/display";
 import { MESSAGES } from "../i18n/messages";
 import { createFakeClock, createFakeWake } from "./fakeClock";
 import type { FakeServer } from "./fakeServer";
@@ -16,6 +17,8 @@ export interface RenderAppOptions {
   readonly languages?: readonly string[];
   /** What ending the session on the server does. It succeeds by default. */
   readonly signOut?: () => Promise<void>;
+  /** When a completed trick is held on the table. The app's defaults unless given. */
+  readonly pauses?: PauseSettings;
 }
 
 /**
@@ -30,6 +33,7 @@ export function renderApp({
   path = "/",
   languages = ["en-GB"],
   signOut = () => Promise.resolve(),
+  pauses,
 }: RenderAppOptions) {
   const history = createMemoryHistory({ initialEntries: [path] });
   const signOutCall = vi.fn(signOut);
@@ -45,6 +49,7 @@ export function renderApp({
         clock,
         wake,
         random: () => 0.5,
+        pauses,
       })}
     </StrictMode>,
   );

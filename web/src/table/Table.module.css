@@ -72,6 +72,7 @@
 .trump[data-suit="clubs"],
 .trump[data-suit="spades"] {
   color: var(--color-trump-black);
+  text-shadow: var(--shadow-trump-outline);
 }
 
 /*

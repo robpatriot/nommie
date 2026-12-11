@@ -1,15 +1,18 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslations } from "use-intl";
 import type { GameSnapshot } from "../gen/nommie/v1/game_pb";
+import type { Hold } from "../live/display";
 import type { Move, PendingMove } from "../live/pendingMove";
 import { ActionPanel } from "./ActionPanel";
+import { heldModel } from "./heldModel";
+import { LastTrickPanel } from "./LastTrickPanel";
 import { withPending } from "./withPending";
 import type { Size } from "./layout";
 import { GameStatus } from "./GameStatus";
 import { Scoreboard } from "./Scoreboard";
 import { seatNames, type NameWords } from "./seatNames";
 import { Table } from "./Table";
-import { tableModel, type TableModel } from "./tableModel";
+import { progressOf, tableModel, type TableModel } from "./tableModel";
 import { useElementSize } from "./useElementSize";
 import { SIDE_COLUMN_WIDTH, useTableLayout } from "./useTableLayout";
 import styles from "./PlayView.module.css";
@@ -24,18 +27,31 @@ export function useNameWords(): NameWords {
   };
 }
 
+/** Keys that move the focus or modify another key: they end no hold. */
+const QUIET_KEYS = new Set(["Tab", "Shift", "Control", "Alt", "Meta"]);
+
 /**
  * A game in play: the table, with a card beside it or below it saying whose
  * turn it is, the round's facts and the scores. Empty when the game is not
  * in a phase the table shows. The stage is drawn either way, so that it is
  * measured from the first render and a later snapshot can be shown in it.
+ *
+ * While a completed trick is held, the table shows that moment rather than
+ * the latest snapshot. A press or a key ends the hold and still does what
+ * it was for; moving the focus and browser shortcuts do not.
  */
 export function PlayView({
   snapshot,
+  hold = null,
+  onEndHold = () => undefined,
   pending = null,
   onMove = () => undefined,
 }: {
+  /** The latest snapshot of the game. */
   snapshot: GameSnapshot;
+  /** The completed trick held on the table, if any. */
+  hold?: Hold | null;
+  onEndHold?: () => void;
   /** The viewer's move the server has not yet shown, if any. */
   pending?: PendingMove | null;
   onMove?: (move: Move) => void;
@@ -44,17 +60,43 @@ export function PlayView({
   const stage = useRef<HTMLDivElement>(null);
   const space = useElementSize(stage);
 
-  const state = snapshot.state;
-  const seats =
-    state.case === "bidding" ||
-    state.case === "trumpSelection" ||
-    state.case === "playing"
-      ? (state.value.game?.seats ?? [])
-      : [];
-  const served = tableModel(snapshot, seatNames(seats, words));
-  // A move is laid over the game it was made on, and no other.
-  const laid = pending?.basedOn === snapshot.version ? pending : null;
-  const model = served && withPending(served, laid?.move ?? null);
+  const shown = hold?.from ?? snapshot;
+  const names = seatNames(progressOf(shown)?.seats ?? [], words);
+  let model: TableModel | null;
+  let laid: PendingMove | null = null;
+  if (hold) {
+    model = heldModel(hold, snapshot, names);
+  } else {
+    const served = tableModel(snapshot, names);
+    // A move is laid over the game it was made on, and no other.
+    laid = pending?.basedOn === snapshot.version ? pending : null;
+    model = served && withPending(served, laid?.move ?? null);
+  }
+
+  const holding = hold !== null;
+  useEffect(() => {
+    if (!holding) return;
+    const onPointerDown = () => {
+      onEndHold();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        QUIET_KEYS.has(event.key) ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.metaKey
+      ) {
+        return;
+      }
+      onEndHold();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [holding, onEndHold]);
 
   return (
     <div className={styles.play}>
@@ -124,6 +166,7 @@ function Stage({
           placed.side === "beside" ? { width: SIDE_COLUMN_WIDTH } : undefined
         }
       >
+        <LastTrickPanel model={model} />
         <ActionPanel
           key={model.round}
           model={model}
@@ -132,7 +175,7 @@ function Stage({
         />
         <div className={styles.card}>
           <GameStatus model={model} />
-          <Scoreboard seats={model.seats} />
+          <Scoreboard seats={model.seats} rounds={model.completed} />
         </div>
       </aside>
     </div>

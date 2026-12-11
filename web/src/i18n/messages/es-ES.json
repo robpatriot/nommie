@@ -66,9 +66,16 @@
     "dealerShort": "R",
     "bid": "Apuesta {n}",
     "won": "Bazas {n}",
+    "wonTrick": "Ha ganado la baza",
+    "madeBid": "Apuesta cumplida",
+    "missedBid": "Apuesta fallida",
+    "points": "+{n}",
     "status": {
       "waiting": "Esperando a que {name} {action, select, bidding {apueste} trump {elija el triunfo} other {juegue}}",
-      "yourTurn": "Te toca {action, select, bidding {apostar} trump {elegir el triunfo} other {jugar}}"
+      "yourTurn": "Te toca {action, select, bidding {apostar} trump {elegir el triunfo} other {jugar}}",
+      "wonTrick": "{name} ha ganado la baza",
+      "youWonTrick": "Has ganado la baza",
+      "roundOver": "La ronda {n} ha terminado"
     },
     "round": "Ronda {n}",
     "trumps": "Triunfo: {suit, select, clubs {tréboles} diamonds {diamantes} hearts {corazones} other {picas}}",
@@ -81,6 +88,7 @@
     "play": {
       "button": "Jugar carta",
       "playing": "Jugando…",
+      "pausing": "En pausa…",
       "waiting": "Esperando a {name}",
       "chosen": "Jugar carta: {card}",
       "anyCard": "Cualquier carta",
@@ -117,11 +125,29 @@
         "choosing": "Eligiendo…",
         "hint": "Elige un palo de triunfo y confirma para pasar a las bazas."
       }
+    },
+    "lastTrick": {
+      "title": "Última baza",
+      "none": "Aún no se ha completado ninguna baza"
+    },
+    "history": {
+      "button": "Historial",
+      "title": "Hoja de puntos",
+      "close": "Cerrar",
+      "none": "Aún no hay rondas completadas",
+      "cards": "{n, plural, one {# carta} other {# cartas}}",
+      "trump": "{trump, select, clubs {Tréboles} diamonds {Diamantes} hearts {Corazones} spades {Picas} other {Sin triunfo}} por {name}",
+      "trumpShort": "{trump} por {name}",
+      "dealer": "Reparte {name}",
+      "chose": "Eligió el triunfo",
+      "total": "Total {n}",
+      "key": "Apuesta / bazas, puntos, total"
     }
   },
   "cards": {
     "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {J} queen {Q} king {K} other {A}}",
-    "name": "{rank, select, two {Dos} three {Tres} four {Cuatro} five {Cinco} six {Seis} seven {Siete} eight {Ocho} nine {Nueve} ten {Diez} jack {Jota} queen {Reina} king {Rey} other {As}} de {suit, select, clubs {tréboles} diamonds {diamantes} hearts {corazones} other {picas}}"
+    "name": "{rank, select, two {Dos} three {Tres} four {Cuatro} five {Cinco} six {Seis} seven {Siete} eight {Ocho} nine {Nueve} ten {Diez} jack {Jota} queen {Reina} king {Rey} other {As}} de {suit, select, clubs {tréboles} diamonds {diamantes} hearts {corazones} other {picas}}",
+    "winning": "{card}, carta ganadora"
   },
   "errors": {
     "UNAUTHENTICATED": "Has cerrado sesión. Inicia sesión para continuar.",

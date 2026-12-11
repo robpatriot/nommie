@@ -66,9 +66,16 @@
     "dealerShort": "M",
     "bid": "Puntata {n}",
     "won": "Prese {n}",
+    "wonTrick": "Ha vinto la presa",
+    "madeBid": "Puntata riuscita",
+    "missedBid": "Puntata mancata",
+    "points": "+{n}",
     "status": {
       "waiting": "In attesa che {name} {action, select, bidding {punti} trump {scelga la briscola} other {giochi}}",
-      "yourTurn": "Tocca a te {action, select, bidding {puntare} trump {scegliere la briscola} other {giocare}}"
+      "yourTurn": "Tocca a te {action, select, bidding {puntare} trump {scegliere la briscola} other {giocare}}",
+      "wonTrick": "{name} ha vinto la presa",
+      "youWonTrick": "Hai vinto la presa",
+      "roundOver": "La mano {n} è finita"
     },
     "round": "Mano {n}",
     "trumps": "Briscola: {suit, select, clubs {fiori} diamonds {quadri} hearts {cuori} other {picche}}",
@@ -81,6 +88,7 @@
     "play": {
       "button": "Gioca la carta",
       "playing": "Invio…",
+      "pausing": "In pausa…",
       "waiting": "In attesa di {name}",
       "chosen": "Gioca la carta: {card}",
       "anyCard": "Qualsiasi carta",
@@ -117,11 +125,29 @@
         "choosing": "Scelta in corso…",
         "hint": "Scegli un seme di briscola e conferma per passare alle prese."
       }
+    },
+    "lastTrick": {
+      "title": "Ultima presa",
+      "none": "Nessuna presa completata finora"
+    },
+    "history": {
+      "button": "Cronologia",
+      "title": "Foglio dei punti",
+      "close": "Chiudi",
+      "none": "Nessuna mano completata finora",
+      "cards": "{n, plural, one {# carta} other {# carte}}",
+      "trump": "{trump, select, clubs {Fiori} diamonds {Quadri} hearts {Cuori} spades {Picche} other {Senza briscola}} da {name}",
+      "trumpShort": "{trump} da {name}",
+      "dealer": "Mazziere {name}",
+      "chose": "Ha scelto la briscola",
+      "total": "Totale {n}",
+      "key": "Puntata / prese, punti, totale"
     }
   },
   "cards": {
     "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {J} queen {Q} king {K} other {A}}",
-    "name": "{rank, select, two {Due} three {Tre} four {Quattro} five {Cinque} six {Sei} seven {Sette} eight {Otto} nine {Nove} ten {Dieci} jack {Fante} queen {Donna} king {Re} other {Asso}} di {suit, select, clubs {fiori} diamonds {quadri} hearts {cuori} other {picche}}"
+    "name": "{rank, select, two {Due} three {Tre} four {Quattro} five {Cinque} six {Sei} seven {Sette} eight {Otto} nine {Nove} ten {Dieci} jack {Fante} queen {Donna} king {Re} other {Asso}} di {suit, select, clubs {fiori} diamonds {quadri} hearts {cuori} other {picche}}",
+    "winning": "{card}, carta vincente"
   },
   "errors": {
     "UNAUTHENTICATED": "Sei disconnesso. Accedi per continuare.",

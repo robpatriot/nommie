@@ -331,9 +331,15 @@ func (p Playing) score() RoundResult {
 	result := RoundResult{Dealer: p.Dealer, Bids: p.Bids, Trump: p.Trump, Tricks: p.tricksWon()}
 	for seat, won := range result.Tricks {
 		result.Scores[seat] = won
-		if won == p.Bids[seat] {
+		if madeBid(p.Bids[seat], won) {
 			result.Scores[seat] += ExactBidBonus
 		}
 	}
 	return result
+}
+
+// madeBid reports whether a seat that bid bid and won won tricks made its
+// bid, which earns the bonus.
+func madeBid(bid, won int) bool {
+	return won == bid
 }

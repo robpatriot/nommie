@@ -139,6 +139,7 @@ export function Table({
               <li key={cardKey(play.card)}>
                 <PlayingCard
                   card={play.card}
+                  winning={play.winning}
                   // The viewer's own card, greyed while it is slow to send.
                   dimmed={
                     pending?.sending === true &&
@@ -223,9 +224,9 @@ export function Table({
 /**
  * The strip above the hand: its title, the button that plays the chosen
  * card, and a note when any card may be played, so that a hand with nothing
- * dimmed is known to be the server's answer. The button is always shown;
- * the note and the title are shown where they fit beside it, the note
- * first.
+ * dimmed is known to be the server's answer. The button is shown during
+ * play, except while a round's last trick is held; the note and the title
+ * are shown where they fit beside it, the note first.
  */
 function HandStrip({
   model,
@@ -252,6 +253,8 @@ function HandStrip({
   let label: string | undefined;
   if (playing) {
     text = t("play.playing");
+  } else if (model.pausing) {
+    text = t("play.pausing");
   } else if (canPlay && chosen) {
     label = t("play.chosen", {
       card: cards("name", {
@@ -259,8 +262,14 @@ function HandStrip({
         suit: handSuit(chosen.suit),
       }),
     });
-  } else if (!canPlay && !model.toAct.viewer) {
-    text = t("play.waiting", { name: model.toAct.name.name });
+  } else if (!canPlay) {
+    // During a hold, the trick's winner is the one who plays next.
+    const next = model.held
+      ? model.seats.find((seat) => seat.wonTrick)
+      : model.toAct;
+    if (next && !next.viewer) {
+      text = t("play.waiting", { name: next.name.name });
+    }
   }
 
   return (
@@ -268,7 +277,7 @@ function HandStrip({
       <div className={styles.stripTitle} aria-hidden="true">
         <span>{t("hand")}</span>
       </div>
-      {model.phase === "playing" && (
+      {model.phase === "playing" && model.held !== "round" && (
         <button
           type="button"
           className={styles.play}

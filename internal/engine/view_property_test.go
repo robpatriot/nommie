@@ -195,9 +195,13 @@ func checkPublic(t *rapid.T, state engine.State, view engine.View) {
 				totals[s] += score
 			}
 		}
-		if !reflect.DeepEqual(got.Completed, want.Completed) || got.Totals != totals {
+		var results []engine.RoundResult
+		for _, round := range got.Completed {
+			results = append(results, round.RoundResult)
+		}
+		if !reflect.DeepEqual(results, want.Completed) || got.Totals != totals {
 			t.Fatalf("view has completed rounds %+v and totals %v; state has %+v, totals %v",
-				got.Completed, got.Totals, want.Completed, totals)
+				results, got.Totals, want.Completed, totals)
 		}
 		if !reflect.DeepEqual(got.LastTrick, want.LastTrick) {
 			t.Fatalf("view has last trick %+v, state has %+v", got.LastTrick, want.LastTrick)

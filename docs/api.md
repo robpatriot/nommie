@@ -66,7 +66,10 @@ finished games.
 - **A snapshot holds no account of what happened,** only what is now true.
   It carries the completed tricks of the round being played, and the last
   trick of the round before (`docs/live-updates.md`), so a page can show how
-  a trick or a round ended from the state alone.
+  a trick or a round ended from the state alone. Each completed round
+  carries what the page would otherwise have to work out by the rules: its
+  hand size, the seat that chose its trump, and whether each seat made its
+  bid.
 - **Seats are numbered 1 to 4 in the API** and 0 to 3 in the engine, so an
   unset seat in a message is never a real one. A list "by seat" holds four
   entries, the first being seat 1's.

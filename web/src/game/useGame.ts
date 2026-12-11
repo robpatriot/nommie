@@ -1,18 +1,23 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { useServices } from "../app/services";
-import type { LiveGameState } from "../live/liveGame";
+import type { Displayed } from "../live/display";
 import type { Move, PendingMove } from "../live/pendingMove";
 
 /**
- * A game as the server last sent it. The game's stream is open while a
- * component uses this, and shared by every component that does.
+ * What the page shows of a game: its latest state, and the completed trick
+ * held on the table, if any, with the way to end that hold. The game's
+ * stream is open while a component uses this, and shared by every component
+ * that does.
  */
-export function useGame(gameId: bigint): LiveGameState {
+export function useDisplayed(gameId: bigint): {
+  readonly displayed: Displayed;
+  readonly endHold: () => void;
+} {
   const { games } = useServices();
   const subscribe = useCallback(
     (listener: () => void) => {
-      const { game } = games.take(gameId);
-      const unsubscribe = game.subscribe(listener);
+      const { display } = games.take(gameId);
+      const unsubscribe = display.subscribe(listener);
       return () => {
         unsubscribe();
         games.release(gameId);
@@ -20,12 +25,18 @@ export function useGame(gameId: bigint): LiveGameState {
     },
     [games, gameId],
   );
-  return useSyncExternalStore(subscribe, () => games.get(gameId));
+  const displayed = useSyncExternalStore(subscribe, () =>
+    games.displayed(gameId),
+  );
+  const endHold = useCallback(() => {
+    games.endHold(gameId);
+  }, [games, gameId]);
+  return { displayed, endHold };
 }
 
 /**
  * The move the player has pending on a game, and the way to make one. The
- * game is held while a component uses this, as with `useGame`.
+ * game is held while a component uses this, as with `useDisplayed`.
  */
 export function useMoves(gameId: bigint): {
   readonly pending: PendingMove | null;

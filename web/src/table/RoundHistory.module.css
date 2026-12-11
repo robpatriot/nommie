@@ -1,0 +1,215 @@
+/*
+ * The dialog takes most of a small screen and no more than it needs of a
+ * large one. Its body scrolls; its header stays.
+ */
+.dialog {
+  width: min(56rem, calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100dvh - 2 * var(--space-8));
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-floating);
+}
+
+.dialog::backdrop {
+  background: color-mix(in srgb, var(--color-shadow) 50%, transparent);
+}
+
+/* Fills the dialog, so that a press on the dialog itself is the backdrop. */
+.content {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  max-height: inherit;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+/* Positioned, so that hidden text stays inside the scroller. */
+.body {
+  position: relative;
+  min-height: 0;
+  overflow: auto;
+}
+
+/*
+ * The sheet is the container its own layout measures, so it looks the same
+ * in the dialog and in the gallery at the same width.
+ */
+.sheet {
+  container: sheet / inline-size;
+  position: relative;
+  font-size: var(--font-size-small);
+}
+
+.none {
+  margin: 0;
+  padding: var(--space-4);
+  color: var(--color-text-muted);
+}
+
+.key {
+  display: none;
+  margin: 0;
+  padding: var(--space-2) var(--space-3) 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-tiny);
+}
+
+/* Each row is a grid of the same columns, so the columns line up. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* The seats' names stay in view while the rounds scroll. */
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-surface);
+}
+
+.corner,
+.seat,
+.facts,
+.cell {
+  position: relative;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+}
+
+.seat {
+  display: flex;
+  align-items: center;
+}
+
+.facts {
+  color: var(--color-text-muted);
+}
+
+.wideFacts {
+  display: grid;
+}
+
+.round {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.narrowFacts,
+.narrowCell {
+  display: none;
+}
+
+.wideCell,
+.narrowCell {
+  flex-direction: column;
+  font-variant-numeric: tabular-nums;
+}
+
+.wideCell {
+  display: flex;
+}
+
+.wideCell > span:last-child {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.total {
+  font-weight: 600;
+}
+
+.mark {
+  font-weight: 700;
+}
+
+.cell[data-made="true"] .mark {
+  color: var(--color-success);
+}
+
+.cell[data-made="false"] .mark {
+  color: var(--color-danger);
+}
+
+.star {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  color: var(--color-accent);
+  font-size: var(--font-size-tiny);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
+ * Narrow: the round's facts on a line of their own above its four cells,
+ * and each cell in figures. The words stay for screen readers.
+ */
+@container sheet (width < 36rem) {
+  .key {
+    display: block;
+  }
+
+  .row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .corner {
+    display: none;
+  }
+
+  .facts {
+    grid-column: 1 / -1;
+    padding-bottom: 0;
+  }
+
+  .wideFacts {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .narrowFacts {
+    display: block;
+  }
+
+  .seat,
+  .cell {
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .wideCell {
+    display: none;
+  }
+
+  .narrowCell {
+    display: flex;
+  }
+}

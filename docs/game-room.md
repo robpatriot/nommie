@@ -10,18 +10,70 @@ is in `docs/live-state.md`.
 - A game keeps one address for its whole life: `/games/$gameId`. An id
   that is not a whole number above 0 is a game that does not exist, and no
   stream is opened for it.
-- `GameRoom` holds the game through `useGame` while it is shown, and shows
-  exactly one view for the game's phase:
+- `GameRoom` holds the game through `useDisplayed` while it is shown, and
+  shows exactly one view for the displayed moment (below):
 
 | The game | Shown |
 |---|---|
 | Not yet received | a loading line |
+| A completed trick held, in any phase | the table (`PlayView`), holding it |
 | Bidding, trump choice, play | the table (`PlayView`) |
 | Pregame, finished, abandoned | a line saying so, with a link home |
 | Missing or deleted | a line saying so, with a link home |
 | In a phase the page does not know | a line asking for a reload, with a link home |
 
 - The phase is the server's: the room has no address of its own for it.
+
+## The displayed moment
+
+When a trick completes, the page holds it on the table for a pause before
+showing what came next. The pause is the page's alone and never holds up
+the game: the server's state may run ahead of what a paused page shows.
+The display object that decides it is in `docs/live-state.md`.
+
+- **When a trick is held.** Only when the page was up to date and exactly
+  one trick has completed since. A trick that did not end its round is a
+  *trick hold*; the trick that ended a round, the game's last included, a
+  *round hold*. The first snapshot a page receives is never held. A page
+  further behind, as a spectator who looked away may be, goes straight to
+  the latest: replaying each missed trick would be a nuisance.
+- **How long.** `seconds` of `DEFAULT_PAUSES` (2 s). With `betweenTricks`
+  off there are no trick holds, with `endOfRound` off no round holds, and
+  with 0 seconds neither. Settings will replace the defaults' source.
+- **What ends it.** Its timer; a pointer press anywhere; a key, except
+  Tab, Shift, Control, Alt and Meta alone or any key with Control, Alt or
+  Meta down, so moving the focus and browser shortcuts do not make the
+  table jump; and the viewer's own move. A press or key still does what
+  it was for. Snapshots that arrive during a hold change nothing on screen
+  and do not move its end. When it ends the page shows the latest, with
+  no further hold.
+- **What a trick hold shows** (`heldModel`): the snapshot that completed
+  the trick. The held trick is on the table, its winning card marked
+  with a gold rim and glow and named so ("Queen of hearts, winning
+  card"), the winner's seat tinted gold and marked "Won the trick". Gold
+  (`--color-winner`) keeps the winner apart from the accent ring of a card
+  being chosen. The status line says who won ("Kim won the trick", "You
+  won the trick"). No seat is marked to act. The tricks won, pills and
+  facts are those of the held moment.
+  - **Playing through.** When the latest has the viewer leading the next
+    trick of the same round, their hand is live as on any turn, so they
+    can play at once; nothing else prompts them.
+  - **"Pausing…"** is the strip's button when the latest names the viewer
+    to act and they cannot play through. It is the one text during a hold
+    that reflects the latest and not the held moment: it explains why the
+    hand is not live. Otherwise the button reads "Waiting for" the
+    trick's winner.
+- **What a round hold shows:** the round's last trick (`last_trick`), with
+  its winner marked, and the round that ended as the completed round
+  states it: its number, dealer, trump, bids against its hand size, each
+  seat's bid and tricks won, and on each seat whether the bid was made
+  ("✓" or "✗", the "Won" pill tinted) and the round's points ("+13"). The
+  status line reads "Round 3 is over". The scores include the round. The
+  viewer's hand is empty and keeps its place, with no strip button, and
+  the bid and trump panel waits: the next round's cards appear with it
+  when the hold ends, so a new hand of another size does not rearrange the
+  table under the held trick. After the game's last round the hold shows
+  over the finished game, and the room then shows the finished line.
 
 ## The play view
 
@@ -35,10 +87,11 @@ is in `docs/live-state.md`.
   fit, and always keeps a place for its scrollbar, so one appearing changes
   no size.
 - In the stage, **the table and the side column.** The column holds the
-  panel of the round's choices while there is one to make (below), and
-  under it a floating card: whose turn it is, in the same words in every phase
-  ("Waiting for Kim to bid", "Your turn to play"), announced to screen
-  readers; then the round, the dealer, the trump (or that it is not chosen
+  panel of the round's choices while there is one to make (below), or the
+  "Last trick" panel while cards are played, and under it a floating card: whose turn it is, in the same words in every phase
+  ("Waiting for Kim to bid", "Your turn to play"), or during a hold who won
+  the trick or which round is over, announced to screen readers; then the
+  round, the dealer, the trump (or that it is not chosen
   yet) and the bids made against the cards dealt, in full; then the scores.
   `placeTable` chooses: the column, `SIDE_COLUMN_WIDTH` wide, goes beside
   the table only when the table laid out in the narrower space fits, has
@@ -81,7 +134,45 @@ page. A move is laid only over the version of the game it was made on.
   label and title.
 - **The scores** list each seat's total in the order of play from the
   bottom seat, keyed by seat. The seats with the most points are
-  highlighted, unless every seat has as many.
+  highlighted, unless every seat has as many. A "History" button opens the
+  round history (below).
+
+### The "Last trick" panel
+
+`LastTrickPanel` heads the side column while a round is played, holds
+included, and is not shown during bidding or the choice of trump. It shows
+the round's completed trick before the one on the table: when up to date,
+the most recent; during a trick hold, the one before the held trick;
+during a round hold, the one before the round's last. Before there is one
+it reads "No trick completed yet". The cards are placed by
+`placeTrick("cross", …)` at 56 px, with the jitter of their round and
+number, so the trick looks as it did on the table; each card's player is
+named on its side, cut short where it does not fit, and the winning card
+is marked and named as on the table.
+
+### The round history
+
+The "History" button opens `RoundHistory`, a native `<dialog>` opened with
+`showModal()`, titled "Score sheet", with the focus on its close button.
+It closes on that button, Escape or a press on the backdrop, and the focus
+returns to "History". Escape and the backdrop are handled by the component
+itself, not left to the browser.
+
+- It lists the completed rounds of the snapshot the table is drawn from:
+  the latest when up to date, and during a hold the snapshot that started
+  it, so a round hold includes the round just ended. Nothing is fetched.
+- Each round has its number, hand size, dealer, and trump with the seat
+  that chose it; each seat a cell with its bid, tricks won, "Made bid" or
+  "Missed bid", the round's points and its running total, and a star on
+  the chooser's. The seats are in the order of play from the bottom seat,
+  and their names stay at the top while the rounds scroll. "No completed
+  rounds yet" before the first.
+- `RoundSheet`, everything inside the dialog, is the size container of its
+  own layout. Where the facts and four seats fit side by side, a round is
+  one row and a cell two lines of words; where not, the round's facts are
+  a line above its cells, each three short lines of figures, with a key at
+  the head. The words a screen reader hears are the same in both, from
+  visually hidden text; both drawn forms are hidden from it.
 
 ### Names
 
@@ -222,14 +313,22 @@ refuses a static import of one from the app.
 
 - `?fixture=<id>&width=<px>&height=<px>` shows one frame alone at the top
   left, for a screenshot; `&locale=<locale>` chooses the language.
+- A fixture with a hold passes `PlayView` a `Hold` built from two
+  snapshots. The history's fixtures show `RoundSheet` alone, outside any
+  dialog, at 320, 480 and 900 px: a modal dialog is sized to the window,
+  not to a frame.
 - The fixtures are built with `web/src/test/gameSnapshots.ts`, which the
   tests use too.
 
 ## Testing
 
 - `web/src/test/gameSnapshots.ts` builds snapshots as the server sends
-  them: `biddingGame`, `trumpGame` and `playingGame`, with cards written
-  as `cards("QH 10S")`, and `human` and `ai` occupants.
+  them: `biddingGame`, `trumpGame`, `playingGame` and `finishedGame`, with
+  cards written as `cards("QH 10S")`, `human` and `ai` occupants, and
+  completed tricks and rounds (`trick`, `roundResult`).
+- jsdom implements no `showModal()` or `close()`; the test setup adds a
+  stand-in that sets and clears `open` and fires `close`. The renderApp
+  option `pauses` changes the pause settings.
 - The room's tests (`gameRoom.test.tsx`) run the whole app on the fake
   server, send snapshots on a driven stream, and read the page as a person
   would: by role and by the en-GB text of a message.

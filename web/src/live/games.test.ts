@@ -5,6 +5,7 @@ import { driveStreams, type GameStreams } from "../test/drivenStreams";
 import { createFakeServer } from "../test/fakeServer";
 import { createConnectivity } from "./connectivity";
 import { createToasts } from "../toast/toasts";
+import { DEFAULT_PAUSES } from "./display";
 import { createGames } from "./games";
 
 // Only these tests can tell a doubled stream: in strict mode React takes and
@@ -16,12 +17,17 @@ function setup() {
   const server = createFakeServer({ game: { watchGame: streams.handler } });
   const api = createApi({ transport: server.transport, onSignedOut: vi.fn() });
   const clock = createFakeClock();
-  const games = createGames(api, createToasts(), {
-    clock,
-    random: () => 0.5,
-    wake: createFakeWake(),
-    connectivity: createConnectivity(clock),
-  });
+  const games = createGames(
+    api,
+    createToasts(),
+    {
+      clock,
+      random: () => 0.5,
+      wake: createFakeWake(),
+      connectivity: createConnectivity(clock),
+    },
+    DEFAULT_PAUSES,
+  );
   return { games, streams };
 }
 

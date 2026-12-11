@@ -139,45 +139,51 @@
 
 .suit,
 .noTrumps {
-  border: 2px solid var(--color-border);
+  border: 2px solid color-mix(in srgb, var(--color-accent) 40%, transparent);
   border-radius: var(--radius-large);
+  background: var(--color-surface);
+  color: var(--color-accent);
   cursor: pointer;
 }
 
-/* A tile has a card's face, and its symbol a card's colours. */
 .suit {
   padding: var(--space-2) 0;
-  background: var(--color-card-face);
   font-size: 3rem;
   line-height: 1;
 }
 
+/* The trump's colours, which are checked against the surface. */
 .suit [data-suit="hearts"],
 .suit [data-suit="diamonds"] {
-  color: var(--color-suit-red);
+  color: var(--color-trump-red);
 }
 
 .suit [data-suit="clubs"],
 .suit [data-suit="spades"] {
-  color: var(--color-suit-black);
+  color: var(--color-trump-black);
+  text-shadow: var(--shadow-trump-outline);
 }
 
 .noTrumps {
   padding: var(--space-2);
-  background: color-mix(in srgb, var(--color-surface) 85%, transparent);
+  /* The text colour, not v2's accent, which is too faint on the surface. */
   color: var(--color-text);
   font-size: 1.25rem;
   font-weight: 600;
 }
 
+.suit:hover:not(:disabled),
+.noTrumps:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 15%, var(--color-surface));
+}
+
 .suit[aria-pressed="true"],
 .noTrumps[aria-pressed="true"] {
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 30%, transparent);
-}
-
-.noTrumps[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--color-accent) 30%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 30%, var(--color-surface));
+  box-shadow: 0 4px 6px -1px
+    color-mix(in srgb, var(--color-accent) 30%, transparent);
 }
 
 .bids {

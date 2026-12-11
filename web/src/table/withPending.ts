@@ -37,7 +37,12 @@ export function withPending(model: TableModel, move: Move | null): TableModel {
           ...model.trick,
           plays: [
             ...model.trick.plays,
-            { seat: viewer.seat, position: viewer.position, card: move.card },
+            {
+              seat: viewer.seat,
+              position: viewer.position,
+              card: move.card,
+              winning: false,
+            },
           ],
         },
       };

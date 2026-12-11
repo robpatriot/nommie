@@ -88,7 +88,7 @@ describe("tableModel", () => {
     );
     const find = (seat: Seat) => m.seats.find((each) => each.seat === seat);
     expect(find(Seat.SEAT_3)?.dealer).toBe(true);
-    expect(m.toAct.seat).toBe(Seat.SEAT_4);
+    expect(m.toAct?.seat).toBe(Seat.SEAT_4);
     expect(find(Seat.SEAT_2)?.viewer).toBe(true);
     expect(m.seats.filter((seat) => seat.viewer)).toHaveLength(1);
   });

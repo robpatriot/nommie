@@ -11,6 +11,15 @@ function token(name: string): { light: string; dark: string } {
   return { light: match[1], dark: match[2] };
 }
 
+/** A colour token's light and dark values, which may be a keyword. */
+function rawToken(name: string): { light: string; dark: string } {
+  const match = new RegExp(
+    `--${name}:\\s*light-dark\\(([^,]+),\\s*([^)]+)\\)`,
+  ).exec(tokens);
+  if (!match?.[1] || !match[2]) throw new Error(`no token --${name}`);
+  return { light: match[1].trim(), dark: match[2].trim() };
+}
+
 /** Relative luminance, as WCAG defines it. */
 function luminance(hex: string): number {
   const channels = [1, 3, 5].map((i) => {
@@ -51,15 +60,36 @@ describe("the cards' colours", () => {
   }
 });
 
-describe("the trump pill's colours", () => {
-  for (const colour of ["color-trump-red", "color-trump-black"]) {
-    for (const scheme of ["light", "dark"] as const) {
-      it(`--${colour} stands out from --color-surface in the ${scheme} scheme`, () => {
-        expect(
-          contrast(token(colour)[scheme], token("color-surface")[scheme]),
-        ).toBeGreaterThanOrEqual(GRAPHIC_CONTRAST);
-      });
-    }
+describe("the trump's colours", () => {
+  for (const scheme of ["light", "dark"] as const) {
+    it(`--color-trump-red stands out from --color-surface in the ${scheme} scheme`, () => {
+      expect(
+        contrast(
+          token("color-trump-red")[scheme],
+          token("color-surface")[scheme],
+        ),
+      ).toBeGreaterThanOrEqual(GRAPHIC_CONTRAST);
+    });
+
+    // A black suit's edge is its outline where it has one, else the symbol.
+    it(`a black suit's edge stands out from --color-surface in the ${scheme} scheme`, () => {
+      const outline = rawToken("color-trump-outline")[scheme];
+      const edge =
+        outline === "transparent"
+          ? token("color-trump-black")[scheme]
+          : outline;
+      expect(
+        contrast(edge, token("color-surface")[scheme]),
+      ).toBeGreaterThanOrEqual(GRAPHIC_CONTRAST);
+    });
+
+    it(`--color-trump-black stands out from its outline in the ${scheme} scheme`, () => {
+      const outline = rawToken("color-trump-outline")[scheme];
+      if (outline === "transparent") return;
+      expect(
+        contrast(token("color-trump-black")[scheme], outline),
+      ).toBeGreaterThanOrEqual(GRAPHIC_CONTRAST);
+    });
   }
 });
 

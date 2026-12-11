@@ -1,6 +1,8 @@
 package api
 
 import (
+	"slices"
+
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
@@ -135,11 +137,14 @@ func progress(game engine.GameView, names map[engine.PlayerID]string) *nommiev1.
 	}
 	for _, result := range game.Completed {
 		wire.Completed = append(wire.Completed, &nommiev1.RoundResult{
-			Dealer: seatToWire(result.Dealer),
-			Bids:   bySeat(result.Bids),
-			Trump:  trumpToWire(result.Trump),
-			Tricks: bySeat(result.Tricks),
-			Scores: bySeat(result.Scores),
+			Dealer:       seatToWire(result.Dealer),
+			Bids:         bySeat(result.Bids),
+			Trump:        trumpToWire(result.Trump),
+			Tricks:       bySeat(result.Tricks),
+			Scores:       bySeat(result.Scores),
+			HandSize:     int32(result.HandSize),
+			TrumpChooser: seatToWire(result.TrumpChooser),
+			Made:         slices.Clone(result.Made[:]),
 		})
 	}
 	return wire

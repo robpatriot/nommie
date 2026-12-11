@@ -24,6 +24,8 @@
   --color-danger: light-dark(#dc5252, #f87171);
   --color-focus: light-dark(#da6200, #fbbc62);
   --color-success: light-dark(#47b575, #78e5ab);
+  /* The winner of a trick: gold, apart from the accent of a choice. */
+  --color-winner: light-dark(#d9a400, #f2c84b);
   --color-shadow: light-dark(#000000, #000000);
   --color-marker: color-mix(in srgb, var(--color-text) 12%, transparent);
   --color-highlight: color-mix(in srgb, var(--color-accent) 15%, transparent);
@@ -44,12 +46,21 @@
   --color-suit-black: light-dark(#0f172a, #0f172a);
 
   /*
-   * The trump's symbol on a pill of the surface colour, in the scheme's
-   * colours rather than a card's: a black suit is light in the dark scheme.
-   * A test checks both against the surface.
+   * The trump's symbol on the surface colour. A black suit stays black, as on
+   * a card, and in the dark scheme a light outline sets it off from the
+   * surface. A test checks against the surface the red, and for black the
+   * outline where there is one, else the symbol.
    */
   --color-trump-red: light-dark(#e11d48, #e11d48);
-  --color-trump-black: light-dark(#0f172a, #e5f4ed);
+  --color-trump-black: light-dark(#0f172a, #0f172a);
+  --color-trump-outline: light-dark(transparent, #e5f4ed);
+  /* The outline: a shadow in each of eight directions traces the whole shape. */
+  --shadow-trump-outline:
+    1px 0 0 var(--color-trump-outline), -1px 0 0 var(--color-trump-outline),
+    0 1px 0 var(--color-trump-outline), 0 -1px 0 var(--color-trump-outline),
+    1px 1px 0 var(--color-trump-outline),
+    -1px -1px 0 var(--color-trump-outline),
+    1px -1px 0 var(--color-trump-outline), -1px 1px 0 var(--color-trump-outline);
 
   --font-body: system-ui, sans-serif;
   --font-mono: ui-monospace, monospace;

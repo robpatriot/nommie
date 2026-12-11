@@ -66,9 +66,16 @@
     "dealerShort": "D",
     "bid": "Bid {n}",
     "won": "Won {n}",
+    "wonTrick": "Won the trick",
+    "madeBid": "Made bid",
+    "missedBid": "Missed bid",
+    "points": "+{n}",
     "status": {
       "waiting": "Waiting for {name} to {action, select, bidding {bid} trump {choose trumps} other {play}}",
-      "yourTurn": "Your turn to {action, select, bidding {bid} trump {choose trumps} other {play}}"
+      "yourTurn": "Your turn to {action, select, bidding {bid} trump {choose trumps} other {play}}",
+      "wonTrick": "{name} won the trick",
+      "youWonTrick": "You won the trick",
+      "roundOver": "Round {n} is over"
     },
     "round": "Round {n}",
     "trumps": "Trumps: {suit, select, clubs {clubs} diamonds {diamonds} hearts {hearts} other {spades}}",
@@ -81,6 +88,7 @@
     "play": {
       "button": "Play card",
       "playing": "Playing…",
+      "pausing": "Pausing…",
       "waiting": "Waiting for {name}",
       "chosen": "Play card: {card}",
       "anyCard": "Any card",
@@ -117,11 +125,29 @@
         "choosing": "Choosing…",
         "hint": "Select a trump suit and confirm to continue to trick play."
       }
+    },
+    "lastTrick": {
+      "title": "Last trick",
+      "none": "No trick completed yet"
+    },
+    "history": {
+      "button": "History",
+      "title": "Score sheet",
+      "close": "Close",
+      "none": "No completed rounds yet",
+      "cards": "{n, plural, one {# card} other {# cards}}",
+      "trump": "{trump, select, clubs {Clubs} diamonds {Diamonds} hearts {Hearts} spades {Spades} other {No trumps}} by {name}",
+      "trumpShort": "{trump} by {name}",
+      "dealer": "Dealer {name}",
+      "chose": "Chose trumps",
+      "total": "Total {n}",
+      "key": "Bid / won, points, total"
     }
   },
   "cards": {
     "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {J} queen {Q} king {K} other {A}}",
-    "name": "{rank, select, two {Two} three {Three} four {Four} five {Five} six {Six} seven {Seven} eight {Eight} nine {Nine} ten {Ten} jack {Jack} queen {Queen} king {King} other {Ace}} of {suit, select, clubs {clubs} diamonds {diamonds} hearts {hearts} other {spades}}"
+    "name": "{rank, select, two {Two} three {Three} four {Four} five {Five} six {Six} seven {Seven} eight {Eight} nine {Nine} ten {Ten} jack {Jack} queen {Queen} king {King} other {Ace}} of {suit, select, clubs {clubs} diamonds {diamonds} hearts {hearts} other {spades}}",
+    "winning": "{card}, winning card"
   },
   "errors": {
     "UNAUTHENTICATED": "You’re signed out. Sign in to carry on.",
