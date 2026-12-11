@@ -57,7 +57,8 @@ It changes nothing unless the worktree has no uncommitted changes and no
 untracked files, and the branch it is on passes the first check under
 "Tidying up after merges". A branch with commits that are not on `main`
 and no merged pull request is therefore refused. So is a switch that would replace an ignored file which
-`main` now tracks. If the merged branch cannot be deleted, the worktree is
+`main` now tracks. `--drop-plan` lets it leave the branch of a dropped
+unit ("A unit dropped after its plan was committed", below). If the merged branch cannot be deleted, the worktree is
 put back on it and the command can be run again. Exit code 3 has the
 meaning it has for `clean`.
 
@@ -243,6 +244,33 @@ worktree that was kept: the drop is refused while any worktree holds the
 slug. If Postgres is not running they stay, and `clean`
 prints the command that drops them later. `clean --dry-run` lists the
 databases it would drop.
+
+### A unit dropped after its plan was committed
+
+A design session commits and pushes its plan before any code is written.
+If the unit is then dropped, its branch holds a commit that is not on
+`main` and will never have a pull request, so the first check fails.
+`--drop-plan` adds a third ground to that check, for `step`, for `clean`
+alone and for `clean` with worktrees named:
+
+```
+scripts/worktree step --drop-plan <branch>
+scripts/worktree clean --dry-run --drop-plan [<worktree>...]
+```
+
+- The branch passes if it adds nothing but a plan: every commit of its own
+  changes only files under `plans/`, at least one does, and so does its
+  whole difference from `main`. A branch where code was committed and then
+  undone is still refused.
+- Every other check still applies. An open pull request still refuses the
+  branch, and so does a pull request merged from the same branch name at
+  another commit.
+- The plan is discarded with the branch, on GitHub too, and nothing else
+  holds it. The command names each plan it discards.
+- Without the flag such a branch is refused, and the reason names the plan
+  and the flag. The command cannot tell a dropped unit from one whose plan
+  waits to be implemented, so the flag is passed only when the unit is
+  known to be dropped.
 
 Anything else is left alone and reported with the reason, and the command
 exits 1. So is a worktree that is locked, has no branch checked out, or

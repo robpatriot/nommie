@@ -14,14 +14,15 @@ Usage: scripts/worktree COMMAND
                     main checkout.
   setup             make this checkout usable: environment files and
                     dependencies. Safe to run again.
-  step NAME         start a task's next step in this worktree, once the pull
+  step [--drop-plan] NAME
+                    start a task's next step in this worktree, once the pull
                     request of the branch it is on has merged: create branch
                     NAME from origin/main, switch to it, delete the merged
                     branch and bring the dependencies up to date. Run in the
                     worktree.
   list              every worktree with its pull request, uncommitted and
                     untracked files, and unpushed commits.
-  clean [--dry-run] [WORKTREE...]
+  clean [--dry-run] [--drop-plan] [WORKTREE...]
                     tidy up after merges, from the main checkout. Alone:
                     if the main checkout is on a task's branch that holds
                     nothing unmerged, return it to main and delete the
@@ -29,6 +30,12 @@ Usage: scripts/worktree COMMAND
                     worktree named, with its branch and databases, if it
                     holds nothing unmerged. No worktree is touched unless it
                     is named. --dry-run reports only.
+
+  --drop-plan       for a unit of work dropped after its plan was committed:
+                    also take a branch that adds nothing but files under
+                    plans/, and discard that plan with it. Nothing else
+                    holds the plan, so pass this only when the unit is known
+                    to be dropped.
   -h, --help
 
 Worktrees live beside the main checkout, in <repository>-worktrees/NAME.
@@ -428,7 +435,9 @@ kept_ignored() {
 # together with its branch, `step` for the branch alone when the worktree at
 # PATH stays, or `main` for the branch the main checkout is on. Sets `reasons` to
 # why not (empty when it may), and `branch`, `tip` and `remote` for the
-# removal. For a worktree it reads `listing`, git's list of the worktrees,
+# removal, and `discards` to the plan files a removal throws away. It reads
+# `drop_plan`, 1 when the caller was told that a branch holding only a plan
+# belongs to a dropped unit. For a worktree it reads `listing`, git's list of the worktrees,
 # from its caller. Returns 3 when git or GitHub could not give an answer.
 examine() {
   local path=$1 what=$2 prs line number state head base merge
@@ -436,6 +445,7 @@ examine() {
   branch=
   tip=
   remote=gone
+  discards=
 
   [ -d "$path" ] || { reasons+=("its directory is missing (git worktree prune clears the record)"); return 0; }
   if [ "$what" = worktree ]; then
@@ -475,6 +485,9 @@ examine() {
   # origin/main needs no pull request: it was made for a step that was then
   # dropped. The main checkout's is not taken on that ground: a task just
   # begun there looks the same, and the checkout would be moved under it.
+  # A branch that adds only a plan is taken when the caller says its unit
+  # was dropped, and never otherwise: a unit whose plan waits to be
+  # implemented looks the same, and no pull request holds the plan.
   local matched=0 merged_other='' open='' closed=''
   while IFS=$'\t' read -r number state head base merge; do
     [ -n "$number" ] || continue
@@ -499,11 +512,21 @@ examine() {
 
   local on_main=0
   [ "$what" = main ] || ! git merge-base --is-ancestor "$tip" origin/main 2>/dev/null || on_main=1
+  local plans=''
+  if [ -z "$open" ] && [ $matched -eq 0 ] && [ $on_main -eq 0 ]; then
+    plans=$(only_plans "$path" "$tip") || return 3
+  fi
   if [ -n "$open" ]; then
     reasons+=("pull request $open is open")
   elif [ $matched -eq 0 ] && [ $on_main -eq 0 ]; then
+    # A pull request merged from this branch name at another commit comes
+    # first: the unit may have merged, and its plan is then no dropped one.
     if [ -n "$merged_other" ]; then
       reasons+=("the branch tip ${tip:0:7} is not the commit that merged ($merged_other)")
+    elif [ -n "$plans" ] && [ "${drop_plan:-0}" -eq 1 ]; then
+      discards=$plans
+    elif [ -n "$plans" ]; then
+      reasons+=("the branch holds only a plan ($plans); if its unit is dropped, --drop-plan discards it")
     elif [ -n "$closed" ]; then
       reasons+=("pull request $closed was closed without merging")
     else
@@ -523,6 +546,33 @@ examine() {
     return 3
   fi
   return 0
+}
+
+# only_plans PATH TIP: prints the plan files a branch adds, on one line, if
+# it adds nothing else; prints nothing otherwise. Both lists are needed:
+# the commits' own files miss what a merge commit changes, and the
+# difference from main misses a change that a later commit undid. A branch
+# with no commit of its own that names a plan is not such a branch. A path
+# git quotes, for an unusual character, does not match and so counts as
+# something else. Fails if git cannot answer.
+only_plans() {
+  local path=$1 tip=$2 base added net
+  local code
+  base=$(git -C "$path" merge-base origin/main "$tip")
+  code=$?
+  # 1 is git's answer that the two share no history: not such a branch.
+  [ $code -ne 1 ] || return 0
+  [ $code -eq 0 ] || return 1
+  # Without --no-renames a file moved into plans/ would be listed by its new
+  # name alone, and the file it left would go unseen.
+  added=$(git -C "$path" log --no-merges --no-renames --format= --name-only "origin/main..$tip") || return 1
+  net=$(git -C "$path" diff --no-renames --name-only "$base" "$tip") || return 1
+  added=$(printf '%s\n' "$added" | grep -v '^$' | sort -u)
+  [ -n "$added" ] || return 0
+  if printf '%s\n%s\n' "$added" "$net" | grep -v '^$' | grep -qv '^plans/'; then
+    return 0
+  fi
+  printf '%s' "$added" | paste -sd' '
 }
 
 # delete_branch BRANCH TIP REMOTE: deletes a branch that examine found to
@@ -564,7 +614,7 @@ delete_branch() {
 # worktree back on the old branch, so that the command can be run again;
 # were the new branch made first, no command could finish the job.
 cmd_step() {
-  local name=$1
+  local drop_plan=$1 name=$2
   [ "$here" != "$main_root" ] ||
     die "step is for a worktree; a task in the main checkout ends with clean and starts on a new branch"
   case "$caller_dir/" in
@@ -575,7 +625,7 @@ cmd_step() {
   git fetch --prune --quiet origin || ask "fetching from origin failed"
   require_new_branch "$name"
 
-  local reasons branch tip remote
+  local reasons branch tip remote discards
   examine "$here" step || ask "git or GitHub gave no clear answer about this worktree's branch"
   if [ ${#reasons[@]} -gt 0 ]; then
     echo "kept     this worktree on ${branch:-a detached HEAD}"
@@ -596,6 +646,7 @@ cmd_step() {
     fi || die "returning to $branch at ${tip:0:7} failed; the worktree is at origin/main with no branch checked out"
     die "the worktree is back on $branch; fix the cause, then run step again"
   fi
+  [ -z "$discards" ] || echo "discarded the plan of the dropped unit: $discards"
   # Without --no-track the branch would follow origin/main, and a plain push
   # from it would aim at main.
   git switch --quiet --no-track -c "$name" ||
@@ -611,7 +662,7 @@ cmd_step() {
 # before the checkout returns to main, and main is then brought up to date.
 clean_main_checkout() {
   local dry_run=$1 own_branch=''
-  local reasons branch tip remote
+  local reasons branch tip remote discards=''
   if [ "$(git symbolic-ref --quiet --short HEAD)" != main ]; then
     examine "$main_root" main || ask "git or GitHub gave no clear answer about the main checkout"
     if [ ${#reasons[@]} -gt 0 ]; then
@@ -623,6 +674,7 @@ clean_main_checkout() {
   fi
   if [ "$dry_run" -eq 1 ]; then
     [ -z "$own_branch" ] || echo "would switch  the main checkout to main and remove branch $own_branch"
+    [ -z "$discards" ] || echo "would discard the plan of the dropped unit: $discards"
     if ! git merge-base --is-ancestor main origin/main; then
       echo "would stop    main holds commits that origin/main does not"
     elif [ "$(git rev-parse main)" != "$(git rev-parse origin/main)" ]; then
@@ -648,6 +700,7 @@ clean_main_checkout() {
     echo "worktree: to try again, switch the main checkout back to $own_branch and run clean." >&2
     exit 1
   fi
+  [ -z "$discards" ] || echo "discarded the plan of the dropped unit: $discards"
 }
 
 # clean_worktrees DRY_RUN NAME...: removes the worktrees named. Whether a
@@ -673,8 +726,8 @@ clean_worktrees() {
   # Every worktree named is judged before any is removed, so that a doubtful
   # answer about one stops the run with all of them in place.
   local failed=0 removable=()
-  local reasons branch tip remote
-  local -A branch_of tip_of remote_of
+  local reasons branch tip remote discards
+  local -A branch_of tip_of remote_of discards_of
   for path in "${paths[@]}"; do
     examine "$path" worktree || ask "git or GitHub gave no clear answer about $path"
     if [ ${#reasons[@]} -eq 0 ]; then
@@ -682,6 +735,7 @@ clean_worktrees() {
       branch_of[$path]=$branch
       tip_of[$path]=$tip
       remote_of[$path]=$remote
+      discards_of[$path]=$discards
     else
       failed=1
       echo "kept     $path"
@@ -696,6 +750,8 @@ clean_worktrees() {
     slug=$(env_value "$path/$ENV_FILE" WORKTREE_SLUG)
     if [ "$dry_run" -eq 1 ]; then
       echo "would remove  $path and branch $branch"
+      [ -z "${discards_of[$path]}" ] ||
+        echo "would discard the plan of the dropped unit: ${discards_of[$path]}"
       [ -z "$slug" ] || scripts/databases drop-slug "$slug" --dry-run ||
         echo "              the databases of $slug could not be listed"
       continue
@@ -707,7 +763,12 @@ clean_worktrees() {
       continue
     fi
     echo "removed  $path"
-    delete_branch "$branch" "${tip_of[$path]}" "${remote_of[$path]}" || failed=1
+    if delete_branch "$branch" "${tip_of[$path]}" "${remote_of[$path]}"; then
+      [ -z "${discards_of[$path]}" ] ||
+        echo "discarded the plan of the dropped unit: ${discards_of[$path]}"
+    else
+      failed=1
+    fi
     # The worktree's databases go last, and only once it is gone: they are
     # never dropped for a worktree that was kept.
     if [ -n "$slug" ] && ! scripts/databases drop-slug "$slug"; then
@@ -719,8 +780,8 @@ clean_worktrees() {
 }
 
 cmd_clean() {
-  local dry_run=$1
-  shift
+  local dry_run=$1 drop_plan=$2
+  shift 2
   require_main_checkout clean
   case "$caller_dir/" in
     "$main_root"/*) ;;
@@ -745,8 +806,14 @@ case "${1:-}" in
     cmd_setup
     ;;
   step)
-    [ $# -eq 2 ] || { usage >&2; exit 2; }
-    cmd_step "$2"
+    shift
+    drop=0
+    if [ "${1:-}" = --drop-plan ]; then
+      drop=1
+      shift
+    fi
+    [ $# -eq 1 ] && [[ "$1" != -* ]] || { usage >&2; exit 2; }
+    cmd_step "$drop" "$1"
     ;;
   list)
     [ $# -eq 1 ] || { usage >&2; exit 2; }
@@ -754,13 +821,17 @@ case "${1:-}" in
     ;;
   clean)
     shift
-    if [ "${1:-}" = --dry-run ]; then
+    dry=0
+    drop=0
+    while [[ "${1:-}" == -* ]]; do
+      case "$1" in
+        --dry-run) dry=1 ;;
+        --drop-plan) drop=1 ;;
+        *) usage >&2; exit 2 ;;
+      esac
       shift
-      cmd_clean 1 "$@"
-    else
-      [[ "${1:-}" != -* ]] || { usage >&2; exit 2; }
-      cmd_clean 0 "$@"
-    fi
+    done
+    cmd_clean "$dry" "$drop" "$@"
     ;;
   -h | --help) usage ;;
   *) usage >&2; exit 2 ;;

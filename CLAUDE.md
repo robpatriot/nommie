@@ -133,6 +133,10 @@ designs, and a new one implements from the plan alone.
   subagent for help.
 - A unit that changes only documents or the Claude Code setup needs no
   plan and is done in one session.
+- A unit dropped after its plan was committed leaves a branch that holds
+  only the plan. `--drop-plan`, on `scripts/worktree step` or `clean`,
+  deletes it and the plan with it. Pass it only when told that the unit is
+  dropped: a unit waiting to be implemented looks the same.
 
 ## Cleaning up after merges
 Pull requests merge by squash, so git cannot tell that a branch was merged.
@@ -160,7 +164,8 @@ the branch a stream leaves for its next step.
     checkout's own branch, where a task just begun looks the same). The
     commit is matched, not the branch name, because names are used again;
     it also shows that the branch holds no commit the pull request did
-    not. No pull request for the branch may be open;
+    not. With `--drop-plan`, a branch that adds only files under `plans/`
+    passes too. No pull request for the branch may be open;
   - there are no uncommitted changes, no untracked files, and no ignored
     files other than those setup or a build recreates and the reproduction
     files of failed property tests (`testdata/rapid/`).
