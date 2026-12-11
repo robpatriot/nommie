@@ -87,13 +87,9 @@ were enough to implement from, whether the test engineer's tests cover the
 acceptance criteria on Sonnet or it should move to Opus, and whether the
 limits that define "stuck" are right.
 
-Open point, to raise before the first unit that might be dropped: a unit
-abandoned after its plan was committed cannot be tidied up. Its branch
-holds a commit that is not on `main` and has no merged pull request, so
-`scripts/worktree step` and `clean` refuse it, and no branch is deleted by
-hand. One answer is for the script to accept a branch whose only changes
-from `origin/main` are under `plans/`; that changes code and is a unit of
-its own.
+`scripts/worktree` has no automated tests. Its handling of a dropped
+unit's plan (`--drop-plan`) was checked by hand, in a scratch clone with a
+bare repository as its origin and a stand-in for `gh` on the path.
 
 Each later stage is built when its trigger occurs, not before.
 
