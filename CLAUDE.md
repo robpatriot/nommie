@@ -28,7 +28,8 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
 - Before the first step of a unit, list the open pull requests
   (`gh pr list --state open`) and report them. Another task's open pull
   request blocks nothing; if it changes the area in hand, say so in the plan.
-- Plan before coding. Propose the approach and wait for approval.
+- Design before coding, in a session of its own: "Design, then
+  implementation" below.
 - Ask when a decision is unclear. Do not assume.
 - One task, one checkout. A task too large for one pull request is done
   in steps. Each step is a unit of work with its own branch and its own pull
@@ -36,9 +37,9 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
 - Finish a set of edits before running tests.
 - Run tests only through `scripts/test` (`scripts/test --help` lists scopes).
 - At the end of a unit of work that changes code files, request the
-  `code-reviewer` subagent and fix what it finds. Give it the task's intent
-  and the branch, not your reasoning. Changes to documents alone need no
-  review.
+  `code-reviewer` subagent and fix what it finds. Give it the plan's path
+  and the branch, not your reasoning; for a unit with no plan, the task's
+  intent. Changes to documents alone need no review.
 - Before presenting a unit of work that changes code files, run the checks
   CI makes and the reviewer does not: `scripts/generate --check`,
   `scripts/test backend --integration` and `scripts/vuln`.
@@ -47,14 +48,15 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   unit: what was built, what comes next, the open points to raise, and
   anything learned the hard way. `docs/setup/handover-to-claude-code.md` is
   the entry point and says which file holds each track of work. Do not plan
-  the next unit: proposing its plan is the next session's task. A task edits
+  the next unit: that is its design session's task. A task edits
   its own track's file, and in the handover only its status line and the
   order of work; work on the Claude Code setup itself also keeps its
   "Later setup stages" section.
 - Then stop, with every change uncommitted in the working tree, and
   summarise it. The diff is reviewed in the editor. Do not commit, push or
   open a pull request before approval.
-- Once approved, commit on the task's branch, push it, open a pull request
+- Once approved, commit on the task's branch, removing the unit's plan in
+  that commit (CI fails while a plan is tracked), push it, open a pull request
   and set it to merge by squash when its checks pass
   (`gh pr merge --auto --squash`), without asking again. Watch the checks in
   the background and report the result. Do not wait for the run on `main`
@@ -71,7 +73,7 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   code by hand: run `scripts/generate`.
 - Once the pull request has merged, a stream's session reports that and
   stops. If the task has a further step, it is started when asked for, in
-  the same worktree, by the same session or a new one, with
+  the same worktree, by a new design session, which runs
   `scripts/worktree step <branch>`. The command makes the step's branch from
   `origin/main` and deletes the merged branch it leaves, after the checks
   cleanup makes of a branch; if it refuses, report the reason and stop. A
@@ -90,8 +92,47 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   `Co-Authored-By` trailer and no "Generated with" line.
 - Everything written to the repo is impersonal: no personal names, and nothing
   phrased as one person's wishes.
-- Planning, design and implementation stay in the task's lead session.
-  They are not handed to subagents.
+- Design and implementation are the work of lead sessions. They are not
+  handed to subagents, which only test, review and read a plan.
+
+## Design, then implementation
+A unit of work that changes code files is done by two sessions: one
+designs, and a new one implements from the plan alone.
+
+- A session keeps the model it started with, and gives no subagent a model
+  other than the one in its definition. A session asked to design that is
+  not on Fable, or to implement that is not on Opus, says so and stops.
+- **The design session** works on the unit's branch, made as "How we work"
+  says, agrees the approach and writes the plan, `plans/<branch>.md`.
+  `.claude/rules/plans.md` says what a plan holds. It changes no code.
+  - Before presenting the plan, it gives the plan's path to the
+    `plan-reader` subagent and closes the gaps that agent finds.
+  - Once the plan is approved it commits the plan alone, pushes the branch
+    and stops. This is the one commit made before the work is reviewed.
+- **The implementation session** reads the plan, asks its open questions
+  before starting and does not plan again. It ticks the plan's tasks as it
+  goes.
+  - Tests are written as `docs/testing.md` says under "Who writes the
+    tests". The plan's acceptance criteria are the specification.
+  - A decision the plan does not settle is raised, never made alone. Once
+    agreed it is added to the plan's notes.
+  - When the code is finished and before the review, it writes a record in
+    `docs/adr/` for each decision the plan marks "ADR", as
+    `docs/adr/README.md` says.
+  - After fixing a critical or major finding, it requests the review
+    again. There are two rounds at most.
+  - A fix that goes back for review after the plan was removed is reviewed
+    against the plan restored to the working tree, uncommitted
+    (`git restore --source=<the commit that held it> plans`), and deleted
+    again before the fix is committed.
+- **When implementation is stuck,** stop and ask what to do. It is stuck
+  when the same test still fails after three attempts to fix it, when the
+  second round of review still has a critical or major finding, or when the
+  reviewer reports a design finding. First add to the plan's notes what was tried
+  and where the work stands. Do not try another model, and do not ask a
+  subagent for help.
+- A unit that changes only documents or the Claude Code setup needs no
+  plan and is done in one session.
 
 ## Cleaning up after merges
 Pull requests merge by squash, so git cannot tell that a branch was merged.

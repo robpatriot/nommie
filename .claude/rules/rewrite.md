@@ -9,6 +9,9 @@ Delete this file once the Go version has superseded the Rust one.
 - The decisions for the rewrite are in `docs/rewrite/decisions.md`. It is the
   authority on what to build. A change that contradicts a decision updates the
   decision in the same change.
+- A new decision of lasting significance is recorded in `docs/adr/`, not
+  added to `decisions.md`. `decisions.md` still changes when a change
+  contradicts it.
 - Code, configuration and permanent documents never cite a decision or an
   open item, by number or by path: `docs/rewrite/` is deleted with this file.
   Write a comment that stands on its own. State the rule itself only where

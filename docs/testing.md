@@ -102,12 +102,16 @@ A scope with no runner yet exits 3; `scripts/test --help` gives the exit codes.
 
 ## Who writes the tests
 - The `test-engineer` subagent writes every test that comes from a
-  specification, worked examples and properties alike. The main session
-  writes only tests of what no specification mentions, such as "a view is a
+  specification, worked examples and properties alike. A plan's acceptance
+  criteria are a specification. It can write test files only, so a helper
+  in another file or a fixture is the implementation session's to write,
+  and it changes an existing test only when that test is named to it. The
+  implementation session writes only tests of what no specification mentions, such as "a view is a
   copy", and tests that must sit inside a package: those of `cmd/server`,
   which is package `main`, and files such as `watch_internal_test.go`.
 - After each run of the test engineer, check `git status` and the diff:
-  nothing but new test files should have changed. Its hooks block direct
+  nothing but new test files, and the tests named to it, should have
+  changed. Its hooks block direct
   edits and commands only; a test it writes still runs with full access.
 - Then plant faults in the code one at a time and confirm its tests catch
   them. A planted fault must still compile: one that leaves an import unused
