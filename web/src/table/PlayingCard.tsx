@@ -32,12 +32,15 @@ export function PlayingCard({
   style,
   dimmed = false,
   chosen = false,
+  winning = false,
   onChoose,
 }: {
   card: Card;
   style: CSSProperties;
   dimmed?: boolean;
   chosen?: boolean;
+  /** The card that won its trick, marked with a ring and in its name. */
+  winning?: boolean;
   onChoose?: (event: MouseEvent) => void;
 }) {
   const t = useTranslations("cards");
@@ -51,7 +54,8 @@ export function PlayingCard({
     </>
   );
 
-  const name = t("name", { rank: rankKey(card.rank), suit });
+  const plainName = t("name", { rank: rankKey(card.rank), suit });
+  const name = winning ? t("winning", { card: plainName }) : plainName;
   const face = (
     <div
       className={[
@@ -90,6 +94,7 @@ export function PlayingCard({
       aria-label={name}
       className={styles.card}
       data-dimmed={dimmed || undefined}
+      data-winning={winning || undefined}
       style={style}
     >
       {face}

@@ -274,10 +274,16 @@ func (b Bidding) nextBidder() Seat {
 // WinningBidder returns the seat that chooses trump: the highest bidder, or
 // among equal highest bids the one who bid earliest.
 func (t TrumpSelection) WinningBidder() Seat {
-	winner := t.Dealer.Next()
+	return winningBidder(t.Dealer, t.Bids)
+}
+
+// winningBidder returns the seat that chooses trump in a round dealt by
+// dealer with bids. Bidding starts left of the dealer.
+func winningBidder(dealer Seat, bids [Seats]int) Seat {
+	winner := dealer.Next()
 	for i := 1; i < Seats; i++ {
 		// Strictly greater: a later bidder does not displace an equal bid.
-		if seat := seatOffset(t.Dealer, 1+i); t.Bids[seat] > t.Bids[winner] {
+		if seat := seatOffset(dealer, 1+i); bids[seat] > bids[winner] {
 			winner = seat
 		}
 	}

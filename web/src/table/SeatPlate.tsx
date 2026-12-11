@@ -20,6 +20,7 @@ export function SeatPlate({
       className={styles.seat}
       style={style}
       aria-current={seat.toAct || undefined}
+      data-won-trick={seat.wonTrick || undefined}
     >
       <span className={styles.who}>
         <PlayerName seat={seat} />
@@ -34,8 +35,25 @@ export function SeatPlate({
       </span>
       <span className={styles.facts}>
         {seat.bid !== null && <span>{t("bid", { n: seat.bid })}</span>}
-        {seat.won !== null && <span>{t("won", { n: seat.won })}</span>}
+        {seat.won !== null && (
+          <span data-made={seat.result ? seat.result.made : undefined}>
+            {t("won", { n: seat.won })}
+            {seat.result && (
+              <>
+                {" "}
+                <span className={styles.mark} aria-hidden="true">
+                  {seat.result.made ? "✓" : "✗"}
+                </span>
+                <span className={styles.hidden}>
+                  {seat.result.made ? t("madeBid") : t("missedBid")}
+                </span>
+              </>
+            )}
+          </span>
+        )}
+        {seat.result && <span>{t("points", { n: seat.result.points })}</span>}
       </span>
+      {seat.wonTrick && <span className={styles.hidden}>{t("wonTrick")}</span>}
     </li>
   );
 }

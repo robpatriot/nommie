@@ -46,8 +46,8 @@ describe("withPending", () => {
     expect(laid.viewer?.bid).toBe(3);
     expect(laid.seats.map((seat) => seat.bid)).toEqual([3, null, null, 1]);
     expect(laid.bidsMade).toBe(4);
-    expect(laid.toAct.seat).toBe(Seat.SEAT_1);
-    expect(laid.toAct.bid).toBe(3);
+    expect(laid.toAct?.seat).toBe(Seat.SEAT_1);
+    expect(laid.toAct?.bid).toBe(3);
     expect(laid.phase).toBe("bidding");
     // The game it was laid over is unchanged.
     expect(table.viewer?.bid).toBeNull();

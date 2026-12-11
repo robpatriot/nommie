@@ -27,7 +27,8 @@ export function ActionPanel(props: PanelProps) {
   // Kept here, above the form, which goes while a bid is pending: a bid
   // the server refuses comes back as it was typed.
   const [bidText, setBidText] = useState("");
-  if (model.phase === "playing") return null;
+  const toAct = model.toAct;
+  if (model.phase === "playing" || !toAct) return null;
   const bidding = model.phase === "bidding";
 
   return (
@@ -43,15 +44,15 @@ export function ActionPanel(props: PanelProps) {
           <p className={styles.subtitle}>
             {bidding
               ? t("bidding.subtitle")
-              : model.toAct.viewer
+              : toAct.viewer
                 ? t("trump.subtitle")
-                : t("trump.subtitleOther", { name: model.toAct.name.name })}
+                : t("trump.subtitleOther", { name: toAct.name.name })}
           </p>
         </div>
-        <p className={styles.badge} data-turn={model.toAct.viewer || undefined}>
-          {model.toAct.viewer
+        <p className={styles.badge} data-turn={toAct.viewer || undefined}>
+          {toAct.viewer
             ? t("yourTurn")
-            : t("waiting", { name: model.toAct.name.name })}
+            : t("waiting", { name: toAct.name.name })}
         </p>
       </header>
 
@@ -168,7 +169,7 @@ function BidForm({
           </>
         ) : (
           <>
-            {t("waiting", { name: model.toAct.name.name })}
+            {t("waiting", { name: model.toAct?.name.name ?? "" })}
             <br />
             {t("early")}
           </>

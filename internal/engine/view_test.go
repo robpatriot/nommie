@@ -113,15 +113,31 @@ func TestViewOfCompletedTricksAndFinishedGame(t *testing.T) {
 	}}}
 	want := FinishedView{
 		GameView: GameView{
-			Viewer:    SeatViewer(2),
-			Completed: finished.Completed,
-			Totals:    [Seats]int{12, 12, 3, 0},
+			Viewer: SeatViewer(2),
+			Totals: [Seats]int{12, 12, 3, 0},
 		},
 		Winners: []Seat{0, 1},
 	}
-	if got := ViewFor(finished, SeatViewer(2)); !reflect.DeepEqual(got, want) {
+	got := ViewFor(finished, SeatViewer(2)).(FinishedView)
+	if results := resultsOf(got.Completed); !reflect.DeepEqual(results, finished.Completed) {
+		t.Errorf("finished view's completed rounds = %+v, want %+v", results, finished.Completed)
+	}
+	got.Completed = nil
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("finished view = %+v, want %+v", got, want)
 	}
+}
+
+// resultsOf returns the result each completed round of a view embeds.
+func resultsOf(rounds []CompletedRound) []RoundResult {
+	if rounds == nil {
+		return nil
+	}
+	results := make([]RoundResult, len(rounds))
+	for i, round := range rounds {
+		results[i] = round.RoundResult
+	}
+	return results
 }
 
 func TestViewerSeats(t *testing.T) {
@@ -159,7 +175,7 @@ func TestViewSharesNothingWithTheState(t *testing.T) {
 	v.Playable[0] = Card{}
 	v.Plays[0] = Card{}
 	v.Tricks[0] = Trick{}
-	v.Completed[0] = RoundResult{}
+	v.Completed[0] = CompletedRound{}
 
 	if !reflect.DeepEqual(State(playing), before) {
 		t.Error("changing a view changed the state")

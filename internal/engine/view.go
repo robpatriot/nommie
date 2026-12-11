@@ -75,7 +75,7 @@ type GameView struct {
 	// powers. Both are public.
 	Seats     [Seats]Occupant
 	Host      PlayerID
-	Completed []RoundResult
+	Completed []CompletedRound
 	Totals    [Seats]int
 	// LastTrick is the final trick of the round completed most recently, or
 	// nil if none has been.
@@ -86,6 +86,20 @@ type GameView struct {
 	// LeaveEndsGame is set when the viewer is the last human playing, so
 	// that their leaving would abandon the game.
 	LeaveEndsGame bool
+}
+
+// CompletedRound is a completed round as a view shows it: its result,
+// and the facts about it that follow from the rules.
+type CompletedRound struct {
+	RoundResult
+	// Number is the round's number, from 1.
+	Number int
+	// HandSize is the number of cards each seat was dealt.
+	HandSize int
+	// TrumpChooser is the seat that chose the trump.
+	TrumpChooser Seat
+	// Made says whether each seat won exactly the tricks it bid.
+	Made [Seats]bool
 }
 
 // AbandonedView is a view of a game that ended because its last human left.
@@ -273,7 +287,7 @@ func (g Game) gameView(viewer Viewer, inProgress bool) GameView {
 		Viewer:    viewer,
 		Seats:     g.Seats,
 		Host:      g.Host,
-		Completed: slices.Clone(g.Completed),
+		Completed: completedRounds(g.Completed),
 		Totals:    g.Totals(),
 	}
 	if g.LastTrick != nil {
@@ -293,6 +307,31 @@ func (g Game) gameView(viewer Viewer, inProgress bool) GameView {
 		v.LeaveEndsGame = viewerIsHuman && humansPlaying(g.Seats) == 1
 	}
 	return v
+}
+
+// completedRounds returns results as a view shows them. A round's place in
+// the list gives its number.
+func completedRounds(results []RoundResult) []CompletedRound {
+	if results == nil {
+		return nil
+	}
+	rounds := make([]CompletedRound, len(results))
+	for i, result := range results {
+		number := i + 1
+		// The number of a completed round is always in range.
+		handSize, _ := HandSize(number)
+		round := CompletedRound{
+			RoundResult:  result,
+			Number:       number,
+			HandSize:     handSize,
+			TrumpChooser: winningBidder(result.Dealer, result.Bids),
+		}
+		for seat := range Seats {
+			round.Made[seat] = madeBid(result.Bids[seat], result.Tricks[seat])
+		}
+		rounds[i] = round
+	}
+	return rounds
 }
 
 func (r Round) roundView(viewer Viewer, toAct Seat) RoundView {

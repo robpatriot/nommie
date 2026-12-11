@@ -5,11 +5,13 @@ import {
   BiddingStateSchema,
   BidReason,
   CardSchema,
+  FinishedStateSchema,
   GameProgressSchema,
   GameSnapshotSchema,
   OccupantSchema,
   PlayingStateSchema,
   Rank,
+  RoundResultSchema,
   RoundStateSchema,
   Seat,
   Suit,
@@ -19,6 +21,8 @@ import {
   type Card,
   type GameSnapshot,
   type Occupant,
+  type RoundResult,
+  type Trick,
 } from "../gen/nommie/v1/game_pb";
 
 const RANKS: Readonly<Record<string, Rank>> = {
@@ -87,6 +91,29 @@ export const DEFAULT_SEATS: readonly Occupant[] = [
   ai(),
 ];
 
+/** A completed trick: who led it, the card each seat played and who won. */
+export interface TrickSpec {
+  readonly leader: Seat;
+  /** The card each seat played, the first being seat 1's. */
+  readonly cards: readonly Card[];
+  readonly winner: Seat;
+}
+
+export function trick(spec: TrickSpec): Trick {
+  return create(TrickSchema, {
+    leader: spec.leader,
+    cards: [...spec.cards],
+    winner: spec.winner,
+  });
+}
+
+/** A completed round, as the server states it. */
+export function roundResult(
+  init: MessageInitShape<typeof RoundResultSchema>,
+): RoundResult {
+  return create(RoundResultSchema, init);
+}
+
 export interface TableOptions {
   readonly seats?: readonly Occupant[];
   /** The seat the viewer plays; omitted, a spectator. */
@@ -101,12 +128,18 @@ export interface TableOptions {
   readonly handSize?: number;
   readonly totals?: readonly number[];
   readonly version?: bigint;
+  /** The completed rounds, oldest first. */
+  readonly completed?: readonly RoundResult[];
+  /** The last trick of the round completed most recently. */
+  readonly lastTrick?: TrickSpec;
 }
 
 function progress(options: TableOptions) {
   return create(GameProgressSchema, {
     seats: [...(options.seats ?? DEFAULT_SEATS)],
     totals: [...(options.totals ?? [0, 0, 0, 0])],
+    completed: [...(options.completed ?? [])],
+    lastTrick: options.lastTrick ? trick(options.lastTrick) : undefined,
   });
 }
 
@@ -202,14 +235,20 @@ export function trumpGame(
   });
 }
 
-/** A round being played. `plays` is the current trick, from its leader. */
+/**
+ * A round being played. `plays` is the current trick, from its leader. The
+ * completed tricks are given in full by `tricks`, or as a count of empty
+ * ones by `tricksDone`.
+ */
 export function playingGame(
   options: TableOptions & {
     readonly bids?: readonly number[];
     readonly trump?: Trump;
     readonly tricksWon?: readonly number[];
-    /** How many tricks of the round are complete. */
+    /** How many tricks of the round are complete, when `tricks` is not given. */
     readonly tricksDone?: number;
+    /** The round's completed tricks, in order. */
+    readonly tricks?: readonly TrickSpec[];
     readonly leader?: Seat;
     readonly plays?: readonly Card[];
     readonly playable?: readonly Card[];
@@ -222,13 +261,28 @@ export function playingGame(
       round: roundState(options),
       bids: [...(options.bids ?? [1, 2, 3, 2])],
       trump: options.trump ?? Trump.HEARTS,
-      tricks: Array.from({ length: options.tricksDone ?? 0 }, () =>
-        create(TrickSchema, {}),
-      ),
+      tricks: options.tricks
+        ? options.tricks.map(trick)
+        : Array.from({ length: options.tricksDone ?? 0 }, () =>
+            create(TrickSchema, {}),
+          ),
       tricksWon: [...(options.tricksWon ?? [0, 0, 0, 0])],
       leader: options.leader ?? Seat.SEAT_1,
       plays: [...(options.plays ?? [])],
       playable: [...(options.playable ?? [])],
+    }),
+  });
+}
+
+/** A finished game, with its winners. */
+export function finishedGame(
+  options: TableOptions & { readonly winners?: readonly Seat[] } = {},
+): GameSnapshot {
+  return snapshot(options, {
+    case: "finished",
+    value: create(FinishedStateSchema, {
+      game: progress(options),
+      winners: [...(options.winners ?? [Seat.SEAT_1])],
     }),
   });
 }

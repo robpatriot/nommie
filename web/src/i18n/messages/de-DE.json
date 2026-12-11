@@ -66,9 +66,16 @@
     "dealerShort": "G",
     "bid": "Ansage {n}",
     "won": "Stiche {n}",
+    "wonTrick": "Hat den Stich gewonnen",
+    "madeBid": "Ansage erfüllt",
+    "missedBid": "Ansage verfehlt",
+    "points": "+{n}",
     "status": {
       "waiting": "Warten, bis {name} {action, select, bidding {ansagt} trump {Trumpf wählt} other {spielt}}",
-      "yourTurn": "Du bist dran: {action, select, bidding {ansagen} trump {Trumpf wählen} other {spielen}}"
+      "yourTurn": "Du bist dran: {action, select, bidding {ansagen} trump {Trumpf wählen} other {spielen}}",
+      "wonTrick": "{name} hat den Stich gewonnen",
+      "youWonTrick": "Du hast den Stich gewonnen",
+      "roundOver": "Runde {n} ist vorbei"
     },
     "round": "Runde {n}",
     "trumps": "Trumpf: {suit, select, clubs {Kreuz} diamonds {Karo} hearts {Herz} other {Pik}}",
@@ -81,6 +88,7 @@
     "play": {
       "button": "Karte spielen",
       "playing": "Wird gespielt…",
+      "pausing": "Pause…",
       "waiting": "Warten auf {name}",
       "chosen": "Karte spielen: {card}",
       "anyCard": "Jede Karte",
@@ -117,11 +125,29 @@
         "choosing": "Wird gewählt…",
         "hint": "Wähle eine Trumpffarbe und bestätige, um mit den Stichen zu beginnen."
       }
+    },
+    "lastTrick": {
+      "title": "Letzter Stich",
+      "none": "Noch kein Stich gespielt"
+    },
+    "history": {
+      "button": "Verlauf",
+      "title": "Punkteblatt",
+      "close": "Schließen",
+      "none": "Noch keine Runde beendet",
+      "cards": "{n, plural, one {# Karte} other {# Karten}}",
+      "trump": "{trump, select, clubs {Kreuz} diamonds {Karo} hearts {Herz} spades {Pik} other {Kein Trumpf}} von {name}",
+      "trumpShort": "{trump} von {name}",
+      "dealer": "Geber {name}",
+      "chose": "Hat Trumpf gewählt",
+      "total": "Gesamt {n}",
+      "key": "Ansage / Stiche, Punkte, Gesamt"
     }
   },
   "cards": {
     "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {B} queen {D} king {K} other {A}}",
-    "name": "{suit, select, clubs {Kreuz} diamonds {Karo} hearts {Herz} other {Pik}}-{rank, select, two {Zwei} three {Drei} four {Vier} five {Fünf} six {Sechs} seven {Sieben} eight {Acht} nine {Neun} ten {Zehn} jack {Bube} queen {Dame} king {König} other {Ass}}"
+    "name": "{suit, select, clubs {Kreuz} diamonds {Karo} hearts {Herz} other {Pik}}-{rank, select, two {Zwei} three {Drei} four {Vier} five {Fünf} six {Sechs} seven {Sieben} eight {Acht} nine {Neun} ten {Zehn} jack {Bube} queen {Dame} king {König} other {Ass}}",
+    "winning": "{card}, Gewinnerkarte"
   },
   "errors": {
     "UNAUTHENTICATED": "Du bist abgemeldet. Melde dich an, um weiterzumachen.",

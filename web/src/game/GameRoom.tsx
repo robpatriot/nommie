@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
 import { PlayView } from "../table/PlayView";
-import { useGame, useMoves } from "./useGame";
+import { useDisplayed, useMoves } from "./useGame";
 import pageStyles from "../app/page.module.css";
 import styles from "./GameRoom.module.css";
 
@@ -18,7 +18,8 @@ function parseGameId(text: string): bigint | null {
 /**
  * The game room, at one address for the game's whole life. It shows the one
  * view the game's phase calls for, so the screen never disagrees with the
- * server about where the game is.
+ * server about where the game is, except while a completed trick is held on
+ * the table: the table is shown then, whatever the phase.
  */
 export function GameRoom({ gameId }: { gameId: string }) {
   const id = parseGameId(gameId);
@@ -31,8 +32,9 @@ export function GameRoom({ gameId }: { gameId: string }) {
 
 function OpenGame({ gameId }: { gameId: bigint }) {
   const t = useTranslations();
-  const state = useGame(gameId);
+  const { displayed, endHold } = useDisplayed(gameId);
   const moves = useMoves(gameId);
+  const state = displayed.state;
 
   switch (state.status) {
     case "loading":
@@ -42,6 +44,19 @@ function OpenGame({ gameId }: { gameId: bigint }) {
     case "deleted":
       return <Message text="deleted" />;
     case "ready":
+      if (displayed.hold) {
+        return (
+          <main className={styles.room}>
+            <PlayView
+              snapshot={state.game}
+              hold={displayed.hold}
+              onEndHold={endHold}
+              pending={moves.pending}
+              onMove={moves.send}
+            />
+          </main>
+        );
+      }
       switch (state.game.state.case) {
         case "bidding":
         case "trumpSelection":

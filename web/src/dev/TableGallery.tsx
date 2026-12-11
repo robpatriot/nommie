@@ -2,9 +2,16 @@ import { useState } from "react";
 import { IntlProvider } from "use-intl";
 import { LOCALES, pickLocale, type Locale } from "../i18n/locale";
 import { MESSAGES } from "../i18n/messages";
-import { PlayView } from "../table/PlayView";
+import type { GameSnapshot } from "../gen/nommie/v1/game_pb";
+import { PlayView, useNameWords } from "../table/PlayView";
+import { RoundSheet } from "../table/RoundHistory";
+import { seatNames } from "../table/seatNames";
+import { progressOf, tableModel } from "../table/tableModel";
 import { FIXTURES } from "./galleryFixtures";
 import styles from "./TableGallery.module.css";
+
+/** The widths the round history's sheet is shown at. */
+const SHEET_WIDTHS = [320, 480, 900] as const;
 
 /** The space the game room has, below the header, on a range of screens. */
 const FRAMES = [
@@ -60,10 +67,21 @@ function Gallery({
 
   const width = Number(params.get("width"));
   const height = Number(params.get("height"));
+  if (fixture.history && width > 0) {
+    return (
+      <div className={styles.sheet} style={{ width }}>
+        <Sheet game={fixture.game} />
+      </div>
+    );
+  }
   if (width > 0 && height > 0) {
     return (
       <div className={styles.frame} style={{ width, height }}>
-        <PlayView snapshot={fixture.game} pending={pending} />
+        <PlayView
+          snapshot={fixture.game}
+          hold={fixture.hold}
+          pending={pending}
+        />
       </div>
     );
   }
@@ -103,16 +121,43 @@ function Gallery({
           </select>
         </label>
       </div>
-      {FRAMES.map((frame) => (
-        <figure key={`${String(frame.width)}x${String(frame.height)}`}>
-          <figcaption>
-            {frame.width} × {frame.height}
-          </figcaption>
-          <div className={styles.frame} style={frame}>
-            <PlayView snapshot={fixture.game} pending={pending} />
-          </div>
-        </figure>
-      ))}
+      {fixture.history
+        ? SHEET_WIDTHS.map((sheetWidth) => (
+            <figure key={sheetWidth}>
+              <figcaption>{sheetWidth}</figcaption>
+              <div className={styles.sheet} style={{ width: sheetWidth }}>
+                <Sheet game={fixture.game} />
+              </div>
+            </figure>
+          ))
+        : FRAMES.map((frame) => (
+            <figure key={`${String(frame.width)}x${String(frame.height)}`}>
+              <figcaption>
+                {frame.width} × {frame.height}
+              </figcaption>
+              <div className={styles.frame} style={frame}>
+                <PlayView
+                  snapshot={fixture.game}
+                  hold={fixture.hold}
+                  pending={pending}
+                />
+              </div>
+            </figure>
+          ))}
     </main>
   );
+}
+
+/**
+ * The round history's sheet alone, outside its dialog: a modal dialog is
+ * sized to the window, not to a frame.
+ */
+function Sheet({ game }: { game: GameSnapshot }) {
+  const words = useNameWords();
+  const model = tableModel(
+    game,
+    seatNames(progressOf(game)?.seats ?? [], words),
+  );
+  if (!model) return null;
+  return <RoundSheet seats={model.seats} rounds={model.completed} />;
 }

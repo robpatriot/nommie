@@ -175,6 +175,12 @@ message RoundResult {
   repeated int32 tricks = 4;
   // Points earned in this round alone.
   repeated int32 scores = 5;
+  // The number of cards dealt to each seat.
+  int32 hand_size = 6;
+  // The seat that chose the trump.
+  Seat trump_chooser = 7;
+  // Whether each seat won exactly the tricks it bid.
+  repeated bool made = 8;
 }
 
 // GameProgress is the part of a started game that describes the game so

@@ -127,3 +127,14 @@
     transition: none;
   }
 }
+
+/*
+ * The card that won its trick: a gold rim and glow, unlike the ring of a
+ * card being chosen, so the two never read alike.
+ */
+.card[data-winning] .face {
+  border-color: var(--color-winner);
+  box-shadow:
+    0 0 24cqw 8cqw color-mix(in srgb, var(--color-winner) 70%, transparent),
+    0 22cqw 44cqw rgb(0 0 0 / 0.45);
+}

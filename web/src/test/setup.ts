@@ -8,3 +8,17 @@ afterEach(cleanup);
 
 globalThis.ResizeObserver = FakeResizeObserver;
 afterEach(resetObservedSize);
+
+// jsdom draws a dialog but implements none of its methods. This stands in
+// for the two the app calls, with only their effect on `open` and the
+// `close` event; the app handles Escape and the backdrop itself.
+HTMLDialogElement.prototype.showModal = function showModal(
+  this: HTMLDialogElement,
+) {
+  this.setAttribute("open", "");
+};
+HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+  if (!this.hasAttribute("open")) return;
+  this.removeAttribute("open");
+  this.dispatchEvent(new Event("close"));
+};

@@ -12,6 +12,20 @@
   text-align: start;
 }
 
+/* The history's button sits in the caption's line, at its end. */
+.board {
+  position: relative;
+}
+
+.history {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0 var(--space-3);
+  font-size: var(--font-size-tiny);
+  line-height: 1.6;
+}
+
 .scores th,
 .scores td {
   padding: var(--space-1) var(--space-2);

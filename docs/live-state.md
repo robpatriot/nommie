@@ -23,7 +23,7 @@ API's streams, and what it shows when it cannot. The code is in
   it: `take` opens it if need be, and `release` closes it once nothing
   uses it, after the work in hand. React's development double mount
   releases and takes a game again within one task, so it keeps the stream
-  rather than opening a second. Components use `useGame(gameId)`
+  rather than opening a second. Components use `useDisplayed(gameId)`
   (`web/src/game/useGame.ts`), which takes the game while it is mounted.
 - Only the server writes this state. A snapshot replaces the game only if
   its version is higher than the one held; a list replaces the one held
@@ -58,6 +58,31 @@ together, and the table draws the game with the move laid on top
   marked `sending` until it answers. A card or a bid marked so is drawn
   faint (`docs/game-room.md`).
 - Components reach it with `useMoves(gameId)` (`web/src/game/useGame.ts`).
+
+## The displayed moment
+
+What the page shows of a game is not always its latest state: a trick
+that has just completed is held on the table for a pause first
+(`docs/game-room.md` says when and what it shows). `createDisplay`
+(`display.ts`) works this out from snapshots alone, since the stream may
+skip versions. The registry makes one with each game and closes it with
+the game.
+
+- It subscribes to the game and holds the latest state and the hold in
+  progress, if any. `Hold` keeps the snapshot that started it (`from`,
+  holding the trick shown) and the one the page was up to date on
+  (`before`).
+- On a new state with no hold running, `holdFor(before, next, pauses)`, a
+  pure function, says whether one starts; if so a timer of the pause's
+  length starts on the clock of `LiveDeps`, so tests drive it with the
+  fake clock. A state that arrives during a hold changes only the latest.
+  A state that is not `ready` ends any hold.
+- `endHold` ends it at once. The registry's `send` calls it before a move
+  is sent, so the move is drawn on the latest state.
+- `get` returns the same object until something changes, as
+  `useSyncExternalStore` requires.
+- `createApp` takes the pause settings as an option, `DEFAULT_PAUSES`
+  unless given.
 
 ## Keeping a stream open
 

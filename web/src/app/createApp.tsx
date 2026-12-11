@@ -7,6 +7,7 @@ import { pickLocale, type Locale } from "../i18n/locale";
 import { MESSAGES } from "../i18n/messages";
 import { browserClock, type Clock } from "../live/clock";
 import { createConnectivity } from "../live/connectivity";
+import { DEFAULT_PAUSES, type PauseSettings } from "../live/display";
 import { createGames } from "../live/games";
 import type { LiveDeps } from "../live/liveStream";
 import { watchUser, type LiveUser } from "../live/liveUser";
@@ -30,6 +31,8 @@ export interface AppOptions {
   readonly clock?: Clock;
   readonly random?: () => number;
   readonly wake?: Wake;
+  /** When a completed trick is held on the table. The defaults unless given. */
+  readonly pauses?: PauseSettings;
 }
 
 /**
@@ -58,7 +61,7 @@ export function createApp(options: AppOptions): ReactElement {
     session,
     toasts,
     connectivity: live.connectivity,
-    games: createGames(api, toasts, live),
+    games: createGames(api, toasts, live, options.pauses ?? DEFAULT_PAUSES),
     signOut: options.signOut,
   };
 
