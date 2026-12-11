@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/storage/db"
 )
@@ -42,21 +44,31 @@ func LobbyGames(ctx context.Context, conn Conn) ([]ListedGame, error) {
 			})
 		}
 		game := &games[len(games)-1]
-		occupant, err := occupantOf(db.ListSeatsRow{
+		err := seatListed(&game.Seats, game.Names, db.ListSeatsRow{
 			Seat:          row.Seat,
 			Kind:          row.Kind,
 			UserID:        row.UserID,
 			Joined:        row.Joined,
 			AiPersonality: row.AiPersonality,
 			AiDifficulty:  row.AiDifficulty,
-		})
+		}, row.DisplayName)
 		if err != nil {
 			return nil, fmt.Errorf("listing the games for the lobby: game %d: %w", row.ID, err)
 		}
-		game.Seats[row.Seat] = occupant
-		if row.UserID.Valid {
-			game.Names[engine.PlayerID(row.UserID.Int64)] = row.DisplayName.String
-		}
 	}
 	return games, nil
+}
+
+// seatListed puts the occupant a seat's row describes in its seat, and the
+// name of the person it names, if any, in names.
+func seatListed(seats *[engine.Seats]engine.Occupant, names map[engine.PlayerID]string, row db.ListSeatsRow, name pgtype.Text) error {
+	occupant, err := occupantOf(row)
+	if err != nil {
+		return err
+	}
+	seats[row.Seat] = occupant
+	if row.UserID.Valid {
+		names[engine.PlayerID(row.UserID.Int64)] = name.String
+	}
+	return nil
 }

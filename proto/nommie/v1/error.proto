@@ -67,6 +67,9 @@ enum ErrorCode {
   ERROR_CODE_CANNOT_REMOVE_SELF = 23;
   // The game may not start yet: a seat is free or someone is not ready.
   ERROR_CODE_CANNOT_START = 24;
+
+  // The page token is not one the server gave out.
+  ERROR_CODE_INVALID_CURSOR = 25;
 }
 
 // ErrorDetail is carried in the details of every error the server's own code

@@ -25,7 +25,7 @@ background, not instruction: read a file when work reaches its area.
 
 | Track | File | Where it stands |
 |---|---|---|
-| Back end: the API and sign-in (step 6) | `backend-stream.md` | Six pull requests and two parts of the seventh merged. Next: finished games, with four points to settle |
+| Back end: the API and sign-in (step 6) | `backend-stream.md` | Seven pull requests merged, the last being finished games. Next: settings and admin, after the front end's sixth step |
 | Front end (step 7) | `frontend-stream.md` | Four steps of eight merged. Next: moves |
 | AI players (step 8) | `ai-players-stream.md` | Waits for the simulator to compare two configurations |
 | Simulator (step 8) | `simulator-stream.md` | Step 1 of 5 done. Next: the run on every core |
@@ -52,15 +52,14 @@ nothing unexpected, the same without `--dry-run`.
 The order, chosen so that each switch between back end and front end
 comes only where a step needs the other:
 
-1. Step 6, seventh pull request, third part: finished games.
-2. Step 7, fifth step: moves.
-3. Step 7, sixth step: pauses and the displayed moment.
-4. Step 6, eighth pull request: settings and admin.
-5. Step 6, ninth pull request: `just dev`, and the staging stack with
+1. Step 7, fifth step: moves.
+2. Step 7, sixth step: pauses and the displayed moment.
+3. Step 6, eighth pull request: settings and admin.
+4. Step 6, ninth pull request: `just dev`, and the staging stack with
    Caddy.
-6. Step 7, seventh step: setup, Game Over and the complete game in a
+5. Step 7, seventh step: setup, Game Over and the complete game in a
    browser, whose two-instance part runs on the staging stack.
-7. Step 7, eighth step: the lobby lists, the history, settings, admin and
+6. Step 7, eighth step: the lobby lists, the history, settings, admin and
    the guide, which need finished games and the eighth pull request.
 
 ## Standing points

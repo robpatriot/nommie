@@ -315,6 +315,12 @@ func (s *Service) LobbyGames(ctx context.Context) ([]storage.ListedGame, error) 
 	return storage.LobbyGames(ctx, s.pool)
 }
 
+// FinishedGames returns up to limit of the finished games the player holds a
+// seat in, newest first, continuing after the game given or from the newest.
+func (s *Service) FinishedGames(ctx context.Context, player engine.PlayerID, after *storage.FinishedAfter, limit int) ([]storage.FinishedGame, error) {
+	return storage.FinishedGames(ctx, s.pool, player, after, limit)
+}
+
 // Version returns the version the game is at, which is all that someone
 // already holding the game needs to learn that it has not changed.
 func (s *Service) Version(ctx context.Context, id storage.GameID) (int64, error) {

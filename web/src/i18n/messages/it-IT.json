@@ -107,6 +107,7 @@
     "SEAT_NOT_AI": "Quel posto non è occupato da un giocatore IA.",
     "CANNOT_REMOVE_SELF": "Non puoi rimuovere te stesso. Abbandona invece la partita.",
     "CANNOT_START": "La partita può iniziare solo quando tutti i posti sono occupati e tutti sono pronti.",
+    "INVALID_CURSOR": "Questo elenco è cambiato. Ricaricalo per ricominciare dall’inizio.",
     "NETWORK_ERROR": "Impossibile connettersi. Controlla la connessione e riprova.",
     "UNKNOWN": "Qualcosa è andato storto."
   }

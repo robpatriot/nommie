@@ -1,6 +1,6 @@
 # Nommie rewrite — open items
 
-**Status:** the list of everything not yet decided. Seven items remain; each is waiting for a later point in the build. O-30 and O-32 are questions with options to weigh. O-31 is what remains of one now mostly decided. O-33, O-37, O-38 and O-40 are smaller points that a decision left to be settled or confirmed during the build. Last updated 2026-12-10.
+**Status:** the list of everything not yet decided. Six items remain; each is waiting for a later point in the build. O-30 and O-32 are questions with options to weigh. O-31 is what remains of one now mostly decided. O-33, O-37 and O-40 are smaller points that a decision left to be settled or confirmed during the build. Last updated 2026-12-10.
 
 When an item is decided, record the outcome in `decisions.md`, remove the decision's pointer to the item, and delete the item here. A decision that leaves a point unsettled adds an item here and cites it. When the list is empty, delete this file; `decisions.md` is then the complete record.
 
@@ -63,11 +63,6 @@ When an item is decided, record the outcome in `decisions.md`, remove the decisi
 **Question:** Can `sqlc` compile the queries from one commit against the schema from another?
 **Background:** The CI check that a migration removes nothing the deployed version's queries still use is designed on that assumption (D-47). If `sqlc` cannot do it, the check needs another means.
 **When:** at step 11 of the build order (D-51), when the check is built.
-
-### O-38 — How the finished-games list gets its final scores [Storage]
-**Question:** Are a finished game's final scores summed from its round scores when the list is read, or stored when it finishes; and if stored, in two columns on `game_seats` or in a table of their own?
-**Background:** The lobby lists each player's five most recent finished games with their final scores, and a history page lists all of them (D-26). Stored round scores are per round (D-15). Summing 104 rows for each game listed may be fine. D-15 allows storing a finished game's result, written from the engine's result, if it is not. Whatever is chosen, the winner comes from the engine, never from a query (D-12). Columns on `game_seats` were once agreed and then reopened before anything was built; the options and their trade-offs are set out in `docs/setup/backend-stream.md`, under finished games.
-**When:** at step 6 of the build order (D-51), with the query for the list.
 
 ### O-40 — Whether to record when an AI played a seat for a human [Storage]
 **Question:** Should the stored game say which bids and cards of a seat were made by the AI standing in for a human who had left?

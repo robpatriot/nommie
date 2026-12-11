@@ -4,6 +4,8 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { JoinOption, Occupant } from "./game_pb";
 import { file_nommie_v1_game } from "./game_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file nommie/v1/lobby.proto.
  */
 export const file_nommie_v1_lobby: GenFile = /*@__PURE__*/
-  fileDesc("ChVub21taWUvdjEvbG9iYnkucHJvdG8SCW5vbW1pZS52MSInChFXYXRjaExvYmJ5UmVxdWVzdBISCgpsYXN0X3Rva2VuGAEgASgJIncKEldhdGNoTG9iYnlSZXNwb25zZRImCgVsaXN0cxgBIAEoCzIVLm5vbW1pZS52MS5Mb2JieUxpc3RzSAASLgoJaGVhcnRiZWF0GAIgASgLMhkubm9tbWllLnYxLkxvYmJ5SGVhcnRiZWF0SABCCQoHbWVzc2FnZSKeAQoKTG9iYnlMaXN0cxImCghteV9nYW1lcxgBIAMoCzIULm5vbW1pZS52MS5Mb2JieUdhbWUSKwoNZ2FtZXNfdG9fam9pbhgCIAMoCzIULm5vbW1pZS52MS5Mb2JieUdhbWUSLAoOZ2FtZXNfdG9fd2F0Y2gYAyADKAsyFC5ub21taWUudjEuTG9iYnlHYW1lEg0KBXRva2VuGAQgASgJIpoBCglMb2JieUdhbWUSDwoHZ2FtZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJEg8KB3N0YXJ0ZWQYAyABKAgSFAoMaG9zdF91c2VyX2lkGAQgASgDEiIKBXNlYXRzGAUgAygLMhMubm9tbWllLnYxLk9jY3VwYW50EiMKBGpvaW4YBiABKA4yFS5ub21taWUudjEuSm9pbk9wdGlvbiIfCg5Mb2JieUhlYXJ0YmVhdBINCgV0b2tlbhgBIAEoCTJbCgxMb2JieVNlcnZpY2USSwoKV2F0Y2hMb2JieRIcLm5vbW1pZS52MS5XYXRjaExvYmJ5UmVxdWVzdBodLm5vbW1pZS52MS5XYXRjaExvYmJ5UmVzcG9uc2UwAUKeAQoNY29tLm5vbW1pZS52MUIKTG9iYnlQcm90b1ABWjxnaXRodWIuY29tL3JvYnBhdHJpb3Qvbm9tbWllL2ludGVybmFsL2dlbi9ub21taWUvdjE7bm9tbWlldjGiAgNOWFiqAglOb21taWUuVjHKAglOb21taWVcVjHiAhVOb21taWVcVjFcR1BCTWV0YWRhdGHqAgpOb21taWU6OlYxYgZwcm90bzM", [file_nommie_v1_game]);
+  fileDesc("ChVub21taWUvdjEvbG9iYnkucHJvdG8SCW5vbW1pZS52MSInChFXYXRjaExvYmJ5UmVxdWVzdBISCgpsYXN0X3Rva2VuGAEgASgJIncKEldhdGNoTG9iYnlSZXNwb25zZRImCgVsaXN0cxgBIAEoCzIVLm5vbW1pZS52MS5Mb2JieUxpc3RzSAASLgoJaGVhcnRiZWF0GAIgASgLMhkubm9tbWllLnYxLkxvYmJ5SGVhcnRiZWF0SABCCQoHbWVzc2FnZSKeAQoKTG9iYnlMaXN0cxImCghteV9nYW1lcxgBIAMoCzIULm5vbW1pZS52MS5Mb2JieUdhbWUSKwoNZ2FtZXNfdG9fam9pbhgCIAMoCzIULm5vbW1pZS52MS5Mb2JieUdhbWUSLAoOZ2FtZXNfdG9fd2F0Y2gYAyADKAsyFC5ub21taWUudjEuTG9iYnlHYW1lEg0KBXRva2VuGAQgASgJIpoBCglMb2JieUdhbWUSDwoHZ2FtZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJEg8KB3N0YXJ0ZWQYAyABKAgSFAoMaG9zdF91c2VyX2lkGAQgASgDEiIKBXNlYXRzGAUgAygLMhMubm9tbWllLnYxLk9jY3VwYW50EiMKBGpvaW4YBiABKA4yFS5ub21taWUudjEuSm9pbk9wdGlvbiIfCg5Mb2JieUhlYXJ0YmVhdBINCgV0b2tlbhgBIAEoCSJBChhMaXN0RmluaXNoZWRHYW1lc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkiXAoZTGlzdEZpbmlzaGVkR2FtZXNSZXNwb25zZRImCgVnYW1lcxgBIAMoCzIXLm5vbW1pZS52MS5GaW5pc2hlZEdhbWUSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIoMBCgxGaW5pc2hlZEdhbWUSDwoHZ2FtZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJEiwKCGVuZGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBImCgVzZWF0cxgEIAMoCzIXLm5vbW1pZS52MS5GaW5pc2hlZFNlYXQiUQoMRmluaXNoZWRTZWF0EiUKCG9jY3VwYW50GAEgASgLMhMubm9tbWllLnYxLk9jY3VwYW50Eg0KBXNjb3JlGAIgASgFEgsKA3dvbhgDIAEoCDK7AQoMTG9iYnlTZXJ2aWNlEksKCldhdGNoTG9iYnkSHC5ub21taWUudjEuV2F0Y2hMb2JieVJlcXVlc3QaHS5ub21taWUudjEuV2F0Y2hMb2JieVJlc3BvbnNlMAESXgoRTGlzdEZpbmlzaGVkR2FtZXMSIy5ub21taWUudjEuTGlzdEZpbmlzaGVkR2FtZXNSZXF1ZXN0GiQubm9tbWllLnYxLkxpc3RGaW5pc2hlZEdhbWVzUmVzcG9uc2VCngEKDWNvbS5ub21taWUudjFCCkxvYmJ5UHJvdG9QAVo8Z2l0aHViLmNvbS9yb2JwYXRyaW90L25vbW1pZS9pbnRlcm5hbC9nZW4vbm9tbWllL3YxO25vbW1pZXYxogIDTlhYqgIJTm9tbWllLlYxygIJTm9tbWllXFYx4gIVTm9tbWllXFYxXEdQQk1ldGFkYXRh6gIKTm9tbWllOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_nommie_v1_game]);
 
 /**
  * @generated from message nommie.v1.WatchLobbyRequest
@@ -184,6 +186,130 @@ export const LobbyHeartbeatSchema: GenMessage<LobbyHeartbeat> = /*@__PURE__*/
   messageDesc(file_nommie_v1_lobby, 4);
 
 /**
+ * @generated from message nommie.v1.ListFinishedGamesRequest
+ */
+export type ListFinishedGamesRequest = Message<"nommie.v1.ListFinishedGamesRequest"> & {
+  /**
+   * How many games to return: 1 to 50.
+   *
+   * @generated from field: int32 page_size = 1;
+   */
+  pageSize: number;
+
+  /**
+   * Where to continue: the next_page_token of the page before. Empty for
+   * the first page. The caller sends back what it received and never makes
+   * one.
+   *
+   * @generated from field: string page_token = 2;
+   */
+  pageToken: string;
+};
+
+/**
+ * Describes the message nommie.v1.ListFinishedGamesRequest.
+ * Use `create(ListFinishedGamesRequestSchema)` to create a new message.
+ */
+export const ListFinishedGamesRequestSchema: GenMessage<ListFinishedGamesRequest> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_lobby, 5);
+
+/**
+ * @generated from message nommie.v1.ListFinishedGamesResponse
+ */
+export type ListFinishedGamesResponse = Message<"nommie.v1.ListFinishedGamesResponse"> & {
+  /**
+   * Newest first: by the time each game ended, then by id.
+   *
+   * @generated from field: repeated nommie.v1.FinishedGame games = 1;
+   */
+  games: FinishedGame[];
+
+  /**
+   * Asks for the page after this one. Empty when there is none.
+   *
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
+
+/**
+ * Describes the message nommie.v1.ListFinishedGamesResponse.
+ * Use `create(ListFinishedGamesResponseSchema)` to create a new message.
+ */
+export const ListFinishedGamesResponseSchema: GenMessage<ListFinishedGamesResponse> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_lobby, 6);
+
+/**
+ * FinishedGame is a finished game as the lists of finished games show it.
+ *
+ * @generated from message nommie.v1.FinishedGame
+ */
+export type FinishedGame = Message<"nommie.v1.FinishedGame"> & {
+  /**
+   * @generated from field: int64 game_id = 1;
+   */
+  gameId: bigint;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * When the game ended.
+   *
+   * @generated from field: google.protobuf.Timestamp ended_at = 3;
+   */
+  endedAt?: Timestamp | undefined;
+
+  /**
+   * The four seats as they were at the end, the first being seat 1. A
+   * person who left part-way is named on the AI player that took the seat.
+   *
+   * @generated from field: repeated nommie.v1.FinishedSeat seats = 4;
+   */
+  seats: FinishedSeat[];
+};
+
+/**
+ * Describes the message nommie.v1.FinishedGame.
+ * Use `create(FinishedGameSchema)` to create a new message.
+ */
+export const FinishedGameSchema: GenMessage<FinishedGame> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_lobby, 7);
+
+/**
+ * @generated from message nommie.v1.FinishedSeat
+ */
+export type FinishedSeat = Message<"nommie.v1.FinishedSeat"> & {
+  /**
+   * @generated from field: nommie.v1.Occupant occupant = 1;
+   */
+  occupant?: Occupant | undefined;
+
+  /**
+   * The seat's total over the whole game.
+   *
+   * @generated from field: int32 score = 2;
+   */
+  score: number;
+
+  /**
+   * Whether the seat won. Seats tied on the highest score all won.
+   *
+   * @generated from field: bool won = 3;
+   */
+  won: boolean;
+};
+
+/**
+ * Describes the message nommie.v1.FinishedSeat.
+ * Use `create(FinishedSeatSchema)` to create a new message.
+ */
+export const FinishedSeatSchema: GenMessage<FinishedSeat> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_lobby, 8);
+
+/**
  * LobbyService answers what the lobby page shows.
  *
  * @generated from service nommie.v1.LobbyService
@@ -200,6 +326,18 @@ export const LobbyService: GenService<{
     methodKind: "server_streaming";
     input: typeof WatchLobbyRequestSchema;
     output: typeof WatchLobbyResponseSchema;
+  },
+  /**
+   * ListFinishedGames returns a page of the finished games the caller holds
+   * a seat in, those they left part-way included, newest first. Abandoned
+   * games and games the caller only watched are not listed.
+   *
+   * @generated from rpc nommie.v1.LobbyService.ListFinishedGames
+   */
+  listFinishedGames: {
+    methodKind: "unary";
+    input: typeof ListFinishedGamesRequestSchema;
+    output: typeof ListFinishedGamesResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_nommie_v1_lobby, 0);

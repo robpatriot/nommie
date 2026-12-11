@@ -14,6 +14,7 @@ import (
 func TestCategoryOfEachCodeOfTheGameService(t *testing.T) {
 	cases := map[nommiev1.ErrorCode]apierror.Category{
 		nommiev1.ErrorCode_ERROR_CODE_VALIDATION_ERROR: apierror.InvalidArgument,
+		nommiev1.ErrorCode_ERROR_CODE_INVALID_CURSOR:   apierror.InvalidArgument,
 		nommiev1.ErrorCode_ERROR_CODE_GAME_NOT_FOUND:   apierror.NotFound,
 		nommiev1.ErrorCode_ERROR_CODE_VERSION_CONFLICT: apierror.Conflict,
 		nommiev1.ErrorCode_ERROR_CODE_NOT_HOST:         apierror.PermissionDenied,

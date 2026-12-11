@@ -35,6 +35,9 @@ const (
 const (
 	// LobbyServiceWatchLobbyProcedure is the fully-qualified name of the LobbyService's WatchLobby RPC.
 	LobbyServiceWatchLobbyProcedure = "/nommie.v1.LobbyService/WatchLobby"
+	// LobbyServiceListFinishedGamesProcedure is the fully-qualified name of the LobbyService's
+	// ListFinishedGames RPC.
+	LobbyServiceListFinishedGamesProcedure = "/nommie.v1.LobbyService/ListFinishedGames"
 )
 
 // LobbyServiceClient is a client for the nommie.v1.LobbyService service.
@@ -43,6 +46,10 @@ type LobbyServiceClient interface {
 	// whenever they change, with a heartbeat while they do not. A page keeps
 	// it open only while it shows the lobby.
 	WatchLobby(context.Context, *connect.Request[v1.WatchLobbyRequest]) (*connect.ServerStreamForClient[v1.WatchLobbyResponse], error)
+	// ListFinishedGames returns a page of the finished games the caller holds
+	// a seat in, those they left part-way included, newest first. Abandoned
+	// games and games the caller only watched are not listed.
+	ListFinishedGames(context.Context, *connect.Request[v1.ListFinishedGamesRequest]) (*connect.Response[v1.ListFinishedGamesResponse], error)
 }
 
 // NewLobbyServiceClient constructs a client for the nommie.v1.LobbyService service. By default, it
@@ -62,17 +69,29 @@ func NewLobbyServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(lobbyServiceMethods.ByName("WatchLobby")),
 			connect.WithClientOptions(opts...),
 		),
+		listFinishedGames: connect.NewClient[v1.ListFinishedGamesRequest, v1.ListFinishedGamesResponse](
+			httpClient,
+			baseURL+LobbyServiceListFinishedGamesProcedure,
+			connect.WithSchema(lobbyServiceMethods.ByName("ListFinishedGames")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // lobbyServiceClient implements LobbyServiceClient.
 type lobbyServiceClient struct {
-	watchLobby *connect.Client[v1.WatchLobbyRequest, v1.WatchLobbyResponse]
+	watchLobby        *connect.Client[v1.WatchLobbyRequest, v1.WatchLobbyResponse]
+	listFinishedGames *connect.Client[v1.ListFinishedGamesRequest, v1.ListFinishedGamesResponse]
 }
 
 // WatchLobby calls nommie.v1.LobbyService.WatchLobby.
 func (c *lobbyServiceClient) WatchLobby(ctx context.Context, req *connect.Request[v1.WatchLobbyRequest]) (*connect.ServerStreamForClient[v1.WatchLobbyResponse], error) {
 	return c.watchLobby.CallServerStream(ctx, req)
+}
+
+// ListFinishedGames calls nommie.v1.LobbyService.ListFinishedGames.
+func (c *lobbyServiceClient) ListFinishedGames(ctx context.Context, req *connect.Request[v1.ListFinishedGamesRequest]) (*connect.Response[v1.ListFinishedGamesResponse], error) {
+	return c.listFinishedGames.CallUnary(ctx, req)
 }
 
 // LobbyServiceHandler is an implementation of the nommie.v1.LobbyService service.
@@ -81,6 +100,10 @@ type LobbyServiceHandler interface {
 	// whenever they change, with a heartbeat while they do not. A page keeps
 	// it open only while it shows the lobby.
 	WatchLobby(context.Context, *connect.Request[v1.WatchLobbyRequest], *connect.ServerStream[v1.WatchLobbyResponse]) error
+	// ListFinishedGames returns a page of the finished games the caller holds
+	// a seat in, those they left part-way included, newest first. Abandoned
+	// games and games the caller only watched are not listed.
+	ListFinishedGames(context.Context, *connect.Request[v1.ListFinishedGamesRequest]) (*connect.Response[v1.ListFinishedGamesResponse], error)
 }
 
 // NewLobbyServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -96,10 +119,18 @@ func NewLobbyServiceHandler(svc LobbyServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(lobbyServiceMethods.ByName("WatchLobby")),
 		connect.WithHandlerOptions(opts...),
 	)
+	lobbyServiceListFinishedGamesHandler := connect.NewUnaryHandler(
+		LobbyServiceListFinishedGamesProcedure,
+		svc.ListFinishedGames,
+		connect.WithSchema(lobbyServiceMethods.ByName("ListFinishedGames")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/nommie.v1.LobbyService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case LobbyServiceWatchLobbyProcedure:
 			lobbyServiceWatchLobbyHandler.ServeHTTP(w, r)
+		case LobbyServiceListFinishedGamesProcedure:
+			lobbyServiceListFinishedGamesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -111,4 +142,8 @@ type UnimplementedLobbyServiceHandler struct{}
 
 func (UnimplementedLobbyServiceHandler) WatchLobby(context.Context, *connect.Request[v1.WatchLobbyRequest], *connect.ServerStream[v1.WatchLobbyResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("nommie.v1.LobbyService.WatchLobby is not implemented"))
+}
+
+func (UnimplementedLobbyServiceHandler) ListFinishedGames(context.Context, *connect.Request[v1.ListFinishedGamesRequest]) (*connect.Response[v1.ListFinishedGamesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nommie.v1.LobbyService.ListFinishedGames is not implemented"))
 }

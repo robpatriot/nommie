@@ -57,6 +57,7 @@ type Games interface {
 	View(ctx context.Context, id storage.GameID, player engine.PlayerID) (gameservice.Viewed, error)
 	Version(ctx context.Context, id storage.GameID) (int64, error)
 	WaitingGames(ctx context.Context, player engine.PlayerID) ([]storage.GameID, error)
+	FinishedGames(ctx context.Context, player engine.PlayerID, after *storage.FinishedAfter, limit int) ([]storage.FinishedGame, error)
 }
 
 // A Notifier carries the news that a game changed to every server process.
@@ -124,7 +125,7 @@ func NewHandler(cfg Config) http.Handler {
 		log:      cfg.Log,
 	}
 	calls.Handle(nommiev1connect.NewGameServiceHandler(games, options))
-	calls.Handle(nommiev1connect.NewLobbyServiceHandler(lobbyService{hub: cfg.Lobby}, options))
+	calls.Handle(nommiev1connect.NewLobbyServiceHandler(lobbyService{hub: cfg.Lobby, games: cfg.Games}, options))
 	callLimit := ratelimit.NewByAddress(cfg.Log, cfg.Limits.Calls, cfg.Proxies)
 	mux.Handle(Prefix+"/", http.StripPrefix(Prefix, LimitCalls(callLimit, cfg.Auth.Middleware, calls)))
 
