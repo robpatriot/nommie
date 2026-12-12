@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -65,7 +66,7 @@ func TestBadHeadersAreRefused(t *testing.T) {
 			t.Parallel()
 			h := valid(t)
 			tt.change(&h)
-			if _, err := simulator.Run(context.Background(), h, &bytes.Buffer{}); err == nil {
+			if _, err := simulator.Run(context.Background(), h, &bytes.Buffer{}, 1); err == nil {
 				t.Error("Run accepted the header")
 			}
 			if g, err := simulator.Play(h, 0); err == nil {
@@ -87,23 +88,32 @@ func TestPlayRefusesAGameOutsideTheRun(t *testing.T) {
 
 func TestRunWithACancelledContext(t *testing.T) {
 	t.Parallel()
-	h := cheap(t, 3, 2)
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	var buf bytes.Buffer
-	_, err := simulator.Run(ctx, h, &buf)
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("Run returned %v, want an error wrapping context.Canceled", err)
-	}
-	lines := strings.Split(strings.TrimSuffix(buf.String(), "\n"), "\n")
-	if len(lines) != 1 || buf.Len() == 0 {
-		t.Fatalf("record has %d lines, want the header line only:\n%s", len(lines), buf.Bytes())
-	}
-	var header simulator.Header
-	if err := json.Unmarshal([]byte(lines[0]), &header); err != nil {
-		t.Fatalf("decoding header: %v", err)
-	}
-	if header != h {
-		t.Errorf("first line is %+v, want %+v", header, h)
+	h := cheap(t, 3, 40)
+	for _, workers := range []int{1, 8} {
+		t.Run(fmt.Sprintf("%d workers", workers), func(t *testing.T) {
+			t.Parallel()
+			// A fault in the order of checks would show on some runs only,
+			// so the run is repeated.
+			for range 200 {
+				ctx, cancel := context.WithCancel(context.Background())
+				cancel()
+				var buf bytes.Buffer
+				_, err := simulator.Run(ctx, h, &buf, workers)
+				if !errors.Is(err, context.Canceled) {
+					t.Fatalf("Run returned %v, want an error wrapping context.Canceled", err)
+				}
+				lines := strings.Split(strings.TrimSuffix(buf.String(), "\n"), "\n")
+				if len(lines) != 1 || buf.Len() == 0 {
+					t.Fatalf("record has %d lines, want the header line only:\n%s", len(lines), buf.Bytes())
+				}
+				var header simulator.Header
+				if err := json.Unmarshal([]byte(lines[0]), &header); err != nil {
+					t.Fatalf("decoding header: %v", err)
+				}
+				if header != h {
+					t.Fatalf("first line is %+v, want %+v", header, h)
+				}
+			}
+		})
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"sync"
 
 	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
@@ -95,10 +96,40 @@ func (h Header) Cycle() int {
 	return len(arrangements(which))
 }
 
-// Run plays every game of the run in order and writes the record to w: the
-// header on the first line, then a line for each game. It stops between
-// games when ctx is done, leaving a record that is cut short.
-func Run(ctx context.Context, h Header, w io.Writer) (Summary, error) {
+// window bounds how far ahead of the next game to be written a game may be
+// handed out. Games that finish early are held until those before them are
+// written, so without a bound a slow writer or one slow game would let the
+// games held grow without limit. A held Game is about 100 bytes.
+const window = 1024
+
+// Run plays every game of the run on the given number of workers and writes
+// the record to w: the header on the first line, then a line for each game,
+// in the order of their numbers. The number of workers changes no byte of the
+// record and nothing in the summary.
+//
+// When ctx is done no further game is begun; the games already begun are
+// played to their end and written, so the record is cut short with no gap.
+// When a game fails, the record holds the games before the lowest-numbered
+// failed game and that game's error is returned. When a write fails, nothing
+// more is written. In every case Run returns only once every worker has
+// finished.
+func Run(ctx context.Context, h Header, w io.Writer, workers int) (Summary, error) {
+	if workers < 1 {
+		return Summary{}, fmt.Errorf("a run needs at least one worker, not %d", workers)
+	}
+	return run(ctx, h, w, workers, Play)
+}
+
+// played is one game as a worker hands it back.
+type played struct {
+	number int
+	game   Game
+	err    error
+}
+
+// run is Run with the function that plays a game given, so that tests can
+// make a game block, fail or stop the run on demand.
+func run(ctx context.Context, h Header, w io.Writer, workers int, play func(Header, int) (Game, error)) (Summary, error) {
 	if err := h.check(); err != nil {
 		return Summary{}, err
 	}
@@ -106,19 +137,106 @@ func Run(ctx context.Context, h Header, w io.Writer) (Summary, error) {
 	if err := encoder.Encode(h); err != nil {
 		return Summary{}, fmt.Errorf("writing header: %w", err)
 	}
+
+	// A token is taken for each game handed out and returned for each game
+	// written, so no game is handed out at or beyond the next game due plus
+	// window. The next game due is always handed out before any later one,
+	// so it finishes and frees a token: the bound cannot deadlock.
+	tokens := make(chan struct{}, window)
+	for range window {
+		tokens <- struct{}{}
+	}
+	// stop is closed when the run ends early for a failed game or write,
+	// so that the dispatcher hands out nothing more.
+	stop := make(chan struct{})
+	numbers := make(chan int)
+	// The dispatcher and the workers are waited for together; results is
+	// closed only once all of them have returned.
+	var running sync.WaitGroup
+	running.Go(func() {
+		defer close(numbers)
+		for number := range h.Games {
+			// A test of its own, before each game: as one case of a select
+			// beside a ready send it could lose, and a run whose context was
+			// done from the start could play a game.
+			if ctx.Err() != nil {
+				return
+			}
+			select {
+			case <-tokens:
+			case <-stop:
+				return
+			case <-ctx.Done():
+				return
+			}
+			select {
+			case numbers <- number:
+			case <-stop:
+				return
+			case <-ctx.Done():
+				return
+			}
+		}
+	})
+
+	// Workers share nothing: Play builds each game's players afresh from the
+	// header. Only this goroutine writes and adds to the summary, in the
+	// order of the numbers, so the sum of fractions in the share of wins is
+	// added in the same order as on one worker.
+	results := make(chan played)
+	for range min(workers, h.Games) {
+		running.Go(func() {
+			for number := range numbers {
+				game, err := play(h, number)
+				results <- played{number: number, game: game, err: err}
+			}
+		})
+	}
+	var closer sync.WaitGroup
+	defer closer.Wait()
+	closer.Go(func() {
+		running.Wait()
+		close(results)
+	})
+
 	summary := newSummary(h)
-	for number := range h.Games {
-		if err := ctx.Err(); err != nil {
-			return Summary{}, fmt.Errorf("stopped before game %d of %d: %w", number, h.Games, err)
+	held := make(map[int]played)
+	next := 0
+	var failure error
+	// Every result is received, after a failure too, so that every worker
+	// finishes before Run returns.
+	for result := range results {
+		if failure != nil {
+			continue
 		}
-		game, err := Play(h, number)
-		if err != nil {
-			return Summary{}, err
+		held[result.number] = result
+		for failure == nil {
+			due, ok := held[next]
+			if !ok {
+				break
+			}
+			delete(held, next)
+			if due.err != nil {
+				failure = due.err
+			} else if err := encoder.Encode(due.game); err != nil {
+				failure = fmt.Errorf("writing game %d: %w", next, err)
+			} else {
+				summary.add(h.seating(next), due.game)
+				next++
+				tokens <- struct{}{}
+			}
 		}
-		if err := encoder.Encode(game); err != nil {
-			return Summary{}, fmt.Errorf("writing game %d: %w", number, err)
+		if failure != nil {
+			close(stop)
 		}
-		summary.add(h.seating(number), game)
+	}
+	if failure != nil {
+		return Summary{}, failure
+	}
+	// The dispatcher stops early only when stop is closed or ctx is done,
+	// and stop is closed only on a failure.
+	if next < h.Games {
+		return Summary{}, fmt.Errorf("stopped before game %d of %d: %w", next, h.Games, ctx.Err())
 	}
 	return summary, nil
 }

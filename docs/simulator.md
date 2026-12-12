@@ -25,6 +25,10 @@ the code differs from its commit.
   name, a value of the wrong type, a name given twice and `rule:` with
   nothing after it are errors.
 - `-games` is rounded up to a whole number of seating cycles.
+- `-workers` is the number of games played at once. It defaults to
+  `runtime.GOMAXPROCS(0)`, the cores the process may use, which inside a
+  container with a processor limit is fewer than the machine has. It never
+  changes the record or the summary.
 - `-seed` is the run's seed. The same seed, players and games give the same
   run. Without it a seed is drawn at random; the header records it and the
   summary shows it, so the run can still be repeated. A drawn seed is below
@@ -51,6 +55,14 @@ A game is a pure function of the run's header and the game's number.
 - Over a whole number of cycles every player holds each seat equally often
   and has each other player to its left, to its right and opposite equally
   often.
+
+**The number of workers reaches no result.** Workers share nothing: a game
+builds its players afresh from the header. One goroutine writes every game
+and adds it to the summary, in the order of the numbers, holding back games
+that finish early. The share of wins is a sum of fractions, whose last digit
+depends on the order of adding, so adding in order keeps it the same as on
+one worker. At most 1024 games are handed out ahead of the next one due, so
+a slow game or a slow reader cannot make the games held grow without limit.
 
 Nothing else may reach a result: no clock, no unseeded randomness, nothing
 that depends on timing. A lint rule limits what `internal/ai` may import.
@@ -88,9 +100,16 @@ header and the number, and playing the game again recovers them. The scores
 are kept to find games worth examining and to check that a game replays
 identically.
 
-A record with fewer game lines than its header says was cut short. An
-interrupt stops a run between games, and the games already played are
-written.
+A record with fewer game lines than its header says was cut short. It never
+has a gap: its games are 0 to some number, in order.
+
+- **An interrupt** stops games being begun. The games in play are finished
+  and every game begun is written. With the sampling player that wait may
+  last as long as one game.
+- **A failed game** ends the run. The games before the lowest-numbered failed
+  game are written and its error is returned; later games already played are
+  dropped.
+- **A failed write** ends the run, and nothing more is written.
 
 A header is checked before it is played: its format, its players and that
 its games are a whole number of seating cycles. Asking for a game whose
@@ -110,4 +129,7 @@ share of wins and its faults.
 - A run built from code that matches no commit, or from a program that does
   not know its commit, says so first.
 - The last line gives the run's seed, the number of seatings taken in turn,
-  and the time taken. The time is not in the record.
+  the workers used (fewer than asked for when the run has fewer games) and
+  the time on the clock, with that time divided by the games:
+  `seed 1; 4 seatings in turn; 8 workers; 1.9s, 0.8 ms a game`. Neither the
+  workers nor the time is in the record.

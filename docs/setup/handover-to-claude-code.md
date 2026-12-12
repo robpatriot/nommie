@@ -1,6 +1,6 @@
 # Handover: where the work stands
 
-Last updated 2026-12-11. This folder is temporary: delete it once the setup
+Last updated 2026-12-12. This folder is temporary: delete it once the setup
 stages below are finished.
 
 ## Read first
@@ -28,7 +28,7 @@ background, not instruction: read a file when work reaches its area.
 | Back end: the API and sign-in (step 6) | `backend-stream.md` | Eight pull requests merged, the eighth in two units: settings and the display name, then admin. Next: the ninth, `just dev` and the staging stack |
 | Front end (step 7) | `frontend-stream.md` | Six steps of eight done, the last being pauses and the displayed moment. Next: setup and Game Over, after the back end's eighth and ninth pull requests |
 | AI players (step 8) | `ai-players-stream.md` | Waits for the simulator to compare two configurations |
-| Simulator (step 8) | `simulator-stream.md` | Step 1 of 5 done. Next: the run on every core |
+| Simulator (step 8) | `simulator-stream.md` | Steps 1 and 2 of 5 done. Next: the report with margins of error |
 | Deployment (steps 9 to 11) | `deployment-stream.md` | Not started |
 | Test speed | `test-speed.md` | Batches run at once; fewer whole games; storage tests trimmed; no compressed answers in the game tests; a game loaded in one round trip; the tests of the API parallel, but one. Next: a test AI player for one game service test, for determinism. The run is paced by the API's whole-game test; other levers open, each a decision to raise first |
 
@@ -36,14 +36,14 @@ Steps 1 to 5 of the build order (the skeleton, the streaming spike, the
 engine, the AI player interface, storage) are finished.
 
 Also in this folder: `environment.md` (the development machine, cloud
-sessions and CI) and `parallel-streams.md` (what to settle before streams
-resume).
+sessions and CI) and `parallel-streams.md` (what is open and not yet
+proven about parallel streams).
 
 ## The order of work from here
 
-Agreed on 2026-12-09. Parallel streams are paused: work is done in the
-main checkout, one task at a time, on a branch from `origin/main`
-(`CLAUDE.md`, "How we work").
+Agreed on 2026-12-09 as a recommended order, not a required one. A task
+may be taken out of turn unless it depends on one not yet done; the list
+names those dependencies.
 
 The order, chosen so that each switch between back end and front end
 comes only where a step needs the other:

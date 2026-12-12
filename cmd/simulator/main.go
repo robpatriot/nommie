@@ -28,8 +28,9 @@ import (
 )
 
 func main() {
-	// An interrupt stops the run between games, so that the games already
-	// played are written before the program exits.
+	// An interrupt stops the run from beginning more games. The games in
+	// play are finished and every game begun is written before the program
+	// exits.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	if err := run(ctx, os.Args[1:], os.Stdout, os.Stderr, build()); err != nil {
@@ -49,14 +50,20 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, build sim
 	flags := flag.NewFlagSet("simulator", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	flags.Usage = func() {
-		_, _ = fmt.Fprintln(stderr, "usage: simulator [-games N] [-seed S] PLAYER PLAYER PLAYER PLAYER")
+		_, _ = fmt.Fprintln(stderr, "usage: simulator [-games N] [-seed S] [-workers W] PLAYER PLAYER PLAYER PLAYER")
 		_, _ = fmt.Fprintln(stderr, "A player is random, rule, or rule with settings: rule:ReadBids=false,RuffVoid=0.5")
 		flags.PrintDefaults()
 	}
 	games := flags.Int("games", 240, "games to play, rounded up to a whole number of seating cycles")
 	seed := flags.Uint64("seed", 0, "the run's seed: the same seed and players give the same games (default: drawn at random)")
+	// GOMAXPROCS is the number of cores the process may use, which inside a
+	// container with a processor limit is lower than the machine's count.
+	workers := flags.Int("workers", runtime.GOMAXPROCS(0), "games played at once; the record is the same for any number")
 	if err := flags.Parse(args); err != nil {
 		return err
+	}
+	if *workers < 1 {
+		return fmt.Errorf("-workers %d: a run needs at least one worker", *workers)
 	}
 
 	// A seed that was not given is drawn here, once, outside the run. The
@@ -90,7 +97,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, build sim
 
 	out := bufio.NewWriter(stdout)
 	started := time.Now()
-	summary, runErr := simulator.Run(ctx, header, out)
+	summary, runErr := simulator.Run(ctx, header, out, *workers)
 	// The games played before a failure are still written: a record cut
 	// short says how far the run got.
 	if err := out.Flush(); err != nil {
@@ -109,8 +116,14 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, build sim
 	if err := summary.Print(stderr); err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(stderr, "seed %d; %d seatings in turn; %s, %.1f ms a game\n", header.Seed, header.Cycle(),
-		elapsed.Round(time.Millisecond), float64(elapsed.Milliseconds())/float64(header.Games))
+	// Run uses no more workers than there are games.
+	used := min(*workers, header.Games)
+	noun := "workers"
+	if used == 1 {
+		noun = "worker"
+	}
+	_, err = fmt.Fprintf(stderr, "seed %d; %d seatings in turn; %d %s; %s, %.1f ms a game\n", header.Seed, header.Cycle(),
+		used, noun, elapsed.Round(time.Millisecond), float64(elapsed.Milliseconds())/float64(header.Games))
 	return err
 }
 

@@ -16,8 +16,9 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
     from the main checkout with `scripts/worktree new`, a branch for each
     of its steps, and one lead session at a time, started in that worktree.
   - In the main checkout, on a branch from `origin/main` (`git fetch`
-    first). Only one task at a time is done this way: start none while the
-    main checkout is off `main` or holds uncommitted work.
+    first). The checkout holds one task at a time, since it has one branch
+    and one working tree: start none while it is off `main` or holds
+    uncommitted work. A second task runs as a stream.
 - A session is in a worktree if its folder is under the `-worktrees`
   folder beside the main checkout and holds `.env.worktree`; otherwise it
   is in the main checkout. `git worktree list` names the main checkout
