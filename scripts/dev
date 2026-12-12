@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# Runs development in one terminal: the server, the fake identity provider
+# and the front-end dev server, with every line labelled by the program that
+# printed it. `just dev` runs it once Postgres is up and the schema applied,
+# through scripts/dev-env, so the settings are this checkout's.
+#
+# The programs are started as their recipes start them, not through `just`:
+# a `just` that is sent SIGTERM reports its recipe as failed.
+#
+# When one program ends, the others are stopped and the exit status is 1: a
+# server that has crashed must not hide behind a page that still loads.
+# Ctrl-C, SIGTERM, a closed terminal (SIGHUP) or Ctrl-\ stops all three, and
+# a stop that was asked for exits 0: the programs are in sessions of their
+# own, so no signal from the terminal reaches them, and this script must
+# stop them before it exits.
+#
+# Each program runs in a session, and so a process group, of its own, with
+# its input from /dev/null, and is stopped by SIGTERM to the whole group:
+#   - `go run` does not pass SIGTERM on to the program it starts, so a
+#     signal to the one process would leave the server listening;
+#   - a command this script starts in the background has SIGINT ignored, so
+#     the terminal's Ctrl-C cannot be relied on to reach the programs;
+#   - a background program that reads the terminal is stopped by the
+#     system, and the Vite dev server reads keys when it has one.
+# A group still running 12 seconds after SIGTERM is killed: the server's
+# graceful shutdown takes up to ten. The script exits only once every group
+# has ended, so the ports are free when the prompt returns.
+set -u
+
+root=$(cd "$(dirname "$0")/.." && pwd -P) || exit 2
+cd "$root" || exit 2
+
+# Each program writes to a pipe, so none sees a terminal: colour is
+# requested from them when this script's output is a terminal, and refused
+# otherwise, whatever the shell asked for.
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+  color=true
+  export FORCE_COLOR=1
+else
+  color=false
+  unset FORCE_COLOR
+  export NO_COLOR=1
+fi
+
+state=$(mktemp -d) || exit 1
+trap 'rm -rf "$state"' EXIT
+
+stop_requested=false
+trap 'stop_requested=true' INT TERM HUP QUIT
+
+names=()   # the programs, in the order they started
+pids=()    # the pid of each one's process group
+runners=() # the background job that runs each and labels its output
+
+# label NAME COLOUR: prints each line of its input after the program's name.
+# It ignores the signals that stop this script, so that it prints what the
+# programs write while they shut down, and ends when their output closes.
+label() {
+  trap '' INT TERM HUP QUIT
+  local prefix
+  prefix=$(printf '%-6s |' "$1")
+  if $color; then prefix=$'\e['"$2"'m'"$prefix"$'\e[0m'; fi
+  local line
+  while IFS= read -r line || [ -n "$line" ]; do
+    printf '%s %s\n' "$prefix" "$line"
+  done
+}
+
+# start NAME COLOUR COMMAND...: runs the command in a session of its own and
+# records the pid that names its process group. Nothing more is started once
+# a stop has been asked for.
+start() {
+  $stop_requested && return
+  local name=$1 colour=$2
+  shift 2
+  local pidfile=$state/$name
+  # setsid replaces itself with the shell, whose pid then names the group.
+  # The job outlives a TERM or HUP sent to this script's whole group, so that
+  # the final wait covers its label. It catches them rather than ignoring
+  # them: an ignored signal would stay ignored in the program it starts.
+  { trap : TERM HUP; setsid sh -c 'echo $$ >"$0"; exec "$@"' "$pidfile" "$@" </dev/null 2>&1 | label "$name" "$colour"; } &
+  runners+=($!)
+  names+=("$name")
+  while [ ! -s "$pidfile" ] && kill -0 "$!" 2>/dev/null; do sleep 0.05; done
+  pids+=("$(cat "$pidfile" 2>/dev/null)")
+}
+
+start server 36 scripts/pretty-logs go run ./cmd/server
+
+# The fake identity provider refuses any address but this machine's in plain
+# http with a port. Started against another, it would end at once and stop
+# everything. The pattern is the one scripts/dev-env uses to decide which
+# addresses are this machine's, and must stay the same.
+this_machine='^http://(localhost|127\.[0-9]+\.[0-9]+\.[0-9]+|\[::1\]):[0-9]+(/.*)?$'
+if [[ "${OIDC_ISSUER_URL:-}" =~ $this_machine ]]; then
+  start idp 35 scripts/fakeidp
+else
+  echo "dev: OIDC_ISSUER_URL is not plain http on this machine with a port, so the fake identity provider is not started"
+fi
+
+start web 33 pnpm --dir web dev
+
+# Wait for the first program to end, or for a signal to stop them all. This
+# polls rather than using `wait -n`, which misses a job that ended before it
+# was called: bash forgets such a job, and a program that fails at once ends
+# before the last one has started.
+status=0
+ended=
+while ! $stop_requested && [ -z "$ended" ]; do
+  for i in "${!runners[@]}"; do
+    if ! kill -0 "${runners[$i]}" 2>/dev/null; then
+      ended=${names[$i]}
+      break
+    fi
+  done
+  [ -n "$ended" ] || sleep 0.5
+done
+if ! $stop_requested; then
+  echo "dev: $ended ended, so the others are being stopped"
+  status=1
+fi
+
+for pid in "${pids[@]}"; do
+  [ -n "$pid" ] && kill -TERM -- "-$pid" 2>/dev/null
+done
+
+# Every group is given 12 seconds in all; a second Ctrl-C does not cut it
+# short, since the ports must be free when the script exits.
+deadline=$((SECONDS + 12))
+while :; do
+  running=()
+  for pid in "${pids[@]}"; do
+    [ -n "$pid" ] && kill -0 -- "-$pid" 2>/dev/null && running+=("$pid")
+  done
+  [ ${#running[@]} -eq 0 ] && break
+  if [ "$SECONDS" -ge "$deadline" ]; then
+    for pid in "${running[@]}"; do kill -KILL -- "-$pid" 2>/dev/null; done
+    break
+  fi
+  sleep 0.2
+done
+
+# The labels end once the programs' output closes. A trapped signal ends a
+# wait early, so it is waited for again.
+until wait; do :; done
+exit "$status"

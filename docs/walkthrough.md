@@ -21,8 +21,7 @@ Each step gives:
 - **Start at:** `cmd/server/main.go`, which builds every part of the server
   and owns shutdown; `internal/config`, the only reader of the environment;
   the `justfile`, which names the everyday commands.
-- **See it work:** copy `.env.example` to `.env`, run `just migrate`, then
-  `just run`, `just fakeidp` and `just run-web` side by side, and open
+- **See it work:** copy `.env.example` to `.env`, run `just dev`, and open
   `http://localhost:5173`. Later steps refer to this as the running app.
 
 ## 2. The rules of play
@@ -143,8 +142,10 @@ Each step gives:
 - **Read:** `docs/live-state.md`.
 - **Start at:** `web/src/live/liveStream.ts`, then `liveGame.ts`;
   `backoff.ts` and `ConnectionIndicator.tsx` for reconnecting.
-- **See it work:** `scripts/test frontend -- src/live`; stop and restart
-  `just run` while a game is open in the running app.
+- **See it work:** `scripts/test frontend -- src/live`; with a game open,
+  stop and restart the server. `just dev` stops everything when the server
+  ends, so run `just run`, `just fakeidp` and `just run-web` on their own
+  for this, and restart `just run`.
 
 ## 14. The game room and the table
 

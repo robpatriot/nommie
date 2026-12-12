@@ -18,9 +18,14 @@ if ! command -v jq >/dev/null; then
   exit 1
 fi
 
+# Colour when the output is a terminal or FORCE_COLOR asks for it, as it
+# does when scripts/dev passes the output through a pipe; never with NO_COLOR.
 color=false
-if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
-  color=true
+if [ -z "${NO_COLOR:-}" ]; then
+  case "${FORCE_COLOR:-}" in
+    "" | 0) [ -t 1 ] && color=true ;;
+    *) color=true ;;
+  esac
 fi
 
 filter='
@@ -75,8 +80,9 @@ filter='
     end
 '
 
-# jq ignores the signals the terminal sends for Ctrl-C and Ctrl-\, so that it
-# outlives the command and prints what the command writes while it shuts down
-# or dumps its goroutines.
-"$@" 2>&1 | (trap '' INT QUIT; exec jq --raw-input --raw-output --unbuffered --argjson color "$color" "$filter")
+# jq ignores the signals the terminal sends for Ctrl-C and Ctrl-\, and the
+# SIGTERM scripts/dev sends to the whole process group, so that it outlives
+# the command and prints what the command writes while it shuts down or dumps
+# its goroutines. It ends when the command's output closes.
+"$@" 2>&1 | (trap '' INT QUIT TERM; exec jq --raw-input --raw-output --unbuffered --argjson color "$color" "$filter")
 exit "${PIPESTATUS[0]}"

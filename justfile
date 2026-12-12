@@ -61,6 +61,10 @@ db-reset: db-up
     scripts/databases reset-dev
     {{dev}} scripts/pretty-logs go run ./cmd/migrate
 
+# Start Postgres, apply the schema, then run the server, fake sign-in and web.
+dev: migrate
+    @{{dev}} scripts/dev
+
 # Run the server. Its JSON log lines are shown in a readable form.
 run:
     {{dev}} scripts/pretty-logs go run ./cmd/server
@@ -82,4 +86,4 @@ run-web:
 # address the server expects it when that is on this machine. It listens on
 # this machine only.
 fakeidp *args:
-    {{dev}} sh -c 'case "${OIDC_ISSUER_URL:-}" in http://*) set -- -addr "${OIDC_ISSUER_URL#http://}" -redirect-url "${PUBLIC_URL:-http://localhost:5173}/api/auth/callback" "$@" ;; esac; exec go run ./cmd/fakeidp "$@"' fakeidp {{args}}
+    {{dev}} scripts/fakeidp {{args}}

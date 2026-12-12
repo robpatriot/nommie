@@ -1128,7 +1128,7 @@ Keep everything in one repository.
 
 - **Task runner:** use `just` as a lightweight menu of short named commands such as `just dev` and `just generate`. A task with real logic is a script, and `just` only calls it. CI calls the same commands and scripts, so local and CI runs cannot drift apart.
 - **Tests:** `scripts/test` is the one entry point for running tests, used by people, agents and CI. `just test` only forwards to it. Revisit if this split works badly.
-- **Development processes:** `just dev` starts everything in the foreground under one process manager: Postgres, the backend (D-09) and the frontend dev server. Postgres runs in Docker; the backend and the frontend dev server run directly on the host.
+- **Development processes:** `just dev` starts everything in the foreground from one script, `scripts/dev`, with no separate process manager. It starts Postgres if it is not running and applies the schema, then runs the backend (D-09), the fake identity provider and the frontend dev server, and stops those three together. Postgres runs in Docker and is left running, since every checkout shares it; the others run directly on the host.
 - **No Caddy in development.** The Vite dev server proxies `/api` to the backend (D-10). Caddy runs only in staging and production. Staging is the whole stack in Docker on the development machine, from the production images, started by the command that runs the production stack locally (D-47), so Caddy's configuration is exercised there before it reaches production.
 - **Toolchain versions:** pin them in the repository. Go pins itself in `go.mod`; pin the code generators there too with Go's `tool` directive. Pin Node in `.nvmrc`, and `pnpm` in the `packageManager` field of `web/package.json`.
 - **`golangci-lint` is the exception to the `tool` directive.** Pin its version in `.golangci-lint-version` and install the released binary; `scripts/lint` refuses to run any other version, and CI reads the same file. Its maintainers do not support installing it as a Go tool: its several hundred dependencies would join the project's in `go.mod`.
@@ -1137,7 +1137,7 @@ Keep everything in one repository.
 - **Database URL:** one complete URL per role, not assembled from parts.
 - **Configuration:** read and validate it once at start-up. Refuse to start on anything missing or malformed.
 
-**Status:** the task runner, the test entry point and the version pins are built as described. `just` loads `.env`, and `internal/config` reads and checks the server's settings. The migration runner reads its one setting, the database URL, for itself: it is a separate program that will connect as a different role (D-47). `just dev` is built with the API step (D-51), and the staging stack with it.
+**Status:** the task runner, the test entry point and the version pins are built as described. `just` loads `.env`, and `internal/config` reads and checks the server's settings. The migration runner reads its one setting, the database URL, for itself: it is a separate program that will connect as a different role (D-47). `just dev` is built; the staging stack is still to come, with the API step (D-51).
 
 ### D-45 — Dependency policy
 
