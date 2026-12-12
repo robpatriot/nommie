@@ -36,7 +36,8 @@ two.
   `.vscode/settings.json` sets it for VS Code.
 - **Stop development servers** by the processes listening on the
   checkout's own ports, never by a pattern of names: another checkout runs
-  the same programs.
+  the same programs. `just dev` stops its own three programs on Ctrl-C or
+  `SIGTERM`, and frees their ports before it exits.
 
 ### Seeing a page in a headless browser
 

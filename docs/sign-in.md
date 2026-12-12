@@ -137,15 +137,17 @@ playing.
 is told to. The server runs its ordinary sign-in against it and holds no code
 for it; a lint rule keeps it out of the server.
 
-**In development,** run `just fakeidp` beside the server, with the settings
-of `.env.example`. Its sign-in page asks for an email: one not seen before is
+**In development,** `just dev` runs it with the rest, with the settings of
+`.env.example`; `just fakeidp` runs it alone. It is started only when
+`OIDC_ISSUER_URL` is plain http on this machine. Its sign-in page asks for an email: one not seen before is
 a new person, and the same email is the same person every time. It listens
 on this machine only and refuses any other address, because it will sign in
 anyone, the admin included.
 
 **A program signs in** with two requests and a cookie jar, with no browser.
 The callback comes back to `PUBLIC_URL`, which in development is the front
-end's dev server, so `just run-web` must be running too:
+end's dev server, so it must be running as well as the server and the
+provider, as under `just dev`:
 
 ```
 jar=$(mktemp)

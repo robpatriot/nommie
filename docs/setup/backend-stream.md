@@ -64,11 +64,52 @@ Next: the ninth pull request.
 
 ## Ninth pull request: running it all together
 
-`just dev` without Caddy, and the staging stack with it (D-44): Caddy, the
-backend and Postgres in Docker on the development machine, from the
-production images. Then delete the unmerged `spike-streaming` branch. The
-complete game in a browser against two backends (step 7) runs on the
-staging stack; how is to be discussed here, before anything is built.
+Two units: `just dev` without Caddy, then the staging stack with it
+(D-44).
+
+### First unit: `just dev`
+
+Built: `just dev` and `scripts/dev`, described in `docs/web-app.md`
+("Running it"); D-44 is brought up to date. `scripts/fakeidp` holds what
+the `fakeidp` recipe ran, and `scripts/pretty-logs` honours `FORCE_COLOR`
+and outlives a `SIGTERM` to its group. Learned on the way:
+
+- `just` 1.21 catches `SIGTERM`, and when the command it runs dies of the
+  signal it prints `error: Recipe ... terminated`, depending on timing. So
+  `scripts/dev` runs the three commands itself, not their recipes.
+- `just` 1.21 exits 130 after Ctrl-C even when its recipe exits 0, and
+  prints no error; `scripts/dev` itself exits 0. It also ignores
+  `NO_COLOR` for its echo of a recipe's command lines: only `--color`
+  turns that off. Both were accepted.
+- Vite 8.4 refuses a second dev server for the same project folder. Two
+  worktrees are separate folders, so it does not arise between checkouts;
+  a check that runs two `just dev` in one folder needs `--bypass-lock` on
+  the second's dev server.
+- `just` runs each recipe line with `sh -cu`, so that `sh`'s command line
+  ends with the script's name too. Find `scripts/dev` by the port its
+  programs listen on, not by its name.
+
+Next: the second unit, in a design session of its own.
+
+### Second unit: the staging stack
+
+Caddy, the backend and Postgres in Docker on the development machine, from
+the production images. It runs on Docker Swarm, as production does, and
+waits for the deployment track's Swarm spike (`deployment-stream.md`). Then delete the unmerged `spike-streaming` branch,
+once that is confirmed. The complete game in a browser against two
+backends (step 7) runs on the staging stack; how is to be discussed here,
+before anything is built. Points for its design session, none decided:
+
+- How staging signs people in: the fake identity provider as a container
+  that both the browser and the backends reach at one address, which would
+  mean letting it listen beyond loopback inside its container, or a real
+  client at Google.
+- Whether staging serves `https` with Caddy's own certificate.
+- Whether the Caddy image carries the two production plugins yet.
+- How the number of backends is set, and how Caddy finds them.
+- Whether CI builds the images and checks the stack.
+
+Already settled, to carry into it:
 
 - Forward `/api` alone. The readiness endpoint runs a query on every
   request and has no limit, so `/healthz` and `/readyz` stay off the public

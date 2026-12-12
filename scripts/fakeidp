@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Runs the fake identity provider that development signs in with. When
+# OIDC_ISSUER_URL is plain http, the provider listens at its address and
+# sends people back to PUBLIC_URL's callback, so it is where the server
+# expects it. Arguments pass through to cmd/fakeidp, after those.
+set -u
+
+cd "$(dirname "$0")/.." || exit 2
+
+case "${OIDC_ISSUER_URL:-}" in
+  http://*)
+    set -- -addr "${OIDC_ISSUER_URL#http://}" \
+      -redirect-url "${PUBLIC_URL:-http://localhost:5173}/api/auth/callback" "$@"
+    ;;
+esac
+exec go run ./cmd/fakeidp "$@"

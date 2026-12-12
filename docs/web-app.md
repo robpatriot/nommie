@@ -9,8 +9,14 @@ streams and the reconnecting indicator are in
 
 ## Running it
 
-Run `just run`, `just fakeidp` and `just run-web` side by side, and open
-`PUBLIC_URL` (`http://localhost:5173` in the main checkout). The dev server
+Run `just dev`, and open `PUBLIC_URL` (`http://localhost:5173` in the main
+checkout). It starts Postgres if it is not running, applies the schema, then
+runs the server, the fake identity provider and the front-end dev server in
+one terminal, each line labelled with the program that printed it. Ctrl-C
+stops all three, and if one of them ends the others are stopped with it.
+Postgres is left running. `just run`, `just fakeidp` and `just run-web` run
+each one alone. The schema is applied, never reset: after a change to the
+schema file run `just db-reset`, which loses the data. The dev server
 serves the page and passes everything under `/api` to the Go server at
 `LISTEN_ADDR`, so the page and the API share one origin, as they do behind
 Caddy. `PUBLIC_URL` must therefore be the dev server's address: sign-in comes

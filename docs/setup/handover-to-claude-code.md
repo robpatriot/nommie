@@ -25,7 +25,7 @@ background, not instruction: read a file when work reaches its area.
 
 | Track | File | Where it stands |
 |---|---|---|
-| Back end: the API and sign-in (step 6) | `backend-stream.md` | Eight pull requests merged, the eighth in two units: settings and the display name, then admin. Next: the ninth, `just dev` and the staging stack |
+| Back end: the API and sign-in (step 6) | `backend-stream.md` | Eight pull requests merged, the eighth in two units: settings and the display name, then admin. The ninth's first unit, `just dev`, is built. Next: its second, the staging stack |
 | Front end (step 7) | `frontend-stream.md` | Six steps of eight done, the last being pauses and the displayed moment. Next: setup and Game Over, after the back end's eighth and ninth pull requests |
 | AI players (step 8) | `ai-players-stream.md` | Waits for the simulator to compare two configurations |
 | Simulator (step 8) | `simulator-stream.md` | Steps 1 and 2 of 5 done. Next: the report with margins of error |
@@ -50,11 +50,10 @@ comes only where a step needs the other:
 
 1. Step 6, eighth pull request: settings and the display name, then
    admin (both done).
-2. Step 6, ninth pull request: `just dev`, and the staging stack with
-   Caddy. The staging stack waits for the deployment track's Swarm spike
-   (`deployment-stream.md`): it was to be built on Compose, and staging
-   now runs on Swarm if the spike succeeds (agreed on 2026-12-12).
-   `just dev` does not wait.
+2. Step 6, ninth pull request: `just dev` (done), and the staging stack
+   with Caddy. The staging stack waits for the deployment track's Swarm
+   spike (`deployment-stream.md`): it was to be built on Compose, and
+   staging now runs on Swarm if the spike succeeds (agreed on 2026-12-12).
 3. Step 7, seventh step: setup, Game Over and the complete game in a
    browser, whose two-instance part runs on the staging stack.
 4. Step 7, eighth step: the lobby lists, the history, settings, admin and

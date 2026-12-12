@@ -115,6 +115,8 @@ front-end dev server and the tests at the same time as the others.
 
 - The ports are whatever `.env` holds, plus the offset. A URL that is not on
   this machine, such as a real identity provider's, is left alone.
+- `just dev` in each checkout runs on that checkout's ports and database,
+  beside the others.
 - `just migrate` and `just db-reset` act on the checkout's own development
   database, and create it if it is missing.
 - A browser keeps one set of cookies for `localhost` whatever the port, so
