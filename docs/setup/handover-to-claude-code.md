@@ -1,6 +1,6 @@
 # Handover: where the work stands
 
-Last updated 2026-12-11. This folder is temporary: delete it once the setup
+Last updated 2026-12-12. This folder is temporary: delete it once the setup
 stages below are finished.
 
 ## Read first
@@ -36,14 +36,14 @@ Steps 1 to 5 of the build order (the skeleton, the streaming spike, the
 engine, the AI player interface, storage) are finished.
 
 Also in this folder: `environment.md` (the development machine, cloud
-sessions and CI) and `parallel-streams.md` (what to settle before streams
-resume).
+sessions and CI) and `parallel-streams.md` (what is open and not yet
+proven about parallel streams).
 
 ## The order of work from here
 
-Agreed on 2026-12-09. Parallel streams are paused: work is done in the
-main checkout, one task at a time, on a branch from `origin/main`
-(`CLAUDE.md`, "How we work").
+Agreed on 2026-12-09 as a recommended order, not a required one. A task
+may be taken out of turn unless it depends on one not yet done; the list
+names those dependencies.
 
 The order, chosen so that each switch between back end and front end
 comes only where a step needs the other:
