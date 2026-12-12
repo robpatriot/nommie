@@ -5,6 +5,7 @@ package api_test
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strconv"
 	"testing"
 	"time"
@@ -15,7 +16,9 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/robpatriot/nommie/internal/account"
+	"github.com/robpatriot/nommie/internal/admin"
 	"github.com/robpatriot/nommie/internal/api"
+	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
@@ -64,6 +67,7 @@ func newGameEnvLimited(t *testing.T, limits api.Limits) *gameEnv {
 		Log:      slogTo(logs),
 		Auth:     a.svc,
 		Accounts: account.New(a.pool),
+		Admin:    admin.New(a.pool),
 		Games:    gameservice.New(a.pool, discard()),
 		// Nothing listens: these tests open no stream.
 		Notifier: notify.New(a.pool, discard()),
@@ -100,6 +104,19 @@ func (g *gameEnv) person(name string) *gamer {
 	n := strconv.Itoa(g.people)
 	token, user := g.acc.signIn("sub-"+n, "person"+n+"@example.test", name)
 	return &gamer{g: g, id: int64(user.ID), name: name, token: token}
+}
+
+// makeAdmin makes the person an admin, as a grant would, but records
+// nothing in the audit log.
+func (p *gamer) makeAdmin() {
+	p.g.t.Helper()
+	p.g.acc.makeAdmin(engine.PlayerID(p.id))
+}
+
+// adminClient returns a client of the admin service, at the address the
+// game client calls.
+func (g *gameEnv) adminClient() nommiev1connect.AdminServiceClient {
+	return nommiev1connect.NewAdminServiceClient(http.DefaultClient, g.base)
 }
 
 // gcall makes one call as the person, with the generated client.

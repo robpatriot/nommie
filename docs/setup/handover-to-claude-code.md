@@ -25,7 +25,7 @@ background, not instruction: read a file when work reaches its area.
 
 | Track | File | Where it stands |
 |---|---|---|
-| Back end: the API and sign-in (step 6) | `backend-stream.md` | Seven pull requests merged, and the first unit of the eighth, settings and the display name. Next: the eighth's second unit, admin |
+| Back end: the API and sign-in (step 6) | `backend-stream.md` | Eight pull requests merged, the eighth in two units: settings and the display name, then admin. Next: the ninth, `just dev` and the staging stack |
 | Front end (step 7) | `frontend-stream.md` | Six steps of eight done, the last being pauses and the displayed moment. Next: setup and Game Over, after the back end's eighth and ninth pull requests |
 | AI players (step 8) | `ai-players-stream.md` | Waits for the simulator to compare two configurations |
 | Simulator (step 8) | `simulator-stream.md` | Steps 1 and 2 of 5 done. Next: the report with margins of error |
@@ -48,8 +48,8 @@ names those dependencies.
 The order, chosen so that each switch between back end and front end
 comes only where a step needs the other:
 
-1. Step 6, eighth pull request: settings and the display name (done),
-   then admin.
+1. Step 6, eighth pull request: settings and the display name, then
+   admin (both done).
 2. Step 6, ninth pull request: `just dev`, and the staging stack with
    Caddy.
 3. Step 7, seventh step: setup, Game Over and the complete game in a

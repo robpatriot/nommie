@@ -499,8 +499,8 @@ func (x *Heartbeat) GetVersion() int64 {
 	return 0
 }
 
-// GameDeleted says the game is gone: its host deleted it, or the last
-// person left it before it started. It is the stream's last message.
+// GameDeleted says the game is gone: its host or an admin deleted it, or
+// the last person left it before it started. It is the stream's last message.
 type GameDeleted struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

@@ -389,7 +389,7 @@ func TestWaitedOfADelete(t *testing.T) {
 	id, host := e.pregame()
 	guest := e.user()
 	e.table(id, guest, engine.Join{})
-	c, err := e.svc.Delete(t.Context(), id, host, e.view(id, host).Version)
+	c, err := e.svc.Delete(t.Context(), id, host, e.view(id, host).Version, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -402,7 +402,7 @@ func TestWaitedOfADelete(t *testing.T) {
 	id, host, guest = e.fullPregame()
 	e.table(id, host, engine.SetReady{Ready: true})
 	e.table(id, guest, engine.SetReady{Ready: true})
-	c, err = e.svc.Delete(t.Context(), id, host, e.view(id, host).Version)
+	c, err = e.svc.Delete(t.Context(), id, host, e.view(id, host).Version, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -411,7 +411,7 @@ func TestWaitedOfADelete(t *testing.T) {
 	// A started game: those it was waiting on before.
 	id, users := e.started(2)
 	v := e.view(id, users[0])
-	c, err = e.svc.Delete(t.Context(), id, users[0], v.Version)
+	c, err = e.svc.Delete(t.Context(), id, users[0], v.Version, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -485,7 +485,7 @@ func TestServiceWaitingGamesAgreesWithStorageAndOrdersByWait(t *testing.T) {
 	}
 
 	last := ordered(waits)[len(waits)-1]
-	if _, err := e.svc.Delete(t.Context(), last, u, e.view(last, u).Version); err != nil {
+	if _, err := e.svc.Delete(t.Context(), last, u, e.view(last, u).Version, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	var kept []waitModel

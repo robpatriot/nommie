@@ -5,6 +5,7 @@ package gameservice_test
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
@@ -111,7 +112,7 @@ func TestAIDueIsFalseWhenAGameIsDeleted(t *testing.T) {
 	e := newEnv(t)
 	id, host := e.pregame()
 	e.table(id, host, engine.AddAI{AI: ai.Default()})
-	c, err := e.svc.Delete(t.Context(), id, host, e.view(id, host).Version)
+	c, err := e.svc.Delete(t.Context(), id, host, e.view(id, host).Version, time.Now())
 	if err != nil {
 		t.Fatalf("Delete: %v", err)
 	}

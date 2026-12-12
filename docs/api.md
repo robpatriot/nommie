@@ -30,6 +30,11 @@ request (`docs/sign-in.md`) and the interceptor refuses a call without one.
 `api.LimitCalls` stands in front of both, and passes a request over the rate
 limit straight to the interceptor to refuse.
 
+Every call of `AdminService` also needs the caller to be an admin; anyone
+else is refused with `NOT_ADMIN`. The handler checks the session's user,
+which the middleware read from the database for this request, so an admin
+whose role was revoked is refused from their next call.
+
 ## The calls
 
 `UserService.GetMe` returns the signed-in user and their settings, and
@@ -40,7 +45,9 @@ holds every action a person takes on a game, and the stream that follows
 one; the comments in `proto/nommie/v1/game_service.proto` say what each
 does. `LobbyService.WatchLobby` is the stream of the lobby's lists
 (`docs/live-updates.md`), and `ListFinishedGames` the list of the caller's
-finished games.
+finished games. `AdminService` holds what an admin uses to run the site:
+`SearchUsers`, `GrantAdmin`, `RevokeAdmin` and `ListAuditLog` (see
+"Admin" below).
 
 - **Each call is one action of the engine.** A handler names the action and
   passes it to the game service (`internal/gameservice`), which loads the
@@ -99,13 +106,17 @@ finished games.
   (`user_settings`). Each open page of the person hears of a change on the
   user stream.
 - **Deleting a game.** The host may delete a game that is neither finished
-  nor abandoned; `DeleteGame` then removes everything stored for it. Anyone
-  else is refused with `NOT_HOST`. A finished or abandoned game answers
-  `GAME_OVER` to everyone who asks, the host included: the phase is checked
-  before the caller. The game service decides this and not the engine:
-  it is a rule about what the site keeps, not about play. The engine says
-  who the host is. A game that is gone answers `GAME_NOT_FOUND` to every
-  call.
+  nor abandoned; `DeleteGame` then removes everything stored for it. An
+  admin may delete any game in any state. The host's rule is applied
+  first: anyone it refuses who is not an admin is refused with `NOT_HOST`,
+  or with `GAME_OVER` for a finished or abandoned game, the host included,
+  since the phase is checked before the caller. A deletion the host's rule
+  refused and the admin role allowed is recorded in the audit log in the
+  same transaction; an admin deleting their own running game as its host
+  is not. Either way the call needs the game's current version. The game
+  service decides all this and not the engine: it is a rule about what
+  the site keeps, not about play. The engine says who the host is. A game
+  that is gone answers `GAME_NOT_FOUND` to every call.
 
 ### What a request must hold
 
@@ -150,6 +161,47 @@ games only watched are not listed, since watching is not stored.
 - **No stream carries it.** A caller sees a game that has finished since
   it last asked only by asking again.
 
+### Admin
+
+`internal/admin` holds the search, granting and revoking, and the reading of
+the audit log. The game service handles an admin's deletion of a game.
+
+- **Searching users.** `SearchUsers` returns the users whose display name or
+  email holds the query, without regard to case, newest account first (the
+  higher id first). The query's ends are trimmed first; nothing in it is a
+  pattern, so `%` and `_` match only themselves. An empty query lists
+  everyone. A query of more than 100 characters, counted as characters, or
+  one with a control character, is refused with `VALIDATION_ERROR` for
+  `query`. Each result is the user, their email and when the account was
+  made. No query or email is ever logged: a query may be part of an email.
+- **Granting and revoking.** `GrantAdmin` and `RevokeAdmin` set the target's
+  flag and answer with the target as a search shows them. One that changes
+  nothing succeeds and records nothing. An admin cannot revoke their own
+  role (`CANNOT_REVOKE_OWN_ADMIN`). A `user_id` below 1 is refused with
+  `VALIDATION_ERROR` for `user_id`, and one no user has with
+  `USER_NOT_FOUND{user_id}`. Each is one transaction under the lock that
+  sign-in takes before deciding whether an admin exists, and the caller's
+  own flag is read again under it: a caller revoked meanwhile is refused
+  with `NOT_ADMIN`. With no self-revoke, whoever makes a change remains an
+  admin, so the last admin cannot be removed and two admins revoking each
+  other cannot both succeed. A change is announced to the target's user
+  stream (`docs/live-updates.md`).
+- **The audit log.** `admin_audit` holds one entry for each change the
+  admin role made: a grant, a revoke, a game deleted as only an admin
+  could, and the bootstrap admin made at sign-in (`docs/sign-in.md`). Each
+  is written in the transaction of the change, so the log and the data
+  cannot disagree; a refused request or one that changed nothing has
+  none. `ListAuditLog` returns them newest first. An entry gives its
+  action, its instant, the actor and the target as they now are (id,
+  display name, admin flag; never an email), and, for a deleted game, the
+  game's id, name and phase when it was deleted.
+- **Paging.** Both lists take a `page_size` of 1 to 50 (any other is
+  refused with `VALIDATION_ERROR` for `page_size`) and page as the finished
+  games do, with a token that holds the last id of the page. Both are
+  ordered by id, which an identity column gives in the order of creation,
+  so a row made between two pages neither repeats nor removes a result. A
+  token the server cannot read is refused with `INVALID_CURSOR`.
+
 ## Errors
 
 **One type.** Code that knows what went wrong returns an `*apierror.Error`:
@@ -173,8 +225,9 @@ error response.
 | The request is malformed | `VALIDATION_ERROR` | `invalid_argument` |
 | A page token the server did not give | `INVALID_CURSOR` | `invalid_argument` |
 | No such game | `GAME_NOT_FOUND` | `not_found` |
+| No such user | `USER_NOT_FOUND{user_id}` | `not_found` |
 | The game moved on since the version sent | `VERSION_CONFLICT` | `aborted` |
-| The caller is not who may do this | `NOT_HOST`, `NOT_SEATED` | `permission_denied` |
+| The caller is not who may do this | `NOT_HOST`, `NOT_SEATED`, `NOT_ADMIN` | `permission_denied` |
 | The rules refuse the action as things stand | the codes below | `failed_precondition` |
 
 - **A unary call has three seconds.** The interceptor sets the deadline,
@@ -228,6 +281,11 @@ It names the game service's own errors too.
 | The seat holds no AI player | `SEAT_NOT_AI{seat}` |
 | The host cannot remove themselves | `CANNOT_REMOVE_SELF` |
 | A seat is free or someone is not ready | `CANNOT_START` |
+
+The admin service's refusals are named by `adminError` in the same way. An
+admin's attempt to revoke their own role is `CANNOT_REVOKE_OWN_ADMIN`, a
+rule of the site answered `failed_precondition` as the rules of the game
+are.
 
 - A parameter that is a seat holds its number, 1 to 4. One that is a phase,
   a suit or a bid reason holds the name the definitions give it, such as

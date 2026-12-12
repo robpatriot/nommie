@@ -1,0 +1,117 @@
+syntax = "proto3";
+
+package nommie.v1;
+
+import "google/protobuf/timestamp.proto";
+import "nommie/v1/game.proto";
+import "nommie/v1/user.proto";
+
+// AdminService is what an admin uses to run the site. Every call is refused
+// with NOT_ADMIN for a caller who is not an admin.
+service AdminService {
+  // SearchUsers returns a page of the users whose display name or email
+  // holds the query, newest account first. An empty query lists every user.
+  rpc SearchUsers(SearchUsersRequest) returns (SearchUsersResponse);
+  // GrantAdmin makes a user an admin. Granting it to an admin changes
+  // nothing and succeeds.
+  rpc GrantAdmin(GrantAdminRequest) returns (GrantAdminResponse);
+  // RevokeAdmin makes an admin an ordinary user. Revoking it from an
+  // ordinary user changes nothing and succeeds. An admin cannot revoke their
+  // own: CANNOT_REVOKE_OWN_ADMIN.
+  rpc RevokeAdmin(RevokeAdminRequest) returns (RevokeAdminResponse);
+  // ListAuditLog returns a page of the audit log, newest entry first. The
+  // log holds an entry for each change the admin role made.
+  rpc ListAuditLog(ListAuditLogRequest) returns (ListAuditLogResponse);
+}
+
+message SearchUsersRequest {
+  // Matched, without regard to case, against each user's display name and
+  // email, with the whitespace at its ends removed first. Nothing in it is
+  // a pattern. At most 100 characters, with no control character.
+  string query = 1;
+  // From 1 to 50.
+  int32 page_size = 2;
+  // The next_page_token of the page before, or empty for the first page.
+  string page_token = 3;
+}
+
+message SearchUsersResponse {
+  repeated AdminUser users = 1;
+  // Set exactly when more users follow: send it as page_token for them.
+  string next_page_token = 2;
+}
+
+// AdminUser is a user as an admin sees them.
+message AdminUser {
+  User user = 1;
+  // The verified email of the user's latest sign-in.
+  string email = 2;
+  // When the account was made.
+  google.protobuf.Timestamp created_at = 3;
+}
+
+message GrantAdminRequest {
+  int64 user_id = 1;
+}
+
+message GrantAdminResponse {
+  // The user, now an admin.
+  AdminUser user = 1;
+}
+
+message RevokeAdminRequest {
+  int64 user_id = 1;
+}
+
+message RevokeAdminResponse {
+  // The user, now an ordinary user.
+  AdminUser user = 1;
+}
+
+message ListAuditLogRequest {
+  // From 1 to 50.
+  int32 page_size = 1;
+  // The next_page_token of the page before, or empty for the first page.
+  string page_token = 2;
+}
+
+message ListAuditLogResponse {
+  repeated AuditEntry entries = 1;
+  // Set exactly when more entries follow: send it as page_token for them.
+  string next_page_token = 2;
+}
+
+// AuditAction is the kind of change an audit entry records.
+enum AuditAction {
+  AUDIT_ACTION_UNSPECIFIED = 0;
+  // A sign-in made the first admin, from the configured admin email, while
+  // no admin existed.
+  AUDIT_ACTION_BOOTSTRAP_ADMIN = 1;
+  // An admin made a user an admin.
+  AUDIT_ACTION_GRANT_ADMIN = 2;
+  // An admin made an admin an ordinary user.
+  AUDIT_ACTION_REVOKE_ADMIN = 3;
+  // An admin deleted a game that only an admin could have deleted.
+  AUDIT_ACTION_DELETE_GAME = 4;
+}
+
+// AuditEntry is one change the admin role made.
+message AuditEntry {
+  int64 id = 1;
+  // When the change was made.
+  google.protobuf.Timestamp at = 2;
+  AuditAction action = 3;
+  // The admin who made the change, as they are now. Unset for the
+  // bootstrap admin.
+  User actor = 4;
+  // The user the change was made to, as they are now. Unset for a deleted
+  // game.
+  User target = 5;
+  // The deleted game's id. The three game fields are set only for a deleted
+  // game.
+  int64 game_id = 6;
+  // The deleted game's name.
+  string game_name = 7;
+  // The phase the game was in when it was deleted.
+  Phase game_phase = 8;
+}

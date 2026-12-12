@@ -12,11 +12,13 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/apierror"
 	"github.com/robpatriot/nommie/internal/auth"
+	"github.com/robpatriot/nommie/internal/engine"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/ratelimit"
 	"github.com/robpatriot/nommie/internal/storage"
@@ -61,6 +63,18 @@ func (a *accounts) signIn(subject, email, name string) (string, storage.User) {
 		a.t.Fatalf("SignIn(%s): %v", subject, err)
 	}
 	return token, user
+}
+
+// makeAdmin makes the user an admin, as a grant would, but records nothing
+// in the audit log. The user's next call finds them an admin.
+func (a *accounts) makeAdmin(id engine.PlayerID) {
+	a.t.Helper()
+	err := pgx.BeginFunc(a.t.Context(), a.pool, func(tx pgx.Tx) error {
+		return storage.SetUserAdmin(a.t.Context(), tx, id, true)
+	})
+	if err != nil {
+		a.t.Fatalf("making user %d an admin: %v", id, err)
+	}
 }
 
 // A call the interceptor admits: signed in, within the limit. What it does

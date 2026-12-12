@@ -243,7 +243,8 @@ Control who may join and who is admin through configuration, never through value
 - While no admin exists, allow `ADMIN_EMAIL` to sign up even if it does not match `ALLOWED_EMAILS`.
 - If the last admin is ever removed, the variable takes effect again. This is the recovery path.
 - Perform the "does an admin exist?" check and the grant in one transaction, so two instances cannot both act on it.
-- Grant and revoke all further admins on the admin page, with an audit log, as in v2.
+- Grant and revoke all further admins on the admin page, with an audit log.
+- The audit log records changes only: one row for each change the admin role made (a grant, a revoke, a game deleted as only an admin could, and the bootstrap admin made at sign-in), written in the transaction of the change. A refused request and one that changed nothing record nothing, and an entry has no free-text reason. v2 recorded every attempt with its result and showed the log nowhere; here an admin reads it through the API. The record is ADR 0003.
 
 **Why environment variables:** standard practice for a small, slowly changing list; nothing extra to build; nothing for bots to submit. Cost: adding a person means editing the env file on the host and restarting the backend (D-09).
 
@@ -391,7 +392,7 @@ These cover a move in the card game and a change to the table alike.
 | Creating a game | No | No game exists yet. A repeated request makes a second game, which its host leaves and so deletes (D-24) |
 | An AI move (D-32) | No | The server moves from the state it has just loaded under the lock |
 | A user's own settings and display name | No | Each change sets one value outright; the last write wins and nothing else is lost |
-| Granting and revoking admin | No | Setting a state twice is harmless; the last-admin rule is checked inside the transaction |
+| Granting and revoking admin | No | Setting a state twice is harmless. The caller's own flag is read again under the admins' lock, and no admin may revoke their own role, so the caller remains an admin and no last-admin rule is needed |
 
 The rule applies to some actions that would be safe without it, such as a host adding an AI at the moment someone else marks ready. One rule for every action on a game is worth an occasional needless refusal, which costs one more click. A separate version for the line-up alone would refuse less; add it only if collisions in the pregame prove a nuisance.
 
@@ -501,10 +502,10 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
 
 **Starting inventory of codes** (parameters in braces):
 
-- Auth: `UNAUTHENTICATED`, `PERMISSION_DENIED{required}`
+- Auth: `UNAUTHENTICATED`
 - Pregame and play: defined, one for each rule error of the engine that a request can cause; `docs/api.md` lists them. Three rule errors have no code because no request can cause them: an invalid card or trump cannot be named in the API, and a closed game not yet started is deleted in the transaction that empties it.
 - Concurrency: `VERSION_CONFLICT{sent, current}`, and `GAME_NOT_FOUND`
-- Admin: `USER_NOT_FOUND{user_id}`, `CANNOT_REVOKE_OWN_ADMIN`, `LAST_ADMIN_PROTECTION`, `INVALID_SEARCH_QUERY`
+- Admin: `NOT_ADMIN`, `USER_NOT_FOUND{user_id}`, `CANNOT_REVOKE_OWN_ADMIN`
 - Paging: `INVALID_CURSOR`, defined with the list of finished games (D-26) and used by any later paged list
 - Generic: `VALIDATION_ERROR{field}`, `NOT_FOUND`, `RATE_LIMITED{retry_after}`, `SERVICE_UNAVAILABLE`, `TIMEOUT`, `INTERNAL`, `CLIENT_TOO_OLD` (added with rolling updates, D-47)
 - Client-only: `NETWORK_ERROR`, `UNKNOWN`
@@ -521,6 +522,9 @@ Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP 
 - `NOT_A_MEMBER`: any signed-in user may view any game (D-25), and an action by someone with no seat is one of the engine's rule errors.
 - `AI_PROFILE_NOT_FOUND`: an AI's personality and difficulty are enums in the API, so an unknown one cannot be sent and an unset one is refused like any unspecified value (D-18). The page must know every personality anyway, to supply its translated label.
 - `PAYLOAD_TOO_LARGE`: Connect refuses an oversized body itself (rule 3).
+- `PERMISSION_DENIED{required}`: there is one role, and each refusal of who may act has a code that names who may (`NOT_HOST`, `NOT_ADMIN`).
+- `LAST_ADMIN_PROTECTION`: an admin cannot revoke their own role and the caller is read again under the admins' lock, so the caller of a revoke always remains an admin and the last admin can never be removed. The code could never be returned.
+- `INVALID_SEARCH_QUERY`: an empty search lists every user, and a malformed one is the ordinary `VALIDATION_ERROR` for `query`.
 
 **Trade-offs:** adding an error means editing the protobuf file and five translation files; parameters need care so messages read naturally in every language; server logs remain in English.
 
@@ -625,7 +629,7 @@ Test that a stream closed this way reconnects immediately. This also narrows the
 - A finished game cannot be deleted by the host. Nor can an abandoned one, which has no host.
 - **Who may delete is decided by the game service, not the engine.** It is a rule about what the site keeps, not about play: deleting moves the game to no next state, and an admin's deletion is the same operation under a different permission. The engine says who the host is, since the role passes on by a rule of the table.
 - The engine emits no event when a game is gone, whether its host deleted it or its last human left before it started. The game service reports the deletion. A stream watching the game sends a message of its own for it and ends; a client that connects later learns it from the state: the game is not found.
-- **An admin may delete any game in any state,** including a finished one, from the game's page. The same confirmation and notification apply, and the deletion is recorded in the admin audit log.
+- **An admin may delete any game in any state,** including a finished one, from the game's page, with the same `DeleteGame` call. The same confirmation and notification apply. The game service applies the host's rule first; only a deletion it refuses and the admin role allows is recorded in the admin audit log, so an admin deleting their own running game as its host is not. The record is ADR 0004.
 
 **Why:** in v2 the creator stayed host forever, even after leaving, and host controls were shown to whoever sat in seat 0. Empty games not yet started stayed listed indefinitely. Deletion was allowed in any state, including finished games, and notified nobody.
 

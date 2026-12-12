@@ -16,8 +16,10 @@ service GameService {
   // GetGame returns a game as the caller may see it. Anyone signed in may
   // view any game.
   rpc GetGame(GetGameRequest) returns (GetGameResponse);
-  // DeleteGame removes a game and everything stored for it. Only the host
-  // may, and not once the game is finished or abandoned.
+  // DeleteGame removes a game and everything stored for it. Its host may
+  // until the game is finished or abandoned. An admin may delete any game in
+  // any state, and a deletion only an admin could make is recorded in the
+  // audit log.
   rpc DeleteGame(DeleteGameRequest) returns (DeleteGameResponse);
   // WatchGame sends the game as the caller may see it, now and after every
   // change, until the caller closes the stream. Anyone signed in may watch
@@ -112,8 +114,8 @@ message Heartbeat {
   int64 version = 1;
 }
 
-// GameDeleted says the game is gone: its host deleted it, or the last
-// person left it before it started. It is the stream's last message.
+// GameDeleted says the game is gone: its host or an admin deleted it, or
+// the last person left it before it started. It is the stream's last message.
 message GameDeleted {}
 
 message JoinGameRequest {

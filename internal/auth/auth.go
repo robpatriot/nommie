@@ -193,6 +193,11 @@ func (s *Service) SignIn(ctx context.Context, identity Identity, now time.Time, 
 			if err := storage.SetUserAdmin(ctx, tx, user.ID, true); err != nil {
 				return err
 			}
+			// Recorded with the grant, so the audit log says how the first
+			// admin came to be one.
+			if err := storage.InsertAudit(ctx, tx, storage.AuditEntry{At: now, Action: storage.AuditBootstrapAdmin, Target: user.ID}); err != nil {
+				return err
+			}
 			user.Admin = true
 			s.log.InfoContext(ctx, "made the bootstrap admin", "user_id", int64(user.ID))
 		}

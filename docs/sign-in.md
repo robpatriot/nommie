@@ -63,7 +63,9 @@ No session is created and no account is created or changed in any of them.
   an account and whether or not the allowlist allows them. Once any admin
   exists the setting does nothing; if the last admin is removed it takes
   effect again. The check and the grant happen in one transaction under a
-  lock, so two instances cannot both grant.
+  lock, so two instances cannot both grant. The grant is recorded in the
+  admin audit log, with no actor, in the same transaction
+  (`docs/api.md`, "Admin").
 - A new user's display name is the name from the provider with the spaces
   at its ends removed and those inside collapsed, or the part of the email
   before the `@` when that leaves nothing. It is cut to 20 characters, and

@@ -88,6 +88,12 @@ const (
 	ErrorCode_ERROR_CODE_CANNOT_START ErrorCode = 24
 	// The page token is not one the server gave out.
 	ErrorCode_ERROR_CODE_INVALID_CURSOR ErrorCode = 25
+	// Only an admin may do this.
+	ErrorCode_ERROR_CODE_NOT_ADMIN ErrorCode = 26
+	// No user has the id. Parameter user_id: the id sent.
+	ErrorCode_ERROR_CODE_USER_NOT_FOUND ErrorCode = 27
+	// An admin cannot revoke their own admin role.
+	ErrorCode_ERROR_CODE_CANNOT_REVOKE_OWN_ADMIN ErrorCode = 28
 )
 
 // Enum value maps for ErrorCode.
@@ -119,34 +125,40 @@ var (
 		23: "ERROR_CODE_CANNOT_REMOVE_SELF",
 		24: "ERROR_CODE_CANNOT_START",
 		25: "ERROR_CODE_INVALID_CURSOR",
+		26: "ERROR_CODE_NOT_ADMIN",
+		27: "ERROR_CODE_USER_NOT_FOUND",
+		28: "ERROR_CODE_CANNOT_REVOKE_OWN_ADMIN",
 	}
 	ErrorCode_value = map[string]int32{
-		"ERROR_CODE_UNSPECIFIED":          0,
-		"ERROR_CODE_UNAUTHENTICATED":      1,
-		"ERROR_CODE_RATE_LIMITED":         2,
-		"ERROR_CODE_SERVICE_UNAVAILABLE":  3,
-		"ERROR_CODE_TIMEOUT":              4,
-		"ERROR_CODE_INTERNAL":             5,
-		"ERROR_CODE_VALIDATION_ERROR":     6,
-		"ERROR_CODE_GAME_NOT_FOUND":       7,
-		"ERROR_CODE_VERSION_CONFLICT":     8,
-		"ERROR_CODE_PHASE_MISMATCH":       9,
-		"ERROR_CODE_OUT_OF_TURN":          10,
-		"ERROR_CODE_BID_NOT_ALLOWED":      11,
-		"ERROR_CODE_CARD_NOT_IN_HAND":     12,
-		"ERROR_CODE_MUST_FOLLOW_SUIT":     13,
-		"ERROR_CODE_NOT_IN_PREGAME":       14,
-		"ERROR_CODE_GAME_OVER":            15,
-		"ERROR_CODE_NO_SEAT_TO_TAKE_BACK": 16,
-		"ERROR_CODE_NOT_HOST":             17,
-		"ERROR_CODE_ALREADY_SEATED":       18,
-		"ERROR_CODE_NOT_SEATED":           19,
-		"ERROR_CODE_GAME_FULL":            20,
-		"ERROR_CODE_FREE_SEAT_AVAILABLE":  21,
-		"ERROR_CODE_SEAT_NOT_AI":          22,
-		"ERROR_CODE_CANNOT_REMOVE_SELF":   23,
-		"ERROR_CODE_CANNOT_START":         24,
-		"ERROR_CODE_INVALID_CURSOR":       25,
+		"ERROR_CODE_UNSPECIFIED":             0,
+		"ERROR_CODE_UNAUTHENTICATED":         1,
+		"ERROR_CODE_RATE_LIMITED":            2,
+		"ERROR_CODE_SERVICE_UNAVAILABLE":     3,
+		"ERROR_CODE_TIMEOUT":                 4,
+		"ERROR_CODE_INTERNAL":                5,
+		"ERROR_CODE_VALIDATION_ERROR":        6,
+		"ERROR_CODE_GAME_NOT_FOUND":          7,
+		"ERROR_CODE_VERSION_CONFLICT":        8,
+		"ERROR_CODE_PHASE_MISMATCH":          9,
+		"ERROR_CODE_OUT_OF_TURN":             10,
+		"ERROR_CODE_BID_NOT_ALLOWED":         11,
+		"ERROR_CODE_CARD_NOT_IN_HAND":        12,
+		"ERROR_CODE_MUST_FOLLOW_SUIT":        13,
+		"ERROR_CODE_NOT_IN_PREGAME":          14,
+		"ERROR_CODE_GAME_OVER":               15,
+		"ERROR_CODE_NO_SEAT_TO_TAKE_BACK":    16,
+		"ERROR_CODE_NOT_HOST":                17,
+		"ERROR_CODE_ALREADY_SEATED":          18,
+		"ERROR_CODE_NOT_SEATED":              19,
+		"ERROR_CODE_GAME_FULL":               20,
+		"ERROR_CODE_FREE_SEAT_AVAILABLE":     21,
+		"ERROR_CODE_SEAT_NOT_AI":             22,
+		"ERROR_CODE_CANNOT_REMOVE_SELF":      23,
+		"ERROR_CODE_CANNOT_START":            24,
+		"ERROR_CODE_INVALID_CURSOR":          25,
+		"ERROR_CODE_NOT_ADMIN":               26,
+		"ERROR_CODE_USER_NOT_FOUND":          27,
+		"ERROR_CODE_CANNOT_REVOKE_OWN_ADMIN": 28,
 	}
 )
 
@@ -253,7 +265,7 @@ const file_nommie_v1_error_proto_rawDesc = "" +
 	"\btrace_id\x18\x03 \x01(\tR\atraceId\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\xa1\x06\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\x82\a\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aERROR_CODE_UNAUTHENTICATED\x10\x01\x12\x1b\n" +
@@ -281,7 +293,10 @@ const file_nommie_v1_error_proto_rawDesc = "" +
 	"\x16ERROR_CODE_SEAT_NOT_AI\x10\x16\x12!\n" +
 	"\x1dERROR_CODE_CANNOT_REMOVE_SELF\x10\x17\x12\x1b\n" +
 	"\x17ERROR_CODE_CANNOT_START\x10\x18\x12\x1d\n" +
-	"\x19ERROR_CODE_INVALID_CURSOR\x10\x19B\x9e\x01\n" +
+	"\x19ERROR_CODE_INVALID_CURSOR\x10\x19\x12\x18\n" +
+	"\x14ERROR_CODE_NOT_ADMIN\x10\x1a\x12\x1d\n" +
+	"\x19ERROR_CODE_USER_NOT_FOUND\x10\x1b\x12&\n" +
+	"\"ERROR_CODE_CANNOT_REVOKE_OWN_ADMIN\x10\x1cB\x9e\x01\n" +
 	"\rcom.nommie.v1B\n" +
 	"ErrorProtoP\x01Z<github.com/robpatriot/nommie/internal/gen/nommie/v1;nommiev1\xa2\x02\x03NXX\xaa\x02\tNommie.V1\xca\x02\tNommie\\V1\xe2\x02\x15Nommie\\V1\\GPBMetadata\xea\x02\n" +
 	"Nommie::V1b\x06proto3"

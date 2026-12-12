@@ -107,6 +107,18 @@ func (e *env) user() engine.PlayerID {
 	return id
 }
 
+// makeAdmin makes the user an admin, as a grant would, but records nothing
+// in the audit log.
+func (e *env) makeAdmin(id engine.PlayerID) {
+	e.t.Helper()
+	err := pgx.BeginFunc(e.t.Context(), e.pool, func(tx pgx.Tx) error {
+		return storage.SetUserAdmin(e.t.Context(), tx, id, true)
+	})
+	if err != nil {
+		e.t.Fatalf("making user %d an admin: %v", id, err)
+	}
+}
+
 // pregame creates a user and an unstarted game they host.
 func (e *env) pregame() (storage.GameID, engine.PlayerID) {
 	e.t.Helper()

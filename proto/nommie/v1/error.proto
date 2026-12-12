@@ -70,6 +70,13 @@ enum ErrorCode {
 
   // The page token is not one the server gave out.
   ERROR_CODE_INVALID_CURSOR = 25;
+
+  // Only an admin may do this.
+  ERROR_CODE_NOT_ADMIN = 26;
+  // No user has the id. Parameter user_id: the id sent.
+  ERROR_CODE_USER_NOT_FOUND = 27;
+  // An admin cannot revoke their own admin role.
+  ERROR_CODE_CANNOT_REVOKE_OWN_ADMIN = 28;
 }
 
 // ErrorDetail is carried in the details of every error the server's own code
