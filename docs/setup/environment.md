@@ -71,13 +71,50 @@ Playwright's headless shell is at
   `gh api -X PUT repos/{owner}/{repo}/pulls/<n>/ccr/auto_merge -f merge_method=squash`.
   It waits for checks by subscribing to the pull request's activity, not
   with `gh pr checks --watch`. Open: whether `CLAUDE.md` should name these.
-- The cloud environment's setup script, kept in the environment's settings
-  and not in the repository, installs the golangci-lint that
-  `.golangci-lint-version` names (the image's own copy is older), `column`
-  for `scripts/worktree list`, and a session-start hook in
-  `/root/.claude/settings.json` that starts Docker when it is not running.
-  Whether that hook runs in a new session was not yet seen: if Docker is
+- The cloud environment's setup script is kept in the environment's
+  settings and not in the repository, so the two drift apart silently and
+  this section is the only record of what it does. It installs `column` for
+  `scripts/worktree list` and `just`; the Node major version `.nvmrc` names;
+  Buf and golangci-lint at the versions `.buf-version` and
+  `.golangci-lint-version` pin, because `scripts/lint` and
+  `scripts/generate` refuse any other version and the image's golangci-lint
+  is older than the pin; the front end's packages; the Go toolchain and
+  module cache, so the first Go command of a session does not wait for
+  them; and a session-start hook in `/root/.claude/settings.json`
+  that starts the Docker daemon and then the development Postgres in the
+  background. That hook does run in a new session, and leaves Postgres
+  healthy with the development database present. If Docker is nonetheless
   down, start it with `setsid dockerd >/tmp/dockerd.log 2>&1 &`.
+- Tools come from GitHub's release downloads. The network allows GitHub, the
+  package registries and `vuln.go.dev` and nothing else, so the install
+  command `scripts/lint` prints cannot run there: the proxy refuses
+  `golangci-lint.run` with a 403. Install either tool by its release asset.
+- Anything the script installs for the front end runs from inside `web`.
+  The `pnpm` on the path is the image's own, pinned older, and it reads
+  `packageManager` from the working directory to decide which version to
+  hand over to. From the folder above the checkout there is nothing to read,
+  so it stays on its own version, and `--dir web` does not change that.
+  Only from inside the project does it reach the version pinned there.
+- The image's own Node is 22, older than `.nvmrc` and `web/package.json`
+  accept. The script installs the wanted major under `/opt/node<major>` from
+  `nodejs.org`, checks it against the published SHASUMS, and links `node`,
+  `npm` and `npx` into `/root/.local/bin`, which already sits ahead of
+  `/opt/node22/bin` on the path.
+- **A Node install can report success and change nothing.** The session's
+  environment is not built by sourcing profile scripts, so neither a file in
+  `/etc/profile.d` nor `nvm`, which the image ships at `/opt/nvm`, moves a
+  newer Node ahead of the image's own: the install succeeds, the profile
+  line is correct, and `node --version` still answers 22. Linking into a
+  directory already ahead on the path is what takes effect. Check the
+  version itself rather than the install's exit status.
+- The image's global packages stay in `/opt/node22/lib/node_modules` and go
+  on working under a newer Node, Playwright included: `NODE_PATH` points at
+  them and does not depend on the running version. Launching Chromium
+  through Playwright under Node 26 was tried and works.
+- Node dropped `corepack` from the distribution after 24, so a newer Node
+  brings no `pnpm` of its own. The one on the path stays the image's, which
+  reads `packageManager` from `web/package.json` and hands over to the
+  version pinned there.
 
 ## CI
 
