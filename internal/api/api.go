@@ -13,6 +13,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/robpatriot/nommie/internal/account"
+	"github.com/robpatriot/nommie/internal/admin"
 	"github.com/robpatriot/nommie/internal/auth"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
@@ -54,7 +55,7 @@ type Games interface {
 	CreateGame(ctx context.Context, host engine.PlayerID, name string) (gameservice.Created, error)
 	ChangeTable(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.TableAction, at time.Time) (gameservice.Change, error)
 	Move(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.Action, at time.Time) (gameservice.Change, error)
-	Delete(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64) (gameservice.Change, error)
+	Delete(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, at time.Time) (gameservice.Change, error)
 	View(ctx context.Context, id storage.GameID, player engine.PlayerID) (gameservice.Viewed, error)
 	Version(ctx context.Context, id storage.GameID) (int64, error)
 	WaitingGames(ctx context.Context, player engine.PlayerID) ([]storage.GameID, error)
@@ -93,6 +94,7 @@ type Config struct {
 	Auth     *auth.Service
 	Games    Games
 	Accounts *account.Service
+	Admin    *admin.Service
 	Notifier Notifier
 	AITurns  AITurns
 	// Lobby holds the streams of the lobby. Its Run must be running.
@@ -138,6 +140,8 @@ func NewHandler(cfg Config) http.Handler {
 	}
 	calls.Handle(nommiev1connect.NewGameServiceHandler(games, options))
 	calls.Handle(nommiev1connect.NewLobbyServiceHandler(lobbyService{hub: cfg.Lobby, games: cfg.Games}, options))
+	admins := adminService{admin: cfg.Admin, notifier: cfg.Notifier, log: cfg.Log}
+	calls.Handle(nommiev1connect.NewAdminServiceHandler(admins, options))
 	callLimit := ratelimit.NewByAddress(cfg.Log, cfg.Limits.Calls, cfg.Proxies)
 	mux.Handle(Prefix+"/", http.StripPrefix(Prefix, LimitCalls(callLimit, cfg.Auth.Middleware, calls)))
 

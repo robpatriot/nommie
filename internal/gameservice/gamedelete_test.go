@@ -61,7 +61,7 @@ func TestDeleteByTheHostOfAPregame(t *testing.T) {
 	if e.rowsOfGame(id)["game_seats"] != 2 {
 		t.Fatalf("an unstarted game of two stores %v", e.rowsOfGame(id))
 	}
-	change, err := e.svc.Delete(t.Context(), id, host, e.view(id, host).Version)
+	change, err := e.svc.Delete(t.Context(), id, host, e.view(id, host).Version, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestDeleteByTheHostOfAPregame(t *testing.T) {
 		t.Errorf("View of the deleted game: %v, want ErrNoGame", err)
 	}
 	// A game that is gone answers every call as missing.
-	if _, err := e.svc.Delete(t.Context(), id, host, 1); !errors.Is(err, storage.ErrNoGame) {
+	if _, err := e.svc.Delete(t.Context(), id, host, 1, time.Now()); !errors.Is(err, storage.ErrNoGame) {
 		t.Errorf("Delete of the deleted game: %v, want ErrNoGame", err)
 	}
 	if _, err := e.svc.ChangeTable(t.Context(), id, guest, 1, engine.SetReady{Ready: true}, time.Now()); !errors.Is(err, storage.ErrNoGame) {
@@ -105,7 +105,7 @@ func TestDeleteByTheHostOfAGameInProgress(t *testing.T) {
 			t.Fatalf("a game in progress has no rows in %s: %v", table, rows)
 		}
 	}
-	change, err := e.svc.Delete(t.Context(), id, host, e.view(id, host).Version)
+	change, err := e.svc.Delete(t.Context(), id, host, e.view(id, host).Version, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestDeleteRefusedToThoseWhoAreNotTheHost(t *testing.T) {
 			before := e.view(id, host)
 			rows := e.rowsOfGame(id)
 			for who, p := range map[string]engine.PlayerID{"a seated player": guest, "a stranger": stranger, "a viewer": viewer} {
-				_, err := e.svc.Delete(t.Context(), id, p, before.Version)
+				_, err := e.svc.Delete(t.Context(), id, p, before.Version, time.Now())
 				if !errors.Is(err, gameservice.ErrNotHost) {
 					t.Errorf("Delete by %s: %v, want ErrNotHost", who, err)
 				}
@@ -163,18 +163,18 @@ func TestDeleteChecksTheVersionFirst(t *testing.T) {
 	before := e.view(id, host)
 
 	var conflict gameservice.VersionConflictError
-	if _, err := e.svc.Delete(t.Context(), id, host, before.Version-1); !errors.As(err, &conflict) ||
+	if _, err := e.svc.Delete(t.Context(), id, host, before.Version-1, time.Now()); !errors.As(err, &conflict) ||
 		conflict.Sent != before.Version-1 || conflict.Current != before.Version {
 		t.Errorf("Delete at a stale version: %v, want a conflict between %d and %d", err, before.Version-1, before.Version)
 	}
 	// Even someone who may not delete is told first that the game moved on.
-	if _, err := e.svc.Delete(t.Context(), id, e.user(), before.Version-1); !errors.As(err, &conflict) {
+	if _, err := e.svc.Delete(t.Context(), id, e.user(), before.Version-1, time.Now()); !errors.As(err, &conflict) {
 		t.Errorf("Delete by a stranger at a stale version: %v, want a version conflict", err)
 	}
-	if _, err := e.svc.Delete(t.Context(), id, host, 0); !errors.Is(err, gameservice.ErrNoVersion) {
+	if _, err := e.svc.Delete(t.Context(), id, host, 0, time.Now()); !errors.Is(err, gameservice.ErrNoVersion) {
 		t.Errorf("Delete with no version: %v, want ErrNoVersion", err)
 	}
-	if _, err := e.svc.Delete(t.Context(), missingGame, host, 1); !errors.Is(err, storage.ErrNoGame) {
+	if _, err := e.svc.Delete(t.Context(), missingGame, host, 1, time.Now()); !errors.Is(err, storage.ErrNoGame) {
 		t.Errorf("Delete of a missing game: %v, want ErrNoGame", err)
 	}
 	sameGame(t, e.view(id, host), before)
@@ -190,7 +190,7 @@ func TestDeleteRefusedForAFinishedGame(t *testing.T) {
 	before := e.view(id, host)
 	rows := e.rowsOfGame(id)
 
-	_, err := e.svc.Delete(t.Context(), id, host, before.Version)
+	_, err := e.svc.Delete(t.Context(), id, host, before.Version, time.Now())
 	var over gameservice.GameOverError
 	if !errors.As(err, &over) || over.Phase != engine.PhaseFinished {
 		t.Fatalf("Delete of a finished game by its host: %v, want GameOverError for the finished phase", err)
@@ -213,7 +213,7 @@ func TestDeleteRefusedForAnAbandonedGame(t *testing.T) {
 	}
 	rows := e.rowsOfGame(id)
 
-	_, err := e.svc.Delete(t.Context(), id, host, before.Version)
+	_, err := e.svc.Delete(t.Context(), id, host, before.Version, time.Now())
 	var over gameservice.GameOverError
 	if !errors.As(err, &over) || over.Phase != engine.PhaseAbandoned {
 		t.Fatalf("Delete of an abandoned game by the one who left last: %v, want GameOverError for the abandoned phase", err)
@@ -244,11 +244,11 @@ func TestDeleteBelongsToTheCurrentHost(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			id, host, guest := build()
 			e.table(id, host, engine.Leave{})
-			_, err := e.svc.Delete(t.Context(), id, host, e.view(id, guest).Version)
+			_, err := e.svc.Delete(t.Context(), id, host, e.view(id, guest).Version, time.Now())
 			if !errors.Is(err, gameservice.ErrNotHost) {
 				t.Fatalf("Delete by the former host: %v, want ErrNotHost", err)
 			}
-			change, err := e.svc.Delete(t.Context(), id, guest, e.view(id, guest).Version)
+			change, err := e.svc.Delete(t.Context(), id, guest, e.view(id, guest).Version, time.Now())
 			if err != nil || !change.Deleted {
 				t.Fatalf("Delete by the new host: %+v, %v", change, err)
 			}

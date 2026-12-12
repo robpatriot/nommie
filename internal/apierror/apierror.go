@@ -27,8 +27,8 @@ const (
 	NotFound
 	// Conflict: the request was based on a state that has since changed.
 	Conflict
-	// RuleViolation: the rules of the game refuse the action as things
-	// stand.
+	// RuleViolation: the rules of the game, or of the site, refuse the
+	// action as things stand.
 	RuleViolation
 )
 
@@ -92,11 +92,13 @@ func CategoryOf(code nommiev1.ErrorCode) Category {
 	case nommiev1.ErrorCode_ERROR_CODE_VALIDATION_ERROR,
 		nommiev1.ErrorCode_ERROR_CODE_INVALID_CURSOR:
 		return InvalidArgument
-	case nommiev1.ErrorCode_ERROR_CODE_GAME_NOT_FOUND:
+	case nommiev1.ErrorCode_ERROR_CODE_GAME_NOT_FOUND,
+		nommiev1.ErrorCode_ERROR_CODE_USER_NOT_FOUND:
 		return NotFound
 	case nommiev1.ErrorCode_ERROR_CODE_VERSION_CONFLICT:
 		return Conflict
 	case nommiev1.ErrorCode_ERROR_CODE_NOT_HOST,
+		nommiev1.ErrorCode_ERROR_CODE_NOT_ADMIN,
 		nommiev1.ErrorCode_ERROR_CODE_NOT_SEATED:
 		return PermissionDenied
 	case nommiev1.ErrorCode_ERROR_CODE_PHASE_MISMATCH,
@@ -112,6 +114,7 @@ func CategoryOf(code nommiev1.ErrorCode) Category {
 		nommiev1.ErrorCode_ERROR_CODE_FREE_SEAT_AVAILABLE,
 		nommiev1.ErrorCode_ERROR_CODE_SEAT_NOT_AI,
 		nommiev1.ErrorCode_ERROR_CODE_CANNOT_REMOVE_SELF,
+		nommiev1.ErrorCode_ERROR_CODE_CANNOT_REVOKE_OWN_ADMIN,
 		nommiev1.ErrorCode_ERROR_CODE_CANNOT_START:
 		return RuleViolation
 	}

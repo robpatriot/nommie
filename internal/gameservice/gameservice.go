@@ -359,27 +359,42 @@ func people(view engine.View) []engine.PlayerID {
 	return players
 }
 
-// Delete removes a game and everything stored for it, for its host. version
-// is the version of the game the decision was based on.
+// Delete removes a game and everything stored for it, at the instant at.
+// version is the version of the game the decision was based on.
 //
 // Who may delete is decided here and not by the engine: it is a rule about
-// what the site keeps, not about play. A finished game belongs to the
-// history of everyone who played it, and an abandoned one has no host. The
-// engine says who the host is.
-func (s *Service) Delete(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64) (Change, error) {
+// what the site keeps, not about play. The host may delete a game until it
+// is over: a finished game belongs to the history of everyone who played
+// it, and an abandoned one has no host. The engine says who the host is.
+// An admin may delete any game in any state. The host's rule is applied
+// first, and only a deletion it refuses is an admin's, which is recorded in
+// the audit log in the same transaction. An admin deleting their own game
+// as its host is not recorded: the log holds what the admin role alone
+// made possible.
+func (s *Service) Delete(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, at time.Time) (Change, error) {
 	var waited []engine.PlayerID
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		game, err := lockAt(ctx, tx, id, &version)
 		if err != nil {
 			return err
 		}
-		switch phase := game.State.Phase(); phase {
-		case engine.PhaseFinished, engine.PhaseAbandoned:
-			return GameOverError{Phase: phase}
-		case engine.PhasePregame, engine.PhaseBidding, engine.PhaseTrumpSelection, engine.PhasePlaying:
-		}
-		if host, ok := engine.HostOf(game.State); !ok || host != player {
-			return ErrNotHost
+		if refused := hostMayDelete(game.State, player); refused != nil {
+			admin, err := storage.UserIsAdmin(ctx, tx, player)
+			if err != nil {
+				return err
+			}
+			if !admin {
+				return refused
+			}
+			err = storage.InsertAudit(ctx, tx, storage.AuditEntry{
+				At:     at,
+				Action: storage.AuditDeleteGame,
+				Actor:  player,
+				Game:   &storage.AuditGame{ID: id, Name: game.Name, Phase: game.State.Phase()},
+			})
+			if err != nil {
+				return err
+			}
 		}
 		waited = engine.WaitingOn(game.State)
 		return storage.DeleteGame(ctx, tx, id)
@@ -388,6 +403,20 @@ func (s *Service) Delete(ctx context.Context, id storage.GameID, player engine.P
 		return Change{}, fmt.Errorf("deleting game %d: %w", id, err)
 	}
 	return Change{Deleted: true, Waited: waited, Lobby: true}, nil
+}
+
+// hostMayDelete returns nil if the player is the host of a game that is not
+// over, or the error that refuses them as a host.
+func hostMayDelete(state engine.State, player engine.PlayerID) error {
+	switch phase := state.Phase(); phase {
+	case engine.PhaseFinished, engine.PhaseAbandoned:
+		return GameOverError{Phase: phase}
+	case engine.PhasePregame, engine.PhaseBidding, engine.PhaseTrumpSelection, engine.PhasePlaying:
+	}
+	if host, ok := engine.HostOf(state); !ok || host != player {
+		return ErrNotHost
+	}
+	return nil
 }
 
 // lockAt locks the game and checks that it is still at the version the

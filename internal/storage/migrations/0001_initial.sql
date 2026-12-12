@@ -194,7 +194,34 @@ CREATE TABLE game_results (
     PRIMARY KEY (game_id, seat)
 );
 
+CREATE TYPE admin_action AS ENUM ('bootstrap_admin', 'grant_admin', 'revoke_admin', 'delete_game');
+
+-- The audit log: one row for each change the admin role made, written in the
+-- transaction of the change. A request that changed nothing or was refused
+-- has none. A deleted game keeps its id, name and phase here, with no
+-- reference: the game is gone.
+CREATE TABLE admin_audit (
+    id             bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    at             timestamptz  NOT NULL,
+    action         admin_action NOT NULL,
+    actor_id       bigint       REFERENCES users,
+    target_user_id bigint       REFERENCES users,
+    game_id        bigint,
+    game_name      text,
+    game_phase     game_phase,
+    -- Each action has exactly its own columns.
+    CHECK (action <> 'bootstrap_admin'
+           OR (actor_id IS NULL AND target_user_id IS NOT NULL
+               AND game_id IS NULL AND game_name IS NULL AND game_phase IS NULL)),
+    CHECK (action NOT IN ('grant_admin', 'revoke_admin')
+           OR (actor_id IS NOT NULL AND target_user_id IS NOT NULL
+               AND game_id IS NULL AND game_name IS NULL AND game_phase IS NULL)),
+    CHECK (action <> 'delete_game'
+           OR (actor_id IS NOT NULL AND target_user_id IS NULL
+               AND game_id IS NOT NULL AND game_name IS NOT NULL AND game_phase IS NOT NULL))
+);
+
 -- +goose Down
 
-DROP TABLE game_results, round_scores, plays, tricks, bids, rounds, game_seats, games, sessions, user_settings, users;
-DROP TYPE occupant_kind, trump, game_phase, locale, theme, colour_scheme;
+DROP TABLE admin_audit, game_results, round_scores, plays, tricks, bids, rounds, game_seats, games, sessions, user_settings, users;
+DROP TYPE admin_action, occupant_kind, trump, game_phase, locale, theme, colour_scheme;

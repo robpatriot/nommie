@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/robpatriot/nommie/internal/account"
+	"github.com/robpatriot/nommie/internal/admin"
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
@@ -96,6 +97,7 @@ func newRecordedEnv(t *testing.T) (*gameEnv, *recorded) {
 		Log:      slogTo(logs),
 		Auth:     acc.svc,
 		Accounts: account.New(acc.pool),
+		Admin:    admin.New(acc.pool),
 		Games:    gameservice.New(acc.pool, discard()),
 		Notifier: notifier,
 		AITurns:  noAITurns{},

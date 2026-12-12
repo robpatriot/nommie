@@ -112,15 +112,21 @@ func accountError(err error) error {
 }
 
 // announce tells every server process that the player's account changed,
-// so that each of their open streams sends it. A failure is logged and
-// fails nothing: the streams find the change at their next silence.
+// so that each of their open streams sends it.
 func (u userService) announce(ctx context.Context, player engine.PlayerID, lobby bool) {
+	announceUser(ctx, u.notifier, u.log, player, lobby)
+}
+
+// announceUser tells every server process that the user's account changed.
+// A failure is logged and fails nothing: the streams find the change at
+// their next silence.
+func announceUser(ctx context.Context, notifier Notifier, log *slog.Logger, player engine.PlayerID, lobby bool) {
 	// The change stands even if its caller has gone, so the news of it is
 	// sent regardless, within a limit of its own.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), callTimeout)
 	defer cancel()
-	if err := u.notifier.UserChanged(ctx, player, lobby); err != nil {
-		u.log.WarnContext(ctx, "a change to an account was not announced", "user_id", int64(player), "error", err)
+	if err := notifier.UserChanged(ctx, player, lobby); err != nil {
+		log.WarnContext(ctx, "a change to an account was not announced", "user_id", int64(player), "error", err)
 	}
 }
 

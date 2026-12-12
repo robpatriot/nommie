@@ -118,7 +118,7 @@ func (g gameService) DeleteGame(ctx context.Context, req *connect.Request[nommie
 		return nil, err
 	}
 	id := storage.GameID(req.Msg.GetGameId())
-	change, err := g.games.Delete(ctx, id, player, req.Msg.GetVersion())
+	change, err := g.games.Delete(ctx, id, player, req.Msg.GetVersion(), time.Now())
 	if err != nil {
 		return nil, gameError(err)
 	}

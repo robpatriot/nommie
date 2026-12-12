@@ -33,6 +33,24 @@ func phaseColumn(phase engine.Phase) (db.GamePhase, error) {
 	return "", fmt.Errorf("phase %d is not a phase", phase)
 }
 
+func phaseOf(column db.GamePhase) (engine.Phase, error) {
+	switch column {
+	case db.GamePhasePregame:
+		return engine.PhasePregame, nil
+	case db.GamePhaseBidding:
+		return engine.PhaseBidding, nil
+	case db.GamePhaseTrumpSelection:
+		return engine.PhaseTrumpSelection, nil
+	case db.GamePhasePlaying:
+		return engine.PhasePlaying, nil
+	case db.GamePhaseFinished:
+		return engine.PhaseFinished, nil
+	case db.GamePhaseAbandoned:
+		return engine.PhaseAbandoned, nil
+	}
+	return 0, fmt.Errorf("phase %q is not a phase", column)
+}
+
 func trumpColumn(trump engine.Trump) (db.Trump, error) {
 	switch trump {
 	case engine.TrumpClubs:

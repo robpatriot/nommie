@@ -1,8 +1,8 @@
 # Back end: the rest of step 6
 
 Step 6 is the API and sign-in, planned as nine pull requests. The first
-seven are built, the seventh in three parts, and the eighth is split into
-two units, of which settings is built; what they built is described in
+eight are built, the seventh in three parts and the eighth in two units
+(settings, then admin); what they built is described in
 `docs/api.md`, `docs/live-updates.md`, `docs/ai-turns.md` and
 `docs/sign-in.md`. This file holds what is left.
 
@@ -44,15 +44,23 @@ Next: the second unit, admin, in a design session of its own.
 
 ## Eighth pull request, second unit: admin
 
-User search, granting and revoking admin, the audit log, and an admin's
-deletion of a game (D-11, D-24). The admin audit table comes with it.
+Built: `AdminService` (`SearchUsers`, `GrantAdmin`, `RevokeAdmin`,
+`ListAuditLog`), the `admin_audit` table, the bootstrap admin's entry at
+sign-in, and `DeleteGame` widened to admins. Described in `docs/api.md`
+("Admin" and "Deleting a game"), `docs/sign-in.md` and
+`docs/live-updates.md`; the audit log's scope and the one delete call are
+recorded in `docs/adr/` (0003, 0004), and D-11, D-17, D-20 and D-24 are
+brought up to date. The package `internal/admin` holds the search, the
+grant and revoke, and the log's reading; the game service writes an
+admin deletion's entry itself.
 
-- Revoking admin takes `storage.LockAdmins` before applying the last-admin
-  rule, as sign-in does before deciding anything from whether an admin
-  exists.
-- Granting or revoking admin can tell the person's open pages by calling
-  `notify.UserChanged`: the `account` message on the user stream already
-  carries the admin flag.
+- No last-admin rule exists: an admin cannot revoke their own role, and
+  the caller's flag is read again under `storage.LockAdmins`, so the
+  caller always remains an admin.
+- The front end's admin page, and the game page's delete button for an
+  admin, are step 7's eighth step.
+
+Next: the ninth pull request.
 
 ## Ninth pull request: running it all together
 

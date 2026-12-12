@@ -79,8 +79,10 @@ type GameServiceClient interface {
 	// GetGame returns a game as the caller may see it. Anyone signed in may
 	// view any game.
 	GetGame(context.Context, *connect.Request[v1.GetGameRequest]) (*connect.Response[v1.GetGameResponse], error)
-	// DeleteGame removes a game and everything stored for it. Only the host
-	// may, and not once the game is finished or abandoned.
+	// DeleteGame removes a game and everything stored for it. Its host may
+	// until the game is finished or abandoned. An admin may delete any game in
+	// any state, and a deletion only an admin could make is recorded in the
+	// audit log.
 	DeleteGame(context.Context, *connect.Request[v1.DeleteGameRequest]) (*connect.Response[v1.DeleteGameResponse], error)
 	// WatchGame sends the game as the caller may see it, now and after every
 	// change, until the caller closes the stream. Anyone signed in may watch
@@ -350,8 +352,10 @@ type GameServiceHandler interface {
 	// GetGame returns a game as the caller may see it. Anyone signed in may
 	// view any game.
 	GetGame(context.Context, *connect.Request[v1.GetGameRequest]) (*connect.Response[v1.GetGameResponse], error)
-	// DeleteGame removes a game and everything stored for it. Only the host
-	// may, and not once the game is finished or abandoned.
+	// DeleteGame removes a game and everything stored for it. Its host may
+	// until the game is finished or abandoned. An admin may delete any game in
+	// any state, and a deletion only an admin could make is recorded in the
+	// audit log.
 	DeleteGame(context.Context, *connect.Request[v1.DeleteGameRequest]) (*connect.Response[v1.DeleteGameResponse], error)
 	// WatchGame sends the game as the caller may see it, now and after every
 	// change, until the caller closes the stream. Anyone signed in may watch

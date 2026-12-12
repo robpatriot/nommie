@@ -1,6 +1,8 @@
 package api
 
 import (
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
@@ -334,4 +336,49 @@ func localeFromWire(locale nommiev1.Locale) storage.Locale {
 	case nommiev1.Locale_LOCALE_UNSPECIFIED:
 	}
 	return 0
+}
+
+func adminUserToWire(user storage.AdminUser) *nommiev1.AdminUser {
+	return &nommiev1.AdminUser{
+		User:      &nommiev1.User{Id: int64(user.ID), DisplayName: user.DisplayName, Admin: user.Admin},
+		Email:     user.Email,
+		CreatedAt: timestamppb.New(user.CreatedAt),
+	}
+}
+
+func auditActionToWire(action storage.AuditAction) nommiev1.AuditAction {
+	switch action {
+	case storage.AuditBootstrapAdmin:
+		return nommiev1.AuditAction_AUDIT_ACTION_BOOTSTRAP_ADMIN
+	case storage.AuditGrantAdmin:
+		return nommiev1.AuditAction_AUDIT_ACTION_GRANT_ADMIN
+	case storage.AuditRevokeAdmin:
+		return nommiev1.AuditAction_AUDIT_ACTION_REVOKE_ADMIN
+	case storage.AuditDeleteGame:
+		return nommiev1.AuditAction_AUDIT_ACTION_DELETE_GAME
+	}
+	return nommiev1.AuditAction_AUDIT_ACTION_UNSPECIFIED
+}
+
+func auditUserToWire(user *storage.AuditUser) *nommiev1.User {
+	if user == nil {
+		return nil
+	}
+	return &nommiev1.User{Id: int64(user.ID), DisplayName: user.DisplayName, Admin: user.Admin}
+}
+
+func auditEntryToWire(record storage.AuditRecord) *nommiev1.AuditEntry {
+	entry := &nommiev1.AuditEntry{
+		Id:     record.ID,
+		At:     timestamppb.New(record.At),
+		Action: auditActionToWire(record.Action),
+		Actor:  auditUserToWire(record.Actor),
+		Target: auditUserToWire(record.Target),
+	}
+	if game := record.Game; game != nil {
+		entry.GameId = int64(game.ID)
+		entry.GameName = game.Name
+		entry.GamePhase = phaseToWire(game.Phase)
+	}
+	return entry
 }

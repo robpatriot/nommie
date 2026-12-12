@@ -18,6 +18,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/robpatriot/nommie/internal/account"
+	"github.com/robpatriot/nommie/internal/admin"
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
@@ -75,6 +76,7 @@ func (s *streamEnv) serve(log *slog.Logger) (nommiev1connect.GameServiceClient, 
 		Log:      log,
 		Auth:     s.acc.svc,
 		Accounts: account.New(s.acc.pool),
+		Admin:    admin.New(s.acc.pool),
 		Games:    games,
 		Notifier: n,
 		AITurns:  noAITurns{},

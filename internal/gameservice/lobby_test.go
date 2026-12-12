@@ -120,7 +120,7 @@ func TestTheLobbyMarkOfChangesToAStartedGame(t *testing.T) {
 	requireLobby(t, "taking the seat back", e.table(id, guest, engine.TakeSeatBack{}), true)
 
 	version := e.view(id, host).Version
-	c, err := e.svc.Delete(t.Context(), id, host, version)
+	c, err := e.svc.Delete(t.Context(), id, host, version, time.Now())
 	if err != nil {
 		t.Fatalf("deleting the game: %v", err)
 	}

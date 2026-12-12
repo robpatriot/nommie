@@ -203,7 +203,9 @@ order of a list without altering who is waited on, and the same rule covers
 it. Nobody else's list can have changed. A change that leaves a game in
 its pregame wakes no user stream, and creating a game is announced for the
 lobby alone: nobody can be watching the game yet. A change to an account
-wakes that person's streams alone.
+wakes that person's streams alone. An admin's grant or revoke of someone's
+admin role is a change to that person's account, announced without the
+lobby's mark; one that changed nothing is not announced.
 
 Failures of the database, the ways a stream ends, the check of its request,
 its rate limit and its session are as for the game stream.

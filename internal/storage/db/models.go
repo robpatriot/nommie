@@ -11,6 +11,50 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AdminAction string
+
+const (
+	AdminActionBootstrapAdmin AdminAction = "bootstrap_admin"
+	AdminActionGrantAdmin     AdminAction = "grant_admin"
+	AdminActionRevokeAdmin    AdminAction = "revoke_admin"
+	AdminActionDeleteGame     AdminAction = "delete_game"
+)
+
+func (e *AdminAction) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = AdminAction(s)
+	case string:
+		*e = AdminAction(s)
+	default:
+		return fmt.Errorf("unsupported scan type for AdminAction: %T", src)
+	}
+	return nil
+}
+
+type NullAdminAction struct {
+	AdminAction AdminAction
+	Valid       bool // Valid is true if AdminAction is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullAdminAction) Scan(value interface{}) error {
+	if value == nil {
+		ns.AdminAction, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.AdminAction.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullAdminAction) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.AdminAction), nil
+}
+
 type ColourScheme string
 
 const (
@@ -274,6 +318,17 @@ func (ns NullTrump) Value() (driver.Value, error) {
 		return nil, nil
 	}
 	return string(ns.Trump), nil
+}
+
+type AdminAudit struct {
+	ID           int64
+	At           pgtype.Timestamptz
+	Action       AdminAction
+	ActorID      pgtype.Int8
+	TargetUserID pgtype.Int8
+	GameID       pgtype.Int8
+	GameName     pgtype.Text
+	GamePhase    NullGamePhase
 }
 
 type Bid struct {

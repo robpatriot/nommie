@@ -215,8 +215,8 @@ export const HeartbeatSchema: GenMessage<Heartbeat> = /*@__PURE__*/
   messageDesc(file_nommie_v1_game_service, 8);
 
 /**
- * GameDeleted says the game is gone: its host deleted it, or the last
- * person left it before it started. It is the stream's last message.
+ * GameDeleted says the game is gone: its host or an admin deleted it, or
+ * the last person left it before it started. It is the stream's last message.
  *
  * @generated from message nommie.v1.GameDeleted
  */
@@ -837,8 +837,10 @@ export const GameService: GenService<{
     output: typeof GetGameResponseSchema;
   },
   /**
-   * DeleteGame removes a game and everything stored for it. Only the host
-   * may, and not once the game is finished or abandoned.
+   * DeleteGame removes a game and everything stored for it. Its host may
+   * until the game is finished or abandoned. An admin may delete any game in
+   * any state, and a deletion only an admin could make is recorded in the
+   * audit log.
    *
    * @generated from rpc nommie.v1.GameService.DeleteGame
    */
