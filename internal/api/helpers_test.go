@@ -128,6 +128,14 @@ func (f userFunc) GetMe(ctx context.Context, r *connect.Request[nommiev1.GetMeRe
 	return f(ctx, r)
 }
 
+func (userFunc) SetDisplayName(context.Context, *connect.Request[nommiev1.SetDisplayNameRequest]) (*connect.Response[nommiev1.SetDisplayNameResponse], error) {
+	return nil, errors.New("not served")
+}
+
+func (userFunc) SetSetting(context.Context, *connect.Request[nommiev1.SetSettingRequest]) (*connect.Response[nommiev1.SetSettingResponse], error) {
+	return nil, errors.New("not served")
+}
+
 func (userFunc) WatchUser(context.Context, *connect.Request[nommiev1.WatchUserRequest], *connect.ServerStream[nommiev1.WatchUserResponse]) error {
 	return errors.New("not served")
 }

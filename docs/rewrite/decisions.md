@@ -53,7 +53,7 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
 - Spectating. Any signed-in user may watch any game, since all games are public (D-02).
 - The host adds and removes AI seats. A human who leaves mid-game is replaced by an AI and may rejoin.
 - The full 26-round game with the current rules; score table and round history; last-trick display.
-- Settings: theme, colour scheme, language, card-play confirmation, trick display pause.
+- Settings: theme (standard, high roller and oldtime, all offered), colour scheme, language, card-play confirmation, trick display pause.
 - Five languages. The guide page.
 - Admin page: search users, grant and revoke admin, audit log.
 - Rate limiting and redaction of personal data from logs, with simpler implementations.
@@ -161,7 +161,7 @@ Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api`
 - An action's response carries the game's new version and nothing of its state. The stream delivers every change, the caller's own included, so a response that carried state would give the page two sources to put in order. The version tells the page which update confirms its pending move (D-19). A unary call that returns the state exists for reads outside a stream.
 - Deliver updates on two server-streaming calls per tab:
   - `WatchGame(game_id, last_version)` — game snapshots and heartbeats, and a message for a game that was deleted (D-24). It carries no events (D-18).
-  - `WatchUser(last_token)` — the user's waiting-games list (D-29) and nothing else. Keep it open on every page, not only in a game.
+  - `WatchUser(last_token)` — the user's account, with their settings, sent first and again on any change, and their waiting-games list (D-29). Keep it open on every page, not only in a game.
 - Accept two streams per tab. Merge them into one only if problems appear.
 - Require HTTP/2 between browser and Caddy (the default). A user forced down to HTTP/1.1 still gets a working app, limited to about six connections per site.
 - **Fallback:** the spike passed (D-07), so this is not planned. If a real network later defeats the streams, carry the same protobuf messages over a WebSocket; only the transport layer changes.
@@ -920,7 +920,7 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 
 - When a trick completes, highlight the winning card and the winner's seat for the duration of the pause. The server states the winner in the state (D-18); the interface works nothing out.
 - The pause is controlled by three per-user settings:
-  - **pause length** in seconds, defaulting to 2; 0 means no pause anywhere;
+  - **pause length**, stored and sent as whole milliseconds from 0 to 10000, defaulting to 2000; 0 means no pause anywhere. The page shows and takes it in seconds;
   - **pause between tricks**, a checkbox;
   - **pause at the end of a round**, a checkbox.
   The one length applies wherever a box is ticked. Both boxes are ticked by default.

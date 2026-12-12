@@ -30,3 +30,83 @@ SELECT pg_advisory_xact_lock(hashtext('nommie.admins'));
 SELECT id, display_name
 FROM users
 WHERE id = ANY(sqlc.arg(ids)::bigint[]);
+
+-- A racing first sign-in finds the row the first one made.
+-- name: InsertUserSettings :exec
+INSERT INTO user_settings (user_id) VALUES ($1)
+ON CONFLICT DO NOTHING;
+
+-- An account is the user and their settings. Each write below changes one
+-- column and returns the whole account, the same columns as this, so that
+-- no second statement reads it back.
+-- name: AccountByID :one
+SELECT u.id, u.display_name, u.is_admin,
+       s.colour_scheme, s.theme, s.locale, s.confirm_card_play,
+       s.pause_ms, s.pause_between_tricks, s.pause_at_round_end
+FROM users u
+JOIN user_settings s ON s.user_id = u.id
+WHERE u.id = $1;
+
+-- name: SetDisplayName :one
+UPDATE users u SET display_name = $2
+FROM user_settings s
+WHERE u.id = $1 AND s.user_id = u.id
+RETURNING u.id, u.display_name, u.is_admin,
+          s.colour_scheme, s.theme, s.locale, s.confirm_card_play,
+          s.pause_ms, s.pause_between_tricks, s.pause_at_round_end;
+
+-- name: SetColourScheme :one
+UPDATE user_settings s SET colour_scheme = $2
+FROM users u
+WHERE s.user_id = $1 AND u.id = s.user_id
+RETURNING u.id, u.display_name, u.is_admin,
+          s.colour_scheme, s.theme, s.locale, s.confirm_card_play,
+          s.pause_ms, s.pause_between_tricks, s.pause_at_round_end;
+
+-- name: SetTheme :one
+UPDATE user_settings s SET theme = $2
+FROM users u
+WHERE s.user_id = $1 AND u.id = s.user_id
+RETURNING u.id, u.display_name, u.is_admin,
+          s.colour_scheme, s.theme, s.locale, s.confirm_card_play,
+          s.pause_ms, s.pause_between_tricks, s.pause_at_round_end;
+
+-- name: SetLocale :one
+UPDATE user_settings s SET locale = $2
+FROM users u
+WHERE s.user_id = $1 AND u.id = s.user_id
+RETURNING u.id, u.display_name, u.is_admin,
+          s.colour_scheme, s.theme, s.locale, s.confirm_card_play,
+          s.pause_ms, s.pause_between_tricks, s.pause_at_round_end;
+
+-- name: SetConfirmCardPlay :one
+UPDATE user_settings s SET confirm_card_play = $2
+FROM users u
+WHERE s.user_id = $1 AND u.id = s.user_id
+RETURNING u.id, u.display_name, u.is_admin,
+          s.colour_scheme, s.theme, s.locale, s.confirm_card_play,
+          s.pause_ms, s.pause_between_tricks, s.pause_at_round_end;
+
+-- name: SetPauseMs :one
+UPDATE user_settings s SET pause_ms = $2
+FROM users u
+WHERE s.user_id = $1 AND u.id = s.user_id
+RETURNING u.id, u.display_name, u.is_admin,
+          s.colour_scheme, s.theme, s.locale, s.confirm_card_play,
+          s.pause_ms, s.pause_between_tricks, s.pause_at_round_end;
+
+-- name: SetPauseBetweenTricks :one
+UPDATE user_settings s SET pause_between_tricks = $2
+FROM users u
+WHERE s.user_id = $1 AND u.id = s.user_id
+RETURNING u.id, u.display_name, u.is_admin,
+          s.colour_scheme, s.theme, s.locale, s.confirm_card_play,
+          s.pause_ms, s.pause_between_tricks, s.pause_at_round_end;
+
+-- name: SetPauseAtRoundEnd :one
+UPDATE user_settings s SET pause_at_round_end = $2
+FROM users u
+WHERE s.user_id = $1 AND u.id = s.user_id
+RETURNING u.id, u.display_name, u.is_admin,
+          s.colour_scheme, s.theme, s.locale, s.confirm_card_play,
+          s.pause_ms, s.pause_between_tricks, s.pause_at_round_end;

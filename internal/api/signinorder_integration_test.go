@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/robpatriot/nommie/internal/account"
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/auth"
 	"github.com/robpatriot/nommie/internal/ratelimit"
@@ -56,7 +57,7 @@ func TestARefusedCallCostsNoQuery(t *testing.T) {
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 	svc, counter := tracedService(t, a)
 	h := api.NewHandler(api.Config{
-		Log: discard(), Auth: svc,
+		Log: discard(), Auth: svc, Accounts: account.New(a.pool),
 		Limits: api.Limits{Calls: slow(1), SignIn: roomy},
 	})
 	srv := start(t, h)
@@ -95,7 +96,7 @@ func TestARefusedSignInRequestCostsNoQuery(t *testing.T) {
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 	svc, counter := tracedService(t, a)
 	h := api.NewHandler(api.Config{
-		Log: discard(), Auth: svc,
+		Log: discard(), Auth: svc, Accounts: account.New(a.pool),
 		Limits: api.Limits{Calls: roomy, SignIn: ratelimit.Limit{Burst: 1, Every: time.Hour}},
 	})
 	srv := start(t, h)

@@ -21,7 +21,10 @@ const FieldParam = "field"
 // taken for a real one. A number the enum does not define is refused too.
 //
 // It looks at every enum the request could hold, at any depth, so a new call
-// is covered without a line being written for it.
+// is covered without a line being written for it. The one exception is an
+// enum in a oneof that is not the member set: choosing another member is
+// choosing none of it. Which member, if any, a call needs is its own to
+// check.
 func checkRequest(request any) error {
 	message, ok := request.(proto.Message)
 	if !ok {
@@ -56,6 +59,8 @@ func unspecified(message protoreflect.Message, prefix string, depth int) string 
 					return found
 				}
 			}
+		case field.ContainingOneof() != nil && field.Kind() == protoreflect.EnumKind && !message.Has(field):
+			// Another member of the oneof, or none, is set.
 		default:
 			if found := unspecifiedValue(field, message.Get(field), path, depth); found != "" {
 				return found

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/robpatriot/nommie/internal/account"
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
@@ -31,8 +32,9 @@ type announcement struct {
 // recorded is a notifier that records what is announced. Nothing watches
 // through it.
 type recorded struct {
-	mu    sync.Mutex
-	calls []announcement
+	mu        sync.Mutex
+	calls     []announcement
+	userCalls []userAnnouncement
 }
 
 func (r *recorded) GameChanged(_ context.Context, id storage.GameID, waited []engine.PlayerID, lobby bool) error {
@@ -47,6 +49,29 @@ func (r *recorded) GameChanged(_ context.Context, id storage.GameID, waited []en
 	defer r.mu.Unlock()
 	r.calls = append(r.calls, announcement{game: id, users: users, lobby: lobby})
 	return nil
+}
+
+// userAnnouncement is one call of UserChanged.
+type userAnnouncement struct {
+	user  int64
+	lobby bool
+}
+
+func (r *recorded) UserChanged(_ context.Context, id engine.PlayerID, lobby bool) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.userCalls = append(r.userCalls, userAnnouncement{user: int64(id), lobby: lobby})
+	return nil
+}
+
+// takeUsers returns the announcements that a user changed made since it was
+// last called.
+func (r *recorded) takeUsers() []userAnnouncement {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	calls := r.userCalls
+	r.userCalls = nil
+	return calls
 }
 
 func (r *recorded) WatchGame(storage.GameID) (<-chan struct{}, func()) { return nil, func() {} }
@@ -70,6 +95,7 @@ func newRecordedEnv(t *testing.T) (*gameEnv, *recorded) {
 	srv := start(t, api.NewHandler(api.Config{
 		Log:      slogTo(logs),
 		Auth:     acc.svc,
+		Accounts: account.New(acc.pool),
 		Games:    gameservice.New(acc.pool, discard()),
 		Notifier: notifier,
 		AITurns:  noAITurns{},

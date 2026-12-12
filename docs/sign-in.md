@@ -68,7 +68,7 @@ No session is created and no account is created or changed in any of them.
   at its ends removed and those inside collapsed, or the part of the email
   before the `@` when that leaves nothing. It is cut to 20 characters, and
   a space the cut leaves at the end is removed. Later sign-ins never change
-  it.
+  it, nor a name the person has since chosen (`docs/api.md`).
 
 ## Sessions
 

@@ -1,5 +1,5 @@
-// Package userstream follows one person's waiting games: it decides what a
-// stream of them sends and when. It knows nothing of the transport; the API
+// Package userstream follows one person's account and waiting games: it
+// decides what a stream of them sends and when. It knows nothing of the transport; the API
 // gives it somewhere to send and turns what it sends into messages.
 package userstream
 
@@ -22,16 +22,24 @@ type Games interface {
 	WaitingGames(ctx context.Context, player engine.PlayerID) ([]storage.GameID, error)
 }
 
-// A Notifier wakes a stream when its person's waiting games may have
-// changed.
+// Accounts reads a person's account. The account service is one.
+type Accounts interface {
+	Get(ctx context.Context, player engine.PlayerID) (storage.Account, error)
+}
+
+// A Notifier wakes a stream when its person's waiting games or account may
+// have changed.
 type Notifier interface {
 	// WatchUser returns a channel that receives whenever the games waiting
-	// on the user may have changed, and a function that ends the watch.
+	// on the user or the user's account may have changed, and a function
+	// that ends the watch.
 	WatchUser(id engine.PlayerID) (changed <-chan struct{}, stop func())
 }
 
 // A Sink is where a stream sends. An error from it ends the stream.
 type Sink interface {
+	// Account sends the person's account as it now stands.
+	Account(account storage.Account) error
 	// Waiting sends the whole list as it now stands. token names this list:
 	// the same games in the same order always have the same token.
 	Waiting(games []storage.GameID, token string) error
@@ -40,34 +48,40 @@ type Sink interface {
 	Heartbeat(token string) error
 }
 
-// Streams opens streams of waiting games.
+// Streams opens streams of accounts and waiting games.
 type Streams struct {
 	games    Games
+	accounts Accounts
 	notifier Notifier
 	stopping <-chan struct{}
 }
 
 // New returns what opens streams. Closing stopping ends every open stream,
 // so that its page connects again at once; nil never does.
-func New(games Games, notifier Notifier, stopping <-chan struct{}) *Streams {
-	return &Streams{games: games, notifier: notifier, stopping: stopping}
+func New(games Games, accounts Accounts, notifier Notifier, stopping <-chan struct{}) *Streams {
+	return &Streams{games: games, accounts: accounts, notifier: notifier, stopping: stopping}
 }
 
-// A stream is one person following their waiting games.
+// A stream is one person following their account and waiting games.
 type stream struct {
-	games  Games
-	player engine.PlayerID
-	sink   Sink
+	games    Games
+	accounts Accounts
+	player   engine.PlayerID
+	sink     Sink
 	// held names the list the person holds: the one they said they had,
 	// then the latest sent.
 	held string
+	// account is the account last sent. The person holds it.
+	account storage.Account
 	// sent counts the messages sent.
 	sent int
 }
 
-// Run sends player's waiting games to sink, now and whenever the list
-// changes, until ctx ends, the server stops or something fails. lastToken
-// names the list the person already holds, or is empty.
+// Run sends player's account and then their waiting games to sink, and
+// each again whenever it changes, until ctx ends, the server stops or
+// something fails. lastToken names the list the person already holds, or is
+// empty. The account has no token: it is a few bytes, and is sent at every
+// opening.
 //
 // It returns nil when the server stopped, and ctx's error when ctx ended.
 func (s *Streams) Run(ctx context.Context, player engine.PlayerID, lastToken string, sink Sink) error {
@@ -86,11 +100,19 @@ func (s *Streams) Run(ctx context.Context, player engine.PlayerID, lastToken str
 
 	// No list has the empty token, so someone who holds nothing is sent the
 	// list, even an empty one.
-	st := &stream{games: s.games, player: player, sink: sink, held: lastToken}
+	st := &stream{games: s.games, accounts: s.accounts, player: player, sink: sink, held: lastToken}
+	account, err := st.readAccount(ctx)
+	if err != nil {
+		return err
+	}
+	if err := st.sendAccount(account); err != nil {
+		return err
+	}
+	opened := st.sent
 	if err := st.update(ctx); err != nil {
 		return err
 	}
-	if st.sent == 0 {
+	if st.sent == opened {
 		if err := st.heartbeat(); err != nil {
 			return err
 		}
@@ -106,13 +128,14 @@ func (s *Streams) Run(ctx context.Context, player engine.PlayerID, lastToken str
 		case <-s.stopping:
 			return nil
 		case <-changed:
-			if err := st.update(ctx); err != nil {
+			if err := st.updateAll(ctx); err != nil {
 				return err
 			}
 		case <-silence.C:
-			// A change that went unannounced is found here, and a list
-			// that has not changed is answered with the sign of life due.
-			if err := st.update(ctx); err != nil {
+			// A change that went unannounced is found here, and a list and
+			// account that have not changed are answered with the sign of
+			// life due.
+			if err := st.updateAll(ctx); err != nil {
 				return err
 			}
 			if st.sent == before {
@@ -128,6 +151,36 @@ func (s *Streams) Run(ctx context.Context, player engine.PlayerID, lastToken str
 			silence.Reset(liveness.HeartbeatInterval)
 		}
 	}
+}
+
+// updateAll sends the list and the account, each only if it changed.
+func (st *stream) updateAll(ctx context.Context) error {
+	if err := st.update(ctx); err != nil {
+		return err
+	}
+	account, err := st.readAccount(ctx)
+	if err != nil {
+		return err
+	}
+	if account == st.account {
+		return nil
+	}
+	return st.sendAccount(account)
+}
+
+func (st *stream) readAccount(ctx context.Context) (storage.Account, error) {
+	return liveness.Read(ctx, func(ctx context.Context) (storage.Account, error) {
+		return st.accounts.Get(ctx, st.player)
+	})
+}
+
+func (st *stream) sendAccount(account storage.Account) error {
+	if err := st.sink.Account(account); err != nil {
+		return err
+	}
+	st.account = account
+	st.sent++
+	return nil
 }
 
 // update reads the list and sends it if it is not the one the person holds.

@@ -36,7 +36,7 @@ type list = []storage.GameID
 // message is what the sink was sent. games is the list formatted, so that a
 // message can be compared.
 type message struct {
-	kind  string // "waiting" or "heartbeat"
+	kind  string // "waiting", "heartbeat" or "account"
 	games string
 	token string
 }
@@ -46,6 +46,12 @@ func waiting(games list, token string) message {
 }
 
 func beat(token string) message { return message{"heartbeat", "", token} }
+
+// accountMessage is an account sent, formatted into games so that it can be
+// compared.
+func accountMessage(account storage.Account) message {
+	return message{"account", fmt.Sprint(account), ""}
+}
 
 // ---- fakes ----
 
@@ -105,6 +111,42 @@ func (g *fakeGames) WaitingGames(ctx context.Context, player engine.PlayerID) ([
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return slices.Clone(g.games), nil
+}
+
+// fakeAccounts holds one account and counts its reads.
+type fakeAccounts struct {
+	mu      sync.Mutex
+	log     *callLog
+	account storage.Account
+	reads   int
+	gotWho  engine.PlayerID
+	// onRead runs before a read, with the number of the call from 1. An error
+	// it returns is the read's. It may block, and may change the account.
+	onRead func(ctx context.Context, n int) error
+}
+
+func (a *fakeAccounts) set(account storage.Account) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.account = account
+}
+
+func (a *fakeAccounts) Get(ctx context.Context, player engine.PlayerID) (storage.Account, error) {
+	a.log.add("account")
+	a.mu.Lock()
+	a.reads++
+	n := a.reads
+	a.gotWho = player
+	hook := a.onRead
+	a.mu.Unlock()
+	if hook != nil {
+		if err := hook(ctx, n); err != nil {
+			return storage.Account{}, err
+		}
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.account, nil
 }
 
 type fakeNotifier struct {
@@ -172,6 +214,10 @@ func (s *fakeSink) Waiting(games []storage.GameID, token string) error {
 
 func (s *fakeSink) Heartbeat(token string) error { return s.send(beat(token)) }
 
+func (s *fakeSink) Account(account storage.Account) error {
+	return s.send(accountMessage(account))
+}
+
 func (s *fakeSink) messages() []message {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -183,6 +229,7 @@ type harness struct {
 	t        *testing.T
 	log      *callLog
 	games    *fakeGames
+	accounts *fakeAccounts
 	notifier *fakeNotifier
 	sink     *fakeSink
 	stopping chan struct{}
@@ -203,6 +250,7 @@ func setup(t *testing.T, games list) *harness {
 		t:        t,
 		log:      log,
 		games:    &fakeGames{log: log, games: slices.Clone(games)},
+		accounts: &fakeAccounts{log: log, account: storage.Account{ID: playerID, DisplayName: "Sam"}},
 		notifier: &fakeNotifier{log: log, ch: make(chan struct{}, 1)},
 		sink:     &fakeSink{},
 		stopping: make(chan struct{}),
@@ -219,7 +267,7 @@ func (h *harness) start(lastToken string) {
 
 func (h *harness) startWith(stopping <-chan struct{}, lastToken string) {
 	h.t.Helper()
-	streams := userstream.New(h.games, h.notifier, stopping)
+	streams := userstream.New(h.games, h.accounts, h.notifier, stopping)
 	h.begin = time.Now()
 	go func() {
 		err := streams.Run(h.ctx, playerID, lastToken, h.sink)
@@ -283,9 +331,24 @@ func (h *harness) wake() {
 	synctest.Wait()
 }
 
+// sent returns what the sink was sent after the account that opens every
+// stream, and fails the test if the first message is anything else.
+func (h *harness) sent() []message {
+	h.t.Helper()
+	all := h.sink.messages()
+	if len(all) == 0 {
+		return nil
+	}
+	if all[0].kind != "account" {
+		h.t.Fatalf("the first message was %v, want an account", all[0])
+	}
+	return all[1:]
+}
+
+// expect checks what was sent after the opening account.
 func (h *harness) expect(want ...message) {
 	h.t.Helper()
-	if got := h.sink.messages(); !slices.Equal(got, want) {
+	if got := h.sent(); !slices.Equal(got, want) {
 		h.t.Fatalf("sent %v, want %v", got, want)
 	}
 }
@@ -305,7 +368,7 @@ func tokenFor(t *testing.T, games list) string {
 	t.Helper()
 	h := open(t, games, "")
 	defer h.end()
-	got := h.sink.messages()
+	got := h.sent()
 	if len(got) != 1 || got[0].kind != "waiting" {
 		t.Fatalf("a stream that holds nothing was sent %v, want the list", got)
 	}
@@ -331,7 +394,7 @@ func TestAnEmptyLastTokenGetsTheList(t *testing.T) {
 				h := open(t, tc.games, "")
 				defer h.end()
 				h.mustBeOpen()
-				got := h.sink.messages()
+				got := h.sent()
 				if len(got) != 1 || got[0].kind != "waiting" || got[0].games != fmt.Sprint(tc.games) {
 					t.Fatalf("sent %v, want the list %v alone", got, tc.games)
 				}
@@ -393,7 +456,7 @@ func TestAnotherLastTokenGetsTheList(t *testing.T) {
 				}
 				h := open(t, tc.now, token)
 				defer h.end()
-				got := h.sink.messages()
+				got := h.sent()
 				if len(got) != 1 || got[0].kind != "waiting" || got[0].games != fmt.Sprint(tc.now) {
 					t.Fatalf("sent %v, want the list %v alone", got, tc.now)
 				}
@@ -427,8 +490,8 @@ func TestTheStreamWatchesBeforeItReads(t *testing.T) {
 				h := open(t, list{1}, last)
 				defer h.end()
 				log := h.log.all()
-				if len(log) < 2 || log[0] != "watch" || log[1] != "read" {
-					t.Fatalf("the order of use was %v, want the watch first and then a read", log)
+				if len(log) < 2 || log[0] != "watch" || !slices.Contains(log, "read") || !slices.Contains(log, "account") {
+					t.Fatalf("the order of use was %v, want the watch first and then the reads", log)
 				}
 			})
 		})
@@ -443,7 +506,10 @@ func TestAChangeBetweenTheWatchAndTheFirstMessageIsNotMissed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := setup(t, list{1})
 		var once sync.Once
-		h.sink.before = func(message) error {
+		h.sink.before = func(m message) error {
+			if m.kind == "account" {
+				return nil
+			}
 			once.Do(func() {
 				h.games.set(list{1, 2})
 				h.notifier.wake()
@@ -452,7 +518,7 @@ func TestAChangeBetweenTheWatchAndTheFirstMessageIsNotMissed(t *testing.T) {
 		}
 		h.start("")
 		defer h.end()
-		got := h.sink.messages()
+		got := h.sent()
 		if len(got) != 2 || got[0].games != "[1]" || got[1].games != "[1 2]" {
 			t.Fatalf("sent %v, want [1] and then [1 2]", got)
 		}
@@ -490,12 +556,12 @@ func TestTheTokenIsTheSameAcrossMessagesAndStreams(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := open(t, list{1, 2}, "")
 		defer h.end()
-		first := h.sink.messages()[0].token
+		first := h.sent()[0].token
 		h.games.set(list{2, 1})
 		h.wake()
 		h.games.set(list{1, 2})
 		h.wake()
-		got := h.sink.messages()
+		got := h.sent()
 		if len(got) != 3 {
 			t.Fatalf("sent %v, want three lists", got)
 		}
@@ -506,7 +572,7 @@ func TestTheTokenIsTheSameAcrossMessagesAndStreams(t *testing.T) {
 			t.Error("the list in another order has the same token")
 		}
 		h.pass(silence)
-		got = h.sink.messages()
+		got = h.sent()
 		if last := got[len(got)-1]; last != beat(first) {
 			t.Errorf("the heartbeat was %v, want one of %q", last, first)
 		}
@@ -547,7 +613,7 @@ func TestAnAnnouncementWithoutAChangeSendsNothing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := open(t, list{1, 2}, "")
 		defer h.end()
-		first := h.sink.messages()
+		first := h.sent()
 		for range 3 {
 			h.wake()
 		}
@@ -565,7 +631,7 @@ func TestAnAnnouncementAfterAChangeSendsTheList(t *testing.T) {
 		h.wake()
 		h.games.set(nil)
 		h.wake()
-		got := h.sink.messages()
+		got := h.sent()
 		if len(got) != 3 || got[1].games != "[1 2 3]" || got[2].games != "[]" || got[2].kind != "waiting" {
 			t.Fatalf("sent %v, want [1 2], [1 2 3] and []", got)
 		}
@@ -580,7 +646,7 @@ func TestAChangedOrderIsSent(t *testing.T) {
 		defer h.end()
 		h.games.set(list{3, 1, 2})
 		h.wake()
-		got := h.sink.messages()
+		got := h.sent()
 		if len(got) != 2 || got[1].kind != "waiting" || got[1].games != "[3 1 2]" {
 			t.Fatalf("sent %v, want the list in its new order", got)
 		}
@@ -599,7 +665,7 @@ func TestAChangeAfterACurrentOpeningIsSent(t *testing.T) {
 		defer h.end()
 		h.games.set(list{1, 2})
 		h.wake()
-		got := h.sink.messages()
+		got := h.sent()
 		if len(got) != 2 || got[0] != beat(token) || got[1].kind != "waiting" || got[1].games != "[1 2]" {
 			t.Fatalf("sent %v, want a heartbeat and then [1 2]", got)
 		}
@@ -613,7 +679,7 @@ func TestAListThatChangedAndChangedBackSendsNothing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := open(t, list{1, 2}, "")
 		defer h.end()
-		first := h.sink.messages()
+		first := h.sent()
 		h.games.set(list{2, 1})
 		h.games.set(list{1, 2})
 		h.wake()
@@ -626,11 +692,11 @@ func TestAListThatChangedAndChangedBackIsAHeartbeatAfterTheSilence(t *testing.T)
 	synctest.Test(t, func(t *testing.T) {
 		h := open(t, list{1, 2}, "")
 		defer h.end()
-		token := h.sink.messages()[0].token
+		token := h.sent()[0].token
 		h.games.set(list{2, 1})
 		h.games.set(list{1, 2})
 		h.pass(silence)
-		got := h.sink.messages()
+		got := h.sent()
 		if len(got) != 2 || got[1] != beat(token) {
 			t.Fatalf("sent %v, want the list and a heartbeat of its token", got)
 		}
@@ -644,7 +710,7 @@ func TestAHeartbeatAfterTenSecondsOfSilence(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := open(t, list{1}, "")
 		defer h.end()
-		first := h.sink.messages()[0]
+		first := h.sent()[0]
 		h.pass(silence - justUnder)
 		h.expect(first)
 		h.pass(justUnder)
@@ -678,9 +744,9 @@ func TestAHeartbeatNamesTheListHeld(t *testing.T) {
 		defer h.end()
 		h.games.set(list{1, 2})
 		h.wake()
-		second := h.sink.messages()[1]
+		second := h.sent()[1]
 		h.pass(silence)
-		got := h.sink.messages()
+		got := h.sent()
 		if len(got) != 3 || got[2] != beat(second.token) {
 			t.Fatalf("sent %v, want a heartbeat of the second list's token", got)
 		}
@@ -696,13 +762,13 @@ func TestAListRestartsTheSilence(t *testing.T) {
 		h.pass(6 * time.Second)
 		h.games.set(list{1, 2})
 		h.wake()
-		second := h.sink.messages()[1]
+		second := h.sent()[1]
 		h.pass(silence - justUnder)
-		if n := len(h.sink.messages()); n != 2 {
+		if n := len(h.sent()); n != 2 {
 			t.Fatalf("%d messages sent, want 2", n)
 		}
 		h.pass(justUnder)
-		got := h.sink.messages()
+		got := h.sent()
 		if len(got) != 3 || got[2] != beat(second.token) {
 			t.Fatalf("sent %v, want a heartbeat at ten seconds after the list", got)
 		}
@@ -716,7 +782,7 @@ func TestAWakeUpWithoutAChangeDoesNotPostponeTheHeartbeat(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := open(t, list{1}, "")
 		defer h.end()
-		first := h.sink.messages()[0]
+		first := h.sent()[0]
 		h.pass(6 * time.Second)
 		h.wake()
 		h.expect(first)
@@ -736,16 +802,16 @@ func TestALostAnnouncementIsFoundAfterTheSilence(t *testing.T) {
 		defer h.end()
 		h.games.set(list{1, 2})
 		h.pass(silence - justUnder)
-		if n := len(h.sink.messages()); n != 1 {
+		if n := len(h.sent()); n != 1 {
 			t.Fatalf("%d messages sent, want 1", n)
 		}
 		h.pass(justUnder)
-		got := h.sink.messages()
+		got := h.sent()
 		if len(got) != 2 || got[1].kind != "waiting" || got[1].games != "[1 2]" {
 			t.Fatalf("sent %v, want the new list", got)
 		}
 		h.pass(silence)
-		got = h.sink.messages()
+		got = h.sent()
 		if len(got) != 3 || got[2] != beat(got[1].token) {
 			t.Fatalf("sent %v, want a heartbeat of the new list", got)
 		}
@@ -760,7 +826,7 @@ func TestALostAnnouncementIsFoundForACurrentCaller(t *testing.T) {
 		defer h.end()
 		h.games.set(nil)
 		h.pass(silence)
-		got := h.sink.messages()
+		got := h.sent()
 		if len(got) != 2 || got[0] != beat(token) || got[1].kind != "waiting" || got[1].games != "[]" {
 			t.Fatalf("sent %v, want a heartbeat and then the empty list", got)
 		}
@@ -775,7 +841,7 @@ func TestAStreamHasNoTimeLimit(t *testing.T) {
 		defer h.end()
 		h.pass(time.Hour)
 		h.mustBeOpen()
-		got := h.sink.messages()
+		got := h.sent()
 		if want := int(time.Hour/silence) + 1; len(got) != want {
 			t.Errorf("%d messages in an hour, want %d", len(got), want)
 		}
@@ -847,7 +913,7 @@ func TestAReadThatOutlastsThreeSecondsEndsTheStreamAfterAnAnnouncement(t *testin
 		if took := h.endedAt.Sub(woken); took != readLimit {
 			t.Errorf("the read was ended after %v, want %v", took, readLimit)
 		}
-		if n := len(h.sink.messages()); n != 1 {
+		if n := len(h.sent()); n != 1 {
 			t.Errorf("%d messages sent, want 1", n)
 		}
 		h.watchEnded()
@@ -876,7 +942,7 @@ func TestAReadThatOutlastsThreeSecondsEndsTheStreamAfterTheSilence(t *testing.T)
 		if took := h.endedAt.Sub(h.begin); took != silence+readLimit {
 			t.Errorf("the stream ended after %v, want %v", took, silence+readLimit)
 		}
-		if n := len(h.sink.messages()); n != 1 {
+		if n := len(h.sent()); n != 1 {
 			t.Errorf("%d messages sent, want 1", n)
 		}
 		h.watchEnded()
@@ -901,7 +967,7 @@ func TestASlowReadThatAnswersInTimeIsNotAnError(t *testing.T) {
 		defer h.end()
 		h.pass(readLimit)
 		h.mustBeOpen()
-		if n := len(h.sink.messages()); n != 1 {
+		if n := len(h.sent()); n != 1 {
 			t.Errorf("%d messages sent, want 1", n)
 		}
 		h.pass(silence)
@@ -1137,10 +1203,10 @@ func TestAnErrorFromTheSinkEndsTheStreamWithThatError(t *testing.T) {
 				if err := h.result(); !errors.Is(err, gone) {
 					t.Fatalf("the stream ended with %v, want the sink's error", err)
 				}
-				before := len(h.sink.messages())
+				before := len(h.sent())
 				h.notifier.wake()
 				h.pass(time.Minute)
-				if got := len(h.sink.messages()); got != before {
+				if got := len(h.sent()); got != before {
 					t.Errorf("%d messages followed the error", got-before)
 				}
 				h.watchEnded()
@@ -1249,7 +1315,7 @@ func TestWhatTheStreamSendsFollowsTheList(t *testing.T) {
 			heldToken := ""
 			checked := 0
 			check := func() string {
-				sent := h.sink.messages()
+				sent := h.sent()
 				for _, m := range sent[checked:] {
 					switch m.kind {
 					case "waiting":
@@ -1269,7 +1335,7 @@ func TestWhatTheStreamSendsFollowsTheList(t *testing.T) {
 			if problem = check(); problem != "" {
 				return
 			}
-			if got := h.sink.messages(); len(got) != 1 || got[0].kind != "waiting" || got[0].games != fmt.Sprint(initial) {
+			if got := h.sent(); len(got) != 1 || got[0].kind != "waiting" || got[0].games != fmt.Sprint(initial) {
 				problem = fmt.Sprintf("opened with %v, want the list %v", got, initial)
 				return
 			}

@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/robpatriot/nommie/internal/account"
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/auth"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
@@ -21,7 +22,7 @@ import (
 func apiServer(t *testing.T, a *accounts, limits api.Limits, proxies ratelimit.Proxies) (*httptest.Server, *sink) {
 	t.Helper()
 	logs := &sink{}
-	h := api.NewHandler(api.Config{Log: slogTo(logs), Auth: a.svc, Proxies: proxies, Limits: limits})
+	h := api.NewHandler(api.Config{Log: slogTo(logs), Auth: a.svc, Accounts: account.New(a.pool), Proxies: proxies, Limits: limits})
 	return start(t, h), logs
 }
 

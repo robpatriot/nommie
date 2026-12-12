@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/robpatriot/nommie/internal/account"
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
@@ -30,6 +31,10 @@ func (a *announced) GameChanged(_ context.Context, id storage.GameID, _ []engine
 	defer a.mu.Unlock()
 	a.games = append(a.games, id)
 	return a.fail
+}
+
+func (a *announced) UserChanged(context.Context, engine.PlayerID, bool) error {
+	return nil
 }
 
 func (a *announced) WatchGame(storage.GameID) (<-chan struct{}, func()) {
@@ -61,6 +66,7 @@ func newAnnouncedEnv(t *testing.T) (*gameEnv, *announced) {
 	srv := start(t, api.NewHandler(api.Config{
 		Log:      slogTo(logs),
 		Auth:     acc.svc,
+		Accounts: account.New(acc.pool),
 		Games:    gameservice.New(acc.pool, discard()),
 		Notifier: notifier,
 		AITurns:  noAITurns{},

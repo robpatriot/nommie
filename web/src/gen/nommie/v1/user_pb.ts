@@ -2,15 +2,15 @@
 // @generated from file nommie/v1/user.proto (package nommie.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file nommie/v1/user.proto.
  */
 export const file_nommie_v1_user: GenFile = /*@__PURE__*/
-  fileDesc("ChRub21taWUvdjEvdXNlci5wcm90bxIJbm9tbWllLnYxIg4KDEdldE1lUmVxdWVzdCIuCg1HZXRNZVJlc3BvbnNlEh0KBHVzZXIYASABKAsyDy5ub21taWUudjEuVXNlciI3CgRVc2VyEgoKAmlkGAEgASgDEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRINCgVhZG1pbhgDIAEoCCImChBXYXRjaFVzZXJSZXF1ZXN0EhIKCmxhc3RfdG9rZW4YASABKAkifwoRV2F0Y2hVc2VyUmVzcG9uc2USMAoNd2FpdGluZ19nYW1lcxgBIAEoCzIXLm5vbW1pZS52MS5XYWl0aW5nR2FtZXNIABItCgloZWFydGJlYXQYAiABKAsyGC5ub21taWUudjEuVXNlckhlYXJ0YmVhdEgAQgkKB21lc3NhZ2UiLwoMV2FpdGluZ0dhbWVzEhAKCGdhbWVfaWRzGAEgAygDEg0KBXRva2VuGAIgASgJIh4KDVVzZXJIZWFydGJlYXQSDQoFdG9rZW4YASABKAkykwEKC1VzZXJTZXJ2aWNlEjoKBUdldE1lEhcubm9tbWllLnYxLkdldE1lUmVxdWVzdBoYLm5vbW1pZS52MS5HZXRNZVJlc3BvbnNlEkgKCVdhdGNoVXNlchIbLm5vbW1pZS52MS5XYXRjaFVzZXJSZXF1ZXN0Ghwubm9tbWllLnYxLldhdGNoVXNlclJlc3BvbnNlMAFCnQEKDWNvbS5ub21taWUudjFCCVVzZXJQcm90b1ABWjxnaXRodWIuY29tL3JvYnBhdHJpb3Qvbm9tbWllL2ludGVybmFsL2dlbi9ub21taWUvdjE7bm9tbWlldjGiAgNOWFiqAglOb21taWUuVjHKAglOb21taWVcVjHiAhVOb21taWVcVjFcR1BCTWV0YWRhdGHqAgpOb21taWU6OlYxYgZwcm90bzM");
+  fileDesc("ChRub21taWUvdjEvdXNlci5wcm90bxIJbm9tbWllLnYxIg4KDEdldE1lUmVxdWVzdCJVCg1HZXRNZVJlc3BvbnNlEh0KBHVzZXIYASABKAsyDy5ub21taWUudjEuVXNlchIlCghzZXR0aW5ncxgCIAEoCzITLm5vbW1pZS52MS5TZXR0aW5ncyI3CgRVc2VyEgoKAmlkGAEgASgDEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRINCgVhZG1pbhgDIAEoCCLlAQoIU2V0dGluZ3MSLgoNY29sb3VyX3NjaGVtZRgBIAEoDjIXLm5vbW1pZS52MS5Db2xvdXJTY2hlbWUSHwoFdGhlbWUYAiABKA4yEC5ub21taWUudjEuVGhlbWUSIQoGbG9jYWxlGAMgASgOMhEubm9tbWllLnYxLkxvY2FsZRIZChFjb25maXJtX2NhcmRfcGxheRgEIAEoCBIQCghwYXVzZV9tcxgFIAEoBRIcChRwYXVzZV9iZXR3ZWVuX3RyaWNrcxgGIAEoCBIaChJwYXVzZV9hdF9yb3VuZF9lbmQYByABKAgiLQoVU2V0RGlzcGxheU5hbWVSZXF1ZXN0EhQKDGRpc3BsYXlfbmFtZRgBIAEoCSI3ChZTZXREaXNwbGF5TmFtZVJlc3BvbnNlEh0KBHVzZXIYASABKAsyDy5ub21taWUudjEuVXNlciKHAgoRU2V0U2V0dGluZ1JlcXVlc3QSMAoNY29sb3VyX3NjaGVtZRgBIAEoDjIXLm5vbW1pZS52MS5Db2xvdXJTY2hlbWVIABIhCgV0aGVtZRgCIAEoDjIQLm5vbW1pZS52MS5UaGVtZUgAEiMKBmxvY2FsZRgDIAEoDjIRLm5vbW1pZS52MS5Mb2NhbGVIABIbChFjb25maXJtX2NhcmRfcGxheRgEIAEoCEgAEhIKCHBhdXNlX21zGAUgASgFSAASHgoUcGF1c2VfYmV0d2Vlbl90cmlja3MYBiABKAhIABIcChJwYXVzZV9hdF9yb3VuZF9lbmQYByABKAhIAEIJCgdzZXR0aW5nIjsKElNldFNldHRpbmdSZXNwb25zZRIlCghzZXR0aW5ncxgBIAEoCzITLm5vbW1pZS52MS5TZXR0aW5ncyImChBXYXRjaFVzZXJSZXF1ZXN0EhIKCmxhc3RfdG9rZW4YASABKAkipgEKEVdhdGNoVXNlclJlc3BvbnNlEjAKDXdhaXRpbmdfZ2FtZXMYASABKAsyFy5ub21taWUudjEuV2FpdGluZ0dhbWVzSAASLQoJaGVhcnRiZWF0GAIgASgLMhgubm9tbWllLnYxLlVzZXJIZWFydGJlYXRIABIlCgdhY2NvdW50GAMgASgLMhIubm9tbWllLnYxLkFjY291bnRIAEIJCgdtZXNzYWdlIk8KB0FjY291bnQSHQoEdXNlchgBIAEoCzIPLm5vbW1pZS52MS5Vc2VyEiUKCHNldHRpbmdzGAIgASgLMhMubm9tbWllLnYxLlNldHRpbmdzIi8KDFdhaXRpbmdHYW1lcxIQCghnYW1lX2lkcxgBIAMoAxINCgV0b2tlbhgCIAEoCSIeCg1Vc2VySGVhcnRiZWF0Eg0KBXRva2VuGAEgASgJKngKDENvbG91clNjaGVtZRIdChlDT0xPVVJfU0NIRU1FX1VOU1BFQ0lGSUVEEAASGAoUQ09MT1VSX1NDSEVNRV9TWVNURU0QARIXChNDT0xPVVJfU0NIRU1FX0xJR0hUEAISFgoSQ09MT1VSX1NDSEVNRV9EQVJLEAMqXAoFVGhlbWUSFQoRVEhFTUVfVU5TUEVDSUZJRUQQABISCg5USEVNRV9TVEFOREFSRBABEhUKEVRIRU1FX0hJR0hfUk9MTEVSEAISEQoNVEhFTUVfT0xEVElNRRADKo4BCgZMb2NhbGUSFgoSTE9DQUxFX1VOU1BFQ0lGSUVEEAASEgoOTE9DQUxFX0JST1dTRVIQARIQCgxMT0NBTEVfRU5fR0IQAhIQCgxMT0NBTEVfRlJfRlIQAxIQCgxMT0NBTEVfREVfREUQBBIQCgxMT0NBTEVfRVNfRVMQBRIQCgxMT0NBTEVfSVRfSVQQBjK1AgoLVXNlclNlcnZpY2USOgoFR2V0TWUSFy5ub21taWUudjEuR2V0TWVSZXF1ZXN0Ghgubm9tbWllLnYxLkdldE1lUmVzcG9uc2USSAoJV2F0Y2hVc2VyEhsubm9tbWllLnYxLldhdGNoVXNlclJlcXVlc3QaHC5ub21taWUudjEuV2F0Y2hVc2VyUmVzcG9uc2UwARJVCg5TZXREaXNwbGF5TmFtZRIgLm5vbW1pZS52MS5TZXREaXNwbGF5TmFtZVJlcXVlc3QaIS5ub21taWUudjEuU2V0RGlzcGxheU5hbWVSZXNwb25zZRJJCgpTZXRTZXR0aW5nEhwubm9tbWllLnYxLlNldFNldHRpbmdSZXF1ZXN0Gh0ubm9tbWllLnYxLlNldFNldHRpbmdSZXNwb25zZUKdAQoNY29tLm5vbW1pZS52MUIJVXNlclByb3RvUAFaPGdpdGh1Yi5jb20vcm9icGF0cmlvdC9ub21taWUvaW50ZXJuYWwvZ2VuL25vbW1pZS92MTtub21taWV2MaICA05YWKoCCU5vbW1pZS5WMcoCCU5vbW1pZVxWMeICFU5vbW1pZVxWMVxHUEJNZXRhZGF0YeoCCk5vbW1pZTo6VjFiBnByb3RvMw");
 
 /**
  * @generated from message nommie.v1.GetMeRequest
@@ -33,6 +33,13 @@ export type GetMeResponse = Message<"nommie.v1.GetMeResponse"> & {
    * @generated from field: nommie.v1.User user = 1;
    */
   user?: User | undefined;
+
+  /**
+   * The user's settings.
+   *
+   * @generated from field: nommie.v1.Settings settings = 2;
+   */
+  settings?: Settings | undefined;
 };
 
 /**
@@ -74,6 +81,183 @@ export const UserSchema: GenMessage<User> = /*@__PURE__*/
   messageDesc(file_nommie_v1_user, 2);
 
 /**
+ * Settings are a person's choices of how the page looks and plays.
+ *
+ * @generated from message nommie.v1.Settings
+ */
+export type Settings = Message<"nommie.v1.Settings"> & {
+  /**
+   * @generated from field: nommie.v1.ColourScheme colour_scheme = 1;
+   */
+  colourScheme: ColourScheme;
+
+  /**
+   * @generated from field: nommie.v1.Theme theme = 2;
+   */
+  theme: Theme;
+
+  /**
+   * @generated from field: nommie.v1.Locale locale = 3;
+   */
+  locale: Locale;
+
+  /**
+   * Whether the page asks before a card is played.
+   *
+   * @generated from field: bool confirm_card_play = 4;
+   */
+  confirmCardPlay: boolean;
+
+  /**
+   * How long the page holds a finished trick or round before moving on, in
+   * whole milliseconds, from 0 to 10000.
+   *
+   * @generated from field: int32 pause_ms = 5;
+   */
+  pauseMs: number;
+
+  /**
+   * Whether the page holds each finished trick for the pause.
+   *
+   * @generated from field: bool pause_between_tricks = 6;
+   */
+  pauseBetweenTricks: boolean;
+
+  /**
+   * Whether the page holds the end of each round for the pause.
+   *
+   * @generated from field: bool pause_at_round_end = 7;
+   */
+  pauseAtRoundEnd: boolean;
+};
+
+/**
+ * Describes the message nommie.v1.Settings.
+ * Use `create(SettingsSchema)` to create a new message.
+ */
+export const SettingsSchema: GenMessage<Settings> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_user, 3);
+
+/**
+ * @generated from message nommie.v1.SetDisplayNameRequest
+ */
+export type SetDisplayNameRequest = Message<"nommie.v1.SetDisplayNameRequest"> & {
+  /**
+   * The new name: at most 20 characters, and not empty, once its whitespace
+   * is tidied.
+   *
+   * @generated from field: string display_name = 1;
+   */
+  displayName: string;
+};
+
+/**
+ * Describes the message nommie.v1.SetDisplayNameRequest.
+ * Use `create(SetDisplayNameRequestSchema)` to create a new message.
+ */
+export const SetDisplayNameRequestSchema: GenMessage<SetDisplayNameRequest> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_user, 4);
+
+/**
+ * @generated from message nommie.v1.SetDisplayNameResponse
+ */
+export type SetDisplayNameResponse = Message<"nommie.v1.SetDisplayNameResponse"> & {
+  /**
+   * The caller, with the name as it was stored.
+   *
+   * @generated from field: nommie.v1.User user = 1;
+   */
+  user?: User | undefined;
+};
+
+/**
+ * Describes the message nommie.v1.SetDisplayNameResponse.
+ * Use `create(SetDisplayNameResponseSchema)` to create a new message.
+ */
+export const SetDisplayNameResponseSchema: GenMessage<SetDisplayNameResponse> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_user, 5);
+
+/**
+ * @generated from message nommie.v1.SetSettingRequest
+ */
+export type SetSettingRequest = Message<"nommie.v1.SetSettingRequest"> & {
+  /**
+   * The one setting to change, and its new value.
+   *
+   * @generated from oneof nommie.v1.SetSettingRequest.setting
+   */
+  setting: {
+    /**
+     * @generated from field: nommie.v1.ColourScheme colour_scheme = 1;
+     */
+    value: ColourScheme;
+    case: "colourScheme";
+  } | {
+    /**
+     * @generated from field: nommie.v1.Theme theme = 2;
+     */
+    value: Theme;
+    case: "theme";
+  } | {
+    /**
+     * @generated from field: nommie.v1.Locale locale = 3;
+     */
+    value: Locale;
+    case: "locale";
+  } | {
+    /**
+     * @generated from field: bool confirm_card_play = 4;
+     */
+    value: boolean;
+    case: "confirmCardPlay";
+  } | {
+    /**
+     * @generated from field: int32 pause_ms = 5;
+     */
+    value: number;
+    case: "pauseMs";
+  } | {
+    /**
+     * @generated from field: bool pause_between_tricks = 6;
+     */
+    value: boolean;
+    case: "pauseBetweenTricks";
+  } | {
+    /**
+     * @generated from field: bool pause_at_round_end = 7;
+     */
+    value: boolean;
+    case: "pauseAtRoundEnd";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message nommie.v1.SetSettingRequest.
+ * Use `create(SetSettingRequestSchema)` to create a new message.
+ */
+export const SetSettingRequestSchema: GenMessage<SetSettingRequest> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_user, 6);
+
+/**
+ * @generated from message nommie.v1.SetSettingResponse
+ */
+export type SetSettingResponse = Message<"nommie.v1.SetSettingResponse"> & {
+  /**
+   * All of the caller's settings, as they stand after the change.
+   *
+   * @generated from field: nommie.v1.Settings settings = 1;
+   */
+  settings?: Settings | undefined;
+};
+
+/**
+ * Describes the message nommie.v1.SetSettingResponse.
+ * Use `create(SetSettingResponseSchema)` to create a new message.
+ */
+export const SetSettingResponseSchema: GenMessage<SetSettingResponse> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_user, 7);
+
+/**
  * @generated from message nommie.v1.WatchUserRequest
  */
 export type WatchUserRequest = Message<"nommie.v1.WatchUserRequest"> & {
@@ -91,7 +275,7 @@ export type WatchUserRequest = Message<"nommie.v1.WatchUserRequest"> & {
  * Use `create(WatchUserRequestSchema)` to create a new message.
  */
 export const WatchUserRequestSchema: GenMessage<WatchUserRequest> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_user, 3);
+  messageDesc(file_nommie_v1_user, 8);
 
 /**
  * @generated from message nommie.v1.WatchUserResponse
@@ -116,6 +300,15 @@ export type WatchUserResponse = Message<"nommie.v1.WatchUserResponse"> & {
      */
     value: UserHeartbeat;
     case: "heartbeat";
+  } | {
+    /**
+     * The caller's account as it now stands, replacing whatever the caller
+     * held. It is the first message of every stream.
+     *
+     * @generated from field: nommie.v1.Account account = 3;
+     */
+    value: Account;
+    case: "account";
   } | { case: undefined; value?: undefined };
 };
 
@@ -124,7 +317,31 @@ export type WatchUserResponse = Message<"nommie.v1.WatchUserResponse"> & {
  * Use `create(WatchUserResponseSchema)` to create a new message.
  */
 export const WatchUserResponseSchema: GenMessage<WatchUserResponse> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_user, 4);
+  messageDesc(file_nommie_v1_user, 9);
+
+/**
+ * Account is the caller and their settings.
+ *
+ * @generated from message nommie.v1.Account
+ */
+export type Account = Message<"nommie.v1.Account"> & {
+  /**
+   * @generated from field: nommie.v1.User user = 1;
+   */
+  user?: User | undefined;
+
+  /**
+   * @generated from field: nommie.v1.Settings settings = 2;
+   */
+  settings?: Settings | undefined;
+};
+
+/**
+ * Describes the message nommie.v1.Account.
+ * Use `create(AccountSchema)` to create a new message.
+ */
+export const AccountSchema: GenMessage<Account> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_user, 10);
 
 /**
  * WaitingGames lists the games that cannot go on without the caller: the
@@ -155,13 +372,16 @@ export type WaitingGames = Message<"nommie.v1.WaitingGames"> & {
  * Use `create(WaitingGamesSchema)` to create a new message.
  */
 export const WaitingGamesSchema: GenMessage<WaitingGames> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_user, 5);
+  messageDesc(file_nommie_v1_user, 11);
 
 /**
  * @generated from message nommie.v1.UserHeartbeat
  */
 export type UserHeartbeat = Message<"nommie.v1.UserHeartbeat"> & {
   /**
+   * Names the list the caller holds; a change to the account leaves it as
+   * it was.
+   *
    * @generated from field: string token = 1;
    */
   token: string;
@@ -172,16 +392,135 @@ export type UserHeartbeat = Message<"nommie.v1.UserHeartbeat"> & {
  * Use `create(UserHeartbeatSchema)` to create a new message.
  */
 export const UserHeartbeatSchema: GenMessage<UserHeartbeat> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_user, 6);
+  messageDesc(file_nommie_v1_user, 12);
 
 /**
- * UserService answers questions about the person making the call.
+ * ColourScheme is whether the page is light or dark.
+ *
+ * @generated from enum nommie.v1.ColourScheme
+ */
+export enum ColourScheme {
+  /**
+   * @generated from enum value: COLOUR_SCHEME_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Follow the device's own choice.
+   *
+   * @generated from enum value: COLOUR_SCHEME_SYSTEM = 1;
+   */
+  SYSTEM = 1,
+
+  /**
+   * @generated from enum value: COLOUR_SCHEME_LIGHT = 2;
+   */
+  LIGHT = 2,
+
+  /**
+   * @generated from enum value: COLOUR_SCHEME_DARK = 3;
+   */
+  DARK = 3,
+}
+
+/**
+ * Describes the enum nommie.v1.ColourScheme.
+ */
+export const ColourSchemeSchema: GenEnum<ColourScheme> = /*@__PURE__*/
+  enumDesc(file_nommie_v1_user, 0);
+
+/**
+ * Theme is the look of the page.
+ *
+ * @generated from enum nommie.v1.Theme
+ */
+export enum Theme {
+  /**
+   * @generated from enum value: THEME_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: THEME_STANDARD = 1;
+   */
+  STANDARD = 1,
+
+  /**
+   * @generated from enum value: THEME_HIGH_ROLLER = 2;
+   */
+  HIGH_ROLLER = 2,
+
+  /**
+   * @generated from enum value: THEME_OLDTIME = 3;
+   */
+  OLDTIME = 3,
+}
+
+/**
+ * Describes the enum nommie.v1.Theme.
+ */
+export const ThemeSchema: GenEnum<Theme> = /*@__PURE__*/
+  enumDesc(file_nommie_v1_user, 1);
+
+/**
+ * Locale is the language the page is shown in.
+ *
+ * @generated from enum nommie.v1.Locale
+ */
+export enum Locale {
+  /**
+   * @generated from enum value: LOCALE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Use the browser's language.
+   *
+   * @generated from enum value: LOCALE_BROWSER = 1;
+   */
+  BROWSER = 1,
+
+  /**
+   * @generated from enum value: LOCALE_EN_GB = 2;
+   */
+  EN_GB = 2,
+
+  /**
+   * @generated from enum value: LOCALE_FR_FR = 3;
+   */
+  FR_FR = 3,
+
+  /**
+   * @generated from enum value: LOCALE_DE_DE = 4;
+   */
+  DE_DE = 4,
+
+  /**
+   * @generated from enum value: LOCALE_ES_ES = 5;
+   */
+  ES_ES = 5,
+
+  /**
+   * @generated from enum value: LOCALE_IT_IT = 6;
+   */
+  IT_IT = 6,
+}
+
+/**
+ * Describes the enum nommie.v1.Locale.
+ */
+export const LocaleSchema: GenEnum<Locale> = /*@__PURE__*/
+  enumDesc(file_nommie_v1_user, 2);
+
+/**
+ * UserService answers questions about the person making the call, and
+ * changes their own account.
  *
  * @generated from service nommie.v1.UserService
  */
 export const UserService: GenService<{
   /**
-   * GetMe returns the signed-in user.
+   * GetMe returns the signed-in user and their settings.
    *
    * @generated from rpc nommie.v1.UserService.GetMe
    */
@@ -191,9 +530,10 @@ export const UserService: GenService<{
     output: typeof GetMeResponseSchema;
   },
   /**
-   * WatchUser sends the games waiting on the caller, now and whenever the
-   * list changes, with a heartbeat while it does not. A page keeps it open
-   * whatever it is showing.
+   * WatchUser sends the caller's account first, then the games waiting on
+   * them. After that it sends the account again whenever it changes and the
+   * list whenever it changes, with a heartbeat while neither does. A page
+   * keeps it open whatever it is showing.
    *
    * @generated from rpc nommie.v1.UserService.WatchUser
    */
@@ -201,6 +541,28 @@ export const UserService: GenService<{
     methodKind: "server_streaming";
     input: typeof WatchUserRequestSchema;
     output: typeof WatchUserResponseSchema;
+  },
+  /**
+   * SetDisplayName changes the caller's display name. The spaces at its ends
+   * are removed and each run of whitespace inside it becomes one space.
+   *
+   * @generated from rpc nommie.v1.UserService.SetDisplayName
+   */
+  setDisplayName: {
+    methodKind: "unary";
+    input: typeof SetDisplayNameRequestSchema;
+    output: typeof SetDisplayNameResponseSchema;
+  },
+  /**
+   * SetSetting changes one of the caller's settings and leaves the others
+   * as they are.
+   *
+   * @generated from rpc nommie.v1.UserService.SetSetting
+   */
+  setSetting: {
+    methodKind: "unary";
+    input: typeof SetSettingRequestSchema;
+    output: typeof SetSettingResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_nommie_v1_user, 0);

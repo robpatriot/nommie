@@ -121,3 +121,87 @@ func started(state engine.State) (engine.Game, bool) {
 	}
 	return engine.Game{}, false
 }
+
+func colourSchemeColumn(scheme ColourScheme) (db.ColourScheme, error) {
+	switch scheme {
+	case ColourSchemeSystem:
+		return db.ColourSchemeSystem, nil
+	case ColourSchemeLight:
+		return db.ColourSchemeLight, nil
+	case ColourSchemeDark:
+		return db.ColourSchemeDark, nil
+	}
+	return "", fmt.Errorf("%d is not a colour scheme", scheme)
+}
+
+func colourSchemeOf(column db.ColourScheme) (ColourScheme, error) {
+	switch column {
+	case db.ColourSchemeSystem:
+		return ColourSchemeSystem, nil
+	case db.ColourSchemeLight:
+		return ColourSchemeLight, nil
+	case db.ColourSchemeDark:
+		return ColourSchemeDark, nil
+	}
+	return 0, fmt.Errorf("stored colour scheme %q is not one", column)
+}
+
+func themeColumn(theme Theme) (db.Theme, error) {
+	switch theme {
+	case ThemeStandard:
+		return db.ThemeStandard, nil
+	case ThemeHighRoller:
+		return db.ThemeHighRoller, nil
+	case ThemeOldtime:
+		return db.ThemeOldtime, nil
+	}
+	return "", fmt.Errorf("%d is not a theme", theme)
+}
+
+func themeOf(column db.Theme) (Theme, error) {
+	switch column {
+	case db.ThemeStandard:
+		return ThemeStandard, nil
+	case db.ThemeHighRoller:
+		return ThemeHighRoller, nil
+	case db.ThemeOldtime:
+		return ThemeOldtime, nil
+	}
+	return 0, fmt.Errorf("stored theme %q is not one", column)
+}
+
+func localeColumn(locale Locale) (db.Locale, error) {
+	switch locale {
+	case LocaleBrowser:
+		return db.LocaleBrowser, nil
+	case LocaleEnGB:
+		return db.LocaleEnGB, nil
+	case LocaleFrFR:
+		return db.LocaleFrFR, nil
+	case LocaleDeDE:
+		return db.LocaleDeDE, nil
+	case LocaleEsES:
+		return db.LocaleEsES, nil
+	case LocaleItIT:
+		return db.LocaleItIT, nil
+	}
+	return "", fmt.Errorf("%d is not a language", locale)
+}
+
+func localeOf(column db.Locale) (Locale, error) {
+	switch column {
+	case db.LocaleBrowser:
+		return LocaleBrowser, nil
+	case db.LocaleEnGB:
+		return LocaleEnGB, nil
+	case db.LocaleFrFR:
+		return LocaleFrFR, nil
+	case db.LocaleDeDE:
+		return LocaleDeDE, nil
+	case db.LocaleEsES:
+		return LocaleEsES, nil
+	case db.LocaleItIT:
+		return LocaleItIT, nil
+	}
+	return 0, fmt.Errorf("stored language %q is not one", column)
+}

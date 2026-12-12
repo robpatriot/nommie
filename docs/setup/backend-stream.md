@@ -1,7 +1,8 @@
 # Back end: the rest of step 6
 
 Step 6 is the API and sign-in, planned as nine pull requests. The first
-seven are built, the seventh in three parts; what they built is described in
+seven are built, the seventh in three parts, and the eighth is split into
+two units, of which settings is built; what they built is described in
 `docs/api.md`, `docs/live-updates.md`, `docs/ai-turns.md` and
 `docs/sign-in.md`. This file holds what is left.
 
@@ -29,18 +30,29 @@ Next: step 7, fifth step, moves (`frontend-stream.md`). The eighth pull
 request follows the front end's sixth step, as the order of work in the
 handover says.
 
-## Eighth pull request: settings and admin
+## Eighth pull request, first unit: settings and the display name (D-27)
 
-Settings and the display name (D-27); user search, granting and revoking
-admin, the audit log, and an admin's deletion of a game (D-11, D-24). The
-settings and the admin audit tables come with it.
+Built: `UserService.SetDisplayName` and `SetSetting`, the settings in
+`GetMe`, the `account` message first on every user stream and again on a
+change, and the announcement that a user changed. Described in
+`docs/api.md` and `docs/live-updates.md`; the stream's account and the one
+call for a setting are recorded in `docs/adr/`. The package
+`internal/account` holds a person's own account and the rule for a display
+name, which sign-in uses too.
+
+Next: the second unit, admin, in a design session of its own.
+
+## Eighth pull request, second unit: admin
+
+User search, granting and revoking admin, the audit log, and an admin's
+deletion of a game (D-11, D-24). The admin audit table comes with it.
 
 - Revoking admin takes `storage.LockAdmins` before applying the last-admin
   rule, as sign-in does before deciding anything from whether an admin
   exists.
-- A snapshot's display names are read with the game. A change of display
-  name does not move a game's version, so nothing tells an open page.
-  Decide here whether it should.
+- Granting or revoking admin can tell the person's open pages by calling
+  `notify.UserChanged`: the `account` message on the user stream already
+  carries the admin flag.
 
 ## Ninth pull request: running it all together
 

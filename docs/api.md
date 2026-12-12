@@ -32,8 +32,10 @@ limit straight to the interceptor to refuse.
 
 ## The calls
 
-`UserService.GetMe` returns the signed-in user, and `WatchUser` is the
-stream of the games waiting on them (`docs/live-updates.md`). `GameService`
+`UserService.GetMe` returns the signed-in user and their settings, and
+`WatchUser` is the stream of their account and of the games waiting on them
+(`docs/live-updates.md`). `SetDisplayName` and `SetSetting` change the
+caller's own account. `GameService`
 holds every action a person takes on a game, and the stream that follows
 one; the comments in `proto/nommie/v1/game_service.proto` say what each
 does. `LobbyService.WatchLobby` is the stream of the lobby's lists
@@ -81,6 +83,21 @@ finished games.
   as characters and not bytes; a longer one is refused with
   `VALIDATION_ERROR` for the field `name`. Left empty or blank, the game is
   named after its host: the host's display name followed by `'s game`.
+- **A display name** has its whitespace tidied (the ends removed, each run
+  inside made one space) and then has from 1 to 20 characters, counted as
+  characters and not bytes, none of them a control character; any other is
+  refused with `VALIDATION_ERROR` for `display_name`. Two people may hold the same name. A change of name
+  moves no game's version: a game shows it with the next snapshot it sends,
+  and the lobby's lists at once.
+- **Settings.** `SetSetting` names one setting and sets it outright,
+  leaving the others alone, so two tabs that change different settings
+  never undo each other; it carries no version, and the last write wins.
+  It answers with all the settings. The pause length is whole milliseconds
+  from 0 to 10000; any other is refused with `VALIDATION_ERROR` for
+  `pause_ms`. A request that names no setting is refused for `setting`. A
+  user's settings start as the defaults stored in the schema
+  (`user_settings`). Each open page of the person hears of a change on the
+  user stream.
 - **Deleting a game.** The host may delete a game that is neither finished
   nor abandoned; `DeleteGame` then removes everything stored for it. Anyone
   else is refused with `NOT_HOST`. A finished or abandoned game answers
@@ -99,7 +116,10 @@ finished games.
   `VALIDATION_ERROR` and the path of the field, such as `seat` or
   `card.rank`. A message field left out is treated as empty, so a `PlayCard`
   with no card is refused for `card.rank`. A stream's request is checked in
-  the same way.
+  the same way. The one exception is an enum in a `oneof` that is not the
+  member set, which is not looked at; one that is the member set is checked
+  as any other. "Use the browser's language" and "use the system's colour
+  scheme" are named values, never an unset field.
 - **A bid of 0 is a real bid.** `Bid` marks its number optional, and a
   request with none is refused with `VALIDATION_ERROR` for `tricks`.
 - **`RemovePlayer` must name a user.** A `user_id` below 1 is refused with

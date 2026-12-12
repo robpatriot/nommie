@@ -1,6 +1,7 @@
 # Live updates
 
-How a change to a game reaches every page it matters to: the announcement
+How a change to a game or to a person's account reaches every page it
+matters to: the announcement
 between server processes, the game stream, the user stream, the lobby
 stream, and what happens when a server stops. The code is `internal/notify`,
 which carries the announcements; `internal/gamestream`,
@@ -12,8 +13,8 @@ definitions are in `proto/nommie/v1/`. The rest of the API is in
 
 ## The shape of it
 
-- A page holds one stream open on the games waiting on its user,
-  `WatchUser`, whatever it shows. Beside it, it holds one on the game it
+- A page holds one stream open on its user's account and the games waiting
+  on them, `WatchUser`, whatever it shows. Beside it, it holds one on the game it
   shows, `WatchGame`, or on the lobby's lists, `WatchLobby`, when it shows
   the lobby.
 - The stream sends the whole game, as its caller may see it, after every
@@ -23,7 +24,9 @@ definitions are in `proto/nommie/v1/`. The rest of the API is in
   server process. Each wakes its own streams of that game, and each stream
   reads the game from the database and sends it. The user streams of the
   people the game was or is waiting on are woken by the same announcement,
-  and so is each process's lobby when the change may alter its lists.
+  and so is each process's lobby when the change may alter its lists. A
+  change to an account is announced as "this user changed", which wakes
+  that user's streams.
 - The database is the only source of the game. An announcement carries
   nothing of it, so a lost one loses nothing: every stream also checks for
   itself after ten seconds of silence.
@@ -35,17 +38,20 @@ server processes hear each other with nothing else to run.
 
 - **An announcement is a game's id, the ids of the users it was waiting
   on before the change or is waiting on after it, and a mark saying
-  whether the change may alter the lobby's lists.** It says who should look
-  again and never what changed: it holds no version and no state. It goes
-  to every process alike, so it could carry nothing that one player may not
-  see.
+  whether the change may alter the lobby's lists.** An announcement that a
+  user's account changed names that user and no game, with the lobby's
+  mark for a change of display name, which the lists show. One that names
+  no game, no user and no lobby mark is malformed, and logged. Either says
+  who should look again and never what changed: it holds no version and no
+  state. It goes to every process alike, so it could carry nothing that one
+  player may not see.
 - **The lobby's mark is set by the game service** for a change to who is
   at the table, including the start and a leave; for a deletion; and for
   the move that ends a game. A bid, a choice of trump or a card that does
   not end the game is not marked, and nor is a ready mark, which the lists
   do not show. Creating a game is announced with the mark alone.
 - **It is made after the commit,** by the handler of the call that changed
-  the game, or by the runner that made an AI player's move
+  the game or the account, or by the runner that made an AI player's move
   (`docs/ai-turns.md`), and only when something changed. A failure to announce is
   logged and fails nothing: the change stands. The announcement is made
   even if the caller has gone, within three seconds of its own.
@@ -110,7 +116,8 @@ A message is one of three:
 - When the game is found to be gone, by either path, the stream sends
   `deleted` and ends without an error.
 - A change that moves no version is not sent. A change of display name is
-  one.
+  one: the new name shows with the next snapshot sent, since every snapshot
+  reads the names afresh.
 
 **When the database fails**
 
@@ -138,9 +145,10 @@ on until its connection closes.
 
 ## The user stream
 
-`WatchUser(last_token)` is a server stream of the games waiting on its
-caller: the games that cannot go on without them. A page uses it to offer
-the next game to go to, and to count them.
+`WatchUser(last_token)` is a server stream of its caller's account and of
+the games waiting on them: the games that cannot go on without them. A page
+uses it to keep the person's name and settings current in every tab, to
+offer the next game to go to, and to count them.
 
 **When a game waits on someone**
 
@@ -168,22 +176,25 @@ read from those rows. A wait that continues across a change keeps its time.
 |---|---|
 | `waiting_games` | The whole list as it now stands, with its token. |
 | `heartbeat` | The stream is alive and the list is still the one its token names. |
+| `account` | The caller's `User` and `Settings` as they now stand. |
 
 - A token names a list by its content: the same games in the same order
   always have the same token, and it is never empty. A caller compares it
   and sends it back, and reads nothing else from it.
-- The first message is the list. When `last_token` names the list as it
+- The first message is always the account; it has no token, being a few
+  bytes. The second is the list. When `last_token` names the list as it
   now stands, it is a heartbeat instead, and no list is sent until the list
   changes. An empty `last_token` means the caller holds nothing, and is
   always sent the list, even an empty one.
 - After an announcement that names the caller, the stream reads the list
-  and sends it if it differs from the one the caller holds. Otherwise it
-  sends nothing.
-- After 10 seconds in which it sent nothing, the stream reads the list. If
-  it has changed, the stream sends it: this is what covers a lost
-  announcement. If not, it sends a heartbeat. Any message starts the 10
-  seconds again.
-- The stream watches for announcements before it first reads the list.
+  and the account, and sends each that differs from the last it sent.
+  Otherwise it sends nothing.
+- After 10 seconds in which it sent nothing, the stream reads both in the
+  same way: this is what covers a lost announcement. If neither has
+  changed, it sends a heartbeat. Any message starts the 10 seconds again.
+- The heartbeat's token names the list alone: a change to the account
+  leaves it as it was.
+- The stream watches for announcements before it first reads anything.
 
 **Who is woken.** A change wakes the streams of everyone the game was
 waiting on before it or is waiting on after it: for a move, the player who
@@ -191,7 +202,8 @@ made it and the human now due. A change to a game's table can alter the
 order of a list without altering who is waited on, and the same rule covers
 it. Nobody else's list can have changed. A change that leaves a game in
 its pregame wakes no user stream, and creating a game is announced for the
-lobby alone: nobody can be watching the game yet.
+lobby alone: nobody can be watching the game yet. A change to an account
+wakes that person's streams alone.
 
 Failures of the database, the ways a stream ends, the check of its request,
 its rate limit and its session are as for the game stream.
