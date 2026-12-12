@@ -4,8 +4,13 @@
 //	simulator -games 240 rule random random random > run.jsonl
 //
 // The record of the run goes to standard output: a header line, then a line
-// for each game. A summary for a person goes to standard error, so that
-// redirecting the output keeps the record and still shows the summary.
+// for each game. A report for a person goes to standard error, so that
+// redirecting the output keeps the record and still shows the report.
+//
+//	simulator control -runs 100 a=rule b=rule rule rule
+//
+// A control check plays many runs and writes no record: where the margins
+// of error of each pair fell goes to standard output.
 package main
 
 import (
@@ -47,57 +52,30 @@ func main() {
 const seedLimit = 1 << 53
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, build simulator.Build) error {
+	if len(args) > 0 && args[0] == "control" {
+		return control(ctx, args[1:], stdout, stderr, build)
+	}
 	flags := flag.NewFlagSet("simulator", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	flags.Usage = func() {
 		_, _ = fmt.Fprintln(stderr, "usage: simulator [-games N] [-seed S] [-workers W] PLAYER PLAYER PLAYER PLAYER")
-		_, _ = fmt.Fprintln(stderr, "A player is random, rule, or rule with settings: rule:ReadBids=false,RuffVoid=0.5")
+		_, _ = fmt.Fprintln(stderr, "       simulator control [-runs R] [-games N] [-seed S] [-workers W] PLAYER PLAYER PLAYER PLAYER")
+		_, _ = fmt.Fprintln(stderr, playerUsage)
 		flags.PrintDefaults()
 	}
-	games := flags.Int("games", 240, "games to play, rounded up to a whole number of seating cycles")
-	seed := flags.Uint64("seed", 0, "the run's seed: the same seed and players give the same games (default: drawn at random)")
-	// GOMAXPROCS is the number of cores the process may use, which inside a
-	// container with a processor limit is lower than the machine's count.
-	workers := flags.Int("workers", runtime.GOMAXPROCS(0), "games played at once; the record is the same for any number")
-	if err := flags.Parse(args); err != nil {
+	options := runFlags(flags)
+	players, err := options.parse(flags, args)
+	if err != nil {
 		return err
 	}
-	if *workers < 1 {
-		return fmt.Errorf("-workers %d: a run needs at least one worker", *workers)
-	}
-
-	// A seed that was not given is drawn here, once, outside the run. The
-	// header records it, so the run can still be repeated.
-	seedGiven := false
-	flags.Visit(func(f *flag.Flag) { seedGiven = seedGiven || f.Name == "seed" })
-	if !seedGiven {
-		drawn, err := rand.Int(rand.Reader, big.NewInt(seedLimit))
-		if err != nil {
-			return fmt.Errorf("drawing a seed: %w", err)
-		}
-		*seed = drawn.Uint64()
-	}
-
-	if flags.NArg() != engine.Seats {
-		flags.Usage()
-		return errors.New("name four players")
-	}
-	var players [engine.Seats]simulator.Player
-	for i, spec := range flags.Args() {
-		player, err := simulator.ParsePlayer(spec)
-		if err != nil {
-			return err
-		}
-		players[i] = player
-	}
-	header, err := simulator.NewHeader(build, players, *seed, *games)
+	header, err := simulator.NewHeader(build, players, options.seed, options.games)
 	if err != nil {
 		return err
 	}
 
 	out := bufio.NewWriter(stdout)
 	started := time.Now()
-	summary, runErr := simulator.Run(ctx, header, out, *workers)
+	report, timing, runErr := simulator.Run(ctx, header, out, options.workers)
 	// The games played before a failure are still written: a record cut
 	// short says how far the run got.
 	if err := out.Flush(); err != nil {
@@ -108,22 +86,126 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, build sim
 	}
 	elapsed := time.Since(started)
 
-	if header.Build.Modified {
-		if _, err := fmt.Fprintln(stderr, "Built from code that matches no commit: this run cannot be tied to a version."); err != nil {
-			return err
-		}
+	if err := warnIfModified(stderr, header.Build); err != nil {
+		return err
 	}
-	if err := summary.Print(stderr); err != nil {
+	if err := report.Print(stderr); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(stderr); err != nil {
+		return err
+	}
+	if err := timing.Print(stderr); err != nil {
 		return err
 	}
 	// Run uses no more workers than there are games.
-	used := min(*workers, header.Games)
+	used := min(options.workers, header.Games)
 	noun := "workers"
 	if used == 1 {
 		noun = "worker"
 	}
 	_, err = fmt.Fprintf(stderr, "seed %d; %d seatings in turn; %d %s; %s, %.1f ms a game\n", header.Seed, header.Cycle(),
 		used, noun, elapsed.Round(time.Millisecond), float64(elapsed.Milliseconds())/float64(header.Games))
+	return err
+}
+
+// control plays many runs of the same players and reports where the
+// intervals of each pair fell. It writes no record, so its result goes to
+// standard output.
+func control(ctx context.Context, args []string, stdout, stderr io.Writer, build simulator.Build) error {
+	flags := flag.NewFlagSet("simulator control", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	flags.Usage = func() {
+		_, _ = fmt.Fprintln(stderr, "usage: simulator control [-runs R] [-games N] [-seed S] [-workers W] PLAYER PLAYER PLAYER PLAYER")
+		_, _ = fmt.Fprintln(stderr, "Plays R runs of the players and counts, for each pair, the runs whose interval lay above zero, contained it or lay below.")
+		_, _ = fmt.Fprintln(stderr, playerUsage)
+		flags.PrintDefaults()
+	}
+	runs := flags.Int("runs", 100, "runs to play, each with a seed of its own drawn from the seed")
+	options := runFlags(flags)
+	players, err := options.parse(flags, args)
+	if err != nil {
+		return err
+	}
+	if *runs < 1 {
+		return fmt.Errorf("-runs %d: a control check needs at least one run", *runs)
+	}
+	if err := warnIfModified(stderr, build); err != nil {
+		return err
+	}
+	result, err := simulator.Control(ctx, build, players, options.seed, *runs, options.games, options.workers)
+	if err != nil {
+		return err
+	}
+	return result.Print(stdout)
+}
+
+const playerUsage = "A player is random, rule, or rule with settings: rule:ReadBids=false,RuffVoid=0.5.\n" +
+	"A label before it, as in a=rule, makes it a different player from the same one under another label."
+
+// options are the flags a run and a control check share.
+type options struct {
+	games   int
+	seed    uint64
+	workers int
+}
+
+// runFlags defines the flags a run and a control check share. They are read
+// by parse.
+func runFlags(flags *flag.FlagSet) *options {
+	o := &options{}
+	flags.IntVar(&o.games, "games", 240, "games to play, rounded up to a whole number of seating cycles")
+	flags.Uint64Var(&o.seed, "seed", 0, "the run's seed: the same seed and players give the same games (default: drawn at random)")
+	// GOMAXPROCS is the number of cores the process may use, which inside a
+	// container with a processor limit is lower than the machine's count.
+	flags.IntVar(&o.workers, "workers", runtime.GOMAXPROCS(0), "games played at once; the result is the same for any number")
+	return o
+}
+
+// parse reads the flags and the four players, and draws a seed if none was
+// given.
+func (o *options) parse(flags *flag.FlagSet, args []string) ([engine.Seats]simulator.Player, error) {
+	var players [engine.Seats]simulator.Player
+	if err := flags.Parse(args); err != nil {
+		return players, err
+	}
+	if o.workers < 1 {
+		return players, fmt.Errorf("-workers %d: a run needs at least one worker", o.workers)
+	}
+
+	// A seed that was not given is drawn here, once. It is printed, so the
+	// run can still be repeated.
+	seedGiven := false
+	flags.Visit(func(f *flag.Flag) { seedGiven = seedGiven || f.Name == "seed" })
+	if !seedGiven {
+		drawn, err := rand.Int(rand.Reader, big.NewInt(seedLimit))
+		if err != nil {
+			return players, fmt.Errorf("drawing a seed: %w", err)
+		}
+		o.seed = drawn.Uint64()
+	}
+
+	if flags.NArg() != engine.Seats {
+		flags.Usage()
+		return players, errors.New("name four players")
+	}
+	for i, spec := range flags.Args() {
+		player, err := simulator.ParsePlayer(spec)
+		if err != nil {
+			return players, err
+		}
+		players[i] = player
+	}
+	return players, nil
+}
+
+// warnIfModified warns that a program built from code that matches no
+// commit gives results that cannot be tied to a version.
+func warnIfModified(w io.Writer, build simulator.Build) error {
+	if !build.Modified {
+		return nil
+	}
+	_, err := fmt.Fprintln(w, "Built from code that matches no commit: this run cannot be tied to a version.")
 	return err
 }
 

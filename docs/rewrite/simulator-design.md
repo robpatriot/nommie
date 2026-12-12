@@ -1,6 +1,6 @@
 # The AI simulator: design
 
-**Status:** the design is agreed. Steps 1 and 2 of the build order in
+**Status:** the design is agreed. Steps 1 to 3 of the build order in
 section 12 are built, and `docs/simulator.md` describes it; the rest is proposed. D-31
 holds the decisions. Delete this file with the rest of `docs/rewrite/`, once
 what is left of it has been built or dropped.
@@ -37,11 +37,13 @@ Section 7 lists what is added later, and when.
 - **A player** is named on the command line as a kind (`random`, `rule`)
   and, for the rule player, any settings that differ from the defaults,
   given by field name. The simulator fills in the settings struct and knows
-  nothing of what a field means.
+  nothing of what a field means. An optional label before it, `a=rule`,
+  makes two copies of one configuration two different players; this is how
+  one player is seated against itself under two names.
 - **The header** records everything constant across the run: the commit the
   program was built from and whether the tree was clean, the Go version and
-  processor type, each player's kind and full settings, the master seed and
-  the number of games.
+  processor type, each player's kind, label and full settings, the master
+  seed and the number of games.
 - **A run from an unclean tree is allowed and marked** in the header and in
   every report. A fixed line-up for regression checks requires a clean
   tree.
@@ -55,7 +57,7 @@ Section 7 lists what is added later, and when.
   They are kept to find games worth analysing and to prove determinism: a
   replay that gives different scores has found a bug.
 - **The record is the program's standard output,** with the header as its
-  first line; keeping a run is a redirect. The summary for a person goes to
+  first line; keeping a run is a redirect. The report for a person goes to
   standard error. The program does not decide where a record is kept. Do
   not keep records as ignored files in a worktree: they block its cleanup.
 - **A record cut short is evident:** it has fewer game lines than its header
@@ -76,7 +78,8 @@ Seating follows a fixed pattern, not chance.
   are equivalent, and only the six circular orders matter. All 24 are cycled
   anyway: it costs nothing and would expose a seat bias if a bug ever
   introduced one.
-- Every report shows how often each arrangement was used, and each player's
+- Every report says, in one line, how many arrangements were used and how
+  often (each count listed if they ever differ), and shows each player's
   results broken down by who sat to the left, to the right and opposite.
 
 ## 4. Determinism
@@ -89,10 +92,13 @@ A game is a pure function of the header and the game number.
   player: a move does not depend on how many numbers earlier moves drew, and
   a retried move in production agrees with the first attempt. Tie-breaks and
   Monte Carlo sampling draw from that generator and nothing else.
-- Not allowed in a player or in the simulator's game loop: the clock, the
-  package-level random functions, iteration over a map where the order can
-  reach a result, and anything that depends on goroutine timing. A lint rule
-  on `internal/ai` bans the imports; the replay tests catch the rest.
+- Not allowed in a player: the clock, the package-level random functions,
+  iteration over a map where the order can reach a result, and anything
+  that depends on goroutine timing. A lint rule on `internal/ai` bans the
+  imports; the replay tests catch the rest. The simulator's game loop reads
+  the clock around each turn to time decisions, and no reading of it may
+  reach a result: a test runs a game with the clock stopped at another date
+  and compares the record and the report.
 - Production already follows the same rule, because the server calls the
   same turn function.
 - Workers share nothing. Finished games are held and written in the order
@@ -164,7 +170,7 @@ addresses that.
 Two control checks show that the intervals can be trusted. They are run as
 commands, since they are statistical:
 
-- **No false difference:** one player under two names shows none, and over
+- **No false difference:** one player under two labels shows none, and over
   many master seeds the interval contains zero about 95 times in 100.
 - **A real difference is found:** the rule player is reported as better than
   the random player.

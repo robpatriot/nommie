@@ -11,6 +11,7 @@ package simulator
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -28,35 +29,74 @@ const (
 type Player struct {
 	// Name is the player as it was named on the command line.
 	Name string `json:"name"`
-	Kind string `json:"kind"`
+	// Label tells apart two players of one configuration, so that a player
+	// can be seated against a copy of itself as a different player. It is
+	// empty for a player named without one.
+	Label string `json:"label,omitempty"`
+	Kind  string `json:"kind"`
 	// Settings is every setting of a rule player, the defaults included, so
 	// that a record still says what was played after the defaults change. It
 	// is nil for a kind that has none.
 	Settings *ai.Settings `json:"settings,omitempty"`
 }
 
-// ParsePlayer reads a player as it is named on the command line: a kind,
-// and for a rule player any settings that differ from the defaults, as in
-// "rule:ReadBids=false,RuffVoid=0.5". Each setting is named by its field in
-// ai.Settings; what a field means is the AI package's business.
+// ParsePlayer reads a player as it is named on the command line: an
+// optional label and "=", a kind, and for a rule player any settings that
+// differ from the defaults, as in "a=rule:ReadBids=false,RuffVoid=0.5". Each
+// setting is named by its field in ai.Settings; what a field means is the AI
+// package's business.
 func ParsePlayer(spec string) (Player, error) {
+	// An "=" after the first ":" belongs to a setting, not to a label.
+	label, body, labelled := strings.Cut(spec, "=")
+	if colon := strings.Index(spec, ":"); !labelled || colon >= 0 && colon < len(label) {
+		label, body = "", spec
+	} else if !validLabel(label) {
+		return Player{}, fmt.Errorf("player %q: a label is one or more letters and digits, not %q", spec, label)
+	}
+	player, err := parseBody(body)
+	if err != nil {
+		return Player{}, fmt.Errorf("player %q: %w", spec, err)
+	}
+	player.Name = spec
+	player.Label = label
+	return player, nil
+}
+
+// parseBody reads a player named without a label.
+func parseBody(spec string) (Player, error) {
 	kind, overrides, hasOverrides := strings.Cut(spec, ":")
 	switch kind {
 	case KindRandom:
 		if hasOverrides {
-			return Player{}, fmt.Errorf("player %q: the random player has no settings", spec)
+			return Player{}, errors.New("the random player has no settings")
 		}
-		return Player{Name: spec, Kind: KindRandom}, nil
+		return Player{Kind: KindRandom}, nil
 	case KindRule:
 		settings := ai.DefaultSettings()
 		if hasOverrides {
 			if err := override(&settings, overrides); err != nil {
-				return Player{}, fmt.Errorf("player %q: %w", spec, err)
+				return Player{}, err
 			}
 		}
-		return Player{Name: spec, Kind: KindRule, Settings: &settings}, nil
+		return Player{Kind: KindRule, Settings: &settings}, nil
 	}
-	return Player{}, fmt.Errorf("player %q: unknown kind %q; the kinds are %s and %s", spec, kind, KindRandom, KindRule)
+	return Player{}, fmt.Errorf("unknown kind %q; the kinds are %s and %s", kind, KindRandom, KindRule)
+}
+
+// validLabel reports whether a label is one or more ASCII letters and
+// digits.
+func validLabel(label string) bool {
+	if label == "" {
+		return false
+	}
+	for _, r := range label {
+		letter := 'a' <= r && r <= 'z' || 'A' <= r && r <= 'Z'
+		digit := '0' <= r && r <= '9'
+		if !letter && !digit {
+			return false
+		}
+	}
+	return true
 }
 
 // override sets the fields named in a list such as "ReadBids=false,RuffVoid=0.5".
@@ -97,11 +137,11 @@ func override(settings *ai.Settings, list string) error {
 	return nil
 }
 
-// same reports whether two players are one configuration, however each was
-// named. Two such players are copies: seating them the other way round is
-// the same arrangement.
+// same reports whether two players are one configuration under one label,
+// however each was named. Two such players are copies: seating them the
+// other way round is the same arrangement.
 func (p Player) same(other Player) bool {
-	if p.Kind != other.Kind || (p.Settings == nil) != (other.Settings == nil) {
+	if p.Label != other.Label || p.Kind != other.Kind || (p.Settings == nil) != (other.Settings == nil) {
 		return false
 	}
 	return p.Settings == nil || *p.Settings == *other.Settings
@@ -111,6 +151,9 @@ func (p Player) same(other Player) bool {
 // random player, which the seat's labels already name. A header may have
 // been read from a record, so the player is checked here and not trusted.
 func (p Player) seated() (ai.Player, error) {
+	if p.Label != "" && !validLabel(p.Label) {
+		return nil, fmt.Errorf("player %q: %q is not a label", p.Name, p.Label)
+	}
 	switch {
 	case p.Kind == KindRandom && p.Settings == nil:
 		return nil, nil

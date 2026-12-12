@@ -84,7 +84,7 @@ func TestGamesFinishedOutOfOrderAreWrittenInOrder(t *testing.T) {
 			return madeUp(number), nil
 		}
 		var buf bytes.Buffer
-		summary, err := run(context.Background(), h, &buf, 4, play)
+		report, err := run(context.Background(), h, &buf, 4, play)
 		if err != nil {
 			t.Fatalf("run: %v", err)
 		}
@@ -97,8 +97,8 @@ func TestGamesFinishedOutOfOrderAreWrittenInOrder(t *testing.T) {
 		if err != nil {
 			t.Fatalf("run on one worker: %v", err)
 		}
-		if !reflect.DeepEqual(summary, serial) {
-			t.Errorf("summary %+v, on one worker %+v", summary, serial)
+		if !reflect.DeepEqual(report, serial) {
+			t.Errorf("report %+v, on one worker %+v", report, serial)
 		}
 	})
 }
