@@ -3,21 +3,6 @@
 `docs/worktrees.md` describes the workflow, `CLAUDE.md` holds the rules, and
 `scripts/worktree` creates, sets up, lists and removes worktrees.
 
-## Open points
-
-- **A worktree's `.env` goes stale, and then keeps the worktree.** Setup
-  copies the main checkout's `.env` only when the worktree has none, and
-  `step` keeps the one it finds, so a later change to `.env.example`
-  reaches the main checkout's copy by hand and no worktree's. `clean`
-  counts `.env` as disposable only while it matches the main checkout's
-  or `.env.example`; it kept `user-lobby-streams` for that reason. The
-  check is right to refuse, since it cannot tell a stale copy from local
-  edits. Nothing yet refreshes a worktree's `.env`. It is being resolved
-  as a task of its own, and no stream waits for it.
-- **Staying inside a worktree is a rule, not a guard.** Git refuses to check
-  out `main` twice; nothing stops a session editing another worktree's
-  files by path. Add a `PreToolUse` hook if it is seen broken.
-
 ## Not yet proven
 
 Each was exercised by hand on a throwaway repository with a stand-in for
@@ -51,6 +36,15 @@ Each was exercised by hand on a throwaway repository with a stand-in for
   cores. Both grow with the number of cores, since tests run in parallel.
 - `scripts/dev-env` trusts the slug and offset in `.env.worktree` to be
   unique, which only `scripts/worktree setup` ensures.
+- A worktree's `.env` is copied from the main checkout's when the worktree
+  is made, and nothing refreshes it. `clean` treats it as disposable only
+  while it matches the main checkout's `.env` or `.env.example`, so a change
+  to the main checkout's `.env` during a stream's life makes `clean` refuse
+  the worktree. Accepted: it is rare, and the refusal is wanted when the
+  stream edited its `.env`, since those edits may belong in the main
+  checkout. When `clean` refuses over `.env`, compare the two files. If the
+  worktree's copy is only out of date, delete it and run `clean` again; if it
+  holds a change worth keeping, copy that to the main checkout first.
 
 ## Claude Code and worktrees
 
