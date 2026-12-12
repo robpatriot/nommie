@@ -94,7 +94,8 @@ Next: the second unit, in a design session of its own.
 ### Second unit: the staging stack
 
 Caddy, the backend and Postgres in Docker on the development machine, from
-the production images. Then delete the unmerged `spike-streaming` branch,
+the production images. It runs on Docker Swarm, as production does, and
+waits for the deployment track's Swarm spike (`deployment-stream.md`). Then delete the unmerged `spike-streaming` branch,
 once that is confirmed. The complete game in a browser against two
 backends (step 7) runs on the staging stack; how is to be discussed here,
 before anything is built. Points for its design session, none decided:
