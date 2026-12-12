@@ -51,7 +51,7 @@ func headerOf(t *testing.T, r *result) simulator.Header {
 	return h
 }
 
-func TestRecordGoesToStdoutAndSummaryToStderr(t *testing.T) {
+func TestRecordGoesToStdoutAndReportToStderr(t *testing.T) {
 	t.Parallel()
 	r := runArgs(t, testBuild, "-games", "4", "-seed", "5", "rule", "random", "random", "random")
 	if r.err != nil {
@@ -84,7 +84,7 @@ func TestRecordGoesToStdoutAndSummaryToStderr(t *testing.T) {
 	}
 	for _, name := range []string{"rule", "random"} {
 		if !strings.Contains(r.stderr.String(), name) {
-			t.Errorf("the summary does not name %q:\n%s", name, r.stderr.String())
+			t.Errorf("the report does not name %q:\n%s", name, r.stderr.String())
 		}
 	}
 	if last := errLines[len(errLines)-1]; !strings.Contains(last, "5") {

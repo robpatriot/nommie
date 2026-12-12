@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"time"
 
 	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
@@ -105,7 +106,9 @@ const window = 1024
 // Run plays every game of the run on the given number of workers and writes
 // the record to w: the header on the first line, then a line for each game,
 // in the order of their numbers. The number of workers changes no byte of the
-// record and nothing in the summary.
+// record and nothing in the report. The timing beside the report is read
+// from the clock and differs from one run to the next; nothing read from the
+// clock reaches the record or the report.
 //
 // When ctx is done no further game is begun; the games already begun are
 // played to their end and written, so the record is cut short with no gap.
@@ -113,11 +116,28 @@ const window = 1024
 // failed game and that game's error is returned. When a write fails, nothing
 // more is written. In every case Run returns only once every worker has
 // finished.
-func Run(ctx context.Context, h Header, w io.Writer, workers int) (Summary, error) {
+func Run(ctx context.Context, h Header, w io.Writer, workers int) (Report, Timing, error) {
 	if workers < 1 {
-		return Summary{}, fmt.Errorf("a run needs at least one worker, not %d", workers)
+		return Report{}, Timing{}, fmt.Errorf("a run needs at least one worker, not %d", workers)
 	}
-	return run(ctx, h, w, workers, Play)
+	// Each game's times are added as it finishes, in whatever order the
+	// workers finish. Counts, sums of whole durations and a longest do not
+	// depend on that order.
+	timing := newTiming(h)
+	var mu sync.Mutex
+	report, err := run(ctx, h, w, workers, func(h Header, number int) (Game, error) {
+		game, spent, err := playNumber(h, number)
+		if err == nil {
+			mu.Lock()
+			timing.add(h.seating(number), spent)
+			mu.Unlock()
+		}
+		return game, err
+	})
+	if err != nil {
+		return Report{}, Timing{}, err
+	}
+	return report, timing, nil
 }
 
 // played is one game as a worker hands it back.
@@ -129,13 +149,14 @@ type played struct {
 
 // run is Run with the function that plays a game given, so that tests can
 // make a game block, fail or stop the run on demand.
-func run(ctx context.Context, h Header, w io.Writer, workers int, play func(Header, int) (Game, error)) (Summary, error) {
-	if err := h.check(); err != nil {
-		return Summary{}, err
+func run(ctx context.Context, h Header, w io.Writer, workers int, play func(Header, int) (Game, error)) (Report, error) {
+	report, err := NewReport(h)
+	if err != nil {
+		return Report{}, err
 	}
 	encoder := json.NewEncoder(w)
 	if err := encoder.Encode(h); err != nil {
-		return Summary{}, fmt.Errorf("writing header: %w", err)
+		return Report{}, fmt.Errorf("writing header: %w", err)
 	}
 
 	// A token is taken for each game handed out and returned for each game
@@ -180,9 +201,9 @@ func run(ctx context.Context, h Header, w io.Writer, workers int, play func(Head
 	})
 
 	// Workers share nothing: Play builds each game's players afresh from the
-	// header. Only this goroutine writes and adds to the summary, in the
-	// order of the numbers, so the sum of fractions in the share of wins is
-	// added in the same order as on one worker.
+	// header. Only this goroutine writes and adds to the report, in the
+	// order of the numbers, so every sum in the report is added in the same
+	// order as on one worker.
 	results := make(chan played)
 	for range min(workers, h.Games) {
 		running.Go(func() {
@@ -199,7 +220,6 @@ func run(ctx context.Context, h Header, w io.Writer, workers int, play func(Head
 		close(results)
 	})
 
-	summary := newSummary(h)
 	held := make(map[int]played)
 	next := 0
 	var failure error
@@ -220,8 +240,9 @@ func run(ctx context.Context, h Header, w io.Writer, workers int, play func(Head
 				failure = due.err
 			} else if err := encoder.Encode(due.game); err != nil {
 				failure = fmt.Errorf("writing game %d: %w", next, err)
+			} else if err := report.Add(due.game); err != nil {
+				failure = err
 			} else {
-				summary.add(h.seating(next), due.game)
 				next++
 				tokens <- struct{}{}
 			}
@@ -231,40 +252,46 @@ func run(ctx context.Context, h Header, w io.Writer, workers int, play func(Head
 		}
 	}
 	if failure != nil {
-		return Summary{}, failure
+		return Report{}, failure
 	}
 	// The dispatcher stops early only when stop is closed or ctx is done,
 	// and stop is closed only on a failure.
 	if next < h.Games {
-		return Summary{}, fmt.Errorf("stopped before game %d of %d: %w", next, h.Games, ctx.Err())
+		return Report{}, fmt.Errorf("stopped before game %d of %d: %w", next, h.Games, ctx.Err())
 	}
-	return summary, nil
+	return report, nil
 }
 
 // Play plays one game of the run. The same header and number always give the
 // same game.
 func Play(h Header, number int) (Game, error) {
+	game, _, err := playNumber(h, number)
+	return game, err
+}
+
+// playNumber is Play with the time each seat spent on its decisions.
+func playNumber(h Header, number int) (Game, [engine.Seats]spent, error) {
 	if err := h.check(); err != nil {
-		return Game{}, err
+		return Game{}, [engine.Seats]spent{}, err
 	}
 	if number < 0 || number >= h.Games {
-		return Game{}, fmt.Errorf("game %d is not in a run of %d games", number, h.Games)
+		return Game{}, [engine.Seats]spent{}, fmt.Errorf("game %d is not in a run of %d games", number, h.Games)
 	}
 	different, _ := distinct(h.Players)
 	var players [engine.Seats]ai.Player
 	for seat, player := range h.seating(number) {
 		seated, err := different[player].seated()
 		if err != nil {
-			return Game{}, err
+			return Game{}, [engine.Seats]spent{}, err
 		}
 		players[seat] = seated
 	}
-	game, err := play(gameSeed(h.Seed, number), players)
+	game, times, err := timedPlay(gameSeed(h.Seed, number), players)
 	if err != nil {
-		return Game{}, fmt.Errorf("game %d: %w", number, err)
+		return Game{}, [engine.Seats]spent{}, fmt.Errorf("game %d: %w", number, err)
 	}
 	game.Number = number
-	return game, nil
+	return game, times, nil
 }
 
 // seating returns which of the run's distinct players holds each seat in a
@@ -278,6 +305,15 @@ func (h Header) seating(number int) arrangement {
 // play plays a game from its seed with a player for each seat. A seat with
 // no player given is played by the random player.
 func play(seed engine.Seed, players [engine.Seats]ai.Player) (Game, error) {
+	game, _, err := timedPlay(seed, players)
+	return game, err
+}
+
+// timedPlay is play with the time each seat spent on its decisions. The
+// clock is read around each turn and its readings go only to the times
+// returned, never to the game.
+func timedPlay(seed engine.Seed, players [engine.Seats]ai.Player) (Game, [engine.Seats]spent, error) {
+	var times [engine.Seats]spent
 	// The labels decide who plays a seat only where no player is given, and
 	// a seat with no player is a random player's.
 	var seats [engine.Seats]engine.Occupant
@@ -286,7 +322,7 @@ func play(seed engine.Seed, players [engine.Seats]ai.Player) (Game, error) {
 	}
 	start, _, err := engine.StartWithoutPregame(seed, seats)
 	if err != nil {
-		return Game{}, err
+		return Game{}, times, err
 	}
 
 	var state engine.State = start
@@ -301,12 +337,14 @@ func play(seed engine.Seed, players [engine.Seats]ai.Player) (Game, error) {
 			if faulted {
 				game.Faults = &faults
 			}
-			return game, nil
+			return game, times, nil
 		}
 		seat, _ := engine.ToAct(state)
+		started := time.Now()
 		turn, err := ai.TakeTurnWith(state, players)
+		times[seat].add(time.Since(started))
 		if err != nil {
-			return Game{}, err
+			return Game{}, times, err
 		}
 		if turn.Fault != nil {
 			faults[seat]++

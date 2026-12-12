@@ -38,32 +38,51 @@ func TestPlaySeatsThePlayersAsTheSeatingNames(t *testing.T) {
 	}
 }
 
-// The summary credits each seat's score, win share and faults to the player
+// The report credits each seat's score, win share and faults to the player
 // that the seating names for the seat.
-func TestSummaryCreditsTheSeatedPlayer(t *testing.T) {
+func TestReportCreditsTheSeatedPlayer(t *testing.T) {
 	t.Parallel()
 	h := mustHeader(t, 1, "random", "rule", "rule:ReadBids=false", "rule:RuffVoid=0.5")
-	s := newSummary(h)
-	s.add(arrangement{2, 0, 3, 1}, Game{
-		Scores:  [engine.Seats]int{10, 20, 30, 40},
-		Winners: []int{2},
-		Faults:  &[engine.Seats]int{1, 2, 3, 4},
-	})
-	s.add(arrangement{1, 3, 0, 2}, Game{
-		Scores:  [engine.Seats]int{1, 2, 3, 4},
-		Winners: []int{0, 3},
-	})
+	s, err := NewReport(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	games := []Game{
+		{
+			Number:  0,
+			Scores:  [engine.Seats]int{10, 20, 30, 40},
+			Winners: []int{2},
+			Faults:  &[engine.Seats]int{1, 2, 3, 4},
+		},
+		{
+			Number:  1,
+			Scores:  [engine.Seats]int{1, 2, 3, 4},
+			Winners: []int{0, 3},
+		},
+	}
+	for _, g := range games {
+		if err := s.Add(g); err != nil {
+			t.Fatal(err)
+		}
+	}
 
-	// Worked by hand: game one seats players 2, 0, 3, 1 in seats 0 to 3;
-	// game two seats 1, 3, 0, 2.
+	// Worked by hand. Four different players have 24 seatings, taken in
+	// lexicographic order of the players' indexes: game 0 seats players
+	// 0, 1, 2, 3 in seats 0 to 3 and game 1 seats 0, 1, 3, 2.
+	if got := h.seating(0); got != (arrangement{0, 1, 2, 3}) {
+		t.Fatalf("game 0 is seated %v, want [0 1 2 3]", got)
+	}
+	if got := h.seating(1); got != (arrangement{0, 1, 3, 2}) {
+		t.Fatalf("game 1 is seated %v, want [0 1 3 2]", got)
+	}
 	want := []struct {
 		score, faults int
 		wins          float64
 	}{
-		{20 + 3, 2, 0},
-		{40 + 1, 4, 0.5},
-		{10 + 4, 1, 0.5},
-		{30 + 2, 3, 1},
+		{10 + 1, 1, 0.5},
+		{20 + 2, 2, 0},
+		{30 + 4, 3, 1 + 0.5},
+		{40 + 3, 4, 0},
 	}
 	for i, w := range want {
 		got := s.Standings[i]

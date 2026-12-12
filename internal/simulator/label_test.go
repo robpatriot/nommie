@@ -1,0 +1,195 @@
+package simulator_test
+
+import (
+	"encoding/json"
+	"reflect"
+	"testing"
+
+	"github.com/robpatriot/nommie/internal/ai"
+	"github.com/robpatriot/nommie/internal/engine"
+	"github.com/robpatriot/nommie/internal/simulator"
+)
+
+// A label is one or more ASCII letters and digits before an equals sign.
+func TestParsePlayerWithALabel(t *testing.T) {
+	t.Parallel()
+	def := ai.DefaultSettings()
+
+	t.Run("rule", func(t *testing.T) {
+		t.Parallel()
+		p := parse(t, "a=rule")
+		if p.Kind != simulator.KindRule || p.Label != "a" || p.Name != "a=rule" || p.Settings == nil || *p.Settings != def {
+			t.Errorf("got %+v, want a rule player labelled a with the defaults", p)
+		}
+	})
+	t.Run("rule with a setting", func(t *testing.T) {
+		t.Parallel()
+		p := parse(t, "b=rule:RuffVoid=0.5")
+		want := def
+		want.RuffVoid = 0.5
+		if p.Kind != simulator.KindRule || p.Label != "b" || p.Name != "b=rule:RuffVoid=0.5" || p.Settings == nil || *p.Settings != want {
+			t.Errorf("got %+v, want label b with settings %+v", p, want)
+		}
+	})
+	t.Run("random", func(t *testing.T) {
+		t.Parallel()
+		p := parse(t, "x=random")
+		if p.Kind != simulator.KindRandom || p.Label != "x" || p.Name != "x=random" || p.Settings != nil {
+			t.Errorf("got %+v, want a random player labelled x", p)
+		}
+	})
+	t.Run("letters and digits", func(t *testing.T) {
+		t.Parallel()
+		for _, label := range []string{"A", "z", "7", "Ab3", "0a9Z"} {
+			if p := parse(t, label+"=rule"); p.Label != label {
+				t.Errorf("label of %q = %q", label+"=rule", p.Label)
+			}
+		}
+	})
+	t.Run("no label", func(t *testing.T) {
+		t.Parallel()
+		for _, spec := range []string{"random", "rule", "rule:RuffVoid=0.5"} {
+			if p := parse(t, spec); p.Label != "" || p.Name != spec {
+				t.Errorf("%q: label %q, name %q", spec, p.Label, p.Name)
+			}
+		}
+	})
+	t.Run("an equals sign after the colon is a setting", func(t *testing.T) {
+		t.Parallel()
+		p := parse(t, "rule:ReadBids=false")
+		want := def
+		want.ReadBids = false
+		if p.Label != "" || p.Settings == nil || *p.Settings != want {
+			t.Errorf("got %+v, want no label and ReadBids false", p)
+		}
+		q := parse(t, "c=rule:ReadBids=false")
+		if q.Label != "c" || q.Settings == nil || *q.Settings != want {
+			t.Errorf("got %+v, want label c and ReadBids false", q)
+		}
+	})
+	for _, spec := range []string{"=rule", "a b=rule", "a-b=rule", "a=", "a_b=rule", "é=rule", "a=other", "a=random:x=1"} {
+		t.Run("error "+spec, func(t *testing.T) {
+			t.Parallel()
+			if p, err := simulator.ParsePlayer(spec); err == nil {
+				t.Errorf("ParsePlayer(%q) = %+v, want an error", spec, p)
+			}
+		})
+	}
+}
+
+// Two players are the same only when kind, settings and label are all equal.
+func TestLabelsMakeDifferentPlayers(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		specs   []string
+		players int
+		cycle   int
+	}{
+		{"one label on one copy", []string{"a=rule", "rule", "rule", "rule"}, 2, 4},
+		{"four labels", []string{"a=rule", "b=rule", "c=rule", "d=rule"}, 4, 24},
+		{"a label on two copies", []string{"a=rule", "a=rule", "rule", "rule"}, 2, 6},
+		{"no labels", []string{"rule", "rule", "rule", "rule"}, 1, 1},
+		{"one label on all four", []string{"a=rule", "a=rule", "a=rule", "a=rule"}, 1, 1},
+		{"equal settings under one label", []string{"a=rule", "a=rule:ReadBids=true", "rule", "rule"}, 2, 6},
+		{"different settings under one label", []string{"a=rule", "a=rule:ReadBids=false", "a=rule", "a=rule"}, 2, 4},
+		{"one label on two kinds", []string{"a=rule", "a=random", "a=random", "a=random"}, 2, 4},
+		{"labelled random beside random", []string{"a=random", "random", "random", "random"}, 2, 4},
+		{"labels are case sensitive", []string{"a=rule", "A=rule", "a=rule", "A=rule"}, 2, 6},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			h := newHeader(t, 1, 1, tt.specs...)
+			if got := h.Cycle(); got != tt.cycle {
+				t.Errorf("cycle = %d, want %d", got, tt.cycle)
+			}
+			if h.Games != tt.cycle {
+				t.Errorf("games = %d, want a whole cycle of %d", h.Games, tt.cycle)
+			}
+			r, err := simulator.NewReport(h)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(r.Standings) != tt.players {
+				t.Errorf("%d different players, want %d", len(r.Standings), tt.players)
+			}
+		})
+	}
+}
+
+// The label is in the header as "label" when there is one and is absent
+// otherwise.
+func TestHeaderCarriesTheLabelOnlyWhenThereIsOne(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		specs []string
+		want  [engine.Seats]string
+	}{
+		{"all labelled", []string{"a=rule", "b=rule", "c=rule", "d=rule"}, [engine.Seats]string{"a", "b", "c", "d"}},
+		{"none labelled", []string{"rule", "rule", "random", "rule:RuffVoid=0.5"}, [engine.Seats]string{}},
+		{"mixed", []string{"a=rule", "rule", "x=random", "random"}, [engine.Seats]string{"a", "", "x", ""}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			h := newHeader(t, 1, 1, tt.specs...)
+			data, err := json.Marshal(h)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var decoded struct {
+				Players []map[string]any `json:"players"`
+			}
+			if err := json.Unmarshal(data, &decoded); err != nil {
+				t.Fatal(err)
+			}
+			if len(decoded.Players) != engine.Seats {
+				t.Fatalf("%d players in the header", len(decoded.Players))
+			}
+			for seat, p := range decoded.Players {
+				label, present := p["label"]
+				if tt.want[seat] == "" {
+					if present {
+						t.Errorf("seat %d is unlabelled but has label %v: %s", seat, label, data)
+					}
+					continue
+				}
+				if label != tt.want[seat] {
+					t.Errorf("seat %d: label = %v (present: %v), want %q", seat, label, present, tt.want[seat])
+				}
+			}
+			var back simulator.Header
+			if err := json.Unmarshal(data, &back); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(back, h) {
+				t.Errorf("header read back is %+v, want %+v", back, h)
+			}
+		})
+	}
+}
+
+func TestFormatIsUnchanged(t *testing.T) {
+	t.Parallel()
+	if simulator.Format != "nommie-simulator/1" {
+		t.Errorf("Format = %q", simulator.Format)
+	}
+}
+
+// A label changes nothing about how a player plays.
+func TestALabelledPlayerPlaysAsTheUnlabelledOne(t *testing.T) {
+	t.Parallel()
+	labelled := newHeader(t, 21, 24, "a=rule", "b=rule", "c=rule", "d=rule")
+	plain := newHeader(t, 21, 24, "rule", "rule", "rule", "rule")
+	if labelled.Games != 24 || plain.Games != 24 {
+		t.Fatalf("games %d and %d, want 24", labelled.Games, plain.Games)
+	}
+	for _, n := range []int{0, 1, 13} {
+		a, b := play(t, labelled, n), play(t, plain, n)
+		if a.Scores != b.Scores || !reflect.DeepEqual(a.Winners, b.Winners) {
+			t.Errorf("game %d: labelled gave scores %v and winners %v, unlabelled %v and %v", n, a.Scores, a.Winners, b.Scores, b.Winners)
+		}
+	}
+}
