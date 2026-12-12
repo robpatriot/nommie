@@ -196,5 +196,5 @@ CREATE TABLE game_results (
 
 -- +goose Down
 
-DROP TABLE game_results, round_scores, plays, tricks, bids, rounds, game_seats, games, user_settings, users;
+DROP TABLE game_results, round_scores, plays, tricks, bids, rounds, game_seats, games, sessions, user_settings, users;
 DROP TYPE occupant_kind, trump, game_phase, locale, theme, colour_scheme;
