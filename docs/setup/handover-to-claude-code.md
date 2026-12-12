@@ -29,7 +29,7 @@ background, not instruction: read a file when work reaches its area.
 | Front end (step 7) | `frontend-stream.md` | Six steps of eight done, the last being pauses and the displayed moment. Next: setup and Game Over, after the back end's eighth and ninth pull requests |
 | AI players (step 8) | `ai-players-stream.md` | Waits for the simulator to compare two configurations |
 | Simulator (step 8) | `simulator-stream.md` | Steps 1 and 2 of 5 done. Next: the report with margins of error |
-| Deployment (steps 9 to 11) | `deployment-stream.md` | Not started |
+| Deployment (steps 9 to 11) | `deployment-stream.md` | Nothing built. The approach was agreed on 2026-12-12: Docker Swarm from step 9, releases by tag, backups. Next: the Swarm spike, which the back end's staging stack waits for |
 | Test speed | `test-speed.md` | Batches run at once; fewer whole games; storage tests trimmed; no compressed answers in the game tests; a game loaded in one round trip; the tests of the API parallel, but one. Next: a test AI player for one game service test, for determinism. The run is paced by the API's whole-game test; other levers open, each a decision to raise first |
 
 Steps 1 to 5 of the build order (the skeleton, the streaming spike, the
@@ -51,7 +51,10 @@ comes only where a step needs the other:
 1. Step 6, eighth pull request: settings and the display name, then
    admin (both done).
 2. Step 6, ninth pull request: `just dev`, and the staging stack with
-   Caddy.
+   Caddy. The staging stack waits for the deployment track's Swarm spike
+   (`deployment-stream.md`): it was to be built on Compose, and staging
+   now runs on Swarm if the spike succeeds (agreed on 2026-12-12).
+   `just dev` does not wait.
 3. Step 7, seventh step: setup, Game Over and the complete game in a
    browser, whose two-instance part runs on the staging stack.
 4. Step 7, eighth step: the lobby lists, the history, settings, admin and
