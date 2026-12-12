@@ -25,7 +25,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     test: {
-      environment: "jsdom",
+      environment: "node",
       setupFiles: ["src/test/setup.ts"],
       // Styles are left out of tests, except the tokens a test reads as
       // text to check their contrast.

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { Code, ConnectError } from "@connectrpc/connect";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { createTranslator } from "use-intl";

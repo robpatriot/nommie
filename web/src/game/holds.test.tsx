@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it, vi } from "vitest";
