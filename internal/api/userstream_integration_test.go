@@ -40,8 +40,13 @@ type userWatcher struct {
 	header http.Header
 	// err is what the stream ended with; read it once msgs is closed.
 	err error
+	// accountFirst is set while the account message every stream opens with is
+	// yet to be taken: the first next requires it and passes over it.
+	accountFirst bool
 }
 
+// watchUser opens a stream whose opening account message is taken by the
+// first read, so that a test of the list reads the list.
 func (g *gameEnv) watchUser(p *gamer, lastToken string) *userWatcher {
 	g.t.Helper()
 	return g.watchUserWith(p.name, p.token, lastToken)
@@ -49,6 +54,15 @@ func (g *gameEnv) watchUser(p *gamer, lastToken string) *userWatcher {
 
 // watchUserWith opens a stream. An empty session token sends no session.
 func (g *gameEnv) watchUserWith(name, session, lastToken string) *userWatcher {
+	g.t.Helper()
+	w := g.watchUserRaw(name, session, lastToken)
+	w.accountFirst = true
+	return w
+}
+
+// watchUserRaw opens a stream and takes nothing from it: next returns the
+// opening account message too.
+func (g *gameEnv) watchUserRaw(name, session, lastToken string) *userWatcher {
 	g.t.Helper()
 	hc := &http.Client{}
 	g.t.Cleanup(hc.CloseIdleConnections)
@@ -90,7 +104,21 @@ func (g *gameEnv) watchUserWith(name, session, lastToken string) *userWatcher {
 }
 
 // next returns the next message, and fails the test if the stream has ended.
+// On a stream opened by watchUser it first requires the account message and
+// passes over it.
 func (w *userWatcher) next() *nommiev1.WatchUserResponse {
+	w.t.Helper()
+	if w.accountFirst {
+		w.accountFirst = false
+		if m := w.read(); m.GetAccount() == nil {
+			w.t.Fatalf("%s: the first message is %v, want the account", w.name, m)
+		}
+	}
+	return w.read()
+}
+
+// read returns the next message as it comes.
+func (w *userWatcher) read() *nommiev1.WatchUserResponse {
 	w.t.Helper()
 	select {
 	case m, ok := <-w.msgs:
@@ -158,6 +186,18 @@ func (w *userWatcher) failed(want failure) {
 		w.t.Fatalf("%s: the stream ended without an error, want %v", w.name, want.code)
 	}
 	requireFailure(w.t, err, w.header, want)
+}
+
+// failedAfterAccount requires the stream to have sent its account, which the
+// failing read of the list does not hold back, and then ended as the failure
+// says, with nothing between.
+func (w *userWatcher) failedAfterAccount(want failure) {
+	w.t.Helper()
+	if m := w.read(); m.GetAccount() == nil {
+		w.t.Fatalf("%s: the first message is %v, want the account", w.name, m)
+	}
+	w.accountFirst = false
+	w.failed(want)
 }
 
 // requireLists requires each stream's next list to hold exactly the games.
@@ -532,7 +572,7 @@ func TestAUserStreamWhoseReadRanOutOfTimeIsATimeout(t *testing.T) {
 	t.Parallel()
 	g := envOver(t, failingWaiting{err: fmt.Errorf("listing: %w: %w", liveness.ErrReadTimeout, context.DeadlineExceeded)})
 	hana := g.person("Hana")
-	g.watchUser(hana, "").failed(failure{connect.CodeDeadlineExceeded, nommiev1.ErrorCode_ERROR_CODE_TIMEOUT, nil})
+	g.watchUser(hana, "").failedAfterAccount(failure{connect.CodeDeadlineExceeded, nommiev1.ErrorCode_ERROR_CODE_TIMEOUT, nil})
 	requireUserStreamLogged(t, g, "TIMEOUT", slog.LevelWarn)
 }
 
@@ -555,6 +595,6 @@ func TestAUserStreamThatCannotReachTheDatabaseIsUnavailable(t *testing.T) {
 
 	g := envOver(t, gameservice.New(pool, discard()))
 	hana := g.person("Hana")
-	g.watchUser(hana, "").failed(wantUnavailable)
+	g.watchUser(hana, "").failedAfterAccount(wantUnavailable)
 	requireUserStreamLogged(t, g, "SERVICE_UNAVAILABLE", slog.LevelWarn)
 }

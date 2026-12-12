@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/robpatriot/nommie/internal/account"
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
@@ -60,9 +61,10 @@ func newGameEnvLimited(t *testing.T, limits api.Limits) *gameEnv {
 	a := newAccounts(t, nil)
 	logs := &sink{}
 	h := api.NewHandler(api.Config{
-		Log:   slogTo(logs),
-		Auth:  a.svc,
-		Games: gameservice.New(a.pool, discard()),
+		Log:      slogTo(logs),
+		Auth:     a.svc,
+		Accounts: account.New(a.pool),
+		Games:    gameservice.New(a.pool, discard()),
 		// Nothing listens: these tests open no stream.
 		Notifier: notify.New(a.pool, discard()),
 		AITurns:  noAITurns{},

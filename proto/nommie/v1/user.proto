@@ -2,21 +2,33 @@ syntax = "proto3";
 
 package nommie.v1;
 
-// UserService answers questions about the person making the call.
+// UserService answers questions about the person making the call, and
+// changes their own account.
 service UserService {
-  // GetMe returns the signed-in user.
+  // GetMe returns the signed-in user and their settings.
   rpc GetMe(GetMeRequest) returns (GetMeResponse);
 
-  // WatchUser sends the games waiting on the caller, now and whenever the
-  // list changes, with a heartbeat while it does not. A page keeps it open
-  // whatever it is showing.
+  // WatchUser sends the caller's account first, then the games waiting on
+  // them. After that it sends the account again whenever it changes and the
+  // list whenever it changes, with a heartbeat while neither does. A page
+  // keeps it open whatever it is showing.
   rpc WatchUser(WatchUserRequest) returns (stream WatchUserResponse);
+
+  // SetDisplayName changes the caller's display name. The spaces at its ends
+  // are removed and each run of whitespace inside it becomes one space.
+  rpc SetDisplayName(SetDisplayNameRequest) returns (SetDisplayNameResponse);
+
+  // SetSetting changes one of the caller's settings and leaves the others
+  // as they are.
+  rpc SetSetting(SetSettingRequest) returns (SetSettingResponse);
 }
 
 message GetMeRequest {}
 
 message GetMeResponse {
   User user = 1;
+  // The user's settings.
+  Settings settings = 2;
 }
 
 // User is a person with an account.
@@ -25,6 +37,80 @@ message User {
   string display_name = 2;
   // Whether the user is an admin of the site.
   bool admin = 3;
+}
+
+// ColourScheme is whether the page is light or dark.
+enum ColourScheme {
+  COLOUR_SCHEME_UNSPECIFIED = 0;
+  // Follow the device's own choice.
+  COLOUR_SCHEME_SYSTEM = 1;
+  COLOUR_SCHEME_LIGHT = 2;
+  COLOUR_SCHEME_DARK = 3;
+}
+
+// Theme is the look of the page.
+enum Theme {
+  THEME_UNSPECIFIED = 0;
+  THEME_STANDARD = 1;
+  THEME_HIGH_ROLLER = 2;
+  THEME_OLDTIME = 3;
+}
+
+// Locale is the language the page is shown in.
+enum Locale {
+  LOCALE_UNSPECIFIED = 0;
+  // Use the browser's language.
+  LOCALE_BROWSER = 1;
+  LOCALE_EN_GB = 2;
+  LOCALE_FR_FR = 3;
+  LOCALE_DE_DE = 4;
+  LOCALE_ES_ES = 5;
+  LOCALE_IT_IT = 6;
+}
+
+// Settings are a person's choices of how the page looks and plays.
+message Settings {
+  ColourScheme colour_scheme = 1;
+  Theme theme = 2;
+  Locale locale = 3;
+  // Whether the page asks before a card is played.
+  bool confirm_card_play = 4;
+  // How long the page holds a finished trick or round before moving on, in
+  // whole milliseconds, from 0 to 10000.
+  int32 pause_ms = 5;
+  // Whether the page holds each finished trick for the pause.
+  bool pause_between_tricks = 6;
+  // Whether the page holds the end of each round for the pause.
+  bool pause_at_round_end = 7;
+}
+
+message SetDisplayNameRequest {
+  // The new name: at most 20 characters, and not empty, once its whitespace
+  // is tidied.
+  string display_name = 1;
+}
+
+message SetDisplayNameResponse {
+  // The caller, with the name as it was stored.
+  User user = 1;
+}
+
+message SetSettingRequest {
+  // The one setting to change, and its new value.
+  oneof setting {
+    ColourScheme colour_scheme = 1;
+    Theme theme = 2;
+    Locale locale = 3;
+    bool confirm_card_play = 4;
+    int32 pause_ms = 5;
+    bool pause_between_tricks = 6;
+    bool pause_at_round_end = 7;
+  }
+}
+
+message SetSettingResponse {
+  // All of the caller's settings, as they stand after the change.
+  Settings settings = 1;
 }
 
 message WatchUserRequest {
@@ -39,7 +125,16 @@ message WatchUserResponse {
     WaitingGames waiting_games = 1;
     // The stream is alive and the list is still the one the token names.
     UserHeartbeat heartbeat = 2;
+    // The caller's account as it now stands, replacing whatever the caller
+    // held. It is the first message of every stream.
+    Account account = 3;
   }
+}
+
+// Account is the caller and their settings.
+message Account {
+  User user = 1;
+  Settings settings = 2;
 }
 
 // WaitingGames lists the games that cannot go on without the caller: the
@@ -54,5 +149,7 @@ message WaitingGames {
 }
 
 message UserHeartbeat {
+  // Names the list the caller holds; a change to the account leaves it as
+  // it was.
   string token = 1;
 }

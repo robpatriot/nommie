@@ -77,9 +77,10 @@ func DisplayNames(ctx context.Context, tx pgx.Tx, users []engine.PlayerID) (map[
 	return names, nil
 }
 
-// CreateUser adds a user who is not an admin. If a user with the subject
-// already exists, which a racing first sign-in can cause, it returns that
-// user with the email brought up to date and changes nothing else.
+// CreateUser adds a user who is not an admin, with the default settings. If
+// a user with the subject already exists, which a racing first sign-in can
+// cause, it returns that user with the email brought up to date and changes
+// nothing else.
 func CreateUser(ctx context.Context, tx pgx.Tx, user NewUser) (User, error) {
 	row, err := db.New(tx).InsertUser(ctx, db.InsertUserParams{
 		Subject:     user.Subject,
@@ -88,6 +89,9 @@ func CreateUser(ctx context.Context, tx pgx.Tx, user NewUser) (User, error) {
 	})
 	if err != nil {
 		return User{}, fmt.Errorf("creating a user: %w", err)
+	}
+	if err := db.New(tx).InsertUserSettings(ctx, row.ID); err != nil {
+		return User{}, fmt.Errorf("creating the settings of user %d: %w", row.ID, err)
 	}
 	return User{ID: engine.PlayerID(row.ID), Email: row.Email, DisplayName: row.DisplayName, Admin: row.IsAdmin}, nil
 }
@@ -214,4 +218,159 @@ func DeleteEndedSessions(ctx context.Context, conn Conn, now, unusedSince time.T
 
 func timestamp(t time.Time) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: t, Valid: true}
+}
+
+// ColourScheme is whether a person's page is light or dark.
+type ColourScheme int
+
+const (
+	// ColourSchemeSystem follows the device's own choice.
+	ColourSchemeSystem ColourScheme = iota + 1
+	ColourSchemeLight
+	ColourSchemeDark
+)
+
+// Theme is the look of a person's page.
+type Theme int
+
+const (
+	ThemeStandard Theme = iota + 1
+	ThemeHighRoller
+	ThemeOldtime
+)
+
+// Locale is the language a person's page is shown in.
+type Locale int
+
+const (
+	// LocaleBrowser uses the browser's language.
+	LocaleBrowser Locale = iota + 1
+	LocaleEnGB
+	LocaleFrFR
+	LocaleDeDE
+	LocaleEsES
+	LocaleItIT
+)
+
+// Settings are a person's choices of how their page looks and plays.
+type Settings struct {
+	ColourScheme    ColourScheme
+	Theme           Theme
+	Locale          Locale
+	ConfirmCardPlay bool
+	// PauseMs is how long the page holds a finished trick or round, in
+	// milliseconds. The database refuses one outside 0 to 10000.
+	PauseMs            int32
+	PauseBetweenTricks bool
+	PauseAtRoundEnd    bool
+}
+
+// Account is a user as they see themselves: who they are and their
+// settings. It holds no email.
+type Account struct {
+	ID          engine.PlayerID
+	DisplayName string
+	Admin       bool
+	Settings    Settings
+}
+
+// AccountByID returns the user's account, or ErrNoUser if the user or their
+// settings are missing.
+func AccountByID(ctx context.Context, conn Conn, id engine.PlayerID) (Account, error) {
+	row, err := db.New(conn).AccountByID(ctx, int64(id))
+	return accountOf(row, err, "reading the account of user %d", id)
+}
+
+// SetDisplayName stores the user's display name as it is given, and returns
+// the account as it then stands.
+func SetDisplayName(ctx context.Context, conn Conn, id engine.PlayerID, name string) (Account, error) {
+	row, err := db.New(conn).SetDisplayName(ctx, db.SetDisplayNameParams{ID: int64(id), DisplayName: name})
+	return accountOf(db.AccountByIDRow(row), err, "setting the display name of user %d", id)
+}
+
+// SetColourScheme changes one setting and returns the account as it then
+// stands. Each of the setters that follow does the same for its own.
+func SetColourScheme(ctx context.Context, conn Conn, id engine.PlayerID, scheme ColourScheme) (Account, error) {
+	column, err := colourSchemeColumn(scheme)
+	if err != nil {
+		return Account{}, err
+	}
+	row, err := db.New(conn).SetColourScheme(ctx, db.SetColourSchemeParams{UserID: int64(id), ColourScheme: column})
+	return accountOf(db.AccountByIDRow(row), err, "setting the colour scheme of user %d", id)
+}
+
+func SetTheme(ctx context.Context, conn Conn, id engine.PlayerID, theme Theme) (Account, error) {
+	column, err := themeColumn(theme)
+	if err != nil {
+		return Account{}, err
+	}
+	row, err := db.New(conn).SetTheme(ctx, db.SetThemeParams{UserID: int64(id), Theme: column})
+	return accountOf(db.AccountByIDRow(row), err, "setting the theme of user %d", id)
+}
+
+func SetLocale(ctx context.Context, conn Conn, id engine.PlayerID, locale Locale) (Account, error) {
+	column, err := localeColumn(locale)
+	if err != nil {
+		return Account{}, err
+	}
+	row, err := db.New(conn).SetLocale(ctx, db.SetLocaleParams{UserID: int64(id), Locale: column})
+	return accountOf(db.AccountByIDRow(row), err, "setting the language of user %d", id)
+}
+
+func SetConfirmCardPlay(ctx context.Context, conn Conn, id engine.PlayerID, confirm bool) (Account, error) {
+	row, err := db.New(conn).SetConfirmCardPlay(ctx, db.SetConfirmCardPlayParams{UserID: int64(id), ConfirmCardPlay: confirm})
+	return accountOf(db.AccountByIDRow(row), err, "setting whether user %d confirms a card", id)
+}
+
+func SetPauseMs(ctx context.Context, conn Conn, id engine.PlayerID, pause int32) (Account, error) {
+	row, err := db.New(conn).SetPauseMs(ctx, db.SetPauseMsParams{UserID: int64(id), PauseMs: pause})
+	return accountOf(db.AccountByIDRow(row), err, "setting the pause of user %d", id)
+}
+
+func SetPauseBetweenTricks(ctx context.Context, conn Conn, id engine.PlayerID, pause bool) (Account, error) {
+	row, err := db.New(conn).SetPauseBetweenTricks(ctx, db.SetPauseBetweenTricksParams{UserID: int64(id), PauseBetweenTricks: pause})
+	return accountOf(db.AccountByIDRow(row), err, "setting whether user %d pauses between tricks", id)
+}
+
+func SetPauseAtRoundEnd(ctx context.Context, conn Conn, id engine.PlayerID, pause bool) (Account, error) {
+	row, err := db.New(conn).SetPauseAtRoundEnd(ctx, db.SetPauseAtRoundEndParams{UserID: int64(id), PauseAtRoundEnd: pause})
+	return accountOf(db.AccountByIDRow(row), err, "setting whether user %d pauses at a round's end", id)
+}
+
+// accountOf turns the row every account query returns into an account. The
+// queries' rows are of different types with the same fields, so each is
+// converted to this one.
+func accountOf(row db.AccountByIDRow, err error, doing string, id engine.PlayerID) (Account, error) {
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = ErrNoUser
+	}
+	if err != nil {
+		return Account{}, fmt.Errorf(doing+": %w", id, err)
+	}
+	scheme, err := colourSchemeOf(row.ColourScheme)
+	if err != nil {
+		return Account{}, fmt.Errorf(doing+": %w", id, err)
+	}
+	theme, err := themeOf(row.Theme)
+	if err != nil {
+		return Account{}, fmt.Errorf(doing+": %w", id, err)
+	}
+	locale, err := localeOf(row.Locale)
+	if err != nil {
+		return Account{}, fmt.Errorf(doing+": %w", id, err)
+	}
+	return Account{
+		ID:          engine.PlayerID(row.ID),
+		DisplayName: row.DisplayName,
+		Admin:       row.IsAdmin,
+		Settings: Settings{
+			ColourScheme:       scheme,
+			Theme:              theme,
+			Locale:             locale,
+			ConfirmCardPlay:    row.ConfirmCardPlay,
+			PauseMs:            row.PauseMs,
+			PauseBetweenTricks: row.PauseBetweenTricks,
+			PauseAtRoundEnd:    row.PauseAtRoundEnd,
+		},
+	}, nil
 }

@@ -21,6 +21,176 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ColourScheme is whether the page is light or dark.
+type ColourScheme int32
+
+const (
+	ColourScheme_COLOUR_SCHEME_UNSPECIFIED ColourScheme = 0
+	// Follow the device's own choice.
+	ColourScheme_COLOUR_SCHEME_SYSTEM ColourScheme = 1
+	ColourScheme_COLOUR_SCHEME_LIGHT  ColourScheme = 2
+	ColourScheme_COLOUR_SCHEME_DARK   ColourScheme = 3
+)
+
+// Enum value maps for ColourScheme.
+var (
+	ColourScheme_name = map[int32]string{
+		0: "COLOUR_SCHEME_UNSPECIFIED",
+		1: "COLOUR_SCHEME_SYSTEM",
+		2: "COLOUR_SCHEME_LIGHT",
+		3: "COLOUR_SCHEME_DARK",
+	}
+	ColourScheme_value = map[string]int32{
+		"COLOUR_SCHEME_UNSPECIFIED": 0,
+		"COLOUR_SCHEME_SYSTEM":      1,
+		"COLOUR_SCHEME_LIGHT":       2,
+		"COLOUR_SCHEME_DARK":        3,
+	}
+)
+
+func (x ColourScheme) Enum() *ColourScheme {
+	p := new(ColourScheme)
+	*p = x
+	return p
+}
+
+func (x ColourScheme) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ColourScheme) Descriptor() protoreflect.EnumDescriptor {
+	return file_nommie_v1_user_proto_enumTypes[0].Descriptor()
+}
+
+func (ColourScheme) Type() protoreflect.EnumType {
+	return &file_nommie_v1_user_proto_enumTypes[0]
+}
+
+func (x ColourScheme) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ColourScheme.Descriptor instead.
+func (ColourScheme) EnumDescriptor() ([]byte, []int) {
+	return file_nommie_v1_user_proto_rawDescGZIP(), []int{0}
+}
+
+// Theme is the look of the page.
+type Theme int32
+
+const (
+	Theme_THEME_UNSPECIFIED Theme = 0
+	Theme_THEME_STANDARD    Theme = 1
+	Theme_THEME_HIGH_ROLLER Theme = 2
+	Theme_THEME_OLDTIME     Theme = 3
+)
+
+// Enum value maps for Theme.
+var (
+	Theme_name = map[int32]string{
+		0: "THEME_UNSPECIFIED",
+		1: "THEME_STANDARD",
+		2: "THEME_HIGH_ROLLER",
+		3: "THEME_OLDTIME",
+	}
+	Theme_value = map[string]int32{
+		"THEME_UNSPECIFIED": 0,
+		"THEME_STANDARD":    1,
+		"THEME_HIGH_ROLLER": 2,
+		"THEME_OLDTIME":     3,
+	}
+)
+
+func (x Theme) Enum() *Theme {
+	p := new(Theme)
+	*p = x
+	return p
+}
+
+func (x Theme) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Theme) Descriptor() protoreflect.EnumDescriptor {
+	return file_nommie_v1_user_proto_enumTypes[1].Descriptor()
+}
+
+func (Theme) Type() protoreflect.EnumType {
+	return &file_nommie_v1_user_proto_enumTypes[1]
+}
+
+func (x Theme) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Theme.Descriptor instead.
+func (Theme) EnumDescriptor() ([]byte, []int) {
+	return file_nommie_v1_user_proto_rawDescGZIP(), []int{1}
+}
+
+// Locale is the language the page is shown in.
+type Locale int32
+
+const (
+	Locale_LOCALE_UNSPECIFIED Locale = 0
+	// Use the browser's language.
+	Locale_LOCALE_BROWSER Locale = 1
+	Locale_LOCALE_EN_GB   Locale = 2
+	Locale_LOCALE_FR_FR   Locale = 3
+	Locale_LOCALE_DE_DE   Locale = 4
+	Locale_LOCALE_ES_ES   Locale = 5
+	Locale_LOCALE_IT_IT   Locale = 6
+)
+
+// Enum value maps for Locale.
+var (
+	Locale_name = map[int32]string{
+		0: "LOCALE_UNSPECIFIED",
+		1: "LOCALE_BROWSER",
+		2: "LOCALE_EN_GB",
+		3: "LOCALE_FR_FR",
+		4: "LOCALE_DE_DE",
+		5: "LOCALE_ES_ES",
+		6: "LOCALE_IT_IT",
+	}
+	Locale_value = map[string]int32{
+		"LOCALE_UNSPECIFIED": 0,
+		"LOCALE_BROWSER":     1,
+		"LOCALE_EN_GB":       2,
+		"LOCALE_FR_FR":       3,
+		"LOCALE_DE_DE":       4,
+		"LOCALE_ES_ES":       5,
+		"LOCALE_IT_IT":       6,
+	}
+)
+
+func (x Locale) Enum() *Locale {
+	p := new(Locale)
+	*p = x
+	return p
+}
+
+func (x Locale) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Locale) Descriptor() protoreflect.EnumDescriptor {
+	return file_nommie_v1_user_proto_enumTypes[2].Descriptor()
+}
+
+func (Locale) Type() protoreflect.EnumType {
+	return &file_nommie_v1_user_proto_enumTypes[2]
+}
+
+func (x Locale) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Locale.Descriptor instead.
+func (Locale) EnumDescriptor() ([]byte, []int) {
+	return file_nommie_v1_user_proto_rawDescGZIP(), []int{2}
+}
+
 type GetMeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -58,8 +228,10 @@ func (*GetMeRequest) Descriptor() ([]byte, []int) {
 }
 
 type GetMeResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	User          *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	User  *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	// The user's settings.
+	Settings      *Settings `protobuf:"bytes,2,opt,name=settings,proto3" json:"settings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -97,6 +269,13 @@ func (*GetMeResponse) Descriptor() ([]byte, []int) {
 func (x *GetMeResponse) GetUser() *User {
 	if x != nil {
 		return x.User
+	}
+	return nil
+}
+
+func (x *GetMeResponse) GetSettings() *Settings {
+	if x != nil {
+		return x.Settings
 	}
 	return nil
 }
@@ -163,6 +342,404 @@ func (x *User) GetAdmin() bool {
 	return false
 }
 
+// Settings are a person's choices of how the page looks and plays.
+type Settings struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	ColourScheme ColourScheme           `protobuf:"varint,1,opt,name=colour_scheme,json=colourScheme,proto3,enum=nommie.v1.ColourScheme" json:"colour_scheme,omitempty"`
+	Theme        Theme                  `protobuf:"varint,2,opt,name=theme,proto3,enum=nommie.v1.Theme" json:"theme,omitempty"`
+	Locale       Locale                 `protobuf:"varint,3,opt,name=locale,proto3,enum=nommie.v1.Locale" json:"locale,omitempty"`
+	// Whether the page asks before a card is played.
+	ConfirmCardPlay bool `protobuf:"varint,4,opt,name=confirm_card_play,json=confirmCardPlay,proto3" json:"confirm_card_play,omitempty"`
+	// How long the page holds a finished trick or round before moving on, in
+	// whole milliseconds, from 0 to 10000.
+	PauseMs int32 `protobuf:"varint,5,opt,name=pause_ms,json=pauseMs,proto3" json:"pause_ms,omitempty"`
+	// Whether the page holds each finished trick for the pause.
+	PauseBetweenTricks bool `protobuf:"varint,6,opt,name=pause_between_tricks,json=pauseBetweenTricks,proto3" json:"pause_between_tricks,omitempty"`
+	// Whether the page holds the end of each round for the pause.
+	PauseAtRoundEnd bool `protobuf:"varint,7,opt,name=pause_at_round_end,json=pauseAtRoundEnd,proto3" json:"pause_at_round_end,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *Settings) Reset() {
+	*x = Settings{}
+	mi := &file_nommie_v1_user_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Settings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Settings) ProtoMessage() {}
+
+func (x *Settings) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_user_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Settings.ProtoReflect.Descriptor instead.
+func (*Settings) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_user_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *Settings) GetColourScheme() ColourScheme {
+	if x != nil {
+		return x.ColourScheme
+	}
+	return ColourScheme_COLOUR_SCHEME_UNSPECIFIED
+}
+
+func (x *Settings) GetTheme() Theme {
+	if x != nil {
+		return x.Theme
+	}
+	return Theme_THEME_UNSPECIFIED
+}
+
+func (x *Settings) GetLocale() Locale {
+	if x != nil {
+		return x.Locale
+	}
+	return Locale_LOCALE_UNSPECIFIED
+}
+
+func (x *Settings) GetConfirmCardPlay() bool {
+	if x != nil {
+		return x.ConfirmCardPlay
+	}
+	return false
+}
+
+func (x *Settings) GetPauseMs() int32 {
+	if x != nil {
+		return x.PauseMs
+	}
+	return 0
+}
+
+func (x *Settings) GetPauseBetweenTricks() bool {
+	if x != nil {
+		return x.PauseBetweenTricks
+	}
+	return false
+}
+
+func (x *Settings) GetPauseAtRoundEnd() bool {
+	if x != nil {
+		return x.PauseAtRoundEnd
+	}
+	return false
+}
+
+type SetDisplayNameRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The new name: at most 20 characters, and not empty, once its whitespace
+	// is tidied.
+	DisplayName   string `protobuf:"bytes,1,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetDisplayNameRequest) Reset() {
+	*x = SetDisplayNameRequest{}
+	mi := &file_nommie_v1_user_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetDisplayNameRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetDisplayNameRequest) ProtoMessage() {}
+
+func (x *SetDisplayNameRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_user_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetDisplayNameRequest.ProtoReflect.Descriptor instead.
+func (*SetDisplayNameRequest) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_user_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *SetDisplayNameRequest) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+type SetDisplayNameResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The caller, with the name as it was stored.
+	User          *User `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetDisplayNameResponse) Reset() {
+	*x = SetDisplayNameResponse{}
+	mi := &file_nommie_v1_user_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetDisplayNameResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetDisplayNameResponse) ProtoMessage() {}
+
+func (x *SetDisplayNameResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_user_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetDisplayNameResponse.ProtoReflect.Descriptor instead.
+func (*SetDisplayNameResponse) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_user_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *SetDisplayNameResponse) GetUser() *User {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
+type SetSettingRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The one setting to change, and its new value.
+	//
+	// Types that are valid to be assigned to Setting:
+	//
+	//	*SetSettingRequest_ColourScheme
+	//	*SetSettingRequest_Theme
+	//	*SetSettingRequest_Locale
+	//	*SetSettingRequest_ConfirmCardPlay
+	//	*SetSettingRequest_PauseMs
+	//	*SetSettingRequest_PauseBetweenTricks
+	//	*SetSettingRequest_PauseAtRoundEnd
+	Setting       isSetSettingRequest_Setting `protobuf_oneof:"setting"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetSettingRequest) Reset() {
+	*x = SetSettingRequest{}
+	mi := &file_nommie_v1_user_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetSettingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetSettingRequest) ProtoMessage() {}
+
+func (x *SetSettingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_user_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetSettingRequest.ProtoReflect.Descriptor instead.
+func (*SetSettingRequest) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_user_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *SetSettingRequest) GetSetting() isSetSettingRequest_Setting {
+	if x != nil {
+		return x.Setting
+	}
+	return nil
+}
+
+func (x *SetSettingRequest) GetColourScheme() ColourScheme {
+	if x != nil {
+		if x, ok := x.Setting.(*SetSettingRequest_ColourScheme); ok {
+			return x.ColourScheme
+		}
+	}
+	return ColourScheme_COLOUR_SCHEME_UNSPECIFIED
+}
+
+func (x *SetSettingRequest) GetTheme() Theme {
+	if x != nil {
+		if x, ok := x.Setting.(*SetSettingRequest_Theme); ok {
+			return x.Theme
+		}
+	}
+	return Theme_THEME_UNSPECIFIED
+}
+
+func (x *SetSettingRequest) GetLocale() Locale {
+	if x != nil {
+		if x, ok := x.Setting.(*SetSettingRequest_Locale); ok {
+			return x.Locale
+		}
+	}
+	return Locale_LOCALE_UNSPECIFIED
+}
+
+func (x *SetSettingRequest) GetConfirmCardPlay() bool {
+	if x != nil {
+		if x, ok := x.Setting.(*SetSettingRequest_ConfirmCardPlay); ok {
+			return x.ConfirmCardPlay
+		}
+	}
+	return false
+}
+
+func (x *SetSettingRequest) GetPauseMs() int32 {
+	if x != nil {
+		if x, ok := x.Setting.(*SetSettingRequest_PauseMs); ok {
+			return x.PauseMs
+		}
+	}
+	return 0
+}
+
+func (x *SetSettingRequest) GetPauseBetweenTricks() bool {
+	if x != nil {
+		if x, ok := x.Setting.(*SetSettingRequest_PauseBetweenTricks); ok {
+			return x.PauseBetweenTricks
+		}
+	}
+	return false
+}
+
+func (x *SetSettingRequest) GetPauseAtRoundEnd() bool {
+	if x != nil {
+		if x, ok := x.Setting.(*SetSettingRequest_PauseAtRoundEnd); ok {
+			return x.PauseAtRoundEnd
+		}
+	}
+	return false
+}
+
+type isSetSettingRequest_Setting interface {
+	isSetSettingRequest_Setting()
+}
+
+type SetSettingRequest_ColourScheme struct {
+	ColourScheme ColourScheme `protobuf:"varint,1,opt,name=colour_scheme,json=colourScheme,proto3,enum=nommie.v1.ColourScheme,oneof"`
+}
+
+type SetSettingRequest_Theme struct {
+	Theme Theme `protobuf:"varint,2,opt,name=theme,proto3,enum=nommie.v1.Theme,oneof"`
+}
+
+type SetSettingRequest_Locale struct {
+	Locale Locale `protobuf:"varint,3,opt,name=locale,proto3,enum=nommie.v1.Locale,oneof"`
+}
+
+type SetSettingRequest_ConfirmCardPlay struct {
+	ConfirmCardPlay bool `protobuf:"varint,4,opt,name=confirm_card_play,json=confirmCardPlay,proto3,oneof"`
+}
+
+type SetSettingRequest_PauseMs struct {
+	PauseMs int32 `protobuf:"varint,5,opt,name=pause_ms,json=pauseMs,proto3,oneof"`
+}
+
+type SetSettingRequest_PauseBetweenTricks struct {
+	PauseBetweenTricks bool `protobuf:"varint,6,opt,name=pause_between_tricks,json=pauseBetweenTricks,proto3,oneof"`
+}
+
+type SetSettingRequest_PauseAtRoundEnd struct {
+	PauseAtRoundEnd bool `protobuf:"varint,7,opt,name=pause_at_round_end,json=pauseAtRoundEnd,proto3,oneof"`
+}
+
+func (*SetSettingRequest_ColourScheme) isSetSettingRequest_Setting() {}
+
+func (*SetSettingRequest_Theme) isSetSettingRequest_Setting() {}
+
+func (*SetSettingRequest_Locale) isSetSettingRequest_Setting() {}
+
+func (*SetSettingRequest_ConfirmCardPlay) isSetSettingRequest_Setting() {}
+
+func (*SetSettingRequest_PauseMs) isSetSettingRequest_Setting() {}
+
+func (*SetSettingRequest_PauseBetweenTricks) isSetSettingRequest_Setting() {}
+
+func (*SetSettingRequest_PauseAtRoundEnd) isSetSettingRequest_Setting() {}
+
+type SetSettingResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// All of the caller's settings, as they stand after the change.
+	Settings      *Settings `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetSettingResponse) Reset() {
+	*x = SetSettingResponse{}
+	mi := &file_nommie_v1_user_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetSettingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetSettingResponse) ProtoMessage() {}
+
+func (x *SetSettingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_user_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetSettingResponse.ProtoReflect.Descriptor instead.
+func (*SetSettingResponse) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_user_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *SetSettingResponse) GetSettings() *Settings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
 type WatchUserRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The token of the list the caller already holds, from the last message
@@ -174,7 +751,7 @@ type WatchUserRequest struct {
 
 func (x *WatchUserRequest) Reset() {
 	*x = WatchUserRequest{}
-	mi := &file_nommie_v1_user_proto_msgTypes[3]
+	mi := &file_nommie_v1_user_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -186,7 +763,7 @@ func (x *WatchUserRequest) String() string {
 func (*WatchUserRequest) ProtoMessage() {}
 
 func (x *WatchUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_user_proto_msgTypes[3]
+	mi := &file_nommie_v1_user_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -199,7 +776,7 @@ func (x *WatchUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchUserRequest.ProtoReflect.Descriptor instead.
 func (*WatchUserRequest) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_user_proto_rawDescGZIP(), []int{3}
+	return file_nommie_v1_user_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *WatchUserRequest) GetLastToken() string {
@@ -215,6 +792,7 @@ type WatchUserResponse struct {
 	//
 	//	*WatchUserResponse_WaitingGames
 	//	*WatchUserResponse_Heartbeat
+	//	*WatchUserResponse_Account
 	Message       isWatchUserResponse_Message `protobuf_oneof:"message"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -222,7 +800,7 @@ type WatchUserResponse struct {
 
 func (x *WatchUserResponse) Reset() {
 	*x = WatchUserResponse{}
-	mi := &file_nommie_v1_user_proto_msgTypes[4]
+	mi := &file_nommie_v1_user_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -234,7 +812,7 @@ func (x *WatchUserResponse) String() string {
 func (*WatchUserResponse) ProtoMessage() {}
 
 func (x *WatchUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_user_proto_msgTypes[4]
+	mi := &file_nommie_v1_user_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -247,7 +825,7 @@ func (x *WatchUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchUserResponse.ProtoReflect.Descriptor instead.
 func (*WatchUserResponse) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_user_proto_rawDescGZIP(), []int{4}
+	return file_nommie_v1_user_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *WatchUserResponse) GetMessage() isWatchUserResponse_Message {
@@ -275,6 +853,15 @@ func (x *WatchUserResponse) GetHeartbeat() *UserHeartbeat {
 	return nil
 }
 
+func (x *WatchUserResponse) GetAccount() *Account {
+	if x != nil {
+		if x, ok := x.Message.(*WatchUserResponse_Account); ok {
+			return x.Account
+		}
+	}
+	return nil
+}
+
 type isWatchUserResponse_Message interface {
 	isWatchUserResponse_Message()
 }
@@ -289,9 +876,70 @@ type WatchUserResponse_Heartbeat struct {
 	Heartbeat *UserHeartbeat `protobuf:"bytes,2,opt,name=heartbeat,proto3,oneof"`
 }
 
+type WatchUserResponse_Account struct {
+	// The caller's account as it now stands, replacing whatever the caller
+	// held. It is the first message of every stream.
+	Account *Account `protobuf:"bytes,3,opt,name=account,proto3,oneof"`
+}
+
 func (*WatchUserResponse_WaitingGames) isWatchUserResponse_Message() {}
 
 func (*WatchUserResponse_Heartbeat) isWatchUserResponse_Message() {}
+
+func (*WatchUserResponse_Account) isWatchUserResponse_Message() {}
+
+// Account is the caller and their settings.
+type Account struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	User          *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	Settings      *Settings              `protobuf:"bytes,2,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Account) Reset() {
+	*x = Account{}
+	mi := &file_nommie_v1_user_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Account) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Account) ProtoMessage() {}
+
+func (x *Account) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_user_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Account.ProtoReflect.Descriptor instead.
+func (*Account) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_user_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *Account) GetUser() *User {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
+func (x *Account) GetSettings() *Settings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
 
 // WaitingGames lists the games that cannot go on without the caller: the
 // started games in which their bid, choice of trump or card is due. A game
@@ -309,7 +957,7 @@ type WaitingGames struct {
 
 func (x *WaitingGames) Reset() {
 	*x = WaitingGames{}
-	mi := &file_nommie_v1_user_proto_msgTypes[5]
+	mi := &file_nommie_v1_user_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -321,7 +969,7 @@ func (x *WaitingGames) String() string {
 func (*WaitingGames) ProtoMessage() {}
 
 func (x *WaitingGames) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_user_proto_msgTypes[5]
+	mi := &file_nommie_v1_user_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -334,7 +982,7 @@ func (x *WaitingGames) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitingGames.ProtoReflect.Descriptor instead.
 func (*WaitingGames) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_user_proto_rawDescGZIP(), []int{5}
+	return file_nommie_v1_user_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *WaitingGames) GetGameIds() []int64 {
@@ -352,15 +1000,17 @@ func (x *WaitingGames) GetToken() string {
 }
 
 type UserHeartbeat struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Names the list the caller holds; a change to the account leaves it as
+	// it was.
+	Token         string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UserHeartbeat) Reset() {
 	*x = UserHeartbeat{}
-	mi := &file_nommie_v1_user_proto_msgTypes[6]
+	mi := &file_nommie_v1_user_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -372,7 +1022,7 @@ func (x *UserHeartbeat) String() string {
 func (*UserHeartbeat) ProtoMessage() {}
 
 func (x *UserHeartbeat) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_user_proto_msgTypes[6]
+	mi := &file_nommie_v1_user_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -385,7 +1035,7 @@ func (x *UserHeartbeat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserHeartbeat.ProtoReflect.Descriptor instead.
 func (*UserHeartbeat) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_user_proto_rawDescGZIP(), []int{6}
+	return file_nommie_v1_user_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *UserHeartbeat) GetToken() string {
@@ -400,28 +1050,77 @@ var File_nommie_v1_user_proto protoreflect.FileDescriptor
 const file_nommie_v1_user_proto_rawDesc = "" +
 	"\n" +
 	"\x14nommie/v1/user.proto\x12\tnommie.v1\"\x0e\n" +
-	"\fGetMeRequest\"4\n" +
+	"\fGetMeRequest\"e\n" +
 	"\rGetMeResponse\x12#\n" +
-	"\x04user\x18\x01 \x01(\v2\x0f.nommie.v1.UserR\x04user\"O\n" +
+	"\x04user\x18\x01 \x01(\v2\x0f.nommie.v1.UserR\x04user\x12/\n" +
+	"\bsettings\x18\x02 \x01(\v2\x13.nommie.v1.SettingsR\bsettings\"O\n" +
 	"\x04User\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x14\n" +
-	"\x05admin\x18\x03 \x01(\bR\x05admin\"1\n" +
+	"\x05admin\x18\x03 \x01(\bR\x05admin\"\xc1\x02\n" +
+	"\bSettings\x12<\n" +
+	"\rcolour_scheme\x18\x01 \x01(\x0e2\x17.nommie.v1.ColourSchemeR\fcolourScheme\x12&\n" +
+	"\x05theme\x18\x02 \x01(\x0e2\x10.nommie.v1.ThemeR\x05theme\x12)\n" +
+	"\x06locale\x18\x03 \x01(\x0e2\x11.nommie.v1.LocaleR\x06locale\x12*\n" +
+	"\x11confirm_card_play\x18\x04 \x01(\bR\x0fconfirmCardPlay\x12\x19\n" +
+	"\bpause_ms\x18\x05 \x01(\x05R\apauseMs\x120\n" +
+	"\x14pause_between_tricks\x18\x06 \x01(\bR\x12pauseBetweenTricks\x12+\n" +
+	"\x12pause_at_round_end\x18\a \x01(\bR\x0fpauseAtRoundEnd\":\n" +
+	"\x15SetDisplayNameRequest\x12!\n" +
+	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\"=\n" +
+	"\x16SetDisplayNameResponse\x12#\n" +
+	"\x04user\x18\x01 \x01(\v2\x0f.nommie.v1.UserR\x04user\"\xe3\x02\n" +
+	"\x11SetSettingRequest\x12>\n" +
+	"\rcolour_scheme\x18\x01 \x01(\x0e2\x17.nommie.v1.ColourSchemeH\x00R\fcolourScheme\x12(\n" +
+	"\x05theme\x18\x02 \x01(\x0e2\x10.nommie.v1.ThemeH\x00R\x05theme\x12+\n" +
+	"\x06locale\x18\x03 \x01(\x0e2\x11.nommie.v1.LocaleH\x00R\x06locale\x12,\n" +
+	"\x11confirm_card_play\x18\x04 \x01(\bH\x00R\x0fconfirmCardPlay\x12\x1b\n" +
+	"\bpause_ms\x18\x05 \x01(\x05H\x00R\apauseMs\x122\n" +
+	"\x14pause_between_tricks\x18\x06 \x01(\bH\x00R\x12pauseBetweenTricks\x12-\n" +
+	"\x12pause_at_round_end\x18\a \x01(\bH\x00R\x0fpauseAtRoundEndB\t\n" +
+	"\asetting\"E\n" +
+	"\x12SetSettingResponse\x12/\n" +
+	"\bsettings\x18\x01 \x01(\v2\x13.nommie.v1.SettingsR\bsettings\"1\n" +
 	"\x10WatchUserRequest\x12\x1d\n" +
 	"\n" +
-	"last_token\x18\x01 \x01(\tR\tlastToken\"\x98\x01\n" +
+	"last_token\x18\x01 \x01(\tR\tlastToken\"\xc8\x01\n" +
 	"\x11WatchUserResponse\x12>\n" +
 	"\rwaiting_games\x18\x01 \x01(\v2\x17.nommie.v1.WaitingGamesH\x00R\fwaitingGames\x128\n" +
-	"\theartbeat\x18\x02 \x01(\v2\x18.nommie.v1.UserHeartbeatH\x00R\theartbeatB\t\n" +
-	"\amessage\"?\n" +
+	"\theartbeat\x18\x02 \x01(\v2\x18.nommie.v1.UserHeartbeatH\x00R\theartbeat\x12.\n" +
+	"\aaccount\x18\x03 \x01(\v2\x12.nommie.v1.AccountH\x00R\aaccountB\t\n" +
+	"\amessage\"_\n" +
+	"\aAccount\x12#\n" +
+	"\x04user\x18\x01 \x01(\v2\x0f.nommie.v1.UserR\x04user\x12/\n" +
+	"\bsettings\x18\x02 \x01(\v2\x13.nommie.v1.SettingsR\bsettings\"?\n" +
 	"\fWaitingGames\x12\x19\n" +
 	"\bgame_ids\x18\x01 \x03(\x03R\agameIds\x12\x14\n" +
 	"\x05token\x18\x02 \x01(\tR\x05token\"%\n" +
 	"\rUserHeartbeat\x12\x14\n" +
-	"\x05token\x18\x01 \x01(\tR\x05token2\x93\x01\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token*x\n" +
+	"\fColourScheme\x12\x1d\n" +
+	"\x19COLOUR_SCHEME_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14COLOUR_SCHEME_SYSTEM\x10\x01\x12\x17\n" +
+	"\x13COLOUR_SCHEME_LIGHT\x10\x02\x12\x16\n" +
+	"\x12COLOUR_SCHEME_DARK\x10\x03*\\\n" +
+	"\x05Theme\x12\x15\n" +
+	"\x11THEME_UNSPECIFIED\x10\x00\x12\x12\n" +
+	"\x0eTHEME_STANDARD\x10\x01\x12\x15\n" +
+	"\x11THEME_HIGH_ROLLER\x10\x02\x12\x11\n" +
+	"\rTHEME_OLDTIME\x10\x03*\x8e\x01\n" +
+	"\x06Locale\x12\x16\n" +
+	"\x12LOCALE_UNSPECIFIED\x10\x00\x12\x12\n" +
+	"\x0eLOCALE_BROWSER\x10\x01\x12\x10\n" +
+	"\fLOCALE_EN_GB\x10\x02\x12\x10\n" +
+	"\fLOCALE_FR_FR\x10\x03\x12\x10\n" +
+	"\fLOCALE_DE_DE\x10\x04\x12\x10\n" +
+	"\fLOCALE_ES_ES\x10\x05\x12\x10\n" +
+	"\fLOCALE_IT_IT\x10\x062\xb5\x02\n" +
 	"\vUserService\x12:\n" +
 	"\x05GetMe\x12\x17.nommie.v1.GetMeRequest\x1a\x18.nommie.v1.GetMeResponse\x12H\n" +
-	"\tWatchUser\x12\x1b.nommie.v1.WatchUserRequest\x1a\x1c.nommie.v1.WatchUserResponse0\x01B\x9d\x01\n" +
+	"\tWatchUser\x12\x1b.nommie.v1.WatchUserRequest\x1a\x1c.nommie.v1.WatchUserResponse0\x01\x12U\n" +
+	"\x0eSetDisplayName\x12 .nommie.v1.SetDisplayNameRequest\x1a!.nommie.v1.SetDisplayNameResponse\x12I\n" +
+	"\n" +
+	"SetSetting\x12\x1c.nommie.v1.SetSettingRequest\x1a\x1d.nommie.v1.SetSettingResponseB\x9d\x01\n" +
 	"\rcom.nommie.v1B\tUserProtoP\x01Z<github.com/robpatriot/nommie/internal/gen/nommie/v1;nommiev1\xa2\x02\x03NXX\xaa\x02\tNommie.V1\xca\x02\tNommie\\V1\xe2\x02\x15Nommie\\V1\\GPBMetadata\xea\x02\n" +
 	"Nommie::V1b\x06proto3"
 
@@ -437,29 +1136,55 @@ func file_nommie_v1_user_proto_rawDescGZIP() []byte {
 	return file_nommie_v1_user_proto_rawDescData
 }
 
-var file_nommie_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_nommie_v1_user_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_nommie_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_nommie_v1_user_proto_goTypes = []any{
-	(*GetMeRequest)(nil),      // 0: nommie.v1.GetMeRequest
-	(*GetMeResponse)(nil),     // 1: nommie.v1.GetMeResponse
-	(*User)(nil),              // 2: nommie.v1.User
-	(*WatchUserRequest)(nil),  // 3: nommie.v1.WatchUserRequest
-	(*WatchUserResponse)(nil), // 4: nommie.v1.WatchUserResponse
-	(*WaitingGames)(nil),      // 5: nommie.v1.WaitingGames
-	(*UserHeartbeat)(nil),     // 6: nommie.v1.UserHeartbeat
+	(ColourScheme)(0),              // 0: nommie.v1.ColourScheme
+	(Theme)(0),                     // 1: nommie.v1.Theme
+	(Locale)(0),                    // 2: nommie.v1.Locale
+	(*GetMeRequest)(nil),           // 3: nommie.v1.GetMeRequest
+	(*GetMeResponse)(nil),          // 4: nommie.v1.GetMeResponse
+	(*User)(nil),                   // 5: nommie.v1.User
+	(*Settings)(nil),               // 6: nommie.v1.Settings
+	(*SetDisplayNameRequest)(nil),  // 7: nommie.v1.SetDisplayNameRequest
+	(*SetDisplayNameResponse)(nil), // 8: nommie.v1.SetDisplayNameResponse
+	(*SetSettingRequest)(nil),      // 9: nommie.v1.SetSettingRequest
+	(*SetSettingResponse)(nil),     // 10: nommie.v1.SetSettingResponse
+	(*WatchUserRequest)(nil),       // 11: nommie.v1.WatchUserRequest
+	(*WatchUserResponse)(nil),      // 12: nommie.v1.WatchUserResponse
+	(*Account)(nil),                // 13: nommie.v1.Account
+	(*WaitingGames)(nil),           // 14: nommie.v1.WaitingGames
+	(*UserHeartbeat)(nil),          // 15: nommie.v1.UserHeartbeat
 }
 var file_nommie_v1_user_proto_depIdxs = []int32{
-	2, // 0: nommie.v1.GetMeResponse.user:type_name -> nommie.v1.User
-	5, // 1: nommie.v1.WatchUserResponse.waiting_games:type_name -> nommie.v1.WaitingGames
-	6, // 2: nommie.v1.WatchUserResponse.heartbeat:type_name -> nommie.v1.UserHeartbeat
-	0, // 3: nommie.v1.UserService.GetMe:input_type -> nommie.v1.GetMeRequest
-	3, // 4: nommie.v1.UserService.WatchUser:input_type -> nommie.v1.WatchUserRequest
-	1, // 5: nommie.v1.UserService.GetMe:output_type -> nommie.v1.GetMeResponse
-	4, // 6: nommie.v1.UserService.WatchUser:output_type -> nommie.v1.WatchUserResponse
-	5, // [5:7] is the sub-list for method output_type
-	3, // [3:5] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	5,  // 0: nommie.v1.GetMeResponse.user:type_name -> nommie.v1.User
+	6,  // 1: nommie.v1.GetMeResponse.settings:type_name -> nommie.v1.Settings
+	0,  // 2: nommie.v1.Settings.colour_scheme:type_name -> nommie.v1.ColourScheme
+	1,  // 3: nommie.v1.Settings.theme:type_name -> nommie.v1.Theme
+	2,  // 4: nommie.v1.Settings.locale:type_name -> nommie.v1.Locale
+	5,  // 5: nommie.v1.SetDisplayNameResponse.user:type_name -> nommie.v1.User
+	0,  // 6: nommie.v1.SetSettingRequest.colour_scheme:type_name -> nommie.v1.ColourScheme
+	1,  // 7: nommie.v1.SetSettingRequest.theme:type_name -> nommie.v1.Theme
+	2,  // 8: nommie.v1.SetSettingRequest.locale:type_name -> nommie.v1.Locale
+	6,  // 9: nommie.v1.SetSettingResponse.settings:type_name -> nommie.v1.Settings
+	14, // 10: nommie.v1.WatchUserResponse.waiting_games:type_name -> nommie.v1.WaitingGames
+	15, // 11: nommie.v1.WatchUserResponse.heartbeat:type_name -> nommie.v1.UserHeartbeat
+	13, // 12: nommie.v1.WatchUserResponse.account:type_name -> nommie.v1.Account
+	5,  // 13: nommie.v1.Account.user:type_name -> nommie.v1.User
+	6,  // 14: nommie.v1.Account.settings:type_name -> nommie.v1.Settings
+	3,  // 15: nommie.v1.UserService.GetMe:input_type -> nommie.v1.GetMeRequest
+	11, // 16: nommie.v1.UserService.WatchUser:input_type -> nommie.v1.WatchUserRequest
+	7,  // 17: nommie.v1.UserService.SetDisplayName:input_type -> nommie.v1.SetDisplayNameRequest
+	9,  // 18: nommie.v1.UserService.SetSetting:input_type -> nommie.v1.SetSettingRequest
+	4,  // 19: nommie.v1.UserService.GetMe:output_type -> nommie.v1.GetMeResponse
+	12, // 20: nommie.v1.UserService.WatchUser:output_type -> nommie.v1.WatchUserResponse
+	8,  // 21: nommie.v1.UserService.SetDisplayName:output_type -> nommie.v1.SetDisplayNameResponse
+	10, // 22: nommie.v1.UserService.SetSetting:output_type -> nommie.v1.SetSettingResponse
+	19, // [19:23] is the sub-list for method output_type
+	15, // [15:19] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_nommie_v1_user_proto_init() }
@@ -467,22 +1192,33 @@ func file_nommie_v1_user_proto_init() {
 	if File_nommie_v1_user_proto != nil {
 		return
 	}
-	file_nommie_v1_user_proto_msgTypes[4].OneofWrappers = []any{
+	file_nommie_v1_user_proto_msgTypes[6].OneofWrappers = []any{
+		(*SetSettingRequest_ColourScheme)(nil),
+		(*SetSettingRequest_Theme)(nil),
+		(*SetSettingRequest_Locale)(nil),
+		(*SetSettingRequest_ConfirmCardPlay)(nil),
+		(*SetSettingRequest_PauseMs)(nil),
+		(*SetSettingRequest_PauseBetweenTricks)(nil),
+		(*SetSettingRequest_PauseAtRoundEnd)(nil),
+	}
+	file_nommie_v1_user_proto_msgTypes[9].OneofWrappers = []any{
 		(*WatchUserResponse_WaitingGames)(nil),
 		(*WatchUserResponse_Heartbeat)(nil),
+		(*WatchUserResponse_Account)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nommie_v1_user_proto_rawDesc), len(file_nommie_v1_user_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   7,
+			NumEnums:      3,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_nommie_v1_user_proto_goTypes,
 		DependencyIndexes: file_nommie_v1_user_proto_depIdxs,
+		EnumInfos:         file_nommie_v1_user_proto_enumTypes,
 		MessageInfos:      file_nommie_v1_user_proto_msgTypes,
 	}.Build()
 	File_nommie_v1_user_proto = out.File

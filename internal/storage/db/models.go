@@ -11,6 +11,49 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ColourScheme string
+
+const (
+	ColourSchemeSystem ColourScheme = "system"
+	ColourSchemeLight  ColourScheme = "light"
+	ColourSchemeDark   ColourScheme = "dark"
+)
+
+func (e *ColourScheme) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ColourScheme(s)
+	case string:
+		*e = ColourScheme(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ColourScheme: %T", src)
+	}
+	return nil
+}
+
+type NullColourScheme struct {
+	ColourScheme ColourScheme
+	Valid        bool // Valid is true if ColourScheme is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullColourScheme) Scan(value interface{}) error {
+	if value == nil {
+		ns.ColourScheme, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ColourScheme.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullColourScheme) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ColourScheme), nil
+}
+
 type GamePhase string
 
 const (
@@ -57,6 +100,52 @@ func (ns NullGamePhase) Value() (driver.Value, error) {
 	return string(ns.GamePhase), nil
 }
 
+type Locale string
+
+const (
+	LocaleBrowser Locale = "browser"
+	LocaleEnGB    Locale = "en-GB"
+	LocaleFrFR    Locale = "fr-FR"
+	LocaleDeDE    Locale = "de-DE"
+	LocaleEsES    Locale = "es-ES"
+	LocaleItIT    Locale = "it-IT"
+)
+
+func (e *Locale) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = Locale(s)
+	case string:
+		*e = Locale(s)
+	default:
+		return fmt.Errorf("unsupported scan type for Locale: %T", src)
+	}
+	return nil
+}
+
+type NullLocale struct {
+	Locale Locale
+	Valid  bool // Valid is true if Locale is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullLocale) Scan(value interface{}) error {
+	if value == nil {
+		ns.Locale, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.Locale.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullLocale) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.Locale), nil
+}
+
 type OccupantKind string
 
 const (
@@ -97,6 +186,49 @@ func (ns NullOccupantKind) Value() (driver.Value, error) {
 		return nil, nil
 	}
 	return string(ns.OccupantKind), nil
+}
+
+type Theme string
+
+const (
+	ThemeStandard   Theme = "standard"
+	ThemeHighRoller Theme = "high_roller"
+	ThemeOldtime    Theme = "oldtime"
+)
+
+func (e *Theme) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = Theme(s)
+	case string:
+		*e = Theme(s)
+	default:
+		return fmt.Errorf("unsupported scan type for Theme: %T", src)
+	}
+	return nil
+}
+
+type NullTheme struct {
+	Theme Theme
+	Valid bool // Valid is true if Theme is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullTheme) Scan(value interface{}) error {
+	if value == nil {
+		ns.Theme, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.Theme.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullTheme) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.Theme), nil
 }
 
 type Trump string
@@ -233,4 +365,15 @@ type User struct {
 	DisplayName string
 	IsAdmin     bool
 	CreatedAt   pgtype.Timestamptz
+}
+
+type UserSetting struct {
+	UserID             int64
+	ColourScheme       ColourScheme
+	Theme              Theme
+	Locale             Locale
+	ConfirmCardPlay    bool
+	PauseMs            int32
+	PauseBetweenTricks bool
+	PauseAtRoundEnd    bool
 }

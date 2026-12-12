@@ -4,6 +4,7 @@ import (
 	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
+	"github.com/robpatriot/nommie/internal/storage"
 )
 
 // This file is the one place where the engine's values and the API's meet.
@@ -222,4 +223,115 @@ func difficultyToWire(difficulty string) nommiev1.AiDifficulty {
 
 func aiFromWire(personality nommiev1.AiPersonality, difficulty nommiev1.AiDifficulty) engine.AI {
 	return engine.AI{Personality: personalityFromWire(personality), Difficulty: difficultyFromWire(difficulty)}
+}
+
+func accountToWire(account storage.Account) (*nommiev1.User, *nommiev1.Settings) {
+	user := &nommiev1.User{
+		Id:          int64(account.ID),
+		DisplayName: account.DisplayName,
+		Admin:       account.Admin,
+	}
+	settings := account.Settings
+	return user, &nommiev1.Settings{
+		ColourScheme:       colourSchemeToWire(settings.ColourScheme),
+		Theme:              themeToWire(settings.Theme),
+		Locale:             localeToWire(settings.Locale),
+		ConfirmCardPlay:    settings.ConfirmCardPlay,
+		PauseMs:            settings.PauseMs,
+		PauseBetweenTricks: settings.PauseBetweenTricks,
+		PauseAtRoundEnd:    settings.PauseAtRoundEnd,
+	}
+}
+
+func colourSchemeToWire(scheme storage.ColourScheme) nommiev1.ColourScheme {
+	switch scheme {
+	case storage.ColourSchemeSystem:
+		return nommiev1.ColourScheme_COLOUR_SCHEME_SYSTEM
+	case storage.ColourSchemeLight:
+		return nommiev1.ColourScheme_COLOUR_SCHEME_LIGHT
+	case storage.ColourSchemeDark:
+		return nommiev1.ColourScheme_COLOUR_SCHEME_DARK
+	}
+	return nommiev1.ColourScheme_COLOUR_SCHEME_UNSPECIFIED
+}
+
+// colourSchemeFromWire returns the stored colour scheme. The interceptor has
+// refused a request whose scheme is unspecified or undefined.
+func colourSchemeFromWire(scheme nommiev1.ColourScheme) storage.ColourScheme {
+	switch scheme {
+	case nommiev1.ColourScheme_COLOUR_SCHEME_SYSTEM:
+		return storage.ColourSchemeSystem
+	case nommiev1.ColourScheme_COLOUR_SCHEME_LIGHT:
+		return storage.ColourSchemeLight
+	case nommiev1.ColourScheme_COLOUR_SCHEME_DARK:
+		return storage.ColourSchemeDark
+	case nommiev1.ColourScheme_COLOUR_SCHEME_UNSPECIFIED:
+	}
+	return 0
+}
+
+func themeToWire(theme storage.Theme) nommiev1.Theme {
+	switch theme {
+	case storage.ThemeStandard:
+		return nommiev1.Theme_THEME_STANDARD
+	case storage.ThemeHighRoller:
+		return nommiev1.Theme_THEME_HIGH_ROLLER
+	case storage.ThemeOldtime:
+		return nommiev1.Theme_THEME_OLDTIME
+	}
+	return nommiev1.Theme_THEME_UNSPECIFIED
+}
+
+// themeFromWire returns the stored theme. The interceptor has refused a
+// request whose theme is unspecified or undefined.
+func themeFromWire(theme nommiev1.Theme) storage.Theme {
+	switch theme {
+	case nommiev1.Theme_THEME_STANDARD:
+		return storage.ThemeStandard
+	case nommiev1.Theme_THEME_HIGH_ROLLER:
+		return storage.ThemeHighRoller
+	case nommiev1.Theme_THEME_OLDTIME:
+		return storage.ThemeOldtime
+	case nommiev1.Theme_THEME_UNSPECIFIED:
+	}
+	return 0
+}
+
+func localeToWire(locale storage.Locale) nommiev1.Locale {
+	switch locale {
+	case storage.LocaleBrowser:
+		return nommiev1.Locale_LOCALE_BROWSER
+	case storage.LocaleEnGB:
+		return nommiev1.Locale_LOCALE_EN_GB
+	case storage.LocaleFrFR:
+		return nommiev1.Locale_LOCALE_FR_FR
+	case storage.LocaleDeDE:
+		return nommiev1.Locale_LOCALE_DE_DE
+	case storage.LocaleEsES:
+		return nommiev1.Locale_LOCALE_ES_ES
+	case storage.LocaleItIT:
+		return nommiev1.Locale_LOCALE_IT_IT
+	}
+	return nommiev1.Locale_LOCALE_UNSPECIFIED
+}
+
+// localeFromWire returns the stored language. The interceptor has refused a
+// request whose locale is unspecified or undefined.
+func localeFromWire(locale nommiev1.Locale) storage.Locale {
+	switch locale {
+	case nommiev1.Locale_LOCALE_BROWSER:
+		return storage.LocaleBrowser
+	case nommiev1.Locale_LOCALE_EN_GB:
+		return storage.LocaleEnGB
+	case nommiev1.Locale_LOCALE_FR_FR:
+		return storage.LocaleFrFR
+	case nommiev1.Locale_LOCALE_DE_DE:
+		return storage.LocaleDeDE
+	case nommiev1.Locale_LOCALE_ES_ES:
+		return storage.LocaleEsES
+	case nommiev1.Locale_LOCALE_IT_IT:
+		return storage.LocaleItIT
+	case nommiev1.Locale_LOCALE_UNSPECIFIED:
+	}
+	return 0
 }

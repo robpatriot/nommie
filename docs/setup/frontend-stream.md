@@ -32,8 +32,9 @@ turned down.
      round hold of the game's last round already shows over the finished
      snapshot, before that line.
 8. **The lobby lists, the history, settings, admin and the guide.** Needs
-   the seventh and eighth pull requests of step 6. Add TanStack Query here
-   (D-34). It may be split when reached.
+   the seventh and eighth pull requests of step 6; of the eighth, settings
+   is built and admin is not. Add TanStack Query here (D-34). It may be
+   split when reached.
    - **Playing a card at one press** is the card-confirmation setting
      switched off (D-36). Build it with the settings: no play button, a
      press on a playable card plays it, and v2's status line shows under
@@ -48,6 +49,27 @@ turned down.
    - The pause settings replace the source of `DEFAULT_PAUSES`
      (`web/src/live/display.ts`), which `createApp` passes to the games'
      registry, and nothing else.
+   - **What the API now offers for settings** (`docs/api.md`,
+     `docs/live-updates.md`): `GetMe` returns the settings beside the user;
+     the user stream sends an `account` message (the `User` and the
+     `Settings`) first and again on every change, from any tab or device;
+     `SetSetting` sets one setting and answers with all of them;
+     `SetDisplayName` answers with the `User`. There are three themes,
+     standard, high roller and oldtime, and oldtime is offered openly,
+     unlike v2. The pause length is whole milliseconds, 0 to 10000: the
+     settings page shows and takes it in seconds, with one decimal place
+     at most ("2", "1.5"), and converts. Nobody is asked for milliseconds.
+   - **To raise in this step's design:** the page is static, so its first
+     paint comes before `GetMe` answers. v2 avoided a flash of the wrong
+     theme by keeping the theme and colour scheme in `localStorage`, read
+     by a small script before the first paint, and the locale in a cookie.
+     v2 also kept tabs of one browser in step through the `storage` event,
+     applying what it heard without writing it back. Here the `account`
+     message does that for every tab and device, and it reaches the tab
+     that made the change too: decide how that tab treats its own change
+     coming back, so that a control changed twice quickly does not flick
+     to the first value. Decide too what a signed-out page shows, which has
+     no stream: v2 put the defaults back on signing out.
 
 ## Open in any step
 

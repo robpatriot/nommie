@@ -12,6 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/robpatriot/nommie/internal/account"
 	"github.com/robpatriot/nommie/internal/auth"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
@@ -60,8 +61,9 @@ type Games interface {
 	FinishedGames(ctx context.Context, player engine.PlayerID, after *storage.FinishedAfter, limit int) ([]storage.FinishedGame, error)
 }
 
-// A Notifier carries the news that a game changed to every server process.
-// The news holds nothing of the game, and may not arrive.
+// A Notifier carries the news that a game or an account changed to every
+// server process. The news holds nothing of what changed, and may not
+// arrive.
 type Notifier interface {
 	// GameChanged announces a change that has committed. waited names the
 	// people the game was waiting on before the change or is waiting on
@@ -70,8 +72,12 @@ type Notifier interface {
 	// WatchGame returns a channel that receives whenever the game may have
 	// changed, and a function that ends the watch.
 	WatchGame(id storage.GameID) (changed <-chan struct{}, stop func())
+	// UserChanged announces a change to the user's account that has
+	// committed. lobby says whether it may have altered the lobby's lists.
+	UserChanged(ctx context.Context, id engine.PlayerID, lobby bool) error
 	// WatchUser returns a channel that receives whenever the games waiting
-	// on the user may have changed, and a function that ends the watch.
+	// on the user or the user's account may have changed, and a function
+	// that ends the watch.
 	WatchUser(id engine.PlayerID) (changed <-chan struct{}, stop func())
 }
 
@@ -86,6 +92,7 @@ type Config struct {
 	Log      *slog.Logger
 	Auth     *auth.Service
 	Games    Games
+	Accounts *account.Service
 	Notifier Notifier
 	AITurns  AITurns
 	// Lobby holds the streams of the lobby. Its Run must be running.
@@ -115,7 +122,12 @@ func NewHandler(cfg Config) http.Handler {
 		connect.WithReadMaxBytes(maxRequestBytes),
 	)
 	calls := http.NewServeMux()
-	users := userService{streams: userstream.New(cfg.Games, cfg.Notifier, cfg.Stopping)}
+	users := userService{
+		accounts: cfg.Accounts,
+		notifier: cfg.Notifier,
+		streams:  userstream.New(cfg.Games, cfg.Accounts, cfg.Notifier, cfg.Stopping),
+		log:      cfg.Log,
+	}
 	calls.Handle(nommiev1connect.NewUserServiceHandler(users, options))
 	games := gameService{
 		games:    cfg.Games,

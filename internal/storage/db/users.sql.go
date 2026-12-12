@@ -9,6 +9,49 @@ import (
 	"context"
 )
 
+const AccountByID = `-- name: AccountByID :one
+SELECT u.id, u.display_name, u.is_admin,
+       s.colour_scheme, s.theme, s.locale, s.confirm_card_play,
+       s.pause_ms, s.pause_between_tricks, s.pause_at_round_end
+FROM users u
+JOIN user_settings s ON s.user_id = u.id
+WHERE u.id = $1
+`
+
+type AccountByIDRow struct {
+	ID                 int64
+	DisplayName        string
+	IsAdmin            bool
+	ColourScheme       ColourScheme
+	Theme              Theme
+	Locale             Locale
+	ConfirmCardPlay    bool
+	PauseMs            int32
+	PauseBetweenTricks bool
+	PauseAtRoundEnd    bool
+}
+
+// An account is the user and their settings. Each write below changes one
+// column and returns the whole account, the same columns as this, so that
+// no second statement reads it back.
+func (q *Queries) AccountByID(ctx context.Context, id int64) (AccountByIDRow, error) {
+	row := q.db.QueryRow(ctx, AccountByID, id)
+	var i AccountByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.IsAdmin,
+		&i.ColourScheme,
+		&i.Theme,
+		&i.Locale,
+		&i.ConfirmCardPlay,
+		&i.PauseMs,
+		&i.PauseBetweenTricks,
+		&i.PauseAtRoundEnd,
+	)
+	return i, err
+}
+
 const AdminExists = `-- name: AdminExists :one
 SELECT EXISTS (SELECT 1 FROM users WHERE is_admin)
 `
@@ -85,6 +128,17 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (InsertU
 	return i, err
 }
 
+const InsertUserSettings = `-- name: InsertUserSettings :exec
+INSERT INTO user_settings (user_id) VALUES ($1)
+ON CONFLICT DO NOTHING
+`
+
+// A racing first sign-in finds the row the first one made.
+func (q *Queries) InsertUserSettings(ctx context.Context, userID int64) error {
+	_, err := q.db.Exec(ctx, InsertUserSettings, userID)
+	return err
+}
+
 const LockAdmins = `-- name: LockAdmins :exec
 SELECT pg_advisory_xact_lock(hashtext('nommie.admins'))
 `
@@ -95,6 +149,366 @@ SELECT pg_advisory_xact_lock(hashtext('nommie.admins'))
 func (q *Queries) LockAdmins(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, LockAdmins)
 	return err
+}
+
+const SetColourScheme = `-- name: SetColourScheme :one
+UPDATE user_settings s SET colour_scheme = $2
+FROM users u
+WHERE s.user_id = $1 AND u.id = s.user_id
+RETURNING u.id, u.display_name, u.is_admin,
+          s.colour_scheme, s.theme, s.locale, s.confirm_card_play,
+          s.pause_ms, s.pause_between_tricks, s.pause_at_round_end
+`
+
+type SetColourSchemeParams struct {
+	UserID       int64
+	ColourScheme ColourScheme
+}
+
+type SetColourSchemeRow struct {
+	ID                 int64
+	DisplayName        string
+	IsAdmin            bool
+	ColourScheme       ColourScheme
+	Theme              Theme
+	Locale             Locale
+	ConfirmCardPlay    bool
+	PauseMs            int32
+	PauseBetweenTricks bool
+	PauseAtRoundEnd    bool
+}
+
+func (q *Queries) SetColourScheme(ctx context.Context, arg SetColourSchemeParams) (SetColourSchemeRow, error) {
+	row := q.db.QueryRow(ctx, SetColourScheme, arg.UserID, arg.ColourScheme)
+	var i SetColourSchemeRow
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.IsAdmin,
+		&i.ColourScheme,
+		&i.Theme,
+		&i.Locale,
+		&i.ConfirmCardPlay,
+		&i.PauseMs,
+		&i.PauseBetweenTricks,
+		&i.PauseAtRoundEnd,
+	)
+	return i, err
+}
+
+const SetConfirmCardPlay = `-- name: SetConfirmCardPlay :one
+UPDATE user_settings s SET confirm_card_play = $2
+FROM users u
+WHERE s.user_id = $1 AND u.id = s.user_id
+RETURNING u.id, u.display_name, u.is_admin,
+          s.colour_scheme, s.theme, s.locale, s.confirm_card_play,
+          s.pause_ms, s.pause_between_tricks, s.pause_at_round_end
+`
+
+type SetConfirmCardPlayParams struct {
+	UserID          int64
+	ConfirmCardPlay bool
+}
+
+type SetConfirmCardPlayRow struct {
+	ID                 int64
+	DisplayName        string
+	IsAdmin            bool
+	ColourScheme       ColourScheme
+	Theme              Theme
+	Locale             Locale
+	ConfirmCardPlay    bool
+	PauseMs            int32
+	PauseBetweenTricks bool
+	PauseAtRoundEnd    bool
+}
+
+func (q *Queries) SetConfirmCardPlay(ctx context.Context, arg SetConfirmCardPlayParams) (SetConfirmCardPlayRow, error) {
+	row := q.db.QueryRow(ctx, SetConfirmCardPlay, arg.UserID, arg.ConfirmCardPlay)
+	var i SetConfirmCardPlayRow
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.IsAdmin,
+		&i.ColourScheme,
+		&i.Theme,
+		&i.Locale,
+		&i.ConfirmCardPlay,
+		&i.PauseMs,
+		&i.PauseBetweenTricks,
+		&i.PauseAtRoundEnd,
+	)
+	return i, err
+}
+
+const SetDisplayName = `-- name: SetDisplayName :one
+UPDATE users u SET display_name = $2
+FROM user_settings s
+WHERE u.id = $1 AND s.user_id = u.id
+RETURNING u.id, u.display_name, u.is_admin,
+          s.colour_scheme, s.theme, s.locale, s.confirm_card_play,
+          s.pause_ms, s.pause_between_tricks, s.pause_at_round_end
+`
+
+type SetDisplayNameParams struct {
+	ID          int64
+	DisplayName string
+}
+
+type SetDisplayNameRow struct {
+	ID                 int64
+	DisplayName        string
+	IsAdmin            bool
+	ColourScheme       ColourScheme
+	Theme              Theme
+	Locale             Locale
+	ConfirmCardPlay    bool
+	PauseMs            int32
+	PauseBetweenTricks bool
+	PauseAtRoundEnd    bool
+}
+
+func (q *Queries) SetDisplayName(ctx context.Context, arg SetDisplayNameParams) (SetDisplayNameRow, error) {
+	row := q.db.QueryRow(ctx, SetDisplayName, arg.ID, arg.DisplayName)
+	var i SetDisplayNameRow
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.IsAdmin,
+		&i.ColourScheme,
+		&i.Theme,
+		&i.Locale,
+		&i.ConfirmCardPlay,
+		&i.PauseMs,
+		&i.PauseBetweenTricks,
+		&i.PauseAtRoundEnd,
+	)
+	return i, err
+}
+
+const SetLocale = `-- name: SetLocale :one
+UPDATE user_settings s SET locale = $2
+FROM users u
+WHERE s.user_id = $1 AND u.id = s.user_id
+RETURNING u.id, u.display_name, u.is_admin,
+          s.colour_scheme, s.theme, s.locale, s.confirm_card_play,
+          s.pause_ms, s.pause_between_tricks, s.pause_at_round_end
+`
+
+type SetLocaleParams struct {
+	UserID int64
+	Locale Locale
+}
+
+type SetLocaleRow struct {
+	ID                 int64
+	DisplayName        string
+	IsAdmin            bool
+	ColourScheme       ColourScheme
+	Theme              Theme
+	Locale             Locale
+	ConfirmCardPlay    bool
+	PauseMs            int32
+	PauseBetweenTricks bool
+	PauseAtRoundEnd    bool
+}
+
+func (q *Queries) SetLocale(ctx context.Context, arg SetLocaleParams) (SetLocaleRow, error) {
+	row := q.db.QueryRow(ctx, SetLocale, arg.UserID, arg.Locale)
+	var i SetLocaleRow
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.IsAdmin,
+		&i.ColourScheme,
+		&i.Theme,
+		&i.Locale,
+		&i.ConfirmCardPlay,
+		&i.PauseMs,
+		&i.PauseBetweenTricks,
+		&i.PauseAtRoundEnd,
+	)
+	return i, err
+}
+
+const SetPauseAtRoundEnd = `-- name: SetPauseAtRoundEnd :one
+UPDATE user_settings s SET pause_at_round_end = $2
+FROM users u
+WHERE s.user_id = $1 AND u.id = s.user_id
+RETURNING u.id, u.display_name, u.is_admin,
+          s.colour_scheme, s.theme, s.locale, s.confirm_card_play,
+          s.pause_ms, s.pause_between_tricks, s.pause_at_round_end
+`
+
+type SetPauseAtRoundEndParams struct {
+	UserID          int64
+	PauseAtRoundEnd bool
+}
+
+type SetPauseAtRoundEndRow struct {
+	ID                 int64
+	DisplayName        string
+	IsAdmin            bool
+	ColourScheme       ColourScheme
+	Theme              Theme
+	Locale             Locale
+	ConfirmCardPlay    bool
+	PauseMs            int32
+	PauseBetweenTricks bool
+	PauseAtRoundEnd    bool
+}
+
+func (q *Queries) SetPauseAtRoundEnd(ctx context.Context, arg SetPauseAtRoundEndParams) (SetPauseAtRoundEndRow, error) {
+	row := q.db.QueryRow(ctx, SetPauseAtRoundEnd, arg.UserID, arg.PauseAtRoundEnd)
+	var i SetPauseAtRoundEndRow
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.IsAdmin,
+		&i.ColourScheme,
+		&i.Theme,
+		&i.Locale,
+		&i.ConfirmCardPlay,
+		&i.PauseMs,
+		&i.PauseBetweenTricks,
+		&i.PauseAtRoundEnd,
+	)
+	return i, err
+}
+
+const SetPauseBetweenTricks = `-- name: SetPauseBetweenTricks :one
+UPDATE user_settings s SET pause_between_tricks = $2
+FROM users u
+WHERE s.user_id = $1 AND u.id = s.user_id
+RETURNING u.id, u.display_name, u.is_admin,
+          s.colour_scheme, s.theme, s.locale, s.confirm_card_play,
+          s.pause_ms, s.pause_between_tricks, s.pause_at_round_end
+`
+
+type SetPauseBetweenTricksParams struct {
+	UserID             int64
+	PauseBetweenTricks bool
+}
+
+type SetPauseBetweenTricksRow struct {
+	ID                 int64
+	DisplayName        string
+	IsAdmin            bool
+	ColourScheme       ColourScheme
+	Theme              Theme
+	Locale             Locale
+	ConfirmCardPlay    bool
+	PauseMs            int32
+	PauseBetweenTricks bool
+	PauseAtRoundEnd    bool
+}
+
+func (q *Queries) SetPauseBetweenTricks(ctx context.Context, arg SetPauseBetweenTricksParams) (SetPauseBetweenTricksRow, error) {
+	row := q.db.QueryRow(ctx, SetPauseBetweenTricks, arg.UserID, arg.PauseBetweenTricks)
+	var i SetPauseBetweenTricksRow
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.IsAdmin,
+		&i.ColourScheme,
+		&i.Theme,
+		&i.Locale,
+		&i.ConfirmCardPlay,
+		&i.PauseMs,
+		&i.PauseBetweenTricks,
+		&i.PauseAtRoundEnd,
+	)
+	return i, err
+}
+
+const SetPauseMs = `-- name: SetPauseMs :one
+UPDATE user_settings s SET pause_ms = $2
+FROM users u
+WHERE s.user_id = $1 AND u.id = s.user_id
+RETURNING u.id, u.display_name, u.is_admin,
+          s.colour_scheme, s.theme, s.locale, s.confirm_card_play,
+          s.pause_ms, s.pause_between_tricks, s.pause_at_round_end
+`
+
+type SetPauseMsParams struct {
+	UserID  int64
+	PauseMs int32
+}
+
+type SetPauseMsRow struct {
+	ID                 int64
+	DisplayName        string
+	IsAdmin            bool
+	ColourScheme       ColourScheme
+	Theme              Theme
+	Locale             Locale
+	ConfirmCardPlay    bool
+	PauseMs            int32
+	PauseBetweenTricks bool
+	PauseAtRoundEnd    bool
+}
+
+func (q *Queries) SetPauseMs(ctx context.Context, arg SetPauseMsParams) (SetPauseMsRow, error) {
+	row := q.db.QueryRow(ctx, SetPauseMs, arg.UserID, arg.PauseMs)
+	var i SetPauseMsRow
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.IsAdmin,
+		&i.ColourScheme,
+		&i.Theme,
+		&i.Locale,
+		&i.ConfirmCardPlay,
+		&i.PauseMs,
+		&i.PauseBetweenTricks,
+		&i.PauseAtRoundEnd,
+	)
+	return i, err
+}
+
+const SetTheme = `-- name: SetTheme :one
+UPDATE user_settings s SET theme = $2
+FROM users u
+WHERE s.user_id = $1 AND u.id = s.user_id
+RETURNING u.id, u.display_name, u.is_admin,
+          s.colour_scheme, s.theme, s.locale, s.confirm_card_play,
+          s.pause_ms, s.pause_between_tricks, s.pause_at_round_end
+`
+
+type SetThemeParams struct {
+	UserID int64
+	Theme  Theme
+}
+
+type SetThemeRow struct {
+	ID                 int64
+	DisplayName        string
+	IsAdmin            bool
+	ColourScheme       ColourScheme
+	Theme              Theme
+	Locale             Locale
+	ConfirmCardPlay    bool
+	PauseMs            int32
+	PauseBetweenTricks bool
+	PauseAtRoundEnd    bool
+}
+
+func (q *Queries) SetTheme(ctx context.Context, arg SetThemeParams) (SetThemeRow, error) {
+	row := q.db.QueryRow(ctx, SetTheme, arg.UserID, arg.Theme)
+	var i SetThemeRow
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.IsAdmin,
+		&i.ColourScheme,
+		&i.Theme,
+		&i.Locale,
+		&i.ConfirmCardPlay,
+		&i.PauseMs,
+		&i.PauseBetweenTricks,
+		&i.PauseAtRoundEnd,
+	)
+	return i, err
 }
 
 const SetUserAdmin = `-- name: SetUserAdmin :execrows

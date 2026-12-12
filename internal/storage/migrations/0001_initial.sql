@@ -21,6 +21,25 @@ CREATE TABLE users (
     created_at   timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TYPE colour_scheme AS ENUM ('system', 'light', 'dark');
+CREATE TYPE theme AS ENUM ('standard', 'high_roller', 'oldtime');
+CREATE TYPE locale AS ENUM ('browser', 'en-GB', 'fr-FR', 'de-DE', 'es-ES', 'it-IT');
+
+-- A user's settings. The row is made with its user, so every user has one,
+-- and the defaults of a new user's settings are these columns' defaults and
+-- are written nowhere else.
+CREATE TABLE user_settings (
+    user_id              bigint        PRIMARY KEY REFERENCES users ON DELETE CASCADE,
+    colour_scheme        colour_scheme NOT NULL DEFAULT 'system',
+    theme                theme         NOT NULL DEFAULT 'standard',
+    locale               locale        NOT NULL DEFAULT 'browser',
+    confirm_card_play    boolean       NOT NULL DEFAULT true,
+    -- How long the page holds a finished trick or round, in milliseconds.
+    pause_ms             integer       NOT NULL DEFAULT 2000 CHECK (pause_ms BETWEEN 0 AND 10000),
+    pause_between_tricks boolean       NOT NULL DEFAULT true,
+    pause_at_round_end   boolean       NOT NULL DEFAULT true
+);
+
 -- One row for each signed-in browser. Deleting the row ends the
 -- session.
 CREATE TABLE sessions (
@@ -177,5 +196,5 @@ CREATE TABLE game_results (
 
 -- +goose Down
 
-DROP TABLE game_results, round_scores, plays, tricks, bids, rounds, game_seats, games, users;
-DROP TYPE occupant_kind, trump, game_phase;
+DROP TABLE game_results, round_scores, plays, tricks, bids, rounds, game_seats, games, user_settings, users;
+DROP TYPE occupant_kind, trump, game_phase, locale, theme, colour_scheme;

@@ -16,6 +16,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/robpatriot/nommie/internal/account"
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
@@ -34,6 +35,7 @@ func envOver(t *testing.T, games api.Games) *gameEnv {
 	srv := start(t, api.NewHandler(api.Config{
 		Log:      slogTo(logs),
 		Auth:     acc.svc,
+		Accounts: account.New(acc.pool),
 		Games:    games,
 		Notifier: &announced{},
 		AITurns:  noAITurns{},

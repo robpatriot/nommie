@@ -26,6 +26,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/oauth2"
 
+	"github.com/robpatriot/nommie/internal/account"
 	"github.com/robpatriot/nommie/internal/storage"
 )
 
@@ -37,9 +38,6 @@ const (
 	// TouchInterval is the least time between two recordings of a session's
 	// use. Without it every call would write to the database.
 	TouchInterval = time.Hour
-
-	// MaxDisplayName is the most characters a display name may have.
-	MaxDisplayName = 20
 )
 
 var (
@@ -280,12 +278,12 @@ func hashToken(token string) [storage.TokenHashSize]byte {
 // identity provider, or failing that the part of the email before the @, cut
 // to the most characters a name may have.
 func displayName(name, email string) string {
-	name = strings.Join(strings.Fields(name), " ")
+	name = account.TidyName(name)
 	if name == "" {
 		name, _, _ = strings.Cut(email, "@")
 	}
-	if utf8.RuneCountInString(name) > MaxDisplayName {
-		name = strings.TrimSpace(string([]rune(name)[:MaxDisplayName]))
+	if utf8.RuneCountInString(name) > account.MaxDisplayName {
+		name = strings.TrimSpace(string([]rune(name)[:account.MaxDisplayName]))
 	}
 	return name
 }

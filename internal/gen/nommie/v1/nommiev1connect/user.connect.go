@@ -37,16 +37,28 @@ const (
 	UserServiceGetMeProcedure = "/nommie.v1.UserService/GetMe"
 	// UserServiceWatchUserProcedure is the fully-qualified name of the UserService's WatchUser RPC.
 	UserServiceWatchUserProcedure = "/nommie.v1.UserService/WatchUser"
+	// UserServiceSetDisplayNameProcedure is the fully-qualified name of the UserService's
+	// SetDisplayName RPC.
+	UserServiceSetDisplayNameProcedure = "/nommie.v1.UserService/SetDisplayName"
+	// UserServiceSetSettingProcedure is the fully-qualified name of the UserService's SetSetting RPC.
+	UserServiceSetSettingProcedure = "/nommie.v1.UserService/SetSetting"
 )
 
 // UserServiceClient is a client for the nommie.v1.UserService service.
 type UserServiceClient interface {
-	// GetMe returns the signed-in user.
+	// GetMe returns the signed-in user and their settings.
 	GetMe(context.Context, *connect.Request[v1.GetMeRequest]) (*connect.Response[v1.GetMeResponse], error)
-	// WatchUser sends the games waiting on the caller, now and whenever the
-	// list changes, with a heartbeat while it does not. A page keeps it open
-	// whatever it is showing.
+	// WatchUser sends the caller's account first, then the games waiting on
+	// them. After that it sends the account again whenever it changes and the
+	// list whenever it changes, with a heartbeat while neither does. A page
+	// keeps it open whatever it is showing.
 	WatchUser(context.Context, *connect.Request[v1.WatchUserRequest]) (*connect.ServerStreamForClient[v1.WatchUserResponse], error)
+	// SetDisplayName changes the caller's display name. The spaces at its ends
+	// are removed and each run of whitespace inside it becomes one space.
+	SetDisplayName(context.Context, *connect.Request[v1.SetDisplayNameRequest]) (*connect.Response[v1.SetDisplayNameResponse], error)
+	// SetSetting changes one of the caller's settings and leaves the others
+	// as they are.
+	SetSetting(context.Context, *connect.Request[v1.SetSettingRequest]) (*connect.Response[v1.SetSettingResponse], error)
 }
 
 // NewUserServiceClient constructs a client for the nommie.v1.UserService service. By default, it
@@ -72,13 +84,27 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(userServiceMethods.ByName("WatchUser")),
 			connect.WithClientOptions(opts...),
 		),
+		setDisplayName: connect.NewClient[v1.SetDisplayNameRequest, v1.SetDisplayNameResponse](
+			httpClient,
+			baseURL+UserServiceSetDisplayNameProcedure,
+			connect.WithSchema(userServiceMethods.ByName("SetDisplayName")),
+			connect.WithClientOptions(opts...),
+		),
+		setSetting: connect.NewClient[v1.SetSettingRequest, v1.SetSettingResponse](
+			httpClient,
+			baseURL+UserServiceSetSettingProcedure,
+			connect.WithSchema(userServiceMethods.ByName("SetSetting")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // userServiceClient implements UserServiceClient.
 type userServiceClient struct {
-	getMe     *connect.Client[v1.GetMeRequest, v1.GetMeResponse]
-	watchUser *connect.Client[v1.WatchUserRequest, v1.WatchUserResponse]
+	getMe          *connect.Client[v1.GetMeRequest, v1.GetMeResponse]
+	watchUser      *connect.Client[v1.WatchUserRequest, v1.WatchUserResponse]
+	setDisplayName *connect.Client[v1.SetDisplayNameRequest, v1.SetDisplayNameResponse]
+	setSetting     *connect.Client[v1.SetSettingRequest, v1.SetSettingResponse]
 }
 
 // GetMe calls nommie.v1.UserService.GetMe.
@@ -91,14 +117,31 @@ func (c *userServiceClient) WatchUser(ctx context.Context, req *connect.Request[
 	return c.watchUser.CallServerStream(ctx, req)
 }
 
+// SetDisplayName calls nommie.v1.UserService.SetDisplayName.
+func (c *userServiceClient) SetDisplayName(ctx context.Context, req *connect.Request[v1.SetDisplayNameRequest]) (*connect.Response[v1.SetDisplayNameResponse], error) {
+	return c.setDisplayName.CallUnary(ctx, req)
+}
+
+// SetSetting calls nommie.v1.UserService.SetSetting.
+func (c *userServiceClient) SetSetting(ctx context.Context, req *connect.Request[v1.SetSettingRequest]) (*connect.Response[v1.SetSettingResponse], error) {
+	return c.setSetting.CallUnary(ctx, req)
+}
+
 // UserServiceHandler is an implementation of the nommie.v1.UserService service.
 type UserServiceHandler interface {
-	// GetMe returns the signed-in user.
+	// GetMe returns the signed-in user and their settings.
 	GetMe(context.Context, *connect.Request[v1.GetMeRequest]) (*connect.Response[v1.GetMeResponse], error)
-	// WatchUser sends the games waiting on the caller, now and whenever the
-	// list changes, with a heartbeat while it does not. A page keeps it open
-	// whatever it is showing.
+	// WatchUser sends the caller's account first, then the games waiting on
+	// them. After that it sends the account again whenever it changes and the
+	// list whenever it changes, with a heartbeat while neither does. A page
+	// keeps it open whatever it is showing.
 	WatchUser(context.Context, *connect.Request[v1.WatchUserRequest], *connect.ServerStream[v1.WatchUserResponse]) error
+	// SetDisplayName changes the caller's display name. The spaces at its ends
+	// are removed and each run of whitespace inside it becomes one space.
+	SetDisplayName(context.Context, *connect.Request[v1.SetDisplayNameRequest]) (*connect.Response[v1.SetDisplayNameResponse], error)
+	// SetSetting changes one of the caller's settings and leaves the others
+	// as they are.
+	SetSetting(context.Context, *connect.Request[v1.SetSettingRequest]) (*connect.Response[v1.SetSettingResponse], error)
 }
 
 // NewUserServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -120,12 +163,28 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(userServiceMethods.ByName("WatchUser")),
 		connect.WithHandlerOptions(opts...),
 	)
+	userServiceSetDisplayNameHandler := connect.NewUnaryHandler(
+		UserServiceSetDisplayNameProcedure,
+		svc.SetDisplayName,
+		connect.WithSchema(userServiceMethods.ByName("SetDisplayName")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceSetSettingHandler := connect.NewUnaryHandler(
+		UserServiceSetSettingProcedure,
+		svc.SetSetting,
+		connect.WithSchema(userServiceMethods.ByName("SetSetting")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/nommie.v1.UserService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case UserServiceGetMeProcedure:
 			userServiceGetMeHandler.ServeHTTP(w, r)
 		case UserServiceWatchUserProcedure:
 			userServiceWatchUserHandler.ServeHTTP(w, r)
+		case UserServiceSetDisplayNameProcedure:
+			userServiceSetDisplayNameHandler.ServeHTTP(w, r)
+		case UserServiceSetSettingProcedure:
+			userServiceSetSettingHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -141,4 +200,12 @@ func (UnimplementedUserServiceHandler) GetMe(context.Context, *connect.Request[v
 
 func (UnimplementedUserServiceHandler) WatchUser(context.Context, *connect.Request[v1.WatchUserRequest], *connect.ServerStream[v1.WatchUserResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("nommie.v1.UserService.WatchUser is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) SetDisplayName(context.Context, *connect.Request[v1.SetDisplayNameRequest]) (*connect.Response[v1.SetDisplayNameResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nommie.v1.UserService.SetDisplayName is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) SetSetting(context.Context, *connect.Request[v1.SetSettingRequest]) (*connect.Response[v1.SetSettingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nommie.v1.UserService.SetSetting is not implemented"))
 }

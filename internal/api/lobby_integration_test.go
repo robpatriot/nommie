@@ -15,6 +15,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/robpatriot/nommie/internal/account"
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
@@ -343,6 +344,7 @@ func TestALobbyThatCannotReachTheDatabaseIsUnavailable(t *testing.T) {
 	srv := start(t, api.NewHandler(api.Config{
 		Log:      slogTo(logs),
 		Auth:     acc.svc,
+		Accounts: account.New(acc.pool),
 		Games:    gameservice.New(acc.pool, discard()),
 		Notifier: notifier,
 		AITurns:  noAITurns{},

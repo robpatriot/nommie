@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/robpatriot/nommie/internal/account"
 	"github.com/robpatriot/nommie/internal/aiturns"
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/engine"
@@ -45,6 +46,10 @@ func (r *aiRecorder) GameChanged(ctx context.Context, id storage.GameID, waited 
 	default:
 	}
 	return r.inner.GameChanged(ctx, id, waited, lobby)
+}
+
+func (r *aiRecorder) UserChanged(ctx context.Context, id engine.PlayerID, lobby bool) error {
+	return r.inner.UserChanged(ctx, id, lobby)
 }
 
 func (r *aiRecorder) WatchGame(id storage.GameID) (<-chan struct{}, func()) {
@@ -142,6 +147,7 @@ func (e *aiEnv) serve(turns api.AITurns) (nommiev1connect.GameServiceClient, str
 	h := api.NewHandler(api.Config{
 		Log:      slogTo(e.logs),
 		Auth:     e.acc.svc,
+		Accounts: account.New(e.acc.pool),
 		Games:    e.svc,
 		Notifier: e.rec,
 		AITurns:  turns,

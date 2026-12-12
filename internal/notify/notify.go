@@ -1,9 +1,12 @@
-// Package notify tells every server process that a game has changed.
+// Package notify tells every server process that a game or a person's
+// account has changed.
 //
-// An announcement names the game, the people whose list of waiting games
-// the change may have altered and whether it may have altered the lobby's
-// lists, and holds nothing of the game: whoever hears
-// one reads what it needs from the database. Nothing is kept, so an
+// An announcement of a game's change names the game, the people whose list
+// of waiting games the change may have altered and whether it may have
+// altered the lobby's lists. One of an account's change names the person and
+// whether it may have altered the lobby's lists, and no game. Neither holds
+// anything of what changed: whoever hears one reads what it needs from the
+// database. Nothing is kept, so an
 // announcement made while a process was not listening is lost to it, and no
 // caller may depend on one arriving. A watcher is woken without one whenever
 // the process may have missed some.
@@ -52,9 +55,10 @@ type Postgres struct {
 // watchers holds the channels to wake for each thing watched.
 type watchers[K comparable] map[K]map[chan struct{}]struct{}
 
-// announcement is what one NOTIFY carries.
+// announcement is what one NOTIFY carries. One that names no game is of a
+// change to the accounts of the users it names.
 type announcement struct {
-	Game  storage.GameID    `json:"game"`
+	Game  storage.GameID    `json:"game,omitempty"`
 	Users []engine.PlayerID `json:"users,omitempty"`
 	Lobby bool              `json:"lobby,omitempty"`
 }
@@ -86,6 +90,20 @@ func (p *Postgres) GameChanged(ctx context.Context, id storage.GameID, waited []
 	return nil
 }
 
+// UserChanged announces that the user's account changed, to this process
+// and every other. lobby says whether the change may have altered the
+// lobby's lists. Call it after the change has committed.
+func (p *Postgres) UserChanged(ctx context.Context, id engine.PlayerID, lobby bool) error {
+	payload, err := json.Marshal(announcement{Users: []engine.PlayerID{id}, Lobby: lobby})
+	if err != nil {
+		return fmt.Errorf("announcing a change to user %d: %w", id, err)
+	}
+	if _, err := p.pool.Exec(ctx, "SELECT pg_notify($1, $2)", channel, string(payload)); err != nil {
+		return fmt.Errorf("announcing a change to user %d: %w", id, err)
+	}
+	return nil
+}
+
 // WatchGame returns a channel that receives whenever the game may have
 // changed, and a function that ends the watch. Several changes may arrive as
 // one receive, and a receive may come with no change at all, so the watcher
@@ -96,9 +114,10 @@ func (p *Postgres) WatchGame(id storage.GameID) (changed <-chan struct{}, stop f
 }
 
 // WatchUser returns a channel that receives whenever the games waiting on
-// the user may have changed, and a function that ends the watch. It wakes as
-// WatchGame's does: perhaps once for several changes, perhaps for none, so
-// the watcher reads the list each time. Watch before reading the list.
+// the user or the user's account may have changed, and a function that ends
+// the watch. It wakes as WatchGame's does: perhaps once for several changes,
+// perhaps for none, so the watcher reads the list and the account each time.
+// Watch before reading them.
 func (p *Postgres) WatchUser(id engine.PlayerID) (changed <-chan struct{}, stop func()) {
 	return watch(p, p.users, id)
 }
@@ -202,8 +221,9 @@ func (p *Postgres) listen(ctx context.Context) error {
 			return fmt.Errorf("waiting for an announcement: %w", err)
 		}
 		var heard announcement
-		if err := json.Unmarshal([]byte(notification.Payload), &heard); err != nil || heard.Game == 0 {
-			p.log.ErrorContext(ctx, "an announcement of a game change names no game", "payload", notification.Payload)
+		if err := json.Unmarshal([]byte(notification.Payload), &heard); err != nil ||
+			(heard.Game == 0 && len(heard.Users) == 0 && !heard.Lobby) {
+			p.log.ErrorContext(ctx, "an announcement names nothing that changed", "payload", notification.Payload)
 			continue
 		}
 		p.wake(heard)

@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/robpatriot/nommie/internal/account"
 	"github.com/robpatriot/nommie/internal/aiturns"
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/auth"
@@ -100,6 +101,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 		Log:      log,
 		Auth:     authn,
 		Games:    games,
+		Accounts: account.New(pool),
 		Notifier: notifier,
 		AITurns:  aiTurns,
 		Lobby:    lobby,
