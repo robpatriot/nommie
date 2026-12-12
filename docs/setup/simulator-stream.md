@@ -18,6 +18,3 @@ tricks (step 5). The AI players stream restarts after step 5.
 
 - One game takes about 3 ms on one core with the rule player in one seat and
   7 ms with it in all four.
-- A new file inside the checkout marks the build as modified (the `justfile`
-  says so at `simulate`). This came from reading and has not been seen on a
-  clean tree: check the first run made on one.

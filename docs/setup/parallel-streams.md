@@ -1,11 +1,9 @@
 # Parallel streams: what is not yet proven
 
-Streams are paused; work is done in the main checkout. `docs/worktrees.md`
-describes the workflow, `CLAUDE.md` holds the rules, and `scripts/worktree`
-creates, sets up, lists and removes worktrees. Read this before streams
-resume.
+`docs/worktrees.md` describes the workflow, `CLAUDE.md` holds the rules, and
+`scripts/worktree` creates, sets up, lists and removes worktrees.
 
-## To settle before resuming
+## Open points
 
 - **A worktree's `.env` goes stale, and then keeps the worktree.** Setup
   copies the main checkout's `.env` only when the worktree has none, and
@@ -14,7 +12,8 @@ resume.
   counts `.env` as disposable only while it matches the main checkout's
   or `.env.example`; it kept `user-lobby-streams` for that reason. The
   check is right to refuse, since it cannot tell a stale copy from local
-  edits. Nothing yet refreshes a worktree's `.env`; weigh that.
+  edits. Nothing yet refreshes a worktree's `.env`. It is being resolved
+  as a task of its own, and no stream waits for it.
 - **Staying inside a worktree is a rule, not a guard.** Git refuses to check
   out `main` twice; nothing stops a session editing another worktree's
   files by path. Add a `PreToolUse` hook if it is seen broken.
@@ -24,7 +23,6 @@ resume.
 Each was exercised by hand on a throwaway repository with a stand-in for
 `gh`, unless said otherwise.
 
-- `scripts/worktree step`: not yet run in a live worktree or against GitHub.
 - `clean` removing a merged worktree that holds `testdata/rapid/` files.
 - `clean --dry-run` listing the databases of a worktree whose pull request
   has merged.
