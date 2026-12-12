@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"runtime"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -136,15 +138,18 @@ func TestDrawnSeed(t *testing.T) {
 func TestBadArgumentsWriteNoRecord(t *testing.T) {
 	t.Parallel()
 	tests := map[string][]string{
-		"no players":      {},
-		"three players":   {"random", "random", "random"},
-		"five players":    {"random", "random", "random", "random", "random"},
-		"unknown player":  {"random", "random", "random", "other"},
-		"bad settings":    {"random", "random", "random", "rule:Nonexistent=1"},
-		"zero games":      {"-games", "0", "random", "random", "random", "random"},
-		"negative games":  {"-games", "-1", "random", "random", "random", "random"},
-		"unknown flag":    {"-bogus", "random", "random", "random", "random"},
-		"games not a num": {"-games", "x", "random", "random", "random", "random"},
+		"no players":        {},
+		"three players":     {"random", "random", "random"},
+		"five players":      {"random", "random", "random", "random", "random"},
+		"unknown player":    {"random", "random", "random", "other"},
+		"bad settings":      {"random", "random", "random", "rule:Nonexistent=1"},
+		"zero games":        {"-games", "0", "random", "random", "random", "random"},
+		"negative games":    {"-games", "-1", "random", "random", "random", "random"},
+		"unknown flag":      {"-bogus", "random", "random", "random", "random"},
+		"games not a num":   {"-games", "x", "random", "random", "random", "random"},
+		"zero workers":      {"-workers", "0", "random", "random", "random", "random"},
+		"negative workers":  {"-workers", "-1", "random", "random", "random", "random"},
+		"workers not a num": {"-workers", "x", "random", "random", "random", "random"},
 	}
 	for name, args := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -225,6 +230,52 @@ func TestBuildFrom(t *testing.T) {
 			t.Parallel()
 			if got := buildFrom("go1.x", tt.arch, tt.settings); got != tt.want {
 				t.Errorf("buildFrom = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestWorkersDoNotChangeTheRecord(t *testing.T) {
+	t.Parallel()
+	args := func(workers string) []string {
+		return []string{"-workers", workers, "-games", "8", "-seed", "3", "rule", "random", "random", "random"}
+	}
+	one, four := runArgs(t, testBuild, args("1")...), runArgs(t, testBuild, args("4")...)
+	if one.err != nil || four.err != nil {
+		t.Fatalf("errors: %v, %v", one.err, four.err)
+	}
+	if one.stdout.String() != four.stdout.String() {
+		t.Error("-workers 1 and -workers 4 wrote different records")
+	}
+}
+
+func TestLastLineNamesTheWorkersUsed(t *testing.T) {
+	t.Parallel()
+	// Four random players have one seating, so -games 6 is 6 games.
+	players := []string{"-games", "6", "-seed", "1", "random", "random", "random", "random"}
+	byDefault := fmt.Sprintf("; %d workers;", min(runtime.GOMAXPROCS(0), 6))
+	if runtime.GOMAXPROCS(0) == 1 {
+		byDefault = "; 1 worker;"
+	}
+	tests := []struct {
+		name  string
+		flags []string
+		want  string
+	}{
+		{"default", nil, byDefault},
+		{"one", []string{"-workers", "1"}, "; 1 worker;"},
+		{"more than the games", []string{"-workers", "50"}, "; 6 workers;"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			r := runArgs(t, testBuild, append(tt.flags, players...)...)
+			if r.err != nil {
+				t.Fatal(r.err)
+			}
+			l := lines(r.stderr.String())
+			if last := l[len(l)-1]; !strings.Contains(last, tt.want) {
+				t.Errorf("last line %q does not contain %q", last, tt.want)
 			}
 		})
 	}

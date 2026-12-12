@@ -1,7 +1,7 @@
 # The AI simulator: design
 
-**Status:** the design is agreed. Step 1 of the build order in section 12 is
-built, and `docs/simulator.md` describes it; the rest is proposed. D-31
+**Status:** the design is agreed. Steps 1 and 2 of the build order in
+section 12 are built, and `docs/simulator.md` describes it; the rest is proposed. D-31
 holds the decisions. Delete this file with the rest of `docs/rewrite/`, once
 what is left of it has been built or dropped.
 
@@ -96,8 +96,9 @@ A game is a pure function of the header and the game number.
 - Production already follows the same rule, because the server calls the
   same turn function.
 - Workers share nothing. Finished games are held and written in the order
-  of their numbers, and totals are whole-number sums, so the number of
-  workers cannot change a byte of the record.
+  of their numbers, and added to the totals in that order: the share of wins
+  is a sum of fractions, whose last digit depends on the order of adding. So
+  the number of workers cannot change a byte of the record or the summary.
 - Timing is reported on the console and never written to the record.
 
 **Identical replay is promised on the same processor type and Go version,
@@ -180,7 +181,8 @@ Tests, none of which examines how a player chooses (`docs/testing.md`,
 - a test-only player that reads an unseeded source is caught;
 - the interval arithmetic is checked against worked examples.
 
-Speed: one worker for each core, taking game numbers from a shared counter.
+Speed: one worker for each core. Games are handed out in order, and at most
+a fixed number are handed out ahead of the next one to be written.
 Measure before optimising. A game has about 870 decisions. With players that
 decide in microseconds, tens of thousands of games take seconds to minutes
 and more games is the first answer to noise. The sampling player is allowed

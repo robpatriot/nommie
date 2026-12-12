@@ -28,7 +28,7 @@ background, not instruction: read a file when work reaches its area.
 | Back end: the API and sign-in (step 6) | `backend-stream.md` | Seven pull requests merged, and the first unit of the eighth, settings and the display name. Next: the eighth's second unit, admin |
 | Front end (step 7) | `frontend-stream.md` | Six steps of eight done, the last being pauses and the displayed moment. Next: setup and Game Over, after the back end's eighth and ninth pull requests |
 | AI players (step 8) | `ai-players-stream.md` | Waits for the simulator to compare two configurations |
-| Simulator (step 8) | `simulator-stream.md` | Step 1 of 5 done. Next: the run on every core |
+| Simulator (step 8) | `simulator-stream.md` | Steps 1 and 2 of 5 done. Next: the report with margins of error |
 | Deployment (steps 9 to 11) | `deployment-stream.md` | Not started |
 | Test speed | `test-speed.md` | Batches run at once; fewer whole games; storage tests trimmed; no compressed answers in the game tests; a game loaded in one round trip; the tests of the API parallel, but one. Next: a test AI player for one game service test, for determinism. The run is paced by the API's whole-game test; other levers open, each a decision to raise first |
 

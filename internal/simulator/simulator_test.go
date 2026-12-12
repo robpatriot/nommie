@@ -50,10 +50,10 @@ func cheap(t testing.TB, seed uint64, games int) simulator.Header {
 	return newHeader(t, seed, games, "random", "random", "random", "random")
 }
 
-func record(t testing.TB, h simulator.Header) ([]byte, simulator.Summary) {
+func record(t testing.TB, h simulator.Header, workers int) ([]byte, simulator.Summary) {
 	t.Helper()
 	var buf bytes.Buffer
-	summary, err := simulator.Run(context.Background(), h, &buf)
+	summary, err := simulator.Run(context.Background(), h, &buf, workers)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -83,8 +83,8 @@ func TestPlayIsDeterministic(t *testing.T) {
 func TestRunIsDeterministic(t *testing.T) {
 	t.Parallel()
 	h := cheap(t, 11, 4)
-	a, _ := record(t, h)
-	b, _ := record(t, h)
+	a, _ := record(t, h, 1)
+	b, _ := record(t, h, 1)
 	if !bytes.Equal(a, b) {
 		t.Errorf("two runs of one header wrote different records:\n%s\n%s", a, b)
 	}
@@ -121,7 +121,7 @@ func TestGamesOfARunDiffer(t *testing.T) {
 func TestRecord(t *testing.T) {
 	t.Parallel()
 	h := cheap(t, 9, 4)
-	data, summary := record(t, h)
+	data, summary := record(t, h, 1)
 
 	if !bytes.HasSuffix(data, []byte("\n")) {
 		t.Error("the record does not end with a newline")
@@ -355,7 +355,7 @@ func TestPinnedRecord(t *testing.T) {
 		t.Skipf("the record is pinned for amd64; this is %s", runtime.GOARCH)
 	}
 	h := newHeader(t, 1, 4, "rule", "random", "random", "random")
-	data, _ := record(t, h)
+	data, _ := record(t, h, 4)
 	sum := sha256.Sum256(data)
 	const pinned = "0f5fbbfb8b854ee2b5b82c2eb2e7b11f84beee5a5261bbfa7ea13c9a74b41341"
 	if got := hex.EncodeToString(sum[:]); got != pinned {
