@@ -17,7 +17,7 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
 - **Architecture:** D-05 to D-09
 - **Storage and transactions:** D-16
 - **API and connections:** D-20
-- **Game lifecycle and the lobby:** D-22 to D-29
+- **Game lifecycle and the lobby:** D-23 to D-29
 - **AI players:** D-30 to D-32
 - **Frontend:** D-33 to D-37
 - **Testing:** D-39 to D-42
@@ -47,7 +47,7 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
 
 **Keep as in v2**
 
-- Lobby: create a game with a name, list joinable games, list the user's own games; join, leave, rejoin; ready-up, after which the host starts the game (D-22); the host can delete a game.
+- Lobby: create a game with a name, list joinable games, list the user's own games; join, leave, rejoin; ready-up, after which the host starts the game; the host can delete a game.
 - Spectating. Any signed-in user may watch any game, since all games are public (D-02).
 - The host adds and removes AI seats. A human who leaves mid-game is replaced by an AI and may rejoin.
 - The full 26-round game with the current rules; score table and round history; last-trick display.
@@ -160,21 +160,10 @@ Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api`
 
 ## Game lifecycle and the lobby
 
-### D-22 — Pregame: starting a game
-
-- **The host starts the game by pressing Start.** The button is enabled once four seats are filled and every human player is marked ready. Nothing starts automatically.
-- **Keep the ready step.** AI players count as ready. The host marks ready like every other human, so the others can see when the host is ready to start; pressing Start does not stand in for it.
-- **Clear the other human players' ready flags whenever the table changes:** someone joins or leaves, or an AI is added, removed or changed. The player who made the change keeps their own flag. Setting an AI to the settings it already has is not a change.
-- **Announce every change to the table immediately**, including a player leaving mid-game. Every change goes through the one commit-then-notify path.
-- **Finished games are read-only.** There is no leave action on a finished game.
-
-**Why:** v2 started a game the instant four seats were filled and everyone was ready, and never cleared ready flags. A host adding an AI to the fourth seat started the game at once, and a game could begin with a line-up some ready players had never seen. A mid-game leave was not announced unless an AI then moved, and leaving a finished game turned the seat into an AI.
-
 ### D-23 — Pregame: taking a seat
 
-- **A joining player takes the lowest free seat.** Players do not choose a seat in the first version.
-- **A human may take an AI's seat in the pregame.** When a game not yet started has no free seat but contains an AI, the join action is offered as taking the AI's seat: the lowest-seated AI is removed and the human sits there. This needs no approval from the host. It is a visible, deliberate action in the interface, not a hidden side effect.
-- Taking an AI's seat is a table change, so it clears ready flags (D-22). The host stays in control by not pressing Start, and may add the AI back by removing a seat.
+For the setup screen, not yet built:
+
 - **Opening a game's link shows the game, with the action that fits its state:**
 
   | Game state | What the visitor sees |
@@ -184,117 +173,43 @@ Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api`
   | In progress or finished | The game, as a spectator |
   | A game the visitor left | **Take your seat back** |
 
-- **Never seat someone automatically** on opening a link.
+- Taking an AI's seat is a visible, deliberate action in the interface, not a hidden side effect.
 - The game's link is the main way to invite people; the setup screen keeps a copy-link control.
-
-**Why:** v2's server already let a joining human displace an AI, but silently and without any control in the interface. Its "Copy invite" link opened a read-only view, so the recipient had to find the game in the lobby list to join.
 
 ### D-24 — Pregame: the host, and how games end early
 
-**The host**
+For the setup screen and the game's page, not yet built:
 
-- The host is the player who created the game. Show host controls to the actual host, never by seat number.
-- **When the host leaves in the pregame, pass the role to the human who has been seated longest.**
-- **The same rule applies in a game in progress:** when the host leaves, the role passes to the human seated longest among those still playing. Otherwise nobody but an admin could delete the game. A former host who takes their seat back does not get the role back.
-- Host powers: manage AI seats (pregame), remove a player (pregame), start the game, delete the game.
-- **Remove player** works in the pregame only, never mid-game. A removed player may rejoin if a seat is available.
-- Renaming a game after creation is deferred.
-
-**Empty games not yet started**
-
-- Delete a game not yet started the moment its last human leaves, in the same transaction as the leave. An empty one is then never stored, so none can be listed, joined or stranded by a crash. The engine treats such a game as closed all the same: it has no host and refuses every further change.
-
-**Abandoned games**
-
-- When the last human explicitly leaves a started game, the game enters the terminal **abandoned** phase (D-01).
-- An abandoned game appears in no list and cannot be rejoined by anyone, including the player who left last.
-- Spectators do not count as humans for this rule.
+- Show host controls to the actual host, never by seat number.
 - The last human's leave confirmation states that leaving will end the game. The engine's view tells a player when they are the last human, so the interface does not work it out.
-- A human who has left is not playing, so does not count: when the last human still playing leaves, the game is abandoned even if others could have returned.
+- The host deletes a game after a confirmation. Everyone in the game is told and returned to the lobby page.
+- An admin deletes any game from the game's page, with the same confirmation.
 
-**Deleting**
-
-- The host may delete a game not yet started or one in progress, after a confirmation. Everyone in the game is told and returned to the lobby page. The game's data is removed.
-- A finished game cannot be deleted by the host. Nor can an abandoned one, which has no host.
-- **Who may delete is decided by the game service, not the engine.** It is a rule about what the site keeps, not about play: deleting moves the game to no next state, and an admin's deletion is the same operation under a different permission. The engine says who the host is, since the role passes on by a rule of the table.
-- The engine emits no event when a game is gone, whether its host deleted it or its last human left before it started. The game service reports the deletion. A stream watching the game sends a message of its own for it and ends; a client that connects later learns it from the state: the game is not found.
-- **An admin may delete any game in any state,** including a finished one, from the game's page, with the same `DeleteGame` call. The same confirmation and notification apply. The game service applies the host's rule first; only a deletion it refuses and the admin role allows is recorded in the admin audit log, so an admin deleting their own running game as its host is not. The record is ADR 0004.
-
-**Why:** in v2 the creator stayed host forever, even after leaving, and host controls were shown to whoever sat in seat 0. Empty games not yet started stayed listed indefinitely. Deletion was allowed in any state, including finished games, and notified nobody.
+**Deferred:** renaming a game after creation.
 
 ### D-25 — Leaving, rejoining and watching
 
-**Leaving a game in progress**
+For the game's page and the lobby, not yet built:
 
-- The seat is taken over by an AI with a fixed default personality at strong difficulty.
-  - The table records such a seat as an AI seat with its original human filled in. It stays that human's seat; the AI player knows nothing of this.
-  - The server supplies the default AI's settings when it applies the leave, from the AI package. The stored game then records what played the seat, and a later change of default does not alter games in progress.
-- The seat keeps the human's name with a marker, for example "Alice (AI)", so the scoreboard and history stay readable.
-- The AI inherits the hand, bid and score.
-- Nothing stored says which of a seat's bids and cards the stand-in made. Whether it should is open (O-40 in `open-items.md`).
+- The game page shows a "Take your seat back" action, and the game stays in the player's own list while it is in progress.
 
-**Rejoining**
+**Deferred:** handing a seat to someone else; showing players a count of watchers, which can be derived from open streams without storing anything.
 
-- Only the original player may take the seat back, at any time and any number of times, while the game is in progress. A finished or abandoned game is read-only: nobody may leave it or return to it.
-- A returning player keeps their original place in the order of who has been seated longest (D-24).
-- A player who has left sees the game as a spectator does, with no hand, until they return.
-- Make it explicit: the game page shows a "Take your seat back" action, and the game stays in the player's own list while it is in progress.
-- No other person may take over an AI-substituted seat in a started game. Handing a seat to someone else is deferred.
-
-**Who may view a game**
-
-- Any signed-in user may see any game's public state, its history and its live updates.
-- Only a seated player receives a hand, and only their own.
-- One access function decides this for every call and stream. Revisit when private games are added (D-02).
-
-**Spectators**
-
-- Spectating is simply viewing. Store nothing for it; a game's version and the lobby lists are unaffected by who is watching.
-- Spectators see the game as it happens, with no delay.
-- Showing players a count of watchers is deferred; it can be derived from open streams without storing anything.
-
-**Why:** v2 gave the substitute AI a random name that changed on every leave. Its read rules were inconsistent: any signed-in user could read state, while history and live updates required membership. A spectator was a stored membership whose arrival bumped the game's version, re-ordered lobby lists and pushed an update to every player.
+**Open:** whether anything should record which of a seat's bids and cards a stand-in made (O-40 in `open-items.md`).
 
 ### D-26 — Finished games
 
-- Keep finished games indefinitely.
+For the lobby, the history page and Game Over, not yet built:
+
 - The lobby shows each player a short list of their own five most recently finished games, with date, players and final scores.
 - A link from that list leads to a separate page with the player's full game history, paginated.
-- Both list only games the player was seated in, including games they left part-way. Games merely watched are not listed.
-- "Play again with the same players" is deferred.
 - Opening a finished game shows the final scoreboard and round history. Finished games remain viewable by address.
-- **One unary call, `ListFinishedGames` in `LobbyService`,** serves both lists. It returns a page newest first, by the time the game ended and then by id. Each entry holds the game's id, name and end, and its four seats, each with its occupant at the end, its total and whether it won. Abandoned games are left out.
-- **The result is stored when the game finishes,** in a table of its own, `game_results`: four rows, one a seat, written from the engine's `GameFinished` event. A row exists only once its value is final, as with `round_scores`, so nothing is nullable, and the rewrite of the seat rows when who sits where changes cannot touch it. The engine decides the winner; no query or service code does.
-- **The end of a game is the instant of the change that finished it,** passed to the writer, not the database's clock, because it orders the list.
-- **Paging is by an opaque `page_token`,** holding the end and id of the last game of a page. The caller only sends back what it received, so the server can change what the token holds without changing the API. A page continues strictly after that game, so a game finishing while someone pages shifts nothing. A token the server cannot read is refused with `INVALID_CURSOR`. A page holds 1 to 50 games; any other size is refused with `VALIDATION_ERROR`.
-- **No stream carries finished games.** The lobby fetches its five when it opens and does not refresh them while it shows: a game a person sat in finishing while they look at the lobby is rare, and the list is current the next time the lobby opens.
 
-**Why:** in v2 a finished game appeared in no list and could be reached only by its address. Columns for the result on `game_seats` were weighed and rejected: they mix seating with results, stay empty for every game not finished, and are safe only because the seat rows are never rewritten after a game finishes, which nothing enforces. Summing the round scores when the list is read was rejected: it reads up to 104 rows a game, and needs the engine's winner rule exposed for the list. Two explicit cursor fields would fix the order in the API for good; page numbers repeat a game when one finishes during paging.
-
-### D-27 — Display names and game names
-
-**Display names**
-
-- A user's name defaults to the one from their Google account and can be edited in settings.
-- Limit names in characters, not bytes, to a maximum of 20.
-- Names need not be unique across the site. When two players at one table share a name, tell them apart in the display, for example "Sam" and "Sam (2)".
-- **An AI seat's name is a placeholder until its naming is decided** (O-30 in `open-items.md`, step 8 of D-51). The page derives it and nothing stores or sends one:
-  - four names, one for each seat number, held in the message files: Ada, Bruno, Clara and Dario, for seats 1 to 4, the same in every locale (chosen on 2026-12-08). A seat keeps its number, so the name lasts the game and two AI players never share one;
-  - an AI playing for a human who left is named after them, as "AI for Sam";
-  - one function produces every seat's displayed name and applies the rule above when two at a table match, an AI's included. Humans keep their names before AI players, so a person is never the one numbered because an AI shares their name. An AI seat always carries a marker that it is one.
-  - Numbering the AI players at the table was rejected: a human taking an AI's seat would renumber the rest.
-
-**Game names and limits**
-
-- A game's name is optional, trimmed, and limited to 40 characters, counted in characters, not bytes.
-- When none is given it defaults to "{host}'s game", as in v2. Produce the default on the server so every client sees the same name.
-- No per-user limit on games created or joined in the first version.
-
-**Why:** in v2 names could not be edited and nothing told apart two players with the same name; the game-name limit was counted in bytes, which cut non-Latin names short; and the default name was produced in the browser, with a different fallback on the server.
+**Deferred:** "play again with the same players".
 
 ### D-28 — The lobby's lists and the lobby stream
 
-**Lists**
+For the lobby page, not yet built:
 
 | List | Contents | Kept current by |
 |---|---|---|
@@ -305,41 +220,12 @@ Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api`
 
 Each entry shows the game's name, whether it has started, the host and the players' names, and a game to join says whether its seat is a free one or an AI's. An entry says nothing of how play stands, so a move changes none. A game not yet started that four humans fill is in no list but its players'. Each list is newest first. Do not paginate the lobby lists until they are long enough to need it.
 
-**The lobby stream**
-
-- Add a third server stream, `WatchLobby`, open only while the lobby page is showing. A tab therefore never holds more than two streams: the user stream plus either the lobby stream or a game stream.
-- It carries the two public lists and the caller's own games. Send the full lists when the stream opens and whenever they change.
-- Each backend instance reads the games not yet started and the games in progress once per change, for every lobby stream it holds, in one statement. Each stream's message is divided from that one read for its own user, in memory: the user's own games, and the two public lists. Whether a game may be joined is the engine's answer (`engine.JoinOptionFor`); no query decides it.
-- The instance also reads every ten seconds while it holds a lobby stream, which finds a change whose notification was lost, and reads nothing while it holds none.
-- **A lobby opens at once.** A new stream is sent the instance's latest read when the instance has held a stream, and so heeded every notification, since that read began; otherwise it reads at once, outside the one-a-second limit. Waiting for a fresh read, which made a page wait up to a second, was rejected.
-- A read that fails ends every lobby stream of the instance with the error, as a failed read ends any other stream (D-20).
-- **"My games" is on this stream and not the user stream.** It is shown only on the lobby page, every change to one of its entries is already a change to a public list, and it costs no query of its own. On the user stream it would be sent to every page, and every move would have to wake everyone seated.
-- After any commit that changes a public list, the game's one announcement (D-09, D-29) carries a mark for the lobby; each instance then re-runs the query. The game service sets it for a change to who is at the table (a join, a leave, a start, a change of AI, a removal), a creation, a deletion and the move that ends a game. A bid, a choice of trump or a card that does not end the game is not marked, and nor is a ready mark, which the lists do not show. A separate "lobby changed" notification was considered and rejected: the change is one event, and one announcement cannot be half sent.
-- Limit updates to at most one per second per stream, combining changes in between.
-- Apply the same liveness rules as the other streams: a heartbeat carrying a token, so a missed update corrects itself. The token is made from the content of the caller's own lists, divided from the shared read, so a change the caller is not shown sends them nothing; nothing is stored for it.
-
-**Why:** v2 fetched one unpaginated list of every game every 5 seconds and split it up in the browser. A pushed list follows the same principle as the waiting-games list (D-29): the server sends the answer when it changes.
-
-**Later:** with very many public games, sending whole lists will need pagination or sending only changes.
-
 ### D-29 — Waiting-games list pushed by the server
 
-Replace v2's "next waiting game" cache with a list the server pushes.
+For the page, not yet built:
 
-- Record, per game and per seat, whether the game is waiting on that user and since when. Write it from the engine's result in the same transaction as every move, leave, rejoin, ready change, end and delete.
-- Return a user's waiting games with one indexed query, ordered: games with another human first, then longest-waiting, then id.
-- Send the user's whole list on the `WatchUser` stream when it opens and whenever it changes. The list is the games' ids, in order.
-- Name each list by a token made from its content, and carry the token in the heartbeat so a missed update is corrected. A stored count of changes for each user was rejected: it would add a write to every move, where the token costs nothing to keep.
-- **A change wakes the streams of the users the game was waiting on before it or is waiting on after it,** and nobody else's: only their lists can have changed. That covers a change to the table that reorders a list without changing who is waited on. The game's announcement names them (D-09), so one notification serves the game stream and the user streams. The stream also reads the list after ten seconds of silence, as the game stream does.
-- Hold just that list on the client, replaced wholesale on each message.
-- **Behaviour:**
-  - The "Next Game" button goes to the first entry that is not the game on screen.
-  - The button shows a **count** of waiting games, not counting the game on screen. There is no cap.
-  - A game counts as waiting on a user when it has started and it is their turn to bid, pick trump or play.
-  - **A game that has not started waits on nobody.** A game waiting for a ready mark, or for its host to press Start, is not in the list. Counting those was decided first and reversed: the list is for games in play.
-- The waiting marker is per seat (a `waiting_since` on `game_seats`), written with the instant the wait began. The instant is passed to the query and not read from the database's clock, because it orders the list.
-
-**Why:** v2's server said only "something changed" and left the browser to work out the answer, which took about 420 lines of client code and 950 lines of tests and was still not correct: a failed refetch froze the button until the page was reloaded, other tabs and devices never learned that a turn had ended, and leaving or deleting a game notified nobody.
+- The "Next Game" button goes to the first entry that is not the game on screen.
+- The button shows a **count** of waiting games, not counting the game on screen. There is no cap.
 
 ---
 
