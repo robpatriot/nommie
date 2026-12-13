@@ -27,6 +27,13 @@ if (import.meta.env.DEV && location.pathname === "/dev/table") {
       <SetupGallery search={location.search} />
     </StrictMode>,
   );
+} else if (import.meta.env.DEV && location.pathname === "/dev/gameover") {
+  const { GameOverGallery } = await import("./dev/GameOverGallery");
+  createRoot(root).render(
+    <StrictMode>
+      <GameOverGallery search={location.search} />
+    </StrictMode>,
+  );
 } else {
   createRoot(root).render(
     <StrictMode>

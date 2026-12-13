@@ -3,6 +3,7 @@ import { useCallback, useEffect } from "react";
 import { useTranslations } from "use-intl";
 import { useServices, useUser } from "../app/services";
 import { PlayView } from "../table/PlayView";
+import { Abandoned, GameOver } from "./GameOver";
 import type { RoomControl } from "./RoomButtons";
 import { Setup } from "./Setup";
 import { TableActions } from "./TableActions";
@@ -105,10 +106,30 @@ function OpenGame({ gameId }: { gameId: bigint }) {
               notify={toasts.showNotice}
             />
           );
-        case "finished":
-          return <Message text="finished" />;
+        case "finished": {
+          const finished = state.game.state.value;
+          // The server always sends a finished game's progress; without it
+          // there is nothing to show.
+          if (!finished.game) return <Message text="unknown" />;
+          return (
+            <GameOver
+              snapshot={state.game}
+              game={finished.game}
+              winners={finished.winners}
+              user={user}
+              control={control}
+            />
+          );
+        }
         case "abandoned":
-          return <Message text="abandoned" />;
+          return (
+            <Abandoned
+              snapshot={state.game}
+              seats={state.game.state.value.seats}
+              user={user}
+              control={control}
+            />
+          );
         case undefined:
           // A phase this page does not know, from a server newer than it.
           return <Message text="unknown" />;
@@ -117,11 +138,7 @@ function OpenGame({ gameId }: { gameId: bigint }) {
   }
 }
 
-function Message({
-  text,
-}: {
-  text: "notFound" | "finished" | "abandoned" | "unknown";
-}) {
+function Message({ text }: { text: "notFound" | "unknown" }) {
   const t = useTranslations("game");
 
   return (

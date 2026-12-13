@@ -19,10 +19,11 @@ is in `docs/live-state.md`.
 | A completed trick held, in any phase | the table (`PlayView`), holding it |
 | Bidding, trump choice, play | the table (`PlayView`) |
 | Pregame | the setup screen (`Setup`) |
-| Finished, abandoned | a line saying so, with a link home |
+| Finished | the Game Over page (`GameOver`) |
+| Abandoned | the abandoned game's page (`Abandoned`) |
 | Missing | a line saying so, with a link home |
 | Deleted | the loading line, while the page goes home with a notice |
-| In a phase the page does not know | a line asking for a reload, with a link home |
+| In a phase the page does not know, or finished with no progress | a line asking for a reload, with a link home |
 
 - The phase is the server's: the room has no address of its own for it.
 - A game deleted while the room shows it sends the viewer home, with the
@@ -62,6 +63,36 @@ gallery can show it.
   side where both fit and stack where not, by wrapping on each part's
   least width.
 
+## The finished and abandoned games' pages
+
+`GameOver` and `Abandoned` (`web/src/game/GameOver.tsx`) use no services,
+as `Setup` does. Both open with a card holding a kicker ("Game complete",
+"Game abandoned") over the game's name and a line under it. Every list of
+seats on them is in the scores' order: the order of play from the
+viewer's seat, or the one they left, else seat 1. Their buttons are
+"Leave", which goes home at once and calls nothing, since nobody leaves a
+game that is over, and "Delete game" for an admin alone: the server
+refuses the host once the game is over.
+
+- **Game Over:** the line gives the number of rounds completed. The
+  winners are the snapshot's `winners`, in a chip; when all four or none
+  are listed nobody is marked. Two tiles name the trump chosen in the most
+  rounds and the player who chose the trump in the most, with the count,
+  everyone level named; with no rounds neither shows. A card for each
+  player gives the final score, bid accuracy (a percentage, a count and a
+  bar), rounds won, total tricks and biggest round; a winner's card has an
+  accent border and a ribbon. Beside or below, the scores with their
+  "History" button, then the buttons.
+- **The statistics** (`gameStats`) count what each completed round
+  states: `made`, `tricks`, `scores`, `trump` and `trump_chooser`. Nothing
+  is worked out backwards from totals. A round is won by every seat with
+  the round's highest points, if above 0.
+- **Abandoned:** the line says the game ended when its last player left,
+  then "At the table" lists the occupied seats sent, an AI that played
+  for someone who left as "AI for Kim".
+- The statistics and the aside sit side by side where both fit and stack
+  where not, by wrapping on each part's least width.
+
 ## The room's actions
 
 Every action on the table that is not a move is a room action
@@ -78,7 +109,8 @@ on failure and none on success.
   the host (the snapshot's `host_user_id`) and an admin. `PlayView` draws
   what the room hands it there, and the gallery hands it nothing. When the
   latest snapshot is finished, as it is only under the last round's hold,
-  "Leave" alone remains, and goes home.
+  "Leave" alone remains, and goes home. The finished and abandoned games'
+  pages have their own buttons (above).
 - **"Leave"** asks first for a seated viewer; for anyone else, someone who
   left their seat included, it goes home at once and calls nothing.
 - **The dialogs** (`ConfirmDialog`) are modal, as the round history is,
@@ -140,7 +172,7 @@ The display object that decides it is in `docs/live-state.md`.
   the bid and trump panel waits: the next round's cards appear with it
   when the hold ends, so a new hand of another size does not rearrange the
   table under the held trick. After the game's last round the hold shows
-  over the finished game, and the room then shows the finished line.
+  over the finished game, and the room then shows the Game Over page.
 
 ## The play view
 
@@ -389,12 +421,16 @@ refuses a static import of one from the app.
 - `/dev/setup` shows the setup screen in the same way, at several widths:
   for the host, a seated player, a visitor at each way in, and a full
   table ready to start. `?fixture=<id>&width=<px>` shows one alone.
+- `/dev/gameover` shows the Game Over and abandoned pages in the same way:
+  one winner who is the viewer, two winners, all four level, 26 rounds
+  seen by an admin spectator, ties in both highlight tiles, and two
+  abandoned games, one seen by an admin.
 
 ## Testing
 
 - `web/src/test/gameSnapshots.ts` builds snapshots as the server sends
-  them: `pregameGame`, `biddingGame`, `trumpGame`, `playingGame` and
-  `finishedGame`, with
+  them: `pregameGame`, `biddingGame`, `trumpGame`, `playingGame`,
+  `finishedGame` and `abandonedGame`, with
   cards written as `cards("QH 10S")`, `human` and `ai` occupants, and
   completed tricks and rounds (`trick`, `roundResult`).
 - jsdom implements no `showModal()` or `close()`; the test setup adds a

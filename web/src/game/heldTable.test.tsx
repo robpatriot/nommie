@@ -548,8 +548,10 @@ describe("a round hold", () => {
     it("shows the finished game's room when the hold ends", async () => {
       const room = await holdingRound(finished());
       await room.pass(PAUSE_MS);
-      expect(screen.getByText(t("game.finished"))).toBeTruthy();
-      expect(screen.getByRole("link", { name: t("game.home") })).toBeTruthy();
+      expect(screen.getByText(t("gameOver.kicker"))).toBeTruthy();
+      expect(
+        screen.getByRole("button", { name: t("room.leave.button") }),
+      ).toBeTruthy();
       expect(screen.queryByRole("list", { name: t("table.trick") })).toBeNull();
     });
   });

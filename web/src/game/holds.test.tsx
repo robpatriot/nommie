@@ -455,7 +455,7 @@ describe("no hold", () => {
         state: { case: "abandoned", value: {} },
       }),
     );
-    await screen.findByText(t("game.abandoned"));
+    await screen.findByText(t("abandoned.kicker"));
     await room.show(
       playing(2, {
         leader: Seat.SEAT_3,
@@ -479,7 +479,7 @@ describe("no hold", () => {
       }),
     );
 
-    await screen.findByText(t("game.abandoned"));
+    await screen.findByText(t("abandoned.kicker"));
     expect(screen.queryByRole("list", { name: t("table.trick") })).toBeNull();
   });
 
