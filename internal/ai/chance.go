@@ -1,5 +1,7 @@
 package ai
 
+import "math"
+
 // choose returns the number of ways to pick k things from n, or 0 when that
 // cannot be done.
 func choose(n, k int) float64 {
@@ -12,6 +14,16 @@ func choose(n, k int) float64 {
 		ways = ways * float64(n-k+i) / float64(i)
 	}
 	return ways
+}
+
+// atLeast returns the chance of k or more successes in n tries, each
+// succeeding with chance p independently of the others.
+func atLeast(n, k int, p float64) float64 {
+	sum := 0.0
+	for i := k; i <= n; i++ {
+		sum += choose(n, i) * math.Pow(p, float64(i)) * math.Pow(1-p, float64(n-i))
+	}
+	return sum
 }
 
 // holds returns the chance that a hand of size cards, drawn at random from

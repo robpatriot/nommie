@@ -242,3 +242,96 @@ func TestTrickCountsOfCertainties(t *testing.T) {
 		}
 	})
 }
+
+const maxHand = 13
+
+// chanceGrid is p from 0 to 1 in steps of 0.05, with 0.25 among them.
+func chanceGrid() []float64 {
+	var ps []float64
+	for i := 0; i <= 20; i++ {
+		ps = append(ps, float64(i)/20)
+	}
+	return ps
+}
+
+func TestAtLeastZeroIsCertain(t *testing.T) {
+	t.Parallel()
+	for n := 0; n <= maxHand; n++ {
+		for _, p := range chanceGrid() {
+			if got := atLeast(n, 0, p); math.Abs(got-1) > 1e-9 {
+				t.Errorf("atLeast(%d, 0, %v) = %v, want 1", n, p, got)
+			}
+		}
+	}
+}
+
+func TestAtLeastMoreThanTriesIsImpossible(t *testing.T) {
+	t.Parallel()
+	for n := 0; n <= maxHand; n++ {
+		for k := n + 1; k <= maxHand+2; k++ {
+			for _, p := range chanceGrid() {
+				if got := atLeast(n, k, p); got != 0 {
+					t.Errorf("atLeast(%d, %d, %v) = %v, want 0", n, k, p, got)
+				}
+			}
+		}
+	}
+}
+
+func TestAtLeastOneIsComplementOfNone(t *testing.T) {
+	t.Parallel()
+	for n := 0; n <= maxHand; n++ {
+		for _, p := range chanceGrid() {
+			want := 1 - math.Pow(1-p, float64(n))
+			if got := atLeast(n, 1, p); math.Abs(got-want) > 1e-12 {
+				t.Errorf("atLeast(%d, 1, %v) = %v, want %v", n, p, got, want)
+			}
+		}
+	}
+}
+
+func TestAtLeastAllIsPToTheN(t *testing.T) {
+	t.Parallel()
+	for n := 0; n <= maxHand; n++ {
+		for _, p := range chanceGrid() {
+			want := math.Pow(p, float64(n))
+			if got := atLeast(n, n, p); math.Abs(got-want) > 1e-12 {
+				t.Errorf("atLeast(%d, %d, %v) = %v, want %v", n, n, p, got, want)
+			}
+		}
+	}
+}
+
+func TestAtLeastFallsWithKAndIsAChance(t *testing.T) {
+	t.Parallel()
+	for n := 0; n <= maxHand; n++ {
+		for _, p := range chanceGrid() {
+			for k := 0; k <= n; k++ {
+				here := atLeast(n, k, p)
+				if here < -1e-9 || here > 1+1e-9 {
+					t.Errorf("atLeast(%d, %d, %v) = %v, outside 0 to 1", n, k, p, here)
+				}
+				if next := atLeast(n, k+1, p); next > here+1e-9 {
+					t.Errorf("atLeast(%d, %d, %v) = %v exceeds atLeast(%d, %d, %v) = %v", n, k+1, p, next, n, k, p, here)
+				}
+			}
+		}
+	}
+}
+
+func TestAtLeastKnownValues(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		n, k int
+		p    float64
+		want float64
+	}{
+		{13, 3, 0.25, 0.6674},
+		{5, 2, 0.25, 0.3672},
+	}
+	for _, tt := range tests {
+		if got := atLeast(tt.n, tt.k, tt.p); math.Abs(got-tt.want) > 5e-5 {
+			t.Errorf("atLeast(%d, %d, %v) = %v, want %v to four places", tt.n, tt.k, tt.p, got, tt.want)
+		}
+	}
+}
