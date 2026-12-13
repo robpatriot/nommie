@@ -36,7 +36,7 @@ When an item is decided, record the outcome in `decisions.md`, remove the decisi
 **Question:** In stage three of deployment (D-47):
 1. Do two backend instances run all the time, or does the second exist only during a deploy?
 2. May replacing Caddy or Postgres interrupt every connection? A frontend change no longer replaces Caddy (D-47); a new Caddy image or a Postgres upgrade still does.
-**Background:** D-47 fixes the outcome and the means: the new backend is ready before the old one stops, the old one shuts down gracefully (D-21), and Swarm's rolling update performs the switch if the spike bears it out.
+**Background:** D-47 fixes the outcome and the means: the new backend is ready before the old one stops, the old one shuts down gracefully (D-21), and Swarm's rolling update performs the switch. The Swarm spike bore it out, and found one backend updated start-first as good as two during a deploy: the new task is ready before the old one stops, so its streams moved within about 20 ms and no call failed (`docs/setup/deployment-stream.md`).
 **When:** at step 11 of the build order (D-51), with stage two working in production.
 
 ### O-33 — The memory behind medium and weak difficulty [Product]

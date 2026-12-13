@@ -1238,11 +1238,11 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 **Docker Swarm**
 
 - **Staging and production run as a Swarm stack on one node, from stage one.** Swarm performs the rolling update of stage three itself. Adopting it only then would replace the stack that the first version went live on.
-- **A spike comes first, and Compose is the fallback if it fails.** It answers three questions:
-  - whether the one-shot steps (the migration and the frontend publish) work as Swarm jobs that run again on each deploy and whose result a script can wait for;
-  - whether Caddy, with its ports published in host mode, sees callers' addresses, which the rate limits key on (D-21);
-  - how streams behave during a rolling update, and whether Caddy stops sending to a task that is draining.
-- **The deploy script holds the order of a deploy:** migrate, update the backends, publish the frontend. A stack file ignores `depends_on`, so the stack cannot express it.
+- **Condition, met on 2026-12-13 but for one check on production:** a spike had to answer three questions, with Compose as the fallback. Its findings are in `docs/setup/deployment-stream.md`, and its files on the unmerged branch `spike-swarm`.
+  - The one-shot steps (the migration and the frontend publish) work as Swarm jobs that run again on each deploy and whose result a script can wait for. Passed.
+  - Streams during a rolling update: with the backends updated start-first, every stream moved to a ready task within about 20 ms of the stop signal, no call failed, and none reached a task after its stop signal, with Caddy pointed at the service's name. Passed.
+  - Whether Caddy, with its ports published in host mode, sees callers' addresses, which the rate limits key on (D-21), cannot be shown on the development machine, whose Docker Desktop hides them. It is the first check on production. If it fails there, Caddy runs outside Swarm, in front of the stack; Swarm stays.
+- **The deploy script holds the order of a deploy:** migrate, update the backends, publish the frontend. A stack file ignores `depends_on`, and a stack deploy runs every job in the stack beside its services' updates, so the stack cannot express it. Each one-shot step is therefore a stack of its own, deployed by the script, which waits for the job's result.
 - **Credentials live in Swarm's secret store.** A container reads each from a file named by a variable ending in `_FILE`, so `docker inspect` shows no value. Other settings stay plain variables.
 - **Keep a copy of every credential off the host,** in a password manager. Swarm holds the only other one.
 - **The host is under this project's control.** It is not a shared machine in someone else's care, so turning Swarm on, which changes the Docker daemon for everything on the host, is this project's choice. Keep what the project asks of the host light all the same, and have a deploy touch only this project's containers: good practice on any host.
@@ -1304,7 +1304,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 
 **Stage three: rolling updates**
 
-- **With Swarm in place from stage one, this stage is configuration and proof.** Swarm's rolling update performs the switch described next, if the spike bears it out.
+- **With Swarm in place from stage one, this stage is configuration and proof.** Swarm's rolling update performs the switch described next; the spike bore it out.
 - A deploy starts a backend on the new version and waits for it to report ready before the old one is told to stop. The old one shuts down gracefully (D-21), and its streams reconnect to the new one at once.
 - Two backend instances therefore run at the same time, at least during a deploy. Caddy spreads calls across them and sends none to an instance that is not yet ready or is stopping. This is where production first relies on the scaling rules (D-09).
 - **Old and new backends share one database during a deploy.** A migration must leave the schema usable by the version still running. The same holds for anything else both versions read.
@@ -1389,7 +1389,7 @@ Each step ends with something that runs.
 6. **API and auth:** RPCs, streams, sign-in, and the test of a stream across two instances (D-09).
 7. **Frontend:** layout function first, then the game room, then the lobby and the rest. The complete game in a real browser against two instances (D-41) comes with the game room.
 8. **AI players and simulator:** the toolkit, the three personalities and the difficulty levels (D-30, D-31). The personalities are chosen here.
-9. **Deployment and backups** (D-47, D-48): one backend, on Docker Swarm once a spike has confirmed it, deployed by a script run on the host. The first version goes live at the end of this step.
+9. **Deployment and backups** (D-47, D-48): one backend, on Docker Swarm, which a spike has confirmed but for one check on production, deployed by a script run on the host. The first version goes live at the end of this step.
 10. **Automatic deployment** (D-47): a version tagged for release reaches production with no command run on the host. Still one backend.
 11. **Rolling updates** (D-47, D-09): a second backend instance in production, and deploys that interrupt nobody. Swarm is already in place, so this is configuration and proof.
 
