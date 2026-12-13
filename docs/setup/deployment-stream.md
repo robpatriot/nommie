@@ -1,7 +1,7 @@
 # Deployment: steps 9 to 11
 
-Nothing here is built but the Swarm spike. Read D-06, D-09, D-21, D-44, D-47 to D-50 and the
-open items O-31 and O-32 before starting.
+Nothing here is built but the Swarm spike. Read D-06, D-09, D-21, D-44,
+D-47 to D-50 and the open items O-31 and O-32 before starting.
 
 The build order ends with three deployment steps (D-47, D-51): step 9
 deploys one backend by a script run on the host, and the first version goes
@@ -10,11 +10,11 @@ and the second backend instance in production. Steps 10 and 11 are learning
 goals: explain the reasoning while building each of the three, since
 understanding it is a goal, not only having it work.
 
-The approach was agreed on 2026-12-12 and is recorded in D-47, D-48 and
-D-50: Docker Swarm from step 9, which a spike has since borne out; the version as the name of a
-git tag; a rollback as a new release; a nudged pull for step 10; backups to
-Cloudflare R2, encrypted with `age`; external monitoring deferred. This
-file holds what a session needs beyond those decisions.
+D-47, D-48 and D-50 hold the agreed approach: Docker Swarm from step 9; the
+version as the name of a git tag; a rollback as a new release; a nudged
+pull for step 10; backups to Cloudflare R2, encrypted with `age`; external
+monitoring deferred. This file holds only what a session needs beyond
+those decisions.
 
 ## Environments
 
@@ -178,47 +178,13 @@ second unit) is designed from these findings, on Swarm.
 
 ## Step 9
 
-- **Releases.** The same tags are used from the start: tag the commit, then
-  run the deploy script on the host, naming the tag. `v2027.3.1` is the
-  first release of March 2027 and `v2027.3.1-rc.1` a candidate for staging.
-  Only the commit is built into the binary.
-- **The deploy script holds the order:** migrate, update the backends,
-  publish the frontend. When its target is an ancestor of the commit that
-  is running, it reverses: the frontend first. This settles an earlier
-  question here, whether the stack could hold the order so that the script
-  stayed thin: it cannot, since a stack file ignores `depends_on`, and a
-  stack deploy runs its jobs beside its services' updates. Each one-shot
-  step is a stack of its own, deployed and waited for by the script (the
-  spike, above).
-- The frontend is published to a Docker volume by a one-shot step, last in
-  a deploy and first in a rollback. A build's files are removed once it has
-  been replaced for 30 days, and a page that finds one of its files missing
-  asks the user to reload.
-- **Credentials** live in Swarm's secret store and are read through `_FILE`
-  variables. Other settings stay plain variables. Keep a copy of each
-  credential in a password manager, off the host: Swarm holds the only
-  other one.
-- **The database starts empty.** v2 is removed entirely and no data is
-  brought across.
 - Both database roles of D-47 arrive here. Until then one role owns the
   schema and runs the tests. When the second arrives, the test databases
   need its privileges granted too: default privileges belong to one
   database and are not copied from the server.
 - Behind Caddy in production, as in staging: forward `/api` alone, keep
   `/healthz` and `/readyz` private, and set `TRUSTED_PROXIES` to `private`
-  (`backend-stream.md`, ninth pull request).
-- **Backups (D-48).** A short script of the project's own in a small image:
-  `pg_dump`, compress, encrypt with `age` to a public key, upload to
-  Cloudflare R2.
-  - The private key is kept off the host.
-  - The key for R2 can only write to the one bucket, and a rule on the
-    bucket deletes after 30 days.
-  - Check R2's free terms before setting it up. Backblaze B2 is the
-    alternative.
-  - The script calls a heartbeat address after a success if one is set,
-    and does nothing if none is.
-- **A known gap:** external monitoring is deferred (D-50), so a backup job
-  that stops goes unnoticed until it exists.
+  (`backend-stream.md`, the staging stack).
 
 Points to check or propose while building step 9:
 
@@ -242,27 +208,12 @@ Points to check or propose while building step 9:
 
 ## Step 10
 
-Decided (D-47, stage two): CI publishes each merge's images to GitHub's
-registry. Publishing a GitHub release makes the version tag, and CI points
-the registry's `production` tag at that commit's images. The same CI job
-then calls the host with "check now", a call that names no commit and whose
-content is ignored. The deployer on the host looks up `production` and
-deploys if it differs from what runs; it also looks once when it starts,
-and never on a schedule. The CI job watches the public version endpoint and
-fails if the new commit does not appear within a few minutes, which is how
-a failed deploy reaches a person. The address the job calls sits behind
-Caddy on one path and is rate limited. Not every merge deploys.
-
-A rollback is a new release published on the earlier commit. Nothing is
-rolled back by hand unless the automation is broken, and then `production`
-must be moved back too, or the deployer would deploy the fault again when
-it next starts.
-
-Open: what the "check now" listener is (O-31). To settle with it: after a
-failed deploy `production` still differs from what runs, so a restart of
-the deployer, or the next call, would try the same commit again, while
-D-47 says a failed deploy is not tried again by itself. No plan of pull
-requests is approved: propose one when step 10 is reached.
+D-47's stage two holds the design. Open: what the "check now" listener is
+(O-31). To settle with it: after a failed deploy `production` still differs
+from what runs, so a restart of the deployer, or the next call, would try
+the same commit again, while D-47 says a failed deploy is not tried again
+by itself. No plan of pull requests is approved: propose one when step 10
+is reached.
 
 Before the first automatic deploy to production, run the whole of it end to
 end on staging, with its own OAuth redirect address and its own secrets,
@@ -271,21 +222,9 @@ candidate can be deployed there without moving `production`.
 
 ## Step 11
 
-With Swarm in place from step 9, this step is configuration and proof.
-
-What must stay compatible across a deploy is decided (D-47): old pages keep
-working unless a change raises the compatibility number; an open page is
-prompted to reload when the published build differs from its own; a
-migration removes something only one deploy after the backend stopped using
-it, which CI checks; a rollback goes back one deploy and never reverses a
-migration.
-
-Open (O-32): whether two backends always run, and whether replacing Caddy
-or Postgres may interrupt every connection.
-
-Until step 11, build to the scaling rules (D-09) and build graceful shutdown
-(D-21), but build nothing else for the later stages. Swarm is the one
-exception.
+D-47's stage three holds the design; with Swarm in place from step 9 it is
+configuration and proof. Open: O-32, on which the spike bears (one backend
+updated start-first did as well as two).
 
 ## Records
 

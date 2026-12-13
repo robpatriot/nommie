@@ -1,6 +1,6 @@
 # Handover: where the work stands
 
-Last updated 2026-12-12. This folder is temporary: delete it once the setup
+Last updated 2026-12-13. This folder is temporary: delete it once the setup
 stages below are finished.
 
 ## Read first
@@ -25,12 +25,12 @@ background, not instruction: read a file when work reaches its area.
 
 | Track | File | Where it stands |
 |---|---|---|
-| Back end: the API and sign-in (step 6) | `backend-stream.md` | Eight pull requests merged, the eighth in two units: settings and the display name, then admin. The ninth's first unit, `just dev`, is built. Next: its second, the staging stack |
-| Front end (step 7) | `frontend-stream.md` | Six steps of eight done, the last being pauses and the displayed moment. Next: setup and Game Over, after the back end's eighth and ninth pull requests |
-| AI players (step 8) | `ai-players-stream.md` | Waits for the simulator to compare two configurations |
-| Simulator (step 8) | `simulator-stream.md` | All 5 steps done, the last being bids set against tricks. First version complete; further work only when a player is blocked for want of it |
-| Deployment (steps 9 to 11) | `deployment-stream.md` | The Swarm spike is done: Swarm it is, with one check left for production (callers' addresses). All deployment work, staging included, stays on the development machine until settled; production is a later, separate step. Next: the back end's staging stack, on Swarm |
-| Test speed | `test-speed.md` | Batches run at once; fewer whole games; storage tests trimmed; no compressed answers in the game tests; a game loaded in one round trip; the tests of the API parallel, but one. Next: a test AI player for one game service test, for determinism. The run is paced by the API's whole-game test; other levers open, each a decision to raise first |
+| Back end: the API and sign-in (step 6) | `backend-stream.md` | Eight pull requests and the ninth's first unit, `just dev`, merged. Next: the ninth's second unit, the staging stack, on Swarm |
+| Front end (step 7) | `frontend-stream.md` | Six steps of eight done. Next: setup and Game Over, whose two-instance test runs on the staging stack |
+| AI players (step 8) | `ai-players-stream.md` | The simulator can now compare two configurations, so the stream restarts. Next: calibrate the rule player's bids from the bid tables (`simulator-stream.md`) |
+| Simulator (step 8) | `simulator-stream.md` | First version complete. Further work only when a player is blocked for want of it |
+| Deployment (steps 9 to 11) | `deployment-stream.md` | The Swarm spike passed, with one check left for production (callers' addresses). Everything stays on the development machine until settled; production is a later, separate step. Next: the back end's staging stack |
+| Test speed | `test-speed.md` | A full integration run takes about 19 seconds on the development machine, paced by the API's whole-game test. Next: a test AI player for one game service test, for determinism. Other levers are each a decision to raise first |
 
 Steps 1 to 5 of the build order (the skeleton, the streaming spike, the
 engine, the AI player interface, storage) are finished.
@@ -41,32 +41,28 @@ proven about parallel streams).
 
 ## The order of work from here
 
-Agreed on 2026-12-09 as a recommended order, not a required one. A task
-may be taken out of turn unless it depends on one not yet done; the list
-names those dependencies.
+A recommended order, not a required one: a task may be taken out of turn
+unless it depends on one not yet done. Each switch between back end and
+front end comes only where a step needs the other.
 
-The order, chosen so that each switch between back end and front end
-comes only where a step needs the other:
-
-1. Step 6, eighth pull request: settings and the display name, then
-   admin (both done).
-2. Step 6, ninth pull request: `just dev` (done), and the staging stack
-   with Caddy, on Swarm: the deployment track's Swarm spike passed
-   (`deployment-stream.md`), and the staging stack is designed from its
-   findings and its files on the branch `spike-swarm`.
-3. Step 7, seventh step: setup, Game Over and the complete game in a
+1. Step 6, ninth pull request, second unit: the staging stack, on Swarm,
+   designed from the spike's findings and its files on the branch
+   `spike-swarm` (`deployment-stream.md`).
+2. Step 7, seventh step: setup, Game Over and the complete game in a
    browser, whose two-instance part runs on the staging stack.
-4. Step 7, eighth step: the lobby lists, the history, settings, admin and
-   the guide, which need finished games and the eighth pull request.
+3. Step 7, eighth step: the lobby lists, the history, settings, admin and
+   the guide.
+
+The AI players (step 8) depend on none of these and go on beside them.
 
 ## Standing points
 
 - **`main` is protected** by a ruleset on GitHub; D-46 records its
   settings.
-- **The rewrite decisions are complete:** D-01 to D-51, with the rest in
-  `open-items.md`. `decisions.md` is edited in place until the rewrite has
-  superseded v2; its opening says how its content is sorted before it is
-  deleted.
+- **Every decision made is recorded:** D-01 to D-51, with what is still
+  undecided in `open-items.md`. `decisions.md` is edited in place until
+  the rewrite has superseded v2; its opening says how its content is
+  sorted before it is deleted.
 - **Nothing permanent cites a decision.** Code, configuration and the
   permanent documents name no decision or open item;
   `.claude/rules/rewrite.md` holds the rule. The rules of the table (the
@@ -80,14 +76,15 @@ Stage 1 of the setup is built: `CLAUDE.md`, the rules in `.claude/rules/`
 (`claude-setup.md` holds its principles), the two subagents and their
 hooks, the format hook and `scripts/test`.
 
-Stage 2 is built and not yet used on a unit of work: a design session on
-Fable that ends with a plan, an implementation session on Opus that works
-from it, the `plan-reader` subagent, the review against the plan with its
-cap of two rounds, and the records in `docs/adr/` (`CLAUDE.md`, "Design,
-then implementation"). After its first few units, look at: whether plans
-were enough to implement from, whether the test engineer's tests cover the
-acceptance criteria on Sonnet or it should move to Opus, and whether the
-limits that define "stuck" are right.
+Stage 2 is built and in use: a design session on Fable that ends with a
+plan, an implementation session on Opus that works from it, the
+`plan-reader` subagent, the review against the plan with its cap of two
+rounds, and the records in `docs/adr/` (`CLAUDE.md`, "Design, then
+implementation"). Several units have now gone through it, so the look back
+agreed for after the first few is due: whether plans were enough to
+implement from, whether the test engineer's tests cover the acceptance
+criteria on Sonnet or it should move to Opus, and whether the limits that
+define "stuck" are right.
 
 `scripts/worktree` has no automated tests. Its handling of a dropped
 unit's plan (`--drop-plan`) was checked by hand, in a scratch clone with a
