@@ -141,7 +141,13 @@ func override(settings *ai.Settings, list string) error {
 // however each was named. Two such players are copies: seating them the
 // other way round is the same arrangement.
 func (p Player) same(other Player) bool {
-	if p.Label != other.Label || p.Kind != other.Kind || (p.Settings == nil) != (other.Settings == nil) {
+	return p.Label == other.Label && p.plays(other)
+}
+
+// plays reports whether two players have one kind and the same settings,
+// whatever their labels: a label changes nothing in play.
+func (p Player) plays(other Player) bool {
+	if p.Kind != other.Kind || (p.Settings == nil) != (other.Settings == nil) {
 		return false
 	}
 	return p.Settings == nil || *p.Settings == *other.Settings

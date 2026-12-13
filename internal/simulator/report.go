@@ -127,7 +127,7 @@ func NewReport(h Header) (Report, error) {
 // numbers, from 0. A game that is not the next, or that names impossible
 // winners, is refused and changes nothing.
 func (r *Report) Add(game Game) error {
-	if err := r.admit(game); err != nil {
+	if err := admit(game, r.Games, r.limit); err != nil {
 		return err
 	}
 	index := game.Number % len(r.cycle)
@@ -135,16 +135,8 @@ func (r *Report) Add(game Game) error {
 	r.Games++
 	r.Seatings[index]++
 
-	// The share of the win each seat holds in this game.
-	var share [engine.Seats]float64
-	for _, seat := range game.Winners {
-		share[seat] = 1 / float64(len(game.Winners))
-	}
-
+	share := winShares(game)
 	players := len(r.Standings)
-	seats := make([]int, players)
-	score := make([]float64, players)
-	wins := make([]float64, players)
 	for seat, player := range seating {
 		standing := &r.Standings[player]
 		standing.Seats++
@@ -152,9 +144,6 @@ func (r *Report) Add(game Game) error {
 		if game.Faults != nil {
 			standing.Faults += game.Faults[seat]
 		}
-		seats[player]++
-		score[player] += float64(game.Scores[seat])
-		wins[player] += share[seat]
 	}
 	// Summed in the order the winners are named, which fixes the last digit
 	// of the total.
@@ -162,11 +151,12 @@ func (r *Report) Add(game Game) error {
 		r.Standings[seating[seat]].Wins += 1 / float64(len(game.Winners))
 	}
 
+	score, wins := perPlayer(game, seating, players)
 	for i := range r.Pairs {
 		pair := &r.Pairs[i]
 		a, b := pair.First, pair.Second
-		pair.Score.Add(score[a]/float64(seats[a]) - score[b]/float64(seats[b]))
-		pair.Wins.Add(wins[a]/float64(seats[a]) - wins[b]/float64(seats[b]))
+		pair.Score.Add(score[a] - score[b])
+		pair.Wins.Add(wins[a] - wins[b])
 	}
 
 	for p := range players {
@@ -193,14 +183,52 @@ func (r *Report) Add(game Game) error {
 	return nil
 }
 
-// admit reports why a game cannot be the next one added.
-func (r *Report) admit(game Game) error {
-	if game.Number != r.Games {
-		return fmt.Errorf("game %d is not the next game, %d", game.Number, r.Games)
+// admit reports why a game cannot be the next one added to a summary of a
+// run of limit games, of which next have been added.
+func admit(game Game, next, limit int) error {
+	if game.Number != next {
+		return fmt.Errorf("game %d is not the next game, %d", game.Number, next)
 	}
-	if game.Number >= r.limit {
-		return fmt.Errorf("game %d is not in a run of %d games", game.Number, r.limit)
+	if game.Number >= limit {
+		return fmt.Errorf("game %d is not in a run of %d games", game.Number, limit)
 	}
+	return checkWinners(game)
+}
+
+// winShares returns the share of the win each seat holds in a game: a game
+// won by k seats gives each 1/k.
+func winShares(game Game) [engine.Seats]float64 {
+	var share [engine.Seats]float64
+	for _, seat := range game.Winners {
+		share[seat] = 1 / float64(len(game.Winners))
+	}
+	return share
+}
+
+// perPlayer returns, for each different player of a game, the mean score
+// and the mean share of the win of the seats it held. The seats are
+// averaged within the game, so that the games and not the seats are the
+// sample.
+func perPlayer(game Game, seating arrangement, players int) (score, wins []float64) {
+	share := winShares(game)
+	seats := make([]int, players)
+	score = make([]float64, players)
+	wins = make([]float64, players)
+	for seat, player := range seating {
+		seats[player]++
+		score[player] += float64(game.Scores[seat])
+		wins[player] += share[seat]
+	}
+	for p := range players {
+		score[p] /= float64(seats[p])
+		wins[p] /= float64(seats[p])
+	}
+	return score, wins
+}
+
+// checkWinners reports why the winners a game names cannot be the engine's:
+// one to four seats, each a seat of the table and none named twice.
+func checkWinners(game Game) error {
 	if len(game.Winners) < 1 || len(game.Winners) > engine.Seats {
 		return fmt.Errorf("game %d names %d winners", game.Number, len(game.Winners))
 	}

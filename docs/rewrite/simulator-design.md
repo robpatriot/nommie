@@ -1,6 +1,6 @@
 # The AI simulator: design
 
-**Status:** the design is agreed. Steps 1 to 3 of the build order in
+**Status:** the design is agreed. Steps 1 to 4 of the build order in
 section 12 are built, and `docs/simulator.md` describes it; the rest is proposed. D-31
 holds the decisions. Delete this file with the rest of `docs/rewrite/`, once
 what is left of it has been built or dropped.
