@@ -56,15 +56,15 @@ func TestParsePlayerWithALabel(t *testing.T) {
 	})
 	t.Run("an equals sign after the colon is a setting", func(t *testing.T) {
 		t.Parallel()
-		p := parse(t, "rule:ReadBids=false")
+		p := parse(t, "rule:SideLength=0.6")
 		want := def
-		want.ReadBids = false
+		want.SideLength = 0.6
 		if p.Label != "" || p.Settings == nil || *p.Settings != want {
-			t.Errorf("got %+v, want no label and ReadBids false", p)
+			t.Errorf("got %+v, want no label and SideLength 0.6", p)
 		}
-		q := parse(t, "c=rule:ReadBids=false")
+		q := parse(t, "c=rule:SideLength=0.6")
 		if q.Label != "c" || q.Settings == nil || *q.Settings != want {
-			t.Errorf("got %+v, want label c and ReadBids false", q)
+			t.Errorf("got %+v, want label c and SideLength 0.6", q)
 		}
 	})
 	for _, spec := range []string{"=rule", "a b=rule", "a-b=rule", "a=", "a_b=rule", "é=rule", "a=other", "a=random:x=1"} {
@@ -91,8 +91,8 @@ func TestLabelsMakeDifferentPlayers(t *testing.T) {
 		{"a label on two copies", []string{"a=rule", "a=rule", "rule", "rule"}, 2, 6},
 		{"no labels", []string{"rule", "rule", "rule", "rule"}, 1, 1},
 		{"one label on all four", []string{"a=rule", "a=rule", "a=rule", "a=rule"}, 1, 1},
-		{"equal settings under one label", []string{"a=rule", "a=rule:ReadBids=true", "rule", "rule"}, 2, 6},
-		{"different settings under one label", []string{"a=rule", "a=rule:ReadBids=false", "a=rule", "a=rule"}, 2, 4},
+		{"equal settings under one label", []string{"a=rule", "a=rule:SideLength=0.3", "rule", "rule"}, 2, 6},
+		{"different settings under one label", []string{"a=rule", "a=rule:SideLength=0.6", "a=rule", "a=rule"}, 2, 4},
 		{"one label on two kinds", []string{"a=rule", "a=random", "a=random", "a=random"}, 2, 4},
 		{"labelled random beside random", []string{"a=random", "random", "random", "random"}, 2, 4},
 		{"labels are case sensitive", []string{"a=rule", "A=rule", "a=rule", "A=rule"}, 2, 6},

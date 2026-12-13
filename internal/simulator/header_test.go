@@ -17,15 +17,15 @@ func TestParsePlayerRejectsInexactNames(t *testing.T) {
 	t.Parallel()
 	errs := []string{
 		// A name that differs from the field in case.
-		"rule:readbids=false",
-		"rule:READBIDS=false",
+		"rule:sidelength=0.6",
+		"rule:SIDELENGTH=0.6",
 		"rule:ruffVoid=0.5",
 		// Two spellings of one field, and one field twice.
-		"rule:ReadBids=false,readbids=true",
-		"rule:readbids=false,ReadBids=false",
+		"rule:SideLength=0.6,sidelength=0.3",
+		"rule:sidelength=0.6,SideLength=0.6",
 		"rule:RuffVoid=0.5,RuffVoid=0.25",
 		// A null that would pass for a setting made.
-		"rule:ReadBids=null",
+		"rule:SideLength=null",
 		"rule:RuffVoid=null",
 		// Nothing after the colon.
 		"rule:",

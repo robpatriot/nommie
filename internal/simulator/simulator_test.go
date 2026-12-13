@@ -201,7 +201,7 @@ func TestRecord(t *testing.T) {
 
 func TestNewHeader(t *testing.T) {
 	t.Parallel()
-	a, b, c, d := "random", "rule", "rule:ReadBids=false", "rule:RuffVoid=0.5"
+	a, b, c, d := "random", "rule", "rule:SideLength=0.6", "rule:RuffVoid=0.5"
 	tests := []struct {
 		name    string
 		specs   []string
@@ -220,7 +220,7 @@ func TestNewHeader(t *testing.T) {
 		{"two copies and two different", []string{a, a, b, c}, 13, 12, 24, false},
 		{"two copies and two different, 12", []string{a, b, c, a}, 12, 12, 12, false},
 		{"four copies", []string{b, b, b, b}, 9, 1, 9, false},
-		{"named differently, equal settings", []string{"rule", "rule:ReadBids=true", "rule", "random"}, 1, 4, 4, false},
+		{"named differently, equal settings", []string{"rule", "rule:SideLength=0.3", "rule", "random"}, 1, 4, 4, false},
 		{"zero games", []string{a, b, c, d}, 0, 0, 0, true},
 		{"negative games", []string{a, a, a, a}, -3, 0, 0, true},
 	}
@@ -256,7 +256,7 @@ func TestNewHeader(t *testing.T) {
 
 func TestNewHeaderRoundsUpToACycle(t *testing.T) {
 	t.Parallel()
-	specs := []string{"random", "rule", "rule:ReadBids=false", "rule:RuffVoid=0.5", "rule:ReadBids=true"}
+	specs := []string{"random", "rule", "rule:SideLength=0.6", "rule:RuffVoid=0.5", "rule:SideLength=0.3"}
 	rapid.Check(t, func(t *rapid.T) {
 		var players [engine.Seats]simulator.Player
 		for i := range players {
@@ -298,22 +298,22 @@ func TestParsePlayer(t *testing.T) {
 	})
 	t.Run("overrides change only the named fields", func(t *testing.T) {
 		t.Parallel()
-		p := parse(t, "rule:ReadBids=false,RuffVoid=0.5")
+		p := parse(t, "rule:SideLength=0.6,RuffVoid=0.5")
 		want := def
-		want.ReadBids = false
+		want.SideLength = 0.6
 		want.RuffVoid = 0.5
-		if p.Name != "rule:ReadBids=false,RuffVoid=0.5" || p.Settings == nil || *p.Settings != want {
+		if p.Name != "rule:SideLength=0.6,RuffVoid=0.5" || p.Settings == nil || *p.Settings != want {
 			t.Errorf("got %+v, want settings %+v", p, want)
 		}
 	})
 
 	errs := []string{
-		"", "other", "Rule", "random:", "random:ReadBids=false", "random:x=1",
+		"", "other", "Rule", "random:", "random:SideLength=0.6", "random:x=1",
 		"rule:Nonexistent=1",
-		"rule:ReadBids=1", "rule:ReadBids=\"false\"", "rule:RuffVoid=true", "rule:RuffVoid=\"0.5\"",
-		"rule:ReadBids", "rule:=1", "rule:ReadBids=",
-		"rule:ReadBids=false,ReadBids=true", "rule:ReadBids=false,ReadBids=false",
-		"rule:ReadBids=false,",
+		"rule:SideLength=\"0.6\"", "rule:RuffVoid=true", "rule:RuffVoid=\"0.5\"",
+		"rule:SideLength", "rule:=1", "rule:SideLength=",
+		"rule:SideLength=0.6,SideLength=0.3", "rule:SideLength=0.6,SideLength=0.6",
+		"rule:SideLength=0.6,",
 	}
 	for _, spec := range errs {
 		t.Run("error "+spec, func(t *testing.T) {
@@ -328,15 +328,15 @@ func TestParsePlayer(t *testing.T) {
 func TestParsePlayerOverrideProperty(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
-		on := rapid.Bool().Draw(t, "on")
+		ruff := rapid.Float64Range(-1000, 1000).Draw(t, "ruff")
 		value := rapid.Float64Range(-1000, 1000).Draw(t, "value")
-		spec := "rule:ReadNeeds=" + strconv.FormatBool(on) + ",SideLength=" + strconv.FormatFloat(value, 'g', -1, 64)
+		spec := "rule:RuffVoid=" + strconv.FormatFloat(ruff, 'g', -1, 64) + ",SideLength=" + strconv.FormatFloat(value, 'g', -1, 64)
 		p, err := simulator.ParsePlayer(spec)
 		if err != nil {
 			t.Fatalf("ParsePlayer(%q): %v", spec, err)
 		}
 		want := ai.DefaultSettings()
-		want.ReadNeeds = on
+		want.RuffVoid = ruff
 		want.SideLength = value
 		if p.Name != spec || p.Kind != simulator.KindRule || p.Settings == nil || *p.Settings != want {
 			t.Fatalf("ParsePlayer(%q) = %+v, want settings %+v", spec, p, want)
@@ -360,7 +360,7 @@ func TestPinnedRecord(t *testing.T) {
 	h := newHeader(t, 1, 4, "rule", "random", "random", "random")
 	data, _ := record(t, h, 4)
 	sum := sha256.Sum256(data)
-	const pinned = "0f5fbbfb8b854ee2b5b82c2eb2e7b11f84beee5a5261bbfa7ea13c9a74b41341"
+	const pinned = "9a390b93bede907b251e26dd4e1e8785f26bc26cb14e442a6e2c8437b24f6da3"
 	if got := hex.EncodeToString(sum[:]); got != pinned {
 		t.Errorf("record hash is %s, pinned %s", got, pinned)
 	}

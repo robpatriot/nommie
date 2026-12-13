@@ -27,7 +27,7 @@ background, not instruction: read a file when work reaches its area.
 |---|---|---|
 | Back end: the API and sign-in (step 6) | `backend-stream.md` | Eight pull requests and the ninth's first unit, `just dev`, merged. Next: the ninth's second unit, the staging stack, on Swarm |
 | Front end (step 7) | `frontend-stream.md` | Six steps of eight done. Next: setup and Game Over, whose two-instance test runs on the staging stack |
-| AI players (step 8) | `ai-players-stream.md` | The simulator can now compare two configurations, so the stream restarts. Next: calibrate the rule player's bids from the bid tables (`simulator-stream.md`) |
+| AI players (step 8) | `ai-players-stream.md` | The five switches settled: four pieces of reasoning removed, no number changed. Next, a design session chooses between the sampling player and finding why higher bids fail |
 | Simulator (step 8) | `simulator-stream.md` | First version complete. Further work only when a player is blocked for want of it |
 | Deployment (steps 9 to 11) | `deployment-stream.md` | The Swarm spike passed, with one check left for production (callers' addresses). Everything stays on the development machine until settled; production is a later, separate step. Next: the back end's staging stack |
 | Test speed | `test-speed.md` | A full integration run takes about 19 seconds on the development machine, paced by the API's whole-game test. Next: a test AI player for one game service test, for determinism. Other levers are each a decision to raise first |

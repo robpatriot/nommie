@@ -42,7 +42,7 @@ func TestPlaySeatsThePlayersAsTheSeatingNames(t *testing.T) {
 // that the seating names for the seat.
 func TestReportCreditsTheSeatedPlayer(t *testing.T) {
 	t.Parallel()
-	h := mustHeader(t, 1, "random", "rule", "rule:ReadBids=false", "rule:RuffVoid=0.5")
+	h := mustHeader(t, 1, "random", "rule", "rule:SideLength=0.6", "rule:RuffVoid=0.5")
 	s, err := NewReport(h)
 	if err != nil {
 		t.Fatal(err)

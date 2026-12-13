@@ -339,7 +339,7 @@ func compare(args []string, stdout, stderr io.Writer) error {
 	return comparison.Print(stdout)
 }
 
-const playerUsage = "A player is random, rule, or rule with settings: rule:ReadBids=false,RuffVoid=0.5.\n" +
+const playerUsage = "A player is random, rule, or rule with settings: rule:SideLength=0.6,RuffVoid=0.5.\n" +
 	"A label before it, as in a=rule, makes it a different player from the same one under another label."
 
 // options are the flags a run and a control check share.

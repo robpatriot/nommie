@@ -74,7 +74,8 @@ var everyTrump = [...]engine.Trump{
 // A bid is judged twice: as the bid that wins the choice of trump, with the
 // trump that suits it best, and as a bid made under a trump someone else
 // chooses. The two are never merged into one estimate of tricks. They are
-// weighed by the chance that the bid ends up the highest.
+// chosen between by whether the bid would lead the bidding so far: an equal
+// or higher bid made earlier keeps the choice of trump.
 func (p RulePlayer) bids(view engine.BiddingView) []option[int] {
 	me, _ := view.Viewer.Seat()
 	hand := cardsOf(view.Hand)
@@ -113,8 +114,14 @@ func (p RulePlayer) bids(view engine.BiddingView) []option[int] {
 			choose = max(choose, roundScore(choosing[i], o.Tricks))
 			follow += weight[i] * roundScore(following[i], o.Tricks)
 		}
-		keeps := p.keepsChoice(o.Tricks, earlier, view.HandSize)
-		options = append(options, option[int]{o.Tricks, keeps*choose + (1-keeps)*follow})
+		score := choose
+		for _, e := range earlier {
+			if e >= o.Tricks {
+				score = follow
+				break
+			}
+		}
+		options = append(options, option[int]{o.Tricks, score})
 	}
 	return options
 }
@@ -123,7 +130,7 @@ func (p RulePlayer) bids(view engine.BiddingView) []option[int] {
 // hand is worth. Bids above a quarter of the hand each leave less for
 // everyone else; bids below it leave more.
 func (p RulePlayer) bidScale(others []int, handSize int) float64 {
-	if !p.set.ReadBids || len(others) == 0 {
+	if len(others) == 0 {
 		return 1
 	}
 	claimed := 0
@@ -133,34 +140,6 @@ func (p RulePlayer) bidScale(others []int, handSize int) float64 {
 	share := float64(len(others)) * float64(handSize) / engine.Seats
 	scale := 1 - p.set.BidPressure*(float64(claimed)-share)/float64(handSize)
 	return min(max(scale, p.set.MinBidScale), p.set.MaxBidScale)
-}
-
-// keepsChoice returns the chance that a bid ends up as the highest, so that
-// its bidder chooses trump. An equal bid made earlier already has the
-// choice. A later bidder is the more likely to go higher the more tricks
-// the bids so far leave unclaimed.
-func (p RulePlayer) keepsChoice(bid int, earlier []int, handSize int) float64 {
-	claimed := bid
-	for _, e := range earlier {
-		if e >= bid {
-			return 0
-		}
-		claimed += e
-	}
-	later := engine.Seats - 1 - len(earlier)
-	if later == 0 || !p.set.OverbidChance || bid >= handSize {
-		return 1
-	}
-	quarter := float64(handSize) / engine.Seats
-	expected := max(
-		p.set.Alignment*float64(handSize-claimed)/float64(later),
-		p.set.LaterBidFloor*quarter,
-	)
-	keeps := 1.0
-	for range later {
-		keeps *= poissonAtMost(bid, expected)
-	}
-	return keeps
 }
 
 // trumps returns every trump the seat may choose with the score it expects
@@ -195,8 +174,6 @@ const (
 	aimBid aim = iota + 1
 	// aimMost is to win as many tricks as possible.
 	aimMost
-	// aimFewest is to win as few as possible.
-	aimFewest
 )
 
 // plays returns every card the seat may play with the score it expects from
@@ -207,7 +184,7 @@ func (p RulePlayer) plays(view engine.PlayingView) []option[engine.Card] {
 	t := tableInPlay(view, me)
 	hand := cardsOf(view.Hand)
 	need := view.Bids[me] - view.TricksWon[me]
-	goal := p.aim(view, t, hand, need)
+	goal := p.aim(need, hand.count())
 
 	var options []option[engine.Card]
 	for _, c := range view.Playable {
@@ -221,67 +198,21 @@ func (p RulePlayer) plays(view engine.PlayingView) []option[engine.Card] {
 			score = roundScore(counts, need)
 		case aimMost:
 			score = roundScore(counts, -1)
-		case aimFewest:
-			score = -roundScore(counts, -1)
 		}
 		options = append(options, option[engine.Card]{c, score})
 	}
 	return options
 }
 
-// aim decides what the seat plays for. While its bid can still be made it
-// plays for the bid. Once the bid is lost, each trick is still worth a
-// point, so it takes what it can, unless it is set to spoil: then it plays
-// so that the fewest opponents make their bids, whoever they are.
-func (p RulePlayer) aim(view engine.PlayingView, t table, hand cards, need int) aim {
-	left := hand.count()
-	lost := need < 0 || need > left
-	if !lost && p.set.AnticipateLost {
-		lost = t.sureWinners(hand, cardsOf(view.Plays)) > need
-	}
-	if !lost {
-		return aimBid
-	}
-	if !p.set.SpoilWhenLost {
+// aim decides what a seat that still needs need tricks, with left cards in
+// hand, plays for. While its bid can still be made it plays for the bid.
+// Once the count of tricks proves the bid lost, each trick is still worth a
+// point, so it takes every trick it can.
+func (RulePlayer) aim(need, left int) aim {
+	if need < 0 || need > left {
 		return aimMost
 	}
-	// An opponent that needs tricks is stopped by taking them; one that has
-	// its bid is stopped only by a trick it cannot avoid, which taking the
-	// trick oneself never gives it.
-	needing, onTarget := 0, 0
-	for seat, bid := range view.Bids {
-		if engine.Seat(seat) == t.me {
-			continue
-		}
-		switch short := bid - view.TricksWon[seat]; {
-		case short == 0:
-			onTarget++
-		case short > 0 && short <= left:
-			needing++
-		}
-	}
-	if onTarget > needing {
-		return aimFewest
-	}
-	return aimMost
-}
-
-// sureWinners returns how many cards of hand cannot fail to win a trick:
-// the trumps that no trump still unseen or lying in the trick in progress,
-// given as trick, beats. Any other card may yet be thrown on a trick led in
-// another suit, and a trump may be thrown under a higher one already played.
-func (t table) sureWinners(hand, trick cards) int {
-	trumpSuit, hasTrump := t.trump.Suit()
-	if !hasTrump {
-		return 0
-	}
-	sure := 0
-	for _, c := range (hand & suitCards(trumpSuit)).list() {
-		if (t.unseen|trick)&higherCards(c) == 0 {
-			sure++
-		}
-	}
-	return sure
+	return aimBid
 }
 
 // winsTrick returns the chance that card c, played now, wins the trick in
@@ -300,30 +231,12 @@ func (p RulePlayer) winsTrick(view engine.PlayingView, t table, c engine.Card) f
 			return 0
 		}
 	}
-	// Tricks still to be played after this one: what a seat yet to play
-	// has to work with.
-	left := len(view.Hand) - 1
+	// Every seat still to play is assumed to take the trick if it can.
 	chance := 1.0
 	seat := t.me
 	for range engine.Seats - 1 - len(view.Plays) {
 		seat = seat.Next()
-		chance *= 1 - t.canBeat(seat, c, led)*p.willTake(view, seat, left)
+		chance *= 1 - t.canBeat(seat, c, led)
 	}
 	return chance
-}
-
-// willTake returns the chance that seat takes a trick it is able to take,
-// when left more tricks follow this one.
-func (p RulePlayer) willTake(view engine.PlayingView, seat engine.Seat, left int) float64 {
-	if !p.set.ReadNeeds {
-		return 1
-	}
-	switch short := view.Bids[seat] - view.TricksWon[seat]; {
-	case short == 0:
-		return p.set.WillOnTarget
-	case short > 0 && short <= left+1:
-		return p.set.WillNeeding
-	default:
-		return p.set.WillOver
-	}
 }

@@ -23,7 +23,7 @@ untracked file blocks the cleanup of a worktree.
 narrows it.** The output is read after every run, often by an agent.
 
 - Four players are named. A player is `random`, `rule`, or `rule` with
-  settings that differ from the defaults: `rule:ReadBids=false,RuffVoid=0.5`.
+  settings that differ from the defaults: `rule:SideLength=0.6,RuffVoid=0.5`.
   A setting is named by its field in `ai.Settings`, spelled exactly. The
   simulator sets the field and knows nothing of what it means. An unknown
   name, a value of the wrong type, a name given twice and `rule:` with
@@ -53,6 +53,29 @@ narrows it.** The output is read after every run, often by an agent.
   when the four seats hold one player.
 - `just simulate` builds the program before running it. A program started
   with `go run` does not know its commit.
+
+## Measuring a change cheaply
+
+Playing games and keeping records cost nothing to a reader; only what is
+printed and read back does. **Never play fewer games or fewer runs to
+shorten the output.** Shorten what is read instead.
+
+- Keep every record, outside the checkout, so that detail can be asked for
+  later without playing or reading anything twice.
+- Read one line for each comparison: the changed player's row from
+  `compare`, the row marked `*`. Read more only when that row surprises.
+- Ask for a bid table only when a decision depends on it, and then with
+  one cut and one player.
+- Never read a record file. It is read by `compare` and `bids`.
+- When filtering output with a shell tool, check the filter on one run
+  before using it on many: a filter that picks the wrong line loses the
+  figures of every run it was used on.
+
+Of this document, a measurement needs "Running it" and "Comparing two
+runs", and of "The report" the part up to and including the paragraph
+"Reading it". "Bids against tricks" is read when a bid table is wanted.
+"What decides a game", "The record" and "The control checks" matter only to
+a change to the simulator or a doubt about it.
 
 ## What decides a game
 
@@ -279,8 +302,8 @@ the game played again, and anything the record reader refuses.
 
 ```
 just simulate -games 2400 -seed 1 -o ~/runs/base.jsonl a=rule rule rule rule
-just simulate -games 2400 -seed 1 -o ~/runs/no-bids.jsonl a=rule:ReadBids=false rule rule rule
-just simulate compare ~/runs/base.jsonl ~/runs/no-bids.jsonl
+just simulate -games 2400 -seed 1 -o ~/runs/side-length.jsonl a=rule:SideLength=0.6 rule rule rule
+just simulate compare ~/runs/base.jsonl ~/runs/side-length.jsonl
 ```
 
 Two runs on one seed, with the same games and the same players but for one,
