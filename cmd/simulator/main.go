@@ -11,6 +11,12 @@
 //
 // A control check plays many runs and writes no record: where the margins
 // of error of each pair fell goes to standard output.
+//
+//	simulator compare baseline.jsonl candidate.jsonl
+//
+// A comparison reads two kept records of the same games with one player
+// changed, pairs them game by game and writes the difference the change
+// made to standard output.
 package main
 
 import (
@@ -55,11 +61,15 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, build sim
 	if len(args) > 0 && args[0] == "control" {
 		return control(ctx, args[1:], stdout, stderr, build)
 	}
+	if len(args) > 0 && args[0] == "compare" {
+		return compare(args[1:], stdout, stderr)
+	}
 	flags := flag.NewFlagSet("simulator", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	flags.Usage = func() {
 		_, _ = fmt.Fprintln(stderr, "usage: simulator [-games N] [-seed S] [-workers W] PLAYER PLAYER PLAYER PLAYER")
 		_, _ = fmt.Fprintln(stderr, "       simulator control [-runs R] [-games N] [-seed S] [-workers W] PLAYER PLAYER PLAYER PLAYER")
+		_, _ = fmt.Fprintln(stderr, "       "+compareUsage)
 		_, _ = fmt.Fprintln(stderr, playerUsage)
 		flags.PrintDefaults()
 	}
@@ -138,6 +148,66 @@ func control(ctx context.Context, args []string, stdout, stderr io.Writer, build
 		return err
 	}
 	return result.Print(stdout)
+}
+
+const compareUsage = "simulator compare FIRST SECOND"
+
+// compare reads two kept records game by game and writes how the one player
+// that differs between them changed the results, the second run less the
+// first. It plays no game, so the program's own build plays no part.
+func compare(args []string, stdout, stderr io.Writer) error {
+	if len(args) != 2 {
+		_, _ = fmt.Fprintln(stderr, "usage: "+compareUsage)
+		_, _ = fmt.Fprintln(stderr, "Pairs two records of the same games with one player changed, the first being the baseline, and reports the second less the first.")
+		return errors.New("name two records")
+	}
+	firstPath, secondPath := args[0], args[1]
+	firstFile, err := os.Open(firstPath)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = firstFile.Close() }()
+	secondFile, err := os.Open(secondPath)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = secondFile.Close() }()
+
+	first, err := simulator.OpenRecord(bufio.NewReader(firstFile))
+	if err != nil {
+		return fmt.Errorf("%s: %w", firstPath, err)
+	}
+	second, err := simulator.OpenRecord(bufio.NewReader(secondFile))
+	if err != nil {
+		return fmt.Errorf("%s: %w", secondPath, err)
+	}
+	comparison, err := simulator.NewComparison(first.Header(), second.Header())
+	if err != nil {
+		return err
+	}
+	// The records are read in step, a game of each at a time. Both headers
+	// count the same games, and a reader returns io.EOF only after the last
+	// of them, so the two end together.
+	for {
+		firstGame, firstErr := first.Next()
+		if firstErr != nil && !errors.Is(firstErr, io.EOF) {
+			return fmt.Errorf("%s: %w", firstPath, firstErr)
+		}
+		secondGame, secondErr := second.Next()
+		if secondErr != nil && !errors.Is(secondErr, io.EOF) {
+			return fmt.Errorf("%s: %w", secondPath, secondErr)
+		}
+		if firstErr != nil && secondErr != nil {
+			break
+		}
+		if firstErr != nil || secondErr != nil {
+			return errors.New("one record ended before the other")
+		}
+		if err := comparison.Add(firstGame, secondGame); err != nil {
+			return err
+		}
+	}
+	return comparison.Print(stdout)
 }
 
 const playerUsage = "A player is random, rule, or rule with settings: rule:ReadBids=false,RuffVoid=0.5.\n" +

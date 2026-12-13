@@ -6,7 +6,7 @@ design, the reasons, what was dropped and the build order; read it before
 working on the simulator. `docs/simulator.md` describes what is built; D-31
 records the decisions.
 
-Steps 1 to 3 of the design's build order are done: `just simulate` plays a
+Steps 1 to 4 of the design's build order are done: `just simulate` plays a
 run of games between four named players, seated in a fixed cycle, on one
 worker for each core (`-workers` to choose), and writes the record to
 standard output. On standard error it reports the standings, each pair's
@@ -15,12 +15,15 @@ results by neighbour, and the time each player takes for a decision. A
 label (`a=rule`) seats one configuration as two players.
 `simulator control` repeats a run over many seeds and counts where each
 pair's intervals fell. The record and the report are the same whatever the
-number of workers. `NewReport` and `Add` build a report from a header and
-games, which is the door a record read back from a file will use.
+number of workers. `OpenRecord` and `Next` read a record back, a game at a
+time, and refuse one that is incomplete or holds a field they do not know.
+`simulator compare FIRST SECOND` pairs two kept records of the same games
+with one player changed and reports, for every player, the second run less
+the first with its margin. It refuses runs that differ in seed, games,
+build, seating pattern, or in more or fewer than one player.
 
-Next is step 4, two runs compared game by game; then step 5, bids set
-against tricks. The AI players stream restarts after step 5. Reading a
-record back from a file is not built yet; step 4 needs it.
+Next is step 5, bids set against tricks. The AI players stream restarts
+after it.
 
 - One game takes about 3 ms on one core with the rule player in one seat and
   7 ms with it in all four.
@@ -46,6 +49,25 @@ record back from a file is not built yet; step 4 needs it.
   - `just simulate control -runs 20 -games 240 -seed 1 rule random random
     random`: the rule player above the random player in all 20 runs, for
     score and for wins.
+- The first real comparison, from the working tree (so marked as modified
+  code): 2400 games, seed 1, `a=rule rule rule rule` against
+  `a=rule:ReadBids=false rule rule rule`. The changed player: score -1.17,
+  margin ±0.50, deviation 12.56; wins -2.5% ±1.5%. The other player: score
+  +0.19 ±0.26, wins +0.8% ±0.5%. For contrast, the pair `a` less `rule` in
+  the second run's own report: score -0.21, margin ±1.15, deviation 28.81.
+  Pairing the games cut the deviation by more than half, so the same margin
+  needs about a fifth of the games, and it found a difference that the
+  single run did not. In the baseline's own report, `a` less `rule`, one
+  configuration under two names, lay just above zero (+1.16 ±1.15): the one
+  comparison in twenty that looks real by chance. The paired comparison is
+  not misled by it, since it sets each player against itself. Each run took
+  about 8 s on 4 cores.
+- A baseline must name the player under test with a label. In
+  `rule rule rule rule` the four seats are one player, and a change to one
+  seat changes the seating pattern, which the comparison refuses.
+- The tests of `simulator compare` write records to the test's temporary
+  folder: the command reads files, and nothing else exercises the paths it
+  puts in its errors.
 - The test of what a run of the control check counts as touching zero sits
   inside the package: through the public interface an interval that
   touches zero cannot be built. A difference of zero in every game, mean

@@ -124,11 +124,30 @@ A header is checked before it is played: its format, its players and that
 its games are a whole number of seating cycles. Asking for a game whose
 number is outside the run is an error.
 
+**Reading a record back.** `OpenRecord` reads and checks the header, and
+`Next` returns the games one at a time, so a record is never held in memory
+whole. The reader is strict about content and not about layout: a record is
+a stream of JSON values separated by white space, and one value to a line
+is not required. It refuses, with the number of the game that was due:
+
+- a header or a game with a field no header or game has, so that a record
+  of another layout is not half read;
+- a header that fails the checks made before a run;
+- a record cut short, with a gap or a repeat, or with anything but white
+  space after the last game its header counts. Part of a seating cycle is
+  not balanced, so an incomplete record is not read as far as it goes;
+- a game naming no winners, more than four, a seat that does not exist or
+  one seat twice.
+
+An older record read under newer code gives a setting added since then the
+value zero, not its default: compare records only under the commit that
+wrote them.
+
 ## The report
 
 `simulator.Report` is built from the header and the games, added in order
-from game 0 with `NewReport` and `Add`, and from nothing else. A record read
-back would give the same report. On standard error, in order:
+from game 0 with `NewReport` and `Add`, and from nothing else, so a record
+read back gives the same report. On standard error, in order:
 
 - **The count of games** and **the standings:** for each different player,
   the seats it held, its mean final score, its share of wins and its faults.
@@ -183,6 +202,56 @@ them is a finding.
   the time on the clock, with that time divided by the games:
   `seed 1; 4 seatings in turn; 8 workers; 1.9s, 0.8 ms a game`. Neither the
   workers nor the time is in the record.
+
+## Comparing two runs
+
+```
+just simulate -games 2400 -seed 1 a=rule rule rule rule > ~/runs/base.jsonl
+just simulate -games 2400 -seed 1 a=rule:ReadBids=false rule rule rule > ~/runs/no-bids.jsonl
+just simulate compare ~/runs/base.jsonl ~/runs/no-bids.jsonl
+```
+
+Two runs on one seed, with the same games and the same players but for one,
+are the same games with one thing changed: the same cards, the same seats
+and the same opponents. `simulator compare FIRST SECOND` reads two kept
+records in step, a game of each at a time, pairs them game by game and
+writes the comparison to standard output. It plays no game. The baseline
+is played once and kept, and compared with as many candidates as wanted.
+
+**What must match.** The runs must have the same seed, the same games, the
+same commit, Go version and processor type, the same seating pattern, and
+exactly one different player whose kind or settings differ. Anything else
+is refused: a mistyped opponent, or a change of code mixed with a change of
+settings, would otherwise print a plausible number. Runs built from
+modified code are compared and marked, as a run is.
+
+**The seating pattern** is which of the four named players are the same:
+`a=rule random random random` is 0,1,1,1 and `random a=rule random random`
+is 0,1,0,0. It decides the cycle of seatings, so two runs give each seat to
+corresponding players only when their patterns are equal. Labels are not
+compared and change nothing in play. **Name the player under test as a
+different player from its opponents, with a label**, as in
+`a=rule rule rule rule`: without one, `rule rule rule rule` is one player in
+four seats, and changing one seat changes the pattern.
+
+**The table** has a row for every different player, the changed one first
+and marked `*`, then the others in the order first named. Each row gives
+the player's name in each run, its mean score in each run (`score 1`,
+`score 2`), the difference with its margin and deviation, its share of wins
+in each run and the difference in share with its margin. Differences are
+the second run less the first, so the first file is the baseline and a
+positive difference favours the change. Scores are not zero-sum: the
+opponents' rows show whether the changed player gained by its own play or
+at the others' cost.
+
+As in the report, a player's number for a game is the mean over the seats
+it held, and the games are the sample, so the margin is the ordinary 95%
+margin. The same games on both sides take out the luck of the cards, which
+is most of a game's spread: a paired difference has a far smaller deviation
+than the difference between two players within one run, and needs far
+fewer games for the same margin. The first line marks runs built from
+code that matches no commit; the last line marks a comparison in which
+either run made a faulty move as not valid.
 
 ## The control checks
 
