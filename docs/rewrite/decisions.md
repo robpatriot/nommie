@@ -20,7 +20,7 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
 - **Game lifecycle and the lobby:** D-22 to D-29
 - **AI players:** D-30 to D-32
 - **Frontend:** D-33 to D-37
-- **Testing:** D-38 to D-42
+- **Testing:** D-39 to D-42
 - **Process and operations:** D-44 to D-51
 
 ---
@@ -616,55 +616,16 @@ A full audit against accessibility standards and screen-reader testing are not i
 
 ## Testing
 
-### D-38 — Test isolation: hybrid, chosen explicitly per test
-
-- Engine and AI tests touch no database.
-- Run each query-level test in a transaction that is rolled back.
-- Give each test whose code under test must really commit its own database, cloned from a migrated template. This covers one AI move per transaction, racing connections, anything that pushes on a stream, and sign-in flows.
-- **The test command prepares the migrated database once, before any test runs,** using the same migration runner as production. No test creates the schema itself. v2 let every test process prepare the database and managed the resulting race with a lock, retries and backoff.
-- Choose explicitly per test. The question is "does the code under test commit?"
-- **Runs overlap on one server.** Several checkouts share the development Postgres, and nothing makes their runs take turns. Each run builds its own template and shared database, named from a fixed prefix, the checkout's slug and a random run name, and drops them as it exits. A cleanup command drops what a killed run leaves, by age, and a cap limits how many one checkout holds. No command drops a database whose whole name is not of that form. No test reads the server's own tables without narrowing the query to its own database or session.
-- The development server allows more connections than the stock image does, set in the development compose file only: overlapping runs need them. Production keeps the stock setting (D-47).
-- The development server does not wait for the disk to confirm a write (`fsync` and `synchronous_commit` off), set in the development compose file only. No test depends on surviving a crash of the machine, and a drive that pauses under an integration run's flushes stalled every connection for seconds. Production keeps the stock settings.
-- Keep test plumbing out of production code paths.
-
 ### D-39 — Time and network-fault testing
 
-- **Go side:** use `testing/synctest` with in-memory connections, so tests can stall or drop the transport and advance a fake clock with no sleeps.
-- **Browser side:** write the connection logic as a plain class that takes its clock and transport as arguments. Tests pass fakes that can drop, delay or go silent. Do not patch global timers.
+Not yet built:
+
 - **Add a small number of real-browser tests** (Playwright, with the network switched off and on) as a final check. Cut the network path itself, by pausing the proxy's container or detaching it from its network. Chromium's offline emulation is no use: it fails new requests but leaves open streams receiving.
-- **Never assert on real intervals.** In the spike (D-07) a timer inside Docker fired more than a second early about once a minute, with the proxy and the browser out of the path.
-- A single simulated clock spanning the Go server and a real browser is not practical. Test each side deterministically against the same scenario list.
-- Start the scenario list from the v2 failures: dead-but-open connection, long outage, reconnect while it is the user's turn, move made while offline, update missed during reconnect.
-
-### D-40 — The engine's specification and tests
-
-1. **The rules document is the specification.** Carry over v2's `docs/game-rules.md`. Any rule change starts there.
-2. **Port v2's single-step properties** (bids and tricks) as a starting point. Run the default number of cases set for all property tests (`docs/testing.md`), which builds coverage over many runs; v2 ran 8. Drop the three that only test their own generators. Check follow-suit against the engine's own rule, not a copy in the test.
-3. **Add whole-game properties.** Generate random legal games from start to finish, by choosing at random from the engine's legal actions, and check for every game:
-   - it finishes after exactly 26 rounds with the correct hand sizes;
-   - in every round, tricks won add up to the hand size;
-   - final scores equal a recomputation written independently of the engine's scoring code;
-   - no accepted bid broke the dealer restriction or the zero-bid limit;
-   - every action offered as legal is accepted, and every action not offered is refused;
-   - replaying the recorded actions from the seed reproduces the same game exactly.
-4. **Add a few hand-written example games** that document what the rules mean, such as a dealer forced off a preferred bid and a game ending in a tie.
-
-**Why:** v2 had 18 properties, all about a single bid or trick, and none that played a whole game or tested the end of one. Its latent bug in who leads the first trick sat in a transition that no test covered. The replay property also proves the storage rule: if the facts always rebuild the same state, storing only facts is safe.
+- Start their scenario list from the v2 failures: dead-but-open connection, long outage, reconnect while it is the user's turn, move made while offline, update missed during reconnect.
 
 ### D-41 — Required tests and the v2 scenario checklist
 
-**Required tests**
-
-These are mandatory:
-
-1. the whole-game properties (D-40);
-2. the hidden-information property;
-3. two connections racing to move in the same game, proving exactly one succeeds;
-4. the disconnect-and-resync scenarios (D-39);
-5. pregame lifecycle tests: join, leave, rejoin, ready, start, host transfer, AI seats;
-6. one complete game against AI players in a real browser, run against two backend instances (D-09), built with the game room (step 7 of D-51);
-7. a move made through one backend instance arriving on a stream held by another (D-09), built with the streams (step 6).
+**Not yet built:** one complete game against AI players in a real browser, run against two backend instances (D-09), built with the game room (step 7 of D-51).
 
 **Using the v2 scenario checklist**
 
@@ -672,20 +633,12 @@ These are mandatory:
 - As each area is built, go through its section and for every line either write the test or record why it no longer applies, so that dropping a v2 test is a decision and not an oversight.
 - Start with engine rules, error codes, sign-up and admin rules, version handling, and waiting-games ordering.
 
-**Why:** v2 had no whole-game property, no hidden-information assertion, no concurrent race, no disconnect-and-resync sequence, no tests of the pregame and no browser tests.
-
 ### D-42 — Frontend tests: fake only the server
 
-- Test things on screen using the real components, the real helpers, the real state object and the real connection code. Replace only the server, at the network boundary.
-- Write each test as a player's experience: the server sends a state, the player acts, the server receives the action, the server replies, the screen shows the result.
-- Build one fake server for tests that speaks the real protocol, including the streams. A test tells it what to send and can ask what it received. Share the generated protobuf types with it so it cannot send something the real server never would.
-- **Build it on Connect's in-memory transport:** a test writes the server's side as handlers of the generated services, and the app is handed that transport in place of the network's. Intercepting `fetch` was rejected: the tests would have to build Connect's framing of streams and errors by hand. Connect's own encoding over HTTP is then left to the real-browser tests.
-- **The fake is typed but not ruled:** nothing stops a test sending a state the real server never produces. Consider having the Go side write real snapshots to files for these tests when the table is built.
-- Use the same fake to go silent, drop a stream or send an old version on command, for the connection scenarios (D-39).
-- Test pure calculations directly and alone: the layout function (D-33), and the function that lays a pending move over a state (D-34).
-- Keep a small number of real-browser tests against the real backend (D-41) to prove the two halves agree.
+Not yet built:
 
-**Why:** v2's tests replaced a component's own helpers with stand-ins in 67 places. Each piece was tested in isolation and nothing tested that the pieces worked together, so tests could pass while a feature was broken, and fail when code was reorganised without any change in behaviour.
+- Nothing stops a test sending a state the real server never produces. Consider having the Go side write real snapshots to files for these tests when the table is built.
+- Keep a small number of real-browser tests against the real backend (D-41) to prove the two halves agree.
 
 ---
 
