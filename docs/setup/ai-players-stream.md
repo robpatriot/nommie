@@ -58,7 +58,9 @@ idea still to be tried.
 7. **Switches are kept light.** A piece of reasoning gets a switch only
    while its worth is in doubt, and the switch is deleted once it is
    measured. The simulator compares any two configurations and knows
-   nothing of switches. No switch exists at present.
+   nothing of switches. No switch exists at present. The four probe fields
+   of `Settings` are an instrument, not reasoning, and are to be deleted by
+   the next unit.
 8. **No stored trace of a player's reasoning.** Games replay identically,
    so a decision can be re-run. Each decision scores every legal choice
    before choosing, so those scores can be read on a recorded position.
@@ -126,8 +128,8 @@ All of it is in `internal/ai`, with one change to the engine.
   - It plays the card with the best score to expect, from the chance that
     the card wins the trick in progress and the worth of the cards kept.
   - Once its bid is lost it takes every trick it can.
-- `settings.go`: `Settings`, ten numbers and no switch, and
-  `DefaultSettings`.
+- `settings.go`: `Settings`, ten numbers, no switch and the four fields of
+  a measuring probe ("Why higher bids lose"), and `DefaultSettings`.
 - `turn.go`: `TakeTurnWith`, which takes a player for each seat and falls
   back to the seat's labels where none is given. The simulator seats a
   player built from settings with it. `TakeTurn` is unchanged for the
@@ -259,10 +261,152 @@ player.
 | `MaxBidScale` | 1.3 | 1.6 | +0.02 ±0.03 |
 | `NoTrumpsChance` | 0.1 | 0.25 | −0.35 ±0.22 |
 
-The bid table shows mean tricks above mean bid at almost every hand size,
-yet every change that raises the bids loses points. The player makes about
-53% of its bids and makes fewer when it bids higher. The gap is in what the
-player can do with a hand, not in the numbers.
+Why a change that raised the bids lost is measured in "Why higher bids
+lose" below.
+
+## Why higher bids lose
+
+### What was measured before the probe
+
+All at commit `c4d936a`, 2,400 games, `a=<candidate> rule rule rule`
+against the baseline `a=rule rule rule rule` on the same seed, compared by
+`just simulate compare <baseline> <candidate>`.
+
+**The earlier evidence is weaker than it reads.** Of the ten numbers in
+"The numbers", only `FollowDiscount`, `NoTrumpsChance` and `BidPressure`
+touch bidding alone. The other seven feed `worth`, which card play uses
+too, so a change to one of them changed the play along with the bids. No
+number moves the bid of the seat that chooses trump on its own. All of them
+were tried in the old player, on one seed.
+
+**`FollowDiscount` in the present player, both directions lose:**
+
+| Value | Seed 1 score | Seed 1 wins | Seed 2 score | Seed 2 wins |
+|---|---|---|---|---|
+| 0.7 (lower bids) | −0.79 ±0.47 | −0.2% ±1.4% | −0.96 ±0.46 | −2.2% ±1.3% |
+| 1.0 (higher bids) | −0.83 ±0.47 | −1.7% ±1.4% | −0.29 ±0.46 | −1.5% ±1.3% |
+
+At 1.0 the share of bids made by a seat that did not choose trump fell at
+hands of 8 cards and fewer (5 cards: 58.0% to 55.4%; 8 cards: 51.5% to
+49.2%) and rose slightly at 12 and 13 (45.6% to 46.4%; 43.3% to 44.1%). One
+factor for every hand size cannot fit both ends.
+
+**The bid is already the most common result.** Baseline, seed 1,
+`just simulate bids -by chose -each-bid -player a=rule <record>`:
+
+| Chose trump | Bid | n | One under | Made | One over | Two or more over |
+|---|---|---|---|---|---|---|
+| no | 0 | 15,679 | | 72.8% | 19.5% | 7.7% |
+| no | 1 | 18,389 | 25.9% | 47.5% | 15.1% | 11.6% |
+| no | 2 | 9,234 | 18.6% | 45.3% | 14.6% | 15.2% |
+| no | 3 | 2,822 | 24.2% | 38.6% | 12.3% | 10.8% |
+| no | 4 | 429 | 22.4% | 28.0% | 9.3% | 6.8% |
+| yes | 2 | 4,143 | 19.1% | 54.6% | 16.3% | 8.7% |
+| yes | 3 | 4,363 | 15.3% | 46.2% | 19.5% | 16.5% |
+| yes | 4 | 3,418 | 14.5% | 44.4% | 18.4% | 18.9% |
+| yes | 5 | 1,340 | 13.4% | 43.1% | 18.6% | 19.1% |
+
+"Under" is fewer tricks than the bid, the table's `high` columns; "over" is
+more, its `low` columns.
+
+- In every row the bid is the likeliest number of tricks. The spread of
+  tricks has a long tail upwards, so its mean lies above its most likely
+  value. Mean tricks above mean bid is what a player that bids its most
+  likely result shows, and is not a sign that it bids too low.
+- The tail is longer than the hands make it: a player past its bid takes
+  every trick it can, so one trick over becomes two or three.
+- The share made falls as the bid rises: 72.8%, 47.5%, 45.3%, 38.6%, 28.0%
+  for a seat that did not choose. A hand moved from a bid of 0 to 1 gives up
+  a bid made almost three times in four.
+
+**The table bids fewer tricks than there are.** At 13 cards the mean bids
+are 4.58 for the chooser and 1.79 for each other seat, 9.95 of 13 tricks.
+
+### The probe
+
+Four fields of `ai.Settings` move the bid the rule player chose by a whole
+number of tricks, and nothing else: `LeadBidShift` for a bid that no
+earlier bid equals or exceeds, `FollowBidShift` for every other bid, only at
+hand sizes from `ShiftMinHand` to `ShiftMaxHand`. Which shift applies is
+judged by the bid before it is moved, so +1 and −1 are measured on the same
+hands. A moved bid that is not legal is not made. The choice of trump and
+the play follow the bid made.
+
+Each candidate is `a=rule:<fields> rule rule rule` against
+`a=rule rule rule rule`, 2,400 games, seeds 1 and 2: against copies only.
+Score and wins are the changed player's differences with 95% margins. The
+verdict is "loses" when the score interval lies wholly below zero on both
+seeds and "gains" when wholly above on both; "wins fall" is noted when the
+interval of the wins difference lies wholly below zero on either seed. No
+score interval contained zero, so no candidate was played again at 9,600
+games.
+
+| Candidate | Games | Seed 1 score | Seed 1 wins | Seed 2 score | Seed 2 wins | Verdict |
+|---|---|---|---|---|---|---|
+| `LeadBidShift=1`, all hands | 2,400 | −5.45 ±0.97 | −4.7% ±2.0% | −5.07 ±1.00 | −5.2% ±2.0% | loses; wins fall |
+| `LeadBidShift=1`, 2 to 5 | 2,400 | −6.32 ±0.63 | −6.7% ±1.6% | −6.16 ±0.63 | −4.9% ±1.6% | loses; wins fall |
+| `LeadBidShift=1`, 6 to 9 | 2,400 | −1.19 ±0.55 | −0.5% ±1.6% | −0.84 ±0.55 | −0.5% ±1.5% | loses |
+| `LeadBidShift=1`, 10 to 13 | 2,400 | +1.99 ±0.52 | +1.7% ±1.6% | +1.92 ±0.52 | +2.2% ±1.5% | **gains** |
+| `LeadBidShift=-1`, all hands | 2,400 | −12.68 ±0.92 | −13.7% ±1.9% | −11.75 ±0.92 | −12.4% ±1.9% | loses; wins fall |
+| `LeadBidShift=-1`, 2 to 5 | 2,400 | −5.03 ±0.58 | −6.1% ±1.5% | −4.61 ±0.56 | −5.6% ±1.4% | loses; wins fall |
+| `LeadBidShift=-1`, 6 to 9 | 2,400 | −3.05 ±0.53 | −4.0% ±1.6% | −3.03 ±0.53 | −3.9% ±1.4% | loses; wins fall |
+| `LeadBidShift=-1`, 10 to 13 | 2,400 | −4.62 ±0.49 | −5.1% ±1.5% | −4.10 ±0.50 | −4.5% ±1.4% | loses; wins fall |
+| `FollowBidShift=1`, all hands | 2,400 | −18.31 ±0.94 | −15.9% ±1.8% | −18.59 ±0.95 | −14.9% ±1.7% | loses; wins fall |
+| `FollowBidShift=1`, 2 to 5 | 2,400 | −15.58 ±0.65 | −13.4% ±1.6% | −15.31 ±0.62 | −11.8% ±1.5% | loses; wins fall |
+| `FollowBidShift=1`, 6 to 9 | 2,400 | −3.94 ±0.51 | −3.5% ±1.5% | −4.30 ±0.52 | −4.5% ±1.4% | loses; wins fall |
+| `FollowBidShift=1`, 10 to 13 | 2,400 | +1.25 ±0.49 | +0.4% ±1.4% | +1.05 ±0.49 | +1.4% ±1.5% | **gains** |
+| `FollowBidShift=-1`, all hands | 2,400 | −8.29 ±0.69 | −8.4% ±1.7% | −8.40 ±0.69 | −8.0% ±1.6% | loses; wins fall |
+| `FollowBidShift=-1`, 2 to 5 | 2,400 | −0.85 ±0.28 | +0.0% ±0.9% | −0.72 ±0.29 | −1.1% ±0.9% | loses; wins fall |
+| `FollowBidShift=-1`, 6 to 9 | 2,400 | −2.77 ±0.46 | −2.5% ±1.3% | −2.93 ±0.46 | −3.6% ±1.3% | loses; wins fall |
+| `FollowBidShift=-1`, 10 to 13 | 2,400 | −4.63 ±0.44 | −5.6% ±1.4% | −4.69 ±0.43 | −4.6% ±1.3% | loses; wins fall |
+
+A range is `ShiftMinHand` and `ShiftMaxHand`; "all hands" leaves them at
+2 and 13.
+
+**The opponents' score difference** for the whole-range candidates, the
+row of the three unchanged players:
+
+| Candidate | Seed 1 | Seed 2 |
+|---|---|---|
+| `LeadBidShift=1` | −0.40 ±0.48 | −0.50 ±0.47 |
+| `LeadBidShift=-1` | +0.54 ±0.45 | +0.61 ±0.45 |
+| `FollowBidShift=1` | +0.48 ±0.43 | +0.32 ±0.43 |
+| `FollowBidShift=-1` | +0.15 ±0.35 | −0.25 ±0.34 |
+
+**Bids against tricks** for the whole-range candidates, seed 1, the
+changed player's two rows of `bids -by chose`. The rows group rounds by
+whether the player chose trump, so a shift that changes who wins the
+bidding changes the size of each group.
+
+| Player | Chose trump | n | Made | Mean bid | Mean tricks |
+|---|---|---|---|---|---|
+| baseline | yes | 15,778 | 48.4% | 3.05 | 3.35 |
+| baseline | no | 46,622 | 54.8% | 1.02 | 1.24 |
+| `LeadBidShift=1` | yes | 21,697 | 40.3% | 3.59 | 3.43 |
+| `LeadBidShift=1` | no | 40,703 | 53.3% | 1.09 | 1.24 |
+| `LeadBidShift=-1` | yes | 6,179 | 42.3% | 2.84 | 2.94 |
+| `LeadBidShift=-1` | no | 56,221 | 52.2% | 0.96 | 1.32 |
+| `FollowBidShift=1` | yes | 17,117 | 48.5% | 3.00 | 3.29 |
+| `FollowBidShift=1` | no | 45,283 | 43.2% | 1.56 | 1.40 |
+| `FollowBidShift=-1` | yes | 15,845 | 48.3% | 3.04 | 3.34 |
+| `FollowBidShift=-1` | no | 46,555 | 50.9% | 0.66 | 1.21 |
+
+**Reproducing them**, at the commit on `main` that added the probe:
+
+```
+just simulate -games 2400 -seed 1 -o ~/runs/base-s1.jsonl a=rule rule rule rule
+just simulate -games 2400 -seed 1 -o ~/runs/lead1-large-s1.jsonl a=rule:LeadBidShift=1,ShiftMinHand=10,ShiftMaxHand=13 rule rule rule
+just simulate -games 2400 -seed 1 -o ~/runs/lead1-s1.jsonl a=rule:LeadBidShift=1 rule rule rule
+just simulate compare ~/runs/base-s1.jsonl ~/runs/lead1-large-s1.jsonl
+just simulate compare ~/runs/base-s1.jsonl ~/runs/lead1-s1.jsonl
+just simulate bids -by chose -player a=rule ~/runs/base-s1.jsonl
+just simulate bids -by chose -player a=rule:LeadBidShift=1 ~/runs/lead1-s1.jsonl
+```
+
+The first compare gives a row of the first table, the second a row of the
+opponents' table from its unmarked row, and the two `bids` commands rows of
+the last table. Seed 2 and the other candidates differ only in `-seed` and
+the fields.
 
 ## What is left, in order
 
@@ -363,7 +507,11 @@ Later, as a stage needs it:
 
 These are points to raise, not a plan of the next unit.
 
-- Why higher bids lose is unexplained, and is the largest known weakness.
+- The verdicts on why higher bids lose are in ("Why higher bids lose"),
+  and what to build from them is to be decided. The four probe fields are
+  to be deleted; their code is in `main` at the merge commit of the unit
+  that added them. A comparison paired round by round, cut by hand size, is
+  the next tool if the three bands of hand sizes proved too coarse.
 - `SuitLedChance` 0.18 and `BidPressure` 0.8 are the two changes worth
   measuring again in the new player, on two seeds.
 - The mixed line-up should become one player of each kind when the
