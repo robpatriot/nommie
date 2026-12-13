@@ -180,12 +180,12 @@ func TestStartedEventsTrickCompleted(t *testing.T) {
 	if !ok {
 		t.Fatalf("second to last event is %#v, want TrickWon", events[len(events)-2])
 	}
-	want := engine.TrickStarted{Leader: won.Trick.Winner}
+	want := engine.TrickStarted{Leader: won.Winner}
 	if got := seLast(events); got != engine.Event(want) {
 		t.Errorf("last event = %#v, want %#v", got, want)
 	}
-	if seat, _ := engine.ToAct(s); seat != won.Trick.Winner {
-		t.Errorf("seat to act = %d, want the trick winner %d", seat, won.Trick.Winner)
+	if seat, _ := engine.ToAct(s); seat != won.Winner {
+		t.Errorf("seat to act = %d, want the trick winner %d", seat, won.Winner)
 	}
 }
 
@@ -302,8 +302,8 @@ func TestStartedEventsWholeGames(t *testing.T) {
 					}
 					if completesTrick {
 						tw := m.events[len(m.events)-2].(engine.TrickWon)
-						if seat != tw.Trick.Winner {
-							t.Fatalf("move %d: next leader %d, trick winner %d", i, seat, tw.Trick.Winner)
+						if seat != tw.Winner {
+							t.Fatalf("move %d: next leader %d, trick winner %d", i, seat, tw.Winner)
 						}
 					} else if _, ok := m.events[len(m.events)-2].(engine.TrumpChosen); !ok {
 						t.Fatalf("move %d: TrickStarted not preceded by TrumpChosen", i)

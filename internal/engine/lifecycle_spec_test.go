@@ -191,13 +191,8 @@ func lcHost(s engine.State) engine.PlayerID {
 	return g.Host
 }
 
-func lcHostChanged(events []engine.Event) (engine.HostChanged, bool) {
-	for _, e := range events {
-		if h, ok := e.(engine.HostChanged); ok {
-			return h, true
-		}
-	}
-	return engine.HostChanged{}, false
+func lcHostChanged(events []engine.Event) bool {
+	return lsHas(events, engine.HostChanged{})
 }
 
 // lcViewOf returns the view the player has of the state.
@@ -240,10 +235,10 @@ func TestLifecycleSpecLeaveGivesSeatToStandIn(t *testing.T) {
 					t.Errorf("seat %d changed to %v", i, g.Seats[i])
 				}
 			}
-			if !lsHas(events, engine.PlayerLeft{Player: 2, Seat: 1}) {
+			if !lsHas(events, engine.PlayerLeft{}) {
 				t.Errorf("events %v lack PlayerLeft", events)
 			}
-			if _, ok := lcHostChanged(events); ok || g.Host != 1 {
+			if lcHostChanged(events) || g.Host != 1 {
 				t.Errorf("host %d, events %v: a non-host's leave changed the host", g.Host, events)
 			}
 			if _, ok := engine.SeatOf(after, 2); ok {
@@ -342,10 +337,10 @@ func TestLifecycleSpecOnlyOriginalPlayerTakesSeatBack(t *testing.T) {
 			if h, ok := g.Seats[1].(engine.Human); !ok || h.Player != orig.Player {
 				t.Errorf("seat 1 = %v, want player 2", g.Seats[1])
 			}
-			if !lsHas(events, engine.PlayerReturned{Player: 2, Seat: 1}) {
+			if !lsHas(events, engine.PlayerReturned{}) {
 				t.Errorf("events %v lack PlayerReturned", events)
 			}
-			if _, ok := lcHostChanged(events); ok {
+			if lcHostChanged(events) {
 				t.Errorf("events %v report a host change on a return", events)
 			}
 			if seat, ok := engine.SeatOf(back, 2); !ok || seat != 1 {
@@ -463,22 +458,22 @@ func TestLifecycleSpecHostPassesInSeatedLongestOrder(t *testing.T) {
 	}
 
 	state, events := lcLeave(t, state, 1)
-	if h, ok := lcHostChanged(events); !ok || h.Host != 2 || lcHost(state) != 2 {
+	if !lcHostChanged(events) || lcHost(state) != 2 {
 		t.Errorf("host %d, events %v; want the host passed to player 2", lcHost(state), events)
 	}
-	if !lsHas(events, engine.PlayerLeft{Player: 1, Seat: 0}) {
+	if !lsHas(events, engine.PlayerLeft{}) {
 		t.Errorf("events %v lack PlayerLeft", events)
 	}
 
 	state, events = lcReturn(t, state, 1)
-	if _, ok := lcHostChanged(events); ok || lcHost(state) != 2 {
+	if lcHostChanged(events) || lcHost(state) != 2 {
 		t.Errorf("host %d, events %v; the former host got the role back", lcHost(state), events)
 	}
 
 	// Player 1 is again the longest seated of those playing, so when player 2
 	// leaves, the role passes to player 1.
 	state, events = lcLeave(t, state, 2)
-	if h, ok := lcHostChanged(events); !ok || h.Host != 1 || lcHost(state) != 1 {
+	if !lcHostChanged(events) || lcHost(state) != 1 {
 		t.Errorf("host %d, events %v; want the role to pass to player 1", lcHost(state), events)
 	}
 	state, _ = lcReturn(t, state, 2)
@@ -494,12 +489,12 @@ func TestLifecycleSpecHostSkipsAwayHumans(t *testing.T) {
 	state := lcGame(t)
 	state, _ = lcLeave(t, state, 2)
 	state, events := lcLeave(t, state, 1)
-	if h, ok := lcHostChanged(events); !ok || h.Host != 3 || lcHost(state) != 3 {
+	if !lcHostChanged(events) || lcHost(state) != 3 {
 		t.Errorf("host %d, events %v; want player 3, the longest seated still playing", lcHost(state), events)
 	}
 	// A player who is not the host leaving changes nothing about the host.
 	state, events = lcLeave(t, state, 4)
-	if _, ok := lcHostChanged(events); ok || lcHost(state) != 3 {
+	if lcHostChanged(events) || lcHost(state) != 3 {
 		t.Errorf("host %d, events %v after a non-host left", lcHost(state), events)
 	}
 }
@@ -529,7 +524,7 @@ func TestLifecycleSpecAbandonedWhenLastPlayingHumanLeaves(t *testing.T) {
 	if !ok || state.Phase() != engine.PhaseAbandoned || ab.Phase() != engine.PhaseAbandoned {
 		t.Fatalf("state is %T, want Abandoned", state)
 	}
-	if !lsHas(events, engine.GameAbandoned{}) || !lsHas(events, engine.PlayerLeft{Player: 1, Seat: 0}) {
+	if !lsHas(events, engine.GameAbandoned{}) || !lsHas(events, engine.PlayerLeft{}) {
 		t.Errorf("events %v lack GameAbandoned or PlayerLeft", events)
 	}
 	if !reflect.DeepEqual(ab.Completed, before.Completed) || ab.Seed != before.Seed {
@@ -1000,7 +995,7 @@ func lcTryLeave(t lsT, state engine.State, m *lcModel, p engine.PlayerID) engine
 	if err != nil {
 		t.Fatalf("player %d leaving: %v", p, err)
 	}
-	if !lsHas(events, engine.PlayerLeft{Player: p, Seat: engine.Seat(p - 1)}) {
+	if !lsHas(events, engine.PlayerLeft{}) {
 		t.Fatalf("events %v lack PlayerLeft for player %d", events, p)
 	}
 	oldHost := m.host
@@ -1021,10 +1016,10 @@ func lcTryLeave(t lsT, state engine.State, m *lcModel, p engine.PlayerID) engine
 	if lsHas(events, engine.GameAbandoned{}) || next.Phase() != state.Phase() {
 		t.Fatalf("player %d left with humans still playing: phase %v, events %v", p, next.Phase(), events)
 	}
-	h, changed := lcHostChanged(events)
+	changed := lcHostChanged(events)
 	if p == oldHost {
 		m.host = playing[0]
-		if !changed || h.Host != m.host {
+		if !changed || lcHost(next) != m.host {
 			t.Fatalf("the host left: events %v, want the role to pass to player %d", events, m.host)
 		}
 	} else if changed {
@@ -1055,10 +1050,10 @@ func lcTryReturn(t lsT, state engine.State, m *lcModel, p engine.PlayerID) engin
 	if err != nil {
 		t.Fatalf("player %d returning: %v", p, err)
 	}
-	if !lsHas(events, engine.PlayerReturned{Player: p, Seat: engine.Seat(p - 1)}) {
+	if !lsHas(events, engine.PlayerReturned{}) {
 		t.Fatalf("events %v lack PlayerReturned for player %d", events, p)
 	}
-	if _, changed := lcHostChanged(events); changed {
+	if lcHostChanged(events) {
 		t.Fatalf("a return changed the host: %v", events)
 	}
 	m.away[p] = false

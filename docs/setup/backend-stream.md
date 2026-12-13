@@ -49,12 +49,6 @@ Already settled, to carry into it:
 
 ## Not yet placed
 
-- **The engine's events carry details nobody reads.** Their only readers
-  are the storage writer and the check that anything changed. Remove what
-  neither reads (whether a player who left was removed, and the like) and
-  update the engine's tests, as a small change of its own. Keep a finished
-  game's totals and winners: finished games give them a reader. `AIDue`
-  and `Waited` on a change do not come from the events.
 - **Whether to store when an AI played a seat for a human who had left**
   (O-40). A replay shows what each seat did, not who was in it at the time.
 

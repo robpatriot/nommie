@@ -178,57 +178,35 @@ func (ChangeAI) isTableAction()     {}
 func (RemovePlayer) isTableAction() {}
 func (StartGame) isTableAction()    {}
 
-// PlayerJoined: Player sat down in Seat. ReplacedAI is set when the seat was
-// an AI player's.
-type PlayerJoined struct {
-	Player     PlayerID
-	Seat       Seat
-	ReplacedAI bool
-}
+// The events of the table carry no details: storage reads only which of them
+// happened, and takes who is where from the state that follows.
 
-// PlayerLeft: Player gave up Seat, or with Removed set, the host removed them.
-type PlayerLeft struct {
-	Player  PlayerID
-	Seat    Seat
-	Removed bool
-}
+// PlayerJoined: a human sat down, in a free seat or an AI player's.
+type PlayerJoined struct{}
 
-// ReadyChanged: the human in Seat set their ready flag.
-type ReadyChanged struct {
-	Seat  Seat
-	Ready bool
-}
+// PlayerLeft: a human gave up their seat, or the host removed them.
+type PlayerLeft struct{}
 
-// AIAdded: the host put an AI player in Seat.
-type AIAdded struct {
-	Seat Seat
-	AI   AI
-}
+// ReadyChanged: a human set their ready flag.
+type ReadyChanged struct{}
 
-// AIRemoved: the host freed an AI player's Seat.
-type AIRemoved struct {
-	Seat Seat
-}
+// AIAdded: the host put an AI player in a free seat.
+type AIAdded struct{}
 
-// AIChanged: the host changed the AI player in Seat.
-type AIChanged struct {
-	Seat Seat
-	AI   AI
-}
+// AIRemoved: the host freed an AI player's seat.
+type AIRemoved struct{}
 
-// HostChanged: the host's powers passed to Host, or to nobody if it is zero.
-type HostChanged struct {
-	Host PlayerID
-}
+// AIChanged: the host changed an AI player.
+type AIChanged struct{}
+
+// HostChanged: the host's powers passed to another human, or to nobody.
+type HostChanged struct{}
 
 // GameStarted: the host started the game.
 type GameStarted struct{}
 
-// PlayerReturned: Player took Seat back from the AI that was playing it.
-type PlayerReturned struct {
-	Player PlayerID
-	Seat   Seat
-}
+// PlayerReturned: a human took their seat back from the AI playing it.
+type PlayerReturned struct{}
 
 // GameAbandoned: the last human left a started game, which ended it.
 type GameAbandoned struct{}
@@ -328,10 +306,10 @@ func (g Game) tableChange(phase Phase, player PlayerID, action TableAction) (*Ga
 		standIn := a.StandIn
 		standIn.Original = g.Seats[seat].(Human)
 		g.Seats[seat] = standIn
-		events := []Event{PlayerLeft{Player: player, Seat: seat}}
+		events := []Event{PlayerLeft{}}
 		if player == g.Host {
 			g.Host = longestSeated(g.Seats)
-			events = append(events, HostChanged{Host: g.Host})
+			events = append(events, HostChanged{})
 		}
 		return &g, events, nil
 	case TakeSeatBack:
@@ -343,7 +321,7 @@ func (g Game) tableChange(phase Phase, player PlayerID, action TableAction) (*Ga
 			return nil, nil, NoSeatToTakeBackError{}
 		}
 		g.Seats[left] = g.Seats[left].(AI).Original
-		return &g, []Event{PlayerReturned{Player: player, Seat: left}}, nil
+		return &g, []Event{PlayerReturned{}}, nil
 	case Join, TakeAISeat, SetReady, AddAI, RemoveAI, ChangeAI, RemovePlayer, StartGame:
 	}
 	return nil, nil, NotInPregameError{Phase: phase}
@@ -398,7 +376,7 @@ func (pregame Pregame) applyTable(player PlayerID, action TableAction) (State, [
 			return nil, nil, GameFullError{}
 		}
 		free, _ := pregame.lowestFree()
-		return pregame.seatHuman(player, free, false)
+		return pregame.seatHuman(player, free)
 	case TakeAISeat:
 		if seated {
 			return nil, nil, AlreadySeatedError{Seat: seat}
@@ -408,7 +386,7 @@ func (pregame Pregame) applyTable(player PlayerID, action TableAction) (State, [
 			return nil, nil, FreeSeatAvailableError{}
 		case JoinAISeat:
 			target, _ := pregame.lowestAI()
-			return pregame.seatHuman(player, target, true)
+			return pregame.seatHuman(player, target)
 		case JoinFull, JoinClosed, JoinNotOffered:
 		}
 		return nil, nil, GameFullError{}
@@ -416,7 +394,7 @@ func (pregame Pregame) applyTable(player PlayerID, action TableAction) (State, [
 		if !seated {
 			return nil, nil, NotSeatedError{Player: player}
 		}
-		return pregame.unseatHuman(seat, seat, false)
+		return pregame.unseatHuman(seat, seat)
 	case TakeSeatBack:
 		// Leaving an unstarted game frees the seat: there is none to take back.
 		return nil, nil, NoSeatToTakeBackError{}
@@ -430,7 +408,7 @@ func (pregame Pregame) applyTable(player PlayerID, action TableAction) (State, [
 		}
 		// Readiness is not a change to the table: other flags stay.
 		pregame.Ready[seat] = a.Ready
-		return pregame, []Event{ReadyChanged{Seat: seat, Ready: a.Ready}}, nil
+		return pregame, []Event{ReadyChanged{}}, nil
 	case AddAI:
 		if !isHost {
 			return nil, nil, NotHostError{}
@@ -441,7 +419,7 @@ func (pregame Pregame) applyTable(player PlayerID, action TableAction) (State, [
 		}
 		pregame.Seats[free] = a.AI
 		pregame.tableChanged(seat)
-		return pregame, []Event{AIAdded{Seat: free, AI: a.AI}}, nil
+		return pregame, []Event{AIAdded{}}, nil
 	case RemoveAI:
 		if !isHost {
 			return nil, nil, NotHostError{}
@@ -451,7 +429,7 @@ func (pregame Pregame) applyTable(player PlayerID, action TableAction) (State, [
 		}
 		pregame.Seats[a.Seat] = nil
 		pregame.tableChanged(seat)
-		return pregame, []Event{AIRemoved{Seat: a.Seat}}, nil
+		return pregame, []Event{AIRemoved{}}, nil
 	case ChangeAI:
 		if !isHost {
 			return nil, nil, NotHostError{}
@@ -465,7 +443,7 @@ func (pregame Pregame) applyTable(player PlayerID, action TableAction) (State, [
 		}
 		pregame.Seats[a.Seat] = a.AI
 		pregame.tableChanged(seat)
-		return pregame, []Event{AIChanged{Seat: a.Seat, AI: a.AI}}, nil
+		return pregame, []Event{AIChanged{}}, nil
 	case RemovePlayer:
 		if !isHost {
 			return nil, nil, NotHostError{}
@@ -477,7 +455,7 @@ func (pregame Pregame) applyTable(player PlayerID, action TableAction) (State, [
 		if !ok {
 			return nil, nil, NotSeatedError{Player: a.Player}
 		}
-		return pregame.unseatHuman(target, seat, true)
+		return pregame.unseatHuman(target, seat)
 	case StartGame:
 		if !isHost {
 			return nil, nil, NotHostError{}
@@ -563,13 +541,12 @@ func (l *Pregame) tableChanged(by Seat) {
 	}
 }
 
-// seatHuman puts player in seat, which is free or, with replacingAI, an AI
-// player's.
-func (l Pregame) seatHuman(player PlayerID, seat Seat, replacingAI bool) (State, []Event, error) {
+// seatHuman puts player in seat, which is free or an AI player's.
+func (l Pregame) seatHuman(player PlayerID, seat Seat) (State, []Event, error) {
 	l.Seats[seat] = Human{Player: player, Joined: l.lastJoined() + 1}
 	l.Ready[seat] = false
 	l.tableChanged(seat)
-	return l, []Event{PlayerJoined{Player: player, Seat: seat, ReplacedAI: replacingAI}}, nil
+	return l, []Event{PlayerJoined{}}, nil
 }
 
 // lastJoined returns the highest Joined among the humans seated, or zero if
@@ -588,15 +565,15 @@ func (l Pregame) lastJoined() int {
 
 // unseatHuman frees the human's seat. by is the seat of the player who made
 // the change: the human's own, or the host's when removing them.
-func (l Pregame) unseatHuman(seat, by Seat, removed bool) (State, []Event, error) {
+func (l Pregame) unseatHuman(seat, by Seat) (State, []Event, error) {
 	leaver := l.Seats[seat].(Human).Player
 	l.Seats[seat] = nil
 	l.Ready[seat] = false
 	l.tableChanged(by)
-	events := []Event{PlayerLeft{Player: leaver, Seat: seat, Removed: removed}}
+	events := []Event{PlayerLeft{}}
 	if leaver == l.Host {
 		l.Host = longestSeated(l.Seats)
-		events = append(events, HostChanged{Host: l.Host})
+		events = append(events, HostChanged{})
 	}
 	return l, events, nil
 }

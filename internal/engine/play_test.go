@@ -146,11 +146,7 @@ func TestARoundPlayedByHand(t *testing.T) {
 	}
 	wantEvents := []Event{
 		CardPlayed{Seat: 3, Card: card(t, "8C")},
-		TrickWon{Trick: Trick{
-			Leader: 0,
-			Cards:  [Seats]Card(cards(t, "2C 4C 6C 8C")),
-			Winner: 3,
-		}},
+		TrickWon{Winner: 3},
 		RoundScored{Number: 11, Result: want},
 		RoundStarted{Number: 12, Dealer: 0},
 	}
@@ -485,8 +481,8 @@ func TestFollowingSuit(t *testing.T) {
 	afterTrump, _ := mustApply(t, afterFollow, 2, PlayCard{card(t, "QS")})
 	next, events := mustApply(t, afterTrump, 3, PlayCard{card(t, "7H")})
 	won := events[1].(TrickWon)
-	if won.Trick.Winner != 2 {
-		t.Errorf("trick winner = %d, want 2, who trumped", won.Trick.Winner)
+	if won.Winner != 2 {
+		t.Errorf("trick winner = %d, want 2, who trumped", won.Winner)
 	}
 	if seat, _ := ToAct(next); seat != 2 {
 		t.Errorf("seat %d leads the next trick, want the winner, 2", seat)

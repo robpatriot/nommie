@@ -64,9 +64,9 @@ type TrickStarted struct {
 	Leader Seat
 }
 
-// TrickWon: a trick was completed.
+// TrickWon: a trick was completed, and Winner took it.
 type TrickWon struct {
-	Trick Trick
+	Winner Seat
 }
 
 // RoundScored: round Number ended with Result.
@@ -263,7 +263,7 @@ func (p Playing) play(seat Seat, card Card) (State, []Event, error) {
 		trick.Cards[seatOffset(p.Leader, i)] = c
 	}
 	trick.Winner = trickWinner(trick, p.Trump)
-	events = append(events, TrickWon{Trick: trick})
+	events = append(events, TrickWon{Winner: trick.Winner})
 	next.Tricks = append(slices.Clone(p.Tricks), trick)
 	next.Leader = trick.Winner
 	next.Plays = nil
