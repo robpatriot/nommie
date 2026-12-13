@@ -1,9 +1,8 @@
 # The API
 
 How the page talks to the server: the calls, the errors they answer with,
-the rate limits, trace ids and the health checks. The definitions are in
-`proto/`; the code is `internal/api`, `internal/apierror`,
-`internal/ratelimit` and `internal/trace`. Sign-in is in
+and the rate limits. The definitions are in `proto/`; the code is
+`internal/api`, `internal/apierror` and `internal/ratelimit`. Sign-in is in
 `docs/sign-in.md`, and the streams in `docs/live-updates.md`.
 
 ## Definitions and transport
@@ -323,37 +322,9 @@ Some answers never reach the interceptor, and hold no `ErrorDetail`:
 
 The page handles such an error by its Connect code alone. Every response the
 server sends, these included, carries the trace id in the `X-Trace-Id`
-header, and has its line in the request log.
-
-## Trace ids
-
-- The page makes an id for each call and sends it in the `X-Trace-Id`
-  header. The server uses it if it is well-formed, 32 lower-case hex
-  characters, and otherwise makes its own, so an error that arises in the
-  page before the server answers still has an id to match.
-- The id is on the response, in every log line of the request, and in the
-  `ErrorDetail` of an error.
-- It is the shape of the trace id in the W3C `traceparent` header, so
-  adopting that standard would not change the ids.
-- A client's id is used for matching logs only. The client chose it, so it
-  identifies nobody and proves nothing.
-
-## Health checks and start-up
-
-Two plain HTTP endpoints outside `/api/`, for whatever runs the server:
-
-| Endpoint | Answers |
-|---|---|
-| `GET /healthz` | 204 whenever the process can serve HTTP. It checks nothing else, so a database outage never has the process restarted. |
-| `GET /readyz` | 204 when a trivial query of the database answers within two seconds, and 503 when it does not. Nothing remembers the answer. |
-
-- The two seconds are shorter than a call's three, so that a proxy learns
-  of a database that has stopped answering before players' calls time out.
-- At start-up the server exits if the database cannot be reached or lacks
-  a migration the server was built with. It never waits, and never changes
-  the schema: whatever runs it starts it again.
-- A migration the server does not know is no fault: a server rolled back
-  by one deploy runs against a schema newer than its own.
+header, and has its line in the request log. The id has the shape of the
+trace id in the W3C `traceparent` header, so adopting that standard would
+not change the ids.
 
 ## Rate limits
 
