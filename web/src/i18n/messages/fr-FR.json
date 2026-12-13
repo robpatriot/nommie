@@ -18,7 +18,13 @@
     "signingOut": "Déconnexion…"
   },
   "home": {
-    "welcome": "Bienvenue, {name}"
+    "welcome": "Bienvenue, {name}",
+    "newGame": {
+      "title": "Nouvelle partie",
+      "name": "Nom de la partie (facultatif)",
+      "create": "Créer la partie",
+      "creating": "Création…"
+    }
   },
   "notFound": {
     "title": "Page introuvable",
@@ -44,12 +50,107 @@
   },
   "game": {
     "notFound": "Cette partie n’existe pas, ou a été supprimée.",
-    "deleted": "Cette partie a été supprimée.",
-    "pregame": "Cette partie n’a pas encore commencé.",
     "finished": "Cette partie est terminée.",
     "abandoned": "Cette partie a pris fin quand son dernier joueur est parti.",
     "unknown": "Cette partie ne peut pas être affichée. Rechargez la page pour réessayer.",
     "home": "Aller à l’accueil"
+  },
+  "setup": {
+    "kicker": "Préparation",
+    "description": "Vérifiez qui est assis, ajoutez des joueurs IA si besoin, et déclarez-vous prêt une fois la table complète. L’hôte lance la partie quand tout le monde est prêt.",
+    "stats": {
+      "total": {
+        "label": "Joueurs au total",
+        "description": "Places attribuées, humains ou IA"
+      },
+      "ai": {
+        "label": "Joueurs IA",
+        "description": "Joueurs IA actuellement assis"
+      },
+      "ready": {
+        "label": "Joueurs prêts",
+        "description": "Déclarés prêts jusqu’ici"
+      }
+    },
+    "status": {
+      "players": "{n, plural, one {En attente de # joueur de plus} other {En attente de # joueurs de plus}}",
+      "notReady": "{viewer, select, only {En attente que vous soyez prêt} also {En attente que vous et {names} soyez prêts} other {En attente que {names} soit prêt}}",
+      "start": "Prêt à commencer",
+      "host": "En attente que {name} lance la partie"
+    },
+    "ready": {
+      "title": "Se préparer",
+      "description": "Déclarez-vous prêt. L’hôte lance la partie quand toutes les places sont prises et que tout le monde est prêt.",
+      "mark": "Je suis prêt",
+      "unmark": "Annuler « prêt »",
+      "marking": "Enregistrement…",
+      "unmarking": "Annulation…"
+    },
+    "start": {
+      "button": "Lancer la partie",
+      "starting": "Lancement…"
+    },
+    "join": {
+      "free": "Prendre une place",
+      "aiNote": "Aucune place n’est libre. Vous pouvez prendre la place d’un joueur IA.",
+      "ai": "Prendre la place d’un joueur IA",
+      "full": "Cette partie est complète."
+    },
+    "actions": {
+      "title": "Actions rapides",
+      "copy": "Copier le lien d’invitation"
+    },
+    "seats": {
+      "title": "Places",
+      "seat": "Place {n}",
+      "free": "En attente d’un joueur",
+      "ready": "Prêt",
+      "notReady": "Pas prêt",
+      "ai": "Joueur IA",
+      "human": "Joueur humain",
+      "open": "Place libre",
+      "yours": "Votre place",
+      "host": "Hôte",
+      "remove": "Retirer {name}"
+    },
+    "ai": {
+      "title": "Places IA",
+      "summary": "{ai, plural, one {# joueur IA} other {# joueurs IA}} · {filled}/4 places prises",
+      "add": "Ajouter un joueur IA",
+      "remove": "Retirer l’IA de la place {n}",
+      "none": "Aucun joueur IA pour l’instant.",
+      "open": "{n, plural, =0 {Toutes les places sont prises} one {# place libre en attente d’un joueur} other {# places libres en attente de joueurs}}",
+      "notHost": "L’hôte configure les joueurs IA de cette partie."
+    }
+  },
+  "room": {
+    "leave": {
+      "button": "Quitter",
+      "title": "Quitter cette partie ?",
+      "pregame": "Votre place sera libre pour quelqu’un d’autre.",
+      "pregameLast": "Vous êtes le dernier joueur ici : partir supprimera cette partie.",
+      "started": "Un joueur IA prendra votre place. Vous pourrez la reprendre tant que la partie est en cours.",
+      "startedLast": "Vous êtes le dernier joueur encore en jeu : partir mettra fin à la partie pour de bon.",
+      "confirm": "Quitter",
+      "leaving": "Départ…",
+      "cancel": "Rester"
+    },
+    "seatBack": {
+      "button": "Reprendre votre place"
+    },
+    "delete": {
+      "button": "Supprimer la partie",
+      "title": "Supprimer cette partie ?",
+      "body": "Elle sera supprimée pour tout le monde, sans retour possible.",
+      "confirm": "Supprimer la partie",
+      "deleting": "Suppression…",
+      "cancel": "La garder"
+    }
+  },
+  "notice": {
+    "linkCopied": "Lien d’invitation copié",
+    "linkNotCopied": "Impossible de copier le lien. Copiez-le depuis la barre d’adresse.",
+    "gameDeleted": "« {name} » a été supprimée."
   },
   "table": {
     "seats": "Joueurs",

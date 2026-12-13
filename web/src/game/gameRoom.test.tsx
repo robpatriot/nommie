@@ -24,6 +24,7 @@ import {
   cards,
   human,
   playingGame,
+  pregameGame,
 } from "../test/gameSnapshots";
 import { renderApp, t } from "../test/renderApp";
 import { setObservedSize } from "../test/resizeObserver";
@@ -260,8 +261,14 @@ describe("the game room", () => {
     expect(within(scores).getByText("23")).toBeTruthy();
   });
 
+  it("shows the setup screen in place of the table for a pregame", async () => {
+    const room = setup();
+    await room.show(pregameGame({ viewer: Seat.SEAT_1 }));
+    await screen.findByText(t("setup.kicker"));
+    expect(screen.queryByRole("list", { name: t("table.seats") })).toBeNull();
+  });
+
   it.each([
-    ["pregame", { case: "pregame", value: {} }],
     ["finished", { case: "finished", value: {} }],
     ["abandoned", { case: "abandoned", value: {} }],
     ["unknown", { case: undefined }],
@@ -285,14 +292,15 @@ describe("the game room", () => {
     await screen.findByText(t("game.notFound"));
   });
 
-  it("says when the game is deleted", async () => {
+  it("sends the viewer home with a notice when the game is deleted", async () => {
     const room = setup();
     await room.show(biddingGame({ viewer: Seat.SEAT_1 }));
     await act(async () => {
       room.games.send({ message: { case: "deleted", value: {} } });
       await Promise.resolve();
     });
-    await screen.findByText(t("game.deleted"));
+    await screen.findByText(t("notice.gameDeleted", { name: "Sam’s game" }));
+    expect(room.history.location.pathname).toBe("/");
   });
 
   it.each(["seven", "0", "9223372036854775808"])(

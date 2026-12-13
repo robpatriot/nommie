@@ -1,0 +1,66 @@
+import { useId, useRef } from "react";
+import { ModalDialog } from "../dialog/ModalDialog";
+import controls from "../styles/controls.module.css";
+import styles from "./ConfirmDialog.module.css";
+
+/**
+ * A modal question with a confirm and a cancel button, open while it is
+ * rendered. The focus starts on cancel, the safe choice. Escape and a press
+ * on the backdrop cancel. While `busy`, confirm is disabled and cancel is
+ * not.
+ */
+export function ConfirmDialog({
+  title,
+  body,
+  confirm,
+  cancel,
+  busy,
+  onConfirm,
+  onCancel,
+}: {
+  title: string;
+  body: string;
+  /** The confirm button's words, which the owner changes while it is busy. */
+  confirm: string;
+  cancel: string;
+  busy: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const titleId = useId();
+  const cancelButton = useRef<HTMLButtonElement>(null);
+
+  return (
+    <ModalDialog
+      className={styles.dialog}
+      labelledBy={titleId}
+      initialFocus={cancelButton}
+      onClose={onCancel}
+    >
+      <div className={styles.content}>
+        <h2 className={styles.title} id={titleId}>
+          {title}
+        </h2>
+        <p className={styles.body}>{body}</p>
+        <div className={styles.buttons}>
+          <button
+            ref={cancelButton}
+            type="button"
+            className={controls.quiet}
+            onClick={onCancel}
+          >
+            {cancel}
+          </button>
+          <button
+            type="button"
+            className={controls.button}
+            disabled={busy}
+            onClick={onConfirm}
+          >
+            {confirm}
+          </button>
+        </div>
+      </div>
+    </ModalDialog>
+  );
+}

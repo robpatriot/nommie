@@ -18,7 +18,13 @@
     "signingOut": "Signing out…"
   },
   "home": {
-    "welcome": "Welcome, {name}"
+    "welcome": "Welcome, {name}",
+    "newGame": {
+      "title": "New game",
+      "name": "Game name (optional)",
+      "create": "Create game",
+      "creating": "Creating…"
+    }
   },
   "notFound": {
     "title": "Page not found",
@@ -44,12 +50,107 @@
   },
   "game": {
     "notFound": "This game doesn’t exist, or has been deleted.",
-    "deleted": "This game has been deleted.",
-    "pregame": "This game hasn’t started yet.",
     "finished": "This game has finished.",
     "abandoned": "This game ended when its last player left.",
     "unknown": "This game can’t be shown. Reload the page to try again.",
     "home": "Go to the home page"
+  },
+  "setup": {
+    "kicker": "Setup",
+    "description": "Confirm who is seated, add AI players where needed, and ready up once your table is set. The host starts the game when everyone is ready.",
+    "stats": {
+      "total": {
+        "label": "Total players",
+        "description": "Human or AI seats assigned"
+      },
+      "ai": {
+        "label": "AI players",
+        "description": "AI players currently seated"
+      },
+      "ready": {
+        "label": "Ready players",
+        "description": "Marked ready so far"
+      }
+    },
+    "status": {
+      "players": "{n, plural, one {Waiting for # more player} other {Waiting for # more players}}",
+      "notReady": "{viewer, select, only {Waiting for you to be ready} also {Waiting for you and {names} to be ready} other {Waiting for {names} to be ready}}",
+      "start": "Ready to start",
+      "host": "Waiting for {name} to start the game"
+    },
+    "ready": {
+      "title": "Ready up",
+      "description": "Mark yourself ready. The host starts the game once every seat is filled and everyone is ready.",
+      "mark": "I’m ready",
+      "unmark": "Mark not ready",
+      "marking": "Marking…",
+      "unmarking": "Unmarking…"
+    },
+    "start": {
+      "button": "Start game",
+      "starting": "Starting…"
+    },
+    "join": {
+      "free": "Take a seat",
+      "aiNote": "No seat is free. You can take the place of an AI player.",
+      "ai": "Take an AI player’s seat",
+      "full": "This game is full."
+    },
+    "actions": {
+      "title": "Quick actions",
+      "copy": "Copy invite link"
+    },
+    "seats": {
+      "title": "Seating",
+      "seat": "Seat {n}",
+      "free": "Waiting for player",
+      "ready": "Ready",
+      "notReady": "Not ready",
+      "ai": "AI player",
+      "human": "Human player",
+      "open": "Open seat",
+      "yours": "Your seat",
+      "host": "Host",
+      "remove": "Remove {name}"
+    },
+    "ai": {
+      "title": "AI seats",
+      "summary": "{ai, plural, one {# AI player} other {# AI players}} · {filled}/4 seats filled",
+      "add": "Add AI player",
+      "remove": "Remove AI from seat {n}",
+      "none": "No AI players yet.",
+      "open": "{n, plural, =0 {All seats filled} one {# open seat waiting for a player} other {# open seats waiting for players}}",
+      "notHost": "The host is configuring AI players for this game."
+    }
+  },
+  "room": {
+    "leave": {
+      "button": "Leave",
+      "title": "Leave this game?",
+      "pregame": "Your seat will be free for someone else.",
+      "pregameLast": "You’re the last player here, so leaving will delete this game.",
+      "started": "An AI player will take over your seat. You can take it back while the game is in progress.",
+      "startedLast": "You’re the last player still playing, so leaving will end the game for good.",
+      "confirm": "Leave",
+      "leaving": "Leaving…",
+      "cancel": "Stay"
+    },
+    "seatBack": {
+      "button": "Take your seat back"
+    },
+    "delete": {
+      "button": "Delete game",
+      "title": "Delete this game?",
+      "body": "It will be removed for everyone, and can’t be brought back.",
+      "confirm": "Delete game",
+      "deleting": "Deleting…",
+      "cancel": "Keep it"
+    }
+  },
+  "notice": {
+    "linkCopied": "Invite link copied",
+    "linkNotCopied": "Couldn’t copy the link. Copy it from the address bar.",
+    "gameDeleted": "“{name}” was deleted."
   },
   "table": {
     "seats": "Players",

@@ -55,7 +55,7 @@ export function createApp(options: AppOptions): ReactElement {
     connectivity: createConnectivity(clock),
   };
   const session = createSession(api, live);
-  const toasts = createToasts();
+  const toasts = createToasts(clock);
   const services: Services = {
     api,
     session,

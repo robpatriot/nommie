@@ -122,7 +122,11 @@ be used again.
   Router. A route is added there, as a child of the root route. A page is a
   component in `web/src/pages`, or in the folder of its own area when it
   has one, as the game room has in `web/src/game`.
-- `/` is the home page, which welcomes the person by display name.
+- `/` is the home page, which welcomes the person by display name and
+  has a form to create a game. The name is sent as typed, empty included:
+  its rules are the server's, and a refusal comes back as an error toast.
+  While the call is out the button is disabled; on success the page opens
+  the new game.
 - `/games/$gameId` is the game room (`docs/game-room.md`).
 - An address no route has shows a page saying so, with a link home.
 - The root lays the header above the page and gives the page at least the
@@ -189,7 +193,13 @@ be used again.
 - Toasts appear in one corner of the screen, at the bottom on the right, at
   every size.
 - A failed action is reported with `toasts.showError(error)`. An error toast
-  shows the error as `ErrorDetails` does and stays until it is dismissed.
+  shows the error as `ErrorDetails` does, is an alert, and stays until it
+  is dismissed.
+- Something that happened is said with `toasts.showNotice(notice)`: a key
+  of the `notice` messages and its parameters. A notice is announced
+  politely (`role="status"`) and goes by itself `NOTICE_MS` (5 s) after it
+  appeared, by the app's clock, or sooner when dismissed. A success raises
+  none: what is on screen shows it.
 - A page that cannot load at all shows its error in the page, with a button
   to try again, and raises no toast.
 - The reconnecting indicator shares the corner, below the toasts

@@ -1,7 +1,12 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useCallback, useEffect } from "react";
 import { useTranslations } from "use-intl";
+import { useServices, useUser } from "../app/services";
 import { PlayView } from "../table/PlayView";
-import { useDisplayed, useMoves } from "./useGame";
+import type { RoomControl } from "./RoomButtons";
+import { Setup } from "./Setup";
+import { TableActions } from "./TableActions";
+import { useActions, useDisplayed, useMoves } from "./useGame";
 import pageStyles from "../app/page.module.css";
 import styles from "./GameRoom.module.css";
 
@@ -32,18 +37,36 @@ export function GameRoom({ gameId }: { gameId: string }) {
 
 function OpenGame({ gameId }: { gameId: bigint }) {
   const t = useTranslations();
+  const { toasts } = useServices();
+  const user = useUser();
+  const navigate = useNavigate();
   const { displayed, endHold } = useDisplayed(gameId);
   const moves = useMoves(gameId);
+  const { action, run } = useActions(gameId);
   const state = displayed.state;
+
+  const onHome = useCallback(() => {
+    void navigate({ to: "/" });
+  }, [navigate]);
+  const control: RoomControl = { action, run, onHome };
+
+  // A deleted game sends its viewers home; the games registry raises the
+  // notice that says so.
+  const deleted = state.status === "deleted";
+  useEffect(() => {
+    if (deleted) onHome();
+  }, [deleted, onHome]);
 
   switch (state.status) {
     case "loading":
+    case "deleted":
       return <p className={pageStyles.page}>{t("loading")}</p>;
     case "notFound":
       return <Message text="notFound" />;
-    case "deleted":
-      return <Message text="deleted" />;
-    case "ready":
+    case "ready": {
+      const actions = (
+        <TableActions snapshot={state.game} user={user} control={control} />
+      );
       if (displayed.hold) {
         return (
           <main className={styles.room}>
@@ -53,6 +76,7 @@ function OpenGame({ gameId }: { gameId: bigint }) {
               onEndHold={endHold}
               pending={moves.pending}
               onMove={moves.send}
+              actions={actions}
             />
           </main>
         );
@@ -67,11 +91,20 @@ function OpenGame({ gameId }: { gameId: bigint }) {
                 snapshot={state.game}
                 pending={moves.pending}
                 onMove={moves.send}
+                actions={actions}
               />
             </main>
           );
         case "pregame":
-          return <Message text="pregame" />;
+          return (
+            <Setup
+              snapshot={state.game}
+              pregame={state.game.state.value}
+              user={user}
+              control={control}
+              notify={toasts.showNotice}
+            />
+          );
         case "finished":
           return <Message text="finished" />;
         case "abandoned":
@@ -80,14 +113,14 @@ function OpenGame({ gameId }: { gameId: bigint }) {
           // A phase this page does not know, from a server newer than it.
           return <Message text="unknown" />;
       }
+    }
   }
 }
 
 function Message({
   text,
 }: {
-  text:
-    "notFound" | "deleted" | "pregame" | "finished" | "abandoned" | "unknown";
+  text: "notFound" | "finished" | "abandoned" | "unknown";
 }) {
   const t = useTranslations("game");
 

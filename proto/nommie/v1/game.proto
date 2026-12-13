@@ -163,6 +163,9 @@ message PregameState {
   // Whether the viewer is seated and is the host.
   bool viewer_is_host = 5;
   JoinOption join = 6;
+  // Whether the viewer is seated and is the last human at the table, so
+  // that their leaving would delete the game.
+  bool leave_deletes_game = 7;
 }
 
 // RoundResult is the outcome of a completed round. Each list holds four

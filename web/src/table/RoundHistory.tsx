@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef } from "react";
+import { useId, useRef } from "react";
 import { useTranslations } from "use-intl";
+import { ModalDialog } from "../dialog/ModalDialog";
 import type { Seat } from "../gen/nommie/v1/game_pb";
 import { trumpSuit } from "./cards";
 import { PlayerName } from "./PlayerName";
@@ -24,41 +25,14 @@ export function RoundHistory({
 }) {
   const t = useTranslations("table.history");
   const titleId = useId();
-  const dialog = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    if (!element.open) element.showModal();
-    closeButton.current?.focus();
-    return () => {
-      if (element.open) element.close();
-    };
-  }, []);
-
   return (
-    <dialog
-      ref={dialog}
+    <ModalDialog
       className={styles.dialog}
-      aria-labelledby={titleId}
-      // Escape is handled here rather than left to the browser, so the
-      // owner hears of it however the dialog is implemented.
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          onClose();
-        }
-      }}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      onClick={(event) => {
-        // The dialog fills its content, so only the backdrop is the
-        // dialog itself.
-        if (event.target === event.currentTarget) onClose();
-      }}
+      labelledBy={titleId}
+      initialFocus={closeButton}
+      onClose={onClose}
     >
       <div className={styles.content}>
         <header className={styles.header}>
@@ -78,7 +52,7 @@ export function RoundHistory({
           <RoundSheet seats={seats} rounds={rounds} />
         </div>
       </div>
-    </dialog>
+    </ModalDialog>
   );
 }
 

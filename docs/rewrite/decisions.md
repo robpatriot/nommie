@@ -164,36 +164,21 @@ Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api`
 
 ### D-23 — Pregame: taking a seat
 
-For the setup screen, not yet built:
-
-- **Opening a game's link shows the game, with the action that fits its state:**
-
-  | Game state | What the visitor sees |
-  |---|---|
-  | Pregame, with a free or AI seat | The table, with a **Take a seat** button |
-  | Pregame, four humans seated | The table, read-only, marked as full |
-  | In progress or finished | The game, as a spectator |
-  | A game the visitor left | **Take your seat back** |
-
-- Taking an AI's seat is a visible, deliberate action in the interface, not a hidden side effect.
-- The game's link is the main way to invite people; the setup screen keeps a copy-link control.
+Built; nothing remains of it.
 
 ### D-24 — Pregame: the host, and how games end early
 
-For the setup screen and the game's page, not yet built:
+For the finished and abandoned games' pages, not yet built:
 
-- Show host controls to the actual host, never by seat number.
-- The last human's leave confirmation states that leaving will end the game. The engine's view tells a player when they are the last human, so the interface does not work it out.
-- The host deletes a game after a confirmation. Everyone in the game is told and returned to the lobby page.
-- An admin deletes any game from the game's page, with the same confirmation.
+- An admin deletes any game from its page, with the same confirmation as on the setup screen and the table.
 
 **Deferred:** renaming a game after creation.
 
 ### D-25 — Leaving, rejoining and watching
 
-For the game's page and the lobby, not yet built:
+For the lobby, not yet built:
 
-- The game page shows a "Take your seat back" action, and the game stays in the player's own list while it is in progress.
+- A game stays in the player's own list while it is in progress, after they leave it too.
 
 **Deferred:** handing a seat to someone else; showing players a count of watchers, which can be derived from open streams without storing anything.
 

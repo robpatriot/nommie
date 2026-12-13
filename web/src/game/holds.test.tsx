@@ -26,6 +26,7 @@ import {
   cards,
   finishedGame,
   playingGame,
+  pregameGame,
   roundResult,
   trumpGame,
   type TrickSpec,
@@ -432,13 +433,8 @@ describe("no hold", () => {
 
   it("starts from a game in pregame", async () => {
     const room = setup();
-    await room.show(
-      create(GameSnapshotSchema, {
-        gameId: 7n,
-        state: { case: "pregame", value: {} },
-      }),
-    );
-    await screen.findByText(t("game.pregame"));
+    await room.show(pregameGame({ viewer: Seat.SEAT_1 }));
+    await screen.findByText(t("setup.kicker"));
     await room.show(
       playing(2, {
         leader: Seat.SEAT_3,
@@ -504,7 +500,8 @@ describe("no hold", () => {
       room.games.send({ message: { case: "deleted", value: {} } });
       await settle();
     });
-    await screen.findByText(t("game.deleted"));
+    await screen.findByText(t("notice.gameDeleted", { name: "Sam’s game" }));
+    expect(room.history.location.pathname).toBe("/");
     expect(screen.queryByRole("list", { name: t("table.trick") })).toBeNull();
   });
 

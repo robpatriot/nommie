@@ -6,7 +6,11 @@ import styles from "./PlayerName.module.css";
  * A seat's name, as shown everywhere: the viewer's with a "you" marker
  * beside it, an AI player's with a marker that it is one.
  */
-export function PlayerName({ seat }: { seat: SeatView }) {
+export function PlayerName({
+  seat,
+}: {
+  seat: Pick<SeatView, "name" | "viewer">;
+}) {
   const t = useTranslations("table");
 
   return (

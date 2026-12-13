@@ -3,11 +3,13 @@ import { useServices, useToasts } from "../app/services";
 import { ErrorDetails } from "../errors/ErrorDetails";
 import { ConnectionIndicator } from "../live/ConnectionIndicator";
 import controls from "../styles/controls.module.css";
+import type { Notice } from "./toasts";
 import styles from "./ToastRegion.module.css";
 
 /**
  * The corner where toasts appear, newest last, with the "reconnecting"
- * indicator below them, nearest the corner.
+ * indicator below them, nearest the corner. An error is an alert; a notice
+ * is announced politely.
  */
 export function ToastRegion() {
   const t = useTranslations("toast");
@@ -17,8 +19,16 @@ export function ToastRegion() {
   return (
     <section aria-label={t("region")} className={styles.region}>
       {list.map((toast) => (
-        <div key={toast.id} role="alert" className={styles.toast}>
-          <ErrorDetails error={toast.error} />
+        <div
+          key={toast.id}
+          role={toast.kind === "error" ? "alert" : "status"}
+          className={toast.kind === "error" ? styles.toast : styles.notice}
+        >
+          {toast.kind === "error" ? (
+            <ErrorDetails error={toast.error} />
+          ) : (
+            <NoticeText notice={toast.notice} />
+          )}
           <button
             type="button"
             className={controls.quiet}
@@ -33,4 +43,16 @@ export function ToastRegion() {
       <ConnectionIndicator />
     </section>
   );
+}
+
+function NoticeText({ notice }: { notice: Notice }) {
+  const t = useTranslations("notice");
+  switch (notice.key) {
+    case "gameDeleted":
+      return (
+        <p className={styles.text}>{t(notice.key, { name: notice.name })}</p>
+      );
+    default:
+      return <p className={styles.text}>{t(notice.key)}</p>;
+  }
 }

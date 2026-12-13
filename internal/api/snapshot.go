@@ -19,11 +19,12 @@ func snapshot(id storage.GameID, viewed gameservice.Viewed) *nommiev1.GameSnapsh
 	case engine.PregameView:
 		snap.Viewer = viewerToWire(v.Viewer)
 		pregame := &nommiev1.PregameState{
-			HostUserId:    int64(v.Host),
-			FreeSeats:     marked(v.Start.Free),
-			NotReadySeats: marked(v.Start.NotReady),
-			ViewerIsHost:  v.ViewerIsHost,
-			Join:          joinOptionToWire(v.Join),
+			HostUserId:       int64(v.Host),
+			FreeSeats:        marked(v.Start.Free),
+			NotReadySeats:    marked(v.Start.NotReady),
+			ViewerIsHost:     v.ViewerIsHost,
+			Join:             joinOptionToWire(v.Join),
+			LeaveDeletesGame: v.LeaveDeletesGame,
 		}
 		for seat, occupant := range v.Seats {
 			pregame.Seats = append(pregame.Seats, &nommiev1.PregameSeat{

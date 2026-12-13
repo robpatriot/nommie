@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import { useServices } from "../app/services";
 import type { Displayed } from "../live/display";
 import type { Move, PendingMove } from "../live/pendingMove";
+import type { RoomAction } from "../live/roomActions";
 
 /**
  * What the page shows of a game: its latest state, and the completed trick
@@ -62,4 +63,32 @@ export function useMoves(gameId: bigint): {
     [games, gameId],
   );
   return { pending, send };
+}
+
+/**
+ * The room action the viewer has in hand on a game, and the way to start
+ * one. The game is held while a component uses this, as with `useDisplayed`.
+ */
+export function useActions(gameId: bigint): {
+  readonly action: RoomAction | null;
+  readonly run: (action: RoomAction) => Promise<boolean>;
+} {
+  const { games } = useServices();
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const { actions } = games.take(gameId);
+      const unsubscribe = actions.subscribe(listener);
+      return () => {
+        unsubscribe();
+        games.release(gameId);
+      };
+    },
+    [games, gameId],
+  );
+  const action = useSyncExternalStore(subscribe, () => games.action(gameId));
+  const run = useCallback(
+    (next: RoomAction) => games.run(gameId, next),
+    [games, gameId],
+  );
+  return { action, run };
 }

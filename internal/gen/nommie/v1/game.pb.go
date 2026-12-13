@@ -1109,10 +1109,13 @@ type PregameState struct {
 	FreeSeats     []Seat `protobuf:"varint,3,rep,packed,name=free_seats,json=freeSeats,proto3,enum=nommie.v1.Seat" json:"free_seats,omitempty"`
 	NotReadySeats []Seat `protobuf:"varint,4,rep,packed,name=not_ready_seats,json=notReadySeats,proto3,enum=nommie.v1.Seat" json:"not_ready_seats,omitempty"`
 	// Whether the viewer is seated and is the host.
-	ViewerIsHost  bool       `protobuf:"varint,5,opt,name=viewer_is_host,json=viewerIsHost,proto3" json:"viewer_is_host,omitempty"`
-	Join          JoinOption `protobuf:"varint,6,opt,name=join,proto3,enum=nommie.v1.JoinOption" json:"join,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ViewerIsHost bool       `protobuf:"varint,5,opt,name=viewer_is_host,json=viewerIsHost,proto3" json:"viewer_is_host,omitempty"`
+	Join         JoinOption `protobuf:"varint,6,opt,name=join,proto3,enum=nommie.v1.JoinOption" json:"join,omitempty"`
+	// Whether the viewer is seated and is the last human at the table, so
+	// that their leaving would delete the game.
+	LeaveDeletesGame bool `protobuf:"varint,7,opt,name=leave_deletes_game,json=leaveDeletesGame,proto3" json:"leave_deletes_game,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *PregameState) Reset() {
@@ -1185,6 +1188,13 @@ func (x *PregameState) GetJoin() JoinOption {
 		return x.Join
 	}
 	return JoinOption_JOIN_OPTION_UNSPECIFIED
+}
+
+func (x *PregameState) GetLeaveDeletesGame() bool {
+	if x != nil {
+		return x.LeaveDeletesGame
+	}
+	return false
 }
 
 // RoundResult is the outcome of a completed round. Each list holds four
@@ -2049,7 +2059,7 @@ const file_nommie_v1_game_proto_rawDesc = "" +
 	"\x05state\"T\n" +
 	"\vPregameSeat\x12/\n" +
 	"\boccupant\x18\x01 \x01(\v2\x13.nommie.v1.OccupantR\boccupant\x12\x14\n" +
-	"\x05ready\x18\x02 \x01(\bR\x05ready\"\x98\x02\n" +
+	"\x05ready\x18\x02 \x01(\bR\x05ready\"\xc6\x02\n" +
 	"\fPregameState\x12,\n" +
 	"\x05seats\x18\x01 \x03(\v2\x16.nommie.v1.PregameSeatR\x05seats\x12 \n" +
 	"\fhost_user_id\x18\x02 \x01(\x03R\n" +
@@ -2058,7 +2068,8 @@ const file_nommie_v1_game_proto_rawDesc = "" +
 	"free_seats\x18\x03 \x03(\x0e2\x0f.nommie.v1.SeatR\tfreeSeats\x127\n" +
 	"\x0fnot_ready_seats\x18\x04 \x03(\x0e2\x0f.nommie.v1.SeatR\rnotReadySeats\x12$\n" +
 	"\x0eviewer_is_host\x18\x05 \x01(\bR\fviewerIsHost\x12)\n" +
-	"\x04join\x18\x06 \x01(\x0e2\x15.nommie.v1.JoinOptionR\x04join\"\x89\x02\n" +
+	"\x04join\x18\x06 \x01(\x0e2\x15.nommie.v1.JoinOptionR\x04join\x12,\n" +
+	"\x12leave_deletes_game\x18\a \x01(\bR\x10leaveDeletesGame\"\x89\x02\n" +
 	"\vRoundResult\x12'\n" +
 	"\x06dealer\x18\x01 \x01(\x0e2\x0f.nommie.v1.SeatR\x06dealer\x12\x12\n" +
 	"\x04bids\x18\x02 \x03(\x05R\x04bids\x12&\n" +

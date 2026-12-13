@@ -13,22 +13,30 @@ import {
   type Moves,
   type PendingMove,
 } from "./pendingMove";
+import {
+  createRoomActions,
+  type RoomAction,
+  type RoomActions,
+} from "./roomActions";
 import type { Toasts } from "../toast/toasts";
 
 /**
  * A game open on the page, the moment of it the page shows, and the move
- * its player has in hand.
+ * and the room action its viewer has in hand.
  */
 export interface OpenGame {
   readonly game: LiveGame;
   readonly display: Display;
   readonly moves: Moves;
+  readonly actions: RoomActions;
 }
 
 /**
  * The games open on the page: one `LiveGame` for each game id, however many
- * components show it, with the move pending on it. A game's stream is closed once the work in hand is
- * done and nothing uses it, so a component that is unmounted and mounted
+ * components show it, with the move and the room action pending on it. When
+ * a game open here is deleted by anyone but the viewer, a notice says so,
+ * once. A game's stream is closed once the work in hand is done and nothing
+ * uses it, so a component that is unmounted and mounted
  * again at once, as React does in development, keeps the stream it had
  * rather than opening another.
  */
@@ -50,6 +58,10 @@ export interface Games {
    * first, so the move is drawn on the latest state.
    */
   readonly send: (gameId: bigint, move: Move) => void;
+  /** The room action in hand on a game being used, or null. */
+  readonly action: (gameId: bigint) => RoomAction | null;
+  /** Starts a room action on a game being used: `RoomActions.run`. */
+  readonly run: (gameId: bigint, action: RoomAction) => Promise<boolean>;
 }
 
 const LOADING: LiveGameState = { status: "loading" };
@@ -61,7 +73,10 @@ export function createGames(
   deps: LiveDeps,
   pauses: PauseSettings,
 ): Games {
-  const open = new Map<bigint, OpenGame & { users: number }>();
+  const open = new Map<
+    bigint,
+    OpenGame & { users: number; stopNotice: () => void }
+  >();
 
   return {
     take(gameId) {
@@ -70,7 +85,9 @@ export function createGames(
         const game = watchGame(api, gameId, deps);
         const display = createDisplay(game, deps, pauses);
         const moves = createMoves(api, gameId, game, toasts, deps);
-        entry = { game, display, moves, users: 0 };
+        const actions = createRoomActions(api, gameId, game, toasts);
+        const stopNotice = noticeDeletion(game, actions, toasts);
+        entry = { game, display, moves, actions, stopNotice, users: 0 };
         open.set(gameId, entry);
       }
       entry.users++;
@@ -83,6 +100,8 @@ export function createGames(
       queueMicrotask(() => {
         if (entry.users === 0 && open.get(gameId) === entry) {
           open.delete(gameId);
+          entry.stopNotice();
+          entry.actions.close();
           entry.moves.close();
           entry.display.close();
           entry.game.close();
@@ -100,5 +119,34 @@ export function createGames(
       entry?.display.endHold();
       entry?.moves.send(move);
     },
+    action: (gameId) => open.get(gameId)?.actions.get() ?? null,
+    run: (gameId, action) =>
+      open.get(gameId)?.actions.run(action) ?? Promise.resolve(false),
   };
+}
+
+/**
+ * Raises the notice that a game was deleted when its stream says so, unless
+ * the viewer's own leave or delete removed it. Raised here, outside React,
+ * so that it is raised once however often a component mounts.
+ */
+function noticeDeletion(
+  game: LiveGame,
+  actions: RoomActions,
+  toasts: Toasts,
+): () => void {
+  let name: string | null = null;
+  return game.subscribe(() => {
+    const state = game.get();
+    if (state.status === "ready") {
+      name = state.game.name;
+    } else if (
+      state.status === "deleted" &&
+      name !== null &&
+      !actions.removedByViewer()
+    ) {
+      toasts.showNotice({ key: "gameDeleted", name });
+      name = null;
+    }
+  });
 }

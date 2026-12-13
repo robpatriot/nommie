@@ -19,7 +19,7 @@ function setup() {
   const clock = createFakeClock();
   const games = createGames(
     api,
-    createToasts(),
+    createToasts(clock),
     {
       clock,
       random: () => 0.5,

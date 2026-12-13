@@ -18,7 +18,13 @@
     "signingOut": "Abmeldung …"
   },
   "home": {
-    "welcome": "Willkommen, {name}"
+    "welcome": "Willkommen, {name}",
+    "newGame": {
+      "title": "Neues Spiel",
+      "name": "Name des Spiels (optional)",
+      "create": "Spiel erstellen",
+      "creating": "Wird erstellt …"
+    }
   },
   "notFound": {
     "title": "Seite nicht gefunden",
@@ -44,12 +50,107 @@
   },
   "game": {
     "notFound": "Dieses Spiel gibt es nicht, oder es wurde gelöscht.",
-    "deleted": "Dieses Spiel wurde gelöscht.",
-    "pregame": "Dieses Spiel hat noch nicht begonnen.",
     "finished": "Dieses Spiel ist beendet.",
     "abandoned": "Dieses Spiel endete, als der letzte Spieler ging.",
     "unknown": "Dieses Spiel kann nicht angezeigt werden. Lade die Seite neu, um es erneut zu versuchen.",
     "home": "Zur Startseite"
+  },
+  "setup": {
+    "kicker": "Vorbereitung",
+    "description": "Prüfe, wer am Tisch sitzt, füge bei Bedarf KI-Spieler hinzu und melde dich bereit, sobald der Tisch steht. Der Gastgeber startet das Spiel, wenn alle bereit sind.",
+    "stats": {
+      "total": {
+        "label": "Spieler gesamt",
+        "description": "Vergebene Plätze, Mensch oder KI"
+      },
+      "ai": {
+        "label": "KI-Spieler",
+        "description": "KI-Spieler, die gerade sitzen"
+      },
+      "ready": {
+        "label": "Bereite Spieler",
+        "description": "Bisher als bereit gemeldet"
+      }
+    },
+    "status": {
+      "players": "{n, plural, one {Warte auf # weiteren Spieler} other {Warte auf # weitere Spieler}}",
+      "notReady": "{viewer, select, only {Warte darauf, dass du bereit bist} also {Warte darauf, dass du und {names} bereit seid} other {Warte darauf, dass {names} bereit ist}}",
+      "start": "Bereit zum Start",
+      "host": "Warte darauf, dass {name} das Spiel startet"
+    },
+    "ready": {
+      "title": "Bereit machen",
+      "description": "Melde dich bereit. Der Gastgeber startet das Spiel, sobald alle Plätze besetzt und alle bereit sind.",
+      "mark": "Ich bin bereit",
+      "unmark": "Nicht bereit",
+      "marking": "Wird gemeldet …",
+      "unmarking": "Wird zurückgenommen …"
+    },
+    "start": {
+      "button": "Spiel starten",
+      "starting": "Wird gestartet …"
+    },
+    "join": {
+      "free": "Platz nehmen",
+      "aiNote": "Kein Platz ist frei. Du kannst den Platz eines KI-Spielers übernehmen.",
+      "ai": "Platz eines KI-Spielers übernehmen",
+      "full": "Dieses Spiel ist voll."
+    },
+    "actions": {
+      "title": "Schnellaktionen",
+      "copy": "Einladungslink kopieren"
+    },
+    "seats": {
+      "title": "Sitzordnung",
+      "seat": "Platz {n}",
+      "free": "Wartet auf Spieler",
+      "ready": "Bereit",
+      "notReady": "Nicht bereit",
+      "ai": "KI-Spieler",
+      "human": "Menschlicher Spieler",
+      "open": "Freier Platz",
+      "yours": "Dein Platz",
+      "host": "Gastgeber",
+      "remove": "{name} entfernen"
+    },
+    "ai": {
+      "title": "KI-Plätze",
+      "summary": "{ai, plural, one {# KI-Spieler} other {# KI-Spieler}} · {filled}/4 Plätze besetzt",
+      "add": "KI-Spieler hinzufügen",
+      "remove": "KI von Platz {n} entfernen",
+      "none": "Noch keine KI-Spieler.",
+      "open": "{n, plural, =0 {Alle Plätze besetzt} one {# freier Platz wartet auf einen Spieler} other {# freie Plätze warten auf Spieler}}",
+      "notHost": "Der Gastgeber richtet die KI-Spieler für dieses Spiel ein."
+    }
+  },
+  "room": {
+    "leave": {
+      "button": "Verlassen",
+      "title": "Dieses Spiel verlassen?",
+      "pregame": "Dein Platz wird für jemand anderen frei.",
+      "pregameLast": "Du bist der letzte Spieler hier, daher wird dieses Spiel gelöscht, wenn du gehst.",
+      "started": "Ein KI-Spieler übernimmt deinen Platz. Du kannst ihn zurücknehmen, solange das Spiel läuft.",
+      "startedLast": "Du bist der letzte Spieler, der noch spielt, daher endet das Spiel endgültig, wenn du gehst.",
+      "confirm": "Verlassen",
+      "leaving": "Wird verlassen …",
+      "cancel": "Bleiben"
+    },
+    "seatBack": {
+      "button": "Platz zurücknehmen"
+    },
+    "delete": {
+      "button": "Spiel löschen",
+      "title": "Dieses Spiel löschen?",
+      "body": "Es wird für alle entfernt und lässt sich nicht wiederherstellen.",
+      "confirm": "Spiel löschen",
+      "deleting": "Wird gelöscht …",
+      "cancel": "Behalten"
+    }
+  },
+  "notice": {
+    "linkCopied": "Einladungslink kopiert",
+    "linkNotCopied": "Der Link konnte nicht kopiert werden. Kopiere ihn aus der Adressleiste.",
+    "gameDeleted": "„{name}“ wurde gelöscht."
   },
   "table": {
     "seats": "Spieler",

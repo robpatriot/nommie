@@ -1,0 +1,220 @@
+/* A column of at most the page's width, which scrolls with the page. */
+.page {
+  display: grid;
+  gap: var(--space-6);
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-4);
+}
+
+/*
+ * Two parts that sit side by side where both fit and stack where not, by
+ * wrapping on each part's least width.
+ */
+.hero,
+.lower {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+
+.hero {
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-elevated);
+}
+
+.intro,
+.aside,
+.lower > * {
+  display: grid;
+  gap: var(--space-4);
+  flex: 1 1 var(--part-width);
+  min-width: 0;
+}
+
+.heading {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.heading > *,
+.panel > *,
+.card > *,
+.stat > *,
+.rowHead p {
+  margin: 0;
+}
+
+.kicker,
+.label {
+  font-size: var(--font-size-tiny);
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.title {
+  font-size: var(--font-size-display);
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.small {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, var(--stat-width)), 1fr)
+  );
+  gap: var(--space-3);
+}
+
+.stat .label {
+  letter-spacing: 0.1em;
+}
+
+.stat {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  justify-items: center;
+  text-align: center;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-large);
+  background: var(--color-muted);
+}
+
+.figure {
+  font-size: var(--font-size-title);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.status {
+  margin: 0;
+  font-weight: 600;
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-large);
+  background: var(--color-muted);
+}
+
+.panelTitle {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.card {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-elevated);
+}
+
+.rows {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-large);
+  background: var(--color-muted);
+}
+
+/* The viewer's own seat, tinted with the accent. */
+.ownRow {
+  composes: row;
+  border-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
+  background: var(--color-highlight);
+}
+
+.rowHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.name {
+  font-weight: 600;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pill {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-large);
+  font-size: var(--font-size-tiny);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: var(--color-marker);
+  color: var(--color-text-muted);
+}
+
+.readyPill {
+  composes: pill;
+  background: color-mix(in srgb, var(--color-success) 25%, transparent);
+  color: var(--color-text);
+}
+
+.outlinePill {
+  composes: pill;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--color-text-muted) 60%, transparent);
+}
+
+.accentPill {
+  composes: outlinePill;
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.empty {
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-large);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}

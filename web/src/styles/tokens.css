@@ -88,4 +88,7 @@
     color-mix(in srgb, var(--color-shadow) 46%, transparent);
   --toast-width: 24rem;
   --page-width: 40rem;
+  /* The least width of a part of a page that sits beside another where both fit. */
+  --part-width: 17rem;
+  --stat-width: 5.5rem;
 }
