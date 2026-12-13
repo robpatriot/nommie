@@ -11,7 +11,7 @@ import (
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
-// sleeper plays as the rule player does, sleeping a millisecond before each
+// sleeper plays as Reckoner does, sleeping a millisecond before each
 // move. Inside a synctest bubble the clock moves only while every goroutine
 // sleeps, so each decision takes exactly the sleep.
 type sleeper struct {
@@ -36,7 +36,7 @@ func (s sleeper) PlayCard(view engine.PlayingView, rng *rand.Rand) engine.Card {
 func sleepers() [engine.Seats]ai.Player {
 	var players [engine.Seats]ai.Player
 	for seat := range players {
-		players[seat] = sleeper{ai.NewRulePlayer(ai.DefaultSettings())}
+		players[seat] = sleeper{ai.NewReckonerPlayer(ai.DefaultSettings())}
 	}
 	return players
 }
@@ -96,7 +96,7 @@ func TestDecisionTimesOfGamesPlayedAtOnce(t *testing.T) {
 // The time each seat spent is credited to the player seated there.
 func TestTimingCreditsTheSeatedPlayer(t *testing.T) {
 	t.Parallel()
-	h := mustHeader(t, 4, "rule", "random", "random", "random")
+	h := mustHeader(t, 4, "reckoner", "random", "random", "random")
 	timing := newTiming(h)
 	seating := h.seating(1)
 	var times [engine.Seats]spent

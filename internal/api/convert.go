@@ -184,6 +184,8 @@ func joinOptionToWire(option engine.JoinOption) nommiev1.JoinOption {
 
 func personalityFromWire(personality nommiev1.AiPersonality) string {
 	switch personality {
+	case nommiev1.AiPersonality_AI_PERSONALITY_RECKONER:
+		return ai.Reckoner
 	case nommiev1.AiPersonality_AI_PERSONALITY_RANDOM:
 		return ai.Random
 	case nommiev1.AiPersonality_AI_PERSONALITY_UNSPECIFIED:
@@ -192,7 +194,10 @@ func personalityFromWire(personality nommiev1.AiPersonality) string {
 }
 
 func personalityToWire(personality string) nommiev1.AiPersonality {
-	if personality == ai.Random {
+	switch personality {
+	case ai.Reckoner:
+		return nommiev1.AiPersonality_AI_PERSONALITY_RECKONER
+	case ai.Random:
 		return nommiev1.AiPersonality_AI_PERSONALITY_RANDOM
 	}
 	return nommiev1.AiPersonality_AI_PERSONALITY_UNSPECIFIED

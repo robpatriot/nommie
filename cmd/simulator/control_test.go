@@ -40,7 +40,7 @@ func numbers(line string) []int {
 // output, in that order, after the warning of a modified build.
 func TestRunWritesReportThenDecisionTimesThenClosingLine(t *testing.T) {
 	t.Parallel()
-	const first, second = "p1=rule", "p2=random"
+	const first, second = "p1=reckoner", "p2=random"
 	specs := []string{first, second, second, second}
 	modified := testBuild
 	modified.Modified = true
@@ -251,8 +251,8 @@ func TestControlPrintsADrawnSeed(t *testing.T) {
 func TestControlRefusesWhatIsNotACheck(t *testing.T) {
 	t.Parallel()
 	tests := map[string][]string{
-		"four copies":          {"control", "rule", "rule", "rule", "rule"},
-		"four labelled copies": {"control", "a=rule", "a=rule", "a=rule", "a=rule"},
+		"four copies":          {"control", "reckoner", "reckoner", "reckoner", "reckoner"},
+		"four labelled copies": {"control", "a=reckoner", "a=reckoner", "a=reckoner", "a=reckoner"},
 		"four random copies":   {"control", "random", "random", "random", "random"},
 		"zero runs":            controlArgs("control", "-runs", "0"),
 		"negative runs":        controlArgs("control", "-runs", "-1"),
@@ -262,7 +262,7 @@ func TestControlRefusesWhatIsNotACheck(t *testing.T) {
 		"five players":         append(controlArgs("control"), "random"),
 		"unknown player":       {"control", "a=random", "b=random", "b=random", "other"},
 		"malformed label":      {"control", "a-b=random", "b=random", "b=random", "b=random"},
-		"bad settings":         {"control", "a=random", "b=rule:Nonexistent=1", "b=random", "b=random"},
+		"bad settings":         {"control", "a=random", "b=reckoner:Nonexistent=1", "b=random", "b=random"},
 		"zero workers":         controlArgs("control", "-workers", "0"),
 		"zero games":           controlArgs("control", "-games", "0"),
 		"unknown flag":         controlArgs("control", "-bogus"),
@@ -295,7 +295,7 @@ func TestControlStoppedByAnInterruptIsAnError(t *testing.T) {
 // Any first argument but control starts an ordinary run.
 func TestAFirstArgumentOtherThanControlIsARun(t *testing.T) {
 	t.Parallel()
-	r, path := runRecorded(t, testBuild, "-games", "4", "-seed", "5", "a=rule", "random", "random", "random")
+	r, path := runRecorded(t, testBuild, "-games", "4", "-seed", "5", "a=reckoner", "random", "random", "random")
 	if r.err != nil {
 		t.Fatal(r.err)
 	}

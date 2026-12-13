@@ -45,14 +45,14 @@ func mustHeader(t failer, games int, specs ...string) Header {
 
 func TestSeatingIsBalanced(t *testing.T) {
 	t.Parallel()
-	a, b, c, d := "random", "rule", "rule:SideLength=0.6", "rule:RuffVoid=0.5"
+	a, b, c, d := "random", "reckoner", "reckoner:SideLength=0.6", "reckoner:RuffVoid=0.5"
 	cases := map[string][]string{
 		"four different":              {a, b, c, d},
 		"one and three copies":        {a, b, b, b},
 		"two and two":                 {a, b, a, b},
 		"two copies and two others":   {a, b, a, c},
 		"four copies":                 {c, c, c, c},
-		"named differently but equal": {"rule", "rule:SideLength=0.3", "random", "rule:RuffVoid=0.5"},
+		"named differently but equal": {"reckoner", "reckoner:SideLength=0.3", "random", "reckoner:RuffVoid=0.5"},
 	}
 	for name, specs := range cases {
 		for _, cycles := range []int{1, 3} {
@@ -164,8 +164,8 @@ func TestArrangements(t *testing.T) {
 func TestDistinct(t *testing.T) {
 	t.Parallel()
 	specs := []string{
-		"random", "rule", "rule:SideLength=0.6", "rule:SideLength=0.3", "rule:RuffVoid=0.5",
-		"a=rule", "b=rule", "a=rule:SideLength=0.3", "a=rule:SideLength=0.6", "a=random", "b=random",
+		"random", "reckoner", "reckoner:SideLength=0.6", "reckoner:SideLength=0.3", "reckoner:RuffVoid=0.5",
+		"a=reckoner", "b=reckoner", "a=reckoner:SideLength=0.3", "a=reckoner:SideLength=0.6", "a=random", "b=random",
 	}
 	rapid.Check(t, func(t *rapid.T) {
 		var players [engine.Seats]Player
@@ -173,7 +173,7 @@ func TestDistinct(t *testing.T) {
 		for i := range players {
 			spec := rapid.SampledFrom(specs).Draw(t, "player")
 			players[i] = mustParse(t, spec)
-			// "rule" and "rule:SideLength=0.3" are one configuration, under
+			// "reckoner" and "reckoner:SideLength=0.3" are one configuration, under
 			// each label alike.
 			key := strings.Replace(spec, ":SideLength=0.3", "", 1)
 			if !slices.Contains(first, key) {
@@ -339,7 +339,7 @@ func TestReplayComparisonCatchesStateOutsideTheSeed(t *testing.T) {
 
 func TestReportTotals(t *testing.T) {
 	t.Parallel()
-	specs := []string{"random", "rule", "rule:SideLength=0.6", "rule:RuffVoid=0.5"}
+	specs := []string{"random", "reckoner", "reckoner:SideLength=0.6", "reckoner:RuffVoid=0.5"}
 	rapid.Check(t, func(t *rapid.T) {
 		var players [engine.Seats]Player
 		for i := range players {
@@ -402,7 +402,7 @@ func TestReportTotals(t *testing.T) {
 
 func TestReportJointWinsAreSplitEqually(t *testing.T) {
 	t.Parallel()
-	h := mustHeader(t, 1, "random", "rule", "rule:SideLength=0.6", "rule:RuffVoid=0.5")
+	h := mustHeader(t, 1, "random", "reckoner", "reckoner:SideLength=0.6", "reckoner:RuffVoid=0.5")
 	s, err := NewReport(h)
 	if err != nil {
 		t.Fatal(err)
@@ -424,7 +424,7 @@ func TestReportJointWinsAreSplitEqually(t *testing.T) {
 
 func TestReportFaultsAreCountedPerPlayer(t *testing.T) {
 	t.Parallel()
-	h := mustHeader(t, 1, "random", "rule", "rule:SideLength=0.6", "rule:RuffVoid=0.5")
+	h := mustHeader(t, 1, "random", "reckoner", "reckoner:SideLength=0.6", "reckoner:RuffVoid=0.5")
 	s, err := NewReport(h)
 	if err != nil {
 		t.Fatal(err)
@@ -444,7 +444,7 @@ func TestReportFaultsAreCountedPerPlayer(t *testing.T) {
 func TestPrintMarksFaultyRuns(t *testing.T) {
 	t.Parallel()
 	const marker = "not valid for comparison"
-	h := mustHeader(t, 1, "random", "rule", "rule:SideLength=0.6", "rule:RuffVoid=0.5")
+	h := mustHeader(t, 1, "random", "reckoner", "reckoner:SideLength=0.6", "reckoner:RuffVoid=0.5")
 
 	clean, err := NewReport(h)
 	if err != nil {

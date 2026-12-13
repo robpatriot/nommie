@@ -141,6 +141,11 @@
       "summary": "{ai, plural, one {# KI-Spieler} other {# KI-Spieler}} · {filled}/4 Plätze besetzt",
       "add": "KI-Spieler hinzufügen",
       "remove": "KI von Platz {n} entfernen",
+      "player": {
+        "label": "KI-Spieler für Platz {n}",
+        "reckoner": "Reckoner",
+        "random": "Zufällig"
+      },
       "none": "Noch keine KI-Spieler.",
       "open": "{n, plural, =0 {Alle Plätze besetzt} one {# freier Platz wartet auf einen Spieler} other {# freie Plätze warten auf Spieler}}",
       "notHost": "Der Gastgeber richtet die KI-Spieler für dieses Spiel ein."

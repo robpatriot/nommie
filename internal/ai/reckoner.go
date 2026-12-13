@@ -6,18 +6,18 @@ import (
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
-// RulePlayer plays by reasoning from what it knows for certain: the cards
+// ReckonerPlayer plays by reasoning from what it knows for certain: the cards
 // gone, the seats that have shown out of a suit, and the chance that an
 // unseen card is in a hand that can use it. It bids, chooses trump and plays
 // for the best score to expect, the bonus included, and looks no further
 // ahead than the worth of the cards it would keep.
-type RulePlayer struct {
+type ReckonerPlayer struct {
 	set Settings
 }
 
-// NewRulePlayer returns a rule player with the given settings.
-func NewRulePlayer(set Settings) RulePlayer {
-	return RulePlayer{set: set}
+// NewReckonerPlayer returns a Reckoner with the given settings.
+func NewReckonerPlayer(set Settings) ReckonerPlayer {
+	return ReckonerPlayer{set: set}
 }
 
 // option is one choice open to the player and the score it expects from the
@@ -50,15 +50,15 @@ func best[T any](options []option[T], rng *rand.Rand) T {
 	return equal[rng.IntN(len(equal))]
 }
 
-func (p RulePlayer) Bid(view engine.BiddingView, rng *rand.Rand) int {
+func (p ReckonerPlayer) Bid(view engine.BiddingView, rng *rand.Rand) int {
 	return best(p.bids(view), rng)
 }
 
-func (p RulePlayer) ChooseTrump(view engine.TrumpSelectionView, rng *rand.Rand) engine.Trump {
+func (p ReckonerPlayer) ChooseTrump(view engine.TrumpSelectionView, rng *rand.Rand) engine.Trump {
 	return best(p.trumps(view), rng)
 }
 
-func (p RulePlayer) PlayCard(view engine.PlayingView, rng *rand.Rand) engine.Card {
+func (p ReckonerPlayer) PlayCard(view engine.PlayingView, rng *rand.Rand) engine.Card {
 	return best(p.plays(view), rng)
 }
 
@@ -76,7 +76,7 @@ var everyTrump = [...]engine.Trump{
 // chooses. The two are never merged into one estimate of tricks. They are
 // chosen between by whether the bid would lead the bidding so far: an equal
 // or higher bid made earlier keeps the choice of trump.
-func (p RulePlayer) bids(view engine.BiddingView) []option[int] {
+func (p ReckonerPlayer) bids(view engine.BiddingView) []option[int] {
 	me, _ := view.Viewer.Seat()
 	hand := cardsOf(view.Hand)
 	leading := view.Dealer.Next() == me
@@ -129,7 +129,7 @@ func (p RulePlayer) bids(view engine.BiddingView) []option[int] {
 // bidScale returns the factor by which the bids of others change what a
 // hand is worth. Bids above a quarter of the hand each leave less for
 // everyone else; bids below it leave more.
-func (p RulePlayer) bidScale(others []int, handSize int) float64 {
+func (p ReckonerPlayer) bidScale(others []int, handSize int) float64 {
 	if len(others) == 0 {
 		return 1
 	}
@@ -144,7 +144,7 @@ func (p RulePlayer) bidScale(others []int, handSize int) float64 {
 
 // trumps returns every trump the seat may choose with the score it expects
 // from each, given the bid it has made.
-func (p RulePlayer) trumps(view engine.TrumpSelectionView) []option[engine.Trump] {
+func (p ReckonerPlayer) trumps(view engine.TrumpSelectionView) []option[engine.Trump] {
 	me, _ := view.Viewer.Seat()
 	hand := cardsOf(view.Hand)
 	leading := view.Dealer.Next() == me
@@ -179,7 +179,7 @@ const (
 // plays returns every card the seat may play with the score it expects from
 // each: the chance that the card wins this trick, joined to the worth of the
 // cards it would leave in the hand.
-func (p RulePlayer) plays(view engine.PlayingView) []option[engine.Card] {
+func (p ReckonerPlayer) plays(view engine.PlayingView) []option[engine.Card] {
 	me, _ := view.Viewer.Seat()
 	t := tableInPlay(view, me)
 	hand := cardsOf(view.Hand)
@@ -208,7 +208,7 @@ func (p RulePlayer) plays(view engine.PlayingView) []option[engine.Card] {
 // hand, plays for. While its bid can still be made it plays for the bid.
 // Once the count of tricks proves the bid lost, each trick is still worth a
 // point, so it takes every trick it can.
-func (RulePlayer) aim(need, left int) aim {
+func (ReckonerPlayer) aim(need, left int) aim {
 	if need < 0 || need > left {
 		return aimMost
 	}
@@ -217,7 +217,7 @@ func (RulePlayer) aim(need, left int) aim {
 
 // winsTrick returns the chance that card c, played now, wins the trick in
 // progress.
-func (p RulePlayer) winsTrick(view engine.PlayingView, t table, c engine.Card) float64 {
+func (p ReckonerPlayer) winsTrick(view engine.PlayingView, t table, c engine.Card) float64 {
 	led := c.Suit
 	if len(view.Plays) > 0 {
 		led = view.Plays[0].Suit

@@ -9,7 +9,7 @@ import (
 
 func TestParsePlayerAcceptsTrumpLaterDiscount(t *testing.T) {
 	t.Parallel()
-	p, err := simulator.ParsePlayer("rule:TrumpLaterDiscount=0.7")
+	p, err := simulator.ParsePlayer("reckoner:TrumpLaterDiscount=0.7")
 	if err != nil {
 		t.Fatalf("ParsePlayer: %v", err)
 	}
@@ -23,21 +23,21 @@ func TestParsePlayerAcceptsTrumpLaterDiscount(t *testing.T) {
 func TestParsePlayerRefusesRemovedSettings(t *testing.T) {
 	t.Parallel()
 	specs := []string{
-		"rule:ReadBids=false",
-		"rule:OverbidChance=false",
-		"rule:ReadNeeds=false",
-		"rule:AnticipateLost=false",
-		"rule:SpoilWhenLost=false",
-		"rule:Alignment=0.7",
-		"rule:LaterBidFloor=0.3",
-		"rule:WillNeeding=0.95",
-		"rule:WillOnTarget=0.15",
-		"rule:WillOver=0.8",
-		"rule:LeadBidShift=1",
-		"rule:FollowBidShift=1",
-		"rule:ShiftMinHand=10",
-		"rule:ShiftMaxHand=13",
-		"rule:RuffSingleton=0.3",
+		"reckoner:ReadBids=false",
+		"reckoner:OverbidChance=false",
+		"reckoner:ReadNeeds=false",
+		"reckoner:AnticipateLost=false",
+		"reckoner:SpoilWhenLost=false",
+		"reckoner:Alignment=0.7",
+		"reckoner:LaterBidFloor=0.3",
+		"reckoner:WillNeeding=0.95",
+		"reckoner:WillOnTarget=0.15",
+		"reckoner:WillOver=0.8",
+		"reckoner:LeadBidShift=1",
+		"reckoner:FollowBidShift=1",
+		"reckoner:ShiftMinHand=10",
+		"reckoner:ShiftMaxHand=13",
+		"reckoner:RuffSingleton=0.3",
 	}
 	for _, spec := range specs {
 		t.Run(spec, func(t *testing.T) {

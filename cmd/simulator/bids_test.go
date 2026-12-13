@@ -12,7 +12,7 @@ import (
 	"github.com/robpatriot/nommie/internal/simulator"
 )
 
-var bidsRunArgs = []string{"-games", "4", "-seed", "1", "a=rule", "random", "random", "random"}
+var bidsRunArgs = []string{"-games", "4", "-seed", "1", "a=reckoner", "random", "random", "random"}
 
 // expectedBids is what the bids command should print for the record at
 // path, played again under the build that wrote it, without the line that
@@ -41,7 +41,7 @@ func TestBidsPrintsTheTableAsAsked(t *testing.T) {
 	}{
 		"no flags":    {nil, simulator.BidPrint{}},
 		"cut by two":  {[]string{"-by", "hand,chose"}, simulator.BidPrint{Cuts: []simulator.BidCut{simulator.ByHand, simulator.ByChose}}},
-		"one player":  {[]string{"-player", "a=rule"}, simulator.BidPrint{Player: "a=rule"}},
+		"one player":  {[]string{"-player", "a=reckoner"}, simulator.BidPrint{Player: "a=reckoner"}},
 		"each bid":    {[]string{"-each-bid", "-by", "trump"}, simulator.BidPrint{Cuts: []simulator.BidCut{simulator.ByTrump}, EachBid: true}},
 		"one worker":  {[]string{"-workers", "1", "-by", "position"}, simulator.BidPrint{Cuts: []simulator.BidCut{simulator.ByPosition}}},
 		"all at once": {[]string{"-by", "position,trump", "-player", "random", "-each-bid", "-workers", "3"}, simulator.BidPrint{Cuts: []simulator.BidCut{simulator.ByPosition, simulator.ByTrump}, Player: "random", EachBid: true}},
@@ -137,7 +137,7 @@ func TestBidsRefusals(t *testing.T) {
 		{"two records", testBuild, []string{good, good}, "name one record", ""},
 		{"unknown cut", testBuild, []string{"-by", "hand,suit", good}, `"suit"`, ""},
 		{"cut twice", testBuild, []string{"-by", "hand,hand", good}, `"hand"`, ""},
-		{"unknown player", testBuild, []string{"-player", "b=rule", good}, "a=rule", ""},
+		{"unknown player", testBuild, []string{"-player", "b=reckoner", good}, "a=reckoner", ""},
 		{"zero workers", testBuild, []string{"-workers", "0", good}, "-workers", ""},
 		{"missing file", testBuild, []string{filepath.Join(dir, "absent.jsonl")}, "absent.jsonl", ""},
 		{"not a record", testBuild, []string{garbage}, "header", garbage + ": "},

@@ -17,6 +17,11 @@ export type RoomAction =
   | { readonly kind: "takeSeatBack" }
   | { readonly kind: "setReady"; readonly ready: boolean }
   | { readonly kind: "addAi" }
+  | {
+      readonly kind: "changeAi";
+      readonly seat: Seat;
+      readonly personality: AiPersonality;
+    }
   | { readonly kind: "removeAi"; readonly seat: Seat }
   | { readonly kind: "removePlayer"; readonly userId: bigint }
   | { readonly kind: "start" }
@@ -113,11 +118,26 @@ export function createRoomActions(
           await api.game.setReady({ ...request, ready: action.ready }, options),
         );
       case "addAi":
+        // The default player, which the server's ai.Default() also names
+        // for a seat taken over: the API refuses an unspecified
+        // personality, so the page must name it. A new default changes both.
         return answered(
           await api.game.addAI(
             {
               ...request,
-              personality: AiPersonality.RANDOM,
+              personality: AiPersonality.RECKONER,
+              difficulty: AiDifficulty.STRONG,
+            },
+            options,
+          ),
+        );
+      case "changeAi":
+        return answered(
+          await api.game.changeAI(
+            {
+              ...request,
+              seat: action.seat,
+              personality: action.personality,
               difficulty: AiDifficulty.STRONG,
             },
             options,

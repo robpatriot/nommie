@@ -60,10 +60,10 @@ func (b brokenBidder) Bid(engine.BiddingView, *rand.Rand) int {
 	return 1 << 20
 }
 
-func rulePlayers() [engine.Seats]ai.Player {
+func reckonerPlayers() [engine.Seats]ai.Player {
 	var p [engine.Seats]ai.Player
 	for i := range p {
-		p[i] = ai.NewRulePlayer(ai.DefaultSettings())
+		p[i] = ai.NewReckonerPlayer(ai.DefaultSettings())
 	}
 	return p
 }
@@ -86,7 +86,7 @@ func TestTakeTurnWithNilPlayersMatchesTakeTurn(t *testing.T) {
 
 func TestTakeTurnWithNotAITurn(t *testing.T) {
 	t.Parallel()
-	players := rulePlayers()
+	players := reckonerPlayers()
 
 	human := start(t, engine.Seed{1}, humanSeated())
 	for {
@@ -117,7 +117,7 @@ func TestTakeTurnWithNotAITurn(t *testing.T) {
 func TestTakeTurnWithGivenPlayerSeesOnlyItsSeat(t *testing.T) {
 	t.Parallel()
 	const given = engine.Seat(2)
-	rec := &recorder{inner: ai.NewRulePlayer(ai.DefaultSettings())}
+	rec := &recorder{inner: ai.NewReckonerPlayer(ai.DefaultSettings())}
 	var players [engine.Seats]ai.Player
 	players[given] = rec
 
@@ -157,8 +157,8 @@ func TestTakeTurnWithGivenPlayerSeesOnlyItsSeat(t *testing.T) {
 func TestTakeTurnWithGivenPlayerFaultsFallBack(t *testing.T) {
 	t.Parallel()
 	for name, broken := range map[string]brokenBidder{
-		"panic":   {Player: ai.NewRulePlayer(ai.DefaultSettings()), panics: true},
-		"illegal": {Player: ai.NewRulePlayer(ai.DefaultSettings())},
+		"panic":   {Player: ai.NewReckonerPlayer(ai.DefaultSettings()), panics: true},
+		"illegal": {Player: ai.NewReckonerPlayer(ai.DefaultSettings())},
 	} {
 		state := start(t, engine.Seed{4}, allDefault())
 		seat, _ := engine.ToAct(state)
@@ -185,7 +185,7 @@ func TestTakeTurnWithIsRepeatableAndPure(t *testing.T) {
 		other := playOut(t, start(t, seed, allDefault()))
 		step := rapid.IntRange(0, len(all)-2).Draw(t, "step")
 		state := all[step]
-		players := rulePlayers()
+		players := reckonerPlayers()
 		first, err1 := ai.TakeTurnWith(state, players)
 		second, err2 := ai.TakeTurnWith(state, players)
 		if err1 != nil || err2 != nil {
@@ -218,8 +218,8 @@ func playWith(t reporter, seed engine.Seed, players [engine.Seats]ai.Player) []e
 func TestTakeTurnWithWholeGameReplays(t *testing.T) {
 	t.Parallel()
 	for _, seed := range fixedSeeds[:3] {
-		a := playWith(t, seed, rulePlayers())
-		b := playWith(t, seed, rulePlayers())
+		a := playWith(t, seed, reckonerPlayers())
+		b := playWith(t, seed, reckonerPlayers())
 		if !reflect.DeepEqual(a, b) {
 			t.Fatalf("seed %v: same seed and players gave different games", seed[0])
 		}

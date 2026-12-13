@@ -141,6 +141,11 @@
       "summary": "{ai, plural, one {# joueur IA} other {# joueurs IA}} · {filled}/4 places prises",
       "add": "Ajouter un joueur IA",
       "remove": "Retirer l’IA de la place {n}",
+      "player": {
+        "label": "Joueur IA de la place {n}",
+        "reckoner": "Reckoner",
+        "random": "Aléatoire"
+      },
       "none": "Aucun joueur IA pour l’instant.",
       "open": "{n, plural, =0 {Toutes les places sont prises} one {# place libre en attente d’un joueur} other {# places libres en attente de joueurs}}",
       "notHost": "L’hôte configure les joueurs IA de cette partie."

@@ -86,7 +86,7 @@ func countOf(samples []bidSample) map[bidSample]int {
 // The table of a run equals a count made from the engine's finished games.
 func TestBidTableEqualsACountFromTheEngine(t *testing.T) {
 	t.Parallel()
-	h := mustHeader(t, 6, "rule", "random", "rule", "random")
+	h := mustHeader(t, 6, "reckoner", "random", "reckoner", "random")
 	_, bids, _, err := Run(context.Background(), h, io.Discard, 2)
 	if err != nil {
 		t.Fatal(err)
@@ -119,7 +119,7 @@ func TestBidTableEqualsACountFromTheEngine(t *testing.T) {
 	}
 }
 
-// biddingFails plays as the rule player does but panics when asked to bid,
+// biddingFails plays as Reckoner does but panics when asked to bid,
 // so that the fallback bids for it every round.
 type biddingFails struct {
 	ai.Player
@@ -134,8 +134,8 @@ func (biddingFails) Bid(engine.BiddingView, *rand.Rand) int {
 func TestFallbackBidIsCountedAsRecorded(t *testing.T) {
 	t.Parallel()
 	players := [engine.Seats]ai.Player{
-		biddingFails{ai.NewRulePlayer(ai.DefaultSettings())},
-		ai.NewRulePlayer(ai.DefaultSettings()),
+		biddingFails{ai.NewReckonerPlayer(ai.DefaultSettings())},
+		ai.NewReckonerPlayer(ai.DefaultSettings()),
 	}
 	seed := engine.Seed{7}
 	game, samples, _, err := timedPlay(seed, players)
