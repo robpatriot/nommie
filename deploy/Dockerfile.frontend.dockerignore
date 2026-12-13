@@ -1,0 +1,6 @@
+# Only the front end's sources reach the builder, without what a local
+# install or build left behind.
+*
+!web
+web/node_modules
+web/dist

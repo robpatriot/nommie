@@ -113,12 +113,20 @@ func (w *writer) write(ctx context.Context, event engine.Event) error {
 		if !ok {
 			return fmt.Errorf("a bid was made in phase %d", w.before.Phase())
 		}
-		return w.q.InsertBid(ctx, db.InsertBidParams{
+		err := w.q.InsertBid(ctx, db.InsertBidParams{
 			GameID:   int64(w.id),
 			Round:    int16(bidding.Number),
 			Position: int16(len(bidding.Bids)),
 			Seat:     int16(e.Seat),
 			Tricks:   int16(e.Tricks),
+		})
+		if err != nil || !w.standIn(e.Seat) {
+			return err
+		}
+		return w.q.InsertStandInBid(ctx, db.InsertStandInBidParams{
+			GameID: int64(w.id),
+			Round:  int16(bidding.Number),
+			Seat:   int16(e.Seat),
 		})
 
 	case engine.TrumpChosen:
@@ -129,13 +137,23 @@ func (w *writer) write(ctx context.Context, event engine.Event) error {
 		if !ok {
 			return fmt.Errorf("a card was played in phase %d", w.before.Phase())
 		}
-		return w.q.InsertPlay(ctx, db.InsertPlayParams{
+		trick := int16(len(playing.Tricks) + 1)
+		err := w.q.InsertPlay(ctx, db.InsertPlayParams{
 			GameID:   int64(w.id),
 			Round:    int16(playing.Number),
-			Trick:    int16(len(playing.Tricks) + 1),
+			Trick:    trick,
 			Position: int16(len(playing.Plays)),
 			Seat:     int16(e.Seat),
 			Card:     e.Card.String(),
+		})
+		if err != nil || !w.standIn(e.Seat) {
+			return err
+		}
+		return w.q.InsertStandInPlay(ctx, db.InsertStandInPlayParams{
+			GameID: int64(w.id),
+			Round:  int16(playing.Number),
+			Trick:  trick,
+			Seat:   int16(e.Seat),
 		})
 
 	case engine.TrickStarted:
@@ -191,7 +209,26 @@ func (w *writer) writeTrump(ctx context.Context, e engine.TrumpChosen) error {
 	if n != 1 {
 		return fmt.Errorf("round %d is not stored as awaiting its trump", selection.Number)
 	}
-	return nil
+	if !w.standIn(e.Seat) {
+		return nil
+	}
+	return w.q.InsertStandInTrump(ctx, db.InsertStandInTrumpParams{
+		GameID: int64(w.id),
+		Round:  int16(selection.Number),
+		Seat:   int16(e.Seat),
+	})
+}
+
+// standIn reports whether seat was held, before the change, by an AI playing
+// for a human who had left. A leave and a move are separate changes, so the
+// seating before a move is the seating at the move.
+func (w *writer) standIn(seat engine.Seat) bool {
+	game, ok := started(w.before)
+	if !ok {
+		return false
+	}
+	ai, ok := game.Seats[seat].(engine.AI)
+	return ok && ai.Original.Player != 0
 }
 
 // writeTrickWon stores the winner of the trick just completed.

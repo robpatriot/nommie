@@ -19,8 +19,8 @@ Postgres ◄──────────────────────�
 
 - The page is a static single-page app. In development the Vite dev server
   serves it and passes `/api` to the Go server, so the page and the API share
-  one origin. Caddy is the front door in production; its configuration is
-  not in the repository yet.
+  one origin. Caddy is the front door on staging and in production
+  (`deploy/Caddyfile`): it serves the page's files and passes `/api` on.
 - The API is defined once, in `proto/nommie/v1/`. Go and TypeScript are
   generated from it into `internal/gen` and `web/src/gen`.
 - Any number of server processes can run against one database. They tell
@@ -59,6 +59,9 @@ Postgres ◄──────────────────────�
   engine's events. `storage.Load` is the one loader of a game: it copies
   stored values back and works none out. It sends its queries together, so a
   game is read in one round trip. Hands are not stored: they are the deal minus the cards played.
+  A bid, choice of trump or card that an AI made for a human who had left
+  is marked in a table of its own, as it is saved; the loader does not
+  read these marks.
 - **Streams send state, never events.** After a change a stream sends the
   whole game as its viewer may see it, and each snapshot replaces the last.
   The engine's events stay inside the server.
@@ -129,7 +132,8 @@ Programs, in `cmd/`:
 |---|---|
 | `cmd/server` | The server. `main.go` builds every part and owns shutdown |
 | `cmd/migrate` | Applies the schema |
-| `cmd/fakeidp` | A fake identity provider for development and tests |
+| `cmd/healthcheck` | Asks a server whether it is ready, for the container health check of an image with no shell |
+| `cmd/fakeidp` | A fake identity provider for development, tests and local staging |
 | `cmd/simulator` | Plays AI-only games in memory to compare players |
 
 Go packages, in `internal/`, from the rules outwards:
@@ -153,6 +157,7 @@ Go packages, in `internal/`, from the rules outwards:
 | `trace` | Trace ids and the log handler that adds them |
 | `simulator` | The simulator's games and records |
 | `fakeidp`, `testdb`, `storage/storagetest` | Test support: the fake identity provider, per-test databases, stored games brought to a late point of play |
+| `stagingcheck` | The staging check: tests of local staging as a whole |
 | `gen` | Generated from `proto/`; never edited |
 
 The front end, in `web/src/`:
@@ -173,7 +178,8 @@ The front end, in `web/src/`:
 
 Elsewhere: `proto/nommie/v1/` defines the API, and `scripts/generate`
 produces both `gen` folders from it; `deploy/` holds the Compose files for
-Postgres in development; `scripts/` holds the tools every check runs
+Postgres in development, and the images, stack files, Caddyfile and deploy
+script of staging (`docs/staging.md`); `scripts/` holds the tools every check runs
 through; the `justfile` names the everyday commands.
 
 ## Where a change goes
@@ -225,6 +231,7 @@ through; the `justfile` names the everyday commands.
 | The table's layout | `docs/table-layout.md` |
 | Tests | `docs/testing.md` |
 | Worktrees | `docs/worktrees.md` |
+| Local staging: the images, the stacks and a deploy | `docs/staging.md` |
 | Pinned tools and the repository on GitHub | `docs/development.md` |
 | A guided tour of the code | `docs/walkthrough.md` |
 | Why the lasting choices were made | `docs/adr/` |

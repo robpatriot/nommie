@@ -88,3 +88,22 @@ run-web:
 # this machine only.
 fakeidp *args:
     {{dev}} scripts/fakeidp {{args}}
+
+# Build the images a stack runs, tagged with the commit. Refuses
+# uncommitted work unless given --allow-dirty.
+build-images *args:
+    @scripts/build-images {{args}}
+
+# Build the images from the working tree and deploy local staging at
+# https://localhost:8443 (docs/staging.md).
+staging:
+    @scripts/staging up
+
+# Remove local staging's stacks. Its data is kept.
+staging-down:
+    @scripts/staging down
+
+# Remove local staging's stacks, its data and the images built from
+# uncommitted work.
+staging-reset:
+    @scripts/staging reset

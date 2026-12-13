@@ -168,6 +168,39 @@ CREATE TABLE plays (
     FOREIGN KEY (game_id, round, trick) REFERENCES tricks ON DELETE CASCADE
 );
 
+-- A move an AI made for a human who had left the game and kept their
+-- seat. A row is written with the move and never changed: a human's move
+-- has none, and nor has a move of an AI the host added. The human is the
+-- one on the seat's row. Nothing here is read to load a game.
+CREATE TABLE stand_in_bids (
+    game_id bigint   NOT NULL,
+    round   smallint NOT NULL,
+    seat    smallint NOT NULL,
+    PRIMARY KEY (game_id, round, seat),
+    FOREIGN KEY (game_id, round, seat)
+        REFERENCES bids (game_id, round, seat) ON DELETE CASCADE
+);
+
+CREATE TABLE stand_in_plays (
+    game_id bigint   NOT NULL,
+    round   smallint NOT NULL,
+    trick   smallint NOT NULL,
+    seat    smallint NOT NULL,
+    PRIMARY KEY (game_id, round, trick, seat),
+    FOREIGN KEY (game_id, round, trick, seat)
+        REFERENCES plays (game_id, round, trick, seat) ON DELETE CASCADE
+);
+
+-- The seat is the one the engine states chose the trump.
+CREATE TABLE stand_in_trumps (
+    game_id bigint   NOT NULL,
+    round   smallint NOT NULL,
+    seat    smallint NOT NULL CHECK (seat BETWEEN 0 AND 3),
+    PRIMARY KEY (game_id, round),
+    FOREIGN KEY (game_id, round)
+        REFERENCES rounds (game_id, number) ON DELETE CASCADE
+);
+
 -- Written when a round ends. Each value can be recomputed from the bids and
 -- the plays, and a test checks that it matches.
 CREATE TABLE round_scores (
@@ -223,5 +256,5 @@ CREATE TABLE admin_audit (
 
 -- +goose Down
 
-DROP TABLE admin_audit, game_results, round_scores, plays, tricks, bids, rounds, game_seats, games, sessions, user_settings, users;
+DROP TABLE admin_audit, game_results, round_scores, stand_in_trumps, stand_in_plays, stand_in_bids, plays, tricks, bids, rounds, game_seats, games, sessions, user_settings, users;
 DROP TYPE admin_action, occupant_kind, trump, game_phase, locale, theme, colour_scheme;

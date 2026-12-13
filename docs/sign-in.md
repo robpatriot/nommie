@@ -148,6 +148,14 @@ a new person, and the same email is the same person every time. It listens
 on this machine only and refuses any other address, because it will sign in
 anyone, the admin included.
 
+**On local staging** it runs as a service of the stack, at
+`http://fakeidp.localhost:8091` (`docs/staging.md`). There its container's
+address is not loopback, so it runs with `-beyond-loopback`, which allows
+listening on any address, and `-issuer`, the address it is reached at when
+that is not `http://` followed by its listening address. A program signs in
+as below, against `https://localhost:8443` without verifying the
+certificate.
+
 **A program signs in** with two requests and a cookie jar, with no browser.
 The callback comes back to `PUBLIC_URL`, which in development is the front
 end's dev server, so it must be running as well as the server and the

@@ -1,0 +1,92 @@
+# The main stack: every long-running service, defined once, with nothing
+# that differs between environments. stack.<environment>.yaml adds what
+# does. Deploy only with deploy/deploy, which holds the order of a deploy;
+# the migration and the publish step are stacks of their own, migrate.yaml
+# and publish.yaml.
+#
+# Read from the deploy's environment: IMAGE_TAG, BACKEND_REPLICAS, STACK and
+# CADDYFILE_HASH. Nothing else, so that no development setting from .env
+# reaches a stack.
+
+x-logging: &logging
+  # Bounded, so that a chatty service cannot fill the disk.
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    # The stock image, at the version deploy/compose.yaml names.
+    image: postgres:18.7
+    # An init process is process 1, so that an orphaned process is not
+    # adopted by Postgres, which takes one that fails for a crashed child.
+    init: true
+    healthcheck:
+      # Over TCP, not the socket: while a new volume is being set up the
+      # image runs a temporary server on the socket alone.
+      test: ["CMD-SHELL", "exec pg_isready --host localhost --username \"$$POSTGRES_USER\" --dbname \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    logging: *logging
+
+  backend:
+    image: nommie-backend:${IMAGE_TAG:?}
+    environment:
+      LISTEN_ADDR: ":8080"
+      # Caddy, on the stack's private network, says who the caller is.
+      TRUSTED_PROXIES: private
+    healthcheck:
+      # The image has no shell: the health check is a program of its own.
+      test: ["CMD", "/usr/local/bin/healthcheck"]
+      interval: 2s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+      start_interval: 1s
+    # The server's own shutdown takes up to ten seconds. Docker's default
+    # grace is also ten, after which it kills the process, so the two would
+    # collide.
+    stop_grace_period: 15s
+    deploy:
+      replicas: ${BACKEND_REPLICAS:-1}
+      update_config:
+        # A new backend is ready before an old one stops.
+        parallelism: 1
+        order: start-first
+        monitor: 5s
+    logging: *logging
+
+  caddy:
+    image: caddy:2.11.9
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      # The publish step is the only writer.
+      - site:/srv:ro
+      - caddy-data:/data
+    logging: *logging
+
+networks:
+  default:
+    # Named and attachable, so that the job stacks can join it.
+    name: ${STACK:?}_default
+    attachable: true
+
+configs:
+  caddyfile:
+    # A config cannot be changed in place: new contents take a new name.
+    # Config names are global to the swarm, so the stack's is in it too.
+    name: ${STACK:?}_caddyfile-${CADDYFILE_HASH:?}
+    file: ./Caddyfile
+
+volumes:
+  postgres-data:
+  site:
+    # Named, so that publish.yaml can name it.
+    name: ${STACK:?}_site
+  caddy-data:

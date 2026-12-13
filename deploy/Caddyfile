@@ -1,0 +1,45 @@
+# The front door of every environment: the front end's files, and /api
+# passed to the backends. The site's address comes from the environment of
+# the Caddy service, set in each environment's file of differences.
+{
+	admin off
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# The backends' health endpoints are for Swarm alone. They sit outside
+	# /api and so never reach a backend from here; this block keeps the page
+	# fallback from answering them either.
+	@private path /healthz /readyz
+	handle @private {
+		respond 404
+	}
+
+	handle /api/* {
+		# By the service's name: Swarm picks a backend for each connection.
+		# Not buffered, so that a server stream's messages pass at once.
+		reverse_proxy backend:8080 {
+			flush_interval -1
+		}
+	}
+
+	# Built files carry a hash of their contents in their names, so a name
+	# never changes its contents.
+	handle /assets/* {
+		root * /srv
+		@exists file
+		header @exists Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Every other path is a page of the app, which routes in the browser.
+	# The page itself must be asked for again on every visit, so that a new
+	# deploy's page, naming the new files, is seen.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		header Cache-Control "no-cache"
+		file_server
+	}
+}

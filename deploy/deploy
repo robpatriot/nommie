@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+# Deploys images already built to one environment's stacks, in order, and
+# stops with a non-zero exit at the first step that fails:
+#
+#   1. on a first deploy, the main stack, so that Postgres and the network
+#      exist (the backends restart until the migration has run);
+#   2. wait until Postgres is running and healthy;
+#   3. the migration job, and its result;
+#   4. the main stack, and wait until its services have converged;
+#   5. the publish job, and its result;
+#   6. ask the site, through Caddy, for its page and for one call of the API.
+#
+#   IMAGE_TAG=<tag> deploy/deploy <environment>
+#
+# IMAGE_TAG is required: the tag of nommie-backend, nommie-frontend and, on
+# local staging, nommie-fakeidp. BACKEND_REPLICAS is the number of backends,
+# 1 when unset. The environment names deploy/stack.<environment>.yaml and
+# deploy/migrate.<environment>.yaml, and the stack nommie-<environment>.
+#
+# The one-shot steps are replicated jobs, each in a stack of its own: a
+# `docker stack deploy` runs every job in the stack again beside every
+# service's update, so a job in the main stack would run during the
+# backends' update, not before or after it. Deploying a job's stack is how
+# it is run again. Its result is read from the task of the run just started:
+# `--detach=false` never returns when a job fails.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+[ $# -eq 1 ] || { echo "usage: IMAGE_TAG=<tag> deploy/deploy <environment>" >&2; exit 2; }
+env_name=$1
+[ -f "stack.$env_name.yaml" ] || { echo "deploy: no environment $env_name (no deploy/stack.$env_name.yaml)" >&2; exit 2; }
+[ -n "${IMAGE_TAG:-}" ] || { echo "deploy: IMAGE_TAG is required" >&2; exit 2; }
+
+export IMAGE_TAG
+export BACKEND_REPLICAS=${BACKEND_REPLICAS:-1}
+export STACK=nommie-$env_name
+CADDYFILE_HASH=$(sha256sum Caddyfile | cut -c1-12)
+export CADDYFILE_HASH
+
+# A step that has not finished in this time has failed: an image that is
+# missing, for one, leaves its task pending for ever.
+STEP_TIMEOUT=120
+# How long the site has to answer at the end: Caddy may just have been
+# replaced.
+SITE_TIMEOUT=30
+
+log() { printf '%s deploy: %s\n' "$(date +%T)" "$*" >&2; }
+
+stack_deploy() {
+  # Local images: without --resolve-image never each deploy warns that the
+  # image is on no registry.
+  docker stack deploy --resolve-image never --prune --quiet "$@" >/dev/null
+}
+
+# logs_of TASK prints a task's log. docker service logs has been seen to
+# print everything and never exit, so it has a limit.
+logs_of() {
+  timeout 10 docker service logs --raw "$1" >&2 || true
+}
+
+# run_job NAME deploys the job's stack, which runs the job again, and waits
+# for that run's task to finish. It fails if the task does.
+run_job() {
+  local name=$1 stack=$STACK-$1 service=$STACK-$1_$1
+  local files=(-c "$name.yaml")
+  [ ! -f "$name.$env_name.yaml" ] || files+=(-c "$name.$env_name.yaml")
+  log "running $name"
+  stack_deploy --detach=true "${files[@]}" "$stack"
+  local iteration task state
+  iteration=$(docker service inspect "$service" --format '{{.JobStatus.JobIteration.Index}}')
+  local deadline=$((SECONDS + STEP_TIMEOUT))
+  while ((SECONDS < deadline)); do
+    # Each run's task carries the job's run number; older runs stay listed.
+    while read -r task; do
+      state=$(docker inspect "$task" --format '{{.JobIteration.Index}} {{.Status.State}}')
+      [[ ${state%% *} == "$iteration" ]] || continue
+      case ${state#* } in
+        complete)
+          log "$name complete"
+          return 0
+          ;;
+        failed | rejected | shutdown | orphaned)
+          log "$name ${state#* }: $(docker inspect "$task" --format '{{.Status.Err}}')"
+          logs_of "$task"
+          return 1
+          ;;
+      esac
+    done < <(docker service ps -q --no-trunc "$service")
+    sleep 1
+  done
+  log "$name did not finish within ${STEP_TIMEOUT}s"
+  return 1
+}
+
+# wait_healthy SERVICE waits until every replica of a service is running
+# and, where it has a health check, healthy: Swarm counts a task as running
+# only once its health check passes.
+wait_healthy() {
+  local deadline=$((SECONDS + STEP_TIMEOUT)) replicas
+  until replicas=$(docker service ls --filter "name=$1" --format '{{.Name}} {{.Replicas}}' |
+    awk -v n="$1" '$1 == n { print $2 }') &&
+    [[ -n $replicas && ${replicas%%/*} == "${replicas##*/}" ]]; do
+    ((SECONDS < deadline)) || { log "$1 not running within ${STEP_TIMEOUT}s ($replicas)"; return 1; }
+    sleep 1
+  done
+}
+
+# check_site asks the site, from outside the stack and through Caddy, for
+# its page and for one call of the API that only a backend answers. Its
+# address is read from the Caddy service as deployed, so that it is written
+# in one place.
+check_site() {
+  local site
+  site=$(docker service inspect "${STACK}_caddy" \
+    --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' |
+    sed -n 's/^SITE_ADDRESS=//p')
+  [ -n "$site" ] || { log "no SITE_ADDRESS on ${STACK}_caddy"; return 1; }
+  local curl=(curl --silent --max-time 5)
+  # Caddy's own certificate on localhost is trusted by nothing here.
+  case "$site" in
+    https://localhost:* | https://localhost | https://*.localhost:* | https://*.localhost) curl+=(--insecure) ;;
+  esac
+  log "asking $site"
+  local deadline=$((SECONDS + SITE_TIMEOUT)) page=failed api=failed body
+  while ((SECONDS < deadline)); do
+    if [ "$page" != ok ]; then
+      body=$("${curl[@]}" --fail "$site/" 2>/dev/null) && [[ $body == *'<div id="root">'* ]] && page=ok
+    fi
+    if [ "$api" != ok ]; then
+      # Signed out, GetMe answers the API's own error, which shows that a
+      # backend answered and not Caddy's page.
+      body=$("${curl[@]}" -H 'Content-Type: application/json' --data '{}' \
+        "$site/api/nommie.v1.UserService/GetMe" 2>/dev/null) &&
+        [[ $body == *'"code":"unauthenticated"'* ]] && api=ok
+    fi
+    [[ $page == ok && $api == ok ]] && { log "the site answers"; return 0; }
+    sleep 1
+  done
+  [ "$page" = ok ] || log "the page did not answer 200 with the app within ${SITE_TIMEOUT}s"
+  [ "$api" = ok ] || log "the API did not answer GetMe from a backend within ${SITE_TIMEOUT}s"
+  return 1
+}
+
+main_stack=(-c stack.yaml -c "stack.$env_name.yaml")
+
+if ! docker network inspect "${STACK}_default" >/dev/null 2>&1; then
+  log "first deploy: creating $STACK"
+  stack_deploy --detach=true "${main_stack[@]}" "$STACK"
+fi
+wait_healthy "${STACK}_postgres"
+
+run_job migrate
+
+log "updating $STACK to $IMAGE_TAG with $BACKEND_REPLICAS backend(s)"
+# Waits, service by service, until each runs its new tasks, healthy where
+# it has a health check, and fails when an update pauses. The old tasks
+# then keep serving.
+stack_deploy --detach=false "${main_stack[@]}" "$STACK"
+
+run_job publish
+
+check_site
+log "deployed $IMAGE_TAG"

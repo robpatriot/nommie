@@ -25,6 +25,20 @@ its output arrives a batch at a time, as each batch ends.
 
 A scope with no runner yet exits 3; `scripts/test --help` gives the exit codes.
 
+## The staging check
+- `scripts/test staging --integration` checks local staging as a whole
+  (`docs/staging.md`). It resets local staging, starts it with two backends
+  from the working tree, runs the tests of `internal/stagingcheck` and
+  leaves staging running. The `staging` area has this tier alone.
+- It runs only when named: `scripts/test` and `scripts/test --all-tiers`
+  leave it out, because it replaces local staging and takes minutes. CI runs
+  it on every change.
+- Its files begin with `//go:build staging`. Its tests redeploy, so none
+  runs in parallel, and each leaves two healthy backends on the tag it
+  found.
+- They alone may wait on real time, because they watch real containers.
+  Each wait polls with a limit.
+
 ## Integration tests
 - Run them with `scripts/test backend --integration`. It needs Docker: it
   starts the Postgres of `deploy/compose.yaml` if it is not running.
@@ -77,7 +91,8 @@ A scope with no runner yet exits 3; `scripts/test --help` gives the exit codes.
 
 ## Writing tests
 - Tests are deterministic. Never wait on real time: no sleeps or delays.
-  Control when asynchronous work progresses.
+  Control when asynchronous work progresses. The staging check is the one
+  exception (above).
 - In the front end, let pending asynchronous work run with `settle()` from
   `web/src/test/fakeClock.ts`, not a zero timer: Node holds each timer for at
   least a millisecond, which adds up to seconds in a test of many steps.
