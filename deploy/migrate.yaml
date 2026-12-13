@@ -1,0 +1,21 @@
+# The migration, a stack of its own: each `docker stack deploy` of it runs
+# the job again. A job in the main stack would run beside the backends'
+# update instead of before it. deploy/deploy deploys it and waits for it.
+services:
+  migrate:
+    image: nommie-backend:${IMAGE_TAG:?}
+    entrypoint: ["/usr/local/bin/migrate"]
+    deploy:
+      mode: replicated-job
+      restart_policy:
+        condition: none
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  default:
+    name: ${STACK:?}_default
+    external: true

@@ -113,7 +113,9 @@ Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api`
 - Add the dynamic DNS plugin (`caddy-dynamicdns`) to the same image, so Caddy also keeps the DNS record pointed at the current address. This replaces the separate updater process on the host. The record is DNS-only, not proxied.
 - Retire the old updater only after the plugin has been seen to update the record. If the plugin proves unreliable, keep the updater.
 - The image carries no frontend files. Caddy serves them from a volume that a deploy fills (D-47), so a frontend change does not replace Caddy.
-- Development needs neither plugin.
+- Development needs neither plugin, and local staging runs the stock Caddy image. Whether and when the custom image is built is decided with public staging, which serves a real name.
+
+**Staging comes in two:** local staging, `https://localhost:8443` on the development machine, signing in through the fake identity provider, checked in CI on every change; and public staging, the same stack under a real name on port 443 with Google sign-in, a stack of its own.
 
 ### D-07 — Protobuf with Connect
 
@@ -128,7 +130,7 @@ Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api`
 - While there is one instance, a deploy causes a brief reconnect for anyone playing, which the liveness rules make harmless. From step 11 a deploy replaces the backend without interrupting games (D-47).
 - **Two tests set the count to two.** Both are built long before production has a second instance and run only in the test environment.
   - With the streams (step 6 of D-51): two instances share one database, and a move made through one arrives on a stream held by the other. It is a Go test and needs no browser.
-  - With the game room (step 7): the complete game in a real browser (D-41), with a player on each instance. It waits for step 7 because until then no page exists for a browser to play. It runs against the staging stack (D-44), where Caddy spreads calls across the two; the Vite dev server sends to one backend only. How it runs there, in CI included, is settled when it is built.
+  - With the game room (step 7): the complete game in a real browser (D-41), with a player on each instance. It waits for step 7 because until then no page exists for a browser to play. It runs against local staging (D-44), where Caddy spreads calls across the two; the Vite dev server sends to one backend only. It runs in `scripts/test staging --integration`, in CI's `staging` job, and tells the backends apart by `docker service logs`.
   - Until step 11 they are the only checks that the rules above still hold; a rule broken unnoticed would otherwise surface only then, in code finished long before.
 
 ---
@@ -532,8 +534,8 @@ Not yet built:
 
 ### D-44 — Task runner, toolchains and environment
 
-- **No Caddy in development.** The Vite dev server proxies `/api` to the backend. Caddy runs only in staging and production. Staging is the whole stack in Docker on the development machine, from the production images and on Docker Swarm as production is, started by the command that runs the production stack locally (D-47), so Caddy's configuration is exercised there before it reaches production.
-- **Environment:** load it automatically from a git-ignored `.env` file in development. Commit an example file. Staging and production have no env file: their settings are in the stack's files and their credentials in Swarm's secret store (D-47).
+- **No Caddy in development.** The Vite dev server proxies `/api` to the backend. Caddy runs only in staging and production. Staging is the whole stack in Docker on the development machine, from the production images and on Docker Swarm as production is, so Caddy's configuration is exercised there before it reaches production. It comes in two (D-06): local staging, started by `scripts/staging up`, and public staging. Local staging runs the stock Caddy image; the custom image (D-06) is decided with public staging.
+- **Environment:** load it automatically from a git-ignored `.env` file in development. Commit an example file. Staging and production have no env file: their settings are in the stack's files. Local staging's credentials are throwaway and written plainly in its file of differences; those of public staging and production are in Swarm's secret store (D-47).
 
 ### D-46 — Continuous integration from the first commit
 
@@ -541,7 +543,6 @@ Not yet built:
 
 - Protobuf lint, and a check for changes that would break existing clients. Once the backend refuses pages that are too old (stage three of D-47), a change that overrides this check raises the compatibility number in the same pull request.
 - From stage three of D-47: a check that a migration removes nothing the deployed version's queries still use.
-- A build of the production images (D-47). It is published nowhere until deployment is automatic (step 10 of D-51).
 
 ### D-47 — Deployment
 
@@ -561,14 +562,14 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 
 **Building**
 
-- **One command builds the images.** A `just` command builds them from a clean, committed checkout and tags each with the exact commit. It refuses to run with uncommitted changes. No image is ever tagged only "latest".
-- **The deploy script on the host runs that command,** then the migration step, then restarts the backends (D-09), then publishes the frontend. It is given a version tag and deploys that tag's commit. Go and Vite builds are light enough for the host.
+- **One command builds the images.** A `just` command builds them from a clean, committed checkout and tags each with the exact commit. It refuses to run with uncommitted changes unless given `--allow-dirty`, which only local staging passes: it builds the working tree and tags the images `<commit>-dirty-<time>`, so no image claims a commit it is not. No image is ever tagged "latest".
+- **The deploy script deploys images already built and builds nothing:** the migration step, then the backends (D-09), then the frontend. The command that builds and then deploys is `scripts/staging up` on local staging; the host's own, which is given a version tag and deploys that tag's commit, is written with the first production deploy. Go and Vite builds are light enough for the host.
 - **CI runs the same build on every change and, in this stage, publishes nothing** (D-46), so a broken build is found before a deploy.
 - Keep the previous images on the host.
 - **A rollback is a new release on the earlier commit.** Give that commit a new version tag and deploy it as any other.
   - The deploy script compares its target with the commit that is running. When the target is an ancestor of it, the script reverses its order: the frontend first, then the backends.
   - It goes one deploy back only, and the database is never rolled back (stage three).
-- **A second command runs the whole production stack locally** from the same images, as a check before deploying.
+- **A second command runs the whole production stack locally** from the same images, as a check before deploying: `scripts/staging up`, local staging.
 - **The version is the name of a git tag and lives nowhere else.** No file in the repository holds it and no build is given it.
   - Tags are date-based: `v2027.3.1` is the first release of March 2027 and `v2027.3.2` the second. `v2027.3.1-rc.1` is a candidate, for staging.
   - Every deploy has a tag, from stage one: tag the commit, then run the deploy script on the host, naming the tag. Stage two changes only what starts the script.
@@ -579,7 +580,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 - **Containers in production:** Caddy, the backend (D-09), Postgres, and two one-shot steps: the migration runner and the frontend publish step. Only Caddy publishes ports; the others are reachable only on the private container network.
 - **Backend image:** a multi-stage build that leaves a static Go binary in a minimal base image with no shell or package manager, running as a non-root user. The same image carries the server and the migration runner.
 - **Every container runs as a non-root user** where its image allows it, not only the backend. Check Caddy, Postgres and the one-shot steps when they are built, and record any that cannot, with the reason.
-- **Caddy image:** the custom build (D-06). It holds no frontend files.
+- **Caddy image:** the custom build (D-06) in production; local staging runs the stock image, and when the custom one is built is decided with public staging. It holds no frontend files.
 - **Frontend image:** the built frontend files and the means to copy them. It runs only as the publish step.
 - **Postgres:** the stock official image, pinned to a version, with no changes (D-49). Give it a health check. In a stack no service waits for another (below), so it is the deploy script that puts the migration and the backends after it. Production has no test database.
 - **Define each service once.** Staging and production share one stack definition, with a small file for each that holds only its differences. Development keeps Compose and `.env` (D-44).

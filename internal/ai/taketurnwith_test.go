@@ -200,7 +200,7 @@ func TestTakeTurnWithIsRepeatableAndPure(t *testing.T) {
 	})
 }
 
-func playWith(t *testing.T, seed engine.Seed, players [engine.Seats]ai.Player) []engine.State {
+func playWith(t reporter, seed engine.Seed, players [engine.Seats]ai.Player) []engine.State {
 	t.Helper()
 	state := start(t, seed, allDefault())
 	states := []engine.State{state}

@@ -1,0 +1,23 @@
+# check=skip=InvalidDefaultArgInFrom
+# The version arguments have no default on purpose: scripts/build-images passes them.
+# The backend image: the server, the migration runner and the health check,
+# on a base with no shell, running as a non-root user. scripts/build-images
+# builds it from the repository root and passes the Go version from go.mod.
+ARG GO_VERSION
+FROM golang:${GO_VERSION} AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd cmd
+COPY internal internal
+# cmd/fakeidp is never built here: the fake identity provider signs in anyone
+# and has an image of its own.
+RUN CGO_ENABLED=0 go build -trimpath -o /out/server ./cmd/server \
+ && CGO_ENABLED=0 go build -trimpath -o /out/migrate ./cmd/migrate \
+ && CGO_ENABLED=0 go build -trimpath -o /out/healthcheck ./cmd/healthcheck
+
+FROM gcr.io/distroless/static-debian13:nonroot
+COPY --from=build /out/ /usr/local/bin/
+USER nonroot:nonroot
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/server"]

@@ -1,0 +1,66 @@
+# Local staging's differences: https://localhost:8443, signing in through
+# the fake identity provider at http://fakeidp.localhost:8091. A name under
+# .localhost is loopback in a browser and on this machine with no
+# configuration, and inside the stack the network alias below makes it the
+# provider, so the browser and the backends reach it by one address.
+#
+# The credentials are throwaway and written here plainly: local staging
+# holds no data worth keeping, and the server accepts a plain-http provider
+# only for a site on this machine.
+services:
+  postgres:
+    environment:
+      POSTGRES_USER: nommie
+      POSTGRES_PASSWORD: nommie-local
+      POSTGRES_DB: nommie
+
+  backend:
+    environment:
+      DATABASE_URL: postgres://nommie:nommie-local@postgres:5432/nommie
+      PUBLIC_URL: https://localhost:8443
+      OIDC_ISSUER_URL: http://fakeidp.localhost:8091
+      GOOGLE_CLIENT_ID: nommie-local
+      GOOGLE_CLIENT_SECRET: nommie-local-secret
+      ADMIN_EMAIL: admin@example.test
+
+  caddy:
+    environment:
+      # Caddy issues a certificate from its own authority for localhost.
+      SITE_ADDRESS: https://localhost:8443
+    ports:
+      # 8080 is left to the development server.
+      - target: 8443
+        published: 8443
+        protocol: tcp
+        mode: host
+
+  fakeidp:
+    image: nommie-fakeidp:${IMAGE_TAG:?}
+    command:
+      - -beyond-loopback
+      - -addr
+      - ":8091"
+      - -issuer
+      - http://fakeidp.localhost:8091
+      - -client-id
+      - nommie-local
+      - -client-secret
+      - nommie-local-secret
+      - -redirect-url
+      - https://localhost:8443/api/auth/callback
+    networks:
+      default:
+        aliases: [fakeidp.localhost]
+    # A Swarm service cannot publish on loopback alone, so another machine
+    # on the same network can sign in here as anyone. Accepted: the data is
+    # throwaway and no router forwards this port.
+    ports:
+      - target: 8091
+        published: 8091
+        protocol: tcp
+        mode: host
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

@@ -8,7 +8,8 @@ usage() {
   cat <<'EOF'
 Usage: scripts/test [AREA] [TIER...] [-- RUNNER_ARGS]
 
-AREA    all (default) | backend | frontend
+AREA    all (default) | backend | frontend | staging
+        all is backend and frontend: staging runs only when named
 TIER    --unit (default) | --integration | --e2e | --all-tiers
 --      pass remaining arguments to the runner (needs one area and one tier)
 -v, --verbose   show every test and the runner's full output (Go's
@@ -22,9 +23,15 @@ Examples:
   scripts/test backend -- -rapid.checks=2000 ./internal/engine
   scripts/test frontend -- src/App.test.tsx
   scripts/test backend --integration
+  scripts/test staging --integration
 
 The backend integration tier needs Docker: it starts Postgres if it is not
 running, and builds its own test databases on every run.
+
+The staging area has the integration tier alone: the staging check. It
+resets local staging, starts it with two backends from the working tree,
+runs the check and leaves staging running. It needs an active swarm and
+takes minutes.
 
 Output: one line on success; failing tests and their errors on failure.
         With --verbose, everything the runner prints, then that one line.
@@ -39,7 +46,7 @@ runner_args=()
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    all | backend | frontend) area=$1 ;;
+    all | backend | frontend | staging) area=$1 ;;
     --unit) tiers+=(unit) ;;
     --integration) tiers+=(integration) ;;
     --e2e) tiers+=(e2e) ;;
@@ -309,6 +316,42 @@ run() {
       fi
       # With --verbose the failures have been shown already.
       [ $verbose -eq 1 ] || printf '%s' "$out" | grep -Ev '^(ok|\?) |^FAIL$'
+      return 1
+      ;;
+    staging/integration)
+      local log
+      log=$(mktemp) || return 1
+      if ! { scripts/staging reset && BACKEND_REPLICAS=2 scripts/staging up; } >"$log" 2>&1; then
+        cat "$log"
+        rm -f "$log"
+        echo "starting local staging failed"
+        return 1
+      fi
+      [ $verbose -eq 1 ] && cat "$log"
+      rm -f "$log"
+      # Below the CI job's fifteen minutes, which also cover building the
+      # images, so that a hung test is ended by go test, with its stacks.
+      local flags=(-tags staging -count=1 -timeout 8m)
+      [ $verbose -eq 1 ] && flags+=(-v)
+      local pkgs=() args=() arg status=0
+      for arg in "$@"; do
+        case "$arg" in
+          ./*) pkgs+=("$arg") ;;
+          *) args+=("$arg") ;;
+        esac
+      done
+      [ ${#pkgs[@]} -gt 0 ] || pkgs=(./internal/stagingcheck)
+      out=$(go test "${flags[@]}" "${args[@]}" "${pkgs[@]}" 2>&1) || status=1
+      [ $verbose -eq 1 ] && printf '%s\n' "$out"
+      if [ $status -eq 0 ]; then
+        # As for the backend: a filter that matches nothing must not pass.
+        if [ $# -gt 0 ] && ! printf '%s' "$out" | grep -E '^ok ' | grep -qv 'no tests to run'; then
+          echo "no Go tests matched: $*"
+          return 1
+        fi
+        return 0
+      fi
+      [ $verbose -eq 1 ] || printf '%s\n' "$out" | grep -Ev '^(ok|\?) |^FAIL$'
       return 1
       ;;
     frontend/unit)

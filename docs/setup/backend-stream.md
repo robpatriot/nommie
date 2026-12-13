@@ -1,8 +1,8 @@
 # Back end: the rest of step 6
 
-Step 6 is the API and sign-in, planned as nine pull requests. The first
-eight and the ninth's first unit, `just dev`, are built, described in
-`docs/api.md`, `docs/live-updates.md`, `docs/ai-turns.md`,
+Step 6 is the API and sign-in, planned as nine pull requests, all built;
+the ninth's second unit is local staging (`docs/staging.md`). They are
+described in `docs/api.md`, `docs/live-updates.md`, `docs/ai-turns.md`,
 `docs/sign-in.md` and `docs/web-app.md` ("Running it"), with the records
 in `docs/adr/`. This file holds what is left.
 
@@ -14,38 +14,43 @@ go through the matching sections of
 Propose each pull request's approach before building it, and raise its open
 points then.
 
-## Ninth pull request, second unit: the staging stack
+## Next: public staging
 
-Caddy, the backend and Postgres in Docker on the development machine, from
-the production images, on Docker Swarm as production does. Design it from
-the Swarm spike's findings in `deployment-stream.md` and its files on the
-unmerged branch `spike-swarm`. Once the stack is built, delete the unmerged
-spike branches, `spike-swarm` and `spike-streaming`. The complete game in a
-browser against two backends (step 7) runs on the staging stack; how is to be discussed here,
-before anything is built. Points for its design session, none decided:
+Local staging is built (`docs/staging.md`). Public staging is the same
+stack reachable from the internet, a unit with its own design session.
 
-- How staging signs people in: the fake identity provider as a container
-  that both the browser and the backends reach at one address, which would
-  mean letting it listen beyond loopback inside its container, or a real
-  client at Google.
-- Whether staging serves `https` with Caddy's own certificate.
-- Whether the Caddy image carries the two production plugins yet.
-- How the number of backends is set, and how Caddy finds them.
-- Whether CI builds the images and checks the stack.
+Known:
 
-Already settled, to carry into it:
+- It serves port 443, forwarded by the router of the development
+  machine's connection. That port is free there now and stays free: nothing
+  else on that connection uses it.
+- It signs in through Google. The server needs an https `PUBLIC_URL` and a
+  client registered at Google with the redirect address `PUBLIC_URL`
+  followed by `/api/auth/callback`. The fake provider cannot serve it: the
+  server accepts a plain-http provider only for a site on this machine.
+- It is a second stack, `nommie-staging`, with `deploy/stack.staging.yaml`
+  and `deploy/migrate.staging.yaml`, deployed by `deploy/deploy staging`.
 
-- Forward `/api` alone. The readiness endpoint runs a query on every
-  request and has no limit, so `/healthz` and `/readyz` stay off the public
-  side (D-06).
-- Set `TRUSTED_PROXIES` to `private` behind Caddy; it is unset in
-  development, where the dev server passes calls on and adds no
-  `X-Forwarded-For`.
-- A stream stuck sending to a caller that stopped reading without closing
-  is not ended by shutdown, which then takes its full ten seconds and exits
-  with an error. Accepted: behind Caddy the caller is always Caddy,
-  which reads. A write deadline on each send would cure it, and needs the
-  response writer passed to the stream. Look again here if it is ever seen.
+To decide in its design session:
+
+- The name, and how its DNS record follows a changing address.
+- How the certificate is obtained: Caddy's own challenge on port 443 with
+  the stock image, or the Cloudflare DNS challenge with the custom image
+  and its two plugins (D-06).
+- Credentials in Swarm's secret store, which needs the server to read a
+  setting from a file named by a variable ending in `_FILE` (D-47).
+- Whether the two database roles (D-47) come with it.
+- `ALLOWED_EMAILS`, so that strangers cannot sign up.
+- Docker Desktop hides callers' addresses on this machine, so every
+  outside caller shares one rate limit there.
+- Whether a deploy to it uses a clean build and a version tag.
+
+Carried from step 6, still open: a stream stuck sending to a caller that
+stopped reading without closing is not ended by shutdown, which then takes
+its full ten seconds and exits with an error. Accepted: behind Caddy the
+caller is always Caddy, which reads. A write deadline on each send would
+cure it, and needs the response writer passed to the stream. Look again if
+it is ever seen.
 
 ## Not yet placed
 

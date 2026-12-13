@@ -2,9 +2,9 @@ package ai
 
 // Settings holds everything that can be varied in the rule player: a switch
 // for each piece of reasoning whose worth is in doubt, so that it can be
-// measured with and without it, and every number the reasoning uses. No
-// number is written into the logic itself. No reasoning is in doubt at
-// present, so there is no switch.
+// measured with and without it, every number the reasoning uses, and the
+// fields of a measuring probe. No number is written into the logic itself.
+// No reasoning is in doubt at present, so there is no switch.
 //
 // The numbers are starting values chosen by judgement. They are meant to be
 // replaced by values measured in games.
@@ -36,6 +36,24 @@ type Settings struct {
 	BidPressure float64
 	MinBidScale float64
 	MaxBidScale float64
+
+	// The probe fields are a measuring instrument, not reasoning: they move
+	// the bid the player has chosen by a whole number of tricks, so that the
+	// same hands can be scored bid higher or lower with nothing else
+	// changed. The choice of trump and the play then follow the bid made.
+	// At their defaults the player is unchanged.
+	//
+	// LeadBidShift moves a bid that no earlier bid equals or exceeds, one
+	// that would win the choice of trump if nobody later bids higher.
+	// FollowBidShift moves every other bid. Which applies is judged by the
+	// bid chosen before it is moved. A moved bid that is not legal is not
+	// made, and the chosen bid stands.
+	LeadBidShift   int
+	FollowBidShift int
+	// ShiftMinHand and ShiftMaxHand bound, inclusive, the hand sizes at
+	// which a bid is moved.
+	ShiftMinHand int
+	ShiftMaxHand int
 }
 
 // DefaultSettings returns the rule player as it plays by default.
@@ -52,5 +70,8 @@ func DefaultSettings() Settings {
 		BidPressure:    0.5,
 		MinBidScale:    0.6,
 		MaxBidScale:    1.3,
+
+		ShiftMinHand: 2,
+		ShiftMaxHand: 13,
 	}
 }

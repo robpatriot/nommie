@@ -1,6 +1,7 @@
 # Deployment: steps 9 to 11
 
-Nothing here is built but the Swarm spike. Read D-06, D-09, D-44,
+Local staging is built (`docs/staging.md`): the images, the stack files,
+the Caddyfile and the deploy script that production will use too. Read D-06, D-09, D-44,
 D-47 to D-50, "Stopping a server" in `docs/live-updates.md`, and the open items O-31 and O-32 before starting.
 
 The build order ends with three deployment steps (D-47, D-51): step 9
@@ -21,87 +22,46 @@ those decisions.
 - **Development:** the development machine, with the backend and the
   frontend dev server running on it directly and only Postgres in Docker,
   under Compose, with settings in `.env`.
-- **Staging:** the same machine, running the whole stack in Docker exactly
-  as production does, from the same images and on Swarm. D-47's command
-  that runs the production stack locally is what starts it.
+- **Staging:** the same machine, running the whole stack on Swarm from the
+  production images: `docs/staging.md`. Local staging is built; public
+  staging, the same stack under a real name, is the back end track's next
+  unit (`backend-stream.md`).
 - **Production:** the production host. It is under this project's control,
   not a shared machine in someone else's care. Keep what the project asks
   of it light, and have a deploy touch only this project's containers.
 
-Staging and production share one stack definition, with a small file of
+Every environment shares `deploy/stack.yaml`, with a small file of
 differences for each.
 
-## The Swarm spike: done
+All work on the deployment process is done on the development machine. The
+production host is touched only in a separate, later step, once the setup
+is settled.
 
-Staging and production run on Docker Swarm (D-47). A throwaway spike, run
-on 2026-12-13 on the development machine (Docker Desktop 29.10.1 in WSL2,
-Caddy 2.11.9, Postgres 18.7), answered two of its three questions and
-passed both. The third, whether Caddy sees callers' addresses, cannot be
-answered on this machine and is the first check of the production step.
-Its files, which reproduce every finding, are on the unmerged branch
-`spike-swarm`, under `spike/`; its `README.md` says how to run each part.
-The branch is deleted once the staging stack is built, by the back end
-track.
+## The Swarm spike
 
-All work on the deployment process, staging included, is done on the
-development machine. The production host is touched only in a separate,
-later step, once the setup is settled.
+A throwaway spike, run on 2026-12-13 on the development machine (Docker
+Desktop 29.10.1 in WSL2, Caddy 2.11.9, Postgres 18.7), showed that the
+one-shot steps work as Swarm jobs and that rolling updates keep streams and
+calls working. Both are now built into `deploy/` (`docs/staging.md`, and
+record 36 in `docs/adr/`). Its files are on the unmerged branch
+`spike-swarm`, under `spike/`. **Keep the branch** until the check of
+callers' addresses on the production host is done: it holds the only copy
+of `spike/address/`. Delete it then.
 
-### One-shot steps as jobs: passed
-
-- A migration and a publish step each run as a `replicated-job` with
-  `restart_policy: condition: none`.
-- **A `docker stack deploy` runs every job in the stack again on every
-  deploy,** even with nothing changed, and sends every service's update at
-  once. A job inside the main stack would therefore run beside the
-  backends' update, not before or after it.
-- **`--detach=false` never returns on a job that fails.** It reports a job
-  that succeeds ("job complete"), and nothing else.
-- What works: each job in **a stack of its own** (`migrate.yaml`,
-  `publish.yaml`), joining the main stack's network and volume by fixed
-  names (`networks: default: name: …, attachable: true` in the main stack;
-  `external: true` in the job's). The deploy script deploys the job's
-  stack, reads the run's number, then loops once a second until that run's
-  task has finished:
-
-  ```sh
-  docker stack deploy --detach=true --prune --resolve-image never -c migrate.yaml spike-migrate
-  run=$(docker service inspect spike-migrate_migrate --format '{{.JobStatus.JobIteration.Index}}')
-  # for each task id from: docker service ps -q --no-trunc spike-migrate_migrate
-  docker inspect "$task" --format '{{.JobIteration.Index}} {{.Status.State}}'
-  # complete: go on. failed, rejected, shutdown or orphaned: print the
-  # task's log (docker service logs --raw "$task") and stop the deploy.
-  ```
-
-- Shown: three deploys in a row, each rerunning both jobs (a migration and
-  a publish take about 2.5 s each); a migration pointed at a database that
-  does not exist stops the deploy in 3 s with exit 1, the backends
-  untouched. `spike/deploy` is the whole script.
-- A first deploy has no network for the migration to join: the script
-  deploys the main stack first when the network is absent, and the
-  backends restart until the migration has run.
-- Remove the job stacks before the main stack: a job's stack still
-  attached to the network stops the network from being removed.
-
-### Rolling updates and streams: passed
+### Rolling updates and streams
 
 Updated start-first, one task at a time, with the backend's health check
-(below) and `stop_grace_period: 15s`. Two ways of pointing Caddy at the
-backends, each with one replica and with two, three updates each, twelve
-in all. A page held `WatchUser` open throughout while a loop called
-`GetMe` every 100 ms.
+and `stop_grace_period: 15s`. A page held `WatchUser` open throughout while
+a loop called `GetMe` every 100 ms; one replica and two, twelve updates in
+all.
 
-- **By the service's name** (`reverse_proxy backend:8080`) and **by the
-  tasks' own addresses** (`dynamic a tasks.backend 8080`, refresh 1 s,
-  active health check on `/readyz`, `lb_try_duration 2s`) gave the same
-  result. The first is enough; the second adds nothing.
+- Reaching the backends **by the service's name** did as well as by the
+  tasks' own addresses (`dynamic a tasks.backend 8080`), so the name is
+  used.
 - Every stream on a stopping task ended within 10 ms of its SIGTERM and was
-  working again (status 200 and first bytes) within 10 ms more, on a task
-  not being stopped. With two old backends a stream sometimes moved to the
-  other old one, then moved again at its own SIGTERM, as quickly.
-- No unary call failed: about 6,700 calls, every one answered.
-- No request reached a task after its SIGTERM, in either arrangement.
-- Old tasks exited 0.27 to 0.42 s after SIGTERM, with code 0.
+  working again within 10 ms more, on a task not being stopped.
+- No unary call failed (about 6,700), and no request reached a task after
+  its SIGTERM. Old tasks exited 0.27 to 0.42 s after SIGTERM.
 - One replica, updated start-first, did as well as two: the new task is
   ready before the old one stops. This bears on O-32.
 
@@ -123,58 +83,41 @@ Swarm in front of the stack; leaving Swarm is not the fallback.
 
 ### Smaller points
 
-- **Two `-c` files** combine as wanted, in Docker 29's stack format
-  (rendered as version 3.13, no `version:` key needed);
-  `docker stack config -c base -c diff` shows the result.
-  - Maps, `environment` included, merge by key; the second file wins and
-    adds keys. `environment` written as a list is merged the same way.
-  - `ports` merge by published port: one in both files is replaced by the
-    second file's; others are added.
-  - Other lists (`command`) and scalars (`replicas`) are replaced.
-  - Nothing the stack needed was refused: `replicated-job`, health checks
-    with `start_interval`, named `configs`, `init`. `${VAR:-default}`
-    is read from the deploy's environment.
-  - `docker compose config` was not needed.
-- **`--detach=false` on services** sends every update, then waits service
-  by service for its tasks to run, then about 5 s more "to verify that
-  tasks are stable", unchanged services included: about 20 s a deploy. A
-  task with a health check counts as running only once healthy. A failed
-  update (an image that does not exist; a health check that never passes)
-  exits 1, after 15 s and 88 s, with "update paused"; the old tasks keep
-  serving, and the next good deploy clears the pause. `failure_action:
-  rollback` was not tried.
-- **Start-up with nothing ordering it.** With the schema in place, the
-  whole stack started at once (three times, and once with every task
-  killed together) brought both backends up in 6 to 11 s, none exiting:
-  the server's ten-second start-up check covered Postgres's two seconds.
-  With no schema, the backends exit and restart every 5 or 6 s (Swarm's
-  default restart policy: always, 5 s delay, no limit) until the
-  migration has run, then come up within 6 s. The service name of a task
-  not yet running does not resolve: the spike's first migration failed on
-  "no such host". Swarm restarting the backend appears enough. A real
-  restart of the host or the daemon was not tried (another worktree's
-  Postgres shares the daemon), so whether completed jobs run again then is
-  unknown.
-- **Readiness in an image with no shell:** a small Go program in the
-  image (`spike/probe`) requests `/readyz` and exits 0 or 1, named in the
-  `healthcheck` with the `CMD` form. The real image needs such a means;
-  whether a program of its own or a mode of the server is step 9's choice.
-- **Swarm's ports** after `docker swarm init --advertise-addr 127.0.0.1
-  --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1`, autolock off:
-  2377/tcp and 7946/tcp and udp listen on loopback alone; 4789/udp (VXLAN)
-  listens on every address whatever `init` is given. On production, a
-  firewall rule drops 4789/udp from outside. This is the swarm kept on the
-  development machine for staging.
-- **Compose beside Swarm:** `scripts/test backend --integration` passed
-  with the swarm active and the spike's stack deployed.
-- **Learned the hard way:**
-  - `docker service logs` without `-f` once wrote its whole output and
-    never exited; give it a timeout in scripts.
-  - A local image gets a warning on every deploy that it "could not be
-    accessed on a registry"; `--resolve-image never` silences it.
+- **Two `-c` files** combine as wanted (`docker stack config -c base -c
+  diff` shows the result): maps, `environment` included, merge by key with
+  the second file winning; `ports` merge by published port; other lists
+  (`command`) and scalars (`replicas`) are replaced.
+- **A failed update** (an image that does not exist; a health check that
+  never passes) makes `docker stack deploy --detach=false` exit 1 after
+  15 s and 88 s, with "update paused"; the old tasks keep serving, and the
+  next good deploy clears the pause.
+- **Start-up with nothing ordering it.** With no schema the backends exit
+  and restart every 5 or 6 s until the migration has run, then come up
+  within 6 s. A real restart of the host or the daemon was not tried, so
+  whether completed jobs run again then is unknown.
+- **Swarm's ports** after the `docker swarm init` of `docs/staging.md`,
+  autolock off: 2377/tcp and 7946/tcp and udp listen on loopback alone;
+  4789/udp (VXLAN) listens on every address whatever `init` is given. On
+  production, a firewall rule drops 4789/udp from outside.
+- **Compose beside Swarm:** `scripts/test backend --integration` passes
+  with the swarm active and a stack deployed.
 
-**Next: the staging stack** (`backend-stream.md`, the ninth pull request's
-second unit) is designed from these findings, on Swarm.
+## Learned the hard way
+
+- `node:26` ships no corepack: the front end's image installs pnpm with
+  `npm install --global` at the version `web/package.json` names.
+- A name under `.localhost` looked up from a container before the network
+  alias that makes it a service exists is passed by Docker to the host's
+  resolver, which answers loopback. Once the aliased task runs, lookups
+  reach it.
+- `timeout docker run …` ends the client and leaves the container running.
+
+## A point to raise
+
+The CI job `staging` is to be made a required check on `main` once it has
+passed a few times. The ruleset is a setting on GitHub, changed there by
+the repository's owner; `docs/development.md` is edited when it is, not
+before.
 
 ## Step 9
 
@@ -182,9 +125,12 @@ second unit) is designed from these findings, on Swarm.
   schema and runs the tests. When the second arrives, the test databases
   need its privileges granted too: default privileges belong to one
   database and are not copied from the server.
-- Behind Caddy in production, as in staging: forward `/api` alone, keep
-  `/healthz` and `/readyz` private, and set `TRUSTED_PROXIES` to `private`
-  (`backend-stream.md`, the staging stack).
+- Production gets a file of differences beside `deploy/stack.local.yaml`,
+  and with it the parts local staging left out: credentials in Swarm's
+  secret store, the two database roles, the commit stamped into the server
+  and the endpoint that returns it, the removal of a replaced build's
+  files after thirty days, deploying a named version tag, the reversed
+  order of a rollback, and backups.
 
 Points to check or propose while building step 9:
 
@@ -194,17 +140,16 @@ Points to check or propose while building step 9:
   are logged and counted by the rate limits. Check that the host's router
   forwards the ports rather than proxying them. If host mode fails, Caddy
   runs outside Swarm.
-- Set each backend's `stop_grace_period` above its shutdown deadline (about
-  ten seconds). Docker's default is also ten seconds, after which it
-  kills the process, so the two collide unless one is changed. The spike
-  used 15 s, and the server exited within half a second. Put the reason
-  in a comment beside the setting.
 - Make the containers that production can run without (the backup job, and
   later the metrics exporter, monitoring and any deployer) genuinely
   optional, so that a fault in one never stops a deploy. Compose profiles
   were the first thought; a separate stack works, joining the main
   stack's network by a fixed name, as the spike's jobs do.
-- A `just` command that shows production's logs, pretty-printed by `jq`.
+- A command that shows production's logs, pretty-printed by `jq`.
+- Production runs `deploy/deploy` and the build directly, not through
+  `just`: `just` loads `.env` into every recipe, so a stray `.env` on the
+  host could reach a deploy, and it would be one more tool to install
+  there. `just` stays for local staging on the development machine.
 
 ## Step 10
 
@@ -220,16 +165,29 @@ end on staging, with its own OAuth redirect address and its own secrets,
 following a tag that accepts pre-release versions, so that a release
 candidate can be deployed there without moving `production`.
 
+Points to weigh when this step is designed, none decided:
+
+- Naming a release's images by digest in a release manifest, where the
+  present design moves a registry tag: a digest cannot be pointed at
+  different contents later.
+- Signing the "check now" call, against the present design's unsigned
+  call that carries no instruction.
+
 ## Step 11
 
 D-47's stage three holds the design; with Swarm in place from step 9 it is
 configuration and proof. Open: O-32, on which the spike bears (one backend
 updated start-first did as well as two).
 
+A point to weigh when this step is designed, not decided:
+`failure_action: rollback` on the backends' update, which the spike did not
+try, so that a failed update restores the previous backends by itself where
+today it pauses.
+
 ## Records
 
-`docs/adr/` takes a record when the work it describes is finished, so none
-is written yet. When each step is built, write records for the decisions of
+`docs/adr/` takes a record when the work it describes is finished. Record
+36, the order of a deploy, came with local staging. When each step is built, write records for the decisions of
 2026-12-12 that it carries out: Swarm on one host (or the fallback), the
 version as the name of a tag, and backups, at step 9; the nudged pull at
 step 10.
