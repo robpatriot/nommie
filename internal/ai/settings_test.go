@@ -2,36 +2,56 @@ package ai_test
 
 import (
 	"reflect"
-	"slices"
 	"testing"
 
 	"github.com/robpatriot/nommie/internal/ai"
 )
 
-func TestSettingsHasExactlyTheTenNumbers(t *testing.T) {
+func TestSettingsHasExactlyTheFourteenFields(t *testing.T) {
 	t.Parallel()
-	want := []string{
-		"LaterRoundDiscount", "SuitLedChance", "RuffVoid", "RuffSingleton", "SideLength",
-		"FollowDiscount", "NoTrumpsChance", "BidPressure", "MinBidScale", "MaxBidScale",
+	want := map[string]reflect.Kind{
+		"LaterRoundDiscount": reflect.Float64,
+		"SuitLedChance":      reflect.Float64,
+		"RuffVoid":           reflect.Float64,
+		"RuffSingleton":      reflect.Float64,
+		"SideLength":         reflect.Float64,
+		"FollowDiscount":     reflect.Float64,
+		"NoTrumpsChance":     reflect.Float64,
+		"BidPressure":        reflect.Float64,
+		"MinBidScale":        reflect.Float64,
+		"MaxBidScale":        reflect.Float64,
+		"LeadBidShift":       reflect.Int,
+		"FollowBidShift":     reflect.Int,
+		"ShiftMinHand":       reflect.Int,
+		"ShiftMaxHand":       reflect.Int,
 	}
 	typ := reflect.TypeFor[ai.Settings]()
-	var got []string
+	got := map[string]reflect.Kind{}
 	for field := range typ.Fields() {
-		got = append(got, field.Name)
-		if field.Type.Kind() != reflect.Float64 {
-			t.Errorf("field %s has type %s, want float64", field.Name, field.Type)
+		got[field.Name] = field.Type.Kind()
+	}
+	if len(got) != 14 {
+		t.Errorf("Settings has %d fields, want 14", len(got))
+	}
+	for name, kind := range want {
+		g, ok := got[name]
+		switch {
+		case !ok:
+			t.Errorf("Settings has no field %s", name)
+		case g != kind:
+			t.Errorf("field %s has kind %s, want %s", name, g, kind)
 		}
 	}
-	slices.Sort(got)
-	slices.Sort(want)
-	if !slices.Equal(got, want) {
-		t.Errorf("fields are %v, want %v", got, want)
+	for name := range got {
+		if _, ok := want[name]; !ok {
+			t.Errorf("Settings has unexpected field %s", name)
+		}
 	}
 }
 
 func TestDefaultSettingsValues(t *testing.T) {
 	t.Parallel()
-	want := map[string]float64{
+	wantFloat := map[string]float64{
 		"LaterRoundDiscount": 0.6,
 		"SuitLedChance":      0.25,
 		"RuffVoid":           0.6,
@@ -43,14 +63,30 @@ func TestDefaultSettingsValues(t *testing.T) {
 		"MinBidScale":        0.6,
 		"MaxBidScale":        1.3,
 	}
+	wantInt := map[string]int64{
+		"LeadBidShift":   0,
+		"FollowBidShift": 0,
+		"ShiftMinHand":   2,
+		"ShiftMaxHand":   13,
+	}
 	v := reflect.ValueOf(ai.DefaultSettings())
-	for name, w := range want {
+	for name, w := range wantFloat {
 		f := v.FieldByName(name)
 		if !f.IsValid() {
 			t.Errorf("Settings has no field %s", name)
 			continue
 		}
 		if got := f.Float(); got != w {
+			t.Errorf("DefaultSettings().%s = %v, want %v", name, got, w)
+		}
+	}
+	for name, w := range wantInt {
+		f := v.FieldByName(name)
+		if !f.IsValid() {
+			t.Errorf("Settings has no field %s", name)
+			continue
+		}
+		if got := f.Int(); got != w {
 			t.Errorf("DefaultSettings().%s = %v, want %v", name, got, w)
 		}
 	}

@@ -347,8 +347,9 @@ func TestParsePlayerOverrideProperty(t *testing.T) {
 // TestPinnedRecord pins the SHA-256 of the record of one small run, so that a
 // change in results on another machine or Go version fails here. It pins
 // output, not quality of play. A deliberate change to a player or to
-// ai.DefaultSettings changes the hash; the pin is then updated to the new
-// value. Any other change to it is a fault.
+// ai.DefaultSettings changes the hash, and so does a new field of
+// ai.Settings, since the header records every field; the pin is then
+// updated to the new value. Any other change to it is a fault.
 //
 // Identical results are promised only on one processor type, and the pin was
 // taken on amd64, so the test does not run elsewhere.
@@ -360,7 +361,7 @@ func TestPinnedRecord(t *testing.T) {
 	h := newHeader(t, 1, 4, "rule", "random", "random", "random")
 	data, _ := record(t, h, 4)
 	sum := sha256.Sum256(data)
-	const pinned = "9a390b93bede907b251e26dd4e1e8785f26bc26cb14e442a6e2c8437b24f6da3"
+	const pinned = "d7a633a51b19ce3f1263ac5e73ef1ef77c04c9a3c833859dc3bf94f38dd0f341"
 	if got := hex.EncodeToString(sum[:]); got != pinned {
 		t.Errorf("record hash is %s, pinned %s", got, pinned)
 	}
