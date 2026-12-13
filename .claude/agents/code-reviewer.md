@@ -36,7 +36,9 @@ Method
    - each decision marked "ADR" has a record in `docs/adr/`, and each
      record says what the code does, not only what the plan intended;
    - a decision in the plan's notes, or one the code makes that the plan
-     does not hold, is reported.
+     does not hold, is reported. A departure from the plan's "Suggested
+     shape" is not one, if the notes record it and it changes no
+     criterion, no decision and nothing under "Binding".
    The ticked tasks are the implementer's claims. Verify them.
 
 Your Bash is limited to `scripts/test`, `scripts/lint` and read-only git

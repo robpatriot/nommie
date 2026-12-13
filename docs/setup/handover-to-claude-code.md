@@ -79,11 +79,7 @@ Stage 2 is built and in use: a design session on Fable that ends with a
 plan, an implementation session on Opus that works from it, the
 `plan-reader` subagent, the review against the plan with its cap of two
 rounds, and the records in `docs/adr/` (`CLAUDE.md`, "Design, then
-implementation"). Several units have now gone through it, so the look back
-agreed for after the first few is due: whether plans were enough to
-implement from, whether the test engineer's tests cover the acceptance
-criteria on Sonnet or it should move to Opus, and whether the limits that
-define "stuck" are right.
+implementation").
 
 `scripts/worktree` has no automated tests. Its handling of a dropped
 unit's plan (`--drop-plan`) was checked by hand, in a scratch clone with a
