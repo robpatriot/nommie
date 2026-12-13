@@ -1,0 +1,29 @@
+# Backends by the tasks' own addresses: Caddy reads the A records of
+# tasks.backend every second, checks each on /readyz, and tries another
+# when a connection is refused.
+{
+	admin off
+}
+https://localhost:8443 {
+	tls internal
+	handle /api/* {
+		reverse_proxy {
+			dynamic a tasks.backend 8080 {
+				refresh 1s
+				dial_timeout 1s
+			}
+			health_uri /readyz
+			health_interval 1s
+			health_timeout 1s
+			lb_policy round_robin
+			lb_try_duration 2s
+			lb_try_interval 100ms
+			flush_interval -1
+		}
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

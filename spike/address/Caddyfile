@@ -1,0 +1,10 @@
+{
+	admin off
+	auto_https off
+}
+:8001 {
+	respond "host mode: {remote_host}"
+}
+:8002 {
+	respond "ingress: {remote_host}"
+}

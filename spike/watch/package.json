@@ -1,0 +1,12 @@
+{
+  "name": "nommie-spike-watch",
+  "private": true,
+  "type": "module",
+  "description": "Watches WatchUser streams through a rolling update. Spike only.",
+  "scripts": {
+    "stream": "node stream.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.66.0"
+  }
+}

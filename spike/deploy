@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Deploys the spike in order: migrate, update the backends, publish. Stops
+# at the first step that fails, with a non-zero exit.
+#
+#   BACKEND_TAG=b ./deploy          the backend image tag to run (a or b)
+#   ARRANGEMENT=bytask ./deploy     which Caddyfile (byname or bytask)
+#   REPLICAS=1 ./deploy             how many backends
+#
+# Each one-shot step is a replicated job in a stack of its own. A
+# `docker stack deploy` of a stack runs its jobs again even when nothing in
+# them changed, so deploying the job's stack is how it is rerun. Its result
+# is read from the task of the run just started: `--detach=false` waits
+# forever on a job that fails.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+export BACKEND_TAG=${BACKEND_TAG:-a}
+export ARRANGEMENT=${ARRANGEMENT:-byname}
+export REPLICAS=${REPLICAS:-2}
+export DEPLOY_ID=${DEPLOY_ID:-$(date +%Y%m%dT%H%M%S)}
+STACK=spike
+# A job that has not finished in this time has hung (an image that cannot be
+# pulled leaves its task pending for ever).
+JOB_TIMEOUT=120
+
+log() { printf '%s deploy: %s\n' "$(date +%T.%3N)" "$*" >&2; }
+
+stack_deploy() {
+  docker stack deploy --resolve-image never --prune --quiet "$@" >/dev/null
+}
+
+# run_job STACK SERVICE FILE deploys a job's stack, which runs the job
+# again, and waits for that run's task to finish. It fails if the task does.
+run_job() {
+  local stack=$1 service=$1_$2 file=$3
+  log "running $service"
+  stack_deploy --detach=true -c "$file" "$stack"
+  local iteration
+  iteration=$(docker service inspect "$service" --format '{{.JobStatus.JobIteration.Index}}')
+  local deadline=$((SECONDS + JOB_TIMEOUT)) task state
+  while ((SECONDS < deadline)); do
+    # A run's task carries the job's iteration; history holds older runs.
+    while read -r task; do
+      state=$(docker inspect "$task" --format '{{.JobIteration.Index}} {{.Status.State}}')
+      [[ ${state%% *} == "$iteration" ]] || continue
+      case ${state#* } in
+        complete)
+          log "$service complete (run $iteration)"
+          return 0 ;;
+        failed | rejected | shutdown | orphaned)
+          log "$service ${state#* } (run $iteration): $(docker inspect "$task" --format '{{.Status.Err}}')"
+          docker service logs --raw "$task" >&2 || true
+          return 1 ;;
+      esac
+    done < <(docker service ps -q --no-trunc "$service")
+    sleep 1
+  done
+  log "$service did not finish within ${JOB_TIMEOUT}s"
+  return 1
+}
+
+# wait_service SERVICE waits for every replica of a service to run.
+wait_service() {
+  local deadline=$((SECONDS + JOB_TIMEOUT)) replicas
+  until replicas=$(docker service ls --filter "name=$1" --format '{{.Replicas}}') &&
+    [[ -n $replicas && ${replicas%%/*} == "${replicas##*/}" ]]; do
+    ((SECONDS < deadline)) || { log "$1 not running within ${JOB_TIMEOUT}s"; return 1; }
+    sleep 1
+  done
+}
+
+main_stack=(-c stack.yaml -c stack.local.yaml)
+
+# The first deploy has no database to migrate yet. Its backends restart until
+# the migration has run.
+if ! docker network inspect spike_default >/dev/null 2>&1; then
+  log "first deploy: creating the stack"
+  stack_deploy --detach=true "${main_stack[@]}" "$STACK"
+fi
+wait_service "${STACK}_postgres"
+
+run_job "$STACK-migrate" migrate migrate.yaml
+
+log "updating the stack (backend :$BACKEND_TAG, $ARRANGEMENT, $REPLICAS replicas)"
+stack_deploy --detach=false "${main_stack[@]}" "$STACK"
+log "stack updated"
+
+run_job "$STACK-publish" publish publish.yaml
+log "deployed $DEPLOY_ID"

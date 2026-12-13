@@ -1,0 +1,19 @@
+# The migration, a stack of its own: each `docker stack deploy` of it runs
+# the job again. It joins the main stack's network.
+services:
+  migrate:
+    image: nommie-spike-backend:${BACKEND_TAG:-a}
+    entrypoint: ["/usr/local/bin/migrate"]
+    environment:
+      DATABASE_URL: ${MIGRATE_DATABASE_URL:-postgres://nommie:spike@postgres:5432/nommie}
+      # Changes on each deploy only so that the logs name it.
+      DEPLOY_ID: ${DEPLOY_ID:-none}
+    deploy:
+      mode: replicated-job
+      restart_policy:
+        condition: none
+
+networks:
+  default:
+    name: spike_default
+    external: true

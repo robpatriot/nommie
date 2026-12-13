@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# One rolling update with every watcher recording:
+#
+#   watch/rolling ARRANGEMENT REPLICAS OUTDIR
+#
+# Brings the stack to ARRANGEMENT (byname or bytask) and REPLICAS backends,
+# starts the stream watcher, the unary loop, docker events and then deploys
+# the other backend tag. The raw records land in OUTDIR; analyse.py reads
+# them.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+arrangement=$1 replicas=$2 out=$3
+mkdir -p "$out"
+
+current=$(docker service inspect spike_backend --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}')
+current=${current##*:}
+current=${current%%@*}
+[[ $current == a ]] && other=b || other=a
+
+# Settle on the arrangement and the replica count with the tag now running.
+BACKEND_TAG=$current ARRANGEMENT=$arrangement REPLICAS=$replicas "$here/../deploy" >"$out/prepare.log" 2>&1
+sleep 5
+
+since=$(date +%s)
+docker events --filter type=container --filter label=com.docker.swarm.service.name=spike_backend \
+  --format '{{.TimeNano}} {{.Action}} {{index .Actor.Attributes "com.docker.swarm.task.id"}} signal={{index .Actor.Attributes "signal"}} exit={{index .Actor.Attributes "exitCode"}}' \
+  >"$out/events.log" &
+events=$!
+(cd "$here" && node stream.mjs 75) >"$out/stream.log" 2>"$out/stream.err" &
+stream=$!
+# Wait for the page to sign in and hold a stream.
+until grep -q 'first-bytes' "$out/stream.log" 2>/dev/null; do sleep 0.5; done
+"$here/unary.sh" 60 >"$out/unary.log" &
+unary=$!
+sleep 10
+
+echo "$(date +%s%3N) deploy-start $current->$other" >"$out/deploy.log"
+BACKEND_TAG=$other ARRANGEMENT=$arrangement REPLICAS=$replicas "$here/../deploy" >>"$out/deploy.log" 2>&1
+echo "$(date +%s%3N) deploy-end" >>"$out/deploy.log"
+
+wait "$unary" "$stream"
+kill "$events"
+# `docker service logs` can write everything and then never exit.
+timeout 30 docker service logs --no-trunc --since "$since" spike_backend >"$out/backend.log" 2>&1 || true
+echo "$arrangement $replicas $current->$other" >"$out/run.txt"

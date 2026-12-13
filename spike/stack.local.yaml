@@ -1,0 +1,18 @@
+# What differs on the development machine. Each kind of value is
+# overridden once, to show how two -c files combine:
+#   a map:    backend.environment (PUBLIC_URL replaced, ADMIN_EMAIL added)
+#   a list:   caddy.ports (8443 added beside the base's 8080)
+#   a scalar: backend.deploy.replicas (2 in the base, REPLICAS here)
+services:
+  backend:
+    environment:
+      PUBLIC_URL: https://localhost:8443
+      ADMIN_EMAIL: admin@example.com
+    deploy:
+      replicas: ${REPLICAS:-2}
+  caddy:
+    ports:
+      - target: 8443
+        published: 8443
+        protocol: tcp
+        mode: host

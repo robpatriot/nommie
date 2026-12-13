@@ -1,0 +1,18 @@
+# Backends by the service's name: one virtual address, and Swarm chooses
+# the task for each connection.
+{
+	admin off
+}
+https://localhost:8443 {
+	tls internal
+	handle /api/* {
+		reverse_proxy backend:8080 {
+			flush_interval -1
+		}
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

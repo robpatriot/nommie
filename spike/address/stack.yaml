@@ -1,0 +1,23 @@
+# Stock Caddy answering every request with the address it sees. One port is
+# published in host mode, the other through the ingress network.
+#   HOST_PORT=... INGRESS_PORT=... docker stack deploy -c stack.yaml address
+services:
+  caddy:
+    image: caddy:2
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    ports:
+      - target: 8001
+        published: ${HOST_PORT:?}
+        protocol: tcp
+        mode: host
+      - target: 8002
+        published: ${INGRESS_PORT:?}
+        protocol: tcp
+        mode: ingress
+
+configs:
+  caddyfile:
+    name: address-caddyfile
+    file: ./Caddyfile

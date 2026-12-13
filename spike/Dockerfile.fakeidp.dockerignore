@@ -1,0 +1,8 @@
+# Only what the Go build needs reaches the daemon.
+*
+!go.mod
+!go.sum
+!cmd
+!internal
+!spike/probe
+!spike/fakeidp

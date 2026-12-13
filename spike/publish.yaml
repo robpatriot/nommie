@@ -1,0 +1,18 @@
+# The frontend publish, a stack of its own: each `docker stack deploy` of it
+# runs the job again. It writes the volume Caddy serves.
+services:
+  publish:
+    image: nommie-spike-frontend:${FRONTEND_TAG:-latest}
+    environment:
+      DEPLOY_ID: ${DEPLOY_ID:-none}
+    volumes:
+      - site:/site
+    deploy:
+      mode: replicated-job
+      restart_policy:
+        condition: none
+
+volumes:
+  site:
+    name: spike_site
+    external: true

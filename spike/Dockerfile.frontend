@@ -1,0 +1,7 @@
+# The publish step: holds web/dist and copies it into the volume Caddy
+# serves, replacing index.html last so that no page names an asset not yet
+# copied. Build from the repository root after `pnpm --dir web build`:
+#   docker build -f spike/Dockerfile.frontend -t nommie-spike-frontend .
+FROM busybox:1.37
+COPY web/dist /dist
+CMD ["sh", "-c", "set -e; mkdir -p /site/assets; cp -R /dist/assets/. /site/assets/; cp /dist/index.html /site/index.html.new; mv /site/index.html.new /site/index.html; echo published"]

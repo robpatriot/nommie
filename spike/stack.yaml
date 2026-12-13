@@ -1,0 +1,88 @@
+# The base stack: every service, defined once. stack.local.yaml adds what
+# differs on the development machine. Deploy with ./deploy, which holds the
+# order: migrate, update the backends, publish. The two one-shot steps are
+# stacks of their own, migrate.yaml and publish.yaml: a stack deploy reruns
+# every job in the stack and updates every service at once, so a job in this
+# stack would run beside the backends' update instead of before or after it.
+services:
+  postgres:
+    image: postgres:18.7
+    init: true
+    environment:
+      POSTGRES_USER: nommie
+      POSTGRES_PASSWORD: spike
+      POSTGRES_DB: nommie
+    healthcheck:
+      test: ["CMD-SHELL", "exec pg_isready --host localhost --username \"$$POSTGRES_USER\" --dbname \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - postgres-data:/var/lib/postgresql
+
+  backend:
+    image: nommie-spike-backend:${BACKEND_TAG:-a}
+    environment:
+      DATABASE_URL: postgres://nommie:spike@postgres:5432/nommie
+      LISTEN_ADDR: ":8080"
+      OIDC_ISSUER_URL: http://fakeidp:8091
+      GOOGLE_CLIENT_ID: nommie-spike
+      GOOGLE_CLIENT_SECRET: nommie-spike-secret
+      TRUSTED_PROXIES: private
+      PUBLIC_URL: https://example.invalid
+    healthcheck:
+      # The image has no shell: probe asks /readyz and exits 0 or 1.
+      test: ["CMD", "/usr/local/bin/probe"]
+      interval: 2s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+      start_interval: 1s
+    # Above the server's own ten seconds of shutdown.
+    stop_grace_period: 15s
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1
+        order: start-first
+        monitor: 5s
+
+  caddy:
+    image: caddy:2
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - site:/srv:ro
+      - caddy-data:/data
+    ports:
+      - target: 80
+        published: 8080
+        protocol: tcp
+        mode: host
+
+  fakeidp:
+    image: nommie-spike-fakeidp:latest
+    ports:
+      - target: 8091
+        published: 8091
+        protocol: tcp
+        mode: host
+
+networks:
+  default:
+    # Fixed and attachable, so that the job stacks can join it.
+    name: spike_default
+    attachable: true
+
+configs:
+  caddyfile:
+    name: caddyfile-${ARRANGEMENT:-byname}
+    file: ./Caddyfile.${ARRANGEMENT:-byname}
+
+volumes:
+  postgres-data:
+  site:
+    # Fixed, so that publish.yaml can name it.
+    name: spike_site
+  caddy-data:

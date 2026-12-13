@@ -1,0 +1,19 @@
+# The throwaway backend image: server, migrate and probe on a base with no
+# shell, running as a non-root user. Build from the repository root:
+#   docker build -f spike/Dockerfile.backend -t nommie-spike-backend:a .
+FROM golang:1.27.5 AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd cmd
+COPY internal internal
+COPY spike/probe spike/probe
+RUN CGO_ENABLED=0 go build -trimpath -o /out/server ./cmd/server \
+ && CGO_ENABLED=0 go build -trimpath -o /out/migrate ./cmd/migrate \
+ && CGO_ENABLED=0 go build -trimpath -o /out/probe ./spike/probe
+
+FROM gcr.io/distroless/static-debian13:nonroot
+COPY --from=build /out/ /usr/local/bin/
+USER nonroot:nonroot
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/server"]
