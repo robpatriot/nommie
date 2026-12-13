@@ -97,11 +97,20 @@ idea still to be tried.
     either seed stops a change whatever the score says, and is reported. A
     fixed least gain, such as half a point, was rejected: a small gain that
     is clearly real costs nothing to keep.
-14. **The strongest player at the time is made selectable by a host once
-    the front end's setup screen exists.** Until then the rule player is not
-    tuned for people: no person can play any AI player before that screen
-    exists, and the sampling step may come first and decide which player it
-    is.
+14. **The rule player is made selectable in a small unit of its own, timed
+    to land with the front end's setup screen**, ahead of whatever else is
+    next if the screen comes first. It is not held back for sampling: the
+    API's value names a player, not a version, so a stronger player arrives
+    under the same name. In that unit it also becomes the default player,
+    which fills the seat of a human who leaves; the random player stays
+    selectable.
+15. **On the setup screen the rule player is called Reckoner.** A name there
+    may say that a player thinks; it never says what the player will bid or
+    play, and never names the technique behind it. The name a seat shows at
+    the table is a separate name and is unchanged (O-30).
+16. **A calibration is a diagnostic.** It shows where the valuation is wrong
+    and never decides what is kept: how often a card won includes what the
+    player chose to do. Point 13 decides.
 
 ## From the v2 players
 
@@ -561,14 +570,36 @@ calibration still shows is under "Known simplifications".
 2. **Calibrate the rule player:** bids against tricks, then each switch
    with and without, then the numbers. Done for the switches. The valuation
    of trumps was corrected, worth about seven points ("Why higher bids
-   lose"); the numbers have not been tried in the new player.
-3. **The sampling player** (point 9), as one switch.
+   lose"); the numbers have not been tried in the new player. Two units
+   are left, in this order:
+   - **A calibration report in the simulator.** A subcommand that replays a
+     record, as `bids` does, and sets the chance `worth` gives each card at
+     the deal against how often the card won, by hand size, by whether the
+     seat chose trump and by kind of card. It needs one exported way to ask
+     the player for a hand's worth at the deal; the scores of each choice
+     stay unexported.
+   - **One unit on the valuation, limited to two faults** of "Known
+     simplifications": a certain winner scaled by `FollowDiscount`, and long
+     side suits trumped after the first round. The other findings are read
+     again from the report afterwards and not fixed in this unit: the low
+     side cards reflect play as much as valuation, and the two findings on
+     trumps may move with these fixes. Its design session also measures
+     `SuitLedChance` 0.18 and `BidPressure` 0.8 in the present player, on
+     two seeds, from the command line.
+3. **The sampling player** (point 9), as one switch. Its design session
+   first measures whether enough playings-through fit in the limit of
+   point 5. An estimate, not a measurement: at about 75 µs a decision, one
+   playing-through of a 13-card round takes about 4 ms, so about a dozen fit
+   in 50 ms.
 4. **More reasoning for the rule player**, each piece measured: see the
    table below.
 5. **Softer inference and the endgame:** weights on sampled deals, and
    working through every possible deal when few cards are unseen.
 6. **Different styles**, if strength does not converge. Then the medium and
    weak levels, risk by standing, and tuning by self-play.
+
+The setup screen is built, so making the rule player selectable (point 14)
+is the next unit, ahead of this list.
 
 ## Every idea, and where it stands
 
@@ -655,21 +686,18 @@ Later, as a stage needs it:
 
 These are points to raise, not a plan of the next unit.
 
-- The findings of the calibration under "Known simplifications" are the
-  measured faults left in the valuation.
-- A lasting calibration report in the simulator, the chance `worth` gives
-  each card against how often it wins, would let each fault be measured
-  again after a change. It needs an exported way to ask the player for a
-  hand's worth.
+- The next unit makes the rule player selectable (points 14 and 15); the
+  calibration report of stage 2 follows it.
 - Every number in "The numbers" was tried in a player two models old and
   none in the new one.
-- `SuitLedChance` 0.18 and `BidPressure` 0.8 are the two changes worth
-  measuring again in the new player, on two seeds.
 - The mixed line-up should become one player of each kind when the
   sampling player exists.
-- The step that makes the strongest player selectable is ready when the
-  front end's setup screen exists (`frontend-stream.md`), and needs a first
-  name that does not describe how the player plays.
+- The setup screen has no menu of personality or difficulty, and the page
+  names the random player itself when a host adds an AI seat, so a new
+  default alone changes only the seat of a human who leaves. The unit
+  decides whether the page names the player or leaves the choice to the
+  server, and whether a menu is built while one real player and no medium
+  or weak level exist.
 - Every result so far is against copies or the random player.
 
 ## Learned the hard way
