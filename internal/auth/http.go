@@ -52,11 +52,15 @@ const (
 	// providerTimeout bounds each call to the identity provider.
 	providerTimeout = 10 * time.Second
 
-	// lookupTimeout bounds the look-up of a request's session, which comes
-	// before every call and stream. It has no test: one needs a database
-	// that accepts a connection and never answers, and a test may not wait
-	// three real seconds.
-	lookupTimeout = 3 * time.Second
+	// databaseTimeout bounds each visit to the database made outside the
+	// API's calls: the look-up of a request's session, which comes before
+	// every call and stream, and the sign-in and sign-out that follow the
+	// identity provider. Each is a few small statements, so one that takes
+	// this long is waiting on a database that has stopped answering, and
+	// holds a connection the others need. It has no test: one needs a
+	// database that accepts a connection and never answers, and a test may
+	// not wait three real seconds.
+	databaseTimeout = 3 * time.Second
 )
 
 // The reasons a sign-in did not succeed, as the home page receives them.
@@ -102,7 +106,7 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 // that has stopped answering holds no request up for longer. Running out of
 // it is an error like any other: the session could not be looked up.
 func (s *Service) authenticateWithin(ctx context.Context, token string) (storage.User, error) {
-	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
+	ctx, cancel := context.WithTimeout(ctx, databaseTimeout)
 	defer cancel()
 	return s.Authenticate(ctx, token, time.Now())
 }
@@ -229,8 +233,7 @@ func (s *Service) handleCallback(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, SignInFailed)
 		return
 	}
-	now := time.Now()
-	token, _, err := s.SignIn(ctx, identity, now, s.sessionToken(r))
+	token, err := s.signInWithin(ctx, identity, s.sessionToken(r))
 	switch {
 	case errors.Is(err, ErrRestricted):
 		s.fail(w, r, SignInRestricted)
@@ -259,7 +262,7 @@ func (s *Service) handleCallback(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) handleSignOut(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if err := s.SignOut(r.Context(), s.sessionToken(r)); err != nil {
+	if err := s.signOutWithin(r.Context(), s.sessionToken(r)); err != nil {
 		// The cookie is kept, so that signing out can be tried again and
 		// the session does not live on unseen.
 		s.log.ErrorContext(r.Context(), "signing out", "error", err)
@@ -271,6 +274,22 @@ func (s *Service) handleSignOut(w http.ResponseWriter, r *http.Request) {
 		HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode,
 	})
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// signInWithin is SignIn with a time limit. The calls to the identity
+// provider that come before it have limits of their own.
+func (s *Service) signInWithin(ctx context.Context, identity Identity, replaces string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, databaseTimeout)
+	defer cancel()
+	token, _, err := s.SignIn(ctx, identity, time.Now(), replaces)
+	return token, err
+}
+
+// signOutWithin is SignOut with a time limit.
+func (s *Service) signOutWithin(ctx context.Context, token string) error {
+	ctx, cancel := context.WithTimeout(ctx, databaseTimeout)
+	defer cancel()
+	return s.SignOut(ctx, token)
 }
 
 // fail sends the browser to the home page with the reason.
