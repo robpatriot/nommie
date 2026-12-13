@@ -75,3 +75,24 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: scripts/vuln
+
+  # The whole stack on Swarm, from the production images, as local staging
+  # runs it on the development machine (docs/staging.md).
+  staging:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # The checks job saves the cache: see the vulnerabilities job.
+          cache: false
+      - run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
+      # Without --allow-dirty, on a clean checkout: the build refuses
+      # nothing and tags by the commit. The check's own build then finds
+      # every layer already built.
+      - run: scripts/build-images
+      - run: scripts/test staging --integration
