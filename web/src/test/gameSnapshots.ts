@@ -2,6 +2,7 @@
 
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import {
+  AbandonedStateSchema,
   BiddingStateSchema,
   BidReason,
   CardSchema,
@@ -298,6 +299,28 @@ export function finishedGame(
     value: create(FinishedStateSchema, {
       game: progress(options),
       winners: [...(options.winners ?? [Seat.SEAT_1])],
+    }),
+  });
+}
+
+/**
+ * A game kept as abandoned when its last human left. A free seat is an
+ * occupant with no kind; `seats: []` sends no seats.
+ */
+export function abandonedGame(
+  options: {
+    readonly seats?: readonly Occupant[];
+    /** The seat the viewer plays; omitted, a spectator. */
+    readonly viewer?: Seat;
+    /** The seat the viewer left. */
+    readonly awayFrom?: Seat;
+    readonly version?: bigint;
+  } = {},
+): GameSnapshot {
+  return snapshot(options, {
+    case: "abandoned",
+    value: create(AbandonedStateSchema, {
+      seats: [...(options.seats ?? DEFAULT_SEATS)],
     }),
   });
 }

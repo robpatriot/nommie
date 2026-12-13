@@ -168,10 +168,6 @@ Built; nothing remains of it.
 
 ### D-24 — Pregame: the host, and how games end early
 
-For the finished and abandoned games' pages, not yet built:
-
-- An admin deletes any game from its page, with the same confirmation as on the setup screen and the table.
-
 **Deferred:** renaming a game after creation.
 
 ### D-25 — Leaving, rejoining and watching
@@ -184,11 +180,10 @@ For the lobby, not yet built:
 
 ### D-26 — Finished games
 
-For the lobby, the history page and Game Over, not yet built:
+For the lobby and the history page, not yet built:
 
 - The lobby shows each player a short list of their own five most recently finished games, with date, players and final scores.
 - A link from that list leads to a separate page with the player's full game history, paginated.
-- Opening a finished game shows the final scoreboard and round history. Finished games remain viewable by address.
 
 **Deferred:** "play again with the same players".
 
@@ -372,7 +367,7 @@ Duplicate attempts by two instances are harmless. An attempt carries no version:
 **The game room**
 
 - The app remains a single-page application, and a game keeps one address for its whole life.
-- Behind that address, a small parent component looks at the game's phase and shows exactly one of three components: Setup (pregame), Table (bidding, trump choice, play) or Game Over (finished).
+- Behind that address, a small parent component looks at the game's phase and shows exactly one of four components: Setup (pregame), Table (bidding, trump choice, play), Game Over (finished) or the abandoned game's page (abandoned).
 - Do not give the phases separate addresses. The phase is a fact held by the server, so the screen can never disagree with the game.
 - Create the trick area once; the layout function arranges it (D-33).
 
@@ -457,11 +452,6 @@ Duplicate attempts by two instances are harmless. An attempt carries no version:
 - Do not show an error box inside the page for live state. v2's sat below the table on small screens. A page that fails to load at all, for a reason waiting will not cure, shows its error in the page, with a retry button; while waiting may cure it, the page retries with the indicator. (37)
 - Show no toast for a successful card, bid or trump choice. The move appearing on the table is the confirmation. (36)
 - Confirm leaving a game with an in-app dialog, styled, translated and usable from the keyboard (D-37), not the browser's native box. (38)
-
-**Game over**
-
-- Compute game-over statistics from the stored bids and tricks, not backwards from scores. Drop "perfect rounds", which duplicates bid accuracy. (30)
-- Take the number of rounds from the game; do not hard-code it. (31)
 
 **Settings**
 

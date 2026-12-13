@@ -50,10 +50,33 @@
   },
   "game": {
     "notFound": "Esta partida no existe o se ha eliminado.",
-    "finished": "Esta partida ha terminado.",
-    "abandoned": "Esta partida terminó cuando se fue su último jugador.",
     "unknown": "No se puede mostrar esta partida. Recarga la página para volver a intentarlo.",
     "home": "Ir a la página de inicio"
+  },
+  "gameOver": {
+    "kicker": "Partida terminada",
+    "description": "{rounds, plural, one {Se ha jugado la # ronda.} other {Se han jugado las # rondas.}} Así le ha ido a la mesa.",
+    "winner": "Ganador",
+    "winners": "Ganadores",
+    "trump": "{trump, select, clubs {Tréboles} diamonds {Diamantes} hearts {Corazones} spades {Picas} other {Sin triunfo}}",
+    "stats": {
+      "mostCommonTrump": "Triunfo más frecuente",
+      "mostBidWins": "Más apuestas ganadas",
+      "times": "({count}×)",
+      "playerStats": "Estadísticas",
+      "winner": "Ganador",
+      "bidAccuracy": "Apuestas cumplidas",
+      "percent": "{value} %",
+      "fraction": "{made}/{rounds}",
+      "roundsWon": "Rondas ganadas",
+      "totalTricks": "Bazas en total",
+      "biggestRound": "Mejor ronda"
+    }
+  },
+  "abandoned": {
+    "kicker": "Partida abandonada",
+    "description": "Esta partida terminó cuando se fue su último jugador.",
+    "table": "En la mesa"
   },
   "setup": {
     "kicker": "Preparación",

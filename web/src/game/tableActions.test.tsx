@@ -1,12 +1,7 @@
 // @vitest-environment jsdom
-import { create } from "@bufbuild/protobuf";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import {
-  GameSnapshotSchema,
-  Seat,
-  type GameSnapshot,
-} from "../gen/nommie/v1/game_pb";
+import { Seat, type GameSnapshot } from "../gen/nommie/v1/game_pb";
 import type {
   DeleteGameRequest,
   LeaveGameRequest,
@@ -24,11 +19,9 @@ import {
 import { settle } from "../test/fakeClock";
 import { aUser, createFakeServer } from "../test/fakeServer";
 import {
-  ai,
   biddingGame,
   cards,
   finishedGame,
-  human,
   playingGame,
   roundResult,
   trumpGame,
@@ -403,42 +396,6 @@ describe("the table's actions during a hold", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(room.history.location.pathname).toBe("/");
     expect(room.server.received.slice(before)).toEqual([]);
-  });
-
-  it("are not drawn over an abandoned game, which no hold can show the table over", async () => {
-    const room = setup();
-    await room.show(
-      playingGame({
-        viewer: Seat.SEAT_1,
-        round: 1,
-        handSize: 3,
-        hand: cards("2H"),
-        tricks: [T1, T2],
-        leader: Seat.SEAT_2,
-        plays: cards("9C 10C JC"),
-        toAct: Seat.SEAT_1,
-        playable: cards("2H"),
-        hostUserId: 1,
-        canTakeSeatBack: true,
-      }),
-    );
-    await room.show(
-      create(GameSnapshotSchema, {
-        gameId: 7n,
-        name: "Sam’s game",
-        viewer: { seat: Seat.SEAT_1 },
-        state: {
-          case: "abandoned",
-          value: { seats: [human(1, "Sam"), ai(), ai(), ai()] },
-        },
-      }),
-    );
-    await screen.findByText(t("game.abandoned"));
-
-    // An abandoned snapshot holds no trick, so no hold shows the table over
-    // it, and none of the table's buttons is on the page.
-    expect(shown()).toEqual([]);
-    expect(screen.queryByRole("list", { name: t("table.seats") })).toBeNull();
   });
 });
 
