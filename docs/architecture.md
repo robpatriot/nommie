@@ -59,6 +59,9 @@ Postgres ◄──────────────────────�
   engine's events. `storage.Load` is the one loader of a game: it copies
   stored values back and works none out. It sends its queries together, so a
   game is read in one round trip. Hands are not stored: they are the deal minus the cards played.
+  A bid, choice of trump or card that an AI made for a human who had left
+  is marked in a table of its own, as it is saved; the loader does not
+  read these marks.
 - **Streams send state, never events.** After a change a stream sends the
   whole game as its viewer may see it, and each snapshot replaces the last.
   The engine's events stay inside the server.

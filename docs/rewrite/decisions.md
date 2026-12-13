@@ -197,8 +197,6 @@ For the game's page and the lobby, not yet built:
 
 **Deferred:** handing a seat to someone else; showing players a count of watchers, which can be derived from open streams without storing anything.
 
-**Open:** whether anything should record which of a seat's bids and cards a stand-in made (O-40 in `open-items.md`).
-
 ### D-26 — Finished games
 
 For the lobby, the history page and Game Over, not yet built:

@@ -52,11 +52,6 @@ caller is always Caddy, which reads. A write deadline on each send would
 cure it, and needs the response writer passed to the stream. Look again if
 it is ever seen.
 
-## Not yet placed
-
-- **Whether to store when an AI played a seat for a human who had left**
-  (O-40). A replay shows what each seat did, not who was in it at the time.
-
 ## Learned the hard way
 
 - A test's changes share one transaction, so the database's `now()` is the

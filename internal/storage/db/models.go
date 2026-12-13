@@ -405,6 +405,25 @@ type Session struct {
 	ExpiresAt  pgtype.Timestamptz
 }
 
+type StandInBid struct {
+	GameID int64
+	Round  int16
+	Seat   int16
+}
+
+type StandInPlay struct {
+	GameID int64
+	Round  int16
+	Trick  int16
+	Seat   int16
+}
+
+type StandInTrump struct {
+	GameID int64
+	Round  int16
+	Seat   int16
+}
+
 type Trick struct {
 	GameID int64
 	Round  int16
