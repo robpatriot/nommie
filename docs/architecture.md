@@ -239,5 +239,6 @@ through; the `justfile` names the everyday commands.
 | The table's layout | `docs/table-layout.md` |
 | Tests | `docs/testing.md` |
 | Worktrees | `docs/worktrees.md` |
+| Commands, tool versions and CI | `docs/development.md` |
 | A guided tour of the code | `docs/walkthrough.md` |
 | Why the lasting choices were made | `docs/adr/` |

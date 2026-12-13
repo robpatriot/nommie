@@ -200,6 +200,8 @@ the branch a stream leaves for its next step.
 ## Code changes
 - Keep changes scoped to the goal. No unrelated refactors or cosmetic churn.
 - No legacy or compatibility shims. Change the callers instead.
+- Prefer the standard library. A new dependency needs a reason, and one
+  library serves each concern. No pre-release library on the sign-in path.
 - Comments explain rationale, invariants and non-obvious behaviour only. No
   plans, change history or prompt leftovers.
 
