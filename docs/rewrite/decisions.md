@@ -207,49 +207,11 @@ Follow the rules that are expensive to retrofit from day one. Add extra componen
 
 ### D-10 — Authentication: the backend runs Google sign-in; cookie session
 
-- Run the whole Google sign-in in the Go backend (authorization-code flow with PKCE): redirect to Google, handle the callback, verify identity, apply the sign-up rules (D-11), create a session row in Postgres, set an httpOnly session cookie.
-- Never expose a token to browser code. Every call and stream carries the cookie.
-- Make sessions opaque and store them in Postgres, with an absolute expiry as well as a sliding one, and make them revocable.
-- Protect against cross-site requests with a SameSite cookie plus an origin check.
-- In local development, proxy `/api` from the Vite dev server to Go so the cookie works.
-- When a deep link is opened while signed out, return the user to it after sign-in, and validate the return address.
-- A session ends 14 days after its last use and 90 days after it began. Store only a hash of its token.
-- Name the cookies with the `__Host-` prefix on an https site and nothing else. On a plain-http site, which is only ever a developer's machine, end the names with the site's port: a browser shares cookies between the ports of one host, and several checkouts serve on `localhost` at once.
-- Make the identity provider a setting (`OIDC_ISSUER_URL`), so that the server holds one sign-in flow and no code for development or tests. Development and tests point it at a fake provider (`internal/fakeidp`) that signs in whoever it is told to. Two guards keep that out of production: the server accepts a plain-http issuer only when its own public address is on the same machine, and the fake provider listens on the loopback address only.
-- Contact the provider on the first sign-in, not at start-up: the provider being down must not stop the server starting.
-
-**Status:** built as described, except the Vite proxy, which comes with the frontend. `docs/sign-in.md` describes it.
-
-**Why:** it is the recommended pattern for browser apps with their own backend, and it removes v2's two drifting sessions and the sign-out that did not end the backend session.
+Moved. The choices are in `docs/adr/0013-the-server-runs-sign-in.md` and `docs/adr/0014-the-identity-provider-is-a-setting.md`; how sign-in and sessions work is in `docs/sign-in.md`.
 
 ### D-11 — Sign-up allowlist and bootstrap admin, by environment variable
 
-Control who may join and who is admin through configuration, never through values in the codebase.
-
-**`ALLOWED_EMAILS` — who may create an account (behaviour as v2)**
-
-- Empty or unset: sign-up is open to anyone with a verified Google account.
-- Set: only emails matching an entry may create an account. Entries are exact emails or a whole domain, written `*@example.com`. No other pattern is accepted.
-- It is a **sign-up gate, checked only when an account is first created**. Do not re-check existing users on later sign-ins; removing an entry does not lock anyone out.
-- Read it directly from the environment. Keep no copy in a database table (v2 copied entries into a table that only ever grew).
-- Refuse to start if the value contains a malformed entry.
-- Provide no request or approval flow. A person not on the list sees "access is restricted" and nothing else happens.
-
-**`ADMIN_EMAIL` — the bootstrap admin (replaces v2's `ADMIN_EMAILS`)**
-
-- A single email address.
-- Use it only while **no admin user exists in the database**. In that state, when a user whose Google-verified email equals `ADMIN_EMAIL` signs in, make them admin, whether their account is new or already exists.
-- Once any admin exists, ignore the variable.
-- The admin is created at sign-in, not at startup, because an account needs the person's Google identity.
-- While no admin exists, allow `ADMIN_EMAIL` to sign up even if it does not match `ALLOWED_EMAILS`.
-- If the last admin is ever removed, the variable takes effect again. This is the recovery path.
-- Perform the "does an admin exist?" check and the grant in one transaction, so two instances cannot both act on it.
-- Grant and revoke all further admins on the admin page, with an audit log.
-- The audit log records changes only: one row for each change the admin role made (a grant, a revoke, a game deleted as only an admin could, and the bootstrap admin made at sign-in), written in the transaction of the change. A refused request and one that changed nothing record nothing, and an entry has no free-text reason. v2 recorded every attempt with its result and showed the log nowhere; here an admin reads it through the API. The record is ADR 0003.
-
-**Why environment variables:** standard practice for a small, slowly changing list; nothing extra to build; nothing for bots to submit. Cost: adding a person means editing the env file on the host and restarting the backend (D-09).
-
-**Deferred alternatives:** an allowlist managed on the admin page (no restart; not an approval queue), and single-use invite links (useful when a person's Google address is not known in advance).
+Moved. The choice is in `docs/adr/0015-sign-up-and-the-first-admin-come-from-settings.md`, and the audit log's in `docs/adr/0003-audit-log-records-changes-only.md`; how the two settings behave is in `docs/sign-in.md`.
 
 ---
 
@@ -300,164 +262,21 @@ Moved. The choices are in `docs/adr/0011-one-transaction-per-change.md` and `doc
 
 ### D-18 — API definitions: unset values, events, and health checks
 
-**Unset values must not read as real values**
-
-In protobuf an unset number reads as 0. Follow three rules in the API definitions:
-
-1. **Number seats 1 to 4 on the wire**, so 0 can only mean "no seat". Translate to the engine's own numbering in one function at the boundary.
-2. **Make every enum's zero value "unspecified"**, never a real choice.
-3. **Mark a number field optional wherever "absent" differs from zero.** A bid of 0 is a real bid and must not be confused with "has not bid".
-
-Check the first two with a lint rule. Reject any request that contains an unspecified value.
-
-**State alone; no events for the page**
-
-- **An update on the game stream is the game's state and nothing else.** The page is never told what happened. It shows the state it was sent, and each snapshot replaces the one before, so a page that is several versions behind, or has just reconnected, needs nothing more than the latest.
-- **The state holds everything a page must show.** v2's interface worked out what had happened by comparing states because its state left things out. Where the page must show something that has just passed, the state carries it:
-  - a round being played holds its completed tricks, each with its cards, leader and winner;
-  - a started game holds the last trick of the round completed most recently, because that round's own state ends with its last card and the next snapshot is the next round's bidding. The engine keeps the trick when it scores the round, and the loader reads it back from that round's stored cards.
-- **The engine's events stay inside the server** (D-12). They have two uses: the storage writer writes a change from the events returned with it (D-15), and a change with no events changed nothing (D-17).
-- **No history of events is stored.** The rounds, bids, tricks and plays are the complete record of play, in order, and with the seed they replay a game exactly (D-15). Changes at the table leave no record: the seats hold who is there now.
-
-**Considered and rejected:** events on the stream, as first decided here. The notification carries no data (D-09), so a stream on another instance could learn the events only from a stored copy of them, or from the notification itself, where a lost one would lose them. Both were weighed and dropped once it was clear that the only thing a page could not show from the state was a round's last trick.
-
-**Health checks**
-
-- Exit at startup if the database is unreachable or migrations are missing. A schema newer than the backend expects is not a fault: a backend rolled back by one deploy runs against exactly that (D-47).
-- Provide one liveness endpoint that always answers and one readiness endpoint that runs a trivial query, as v2 does, without v2's readiness state machine behind them.
-- Let the container runtime restart a failed process.
-
-**Why:** v2 had bugs where a missing seat or id silently became 0, and seat 0 was a real seat. Its interface worked out what had happened by comparing successive states; the pause after a trick alone took 120 lines. Its readiness subsystem was about 525 lines of state machine plus middleware, mirrored in the frontend.
+Moved. The choices are in `docs/adr/0016-zero-is-never-a-real-value-on-the-wire.md` and `docs/adr/0017-streams-send-state-never-events.md`; what a request must hold and the health checks are in `docs/api.md`, and a round's last trick is in `docs/live-updates.md`.
 
 ### D-19 — Connection liveness and resync rules
 
-Apply these rules whatever the transport.
-
-1. **The client owns liveness.** The server sends heartbeats; if the client hears nothing for a set time, it tears the stream down and reconnects, whatever the browser reports.
-2. **No terminal state.** Retry forever with capped backoff and jitter. Focus and online events only speed it up.
-3. **Subscription belongs to the connection**, not to UI state. Reconnecting is calling `WatchGame` again with the last version seen.
-4. **The server's snapshot always wins** over optimistic local state. Track pending moves separately from server state.
-5. **The heartbeat carries the current version**, so a client that missed an update notices within one interval.
-6. **Register the subscriber before building the snapshot**, so a commit in between is not missed.
-7. **The server never sends an older version on a stream.** It tracks the last version sent on each stream. The client keeps its own check as well.
-8. **The heartbeat interval is 10 seconds,** counted from the last message of any kind. After that silence the stream reads the game's version and sends the snapshot if the game has moved on, which is what covers a lost notification (D-17), and a heartbeat if not. Ten seconds has a dropped connection noticed in about 25; the cost is one small query for each open stream. The page's own timings are below.
-9. **A stream opens with a snapshot,** or with a heartbeat when the version the client sent is still current.
-10. **A stream's session is looked up once, when it opens.** A stream that is open when its session ends goes on until its connection closes. This is accepted: an action is still refused, because every call looks the session up; the page closes its own streams on signing out; and what is seen is a person's own game on a browser they had signed in on. Rechecking at each heartbeat would cost a query for every open stream. Revisit it if signing out everywhere, or removing a user at once, is ever built.
-
-**The page's timings**
-
-- **Silence:** the page tears a stream down after 25 seconds with no message: two missed heartbeats and a margin.
-- **After a clean close by the server,** reconnect at once (D-21).
-- **After a failure,** wait 0.5 seconds, doubling to a cap of 10 seconds, each wait varied at random by a quarter. The wait starts again from 0.5 seconds when a new stream delivers its first message, so a stream that opens and dies at once keeps backing off. A stream that failed just after its first message, every time, would therefore be retried at 0.5 seconds without the indicator; this is accepted, because nothing but a fault in the server makes a stream fail that regularly, and the server logs each failure.
-- **The tab becoming visible, or the browser reporting it is online,** retries at once (rule 2).
-- **The "reconnecting" indicator** (D-20) appears after 2 seconds without a live stream, so that the reconnect of a deploy shows nothing.
-- **Start-up follows the same timings.** The first read of the user, when it fails with unavailable, timeout, a network failure or a rate limit, is retried by the same back-off, with the indicator, for as long as it lasts. Any other failure shows the start failure in the page (D-36). Decided on 2026-12-08: a page loaded during a deploy would otherwise show an error.
-- Each is a named constant of the live-state object (D-34), tested on a fake clock (D-39).
-
-**Confirmed by the spike (D-07)**
-
-- With the connection silent but not closed, the browser reported nothing at all. The client's own timer noticed at its limit, reconnected, and the first message was a snapshot at the version it had missed.
-- A killed proxy was seen as an error within about 50 ms. In both cases the stream was live again as soon as the path returned.
-- While no backend is up, Caddy answers 502, which the Connect client reports as unavailable. That is the case D-20 rule 8 keeps apart from signed out.
-
-**Why:** v2 clients went stale after a network outage and stayed that way. The client reconnected only when the browser reported the socket closed, which often never happens on a silent drop; it had no heartbeat of its own; it gave up for good after ten attempts; and nothing refetched state as a safety net. The server also registered a subscription after building the snapshot, so an update in between was lost. No v2 test covered a dead-but-open connection or a full disconnect, reconnect and resync.
+Moved. The choice is in `docs/adr/0018-the-page-owns-liveness.md`; the server's side of a stream is in `docs/live-updates.md`, and the page's side, with its timings, in `docs/live-state.md`.
 
 ### D-20 — Error handling
 
-Reimplement from scratch. v2 has a sound core (a domain error mapped to an HTTP error by one response builder, with a code and a trace id) surrounded by conflicting side channels, and its frontend discards most of it.
+Moved, except for what follows. The choice is in `docs/adr/0019-one-error-type-codes-in-protobuf.md`; the codes, the time limits and what a response holds are in `docs/api.md`, and the page's reactions in `docs/web-app.md` and `docs/live-state.md`.
 
-1. **One error type on the server**, with three parts: a category, a specific code, and named parameters — for example `BID_NOT_ALLOWED {reason: dealer_sum, forbidden: 3}`. Services return these. No call site chooses a transport status by hand.
-   - **The engine is the exception.** It must import nothing generated (D-12), so it returns its own rule errors: a sealed set of types, one per kind of refused move, each carrying its details. One function at the API boundary translates them to this error type, in a switch the linter checks for completeness, so an engine error with no code cannot be added unnoticed.
-2. **Define codes once, in protobuf**, and generate the Go and TypeScript enums. Aim for about 35 codes: drop v2's dead and overlapping codes, and add specific codes for situations that had none (game full, already a member, not the host, each bid rule).
-3. **Produce every error response in one place:** a single interceptor that handles engine errors, a missing or unreadable session, rate limits and panics alike. Every error carries the trace id. Streams use the same shape as unary calls.
-   - **The transport's own refusals are the exception.** Connect answers a body it cannot decode, one over the size limit, and a malformed timeout, compression or content type before any interceptor runs, and offers no hook to change the answer. An unknown path is a plain 404. These carry Connect's code and no code of this list; the trace id is in the `X-Trace-Id` header, as on every response. A correct page never causes one, and the page already needs a rule for an error the server did not write, because a proxy answers for itself when no backend is up (D-19): handle it by its Connect code. Giving them the common shape would mean rewriting Connect's responses for each of its three wire formats.
-4. **Never send user-facing text from the server.** The client builds the message from the code and parameters in the user's language. Fail the build if any code lacks a translation in any locale.
-5. **Keep internal detail in the logs.** Log each error once, at the boundary, with its full cause chain and the trace id. Never return internal detail to the client.
-6. **Make the trace id usable:** shown on every error surface, persistent until dismissed, with a copy button.
-7. **Write each standard client reaction once:**
-   - Signed out → return the user to sign-in.
-   - Version conflict → take the latest state. Tell the user only if their action was rejected: a conflict on a first attempt means exactly that, so say that the game changed and to try again. A conflict on a request being repeated after a lost response usually means the first attempt landed, so say nothing; the state shows what is true.
-   - Rate limited → wait as instructed. Unavailable, timeout or network failure → back off by the page's own timings (D-19). Both show the one "reconnecting" indicator.
-   - Page too old → show a screen that asks the user to reload (D-47).
-   - Network failure → retry reads by the page's back-off (D-19); repeat an action only as it was first sent, with the same version (D-17).
-8. **Never treat "unavailable" as "signed out".** Only an explicit unauthenticated error ends the session in the browser. Unavailable, timeout and network errors show the reconnecting indicator. In v2, outages used to sign users out.
-9. **A failure to reach the database is "unavailable", never "internal".** When a connection cannot be made or is lost during a request, answer `SERVICE_UNAVAILABLE`, so the page shows the reconnecting indicator (rule 7) and not an error. Classify it in the one place that produces error responses (rule 3); no service decides for itself. Only the storage package knows the driver's errors, so the interceptor asks it. An error the database returns for a statement it ran, such as a broken constraint, stays internal: it is a fault in the code, and waiting will not cure it. v2 reached a single public code for outages only after reporting them several ways.
-10. **Give every unary call a time limit of three seconds.** Set it once, in the interceptor; the pool and every statement inherit it through the request's context. A call that reaches it answers `TIMEOUT`, which the page treats as it does "unavailable" (rule 8), and which the logs keep apart from it: a timeout is a database that stopped answering, "unavailable" one that refused or dropped the connection.
-    - Streams have no limit; they are meant to stay open. Each read of the database a stream makes has the same three seconds. A read that fails or runs out of them ends the stream with the error a call would answer, and the page reconnects as after any failure. Keeping the stream open and trying again was rejected: the page would show a stale game with no indicator.
-    - The look-up of the session runs before the interceptor, for calls and streams alike, and has the same limit of its own. Running out of it is a look-up that failed, so it answers "unavailable".
-    - The readiness check keeps its own, shorter limit (D-18), so the proxy learns of a database that has stopped answering before players' calls start to time out.
-    - **Why three seconds:** a call is a few small statements against a database on the same host, so it normally takes milliseconds, and a player waiting longer already takes the game for broken. Ending early costs little, because a repeated action cannot be applied twice (D-17). Much lower and a disk stall on a small host, or two actions on one game queueing briefly, would raise the indicator for nothing. Without any limit a database that hangs, where it does not refuse, leaves every call waiting and holding a connection.
-
-**Categories**, mapped to Connect's standard codes: invalid argument, unauthenticated, permission denied, not found, conflict, rule violation, rate limited, unavailable, timeout, internal.
-
-**A code is defined in the change that first returns it,** not ahead of time. The list below is the starting inventory to draw from, not a list of what exists; `proto/` holds that.
-
-**Starting inventory of codes** (parameters in braces):
-
-- Auth: `UNAUTHENTICATED`
-- Pregame and play: defined, one for each rule error of the engine that a request can cause; `docs/api.md` lists them. Three rule errors have no code because no request can cause them: an invalid card or trump cannot be named in the API, and a closed game not yet started is deleted in the transaction that empties it.
-- Concurrency: `VERSION_CONFLICT{sent, current}`, and `GAME_NOT_FOUND`
-- Admin: `NOT_ADMIN`, `USER_NOT_FOUND{user_id}`, `CANNOT_REVOKE_OWN_ADMIN`
-- Paging: `INVALID_CURSOR`, defined with the list of finished games (D-26) and used by any later paged list
-- Generic: `VALIDATION_ERROR{field}`, `NOT_FOUND`, `RATE_LIMITED{retry_after}`, `SERVICE_UNAVAILABLE`, `TIMEOUT`, `INTERNAL`, `CLIENT_TOO_OLD` (added with rolling updates, D-47)
-- Client-only: `NETWORK_ERROR`, `UNKNOWN`
-
-**`SERVICE_UNAVAILABLE` carries no `retry_after`.** For a rate limit the server knows when the next call is allowed; for an outage any number would be invented. The page needs a back-off of its own anyway, for the failures that arrive with no parameter: a proxy's answer when no backend is up, a dropped network and `TIMEOUT`. One rule covers them all.
-
-**What v2 did:** errors were raised two ways, so the same code came back with different statuses depending on where it was raised. Data was tunnelled through strings: a version conflict was formatted into an English sentence and parsed back. Of 61 codes about 15 were never used and several overlapped. Streams used a second error type with no trace id, and malformed requests, unknown routes and rate-limit rejections bypassed the system altogether. In the browser, 54 translated error messages existed in all five locales but were used in one place; everywhere else the user saw the server's English text. The trace id sat behind a link in a toast that vanished after three seconds, and session expiry was handled in four separate places.
-
-**Removed from the inventory,** because later decisions took away the case for each:
-
-- `INVALID_ID_TOKEN`: the browser never holds a token (D-10).
-- `EMAIL_NOT_ALLOWED` and `ACCOUNT_LINK_MISMATCH`: a sign-in that does not succeed is reported by a redirect with a reason, not by a call of the API (D-10).
-- `SEAT_TAKEN`: players do not choose seats (D-23).
-- `NOT_A_MEMBER`: any signed-in user may view any game (D-25), and an action by someone with no seat is one of the engine's rule errors.
-- `AI_PROFILE_NOT_FOUND`: an AI's personality and difficulty are enums in the API, so an unknown one cannot be sent and an unset one is refused like any unspecified value (D-18). The page must know every personality anyway, to supply its translated label.
-- `PAYLOAD_TOO_LARGE`: Connect refuses an oversized body itself (rule 3).
-- `PERMISSION_DENIED{required}`: there is one role, and each refusal of who may act has a code that names who may (`NOT_HOST`, `NOT_ADMIN`).
-- `LAST_ADMIN_PROTECTION`: an admin cannot revoke their own role and the caller is read again under the admins' lock, so the caller of a revoke always remains an admin and the last admin can never be removed. The code could never be returned.
-- `INVALID_SEARCH_QUERY`: an empty search lists every user, and a malformed one is the ordinary `VALIDATION_ERROR` for `query`.
-
-**Trade-offs:** adding an error means editing the protobuf file and five translation files; parameters need care so messages read naturally in every language; server logs remain in English.
+**Not yet built:** the code `CLIENT_TOO_OLD` and the screen that asks the user to reload, which come with rolling updates (D-47).
 
 ### D-21 — Rate limiting, trace ids and shutdown
 
-**Rate limiting**
-
-- Enforce in each backend instance, with counters in memory.
-- Key every limit by network address: one for the calls of the API, one for the sign-in endpoints. Counting by session was the first intent and was dropped: a session must be looked up before it can be counted, so the limit could not protect that query, and a caller inventing a session cookie for each request would cause a query each time. An address needs no look-up, so the limit runs first and a refused request costs nothing.
-- Set generous limits for normal play and tight ones for sign-in. Cover the streaming endpoints. Everyone behind one address shares its count, and a mobile network may put many phones behind one, so the limit on calls must stay well above what a table of players needs. Count an IPv6 caller by its /64.
-- Accept that the limit is approximate across instances. Its purpose is stopping abuse and runaway clients, not precise metering (D-09 allows per-instance limits as an optimisation).
-- A shared, exact limiter may be added later behind an interface.
-- The limiter is a token bucket written in the repository, in `internal/ratelimit`: the standard library has none, and the bucket is a few lines beside the table of keys and the forgetting of idle ones, which a library would not supply. The limits are constants in code, not settings.
-- **Whose address.** Behind Caddy every connection comes from Caddy, which names the caller in `X-Forwarded-For`. The header is believed only from a proxy named in the `TRUSTED_PROXIES` setting: unset, none is trusted; `private` trusts a proxy on any private address; otherwise it lists address ranges. Unset fails closed, and is right in development, where the browser reaches the backend directly. Production sets `private` (step 9 of D-51): Docker always places its networks in the private ranges, so nothing has to be kept in step with the network's range. Ranges are for a proxy on another machine.
-- A request that carries the header on a connection that is not trusted logs an error, at most once a minute: a proxy stands in front and has not been declared, so everyone shares one limit. The line never holds an address.
-
-**Trace ids**
-
-- The browser creates an id for each call and sends it. The server uses it if it is well-formed and otherwise generates its own.
-- The id is 32 lower-case hex characters, carried in the `X-Trace-Id` header of the call and of its response. That is the shape of the trace id in the W3C `traceparent` header, so adopting that standard later would not change the ids.
-- The id appears in the server's logs and on any error shown to the user (D-20), including errors that arise in the browser before the server replies.
-- Use a client-supplied id for matching logs only; never trust it for anything else.
-
-**Graceful shutdown**
-
-When told to stop, an instance:
-
-1. stops accepting new calls;
-2. finishes calls in progress and any AI move it has started. Once the calls have finished it begins no further AI move and waits for the one in hand, so a stop may leave an AI to act; the next instance to start plays it (D-32);
-3. closes its streams cleanly, so browsers reconnect at once without waiting for a heartbeat to time out: to another instance when there is one, and otherwise to the same backend as soon as it is back. `http.Server.Shutdown` does not do this: it waits for open streams to finish. Signal every stream handler to return first, then call it. In the spike (D-07) the browser saw its streams end within about 40 ms of the stop signal;
-4. exits within a short deadline (about ten seconds) regardless.
-
-A stream opened once the instance has begun to stop is answered "unavailable", so that its page waits before trying again and does not reconnect in a loop to a server that is leaving.
-
-A stream that is stuck sending to a caller that has stopped reading without closing does not see the signal, so the instance waits out its deadline and exits with an error. This is accepted: behind Caddy the caller is always Caddy, which reads, so it can arise only where a browser reaches the backend directly. A time limit on each send would cure it.
-
-Build this with the streams (step 6 of D-51), not with rolling updates: it shortens the reconnect on every deploy of a single backend, and rolling updates depend on it (D-47).
-
-Test that a stream closed this way reconnects immediately. This also narrows the known gap in D-32, since an instance finishes a pending AI move before leaving.
-
-**Why:** v2 counted limits separately in each worker process and keyed them by network address, so most users shared one bucket, and its streaming endpoint had no limit. Its trace ids were generated only on the server, so errors that began in the browser could not be matched to logs. Restarts are routine in this design (deploys, allowlist changes), so they must cost players as little as possible: a brief reconnect while there is one instance, and nothing once deploys are rolling (D-47).
+Moved. The choice on rate limits is in `docs/adr/0020-rate-limits-count-by-address-in-memory.md`; the limits, whose address is counted and trace ids are in `docs/api.md`, and stopping a server is in `docs/live-updates.md`.
 
 ---
 
@@ -885,7 +704,7 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 - **Use exactly two floating surfaces, in the same corner, visible at every size:**
   - a toast for a one-off event, including a failed action; an error toast stays until dismissed and carries the copyable trace id (D-20);
   - a persistent indicator for a continuing condition such as reconnecting or the server being unavailable; it clears itself when the condition ends. (35, 37)
-- **A stream's failure raises no toast.** The indicator reports it: a "Details" button unfolds the latest failure's message and its copyable trace id (D-20 rule 6), which change as each retry fails and go when the indicator clears. Decided on 2026-12-08: a toast would repeat the indicator, and a stream retrying for a minute would pile them up.
+- **A stream's failure raises no toast.** The indicator reports it: a "Details" button unfolds the latest failure's message and its copyable trace id (D-20), which change as each retry fails and go when the indicator clears. Decided on 2026-12-08: a toast would repeat the indicator, and a stream retrying for a minute would pile them up.
 - Do not show an error box inside the page for live state. v2's sat below the table on small screens. A page that fails to load at all, for a reason waiting will not cure, shows its error in the page, with a retry button; while waiting may cure it, the page retries with the indicator (D-19). (37)
 - Show no toast for a successful card, bid or trump choice. The move appearing on the table is the confirmation. (36)
 - Confirm leaving a game with an in-app dialog, styled, translated and usable from the keyboard (D-37), not the browser's native box. (38)
