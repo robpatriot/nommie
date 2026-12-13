@@ -25,8 +25,10 @@ Delete this file once the Go version has superseded the Rust one.
 Read the decision before working in its area.
 
 - Stack and libraries: D-04. Adding a dependency: D-45.
-- The one error type, its codes and the single interceptor: D-20.
 
-The decisions on the engine and storage have moved. Read instead "Ideas the
-code is built on" in `docs/architecture.md`, `docs/storage.md` before
-working in storage, and records 5 to 12 in `docs/adr/` for the reasons.
+The decisions on the engine, storage, the API, connections and sign-in have
+moved. Read instead "Ideas the code is built on" in `docs/architecture.md`
+and the topic document of the area in hand, which that file lists:
+`docs/storage.md` before working in storage, and `docs/api.md`, under
+"Errors", before returning an error. Records 5 to 20 in `docs/adr/` give
+the reasons.
