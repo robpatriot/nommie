@@ -50,9 +50,9 @@ func TestNewComparisonSucceeds(t *testing.T) {
 	t.Parallel()
 	tests := []struct{ name, first, second string }{
 		{"one player changed in kind", "a=rule random random random", "a=random random random random"},
-		{"changed player in two seats", "a=rule a=rule random random", "a=rule:ReadBids=false a=rule:ReadBids=false random random"},
-		{"labels differ", "a=rule random random random", "b=rule:ReadBids=false random random random"},
-		{"a setting changed", "a=rule rule rule rule", "a=rule:ReadBids=false rule rule rule"},
+		{"changed player in two seats", "a=rule a=rule random random", "a=rule:SideLength=0.6 a=rule:SideLength=0.6 random random"},
+		{"labels differ", "a=rule random random random", "b=rule:SideLength=0.6 random random random"},
+		{"a setting changed", "a=rule rule rule rule", "a=rule:SideLength=0.6 rule rule rule"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -144,12 +144,12 @@ func TestNewComparisonRefuses(t *testing.T) {
 	}
 
 	pairs := []struct{ name, first, second, text string }{
-		{"one player against two", "rule rule rule rule", "rule:ReadBids=false rule rule rule", "seating patterns differ"},
+		{"one player against two", "rule rule rule rule", "rule:SideLength=0.6 rule rule rule", "seating patterns differ"},
 		{"same players in another order", "a=rule random random random", "random a=rule random random", "seating patterns differ"},
 		{"seating before no player differs", "a=rule random random random", "random a=rule random random", "seating patterns differ"},
 		{"a header against itself", "a=rule random random random", "a=rule random random random", "no player differs"},
 		{"labels only", "a=rule random random random", "b=rule random random random", "no player differs"},
-		{"two players differ", "a=rule b=rule random random", "a=rule:ReadBids=false b=rule:RuffVoid=0.5 random random", "more than one player differs"},
+		{"two players differ", "a=rule b=rule random random", "a=rule:SideLength=0.6 b=rule:RuffVoid=0.5 random random", "more than one player differs"},
 	}
 	for _, tt := range pairs {
 		t.Run(tt.name, func(t *testing.T) {
@@ -183,12 +183,12 @@ func TestComparisonPlayers(t *testing.T) {
 	})
 	t.Run("changed player named second comes first", func(t *testing.T) {
 		t.Parallel()
-		c := mustComparison(t, specsHeader(t, 4, "random a=rule random random"), specsHeader(t, 4, "random a=rule:ReadBids=false random random"))
+		c := mustComparison(t, specsHeader(t, 4, "random a=rule random random"), specsHeader(t, 4, "random a=rule:SideLength=0.6 random random"))
 		if len(c.Players) != 2 {
 			t.Fatalf("%d players", len(c.Players))
 		}
 		if !reflect.DeepEqual(c.Players[0].First, mustPlayer(t, "a=rule")) ||
-			!reflect.DeepEqual(c.Players[0].Second, mustPlayer(t, "a=rule:ReadBids=false")) || !c.Players[0].Changed {
+			!reflect.DeepEqual(c.Players[0].Second, mustPlayer(t, "a=rule:SideLength=0.6")) || !c.Players[0].Changed {
 			t.Errorf("first entry %+v", c.Players[0])
 		}
 		if c.Players[1].First.Kind != "random" || c.Players[1].Changed {
@@ -305,10 +305,10 @@ func TestComparisonMatchesItsDefinitions(t *testing.T) {
 		changed       int // index among the first run's different players
 	}{
 		{"a=rule random random random", "a=random random random random", 0},
-		{"a=rule a=rule random random", "a=rule:ReadBids=false a=rule:ReadBids=false random random", 0},
-		{"random a=rule random random", "random a=rule:ReadBids=false random random", 1},
-		{"rule random rule:RuffVoid=0.5 random", "rule rule:ReadBids=false rule:RuffVoid=0.5 rule:ReadBids=false", 1},
-		{"a=rule rule rule rule", "a=rule:ReadBids=false rule rule rule", 0},
+		{"a=rule a=rule random random", "a=rule:SideLength=0.6 a=rule:SideLength=0.6 random random", 0},
+		{"random a=rule random random", "random a=rule:SideLength=0.6 random random", 1},
+		{"rule random rule:RuffVoid=0.5 random", "rule rule:SideLength=0.6 rule:RuffVoid=0.5 rule:SideLength=0.6", 1},
+		{"a=rule rule rule rule", "a=rule:SideLength=0.6 rule rule rule", 0},
 	}
 	rapid.Check(t, func(t *rapid.T) {
 		tc := rapid.SampledFrom(cases).Draw(t, "case")

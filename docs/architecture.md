@@ -179,7 +179,8 @@ through; the `justfile` names the everyday commands.
 ## Where a change goes
 
 - **A rule of play or of the table:** `internal/engine` alone, with its
-  specification tests. `docs/game-rules.md` is the specification of play.
+  specification tests. `docs/game-rules.md` is the specification of play and
+  `docs/table-rules.md` that of the table.
   If the page or an AI needs to know the outcome, add it to the view.
 - **An action on a game:** the call in `proto/nommie/v1/game_service.proto`,
   then `scripts/generate`; a handler in `internal/api/game.go` going through
@@ -212,6 +213,7 @@ through; the `justfile` names the everyday commands.
 | Area | Document |
 |---|---|
 | The rules of play | `docs/game-rules.md` |
+| The rules of the table | `docs/table-rules.md` |
 | Calls, errors and rate limits | `docs/api.md` |
 | Announcements, streams and shutdown | `docs/live-updates.md` |
 | AI moves on the server | `docs/ai-turns.md` |
@@ -223,4 +225,6 @@ through; the `justfile` names the everyday commands.
 | The table's layout | `docs/table-layout.md` |
 | Tests | `docs/testing.md` |
 | Worktrees | `docs/worktrees.md` |
+| Pinned tools and the repository on GitHub | `docs/development.md` |
 | A guided tour of the code | `docs/walkthrough.md` |
+| Why the lasting choices were made | `docs/adr/` |

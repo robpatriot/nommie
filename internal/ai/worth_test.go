@@ -9,46 +9,14 @@ import (
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
-// settingsVariants is the default settings, each of the five switches turned
-// off in turn, and all five off.
-// They come in a fixed order, so that a failure names the same variant on
-// every run.
-func settingsVariants() []namedSettings {
-	off := []struct {
-		name    string
-		turnOff func(*Settings)
-	}{
-		{"no ReadBids", func(s *Settings) { s.ReadBids = false }},
-		{"no OverbidChance", func(s *Settings) { s.OverbidChance = false }},
-		{"no ReadNeeds", func(s *Settings) { s.ReadNeeds = false }},
-		{"no AnticipateLost", func(s *Settings) { s.AnticipateLost = false }},
-		{"no SpoilWhenLost", func(s *Settings) { s.SpoilWhenLost = false }},
-	}
-	variants := []namedSettings{{"default", DefaultSettings()}}
-	all := DefaultSettings()
-	for _, o := range off {
-		s := DefaultSettings()
-		o.turnOff(&s)
-		variants = append(variants, namedSettings{o.name, s})
-		o.turnOff(&all)
-	}
-	return append(variants, namedSettings{"all off", all})
-}
-
-type namedSettings struct {
-	name string
-	set  Settings
-}
-
 func TestWorthAtTheDealIsOneChancePerCard(t *testing.T) {
 	t.Parallel()
-	variants := settingsVariants()
+	set := DefaultSettings()
 	rapid.Check(t, func(t *rapid.T) {
 		size := rapid.IntRange(1, 13).Draw(t, "size")
 		hand := rapid.SliceOfNDistinct(rapid.SampledFrom(everyCard()), size, size,
 			func(c engine.Card) engine.Card { return c }).Draw(t, "hand")
 		trump := engine.Trump(rapid.IntRange(int(engine.TrumpClubs), int(engine.NoTrumps)).Draw(t, "trump"))
-		set := rapid.SampledFrom(variants).Draw(t, "settings").set
 		leading := rapid.Bool().Draw(t, "leading")
 		me := engine.Seat(rapid.IntRange(0, 3).Draw(t, "seat"))
 

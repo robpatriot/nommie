@@ -6,7 +6,7 @@ eight and the ninth's first unit, `just dev`, are built, described in
 `docs/sign-in.md` and `docs/web-app.md` ("Running it"), with the records
 in `docs/adr/`. This file holds what is left.
 
-Read before working here: the decisions D-07 to D-11, D-18 to D-21, D-24 to
+Read before working here: the decisions D-09, D-20, D-24 to
 D-29, D-32 and D-41. In each pull request,
 go through the matching sections of
 `docs/rewrite/v2-reference/v2-test-scenarios.md` (D-41).
@@ -38,12 +38,12 @@ Already settled, to carry into it:
 - Forward `/api` alone. The readiness endpoint runs a query on every
   request and has no limit, so `/healthz` and `/readyz` stay off the public
   side (D-06).
-- Set `TRUSTED_PROXIES` to `private` behind Caddy (D-21); it is unset in
+- Set `TRUSTED_PROXIES` to `private` behind Caddy; it is unset in
   development, where the dev server passes calls on and adds no
   `X-Forwarded-For`.
 - A stream stuck sending to a caller that stopped reading without closing
   is not ended by shutdown, which then takes its full ten seconds and exits
-  with an error. Accepted (D-21): behind Caddy the caller is always Caddy,
+  with an error. Accepted: behind Caddy the caller is always Caddy,
   which reads. A write deadline on each send would cure it, and needs the
   response writer passed to the stream. Look again here if it is ever seen.
 

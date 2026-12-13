@@ -20,7 +20,7 @@ When an item is decided, record the outcome in `decisions.md`, remove the decisi
 2. Make a personality a tendency, not a rule: each mixes its behaviour with some randomness, so it has a recognisable character but cannot be relied on.
 3. Persistent named characters whose personality is not stated: players learn what a character is like by playing against it, as they would a person. This conflicts with the host knowingly choosing a personality (D-01) unless the host picks a character, not a description.
 4. Ask whether a "temperament" is a deviation from best play. If so, personalities trade strength for flavour, and at strong difficulty they should converge.
-**Also decide here:** how AI seats are named. **What is in place is a placeholder, expected to be replaced here:** the page derives a name from the seat number, from four names in its message files, and nothing stores or sends one (D-27). When naming is decided, remove that function and its four messages, and rewrite D-27's rule. If a name is then chosen for each seat and not derived, the seat's row and the API's `AiPlayer` need a field for it. v2 picks a random name from a pool of 16. If personalities become named characters, the name is the personality; otherwise use a name pool that avoids names already at the table.
+**Also decide here:** how AI seats are named. **What is in place is a placeholder, expected to be replaced here:** the page derives a name from the seat number, from four names in its message files, and nothing stores or sends one. When naming is decided, remove that function and its four messages, and rewrite the rule in `docs/game-room.md`. If a name is then chosen for each seat and not derived, the seat's row and the API's `AiPlayer` need a field for it. v2 picks a random name from a pool of 16. If personalities become named characters, the name is the personality; otherwise use a name pool that avoids names already at the table.
 **When:** at step 8 of the build order (D-51), once the simulator can show how candidates actually play and the interface lets a person play against them.
 
 ### O-31 — What the "check now" listener is [Operations]
@@ -36,7 +36,7 @@ When an item is decided, record the outcome in `decisions.md`, remove the decisi
 **Question:** In stage three of deployment (D-47):
 1. Do two backend instances run all the time, or does the second exist only during a deploy?
 2. May replacing Caddy or Postgres interrupt every connection? A frontend change no longer replaces Caddy (D-47); a new Caddy image or a Postgres upgrade still does.
-**Background:** D-47 fixes the outcome and the means: the new backend is ready before the old one stops, the old one shuts down gracefully (D-21), and Swarm's rolling update performs the switch. The Swarm spike bore it out, and found one backend updated start-first as good as two during a deploy: the new task is ready before the old one stops, so its streams moved within about 20 ms and no call failed (`docs/setup/deployment-stream.md`).
+**Background:** D-47 fixes the outcome and the means: the new backend is ready before the old one stops, the old one shuts down gracefully, and Swarm's rolling update performs the switch. The Swarm spike bore it out, and found one backend updated start-first as good as two during a deploy: the new task is ready before the old one stops, so its streams moved within about 20 ms and no call failed (`docs/setup/deployment-stream.md`).
 **When:** at step 11 of the build order (D-51), with stage two working in production.
 
 ### O-33 — The memory behind medium and weak difficulty [Product]
@@ -51,5 +51,5 @@ When an item is decided, record the outcome in `decisions.md`, remove the decisi
 
 ### O-40 — Whether to record when an AI played a seat for a human [Storage]
 **Question:** Should the stored game say which bids and cards of a seat were made by the AI standing in for a human who had left?
-**Background:** A seat's row holds who is in it now (D-15, D-25). The bids and plays record the seat and not who was playing it, so a game replayed from its rows shows what each seat did and cannot show which moves were the human's. Nothing reads this today: the scoreboard and the history are by seat.
+**Background:** A seat's row holds who is in it now (D-25). The bids and plays record the seat and not who was playing it, so a game replayed from its rows shows what each seat did and cannot show which moves were the human's. Nothing reads this today: the scoreboard and the history are by seat.
 **When:** before go-live, or when the history page (D-26) or anything else needs to tell a human's moves from a stand-in's.

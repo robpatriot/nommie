@@ -42,7 +42,7 @@ type Player struct {
 
 // ParsePlayer reads a player as it is named on the command line: an
 // optional label and "=", a kind, and for a rule player any settings that
-// differ from the defaults, as in "a=rule:ReadBids=false,RuffVoid=0.5". Each
+// differ from the defaults, as in "a=rule:SideLength=0.6,RuffVoid=0.5". Each
 // setting is named by its field in ai.Settings; what a field means is the AI
 // package's business.
 func ParsePlayer(spec string) (Player, error) {
@@ -99,7 +99,7 @@ func validLabel(label string) bool {
 	return true
 }
 
-// override sets the fields named in a list such as "ReadBids=false,RuffVoid=0.5".
+// override sets the fields named in a list such as "SideLength=0.6,RuffVoid=0.5".
 // The list is turned into a JSON object and decoded over the settings, so a
 // field keeps its own type and a value of the wrong type is an error. A name
 // must be a field's exactly: the decoder alone would also take one that

@@ -266,7 +266,7 @@ func TestPairsAreEachPairOfDifferentPlayersInOrder(t *testing.T) {
 		specs []string
 		want  [][2]int
 	}{
-		{"four", []string{"random", "rule", "rule:ReadBids=false", "rule:RuffVoid=0.5"}, [][2]int{{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}}},
+		{"four", []string{"random", "rule", "rule:SideLength=0.6", "rule:RuffVoid=0.5"}, [][2]int{{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}}},
 		{"three", []string{"rule", "random", "random", "rule:RuffVoid=0.5"}, [][2]int{{0, 1}, {0, 2}, {1, 2}}},
 		{"two", []string{"rule", "random", "random", "random"}, [][2]int{{0, 1}}},
 		{"two labelled copies", []string{"a=rule", "b=rule", "a=rule", "b=rule"}, [][2]int{{0, 1}}},
@@ -431,7 +431,7 @@ func TestNeighbourWorkedExample(t *testing.T) {
 // definitions, worked here from each game's seating.
 func TestPairsAndNeighboursMatchTheirDefinitions(t *testing.T) {
 	t.Parallel()
-	specs := []string{"random", "rule", "rule:ReadBids=false", "a=rule", "b=rule", "a=random"}
+	specs := []string{"random", "rule", "rule:SideLength=0.6", "a=rule", "b=rule", "a=random"}
 	rapid.Check(t, func(t *rapid.T) {
 		var players [engine.Seats]simulator.Player
 		for i := range players {
@@ -543,7 +543,7 @@ func TestPairsAndNeighboursMatchTheirDefinitions(t *testing.T) {
 // Over a whole run every seating of the cycle is used equally often.
 func TestSeatingsAreUsedEquallyOverAWholeRun(t *testing.T) {
 	t.Parallel()
-	specs := []string{"random", "rule", "rule:ReadBids=false", "a=rule", "b=rule", "a=random"}
+	specs := []string{"random", "rule", "rule:SideLength=0.6", "a=rule", "b=rule", "a=random"}
 	rapid.Check(t, func(t *rapid.T) {
 		var players [engine.Seats]simulator.Player
 		for i := range players {

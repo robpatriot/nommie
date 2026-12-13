@@ -1,7 +1,7 @@
 # Deployment: steps 9 to 11
 
-Nothing here is built but the Swarm spike. Read D-06, D-09, D-21, D-44,
-D-47 to D-50 and the open items O-31 and O-32 before starting.
+Nothing here is built but the Swarm spike. Read D-06, D-09, D-44,
+D-47 to D-50, "Stopping a server" in `docs/live-updates.md`, and the open items O-31 and O-32 before starting.
 
 The build order ends with three deployment steps (D-47, D-51): step 9
 deploys one backend by a script run on the host, and the first version goes
@@ -195,7 +195,7 @@ Points to check or propose while building step 9:
   forwards the ports rather than proxying them. If host mode fails, Caddy
   runs outside Swarm.
 - Set each backend's `stop_grace_period` above its shutdown deadline (about
-  ten seconds, D-21). Docker's default is also ten seconds, after which it
+  ten seconds). Docker's default is also ten seconds, after which it
   kills the process, so the two collide unless one is changed. The spike
   used 15 s, and the server exited within half a second. Put the reason
   in a comment beside the setting.

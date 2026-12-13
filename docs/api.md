@@ -322,7 +322,9 @@ Some answers never reach the interceptor, and hold no `ErrorDetail`:
 
 The page handles such an error by its Connect code alone. Every response the
 server sends, these included, carries the trace id in the `X-Trace-Id`
-header, and has its line in the request log.
+header, and has its line in the request log. The id has the shape of the
+trace id in the W3C `traceparent` header, so adopting that standard would
+not change the ids.
 
 ## Rate limits
 
