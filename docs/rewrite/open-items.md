@@ -1,6 +1,6 @@
 # Nommie rewrite — open items
 
-**Status:** the list of everything not yet decided. Six items remain; each is waiting for a later point in the build. O-30 is a question with options to weigh. O-31 and O-32 are what remains of two now mostly decided. O-33, O-37 and O-40 are smaller points that a decision left to be settled or confirmed during the build. Last updated 2026-12-12.
+**Status:** the list of everything not yet decided. Five items remain; each is waiting for a later point in the build. O-30 is a question with options to weigh. O-31 and O-32 are what remains of two now mostly decided. O-33 and O-37 are smaller points that a decision left to be settled or confirmed during the build. Last updated 2026-12-13.
 
 When an item is decided, record the outcome in `decisions.md`, remove the decision's pointer to the item, and delete the item here. A decision that leaves a point unsettled adds an item here and cites it. When the list is empty, delete this file; `decisions.md` is then the complete record.
 
@@ -48,8 +48,3 @@ When an item is decided, record the outcome in `decisions.md`, remove the decisi
 **Question:** Can `sqlc` compile the queries from one commit against the schema from another?
 **Background:** The CI check that a migration removes nothing the deployed version's queries still use is designed on that assumption (D-47). If `sqlc` cannot do it, the check needs another means.
 **When:** at step 11 of the build order (D-51), when the check is built.
-
-### O-40 — Whether to record when an AI played a seat for a human [Storage]
-**Question:** Should the stored game say which bids and cards of a seat were made by the AI standing in for a human who had left?
-**Background:** A seat's row holds who is in it now (D-25). The bids and plays record the seat and not who was playing it, so a game replayed from its rows shows what each seat did and cannot show which moves were the human's. Nothing reads this today: the scoreboard and the history are by seat.
-**When:** before go-live, or when the history page (D-26) or anything else needs to tell a human's moves from a stand-in's.

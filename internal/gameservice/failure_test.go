@@ -73,6 +73,10 @@ func (e *env) storedRows(id storage.GameID) map[string][]string {
 		"tricks":       "SELECT row_to_json(t)::text FROM tricks t WHERE game_id = $1 ORDER BY 1",
 		"plays":        "SELECT row_to_json(t)::text FROM plays t WHERE game_id = $1 ORDER BY 1",
 		"round_scores": "SELECT row_to_json(t)::text FROM round_scores t WHERE game_id = $1 ORDER BY 1",
+
+		"stand_in_bids":   "SELECT row_to_json(t)::text FROM stand_in_bids t WHERE game_id = $1 ORDER BY 1",
+		"stand_in_plays":  "SELECT row_to_json(t)::text FROM stand_in_plays t WHERE game_id = $1 ORDER BY 1",
+		"stand_in_trumps": "SELECT row_to_json(t)::text FROM stand_in_trumps t WHERE game_id = $1 ORDER BY 1",
 	}
 	out := map[string][]string{}
 	for table, q := range queries {
