@@ -30,12 +30,12 @@ func (t table) worth(hand cards, set Settings, leading bool) []float64 {
 		first := slices.IndexFunc(list, func(c engine.Card) bool { return c.Suit == suit })
 		length := (hand & suitCards(suit)).count()
 		isTrump := hasTrump && suit == trumpSuit
+		// A hand holding length cards of a side suit may trump each round of
+		// it after the length-th, if the suit is led that often; it cannot be
+		// led more often than there are cards of it left to play.
 		if hasTrump && !isTrump && t.unseenIn(suit) > 0 {
-			switch length {
-			case 0:
-				ruffs = append(ruffs, set.RuffVoid*led)
-			case 1:
-				ruffs = append(ruffs, set.RuffSingleton*led)
+			for round := length + 1; round <= len(list) && round <= length+t.unseenIn(suit); round++ {
+				ruffs = append(ruffs, set.RuffVoid*atLeast(len(list), round, set.SuitLedChance))
 			}
 		}
 		if length == 0 {
@@ -53,10 +53,13 @@ func (t table) worth(hand cards, set Settings, leading bool) []float64 {
 			// The card wins at once if no opponent holds a higher one. It
 			// may also win later, if each higher card an opponent holds is
 			// drawn by a lower card played first.
+			discount := set.LaterRoundDiscount
+			if isTrump {
+				discount = set.TrumpLaterDiscount
+			}
 			byRank := 0.0
 			for wait := 0; wait <= min(i-first, higher); wait++ {
-				byRank += holds(wait, pool, higher, opponents) *
-					math.Pow(set.LaterRoundDiscount, float64(wait))
+				byRank += holds(wait, pool, higher, opponents) * math.Pow(discount, float64(wait))
 			}
 			// Or it wins by length: once the cards held above it have been
 			// played, no opponent has any of the suit left.
@@ -92,8 +95,9 @@ func (t table) worth(hand cards, set Settings, leading bool) []float64 {
 		}
 	}
 
-	// Each short side suit is a chance for a trump to win by trumping it.
-	// The lowest trumps take those chances: they have least worth otherwise.
+	// Each round of a side suit the hand can trump is a chance for a trump
+	// to win. The lowest trumps take the largest chances: they have least
+	// worth otherwise.
 	slices.SortFunc(ruffs, func(a, b float64) int { return cmp.Compare(b, a) })
 	for i, ruff := range ruffs {
 		if i >= len(trumps) {

@@ -58,9 +58,7 @@ idea still to be tried.
 7. **Switches are kept light.** A piece of reasoning gets a switch only
    while its worth is in doubt, and the switch is deleted once it is
    measured. The simulator compares any two configurations and knows
-   nothing of switches. No switch exists at present. The four probe fields
-   of `Settings` are an instrument, not reasoning, and are to be deleted by
-   the next unit.
+   nothing of switches. No switch exists at present.
 8. **No stored trace of a player's reasoning.** Games replay identically,
    so a decision can be re-run. Each decision scores every legal choice
    before choosing, so those scores can be read on a recorded position.
@@ -76,16 +74,24 @@ idea still to be tried.
     final rounds.
 11. **The simulator is finished before this stream goes further**, so that
     the remaining work is done against measurements.
-12. **Two line-ups judge a change.** Copies decides: the candidate in one
+12. **Three line-ups judge a change.** Copies decides: the candidate in one
     seat against three of the current rule player,
-    `a=<candidate> rule rule rule`. Mixed is a safety check:
-    `a=<candidate> rule random random`; a change must not clearly lose
-    there, and a gain there alone keeps nothing. Each better player joins
-    the pool as it arrives. The random player is the only other player, and
-    tuning to beat it works against the goal.
+    `a=<candidate> rule rule rule`. Own table confirms it: the candidate in
+    one seat against the current player in that seat, each among three of
+    the candidate (`a=<candidate> <candidate> <candidate> <candidate>`
+    against `a=rule <candidate> <candidate> <candidate>`). A candidate can
+    win against copies by taking what a cautious table leaves and then lose
+    once every seat plays it; own table tells the two apart. Mixed is a
+    safety check: `a=<candidate> rule random random`; a change must not
+    clearly lose there, and a gain there alone keeps nothing. Each better
+    player joins the pool as it arrives. The random player is the only other
+    player, and tuning to beat it works against the goal.
 13. **The rule for keeping reasoning or moving a number.** Kept when the
     score gain's interval is clear of zero on two seeds, in copies, at 2,400
-    games each. Removed when negative or zero. In doubt when the interval
+    games each, and its interval in own table is clear of zero on both
+    seeds as well. One that gains in copies and not in own table is reported
+    as a gain taken from that table's habits and is not kept. Removed when
+    negative or zero. In doubt when the interval
     contains zero on either seed: play up to 9,600 games on each seed, and
     remove if it still contains zero. A clear fall in the share of wins on
     either seed stops a change whatever the score says, and is reported. A
@@ -128,8 +134,8 @@ All of it is in `internal/ai`, with one change to the engine.
   - It plays the card with the best score to expect, from the chance that
     the card wins the trick in progress and the worth of the cards kept.
   - Once its bid is lost it takes every trick it can.
-- `settings.go`: `Settings`, ten numbers, no switch and the four fields of
-  a measuring probe ("Why higher bids lose"), and `DefaultSettings`.
+- `settings.go`: `Settings`, ten numbers and no switch, and
+  `DefaultSettings`.
 - `turn.go`: `TakeTurnWith`, which takes a player for each seat and falls
   back to the seat's labels where none is given. The simulator seats a
   player built from settings with it. `TakeTurn` is unchanged for the
@@ -144,15 +150,15 @@ Tests cover the toolkit's facts, that every move is legal, that a game
 replays identically and that a faulty player cannot stop a game. They do not
 check how the player chooses.
 
-**Measured.** Four copies of the player, 2,400 games: mean score 183.67
-(seed 1) and 184.14 (seed 2); bids made 52.9%; mean bid 1.53 against mean
-tricks 1.77; a mean decision takes about 53 µs. By hand size, seed 1:
+**Measured.** Four copies of the player, 2,400 games: mean score 188.37
+(seed 1) and 188.51 (seed 2); bids made 54.8%; mean bid 1.78 against mean
+tricks 1.77; a mean decision takes about 75 µs. By hand size, seed 1:
 
 | Hand size | Mean bid, chooser and not | Mean tricks, chooser and not |
 |---|---|---|
-| 2 cards | 1.49, 0.22 | 1.42, 0.19 |
-| 8 cards | 3.46, 1.29 | 3.79, 1.40 |
-| 13 cards | 4.58, 1.79 | 5.23, 2.59 |
+| 2 cards | 1.56, 0.23 | 1.44, 0.19 |
+| 8 cards | 3.77, 1.48 | 3.93, 1.36 |
+| 13 cards | 5.60, 2.44 | 5.86, 2.38 |
 
 Every number in `DefaultSettings` is still a judgement; "The numbers"
 below says what was tried.
@@ -165,6 +171,26 @@ below says what was tried.
   and a card is valued as a chance, not as something the player can choose
   to win or lose with.
 - Nothing estimates whether a later bidder goes higher.
+- What a calibration of `worth` at hands of 10 to 13 cards still showed,
+  with both corrections of "The cause: trumps valued too low" in (each
+  figure the chance given, then how often the card won):
+  - A seat that did not choose trump has every card scaled by
+    `FollowDiscount`, a certain winner included: the highest trump out is
+    given 0.838 and wins every time.
+  - Long side suits are trumped more than `unruffed` allows, since it looks
+    only at the first round: the top card of a side suit of five or more is
+    given 0.955 by the seat that chose trump and wins 0.788 of the time; the
+    second, where the seat did not choose, 0.436 against 0.293.
+  - A low card of a side suit is given 0.004 to 0.04 and wins 0.03 to 0.13.
+    Part of that is tricks nobody wanted, and tricks taken once the bid was
+    passed.
+  - A low trump in a holding of one to three is now given too much: 0.411
+    against 0.290 for the seat that chose, 0.252 against 0.186 otherwise.
+  - The third-highest trump out is still low: 0.690 against 0.811.
+
+  How often a card won includes what the player chose to do (a seat with
+  its bid ducks; a seat past it takes everything), so it is not a pure
+  measure of what a card could win.
 - The rule player's `bids`, `trumps` and `plays` give the score of every
   choice but are not exported. Examining a position from outside the
   package needs an exported way to get them.
@@ -239,7 +265,9 @@ old baseline, and −1.29 ±0.50 and −1.20 ±0.51 against the new one.
 
 The judged numbers were tried one at a time, in the old player, on seed 1,
 against copies; none was confirmed on a second seed or measured in the new
-player.
+player. The rows for `RuffVoid` and `RuffSingleton` describe the old model
+of trumping, in which a trump could ruff only a side suit held void or
+singleton, once; `RuffSingleton` is gone.
 
 | Number | Default | Tried | Score |
 |---|---|---|---|
@@ -408,12 +436,132 @@ opponents' table from its unmarked row, and the two `bids` commands rows of
 the last table. Seed 2 and the other candidates differ only in `-seed` and
 the fields.
 
+The code of the probe is only at the commit on `main` before the one that
+corrected the valuation of trumps. The figures of the two sections below
+that use the probe or the calibration cannot be reproduced from `main`. The
+own-table and neighbour figures for `RuffVoid` and `TrumpLaterDiscount` can,
+from the present code, with the numbers given on the command line;
+`TrumpLaterDiscount=0.6` is the discount used before the correction.
+
+### What the probe was measuring
+
+The probe's gain at hands of 10 to 13 had two parts, and only one was a
+fault in the player. Measured with the probe, 2,400 games, seeds 1 and 2,
+score difference of the changed seat with its 95% margin:
+
+| Candidate (hands of 10 to 13) | Against three of the present player | Against three that use the same shift |
+|---|---|---|
+| `LeadBidShift=1` | +1.99 ±0.52, +1.92 ±0.52 | +0.94 ±0.47, +1.49 ±0.48 |
+| `FollowBidShift=1` | +1.25 ±0.49, +1.05 ±0.49 | +0.19 ±0.50, −0.31 ±0.50 |
+| both | +3.24 ±0.71, +2.97 ±0.71 | −2.00 ±0.73, −2.43 ±0.73 |
+
+Both shifts together lose two points once every seat uses them: most of
+that gain is one seat claiming the tricks a cautious table leaves
+unclaimed, and it does not survive the table changing. A shift is also a
+correction stacked on the valuation. No shift was built. Building both was
+rejected because the new player would lose to the old one in its own
+table; building the leading shift alone because it patches the symptom at
+four hand sizes and leaves play, which uses the same valuation,
+uncorrected. With the valuation corrected (below), neither shift gains any
+more, which shows that the leading shift was the same fault seen from
+outside.
+
+### The cause: trumps valued too low
+
+A throwaway calibration, in a scratch copy outside the repository, set the
+chance `worth` gave each card at the deal against how often the card won a
+trick, by hand size, by whether the seat chose trump, and by kind of card.
+Its code was not kept: a lasting version belongs in the simulator and needs
+an exported way to ask the player for a hand's worth.
+
+**Trumping, counted round by round.** `worth` gave a low trump a chance to
+win by trumping only where the hand held none or one of a side suit, at
+fixed chances (`RuffVoid`, `RuffSingleton`) that did not grow with the
+number of tricks to come. In a large hand a suit is led three or four
+times, so a hand trumps the third round of a suit it holds two of, and
+trumps a suit it is void in more than once. At hands of 10 to 13: a low
+trump in a holding of four or five was given 0.287 by the seat that chose
+trump and won 0.384 of the time; 0.083 against 0.320 for the other seats;
+in a holding of one to three, 0.051 against 0.179.
+
+Now, for each side suit with a card still unseen, a hand that holds
+`length` of it may trump its rounds `length+1`, `length+2` and so on, no
+more than there are cards of it left. The chance of each is `RuffVoid`
+times the chance that the suit is led at least that many times in the
+tricks left, each trick led in the suit with chance `SuitLedChance`
+independently. The chances go to the trumps held, the largest to the
+lowest trump. `RuffVoid` is now the chance that a trump wins when it trumps
+a suit the hand has run out of; `RuffSingleton` was deleted, since the
+count of rounds does its work.
+
+The rule in one seat, by `RuffVoid`:
+
+| `RuffVoid` | Against three of the present player | Own table: the seat with the rule less the seat without |
+|---|---|---|
+| 0.5 | +1.26 ±0.58, +1.57 ±0.57 | |
+| **0.6** | **+2.48 ±0.60, +2.52 ±0.60** | **+1.68 ±0.61, +1.36 ±0.59** |
+| 0.7 | +3.27 ±0.74, +3.32 ±0.76 | +1.69 ±0.74, +1.60 ±0.74 |
+| 0.8 | +3.76 ±0.86, +4.20 ±0.89 | +0.01 ±0.86, +0.99 ±0.88 |
+| 0.9 | +3.63 ±0.96, +4.45 ±0.97 | −1.84 ±0.96, −2.01 ±0.97 |
+| 1.0 | +2.97 ±1.05, +3.29 ±1.05 | −5.71 ±1.05, −4.67 ±1.04 |
+
+Mixed line-up at 0.6: +3.18 ±0.53, +3.72 ±0.52. Values above 0.7 beat the
+present player by more and then lose in their own table, the same pattern
+as the shifts. Between neighbours, each in a table of the other: 0.7 in a
+table of 0.6 scored +0.40 ±0.54 and +0.10 ±0.55; 0.5 in a table of 0.6,
+−0.44 ±0.51 and −0.46 ±0.49; 0.6 in a table of 0.7, +0.07 ±0.55 and
+−0.32 ±0.55; 0.8 in a table of 0.7, −0.41 ±0.61 and −0.70 ±0.60. Nothing
+separates 0.6 from 0.7, so the number did not move.
+
+**A trump waiting behind a higher trump: `TrumpLaterDiscount`, 0.8.** A
+card that can win only after a higher card an opponent holds has been
+played is discounted by `LaterRoundDiscount`, 0.6, for each such card. For
+a side suit that is about right: the second-highest card of a side suit of
+three or four was given 0.647 and won 0.525. A trump is harder to force out
+and has the whole round to wait. With trumping by rounds in place, at
+hands of 10 to 13, the seat that chose trump, trump holdings of four or
+five: the second-highest trump out was given 0.732 and won 0.907 of the
+time; the third, 0.484 against 0.819.
+
+On top of trumping by rounds, against three players with that alone, and in
+its own table (the seat with the number less the seat without, among three
+with it):
+
+| `TrumpLaterDiscount` | Against three with trumping by rounds alone | Own table |
+|---|---|---|
+| 0.7 | +2.10 ±0.46, +1.69 ±0.47 | +1.81 ±0.45, +1.66 ±0.46 |
+| **0.8** | **+4.19 ±0.64, +3.93 ±0.64** | **+2.67 ±0.61, +2.59 ±0.60** |
+| 0.9 | +5.49 ±0.79, +5.09 ±0.76 | +2.18 ±0.70, +1.90 ±0.73 |
+| 1.0 | +3.62 ±0.84, +3.40 ±0.84 | −1.02 ±0.77, −0.92 ±0.79 |
+
+Between neighbours: 0.7 in a table of 0.8 scored −1.09 ±0.50 and
+−1.18 ±0.49; 0.9 in a table of 0.8, +0.21 ±0.52 and +0.30 ±0.55; 0.85 in a
+table of 0.8, +0.31 ±0.39 and +0.25 ±0.41; 0.8 in a table of 0.9,
+−0.13 ±0.50 and −0.33 ±0.52. 0.8 clearly beats 0.7; nothing separates 0.8
+from 0.9, so the smaller move was taken. Raising `LaterRoundDiscount` for
+every suit was rejected, since side-suit cards are not undervalued.
+
+**Both together are the default, with no switch.** One seat with both:
+
+| Line-up | Seed 1 score | Seed 1 wins | Seed 2 score | Seed 2 wins |
+|---|---|---|---|---|
+| Against three of the previous player | +7.16 ±0.80 | +6.0% ±1.9% | +7.40 ±0.79 | +6.4% ±1.8% |
+| Mixed, `a=<candidate> rule random random` | +4.82 ±0.67 | +6.0% ±1.8% | +5.87 ±0.67 | +6.6% ±1.8% |
+| Own table: the new player less the previous one, among three new | +4.22 ±0.80 | +5.3% ±1.8% | +3.44 ±0.80 | +4.1% ±1.7% |
+
+The three unchanged players in the first line-up: +0.42 ±0.40 and
++0.58 ±0.40. The probe's shifts on the new player, hands of 10 to 13,
+among three of the new player: `LeadBidShift=1` −0.69 ±0.57 and
+−0.34 ±0.57; `FollowBidShift=1` −1.86 ±0.47 and −2.18 ±0.49. What the
+calibration still shows is under "Known simplifications".
+
 ## What is left, in order
 
 1. **The simulator**, in its own stream. Done.
 2. **Calibrate the rule player:** bids against tricks, then each switch
-   with and without, then the numbers. Done for the switches; for the
-   numbers, nothing was found to gain.
+   with and without, then the numbers. Done for the switches. The valuation
+   of trumps was corrected, worth about seven points ("Why higher bids
+   lose"); the numbers have not been tried in the new player.
 3. **The sampling player** (point 9), as one switch.
 4. **More reasoning for the rule player**, each piece measured: see the
    table below.
@@ -446,7 +594,7 @@ to be confirmed by measurement, not assumed.
 | Value a hand by steerability: high and low together, weak bare middle cards, low cards as a way to lose | Partly: low cards guarding a middle card are counted; choosing to win or lose is not modelled |
 | Condition the bid on bids made and on how far the total is over or under | Built and kept, worth about a point; the estimate of being outbid was removed. See "Measured and removed" |
 | Bid down on hands of low cards | Emerges |
-| Trump choice by length, entries, and the voids and short suits created; the bid includes that ruffing value | Built, in one valuation; entries are not modelled |
+| Trump choice by length, entries, and the voids and short suits created; the bid includes that ruffing value | Built, in one valuation, with trumping counted round by round; entries are not modelled |
 | Plan for the rule on the last bidder | Only as a legal-move limit; no planning. Stage 4 |
 | Budget bids of 0 by looking ahead; a forced bid is cheapest where the seat bids first, since a 2 there claims both tricks and the trump | Stage 4. Test against opponents that back off and ones that do not |
 | Two-card rounds: 0 the default, 2 a claim on both, 1 forced or awkward; do not match a bid already made; the last bidder after three 0s may claim 2 | Stage 4. An equal bid made earlier keeps the trump choice in `bids` |
@@ -507,11 +655,14 @@ Later, as a stage needs it:
 
 These are points to raise, not a plan of the next unit.
 
-- The verdicts on why higher bids lose are in ("Why higher bids lose"),
-  and what to build from them is to be decided. The four probe fields are
-  to be deleted; their code is in `main` at the merge commit of the unit
-  that added them. A comparison paired round by round, cut by hand size, is
-  the next tool if the three bands of hand sizes proved too coarse.
+- The findings of the calibration under "Known simplifications" are the
+  measured faults left in the valuation.
+- A lasting calibration report in the simulator, the chance `worth` gives
+  each card against how often it wins, would let each fault be measured
+  again after a change. It needs an exported way to ask the player for a
+  hand's worth.
+- Every number in "The numbers" was tried in a player two models old and
+  none in the new one.
 - `SuitLedChance` 0.18 and `BidPressure` 0.8 are the two changes worth
   measuring again in the new player, on two seeds.
 - The mixed line-up should become one player of each kind when the
@@ -538,3 +689,8 @@ These are points to raise, not a plan of the next unit.
   only the paired score decides.
 - Settings given on the command line let a design session measure without
   changing code, so a plan can state what play the code must reproduce.
+- A gain against three of the present player can come from that table's
+  habits: three candidates won there and lost once every seat played them.
+  The own-table line-up tells the two apart.
+- The probe showed the size and place of a fault and the calibration showed
+  its cause; the fix came from the second.
