@@ -16,10 +16,14 @@ flow with PKCE. The browser never sees a token from the identity provider.
    identity token, applies the sign-up rules, creates a session, sets the
    session cookie and redirects to the return address.
 3. `POST /api/auth/sign-out` deletes the session and clears the cookie. It
-   answers 204 whether or not anyone was signed in.
+   answers 204 whether or not anyone was signed in, and 503, keeping the
+   cookie, when the session could not be deleted.
 
 These three are plain HTTP endpoints, not calls of the API: the browser
-navigates to the first two.
+navigates to the first two. Each call to the identity provider has ten
+seconds, and the database work of the callback and of sign-out has three.
+A callback that runs out of either fails with `failed`; a sign-out that
+runs out answers 503.
 
 Each network address may make only so many requests to them: over the limit
 they answer 429. `docs/api.md` gives the limit and says whose address is

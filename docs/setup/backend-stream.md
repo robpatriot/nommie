@@ -49,8 +49,6 @@ Already settled, to carry into it:
 
 ## Not yet placed
 
-- **The sign-in endpoints have no time limit.** They are plain HTTP
-  handlers outside the interceptor. Raise it when work next touches them.
 - **The engine's events carry details nobody reads.** Their only readers
   are the storage writer and the check that anything changed. Remove what
   neither reads (whether a player who left was removed, and the like) and
