@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Local staging: the whole site on this machine's swarm, as production runs
+# it, at https://localhost:8443, signing in through the fake identity
+# provider. docs/staging.md describes it.
+#
+#   scripts/staging up      build the images from the working tree and deploy
+#   scripts/staging down    remove the stacks; the data is kept
+#   scripts/staging reset   down, then remove the data and the images that
+#                           were built from uncommitted work
+#
+# BACKEND_REPLICAS sets the number of backends for up, 1 when unset.
+#
+# There is one local staging for the machine, whichever checkout deploys it,
+# and one command runs at a time. It reads nothing from .env.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+STACK=nommie-local
+JOB_STACKS=("$STACK-migrate" "$STACK-publish")
+IMAGES=(nommie-backend nommie-frontend nommie-fakeidp)
+
+usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; }
+
+[ $# -eq 1 ] || { usage >&2; exit 2; }
+case "$1" in
+  up | down | reset) ;;
+  -h | --help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+# The lock belongs to the stack, not to the checkout: every checkout deploys
+# the same one.
+exec 9>"/tmp/$STACK.lock"
+if ! flock --nonblock 9; then
+  echo "staging: busy: another scripts/staging command is running" >&2
+  exit 1
+fi
+
+log() { printf 'staging: %s\n' "$*" >&2; }
+
+up() {
+  if [ "$(docker info --format '{{.Swarm.LocalNodeState}}')" != active ]; then
+    log "no swarm is active on this machine. Start one, kept to loopback, with:"
+    echo "  docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1" >&2
+    exit 1
+  fi
+  local tag
+  tag=$(scripts/build-images --allow-dirty | tail -n 1)
+  IMAGE_TAG=$tag deploy/deploy local
+  log "up at https://localhost:8443"
+}
+
+down() {
+  # The job stacks first: one still attached to the network stops the main
+  # stack's network from being removed.
+  local stack
+  for stack in "${JOB_STACKS[@]}" "$STACK"; do
+    if docker stack ls --format '{{.Name}}' | grep -qx -- "$stack"; then
+      docker stack rm "$stack" >/dev/null
+    fi
+  done
+  # Removal goes on after docker stack rm returns; the next deploy needs it
+  # finished.
+  local deadline=$((SECONDS + 60))
+  while docker network inspect "${STACK}_default" >/dev/null 2>&1; do
+    ((SECONDS < deadline)) || { log "the network ${STACK}_default was not removed within 60s"; exit 1; }
+    sleep 1
+  done
+  log "down"
+}
+
+reset() {
+  down
+  # A volume is removed only once no container uses it, and the stack's
+  # containers stop after their tasks are gone.
+  local volumes deadline=$((SECONDS + 60))
+  mapfile -t volumes < <(docker volume ls -q --filter "label=com.docker.stack.namespace=$STACK")
+  if [ ${#volumes[@]} -gt 0 ]; then
+    until docker volume rm "${volumes[@]}" >/dev/null 2>&1; do
+      ((SECONDS < deadline)) || { docker volume rm "${volumes[@]}"; exit 1; }
+      sleep 1
+    done
+  fi
+  local image refs=()
+  for image in "${IMAGES[@]}"; do
+    mapfile -t -O ${#refs[@]} refs < <(
+      docker image ls --format '{{.Repository}}:{{.Tag}}' "$image" | grep -- '-dirty-' || true
+    )
+  done
+  [ ${#refs[@]} -eq 0 ] || docker image rm "${refs[@]}" >/dev/null
+  log "reset: data and images built from uncommitted work removed"
+}
+
+"$1"

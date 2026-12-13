@@ -25,9 +25,14 @@ turned down.
 
 7. **Setup and Game Over,** then the complete game in a real browser
    (D-41), with the real-browser scenarios of D-39. The two-instance part
-   runs on the staging stack, with Caddy, from the ninth pull request of
-   step 6; how is to be discussed when it is reached. The browser test can
-   sign its players in as `docs/sign-in.md` shows.
+   runs on local staging (`docs/staging.md`), in
+   `scripts/test staging --integration`, which starts it with two backends
+   and which CI runs in its `staging` job. Its players sign in at
+   `https://localhost:8443` as `docs/sign-in.md` shows, without verifying
+   the certificate; every caller shares one sign-in rate limit there, ten
+   requests and then one every six seconds for each backend. A test tells
+   the backends apart by `docker service logs nommie-local_backend`, which
+   labels each request line with its task.
    - Game Over replaces the line the room shows for a finished game. The
      round hold of the game's last round already shows over the finished
      snapshot, before that line.

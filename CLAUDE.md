@@ -43,7 +43,10 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   intent. Changes to documents alone need no review.
 - Before presenting a unit of work that changes code files, run the checks
   CI makes and the reviewer does not: `scripts/generate --check`,
-  `scripts/test backend --integration` and `scripts/vuln`.
+  `scripts/test backend --integration` and `scripts/vuln`. A unit that
+  changes `deploy/`, a Dockerfile, `scripts/staging` or
+  `scripts/build-images` also runs `scripts/test staging --integration`;
+  any other unit leaves it to CI.
 - Before presenting a unit of work for review, update the documents so that
   a fresh session, with no memory of this one, could carry out the next
   unit: what was built, what comes next, the open points to raise, and

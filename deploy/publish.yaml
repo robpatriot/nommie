@@ -1,0 +1,27 @@
+# The front end's publish step, a stack of its own: each `docker stack
+# deploy` of it runs the job again. It copies the new build into the volume
+# Caddy serves, after the backends have been updated.
+services:
+  publish:
+    image: nommie-frontend:${IMAGE_TAG:?}
+    volumes:
+      - site:/site
+    deploy:
+      mode: replicated-job
+      restart_policy:
+        condition: none
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  default:
+    name: ${STACK:?}_default
+    external: true
+
+volumes:
+  site:
+    name: ${STACK:?}_site
+    external: true
