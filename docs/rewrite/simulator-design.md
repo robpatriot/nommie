@@ -7,8 +7,8 @@ blocked for want of it. D-31
 holds the decisions. Delete this file with the rest of `docs/rewrite/`, once
 what is left of it has been built or dropped.
 
-**Sources merged:** the brief for this design and the discussion of it; D-12,
-D-14, D-30 to D-32, D-51, O-30 and O-33; `docs/setup/ai-players-stream.md`,
+**Sources merged:** the brief for this design and the discussion of it;
+D-30 to D-32, D-51, O-30 and O-33; `docs/setup/ai-players-stream.md`,
 which states what the AI players need from the simulator;
 `v2-reference/v2-behaviour-ai.md` section 6 and `v2-audit.md`; the code of
 v2's `packages/ai-simulator`; and `internal/ai` as it stands, with the rule
@@ -355,7 +355,7 @@ engine carries its equivalent.
 **Dropped**
 
 - Storing every action of every game: replay does it for nothing.
-- A separate analysis script: one program and one language (D-03).
+- A separate analysis script: one program and one language.
 - Output options (compression, two formats, detail levels): one format.
 - Random seating: a fixed pattern balances exactly.
 - Running until significant, and a mode that plans the number of games: the

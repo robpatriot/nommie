@@ -7,7 +7,7 @@ read-only table, moves, and pauses with the displayed moment, described in
 `docs/game-room.md`. This file holds what is left.
 
 Read before working here: the decisions D-05, D-33 to D-37, D-39 and D-42,
-with D-19 and D-20 for the connection and errors. Read
+with "Errors" in `docs/api.md`. Read
 `docs/rewrite/v2-reference/v2-behaviour-ui.md` when work reaches its area,
 and the v2 source at `../nommie-v2/apps/frontend` where the description is
 not enough.
@@ -31,10 +31,9 @@ turned down.
    - Game Over replaces the line the room shows for a finished game. The
      round hold of the game's last round already shows over the finished
      snapshot, before that line.
-8. **The lobby lists, the history, settings, admin and the guide.** Needs
-   the seventh and eighth pull requests of step 6; of the eighth, settings
-   is built and admin is not. Add TanStack Query here (D-34). It may be
-   split when reached.
+8. **The lobby lists, the history, settings, admin and the guide.** The
+   back end for all of them is built (`docs/api.md`). Add TanStack Query
+   here (D-34). It may be split when reached.
    - **Playing a card at one press** is the card-confirmation setting
      switched off (D-36). Build it with the settings: no play button, a
      press on a playable card plays it, and v2's status line shows under
@@ -49,16 +48,13 @@ turned down.
    - The pause settings replace the source of `DEFAULT_PAUSES`
      (`web/src/live/display.ts`), which `createApp` passes to the games'
      registry, and nothing else.
-   - **What the API now offers for settings** (`docs/api.md`,
-     `docs/live-updates.md`): `GetMe` returns the settings beside the user;
-     the user stream sends an `account` message (the `User` and the
-     `Settings`) first and again on every change, from any tab or device;
-     `SetSetting` sets one setting and answers with all of them;
-     `SetDisplayName` answers with the `User`. There are three themes,
+   - **Settings** are described in `docs/api.md` and
+     `docs/live-updates.md` (the `account` message). There are three themes,
      standard, high roller and oldtime, and oldtime is offered openly,
-     unlike v2. The pause length is whole milliseconds, 0 to 10000: the
-     settings page shows and takes it in seconds, with one decimal place
-     at most ("2", "1.5"), and converts. Nobody is asked for milliseconds.
+     unlike v2. The pause length is whole
+     milliseconds, 0 to 10000: the settings page shows and takes it in
+     seconds, with one decimal place at most ("2", "1.5"), and converts.
+     Nobody is asked for milliseconds.
    - **To raise in this step's design:** the page is static, so its first
      paint comes before `GetMe` answers. v2 avoided a flash of the wrong
      theme by keeping the theme and colour scheme in `localStorage`, read
@@ -119,7 +115,7 @@ apply:
 - "Bid must be at least {min}": the least is always 0 and the field takes
   only digits.
 - The allowed range shown before the viewer's turn: the server lists the
-  bids only on it, and the page holds no rule (D-14).
+  bids only on it, and the page holds no rule.
 - The submit button named after the value ("Submit bid of 4"), and reading
   "Submitting" while pending: the form goes as soon as the bid is made.
 - The previous round's bids on the seats and "Last round's final position"

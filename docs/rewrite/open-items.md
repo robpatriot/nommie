@@ -36,7 +36,7 @@ When an item is decided, record the outcome in `decisions.md`, remove the decisi
 **Question:** In stage three of deployment (D-47):
 1. Do two backend instances run all the time, or does the second exist only during a deploy?
 2. May replacing Caddy or Postgres interrupt every connection? A frontend change no longer replaces Caddy (D-47); a new Caddy image or a Postgres upgrade still does.
-**Background:** D-47 fixes the outcome and the means: the new backend is ready before the old one stops, the old one shuts down gracefully (D-21), and Swarm's rolling update performs the switch if the spike bears it out.
+**Background:** D-47 fixes the outcome and the means: the new backend is ready before the old one stops, the old one shuts down gracefully, and Swarm's rolling update performs the switch. The Swarm spike bore it out, and found one backend updated start-first as good as two during a deploy: the new task is ready before the old one stops, so its streams moved within about 20 ms and no call failed (`docs/setup/deployment-stream.md`).
 **When:** at step 11 of the build order (D-51), with stage two working in production.
 
 ### O-33 — The memory behind medium and weak difficulty [Product]
@@ -51,5 +51,5 @@ When an item is decided, record the outcome in `decisions.md`, remove the decisi
 
 ### O-40 — Whether to record when an AI played a seat for a human [Storage]
 **Question:** Should the stored game say which bids and cards of a seat were made by the AI standing in for a human who had left?
-**Background:** A seat's row holds who is in it now (D-15, D-25). The bids and plays record the seat and not who was playing it, so a game replayed from its rows shows what each seat did and cannot show which moves were the human's. Nothing reads this today: the scoreboard and the history are by seat.
+**Background:** A seat's row holds who is in it now (D-25). The bids and plays record the seat and not who was playing it, so a game replayed from its rows shows what each seat did and cannot show which moves were the human's. Nothing reads this today: the scoreboard and the history are by seat.
 **When:** before go-live, or when the history page (D-26) or anything else needs to tell a human's moves from a stand-in's.
