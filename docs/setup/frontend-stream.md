@@ -7,7 +7,7 @@ read-only table, moves, and pauses with the displayed moment, described in
 `docs/game-room.md`. This file holds what is left.
 
 Read before working here: the decisions D-05, D-33 to D-37, D-39 and D-42,
-with D-19 and D-20 for the connection and errors. Read
+with "Errors" in `docs/api.md`. Read
 `docs/rewrite/v2-reference/v2-behaviour-ui.md` when work reaches its area,
 and the v2 source at `../nommie-v2/apps/frontend` where the description is
 not enough.
@@ -115,7 +115,7 @@ apply:
 - "Bid must be at least {min}": the least is always 0 and the field takes
   only digits.
 - The allowed range shown before the viewer's turn: the server lists the
-  bids only on it, and the page holds no rule (D-14).
+  bids only on it, and the page holds no rule.
 - The submit button named after the value ("Submit bid of 4"), and reading
   "Submitting" while pending: the form goes as soon as the bid is made.
 - The previous round's bids on the seats and "Last round's final position"

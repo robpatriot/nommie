@@ -9,22 +9,19 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
   - a choice that is costly to reverse, and whose reason the code cannot show, goes to a record in `docs/adr/`, with that reason and the alternatives rejected;
   - how the system behaves goes to the topic documents under `docs/`;
   - the build order, status notes and comparisons with v2 are deleted.
-- A decision already moved out keeps its heading and one line naming where its content went, so that its number still leads somewhere.
 - Until then, do not renumber decisions, and move one out only as a task agreed for that purpose, which moves the citations with it: other documents cite them by number.
 
 **Contents**
 
 - **Scope:** D-01 to D-02
-- **Architecture:** D-03 to D-09
-- **Accounts and sign-in:** D-10 to D-11
-- **Game engine:** D-12 to D-14
-- **Storage and transactions:** D-15 to D-17
-- **API and connections:** D-18 to D-21
+- **Architecture:** D-05 to D-09
+- **Storage and transactions:** D-16
+- **API and connections:** D-20
 - **Game lifecycle and the lobby:** D-22 to D-29
 - **AI players:** D-30 to D-32
 - **Frontend:** D-33 to D-37
 - **Testing:** D-38 to D-42
-- **Process and operations:** D-43 to D-51
+- **Process and operations:** D-44 to D-51
 
 ---
 
@@ -100,17 +97,7 @@ Who may view a game is decided in D-25; revisit it when private games are added.
 
 ## Architecture
 
-### D-03 — Backend language: Go
-
-Moved. The choice is in `docs/adr/0021-the-whole-back-end-is-go.md`.
-
-### D-04 — Go stack
-
-Moved. What the server is built with is in `docs/architecture.md`, under "What it is built with". No record was written: the decision gave no reasons and no alternatives.
-
 ### D-05 — No Next.js; a static single-page app
-
-Moved, except for what follows, which holds while the front end is being built. The choice is in `docs/adr/0022-the-front-end-is-a-static-app.md`; the front end's tools are in `docs/architecture.md`, under "What it is built with".
 
 - Treat the v2 frontend as a reference, not a source. **Carry over none of its code, nor its translation files**: the code grew organically and is to be reimplemented cleanly (D-33), and the wording will change with the new interface. **Its look is kept:** the colour values of its themes, the felt of the table and the look of its cards are brought across, reimplemented as this frontend's tokens and styles. Decided on 2026-12-08, correcting an earlier rule that the colours too were left behind. Where a value of the light scheme fails contrast, it is darkened just enough to pass, and a test checks the pairs: a button's text is dark on the light orange accent, and the focus ring and muted text are darker than v2's (decided on 2026-12-09).
 
@@ -130,23 +117,15 @@ Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api`
 
 ### D-07 — Protobuf with Connect
 
-Moved, except for what follows. The choice is in `docs/adr/0023-the-api-is-protobuf-over-connect.md`; the definitions and the transport are in `docs/api.md`.
-
 **Not yet tested:** a browser other than Chromium, and a real mobile network. The second can only be tested once something is deployed (D-47).
-
-### D-08 — Server push by streaming RPC; no WebSockets
-
-Moved. The choice is in `docs/adr/0024-unary-calls-and-server-streams.md`; the calls are in `docs/api.md` and the streams in `docs/live-updates.md`.
 
 ### D-09 — Designed for horizontal scaling from the start
 
-Moved, except for what follows, which is not all built. The choices are in `docs/adr/0025-server-processes-hold-no-state.md` and `docs/adr/0026-announcements-carry-no-data.md`; how they work is in `docs/architecture.md` and `docs/live-updates.md`. "The rules above", below, are those of the first record.
-
-**Keeping it honest:**
+**Keeping it honest.** "The rules above" are those of record 25 in `docs/adr/`.
 
 - **Build to the rules above from the first line of code, and run one backend instance until rolling updates are built** (step 11 of D-51). The first version goes live with a single backend.
 - **The number of backend instances is one setting, honoured in every environment:** development, tests and production. It is one everywhere except in the tests below, until step 11.
-- While there is one instance, a deploy causes a brief reconnect for anyone playing, which the liveness rules make harmless (D-19). From step 11 a deploy replaces the backend without interrupting games (D-47).
+- While there is one instance, a deploy causes a brief reconnect for anyone playing, which the liveness rules make harmless. From step 11 a deploy replaces the backend without interrupting games (D-47).
 - **Two tests set the count to two.** Both are built long before production has a second instance and run only in the test environment.
   - With the streams (step 6 of D-51): two instances share one database, and a move made through one arrives on a stream held by the other. It is a Go test and needs no browser.
   - With the game room (step 7): the complete game in a real browser (D-41), with a player on each instance. It waits for step 7 because until then no page exists for a browser to play. It runs against the staging stack (D-44), where Caddy spreads calls across the two; the Vite dev server sends to one backend only. How it runs there, in CI included, is settled when it is built.
@@ -154,43 +133,9 @@ Moved, except for what follows, which is not all built. The choices are in `docs
 
 ---
 
-## Accounts and sign-in
-
-### D-10 — Authentication: the backend runs Google sign-in; cookie session
-
-Moved. The choices are in `docs/adr/0013-the-server-runs-sign-in.md` and `docs/adr/0014-the-identity-provider-is-a-setting.md`; how sign-in and sessions work is in `docs/sign-in.md`.
-
-### D-11 — Sign-up allowlist and bootstrap admin, by environment variable
-
-Moved. The choice is in `docs/adr/0015-sign-up-and-the-first-admin-come-from-settings.md`, and the audit log's in `docs/adr/0003-audit-log-records-changes-only.md`; how the two settings behave is in `docs/sign-in.md`.
-
----
-
-## Game engine
-
-### D-12 — One pure engine package
-
-Moved. The choices are in `docs/adr/0005-every-rule-in-one-pure-engine.md` and `docs/adr/0006-deals-derived-from-the-seed.md`; how the engine works is in `docs/architecture.md`.
-
-### D-13 — Engine state: one struct per phase
-
-Moved. The choice is in `docs/adr/0007-one-struct-per-phase.md`; how it works is in `docs/architecture.md`.
-
-### D-14 — Views, hidden information and legal actions
-
-Moved. The choice is in `docs/adr/0008-a-game-leaves-the-engine-as-a-view.md`; how views work is in `docs/architecture.md`, and the first dealer is in `docs/game-rules.md`.
-
----
-
 ## Storage and transactions
 
-### D-15 — Storage model: normalised tables, facts only
-
-Moved. The choice is in `docs/adr/0009-games-stored-as-facts-in-normalised-tables.md`; the tables, the loader and the writer are in `docs/storage.md`.
-
 ### D-16 — Database tooling: pgx + sqlc + goose
-
-Moved, except for what follows, which holds until go-live. The choices are in `docs/adr/0010-pgx-sqlc-and-goose.md` and `docs/adr/0011-one-transaction-per-change.md`; who calls what is in `docs/storage.md`.
 
 **One schema file until go-live**
 
@@ -203,31 +148,13 @@ Moved, except for what follows, which holds until go-live. The choices are in `d
 
 **Why:** before go-live a chain of migrations records only the history of design changes, which nobody needs. A single file keeps the schema readable in one place while still exercising the migration path that production will depend on.
 
-### D-17 — Transaction rules
-
-Moved. The choices are in `docs/adr/0011-one-transaction-per-change.md` and `docs/adr/0012-every-action-carries-the-game-version.md`; which calls carry a version is in `docs/api.md`, loading and saving are in `docs/storage.md`, and the tests of access are in `docs/testing.md`.
-
 ---
 
 ## API and connections
 
-### D-18 — API definitions: unset values, events, and health checks
-
-Moved. The choices are in `docs/adr/0016-zero-is-never-a-real-value-on-the-wire.md` and `docs/adr/0017-streams-send-state-never-events.md`; what a request must hold and the health checks are in `docs/api.md`, and a round's last trick is in `docs/live-updates.md`.
-
-### D-19 — Connection liveness and resync rules
-
-Moved. The choice is in `docs/adr/0018-the-page-owns-liveness.md`; the server's side of a stream is in `docs/live-updates.md`, and the page's side, with its timings, in `docs/live-state.md`.
-
 ### D-20 — Error handling
 
-Moved, except for what follows. The choice is in `docs/adr/0019-one-error-type-codes-in-protobuf.md`; the codes, the time limits and what a response holds are in `docs/api.md`, and the page's reactions in `docs/web-app.md` and `docs/live-state.md`.
-
 **Not yet built:** the code `CLIENT_TOO_OLD` and the screen that asks the user to reload, which come with rolling updates (D-47).
-
-### D-21 — Rate limiting, trace ids and shutdown
-
-Moved. The choice on rate limits is in `docs/adr/0020-rate-limits-count-by-address-in-memory.md`; the limits, whose address is counted and trace ids are in `docs/api.md`, and stopping a server is in `docs/live-updates.md`.
 
 ---
 
@@ -238,7 +165,7 @@ Moved. The choice on rate limits is in `docs/adr/0020-rate-limits-count-by-addre
 - **The host starts the game by pressing Start.** The button is enabled once four seats are filled and every human player is marked ready. Nothing starts automatically.
 - **Keep the ready step.** AI players count as ready. The host marks ready like every other human, so the others can see when the host is ready to start; pressing Start does not stand in for it.
 - **Clear the other human players' ready flags whenever the table changes:** someone joins or leaves, or an AI is added, removed or changed. The player who made the change keeps their own flag. Setting an AI to the settings it already has is not a change.
-- **Announce every change to the table immediately**, including a player leaving mid-game. Every change goes through the one commit-then-notify path (D-17).
+- **Announce every change to the table immediately**, including a player leaving mid-game. Every change goes through the one commit-then-notify path.
 - **Finished games are read-only.** There is no leave action on a finished game.
 
 **Why:** v2 started a game the instant four seats were filled and everyone was ready, and never cleared ready flags. A host adding an AI to the fourth seat started the game at once, and a game could begin with a line-up some ready players had never seen. A mid-game leave was not announced unless an AI then moved, and leaving a finished game turned the seat into an AI.
@@ -279,7 +206,7 @@ Moved. The choice on rate limits is in `docs/adr/0020-rate-limits-count-by-addre
 
 **Abandoned games**
 
-- When the last human explicitly leaves a started game, the game enters the terminal **abandoned** phase (D-01, D-13).
+- When the last human explicitly leaves a started game, the game enters the terminal **abandoned** phase (D-01).
 - An abandoned game appears in no list and cannot be rejoined by anyone, including the player who left last.
 - Spectators do not count as humans for this rule.
 - The last human's leave confirmation states that leaving will end the game. The engine's view tells a player when they are the last human, so the interface does not work it out.
@@ -318,7 +245,7 @@ Moved. The choice on rate limits is in `docs/adr/0020-rate-limits-count-by-addre
 
 - Any signed-in user may see any game's public state, its history and its live updates.
 - Only a seated player receives a hand, and only their own.
-- One access function decides this for every call and stream (D-17). Revisit when private games are added (D-02).
+- One access function decides this for every call and stream. Revisit when private games are added (D-02).
 
 **Spectators**
 
@@ -337,7 +264,7 @@ Moved. The choice on rate limits is in `docs/adr/0020-rate-limits-count-by-addre
 - "Play again with the same players" is deferred.
 - Opening a finished game shows the final scoreboard and round history. Finished games remain viewable by address.
 - **One unary call, `ListFinishedGames` in `LobbyService`,** serves both lists. It returns a page newest first, by the time the game ended and then by id. Each entry holds the game's id, name and end, and its four seats, each with its occupant at the end, its total and whether it won. Abandoned games are left out.
-- **The result is stored when the game finishes,** in a table of its own, `game_results`: four rows, one a seat, written from the engine's `GameFinished` event (D-15). A row exists only once its value is final, as with `round_scores`, so nothing is nullable, and the rewrite of the seat rows when who sits where changes cannot touch it. The engine decides the winner; no query or service code does (D-12).
+- **The result is stored when the game finishes,** in a table of its own, `game_results`: four rows, one a seat, written from the engine's `GameFinished` event. A row exists only once its value is final, as with `round_scores`, so nothing is nullable, and the rewrite of the seat rows when who sits where changes cannot touch it. The engine decides the winner; no query or service code does.
 - **The end of a game is the instant of the change that finished it,** passed to the writer, not the database's clock, because it orders the list.
 - **Paging is by an opaque `page_token`,** holding the end and id of the last game of a page. The caller only sends back what it received, so the server can change what the token holds without changing the API. A page continues strictly after that game, so a game finishing while someone pages shifts nothing. A token the server cannot read is refused with `INVALID_CURSOR`. A page holds 1 to 50 games; any other size is refused with `VALIDATION_ERROR`.
 - **No stream carries finished games.** The lobby fetches its five when it opens and does not refresh them while it shows: a game a person sat in finishing while they look at the lobby is rare, and the list is current the next time the lobby opens.
@@ -380,16 +307,16 @@ Each entry shows the game's name, whether it has started, the host and the playe
 
 **The lobby stream**
 
-- Add a third server stream, `WatchLobby`, open only while the lobby page is showing. A tab therefore never holds more than two streams: the user stream plus either the lobby stream or a game stream (D-08).
+- Add a third server stream, `WatchLobby`, open only while the lobby page is showing. A tab therefore never holds more than two streams: the user stream plus either the lobby stream or a game stream.
 - It carries the two public lists and the caller's own games. Send the full lists when the stream opens and whenever they change.
 - Each backend instance reads the games not yet started and the games in progress once per change, for every lobby stream it holds, in one statement. Each stream's message is divided from that one read for its own user, in memory: the user's own games, and the two public lists. Whether a game may be joined is the engine's answer (`engine.JoinOptionFor`); no query decides it.
 - The instance also reads every ten seconds while it holds a lobby stream, which finds a change whose notification was lost, and reads nothing while it holds none.
 - **A lobby opens at once.** A new stream is sent the instance's latest read when the instance has held a stream, and so heeded every notification, since that read began; otherwise it reads at once, outside the one-a-second limit. Waiting for a fresh read, which made a page wait up to a second, was rejected.
-- A read that fails ends every lobby stream of the instance with the error, as a failed read ends any other stream (D-19, D-20).
+- A read that fails ends every lobby stream of the instance with the error, as a failed read ends any other stream (D-20).
 - **"My games" is on this stream and not the user stream.** It is shown only on the lobby page, every change to one of its entries is already a change to a public list, and it costs no query of its own. On the user stream it would be sent to every page, and every move would have to wake everyone seated.
 - After any commit that changes a public list, the game's one announcement (D-09, D-29) carries a mark for the lobby; each instance then re-runs the query. The game service sets it for a change to who is at the table (a join, a leave, a start, a change of AI, a removal), a creation, a deletion and the move that ends a game. A bid, a choice of trump or a card that does not end the game is not marked, and nor is a ready mark, which the lists do not show. A separate "lobby changed" notification was considered and rejected: the change is one event, and one announcement cannot be half sent.
 - Limit updates to at most one per second per stream, combining changes in between.
-- Apply the same liveness rules as the other streams: a heartbeat carrying a token, so a missed update corrects itself (D-19). The token is made from the content of the caller's own lists, divided from the shared read, so a change the caller is not shown sends them nothing; nothing is stored for it.
+- Apply the same liveness rules as the other streams: a heartbeat carrying a token, so a missed update corrects itself. The token is made from the content of the caller's own lists, divided from the shared read, so a change the caller is not shown sends them nothing; nothing is stored for it.
 
 **Why:** v2 fetched one unpaginated list of every game every 5 seconds and split it up in the browser. A pushed list follows the same principle as the waiting-games list (D-29): the server sends the answer when it changes.
 
@@ -403,7 +330,7 @@ Replace v2's "next waiting game" cache with a list the server pushes.
 - Return a user's waiting games with one indexed query, ordered: games with another human first, then longest-waiting, then id.
 - Send the user's whole list on the `WatchUser` stream when it opens and whenever it changes. The list is the games' ids, in order.
 - Name each list by a token made from its content, and carry the token in the heartbeat so a missed update is corrected. A stored count of changes for each user was rejected: it would add a write to every move, where the token costs nothing to keep.
-- **A change wakes the streams of the users the game was waiting on before it or is waiting on after it,** and nobody else's: only their lists can have changed. That covers a change to the table that reorders a list without changing who is waited on. The game's announcement names them (D-09), so one notification serves the game stream and the user streams. The stream also reads the list after ten seconds of silence, as the game stream does (D-19).
+- **A change wakes the streams of the users the game was waiting on before it or is waiting on after it,** and nobody else's: only their lists can have changed. That covers a change to the table that reorders a list without changing who is waited on. The game's announcement names them (D-09), so one notification serves the game stream and the user streams. The stream also reads the list after ten seconds of silence, as the game stream does.
 - Hold just that list on the client, replaced wholesale on each message.
 - **Behaviour:**
   - The "Next Game" button goes to the first entry that is not the game on screen.
@@ -430,7 +357,7 @@ Replace v2's "next waiting game" cache with a list the server pushes.
 - **Build one strongest player first**, with every idea that proves useful, and measure what each is worth. Only then look for up to three personalities that play differently and comparably well. Withhold no useful capability from one to make it different. If strength converges on one style, report that with the measured cost of any handicap, and leave the decision open.
 - **No AI player targets an individual opponent.** A player counts only its own score while its bid can still be made. Once its bid is lost it may play so that as few opponents as possible make theirs, counting every opponent alike.
 - Each decision works out a score for every legal choice and then takes the best, so the reasoning behind a move can be examined by calling the scoring on a recorded position. Nothing is stored for it.
-- Make memory degradation a pure function over the engine's trick history and a seed, with no database access. The server and the simulator use the same view builder (D-14).
+- Make memory degradation a pure function over the engine's trick history and a seed, with no database access. The server and the simulator use the same view builder.
 - Which personalities to build is still open (O-30 in `open-items.md`).
 
 **Built in two parts** (D-51)
@@ -484,7 +411,7 @@ The database always records that it is an AI's turn. Three events act on that fa
 
 1. **A move commits.** The instance that committed the move plays the AI's move immediately. On a transient database error the same task retries with backoff.
 2. **A backend starts.** On startup, query once for the started games with an AI seat and attempt each. This recovers every game stranded by a crash, reboot, deploy or rolling restart.
-   - The query does not work out whose turn it is: that is a rule of play (D-12). An attempt on a game where a human is to act does nothing.
+   - The query does not work out whose turn it is: that is a rule of play. An attempt on a game where a human is to act does nothing.
    - The games are attempted one at a time, in the background, so that a start with many waiting does not take every pooled connection from players' calls.
 3. **Someone opens the game.** When a `WatchGame` stream opens and an AI is to act, play it. AI players move instantly (D-31), so one found waiting is overdue. A stream looks only when it opens.
 
@@ -498,13 +425,13 @@ The database always records that it is an AI's turn. Three events act on that fa
 
 **No record of the games being played.** An instance does not track which games have a task running. Two tasks on one game are harmless, as two instances are, and a table of running games is in-process state (D-09) that would need care not to drop a trigger arriving as a task ends.
 
-**A page may see part of a run of AI moves.** Several AI moves made within milliseconds reach a stream as one snapshot or several, by timing. Each is a committed state, and the version check (D-17) refuses any action based on a stale one. Committing a run in one transaction would prevent it and was rejected: it gives up one move per transaction. The page shows each snapshot as it arrives and adds no step between the cards: a delay on every trick would soon annoy, as a thinking delay would (D-31). The order of play shows in how the trick's cards are stacked (D-36). Look again if a run arriving at once proves confusing.
+**A page may see part of a run of AI moves.** Several AI moves made within milliseconds reach a stream as one snapshot or several, by timing. Each is a committed state, and the version check refuses any action based on a stale one. Committing a run in one transaction would prevent it and was rejected: it gives up one move per transaction. The page shows each snapshot as it arrives and adds no step between the cards: a delay on every trick would soon annoy, as a thinking delay would (D-31). The order of play shows in how the trick's cards are stacked (D-36). Look again if a run arriving at once proves confusing.
 
-Duplicate attempts by two instances are harmless. An attempt carries no version (D-17): it takes the game's lock, loads the game, and makes the move of the AI player whose turn it then is, or does nothing if no AI is to act. The second attempt therefore never repeats the first one's move. Either it finds nothing to do, or it makes the next AI player's move, which was about to be made anyway.
+Duplicate attempts by two instances are harmless. An attempt carries no version: it takes the game's lock, loads the game, and makes the move of the AI player whose turn it then is, or does nothing if no AI is to act. The second attempt therefore never repeats the first one's move. Either it finds nothing to do, or it makes the next AI player's move, which was about to be made anyway.
 
 **Why no sweep:** a query every few seconds, forever, is out of proportion to a failure that occurs around restarts. The startup check is the same query, run once.
 
-**Known gap:** an instance is hard-killed and never replaced, and nobody opens the game. On a single host with automatic container restarts this does not arise. Graceful shutdown (D-21) finishes a pending AI move before an instance leaves, which narrows the gap further. If instances are ever removed abruptly at scale, turn the startup check into a periodic sweep.
+**Known gap:** an instance is hard-killed and never replaced, and nobody opens the game. On a single host with automatic container restarts this does not arise. Graceful shutdown finishes a pending AI move before an instance leaves, which narrows the gap further. If instances are ever removed abruptly at scale, turn the startup check into a periodic sweep.
 
 **Engine guard:** validate every AI output in the engine. On an error, an illegal move or a panic, log it and play a legal fallback move. An AI fault must never fail a request or stall a game.
 
@@ -542,7 +469,7 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 - Show errors as decided in D-20. Leave no hard-coded English strings. The translation checks cover every part of the app, with no exemptions.
 - **Two checks enforce that.** A test compares the message files: the same keys and placeholders in every locale, and a message for every error code. A lint rule kept in the repository refuses text written directly in a component, or given to an attribute a person reads or hears. Text put together in code and then shown is not seen by the rule, and is left to review.
 - Keep components small and single-purpose. Avoid manual performance workarounds unless measured; v2 has 89.
-- Reimplement the connection logic to the liveness rules (D-19), using v2's as a reference.
+- Reimplement the connection logic to the liveness rules, using v2's as a reference.
 
 ### D-34 — Frontend structure: routing, live state, optimistic moves, the game room
 
@@ -551,13 +478,13 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 - Use TanStack Router for pages. It checks every route, parameter and link at compile time and is built for single-page apps.
 - **Write the routes in code,** not as a folder of files that a plugin ties together. The app has about seven pages; the plugin would be one more dependency and its output a third kind of generated code to keep current. Both ways are checked alike at compile time.
 - Use TanStack Query for ordinary request-and-response data only (history, settings, admin). Never use it to hold live game state.
-- Both were confirmed against the package registry on 2026-12-08, when frontend work started: TanStack Router 1.171 and TanStack Query 5.108, each released that week and each accepting React 19; the router's Vite plugin accepts Vite 6 and later. The router was added at 1.170.46, the last release a week old then (D-45); the automatic updates take it on from there.
+- Both were confirmed against the package registry on 2026-12-08, when frontend work started: TanStack Router 1.171 and TanStack Query 5.108, each released that week and each accepting React 19; the router's Vite plugin accepts Vite 6 and later. The router was added at 1.170.46, the last release a week old then; the automatic updates take it on from there.
 - Add TanStack Query in the change that first uses it, not before. Weigh Connect's bridge to it (`@connectrpc/connect-query`) then.
 
 **Live state**
 
 - One plain object per stream, created outside React, owns the connection and the latest state. Components subscribe to it.
-- It follows D-19: apply an update if its version is higher. It takes its clock and transport as arguments, so it can be tested with fakes (D-39).
+- It applies an update if its version is higher. It takes its clock and transport as arguments, so it can be tested with fakes (D-39).
 
 **Optimistic moves**
 
@@ -567,7 +494,7 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
   - the server confirms: the new state already contains the move; drop the pending action;
   - the server refuses: drop the pending action and show the error; the card is back in the hand. A version conflict on a request repeated after a lost response is the exception: it shows nothing (D-20);
   - an older update arrives meanwhile: it replaces server state and the pending action is still laid on top;
-  - the connection drops: keep the pending action visible as sending, and repeat it as it was first sent, with the same version (D-17).
+  - the connection drops: keep the pending action visible as sending, and repeat it as it was first sent, with the same version.
 - **Show only the player's own action, never its consequences.** Do not work out locally who won a trick or what phase comes next; wait for the server. The function that lays a pending action over a state contains no game rules.
 - Apply the same to bids and trump choice.
 
@@ -584,14 +511,14 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 
 **Completed tricks**
 
-- When a trick completes, highlight the winning card and the winner's seat for the duration of the pause. The server states the winner in the state (D-18); the interface works nothing out.
+- When a trick completes, highlight the winning card and the winner's seat for the duration of the pause. The server states the winner in the state; the interface works nothing out.
 - The pause is controlled by three per-user settings:
   - **pause length**, stored and sent as whole milliseconds from 0 to 10000, defaulting to 2000; 0 means no pause anywhere. The page shows and takes it in seconds;
   - **pause between tricks**, a checkbox;
   - **pause at the end of a round**, a checkbox.
   The one length applies wherever a box is ticked. Both boxes are ticked by default.
 - The player who leads next may play through the pause.
-- **The end-of-round pause holds the round's last trick on the table.** v2 never paused there, so the last trick vanished as bidding appeared. The snapshot carries that trick for this (D-18).
+- **The end-of-round pause holds the round's last trick on the table.** v2 never paused there, so the last trick vanished as bidding appeared. The snapshot carries that trick for this.
 
 **The pause is local and never holds up the game**
 
@@ -637,7 +564,7 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
 - **The bid and trump controls are in a panel at the head of the side column, as in v2.** Decided on 2026-12-11, replacing the decision of 2026-12-08 that put them in the trick area so that they were always in view: the trick area is about 130 px square at the smallest cards, too small for them, and v2's panel is the look wanted (D-33). Where the column is below the table the panel is below the hand, as in v2; the bid field takes the focus when the viewer's turn comes, which brings it into view. Whether more is needed there is to be judged on a real phone. The panel is v2's, with these agreed differences: the viewer is named as everywhere else (11); the bids are listed from the viewer in the order of play (28); no toast on success (36); the suit tiles are in the order of the hand's suits; a bid out of range is never changed for the player, only flagged, where v2 silently moved it to the nearest allowed number; the pulse of a bid not sent honours reduced motion (D-37); and the badge says "Your turn" for the chooser of trumps, not the button's label (23). (14)
 - **The side column is 320 px wide,** as in v2, when it is beside the table. Decided on 2026-12-11: it had been 240, set for the status and scores alone, and v2's panel needs the width.
 - **A card is chosen and then played, as in v2's default.** A strip above the hand holds, as v2's header did, the hand's title, the button that plays the chosen card, and a note at the right. Decided on 2026-12-11, with these agreed differences:
-  - v2's "Legal:" pill worked the suit to follow out in the page, which D-14 forbids. In its place the note reads "Any card" when the server lists every card of the hand as playable, so that a hand with nothing dimmed is known to be the server's answer, and is absent otherwise.
+  - v2's "Legal:" pill worked the suit to follow out in the page, which holds no rule. In its place the note reads "Any card" when the server lists every card of the hand as playable, so that a hand with nothing dimmed is known to be the server's answer, and is absent otherwise.
   - What the strip shows follows from its own width, not the window's (D-33): the button always, then the note, then the title.
   - From the keyboard, pressing the chosen card again plays it; by pointer it puts the card back, as in v2.
   - The button reads "Waiting for {name}" when it is not the viewer's turn, as in v2. This is the one place a control carries the status.
@@ -656,23 +583,23 @@ Duplicate attempts by two instances are harmless. An attempt carries no version 
   - a toast for a one-off event, including a failed action; an error toast stays until dismissed and carries the copyable trace id (D-20);
   - a persistent indicator for a continuing condition such as reconnecting or the server being unavailable; it clears itself when the condition ends. (35, 37)
 - **A stream's failure raises no toast.** The indicator reports it: a "Details" button unfolds the latest failure's message and its copyable trace id (D-20), which change as each retry fails and go when the indicator clears. Decided on 2026-12-08: a toast would repeat the indicator, and a stream retrying for a minute would pile them up.
-- Do not show an error box inside the page for live state. v2's sat below the table on small screens. A page that fails to load at all, for a reason waiting will not cure, shows its error in the page, with a retry button; while waiting may cure it, the page retries with the indicator (D-19). (37)
+- Do not show an error box inside the page for live state. v2's sat below the table on small screens. A page that fails to load at all, for a reason waiting will not cure, shows its error in the page, with a retry button; while waiting may cure it, the page retries with the indicator. (37)
 - Show no toast for a successful card, bid or trump choice. The move appearing on the table is the confirmation. (36)
 - Confirm leaving a game with an in-app dialog, styled, translated and usable from the keyboard (D-37), not the browser's native box. (38)
 
 **Game over**
 
-- Compute game-over statistics from the stored bids and tricks (D-15), not backwards from scores. Drop "perfect rounds", which duplicates bid accuracy. (30)
+- Compute game-over statistics from the stored bids and tricks, not backwards from scores. Drop "perfect rounds", which duplicates bid accuracy. (30)
 - Take the number of rounds from the game; do not hard-code it. (31)
 
 **Settings**
 
-- Apply a changed setting immediately, in every open tab. Settings arrive on the user stream (D-08). (41)
+- Apply a changed setting immediately, in every open tab. Settings arrive on the user stream. (41)
 
 **Items needing no separate decision**
 
 - Faults and duplication in v2's layout code, replaced by the single layout function (D-33): 1, 2, 3, 5, 6, 8, 20.
-- Already decided: 4 (D-37); 9, 10, 15, 16, 29 (D-35); 17, 24, 33 (D-33); 25, 26 (D-14).
+- Already decided: 4 (D-37); 9, 10, 15, 16, 29 (D-35); 17, 24, 33 (D-33); 25, 26.
 - Code faults, stale message keys and document mismatches with no behaviour to choose: 13, 21, 22, 32, 34, 40.
 
 ### D-37 — Accessibility baseline
@@ -723,7 +650,7 @@ A full audit against accessibility standards and screen-reader testing are not i
    - replaying the recorded actions from the seed reproduces the same game exactly.
 4. **Add a few hand-written example games** that document what the rules mean, such as a dealer forced off a preferred bid and a game ending in a tie.
 
-**Why:** v2 had 18 properties, all about a single bid or trick, and none that played a whole game or tested the end of one. Its latent bug in who leads the first trick sat in a transition that no test covered. The replay property also proves the storage rule: if the facts always rebuild the same state, storing only facts is safe (D-15).
+**Why:** v2 had 18 properties, all about a single bid or trick, and none that played a whole game or tested the end of one. Its latent bug in who leads the first trick sat in a transition that no test covered. The replay property also proves the storage rule: if the facts always rebuild the same state, storing only facts is safe.
 
 ### D-41 — Required tests and the v2 scenario checklist
 
@@ -732,7 +659,7 @@ A full audit against accessibility standards and screen-reader testing are not i
 These are mandatory:
 
 1. the whole-game properties (D-40);
-2. the hidden-information property (D-14);
+2. the hidden-information property;
 3. two connections racing to move in the same game, proving exactly one succeeds;
 4. the disconnect-and-resync scenarios (D-39);
 5. pregame lifecycle tests: join, leave, rejoin, ready, start, host transfer, AI seats;
@@ -764,24 +691,12 @@ These are mandatory:
 
 ## Process and operations
 
-### D-43 — Repository layout and generated code
-
-Moved. The choice is in `docs/adr/0027-generated-code-is-committed.md`; the layout is in `docs/architecture.md`, under "Map of the code", and the generated folders in `docs/development.md`.
-
 ### D-44 — Task runner, toolchains and environment
 
-Moved, except for what follows: the staging stack and the settings of staging and production are not yet built. The choice is in `docs/adr/0028-one-set-of-entry-points-for-checks.md`; the commands, the settings and the tool versions are in `docs/development.md`.
-
-- **No Caddy in development.** The Vite dev server proxies `/api` to the backend (D-10). Caddy runs only in staging and production. Staging is the whole stack in Docker on the development machine, from the production images and on Docker Swarm as production is, started by the command that runs the production stack locally (D-47), so Caddy's configuration is exercised there before it reaches production.
+- **No Caddy in development.** The Vite dev server proxies `/api` to the backend. Caddy runs only in staging and production. Staging is the whole stack in Docker on the development machine, from the production images and on Docker Swarm as production is, started by the command that runs the production stack locally (D-47), so Caddy's configuration is exercised there before it reaches production.
 - **Environment:** load it automatically from a git-ignored `.env` file in development. Commit an example file. Staging and production have no env file: their settings are in the stack's files and their credentials in Swarm's secret store (D-47).
 
-### D-45 — Dependency policy
-
-Moved. The rules for adding a dependency are in `CLAUDE.md`, under "Code changes"; the updates, the vulnerability checks and the pinning of GitHub Actions are in `docs/development.md`. No record was written: the decision gave no reasons and no alternatives.
-
 ### D-46 — Continuous integration from the first commit
-
-Moved, except for what follows, which is not yet built. The choice is in `docs/adr/0029-every-change-lands-through-a-checked-pull-request.md`; what CI runs and the repository's settings on GitHub are in `docs/development.md`, and the working rules in `CLAUDE.md`.
 
 **Checks still to add,** each in the change that introduces what it checks:
 
@@ -801,7 +716,7 @@ Build deployment in three stages. Each works before the next begins (D-51).
 
 Stages two and three are more than the project needs; they are built to learn how they work (see the goals).
 
-**Build stage one so that the later stages add to it and replace little.** The scaling rules (D-09) and graceful shutdown (D-21) are followed from the start. Images are tagged by commit, one command builds them, migrations are a separate step, and the frontend files are published to a volume; all four are what the later stages build on. Do not build any part of stage two or three early. **Docker Swarm is the one exception** (below): staging and production run on it from stage one, so that stage three configures what is already there and replaces nothing.
+**Build stage one so that the later stages add to it and replace little.** The scaling rules (D-09) and graceful shutdown are followed from the start. Images are tagged by commit, one command builds them, migrations are a separate step, and the frontend files are published to a volume; all four are what the later stages build on. Do not build any part of stage two or three early. **Docker Swarm is the one exception** (below): staging and production run on it from stage one, so that stage three configures what is already there and replaces nothing.
 
 The sections from "Building" to "Publishing the frontend" describe stage one. Decided on 2026-12-12: Swarm from stage one, the version as the name of a tag, a rollback as a new release, and the nudge of stage two.
 
@@ -838,7 +753,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 - **Condition, met on 2026-12-13 but for one check on production:** a spike had to answer three questions, with Compose as the fallback. Its findings are in `docs/setup/deployment-stream.md`, and its files on the unmerged branch `spike-swarm`.
   - The one-shot steps (the migration and the frontend publish) work as Swarm jobs that run again on each deploy and whose result a script can wait for. Passed.
   - Streams during a rolling update: with the backends updated start-first, every stream moved to a ready task within about 20 ms of the stop signal, no call failed, and none reached a task after its stop signal, with Caddy pointed at the service's name. Passed.
-  - Whether Caddy, with its ports published in host mode, sees callers' addresses, which the rate limits key on (D-21), cannot be shown on the development machine, whose Docker Desktop hides them. It is the first check on production. If it fails there, Caddy runs outside Swarm, in front of the stack; Swarm stays.
+  - Whether Caddy, with its ports published in host mode, sees callers' addresses, which the rate limits key on, cannot be shown on the development machine, whose Docker Desktop hides them. It is the first check on production. If it fails there, Caddy runs outside Swarm, in front of the stack; Swarm stays.
 - **The deploy script holds the order of a deploy:** migrate, update the backends, publish the frontend. A stack file ignores `depends_on`, and a stack deploy runs every job in the stack beside its services' updates, so the stack cannot express it. Each one-shot step is therefore a stack of its own, deployed by the script, which waits for the job's result.
 - **Credentials live in Swarm's secret store.** A container reads each from a file named by a variable ending in `_FILE`, so `docker inspect` shows no value. Other settings stay plain variables.
 - **Keep a copy of every credential off the host,** in a password manager. Swarm holds the only other one.
@@ -846,7 +761,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 
 **Migrations**
 
-- **Run migrations as an explicit step** before the backends restart, never implicitly at backend start-up. A migration that fails then does so before any instance has restarted. A backend that finds migrations missing exits (D-18).
+- **Run migrations as an explicit step** before the backends restart, never implicitly at backend start-up. A migration that fails then does so before any instance has restarted. A backend that finds migrations missing exits.
 - The step is automatic: it is part of the deploy script, not something to remember.
 - Leave locking to `goose` (D-16). Write no lock, retry or backoff code.
 - Before go-live the schema is a single file edited in place (D-16), so on a deployed environment this step means recreating the database whenever the schema has changed.
@@ -902,7 +817,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 **Stage three: rolling updates**
 
 - **With Swarm in place from stage one, this stage is configuration and proof.** Swarm's rolling update performs the switch described next; the spike bore it out.
-- A deploy starts a backend on the new version and waits for it to report ready before the old one is told to stop. The old one shuts down gracefully (D-21), and its streams reconnect to the new one at once.
+- A deploy starts a backend on the new version and waits for it to report ready before the old one is told to stop. The old one shuts down gracefully, and its streams reconnect to the new one at once.
 - Two backend instances therefore run at the same time, at least during a deploy. Caddy spreads calls across them and sends none to an instance that is not yet ready or is stopping. This is where production first relies on the scaling rules (D-09).
 - **Old and new backends share one database during a deploy.** A migration must leave the schema usable by the version still running. The same holds for anything else both versions read.
 - **A migration removes a column or table only when the backend of the previous deploy had already stopped reading and writing it.** Adding is always safe; removing waits one deploy. All migrations still run before the backends, as in stage one.
@@ -929,7 +844,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
   - The prompt is the everyday case, where the old page still works and the user may carry on. The refusal above is the rare case, where it cannot.
   - The build id comes from a file, not from a header on the backend's responses: the question is about the frontend, and a backend's answer would change back and forth during a deploy.
 - **Rolling back is running the previous images,** frontend first, as a new release (stage one). The database stays as it is; no migration is ever reversed.
-  - One deploy back always works: the removal rule means the previous backend depends on nothing the current schema lacks, and a backend accepts a schema newer than it expects (D-18).
+  - One deploy back always works: the removal rule means the previous backend depends on nothing the current schema lacks, and a backend accepts a schema newer than it expects.
   - Further back is not supported. Fix the fault and deploy forward.
   - The guarantee holds only while the removal rule is followed. Rehearsing each rollback against a copy of the database was considered and rejected as more machinery than the project warrants.
 - **Prove it:** deploy while a game is in play and confirm that nobody is disconnected for longer than a stream takes to reconnect and that no move is lost.
@@ -962,7 +877,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 
 **At the start**
 
-- Structured logs, one line per request, carrying the trace id (D-21). Let the container runtime keep them, with a size limit.
+- Structured logs, one line per request, carrying the trace id. Let the container runtime keep them, with a size limit.
 
 **Deferred**
 
@@ -970,7 +885,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 - **External monitoring:** an uptime check, and a receiver for the backup job's heartbeat (D-48). Until it exists, a backup job that stops goes unnoticed.
   - An uptime check would fetch the public version endpoint (D-47). `/healthz` and `/readyz` are private behind Caddy, so nothing outside can reach them.
 - **Metrics and dashboards.** Wanted, and part of the scalability learning goal. Add them later; the first load test is the natural point.
-  - The intended order, each working before the next: logs gathered by Alloy into Loki; then Prometheus with its default scrapes and the Postgres exporter; then tracing, carrying the trace id (D-21) into spans. Keep about six months of each.
+  - The intended order, each working before the next: logs gathered by Alloy into Loki; then Prometheus with its default scrapes and the Postgres exporter; then tracing, carrying the trace id into spans. Keep about six months of each.
   - The first alerts: the backend's response time, and open streams growing faster than signed-in users, which points to streams that are not being closed.
   - Each of these is an optional container. Production must run without them (see `deployment-stream.md`).
 
@@ -978,7 +893,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 
 Each step ends with something that runs.
 
-1. **Skeleton:** repository, CI and task runner (D-46, D-43, D-44), so every later step is checked.
+1. **Skeleton:** repository, CI and task runner (D-46, D-44), so every later step is checked.
 2. **Streaming spike:** a throwaway Connect stream from browser through Caddy to Go. This is the condition attached to D-07. Done; the condition is met.
 3. **Engine,** with its property tests. It depends on nothing.
 4. **The AI player interface and a random player** (D-30). Enough for every later step to have AI seats that move.
@@ -994,7 +909,7 @@ Steps 1 to 9 produce the working game. Steps 10 and 11 are learning goals (see t
 
 **Accepted costs**
 
-- From step 9 to step 11 every deploy briefly disconnects anyone playing. The liveness rules make this harmless (D-19).
+- From step 9 to step 11 every deploy briefly disconnects anyone playing. The liveness rules make this harmless.
 
 - Nothing is playable in a browser until step 7. A thin end-to-end slice after step 3 was considered and rejected: it would build on an engine and API still in motion, and the spike in step 2 already covers the riskiest integration.
 - From step 4 to step 8 the only AI player chooses at random, so games against it show that the game works, not how it plays.

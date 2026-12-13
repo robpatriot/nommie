@@ -26,21 +26,6 @@ Postgres ◄──────────────────────�
 - Any number of server processes can run against one database. They tell
   each other "this game changed" through Postgres and share nothing else.
 
-## What it is built with
-
-- **The server** leans on Go's standard library: `net/http` with no web
-  framework, and `log/slog` for logs, with a request's trace id on every
-  line. Sign-in uses the `oauth2` and `go-oidc` packages. The database
-  tools are in `docs/storage.md`.
-- **Go tests** use the standard `testing` package, `rapid` for property
-  tests and `testing/synctest` for simulated time. `golangci-lint` lints,
-  with checks that switches are complete.
-- **The page** is React and TypeScript, built with Vite, with `use-intl`
-  for its five locales. `pnpm` manages its packages. ESLint runs the
-  type-checked rules of `typescript-eslint`, Prettier formats, and tests
-  use Vitest with Testing Library. TypeScript stays on the newest version
-  `typescript-eslint` supports.
-
 ## Ideas the code is built on
 
 - **The engine is the game.** `internal/engine` holds every rule of play and
@@ -228,7 +213,6 @@ through; the `justfile` names the everyday commands.
 |---|---|
 | The rules of play | `docs/game-rules.md` |
 | Calls, errors and rate limits | `docs/api.md` |
-| The tables of a game, loading and saving | `docs/storage.md` |
 | Announcements, streams and shutdown | `docs/live-updates.md` |
 | AI moves on the server | `docs/ai-turns.md` |
 | Sign-in and sessions | `docs/sign-in.md` |
@@ -239,6 +223,6 @@ through; the `justfile` names the everyday commands.
 | The table's layout | `docs/table-layout.md` |
 | Tests | `docs/testing.md` |
 | Worktrees | `docs/worktrees.md` |
-| Commands, tool versions and CI | `docs/development.md` |
+| Pinned tools and the repository on GitHub | `docs/development.md` |
 | A guided tour of the code | `docs/walkthrough.md` |
 | Why the lasting choices were made | `docs/adr/` |
