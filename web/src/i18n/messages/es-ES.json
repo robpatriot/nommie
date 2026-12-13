@@ -18,7 +18,13 @@
     "signingOut": "Cerrando sesión…"
   },
   "home": {
-    "welcome": "Te damos la bienvenida, {name}"
+    "welcome": "Te damos la bienvenida, {name}",
+    "newGame": {
+      "title": "Nueva partida",
+      "name": "Nombre de la partida (opcional)",
+      "create": "Crear partida",
+      "creating": "Creando…"
+    }
   },
   "notFound": {
     "title": "Página no encontrada",
@@ -44,12 +50,107 @@
   },
   "game": {
     "notFound": "Esta partida no existe o se ha eliminado.",
-    "deleted": "Esta partida se ha eliminado.",
-    "pregame": "Esta partida aún no ha empezado.",
     "finished": "Esta partida ha terminado.",
     "abandoned": "Esta partida terminó cuando se fue su último jugador.",
     "unknown": "No se puede mostrar esta partida. Recarga la página para volver a intentarlo.",
     "home": "Ir a la página de inicio"
+  },
+  "setup": {
+    "kicker": "Preparación",
+    "description": "Confirma quién está sentado, añade jugadores IA si hace falta y márcate como listo cuando la mesa esté completa. El anfitrión empieza la partida cuando todos están listos.",
+    "stats": {
+      "total": {
+        "label": "Jugadores en total",
+        "description": "Puestos asignados, humanos o IA"
+      },
+      "ai": {
+        "label": "Jugadores IA",
+        "description": "Jugadores IA sentados ahora"
+      },
+      "ready": {
+        "label": "Jugadores listos",
+        "description": "Marcados como listos hasta ahora"
+      }
+    },
+    "status": {
+      "players": "{n, plural, one {Esperando a # jugador más} other {Esperando a # jugadores más}}",
+      "notReady": "{viewer, select, only {Esperando a que estés listo} also {Esperando a que tú y {names} estéis listos} other {Esperando a que {names} esté listo}}",
+      "start": "Listo para empezar",
+      "host": "Esperando a que {name} empiece la partida"
+    },
+    "ready": {
+      "title": "Prepárate",
+      "description": "Márcate como listo. El anfitrión empieza la partida cuando todos los puestos están ocupados y todos están listos.",
+      "mark": "Estoy listo",
+      "unmark": "Marcar como no listo",
+      "marking": "Marcando…",
+      "unmarking": "Desmarcando…"
+    },
+    "start": {
+      "button": "Empezar partida",
+      "starting": "Empezando…"
+    },
+    "join": {
+      "free": "Sentarse",
+      "aiNote": "No hay ningún puesto libre. Puedes ocupar el lugar de un jugador IA.",
+      "ai": "Ocupar el puesto de un jugador IA",
+      "full": "Esta partida está completa."
+    },
+    "actions": {
+      "title": "Acciones rápidas",
+      "copy": "Copiar enlace de invitación"
+    },
+    "seats": {
+      "title": "Puestos",
+      "seat": "Puesto {n}",
+      "free": "Esperando jugador",
+      "ready": "Listo",
+      "notReady": "No listo",
+      "ai": "Jugador IA",
+      "human": "Jugador humano",
+      "open": "Puesto libre",
+      "yours": "Tu puesto",
+      "host": "Anfitrión",
+      "remove": "Quitar a {name}"
+    },
+    "ai": {
+      "title": "Puestos IA",
+      "summary": "{ai, plural, one {# jugador IA} other {# jugadores IA}} · {filled}/4 puestos ocupados",
+      "add": "Añadir jugador IA",
+      "remove": "Quitar la IA del puesto {n}",
+      "none": "Aún no hay jugadores IA.",
+      "open": "{n, plural, =0 {Todos los puestos ocupados} one {# puesto libre esperando a un jugador} other {# puestos libres esperando a jugadores}}",
+      "notHost": "El anfitrión está configurando los jugadores IA de esta partida."
+    }
+  },
+  "room": {
+    "leave": {
+      "button": "Salir",
+      "title": "¿Salir de esta partida?",
+      "pregame": "Tu puesto quedará libre para otra persona.",
+      "pregameLast": "Eres el último jugador aquí, así que si sales se eliminará esta partida.",
+      "started": "Un jugador IA ocupará tu puesto. Puedes recuperarlo mientras la partida siga en curso.",
+      "startedLast": "Eres el último jugador que sigue jugando, así que si sales la partida terminará para siempre.",
+      "confirm": "Salir",
+      "leaving": "Saliendo…",
+      "cancel": "Quedarme"
+    },
+    "seatBack": {
+      "button": "Recuperar tu puesto"
+    },
+    "delete": {
+      "button": "Eliminar partida",
+      "title": "¿Eliminar esta partida?",
+      "body": "Se eliminará para todos y no se podrá recuperar.",
+      "confirm": "Eliminar partida",
+      "deleting": "Eliminando…",
+      "cancel": "Conservarla"
+    }
+  },
+  "notice": {
+    "linkCopied": "Enlace de invitación copiado",
+    "linkNotCopied": "No se pudo copiar el enlace. Cópialo de la barra de direcciones.",
+    "gameDeleted": "Se ha eliminado «{name}»."
   },
   "table": {
     "seats": "Jugadores",

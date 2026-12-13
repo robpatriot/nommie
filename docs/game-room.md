@@ -18,11 +18,78 @@ is in `docs/live-state.md`.
 | Not yet received | a loading line |
 | A completed trick held, in any phase | the table (`PlayView`), holding it |
 | Bidding, trump choice, play | the table (`PlayView`) |
-| Pregame, finished, abandoned | a line saying so, with a link home |
-| Missing or deleted | a line saying so, with a link home |
+| Pregame | the setup screen (`Setup`) |
+| Finished, abandoned | a line saying so, with a link home |
+| Missing | a line saying so, with a link home |
+| Deleted | the loading line, while the page goes home with a notice |
 | In a phase the page does not know | a line asking for a reload, with a link home |
 
 - The phase is the server's: the room has no address of its own for it.
+- A game deleted while the room shows it sends the viewer home, with the
+  notice "“Sam’s game” was deleted" unless their own leave or delete
+  removed it (`docs/live-state.md`).
+
+## The setup screen
+
+`Setup` shows a game before its start, from the snapshot alone, and uses no
+services: what it does goes through the callbacks it is given, so the
+gallery can show it.
+
+- **The hero:** "Setup" over the game's name, a line on what to do, and
+  three stat cards: seats occupied, AI players, and seats ready (an AI
+  player is always ready), each over the seats sent. Under them a status
+  line says what the game waits for: more players, the named players who
+  are not ready ("you" first), the host to start, or, for the host, that
+  it is ready to start.
+- **The viewer's panel.** A seated viewer has "Ready up", with one button
+  that follows the snapshot ("I’m ready" or "Mark not ready"); the host
+  also has "Start game", enabled once every seat is filled and everyone is
+  ready. A viewer with no seat has the snapshot's way in: "Take a seat",
+  or "Take an AI player’s seat" with a line saying why, or a line that the
+  game is full. Opening the address takes no seat.
+- **Quick actions:** "Copy invite link", which copies the page's address
+  and says so in a notice; "Leave"; and "Delete game" for the host and an
+  admin.
+- **Seating:** a row for each seat, in seat order, with its name as the
+  table names it, whether it is ready, whether an AI, a human or nobody
+  holds it, and markers for the viewer's own seat, which is tinted, and
+  the host's. The host has "Remove" on each other human's row.
+- **AI seats:** for the host, a summary, "Add AI player", which adds a
+  random player at the strong difficulty, and a row for each AI seat with
+  "Remove". Nobody else sees the controls, only a line that the host
+  configures them. There is no choice of personality or difficulty.
+- The hero's two parts, and the seat list and the AI panel, sit side by
+  side where both fit and stack where not, by wrapping on each part's
+  least width.
+
+## The room's actions
+
+Every action on the table that is not a move is a room action
+(`docs/live-state.md`): one at a time, not repeated, with an error toast
+on failure and none on success.
+
+- **While one is in hand** every button that starts one is disabled, the
+  leave and delete buttons and a dialog's confirm included; a dialog's
+  cancel, the copy button and a visitor's "Leave" are not. The button
+  pressed shows that it is working ("Marking…", "Starting…", "Leaving…",
+  "Deleting…") where it has words for it.
+- **On the table,** the side column ends under the scores with "Leave",
+  "Take your seat back" when the snapshot allows it, and "Delete game" for
+  the host (the snapshot's `host_user_id`) and an admin. `PlayView` draws
+  what the room hands it there, and the gallery hands it nothing. When the
+  latest snapshot is finished, as it is only under the last round's hold,
+  "Leave" alone remains, and goes home.
+- **"Leave"** asks first for a seated viewer; for anyone else, someone who
+  left their seat included, it goes home at once and calls nothing.
+- **The dialogs** (`ConfirmDialog`) are modal, as the round history is,
+  with the focus on their cancel button ("Stay", "Keep it"). The leave
+  dialog says what leaving will do, from the latest snapshot: free the
+  seat, or delete the game when the viewer is the last human
+  (`leave_deletes_game`); hand the seat to an AI that can be taken back,
+  or end the game when the viewer is the last human playing
+  (`leave_ends_game`). Confirming calls the server and closes the dialog;
+  on success the page goes home. Cancel, Escape and the backdrop close it
+  and return the focus to the button that opened it.
 
 ## The displayed moment
 
@@ -155,8 +222,8 @@ is marked and named as on the table.
 The "History" button opens `RoundHistory`, a native `<dialog>` opened with
 `showModal()`, titled "Score sheet", with the focus on its close button.
 It closes on that button, Escape or a press on the backdrop, and the focus
-returns to "History". Escape and the backdrop are handled by the component
-itself, not left to the browser.
+returns to "History". Escape and the backdrop are handled by the shared
+shell `ModalDialog` (`web/src/dialog`), not left to the browser.
 
 - It lists the completed rounds of the snapshot the table is drawn from:
   the latest when up to date, and during a hold the snapshot that started
@@ -319,11 +386,15 @@ refuses a static import of one from the app.
   not to a frame.
 - The fixtures are built with `web/src/test/gameSnapshots.ts`, which the
   tests use too.
+- `/dev/setup` shows the setup screen in the same way, at several widths:
+  for the host, a seated player, a visitor at each way in, and a full
+  table ready to start. `?fixture=<id>&width=<px>` shows one alone.
 
 ## Testing
 
 - `web/src/test/gameSnapshots.ts` builds snapshots as the server sends
-  them: `biddingGame`, `trumpGame`, `playingGame` and `finishedGame`, with
+  them: `pregameGame`, `biddingGame`, `trumpGame`, `playingGame` and
+  `finishedGame`, with
   cards written as `cards("QH 10S")`, `human` and `ai` occupants, and
   completed tricks and rounds (`trick`, `roundResult`).
 - jsdom implements no `showModal()` or `close()`; the test setup adds a

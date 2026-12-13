@@ -4,7 +4,8 @@ Step 7 is the front end, planned as eight steps. The first six are done:
 the layout function, the app's foundations, the live-state object, the
 read-only table, moves, and pauses with the displayed moment, described in
 `docs/table-layout.md`, `docs/web-app.md`, `docs/live-state.md` and
-`docs/game-room.md`. This file holds what is left.
+`docs/game-room.md`. Of the seventh, the setup screen and the room's
+actions are done. This file holds what is left.
 
 Read before working here: the decisions D-05, D-33 to D-37, D-39 and D-42,
 with "Errors" in `docs/api.md`. Read
@@ -23,19 +24,30 @@ turned down.
 
 ## The steps left
 
-7. **Setup and Game Over,** then the complete game in a real browser
-   (D-41), with the real-browser scenarios of D-39. The two-instance part
-   runs on local staging (`docs/staging.md`), in
-   `scripts/test staging --integration`, which starts it with two backends
-   and which CI runs in its `staging` job. Its players sign in at
-   `https://localhost:8443` as `docs/sign-in.md` shows, without verifying
-   the certificate; every caller shares one sign-in rate limit there, ten
-   requests and then one every six seconds for each backend. A test tells
-   the backends apart by `docker service logs nommie-local_backend`, which
-   labels each request line with its task.
-   - Game Over replaces the line the room shows for a finished game. The
-     round hold of the game's last round already shows over the finished
-     snapshot, before that line.
+7. **Setup, Game Over, then the complete game in a real browser,** as
+   three units, each with its own branch and pull request. The first,
+   setup and the room's actions, is done.
+   - **Game Over,** with its statistics, is next. It replaces the line the
+     room shows for a finished game. The round hold of the game's last
+     round already shows over the finished snapshot, before that line,
+     with only "Leave" at the foot of the side column. An admin's "Delete
+     game" on the finished and abandoned pages belongs to it
+     (`DeleteButton` in `web/src/game/RoomButtons.tsx`); the abandoned
+     page is a line today.
+   - **The complete game in a real browser** (D-41), with the real-browser
+     scenarios of D-39. A game can now be created from the home page and
+     set up and played by hand. The two-instance part runs on local
+     staging (`docs/staging.md`), in `scripts/test staging --integration`,
+     which starts it with two backends and which CI runs in its `staging`
+     job. Its players sign in at `https://localhost:8443` as
+     `docs/sign-in.md` shows, without verifying the certificate; every
+     caller shares one sign-in rate limit there, ten requests and then one
+     every six seconds for each backend. A test tells the backends apart
+     by `docker service logs nommie-local_backend`, which labels each
+     request line with its task.
+   - `ChangeAI` is not called by the page, and the AI panel has no menu of
+     personality or difficulty: both wait for the AI track to name its
+     players.
 8. **The lobby lists, the history, settings, admin and the guide.** The
    back end for all of them is built (`docs/api.md`). Add TanStack Query
    here (D-34). It may be split when reached.
@@ -93,6 +105,12 @@ turned down.
   upright, where the stacked table fits.
 - The translations were written in sessions and have not been checked by a
   native speaker.
+- **To raise:** in fr-FR, de-DE, es-ES and it-IT, `setup.status.notReady`
+  says "{names} is ready" with a verb in the singular, which reads wrongly
+  when several names are listed. The message knows only `viewer`, not how
+  many names there are.
+- **To judge by eye in the setup gallery** (`/dev/setup`): at 320 px the
+  three stat cards wrap two and one, more so in German.
 - **To judge by eye in the gallery:** the marks of a hold (the winning
   card's ring, the winner's seat tint, the "Won" pill tinted for a bid made
   or missed, the points pill), the "Last trick" panel, and the score sheet
@@ -105,6 +123,10 @@ turned down.
   backdrop itself so its tests exercise its own code.
 - A control inside a table's `<caption>` becomes part of the table's
   accessible name. The scores' "History" button sits outside the table.
+- `react-hooks/refs` refuses a custom hook that returns a ref with the
+  handlers that use it, even when the ref is read only in those handlers.
+  Keep the ref and its handlers in one component, as `ConfirmedButton`
+  does.
 
 ## v2's tests of moves
 

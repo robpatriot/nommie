@@ -27,3 +27,6 @@ export const INDICATOR_DELAY_MS = 2_000;
  * sent, so that a move the server answers promptly is never marked.
  */
 export const SENDING_DELAY_MS = 1_000;
+
+/** How long a notice stays on screen unless it is dismissed sooner. */
+export const NOTICE_MS = 5_000;

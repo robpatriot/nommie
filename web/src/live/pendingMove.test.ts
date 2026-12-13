@@ -55,7 +55,7 @@ async function setup(...answers: Answer[]) {
   const wake = createFakeWake();
   const connectivity = createConnectivity(clock);
   const deps = { clock, random: () => 0.5, wake, connectivity };
-  const toasts = createToasts();
+  const toasts = createToasts(clock);
   const game = watchGame(api, GAME_ID, deps);
   const moves = createMoves(api, GAME_ID, game, toasts, deps);
   closers.push(moves.close, game.close);
@@ -167,9 +167,9 @@ describe("a pending move", () => {
     await settle();
 
     expect(moves.get()).toBeNull();
-    expect(toasts.list().map((toast) => toast.error.code)).toEqual([
-      "BID_NOT_ALLOWED",
-    ]);
+    expect(
+      toasts.list().map((toast) => toast.kind === "error" && toast.error.code),
+    ).toEqual(["BID_NOT_ALLOWED"]);
     expect(sent()).toHaveLength(1);
   });
 
@@ -179,9 +179,9 @@ describe("a pending move", () => {
     await settle();
 
     expect(moves.get()).toBeNull();
-    expect(toasts.list().map((toast) => toast.error.code)).toEqual([
-      "VERSION_CONFLICT",
-    ]);
+    expect(
+      toasts.list().map((toast) => toast.kind === "error" && toast.error.code),
+    ).toEqual(["VERSION_CONFLICT"]);
   });
 
   it("is marked as sending once it has gone unanswered for SENDING_DELAY_MS", async () => {
@@ -364,9 +364,9 @@ describe("a pending move", () => {
     expect(moves.get()?.move).toBe(next);
     expect(moves.get()?.basedOn).toBe(2n);
     expect(sent()).toHaveLength(2);
-    expect(toasts.list().map((toast) => toast.error.code)).toEqual([
-      "VERSION_CONFLICT",
-    ]);
+    expect(
+      toasts.list().map((toast) => toast.kind === "error" && toast.error.code),
+    ).toEqual(["VERSION_CONFLICT"]);
   });
 
   it("makes no further call when it is closed while waiting to send again", async () => {

@@ -125,6 +125,9 @@ type PregameView struct {
 	// Join says how a viewer with no seat may take one. It is JoinNotOffered
 	// for a seated viewer.
 	Join JoinOption
+	// LeaveDeletesGame is set when the viewer is seated and is the last
+	// human at the table, so that their leaving would delete the game.
+	LeaveDeletesGame bool
 }
 
 // JoinOption says how a viewer with no seat may take one.
@@ -231,6 +234,7 @@ func ViewFor(state State, viewer Viewer) View {
 		if seat, ok := viewer.Seat(); ok {
 			human, isHuman := s.Seats[seat].(Human)
 			v.ViewerIsHost = isHuman && human.Player == s.Host
+			v.LeaveDeletesGame = isHuman && humansPlaying(s.Seats) == 1
 		} else {
 			v.Join = s.joinOption()
 		}

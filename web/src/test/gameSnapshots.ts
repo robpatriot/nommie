@@ -8,8 +8,10 @@ import {
   FinishedStateSchema,
   GameProgressSchema,
   GameSnapshotSchema,
+  JoinOption,
   OccupantSchema,
   PlayingStateSchema,
+  PregameStateSchema,
   Rank,
   RoundResultSchema,
   RoundStateSchema,
@@ -132,6 +134,12 @@ export interface TableOptions {
   readonly completed?: readonly RoundResult[];
   /** The last trick of the round completed most recently. */
   readonly lastTrick?: TrickSpec;
+  /** The host's user id. Default 0. */
+  readonly hostUserId?: number;
+  /** Default false. */
+  readonly canTakeSeatBack?: boolean;
+  /** Default false. */
+  readonly leaveEndsGame?: boolean;
 }
 
 function progress(options: TableOptions) {
@@ -140,6 +148,9 @@ function progress(options: TableOptions) {
     totals: [...(options.totals ?? [0, 0, 0, 0])],
     completed: [...(options.completed ?? [])],
     lastTrick: options.lastTrick ? trick(options.lastTrick) : undefined,
+    hostUserId: BigInt(options.hostUserId ?? 0),
+    canTakeSeatBack: options.canTakeSeatBack ?? false,
+    leaveEndsGame: options.leaveEndsGame ?? false,
   });
 }
 
@@ -165,7 +176,11 @@ function viewerToAct(options: TableOptions): boolean {
 }
 
 function snapshot(
-  options: TableOptions,
+  options: {
+    readonly viewer?: Seat;
+    readonly awayFrom?: Seat;
+    readonly version?: bigint;
+  },
   state: MessageInitShape<typeof GameSnapshotSchema>["state"],
 ): GameSnapshot {
   return create(GameSnapshotSchema, {
@@ -283,6 +298,67 @@ export function finishedGame(
     value: create(FinishedStateSchema, {
       game: progress(options),
       winners: [...(options.winners ?? [Seat.SEAT_1])],
+    }),
+  });
+}
+
+const ALL_SEATS = [Seat.SEAT_1, Seat.SEAT_2, Seat.SEAT_3, Seat.SEAT_4];
+
+/** A game not yet started, as the server sends it. */
+export function pregameGame(
+  options: {
+    /** The four seats; null is a free seat. Default: Sam (user 1), then three free. */
+    readonly seats?: readonly (Occupant | null)[];
+    /** The seats whose human has marked ready. Default: none. */
+    readonly ready?: readonly Seat[];
+    /** Default 1. */
+    readonly hostUserId?: number;
+    /** The seat the viewer plays; omitted, a visitor. */
+    readonly viewer?: Seat;
+    /**
+     * Default: not offered for a seated viewer; else a free seat if one is
+     * free, else an AI's seat if an AI is seated, else full.
+     */
+    readonly join?: JoinOption;
+    /** Default false. */
+    readonly leaveDeletesGame?: boolean;
+    readonly version?: bigint;
+  } = {},
+): GameSnapshot {
+  const seats = options.seats ?? [human(1, "Sam"), null, null, null];
+  const ready = new Set(options.ready ?? []);
+  const hostUserId = BigInt(options.hostUserId ?? 1);
+  const occupantAt = (seat: Seat) => seats[seat - 1] ?? null;
+  const kindAt = (seat: Seat) => occupantAt(seat)?.kind;
+  const free = ALL_SEATS.filter((seat) => !occupantAt(seat));
+  const notReady = ALL_SEATS.filter(
+    (seat) => kindAt(seat)?.case === "human" && !ready.has(seat),
+  );
+  const viewerKind =
+    options.viewer === undefined ? undefined : kindAt(options.viewer);
+  const viewerIsHost =
+    viewerKind?.case === "human" && viewerKind.value.userId === hostUserId;
+  const defaultJoin = () => {
+    if (options.viewer !== undefined) return JoinOption.NOT_OFFERED;
+    if (free.length > 0) return JoinOption.FREE_SEAT;
+    if (ALL_SEATS.some((seat) => kindAt(seat)?.case === "ai")) {
+      return JoinOption.AI_SEAT;
+    }
+    return JoinOption.FULL;
+  };
+  return snapshot(options, {
+    case: "pregame",
+    value: create(PregameStateSchema, {
+      seats: ALL_SEATS.map((seat) => ({
+        occupant: occupantAt(seat) ?? undefined,
+        ready: ready.has(seat),
+      })),
+      hostUserId,
+      freeSeats: free,
+      notReadySeats: notReady,
+      viewerIsHost,
+      join: options.join ?? defaultJoin(),
+      leaveDeletesGame: options.leaveDeletesGame ?? false,
     }),
   });
 }

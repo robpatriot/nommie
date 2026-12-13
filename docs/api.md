@@ -62,7 +62,9 @@ finished games. `AdminService` holds what an admin uses to run the site:
   change, the caller's own included. An action that changed nothing, such
   as marking ready when already ready, answers with the version unchanged.
   `LeaveGame` also says when it deleted the game: the caller was the last
-  human of a game not yet started. Its version is then 0.
+  human of a game not yet started. Its version is then 0. The snapshot
+  says beforehand what leaving would do: `leave_deletes_game` before the
+  start, `leave_ends_game` after it, each worked out by the engine.
 - **`GetGame` returns a `GameSnapshot`:** the game as the caller may see it,
   built from the engine's view and nothing else. Anyone signed in may view
   any game. Only a caller playing a seat is shown a hand, and only their

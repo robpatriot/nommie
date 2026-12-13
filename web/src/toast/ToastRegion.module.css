@@ -20,3 +20,12 @@
   box-shadow: var(--shadow-floating);
   pointer-events: auto;
 }
+
+.notice {
+  composes: toast;
+  border-color: var(--color-border);
+}
+
+.text {
+  margin: 0;
+}

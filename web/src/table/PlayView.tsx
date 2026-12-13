@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import type { GameSnapshot } from "../gen/nommie/v1/game_pb";
 import type { Hold } from "../live/display";
@@ -46,6 +46,7 @@ export function PlayView({
   onEndHold = () => undefined,
   pending = null,
   onMove = () => undefined,
+  actions = null,
 }: {
   /** The latest snapshot of the game. */
   snapshot: GameSnapshot;
@@ -55,6 +56,8 @@ export function PlayView({
   /** The viewer's move the server has not yet shown, if any. */
   pending?: PendingMove | null;
   onMove?: (move: Move) => void;
+  /** What the room draws at the foot of the side column, if anything. */
+  actions?: ReactNode;
 }) {
   const words = useNameWords();
   const stage = useRef<HTMLDivElement>(null);
@@ -102,7 +105,13 @@ export function PlayView({
     <div className={styles.play}>
       <div className={styles.stage} ref={stage}>
         {model && space && (
-          <Stage model={model} space={space} pending={laid} onMove={onMove} />
+          <Stage
+            model={model}
+            space={space}
+            pending={laid}
+            onMove={onMove}
+            actions={actions}
+          />
         )}
       </div>
     </div>
@@ -126,11 +135,13 @@ function Stage({
   space,
   pending,
   onMove,
+  actions,
 }: {
   model: TableModel;
   space: Size;
   pending: PendingMove | null;
   onMove: (move: Move) => void;
+  actions: ReactNode;
 }) {
   const inset = frameInset(space.width);
   const around = 2 * (inset + FRAME_BORDER);
@@ -177,6 +188,7 @@ function Stage({
           <GameStatus model={model} />
           <Scoreboard seats={model.seats} rounds={model.completed} />
         </div>
+        {actions}
       </aside>
     </div>
   );

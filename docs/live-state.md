@@ -59,6 +59,30 @@ together, and the table draws the game with the move laid on top
   faint (`docs/game-room.md`).
 - Components reach it with `useMoves(gameId)` (`web/src/game/useGame.ts`).
 
+## A room action
+
+Taking a seat, marking ready, adding or removing an AI player, removing a
+player, starting, leaving, taking a seat back and deleting are room
+actions: `createRoomActions` (`roomActions.ts`), held by the registry
+beside the moves. They are deliberate and rare, so unlike a move they are
+neither laid over the game nor sent again.
+
+- **One action at a time.** `run` calls the server with the latest version
+  held, during a hold too, and resolves whether the call succeeded. A
+  second action is not started while one is in hand.
+- **A failure ends it at once** with an error toast, a version conflict
+  included: the person confirmed it against a state that has changed.
+  Being signed out is left to the session.
+- **A success keeps it in hand** until the game shows a version at or past
+  the one the server answered, or is gone, so its button is never live
+  again over the state it changed. `DeleteGame`, and a `LeaveGame` that
+  deleted the game, answer no version and end at once.
+- **A game deleted under the viewer** raises the notice that says so, by
+  the name of the last snapshot held, unless the viewer's own leave or
+  delete removed it. The registry raises it, once for each game it holds,
+  however often a component mounts.
+- Components reach it with `useActions(gameId)` (`web/src/game/useGame.ts`).
+
 ## The displayed moment
 
 What the page shows of a game is not always its latest state: a trick
