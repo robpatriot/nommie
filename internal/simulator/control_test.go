@@ -82,7 +82,7 @@ func TestControlCountsWhereEachRunsIntervalsFell(t *testing.T) {
 					t.Fatal(err)
 				}
 				wantGames = h.Games
-				report, _, err := simulator.Run(context.Background(), h, io.Discard, 1)
+				report, _, _, err := simulator.Run(context.Background(), h, io.Discard, 1)
 				if err != nil {
 					t.Fatal(err)
 				}

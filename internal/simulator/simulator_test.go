@@ -53,7 +53,7 @@ func cheap(t testing.TB, seed uint64, games int) simulator.Header {
 func record(t testing.TB, h simulator.Header, workers int) ([]byte, simulator.Report) {
 	t.Helper()
 	var buf bytes.Buffer
-	report, _, err := simulator.Run(context.Background(), h, &buf, workers)
+	report, _, _, err := simulator.Run(context.Background(), h, &buf, workers)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}

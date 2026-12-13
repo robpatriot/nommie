@@ -80,7 +80,7 @@ func Control(ctx context.Context, build Build, players [engine.Seats]Player, see
 		if err != nil {
 			return ControlResult{}, err
 		}
-		report, _, err := Run(ctx, h, io.Discard, workers)
+		report, _, _, err := Run(ctx, h, io.Discard, workers)
 		if err != nil {
 			return ControlResult{}, fmt.Errorf("run %d of %d: %w", r+1, runs, err)
 		}

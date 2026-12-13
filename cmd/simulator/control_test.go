@@ -36,28 +36,21 @@ func numbers(line string) []int {
 	return out
 }
 
-// The report, the decision times and the closing line go to
-// standard error, in that order, after the warning of a modified build; the
-// record alone is on standard output.
+// The report, the decision times and the closing line go to standard
+// output, in that order, after the warning of a modified build.
 func TestRunWritesReportThenDecisionTimesThenClosingLine(t *testing.T) {
 	t.Parallel()
 	const first, second = "p1=rule", "p2=random"
 	specs := []string{first, second, second, second}
 	modified := testBuild
 	modified.Modified = true
-	r := runArgs(t, modified, append([]string{"-games", "4", "-seed", "5", "-workers", "2"}, specs...)...)
+	r, path := runRecorded(t, modified, append([]string{"-games", "4", "-seed", "5", "-workers", "2"}, specs...)...)
 	if r.err != nil {
 		t.Fatal(r.err)
 	}
 
-	for n, line := range lines(r.stdout.String()) {
-		if !strings.HasPrefix(line, "{") || !strings.HasSuffix(line, "}") {
-			t.Errorf("standard output line %d is not part of the record: %q", n, line)
-		}
-	}
-
-	h := headerOf(t, r)
-	_, timing, err := simulator.Run(context.Background(), h, io.Discard, 1)
+	h := headerOf(t, path)
+	_, _, timing, err := simulator.Run(context.Background(), h, io.Discard, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +58,7 @@ func TestRunWritesReportThenDecisionTimesThenClosingLine(t *testing.T) {
 		t.Fatalf("%d timings", len(timing.Players))
 	}
 
-	errLines := lines(r.stderr.String())
+	errLines := lines(r.stdout.String())
 	firstNamed, lastFirst, lastSecond, both := -1, -1, -1, -1
 	for i, line := range errLines {
 		hasFirst, hasSecond := strings.Contains(line, first), strings.Contains(line, second)
@@ -83,22 +76,22 @@ func TestRunWritesReportThenDecisionTimesThenClosingLine(t *testing.T) {
 		}
 	}
 	if !strings.Contains(errLines[0], "matches no commit") {
-		t.Errorf("the first line of standard error is not the warning of a modified build: %q", errLines[0])
+		t.Errorf("the first line of standard output is not the warning of a modified build: %q", errLines[0])
 	}
 	if firstNamed < 1 {
-		t.Fatalf("no line names a player after the warning:\n%s", r.stderr.String())
+		t.Fatalf("no line names a player after the warning:\n%s", r.stdout.String())
 	}
 	// The table of decision times is the last place the players are named:
 	// one row for each, with its decisions, in the order of the standings.
 	if both < 0 || both > lastFirst {
-		t.Errorf("the decision times do not come after the report:\n%s", r.stderr.String())
+		t.Errorf("the decision times do not come after the report:\n%s", r.stdout.String())
 	}
 	if lastFirst >= lastSecond {
-		t.Errorf("the decision times are not in the order of the standings:\n%s", r.stderr.String())
+		t.Errorf("the decision times are not in the order of the standings:\n%s", r.stdout.String())
 	}
 	for i, row := range []int{lastFirst, lastSecond} {
 		if row < 0 {
-			t.Fatalf("no row of decision times for player %d:\n%s", i, r.stderr.String())
+			t.Fatalf("no row of decision times for player %d:\n%s", i, r.stdout.String())
 		}
 		found := false
 		for _, n := range numbers(errLines[row]) {
@@ -302,15 +295,15 @@ func TestControlStoppedByAnInterruptIsAnError(t *testing.T) {
 // Any first argument but control starts an ordinary run.
 func TestAFirstArgumentOtherThanControlIsARun(t *testing.T) {
 	t.Parallel()
-	r := runArgs(t, testBuild, "-games", "4", "-seed", "5", "a=rule", "random", "random", "random")
+	r, path := runRecorded(t, testBuild, "-games", "4", "-seed", "5", "a=rule", "random", "random", "random")
 	if r.err != nil {
 		t.Fatal(r.err)
 	}
-	h := headerOf(t, r)
+	h := headerOf(t, path)
 	if h.Players[0].Label != "a" || h.Games != 4 || h.Seed != 5 {
 		t.Errorf("header = %+v", h)
 	}
-	if got := len(lines(r.stdout.String())); got != h.Games+1 {
-		t.Errorf("standard output has %d lines, want the record of %d games", got, h.Games)
+	if got := len(recordLines(t, path)); got != h.Games+1 {
+		t.Errorf("the record has %d lines, want the header and %d games", got, h.Games)
 	}
 }

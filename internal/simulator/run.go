@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sync"
 	"time"
 
@@ -105,10 +106,11 @@ const window = 1024
 
 // Run plays every game of the run on the given number of workers and writes
 // the record to w: the header on the first line, then a line for each game,
-// in the order of their numbers. The number of workers changes no byte of the
-// record and nothing in the report. The timing beside the report is read
-// from the clock and differs from one run to the next; nothing read from the
-// clock reaches the record or the report.
+// in the order of their numbers. Beside the report it returns the table of
+// every bid made against the tricks then won. The number of workers changes
+// no byte of the record and nothing in the report or the table. The timing
+// is read from the clock and differs from one run to the next; nothing read
+// from the clock reaches the record, the report or the table.
 //
 // When ctx is done no further game is begun; the games already begun are
 // played to their end and written, so the record is cut short with no gap.
@@ -116,48 +118,149 @@ const window = 1024
 // failed game and that game's error is returned. When a write fails, nothing
 // more is written. In every case Run returns only once every worker has
 // finished.
-func Run(ctx context.Context, h Header, w io.Writer, workers int) (Report, Timing, error) {
+func Run(ctx context.Context, h Header, w io.Writer, workers int) (Report, BidTable, Timing, error) {
 	if workers < 1 {
-		return Report{}, Timing{}, fmt.Errorf("a run needs at least one worker, not %d", workers)
+		return Report{}, BidTable{}, Timing{}, fmt.Errorf("a run needs at least one worker, not %d", workers)
 	}
 	// Each game's times are added as it finishes, in whatever order the
 	// workers finish. Counts, sums of whole durations and a longest do not
 	// depend on that order.
 	timing := newTiming(h)
 	var mu sync.Mutex
-	report, err := run(ctx, h, w, workers, func(h Header, number int) (Game, error) {
-		game, spent, err := playNumber(h, number)
+	report, bids, err := record(ctx, h, w, workers, func(h Header, number int) (Game, []bidSample, error) {
+		game, samples, spent, err := playNumber(h, number)
 		if err == nil {
 			mu.Lock()
 			timing.add(h.seating(number), spent)
 			mu.Unlock()
 		}
-		return game, err
+		return game, samples, err
 	})
 	if err != nil {
-		return Report{}, Timing{}, err
+		return Report{}, BidTable{}, Timing{}, err
 	}
-	return report, timing, nil
+	return report, bids, timing, nil
+}
+
+// record is Run with the function that plays a game given, so that tests
+// can make a game block, fail or stop the run on demand.
+func record(ctx context.Context, h Header, w io.Writer, workers int, play func(Header, int) (Game, []bidSample, error)) (Report, BidTable, error) {
+	if err := h.check(); err != nil {
+		return Report{}, BidTable{}, err
+	}
+	encoder := json.NewEncoder(w)
+	if err := encoder.Encode(h); err != nil {
+		return Report{}, BidTable{}, fmt.Errorf("writing header: %w", err)
+	}
+	return run(ctx, h, workers, play, func(game Game) error {
+		if err := encoder.Encode(game); err != nil {
+			return fmt.Errorf("writing game %d: %w", game.Number, err)
+		}
+		return nil
+	})
+}
+
+// Replay plays every game of a kept record again on the given number of
+// workers and checks each against the record, so that the bids, which the
+// record does not hold, can be counted. It returns the report and the table
+// of bids that Run returned when it wrote the record.
+//
+// A game replays as recorded only under the same code, Go version and
+// processor type. A build that differs in commit, Go version or processor
+// type is refused before any game is played, since it would fail at some
+// game for a reason the record cannot show. A modified build is replayed:
+// the check of each game is the guard.
+//
+// The record is read to its end. A game whose scores, winners or faults
+// differ from the record, and a record that RecordReader refuses, end the
+// replay with an error. When ctx is done no further game is begun.
+func Replay(ctx context.Context, build Build, r *RecordReader, workers int) (Report, BidTable, error) {
+	if workers < 1 {
+		return Report{}, BidTable{}, fmt.Errorf("a replay needs at least one worker, not %d", workers)
+	}
+	h := r.Header()
+	recorded := h.Build
+	for _, field := range []struct{ name, record, program string }{
+		{"commit", recorded.Commit, build.Commit},
+		{"go", recorded.Go, build.Go},
+		{"arch", recorded.Arch, build.Arch},
+	} {
+		if field.record != field.program {
+			return Report{}, BidTable{}, fmt.Errorf("the record was played with %s %q and this program has %q: its games replay only under the same build",
+				field.name, field.record, field.program)
+		}
+	}
+	play := func(h Header, number int) (Game, []bidSample, error) {
+		game, samples, _, err := playNumber(h, number)
+		return game, samples, err
+	}
+	check := func(game Game) error {
+		// The reader returns io.EOF only after the header's last game, and
+		// no more games than that are played, so any error here is a fault
+		// in the record.
+		want, err := r.Next()
+		if err != nil {
+			return err
+		}
+		if !sameGame(game, want) {
+			return fmt.Errorf("game %d did not replay as recorded: the record holds %s, the replay %s",
+				game.Number, gameLine(want), gameLine(game))
+		}
+		return nil
+	}
+	report, bids, err := run(ctx, h, workers, play, check)
+	if err != nil {
+		return Report{}, BidTable{}, err
+	}
+	if _, err := r.Next(); !errors.Is(err, io.EOF) {
+		if err == nil {
+			err = fmt.Errorf("game %d: the record holds more than %d games", h.Games, h.Games)
+		}
+		return Report{}, BidTable{}, err
+	}
+	return report, bids, nil
+}
+
+// sameGame reports whether two games ended alike: the same scores, winners
+// and faults.
+func sameGame(a, b Game) bool {
+	if a.Number != b.Number || a.Scores != b.Scores || !slices.Equal(a.Winners, b.Winners) {
+		return false
+	}
+	if a.Faults == nil || b.Faults == nil {
+		return a.Faults == nil && b.Faults == nil
+	}
+	return *a.Faults == *b.Faults
+}
+
+// gameLine returns a game as its line of the record, for an error message.
+func gameLine(game Game) string {
+	line, err := json.Marshal(game)
+	if err != nil {
+		return fmt.Sprintf("%+v", game)
+	}
+	return string(line)
 }
 
 // played is one game as a worker hands it back.
 type played struct {
-	number int
-	game   Game
-	err    error
+	number  int
+	game    Game
+	samples []bidSample
+	err     error
 }
 
-// run is Run with the function that plays a game given, so that tests can
-// make a game block, fail or stop the run on demand.
-func run(ctx context.Context, h Header, w io.Writer, workers int, play func(Header, int) (Game, error)) (Report, error) {
+// run plays every game of the run on the workers and hands each, in the
+// order of their numbers, to each before adding it to the report and its
+// bids to the table. Run and Replay share it, each giving the function that
+// plays a game and what to do with each game. A game that fails, or that
+// each refuses, ends the run with its error.
+func run(ctx context.Context, h Header, workers int, play func(Header, int) (Game, []bidSample, error), each func(Game) error) (Report, BidTable, error) {
 	report, err := NewReport(h)
 	if err != nil {
-		return Report{}, err
+		return Report{}, BidTable{}, err
 	}
-	encoder := json.NewEncoder(w)
-	if err := encoder.Encode(h); err != nil {
-		return Report{}, fmt.Errorf("writing header: %w", err)
-	}
+	bids := newBidTable(h)
 
 	// A token is taken for each game handed out and returned for each game
 	// written, so no game is handed out at or beyond the next game due plus
@@ -201,15 +304,15 @@ func run(ctx context.Context, h Header, w io.Writer, workers int, play func(Head
 	})
 
 	// Workers share nothing: Play builds each game's players afresh from the
-	// header. Only this goroutine writes and adds to the report, in the
-	// order of the numbers, so every sum in the report is added in the same
-	// order as on one worker.
+	// header. Only this goroutine hands games on and adds to the report and
+	// the table, in the order of the numbers, so every sum in the report is
+	// added in the same order as on one worker.
 	results := make(chan played)
 	for range min(workers, h.Games) {
 		running.Go(func() {
 			for number := range numbers {
-				game, err := play(h, number)
-				results <- played{number: number, game: game, err: err}
+				game, samples, err := play(h, number)
+				results <- played{number: number, game: game, samples: samples, err: err}
 			}
 		})
 	}
@@ -238,11 +341,12 @@ func run(ctx context.Context, h Header, w io.Writer, workers int, play func(Head
 			delete(held, next)
 			if due.err != nil {
 				failure = due.err
-			} else if err := encoder.Encode(due.game); err != nil {
-				failure = fmt.Errorf("writing game %d: %w", next, err)
+			} else if err := each(due.game); err != nil {
+				failure = err
 			} else if err := report.Add(due.game); err != nil {
 				failure = err
 			} else {
+				bids.add(h.seating(next), due.samples)
 				next++
 				tokens <- struct{}{}
 			}
@@ -252,46 +356,47 @@ func run(ctx context.Context, h Header, w io.Writer, workers int, play func(Head
 		}
 	}
 	if failure != nil {
-		return Report{}, failure
+		return Report{}, BidTable{}, failure
 	}
 	// The dispatcher stops early only when stop is closed or ctx is done,
 	// and stop is closed only on a failure.
 	if next < h.Games {
-		return Report{}, fmt.Errorf("stopped before game %d of %d: %w", next, h.Games, ctx.Err())
+		return Report{}, BidTable{}, fmt.Errorf("stopped before game %d of %d: %w", next, h.Games, ctx.Err())
 	}
-	return report, nil
+	return report, bids, nil
 }
 
 // Play plays one game of the run. The same header and number always give the
 // same game.
 func Play(h Header, number int) (Game, error) {
-	game, _, err := playNumber(h, number)
+	game, _, _, err := playNumber(h, number)
 	return game, err
 }
 
-// playNumber is Play with the time each seat spent on its decisions.
-func playNumber(h Header, number int) (Game, [engine.Seats]spent, error) {
+// playNumber is Play with the game's bids and the time each seat spent on
+// its decisions.
+func playNumber(h Header, number int) (Game, []bidSample, [engine.Seats]spent, error) {
 	if err := h.check(); err != nil {
-		return Game{}, [engine.Seats]spent{}, err
+		return Game{}, nil, [engine.Seats]spent{}, err
 	}
 	if number < 0 || number >= h.Games {
-		return Game{}, [engine.Seats]spent{}, fmt.Errorf("game %d is not in a run of %d games", number, h.Games)
+		return Game{}, nil, [engine.Seats]spent{}, fmt.Errorf("game %d is not in a run of %d games", number, h.Games)
 	}
 	different, _ := distinct(h.Players)
 	var players [engine.Seats]ai.Player
 	for seat, player := range h.seating(number) {
 		seated, err := different[player].seated()
 		if err != nil {
-			return Game{}, [engine.Seats]spent{}, err
+			return Game{}, nil, [engine.Seats]spent{}, err
 		}
 		players[seat] = seated
 	}
-	game, times, err := timedPlay(gameSeed(h.Seed, number), players)
+	game, samples, times, err := timedPlay(gameSeed(h.Seed, number), players)
 	if err != nil {
-		return Game{}, [engine.Seats]spent{}, fmt.Errorf("game %d: %w", number, err)
+		return Game{}, nil, [engine.Seats]spent{}, fmt.Errorf("game %d: %w", number, err)
 	}
 	game.Number = number
-	return game, times, nil
+	return game, samples, times, nil
 }
 
 // seating returns which of the run's distinct players holds each seat in a
@@ -305,14 +410,15 @@ func (h Header) seating(number int) arrangement {
 // play plays a game from its seed with a player for each seat. A seat with
 // no player given is played by the random player.
 func play(seed engine.Seed, players [engine.Seats]ai.Player) (Game, error) {
-	game, _, err := timedPlay(seed, players)
+	game, _, _, err := timedPlay(seed, players)
 	return game, err
 }
 
-// timedPlay is play with the time each seat spent on its decisions. The
-// clock is read around each turn and its readings go only to the times
-// returned, never to the game.
-func timedPlay(seed engine.Seed, players [engine.Seats]ai.Player) (Game, [engine.Seats]spent, error) {
+// timedPlay is play with every bid of the game set against the tricks then
+// won, and the time each seat spent on its decisions. The clock is read
+// around each turn and its readings go only to the times returned, never to
+// the game or its bids.
+func timedPlay(seed engine.Seed, players [engine.Seats]ai.Player) (Game, []bidSample, [engine.Seats]spent, error) {
 	var times [engine.Seats]spent
 	// The labels decide who plays a seat only where no player is given, and
 	// a seat with no player is a random player's.
@@ -320,9 +426,14 @@ func timedPlay(seed engine.Seed, players [engine.Seats]ai.Player) (Game, [engine
 	for seat := range seats {
 		seats[seat] = engine.AI{Personality: ai.Random, Difficulty: ai.Strong}
 	}
-	start, _, err := engine.StartWithoutPregame(seed, seats)
+	start, events, err := engine.StartWithoutPregame(seed, seats)
 	if err != nil {
-		return Game{}, times, err
+		return Game{}, nil, times, err
+	}
+	samples := make([]bidSample, 0, engine.Rounds*engine.Seats)
+	var round roundBids
+	if samples, err = round.read(events, samples); err != nil {
+		return Game{}, nil, times, err
 	}
 
 	var state engine.State = start
@@ -337,21 +448,75 @@ func timedPlay(seed engine.Seed, players [engine.Seats]ai.Player) (Game, [engine
 			if faulted {
 				game.Faults = &faults
 			}
-			return game, times, nil
+			return game, samples, times, nil
 		}
 		seat, _ := engine.ToAct(state)
 		started := time.Now()
 		turn, err := ai.TakeTurnWith(state, players)
 		times[seat].add(time.Since(started))
 		if err != nil {
-			return Game{}, times, err
+			return Game{}, nil, times, err
 		}
 		if turn.Fault != nil {
 			faults[seat]++
 			faulted = true
 		}
+		if samples, err = round.read(turn.Events, samples); err != nil {
+			return Game{}, nil, times, err
+		}
 		state = turn.State
 	}
+}
+
+// roundBids follows one round through the engine's events, to set each
+// seat's bid against the tricks it won. The simulator implements no rule:
+// the order of bidding and who chose trump are taken from the events, not
+// worked out.
+type roundBids struct {
+	hand int
+	// bids counts the bids made so far in the round, and position holds
+	// each seat's place in the order of bidding, from 1.
+	bids     int
+	position [engine.Seats]int
+	chooser  engine.Seat
+	trump    bool
+}
+
+// read follows the events of one move and appends a sample for each seat
+// when a round is scored.
+func (r *roundBids) read(events []engine.Event, samples []bidSample) ([]bidSample, error) {
+	for _, event := range events {
+		switch e := event.(type) {
+		case engine.RoundStarted:
+			hand, err := engine.HandSize(e.Number)
+			if err != nil {
+				return nil, err
+			}
+			*r = roundBids{hand: hand}
+		case engine.BidMade:
+			r.bids++
+			r.position[e.Seat] = r.bids
+		case engine.TrumpChosen:
+			r.chooser = e.Seat
+			r.trump = e.Trump != engine.NoTrumps
+		case engine.RoundScored:
+			for seat := range engine.Seats {
+				samples = append(samples, bidSample{
+					seat:     engine.Seat(seat),
+					hand:     r.hand,
+					position: r.position[seat],
+					chose:    engine.Seat(seat) == r.chooser,
+					trump:    r.trump,
+					bid:      e.Result.Bids[seat],
+					tricks:   e.Result.Tricks[seat],
+				})
+			}
+		case engine.CardPlayed, engine.TrickStarted, engine.TrickWon, engine.GameFinished,
+			engine.PlayerJoined, engine.PlayerLeft, engine.ReadyChanged, engine.AIAdded, engine.AIRemoved,
+			engine.AIChanged, engine.HostChanged, engine.GameStarted, engine.PlayerReturned, engine.GameAbandoned:
+		}
+	}
+	return samples, nil
 }
 
 // gameSeed returns the seed of a game: the source of its first dealer, its
