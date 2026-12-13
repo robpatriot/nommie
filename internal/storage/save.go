@@ -205,7 +205,7 @@ func (w *writer) writeTrickWon(ctx context.Context, e engine.TrickWon) error {
 		GameID: int64(w.id),
 		Round:  int16(playing.Number),
 		Number: int16(number),
-		Winner: pgtype.Int2{Int16: int16(e.Trick.Winner), Valid: true},
+		Winner: pgtype.Int2{Int16: int16(e.Winner), Valid: true},
 	})
 	if err != nil {
 		return err

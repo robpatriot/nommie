@@ -186,8 +186,8 @@ func checkDerived(t tb, tx pgx.Tx, id storage.GameID) {
 					t.Fatalf("round %d trick %d: the replay completes a trick that has no stored winner", r.Number, tr.Number)
 				case tr.Winner != nil && won == nil:
 					t.Fatalf("round %d trick %d: stored winner %d, but the replay has not completed the trick", r.Number, tr.Number, *tr.Winner)
-				case tr.Winner != nil && int(won.Trick.Winner) != *tr.Winner:
-					t.Fatalf("round %d trick %d: stored winner %d, replay winner %d", r.Number, tr.Number, *tr.Winner, won.Trick.Winner)
+				case tr.Winner != nil && int(won.Winner) != *tr.Winner:
+					t.Fatalf("round %d trick %d: stored winner %d, replay winner %d", r.Number, tr.Number, *tr.Winner, won.Winner)
 				}
 			}
 		}
