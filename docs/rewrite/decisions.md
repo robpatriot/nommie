@@ -102,27 +102,17 @@ Who may view a game is decided in D-25; revisit it when private games are added.
 
 ### D-03 — Backend language: Go
 
-Write the entire backend in Go, including the game engine, AI players and simulator.
-
-**Consequence:** Go has no sum types, so making illegal states unrepresentable is harder than in Rust. Compensate with a small engine package with unexported fields, sealed interfaces for phases and actions, an exhaustiveness lint, and property tests.
+Moved. The choice is in `docs/adr/0021-the-whole-back-end-is-go.md`.
 
 ### D-04 — Go stack
 
-- HTTP: use the standard library `net/http`. No web framework.
-- Logging: use the standard library `log/slog`. Attach a request id to every line and return it to the user on errors.
-- Tests: use the standard `testing` package, `rapid` for property tests, and `testing/synctest` for simulated time.
-- Lint: use `golangci-lint`, including an exhaustiveness check.
-- Google sign-in: use the standard `oauth2` and `go-oidc` packages.
+Moved. What the server is built with is in `docs/architecture.md`, under "What it is built with". No record was written: the decision gave no reasons and no alternatives.
 
 ### D-05 — No Next.js; a static single-page app
 
-- Build the frontend with React, TypeScript and Vite, rewritten from scratch.
-- Serve it as static files. The page loads as an empty shell and fetches its data from the backend. Run no Node server in production.
-- Have the browser call the backend directly for everything.
+Moved, except for what follows, which holds while the front end is being built. The choice is in `docs/adr/0022-the-front-end-is-a-static-app.md`; the front end's tools are in `docs/architecture.md`, under "What it is built with".
+
 - Treat the v2 frontend as a reference, not a source. **Carry over none of its code, nor its translation files**: the code grew organically and is to be reimplemented cleanly (D-33), and the wording will change with the new interface. **Its look is kept:** the colour values of its themes, the felt of the table and the look of its cards are brought across, reimplemented as this frontend's tokens and styles. Decided on 2026-12-08, correcting an earlier rule that the colours too were left behind. Where a value of the light scheme fails contrast, it is darkened just enough to pass, and a test checks the pairs: a button's text is dark on the light orange accent, and the focus ring and muted text are darker than v2's (decided on 2026-12-09).
-- Use `use-intl` for internationalisation. Write the message files for the five locales afresh.
-- Tooling: `pnpm` for packages; ESLint with the type-checked rules of `typescript-eslint` for lint; Prettier for formatting; Vitest with Testing Library for tests.
-- Keep TypeScript on the newest version `typescript-eslint` supports. That is 6.0 at present: `typescript-eslint` does not yet support TypeScript 7.
 
 ### D-06 — Caddy as the single front door
 
@@ -140,54 +130,17 @@ Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api`
 
 ### D-07 — Protobuf with Connect
 
-- Define the client–backend API in protobuf.
-- Use Connect as the RPC layer (`connect-go` on the server, `connect-es` in the browser, major version 2 of each), not gRPC-Web. Use the Buf tooling for linting, generation and breaking-change checks.
-- Use the binary encoding in production. Development builds may use the JSON encoding for readability. The server accepts both.
-- Define error codes, message parameters for translation, and the trace id in protobuf, and carry them in Connect's error details.
+Moved, except for what follows. The choice is in `docs/adr/0023-the-api-is-protobuf-over-connect.md`; the definitions and the transport are in `docs/api.md`.
 
-**Why Connect over gRPC-Web:** no translating proxy is needed; handlers are plain `net/http`; calls can be debugged with ordinary HTTP tools; the same server still answers gRPC and gRPC-Web clients, so the choice is cheap to reverse.
-
-**Condition, now met:** an early spike had to prove long-lived server streams from the browser through Caddy: stream, heartbeat, forced network drop, resume, and no proxy buffering. It did, in Chromium against Caddy 2.11, with HTTP/1.1 between Caddy and Go. The code is on the unmerged branch `spike-streaming`.
-
-**What the spike found**
-
-- **Caddy does not buffer the stream.** Its default reverse-proxy settings pass each message on within a few milliseconds, over HTTP/2 and over HTTP/1.1. No flush setting is needed.
-- **Two streams and unary calls share one tab** without trouble, over HTTP/2 and over HTTP/1.1, in both the binary and the JSON encoding.
-- **A stream with a heartbeat every 30 seconds stayed open** for the 150 seconds watched, with no reconnect.
-- **Not tested:** a browser other than Chromium, and a real mobile network. The second can only be tested once something is deployed (D-47).
+**Not yet tested:** a browser other than Chromium, and a real mobile network. The second can only be tested once something is deployed (D-47).
 
 ### D-08 — Server push by streaming RPC; no WebSockets
 
-- Make actions (bid, pick trump, play, ready, and so on) ordinary unary calls, one call for each action.
-- An action's response carries the game's new version and nothing of its state. The stream delivers every change, the caller's own included, so a response that carried state would give the page two sources to put in order. The version tells the page which update confirms its pending move (D-19). A unary call that returns the state exists for reads outside a stream.
-- Deliver updates on two server-streaming calls per tab:
-  - `WatchGame(game_id, last_version)` — game snapshots and heartbeats, and a message for a game that was deleted (D-24). It carries no events (D-18).
-  - `WatchUser(last_token)` — the user's account, with their settings, sent first and again on any change, and their waiting-games list (D-29). Keep it open on every page, not only in a game.
-- Accept two streams per tab. Merge them into one only if problems appear.
-- Require HTTP/2 between browser and Caddy (the default). A user forced down to HTTP/1.1 still gets a working app, limited to about six connections per site.
-- **Fallback:** the spike passed (D-07), so this is not planned. If a real network later defeats the streams, carry the same protobuf messages over a WebSocket; only the transport layer changes.
+Moved. The choice is in `docs/adr/0024-unary-calls-and-server-streams.md`; the calls are in `docs/api.md` and the streams in `docs/live-updates.md`.
 
 ### D-09 — Designed for horizontal scaling from the start
 
-Follow the rules that are expensive to retrofit from day one. Add extra components only when needed.
-
-**Rules:**
-
-1. Backend processes hold no authoritative state. Everything that matters is in Postgres; any instance can serve any request.
-2. Settle concurrency in the database (the lock on the game's row, D-17), never with an in-process lock or a per-game goroutine.
-3. Keep sessions in shared storage (Postgres).
-4. Notifications cross instances and carry no data, only "game G changed", with the users whose waiting-games list the change may have altered (D-29) and whether it may have altered the lobby's lists (D-28). The instance holding the stream reads current state from Postgres. Correctness must never depend on a notification arriving.
-   - A notification names the game and not its version: the reader must read the game anyway, and a version would only invite deciding from the notification.
-   - Every notification goes through Postgres, to the instance that made it as to the others, so one instance already exercises the path that two depend on.
-   - Which streams watch which game is held in memory by the instance holding them, and nowhere else.
-5. Background work, including AI turns, must be safe with several instances. Each attempt takes the game's lock and acts on the state it then loads, which makes duplicate attempts harmless (D-32).
-6. No sticky routing.
-7. Rate limits and caches are either shared or purely an optimisation. A per-instance cache keyed by game and version is safe.
-
-**Components:**
-
-- Put the notifier behind a small Go interface. Implement it first with Postgres `LISTEN/NOTIFY`, so the system is multi-instance with no extra infrastructure. Redis or NATS can be added later as another implementation.
-- Do not run Redis at the start.
+Moved, except for what follows, which is not all built. The choices are in `docs/adr/0025-server-processes-hold-no-state.md` and `docs/adr/0026-announcements-carry-no-data.md`; how they work is in `docs/architecture.md` and `docs/live-updates.md`. "The rules above", below, are those of the first record.
 
 **Keeping it honest:**
 
@@ -198,8 +151,6 @@ Follow the rules that are expensive to retrofit from day one. Add extra componen
   - With the streams (step 6 of D-51): two instances share one database, and a move made through one arrives on a stream held by the other. It is a Go test and needs no browser.
   - With the game room (step 7): the complete game in a real browser (D-41), with a player on each instance. It waits for step 7 because until then no page exists for a browser to play. It runs against the staging stack (D-44), where Caddy spreads calls across the two; the Vite dev server sends to one backend only. How it runs there, in CI included, is settled when it is built.
   - Until step 11 they are the only checks that the rules above still hold; a rule broken unnoticed would otherwise surface only then, in code finished long before.
-
-**Rejected alternative:** holding live games in memory in a single backend process. It is simpler, but it rules out a second instance and makes every restart interrupt play.
 
 ---
 
