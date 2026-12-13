@@ -1,7 +1,9 @@
 # The AI simulator: design
 
-**Status:** the design is agreed. Steps 1 to 4 of the build order in
-section 12 are built, and `docs/simulator.md` describes it; the rest is proposed. D-31
+**Status:** the design is agreed. Steps 1 to 5 of the build order in
+section 12, the first version, are built, and `docs/simulator.md` describes
+it; the rest is proposed, and is built only when work on a player is
+blocked for want of it. D-31
 holds the decisions. Delete this file with the rest of `docs/rewrite/`, once
 what is left of it has been built or dropped.
 
@@ -56,13 +58,14 @@ Section 7 lists what is added later, and when.
   final scores, the winners as the engine names them, and any faults. The scores are not needed to replay a game.
   They are kept to find games worth analysing and to prove determinism: a
   replay that gives different scores has found a bug.
-- **The record is the program's standard output,** with the header as its
-  first line; keeping a run is a redirect. The report for a person goes to
-  standard error. The program does not decide where a record is kept. Do
-  not keep records as ignored files in a worktree: they block its cleanup.
+- **The record is written only to a file named with `-o`,** with the header
+  as its first line; without it no record is kept. A record on standard
+  output with a forgotten redirect would put about 60 bytes a game in front
+  of whoever reads the output, often an agent. The report goes to standard
+  output. Do not keep records in a worktree: a new file marks the next
+  build as modified, and an untracked file blocks its cleanup.
 - **A record cut short is evident:** it has fewer game lines than its header
-  says. Once tables are counted during a run, they are a closing line, and a
-  record is complete only if it ends with one.
+  says.
 
 ## 3. Seating
 
@@ -154,7 +157,10 @@ Cut by hand size, by position in the bidding order (a seat number carries no
 meaning once seating rotates), and by trump situation: chose trump or did
 not, and a trump suit or no trumps. The full distribution, never only an
 average, with the sign convention printed above the table. Counted in whole
-numbers during the run and stored in a summary beside the record.
+numbers during the run and not stored: `simulator bids` plays a kept
+record's games again, which takes seconds and checks every game against its
+recorded scores. A run prints the table with no cut, one row for each
+player; detail is asked for by flags that narrow it.
 
 **Reading a report.** If the interval for a difference includes zero, the
 run has not shown a difference. About one comparison in twenty will look
@@ -191,10 +197,12 @@ Speed: one worker for each core. Games are handed out in order, and at most
 a fixed number are handed out ahead of the next one to be written.
 Measure before optimising. A game has about 870 decisions. With players that
 decide in microseconds, tens of thousands of games take seconds to minutes
-and more games is the first answer to noise. The sampling player is allowed
-about 50 ms a decision (D-31), which is up to 40 seconds a game on one core:
-for it, more games is not affordable, and the paired comparison above and
-the replayed deals of section 7 are what make a result reachable. The
+and more games is the first answer to noise. The rule player takes about 50
+microseconds a decision. The 50 ms allowed a sampling player (D-31) was a
+guess, made before any player was measured; a player that slow, up to 40
+seconds a game on one core, could not afford more games, and the paired
+comparison above and the replayed deals of section 7 would be what make a
+result reachable. The
 console reports the time each player takes for a decision; the record does
 not hold it.
 
@@ -214,6 +222,10 @@ None of these changes how a game is run or what the record holds.
      every legal choice; see section 8).
   4. In two forms: text laid out for a person or a language model, and JSON
      for tools. A round can be selected, because a whole game is long.
+
+  Built first as a plain dump of one game, short by default: a line for
+  each round, and the play of one round on request. The scores behind each
+  decision wait until a player needs them.
 - **Outliers.** A list of the games a player lost and those in which its
   score was furthest from its own average, as the games to unpack. Once
   deals are replayed, the measure becomes the score less what others made
@@ -377,12 +389,14 @@ Each step ends with something that runs.
    checks.
 4. **Two runs compared,** paired game by game.
 5. **Bids against tricks.**
-6. **Unpack:** validation and the public layer, then the scores behind each
-   decision.
+6. **A dump of one game,** short by default: a line for each round, the
+   play of one round on request. The scores behind each decision later.
 7. **Outliers, more measures and saved runs over time,** each as it is
    needed.
 8. **Pools, batches and replayed deals.**
 9. **The memory dial,** once the AI work supplies the memory function.
 
 Steps 1 to 5 are the first version, after which the AI players stream
-restarts. Step 9 waits on the AI work.
+restarts. Everything after it is built only when work on a player is
+blocked for want of it; until then the opponent pool is line-ups written
+down. Step 9 waits on the AI work.

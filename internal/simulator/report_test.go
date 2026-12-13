@@ -579,7 +579,7 @@ func TestSeatingsAreUsedEquallyOverAWholeRun(t *testing.T) {
 func runAll(t testing.TB, h simulator.Header, workers int) (simulator.Report, simulator.Timing, []byte) {
 	t.Helper()
 	var buf bytes.Buffer
-	report, timing, err := simulator.Run(context.Background(), h, &buf, workers)
+	report, _, timing, err := simulator.Run(context.Background(), h, &buf, workers)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -762,9 +762,9 @@ func TestPrintOfAComparison(t *testing.T) {
 		t.Errorf("the first line %q does not give the 12 games", line)
 	}
 	for _, name := range []string{first, second} {
-		// The standings, then the pairs table and the neighbours table.
-		if got := strings.Count(out, name); got < 3 {
-			t.Errorf("%q appears %d times, want it in the standings, the pairs and the neighbours:\n%s", name, got, out)
+		// The standings, then the pairs table; the neighbours are written apart.
+		if got := strings.Count(out, name); got < 2 {
+			t.Errorf("%q appears %d times, want it in the standings and the pairs:\n%s", name, got, out)
 		}
 	}
 	if !anyLineHas(linesWithout(out, first, second), "4", "3") {

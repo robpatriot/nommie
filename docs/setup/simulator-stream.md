@@ -6,24 +6,51 @@ design, the reasons, what was dropped and the build order; read it before
 working on the simulator. `docs/simulator.md` describes what is built; D-31
 records the decisions.
 
-Steps 1 to 4 of the design's build order are done: `just simulate` plays a
-run of games between four named players, seated in a fixed cycle, on one
-worker for each core (`-workers` to choose), and writes the record to
-standard output. On standard error it reports the standings, each pair's
-difference in score and in share of wins with a 95% margin, each player's
-results by neighbour, and the time each player takes for a decision. A
-label (`a=rule`) seats one configuration as two players.
-`simulator control` repeats a run over many seeds and counts where each
-pair's intervals fell. The record and the report are the same whatever the
-number of workers. `OpenRecord` and `Next` read a record back, a game at a
-time, and refuse one that is incomplete or holds a field they do not know.
+Steps 1 to 5 of the design's build order are done, and the simulator's
+first version is complete. `just simulate` plays a run of games between
+four named players, seated in a fixed cycle, on one worker for each core
+(`-workers` to choose), and writes the record only to the file named by
+`-o`. On standard output it reports the standings, each pair's difference
+in score and in share of wins with a 95% margin, a table of each player's
+bids against the tricks it then won, and the time each player takes for a
+decision; `-neighbours` adds each player's results by neighbour. A label
+(`a=rule`) seats one configuration as two players. `simulator control`
+repeats a run over many seeds and counts where each pair's intervals fell.
+The record, the report and the bid table are the same whatever the number
+of workers. `OpenRecord` and `Next` read a record back, a game at a time,
+and refuse one that is incomplete or holds a field they do not know.
 `simulator compare FIRST SECOND` pairs two kept records of the same games
 with one player changed and reports, for every player, the second run less
-the first with its margin. It refuses runs that differ in seed, games,
-build, seating pattern, or in more or fewer than one player.
+the first with its margin. `simulator bids RECORD` plays a kept record's
+games again, checks each against the record, and prints the bids against
+the tricks cut by hand size, position, chooser and trump (`-by`), for one
+player (`-player`) and for each bid value (`-each-bid`).
 
-Next is step 5, bids set against tricks. The AI players stream restarts
-after it.
+Nothing more is planned for the simulator until work on a player is
+blocked for want of it; the design's next step is a plain dump of one
+game. The AI players stream restarts now. Its first task is to calibrate
+the rule player's bids from the bid tables. Points for it to raise when it
+restarts:
+
+- Make the rule player selectable by a host early, so that a person can
+  play it: the only check against the goal.
+- Agree the line-ups before tuning, one of copies and one mixed, from the
+  players that exist, adding each better player as it arrives. A
+  superseded player can be seated later only if it can still be named, as
+  a kind or as settings.
+- Agree what gain is worth keeping a piece of reasoning for, with the first
+  calibration in hand.
+
+The first real tables, from the working tree (so marked as modified code):
+240 games, seed 1, `a=rule rule rule rule`, then
+`simulator bids -by hand,chose -player a=rule`. The run took 0.7 s on 16
+workers and the replay about as long. The rule player bids too low: its
+mean tricks exceed its mean bid at almost every hand size, as chooser and
+not, and by more as the hand grows (13 cards: bid 4.59 against 5.34 tricks
+as chooser, 1.73 against 2.50 otherwise). `low` outweighs `high` from about
+7 cards up; it makes 52% of its bids overall and about 40% of those of 9
+cards or more. `mean tricks` overstates a hand (a player past its bid takes
+every trick it can), so these say where to look, not by how much.
 
 - One game takes about 3 ms on one core with the rule player in one seat and
   7 ms with it in all four.
@@ -76,3 +103,15 @@ after it.
 - A decision's time is read in the game loop and goes only to `Timing`. The
   tests of exact times seat players that sleep inside `testing/synctest`,
   where the clock moves only while every goroutine sleeps.
+- Replay is the check that a record still matches the code: a game whose
+  scores, winners or faults differ names the game. A build of another
+  commit is refused before any game, with both values, since it would
+  otherwise fail at an arbitrary game.
+- The bid table's samples are read from the engine's events, and a test
+  inside the package counts them again from the finished state, working
+  out position and chooser from the rules. A test of a failing player (one
+  that panics when bidding) shows the fallback's bid is counted as the
+  engine recorded it.
+- The tests of a run's output compare standard output with what `Report`,
+  `BidTable` and `PrintNeighbours` print, up to the decision times, which
+  vary.

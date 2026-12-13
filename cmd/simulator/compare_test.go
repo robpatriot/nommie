@@ -14,13 +14,10 @@ import (
 // of the test's own, returning the file's path.
 func writeRecord(t *testing.T, build simulator.Build, name string, args ...string) string {
 	t.Helper()
-	r := runArgs(t, build, args...)
+	path := filepath.Join(t.TempDir(), name)
+	r := runArgs(t, build, append([]string{"-o", path}, args...)...)
 	if r.err != nil {
 		t.Fatal(r.err)
-	}
-	path := filepath.Join(t.TempDir(), name)
-	if err := os.WriteFile(path, r.stdout.Bytes(), 0o600); err != nil {
-		t.Fatal(err)
 	}
 	return path
 }

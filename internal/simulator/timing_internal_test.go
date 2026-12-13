@@ -61,7 +61,7 @@ func checkSleptTimes(t *testing.T, times [engine.Seats]spent) {
 func TestDecisionTimesAreTheTimeEachTurnTook(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		_, times, err := timedPlay(engine.Seed{3}, sleepers())
+		_, _, times, err := timedPlay(engine.Seed{3}, sleepers())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -80,7 +80,7 @@ func TestDecisionTimesOfGamesPlayedAtOnce(t *testing.T) {
 		)
 		for g := range games {
 			played.Go(func() {
-				_, times[g], errs[g] = timedPlay(engine.Seed{byte(g)}, sleepers())
+				_, _, times[g], errs[g] = timedPlay(engine.Seed{byte(g)}, sleepers())
 			})
 		}
 		played.Wait()

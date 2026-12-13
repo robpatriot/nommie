@@ -94,7 +94,7 @@ func TestNoReadingOfTheClockReachesAResult(t *testing.T) {
 				t.Fatalf("the clock in the bubble reads %v, not another date than %v", time.Now(), outside)
 			}
 			var record bytes.Buffer
-			report, timing, err := simulator.Run(context.Background(), h, &record, workers)
+			report, _, timing, err := simulator.Run(context.Background(), h, &record, workers)
 			if err != nil {
 				t.Fatalf("Run: %v", err)
 			}

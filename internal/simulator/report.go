@@ -264,7 +264,12 @@ func (r *Report) neighbour(player int, relation Relation, other int) *Neighbour 
 	return &r.Neighbours[at]
 }
 
-// Print writes the report as tables for a person to read.
+// FaultyRun is the line that marks a run in which a player failed to make a
+// move legally.
+const FaultyRun = "A player made faulty moves: this run is not valid for comparison."
+
+// Print writes the report as tables for a person to read. The neighbours
+// are written apart, by PrintNeighbours.
 func (r Report) Print(w io.Writer) error {
 	// A table holds its rows until Flush, which reports any failure to
 	// write them; the lines between tables go through it too, so that a
@@ -295,23 +300,34 @@ func (r Report) Print(w io.Writer) error {
 				pair.Score.Mean(), margin(pair.Score, 1, "%.2f"), pair.Score.Deviation(),
 				100*pair.Wins.Mean(), margin(pair.Wins, 100, "%.1f%%"))
 		}
-		_, _ = fmt.Fprintln(table, "\nEach player beside each other: how its seats did with the other in that place.")
-		_, _ = fmt.Fprintln(table, "player\tbeside\tother\tgames\tmean score\tmargin\twins\tmargin\t")
-		for _, n := range r.Neighbours {
-			_, _ = fmt.Fprintf(table, "%s\t%s\t%s\t%d\t%.2f\t%s\t%.1f%%\t%s\t\n",
-				r.Standings[n.Player].Player.Name, n.Relation, r.Standings[n.Other].Player.Name, n.Score.N(),
-				n.Score.Mean(), margin(n.Score, 1, "%.2f"), 100*n.Wins.Mean(), margin(n.Wins, 100, "%.1f%%"))
-		}
 		if err := table.Flush(); err != nil {
 			return err
 		}
 	}
 
 	if faults {
-		_, err := fmt.Fprintln(w, "A player made faulty moves: this run is not valid for comparison.")
+		_, err := fmt.Fprintln(w, FaultyRun)
 		return err
 	}
 	return nil
+}
+
+// PrintNeighbours writes how each player did beside each other, as a table
+// for a person to read. A run of one different player has no neighbours to
+// tell apart, and nothing is written.
+func (r Report) PrintNeighbours(w io.Writer) error {
+	if len(r.Pairs) == 0 {
+		return nil
+	}
+	table := tabwriter.NewWriter(w, 0, 0, 2, ' ', tabwriter.AlignRight)
+	_, _ = fmt.Fprintln(table, "Each player beside each other: how its seats did with the other in that place.")
+	_, _ = fmt.Fprintln(table, "player\tbeside\tother\tgames\tmean score\tmargin\twins\tmargin\t")
+	for _, n := range r.Neighbours {
+		_, _ = fmt.Fprintf(table, "%s\t%s\t%s\t%d\t%.2f\t%s\t%.1f%%\t%s\t\n",
+			r.Standings[n.Player].Player.Name, n.Relation, r.Standings[n.Other].Player.Name, n.Score.N(),
+			n.Score.Mean(), margin(n.Score, 1, "%.2f"), 100*n.Wins.Mean(), margin(n.Wins, 100, "%.1f%%"))
+	}
+	return table.Flush()
 }
 
 // seatingLine says how many seatings the run took in turn and how often

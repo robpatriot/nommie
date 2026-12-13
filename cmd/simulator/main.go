@@ -1,11 +1,19 @@
 // Command simulator plays games between AI players in memory and reports how
 // they ended. It needs no database and no server.
 //
-//	simulator -games 240 rule random random random > run.jsonl
+//	simulator -games 240 -o ../runs/run.jsonl rule random random random
 //
-// The record of the run goes to standard output: a header line, then a line
-// for each game. A report for a person goes to standard error, so that
-// redirecting the output keeps the record and still shows the report.
+// A run's report goes to standard output: the standings, the differences
+// between each pair of players, a table of each player's bids against the
+// tricks it then won, and the time its decisions took. The record of the
+// run, a header line and then a line for each game, is written only to the
+// file named by -o. How each player did beside each other is printed only
+// with -neighbours.
+//
+//	simulator bids -by hand,chose -player a=rule ../runs/run.jsonl
+//
+// The bids command plays a kept record's games again, checking each against
+// the record, and prints the bids against the tricks cut as asked.
 //
 //	simulator control -runs 100 a=rule b=rule rule rule
 //
@@ -21,6 +29,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -64,15 +73,21 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, build sim
 	if len(args) > 0 && args[0] == "compare" {
 		return compare(args[1:], stdout, stderr)
 	}
+	if len(args) > 0 && args[0] == "bids" {
+		return bids(ctx, args[1:], stdout, stderr, build)
+	}
 	flags := flag.NewFlagSet("simulator", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	flags.Usage = func() {
-		_, _ = fmt.Fprintln(stderr, "usage: simulator [-games N] [-seed S] [-workers W] PLAYER PLAYER PLAYER PLAYER")
+		_, _ = fmt.Fprintln(stderr, "usage: simulator [-o FILE] [-neighbours] [-games N] [-seed S] [-workers W] PLAYER PLAYER PLAYER PLAYER")
 		_, _ = fmt.Fprintln(stderr, "       simulator control [-runs R] [-games N] [-seed S] [-workers W] PLAYER PLAYER PLAYER PLAYER")
 		_, _ = fmt.Fprintln(stderr, "       "+compareUsage)
+		_, _ = fmt.Fprintln(stderr, "       "+bidsUsage)
 		_, _ = fmt.Fprintln(stderr, playerUsage)
 		flags.PrintDefaults()
 	}
+	path := flags.String("o", "", "the file to write the run's record to; without it no record is kept")
+	neighbours := flags.Bool("neighbours", false, "print how each player did beside each other")
 	options := runFlags(flags)
 	players, err := options.parse(flags, args)
 	if err != nil {
@@ -83,29 +98,35 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, build sim
 		return err
 	}
 
-	out := bufio.NewWriter(stdout)
-	started := time.Now()
-	report, timing, runErr := simulator.Run(ctx, header, out, options.workers)
-	// The games played before a failure are still written: a record cut
-	// short says how far the run got.
-	if err := out.Flush(); err != nil {
-		return errors.Join(runErr, fmt.Errorf("writing record: %w", err))
+	report, bids, timing, elapsed, err := play(ctx, header, *path, options.workers)
+	if err != nil {
+		return err
 	}
-	if runErr != nil {
-		return runErr
-	}
-	elapsed := time.Since(started)
 
-	if err := warnIfModified(stderr, header.Build); err != nil {
+	if err := warnIfModified(stdout, header.Build); err != nil {
 		return err
 	}
-	if err := report.Print(stderr); err != nil {
+	if err := report.Print(stdout); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintln(stderr); err != nil {
+	if _, err := fmt.Fprintln(stdout); err != nil {
 		return err
 	}
-	if err := timing.Print(stderr); err != nil {
+	if *neighbours && len(report.Pairs) > 0 {
+		if err := report.PrintNeighbours(stdout); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintln(stdout); err != nil {
+			return err
+		}
+	}
+	if err := bids.Print(stdout, simulator.BidPrint{}); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(stdout); err != nil {
+		return err
+	}
+	if err := timing.Print(stdout); err != nil {
 		return err
 	}
 	// Run uses no more workers than there are games.
@@ -114,8 +135,116 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, build sim
 	if used == 1 {
 		noun = "worker"
 	}
-	_, err = fmt.Fprintf(stderr, "seed %d; %d seatings in turn; %d %s; %s, %.1f ms a game\n", header.Seed, header.Cycle(),
+	_, err = fmt.Fprintf(stdout, "seed %d; %d seatings in turn; %d %s; %s, %.1f ms a game\n", header.Seed, header.Cycle(),
 		used, noun, elapsed.Round(time.Millisecond), float64(elapsed.Milliseconds())/float64(header.Games))
+	return err
+}
+
+// play plays the run, writing its record to the file at path, or to nowhere
+// when path is empty, and returns how long the games took.
+func play(ctx context.Context, header simulator.Header, path string, workers int) (simulator.Report, simulator.BidTable, simulator.Timing, time.Duration, error) {
+	record := io.Discard
+	var file *os.File
+	if path != "" {
+		var err error
+		if file, err = os.Create(path); err != nil {
+			return simulator.Report{}, simulator.BidTable{}, simulator.Timing{}, 0, err
+		}
+		record = file
+	}
+	out := bufio.NewWriter(record)
+	started := time.Now()
+	report, bids, timing, runErr := simulator.Run(ctx, header, out, workers)
+	elapsed := time.Since(started)
+	// The games played before a failure are still written: a record cut
+	// short says how far the run got.
+	err := out.Flush()
+	if file != nil {
+		err = errors.Join(err, file.Close())
+	}
+	if err != nil {
+		return simulator.Report{}, simulator.BidTable{}, simulator.Timing{}, 0, errors.Join(runErr, fmt.Errorf("writing record: %w", err))
+	}
+	if runErr != nil {
+		return simulator.Report{}, simulator.BidTable{}, simulator.Timing{}, 0, runErr
+	}
+	return report, bids, timing, elapsed, nil
+}
+
+const bidsUsage = "simulator bids [-by CUTS] [-player NAME] [-each-bid] [-workers W] RECORD"
+
+// bids plays a kept record's games again and writes each player's bids
+// against the tricks it then won. Nothing is written to standard output
+// unless the whole table can be.
+func bids(ctx context.Context, args []string, stdout, stderr io.Writer, build simulator.Build) error {
+	flags := flag.NewFlagSet("simulator bids", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	flags.Usage = func() {
+		_, _ = fmt.Fprintln(stderr, "usage: "+bidsUsage)
+		_, _ = fmt.Fprintln(stderr, "Plays a record's games again, checking each against the record, and counts each player's bids against the tricks it then won.")
+		flags.PrintDefaults()
+	}
+	by := flags.String("by", "", "cut each player's bids by any of hand, position, chose and trump, joined by commas")
+	player := flags.String("player", "", "show only the player named so, as it was named for the run")
+	eachBid := flags.Bool("each-bid", false, "show a row for each bid made as well as one for all of them")
+	workers := flags.Int("workers", runtime.GOMAXPROCS(0), "games played at once; the result is the same for any number")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if flags.NArg() != 1 {
+		flags.Usage()
+		return errors.New("name one record")
+	}
+	if *workers < 1 {
+		return fmt.Errorf("-workers %d: a replay needs at least one worker", *workers)
+	}
+	cuts, err := simulator.ParseBidCuts(*by)
+	if err != nil {
+		return fmt.Errorf("-by: %w", err)
+	}
+	options := simulator.BidPrint{Cuts: cuts, Player: *player, EachBid: *eachBid}
+
+	path := flags.Arg(0)
+	file, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = file.Close() }()
+	record, err := simulator.OpenRecord(bufio.NewReader(file))
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	header := record.Header()
+	// A player that is not in the run is refused before the games are
+	// played again, from an empty table of the same players.
+	empty, err := simulator.NewBidTable(header, nil)
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	if err := empty.Print(io.Discard, options); err != nil {
+		return fmt.Errorf("-player: %w", err)
+	}
+	report, table, err := simulator.Replay(ctx, build, record, *workers)
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+
+	var out bytes.Buffer
+	modified := simulator.Build{Modified: header.Build.Modified || build.Modified}
+	if err := warnIfModified(&out, modified); err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintf(&out, "%d games; seed %d\n", report.Games, header.Seed)
+	if err := table.Print(&out, options); err != nil {
+		return err
+	}
+	for _, standing := range report.Standings {
+		if standing.Faults > 0 {
+			_, _ = fmt.Fprintln(&out, simulator.FaultyRun)
+			break
+		}
+	}
+	_, err = out.WriteTo(stdout)
 	return err
 }
 

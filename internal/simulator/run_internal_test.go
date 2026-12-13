@@ -28,6 +28,17 @@ func madeUp(number int) Game {
 	}
 }
 
+// madeUpBids is the bids a stand-in returns for a game: one for each seat,
+// different for each number, so that a table that took a game twice or
+// missed one would differ.
+func madeUpBids(number int) []bidSample {
+	samples := make([]bidSample, engine.Seats)
+	for seat := range samples {
+		samples[seat] = bidSample{seat: engine.Seat(seat), hand: 2 + number%12, position: seat + 1, chose: seat == number%4, trump: number%5 != 0, bid: number % 3, tricks: seat}
+	}
+	return samples
+}
+
 // fullRecord is the header followed by the made-up games 0 to games-1.
 func fullRecord(t *testing.T, h Header, games int) []byte {
 	t.Helper()
@@ -53,10 +64,10 @@ func randomHeader(t *testing.T, games int) Header {
 // counted wraps a stand-in, counting the calls that have not yet returned.
 type counted struct {
 	inPlay atomic.Int64
-	play   func(Header, int) (Game, error)
+	play   func(Header, int) (Game, []bidSample, error)
 }
 
-func (c *counted) call(h Header, number int) (Game, error) {
+func (c *counted) call(h Header, number int) (Game, []bidSample, error) {
 	c.inPlay.Add(1)
 	defer c.inPlay.Add(-1)
 	return c.play(h, number)
@@ -74,31 +85,34 @@ func TestGamesFinishedOutOfOrderAreWrittenInOrder(t *testing.T) {
 		h := randomHeader(t, 8)
 		var laterReturned sync.WaitGroup
 		laterReturned.Add(3)
-		play := func(_ Header, number int) (Game, error) {
+		play := func(_ Header, number int) (Game, []bidSample, error) {
 			switch number {
 			case 0:
 				laterReturned.Wait()
 			case 1, 2, 3:
 				defer laterReturned.Done()
 			}
-			return madeUp(number), nil
+			return madeUp(number), madeUpBids(number), nil
 		}
 		var buf bytes.Buffer
-		report, err := run(context.Background(), h, &buf, 4, play)
+		report, bids, err := record(context.Background(), h, &buf, 4, play)
 		if err != nil {
 			t.Fatalf("run: %v", err)
 		}
 		if want := fullRecord(t, h, h.Games); !bytes.Equal(buf.Bytes(), want) {
 			t.Errorf("record:\n%s\nwant:\n%s", buf.Bytes(), want)
 		}
-		serial, err := run(context.Background(), h, io.Discard, 1, func(_ Header, number int) (Game, error) {
-			return madeUp(number), nil
+		serial, serialBids, err := record(context.Background(), h, io.Discard, 1, func(_ Header, number int) (Game, []bidSample, error) {
+			return madeUp(number), madeUpBids(number), nil
 		})
 		if err != nil {
 			t.Fatalf("run on one worker: %v", err)
 		}
 		if !reflect.DeepEqual(report, serial) {
 			t.Errorf("report %+v, on one worker %+v", report, serial)
+		}
+		if !reflect.DeepEqual(bids, serialBids) {
+			t.Errorf("table %+v, on one worker %+v", bids.Cells(), serialBids.Cells())
 		}
 	})
 }
@@ -110,7 +124,7 @@ func TestGamesHeldBackAreBounded(t *testing.T) {
 		var mu sync.Mutex
 		asked := make(map[int]bool)
 		highest := -1
-		play := func(_ Header, number int) (Game, error) {
+		play := func(_ Header, number int) (Game, []bidSample, error) {
 			mu.Lock()
 			asked[number] = true
 			highest = max(highest, number)
@@ -118,7 +132,7 @@ func TestGamesHeldBackAreBounded(t *testing.T) {
 			if number == 0 {
 				<-release
 			}
-			return madeUp(number), nil
+			return madeUp(number), madeUpBids(number), nil
 		}
 
 		var buf bytes.Buffer
@@ -126,7 +140,7 @@ func TestGamesHeldBackAreBounded(t *testing.T) {
 		finished := make(chan struct{})
 		go func() {
 			defer close(finished)
-			_, runErr = run(context.Background(), h, &buf, 2, play)
+			_, _, runErr = record(context.Background(), h, &buf, 2, play)
 		}()
 
 		// Every goroutine of the run is now blocked: game 0 on its release,
@@ -159,19 +173,19 @@ func TestFailedGameEndsTheRunWithACleanRecord(t *testing.T) {
 		// Game 12's error arrives first, so that the error returned is
 		// shown to be the lowest-numbered and not the first to arrive.
 		failed12 := make(chan struct{})
-		stand := &counted{play: func(_ Header, number int) (Game, error) {
+		stand := &counted{play: func(_ Header, number int) (Game, []bidSample, error) {
 			switch number {
 			case 10:
 				<-failed12
-				return Game{}, err10
+				return Game{}, nil, err10
 			case 12:
 				defer close(failed12)
-				return Game{}, err12
+				return Game{}, nil, err12
 			}
-			return madeUp(number), nil
+			return madeUp(number), madeUpBids(number), nil
 		}}
 		var buf bytes.Buffer
-		_, err := run(context.Background(), h, &buf, 4, stand.call)
+		_, _, err := record(context.Background(), h, &buf, 4, stand.call)
 		if !errors.Is(err, err10) {
 			t.Errorf("run returned %v, want game 10's error", err)
 		}
@@ -189,7 +203,7 @@ func TestStopDuringTheRunKeepsEveryGameBegun(t *testing.T) {
 		defer cancel()
 		var mu sync.Mutex
 		highest := -1
-		stand := &counted{play: func(_ Header, number int) (Game, error) {
+		stand := &counted{play: func(_ Header, number int) (Game, []bidSample, error) {
 			mu.Lock()
 			highest = max(highest, number)
 			mu.Unlock()
@@ -199,10 +213,10 @@ func TestStopDuringTheRunKeepsEveryGameBegun(t *testing.T) {
 			case number > 10:
 				<-ctx.Done()
 			}
-			return madeUp(number), nil
+			return madeUp(number), madeUpBids(number), nil
 		}}
 		var buf bytes.Buffer
-		_, err := run(ctx, h, &buf, 4, stand.call)
+		_, _, err := record(ctx, h, &buf, 4, stand.call)
 		stand.checkAllReturned(t)
 		if !errors.Is(err, context.Canceled) {
 			t.Errorf("run returned %v, want an error wrapping context.Canceled", err)
@@ -244,9 +258,9 @@ func TestFailedWriteEndsTheRun(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := randomHeader(t, 40)
 		writeErr := errors.New("disk full")
-		stand := &counted{play: func(_ Header, number int) (Game, error) { return madeUp(number), nil }}
+		stand := &counted{play: func(_ Header, number int) (Game, []bidSample, error) { return madeUp(number), madeUpBids(number), nil }}
 		w := &failingWriter{nth: 3, err: writeErr}
-		_, err := run(context.Background(), h, w, 4, stand.call)
+		_, _, err := record(context.Background(), h, w, 4, stand.call)
 		stand.checkAllReturned(t)
 		if !errors.Is(err, writeErr) {
 			t.Errorf("run returned %v, want an error wrapping the writer's", err)

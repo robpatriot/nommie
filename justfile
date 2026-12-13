@@ -69,12 +69,13 @@ dev: migrate
 run:
     {{dev}} scripts/pretty-logs go run ./cmd/server
 
-# Play games between AI players and print the record. Arguments pass
-# through: `just simulate -games 240 rule random random random`. The
-# program is built first, not run with `go run`, so that it knows the commit
-# it was built from and can write it in the record. Redirect the record to a
-# file outside the checkout: a new file inside it makes the build record
-# that the code differs from its commit.
+# Play games between AI players and print the report. Arguments pass
+# through: `just simulate -games 240 -o ../runs/run.jsonl rule random random
+# random` keeps the record in the file named by -o. The program is built
+# first, not run with `go run`, so that it knows the commit it was built from
+# and can write it in the record. Keep records outside the checkout: a new
+# file inside it marks the next build as differing from its commit, and an
+# untracked file blocks the cleanup of a worktree.
 simulate *args:
     @dir=$(mktemp -d) && trap 'rm -rf "$dir"' EXIT && go build -o "$dir/simulator" ./cmd/simulator && "$dir/simulator" {{args}}
 

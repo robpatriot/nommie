@@ -52,7 +52,7 @@ func TestRunRefusesFewerThanOneWorker(t *testing.T) {
 		t.Run(fmt.Sprint(workers), func(t *testing.T) {
 			t.Parallel()
 			var buf bytes.Buffer
-			if _, _, err := simulator.Run(context.Background(), h, &buf, workers); err == nil {
+			if _, _, _, err := simulator.Run(context.Background(), h, &buf, workers); err == nil {
 				t.Error("Run returned no error")
 			}
 			if buf.Len() != 0 {

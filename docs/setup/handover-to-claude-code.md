@@ -28,7 +28,7 @@ background, not instruction: read a file when work reaches its area.
 | Back end: the API and sign-in (step 6) | `backend-stream.md` | Eight pull requests merged, the eighth in two units: settings and the display name, then admin. The ninth's first unit, `just dev`, is built. Next: its second, the staging stack |
 | Front end (step 7) | `frontend-stream.md` | Six steps of eight done, the last being pauses and the displayed moment. Next: setup and Game Over, after the back end's eighth and ninth pull requests |
 | AI players (step 8) | `ai-players-stream.md` | Waits for the simulator to compare two configurations |
-| Simulator (step 8) | `simulator-stream.md` | Steps 1 to 4 of 5 done, the last being two runs compared game by game. Next: bids set against tricks |
+| Simulator (step 8) | `simulator-stream.md` | All 5 steps done, the last being bids set against tricks. First version complete; further work only when a player is blocked for want of it |
 | Deployment (steps 9 to 11) | `deployment-stream.md` | Nothing built. The approach was agreed on 2026-12-12: Docker Swarm from step 9, releases by tag, backups. Next: the Swarm spike, which the back end's staging stack waits for |
 | Test speed | `test-speed.md` | Batches run at once; fewer whole games; storage tests trimmed; no compressed answers in the game tests; a game loaded in one round trip; the tests of the API parallel, but one. Next: a test AI player for one game service test, for determinism. The run is paced by the API's whole-game test; other levers open, each a decision to raise first |
 
