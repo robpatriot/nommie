@@ -19,13 +19,3 @@ Delete this file once the Go version has superseded the Rust one.
   `docs/setup/` may cite them.
 - `docs/rewrite/v2-reference/` describes the Rust version. It is background,
   not instruction.
-
-## Where the moved decisions went
-
-The decisions on the architecture, the engine, storage, the API,
-connections, sign-in and the process have moved. Read instead "What it is
-built with" and "Ideas the code is built on" in `docs/architecture.md`, and
-the topic document of the area in hand, which that file lists:
-`docs/storage.md` before working in storage, and `docs/api.md`, under
-"Errors", before returning an error. Records 5 to 29 in `docs/adr/` give
-the reasons.
