@@ -269,9 +269,8 @@ describe("the game room", () => {
   });
 
   it.each([
-    ["finished", { case: "finished", value: {} }],
-    ["abandoned", { case: "abandoned", value: {} }],
     ["unknown", { case: undefined }],
+    ["unknown", { case: "finished", value: {} }],
   ] as const)(
     "shows the %s message in place of the table",
     async (text, state) => {

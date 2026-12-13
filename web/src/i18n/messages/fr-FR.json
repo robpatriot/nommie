@@ -50,10 +50,33 @@
   },
   "game": {
     "notFound": "Cette partie n’existe pas, ou a été supprimée.",
-    "finished": "Cette partie est terminée.",
-    "abandoned": "Cette partie a pris fin quand son dernier joueur est parti.",
     "unknown": "Cette partie ne peut pas être affichée. Rechargez la page pour réessayer.",
     "home": "Aller à l’accueil"
+  },
+  "gameOver": {
+    "kicker": "Partie terminée",
+    "description": "{rounds, plural, one {La # manche est jouée.} other {Les # manches sont jouées.}} Voici le bilan de la table.",
+    "winner": "Gagnant",
+    "winners": "Gagnants",
+    "trump": "{trump, select, clubs {Trèfle} diamonds {Carreau} hearts {Cœur} spades {Pique} other {Sans atout}}",
+    "stats": {
+      "mostCommonTrump": "Atout le plus choisi",
+      "mostBidWins": "Plus de contrats remportés",
+      "times": "({count}×)",
+      "playerStats": "Statistiques des joueurs",
+      "winner": "Gagnant",
+      "bidAccuracy": "Contrats réussis",
+      "percent": "{value} %",
+      "fraction": "{made}/{rounds}",
+      "roundsWon": "Manches gagnées",
+      "totalTricks": "Plis au total",
+      "biggestRound": "Meilleure manche"
+    }
+  },
+  "abandoned": {
+    "kicker": "Partie abandonnée",
+    "description": "Cette partie a pris fin quand son dernier joueur est parti.",
+    "table": "À la table"
   },
   "setup": {
     "kicker": "Préparation",

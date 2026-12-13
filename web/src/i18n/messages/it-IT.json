@@ -50,10 +50,33 @@
   },
   "game": {
     "notFound": "Questa partita non esiste o è stata eliminata.",
-    "finished": "Questa partita è finita.",
-    "abandoned": "Questa partita è finita quando se n’è andato l’ultimo giocatore.",
     "unknown": "Questa partita non può essere mostrata. Ricarica la pagina per riprovare.",
     "home": "Vai alla pagina iniziale"
+  },
+  "gameOver": {
+    "kicker": "Partita finita",
+    "description": "{rounds, plural, one {La # mano è giocata.} other {Tutte le # mani giocate.}} Ecco com’è andata al tavolo.",
+    "winner": "Vincitore",
+    "winners": "Vincitori",
+    "trump": "{trump, select, clubs {Fiori} diamonds {Quadri} hearts {Cuori} spades {Picche} other {Senza briscola}}",
+    "stats": {
+      "mostCommonTrump": "Briscola più scelta",
+      "mostBidWins": "Più puntate vinte",
+      "times": "({count}×)",
+      "playerStats": "Statistiche dei giocatori",
+      "winner": "Vincitore",
+      "bidAccuracy": "Puntate riuscite",
+      "percent": "{value}%",
+      "fraction": "{made}/{rounds}",
+      "roundsWon": "Mani vinte",
+      "totalTricks": "Prese totali",
+      "biggestRound": "Mano migliore"
+    }
+  },
+  "abandoned": {
+    "kicker": "Partita abbandonata",
+    "description": "Questa partita è finita quando se n’è andato l’ultimo giocatore.",
+    "table": "Al tavolo"
   },
   "setup": {
     "kicker": "Preparazione",

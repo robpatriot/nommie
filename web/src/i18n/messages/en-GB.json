@@ -50,10 +50,33 @@
   },
   "game": {
     "notFound": "This game doesn’t exist, or has been deleted.",
-    "finished": "This game has finished.",
-    "abandoned": "This game ended when its last player left.",
     "unknown": "This game can’t be shown. Reload the page to try again.",
     "home": "Go to the home page"
+  },
+  "gameOver": {
+    "kicker": "Game complete",
+    "description": "{rounds, plural, one {The # round is played.} other {All # rounds played.}} Here’s how the table did.",
+    "winner": "Winner",
+    "winners": "Winners",
+    "trump": "{trump, select, clubs {Clubs} diamonds {Diamonds} hearts {Hearts} spades {Spades} other {No trumps}}",
+    "stats": {
+      "mostCommonTrump": "Most common trump",
+      "mostBidWins": "Most bid wins",
+      "times": "({count}×)",
+      "playerStats": "Player stats",
+      "winner": "Winner",
+      "bidAccuracy": "Bid accuracy",
+      "percent": "{value}%",
+      "fraction": "{made}/{rounds}",
+      "roundsWon": "Rounds won",
+      "totalTricks": "Total tricks",
+      "biggestRound": "Biggest round"
+    }
+  },
+  "abandoned": {
+    "kicker": "Game abandoned",
+    "description": "This game ended when its last player left.",
+    "table": "At the table"
   },
   "setup": {
     "kicker": "Setup",

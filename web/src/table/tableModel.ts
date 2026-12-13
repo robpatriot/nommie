@@ -128,7 +128,7 @@ export function standingSeat(snapshot: GameSnapshot): Seat {
 const SEATS = [Seat.SEAT_1, Seat.SEAT_2, Seat.SEAT_3, Seat.SEAT_4] as const;
 
 /** The seat `steps` places after `seat` in the order of play. */
-function seatAfter(seat: Seat, steps: number): Seat {
+export function seatAfter(seat: Seat, steps: number): Seat {
   return SEATS[(seat - 1 + steps) % 4] ?? Seat.SEAT_1;
 }
 

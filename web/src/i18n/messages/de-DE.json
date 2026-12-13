@@ -50,10 +50,33 @@
   },
   "game": {
     "notFound": "Dieses Spiel gibt es nicht, oder es wurde gelöscht.",
-    "finished": "Dieses Spiel ist beendet.",
-    "abandoned": "Dieses Spiel endete, als der letzte Spieler ging.",
     "unknown": "Dieses Spiel kann nicht angezeigt werden. Lade die Seite neu, um es erneut zu versuchen.",
     "home": "Zur Startseite"
+  },
+  "gameOver": {
+    "kicker": "Spiel beendet",
+    "description": "{rounds, plural, one {Die # Runde ist gespielt.} other {Alle # Runden gespielt.}} So hat der Tisch abgeschnitten.",
+    "winner": "Sieger",
+    "winners": "Sieger",
+    "trump": "{trump, select, clubs {Kreuz} diamonds {Karo} hearts {Herz} spades {Pik} other {Kein Trumpf}}",
+    "stats": {
+      "mostCommonTrump": "Häufigster Trumpf",
+      "mostBidWins": "Meiste gewonnene Ansagen",
+      "times": "({count}×)",
+      "playerStats": "Spielerstatistik",
+      "winner": "Sieger",
+      "bidAccuracy": "Ansagen erfüllt",
+      "percent": "{value} %",
+      "fraction": "{made}/{rounds}",
+      "roundsWon": "Gewonnene Runden",
+      "totalTricks": "Stiche insgesamt",
+      "biggestRound": "Beste Runde"
+    }
+  },
+  "abandoned": {
+    "kicker": "Spiel aufgegeben",
+    "description": "Dieses Spiel endete, als der letzte Spieler ging.",
+    "table": "Am Tisch"
   },
   "setup": {
     "kicker": "Vorbereitung",
