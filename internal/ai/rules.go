@@ -51,8 +51,7 @@ func best[T any](options []option[T], rng *rand.Rand) T {
 }
 
 func (p RulePlayer) Bid(view engine.BiddingView, rng *rand.Rand) int {
-	options := p.bids(view)
-	return p.shifted(view, options, best(options, rng))
+	return best(p.bids(view), rng)
 }
 
 func (p RulePlayer) ChooseTrump(view engine.TrumpSelectionView, rng *rand.Rand) engine.Trump {
@@ -141,30 +140,6 @@ func (p RulePlayer) bidScale(others []int, handSize int) float64 {
 	share := float64(len(others)) * float64(handSize) / engine.Seats
 	scale := 1 - p.set.BidPressure*(float64(claimed)-share)/float64(handSize)
 	return min(max(scale, p.set.MinBidScale), p.set.MaxBidScale)
-}
-
-// shifted returns the bid the probe fields of the settings make of the
-// chosen bid. Options holds only legal bids.
-func (p RulePlayer) shifted(view engine.BiddingView, options []option[int], bid int) int {
-	if view.HandSize < p.set.ShiftMinHand || view.HandSize > p.set.ShiftMaxHand {
-		return bid
-	}
-	shift := p.set.LeadBidShift
-	for _, e := range view.Bids {
-		if e.Tricks >= bid {
-			shift = p.set.FollowBidShift
-			break
-		}
-	}
-	if shift == 0 {
-		return bid
-	}
-	for _, o := range options {
-		if o.choice == bid+shift {
-			return bid + shift
-		}
-	}
-	return bid
 }
 
 // trumps returns every trump the seat may choose with the score it expects
