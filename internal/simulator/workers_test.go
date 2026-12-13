@@ -28,16 +28,16 @@ func TestWorkersDoNotChangeTheResult(t *testing.T) {
 			if h.Games != l.games {
 				t.Fatalf("header has %d games, want %d", h.Games, l.games)
 			}
-			wantRecord, wantSummary := record(t, h, 1)
+			wantRecord, wantReport := record(t, h, 1)
 			for _, workers := range []int{2, 3, 8, h.Games + 7} {
 				t.Run(fmt.Sprintf("%d workers", workers), func(t *testing.T) {
 					t.Parallel()
-					gotRecord, gotSummary := record(t, h, workers)
+					gotRecord, gotReport := record(t, h, workers)
 					if !bytes.Equal(gotRecord, wantRecord) {
 						t.Errorf("record with %d workers differs from the record with 1", workers)
 					}
-					if !reflect.DeepEqual(gotSummary, wantSummary) {
-						t.Errorf("summary with %d workers is %+v, with 1 worker %+v", workers, gotSummary, wantSummary)
+					if !reflect.DeepEqual(gotReport, wantReport) {
+						t.Errorf("report with %d workers is %+v, with 1 worker %+v", workers, gotReport, wantReport)
 					}
 				})
 			}
@@ -52,7 +52,7 @@ func TestRunRefusesFewerThanOneWorker(t *testing.T) {
 		t.Run(fmt.Sprint(workers), func(t *testing.T) {
 			t.Parallel()
 			var buf bytes.Buffer
-			if _, err := simulator.Run(context.Background(), h, &buf, workers); err == nil {
+			if _, _, _, err := simulator.Run(context.Background(), h, &buf, workers); err == nil {
 				t.Error("Run returned no error")
 			}
 			if buf.Len() != 0 {

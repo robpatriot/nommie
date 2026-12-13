@@ -163,18 +163,19 @@ func TestArrangements(t *testing.T) {
 
 func TestDistinct(t *testing.T) {
 	t.Parallel()
-	specs := []string{"random", "rule", "rule:ReadBids=false", "rule:ReadBids=true", "rule:RuffVoid=0.5"}
+	specs := []string{
+		"random", "rule", "rule:ReadBids=false", "rule:ReadBids=true", "rule:RuffVoid=0.5",
+		"a=rule", "b=rule", "a=rule:ReadBids=true", "a=rule:ReadBids=false", "a=random", "b=random",
+	}
 	rapid.Check(t, func(t *rapid.T) {
 		var players [engine.Seats]Player
 		var first []string
 		for i := range players {
 			spec := rapid.SampledFrom(specs).Draw(t, "player")
 			players[i] = mustParse(t, spec)
-			// "rule" and "rule:ReadBids=true" are one configuration.
-			key := spec
-			if spec == "rule:ReadBids=true" {
-				key = "rule"
-			}
+			// "rule" and "rule:ReadBids=true" are one configuration, under
+			// each label alike.
+			key := strings.Replace(spec, ":ReadBids=true", "", 1)
 			if !slices.Contains(first, key) {
 				first = append(first, key)
 			}
@@ -185,7 +186,7 @@ func TestDistinct(t *testing.T) {
 		}
 		for i, p := range players {
 			d := different[which[i]]
-			if d.Kind != p.Kind || !reflect.DeepEqual(d.Settings, p.Settings) {
+			if d.Kind != p.Kind || d.Label != p.Label || !reflect.DeepEqual(d.Settings, p.Settings) {
 				t.Fatalf("seat %d: player %+v is mapped to %+v", i, p, d)
 			}
 		}
@@ -336,7 +337,7 @@ func TestReplayComparisonCatchesStateOutsideTheSeed(t *testing.T) {
 	}
 }
 
-func TestSummaryTotals(t *testing.T) {
+func TestReportTotals(t *testing.T) {
 	t.Parallel()
 	specs := []string{"random", "rule", "rule:ReadBids=false", "rule:RuffVoid=0.5"}
 	rapid.Check(t, func(t *rapid.T) {
@@ -348,7 +349,10 @@ func TestSummaryTotals(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		s := newSummary(h)
+		s, err := NewReport(h)
+		if err != nil {
+			t.Fatal(err)
+		}
 		var scoreTotal int
 		for g := range h.Games {
 			var game Game
@@ -366,7 +370,9 @@ func TestSummaryTotals(t *testing.T) {
 			if len(game.Winners) == 0 {
 				game.Winners = []int{rapid.IntRange(0, engine.Seats-1).Draw(t, "sole winner")}
 			}
-			s.add(h.seating(g), game)
+			if err := s.Add(game); err != nil {
+				t.Fatal(err)
+			}
 		}
 		if s.Games != h.Games {
 			t.Fatalf("Games = %d, want %d", s.Games, h.Games)
@@ -394,12 +400,17 @@ func TestSummaryTotals(t *testing.T) {
 	})
 }
 
-func TestSummaryJointWinsAreSplitEqually(t *testing.T) {
+func TestReportJointWinsAreSplitEqually(t *testing.T) {
 	t.Parallel()
 	h := mustHeader(t, 1, "random", "rule", "rule:ReadBids=false", "rule:RuffVoid=0.5")
-	s := newSummary(h)
+	s, err := NewReport(h)
+	if err != nil {
+		t.Fatal(err)
+	}
 	seating := h.seating(0)
-	s.add(seating, Game{Scores: [engine.Seats]int{10, 10, 5, 10}, Winners: []int{0, 1, 3}})
+	if err := s.Add(Game{Scores: [engine.Seats]int{10, 10, 5, 10}, Winners: []int{0, 1, 3}}); err != nil {
+		t.Fatal(err)
+	}
 	for seat, p := range seating {
 		want := 0.0
 		if seat != 2 {
@@ -411,12 +422,17 @@ func TestSummaryJointWinsAreSplitEqually(t *testing.T) {
 	}
 }
 
-func TestSummaryFaultsAreCountedPerPlayer(t *testing.T) {
+func TestReportFaultsAreCountedPerPlayer(t *testing.T) {
 	t.Parallel()
 	h := mustHeader(t, 1, "random", "rule", "rule:ReadBids=false", "rule:RuffVoid=0.5")
-	s := newSummary(h)
+	s, err := NewReport(h)
+	if err != nil {
+		t.Fatal(err)
+	}
 	seating := h.seating(0)
-	s.add(seating, Game{Winners: []int{0}, Faults: &[engine.Seats]int{0, 2, 0, 5}})
+	if err := s.Add(Game{Winners: []int{0}, Faults: &[engine.Seats]int{0, 2, 0, 5}}); err != nil {
+		t.Fatal(err)
+	}
 	for seat, p := range seating {
 		want := [engine.Seats]int{0, 2, 0, 5}[seat]
 		if got := s.Standings[p].Faults; got != want {
@@ -430,8 +446,13 @@ func TestPrintMarksFaultyRuns(t *testing.T) {
 	const marker = "not valid for comparison"
 	h := mustHeader(t, 1, "random", "rule", "rule:ReadBids=false", "rule:RuffVoid=0.5")
 
-	clean := newSummary(h)
-	clean.add(h.seating(0), Game{Scores: [engine.Seats]int{1, 2, 3, 4}, Winners: []int{3}})
+	clean, err := NewReport(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := clean.Add(Game{Scores: [engine.Seats]int{1, 2, 3, 4}, Winners: []int{3}}); err != nil {
+		t.Fatal(err)
+	}
 	var out bytes.Buffer
 	if err := clean.Print(&out); err != nil {
 		t.Fatal(err)
@@ -445,8 +466,13 @@ func TestPrintMarksFaultyRuns(t *testing.T) {
 		}
 	}
 
-	faulty := newSummary(h)
-	faulty.add(h.seating(0), Game{Winners: []int{0}, Faults: &[engine.Seats]int{0, 0, 1, 0}})
+	faulty, err := NewReport(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := faulty.Add(Game{Winners: []int{0}, Faults: &[engine.Seats]int{0, 0, 1, 0}}); err != nil {
+		t.Fatal(err)
+	}
 	out.Reset()
 	if err := faulty.Print(&out); err != nil {
 		t.Fatal(err)

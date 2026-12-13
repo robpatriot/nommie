@@ -66,7 +66,7 @@ func TestBadHeadersAreRefused(t *testing.T) {
 			t.Parallel()
 			h := valid(t)
 			tt.change(&h)
-			if _, err := simulator.Run(context.Background(), h, &bytes.Buffer{}, 1); err == nil {
+			if _, _, _, err := simulator.Run(context.Background(), h, &bytes.Buffer{}, 1); err == nil {
 				t.Error("Run accepted the header")
 			}
 			if g, err := simulator.Play(h, 0); err == nil {
@@ -98,7 +98,7 @@ func TestRunWithACancelledContext(t *testing.T) {
 				ctx, cancel := context.WithCancel(context.Background())
 				cancel()
 				var buf bytes.Buffer
-				_, err := simulator.Run(ctx, h, &buf, workers)
+				_, _, _, err := simulator.Run(ctx, h, &buf, workers)
 				if !errors.Is(err, context.Canceled) {
 					t.Fatalf("Run returned %v, want an error wrapping context.Canceled", err)
 				}

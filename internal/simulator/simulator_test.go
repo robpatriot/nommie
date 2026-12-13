@@ -50,14 +50,14 @@ func cheap(t testing.TB, seed uint64, games int) simulator.Header {
 	return newHeader(t, seed, games, "random", "random", "random", "random")
 }
 
-func record(t testing.TB, h simulator.Header, workers int) ([]byte, simulator.Summary) {
+func record(t testing.TB, h simulator.Header, workers int) ([]byte, simulator.Report) {
 	t.Helper()
 	var buf bytes.Buffer
-	summary, err := simulator.Run(context.Background(), h, &buf, workers)
+	report, _, _, err := simulator.Run(context.Background(), h, &buf, workers)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	return buf.Bytes(), summary
+	return buf.Bytes(), report
 }
 
 func play(t testing.TB, h simulator.Header, n int) simulator.Game {
@@ -121,7 +121,7 @@ func TestGamesOfARunDiffer(t *testing.T) {
 func TestRecord(t *testing.T) {
 	t.Parallel()
 	h := cheap(t, 9, 4)
-	data, summary := record(t, h, 1)
+	data, report := record(t, h, 1)
 
 	if !bytes.HasSuffix(data, []byte("\n")) {
 		t.Error("the record does not end with a newline")
@@ -185,13 +185,16 @@ func TestRecord(t *testing.T) {
 		}
 	}
 
-	if summary.Games != h.Games {
-		t.Errorf("summary counts %d games, want %d", summary.Games, h.Games)
+	if report.Games != h.Games {
+		t.Errorf("report counts %d games, want %d", report.Games, h.Games)
 	}
-	if len(summary.Standings) != 1 {
-		t.Fatalf("summary has %d standings, want 1 for four copies of a player", len(summary.Standings))
+	if len(report.Standings) != 1 {
+		t.Fatalf("report has %d standings, want 1 for four copies of a player", len(report.Standings))
 	}
-	if s := summary.Standings[0]; s.Seats != engine.Seats*h.Games || s.Wins < float64(h.Games)-1e-9 || s.Wins > float64(h.Games)+1e-9 || s.Faults != 0 {
+	if len(report.Pairs) != 0 {
+		t.Errorf("report has %d pairs, want none for one different player", len(report.Pairs))
+	}
+	if s := report.Standings[0]; s.Seats != engine.Seats*h.Games || s.Wins < float64(h.Games)-1e-9 || s.Wins > float64(h.Games)+1e-9 || s.Faults != 0 {
 		t.Errorf("standing %+v: want %d seats, %d wins and no faults", s, engine.Seats*h.Games, h.Games)
 	}
 }
