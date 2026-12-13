@@ -25,8 +25,8 @@ Delete this file once the Go version has superseded the Rust one.
 Read the decision before working in its area.
 
 - Stack and libraries: D-04. Adding a dependency: D-45.
-- The engine is pure, and no other package implements a game rule: D-12.
-- One struct per phase, named types for seat and player id: D-13.
-- Views and hidden information: D-14.
-- SQL, the loader and who opens transactions: D-15 to D-17.
 - The one error type, its codes and the single interceptor: D-20.
+
+The decisions on the engine and storage have moved. Read instead "Ideas the
+code is built on" in `docs/architecture.md`, `docs/storage.md` before
+working in storage, and records 5 to 12 in `docs/adr/` for the reasons.

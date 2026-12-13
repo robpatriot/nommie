@@ -84,6 +84,10 @@ A scope with no runner yet exits 3; `scripts/test --help` gives the exit codes.
 - Assert on structure (types, codes, fields), not on message strings.
 - Cover complex logic, edge cases and error paths.
 - When behaviour changes, add or update the tests in the same change.
+- Who may act on a game is tested in one place:
+  `internal/gameservice/access_test.go` makes every action on a game as
+  someone with no seat in it and expects a refusal. A new action adds a row
+  to its table, and the action's own tests assume a seated player.
 - A test that depends on time chooses its instants. None may rely on the
   clock moving forward between two changes.
 - A test of a game served with a random seed never skips on a deal it does

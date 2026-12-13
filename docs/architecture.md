@@ -213,6 +213,7 @@ through; the `justfile` names the everyday commands.
 |---|---|
 | The rules of play | `docs/game-rules.md` |
 | Calls, errors and rate limits | `docs/api.md` |
+| The tables of a game, loading and saving | `docs/storage.md` |
 | Announcements, streams and shutdown | `docs/live-updates.md` |
 | AI moves on the server | `docs/ai-turns.md` |
 | Sign-in and sessions | `docs/sign-in.md` |
@@ -224,3 +225,4 @@ through; the `justfile` names the everyday commands.
 | Tests | `docs/testing.md` |
 | Worktrees | `docs/worktrees.md` |
 | A guided tour of the code | `docs/walkthrough.md` |
+| Why the lasting choices were made | `docs/adr/` |

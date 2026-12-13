@@ -62,7 +62,9 @@ The AI players (step 8) depend on none of these and go on beside them.
 - **Every decision made is recorded:** D-01 to D-51, with what is still
   undecided in `open-items.md`. `decisions.md` is edited in place until
   the rewrite has superseded v2; its opening says how its content is
-  sorted before it is deleted.
+  sorted before it is deleted. That sorting has begun, area by
+  area ("Later setup stages"): a decision already moved is one line
+  naming the records and documents that hold it.
 - **Nothing permanent cites a decision.** Code, configuration and the
   permanent documents name no decision or open item;
   `.claude/rules/rewrite.md` holds the rule. The rules of the table (the
@@ -95,6 +97,6 @@ Each later stage is built when its trigger occurs, not before.
 | Stage | Build it when |
 |---|---|
 | Permissions: commands allowed without asking, and commands forbidden | Approval prompts become a nuisance, or a week of real use has shown which commands recur |
-| Move the lasting decisions of finished areas from `docs/rewrite/decisions.md` to `docs/adr/`, with the citations of them | Due: the next setup task. A design session takes the first area and sets the pattern the later areas follow; each area is then a pull request of its own. Areas in this order: the engine and storage (D-12 to D-17); the API, connections and sign-in (D-10, D-11, D-18 to D-21); the architecture (D-03 to D-09), keeping the parts of D-06 and D-09 not yet built; the process (D-43 to D-46); the rest as each area is finished. Each decision is sorted as the opening of `decisions.md` says, and a moved one leaves a one-line stub naming where it went, so that its number and its citations still work until the file is deleted |
+| Move the lasting decisions of finished areas from `docs/rewrite/decisions.md` to `docs/adr/`, with the citations of them | In hand, one area to a pull request, each a documents-only unit. Done: the engine and storage (D-12 to D-17), as records 5 to 12 and `docs/storage.md`. Next, in this order: the API, connections and sign-in (D-10, D-11, D-18 to D-21); the architecture (D-03 to D-09), keeping the parts of D-06 and D-09 not yet built; the process (D-43 to D-46); the rest as each area is finished. The pattern: sort every paragraph of a decision as the opening of `decisions.md` says. One record for each lasting choice, not for each decision, written from the code as built and citing no decision; a reason that was a comparison with v2 is restated in plain words. Behaviour goes to a topic document only where none already says it. What is not yet built stays under the decision's heading. The heading keeps one line naming where the rest went, so the number and its citations still work until the file is deleted. Repoint the reading list in `.claude/rules/rewrite.md`; leave other citations to the stubs. Show the sorting, paragraph by paragraph, in the summary for review |
 | A Stop hook that runs the fast tests when a turn ends. Run it only when relevant files changed, scope it by area, and stop its loop with the flag Claude Code passes when a stop hook is already continuing. Not built because a turn can end with a task half done, when failing tests are expected; the reviewer and CI catch failures | Work is seen presented with failing tests |
 | Cost tuning, MCP connections, skills, further subagents | A specific problem appears |

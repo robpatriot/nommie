@@ -9,6 +9,7 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
   - a choice that is costly to reverse, and whose reason the code cannot show, goes to a record in `docs/adr/`, with that reason and the alternatives rejected;
   - how the system behaves goes to the topic documents under `docs/`;
   - the build order, status notes and comparisons with v2 are deleted.
+- A decision already moved out keeps its heading and one line naming where its content went, so that its number still leads somewhere.
 - Until then, do not renumber decisions, and move one out only as a task agreed for that purpose, which moves the citations with it: other documents cite them by number.
 
 **Contents**
@@ -256,55 +257,15 @@ Control who may join and who is admin through configuration, never through value
 
 ### D-12 — One pure engine package
 
-Put all game rules in one Go package with no database, network or concurrency dependencies.
-
-- Its core is one function that takes a state, a seat and an action, and returns the new state, a list of events, or an error.
-- Derive everything else from the same state with functions in the same package: who is to act, the legal actions for a seat, the view a seat is allowed to see, the scores.
-- **Include the pregame.** Joining, readiness, AI seats and starting are actions on the same state machine, so there is one set of rules from creation to finish.
-  - A move in the card game is made by a seat. A change to the table is made by a person, who may have no seat yet, so it goes through a second function that takes a player. The engine also answers which seat a player holds; nothing else works that out.
-  - Player ids are whole numbers that the engine only compares.
-- The server, the AI players, the simulator, the snapshot builder and the waiting-games marker call the engine and nothing else. No other package implements a rule.
-- The state carries everything a rule needs, including each player's recent bids for the zero-bid limit and the results of completed rounds.
-- The engine never reads a clock and never generates randomness. The game seed is part of the state; the same inputs always produce the same result.
-- **Dealing is deterministic:** each round's shuffle is derived from the per-game seed.
-  - The seed is 32 bytes, generated outside the engine when the game is created.
-  - The derivation is a permanent format, because stored games recompute their hands from it (D-15). It uses only SHA-256, not a library shuffle or generator whose output could change between Go versions, and a test pins known deals.
-- **One card encoding:** a single compact form in the database (for example `QS`) and a defined protobuf type on the wire. Treat an unreadable card as an error; never read a bad hand as empty.
-
-**Why:** v2 implemented "whose turn", winning bidder, scoring and follow-suit in three to five places each, across domain code, services, repositories, SQL and the frontend, and this had already produced a wrong answer for who leads the first trick (`v2-reference/v2-audit.md`, F-01).
-
-**Holding the line**
-
-- A lint rule limits the engine package to an allow-list of pure standard-library imports, so nothing can leak into it.
-- A lint rule keeps the engine out of the generated query code (D-16), so that code knows rows and not the game.
-- Nothing mechanical stops a server package from writing a rule of its own: no tool can recognise one. The engine answers every question a server package has in one call, which removes the reason, and review covers the rest.
-- A check that server packages may hold a game's state but not look inside it was considered and left out. It would guard two small packages and needed an exception before it was built. Add it if a rule is ever found outside the engine.
+Moved. The choices are in `docs/adr/0005-every-rule-in-one-pure-engine.md` and `docs/adr/0006-deals-derived-from-the-seed.md`; how the engine works is in `docs/architecture.md`.
 
 ### D-13 — Engine state: one struct per phase
 
-Model game phases as a sealed interface with one struct per phase: pregame, bidding, trump selection, playing, finished, abandoned. Each struct holds only what that phase has, so a playing state has a trump by construction and a bidding state has nowhere to put one.
-
-- Use named types for seat and player id, so one cannot be passed as the other.
-- Use one card type and one phase type across the whole codebase.
-- **Abandoned is its own phase, not a kind of finished.** An abandoned game (D-24) has no final scores and no winner, and must never be read as a completed game.
-- Scoring and dealing are not phases. They happen inside the transition from a round's last trick to the next round's bidding.
-- Enforce with the linter that every switch over phases handles all of them. The same check covers the engine's other sealed sets: actions, events and rule errors. A `default` case does not count as handling a variant.
-- Map rows to the correct phase struct in the loader and nowhere else (D-15).
-
-**Why:** v2 used one struct with a phase flag and optional fields, guarded by six runtime checks, and its scoring function silently did nothing when it found an inconsistent state (F-02).
-
-**Limits:** Go's protection is weaker than a true sum type. Code inside the engine package can still build a nonsensical value within a phase. The property tests (D-40) cover what the types cannot.
-
-**Rejected alternative:** a single struct with a phase field and a validation method called after every change. Less code, but it depends on validation never being skipped.
+Moved. The choice is in `docs/adr/0007-one-struct-per-phase.md`; how it works is in `docs/architecture.md`.
 
 ### D-14 — Views, hidden information and legal actions
 
-- **The engine's view-for-seat function is the only way to produce data sent to a browser or given to an AI player.** Nothing outside the engine builds a view from raw state. The view is a separate type from the state.
-- **Test it as a property:** for every generated state and every seat, the view contains no card from another seat's hand, and a spectator's view contains no hand at all.
-- **Each view includes the viewer's legal actions** when it is their turn: the allowed bids, or the playable cards, and for a forbidden bid the reason (dealer restriction or zero-bid limit). The interface displays these and contains no rule logic.
-- **Choose the first dealer at random** when the game starts, derived from the game seed.
-
-**Why:** v2 had no test anywhere asserting that hands stay hidden. Its frontend re-implemented the bid rules and the follow-suit rule in TypeScript. Seat 0 always dealt first, which fixed by seating order who deals seven times and who deals six.
+Moved. The choice is in `docs/adr/0008-a-game-leaves-the-engine-as-a-view.md`; how views work is in `docs/architecture.md`, and the first dealer is in `docs/game-rules.md`.
 
 ---
 
@@ -312,48 +273,11 @@ Model game phases as a sealed interface with one struct per phase: pregame, bidd
 
 ### D-15 — Storage model: normalised tables, facts only
 
-Store games in normalised tables. A snapshot-per-game design was considered and rejected.
-
-**Why:** it is the mainstream approach; games are easy to inspect in SQL; the database can enforce constraints; data changes are ordinary migrations. v2's high query count came from its implementation, not from normalisation.
-
-**Rules:**
-
-1. **Store facts, plus derived data only once it is final and only as written from the engine's result** in the same transaction as the facts.
-   - Facts: seating, each bid, each trump choice, each card played, in order.
-   - Allowed derived data: round scores written when a round ends; index-style columns for the waiting-games list (D-29); and the values the loader needs that follow from a rule, each written once the engine has stated it and it can no longer change: the game's phase, a round's dealer, a trick's leader, a completed trick's winner; and a finished game's result (D-26), each seat's total and whether it won, written from the engine's `GameFinished` event into `game_results` and read only by the lists of finished games.
-   - The loader copies these back. It never works one out, which would be a second copy of a rule (D-12), and it treats rows that disagree with each other as an error, never as something to guess from.
-   - Forbidden: SQL or service code computing a rule for itself; storing values that are not final yet (v2 stored a placeholder winner of 255). The facts stay the authority: every stored derived value must be recomputable from them, a test replays the facts through the engine and checks that each one matches, and a mismatch is a fault in the writer.
-2. **One loader.** A single function turns rows into engine state; everything goes through it.
-   - It reads a game in one round trip: its queries are sent to the database together. `sqlc` generates a call for one query at a time, so the sending is written by hand in `internal/storage`, with the query text and the row types `sqlc` generates (D-16). Each of its queries therefore takes the game's id alone, and a query that needs the latest round finds it for itself.
-3. **No rules in SQL.** Queries fetch rows by key and order; they never decide who won.
-4. **A finished game keeps every bid and card,** about 1,150 small rows a game. This was questioned and kept. If size ever becomes a problem, trim finished games then, to their scores or to their bids and scores: rows can be removed later and never recovered.
-
-**Shape:** `games`, `game_seats`, `rounds` (dealer, trump), `bids`, `tricks` (leader, winner), `plays`, `round_scores`, `game_results`, plus users, sessions, settings and admin audit. Hands need no table: dealing is deterministic from the game seed, so a hand is the dealt cards minus the cards played. The `bids` and `plays` tables double as the action log.
-
-- **Key every game table by the game's id first,** then round, trick and position. Each table is then read with one query for the whole game or round. v2 gave every row its own id and chained round to trick to play, which cost a query per trick.
-- **Record when things happened:** when a game was created, started and ended, and when each bid and card was made. The engine reads no clock (D-12), so storage stamps them. They cannot be recovered later for rows already written. Keep no general "updated at": v2 reused one to order "waiting longest" and had to replace it.
-- **A seat row is the stable thing and its occupant changes.** A seat an AI is playing for a human who left keeps that human on the row (D-25). A user holds at most one seat in a game.
-
-**Constraints:** use database constraints and real nullability. Never store a sentinel value in place of "not known yet". Use the one card encoding (D-12).
-
-- Use a database enum for each closed set: phase, trump, kind of occupant. `sqlc` turns each into a Go type, so the linter checks that the loader handles every value.
-- Enforce order and uniqueness: one bid for each seat and for each position in a round, and the same for the cards of a trick.
-- Check ranges: seats 0 to 3, bids 0 to 13, rounds 1 to 26, a 32-byte seed, a readable card.
-
-**Considered from v2's schema and left out:** a rules version on each game and a visibility column, since either can be added later with one value for every existing game; pointers on the game to its current round and trick, which repeat what the rows say; a trick's lead suit and the parts of a round score, which repeat facts held elsewhere; deleting a user's seats with the user, which would rewrite finished games.
-
-**Per move:** a fixed number of keyed queries to load, whatever the progress through the game: five (the game, its seats, rounds, bids and round scores), and seven while cards are being played, which adds the current round's tricks and plays. Once a round has been completed there is one more, for that round's last trick (D-18). The engine applies the move. A card then costs one insert and the version bump; a move that ends a trick or a round writes the few rows that became final.
+Moved. The choice is in `docs/adr/0009-games-stored-as-facts-in-normalised-tables.md`; the tables, the loader and the writer are in `docs/storage.md`.
 
 ### D-16 — Database tooling: pgx + sqlc + goose
 
-- Use `pgx` as driver and pool, `sqlc` to generate typed Go from hand-written SQL, and `goose` for numbered SQL migrations.
-- Use Postgres-specific features and hand-written SQL freely.
-- Open transactions in one layer only. Everything below takes the transaction as a parameter, so nothing nests.
-  - `internal/gameservice` is that layer for games: one function for each operation, which opens the transaction and runs the steps of D-17. API handlers call it and never see a transaction.
-  - `internal/storage` holds the loader and the writer (D-15). Its functions take a transaction and never begin one.
-  - `internal/storage/db` is the code `sqlc` generates. Only `internal/storage` uses it. `sqlc` exports the text of each query, for the loader to send its queries together (D-15); every other query is run through the generated call.
-- Keep the schema and the queries in separate folders, so that a check can take each from a different commit (D-46).
-- Reconsider an ORM later only if it would add value (ent would be the candidate).
+Moved, except for what follows, which holds until go-live. The choices are in `docs/adr/0010-pgx-sqlc-and-goose.md` and `docs/adr/0011-one-transaction-per-change.md`; who calls what is in `docs/storage.md`.
 
 **One schema file until go-live**
 
@@ -368,39 +292,7 @@ Store games in normalised tables. A snapshot-per-game design was considered and 
 
 ### D-17 — Transaction rules
 
-**Rules for a change to a game**
-
-These cover a move in the card game and a change to the table alike.
-
-1. **One transaction per change:** lock the game row, check the version, load, check access, apply in the engine, write, bump the version, commit.
-2. **Lock the game row first** (`SELECT … FOR UPDATE`). Simultaneous changes to one game queue briefly; none fails part-way through its writes. The lock is what stops two changes colliding; the version check (rule 4) has a different job.
-3. **Check access inside the transaction.** The loader reads the seats, so the check is one function on the loaded game that returns the user's seat or role. The engine's apply function takes a seat, and that function is the only way to obtain one, so the check cannot be skipped.
-4. **Every action a client takes on a game carries the version it was based on.** The server compares it with the game's version once, straight after the lock, and refuses the action with a version conflict if they differ.
-   - **It stops someone agreeing to what they have not seen:** a card played into a trick not yet shown, a ready flag set for a line-up that has just changed (D-22), a leave confirmed without the warning that it ends the game (D-24). Nothing is overwritten in any of these, so "would this destroy someone else's change?" is the wrong test for a game.
-   - **It makes a retry safe.** A client whose response was lost sends the same action with the same version. If the first attempt landed, the version has moved on and the retry is refused, so nothing is applied twice; if it did not land, the retry is applied. No action carries an id of its own.
-   - The version is a column on the game, starts at 1, and goes up by one with every committed change to the game or its seats, AI moves included.
-   - **A request that changes nothing stores nothing and leaves the version where it was.** Marking ready when already ready is the example. It is answered as a success. The version means "the game changed": moving it for nothing would refuse every other player's next action as out of date and redraw every screen. The engine returns no events exactly when nothing changed, which a test checks, and that is the test the service uses. The request's own version is still checked first. A request with no version reads as 0 (D-18) and is refused as malformed, not as a conflict.
-   - Write the bump as an update that also matches the version read under the lock. It can never miss; if it does, the locking is broken, and that is a fault.
-5. **Notify after commit, best-effort.** A failed notification never fails the response. The heartbeat's version (D-19) covers a lost notification.
-6. **Build each snapshot from one consistent read.** v2 built snapshots from two transactions, so the public and viewer parts could come from different versions. A game is read in several queries, so a read that takes no lock runs in a transaction at the repeatable read isolation level, which gives every query one view of the database. At the default level a move that commits between two queries gives a game that never existed.
-
-**Which actions carry a version**
-
-| Action | Version | Why |
-|---|---|---|
-| Every action a client takes on an existing game | Yes | Each is a decision made from a view of the table |
-| Creating a game | No | No game exists yet. A repeated request makes a second game, which its host leaves and so deletes (D-24) |
-| An AI move (D-32) | No | The server moves from the state it has just loaded under the lock |
-| A user's own settings and display name | No | Each change sets one value outright; the last write wins and nothing else is lost |
-| Granting and revoking admin | No | Setting a state twice is harmless. The caller's own flag is read again under the admins' lock, and no admin may revoke their own role, so the caller remains an admin and no last-admin rule is needed |
-
-The rule applies to some actions that would be safe without it, such as a host adding an AI at the moment someone else marks ready. One rule for every action on a game is worth an occasional needless refusal, which costs one more click. A separate version for the line-up alone would refuse less; add it only if collisions in the pregame prove a nuisance.
-
-**Considered and rejected:** a client-generated id on every action, stored so that a repeat returns the original result. Once every action carries the version, the id only changes a repeat's answer from "conflict" to "success", and the client does the same thing either way (D-20).
-
-**Tests for access:** test the access function once (player, spectator, host, stranger); let each action's tests assume a valid player; and keep one table-driven test that calls every game action as a non-member and as a spectator and expects refusal. Adding an action adds one line to that table.
-
-**Why:** v2 had no nested transactions in production: only route handlers opened them and services took the transaction as a parameter. Its awkwardness came entirely from making handlers run inside a test's transaction, which required a transaction smuggled in through the request, a process-wide commit-or-rollback switch, and two code paths in extractors and the WebSocket session. The hybrid test approach (D-38) removes the cause.
+Moved. The choices are in `docs/adr/0011-one-transaction-per-change.md` and `docs/adr/0012-every-action-carries-the-game-version.md`; which calls carry a version is in `docs/api.md`, loading and saving are in `docs/storage.md`, and the tests of access are in `docs/testing.md`.
 
 ---
 
