@@ -60,7 +60,7 @@ func readAll(rr *simulator.RecordReader) ([]simulator.Game, error) {
 
 func recordHeader8(t tb) simulator.Header {
 	t.Helper()
-	h := makeHeader(t, 1, 8, "a=rule", "random", "random", "random")
+	h := makeHeader(t, 1, 8, "a=reckoner", "random", "random", "random")
 	if h.Games != 8 {
 		t.Fatalf("games = %d, want 8", h.Games)
 	}

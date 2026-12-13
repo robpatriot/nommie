@@ -11,8 +11,8 @@ what is left of it has been built or dropped.
 D-30 to D-32, D-51, O-30 and O-33; `docs/setup/ai-players-stream.md`,
 which states what the AI players need from the simulator;
 `v2-reference/v2-behaviour-ai.md` section 6 and `v2-audit.md`; the code of
-v2's `packages/ai-simulator`; and `internal/ai` as it stands, with the rule
-player, its settings and `TakeTurnWith`.
+v2's `packages/ai-simulator`; and `internal/ai` as it stands, with
+Reckoner, its settings and `TakeTurnWith`.
 
 ## 1. What it is
 
@@ -36,10 +36,10 @@ Section 7 lists what is added later, and when.
 
 `simulator -games N -seed S A B C D`
 
-- **A player** is named on the command line as a kind (`random`, `rule`)
-  and, for the rule player, any settings that differ from the defaults,
+- **A player** is named on the command line as a kind (`random`, `reckoner`)
+  and, for Reckoner, any settings that differ from the defaults,
   given by field name. The simulator fills in the settings struct and knows
-  nothing of what a field means. An optional label before it, `a=rule`,
+  nothing of what a field means. An optional label before it, `a=reckoner`,
   makes two copies of one configuration two different players; this is how
   one player is seated against itself under two names.
 - **The header** records everything constant across the run: the commit the
@@ -119,7 +119,7 @@ it; the header records both, and unpack refuses on a mismatch. This machine
 and CI share a processor type, so the pinned record in section 6 still
 proves that nothing depends on one machine. The one rule for players: a tie
 is broken by a fixed order or the seeded generator, never by the order a
-sort happens to give. The rule player already does this.
+sort happens to give. Reckoner already does this.
 
 ## 5. What is reported
 
@@ -178,7 +178,7 @@ commands, since they are statistical:
 
 - **No false difference:** one player under two labels shows none, and over
   many master seeds the interval contains zero about 95 times in 100.
-- **A real difference is found:** the rule player is reported as better than
+- **A real difference is found:** Reckoner is reported as better than
   the random player.
 
 Tests, none of which examines how a player chooses (`docs/testing.md`,
@@ -197,7 +197,7 @@ Speed: one worker for each core. Games are handed out in order, and at most
 a fixed number are handed out ahead of the next one to be written.
 Measure before optimising. A game has about 870 decisions. With players that
 decide in microseconds, tens of thousands of games take seconds to minutes
-and more games is the first answer to noise. The rule player takes about 50
+and more games is the first answer to noise. Reckoner takes about 50
 microseconds a decision. The 50 ms allowed a sampling player (D-31) was a
 guess, made before any player was measured; a player that slow, up to 40
 seconds a game on one core, could not afford more games, and the paired
@@ -271,7 +271,7 @@ conveniences and refinements on top:
 
 Already there: `ai.TakeTurnWith`, which takes a player for each seat, so the
 simulator seats players no host can choose and still makes each move as
-production does; `NewRulePlayer` and `Settings`, which is every switch and
+production does; `NewReckonerPlayer` and `Settings`, which is every switch and
 number in one struct; a seed for each decision; and a lint rule that limits
 what the package may import, which holds the determinism rule of section 4
 as far as an import list can.
@@ -313,11 +313,11 @@ in the state, whatever its labels say.
 | Memory level | D-01 drops the 0 to 100 level. The brief wants any player at any level. | Hosts choose a difficulty; the dial behind it is internal. Its shape belongs to the AI work. |
 | The engine | The brief: being ported in parallel. The handover: finished. | Finished; the simulator calls it. |
 | Earlier versions | The brief: line-ups against earlier versions. | Saved runs compared across commits (section 7). |
-| Reference player | An earlier plan: build a second simple player with the simulator, from v2's Heuristic. | Not built. The rule player and the random player are the first two, and D-30 no longer treats v2's players as a foundation. |
+| Reference player | An earlier plan: build a second simple player with the simulator, from v2's Heuristic. | Not built. Reckoner and the random player are the first two, and D-30 no longer treats v2's players as a foundation. |
 | Same deals for both sides | The AI stream: both sides of a comparison play the same deals. This design: fresh cards for each game. | Both. Each game in a run has fresh cards; two runs on one master seed are the same games, paired (section 5). |
 | When bids are set against tricks | This design had it after unpack. The AI stream needs it to restart. | In the first version. |
 | A player's explanation | An earlier answer here: a sink given to each decision, holding named numbers, weighed options and a summary. D-30: nothing stored; score a recorded position again. | D-30 (section 8). Named numbers and a summary can be added to what the scoring returns if diagnosis needs them. |
-| The random player in a pool | An earlier answer here: not a member. D-31: the pool includes crude players. | Crude players are in. Whether the random player is one of them is the AI work's choice; the rule player beat it in 149 games of 150, so such tables say little. |
+| The random player in a pool | An earlier answer here: not a member. D-31: the pool includes crude players. | Crude players are in. Whether the random player is one of them is the AI work's choice; Reckoner beat it in 149 games of 150, so such tables say little. |
 | Headline measure | v2: win rate. An earlier draft of this design: score. | Both (section 5). |
 
 ## 10. From v2

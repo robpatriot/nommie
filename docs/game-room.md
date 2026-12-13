@@ -55,10 +55,14 @@ gallery can show it.
   table names it, whether it is ready, whether an AI, a human or nobody
   holds it, and markers for the viewer's own seat, which is tinted, and
   the host's. The host has "Remove" on each other human's row.
-- **AI seats:** for the host, a summary, "Add AI player", which adds a
-  random player at the strong difficulty, and a row for each AI seat with
-  "Remove". Nobody else sees the controls, only a line that the host
-  configures them. There is no choice of personality or difficulty.
+- **AI seats:** for the host, a summary, "Add AI player", which adds
+  Reckoner, the default player, and a row for each AI seat with a menu of
+  the players (Reckoner and Random) and "Remove". Choosing in the menu
+  changes the seat's player at once. A seat whose personality the page
+  cannot name shows as Reckoner, the player the server seats in its place.
+  Nobody else sees the controls, only a line that the host configures them.
+  There is no choice of difficulty: every AI player is added and changed at
+  the strong level.
 - The hero's two parts, and the seat list and the AI panel, sit side by
   side where both fit and stack where not, by wrapping on each part's
   least width.

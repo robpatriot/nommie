@@ -9,18 +9,18 @@ import (
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
-// Play must seat the players as the header's seating names. One rule player
+// Play must seat the players as the header's seating names. One Reckoner
 // among random ones sits in a different seat in each game of the cycle, so a
 // game played with the players in the order named would differ.
 func TestPlaySeatsThePlayersAsTheSeatingNames(t *testing.T) {
 	t.Parallel()
-	h := mustHeader(t, 4, "rule", "random", "random", "random")
+	h := mustHeader(t, 4, "reckoner", "random", "random", "random")
 	different, _ := distinct(h.Players)
 	for n := range h.Games {
 		var players [engine.Seats]ai.Player
 		for seat, p := range h.seating(n) {
-			if different[p].Kind == KindRule {
-				players[seat] = ai.NewRulePlayer(*different[p].Settings)
+			if different[p].Kind == KindReckoner {
+				players[seat] = ai.NewReckonerPlayer(*different[p].Settings)
 			}
 		}
 		want, err := play(gameSeed(h.Seed, n), players)
@@ -42,7 +42,7 @@ func TestPlaySeatsThePlayersAsTheSeatingNames(t *testing.T) {
 // that the seating names for the seat.
 func TestReportCreditsTheSeatedPlayer(t *testing.T) {
 	t.Parallel()
-	h := mustHeader(t, 1, "random", "rule", "rule:SideLength=0.6", "rule:RuffVoid=0.5")
+	h := mustHeader(t, 1, "random", "reckoner", "reckoner:SideLength=0.6", "reckoner:RuffVoid=0.5")
 	s, err := NewReport(h)
 	if err != nil {
 		t.Fatal(err)

@@ -1,6 +1,6 @@
 package ai
 
-// Settings holds everything that can be varied in the rule player: a switch
+// Settings holds everything that can be varied in Reckoner: a switch
 // for each piece of reasoning whose worth is in doubt, so that it can be
 // measured with and without it, and every number the reasoning uses. No
 // number is written into the logic itself. No reasoning is in doubt at
@@ -40,7 +40,7 @@ type Settings struct {
 	MaxBidScale float64
 }
 
-// DefaultSettings returns the rule player as it plays by default.
+// DefaultSettings returns Reckoner as it plays by default.
 func DefaultSettings() Settings {
 	return Settings{
 		LaterRoundDiscount: 0.6,

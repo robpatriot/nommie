@@ -141,6 +141,11 @@
       "summary": "{ai, plural, one {# AI player} other {# AI players}} · {filled}/4 seats filled",
       "add": "Add AI player",
       "remove": "Remove AI from seat {n}",
+      "player": {
+        "label": "AI player for seat {n}",
+        "reckoner": "Reckoner",
+        "random": "Random"
+      },
       "none": "No AI players yet.",
       "open": "{n, plural, =0 {All seats filled} one {# open seat waiting for a player} other {# open seats waiting for players}}",
       "notHost": "The host is configuring AI players for this game."

@@ -1,5 +1,6 @@
 import { useFormatter, useTranslations } from "use-intl";
 import {
+  AiPersonality,
   JoinOption,
   Seat,
   type GameSnapshot,
@@ -24,6 +25,8 @@ interface SetupSeat {
   /** The human's user id, or null for an AI player or a free seat. */
   readonly userId: bigint | null;
   readonly ai: boolean;
+  /** The AI player's personality, or null for a human or a free seat. */
+  readonly personality: AiPersonality | null;
   readonly ready: boolean;
   readonly viewer: boolean;
   readonly host: boolean;
@@ -57,6 +60,7 @@ function setupModel(
       name,
       userId,
       ai: kind?.case === "ai",
+      personality: kind?.case === "ai" ? kind.value.personality : null,
       ready: name !== null && !notReady.has(seat),
       viewer: seat === viewerSeat,
       host: userId !== null && userId === pregame.hostUserId,
@@ -430,7 +434,11 @@ function SetupSeats({
   );
 }
 
-/** The host's AI players: add one, or remove any. */
+/**
+ * The host's AI players: add the default one, change which player holds a
+ * seat, or remove any. A seat whose personality the page cannot name shows
+ * as Reckoner, the player the server seats in its place.
+ */
 function AiSeats({
   model,
   control,
@@ -479,16 +487,45 @@ function AiSeats({
                   </p>
                   <p className={styles.name}>{each.name?.name}</p>
                 </div>
-                <button
-                  type="button"
-                  className={controls.quiet}
-                  disabled={action !== null}
-                  onClick={() =>
-                    void run({ kind: "removeAi", seat: each.seat })
-                  }
-                >
-                  {t("remove", { n: each.seat })}
-                </button>
+                <div className={styles.buttons}>
+                  <select
+                    className={styles.select}
+                    aria-label={t("player.label", { n: each.seat })}
+                    value={
+                      each.personality === AiPersonality.RANDOM
+                        ? AiPersonality.RANDOM
+                        : AiPersonality.RECKONER
+                    }
+                    disabled={action !== null}
+                    onChange={(event) =>
+                      void run({
+                        kind: "changeAi",
+                        seat: each.seat,
+                        personality:
+                          event.target.value === String(AiPersonality.RANDOM)
+                            ? AiPersonality.RANDOM
+                            : AiPersonality.RECKONER,
+                      })
+                    }
+                  >
+                    <option value={AiPersonality.RECKONER}>
+                      {t("player.reckoner")}
+                    </option>
+                    <option value={AiPersonality.RANDOM}>
+                      {t("player.random")}
+                    </option>
+                  </select>
+                  <button
+                    type="button"
+                    className={controls.quiet}
+                    disabled={action !== null}
+                    onClick={() =>
+                      void run({ kind: "removeAi", seat: each.seat })
+                    }
+                  >
+                    {t("remove", { n: each.seat })}
+                  </button>
+                </div>
               </div>
             </li>
           ))}

@@ -15,19 +15,19 @@ func TestParsePlayerWithALabel(t *testing.T) {
 	t.Parallel()
 	def := ai.DefaultSettings()
 
-	t.Run("rule", func(t *testing.T) {
+	t.Run("reckoner", func(t *testing.T) {
 		t.Parallel()
-		p := parse(t, "a=rule")
-		if p.Kind != simulator.KindRule || p.Label != "a" || p.Name != "a=rule" || p.Settings == nil || *p.Settings != def {
-			t.Errorf("got %+v, want a rule player labelled a with the defaults", p)
+		p := parse(t, "a=reckoner")
+		if p.Kind != simulator.KindReckoner || p.Label != "a" || p.Name != "a=reckoner" || p.Settings == nil || *p.Settings != def {
+			t.Errorf("got %+v, want a Reckoner labelled a with the defaults", p)
 		}
 	})
-	t.Run("rule with a setting", func(t *testing.T) {
+	t.Run("reckoner with a setting", func(t *testing.T) {
 		t.Parallel()
-		p := parse(t, "b=rule:RuffVoid=0.5")
+		p := parse(t, "b=reckoner:RuffVoid=0.5")
 		want := def
 		want.RuffVoid = 0.5
-		if p.Kind != simulator.KindRule || p.Label != "b" || p.Name != "b=rule:RuffVoid=0.5" || p.Settings == nil || *p.Settings != want {
+		if p.Kind != simulator.KindReckoner || p.Label != "b" || p.Name != "b=reckoner:RuffVoid=0.5" || p.Settings == nil || *p.Settings != want {
 			t.Errorf("got %+v, want label b with settings %+v", p, want)
 		}
 	})
@@ -41,14 +41,14 @@ func TestParsePlayerWithALabel(t *testing.T) {
 	t.Run("letters and digits", func(t *testing.T) {
 		t.Parallel()
 		for _, label := range []string{"A", "z", "7", "Ab3", "0a9Z"} {
-			if p := parse(t, label+"=rule"); p.Label != label {
-				t.Errorf("label of %q = %q", label+"=rule", p.Label)
+			if p := parse(t, label+"=reckoner"); p.Label != label {
+				t.Errorf("label of %q = %q", label+"=reckoner", p.Label)
 			}
 		}
 	})
 	t.Run("no label", func(t *testing.T) {
 		t.Parallel()
-		for _, spec := range []string{"random", "rule", "rule:RuffVoid=0.5"} {
+		for _, spec := range []string{"random", "reckoner", "reckoner:RuffVoid=0.5"} {
 			if p := parse(t, spec); p.Label != "" || p.Name != spec {
 				t.Errorf("%q: label %q, name %q", spec, p.Label, p.Name)
 			}
@@ -56,18 +56,18 @@ func TestParsePlayerWithALabel(t *testing.T) {
 	})
 	t.Run("an equals sign after the colon is a setting", func(t *testing.T) {
 		t.Parallel()
-		p := parse(t, "rule:SideLength=0.6")
+		p := parse(t, "reckoner:SideLength=0.6")
 		want := def
 		want.SideLength = 0.6
 		if p.Label != "" || p.Settings == nil || *p.Settings != want {
 			t.Errorf("got %+v, want no label and SideLength 0.6", p)
 		}
-		q := parse(t, "c=rule:SideLength=0.6")
+		q := parse(t, "c=reckoner:SideLength=0.6")
 		if q.Label != "c" || q.Settings == nil || *q.Settings != want {
 			t.Errorf("got %+v, want label c and SideLength 0.6", q)
 		}
 	})
-	for _, spec := range []string{"=rule", "a b=rule", "a-b=rule", "a=", "a_b=rule", "é=rule", "a=other", "a=random:x=1"} {
+	for _, spec := range []string{"=reckoner", "a b=reckoner", "a-b=reckoner", "a=", "a_b=reckoner", "é=reckoner", "a=other", "a=random:x=1"} {
 		t.Run("error "+spec, func(t *testing.T) {
 			t.Parallel()
 			if p, err := simulator.ParsePlayer(spec); err == nil {
@@ -86,16 +86,16 @@ func TestLabelsMakeDifferentPlayers(t *testing.T) {
 		players int
 		cycle   int
 	}{
-		{"one label on one copy", []string{"a=rule", "rule", "rule", "rule"}, 2, 4},
-		{"four labels", []string{"a=rule", "b=rule", "c=rule", "d=rule"}, 4, 24},
-		{"a label on two copies", []string{"a=rule", "a=rule", "rule", "rule"}, 2, 6},
-		{"no labels", []string{"rule", "rule", "rule", "rule"}, 1, 1},
-		{"one label on all four", []string{"a=rule", "a=rule", "a=rule", "a=rule"}, 1, 1},
-		{"equal settings under one label", []string{"a=rule", "a=rule:SideLength=0.3", "rule", "rule"}, 2, 6},
-		{"different settings under one label", []string{"a=rule", "a=rule:SideLength=0.6", "a=rule", "a=rule"}, 2, 4},
-		{"one label on two kinds", []string{"a=rule", "a=random", "a=random", "a=random"}, 2, 4},
+		{"one label on one copy", []string{"a=reckoner", "reckoner", "reckoner", "reckoner"}, 2, 4},
+		{"four labels", []string{"a=reckoner", "b=reckoner", "c=reckoner", "d=reckoner"}, 4, 24},
+		{"a label on two copies", []string{"a=reckoner", "a=reckoner", "reckoner", "reckoner"}, 2, 6},
+		{"no labels", []string{"reckoner", "reckoner", "reckoner", "reckoner"}, 1, 1},
+		{"one label on all four", []string{"a=reckoner", "a=reckoner", "a=reckoner", "a=reckoner"}, 1, 1},
+		{"equal settings under one label", []string{"a=reckoner", "a=reckoner:SideLength=0.3", "reckoner", "reckoner"}, 2, 6},
+		{"different settings under one label", []string{"a=reckoner", "a=reckoner:SideLength=0.6", "a=reckoner", "a=reckoner"}, 2, 4},
+		{"one label on two kinds", []string{"a=reckoner", "a=random", "a=random", "a=random"}, 2, 4},
 		{"labelled random beside random", []string{"a=random", "random", "random", "random"}, 2, 4},
-		{"labels are case sensitive", []string{"a=rule", "A=rule", "a=rule", "A=rule"}, 2, 6},
+		{"labels are case sensitive", []string{"a=reckoner", "A=reckoner", "a=reckoner", "A=reckoner"}, 2, 6},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -127,9 +127,9 @@ func TestHeaderCarriesTheLabelOnlyWhenThereIsOne(t *testing.T) {
 		specs []string
 		want  [engine.Seats]string
 	}{
-		{"all labelled", []string{"a=rule", "b=rule", "c=rule", "d=rule"}, [engine.Seats]string{"a", "b", "c", "d"}},
-		{"none labelled", []string{"rule", "rule", "random", "rule:RuffVoid=0.5"}, [engine.Seats]string{}},
-		{"mixed", []string{"a=rule", "rule", "x=random", "random"}, [engine.Seats]string{"a", "", "x", ""}},
+		{"all labelled", []string{"a=reckoner", "b=reckoner", "c=reckoner", "d=reckoner"}, [engine.Seats]string{"a", "b", "c", "d"}},
+		{"none labelled", []string{"reckoner", "reckoner", "random", "reckoner:RuffVoid=0.5"}, [engine.Seats]string{}},
+		{"mixed", []string{"a=reckoner", "reckoner", "x=random", "random"}, [engine.Seats]string{"a", "", "x", ""}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -181,8 +181,8 @@ func TestFormatIsUnchanged(t *testing.T) {
 // A label changes nothing about how a player plays.
 func TestALabelledPlayerPlaysAsTheUnlabelledOne(t *testing.T) {
 	t.Parallel()
-	labelled := newHeader(t, 21, 24, "a=rule", "b=rule", "c=rule", "d=rule")
-	plain := newHeader(t, 21, 24, "rule", "rule", "rule", "rule")
+	labelled := newHeader(t, 21, 24, "a=reckoner", "b=reckoner", "c=reckoner", "d=reckoner")
+	plain := newHeader(t, 21, 24, "reckoner", "reckoner", "reckoner", "reckoner")
 	if labelled.Games != 24 || plain.Games != 24 {
 		t.Fatalf("games %d and %d, want 24", labelled.Games, plain.Games)
 	}

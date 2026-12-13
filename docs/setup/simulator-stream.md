@@ -12,11 +12,9 @@ game.
 
 ## For the AI players stream
 
-Its first task is to calibrate the rule player's bids from the bid tables.
+Its first task is to calibrate Reckoner's bids from the bid tables.
 Points for it to raise when it restarts:
 
-- Make the rule player selectable by a host early, so that a person can
-  play it: the only check against the goal.
 - Agree the line-ups before tuning, one of copies and one mixed, from the
   players that exist, adding each better player as it arrives. A
   superseded player can be seated later only if it can still be named, as
@@ -24,8 +22,11 @@ Points for it to raise when it restarts:
 - Agree what gain is worth keeping a piece of reasoning for, with the first
   calibration in hand.
 
-**The first bid tables:** 240 games, seed 1, `a=rule rule rule rule`, then
-`simulator bids -by hand,chose -player a=rule`. The rule player bids too
+At commits before the one that renamed it, the simulator wrote
+Reckoner's kind `rule`, so a command run at such a commit uses that word.
+
+**The first bid tables:** 240 games, seed 1, `a=reckoner reckoner reckoner reckoner`, then
+`simulator bids -by hand,chose -player a=reckoner`. Reckoner bids too
 low: its mean tricks exceed its mean bid at almost every hand size, as
 chooser and not, and by more as the hand grows (13 cards: bid 4.59 against
 5.34 tricks as chooser, 1.73 against 2.50 otherwise). `low` outweighs
@@ -34,20 +35,20 @@ chooser and not, and by more as the hand grows (13 cards: bid 4.59 against
 past its bid takes every trick it can), so these say where to look, not by
 how much.
 
-**The first paired comparison:** 2400 games, seed 1, `a=rule rule rule
-rule` against `a=rule:ReadBids=false rule rule rule`. The changed player:
+**The first paired comparison:** 2400 games, seed 1, `a=reckoner reckoner reckoner
+reckoner` against `a=reckoner:ReadBids=false reckoner reckoner reckoner`. The changed player:
 score -1.17 ±0.50, wins -2.5% ±1.5%. The same pair within one run's own
 report had a deviation more than twice as large, so pairing needs about a
 fifth of the games for the same margin. About 8 s for each run on 4 cores.
 
 ## Measurements
 
-- One game takes about 3 ms on one core with the rule player in one seat,
-  7 ms with it in all four. 2400 games of `rule rule rule rule` take 21.5 s
+- One game takes about 3 ms on one core with Reckoner in one seat,
+  7 ms with it in all four. 2400 games of `reckoner reckoner reckoner reckoner` take 21.5 s
   on one worker and 8.7 s on four, with identical records.
 - The control checks behaved as expected: about 190 runs in 200 with
   intervals containing zero for one configuration under four labels, and
-  the rule player above the random player in all 20 runs against three
+  Reckoner above the random player in all 20 runs against three
   random players.
 
 ## Learned the hard way

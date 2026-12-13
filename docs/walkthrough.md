@@ -122,7 +122,7 @@ Each step gives:
 - **Builds on:** 4, 6.
 - **Read:** `docs/ai-turns.md`.
 - **Start at:** `ai.TakeTurn` and `ai.Due` in `internal/ai/turn.go`; the
-  rule-based player in `rules.go`; `internal/aiturns/aiturns.go`, which has
+  Reckoner, the strong player, in `reckoner.go`; `internal/aiturns/aiturns.go`, which has
   AI moves made on the server when one is due.
 - **See it work:** `scripts/test backend -- ./internal/ai`; a game with AI
   seats in the running app; `just simulate` (step 17).
@@ -182,5 +182,5 @@ Each step gives:
 - **Read:** `docs/simulator.md`; `docs/worktrees.md`.
 - **Start at:** `cmd/simulator/main.go` and `internal/simulator/run.go`;
   `cmd/fakeidp`; the scripts in `scripts/`.
-- **See it work:** `just simulate -games 20 rule random random random`, with
+- **See it work:** `just simulate -games 20 reckoner random random random`, with
   the record redirected to a file outside the checkout.

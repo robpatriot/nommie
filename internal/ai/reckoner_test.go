@@ -33,7 +33,7 @@ func sameSet[T comparable](a, b []T) bool {
 
 // checkOptions requires that the options of the seat to act are exactly the
 // legal choices of its view.
-func checkOptions(t *testing.T, p RulePlayer, state engine.State) {
+func checkOptions(t *testing.T, p ReckonerPlayer, state engine.State) {
 	t.Helper()
 	seat, due := engine.ToAct(state)
 	if !due {
@@ -63,16 +63,16 @@ func checkOptions(t *testing.T, p RulePlayer, state engine.State) {
 	}
 }
 
-// TestRulePlayerOffersExactlyTheLegalChoices plays a whole game on each of
+// TestReckonerPlayerOffersExactlyTheLegalChoices plays a whole game on each of
 // three seeds. Every turn is taken with no fault, every option offered is
 // legal and every legal choice is offered, every score is a finite number,
 // and the same seed gives the same game again.
-func TestRulePlayerOffersExactlyTheLegalChoices(t *testing.T) {
+func TestReckonerPlayerOffersExactlyTheLegalChoices(t *testing.T) {
 	t.Parallel()
 	for _, seed := range []engine.Seed{{21}, {22}, {23}} {
 		t.Run(fmt.Sprintf("seed %d", seed[0]), func(t *testing.T) {
 			t.Parallel()
-			player := NewRulePlayer(DefaultSettings())
+			player := NewReckonerPlayer(DefaultSettings())
 			states := gameStates(t, seed, player)
 			for _, state := range states {
 				checkOptions(t, player, state)

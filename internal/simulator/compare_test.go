@@ -49,10 +49,10 @@ func addPair(t tb, c *simulator.Comparison, first, second simulator.Game) {
 func TestNewComparisonSucceeds(t *testing.T) {
 	t.Parallel()
 	tests := []struct{ name, first, second string }{
-		{"one player changed in kind", "a=rule random random random", "a=random random random random"},
-		{"changed player in two seats", "a=rule a=rule random random", "a=rule:SideLength=0.6 a=rule:SideLength=0.6 random random"},
-		{"labels differ", "a=rule random random random", "b=rule:SideLength=0.6 random random random"},
-		{"a setting changed", "a=rule rule rule rule", "a=rule:SideLength=0.6 rule rule rule"},
+		{"one player changed in kind", "a=reckoner random random random", "a=random random random random"},
+		{"changed player in two seats", "a=reckoner a=reckoner random random", "a=reckoner:SideLength=0.6 a=reckoner:SideLength=0.6 random random"},
+		{"labels differ", "a=reckoner random random random", "b=reckoner:SideLength=0.6 random random random"},
+		{"a setting changed", "a=reckoner reckoner reckoner reckoner", "a=reckoner:SideLength=0.6 reckoner reckoner reckoner"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -70,7 +70,7 @@ func TestNewComparisonSucceeds(t *testing.T) {
 
 func TestNewComparisonIgnoresModified(t *testing.T) {
 	t.Parallel()
-	a, b := specsHeader(t, 4, "a=rule random random random"), specsHeader(t, 4, "a=random random random random")
+	a, b := specsHeader(t, 4, "a=reckoner random random random"), specsHeader(t, 4, "a=random random random random")
 	b.Build.Modified = true
 	c, err := simulator.NewComparison(a, b)
 	if err != nil {
@@ -85,7 +85,7 @@ func TestNewComparisonIgnoresModified(t *testing.T) {
 func TestNewComparisonRefuses(t *testing.T) {
 	t.Parallel()
 	base := func() (simulator.Header, simulator.Header) {
-		return specsHeader(t, 4, "a=rule random random random"), specsHeader(t, 4, "a=random random random random")
+		return specsHeader(t, 4, "a=reckoner random random random"), specsHeader(t, 4, "a=random random random random")
 	}
 	tests := []struct {
 		name   string
@@ -124,7 +124,7 @@ func TestNewComparisonRefuses(t *testing.T) {
 			b.Build.Arch = "other"
 		}, "Go versions differ"},
 		{"builds before seating", func(a, b *simulator.Header) {
-			*b = specsHeader(t, 4, "random a=rule random random")
+			*b = specsHeader(t, 4, "random a=reckoner random random")
 			b.Build.Arch = "other"
 		}, "processor types differ"},
 	}
@@ -144,12 +144,12 @@ func TestNewComparisonRefuses(t *testing.T) {
 	}
 
 	pairs := []struct{ name, first, second, text string }{
-		{"one player against two", "rule rule rule rule", "rule:SideLength=0.6 rule rule rule", "seating patterns differ"},
-		{"same players in another order", "a=rule random random random", "random a=rule random random", "seating patterns differ"},
-		{"seating before no player differs", "a=rule random random random", "random a=rule random random", "seating patterns differ"},
-		{"a header against itself", "a=rule random random random", "a=rule random random random", "no player differs"},
-		{"labels only", "a=rule random random random", "b=rule random random random", "no player differs"},
-		{"two players differ", "a=rule b=rule random random", "a=rule:SideLength=0.6 b=rule:RuffVoid=0.5 random random", "more than one player differs"},
+		{"one player against two", "reckoner reckoner reckoner reckoner", "reckoner:SideLength=0.6 reckoner reckoner reckoner", "seating patterns differ"},
+		{"same players in another order", "a=reckoner random random random", "random a=reckoner random random", "seating patterns differ"},
+		{"seating before no player differs", "a=reckoner random random random", "random a=reckoner random random", "seating patterns differ"},
+		{"a header against itself", "a=reckoner random random random", "a=reckoner random random random", "no player differs"},
+		{"labels only", "a=reckoner random random random", "b=reckoner random random random", "no player differs"},
+		{"two players differ", "a=reckoner b=reckoner random random", "a=reckoner:SideLength=0.6 b=reckoner:RuffVoid=0.5 random random", "more than one player differs"},
 	}
 	for _, tt := range pairs {
 		t.Run(tt.name, func(t *testing.T) {
@@ -170,11 +170,11 @@ func TestComparisonPlayers(t *testing.T) {
 	t.Parallel()
 	t.Run("changed player named first", func(t *testing.T) {
 		t.Parallel()
-		c := mustComparison(t, specsHeader(t, 4, "a=rule random random random"), specsHeader(t, 4, "a=random random random random"))
+		c := mustComparison(t, specsHeader(t, 4, "a=reckoner random random random"), specsHeader(t, 4, "a=random random random random"))
 		if len(c.Players) != 2 {
 			t.Fatalf("%d players", len(c.Players))
 		}
-		if c.Players[0].First.Kind != "rule" || c.Players[0].Second.Kind != "random" || !c.Players[0].Changed {
+		if c.Players[0].First.Kind != "reckoner" || c.Players[0].Second.Kind != "random" || !c.Players[0].Changed {
 			t.Errorf("first entry %+v", c.Players[0])
 		}
 		if c.Players[1].First.Kind != "random" || c.Players[1].Second.Kind != "random" || c.Players[1].Changed {
@@ -183,12 +183,12 @@ func TestComparisonPlayers(t *testing.T) {
 	})
 	t.Run("changed player named second comes first", func(t *testing.T) {
 		t.Parallel()
-		c := mustComparison(t, specsHeader(t, 4, "random a=rule random random"), specsHeader(t, 4, "random a=rule:SideLength=0.6 random random"))
+		c := mustComparison(t, specsHeader(t, 4, "random a=reckoner random random"), specsHeader(t, 4, "random a=reckoner:SideLength=0.6 random random"))
 		if len(c.Players) != 2 {
 			t.Fatalf("%d players", len(c.Players))
 		}
-		if !reflect.DeepEqual(c.Players[0].First, mustPlayer(t, "a=rule")) ||
-			!reflect.DeepEqual(c.Players[0].Second, mustPlayer(t, "a=rule:SideLength=0.6")) || !c.Players[0].Changed {
+		if !reflect.DeepEqual(c.Players[0].First, mustPlayer(t, "a=reckoner")) ||
+			!reflect.DeepEqual(c.Players[0].Second, mustPlayer(t, "a=reckoner:SideLength=0.6")) || !c.Players[0].Changed {
 			t.Errorf("first entry %+v", c.Players[0])
 		}
 		if c.Players[1].First.Kind != "random" || c.Players[1].Changed {
@@ -198,12 +198,12 @@ func TestComparisonPlayers(t *testing.T) {
 	t.Run("others in the order first named", func(t *testing.T) {
 		t.Parallel()
 		c := mustComparison(t,
-			specsHeader(t, 12, "random rule:RuffVoid=0.5 a=rule rule:RuffVoid=0.5"),
-			specsHeader(t, 12, "random rule:RuffVoid=0.5 a=random rule:RuffVoid=0.5"))
+			specsHeader(t, 12, "random reckoner:RuffVoid=0.5 a=reckoner reckoner:RuffVoid=0.5"),
+			specsHeader(t, 12, "random reckoner:RuffVoid=0.5 a=random reckoner:RuffVoid=0.5"))
 		if len(c.Players) != 3 {
 			t.Fatalf("%d players", len(c.Players))
 		}
-		wantFirst := []simulator.Player{mustPlayer(t, "a=rule"), mustPlayer(t, "random"), mustPlayer(t, "rule:RuffVoid=0.5")}
+		wantFirst := []simulator.Player{mustPlayer(t, "a=reckoner"), mustPlayer(t, "random"), mustPlayer(t, "reckoner:RuffVoid=0.5")}
 		for i, p := range c.Players {
 			if !reflect.DeepEqual(p.First, wantFirst[i]) {
 				t.Errorf("entry %d first run player %+v, want %+v", i, p.First, wantFirst[i])
@@ -218,7 +218,7 @@ func TestComparisonPlayers(t *testing.T) {
 // Criterion 11.
 func TestComparisonAddRefusesAndChangesNothing(t *testing.T) {
 	t.Parallel()
-	a, b := specsHeader(t, 4, "a=rule random random random"), specsHeader(t, 4, "a=random random random random")
+	a, b := specsHeader(t, 4, "a=reckoner random random random"), specsHeader(t, 4, "a=random random random random")
 	g := func(n int, w ...int) simulator.Game {
 		return simulator.Game{Number: n, Scores: [engine.Seats]int{4, 3, 2, 1}, Winners: w}
 	}
@@ -270,7 +270,7 @@ func TestComparisonAddRefusesAndChangesNothing(t *testing.T) {
 // Criterion 12, the worked example.
 func TestComparisonWorkedExample(t *testing.T) {
 	t.Parallel()
-	a, b := specsHeader(t, 4, "a=rule random random random"), specsHeader(t, 4, "a=random random random random")
+	a, b := specsHeader(t, 4, "a=reckoner random random random"), specsHeader(t, 4, "a=random random random random")
 	if s := seatOf(t, a); s != 0 {
 		t.Fatalf("the changed player holds seat %d in game 0, the example needs 0", s)
 	}
@@ -304,11 +304,11 @@ func TestComparisonMatchesItsDefinitions(t *testing.T) {
 		first, second string
 		changed       int // index among the first run's different players
 	}{
-		{"a=rule random random random", "a=random random random random", 0},
-		{"a=rule a=rule random random", "a=rule:SideLength=0.6 a=rule:SideLength=0.6 random random", 0},
-		{"random a=rule random random", "random a=rule:SideLength=0.6 random random", 1},
-		{"rule random rule:RuffVoid=0.5 random", "rule rule:SideLength=0.6 rule:RuffVoid=0.5 rule:SideLength=0.6", 1},
-		{"a=rule rule rule rule", "a=rule:SideLength=0.6 rule rule rule", 0},
+		{"a=reckoner random random random", "a=random random random random", 0},
+		{"a=reckoner a=reckoner random random", "a=reckoner:SideLength=0.6 a=reckoner:SideLength=0.6 random random", 0},
+		{"random a=reckoner random random", "random a=reckoner:SideLength=0.6 random random", 1},
+		{"reckoner random reckoner:RuffVoid=0.5 random", "reckoner reckoner:SideLength=0.6 reckoner:RuffVoid=0.5 reckoner:SideLength=0.6", 1},
+		{"a=reckoner reckoner reckoner reckoner", "a=reckoner:SideLength=0.6 reckoner reckoner reckoner", 0},
 	}
 	rapid.Check(t, func(t *rapid.T) {
 		tc := rapid.SampledFrom(cases).Draw(t, "case")
@@ -415,7 +415,7 @@ func TestComparisonMatchesItsDefinitions(t *testing.T) {
 // Criteria 14 and 15.
 func TestComparisonFromRecordsMatchesDirectAdds(t *testing.T) {
 	t.Parallel()
-	a := specsHeader(t, 8, "a=rule random random random")
+	a := specsHeader(t, 8, "a=reckoner random random random")
 	b := specsHeader(t, 8, "a=random random random random")
 	reportA, _, recordA := runAll(t, a, 2)
 	reportB, _, recordB := runAll(t, b, 2)
@@ -491,11 +491,11 @@ func TestComparisonFromRecordsMatchesDirectAdds(t *testing.T) {
 	}
 }
 
-// fixture for the printed comparison: four games, the changed player (rule)
+// fixture for the printed comparison: four games, the changed player (reckoner)
 // holding each seat once.
 func printFixture(t tb) simulator.Comparison {
 	t.Helper()
-	a, b := specsHeader(t, 4, "a=rule random random random"), specsHeader(t, 4, "a=random random random random")
+	a, b := specsHeader(t, 4, "a=reckoner random random random"), specsHeader(t, 4, "a=random random random random")
 	seatings := seatingsOf(t, a)
 	c := mustComparison(t, a, b)
 	for n := range 4 {
@@ -574,7 +574,7 @@ func TestPrintComparison(t *testing.T) {
 
 func TestPrintComparisonOfOneGameHasNoMargins(t *testing.T) {
 	t.Parallel()
-	a, b := specsHeader(t, 4, "a=rule random random random"), specsHeader(t, 4, "a=random random random random")
+	a, b := specsHeader(t, 4, "a=reckoner random random random"), specsHeader(t, 4, "a=random random random random")
 	c := mustComparison(t, a, b)
 	addPair(t, &c, plainGame(0), plainGame(0))
 	out := printedComparison(t, c)
@@ -592,7 +592,7 @@ func TestPrintMarksUnversionedAndFaultyRuns(t *testing.T) {
 	const unversioned = "Built from code that matches no commit: these runs cannot be tied to a version."
 	const faulty = "A player made faulty moves: this comparison is not valid."
 	base := func() (simulator.Header, simulator.Header) {
-		return specsHeader(t, 4, "a=rule random random random"), specsHeader(t, 4, "a=random random random random")
+		return specsHeader(t, 4, "a=reckoner random random random"), specsHeader(t, 4, "a=random random random random")
 	}
 	run := func(a, b simulator.Header, faults1, faults2 *[engine.Seats]int) (simulator.Comparison, string) {
 		c := mustComparison(t, a, b)
@@ -659,7 +659,7 @@ func (w *failingWriter) Write(p []byte) (int, error) {
 func TestPrintReturnsTheWritersError(t *testing.T) {
 	t.Parallel()
 	faultyFixture := func() simulator.Comparison {
-		a := specsHeader(t, 4, "a=rule random random random")
+		a := specsHeader(t, 4, "a=reckoner random random random")
 		b := specsHeader(t, 4, "a=random random random random")
 		c := mustComparison(t, a, b)
 		g := plainGame(0)

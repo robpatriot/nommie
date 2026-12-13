@@ -17,18 +17,18 @@ func TestParsePlayerRejectsInexactNames(t *testing.T) {
 	t.Parallel()
 	errs := []string{
 		// A name that differs from the field in case.
-		"rule:sidelength=0.6",
-		"rule:SIDELENGTH=0.6",
-		"rule:ruffVoid=0.5",
+		"reckoner:sidelength=0.6",
+		"reckoner:SIDELENGTH=0.6",
+		"reckoner:ruffVoid=0.5",
 		// Two spellings of one field, and one field twice.
-		"rule:SideLength=0.6,sidelength=0.3",
-		"rule:sidelength=0.6,SideLength=0.6",
-		"rule:RuffVoid=0.5,RuffVoid=0.25",
+		"reckoner:SideLength=0.6,sidelength=0.3",
+		"reckoner:sidelength=0.6,SideLength=0.6",
+		"reckoner:RuffVoid=0.5,RuffVoid=0.25",
 		// A null that would pass for a setting made.
-		"rule:SideLength=null",
-		"rule:RuffVoid=null",
+		"reckoner:SideLength=null",
+		"reckoner:RuffVoid=null",
 		// Nothing after the colon.
-		"rule:",
+		"reckoner:",
 	}
 	for _, spec := range errs {
 		t.Run(spec, func(t *testing.T) {
@@ -43,9 +43,9 @@ func TestParsePlayerRejectsInexactNames(t *testing.T) {
 func TestBadHeadersAreRefused(t *testing.T) {
 	t.Parallel()
 	defaults := ai.DefaultSettings()
-	// One rule player and three random: a cycle of 4 seatings.
+	// One Reckoner and three random: a cycle of 4 seatings.
 	valid := func(t *testing.T) simulator.Header {
-		return newHeader(t, 1, 4, "rule", "random", "random", "random")
+		return newHeader(t, 1, 4, "reckoner", "random", "random", "random")
 	}
 	tests := []struct {
 		name   string
@@ -58,7 +58,7 @@ func TestBadHeadersAreRefused(t *testing.T) {
 		{"zero games", func(h *simulator.Header) { h.Games = 0 }},
 		{"negative games", func(h *simulator.Header) { h.Games = -4 }},
 		{"unknown kind", func(h *simulator.Header) { h.Players[1].Kind = "other" }},
-		{"rule without settings", func(h *simulator.Header) { h.Players[0].Settings = nil }},
+		{"reckoner without settings", func(h *simulator.Header) { h.Players[0].Settings = nil }},
 		{"random with settings", func(h *simulator.Header) { h.Players[2].Settings = &defaults }},
 	}
 	for _, tt := range tests {

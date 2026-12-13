@@ -345,6 +345,8 @@ const (
 	AiPersonality_AI_PERSONALITY_UNSPECIFIED AiPersonality = 0
 	// Chooses among the legal moves with equal chance.
 	AiPersonality_AI_PERSONALITY_RANDOM AiPersonality = 1
+	// The strong player.
+	AiPersonality_AI_PERSONALITY_RECKONER AiPersonality = 2
 )
 
 // Enum value maps for AiPersonality.
@@ -352,10 +354,12 @@ var (
 	AiPersonality_name = map[int32]string{
 		0: "AI_PERSONALITY_UNSPECIFIED",
 		1: "AI_PERSONALITY_RANDOM",
+		2: "AI_PERSONALITY_RECKONER",
 	}
 	AiPersonality_value = map[string]int32{
 		"AI_PERSONALITY_UNSPECIFIED": 0,
 		"AI_PERSONALITY_RANDOM":      1,
+		"AI_PERSONALITY_RECKONER":    2,
 	}
 )
 
@@ -2186,10 +2190,11 @@ const file_nommie_v1_game_proto_rawDesc = "" +
 	"\x15PHASE_TRUMP_SELECTION\x10\x03\x12\x11\n" +
 	"\rPHASE_PLAYING\x10\x04\x12\x12\n" +
 	"\x0ePHASE_FINISHED\x10\x05\x12\x13\n" +
-	"\x0fPHASE_ABANDONED\x10\x06*J\n" +
+	"\x0fPHASE_ABANDONED\x10\x06*g\n" +
 	"\rAiPersonality\x12\x1e\n" +
 	"\x1aAI_PERSONALITY_UNSPECIFIED\x10\x00\x12\x19\n" +
-	"\x15AI_PERSONALITY_RANDOM\x10\x01*y\n" +
+	"\x15AI_PERSONALITY_RANDOM\x10\x01\x12\x1b\n" +
+	"\x17AI_PERSONALITY_RECKONER\x10\x02*y\n" +
 	"\fAiDifficulty\x12\x1d\n" +
 	"\x19AI_DIFFICULTY_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14AI_DIFFICULTY_STRONG\x10\x01\x12\x18\n" +

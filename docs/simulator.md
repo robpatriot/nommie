@@ -11,7 +11,7 @@ the server makes them, so a simulated game is played as a real one is.
 ## Running it
 
 ```
-just simulate -games 240 -o ~/runs/rule-v-random.jsonl rule random random random
+just simulate -games 240 -o ~/runs/reckoner-v-random.jsonl reckoner random random random
 ```
 
 **Keep records outside the checkout.** The program creates the file after
@@ -22,15 +22,15 @@ untracked file blocks the cleanup of a worktree.
 **Output is short by default, and detail is asked for by a flag that
 narrows it.** The output is read after every run, often by an agent.
 
-- Four players are named. A player is `random`, `rule`, or `rule` with
-  settings that differ from the defaults: `rule:SideLength=0.6,RuffVoid=0.5`.
+- Four players are named. A player is `random`, `reckoner`, or `reckoner` with
+  settings that differ from the defaults: `reckoner:SideLength=0.6,RuffVoid=0.5`.
   A setting is named by its field in `ai.Settings`, spelled exactly. The
   simulator sets the field and knows nothing of what it means. An unknown
-  name, a value of the wrong type, a name given twice and `rule:` with
+  name, a value of the wrong type, a name given twice and `reckoner:` with
   nothing after it are errors.
 - A player may have a label, one or more ASCII letters and digits before an
-  `=`: `a=rule`, `b=rule:RuffVoid=0.5`. Two players are the same player only
-  when kind, settings and label all match, so `a=rule b=rule rule rule` is
+  `=`: `a=reckoner`, `b=reckoner:RuffVoid=0.5`. Two players are the same player only
+  when kind, settings and label all match, so `a=reckoner b=reckoner reckoner reckoner` is
   three different players. A label changes nothing in how a player plays;
   it is how one configuration is seated against itself.
 - `-games` is rounded up to a whole number of seating cycles.
@@ -278,7 +278,7 @@ bid (the bid plus 10 less the round's score, 0 for a bid made). Shares are
 given with `n` and no margin: the samples of one game are not independent.
 
 ```
-just simulate bids -by hand,chose -player a=rule ~/runs/base.jsonl
+just simulate bids -by hand,chose -player a=reckoner ~/runs/base.jsonl
 ```
 
 `simulator bids RECORD` plays a kept record's games again and prints the
@@ -291,8 +291,8 @@ program's; the second gives the games and the seed. A run with faulty
 moves is marked last.
 
 **Replay.** `simulator.Replay` plays a record's games on the workers and
-returns the report and the table that `Run` returned. 2400 games of the
-rule player replay in seconds, so the counts are not stored. It refuses a
+returns the report and the table that `Run` returned. 2400 games of
+Reckoner replay in seconds, so the counts are not stored. It refuses a
 build whose commit, Go version or processor type differs from the
 header's before playing; a modified build is replayed. It reads the record
 to its end and refuses a game whose scores, winners or faults differ from
@@ -301,8 +301,8 @@ the game played again, and anything the record reader refuses.
 ## Comparing two runs
 
 ```
-just simulate -games 2400 -seed 1 -o ~/runs/base.jsonl a=rule rule rule rule
-just simulate -games 2400 -seed 1 -o ~/runs/side-length.jsonl a=rule:SideLength=0.6 rule rule rule
+just simulate -games 2400 -seed 1 -o ~/runs/base.jsonl a=reckoner reckoner reckoner reckoner
+just simulate -games 2400 -seed 1 -o ~/runs/side-length.jsonl a=reckoner:SideLength=0.6 reckoner reckoner reckoner
 just simulate compare ~/runs/base.jsonl ~/runs/side-length.jsonl
 ```
 
@@ -321,12 +321,12 @@ settings, would otherwise print a plausible number. Runs built from
 modified code are compared and marked, as a run is.
 
 **The seating pattern** is which of the four named players are the same:
-`a=rule random random random` is 0,1,1,1 and `random a=rule random random`
+`a=reckoner random random random` is 0,1,1,1 and `random a=reckoner random random`
 is 0,1,0,0. It decides the cycle of seatings, so two runs give each seat to
 corresponding players only when their patterns are equal. Labels are not
 compared and change nothing in play. **Name the player under test as a
 different player from its opponents, with a label**, as in
-`a=rule rule rule rule`: without one, `rule rule rule rule` is one player in
+`a=reckoner reckoner reckoner reckoner`: without one, `reckoner reckoner reckoner reckoner` is one player in
 four seats, and changing one seat changes the pattern.
 
 **The table** has a row for every different player, the changed one first
@@ -351,7 +351,7 @@ either run made a faulty move as not valid.
 ## The control checks
 
 ```
-just simulate control -runs 200 -games 240 -seed 1 a=rule b=rule c=rule d=rule
+just simulate control -runs 200 -games 240 -seed 1 a=reckoner b=reckoner c=reckoner d=reckoner
 ```
 
 `simulator control` plays `-runs` runs (default 100) of the four players,

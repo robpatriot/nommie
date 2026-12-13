@@ -21,8 +21,8 @@ import (
 
 // Kinds of player.
 const (
-	KindRandom = "random"
-	KindRule   = "rule"
+	KindRandom   = "random"
+	KindReckoner = "reckoner"
 )
 
 // Player is one of the four players named for a run.
@@ -34,15 +34,15 @@ type Player struct {
 	// empty for a player named without one.
 	Label string `json:"label,omitempty"`
 	Kind  string `json:"kind"`
-	// Settings is every setting of a rule player, the defaults included, so
+	// Settings is every setting of a Reckoner, the defaults included, so
 	// that a record still says what was played after the defaults change. It
 	// is nil for a kind that has none.
 	Settings *ai.Settings `json:"settings,omitempty"`
 }
 
 // ParsePlayer reads a player as it is named on the command line: an
-// optional label and "=", a kind, and for a rule player any settings that
-// differ from the defaults, as in "a=rule:SideLength=0.6,RuffVoid=0.5". Each
+// optional label and "=", a kind, and for a Reckoner any settings that
+// differ from the defaults, as in "a=reckoner:SideLength=0.6,RuffVoid=0.5". Each
 // setting is named by its field in ai.Settings; what a field means is the AI
 // package's business.
 func ParsePlayer(spec string) (Player, error) {
@@ -71,16 +71,16 @@ func parseBody(spec string) (Player, error) {
 			return Player{}, errors.New("the random player has no settings")
 		}
 		return Player{Kind: KindRandom}, nil
-	case KindRule:
+	case KindReckoner:
 		settings := ai.DefaultSettings()
 		if hasOverrides {
 			if err := override(&settings, overrides); err != nil {
 				return Player{}, err
 			}
 		}
-		return Player{Kind: KindRule, Settings: &settings}, nil
+		return Player{Kind: KindReckoner, Settings: &settings}, nil
 	}
-	return Player{}, fmt.Errorf("unknown kind %q; the kinds are %s and %s", kind, KindRandom, KindRule)
+	return Player{}, fmt.Errorf("unknown kind %q; the kinds are %s and %s", kind, KindRandom, KindReckoner)
 }
 
 // validLabel reports whether a label is one or more ASCII letters and
@@ -163,9 +163,9 @@ func (p Player) seated() (ai.Player, error) {
 	switch {
 	case p.Kind == KindRandom && p.Settings == nil:
 		return nil, nil
-	case p.Kind == KindRule && p.Settings != nil:
-		return ai.NewRulePlayer(*p.Settings), nil
-	case p.Kind == KindRandom || p.Kind == KindRule:
+	case p.Kind == KindReckoner && p.Settings != nil:
+		return ai.NewReckonerPlayer(*p.Settings), nil
+	case p.Kind == KindRandom || p.Kind == KindReckoner:
 		return nil, fmt.Errorf("player %q: a %s player's settings are wrong", p.Name, p.Kind)
 	}
 	return nil, fmt.Errorf("player %q: unknown kind %q", p.Name, p.Kind)

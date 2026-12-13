@@ -1,7 +1,7 @@
 // Command simulator plays games between AI players in memory and reports how
 // they ended. It needs no database and no server.
 //
-//	simulator -games 240 -o ../runs/run.jsonl rule random random random
+//	simulator -games 240 -o ../runs/run.jsonl reckoner random random random
 //
 // A run's report goes to standard output: the standings, the differences
 // between each pair of players, a table of each player's bids against the
@@ -10,12 +10,12 @@
 // file named by -o. How each player did beside each other is printed only
 // with -neighbours.
 //
-//	simulator bids -by hand,chose -player a=rule ../runs/run.jsonl
+//	simulator bids -by hand,chose -player a=reckoner ../runs/run.jsonl
 //
 // The bids command plays a kept record's games again, checking each against
 // the record, and prints the bids against the tricks cut as asked.
 //
-//	simulator control -runs 100 a=rule b=rule rule rule
+//	simulator control -runs 100 a=reckoner b=reckoner reckoner reckoner
 //
 // A control check plays many runs and writes no record: where the margins
 // of error of each pair fell goes to standard output.
@@ -339,8 +339,8 @@ func compare(args []string, stdout, stderr io.Writer) error {
 	return comparison.Print(stdout)
 }
 
-const playerUsage = "A player is random, rule, or rule with settings: rule:SideLength=0.6,RuffVoid=0.5.\n" +
-	"A label before it, as in a=rule, makes it a different player from the same one under another label."
+const playerUsage = "A player is random, reckoner, or reckoner with settings: reckoner:SideLength=0.6,RuffVoid=0.5.\n" +
+	"A label before it, as in a=reckoner, makes it a different player from the same one under another label."
 
 // options are the flags a run and a control check share.
 type options struct {

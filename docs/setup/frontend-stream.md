@@ -38,9 +38,6 @@ turned down.
      every six seconds for each backend. A test tells the backends apart
      by `docker service logs nommie-local_backend`, which labels each
      request line with its task.
-   - `ChangeAI` is not called by the page, and the AI panel has no menu of
-     personality or difficulty: both wait for the AI track to name its
-     players.
 8. **The lobby lists, the history, settings, admin and the guide.** The
    back end for all of them is built (`docs/api.md`). Add TanStack Query
    here (D-34). It may be split when reached.
