@@ -609,7 +609,7 @@ func TestBidTablePrintRefusesAPlayerOfNoRun(t *testing.T) {
 // Criterion 14: the name is the player's name as first named.
 func TestBidTablePlayerIsFoundByName(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 1, 12, "a=rule", "b=rule", "rule", "rule:ReadBids=false")
+	h := makeHeader(t, 1, 12, "a=rule", "b=rule", "rule", "rule:SideLength=0.6")
 	cells := []simulator.BidCell{
 		{Player: 0, Hand: 4, Position: 1, Bid: 1, Tricks: 1, Count: 1},
 		{Player: 1, Hand: 4, Position: 1, Bid: 1, Tricks: 1, Count: 2},

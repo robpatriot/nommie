@@ -35,10 +35,10 @@ idea still to be tried.
 2. **A strong player with perfect memory comes first.** The medium and weak
    levels (O-33) wait for it.
 3. **No AI player ever targets an individual opponent.** While its own bid
-   can be made, a player counts only its own score. Once its bid is lost it
-   may play so that as few opponents as possible make theirs, counting all
-   alike. This gives up a point for each trick let go, so it is a switch
-   whose cost is to be measured.
+   can be made, a player counts only its own score. Spoiling once its own
+   bid is lost, so that as few opponents as possible make theirs, was
+   measured and removed: see "Measured and removed". The rule against
+   targeting one opponent stands.
 4. **Players are measured against other AI players only.** No record of
    human games exists. To make that safer: a varied opponent pool with
    crude players in it, and an opponent tuned to beat the candidate, since
@@ -50,16 +50,15 @@ idea still to be tried.
    replaying identically.
 6. **Bidding: the two cases are never merged into one estimate of tricks.**
    A bid is scored as the bid that wins the choice of trump and as a bid
-   under someone else's trump. The two scores are weighed by the chance
-   that the bid stays highest. That chance depends on how many bid later,
-   how many tricks are left unclaimed, and the size of the bid against the
-   hand: 3 on a 4-card hand is nearly safe; 2 on an 11-card hand is likely
-   to be outbid; 3 on a 12-card hand after bids of 1 and 1 leaves 7
-   unclaimed, so the dealer is likely to go higher.
+   under someone else's trump. It takes the first score when no earlier bid
+   equals or exceeds it, and the second otherwise. An estimate of the
+   chance that a later bidder goes higher was measured and removed (see
+   "Measured and removed"); it waits for measured frequencies of being
+   outbid.
 7. **Switches are kept light.** A piece of reasoning gets a switch only
    while its worth is in doubt, and the switch is deleted once it is
    measured. The simulator compares any two configurations and knows
-   nothing of switches.
+   nothing of switches. No switch exists at present.
 8. **No stored trace of a player's reasoning.** Games replay identically,
    so a decision can be re-run. Each decision scores every legal choice
    before choosing, so those scores can be read on a recorded position.
@@ -75,6 +74,26 @@ idea still to be tried.
     final rounds.
 11. **The simulator is finished before this stream goes further**, so that
     the remaining work is done against measurements.
+12. **Two line-ups judge a change.** Copies decides: the candidate in one
+    seat against three of the current rule player,
+    `a=<candidate> rule rule rule`. Mixed is a safety check:
+    `a=<candidate> rule random random`; a change must not clearly lose
+    there, and a gain there alone keeps nothing. Each better player joins
+    the pool as it arrives. The random player is the only other player, and
+    tuning to beat it works against the goal.
+13. **The rule for keeping reasoning or moving a number.** Kept when the
+    score gain's interval is clear of zero on two seeds, in copies, at 2,400
+    games each. Removed when negative or zero. In doubt when the interval
+    contains zero on either seed: play up to 9,600 games on each seed, and
+    remove if it still contains zero. A clear fall in the share of wins on
+    either seed stops a change whatever the score says, and is reported. A
+    fixed least gain, such as half a point, was rejected: a small gain that
+    is clearly real costs nothing to keep.
+14. **The strongest player at the time is made selectable by a host once
+    the front end's setup screen exists.** Until then the rule player is not
+    tuned for people: no person can play any AI player before that screen
+    exists, and the sampling step may come first and decide which player it
+    is.
 
 ## From the v2 players
 
@@ -106,9 +125,9 @@ All of it is in `internal/ai`, with one change to the engine.
   - It chooses trump by the same calculation.
   - It plays the card with the best score to expect, from the chance that
     the card wins the trick in progress and the worth of the cards kept.
-  - Once its bid is lost it spoils as point 3 describes.
-- `settings.go`: `Settings`, five switches and every number the reasoning
-  uses, and `DefaultSettings`.
+  - Once its bid is lost it takes every trick it can.
+- `settings.go`: `Settings`, ten numbers and no switch, and
+  `DefaultSettings`.
 - `turn.go`: `TakeTurnWith`, which takes a player for each seat and falls
   back to the seat's labels where none is given. The simulator seats a
   player built from settings with it. `TakeTurn` is unchanged for the
@@ -123,18 +142,18 @@ Tests cover the toolkit's facts, that every move is legal, that a game
 replays identically and that a faulty player cannot stop a game. They do not
 check how the player chooses.
 
-**Not measured.** Every number in `DefaultSettings` is a judgement. One
-rough run of 150 games during the build, not kept, gave:
+**Measured.** Four copies of the player, 2,400 games: mean score 183.67
+(seed 1) and 184.14 (seed 2); bids made 52.9%; mean bid 1.53 against mean
+tricks 1.77; a mean decision takes about 53 µs. By hand size, seed 1:
 
-| Check | Result |
-|---|---|
-| One rule player against three random players | won 149 of 150 |
-| Four rule players: bids made | 52% |
-| Four rule players, 13-card rounds: mean bid, mean tricks | 2.40, 3.25 |
-| Four rule players, 2-card rounds: mean bid, mean tricks | 0.53, 0.50 |
+| Hand size | Mean bid, chooser and not | Mean tricks, chooser and not |
+|---|---|---|
+| 2 cards | 1.49, 0.22 | 1.42, 0.19 |
+| 8 cards | 3.46, 1.29 | 3.79, 1.40 |
+| 13 cards | 4.58, 1.79 | 5.23, 2.59 |
 
-It plays sensibly and bids about a trick too low in the largest rounds.
-That was left untuned on purpose: it is the first thing to calibrate.
+Every number in `DefaultSettings` is still a judgement; "The numbers"
+below says what was tried.
 
 **Known simplifications**
 
@@ -143,18 +162,114 @@ That was left untuned on purpose: it is the first thing to calibrate.
 - Each card's chance of winning is treated as independent of the others,
   and a card is valued as a chance, not as something the player can choose
   to win or lose with.
-- The chance that a later bidder goes higher (`keepsChoice`) is a guess, to
-  be replaced by measured frequencies.
+- Nothing estimates whether a later bidder goes higher.
 - The rule player's `bids`, `trumps` and `plays` give the score of every
   choice but are not exported. Examining a position from outside the
   package needs an exported way to get them.
 
+## Measured and removed
+
+Every figure is of one changed player in one seat against three others,
+2,400 games, paired with a baseline run on the same seed. Differences are
+the changed player's mean final score, the candidate less the baseline,
+with the 95% margin. "Old baseline" is the player with every switch on;
+"new baseline" is the old one with `OverbidChance` and `SpoilWhenLost` off.
+The code of each switch is in `main` at commit `cb2226d`. At that commit a
+measurement is reproduced by, for example,
+`just simulate -games 2400 -seed 1 -o FILE a=rule:OverbidChance=false rule rule rule`,
+compared with the baseline `a=rule rule rule rule` on the same seed. All
+four were measured against copies only.
+
+**`OverbidChance`**, with its numbers `Alignment` and `LaterBidFloor`.
+For a bid that would lead the bidding, it weighed the chance that a later
+bidder goes higher and takes the choice of trump, from a Poisson guess at
+each later bid. Off against the old baseline scored +0.67 ±0.34 (seed 1)
+and +0.56 ±0.33 (seed 2). Raising `Alignment` to 0.9 gained +0.28 ±0.23
+and `LaterBidFloor` to 0.6 gained +0.16 ±0.10 (seed 1), each making being
+outbid look more likely, while switching the estimate off gained more: the
+estimate was wrong in shape, not only in size. A new attempt needs, from
+the simulator, how often a bid that led was then outbid, by hand size,
+tricks unclaimed and number still to bid.
+
+**`SpoilWhenLost`.** Once its bid was lost, the player played so that as
+few opponents as possible made theirs. Off against the old baseline scored
++0.48 ±0.05 and +0.46 ±0.05, with the share of wins at 0.0% ±0.6% and
++0.2% ±0.7%. Each opponent gained +0.14 ±0.11 (seed 1): spoiling cost the
+player more than three times what it cost each opponent, one point given up
+for each trick, whoever the opponents are. A new attempt needs a measure of
+the chance of winning late in a game, with risk by standing.
+
+**`ReadNeeds`**, with its numbers `WillNeeding`, `WillOnTarget` and
+`WillOver`. It judged how likely each opponent still to play was to take a
+trick it could take, by whether it still needed tricks. Off against the new
+baseline scored +0.68 ±0.45 and +0.72 ±0.47. With it on and `WillOnTarget`
+raised from 0.15, the gain over the new baseline was +0.33 ±0.27 and
++0.46 ±0.28 at 0.5, +0.41 ±0.33 and +0.55 ±0.34 at 0.7, +0.37 ±0.37 and
++0.68 ±0.39 at 0.85: the weaker the reasoning, the better, and nothing beat
+off. `WillOver` and `WillNeeding` at 1.0 changed nothing that could be
+seen. The belief is true of the opponents measured, copies that duck once
+they have their bid, so the fault is probably in how the belief was used;
+this is a judgement. A new attempt needs a new use of the belief, and
+opponents that are not copies.
+
+**`AnticipateLost`**, with the helper `sureWinners`. It treated a bid as
+lost as soon as the hand held more certain trump winners than the bid had
+room for. Off against the old baseline scored +0.08 ±0.02 on both seeds;
+against the new baseline every game played identically with it on or off.
+A new attempt needs nothing: it had no effect once spoiling was gone.
+
+**The three removals together**, old player against new in one seat:
+
+| Opponents | Seed 1 | Seed 2 |
+|---|---|---|
+| `rule rule rule` | +1.56 ±0.56 | +1.62 ±0.55 |
+| `rule random random` | +0.83 ±0.50 | +1.10 ±0.51 |
+| `random random random` | +0.77 ±0.47 | +0.41 ±0.47 |
+
+The share of wins did not fall clearly in any of the six.
+
+**`ReadBids`, kept**, always on, with its numbers `BidPressure`,
+`MinBidScale` and `MaxBidScale`: it scales a hand's worth by how much the
+bids already made claim. Off scored −1.17 ±0.50 and −0.99 ±0.52 against the
+old baseline, and −1.29 ±0.50 and −1.20 ±0.51 against the new one.
+
+## The numbers
+
+The judged numbers were tried one at a time, in the old player, on seed 1,
+against copies; none was confirmed on a second seed or measured in the new
+player.
+
+| Number | Default | Tried | Score |
+|---|---|---|---|
+| `FollowDiscount` | 0.85 | 0.7 | −0.77 ±0.55 |
+| | | 1.0 | −1.08 ±0.54 |
+| | | 1.15 | −3.39 ±0.70 |
+| `SuitLedChance` | 0.25 | 0.18 | +0.79 ±0.72 |
+| | | 0.35 | −4.06 ±0.72 |
+| `LaterRoundDiscount` | 0.6 | 0.4 | −2.44 ±0.79 |
+| | | 0.8 | +0.10 ±0.89 |
+| `SideLength` | 0.3 | 0.1 | +0.11 ±0.19 |
+| | | 0.6 | −0.62 ±0.27 |
+| `RuffVoid` | 0.6 | 0.4 | +0.21 ±0.43 |
+| | | 0.8 | −1.64 ±0.53 |
+| `RuffSingleton` | 0.3 | 0.15 | −0.07 ±0.32 |
+| | | 0.5 | +0.09 ±0.45 |
+| `BidPressure` | 0.5 | 0.25 | −0.41 ±0.37 |
+| | | 0.8 | +0.36 ±0.37 |
+| `MaxBidScale` | 1.3 | 1.6 | +0.02 ±0.03 |
+| `NoTrumpsChance` | 0.1 | 0.25 | −0.35 ±0.22 |
+
+The bid table shows mean tricks above mean bid at almost every hand size,
+yet every change that raises the bids loses points. The player makes about
+53% of its bids and makes fewer when it bids higher. The gap is in what the
+player can do with a hand, not in the numbers.
+
 ## What is left, in order
 
-1. **The simulator**, in its own stream. This stream resumes when it can
-   compare two configurations.
+1. **The simulator**, in its own stream. Done.
 2. **Calibrate the rule player:** bids against tricks, then each switch
-   with and without, then the numbers.
+   with and without, then the numbers. Done for the switches; for the
+   numbers, nothing was found to gain.
 3. **The sampling player** (point 9), as one switch.
 4. **More reasoning for the rule player**, each piece measured: see the
    table below.
@@ -185,12 +300,12 @@ to be confirmed by measurement, not assumed.
 |---|---|
 | Bid for the best expected score with the bonus, from the chance of each trick count | Built |
 | Value a hand by steerability: high and low together, weak bare middle cards, low cards as a way to lose | Partly: low cards guarding a middle card are counted; choosing to win or lose is not modelled |
-| Condition the bid on bids made and on how far the total is over or under | Built as the `ReadBids` switch and in `keepsChoice`; unmeasured |
+| Condition the bid on bids made and on how far the total is over or under | Built and kept, worth about a point; the estimate of being outbid was removed. See "Measured and removed" |
 | Bid down on hands of low cards | Emerges |
 | Trump choice by length, entries, and the voids and short suits created; the bid includes that ruffing value | Built, in one valuation; entries are not modelled |
 | Plan for the rule on the last bidder | Only as a legal-move limit; no planning. Stage 4 |
 | Budget bids of 0 by looking ahead; a forced bid is cheapest where the seat bids first, since a 2 there claims both tricks and the trump | Stage 4. Test against opponents that back off and ones that do not |
-| Two-card rounds: 0 the default, 2 a claim on both, 1 forced or awkward; do not match a bid already made; the last bidder after three 0s may claim 2 | Stage 4. An equal bid made earlier already keeps the trump choice in `keepsChoice` |
+| Two-card rounds: 0 the default, 2 a claim on both, 1 forced or awkward; do not match a bid already made; the last bidder after three 0s may claim 2 | Stage 4. An equal bid made earlier keeps the trump choice in `bids` |
 | A player that has used three 0s is forced up, so its bid may be weaker than it looks | Stage 4 |
 | In a balanced deal the fourth card of a suit is usually a winner | Covered by the length part of `worth`; check in calibration |
 
@@ -201,15 +316,15 @@ to be confirmed by measurement, not assumed.
 | Play uncertain middle cards early to learn whether they win | Not built. Sampling cannot value it either; needs its own rule. Stage 4 |
 | Keep options open unless the bid is safe | Emerges in part |
 | Past the bid, take every trick | Built |
-| Bid lost: spoil generally, never one player | Built as the `SpoilWhenLost` switch |
-| Decide early that the bid is lost, before the count proves it | Built for certain trump winners (`AnticipateLost`); nothing for a bid that will fall short. Stage 4 |
-| Spot opponents past their bids, and big bidders with few tricks who are sitting on trumps | Opponents past their bids are read (`ReadNeeds`); the trump inference is stage 5 |
-| Lead low when wanting to lose, lower when the table has what it bid | Emerges through `ReadNeeds`; confirm, else stage 4 |
+| Bid lost: spoil generally, never one player | Measured and removed. See "Measured and removed" |
+| Decide early that the bid is lost, before the count proves it | Measured and removed for certain trump winners (see "Measured and removed"); nothing for a bid that will fall short. Stage 4 |
+| Spot opponents past their bids, and big bidders with few tricks who are sitting on trumps | Not built; `ReadNeeds` was measured and removed (see "Measured and removed"). The trump inference is stage 5 |
+| Lead low when wanting to lose, lower when the table has what it bid | Not built. Stage 4 |
 | Duck with the highest card that loses; discard dangerous cards when void | Emerges |
 | Lose a trick on purpose to make an opponent spend a top card | Not built. Stage 4 |
-| Reassess after every trick how far the table is from its bids; players help each other when the gap is small | Each seat's need is re-read at every decision; the table-wide gap is not used. Stage 4 |
+| Reassess after every trick how far the table is from its bids; players help each other when the gap is small | Not built. Stage 4 |
 | Endgame: work through every possible deal when few cards are unseen, by unseen cards not cards in hand; else sample | Stages 3 and 5 |
-| More risk when trailing | Last |
+| More risk when trailing, including spoiling late in a close game, where a rival's bonus decides the winner | Last |
 | Styles: winning early against probing first; own hand against opponents | Stage 6 |
 
 **From outside**
@@ -223,7 +338,7 @@ in a game as a chance of winning.
 
 ## What the AI players need from the simulator
 
-To restart this stream:
+To restart this stream, all met:
 
 - any two configurations compared, each seat given a player with
   `ai.TakeTurnWith`;
@@ -240,7 +355,23 @@ Later, as a stage needs it:
 - the games a player lost, to replay;
 - the time each decision takes;
 - for styles: how high each player bids, what it chooses as trump and how
-  often it leads trumps.
+  often it leads trumps;
+- one command that measures many candidates against one baseline and
+  prints one row for each, wanted when tuning means hundreds of runs.
+
+## Points for the next design session
+
+These are points to raise, not a plan of the next unit.
+
+- Why higher bids lose is unexplained, and is the largest known weakness.
+- `SuitLedChance` 0.18 and `BidPressure` 0.8 are the two changes worth
+  measuring again in the new player, on two seeds.
+- The mixed line-up should become one player of each kind when the
+  sampling player exists.
+- The step that makes the strongest player selectable is ready when the
+  front end's setup screen exists (`frontend-stream.md`), and needs a first
+  name that does not describe how the player plays.
+- Every result so far is against copies or the random player.
 
 ## Learned the hard way
 
@@ -252,3 +383,10 @@ Later, as a stage needs it:
 - The branch had no commits when `main` moved on. With the work
   uncommitted, it was set aside under a named stash, the branch moved
   forward, and the work put back.
+- A switch's worth depends on the others: `AnticipateLost` went from a
+  small cost to no effect once spoiling was removed, so the remaining
+  switches are measured again after each removal.
+- A change that raises the bids is not shown to be good by the bid table;
+  only the paired score decides.
+- Settings given on the command line let a design session measure without
+  changing code, so a plan can state what play the code must reproduce.

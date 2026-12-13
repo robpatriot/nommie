@@ -1,7 +1,5 @@
 package ai
 
-import "math"
-
 // choose returns the number of ways to pick k things from n, or 0 when that
 // cannot be done.
 func choose(n, k int) float64 {
@@ -59,20 +57,4 @@ func trickCounts(chances []float64) []float64 {
 		counts[0] *= 1 - win
 	}
 	return counts
-}
-
-// poissonAtMost returns the chance that a Poisson count with the given mean
-// is at most limit.
-func poissonAtMost(limit int, mean float64) float64 {
-	if mean <= 0 {
-		return 1
-	}
-	// Each term is the one before it times mean/k, starting from e^-mean;
-	// summing the ratios first keeps the exponential to one call.
-	term, sum := 1.0, 1.0
-	for k := 1; k <= limit; k++ {
-		term *= mean / float64(k)
-		sum += term
-	}
-	return min(sum*math.Exp(-mean), 1)
 }

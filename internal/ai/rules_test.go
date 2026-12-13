@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"fmt"
 	"math"
 	"reflect"
 	"slices"
@@ -62,59 +63,16 @@ func checkOptions(t *testing.T, p RulePlayer, state engine.State) {
 	}
 }
 
-func TestSureWinners(t *testing.T) {
-	t.Parallel()
-	card := func(r engine.Rank, s engine.Suit) engine.Card { return engine.Card{Rank: r, Suit: s} }
-	set := func(list ...engine.Card) cards { return cardsOf(list) }
-
-	for _, tc := range []struct {
-		name  string
-		trump engine.Trump
-		hand  cards
-		gone  cards // played in earlier tricks: neither unseen nor in the trick
-		trick cards
-		want  int
-	}{
-		{"no trump suit", engine.NoTrumps,
-			set(card(engine.Ace, engine.Spades), card(engine.Ace, engine.Hearts)), 0, 0, 0},
-		{"held ace of trumps", engine.TrumpSpades,
-			set(card(engine.Ace, engine.Spades)), 0, 0, 1},
-		{"king under an unseen ace", engine.TrumpSpades,
-			set(card(engine.King, engine.Spades)), 0, 0, 0},
-		{"king once the ace is played", engine.TrumpSpades,
-			set(card(engine.King, engine.Spades)), set(card(engine.Ace, engine.Spades)), 0, 1},
-		{"non-trump aces do not count", engine.TrumpSpades,
-			set(card(engine.Ace, engine.Hearts), card(engine.Ace, engine.Clubs)), 0, 0, 0},
-		{"ace in the trick, K Q 2 held", engine.TrumpSpades,
-			set(card(engine.King, engine.Spades), card(engine.Queen, engine.Spades), card(engine.Two, engine.Spades)),
-			0, set(card(engine.Ace, engine.Spades)), 0},
-		{"ace gone earlier, K Q held", engine.TrumpSpades,
-			set(card(engine.King, engine.Spades), card(engine.Queen, engine.Spades)),
-			set(card(engine.Ace, engine.Spades)), 0, 2},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			tb := tableAtDeal(0, tc.hand, 5, tc.trump)
-			tb.unseen &^= tc.gone | tc.trick
-			if got := tb.sureWinners(tc.hand, tc.trick); got != tc.want {
-				t.Fatalf("sureWinners = %d, want %d", got, tc.want)
-			}
-		})
-	}
-}
-
-// TestRulePlayerOffersExactlyTheLegalChoices plays a whole game with each
-// setting variant. Every turn is taken with no fault, every option offered is
+// TestRulePlayerOffersExactlyTheLegalChoices plays a whole game on each of
+// three seeds. Every turn is taken with no fault, every option offered is
 // legal and every legal choice is offered, every score is a finite number,
 // and the same seed gives the same game again.
 func TestRulePlayerOffersExactlyTheLegalChoices(t *testing.T) {
 	t.Parallel()
-	seeds := []engine.Seed{{21}, {22}, {23}}
-	for i, variant := range settingsVariants() {
-		seed := seeds[i%len(seeds)]
-		t.Run(variant.name, func(t *testing.T) {
+	for _, seed := range []engine.Seed{{21}, {22}, {23}} {
+		t.Run(fmt.Sprintf("seed %d", seed[0]), func(t *testing.T) {
 			t.Parallel()
-			player := NewRulePlayer(variant.set)
+			player := NewRulePlayer(DefaultSettings())
 			states := gameStates(t, seed, player)
 			for _, state := range states {
 				checkOptions(t, player, state)

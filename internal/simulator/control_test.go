@@ -235,7 +235,7 @@ func TestControlRefuses(t *testing.T) {
 		{"four copies", context.Background(), playersOf(t, "random", "random", "random", "random"), 2},
 		{"four copies of a rule player", context.Background(), playersOf(t, "rule", "rule", "rule", "rule"), 2},
 		{"four copies under one label", context.Background(), playersOf(t, "a=random", "a=random", "a=random", "a=random"), 2},
-		{"four copies with equal settings", context.Background(), playersOf(t, "rule", "rule:ReadBids=true", "rule", "rule"), 2},
+		{"four copies with equal settings", context.Background(), playersOf(t, "rule", "rule:SideLength=0.3", "rule", "rule"), 2},
 		{"an interrupt", cancelled, good, 5},
 	}
 	for _, tt := range tests {
