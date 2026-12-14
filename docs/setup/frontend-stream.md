@@ -25,6 +25,31 @@ turned down.
 
 ## The steps left
 
+**Before the eighth step, the follow-ups of the network-fault tests:** one
+stream, run in a worktree of its own, in two steps, each with a design
+session, a branch and a pull request.
+
+1. **The whole-game test's setup race.** `web/e2e/wholeGame.spec.ts` has
+   the guest take a seat and the host add an AI player straight after,
+   without waiting for the seat to show on both pages. The host's
+   `AddAI` can then go with a version the guest's `JoinGame` has moved on,
+   and the server refuses it as a version conflict, with an error toast.
+   It wins that race by timing. `startGame` in
+   `web/e2e/networkFaults.spec.ts` shows the waits that close it.
+2. **Slow recovery from a silent network.** A move made while the network
+   is silent usually lands about 15 s after the network returns, but about
+   45 s in about one case in five. Chromium checks an HTTP/2 connection
+   only when a request starts on it after about 10 s with nothing
+   received, then gives it up when a ping goes unanswered for about 10 s.
+   If the server's last heartbeat came just before the silence, the
+   page's early retries trigger no check, and the next chance comes only
+   with the page's next attempt, after its 25 s silence limit
+   (`SILENCE_LIMIT_MS`). Whether, and how, the page should give up sooner
+   on an attempt that receives nothing is the design question. The
+   silent-bid test in `web/e2e/networkFaults.spec.ts` shows it (41 s of
+   its 60 s limit) only in untraced runs: traces slow the run enough to
+   hide it.
+
 8. **The lobby lists, the history, settings, admin and the guide.** The
    back end for all of them is built (`docs/api.md`). Add TanStack Query
    here (D-34). It may be split when reached.
@@ -98,21 +123,6 @@ turned down.
   card's ring, the winner's seat tint, the "Won" pill tinted for a bid made
   or missed, the points pill), the "Last trick" panel, and the score sheet
   at 320, 480 and 900 px (`?fixture=history-many`).
-
-- **To raise in a design session:** a move made while the network is
-  silent can take about 45 s to land once the network returns, against
-  about 15 s usually. Chromium checks an HTTP/2 connection only when a
-  request starts on it after about 10 s with nothing received, then gives
-  it up when a ping goes unanswered for about 10 s. If the server's last
-  heartbeat came just before the silence, the page's early retries trigger
-  no check, and the next chance comes only with the page's next attempt,
-  after its 25 s silence limit. The silent-bid test shows it in about one
-  repeat in five (41 s of its 60 s limit) and only without traces, which
-  slow the run enough to hide it. Whether the page should retry sooner
-  after a long silence is open.
-- **To raise:** `web/e2e/wholeGame.spec.ts` has the guest take a seat and
-  the host add an AI player straight after, without waiting for the seat.
-  It wins that race by timing (see below).
 
 ## Learned the hard way
 
