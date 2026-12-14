@@ -6,7 +6,9 @@ how to use it; D-31 records the decisions; `docs/rewrite/simulator-design.md`
 holds the agreed design, the reasons, what was dropped and the build order.
 
 Steps 1 to 5 of the design's build order are done, and the simulator's
-first version is complete. Nothing more is planned until work on a player
+first version is complete. Since then the AI players stream added
+`simulator worth`, which sets the chance Reckoner gives each card at the
+deal against how often it won. Nothing more is planned until work on a player
 is blocked for want of it; the design's next step is a plain dump of one
 game.
 

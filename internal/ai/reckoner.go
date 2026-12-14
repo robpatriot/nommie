@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"errors"
 	"math/rand/v2"
 
 	"github.com/robpatriot/nommie/internal/engine"
@@ -164,6 +165,45 @@ func (p ReckonerPlayer) trumps(view engine.TrumpSelectionView) []option[engine.T
 		options = append(options, option[engine.Trump]{trump, score})
 	}
 	return options
+}
+
+// CardWorth is a card and the chance its holder gives it of winning a trick.
+type CardWorth struct {
+	Card   engine.Card
+	Chance float64
+}
+
+// DealWorth returns, for each card of the viewer's hand in the order of
+// view.Hand, the chance the player gives it at the deal of winning a trick
+// under the round's trump. chose says that the viewer chose the trump; when
+// it did not, the chances are discounted as the bidding discounts a hand
+// played under another seat's trump. The scaling by the bids of others is
+// left out, since it depends on the order of bidding rather than the card.
+//
+// The view must be of a seat before any card of the round is played: the
+// valuation at the deal assumes a full hand and a known first leader.
+func (p ReckonerPlayer) DealWorth(view engine.PlayingView, chose bool) ([]CardWorth, error) {
+	me, seated := view.Viewer.Seat()
+	if !seated {
+		return nil, errors.New("the viewer holds no seat")
+	}
+	if len(view.Tricks) > 0 || len(view.Plays) > 0 {
+		return nil, errors.New("a card of the round has been played")
+	}
+	hand := cardsOf(view.Hand)
+	worth := tableAtDeal(me, hand, view.HandSize, view.Trump).worth(hand, p.set, view.Dealer.Next() == me)
+	if !chose {
+		worth = scaled(worth, p.set.FollowDiscount)
+	}
+	byCard := make(map[engine.Card]float64, len(worth))
+	for i, c := range hand.list() {
+		byCard[c] = worth[i]
+	}
+	out := make([]CardWorth, len(view.Hand))
+	for i, c := range view.Hand {
+		out[i] = CardWorth{Card: c, Chance: byCard[c]}
+	}
+	return out, nil
 }
 
 // aim is what the player is trying to do with the tricks that are left.
