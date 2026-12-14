@@ -15,6 +15,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A change to documents and the Claude Code setup alone runs only the
+  # checks made of documents. Every job still runs and skips its steps one
+  # by one: the ruleset on main requires two of them, a required check that
+  # never reports blocks the merge, and one skipped as a whole counts as
+  # passed, even when the run was cancelled before it began.
   checks:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -25,32 +30,47 @@ jobs:
           # Every branch, not only the commit under test: the API
           # definitions are compared with those on main.
           fetch-depth: 0
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - id: scope
+        run: scripts/ci-docs-only >> "$GITHUB_OUTPUT"
+      - run: scripts/check-no-plans
+      # The lint step runs this check when it runs.
+      - if: steps.scope.outputs.docs_only == 'true'
+        run: scripts/check-doc-paths
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
-      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version-file: .golangci-lint-version
           install-only: true
-      - id: buf-version
+      - if: steps.scope.outputs.docs_only != 'true'
+        id: buf-version
         run: echo "version=$(cat .buf-version)" >> "$GITHUB_OUTPUT"
-      - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
         with:
           version: ${{ steps.buf-version.outputs.version }}
           setup_only: true
-      - run: pnpm --dir web install --frozen-lockfile
-      - run: scripts/check-no-plans
-      - run: scripts/lint
-      - run: scripts/generate --check
-      - run: scripts/test
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: pnpm --dir web install --frozen-lockfile
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: scripts/lint
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: scripts/generate --check
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: scripts/test
 
   vulnerabilities:
     runs-on: ubuntu-24.04
@@ -59,7 +79,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+          # The commit under test and its first parent, which the next
+          # step compares.
+          fetch-depth: 2
+      - id: scope
+        run: scripts/ci-docs-only >> "$GITHUB_OUTPUT"
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           # Both jobs would share one cache key, and a key is saved once, by
@@ -67,13 +93,16 @@ jobs:
           # what the checks job compiles. So only the checks job caches;
           # this one restores nothing either and compiles its scanner anew.
           cache: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-      - run: scripts/vuln
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: scripts/vuln
 
   # The whole stack on Swarm, from the production images, as local staging
   # runs it on the development machine (docs/staging.md).
@@ -84,28 +113,41 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+          # The commit under test and its first parent, which the next
+          # step compares.
+          fetch-depth: 2
+      - id: scope
+        run: scripts/ci-docs-only >> "$GITHUB_OUTPUT"
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           # The checks job saves the cache: see the vulnerabilities job.
           cache: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
       # No cache: the checks job saves it, as for Go.
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-      - run: pnpm --dir web install --frozen-lockfile
-      - run: pnpm --dir web exec playwright install --with-deps --only-shell chromium
-      - run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: pnpm --dir web install --frozen-lockfile
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: pnpm --dir web exec playwright install --with-deps --only-shell chromium
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
       # Without --allow-dirty, on a clean checkout: the build refuses
       # nothing and tags by the commit. The check's own build then finds
       # every layer already built.
-      - run: scripts/build-images
-      - run: scripts/test e2e
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: scripts/build-images
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: scripts/test e2e
       # The browser test's trace of each page, kept when it fails.
-      - if: failure()
+      - if: failure() && steps.scope.outputs.docs_only != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-test-results
