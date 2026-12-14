@@ -8,6 +8,7 @@ import {
   troubleOn,
   type Person,
 } from "./players";
+import { setTable } from "./room";
 
 // The limits below are set from the page's timings in
 // web/src/live/timings.ts: 25 s of silence before a stream is torn down
@@ -120,35 +121,8 @@ async function startGame(): Promise<void> {
   const { cut, other } = people();
   await other.page.goto("/");
   await cut.page.goto("/");
-  await other.page.getByRole("button", { name: "Create game" }).click();
-  await expect(other.page).toHaveURL(/\/games\//);
-  await cut.page.goto(other.page.url());
-  // A room action based on a version the other person's action has just
-  // moved on is refused, so each person's action is seen to finish before
-  // the other's starts.
-  await cut.page.getByRole("button", { name: "Take a seat" }).click();
-  await expect(
-    cut.page.getByRole("button", { name: "I’m ready" }),
-  ).toBeVisible();
-  await expect(
-    other.page.getByText(cut.name, { exact: true }).first(),
-  ).toBeVisible();
-  const addAI = other.page.getByRole("button", { name: "Add AI player" });
-  await addAI.click();
-  await addAI.click();
-  await other.page.getByRole("button", { name: "I’m ready" }).click();
-  await expect(
-    other.page.getByRole("button", { name: "Mark not ready" }),
-  ).toBeVisible();
-  await expect(
-    cut.page
-      .getByText("Ready players")
-      .locator("xpath=following-sibling::p[1]"),
-  ).toHaveText("3/4");
-  await cut.page.getByRole("button", { name: "I’m ready" }).click();
-  const start = other.page.getByRole("button", { name: "Start game" });
-  await expect(start).toBeEnabled();
-  await start.click();
+  await setTable(other, cut);
+  await other.page.getByRole("button", { name: "Start game" }).click();
 }
 
 /**

@@ -25,30 +25,25 @@ turned down.
 
 ## The steps left
 
-**Before the eighth step, the follow-ups of the network-fault tests:** one
-stream, run in a worktree of its own, in two steps, each with a design
-session, a branch and a pull request.
+**Before the eighth step, the last follow-up of the network-fault tests:**
+one step, in the same worktree as the first, with a design session, a
+branch and a pull request. The first, the whole-game test's setup race, is
+done: both browser tests set their table through `setTable`
+(`web/e2e/room.ts`).
 
-1. **The whole-game test's setup race.** `web/e2e/wholeGame.spec.ts` has
-   the guest take a seat and the host add an AI player straight after,
-   without waiting for the seat to show on both pages. The host's
-   `AddAI` can then go with a version the guest's `JoinGame` has moved on,
-   and the server refuses it as a version conflict, with an error toast.
-   It wins that race by timing. `startGame` in
-   `web/e2e/networkFaults.spec.ts` shows the waits that close it.
-2. **Slow recovery from a silent network.** A move made while the network
-   is silent usually lands about 15 s after the network returns, but about
-   45 s in about one case in five. Chromium checks an HTTP/2 connection
-   only when a request starts on it after about 10 s with nothing
-   received, then gives it up when a ping goes unanswered for about 10 s.
-   If the server's last heartbeat came just before the silence, the
-   page's early retries trigger no check, and the next chance comes only
-   with the page's next attempt, after its 25 s silence limit
-   (`SILENCE_LIMIT_MS`). Whether, and how, the page should give up sooner
-   on an attempt that receives nothing is the design question. The
-   silent-bid test in `web/e2e/networkFaults.spec.ts` shows it (41 s of
-   its 60 s limit) only in untraced runs: traces slow the run enough to
-   hide it.
+- **Slow recovery from a silent network.** A move made while the network
+  is silent usually lands about 15 s after the network returns, but about
+  45 s in about one case in five. Chromium checks an HTTP/2 connection
+  only when a request starts on it after about 10 s with nothing
+  received, then gives it up when a ping goes unanswered for about 10 s.
+  If the server's last heartbeat came just before the silence, the
+  page's early retries trigger no check, and the next chance comes only
+  with the page's next attempt, after its 25 s silence limit
+  (`SILENCE_LIMIT_MS`). Whether, and how, the page should give up sooner
+  on an attempt that receives nothing is the design question. The
+  silent-bid test in `web/e2e/networkFaults.spec.ts` shows it (41 s of
+  its 60 s limit) only in untraced runs: traces slow the run enough to
+  hide it.
 
 8. **The lobby lists, the history, settings, admin and the guide.** The
    back end for all of them is built (`docs/api.md`). Add TanStack Query
@@ -137,7 +132,12 @@ session, a branch and a pull request.
   page's call ends. Two people's room actions one straight after the other
   both go with the same version, and the server refuses the second as a
   version conflict. In a browser test, wait for each action to show before
-  the other person's (`web/e2e/networkFaults.spec.ts`, `startGame`).
+  the other person's, as `setTable` does (`web/e2e/room.ts`).
+- A failed browser test's trace snapshots the page's markup only at each
+  action, so a toast raised during a wait is missing from it and from
+  `error-context.md`. The trace's screencast frames show it, and its
+  network log holds each refused call's body, with the versions sent and
+  current.
 - `scripts/test e2e --browser` prints nothing until it ends. Add `-v` for
   each test's time. To see how long each wait took, set `DEBUG=pw:api`:
   every line it prints carries the time since the last. Tracing every
