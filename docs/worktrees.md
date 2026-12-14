@@ -180,10 +180,12 @@ files, and commits GitHub does not hold.
 ## When `main` moves under an open pull request
 
 A pull request merges only when its branch is up to date with `main`, so
-that the checks have run on the combination. When another stream merges
-first, merge `origin/main` into the branch in its worktree and push. Do not
-rebase and do not update the branch on GitHub: both leave the local branch
-different from the pull request's head, and cleanup would then refuse it.
+that the checks have run on the combination. `scripts/pr` merges
+`origin/main` into the branch before it pushes. When another stream merges
+first, run it again in the branch's worktree, with no message: it merges
+`origin/main` in and pushes. Do not rebase and do not update the branch on
+GitHub: both leave the local branch different from the pull request's head,
+and cleanup would then refuse it.
 
 A conflict in generated code is settled by running `scripts/generate`, never
 by hand.

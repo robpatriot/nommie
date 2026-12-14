@@ -89,6 +89,15 @@ implementation").
 unit's plan (`--drop-plan`) was checked by hand, in a scratch clone with a
 bare repository as its origin and a stand-in for `gh` on the path.
 
+`scripts/pr` has no automated tests either. It was checked by hand in the
+same way: its refusals, a plan with uncommitted edits, `main` moved with and
+without a conflict, a merge concluded after its conflicts were resolved, and
+a branch whose pull request had already merged.
+Not yet proven against GitHub: that the squash commit carries the pull
+request's title and description when the merge is automatic
+(`gh pr merge --auto` with `--subject` and `--body`). Check the first commit
+it lands on `main`.
+
 Each later stage is built when its trigger occurs, not before.
 
 | Stage | Build it when |
