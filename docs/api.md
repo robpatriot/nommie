@@ -86,12 +86,21 @@ finished games. `AdminService` holds what an admin uses to run the site:
   entries, the first being seat 1's.
 - **Names.** A snapshot gives each person at the table their display name,
   read in the same transaction as the game. An AI player has no name; the
-  snapshot gives its personality and difficulty, and the person it is
-  playing for if it took over a seat.
+  snapshot gives its personality, difficulty and version, and the person it
+  is playing for if it took over a seat. The version, major.minor, is the
+  one the seat was stamped with when it was filled or changed and again
+  when the game started; the current version of each personality is in
+  `internal/ai`, and a request carries none. The lobby's lists and the
+  finished games leave it unset.
 - **AI players offered.** Reckoner is offered at the strong difficulty only;
   the random player at all three. `AddAI` or `ChangeAI` with any other
   pairing is refused with `VALIDATION_ERROR` for `difficulty`. A human who
-  leaves a started game is replaced by Reckoner at strong.
+  leaves a started game is replaced by Reckoner at strong. A seat may hold a
+  pairing no longer offered, stored before it was withdrawn: the pregame's
+  `unoffered_ai_seats` lists each such seat, and `StartGame` is refused with
+  `AI_NOT_OFFERED` while any is listed, after the engine's own refusals. A
+  started game cannot stop, so there such a seat is played by the default
+  player.
 - **A game's name** is trimmed and may have 40 characters at most, counted
   as characters and not bytes; a longer one is refused with
   `VALIDATION_ERROR` for the field `name`. Left empty or blank, the game is
@@ -290,6 +299,10 @@ It names the game service's own errors too.
 | The seat holds no AI player | `SEAT_NOT_AI{seat}` |
 | The host cannot remove themselves | `CANNOT_REMOVE_SELF` |
 | A seat is free or someone is not ready | `CANNOT_START` |
+
+The game service refuses a start while a seat holds an AI player that is no
+longer offered with `AI_NOT_OFFERED`, with no parameter: the pregame lists
+the seats.
 
 The admin service's refusals are named by `adminError` in the same way. An
 admin's attempt to revoke their own role is `CANNOT_REVOKE_OWN_ADMIN`, a

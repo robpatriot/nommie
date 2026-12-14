@@ -40,12 +40,12 @@ gallery can show it.
   three stat cards: seats occupied, AI players, and seats ready (an AI
   player is always ready), each over the seats sent. Under them a status
   line says what the game waits for: more players, the named players who
-  are not ready ("you" first), the host to start, or, for the host, that
-  it is ready to start.
+  are not ready ("you" first), an AI player that is no longer available,
+  the host to start, or, for the host, that it is ready to start.
 - **The viewer's panel.** A seated viewer has "Ready up", with one button
   that follows the snapshot ("I’m ready" or "Mark not ready"); the host
-  also has "Start game", enabled once every seat is filled and everyone is
-  ready. A viewer with no seat has the snapshot's way in: "Take a seat",
+  also has "Start game", enabled once every seat is filled, everyone is
+  ready and no seat is listed in `unoffered_ai_seats`. A viewer with no seat has the snapshot's way in: "Take a seat",
   or "Take an AI player’s seat" with a line saying why, or a line that the
   game is full. Opening the address takes no seat.
 - **Quick actions:** "Copy invite link", which copies the page's address
@@ -54,12 +54,16 @@ gallery can show it.
 - **Seating:** a row for each seat, in seat order, with its name as the
   table names it, whether it is ready, whether an AI, a human or nobody
   holds it, and markers for the viewer's own seat, which is tinted, and
-  the host's. The host has "Remove" on each other human's row.
+  the host's. Under an AI seat's name a muted line gives its personality
+  and version, as "Reckoner 1.0" (`AiLabel`), or "No longer available" for
+  a seat in `unoffered_ai_seats`. The host has "Remove" on each other
+  human's row.
 - **AI seats:** for the host, a summary, "Add AI player", which adds
   Reckoner, the default player, and a row for each AI seat with a menu of
   the players (Reckoner and Random) and "Remove". Choosing in the menu
-  changes the seat's player at once. A seat whose personality the page
-  cannot name shows as Reckoner, the player the server seats in its place.
+  changes the seat's player at once. A seat in `unoffered_ai_seats` shows
+  a disabled, selected "No longer available" until the host chooses
+  another.
   Nobody else sees the controls, only a line that the host configures them.
   There is no choice of difficulty: every AI player is added and changed at
   the strong level.
@@ -236,8 +240,10 @@ page. A move is laid only over the version of the game it was made on.
   trumps, and a dash before it is chosen. Each has the fact in full as its
   label and title.
 - **The scores** list each seat's total in the order of play from the
-  bottom seat, keyed by seat. The seats with the most points are
-  highlighted, unless every seat has as many. A "History" button opens the
+  bottom seat, keyed by seat. Under an AI seat's name the same line as on
+  the setup screen gives its personality and version, also on Game Over;
+  nothing else at the table shows the version. The seats with the most
+  points are highlighted, unless every seat has as many. A "History" button opens the
   round history (below).
 
 ### The "Last trick" panel

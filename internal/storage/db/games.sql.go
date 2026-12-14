@@ -134,20 +134,22 @@ func (q *Queries) InsertGameResult(ctx context.Context, arg InsertGameResultPara
 }
 
 const InsertSeat = `-- name: InsertSeat :exec
-INSERT INTO game_seats (game_id, seat, kind, user_id, joined, ai_personality, ai_difficulty, ready, waiting_since)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO game_seats (game_id, seat, kind, user_id, joined, ai_personality, ai_difficulty, ai_version_major, ai_version_minor, ready, waiting_since)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 `
 
 type InsertSeatParams struct {
-	GameID        int64
-	Seat          int16
-	Kind          OccupantKind
-	UserID        pgtype.Int8
-	Joined        pgtype.Int4
-	AiPersonality pgtype.Text
-	AiDifficulty  pgtype.Text
-	Ready         bool
-	WaitingSince  pgtype.Timestamptz
+	GameID         int64
+	Seat           int16
+	Kind           OccupantKind
+	UserID         pgtype.Int8
+	Joined         pgtype.Int4
+	AiPersonality  pgtype.Text
+	AiDifficulty   pgtype.Text
+	AiVersionMajor pgtype.Int2
+	AiVersionMinor pgtype.Int2
+	Ready          bool
+	WaitingSince   pgtype.Timestamptz
 }
 
 func (q *Queries) InsertSeat(ctx context.Context, arg InsertSeatParams) error {
@@ -159,6 +161,8 @@ func (q *Queries) InsertSeat(ctx context.Context, arg InsertSeatParams) error {
 		arg.Joined,
 		arg.AiPersonality,
 		arg.AiDifficulty,
+		arg.AiVersionMajor,
+		arg.AiVersionMinor,
 		arg.Ready,
 		arg.WaitingSince,
 	)
@@ -313,20 +317,22 @@ func (q *Queries) ListLobbyGames(ctx context.Context) ([]ListLobbyGamesRow, erro
 }
 
 const ListSeats = `-- name: ListSeats :many
-SELECT seat, kind, user_id, joined, ai_personality, ai_difficulty, ready
+SELECT seat, kind, user_id, joined, ai_personality, ai_difficulty, ai_version_major, ai_version_minor, ready
 FROM game_seats
 WHERE game_id = $1
 ORDER BY seat
 `
 
 type ListSeatsRow struct {
-	Seat          int16
-	Kind          OccupantKind
-	UserID        pgtype.Int8
-	Joined        pgtype.Int4
-	AiPersonality pgtype.Text
-	AiDifficulty  pgtype.Text
-	Ready         bool
+	Seat           int16
+	Kind           OccupantKind
+	UserID         pgtype.Int8
+	Joined         pgtype.Int4
+	AiPersonality  pgtype.Text
+	AiDifficulty   pgtype.Text
+	AiVersionMajor pgtype.Int2
+	AiVersionMinor pgtype.Int2
+	Ready          bool
 }
 
 func (q *Queries) ListSeats(ctx context.Context, gameID int64) ([]ListSeatsRow, error) {
@@ -345,6 +351,8 @@ func (q *Queries) ListSeats(ctx context.Context, gameID int64) ([]ListSeatsRow, 
 			&i.Joined,
 			&i.AiPersonality,
 			&i.AiDifficulty,
+			&i.AiVersionMajor,
+			&i.AiVersionMinor,
 			&i.Ready,
 		); err != nil {
 			return nil, err

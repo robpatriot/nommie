@@ -4,6 +4,7 @@
 import {
   Seat,
   Trump,
+  type AiPlayer,
   type BidOption,
   type Card,
   type GameProgress,
@@ -23,6 +24,8 @@ export interface SeatView {
   readonly name: SeatName;
   /** The viewer plays this seat. */
   readonly viewer: boolean;
+  /** The AI player that plays the seat, or null for a human. */
+  readonly ai: AiPlayer | null;
   readonly dealer: boolean;
   readonly toAct: boolean;
   /** Won the trick held on the table. */
@@ -182,11 +185,13 @@ export function seatViews(
     const index = seat - 1;
     const total = totals[index] ?? 0;
     const results = facts.results;
+    const kind = game.seats[index]?.kind;
     return {
       seat,
       position,
       name: names[index] ?? { name: "", ai: false },
       viewer: seat === viewerSeat,
+      ai: kind?.case === "ai" ? kind.value : null,
       dealer: seat === facts.dealer,
       toAct: seat === facts.toAct,
       wonTrick: seat === facts.winner,

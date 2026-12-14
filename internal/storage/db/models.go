@@ -360,15 +360,17 @@ type GameResult struct {
 }
 
 type GameSeat struct {
-	GameID        int64
-	Seat          int16
-	Kind          OccupantKind
-	UserID        pgtype.Int8
-	Joined        pgtype.Int4
-	AiPersonality pgtype.Text
-	AiDifficulty  pgtype.Text
-	Ready         bool
-	WaitingSince  pgtype.Timestamptz
+	GameID         int64
+	Seat           int16
+	Kind           OccupantKind
+	UserID         pgtype.Int8
+	Joined         pgtype.Int4
+	AiPersonality  pgtype.Text
+	AiDifficulty   pgtype.Text
+	AiVersionMajor pgtype.Int2
+	AiVersionMinor pgtype.Int2
+	Ready          bool
+	WaitingSince   pgtype.Timestamptz
 }
 
 type Play struct {

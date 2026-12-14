@@ -75,6 +75,15 @@ func (e UnknownAIError) Error() string {
 	return fmt.Sprintf("no AI player %q at difficulty %q", e.Personality, e.Difficulty)
 }
 
+// AINotOfferedError: a game cannot start while a seat holds an AI player the
+// AI package no longer offers. It names no seat: the pregame's view lists
+// every such seat.
+type AINotOfferedError struct{}
+
+func (AINotOfferedError) Error() string {
+	return "a seat holds an AI player that is not offered"
+}
+
 // Service runs the operations on games.
 type Service struct {
 	pool *pgxpool.Pool
@@ -174,7 +183,9 @@ func (s *Service) CreateGame(ctx context.Context, host engine.PlayerID, name str
 // the change.
 //
 // A leave from a started game is given the AI package's default player to
-// play the seat, whatever the action carried.
+// play the seat, whatever the action carried. An AI that is added or changed,
+// and every AI seat of a game that starts, is stamped with its personality's
+// current version, whatever the action carried.
 func (s *Service) ChangeTable(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.TableAction, at time.Time) (Change, error) {
 	change, err := s.change(ctx, id, &version, at, func(state engine.State) (engine.State, []engine.Event, error) {
 		// Checked here and not before the transaction, so that a request
@@ -188,12 +199,20 @@ func (s *Service) ChangeTable(ctx context.Context, id storage.GameID, player eng
 			if err := offered(a.AI); err != nil {
 				return nil, nil, err
 			}
+			a.AI.Version, _ = ai.Version(a.AI.Personality)
+			action = a
 		case engine.ChangeAI:
 			if err := offered(a.AI); err != nil {
 				return nil, nil, err
 			}
+			a.AI.Version, _ = ai.Version(a.AI.Personality)
+			action = a
+		case engine.StartGame:
+			if pregame, ok := state.(engine.Pregame); ok {
+				return startGame(pregame, player, a)
+			}
 		case engine.Join, engine.TakeAISeat, engine.TakeSeatBack, engine.SetReady,
-			engine.RemoveAI, engine.RemovePlayer, engine.StartGame:
+			engine.RemoveAI, engine.RemovePlayer:
 		}
 		return engine.ApplyTable(state, player, action)
 	})
@@ -204,6 +223,30 @@ func (s *Service) ChangeTable(ctx context.Context, id storage.GameID, player eng
 		change.Lobby = true
 	}
 	return change, nil
+}
+
+// startGame starts the pregame with each AI seat stamped with its
+// personality's current version. A seat whose personality is not offered
+// stops the start; the engine's own refusals come first, so that a caller who
+// may not start the game, or a table that is not ready, hears that instead.
+func startGame(pregame engine.Pregame, player engine.PlayerID, action engine.StartGame) (engine.State, []engine.Event, error) {
+	for seat, occupant := range pregame.Seats {
+		if a, ok := occupant.(engine.AI); ok {
+			// A personality with no version leaves zero; such a seat is
+			// refused below.
+			action.Versions[seat], _ = ai.Version(a.Personality)
+		}
+	}
+	next, events, err := engine.ApplyTable(pregame, player, action)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, occupant := range pregame.Seats {
+		if a, ok := occupant.(engine.AI); ok && offered(a) != nil {
+			return nil, nil, AINotOfferedError{}
+		}
+	}
+	return next, events, nil
 }
 
 func offered(seat engine.AI) error {

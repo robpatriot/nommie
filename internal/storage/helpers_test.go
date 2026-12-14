@@ -21,11 +21,27 @@ type tb interface {
 	Context() context.Context
 }
 
+// The AI fixtures' labels are made up: storage does not consult the AI
+// package. Each carries a version, as every AI the game service seats does.
 var (
-	cautious = engine.AI{Personality: "cautious", Difficulty: "strong"}
-	reckless = engine.AI{Personality: "reckless", Difficulty: "weak"}
-	standIn  = engine.AI{Personality: "standin", Difficulty: "medium"}
+	cautious = engine.AI{Personality: "cautious", Difficulty: "strong", Version: engine.AIVersion{Major: 1}}
+	reckless = engine.AI{Personality: "reckless", Difficulty: "weak", Version: engine.AIVersion{Major: 1}}
+	standIn  = engine.AI{Personality: "standin", Difficulty: "medium", Version: engine.AIVersion{Major: 1}}
 )
+
+// startGame returns the start of the game in state that keeps each AI seat's
+// own version, where the game service would stamp the current one.
+func startGame(state engine.State) engine.StartGame {
+	var start engine.StartGame
+	if pregame, ok := state.(engine.Pregame); ok {
+		for seat, occupant := range pregame.Seats {
+			if a, ok := occupant.(engine.AI); ok {
+				start.Versions[seat] = a.Version
+			}
+		}
+	}
+	return start
+}
 
 // seedFrom returns a distinct, fixed seed for each n.
 func seedFrom(n int) engine.Seed {
@@ -99,7 +115,7 @@ func startedTable(t tb, tx pgx.Tx, seed engine.Seed, humans int) (*table, []engi
 	for _, u := range users {
 		h.must(u, engine.SetReady{Ready: true})
 	}
-	h.must(host, engine.StartGame{})
+	h.must(host, startGame(h.g.State))
 	return h, users
 }
 

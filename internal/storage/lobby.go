@@ -17,7 +17,9 @@ type ListedGame struct {
 	Name    string
 	Started bool
 	// Host is zero when nobody holds the host's powers.
-	Host  engine.PlayerID
+	Host engine.PlayerID
+	// Seats holds who sits where. An AI seat's version is not read: the
+	// lobby does not show it.
 	Seats [engine.Seats]engine.Occupant
 	// Names holds the display name of everyone the seats name.
 	Names map[engine.PlayerID]string

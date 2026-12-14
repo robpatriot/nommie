@@ -38,7 +38,7 @@ func TestPregameChangesRoundTrip(t *testing.T) {
 	for _, u := range []engine.PlayerID{host, u2, u3} {
 		h.must(u, engine.SetReady{Ready: true})
 	}
-	h.must(host, engine.StartGame{})
+	h.must(host, startGame(h.g.State))
 	if h.g.State.Phase() != engine.PhaseBidding {
 		t.Fatalf("started game is in phase %d, want bidding", h.g.State.Phase())
 	}
@@ -55,7 +55,7 @@ func TestEmptyPregameRoundTrips(t *testing.T) {
 	}
 }
 
-func drawTableAction(t *rapid.T, users []engine.PlayerID) engine.TableAction {
+func drawTableAction(t *rapid.T, state engine.State, users []engine.PlayerID) engine.TableAction {
 	ais := rapid.SampledFrom([]engine.AI{cautious, reckless, standIn})
 	seat := engine.Seat(rapid.IntRange(0, engine.Seats-1).Draw(t, "seat"))
 	switch rapid.IntRange(0, 9).Draw(t, "kind") {
@@ -78,7 +78,7 @@ func drawTableAction(t *rapid.T, users []engine.PlayerID) engine.TableAction {
 	case 8:
 		return engine.RemovePlayer{Player: rapid.SampledFrom(users).Draw(t, "removed")}
 	default:
-		return engine.StartGame{}
+		return startGame(state)
 	}
 }
 
@@ -105,7 +105,7 @@ func TestRandomTableChangesRoundTrip(t *testing.T) {
 		}
 		who := rapid.SampledFrom(users)
 		for range rapid.IntRange(1, 25).Draw(t, "changes") {
-			tryChange(t, h, who.Draw(t, "player"), drawTableAction(t, users))
+			tryChange(t, h, who.Draw(t, "player"), drawTableAction(t, h.g.State, users))
 		}
 		// Push on to a started game, so that changes after the start are
 		// covered as well.
@@ -119,10 +119,10 @@ func TestRandomTableChangesRoundTrip(t *testing.T) {
 				tryChange(t, h, u, engine.SetReady{Ready: true})
 			}
 			if pregame, ok := h.g.State.(engine.Pregame); ok && !pregame.Empty() {
-				tryChange(t, h, pregame.Host, engine.StartGame{})
+				tryChange(t, h, pregame.Host, startGame(h.g.State))
 			}
 			for range rapid.IntRange(0, 10).Draw(t, "after start") {
-				tryChange(t, h, who.Draw(t, "player"), drawTableAction(t, users))
+				tryChange(t, h, who.Draw(t, "player"), drawTableAction(t, h.g.State, users))
 			}
 		}
 	})

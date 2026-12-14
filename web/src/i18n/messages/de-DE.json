@@ -98,6 +98,7 @@
     "status": {
       "players": "{n, plural, one {Warte auf # weiteren Spieler} other {Warte auf # weitere Spieler}}",
       "notReady": "{viewer, select, only {Warte darauf, dass du bereit bist} also {Warte darauf, dass du und {names} bereit seid} other {Warte darauf, dass {names} bereit ist}}",
+      "unoffered": "Ein KI-Spieler ist nicht mehr verfügbar",
       "start": "Bereit zum Start",
       "host": "Warte darauf, dass {name} das Spiel startet"
     },
@@ -144,7 +145,9 @@
       "player": {
         "label": "KI-Spieler für Platz {n}",
         "reckoner": "Reckoner",
-        "random": "Zufällig"
+        "random": "Zufällig",
+        "unavailable": "Nicht mehr verfügbar",
+        "versioned": "{name} {version}"
       },
       "none": "Noch keine KI-Spieler.",
       "open": "{n, plural, =0 {Alle Plätze besetzt} one {# freier Platz wartet auf einen Spieler} other {# freie Plätze warten auf Spieler}}",
@@ -306,6 +309,7 @@
     "SEAT_NOT_AI": "Dieser Platz gehört keinem KI-Spieler.",
     "CANNOT_REMOVE_SELF": "Du kannst dich nicht selbst entfernen. Verlasse stattdessen das Spiel.",
     "CANNOT_START": "Das Spiel kann erst beginnen, wenn alle Plätze besetzt und alle bereit sind.",
+    "AI_NOT_OFFERED": "Ein KI-Spieler an diesem Tisch ist nicht mehr verfügbar. Wähle für jeden markierten Platz einen anderen.",
     "INVALID_CURSOR": "Diese Liste hat sich geändert. Lade sie neu, um von vorn zu beginnen.",
     "NETWORK_ERROR": "Keine Verbindung. Prüfe deine Verbindung und versuche es noch einmal.",
     "UNKNOWN": "Etwas ist schiefgelaufen."

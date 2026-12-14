@@ -334,6 +334,17 @@ func seatsOf(t *testing.T, v engine.View) [engine.Seats]engine.Occupant {
 	return [engine.Seats]engine.Occupant{}
 }
 
+// withoutVersions returns the seats with each AI seat's version cleared.
+func withoutVersions(seats [engine.Seats]engine.Occupant) [engine.Seats]engine.Occupant {
+	for i, occupant := range seats {
+		if a, ok := occupant.(engine.AI); ok {
+			a.Version = engine.AIVersion{}
+			seats[i] = a
+		}
+	}
+	return seats
+}
+
 // roundsCompleted returns the number of rounds a view shows as completed.
 func roundsCompleted(v engine.View) int {
 	switch v := v.(type) {

@@ -140,14 +140,13 @@ describe("the select on an AI seat's row", () => {
     }
   });
 
-  it("follows the snapshot: Random for RANDOM, Reckoner for RECKONER and UNSPECIFIED", async () => {
+  it("follows the snapshot: Random for RANDOM, Reckoner for RECKONER", async () => {
     const room = setup();
     await room.show(HOST());
     await screen.findByText(t("setup.ai.title"));
 
     expect(shown(select(2))).toBe(RANDOM());
     expect(shown(select(3))).toBe(RECKONER());
-    expect(shown(select(4))).toBe(RECKONER());
 
     await room.show(
       pregameGame({

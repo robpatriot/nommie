@@ -181,7 +181,8 @@ func TestLobbyGamesListsTheGamesNotOver(t *testing.T) {
 		if wantHost := hostOf(t, v.View); g.Host != wantHost {
 			t.Errorf("game %d is listed with host %d, want %d", g.ID, g.Host, wantHost)
 		}
-		if seats := seatsOf(t, v.View); g.Seats != seats {
+		// The lobby does not read an AI seat's version.
+		if seats := withoutVersions(seatsOf(t, v.View)); g.Seats != seats {
 			t.Errorf("game %d is listed with seats %+v, want %+v", g.ID, g.Seats, seats)
 		}
 		for player, name := range v.Names {

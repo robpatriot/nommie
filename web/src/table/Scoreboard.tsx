@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import controls from "../styles/controls.module.css";
+import { AiLabel } from "./AiLabel";
 import { PlayerName } from "./PlayerName";
 import { RoundHistory } from "./RoundHistory";
 import type { HistoryRound, SeatView } from "./tableModel";
@@ -34,6 +35,7 @@ export function Scoreboard({
             >
               <th scope="row" className={styles.player}>
                 <PlayerName seat={seat} />
+                {seat.ai && <AiLabel ai={seat.ai} />}
                 {seat.leading && (
                   <span className={styles.hidden}>{t("leading")}</span>
                 )}

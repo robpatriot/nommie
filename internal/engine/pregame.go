@@ -32,10 +32,20 @@ type Human struct {
 type AI struct {
 	Personality string
 	Difficulty  string
+	// Version is the version of the personality the seat was stamped with.
+	// Like the other labels, the engine keeps it and never looks it up.
+	Version AIVersion
 	// Original is the human whose seat this is, when the AI is playing for
 	// someone who left a started game. Only that player may take the seat
 	// back. It is the zero value for an AI player the host added.
 	Original Human
+}
+
+// AIVersion is the version of an AI personality, as major.minor: two whole
+// numbers that each count up, so 2.10 follows 2.9.
+type AIVersion struct {
+	Major int
+	Minor int
 }
 
 // standsIn reports whether the AI is playing for a human who left.
@@ -164,8 +174,13 @@ type RemovePlayer struct {
 	Player PlayerID
 }
 
-// StartGame begins round 1. Host only.
-type StartGame struct{}
+// StartGame begins round 1. Host only. Versions holds the version of each
+// seat's AI personality, which the engine copies onto the seats that hold an
+// AI as the game starts; the caller supplies them, since the engine does not
+// know them. The version given for a seat a human holds is ignored.
+type StartGame struct {
+	Versions [Seats]AIVersion
+}
 
 func (Join) isTableAction()         {}
 func (TakeAISeat) isTableAction()   {}
@@ -463,7 +478,14 @@ func (pregame Pregame) applyTable(player PlayerID, action TableAction) (State, [
 		if block := pregame.startBlock(); block.Blocked() {
 			return nil, nil, CannotStartError{Block: block}
 		}
-		game := Game{Seed: pregame.Seed, Seats: pregame.Seats, Host: pregame.Host}
+		seats := pregame.Seats
+		for i, occupant := range seats {
+			if ai, ok := occupant.(AI); ok {
+				ai.Version = a.Versions[i]
+				seats[i] = ai
+			}
+		}
+		game := Game{Seed: pregame.Seed, Seats: seats, Host: pregame.Host}
 		bidding, started, err := startRound(game, 1, FirstDealer(pregame.Seed))
 		if err != nil {
 			return nil, nil, fmt.Errorf("applying table action: %w", err)

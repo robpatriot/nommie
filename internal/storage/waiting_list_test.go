@@ -33,7 +33,7 @@ func startedHostedBy(t tb, tx pgx.Tx, seed engine.Seed, host engine.PlayerID, hu
 	for _, u := range users {
 		h.mustAt(at, u, engine.SetReady{Ready: true})
 	}
-	h.mustAt(at, host, engine.StartGame{})
+	h.mustAt(at, host, startGame(h.g.State))
 	return h, users
 }
 
