@@ -617,6 +617,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
   - It does not poll on a schedule. It looks when it is called, and once when it starts, which covers a call that came while it was down.
   - **The release job nudges it.** The CI job that moved `production` then calls the host with "check now". The call names no commit and its content is ignored: the host learns what to deploy from the registry alone.
   - The address it calls sits behind Caddy on one path and is rate limited.
+  - **A person on the host can start the same check without that call,** for when inbound connections are blocked. The deployer may run in a container, so this is a command run on the host that sets the check going wherever the deployer is. The call from CI and the command lead to the same check.
 - **The same job confirms the deploy.** It watches the public version endpoint (stage one) and fails if the new commit does not appear within a few minutes. A failed deploy therefore reaches a person as a failed release job.
 - **The deployer touches only this project's containers,** though the host is the project's own (above).
 - Keep the migration step and the order of a deploy from stage one. What changes is what starts them, and that the images are pulled, not built.
