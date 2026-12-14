@@ -1,6 +1,6 @@
 import { useFormatter, useTranslations } from "use-intl";
 import {
-  AiPersonality,
+  AiDifficulty,
   JoinOption,
   Seat,
   type AiPlayer,
@@ -8,7 +8,7 @@ import {
   type PregameState,
 } from "../gen/nommie/v1/game_pb";
 import type { User } from "../gen/nommie/v1/user_pb";
-import { AiLabel, UnavailableLabel } from "../table/AiLabel";
+import { AiLabel, UnavailableLabel, useAiName } from "../table/AiLabel";
 import { PlayerName } from "../table/PlayerName";
 import { useNameWords } from "../table/PlayView";
 import { seatNames, type SeatName } from "../table/seatNames";
@@ -19,8 +19,11 @@ import styles from "./Setup.module.css";
 
 const SEATS = [Seat.SEAT_1, Seat.SEAT_2, Seat.SEAT_3, Seat.SEAT_4] as const;
 
-/** The AI menu's value for a seat whose player is no longer offered. */
-const UNAVAILABLE = "unavailable";
+/**
+ * The AI menu's value for a seat whose player is no longer offered. The
+ * other values are the server's labels, and no personality's is empty.
+ */
+const UNAVAILABLE = "";
 
 /** One seat of the setup screen, as its parts show it. */
 interface SetupSeat {
@@ -453,8 +456,8 @@ function SetupSeats({
 }
 
 /**
- * The host's AI players: add the default one, change which player holds a
- * seat, or remove any. A seat whose player the server no longer offers
+ * The host's AI players: add the default one, which is the first the server
+ * offers, change which player holds a seat, or remove any. A seat whose player the server no longer offers
  * shows as such until the host chooses another.
  */
 function AiSeats({
@@ -466,8 +469,11 @@ function AiSeats({
 }) {
   const t = useTranslations("setup.ai");
   const seatWords = useTranslations("setup.seats");
+  const aiName = useAiName();
   const { action, run } = control;
   const { pregame } = model;
+  const offers = pregame.offeredAi;
+  const first = offers.at(0);
 
   if (!pregame.viewerIsHost) {
     return (
@@ -488,8 +494,20 @@ function AiSeats({
         <button
           type="button"
           className={controls.button}
-          disabled={action !== null || pregame.freeSeats.length === 0}
-          onClick={() => void run({ kind: "addAi" })}
+          disabled={
+            action !== null ||
+            pregame.freeSeats.length === 0 ||
+            first === undefined
+          }
+          onClick={() => {
+            if (first !== undefined) {
+              void run({
+                kind: "addAi",
+                personality: first.personality,
+                difficulty: first.difficulties[0] ?? AiDifficulty.UNSPECIFIED,
+              });
+            }
+          }}
         >
           {t("add")}
         </button>
@@ -512,31 +530,34 @@ function AiSeats({
                     value={
                       each.unoffered
                         ? UNAVAILABLE
-                        : String(each.aiPlayer?.personality)
+                        : (each.aiPlayer?.personality ?? UNAVAILABLE)
                     }
                     disabled={action !== null}
-                    onChange={(event) =>
-                      void run({
-                        kind: "changeAi",
-                        seat: each.seat,
-                        personality:
-                          event.target.value === String(AiPersonality.RANDOM)
-                            ? AiPersonality.RANDOM
-                            : AiPersonality.RECKONER,
-                      })
-                    }
+                    onChange={(event) => {
+                      const offer = offers.find(
+                        (entry) => entry.personality === event.target.value,
+                      );
+                      if (offer !== undefined) {
+                        void run({
+                          kind: "changeAi",
+                          seat: each.seat,
+                          personality: offer.personality,
+                          difficulty:
+                            offer.difficulties[0] ?? AiDifficulty.UNSPECIFIED,
+                        });
+                      }
+                    }}
                   >
                     {each.unoffered && (
                       <option value={UNAVAILABLE} disabled>
                         {t("player.unavailable")}
                       </option>
                     )}
-                    <option value={AiPersonality.RECKONER}>
-                      {t("player.reckoner")}
-                    </option>
-                    <option value={AiPersonality.RANDOM}>
-                      {t("player.random")}
-                    </option>
+                    {offers.map((offer) => (
+                      <option key={offer.personality} value={offer.personality}>
+                        {aiName(offer.personality, offer.name)}
+                      </option>
+                    ))}
                   </select>
                   <button
                     type="button"

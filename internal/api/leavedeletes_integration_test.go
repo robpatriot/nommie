@@ -35,7 +35,7 @@ func TestPregameSnapshotSaysWhetherLeavingDeletesTheGame(t *testing.T) {
 	for range 2 {
 		gok(host, g.client.AddAI, &nommiev1.AddAIRequest{
 			GameId: id, Version: host.current(id),
-			Personality: nommiev1.AiPersonality_AI_PERSONALITY_RANDOM,
+			Personality: pRandom,
 			Difficulty:  nommiev1.AiDifficulty_AI_DIFFICULTY_MEDIUM,
 		})
 	}

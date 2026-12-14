@@ -478,7 +478,7 @@ func (r *gameRun) probeBidding(actor *gamer, own *nommiev1.GameSnapshot) {
 		_, err = gcall(r.spectator, c.JoinGame, &nommiev1.JoinGameRequest{GameId: tb.id, Version: version})
 		refused(t, err, wantRule(nommiev1.ErrorCode_ERROR_CODE_NOT_IN_PREGAME, "phase", nommiev1.Phase_PHASE_BIDDING.String()))
 		_, err = gcall(tb.seats[0], c.AddAI, &nommiev1.AddAIRequest{GameId: tb.id, Version: version,
-			Personality: nommiev1.AiPersonality_AI_PERSONALITY_RANDOM, Difficulty: nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG})
+			Personality: pRandom, Difficulty: nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG})
 		refused(t, err, wantRule(nommiev1.ErrorCode_ERROR_CODE_NOT_IN_PREGAME, "phase", nommiev1.Phase_PHASE_BIDDING.String()))
 		actor.unchanged(tb.id, own)
 	}

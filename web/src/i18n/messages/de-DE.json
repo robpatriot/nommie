@@ -142,10 +142,11 @@
       "summary": "{ai, plural, one {# KI-Spieler} other {# KI-Spieler}} · {filled}/4 Plätze besetzt",
       "add": "KI-Spieler hinzufügen",
       "remove": "KI von Platz {n} entfernen",
+      "names": {
+        "random": "Zufällig"
+      },
       "player": {
         "label": "KI-Spieler für Platz {n}",
-        "reckoner": "Reckoner",
-        "random": "Zufällig",
         "unavailable": "Nicht mehr verfügbar",
         "versioned": "{name} {version}"
       },

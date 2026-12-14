@@ -54,19 +54,24 @@ gallery can show it.
 - **Seating:** a row for each seat, in seat order, with its name as the
   table names it, whether it is ready, whether an AI, a human or nobody
   holds it, and markers for the viewer's own seat, which is tinted, and
-  the host's. Under an AI seat's name a muted line gives its personality
-  and version, as "Reckoner 1.0" (`AiLabel`), or "No longer available" for
-  a seat in `unoffered_ai_seats`. The host has "Remove" on each other
+  the host's. Under an AI seat's name a muted line gives its personality's
+  name and its version, as "Reckoner 1.0" (`AiLabel`), or "No longer
+  available" for a seat in `unoffered_ai_seats`. A personality's name is the
+  message `setup.ai.names.<label>` where the language has one, and the name
+  the server sent where not (`useAiName`): only a name that is a word, such
+  as Random's, is translated. A seat with no name to show has no line. The host has "Remove" on each other
   human's row.
-- **AI seats:** for the host, a summary, "Add AI player", which adds
-  Reckoner, the default player, and a row for each AI seat with a menu of
-  the players (Reckoner and Random) and "Remove". Choosing in the menu
+- **AI seats:** for the host, a summary, "Add AI player", which adds the
+  first entry of the pregame's `offered_ai` at its first difficulty, and a
+  row for each AI seat with a menu of the entries of `offered_ai`, in order,
+  and "Remove". The page names no player itself. With nothing offered,
+  "Add AI player" is disabled. Choosing in the menu
   changes the seat's player at once. A seat in `unoffered_ai_seats` shows
   a disabled, selected "No longer available" until the host chooses
   another.
   Nobody else sees the controls, only a line that the host configures them.
   There is no choice of difficulty: every AI player is added and changed at
-  the strong level.
+  the first difficulty it is offered at, its strongest.
 - The hero's two parts, and the seat list and the AI panel, sit side by
   side where both fit and stack where not, by wrapping on each part's
   least width.
@@ -241,7 +246,7 @@ page. A move is laid only over the version of the game it was made on.
   label and title.
 - **The scores** list each seat's total in the order of play from the
   bottom seat, keyed by seat. Under an AI seat's name the same line as on
-  the setup screen gives its personality and version, also on Game Over;
+  the setup screen gives its personality's name and version, also on Game Over;
   nothing else at the table shows the version. The seats with the most
   points are highlighted, unless every seat has as many. A "History" button opens the
   round history (below).

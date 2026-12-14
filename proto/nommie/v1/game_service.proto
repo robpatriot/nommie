@@ -171,7 +171,7 @@ message SetReadyResponse {
 message AddAIRequest {
   int64 game_id = 1;
   int64 version = 2;
-  AiPersonality personality = 3;
+  string personality = 3;
   AiDifficulty difficulty = 4;
 }
 
@@ -193,7 +193,7 @@ message ChangeAIRequest {
   int64 game_id = 1;
   int64 version = 2;
   Seat seat = 3;
-  AiPersonality personality = 4;
+  string personality = 4;
   AiDifficulty difficulty = 5;
 }
 

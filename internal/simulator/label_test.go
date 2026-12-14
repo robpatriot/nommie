@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/simulator"
@@ -34,7 +35,7 @@ func TestParsePlayerWithALabel(t *testing.T) {
 	t.Run("random", func(t *testing.T) {
 		t.Parallel()
 		p := parse(t, "x=random")
-		if p.Kind != simulator.KindRandom || p.Label != "x" || p.Name != "x=random" || p.Settings != nil {
+		if p.Kind != ai.Random || p.Label != "x" || p.Name != "x=random" || p.Settings != nil {
 			t.Errorf("got %+v, want a random player labelled x", p)
 		}
 	})

@@ -132,9 +132,15 @@ It is in four packages, with one change to the engine. Each player is a
 package of its own and sees neither the framework nor another player; the
 lint rules in `.golangci.yml` hold the direction (ADR 0039).
 
-- `internal/ai`, the framework: `player.go` (the `Player` interface, the
-  personalities, difficulties and versions, and the table of players) and
-  `turn.go`. It holds no player.
+- `internal/ai`, the framework: `player.go` (the `Player` interface and
+  the one table of personalities, with each one's label, name, player,
+  difficulties and version, in the order to offer them, the default first)
+  and `turn.go`. It holds no player. `ai.Offered` lists the table for the
+  API, `ai.Name` and `ai.PlayerOf` look a label up, and `ai.Default` is the
+  first entry at its first difficulty. The API carries a personality as its
+  label and sends the offered list in every pregame; the page shows what it
+  is sent (ADR 0040). The simulator's kinds are the table's labels, plus
+  `reckoner` with settings.
 - `internal/ai/toolkit`, what every player shares: `cards.go`, the set of
   cards (`toolkit.Cards`, `toolkit.Of`), and `table.go`, what a seat knows
   for certain (`toolkit.Table`: cards unseen, seats that have shown out of a
@@ -820,6 +826,12 @@ Before stage 3, in this order:
   before. "Which card is winning the trick" is still inside Reckoner's
   `winsTrick`, and moves to the toolkit when the first ported player
   needs it.
+- **One place to add a personality.** Done: adding one is writing its
+  package under `internal/ai` and one entry in the table in
+  `internal/ai/player.go`. The API, the page, the simulator and the lint
+  rules learn of it from the table. A name that is a word of the language,
+  as Random's is, may also get the message `setup.ai.names.<label>` in all
+  five message files; a proper name needs none.
 - **The three v2 players** ("Porting three v2 players"), one step each:
   Strategic, then Tactician, then Heuristic. Each is measured against
   Reckoner in this simulator when it is built.
@@ -926,7 +938,8 @@ For the v2 players:
 - All three are offered to hosts in new games (D-01).
 - Their names (O-30). v2's names (Strategic, Tactician, Heuristic)
   describe how they play, which the brief rules out for a name a player
-  sees.
+  sees. The first ported, v2's Strategic, is named Strategist: agreed on
+  2026-12-14.
 - Which difficulties each is offered at.
 - Each keeps its own judgement, ported from v2, and uses the shared facts
   where v2's version is a fact and not a judgement (D-30). Which of v2's
@@ -955,14 +968,6 @@ Carried over from earlier work:
 - The mixed line-up should become one player of each kind when the
   sampling player exists.
 - Every result so far is against copies or the random player.
-- The default player is named in two places: `ai.Default()`, for the seat
-  of a human who leaves, and the setup page's "Add AI player", which must
-  name a personality because the API refuses an unspecified one. One
-  source would need the server to send the default to the page, such as a
-  field of the pregame state that the add button sends back. Reading an
-  unspecified personality as "the default" is ruled out: it would make
-  zero a real value on the wire. Worth doing if the default is to change
-  often, or when adding becomes a choice made before the seat is filled.
 
 ## Learned the hard way
 

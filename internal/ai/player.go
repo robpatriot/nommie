@@ -21,7 +21,8 @@ import (
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
-// Personalities.
+// Personalities named by code outside this package. A personality gets a
+// constant only when such code names it; the table is where each is defined.
 const (
 	// Reckoner is the strong player.
 	Reckoner = "reckoner"
@@ -36,38 +37,79 @@ const (
 	Weak   = "weak"
 )
 
-// players maps each personality to its player.
-var players = map[string]Player{
-	Reckoner: reckoner.New(reckoner.DefaultSettings()),
-	Random:   random.Player{},
-}
-
-// personalities lists the personalities in the order to offer them, the
-// default first.
-var personalities = [...]string{Reckoner, Random}
-
-// levels gives the difficulties each personality is offered at. Reckoner is
-// offered at strong only, since a weaker Reckoner is not built and a seat
-// labelled as one would play at full strength.
-var levels = map[string][]string{
-	Reckoner: {Strong},
-	Random:   {Strong, Medium, Weak},
-}
-
 var difficulties = [...]string{Strong, Medium, Weak}
 
-// versions gives the current version of each personality, which players see
-// beside the seat. A change to how a personality plays raises its version:
-// the minor for a refinement, the major for a different player.
-var versions = map[string]engine.AIVersion{
-	Reckoner: {Major: 1, Minor: 0},
-	Random:   {Major: 1, Minor: 0},
+// personality is everything the framework knows of one personality.
+type personality struct {
+	label  string // as stored for a seat
+	name   string // as people read it
+	player Player
+	// levels are the difficulties it is offered at, strongest first. There
+	// is one at least: a personality a host may not choose has no use.
+	levels []string
+	// version is shown to players beside the seat. A change to how the
+	// personality plays raises it: the minor for a refinement, the major for
+	// a different player.
+	version engine.AIVersion
 }
 
-// Personalities returns the personalities a host may choose, in the order to
-// offer them.
+// table holds every personality in the order to offer them, the default
+// first. It is the one place a personality is added.
+var table = []personality{
+	{
+		label:  Reckoner,
+		name:   "Reckoner",
+		player: reckoner.New(reckoner.DefaultSettings()),
+		// Strong only, since a weaker Reckoner is not built and a seat
+		// labelled as one would play at full strength.
+		levels:  []string{Strong},
+		version: engine.AIVersion{Major: 1, Minor: 0},
+	},
+	{
+		label:   Random,
+		name:    "Random",
+		player:  random.Player{},
+		levels:  []string{Strong, Medium, Weak},
+		version: engine.AIVersion{Major: 1, Minor: 0},
+	},
+}
+
+// lookup returns the table's entry for a label, and false for a label that
+// is no personality.
+func lookup(label string) (personality, bool) {
+	i := slices.IndexFunc(table, func(p personality) bool { return p.label == label })
+	if i < 0 {
+		return personality{}, false
+	}
+	return table[i], true
+}
+
+// Offer is a personality a host may choose and the difficulties it is
+// offered at.
+type Offer struct {
+	Personality  string   // the stored label
+	Name         string   // as people read it
+	Difficulties []string // strongest first
+}
+
+// Offered returns every personality a host may choose, in the order to offer
+// them, the default first.
+func Offered() []Offer {
+	offers := make([]Offer, len(table))
+	for i, p := range table {
+		offers[i] = Offer{Personality: p.label, Name: p.name, Difficulties: slices.Clone(p.levels)}
+	}
+	return offers
+}
+
+// Personalities returns the labels of the personalities a host may choose, in
+// the order to offer them.
 func Personalities() []string {
-	return slices.Clone(personalities[:])
+	labels := make([]string, len(table))
+	for i, p := range table {
+		labels[i] = p.label
+	}
+	return labels
 }
 
 // Difficulties returns the difficulties a host may choose, strongest first.
@@ -78,23 +120,38 @@ func Difficulties() []string {
 // Offers reports whether a host may choose this personality at this
 // difficulty for a seat.
 func Offers(personality, difficulty string) bool {
-	return slices.Contains(levels[personality], difficulty)
+	p, ok := lookup(personality)
+	return ok && slices.Contains(p.levels, difficulty)
+}
+
+// Name returns a personality's name as people read it, and false for a label
+// that is no personality.
+func Name(personality string) (string, bool) {
+	p, ok := lookup(personality)
+	return p.name, ok
+}
+
+// PlayerOf returns the player of a personality, and false for a label that is
+// no personality.
+func PlayerOf(personality string) (Player, bool) {
+	p, ok := lookup(personality)
+	return p.player, ok
 }
 
 // Version returns the current version of a personality, and false for a
 // personality that does not exist.
 func Version(personality string) (engine.AIVersion, bool) {
-	version, ok := versions[personality]
-	return version, ok
+	p, ok := lookup(personality)
+	return p.version, ok
 }
 
-// Default returns the AI player that a seat gets when nothing else is chosen.
-// It is also the player that takes over the seat of a human who leaves a
-// started game. It carries its personality's current version. The setup
-// page's "Add AI player" names the same player itself, since the API refuses
-// an unspecified personality; a new default changes it there too.
+// Default returns the AI player that a seat gets when nothing else is chosen:
+// the first personality offered, at the first of its difficulties. It is also
+// the player that takes over the seat of a human who leaves a started game.
+// It carries its personality's current version.
 func Default() engine.AI {
-	return engine.AI{Personality: Reckoner, Difficulty: Strong, Version: versions[Reckoner]}
+	first := table[0]
+	return engine.AI{Personality: first.label, Difficulty: first.levels[0], Version: first.version}
 }
 
 // Player decides the moves of one seat. Each method is called only when the
@@ -111,8 +168,8 @@ type Player interface {
 // personality that has since been renamed or dropped; such a seat is played
 // by the default personality.
 func playerFor(seat engine.AI) Player {
-	if player, known := players[seat.Personality]; known {
+	if player, known := PlayerOf(seat.Personality); known {
 		return player
 	}
-	return players[Default().Personality]
+	return table[0].player
 }

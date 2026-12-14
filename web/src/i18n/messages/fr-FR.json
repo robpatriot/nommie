@@ -142,10 +142,11 @@
       "summary": "{ai, plural, one {# joueur IA} other {# joueurs IA}} · {filled}/4 places prises",
       "add": "Ajouter un joueur IA",
       "remove": "Retirer l’IA de la place {n}",
+      "names": {
+        "random": "Aléatoire"
+      },
       "player": {
         "label": "Joueur IA de la place {n}",
-        "reckoner": "Reckoner",
-        "random": "Aléatoire",
         "unavailable": "N’est plus disponible",
         "versioned": "{name} {version}"
       },

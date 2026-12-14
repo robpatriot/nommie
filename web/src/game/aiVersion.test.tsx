@@ -1,12 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import {
-  AiDifficulty,
-  AiPersonality,
-  Seat,
-  Trump,
-} from "../gen/nommie/v1/game_pb";
+import { AiDifficulty, Seat, Trump } from "../gen/nommie/v1/game_pb";
 import type { GameSnapshot } from "../gen/nommie/v1/game_pb";
 import {
   driveStreams,
@@ -71,7 +66,7 @@ function setup() {
 
 const versioned = (personality: "reckoner" | "random", version: string) =>
   t("setup.ai.player.versioned", {
-    name: t(`setup.ai.player.${personality}`),
+    name: personality === "random" ? t("setup.ai.names.random") : "Reckoner",
     version,
   });
 
@@ -96,8 +91,13 @@ function row(n: number): HTMLElement {
 describe("the seat list of the setup page", () => {
   const seats = () => [
     SAM,
-    ai(undefined, { personality: AiPersonality.RECKONER }),
-    ai(undefined, { personality: AiPersonality.RANDOM, major: 2, minor: 9 }),
+    ai(undefined, { personality: "reckoner", name: "Reckoner" }),
+    ai(undefined, {
+      personality: "random",
+      name: "Random",
+      major: 2,
+      minor: 9,
+    }),
     null,
   ];
 
@@ -156,7 +156,7 @@ describe("a seat whose AI player is no longer offered", () => {
         seats: [
           SAM,
           ai(),
-          ai(undefined, { personality: AiPersonality.RANDOM }),
+          ai(undefined, { personality: "random", name: "Random" }),
         ],
         unoffered: [Seat.SEAT_3],
         viewer: Seat.SEAT_1,
@@ -272,16 +272,16 @@ describe("the host's AI menu for a seat that is no longer offered", () => {
   const words = (el: HTMLSelectElement) =>
     [...el.options].map((option) => option.textContent);
   const UNAVAILABLE = () => t("setup.ai.player.unavailable");
-  const RECKONER = () => t("setup.ai.player.reckoner");
-  const RANDOM = () => t("setup.ai.player.random");
+  const RECKONER = () => "Reckoner";
+  const RANDOM = () => t("setup.ai.names.random");
 
   const game = () =>
     pregameGame({
       seats: [
         SAM,
-        ai(undefined, { personality: AiPersonality.RANDOM }),
-        ai(undefined, { personality: AiPersonality.RECKONER }),
-        ai(undefined, { personality: AiPersonality.UNSPECIFIED }),
+        ai(undefined, { personality: "random", name: "Random" }),
+        ai(undefined, { personality: "reckoner", name: "Reckoner" }),
+        ai(undefined, { personality: "retired", name: "" }),
       ],
       unoffered: [Seat.SEAT_2, Seat.SEAT_3, Seat.SEAT_4],
       viewer: Seat.SEAT_1,
@@ -311,7 +311,7 @@ describe("the host's AI menu for a seat that is no longer offered", () => {
           SAM,
           ai(),
           ai(),
-          ai(undefined, { personality: AiPersonality.RANDOM }),
+          ai(undefined, { personality: "random", name: "Random" }),
         ],
         unoffered: [Seat.SEAT_3],
         viewer: Seat.SEAT_1,
@@ -325,8 +325,8 @@ describe("the host's AI menu for a seat that is no longer offered", () => {
   });
 
   it.each([
-    { to: () => RECKONER(), personality: AiPersonality.RECKONER },
-    { to: () => RANDOM(), personality: AiPersonality.RANDOM },
+    { to: () => RECKONER(), personality: "reckoner" },
+    { to: () => RANDOM(), personality: "random" },
   ])(
     "changes the seat as before, at strong, when the host chooses $personality",
     async ({ to, personality }) => {
@@ -393,7 +393,7 @@ describe("the scores panel", () => {
       biddingGame({
         seats: [
           SAM,
-          ai(undefined, { personality: AiPersonality.UNSPECIFIED }),
+          ai(undefined, { personality: "retired", name: "" }),
           KIM,
           ai(),
         ],

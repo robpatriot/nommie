@@ -185,6 +185,16 @@ A point to weigh when this step is designed, not decided:
 try, so that a failed update restores the previous backends by itself where
 today it pauses.
 
+At go-live, before any page is served to players, restore the comparison
+of the API's definitions with `main` in `scripts/lint`:
+`buf breaking --against '.git#ref=origin/main'`, with a check that
+`origin/main` has been fetched, and give the `checks` job in
+`.github/workflows/ci.yml` the full history again (`fetch-depth: 0`), so
+that CI has `main` to compare with. It was removed while nothing was deployed,
+so that a field could change type in place; `buf.yaml` still holds its
+rules. From then on a change that would break a page loaded before it
+fails the lint.
+
 ## Records
 
 `docs/adr/` takes a record when the work it describes is finished. Record

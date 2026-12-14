@@ -142,10 +142,11 @@
       "summary": "{ai, plural, one {# AI player} other {# AI players}} · {filled}/4 seats filled",
       "add": "Add AI player",
       "remove": "Remove AI from seat {n}",
+      "names": {
+        "random": "Random"
+      },
       "player": {
         "label": "AI player for seat {n}",
-        "reckoner": "Reckoner",
-        "random": "Random",
         "unavailable": "No longer available",
         "versioned": "{name} {version}"
       },
