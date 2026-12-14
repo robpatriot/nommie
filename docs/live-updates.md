@@ -97,6 +97,10 @@ A message is one of three:
   current version, it is a heartbeat instead, and no snapshot is sent until
   the game changes. Any other `last_version` gets the snapshot; 0 means the
   caller holds nothing.
+- **The first message is sent as soon as the stream opens,** within the
+  three seconds of its read. The page relies on this: a new stream that
+  sends nothing for 12 seconds is taken as a dead path and torn down
+  (`docs/live-state.md`). The user and lobby streams do the same.
 - A game that does not exist is answered `GAME_NOT_FOUND`, as an error.
 
 - When the game it read shows an AI player to act, the stream has that move
@@ -181,10 +185,10 @@ read from those rows. A wait that continues across a change keeps its time.
 - A token names a list by its content: the same games in the same order
   always have the same token, and it is never empty. A caller compares it
   and sends it back, and reads nothing else from it.
-- The first message is always the account; it has no token, being a few
-  bytes. The second is the list. When `last_token` names the list as it
-  now stands, it is a heartbeat instead, and no list is sent until the list
-  changes. An empty `last_token` means the caller holds nothing, and is
+- The first message is always the account, sent as soon as the stream
+  opens, as on the game stream; it has no token, being a few bytes. The
+  second is the list. When `last_token` names the list as it now stands, it
+  is a heartbeat instead, and no list is sent until the list changes. An empty `last_token` means the caller holds nothing, and is
   always sent the list, even an empty one.
 - After an announcement that names the caller, the stream reads the list
   and the account, and sends each that differs from the last it sent.
@@ -263,7 +267,8 @@ holds it only while it shows the lobby.
   alone. It is never empty. A caller compares it and sends it back, and
   reads nothing else from it.
 - The first message is the lists, or a heartbeat when `last_token` names
-  them as they now stand. An empty `last_token` is always sent the lists.
+  them as they now stand, sent as soon as the stream opens, as on the game
+  stream. An empty `last_token` is always sent the lists.
 - After each read the stream sends the lists if they differ from the ones
   the caller holds, and otherwise nothing. After 10 seconds in which it
   sent nothing it sends a heartbeat: the hub's own reads are what find a
