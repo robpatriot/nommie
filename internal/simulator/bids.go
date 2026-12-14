@@ -155,22 +155,28 @@ func (c BidCut) String() string {
 // ParseBidCuts reads cuts named and joined by commas, as in "hand,chose".
 // The empty string is no cut.
 func ParseBidCuts(s string) ([]BidCut, error) {
+	return parseCuts[BidCut](s, cutNames[:])
+}
+
+// parseCuts reads cuts named and joined by commas, each the index of its
+// name in names.
+func parseCuts[C ~int](s string, names []string) ([]C, error) {
 	if s == "" {
 		return nil, nil
 	}
-	var cuts []BidCut
+	var cuts []C
 	for item := range strings.SplitSeq(s, ",") {
 		if item == "" {
 			return nil, fmt.Errorf("%q holds an empty cut", s)
 		}
-		at := slices.Index(cutNames[:], item)
+		at := slices.Index(names, item)
 		if at < 0 {
-			return nil, fmt.Errorf("unknown cut %q; the cuts are %s", item, strings.Join(cutNames[:], ", "))
+			return nil, fmt.Errorf("unknown cut %q; the cuts are %s", item, strings.Join(names, ", "))
 		}
-		if slices.Contains(cuts, BidCut(at)) {
+		if slices.Contains(cuts, C(at)) {
 			return nil, fmt.Errorf("cut %q is given twice", item)
 		}
-		cuts = append(cuts, BidCut(at))
+		cuts = append(cuts, C(at))
 	}
 	return cuts, nil
 }
@@ -261,18 +267,9 @@ type group struct {
 // Print writes the table for a person to read: a line saying what the
 // columns mean, then a row for each group of each player.
 func (t BidTable) Print(w io.Writer, o BidPrint) error {
-	only := -1
-	if o.Player != "" {
-		names := make([]string, len(t.Players))
-		for i, player := range t.Players {
-			names[i] = player.Name
-			if player.Name == o.Player {
-				only = i
-			}
-		}
-		if only < 0 {
-			return fmt.Errorf("no player is named %q; the players are %s", o.Player, strings.Join(names, ", "))
-		}
+	only, err := onlyPlayer(t.Players, o.Player)
+	if err != nil {
+		return err
 	}
 
 	groups := make(map[string]*group)
@@ -339,6 +336,22 @@ func (t BidTable) Print(w io.Writer, o BidPrint) error {
 		}
 	}
 	return table.Flush()
+}
+
+// onlyPlayer returns the index of the player named name, or -1 when name
+// is empty, which keeps every player.
+func onlyPlayer(players []Player, name string) (int, error) {
+	if name == "" {
+		return -1, nil
+	}
+	names := make([]string, len(players))
+	for i, player := range players {
+		if player.Name == name {
+			return i, nil
+		}
+		names[i] = player.Name
+	}
+	return -1, fmt.Errorf("no player is named %q; the players are %s", name, strings.Join(names, ", "))
 }
 
 func writeBidRow(w io.Writer, lead []string, r bidRow) {

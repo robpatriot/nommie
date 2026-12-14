@@ -18,8 +18,8 @@ func TestWorkersDoNotChangeTheResult(t *testing.T) {
 		games int
 		specs []string
 	}{
-		{"four different players", 24, []string{"random", "rule", "rule:SideLength=0.6", "rule:RuffVoid=0.5"}},
-		{"one rule and three random", 8, []string{"rule", "random", "random", "random"}},
+		{"four different players", 24, []string{"random", "reckoner", "reckoner:SideLength=0.6", "reckoner:RuffVoid=0.5"}},
+		{"one reckoner and three random", 8, []string{"reckoner", "random", "random", "random"}},
 	}
 	for _, l := range lineups {
 		t.Run(l.name, func(t *testing.T) {

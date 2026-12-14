@@ -1,7 +1,14 @@
 import { create } from "@bufbuild/protobuf";
 import { useState } from "react";
 import { IntlProvider } from "use-intl";
-import { JoinOption, Seat, type GameSnapshot } from "../gen/nommie/v1/game_pb";
+import {
+  AiDifficulty,
+  AiPersonality,
+  JoinOption,
+  OccupantSchema,
+  Seat,
+  type GameSnapshot,
+} from "../gen/nommie/v1/game_pb";
 import { UserSchema } from "../gen/nommie/v1/user_pb";
 import { Setup } from "../game/Setup";
 import { LOCALES, pickLocale, type Locale } from "../i18n/locale";
@@ -16,6 +23,13 @@ const SAM = human(1, "Sam");
 const KIM = human(2, "Kim");
 const LEE = human(3, "Lee");
 const ROBIN = human(4, "Robin");
+const aiPlayer = (personality: AiPersonality) =>
+  create(OccupantSchema, {
+    kind: {
+      case: "ai",
+      value: { personality, difficulty: AiDifficulty.STRONG },
+    },
+  });
 
 interface SetupFixture {
   readonly id: string;
@@ -61,7 +75,12 @@ const FIXTURES: readonly SetupFixture[] = [
   {
     id: "ready to start",
     game: pregameGame({
-      seats: [SAM, ai(), KIM, ai()],
+      seats: [
+        SAM,
+        aiPlayer(AiPersonality.RECKONER),
+        KIM,
+        aiPlayer(AiPersonality.RANDOM),
+      ],
       ready: [Seat.SEAT_1, Seat.SEAT_3],
       viewer: Seat.SEAT_1,
       join: JoinOption.NOT_OFFERED,

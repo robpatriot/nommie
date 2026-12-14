@@ -43,13 +43,13 @@ func TestTimingHasOneEntryForEachDifferentPlayerInTheOrderOfTheStandings(t *test
 // A player in three seats makes more decisions than one in a single seat.
 func TestDecisionsAreCreditedToTheSeatedPlayers(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 62, 4, "rule", "random", "random", "random")
+	h := makeHeader(t, 62, 4, "reckoner", "random", "random", "random")
 	_, timing, _ := runAll(t, h, 2)
 	if len(timing.Players) != 2 {
 		t.Fatalf("%d timings", len(timing.Players))
 	}
-	if rule, random := timing.Players[0].Decisions, timing.Players[1].Decisions; random <= rule {
-		t.Errorf("the random player in three seats made %d decisions, the rule player in one made %d", random, rule)
+	if reckoner, random := timing.Players[0].Decisions, timing.Players[1].Decisions; random <= reckoner {
+		t.Errorf("the random player in three seats made %d decisions, Reckoner in one made %d", random, reckoner)
 	}
 }
 
@@ -61,7 +61,7 @@ func TestDecisionsDoNotDependOnTheWorkers(t *testing.T) {
 			t.Parallel()
 			h := makeHeader(t, 63, 1, l.specs...)
 			if l.name == "four labelled copies" {
-				// One cycle of 24 rule games is enough; keep the others small.
+				// One cycle of 24 reckoner games is enough; keep the others small.
 				h = makeHeader(t, 63, 24, l.specs...)
 			}
 			_, one, _ := runAll(t, h, 1)
@@ -85,7 +85,7 @@ func TestDecisionsDoNotDependOnTheWorkers(t *testing.T) {
 func TestNoReadingOfTheClockReachesAResult(t *testing.T) {
 	t.Parallel()
 	for _, workers := range []int{1, 3} {
-		h := makeHeader(t, 64, 8, "rule", "random", "random", "random")
+		h := makeHeader(t, 64, 8, "reckoner", "random", "random", "random")
 		outsideReport, outsideTiming, outsideRecord := runAll(t, h, workers)
 		outside := time.Now()
 

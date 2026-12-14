@@ -70,6 +70,8 @@ enum AiPersonality {
   AI_PERSONALITY_UNSPECIFIED = 0;
   // Chooses among the legal moves with equal chance.
   AI_PERSONALITY_RANDOM = 1;
+  // The strong player.
+  AI_PERSONALITY_RECKONER = 2;
 }
 
 // AiDifficulty is how well an AI player plays its personality.

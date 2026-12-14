@@ -60,7 +60,7 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
 **Reduce**
 
 - **AI players: one strong player first, then up to three personalities**, down from five. A personality is kept only if it plays differently and comparably well; none is weakened to make it different (D-30). Improve them further later, using the simulator.
-- **AI difficulty: three fixed levels per AI seat** — strong, medium and weak — chosen independently of personality. Strong is the default and gives the AI perfect memory of the cards played; medium and weak degrade its memory. A host who changes nothing gets the personality at its best.
+- **AI difficulty: three fixed levels per AI seat** — strong, medium and weak — chosen independently of personality. Until the medium and weak levels are built, Reckoner, the strong player, is offered at strong only. Strong is the default and gives the AI perfect memory of the cards played; medium and weak degrade its memory. A host who changes nothing gets the personality at its best.
 - **AI configuration:** drop the free-form per-game configuration overrides and the 0–100 memory level. Personality and difficulty are the only choices.
 - **The AI package owns what a personality and a difficulty mean, and which exist.** The engine stores both for a seat as labels it never interprets; the server checks a host's choice against the AI package before it reaches the engine. A stored game may carry a label that has since been renamed or dropped, so the AI package must have a rule for a label it does not recognise.
 - **Backend-status banner:** replace the healthy / suspect / degraded machinery with a simple "reconnecting…" indicator driven by the stream.
@@ -229,7 +229,7 @@ For the page, not yet built:
 **Built in two parts** (D-51)
 
 - **First, the player interface and one player that chooses at random** among the engine's legal actions. Storage, the API and the frontend are built against it.
-- **Later:** the toolkit, the players, the difficulty levels and the simulator (D-31). A rule player built on the toolkit comes first; the medium and weak levels wait until a strong player with perfect memory exists.
+- **Later:** the toolkit, the players, the difficulty levels and the simulator (D-31). Reckoner, built on the toolkit, comes first; the medium and weak levels wait until a strong player with perfect memory exists.
 - The AI package takes its randomness only from a seed it is given, so a game replays identically.
 - The first deployment has the strong player and whichever personalities were kept (D-01), not the random player alone.
 
@@ -263,7 +263,7 @@ Build it on the new engine, as a command-line program with no database. `simulat
 
 Judge changes to AI settings by simulator results, not by reading the code. No formal acceptance bar is set; when an AI player is good enough to release is a judgement made with the simulator's results in hand.
 
-**Held until the simulator can judge it:** a player that samples deals of the unseen cards consistent with what is known for certain, plays each out with the rule player in every seat, and chooses by the results. It is one switch on top of the rule player, and is deleted if it shows no gain. It works to a fixed number of samples, never a time limit, so that a game still replays identically; the target is about 50 ms for a decision on one core.
+**Held until the simulator can judge it:** a player that samples deals of the unseen cards consistent with what is known for certain, plays each out with Reckoner in every seat, and chooses by the results. It is one switch on top of Reckoner, and is deleted if it shows no gain. It works to a fixed number of samples, never a time limit, so that a game still replays identically; the target is about 50 ms for a decision on one core.
 
 **Measure against a varied pool.** Players are tuned and compared against a pool that includes crude players, not only copies of the candidate, and against an opponent tuned to beat the candidate. No record of human games exists; the first evidence about play against people comes from games on the live site.
 

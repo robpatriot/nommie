@@ -294,20 +294,6 @@ func TestFinishedGameIsNotAITurn(t *testing.T) {
 	}
 }
 
-func TestOffersEveryListedPairing(t *testing.T) {
-	t.Parallel()
-	if len(ai.Personalities()) == 0 || len(ai.Difficulties()) == 0 {
-		t.Fatal("no personalities or no difficulties offered")
-	}
-	for _, p := range ai.Personalities() {
-		for _, d := range ai.Difficulties() {
-			if !ai.Offers(p, d) {
-				t.Errorf("Offers(%q, %q) = false", p, d)
-			}
-		}
-	}
-}
-
 func TestOffersRefusesUnknownLabels(t *testing.T) {
 	t.Parallel()
 	p, d := ai.Personalities()[0], ai.Difficulties()[0]

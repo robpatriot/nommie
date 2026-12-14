@@ -88,6 +88,10 @@ finished games. `AdminService` holds what an admin uses to run the site:
   read in the same transaction as the game. An AI player has no name; the
   snapshot gives its personality and difficulty, and the person it is
   playing for if it took over a seat.
+- **AI players offered.** Reckoner is offered at the strong difficulty only;
+  the random player at all three. `AddAI` or `ChangeAI` with any other
+  pairing is refused with `VALIDATION_ERROR` for `difficulty`. A human who
+  leaves a started game is replaced by Reckoner at strong.
 - **A game's name** is trimmed and may have 40 characters at most, counted
   as characters and not bytes; a longer one is refused with
   `VALIDATION_ERROR` for the field `name`. Left empty or blank, the game is

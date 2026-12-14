@@ -71,7 +71,7 @@ func play(t testing.TB, h simulator.Header, n int) simulator.Game {
 
 func TestPlayIsDeterministic(t *testing.T) {
 	t.Parallel()
-	h := newHeader(t, 7, 4, "rule", "random", "random", "random")
+	h := newHeader(t, 7, 4, "reckoner", "random", "random", "random")
 	for _, n := range []int{0, 3} {
 		a, b := play(t, h, n), play(t, h, n)
 		if !reflect.DeepEqual(a, b) {
@@ -201,7 +201,7 @@ func TestRecord(t *testing.T) {
 
 func TestNewHeader(t *testing.T) {
 	t.Parallel()
-	a, b, c, d := "random", "rule", "rule:SideLength=0.6", "rule:RuffVoid=0.5"
+	a, b, c, d := "random", "reckoner", "reckoner:SideLength=0.6", "reckoner:RuffVoid=0.5"
 	tests := []struct {
 		name    string
 		specs   []string
@@ -220,7 +220,7 @@ func TestNewHeader(t *testing.T) {
 		{"two copies and two different", []string{a, a, b, c}, 13, 12, 24, false},
 		{"two copies and two different, 12", []string{a, b, c, a}, 12, 12, 12, false},
 		{"four copies", []string{b, b, b, b}, 9, 1, 9, false},
-		{"named differently, equal settings", []string{"rule", "rule:SideLength=0.3", "rule", "random"}, 1, 4, 4, false},
+		{"named differently, equal settings", []string{"reckoner", "reckoner:SideLength=0.3", "reckoner", "random"}, 1, 4, 4, false},
 		{"zero games", []string{a, b, c, d}, 0, 0, 0, true},
 		{"negative games", []string{a, a, a, a}, -3, 0, 0, true},
 	}
@@ -256,7 +256,7 @@ func TestNewHeader(t *testing.T) {
 
 func TestNewHeaderRoundsUpToACycle(t *testing.T) {
 	t.Parallel()
-	specs := []string{"random", "rule", "rule:SideLength=0.6", "rule:RuffVoid=0.5", "rule:SideLength=0.3"}
+	specs := []string{"random", "reckoner", "reckoner:SideLength=0.6", "reckoner:RuffVoid=0.5", "reckoner:SideLength=0.3"}
 	rapid.Check(t, func(t *rapid.T) {
 		var players [engine.Seats]simulator.Player
 		for i := range players {
@@ -289,31 +289,31 @@ func TestParsePlayer(t *testing.T) {
 			t.Errorf("got %+v", p)
 		}
 	})
-	t.Run("rule has the defaults", func(t *testing.T) {
+	t.Run("reckoner has the defaults", func(t *testing.T) {
 		t.Parallel()
-		p := parse(t, "rule")
-		if p.Name != "rule" || p.Kind != simulator.KindRule || p.Settings == nil || *p.Settings != def {
+		p := parse(t, "reckoner")
+		if p.Name != "reckoner" || p.Kind != simulator.KindReckoner || p.Settings == nil || *p.Settings != def {
 			t.Errorf("got %+v", p)
 		}
 	})
 	t.Run("overrides change only the named fields", func(t *testing.T) {
 		t.Parallel()
-		p := parse(t, "rule:SideLength=0.6,RuffVoid=0.5")
+		p := parse(t, "reckoner:SideLength=0.6,RuffVoid=0.5")
 		want := def
 		want.SideLength = 0.6
 		want.RuffVoid = 0.5
-		if p.Name != "rule:SideLength=0.6,RuffVoid=0.5" || p.Settings == nil || *p.Settings != want {
+		if p.Name != "reckoner:SideLength=0.6,RuffVoid=0.5" || p.Settings == nil || *p.Settings != want {
 			t.Errorf("got %+v, want settings %+v", p, want)
 		}
 	})
 
 	errs := []string{
-		"", "other", "Rule", "random:", "random:SideLength=0.6", "random:x=1",
-		"rule:Nonexistent=1",
-		"rule:SideLength=\"0.6\"", "rule:RuffVoid=true", "rule:RuffVoid=\"0.5\"",
-		"rule:SideLength", "rule:=1", "rule:SideLength=",
-		"rule:SideLength=0.6,SideLength=0.3", "rule:SideLength=0.6,SideLength=0.6",
-		"rule:SideLength=0.6,",
+		"", "other", "Reckoner", "random:", "random:SideLength=0.6", "random:x=1",
+		"reckoner:Nonexistent=1",
+		"reckoner:SideLength=\"0.6\"", "reckoner:RuffVoid=true", "reckoner:RuffVoid=\"0.5\"",
+		"reckoner:SideLength", "reckoner:=1", "reckoner:SideLength=",
+		"reckoner:SideLength=0.6,SideLength=0.3", "reckoner:SideLength=0.6,SideLength=0.6",
+		"reckoner:SideLength=0.6,",
 	}
 	for _, spec := range errs {
 		t.Run("error "+spec, func(t *testing.T) {
@@ -330,7 +330,7 @@ func TestParsePlayerOverrideProperty(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		ruff := rapid.Float64Range(-1000, 1000).Draw(t, "ruff")
 		value := rapid.Float64Range(-1000, 1000).Draw(t, "value")
-		spec := "rule:RuffVoid=" + strconv.FormatFloat(ruff, 'g', -1, 64) + ",SideLength=" + strconv.FormatFloat(value, 'g', -1, 64)
+		spec := "reckoner:RuffVoid=" + strconv.FormatFloat(ruff, 'g', -1, 64) + ",SideLength=" + strconv.FormatFloat(value, 'g', -1, 64)
 		p, err := simulator.ParsePlayer(spec)
 		if err != nil {
 			t.Fatalf("ParsePlayer(%q): %v", spec, err)
@@ -338,7 +338,7 @@ func TestParsePlayerOverrideProperty(t *testing.T) {
 		want := ai.DefaultSettings()
 		want.RuffVoid = ruff
 		want.SideLength = value
-		if p.Name != spec || p.Kind != simulator.KindRule || p.Settings == nil || *p.Settings != want {
+		if p.Name != spec || p.Kind != simulator.KindReckoner || p.Settings == nil || *p.Settings != want {
 			t.Fatalf("ParsePlayer(%q) = %+v, want settings %+v", spec, p, want)
 		}
 	})
@@ -358,10 +358,10 @@ func TestPinnedRecord(t *testing.T) {
 	if runtime.GOARCH != "amd64" {
 		t.Skipf("the record is pinned for amd64; this is %s", runtime.GOARCH)
 	}
-	h := newHeader(t, 1, 4, "rule", "random", "random", "random")
+	h := newHeader(t, 1, 4, "reckoner", "random", "random", "random")
 	data, _ := record(t, h, 4)
 	sum := sha256.Sum256(data)
-	const pinned = "ab223993ab574d446280f39b070e911fd264cc701b3f8cdfab5200666c24bf1d"
+	const pinned = "f12ffdc96303efdf9d21c1a3e7e764e1bfbfa1bd2da961b7c945826d55a5d76e"
 	if got := hex.EncodeToString(sum[:]); got != pinned {
 		t.Errorf("record hash is %s, pinned %s", got, pinned)
 	}

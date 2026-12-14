@@ -1,6 +1,6 @@
 # Handover: where the work stands
 
-Last updated 2026-12-13. This folder is temporary: delete it once the setup
+Last updated 2026-12-14. This folder is temporary: delete it once the setup
 stages below are finished.
 
 ## Read first
@@ -27,7 +27,7 @@ background, not instruction: read a file when work reaches its area.
 |---|---|---|
 | Back end: the API and sign-in (step 6) | `backend-stream.md` | Nine pull requests merged, the last being local staging (`docs/staging.md`). Next: public staging, a unit with its own design session |
 | Front end (step 7) | `frontend-stream.md` | Six steps of eight done, and of the seventh the setup screen, the room's actions and Game Over. Next: the complete game in a browser, whose two-instance test runs on the staging stack |
-| AI players (step 8) | `ai-players-stream.md` | The valuation of trumps was corrected (trumping counted round by round, a trump's own discount for waiting), worth about seven points; the bid probe is deleted. Next: the rule player is made selectable, as Reckoner, and the default; then a calibration report in the simulator; then one unit on two faults of the valuation |
+| AI players (step 8) | `ai-players-stream.md` | The valuation of trumps was corrected (trumping counted round by round, a trump's own discount for waiting), worth about seven points; the bid probe is deleted. Reckoner, the strong player, is selectable and the default. `simulator worth`, a calibration report of the valuation, is built. Next: one unit on two faults of the valuation |
 | Simulator (step 8) | `simulator-stream.md` | First version complete. Further work only when a player is blocked for want of it |
 | Deployment (steps 9 to 11) | `deployment-stream.md` | Local staging is built on Swarm, with the deploy script production will use. One check is left for production (callers' addresses). Everything stays on the development machine until settled; production is a later, separate step. Next: public staging, on the back end track |
 | Test speed | `test-speed.md` | A full integration run takes about 19 seconds on the development machine, paced by the API's whole-game test. Next: a test AI player for one game service test, for determinism. Other levers are each a decision to raise first |

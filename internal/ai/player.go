@@ -8,7 +8,6 @@
 package ai
 
 import (
-	"maps"
 	"math/rand/v2"
 	"slices"
 
@@ -17,6 +16,8 @@ import (
 
 // Personalities.
 const (
+	// Reckoner is the strong player.
+	Reckoner = "reckoner"
 	// Random chooses among the legal moves with equal chance.
 	Random = "random"
 )
@@ -28,10 +29,22 @@ const (
 	Weak   = "weak"
 )
 
-// players maps each personality to its player. It is the only statement of
-// which personalities exist.
+// players maps each personality to its player.
 var players = map[string]Player{
-	Random: randomPlayer{},
+	Reckoner: NewReckonerPlayer(DefaultSettings()),
+	Random:   randomPlayer{},
+}
+
+// personalities lists the personalities in the order to offer them, the
+// default first.
+var personalities = [...]string{Reckoner, Random}
+
+// levels gives the difficulties each personality is offered at. Reckoner is
+// offered at strong only, since a weaker Reckoner is not built and a seat
+// labelled as one would play at full strength.
+var levels = map[string][]string{
+	Reckoner: {Strong},
+	Random:   {Strong, Medium, Weak},
 }
 
 var difficulties = [...]string{Strong, Medium, Weak}
@@ -39,7 +52,7 @@ var difficulties = [...]string{Strong, Medium, Weak}
 // Personalities returns the personalities a host may choose, in the order to
 // offer them.
 func Personalities() []string {
-	return slices.Sorted(maps.Keys(players))
+	return slices.Clone(personalities[:])
 }
 
 // Difficulties returns the difficulties a host may choose, strongest first.
@@ -50,15 +63,16 @@ func Difficulties() []string {
 // Offers reports whether a host may choose this personality at this
 // difficulty for a seat.
 func Offers(personality, difficulty string) bool {
-	_, known := players[personality]
-	return known && slices.Contains(difficulties[:], difficulty)
+	return slices.Contains(levels[personality], difficulty)
 }
 
 // Default returns the AI player that a seat gets when nothing else is chosen.
 // It is also the player that takes over the seat of a human who leaves a
-// started game.
+// started game. The setup page's "Add AI player" names the same player
+// itself, since the API refuses an unspecified personality; a new default
+// changes it there too.
 func Default() engine.AI {
-	return engine.AI{Personality: Random, Difficulty: Strong}
+	return engine.AI{Personality: Reckoner, Difficulty: Strong}
 }
 
 // Player decides the moves of one seat. Each method is called only when the

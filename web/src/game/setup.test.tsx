@@ -795,7 +795,7 @@ describe("the host's AI panel", () => {
     expect(button(t("setup.ai.add")).disabled).toBe(true);
   });
 
-  it("adds a random, strong AI player with the add button, enabled while a seat is free", async () => {
+  it("adds a Reckoner, strong AI player with the add button, enabled while a seat is free", async () => {
     const room = setup();
     await room.show(HOST());
     await screen.findByText(t("setup.ai.title"));
@@ -806,7 +806,7 @@ describe("the host's AI panel", () => {
     const calls = room.requests<AddAIRequest>("AddAI");
     expect(calls).toHaveLength(1);
     expect(calls[0]?.gameId).toBe(7n);
-    expect(calls[0]?.personality).toBe(AiPersonality.RANDOM);
+    expect(calls[0]?.personality).toBe(AiPersonality.RECKONER);
     expect(calls[0]?.difficulty).toBe(AiDifficulty.STRONG);
   });
 
@@ -839,13 +839,16 @@ describe("the host's AI panel", () => {
     expect(maybeButton(t("setup.ai.remove", { n: 2 }))).toBeNull();
   });
 
-  it("has no menu of personality or difficulty", async () => {
+  it("has a menu of personality on each AI row, and none of difficulty", async () => {
     const room = setup();
     await room.show(HOST());
     await screen.findByText(t("setup.ai.title"));
-    expect(screen.queryAllByRole("combobox")).toHaveLength(0);
+    // HOST() seats two AI players, at seats 2 and 4.
+    expect(screen.queryAllByRole("combobox")).toHaveLength(2);
     expect(screen.queryAllByRole("listbox")).toHaveLength(0);
     expect(screen.queryAllByRole("menu")).toHaveLength(0);
+    expect(screen.queryAllByRole("slider")).toHaveLength(0);
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
   });
 
   it.each([

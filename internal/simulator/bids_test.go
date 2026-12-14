@@ -59,8 +59,8 @@ func one(simulator.BidCell) int     { return 1 }
 func TestRunCountsEveryBidOfEveryRound(t *testing.T) {
 	t.Parallel()
 	lineups := [][]string{
-		{"rule", "random", "random", "random"},
-		{"a=rule", "b=rule", "random", "random"},
+		{"reckoner", "random", "random", "random"},
+		{"a=reckoner", "b=reckoner", "random", "random"},
 	}
 	for _, specs := range lineups {
 		t.Run(strings.Join(specs, " "), func(t *testing.T) {
@@ -144,7 +144,7 @@ func TestRunCountsEveryBidOfEveryRound(t *testing.T) {
 // Criterion 17, on the table a run returns.
 func TestRunCellsAreInAscendingOrder(t *testing.T) {
 	t.Parallel()
-	_, table, _ := bidRun(t, makeHeader(t, 4, 4, "rule", "random", "random", "random"), 1)
+	_, table, _ := bidRun(t, makeHeader(t, 4, 4, "reckoner", "random", "random", "random"), 1)
 	cells := table.Cells()
 	if len(cells) == 0 {
 		t.Fatal("no cells")
@@ -174,7 +174,7 @@ func bidCompare(a, b simulator.BidCell) int {
 // Criterion 5.
 func TestBidTableDoesNotDependOnWorkers(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 5, 12, "a=rule", "b=rule", "random", "random")
+	h := makeHeader(t, 5, 12, "a=reckoner", "b=reckoner", "random", "random")
 	_, one, _ := bidRun(t, h, 1)
 	_, again, _ := bidRun(t, h, 1)
 	if !reflect.DeepEqual(one.Cells(), again.Cells()) {
@@ -195,7 +195,7 @@ func (bidFailWriter) Write([]byte) (int, error) { return 0, errors.New("disk ful
 // Criterion 6.
 func TestRunThatEndsEarlyReturnsNoTable(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 6, 8, "rule", "random", "random", "random")
+	h := makeHeader(t, 6, 8, "reckoner", "random", "random", "random")
 
 	t.Run("interrupted", func(t *testing.T) {
 		t.Parallel()
@@ -225,8 +225,8 @@ func TestRunThatEndsEarlyReturnsNoTable(t *testing.T) {
 func TestReplayGivesWhatRunGave(t *testing.T) {
 	t.Parallel()
 	for _, specs := range [][]string{
-		{"rule", "random", "random", "random"},
-		{"a=rule", "b=rule", "random", "random"},
+		{"reckoner", "random", "random", "random"},
+		{"a=reckoner", "b=reckoner", "random", "random"},
 		{"random", "random", "random", "random"},
 	} {
 		t.Run(strings.Join(specs, " "), func(t *testing.T) {
@@ -282,7 +282,7 @@ func bidEditGame(t testing.TB, lines []string, n int, edit func(g *simulator.Gam
 // Criterion 8.
 func TestReplayRefusesWhatDoesNotReplayAsRecorded(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 8, 12, "rule", "random", "random", "random")
+	h := makeHeader(t, 8, 12, "reckoner", "random", "random", "random")
 	_, _, data := bidRun(t, h, 2)
 	lines := bidLines(data)
 	if len(lines) != 13 {
@@ -331,7 +331,7 @@ func TestReplayRefusesAnotherBuild(t *testing.T) {
 	t.Parallel()
 	build := simulator.Build{Commit: "aaaa1111", Go: "v1.0.0", Arch: "x86"}
 	var players [engine.Seats]simulator.Player
-	for i, spec := range []string{"rule", "random", "random", "random"} {
+	for i, spec := range []string{"reckoner", "random", "random", "random"} {
 		players[i] = mustPlayer(t, spec)
 	}
 	h, err := simulator.NewHeader(build, players, 9, 4)
@@ -399,7 +399,7 @@ func TestReplayRefusesAnotherBuild(t *testing.T) {
 // Criterion 10.
 func TestReplayStopsWhenTheContextIsDone(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 10, 12, "rule", "random", "random", "random")
+	h := makeHeader(t, 10, 12, "reckoner", "random", "random", "random")
 	_, _, data := bidRun(t, h, 1)
 	for _, workers := range []int{1, 4} {
 		ctx, cancel := context.WithCancel(context.Background())
@@ -417,7 +417,7 @@ func TestReplayStopsWhenTheContextIsDone(t *testing.T) {
 // bidWorked builds the table of a header with the given cells.
 func bidWorked(t testing.TB, cells []simulator.BidCell) simulator.BidTable {
 	t.Helper()
-	h := makeHeader(t, 1, 4, "rule", "random", "random", "random")
+	h := makeHeader(t, 1, 4, "reckoner", "random", "random", "random")
 	table, err := simulator.NewBidTable(h, cells)
 	if err != nil {
 		t.Fatalf("NewBidTable: %v", err)
@@ -476,7 +476,7 @@ func TestBidTablePrintsTheWorkedExample(t *testing.T) {
 	}
 	want := []string{
 		"player " + bidColumns,
-		"rule 100 50.0% 20.0% 10.0% 5.0% 10.0% 4.0% 1.0% 3.00 2.67 5.33",
+		"reckoner 100 50.0% 20.0% 10.0% 5.0% 10.0% 4.0% 1.0% 3.00 2.67 5.33",
 	}
 	if !slices.Equal(rows, want) {
 		t.Errorf("rows\n%q\nwant\n%q", rows, want)
@@ -498,54 +498,54 @@ func TestBidTablePrintsRowsGroupedAndOrdered(t *testing.T) {
 	}{
 		{"no cut", simulator.BidPrint{}, []string{
 			"player " + bidColumns,
-			"rule 7 71.4% 0.0% 14.3% 0.0% 14.3% 0.0% 0.0% 1.14 1.00 3.00",
+			"reckoner 7 71.4% 0.0% 14.3% 0.0% 14.3% 0.0% 0.0% 1.14 1.00 3.00",
 			"random 4 100.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.00 0.00 0.00",
 		}},
 		{"hand", simulator.BidPrint{Cuts: []simulator.BidCut{simulator.ByHand}}, []string{
 			"player hand " + bidColumns,
-			"rule 2 4 75.0% 0.0% 0.0% 0.0% 25.0% 0.0% 0.0% 1.00 1.25 2.25",
-			"rule 3 3 66.7% 0.0% 33.3% 0.0% 0.0% 0.0% 0.0% 1.33 0.67 4.00",
+			"reckoner 2 4 75.0% 0.0% 0.0% 0.0% 25.0% 0.0% 0.0% 1.00 1.25 2.25",
+			"reckoner 3 3 66.7% 0.0% 33.3% 0.0% 0.0% 0.0% 0.0% 1.33 0.67 4.00",
 			"random 3 4 100.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.00 0.00 0.00",
 		}},
 		{"position", simulator.BidPrint{Cuts: []simulator.BidCut{simulator.ByPosition}}, []string{
 			"player position " + bidColumns,
-			"rule 1 3 66.7% 0.0% 0.0% 0.0% 33.3% 0.0% 0.0% 1.00 1.33 3.00",
-			"rule 2 1 0.0% 0.0% 100.0% 0.0% 0.0% 0.0% 0.0% 2.00 0.00 12.00",
-			"rule 4 3 100.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.0% 1.00 1.00 0.00",
+			"reckoner 1 3 66.7% 0.0% 0.0% 0.0% 33.3% 0.0% 0.0% 1.00 1.33 3.00",
+			"reckoner 2 1 0.0% 0.0% 100.0% 0.0% 0.0% 0.0% 0.0% 2.00 0.00 12.00",
+			"reckoner 4 3 100.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.0% 1.00 1.00 0.00",
 			"random 3 4 100.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.00 0.00 0.00",
 		}},
 		{"chose", simulator.BidPrint{Cuts: []simulator.BidCut{simulator.ByChose}}, []string{
 			"player chose " + bidColumns,
-			"rule yes 2 0.0% 0.0% 50.0% 0.0% 50.0% 0.0% 0.0% 1.50 1.00 10.50",
-			"rule no 5 100.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.0% 1.00 1.00 0.00",
+			"reckoner yes 2 0.0% 0.0% 50.0% 0.0% 50.0% 0.0% 0.0% 1.50 1.00 10.50",
+			"reckoner no 5 100.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.0% 1.00 1.00 0.00",
 			"random no 4 100.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.00 0.00 0.00",
 		}},
 		{"trump", simulator.BidPrint{Cuts: []simulator.BidCut{simulator.ByTrump}}, []string{
 			"player trump " + bidColumns,
-			"rule suit 3 66.7% 0.0% 33.3% 0.0% 0.0% 0.0% 0.0% 1.33 0.67 4.00",
-			"rule none 4 75.0% 0.0% 0.0% 0.0% 25.0% 0.0% 0.0% 1.00 1.25 2.25",
+			"reckoner suit 3 66.7% 0.0% 33.3% 0.0% 0.0% 0.0% 0.0% 1.33 0.67 4.00",
+			"reckoner none 4 75.0% 0.0% 0.0% 0.0% 25.0% 0.0% 0.0% 1.00 1.25 2.25",
 			"random suit 4 100.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.00 0.00 0.00",
 		}},
-		{"chose then hand, one player", simulator.BidPrint{Cuts: []simulator.BidCut{simulator.ByChose, simulator.ByHand}, Player: "rule"}, []string{
+		{"chose then hand, one player", simulator.BidPrint{Cuts: []simulator.BidCut{simulator.ByChose, simulator.ByHand}, Player: "reckoner"}, []string{
 			"player chose hand " + bidColumns,
-			"rule yes 2 1 0.0% 0.0% 0.0% 0.0% 100.0% 0.0% 0.0% 1.00 2.00 9.00",
-			"rule yes 3 1 0.0% 0.0% 100.0% 0.0% 0.0% 0.0% 0.0% 2.00 0.00 12.00",
-			"rule no 2 3 100.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.0% 1.00 1.00 0.00",
-			"rule no 3 2 100.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.0% 1.00 1.00 0.00",
+			"reckoner yes 2 1 0.0% 0.0% 0.0% 0.0% 100.0% 0.0% 0.0% 1.00 2.00 9.00",
+			"reckoner yes 3 1 0.0% 0.0% 100.0% 0.0% 0.0% 0.0% 0.0% 2.00 0.00 12.00",
+			"reckoner no 2 3 100.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.0% 1.00 1.00 0.00",
+			"reckoner no 3 2 100.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.0% 1.00 1.00 0.00",
 		}},
-		{"each bid, one player", simulator.BidPrint{EachBid: true, Player: "rule"}, []string{
+		{"each bid, one player", simulator.BidPrint{EachBid: true, Player: "reckoner"}, []string{
 			"player bid " + bidColumns,
-			"rule 1 6 83.3% 0.0% 0.0% 0.0% 16.7% 0.0% 0.0% 1.00 1.17 1.50",
-			"rule 2 1 0.0% 0.0% 100.0% 0.0% 0.0% 0.0% 0.0% 2.00 0.00 12.00",
-			"rule all 7 71.4% 0.0% 14.3% 0.0% 14.3% 0.0% 0.0% 1.14 1.00 3.00",
+			"reckoner 1 6 83.3% 0.0% 0.0% 0.0% 16.7% 0.0% 0.0% 1.00 1.17 1.50",
+			"reckoner 2 1 0.0% 0.0% 100.0% 0.0% 0.0% 0.0% 0.0% 2.00 0.00 12.00",
+			"reckoner all 7 71.4% 0.0% 14.3% 0.0% 14.3% 0.0% 0.0% 1.14 1.00 3.00",
 		}},
-		{"hand and each bid, one player", simulator.BidPrint{Cuts: []simulator.BidCut{simulator.ByHand}, EachBid: true, Player: "rule"}, []string{
+		{"hand and each bid, one player", simulator.BidPrint{Cuts: []simulator.BidCut{simulator.ByHand}, EachBid: true, Player: "reckoner"}, []string{
 			"player hand bid " + bidColumns,
-			"rule 2 1 4 75.0% 0.0% 0.0% 0.0% 25.0% 0.0% 0.0% 1.00 1.25 2.25",
-			"rule 2 all 4 75.0% 0.0% 0.0% 0.0% 25.0% 0.0% 0.0% 1.00 1.25 2.25",
-			"rule 3 1 2 100.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.0% 1.00 1.00 0.00",
-			"rule 3 2 1 0.0% 0.0% 100.0% 0.0% 0.0% 0.0% 0.0% 2.00 0.00 12.00",
-			"rule 3 all 3 66.7% 0.0% 33.3% 0.0% 0.0% 0.0% 0.0% 1.33 0.67 4.00",
+			"reckoner 2 1 4 75.0% 0.0% 0.0% 0.0% 25.0% 0.0% 0.0% 1.00 1.25 2.25",
+			"reckoner 2 all 4 75.0% 0.0% 0.0% 0.0% 25.0% 0.0% 0.0% 1.00 1.25 2.25",
+			"reckoner 3 1 2 100.0% 0.0% 0.0% 0.0% 0.0% 0.0% 0.0% 1.00 1.00 0.00",
+			"reckoner 3 2 1 0.0% 0.0% 100.0% 0.0% 0.0% 0.0% 0.0% 2.00 0.00 12.00",
+			"reckoner 3 all 3 66.7% 0.0% 33.3% 0.0% 0.0% 0.0% 0.0% 1.33 0.67 4.00",
 		}},
 		{"the second player alone", simulator.BidPrint{Player: "random"}, []string{
 			"player " + bidColumns,
@@ -596,7 +596,7 @@ func TestBidTablePrintRefusesAPlayerOfNoRun(t *testing.T) {
 	if err == nil {
 		t.Fatal("Print returned no error")
 	}
-	for _, name := range []string{"rule", "random"} {
+	for _, name := range []string{"reckoner", "random"} {
 		if !strings.Contains(err.Error(), name) {
 			t.Errorf("the error %q does not list %q", err, name)
 		}
@@ -609,7 +609,7 @@ func TestBidTablePrintRefusesAPlayerOfNoRun(t *testing.T) {
 // Criterion 14: the name is the player's name as first named.
 func TestBidTablePlayerIsFoundByName(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 1, 12, "a=rule", "b=rule", "rule", "rule:SideLength=0.6")
+	h := makeHeader(t, 1, 12, "a=reckoner", "b=reckoner", "reckoner", "reckoner:SideLength=0.6")
 	cells := []simulator.BidCell{
 		{Player: 0, Hand: 4, Position: 1, Bid: 1, Tricks: 1, Count: 1},
 		{Player: 1, Hand: 4, Position: 1, Bid: 1, Tricks: 1, Count: 2},
@@ -618,8 +618,8 @@ func TestBidTablePlayerIsFoundByName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, rows, _ := bidPrinted(t, table, simulator.BidPrint{Player: "b=rule"})
-	if len(rows) != 2 || !strings.HasPrefix(rows[1], "b=rule 2 ") {
+	_, rows, _ := bidPrinted(t, table, simulator.BidPrint{Player: "b=reckoner"})
+	if len(rows) != 2 || !strings.HasPrefix(rows[1], "b=reckoner 2 ") {
 		t.Errorf("rows %q", rows)
 	}
 }
@@ -677,7 +677,7 @@ func TestParseBidCuts(t *testing.T) {
 // Criterion 17.
 func TestNewBidTableRefuses(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 1, 4, "rule", "random", "random", "random")
+	h := makeHeader(t, 1, 4, "reckoner", "random", "random", "random")
 	good := simulator.BidCell{Player: 1, Hand: 3, Position: 1, Bid: 1, Tricks: 1, Count: 1}
 	with := func(change func(c *simulator.BidCell)) simulator.BidCell {
 		c := good
@@ -717,7 +717,7 @@ func TestNewBidTableRefuses(t *testing.T) {
 // Criterion 17: equal cells are added, and Cells is in ascending order.
 func TestNewBidTableAddsAndOrdersCells(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 1, 4, "rule", "random", "random", "random")
+	h := makeHeader(t, 1, 4, "reckoner", "random", "random", "random")
 	cellGen := rapid.Custom(func(t *rapid.T) simulator.BidCell {
 		return simulator.BidCell{
 			Player:   rapid.IntRange(0, 1).Draw(t, "player"),
@@ -765,7 +765,7 @@ func TestNewBidTableAddsAndOrdersCells(t *testing.T) {
 // Criterion 18.
 func TestPrintNeighboursIsApartFromPrint(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 1, 12, "zq9=rule", "yx8=rule", "yx8=rule", "yx8=rule")
+	h := makeHeader(t, 1, 12, "zq9=reckoner", "yx8=reckoner", "yx8=reckoner", "yx8=reckoner")
 	r := mustReport(t, h)
 	someGames(t, &r, 12)
 
@@ -789,7 +789,7 @@ func TestPrintNeighboursIsApartFromPrint(t *testing.T) {
 		t.Errorf("%d lines for %d neighbours", got, min)
 	}
 
-	one := makeHeader(t, 1, 6, "zq9=rule", "zq9=rule", "zq9=rule", "zq9=rule")
+	one := makeHeader(t, 1, 6, "zq9=reckoner", "zq9=reckoner", "zq9=reckoner", "zq9=reckoner")
 	solo := mustReport(t, one)
 	someGames(t, &solo, 6)
 	var none bytes.Buffer

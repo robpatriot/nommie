@@ -235,7 +235,7 @@ const SCENARIOS: readonly Scenario[] = [
     game: () => HOST(),
     labels: [t("setup.ai.add")],
     carries: {
-      personality: AiPersonality.RANDOM,
+      personality: AiPersonality.RECKONER,
       difficulty: AiDifficulty.STRONG,
     },
   },

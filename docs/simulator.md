@@ -11,7 +11,7 @@ the server makes them, so a simulated game is played as a real one is.
 ## Running it
 
 ```
-just simulate -games 240 -o ~/runs/rule-v-random.jsonl rule random random random
+just simulate -games 240 -o ~/runs/reckoner-v-random.jsonl reckoner random random random
 ```
 
 **Keep records outside the checkout.** The program creates the file after
@@ -22,15 +22,15 @@ untracked file blocks the cleanup of a worktree.
 **Output is short by default, and detail is asked for by a flag that
 narrows it.** The output is read after every run, often by an agent.
 
-- Four players are named. A player is `random`, `rule`, or `rule` with
-  settings that differ from the defaults: `rule:SideLength=0.6,RuffVoid=0.5`.
+- Four players are named. A player is `random`, `reckoner`, or `reckoner` with
+  settings that differ from the defaults: `reckoner:SideLength=0.6,RuffVoid=0.5`.
   A setting is named by its field in `ai.Settings`, spelled exactly. The
   simulator sets the field and knows nothing of what it means. An unknown
-  name, a value of the wrong type, a name given twice and `rule:` with
+  name, a value of the wrong type, a name given twice and `reckoner:` with
   nothing after it are errors.
 - A player may have a label, one or more ASCII letters and digits before an
-  `=`: `a=rule`, `b=rule:RuffVoid=0.5`. Two players are the same player only
-  when kind, settings and label all match, so `a=rule b=rule rule rule` is
+  `=`: `a=reckoner`, `b=reckoner:RuffVoid=0.5`. Two players are the same player only
+  when kind, settings and label all match, so `a=reckoner b=reckoner reckoner reckoner` is
   three different players. A label changes nothing in how a player plays;
   it is how one configuration is seated against itself.
 - `-games` is rounded up to a whole number of seating cycles.
@@ -66,14 +66,15 @@ shorten the output.** Shorten what is read instead.
   `compare`, the row marked `*`. Read more only when that row surprises.
 - Ask for a bid table only when a decision depends on it, and then with
   one cut and one player.
-- Never read a record file. It is read by `compare` and `bids`.
+- Never read a record file. It is read by `compare`, `bids` and `worth`.
 - When filtering output with a shell tool, check the filter on one run
   before using it on many: a filter that picks the wrong line loses the
   figures of every run it was used on.
 
 Of this document, a measurement needs "Running it" and "Comparing two
 runs", and of "The report" the part up to and including the paragraph
-"Reading it". "Bids against tricks" is read when a bid table is wanted.
+"Reading it". "Bids against tricks" is read when a bid table is wanted,
+and "The valuation against tricks" when a table of worth is.
 "What decides a game", "The record" and "The control checks" matter only to
 a change to the simulator or a doubt about it.
 
@@ -278,7 +279,7 @@ bid (the bid plus 10 less the round's score, 0 for a bid made). Shares are
 given with `n` and no margin: the samples of one game are not independent.
 
 ```
-just simulate bids -by hand,chose -player a=rule ~/runs/base.jsonl
+just simulate bids -by hand,chose -player a=reckoner ~/runs/base.jsonl
 ```
 
 `simulator bids RECORD` plays a kept record's games again and prints the
@@ -291,18 +292,65 @@ program's; the second gives the games and the seed. A run with faulty
 moves is marked last.
 
 **Replay.** `simulator.Replay` plays a record's games on the workers and
-returns the report and the table that `Run` returned. 2400 games of the
-rule player replay in seconds, so the counts are not stored. It refuses a
+returns the report and the table that `Run` returned. 2400 games of
+Reckoner replay in seconds, so the counts are not stored. It refuses a
 build whose commit, Go version or processor type differs from the
 header's before playing; a modified build is replayed. It reads the record
 to its end and refuses a game whose scores, winners or faults differ from
 the game played again, and anything the record reader refuses.
 
+## The valuation against tricks
+
+`simulator worth` sets the chance Reckoner gives each card at the deal of
+winning a trick against how often the card then won one. It is a
+diagnostic: how often a card won includes what the player chose to do with
+it, so it shows where the valuation is wrong and never decides what is
+kept.
+
+A sample is one card dealt to a seat a Reckoner holds, in one round; a
+random player's seat gives none. The sample won when its seat played it to
+a trick the seat won. Its chance is what `ai.ReckonerPlayer.DealWorth`
+returns: the valuation under the round's trump, taken once trump is chosen
+and before any card is played, scaled by `FollowDiscount` for a seat that
+did not choose trump, as the bidding scales such a hand. The scaling by the
+bids made earlier is left out, since it depends on the order of bidding,
+not the card. The hands, the chooser, the trump and the cards that won are
+read from the game as it is played.
+
+Each card has three kinds:
+
+- **suit**: `trump`, `side` (another suit, in a round with a trump suit) or
+  `plain` (any card, with no trumps);
+- **rank**: the higher cards of its suit not in the same hand, `top` for
+  none, `second` for one, `third` for two, `low` for more; with the ace and
+  queen in one hand, the queen is `second`;
+- **length**: the cards of its suit in the hand, itself included: `1-2`,
+  `3-4`, `5+`.
+
+**The table** begins with a line saying what the columns mean. A row is one
+group of a player's samples: `n`, `given` the mean chance, `won` the share
+that won, and `diff`, `won` less `given`. As for bids, no margin is given:
+the cards of one hand are not independent.
+
+```
+just simulate worth -hands 10-13 -by chose,suit,rank,length -player a=reckoner ~/runs/base.jsonl
+```
+
+`simulator worth RECORD` plays a kept record's games again, as `bids` does,
+and prints the table. `-by` cuts the samples by any of `hand`, `chose`,
+`suit`, `rank` and `length`, joined by commas, in the order given;
+`-player` keeps one Reckoner, named as for the run; `-hands MIN-MAX` keeps
+the hand sizes from 2 to 13 between them, and the rows pool them unless
+`hand` is a cut; `-workers` is as for a run. The first line and the last
+are as for `bids`. A record with no Reckoner, and a `-player` that names a
+random player, are refused before any game is played.
+`simulator.ReplayWorth` makes the same checks as `Replay`.
+
 ## Comparing two runs
 
 ```
-just simulate -games 2400 -seed 1 -o ~/runs/base.jsonl a=rule rule rule rule
-just simulate -games 2400 -seed 1 -o ~/runs/side-length.jsonl a=rule:SideLength=0.6 rule rule rule
+just simulate -games 2400 -seed 1 -o ~/runs/base.jsonl a=reckoner reckoner reckoner reckoner
+just simulate -games 2400 -seed 1 -o ~/runs/side-length.jsonl a=reckoner:SideLength=0.6 reckoner reckoner reckoner
 just simulate compare ~/runs/base.jsonl ~/runs/side-length.jsonl
 ```
 
@@ -321,12 +369,12 @@ settings, would otherwise print a plausible number. Runs built from
 modified code are compared and marked, as a run is.
 
 **The seating pattern** is which of the four named players are the same:
-`a=rule random random random` is 0,1,1,1 and `random a=rule random random`
+`a=reckoner random random random` is 0,1,1,1 and `random a=reckoner random random`
 is 0,1,0,0. It decides the cycle of seatings, so two runs give each seat to
 corresponding players only when their patterns are equal. Labels are not
 compared and change nothing in play. **Name the player under test as a
 different player from its opponents, with a label**, as in
-`a=rule rule rule rule`: without one, `rule rule rule rule` is one player in
+`a=reckoner reckoner reckoner reckoner`: without one, `reckoner reckoner reckoner reckoner` is one player in
 four seats, and changing one seat changes the pattern.
 
 **The table** has a row for every different player, the changed one first
@@ -351,7 +399,7 @@ either run made a faulty move as not valid.
 ## The control checks
 
 ```
-just simulate control -runs 200 -games 240 -seed 1 a=rule b=rule c=rule d=rule
+just simulate control -runs 200 -games 240 -seed 1 a=reckoner b=reckoner c=reckoner d=reckoner
 ```
 
 `simulator control` plays `-runs` runs (default 100) of the four players,

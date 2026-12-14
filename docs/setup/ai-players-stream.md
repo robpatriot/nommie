@@ -67,7 +67,7 @@ idea still to be tried.
    programs for bridge, skat and spades. Here it is only as good as the
    simple player used inside the playing-through, it must guess how
    opponents chase their bids, and it never values a play made to find
-   something out. It is built as one switch on top of the rule player once
+   something out. It is built as one switch on top of Reckoner once
    the simulator can judge it, and deleted if it shows no gain.
 10. **Adjusting risk to the standings comes last.** Over 26 rounds, the
     best expected score is close to the best chance of winning until the
@@ -75,14 +75,14 @@ idea still to be tried.
 11. **The simulator is finished before this stream goes further**, so that
     the remaining work is done against measurements.
 12. **Three line-ups judge a change.** Copies decides: the candidate in one
-    seat against three of the current rule player,
-    `a=<candidate> rule rule rule`. Own table confirms it: the candidate in
+    seat against three of the current Reckoner,
+    `a=<candidate> reckoner reckoner reckoner`. Own table confirms it: the candidate in
     one seat against the current player in that seat, each among three of
     the candidate (`a=<candidate> <candidate> <candidate> <candidate>`
-    against `a=rule <candidate> <candidate> <candidate>`). A candidate can
+    against `a=reckoner <candidate> <candidate> <candidate>`). A candidate can
     win against copies by taking what a cautious table leaves and then lose
     once every seat plays it; own table tells the two apart. Mixed is a
-    safety check: `a=<candidate> rule random random`; a change must not
+    safety check: `a=<candidate> reckoner random random`; a change must not
     clearly lose there, and a gain there alone keeps nothing. Each better
     player joins the pool as it arrives. The random player is the only other
     player, and tuning to beat it works against the goal.
@@ -97,17 +97,15 @@ idea still to be tried.
     either seed stops a change whatever the score says, and is reported. A
     fixed least gain, such as half a point, was rejected: a small gain that
     is clearly real costs nothing to keep.
-14. **The rule player is made selectable in a small unit of its own, timed
-    to land with the front end's setup screen**, ahead of whatever else is
-    next if the screen comes first. It is not held back for sampling: the
-    API's value names a player, not a version, so a stronger player arrives
-    under the same name. In that unit it also becomes the default player,
-    which fills the seat of a human who leaves; the random player stays
-    selectable.
-15. **On the setup screen the rule player is called Reckoner.** A name there
-    may say that a player thinks; it never says what the player will bid or
-    play, and never names the technique behind it. The name a seat shows at
-    the table is a separate name and is unchanged (O-30).
+14. **Reckoner is selectable, and the default.** Done. It was not held
+    back for sampling: the API's value names a player, not a version, so a
+    stronger player arrives under the same name. It fills the seat of a
+    human who leaves; the random player stays selectable.
+15. **The strong player is called Reckoner**, on the setup screen, in the
+    API, in storage, in the code and in the simulator. Done. A name may say
+    that a player thinks; it never says what the player will bid or play,
+    and never names the technique behind it. The name a seat shows at the
+    table is a separate name and is unchanged (O-30).
 16. **A calibration is a diagnostic.** It shows where the valuation is wrong
     and never decides what is kept: how often a card won includes what the
     player chose to do. Point 13 decides.
@@ -137,7 +135,7 @@ All of it is in `internal/ai`, with one change to the engine.
   chances that follow.
 - `worth.go`: one valuation of a hand, the chance that each card wins a
   trick. Bidding, the choice of trump and play all use it.
-- `rules.go`: `RulePlayer`.
+- `reckoner.go`: `ReckonerPlayer`.
   - It bids as point 6 above describes.
   - It chooses trump by the same calculation.
   - It plays the card with the best score to expect, from the chance that
@@ -151,9 +149,18 @@ All of it is in `internal/ai`, with one change to the engine.
   server.
 - `engine.Beats`, exported so that the players ask the engine which card
   wins.
+- `ReckonerPlayer.DealWorth`, the one exported view into the valuation:
+  each card's chance at the deal, under the round's trump, scaled by
+  `FollowDiscount` for a seat that did not choose trump. `simulator worth`
+  replays a record and sets these chances against how often each card won,
+  by hand size, chooser, and suit, rank and length kinds
+  (`docs/simulator.md`, "The valuation against tricks").
 
-The rule player is not among the personalities a host may choose. Offering
-it means adding it to the API's personality enum.
+Reckoner is the personality `reckoner` (`AI_PERSONALITY_RECKONER`) and
+the default: "Add AI player" adds it, and it takes over the seat of a human
+who leaves a started game. It is offered at strong only, since the medium
+and weak levels are not built; the random player is offered at all three.
+On the setup screen each AI seat has a menu of the two.
 
 Tests cover the toolkit's facts, that every move is legal, that a game
 replays identically and that a faulty player cannot stop a game. They do not
@@ -180,31 +187,46 @@ below says what was tried.
   and a card is valued as a chance, not as something the player can choose
   to win or lose with.
 - Nothing estimates whether a later bidder goes higher.
-- What a calibration of `worth` at hands of 10 to 13 cards still showed,
-  with both corrections of "The cause: trumps valued too low" in (each
-  figure the chance given, then how often the card won):
+- What the calibration report shows at hands of 10 to 13 cards, with both
+  corrections of "The cause: trumps valued too low" in. Each figure is the
+  chance given, then how often the card won, seed 1 then seed 2, from
+  `just simulate worth -hands 10-13 -by chose,suit,rank,length -player a=reckoner <record>`
+  on the two baseline runs of 2,400 games of four Reckoners:
   - A seat that did not choose trump has every card scaled by
-    `FollowDiscount`, a certain winner included: the highest trump out is
-    given 0.838 and wins every time.
+    `FollowDiscount`, a certain winner included: the highest trump out
+    (`trump`, `top`) is given 0.850 at every length and wins every time,
+    on both seeds.
   - Long side suits are trumped more than `unruffed` allows, since it looks
     only at the first round: the top card of a side suit of five or more is
-    given 0.955 by the seat that chose trump and wins 0.788 of the time; the
-    second, where the seat did not choose, 0.436 against 0.293.
-  - A low card of a side suit is given 0.004 to 0.04 and wins 0.03 to 0.13.
-    Part of that is tricks nobody wanted, and tricks taken once the bid was
-    passed.
-  - A low trump in a holding of one to three is now given too much: 0.411
-    against 0.290 for the seat that chose, 0.252 against 0.186 otherwise.
-  - The third-highest trump out is still low: 0.690 against 0.811.
+    given 0.871 and 0.875 by the seat that chose trump and wins 0.793 and
+    0.758 of the time; the second, where the seat did not choose, 0.452
+    against 0.309 and 0.299. The third, there, 0.270 and 0.272 against
+    0.145 and 0.146.
+  - A low card of a side suit is given 0.004 to 0.036 and wins 0.032 to
+    0.127. Part of that is tricks nobody wanted, and tricks taken once the
+    bid was passed.
+  - A low trump in a short holding is given too much. In a holding of one
+    or two: 0.338 and 0.329 against 0.229 and 0.240 for the seat that
+    chose, 0.256 and 0.258 against 0.170 and 0.172 otherwise. In a holding
+    of three or four the seat that chose is about right (0.392 against
+    0.415 and 0.417); the others are given 0.276 and 0.277 against 0.221
+    and 0.229.
+  - The third-highest trump out is still low for the seat that chose: in
+    a holding of three or four 0.596 and 0.599 against 0.748 and 0.759; of
+    five or more 0.672 against 0.832 and 0.823.
 
   How often a card won includes what the player chose to do (a seat with
   its bid ducks; a seat past it takes everything), so it is not a pure
   measure of what a card could win.
-- The rule player's `bids`, `trumps` and `plays` give the score of every
-  choice but are not exported. Examining a position from outside the
-  package needs an exported way to get them.
+- Reckoner's `bids`, `trumps` and `plays` give the score of every
+  choice but are not exported; only the chances at the deal are, through
+  `DealWorth`. Examining a position during play from outside the package
+  needs another exported way.
 
 ## Measured and removed
+
+At commits before the one that renamed it, the simulator wrote
+Reckoner's kind `rule`, so a command run at such a commit uses that word.
 
 Every figure is of one changed player in one seat against three others,
 2,400 games, paired with a baseline run on the same seed. Differences are
@@ -213,8 +235,8 @@ with the 95% margin. "Old baseline" is the player with every switch on;
 "new baseline" is the old one with `OverbidChance` and `SpoilWhenLost` off.
 The code of each switch is in `main` at commit `cb2226d`. At that commit a
 measurement is reproduced by, for example,
-`just simulate -games 2400 -seed 1 -o FILE a=rule:OverbidChance=false rule rule rule`,
-compared with the baseline `a=rule rule rule rule` on the same seed. All
+`just simulate -games 2400 -seed 1 -o FILE a=reckoner:OverbidChance=false reckoner reckoner reckoner`,
+compared with the baseline `a=reckoner reckoner reckoner reckoner` on the same seed. All
 four were measured against copies only.
 
 **`OverbidChance`**, with its numbers `Alignment` and `LaterBidFloor`.
@@ -259,8 +281,8 @@ A new attempt needs nothing: it had no effect once spoiling was gone.
 
 | Opponents | Seed 1 | Seed 2 |
 |---|---|---|
-| `rule rule rule` | +1.56 ±0.56 | +1.62 ±0.55 |
-| `rule random random` | +0.83 ±0.50 | +1.10 ±0.51 |
+| `reckoner reckoner reckoner` | +1.56 ±0.56 | +1.62 ±0.55 |
+| `reckoner random random` | +0.83 ±0.50 | +1.10 ±0.51 |
 | `random random random` | +0.77 ±0.47 | +0.41 ±0.47 |
 
 The share of wins did not fall clearly in any of the six.
@@ -305,8 +327,8 @@ lose" below.
 
 ### What was measured before the probe
 
-All at commit `c4d936a`, 2,400 games, `a=<candidate> rule rule rule`
-against the baseline `a=rule rule rule rule` on the same seed, compared by
+All at commit `c4d936a`, 2,400 games, `a=<candidate> reckoner reckoner reckoner`
+against the baseline `a=reckoner reckoner reckoner reckoner` on the same seed, compared by
 `just simulate compare <baseline> <candidate>`.
 
 **The earlier evidence is weaker than it reads.** Of the ten numbers in
@@ -329,7 +351,7 @@ hands of 8 cards and fewer (5 cards: 58.0% to 55.4%; 8 cards: 51.5% to
 factor for every hand size cannot fit both ends.
 
 **The bid is already the most common result.** Baseline, seed 1,
-`just simulate bids -by chose -each-bid -player a=rule <record>`:
+`just simulate bids -by chose -each-bid -player a=reckoner <record>`:
 
 | Chose trump | Bid | n | One under | Made | One over | Two or more over |
 |---|---|---|---|---|---|---|
@@ -361,7 +383,7 @@ are 4.58 for the chooser and 1.79 for each other seat, 9.95 of 13 tricks.
 
 ### The probe
 
-Four fields of `ai.Settings` move the bid the rule player chose by a whole
+Four fields of `ai.Settings` move the bid Reckoner chose by a whole
 number of tricks, and nothing else: `LeadBidShift` for a bid that no
 earlier bid equals or exceeds, `FollowBidShift` for every other bid, only at
 hand sizes from `ShiftMinHand` to `ShiftMaxHand`. Which shift applies is
@@ -369,8 +391,8 @@ judged by the bid before it is moved, so +1 and −1 are measured on the same
 hands. A moved bid that is not legal is not made. The choice of trump and
 the play follow the bid made.
 
-Each candidate is `a=rule:<fields> rule rule rule` against
-`a=rule rule rule rule`, 2,400 games, seeds 1 and 2: against copies only.
+Each candidate is `a=reckoner:<fields> reckoner reckoner reckoner` against
+`a=reckoner reckoner reckoner reckoner`, 2,400 games, seeds 1 and 2: against copies only.
 Score and wins are the changed player's differences with 95% margins. The
 verdict is "loses" when the score interval lies wholly below zero on both
 seeds and "gains" when wholly above on both; "wins fall" is noted when the
@@ -431,13 +453,13 @@ bidding changes the size of each group.
 **Reproducing them**, at the commit on `main` that added the probe:
 
 ```
-just simulate -games 2400 -seed 1 -o ~/runs/base-s1.jsonl a=rule rule rule rule
-just simulate -games 2400 -seed 1 -o ~/runs/lead1-large-s1.jsonl a=rule:LeadBidShift=1,ShiftMinHand=10,ShiftMaxHand=13 rule rule rule
-just simulate -games 2400 -seed 1 -o ~/runs/lead1-s1.jsonl a=rule:LeadBidShift=1 rule rule rule
+just simulate -games 2400 -seed 1 -o ~/runs/base-s1.jsonl a=reckoner reckoner reckoner reckoner
+just simulate -games 2400 -seed 1 -o ~/runs/lead1-large-s1.jsonl a=reckoner:LeadBidShift=1,ShiftMinHand=10,ShiftMaxHand=13 reckoner reckoner reckoner
+just simulate -games 2400 -seed 1 -o ~/runs/lead1-s1.jsonl a=reckoner:LeadBidShift=1 reckoner reckoner reckoner
 just simulate compare ~/runs/base-s1.jsonl ~/runs/lead1-large-s1.jsonl
 just simulate compare ~/runs/base-s1.jsonl ~/runs/lead1-s1.jsonl
-just simulate bids -by chose -player a=rule ~/runs/base-s1.jsonl
-just simulate bids -by chose -player a=rule:LeadBidShift=1 ~/runs/lead1-s1.jsonl
+just simulate bids -by chose -player a=reckoner ~/runs/base-s1.jsonl
+just simulate bids -by chose -player a=reckoner:LeadBidShift=1 ~/runs/lead1-s1.jsonl
 ```
 
 The first compare gives a row of the first table, the second a row of the
@@ -555,7 +577,7 @@ every suit was rejected, since side-suit cards are not undervalued.
 | Line-up | Seed 1 score | Seed 1 wins | Seed 2 score | Seed 2 wins |
 |---|---|---|---|---|
 | Against three of the previous player | +7.16 ±0.80 | +6.0% ±1.9% | +7.40 ±0.79 | +6.4% ±1.8% |
-| Mixed, `a=<candidate> rule random random` | +4.82 ±0.67 | +6.0% ±1.8% | +5.87 ±0.67 | +6.6% ±1.8% |
+| Mixed, `a=<candidate> reckoner random random` | +4.82 ±0.67 | +6.0% ±1.8% | +5.87 ±0.67 | +6.6% ±1.8% |
 | Own table: the new player less the previous one, among three new | +4.22 ±0.80 | +5.3% ±1.8% | +3.44 ±0.80 | +4.1% ±1.7% |
 
 The three unchanged players in the first line-up: +0.42 ±0.40 and
@@ -567,17 +589,11 @@ calibration still shows is under "Known simplifications".
 ## What is left, in order
 
 1. **The simulator**, in its own stream. Done.
-2. **Calibrate the rule player:** bids against tricks, then each switch
+2. **Calibrate Reckoner:** bids against tricks, then each switch
    with and without, then the numbers. Done for the switches. The valuation
    of trumps was corrected, worth about seven points ("Why higher bids
-   lose"); the numbers have not been tried in the new player. Two units
-   are left, in this order:
-   - **A calibration report in the simulator.** A subcommand that replays a
-     record, as `bids` does, and sets the chance `worth` gives each card at
-     the deal against how often the card won, by hand size, by whether the
-     seat chose trump and by kind of card. It needs one exported way to ask
-     the player for a hand's worth at the deal; the scores of each choice
-     stay unexported.
+   lose"); the numbers have not been tried in the new player. The
+   calibration report, `simulator worth`, is built. One unit is left:
    - **One unit on the valuation, limited to two faults** of "Known
      simplifications": a certain winner scaled by `FollowDiscount`, and long
      side suits trumped after the first round. The other findings are read
@@ -591,15 +607,12 @@ calibration still shows is under "Known simplifications".
    point 5. An estimate, not a measurement: at about 75 µs a decision, one
    playing-through of a 13-card round takes about 4 ms, so about a dozen fit
    in 50 ms.
-4. **More reasoning for the rule player**, each piece measured: see the
+4. **More reasoning for Reckoner**, each piece measured: see the
    table below.
 5. **Softer inference and the endgame:** weights on sampled deals, and
    working through every possible deal when few cards are unseen.
 6. **Different styles**, if strength does not converge. Then the medium and
    weak levels, risk by standing, and tuning by self-play.
-
-The setup screen is built, so making the rule player selectable (point 14)
-is the next unit, ahead of this list.
 
 ## Every idea, and where it stands
 
@@ -686,19 +699,27 @@ Later, as a stage needs it:
 
 These are points to raise, not a plan of the next unit.
 
-- The next unit makes the rule player selectable (points 14 and 15); the
-  calibration report of stage 2 follows it.
+- The next unit is the one on the valuation of stage 2, limited to two
+  faults: a certain winner scaled by `FollowDiscount`, and long side suits
+  trumped after the first round. The report's figures for both, at hands
+  of 10 to 13 on two seeds, are under "Known simplifications"; read them
+  again from the report after each fix.
+- The baseline records the figures came from were played by a modified
+  build of the report's branch, so they replay only under that build.
+  Play the two baselines again at `main` before using `worth` on them.
 - Every number in "The numbers" was tried in a player two models old and
   none in the new one.
 - The mixed line-up should become one player of each kind when the
   sampling player exists.
-- The setup screen has no menu of personality or difficulty, and the page
-  names the random player itself when a host adds an AI seat, so a new
-  default alone changes only the seat of a human who leaves. The unit
-  decides whether the page names the player or leaves the choice to the
-  server, and whether a menu is built while one real player and no medium
-  or weak level exist.
 - Every result so far is against copies or the random player.
+- The default player is named in two places: `ai.Default()`, for the seat
+  of a human who leaves, and the setup page's "Add AI player", which must
+  name a personality because the API refuses an unspecified one. One
+  source would need the server to send the default to the page, such as a
+  field of the pregame state that the add button sends back. Reading an
+  unspecified personality as "the default" is ruled out: it would make
+  zero a real value on the wire. Worth doing if the default is to change
+  often, or when adding becomes a choice made before the seat is filled.
 
 ## Learned the hard way
 
@@ -722,3 +743,8 @@ These are points to raise, not a plan of the next unit.
   The own-table line-up tells the two apart.
 - The probe showed the size and place of a fault and the calibration showed
   its cause; the fix came from the second.
+- Renaming a player changes `TestPinnedRecord`'s hash with no game
+  changed, since a record's header holds each player's name and kind. Build
+  the simulator before and after, run the same games, and compare the
+  records with the old name replaced and the build left out: the game
+  lines must be identical.
