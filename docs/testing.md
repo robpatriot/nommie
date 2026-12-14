@@ -42,7 +42,10 @@ exit codes.
   leaves staging running. The staging check runs first: it redeploys the
   backends, and the browser test reads the tasks it left.
 - It runs only when named: `scripts/test` leaves it out, because it replaces
-  local staging and takes minutes. CI runs it on every change.
+  local staging and takes minutes. CI runs it on every change but one to
+  documents and the Claude Code setup alone, which runs only
+  `scripts/check-no-plans` and `scripts/check-doc-paths`
+  (`.github/workflows/ci.yml`).
 - The browser tests need Chromium, installed once with
   `pnpm --dir web exec playwright install chromium`. When it fails, a trace
   of each page is left in the folder `test-results` of `web/`, which
