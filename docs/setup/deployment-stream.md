@@ -154,7 +154,8 @@ Points to check or propose while building step 9:
 ## Step 10
 
 D-47's stage two holds the design. Open: what the "check now" listener is
-(O-31). To settle with it: after a failed deploy `production` still differs
+(O-31), which must also be startable from the host without the external
+call. To settle with it: after a failed deploy `production` still differs
 from what runs, so a restart of the deployer, or the next call, would try
 the same commit again, while D-47 says a failed deploy is not tried again
 by itself. No plan of pull requests is approved: propose one when step 10

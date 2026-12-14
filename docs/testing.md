@@ -34,15 +34,16 @@ exit codes.
   against local staging (`docs/staging.md`), and has two parts:
   - `--deploy`: the staging check, the tests of `internal/stagingcheck`,
     which deploy the stack and check it as a whole.
-  - `--browser`: a whole game in a real browser, with Playwright, in
-    `web/e2e/` (`docs/game-room.md`).
+  - `--browser`: real browsers, with Playwright, in `web/e2e/`: a whole
+    game (`docs/game-room.md`), and the tests of network faults, which cut
+    one person's path to the site (`docs/live-state.md`, "Testing").
 - `scripts/test e2e` runs both. It resets local staging and starts it with
   two backends from the working tree once, however many parts run, and
   leaves staging running. The staging check runs first: it redeploys the
   backends, and the browser test reads the tasks it left.
 - It runs only when named: `scripts/test` leaves it out, because it replaces
   local staging and takes minutes. CI runs it on every change.
-- The browser test needs Chromium, installed once with
+- The browser tests need Chromium, installed once with
   `pnpm --dir web exec playwright install chromium`. When it fails, a trace
   of each page is left in the folder `test-results` of `web/`, which
   `pnpm --dir web exec playwright show-trace <file>` opens.

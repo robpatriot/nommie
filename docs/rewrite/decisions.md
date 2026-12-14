@@ -20,7 +20,7 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
 - **Game lifecycle and the lobby:** D-23 to D-29
 - **AI players:** D-30 to D-32
 - **Frontend:** D-33 to D-37
-- **Testing:** D-39 to D-42
+- **Testing:** D-41 to D-42
 - **Process and operations:** D-44 to D-51
 
 ---
@@ -363,7 +363,7 @@ Duplicate attempts by two instances are harmless. An attempt carries no version:
 **Live state**
 
 - One plain object per stream, created outside React, owns the connection and the latest state. Components subscribe to it.
-- It applies an update if its version is higher. It takes its clock and transport as arguments, so it can be tested with fakes (D-39).
+- It applies an update if its version is higher. It takes its clock and transport as arguments, so it can be tested with fakes.
 
 **Optimistic moves**
 
@@ -489,13 +489,6 @@ A full audit against accessibility standards and screen-reader testing are not i
 ---
 
 ## Testing
-
-### D-39 — Time and network-fault testing
-
-Not yet built:
-
-- **Add a small number of real-browser tests** (Playwright, with the network switched off and on) as a final check. Cut the network path itself, by pausing the proxy's container or detaching it from its network. Chromium's offline emulation is no use: it fails new requests but leaves open streams receiving.
-- Start their scenario list from the v2 failures: dead-but-open connection, long outage, reconnect while it is the user's turn, move made while offline, update missed during reconnect.
 
 ### D-41 — Required tests and the v2 scenario checklist
 
@@ -624,6 +617,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
   - It does not poll on a schedule. It looks when it is called, and once when it starts, which covers a call that came while it was down.
   - **The release job nudges it.** The CI job that moved `production` then calls the host with "check now". The call names no commit and its content is ignored: the host learns what to deploy from the registry alone.
   - The address it calls sits behind Caddy on one path and is rate limited.
+  - **A person on the host can start the same check without that call,** for when inbound connections are blocked. The deployer may run in a container, so this is a command run on the host that sets the check going wherever the deployer is. The call from CI and the command lead to the same check.
 - **The same job confirms the deploy.** It watches the public version endpoint (stage one) and fails if the new commit does not appear within a few minutes. A failed deploy therefore reaches a person as a failed release job.
 - **The deployer touches only this project's containers,** though the host is the project's own (above).
 - Keep the migration step and the order of a deploy from stage one. What changes is what starts them, and that the images are pulled, not built.

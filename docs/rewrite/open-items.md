@@ -25,7 +25,7 @@ When an item is decided, record the outcome in `decisions.md`, remove the decisi
 **Candidates:**
 - A small service in this project's stack. Nothing is installed outside Docker, and it is visible and removable with the rest. It needs Docker's control socket, perhaps through a socket proxy that limits what it can do, and an image of its own, and it must not restart itself during a deploy.
 - A service of the host outside Docker, such as a systemd unit that runs the script in `deploy/`. It keeps logs and prevents overlapping runs without extra work.
-**Whatever is chosen** stays optional: deploying by hand over SSH still works without it.
+**Whatever is chosen** stays optional: deploying by hand over SSH still works without it. It must also offer a way to start the same "check now" from the host, without the external call: a command run on the host that reaches the listener wherever it runs (inside its container, if it has one).
 **When:** at step 10 of the build order (D-51), with stage one working in production.
 
 ### O-32 — Two backends, and replacing Caddy or Postgres [Operations]

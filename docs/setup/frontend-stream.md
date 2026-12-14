@@ -1,14 +1,14 @@
 # Front end: the rest of step 7
 
-Step 7 is the front end, planned as eight steps. The first six are done:
-the layout function, the app's foundations, the live-state object, the
-read-only table, moves, and pauses with the displayed moment, described in
-`docs/table-layout.md`, `docs/web-app.md`, `docs/live-state.md` and
-`docs/game-room.md`. Of the seventh, the setup screen, the room's
-actions, Game Over and the complete game in a real browser are done. This
-file holds what is left.
+Step 7 is the front end, planned as eight steps. The first seven are
+done: the layout function, the app's foundations, the live-state object,
+the read-only table, moves, pauses with the displayed moment, and the
+setup screen, the room's actions, Game Over and the tests in a real
+browser, described in `docs/table-layout.md`, `docs/web-app.md`,
+`docs/live-state.md`, `docs/game-room.md` and `docs/testing.md`. This file
+holds what is left.
 
-Read before working here: the decisions D-05, D-33 to D-37, D-39 and D-42,
+Read before working here: the decisions D-05, D-33 to D-37 and D-42,
 with "Errors" in `docs/api.md`. Read
 `docs/rewrite/v2-reference/v2-behaviour-ui.md` when work reaches its area,
 and the v2 source at `../nommie-v2/apps/frontend` where the description is
@@ -25,18 +25,6 @@ turned down.
 
 ## The steps left
 
-7. **Setup, Game Over, the complete game in a real browser, then the
-   real-browser tests of network faults,** each a unit with its own branch
-   and pull request. The first three are done: the browser test
-   (`web/e2e/`, `docs/testing.md`, "End to end") plays a whole game on
-   local staging with a person on each backend.
-   - **The real-browser tests of network faults** (D-39), next, with a
-     design session of their own. They add to `web/e2e/` and run in
-     `scripts/test e2e --browser`; the wiring is there: Playwright, the
-     sign-in through the fake provider, which backend holds a stream (from
-     its `stream opened` line) and a game played through the page's
-     controls. D-39 says how to cut the network: at the proxy's container,
-     not by the browser's offline emulation.
 8. **The lobby lists, the history, settings, admin and the guide.** The
    back end for all of them is built (`docs/api.md`). Add TanStack Query
    here (D-34). It may be split when reached.
@@ -111,6 +99,21 @@ turned down.
   or missed, the points pill), the "Last trick" panel, and the score sheet
   at 320, 480 and 900 px (`?fixture=history-many`).
 
+- **To raise in a design session:** a move made while the network is
+  silent can take about 45 s to land once the network returns, against
+  about 15 s usually. Chromium checks an HTTP/2 connection only when a
+  request starts on it after about 10 s with nothing received, then gives
+  it up when a ping goes unanswered for about 10 s. If the server's last
+  heartbeat came just before the silence, the page's early retries trigger
+  no check, and the next chance comes only with the page's next attempt,
+  after its 25 s silence limit. The silent-bid test shows it in about one
+  repeat in five (41 s of its 60 s limit) and only without traces, which
+  slow the run enough to hide it. Whether the page should retry sooner
+  after a long silence is open.
+- **To raise:** `web/e2e/wholeGame.spec.ts` has the guest take a seat and
+  the host add an AI player straight after, without waiting for the seat.
+  It wins that race by timing (see below).
+
 ## Learned the hard way
 
 - `docker service logs` of the backends, asked for everything, prints
@@ -120,6 +123,17 @@ turned down.
   hold the hand's cards can be buttons. A browser test that waits for the
   cards to stop being buttons after playing one hangs; wait for the card to
   leave the hand and "Playing…" to go (`web/e2e/play.ts`).
+- Playwright's `click()` returns once the click is made, not when the
+  page's call ends. Two people's room actions one straight after the other
+  both go with the same version, and the server refuses the second as a
+  version conflict. In a browser test, wait for each action to show before
+  the other person's (`web/e2e/networkFaults.spec.ts`, `startGame`).
+- `scripts/test e2e --browser` prints nothing until it ends. Add `-v` for
+  each test's time. To see how long each wait took, set `DEBUG=pw:api`:
+  every line it prints carries the time since the last. Tracing every
+  test (`-- --trace on`) slows the run enough to hide a timing fault.
+  The backends' log (`docker service logs --since`) shows when each
+  stream opened and ended.
 - Swarm places each new connection on the next backend in turn. In the
   browser test the two people's game streams usually land on one backend
   first, and one return to the game's page moves the second to the other.
