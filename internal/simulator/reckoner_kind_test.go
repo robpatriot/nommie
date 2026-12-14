@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/robpatriot/nommie/internal/ai"
+	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/simulator"
 )
 
@@ -22,12 +22,12 @@ func TestParsePlayerAcceptsReckoner(t *testing.T) {
 		}
 	}
 	p := parse(t, "reckoner:RuffVoid=0.5")
-	want := ai.DefaultSettings()
+	want := reckoner.DefaultSettings()
 	want.RuffVoid = 0.5
 	if *p.Settings != want {
 		t.Errorf("settings %+v, want %+v", *p.Settings, want)
 	}
-	if def := parse(t, "reckoner"); *def.Settings != ai.DefaultSettings() {
+	if def := parse(t, "reckoner"); *def.Settings != reckoner.DefaultSettings() {
 		t.Errorf("settings %+v, want the defaults", *def.Settings)
 	}
 }

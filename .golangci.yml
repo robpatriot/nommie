@@ -38,10 +38,12 @@ linters:
             - strings
         # A player's move depends only on the view and the generator it is
         # given, so that a game replays identically: no clock, no I/O, no
-        # concurrency and no other source of randomness. Only the packages
-        # listed here may be imported by the AI package. The list cannot stop
-        # a call to the unseeded functions of math/rand/v2; the tests that
-        # replay games catch that. Its tests are not restricted.
+        # concurrency and no other source of randomness. And no player sees
+        # the framework or another player: each imports only the engine and
+        # the toolkit. Only the packages listed in these three rules may be
+        # imported by the AI packages. The lists cannot stop a call to the
+        # unseeded functions of math/rand/v2; the tests that replay games
+        # catch that. Their tests are not restricted.
         ai:
           list-mode: strict
           files:
@@ -58,6 +60,33 @@ linters:
             - math/rand/v2
             - slices
             - github.com/robpatriot/nommie/internal/engine
+            - github.com/robpatriot/nommie/internal/ai/reckoner
+            - github.com/robpatriot/nommie/internal/ai/random
+        ai-toolkit:
+          list-mode: strict
+          files:
+            - "**/internal/ai/toolkit/*.go"
+            - "!$test"
+          allow:
+            - math/bits
+            - github.com/robpatriot/nommie/internal/engine
+        ai-players:
+          list-mode: strict
+          files:
+            - "**/internal/ai/reckoner/*.go"
+            - "**/internal/ai/random/*.go"
+            - "!$test"
+          allow:
+            - cmp
+            - errors
+            - fmt
+            - maps
+            - math
+            - math/bits
+            - math/rand/v2
+            - slices
+            - github.com/robpatriot/nommie/internal/engine
+            - github.com/robpatriot/nommie/internal/ai/toolkit
         # The generated query code knows rows, not the game: the loader in
         # internal/storage is what turns one into the other.
         generated-queries:

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/robpatriot/nommie/internal/ai"
+	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
@@ -20,7 +21,7 @@ func TestPlaySeatsThePlayersAsTheSeatingNames(t *testing.T) {
 		var players [engine.Seats]ai.Player
 		for seat, p := range h.seating(n) {
 			if different[p].Kind == KindReckoner {
-				players[seat] = ai.NewReckonerPlayer(*different[p].Settings)
+				players[seat] = reckoner.New(*different[p].Settings)
 			}
 		}
 		want, err := play(gameSeed(h.Seed, n), players)

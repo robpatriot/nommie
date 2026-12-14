@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/robpatriot/nommie/internal/ai"
+	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/simulator"
 )
 
@@ -42,7 +42,7 @@ func TestParsePlayerRejectsInexactNames(t *testing.T) {
 
 func TestBadHeadersAreRefused(t *testing.T) {
 	t.Parallel()
-	defaults := ai.DefaultSettings()
+	defaults := reckoner.DefaultSettings()
 	// One Reckoner and three random: a cycle of 4 seatings.
 	valid := func(t *testing.T) simulator.Header {
 		return newHeader(t, 1, 4, "reckoner", "random", "random", "random")

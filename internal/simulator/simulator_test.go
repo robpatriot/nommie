@@ -15,7 +15,7 @@ import (
 
 	"pgregory.net/rapid"
 
-	"github.com/robpatriot/nommie/internal/ai"
+	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/simulator"
 )
@@ -280,7 +280,7 @@ func TestNewHeaderRoundsUpToACycle(t *testing.T) {
 
 func TestParsePlayer(t *testing.T) {
 	t.Parallel()
-	def := ai.DefaultSettings()
+	def := reckoner.DefaultSettings()
 
 	t.Run("random", func(t *testing.T) {
 		t.Parallel()
@@ -335,7 +335,7 @@ func TestParsePlayerOverrideProperty(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ParsePlayer(%q): %v", spec, err)
 		}
-		want := ai.DefaultSettings()
+		want := reckoner.DefaultSettings()
 		want.RuffVoid = ruff
 		want.SideLength = value
 		if p.Name != spec || p.Kind != simulator.KindReckoner || p.Settings == nil || *p.Settings != want {
@@ -347,8 +347,8 @@ func TestParsePlayerOverrideProperty(t *testing.T) {
 // TestPinnedRecord pins the SHA-256 of the record of one small run, so that a
 // change in results on another machine or Go version fails here. It pins
 // output, not quality of play. A deliberate change to a player or to
-// ai.DefaultSettings changes the hash, and so does a new field of
-// ai.Settings, since the header records every field; the pin is then
+// reckoner.DefaultSettings changes the hash, and so does a new field of
+// reckoner.Settings, since the header records every field; the pin is then
 // updated to the new value. Any other change to it is a fault.
 //
 // Identical results are promised only on one processor type, and the pin was

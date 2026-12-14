@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/robpatriot/nommie/internal/ai"
+	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
@@ -36,7 +37,7 @@ func (s sleeper) PlayCard(view engine.PlayingView, rng *rand.Rand) engine.Card {
 func sleepers() [engine.Seats]ai.Player {
 	var players [engine.Seats]ai.Player
 	for seat := range players {
-		players[seat] = sleeper{ai.NewReckonerPlayer(ai.DefaultSettings())}
+		players[seat] = sleeper{reckoner.New(reckoner.DefaultSettings())}
 	}
 	return players
 }
