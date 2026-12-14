@@ -51,7 +51,6 @@ jobs:
       - run: scripts/lint
       - run: scripts/generate --check
       - run: scripts/test
-      - run: scripts/test backend --integration
 
   vulnerabilities:
     runs-on: ubuntu-24.04
@@ -90,9 +89,25 @@ jobs:
           go-version-file: go.mod
           # The checks job saves the cache: see the vulnerabilities job.
           cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      # No cache: the checks job saves it, as for Go.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: pnpm --dir web install --frozen-lockfile
+      - run: pnpm --dir web exec playwright install --with-deps --only-shell chromium
       - run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
       # Without --allow-dirty, on a clean checkout: the build refuses
       # nothing and tags by the commit. The check's own build then finds
       # every layer already built.
       - run: scripts/build-images
-      - run: scripts/test staging --integration
+      - run: scripts/test e2e
+      # The browser test's trace of each page, kept when it fails.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-test-results
+          path: web/test-results/
+          if-no-files-found: ignore

@@ -40,7 +40,7 @@ Each step gives:
   `internal/engine/state.go` and `pregame.go`; `engine.Apply` in
   `apply.go`; `engine.ApplyTable` in `pregame.go`; `engine.LegalActions` in
   `legal.go`.
-- **See it work:** `scripts/test backend -- ./internal/engine`. The
+- **See it work:** `scripts/test backend --unit -- ./internal/engine`. The
   `*_spec_test.go` files read as the rules, and the property tests
   (`*_property_test.go`) play many random games.
 
@@ -104,7 +104,7 @@ Each step gives:
   `internal/auth/http.go`; `internal/auth/auth.go`; `api.LimitCalls` in
   `internal/api/interceptor.go`; `internal/ratelimit/http.go`.
 - **See it work:** sign in to the running app through the fake identity
-  provider; `scripts/test backend -- ./internal/auth ./internal/ratelimit`.
+  provider; `scripts/test backend --unit -- ./internal/auth ./internal/ratelimit`.
 
 ## 10. Live updates
 
@@ -114,7 +114,7 @@ Each step gives:
   processes over `LISTEN/NOTIFY`; `internal/gamestream/gamestream.go`, then
   `userstream` and `lobbystream`; `internal/liveness`, what they share;
   `internal/api/watch.go` and `snapshot.go`, the thin layer over them.
-- **See it work:** `scripts/test backend -- ./internal/gamestream`; open one
+- **See it work:** `scripts/test backend --unit -- ./internal/gamestream`; open one
   game in two browser windows of the running app.
 
 ## 11. AI players and AI turns
@@ -124,7 +124,7 @@ Each step gives:
 - **Start at:** `ai.TakeTurn` and `ai.Due` in `internal/ai/turn.go`; the
   Reckoner, the strong player, in `reckoner.go`; `internal/aiturns/aiturns.go`, which has
   AI moves made on the server when one is due.
-- **See it work:** `scripts/test backend -- ./internal/ai`; a game with AI
+- **See it work:** `scripts/test backend --unit -- ./internal/ai`; a game with AI
   seats in the running app; `just simulate` (step 17).
 
 ## 12. The front end's structure
@@ -134,7 +134,7 @@ Each step gives:
 - **Start at:** `web/src/main.tsx`; `createApp` in
   `web/src/app/createApp.tsx` and the services in `services.ts`; the client
   in `web/src/api/client.ts`; the messages in `web/src/i18n/messages`.
-- **See it work:** the running app; `scripts/test frontend -- src/app`.
+- **See it work:** the running app; `scripts/test frontend --unit -- src/app`.
 
 ## 13. Live state in the page
 
@@ -142,7 +142,7 @@ Each step gives:
 - **Read:** `docs/live-state.md`.
 - **Start at:** `web/src/live/liveStream.ts`, then `liveGame.ts`;
   `backoff.ts` and `ConnectionIndicator.tsx` for reconnecting.
-- **See it work:** `scripts/test frontend -- src/live`; with a game open,
+- **See it work:** `scripts/test frontend --unit -- src/live`; with a game open,
   stop and restart the server. `just dev` stops everything when the server
   ends, so run `just run`, `just fakeidp` and `just run-web` on their own
   for this, and restart `just run`.
@@ -155,7 +155,7 @@ Each step gives:
   `web/src/table/Table.tsx`, `tableModel.ts` and `layout.ts`.
 - **See it work:** the table gallery at `/dev/table` in the running app,
   which shows the table at many sizes and states;
-  `scripts/test frontend -- src/game src/table`.
+  `scripts/test frontend --unit -- src/game src/table`.
 
 ## 15. The life of a move
 
@@ -173,8 +173,7 @@ Each step gives:
 - **Start at:** `scripts/test`; `internal/testdb`, which builds a database
   for each test; `internal/storage/storagetest`, stored games at a late
   point of play; the fake server and clock in `web/src/test`.
-- **See it work:** `scripts/test --help`, then `scripts/test` and
-  `scripts/test backend --integration`.
+- **See it work:** `scripts/test --help`, then `scripts/test`.
 
 ## 17. The simulator and the development tools
 

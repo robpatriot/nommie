@@ -6,12 +6,16 @@ cd "$(dirname "$0")/.." || exit 2
 
 usage() {
   cat <<'EOF'
-Usage: scripts/test [AREA] [TIER...] [-- RUNNER_ARGS]
+Usage: scripts/test [AREA] [TIER... | PART...] [-- RUNNER_ARGS]
 
-AREA    all (default) | backend | frontend | staging
-        all is backend and frontend: staging runs only when named
-TIER    --unit (default) | --integration | --e2e | --all-tiers
---      pass remaining arguments to the runner (needs one area and one tier)
+AREA    all (default) | backend | frontend | e2e
+        all is backend and frontend: e2e runs only when named
+TIER    --unit | --integration, with backend, frontend or all
+PART    --deploy | --browser, with e2e
+        With none named, every tier or part of the area runs, less any
+        tier with no runner yet. A tier named that has none exits 3.
+--      pass remaining arguments to the runner (needs one area and one
+        tier or part)
 -v, --verbose   show every test and the runner's full output (Go's
                 arrives a batch of packages at a time, as each ends)
 -h, --help
@@ -19,19 +23,22 @@ TIER    --unit (default) | --integration | --e2e | --all-tiers
 Go runs every package unless one is named, as ./path or by import path.
 
 Examples:
-  scripts/test backend -- -run TestLiveness ./cmd/server
-  scripts/test backend -- -rapid.checks=2000 ./internal/engine
-  scripts/test frontend -- src/App.test.tsx
+  scripts/test --unit
+  scripts/test backend --unit -- -run TestLiveness ./cmd/server
+  scripts/test backend --unit -- -rapid.checks=2000 ./internal/engine
+  scripts/test frontend --unit -- src/App.test.tsx
   scripts/test backend --integration
-  scripts/test staging --integration
+  scripts/test e2e
+  scripts/test e2e --browser -- --headed
 
-The backend integration tier needs Docker: it starts Postgres if it is not
-running, and builds its own test databases on every run.
+The integration tier needs Docker: it starts Postgres if it is not running,
+and builds its own test databases on every run. --unit is the quick run.
 
-The staging area has the integration tier alone: the staging check. It
-resets local staging, starts it with two backends from the working tree,
-runs the check and leaves staging running. It needs an active swarm and
-takes minutes.
+e2e is the whole app as deployed, tested from outside. It resets local
+staging and starts it with two backends from the working tree, once
+however many parts run, runs them and leaves staging running. It needs an
+active swarm and takes minutes. --deploy is the staging check, in Go;
+--browser plays a whole game in a real browser, with Playwright.
 
 Output: one line on success; failing tests and their errors on failure.
         With --verbose, everything the runner prints, then that one line.
@@ -42,15 +49,26 @@ EOF
 area=all
 verbose=0
 tiers=()
+parts=()
 runner_args=()
+
+# add NAME ARRAY: appends NAME to the array named, unless it holds it.
+add() {
+  local -n list=$2
+  local each
+  for each in "${list[@]}"; do
+    [ "$each" = "$1" ] && return
+  done
+  list+=("$1")
+}
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    all | backend | frontend | staging) area=$1 ;;
-    --unit) tiers+=(unit) ;;
-    --integration) tiers+=(integration) ;;
-    --e2e) tiers+=(e2e) ;;
-    --all-tiers) tiers=(unit integration e2e) ;;
+    all | backend | frontend | e2e) area=$1 ;;
+    --unit) add unit tiers ;;
+    --integration) add integration tiers ;;
+    --deploy) add deploy parts ;;
+    --browser) add browser parts ;;
     -v | --verbose) verbose=1 ;;
     -h | --help) usage; exit 0 ;;
     --) shift; runner_args=("$@"); break ;;
@@ -59,11 +77,34 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-[ ${#tiers[@]} -eq 0 ] && tiers=(unit)
+if [ "$area" = e2e ] && [ ${#tiers[@]} -gt 0 ]; then
+  echo "--unit and --integration go with backend, frontend or all (see --help)" >&2
+  exit 2
+fi
+if [ "$area" != e2e ] && [ ${#parts[@]} -gt 0 ]; then
+  echo "--deploy and --browser go with e2e (see --help)" >&2
+  exit 2
+fi
+
+# With none named, every tier or part runs, and a tier with no runner yet is
+# left out rather than reported.
+named=1
+if [ "$area" = e2e ]; then
+  tiers=("${parts[@]}")
+  # Both parts run in this order, however they were named: the staging
+  # check redeploys the backends, and the browser test reads the tasks it
+  # leaves.
+  if [ ${#tiers[@]} -ne 1 ]; then
+    [ ${#tiers[@]} -gt 0 ] || named=0
+    tiers=(deploy browser)
+  fi
+else
+  [ ${#tiers[@]} -gt 0 ] || { tiers=(unit integration); named=0; }
+fi
 if [ "$area" = all ]; then areas=(backend frontend); else areas=("$area"); fi
 
 if [ ${#runner_args[@]} -gt 0 ] && { [ ${#areas[@]} -ne 1 ] || [ ${#tiers[@]} -ne 1 ]; }; then
-  echo "runner arguments need one area and one tier (see --help)" >&2
+  echo "runner arguments need one area and one tier or part (see --help)" >&2
   exit 2
 fi
 
@@ -179,6 +220,33 @@ stop_batches() {
 trap 'stop_batches; drop_test_databases' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
+
+# Whether local staging was started for this run: empty until the first
+# scope that needs it asks, then ok or failed.
+staging=
+
+# start_staging: resets local staging and starts it with two backends from
+# the working tree, the first time a scope asks. A start that failed prints
+# its log once, in the first scope that asked; each later scope fails
+# without trying again.
+start_staging() {
+  case "$staging" in
+    ok) return 0 ;;
+    failed) return 1 ;;
+  esac
+  local log
+  log=$(mktemp) || { staging=failed; return 1; }
+  if ! { scripts/staging reset && BACKEND_REPLICAS=2 scripts/staging up; } >"$log" 2>&1; then
+    cat "$log"
+    rm -f "$log"
+    echo "starting local staging failed"
+    staging=failed
+    return 1
+  fi
+  [ $verbose -eq 1 ] && cat "$log"
+  rm -f "$log"
+  staging=ok
+}
 
 # run AREA TIER [RUNNER_ARGS...]
 # Runs one scope. Prints nothing on pass; prints only the failing tests and
@@ -318,17 +386,8 @@ run() {
       [ $verbose -eq 1 ] || printf '%s' "$out" | grep -Ev '^(ok|\?) |^FAIL$'
       return 1
       ;;
-    staging/integration)
-      local log
-      log=$(mktemp) || return 1
-      if ! { scripts/staging reset && BACKEND_REPLICAS=2 scripts/staging up; } >"$log" 2>&1; then
-        cat "$log"
-        rm -f "$log"
-        echo "starting local staging failed"
-        return 1
-      fi
-      [ $verbose -eq 1 ] && cat "$log"
-      rm -f "$log"
+    e2e/deploy)
+      start_staging || return 1
       # Below the CI job's fifteen minutes, which also cover building the
       # images, so that a hung test is ended by go test, with its stacks.
       local flags=(-tags staging -count=1 -timeout 8m)
@@ -352,6 +411,17 @@ run() {
         return 0
       fi
       [ $verbose -eq 1 ] || printf '%s\n' "$out" | grep -Ev '^(ok|\?) |^FAIL$'
+      return 1
+      ;;
+    e2e/browser)
+      start_staging || return 1
+      local flags=()
+      [ $verbose -eq 1 ] && flags+=(--reporter=list)
+      if out=$(pnpm --dir web --silent exec playwright test --config e2e/playwright.config.ts "${flags[@]}" "$@" 2>&1); then
+        [ $verbose -eq 1 ] && printf '%s\n' "$out"
+        return 0
+      fi
+      printf '%s\n' "$out"
       return 1
       ;;
     frontend/unit)
@@ -378,7 +448,7 @@ for a in "${areas[@]}"; do
     run "$a" "$t" "${runner_args[@]}"
     case $? in
       0) passed=$((passed + 1)) ;;
-      3) unwired+=("$a/$t") ;;
+      3) [ $named -eq 0 ] || unwired+=("$a/$t") ;;
       *) failed+=("$a/$t") ;;
     esac
   done

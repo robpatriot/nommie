@@ -79,7 +79,7 @@ OFFSET_MAX=9900
 # match their source; kept_ignored checks that.
 is_disposable() {
   case "$1" in
-    "$ENV_FILE" | web/dist/ | node_modules/ | */node_modules/) return 0 ;;
+    "$ENV_FILE" | web/dist/ | web/test-results/ | node_modules/ | */node_modules/) return 0 ;;
     testdata/rapid/ | */testdata/rapid/) return 0 ;;
   esac
   return 1

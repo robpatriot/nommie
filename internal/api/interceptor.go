@@ -96,6 +96,9 @@ func (i *Interceptor) WrapStreamingClient(next connect.StreamingClientFunc) conn
 func (i *Interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
 	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
 		return i.guard(ctx, conn.Spec(), func() error {
+			// Which process holds a stream is otherwise visible only in the
+			// line logged when it closes.
+			i.log.InfoContext(ctx, "stream opened", "procedure", conn.Spec().Procedure)
 			return next(ctx, checkedConn{conn})
 		})
 	}

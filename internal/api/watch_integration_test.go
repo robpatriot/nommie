@@ -688,7 +688,8 @@ func TestStoppingTheServerEndsOpenStreamsCleanly(t *testing.T) {
 
 // ---- the caller going away ----
 
-// tap forwards what is logged and says when a line names the procedure.
+// tap forwards what is logged and says when a line names the procedure,
+// other than the one a stream logs as it opens.
 type tap struct {
 	inner     slog.Handler
 	procedure string
@@ -700,6 +701,9 @@ func (h tap) WithAttrs([]slog.Attr) slog.Handler                 { return h }
 func (h tap) WithGroup(string) slog.Handler                      { return h }
 func (h tap) Handle(ctx context.Context, r slog.Record) error {
 	err := h.inner.Handle(ctx, r)
+	if r.Message == "stream opened" {
+		return err
+	}
 	r.Attrs(func(a slog.Attr) bool {
 		if a.Key == "procedure" && a.Value.String() == h.procedure {
 			select {

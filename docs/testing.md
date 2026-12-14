@@ -2,12 +2,12 @@
 
 Run everything through `scripts/test`. `scripts/test --help` lists the scopes.
 
-To run part of a suite, name the area and put the runner's arguments after
-`--`:
+To run part of a suite, name the area and one tier or part, and put the
+runner's arguments after `--`:
 
 ```
-scripts/test backend -- -count=1 -run TestName ./internal/engine
-scripts/test frontend -- src/App.test.tsx
+scripts/test backend --unit -- -count=1 -run TestName ./internal/engine
+scripts/test frontend --unit -- src/App.test.tsx
 ```
 
 Go caches passing unit results; add `-count=1` to force a run or to time one.
@@ -15,29 +15,42 @@ Integration tests always run.
 
 A run prints one line when it passes, and only the failing tests when it does
 not. Add `--verbose` to see every test and all the runner prints:
-`scripts/test backend --verbose`. Go's packages run in batches at once, so
+`scripts/test backend --unit --verbose`. Go's packages run in batches at once, so
 its output arrives a batch at a time, as each batch ends.
 
 ## Tiers
-- Unit: no network, database or filesystem. Runs in seconds. The default.
-- Integration: uses a real database or services.
-- End to end: the whole app driven through the browser.
+The backend and the front end each have two tiers:
+- Unit (`--unit`): no network, database or filesystem. Runs in seconds.
+- Integration (`--integration`): the area against real neighbours, such as
+  the server against a real Postgres.
 
-A scope with no runner yet exits 3; `scripts/test --help` gives the exit codes.
+With no tier named, a run covers both, so a plain `scripts/test` needs
+Docker; `--unit` is the quick run. A tier with no runner yet is left out of
+such a run, and exits 3 only when named; `scripts/test --help` gives the
+exit codes.
 
-## The staging check
-- `scripts/test staging --integration` checks local staging as a whole
-  (`docs/staging.md`). It resets local staging, starts it with two backends
-  from the working tree, runs the tests of `internal/stagingcheck` and
-  leaves staging running. The `staging` area has this tier alone.
-- It runs only when named: `scripts/test` and `scripts/test --all-tiers`
-  leave it out, because it replaces local staging and takes minutes. CI runs
-  it on every change.
-- Its files begin with `//go:build staging`. Its tests redeploy, so none
-  runs in parallel, and each leaves two healthy backends on the tag it
-  found.
-- They alone may wait on real time, because they watch real containers.
-  Each wait polls with a limit.
+## End to end
+- The area `e2e` is the whole app as deployed, tested from outside. It runs
+  against local staging (`docs/staging.md`), and has two parts:
+  - `--deploy`: the staging check, the tests of `internal/stagingcheck`,
+    which deploy the stack and check it as a whole.
+  - `--browser`: a whole game in a real browser, with Playwright, in
+    `web/e2e/` (`docs/game-room.md`).
+- `scripts/test e2e` runs both. It resets local staging and starts it with
+  two backends from the working tree once, however many parts run, and
+  leaves staging running. The staging check runs first: it redeploys the
+  backends, and the browser test reads the tasks it left.
+- It runs only when named: `scripts/test` leaves it out, because it replaces
+  local staging and takes minutes. CI runs it on every change.
+- The browser test needs Chromium, installed once with
+  `pnpm --dir web exec playwright install chromium`. When it fails, a trace
+  of each page is left in the folder `test-results` of `web/`, which
+  `pnpm --dir web exec playwright show-trace <file>` opens.
+- The staging check's files begin with `//go:build staging`. Its tests
+  redeploy, so none runs in parallel, and each leaves two healthy backends
+  on the tag it found.
+- These tests alone may wait on real time, because they watch real
+  containers and a real browser. Each wait has a limit.
 
 ## Integration tests
 - Run them with `scripts/test backend --integration`. It needs Docker: it
@@ -67,7 +80,8 @@ A scope with no runner yet exits 3; `scripts/test --help` gives the exit codes.
   database or to a session the test opened: other runs are on the same
   server.
 - The run covers the packages that hold integration tests, and their unit
-  tests run again with them.
+  tests run again with them, so a plain run, which runs both tiers, runs
+  those unit tests twice.
 
 ## Go
 - Every run uses the race detector, except for `internal/engine`, where it
@@ -87,11 +101,11 @@ A scope with no runner yet exits 3; `scripts/test --help` gives the exit codes.
 - Do not write a test that needs more cases to pass or to mean something.
   Where one case is costly, make each case cheaper; do not skip cases.
 - For a deliberate deep run, pass a count:
-  `scripts/test backend -- -rapid.checks=2000 ./internal/engine`.
+  `scripts/test backend --unit -- -rapid.checks=2000 ./internal/engine`.
 
 ## Writing tests
 - Tests are deterministic. Never wait on real time: no sleeps or delays.
-  Control when asynchronous work progresses. The staging check is the one
+  Control when asynchronous work progresses. The `e2e` area is the one
   exception (above).
 - In the front end, let pending asynchronous work run with `settle()` from
   `web/src/test/fakeClock.ts`, not a zero timer: Node holds each timer for at

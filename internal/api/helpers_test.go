@@ -72,11 +72,12 @@ func (s *sink) all() []logged {
 	return append([]logged(nil), s.records...)
 }
 
-// about returns the lines that name the procedure.
+// about returns the lines that name the procedure, other than the one a
+// stream logs as it opens: they are the lines that say how a call ended.
 func (s *sink) about(procedure string) []logged {
 	var out []logged
 	for _, l := range s.all() {
-		if l.attrs["procedure"] == procedure {
+		if l.attrs["procedure"] == procedure && l.msg != "stream opened" {
 			out = append(out, l)
 		}
 	}
