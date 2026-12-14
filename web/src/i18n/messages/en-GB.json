@@ -98,6 +98,7 @@
     "status": {
       "players": "{n, plural, one {Waiting for # more player} other {Waiting for # more players}}",
       "notReady": "{viewer, select, only {Waiting for you to be ready} also {Waiting for you and {names} to be ready} other {Waiting for {names} to be ready}}",
+      "unoffered": "An AI player is no longer available",
       "start": "Ready to start",
       "host": "Waiting for {name} to start the game"
     },
@@ -144,7 +145,9 @@
       "player": {
         "label": "AI player for seat {n}",
         "reckoner": "Reckoner",
-        "random": "Random"
+        "random": "Random",
+        "unavailable": "No longer available",
+        "versioned": "{name} {version}"
       },
       "none": "No AI players yet.",
       "open": "{n, plural, =0 {All seats filled} one {# open seat waiting for a player} other {# open seats waiting for players}}",
@@ -306,6 +309,7 @@
     "SEAT_NOT_AI": "That seat isn’t held by an AI player.",
     "CANNOT_REMOVE_SELF": "You can’t remove yourself. Leave the game instead.",
     "CANNOT_START": "The game can’t start until every seat is filled and everyone is ready.",
+    "AI_NOT_OFFERED": "An AI player at this table is no longer available. Choose another for each seat marked.",
     "INVALID_CURSOR": "This list has changed. Reload it to start again from the top.",
     "NETWORK_ERROR": "Couldn’t connect. Check your connection and try again.",
     "UNKNOWN": "Something went wrong."

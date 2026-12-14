@@ -77,6 +77,9 @@ enum ErrorCode {
   ERROR_CODE_USER_NOT_FOUND = 27;
   // An admin cannot revoke their own admin role.
   ERROR_CODE_CANNOT_REVOKE_OWN_ADMIN = 28;
+  // The game may not start: a seat holds an AI player that is no longer
+  // offered. The pregame's unoffered_ai_seats lists each such seat.
+  ERROR_CODE_AI_NOT_OFFERED = 29;
 }
 
 // ErrorDetail is carried in the details of every error the server's own code

@@ -1,0 +1,6 @@
+.label {
+  display: block;
+  font-size: var(--font-size-tiny);
+  font-weight: normal;
+  color: var(--color-text-muted);
+}

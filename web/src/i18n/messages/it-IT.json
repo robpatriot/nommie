@@ -98,6 +98,7 @@
     "status": {
       "players": "{n, plural, one {In attesa di # altro giocatore} other {In attesa di altri # giocatori}}",
       "notReady": "{viewer, select, only {In attesa che tu sia pronto} also {In attesa che tu e {names} siate pronti} other {In attesa che {names} sia pronto}}",
+      "unoffered": "Un giocatore IA non è più disponibile",
       "start": "Pronti per iniziare",
       "host": "In attesa che {name} avvii la partita"
     },
@@ -144,7 +145,9 @@
       "player": {
         "label": "Giocatore IA del posto {n}",
         "reckoner": "Reckoner",
-        "random": "Casuale"
+        "random": "Casuale",
+        "unavailable": "Non più disponibile",
+        "versioned": "{name} {version}"
       },
       "none": "Ancora nessun giocatore IA.",
       "open": "{n, plural, =0 {Tutti i posti occupati} one {# posto libero in attesa di un giocatore} other {# posti liberi in attesa di giocatori}}",
@@ -306,6 +309,7 @@
     "SEAT_NOT_AI": "Quel posto non è occupato da un giocatore IA.",
     "CANNOT_REMOVE_SELF": "Non puoi rimuovere te stesso. Abbandona invece la partita.",
     "CANNOT_START": "La partita può iniziare solo quando tutti i posti sono occupati e tutti sono pronti.",
+    "AI_NOT_OFFERED": "Un giocatore IA di questo tavolo non è più disponibile. Scegline un altro per ogni posto segnalato.",
     "INVALID_CURSOR": "Questo elenco è cambiato. Ricaricalo per ricominciare dall’inizio.",
     "NETWORK_ERROR": "Impossibile connettersi. Controlla la connessione e riprova.",
     "UNKNOWN": "Qualcosa è andato storto."

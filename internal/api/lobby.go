@@ -60,7 +60,7 @@ func (l lobbyService) ListFinishedGames(ctx context.Context, req *connect.Reques
 		seats := make([]*nommiev1.FinishedSeat, len(game.Seats))
 		for seat, occupant := range game.Seats {
 			seats[seat] = &nommiev1.FinishedSeat{
-				Occupant: occupantToWire(occupant, game.Names),
+				Occupant: listedOccupantToWire(occupant, game.Names),
 				Score:    int32(game.Scores[seat]),
 				Won:      game.Won[seat],
 			}
@@ -141,13 +141,24 @@ func (s lobbySink) Heartbeat(token string) error {
 	}))
 }
 
+// listedOccupantToWire is occupantToWire for the lobby's lists and the
+// finished games: they read no AI version, so they send none rather than a
+// version of 0.0.
+func listedOccupantToWire(occupant engine.Occupant, names map[engine.PlayerID]string) *nommiev1.Occupant {
+	wire := occupantToWire(occupant, names)
+	if ai := wire.GetAi(); ai != nil {
+		ai.Version = nil
+	}
+	return wire
+}
+
 func entriesToWire(entries []lobbystream.Entry) []*nommiev1.LobbyGame {
 	games := make([]*nommiev1.LobbyGame, len(entries))
 	for i, entry := range entries {
 		game := entry.Game
 		seats := make([]*nommiev1.Occupant, len(game.Seats))
 		for seat, occupant := range game.Seats {
-			seats[seat] = occupantToWire(occupant, game.Names)
+			seats[seat] = listedOccupantToWire(occupant, game.Names)
 		}
 		games[i] = &nommiev1.LobbyGame{
 			GameId:     int64(game.ID),

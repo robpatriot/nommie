@@ -17,6 +17,8 @@ type FinishedGame struct {
 	ID    GameID
 	Name  string
 	Ended time.Time
+	// Seats holds who sat where. An AI seat's version is not read: the lists
+	// do not show it.
 	Seats [engine.Seats]engine.Occupant
 	// Names holds the display name of everyone the seats name.
 	Names map[engine.PlayerID]string

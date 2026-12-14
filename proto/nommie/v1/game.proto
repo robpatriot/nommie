@@ -88,6 +88,13 @@ message HumanPlayer {
   string display_name = 2;
 }
 
+// AiVersion is the version of an AI personality, as major.minor: two whole
+// numbers that each count up, so 2.10 follows 2.9. The major is at least 1.
+message AiVersion {
+  int32 major = 1;
+  int32 minor = 2;
+}
+
 // AiPlayer is an AI player in a seat.
 message AiPlayer {
   AiPersonality personality = 1;
@@ -96,6 +103,10 @@ message AiPlayer {
   // left a started game. Only they may take the seat back. Unset for an AI
   // player the host added.
   HumanPlayer original = 3;
+  // The version of the personality the seat was stamped with when it was
+  // filled or changed, and again when the game started. Set in a game's
+  // snapshot only: the lobby's lists and the finished games leave it unset.
+  AiVersion version = 4;
 }
 
 // Occupant is who plays a seat. Neither is set for a free seat.
@@ -158,8 +169,9 @@ message PregameState {
   // The four seats, the first being seat 1.
   repeated PregameSeat seats = 1;
   int64 host_user_id = 2;
-  // What stops the game from starting: the seats nobody occupies, and the
-  // seats whose human is not ready. The game may start when both are empty.
+  // What stops the game from starting: the seats nobody occupies, the
+  // seats whose human is not ready, and the seats that hold an AI player
+  // that is no longer offered. The game may start when all three are empty.
   repeated Seat free_seats = 3;
   repeated Seat not_ready_seats = 4;
   // Whether the viewer is seated and is the host.
@@ -168,6 +180,7 @@ message PregameState {
   // Whether the viewer is seated and is the last human at the table, so
   // that their leaving would delete the game.
   bool leave_deletes_game = 7;
+  repeated Seat unoffered_ai_seats = 8;
 }
 
 // RoundResult is the outcome of a completed round. Each list holds four

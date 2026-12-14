@@ -3,10 +3,12 @@ import {
   AiPersonality,
   JoinOption,
   Seat,
+  type AiPlayer,
   type GameSnapshot,
   type PregameState,
 } from "../gen/nommie/v1/game_pb";
 import type { User } from "../gen/nommie/v1/user_pb";
+import { AiLabel, UnavailableLabel } from "../table/AiLabel";
 import { PlayerName } from "../table/PlayerName";
 import { useNameWords } from "../table/PlayView";
 import { seatNames, type SeatName } from "../table/seatNames";
@@ -17,6 +19,9 @@ import styles from "./Setup.module.css";
 
 const SEATS = [Seat.SEAT_1, Seat.SEAT_2, Seat.SEAT_3, Seat.SEAT_4] as const;
 
+/** The AI menu's value for a seat whose player is no longer offered. */
+const UNAVAILABLE = "unavailable";
+
 /** One seat of the setup screen, as its parts show it. */
 interface SetupSeat {
   readonly seat: Seat;
@@ -25,8 +30,10 @@ interface SetupSeat {
   /** The human's user id, or null for an AI player or a free seat. */
   readonly userId: bigint | null;
   readonly ai: boolean;
-  /** The AI player's personality, or null for a human or a free seat. */
-  readonly personality: AiPersonality | null;
+  /** The AI player, or null for a human or a free seat. */
+  readonly aiPlayer: AiPlayer | null;
+  /** The seat holds an AI player the server no longer offers. */
+  readonly unoffered: boolean;
   readonly ready: boolean;
   readonly viewer: boolean;
   readonly host: boolean;
@@ -50,6 +57,7 @@ function setupModel(
 ): SetupModel {
   const viewerSeat = snapshot.viewer?.seat ?? Seat.SEAT_UNSPECIFIED;
   const notReady = new Set(pregame.notReadySeats);
+  const unoffered = new Set(pregame.unofferedAiSeats);
   const seats = pregame.seats.map((each, index): SetupSeat => {
     const seat = SEATS[index] ?? Seat.SEAT_UNSPECIFIED;
     const kind = each.occupant?.kind;
@@ -60,7 +68,8 @@ function setupModel(
       name,
       userId,
       ai: kind?.case === "ai",
-      personality: kind?.case === "ai" ? kind.value.personality : null,
+      aiPlayer: kind?.case === "ai" ? kind.value : null,
+      unoffered: unoffered.has(seat),
       ready: name !== null && !notReady.has(seat),
       viewer: seat === viewerSeat,
       host: userId !== null && userId === pregame.hostUserId,
@@ -196,6 +205,8 @@ function StatusLine({ model }: { model: SetupModel }) {
       viewer,
       names: format.list(others, { type: "conjunction" }),
     });
+  } else if (pregame.unofferedAiSeats.length > 0) {
+    text = t("unoffered");
   } else if (pregame.viewerIsHost) {
     text = t("start");
   } else {
@@ -220,7 +231,9 @@ function ReadyPanel({
     ? pregame.notReadySeats.includes(viewerSeat.seat)
     : false;
   const canStart =
-    pregame.freeSeats.length === 0 && pregame.notReadySeats.length === 0;
+    pregame.freeSeats.length === 0 &&
+    pregame.notReadySeats.length === 0 &&
+    pregame.unofferedAiSeats.length === 0;
 
   let readyText: string;
   if (action?.kind === "setReady") {
@@ -393,6 +406,11 @@ function SetupSeats({
                   ) : (
                     t("free")
                   )}
+                  {each.unoffered ? (
+                    <UnavailableLabel />
+                  ) : (
+                    each.aiPlayer && <AiLabel ai={each.aiPlayer} />
+                  )}
                 </p>
               </div>
               {each.name && (
@@ -436,8 +454,8 @@ function SetupSeats({
 
 /**
  * The host's AI players: add the default one, change which player holds a
- * seat, or remove any. A seat whose personality the page cannot name shows
- * as Reckoner, the player the server seats in its place.
+ * seat, or remove any. A seat whose player the server no longer offers
+ * shows as such until the host chooses another.
  */
 function AiSeats({
   model,
@@ -492,9 +510,9 @@ function AiSeats({
                     className={styles.select}
                     aria-label={t("player.label", { n: each.seat })}
                     value={
-                      each.personality === AiPersonality.RANDOM
-                        ? AiPersonality.RANDOM
-                        : AiPersonality.RECKONER
+                      each.unoffered
+                        ? UNAVAILABLE
+                        : String(each.aiPlayer?.personality)
                     }
                     disabled={action !== null}
                     onChange={(event) =>
@@ -508,6 +526,11 @@ function AiSeats({
                       })
                     }
                   >
+                    {each.unoffered && (
+                      <option value={UNAVAILABLE} disabled>
+                        {t("player.unavailable")}
+                      </option>
+                    )}
                     <option value={AiPersonality.RECKONER}>
                       {t("player.reckoner")}
                     </option>

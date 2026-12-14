@@ -98,6 +98,8 @@ func seatRow(game GameID, seat int, occupant engine.Occupant, ready bool) db.Ins
 		row.Kind = db.OccupantKindAi
 		row.AiPersonality = pgtype.Text{String: o.Personality, Valid: true}
 		row.AiDifficulty = pgtype.Text{String: o.Difficulty, Valid: true}
+		row.AiVersionMajor = pgtype.Int2{Int16: int16(o.Version.Major), Valid: true}
+		row.AiVersionMinor = pgtype.Int2{Int16: int16(o.Version.Minor), Valid: true}
 		// Set only when the AI is playing for a human who left.
 		human(o.Original)
 	}
@@ -115,7 +117,11 @@ func occupantOf(row db.ListSeatsRow) (engine.Occupant, error) {
 		return engine.AI{
 			Personality: row.AiPersonality.String,
 			Difficulty:  row.AiDifficulty.String,
-			Original:    human,
+			Version: engine.AIVersion{
+				Major: int(row.AiVersionMajor.Int16),
+				Minor: int(row.AiVersionMinor.Int16),
+			},
+			Original: human,
 		}, nil
 	}
 	return nil, fmt.Errorf("seat %d: stored kind %q is not a kind of occupant", row.Seat, row.Kind)

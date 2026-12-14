@@ -3,6 +3,8 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import {
   AbandonedStateSchema,
+  AiDifficulty,
+  AiPersonality,
   BiddingStateSchema,
   BidReason,
   CardSchema,
@@ -74,14 +76,29 @@ export function human(userId: number, displayName: string): Occupant {
   });
 }
 
-/** An AI player; given a name, one playing for that human, who left. */
-export function ai(playingFor?: string): Occupant {
+/**
+ * An AI player, Reckoner at its strong difficulty and version 1.0 unless
+ * told otherwise; given a name, one playing for that human, who left.
+ */
+export function ai(
+  playingFor?: string,
+  player: {
+    readonly personality?: AiPersonality;
+    readonly major?: number;
+    readonly minor?: number;
+  } = {},
+): Occupant {
   return create(OccupantSchema, {
     kind: {
       case: "ai",
-      value: playingFor
-        ? { original: { userId: 99n, displayName: playingFor } }
-        : {},
+      value: {
+        personality: player.personality ?? AiPersonality.RECKONER,
+        difficulty: AiDifficulty.STRONG,
+        version: { major: player.major ?? 1, minor: player.minor ?? 0 },
+        ...(playingFor
+          ? { original: { userId: 99n, displayName: playingFor } }
+          : {}),
+      },
     },
   });
 }
@@ -345,6 +362,8 @@ export function pregameGame(
     readonly join?: JoinOption;
     /** Default false. */
     readonly leaveDeletesGame?: boolean;
+    /** The seats whose AI player is no longer offered. Default: none. */
+    readonly unoffered?: readonly Seat[];
     readonly version?: bigint;
   } = {},
 ): GameSnapshot {
@@ -382,6 +401,7 @@ export function pregameGame(
       viewerIsHost,
       join: options.join ?? defaultJoin(),
       leaveDeletesGame: options.leaveDeletesGame ?? false,
+      unofferedAiSeats: [...(options.unoffered ?? [])],
     }),
   });
 }
