@@ -30,7 +30,7 @@ func TestReckonerLabelSeatsTheReckonerPlayer(t *testing.T) {
 			t.Fatalf("errors: %v, %v", err1, err2)
 		}
 		if !reflect.DeepEqual(got, want) {
-			t.Fatal("a reckoner-labelled seat moved differently from NewReckonerPlayer(DefaultSettings())")
+			t.Fatal("a reckoner-labelled seat moved differently from reckoner.New(reckoner.DefaultSettings())")
 		}
 	})
 }

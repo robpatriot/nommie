@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/robpatriot/nommie/internal/ai"
+	"github.com/robpatriot/nommie/internal/ai/reckoner"
 )
 
 // Kinds of player.
@@ -37,13 +38,13 @@ type Player struct {
 	// Settings is every setting of a Reckoner, the defaults included, so
 	// that a record still says what was played after the defaults change. It
 	// is nil for a kind that has none.
-	Settings *ai.Settings `json:"settings,omitempty"`
+	Settings *reckoner.Settings `json:"settings,omitempty"`
 }
 
 // ParsePlayer reads a player as it is named on the command line: an
 // optional label and "=", a kind, and for a Reckoner any settings that
 // differ from the defaults, as in "a=reckoner:SideLength=0.6,RuffVoid=0.5". Each
-// setting is named by its field in ai.Settings; what a field means is the AI
+// setting is named by its field in reckoner.Settings; what a field means is the AI
 // package's business.
 func ParsePlayer(spec string) (Player, error) {
 	// An "=" after the first ":" belongs to a setting, not to a label.
@@ -72,7 +73,7 @@ func parseBody(spec string) (Player, error) {
 		}
 		return Player{Kind: KindRandom}, nil
 	case KindReckoner:
-		settings := ai.DefaultSettings()
+		settings := reckoner.DefaultSettings()
 		if hasOverrides {
 			if err := override(&settings, overrides); err != nil {
 				return Player{}, err
@@ -104,9 +105,9 @@ func validLabel(label string) bool {
 // field keeps its own type and a value of the wrong type is an error. A name
 // must be a field's exactly: the decoder alone would also take one that
 // differs in case, and two spellings of one field would then both be set.
-func override(settings *ai.Settings, list string) error {
+func override(settings *reckoner.Settings, list string) error {
 	known := make(map[string]bool)
-	for field := range reflect.TypeFor[ai.Settings]().Fields() {
+	for field := range reflect.TypeFor[reckoner.Settings]().Fields() {
 		known[field.Name] = true
 	}
 	fields := make(map[string]json.RawMessage)
@@ -164,7 +165,7 @@ func (p Player) seated() (ai.Player, error) {
 	case p.Kind == KindRandom && p.Settings == nil:
 		return nil, nil
 	case p.Kind == KindReckoner && p.Settings != nil:
-		return ai.NewReckonerPlayer(*p.Settings), nil
+		return reckoner.New(*p.Settings), nil
 	case p.Kind == KindRandom || p.Kind == KindReckoner:
 		return nil, fmt.Errorf("player %q: a %s player's settings are wrong", p.Name, p.Kind)
 	}

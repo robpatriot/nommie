@@ -271,9 +271,9 @@ conveniences and refinements on top:
 
 Already there: `ai.TakeTurnWith`, which takes a player for each seat, so the
 simulator seats players no host can choose and still makes each move as
-production does; `NewReckonerPlayer` and `Settings`, which is every switch and
-number in one struct; a seed for each decision; and a lint rule that limits
-what the package may import, which holds the determinism rule of section 4
+production does; `reckoner.New` and `reckoner.Settings`, which is every switch
+and number in one struct; a seed for each decision; and lint rules that limit
+what the AI packages may import, which holds the determinism rule of section 4
 as far as an import list can.
 
 Still needed:

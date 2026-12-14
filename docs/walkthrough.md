@@ -122,9 +122,10 @@ Each step gives:
 - **Builds on:** 4, 6.
 - **Read:** `docs/ai-turns.md`.
 - **Start at:** `ai.TakeTurn` and `ai.Due` in `internal/ai/turn.go`; the
-  Reckoner, the strong player, in `reckoner.go`; `internal/aiturns/aiturns.go`, which has
+  Reckoner, the strong player, in `internal/ai/reckoner`, over the facts in
+  `internal/ai/toolkit`; `internal/aiturns/aiturns.go`, which has
   AI moves made on the server when one is due.
-- **See it work:** `scripts/test backend --unit -- ./internal/ai`; a game with AI
+- **See it work:** `scripts/test backend --unit -- ./internal/ai/...`; a game with AI
   seats in the running app; `just simulate` (step 17).
 
 ## 12. The front end's structure

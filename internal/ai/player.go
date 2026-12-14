@@ -1,16 +1,23 @@
-// Package ai holds the AI players. It owns what a personality and a
-// difficulty mean and which exist; the engine stores both for a seat as
-// labels it never interprets.
+// Package ai is the framework of the AI players: it takes an AI player's
+// turn, and owns what a personality and a difficulty mean and which exist;
+// the engine stores both for a seat as labels it never interprets.
 //
-// The package is pure: a player sees only the engine's view for its seat and
-// takes its randomness only from the generator it is given, so a game replays
-// identically.
+// Each player is a package of its own under this one, such as
+// internal/ai/reckoner and internal/ai/random, and what the players share is
+// in internal/ai/toolkit. A player imports neither this package nor another
+// player.
+//
+// The packages are pure: a player sees only the engine's view for its seat
+// and takes its randomness only from the generator it is given, so a game
+// replays identically.
 package ai
 
 import (
 	"math/rand/v2"
 	"slices"
 
+	"github.com/robpatriot/nommie/internal/ai/random"
+	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
@@ -31,8 +38,8 @@ const (
 
 // players maps each personality to its player.
 var players = map[string]Player{
-	Reckoner: NewReckonerPlayer(DefaultSettings()),
-	Random:   randomPlayer{},
+	Reckoner: reckoner.New(reckoner.DefaultSettings()),
+	Random:   random.Player{},
 }
 
 // personalities lists the personalities in the order to offer them, the

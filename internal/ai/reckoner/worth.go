@@ -1,23 +1,24 @@
-package ai
+package reckoner
 
 import (
 	"cmp"
 	"math"
 	"slices"
 
+	"github.com/robpatriot/nommie/internal/ai/toolkit"
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
-// worth returns, for each card of hand in the order hand.list gives them,
+// worth returns, for each card of hand in the order hand.List gives them,
 // the chance that it wins a trick before the round ends. It is the one
 // valuation of a hand: bidding, the choice of trump and card play all ask it.
 //
 // leading says that the seat leads the next trick, so that one side-suit
 // card of its choosing is sure to be played to a trick of its own suit.
-func (t table) worth(hand cards, set Settings, leading bool) []float64 {
-	list := hand.list()
+func (t table) worth(hand toolkit.Cards, set Settings, leading bool) []float64 {
+	list := hand.List()
 	worth := make([]float64, len(list))
-	trumpSuit, hasTrump := t.trump.Suit()
+	trumpSuit, hasTrump := t.Trump.Suit()
 
 	// A side-suit card wins only a trick led in its suit, and the fewer
 	// tricks are left, the less likely one is.
@@ -28,13 +29,13 @@ func (t table) worth(hand cards, set Settings, leading bool) []float64 {
 	bestSide := -1
 	for suit := engine.Clubs; suit <= engine.Spades; suit++ {
 		first := slices.IndexFunc(list, func(c engine.Card) bool { return c.Suit == suit })
-		length := (hand & suitCards(suit)).count()
+		length := (hand & toolkit.SuitCards(suit)).Count()
 		isTrump := hasTrump && suit == trumpSuit
 		// A hand holding length cards of a side suit may trump each round of
 		// it after the length-th, if the suit is led that often; it cannot be
 		// led more often than there are cards of it left to play.
-		if hasTrump && !isTrump && t.unseenIn(suit) > 0 {
-			for round := length + 1; round <= len(list) && round <= length+t.unseenIn(suit); round++ {
+		if hasTrump && !isTrump && t.UnseenIn(suit) > 0 {
+			for round := length + 1; round <= len(list) && round <= length+t.UnseenIn(suit); round++ {
 				ruffs = append(ruffs, set.RuffVoid*atLeast(len(list), round, set.SuitLedChance))
 			}
 		}
@@ -54,7 +55,7 @@ func (t table) worth(hand cards, set Settings, leading bool) []float64 {
 		}
 		above := 0.0 // the worth of the card held just above this one, before trumping
 		for i := first + length - 1; i >= first; i-- {
-			higher := t.unseenAbove(list[i])
+			higher := t.UnseenAbove(list[i])
 			// The card wins at once if no opponent holds a higher one. It
 			// may also win later, if each higher card an opponent holds is
 			// drawn by a lower card played first.

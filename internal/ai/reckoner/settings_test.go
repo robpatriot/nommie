@@ -1,10 +1,10 @@
-package ai_test
+package reckoner_test
 
 import (
 	"reflect"
 	"testing"
 
-	"github.com/robpatriot/nommie/internal/ai"
+	"github.com/robpatriot/nommie/internal/ai/reckoner"
 )
 
 var wantSettings = map[string]float64{
@@ -22,7 +22,7 @@ var wantSettings = map[string]float64{
 
 func TestSettingsHasExactlyTheTenFloatFields(t *testing.T) {
 	t.Parallel()
-	typ := reflect.TypeFor[ai.Settings]()
+	typ := reflect.TypeFor[reckoner.Settings]()
 	got := map[string]reflect.Kind{}
 	for field := range typ.Fields() {
 		got[field.Name] = field.Type.Kind()
@@ -48,7 +48,7 @@ func TestSettingsHasExactlyTheTenFloatFields(t *testing.T) {
 
 func TestDefaultSettingsValues(t *testing.T) {
 	t.Parallel()
-	v := reflect.ValueOf(ai.DefaultSettings())
+	v := reflect.ValueOf(reckoner.DefaultSettings())
 	for name, w := range wantSettings {
 		f := v.FieldByName(name)
 		if !f.IsValid() {

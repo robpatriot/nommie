@@ -3,7 +3,7 @@ package simulator_test
 import (
 	"testing"
 
-	"github.com/robpatriot/nommie/internal/ai"
+	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/simulator"
 )
 
@@ -13,7 +13,7 @@ func TestParsePlayerAcceptsTrumpLaterDiscount(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParsePlayer: %v", err)
 	}
-	want := ai.DefaultSettings()
+	want := reckoner.DefaultSettings()
 	want.TrumpLaterDiscount = 0.7
 	if p.Settings == nil || *p.Settings != want {
 		t.Errorf("got %+v, want settings %+v", p.Settings, want)

@@ -4,7 +4,8 @@
 #   - a word in backticked text that starts with a top-level folder, or is one
 #     of the root files listed below;
 #   - a relative Markdown link target.
-# A word holding a wildcard or placeholder is skipped.
+# A word holding a wildcard or placeholder is skipped, except Go's package
+# pattern: for ./internal/ai/... the folder before /... is checked.
 #
 # docs/rewrite/ and docs/setup/ are excluded: they are temporary and name v2
 # paths and paths not built yet.
@@ -47,6 +48,7 @@ while IFS= read -r file; do
     for word in $span; do
       word=${word%%#*}
       word=${word#./}
+      word=${word%/...}
       case "$word" in
         *[\*\<\>\{\}\$]*) continue ;;
         */*)

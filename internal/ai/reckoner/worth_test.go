@@ -1,4 +1,4 @@
-package ai
+package reckoner
 
 import (
 	"math"
@@ -7,6 +7,7 @@ import (
 
 	"pgregory.net/rapid"
 
+	"github.com/robpatriot/nommie/internal/ai/toolkit"
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
@@ -21,14 +22,14 @@ func TestWorthAtTheDealIsOneChancePerCard(t *testing.T) {
 		leading := rapid.Bool().Draw(t, "leading")
 		me := engine.Seat(rapid.IntRange(0, 3).Draw(t, "seat"))
 
-		tb := tableAtDeal(me, cardsOf(hand), size, trump)
-		got := tb.worth(cardsOf(hand), set, leading)
+		tb := table{toolkit.AtDeal(me, toolkit.Of(hand...), size, trump)}
+		got := tb.worth(toolkit.Of(hand...), set, leading)
 		if len(got) != size {
 			t.Fatalf("%d values for %d cards", len(got), size)
 		}
 		for i, w := range got {
 			if math.IsNaN(w) || w < 0 || w > 1 {
-				t.Fatalf("worth of %v = %v", cardsOf(hand).list()[i], w)
+				t.Fatalf("worth of %v = %v", toolkit.Of(hand...).List()[i], w)
 			}
 		}
 	})
@@ -37,21 +38,21 @@ func TestWorthAtTheDealIsOneChancePerCard(t *testing.T) {
 func TestWorthInPlayIsOneChancePerCard(t *testing.T) {
 	t.Parallel()
 	set := DefaultSettings()
-	for _, state := range gameStates(t, engine.Seed{13}, randomPlayer{}) {
+	for _, state := range gameStates(t, engine.Seed{13}) {
 		p, ok := state.(engine.Playing)
 		if !ok {
 			continue
 		}
 		for me := engine.Seat(0); me < engine.Seats; me++ {
 			view := engine.ViewFor(p, engine.SeatViewer(me)).(engine.PlayingView)
-			hand := cardsOf(view.Hand)
-			got := tableInPlay(view, me).worth(hand, set, me == view.Leader)
-			if len(got) != hand.count() {
-				t.Fatalf("%d values for %d cards", len(got), hand.count())
+			hand := toolkit.Of(view.Hand...)
+			got := table{toolkit.InPlay(view, me)}.worth(hand, set, me == view.Leader)
+			if len(got) != hand.Count() {
+				t.Fatalf("%d values for %d cards", len(got), hand.Count())
 			}
 			for i, w := range got {
 				if math.IsNaN(w) || w < 0 || w > 1 {
-					t.Fatalf("worth of %v = %v", hand.list()[i], w)
+					t.Fatalf("worth of %v = %v", hand.List()[i], w)
 				}
 			}
 		}
@@ -60,7 +61,7 @@ func TestWorthInPlayIsOneChancePerCard(t *testing.T) {
 
 func TestWorthOfNoCards(t *testing.T) {
 	t.Parallel()
-	if got := tableAtDeal(0, 0, 0, engine.TrumpSpades).worth(0, DefaultSettings(), true); len(got) != 0 {
+	if got := (table{toolkit.AtDeal(0, 0, 0, engine.TrumpSpades)}).worth(0, DefaultSettings(), true); len(got) != 0 {
 		t.Fatalf("worth of an empty hand = %v", got)
 	}
 }

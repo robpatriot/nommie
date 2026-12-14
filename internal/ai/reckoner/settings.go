@@ -1,4 +1,4 @@
-package ai
+package reckoner
 
 // Settings holds everything that can be varied in Reckoner: a switch
 // for each piece of reasoning whose worth is in doubt, so that it can be

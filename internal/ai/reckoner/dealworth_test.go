@@ -1,4 +1,4 @@
-package ai_test
+package reckoner_test
 
 import (
 	"reflect"
@@ -7,7 +7,7 @@ import (
 
 	"pgregory.net/rapid"
 
-	"github.com/robpatriot/nommie/internal/ai"
+	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
@@ -74,13 +74,13 @@ func dealGame(t *rapid.T, rounds int) (deals []dealSnapshot, midTrick, afterTric
 	return deals, midTrick, afterTrick
 }
 
-func settingsGen() *rapid.Generator[ai.Settings] {
-	return rapid.Custom(func(t *rapid.T) ai.Settings {
+func settingsGen() *rapid.Generator[reckoner.Settings] {
+	return rapid.Custom(func(t *rapid.T) reckoner.Settings {
 		unit := func(name string) float64 { return rapid.Float64Range(0, 1).Draw(t, name) }
 		if rapid.Bool().Draw(t, "defaults") {
-			return ai.DefaultSettings()
+			return reckoner.DefaultSettings()
 		}
-		set := ai.DefaultSettings()
+		set := reckoner.DefaultSettings()
 		set.LaterRoundDiscount = unit("later")
 		set.TrumpLaterDiscount = unit("trumpLater")
 		set.SuitLedChance = unit("suitLed")
@@ -96,7 +96,7 @@ func settingsGen() *rapid.Generator[ai.Settings] {
 func TestDealWorthGivesOneChanceInRangeForEachCardInOrder(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
-		player := ai.NewReckonerPlayer(settingsGen().Draw(t, "settings"))
+		player := reckoner.New(settingsGen().Draw(t, "settings"))
 		deals, _, _ := dealGame(t, rapid.IntRange(1, engine.Rounds).Draw(t, "rounds"))
 		for _, deal := range deals {
 			for s, view := range deal.seats {
@@ -140,7 +140,7 @@ func TestDealWorthGivesOneChanceInRangeForEachCardInOrder(t *testing.T) {
 func TestDealWorthRefusesAViewOfPlay(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
-		player := ai.NewReckonerPlayer(settingsGen().Draw(t, "settings"))
+		player := reckoner.New(settingsGen().Draw(t, "settings"))
 		deals, mid, after := dealGame(t, 1)
 		for name, view := range map[string]engine.PlayingView{
 			"a card on the trick":   mid,
@@ -166,7 +166,7 @@ func TestDealWorthGivesACertainWinnerExactlyOneChance(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
 		unit := func(name string) float64 { return rapid.Float64Range(0, 1).Draw(t, name) }
-		set := ai.Settings{
+		set := reckoner.Settings{
 			LaterRoundDiscount: unit("later"),
 			TrumpLaterDiscount: unit("trumpLater"),
 			SuitLedChance:      unit("suitLed"),
@@ -178,7 +178,7 @@ func TestDealWorthGivesACertainWinnerExactlyOneChance(t *testing.T) {
 			MinBidScale:        unit("minScale"),
 			MaxBidScale:        unit("maxScale"),
 		}
-		player := ai.NewReckonerPlayer(set)
+		player := reckoner.New(set)
 		deals, _, _ := dealGame(t, rapid.IntRange(1, engine.Rounds).Draw(t, "rounds"))
 		for _, deal := range deals {
 			for s, view := range deal.seats {
