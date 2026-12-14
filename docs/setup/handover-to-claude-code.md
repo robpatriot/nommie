@@ -26,7 +26,7 @@ background, not instruction: read a file when work reaches its area.
 | Track | File | Where it stands |
 |---|---|---|
 | Back end: the API and sign-in (step 6) | `backend-stream.md` | Nine pull requests merged, the last being local staging (`docs/staging.md`). Next: public staging, a unit with its own design session |
-| Front end (step 7) | `frontend-stream.md` | Seven steps of eight done. The eighth is done in six parts: the lobby and the header, settings, the history, admin, the themes, the guide. Next: the lobby and the header. Beside it, the follow-ups of the network-fault tests, one stream of two steps (the whole-game test's setup race, then slow recovery from a silent network) |
+| Front end (step 7) | `frontend-stream.md` | Seven steps of eight done. The eighth is done in six parts: the lobby and the header, settings, the history, admin, the themes, the guide. Next: the lobby and the header. Beside it, the last follow-up of the network-fault tests (slow recovery from a silent network), in a stream of its own |
 | AI players (step 8) | `ai-players-stream.md` | The valuation of trumps was corrected (trumping counted round by round, a trump's own discount for waiting), worth about seven points; the bid probe is deleted. Reckoner, the strong player, is selectable and the default. `simulator worth`, a calibration report of the valuation, is built, and the two faults it showed are corrected, worth about three points. Each personality has a version that players see, on the setup page and in the scores panel, and a game does not start while a seat holds an AI player no longer offered. Each player is a package of its own: the framework in `internal/ai`, the shared facts in `internal/ai/toolkit`, Reckoner and the random player beside them. Agreed next: three v2 players (Strategic, Tactician, Heuristic) ported as personalities, one step each |
 | Simulator (step 8) | `simulator-stream.md` | First version complete. Further work only when a player is blocked for want of it |
 | Deployment (steps 9 to 11) | `deployment-stream.md` | Local staging is built on Swarm, with the deploy script production will use. One check is left for production (callers' addresses). Everything stays on the development machine until settled; production is a later, separate step. Next: public staging, on the back end track |
@@ -52,9 +52,9 @@ front end comes only where a step needs the other.
 2. Public staging (`backend-stream.md`): local staging's stack under a real
    name on port 443, with Google sign-in.
 
-The follow-ups of the network-fault tests (`frontend-stream.md`) go on
-beside these in a worktree of their own, one stream of two steps: the
-whole-game test's setup race, then slow recovery from a silent network.
+The last follow-up of the network-fault tests (`frontend-stream.md`), slow
+recovery from a silent network, goes on beside these in a worktree of its
+own, as its stream's second step.
 
 The AI players (step 8) depend on none of these and go on beside them:
 the three v2 players, one step each.
