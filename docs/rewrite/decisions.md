@@ -59,7 +59,7 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
 
 **Reduce**
 
-- **AI players: one strong player first, then up to three personalities**, down from five. A personality is kept only if it plays differently and comparably well; none is weakened to make it different (D-30). Improve them further later, using the simulator.
+- **AI players: Reckoner, the strong player, and three players ported from v2**: Strategic, Tactician and Heuristic, all offered to hosts in new games. There is no limit on how many AI players there are, nor on how they play or how strong they are. Decided on 2026-12-14. Improve them further later, using the simulator.
 - **AI difficulty: three fixed levels per AI seat** — strong, medium and weak — chosen independently of personality. Until the medium and weak levels are built, Reckoner, the strong player, is offered at strong only. Strong is the default and gives the AI perfect memory of the cards played; medium and weak degrade its memory. A host who changes nothing gets the personality at its best.
 - **AI configuration:** drop the free-form per-game configuration overrides and the 0–100 memory level. Personality and difficulty are the only choices.
 - **The AI package owns what a personality and a difficulty mean, and which exist.** The engine stores both for a seat as labels it never interprets; the server checks a host's choice against the AI package before it reaches the engine. A stored game may carry a label that has since been renamed or dropped, so the AI package must have a rule for a label it does not recognise.
@@ -85,7 +85,7 @@ Games are often played in one sitting of 30–60 minutes, and sometimes paused a
 
 **Clean-up of unstarted games:** a game not yet started is deleted when its last human leaves (D-24). Otherwise, do not remove idle unstarted games automatically. The host or an admin deletes them by hand. Add automatic removal later only if it proves necessary.
 
-**Still open** (`open-items.md`): which three AI personalities, and how each is described to players (O-30); and the memory settings behind the medium and weak levels, which are set by measurement (D-31, O-33).
+**Still open** (`open-items.md`): what each AI personality is called and how it is described to players (O-30); and the memory settings behind the medium and weak levels, which are set by measurement (D-31, O-33).
 
 ### D-02 — Private games: out of scope for now
 
@@ -211,35 +211,48 @@ For the page, not yet built:
 
 ## AI players
 
-### D-30 — AI players: a shared toolkit
+### D-30 — AI players: shared facts, a judgement of their own
 
-- Build the AI players on one shared toolkit holding the calculations they all need: how many tricks a hand is worth, which cards are still out, who is void in which suit, how likely a card is to win, how to choose trump.
-- Design the toolkit and the players afresh. v2's players are not a foundation: `v2-reference/v2-behaviour-ai.md` is read only for ideas worth keeping and mistakes to avoid. Keep one copy of each calculation.
-- **Work from chances, not card-value tables.** The toolkit holds what a seat knows for certain (cards gone, seats that have shown out of a suit) and derives the chance that an unseen card is in a hand that can use it. Most of the deck is undealt in a small round, and the chances account for it.
+**Shared by every player** (decided on 2026-12-14, replacing one toolkit of every calculation the players need)
+
+- **The framework:** the player interface, the dispatch of a turn and the seed of each decision.
+- **The facts a seat can know**, values every player would work out alike: the cards gone, the cards unseen in a suit or above a card, the seats proven void by a failure to follow, which card is winning the trick. One copy of each.
+- **Nothing that judges.** How a card or a hand is valued, the chance an unseen card is in some hand, the choice of trump, the bid and the card to play belong to each player. They are what makes one player different from another.
+- A fact moves into the shared part when a second player needs it, never in advance. The same holds for a calculation that judges nothing, such as the count of ways to deal unseen cards.
+- **Each player is a package of its own** under `internal/ai`, so that nothing of one player's judgement is visible to another.
+- Make memory degradation a pure function over the engine's trick history and a seed, with no database access, applied to the shared facts, so that every player is weakened through the same memory. The server and the simulator use the same view builder.
+- **No AI player targets an individual opponent.** A player counts only its own score while its bid can still be made. Once its bid is lost it may play so that as few opponents as possible make theirs, counting every opponent alike.
+- What each personality is called is still open (O-30 in `open-items.md`).
+
+**The players**
+
+- **Port three v2 players, Strategic, Tactician and Heuristic, by their behaviour,** as personalities of their own (D-01), each with its own judgement as in v2. They give Reckoner opponents other than itself, and hosts a different approach to play against. v2's Reckoner is not ported: it shares Strategic's play and lost to it.
+- `v2-reference/v2-behaviour-ai.md` is read for ideas worth keeping and mistakes to avoid, and describes the players ported.
+
+**Reckoner**
+
+- **Make Reckoner as strong as it can be**, with every idea that proves useful, and measure what each is worth.
+- **Work from chances, not card-value tables.** From the shared facts it derives the chance that an unseen card is in a hand that can use it. Most of the deck is undealt in a small round, and the chances account for it.
 - **Bid, choose trump and play for the best score to expect, the bonus included**, from the chance of each number of tricks, not from an expected number of tricks.
   - A bid is judged twice: as the bid that wins the choice of trump, and as a bid under a trump someone else chooses. The two estimates of tricks are never merged. The bid takes the first score when no earlier bid equals or exceeds it, and the second otherwise. An estimate of the chance that a later bidder goes higher was measured, proved a guess that cost points, and was removed; it is to be rebuilt from measured frequencies of being outbid.
   - The choice of trump uses the same valuation as the bid.
 - **Every piece of reasoning is a switch in one settings struct, and every number it uses is a field of it.** Put no constants inline in logic. A piece of reasoning gets a switch only while its worth is in doubt. The simulator compares any two configurations and knows nothing of the switches; a switch whose worth is settled either way is deleted, with its reasoning kept or removed.
-- **Build one strongest player first**, with every idea that proves useful, and measure what each is worth. Only then look for up to three personalities that play differently and comparably well. Withhold no useful capability from one to make it different. If strength converges on one style, report that with the measured cost of any handicap, and leave the decision open.
-- **No AI player targets an individual opponent.** A player counts only its own score while its bid can still be made. Once its bid is lost it may play so that as few opponents as possible make theirs, counting every opponent alike.
 - Each decision works out a score for every legal choice and then takes the best, so the reasoning behind a move can be examined by calling the scoring on a recorded position. Nothing is stored for it.
-- Make memory degradation a pure function over the engine's trick history and a seed, with no database access. The server and the simulator use the same view builder.
-- Which personalities to build is still open (O-30 in `open-items.md`).
 
 **Built in two parts** (D-51)
 
 - **First, the player interface and one player that chooses at random** among the engine's legal actions. Storage, the API and the frontend are built against it.
-- **Later:** the toolkit, the players, the difficulty levels and the simulator (D-31). Reckoner, built on the toolkit, comes first; the medium and weak levels wait until a strong player with perfect memory exists.
+- **Later:** the players, the difficulty levels and the simulator (D-31). Reckoner comes first; the medium and weak levels wait until a strong player with perfect memory exists.
 - The AI package takes its randomness only from a seed it is given, so a game replays identically.
-- The first deployment has the strong player and whichever personalities were kept (D-01), not the random player alone.
+- The first deployment has Reckoner and whichever other players are built by then (D-01), not the random player alone.
 
-**Why:** v2's Strategic and Reckoner each carry their own near-identical copy of these helpers with slightly different constants, and there is no shared module. v2 loaded AI memory with a database query per trick on every decision.
+**Why:** v2's Strategic and Reckoner each carry their own near-identical copy of the facts with slightly different constants, and there is no shared module. How a player values cards and chooses is its personality, so a shared valuation would make every player alike. v2 loaded AI memory with a database query per trick on every decision.
 
 ### D-31 — AI players: difficulty, pace and the simulator
 
 **Difficulty must be felt**
 
-- Make card play in the shared toolkit depend on memory of the cards played: trumps remaining, higher cards still out, who has shown out of a suit. An AI that has forgotten these then makes real mistakes.
+- Make every player's card play depend on the shared facts of the cards played (D-30): trumps remaining, higher cards still out, who has shown out of a suit. An AI that has forgotten these then makes real mistakes.
 - Set the memory levels behind medium and weak by measurement in the simulator, so the three levels produce clearly different results (O-33 in `open-items.md`).
 - Expect the strong level to play better than v2's AI players, because it counts cards.
 
@@ -710,7 +723,7 @@ Each step ends with something that runs.
 5. **Storage and transactions:** schema, loader, the one-move transaction.
 6. **API and auth:** RPCs, streams, sign-in, and the test of a stream across two instances (D-09).
 7. **Frontend:** layout function first, then the game room, then the lobby and the rest. The complete game in a real browser against two instances (D-41) comes with the game room.
-8. **AI players and simulator:** the toolkit, the three personalities and the difficulty levels (D-30, D-31). The personalities are chosen here.
+8. **AI players and simulator:** the shared facts, Reckoner, the three players ported from v2 and the difficulty levels (D-30, D-31).
 9. **Deployment and backups** (D-47, D-48): one backend, on Docker Swarm, which a spike has confirmed but for one check on production, deployed by a script run on the host. The first version goes live at the end of this step.
 10. **Automatic deployment** (D-47): a version tagged for release reaches production with no command run on the host. Still one backend.
 11. **Rolling updates** (D-47, D-09): a second backend instance in production, and deploys that interrupt nobody. Swarm is already in place, so this is configuration and proof.

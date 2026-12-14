@@ -9,17 +9,17 @@ idea still to be tried.
 ## The brief
 
 - **Goal:** one strong AI player, good enough to give a good human player a
-  real contest. Optionally, up to three players that feel different to play
-  against.
+  real contest. Beside it, any other AI players, with no limit on their
+  number, how they play or how strong they are: the three v2 players
+  first.
 - `docs/game-rules.md` is the authority on the rules.
-- The v2 players are not a foundation. They win only occasionally.
-  `docs/rewrite/v2-reference/v2-behaviour-ai.md` is read for ideas worth
-  keeping and mistakes to avoid, nothing more.
-- **Build the strongest player first**, with every idea that proves useful,
-  and measure what each is worth. Look for different styles only after
-  that. Withhold no useful capability from a player to make it different.
-  If strength converges on one style, report that with the measured cost of
-  any handicap and leave the decision open.
+- The v2 players are not a foundation for Reckoner. They rarely win, but
+  often come close. Three of them, Strategic, Tactician and Heuristic, are
+  ported as opponents ("Porting three v2 players").
+  `docs/rewrite/v2-reference/v2-behaviour-ai.md` describes how they play,
+  and is read for ideas worth keeping and mistakes to avoid.
+- **Make Reckoner as strong as it can be**, with every idea that proves
+  useful, and measure what each is worth.
 - **Test every idea.** An idea that proves worthless is reported and
   removed, not kept on faith.
 - A player's name must not describe how it plays: a label such as "bold"
@@ -163,7 +163,7 @@ who leaves a started game. It is offered at strong only, since the medium
 and weak levels are not built; the random player is offered at all three.
 On the setup screen each AI seat has a menu of the two.
 
-Tests cover the toolkit's facts, that every move is legal, that a game
+Tests cover the facts, that every move is legal, that a game
 replays identically and that a faulty player cannot stop a game. They do not
 check how the player chooses.
 
@@ -692,6 +692,85 @@ player does better valuing those cards below how often they win: how often
 a card won is not what it is worth to a player that must make its bid
 exactly.
 
+## Porting three v2 players
+
+Every result so far is against copies of Reckoner or the random player. A
+player tuned only against itself can come to depend on its own habits. The
+v2 players play differently, so three of them are ported: Strategic,
+Tactician and Heuristic. They give Reckoner other opponents, and are
+offered to hosts in new games as personalities of their own (D-01). They are ported by
+behaviour, from v2's code and `v2-behaviour-ai.md`, not translated line by
+line.
+
+v2's Reckoner is not ported. It was made from Strategic on 2026-01-05, and
+the two still share the same play. They split the next day: Strategic's
+bidding was reworked (card values scaled to the hand size, opponents' bids
+weighed by how far they stray, the history read by bids made, less
+overbidding), while v2's Reckoner gained a bidding model with two modes,
+picking trump and following. Nothing measured whether the original changes
+helped. The name is now the new strong player's.
+
+Measured on 2026-12-14 with v2's simulator, built from `nommie-v2` at
+`01c1a97`. Each deal was played under every listed seating, so both sides
+held the same cards from the same seats. Score is the mean final score per
+seat of the first player less the second's, with its 95% margin:
+
+| Line-up | Games | Score | Share of wins (fair share) |
+|---|---|---|---|
+| v2 Reckoner, two against two Strategic, six seatings | 12,000 | −6.73 ±0.51 | 40.4% (50%) |
+| Strategic, one against three Tactician | 8,000 | +4.23 ±0.62 | 28.7% (25%) |
+| v2 Reckoner, one against three Tactician | 8,000 | +3.15 ±0.60 | 27.6% (25%) |
+| Strategic, two against two Tactician | 4,000 | +2.53 ±0.75 | 52.5% (50%) |
+| v2 Reckoner, two against two Tactician | 4,000 | −6.28 ±0.73 | 40.7% (50%) |
+| Heuristic, two against two Tactician | 4,000 | −44.76 ±0.75 | 6.5% (50%) |
+
+Strategic and Tactician are close to each other and differ in how they
+play. Heuristic is far weaker, the low end of an opponent pool. Tactician
+breaks ties in its bids at random, so its games do not replay exactly; at
+these sizes that does not matter. The ranking is v2's engine. The ported
+players are measured again in this simulator, against Reckoner as well.
+
+## Versions shown to players
+
+Each personality has a version that players see, so that they can tell
+when an AI player differs from the one they last played. It is for
+players, not for the simulator, which names configurations itself. Agreed
+on 2026-12-14:
+
+- **The form is major.minor**, two whole numbers that each count up: 1.4,
+  2.1 and 2.10 are all versions, and 2.10 follows 2.9. A major change
+  raises the first and sets the second to 0.
+- **Major or minor is asked, not decided.** The design session of every
+  unit that changes how a player plays asks which it is and records the
+  answer in the plan. A rule is written here once the answers show a
+  pattern. No test checks that the version was raised.
+- **The current version is in the code**, in `internal/ai`, one for each
+  personality and not for each difficulty, since difficulty is a setting
+  of the same player. A table of versions, as v2 had in `ai_profiles`,
+  would be a second copy to keep in step with every deployment.
+- **The seat keeps a copy.** `game_seats` gains `ai_version_major` and
+  `ai_version_minor`, nullable `smallint`, beside `ai_personality` and
+  `ai_difficulty`, with checks that they are set exactly when the
+  personality is. Two integers, because text sorts 1.10 before 1.9 and a
+  number makes 2.10 equal 2.1. A separate table of AI seats was weighed and
+  rejected: "a seat is an AI exactly when it has an AI row" cannot be a
+  `CHECK`, as it is now on one row, and every read and write of the seats
+  would touch two tables.
+- `engine.AI` gains the version as a label it never reads, as it holds the
+  personality now. The API's `AiPlayer` carries the two numbers.
+- **The version is stamped when the seat is filled**, by the host or for a
+  human who left, **and again when the game starts**, so a deployment while
+  a game waits in the lobby does not leave the label stale. A deployment
+  during play leaves it stale for the rest of that game; that is accepted.
+- Removing an AI seat removes its version with the rest of its row. A
+  human who takes the seat back clears it, and a later AI is stamped
+  afresh.
+- **No history is kept apart from the seats.** Finished games keep their
+  seat rows, so the version last played against is a query, written when a
+  page needs it.
+- Every personality starts at 1.0, Reckoner included: no player has seen
+  a version, so there is nothing yet to differ from.
+
 ## What is left, in order
 
 1. **The simulator**, in its own stream. Done.
@@ -704,6 +783,19 @@ exactly.
    `SuitLedChance`, `BidPressure` and `LaterRoundDiscount` have been tried
    in a recent player. The report's remaining findings are under "Known
    simplifications".
+
+Before stage 3, in this order:
+
+- **Versions shown to players** ("Versions shown to players"), one unit,
+  through storage, the API and the setup page and table.
+- **Shared facts, and Reckoner in a package of its own** (D-30), one
+  step: the facts a seat can know stay in `internal/ai` with the framework;
+  Reckoner's valuation, chances, combinatorics and settings move to
+  `internal/ai/reckoner`. Nothing in how Reckoner plays changes.
+- **The three v2 players** ("Porting three v2 players"), one step each:
+  Strategic, then Tactician, then Heuristic. Each is measured against
+  Reckoner in this simulator when it is built.
+
 3. **The sampling player** (point 9), as one switch. Its design session
    first measures whether enough playings-through fit in the limit of
    point 5. An estimate, not a measurement: at about 75 µs a decision, one
@@ -713,7 +805,7 @@ exactly.
    table below.
 5. **Softer inference and the endgame:** weights on sampled deals, and
    working through every possible deal when few cards are unseen.
-6. **Different styles**, if strength does not converge. Then the medium and
+6. **Different styles.** Then the medium and
    weak levels, risk by standing, and tuning by self-play.
 
 ## Every idea, and where it stands
@@ -800,6 +892,29 @@ Later, as a stage needs it:
 ## Points for the next design session
 
 These are points to raise, not a plan of the next unit.
+
+For the versions:
+
+- Where players see the version is not settled: the setup page and the
+  seat at the table are assumed; Game Over and the lobby are not decided.
+- Whether a stored version is checked against anything when a seat is
+  read: the AI package already plays an unknown personality as the
+  default, and a version from older code is only a label.
+
+For the v2 players:
+
+- All three are offered to hosts in new games (D-01).
+- Their names (O-30). v2's names (Strategic, Tactician, Heuristic)
+  describe how they play, which the brief rules out for a name a player
+  sees.
+- Which difficulties each is offered at.
+- Each keeps its own judgement, ported from v2, and uses the shared facts
+  where v2's version is a fact and not a judgement (D-30). Which of v2's
+  helpers are facts is settled port by port.
+- The mixed line-up can then hold one player of each kind before the
+  sampling player exists.
+
+Carried over from earlier work:
 
 - The top card of a long side suit is still given too much, and nothing
   in the two corrections explains it.

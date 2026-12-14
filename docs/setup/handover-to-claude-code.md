@@ -27,7 +27,7 @@ background, not instruction: read a file when work reaches its area.
 |---|---|---|
 | Back end: the API and sign-in (step 6) | `backend-stream.md` | Nine pull requests merged, the last being local staging (`docs/staging.md`). Next: public staging, a unit with its own design session |
 | Front end (step 7) | `frontend-stream.md` | Six steps of eight done, and of the seventh the setup screen, the room's actions, Game Over and the complete game in a real browser. Next: the real-browser tests of network faults |
-| AI players (step 8) | `ai-players-stream.md` | The valuation of trumps was corrected (trumping counted round by round, a trump's own discount for waiting), worth about seven points; the bid probe is deleted. Reckoner, the strong player, is selectable and the default. `simulator worth`, a calibration report of the valuation, is built, and the two faults it showed are corrected, worth about three points. Next: decided by the next design session |
+| AI players (step 8) | `ai-players-stream.md` | The valuation of trumps was corrected (trumping counted round by round, a trump's own discount for waiting), worth about seven points; the bid probe is deleted. Reckoner, the strong player, is selectable and the default. `simulator worth`, a calibration report of the valuation, is built, and the two faults it showed are corrected, worth about three points. Agreed next: versions shown to players; then shared facts only, with Reckoner in a package of its own; then three v2 players (Strategic, Tactician, Heuristic) ported as personalities, one step each |
 | Simulator (step 8) | `simulator-stream.md` | First version complete. Further work only when a player is blocked for want of it |
 | Deployment (steps 9 to 11) | `deployment-stream.md` | Local staging is built on Swarm, with the deploy script production will use. One check is left for production (callers' addresses). Everything stays on the development machine until settled; production is a later, separate step. Next: public staging, on the back end track |
 | Test speed | `test-speed.md` | A full integration run takes about 19 seconds on the development machine, paced by the API's whole-game test. Next: a test AI player for one game service test, for determinism. Other levers are each a decision to raise first |
@@ -51,7 +51,9 @@ front end comes only where a step needs the other.
 3. Step 7, eighth step: the lobby lists, the history, settings, admin and
    the guide.
 
-The AI players (step 8) depend on none of these and go on beside them.
+The AI players (step 8) depend on none of these and go on beside them:
+versions shown to players; shared facts only, with Reckoner in a package
+of its own; then the three v2 players, one step each.
 
 ## Standing points
 
