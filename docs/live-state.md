@@ -113,10 +113,18 @@ the game.
 `startLiveStream` (`liveStream.ts`) is the one loop both objects use. It
 never gives up.
 
-- **The page decides a stream is dead,** not the browser. A stream that
-  sends nothing for `SILENCE_LIMIT_MS` (25 s, two missed heartbeats and a
-  margin) is torn down and reported as `NETWORK_ERROR`. Any message starts
-  the time again.
+- **The page decides a stream is dead,** not the browser. A new stream
+  that sends nothing for `FIRST_MESSAGE_LIMIT_MS` (12 s) is torn down: the
+  server sends every stream's first message at once
+  ([live-updates.md](live-updates.md)), so the path is dead. From its first
+  message on, a stream that sends nothing for `SILENCE_LIMIT_MS` (25 s, two
+  missed heartbeats and a margin) is torn down. Any message starts the time
+  again. Either teardown is reported as `NETWORK_ERROR`.
+- **A stream torn down for silence is opened again at once,** and the
+  back-off is left as it was: the silence was itself the wait, longer than
+  the back-off's cap. The 12 s is above the 10 s after which Chromium checks
+  an HTTP/2 connection before using it, so the attempt after a silent one
+  makes the browser find a dead connection and drop it.
 - **Every new stream asks for what was missed:** the game's stream sends the
   version held and the user's the token held.
 - **A heartbeat that is ahead of what is held** means something was missed:
@@ -125,20 +133,21 @@ never gives up.
   is stopping. One that ended before its first message waits by the
   back-off instead, so a server closing every stream cannot cause a tight
   loop.
-- **After a failure it waits by the back-off,** whatever the failure, and
-  tries again.
+- **After any other failure it waits by the back-off** and tries again.
 
 ## The back-off
 
 All in `timings.ts` and `backoff.ts`, used by the streams and by start-up
-alike:
+alike, with the two silence limits beside them:
 
-| Constant             | Value  | Meaning                                                       |
-| -------------------- | ------ | ------------------------------------------------------------- |
-| `FIRST_RETRY_MS`     | 500 ms | The first wait after a failure.                               |
-| `RETRY_CAP_MS`       | 10 s   | Each wait doubles up to this.                                 |
-| `RETRY_JITTER`       | ¼      | Each wait is moved at random by up to this share, either way. |
-| `INDICATOR_DELAY_MS` | 2 s    | How long a connection is down before the indicator shows.     |
+| Constant                 | Value  | Meaning                                                       |
+| ------------------------ | ------ | ------------------------------------------------------------- |
+| `SILENCE_LIMIT_MS`       | 25 s   | Silence after a message before a stream is torn down.         |
+| `FIRST_MESSAGE_LIMIT_MS` | 12 s   | Silence before a new stream's first message tears it down.    |
+| `FIRST_RETRY_MS`         | 500 ms | The first wait after a failure.                               |
+| `RETRY_CAP_MS`           | 10 s   | Each wait doubles up to this.                                 |
+| `RETRY_JITTER`           | ¼      | Each wait is moved at random by up to this share, either way. |
+| `INDICATOR_DELAY_MS`     | 2 s    | How long a connection is down before the indicator shows.     |
 
 - The wait starts again from the first only when a new stream delivers its
   first message, so a stream that opens and dies at once keeps backing off.
@@ -202,6 +211,8 @@ so recovery is the work of the page and the browser alone.
 The second and third tests pass the cut person's page clock forward with
 Playwright's clock, a second at a time, while the path is cut and once
 after it returns; the browser's own handling of a dead connection is still
-waited for in real time. Their limits are sums of `SILENCE_LIMIT_MS`, the
-retry waits and `INDICATOR_DELAY_MS`, so a change to a timing may need a
-limit there changed.
+waited for in real time. Their limits are sums of `SILENCE_LIMIT_MS`,
+`FIRST_MESSAGE_LIMIT_MS`, the retry waits and `INDICATOR_DELAY_MS`, so a
+change to a timing may need a limit there changed. Playwright's clock moves
+the page's time and not the browser's, so a page limit passed in a jump
+does not bring Chromium's check of a dead connection any nearer.
