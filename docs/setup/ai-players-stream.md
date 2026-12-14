@@ -128,28 +128,39 @@ formula and a choice of trump from another.
 
 ## What is built
 
-All of it is in `internal/ai`, with one change to the engine.
+It is in four packages, with one change to the engine. Each player is a
+package of its own and sees neither the framework nor another player; the
+lint rules in `.golangci.yml` hold the direction (ADR 0039).
 
-- `knowledge.go`, `chance.go`: what a seat knows for certain (cards gone,
-  seats that have shown out of a suit, how many cards are undealt) and the
-  chances that follow.
-- `worth.go`: one valuation of a hand, the chance that each card wins a
-  trick. Bidding, the choice of trump and play all use it.
-- `reckoner.go`: `ReckonerPlayer`.
-  - It bids as point 6 above describes.
-  - It chooses trump by the same calculation.
-  - It plays the card with the best score to expect, from the chance that
-    the card wins the trick in progress and the worth of the cards kept.
-  - Once its bid is lost it takes every trick it can.
-- `settings.go`: `Settings`, ten numbers and no switch, and
-  `DefaultSettings`.
-- `turn.go`: `TakeTurnWith`, which takes a player for each seat and falls
-  back to the seat's labels where none is given. The simulator seats a
+- `internal/ai`, the framework: `player.go` (the `Player` interface, the
+  personalities, difficulties and versions, and the table of players) and
+  `turn.go`. It holds no player.
+- `internal/ai/toolkit`, what every player shares: `cards.go`, the set of
+  cards (`toolkit.Cards`, `toolkit.Of`), and `table.go`, what a seat knows
+  for certain (`toolkit.Table`: cards unseen, seats that have shown out of a
+  suit, cards each seat holds, how many are undealt; `AtDeal`, `InPlay`).
+  Nothing in it judges.
+- `internal/ai/random`: `random.Player`.
+- `internal/ai/reckoner`, Reckoner:
+  - `table.go`: Reckoner's `table`, which wraps `toolkit.Table` with the
+    chances that follow from the facts; `chance.go`: the combinatorics.
+  - `worth.go`: one valuation of a hand, the chance that each card wins a
+    trick. Bidding, the choice of trump and play all use it.
+  - `player.go`: `reckoner.Player`, built with `reckoner.New`.
+    - It bids as point 6 above describes.
+    - It chooses trump by the same calculation.
+    - It plays the card with the best score to expect, from the chance that
+      the card wins the trick in progress and the worth of the cards kept.
+    - Once its bid is lost it takes every trick it can.
+  - `settings.go`: `reckoner.Settings`, ten numbers and no switch, and
+    `reckoner.DefaultSettings`.
+- `internal/ai/turn.go`: `TakeTurnWith`, which takes a player for each
+  seat and falls back to the seat's labels where none is given. The simulator seats a
   player built from settings with it. `TakeTurn` is unchanged for the
   server.
 - `engine.Beats`, exported so that the players ask the engine which card
   wins.
-- `ReckonerPlayer.DealWorth`, the one exported view into the valuation:
+- `reckoner.Player.DealWorth`, the one exported view into the valuation:
   each card's chance at the deal, under the round's trump, scaled by
   `FollowDiscount` for a seat that did not choose trump; a certain winner
   stays at 1. `simulator worth`
@@ -397,7 +408,7 @@ are 4.58 for the chooser and 1.79 for each other seat, 9.95 of 13 tricks.
 
 ### The probe
 
-Four fields of `ai.Settings` move the bid Reckoner chose by a whole
+Four fields of `reckoner.Settings` move the bid Reckoner chose by a whole
 number of tricks, and nothing else: `LeadBidShift` for a bid that no
 earlier bid equals or exceeds, `FollowBidShift` for every other bid, only at
 hand sizes from `ShiftMinHand` to `ShiftMaxHand`. Which shift applies is
@@ -803,10 +814,12 @@ version lives):
 Before stage 3, in this order:
 
 - **Versions shown to players** ("Versions shown to players"). Done.
-- **Shared facts, and Reckoner in a package of its own** (D-30), one
-  step: the facts a seat can know stay in `internal/ai` with the framework;
-  Reckoner's valuation, chances, combinatorics and settings move to
-  `internal/ai/reckoner`. Nothing in how Reckoner plays changes.
+- **Shared facts, and Reckoner in a package of its own** (D-30). Done:
+  the facts are in `internal/ai/toolkit`, Reckoner in `internal/ai/reckoner`
+  and the random player in `internal/ai/random`; every game plays as
+  before. "Which card is winning the trick" is still inside Reckoner's
+  `winsTrick`, and moves to the toolkit when the first ported player
+  needs it.
 - **The three v2 players** ("Porting three v2 players"), one step each:
   Strategic, then Tactician, then Heuristic. Each is measured against
   Reckoner in this simulator when it is built.
@@ -983,3 +996,11 @@ Carried over from earlier work:
   the simulator before and after, run the same games, and compare the
   records with the old name replaced and the build left out: the game
   lines must be identical.
+- An internal test of a player cannot import `internal/ai`: the framework
+  imports the player, and a test inside a package counts as that package,
+  so the import is a cycle. Reckoner's and the toolkit's tests play their
+  games through the engine alone (`gameStates`), or ask Reckoner itself
+  for each move (`playedBy`).
+- A move of code between packages is shown to change no play by the
+  pinned record and by four `just simulate` runs played before and after,
+  whose records agree byte for byte after the header.

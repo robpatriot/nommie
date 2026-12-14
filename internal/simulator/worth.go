@@ -11,6 +11,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/robpatriot/nommie/internal/ai"
+	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
@@ -400,7 +401,7 @@ type roundWorth struct {
 }
 
 type dealtCard struct {
-	worth  ai.CardWorth
+	worth  reckoner.CardWorth
 	suit   SuitKind
 	rank   RankKind
 	length LengthBand
@@ -453,7 +454,7 @@ func (r *roundWorth) read(players [engine.Seats]ai.Player, state engine.State, e
 // follows the choice of trump.
 func (r *roundWorth) deal(players [engine.Seats]ai.Player, state engine.State) error {
 	for seat, player := range players {
-		reckoner, ok := player.(ai.ReckonerPlayer)
+		rec, ok := player.(reckoner.Player)
 		if !ok {
 			continue
 		}
@@ -461,7 +462,7 @@ func (r *roundWorth) deal(players [engine.Seats]ai.Player, state engine.State) e
 		if !ok {
 			return fmt.Errorf("seat %d: no game in play once trump is chosen", seat)
 		}
-		worth, err := reckoner.DealWorth(view, engine.Seat(seat) == r.chooser)
+		worth, err := rec.DealWorth(view, engine.Seat(seat) == r.chooser)
 		if err != nil {
 			return fmt.Errorf("seat %d: %w", seat, err)
 		}

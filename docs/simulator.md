@@ -24,7 +24,7 @@ narrows it.** The output is read after every run, often by an agent.
 
 - Four players are named. A player is `random`, `reckoner`, or `reckoner` with
   settings that differ from the defaults: `reckoner:SideLength=0.6,RuffVoid=0.5`.
-  A setting is named by its field in `ai.Settings`, spelled exactly. The
+  A setting is named by its field in `reckoner.Settings`, spelled exactly. The
   simulator sets the field and knows nothing of what it means. An unknown
   name, a value of the wrong type, a name given twice and `reckoner:` with
   nothing after it are errors.
@@ -105,7 +105,7 @@ adding in order keeps them the same as on one worker. At most 1024 games are han
 a slow game or a slow reader cannot make the games held grow without limit.
 
 Nothing else may reach a result: no unseeded randomness, nothing that
-depends on timing. A lint rule limits what `internal/ai` may import. The
+depends on timing. Lint rules limit what `internal/ai` and the packages under it may import. The
 game loop reads the clock around each turn to time decisions, and those
 readings go only to the decision times, never to a game or the report. A
 test runs a game with the clock stopped at another date and finds the same
@@ -221,7 +221,7 @@ goal; a disagreement between them is a finding.
 - A result is confirmed on a new seed before it is kept, not only a
   surprising one.
 - A change to a player's code is compared only behind a setting in
-  `ai.Settings`: two commits are never compared, so the old and the new
+  `reckoner.Settings`: two commits are never compared, so the old and the new
   play must both be reachable from one build.
 - The bid tables show where to look; the paired difference in score
   decides. `mean tricks` overstates what a hand is worth, because a player
@@ -309,7 +309,7 @@ kept.
 
 A sample is one card dealt to a seat a Reckoner holds, in one round; a
 random player's seat gives none. The sample won when its seat played it to
-a trick the seat won. Its chance is what `ai.ReckonerPlayer.DealWorth`
+a trick the seat won. Its chance is what `reckoner.Player.DealWorth`
 returns: the valuation under the round's trump, taken once trump is chosen
 and before any card is played, scaled by `FollowDiscount` for a seat that
 did not choose trump, as the bidding scales such a hand; a certain winner

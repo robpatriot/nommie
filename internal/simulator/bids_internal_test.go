@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/robpatriot/nommie/internal/ai"
+	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
@@ -134,8 +135,8 @@ func (biddingFails) Bid(engine.BiddingView, *rand.Rand) int {
 func TestFallbackBidIsCountedAsRecorded(t *testing.T) {
 	t.Parallel()
 	players := [engine.Seats]ai.Player{
-		biddingFails{ai.NewReckonerPlayer(ai.DefaultSettings())},
-		ai.NewReckonerPlayer(ai.DefaultSettings()),
+		biddingFails{reckoner.New(reckoner.DefaultSettings())},
+		reckoner.New(reckoner.DefaultSettings()),
 	}
 	seed := engine.Seed{7}
 	game, samples, _, err := timedPlay(seed, players)

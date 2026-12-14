@@ -213,10 +213,10 @@ For the page, not yet built:
 
 ### D-30 — AI players: shared facts, a judgement of their own
 
-**Shared by every player** (decided on 2026-12-14, replacing one toolkit of every calculation the players need)
+**Shared by every player** (decided on 2026-12-14, replacing a single shared library of every calculation the players need)
 
-- **The framework:** the player interface, the dispatch of a turn and the seed of each decision.
-- **The facts a seat can know**, values every player would work out alike: the cards gone, the cards unseen in a suit or above a card, the seats proven void by a failure to follow, which card is winning the trick. One copy of each.
+- **The framework**, in `internal/ai`: the player interface, the dispatch of a turn and the seed of each decision.
+- **The facts a seat can know**, in the package `internal/ai/toolkit`: values every player would work out alike: the cards gone, the cards unseen in a suit or above a card, the seats proven void by a failure to follow, which card is winning the trick. One copy of each. The package holds only what this decision allows, never a calculation that judges; it is not the library of every calculation that was replaced.
 - **Nothing that judges.** How a card or a hand is valued, the chance an unseen card is in some hand, the choice of trump, the bid and the card to play belong to each player. They are what makes one player different from another.
 - A fact moves into the shared part when a second player needs it, never in advance. The same holds for a calculation that judges nothing, such as the count of ways to deal unseen cards.
 - **Each player is a package of its own** under `internal/ai`, so that nothing of one player's judgement is visible to another.

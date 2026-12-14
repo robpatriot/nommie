@@ -10,6 +10,7 @@ import (
 	"pgregory.net/rapid"
 
 	"github.com/robpatriot/nommie/internal/ai"
+	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
@@ -63,7 +64,7 @@ func (b brokenBidder) Bid(engine.BiddingView, *rand.Rand) int {
 func reckonerPlayers() [engine.Seats]ai.Player {
 	var p [engine.Seats]ai.Player
 	for i := range p {
-		p[i] = ai.NewReckonerPlayer(ai.DefaultSettings())
+		p[i] = reckoner.New(reckoner.DefaultSettings())
 	}
 	return p
 }
@@ -117,7 +118,7 @@ func TestTakeTurnWithNotAITurn(t *testing.T) {
 func TestTakeTurnWithGivenPlayerSeesOnlyItsSeat(t *testing.T) {
 	t.Parallel()
 	const given = engine.Seat(2)
-	rec := &recorder{inner: ai.NewReckonerPlayer(ai.DefaultSettings())}
+	rec := &recorder{inner: reckoner.New(reckoner.DefaultSettings())}
 	var players [engine.Seats]ai.Player
 	players[given] = rec
 
@@ -157,8 +158,8 @@ func TestTakeTurnWithGivenPlayerSeesOnlyItsSeat(t *testing.T) {
 func TestTakeTurnWithGivenPlayerFaultsFallBack(t *testing.T) {
 	t.Parallel()
 	for name, broken := range map[string]brokenBidder{
-		"panic":   {Player: ai.NewReckonerPlayer(ai.DefaultSettings()), panics: true},
-		"illegal": {Player: ai.NewReckonerPlayer(ai.DefaultSettings())},
+		"panic":   {Player: reckoner.New(reckoner.DefaultSettings()), panics: true},
+		"illegal": {Player: reckoner.New(reckoner.DefaultSettings())},
 	} {
 		state := start(t, engine.Seed{4}, allDefault())
 		seat, _ := engine.ToAct(state)

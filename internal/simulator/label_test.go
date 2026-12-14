@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/robpatriot/nommie/internal/ai"
+	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/simulator"
 )
@@ -13,7 +13,7 @@ import (
 // A label is one or more ASCII letters and digits before an equals sign.
 func TestParsePlayerWithALabel(t *testing.T) {
 	t.Parallel()
-	def := ai.DefaultSettings()
+	def := reckoner.DefaultSettings()
 
 	t.Run("reckoner", func(t *testing.T) {
 		t.Parallel()
