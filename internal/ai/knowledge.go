@@ -214,14 +214,23 @@ func (t table) canBeat(seat engine.Seat, best engine.Card, led engine.Suit) floa
 	return min(chance, 1)
 }
 
-// unruffed returns the chance that no opponent is able to trump a trick led
-// in a side suit.
-func (t table) unruffed(suit engine.Suit) float64 {
+// unruffed returns the chance that no opponent is able to trump the given
+// round of a side suit, counted from 1 among the rounds still to be played:
+// an opponent can if it holds fewer cards of the suit than the round's number
+// and holds a trump.
+func (t table) unruffed(suit engine.Suit, round int) float64 {
 	chance := 1.0
-	for seat := range t.held {
-		if s := engine.Seat(seat); s != t.me {
-			chance *= 1 - t.voidChance(s, suit)*t.holdsTrump(s)
+	pool, unseen := t.pool(suit), t.unseenIn(suit)
+	for seat, held := range t.held {
+		s := engine.Seat(seat)
+		if s == t.me {
+			continue
 		}
+		short := 1.0
+		if !t.isVoid(s, suit) {
+			short = holdsAtMost(round-1, pool, unseen, held)
+		}
+		chance *= 1 - short*t.holdsTrump(s)
 	}
 	return chance
 }

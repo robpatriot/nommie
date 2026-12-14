@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"math"
 	"math/bits"
 	"slices"
 	"testing"
@@ -350,5 +351,142 @@ func checkTable(t *testing.T, p engine.Playing) {
 				}
 			}
 		}
+	}
+}
+
+// someTable draws a table at the deal, with some seats marked void in some
+// suits, as a seat sees it after cards have been played.
+func someTable(t *rapid.T) table {
+	size := rapid.IntRange(1, 13).Draw(t, "size")
+	hand := rapid.SliceOfNDistinct(rapid.SampledFrom(everyCard()), size, size,
+		func(c engine.Card) engine.Card { return c }).Draw(t, "hand")
+	trump := engine.Trump(rapid.IntRange(int(engine.TrumpClubs), int(engine.NoTrumps)).Draw(t, "trump"))
+	me := engine.Seat(rapid.IntRange(0, 3).Draw(t, "seat"))
+	tb := tableAtDeal(me, cardsOf(hand), size, trump)
+	for seat := range engine.Seats {
+		for suit := range suits {
+			tb.void[seat][suit] = rapid.IntRange(0, 3).Draw(t, "void") == 0
+		}
+	}
+	return tb
+}
+
+// tablesInPlay returns what each seat knows at every point of play of a game.
+func tablesInPlay(t *testing.T) []table {
+	t.Helper()
+	var tables []table
+	for _, state := range gameStates(t, engine.Seed{21}, randomPlayer{}) {
+		p, ok := state.(engine.Playing)
+		if !ok {
+			continue
+		}
+		for me := engine.Seat(0); me < engine.Seats; me++ {
+			view := engine.ViewFor(p, engine.SeatViewer(me)).(engine.PlayingView)
+			tables = append(tables, tableInPlay(view, me))
+		}
+	}
+	return tables
+}
+
+// checkUnruffed checks the properties every table's unruffed has.
+func checkUnruffed(tb table, fatalf func(string, ...any)) {
+	trumpSuit, hasTrump := tb.trump.Suit()
+	allVoidInTrump := true
+	for seat := engine.Seat(0); seat < engine.Seats; seat++ {
+		if seat != tb.me && hasTrump && !tb.isVoid(seat, trumpSuit) {
+			allVoidInTrump = false
+		}
+	}
+	for suit := engine.Clubs; suit <= engine.Spades; suit++ {
+		first := 1.0
+		for seat := engine.Seat(0); seat < engine.Seats; seat++ {
+			if seat != tb.me {
+				first *= 1 - tb.voidChance(seat, suit)*tb.holdsTrump(seat)
+			}
+		}
+		if got := tb.unruffed(suit, 1); !near(got, first) {
+			fatalf("unruffed(%v, 1) = %v, want %v", suit, got, first)
+		}
+		previous := math.Inf(1)
+		for round := 1; round <= 14; round++ {
+			got := tb.unruffed(suit, round)
+			if math.IsNaN(got) || got < 0 || got > 1 {
+				fatalf("unruffed(%v, %d) = %v", suit, round, got)
+			}
+			if got > previous+tolerance {
+				fatalf("unruffed(%v, %d) = %v, above %v for the round before", suit, round, got, previous)
+			}
+			if (!hasTrump || allVoidInTrump) && got != 1 {
+				fatalf("unruffed(%v, %d) = %v with trump %v, want 1", suit, round, got, tb.trump)
+			}
+			previous = got
+		}
+	}
+}
+
+func TestUnruffedAtTheDeal(t *testing.T) {
+	t.Parallel()
+	rapid.Check(t, func(t *rapid.T) {
+		checkUnruffed(someTable(t), t.Fatalf)
+	})
+}
+
+func TestUnruffedInPlay(t *testing.T) {
+	t.Parallel()
+	for _, tb := range tablesInPlay(t) {
+		checkUnruffed(tb, t.Fatalf)
+	}
+}
+
+// A seat known to be void in the suit trumps it whenever it holds a trump.
+// The other two seats are void in trumps, so the one seat's chance is all
+// that is left.
+func TestUnruffedForAKnownVoid(t *testing.T) {
+	t.Parallel()
+	rapid.Check(t, func(t *rapid.T) {
+		tb := someTable(t)
+		trumpSuit, hasTrump := tb.trump.Suit()
+		if !hasTrump {
+			trumpSuit = engine.Spades
+			tb.trump = engine.TrumpSpades
+		}
+		suit := engine.Suit(rapid.IntRange(int(engine.Clubs), int(engine.Spades)).Draw(t, "suit"))
+		if suit == trumpSuit {
+			return
+		}
+		seat := tb.me.Next()
+		tb.void = [engine.Seats][suits]bool{}
+		tb.void[seat][suit-engine.Clubs] = true
+		for other := seat.Next(); other != tb.me; other = other.Next() {
+			tb.void[other][trumpSuit-engine.Clubs] = true
+		}
+		want := 1 - tb.holdsTrump(seat)
+		for round := 1; round <= 14; round++ {
+			if got := tb.unruffed(suit, round); !near(got, want) {
+				t.Fatalf("unruffed(%v, %d) = %v, want %v", suit, round, got, want)
+			}
+		}
+	})
+}
+
+func TestUnruffedWorkedExample(t *testing.T) {
+	t.Parallel()
+	var hand []engine.Card
+	for rank := engine.Two; rank < engine.Two+5; rank++ {
+		hand = append(hand, engine.Card{Rank: rank, Suit: engine.Hearts})
+	}
+	for rank := engine.Two; rank < engine.Two+8; rank++ {
+		hand = append(hand, engine.Card{Rank: rank, Suit: engine.Clubs})
+	}
+	tb := tableAtDeal(0, cardsOf(hand), 13, engine.TrumpSpades)
+	h := 1 - holds(0, 39, 13, 13)
+	v := holds(0, 39, 8, 13)
+	w := holdsAtMost(1, 39, 8, 13)
+	cube := func(x float64) float64 { return x * x * x }
+	if got, want := tb.unruffed(engine.Hearts, 1), cube(1-v*h); !near(got, want) {
+		t.Errorf("unruffed(hearts, 1) = %v, want %v", got, want)
+	}
+	if got, want := tb.unruffed(engine.Hearts, 2), cube(1-w*h); !near(got, want) {
+		t.Errorf("unruffed(hearts, 2) = %v, want %v", got, want)
 	}
 }
