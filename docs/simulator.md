@@ -22,8 +22,10 @@ untracked file blocks the cleanup of a worktree.
 **Output is short by default, and detail is asked for by a flag that
 narrows it.** The output is read after every run, often by an agent.
 
-- Four players are named. A player is `random`, `reckoner`, or `reckoner` with
-  settings that differ from the defaults: `reckoner:SideLength=0.6,RuffVoid=0.5`.
+- Four players are named. A player is any personality's label, as
+  `ai.Personalities` lists them (`reckoner`, `random`), played as the server
+  plays it; or `reckoner` with settings that differ from the defaults:
+  `reckoner:SideLength=0.6,RuffVoid=0.5`. Only `reckoner` takes settings.
   A setting is named by its field in `reckoner.Settings`, spelled exactly. The
   simulator sets the field and knows nothing of what it means. An unknown
   name, a value of the wrong type, a name given twice and `reckoner:` with

@@ -35,7 +35,7 @@ type gameAction struct {
 // under test and no other. victim is whom RemovePlayer names.
 func (g *gameEnv) gameActions(victim int64) []gameAction {
 	c := g.client
-	random := nommiev1.AiPersonality_AI_PERSONALITY_RANDOM
+	random := pRandom
 	strong := nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG
 	return []gameAction{
 		{"DeleteGame", func(p *gamer, id, v int64) error {
@@ -134,7 +134,7 @@ func TestVersionsOfEveryAction(t *testing.T) {
 	id, _ := hana.create("table")
 	gok(bo, g.client.JoinGame, &nommiev1.JoinGameRequest{GameId: id, Version: 1})
 	gok(hana, g.client.AddAI, &nommiev1.AddAIRequest{GameId: id, Version: 2,
-		Personality: nommiev1.AiPersonality_AI_PERSONALITY_RANDOM, Difficulty: nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG})
+		Personality: pRandom, Difficulty: nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG})
 	current := hana.current(id)
 	if current != 3 {
 		t.Fatalf("version %d, want 3", current)
@@ -167,7 +167,7 @@ func TestARepeatedActionIsRefusedAndAnEmptyOneKeepsTheVersion(t *testing.T) {
 
 	// The first attempt landed.
 	add := &nommiev1.AddAIRequest{GameId: id, Version: 2,
-		Personality: nommiev1.AiPersonality_AI_PERSONALITY_RANDOM, Difficulty: nommiev1.AiDifficulty_AI_DIFFICULTY_MEDIUM}
+		Personality: pRandom, Difficulty: nommiev1.AiDifficulty_AI_DIFFICULTY_MEDIUM}
 	if got := gok(hana, c.AddAI, add).GetVersion(); got != 3 {
 		t.Fatalf("AddAI answered version %d, want 3", got)
 	}
@@ -209,7 +209,7 @@ func TestRefusalsOfThePregame(t *testing.T) {
 	id, _ := hana.create("table")
 	gok(bo, c.JoinGame, &nommiev1.JoinGameRequest{GameId: id, Version: 1})
 	gok(hana, c.AddAI, &nommiev1.AddAIRequest{GameId: id, Version: 2,
-		Personality: nommiev1.AiPersonality_AI_PERSONALITY_RANDOM, Difficulty: nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG})
+		Personality: pRandom, Difficulty: nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG})
 	// Hana (seat 1, host), Bo (seat 2), an AI player (seat 3), and seat 4 free.
 	before := hana.game(id)
 	v := before.GetVersion()
@@ -311,7 +311,7 @@ func TestAnAbandonedGame(t *testing.T) {
 	id, _ := hana.create("table")
 	for range 3 {
 		gok(hana, c.AddAI, &nommiev1.AddAIRequest{GameId: id, Version: hana.current(id),
-			Personality: nommiev1.AiPersonality_AI_PERSONALITY_RANDOM, Difficulty: nommiev1.AiDifficulty_AI_DIFFICULTY_WEAK})
+			Personality: pRandom, Difficulty: nommiev1.AiDifficulty_AI_DIFFICULTY_WEAK})
 	}
 	gok(hana, c.SetReady, &nommiev1.SetReadyRequest{GameId: id, Version: hana.current(id), Ready: true})
 	gok(hana, c.StartGame, &nommiev1.StartGameRequest{GameId: id, Version: hana.current(id)})
@@ -564,7 +564,7 @@ func TestEnumsInRequestsAreRefusedByPath(t *testing.T) {
 	id, v := hana.create("table")
 	before := hana.game(id)
 	card := func(r nommiev1.Rank, s nommiev1.Suit) *nommiev1.Card { return &nommiev1.Card{Rank: r, Suit: s} }
-	random, strong := nommiev1.AiPersonality_AI_PERSONALITY_RANDOM, nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG
+	random, strong := pRandom, nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG
 
 	cases := []struct {
 		name string

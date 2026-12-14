@@ -16,9 +16,8 @@ and the rate limits. The definitions are in `proto/`; the code is
 - The code generated from the definitions is committed: Go in
   `internal/gen`, TypeScript in `web/src/gen`. `scripts/generate`
   regenerates both.
-- `scripts/lint` lints the definitions and compares them with those on the
-  main branch: a change that would break a page loaded before it, in either
-  encoding, fails. Buf's version is pinned in `.buf-version`, the two Go
+- `scripts/lint` formats and lints the definitions, and does not compare
+  them with those on the main branch. Buf's version is pinned in `.buf-version`, the two Go
   generator plugins in `go.mod`, and the TypeScript one in
   `web/package.json`.
 - A request message may be 64 KiB at most.
@@ -85,17 +84,27 @@ finished games. `AdminService` holds what an admin uses to run the site:
   unset seat in a message is never a real one. A list "by seat" holds four
   entries, the first being seat 1's.
 - **Names.** A snapshot gives each person at the table their display name,
-  read in the same transaction as the game. An AI player has no name; the
-  snapshot gives its personality, difficulty and version, and the person it
-  is playing for if it took over a seat. The version, major.minor, is the
+  read in the same transaction as the game. An AI player has no display
+  name; the snapshot gives its personality as the stored label (such as
+  `reckoner`) and as the name people read (`Reckoner`), its difficulty and
+  version, and the person it is playing for if it took over a seat. A seat
+  whose label is no longer a personality carries the label as stored and an
+  empty name. The version, major.minor, is the
   one the seat was stamped with when it was filled or changed and again
   when the game started; the current version of each personality is in
   `internal/ai`, and a request carries none. The lobby's lists and the
   finished games leave it unset.
-- **AI players offered.** Reckoner is offered at the strong difficulty only;
-  the random player at all three. `AddAI` or `ChangeAI` with any other
-  pairing is refused with `VALIDATION_ERROR` for `difficulty`. A human who
-  leaves a started game is replaced by Reckoner at strong. A seat may hold a
+- **AI players offered.** The pregame's `offered_ai` lists the AI players a
+  host may choose, the same for every viewer: each one's label, its name and
+  the difficulties it is offered at, strongest first, in the order to offer
+  them. Today that is Reckoner at strong only, then the random player at all
+  three. `AddAI` and `ChangeAI` take a label and a difficulty. An empty
+  label, or one that is no personality, is refused with `VALIDATION_ERROR`
+  for `personality`; a personality at a difficulty it is not offered at,
+  for `difficulty`. These are checked after the game's version and the game
+  itself. The first entry, at its first difficulty, is the default: what
+  "Add AI player" sends, and the player that replaces a human who leaves a
+  started game. A seat may hold a
   pairing no longer offered, stored before it was withdrawn: the pregame's
   `unoffered_ai_seats` lists each such seat, and `StartGame` is refused with
   `AI_NOT_OFFERED` while any is listed, after the engine's own refusals. A

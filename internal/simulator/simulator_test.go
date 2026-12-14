@@ -15,6 +15,7 @@ import (
 
 	"pgregory.net/rapid"
 
+	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/simulator"
@@ -285,7 +286,7 @@ func TestParsePlayer(t *testing.T) {
 	t.Run("random", func(t *testing.T) {
 		t.Parallel()
 		p := parse(t, "random")
-		if p.Name != "random" || p.Kind != simulator.KindRandom || p.Settings != nil {
+		if p.Name != "random" || p.Kind != ai.Random || p.Settings != nil {
 			t.Errorf("got %+v", p)
 		}
 	})

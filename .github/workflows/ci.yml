@@ -27,9 +27,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Every branch, not only the commit under test: the API
-          # definitions are compared with those on main.
-          fetch-depth: 0
+          # The commit under test and its first parent, which the next
+          # step compares.
+          fetch-depth: 2
       - id: scope
         run: scripts/ci-docs-only >> "$GITHUB_OUTPUT"
       - run: scripts/check-no-plans

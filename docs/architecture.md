@@ -141,7 +141,7 @@ Go packages, in `internal/`, from the rules outwards:
 | Package | Role |
 |---|---|
 | `engine` | The rules, the state, views, legal actions, whom a game waits on |
-| `ai` | The framework of the AI players: the `Player` interface, `TakeTurn`, which makes an AI's move from its view, and the personalities, difficulties and versions. It holds no player |
+| `ai` | The framework of the AI players: the `Player` interface, `TakeTurn`, which makes an AI's move from its view, and the one table of personalities, which gives each its name, player, difficulties and version. Adding a player is a package under it and an entry in that table. It holds no player |
 | `ai/toolkit` | What every AI player shares: the facts a seat knows for certain, and the set of cards |
 | `ai/reckoner` | Reckoner, the strong AI player: its valuation, its chances and its settings |
 | `ai/random` | The random AI player |

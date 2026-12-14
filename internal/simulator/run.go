@@ -453,8 +453,8 @@ func timedPlay(seed engine.Seed, players [engine.Seats]ai.Player) (Game, []bidSa
 // follow when it is not nil.
 func followedPlay(seed engine.Seed, players [engine.Seats]ai.Player, follow *roundWorth) (Game, []bidSample, [engine.Seats]spent, error) {
 	var times [engine.Seats]spent
-	// The labels decide who plays a seat only where no player is given, and
-	// a seat with no player is a random player's.
+	// Every seat is given its player, so the labels only make each seat an
+	// AI player's in the engine's eyes.
 	var seats [engine.Seats]engine.Occupant
 	for seat := range seats {
 		seats[seat] = engine.AI{Personality: ai.Random, Difficulty: ai.Strong}

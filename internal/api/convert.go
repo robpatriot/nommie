@@ -179,29 +179,8 @@ func joinOptionToWire(option engine.JoinOption) nommiev1.JoinOption {
 }
 
 // The engine keeps an AI player's personality and difficulty as labels that
-// the AI package owns. The API names each one, so that the page can only ask
-// for one that exists.
-
-func personalityFromWire(personality nommiev1.AiPersonality) string {
-	switch personality {
-	case nommiev1.AiPersonality_AI_PERSONALITY_RECKONER:
-		return ai.Reckoner
-	case nommiev1.AiPersonality_AI_PERSONALITY_RANDOM:
-		return ai.Random
-	case nommiev1.AiPersonality_AI_PERSONALITY_UNSPECIFIED:
-	}
-	return ""
-}
-
-func personalityToWire(personality string) nommiev1.AiPersonality {
-	switch personality {
-	case ai.Reckoner:
-		return nommiev1.AiPersonality_AI_PERSONALITY_RECKONER
-	case ai.Random:
-		return nommiev1.AiPersonality_AI_PERSONALITY_RANDOM
-	}
-	return nommiev1.AiPersonality_AI_PERSONALITY_UNSPECIFIED
-}
+// the AI package owns. The API carries the personality as its label, and
+// names each difficulty, of which there are three.
 
 func difficultyFromWire(difficulty nommiev1.AiDifficulty) string {
 	switch difficulty {
@@ -228,8 +207,8 @@ func difficultyToWire(difficulty string) nommiev1.AiDifficulty {
 	return nommiev1.AiDifficulty_AI_DIFFICULTY_UNSPECIFIED
 }
 
-func aiFromWire(personality nommiev1.AiPersonality, difficulty nommiev1.AiDifficulty) engine.AI {
-	return engine.AI{Personality: personalityFromWire(personality), Difficulty: difficultyFromWire(difficulty)}
+func aiFromWire(personality string, difficulty nommiev1.AiDifficulty) engine.AI {
+	return engine.AI{Personality: personality, Difficulty: difficultyFromWire(difficulty)}
 }
 
 func accountToWire(account storage.Account) (*nommiev1.User, *nommiev1.Settings) {

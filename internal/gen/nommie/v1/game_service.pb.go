@@ -1040,7 +1040,7 @@ type AddAIRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	GameId        int64                  `protobuf:"varint,1,opt,name=game_id,json=gameId,proto3" json:"game_id,omitempty"`
 	Version       int64                  `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
-	Personality   AiPersonality          `protobuf:"varint,3,opt,name=personality,proto3,enum=nommie.v1.AiPersonality" json:"personality,omitempty"`
+	Personality   string                 `protobuf:"bytes,3,opt,name=personality,proto3" json:"personality,omitempty"`
 	Difficulty    AiDifficulty           `protobuf:"varint,4,opt,name=difficulty,proto3,enum=nommie.v1.AiDifficulty" json:"difficulty,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1090,11 +1090,11 @@ func (x *AddAIRequest) GetVersion() int64 {
 	return 0
 }
 
-func (x *AddAIRequest) GetPersonality() AiPersonality {
+func (x *AddAIRequest) GetPersonality() string {
 	if x != nil {
 		return x.Personality
 	}
-	return AiPersonality_AI_PERSONALITY_UNSPECIFIED
+	return ""
 }
 
 func (x *AddAIRequest) GetDifficulty() AiDifficulty {
@@ -1257,7 +1257,7 @@ type ChangeAIRequest struct {
 	GameId        int64                  `protobuf:"varint,1,opt,name=game_id,json=gameId,proto3" json:"game_id,omitempty"`
 	Version       int64                  `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
 	Seat          Seat                   `protobuf:"varint,3,opt,name=seat,proto3,enum=nommie.v1.Seat" json:"seat,omitempty"`
-	Personality   AiPersonality          `protobuf:"varint,4,opt,name=personality,proto3,enum=nommie.v1.AiPersonality" json:"personality,omitempty"`
+	Personality   string                 `protobuf:"bytes,4,opt,name=personality,proto3" json:"personality,omitempty"`
 	Difficulty    AiDifficulty           `protobuf:"varint,5,opt,name=difficulty,proto3,enum=nommie.v1.AiDifficulty" json:"difficulty,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1314,11 +1314,11 @@ func (x *ChangeAIRequest) GetSeat() Seat {
 	return Seat_SEAT_UNSPECIFIED
 }
 
-func (x *ChangeAIRequest) GetPersonality() AiPersonality {
+func (x *ChangeAIRequest) GetPersonality() string {
 	if x != nil {
 		return x.Personality
 	}
-	return AiPersonality_AI_PERSONALITY_UNSPECIFIED
+	return ""
 }
 
 func (x *ChangeAIRequest) GetDifficulty() AiDifficulty {
@@ -1940,11 +1940,11 @@ const file_nommie_v1_game_service_proto_rawDesc = "" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\x12\x14\n" +
 	"\x05ready\x18\x03 \x01(\bR\x05ready\",\n" +
 	"\x10SetReadyResponse\x12\x18\n" +
-	"\aversion\x18\x01 \x01(\x03R\aversion\"\xb6\x01\n" +
+	"\aversion\x18\x01 \x01(\x03R\aversion\"\x9c\x01\n" +
 	"\fAddAIRequest\x12\x17\n" +
 	"\agame_id\x18\x01 \x01(\x03R\x06gameId\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\x03R\aversion\x12:\n" +
-	"\vpersonality\x18\x03 \x01(\x0e2\x18.nommie.v1.AiPersonalityR\vpersonality\x127\n" +
+	"\aversion\x18\x02 \x01(\x03R\aversion\x12 \n" +
+	"\vpersonality\x18\x03 \x01(\tR\vpersonality\x127\n" +
 	"\n" +
 	"difficulty\x18\x04 \x01(\x0e2\x17.nommie.v1.AiDifficultyR\n" +
 	"difficulty\")\n" +
@@ -1955,12 +1955,12 @@ const file_nommie_v1_game_service_proto_rawDesc = "" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\x12#\n" +
 	"\x04seat\x18\x03 \x01(\x0e2\x0f.nommie.v1.SeatR\x04seat\",\n" +
 	"\x10RemoveAIResponse\x12\x18\n" +
-	"\aversion\x18\x01 \x01(\x03R\aversion\"\xde\x01\n" +
+	"\aversion\x18\x01 \x01(\x03R\aversion\"\xc4\x01\n" +
 	"\x0fChangeAIRequest\x12\x17\n" +
 	"\agame_id\x18\x01 \x01(\x03R\x06gameId\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\x12#\n" +
-	"\x04seat\x18\x03 \x01(\x0e2\x0f.nommie.v1.SeatR\x04seat\x12:\n" +
-	"\vpersonality\x18\x04 \x01(\x0e2\x18.nommie.v1.AiPersonalityR\vpersonality\x127\n" +
+	"\x04seat\x18\x03 \x01(\x0e2\x0f.nommie.v1.SeatR\x04seat\x12 \n" +
+	"\vpersonality\x18\x04 \x01(\tR\vpersonality\x127\n" +
 	"\n" +
 	"difficulty\x18\x05 \x01(\x0e2\x17.nommie.v1.AiDifficultyR\n" +
 	"difficulty\",\n" +
@@ -2072,64 +2072,61 @@ var file_nommie_v1_game_service_proto_goTypes = []any{
 	(*PlayCardRequest)(nil),      // 34: nommie.v1.PlayCardRequest
 	(*PlayCardResponse)(nil),     // 35: nommie.v1.PlayCardResponse
 	(*GameSnapshot)(nil),         // 36: nommie.v1.GameSnapshot
-	(AiPersonality)(0),           // 37: nommie.v1.AiPersonality
-	(AiDifficulty)(0),            // 38: nommie.v1.AiDifficulty
-	(Seat)(0),                    // 39: nommie.v1.Seat
-	(Trump)(0),                   // 40: nommie.v1.Trump
-	(*Card)(nil),                 // 41: nommie.v1.Card
+	(AiDifficulty)(0),            // 37: nommie.v1.AiDifficulty
+	(Seat)(0),                    // 38: nommie.v1.Seat
+	(Trump)(0),                   // 39: nommie.v1.Trump
+	(*Card)(nil),                 // 40: nommie.v1.Card
 }
 var file_nommie_v1_game_service_proto_depIdxs = []int32{
 	36, // 0: nommie.v1.GetGameResponse.game:type_name -> nommie.v1.GameSnapshot
 	36, // 1: nommie.v1.WatchGameResponse.snapshot:type_name -> nommie.v1.GameSnapshot
 	8,  // 2: nommie.v1.WatchGameResponse.heartbeat:type_name -> nommie.v1.Heartbeat
 	9,  // 3: nommie.v1.WatchGameResponse.deleted:type_name -> nommie.v1.GameDeleted
-	37, // 4: nommie.v1.AddAIRequest.personality:type_name -> nommie.v1.AiPersonality
-	38, // 5: nommie.v1.AddAIRequest.difficulty:type_name -> nommie.v1.AiDifficulty
-	39, // 6: nommie.v1.RemoveAIRequest.seat:type_name -> nommie.v1.Seat
-	39, // 7: nommie.v1.ChangeAIRequest.seat:type_name -> nommie.v1.Seat
-	37, // 8: nommie.v1.ChangeAIRequest.personality:type_name -> nommie.v1.AiPersonality
-	38, // 9: nommie.v1.ChangeAIRequest.difficulty:type_name -> nommie.v1.AiDifficulty
-	40, // 10: nommie.v1.ChooseTrumpRequest.trump:type_name -> nommie.v1.Trump
-	41, // 11: nommie.v1.PlayCardRequest.card:type_name -> nommie.v1.Card
-	0,  // 12: nommie.v1.GameService.CreateGame:input_type -> nommie.v1.CreateGameRequest
-	2,  // 13: nommie.v1.GameService.GetGame:input_type -> nommie.v1.GetGameRequest
-	4,  // 14: nommie.v1.GameService.DeleteGame:input_type -> nommie.v1.DeleteGameRequest
-	6,  // 15: nommie.v1.GameService.WatchGame:input_type -> nommie.v1.WatchGameRequest
-	10, // 16: nommie.v1.GameService.JoinGame:input_type -> nommie.v1.JoinGameRequest
-	12, // 17: nommie.v1.GameService.TakeAISeat:input_type -> nommie.v1.TakeAISeatRequest
-	14, // 18: nommie.v1.GameService.LeaveGame:input_type -> nommie.v1.LeaveGameRequest
-	16, // 19: nommie.v1.GameService.TakeSeatBack:input_type -> nommie.v1.TakeSeatBackRequest
-	18, // 20: nommie.v1.GameService.SetReady:input_type -> nommie.v1.SetReadyRequest
-	20, // 21: nommie.v1.GameService.AddAI:input_type -> nommie.v1.AddAIRequest
-	22, // 22: nommie.v1.GameService.RemoveAI:input_type -> nommie.v1.RemoveAIRequest
-	24, // 23: nommie.v1.GameService.ChangeAI:input_type -> nommie.v1.ChangeAIRequest
-	26, // 24: nommie.v1.GameService.RemovePlayer:input_type -> nommie.v1.RemovePlayerRequest
-	28, // 25: nommie.v1.GameService.StartGame:input_type -> nommie.v1.StartGameRequest
-	30, // 26: nommie.v1.GameService.Bid:input_type -> nommie.v1.BidRequest
-	32, // 27: nommie.v1.GameService.ChooseTrump:input_type -> nommie.v1.ChooseTrumpRequest
-	34, // 28: nommie.v1.GameService.PlayCard:input_type -> nommie.v1.PlayCardRequest
-	1,  // 29: nommie.v1.GameService.CreateGame:output_type -> nommie.v1.CreateGameResponse
-	3,  // 30: nommie.v1.GameService.GetGame:output_type -> nommie.v1.GetGameResponse
-	5,  // 31: nommie.v1.GameService.DeleteGame:output_type -> nommie.v1.DeleteGameResponse
-	7,  // 32: nommie.v1.GameService.WatchGame:output_type -> nommie.v1.WatchGameResponse
-	11, // 33: nommie.v1.GameService.JoinGame:output_type -> nommie.v1.JoinGameResponse
-	13, // 34: nommie.v1.GameService.TakeAISeat:output_type -> nommie.v1.TakeAISeatResponse
-	15, // 35: nommie.v1.GameService.LeaveGame:output_type -> nommie.v1.LeaveGameResponse
-	17, // 36: nommie.v1.GameService.TakeSeatBack:output_type -> nommie.v1.TakeSeatBackResponse
-	19, // 37: nommie.v1.GameService.SetReady:output_type -> nommie.v1.SetReadyResponse
-	21, // 38: nommie.v1.GameService.AddAI:output_type -> nommie.v1.AddAIResponse
-	23, // 39: nommie.v1.GameService.RemoveAI:output_type -> nommie.v1.RemoveAIResponse
-	25, // 40: nommie.v1.GameService.ChangeAI:output_type -> nommie.v1.ChangeAIResponse
-	27, // 41: nommie.v1.GameService.RemovePlayer:output_type -> nommie.v1.RemovePlayerResponse
-	29, // 42: nommie.v1.GameService.StartGame:output_type -> nommie.v1.StartGameResponse
-	31, // 43: nommie.v1.GameService.Bid:output_type -> nommie.v1.BidResponse
-	33, // 44: nommie.v1.GameService.ChooseTrump:output_type -> nommie.v1.ChooseTrumpResponse
-	35, // 45: nommie.v1.GameService.PlayCard:output_type -> nommie.v1.PlayCardResponse
-	29, // [29:46] is the sub-list for method output_type
-	12, // [12:29] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	37, // 4: nommie.v1.AddAIRequest.difficulty:type_name -> nommie.v1.AiDifficulty
+	38, // 5: nommie.v1.RemoveAIRequest.seat:type_name -> nommie.v1.Seat
+	38, // 6: nommie.v1.ChangeAIRequest.seat:type_name -> nommie.v1.Seat
+	37, // 7: nommie.v1.ChangeAIRequest.difficulty:type_name -> nommie.v1.AiDifficulty
+	39, // 8: nommie.v1.ChooseTrumpRequest.trump:type_name -> nommie.v1.Trump
+	40, // 9: nommie.v1.PlayCardRequest.card:type_name -> nommie.v1.Card
+	0,  // 10: nommie.v1.GameService.CreateGame:input_type -> nommie.v1.CreateGameRequest
+	2,  // 11: nommie.v1.GameService.GetGame:input_type -> nommie.v1.GetGameRequest
+	4,  // 12: nommie.v1.GameService.DeleteGame:input_type -> nommie.v1.DeleteGameRequest
+	6,  // 13: nommie.v1.GameService.WatchGame:input_type -> nommie.v1.WatchGameRequest
+	10, // 14: nommie.v1.GameService.JoinGame:input_type -> nommie.v1.JoinGameRequest
+	12, // 15: nommie.v1.GameService.TakeAISeat:input_type -> nommie.v1.TakeAISeatRequest
+	14, // 16: nommie.v1.GameService.LeaveGame:input_type -> nommie.v1.LeaveGameRequest
+	16, // 17: nommie.v1.GameService.TakeSeatBack:input_type -> nommie.v1.TakeSeatBackRequest
+	18, // 18: nommie.v1.GameService.SetReady:input_type -> nommie.v1.SetReadyRequest
+	20, // 19: nommie.v1.GameService.AddAI:input_type -> nommie.v1.AddAIRequest
+	22, // 20: nommie.v1.GameService.RemoveAI:input_type -> nommie.v1.RemoveAIRequest
+	24, // 21: nommie.v1.GameService.ChangeAI:input_type -> nommie.v1.ChangeAIRequest
+	26, // 22: nommie.v1.GameService.RemovePlayer:input_type -> nommie.v1.RemovePlayerRequest
+	28, // 23: nommie.v1.GameService.StartGame:input_type -> nommie.v1.StartGameRequest
+	30, // 24: nommie.v1.GameService.Bid:input_type -> nommie.v1.BidRequest
+	32, // 25: nommie.v1.GameService.ChooseTrump:input_type -> nommie.v1.ChooseTrumpRequest
+	34, // 26: nommie.v1.GameService.PlayCard:input_type -> nommie.v1.PlayCardRequest
+	1,  // 27: nommie.v1.GameService.CreateGame:output_type -> nommie.v1.CreateGameResponse
+	3,  // 28: nommie.v1.GameService.GetGame:output_type -> nommie.v1.GetGameResponse
+	5,  // 29: nommie.v1.GameService.DeleteGame:output_type -> nommie.v1.DeleteGameResponse
+	7,  // 30: nommie.v1.GameService.WatchGame:output_type -> nommie.v1.WatchGameResponse
+	11, // 31: nommie.v1.GameService.JoinGame:output_type -> nommie.v1.JoinGameResponse
+	13, // 32: nommie.v1.GameService.TakeAISeat:output_type -> nommie.v1.TakeAISeatResponse
+	15, // 33: nommie.v1.GameService.LeaveGame:output_type -> nommie.v1.LeaveGameResponse
+	17, // 34: nommie.v1.GameService.TakeSeatBack:output_type -> nommie.v1.TakeSeatBackResponse
+	19, // 35: nommie.v1.GameService.SetReady:output_type -> nommie.v1.SetReadyResponse
+	21, // 36: nommie.v1.GameService.AddAI:output_type -> nommie.v1.AddAIResponse
+	23, // 37: nommie.v1.GameService.RemoveAI:output_type -> nommie.v1.RemoveAIResponse
+	25, // 38: nommie.v1.GameService.ChangeAI:output_type -> nommie.v1.ChangeAIResponse
+	27, // 39: nommie.v1.GameService.RemovePlayer:output_type -> nommie.v1.RemovePlayerResponse
+	29, // 40: nommie.v1.GameService.StartGame:output_type -> nommie.v1.StartGameResponse
+	31, // 41: nommie.v1.GameService.Bid:output_type -> nommie.v1.BidResponse
+	33, // 42: nommie.v1.GameService.ChooseTrump:output_type -> nommie.v1.ChooseTrumpResponse
+	35, // 43: nommie.v1.GameService.PlayCard:output_type -> nommie.v1.PlayCardResponse
+	27, // [27:44] is the sub-list for method output_type
+	10, // [10:27] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_nommie_v1_game_service_proto_init() }

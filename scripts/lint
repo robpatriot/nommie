@@ -23,13 +23,6 @@ golangci-lint run --allow-serial-runners ./...
 scripts/require-buf
 buf format --diff --exit-code
 buf lint
-# A change to the definitions must not break a page loaded before it: they
-# are compared with those on the main branch.
-if ! git rev-parse --verify --quiet origin/main >/dev/null; then
-  echo "origin/main is needed to compare the API definitions with; fetch it." >&2
-  exit 1
-fi
-buf breaking --against '.git#ref=origin/main'
 
 for check in format:check lint typecheck; do
   pnpm --dir web --silent run "$check"

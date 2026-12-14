@@ -11,20 +11,18 @@ package simulator
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/ai/reckoner"
 )
 
-// Kinds of player.
-const (
-	KindRandom   = "random"
-	KindReckoner = "reckoner"
-)
+// KindReckoner is the one kind of player that takes settings. Every other
+// kind is a personality's label, played as the AI package plays it.
+const KindReckoner = ai.Reckoner
 
 // Player is one of the four players named for a run.
 type Player struct {
@@ -66,13 +64,8 @@ func ParsePlayer(spec string) (Player, error) {
 // parseBody reads a player named without a label.
 func parseBody(spec string) (Player, error) {
 	kind, overrides, hasOverrides := strings.Cut(spec, ":")
-	switch kind {
-	case KindRandom:
-		if hasOverrides {
-			return Player{}, errors.New("the random player has no settings")
-		}
-		return Player{Kind: KindRandom}, nil
-	case KindReckoner:
+	switch {
+	case kind == KindReckoner:
 		settings := reckoner.DefaultSettings()
 		if hasOverrides {
 			if err := override(&settings, overrides); err != nil {
@@ -80,8 +73,13 @@ func parseBody(spec string) (Player, error) {
 			}
 		}
 		return Player{Kind: KindReckoner, Settings: &settings}, nil
+	case slices.Contains(ai.Personalities(), kind):
+		if hasOverrides {
+			return Player{}, fmt.Errorf("the %s player has no settings", kind)
+		}
+		return Player{Kind: kind}, nil
 	}
-	return Player{}, fmt.Errorf("unknown kind %q; the kinds are %s and %s", kind, KindRandom, KindReckoner)
+	return Player{}, fmt.Errorf("unknown kind %q; the kinds are %s", kind, strings.Join(ai.Personalities(), ", "))
 }
 
 // validLabel reports whether a label is one or more ASCII letters and
@@ -154,20 +152,21 @@ func (p Player) plays(other Player) bool {
 	return p.Settings == nil || *p.Settings == *other.Settings
 }
 
-// seated returns the player to hand to the turn function, or nil for the
-// random player, which the seat's labels already name. A header may have
-// been read from a record, so the player is checked here and not trusted.
+// seated returns the player to hand to the turn function. A header may have
+// been read from a record, so the player is checked here and not trusted: a
+// Reckoner carries its settings, and no other kind has any.
 func (p Player) seated() (ai.Player, error) {
 	if p.Label != "" && !validLabel(p.Label) {
 		return nil, fmt.Errorf("player %q: %q is not a label", p.Name, p.Label)
 	}
+	player, known := ai.PlayerOf(p.Kind)
 	switch {
-	case p.Kind == KindRandom && p.Settings == nil:
-		return nil, nil
+	case !known:
+		return nil, fmt.Errorf("player %q: unknown kind %q", p.Name, p.Kind)
 	case p.Kind == KindReckoner && p.Settings != nil:
 		return reckoner.New(*p.Settings), nil
-	case p.Kind == KindRandom || p.Kind == KindReckoner:
+	case p.Kind == KindReckoner || p.Settings != nil:
 		return nil, fmt.Errorf("player %q: a %s player's settings are wrong", p.Name, p.Kind)
 	}
-	return nil, fmt.Errorf("player %q: unknown kind %q", p.Name, p.Kind)
+	return player, nil
 }

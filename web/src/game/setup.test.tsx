@@ -3,7 +3,6 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AiDifficulty,
-  AiPersonality,
   JoinOption,
   Seat,
   type GameSnapshot,
@@ -806,7 +805,7 @@ describe("the host's AI panel", () => {
     const calls = room.requests<AddAIRequest>("AddAI");
     expect(calls).toHaveLength(1);
     expect(calls[0]?.gameId).toBe(7n);
-    expect(calls[0]?.personality).toBe(AiPersonality.RECKONER);
+    expect(calls[0]?.personality).toBe("reckoner");
     expect(calls[0]?.difficulty).toBe(AiDifficulty.STRONG);
   });
 

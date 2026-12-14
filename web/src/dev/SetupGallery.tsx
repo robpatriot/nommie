@@ -1,12 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { useState } from "react";
 import { IntlProvider } from "use-intl";
-import {
-  AiPersonality,
-  JoinOption,
-  Seat,
-  type GameSnapshot,
-} from "../gen/nommie/v1/game_pb";
+import { JoinOption, Seat, type GameSnapshot } from "../gen/nommie/v1/game_pb";
 import { UserSchema } from "../gen/nommie/v1/user_pb";
 import { Setup } from "../game/Setup";
 import { LOCALES, pickLocale, type Locale } from "../i18n/locale";
@@ -70,7 +65,7 @@ const FIXTURES: readonly SetupFixture[] = [
         SAM,
         ai(),
         KIM,
-        ai(undefined, { personality: AiPersonality.RANDOM, minor: 10 }),
+        ai(undefined, { personality: "random", name: "Random", minor: 10 }),
       ],
       ready: [Seat.SEAT_1, Seat.SEAT_3],
       viewer: Seat.SEAT_1,
@@ -85,7 +80,7 @@ const FIXTURES: readonly SetupFixture[] = [
         SAM,
         ai(),
         KIM,
-        ai(undefined, { personality: AiPersonality.UNSPECIFIED }),
+        ai(undefined, { personality: "retired", name: "" }),
       ],
       ready: [Seat.SEAT_1, Seat.SEAT_3],
       viewer: Seat.SEAT_1,

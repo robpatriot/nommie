@@ -12,8 +12,9 @@ import (
 
 // snapshot returns a view of a game as the API sends it. It copies what the
 // engine's view holds and works nothing out: what a viewer may see, and what
-// they may do, is the engine's to say. The one exception is which seats hold
-// an AI player that is no longer offered, which is the AI package's to say.
+// they may do, is the engine's to say. The exceptions are the AI players on
+// offer, their names, and which seats hold one that is no longer offered,
+// which are the AI package's to say.
 func snapshot(id storage.GameID, viewed gameservice.Viewed) *nommiev1.GameSnapshot {
 	names := viewed.Names
 	snap := &nommiev1.GameSnapshot{GameId: int64(id), Name: viewed.Name, Version: viewed.Version}
@@ -28,6 +29,7 @@ func snapshot(id storage.GameID, viewed gameservice.Viewed) *nommiev1.GameSnapsh
 			Join:             joinOptionToWire(v.Join),
 			LeaveDeletesGame: v.LeaveDeletesGame,
 			UnofferedAiSeats: unoffered(v.Seats),
+			OfferedAi:        offeredToWire(),
 		}
 		for seat, occupant := range v.Seats {
 			pregame.Seats = append(pregame.Seats, &nommiev1.PregameSeat{
@@ -116,13 +118,29 @@ func unoffered(seats [engine.Seats]engine.Occupant) []nommiev1.Seat {
 	return marked(marks)
 }
 
+func offeredToWire() []*nommiev1.AiOffer {
+	var wire []*nommiev1.AiOffer
+	for _, offer := range ai.Offered() {
+		entry := &nommiev1.AiOffer{Personality: offer.Personality, Name: offer.Name}
+		for _, difficulty := range offer.Difficulties {
+			entry.Difficulties = append(entry.Difficulties, difficultyToWire(difficulty))
+		}
+		wire = append(wire, entry)
+	}
+	return wire
+}
+
 func occupantToWire(occupant engine.Occupant, names map[engine.PlayerID]string) *nommiev1.Occupant {
 	switch o := occupant.(type) {
 	case engine.Human:
 		return &nommiev1.Occupant{Kind: &nommiev1.Occupant_Human{Human: humanToWire(o, names)}}
 	case engine.AI:
+		// A label that is no longer a personality has no name, and is sent
+		// as stored.
+		name, _ := ai.Name(o.Personality)
 		player := &nommiev1.AiPlayer{
-			Personality: personalityToWire(o.Personality),
+			Personality: o.Personality,
+			Name:        name,
 			Difficulty:  difficultyToWire(o.Difficulty),
 			Version:     &nommiev1.AiVersion{Major: int32(o.Version.Major), Minor: int32(o.Version.Minor)},
 		}

@@ -41,7 +41,9 @@ linters:
         # concurrency and no other source of randomness. And no player sees
         # the framework or another player: each imports only the engine and
         # the toolkit. Only the packages listed in these three rules may be
-        # imported by the AI packages. The lists cannot stop a call to the
+        # imported by the AI packages. Every folder under internal/ai but the
+        # toolkit is a player, and the framework may import any of them, so
+        # a new player needs no change here. The lists cannot stop a call to the
         # unseeded functions of math/rand/v2; the tests that replay games
         # catch that. Their tests are not restricted.
         ai:
@@ -60,8 +62,7 @@ linters:
             - math/rand/v2
             - slices
             - github.com/robpatriot/nommie/internal/engine
-            - github.com/robpatriot/nommie/internal/ai/reckoner
-            - github.com/robpatriot/nommie/internal/ai/random
+            - github.com/robpatriot/nommie/internal/ai/
         ai-toolkit:
           list-mode: strict
           files:
@@ -73,8 +74,8 @@ linters:
         ai-players:
           list-mode: strict
           files:
-            - "**/internal/ai/reckoner/*.go"
-            - "**/internal/ai/random/*.go"
+            - "**/internal/ai/*/*.go"
+            - "!**/internal/ai/toolkit/*.go"
             - "!$test"
           allow:
             - cmp
