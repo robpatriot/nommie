@@ -5,7 +5,8 @@ the layout function, the app's foundations, the live-state object, the
 read-only table, moves, and pauses with the displayed moment, described in
 `docs/table-layout.md`, `docs/web-app.md`, `docs/live-state.md` and
 `docs/game-room.md`. Of the seventh, the setup screen, the room's
-actions and Game Over are done. This file holds what is left.
+actions, Game Over and the complete game in a real browser are done. This
+file holds what is left.
 
 Read before working here: the decisions D-05, D-33 to D-37, D-39 and D-42,
 with "Errors" in `docs/api.md`. Read
@@ -24,20 +25,18 @@ turned down.
 
 ## The steps left
 
-7. **Setup, Game Over, then the complete game in a real browser,** as
-   three units, each with its own branch and pull request. The first two,
-   setup with the room's actions and Game Over, are done.
-   - **The complete game in a real browser** (D-41), next, with the real-browser
-     scenarios of D-39. A game can now be created from the home page and
-     set up and played by hand. The two-instance part runs on local
-     staging (`docs/staging.md`), in `scripts/test staging --integration`,
-     which starts it with two backends and which CI runs in its `staging`
-     job. Its players sign in at `https://localhost:8443` as
-     `docs/sign-in.md` shows, without verifying the certificate; every
-     caller shares one sign-in rate limit there, ten requests and then one
-     every six seconds for each backend. A test tells the backends apart
-     by `docker service logs nommie-local_backend`, which labels each
-     request line with its task.
+7. **Setup, Game Over, the complete game in a real browser, then the
+   real-browser tests of network faults,** each a unit with its own branch
+   and pull request. The first three are done: the browser test
+   (`web/e2e/`, `docs/testing.md`, "End to end") plays a whole game on
+   local staging with a person on each backend.
+   - **The real-browser tests of network faults** (D-39), next, with a
+     design session of their own. They add to `web/e2e/` and run in
+     `scripts/test e2e --browser`; the wiring is there: Playwright, the
+     sign-in through the fake provider, which backend holds a stream (from
+     its `stream opened` line) and a game played through the page's
+     controls. D-39 says how to cut the network: at the proxy's container,
+     not by the browser's offline emulation.
 8. **The lobby lists, the history, settings, admin and the guide.** The
    back end for all of them is built (`docs/api.md`). Add TanStack Query
    here (D-34). It may be split when reached.
@@ -113,6 +112,17 @@ turned down.
   at 320, 480 and 900 px (`?fixture=history-many`).
 
 ## Learned the hard way
+
+- `docker service logs` of the backends, asked for everything, prints
+  slowly, never exits and leaves out the newest lines once staging has run
+  a few games. With `--since` it exits at once (`web/e2e/backends.ts`).
+- The winner of a trick may lead the next while it is held, so during a
+  hold the hand's cards can be buttons. A browser test that waits for the
+  cards to stop being buttons after playing one hangs; wait for the card to
+  leave the hand and "Playing…" to go (`web/e2e/play.ts`).
+- Swarm places each new connection on the next backend in turn. In the
+  browser test the two people's game streams usually land on one backend
+  first, and one return to the game's page moves the second to the other.
 
 - jsdom (31) implements no `showModal()` or `close()` on `<dialog>`. The
   test setup stands in for both; the dialog handles Escape and the

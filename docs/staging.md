@@ -13,7 +13,7 @@ identity provider. Development (`just dev`) is separate and runs beside it.
 | `just staging-down` | Removes the stacks; the data is kept |
 | `just staging-reset` | `down`, then removes the data and every image tagged `-dirty-` |
 | `just build-images` (`scripts/build-images`) | Builds the images alone |
-| `scripts/test staging --integration` | The staging check (`docs/testing.md`) |
+| `scripts/test e2e` | Resets staging, starts it with two backends and runs the end-to-end tests: `--deploy` the staging check alone, `--browser` the browser test alone (`docs/testing.md`) |
 
 `BACKEND_REPLICAS` sets the number of backends for `up`, one when unset.
 

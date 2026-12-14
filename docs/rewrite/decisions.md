@@ -130,7 +130,7 @@ Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api`
 - While there is one instance, a deploy causes a brief reconnect for anyone playing, which the liveness rules make harmless. From step 11 a deploy replaces the backend without interrupting games (D-47).
 - **Two tests set the count to two.** Both are built long before production has a second instance and run only in the test environment.
   - With the streams (step 6 of D-51): two instances share one database, and a move made through one arrives on a stream held by the other. It is a Go test and needs no browser.
-  - With the game room (step 7): the complete game in a real browser (D-41), with a player on each instance. It waits for step 7 because until then no page exists for a browser to play. It runs against local staging (D-44), where Caddy spreads calls across the two; the Vite dev server sends to one backend only. It runs in `scripts/test staging --integration`, in CI's `staging` job, and tells the backends apart by `docker service logs`.
+  - With the game room (step 7): the complete game in a real browser (D-41), with a player on each instance. It runs against local staging (D-44), where Caddy spreads calls across the two; the Vite dev server sends to one backend only. It runs in `scripts/test e2e`, in CI's `staging` job, and tells the backends apart by `docker service logs`.
   - Until step 11 they are the only checks that the rules above still hold; a rule broken unnoticed would otherwise surface only then, in code finished long before.
 
 ---
@@ -486,8 +486,6 @@ Not yet built:
 
 ### D-41 — Required tests and the v2 scenario checklist
 
-**Not yet built:** one complete game against AI players in a real browser, run against two backend instances (D-09), built with the game room (step 7 of D-51).
-
 **Using the v2 scenario checklist**
 
 - Treat `v2-reference/v2-test-scenarios.md` as the list to port from.
@@ -499,7 +497,6 @@ Not yet built:
 Not yet built:
 
 - Nothing stops a test sending a state the real server never produces. Consider having the Go side write real snapshots to files for these tests when the table is built.
-- Keep a small number of real-browser tests against the real backend (D-41) to prove the two halves agree.
 
 ---
 

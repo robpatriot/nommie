@@ -42,10 +42,9 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   and the branch, not your reasoning; for a unit with no plan, the task's
   intent. Changes to documents alone need no review.
 - Before presenting a unit of work that changes code files, run the checks
-  CI makes and the reviewer does not: `scripts/generate --check`,
-  `scripts/test backend --integration` and `scripts/vuln`. A unit that
-  changes `deploy/`, a Dockerfile, `scripts/staging` or
-  `scripts/build-images` also runs `scripts/test staging --integration`;
+  CI makes and the reviewer does not: `scripts/generate --check` and
+  `scripts/vuln`. A unit that changes `deploy/`, a Dockerfile,
+  `scripts/staging` or `scripts/build-images` also runs `scripts/test e2e`;
   any other unit leaves it to CI.
 - Before presenting a unit of work for review, update the documents so that
   a fresh session, with no memory of this one, could carry out the next
@@ -225,8 +224,9 @@ Tier definitions and rules for writing tests: `docs/testing.md`.
 
 ## Gotchas
 <!-- Grows only from real mistakes -->
-- Arguments for the test runner go after `--`, with the area named first:
-  `scripts/test backend -- -count=1 -run TestName ./internal/engine`. Never
+- Arguments for the test runner go after `--`, with the area and one tier
+  or part named first:
+  `scripts/test backend --unit -- -count=1 -run TestName ./internal/engine`. Never
   call `go test` or `vitest` directly.
 - Do not poll GitHub in a tight loop; it draws a rate-limit warning. Wait for
   a pull request's checks with `gh pr checks <number> --watch --interval 15`,
