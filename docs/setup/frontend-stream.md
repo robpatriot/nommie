@@ -25,56 +25,92 @@ turned down.
 
 ## The steps left
 
-**Before the eighth step, the follow-ups of the network-fault tests:** one
-stream, run in a worktree of its own, in two steps, each with a design
-session, a branch and a pull request.
+**Beside the eighth step, the last follow-up of the network-fault tests:**
+one step, in the same worktree as the first, with a design session, a
+branch and a pull request. The first, the whole-game test's setup race, is
+done: both browser tests set their table through `setTable`
+(`web/e2e/room.ts`).
 
-1. **The whole-game test's setup race.** `web/e2e/wholeGame.spec.ts` has
-   the guest take a seat and the host add an AI player straight after,
-   without waiting for the seat to show on both pages. The host's
-   `AddAI` can then go with a version the guest's `JoinGame` has moved on,
-   and the server refuses it as a version conflict, with an error toast.
-   It wins that race by timing. `startGame` in
-   `web/e2e/networkFaults.spec.ts` shows the waits that close it.
-2. **Slow recovery from a silent network.** A move made while the network
-   is silent usually lands about 15 s after the network returns, but about
-   45 s in about one case in five. Chromium checks an HTTP/2 connection
-   only when a request starts on it after about 10 s with nothing
-   received, then gives it up when a ping goes unanswered for about 10 s.
-   If the server's last heartbeat came just before the silence, the
-   page's early retries trigger no check, and the next chance comes only
-   with the page's next attempt, after its 25 s silence limit
-   (`SILENCE_LIMIT_MS`). Whether, and how, the page should give up sooner
-   on an attempt that receives nothing is the design question. The
-   silent-bid test in `web/e2e/networkFaults.spec.ts` shows it (41 s of
-   its 60 s limit) only in untraced runs: traces slow the run enough to
-   hide it.
+- **Slow recovery from a silent network.** A move made while the network
+  is silent usually lands about 15 s after the network returns, but about
+  45 s in about one case in five. Chromium checks an HTTP/2 connection
+  only when a request starts on it after about 10 s with nothing
+  received, then gives it up when a ping goes unanswered for about 10 s.
+  If the server's last heartbeat came just before the silence, the
+  page's early retries trigger no check, and the next chance comes only
+  with the page's next attempt, after its 25 s silence limit
+  (`SILENCE_LIMIT_MS`). Whether, and how, the page should give up sooner
+  on an attempt that receives nothing is the design question. The
+  silent-bid test in `web/e2e/networkFaults.spec.ts` shows it (41 s of
+  its 60 s limit) only in untraced runs: traces slow the run enough to
+  hide it.
 
-8. **The lobby lists, the history, settings, admin and the guide.** The
-   back end for all of them is built (`docs/api.md`). Add TanStack Query
-   here (D-34). It may be split when reached.
+**The eighth step: the lobby lists, the history, settings, admin and the
+guide.** The back end for all of them is built (`docs/api.md`). It is done
+in six parts, in the order below, each with its own design session, branch
+and pull request. They barely touch one another, so each is a diff that can
+be read at one sitting, and a fault in one holds up none of the others.
+
+1. **The lobby and the header.** The lobby replaces the home page. It
+   comes first because it makes the app navigable, and every later page
+   hangs off the header. It uses streams only, so it adds no library.
+   - The three lists come from `WatchLobby` (`docs/live-updates.md`).
+   - The user stream's list of waiting games is held in a local variable
+     in `createApp`, and nothing shows it. Expose it to components here,
+     so the lobby can mark which of "my games" are waiting, and the header
+     can show the "Next Game" button and its count.
+   - The home page's create-game form is what the browser tests start a
+     game with (`setTable` in `web/e2e/room.ts`), and their sign-in waits
+     for its "Welcome" heading (`web/e2e/players.ts`), so both change
+     with it. The stream of the network-fault follow-up changes `web/e2e`
+     too.
+   - v2's lobby is `components/LobbyClient.tsx`, `GameList.tsx`,
+     `CreateGameModal.tsx`, `Header.tsx` and `ResumeGameButton.tsx` of
+     its front end, described in `v2-behaviour-lobby.md` (3.6) and
+     `v2-behaviour-ui.md` (8.6). What already departs from it: three live
+     lists where v2 had two polled ones (D-28), so no "Refresh list"
+     button, and a count on the "Next Game" button (D-29).
+   - **To raise in this part's design, one at a time:**
+     - **What a card's buttons do.** v2's "Join" and "Rejoin" took the
+       seat and opened the game at one press, and the host had "Delete"
+       on the card. Each of those calls needs the game's version, and a
+       lobby entry holds none. The room already makes all three, through
+       the games' registry (`web/src/live/games.ts`), with its dialogs
+       and toasts. The choices: the lobby takes the game through the
+       registry and runs the room's action on the first snapshot; or a
+       card only links to the room.
+     - **What a card shows.** v2's showed the players as "n / 4", the
+       seats open, the phase and "Updated 5m ago". An entry here holds
+       the host and the four seats' names, as D-28 asks, and whether the
+       game has started, but no phase and no time.
+     - **The header's menus.** v2 had a menu under the brand (Lobby,
+       Guide, Admin) and one under a round button of the person's
+       initials (their email, Settings, Sign out), with a trail
+       ("Lobby / Game 12") between. The guide, admin and settings pages
+       come in later parts, so decide what the header holds until then.
+       The page is sent no email: the initials and the menu's heading
+       can come only from the display name.
+     - v2's lists each had a search box, by name or id. v2 had a "Your
+       turn" label for a card and never showed it, marking the card with
+       an accent border alone.
+2. **Settings, on the standard theme alone.** The account kept current
+   from the user stream, the settings page, the language, the colour
+   scheme, playing a card at one press, and the pauses. The choice of
+   theme comes with the themes.
    - **Playing a card at one press** is the card-confirmation setting
      switched off (D-36). Build it with the settings: no play button, a
      press on a playable card plays it, and v2's status line shows under
      the hand's title ("Tap a legal card to play immediately", "Waiting
      for {name}", "Pausing..."). The line was liked; do not drop it.
-   - The user stream's list of waiting games is held in a local variable
-     in `createApp`, and nothing shows it. Expose it to components here,
-     so the lobby can mark which of "my games" are waiting.
-   - The lobby's five finished games come from `ListFinishedGames`
-     (`docs/api.md`), fetched when the lobby opens and not refreshed while
-     it shows (D-26). The history page pages through the same call.
    - The pause settings replace the source of `DEFAULT_PAUSES`
      (`web/src/live/display.ts`), which `createApp` passes to the games'
      registry, and nothing else.
    - **Settings** are described in `docs/api.md` and
-     `docs/live-updates.md` (the `account` message). There are three themes,
-     standard, high roller and oldtime, and oldtime is offered openly,
-     unlike v2. The pause length is whole
-     milliseconds, 0 to 10000: the settings page shows and takes it in
-     seconds, with one decimal place at most ("2", "1.5"), and converts.
-     Nobody is asked for milliseconds.
-   - **To raise in this step's design:** the page is static, so its first
+     `docs/live-updates.md` (the `account` message). The pause length is
+     whole milliseconds, 0 to 10000: the settings page shows and takes it
+     in seconds, with one decimal place at most ("2", "1.5"), and
+     converts. Nobody is asked for milliseconds.
+   - **To raise in this part's design:** the page is static, so its first
      paint comes before `GetMe` answers. v2 avoided a flash of the wrong
      theme by keeping the theme and colour scheme in `localStorage`, read
      by a small script before the first paint, and the locale in a cookie.
@@ -85,6 +121,20 @@ session, a branch and a pull request.
      coming back, so that a control changed twice quickly does not flick
      to the first value. Decide too what a signed-out page shows, which has
      no stream: v2 put the defaults back on signing out.
+3. **The history.** The lobby's five finished games and the page of all of
+   them. Add TanStack Query here (D-34), the first part with plain
+   request-and-response data.
+   - The lobby's five finished games come from `ListFinishedGames`
+     (`docs/api.md`), fetched when the lobby opens and not refreshed while
+     it shows (D-26). The history page pages through the same call.
+4. **Admin.** The search of users, granting and revoking the admin role,
+   and the audit log (`docs/api.md`, "Admin").
+5. **The themes.** There are three, standard, high roller and oldtime, and
+   oldtime is offered openly, unlike v2, which defined it and hid it: it
+   has never been judged as a theme on offer. By this part the switching
+   is built, so the work is the look alone, each theme agreed by eye.
+6. **The guide.** Last, because it describes the lobby, the settings and
+   the "Next Game" button, which are settled by then.
 
 ## Open in any step
 
@@ -137,7 +187,12 @@ session, a branch and a pull request.
   page's call ends. Two people's room actions one straight after the other
   both go with the same version, and the server refuses the second as a
   version conflict. In a browser test, wait for each action to show before
-  the other person's (`web/e2e/networkFaults.spec.ts`, `startGame`).
+  the other person's, as `setTable` does (`web/e2e/room.ts`).
+- A failed browser test's trace snapshots the page's markup only at each
+  action, so a toast raised during a wait is missing from it and from
+  `error-context.md`. The trace's screencast frames show it, and its
+  network log holds each refused call's body, with the versions sent and
+  current.
 - `scripts/test e2e --browser` prints nothing until it ends. Add `-v` for
   each test's time. To see how long each wait took, set `DEBUG=pw:api`:
   every line it prints carries the time since the last. Tracing every

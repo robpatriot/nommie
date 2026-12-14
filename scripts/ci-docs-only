@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Says whether a change touches only documents and the Claude Code setup:
+# files under docs/ or .claude/, and CLAUDE.md. CI skips its heavy work for
+# such a change (.github/workflows/ci.yml). Prints docs_only=true or
+# docs_only=false, the form a workflow step's output takes.
+#
+# Usage: scripts/ci-docs-only [BASE HEAD]
+# With no commits named, the change is the one HEAD makes to its first
+# parent. In CI that is a pull request's merge with main against main, or
+# on main the squashed commit against the one before it. That rests on
+# every push to main being one commit, which the ruleset on main ensures:
+# it takes only pull requests, merged by squash.
+set -u
+cd "$(dirname "$0")/.." || exit 2
+
+case $# in
+  0) base=HEAD^1 head=HEAD ;;
+  2) base=$1 head=$2 ;;
+  *) echo "Usage: scripts/ci-docs-only [BASE HEAD]" >&2; exit 2 ;;
+esac
+
+# Without rename detection a file moved into docs/ is also listed under the
+# path it left.
+files=$(git diff --name-only --no-renames "$base" "$head") || exit 2
+
+# An empty change is not called documents-only: the full run is the safe
+# answer to anything unexpected.
+docs_only=false
+if [ -n "$files" ] && ! grep -qvE '^(docs/|\.claude/|CLAUDE\.md$)' <<<"$files"; then
+  docs_only=true
+fi
+echo "docs_only=$docs_only"

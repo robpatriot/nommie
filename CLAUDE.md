@@ -58,22 +58,24 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
 - Then stop, with every change uncommitted in the working tree, and
   summarise it. The diff is reviewed in the editor. Do not commit, push or
   open a pull request before approval.
-- Once approved, commit on the task's branch, removing the unit's plan in
-  that commit (CI fails while a plan is tracked), push it, open a pull request
-  and set it to merge by squash when its checks pass
-  (`gh pr merge --auto --squash`), without asking again. Watch the checks in
-  the background and report the result. Do not wait for the run on `main`
-  that follows the merge.
+- Once approved, send the work up with `scripts/pr`, giving the commit
+  message on standard input, without asking again
+  (`scripts/pr --help`). It removes the unit's plan, commits, merges
+  `origin/main` in, pushes, opens the pull request and sets it to merge by
+  squash when its checks pass. Do none of these by hand. Watch the checks in
+  the background, confirm that the pull request merged and report the
+  result. Do not wait for the run on `main` that follows the merge.
 - A pull request merges only when its branch is up to date with `main`.
   When one falls behind or conflicts (`gh pr view --json mergeStateStatus`
-  shows `BEHIND` or `DIRTY`), `git fetch` and merge `origin/main` into the
-  branch in its checkout. Never rebase, and never use
-  `gh pr update-branch`: nothing is force-pushed, and the local branch must
-  stay the pull request's head. A merge without conflicts is pushed and
-  reported. With conflicts, cancel the automatic merge
-  (`gh pr merge --disable-auto`), resolve them, run the checks and stop for
-  review with the merge uncommitted. Never resolve a conflict in generated
-  code by hand: run `scripts/generate`.
+  shows `BEHIND` or `DIRTY`), or has not merged once its checks have
+  passed, run `scripts/pr` again in its checkout and report what it did.
+  Never rebase, and never use `gh pr update-branch`: nothing is
+  force-pushed, and the local branch must stay the pull request's head.
+  With conflicts the command cancels the automatic merge and leaves the
+  merge in the working tree: resolve them, run the checks and stop for
+  review with the merge uncommitted. Once approved, `scripts/pr` concludes
+  it. Never resolve a conflict in generated code by hand: run
+  `scripts/generate`.
 - Once the pull request has merged, a stream's session reports that and
   stops. If the task has a further step, it is started when asked for, in
   the same worktree, by a new design session, which runs
@@ -87,10 +89,11 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   session told to work on a named branch makes that branch again from
   `origin/main` once `clean` has removed the merged one.
 - If a check fails after approval, a fix that changes no behaviour
-  (formatting, a lint complaint, a re-run) is made, pushed and reported; the
-  pull request then merges itself. For any other fix, cancel the merge
-  (`gh pr merge --disable-auto`) and stop for review again, with the fix
-  left uncommitted in the working tree.
+  (formatting, a lint complaint, a re-run) is made, sent up with
+  `scripts/pr` and reported; the pull request then merges itself. For any
+  other fix, cancel the merge (`gh pr merge --disable-auto`) and stop for
+  review again, with the fix left uncommitted in the working tree. Once
+  approved, `scripts/pr` sends it up and sets the merge again.
 - Commit messages and pull request descriptions carry no AI attribution: no
   `Co-Authored-By` trailer and no "Generated with" line.
 - Everything written to the repo is impersonal: no personal names, and nothing
@@ -126,8 +129,8 @@ designs, and a new one implements from the plan alone.
     again. There are two rounds at most.
   - A fix that goes back for review after the plan was removed is reviewed
     against the plan restored to the working tree, uncommitted
-    (`git restore --source=<the commit that held it> plans`), and deleted
-    again before the fix is committed.
+    (`git restore --source=<the commit that held it> plans`). `scripts/pr`
+    removes it again.
 - **When implementation is stuck,** stop and ask what to do. It is stuck
   when the same test still fails after three attempts to fix it, when the
   second round of review still has a critical or major finding, or when the
