@@ -26,7 +26,7 @@ background, not instruction: read a file when work reaches its area.
 | Track | File | Where it stands |
 |---|---|---|
 | Back end: the API and sign-in (step 6) | `backend-stream.md` | Nine pull requests merged, the last being local staging (`docs/staging.md`). Next: public staging, a unit with its own design session |
-| Front end (step 7) | `frontend-stream.md` | Seven steps of eight done. Next: the follow-ups of the network-fault tests, one stream of two steps (the whole-game test's setup race, then slow recovery from a silent network); then the eighth step |
+| Front end (step 7) | `frontend-stream.md` | Seven steps of eight done. Next: the last follow-up of the network-fault tests (slow recovery from a silent network), in the same stream; then the eighth step |
 | AI players (step 8) | `ai-players-stream.md` | The valuation of trumps was corrected (trumping counted round by round, a trump's own discount for waiting), worth about seven points; the bid probe is deleted. Reckoner, the strong player, is selectable and the default. `simulator worth`, a calibration report of the valuation, is built, and the two faults it showed are corrected, worth about three points. Each personality has a version that players see, on the setup page and in the scores panel, and a game does not start while a seat holds an AI player no longer offered. Agreed next: shared facts only, with Reckoner in a package of its own; then three v2 players (Strategic, Tactician, Heuristic) ported as personalities, one step each |
 | Simulator (step 8) | `simulator-stream.md` | First version complete. Further work only when a player is blocked for want of it |
 | Deployment (steps 9 to 11) | `deployment-stream.md` | Local staging is built on Swarm, with the deploy script production will use. One check is left for production (callers' addresses). Everything stays on the development machine until settled; production is a later, separate step. Next: public staging, on the back end track |
@@ -45,9 +45,8 @@ A recommended order, not a required one: a task may be taken out of turn
 unless it depends on one not yet done. Each switch between back end and
 front end comes only where a step needs the other.
 
-1. The follow-ups of the network-fault tests (`frontend-stream.md`), one
-   stream of two steps: the whole-game test's setup race, then slow
-   recovery from a silent network.
+1. The last follow-up of the network-fault tests (`frontend-stream.md`):
+   slow recovery from a silent network, the stream's second step.
 2. Public staging (`backend-stream.md`): local staging's stack under a real
    name on port 443, with Google sign-in.
 3. Step 7, eighth step: the lobby lists, the history, settings, admin and

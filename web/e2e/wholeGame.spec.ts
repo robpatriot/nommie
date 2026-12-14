@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { backendOf, gameStreams, openStream } from "./backends";
 import { playGame } from "./play";
 import { signIn, troubleOn } from "./players";
+import { setTable } from "./room";
 
 /** How many times the second person may move their game stream. */
 const MOVES = 8;
@@ -40,17 +41,8 @@ test("two people and two AI players play a whole game, each on a backend of thei
   const hostStreams = gameStreams(host.page);
   const guestStreams = gameStreams(guest.page);
 
-  await host.page.getByRole("button", { name: "Create game" }).click();
-  await expect(host.page).toHaveURL(/\/games\//);
-  await guest.page.goto(host.page.url());
-  await guest.page.getByRole("button", { name: "Take a seat" }).click();
-  const addAI = host.page.getByRole("button", { name: "Add AI player" });
-  await addAI.click();
-  await addAI.click();
-  await host.page.getByRole("button", { name: "I’m ready" }).click();
-  await guest.page.getByRole("button", { name: "I’m ready" }).click();
+  await setTable(host, guest);
   const start = host.page.getByRole("button", { name: "Start game" });
-  await expect(start).toBeEnabled();
 
   // Nothing chooses a backend: each new connection goes to one in turn.
   // The guest leaves the game's page and comes back to it, which opens a
