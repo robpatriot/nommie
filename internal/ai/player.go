@@ -49,6 +49,14 @@ var levels = map[string][]string{
 
 var difficulties = [...]string{Strong, Medium, Weak}
 
+// versions gives the current version of each personality, which players see
+// beside the seat. A change to how a personality plays raises its version:
+// the minor for a refinement, the major for a different player.
+var versions = map[string]engine.AIVersion{
+	Reckoner: {Major: 1, Minor: 0},
+	Random:   {Major: 1, Minor: 0},
+}
+
 // Personalities returns the personalities a host may choose, in the order to
 // offer them.
 func Personalities() []string {
@@ -66,13 +74,20 @@ func Offers(personality, difficulty string) bool {
 	return slices.Contains(levels[personality], difficulty)
 }
 
+// Version returns the current version of a personality, and false for a
+// personality that does not exist.
+func Version(personality string) (engine.AIVersion, bool) {
+	version, ok := versions[personality]
+	return version, ok
+}
+
 // Default returns the AI player that a seat gets when nothing else is chosen.
 // It is also the player that takes over the seat of a human who leaves a
-// started game. The setup page's "Add AI player" names the same player
-// itself, since the API refuses an unspecified personality; a new default
-// changes it there too.
+// started game. It carries its personality's current version. The setup
+// page's "Add AI player" names the same player itself, since the API refuses
+// an unspecified personality; a new default changes it there too.
 func Default() engine.AI {
-	return engine.AI{Personality: Reckoner, Difficulty: Strong}
+	return engine.AI{Personality: Reckoner, Difficulty: Strong, Version: versions[Reckoner]}
 }
 
 // Player decides the moves of one seat. Each method is called only when the

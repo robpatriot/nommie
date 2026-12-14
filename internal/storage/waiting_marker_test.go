@@ -305,7 +305,7 @@ func (r *run) start() {
 // must bid first, a human, to begin at the instant of the start, and nobody to
 // be marked when an AI player must.
 func (r *run) startAndCheck() {
-	r.startAt = r.table(r.users[0], engine.StartGame{})
+	r.startAt = r.table(r.users[0], startGame(r.h.g.State))
 	if _, ok := r.h.g.State.(engine.Bidding); !ok {
 		r.t.Fatalf("a started game is in %T, want bidding", r.h.g.State)
 	}

@@ -95,6 +95,10 @@ CREATE TABLE game_seats (
     -- Labels the AI package owns; null on a human's row.
     ai_personality text,
     ai_difficulty  text,
+    -- The version of the AI's personality that the seat was stamped with,
+    -- as major.minor. Read as stored: nothing checks it against the code.
+    ai_version_major smallint CHECK (ai_version_major >= 1),
+    ai_version_minor smallint CHECK (ai_version_minor >= 0),
     ready          boolean       NOT NULL DEFAULT false,
     -- Since when the game has been waiting for this seat's human to move.
     -- Null when it is not waiting on them. Who a game waits on is the
@@ -105,6 +109,8 @@ CREATE TABLE game_seats (
     UNIQUE (game_id, user_id),
     CHECK ((user_id IS NULL) = (joined IS NULL)),
     CHECK ((ai_personality IS NULL) = (ai_difficulty IS NULL)),
+    CHECK ((ai_personality IS NULL) = (ai_version_major IS NULL)),
+    CHECK ((ai_personality IS NULL) = (ai_version_minor IS NULL)),
     CHECK ((kind = 'ai') = (ai_personality IS NOT NULL)),
     CHECK (kind = 'ai' OR user_id IS NOT NULL),
     CHECK (waiting_since IS NULL OR kind = 'human')

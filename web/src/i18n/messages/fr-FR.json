@@ -98,6 +98,7 @@
     "status": {
       "players": "{n, plural, one {En attente de # joueur de plus} other {En attente de # joueurs de plus}}",
       "notReady": "{viewer, select, only {En attente que vous soyez prêt} also {En attente que vous et {names} soyez prêts} other {En attente que {names} soit prêt}}",
+      "unoffered": "Un joueur IA n’est plus disponible",
       "start": "Prêt à commencer",
       "host": "En attente que {name} lance la partie"
     },
@@ -144,7 +145,9 @@
       "player": {
         "label": "Joueur IA de la place {n}",
         "reckoner": "Reckoner",
-        "random": "Aléatoire"
+        "random": "Aléatoire",
+        "unavailable": "N’est plus disponible",
+        "versioned": "{name} {version}"
       },
       "none": "Aucun joueur IA pour l’instant.",
       "open": "{n, plural, =0 {Toutes les places sont prises} one {# place libre en attente d’un joueur} other {# places libres en attente de joueurs}}",
@@ -306,6 +309,7 @@
     "SEAT_NOT_AI": "Cette place n’est pas occupée par un joueur IA.",
     "CANNOT_REMOVE_SELF": "Vous ne pouvez pas vous retirer vous-même. Quittez plutôt la partie.",
     "CANNOT_START": "La partie ne peut commencer que lorsque toutes les places sont prises et que tout le monde est prêt.",
+    "AI_NOT_OFFERED": "Un joueur IA de cette table n’est plus disponible. Choisissez-en un autre pour chaque place signalée.",
     "INVALID_CURSOR": "Cette liste a changé. Rechargez-la pour reprendre depuis le début.",
     "NETWORK_ERROR": "Connexion impossible. Vérifiez votre connexion et réessayez.",
     "UNKNOWN": "Une erreur s’est produite."

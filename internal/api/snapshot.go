@@ -3,6 +3,7 @@ package api
 import (
 	"slices"
 
+	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
@@ -11,7 +12,8 @@ import (
 
 // snapshot returns a view of a game as the API sends it. It copies what the
 // engine's view holds and works nothing out: what a viewer may see, and what
-// they may do, is the engine's to say.
+// they may do, is the engine's to say. The one exception is which seats hold
+// an AI player that is no longer offered, which is the AI package's to say.
 func snapshot(id storage.GameID, viewed gameservice.Viewed) *nommiev1.GameSnapshot {
 	names := viewed.Names
 	snap := &nommiev1.GameSnapshot{GameId: int64(id), Name: viewed.Name, Version: viewed.Version}
@@ -25,6 +27,7 @@ func snapshot(id storage.GameID, viewed gameservice.Viewed) *nommiev1.GameSnapsh
 			ViewerIsHost:     v.ViewerIsHost,
 			Join:             joinOptionToWire(v.Join),
 			LeaveDeletesGame: v.LeaveDeletesGame,
+			UnofferedAiSeats: unoffered(v.Seats),
 		}
 		for seat, occupant := range v.Seats {
 			pregame.Seats = append(pregame.Seats, &nommiev1.PregameSeat{
@@ -101,6 +104,18 @@ func viewerToWire(viewer engine.Viewer) *nommiev1.Viewer {
 	return wire
 }
 
+// unoffered returns the seats that hold an AI player the AI package no longer
+// offers, which stop the game from starting.
+func unoffered(seats [engine.Seats]engine.Occupant) []nommiev1.Seat {
+	var marks [engine.Seats]bool
+	for seat, occupant := range seats {
+		if a, ok := occupant.(engine.AI); ok {
+			marks[seat] = !ai.Offers(a.Personality, a.Difficulty)
+		}
+	}
+	return marked(marks)
+}
+
 func occupantToWire(occupant engine.Occupant, names map[engine.PlayerID]string) *nommiev1.Occupant {
 	switch o := occupant.(type) {
 	case engine.Human:
@@ -109,6 +124,7 @@ func occupantToWire(occupant engine.Occupant, names map[engine.PlayerID]string) 
 		player := &nommiev1.AiPlayer{
 			Personality: personalityToWire(o.Personality),
 			Difficulty:  difficultyToWire(o.Difficulty),
+			Version:     &nommiev1.AiVersion{Major: int32(o.Version.Major), Minor: int32(o.Version.Minor)},
 		}
 		if o.Original.Player != 0 {
 			player.Original = humanToWire(o.Original, names)

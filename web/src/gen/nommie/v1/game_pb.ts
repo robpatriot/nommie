@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file nommie/v1/game.proto.
  */
 export const file_nommie_v1_game: GenFile = /*@__PURE__*/
-  fileDesc("ChRub21taWUvdjEvZ2FtZS5wcm90bxIJbm9tbWllLnYxIkQKBENhcmQSHQoEcmFuaxgBIAEoDjIPLm5vbW1pZS52MS5SYW5rEh0KBHN1aXQYAiABKA4yDy5ub21taWUudjEuU3VpdCI0CgtIdW1hblBsYXllchIPCgd1c2VyX2lkGAEgASgDEhQKDGRpc3BsYXlfbmFtZRgCIAEoCSKQAQoIQWlQbGF5ZXISLQoLcGVyc29uYWxpdHkYASABKA4yGC5ub21taWUudjEuQWlQZXJzb25hbGl0eRIrCgpkaWZmaWN1bHR5GAIgASgOMhcubm9tbWllLnYxLkFpRGlmZmljdWx0eRIoCghvcmlnaW5hbBgDIAEoCzIWLm5vbW1pZS52MS5IdW1hblBsYXllciJeCghPY2N1cGFudBInCgVodW1hbhgBIAEoCzIWLm5vbW1pZS52MS5IdW1hblBsYXllckgAEiEKAmFpGAIgASgLMhMubm9tbWllLnYxLkFpUGxheWVySABCBgoEa2luZCJLCgZWaWV3ZXISHQoEc2VhdBgBIAEoDjIPLm5vbW1pZS52MS5TZWF0EiIKCWF3YXlfZnJvbRgCIAEoDjIPLm5vbW1pZS52MS5TZWF0IocDCgxHYW1lU25hcHNob3QSDwoHZ2FtZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJEg8KB3ZlcnNpb24YAyABKAMSIQoGdmlld2VyGAQgASgLMhEubm9tbWllLnYxLlZpZXdlchIqCgdwcmVnYW1lGAUgASgLMhcubm9tbWllLnYxLlByZWdhbWVTdGF0ZUgAEioKB2JpZGRpbmcYBiABKAsyFy5ub21taWUudjEuQmlkZGluZ1N0YXRlSAASOQoPdHJ1bXBfc2VsZWN0aW9uGAcgASgLMh4ubm9tbWllLnYxLlRydW1wU2VsZWN0aW9uU3RhdGVIABIqCgdwbGF5aW5nGAggASgLMhcubm9tbWllLnYxLlBsYXlpbmdTdGF0ZUgAEiwKCGZpbmlzaGVkGAkgASgLMhgubm9tbWllLnYxLkZpbmlzaGVkU3RhdGVIABIuCglhYmFuZG9uZWQYCiABKAsyGS5ub21taWUudjEuQWJhbmRvbmVkU3RhdGVIAEIHCgVzdGF0ZSJDCgtQcmVnYW1lU2VhdBIlCghvY2N1cGFudBgBIAEoCzITLm5vbW1pZS52MS5PY2N1cGFudBINCgVyZWFkeRgCIAEoCCLzAQoMUHJlZ2FtZVN0YXRlEiUKBXNlYXRzGAEgAygLMhYubm9tbWllLnYxLlByZWdhbWVTZWF0EhQKDGhvc3RfdXNlcl9pZBgCIAEoAxIjCgpmcmVlX3NlYXRzGAMgAygOMg8ubm9tbWllLnYxLlNlYXQSKAoPbm90X3JlYWR5X3NlYXRzGAQgAygOMg8ubm9tbWllLnYxLlNlYXQSFgoOdmlld2VyX2lzX2hvc3QYBSABKAgSIwoEam9pbhgGIAEoDjIVLm5vbW1pZS52MS5Kb2luT3B0aW9uEhoKEmxlYXZlX2RlbGV0ZXNfZ2FtZRgHIAEoCCLGAQoLUm91bmRSZXN1bHQSHwoGZGVhbGVyGAEgASgOMg8ubm9tbWllLnYxLlNlYXQSDAoEYmlkcxgCIAMoBRIfCgV0cnVtcBgDIAEoDjIQLm5vbW1pZS52MS5UcnVtcBIOCgZ0cmlja3MYBCADKAUSDgoGc2NvcmVzGAUgAygFEhEKCWhhbmRfc2l6ZRgGIAEoBRImCg10cnVtcF9jaG9vc2VyGAcgASgOMg8ubm9tbWllLnYxLlNlYXQSDAoEbWFkZRgIIAMoCCLeAQoMR2FtZVByb2dyZXNzEiIKBXNlYXRzGAEgAygLMhMubm9tbWllLnYxLk9jY3VwYW50EhQKDGhvc3RfdXNlcl9pZBgCIAEoAxIpCgljb21wbGV0ZWQYAyADKAsyFi5ub21taWUudjEuUm91bmRSZXN1bHQSDgoGdG90YWxzGAQgAygFEhoKEmNhbl90YWtlX3NlYXRfYmFjaxgFIAEoCBIXCg9sZWF2ZV9lbmRzX2dhbWUYBiABKAgSJAoKbGFzdF90cmljaxgHIAEoCzIQLm5vbW1pZS52MS5UcmljayKkAQoKUm91bmRTdGF0ZRIOCgZudW1iZXIYASABKAUSHwoGZGVhbGVyGAIgASgOMg8ubm9tbWllLnYxLlNlYXQSEQoJaGFuZF9zaXplGAMgASgFEh8KBnRvX2FjdBgEIAEoDjIPLm5vbW1pZS52MS5TZWF0EhIKCmNhcmRzX2hlbGQYBSADKAUSHQoEaGFuZBgGIAMoCzIPLm5vbW1pZS52MS5DYXJkIjgKB1NlYXRCaWQSHQoEc2VhdBgBIAEoDjIPLm5vbW1pZS52MS5TZWF0Eg4KBnRyaWNrcxgCIAEoBSJCCglCaWRPcHRpb24SDgoGdHJpY2tzGAEgASgFEiUKB3JlZnVzZWQYAiABKA4yFC5ub21taWUudjEuQmlkUmVhc29uIqQBCgxCaWRkaW5nU3RhdGUSJQoEZ2FtZRgBIAEoCzIXLm5vbW1pZS52MS5HYW1lUHJvZ3Jlc3MSJAoFcm91bmQYAiABKAsyFS5ub21taWUudjEuUm91bmRTdGF0ZRIgCgRiaWRzGAMgAygLMhIubm9tbWllLnYxLlNlYXRCaWQSJQoHb3B0aW9ucxgEIAMoCzIULm5vbW1pZS52MS5CaWRPcHRpb24ikwEKE1RydW1wU2VsZWN0aW9uU3RhdGUSJQoEZ2FtZRgBIAEoCzIXLm5vbW1pZS52MS5HYW1lUHJvZ3Jlc3MSJAoFcm91bmQYAiABKAsyFS5ub21taWUudjEuUm91bmRTdGF0ZRIMCgRiaWRzGAMgAygFEiEKB2Nob2ljZXMYBCADKA4yEC5ub21taWUudjEuVHJ1bXAiaQoFVHJpY2sSHwoGbGVhZGVyGAEgASgOMg8ubm9tbWllLnYxLlNlYXQSHgoFY2FyZHMYAiADKAsyDy5ub21taWUudjEuQ2FyZBIfCgZ3aW5uZXIYAyABKA4yDy5ub21taWUudjEuU2VhdCKkAgoMUGxheWluZ1N0YXRlEiUKBGdhbWUYASABKAsyFy5ub21taWUudjEuR2FtZVByb2dyZXNzEiQKBXJvdW5kGAIgASgLMhUubm9tbWllLnYxLlJvdW5kU3RhdGUSDAoEYmlkcxgDIAMoBRIfCgV0cnVtcBgEIAEoDjIQLm5vbW1pZS52MS5UcnVtcBIgCgZ0cmlja3MYBSADKAsyEC5ub21taWUudjEuVHJpY2sSEgoKdHJpY2tzX3dvbhgGIAMoBRIfCgZsZWFkZXIYByABKA4yDy5ub21taWUudjEuU2VhdBIeCgVwbGF5cxgIIAMoCzIPLm5vbW1pZS52MS5DYXJkEiEKCHBsYXlhYmxlGAkgAygLMg8ubm9tbWllLnYxLkNhcmQiWAoNRmluaXNoZWRTdGF0ZRIlCgRnYW1lGAEgASgLMhcubm9tbWllLnYxLkdhbWVQcm9ncmVzcxIgCgd3aW5uZXJzGAIgAygOMg8ubm9tbWllLnYxLlNlYXQiNAoOQWJhbmRvbmVkU3RhdGUSIgoFc2VhdHMYASADKAsyEy5ub21taWUudjEuT2NjdXBhbnQqTAoEU2VhdBIUChBTRUFUX1VOU1BFQ0lGSUVEEAASCgoGU0VBVF8xEAESCgoGU0VBVF8yEAISCgoGU0VBVF8zEAMSCgoGU0VBVF80EAQqYQoEU3VpdBIUChBTVUlUX1VOU1BFQ0lGSUVEEAASDgoKU1VJVF9DTFVCUxABEhEKDVNVSVRfRElBTU9ORFMQAhIPCgtTVUlUX0hFQVJUUxADEg8KC1NVSVRfU1BBREVTEAQq3wEKBFJhbmsSFAoQUkFOS19VTlNQRUNJRklFRBAAEgwKCFJBTktfVFdPEAISDgoKUkFOS19USFJFRRADEg0KCVJBTktfRk9VUhAEEg0KCVJBTktfRklWRRAFEgwKCFJBTktfU0lYEAYSDgoKUkFOS19TRVZFThAHEg4KClJBTktfRUlHSFQQCBINCglSQU5LX05JTkUQCRIMCghSQU5LX1RFThAKEg0KCVJBTktfSkFDSxALEg4KClJBTktfUVVFRU4QDBINCglSQU5LX0tJTkcQDRIMCghSQU5LX0FDRRAOKncKBVRydW1wEhUKEVRSVU1QX1VOU1BFQ0lGSUVEEAASDwoLVFJVTVBfQ0xVQlMQARISCg5UUlVNUF9ESUFNT05EUxACEhAKDFRSVU1QX0hFQVJUUxADEhAKDFRSVU1QX1NQQURFUxAEEg4KClRSVU1QX05PTkUQBSqbAQoFUGhhc2USFQoRUEhBU0VfVU5TUEVDSUZJRUQQABIRCg1QSEFTRV9QUkVHQU1FEAESEQoNUEhBU0VfQklERElORxACEhkKFVBIQVNFX1RSVU1QX1NFTEVDVElPThADEhEKDVBIQVNFX1BMQVlJTkcQBBISCg5QSEFTRV9GSU5JU0hFRBAFEhMKD1BIQVNFX0FCQU5ET05FRBAGKmcKDUFpUGVyc29uYWxpdHkSHgoaQUlfUEVSU09OQUxJVFlfVU5TUEVDSUZJRUQQABIZChVBSV9QRVJTT05BTElUWV9SQU5ET00QARIbChdBSV9QRVJTT05BTElUWV9SRUNLT05FUhACKnkKDEFpRGlmZmljdWx0eRIdChlBSV9ESUZGSUNVTFRZX1VOU1BFQ0lGSUVEEAASGAoUQUlfRElGRklDVUxUWV9TVFJPTkcQARIYChRBSV9ESUZGSUNVTFRZX01FRElVTRACEhYKEkFJX0RJRkZJQ1VMVFlfV0VBSxADKpABCgpKb2luT3B0aW9uEhsKF0pPSU5fT1BUSU9OX1VOU1BFQ0lGSUVEEAASGwoXSk9JTl9PUFRJT05fTk9UX09GRkVSRUQQARIZChVKT0lOX09QVElPTl9GUkVFX1NFQVQQAhIXChNKT0lOX09QVElPTl9BSV9TRUFUEAMSFAoQSk9JTl9PUFRJT05fRlVMTBAEKnoKCUJpZFJlYXNvbhIaChZCSURfUkVBU09OX1VOU1BFQ0lGSUVEEAASGwoXQklEX1JFQVNPTl9PVVRfT0ZfUkFOR0UQARIZChVCSURfUkVBU09OX1pFUk9fTElNSVQQAhIZChVCSURfUkVBU09OX0RFQUxFUl9TVU0QA0KdAQoNY29tLm5vbW1pZS52MUIJR2FtZVByb3RvUAFaPGdpdGh1Yi5jb20vcm9icGF0cmlvdC9ub21taWUvaW50ZXJuYWwvZ2VuL25vbW1pZS92MTtub21taWV2MaICA05YWKoCCU5vbW1pZS5WMcoCCU5vbW1pZVxWMeICFU5vbW1pZVxWMVxHUEJNZXRhZGF0YeoCCk5vbW1pZTo6VjFiBnByb3RvMw");
+  fileDesc("ChRub21taWUvdjEvZ2FtZS5wcm90bxIJbm9tbWllLnYxIkQKBENhcmQSHQoEcmFuaxgBIAEoDjIPLm5vbW1pZS52MS5SYW5rEh0KBHN1aXQYAiABKA4yDy5ub21taWUudjEuU3VpdCI0CgtIdW1hblBsYXllchIPCgd1c2VyX2lkGAEgASgDEhQKDGRpc3BsYXlfbmFtZRgCIAEoCSIpCglBaVZlcnNpb24SDQoFbWFqb3IYASABKAUSDQoFbWlub3IYAiABKAUitwEKCEFpUGxheWVyEi0KC3BlcnNvbmFsaXR5GAEgASgOMhgubm9tbWllLnYxLkFpUGVyc29uYWxpdHkSKwoKZGlmZmljdWx0eRgCIAEoDjIXLm5vbW1pZS52MS5BaURpZmZpY3VsdHkSKAoIb3JpZ2luYWwYAyABKAsyFi5ub21taWUudjEuSHVtYW5QbGF5ZXISJQoHdmVyc2lvbhgEIAEoCzIULm5vbW1pZS52MS5BaVZlcnNpb24iXgoIT2NjdXBhbnQSJwoFaHVtYW4YASABKAsyFi5ub21taWUudjEuSHVtYW5QbGF5ZXJIABIhCgJhaRgCIAEoCzITLm5vbW1pZS52MS5BaVBsYXllckgAQgYKBGtpbmQiSwoGVmlld2VyEh0KBHNlYXQYASABKA4yDy5ub21taWUudjEuU2VhdBIiCglhd2F5X2Zyb20YAiABKA4yDy5ub21taWUudjEuU2VhdCKHAwoMR2FtZVNuYXBzaG90Eg8KB2dhbWVfaWQYASABKAMSDAoEbmFtZRgCIAEoCRIPCgd2ZXJzaW9uGAMgASgDEiEKBnZpZXdlchgEIAEoCzIRLm5vbW1pZS52MS5WaWV3ZXISKgoHcHJlZ2FtZRgFIAEoCzIXLm5vbW1pZS52MS5QcmVnYW1lU3RhdGVIABIqCgdiaWRkaW5nGAYgASgLMhcubm9tbWllLnYxLkJpZGRpbmdTdGF0ZUgAEjkKD3RydW1wX3NlbGVjdGlvbhgHIAEoCzIeLm5vbW1pZS52MS5UcnVtcFNlbGVjdGlvblN0YXRlSAASKgoHcGxheWluZxgIIAEoCzIXLm5vbW1pZS52MS5QbGF5aW5nU3RhdGVIABIsCghmaW5pc2hlZBgJIAEoCzIYLm5vbW1pZS52MS5GaW5pc2hlZFN0YXRlSAASLgoJYWJhbmRvbmVkGAogASgLMhkubm9tbWllLnYxLkFiYW5kb25lZFN0YXRlSABCBwoFc3RhdGUiQwoLUHJlZ2FtZVNlYXQSJQoIb2NjdXBhbnQYASABKAsyEy5ub21taWUudjEuT2NjdXBhbnQSDQoFcmVhZHkYAiABKAgioAIKDFByZWdhbWVTdGF0ZRIlCgVzZWF0cxgBIAMoCzIWLm5vbW1pZS52MS5QcmVnYW1lU2VhdBIUCgxob3N0X3VzZXJfaWQYAiABKAMSIwoKZnJlZV9zZWF0cxgDIAMoDjIPLm5vbW1pZS52MS5TZWF0EigKD25vdF9yZWFkeV9zZWF0cxgEIAMoDjIPLm5vbW1pZS52MS5TZWF0EhYKDnZpZXdlcl9pc19ob3N0GAUgASgIEiMKBGpvaW4YBiABKA4yFS5ub21taWUudjEuSm9pbk9wdGlvbhIaChJsZWF2ZV9kZWxldGVzX2dhbWUYByABKAgSKwoSdW5vZmZlcmVkX2FpX3NlYXRzGAggAygOMg8ubm9tbWllLnYxLlNlYXQixgEKC1JvdW5kUmVzdWx0Eh8KBmRlYWxlchgBIAEoDjIPLm5vbW1pZS52MS5TZWF0EgwKBGJpZHMYAiADKAUSHwoFdHJ1bXAYAyABKA4yEC5ub21taWUudjEuVHJ1bXASDgoGdHJpY2tzGAQgAygFEg4KBnNjb3JlcxgFIAMoBRIRCgloYW5kX3NpemUYBiABKAUSJgoNdHJ1bXBfY2hvb3NlchgHIAEoDjIPLm5vbW1pZS52MS5TZWF0EgwKBG1hZGUYCCADKAgi3gEKDEdhbWVQcm9ncmVzcxIiCgVzZWF0cxgBIAMoCzITLm5vbW1pZS52MS5PY2N1cGFudBIUCgxob3N0X3VzZXJfaWQYAiABKAMSKQoJY29tcGxldGVkGAMgAygLMhYubm9tbWllLnYxLlJvdW5kUmVzdWx0Eg4KBnRvdGFscxgEIAMoBRIaChJjYW5fdGFrZV9zZWF0X2JhY2sYBSABKAgSFwoPbGVhdmVfZW5kc19nYW1lGAYgASgIEiQKCmxhc3RfdHJpY2sYByABKAsyEC5ub21taWUudjEuVHJpY2sipAEKClJvdW5kU3RhdGUSDgoGbnVtYmVyGAEgASgFEh8KBmRlYWxlchgCIAEoDjIPLm5vbW1pZS52MS5TZWF0EhEKCWhhbmRfc2l6ZRgDIAEoBRIfCgZ0b19hY3QYBCABKA4yDy5ub21taWUudjEuU2VhdBISCgpjYXJkc19oZWxkGAUgAygFEh0KBGhhbmQYBiADKAsyDy5ub21taWUudjEuQ2FyZCI4CgdTZWF0QmlkEh0KBHNlYXQYASABKA4yDy5ub21taWUudjEuU2VhdBIOCgZ0cmlja3MYAiABKAUiQgoJQmlkT3B0aW9uEg4KBnRyaWNrcxgBIAEoBRIlCgdyZWZ1c2VkGAIgASgOMhQubm9tbWllLnYxLkJpZFJlYXNvbiKkAQoMQmlkZGluZ1N0YXRlEiUKBGdhbWUYASABKAsyFy5ub21taWUudjEuR2FtZVByb2dyZXNzEiQKBXJvdW5kGAIgASgLMhUubm9tbWllLnYxLlJvdW5kU3RhdGUSIAoEYmlkcxgDIAMoCzISLm5vbW1pZS52MS5TZWF0QmlkEiUKB29wdGlvbnMYBCADKAsyFC5ub21taWUudjEuQmlkT3B0aW9uIpMBChNUcnVtcFNlbGVjdGlvblN0YXRlEiUKBGdhbWUYASABKAsyFy5ub21taWUudjEuR2FtZVByb2dyZXNzEiQKBXJvdW5kGAIgASgLMhUubm9tbWllLnYxLlJvdW5kU3RhdGUSDAoEYmlkcxgDIAMoBRIhCgdjaG9pY2VzGAQgAygOMhAubm9tbWllLnYxLlRydW1wImkKBVRyaWNrEh8KBmxlYWRlchgBIAEoDjIPLm5vbW1pZS52MS5TZWF0Eh4KBWNhcmRzGAIgAygLMg8ubm9tbWllLnYxLkNhcmQSHwoGd2lubmVyGAMgASgOMg8ubm9tbWllLnYxLlNlYXQipAIKDFBsYXlpbmdTdGF0ZRIlCgRnYW1lGAEgASgLMhcubm9tbWllLnYxLkdhbWVQcm9ncmVzcxIkCgVyb3VuZBgCIAEoCzIVLm5vbW1pZS52MS5Sb3VuZFN0YXRlEgwKBGJpZHMYAyADKAUSHwoFdHJ1bXAYBCABKA4yEC5ub21taWUudjEuVHJ1bXASIAoGdHJpY2tzGAUgAygLMhAubm9tbWllLnYxLlRyaWNrEhIKCnRyaWNrc193b24YBiADKAUSHwoGbGVhZGVyGAcgASgOMg8ubm9tbWllLnYxLlNlYXQSHgoFcGxheXMYCCADKAsyDy5ub21taWUudjEuQ2FyZBIhCghwbGF5YWJsZRgJIAMoCzIPLm5vbW1pZS52MS5DYXJkIlgKDUZpbmlzaGVkU3RhdGUSJQoEZ2FtZRgBIAEoCzIXLm5vbW1pZS52MS5HYW1lUHJvZ3Jlc3MSIAoHd2lubmVycxgCIAMoDjIPLm5vbW1pZS52MS5TZWF0IjQKDkFiYW5kb25lZFN0YXRlEiIKBXNlYXRzGAEgAygLMhMubm9tbWllLnYxLk9jY3VwYW50KkwKBFNlYXQSFAoQU0VBVF9VTlNQRUNJRklFRBAAEgoKBlNFQVRfMRABEgoKBlNFQVRfMhACEgoKBlNFQVRfMxADEgoKBlNFQVRfNBAEKmEKBFN1aXQSFAoQU1VJVF9VTlNQRUNJRklFRBAAEg4KClNVSVRfQ0xVQlMQARIRCg1TVUlUX0RJQU1PTkRTEAISDwoLU1VJVF9IRUFSVFMQAxIPCgtTVUlUX1NQQURFUxAEKt8BCgRSYW5rEhQKEFJBTktfVU5TUEVDSUZJRUQQABIMCghSQU5LX1RXTxACEg4KClJBTktfVEhSRUUQAxINCglSQU5LX0ZPVVIQBBINCglSQU5LX0ZJVkUQBRIMCghSQU5LX1NJWBAGEg4KClJBTktfU0VWRU4QBxIOCgpSQU5LX0VJR0hUEAgSDQoJUkFOS19OSU5FEAkSDAoIUkFOS19URU4QChINCglSQU5LX0pBQ0sQCxIOCgpSQU5LX1FVRUVOEAwSDQoJUkFOS19LSU5HEA0SDAoIUkFOS19BQ0UQDip3CgVUcnVtcBIVChFUUlVNUF9VTlNQRUNJRklFRBAAEg8KC1RSVU1QX0NMVUJTEAESEgoOVFJVTVBfRElBTU9ORFMQAhIQCgxUUlVNUF9IRUFSVFMQAxIQCgxUUlVNUF9TUEFERVMQBBIOCgpUUlVNUF9OT05FEAUqmwEKBVBoYXNlEhUKEVBIQVNFX1VOU1BFQ0lGSUVEEAASEQoNUEhBU0VfUFJFR0FNRRABEhEKDVBIQVNFX0JJRERJTkcQAhIZChVQSEFTRV9UUlVNUF9TRUxFQ1RJT04QAxIRCg1QSEFTRV9QTEFZSU5HEAQSEgoOUEhBU0VfRklOSVNIRUQQBRITCg9QSEFTRV9BQkFORE9ORUQQBipnCg1BaVBlcnNvbmFsaXR5Eh4KGkFJX1BFUlNPTkFMSVRZX1VOU1BFQ0lGSUVEEAASGQoVQUlfUEVSU09OQUxJVFlfUkFORE9NEAESGwoXQUlfUEVSU09OQUxJVFlfUkVDS09ORVIQAip5CgxBaURpZmZpY3VsdHkSHQoZQUlfRElGRklDVUxUWV9VTlNQRUNJRklFRBAAEhgKFEFJX0RJRkZJQ1VMVFlfU1RST05HEAESGAoUQUlfRElGRklDVUxUWV9NRURJVU0QAhIWChJBSV9ESUZGSUNVTFRZX1dFQUsQAyqQAQoKSm9pbk9wdGlvbhIbChdKT0lOX09QVElPTl9VTlNQRUNJRklFRBAAEhsKF0pPSU5fT1BUSU9OX05PVF9PRkZFUkVEEAESGQoVSk9JTl9PUFRJT05fRlJFRV9TRUFUEAISFwoTSk9JTl9PUFRJT05fQUlfU0VBVBADEhQKEEpPSU5fT1BUSU9OX0ZVTEwQBCp6CglCaWRSZWFzb24SGgoWQklEX1JFQVNPTl9VTlNQRUNJRklFRBAAEhsKF0JJRF9SRUFTT05fT1VUX09GX1JBTkdFEAESGQoVQklEX1JFQVNPTl9aRVJPX0xJTUlUEAISGQoVQklEX1JFQVNPTl9ERUFMRVJfU1VNEANCnQEKDWNvbS5ub21taWUudjFCCUdhbWVQcm90b1ABWjxnaXRodWIuY29tL3JvYnBhdHJpb3Qvbm9tbWllL2ludGVybmFsL2dlbi9ub21taWUvdjE7bm9tbWlldjGiAgNOWFiqAglOb21taWUuVjHKAglOb21taWVcVjHiAhVOb21taWVcVjFcR1BCTWV0YWRhdGHqAgpOb21taWU6OlYxYgZwcm90bzM");
 
 /**
  * @generated from message nommie.v1.Card
@@ -59,6 +59,31 @@ export const HumanPlayerSchema: GenMessage<HumanPlayer> = /*@__PURE__*/
   messageDesc(file_nommie_v1_game, 1);
 
 /**
+ * AiVersion is the version of an AI personality, as major.minor: two whole
+ * numbers that each count up, so 2.10 follows 2.9. The major is at least 1.
+ *
+ * @generated from message nommie.v1.AiVersion
+ */
+export type AiVersion = Message<"nommie.v1.AiVersion"> & {
+  /**
+   * @generated from field: int32 major = 1;
+   */
+  major: number;
+
+  /**
+   * @generated from field: int32 minor = 2;
+   */
+  minor: number;
+};
+
+/**
+ * Describes the message nommie.v1.AiVersion.
+ * Use `create(AiVersionSchema)` to create a new message.
+ */
+export const AiVersionSchema: GenMessage<AiVersion> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_game, 2);
+
+/**
  * AiPlayer is an AI player in a seat.
  *
  * @generated from message nommie.v1.AiPlayer
@@ -82,6 +107,15 @@ export type AiPlayer = Message<"nommie.v1.AiPlayer"> & {
    * @generated from field: nommie.v1.HumanPlayer original = 3;
    */
   original?: HumanPlayer | undefined;
+
+  /**
+   * The version of the personality the seat was stamped with when it was
+   * filled or changed, and again when the game started. Set in a game's
+   * snapshot only: the lobby's lists and the finished games leave it unset.
+   *
+   * @generated from field: nommie.v1.AiVersion version = 4;
+   */
+  version?: AiVersion | undefined;
 };
 
 /**
@@ -89,7 +123,7 @@ export type AiPlayer = Message<"nommie.v1.AiPlayer"> & {
  * Use `create(AiPlayerSchema)` to create a new message.
  */
 export const AiPlayerSchema: GenMessage<AiPlayer> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game, 2);
+  messageDesc(file_nommie_v1_game, 3);
 
 /**
  * Occupant is who plays a seat. Neither is set for a free seat.
@@ -120,7 +154,7 @@ export type Occupant = Message<"nommie.v1.Occupant"> & {
  * Use `create(OccupantSchema)` to create a new message.
  */
 export const OccupantSchema: GenMessage<Occupant> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game, 3);
+  messageDesc(file_nommie_v1_game, 4);
 
 /**
  * Viewer says where the person the snapshot was made for stands. Someone
@@ -149,7 +183,7 @@ export type Viewer = Message<"nommie.v1.Viewer"> & {
  * Use `create(ViewerSchema)` to create a new message.
  */
 export const ViewerSchema: GenMessage<Viewer> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game, 4);
+  messageDesc(file_nommie_v1_game, 5);
 
 /**
  * GameSnapshot is a game as one person may see it. It holds no card of
@@ -228,7 +262,7 @@ export type GameSnapshot = Message<"nommie.v1.GameSnapshot"> & {
  * Use `create(GameSnapshotSchema)` to create a new message.
  */
 export const GameSnapshotSchema: GenMessage<GameSnapshot> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game, 5);
+  messageDesc(file_nommie_v1_game, 6);
 
 /**
  * @generated from message nommie.v1.PregameSeat
@@ -252,7 +286,7 @@ export type PregameSeat = Message<"nommie.v1.PregameSeat"> & {
  * Use `create(PregameSeatSchema)` to create a new message.
  */
 export const PregameSeatSchema: GenMessage<PregameSeat> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game, 6);
+  messageDesc(file_nommie_v1_game, 7);
 
 /**
  * PregameState is a game that has not started.
@@ -273,8 +307,9 @@ export type PregameState = Message<"nommie.v1.PregameState"> & {
   hostUserId: bigint;
 
   /**
-   * What stops the game from starting: the seats nobody occupies, and the
-   * seats whose human is not ready. The game may start when both are empty.
+   * What stops the game from starting: the seats nobody occupies, the
+   * seats whose human is not ready, and the seats that hold an AI player
+   * that is no longer offered. The game may start when all three are empty.
    *
    * @generated from field: repeated nommie.v1.Seat free_seats = 3;
    */
@@ -304,6 +339,11 @@ export type PregameState = Message<"nommie.v1.PregameState"> & {
    * @generated from field: bool leave_deletes_game = 7;
    */
   leaveDeletesGame: boolean;
+
+  /**
+   * @generated from field: repeated nommie.v1.Seat unoffered_ai_seats = 8;
+   */
+  unofferedAiSeats: Seat[];
 };
 
 /**
@@ -311,7 +351,7 @@ export type PregameState = Message<"nommie.v1.PregameState"> & {
  * Use `create(PregameStateSchema)` to create a new message.
  */
 export const PregameStateSchema: GenMessage<PregameState> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game, 7);
+  messageDesc(file_nommie_v1_game, 8);
 
 /**
  * RoundResult is the outcome of a completed round. Each list holds four
@@ -376,7 +416,7 @@ export type RoundResult = Message<"nommie.v1.RoundResult"> & {
  * Use `create(RoundResultSchema)` to create a new message.
  */
 export const RoundResultSchema: GenMessage<RoundResult> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game, 8);
+  messageDesc(file_nommie_v1_game, 9);
 
 /**
  * GameProgress is the part of a started game that describes the game so
@@ -441,7 +481,7 @@ export type GameProgress = Message<"nommie.v1.GameProgress"> & {
  * Use `create(GameProgressSchema)` to create a new message.
  */
 export const GameProgressSchema: GenMessage<GameProgress> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game, 9);
+  messageDesc(file_nommie_v1_game, 10);
 
 /**
  * RoundState is the part of a snapshot that describes a round in progress.
@@ -491,7 +531,7 @@ export type RoundState = Message<"nommie.v1.RoundState"> & {
  * Use `create(RoundStateSchema)` to create a new message.
  */
 export const RoundStateSchema: GenMessage<RoundState> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game, 10);
+  messageDesc(file_nommie_v1_game, 11);
 
 /**
  * @generated from message nommie.v1.SeatBid
@@ -513,7 +553,7 @@ export type SeatBid = Message<"nommie.v1.SeatBid"> & {
  * Use `create(SeatBidSchema)` to create a new message.
  */
 export const SeatBidSchema: GenMessage<SeatBid> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game, 11);
+  messageDesc(file_nommie_v1_game, 12);
 
 /**
  * @generated from message nommie.v1.BidOption
@@ -537,7 +577,7 @@ export type BidOption = Message<"nommie.v1.BidOption"> & {
  * Use `create(BidOptionSchema)` to create a new message.
  */
 export const BidOptionSchema: GenMessage<BidOption> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game, 12);
+  messageDesc(file_nommie_v1_game, 13);
 
 /**
  * BiddingState is a round being bid.
@@ -575,7 +615,7 @@ export type BiddingState = Message<"nommie.v1.BiddingState"> & {
  * Use `create(BiddingStateSchema)` to create a new message.
  */
 export const BiddingStateSchema: GenMessage<BiddingState> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game, 13);
+  messageDesc(file_nommie_v1_game, 14);
 
 /**
  * TrumpSelectionState is a round awaiting its trump.
@@ -613,7 +653,7 @@ export type TrumpSelectionState = Message<"nommie.v1.TrumpSelectionState"> & {
  * Use `create(TrumpSelectionStateSchema)` to create a new message.
  */
 export const TrumpSelectionStateSchema: GenMessage<TrumpSelectionState> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game, 14);
+  messageDesc(file_nommie_v1_game, 15);
 
 /**
  * Trick is a completed trick.
@@ -644,7 +684,7 @@ export type Trick = Message<"nommie.v1.Trick"> & {
  * Use `create(TrickSchema)` to create a new message.
  */
 export const TrickSchema: GenMessage<Trick> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game, 15);
+  messageDesc(file_nommie_v1_game, 16);
 
 /**
  * PlayingState is a round whose tricks are being played.
@@ -716,7 +756,7 @@ export type PlayingState = Message<"nommie.v1.PlayingState"> & {
  * Use `create(PlayingStateSchema)` to create a new message.
  */
 export const PlayingStateSchema: GenMessage<PlayingState> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game, 16);
+  messageDesc(file_nommie_v1_game, 17);
 
 /**
  * FinishedState is a finished game.
@@ -740,7 +780,7 @@ export type FinishedState = Message<"nommie.v1.FinishedState"> & {
  * Use `create(FinishedStateSchema)` to create a new message.
  */
 export const FinishedStateSchema: GenMessage<FinishedState> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game, 17);
+  messageDesc(file_nommie_v1_game, 18);
 
 /**
  * AbandonedState is a game that ended because its last human left. It shows
@@ -762,7 +802,7 @@ export type AbandonedState = Message<"nommie.v1.AbandonedState"> & {
  * Use `create(AbandonedStateSchema)` to create a new message.
  */
 export const AbandonedStateSchema: GenMessage<AbandonedState> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game, 18);
+  messageDesc(file_nommie_v1_game, 19);
 
 /**
  * Seat is a position at the table. Seats are numbered clockwise, so play

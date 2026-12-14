@@ -2,10 +2,8 @@ import { create } from "@bufbuild/protobuf";
 import { useState } from "react";
 import { IntlProvider } from "use-intl";
 import {
-  AiDifficulty,
   AiPersonality,
   JoinOption,
-  OccupantSchema,
   Seat,
   type GameSnapshot,
 } from "../gen/nommie/v1/game_pb";
@@ -23,13 +21,6 @@ const SAM = human(1, "Sam");
 const KIM = human(2, "Kim");
 const LEE = human(3, "Lee");
 const ROBIN = human(4, "Robin");
-const aiPlayer = (personality: AiPersonality) =>
-  create(OccupantSchema, {
-    kind: {
-      case: "ai",
-      value: { personality, difficulty: AiDifficulty.STRONG },
-    },
-  });
 
 interface SetupFixture {
   readonly id: string;
@@ -77,13 +68,29 @@ const FIXTURES: readonly SetupFixture[] = [
     game: pregameGame({
       seats: [
         SAM,
-        aiPlayer(AiPersonality.RECKONER),
+        ai(),
         KIM,
-        aiPlayer(AiPersonality.RANDOM),
+        ai(undefined, { personality: AiPersonality.RANDOM, minor: 10 }),
       ],
       ready: [Seat.SEAT_1, Seat.SEAT_3],
       viewer: Seat.SEAT_1,
       join: JoinOption.NOT_OFFERED,
+    }),
+    userId: 1,
+  },
+  {
+    id: "AI player no longer available",
+    game: pregameGame({
+      seats: [
+        SAM,
+        ai(),
+        KIM,
+        ai(undefined, { personality: AiPersonality.UNSPECIFIED }),
+      ],
+      ready: [Seat.SEAT_1, Seat.SEAT_3],
+      viewer: Seat.SEAT_1,
+      join: JoinOption.NOT_OFFERED,
+      unoffered: [Seat.SEAT_4],
     }),
     userId: 1,
   },

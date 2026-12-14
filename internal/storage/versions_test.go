@@ -39,7 +39,7 @@ func TestVersionStartsAtOneAndMovesOnePerSave(t *testing.T) {
 	h.must(host, engine.AddAI{AI: cautious})
 	h.must(host, engine.AddAI{AI: cautious})
 	h.must(host, engine.SetReady{Ready: true})
-	h.must(host, engine.StartGame{})
+	h.must(host, startGame(h.g.State))
 	h.play(rand.New(rand.NewPCG(1, 1)), 3)
 	if got, want := storedVersion(t, tx, h.g.ID), 1+h.saves; got != want {
 		t.Fatalf("stored version %d after %d saves, want %d", got, h.saves, want)

@@ -54,7 +54,7 @@ func TestTimesOfAGameThatIsStartedThenAbandoned(t *testing.T) {
 	checkTimes(t, tx, h.g.ID, false, false)
 
 	h.must(u2, engine.SetReady{Ready: true})
-	h.must(host, engine.StartGame{})
+	h.must(host, startGame(h.g.State))
 	checkTimes(t, tx, h.g.ID, true, false)
 
 	h.play(rand.New(rand.NewPCG(3, 3)), 12)

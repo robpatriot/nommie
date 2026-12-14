@@ -41,7 +41,7 @@ DELETE FROM games
 WHERE id = $1;
 
 -- name: ListSeats :many
-SELECT seat, kind, user_id, joined, ai_personality, ai_difficulty, ready
+SELECT seat, kind, user_id, joined, ai_personality, ai_difficulty, ai_version_major, ai_version_minor, ready
 FROM game_seats
 WHERE game_id = $1
 ORDER BY seat;
@@ -54,8 +54,8 @@ WHERE game_id = $1
 RETURNING user_id, waiting_since;
 
 -- name: InsertSeat :exec
-INSERT INTO game_seats (game_id, seat, kind, user_id, joined, ai_personality, ai_difficulty, ready, waiting_since)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+INSERT INTO game_seats (game_id, seat, kind, user_id, joined, ai_personality, ai_difficulty, ai_version_major, ai_version_minor, ready, waiting_since)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
 
 -- name: SetWaiting :exec
 -- Marks the game as waiting on the users given and on nobody else. A seat it

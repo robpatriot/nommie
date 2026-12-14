@@ -735,7 +735,8 @@ players are measured again in this simulator, against Reckoner as well.
 Each personality has a version that players see, so that they can tell
 when an AI player differs from the one they last played. It is for
 players, not for the simulator, which names configurations itself. Agreed
-on 2026-12-14:
+on 2026-12-14, and built (`docs/adr/` holds the record of where the
+version lives):
 
 - **The form is major.minor**, two whole numbers that each count up: 1.4,
   2.1 and 2.10 are all versions, and 2.10 follows 2.9. A major change
@@ -756,12 +757,27 @@ on 2026-12-14:
   rejected: "a seat is an AI exactly when it has an AI row" cannot be a
   `CHECK`, as it is now on one row, and every read and write of the seats
   would touch two tables.
-- `engine.AI` gains the version as a label it never reads, as it holds the
-  personality now. The API's `AiPlayer` carries the two numbers.
-- **The version is stamped when the seat is filled**, by the host or for a
-  human who left, **and again when the game starts**, so a deployment while
-  a game waits in the lobby does not leave the label stale. A deployment
-  during play leaves it stale for the rest of that game; that is accepted.
+- `engine.AI` carries the version as a label it never reads, as it holds
+  the personality. The API's `AiPlayer` carries the two numbers; no request
+  carries one.
+- **The version is stamped when the seat is filled or changed**, by the
+  host or for a human who left, **and again when the game starts**, so a
+  deployment while a game waits in the lobby does not leave the label
+  stale. The game service stamps it on the action: `StartGame` carries a
+  version for each seat, which the engine copies onto the AI seats. A
+  deployment during play leaves it stale for the rest of that game; that
+  is accepted.
+- **A stored version is read as it is**, never checked against the code.
+  The schema checks only that it is whole.
+- **A game does not start while a seat holds an AI player that is not
+  offered** (`ai.Offers`): the refusal is `AI_NOT_OFFERED`, the pregame
+  lists such seats in `unoffered_ai_seats`, and the setup page marks them
+  "No longer available" and disables "Start game". A started game cannot
+  stop, so there the default player plays such a seat.
+- **Players see it in two places:** under the seat's name in the setup
+  page's seat list, and in the scores panel at the table and on Game Over,
+  each as the personality and the version ("Reckoner 1.0"). Not on the
+  seat plates, in the host's AI menu or in the lobby's lists.
 - Removing an AI seat removes its version with the rest of its row. A
   human who takes the seat back clears it, and a later AI is stamped
   afresh.
@@ -786,8 +802,7 @@ on 2026-12-14:
 
 Before stage 3, in this order:
 
-- **Versions shown to players** ("Versions shown to players"), one unit,
-  through storage, the API and the setup page and table.
+- **Versions shown to players** ("Versions shown to players"). Done.
 - **Shared facts, and Reckoner in a package of its own** (D-30), one
   step: the facts a seat can know stay in `internal/ai` with the framework;
   Reckoner's valuation, chances, combinatorics and settings move to
@@ -892,14 +907,6 @@ Later, as a stage needs it:
 ## Points for the next design session
 
 These are points to raise, not a plan of the next unit.
-
-For the versions:
-
-- Where players see the version is not settled: the setup page and the
-  seat at the table are assumed; Game Over and the lobby are not decided.
-- Whether a stored version is checked against anything when a seat is
-  read: the AI package already plays an unknown personality as the
-  default, and a version from older code is only a label.
 
 For the v2 players:
 

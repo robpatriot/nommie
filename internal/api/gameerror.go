@@ -41,6 +41,8 @@ func gameError(err error) error {
 		// Each personality and difficulty the API names exists, but the AI
 		// package may not offer every pairing of them.
 		return invalid(err, "difficulty")
+	case errors.As(err, new(gameservice.AINotOfferedError)):
+		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_AI_NOT_OFFERED)
 	case errors.Is(err, gameservice.ErrNotHost):
 		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_NOT_HOST)
 	case errors.As(err, &over):
