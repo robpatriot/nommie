@@ -179,22 +179,43 @@ func Replay(ctx context.Context, build Build, r *RecordReader, workers int) (Rep
 		return Report{}, BidTable{}, fmt.Errorf("a replay needs at least one worker, not %d", workers)
 	}
 	h := r.Header()
-	recorded := h.Build
+	if err := checkBuild(h.Build, build); err != nil {
+		return Report{}, BidTable{}, err
+	}
+	play := func(h Header, number int) (Game, []bidSample, error) {
+		game, samples, _, err := playNumber(h, number)
+		return game, samples, err
+	}
+	report, bids, err := run(ctx, h, workers, play, checkAgainst(r))
+	if err != nil {
+		return Report{}, BidTable{}, err
+	}
+	if err := checkEnd(r, h); err != nil {
+		return Report{}, BidTable{}, err
+	}
+	return report, bids, nil
+}
+
+// checkBuild refuses a program whose build differs from the record's in
+// commit, Go version or processor type.
+func checkBuild(recorded, build Build) error {
 	for _, field := range []struct{ name, record, program string }{
 		{"commit", recorded.Commit, build.Commit},
 		{"go", recorded.Go, build.Go},
 		{"arch", recorded.Arch, build.Arch},
 	} {
 		if field.record != field.program {
-			return Report{}, BidTable{}, fmt.Errorf("the record was played with %s %q and this program has %q: its games replay only under the same build",
+			return fmt.Errorf("the record was played with %s %q and this program has %q: its games replay only under the same build",
 				field.name, field.record, field.program)
 		}
 	}
-	play := func(h Header, number int) (Game, []bidSample, error) {
-		game, samples, _, err := playNumber(h, number)
-		return game, samples, err
-	}
-	check := func(game Game) error {
+	return nil
+}
+
+// checkAgainst returns a function that checks each game replayed, in the
+// order of their numbers, against the next game of the record.
+func checkAgainst(r *RecordReader) func(Game) error {
+	return func(game Game) error {
 		// The reader returns io.EOF only after the header's last game, and
 		// no more games than that are played, so any error here is a fault
 		// in the record.
@@ -208,17 +229,17 @@ func Replay(ctx context.Context, build Build, r *RecordReader, workers int) (Rep
 		}
 		return nil
 	}
-	report, bids, err := run(ctx, h, workers, play, check)
-	if err != nil {
-		return Report{}, BidTable{}, err
-	}
+}
+
+// checkEnd refuses a record that holds more games than its header names.
+func checkEnd(r *RecordReader, h Header) error {
 	if _, err := r.Next(); !errors.Is(err, io.EOF) {
 		if err == nil {
 			err = fmt.Errorf("game %d: the record holds more than %d games", h.Games, h.Games)
 		}
-		return Report{}, BidTable{}, err
+		return err
 	}
-	return report, bids, nil
+	return nil
 }
 
 // sameGame reports whether two games ended alike: the same scores, winners
@@ -376,6 +397,12 @@ func Play(h Header, number int) (Game, error) {
 // playNumber is Play with the game's bids and the time each seat spent on
 // its decisions.
 func playNumber(h Header, number int) (Game, []bidSample, [engine.Seats]spent, error) {
+	return followedNumber(h, number, nil)
+}
+
+// followedNumber is playNumber with the game followed, move by move, by
+// follow when it is not nil.
+func followedNumber(h Header, number int, follow *roundWorth) (Game, []bidSample, [engine.Seats]spent, error) {
 	if err := h.check(); err != nil {
 		return Game{}, nil, [engine.Seats]spent{}, err
 	}
@@ -391,7 +418,7 @@ func playNumber(h Header, number int) (Game, []bidSample, [engine.Seats]spent, e
 		}
 		players[seat] = seated
 	}
-	game, samples, times, err := timedPlay(gameSeed(h.Seed, number), players)
+	game, samples, times, err := followedPlay(gameSeed(h.Seed, number), players, follow)
 	if err != nil {
 		return Game{}, nil, [engine.Seats]spent{}, fmt.Errorf("game %d: %w", number, err)
 	}
@@ -419,6 +446,12 @@ func play(seed engine.Seed, players [engine.Seats]ai.Player) (Game, error) {
 // around each turn and its readings go only to the times returned, never to
 // the game or its bids.
 func timedPlay(seed engine.Seed, players [engine.Seats]ai.Player) (Game, []bidSample, [engine.Seats]spent, error) {
+	return followedPlay(seed, players, nil)
+}
+
+// followedPlay is timedPlay with every move's state and events handed to
+// follow when it is not nil.
+func followedPlay(seed engine.Seed, players [engine.Seats]ai.Player, follow *roundWorth) (Game, []bidSample, [engine.Seats]spent, error) {
 	var times [engine.Seats]spent
 	// The labels decide who plays a seat only where no player is given, and
 	// a seat with no player is a random player's.
@@ -434,6 +467,11 @@ func timedPlay(seed engine.Seed, players [engine.Seats]ai.Player) (Game, []bidSa
 	var round roundBids
 	if samples, err = round.read(events, samples); err != nil {
 		return Game{}, nil, times, err
+	}
+	if follow != nil {
+		if err := follow.read(players, start, events); err != nil {
+			return Game{}, nil, times, err
+		}
 	}
 
 	var state engine.State = start
@@ -463,6 +501,11 @@ func timedPlay(seed engine.Seed, players [engine.Seats]ai.Player) (Game, []bidSa
 		}
 		if samples, err = round.read(turn.Events, samples); err != nil {
 			return Game{}, nil, times, err
+		}
+		if follow != nil {
+			if err := follow.read(players, turn.State, turn.Events); err != nil {
+				return Game{}, nil, times, err
+			}
 		}
 		state = turn.State
 	}

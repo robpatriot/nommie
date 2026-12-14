@@ -15,6 +15,13 @@
 // The bids command plays a kept record's games again, checking each against
 // the record, and prints the bids against the tricks cut as asked.
 //
+//	simulator worth -hands 10-13 -by chose,suit,rank -player a=reckoner ../runs/run.jsonl
+//
+// The worth command plays a kept record's games again in the same way and
+// sets the chance each Reckoner gave a card at the deal of winning a trick
+// against how often the card then won one, cut by hand size, by whether the
+// seat chose trump and by kind of card.
+//
 //	simulator control -runs 100 a=reckoner b=reckoner reckoner reckoner
 //
 // A control check plays many runs and writes no record: where the margins
@@ -41,6 +48,8 @@ import (
 	"os/signal"
 	"runtime"
 	"runtime/debug"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/robpatriot/nommie/internal/engine"
@@ -76,6 +85,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, build sim
 	if len(args) > 0 && args[0] == "bids" {
 		return bids(ctx, args[1:], stdout, stderr, build)
 	}
+	if len(args) > 0 && args[0] == "worth" {
+		return worth(ctx, args[1:], stdout, stderr, build)
+	}
 	flags := flag.NewFlagSet("simulator", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	flags.Usage = func() {
@@ -83,6 +95,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, build sim
 		_, _ = fmt.Fprintln(stderr, "       simulator control [-runs R] [-games N] [-seed S] [-workers W] PLAYER PLAYER PLAYER PLAYER")
 		_, _ = fmt.Fprintln(stderr, "       "+compareUsage)
 		_, _ = fmt.Fprintln(stderr, "       "+bidsUsage)
+		_, _ = fmt.Fprintln(stderr, "       "+worthUsage)
 		_, _ = fmt.Fprintln(stderr, playerUsage)
 		flags.PrintDefaults()
 	}
@@ -205,15 +218,11 @@ func bids(ctx context.Context, args []string, stdout, stderr io.Writer, build si
 	options := simulator.BidPrint{Cuts: cuts, Player: *player, EachBid: *eachBid}
 
 	path := flags.Arg(0)
-	file, err := os.Open(path)
+	record, closeRecord, err := openRecord(path)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = file.Close() }()
-	record, err := simulator.OpenRecord(bufio.NewReader(file))
-	if err != nil {
-		return fmt.Errorf("%s: %w", path, err)
-	}
+	defer closeRecord()
 	header := record.Header()
 	// A player that is not in the run is refused before the games are
 	// played again, from an empty table of the same players.
@@ -228,14 +237,36 @@ func bids(ctx context.Context, args []string, stdout, stderr io.Writer, build si
 	if err != nil {
 		return fmt.Errorf("%s: %w", path, err)
 	}
+	return writeReplayed(stdout, header, build, report, func(w io.Writer) error { return table.Print(w, options) })
+}
 
+// openRecord opens the record at path and reads its header. The function
+// returned closes the file.
+func openRecord(path string) (*simulator.RecordReader, func(), error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	record, err := simulator.OpenRecord(bufio.NewReader(file))
+	if err != nil {
+		_ = file.Close()
+		return nil, nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return record, func() { _ = file.Close() }, nil
+}
+
+// writeReplayed writes what a command that replays a record prints: the
+// line that marks a modified build, the record's or the program's, then the
+// games and the seed, then the table, then the line that marks a run with
+// faulty moves. Nothing is written unless all of it can be.
+func writeReplayed(stdout io.Writer, header simulator.Header, build simulator.Build, report simulator.Report, table func(io.Writer) error) error {
 	var out bytes.Buffer
 	modified := simulator.Build{Modified: header.Build.Modified || build.Modified}
 	if err := warnIfModified(&out, modified); err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintf(&out, "%d games; seed %d\n", report.Games, header.Seed)
-	if err := table.Print(&out, options); err != nil {
+	if err := table(&out); err != nil {
 		return err
 	}
 	for _, standing := range report.Standings {
@@ -244,8 +275,113 @@ func bids(ctx context.Context, args []string, stdout, stderr io.Writer, build si
 			break
 		}
 	}
-	_, err = out.WriteTo(stdout)
+	_, err := out.WriteTo(stdout)
 	return err
+}
+
+const worthUsage = "simulator worth [-by CUTS] [-player NAME] [-hands MIN-MAX] [-workers W] RECORD"
+
+// worth plays a kept record's games again and writes the chance each
+// Reckoner gave a card at the deal against how often the card won a trick.
+// Nothing is written to standard output unless the whole table can be.
+func worth(ctx context.Context, args []string, stdout, stderr io.Writer, build simulator.Build) error {
+	flags := flag.NewFlagSet("simulator worth", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	flags.Usage = func() {
+		_, _ = fmt.Fprintln(stderr, "usage: "+worthUsage)
+		_, _ = fmt.Fprintln(stderr, "Plays a record's games again, checking each against the record, and sets the chance each Reckoner gave a card at the deal against how often it won a trick.")
+		flags.PrintDefaults()
+	}
+	by := flags.String("by", "", "cut each player's cards by any of hand, chose, suit, rank and length, joined by commas")
+	player := flags.String("player", "", "show only the player named so, as it was named for the run")
+	hands := flags.String("hands", "", "keep only the hand sizes from MIN to MAX, as in 10-13")
+	workers := flags.Int("workers", runtime.GOMAXPROCS(0), "games played at once; the result is the same for any number")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if flags.NArg() != 1 {
+		flags.Usage()
+		return errors.New("name one record")
+	}
+	if *workers < 1 {
+		return fmt.Errorf("-workers %d: a replay needs at least one worker", *workers)
+	}
+	cuts, err := simulator.ParseWorthCuts(*by)
+	if err != nil {
+		return fmt.Errorf("-by: %w", err)
+	}
+	options := simulator.WorthPrint{Cuts: cuts, Player: *player}
+	handsGiven := false
+	flags.Visit(func(f *flag.Flag) { handsGiven = handsGiven || f.Name == "hands" })
+	if handsGiven {
+		if options.MinHand, options.MaxHand, err = parseHands(*hands); err != nil {
+			return fmt.Errorf("-hands: %w", err)
+		}
+	}
+
+	path := flags.Arg(0)
+	record, closeRecord, err := openRecord(path)
+	if err != nil {
+		return err
+	}
+	defer closeRecord()
+	header := record.Header()
+	// What the header alone shows to be wrong is refused before the games
+	// are played again, from an empty table of the same players.
+	empty, err := simulator.NewWorthTable(header, nil)
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	if err := empty.Print(io.Discard, options); err != nil {
+		return fmt.Errorf("-player: %w", err)
+	}
+	reckoners := 0
+	for _, p := range empty.Players {
+		if p.Kind == simulator.KindReckoner {
+			reckoners++
+		}
+		if p.Name == *player && p.Kind != simulator.KindReckoner {
+			return fmt.Errorf("-player: %q is a %s player, which gives no chances", *player, p.Kind)
+		}
+	}
+	if reckoners == 0 {
+		return fmt.Errorf("%s: no player of the record is a Reckoner", path)
+	}
+	report, table, err := simulator.ReplayWorth(ctx, build, record, *workers)
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	return writeReplayed(stdout, header, build, report, func(w io.Writer) error { return table.Print(w, options) })
+}
+
+// The smallest and largest hands a round deals.
+const smallestHand, largestHand = 2, engine.DeckSize / engine.Seats
+
+// parseHands reads a range of hand sizes such as "10-13".
+func parseHands(s string) (int, int, error) {
+	low, high, ok := strings.Cut(s, "-")
+	if !ok {
+		return 0, 0, fmt.Errorf("%q is not MIN-MAX", s)
+	}
+	// Atoi alone would also take a sign.
+	digits := func(part string) bool {
+		return part != "" && strings.Trim(part, "0123456789") == ""
+	}
+	if !digits(low) || !digits(high) {
+		return 0, 0, fmt.Errorf("%q is not MIN-MAX", s)
+	}
+	minHand, err := strconv.Atoi(low)
+	if err != nil {
+		return 0, 0, fmt.Errorf("%q is not MIN-MAX", s)
+	}
+	maxHand, err := strconv.Atoi(high)
+	if err != nil {
+		return 0, 0, fmt.Errorf("%q is not MIN-MAX", s)
+	}
+	if minHand < smallestHand || maxHand > largestHand || minHand > maxHand {
+		return 0, 0, fmt.Errorf("%q: hand sizes run from %d to %d, the first no greater than the second", s, smallestHand, largestHand)
+	}
+	return minHand, maxHand, nil
 }
 
 // control plays many runs of the same players and reports where the

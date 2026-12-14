@@ -149,6 +149,12 @@ All of it is in `internal/ai`, with one change to the engine.
   server.
 - `engine.Beats`, exported so that the players ask the engine which card
   wins.
+- `ReckonerPlayer.DealWorth`, the one exported view into the valuation:
+  each card's chance at the deal, under the round's trump, scaled by
+  `FollowDiscount` for a seat that did not choose trump. `simulator worth`
+  replays a record and sets these chances against how often each card won,
+  by hand size, chooser, and suit, rank and length kinds
+  (`docs/simulator.md`, "The valuation against tricks").
 
 Reckoner is the personality `reckoner` (`AI_PERSONALITY_RECKONER`) and
 the default: "Add AI player" adds it, and it takes over the seat of a human
@@ -181,29 +187,41 @@ below says what was tried.
   and a card is valued as a chance, not as something the player can choose
   to win or lose with.
 - Nothing estimates whether a later bidder goes higher.
-- What a calibration of `worth` at hands of 10 to 13 cards still showed,
-  with both corrections of "The cause: trumps valued too low" in (each
-  figure the chance given, then how often the card won):
+- What the calibration report shows at hands of 10 to 13 cards, with both
+  corrections of "The cause: trumps valued too low" in. Each figure is the
+  chance given, then how often the card won, seed 1 then seed 2, from
+  `just simulate worth -hands 10-13 -by chose,suit,rank,length -player a=reckoner <record>`
+  on the two baseline runs of 2,400 games of four Reckoners:
   - A seat that did not choose trump has every card scaled by
-    `FollowDiscount`, a certain winner included: the highest trump out is
-    given 0.838 and wins every time.
+    `FollowDiscount`, a certain winner included: the highest trump out
+    (`trump`, `top`) is given 0.850 at every length and wins every time,
+    on both seeds.
   - Long side suits are trumped more than `unruffed` allows, since it looks
     only at the first round: the top card of a side suit of five or more is
-    given 0.955 by the seat that chose trump and wins 0.788 of the time; the
-    second, where the seat did not choose, 0.436 against 0.293.
-  - A low card of a side suit is given 0.004 to 0.04 and wins 0.03 to 0.13.
-    Part of that is tricks nobody wanted, and tricks taken once the bid was
-    passed.
-  - A low trump in a holding of one to three is now given too much: 0.411
-    against 0.290 for the seat that chose, 0.252 against 0.186 otherwise.
-  - The third-highest trump out is still low: 0.690 against 0.811.
+    given 0.871 and 0.875 by the seat that chose trump and wins 0.793 and
+    0.758 of the time; the second, where the seat did not choose, 0.452
+    against 0.309 and 0.299. The third, there, 0.270 and 0.272 against
+    0.145 and 0.146.
+  - A low card of a side suit is given 0.004 to 0.036 and wins 0.032 to
+    0.127. Part of that is tricks nobody wanted, and tricks taken once the
+    bid was passed.
+  - A low trump in a short holding is given too much. In a holding of one
+    or two: 0.338 and 0.329 against 0.229 and 0.240 for the seat that
+    chose, 0.256 and 0.258 against 0.170 and 0.172 otherwise. In a holding
+    of three or four the seat that chose is about right (0.392 against
+    0.415 and 0.417); the others are given 0.276 and 0.277 against 0.221
+    and 0.229.
+  - The third-highest trump out is still low for the seat that chose: in
+    a holding of three or four 0.596 and 0.599 against 0.748 and 0.759; of
+    five or more 0.672 against 0.832 and 0.823.
 
   How often a card won includes what the player chose to do (a seat with
   its bid ducks; a seat past it takes everything), so it is not a pure
   measure of what a card could win.
 - Reckoner's `bids`, `trumps` and `plays` give the score of every
-  choice but are not exported. Examining a position from outside the
-  package needs an exported way to get them.
+  choice but are not exported; only the chances at the deal are, through
+  `DealWorth`. Examining a position during play from outside the package
+  needs another exported way.
 
 ## Measured and removed
 
@@ -574,14 +592,8 @@ calibration still shows is under "Known simplifications".
 2. **Calibrate Reckoner:** bids against tricks, then each switch
    with and without, then the numbers. Done for the switches. The valuation
    of trumps was corrected, worth about seven points ("Why higher bids
-   lose"); the numbers have not been tried in the new player. Two units
-   are left, in this order:
-   - **A calibration report in the simulator.** A subcommand that replays a
-     record, as `bids` does, and sets the chance `worth` gives each card at
-     the deal against how often the card won, by hand size, by whether the
-     seat chose trump and by kind of card. It needs one exported way to ask
-     the player for a hand's worth at the deal; the scores of each choice
-     stay unexported.
+   lose"); the numbers have not been tried in the new player. The
+   calibration report, `simulator worth`, is built. One unit is left:
    - **One unit on the valuation, limited to two faults** of "Known
      simplifications": a certain winner scaled by `FollowDiscount`, and long
      side suits trumped after the first round. The other findings are read
@@ -687,7 +699,14 @@ Later, as a stage needs it:
 
 These are points to raise, not a plan of the next unit.
 
-- The next unit is the calibration report of stage 2.
+- The next unit is the one on the valuation of stage 2, limited to two
+  faults: a certain winner scaled by `FollowDiscount`, and long side suits
+  trumped after the first round. The report's figures for both, at hands
+  of 10 to 13 on two seeds, are under "Known simplifications"; read them
+  again from the report after each fix.
+- The baseline records the figures came from were played by a modified
+  build of the report's branch, so they replay only under that build.
+  Play the two baselines again at `main` before using `worth` on them.
 - Every number in "The numbers" was tried in a player two models old and
   none in the new one.
 - The mixed line-up should become one player of each kind when the

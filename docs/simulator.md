@@ -66,14 +66,15 @@ shorten the output.** Shorten what is read instead.
   `compare`, the row marked `*`. Read more only when that row surprises.
 - Ask for a bid table only when a decision depends on it, and then with
   one cut and one player.
-- Never read a record file. It is read by `compare` and `bids`.
+- Never read a record file. It is read by `compare`, `bids` and `worth`.
 - When filtering output with a shell tool, check the filter on one run
   before using it on many: a filter that picks the wrong line loses the
   figures of every run it was used on.
 
 Of this document, a measurement needs "Running it" and "Comparing two
 runs", and of "The report" the part up to and including the paragraph
-"Reading it". "Bids against tricks" is read when a bid table is wanted.
+"Reading it". "Bids against tricks" is read when a bid table is wanted,
+and "The valuation against tricks" when a table of worth is.
 "What decides a game", "The record" and "The control checks" matter only to
 a change to the simulator or a doubt about it.
 
@@ -297,6 +298,53 @@ build whose commit, Go version or processor type differs from the
 header's before playing; a modified build is replayed. It reads the record
 to its end and refuses a game whose scores, winners or faults differ from
 the game played again, and anything the record reader refuses.
+
+## The valuation against tricks
+
+`simulator worth` sets the chance Reckoner gives each card at the deal of
+winning a trick against how often the card then won one. It is a
+diagnostic: how often a card won includes what the player chose to do with
+it, so it shows where the valuation is wrong and never decides what is
+kept.
+
+A sample is one card dealt to a seat a Reckoner holds, in one round; a
+random player's seat gives none. The sample won when its seat played it to
+a trick the seat won. Its chance is what `ai.ReckonerPlayer.DealWorth`
+returns: the valuation under the round's trump, taken once trump is chosen
+and before any card is played, scaled by `FollowDiscount` for a seat that
+did not choose trump, as the bidding scales such a hand. The scaling by the
+bids made earlier is left out, since it depends on the order of bidding,
+not the card. The hands, the chooser, the trump and the cards that won are
+read from the game as it is played.
+
+Each card has three kinds:
+
+- **suit**: `trump`, `side` (another suit, in a round with a trump suit) or
+  `plain` (any card, with no trumps);
+- **rank**: the higher cards of its suit not in the same hand, `top` for
+  none, `second` for one, `third` for two, `low` for more; with the ace and
+  queen in one hand, the queen is `second`;
+- **length**: the cards of its suit in the hand, itself included: `1-2`,
+  `3-4`, `5+`.
+
+**The table** begins with a line saying what the columns mean. A row is one
+group of a player's samples: `n`, `given` the mean chance, `won` the share
+that won, and `diff`, `won` less `given`. As for bids, no margin is given:
+the cards of one hand are not independent.
+
+```
+just simulate worth -hands 10-13 -by chose,suit,rank,length -player a=reckoner ~/runs/base.jsonl
+```
+
+`simulator worth RECORD` plays a kept record's games again, as `bids` does,
+and prints the table. `-by` cuts the samples by any of `hand`, `chose`,
+`suit`, `rank` and `length`, joined by commas, in the order given;
+`-player` keeps one Reckoner, named as for the run; `-hands MIN-MAX` keeps
+the hand sizes from 2 to 13 between them, and the rows pool them unless
+`hand` is a cut; `-workers` is as for a run. The first line and the last
+are as for `bids`. A record with no Reckoner, and a `-player` that names a
+random player, are refused before any game is played.
+`simulator.ReplayWorth` makes the same checks as `Replay`.
 
 ## Comparing two runs
 
