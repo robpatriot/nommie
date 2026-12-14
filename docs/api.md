@@ -219,6 +219,9 @@ category the transport's status, so no caller chooses a status.
 turns whatever a call returned into the response and logs it once, with the
 procedure, the code and the whole chain of causes. No handler builds an
 error response.
+A stream it admits is also logged as it opens, at info level, as `stream
+opened` with the procedure and nothing else, so the logs show which process
+holds it.
 
 | What happened | Code | Connect code |
 |---|---|---|

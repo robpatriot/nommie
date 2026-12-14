@@ -5,7 +5,7 @@ import tseslint from "typescript-eslint";
 import noLiteralText from "./eslint-rules/no-literal-text.js";
 
 export default defineConfig(
-  globalIgnores(["dist", "src/gen"]),
+  globalIgnores(["dist", "src/gen", "test-results"]),
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
   reactHooks.configs.flat.recommended,

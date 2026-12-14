@@ -1,6 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { loadEnv } from "vite";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig(({ mode }) => {
   // A worktree's dev server has a port of its own: scripts/dev-env sets the
@@ -27,6 +27,8 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: "node",
       setupFiles: ["src/test/setup.ts"],
+      // The browser test runs under Playwright, against local staging.
+      exclude: [...configDefaults.exclude, "e2e/**"],
       // Styles are left out of tests, except the tokens a test reads as
       // text to check their contrast.
       css: { include: [/tokens\.css\?raw$/] },
