@@ -9,6 +9,7 @@ import { createFakeServer, serverError } from "../test/fakeServer";
 import { createConnectivity } from "./connectivity";
 import { watchGame, type LiveGame } from "./liveGame";
 import {
+  FIRST_MESSAGE_LIMIT_MS,
   FIRST_RETRY_MS,
   INDICATOR_DELAY_MS,
   RETRY_CAP_MS,
@@ -133,9 +134,91 @@ describe("a connection that is dead but open", () => {
     expect(s.versionsAsked()).toEqual([0n]);
 
     await s.clock.advance(1);
-    expect(s.streams.open()).toBe(0);
-    await s.clock.advance(FIRST_RETRY_MS);
     expect(s.versionsAsked()).toEqual([0n, 3n]);
+  });
+
+  it("is left open until the first-message limit when it has delivered nothing, then torn down", async () => {
+    const s = setup();
+    await s.clock.advance(0);
+    await s.clock.advance(FIRST_MESSAGE_LIMIT_MS - 1);
+    expect(s.streams.requests).toHaveLength(1);
+
+    await s.clock.advance(1);
+    expect(s.streams.requests).toHaveLength(2);
+    expect(s.streams.open()).toBe(1);
+  });
+
+  it("opens the next stream at once after a first-message teardown, asking for the version held", async () => {
+    const s = await live(3n);
+    s.streams.end();
+    await s.clock.advance(0);
+    expect(s.versionsAsked()).toEqual([0n, 3n]);
+
+    await s.clock.advance(FIRST_MESSAGE_LIMIT_MS);
+    expect(s.versionsAsked()).toEqual([0n, 3n, 3n]);
+  });
+
+  it("opens attempts that deliver nothing the first-message limit apart, without growing the wait", async () => {
+    const s = setup();
+    await s.clock.advance(0);
+    for (let i = 1; i <= 5; i++) {
+      await s.clock.advance(FIRST_MESSAGE_LIMIT_MS - 1);
+      expect(s.streams.requests).toHaveLength(i);
+      await s.clock.advance(1);
+      expect(s.streams.requests).toHaveLength(i + 1);
+    }
+  });
+
+  it("leaves the back-off as it was after a teardown for silence", async () => {
+    const s = setup();
+    await s.clock.advance(0);
+    s.streams.fail(serverError(ErrorCode.SERVICE_UNAVAILABLE));
+    await s.clock.advance(FIRST_RETRY_MS - 1);
+    expect(s.streams.requests).toHaveLength(1);
+    await s.clock.advance(1);
+    expect(s.streams.requests).toHaveLength(2);
+
+    await s.clock.advance(FIRST_MESSAGE_LIMIT_MS - 1);
+    expect(s.streams.requests).toHaveLength(2);
+    await s.clock.advance(1);
+    expect(s.streams.requests).toHaveLength(3);
+
+    s.streams.fail(serverError(ErrorCode.SERVICE_UNAVAILABLE));
+    await s.clock.advance(2 * FIRST_RETRY_MS - 1);
+    expect(s.streams.requests).toHaveLength(3);
+    await s.clock.advance(1);
+    expect(s.streams.requests).toHaveLength(4);
+  });
+
+  it("keeps an attempt whose first message arrives just inside the first-message limit", async () => {
+    const s = setup();
+    await s.clock.advance(0);
+    await s.clock.advance(FIRST_MESSAGE_LIMIT_MS - 1);
+    s.snapshot(3n);
+    await s.clock.advance(0);
+    expect(s.streams.requests).toHaveLength(1);
+
+    await s.clock.advance(SILENCE_LIMIT_MS - 1);
+    expect(s.streams.requests).toHaveLength(1);
+    await s.clock.advance(1);
+    expect(s.streams.requests).toHaveLength(2);
+  });
+
+  it("reports a first-message teardown as a network failure", async () => {
+    const s = setup();
+    await s.clock.advance(FIRST_MESSAGE_LIMIT_MS);
+    expect(s.streams.requests).toHaveLength(2);
+    expect(s.connectivity.get().failure?.code).toBe("NETWORK_ERROR");
+  });
+
+  it("opens no further stream when closed while an attempt is silent", async () => {
+    const s = setup();
+    await s.clock.advance(0);
+    await s.clock.advance(FIRST_MESSAGE_LIMIT_MS - 1);
+    s.game.close();
+    await s.clock.advance(10 * FIRST_MESSAGE_LIMIT_MS);
+    expect(s.streams.requests).toHaveLength(1);
+    expect(s.streams.open()).toBe(0);
   });
 
   it("is kept while heartbeats arrive", async () => {

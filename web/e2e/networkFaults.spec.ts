@@ -12,13 +12,16 @@ import { setTable } from "./room";
 
 // The limits below are set from the page's timings in
 // web/src/live/timings.ts: 25 s of silence before a stream is torn down
-// (SILENCE_LIMIT_MS), 2 s before the indicator shows (INDICATOR_DELAY_MS),
-// 10 s as the longest wait between retries, 12.5 s with jitter
-// (RETRY_CAP_MS, RETRY_JITTER), and about 10 s for Chromium to give up a
-// dead HTTP/2 connection. A change to a timing may need a limit changed.
+// (SILENCE_LIMIT_MS), 12 s before a new stream that has sent nothing is torn
+// down (FIRST_MESSAGE_LIMIT_MS), 2 s before the indicator shows
+// (INDICATOR_DELAY_MS), 0.5 s as the first wait after a failure, 0.625 s
+// with jitter (FIRST_RETRY_MS, RETRY_JITTER), 10 s as the longest wait,
+// 12.5 s with jitter (RETRY_CAP_MS), and about 10 s for Chromium to give up
+// a dead HTTP/2 connection. A stream torn down for silence is opened again
+// at once. A change to a timing may need a limit changed.
 
-/** Test 1, real time: 25 s silence + 12.5 s longest retry wait + about 10 s for the browser to drop a dead connection = 47.5 s, with a margin. */
-const STRAND_RECOVERY_MS = 60_000;
+/** Test 1, real time: 25 s silence + about 10 s for the browser to drop the dead connection under the attempt opened at once after it + 0.625 s first retry wait = about 35.6 s, with a margin. */
+const STRAND_RECOVERY_MS = 45_000;
 
 /** Test 2, page time passed after the refusal: the 2 s indicator delay, with a margin. */
 const REFUSED_JUMP_MS = 5_000;
@@ -38,19 +41,20 @@ const RESTORED_RECOVERY_MS = 15_000;
 /** Test 3, page time passed while silent: the 25 s silence limit + the 2 s indicator delay + a margin = 30 s. */
 const SILENT_JUMP_MS = 30_000;
 
-/** Test 3, page time passed after the restore: the 25 s silence limit of the attempt left hanging + the 12.5 s longest wait before the next = 37.5 s, with a margin. */
-const SILENT_RESTORED_JUMP_MS = 40_000;
+/** Test 3, page time passed after the restore: the 12 s first-message limit of the attempt left hanging, with a margin. The next attempt is opened at once. */
+const SILENT_RESTORED_JUMP_MS = 15_000;
 
 /**
- * Test 3, real time after that jump, with no further jump: usually about 10 s
- * for the browser to give up the dead HTTP/2 connection (an unanswered
- * ping). Chromium checks a connection only when a request starts on it after
- * about 10 s of nothing received, so when no request during the jumps made it
- * check, the next chance is the page's next attempt: 25 s (the silence limit
- * of an attempt started on it) + 12.5 s (the longest retry wait) + 10 s (the
- * ping) = 47.5 s, with a margin.
+ * Test 3, real time after that jump, with no further jump. Chromium checks
+ * a connection only when a request starts on it after about 10 s of nothing
+ * received, and the jumps take less real time than that, so no attempt
+ * during them starts the check. The attempt opened at the end of the last
+ * jump waits out its 12 s first-message limit in real time, more than
+ * Chromium's 10 s, so the attempt after it starts the check: 12 s + 10 s
+ * (the unanswered ping) + 0.625 s (the first retry wait) = about 22.6 s,
+ * with a margin. Runs take about 22 s.
  */
-const SILENT_RECOVERY_MS = 60_000;
+const SILENT_RECOVERY_MS = 30_000;
 
 /** The game goes on: real time for the other person's page to show a change after the cut person's move. */
 const GOES_ON_MS = 30_000;
