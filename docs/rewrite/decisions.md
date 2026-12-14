@@ -20,7 +20,7 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
 - **Game lifecycle and the lobby:** D-23 to D-29
 - **AI players:** D-30 to D-32
 - **Frontend:** D-33 to D-37
-- **Testing:** D-39 to D-42
+- **Testing:** D-41 to D-42
 - **Process and operations:** D-44 to D-51
 
 ---
@@ -350,7 +350,7 @@ Duplicate attempts by two instances are harmless. An attempt carries no version:
 **Live state**
 
 - One plain object per stream, created outside React, owns the connection and the latest state. Components subscribe to it.
-- It applies an update if its version is higher. It takes its clock and transport as arguments, so it can be tested with fakes (D-39).
+- It applies an update if its version is higher. It takes its clock and transport as arguments, so it can be tested with fakes.
 
 **Optimistic moves**
 
@@ -476,13 +476,6 @@ A full audit against accessibility standards and screen-reader testing are not i
 ---
 
 ## Testing
-
-### D-39 — Time and network-fault testing
-
-Not yet built:
-
-- **Add a small number of real-browser tests** (Playwright, with the network switched off and on) as a final check. Cut the network path itself, by pausing the proxy's container or detaching it from its network. Chromium's offline emulation is no use: it fails new requests but leaves open streams receiving.
-- Start their scenario list from the v2 failures: dead-but-open connection, long outage, reconnect while it is the user's turn, move made while offline, update missed during reconnect.
 
 ### D-41 — Required tests and the v2 scenario checklist
 

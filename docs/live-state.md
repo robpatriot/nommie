@@ -175,4 +175,33 @@ tests replace them, and the server, and nothing else.
 - The scenarios with moves (a reconnect on the viewer's turn, a move made
   while offline, an answer lost after the move landed) are in
   `web/src/game/moves.test.tsx`.
-- No test waits on real time.
+- No test here waits on real time.
+
+### In a real browser
+
+Three tests in `web/e2e/networkFaults.spec.ts` check against local staging
+what a fake cannot show: how Chromium treats a connection that died
+without a word, and whether the page then recovers unaided. Each plays a
+game of two people and two AI players and cuts one person's path while
+the other plays on:
+
+- a connection that goes silent and stays open, then the turn arriving;
+  all on real time;
+- a long outage that fails fast, with the other person's moves missed and
+  the turn arriving during it;
+- a bid made while the network is silent, delivered once it returns.
+
+The cut person's Chromium reaches Caddy through a TCP forwarder in the
+test (`web/e2e/forwarder.ts`), by a host-resolver rule for
+`localhost:8443`. It has three faults: `strand` silences the connections
+open now and lets later ones pass, `silence` silences every connection,
+and `refuse` closes every connection and each new one. `restore` lets new
+connections pass. A connection once silenced never carries another byte,
+so recovery is the work of the page and the browser alone.
+
+The second and third tests pass the cut person's page clock forward with
+Playwright's clock, a second at a time, while the path is cut and once
+after it returns; the browser's own handling of a dead connection is still
+waited for in real time. Their limits are sums of `SILENCE_LIMIT_MS`, the
+retry waits and `INDICATOR_DELAY_MS`, so a change to a timing may need a
+limit there changed.

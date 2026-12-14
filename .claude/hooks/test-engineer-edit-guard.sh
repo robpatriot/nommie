@@ -6,7 +6,7 @@ file=$(jq -r '.tool_input.file_path // empty')
 
 deny() {
   echo "Blocked: $file" >&2
-  echo "test-engineer may write only Go test files (*_test.go) and front-end test files (*.test.ts, *.test.tsx under web/), and nothing under .claude/, .git/, .github/ or scripts/. Report a fault in other code; do not change it." >&2
+  echo "test-engineer may write only Go test files (*_test.go) and front-end test files (*.test.ts, *.test.tsx under web/, and *.spec.ts under web/e2e/), and nothing under .claude/, .git/, .github/ or scripts/. Report a fault in other code; do not change it." >&2
   exit 2
 }
 
@@ -25,5 +25,6 @@ case "$rel" in
   .claude/* | .git/* | .github/* | scripts/*) deny ;;
   *_test.go) exit 0 ;;
   web/*.test.ts | web/*.test.tsx) exit 0 ;;
+  web/e2e/*.spec.ts) exit 0 ;;
 esac
 deny
