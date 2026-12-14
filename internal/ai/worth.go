@@ -43,11 +43,16 @@ func (t table) worth(hand cards, set Settings, leading bool) []float64 {
 		}
 
 		pool, opponents := t.pool(suit), t.opponentCards(suit)
-		safe := 1.0
-		if hasTrump && !isTrump {
-			safe = t.unruffed(suit)
+		// A side-suit card is safe from being trumped on the round it would
+		// win only if no opponent is short of the suit by then.
+		side := hasTrump && !isTrump
+		safe := func(round int) float64 {
+			if !side {
+				return 1
+			}
+			return t.unruffed(suit, round)
 		}
-		above := 0.0 // the worth of the card held just above this one
+		above := 0.0 // the worth of the card held just above this one, before trumping
 		for i := first + length - 1; i >= first; i-- {
 			higher := t.unseenAbove(list[i])
 			// The card wins at once if no opponent holds a higher one. It
@@ -57,21 +62,24 @@ func (t table) worth(hand cards, set Settings, leading bool) []float64 {
 			if isTrump {
 				discount = set.TrumpLaterDiscount
 			}
-			byRank := 0.0
+			byRank, rankWorth := 0.0, 0.0
 			for wait := 0; wait <= min(i-first, higher); wait++ {
-				byRank += holds(wait, pool, higher, opponents) * math.Pow(discount, float64(wait))
+				term := holds(wait, pool, higher, opponents) * math.Pow(discount, float64(wait))
+				byRank += term
+				rankWorth += term * safe(wait+1)
 			}
 			// Or it wins by length: once the cards held above it have been
 			// played, no opponent has any of the suit left.
-			byLength := 0.0
+			byLength, lengthWorth := 0.0, 0.0
 			if rounds := first + length - 1 - i; rounds > 0 {
 				byLength = above * t.allShorterThan(suit, rounds)
-				if hasTrump && !isTrump {
+				if side {
 					byLength *= set.SideLength
 				}
+				lengthWorth = byLength * safe(rounds+1)
 			}
 			above = max(byRank, byLength)
-			worth[i] = above * safe
+			worth[i] = max(rankWorth, lengthWorth)
 			if isTrump {
 				continue
 			}
@@ -108,10 +116,15 @@ func (t table) worth(hand cards, set Settings, leading bool) []float64 {
 	return worth
 }
 
-// scaled returns the chances multiplied by factor, none above 1.
+// scaled returns the chances multiplied by factor, none above 1. A certain
+// winner stays certain: nothing the other seats bid or choose can beat it.
 func scaled(chances []float64, factor float64) []float64 {
 	out := make([]float64, len(chances))
 	for i, chance := range chances {
+		if chance >= 1 {
+			out[i] = 1
+			continue
+		}
 		out[i] = min(chance*factor, 1)
 	}
 	return out

@@ -159,3 +159,51 @@ func TestDealWorthRefusesAViewOfPlay(t *testing.T) {
 		}
 	})
 }
+
+// A trump that no unseen card can beat is a certain winner, and no setting
+// scales its chance.
+func TestDealWorthGivesACertainWinnerExactlyOneChance(t *testing.T) {
+	t.Parallel()
+	rapid.Check(t, func(t *rapid.T) {
+		unit := func(name string) float64 { return rapid.Float64Range(0, 1).Draw(t, name) }
+		set := ai.Settings{
+			LaterRoundDiscount: unit("later"),
+			TrumpLaterDiscount: unit("trumpLater"),
+			SuitLedChance:      unit("suitLed"),
+			RuffVoid:           unit("ruff"),
+			SideLength:         unit("side"),
+			FollowDiscount:     unit("follow"),
+			NoTrumpsChance:     unit("noTrumps"),
+			BidPressure:        unit("pressure"),
+			MinBidScale:        unit("minScale"),
+			MaxBidScale:        unit("maxScale"),
+		}
+		player := ai.NewReckonerPlayer(set)
+		deals, _, _ := dealGame(t, rapid.IntRange(1, engine.Rounds).Draw(t, "rounds"))
+		for _, deal := range deals {
+			for s, view := range deal.seats {
+				suit, ok := view.Trump.Suit()
+				if !ok {
+					continue
+				}
+				// At the deal no card has been played, so the ace of trumps is
+				// the highest trump not yet seen.
+				best := engine.Card{Rank: engine.Ace, Suit: suit}
+				if !slices.Contains(view.Hand, best) {
+					continue
+				}
+				for _, chose := range []bool{false, true} {
+					got, err := player.DealWorth(view, chose)
+					if err != nil {
+						t.Fatal(err)
+					}
+					for _, cw := range got {
+						if cw.Card == best && cw.Chance != 1 {
+							t.Fatalf("seat %d, trump %v, chose %v: %v has chance %v, want exactly 1 (settings %+v)", s, view.Trump, chose, best, cw.Chance, set)
+						}
+					}
+				}
+			}
+		}
+	})
+}
