@@ -177,8 +177,9 @@ type CardWorth struct {
 // view.Hand, the chance the player gives it at the deal of winning a trick
 // under the round's trump. chose says that the viewer chose the trump; when
 // it did not, the chances are discounted as the bidding discounts a hand
-// played under another seat's trump. The scaling by the bids of others is
-// left out, since it depends on the order of bidding rather than the card.
+// played under another seat's trump, except that a certain winner keeps its
+// chance of 1. The scaling by the bids of others is left out, since it
+// depends on the order of bidding rather than the card.
 //
 // The view must be of a seat before any card of the round is played: the
 // valuation at the deal assumes a full hand and a known first leader.

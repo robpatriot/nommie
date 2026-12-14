@@ -2,6 +2,7 @@ package ai
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"pgregory.net/rapid"
@@ -80,16 +81,31 @@ func TestScaled(t *testing.T) {
 	if in[0] != 0.5 || in[1] != 0.9 {
 		t.Errorf("scaled changed its input: %v", in)
 	}
+	// A certain winner stays certain whatever the factor, 0 included.
+	for _, factor := range []float64{0, 0.5, 2} {
+		if got := scaled([]float64{1, 0.5}, factor); got[0] != 1 {
+			t.Errorf("scaled(1, %v) = %v, want 1", factor, got[0])
+		}
+	}
 	rapid.Check(t, func(t *rapid.T) {
-		chances := rapid.SliceOf(rapid.Float64Range(0, 1)).Draw(t, "chances")
+		chance := rapid.OneOf(rapid.Float64Range(0, 1), rapid.Just(1.0))
+		chances := rapid.SliceOf(chance).Draw(t, "chances")
 		factor := rapid.Float64Range(0, 5).Draw(t, "factor")
+		before := slices.Clone(chances)
 		out := scaled(chances, factor)
 		if len(out) != len(chances) {
 			t.Fatalf("%d values for %d chances", len(out), len(chances))
 		}
+		if !slices.Equal(chances, before) {
+			t.Fatalf("scaled changed its input: %v, was %v", chances, before)
+		}
 		for i, v := range out {
-			if v < 0 || v > 1 || !near(v, math.Min(chances[i]*factor, 1)) {
-				t.Fatalf("scaled(%v, %v) = %v", chances[i], factor, v)
+			want := math.Min(chances[i]*factor, 1)
+			if chances[i] >= 1 {
+				want = 1
+			}
+			if v < 0 || v > 1 || !near(v, want) {
+				t.Fatalf("scaled(%v, %v) = %v, want %v", chances[i], factor, v, want)
 			}
 		}
 	})

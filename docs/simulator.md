@@ -312,7 +312,8 @@ random player's seat gives none. The sample won when its seat played it to
 a trick the seat won. Its chance is what `ai.ReckonerPlayer.DealWorth`
 returns: the valuation under the round's trump, taken once trump is chosen
 and before any card is played, scaled by `FollowDiscount` for a seat that
-did not choose trump, as the bidding scales such a hand. The scaling by the
+did not choose trump, as the bidding scales such a hand; a certain winner
+stays at 1. The scaling by the
 bids made earlier is left out, since it depends on the order of bidding,
 not the card. The hands, the chooser, the trump and the cards that won are
 read from the game as it is played.

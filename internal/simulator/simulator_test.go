@@ -361,7 +361,7 @@ func TestPinnedRecord(t *testing.T) {
 	h := newHeader(t, 1, 4, "reckoner", "random", "random", "random")
 	data, _ := record(t, h, 4)
 	sum := sha256.Sum256(data)
-	const pinned = "f12ffdc96303efdf9d21c1a3e7e764e1bfbfa1bd2da961b7c945826d55a5d76e"
+	const pinned = "86dfc00d3830ea12995d0ba3699e580b341ce7e61f16ba48fdf480b29cefb90e"
 	if got := hex.EncodeToString(sum[:]); got != pinned {
 		t.Errorf("record hash is %s, pinned %s", got, pinned)
 	}

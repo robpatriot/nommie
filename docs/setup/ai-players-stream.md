@@ -151,7 +151,8 @@ All of it is in `internal/ai`, with one change to the engine.
   wins.
 - `ReckonerPlayer.DealWorth`, the one exported view into the valuation:
   each card's chance at the deal, under the round's trump, scaled by
-  `FollowDiscount` for a seat that did not choose trump. `simulator worth`
+  `FollowDiscount` for a seat that did not choose trump; a certain winner
+  stays at 1. `simulator worth`
   replays a record and sets these chances against how often each card won,
   by hand size, chooser, and suit, rank and length kinds
   (`docs/simulator.md`, "The valuation against tricks").
@@ -166,15 +167,19 @@ Tests cover the toolkit's facts, that every move is legal, that a game
 replays identically and that a faulty player cannot stop a game. They do not
 check how the player chooses.
 
-**Measured.** Four copies of the player, 2,400 games: mean score 188.37
-(seed 1) and 188.51 (seed 2); bids made 54.8%; mean bid 1.78 against mean
-tricks 1.77; a mean decision takes about 75 µs. By hand size, seed 1:
+**Measured.** Four copies of the player, 2,400 games: mean score 191.18
+(seed 1) and 191.53 (seed 2); bids made 55.8% and 56.0%; mean bid 1.66 and
+1.65 against mean tricks 1.77. A decision takes about 20 µs on average and
+0.8 ms at the longest with one game at a time (`-workers 1`, seed 1); with
+the default 16 at once, about 90 µs, the longest from 24 to 89 ms. By hand
+size, seed 1
+(`just simulate bids -by hand,chose <record>`):
 
 | Hand size | Mean bid, chooser and not | Mean tricks, chooser and not |
 |---|---|---|
-| 2 cards | 1.56, 0.23 | 1.44, 0.19 |
-| 8 cards | 3.77, 1.48 | 3.93, 1.36 |
-| 13 cards | 5.60, 2.44 | 5.86, 2.38 |
+| 2 cards | 1.55, 0.24 | 1.43, 0.19 |
+| 8 cards | 3.68, 1.28 | 3.95, 1.35 |
+| 13 cards | 5.41, 2.19 | 5.75, 2.42 |
 
 Every number in `DefaultSettings` is still a judgement; "The numbers"
 below says what was tried.
@@ -187,33 +192,41 @@ below says what was tried.
   and a card is valued as a chance, not as something the player can choose
   to win or lose with.
 - Nothing estimates whether a later bidder goes higher.
-- What the calibration report shows at hands of 10 to 13 cards, with both
-  corrections of "The cause: trumps valued too low" in. Each figure is the
-  chance given, then how often the card won, seed 1 then seed 2, from
+- What the calibration report shows at hands of 10 to 13 cards, with the
+  corrections of "The cause: trumps valued too low" and "Two faults of the
+  valuation, corrected" in. Each figure is the chance given, then how often
+  the card won, seed 1 then seed 2, from
   `just simulate worth -hands 10-13 -by chose,suit,rank,length -player a=reckoner <record>`
-  on the two baseline runs of 2,400 games of four Reckoners:
-  - A seat that did not choose trump has every card scaled by
-    `FollowDiscount`, a certain winner included: the highest trump out
-    (`trump`, `top`) is given 0.850 at every length and wins every time,
-    on both seeds.
-  - Long side suits are trumped more than `unruffed` allows, since it looks
-    only at the first round: the top card of a side suit of five or more is
-    given 0.871 and 0.875 by the seat that chose trump and wins 0.793 and
-    0.758 of the time; the second, where the seat did not choose, 0.452
-    against 0.309 and 0.299. The third, there, 0.270 and 0.272 against
-    0.145 and 0.146.
-  - A low card of a side suit is given 0.004 to 0.036 and wins 0.032 to
-    0.127. Part of that is tricks nobody wanted, and tricks taken once the
+  on two runs of 2,400 games of `a=reckoner reckoner reckoner reckoner`:
+  - The highest trump out (`trump`, `top`) is given 1.000 by every seat at
+    every length and wins every time.
+  - The top card of a side suit of five or more is still given too much:
+    0.862 and 0.865 against 0.787 and 0.792 by the seat that chose trump,
+    0.718 against 0.632 and 0.658 otherwise. A top card wins on the first
+    round, which the correction left as it was.
+  - The second and third cards of a side suit are now given too little at
+    every length. Where the seat did not choose trump, second: 0.343 and
+    0.350 against 0.474 and 0.471 in a holding of one or two, 0.355
+    against 0.419 and 0.415 in three or four, 0.266 against 0.310 and
+    0.304 in five or more; third: 0.080 against 0.221 and 0.215, 0.104 and
+    0.105 against 0.212 and 0.207, 0.056 and 0.057 against 0.134 and
+    0.144. Where it chose, the gaps are larger: second 0.33 to 0.42 against
+    0.49 to 0.56, third 0.06 to 0.12 against 0.24 to 0.36. Raising
+    `LaterRoundDiscount` to close them loses ("Two faults of the valuation,
+    corrected").
+  - A low card of a side suit is given 0.002 to 0.005 and wins 0.035 to
+    0.116. Part of that is tricks nobody wanted, and tricks taken once the
     bid was passed.
   - A low trump in a short holding is given too much. In a holding of one
-    or two: 0.338 and 0.329 against 0.229 and 0.240 for the seat that
-    chose, 0.256 and 0.258 against 0.170 and 0.172 otherwise. In a holding
-    of three or four the seat that chose is about right (0.392 against
-    0.415 and 0.417); the others are given 0.276 and 0.277 against 0.221
-    and 0.229.
-  - The third-highest trump out is still low for the seat that chose: in
-    a holding of three or four 0.596 and 0.599 against 0.748 and 0.759; of
-    five or more 0.672 against 0.832 and 0.823.
+    or two: 0.342 and 0.340 against 0.199 and 0.209 for the seat that
+    chose, 0.256 and 0.257 against 0.155 and 0.158 otherwise. In a holding
+    of three or four the seat that chose is about right (0.395 and 0.394
+    against 0.395 and 0.386); the others are given 0.276 against 0.211 and
+    0.206.
+  - The second- and third-highest trumps out are low for the seat that
+    chose: second, 0.816 and 0.818 against 0.892 and 0.893 in a holding of
+    three or four; third, 0.593 and 0.595 against 0.769 and 0.741 in three
+    or four, 0.670 and 0.674 against 0.823 and 0.832 in five or more.
 
   How often a card won includes what the player chose to do (a seat with
   its bid ducks; a seat past it takes everything), so it is not a pure
@@ -298,7 +311,8 @@ The judged numbers were tried one at a time, in the old player, on seed 1,
 against copies; none was confirmed on a second seed or measured in the new
 player. The rows for `RuffVoid` and `RuffSingleton` describe the old model
 of trumping, in which a trump could ruff only a side suit held void or
-singleton, once; `RuffSingleton` is gone.
+singleton, once; `RuffSingleton` is gone. Three of them were measured
+again in a recent player: see "Two faults of the valuation, corrected".
 
 | Number | Default | Tried | Score |
 |---|---|---|---|
@@ -586,22 +600,110 @@ among three of the new player: `LeadBidShift=1` −0.69 ±0.57 and
 −0.34 ±0.57; `FollowBidShift=1` −1.86 ±0.47 and −2.18 ±0.49. What the
 calibration still shows is under "Known simplifications".
 
+## Two faults of the valuation, corrected
+
+The calibration report showed two faults, both now corrected, with no
+switch and no new number:
+
+- **A side-suit card is protected for the round on which it would win.**
+  `unruffed` takes the round: an opponent can trump round `r` of a suit if
+  it holds fewer than `r` cards of it and holds a trump. A card that wins
+  by rank after `wait` higher cards have been drawn uses round `wait + 1`;
+  one that wins by length after `rounds` cards held above it uses round
+  `rounds + 1`. Before, every card used the first round.
+- **A certain winner is not scaled.** `scaled` leaves a chance of 1 at 1,
+  in the bidding, the choice of trump and `DealWorth`: neither the bids of
+  others nor `FollowDiscount` can change a card nothing unseen beats.
+  Before, the highest trump out was given 0.850 by a seat that did not
+  choose trump.
+
+Each figure is the changed seat's mean final score less the unchanged
+seat's, with its 95% margin, seed 1 then seed 2, at 2,400 games unless
+9,600 is stated. Copies: the candidate against three of the base player.
+Own table: the candidate less the base player in one seat, among three of
+the candidate. Mixed: the candidate, one base player and two random
+players. They were played by a temporary build with switches, checked to
+play the same games as `main` with the switches off, so the records replay
+only under that build; the figures are kept, not the records.
+
+**The round of trumping**, against the previous player:
+
+| Line-up | Seed 1 | Seed 2 |
+|---|---|---|
+| Copies | +2.81 ±0.71 | +3.32 ±0.73 |
+| Own table | +2.46 ±0.71 | +3.49 ±0.72 |
+| Mixed | −0.09 ±0.66 | −0.38 ±0.67 |
+| Mixed, 9,600 games | −0.22 ±0.34 | +0.05 ±0.34 |
+
+Rejected: the round for winning by rank only (copies +2.34 ±0.70 and
++2.98 ±0.72, own table +2.11 ±0.70 and +3.34 ±0.71, mixed at 9,600 games
+−0.41 ±0.33 and −0.21 ±0.33); and a weaker form with a strength, whose gain
+rose with the strength up to full strength, which needs no number:
+
+| Strength | Copies | Own table |
+|---|---|---|
+| 0.25 | +0.89 ±0.49, +1.47 ±0.47 | +1.00 ±0.47, +1.19 ±0.47 |
+| 0.5 | +1.80 ±0.60, +2.57 ±0.61 | +2.07 ±0.60, +2.52 ±0.59 |
+| 0.75 | +2.38 ±0.68, +3.22 ±0.68 | +1.78 ±0.67, +3.22 ±0.66 |
+| 1 (built) | +2.81 ±0.71, +3.32 ±0.73 | +2.46 ±0.71, +3.49 ±0.72 |
+
+**A certain winner not scaled**, 9,600 games:
+
+| Base player | Line-up | Seed 1 | Seed 2 |
+|---|---|---|---|
+| The previous player | Copies | +0.19 ±0.09 | +0.06 ±0.09 |
+| | Own table | +0.17 ±0.09 | +0.06 ±0.09 |
+| With the round of trumping | Copies | +0.15 ±0.08 | +0.12 ±0.08 |
+| | Own table | +0.14 ±0.08 | +0.15 ±0.08 |
+| | Mixed | +1.42 ±0.12 | +1.44 ±0.12 |
+
+Rejected: exempting a certain winner from `FollowDiscount` but not from
+the scaling by bids made (copies +0.07 ±0.06 and +0.06 ±0.06, own table
++0.07 ±0.06 and +0.07 ±0.06). It needs a second scaling function and gains
+half as much.
+
+**Both together**, against the previous player:
+
+| Line-up | Seed 1 score | Seed 1 wins | Seed 2 score | Seed 2 wins |
+|---|---|---|---|---|
+| Copies | +3.04 ±0.72 | +2.9% ±1.8% | +3.59 ±0.74 | +4.6% ±1.8% |
+| Own table | +2.69 ±0.72 | +3.7% ±1.7% | +3.65 ±0.73 | +3.6% ±1.7% |
+| Mixed | +1.56 ±0.68 | +0.3% ±1.8% | +1.17 ±0.69 | +2.4% ±1.9% |
+
+**Numbers measured in the previous player**, from the command line, on two
+seeds:
+
+| Candidate | Copies | Own table | Mixed |
+|---|---|---|---|
+| `SuitLedChance=0.18` | +1.12 ±0.80, +1.64 ±0.79 | +1.14 ±0.82, +1.33 ±0.80 | −1.31 ±0.71, −2.22 ±0.72 |
+| `BidPressure=0.8` | −0.60 ±0.36, −0.39 ±0.36 | −0.64 ±0.36, −0.61 ±0.37 | −2.00 ±0.37, −2.21 ±0.36 |
+
+`SuitLedChance=0.18` gains against copies and in its own table and clearly
+loses in mixed, with the share of wins down 3.3% ±1.9% and 3.1% ±1.9%
+there and 2.0% ±1.8% in own table on seed 1: not moved. `BidPressure=0.8`
+loses everywhere: not moved. Neither was measured again with the two
+corrections in.
+
+**`LaterRoundDiscount=0.8` with the round of trumping in** loses: copies
+−4.01 ±0.60 and −3.70 ±0.62, own table −5.00 ±0.65 and −4.13 ±0.66. The
+report shows the second and third cards of a side suit given too little,
+and raising this number is the obvious answer; it is the wrong one. A
+player does better valuing those cards below how often they win: how often
+a card won is not what it is worth to a player that must make its bid
+exactly.
+
 ## What is left, in order
 
 1. **The simulator**, in its own stream. Done.
 2. **Calibrate Reckoner:** bids against tricks, then each switch
    with and without, then the numbers. Done for the switches. The valuation
    of trumps was corrected, worth about seven points ("Why higher bids
-   lose"); the numbers have not been tried in the new player. The
-   calibration report, `simulator worth`, is built. One unit is left:
-   - **One unit on the valuation, limited to two faults** of "Known
-     simplifications": a certain winner scaled by `FollowDiscount`, and long
-     side suits trumped after the first round. The other findings are read
-     again from the report afterwards and not fixed in this unit: the low
-     side cards reflect play as much as valuation, and the two findings on
-     trumps may move with these fixes. Its design session also measures
-     `SuitLedChance` 0.18 and `BidPressure` 0.8 in the present player, on
-     two seeds, from the command line.
+   lose"). The calibration report, `simulator worth`, is built, and the
+   two faults it showed are corrected, worth about three points ("Two
+   faults of the valuation, corrected"). Of the numbers, only
+   `SuitLedChance`, `BidPressure` and `LaterRoundDiscount` have been tried
+   in a recent player. The report's remaining findings are under "Known
+   simplifications".
 3. **The sampling player** (point 9), as one switch. Its design session
    first measures whether enough playings-through fit in the limit of
    point 5. An estimate, not a measurement: at about 75 µs a decision, one
@@ -699,16 +801,22 @@ Later, as a stage needs it:
 
 These are points to raise, not a plan of the next unit.
 
-- The next unit is the one on the valuation of stage 2, limited to two
-  faults: a certain winner scaled by `FollowDiscount`, and long side suits
-  trumped after the first round. The report's figures for both, at hands
-  of 10 to 13 on two seeds, are under "Known simplifications"; read them
-  again from the report after each fix.
-- The baseline records the figures came from were played by a modified
-  build of the report's branch, so they replay only under that build.
-  Play the two baselines again at `main` before using `worth` on them.
-- Every number in "The numbers" was tried in a player two models old and
-  none in the new one.
+- The top card of a long side suit is still given too much, and nothing
+  in the two corrections explains it.
+- The two findings on trumps under "Known simplifications" (a low trump in
+  a short holding given too much, the second- and third-highest trumps too
+  little for the seat that chose) are to be read again.
+- The mixed line-up gained ten times as much from not scaling a certain
+  winner as the other line-ups did. That says the random players leave
+  certain winners unclaimed and says nothing about strength.
+- The second and third cards of a side suit are given less than they win,
+  yet raising `LaterRoundDiscount` to match loses: how often a card won is
+  not what it is worth to a player that must make its bid exactly.
+- Records played by a build replay only under that build. Play the
+  baselines again at `main` before using `worth` on them.
+- Of "The numbers", `SuitLedChance` and `BidPressure` were measured in the
+  player before the two corrections and `LaterRoundDiscount` with the
+  first of them; the rest were tried in a player three models old.
 - The mixed line-up should become one player of each kind when the
   sampling player exists.
 - Every result so far is against copies or the random player.
@@ -723,6 +831,11 @@ These are points to raise, not a plan of the next unit.
 
 ## Learned the hard way
 
+- The simulator's decision times are wall time with 16 games at once: the
+  same games gave a longest of 89 ms with the default workers and 0.8 ms
+  with `-workers 1`.
+- `simulate worth -player a=reckoner` needs a record played with that
+  label; a record of four unlabelled copies names only `reckoner`.
 - Planting faults in the code while a reviewer reads the same files shows
   the reviewer a fault that is not there. Do one, then the other.
 - A trump that nothing unseen beats is still not a sure winner while a
