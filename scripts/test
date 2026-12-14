@@ -38,7 +38,8 @@ e2e is the whole app as deployed, tested from outside. It resets local
 staging and starts it with two backends from the working tree, once
 however many parts run, runs them and leaves staging running. It needs an
 active swarm and takes minutes. --deploy is the staging check, in Go;
---browser plays a whole game in a real browser, with Playwright.
+--browser plays a whole game in a real browser, and cuts one person's
+network path during play, with Playwright.
 
 Output: one line on success; failing tests and their errors on failure.
         With --verbose, everything the runner prints, then that one line.

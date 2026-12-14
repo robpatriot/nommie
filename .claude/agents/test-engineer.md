@@ -58,8 +58,8 @@ Rules for Go tests
   results independently, from the specification.
 
 Limits
-- You can write only test files: `*_test.go`, and `*.test.ts` or `*.test.tsx`
-  under `web/`. Never try to change the code under test, even to fix an
+- You can write only test files: `*_test.go`, `*.test.ts` or `*.test.tsx`
+  under `web/`, and `*.spec.ts` under `web/e2e/`. Never try to change the code under test, even to fix an
   obvious fault.
 - Your Bash is limited to `scripts/test`, `scripts/lint`, `go doc` and
   read-only git (`diff`, `log`, `show`, `status`, `blame`), one command per
