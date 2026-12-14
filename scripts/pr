@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+# Single entry point for sending a branch's work up to be merged. The order
+# of the steps lives here and nowhere else: the plan removed, the commit,
+# origin/main merged in, the push, the pull request and its automatic merge.
+set -u
+
+usage() {
+  cat <<'EOF'
+Usage: scripts/pr < MESSAGE
+
+Sends the work on this checkout's branch up to be merged, once it has been
+approved:
+
+  1. removes the unit's plan (everything under plans/) and commits every
+     change in the working tree with MESSAGE;
+  2. merges origin/main into the branch, so that the pull request is up to
+     date with main;
+  3. pushes the branch;
+  4. opens a pull request titled and described by MESSAGE, unless the
+     branch has one open;
+  5. sets the pull request to merge by squash when its checks pass, as one
+     commit that carries the pull request's title and description.
+
+MESSAGE is read from standard input: a subject line, then a blank line and
+a body if there is one. It is needed when there is anything to commit or no
+pull request is open.
+
+Run it again, with no message, to bring an open pull request up to date
+after main has moved, or to conclude a merge of origin/main whose conflicts
+have been resolved and staged.
+
+If origin/main conflicts with the branch, the merge is left in the working
+tree for the conflicts to be resolved, nothing is pushed and the automatic
+merge of an open pull request is cancelled.
+
+  -h, --help
+
+Exit: 0 done, 1 failed, 2 usage error
+EOF
+}
+
+die() { echo "pr: $*" >&2; exit 1; }
+
+case ${1:-} in
+  -h|--help) usage; exit 0 ;;
+  "") ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+cd "$(dirname "$0")/.." || exit 2
+
+for tool in gh jq; do
+  command -v "$tool" >/dev/null || die "$tool is not installed"
+done
+
+branch=$(git symbolic-ref --quiet --short HEAD) || die "no branch is checked out"
+[ "$branch" != main ] || die "this checkout is on main; work goes up from a task's branch"
+
+message=""
+[ -t 0 ] || message=$(cat)
+subject=""
+body=""
+if [ -n "$message" ]; then
+  subject=$(printf '%s\n' "$message" | sed -n 1p)
+  [ -n "$subject" ] || die "the message's first line is its subject and must not be empty"
+  [ -z "$(printf '%s\n' "$message" | sed -n 2p)" ] ||
+    die "the message's second line must be blank, between the subject and the body"
+  body=$(printf '%s\n' "$message" | tail -n +3)
+  if printf '%s\n' "$message" | grep -Eiq '^co-authored-by:|generated with \[?claude'; then
+    die "the message carries AI attribution; remove it"
+  fi
+fi
+
+git fetch --quiet origin main || die "origin/main could not be fetched"
+
+pr=$(gh pr list --head "$branch" --state open \
+  --json number,title,body,url,autoMergeRequest --jq '.[0] // empty') ||
+  die "GitHub could not be asked for the branch's pull request"
+
+number=""
+auto=""
+if [ -n "$pr" ]; then
+  number=$(jq -r .number <<<"$pr")
+  auto=$(jq -r '.autoMergeRequest // empty' <<<"$pr")
+fi
+
+merging=""
+! git rev-parse --quiet --verify MERGE_HEAD >/dev/null || merging=yes
+
+# Every refusal comes before the working tree is touched.
+if [ -z "$pr" ]; then
+  [ -n "$subject" ] ||
+    die "the branch has no open pull request, so a message is needed on standard input"
+  # Sent up again, a branch whose pull request has merged would get a
+  # second one, and a tip that cleanup no longer recognises as merged.
+  merged=$(gh pr list --head "$branch" --state merged --json number,headRefOid \
+    --jq '.[] | "\(.number) \(.headRefOid)"') ||
+    die "GitHub could not be asked for the branch's merged pull requests"
+  while read -r merged_number merged_head; do
+    [ -n "$merged_head" ] || continue
+    ! git merge-base --is-ancestor "$merged_head" HEAD 2>/dev/null ||
+      die "pull request #$merged_number has already merged this branch; further work needs a new branch"
+  done <<<"$merged"
+  # A branch whose only content is its plan is a unit waiting to be
+  # implemented. Removing the plan would leave nothing, and could lose a
+  # plan that was never committed.
+  if [ -z "$(git status --porcelain -- . ':(exclude)plans')" ] &&
+    git diff --quiet origin/main...HEAD -- . ':(exclude)plans'; then
+    die "the branch holds nothing to send up apart from any plan"
+  fi
+fi
+if [ -n "$merging" ]; then
+  unresolved=$(git diff --name-only --diff-filter=U)
+  [ -z "$unresolved" ] ||
+    die "a merge is in progress with conflicts not yet resolved and staged:"$'\n'"$unresolved"
+elif [ -z "$subject" ]; then
+  if [ -n "$(git status --porcelain -- . ':(exclude)plans')" ] || [ -n "$(git ls-files -- plans)" ]; then
+    die "there are changes to commit, so a message is needed on standard input"
+  fi
+fi
+
+if [ -n "$merging" ]; then
+  rm -rf plans
+  git add -A || die "the changes could not be staged"
+  git commit --quiet --no-edit || die "the merge could not be committed"
+  echo "pr: concluded the merge in progress"
+else
+  # A plan restored for a review is untracked, so it is removed before
+  # staging and not only from the index.
+  rm -rf plans
+  git add -A || die "the changes could not be staged"
+  if ! git diff --cached --quiet; then
+    printf '%s\n' "$message" | git commit --quiet -F - || die "the commit failed"
+    echo "pr: committed $(git log -1 --format='%h %s')"
+  fi
+fi
+
+before=$(git rev-parse HEAD)
+# By default git would replace an ignored file that main has since begun to
+# track.
+if ! git merge --quiet --no-edit --no-overwrite-ignore origin/main; then
+  git rev-parse --quiet --verify MERGE_HEAD >/dev/null ||
+    die "origin/main could not be merged into the branch. Nothing was pushed"
+  if [ -n "$auto" ]; then
+    gh pr merge "$number" --disable-auto ||
+      echo "pr: the pull request's automatic merge could not be cancelled; cancel it by hand" >&2
+  fi
+  die "origin/main conflicts with the branch. Nothing was pushed. The merge is left in the working tree: resolve the conflicts, stage them and have the result reviewed, then run scripts/pr again"
+fi
+[ "$(git rev-parse HEAD)" = "$before" ] || echo "pr: merged origin/main in"
+
+git push --quiet -u origin "$branch" || die "the push failed"
+
+if [ -z "$pr" ]; then
+  url=$(gh pr create --base main --head "$branch" --title "$subject" --body "$body") ||
+    die "the branch was pushed, but the pull request could not be opened"
+  url=$(printf '%s\n' "$url" | tail -n 1)
+  number=${url##*/}
+  title=$subject
+  description=$body
+else
+  url=$(jq -r .url <<<"$pr")
+  title=$(jq -r .title <<<"$pr")
+  description=$(jq -r .body <<<"$pr")
+fi
+
+# Left to itself the squash commit lists the message of every commit on the
+# branch, the plan's and each merge of main among them.
+if [ -z "$auto" ]; then
+  gh pr merge "$number" --auto --squash --subject "$title (#$number)" --body "$description" ||
+    die "pull request #$number is open at $url, but could not be set to merge automatically"
+fi
+
+echo "pr: #$number $url is up to date with main and merges by squash when its checks pass"
