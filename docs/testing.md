@@ -95,6 +95,12 @@ exit codes.
   those unit tests twice.
 
 ## Go
+- The simulator's tests (`internal/simulator`, `cmd/simulator`) run only
+  when their packages are named:
+  `scripts/test backend --unit -- ./internal/simulator ./cmd/simulator`.
+  The simulator is an offline tool, not part of the game, and its tests
+  play many whole games. Run them after changing the simulator, or when its
+  results are in doubt. Lint still checks their code on every run.
 - Every run uses the race detector, except for `internal/engine`, where it
   made the tests several times slower. That package and its tests start no
   goroutines, which a test in the package checks. Its tests may run in
