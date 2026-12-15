@@ -10,9 +10,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -286,10 +288,18 @@ func backendTag(t *testing.T) string {
 // runs now, within the limit. extraEnv is added to the environment.
 func deploy(t *testing.T, limit time.Duration, extraEnv ...string) (string, time.Duration, error) {
 	t.Helper()
+	return deployFrom(t, filepath.Join(repoRoot(t), "deploy"), limit, extraEnv...)
+}
+
+// deployFrom is deploy for the script and files in the given folder, which
+// is a copy of deploy/ when a test needs to change a file without touching
+// the checkout.
+func deployFrom(t *testing.T, folder string, limit time.Duration, extraEnv ...string) (string, time.Duration, error) {
+	t.Helper()
 	tag := backendTag(t)
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(repoRoot(t), "deploy", "deploy"), "local")
+	cmd := exec.CommandContext(ctx, filepath.Join(folder, "deploy"), "local")
 	cmd.Dir = repoRoot(t)
 	cmd.Env = append(cmd.Environ(), "IMAGE_TAG="+tag, "BACKEND_REPLICAS=2")
 	cmd.Env = append(cmd.Env, extraEnv...)
@@ -297,6 +307,40 @@ func deploy(t *testing.T, limit time.Duration, extraEnv ...string) (string, time
 	start := time.Now()
 	out, err := cmd.CombinedOutput()
 	return string(out), time.Since(start), err
+}
+
+// copyDir copies the files of src into dst with their modes, so the deploy
+// script stays executable.
+func copyDir(t *testing.T, src, dst string) {
+	t.Helper()
+	err := filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(src, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(dst, rel)
+		if d.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(target, data, info.Mode().Perm())
+	})
+	if err != nil {
+		t.Fatalf("copying %s: %v", src, err)
+	}
 }
 
 // requireTwoBackends fails unless the backend service shows 2/2.

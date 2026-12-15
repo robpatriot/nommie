@@ -105,6 +105,77 @@ wait_healthy() {
   done
 }
 
+# How long a task must have been running to count as settled. Swarm watches
+# a new task this long, but only during an update: a first deploy, whose
+# services were created before the migration, and a deploy of the same
+# images again start none, and a task that crashes a few seconds after it
+# starts would otherwise count. Five seconds is Swarm's own monitoring
+# period.
+STABLE_FOR=5
+
+# settled_tasks SERVICE prints how many tasks of the service's current spec
+# have been running for STABLE_FOR seconds. The filter _up-to-date=true,
+# undocumented, keeps the tasks of the current spec, as Docker's own wait
+# does; a daemon that does not know it answers with an error. A task can go
+# between the listing and its inspection, so one that cannot be inspected
+# is not counted and the next round looks again.
+settled_tasks() {
+  local ids tasks state since now count=0
+  ids=$(docker service ps -q --no-trunc --filter _up-to-date=true \
+    --filter desired-state=running "$1") || return 1
+  if [ -n "$ids" ]; then
+    # shellcheck disable=SC2086 # one argument for each id
+    tasks=$(docker inspect --type task \
+      --format '{{.Status.State}} {{json .Status.Timestamp}}' $ids 2>/dev/null) || true
+    now=$(date +%s)
+    # The plain timestamp ends in Go's "+0000 UTC", which date cannot read;
+    # its JSON form is RFC 3339.
+    while read -r state since; do
+      [ "$state" = running ] || continue
+      since=$(date -d "${since//\"/}" +%s) || return 1
+      ((now - since < STABLE_FOR)) || count=$((count + 1))
+    done <<<"$tasks"
+  fi
+  echo "$count"
+}
+
+# wait_converged waits until every service of the main stack runs as many
+# settled tasks of its current spec as it has replicas, with no update under
+# way. It fails at once when an update stops in any other state, and at
+# STEP_TIMEOUT for the whole stack. Swarm goes on with an update after the
+# script has given up.
+#
+# Neither question is enough alone. The update status is empty both when
+# there is nothing to update and when Swarm has not started yet. The count
+# of tasks of the current spec is short after a change until Swarm has made
+# new ones, and by then it has set the status: so the tasks are read before
+# the status, or an update starting between the two reads could be missed.
+wait_converged() {
+  local deadline=$((SECONDS + STEP_TIMEOUT)) services service wanted settled status waiting
+  services=$(docker stack services "$STACK" --format '{{.Name}}')
+  [ -n "$services" ] || { log "$STACK has no services"; return 1; }
+  while :; do
+    waiting=
+    for service in $services; do
+      wanted=$(docker service inspect "$service" --format '{{.Spec.Mode.Replicated.Replicas}}')
+      settled=$(settled_tasks "$service")
+      status=$(docker service inspect "$service" \
+        --format '{{with .UpdateStatus}}{{.State}} {{.Message}}{{end}}')
+      case ${status%% *} in
+        '' | completed) ((settled == wanted)) || waiting+=" $service ($settled/$wanted)" ;;
+        updating) waiting+=" $service ($settled/$wanted, updating)" ;;
+        *)
+          log "$service: update ${status%% *}: ${status#* }"
+          return 1
+          ;;
+      esac
+    done
+    [ -n "$waiting" ] || return 0
+    ((SECONDS < deadline)) || { log "not converged within ${STEP_TIMEOUT}s:$waiting"; return 1; }
+    sleep 1
+  done
+}
+
 # check_site asks the site, from outside the stack and through Caddy, for
 # its page and for one call of the API that only a backend answers. Its
 # address is read from the Caddy service as deployed, so that it is written
@@ -152,10 +223,11 @@ wait_healthy "${STACK}_postgres"
 run_job migrate
 
 log "updating $STACK to $IMAGE_TAG with $BACKEND_REPLICAS backend(s)"
-# Waits, service by service, until each runs its new tasks, healthy where
-# it has a health check, and fails when an update pauses. The old tasks
-# then keep serving.
-stack_deploy --detach=false "${main_stack[@]}" "$STACK"
+# A paused update leaves the old tasks serving. wait_converged is called
+# plainly: in an `if` or before `||`, set -e would be off inside it and a
+# failing Docker command passed over.
+stack_deploy --detach=true "${main_stack[@]}" "$STACK"
+wait_converged
 
 run_job publish
 

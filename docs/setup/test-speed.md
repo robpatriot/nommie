@@ -43,6 +43,13 @@ Postgres round trips. An execution trace shows the waits (`-trace`, then
   needs it to stay free.
 - **Front-end tests under `node`**, with jsdom only where a test needs a
   page.
+- **The deploy script waits for convergence itself**: it sends the main
+  stack detached and polls Swarm, where `docker stack deploy
+  --detach=false` waited five seconds on every unchanged service. A deploy
+  with nothing changed went from about 22 s to 6 to 7 s locally; a backend
+  that crashes after starting fails the deploy in about 9 s. The deploy
+  tests gained a broken-`Caddyfile` case. CI's `scripts/test e2e` step
+  was 236 to 292 s before.
 
 ## Where the time goes now
 
@@ -62,10 +69,10 @@ examined.
 
 ## Next
 
-**E2E and CI time.** Three units, each with a design session of its own,
-in this order: the deploy script waiting for convergence itself; faster
-image builds and Playwright install; the browser tests on two workers,
-after the fault tests' silent-network follow-up has merged. The
+**E2E and CI time.** Two units, each with a design session of its own,
+in this order: faster image builds and Playwright install; the browser
+tests on two workers, after the fault tests' silent-network follow-up has
+merged. The
 measurements, the facts each design rests on and the decisions each must
 settle are in `test-speed-e2e-findings.md`.
 
