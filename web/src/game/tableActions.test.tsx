@@ -13,11 +13,12 @@ import { PlayView } from "../table/PlayView";
 import type { User } from "../gen/nommie/v1/user_pb";
 import {
   driveStreams,
+  emptyLobby,
   type GameStreams,
   type UserStreams,
 } from "../test/drivenStreams";
 import { settle } from "../test/fakeClock";
-import { aUser, createFakeServer } from "../test/fakeServer";
+import { aUser, createFakeServer, type ReceivedCall } from "../test/fakeServer";
 import {
   biddingGame,
   cards,
@@ -29,6 +30,14 @@ import {
   type TrickSpec,
 } from "../test/gameSnapshots";
 import { renderApp, t } from "../test/renderApp";
+
+/**
+ * The calls that are not the lobby's stream, which the page going home
+ * opens by itself.
+ */
+function notLobby(calls: readonly ReceivedCall[]) {
+  return calls.filter((call) => !call.procedure.endsWith("/WatchLobby"));
+}
 
 /** The room of game 7 on the fake server; every action is accepted. */
 function setup(options: { user?: User } = {}) {
@@ -45,6 +54,7 @@ function setup(options: { user?: User } = {}) {
       leaveGame: () => ({ version: 0n, deleted: false }),
       deleteGame: () => ({}),
     },
+    lobby: { watchLobby: emptyLobby },
   });
   const app = renderApp({ server, path: "/games/7" });
   let version = 0n;
@@ -195,7 +205,7 @@ describe("the table's actions", () => {
     await room.settled();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(room.history.location.pathname).toBe("/");
-    expect(room.server.received.slice(before)).toEqual([]);
+    expect(notLobby(room.server.received.slice(before))).toEqual([]);
   });
 
   it("call TakeSeatBack from Take your seat back", async () => {
@@ -395,7 +405,7 @@ describe("the table's actions during a hold", () => {
     await room.settled();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(room.history.location.pathname).toBe("/");
-    expect(room.server.received.slice(before)).toEqual([]);
+    expect(notLobby(room.server.received.slice(before))).toEqual([]);
   });
 });
 

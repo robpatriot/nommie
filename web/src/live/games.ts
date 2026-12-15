@@ -1,4 +1,5 @@
 import type { Api } from "../api/client";
+import type { GameSnapshot } from "../gen/nommie/v1/game_pb";
 import {
   createDisplay,
   type Display,
@@ -62,6 +63,12 @@ export interface Games {
   readonly action: (gameId: bigint) => RoomAction | null;
   /** Starts a room action on a game being used: `RoomActions.run`. */
   readonly run: (gameId: bigint, action: RoomAction) => Promise<boolean>;
+  /**
+   * Resolves with the first snapshot of a game being used, or with null
+   * once it is found to be deleted or missing. A game not being used, or
+   * closed while this waits, also gives null.
+   */
+  readonly ready: (gameId: bigint) => Promise<GameSnapshot | null>;
 }
 
 const LOADING: LiveGameState = { status: "loading" };
@@ -75,7 +82,12 @@ export function createGames(
 ): Games {
   const open = new Map<
     bigint,
-    OpenGame & { users: number; stopNotice: () => void }
+    OpenGame & {
+      users: number;
+      stopNotice: () => void;
+      /** Ends each `ready` still waiting, when the game is closed. */
+      waiting: Set<() => void>;
+    }
   >();
 
   return {
@@ -87,7 +99,15 @@ export function createGames(
         const moves = createMoves(api, gameId, game, toasts, deps);
         const actions = createRoomActions(api, gameId, game, toasts);
         const stopNotice = noticeDeletion(game, actions, toasts);
-        entry = { game, display, moves, actions, stopNotice, users: 0 };
+        entry = {
+          game,
+          display,
+          moves,
+          actions,
+          stopNotice,
+          users: 0,
+          waiting: new Set(),
+        };
         open.set(gameId, entry);
       }
       entry.users++;
@@ -105,6 +125,9 @@ export function createGames(
           entry.moves.close();
           entry.display.close();
           entry.game.close();
+          for (const end of [...entry.waiting]) {
+            end();
+          }
         }
       });
     },
@@ -122,6 +145,40 @@ export function createGames(
     action: (gameId) => open.get(gameId)?.actions.get() ?? null,
     run: (gameId, action) =>
       open.get(gameId)?.actions.run(action) ?? Promise.resolve(false),
+    ready(gameId) {
+      const entry = open.get(gameId);
+      if (!entry) return Promise.resolve(null);
+      const { game, waiting } = entry;
+      return new Promise((resolve) => {
+        const settled = (): boolean => {
+          const state = game.get();
+          switch (state.status) {
+            case "ready":
+              resolve(state.game);
+              return true;
+            case "deleted":
+            case "notFound":
+              resolve(null);
+              return true;
+            case "loading":
+              return false;
+          }
+        };
+        if (settled()) return;
+        const end = () => {
+          unsubscribe();
+          waiting.delete(end);
+          resolve(null);
+        };
+        const unsubscribe = game.subscribe(() => {
+          if (settled()) {
+            unsubscribe();
+            waiting.delete(end);
+          }
+        });
+        waiting.add(end);
+      });
+    },
   };
 }
 

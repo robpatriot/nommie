@@ -172,10 +172,6 @@ Built; nothing remains of it.
 
 ### D-25 — Leaving, rejoining and watching
 
-For the lobby, not yet built:
-
-- A game stays in the player's own list while it is in progress, after they leave it too.
-
 **Deferred:** handing a seat to someone else; showing players a count of watchers, which can be derived from open streams without storing anything.
 
 ### D-26 — Finished games
@@ -189,23 +185,17 @@ For the lobby and the history page, not yet built:
 
 ### D-28 — The lobby's lists and the lobby stream
 
-For the lobby page, not yet built:
+Built, with each entry showing the game's creation time, but for the list of recently finished games. For the lobby page, not yet built:
 
 | List | Contents | Kept current by |
 |---|---|---|
-| My games | Games not yet started and games in progress where the user is seated, or that they left and can rejoin | The lobby stream |
-| Games to join | Games not yet started with a free or AI seat | The lobby stream |
-| Games to watch | Games in progress that the user is not in | The lobby stream |
 | Recently finished | The user's own five most recent finished games, linking to the full history page (D-26) | Fetched when the lobby opens |
 
-Each entry shows the game's name, whether it has started, the host and the players' names, and a game to join says whether its seat is a free one or an AI's. An entry says nothing of how play stands, so a move changes none. A game not yet started that four humans fill is in no list but its players'. Each list is newest first. Do not paginate the lobby lists until they are long enough to need it.
+Do not paginate the lobby lists until they are long enough to need it.
 
 ### D-29 — Waiting-games list pushed by the server
 
-For the page, not yet built:
-
-- The "Next Game" button goes to the first entry that is not the game on screen.
-- The button shows a **count** of waiting games, not counting the game on screen. There is no cap.
+Built; nothing remains of it.
 
 ---
 

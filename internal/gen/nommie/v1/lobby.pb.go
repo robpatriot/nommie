@@ -242,7 +242,9 @@ type LobbyGame struct {
 	// The four seats, the first being seat 1.
 	Seats []*Occupant `protobuf:"bytes,5,rep,name=seats,proto3" json:"seats,omitempty"`
 	// How the caller may take a seat. Set only in games_to_join.
-	Join          JoinOption `protobuf:"varint,6,opt,name=join,proto3,enum=nommie.v1.JoinOption" json:"join,omitempty"`
+	Join JoinOption `protobuf:"varint,6,opt,name=join,proto3,enum=nommie.v1.JoinOption" json:"join,omitempty"`
+	// When the game was created, which never changes.
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -317,6 +319,13 @@ func (x *LobbyGame) GetJoin() JoinOption {
 		return x.Join
 	}
 	return JoinOption_JOIN_OPTION_UNSPECIFIED
+}
+
+func (x *LobbyGame) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
 }
 
 type LobbyHeartbeat struct {
@@ -624,7 +633,7 @@ const file_nommie_v1_lobby_proto_rawDesc = "" +
 	"\bmy_games\x18\x01 \x03(\v2\x14.nommie.v1.LobbyGameR\amyGames\x128\n" +
 	"\rgames_to_join\x18\x02 \x03(\v2\x14.nommie.v1.LobbyGameR\vgamesToJoin\x12:\n" +
 	"\x0egames_to_watch\x18\x03 \x03(\v2\x14.nommie.v1.LobbyGameR\fgamesToWatch\x12\x14\n" +
-	"\x05token\x18\x04 \x01(\tR\x05token\"\xca\x01\n" +
+	"\x05token\x18\x04 \x01(\tR\x05token\"\x85\x02\n" +
 	"\tLobbyGame\x12\x17\n" +
 	"\agame_id\x18\x01 \x01(\x03R\x06gameId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -632,7 +641,9 @@ const file_nommie_v1_lobby_proto_rawDesc = "" +
 	"\fhost_user_id\x18\x04 \x01(\x03R\n" +
 	"hostUserId\x12)\n" +
 	"\x05seats\x18\x05 \x03(\v2\x13.nommie.v1.OccupantR\x05seats\x12)\n" +
-	"\x04join\x18\x06 \x01(\x0e2\x15.nommie.v1.JoinOptionR\x04join\"&\n" +
+	"\x04join\x18\x06 \x01(\x0e2\x15.nommie.v1.JoinOptionR\x04join\x129\n" +
+	"\n" +
+	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"&\n" +
 	"\x0eLobbyHeartbeat\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"V\n" +
 	"\x18ListFinishedGamesRequest\x12\x1b\n" +
@@ -694,19 +705,20 @@ var file_nommie_v1_lobby_proto_depIdxs = []int32{
 	3,  // 4: nommie.v1.LobbyLists.games_to_watch:type_name -> nommie.v1.LobbyGame
 	9,  // 5: nommie.v1.LobbyGame.seats:type_name -> nommie.v1.Occupant
 	10, // 6: nommie.v1.LobbyGame.join:type_name -> nommie.v1.JoinOption
-	7,  // 7: nommie.v1.ListFinishedGamesResponse.games:type_name -> nommie.v1.FinishedGame
-	11, // 8: nommie.v1.FinishedGame.ended_at:type_name -> google.protobuf.Timestamp
-	8,  // 9: nommie.v1.FinishedGame.seats:type_name -> nommie.v1.FinishedSeat
-	9,  // 10: nommie.v1.FinishedSeat.occupant:type_name -> nommie.v1.Occupant
-	0,  // 11: nommie.v1.LobbyService.WatchLobby:input_type -> nommie.v1.WatchLobbyRequest
-	5,  // 12: nommie.v1.LobbyService.ListFinishedGames:input_type -> nommie.v1.ListFinishedGamesRequest
-	1,  // 13: nommie.v1.LobbyService.WatchLobby:output_type -> nommie.v1.WatchLobbyResponse
-	6,  // 14: nommie.v1.LobbyService.ListFinishedGames:output_type -> nommie.v1.ListFinishedGamesResponse
-	13, // [13:15] is the sub-list for method output_type
-	11, // [11:13] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	11, // 7: nommie.v1.LobbyGame.created_at:type_name -> google.protobuf.Timestamp
+	7,  // 8: nommie.v1.ListFinishedGamesResponse.games:type_name -> nommie.v1.FinishedGame
+	11, // 9: nommie.v1.FinishedGame.ended_at:type_name -> google.protobuf.Timestamp
+	8,  // 10: nommie.v1.FinishedGame.seats:type_name -> nommie.v1.FinishedSeat
+	9,  // 11: nommie.v1.FinishedSeat.occupant:type_name -> nommie.v1.Occupant
+	0,  // 12: nommie.v1.LobbyService.WatchLobby:input_type -> nommie.v1.WatchLobbyRequest
+	5,  // 13: nommie.v1.LobbyService.ListFinishedGames:input_type -> nommie.v1.ListFinishedGamesRequest
+	1,  // 14: nommie.v1.LobbyService.WatchLobby:output_type -> nommie.v1.WatchLobbyResponse
+	6,  // 15: nommie.v1.LobbyService.ListFinishedGames:output_type -> nommie.v1.ListFinishedGamesResponse
+	14, // [14:16] is the sub-list for method output_type
+	12, // [12:14] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_nommie_v1_lobby_proto_init() }

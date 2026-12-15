@@ -49,6 +49,7 @@ function NoticeText({ notice }: { notice: Notice }) {
   const t = useTranslations("notice");
   switch (notice.key) {
     case "gameDeleted":
+    case "notJoinable":
       return (
         <p className={styles.text}>{t(notice.key, { name: notice.name })}</p>
       );

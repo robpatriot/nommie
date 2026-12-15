@@ -5,7 +5,9 @@ done: the layout function, the app's foundations, the live-state object,
 the read-only table, moves, pauses with the displayed moment, and the
 setup screen, the room's actions, Game Over and the tests in a real
 browser, described in `docs/table-layout.md`, `docs/web-app.md`,
-`docs/live-state.md`, `docs/game-room.md` and `docs/testing.md`. This file
+`docs/live-state.md`, `docs/game-room.md` and `docs/testing.md`. The first
+part of the eighth, the lobby and the header, is done too
+(`docs/lobby.md`, and "Who is signed in" in `docs/web-app.md`). This file
 holds what is left.
 
 Read before working here: the decisions D-05, D-33 to D-37 and D-42,
@@ -27,55 +29,16 @@ turned down.
 
 **The eighth step: the lobby lists, the history, settings, admin and the
 guide.** The back end for all of them is built (`docs/api.md`). It is done
-in six parts, in the order below, each with its own design session, branch
+in parts, in the order below, the lobby and the header having come first, each with its own design session, branch
 and pull request. They barely touch one another, so each is a diff that can
 be read at one sitting, and a fault in one holds up none of the others.
 
-1. **The lobby and the header.** The lobby replaces the home page. It
-   comes first because it makes the app navigable, and every later page
-   hangs off the header. It uses streams only, so it adds no library.
-   - The three lists come from `WatchLobby` (`docs/live-updates.md`).
-   - The user stream's list of waiting games is held in a local variable
-     in `createApp`, and nothing shows it. Expose it to components here,
-     so the lobby can mark which of "my games" are waiting, and the header
-     can show the "Next Game" button and its count.
-   - The home page's create-game form is what the browser tests start a
-     game with (`setTable` in `web/e2e/room.ts`), and their sign-in waits
-     for its "Welcome" heading (`web/e2e/players.ts`), so both change
-     with it.
-   - v2's lobby is `components/LobbyClient.tsx`, `GameList.tsx`,
-     `CreateGameModal.tsx`, `Header.tsx` and `ResumeGameButton.tsx` of
-     its front end, described in `v2-behaviour-lobby.md` (3.6) and
-     `v2-behaviour-ui.md` (8.6). What already departs from it: three live
-     lists where v2 had two polled ones (D-28), so no "Refresh list"
-     button, and a count on the "Next Game" button (D-29).
-   - **To raise in this part's design, one at a time:**
-     - **What a card's buttons do.** v2's "Join" and "Rejoin" took the
-       seat and opened the game at one press, and the host had "Delete"
-       on the card. Each of those calls needs the game's version, and a
-       lobby entry holds none. The room already makes all three, through
-       the games' registry (`web/src/live/games.ts`), with its dialogs
-       and toasts. The choices: the lobby takes the game through the
-       registry and runs the room's action on the first snapshot; or a
-       card only links to the room.
-     - **What a card shows.** v2's showed the players as "n / 4", the
-       seats open, the phase and "Updated 5m ago". An entry here holds
-       the host and the four seats' names, as D-28 asks, and whether the
-       game has started, but no phase and no time.
-     - **The header's menus.** v2 had a menu under the brand (Lobby,
-       Guide, Admin) and one under a round button of the person's
-       initials (their email, Settings, Sign out), with a trail
-       ("Lobby / Game 12") between. The guide, admin and settings pages
-       come in later parts, so decide what the header holds until then.
-       The page is sent no email: the initials and the menu's heading
-       can come only from the display name.
-     - v2's lists each had a search box, by name or id. v2 had a "Your
-       turn" label for a card and never showed it, marking the card with
-       an accent border alone.
-2. **Settings, on the standard theme alone.** The account kept current
+1. **Settings, on the standard theme alone.** The account kept current
    from the user stream, the settings page, the language, the colour
    scheme, playing a card at one press, and the pauses. The choice of
    theme comes with the themes.
+   - The settings page's link goes in the account menu
+     (`web/src/app/Header.tsx`), which holds "Sign out" alone until then.
    - **Playing a card at one press** is the card-confirmation setting
      switched off (D-36). Build it with the settings: no play button, a
      press on a playable card plays it, and v2's status line shows under
@@ -100,20 +63,25 @@ be read at one sitting, and a fault in one holds up none of the others.
      coming back, so that a control changed twice quickly does not flick
      to the first value. Decide too what a signed-out page shows, which has
      no stream: v2 put the defaults back on signing out.
-3. **The history.** The lobby's five finished games and the page of all of
+2. **The history.** The lobby's five finished games and the page of all of
    them. Add TanStack Query here (D-34), the first part with plain
    request-and-response data.
    - The lobby's five finished games come from `ListFinishedGames`
      (`docs/api.md`), fetched when the lobby opens and not refreshed while
-     it shows (D-26). The history page pages through the same call.
-4. **Admin.** The search of users, granting and revoking the admin role,
+     it shows (D-26), and go on the lobby page (`web/src/lobby`). The
+     history page pages through the same call.
+3. **Admin.** The search of users, granting and revoking the admin role,
    and the audit log (`docs/api.md`, "Admin").
-5. **The themes.** There are three, standard, high roller and oldtime, and
+   - "Admin" goes in the brand's menu, for an admin alone, beside "Lobby".
+   - **To raise:** v2 drew an amber ring round an admin's initials on the
+     account button. It was left out of the header so far.
+4. **The themes.** There are three, standard, high roller and oldtime, and
    oldtime is offered openly, unlike v2, which defined it and hid it: it
    has never been judged as a theme on offer. By this part the switching
    is built, so the work is the look alone, each theme agreed by eye.
-6. **The guide.** Last, because it describes the lobby, the settings and
-   the "Next Game" button, which are settled by then.
+5. **The guide.** Last, because it describes the lobby, the settings and
+   the "Next Game" button, which are settled by then. "Guide" goes in the
+   brand's menu.
 
 ## Open in any step
 
@@ -142,12 +110,21 @@ be read at one sitting, and a fault in one holds up none of the others.
   many names there are.
 - **To judge by eye in the setup gallery** (`/dev/setup`): at 320 px the
   three stat cards wrap two and one, more so in German.
-- **To judge by eye in the Game Over gallery** (`/dev/gameover`): the
-  page is capped at `--page-width` (40rem), as the setup screen is, so the
-  statistics and the scores sit side by side from about 640 px, each
-  narrow, and the player cards never take two columns. v2's page was wider. A
-  wider cap for this page is a question to raise. At 320 px the tiles'
-  labels wrap to two lines, more so in German and French.
+- **To judge by eye in the Game Over gallery** (`/dev/gameover`): at
+  320 px the tiles' labels wrap to two lines, more so in German and
+  French.
+- **To judge on a real phone:** the header is sticky, so over the table
+  it keeps its height on screen while the page scrolls.
+- **To raise:** where the header's trail has given way (a game room on a
+  narrow screen), it is hidden only from the eye: its box wraps it out of
+  sight, so Tab still reaches its "Lobby" link and a screen reader still
+  finds the "Breadcrumb" navigation. CSS cannot tell when it has wrapped;
+  a fix measures whether it fits. The brand's menu holds the same link.
+- **To judge by eye:** with a card's four tiles across, a long host's name
+  in the Host tile is cut short and its "you" marker squeezed.
+- **To check in a real browser:** the ➕ of the lobby's "Create game" and
+  the 🃏 of the brand showed as a box and an odd glyph in a headless
+  browser, likely for want of an emoji font there.
 - **To judge by eye in the gallery:** the marks of a hold (the winning
   card's ring, the winner's seat tint, the "Won" pill tinted for a bid made
   or missed, the points pill), the "Last trick" panel, and the score sheet

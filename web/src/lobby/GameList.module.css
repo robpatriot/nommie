@@ -1,0 +1,49 @@
+.panel {
+  display: grid;
+  gap: var(--space-6);
+  align-content: start;
+  min-width: 0;
+  padding: var(--space-6) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-elevated);
+}
+
+.panel > * {
+  margin: 0;
+}
+
+.title {
+  font-size: var(--font-size-title);
+  font-weight: 600;
+}
+
+.message {
+  color: var(--color-text-muted);
+}
+
+.empty {
+  padding: var(--space-8) var(--space-4);
+  border: 1px dashed color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-large);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+/*
+ * The cards of "My games" sit side by side where they fit, on the full
+ * width; those of the narrower panels below stack, each card the width of
+ * its panel.
+ */
+.cards {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.panel[data-list="mine"] .cards {
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, calc(var(--part-width) * 1.5)), 1fr)
+  );
+}

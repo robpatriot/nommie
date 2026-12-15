@@ -506,6 +506,7 @@ func holdsSeat(seats [engine.Seats]engine.Occupant, player engine.PlayerID) bool
 func digest(game storage.ListedGame) [sha256.Size]byte {
 	h := sha256.New()
 	writeInt(h, int64(game.ID))
+	writeInt(h, game.Created.UnixMicro())
 	writeString(h, game.Name)
 	if game.Started {
 		writeInt(h, 1)

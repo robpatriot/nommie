@@ -174,6 +174,8 @@ The front end, in `web/src/`:
 | `api` | The API client, its single error shape (`ApiError`) and trace ids |
 | `live` | Live objects that hold each stream, its back-off and the reconnecting indicator |
 | `game` | The game room page |
+| `lobby` | The lobby page, at `/`, and its Join, Rejoin and Delete |
+| `dialog` | The modal dialogs pages share |
 | `table` | Drawing the table, and its layout, calculated from the size available |
 | `pages`, `session`, `toast`, `errors` | Other pages, who is signed in, error toasts, how an error is shown |
 | `i18n` | Locales and message files; every word on screen comes from these |
@@ -233,6 +235,7 @@ through; the `justfile` names the everyday commands.
 | The simulator | `docs/simulator.md` |
 | The front end's structure | `docs/web-app.md` |
 | Streams in the page | `docs/live-state.md` |
+| The lobby | `docs/lobby.md` |
 | The game room | `docs/game-room.md` |
 | The table's layout | `docs/table-layout.md` |
 | Tests | `docs/testing.md` |

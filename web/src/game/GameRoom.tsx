@@ -3,6 +3,7 @@ import { useCallback, useEffect } from "react";
 import { useTranslations } from "use-intl";
 import { useServices, useUser } from "../app/services";
 import { PlayView } from "../table/PlayView";
+import { parseGameId } from "./gameId";
 import { Abandoned, GameOver } from "./GameOver";
 import type { RoomControl } from "./RoomButtons";
 import { Setup } from "./Setup";
@@ -10,16 +11,6 @@ import { TableActions } from "./TableActions";
 import { useActions, useDisplayed, useMoves } from "./useGame";
 import pageStyles from "../app/page.module.css";
 import styles from "./GameRoom.module.css";
-
-/** The largest game id: ids are 64-bit signed integers. */
-const MAX_GAME_ID = 2n ** 63n - 1n;
-
-/** A game id as an address gives it: digits only, above 0, and in range. */
-function parseGameId(text: string): bigint | null {
-  if (!/^[0-9]+$/.test(text)) return null;
-  const id = BigInt(text);
-  return id > 0n && id <= MAX_GAME_ID ? id : null;
-}
 
 /**
  * The game room, at one address for the game's whole life. It shows the one
@@ -144,7 +135,7 @@ function Message({ text }: { text: "notFound" | "unknown" }) {
   return (
     <main className={pageStyles.page}>
       <p>{t(text)}</p>
-      <Link to="/">{t("home")}</Link>
+      <Link to="/">{t("lobby")}</Link>
     </main>
   );
 }

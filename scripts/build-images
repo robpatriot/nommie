@@ -45,15 +45,10 @@ for v in go_version node_version pnpm_version; do
   [ -n "${!v}" ] || { echo "build-images: could not read $v" >&2; exit 1; }
 done
 
-build() {
-  local image=$1
-  shift
-  echo "build-images: building $image:$tag" >&2
-  docker build --file "deploy/Dockerfile.${image#nommie-}" --tag "$image:$tag" "$@" . >&2
-}
-
-build nommie-backend --build-arg "GO_VERSION=$go_version"
-build nommie-fakeidp --build-arg "GO_VERSION=$go_version"
-build nommie-frontend --build-arg "NODE_VERSION=$node_version" --build-arg "PNPM_VERSION=$pnpm_version"
+# The images, their Dockerfiles and their arguments are listed in
+# deploy/images.hcl. Bake builds them at once and fails if any one fails.
+echo "build-images: building the images at $tag" >&2
+IMAGE_TAG=$tag GO_VERSION=$go_version NODE_VERSION=$node_version PNPM_VERSION=$pnpm_version \
+  docker buildx bake --file deploy/images.hcl >&2
 
 echo "$tag"

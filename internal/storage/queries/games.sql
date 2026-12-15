@@ -85,7 +85,7 @@ ORDER BY NOT EXISTS (
 -- Every game not yet started or in progress, newest first, with a row for
 -- each occupied seat and the name of the person on it. Every such game has
 -- a seat occupied: an unstarted one is deleted when its last human leaves.
-SELECT g.id, g.name, g.phase, g.host_id,
+SELECT g.id, g.name, g.phase, g.host_id, g.created_at,
        s.seat, s.kind, s.user_id, s.joined, s.ai_personality, s.ai_difficulty,
        u.display_name
 FROM games g

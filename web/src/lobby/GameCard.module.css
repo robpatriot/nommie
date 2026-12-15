@@ -1,0 +1,154 @@
+.card {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  padding: var(--space-6) var(--space-4) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+}
+
+.card > *,
+.heading > * {
+  margin: 0;
+}
+
+.card:hover {
+  border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  box-shadow: var(--shadow-elevated);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    transition:
+      transform 200ms,
+      box-shadow 200ms;
+  }
+
+  .card:hover {
+    transform: translateY(calc(-1 * var(--space-1)));
+  }
+}
+
+/* A game waiting on the person: the accent down its left edge. */
+.card[data-turn] {
+  border-left: var(--space-1) solid var(--color-accent);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.heading {
+  display: grid;
+  min-width: 0;
+}
+
+.kicker {
+  composes: kicker from "../styles/hero.module.css";
+}
+
+.title {
+  font-size: var(--font-size-title);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.badge,
+.turn {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-panel);
+  font-size: var(--font-size-tiny);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.badge {
+  background: var(--color-marker);
+  color: var(--color-text);
+}
+
+.turn {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+/*
+ * Four tiles across where they fit, else two by two, and never three: below
+ * the width of four, each tile's basis is so large that it takes a line to
+ * itself, and its greatest width of half the row lets two share one.
+ */
+.tiles {
+  --tiles-across: calc(4 * var(--stat-width) + 3 * var(--space-3));
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.tile {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1 1 calc((var(--tiles-across) - 100%) * 999);
+  max-width: calc(50% - var(--space-3) / 2);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-large);
+  background: var(--color-muted);
+}
+
+.tile dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-tiny);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.tile dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.seats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-small);
+}
+
+.free {
+  color: var(--color-text-muted);
+}
+
+.note {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.delete {
+  composes: quiet from "../styles/controls.module.css";
+  margin-left: auto;
+  border-color: var(--color-danger);
+}
