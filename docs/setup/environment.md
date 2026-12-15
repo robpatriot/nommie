@@ -14,6 +14,9 @@ two.
   Docker 29 with Compose. Docker works only while Docker Desktop is running
   on the host. Caddy is not installed. `sqlc` and `goose` need no install:
   `sqlc` is a Go tool in `go.mod` and `goose` an ordinary dependency.
+- **`gopls`**, in `~/go/bin`, serves the Go language server that
+  `.claude/settings.json` enables for Claude Code (the `gopls-lsp` plugin).
+  It is not pinned; any recent version works.
 - A fresh machine needs Buf at the version in `.buf-version`;
   `scripts/require-buf` prints the command. The automatic dependency
   updates do not cover that file. `sqlc` needs a C compiler the first time
@@ -86,6 +89,9 @@ Playwright's headless shell is at
   background. That hook does run in a new session, and leaves Postgres
   healthy with the development database present. If Docker is nonetheless
   down, start it with `setsid dockerd >/tmp/dockerd.log 2>&1 &`.
+- The setup script does not install `gopls`, so the Go language server
+  that `.claude/settings.json` enables does not start there. Open: whether
+  to add `go install golang.org/x/tools/gopls@latest` to it.
 - Tools come from GitHub's release downloads. The network allows GitHub, the
   package registries and `vuln.go.dev` and nothing else, so the install
   command `scripts/lint` prints cannot run there: the proxy refuses
