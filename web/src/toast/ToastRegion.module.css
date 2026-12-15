@@ -1,6 +1,7 @@
-/* Fixed in one corner at every size. */
+/* Fixed in one corner at every size, above the sticky header. */
 .region {
   position: fixed;
+  z-index: 3;
   right: var(--space-4);
   bottom: var(--space-4);
   display: grid;

@@ -231,8 +231,9 @@ holds it only while it shows the lobby.
 - A game is in one list at most. A game not yet started that four humans
   fill is in no list but its players'.
 - Each list is newest first. An entry is the game's id, its name, whether it
-  has started, its host and its four seats with the names on them. It says
-  nothing of how play stands, so a move changes no entry.
+  has started, its host, its four seats with the names on them, and when it
+  was created, which never changes. It says nothing of how play stands, so
+  a move changes no entry.
 
 **One read for every stream**
 

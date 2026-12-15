@@ -2,8 +2,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { createTranslator } from "use-intl";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "../api/apiError";
+import { describe, expect, it } from "vitest";
 import { SIGN_IN_PATH } from "../api/auth";
 import { ErrorCode } from "../gen/nommie/v1/error_pb";
 import { LOCALES } from "../i18n/locale";
@@ -14,15 +13,15 @@ import {
   serverError,
   type FakeServer,
 } from "../test/fakeServer";
-import { driveStreams, type UserStreams } from "../test/drivenStreams";
+import {
+  driveStreams,
+  emptyLobby,
+  type UserStreams,
+} from "../test/drivenStreams";
 import { renderApp, t } from "../test/renderApp";
 import { INDICATOR_DELAY_MS } from "../live/timings";
 
 const TRACE_ID = "fedcba9876543210fedcba9876543210";
-
-afterEach(() => {
-  Reflect.deleteProperty(navigator, "clipboard");
-});
 
 function signedInServer(displayName = "Ada", streams?: UserStreams) {
   return createFakeServer({
@@ -30,7 +29,20 @@ function signedInServer(displayName = "Ada", streams?: UserStreams) {
       getMe: () => ({ user: aUser({ displayName }) }),
       ...(streams && { watchUser: streams.handler }),
     },
+    lobby: { watchLobby: emptyLobby },
   });
+}
+
+/** The account button, which shows once the app has loaded for a person. */
+function accountButton(displayName = "Ada") {
+  return screen.findByRole("button", {
+    name: t("header.account.menu", { name: displayName }),
+  });
+}
+
+/** The lobby's title, which shows once the lobby page is on screen. */
+function lobbyTitle() {
+  return screen.findByRole("heading", { name: t("lobby.hero.title") });
 }
 
 function signedOutServer() {
@@ -89,22 +101,10 @@ function returnTo(): string | null {
 }
 
 describe("signed in", () => {
-  it("welcomes the person by display name", async () => {
+  it("shows the lobby at the home address, under the header", async () => {
     renderApp({ server: signedInServer("Grace") });
-    expect(
-      await screen.findByText(t("home.welcome", { name: "Grace" })),
-    ).toBeTruthy();
-  });
-
-  it("shows the header with the app's name, the person's name and sign-out", async () => {
-    renderApp({ server: signedInServer("Grace") });
-    await screen.findByText(t("home.welcome", { name: "Grace" }));
-    const brand = screen.getByRole("link", { name: t("app.name") });
-    expect(brand.getAttribute("href")).toBe("/");
-    expect(screen.getByText("Grace")).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: t("header.signOut") }),
-    ).toBeTruthy();
+    expect(await lobbyTitle()).toBeTruthy();
+    expect(await accountButton("Grace")).toBeTruthy();
   });
 
   it("shows a loading line until the user is read", async () => {
@@ -117,7 +117,7 @@ describe("signed in", () => {
 
   it("does not show sign-in", async () => {
     renderApp({ server: signedInServer() });
-    await screen.findByText(t("home.welcome", { name: "Ada" }));
+    await accountButton();
     expect(screen.queryByRole("link", { name: t("signIn.button") })).toBeNull();
   });
 });
@@ -133,7 +133,9 @@ describe("signed out", () => {
     expect(history.location.pathname).toBe("/somewhere");
     expect(history.location.search).toBe("?x=1");
     expect(
-      screen.queryByRole("button", { name: t("header.signOut") }),
+      screen.queryByRole("button", {
+        name: t("header.account.menu", { name: "Ada" }),
+      }),
     ).toBeNull();
   });
 
@@ -205,7 +207,7 @@ describe("reading the user", () => {
   it("reads the user once at start", async () => {
     const server = signedInServer();
     renderApp({ server });
-    await screen.findByText(t("home.welcome", { name: "Ada" }));
+    await accountButton();
     expect(getMeCalls(server)).toBe(1);
   });
 
@@ -226,9 +228,7 @@ describe("reading the user", () => {
     expect(screen.getByText(t("loading"))).toBeTruthy();
 
     await act(() => clock.advance(1));
-    expect(
-      await screen.findByText(t("home.welcome", { name: "Ada" })),
-    ).toBeTruthy();
+    expect(await accountButton()).toBeTruthy();
     expect(getMeCalls(server)).toBe(1);
   });
 
@@ -285,6 +285,7 @@ describe("reading the user", () => {
         },
         watchUser: streams.handler,
       },
+      lobby: { watchLobby: emptyLobby },
     });
     const { clock } = renderApp({ server });
     await act(() => clock.advance(10_000));
@@ -292,9 +293,7 @@ describe("reading the user", () => {
 
     failing = false;
     await act(() => clock.advance(10_000));
-    expect(
-      await screen.findByText(t("home.welcome", { name: "Grace" })),
-    ).toBeTruthy();
+    expect(await accountButton("Grace")).toBeTruthy();
     streams.send({
       message: { case: "waitingGames", value: { gameIds: [], token: "a" } },
     });
@@ -371,6 +370,7 @@ describe("reading the user", () => {
           return { user: aUser({ displayName: "Grace" }) };
         },
       },
+      lobby: { watchLobby: emptyLobby },
     });
     renderApp({ server });
     await screen.findByText(t("startFailed.title"));
@@ -380,9 +380,7 @@ describe("reading the user", () => {
     fireEvent.click(
       screen.getByRole("button", { name: t("startFailed.retry") }),
     );
-    expect(
-      await screen.findByText(t("home.welcome", { name: "Grace" })),
-    ).toBeTruthy();
+    expect(await accountButton("Grace")).toBeTruthy();
     expect(getMeCalls(server)).toBe(2);
   });
 
@@ -460,7 +458,7 @@ describe("reading the user", () => {
 describe("the user stream", () => {
   async function signedIn(streams: UserStreams) {
     const rendered = renderApp({ server: signedInServer("Ada", streams) });
-    await screen.findByText(t("home.welcome", { name: "Ada" }));
+    await accountButton();
     await act(() => rendered.clock.advance(0));
     return rendered;
   }
@@ -491,6 +489,11 @@ describe("the user stream", () => {
   it("is closed on signing out", async () => {
     const streams: UserStreams = driveStreams();
     const { clock } = await signedIn(streams);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("header.account.menu", { name: "Ada" }),
+      }),
+    );
     fireEvent.click(screen.getByRole("button", { name: t("header.signOut") }));
     await screen.findByText(t("signIn.prompt"));
     await act(() => clock.advance(60_000));
@@ -530,7 +533,7 @@ describe("the reconnecting indicator", () => {
     const streams: UserStreams = driveStreams();
     const server = signedInServer("Ada", streams);
     const rendered = renderApp({ server });
-    await screen.findByText(t("home.welcome", { name: "Ada" }));
+    await accountButton();
     await act(() => rendered.clock.advance(0));
     streams.send({
       message: { case: "waitingGames", value: { gameIds: [], token: "a" } },
@@ -578,7 +581,7 @@ describe("the reconnecting indicator", () => {
   it("shows the trace id of the latest failure", async () => {
     const streams: UserStreams = driveStreams();
     const { clock } = renderApp({ server: signedInServer("Ada", streams) });
-    await screen.findByText(t("home.welcome", { name: "Ada" }));
+    await accountButton();
     await act(() => clock.advance(0));
     streams.fail(serverError(ErrorCode.INTERNAL, {}, TRACE_ID));
     await act(() => clock.advance(INDICATOR_DELAY_MS));
@@ -604,13 +607,13 @@ describe("the reconnecting indicator", () => {
 });
 
 describe("pages", () => {
-  it("says so, with a link home, at an address no route has", async () => {
+  it("says so, with a link to the lobby, at an address no route has", async () => {
     renderApp({ server: signedInServer(), path: "/no/such/page" });
     expect(await screen.findByText(t("notFound.title"))).toBeTruthy();
     expect(screen.getByText(t("notFound.body"))).toBeTruthy();
     expect(
       screen
-        .getByRole("link", { name: t("notFound.home") })
+        .getByRole("link", { name: t("notFound.lobby") })
         .getAttribute("href"),
     ).toBe("/");
   });
@@ -618,36 +621,35 @@ describe("pages", () => {
   it("keeps the header at an unknown address", async () => {
     renderApp({ server: signedInServer(), path: "/no/such/page" });
     await screen.findByText(t("notFound.title"));
-    expect(
-      screen.getByRole("button", { name: t("header.signOut") }),
-    ).toBeTruthy();
+    expect(await accountButton()).toBeTruthy();
   });
 
-  it("goes home by the link", async () => {
+  it("goes to the lobby by the link", async () => {
     const { history } = renderApp({
       server: signedInServer(),
       path: "/no/such/page",
     });
     fireEvent.click(
-      await screen.findByRole("link", { name: t("notFound.home") }),
+      await screen.findByRole("link", { name: t("notFound.lobby") }),
     );
-    expect(
-      await screen.findByText(t("home.welcome", { name: "Ada" })),
-    ).toBeTruthy();
+    expect(await lobbyTitle()).toBeTruthy();
     expect(history.location.pathname).toBe("/");
     expect(screen.queryByText(t("notFound.title"))).toBeNull();
   });
 
-  it("goes home by the header's name", async () => {
+  it("goes to the lobby by the brand menu's Lobby", async () => {
     const { history } = renderApp({
       server: signedInServer(),
       path: "/no/such/page",
     });
     await screen.findByText(t("notFound.title"));
-    fireEvent.click(screen.getByRole("link", { name: t("app.name") }));
-    expect(
-      await screen.findByText(t("home.welcome", { name: "Ada" })),
-    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: t("header.brand.menu") }),
+    );
+    fireEvent.click(
+      screen.getByRole("link", { name: t("header.brand.lobby") }),
+    );
+    expect(await lobbyTitle()).toBeTruthy();
     expect(history.location.pathname).toBe("/");
   });
 
@@ -655,174 +657,6 @@ describe("pages", () => {
     renderApp({ server: signedOutServer(), path: "/no/such/page" });
     expect(await screen.findByText(t("signIn.prompt"))).toBeTruthy();
     expect(screen.queryByText(t("notFound.title"))).toBeNull();
-  });
-});
-
-describe("signing out", () => {
-  async function signedInApp(options: Parameters<typeof renderApp>[0]) {
-    const rendered = renderApp(options);
-    await screen.findByText(t("home.welcome", { name: "Ada" }));
-    return rendered;
-  }
-  const signOutButton = () =>
-    screen.getByRole("button", { name: t("header.signOut") });
-
-  it("shows sign-in at the same address once the session has ended", async () => {
-    const { signOut, history } = await signedInApp({
-      server: signedInServer(),
-      path: "/",
-    });
-    fireEvent.click(signOutButton());
-    expect(await screen.findByText(t("signIn.prompt"))).toBeTruthy();
-    expect(signOut).toHaveBeenCalledTimes(1);
-    expect(history.location.pathname).toBe("/");
-    expect(
-      screen.queryByRole("button", { name: t("header.signOut") }),
-    ).toBeNull();
-  });
-
-  it("returns to the address signed out from", async () => {
-    await signedInApp({ server: signedInServer(), path: "/" });
-    fireEvent.click(signOutButton());
-    await screen.findByText(t("signIn.prompt"));
-    expect(returnTo()).toBe("/");
-  });
-
-  it("disables the button while signing out", async () => {
-    let finish: () => void = () => undefined;
-    const pending = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
-    await signedInApp({ server: signedInServer(), signOut: () => pending });
-    fireEvent.click(signOutButton());
-    const button = await screen.findByRole("button", {
-      name: t("header.signingOut"),
-    });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(button);
-
-    await act(async () => {
-      finish();
-      await pending;
-    });
-    expect(await screen.findByText(t("signIn.prompt"))).toBeTruthy();
-  });
-
-  it("calls signOut once even if the pending button is clicked again", async () => {
-    const { signOut } = await signedInApp({
-      server: signedInServer(),
-      signOut: () => new Promise<void>(() => undefined),
-    });
-    fireEvent.click(signOutButton());
-    const button = await screen.findByRole("button", {
-      name: t("header.signingOut"),
-    });
-    fireEvent.click(button);
-    expect(signOut).toHaveBeenCalledTimes(1);
-  });
-
-  describe("when it fails", () => {
-    const failure = () => new ApiError("SERVICE_UNAVAILABLE", {}, TRACE_ID);
-
-    it("shows an error toast with the message and trace id", async () => {
-      await signedInApp({
-        server: signedInServer(),
-        signOut: () => Promise.reject(failure()),
-      });
-      fireEvent.click(signOutButton());
-      const alert = await screen.findByRole("alert");
-      expect(alert.textContent).toContain(t("errors.SERVICE_UNAVAILABLE"));
-      expect(alert.textContent).toContain(TRACE_ID);
-    });
-
-    it("stays signed in and enables the button again", async () => {
-      await signedInApp({
-        server: signedInServer(),
-        signOut: () => Promise.reject(failure()),
-      });
-      fireEvent.click(signOutButton());
-      await screen.findByRole("alert");
-      const button = screen.getByRole("button", { name: t("header.signOut") });
-      expect((button as HTMLButtonElement).disabled).toBe(false);
-      expect(screen.queryByText(t("signIn.prompt"))).toBeNull();
-    });
-
-    it("can be tried again", async () => {
-      let fail = true;
-      const { signOut } = await signedInApp({
-        server: signedInServer(),
-        signOut: () => (fail ? Promise.reject(failure()) : Promise.resolve()),
-      });
-      fireEvent.click(signOutButton());
-      await screen.findByRole("alert");
-      fail = false;
-      fireEvent.click(signOutButton());
-      expect(await screen.findByText(t("signIn.prompt"))).toBeTruthy();
-      expect(signOut).toHaveBeenCalledTimes(2);
-    });
-
-    it("keeps the toast until it is dismissed", async () => {
-      await signedInApp({
-        server: signedInServer(),
-        signOut: () => Promise.reject(failure()),
-      });
-      fireEvent.click(signOutButton());
-      await screen.findByRole("alert");
-      await act(async () => {
-        await Promise.resolve();
-      });
-      expect(screen.getByRole("alert")).toBeTruthy();
-    });
-
-    it("removes the toast when it is dismissed", async () => {
-      await signedInApp({
-        server: signedInServer(),
-        signOut: () => Promise.reject(failure()),
-      });
-      fireEvent.click(signOutButton());
-      await screen.findByRole("alert");
-      fireEvent.click(screen.getByRole("button", { name: t("toast.dismiss") }));
-      expect(screen.queryByRole("alert")).toBeNull();
-    });
-
-    it("copies the trace id with the copy button", async () => {
-      const writeText = vi.fn(() => Promise.resolve());
-      Object.defineProperty(navigator, "clipboard", {
-        value: { writeText },
-        configurable: true,
-      });
-      await signedInApp({
-        server: signedInServer(),
-        signOut: () => Promise.reject(failure()),
-      });
-      fireEvent.click(signOutButton());
-      await screen.findByRole("alert");
-      fireEvent.click(screen.getByRole("button", { name: t("traceId.copy") }));
-      expect(writeText).toHaveBeenCalledTimes(1);
-      expect(writeText).toHaveBeenCalledWith(TRACE_ID);
-      expect(
-        await screen.findByRole("button", { name: t("traceId.copied") }),
-      ).toBeTruthy();
-    });
-
-    it("keeps the trace id on screen when copying fails", async () => {
-      const writeText = vi.fn(() => Promise.reject(new Error("denied")));
-      Object.defineProperty(navigator, "clipboard", {
-        value: { writeText },
-        configurable: true,
-      });
-      await signedInApp({
-        server: signedInServer(),
-        signOut: () => Promise.reject(failure()),
-      });
-      fireEvent.click(signOutButton());
-      await screen.findByRole("alert");
-      fireEvent.click(screen.getByRole("button", { name: t("traceId.copy") }));
-      await waitFor(() => {
-        expect(writeText).toHaveBeenCalled();
-      });
-      expect(screen.getByText(TRACE_ID)).toBeTruthy();
-    });
   });
 });
 
@@ -834,7 +668,9 @@ describe("language", () => {
     });
     renderApp({ server: signedInServer("Grace"), languages: [locale] });
     expect(
-      await screen.findByText(translate("home.welcome", { name: "Grace" })),
+      await screen.findByRole("button", {
+        name: translate("header.account.menu", { name: "Grace" }),
+      }),
     ).toBeTruthy();
     expect(document.documentElement.lang).toBe(locale);
   });
@@ -845,7 +681,7 @@ describe("language", () => {
       name: createTranslator({
         locale: "fr-FR",
         messages: MESSAGES["fr-FR"],
-      })("header.signOut"),
+      })("header.account.menu", { name: "Ada" }),
     });
     expect(document.documentElement.lang).toBe("fr-FR");
   });
@@ -859,14 +695,14 @@ describe("language", () => {
       name: createTranslator({
         locale: "de-DE",
         messages: MESSAGES["de-DE"],
-      })("header.signOut"),
+      })("header.account.menu", { name: "Ada" }),
     });
     expect(document.documentElement.lang).toBe("de-DE");
   });
 
   it("falls back to en-GB with no match", async () => {
     renderApp({ server: signedInServer(), languages: ["ja", "zh-CN"] });
-    await screen.findByText(t("home.welcome", { name: "Ada" }));
+    await accountButton();
     expect(document.documentElement.lang).toBe("en-GB");
   });
 

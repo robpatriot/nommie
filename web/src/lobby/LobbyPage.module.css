@@ -1,0 +1,93 @@
+/* A column of at most the lobby's width, which scrolls with the page. */
+.page {
+  display: grid;
+  gap: var(--space-6);
+  max-width: var(--page-width-wide);
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-4);
+}
+
+.hero {
+  composes: hero from "../styles/hero.module.css";
+}
+
+.intro {
+  composes: part heading from "../styles/hero.module.css";
+}
+
+.intro > * {
+  margin: 0;
+}
+
+.aside {
+  composes: part from "../styles/hero.module.css";
+}
+
+.footer {
+  flex: 1 1 100%;
+}
+
+.kicker {
+  composes: kicker from "../styles/hero.module.css";
+}
+
+.title {
+  composes: title from "../styles/hero.module.css";
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.stats {
+  composes: stats from "../styles/hero.module.css";
+}
+
+.stat {
+  composes: stat from "../styles/hero.module.css";
+}
+
+.statLabel {
+  composes: statLabel from "../styles/hero.module.css";
+}
+
+.figure {
+  composes: figure from "../styles/hero.module.css";
+}
+
+.note {
+  composes: note from "../styles/hero.module.css";
+}
+
+.create {
+  composes: button from "../styles/controls.module.css";
+  display: flex;
+  gap: var(--space-2);
+  justify-content: center;
+  width: 100%;
+  padding: var(--space-3) var(--space-6);
+  border-radius: var(--radius-large);
+  font-weight: 600;
+}
+
+.search {
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+/* "Games to join" and "Games to watch", side by side where both fit. */
+.lower {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+
+.lower > * {
+  flex: 1 1 calc(var(--part-width) * 1.5);
+}

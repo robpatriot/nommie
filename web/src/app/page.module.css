@@ -1,6 +1,11 @@
-/* The header, then the page, which has at least the rest of the window. */
+/*
+ * The header, then the page, which has at least the rest of the window. The
+ * one column is the window's width, never what its content would like, so a
+ * part that gives way by its room, as the header does, is given the room.
+ */
 .app {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   min-height: 100dvh;
 }

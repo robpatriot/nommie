@@ -1,7 +1,7 @@
 # Live state in the page
 
-How the page keeps a game and the user's waiting games current over the
-API's streams, and what it shows when it cannot. The code is in
+How the page keeps a game, the user's waiting games and the lobby's lists
+current over the API's streams, and what it shows when it cannot. The code is in
 `web/src/live`. What the server sends on each stream is in
 `docs/live-updates.md`; the rest of the app is in `docs/web-app.md`.
 
@@ -13,10 +13,21 @@ API's streams, and what it shows when it cannot. The code is in
   - `watchGame(api, gameId, deps)` keeps one game over `WatchGame`. Its
     state is `loading`, `ready` with the latest snapshot, `deleted` or
     `notFound`.
-  - `watchUser(api, deps)` keeps the games waiting on the user over
-    `WatchUser`, or null until the first list arrives.
-- `createApp` opens the user's object when someone is signed in and closes
-  it when they are not. Nothing shows its list yet.
+  - `createLiveUser(api, deps)` keeps the games waiting on the user over
+    `WatchUser`. It is made once, and components reach it as
+    `useServices().waiting` (`useWaitingGames()`): the ids, the next
+    first, empty until the first list and whenever nobody is signed in.
+    `createApp` calls its `open` when someone signs in and its `close`,
+    which forgets the list and its token, when they are not, so a second
+    person on the same page sees nothing of the first's list.
+  - `watchLobby(api, deps)` keeps the lobby's three lists over
+    `WatchLobby`, or null until the first arrive.
+- **The lobby is held through `createLobby`** (`lobby.ts`), reached as
+  `useServices().lobby`. `take` opens the stream and `release` closes it
+  once nothing holds it, after the task in hand, so React's double mount
+  keeps one stream. The lobby page holds it while mounted (`useLobby`,
+  `web/src/lobby`). The lists are not kept once it closes: a return shows
+  the loading line until the new stream's first lists.
 - **Games are opened through the registry** `createGames` (`games.ts`),
   which `createApp` makes and components reach as `useServices().games`.
   It holds one `LiveGame` for each game id, however many components use
@@ -28,6 +39,9 @@ API's streams, and what it shows when it cannot. The code is in
 - Only the server writes this state. A snapshot replaces the game only if
   its version is higher than the one held; a list replaces the one held
   whenever it arrives.
+- `games.ready(gameId)` resolves with the first snapshot of a game being
+  used, or with null once it is found to be deleted or missing, or is
+  closed. The lobby's actions wait on it (`docs/lobby.md`).
 - `close()` closes the stream and stops every retry. The game and the
   session are the only final states: a deleted or missing game, and being
   signed out, which the session reacts to (`docs/web-app.md`).
@@ -110,7 +124,7 @@ the game.
 
 ## Keeping a stream open
 
-`startLiveStream` (`liveStream.ts`) is the one loop both objects use. It
+`startLiveStream` (`liveStream.ts`) is the one loop every live object uses. It
 never gives up.
 
 - **The page decides a stream is dead,** not the browser. A new stream
@@ -126,7 +140,7 @@ never gives up.
   an HTTP/2 connection before using it, so the attempt after a silent one
   makes the browser find a dead connection and drop it.
 - **Every new stream asks for what was missed:** the game's stream sends the
-  version held and the user's the token held.
+  version held, and the user's and the lobby's the token held.
 - **A heartbeat that is ahead of what is held** means something was missed:
   the stream is closed and another opened at once.
 - **A stream the server ends cleanly is opened again at once:** the server
@@ -174,11 +188,15 @@ tests replace them, and the server, and nothing else.
 
 - `createFakeClock()` (`web/src/test/fakeClock.ts`) moves only when a test
   calls `advance(ms)`, which fires each timer that falls due and lets the
-  work it starts run. `createFakeWake()` fires a wake-up on `fire()`.
+  work it starts run. Its `now()` starts at `FAKE_CLOCK_START_MS`.
+  `createFakeWake()` fires a wake-up on `fire()`.
   `renderApp` passes both, with no jitter, and returns them.
 - `driveStreams()` (`web/src/test/drivenStreams.ts`) is a handler for the
   fake server whose streams stay open and silent until the test sends,
   fails or ends the latest one. `requests` lists what each was opened with.
+  `emptyLobby` answers `WatchLobby` with empty lists at once: a test that
+  opens the app at `/` needs a lobby handler, or the stream is refused,
+  retried, and the reconnecting indicator shows.
 - The fake server's `dropStreams()` fails every open stream as a dropped
   network does; with `offline` it makes an outage.
 - The scenarios with moves (a reconnect on the viewer's turn, a move made

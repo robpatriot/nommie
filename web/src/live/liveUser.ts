@@ -1,64 +1,85 @@
 import type { Api } from "../api/client";
-import { startLiveStream, type LiveDeps, type Receipt } from "./liveStream";
+import {
+  startLiveStream,
+  type LiveDeps,
+  type LiveStream,
+  type Receipt,
+} from "./liveStream";
 
-/** The games waiting on the signed-in user, the one to go to next first. */
+/** The games waiting on the signed-in user, as components read them. */
 export interface WaitingGames {
-  readonly gameIds: readonly bigint[];
-  /** Names the list; sent back when a stream is opened again. */
-  readonly token: string;
+  /** The ids, the one to go to next first. Empty until the first list. */
+  readonly get: () => readonly bigint[];
+  readonly subscribe: (listener: () => void) => () => void;
 }
 
 /**
  * The games waiting on the signed-in user, kept current over `WatchUser`
- * while they are signed in. Created outside React; components subscribe
- * to it. `get` is null until the first list arrives.
+ * while the stream is open. Created outside React, once, and opened and
+ * closed as people sign in and out, so that components keep one object to
+ * subscribe to.
  */
-export interface LiveUser {
-  readonly get: () => WaitingGames | null;
-  readonly subscribe: (listener: () => void) => () => void;
+export interface LiveUser extends WaitingGames {
+  /** Opens the stream, if it is not open. */
+  readonly open: () => void;
+  /** Closes the stream and forgets the list and its token. */
   readonly close: () => void;
 }
 
-export function watchUser(api: Api, deps: LiveDeps): LiveUser {
-  let waiting: WaitingGames | null = null;
-  const listeners = new Set<() => void>();
-  const token = () => waiting?.token ?? "";
+const NONE: readonly bigint[] = [];
 
-  const stream = startLiveStream(
-    {
-      open: (signal) => api.user.watchUser({ lastToken: token() }, { signal }),
-      receive(response): Receipt {
-        const message = response.message;
-        switch (message.case) {
-          case "waitingGames":
-            waiting = {
-              gameIds: message.value.gameIds,
-              token: message.value.token,
-            };
-            for (const listener of listeners) {
-              listener();
-            }
-            return "keep";
-          case "heartbeat":
-            // A heartbeat names the list the server holds: another means
-            // the list was missed, and a new stream sends it.
-            return message.value.token === token() ? "keep" : "reopen";
-          default:
-            return "keep";
-        }
-      },
-      // Signed out: the session reacts, and closes the stream.
-      isFinal: (error) => error.code === "UNAUTHENTICATED",
-    },
-    deps,
-  );
+export function createLiveUser(api: Api, deps: LiveDeps): LiveUser {
+  let gameIds = NONE;
+  // Names the list held; sent back when a stream is opened again.
+  let token = "";
+  let stream: LiveStream | null = null;
+  const listeners = new Set<() => void>();
+
+  const set = (next: readonly bigint[]) => {
+    gameIds = next;
+    for (const listener of listeners) {
+      listener();
+    }
+  };
 
   return {
-    get: () => waiting,
+    get: () => gameIds,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    close: stream.close,
+    open() {
+      if (stream) return;
+      stream = startLiveStream(
+        {
+          open: (signal) =>
+            api.user.watchUser({ lastToken: token }, { signal }),
+          receive(response): Receipt {
+            const message = response.message;
+            switch (message.case) {
+              case "waitingGames":
+                token = message.value.token;
+                set(message.value.gameIds);
+                return "keep";
+              case "heartbeat":
+                // A heartbeat names the list the server holds: another means
+                // the list was missed, and a new stream sends it.
+                return message.value.token === token ? "keep" : "reopen";
+              default:
+                return "keep";
+            }
+          },
+          // Signed out: the session reacts, and closes the stream.
+          isFinal: (error) => error.code === "UNAUTHENTICATED",
+        },
+        deps,
+      );
+    },
+    close() {
+      stream?.close();
+      stream = null;
+      token = "";
+      if (gameIds !== NONE) set(NONE);
+    },
   };
 }

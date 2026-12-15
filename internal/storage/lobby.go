@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -16,6 +17,8 @@ type ListedGame struct {
 	ID      GameID
 	Name    string
 	Started bool
+	// Created is when the game was created, which never changes.
+	Created time.Time
 	// Host is zero when nobody holds the host's powers.
 	Host engine.PlayerID
 	// Seats holds who sits where. An AI seat's version is not read: the
@@ -41,6 +44,7 @@ func LobbyGames(ctx context.Context, conn Conn) ([]ListedGame, error) {
 				ID:      GameID(row.ID),
 				Name:    row.Name,
 				Started: row.Phase != db.GamePhasePregame,
+				Created: row.CreatedAt.Time,
 				Host:    engine.PlayerID(row.HostID.Int64),
 				Names:   map[engine.PlayerID]string{},
 			})

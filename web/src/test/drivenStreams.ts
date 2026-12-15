@@ -5,6 +5,10 @@ import type {
   WatchGameResponseSchema,
 } from "../gen/nommie/v1/game_service_pb";
 import type {
+  WatchLobbyRequest,
+  WatchLobbyResponseSchema,
+} from "../gen/nommie/v1/lobby_pb";
+import type {
   WatchUserRequest,
   WatchUserResponseSchema,
 } from "../gen/nommie/v1/user_pb";
@@ -109,3 +113,25 @@ export type UserStreams = DrivenStreams<
   WatchUserRequest,
   MessageInitShape<typeof WatchUserResponseSchema>
 >;
+export type LobbyStreams = DrivenStreams<
+  WatchLobbyRequest,
+  MessageInitShape<typeof WatchLobbyResponseSchema>
+>;
+
+/**
+ * A `WatchLobby` handler that sends three empty lists at once and then stays
+ * open, for a test that opens the lobby and does not look at it. Without
+ * one, the lobby's stream is refused and retried, and the reconnecting
+ * indicator shows.
+ */
+export async function* emptyLobby(
+  _request: WatchLobbyRequest,
+  context: HandlerContext,
+): AsyncIterable<MessageInitShape<typeof WatchLobbyResponseSchema>> {
+  yield { message: { case: "lists", value: { token: "empty" } } };
+  await new Promise<void>((resolve) => {
+    context.signal.addEventListener("abort", () => {
+      resolve();
+    });
+  });
+}

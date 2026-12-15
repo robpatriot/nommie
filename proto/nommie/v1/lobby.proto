@@ -61,6 +61,8 @@ message LobbyGame {
   repeated Occupant seats = 5;
   // How the caller may take a seat. Set only in games_to_join.
   JoinOption join = 6;
+  // When the game was created, which never changes.
+  google.protobuf.Timestamp created_at = 7;
 }
 
 message LobbyHeartbeat {

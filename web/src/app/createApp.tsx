@@ -10,7 +10,8 @@ import { createConnectivity } from "../live/connectivity";
 import { DEFAULT_PAUSES, type PauseSettings } from "../live/display";
 import { createGames } from "../live/games";
 import type { LiveDeps } from "../live/liveStream";
-import { watchUser, type LiveUser } from "../live/liveUser";
+import { createLobby } from "../live/lobby";
+import { createLiveUser } from "../live/liveUser";
 import { browserWake, type Wake } from "../live/wake";
 import { createSession } from "../session/session";
 import { createToasts } from "../toast/toasts";
@@ -56,23 +57,24 @@ export function createApp(options: AppOptions): ReactElement {
   };
   const session = createSession(api, live);
   const toasts = createToasts(clock);
+  const user = createLiveUser(api, live);
   const services: Services = {
     api,
     session,
     toasts,
+    clock,
     connectivity: live.connectivity,
     games: createGames(api, toasts, live, options.pauses ?? DEFAULT_PAUSES),
+    lobby: createLobby(api, live),
+    waiting: user,
     signOut: options.signOut,
   };
 
-  let user: LiveUser | null = null;
   session.subscribe(() => {
-    const signedIn = session.get().status === "signedIn";
-    if (signedIn && !user) {
-      user = watchUser(api, live);
-    } else if (!signedIn && user) {
+    if (session.get().status === "signedIn") {
+      user.open();
+    } else {
       user.close();
-      user = null;
     }
   });
   void session.load();

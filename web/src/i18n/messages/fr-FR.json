@@ -15,21 +15,109 @@
   },
   "header": {
     "signOut": "Se déconnecter",
-    "signingOut": "Déconnexion…"
-  },
-  "home": {
-    "welcome": "Bienvenue, {name}",
-    "newGame": {
-      "title": "Nouvelle partie",
-      "name": "Nom de la partie (facultatif)",
-      "create": "Créer la partie",
-      "creating": "Création…"
+    "signingOut": "Déconnexion…",
+    "brand": {
+      "menu": "Menu de navigation Nommie",
+      "lobby": "Hall"
+    },
+    "trail": {
+      "label": "Fil d’Ariane",
+      "game": "Partie {id}"
+    },
+    "account": {
+      "menu": "Menu du compte, {name}",
+      "signedInAs": "Connecté en tant que"
+    },
+    "nextGame": {
+      "long": "Partie suivante",
+      "short": "Suivant",
+      "spoken": "Partie suivante, {count} en attente"
     }
   },
   "notFound": {
     "title": "Page introuvable",
     "body": "Il n’y a rien à cette adresse.",
-    "home": "Aller à l’accueil"
+    "lobby": "Aller au hall"
+  },
+  "lobby": {
+    "hero": {
+      "kicker": "Salon de jeu",
+      "title": "Installez votre table et distribuez la prochaine donne.",
+      "description": "Choisissez une table, prenez une place, puis lancez les enchères une fois que tout le monde est prêt."
+    },
+    "stats": {
+      "joinable": {
+        "label": "Tables rejoignables",
+        "description": "Parties pas encore commencées"
+      },
+      "seats": {
+        "label": "Places disponibles",
+        "description": "Sur les tables rejoignables"
+      },
+      "inProgress": {
+        "label": "En cours",
+        "description": "Parties commencées"
+      }
+    },
+    "create": "Créer une partie",
+    "search": {
+      "label": "Rechercher des parties",
+      "placeholder": "Rechercher par partie, joueur ou ID",
+      "noMatches": "Aucune partie ne correspond à votre recherche"
+    },
+    "lists": {
+      "mine": {
+        "title": "Mes parties",
+        "empty": "Vous n’êtes dans aucune partie. Rejoignez-en une ou créez la vôtre."
+      },
+      "toJoin": {
+        "title": "Parties à rejoindre",
+        "empty": "Aucune partie disponible. Créez-en une pour commencer !"
+      },
+      "toWatch": {
+        "title": "Parties à regarder",
+        "empty": "Aucune partie en cours pour le moment."
+      }
+    },
+    "card": {
+      "game": "Partie {id}",
+      "notStarted": "Pas commencée",
+      "inProgress": "En cours",
+      "yourTurn": "Votre tour",
+      "players": "Joueurs",
+      "playerCount": "{n} / 4",
+      "seatsOpen": "Places libres",
+      "host": "Hôte",
+      "created": "Créée",
+      "freeSeat": "Place libre",
+      "aiSeat": "Aucune place n’est libre. Rejoindre prend la place d’un joueur IA."
+    },
+    "time": {
+      "justNow": "à l’instant",
+      "minutes": "il y a {n} min",
+      "hours": "il y a {n} h",
+      "days": "il y a {n} j"
+    },
+    "actions": {
+      "goToGame": "Aller à la partie",
+      "rejoin": "Revenir",
+      "rejoining": "Retour…",
+      "join": "Rejoindre",
+      "joining": "Arrivée…",
+      "watch": "Regarder",
+      "delete": "Supprimer",
+      "deleting": "Suppression…"
+    },
+    "createDialog": {
+      "kicker": "Nouvelle table",
+      "title": "Nommez votre partie",
+      "description": "Donnez un nom à la table pour que votre groupe sache où s’asseoir.",
+      "name": "Nom de la partie (facultatif)",
+      "helper": "Laissée vide, la partie porte le nom de son hôte.",
+      "cancel": "Annuler",
+      "create": "Créer la partie",
+      "creating": "Création…"
+    }
   },
   "startFailed": {
     "title": "Nommie n’a pas pu démarrer",
@@ -51,7 +139,7 @@
   "game": {
     "notFound": "Cette partie n’existe pas, ou a été supprimée.",
     "unknown": "Cette partie ne peut pas être affichée. Rechargez la page pour réessayer.",
-    "home": "Aller à l’accueil"
+    "lobby": "Aller au hall"
   },
   "gameOver": {
     "kicker": "Partie terminée",
@@ -182,7 +270,8 @@
   "notice": {
     "linkCopied": "Lien d’invitation copié",
     "linkNotCopied": "Impossible de copier le lien. Copiez-le depuis la barre d’adresse.",
-    "gameDeleted": "« {name} » a été supprimée."
+    "gameDeleted": "« {name} » a été supprimée.",
+    "notJoinable": "« {name} » n’est plus ouverte."
   },
   "table": {
     "seats": "Joueurs",

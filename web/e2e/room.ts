@@ -2,8 +2,9 @@ import { expect } from "@playwright/test";
 import type { Person } from "./players";
 
 /**
- * Creates a game from the host's page and sets its table: the guest
- * seated, two AI players, both people ready. It ends with the host's
+ * Creates a game through the host's lobby and sets its table: the guest
+ * seated by the "Join" of the game's card in their lobby, two AI players,
+ * both people ready. It ends with the host's
  * "Start game" button enabled, and does not press it.
  *
  * A room action based on a version the other person's action has just
@@ -11,10 +12,19 @@ import type { Person } from "./players";
  * person's page before the other acts.
  */
 export async function setTable(host: Person, guest: Person): Promise<void> {
+  // The host's name is new on each run, so the table's is too.
+  const table = `${host.name} table`;
   await host.page.getByRole("button", { name: "Create game" }).click();
+  const dialog = host.page.getByRole("dialog", { name: "Name your game" });
+  await dialog.getByLabel("Game name (optional)").fill(table);
+  await dialog.getByRole("button", { name: "Create game" }).click();
   await expect(host.page).toHaveURL(/\/games\//);
-  await guest.page.goto(host.page.url());
-  await guest.page.getByRole("button", { name: "Take a seat" }).click();
+  // The guest is in the lobby, where the new game shows by itself.
+  await guest.page
+    .getByRole("article", { name: table })
+    .getByRole("button", { name: "Join" })
+    .click();
+  await expect(guest.page).toHaveURL(host.page.url());
   await expect(
     guest.page.getByRole("button", { name: "I’m ready" }),
   ).toBeVisible();

@@ -257,7 +257,7 @@ func (q *Queries) ListFinishedGames(ctx context.Context, arg ListFinishedGamesPa
 }
 
 const ListLobbyGames = `-- name: ListLobbyGames :many
-SELECT g.id, g.name, g.phase, g.host_id,
+SELECT g.id, g.name, g.phase, g.host_id, g.created_at,
        s.seat, s.kind, s.user_id, s.joined, s.ai_personality, s.ai_difficulty,
        u.display_name
 FROM games g
@@ -272,6 +272,7 @@ type ListLobbyGamesRow struct {
 	Name          string
 	Phase         GamePhase
 	HostID        pgtype.Int8
+	CreatedAt     pgtype.Timestamptz
 	Seat          int16
 	Kind          OccupantKind
 	UserID        pgtype.Int8
@@ -298,6 +299,7 @@ func (q *Queries) ListLobbyGames(ctx context.Context) ([]ListLobbyGamesRow, erro
 			&i.Name,
 			&i.Phase,
 			&i.HostID,
+			&i.CreatedAt,
 			&i.Seat,
 			&i.Kind,
 			&i.UserID,

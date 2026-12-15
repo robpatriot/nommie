@@ -19,6 +19,7 @@ import type {
 import type { User } from "../gen/nommie/v1/user_pb";
 import {
   driveStreams,
+  emptyLobby,
   type GameStreams,
   type UserStreams,
 } from "../test/drivenStreams";
@@ -54,6 +55,7 @@ function setup(options: { user?: User } = {}) {
       leaveGame: () => ({ version: 0n, deleted: false }),
       deleteGame: () => ({}),
     },
+    lobby: { watchLobby: emptyLobby },
   });
   const app = renderApp({ server, path: "/games/7" });
   let version = 0n;
@@ -974,7 +976,12 @@ describe("the invite link, leaving and deleting", () => {
     press(t("room.leave.button"));
     await settled();
     expect(room.history.location.pathname).toBe("/");
-    expect(room.server.received.slice(before)).toEqual([]);
+    // The lobby the page goes to opens its own stream; nothing else is sent.
+    expect(
+      room.server.received
+        .slice(before)
+        .filter((call) => !call.procedure.endsWith("/WatchLobby")),
+    ).toEqual([]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
