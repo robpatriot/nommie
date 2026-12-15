@@ -218,6 +218,13 @@ func (g gameService) StartGame(ctx context.Context, req *connect.Request[nommiev
 	return connect.NewResponse(&nommiev1.StartGameResponse{Version: change.Version}), nil
 }
 
+func (g gameService) ListAIPlayers(ctx context.Context, _ *connect.Request[nommiev1.ListAIPlayersRequest]) (*connect.Response[nommiev1.ListAIPlayersResponse], error) {
+	if _, err := caller(ctx); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&nommiev1.ListAIPlayersResponse{OfferedAi: offeredToWire()}), nil
+}
+
 func (g gameService) Bid(ctx context.Context, req *connect.Request[nommiev1.BidRequest]) (*connect.Response[nommiev1.BidResponse], error) {
 	// A bid of 0 is a real bid, so a request that holds none is refused and
 	// not read as one.

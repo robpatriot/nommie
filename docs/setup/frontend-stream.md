@@ -3,7 +3,8 @@
 Step 7 is the front end. What is built is described in
 `docs/table-layout.md`, `docs/web-app.md`, `docs/live-state.md`,
 `docs/game-room.md`, `docs/lobby.md`, `docs/history.md`, `docs/admin.md`,
-`docs/settings.md` and `docs/testing.md`. This file holds what is left.
+`docs/settings.md`, `docs/guide.md` and `docs/testing.md`. Every step is
+done; this file holds the points left open.
 
 Read before working here: the decisions D-05, D-33 to D-37 and D-42,
 with "Errors" in `docs/api.md`. Read
@@ -18,16 +19,6 @@ building it.
 behave as v2's did, written afresh. Then propose improvements one at a
 time, each with its reason, and build those agreed. Do not design a new
 look from the decisions alone.
-
-## The steps left
-
-**The eighth step**, in parts, in the order below, each with its own
-design session, branch and pull request. The back end for all of them is
-built (`docs/api.md`).
-
-1. **The guide.** Last, because it describes the lobby, the settings and
-   the "Next Game" button, which are settled by then. "Guide" goes in the
-   brand's menu.
 
 ## Open in any step
 

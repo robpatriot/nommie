@@ -123,11 +123,12 @@ address, the not-found page included. It is sticky, translucent and
 blurred, and its row is at most `--page-width-wide` wide. From the left:
 
 - **the brand's button,** the mark and "Nommie", which opens a menu
-  holding "Lobby" and, for an admin, "Admin", a link to `/admin` marked
+  holding "Lobby", "Guide" and, for an admin, "Admin", a link to `/admin` marked
   current at every admin page. It comes and goes with the user stream's
   `account` message, with no reload;
 - **the trail,** in the game room, "Lobby / Game 12", on the settings
-  page, "Lobby / Settings", on the history page, "Lobby / History", and
+  page, "Lobby / Settings", on the history page, "Lobby / History", on
+  the guide, "Lobby / Guide", and
   on the two admin pages, "Lobby / Admin": a
   `nav` named "Breadcrumb" whose "Lobby" is a link;
 - **"Next Game",** a link to the first of the games waiting on the
@@ -168,6 +169,7 @@ button always show.
 - `/games/$gameId` is the game room (`docs/game-room.md`).
 - `/settings` is the settings page (`docs/settings.md`).
 - `/history` is the history page (`docs/history.md`).
+- `/guide` is the player guide (`docs/guide.md`).
 - `/admin/users` and `/admin/audit` are the admin pages (`docs/admin.md`);
   `/admin` leads to the first. They are flat routes, not children of an
   `/admin` layout, so an unknown address under `/admin` shows the
@@ -178,7 +180,7 @@ button always show.
   rest of the window's height, which the game room fills.
 - **Every page but the table in play has a greatest width,** a token in
   `tokens.css`: the lobby and the setup screen `--page-width-wide` (72
-  rem), the Game Over and abandoned games' pages, the settings, the history and the admin pages
+  rem), the Game Over and abandoned games' pages, the settings, the history, the guide and the admin pages
   `--page-width-medium` (56 rem), and the pages of text (sign-in, not found, the start failure, the
   loading line, the room's own lines) `--page-width` (40 rem).
 

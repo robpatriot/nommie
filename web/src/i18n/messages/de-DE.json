@@ -19,7 +19,8 @@
     "brand": {
       "menu": "Nommie Navigationsmenü",
       "lobby": "Spielhalle",
-      "admin": "Admin"
+      "admin": "Admin",
+      "guide": "Anleitung"
     },
     "trail": {
       "label": "Pfadnavigation",
@@ -554,6 +555,155 @@
     "only": {
       "title": "Admin wurde ausgespielt, und du kannst nicht bedienen.",
       "body": "Diese Seite ist nur für Admins."
+    }
+  },
+  "guide": {
+    "title": "Spielanleitung",
+    "description": "Lerne, wie man Nommie spielt, und finde dich am Tisch, in der Spielhalle und in deinen Einstellungen zurecht. Setz dich zu uns! 🃏",
+    "toc": {
+      "title": "Inhalt",
+      "rules": "So spielt man Nommie",
+      "start": "Ein Spiel starten",
+      "table": "Am Tisch",
+      "between": "Kommen und Gehen",
+      "settings": "Ganz nach deinem Geschmack"
+    },
+    "nutshell": {
+      "title": "Nommie in Kürze",
+      "players": "4 Spieler",
+      "rounds": "26 Runden",
+      "bid": "Sag voraus, wie viele Stiche du machst",
+      "bonus": "Triff genau und hol dir +10 Bonus 🎯"
+    },
+    "rules": {
+      "kicker": "Spielregeln",
+      "title": "So spielt man Nommie",
+      "description": "Nommie ist ein Stichspiel mit Ansagen für 4 Spieler. Das sind die wichtigsten Regeln:",
+      "players": {
+        "title": "Spieler",
+        "description": "Es wird immer mit genau 4 Spielern in fester Reihenfolge im Uhrzeigersinn gespielt. Spieler können Menschen oder KI sein."
+      },
+      "rounds": {
+        "title": "Runden",
+        "description": "Ein Spiel hat 26 Runden. Die Hand beginnt mit 13 Karten und wird jede Runde um eine kleiner bis auf 2, bleibt vier Runden lang bei 2 und wächst dann wieder auf 13. Jede Runde wird mit einem frischen Blatt aus 52 Karten gespielt, und der Geber wechselt jede Runde im Uhrzeigersinn.",
+        "chart": "Ausgeteilte Karten in jeder der 26 Runden: {sizes}",
+        "round": "Runde {n}: {cards, plural, one {# Karte} other {# Karten}}"
+      },
+      "cards": {
+        "title": "Karten",
+        "description": "Asse sind hoch und Zweien niedrig: A, K, D, B, 10, 9 und so weiter bis zur 2."
+      },
+      "bidding": {
+        "title": "Ansagen",
+        "description": "Jeder Spieler macht pro Runde genau eine Ansage und sagt voraus, wie viele Stiche er gewinnt. Erlaubt sind Ansagen von 0 bis zur Handgröße. Man darf 0 ansagen, aber nicht öfter als drei Runden hintereinander. Die höchste Ansage gewinnt das Recht, Trumpf zu wählen (bei Gleichstand gewinnt, wer zuerst angesagt hat).",
+        "dealer": "Der Geber sagt immer zuletzt an und darf keine Ansage wählen, durch die die Summe aller 4 Ansagen gleich der Handgröße wäre. So liegt garantiert jemand daneben!",
+        "example": "Zum Beispiel: Bei 5 Karten pro Spieler und bisherigen Ansagen von 2, 1 und 1 darf der Geber alles außer 1 ansagen."
+      },
+      "trumpSelection": {
+        "title": "Trumpfwahl",
+        "description": "Wer die Ansage gewinnt, wählt die Trumpffarbe der Runde. Zur Wahl stehen Kreuz (<black>♣</black>), Karo (<red>♦</red>), Herz (<red>♥</red>), Pik (<black>♠</black>) oder Kein Trumpf. Bei Kein Trumpf gibt es in dieser Runde keine Trumpfkarten, und Stiche gewinnt die höchste Karte der ausgespielten Farbe."
+      },
+      "trickPlay": {
+        "title": "Stichspiel",
+        "description": "Der Spieler links vom Geber spielt zum ersten Stich aus. Es muss Farbe bedient werden, wenn möglich; sonst darf jede Karte gespielt werden. Hat die Runde eine Trumpffarbe und wird Trumpf gespielt, gewinnt der höchste Trumpf den Stich. Sonst gewinnt die höchste Karte der ausgespielten Farbe. Wer den Stich gewinnt, spielt zum nächsten aus. Jede Runde hat genau so viele Stiche wie Karten auf der Hand.",
+        "example": "Herz ist Trumpf. Pik wurde ausgespielt, und die kleine Herz-3 schlägt sogar das Pik-Ass!"
+      },
+      "scoring": {
+        "title": "Wertung",
+        "description": "Jeder gewonnene Stich bringt +1 Punkt. Gewinnst du genau so viele Stiche, wie du angesagt hast, bekommst du +10 Bonus (das gilt auch für eine Ansage von 0, wenn du keinen Stich machst). Liegst du daneben, entgeht dir nur der Bonus; Punkte verlierst du nie. Die Punkte werden über alle 26 Runden addiert. Wer am Ende die meisten Punkte hat, gewinnt.",
+        "examples": "Ein paar Beispiele:",
+        "made": "Ansage 3, 3 Stiche: 3 + 10 = 13 Punkte",
+        "missed": "Ansage 2, 4 Stiche: 4 Punkte",
+        "zero": "Ansage 0, 0 Stiche: 10 Punkte"
+      }
+    },
+    "start": {
+      "kicker": "Vorbereitung",
+      "title": "Ein Spiel starten",
+      "description": "Von der Spielhalle bis zur ersten Karte:",
+      "lobby": {
+        "title": "Die Spielhalle",
+        "description": "Die Spielhalle ist dein Zuhause 🏠. Tippe auf <b>{create}</b>, um einen eigenen Tisch zu eröffnen, auf <b>{join}</b> bei einem Spiel mit freiem Platz, oder auf <b>{watch}</b> bei einem laufenden Spiel. Deine eigenen Spiele findest du unter <b>{mine}</b>, deine zuletzt beendeten Spiele weiter unten."
+      },
+      "invite": {
+        "title": "Freunde einladen",
+        "description": "Tippe in einem noch nicht gestarteten Spiel auf <b>{copy}</b> und schick den Link an deine Freunde. Er bringt sie direkt zum Spiel, wo sie sich einen Platz nehmen können."
+      },
+      "startingGame": {
+        "title": "Das Spiel beginnen",
+        "description": "Jeder Spieler tippt auf <b>{ready}</b> ✅, sobald er so weit ist. Sind alle Plätze besetzt und alle bereit, tippt der Gastgeber auf <b>{start}</b>, und die Karten werden ausgeteilt."
+      },
+      "aiPlayers": {
+        "title": "KI-Spieler",
+        "description": "Als Gastgeber kannst du vor Spielbeginn 🤖 KI-Spieler einrichten. Sie besetzen freie Plätze, damit ihr auch mit weniger als vier Menschen spielen könnt. KI-Spieler sind immer bereit, also müssen nur deine menschlichen Mitspieler bereit sein.",
+        "add": "Tippe auf <b>{add}</b>, um den nächsten freien Platz zu besetzen. Jede KI nimmt einen Platz ein.",
+        "remove": "Entferne KI-Spieler, um Plätze für Menschen freizumachen. Dann können andere dem Spiel beitreten.",
+        "changeType": "Wähle im Menü jedes Platzes, welcher KI-Spieler dort sitzt. Jeder hat seinen eigenen Spielstil, und sein Name und seine Version stehen unter seinem Platz.",
+        "available": "Diese KI-Spieler stehen heute zur Wahl: {names}."
+      }
+    },
+    "table": {
+      "kicker": "Oberfläche",
+      "title": "Am Tisch",
+      "description": "Der Spielraum ist in mehrere Bereiche aufgeteilt, die dir beim Spielen und beim Verfolgen des Spiels helfen.",
+      "playerHand": {
+        "title": "Deine Hand",
+        "description": "🃏 Unten auf dem Bildschirm siehst du deine Karten. Tippe auf eine Karte, um sie zu wählen, und dann auf <b>{play}</b>, um sie zu spielen. Ist die Kartenbestätigung in deinen Einstellungen aus, wird eine Karte gespielt, sobald du sie antippst. Bist du am Zug, sind die Karten, die du nicht spielen darfst, abgedunkelt."
+      },
+      "seatCards": {
+        "title": "Spielerplätze",
+        "description": "Rund um den Tisch hat jeder Spieler einen Platz mit seinem Namen, ob er eine KI ist, seiner Ansage und wie viele Stiche er in dieser Runde gewonnen hat. Der Geber trägt die Markierung <b>{dealer}</b>, und wer am Zug ist, wird hervorgehoben."
+      },
+      "trickArea": {
+        "title": "Stichbereich",
+        "description": "Die Mitte des Tisches zeigt den laufenden Stich. Die Karten liegen offen, sobald sie gespielt werden. Ist ein Stich fertig, bleibt er kurz liegen, damit du siehst, wer ihn gewonnen hat, und am Ende jeder Runde gibt es eine weitere Pause. Danach zeigt ihn das Feld <b>{lastTrick}</b> neben dem Tisch, bis der nächste Stich fertig ist."
+      },
+      "gameInfo": {
+        "title": "Ansagen und Trumpf",
+        "description": "Zwei kleine Plaketten oben im Stichbereich halten das Wichtigste im Blick: die Summe der Ansagen im Vergleich zu den ausgeteilten Karten und die Trumpffarbe der Runde."
+      },
+      "biddingPanel": {
+        "title": "Ansagefeld",
+        "description": "Während der Ansagen zeigt ein Feld, welche Ansagen du in dieser Runde machen kannst, und warum eine Zahl nicht erlaubt ist. Bei der Trumpfwahl siehst du die Trumpffarben zur Auswahl, wenn du die Ansage gewonnen hast."
+      },
+      "scoreSidebar": {
+        "title": "Punkte",
+        "description": "Neben dem Tisch auf breiten Bildschirmen, darunter auf schmalen, siehst du, wer am Zug ist, die Runde, den Geber, den Trumpf und die bisherigen Ansagen, darunter die Punkte aller Spieler. Wer vorne liegt, wird hervorgehoben. Tippe auf <b>{history}</b>, um den genauen Punkteverlauf aller Runden zu sehen."
+      }
+    },
+    "between": {
+      "kicker": "Funktionen",
+      "title": "Kommen und Gehen",
+      "description": "So funktionieren die wichtigsten Funktionen von Nommie:",
+      "nextGameButton": {
+        "title": "Schaltfläche Nächstes Spiel",
+        "description": "Die Schaltfläche <b>{long}</b> in der Kopfzeile bringt dich zu einem Spiel, in dem du am Zug bist, und ihr Abzeichen zeigt, wie viele Spiele auf dich warten. Sie erscheint, wenn außer dem angezeigten Spiel noch ein anderes auf deinen Zug wartet. Auf kleinen Bildschirmen wird sie zu <b>{short}</b> oder nur zu ihrem Pfeil."
+      },
+      "leavingGame": {
+        "title": "Ein Spiel verlassen",
+        "description": "Du kannst ein Spiel jederzeit verlassen, aber was dann passiert, hängt davon ab, ob es schon begonnen hat. Bevor du gehst, wird dir immer gesagt, was passiert:",
+        "inLobby": "Hat das Spiel noch nicht begonnen, wird dein Platz einfach für jemand anderen frei.",
+        "activeGame": "Hat das Spiel begonnen, übernimmt ein 🤖 KI-Spieler deinen Platz und spielt weiter. Komm zurück, wann du willst, und tippe auf <b>{seatBack}</b>.",
+        "last": "Bist du der letzte menschliche Spieler, löscht dein Gehen ein noch nicht begonnenes Spiel oder beendet ein laufendes.",
+        "spectator": "Als Zuschauer kannst du ohne Bestätigung gehen."
+      },
+      "spectators": {
+        "title": "Spiele zuschauen",
+        "description": "Du kannst jedem Spiel zuschauen, ohne mitzuspielen. 👁️ Als Zuschauer siehst du die gespielten Karten in den Stichen und den Spielstand, aber nicht die Karten auf den Händen der Spieler, und du kannst weder ansagen noch spielen. Zuschauer können jederzeit gehen, ohne das Spiel zu stören."
+      },
+      "gameOver": {
+        "title": "Spielende",
+        "description": "Nach der letzten Runde werden die Gewinner gekrönt 🏆, mit den Endständen aller Spieler und ein paar Statistiken, etwa wie oft jeder seine Ansage geschafft hat. Deine beendeten Spiele bleiben in der Spielhalle, und <b>{all}</b> führt dich zum vollständigen Verlauf."
+      }
+    },
+    "settings": {
+      "kicker": "Einstellungen",
+      "title": "Ganz nach deinem Geschmack",
+      "description": "Öffne <b>{settings}</b> über die Kontoschaltfläche oben rechts und richte alles so ein, wie du es magst:",
+      "look": "Wähle ein helles oder dunkles Farbschema und ein Design: {standard}, {highRoller} oder {oldtime}.",
+      "language": "Nommie spricht {languages}.",
+      "confirm": "Schalte die Kartenbestätigung aus, um eine Karte mit einem Tipp zu spielen.",
+      "pauses": "Lege fest, wie lange ein fertiger Stich auf dem Tisch liegen bleibt, oder schalte die Pausen ganz aus."
     }
   }
 }

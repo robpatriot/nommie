@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "use-intl";
-import type { Card } from "../gen/nommie/v1/game_pb";
+import type { Card, Trump } from "../gen/nommie/v1/game_pb";
 import { cardKey, sameCard, trumpSuit } from "./cards";
 import type { PendingMove } from "../live/pendingMove";
 import { placeTrick, type Rect, type TableLayout } from "./layout";
@@ -360,14 +360,41 @@ function HandStrip({
  * corners. Each says in full what it shows in short.
  */
 function Pills({ model, layout }: { model: TableModel; layout: TableLayout }) {
-  const t = useTranslations("table");
   const area = layout.trickArea;
   const within = (rect: Rect): CSSProperties =>
     place({ ...rect, x: rect.x - area.x, y: rect.y - area.y });
-  const bids = t("bids", { bids: model.bidsMade, tricks: model.handSize });
-  const suit = model.trump === null ? null : trumpSuit(model.trump);
-  const trump =
-    model.trump === null
+
+  return (
+    <TablePills
+      bidsMade={model.bidsMade}
+      handSize={model.handSize}
+      trump={model.trump}
+      bidsStyle={within(layout.pills.bids)}
+      trumpStyle={within(layout.pills.trump)}
+    />
+  );
+}
+
+/** The two pills, each at the place and size its style gives. */
+export function TablePills({
+  bidsMade,
+  handSize,
+  trump,
+  bidsStyle,
+  trumpStyle,
+}: {
+  bidsMade: number;
+  handSize: number;
+  /** The round's trump, or null before it is chosen. */
+  trump: Trump | null;
+  bidsStyle: CSSProperties;
+  trumpStyle: CSSProperties;
+}) {
+  const t = useTranslations("table");
+  const bids = t("bids", { bids: bidsMade, tricks: handSize });
+  const suit = trump === null ? null : trumpSuit(trump);
+  const trumpWords =
+    trump === null
       ? t("trumpsUndecided")
       : suit === null
         ? t("noTrumps")
@@ -380,22 +407,22 @@ function Pills({ model, layout }: { model: TableModel; layout: TableLayout }) {
         role="img"
         aria-label={bids}
         title={bids}
-        style={within(layout.pills.bids)}
+        style={bidsStyle}
       >
         <span aria-hidden="true">
-          {model.bidsMade}/{model.handSize}
+          {bidsMade}/{handSize}
         </span>
       </span>
       <span
         className={[styles.pill, styles.trump].join(" ")}
         role="img"
-        aria-label={trump}
-        title={trump}
+        aria-label={trumpWords}
+        title={trumpWords}
         data-suit={suit ?? undefined}
-        style={within(layout.pills.trump)}
+        style={trumpStyle}
       >
         <span aria-hidden="true">
-          {model.trump === null
+          {trump === null
             ? "\u2014"
             : suit === null
               ? t("noTrumpsShort")

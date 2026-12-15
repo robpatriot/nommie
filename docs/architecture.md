@@ -243,6 +243,7 @@ through; the `justfile` names the everyday commands.
 | The admin pages | `docs/admin.md` |
 | The game room | `docs/game-room.md` |
 | A person's settings in the page | `docs/settings.md` |
+| The player guide | `docs/guide.md` |
 | The table's layout | `docs/table-layout.md` |
 | Tests | `docs/testing.md` |
 | Worktrees | `docs/worktrees.md` |

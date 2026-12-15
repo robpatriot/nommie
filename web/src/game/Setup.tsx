@@ -53,7 +53,7 @@ interface SetupModel {
   readonly seated: boolean;
 }
 
-function setupModel(
+export function setupModel(
   snapshot: GameSnapshot,
   pregame: PregameState,
   names: readonly (SeatName | null)[],
@@ -460,7 +460,7 @@ function SetupSeats({
  * offers, change which player holds a seat, or remove any. A seat whose player the server no longer offers
  * shows as such until the host chooses another.
  */
-function AiSeats({
+export function AiSeats({
   model,
   control,
 }: {

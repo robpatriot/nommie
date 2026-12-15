@@ -1,0 +1,300 @@
+/*
+ * A column of cards at most the medium page's width, whose text keeps the
+ * page of text's measure so that its lines stay easy to read.
+ */
+.page {
+  display: grid;
+  gap: var(--space-6);
+  max-width: var(--page-width-medium);
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-4);
+
+  --guide-card-width: 3.75rem;
+  --guide-card-step: 4.25rem;
+  --guide-pill-height: 2rem;
+  --guide-pill-wide: 3.5rem;
+}
+
+.hero,
+.section,
+.toc {
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-elevated);
+}
+
+.hero {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-6);
+  background: linear-gradient(
+    to bottom right,
+    var(--color-surface),
+    var(--color-surface),
+    color-mix(in srgb, var(--color-muted) 80%, var(--color-accent) 20%)
+  );
+}
+
+.hero > *,
+.heading > *,
+.topic > *,
+.nutshell > * {
+  margin: 0;
+}
+
+.title {
+  composes: title from "../styles/title.module.css";
+  font-size: var(--font-size-display);
+}
+
+.lead {
+  max-width: var(--page-width);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-body);
+  line-height: 1.6;
+}
+
+.toc {
+  padding: var(--space-4) var(--space-6);
+}
+
+.tocTitle {
+  composes: kicker from "../styles/hero.module.css";
+  margin: 0 0 var(--space-3);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.chip:hover {
+  border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  background: var(--color-highlight);
+}
+
+/* A jump to a section leaves its heading clear of the sticky header. */
+.section {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-8) var(--space-6);
+  scroll-margin-top: calc(var(--space-8) * 2.5);
+}
+
+.heading {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.kicker {
+  composes: kicker from "../styles/hero.module.css";
+  color: var(--color-accent);
+}
+
+.sectionTitle {
+  composes: title from "../styles/title.module.css";
+  font-size: var(--font-size-title);
+  font-weight: 600;
+}
+
+.topic {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.topicTitle {
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.text,
+.list,
+.example {
+  max-width: var(--page-width);
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+  line-height: 1.6;
+}
+
+.text strong,
+.list strong {
+  font-weight: 600;
+}
+
+.list {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-6);
+}
+
+.list li::marker {
+  color: var(--color-accent);
+}
+
+/* A worked example, set apart by the accent at its start. */
+.example {
+  padding: var(--space-2) var(--space-4);
+  border-inline-start: 3px solid
+    color-mix(in srgb, var(--color-accent) 60%, transparent);
+  border-radius: var(--radius-small);
+  background: var(--color-highlight);
+}
+
+.example > p {
+  margin: 0;
+}
+
+.nutshell {
+  display: grid;
+  gap: var(--space-2);
+  max-width: var(--page-width);
+  padding: var(--space-4) var(--space-6);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 40%, transparent);
+  border-radius: var(--radius-large);
+  background: var(--color-highlight);
+}
+
+.nutshellTitle {
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.nutshellList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nutshellList > li {
+  padding: var(--space-1) var(--space-3);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+}
+
+/* The suits in the text, coloured as the trump pill colours them. */
+.red {
+  color: var(--color-trump-red);
+}
+
+.black {
+  color: var(--color-trump-black);
+  text-shadow: var(--shadow-trump-outline);
+}
+
+/* A picture sits on a panel of its own under its words. */
+.picture {
+  display: flex;
+  justify-content: center;
+  max-width: var(--page-width);
+  padding: var(--space-4);
+  border-radius: var(--radius-large);
+  background: var(--color-muted);
+  user-select: none;
+}
+
+/*
+ * The hand sizes: a bar per round, its number above it where the bars are
+ * wide enough to hold one.
+ */
+.sizes {
+  container-type: inline-size;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  max-width: var(--page-width);
+  height: 6rem;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-large);
+  background: var(--color-muted);
+}
+
+.size {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  height: 100%;
+  min-width: 0;
+}
+
+.sizeNumber {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-tiny);
+  line-height: 1.4;
+}
+
+@container (width < 26rem) {
+  .sizeNumber {
+    display: none;
+  }
+}
+
+.bar {
+  width: 100%;
+  border-radius: var(--radius-small) var(--radius-small) 0 0;
+  background: var(--color-accent);
+}
+
+.trick {
+  position: relative;
+  width: calc(3 * var(--guide-card-step) + var(--guide-card-width));
+  height: calc(1.4 * var(--guide-card-width));
+}
+
+.seats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.seatList {
+  position: relative;
+  width: 10rem;
+  height: 4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pills {
+  position: relative;
+  width: calc(
+    var(--guide-pill-wide) + var(--space-3) + var(--guide-pill-height)
+  );
+  height: var(--guide-pill-height);
+}
+
+.scores {
+  width: min(100%, 20rem);
+}
+
+.aiPanel {
+  width: min(100%, 26rem);
+}

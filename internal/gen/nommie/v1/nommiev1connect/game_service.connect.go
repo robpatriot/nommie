@@ -63,6 +63,9 @@ const (
 	GameServiceRemovePlayerProcedure = "/nommie.v1.GameService/RemovePlayer"
 	// GameServiceStartGameProcedure is the fully-qualified name of the GameService's StartGame RPC.
 	GameServiceStartGameProcedure = "/nommie.v1.GameService/StartGame"
+	// GameServiceListAIPlayersProcedure is the fully-qualified name of the GameService's ListAIPlayers
+	// RPC.
+	GameServiceListAIPlayersProcedure = "/nommie.v1.GameService/ListAIPlayers"
 	// GameServiceBidProcedure is the fully-qualified name of the GameService's Bid RPC.
 	GameServiceBidProcedure = "/nommie.v1.GameService/Bid"
 	// GameServiceChooseTrumpProcedure is the fully-qualified name of the GameService's ChooseTrump RPC.
@@ -114,6 +117,9 @@ type GameServiceClient interface {
 	RemovePlayer(context.Context, *connect.Request[v1.RemovePlayerRequest]) (*connect.Response[v1.RemovePlayerResponse], error)
 	// StartGame begins the first round. Host only.
 	StartGame(context.Context, *connect.Request[v1.StartGameRequest]) (*connect.Response[v1.StartGameResponse], error)
+	// ListAIPlayers returns the AI players a host may choose, the list a
+	// pregame's offered_ai holds, for a page that shows them outside a game.
+	ListAIPlayers(context.Context, *connect.Request[v1.ListAIPlayersRequest]) (*connect.Response[v1.ListAIPlayersResponse], error)
 	// Bid bids to win exactly a number of tricks.
 	Bid(context.Context, *connect.Request[v1.BidRequest]) (*connect.Response[v1.BidResponse], error)
 	// ChooseTrump is the winning bidder's choice of trump.
@@ -217,6 +223,12 @@ func NewGameServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(gameServiceMethods.ByName("StartGame")),
 			connect.WithClientOptions(opts...),
 		),
+		listAIPlayers: connect.NewClient[v1.ListAIPlayersRequest, v1.ListAIPlayersResponse](
+			httpClient,
+			baseURL+GameServiceListAIPlayersProcedure,
+			connect.WithSchema(gameServiceMethods.ByName("ListAIPlayers")),
+			connect.WithClientOptions(opts...),
+		),
 		bid: connect.NewClient[v1.BidRequest, v1.BidResponse](
 			httpClient,
 			baseURL+GameServiceBidProcedure,
@@ -240,23 +252,24 @@ func NewGameServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // gameServiceClient implements GameServiceClient.
 type gameServiceClient struct {
-	createGame   *connect.Client[v1.CreateGameRequest, v1.CreateGameResponse]
-	getGame      *connect.Client[v1.GetGameRequest, v1.GetGameResponse]
-	deleteGame   *connect.Client[v1.DeleteGameRequest, v1.DeleteGameResponse]
-	watchGame    *connect.Client[v1.WatchGameRequest, v1.WatchGameResponse]
-	joinGame     *connect.Client[v1.JoinGameRequest, v1.JoinGameResponse]
-	takeAISeat   *connect.Client[v1.TakeAISeatRequest, v1.TakeAISeatResponse]
-	leaveGame    *connect.Client[v1.LeaveGameRequest, v1.LeaveGameResponse]
-	takeSeatBack *connect.Client[v1.TakeSeatBackRequest, v1.TakeSeatBackResponse]
-	setReady     *connect.Client[v1.SetReadyRequest, v1.SetReadyResponse]
-	addAI        *connect.Client[v1.AddAIRequest, v1.AddAIResponse]
-	removeAI     *connect.Client[v1.RemoveAIRequest, v1.RemoveAIResponse]
-	changeAI     *connect.Client[v1.ChangeAIRequest, v1.ChangeAIResponse]
-	removePlayer *connect.Client[v1.RemovePlayerRequest, v1.RemovePlayerResponse]
-	startGame    *connect.Client[v1.StartGameRequest, v1.StartGameResponse]
-	bid          *connect.Client[v1.BidRequest, v1.BidResponse]
-	chooseTrump  *connect.Client[v1.ChooseTrumpRequest, v1.ChooseTrumpResponse]
-	playCard     *connect.Client[v1.PlayCardRequest, v1.PlayCardResponse]
+	createGame    *connect.Client[v1.CreateGameRequest, v1.CreateGameResponse]
+	getGame       *connect.Client[v1.GetGameRequest, v1.GetGameResponse]
+	deleteGame    *connect.Client[v1.DeleteGameRequest, v1.DeleteGameResponse]
+	watchGame     *connect.Client[v1.WatchGameRequest, v1.WatchGameResponse]
+	joinGame      *connect.Client[v1.JoinGameRequest, v1.JoinGameResponse]
+	takeAISeat    *connect.Client[v1.TakeAISeatRequest, v1.TakeAISeatResponse]
+	leaveGame     *connect.Client[v1.LeaveGameRequest, v1.LeaveGameResponse]
+	takeSeatBack  *connect.Client[v1.TakeSeatBackRequest, v1.TakeSeatBackResponse]
+	setReady      *connect.Client[v1.SetReadyRequest, v1.SetReadyResponse]
+	addAI         *connect.Client[v1.AddAIRequest, v1.AddAIResponse]
+	removeAI      *connect.Client[v1.RemoveAIRequest, v1.RemoveAIResponse]
+	changeAI      *connect.Client[v1.ChangeAIRequest, v1.ChangeAIResponse]
+	removePlayer  *connect.Client[v1.RemovePlayerRequest, v1.RemovePlayerResponse]
+	startGame     *connect.Client[v1.StartGameRequest, v1.StartGameResponse]
+	listAIPlayers *connect.Client[v1.ListAIPlayersRequest, v1.ListAIPlayersResponse]
+	bid           *connect.Client[v1.BidRequest, v1.BidResponse]
+	chooseTrump   *connect.Client[v1.ChooseTrumpRequest, v1.ChooseTrumpResponse]
+	playCard      *connect.Client[v1.PlayCardRequest, v1.PlayCardResponse]
 }
 
 // CreateGame calls nommie.v1.GameService.CreateGame.
@@ -329,6 +342,11 @@ func (c *gameServiceClient) StartGame(ctx context.Context, req *connect.Request[
 	return c.startGame.CallUnary(ctx, req)
 }
 
+// ListAIPlayers calls nommie.v1.GameService.ListAIPlayers.
+func (c *gameServiceClient) ListAIPlayers(ctx context.Context, req *connect.Request[v1.ListAIPlayersRequest]) (*connect.Response[v1.ListAIPlayersResponse], error) {
+	return c.listAIPlayers.CallUnary(ctx, req)
+}
+
 // Bid calls nommie.v1.GameService.Bid.
 func (c *gameServiceClient) Bid(ctx context.Context, req *connect.Request[v1.BidRequest]) (*connect.Response[v1.BidResponse], error) {
 	return c.bid.CallUnary(ctx, req)
@@ -387,6 +405,9 @@ type GameServiceHandler interface {
 	RemovePlayer(context.Context, *connect.Request[v1.RemovePlayerRequest]) (*connect.Response[v1.RemovePlayerResponse], error)
 	// StartGame begins the first round. Host only.
 	StartGame(context.Context, *connect.Request[v1.StartGameRequest]) (*connect.Response[v1.StartGameResponse], error)
+	// ListAIPlayers returns the AI players a host may choose, the list a
+	// pregame's offered_ai holds, for a page that shows them outside a game.
+	ListAIPlayers(context.Context, *connect.Request[v1.ListAIPlayersRequest]) (*connect.Response[v1.ListAIPlayersResponse], error)
 	// Bid bids to win exactly a number of tricks.
 	Bid(context.Context, *connect.Request[v1.BidRequest]) (*connect.Response[v1.BidResponse], error)
 	// ChooseTrump is the winning bidder's choice of trump.
@@ -486,6 +507,12 @@ func NewGameServiceHandler(svc GameServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(gameServiceMethods.ByName("StartGame")),
 		connect.WithHandlerOptions(opts...),
 	)
+	gameServiceListAIPlayersHandler := connect.NewUnaryHandler(
+		GameServiceListAIPlayersProcedure,
+		svc.ListAIPlayers,
+		connect.WithSchema(gameServiceMethods.ByName("ListAIPlayers")),
+		connect.WithHandlerOptions(opts...),
+	)
 	gameServiceBidHandler := connect.NewUnaryHandler(
 		GameServiceBidProcedure,
 		svc.Bid,
@@ -534,6 +561,8 @@ func NewGameServiceHandler(svc GameServiceHandler, opts ...connect.HandlerOption
 			gameServiceRemovePlayerHandler.ServeHTTP(w, r)
 		case GameServiceStartGameProcedure:
 			gameServiceStartGameHandler.ServeHTTP(w, r)
+		case GameServiceListAIPlayersProcedure:
+			gameServiceListAIPlayersHandler.ServeHTTP(w, r)
 		case GameServiceBidProcedure:
 			gameServiceBidHandler.ServeHTTP(w, r)
 		case GameServiceChooseTrumpProcedure:
@@ -603,6 +632,10 @@ func (UnimplementedGameServiceHandler) RemovePlayer(context.Context, *connect.Re
 
 func (UnimplementedGameServiceHandler) StartGame(context.Context, *connect.Request[v1.StartGameRequest]) (*connect.Response[v1.StartGameResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nommie.v1.GameService.StartGame is not implemented"))
+}
+
+func (UnimplementedGameServiceHandler) ListAIPlayers(context.Context, *connect.Request[v1.ListAIPlayersRequest]) (*connect.Response[v1.ListAIPlayersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nommie.v1.GameService.ListAIPlayers is not implemented"))
 }
 
 func (UnimplementedGameServiceHandler) Bid(context.Context, *connect.Request[v1.BidRequest]) (*connect.Response[v1.BidResponse], error) {
