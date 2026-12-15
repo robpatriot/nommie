@@ -7,10 +7,15 @@ ARG GO_VERSION
 FROM golang:${GO_VERSION} AS build
 WORKDIR /src
 COPY go.mod go.sum ./
-RUN go mod download
+# Nothing downloads the modules first: go.mod also lists the development
+# tools' modules, which the image does not need. go build fetches what it
+# uses and checks it against go.sum. The two caches are shared with the
+# other Go image, and are safe to use from several builds at once.
 COPY cmd cmd
 COPY internal internal
-RUN CGO_ENABLED=0 go build -trimpath -o /out/fakeidp ./cmd/fakeidp
+RUN --mount=type=cache,id=nommie-go-mod,target=/go/pkg/mod \
+    --mount=type=cache,id=nommie-go-build,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath -o /out/ ./cmd/fakeidp
 
 FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=build /out/fakeidp /usr/local/bin/fakeidp

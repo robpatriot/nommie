@@ -52,6 +52,11 @@ update a service. Only `scripts/staging up` passes it. No image is tagged
 `latest`. The Go, Node and pnpm versions come from `go.mod`, `.nvmrc` and
 `web/package.json`.
 
+The three are built at once, from the list in `deploy/images.hcl`. The two
+Go builds share BuildKit caches of modules and compiled packages, as do all
+checkouts on the machine, so a rebuild after a small change takes seconds.
+`docker builder prune` clears them with the rest of the build cache.
+
 ## The stacks
 
 `deploy/stack.yaml` defines `postgres`, `backend` and `caddy` once, with

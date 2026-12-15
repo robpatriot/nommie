@@ -135,8 +135,10 @@ jobs:
           node-version-file: .nvmrc
       - if: steps.scope.outputs.docs_only != 'true'
         run: pnpm --dir web install --frozen-lockfile
+      # The runner image has the libraries Chromium needs. If a later one
+      # does not, the browser fails to start; --with-deps installs them.
       - if: steps.scope.outputs.docs_only != 'true'
-        run: pnpm --dir web exec playwright install --with-deps --only-shell chromium
+        run: pnpm --dir web exec playwright install --only-shell chromium
       - if: steps.scope.outputs.docs_only != 'true'
         run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
       # Without --allow-dirty, on a clean checkout: the build refuses
