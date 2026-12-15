@@ -16,11 +16,15 @@ concurrency:
 
 jobs:
   # A change to documents and the Claude Code setup alone runs only the
-  # checks made of documents. Every job still runs and skips its steps one
-  # by one: the ruleset on main requires two of them, a required check that
-  # never reports blocks the merge, and one skipped as a whole counts as
-  # passed, even when the run was cancelled before it began.
-  checks:
+  # checks made of documents. Every job but the gate still runs and skips its
+  # steps one by one: the ruleset on main requires checks and
+  # vulnerabilities, a required check that never reports blocks the merge,
+  # and one skipped as a whole counts as passed, even when the run was
+  # cancelled before it began.
+  #
+  # The checks made before a merge are split between this job and
+  # backend-tests so that they run at once; the checks job gates on both.
+  lint:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -40,6 +44,17 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          # setup-go's cache has one key for every job, saved by whichever
+          # ends first and lacking what the others compile. Each Go job that
+          # caches keeps a key of its own instead.
+          cache: false
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-lint-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.mod', 'go.sum') }}
       - if: steps.scope.outputs.docs_only != 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -70,7 +85,54 @@ jobs:
       - if: steps.scope.outputs.docs_only != 'true'
         run: scripts/generate --check
       - if: steps.scope.outputs.docs_only != 'true'
-        run: scripts/test
+        run: scripts/test frontend
+
+  backend-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The commit under test and its first parent, which the next
+          # step compares.
+          fetch-depth: 2
+      - id: scope
+        run: scripts/ci-docs-only >> "$GITHUB_OUTPUT"
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # A cache of its own: see the lint job.
+          cache: false
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-backend-tests-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.mod', 'go.sum') }}
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: scripts/test backend
+
+  # The check the ruleset requires in place of the jobs it gates on. Without
+  # always() it would be skipped when one of them failed, and a skipped job
+  # counts as passed; so it runs whatever they did and passes only if each
+  # of them passed.
+  checks:
+    needs: [lint, backend-tests]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$NEEDS")
+          if [ -n "$failed" ]; then
+            echo "$failed" >&2
+            exit 1
+          fi
 
   vulnerabilities:
     runs-on: ubuntu-24.04
@@ -88,10 +150,7 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          # Both jobs would share one cache key, and a key is saved once, by
-          # the job that ends first. That is this one, and its cache lacks
-          # what the checks job compiles. So only the checks job caches;
-          # this one restores nothing either and compiles its scanner anew.
+          # No cache (see the lint job): this job compiles its scanner anew.
           cache: false
       - if: steps.scope.outputs.docs_only != 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -122,13 +181,14 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          # The checks job saves the cache: see the vulnerabilities job.
+          # No cache: see the lint job.
           cache: false
       - if: steps.scope.outputs.docs_only != 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
-      # No cache: the checks job saves it, as for Go.
+      # No cache: the lint job saves pnpm's, and a key is saved once, by
+      # the job that ends first.
       - if: steps.scope.outputs.docs_only != 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
