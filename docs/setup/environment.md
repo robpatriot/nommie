@@ -126,9 +126,12 @@ Playwright's headless shell is at
 ## CI
 
 - CI's time is compiling, not testing: with a warm build cache both test
-  tiers take about ten seconds together. If a step of `checks` downloads
-  modules or takes half a minute again, look at which job saved the cache
-  (`gh cache list`) before looking at the tests.
+  tiers take about ten seconds together. If a step of `lint` or
+  `backend-tests` downloads modules or takes half a minute again, check
+  with `gh cache list` that `main` holds that job's Go cache
+  (`go-lint-…` or `go-backend-tests-…`) for the present hash of `go.mod`
+  and `go.sum` before looking at the tests. A key is saved once, so a
+  cache saved long ago may be stale for the code it compiles.
 - After a change to what is cached, delete the old cache on `main`, or it is
   restored until the key next changes. Caches belong to a branch: one saved
   by a pull request serves that pull request alone, and the one every branch

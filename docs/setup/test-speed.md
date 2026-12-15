@@ -38,6 +38,13 @@ Postgres round trips. An execution trace shows the waits (`-trace`, then
 - The tests of the API run in parallel, but
   `TestACallThatCannotReachTheDatabaseIsUnavailable`, which gives up a port
   and needs it to stay free.
+- CI's `checks` job is a gate over two jobs that run at once: `lint`
+  (lint, `scripts/generate --check` and the front-end tests) and
+  `backend-tests` (`scripts/test backend`, with no Node set up). Each
+  keeps its own Go cache (`actions/cache`, a key naming the job), since
+  `setup-go`'s one key is saved by whichever job ends first. Before the
+  split, on 15 December 2026, `checks` took about 185 s: setup 35 to 45,
+  `scripts/lint` 36 to 39, `scripts/test` 98 to 110.
 - The browser tests run on two workers (`web/e2e/playwright.config.ts`), so
   the whole-game file and the fault file run at once; `fullyParallel` stays
   off and `retries` stays 0. The whole-game test may move the guest's game
@@ -52,12 +59,20 @@ Postgres round trips. An execution trace shows the waits (`-trace`, then
 `checks` job 190 to 280 s. Locally, pinned to four cores, the browser part
 took 1.3 to 1.7 min on two workers against 2.4 to 2.5 serially.
 
+**On two workers**, the 17 full runs on CI that passed after the first
+failure: the `scripts/test e2e` step 147 to 210 s (147 to 199 on `main`,
+148 to 210 on pull requests), against 213 to 264 before. Of the first ten
+full runs, one failed: the whole-game test waited for a header link that
+had become a menu button, a cause unrelated to the workers, fixed in the
+test.
+
 ## Where the time goes now
 
 Locally: unit about 6 s, integration 21 to 24, front end 11, e2e 153, the
-first three one after another. On CI, `checks` (209 to 308 s) and `staging`
-(216 to 293) are about level, but `staging` is not a required check, so
-merges wait on `checks` alone.
+first three one after another. On CI, before its split, `checks` (209 to
+308 s) and `staging` (216 to 293) were about level, but `staging` is not a
+required check, so merges wait on `checks` alone. Its times since the split
+are to be noted under "Open".
 
 Integration is paced by `internal/api` (16.5 to 18.5 s, the whole-game
 test 12 to 15), well ahead of `internal/gameservice` (8 to 9) and
@@ -149,15 +164,18 @@ Reopening either is a decision to raise first.
 
 ## Open
 
-- The first ten full CI runs after the browser tests went to two workers,
-  on any branch, are to be looked at (list them as "CI step times", under
-  "Ways to measure", says). If a browser test fails in any of them and the
-  cause is not shown to be something else, set `workers: 1` again in
-  `web/e2e/playwright.config.ts` while the cause is found. Note the
-  `scripts/test e2e` step's times beside CI's baseline under "What is in
-  place". Six have passed so far, at 139 to 206 s.
-- `checks` split into parallel jobs. To settle: the Go cache key the jobs
-  share, the required check's name, the documents-only skip.
+- The split of `checks`: note the times of `lint`, `backend-tests` and
+  the gate over the first few runs once both Go caches are warm on `main`,
+  against the 185 s before it. The first run of each new cache key
+  compiles from cold.
+- A Go cache that stays current. Each Go job's key hashes `go.mod` and
+  `go.sum` alone, so a key is saved once and then restored unchanged
+  while the code moves on, and each run compiles more of the app's own
+  packages. A key naming the commit, with the job's prefix as a
+  `restore-keys` fallback, would have every push to `main` save a fresh
+  one. Its cost is cache storage (10 GB a repository, the oldest evicted
+  first). Measure the split's warm times first, so the two gains are told
+  apart.
 - `staging` split in two, the deploy check and the browser part: worth it
   once `staging` is required.
 - Whether the server should leave small answers uncompressed in production
