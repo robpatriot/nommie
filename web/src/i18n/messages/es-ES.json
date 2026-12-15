@@ -19,7 +19,8 @@
     "brand": {
       "menu": "Menú de navegación de Nommie",
       "lobby": "Sala",
-      "admin": "Admin"
+      "admin": "Admin",
+      "guide": "Guía"
     },
     "trail": {
       "label": "Ruta de navegación",
@@ -554,6 +555,155 @@
     "only": {
       "title": "Han salido Admins y no puedes seguir el palo.",
       "body": "Esta página es solo para admins."
+    }
+  },
+  "guide": {
+    "title": "Guía del jugador",
+    "description": "Aprende a jugar a Nommie y oriéntate en la mesa, la sala y tus ajustes. ¡Toma asiento! 🃏",
+    "toc": {
+      "title": "Contenido",
+      "rules": "Cómo se juega a Nommie",
+      "start": "Poner en marcha una partida",
+      "table": "En la mesa",
+      "between": "Idas y venidas",
+      "settings": "A tu gusto"
+    },
+    "nutshell": {
+      "title": "Nommie en pocas palabras",
+      "players": "4 jugadores",
+      "rounds": "26 rondas",
+      "bid": "Adivina cuántas bazas ganarás",
+      "bonus": "Acierta de lleno y llévate +10 de bonificación 🎯"
+    },
+    "rules": {
+      "kicker": "Reglas del juego",
+      "title": "Cómo se juega a Nommie",
+      "description": "Nommie es un juego de cartas de bazas con apuestas para 4 jugadores. Estas son las reglas básicas:",
+      "players": {
+        "title": "Jugadores",
+        "description": "Siempre se juega con exactamente 4 jugadores en un orden fijo en el sentido de las agujas del reloj. Los jugadores pueden ser humanos o IA."
+      },
+      "rounds": {
+        "title": "Rondas",
+        "description": "La partida tiene 26 rondas. La mano empieza con 13 cartas y baja una por ronda hasta 2, se queda en 2 durante cuatro rondas y luego vuelve a subir hasta 13. Cada ronda usa una baraja nueva de 52 cartas, y el repartidor rota en el sentido de las agujas del reloj cada ronda.",
+        "chart": "Cartas repartidas en cada una de las 26 rondas: {sizes}",
+        "round": "Ronda {n}: {cards, plural, one {# carta} other {# cartas}}"
+      },
+      "cards": {
+        "title": "Cartas",
+        "description": "Los ases son altos y los doses bajos: A, K, Q, J, 10, 9 y así hasta el 2."
+      },
+      "bidding": {
+        "title": "Apuestas",
+        "description": "Cada jugador hace exactamente una apuesta por ronda, prediciendo cuántas bazas ganará. Las apuestas válidas van de 0 al tamaño de la mano. Se puede apostar 0, pero no más de tres rondas seguidas. La apuesta más alta gana el derecho a elegir el triunfo (en caso de empate, gana quien apostó primero).",
+        "dealer": "El repartidor siempre apuesta el último y no puede elegir una apuesta que haga que la suma de las 4 apuestas sea igual al tamaño de la mano. ¡Así, alguien siempre va a fallar!",
+        "example": "Por ejemplo, con 5 cartas cada uno y apuestas de 2, 1 y 1 hasta ahora, el repartidor puede apostar cualquier cosa menos 1."
+      },
+      "trumpSelection": {
+        "title": "Elección del triunfo",
+        "description": "Quien gana la apuesta elige el palo de triunfo de la ronda. Las opciones son Tréboles (<black>♣</black>), Diamantes (<red>♦</red>), Corazones (<red>♥</red>), Picas (<black>♠</black>) o Sin triunfo. Con Sin triunfo, no hay cartas de triunfo en la ronda y las bazas las gana la carta más alta del palo de salida."
+      },
+      "trickPlay": {
+        "title": "Juego de bazas",
+        "description": "El jugador a la izquierda del repartidor sale en la primera baza. Hay que seguir el palo si se puede; si no, se puede jugar cualquier carta. Si la ronda tiene palo de triunfo y se juegan triunfos, gana la baza el triunfo más alto. Si no, la gana la carta más alta del palo de salida. Quien gana la baza sale en la siguiente. Cada ronda tiene exactamente tantas bazas como cartas tiene la mano.",
+        "example": "Los corazones son triunfo. Salieron picas, ¡y el pequeño 3 de corazones gana incluso al as de picas!"
+      },
+      "scoring": {
+        "title": "Puntuación",
+        "description": "Cada baza ganada da +1 punto. Si ganas exactamente las bazas que apostaste, consigues una bonificación de +10 (también con una apuesta de 0 si no ganas ninguna baza). Fallar la apuesta solo te deja sin bonificación; nunca pierdes puntos. Los puntos se suman durante las 26 rondas. Gana quien tenga más puntos al final.",
+        "examples": "Algunos ejemplos:",
+        "made": "Apuesta 3, gana 3: 3 + 10 = 13 puntos",
+        "missed": "Apuesta 2, gana 4: 4 puntos",
+        "zero": "Apuesta 0, gana 0: 10 puntos"
+      }
+    },
+    "start": {
+      "kicker": "Preparación",
+      "title": "Poner en marcha una partida",
+      "description": "De la sala a la primera carta:",
+      "lobby": {
+        "title": "La sala",
+        "description": "La sala es tu punto de partida 🏠. Pulsa <b>{create}</b> para montar tu propia mesa, <b>{join}</b> en una partida con un asiento libre, o <b>{watch}</b> en cualquier partida en curso. Tus partidas están en <b>{mine}</b>, y tus partidas terminadas hace poco, un poco más abajo."
+      },
+      "invite": {
+        "title": "Invitar a amigos",
+        "description": "En una partida que aún no ha empezado, pulsa <b>{copy}</b> y envía el enlace a tus amigos. Al abrirlo, llegan directamente a la partida, donde pueden sentarse."
+      },
+      "startingGame": {
+        "title": "Empezar la partida",
+        "description": "Cada jugador pulsa <b>{ready}</b> ✅ cuando está listo. Cuando todos los asientos están ocupados y todos están listos, el anfitrión pulsa <b>{start}</b> y se reparten las cartas."
+      },
+      "aiPlayers": {
+        "title": "Jugadores IA",
+        "description": "Como anfitrión, puedes configurar 🤖 jugadores IA antes de que empiece la partida. Ocupan los asientos vacíos para que podáis jugar con menos de cuatro personas. Los jugadores IA siempre están listos, así que solo tus jugadores humanos tienen que marcarse como listos.",
+        "add": "Pulsa <b>{add}</b> para ocupar el siguiente asiento libre. Cada IA ocupa un asiento.",
+        "remove": "Quita jugadores IA para liberar asientos para personas. Así otros jugadores podrán unirse a la partida.",
+        "changeType": "Elige en su menú qué jugador IA ocupa cada asiento. Cada uno tiene su propio estilo de juego, y su nombre y versión aparecen bajo su asiento.",
+        "available": "Los jugadores IA disponibles hoy: {names}."
+      }
+    },
+    "table": {
+      "kicker": "Interfaz",
+      "title": "En la mesa",
+      "description": "La mesa de juego se divide en varias zonas que te ayudan a jugar y a seguir la partida.",
+      "playerHand": {
+        "title": "Tu mano",
+        "description": "🃏 En la parte inferior de la pantalla verás tus cartas. Pulsa una carta para elegirla y luego pulsa <b>{play}</b> para jugarla. Si la confirmación de cartas está desactivada en tus ajustes, la carta se juega en cuanto la pulsas. Cuando es tu turno, las cartas que no puedes jugar aparecen atenuadas."
+      },
+      "seatCards": {
+        "title": "Asientos de los jugadores",
+        "description": "Alrededor de la mesa, cada jugador tiene un asiento que muestra su nombre, si es una IA, su apuesta y cuántas bazas ha ganado en la ronda. El repartidor lleva la marca <b>{dealer}</b>, y el jugador al que le toca se resalta."
+      },
+      "trickArea": {
+        "title": "Zona de bazas",
+        "description": "El centro de la mesa muestra la baza en juego. Las cartas aparecen boca arriba a medida que se juegan. Cuando una baza termina, se queda en la mesa un momento para que veas quién la ganó, y hay otra pausa al final de cada ronda. Después, el panel <b>{lastTrick}</b> junto a la mesa la muestra hasta que termina la siguiente baza."
+      },
+      "gameInfo": {
+        "title": "Apuestas y triunfo",
+        "description": "Dos pequeñas píldoras en la parte superior de la zona de bazas tienen a la vista lo esencial: el total de apuestas frente a las cartas repartidas y el palo de triunfo de la ronda."
+      },
+      "biddingPanel": {
+        "title": "Panel de apuestas",
+        "description": "Durante las apuestas, un panel muestra las apuestas que puedes hacer en la ronda y, si un número no está permitido, por qué. Durante la elección del triunfo, si ganaste la apuesta, verás los palos para elegir."
+      },
+      "scoreSidebar": {
+        "title": "Puntuaciones",
+        "description": "Junto a la mesa en pantallas anchas, o debajo en las estrechas, verás a quién le toca, la ronda, el repartidor, el triunfo y las apuestas hasta ahora, con las puntuaciones de todos debajo. Quien va en cabeza se resalta. Pulsa <b>{history}</b> para ver el historial detallado de puntuaciones de todas las rondas."
+      }
+    },
+    "between": {
+      "kicker": "Funciones",
+      "title": "Idas y venidas",
+      "description": "Cómo funcionan las funciones principales de Nommie:",
+      "nextGameButton": {
+        "title": "Botón Próxima partida",
+        "description": "El botón <b>{long}</b> de la cabecera te lleva a una partida en la que es tu turno, y su insignia muestra cuántas partidas te esperan. Aparece cuando tienes otra partida, además de la que estás viendo, esperando tu jugada. En pantallas pequeñas se acorta a <b>{short}</b> o solo a su flecha."
+      },
+      "leavingGame": {
+        "title": "Salir de una partida",
+        "description": "Puedes salir de una partida en cualquier momento, pero lo que pasa depende de si ya ha empezado. Antes de salir, siempre se te dice qué va a pasar:",
+        "inLobby": "Si la partida no ha empezado, tu asiento simplemente queda libre para otra persona.",
+        "activeGame": "Si la partida ha empezado, un 🤖 jugador IA ocupa tu asiento y sigue jugando. Vuelve cuando quieras y pulsa <b>{seatBack}</b>.",
+        "last": "Si eres el último jugador humano, salir borra una partida que no ha empezado, o termina una que ya está en curso.",
+        "spectator": "Si estás de espectador, puedes salir sin confirmación."
+      },
+      "spectators": {
+        "title": "Ver partidas",
+        "description": "Puedes ver cualquier partida como espectador sin unirte como jugador. 👁️ Como espectador, ves las cartas jugadas en las bazas y el estado de la partida, pero no las cartas en la mano de los jugadores, y no puedes apostar ni jugar. Los espectadores pueden salir en cualquier momento sin afectar a la partida."
+      },
+      "gameOver": {
+        "title": "Fin de la partida",
+        "description": "Tras la última ronda, se corona a los ganadores 🏆, con las puntuaciones finales de todos y algunas estadísticas, como cuántas veces acertó cada jugador su apuesta. Tus partidas terminadas siguen en la sala, y <b>{all}</b> te lleva al historial completo."
+      }
+    },
+    "settings": {
+      "kicker": "Ajustes",
+      "title": "A tu gusto",
+      "description": "Abre <b>{settings}</b> desde el botón de la cuenta, arriba a la derecha, para dejarlo todo como más te guste:",
+      "look": "Elige un esquema de color claro u oscuro, y un tema: {standard}, {highRoller} o {oldtime}.",
+      "language": "Nommie habla {languages}.",
+      "confirm": "Desactiva la confirmación de cartas para jugar una carta con una sola pulsación.",
+      "pauses": "Ajusta cuánto tiempo se queda una baza terminada en la mesa, o desactiva las pausas por completo."
     }
   }
 }

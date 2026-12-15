@@ -9,6 +9,7 @@ import { AdminPage } from "../admin/AdminPage";
 import { AuditPage } from "../admin/AuditPage";
 import { UsersPage } from "../admin/UsersPage";
 import { GameRoom } from "../game/GameRoom";
+import { GuidePage } from "../guide/GuidePage";
 import { HistoryPage } from "../history/HistoryPage";
 import { LobbyPage } from "../lobby/LobbyPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
@@ -45,6 +46,12 @@ const historyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/history",
   component: HistoryPage,
+});
+
+const guideRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/guide",
+  component: GuidePage,
 });
 
 // Flat routes rather than a layout route with children: an unknown address
@@ -88,6 +95,7 @@ const routeTree = rootRoute.addChildren([
   gameRoute,
   settingsRoute,
   historyRoute,
+  guideRoute,
   adminRoute,
   adminUsersRoute,
   adminAuditRoute,

@@ -39,6 +39,8 @@ export function Header() {
     here = t("settings");
   } else if (matchRoute({ to: "/history" }) !== false) {
     here = t("history");
+  } else if (matchRoute({ to: "/guide" }) !== false) {
+    here = t("brand.guide");
   } else if (
     matchRoute({ to: "/admin/users" }) !== false ||
     matchRoute({ to: "/admin/audit" }) !== false
@@ -109,6 +111,11 @@ function BrandMenu({
               {t("header.brand.lobby")}
             </Link>
           </li>
+          <li>
+            <Link to="/guide" className={styles.item} onClick={close}>
+              {t("header.brand.guide")}
+            </Link>
+          </li>
           {user.admin && (
             <li>
               {/* Current at every address under /admin; the route leads on to the users. */}
@@ -125,7 +132,8 @@ function BrandMenu({
 
 /**
  * "Lobby / Game 12" in the game room, "Lobby / Settings" in the settings,
- * "Lobby / History" in the history, "Lobby / Admin" on the admin pages.
+ * "Lobby / History" in the history, "Lobby / Guide" in the guide,
+ * "Lobby / Admin" on the admin pages.
  */
 function Trail({ here }: { here: string }) {
   const t = useTranslations("header");
@@ -151,16 +159,27 @@ function Trail({ here }: { here: string }) {
  * wrapping out of its one-line box when the cell is narrower than it.
  */
 function NextGame({ onScreen }: { onScreen: bigint | null }) {
-  const t = useTranslations("header.nextGame");
   const waiting = useWaitingGames().filter((id) => id !== onScreen);
   const [next] = waiting;
   if (next === undefined) return null;
-  const count = String(waiting.length);
+  return <NextGameLink gameId={next} waiting={waiting.length} />;
+}
+
+/** The link "Next Game" draws, to `gameId`, with `waiting` in its badge. */
+export function NextGameLink({
+  gameId,
+  waiting,
+}: {
+  gameId: bigint;
+  waiting: number;
+}) {
+  const t = useTranslations("header.nextGame");
+  const count = String(waiting);
 
   return (
     <Link
       to="/games/$gameId"
-      params={{ gameId: String(next) }}
+      params={{ gameId: String(gameId) }}
       className={styles.next}
       aria-label={t("spoken", { count })}
     >

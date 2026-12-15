@@ -52,6 +52,9 @@ service GameService {
   rpc RemovePlayer(RemovePlayerRequest) returns (RemovePlayerResponse);
   // StartGame begins the first round. Host only.
   rpc StartGame(StartGameRequest) returns (StartGameResponse);
+  // ListAIPlayers returns the AI players a host may choose, the list a
+  // pregame's offered_ai holds, for a page that shows them outside a game.
+  rpc ListAIPlayers(ListAIPlayersRequest) returns (ListAIPlayersResponse);
 
   // Bid bids to win exactly a number of tricks.
   rpc Bid(BidRequest) returns (BidResponse);
@@ -218,6 +221,12 @@ message StartGameRequest {
 
 message StartGameResponse {
   int64 version = 1;
+}
+
+message ListAIPlayersRequest {}
+
+message ListAIPlayersResponse {
+  repeated AiOffer offered_ai = 1;
 }
 
 message BidRequest {
