@@ -4,7 +4,6 @@ package auth_test
 
 import (
 	"crypto/sha256"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -38,10 +37,6 @@ func newClosedServerURL(t testing.TB) string {
 	return addr
 }
 
-func discardLogger() *slog.Logger {
-	return slog.New(slog.NewTextHandler(io.Discard, nil))
-}
-
 // baseConfig is a configuration with an open allowlist and no admin.
 func baseConfig() auth.Config {
 	return auth.Config{
@@ -52,9 +47,11 @@ func baseConfig() auth.Config {
 	}
 }
 
+// newService returns a service that logs to the test's output, which is shown
+// when the test fails: the log alone says why a sign-in failed.
 func newService(t testing.TB, pool *pgxpool.Pool, cfg auth.Config) *auth.Service {
 	t.Helper()
-	svc, err := auth.New(pool, discardLogger(), cfg)
+	svc, err := auth.New(pool, slog.New(slog.NewTextHandler(t.Output(), nil)), cfg)
 	if err != nil {
 		t.Fatalf("auth.New: %v", err)
 	}

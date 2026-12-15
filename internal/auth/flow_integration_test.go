@@ -44,7 +44,7 @@ func TestSignInSucceeds(t *testing.T) {
 	s := newSite(t, siteOptions{})
 	b := s.newBrowser()
 
-	final := b.signIn(fakeidp.Identity{Subject: "sub-alice", Email: "  Alice@Example.TEST", EmailVerified: true, Name: "Alice"}, "/games/7?tab=scores#bids")
+	final := b.signIn(t, fakeidp.Identity{Subject: "sub-alice", Email: "  Alice@Example.TEST", EmailVerified: true, Name: "Alice"}, "/games/7?tab=scores#bids")
 	if final.status != http.StatusOK {
 		t.Fatalf("the sign-in ended with status %d", final.status)
 	}
@@ -107,7 +107,7 @@ func TestSessionCookieIsSecureOnHTTPS(t *testing.T) {
 	s := newSite(t, siteOptions{https: true})
 	b := s.newBrowser()
 
-	final := b.signIn(person("sub-1", "a@example.test"), "/lobby")
+	final := b.signIn(t, person("sub-1", "a@example.test"), "/lobby")
 	if final.status != http.StatusOK || final.url.Path != "/lobby" {
 		t.Fatalf("landed at %s with status %d, want /lobby", final.url, final.status)
 	}
@@ -151,7 +151,7 @@ func TestHTTPSSignOutClearsThePrefixedCookie(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, siteOptions{https: true})
 	b := s.newBrowser()
-	b.signIn(person("sub-1", "a@example.test"), "/")
+	b.signIn(t, person("sub-1", "a@example.test"), "/")
 	if r := b.step(http.MethodPost, s.url+auth.SignOutPath); r.status != http.StatusNoContent {
 		t.Fatalf("sign-out answered %d, want 204", r.status)
 	}
@@ -277,7 +277,7 @@ func TestReturnAddressOverHTTP(t *testing.T) {
 	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			b := s.newBrowser()
-			final := b.signIn(person("sub-"+tc.name, "p"+string(rune('a'+i))+"@example.test"), tc.returnTo)
+			final := b.signIn(t, person("sub-"+tc.name, "p"+string(rune('a'+i))+"@example.test"), tc.returnTo)
 			if final.status != http.StatusOK {
 				t.Fatalf("ended with status %d", final.status)
 			}
@@ -317,7 +317,7 @@ func TestSignInFailures(t *testing.T) {
 			t.Parallel()
 			s := newSite(t, siteOptions{configure: tc.configure})
 			b := s.newBrowser()
-			final := b.signIn(tc.who, "/games/9", tc.faults...)
+			final := b.attemptSignIn(tc.who, "/games/9", tc.faults...)
 			if final.url.Path != "/" || final.url.Query().Get(auth.ErrorParam) != tc.want {
 				t.Errorf("landed at %s, want /?%s=%s", final.url, auth.ErrorParam, tc.want)
 			}
@@ -348,7 +348,7 @@ func TestFailedSignInChangesNoAccount(t *testing.T) {
 				t.Fatal(err)
 			}
 			b := s.newBrowser()
-			b.signIn(tc.who, "/", tc.faults...)
+			b.attemptSignIn(tc.who, "/", tc.faults...)
 			if n := count(t, s.pool, "SELECT count(*) FROM users WHERE subject = 'sub-1' AND email = 'original@example.test'"); n != 1 {
 				t.Error("a failed sign-in changed the account")
 			}
@@ -549,9 +549,9 @@ func TestSignInAgainEndsTheSessionHeld(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, siteOptions{})
 	b := s.newBrowser()
-	b.signIn(person("sub-1", "a@example.test"), "/")
+	b.signIn(t, person("sub-1", "a@example.test"), "/")
 	first := b.session()
-	b.signIn(person("sub-1", "a@example.test"), "/")
+	b.signIn(t, person("sub-1", "a@example.test"), "/")
 	second := b.session()
 	if first == "" || second == "" || first == second {
 		t.Fatalf("sessions %q then %q, want two different ones", first, second)
@@ -574,7 +574,7 @@ func TestSignOutOverHTTP(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, siteOptions{})
 	b := s.newBrowser()
-	b.signIn(person("sub-1", "a@example.test"), "/")
+	b.signIn(t, person("sub-1", "a@example.test"), "/")
 	token := b.session()
 
 	r := b.step(http.MethodPost, s.url+auth.SignOutPath)

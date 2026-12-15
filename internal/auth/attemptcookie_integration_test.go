@@ -15,7 +15,7 @@ func TestCallbackRemovesTheAttemptCookie(t *testing.T) {
 	s := newSite(t, siteOptions{})
 	attemptCookie := s.attemptCookie()
 	b := s.newBrowser()
-	b.signIn(person("sub-1", "a@example.test"), "/")
+	b.signIn(t, person("sub-1", "a@example.test"), "/")
 
 	removed := false
 	for _, c := range b.rec.find(t, auth.CallbackPath).cookies {
