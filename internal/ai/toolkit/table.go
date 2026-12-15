@@ -75,6 +75,18 @@ func (t Table) IsVoid(seat engine.Seat, suit engine.Suit) bool {
 	return t.Void[seat][suit-engine.Clubs]
 }
 
+// OpponentsVoid returns how many seats other than Me have shown that they
+// hold none of the suit.
+func (t Table) OpponentsVoid(suit engine.Suit) int {
+	n := 0
+	for seat := range engine.Seats {
+		if engine.Seat(seat) != t.Me && t.IsVoid(engine.Seat(seat), suit) {
+			n++
+		}
+	}
+	return n
+}
+
 // UnseenIn returns how many cards of a suit have not been seen.
 func (t Table) UnseenIn(suit engine.Suit) int {
 	return (t.Unseen & SuitCards(suit)).Count()

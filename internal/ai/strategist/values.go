@@ -52,17 +52,6 @@ func highsOut(t toolkit.Table, suit engine.Suit) float64 {
 	return float64((t.Unseen & highs).Count()) / 5
 }
 
-// suitLength returns how many cards of a suit a hand holds.
-func suitLength(hand toolkit.Cards, suit engine.Suit) int {
-	return (hand & toolkit.SuitCards(suit)).Count()
-}
-
-// isTrump reports whether c is of the trump suit.
-func isTrump(c engine.Card, trump engine.Trump) bool {
-	suit, ok := trump.Suit()
-	return ok && c.Suit == suit
-}
-
 // expectedTricks estimates the tricks a hand will take under the trump of
 // t, from the facts in t, with tricksLeft tricks still to play.
 func expectedTricks(hand toolkit.Cards, t toolkit.Table, handSize, tricksLeft int) float64 {
@@ -71,7 +60,7 @@ func expectedTricks(hand toolkit.Cards, t toolkit.Table, handSize, tricksLeft in
 	if !hasTrump {
 		return e + noTrumpsLengthTricks(hand)
 	}
-	trumps := suitLength(hand, trumpSuit)
+	trumps := hand.CountIn(trumpSuit)
 	return e + trumpTricks(hand, trumpSuit, handSize) +
 		shortSuitTricks(hand, trumpSuit, trumps, handSize) +
 		lengthTricks(hand, t, trumpSuit, trumps, tricksLeft)
@@ -104,7 +93,7 @@ func highCardTricks(hand toolkit.Cards, t toolkit.Table, handSize int) float64 {
 // trumpTricks counts the trumps held, the high ones as winners and the low
 // ones in part, worth more in a small round.
 func trumpTricks(hand toolkit.Cards, trumpSuit engine.Suit, handSize int) float64 {
-	n := suitLength(hand, trumpSuit)
+	n := hand.CountIn(trumpSuit)
 	if n == 0 {
 		return 0
 	}
@@ -134,7 +123,7 @@ func shortSuitTricks(hand toolkit.Cards, trumpSuit engine.Suit, trumps, handSize
 		if suit == trumpSuit {
 			continue
 		}
-		switch suitLength(hand, suit) {
+		switch hand.CountIn(suit) {
 		case 0:
 			sum += 0.55
 		case 1:
@@ -149,7 +138,7 @@ func shortSuitTricks(hand toolkit.Cards, trumpSuit engine.Suit, trumps, handSize
 func noTrumpsLengthTricks(hand toolkit.Cards) float64 {
 	var sum float64
 	for _, suit := range suits {
-		sum += 0.55 * float64(max(suitLength(hand, suit)-3, 0))
+		sum += 0.55 * float64(max(hand.CountIn(suit)-3, 0))
 		tops := toolkit.HigherCards(engine.Card{Suit: suit, Rank: engine.Jack})
 		sum += 0.15 * float64((hand & tops).Count())
 	}
@@ -164,7 +153,7 @@ func lengthTricks(hand toolkit.Cards, t toolkit.Table, trumpSuit engine.Suit, tr
 		if suit == trumpSuit {
 			continue
 		}
-		extra := max(suitLength(hand, suit)-3, 0)
+		extra := max(hand.CountIn(suit)-3, 0)
 		if extra == 0 || anyVoid(t, suit) {
 			continue
 		}
@@ -198,18 +187,6 @@ func anyVoid(t toolkit.Table, suit engine.Suit) bool {
 		}
 	}
 	return false
-}
-
-// opponentsVoid returns how many of the other seats have shown out of the
-// suit.
-func opponentsVoid(t toolkit.Table, suit engine.Suit) int {
-	n := 0
-	for seat := range engine.Seats {
-		if engine.Seat(seat) != t.Me && t.IsVoid(engine.Seat(seat), suit) {
-			n++
-		}
-	}
-	return n
 }
 
 func clamp(x, lo, hi float64) float64 {

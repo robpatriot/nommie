@@ -75,7 +75,7 @@ func TestReckonerGamesAreLegalAndReplay(t *testing.T) {
 func TestPersonalitiesOrder(t *testing.T) {
 	t.Parallel()
 	got := ai.Personalities()
-	want := []string{"reckoner", "strategist", "random"}
+	want := []string{"reckoner", "strategist", "tactician", "random"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("Personalities = %v, want %v", got, want)
 	}
@@ -96,6 +96,12 @@ func TestOffersByPersonality(t *testing.T) {
 		{"strategist", "Strong"}:   false,
 		{"strategist", "strong "}:  false,
 		{"strong", "strategist"}:   false,
+		{"tactician", "strong"}:    true,
+		{"tactician", "medium"}:    false,
+		{"tactician", "weak"}:      false,
+		{"tactician", ""}:          false,
+		{"tactician", "nonsense"}:  false,
+		{"strong", "tactician"}:    false,
 		{"random", "strong"}:       true,
 		{"random", "medium"}:       true,
 		{"random", "weak"}:         true,

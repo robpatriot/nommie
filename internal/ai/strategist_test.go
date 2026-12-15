@@ -39,13 +39,12 @@ func TestStrategistGamesReplayIdentically(t *testing.T) {
 	}
 }
 
-// Criterion 6: every seat of the game is one of the three players, and all
-// three are seated.
+// Criterion 6: one seat each of reckoner, strategist, tactician and random, in
+// any order.
 func TestMixedSeatsOfEveryPersonalityFinish(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
-		labels := []string{ai.Reckoner, strategist, ai.Random}
-		labels = append(labels, rapid.SampledFrom(labels).Draw(t, "fourth"))
+		labels := []string{ai.Reckoner, strategist, tactician, ai.Random}
 		order := rapid.Permutation(labels).Draw(t, "order")
 		var seats [engine.Seats]engine.Occupant
 		for i, label := range order {
