@@ -222,12 +222,33 @@ button always show.
   its light and its dark value with `light-dark()`; the root's
   `color-scheme` chooses: the setting's light or dark, else the device's
   (`docs/settings.md`).
-- The light scheme is pale green-grey with an orange accent, and the dark
-  scheme deep green with a green accent. `web/src/styles/colours.test.ts`
-  checks, in both schemes, that muted text stands out from the background,
-  surface and muted colours by 4.5 to 1, the focus ring by 3 to 1, and
-  the text of a button from the accent by 4.5 to 1. The accent is light in
-  both schemes, so a button's text is dark in both.
+- **Three themes**, each with a light and a dark scheme. Standard is the
+  `:root` block: pale green-grey with an orange accent in light, deep green
+  with a green accent in dark. High Roller (deep red and gold) and Oldtime
+  (burgundy and cream) are each one block after it, selected by the root's
+  `data-theme` (`docs/settings.md`), and set only the colours they change;
+  every other token is Standard's. A new colour goes in the `:root` block,
+  and in a theme's block only where that theme needs its own value.
+- `web/src/styles/colours.test.ts` reads `tokens.css` as text and checks,
+  for every theme in both schemes, that text and muted text stand out from
+  the background, surface and muted colours by 4.5 to 1, the focus ring by
+  3 to 1, and the text of a button from the accent by 4.5 to 1. A theme's
+  block must keep the selector `:root[data-theme="<theme>"]` and write each
+  colour as `light-dark()` for the test to read it. Where the accent is
+  dark, as in High Roller's and Oldtime's light schemes, a button's text is
+  light.
+- **Oldtime's touches**, all under its selector, so that the other themes
+  download nothing of them: the large titles in Righteous, in capitals, by
+  composing `title` from `web/src/styles/title.module.css` (every heading at
+  `--font-size-title` or `--font-size-display`, and the brand's word, does);
+  a moving film grain over everything but an open modal dialog, still under
+  `prefers-reduced-motion`; and a pentagram over the page's content, under
+  the grain, at 8% of the accent and drawn as a mask over it
+  (`web/src/styles/oldtime.css`). The game room hides the page's pentagram
+  and has its own behind the table (`docs/game-room.md`). The font's files and
+  licence are in `web/src/styles/fonts/`. A file the page uses is imported
+  from under `web/src`, so that the build puts it in `assets/`: the
+  published site has only that folder and `index.html`.
 - The card's sizes are not tokens: the table's layout computes them for the
   space it has. The card keeps a white face in both schemes, and the same
   test checks the contrast against both

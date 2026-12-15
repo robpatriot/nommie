@@ -24,6 +24,7 @@
 }
 
 .title {
+  composes: title from "../styles/title.module.css";
   margin: 0;
   font-size: var(--font-size-title);
 }

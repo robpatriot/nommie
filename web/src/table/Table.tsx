@@ -20,6 +20,11 @@ function place(rect: Rect): CSSProperties {
   };
 }
 
+/** `rect`, measured from the corner of `area` that holds it. */
+function inArea(rect: Rect, area: Rect): Rect {
+  return { ...rect, x: rect.x - area.x, y: rect.y - area.y };
+}
+
 /**
  * The seats, the trick and the viewer's hand, each where the layout puts
  * it. It draws what it is given and decides nothing.
@@ -129,6 +134,22 @@ export function Table({
 
       <div className={styles.trickArea} style={place(layout.trickArea)}>
         <Pills model={model} layout={layout} />
+        {layout.pictures && (
+          <>
+            <span
+              className={styles.picture}
+              data-side="left"
+              aria-hidden="true"
+              style={place(inArea(layout.pictures.left, layout.trickArea))}
+            />
+            <span
+              className={styles.picture}
+              data-side="right"
+              aria-hidden="true"
+              style={place(inArea(layout.pictures.right, layout.trickArea))}
+            />
+          </>
+        )}
         <ol
           className={styles.list}
           aria-label={t("trick")}

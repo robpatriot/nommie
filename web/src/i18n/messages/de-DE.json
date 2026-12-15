@@ -434,6 +434,23 @@
       },
       "usingSystem": "Systemeinstellung: {scheme}."
     },
+    "theme": {
+      "kicker": "Anzeige",
+      "title": "Thema",
+      "description": "Wähle den Stil des Tisches und der Seiten. Jedes Thema gibt es in Hell und Dunkel.",
+      "standard": {
+        "label": "Klassisch",
+        "description": "Der grüne Filz eines klassischen Kartentischs."
+      },
+      "high_roller": {
+        "label": "Großspieler",
+        "description": "Las Vegas in tiefem Rot und Gold."
+      },
+      "oldtime": {
+        "label": "Retro",
+        "description": "Burgunder und Creme mit einem Hauch Art déco."
+      }
+    },
     "language": {
       "kicker": "Sprache",
       "title": "Sprache",

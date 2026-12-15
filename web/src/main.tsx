@@ -5,6 +5,7 @@ import { networkTransport } from "./api/client";
 import { createApp } from "./app/createApp";
 import "./styles/tokens.css";
 import "./styles/global.css";
+import "./styles/oldtime.css";
 
 const root = document.getElementById("root");
 if (!root) {
@@ -13,6 +14,11 @@ if (!root) {
 
 // The galleries are for development only. The condition is false in a
 // production build, which therefore leaves them out altogether.
+// Every gallery is under /dev/, and none follows the browser's copy.
+if (import.meta.env.DEV && location.pathname.startsWith("/dev/")) {
+  const { applyGalleryLook } = await import("./dev/galleryLook");
+  applyGalleryLook(location.search);
+}
 if (import.meta.env.DEV && location.pathname === "/dev/table") {
   const { TableGallery } = await import("./dev/TableGallery");
   createRoot(root).render(

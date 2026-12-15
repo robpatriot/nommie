@@ -26,6 +26,29 @@
   box-shadow: var(--shadow-elevated);
 }
 
+/*
+ * The pictures beside the trick, where the layout finds room for them. They
+ * draw nothing but in Oldtime, and a browser fetches an image only for a
+ * rule that applies, so the other themes never download them.
+ */
+.picture {
+  position: absolute;
+  pointer-events: none;
+}
+
+:global(:root[data-theme="oldtime"]) .picture {
+  opacity: 0.6;
+  background: center / contain no-repeat;
+}
+
+:global(:root[data-theme="oldtime"]) .picture[data-side="left"] {
+  background-image: url("./pictures/magician.webp");
+}
+
+:global(:root[data-theme="oldtime"]) .picture[data-side="right"] {
+  background-image: url("./pictures/fortune-teller.webp");
+}
+
 .label {
   position: absolute;
   overflow: hidden;

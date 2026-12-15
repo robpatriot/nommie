@@ -57,5 +57,6 @@ The lobby asks for five, the history page for twenty at a time.
 `/dev/history`, in development builds only, shows the lobby's panel and
 the history page's list for each fixture at 320, 480, 900 and 1280 px.
 `?fixture=<id>&width=<px>` shows one alone; `&locale=` chooses the
-language. Its fixtures are built with `finishedGameEntry`
+language, and `&theme=` and `&scheme=` the look, as in the table's gallery
+(`docs/game-room.md`). Its fixtures are built with `finishedGameEntry`
 (`web/src/test/finishedGames.ts`), which the tests use too.

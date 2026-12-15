@@ -84,7 +84,8 @@ item, built by `auditView` (`auditModel.ts`):
 `/dev/admin`, in development builds only, shows the users, the audit log
 and the page for someone who is not an admin at 320, 480, 900 and 1280 px.
 `?fixture=<id>&width=<px>` shows one alone; `&locale=` chooses the
-language. Its fixtures are built with `anAdminUser` and `anAuditEntry`
+language, and `&theme=` and `&scheme=` the look, as in the table's gallery
+(`docs/game-room.md`). Its fixtures are built with `anAdminUser` and `anAuditEntry`
 (`web/src/test/admin.ts`), which the tests use too. The rows, the tabs
 (`AdminFrame`) and `AdminsOnly` take what they show as props and use no
 services, so the gallery can show them.

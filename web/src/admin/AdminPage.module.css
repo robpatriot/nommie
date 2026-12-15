@@ -43,6 +43,7 @@
 }
 
 .title {
+  composes: title from "../styles/title.module.css";
   font-size: var(--font-size-display);
 }
 

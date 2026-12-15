@@ -25,15 +25,7 @@ look from the decisions alone.
 design session, branch and pull request. The back end for all of them is
 built (`docs/api.md`).
 
-1. **The themes.** There are three, standard, high roller and oldtime, and
-   oldtime is offered openly, unlike v2, which defined it and hid it: it
-   has never been judged as a theme on offer. The settings page has no
-   theme control yet, the stored theme is not read, and neither the
-   browser's copy nor the head's script in `web/index.html` holds the
-   theme (`docs/settings.md`): the theme's control and its place in the
-   copy and the script come with this part, as well as the look, each
-   theme agreed by eye.
-2. **The guide.** Last, because it describes the lobby, the settings and
+1. **The guide.** Last, because it describes the lobby, the settings and
    the "Next Game" button, which are settled by then. "Guide" goes in the
    brand's menu.
 
@@ -106,6 +98,9 @@ built (`docs/api.md`).
   changes. Look in both colour schemes, and at a focused account button,
   whose focus outline in the dark scheme is close to the ring's amber.
   Nothing else checks the ring: the tests load no CSS.
+- **To judge by eye:** Oldtime's titles are wider, in capitals; a long
+  game's name on a lobby card or the setup screen wraps sooner than in the
+  other themes.
 - **To judge by eye in the gallery:** the marks of a hold (the winning
   card's ring, the winner's seat tint, the "Won" pill tinted for a bid made
   or missed, the points pill), the "Last trick" panel, and the score sheet

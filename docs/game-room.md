@@ -252,6 +252,15 @@ page. A move is laid only over the version of the game it was made on.
   colour, the black light in the dark scheme; "NT" (translated) for no
   trumps, and a dash before it is chosen. Each has the fact in full as its
   label and title.
+- **The pictures**, in Oldtime alone, are a magician at the left of the
+  trick and a fortune teller at the right, where the layout finds room for
+  them (`docs/table-layout.md`): decoration, hidden from assistive
+  technology, behind the trick's cards, at 60% opacity, taking no press.
+  They are two empty elements whose image only Oldtime's rule gives, so no
+  other theme downloads it. The "Last trick" panel has none. In Oldtime
+  the table's frame holds a pentagram at 20% of the accent, behind
+  everything on the table, in place of the page's, which would lie over the
+  cards (`docs/web-app.md`, "Styles").
 - **The scores** list each seat's total in the order of play from the
   bottom seat, keyed by seat. Under an AI seat's name the same line as on
   the setup screen gives its personality's name and version, also on Game Over;
@@ -445,6 +454,10 @@ refuses a static import of one from the app.
 - `?fixture=<id>&width=<px>&height=<px>` shows one frame alone at the top
   left, for a screenshot; `&locale=<locale>` chooses the language, and
   `&confirm=off` shows the hand that plays at one press.
+- Every gallery takes `&theme=high_roller` or `&theme=oldtime`, and
+  `&scheme=light` or `&scheme=dark`. Without them, or with any other value,
+  it is in Standard and follows the device: `web/src/dev/galleryLook.ts`
+  clears what the head's script set from the browser's copy.
 - A fixture with a hold passes `PlayView` a `Hold` built from two
   snapshots. The history's fixtures show `RoundSheet` alone, outside any
   dialog, at 320, 480 and 900 px: a modal dialog is sized to the window,

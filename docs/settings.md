@@ -1,8 +1,7 @@
 # Settings
 
-A signed-in person's settings: the colour scheme, the language, playing a
-card at one press, and the pauses. The theme is stored by the server but the
-page neither offers nor reads it. The API is `GetMe`, `SetSetting` and the
+A signed-in person's settings: the colour scheme, the theme, the language,
+playing a card at one press, and the pauses. The API is `GetMe`, `SetSetting` and the
 `account` message of `WatchUser` (`docs/api.md`).
 
 ## Where the page gets them
@@ -10,7 +9,7 @@ page neither offers nor reads it. The API is `GetMe`, `SetSetting` and the
 The store (`web/src/settings/settings.ts`) is made by `createApp`, outside
 React, and read with `useSettings()`. Its `Shown` has every choice resolved:
 a missing `Settings`, or an enum left unspecified, gives that setting's
-default (system scheme, browser language, confirmation on, 2000 ms, both
+default (system scheme, Standard theme, browser language, confirmation on, 2000 ms, both
 pauses on).
 
 - **The server's settings** come only from the server: `GetMe`, handed to
@@ -49,35 +48,45 @@ pauses on).
 - **Colour scheme:** light or dark is set as the root element's inline
   `color-scheme`, which the tokens' `light-dark()` follow; with system it is
   unset and the device decides.
+- **Theme:** High Roller and Oldtime are set as the root's `data-theme`
+  (`high_roller`, `oldtime`); Standard has none. Every difference is in the
+  styles (`docs/web-app.md`, "Styles"); no component reads the theme but
+  the settings page. Theme and colour scheme are independent: each theme
+  has a light and a dark look.
 - **Card confirmation and pauses:** `docs/game-room.md`.
 
 ## The browser's copy
 
 While someone is signed in, `localStorage` holds the colour scheme under
-`nommie.colour_scheme` (`light` or `dark`; none for system) and the locale
+`nommie.colour_scheme` (`light` or `dark`; none for system), the theme
+under `nommie.theme` (`high_roller` or `oldtime`; none for Standard) and the
+locale
 under `nommie.locale` (a locale's code; none for browser), following every
 change. It is a hint for the moments before `GetMe` answers; the server's
 settings overwrite it.
 
 - The store starts from it, so the loading line is in the chosen language.
 - An inline script in the head of `web/index.html` sets the root's
-  `color-scheme` from it before the first paint, so a dark choice on a
-  light device does not flash. It is classic, not a module, and sits before
+  `color-scheme` and `data-theme` from it before the first paint, so a dark
+  choice on a light device, or a theme, does not flash. It reads only those
+  two entries, each alone having its effect. It is classic, not a module, and sits before
   any stylesheet or module script.
-- Any other content of either entry is ignored, and a storage that throws
+- Any other content of an entry is ignored, and a storage that throws
   on every call changes nothing else.
-- Signed out, both entries are removed and the root's `color-scheme` is
-  unset. Each tab does this for itself when it learns it is signed out.
+- Signed out, every entry is removed and the root's `color-scheme` and
+  `data-theme` are unset, so the sign-in page is in Standard. Each tab does this for itself when it learns it is signed out.
 
 ## The settings page
 
 `/settings`, reached from the account menu, is one column of cards, at most
-`--page-width-medium` wide: colour scheme, language, card confirmation and
-pauses (`web/src/settings/SettingsPage.tsx`).
+`--page-width-medium` wide: colour scheme, theme, language, card
+confirmation and pauses (`web/src/settings/SettingsPage.tsx`).
 
 - The colour scheme and the language are groups of buttons with
   `aria-pressed`, the default last after a rule with "or". With system or
   browser in force, a line says what it resolves to, following the device.
+- The theme is a group of three buttons, Standard, High Roller and Oldtime,
+  with no default set apart.
 - Each language is listed under its own name, with its name in the language
   shown beneath, so that someone in a language they cannot read finds their
   own.

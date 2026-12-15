@@ -434,6 +434,23 @@
       },
       "usingSystem": "Using your system default: {scheme}."
     },
+    "theme": {
+      "kicker": "Display",
+      "title": "Theme",
+      "description": "Choose the look of the table and the pages. Each theme has a light and a dark version.",
+      "standard": {
+        "label": "Standard",
+        "description": "The green felt of a classic card table."
+      },
+      "high_roller": {
+        "label": "High Roller",
+        "description": "Las Vegas in deep red and gold."
+      },
+      "oldtime": {
+        "label": "Oldtime",
+        "description": "Burgundy and cream, with a touch of art deco."
+      }
+    },
     "language": {
       "kicker": "Language",
       "title": "Language",
