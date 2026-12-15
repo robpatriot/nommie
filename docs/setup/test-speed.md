@@ -22,10 +22,11 @@ Postgres round trips. An execution trace shows the waits (`-trace`, then
 
 ## What is in place
 
-- Only `TestAWholeGamePlayedThroughTheAPI` plays all 26 rounds. The rest
-  take the game where they need it with `storagetest.Advance`, which stores
-  the engine's first legal move for whoever is to act, or choose their moves
-  to set up their case.
+- Only `TestAWholeGamePlayedThroughTheAPI` plays all 26 rounds through the
+  API. Tests in the API and the game service that need a late game take it
+  there with `storagetest.Advance`, which stores the engine's first legal
+  move for whoever is to act, or choose their moves to set up their case.
+- The simulator's tests run only when named (`docs/testing.md`, "Go").
 - The client of `newGameEnv` asks for no compressed answers: gzip writers
   had been nearly 90% of the whole-game test's allocations.
   `TestACompressedAnswerReadsTheSame` reads one compressed answer.
@@ -48,19 +49,19 @@ took 1.3 to 1.7 min on two workers against 2.4 to 2.5 serially.
 
 ## Where the time goes now
 
-The full run, of about 19 seconds, is paced by `internal/api` (15 to 17),
-nearly all of it the whole-game test (12 to 16 within a full run), which
-keeps the real AI players. `internal/storage` follows at about 10. Some 3.5
-seconds pass outside the Go tests (the databases, the build, the drop): not
-examined. Work on other packages saves CPU but not time. At about 19
-seconds the run may not be worth more work.
+Locally: unit about 6 s, integration 27, front end 11, e2e 153, the first
+three one after another. On CI, `checks` (209 to 308 s) and `staging`
+(216 to 293) are about level, but `staging` is not a required check, so
+merges wait on `checks` alone.
 
-The slowest tests outside `internal/api`, all in `internal/storage`:
-`TestMarkerMatchesEngineThroughAWholeGame` (about 6.5 seconds),
-`TestMarkerWhenAHumanLeavesWhileDueAndTakesTheSeatBack` (about 6), then
-`TestLoadRefusesAStartedGameWithAFreeSeat` (about 5.5) and
-`TestLoadRefusesDamagedFinishedGame` (about 5). The last three were not
-examined.
+Integration is paced by `internal/api` (22.6 s, the whole-game test
+17.2), then `internal/storage` (16.7, of which `TestFinishedGamesOfAUser`,
+four whole games, 13.3). The tier plays about 30 whole games, one through
+the API; about 15 tests need only a finished game to exist. Each game is
+about 866 saves, and a game stored late still needs every earlier row.
+
+In e2e, the deploy check takes 40 s, `TestDeployWithBrokenCaddyfileFails`
+23 of it, not examined; the browser part 84 s.
 
 ## Next
 
@@ -143,7 +144,14 @@ Reopening either is a decision to raise first.
   cause is not shown to be something else, set `workers: 1` again in
   `web/e2e/playwright.config.ts` while the cause is found. Note the
   `scripts/test e2e` step's times beside CI's baseline under "What is in
-  place".
+  place". Six have passed so far, at 139 to 206 s.
+- One whole game in the integration tier, the API's, unless another has a
+  clear reason. Proposed: a finished game made once per run in the test
+  database template, copied by a helper in a few SQL statements.
+- `checks` split into parallel jobs. To settle: the Go cache key the jobs
+  share, the required check's name, the documents-only skip.
+- `staging` split in two, the deploy check and the browser part: worth it
+  once `staging` is required.
 - Whether the server should leave small answers uncompressed in production
   (`connect.WithCompressMinBytes`): a change of behaviour, so a decision to
   raise.
