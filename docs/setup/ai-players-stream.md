@@ -104,7 +104,9 @@ idea still to be tried.
 15. **The strong player is called Reckoner**, on the setup screen, in the
     API, in storage, in the code and in the simulator. Done. A name may say
     that a player thinks; it never says what the player will bid or play,
-    and never names the technique behind it. The name a seat shows at the
+    and never names the technique behind it. One exception: Heuristic keeps
+    v2's name. The word says that it plays by rules of thumb but not which,
+    so it tells an opponent nothing to use. The name a seat shows at the
     table is a separate name and is unchanged (O-30).
 16. **A calibration is a diagnostic.** It shows where the valuation is wrong
     and never decides what is kept: how often a card won includes what the
@@ -128,7 +130,7 @@ formula and a choice of trump from another.
 
 ## What is built
 
-It is in five packages, with one change to the engine. Each player is a
+It is in seven packages, with one change to the engine. Each player is a
 package of its own and sees neither the framework nor another player; the
 lint rules in `.golangci.yml` hold the direction (ADR 0039).
 
@@ -158,6 +160,10 @@ lint rules in `.golangci.yml` hold the direction (ADR 0039).
 - `internal/ai/tactician`: `tactician.Player`, v2's Tactician ported
   exactly ("Porting three v2 players"), likewise with no settings struct.
   It draws from the generator only to break a tie between two bids.
+- `internal/ai/heuristic`: `heuristic.Player`, v2's Heuristic ported
+  exactly but for its discard ("Porting three v2 players"), likewise with
+  no settings struct. It draws from the generator only to choose among
+  equally long suits when it leads.
 - `internal/ai/reckoner`, Reckoner:
   - `table.go`: Reckoner's `table`, which wraps `toolkit.Table` with the
     chances that follow from the facts; `chance.go`: the combinatorics.
@@ -189,9 +195,9 @@ Reckoner is the personality `reckoner` (`AI_PERSONALITY_RECKONER`) and
 the default: "Add AI player" adds it, and it takes over the seat of a human
 who leaves a started game. It is offered at strong only, since the medium
 and weak levels are not built, and so are Strategist, offered second and at
-version 1.3, and Tactician, offered third and at version 1.4; the random
-player is offered at all three. On the setup screen each AI seat has a menu
-of the four.
+version 1.3, Tactician, offered third and at version 1.4, and Heuristic,
+offered fourth and at version 1.1; the random player is offered at all
+three. On the setup screen each AI seat has a menu of the five.
 
 Tests cover the facts, that every move is legal, that a game
 replays identically and that a faulty player cannot stop a game. They do not
@@ -860,6 +866,77 @@ Tactician scores 151 to 153 against Reckoner, 44 to 46 points below it.
 It is 1.8 to 2.8 below Strategist two against two, and about 8 below it in
 the mixed table.
 
+### Heuristic, ported exactly but for its discard
+
+Built, under its own name. It is a simple player: it bids from the shape of
+its hand and not its high cards, leads the lowest card of its longest suit,
+and following tries to take the trick only while it still needs tricks,
+otherwise playing low. Every other rule and number is v2's, weaknesses
+included. Three things differ:
+
+- **The discard is corrected.** Out of the suit led and not trumping on
+  purpose, v2 played its first card by suit order and then rank: its
+  lowest club if it held one, even where clubs were trumps and the card
+  took a trick it did not want. Heuristic plays its lowest-ranked card that
+  is not a trump, and a trump only when it holds nothing else. Two seats of
+  the corrected player against two of the original, 9,600 games on each of
+  seeds 1 and 2: +4.09 ±0.48 and +3.32 ±0.49.
+- **Equal longest suits are settled by a draw when it leads**, from the
+  generator it is given, so games still replay. v2 calls itself
+  deterministic but took the suit from a Rust `HashMap`, whose order is
+  random; that settled 34% of its leads, leaning to the later suits (56% to
+  44% between two), worth about half a point. Always the first or always
+  the last of the equal suits was rejected: it would tell an opponent which
+  suit is led.
+- **The bid and the trump score are written in their simple form.** v2's
+  "high card" score never looks at a rank. Its estimate comes to
+  `0.9 · min(0.4·longest + 0.45·suits held, 0.6·hand size)`, the same
+  nearest bid for every one of the 2,375 ways a hand of 2 to 13 cards can
+  be split among the suits, and its trump score to the longest suit, the
+  first of equals.
+
+Two other corrections were measured, two seats against two, 9,600 games on
+each of seeds 1 and 2, and are not made. Both are choices v2 made on
+purpose and the gains are small; an improvement is a later unit, measured
+and with a raised version:
+
+| Correction | Against | Score |
+|---|---|---|
+| It never chooses no trumps | v2's player | +0.90 ±0.48, +0.25 ±0.49 |
+| It stops playing a trump that cannot win while it needs tricks | the ported player | +1.48 ±0.49, +0.70 ±0.50 |
+
+Throwaway code made the same choice as a copy of v2, with the fault in its
+rules corrected and the discard changed, in 998,400 bids, 249,600 trumps
+and 7,065,600 cards among four Heuristics, and in 156,000 bids and
+1,104,000 cards against Tactician, Strategic and the random player. The
+port played the throwaway code's games exactly, in three runs: four
+copies, 4,800 games, seed 1, mean score 109.33, bids made 24.4%, mean bid
+2.39, mean tricks 1.77, where v2 gave 109.67 ±0.21. The longest decision
+with `-workers 1` is 0.57 ms. Reckoner, Strategist, Tactician and the
+random player play exactly as before.
+
+Against the others, 2,400 games of each line-up, mean score and share of
+wins:
+
+| Line-up | Seed | Reckoner | Strategist | Tactician | Heuristic | Random |
+|---|---|---|---|---|---|---|
+| `reckoner heuristic heuristic heuristic` | 1 | 201.40, 98.8% | | | 110.14, 0.4% | |
+| | 2 | 201.63, 98.7% | | | 110.53, 0.4% | |
+| `heuristic reckoner reckoner reckoner` | 1 | 196.13, 33.3% | | | 110.00, 0.0% | |
+| | 2 | 196.19, 33.3% | | | 109.19, 0.1% | |
+| `reckoner reckoner heuristic heuristic` | 1 | 198.57, 49.9% | | | 109.57, 0.1% | |
+| | 2 | 198.52, 49.9% | | | 109.84, 0.1% | |
+| `tactician tactician heuristic heuristic` | 1 | | | 156.00, 47.0% | 109.23, 3.0% | |
+| | 2 | | | 156.44, 47.4% | 109.97, 2.6% | |
+| `heuristic heuristic random random` | 1 | | | | 117.60, 46.5% | 81.42, 3.5% |
+| | 2 | | | | 118.32, 46.5% | 81.71, 3.5% |
+| `reckoner strategist tactician heuristic` | 1 | 198.96, 80.3% | 158.54, 10.3% | 156.08, 9.0% | 111.48, 0.4% | |
+| | 2 | 199.20, 79.1% | 158.40, 10.9% | 155.76, 9.7% | 111.63, 0.3% | |
+
+Heuristic scores about 110 whoever it sits with, about 90 points below
+Reckoner, 46 to 47 below Tactician and 36 to 37 above the random player.
+It sits between the two as an opponent for hosts.
+
 ## Versions shown to players
 
 Each personality has a version that players see, so that they can tell
@@ -917,7 +994,8 @@ version lives):
 - Reckoner and the random player started at 1.0: no player had seen a
   version, so there was nothing yet to differ from. A ported player starts
   at the version it had reached in v2: Strategist at 1.3, Tactician at
-  1.4.
+  1.4. Heuristic starts at 1.1, one minor version above v2's 1.0, for its
+  corrected discard.
 
 ## What is left, in order
 
@@ -948,8 +1026,9 @@ Before stage 3, in this order:
   five message files; a proper name needs none.
 - **The three v2 players** ("Porting three v2 players"), one step each:
   Strategic, then Tactician, then Heuristic. Each is measured against
-  Reckoner in this simulator when it is built. Strategic is done, as
-  Strategist, and Tactician, under its own name. Heuristic is next.
+  Reckoner in this simulator when it is built. Done: Strategic as
+  Strategist, and Tactician and Heuristic under their own names. The
+  sampling player is next.
 
 3. **The sampling player** (point 9), as one switch. Its design session
    first measures whether enough playings-through fit in the limit of
@@ -1048,23 +1127,6 @@ Later, as a stage needs it:
 
 These are points to raise, not a plan of the next unit.
 
-For the v2 players:
-
-- Heuristic's name (O-30). v2's names describe how they play, which the
-  brief rules out for a name a player sees; Tactician kept its own, as a
-  role that tells an opponent no more than Strategist does.
-- Which difficulties Heuristic is offered at. Strategist and Tactician are
-  at strong only.
-- Each keeps its own judgement, ported from v2, and uses the shared facts
-  where v2's version is a fact and not a judgement (D-30). Which of v2's
-  helpers are facts is settled port by port.
-- v2's figures must come from a copy of v2 with the fault in its rules
-  corrected ("Porting three v2 players").
-- The mixed line-up can then hold one player of each kind before the
-  sampling player exists.
-
-Carried over from earlier work:
-
 - The top card of a long side suit is still given too much, and nothing
   in the two corrections explains it.
 - The two findings on trumps under "Known simplifications" (a low trump in
@@ -1081,9 +1143,11 @@ Carried over from earlier work:
 - Of "The numbers", `SuitLedChance` and `BidPressure` were measured in the
   player before the two corrections and `LaterRoundDiscount` with the
   first of them; the rest were tried in a player three models old.
-- The mixed line-up should become one player of each kind when the
-  sampling player exists.
-- Every result so far is against copies or the random player.
+- The mixed line-up can now be `reckoner strategist tactician heuristic`.
+  Whether it replaces the present one is for the next unit that measures
+  Reckoner.
+- Reckoner's numbers were tuned only against copies of itself and the
+  random player; the ported players are now there to check them against.
 
 ## Learned the hard way
 
@@ -1127,6 +1191,10 @@ Carried over from earlier work:
   the port is given the same positions and must choose the same. That
   proves the rules, and a hash of the games the throwaway code plays then
   checks the real port: Tactician's matched on its first run.
+- v2 code that iterates a Rust `HashMap` is not deterministic, whatever its
+  comments say: Heuristic's choice among equally long suits followed the
+  map's order. A move-by-move check against such code must accept any of
+  the equal choices.
 - A move of code between packages is shown to change no play by the
   pinned record and by four `just simulate` runs played before and after,
   whose records agree byte for byte after the header.

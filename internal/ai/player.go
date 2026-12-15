@@ -16,6 +16,7 @@ import (
 	"math/rand/v2"
 	"slices"
 
+	"github.com/robpatriot/nommie/internal/ai/heuristic"
 	"github.com/robpatriot/nommie/internal/ai/random"
 	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/ai/strategist"
@@ -82,6 +83,14 @@ var table = []personality{
 		// Strong only, as for Reckoner: no weaker Tactician is built.
 		levels:  []string{Strong},
 		version: engine.AIVersion{Major: 1, Minor: 4},
+	},
+	{
+		label:  "heuristic",
+		name:   "Heuristic",
+		player: heuristic.Player{},
+		// Strong only, as for Reckoner: no weaker Heuristic is built.
+		levels:  []string{Strong},
+		version: engine.AIVersion{Major: 1, Minor: 1},
 	},
 	{
 		label:   Random,
