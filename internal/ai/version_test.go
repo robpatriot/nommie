@@ -7,10 +7,15 @@ import (
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
-func TestEveryPersonalityIsAtVersionOnePointZero(t *testing.T) {
+func TestPersonalitiesAreAtTheirVersions(t *testing.T) {
+	want := map[string]engine.AIVersion{
+		"reckoner":   {Major: 1, Minor: 0},
+		"strategist": {Major: 1, Minor: 3},
+		"random":     {Major: 1, Minor: 0},
+	}
 	personalities := ai.Personalities()
-	if len(personalities) == 0 {
-		t.Fatal("no personalities are offered")
+	if len(personalities) != len(want) {
+		t.Fatalf("personalities = %v, want %d of them", personalities, len(want))
 	}
 	for _, p := range personalities {
 		got, ok := ai.Version(p)
@@ -18,8 +23,8 @@ func TestEveryPersonalityIsAtVersionOnePointZero(t *testing.T) {
 			t.Errorf("personality %q has no version", p)
 			continue
 		}
-		if want := (engine.AIVersion{Major: 1, Minor: 0}); got != want {
-			t.Errorf("personality %q is at %+v, want %+v", p, got, want)
+		if got != want[p] {
+			t.Errorf("personality %q is at %+v, want %+v", p, got, want[p])
 		}
 	}
 }

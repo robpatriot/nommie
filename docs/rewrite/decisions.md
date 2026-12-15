@@ -59,8 +59,8 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
 
 **Reduce**
 
-- **AI players: Reckoner, the strong player, and three players ported from v2**: Strategic, Tactician and Heuristic, all offered to hosts in new games. There is no limit on how many AI players there are, nor on how they play or how strong they are. Decided on 2026-12-14. Improve them further later, using the simulator.
-- **AI difficulty: three fixed levels per AI seat** — strong, medium and weak — chosen independently of personality. Until the medium and weak levels are built, Reckoner, the strong player, is offered at strong only. Strong is the default and gives the AI perfect memory of the cards played; medium and weak degrade its memory. A host who changes nothing gets the personality at its best.
+- **AI players: Reckoner, the strong player, and three players ported from v2**: Strategic (named Strategist here), Tactician and Heuristic, all offered to hosts in new games. There is no limit on how many AI players there are, nor on how they play or how strong they are. Decided on 2026-12-14. Improve them further later, using the simulator.
+- **AI difficulty: three fixed levels per AI seat** — strong, medium and weak — chosen independently of personality. Until the medium and weak levels are built, Reckoner and Strategist are offered at strong only. Strong is the default and gives the AI perfect memory of the cards played; medium and weak degrade its memory. A host who changes nothing gets the personality at its best.
 - **AI configuration:** drop the free-form per-game configuration overrides and the 0–100 memory level. Personality and difficulty are the only choices.
 - **The AI package owns what a personality and a difficulty mean, and which exist.** The engine stores both for a seat as labels it never interprets; the server checks a host's choice against the AI package before it reaches the engine. A stored game may carry a label that has since been renamed or dropped, so the AI package must have a rule for a label it does not recognise: a game does not start while a seat holds a player that is not offered, and in a started game the default player plays such a seat.
 - **Backend-status banner:** replace the healthy / suspect / degraded machinery with a simple "reconnecting…" indicator driven by the stream.
@@ -226,7 +226,7 @@ For the page, not yet built:
 
 **The players**
 
-- **Port three v2 players, Strategic, Tactician and Heuristic, by their behaviour,** as personalities of their own (D-01), each with its own judgement as in v2. They give Reckoner opponents other than itself, and hosts a different approach to play against. v2's Reckoner is not ported: it shares Strategic's play and lost to it.
+- **Port three v2 players, Strategic (named Strategist here), Tactician and Heuristic, by their behaviour,** as personalities of their own (D-01), each with its own judgement as in v2. They give Reckoner opponents other than itself, and hosts a different approach to play against. v2's Reckoner is not ported: it shares Strategic's play and lost to it.
 - `v2-reference/v2-behaviour-ai.md` is read for ideas worth keeping and mistakes to avoid, and describes the players ported.
 
 **Reckoner**

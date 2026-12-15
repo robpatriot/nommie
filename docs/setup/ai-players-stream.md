@@ -128,7 +128,7 @@ formula and a choice of trump from another.
 
 ## What is built
 
-It is in four packages, with one change to the engine. Each player is a
+It is in five packages, with one change to the engine. Each player is a
 package of its own and sees neither the framework nor another player; the
 lint rules in `.golangci.yml` hold the direction (ADR 0039).
 
@@ -144,9 +144,14 @@ lint rules in `.golangci.yml` hold the direction (ADR 0039).
 - `internal/ai/toolkit`, what every player shares: `cards.go`, the set of
   cards (`toolkit.Cards`, `toolkit.Of`), and `table.go`, what a seat knows
   for certain (`toolkit.Table`: cards unseen, seats that have shown out of a
-  suit, cards each seat holds, how many are undealt; `AtDeal`, `InPlay`).
-  Nothing in it judges.
+  suit, cards each seat holds, how many are undealt; `AtDeal`, `InPlay`),
+  and `toolkit.Winning`, the card winning a trick so far, which Reckoner
+  and Strategist both ask. Nothing in it judges.
 - `internal/ai/random`: `random.Player`.
+- `internal/ai/strategist`: `strategist.Player`, v2's Strategic ported as
+  Strategist ("Porting three v2 players"). Its numbers are constants in
+  its own package, with no settings struct; the simulator takes none for
+  it.
 - `internal/ai/reckoner`, Reckoner:
   - `table.go`: Reckoner's `table`, which wraps `toolkit.Table` with the
     chances that follow from the facts; `chance.go`: the combinatorics.
@@ -177,8 +182,9 @@ lint rules in `.golangci.yml` hold the direction (ADR 0039).
 Reckoner is the personality `reckoner` (`AI_PERSONALITY_RECKONER`) and
 the default: "Add AI player" adds it, and it takes over the seat of a human
 who leaves a started game. It is offered at strong only, since the medium
-and weak levels are not built; the random player is offered at all three.
-On the setup screen each AI seat has a menu of the two.
+and weak levels are not built, and so is Strategist, offered second and at
+version 1.3; the random player is offered at all three. On the setup screen
+each AI seat has a menu of the three.
 
 Tests cover the facts, that every move is legal, that a game
 replays identically and that a faulty player cannot stop a game. They do not
@@ -747,6 +753,55 @@ breaks ties in its bids at random, so its games do not replay exactly; at
 these sizes that does not matter. The ranking is v2's engine. The ported
 players are measured again in this simulator, against Reckoner as well.
 
+The figures above were played with a fault in v2's rules left in: where the
+first three bids already came to more than the hand size, v2 refused the
+dealer a bid of 0, which `docs/game-rules.md` allows. With it left in,
+Strategic scores over a point less and bids more in small rounds. Correct
+it in a copy of v2 before checking Tactician or Heuristic against v2's
+figures.
+
+### Strategist, ported from Strategic
+
+Built. Faithful to v2 but for two differences, each measured in v2's
+simulator with the fault above corrected, two seats against two, 9,600
+games for each pair of seats:
+
+- **It uses the shared facts**, so the cards of the trick in progress count
+  as seen and a seat that has just failed to follow is known void. v2 read
+  completed tricks only. The variant scored −0.38 ±0.51 in one pair of
+  seats and +0.94 ±0.50 in the other, a mean of +0.28 ±0.36: no clear
+  difference.
+- **No card is worth more than one that ranks above it.** v2 raised the
+  low cards of a small round so far that a ten or a jack passed the queen
+  in rounds of up to five cards, and the ace in a round of two. The raised
+  values of seven to jack are limited to the queen's. Against the
+  uncorrected player: 152.39 against 150.84 on one seed, 152.26 against
+  150.64 on another. Raising the queen to the jack's value instead, with
+  all limited to the king's, gained only 0.66 and 0.42.
+
+In this simulator, four copies, 4,800 games, seed 1: mean score 152.69,
+bids made 41.0%, mean bid 1.80, mean tricks 1.77, no round with no trumps,
+every row by hand size and chooser within 0.02 of v2's. The longest
+decision with `-workers 1` is 0.39 ms. Reckoner and the random player play
+exactly as before.
+
+Against Reckoner, 2,400 games of each line-up, mean score and share of
+wins:
+
+| Line-up | Seed | Reckoner | Strategist | Random |
+|---|---|---|---|---|
+| `reckoner strategist strategist strategist` | 1 | 200.87, 80.0% | 153.38, 6.7% | |
+| | 2 | 200.57, 79.7% | 153.49, 6.8% | |
+| `strategist reckoner reckoner reckoner` | 1 | 194.15, 32.5% | 154.73, 2.4% | |
+| | 2 | 194.78, 32.6% | 154.54, 2.3% | |
+| `reckoner reckoner strategist strategist` | 1 | 197.02, 46.6% | 154.07, 3.4% | |
+| | 2 | 197.66, 46.9% | 154.01, 3.1% | |
+| `reckoner strategist random random` | 1 | 180.62, 78.6% | 154.70, 21.4% | 84.25, 0.0% |
+| | 2 | 179.92, 77.6% | 154.10, 22.4% | 83.99, 0.0% |
+
+Strategist scores about 154 whoever it sits with; Reckoner is about 40
+points stronger.
+
 ## Versions shown to players
 
 Each personality has a version that players see, so that they can tell
@@ -801,8 +856,9 @@ version lives):
 - **No history is kept apart from the seats.** Finished games keep their
   seat rows, so the version last played against is a query, written when a
   page needs it.
-- Every personality starts at 1.0, Reckoner included: no player has seen
-  a version, so there is nothing yet to differ from.
+- Reckoner and the random player started at 1.0: no player had seen a
+  version, so there was nothing yet to differ from. A ported player starts
+  at the version it had reached in v2: Strategist at 1.3.
 
 ## What is left, in order
 
@@ -823,9 +879,8 @@ Before stage 3, in this order:
 - **Shared facts, and Reckoner in a package of its own** (D-30). Done:
   the facts are in `internal/ai/toolkit`, Reckoner in `internal/ai/reckoner`
   and the random player in `internal/ai/random`; every game plays as
-  before. "Which card is winning the trick" is still inside Reckoner's
-  `winsTrick`, and moves to the toolkit when the first ported player
-  needs it.
+  before. "Which card is winning the trick" is `toolkit.Winning`, which
+  Reckoner's `winsTrick` asks.
 - **One place to add a personality.** Done: adding one is writing its
   package under `internal/ai` and one entry in the table in
   `internal/ai/player.go`. The API, the page, the simulator and the lint
@@ -834,7 +889,8 @@ Before stage 3, in this order:
   five message files; a proper name needs none.
 - **The three v2 players** ("Porting three v2 players"), one step each:
   Strategic, then Tactician, then Heuristic. Each is measured against
-  Reckoner in this simulator when it is built.
+  Reckoner in this simulator when it is built. Strategic is done, as
+  Strategist. Tactician is next.
 
 3. **The sampling player** (point 9), as one switch. Its design session
    first measures whether enough playings-through fit in the limit of
@@ -935,15 +991,14 @@ These are points to raise, not a plan of the next unit.
 
 For the v2 players:
 
-- All three are offered to hosts in new games (D-01).
-- Their names (O-30). v2's names (Strategic, Tactician, Heuristic)
-  describe how they play, which the brief rules out for a name a player
-  sees. The first ported, v2's Strategic, is named Strategist: agreed on
-  2026-12-14.
-- Which difficulties each is offered at.
+- The names of Tactician and Heuristic (O-30). v2's names describe how
+  they play, which the brief rules out for a name a player sees.
+- Which difficulties each is offered at. Strategist is at strong only.
 - Each keeps its own judgement, ported from v2, and uses the shared facts
   where v2's version is a fact and not a judgement (D-30). Which of v2's
   helpers are facts is settled port by port.
+- v2's figures must come from a copy of v2 with the fault in its rules
+  corrected ("Porting three v2 players").
 - The mixed line-up can then hold one player of each kind before the
   sampling player exists.
 
