@@ -13,6 +13,7 @@ import {
   serverError,
   type FakeServer,
 } from "../test/fakeServer";
+import { noFinishedGames } from "../test/finishedGames";
 import {
   driveStreams,
   emptyLobby,
@@ -29,7 +30,7 @@ function signedInServer(displayName = "Ada", streams?: UserStreams) {
       getMe: () => ({ user: aUser({ displayName }) }),
       ...(streams && { watchUser: streams.handler }),
     },
-    lobby: { watchLobby: emptyLobby },
+    lobby: { watchLobby: emptyLobby, listFinishedGames: noFinishedGames },
   });
 }
 
@@ -285,7 +286,7 @@ describe("reading the user", () => {
         },
         watchUser: streams.handler,
       },
-      lobby: { watchLobby: emptyLobby },
+      lobby: { watchLobby: emptyLobby, listFinishedGames: noFinishedGames },
     });
     const { clock } = renderApp({ server });
     await act(() => clock.advance(10_000));
@@ -370,7 +371,7 @@ describe("reading the user", () => {
           return { user: aUser({ displayName: "Grace" }) };
         },
       },
-      lobby: { watchLobby: emptyLobby },
+      lobby: { watchLobby: emptyLobby, listFinishedGames: noFinishedGames },
     });
     renderApp({ server });
     await screen.findByText(t("startFailed.title"));

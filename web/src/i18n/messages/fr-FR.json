@@ -33,7 +33,8 @@
       "short": "Suivant",
       "spoken": "Partie suivante, {count} en attente"
     },
-    "settings": "Paramètres"
+    "settings": "Paramètres",
+    "history": "Historique"
   },
   "notFound": {
     "title": "Page introuvable",
@@ -78,6 +79,11 @@
       "toWatch": {
         "title": "Parties à regarder",
         "empty": "Aucune partie en cours pour le moment."
+      },
+      "finished": {
+        "title": "Récemment terminées",
+        "empty": "Aucune partie terminée pour le moment.",
+        "all": "Toutes les parties terminées"
       }
     },
     "card": {
@@ -473,6 +479,17 @@
       "invalid": "Saisissez un nombre de secondes de 0 à 10, avec au plus une décimale.",
       "betweenTricks": "Pause après chaque pli",
       "atRoundEnd": "Pause à la fin de chaque manche"
+    }
+  },
+  "history": {
+    "title": "Historique des parties",
+    "description": "Toutes les parties terminées auxquelles vous avez participé, les plus récentes d’abord.",
+    "empty": "Vous n’avez encore terminé aucune partie.",
+    "showMore": "Afficher plus",
+    "loadingMore": "Chargement…",
+    "row": {
+      "view": "Voir la partie",
+      "winner": "Gagnant"
     }
   }
 }

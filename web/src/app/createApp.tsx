@@ -7,6 +7,7 @@ import { pickLocale, type Locale } from "../i18n/locale";
 import { MESSAGES } from "../i18n/messages";
 import { browserClock, type Clock } from "../live/clock";
 import { createConnectivity } from "../live/connectivity";
+import { createFinishedGames } from "../history/finishedGames";
 import { createGames } from "../live/games";
 import type { LiveDeps } from "../live/liveStream";
 import { createLobby } from "../live/lobby";
@@ -88,6 +89,7 @@ export function createApp(options: AppOptions): ReactElement {
     games: createGames(api, toasts, live, () => pausesOf(settings.get())),
     lobby: createLobby(api, live),
     waiting: user,
+    finishedGames: createFinishedGames(api, live),
     signOut: options.signOut,
   };
 

@@ -45,7 +45,7 @@ test("two people and two AI players play a whole game, each on a backend of thei
   const hostStreams = gameStreams(host.page);
   const guestStreams = gameStreams(guest.page);
 
-  await setTable(host, guest);
+  const table = await setTable(host, guest);
   const start = host.page.getByRole("button", { name: "Start game" });
 
   // Nothing chooses a backend: each new connection goes to one in turn.
@@ -105,4 +105,24 @@ test("two people and two AI players play a whole game, each on a backend of thei
   expect(await troubleOn(guest.page), "trouble on the guest's page").toEqual(
     [],
   );
+
+  // The finished game is in the host's history, in the lobby and on the
+  // history page, and leads back to its Game Over page.
+  const gameUrl = host.page.url();
+  await host.page.getByRole("button", { name: "Leave" }).click();
+  await expect(host.page).not.toHaveURL(/\/games\//);
+  const recent = host.page
+    .getByRole("region", { name: "Recently finished" })
+    .getByRole("article", { name: table });
+  await expect(recent).toContainText(host.name);
+  await expect(recent).toContainText(guest.name);
+  await host.page.getByRole("link", { name: "All finished games" }).click();
+  await expect(host.page).toHaveURL(/\/history$/);
+  const row = host.page.getByRole("article", { name: table });
+  await expect(row).toContainText(host.name);
+  await expect(row).toContainText(guest.name);
+  await row.getByRole("link", { name: "View game" }).click();
+  await expect(host.page).toHaveURL(gameUrl);
+  await expect(host.page.getByText("Game complete")).toBeVisible();
+  expect(await troubleOn(host.page), "trouble on the host's page").toEqual([]);
 });

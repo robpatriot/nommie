@@ -1,0 +1,113 @@
+/* The rows, one under another, each the width of its column. */
+.list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * A short card: the name and the end at the top, the seats in a wrapping
+ * row of pills, and the link. Its parts wrap by the room they have.
+ */
+.row {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+}
+
+.row > *,
+.heading > * {
+  margin: 0;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.heading {
+  display: grid;
+  min-width: 0;
+}
+
+.kicker {
+  composes: kicker from "../styles/hero.module.css";
+}
+
+.title {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ended {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.seats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A seat: its name and its total. The hidden word is placed against it. */
+.seat {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-panel);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.seat[data-winner="true"] {
+  border-color: var(--color-winner);
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.star {
+  color: var(--color-winner);
+}
+
+.score {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* Read by a screen reader, not shown: the star says it on screen. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

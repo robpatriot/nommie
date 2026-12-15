@@ -20,7 +20,7 @@ background, not instruction: read a file when work reaches its area.
 | Track | File | Where it stands |
 |---|---|---|
 | Back end: the API and sign-in (step 6) | `backend-stream.md` | Nine pull requests merged, the last being local staging. Next: public staging, a unit with its own design session |
-| Front end (step 7) | `frontend-stream.md` | Seven steps of eight done; of the eighth's six parts, the lobby and the header, and settings, are done. Next: the history |
+| Front end (step 7) | `frontend-stream.md` | Seven steps of eight done; of the eighth's six parts, the lobby and the header, settings, and the history are done. Next: admin |
 | AI players (step 8) | `ai-players-stream.md` | Reckoner is the default strong player; Strategist, Tactician and Heuristic are ported from v2 as personalities. Next: the sampling player |
 | Sorting decisions into records | `decisions-to-adr.md` | Done for every area but the AI players, the front end, deployment, and the scope and goals |
 | Simulator (step 8) | `simulator-stream.md` | First version complete. Further work only when a player is blocked for want of it |
@@ -40,8 +40,8 @@ A recommended order, not a required one: a task may be taken out of turn
 unless it depends on one not yet done. Each switch between back end and
 front end comes only where a step needs the other.
 
-1. Step 7, eighth step (`frontend-stream.md`), in the four parts left:
-   the history, admin, the themes, the guide.
+1. Step 7, eighth step (`frontend-stream.md`), in the three parts left:
+   admin, the themes, the guide.
    It comes before public staging so that whoever is first shown the site
    meets a whole app.
 2. Public staging (`backend-stream.md`): local staging's stack under a real

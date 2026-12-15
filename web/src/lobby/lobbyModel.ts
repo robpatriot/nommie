@@ -35,13 +35,21 @@ export function occupied(game: LobbyGame): number {
   return game.seats.filter((seat) => seat.kind.case !== undefined).length;
 }
 
+/** What a search looks at in a game, live or finished. */
+export interface Searchable {
+  readonly name: string;
+  readonly gameId: bigint;
+  /** The occupants of its seats. */
+  readonly seats: readonly Occupant[];
+}
+
 /**
  * Whether a game matches a search: the query, trimmed and compared without
  * regard to case, is part of its name, its id in decimal, or the name of a
  * person at its table, the person an AI player plays for included. A blank
  * query matches every game.
  */
-export function matches(game: LobbyGame, query: string): boolean {
+export function matches(game: Searchable, query: string): boolean {
   const wanted = query.trim().toLowerCase();
   if (wanted === "") return true;
   const texts = [game.name, String(game.gameId), ...peopleOf(game.seats)];

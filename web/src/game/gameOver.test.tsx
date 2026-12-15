@@ -20,6 +20,7 @@ import {
 } from "../test/drivenStreams";
 import { settle } from "../test/fakeClock";
 import { aUser, createFakeServer } from "../test/fakeServer";
+import { noFinishedGames } from "../test/finishedGames";
 import {
   abandonedGame,
   ai,
@@ -43,7 +44,7 @@ function setup(
       watchGame: games.handler,
       deleteGame: options.deleteGame ?? (() => Promise.resolve({})),
     },
-    lobby: { watchLobby: emptyLobby },
+    lobby: { watchLobby: emptyLobby, listFinishedGames: noFinishedGames },
   });
   const app = renderApp({ server, path: "/games/7" });
   let version = 0n;
@@ -717,11 +718,16 @@ describe.each(PAGES)("the buttons of the %s page", (_page, game) => {
 
       expect(screen.queryByRole("dialog")).toBeNull();
       expect(room.history.location.pathname).toBe("/");
-      // The lobby the page goes to opens its own stream; nothing else is sent.
+      // The lobby the page goes to opens its own stream and asks for its
+      // finished games; nothing else is sent.
       expect(
         room.server.received
           .slice(before)
-          .filter((call) => !call.procedure.endsWith("/WatchLobby")),
+          .filter(
+            (call) =>
+              !call.procedure.endsWith("/WatchLobby") &&
+              !call.procedure.endsWith("/ListFinishedGames"),
+          ),
       ).toEqual([]);
     },
   );

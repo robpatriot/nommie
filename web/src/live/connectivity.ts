@@ -11,8 +11,8 @@ export interface ConnectivityState {
 }
 
 /**
- * One connection's report: each live stream, and start-up while it retries,
- * holds one.
+ * One connection's report: each live stream, start-up while it retries,
+ * and a request for finished games while it retries, holds one.
  */
 export interface ConnectivitySource {
   /** The connection works. */

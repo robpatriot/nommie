@@ -47,3 +47,9 @@
     minmax(min(100%, calc(var(--part-width) * 1.5)), 1fr)
   );
 }
+
+/* The finished games' link to the history page. */
+.all {
+  color: var(--color-text);
+  font-weight: 600;
+}
