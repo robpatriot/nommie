@@ -173,14 +173,16 @@ func TestAPregameCarriesTheOfferedListForEveryViewer(t *testing.T) {
 
 	// As the plan states today's list.
 	first := pregameOf(t, host.game(id)).GetOfferedAi()
-	if len(first) != 3 ||
+	if len(first) != 4 ||
 		first[0].GetPersonality() != "reckoner" || first[0].GetName() != "Reckoner" ||
 		len(first[0].GetDifficulties()) != 1 || first[0].GetDifficulties()[0] != dStrong ||
 		first[1].GetPersonality() != "strategist" || first[1].GetName() != "Strategist" ||
 		len(first[1].GetDifficulties()) != 1 || first[1].GetDifficulties()[0] != dStrong ||
-		first[2].GetPersonality() != "random" || first[2].GetName() != "Random" ||
-		len(first[2].GetDifficulties()) != 3 || first[2].GetDifficulties()[0] != dStrong ||
-		first[2].GetDifficulties()[1] != dMedium || first[2].GetDifficulties()[2] != dWeak {
+		first[2].GetPersonality() != "tactician" || first[2].GetName() != "Tactician" ||
+		len(first[2].GetDifficulties()) != 1 || first[2].GetDifficulties()[0] != dStrong ||
+		first[3].GetPersonality() != "random" || first[3].GetName() != "Random" ||
+		len(first[3].GetDifficulties()) != 3 || first[3].GetDifficulties()[0] != dStrong ||
+		first[3].GetDifficulties()[1] != dMedium || first[3].GetDifficulties()[2] != dWeak {
 		t.Errorf("the offered list is %v", first)
 	}
 }

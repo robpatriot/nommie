@@ -146,12 +146,18 @@ lint rules in `.golangci.yml` hold the direction (ADR 0039).
   for certain (`toolkit.Table`: cards unseen, seats that have shown out of a
   suit, cards each seat holds, how many are undealt; `AtDeal`, `InPlay`),
   and `toolkit.Winning`, the card winning a trick so far, which Reckoner
-  and Strategist both ask. Nothing in it judges.
+  and Strategist both ask. `Cards.CountIn` (how many of a suit a set
+  holds), `IsTrump` and `Table.OpponentsVoid` (how many other seats have
+  shown out of a suit) serve Strategist and Tactician. Nothing in it
+  judges.
 - `internal/ai/random`: `random.Player`.
 - `internal/ai/strategist`: `strategist.Player`, v2's Strategic ported as
   Strategist ("Porting three v2 players"). Its numbers are constants in
   its own package, with no settings struct; the simulator takes none for
   it.
+- `internal/ai/tactician`: `tactician.Player`, v2's Tactician ported
+  exactly ("Porting three v2 players"), likewise with no settings struct.
+  It draws from the generator only to break a tie between two bids.
 - `internal/ai/reckoner`, Reckoner:
   - `table.go`: Reckoner's `table`, which wraps `toolkit.Table` with the
     chances that follow from the facts; `chance.go`: the combinatorics.
@@ -182,9 +188,10 @@ lint rules in `.golangci.yml` hold the direction (ADR 0039).
 Reckoner is the personality `reckoner` (`AI_PERSONALITY_RECKONER`) and
 the default: "Add AI player" adds it, and it takes over the seat of a human
 who leaves a started game. It is offered at strong only, since the medium
-and weak levels are not built, and so is Strategist, offered second and at
-version 1.3; the random player is offered at all three. On the setup screen
-each AI seat has a menu of the three.
+and weak levels are not built, and so are Strategist, offered second and at
+version 1.3, and Tactician, offered third and at version 1.4; the random
+player is offered at all three. On the setup screen each AI seat has a menu
+of the four.
 
 Tests cover the facts, that every move is legal, that a game
 replays identically and that a faulty player cannot stop a game. They do not
@@ -802,6 +809,57 @@ wins:
 Strategist scores about 154 whoever it sits with; Reckoner is about 40
 points stronger.
 
+### Tactician, ported exactly
+
+Built, under its own name. Every rule and number is v2's, weaknesses
+included, so that it is a different opponent and the port can be proved.
+It bids boldly when its hand could top the bidding and modestly when not,
+and in play tries to win or to lose each trick, waiting while it needs few
+of those left. It keeps v2's one use of chance: of two allowed bids equally
+near its target, it draws one from the generator it is given (4.5% of
+bids), so games still replay. The shared facts change nothing here: it
+reads the cards gone and the suits shown out only when it leads, when no
+trick is in progress. Code in v2 that can change no choice is left out.
+
+Three corrections were tried on throwaway code of the port, two seats of
+the corrected player against two of the original, 9,600 games on each of
+seeds 1 and 2. None is in the player; an improvement is a later unit,
+measured and with a raised version:
+
+| Correction | Score against the original |
+|---|---|
+| The chance that an opponent is out of a suit allows for cards never dealt | +0.43 ±0.52, +0.39 ±0.52 |
+| It discards its highest card when it wants no more tricks, where v2 keeps aces and kings | −3.43 ±0.51, −3.32 ±0.52 |
+| No raised estimate for hands of ten cards and more | −3.75 ±0.51, −3.57 ±0.51 |
+
+The throwaway code made the same choice as a copy of v2, with the fault in
+its rules corrected, in every one of 1,040,000 bids, 260,000 trumps and
+7,360,000 cards. The port played the throwaway code's games exactly: four
+copies, 4,800 games, seed 1, mean score 152.32, bids made 40.9%, mean bid
+1.86, mean tricks 1.77; v2 gave 152.48 ±0.23. The longest decision with
+`-workers 1` is 0.71 ms. Reckoner, Strategist and the random player play
+exactly as before.
+
+Against Reckoner and Strategist, 2,400 games of each line-up, mean score
+and share of wins:
+
+| Line-up | Seed | Reckoner | Strategist | Tactician | Random |
+|---|---|---|---|---|---|
+| `reckoner tactician tactician tactician` | 1 | 198.85, 79.5% | | 152.67, 6.8% | |
+| | 2 | 199.34, 78.2% | | 153.15, 7.3% | |
+| `tactician reckoner reckoner reckoner` | 1 | 194.97, 32.7% | | 150.93, 1.8% | |
+| | 2 | 195.05, 32.6% | | 151.40, 2.2% | |
+| `reckoner reckoner tactician tactician` | 1 | 197.48, 46.7% | | 152.47, 3.3% | |
+| | 2 | 196.85, 46.1% | | 152.75, 3.9% | |
+| `strategist strategist tactician tactician` | 1 | | 155.87, 25.7% | 153.11, 24.3% | |
+| | 2 | | 155.92, 25.7% | 154.14, 24.3% | |
+| `reckoner strategist tactician random` | 1 | 187.87, 74.7% | 156.80, 16.3% | 148.91, 9.0% | 81.42, 0.0% |
+| | 2 | 187.15, 73.6% | 157.22, 16.1% | 149.06, 10.3% | 81.93, 0.0% |
+
+Tactician scores 151 to 153 against Reckoner, 44 to 46 points below it.
+It is 1.8 to 2.8 below Strategist two against two, and about 8 below it in
+the mixed table.
+
 ## Versions shown to players
 
 Each personality has a version that players see, so that they can tell
@@ -858,7 +916,8 @@ version lives):
   page needs it.
 - Reckoner and the random player started at 1.0: no player had seen a
   version, so there was nothing yet to differ from. A ported player starts
-  at the version it had reached in v2: Strategist at 1.3.
+  at the version it had reached in v2: Strategist at 1.3, Tactician at
+  1.4.
 
 ## What is left, in order
 
@@ -890,7 +949,7 @@ Before stage 3, in this order:
 - **The three v2 players** ("Porting three v2 players"), one step each:
   Strategic, then Tactician, then Heuristic. Each is measured against
   Reckoner in this simulator when it is built. Strategic is done, as
-  Strategist. Tactician is next.
+  Strategist, and Tactician, under its own name. Heuristic is next.
 
 3. **The sampling player** (point 9), as one switch. Its design session
    first measures whether enough playings-through fit in the limit of
@@ -991,9 +1050,11 @@ These are points to raise, not a plan of the next unit.
 
 For the v2 players:
 
-- The names of Tactician and Heuristic (O-30). v2's names describe how
-  they play, which the brief rules out for a name a player sees.
-- Which difficulties each is offered at. Strategist is at strong only.
+- Heuristic's name (O-30). v2's names describe how they play, which the
+  brief rules out for a name a player sees; Tactician kept its own, as a
+  role that tells an opponent no more than Strategist does.
+- Which difficulties Heuristic is offered at. Strategist and Tactician are
+  at strong only.
 - Each keeps its own judgement, ported from v2, and uses the shared facts
   where v2's version is a fact and not a judgement (D-30). Which of v2's
   helpers are facts is settled port by port.
@@ -1061,6 +1122,11 @@ Carried over from earlier work:
   so the import is a cycle. Reckoner's and the toolkit's tests play their
   games through the engine alone (`gameStates`), or ask Reckoner itself
   for each move (`playedBy`).
+- A port is checked best move by move. A copy of v2, with the fault in its
+  rules corrected, logs each deal, bid, trump and card; throwaway code of
+  the port is given the same positions and must choose the same. That
+  proves the rules, and a hash of the games the throwaway code plays then
+  checks the real port: Tactician's matched on its first run.
 - A move of code between packages is shown to change no play by the
   pinned record and by four `just simulate` runs played before and after,
   whose records agree byte for byte after the header.

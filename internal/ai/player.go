@@ -19,6 +19,7 @@ import (
 	"github.com/robpatriot/nommie/internal/ai/random"
 	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/ai/strategist"
+	"github.com/robpatriot/nommie/internal/ai/tactician"
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
@@ -73,6 +74,14 @@ var table = []personality{
 		// Strong only, as for Reckoner: no weaker Strategist is built.
 		levels:  []string{Strong},
 		version: engine.AIVersion{Major: 1, Minor: 3},
+	},
+	{
+		label:  "tactician",
+		name:   "Tactician",
+		player: tactician.Player{},
+		// Strong only, as for Reckoner: no weaker Tactician is built.
+		levels:  []string{Strong},
+		version: engine.AIVersion{Major: 1, Minor: 4},
 	},
 	{
 		label:   Random,
