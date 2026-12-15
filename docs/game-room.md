@@ -154,9 +154,12 @@ The display object that decides it is in `docs/live-state.md`.
   *round hold*. The first snapshot a page receives is never held. A page
   further behind, as a spectator who looked away may be, goes straight to
   the latest: replaying each missed trick would be a nuisance.
-- **How long.** `seconds` of `DEFAULT_PAUSES` (2 s). With `betweenTricks`
-  off there are no trick holds, with `endOfRound` off no round holds, and
-  with 0 seconds neither. Settings will replace the defaults' source.
+- **How long.** The pause length of the person's settings (2 s unless
+  changed; `docs/settings.md`). With the pause after each trick off there
+  are no trick holds, with the pause at the end of each round off no round
+  holds, and with a length of 0 neither. The settings in force when a hold
+  would start decide it: a change applies from the next hold, and neither
+  ends nor lengthens one already running.
 - **What ends it.** Its timer; a pointer press anywhere; a key, except
   Tab, Shift, Control, Alt and Meta alone or any key with Control, Alt or
   Meta down, so moving the focus and browser shortcuts do not make the
@@ -365,15 +368,24 @@ screen's.
 - **The focus goes to the first playable card** when the viewer's turn
   comes, if nothing else has it, as after their last move took its control
   away. It is never taken from another control.
-- **Choosing, then playing.** Pressing a card chooses it: it rises, with
+- **Choosing, then playing,** with card confirmation on, the default.
+  Pressing a card chooses it: it rises, with
   a ring. The strip's button then plays it. Pressing the chosen card again
   puts it back, as does pressing anywhere else on the page; from the
   keyboard, pressing it again plays it, so a card can be played without
   leaving the hand.
+- **One press,** with card confirmation off: pressing a playable card, by
+  pointer or from the keyboard, plays it at once, and no card is ever
+  raised. A card chosen when confirmation goes off is put back. The hand
+  follows a change of the setting at once.
 - **The strip above the hand** (`HandStrip`) has three places:
   - in the middle, during play, the button: "Play card" on the viewer's
     turn, enabled once a card is chosen; "Playing…" while a card is
-    pending; "Waiting for Kim" otherwise;
+    pending; "Waiting for Kim" otherwise. With confirmation off, a line of
+    status takes its place, announced politely: "Playing…", "Pausing…",
+    "Tap a legal card to play immediately" on the viewer's turn, or
+    "Waiting for Kim", by the first that holds; it is cut short with an
+    ellipsis where it does not fit, as the button is;
   - at the right, "Any card", on the viewer's turn when every card of the
     hand is playable, so that a hand with nothing dimmed is known to be the
     server's answer;
@@ -431,7 +443,8 @@ any module under `web/src/dev` is in a production build, and a lint rule
 refuses a static import of one from the app.
 
 - `?fixture=<id>&width=<px>&height=<px>` shows one frame alone at the top
-  left, for a screenshot; `&locale=<locale>` chooses the language.
+  left, for a screenshot; `&locale=<locale>` chooses the language, and
+  `&confirm=off` shows the hand that plays at one press.
 - A fixture with a hold passes `PlayView` a `Hold` built from two
   snapshots. The history's fixtures show `RoundSheet` alone, outside any
   dialog, at 320, 480 and 900 px: a modal dialog is sized to the window,
@@ -454,8 +467,9 @@ refuses a static import of one from the app.
   cards written as `cards("QH 10S")`, `human` and `ai` occupants, and
   completed tricks and rounds (`trick`, `roundResult`).
 - jsdom implements no `showModal()` or `close()`; the test setup adds a
-  stand-in that sets and clears `open` and fires `close`. The renderApp
-  option `pauses` changes the pause settings.
+  stand-in that sets and clears `open` and fires `close`. A test changes
+  the pauses or card confirmation by the settings `GetMe` answers with
+  (`someSettings`).
 - The room's tests (`gameRoom.test.tsx`) run the whole app on the fake
   server, send snapshots on a driven stream, and read the page as a person
   would: by role and by the en-GB text of a message.

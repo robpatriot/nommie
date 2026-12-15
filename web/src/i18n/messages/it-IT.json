@@ -32,7 +32,8 @@
       "long": "Prossima partita",
       "short": "Avanti",
       "spoken": "Prossima partita, {count} in attesa"
-    }
+    },
+    "settings": "Impostazioni"
   },
   "notFound": {
     "title": "Pagina non trovata",
@@ -314,7 +315,8 @@
       "waiting": "In attesa di {name}",
       "chosen": "Gioca la carta: {card}",
       "anyCard": "Qualsiasi carta",
-      "anyCardFull": "Si può giocare qualsiasi carta"
+      "anyCardFull": "Si può giocare qualsiasi carta",
+      "tapToPlay": "Tocca una carta valida per giocarla subito"
     },
     "panel": {
       "yourTurn": "Tocca a te",
@@ -403,5 +405,74 @@
     "INVALID_CURSOR": "Questo elenco è cambiato. Ricaricalo per ricominciare dall’inizio.",
     "NETWORK_ERROR": "Impossibile connettersi. Controlla la connessione e riprova.",
     "UNKNOWN": "Qualcosa è andato storto."
+  },
+  "settings": {
+    "title": "Impostazioni",
+    "separator": "o",
+    "colourScheme": {
+      "kicker": "Schermo",
+      "title": "Schema colori",
+      "description": "Scegli come appare Nommie su tutti i tuoi dispositivi. L’impostazione dello schema colori si applica ovunque tu abbia effettuato l’accesso.",
+      "light": {
+        "label": "Chiaro",
+        "description": "Sfondo chiaro con testo scuro."
+      },
+      "dark": {
+        "label": "Scuro",
+        "description": "Sfondo scuro, più riposante per gli occhi di notte."
+      },
+      "system": {
+        "label": "Usa impostazione predefinita del sistema",
+        "description": "Si allinea automaticamente alle impostazioni del tuo dispositivo."
+      },
+      "usingSystem": "Impostazione del sistema: {scheme}."
+    },
+    "language": {
+      "kicker": "Lingua",
+      "title": "Lingua",
+      "description": "Scegli la lingua che Nommie usa per menu, pulsanti e messaggi di gioco.",
+      "browser": {
+        "label": "Usa impostazione predefinita del browser",
+        "description": "Usa automaticamente la lingua del tuo dispositivo"
+      },
+      "own": {
+        "en-GB": "English (UK)",
+        "fr-FR": "Français",
+        "de-DE": "Deutsch",
+        "es-ES": "Español",
+        "it-IT": "Italiano"
+      },
+      "name": {
+        "en-GB": "Inglese",
+        "fr-FR": "Francese",
+        "de-DE": "Tedesco",
+        "es-ES": "Spagnolo",
+        "it-IT": "Italiano"
+      },
+      "usingBrowser": "Lingua del dispositivo: {language}."
+    },
+    "confirmCardPlay": {
+      "kicker": "Gioco",
+      "title": "Conferma delle carte",
+      "description": "Mantieni il pulsante di conferma se preferisci un’azione in due passaggi, oppure disattivalo per giocare subito una carta valida quando la selezioni.",
+      "on": {
+        "title": "Conferma richiesta",
+        "description": "Viene mostrato il pulsante Gioca. Scegli una carta, poi conferma."
+      },
+      "off": {
+        "title": "Gioca le carte subito",
+        "description": "Salta il pulsante di conferma. Facendo clic su una carta valida, viene giocata immediatamente."
+      }
+    },
+    "pauses": {
+      "kicker": "Gioco",
+      "title": "Pause",
+      "description": "Quanto resta sul tavolo una presa completata, e quando.",
+      "length": "Durata (secondi)",
+      "help": "0 significa nessuna pausa.",
+      "invalid": "Inserisci un numero di secondi da 0 a 10, con al massimo una cifra decimale.",
+      "betweenTricks": "Pausa dopo ogni presa",
+      "atRoundEnd": "Pausa alla fine di ogni mano"
+    }
   }
 }

@@ -10,7 +10,7 @@ import {
   type GameSnapshot,
 } from "../gen/nommie/v1/game_pb";
 import type { PlayCardRequest } from "../gen/nommie/v1/game_service_pb";
-import { DEFAULT_PAUSES, type PauseSettings } from "../live/display";
+import type { Settings } from "../gen/nommie/v1/user_pb";
 import { handSuit } from "../table/cards";
 import { rankKey } from "../table/PlayingCard";
 import {
@@ -19,7 +19,12 @@ import {
   type UserStreams,
 } from "../test/drivenStreams";
 import { settle } from "../test/fakeClock";
-import { aUser, createFakeServer, serverError } from "../test/fakeServer";
+import {
+  aUser,
+  createFakeServer,
+  serverError,
+  someSettings,
+} from "../test/fakeServer";
 import {
   biddingGame,
   card,
@@ -33,11 +38,15 @@ import {
 } from "../test/gameSnapshots";
 import { renderApp, t } from "../test/renderApp";
 
-function setup(pauses?: PauseSettings) {
+/** The room, with the settings `GetMe` answers with: the defaults unless given. */
+function setup(settings: Settings = someSettings()) {
   const games: GameStreams = driveStreams();
   const users: UserStreams = driveStreams();
   const server = createFakeServer({
-    user: { getMe: () => ({ user: aUser() }), watchUser: users.handler },
+    user: {
+      getMe: () => ({ user: aUser(), settings }),
+      watchUser: users.handler,
+    },
     game: {
       watchGame: games.handler,
       bid: () => ({ version: 0n }),
@@ -45,7 +54,7 @@ function setup(pauses?: PauseSettings) {
       playCard: () => ({ version: 0n }),
     },
   });
-  const app = renderApp({ server, path: "/games/7", pauses });
+  const app = renderApp({ server, path: "/games/7" });
   let version = 0n;
   const opened = () =>
     vi.waitFor(() => {
@@ -281,7 +290,7 @@ describe("a trick hold", () => {
   });
 
   it("lasts as long as the pause settings say", async () => {
-    const room = setup({ ...DEFAULT_PAUSES, seconds: 5 });
+    const room = setup(someSettings({ pauseMs: 5000 }));
     await twice(room, playing(1), next());
 
     await room.wait(4999);
@@ -532,15 +541,14 @@ describe("the pause settings", () => {
     playing(2, { leader: Seat.SEAT_3, plays: cards("6C"), toAct: Seat.SEAT_4 });
 
   it("hold no trick with betweenTricks false, and still hold a round", async () => {
-    const pauses = { ...DEFAULT_PAUSES, betweenTricks: false };
-    const room = setup(pauses);
+    const room = setup(someSettings({ pauseBetweenTricks: false }));
     await twice(room, playing(1), trickNext());
     expect(trickNames()).toEqual(names("6C"));
     expect(anyWinningMark()).toBeNull();
   });
 
   it("hold a round with betweenTricks false", async () => {
-    const room = setup({ ...DEFAULT_PAUSES, betweenTricks: false });
+    const room = setup(someSettings({ pauseBetweenTricks: false }));
     await twice(room, endingRound(), AFTER.bidding());
     expect(trickNames()).toEqual(namesOf(T3));
     await room.wait(2000);
@@ -548,14 +556,14 @@ describe("the pause settings", () => {
   });
 
   it("hold no round with endOfRound false", async () => {
-    const room = setup({ ...DEFAULT_PAUSES, endOfRound: false });
+    const room = setup(someSettings({ pauseAtRoundEnd: false }));
     await twice(room, endingRound(), AFTER.bidding());
     expect(trickNames()).toEqual([]);
     expect(biddingPanel()).not.toBeNull();
   });
 
   it("hold a trick with endOfRound false", async () => {
-    const room = setup({ ...DEFAULT_PAUSES, endOfRound: false });
+    const room = setup(someSettings({ pauseAtRoundEnd: false }));
     await twice(room, playing(1), trickNext());
     expect(trickNames()).toEqual(namesOf(T2));
     await room.wait(2000);
@@ -563,14 +571,14 @@ describe("the pause settings", () => {
   });
 
   it("hold nothing with no seconds: no trick", async () => {
-    const room = setup({ ...DEFAULT_PAUSES, seconds: 0 });
+    const room = setup(someSettings({ pauseMs: 0 }));
     await twice(room, playing(1), trickNext());
     expect(trickNames()).toEqual(names("6C"));
     expect(anyWinningMark()).toBeNull();
   });
 
   it("hold nothing with no seconds: no round", async () => {
-    const room = setup({ ...DEFAULT_PAUSES, seconds: 0 });
+    const room = setup(someSettings({ pauseMs: 0 }));
     await twice(room, endingRound(), AFTER.bidding());
     expect(trickNames()).toEqual([]);
     expect(biddingPanel()).not.toBeNull();

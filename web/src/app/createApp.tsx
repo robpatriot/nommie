@@ -1,19 +1,23 @@
 import type { Transport } from "@connectrpc/connect";
 import { RouterProvider, type RouterHistory } from "@tanstack/react-router";
-import { useEffect, type ReactElement } from "react";
+import { useEffect, useSyncExternalStore, type ReactElement } from "react";
 import { IntlProvider } from "use-intl";
 import { createApi } from "../api/client";
 import { pickLocale, type Locale } from "../i18n/locale";
 import { MESSAGES } from "../i18n/messages";
 import { browserClock, type Clock } from "../live/clock";
 import { createConnectivity } from "../live/connectivity";
-import { DEFAULT_PAUSES, type PauseSettings } from "../live/display";
 import { createGames } from "../live/games";
 import type { LiveDeps } from "../live/liveStream";
 import { createLobby } from "../live/lobby";
 import { createLiveUser } from "../live/liveUser";
 import { browserWake, type Wake } from "../live/wake";
 import { createSession } from "../session/session";
+import { createSettings, pausesOf } from "../settings/settings";
+import {
+  browserSystemScheme,
+  type SystemScheme,
+} from "../settings/systemScheme";
 import { createToasts } from "../toast/toasts";
 import { ToastRegion } from "../toast/ToastRegion";
 import { createAppRouter } from "./router";
@@ -32,8 +36,10 @@ export interface AppOptions {
   readonly clock?: Clock;
   readonly random?: () => number;
   readonly wake?: Wake;
-  /** When a completed trick is held on the table. The defaults unless given. */
-  readonly pauses?: PauseSettings;
+  /** Where the copy of the settings is kept: the browser's, unless given. */
+  readonly storage?: Storage;
+  /** The device's colour scheme: the browser's, unless a test gives a fake. */
+  readonly systemScheme?: SystemScheme;
 }
 
 /**
@@ -55,48 +61,86 @@ export function createApp(options: AppOptions): ReactElement {
     wake: options.wake ?? browserWake(),
     connectivity: createConnectivity(clock),
   };
-  const session = createSession(api, live);
   const toasts = createToasts(clock);
-  const user = createLiveUser(api, live);
+  const settings = createSettings(
+    api,
+    toasts,
+    options.storage ?? browserStorage(),
+  );
+  const session = createSession(api, live, settings.receive);
+  const user = createLiveUser(api, live, (account) => {
+    // A message read before signing out changes nothing after it.
+    if (session.get().status !== "signedIn") return;
+    if (account.user) session.setUser(account.user);
+    // Only GetMe's missing settings mean the defaults: a message without
+    // them leaves the person's choices as they were.
+    if (account.settings) settings.receive(account.settings);
+  });
   const services: Services = {
     api,
     session,
+    settings,
+    systemScheme: options.systemScheme ?? browserSystemScheme(),
+    languages: options.languages,
     toasts,
     clock,
     connectivity: live.connectivity,
-    games: createGames(api, toasts, live, options.pauses ?? DEFAULT_PAUSES),
+    games: createGames(api, toasts, live, () => pausesOf(settings.get())),
     lobby: createLobby(api, live),
     waiting: user,
     signOut: options.signOut,
   };
 
   session.subscribe(() => {
-    if (session.get().status === "signedIn") {
+    const status = session.get().status;
+    if (status === "signedIn") {
       user.open();
     } else {
       user.close();
     }
+    if (status === "signedOut") {
+      settings.reset();
+    }
   });
+  // Light or dark is set on the root, which the colours' `light-dark()`
+  // follow; with neither, the device's scheme applies.
+  const applyScheme = () => {
+    const scheme = settings.get().colourScheme;
+    const style = document.documentElement.style;
+    if (scheme === "system") {
+      style.removeProperty("color-scheme");
+    } else {
+      style.setProperty("color-scheme", scheme);
+    }
+  };
+  settings.subscribe(applyScheme);
+  applyScheme();
   void session.load();
 
-  return (
-    <App
-      services={services}
-      router={createAppRouter(options.history)}
-      locale={pickLocale(options.languages)}
-    />
-  );
+  return <App services={services} router={createAppRouter(options.history)} />;
+}
+
+/** The browser's storage, or none where reaching it is refused. */
+function browserStorage(): Storage | null {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
 }
 
 function App({
   services,
   router,
-  locale,
 }: {
   services: Services;
   router: ReturnType<typeof createAppRouter>;
-  locale: Locale;
 }) {
+  // Read here, above the provider of the services.
+  const { settings } = services;
+  const shown = useSyncExternalStore(settings.subscribe, settings.get);
+  const locale: Locale =
+    shown.locale === "browser" ? pickLocale(services.languages) : shown.locale;
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
