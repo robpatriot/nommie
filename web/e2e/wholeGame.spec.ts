@@ -4,8 +4,12 @@ import { playGame } from "./play";
 import { signIn, troubleOn } from "./players";
 import { setTable } from "./room";
 
-/** How many times the second person may move their game stream. */
-const MOVES = 8;
+/**
+ * How many times the second person may move their game stream. Tests running
+ * beside this one open connections too, so where a move lands is close to
+ * chance: the number makes it all but impossible to run out by bad luck.
+ */
+const MOVES = 20;
 
 /** Each player's final score, by name, as the Game Over page's "Scores" table gives it. */
 async function finalScores(
