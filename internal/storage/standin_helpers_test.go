@@ -179,19 +179,6 @@ func (g *siGame) until(limit int, what string, done func(engine.State) bool) {
 	}
 }
 
-func isFinishedState(s engine.State) bool { _, ok := s.(engine.Finished); return ok }
-
-// toEnd plays the game to its end and requires the stored game to load as the
-// one played.
-func (g *siGame) toEnd() {
-	g.until(5000, "the end of the game", isFinishedState)
-	loaded, err := storage.Load(g.t.Context(), g.tx, g.g.ID)
-	if err != nil {
-		g.t.Fatalf("loading the finished game: %v", err)
-	}
-	g.g = loaded
-}
-
 func (g *siGame) stored() map[standInKey]bool { return readStandIns(g.t, g.tx, g.g.ID) }
 
 // requireRecorded requires the stored stand-in rows to be exactly the moves

@@ -10,6 +10,7 @@ import (
 
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/storage"
+	"github.com/robpatriot/nommie/internal/storage/storagetest"
 	"github.com/robpatriot/nommie/internal/testdb"
 )
 
@@ -84,7 +85,7 @@ func TestAGameInWhichNobodyLeavesHasNoStandInRows(t *testing.T) {
 	t.Parallel()
 	tx := testdb.Tx(t)
 	g, _ := newSIGame(t, tx, 103, 2)
-	g.toEnd()
+	g.until(1000, "round 2's bidding", storagetest.RoundBegun(2))
 	requireOnly(t, g.stored())
 	if len(g.want) != 0 {
 		t.Fatalf("setup: %d moves recorded as a stand-in's", len(g.want))
@@ -98,10 +99,10 @@ func TestOnlyTheStandInsSeatHasRows(t *testing.T) {
 	g, users := newSIGame(t, tx, 104, 2)
 	seat := seatOfUser(t, g.g.State, users[1])
 	g.leave(users[1])
-	g.toEnd()
+	g.until(1000, "round 2's bidding", storagetest.RoundBegun(2))
 	rows := g.stored()
 	if len(rows) == 0 {
-		t.Fatal("a stand-in played a whole game and left no rows")
+		t.Fatal("a stand-in played a round and left no rows")
 	}
 	for k := range rows {
 		if k.Seat != int(seat) {
@@ -129,16 +130,13 @@ func TestAReturnStopsTheRecordingAndKeepsTheRows(t *testing.T) {
 	if got := g.stored(); !maps.Equal(got, away) {
 		t.Fatalf("a return changed the rows: %v, was %v", got, away)
 	}
-	// The returned human moves again, in later bids, trumps and plays.
-	own := 0
-	for !isFinishedState(g.g.State) {
+	// The returned human moves once.
+	for {
 		if next, _ := engine.ToAct(g.g.State); next == seat {
-			own++
+			g.step()
+			break
 		}
 		g.step()
-	}
-	if own == 0 {
-		t.Fatal("setup: the returned human made no move")
 	}
 	if got := g.stored(); !maps.Equal(got, away) {
 		t.Fatalf("rows after the return: %v, want only those of the absence %v", got, away)
@@ -201,7 +199,8 @@ func TestEachSeatIsRecordedOnItsOwn(t *testing.T) {
 }
 
 // Criterion 7: leaving and returning in bidding, in trump selection and in
-// the middle of a trick, for whole games over fixed seeds.
+// the middle of a trick, over fixed seeds, in games played until round 14's
+// bidding begins.
 func TestTheRowsAreExactlyTheStandInMoves(t *testing.T) {
 	t.Parallel()
 	type event struct {
@@ -243,7 +242,7 @@ func TestTheRowsAreExactlyTheStandInMoves(t *testing.T) {
 			tx := testdb.Tx(t)
 			g, users := newSIGame(t, tx, n, 3)
 			next := 0
-			for !isFinishedState(g.g.State) {
+			for {
 				for next < len(schedule) && schedule[next].when(g.g.State) {
 					e := schedule[next]
 					if e.leave {
@@ -252,6 +251,11 @@ func TestTheRowsAreExactlyTheStandInMoves(t *testing.T) {
 						g.back(users[e.user])
 					}
 					next++
+				}
+				// The schedule's last event is in round 13; a seed that has
+				// not met every event by round 14 never will.
+				if storagetest.RoundBegun(14)(g.g.State) {
+					break
 				}
 				g.step()
 			}

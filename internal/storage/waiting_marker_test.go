@@ -12,6 +12,7 @@ import (
 
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/storage"
+	"github.com/robpatriot/nommie/internal/storage/storagetest"
 	"github.com/robpatriot/nommie/internal/testdb"
 )
 
@@ -281,6 +282,16 @@ func (r *run) play(rng *rand.Rand, n int) {
 	}
 }
 
+// playUntil makes moves, one step each, until done holds of the state. It fails
+// if no move is due before then.
+func (r *run) playUntil(rng *rand.Rand, done func(engine.State) bool) {
+	for !done(r.h.g.State) {
+		if _, ok := r.playOne(rng); !ok {
+			r.t.Fatalf("no move is due in a %T, and the stop does not hold", r.h.g.State)
+		}
+	}
+}
+
 func (r *run) due(user engine.PlayerID) bool {
 	return slices.Contains(engine.WaitingOn(r.h.g.State), user)
 }
@@ -321,16 +332,40 @@ func (r *run) startAndCheck() {
 	}
 }
 
+// runFrom returns a run that goes on from a stored game, such as a copy of
+// the fixture game, whose humans are users. The clock goes on from the
+// instant the game reached its present state, at, which begins the wait of
+// whoever it is waiting on.
+func runFrom(t tb, tx pgx.Tx, g storage.Game, users []engine.PlayerID, at time.Time) *run {
+	r := &run{
+		t:     t,
+		tx:    tx,
+		h:     tableFrom(t, tx, g),
+		users: users,
+		clk:   &clock{now: at},
+		model: map[engine.PlayerID]time.Time{},
+	}
+	for _, p := range engine.WaitingOn(g.State) {
+		r.model[p] = at
+	}
+	r.check()
+	return r
+}
+
 func startedRun(t tb, tx pgx.Tx, seed engine.Seed, humans int) *run {
 	r := newRun(t, tx, seed, humans)
 	r.start()
 	return r
 }
 
-// wholeGame drives a game from its creation to its end, checking the marker
-// and the times after every saved change, and returns the number of waits that
-// continued across a change.
-func wholeGame(t tb, tx pgx.Tx, n int) int {
+// playInTwoParts drives a game in two parts, checking the marker and the times after
+// every saved change, and returns the number of waits that continued across a
+// change of the card game. The first part runs from the game's creation, through
+// a stand-in taking a seat and the human taking it back, to the end of the
+// round then in play. The second is the last round of a copy of a finished
+// game, with the first part's people in the seats they held when it started,
+// played to the finish.
+func playInTwoParts(t *testing.T, tx pgx.Tx, n int) int {
 	r := newRun(t, tx, seedFrom(200+n), 3)
 	host, u2, u3 := r.users[0], r.users[1], r.users[2]
 	rng := rand.New(rand.NewPCG(uint64(n), 99))
@@ -353,13 +388,32 @@ func wholeGame(t tb, tx pgx.Tx, n int) int {
 	}
 	r.startAndCheck()
 	keptAtStart := r.kept
+	seatsAtStart := seatsIn(t, r.h.g.State)
 
 	r.play(rng, 40)
 	// Leaving a started game: the seat becomes an AI's and is never marked.
 	r.table(u2, engine.Leave{StandIn: standIn})
 	r.play(rng, 30)
 	r.table(u2, engine.TakeSeatBack{})
-	r.play(rng, -1)
+	round := roundOf(r.h.g.State)
+	if round == 0 || round >= engine.Rounds {
+		t.Fatalf("the first part stands in round %d, want one before the last", round)
+	}
+	r.playUntil(rng, storagetest.RoundBegun(round+1))
+	kept := r.kept - keptAtStart
+
+	// The second part begins when the first part's clock has reached.
+	at := r.clk.now
+	g := storagetest.CopyFinished(t, tx, storagetest.Copy{
+		Name:    "test game",
+		Host:    host,
+		Seats:   seatsAtStart,
+		Created: at,
+		Started: at,
+		Round:   engine.Rounds,
+	})
+	r = runFrom(t, tx, g, r.users, at)
+	r.playUntil(rng, storagetest.Finished)
 
 	if r.h.g.State.Phase() != engine.PhaseFinished {
 		t.Fatalf("the game ended in phase %d, want finished", r.h.g.State.Phase())
@@ -367,14 +421,14 @@ func wholeGame(t tb, tx pgx.Tx, n int) int {
 	if got := markedUsers(t, tx, r.h.g.ID); len(got) != 0 {
 		t.Fatalf("a finished game still waits on %v", got)
 	}
-	return r.kept - keptAtStart
+	return kept + r.kept
 }
 
-func TestMarkerMatchesEngineThroughAWholeGame(t *testing.T) {
+func TestMarkerMatchesEngineThroughPlay(t *testing.T) {
 	t.Parallel()
 	// One fixed game: each saved change is checked with several queries,
 	// which is slow under the race detector.
-	if wholeGame(t, testdb.Tx(t), 0) == 0 {
+	if playInTwoParts(t, testdb.Tx(t), 0) == 0 {
 		t.Fatalf("no wait continued across a move of the card game, so the test did not exercise it")
 	}
 }
@@ -464,7 +518,14 @@ func TestMarkerWhenAHumanLeavesWhileDueAndTakesTheSeatBack(t *testing.T) {
 		}
 	}
 	r.table(due, engine.TakeSeatBack{})
-	r.play(rng, -1)
+	for !r.due(due) {
+		if _, ok := r.playOne(rng); !ok {
+			t.Fatal("the game ended before the returned human was due")
+		}
+	}
+	if !slices.Contains(markedUsers(t, tx, r.h.g.ID), due) {
+		t.Fatalf("user %d took the seat back, is due and is not waited on", due)
+	}
 }
 
 func TestWaitBeginsAtTheChangeThatMadeTheHumanDueAndEndsWhenTheyMove(t *testing.T) {

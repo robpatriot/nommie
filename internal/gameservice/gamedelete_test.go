@@ -13,7 +13,6 @@ import (
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	"github.com/robpatriot/nommie/internal/storage"
-	"github.com/robpatriot/nommie/internal/storage/storagetest"
 )
 
 // rowsOfGame counts, for each table that holds rows of a game, the rows of
@@ -184,9 +183,8 @@ func TestDeleteChecksTheVersionFirst(t *testing.T) {
 func TestDeleteRefusedForAFinishedGame(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, users := e.started(1)
-	host := users[0]
-	e.advanceStored(id, storagetest.Finished)
+	host := e.user()
+	id := e.copyWith(0, host)
 	before := e.view(id, host)
 	rows := e.rowsOfGame(id)
 

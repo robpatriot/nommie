@@ -246,12 +246,34 @@ func (e *env) started(humans int) (storage.GameID, []engine.PlayerID) {
 	return id, users
 }
 
-// advanceStored brings a started game to where done holds, by moves stored
-// directly rather than made through the service, for a test that needs the
-// game at that point but not the play that leads to it.
-func (e *env) advanceStored(id storage.GameID, done func(engine.State) bool) {
+// copyOf stores a copy of the fixture game with the host and seats game id
+// has now: finished for round zero, else at the start of that round's
+// bidding. It returns the copy's id.
+func (e *env) copyOf(id storage.GameID, round int) storage.GameID {
 	e.t.Helper()
-	storagetest.Advance(e.t, e.pool, id, time.Now(), done)
+	var g storage.Game
+	err := pgx.BeginTxFunc(e.t.Context(), e.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead}, func(tx pgx.Tx) error {
+		var err error
+		g, err = storage.Load(e.t.Context(), tx, id)
+		return err
+	})
+	if err != nil {
+		e.t.Fatalf("loading game %d to copy its seats: %v", id, err)
+	}
+	c := storagetest.Copy{Name: g.Name, Round: round}
+	switch s := g.State.(type) {
+	case engine.Bidding:
+		c.Host, c.Seats = s.Host, s.Seats
+	case engine.TrumpSelection:
+		c.Host, c.Seats = s.Host, s.Seats
+	case engine.Playing:
+		c.Host, c.Seats = s.Host, s.Seats
+	case engine.Pregame, engine.Finished, engine.Abandoned:
+		e.t.Fatalf("game %d is in a %T; copy the seats of a game in play", id, g.State)
+	}
+	now := time.Now()
+	c.Created, c.Started, c.Ended = now, now, now
+	return storagetest.CopyFinished(e.t, e.pool, c).ID
 }
 
 // move makes a move at the game's current version.

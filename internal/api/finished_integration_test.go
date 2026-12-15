@@ -11,9 +11,9 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/robpatriot/nommie/internal/engine"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
-	"github.com/robpatriot/nommie/internal/storage"
 	"github.com/robpatriot/nommie/internal/storage/storagetest"
 )
 
@@ -25,21 +25,23 @@ func (p *gamer) listFinished(size int32, token string) (*nommiev1.ListFinishedGa
 	return gcall(p, client.ListFinishedGames, &nommiev1.ListFinishedGamesRequest{PageSize: size, PageToken: token})
 }
 
-// finishedAt starts a game of the four people, the first hosting, and plays
-// it to its end, every move at the instant.
+// finishedAt stores a finished game of the four people, the first hosting,
+// in the seats in their order, created, started and ended at the instant: a
+// copy of the fixture game.
 func (g *gameEnv) finishedAt(at time.Time, people [4]*gamer) *gameTable {
 	g.t.Helper()
-	host := people[0]
-	id, _ := host.create("table")
-	for _, p := range people[1:] {
-		gok(p, g.client.JoinGame, &nommiev1.JoinGameRequest{GameId: id, Version: p.current(id)})
+	c := storagetest.Copy{
+		Name:    "table",
+		Host:    engine.PlayerID(people[0].id),
+		Created: at,
+		Started: at,
+		Ended:   at,
 	}
-	for _, p := range people {
-		gok(p, g.client.SetReady, &nommiev1.SetReadyRequest{GameId: id, Version: p.current(id), Ready: true})
+	for i, p := range people {
+		c.Seats[i] = engine.Human{Player: engine.PlayerID(p.id), Joined: i + 1}
 	}
-	gok(host, g.client.StartGame, &nommiev1.StartGameRequest{GameId: id, Version: host.current(id)})
-	storagetest.Advance(g.t, g.acc.pool, storage.GameID(id), at, storagetest.Finished)
-	return &gameTable{g: g, id: id, seats: people}
+	game := storagetest.CopyFinished(g.t, g.acc.pool, c)
+	return &gameTable{g: g, id: int64(game.ID), seats: people}
 }
 
 // The finished games come a page at a time, newest first, each as the game

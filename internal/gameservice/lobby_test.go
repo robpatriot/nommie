@@ -11,7 +11,6 @@ import (
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	"github.com/robpatriot/nommie/internal/storage"
-	"github.com/robpatriot/nommie/internal/storage/storagetest"
 )
 
 func requireLobby(t *testing.T, what string, c gameservice.Change, want bool) {
@@ -100,7 +99,7 @@ func TestOnlyTheMoveThatFinishesAGameIsMarkedForTheLobby(t *testing.T) {
 		t.Fatal("the wanted point was not reached in 500 moves")
 	}
 	play(func(v engine.View) bool { return roundsCompleted(v) == 1 })
-	e.advanceStored(id, storagetest.RoundBegun(engine.Rounds))
+	id = e.copyOf(id, engine.Rounds)
 	play(isFinished)
 
 	if marked != 1 {
@@ -153,8 +152,7 @@ func TestLobbyGamesListsTheGamesNotOver(t *testing.T) {
 	abandoned, alone, _ := e.aiDueStart(1)
 	e.table(abandoned, alone[0], engine.Leave{})
 
-	finished, _, _ := e.aiDueStart(1)
-	e.advanceStored(finished, storagetest.Finished)
+	e.copyWith(0, e.user())
 
 	games, err := e.svc.LobbyGames(t.Context())
 	if err != nil {

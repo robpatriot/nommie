@@ -68,6 +68,10 @@ exit codes.
   starts the Postgres of `deploy/compose.yaml` if it is not running.
 - Every run builds test databases of its own and applies the schema once,
   with the migration runner production uses. No test creates the schema.
+- The run then plays one finished game, the fixture, into the template,
+  with the code that stores every game, and keeps its rows in a schema of
+  their own, `fixture`. The game tables and users start empty in every
+  test database; a copy goes into them.
 - Every checkout on the machine shares the one Postgres, and runs overlap.
   A run's databases are named `nommie_test_<slug>_<run>_<role>`: the
   checkout's slug (`docs/worktrees.md`), eight random characters for the
@@ -134,10 +138,14 @@ exit codes.
   clock moving forward between two changes.
 - A test of a game served with a random seed never skips on a deal it does
   not suit: it advances the game until the situation it needs exists.
-- A test that needs a game late in play or finished, but not the play
-  that leads there, stores the moves directly with
-  `storagetest.Advance`. Only the API's whole-game test plays every round
-  through the service or the API.
+- A test that needs a finished game, or one at the start of a late round,
+  but not the play that leads there, copies the fixture game with
+  `storagetest.CopyFinished`, giving it its own players and times. One
+  that needs a game a few moves on stores them with `storagetest.Advance`.
+  Only the API's whole-game test plays a game from its start to its finish;
+  another needs a reason its case cannot be shown by a copy or a short
+  stretch. Checking every move is no such reason: a short stretch holds
+  every kind of move and boundary.
 - A check that is costly for each case, such as comparing every state of a
   whole game, runs over a few fixed seeds; cheap properties use generated
   games.

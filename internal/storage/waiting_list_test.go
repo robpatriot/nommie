@@ -12,6 +12,7 @@ import (
 
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/storage"
+	"github.com/robpatriot/nommie/internal/storage/storagetest"
 	"github.com/robpatriot/nommie/internal/testdb"
 )
 
@@ -250,11 +251,16 @@ func TestWaitingGamesNeverListsFinishedOrAbandonedGames(t *testing.T) {
 	u := newUser(t, tx)
 	at := day(2021, 1, 1)
 
-	finished, users := startedHostedBy(t, tx, seedFrom(540), u, 2, at)
-	finished.playAt(at, rand.New(rand.NewPCG(1, 2)), -1)
-	if finished.g.State.Phase() != engine.PhaseFinished {
-		t.Fatalf("phase %d, want finished", finished.g.State.Phase())
-	}
+	guest := newUser(t, tx)
+	users := []engine.PlayerID{u, guest}
+	storagetest.CopyFinished(t, tx, storagetest.Copy{
+		Name: "test game",
+		Host: u,
+		Seats: [engine.Seats]engine.Occupant{
+			engine.Human{Player: u, Joined: 1}, engine.Human{Player: guest, Joined: 2}, cautious, cautious,
+		},
+		Created: at, Started: at, Ended: at,
+	})
 
 	abandoned, users2 := startedHostedBy(t, tx, seedFrom(541), u, 2, at)
 	abandoned.playAt(at, rand.New(rand.NewPCG(3, 4)), 7)

@@ -103,8 +103,7 @@ func TestCompletedRoundsStateTheirHandSizeChooserAndMadeBids(t *testing.T) {
 	t.Run("a finished game", func(t *testing.T) {
 		t.Parallel()
 		e := newGameEnv(t)
-		tb := e.startedTable("Hana", "Gus", "Ivy", "Jo")
-		storagetest.Advance(t, e.acc.pool, storage.GameID(tb.id), at, storagetest.Finished)
+		tb := e.finishedAt(at, [4]*gamer{e.person("Hana"), e.person("Gus"), e.person("Ivy"), e.person("Jo")})
 
 		snap := tb.seats[0].game(tb.id)
 		if snap.GetFinished() == nil {
