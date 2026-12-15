@@ -1,11 +1,11 @@
 import { createContext, use, useSyncExternalStore } from "react";
 import type { Api } from "../api/client";
 import type { User } from "../gen/nommie/v1/user_pb";
-import type { FinishedGames } from "../history/finishedGames";
 import type { Clock } from "../live/clock";
 import type { Connectivity, ConnectivityState } from "../live/connectivity";
 import type { Games } from "../live/games";
 import type { Lobby } from "../live/lobby";
+import type { Retried } from "../live/retried";
 import type { WaitingGames } from "../live/liveUser";
 import type { Session, SessionState } from "../session/session";
 import type { SettingsStore, Shown } from "../settings/settings";
@@ -31,8 +31,8 @@ export interface Services {
   readonly lobby: Lobby;
   /** The games waiting on the signed-in user; empty while nobody is. */
   readonly waiting: WaitingGames;
-  /** The signed-in user's finished games, fetched afresh on each request. */
-  readonly finishedGames: FinishedGames;
+  /** Makes a call of a paged list until it is answered. */
+  readonly retried: Retried;
   readonly signOut: () => Promise<void>;
 }
 

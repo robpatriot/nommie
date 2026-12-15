@@ -18,7 +18,8 @@
     "signingOut": "Abmeldung …",
     "brand": {
       "menu": "Nommie Navigationsmenü",
-      "lobby": "Spielhalle"
+      "lobby": "Spielhalle",
+      "admin": "Admin"
     },
     "trail": {
       "label": "Pfadnavigation",
@@ -490,6 +491,52 @@
     "row": {
       "view": "Spiel ansehen",
       "winner": "Sieger"
+    }
+  },
+  "admin": {
+    "sections": {
+      "label": "Admin-Bereiche",
+      "users": "Nutzer",
+      "audit": "Protokoll"
+    },
+    "users": {
+      "search": "Nach Name oder E-Mail suchen",
+      "noMatches": "Keine Nutzer entsprechen deiner Suche.",
+      "id": "ID {id}",
+      "joined": "Dabei seit <time>{date}</time>",
+      "admin": "Admin"
+    },
+    "grant": {
+      "button": "Zum Admin machen",
+      "title": "{name} zum Admin machen?",
+      "body": "{email} kann dann die E-Mail-Adressen aller sehen, jedes Spiel löschen und Admin-Rechte vergeben oder entziehen.",
+      "working": "Wird vergeben …"
+    },
+    "revoke": {
+      "button": "Admin entziehen",
+      "title": "{name} die Admin-Rechte entziehen?",
+      "body": "{email} wird zu einem normalen Nutzer.",
+      "working": "Wird entzogen …"
+    },
+    "cancel": "Abbrechen",
+    "audit": {
+      "empty": "Bisher wurde nichts protokolliert.",
+      "granted": "{actor} hat {target} zum Admin gemacht.",
+      "revoked": "{actor} hat {target} die Admin-Rechte entzogen.",
+      "deleted": "{actor} hat das Spiel „{game}“ gelöscht.",
+      "bootstrapped": "{target} wurde bei der Anmeldung Admin, da es keinen anderen gab.",
+      "unknown": "Eine Änderung, die diese Seite nicht kennt, wurde protokolliert.",
+      "person": "{name}: ID {id}",
+      "phase": {
+        "notStarted": "Nicht begonnen",
+        "inProgress": "Läuft",
+        "finished": "Beendet",
+        "abandoned": "Abgebrochen"
+      }
+    },
+    "only": {
+      "title": "Admin wurde ausgespielt, und du kannst nicht bedienen.",
+      "body": "Diese Seite ist nur für Admins."
     }
   }
 }

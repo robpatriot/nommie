@@ -18,7 +18,8 @@
     "signingOut": "Déconnexion…",
     "brand": {
       "menu": "Menu de navigation Nommie",
-      "lobby": "Hall"
+      "lobby": "Hall",
+      "admin": "Admin"
     },
     "trail": {
       "label": "Fil d’Ariane",
@@ -490,6 +491,52 @@
     "row": {
       "view": "Voir la partie",
       "winner": "Gagnant"
+    }
+  },
+  "admin": {
+    "sections": {
+      "label": "Sections d’administration",
+      "users": "Utilisateurs",
+      "audit": "Journal d’audit"
+    },
+    "users": {
+      "search": "Rechercher par nom ou e-mail",
+      "noMatches": "Aucun utilisateur ne correspond à votre recherche.",
+      "id": "ID {id}",
+      "joined": "Inscrit le <time>{date}</time>",
+      "admin": "Admin"
+    },
+    "grant": {
+      "button": "Nommer admin",
+      "title": "Nommer {name} admin ?",
+      "body": "{email} pourra voir l’e-mail de chacun, supprimer n’importe quelle partie, et nommer ou révoquer des admins.",
+      "working": "Nomination…"
+    },
+    "revoke": {
+      "button": "Révoquer admin",
+      "title": "Révoquer le rôle d’admin de {name} ?",
+      "body": "{email} deviendra un utilisateur ordinaire.",
+      "working": "Révocation…"
+    },
+    "cancel": "Annuler",
+    "audit": {
+      "empty": "Rien n’a encore été enregistré.",
+      "granted": "{actor} a nommé {target} admin.",
+      "revoked": "{actor} a révoqué le rôle d’admin de {target}.",
+      "deleted": "{actor} a supprimé la partie « {game} ».",
+      "bootstrapped": "{target} est devenu admin en se connectant, faute d’autre admin.",
+      "unknown": "Une modification que cette page ne connaît pas a été enregistrée.",
+      "person": "{name} : ID {id}",
+      "phase": {
+        "notStarted": "Pas commencée",
+        "inProgress": "En cours",
+        "finished": "Terminée",
+        "abandoned": "Abandonnée"
+      }
+    },
+    "only": {
+      "title": "La couleur demandée est Admin, et vous n’en avez pas.",
+      "body": "Cette page est réservée aux admins."
     }
   }
 }

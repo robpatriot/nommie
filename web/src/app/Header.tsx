@@ -39,6 +39,11 @@ export function Header() {
     here = t("settings");
   } else if (matchRoute({ to: "/history" }) !== false) {
     here = t("history");
+  } else if (
+    matchRoute({ to: "/admin/users" }) !== false ||
+    matchRoute({ to: "/admin/audit" }) !== false
+  ) {
+    here = t("brand.admin");
   }
 
   return (
@@ -68,6 +73,7 @@ function BrandMenu({
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useTranslations();
+  const user = useUser();
 
   return (
     <Disclosure
@@ -103,6 +109,14 @@ function BrandMenu({
               {t("header.brand.lobby")}
             </Link>
           </li>
+          {user.admin && (
+            <li>
+              {/* Current at every address under /admin; the route leads on to the users. */}
+              <Link to="/admin" className={styles.item} onClick={close}>
+                {t("header.brand.admin")}
+              </Link>
+            </li>
+          )}
         </ul>
       )}
     </Disclosure>
@@ -111,7 +125,7 @@ function BrandMenu({
 
 /**
  * "Lobby / Game 12" in the game room, "Lobby / Settings" in the settings,
- * "Lobby / History" in the history.
+ * "Lobby / History" in the history, "Lobby / Admin" on the admin pages.
  */
 function Trail({ here }: { here: string }) {
   const t = useTranslations("header");
@@ -206,7 +220,9 @@ function AccountMenu({
       open={open}
       onOpenChange={onOpenChange}
       className={styles.accountMenu}
-      buttonClassName={styles.account}
+      buttonClassName={
+        user.admin ? [styles.account, styles.admin].join(" ") : styles.account
+      }
       panelClassName={[styles.panel, styles.panelEnd].join(" ")}
       label={t("account.menu", { name: user.displayName })}
       button={<span aria-hidden="true">{initials(user.displayName)}</span>}
