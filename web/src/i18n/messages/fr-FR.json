@@ -433,6 +433,23 @@
       },
       "usingSystem": "Réglage système : {scheme}."
     },
+    "theme": {
+      "kicker": "Affichage",
+      "title": "Thème",
+      "description": "Choisissez le style de la table et des pages. Chaque thème existe en clair et en sombre.",
+      "standard": {
+        "label": "Classique",
+        "description": "Le feutre vert d’une table de jeu classique."
+      },
+      "high_roller": {
+        "label": "Gros joueur",
+        "description": "Las Vegas en rouge profond et or."
+      },
+      "oldtime": {
+        "label": "Rétro",
+        "description": "Bordeaux et crème, avec une touche d’Art déco."
+      }
+    },
     "language": {
       "kicker": "Langue",
       "title": "Langue",

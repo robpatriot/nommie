@@ -1057,6 +1057,117 @@ describe("layoutTable: the hand", () => {
 
 // ---------------------------------------------------------------------------
 
+describe("layoutTable: the pictures", () => {
+  /** The space between each side of the trick area and the trick's box. */
+  const sides = (layout: TableLayout) => ({
+    left: layout.trickBox.x - layout.trickArea.x,
+    right: right(layout.trickArea) - right(layout.trickBox),
+  });
+
+  test("each is pictureWidth by pictureHeight card widths, or there are none", () => {
+    forEveryCase(({ layout }, fail) => {
+      if (layout.pictures === null) return;
+      const c = layout.cardWidth;
+      for (const picture of [layout.pictures.left, layout.pictures.right]) {
+        if (!near(picture.width, M.pictureWidth * c)) fail("width");
+        if (!near(picture.height, M.pictureHeight * c)) fail("height");
+      }
+    });
+  });
+
+  test("the stacked table never has them", () => {
+    forEveryCase(({ layout }, fail) => {
+      if (layout.table === "stacked" && layout.pictures !== null) {
+        fail("pictures in a stacked table");
+      }
+    });
+  });
+
+  test("the cross table has them exactly when the space beside the trick's box is at least pictureWidth + 2 x pictureClear card widths", () => {
+    let withPictures = 0;
+    let without = 0;
+    forEveryCase(({ layout }, fail) => {
+      if (layout.table !== "cross") return;
+      const c = layout.cardWidth;
+      const need = (M.pictureWidth + 2 * M.pictureClear) * c;
+      const { left, right: east } = sides(layout);
+      if (!near(left, east)) fail("box not centred");
+      const space = Math.min(left, east);
+      // Within the tolerance of the boundary the specification is silent on
+      // rounding; elsewhere it is exact.
+      if (space >= need + TOL) {
+        withPictures++;
+        if (layout.pictures === null) fail("no pictures with room");
+      } else if (space < need - TOL) {
+        without++;
+        if (layout.pictures !== null) fail("pictures without room");
+      }
+    });
+    // The sweep reaches both outcomes, so neither branch is vacuous.
+    expect(withPictures).toBeGreaterThan(0);
+    expect(without).toBeGreaterThan(0);
+  });
+
+  test("each is centred across the space between its side of the trick area and the trick's box, and down the space between the pills' lower edge and the trick area's lower edge", () => {
+    forEveryCase(({ layout }, fail) => {
+      const pictures = layout.pictures;
+      if (!pictures) return;
+      const area = layout.trickArea;
+      const box = layout.trickBox;
+      const leftCentre = (area.x + box.x) / 2;
+      const rightCentre = (right(box) + right(area)) / 2;
+      if (!near(pictures.left.x + pictures.left.width / 2, leftCentre))
+        fail("left not centred across");
+      if (!near(pictures.right.x + pictures.right.width / 2, rightCentre))
+        fail("right not centred across");
+      const pillsBottom = bottomOf(layout.pills.bids);
+      const downCentre = (pillsBottom + bottomOf(area)) / 2;
+      for (const picture of [pictures.left, pictures.right]) {
+        if (!near(picture.y + picture.height / 2, downCentre))
+          fail("not centred down");
+      }
+    });
+  });
+
+  test("each lies within the trick area and overlaps neither the trick's box nor a pill", () => {
+    forEveryCase(({ layout }, fail) => {
+      const pictures = layout.pictures;
+      if (!pictures) return;
+      for (const picture of [pictures.left, pictures.right]) {
+        if (!within(picture, layout.trickArea)) fail("outside the trick area");
+        if (overlap(picture, layout.trickBox)) fail("over the trick's box");
+        if (overlap(picture, layout.pills.bids)) fail("over the bids pill");
+        if (overlap(picture, layout.pills.trump)) fail("over the trump pill");
+      }
+    });
+  });
+
+  test("the left is the left of the box and the right is the right of it", () => {
+    forEveryCase(({ layout }, fail) => {
+      const pictures = layout.pictures;
+      if (!pictures) return;
+      if (right(pictures.left) > layout.trickBox.x + TOL)
+        fail("left not left of the box");
+      if (pictures.right.x < right(layout.trickBox) - TOL)
+        fail("right not right of the box");
+    });
+  });
+
+  test("a space of 1600 by 1600 with no hand has them", () => {
+    const layout = layoutTable({ width: 1600, height: 1600, hand: null });
+    expect(layout.pictures).not.toBeNull();
+  });
+
+  test("a space of 360 by 700 with a hand of 13 in one row has none", () => {
+    const layout = layoutTable({
+      width: 360,
+      height: 700,
+      hand: { top: 13, bottom: 0 },
+    });
+    expect(layout.pictures).toBeNull();
+  });
+});
+
 describe("trickBoxSize", () => {
   const widths = [M.cardWidthMin, 61.5, M.cardWidthMax, 20];
 

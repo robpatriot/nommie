@@ -433,6 +433,23 @@
       },
       "usingSystem": "Impostazione del sistema: {scheme}."
     },
+    "theme": {
+      "kicker": "Schermo",
+      "title": "Tema",
+      "description": "Scegli lo stile del tavolo e delle pagine. Ogni tema ha una versione chiara e una scura.",
+      "standard": {
+        "label": "Classico",
+        "description": "Il feltro verde di un classico tavolo da gioco."
+      },
+      "high_roller": {
+        "label": "Grande giocatore",
+        "description": "Las Vegas in rosso intenso e oro."
+      },
+      "oldtime": {
+        "label": "Retrò",
+        "description": "Bordeaux e crema, con un tocco di art déco."
+      }
+    },
     "language": {
       "kicker": "Lingua",
       "title": "Lingua",

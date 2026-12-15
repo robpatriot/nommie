@@ -1,0 +1,118 @@
+/*
+ * Oldtime's own touches: the face of its titles, the film grain and the
+ * pentagram. Every rule but the faces applies in Oldtime alone, and a
+ * browser fetches a face only when text uses it, so the other themes
+ * download nothing of this.
+ */
+
+/* Righteous, from @fontsource/righteous, under the SIL Open Font License. */
+@font-face {
+  font-family: Righteous;
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("./fonts/righteous-latin-ext-400-normal.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: Righteous;
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("./fonts/righteous-latin-400-normal.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+
+:root[data-theme="oldtime"] {
+  /*
+   * A five-pointed star of straight lines, one point upwards, each 2% of
+   * the width thick. It is a mask over a tint of the accent, so that its
+   * colour follows the scheme. The game room's frame uses it too.
+   */
+  --pentagram: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,2 78.2,88.8 4.4,35.2 95.6,35.2 21.8,88.8' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/*
+ * The grain lies over everything but an open modal dialog, which is drawn
+ * above every layer. It is twice the window's size each way, so that at
+ * every step of its movement it still covers the whole window; being fixed,
+ * it causes no scrolling.
+ */
+:root[data-theme="oldtime"] body::before {
+  content: "";
+  position: fixed;
+  inset: -50%;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' /%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' /%3E%3C/svg%3E");
+  /* Drawn once and repeated, rather than stretched over the layer. */
+  background-size: 200px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-theme="oldtime"] body::before {
+    animation: oldtime-grain 12s steps(10) infinite;
+  }
+}
+
+/* The layer is twice the window's size, so each step moves half as far of it. */
+@keyframes oldtime-grain {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  10% {
+    transform: translate(-2.5%, -5%);
+  }
+  20% {
+    transform: translate(-7.5%, 2.5%);
+  }
+  30% {
+    transform: translate(3.5%, -12.5%);
+  }
+  40% {
+    transform: translate(-2.5%, 12.5%);
+  }
+  50% {
+    transform: translate(-7.5%, 5%);
+  }
+  60% {
+    transform: translate(7.5%, 0%);
+  }
+  70% {
+    transform: translate(0%, 7.5%);
+  }
+  80% {
+    transform: translate(1.5%, 12.5%);
+  }
+  90% {
+    transform: translate(-5%, 5%);
+  }
+}
+
+/*
+ * The pentagram over a page's content, centred in the window and under the
+ * grain: behind it, the opaque cards of a page hid all but its tips. At 8%
+ * text that crosses it keeps its contrast. The game room hides it, and has
+ * its own in the table's frame.
+ */
+:root[data-theme="oldtime"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  width: min(36rem, 90vmin);
+  height: min(36rem, 90vmin);
+  margin: auto;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  mask: var(--pentagram) center / contain no-repeat;
+}

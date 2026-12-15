@@ -105,18 +105,24 @@ export function createApp(options: AppOptions): ReactElement {
     }
   });
   // Light or dark is set on the root, which the colours' `light-dark()`
-  // follow; with neither, the device's scheme applies.
-  const applyScheme = () => {
-    const scheme = settings.get().colourScheme;
-    const style = document.documentElement.style;
-    if (scheme === "system") {
-      style.removeProperty("color-scheme");
+  // follow; with neither, the device's scheme applies. The theme is an
+  // attribute on the root that the styles select on; Standard has none.
+  const applyLook = () => {
+    const { colourScheme, theme } = settings.get();
+    const root = document.documentElement;
+    if (colourScheme === "system") {
+      root.style.removeProperty("color-scheme");
     } else {
-      style.setProperty("color-scheme", scheme);
+      root.style.setProperty("color-scheme", colourScheme);
+    }
+    if (theme === "standard") {
+      delete root.dataset.theme;
+    } else {
+      root.dataset.theme = theme;
     }
   };
-  settings.subscribe(applyScheme);
-  applyScheme();
+  settings.subscribe(applyLook);
+  applyLook();
   void session.load();
 
   return <App services={services} router={createAppRouter(options.history)} />;

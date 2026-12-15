@@ -29,9 +29,11 @@ import { renderApp, t } from "../test/renderApp";
 
 const SCHEME_KEY = "nommie.colour_scheme";
 const LOCALE_KEY = "nommie.locale";
+const THEME_KEY = "nommie.theme";
 
 afterEach(() => {
   document.documentElement.style.removeProperty("color-scheme");
+  document.documentElement.removeAttribute("data-theme");
 });
 
 const translator = (locale: LocaleCode) =>
@@ -165,6 +167,13 @@ const roundBox = () =>
   });
 const rootScheme = () =>
   document.documentElement.style.getPropertyValue("color-scheme");
+const rootTheme = () => document.documentElement.getAttribute("data-theme");
+const theme = (which: "standard" | "high_roller" | "oldtime") =>
+  within(
+    screen.getByRole("group", { name: t("settings.theme.title") }),
+  ).getByRole("button", {
+    name: starting(t(`settings.theme.${which}.label`)),
+  });
 
 const dark = (extra: Parameters<typeof someSettings>[0] = {}) =>
   someSettings({ colourScheme: ColourScheme.DARK, ...extra });
@@ -585,6 +594,97 @@ describe("the colour scheme", () => {
   });
 });
 
+describe("the theme", () => {
+  it.each([
+    ["high_roller", Theme.HIGH_ROLLER],
+    ["oldtime", Theme.OLDTIME],
+  ] as const)("is set on the root with %s in force", async (word, value) => {
+    const s = setup({ settings: someSettings({ theme: value }) });
+    await s.load();
+    expect(rootTheme()).toBe(word);
+  });
+
+  it.each([
+    ["standard", Theme.STANDARD],
+    ["unspecified", Theme.UNSPECIFIED],
+  ] as const)(
+    "is not set on the root with %s in force",
+    async (_what, value) => {
+      const s = setup({ settings: someSettings({ theme: value }) });
+      await s.load();
+      expect(rootTheme()).toBeNull();
+    },
+  );
+
+  it("follows every change with no reload: the person's own before the server answers, and the stream's", async () => {
+    const s = setup();
+    await s.load();
+    await s.press(theme("high_roller"));
+    expect(s.calls).toHaveLength(1);
+    expect(rootTheme()).toBe("high_roller");
+    await s.press(theme("oldtime"));
+    expect(rootTheme()).toBe("oldtime");
+    await s.press(theme("standard"));
+    expect(rootTheme()).toBeNull();
+
+    s.calls[0]?.answer(someSettings({ theme: Theme.HIGH_ROLLER }));
+    await s.flush();
+    s.calls[1]?.answer(someSettings({ theme: Theme.STANDARD }));
+    await s.flush();
+    expect(rootTheme()).toBeNull();
+
+    await s.account({ settings: someSettings({ theme: Theme.OLDTIME }) });
+    expect(rootTheme()).toBe("oldtime");
+    await s.account({ settings: someSettings({ theme: Theme.HIGH_ROLLER }) });
+    expect(rootTheme()).toBe("high_roller");
+    await s.account({ settings: someSettings() });
+    expect(rootTheme()).toBeNull();
+  });
+
+  it("leaves the colour scheme as it was when it changes, and the theme as it was when the colour scheme changes", async () => {
+    const s = setup({
+      settings: someSettings({
+        colourScheme: ColourScheme.DARK,
+        theme: Theme.OLDTIME,
+      }),
+    });
+    await s.load();
+    await s.press(theme("high_roller"));
+    expect(rootScheme()).toBe("dark");
+    expect(rootTheme()).toBe("high_roller");
+    await s.press(scheme("light"));
+    expect(rootScheme()).toBe("light");
+    expect(rootTheme()).toBe("high_roller");
+  });
+
+  describe("when the call fails", () => {
+    it("goes back to the server's on the page and on the root, and raises one error toast", async () => {
+      const s = setup({ settings: someSettings({ theme: Theme.OLDTIME }) });
+      await s.load();
+      await s.press(theme("high_roller"));
+      expect(rootTheme()).toBe("high_roller");
+      s.calls[0]?.fail(serverError(ErrorCode.INTERNAL));
+      await s.flush();
+
+      expect(isPressed(theme("oldtime"))).toBe(true);
+      expect(isPressed(theme("high_roller"))).toBe(false);
+      expect(rootTheme()).toBe("oldtime");
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
+    });
+
+    it("goes back to Standard, with the attribute absent, when the server's theme was Standard", async () => {
+      const s = setup();
+      await s.load();
+      await s.press(theme("oldtime"));
+      s.calls[0]?.fail(serverError(ErrorCode.INTERNAL));
+      await s.flush();
+      expect(isPressed(theme("standard"))).toBe(true);
+      expect(rootTheme()).toBeNull();
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
+    });
+  });
+});
+
 describe("the browser's copy", () => {
   it("holds the colour scheme and the locale shown, and each follows every change", async () => {
     const storage = createMemoryStorage();
@@ -605,6 +705,47 @@ describe("the browser's copy", () => {
     expect(storage.getItem(LOCALE_KEY)).toBeNull();
   });
 
+  it("holds the theme shown as high_roller or oldtime, following every change, and no entry for Standard", async () => {
+    const storage = createMemoryStorage();
+    const s = setup({
+      storage,
+      settings: someSettings({ theme: Theme.HIGH_ROLLER }),
+    });
+    await s.load();
+    expect(storage.getItem(THEME_KEY)).toBe("high_roller");
+
+    await s.account({ settings: someSettings({ theme: Theme.OLDTIME }) });
+    expect(storage.getItem(THEME_KEY)).toBe("oldtime");
+
+    await s.account({ settings: someSettings({ theme: Theme.STANDARD }) });
+    expect(storage.getItem(THEME_KEY)).toBeNull();
+    await s.account({ settings: someSettings({ theme: Theme.OLDTIME }) });
+    await s.account({ settings: someSettings() });
+    expect(storage.getItem(THEME_KEY)).toBeNull();
+  });
+
+  it("follows the person's own theme as shown, before the server answers", async () => {
+    const storage = createMemoryStorage();
+    const s = setup({ storage });
+    await s.load();
+    expect(storage.getItem(THEME_KEY)).toBeNull();
+    await s.press(theme("oldtime"));
+    expect(s.calls).toHaveLength(1);
+    expect(storage.getItem(THEME_KEY)).toBe("oldtime");
+    await s.press(theme("standard"));
+    expect(storage.getItem(THEME_KEY)).toBeNull();
+  });
+
+  it("goes back with the theme when its call fails", async () => {
+    const storage = createMemoryStorage();
+    const s = setup({ storage });
+    await s.load();
+    await s.press(theme("oldtime"));
+    s.calls[0]?.fail(serverError(ErrorCode.INTERNAL));
+    await s.flush();
+    expect(storage.getItem(THEME_KEY)).toBeNull();
+  });
+
   it("follows the person's own change as shown, before the server answers", async () => {
     const storage = createMemoryStorage();
     const s = setup({ storage });
@@ -616,11 +757,11 @@ describe("the browser's copy", () => {
     expect(storage.getItem(LOCALE_KEY)).toBe("it-IT");
   });
 
-  it("holds nothing for system or browser, and nothing of the theme", async () => {
+  it("holds nothing for system, browser or Standard", async () => {
     const storage = createMemoryStorage();
     const s = setup({
       storage,
-      settings: someSettings({ theme: Theme.OLDTIME }),
+      settings: someSettings({ theme: Theme.STANDARD }),
     });
     await s.load();
     expect(storage.length).toBe(0);
@@ -647,56 +788,92 @@ describe("the browser's copy", () => {
       expect(rootScheme()).toBe("light");
     });
 
+    it.each(["high_roller", "oldtime"])(
+      "sets the theme to %s, and no colour scheme",
+      (word) => {
+        setup({
+          storage: createMemoryStorage({ [THEME_KEY]: word }),
+          getMe: pending,
+        });
+        expect(rootTheme()).toBe(word);
+        expect(rootScheme()).toBe("");
+      },
+    );
+
     it.each([
-      ["a code that is not a locale's", "xx-XX", "blue"],
-      ["an empty entry", "", ""],
-      ["the word of no choice", "browser", "system"],
-      ["the wrong case", "FR-fr", "Dark"],
-    ])("ignores %s", async (_what, locale, colour) => {
+      ["a code that is not a locale's", "xx-XX", "blue", "blue"],
+      ["an empty entry", "", "", ""],
+      ["the word of no choice", "browser", "system", "standard"],
+      ["the wrong case", "FR-fr", "Dark", "Oldtime"],
+      ["the wrong case in the other word", "FR-fr", "Dark", "High_Roller"],
+    ])("ignores %s", async (_what, locale, colour, themeEntry) => {
       setup({
         storage: createMemoryStorage({
           [LOCALE_KEY]: locale,
           [SCHEME_KEY]: colour,
+          [THEME_KEY]: themeEntry,
         }),
         getMe: pending,
       });
       expect(await screen.findByText(t("loading"))).toBeTruthy();
       expect(rootScheme()).toBe("");
+      expect(rootTheme()).toBeNull();
     });
 
     it("is replaced by what the server says", async () => {
       const storage = createMemoryStorage({
         [LOCALE_KEY]: "fr-FR",
         [SCHEME_KEY]: "dark",
+        [THEME_KEY]: "oldtime",
       });
-      const s = setup({ storage, settings: light({ locale: Locale.DE_DE }) });
+      const s = setup({
+        storage,
+        settings: light({ locale: Locale.DE_DE, theme: Theme.HIGH_ROLLER }),
+      });
       await s.load();
       expect(rootScheme()).toBe("light");
       expect(storage.getItem(SCHEME_KEY)).toBe("light");
       expect(storage.getItem(LOCALE_KEY)).toBe("de-DE");
+      expect(rootTheme()).toBe("high_roller");
+      expect(storage.getItem(THEME_KEY)).toBe("high_roller");
       expect(document.documentElement.lang).toBe("de-DE");
+    });
+
+    it("is replaced by Standard when the server says so: no attribute and no entry", async () => {
+      const storage = createMemoryStorage({ [THEME_KEY]: "oldtime" });
+      const s = setup({ storage });
+      await s.load();
+      expect(rootTheme()).toBeNull();
+      expect(storage.getItem(THEME_KEY)).toBeNull();
     });
   });
 
   describe("on becoming signed out", () => {
     const held = () =>
-      createMemoryStorage({ [LOCALE_KEY]: "de-DE", [SCHEME_KEY]: "dark" });
+      createMemoryStorage({
+        [LOCALE_KEY]: "de-DE",
+        [SCHEME_KEY]: "dark",
+        [THEME_KEY]: "oldtime",
+      });
 
     function expectCleared(storage: Storage) {
       expect(storage.getItem(SCHEME_KEY)).toBeNull();
       expect(storage.getItem(LOCALE_KEY)).toBeNull();
+      expect(storage.getItem(THEME_KEY)).toBeNull();
       expect(rootScheme()).toBe("");
+      expect(rootTheme()).toBeNull();
     }
 
     it("is by Sign out: the copy goes and the sign-in page is in the browser's language", async () => {
       const storage = held();
       const s = setup({
         storage,
-        settings: dark({ locale: Locale.DE_DE }),
+        settings: dark({ locale: Locale.DE_DE, theme: Theme.OLDTIME }),
         languages: ["fr-FR"],
       });
       await s.load();
       expect(rootScheme()).toBe("dark");
+      expect(rootTheme()).toBe("oldtime");
       fireEvent.click(
         screen.getByRole("button", {
           name: translator("de-DE")("header.account.menu", { name: "Ada" }),
@@ -729,11 +906,13 @@ describe("the browser's copy", () => {
       const storage = createMemoryStorage();
       const s = setup({
         storage,
-        settings: dark({ locale: Locale.DE_DE }),
+        settings: dark({ locale: Locale.DE_DE, theme: Theme.HIGH_ROLLER }),
         languages: ["fr-FR"],
       });
       await s.load();
       expect(storage.getItem(SCHEME_KEY)).toBe("dark");
+      expect(storage.getItem(THEME_KEY)).toBe("high_roller");
+      expect(rootTheme()).toBe("high_roller");
       await act(async () => {
         s.users.fail(serverError(ErrorCode.UNAUTHENTICATED));
         await settle();
@@ -744,10 +923,14 @@ describe("the browser's copy", () => {
 
     it("is by SetSetting failing with UNAUTHENTICATED", async () => {
       const storage = createMemoryStorage();
-      const s = setup({ storage });
+      const s = setup({
+        storage,
+        settings: someSettings({ theme: Theme.OLDTIME }),
+      });
       await s.load();
       await s.press(scheme("dark"));
       expect(storage.getItem(SCHEME_KEY)).toBe("dark");
+      expect(storage.getItem(THEME_KEY)).toBe("oldtime");
       s.calls[0]?.fail(serverError(ErrorCode.UNAUTHENTICATED));
       await s.flush();
       await screen.findByText(t("signIn.prompt"));
@@ -767,21 +950,27 @@ describe("the browser's copy", () => {
       });
       expect(storage.getItem(SCHEME_KEY)).toBe("dark");
       expect(storage.getItem(LOCALE_KEY)).toBe("de-DE");
+      expect(storage.getItem(THEME_KEY)).toBe("oldtime");
       expect(rootScheme()).toBe("dark");
+      expect(rootTheme()).toBe("oldtime");
     });
   });
 
   it("changes nothing else when the storage throws on every read and write", async () => {
     const s: Setup = setup({
       storage: createThrowingStorage(),
-      settings: dark({ locale: Locale.FR_FR }),
+      settings: dark({ locale: Locale.FR_FR, theme: Theme.OLDTIME }),
     });
     await s.load();
     expect(rootScheme()).toBe("dark");
+    expect(rootTheme()).toBe("oldtime");
     expect(document.documentElement.lang).toBe("fr-FR");
 
-    await s.account({ settings: light({ locale: Locale.FR_FR }) });
+    await s.account({
+      settings: light({ locale: Locale.FR_FR, theme: Theme.HIGH_ROLLER }),
+    });
     expect(rootScheme()).toBe("light");
+    expect(rootTheme()).toBe("high_roller");
 
     const button = within(
       screen.getByRole("group", {
@@ -795,6 +984,16 @@ describe("the browser's copy", () => {
       { case: "colourScheme", value: ColourScheme.DARK },
     ]);
     expect(rootScheme()).toBe("dark");
+
+    await s.press(
+      within(
+        screen.getByRole("group", { name: french("settings.theme.title") }),
+      ).getByRole("button", {
+        name: starting(french("settings.theme.oldtime.label")),
+      }),
+    );
+    expect(s.sent()[1]).toEqual({ case: "theme", value: Theme.OLDTIME });
+    expect(rootTheme()).toBe("oldtime");
   });
 
   it("starts with a storage that throws", async () => {

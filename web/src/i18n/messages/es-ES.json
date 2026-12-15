@@ -433,6 +433,23 @@
       },
       "usingSystem": "Configuración del sistema: {scheme}."
     },
+    "theme": {
+      "kicker": "Pantalla",
+      "title": "Tema",
+      "description": "Elige el estilo de la mesa y de las páginas. Cada tema tiene una versión clara y otra oscura.",
+      "standard": {
+        "label": "Clásico",
+        "description": "El fieltro verde de una mesa de cartas clásica."
+      },
+      "high_roller": {
+        "label": "Gran apostador",
+        "description": "Las Vegas en rojo intenso y dorado."
+      },
+      "oldtime": {
+        "label": "Retro",
+        "description": "Burdeos y crema, con un toque art déco."
+      }
+    },
     "language": {
       "kicker": "Idioma",
       "title": "Idioma",

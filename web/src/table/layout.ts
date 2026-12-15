@@ -95,6 +95,15 @@ export const METRICS = {
   trickPillInset: 0.12,
   /** The least space between a pill and a card of the trick beside it. */
   trickPillClear: 0.08,
+
+  /**
+   * The pictures beside the cross's trick, which some themes draw. Their
+   * proportions are those of the pictures' files.
+   */
+  pictureWidth: 0.56,
+  pictureHeight: 1.9,
+  /** The least space on either side of a picture, across. */
+  pictureClear: 0.1,
 } as const;
 
 const TRICK_ROW_RAISE_MAX = Math.max(...METRICS.trickRowRaise);
@@ -266,6 +275,11 @@ export interface TableLayout {
   trickBox: Rect;
   /** The pills, within the trick area. */
   pills: PillsLayout;
+  /**
+   * The two pictures, within the trick area on either side of the trick's
+   * box. Null where they would not fit, and always for the stacked table.
+   */
+  pictures: { left: Rect; right: Rect } | null;
   /** Null for someone watching. */
   hand: HandLayout | null;
 }
@@ -573,6 +587,11 @@ export function layoutTable(space: TableSpace): TableLayout {
     },
   };
 
+  const pictures =
+    combination.table === "cross"
+      ? placePictures(c, trickArea, trickBox, pill.y + pill.height)
+      : null;
+
   const tableBottom =
     combination.table === "cross"
       ? seats.bottom.y + seat.height
@@ -622,6 +641,39 @@ export function layoutTable(space: TableSpace): TableLayout {
     trickArea,
     trickBox,
     pills,
+    pictures,
     hand,
+  };
+}
+
+/**
+ * The pictures, each centred across the space between its side of the trick
+ * area and the trick's box, and down the space below the pills; or null
+ * where that space is too narrow.
+ */
+function placePictures(
+  c: number,
+  trickArea: Rect,
+  trickBox: Rect,
+  pillsBottom: number,
+): { left: Rect; right: Rect } | null {
+  const m = METRICS;
+  const beside = trickBox.x - trickArea.x;
+  if (beside < (m.pictureWidth + 2 * m.pictureClear) * c - SAME_SIZE) {
+    return null;
+  }
+  const width = m.pictureWidth * c;
+  const height = m.pictureHeight * c;
+  const inset = (beside - width) / 2;
+  const y =
+    pillsBottom + (trickArea.y + trickArea.height - pillsBottom - height) / 2;
+  return {
+    left: { x: trickArea.x + inset, y, width, height },
+    right: {
+      x: trickArea.x + trickArea.width - inset - width,
+      y,
+      width,
+      height,
+    },
   };
 }
