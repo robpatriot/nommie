@@ -18,7 +18,8 @@
     "signingOut": "Signing out…",
     "brand": {
       "menu": "Nommie navigation menu",
-      "lobby": "Lobby"
+      "lobby": "Lobby",
+      "admin": "Admin"
     },
     "trail": {
       "label": "Breadcrumb",
@@ -507,6 +508,52 @@
     "row": {
       "view": "View game",
       "winner": "Winner"
+    }
+  },
+  "admin": {
+    "sections": {
+      "label": "Admin sections",
+      "users": "Users",
+      "audit": "Audit log"
+    },
+    "users": {
+      "search": "Search by name or email",
+      "noMatches": "No users match your search.",
+      "id": "ID {id}",
+      "joined": "Joined <time>{date}</time>",
+      "admin": "Admin"
+    },
+    "grant": {
+      "button": "Grant admin",
+      "title": "Make {name} an admin?",
+      "body": "{email} will be able to see everyone’s email, delete any game, and grant or revoke admin.",
+      "working": "Granting…"
+    },
+    "revoke": {
+      "button": "Revoke admin",
+      "title": "Revoke {name}’s admin role?",
+      "body": "{email} will become an ordinary user.",
+      "working": "Revoking…"
+    },
+    "cancel": "Cancel",
+    "audit": {
+      "empty": "Nothing has been recorded yet.",
+      "granted": "{actor} made {target} an admin.",
+      "revoked": "{actor} revoked {target}’s admin role.",
+      "deleted": "{actor} deleted the game “{game}”.",
+      "bootstrapped": "{target} became an admin on signing in, as there was no other.",
+      "unknown": "A change this page doesn’t know was recorded.",
+      "person": "{name}: ID {id}",
+      "phase": {
+        "notStarted": "Not started",
+        "inProgress": "In progress",
+        "finished": "Finished",
+        "abandoned": "Abandoned"
+      }
+    },
+    "only": {
+      "title": "Admins were led, and you haven’t got one.",
+      "body": "This page is for admins only."
     }
   }
 }

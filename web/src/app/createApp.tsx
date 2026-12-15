@@ -7,11 +7,11 @@ import { pickLocale, type Locale } from "../i18n/locale";
 import { MESSAGES } from "../i18n/messages";
 import { browserClock, type Clock } from "../live/clock";
 import { createConnectivity } from "../live/connectivity";
-import { createFinishedGames } from "../history/finishedGames";
 import { createGames } from "../live/games";
 import type { LiveDeps } from "../live/liveStream";
 import { createLobby } from "../live/lobby";
 import { createLiveUser } from "../live/liveUser";
+import { createRetried } from "../live/retried";
 import { browserWake, type Wake } from "../live/wake";
 import { createSession } from "../session/session";
 import { createSettings, pausesOf } from "../settings/settings";
@@ -89,7 +89,7 @@ export function createApp(options: AppOptions): ReactElement {
     games: createGames(api, toasts, live, () => pausesOf(settings.get())),
     lobby: createLobby(api, live),
     waiting: user,
-    finishedGames: createFinishedGames(api, live),
+    retried: createRetried(live),
     signOut: options.signOut,
   };
 

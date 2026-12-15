@@ -6,6 +6,7 @@ import {
 } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import type { DescMessage, MessageShape } from "@bufbuild/protobuf";
+import { AdminService } from "../gen/nommie/v1/admin_pb";
 import { GameService } from "../gen/nommie/v1/game_service_pb";
 import { LobbyService } from "../gen/nommie/v1/lobby_pb";
 import { UserService } from "../gen/nommie/v1/user_pb";
@@ -17,6 +18,7 @@ export interface Api {
   readonly user: Client<typeof UserService>;
   readonly game: Client<typeof GameService>;
   readonly lobby: Client<typeof LobbyService>;
+  readonly admin: Client<typeof AdminService>;
 }
 
 export interface ApiOptions {
@@ -88,6 +90,7 @@ export function createApi({ transport, onSignedOut }: ApiOptions): Api {
     user: createClient(UserService, traced),
     game: createClient(GameService, traced),
     lobby: createClient(LobbyService, traced),
+    admin: createClient(AdminService, traced),
   };
 }
 

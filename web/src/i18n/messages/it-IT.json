@@ -18,7 +18,8 @@
     "signingOut": "Uscita in corso…",
     "brand": {
       "menu": "Menu di navigazione Nommie",
-      "lobby": "Sala"
+      "lobby": "Sala",
+      "admin": "Admin"
     },
     "trail": {
       "label": "Percorso di navigazione",
@@ -507,6 +508,52 @@
     "row": {
       "view": "Vedi partita",
       "winner": "Vincitore"
+    }
+  },
+  "admin": {
+    "sections": {
+      "label": "Sezioni di amministrazione",
+      "users": "Utenti",
+      "audit": "Registro di controllo"
+    },
+    "users": {
+      "search": "Cerca per nome o email",
+      "noMatches": "Nessun utente corrisponde alla tua ricerca.",
+      "id": "ID {id}",
+      "joined": "Iscritto il <time>{date}</time>",
+      "admin": "Admin"
+    },
+    "grant": {
+      "button": "Rendi admin",
+      "title": "Rendere {name} admin?",
+      "body": "{email} potrà vedere l’email di tutti, eliminare qualsiasi partita e concedere o revocare il ruolo di admin.",
+      "working": "Concessione…"
+    },
+    "revoke": {
+      "button": "Revoca admin",
+      "title": "Revocare il ruolo di admin a {name}?",
+      "body": "{email} diventerà un utente normale.",
+      "working": "Revoca in corso…"
+    },
+    "cancel": "Annulla",
+    "audit": {
+      "empty": "Non è stato ancora registrato nulla.",
+      "granted": "{actor} ha reso {target} admin.",
+      "revoked": "{actor} ha revocato il ruolo di admin a {target}.",
+      "deleted": "{actor} ha eliminato la partita «{game}».",
+      "bootstrapped": "{target} è diventato admin all’accesso, non essendocene altri.",
+      "unknown": "È stata registrata una modifica che questa pagina non conosce.",
+      "person": "{name}: ID {id}",
+      "phase": {
+        "notStarted": "Non iniziata",
+        "inProgress": "In corso",
+        "finished": "Terminata",
+        "abandoned": "Abbandonata"
+      }
+    },
+    "only": {
+      "title": "Il seme di uscita è Admin, e non puoi rispondere.",
+      "body": "Questa pagina è riservata agli admin."
     }
   }
 }

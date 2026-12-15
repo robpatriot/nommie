@@ -26,6 +26,8 @@
   --color-success: light-dark(#47b575, #78e5ab);
   /* The winner of a trick: gold, apart from the accent of a choice. */
   --color-winner: light-dark(#d9a400, #f2c84b);
+  /* The ring of an admin's account button: amber, apart from the winner's gold. */
+  --color-admin: light-dark(#fbbf24, #fbbf24);
   --color-shadow: light-dark(#000000, #000000);
   --color-marker: color-mix(in srgb, var(--color-text) 12%, transparent);
   --color-highlight: color-mix(in srgb, var(--color-accent) 15%, transparent);

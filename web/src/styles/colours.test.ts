@@ -19,6 +19,7 @@ const STANDARD: Record<string, [string, string]> = {
   "color-success": ["#47b575", "#78e5ab"],
   "color-winner": ["#d9a400", "#f2c84b"],
   "color-shadow": ["#000000", "#000000"],
+  "color-admin": ["#fbbf24", "#fbbf24"],
   "color-felt-highlight": ["#2a705c", "#1a4c40"],
   "color-felt-base": ["#0e4335", "#06251e"],
   "color-felt-shadow": ["#051b14", "#02100c"],

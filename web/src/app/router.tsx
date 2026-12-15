@@ -2,8 +2,12 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  redirect,
   type RouterHistory,
 } from "@tanstack/react-router";
+import { AdminPage } from "../admin/AdminPage";
+import { AuditPage } from "../admin/AuditPage";
+import { UsersPage } from "../admin/UsersPage";
 import { GameRoom } from "../game/GameRoom";
 import { HistoryPage } from "../history/HistoryPage";
 import { LobbyPage } from "../lobby/LobbyPage";
@@ -43,11 +47,50 @@ const historyRoute = createRoute({
   component: HistoryPage,
 });
 
+// Flat routes rather than a layout route with children: an unknown address
+// under a layout route would show its not-found page inside the tabs.
+const adminRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin",
+  beforeLoad: () => {
+    // The router's redirect is thrown, and is not an Error.
+    // eslint-disable-next-line @typescript-eslint/only-throw-error
+    throw redirect({ to: "/admin/users", replace: true });
+  },
+});
+
+const adminUsersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin/users",
+  component: function AdminUsers() {
+    return (
+      <AdminPage section="users">
+        <UsersPage />
+      </AdminPage>
+    );
+  },
+});
+
+const adminAuditRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin/audit",
+  component: function AdminAudit() {
+    return (
+      <AdminPage section="audit">
+        <AuditPage />
+      </AdminPage>
+    );
+  },
+});
+
 const routeTree = rootRoute.addChildren([
   lobbyRoute,
   gameRoute,
   settingsRoute,
   historyRoute,
+  adminRoute,
+  adminUsersRoute,
+  adminAuditRoute,
 ]);
 
 /** The app's pages. Without a history, it follows the browser's address. */
