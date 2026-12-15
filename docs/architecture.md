@@ -237,6 +237,7 @@ through; the `justfile` names the everyday commands.
 | Streams in the page | `docs/live-state.md` |
 | The lobby | `docs/lobby.md` |
 | The game room | `docs/game-room.md` |
+| A person's settings in the page | `docs/settings.md` |
 | The table's layout | `docs/table-layout.md` |
 | Tests | `docs/testing.md` |
 | Worktrees | `docs/worktrees.md` |

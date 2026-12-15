@@ -32,7 +32,8 @@
       "long": "Next Game",
       "short": "Next",
       "spoken": "Next game, {count} waiting"
-    }
+    },
+    "settings": "Settings"
   },
   "notFound": {
     "title": "Page not found",
@@ -314,7 +315,8 @@
       "waiting": "Waiting for {name}",
       "chosen": "Play card: {card}",
       "anyCard": "Any card",
-      "anyCardFull": "Any card can be played"
+      "anyCardFull": "Any card can be played",
+      "tapToPlay": "Tap a legal card to play immediately"
     },
     "panel": {
       "yourTurn": "Your turn",
@@ -403,5 +405,74 @@
     "INVALID_CURSOR": "This list has changed. Reload it to start again from the top.",
     "NETWORK_ERROR": "Couldn’t connect. Check your connection and try again.",
     "UNKNOWN": "Something went wrong."
+  },
+  "settings": {
+    "title": "Settings",
+    "separator": "or",
+    "colourScheme": {
+      "kicker": "Display",
+      "title": "Colour Scheme",
+      "description": "Choose how Nommie looks across all devices. The colour scheme setting applies everywhere you’re signed in.",
+      "light": {
+        "label": "Light",
+        "description": "Bright background with dark text."
+      },
+      "dark": {
+        "label": "Dark",
+        "description": "Dim background that is easier on eyes at night."
+      },
+      "system": {
+        "label": "Use system default",
+        "description": "Automatically align with your device setting."
+      },
+      "usingSystem": "Using your system default: {scheme}."
+    },
+    "language": {
+      "kicker": "Language",
+      "title": "Language",
+      "description": "Choose the language Nommie uses for menus, buttons, and game prompts.",
+      "browser": {
+        "label": "Use browser default",
+        "description": "Automatically use your device language"
+      },
+      "own": {
+        "en-GB": "English (UK)",
+        "fr-FR": "Français",
+        "de-DE": "Deutsch",
+        "es-ES": "Español",
+        "it-IT": "Italiano"
+      },
+      "name": {
+        "en-GB": "English",
+        "fr-FR": "French",
+        "de-DE": "German",
+        "es-ES": "Spanish",
+        "it-IT": "Italian"
+      },
+      "usingBrowser": "Using your device language: {language}."
+    },
+    "confirmCardPlay": {
+      "kicker": "Gameplay",
+      "title": "Card confirmation",
+      "description": "Keep the confirmation button if you prefer a two-step action, or turn it off to play a legal card immediately when you click it.",
+      "on": {
+        "title": "Confirmation required",
+        "description": "Play button is shown. Pick a card, then confirm."
+      },
+      "off": {
+        "title": "Auto-play cards",
+        "description": "Skips the confirmation button. Clicking a legal card plays it immediately."
+      }
+    },
+    "pauses": {
+      "kicker": "Gameplay",
+      "title": "Pauses",
+      "description": "How long a completed trick stays on the table, and when.",
+      "length": "Length (seconds)",
+      "help": "0 means no pause.",
+      "invalid": "Enter a number of seconds from 0 to 10, with at most one decimal place.",
+      "betweenTricks": "Pause after each trick",
+      "atRoundEnd": "Pause at the end of each round"
+    }
   }
 }

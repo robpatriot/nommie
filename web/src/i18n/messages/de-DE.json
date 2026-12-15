@@ -32,7 +32,8 @@
       "long": "Nächstes Spiel",
       "short": "Weiter",
       "spoken": "Nächstes Spiel, {count} warten"
-    }
+    },
+    "settings": "Einstellungen"
   },
   "notFound": {
     "title": "Seite nicht gefunden",
@@ -314,7 +315,8 @@
       "waiting": "Warten auf {name}",
       "chosen": "Karte spielen: {card}",
       "anyCard": "Jede Karte",
-      "anyCardFull": "Jede Karte kann gespielt werden"
+      "anyCardFull": "Jede Karte kann gespielt werden",
+      "tapToPlay": "Tippe auf eine erlaubte Karte, um sie sofort zu spielen"
     },
     "panel": {
       "yourTurn": "Du bist dran",
@@ -403,5 +405,74 @@
     "INVALID_CURSOR": "Diese Liste hat sich geändert. Lade sie neu, um von vorn zu beginnen.",
     "NETWORK_ERROR": "Keine Verbindung. Prüfe deine Verbindung und versuche es noch einmal.",
     "UNKNOWN": "Etwas ist schiefgelaufen."
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "separator": "oder",
+    "colourScheme": {
+      "kicker": "Anzeige",
+      "title": "Farbschema",
+      "description": "Wähle, wie Nommie auf all deinen Geräten aussieht. Die Einstellung gilt überall, wo du angemeldet bist.",
+      "light": {
+        "label": "Hell",
+        "description": "Heller Hintergrund mit dunklem Text."
+      },
+      "dark": {
+        "label": "Dunkel",
+        "description": "Dunkler Hintergrund, nachts angenehmer für die Augen."
+      },
+      "system": {
+        "label": "Systemeinstellung verwenden",
+        "description": "Richtet sich automatisch nach der Einstellung deines Geräts."
+      },
+      "usingSystem": "Systemeinstellung: {scheme}."
+    },
+    "language": {
+      "kicker": "Sprache",
+      "title": "Sprache",
+      "description": "Wähle die Sprache, die Nommie für Menüs, Buttons und Spielhinweise verwendet.",
+      "browser": {
+        "label": "Browser-Standard verwenden",
+        "description": "Automatisch die Sprache deines Geräts verwenden"
+      },
+      "own": {
+        "en-GB": "English (UK)",
+        "fr-FR": "Français",
+        "de-DE": "Deutsch",
+        "es-ES": "Español",
+        "it-IT": "Italiano"
+      },
+      "name": {
+        "en-GB": "Englisch",
+        "fr-FR": "Französisch",
+        "de-DE": "Deutsch",
+        "es-ES": "Spanisch",
+        "it-IT": "Italienisch"
+      },
+      "usingBrowser": "Gerätesprache: {language}."
+    },
+    "confirmCardPlay": {
+      "kicker": "Spiel",
+      "title": "Kartenbestätigung",
+      "description": "Behalte den Bestätigungsbutton, wenn du eine Aktion in zwei Schritten bevorzugst, oder deaktiviere ihn, um eine erlaubte Karte sofort zu spielen.",
+      "on": {
+        "title": "Bestätigung erforderlich",
+        "description": "Der Spielen-Button wird angezeigt. Wähle eine Karte und bestätige."
+      },
+      "off": {
+        "title": "Karten sofort spielen",
+        "description": "Überspringt die Bestätigung. Ein Klick auf eine gültige Karte spielt sie sofort."
+      }
+    },
+    "pauses": {
+      "kicker": "Spiel",
+      "title": "Pausen",
+      "description": "Wie lange ein abgeschlossener Stich auf dem Tisch bleibt, und wann.",
+      "length": "Dauer (Sekunden)",
+      "help": "0 bedeutet keine Pause.",
+      "invalid": "Gib eine Zahl von 0 bis 10 Sekunden mit höchstens einer Nachkommastelle ein.",
+      "betweenTricks": "Pause nach jedem Stich",
+      "atRoundEnd": "Pause am Ende jeder Runde"
+    }
   }
 }

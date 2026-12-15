@@ -47,6 +47,7 @@ export function PlayView({
   pending = null,
   onMove = () => undefined,
   actions = null,
+  confirm = true,
 }: {
   /** The latest snapshot of the game. */
   snapshot: GameSnapshot;
@@ -58,6 +59,8 @@ export function PlayView({
   onMove?: (move: Move) => void;
   /** What the room draws at the foot of the side column, if anything. */
   actions?: ReactNode;
+  /** Whether a card is chosen first and played by the strip's button. */
+  confirm?: boolean;
 }) {
   const words = useNameWords();
   const stage = useRef<HTMLDivElement>(null);
@@ -111,6 +114,7 @@ export function PlayView({
             pending={laid}
             onMove={onMove}
             actions={actions}
+            confirm={confirm}
           />
         )}
       </div>
@@ -136,12 +140,14 @@ function Stage({
   pending,
   onMove,
   actions,
+  confirm,
 }: {
   model: TableModel;
   space: Size;
   pending: PendingMove | null;
   onMove: (move: Move) => void;
   actions: ReactNode;
+  confirm: boolean;
 }) {
   const inset = frameInset(space.width);
   const around = 2 * (inset + FRAME_BORDER);
@@ -166,6 +172,7 @@ function Stage({
           layout={placed.layout}
           hand={placed.hand}
           pending={pending}
+          confirm={confirm}
           onPlay={(card) => {
             onMove({ kind: "card", card });
           }}

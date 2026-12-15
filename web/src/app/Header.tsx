@@ -1,4 +1,4 @@
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useMatchRoute, useParams } from "@tanstack/react-router";
 import { useCallback, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { toApiError } from "../api/apiError";
@@ -30,13 +30,21 @@ export function Header() {
   // The game whose room is on screen, if any.
   const { gameId } = useParams({ strict: false });
   const onScreen = gameId === undefined ? null : parseGameId(gameId);
+  const onSettings = useMatchRoute()({ to: "/settings" }) !== false;
+  const t = useTranslations("header");
+  const here =
+    onScreen !== null
+      ? t("trail.game", { id: String(onScreen) })
+      : onSettings
+        ? t("settings")
+        : null;
 
   return (
     <header className={styles.header}>
       <div className={styles.row}>
         <BrandMenu open={menu === "brand"} onOpenChange={setBrand} />
         <div className={styles.trailBox}>
-          {onScreen !== null && <Trail gameId={onScreen} />}
+          {here !== null && <Trail here={here} />}
         </div>
         <NextGame onScreen={onScreen} />
         <AccountMenu open={menu === "account"} onOpenChange={setAccount} />
@@ -99,8 +107,8 @@ function BrandMenu({
   );
 }
 
-/** "Lobby / Game 12", in the game room. */
-function Trail({ gameId }: { gameId: bigint }) {
+/** "Lobby / Game 12" in the game room, "Lobby / Settings" in the settings. */
+function Trail({ here }: { here: string }) {
   const t = useTranslations("header");
 
   return (
@@ -110,7 +118,7 @@ function Trail({ gameId }: { gameId: bigint }) {
       </Link>
       <span aria-hidden="true">/</span>
       <span className={styles.here} aria-current="page">
-        {t("trail.game", { id: String(gameId) })}
+        {here}
       </span>
     </nav>
   );
@@ -198,10 +206,13 @@ function AccountMenu({
       label={t("account.menu", { name: user.displayName })}
       button={<span aria-hidden="true">{initials(user.displayName)}</span>}
     >
-      {() => (
+      {(close) => (
         <>
           <p className={styles.signedInAs}>{t("account.signedInAs")}</p>
           <p className={styles.name}>{user.displayName}</p>
+          <Link to="/settings" className={styles.item} onClick={close}>
+            {t("settings")}
+          </Link>
           <button
             type="button"
             className={styles.item}

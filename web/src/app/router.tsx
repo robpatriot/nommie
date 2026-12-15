@@ -7,6 +7,7 @@ import {
 import { GameRoom } from "../game/GameRoom";
 import { LobbyPage } from "../lobby/LobbyPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
+import { SettingsPage } from "../settings/SettingsPage";
 import { Root } from "./Root";
 
 const rootRoute = createRootRoute({
@@ -29,7 +30,13 @@ const gameRoute = createRoute({
   },
 });
 
-const routeTree = rootRoute.addChildren([lobbyRoute, gameRoute]);
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings",
+  component: SettingsPage,
+});
+
+const routeTree = rootRoute.addChildren([lobbyRoute, gameRoute, settingsRoute]);
 
 /** The app's pages. Without a history, it follows the browser's address. */
 export function createAppRouter(history?: RouterHistory) {

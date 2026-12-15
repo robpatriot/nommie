@@ -26,7 +26,7 @@ function setup() {
       wake: createFakeWake(),
       connectivity: createConnectivity(clock),
     },
-    DEFAULT_PAUSES,
+    () => DEFAULT_PAUSES,
   );
   return { games, streams };
 }

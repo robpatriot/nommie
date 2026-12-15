@@ -32,7 +32,8 @@
       "long": "Próxima partida",
       "short": "Siguiente",
       "spoken": "Próxima partida, {count} en espera"
-    }
+    },
+    "settings": "Ajustes"
   },
   "notFound": {
     "title": "Página no encontrada",
@@ -314,7 +315,8 @@
       "waiting": "Esperando a {name}",
       "chosen": "Jugar carta: {card}",
       "anyCard": "Cualquier carta",
-      "anyCardFull": "Se puede jugar cualquier carta"
+      "anyCardFull": "Se puede jugar cualquier carta",
+      "tapToPlay": "Toca una carta válida para jugarla al instante"
     },
     "panel": {
       "yourTurn": "Tu turno",
@@ -403,5 +405,74 @@
     "INVALID_CURSOR": "Esta lista ha cambiado. Vuelve a cargarla para empezar desde el principio.",
     "NETWORK_ERROR": "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo.",
     "UNKNOWN": "Algo ha fallado."
+  },
+  "settings": {
+    "title": "Ajustes",
+    "separator": "o",
+    "colourScheme": {
+      "kicker": "Pantalla",
+      "title": "Esquema de colores",
+      "description": "Elige cómo se ve Nommie en todos tus dispositivos. Este ajuste se aplica en cualquier lugar donde hayas iniciado sesión.",
+      "light": {
+        "label": "Claro",
+        "description": "Fondo claro con texto oscuro."
+      },
+      "dark": {
+        "label": "Oscuro",
+        "description": "Fondo oscuro, más cómodo para los ojos por la noche."
+      },
+      "system": {
+        "label": "Usar configuración del sistema",
+        "description": "Se ajusta automáticamente a la configuración de tu dispositivo."
+      },
+      "usingSystem": "Configuración del sistema: {scheme}."
+    },
+    "language": {
+      "kicker": "Idioma",
+      "title": "Idioma",
+      "description": "Elige el idioma que usa Nommie para menús, botones y avisos del juego.",
+      "browser": {
+        "label": "Usar idioma del navegador",
+        "description": "Usar automáticamente el idioma de tu dispositivo"
+      },
+      "own": {
+        "en-GB": "English (UK)",
+        "fr-FR": "Français",
+        "de-DE": "Deutsch",
+        "es-ES": "Español",
+        "it-IT": "Italiano"
+      },
+      "name": {
+        "en-GB": "Inglés",
+        "fr-FR": "Francés",
+        "de-DE": "Alemán",
+        "es-ES": "Español",
+        "it-IT": "Italiano"
+      },
+      "usingBrowser": "Idioma del dispositivo: {language}."
+    },
+    "confirmCardPlay": {
+      "kicker": "Juego",
+      "title": "Confirmación de cartas",
+      "description": "Mantén el botón de confirmación si prefieres una acción en dos pasos, o desactívalo para jugar una carta válida inmediatamente al hacer clic.",
+      "on": {
+        "title": "Confirmación requerida",
+        "description": "Se muestra el botón Jugar. Elige una carta y luego confirma."
+      },
+      "off": {
+        "title": "Jugar cartas automáticamente",
+        "description": "Omite el botón de confirmación. Al hacer clic en una carta válida, se juega inmediatamente."
+      }
+    },
+    "pauses": {
+      "kicker": "Juego",
+      "title": "Pausas",
+      "description": "Cuánto tiempo permanece en la mesa una baza completada, y cuándo.",
+      "length": "Duración (segundos)",
+      "help": "0 significa sin pausa.",
+      "invalid": "Introduce un número de segundos de 0 a 10, con un decimal como máximo.",
+      "betweenTricks": "Pausa tras cada baza",
+      "atRoundEnd": "Pausa al final de cada ronda"
+    }
   }
 }

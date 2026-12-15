@@ -1,7 +1,7 @@
 import { toApiError, type ApiError } from "../api/apiError";
 import type { Api } from "../api/client";
 import { newTraceId } from "../api/traceId";
-import type { User } from "../gen/nommie/v1/user_pb";
+import type { Settings, User } from "../gen/nommie/v1/user_pb";
 import { Backoff, isTransient } from "../live/backoff";
 import type { LiveDeps } from "../live/liveStream";
 import { pause } from "../live/pause";
@@ -29,9 +29,20 @@ export interface Session {
   readonly load: () => Promise<void>;
   /** Records that nobody is signed in. */
   readonly signedOut: () => void;
+  /** Replaces the signed-in user, as the user stream says; else nothing. */
+  readonly setUser: (user: User) => void;
 }
 
-export function createSession(api: Api, deps: LiveDeps): Session {
+/**
+ * `onSettings` is handed the user's settings as `GetMe` gives them, before
+ * the session says that the user is signed in, so that the first page is
+ * drawn with them.
+ */
+export function createSession(
+  api: Api,
+  deps: LiveDeps,
+  onSettings: (settings: Settings | undefined) => void,
+): Session {
   let state: SessionState = { status: "loading" };
   const listeners = new Set<() => void>();
 
@@ -56,7 +67,8 @@ export function createSession(api: Api, deps: LiveDeps): Session {
       try {
         for (;;) {
           try {
-            const user = await readUser(api);
+            const { user, settings } = await readMe(api);
+            onSettings(settings);
             set({ status: "signedIn", user });
             return;
           } catch (reason) {
@@ -83,13 +95,20 @@ export function createSession(api: Api, deps: LiveDeps): Session {
     signedOut() {
       set({ status: "signedOut" });
     },
+    setUser(user) {
+      if (state.status === "signedIn") {
+        set({ status: "signedIn", user });
+      }
+    },
   };
 }
 
-async function readUser(api: Api): Promise<User> {
+async function readMe(
+  api: Api,
+): Promise<{ user: User; settings: Settings | undefined }> {
   const response = await api.user.getMe({});
   if (!response.user) {
     throw new Error("GetMe answered without a user");
   }
-  return response.user;
+  return { user: response.user, settings: response.settings };
 }

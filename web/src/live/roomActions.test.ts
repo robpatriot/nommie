@@ -33,7 +33,7 @@ async function setup(leaveDeleted = false) {
       wake: createFakeWake(),
       connectivity: createConnectivity(clock),
     },
-    DEFAULT_PAUSES,
+    () => DEFAULT_PAUSES,
   );
   games.take(7n);
   await vi.waitFor(() => {

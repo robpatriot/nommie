@@ -29,12 +29,16 @@ if its own is taken.
 `createApp` in `web/src/app/createApp.tsx` is the one way the app starts. It
 is handed how calls reach the server (a Connect transport), the call that ends
 the session, the browser's languages, and optionally where the address is
-kept. `main.tsx` hands it the network's; a test hands it the fake server's
-(see Testing), with a fake clock and wake-ups. As it is created, it asks the
-server who is signed in, and while someone is it keeps the user stream open.
+kept, the storage for the settings' copy and the device's colour scheme.
+`main.tsx` hands it the network's; a test hands it the fake server's (see
+Testing), with a fake clock, wake-ups, storage and scheme. As it is
+created, it asks the server who is signed in, and while someone is it keeps
+the user stream open.
 
 Components reach what `createApp` made through `useServices()`: the API's
-clients, the session, the toasts, the app's clock, the connections' state,
+clients, the session, the settings (`docs/settings.md`, read with
+`useSettings()`), the device's colour scheme, the browser's languages, the
+toasts, the app's clock, the connections' state,
 the games' registry, the lobby's lists, the games waiting on the person
 and the sign-out call (`docs/live-state.md` has the live ones). The app's
 clock (`Clock` in `web/src/live/clock.ts`) is the one source of the time,
@@ -119,14 +123,17 @@ blurred, and its row is at most `--page-width-wide` wide. From the left:
 
 - **the brand's button,** the mark and "Nommie", which opens a menu
   holding "Lobby";
-- **the trail,** in the game room alone: "Lobby / Game 12", a `nav`
-  named "Breadcrumb";
+- **the trail,** in the game room, "Lobby / Game 12", and on the settings
+  page, "Lobby / Settings": a `nav` named "Breadcrumb" whose "Lobby" is a
+  link;
 - **"Next Game",** a link to the first of the games waiting on the
   person, less the one on screen, with how many wait in a badge, "1"
   included; there is none when no other game waits. It follows the user
   stream with no reload;
 - **the account button,** a round button of the display name's initials,
-  which opens a menu: "Signed in as", the display name and "Sign out".
+  which opens a menu: "Signed in as", the display name, a "Settings" link
+  and "Sign out". The name and initials follow the user stream's `account`
+  message with no reload.
 
 The two menus are disclosures, not ARIA menus: a button with
 `aria-expanded` and a list reached by Tab (`Disclosure.tsx`). One closes
@@ -154,14 +161,15 @@ button always show.
   has one, as the game room has in `web/src/game`.
 - `/` is the lobby (`docs/lobby.md`).
 - `/games/$gameId` is the game room (`docs/game-room.md`).
+- `/settings` is the settings page (`docs/settings.md`).
 - An address no route has shows a page saying so, with a link to the
   lobby.
 - The root lays the header above the page and gives the page at least the
   rest of the window's height, which the game room fills.
 - **Every page but the table in play has a greatest width,** a token in
   `tokens.css`: the lobby and the setup screen `--page-width-wide` (72
-  rem), the Game Over and abandoned games' pages `--page-width-medium` (56
-  rem), and the pages of text (sign-in, not found, the start failure, the
+  rem), the Game Over and abandoned games' pages and the settings
+  `--page-width-medium` (56 rem), and the pages of text (sign-in, not found, the start failure, the
   loading line, the room's own lines) `--page-width` (40 rem).
 
 ## Text and languages
@@ -169,10 +177,12 @@ button always show.
 - **Every word on screen comes from the message files** in
   `web/src/i18n/messages`, one for each of en-GB, fr-FR, de-DE, es-ES and
   it-IT. en-GB is the reference the others follow.
-- The locale comes from the browser's languages, taken in order of
-  preference: the first that names a locale exactly, or else shares its
+- The locale is the one the settings name (`docs/settings.md`). With
+  "browser", the default, it comes from the browser's languages, taken in
+  order of preference: the first that names a locale exactly, or else shares its
   language, decides (`fr-CA` gives fr-FR, even ahead of an exact `de-DE`).
-  With no match, en-GB. The page's `lang` is set to it.
+  With no match, en-GB. The page's `lang` is set to it. A change shows with
+  no reload.
 - Messages use ICU syntax: `{name}`, `{n, plural, …}`, `{x, select, …}`.
   Write apostrophes as `’`: a straight one starts a quotation in ICU.
 - An error's message is `errors.<CODE>`, given the error's parameters.
@@ -199,8 +209,9 @@ button always show.
 - Each component has its styles beside it in a CSS Module.
 - Every colour, space, size and radius is a custom property in
   `web/src/styles/tokens.css`, and components use only those. A colour gives
-  its light and its dark value with `light-dark()`; the browser's scheme
-  chooses.
+  its light and its dark value with `light-dark()`; the root's
+  `color-scheme` chooses: the setting's light or dark, else the device's
+  (`docs/settings.md`).
 - The light scheme is pale green-grey with an orange accent, and the dark
   scheme deep green with a green accent. `web/src/styles/colours.test.ts`
   checks, in both schemes, that muted text stands out from the background,
@@ -250,12 +261,17 @@ connection code (`docs/testing.md` has the general rules).
   `offline` is true, every call fails as the browser's `fetch` does when no
   answer arrives, and `dropStreams()` fails the streams already open.
   `serverError(code, params)` is an error as the server's code answers it,
-  for a handler to throw; `aUser()` makes a user. Streams a test drives, and
+  for a handler to throw; `aUser()` makes a user and `someSettings(fields)`
+  settings, the page's defaults with whatever a test names. Streams a test drives, and
   the fake clock, are in `docs/live-state.md`.
-- `renderApp({ server, path, languages, signOut })`
+- `renderApp({ server, path, languages, signOut, storage, scheme })`
   (`web/src/test/renderApp.tsx`) starts the whole app on the fake, at an
-  address, in React's strict mode as the page does, and returns the sign-out call as a mock, and the fake clock and
-  wake-ups the app was given. `t` gives the en-GB text
+  address, in React's strict mode as the page does, and returns the
+  sign-out call as a mock, the fake clock and wake-ups the app was given,
+  the storage, and `setScheme(scheme)`, which changes the device's colour
+  scheme. Without `storage` it makes an empty in-memory one
+  (`web/src/test/memoryStorage.ts`, which also has one that throws on every
+  call); the device's scheme is light unless `scheme` says otherwise. `t` gives the en-GB text
   of a message, so that a test finds what is on screen without repeating its
   wording.
 - jsdom lays nothing out, so tests have a stand-in `ResizeObserver`

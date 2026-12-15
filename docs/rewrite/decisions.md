@@ -346,7 +346,7 @@ Duplicate attempts by two instances are harmless. An attempt carries no version:
 
 - Use TanStack Router for pages. It checks every route, parameter and link at compile time and is built for single-page apps.
 - **Write the routes in code,** not as a folder of files that a plugin ties together. The app has about seven pages; the plugin would be one more dependency and its output a third kind of generated code to keep current. Both ways are checked alike at compile time.
-- Use TanStack Query for ordinary request-and-response data only (history, settings, admin). Never use it to hold live game state.
+- Use TanStack Query for ordinary request-and-response data only (history, admin). Never use it to hold live game state.
 - Both were confirmed against the package registry on 2026-12-08, when frontend work started: TanStack Router 1.171 and TanStack Query 5.108, each released that week and each accepting React 19; the router's Vite plugin accepts Vite 6 and later. The router was added at 1.170.46, the last release a week old then; the automatic updates take it on from there.
 - Add TanStack Query in the change that first uses it, not before. Weigh Connect's bridge to it (`@connectrpc/connect-query`) then.
 
@@ -437,7 +437,7 @@ Duplicate attempts by two instances are harmless. An attempt carries no version:
   - What the strip shows follows from its own width, not the window's (D-33): the button always, then the note, then the title.
   - From the keyboard, pressing the chosen card again plays it; by pointer it puts the card back, as in v2.
   - The button reads "Waiting for {name}" when it is not the viewer's turn, as in v2. This is the one place a control carries the status.
-  - **Playing at one press, without confirming, is a setting** (D-01). It is built with the settings, and with it v2's status line under the hand's title ("Tap a legal card to play immediately", "Waiting for {name}"), which showed only in that mode.
+  - **Playing at one press, without confirming, is a setting** (D-01). With it, v2's status line ("Tap a legal card to play immediately", "Waiting for {name}"), which showed only in that mode, takes the button's place in the strip rather than a line under the hand's title, so the table's layout does not depend on a setting.
 - Status text says whose turn it is, in the same words in every phase. Never reuse a button label as a status. (23)
 - **Where the status goes:** whose turn it is heads the side column's card, above the round, the dealer, the trump and the bids, in full, and the scores. The trick area shows the bids as a fraction and the trump as a symbol, in pills at its top corners, beside the cards when there is room and in a strip above them when not; the layout function decides which, as it decides everything. There is no status line above the table: it cost the cards height. Decided on 2026-12-08.
 

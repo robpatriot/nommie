@@ -6,9 +6,9 @@ the read-only table, moves, pauses with the displayed moment, and the
 setup screen, the room's actions, Game Over and the tests in a real
 browser, described in `docs/table-layout.md`, `docs/web-app.md`,
 `docs/live-state.md`, `docs/game-room.md` and `docs/testing.md`. The first
-part of the eighth, the lobby and the header, is done too
-(`docs/lobby.md`, and "Who is signed in" in `docs/web-app.md`). This file
-holds what is left.
+parts of the eighth, the lobby and the header, and settings, are done too
+(`docs/lobby.md`, "Who is signed in" in `docs/web-app.md`, and
+`docs/settings.md`). This file holds what is left.
 
 Read before working here: the decisions D-05, D-33 to D-37 and D-42,
 with "Errors" in `docs/api.md`. Read
@@ -29,61 +29,42 @@ turned down.
 
 **The eighth step: the lobby lists, the history, settings, admin and the
 guide.** The back end for all of them is built (`docs/api.md`). It is done
-in parts, in the order below, the lobby and the header having come first, each with its own design session, branch
+in parts, in the order below, the lobby and the header and then settings
+having come first, each with its own design session, branch
 and pull request. They barely touch one another, so each is a diff that can
 be read at one sitting, and a fault in one holds up none of the others.
 
-1. **Settings, on the standard theme alone.** The account kept current
-   from the user stream, the settings page, the language, the colour
-   scheme, playing a card at one press, and the pauses. The choice of
-   theme comes with the themes.
-   - The settings page's link goes in the account menu
-     (`web/src/app/Header.tsx`), which holds "Sign out" alone until then.
-   - **Playing a card at one press** is the card-confirmation setting
-     switched off (D-36). Build it with the settings: no play button, a
-     press on a playable card plays it, and v2's status line shows under
-     the hand's title ("Tap a legal card to play immediately", "Waiting
-     for {name}", "Pausing..."). The line was liked; do not drop it.
-   - The pause settings replace the source of `DEFAULT_PAUSES`
-     (`web/src/live/display.ts`), which `createApp` passes to the games'
-     registry, and nothing else.
-   - **Settings** are described in `docs/api.md` and
-     `docs/live-updates.md` (the `account` message). The pause length is
-     whole milliseconds, 0 to 10000: the settings page shows and takes it
-     in seconds, with one decimal place at most ("2", "1.5"), and
-     converts. Nobody is asked for milliseconds.
-   - **To raise in this part's design:** the page is static, so its first
-     paint comes before `GetMe` answers. v2 avoided a flash of the wrong
-     theme by keeping the theme and colour scheme in `localStorage`, read
-     by a small script before the first paint, and the locale in a cookie.
-     v2 also kept tabs of one browser in step through the `storage` event,
-     applying what it heard without writing it back. Here the `account`
-     message does that for every tab and device, and it reaches the tab
-     that made the change too: decide how that tab treats its own change
-     coming back, so that a control changed twice quickly does not flick
-     to the first value. Decide too what a signed-out page shows, which has
-     no stream: v2 put the defaults back on signing out.
-2. **The history.** The lobby's five finished games and the page of all of
+1. **The history.** The lobby's five finished games and the page of all of
    them. Add TanStack Query here (D-34), the first part with plain
    request-and-response data.
    - The lobby's five finished games come from `ListFinishedGames`
      (`docs/api.md`), fetched when the lobby opens and not refreshed while
      it shows (D-26), and go on the lobby page (`web/src/lobby`). The
      history page pages through the same call.
-3. **Admin.** The search of users, granting and revoking the admin role,
+2. **Admin.** The search of users, granting and revoking the admin role,
    and the audit log (`docs/api.md`, "Admin").
    - "Admin" goes in the brand's menu, for an admin alone, beside "Lobby".
    - **To raise:** v2 drew an amber ring round an admin's initials on the
      account button. It was left out of the header so far.
-4. **The themes.** There are three, standard, high roller and oldtime, and
+3. **The themes.** There are three, standard, high roller and oldtime, and
    oldtime is offered openly, unlike v2, which defined it and hid it: it
-   has never been judged as a theme on offer. By this part the switching
-   is built, so the work is the look alone, each theme agreed by eye.
-5. **The guide.** Last, because it describes the lobby, the settings and
+   has never been judged as a theme on offer. The settings page has no
+   theme control yet, the stored theme is not read, and neither the
+   browser's copy nor the head's script in `web/index.html` holds the
+   theme (`docs/settings.md`): the theme's control and its place in the
+   copy and the script come with this part, as well as the look, each
+   theme agreed by eye.
+4. **The guide.** Last, because it describes the lobby, the settings and
    the "Next Game" button, which are settled by then. "Guide" goes in the
    brand's menu.
 
 ## Open in any step
+
+- **To raise:** the display name has no field. The settings page would be
+  its home; `SetDisplayName` is built (`docs/api.md`).
+- **To judge by eye in the table gallery** (`/dev/table?confirm=off`): the
+  one-press status line in the strip, in the button's place, at the
+  smallest cards and in German, where it is cut short with an ellipsis.
 
 - **To judge on a real phone:** where the side column is below the table,
   the bid and trump panel is below the hand, as in v2. The bid field, and
@@ -208,9 +189,6 @@ apply:
 - "Hand will appear once available" for an empty hand: an empty hand keeps
   its place and says nothing.
 - The "Legal cards:" hint: replaced by "Any card" (D-36).
-- Playing with confirmation off, and "Pausing..." in the status line under
-  the hand: step 8. "Pausing..." on the strip's button is tested with the
-  pauses.
 - A toast on a successful bid, trump or card (D-36).
 - Every rollback test: nothing is edited locally, so nothing is rolled
   back. The tests of a refused move stand in their place.

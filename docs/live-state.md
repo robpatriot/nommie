@@ -13,8 +13,11 @@ current over the API's streams, and what it shows when it cannot. The code is in
   - `watchGame(api, gameId, deps)` keeps one game over `WatchGame`. Its
     state is `loading`, `ready` with the latest snapshot, `deleted` or
     `notFound`.
-  - `createLiveUser(api, deps)` keeps the games waiting on the user over
-    `WatchUser`. It is made once, and components reach it as
+  - `createLiveUser(api, deps, onAccount)` keeps the games waiting on the
+    user over `WatchUser`, and hands each `account` message to
+    `onAccount`: `createApp` replaces the session's user and the
+    settings' server values with it (`docs/settings.md`), while someone
+    is signed in. It is made once, and components reach it as
     `useServices().waiting` (`useWaitingGames()`): the ids, the next
     first, empty until the first list and whenever nobody is signed in.
     `createApp` calls its `open` when someone signs in and its `close`,
@@ -110,8 +113,9 @@ the game.
   progress, if any. `Hold` keeps the snapshot that started it (`from`,
   holding the trick shown) and the one the page was up to date on
   (`before`).
-- On a new state with no hold running, `holdFor(before, next, pauses)`, a
-  pure function, says whether one starts; if so a timer of the pause's
+- On a new state with no hold running, it reads the pauses in force, and
+  `holdFor(before, next, pauses)`, a pure function, says whether one
+  starts; if so a timer of the pause's
   length starts on the clock of `LiveDeps`, so tests drive it with the
   fake clock. A state that arrives during a hold changes only the latest.
   A state that is not `ready` ends any hold.
@@ -119,8 +123,9 @@ the game.
   is sent, so the move is drawn on the latest state.
 - `get` returns the same object until something changes, as
   `useSyncExternalStore` requires.
-- `createApp` takes the pause settings as an option, `DEFAULT_PAUSES`
-  unless given.
+- The pauses come from the settings: `createGames` takes a function that
+  returns those in force. `DEFAULT_PAUSES` is for tests that build a
+  display or the registry directly.
 
 ## Keeping a stream open
 

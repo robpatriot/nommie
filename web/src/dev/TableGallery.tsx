@@ -26,7 +26,8 @@ const FRAMES = [
  * The table in each situation of the fixtures, in frames of several sizes,
  * with no server and no sign-in. Only development builds have it, at
  * `/dev/table`. `?fixture=<id>&width=<px>&height=<px>` shows one frame
- * alone at the top left, for a screenshot; `&locale=` chooses the language.
+ * alone at the top left, for a screenshot; `&locale=` chooses the language,
+ * and `&confirm=off` shows the hand that plays a card at one press.
  */
 export function TableGallery({ search }: { search: string }) {
   const params = new URLSearchParams(search);
@@ -65,6 +66,7 @@ function Gallery({
       }
     : null;
 
+  const confirm = params.get("confirm") !== "off";
   const width = Number(params.get("width"));
   const height = Number(params.get("height"));
   if (fixture.history && width > 0) {
@@ -81,6 +83,7 @@ function Gallery({
           snapshot={fixture.game}
           hold={fixture.hold}
           pending={pending}
+          confirm={confirm}
         />
       </div>
     );
@@ -140,6 +143,7 @@ function Gallery({
                   snapshot={fixture.game}
                   hold={fixture.hold}
                   pending={pending}
+                  confirm={confirm}
                 />
               </div>
             </figure>

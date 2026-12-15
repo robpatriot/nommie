@@ -11,7 +11,15 @@ import { TRACE_ID_HEADER } from "../api/traceId";
 import { ErrorCode, ErrorDetailSchema } from "../gen/nommie/v1/error_pb";
 import { GameService } from "../gen/nommie/v1/game_service_pb";
 import { LobbyService } from "../gen/nommie/v1/lobby_pb";
-import { UserSchema, UserService, type User } from "../gen/nommie/v1/user_pb";
+import {
+  ColourScheme,
+  Locale,
+  SettingsSchema,
+  UserSchema,
+  UserService,
+  type Settings,
+  type User,
+} from "../gen/nommie/v1/user_pb";
 
 /**
  * The fake server's answers: handlers of the generated services, written by
@@ -174,6 +182,35 @@ export function aUser(
     id: 1n,
     displayName: "Ada",
     admin: false,
+    ...fields,
+  });
+}
+
+/**
+ * Settings as the server sends them: the defaults the page itself uses,
+ * with whatever a test names.
+ */
+export function someSettings(
+  fields: Partial<
+    Pick<
+      Settings,
+      | "colourScheme"
+      | "theme"
+      | "locale"
+      | "confirmCardPlay"
+      | "pauseMs"
+      | "pauseBetweenTricks"
+      | "pauseAtRoundEnd"
+    >
+  > = {},
+): Settings {
+  return create(SettingsSchema, {
+    colourScheme: ColourScheme.SYSTEM,
+    locale: Locale.BROWSER,
+    confirmCardPlay: true,
+    pauseMs: 2000,
+    pauseBetweenTricks: true,
+    pauseAtRoundEnd: true,
     ...fields,
   });
 }

@@ -4,6 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Nommie</title>
+    <!--
+      The colour scheme chosen at the last visit, set before the first paint
+      so that the page does not flash in the device's scheme. The app
+      replaces it with the server's once it has read the user.
+    -->
+    <script>
+      try {
+        var scheme = localStorage.getItem("nommie.colour_scheme");
+        if (scheme === "light" || scheme === "dark") {
+          document.documentElement.style.colorScheme = scheme;
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
