@@ -63,3 +63,15 @@ func (s Cards) List() []engine.Card {
 	}
 	return list
 }
+
+// Winning returns the card winning a trick so far, from its plays in the
+// order played. There must be at least one.
+func Winning(plays []engine.Card, trump engine.Trump) engine.Card {
+	winning := plays[0]
+	for _, c := range plays[1:] {
+		if engine.Beats(c, winning, trump) {
+			winning = c
+		}
+	}
+	return winning
+}

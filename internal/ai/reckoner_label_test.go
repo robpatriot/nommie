@@ -2,6 +2,7 @@ package ai_test
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"pgregory.net/rapid"
@@ -74,8 +75,9 @@ func TestReckonerGamesAreLegalAndReplay(t *testing.T) {
 func TestPersonalitiesOrder(t *testing.T) {
 	t.Parallel()
 	got := ai.Personalities()
-	if len(got) != 2 || got[0] != "reckoner" || got[1] != "random" {
-		t.Fatalf("Personalities = %v, want [reckoner random]", got)
+	want := []string{"reckoner", "strategist", "random"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("Personalities = %v, want %v", got, want)
 	}
 }
 
@@ -83,18 +85,26 @@ func TestPersonalitiesOrder(t *testing.T) {
 func TestOffersByPersonality(t *testing.T) {
 	t.Parallel()
 	want := map[[2]string]bool{
-		{"reckoner", "strong"}: true,
-		{"reckoner", "medium"}: false,
-		{"reckoner", "weak"}:   false,
-		{"random", "strong"}:   true,
-		{"random", "medium"}:   true,
-		{"random", "weak"}:     true,
-		{"strong", "random"}:   false,
-		{"strong", "reckoner"}: false,
-		{"", ""}:               false,
-		{"reckoner", ""}:       false,
-		{"", "strong"}:         false,
-		{"nonsense", "strong"}: false,
+		{"reckoner", "strong"}:     true,
+		{"reckoner", "medium"}:     false,
+		{"reckoner", "weak"}:       false,
+		{"strategist", "strong"}:   true,
+		{"strategist", "medium"}:   false,
+		{"strategist", "weak"}:     false,
+		{"strategist", ""}:         false,
+		{"strategist", "nonsense"}: false,
+		{"strategist", "Strong"}:   false,
+		{"strategist", "strong "}:  false,
+		{"strong", "strategist"}:   false,
+		{"random", "strong"}:       true,
+		{"random", "medium"}:       true,
+		{"random", "weak"}:         true,
+		{"strong", "random"}:       false,
+		{"strong", "reckoner"}:     false,
+		{"", ""}:                   false,
+		{"reckoner", ""}:           false,
+		{"", "strong"}:             false,
+		{"nonsense", "strong"}:     false,
 	}
 	for pair, ok := range want {
 		if got := ai.Offers(pair[0], pair[1]); got != ok {
