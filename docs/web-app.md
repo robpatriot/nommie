@@ -40,7 +40,8 @@ clients, the session, the settings (`docs/settings.md`, read with
 `useSettings()`), the device's colour scheme, the browser's languages, the
 toasts, the app's clock, the connections' state,
 the games' registry, the lobby's lists, the games waiting on the person,
-the finished games (`docs/history.md`) and the sign-out call (`docs/live-state.md` has the live ones). The app's
+`retried`, which makes a call of a paged list until it is answered (see
+"Paged lists"), and the sign-out call (`docs/live-state.md` has the live ones). The app's
 clock (`Clock` in `web/src/live/clock.ts`) is the one source of the time,
 `now()`, as of its timers: a test hands in a fake.
 
@@ -49,7 +50,7 @@ clock (`Clock` in `web/src/live/clock.ts`) is the one source of the time,
 - The TypeScript for the API is generated from `proto/` into `web/src/gen` by
   `scripts/generate`, and committed. Never edit it.
 - Every call goes through the clients of `createApi` (`web/src/api/client.ts`):
-  `api.user`, `api.game` and `api.lobby`. They use Connect's JSON encoding, which can be
+  `api.user`, `api.game`, `api.lobby` and `api.admin`. They use Connect's JSON encoding, which can be
   read in the browser's network tab.
 - Every call, unary or stream, is sent with a new trace id in the
   `X-Trace-Id` header: 32 lower-case hex characters.
@@ -122,9 +123,12 @@ address, the not-found page included. It is sticky, translucent and
 blurred, and its row is at most `--page-width-wide` wide. From the left:
 
 - **the brand's button,** the mark and "Nommie", which opens a menu
-  holding "Lobby";
+  holding "Lobby" and, for an admin, "Admin", a link to `/admin` marked
+  current at every admin page. It comes and goes with the user stream's
+  `account` message, with no reload;
 - **the trail,** in the game room, "Lobby / Game 12", on the settings
-  page, "Lobby / Settings", and on the history page, "Lobby / History": a
+  page, "Lobby / Settings", on the history page, "Lobby / History", and
+  on the two admin pages, "Lobby / Admin": a
   `nav` named "Breadcrumb" whose "Lobby" is a link;
 - **"Next Game",** a link to the first of the games waiting on the
   person, less the one on screen, with how many wait in a badge, "1"
@@ -133,7 +137,8 @@ blurred, and its row is at most `--page-width-wide` wide. From the left:
 - **the account button,** a round button of the display name's initials,
   which opens a menu: "Signed in as", the display name, a "Settings" link
   and "Sign out". The name and initials follow the user stream's `account`
-  message with no reload.
+  message with no reload. An admin's has an amber ring (`--color-admin`),
+  which follows the stream too; its name and menu are the same as anyone's.
 
 The two menus are disclosures, not ARIA menus: a button with
 `aria-expanded` and a list reached by Tab (`Disclosure.tsx`). One closes
@@ -163,13 +168,17 @@ button always show.
 - `/games/$gameId` is the game room (`docs/game-room.md`).
 - `/settings` is the settings page (`docs/settings.md`).
 - `/history` is the history page (`docs/history.md`).
+- `/admin/users` and `/admin/audit` are the admin pages (`docs/admin.md`);
+  `/admin` leads to the first. They are flat routes, not children of an
+  `/admin` layout, so an unknown address under `/admin` shows the
+  not-found page without the admin tabs.
 - An address no route has shows a page saying so, with a link to the
   lobby.
 - The root lays the header above the page and gives the page at least the
   rest of the window's height, which the game room fills.
 - **Every page but the table in play has a greatest width,** a token in
   `tokens.css`: the lobby and the setup screen `--page-width-wide` (72
-  rem), the Game Over and abandoned games' pages, the settings and the history
+  rem), the Game Over and abandoned games' pages, the settings, the history and the admin pages
   `--page-width-medium` (56 rem), and the pages of text (sign-in, not found, the start failure, the
   loading line, the room's own lines) `--page-width` (40 rem).
 
@@ -213,12 +222,33 @@ button always show.
   its light and its dark value with `light-dark()`; the root's
   `color-scheme` chooses: the setting's light or dark, else the device's
   (`docs/settings.md`).
-- The light scheme is pale green-grey with an orange accent, and the dark
-  scheme deep green with a green accent. `web/src/styles/colours.test.ts`
-  checks, in both schemes, that muted text stands out from the background,
-  surface and muted colours by 4.5 to 1, the focus ring by 3 to 1, and
-  the text of a button from the accent by 4.5 to 1. The accent is light in
-  both schemes, so a button's text is dark in both.
+- **Three themes**, each with a light and a dark scheme. Standard is the
+  `:root` block: pale green-grey with an orange accent in light, deep green
+  with a green accent in dark. High Roller (deep red and gold) and Oldtime
+  (burgundy and cream) are each one block after it, selected by the root's
+  `data-theme` (`docs/settings.md`), and set only the colours they change;
+  every other token is Standard's. A new colour goes in the `:root` block,
+  and in a theme's block only where that theme needs its own value.
+- `web/src/styles/colours.test.ts` reads `tokens.css` as text and checks,
+  for every theme in both schemes, that text and muted text stand out from
+  the background, surface and muted colours by 4.5 to 1, the focus ring by
+  3 to 1, and the text of a button from the accent by 4.5 to 1. A theme's
+  block must keep the selector `:root[data-theme="<theme>"]` and write each
+  colour as `light-dark()` for the test to read it. Where the accent is
+  dark, as in High Roller's and Oldtime's light schemes, a button's text is
+  light.
+- **Oldtime's touches**, all under its selector, so that the other themes
+  download nothing of them: the large titles in Righteous, in capitals, by
+  composing `title` from `web/src/styles/title.module.css` (every heading at
+  `--font-size-title` or `--font-size-display`, and the brand's word, does);
+  a moving film grain over everything but an open modal dialog, still under
+  `prefers-reduced-motion`; and a pentagram over the page's content, under
+  the grain, at 8% of the accent and drawn as a mask over it
+  (`web/src/styles/oldtime.css`). The game room hides the page's pentagram
+  and has its own behind the table (`docs/game-room.md`). The font's files and
+  licence are in `web/src/styles/fonts/`. A file the page uses is imported
+  from under `web/src`, so that the build puts it in `assets/`: the
+  published site has only that folder and `index.html`.
 - The card's sizes are not tokens: the table's layout computes them for the
   space it has. The card keeps a white face in both schemes, and the same
   test checks the contrast against both
@@ -231,6 +261,32 @@ button always show.
   space and the words, as the strip above the hand does
   (`docs/game-room.md`). The table's arrangements follow from what fits
   (`docs/table-layout.md`).
+
+## Paged lists
+
+The finished games (`docs/history.md`), the admin's users and the audit
+log (`docs/admin.md`) are lists fetched a page at a time, by one shared
+code in `web/src/paging` and `web/src/live/retried.ts`.
+
+- `usePagedList(key, fetchPage)` holds the items listed, whether a further
+  page exists, `showMore` and `update`, which maps the items in place.
+  `key` names the list: a new one stops whatever is out, lists nothing
+  until its own first page, and fetches it. `fetchPage(pageToken, signal)`
+  is read when a page is asked for, so it may be made anew on each render.
+- **Fetched on opening, never refreshed.** Each opening asks afresh and
+  shows the loading line meanwhile. Nothing is kept between visits.
+- **Every failure but `UNAUTHENTICATED` is retried** by the back-off
+  (`retried`, held in `Services`), with the same arguments, until it is
+  answered: the place keeps its loading state, and the reconnecting
+  indicator reports the failure (`docs/live-state.md`). `UNAUTHENTICATED`
+  ends it; the session shows sign-in.
+- **Leaving stops it.** Unmounting, or a new `key`, aborts the request and
+  its retries, and an answer that arrives later is ignored.
+- `ShowMore` is the button under a list. While its request is out it is
+  disabled and reads "Loading…". When it goes after an answer, the focus
+  moves to the first item added, or the last listed when none was, by the
+  page's `focusItem(index)`; while it stays, the focus is put back on it.
+  Focus the person has moved elsewhere meanwhile is left where it is.
 
 ## Toasts
 
@@ -245,9 +301,9 @@ button always show.
   appeared, by the app's clock, or sooner when dismissed. A success raises
   none: what is on screen shows it.
 - A page that cannot load at all shows its error in the page, with a button
-  to try again, and raises no toast. The lists of finished games are the
-  exception: they are retried after every failure and show no error
-  (`docs/history.md`).
+  to try again, and raises no toast. The paged lists (see "Paged lists")
+  are the exception: they are retried after every failure and show no
+  error, so they heal themselves as the live lists do.
 - The reconnecting indicator shares the corner, below the toasts
   (`docs/live-state.md`). A stream's failure is reported there, not by a
   toast.
@@ -270,7 +326,9 @@ connection code (`docs/testing.md` has the general rules).
 - `web/src/test/finishedGames.ts` has `noFinishedGames`, a
   `ListFinishedGames` handler that answers no games, which every test
   that opens the lobby needs, and `finishedGameEntry(fields)`, a finished
-  game with whatever a test does not name filled in.
+  game with whatever a test does not name filled in. `web/src/test/admin.ts`
+  has `anAdminUser(fields)` and `anAuditEntry(fields)`, likewise, used by the
+  admin gallery too.
 - `renderApp({ server, path, languages, signOut, storage, scheme })`
   (`web/src/test/renderApp.tsx`) starts the whole app on the fake, at an
   address, in React's strict mode as the page does, and returns the

@@ -6,6 +6,7 @@ import { ErrorCode } from "../gen/nommie/v1/error_pb";
 import {
   ColourScheme,
   Locale,
+  Theme,
   type SetSettingRequest,
   type Settings,
 } from "../gen/nommie/v1/user_pb";
@@ -23,6 +24,7 @@ import { renderApp, t } from "../test/renderApp";
 
 afterEach(() => {
   document.documentElement.style.removeProperty("color-scheme");
+  delete document.documentElement.dataset.theme;
 });
 
 const translator = (locale: LocaleCode) =>
@@ -117,6 +119,13 @@ const schemeButton = (which: "light" | "dark" | "system") =>
   within(schemeGroup()).getByRole("button", {
     name: starting(t(`settings.colourScheme.${which}.label`)),
   });
+const themeGroup = () =>
+  screen.getByRole("group", { name: t("settings.theme.title") });
+const THEME_KEYS = ["standard", "high_roller", "oldtime"] as const;
+const themeButton = (which: (typeof THEME_KEYS)[number]) =>
+  within(themeGroup()).getByRole("button", {
+    name: starting(t(`settings.theme.${which}.label`)),
+  });
 const languageGroup = () =>
   screen.getByRole("group", { name: t("settings.language.title") });
 const OWN_NAMES: Record<LocaleCode, string> = {
@@ -147,7 +156,7 @@ const roundBox = () =>
   });
 
 describe("the page", () => {
-  it("has the heading Settings and four cards in order, offering no theme", async () => {
+  it("has the heading Settings and five cards in order: colour scheme, theme, language, card confirmation, pauses", async () => {
     const s = setup();
     await s.load();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
@@ -159,11 +168,11 @@ describe("the page", () => {
         .map((each) => each.textContent),
     ).toEqual([
       t("settings.colourScheme.title"),
+      t("settings.theme.title"),
       t("settings.language.title"),
       t("settings.confirmCardPlay.title"),
       t("settings.pauses.title"),
     ]);
-    expect(screen.queryByText(/theme/i)).toBeNull();
   });
 
   it("is not shown to someone signed out", async () => {
@@ -207,6 +216,7 @@ describe("the defaults", () => {
       "settings whose enums are unspecified",
       someSettings({
         colourScheme: ColourScheme.UNSPECIFIED,
+        theme: Theme.UNSPECIFIED,
         locale: Locale.UNSPECIFIED,
       }),
     ],
@@ -216,6 +226,9 @@ describe("the defaults", () => {
     expect(pressed(schemeButton("system"))).toBe("true");
     expect(pressed(schemeButton("light"))).toBe("false");
     expect(pressed(schemeButton("dark"))).toBe("false");
+    expect(pressed(themeButton("standard"))).toBe("true");
+    expect(pressed(themeButton("high_roller"))).toBe("false");
+    expect(pressed(themeButton("oldtime"))).toBe("false");
     expect(pressed(languageButton("browser"))).toBe("true");
     expect(confirmSwitch().getAttribute("aria-checked")).toBe("true");
     expect(field().value).toBe("2");
@@ -300,6 +313,84 @@ describe("the colour scheme card", () => {
     await s.load();
     await s.press(schemeButton("system"));
     expect(screen.getByText(/Using your system default/)).toBeTruthy();
+  });
+});
+
+describe("the theme card", () => {
+  it("is a group of three buttons in order, each named by its label and including its description, with no rule and no status line", async () => {
+    const s = setup();
+    await s.load();
+    const group = themeGroup();
+    const buttons = within(group).getAllByRole("button");
+    expect(buttons).toHaveLength(3);
+    // Nothing in the group but the buttons: no "or" rule between them.
+    expect(group.children).toHaveLength(3);
+    THEME_KEYS.forEach((which, i) => {
+      const label = escape(t(`settings.theme.${which}.label`));
+      const description = escape(t(`settings.theme.${which}.description`));
+      const named = within(group).getByRole("button", {
+        name: new RegExp(`^${label}.*${description}`),
+      });
+      expect(buttons.indexOf(named)).toBe(i);
+    });
+    // The group is the last thing in its card: no line of status under it.
+    expect(group.closest("section")?.lastElementChild).toBe(group);
+  });
+
+  it.each([
+    ["standard", Theme.STANDARD],
+    ["high_roller", Theme.HIGH_ROLLER],
+    ["oldtime", Theme.OLDTIME],
+  ] as const)(
+    "has %s pressed and the others not when it is in force",
+    async (which, value) => {
+      const s = setup({ settings: someSettings({ theme: value }) });
+      await s.load();
+      expect(within(themeGroup()).getAllByRole("button").map(pressed)).toEqual(
+        THEME_KEYS.map((each) => (each === which ? "true" : "false")),
+      );
+    },
+  );
+
+  it.each([
+    ["high_roller", Theme.HIGH_ROLLER],
+    ["oldtime", Theme.OLDTIME],
+  ] as const)(
+    "sends theme %s alone when pressed, and shows it pressed before the call is answered",
+    async (which, value) => {
+      const s = setup();
+      await s.load();
+      await s.press(themeButton(which));
+      expect(s.calls.map((call) => call.setting)).toEqual([
+        { case: "theme", value },
+      ]);
+      expect(pressed(themeButton(which))).toBe("true");
+      expect(pressed(themeButton("standard"))).toBe("false");
+    },
+  );
+
+  it("sends theme standard when it is pressed from another theme", async () => {
+    const s = setup({ settings: someSettings({ theme: Theme.OLDTIME }) });
+    await s.load();
+    await s.press(themeButton("standard"));
+    expect(s.calls.map((call) => call.setting)).toEqual([
+      { case: "theme", value: Theme.STANDARD },
+    ]);
+    expect(pressed(themeButton("standard"))).toBe("true");
+  });
+
+  it("sends nothing when the theme in force is pressed", async () => {
+    const s = setup({ settings: someSettings({ theme: Theme.HIGH_ROLLER }) });
+    await s.load();
+    await s.press(themeButton("high_roller"));
+    expect(s.calls).toHaveLength(0);
+  });
+
+  it("sends nothing when standard is pressed with no theme from the server", async () => {
+    const s = setup({ settings: null });
+    await s.load();
+    await s.press(themeButton("standard"));
+    expect(s.calls).toHaveLength(0);
   });
 });
 

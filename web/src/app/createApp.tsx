@@ -7,11 +7,11 @@ import { pickLocale, type Locale } from "../i18n/locale";
 import { MESSAGES } from "../i18n/messages";
 import { browserClock, type Clock } from "../live/clock";
 import { createConnectivity } from "../live/connectivity";
-import { createFinishedGames } from "../history/finishedGames";
 import { createGames } from "../live/games";
 import type { LiveDeps } from "../live/liveStream";
 import { createLobby } from "../live/lobby";
 import { createLiveUser } from "../live/liveUser";
+import { createRetried } from "../live/retried";
 import { browserWake, type Wake } from "../live/wake";
 import { createSession } from "../session/session";
 import { createSettings, pausesOf } from "../settings/settings";
@@ -89,7 +89,7 @@ export function createApp(options: AppOptions): ReactElement {
     games: createGames(api, toasts, live, () => pausesOf(settings.get())),
     lobby: createLobby(api, live),
     waiting: user,
-    finishedGames: createFinishedGames(api, live),
+    retried: createRetried(live),
     signOut: options.signOut,
   };
 
@@ -105,18 +105,24 @@ export function createApp(options: AppOptions): ReactElement {
     }
   });
   // Light or dark is set on the root, which the colours' `light-dark()`
-  // follow; with neither, the device's scheme applies.
-  const applyScheme = () => {
-    const scheme = settings.get().colourScheme;
-    const style = document.documentElement.style;
-    if (scheme === "system") {
-      style.removeProperty("color-scheme");
+  // follow; with neither, the device's scheme applies. The theme is an
+  // attribute on the root that the styles select on; Standard has none.
+  const applyLook = () => {
+    const { colourScheme, theme } = settings.get();
+    const root = document.documentElement;
+    if (colourScheme === "system") {
+      root.style.removeProperty("color-scheme");
     } else {
-      style.setProperty("color-scheme", scheme);
+      root.style.setProperty("color-scheme", colourScheme);
+    }
+    if (theme === "standard") {
+      delete root.dataset.theme;
+    } else {
+      root.dataset.theme = theme;
     }
   };
-  settings.subscribe(applyScheme);
-  applyScheme();
+  settings.subscribe(applyLook);
+  applyLook();
   void session.load();
 
   return <App services={services} router={createAppRouter(options.history)} />;

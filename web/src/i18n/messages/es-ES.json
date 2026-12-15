@@ -18,7 +18,8 @@
     "signingOut": "Cerrando sesión…",
     "brand": {
       "menu": "Menú de navegación de Nommie",
-      "lobby": "Sala"
+      "lobby": "Sala",
+      "admin": "Admin"
     },
     "trail": {
       "label": "Ruta de navegación",
@@ -433,6 +434,23 @@
       },
       "usingSystem": "Configuración del sistema: {scheme}."
     },
+    "theme": {
+      "kicker": "Pantalla",
+      "title": "Tema",
+      "description": "Elige el estilo de la mesa y de las páginas. Cada tema tiene una versión clara y otra oscura.",
+      "standard": {
+        "label": "Clásico",
+        "description": "El fieltro verde de una mesa de cartas clásica."
+      },
+      "high_roller": {
+        "label": "Gran apostador",
+        "description": "Las Vegas en rojo intenso y dorado."
+      },
+      "oldtime": {
+        "label": "Retro",
+        "description": "Burdeos y crema, con un toque art déco."
+      }
+    },
     "language": {
       "kicker": "Idioma",
       "title": "Idioma",
@@ -490,6 +508,52 @@
     "row": {
       "view": "Ver partida",
       "winner": "Ganador"
+    }
+  },
+  "admin": {
+    "sections": {
+      "label": "Secciones de administración",
+      "users": "Usuarios",
+      "audit": "Registro de auditoría"
+    },
+    "users": {
+      "search": "Buscar por nombre o correo electrónico",
+      "noMatches": "No hay usuarios que coincidan con tu búsqueda.",
+      "id": "ID {id}",
+      "joined": "Se unió el <time>{date}</time>",
+      "admin": "Admin"
+    },
+    "grant": {
+      "button": "Hacer admin",
+      "title": "¿Hacer admin a {name}?",
+      "body": "{email} podrá ver el correo de todos, eliminar cualquier partida y conceder o retirar el rol de admin.",
+      "working": "Concediendo…"
+    },
+    "revoke": {
+      "button": "Retirar admin",
+      "title": "¿Retirar el rol de admin a {name}?",
+      "body": "{email} pasará a ser un usuario normal.",
+      "working": "Retirando…"
+    },
+    "cancel": "Cancelar",
+    "audit": {
+      "empty": "Aún no se ha registrado nada.",
+      "granted": "{actor} hizo admin a {target}.",
+      "revoked": "{actor} retiró el rol de admin a {target}.",
+      "deleted": "{actor} eliminó la partida «{game}».",
+      "bootstrapped": "{target} se convirtió en admin al iniciar sesión, al no haber otro.",
+      "unknown": "Se registró un cambio que esta página no conoce.",
+      "person": "{name}: ID {id}",
+      "phase": {
+        "notStarted": "Sin empezar",
+        "inProgress": "En curso",
+        "finished": "Terminada",
+        "abandoned": "Abandonada"
+      }
+    },
+    "only": {
+      "title": "Han salido Admins y no puedes seguir el palo.",
+      "body": "Esta página es solo para admins."
     }
   }
 }

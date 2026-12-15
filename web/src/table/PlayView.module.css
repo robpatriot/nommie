@@ -124,6 +124,29 @@
   box-shadow: var(--shadow-elevated);
 }
 
+/*
+ * In Oldtime the pentagram lies in the frame, behind the seats, the trick
+ * and the cards, in place of the page's, which would lie over the cards.
+ */
+:global(:root[data-theme="oldtime"] body):has(.frame)::after {
+  display: none;
+}
+
+:global(:root[data-theme="oldtime"]) .frame {
+  position: relative;
+  isolation: isolate;
+}
+
+:global(:root[data-theme="oldtime"]) .frame::before {
+  content: "";
+  position: absolute;
+  inset: 3%;
+  z-index: -1;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--color-accent) 20%, transparent);
+  mask: var(--pentagram) center / contain no-repeat;
+}
+
 /* Beside the table, the column's width includes the gap before it. */
 .side {
   display: grid;

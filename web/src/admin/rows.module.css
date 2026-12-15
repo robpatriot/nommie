@@ -1,0 +1,86 @@
+/* Admin's rows take the look of the finished games'. */
+.list {
+  composes: list from "../history/FinishedRow.module.css";
+}
+
+.row {
+  composes: row from "../history/FinishedRow.module.css";
+}
+
+.row > * {
+  margin: 0;
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* A user's facts at the left and the button at the right, or below where there is no room. */
+.user {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+}
+
+.details {
+  display: grid;
+  flex: 1 1 16rem;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.details > * {
+  margin: 0;
+}
+
+.button {
+  flex: none;
+}
+
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.name {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.email {
+  overflow-wrap: anywhere;
+}
+
+.sentence {
+  overflow-wrap: anywhere;
+}
+
+/* The small print under a row's main line: ids, dates, a game's state. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.marker {
+  composes: marker from "../table/PlayerName.module.css";
+}
+
+.you {
+  composes: you from "../table/PlayerName.module.css";
+}
+
+/* Doubled, to win over the background the marker composes. */
+.marker.admin {
+  background: color-mix(in srgb, var(--color-admin) 35%, transparent);
+}

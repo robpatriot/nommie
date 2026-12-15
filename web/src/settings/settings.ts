@@ -6,6 +6,7 @@ import {
   Locale as LocaleSetting,
   type SetSettingRequest,
   type Settings,
+  Theme,
 } from "../gen/nommie/v1/user_pb";
 import { LOCALES, type Locale } from "../i18n/locale";
 import type { PauseSettings } from "../live/display";
@@ -14,6 +15,7 @@ import type { Toasts } from "../toast/toasts";
 /** The settings as the page acts on them, with every choice resolved. */
 export interface Shown {
   readonly colourScheme: "system" | "light" | "dark";
+  readonly theme: "standard" | "high_roller" | "oldtime";
   readonly locale: "browser" | Locale;
   /** Whether a card is chosen first and then played by the strip's button. */
   readonly confirmCardPlay: boolean;
@@ -23,11 +25,8 @@ export interface Shown {
   readonly pauseAtRoundEnd: boolean;
 }
 
-/** One setting and its new value. The theme is not the page's to change. */
-export type Change = Exclude<
-  SetSettingRequest["setting"],
-  { case: undefined } | { case: "theme" }
->;
+/** One setting and its new value. */
+export type Change = Exclude<SetSettingRequest["setting"], { case: undefined }>;
 
 /**
  * The person's settings: the server's, with the page's own changes laid on
@@ -40,7 +39,7 @@ export type Change = Exclude<
  * pressed twice quickly back to its first value. Calls for one setting go
  * one at a time, and only the newest value waits to go.
  *
- * The colour scheme and the locale shown are copied to the browser's
+ * The colour scheme, the theme and the locale shown are copied to the browser's
  * storage while someone is signed in, as a hint for the moments before
  * `GetMe` answers on the next load; the store starts from that copy.
  */
@@ -61,6 +60,7 @@ export interface SettingsStore {
 
 export const DEFAULT_SETTINGS: Shown = {
   colourScheme: "system",
+  theme: "standard",
   locale: "browser",
   confirmCardPlay: true,
   pauseMs: 2000,
@@ -68,8 +68,9 @@ export const DEFAULT_SETTINGS: Shown = {
   pauseAtRoundEnd: true,
 };
 
-/** The keys of the browser's copy. The script in index.html reads the first. */
+/** The keys of the browser's copy. The script in index.html reads the first two. */
 export const COLOUR_SCHEME_KEY = "nommie.colour_scheme";
+export const THEME_KEY = "nommie.theme";
 export const LOCALE_KEY = "nommie.locale";
 
 /** The holds the settings ask for. */
@@ -192,6 +193,7 @@ function resolved(settings: Settings | undefined): Shown {
   return {
     colourScheme:
       colourSchemeOf(settings.colourScheme) ?? DEFAULT_SETTINGS.colourScheme,
+    theme: themeOf(settings.theme) ?? DEFAULT_SETTINGS.theme,
     locale: localeOf(settings.locale) ?? DEFAULT_SETTINGS.locale,
     confirmCardPlay: settings.confirmCardPlay,
     pauseMs: settings.pauseMs,
@@ -208,6 +210,8 @@ function applied(shown: Shown, change: Change): Shown {
         ...shown,
         colourScheme: colourSchemeOf(change.value) ?? shown.colourScheme,
       };
+    case "theme":
+      return { ...shown, theme: themeOf(change.value) ?? shown.theme };
     case "locale":
       return { ...shown, locale: localeOf(change.value) ?? shown.locale };
     case "confirmCardPlay":
@@ -224,6 +228,7 @@ function applied(shown: Shown, change: Change): Shown {
 function same(a: Shown, b: Shown): boolean {
   return (
     a.colourScheme === b.colourScheme &&
+    a.theme === b.theme &&
     a.locale === b.locale &&
     a.confirmCardPlay === b.confirmCardPlay &&
     a.pauseMs === b.pauseMs &&
@@ -240,6 +245,16 @@ const COLOUR_SCHEMES: Partial<Record<ColourScheme, Shown["colourScheme"]>> = {
 
 function colourSchemeOf(value: ColourScheme): Shown["colourScheme"] | null {
   return COLOUR_SCHEMES[value] ?? null;
+}
+
+const THEMES: Partial<Record<Theme, Shown["theme"]>> = {
+  [Theme.STANDARD]: "standard",
+  [Theme.HIGH_ROLLER]: "high_roller",
+  [Theme.OLDTIME]: "oldtime",
+};
+
+function themeOf(value: Theme): Shown["theme"] | null {
+  return THEMES[value] ?? null;
 }
 
 const LOCALE_SETTINGS: Partial<Record<LocaleSetting, Shown["locale"]>> = {
@@ -269,6 +284,18 @@ export function colourSchemeSetting(
   }
 }
 
+/** The setting that names a theme shown. */
+export function themeSetting(theme: Shown["theme"]): Theme {
+  switch (theme) {
+    case "standard":
+      return Theme.STANDARD;
+    case "high_roller":
+      return Theme.HIGH_ROLLER;
+    case "oldtime":
+      return Theme.OLDTIME;
+  }
+}
+
 /** The setting that names a locale shown. */
 export function localeSetting(locale: Shown["locale"]): LocaleSetting {
   switch (locale) {
@@ -292,9 +319,11 @@ export function localeSetting(locale: Shown["locale"]): LocaleSetting {
 
 function fromCopy(storage: Storage | null): Shown {
   let scheme: string | null = null;
+  let theme: string | null = null;
   let locale: string | null = null;
   try {
     scheme = storage?.getItem(COLOUR_SCHEME_KEY) ?? null;
+    theme = storage?.getItem(THEME_KEY) ?? null;
     locale = storage?.getItem(LOCALE_KEY) ?? null;
   } catch {
     // No copy.
@@ -305,6 +334,10 @@ function fromCopy(storage: Storage | null): Shown {
       scheme === "light" || scheme === "dark"
         ? scheme
         : DEFAULT_SETTINGS.colourScheme,
+    theme:
+      theme === "high_roller" || theme === "oldtime"
+        ? theme
+        : DEFAULT_SETTINGS.theme,
     locale: LOCALES.find((each) => each === locale) ?? DEFAULT_SETTINGS.locale,
   };
 }
@@ -315,6 +348,11 @@ function writeCopy(storage: Storage | null, shown: Shown) {
       storage?.removeItem(COLOUR_SCHEME_KEY);
     } else {
       storage?.setItem(COLOUR_SCHEME_KEY, shown.colourScheme);
+    }
+    if (shown.theme === "standard") {
+      storage?.removeItem(THEME_KEY);
+    } else {
+      storage?.setItem(THEME_KEY, shown.theme);
     }
     if (shown.locale === "browser") {
       storage?.removeItem(LOCALE_KEY);
@@ -329,6 +367,7 @@ function writeCopy(storage: Storage | null, shown: Shown) {
 function removeCopy(storage: Storage | null) {
   try {
     storage?.removeItem(COLOUR_SCHEME_KEY);
+    storage?.removeItem(THEME_KEY);
     storage?.removeItem(LOCALE_KEY);
   } catch {
     // The copy is left as it was.

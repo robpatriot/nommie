@@ -74,7 +74,8 @@ const FIXTURES: readonly HistoryFixture[] = [
  * them, in each situation of the fixtures, at several widths, with no
  * server and no sign-in. Only development builds have it, at
  * `/dev/history`. `?fixture=<id>&width=<px>` shows one alone, for a
- * screenshot; `&locale=` chooses the language.
+ * screenshot; `&locale=` chooses the language, and `&theme=` and
+ * `&scheme=` the look.
  */
 export function HistoryGallery({ search }: { search: string }) {
   const params = new URLSearchParams(search);

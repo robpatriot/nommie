@@ -26,6 +26,8 @@
   --color-success: light-dark(#47b575, #78e5ab);
   /* The winner of a trick: gold, apart from the accent of a choice. */
   --color-winner: light-dark(#d9a400, #f2c84b);
+  /* The ring of an admin's account button: amber, apart from the winner's gold. */
+  --color-admin: light-dark(#fbbf24, #fbbf24);
   --color-shadow: light-dark(#000000, #000000);
   --color-marker: color-mix(in srgb, var(--color-text) 12%, transparent);
   --color-highlight: color-mix(in srgb, var(--color-accent) 15%, transparent);
@@ -64,6 +66,8 @@
 
   --font-body: system-ui, sans-serif;
   --font-mono: ui-monospace, monospace;
+  /* Large titles in Oldtime. A character the face lacks comes from the body's. */
+  --font-title: Righteous, var(--font-body);
   --font-size-tiny: 0.75rem;
   --font-size-small: 0.875rem;
   --font-size-body: 1rem;
@@ -99,4 +103,48 @@
   /* The least width of a part of a page that sits beside another where both fit. */
   --part-width: 17rem;
   --stat-width: 5.5rem;
+}
+
+/*
+ * The other themes, chosen by the attribute on the root. Each sets only the
+ * colours it changes; every other token is Standard's. The same test checks
+ * each theme's text and focus ring against its grounds.
+ */
+:root[data-theme="high_roller"] {
+  --color-background: light-dark(#f5f5dc, #1a0a0a);
+  --color-surface: light-dark(#fffef8, #2a1515);
+  --color-muted: light-dark(#f8f2e8, #1f0f0f);
+  --color-text: light-dark(#2a0a0a, #fff0e6);
+  --color-text-muted: light-dark(#8a5a5a, #b08870);
+  --color-border: light-dark(#d4a574, #5a3030);
+  --color-accent: light-dark(#c41e3a, #ff6b6b);
+  --color-accent-text: light-dark(#fff5f5, #2a0a0a);
+  --color-danger: light-dark(#dc2626, #f87171);
+  --color-focus: light-dark(#a67c00, #ffd700);
+  --color-success: light-dark(#16a34a, #4ade80);
+  --color-winner: light-dark(#daa520, #ffd700);
+  --color-felt-highlight: light-dark(#8b2a3a, #6a1a2a);
+  --color-felt-base: light-dark(#5a1a2a, #3a0a1a);
+  --color-felt-shadow: light-dark(#2a0a1a, #1a0005);
+  --color-trump-outline: light-dark(transparent, #fff0e6);
+}
+
+:root[data-theme="oldtime"] {
+  --color-background: light-dark(#fef9f5, #0f0508);
+  --color-surface: light-dark(#fffcfa, #1a0a10);
+  --color-muted: light-dark(#faede8, #251015);
+  --color-text: light-dark(#2d0510, #fce1b8);
+  --color-text-muted: light-dark(#7a3545, #c96e87);
+  --color-border: light-dark(#e8bac5, #4a2030);
+  --color-accent: light-dark(#ac0130, #c96e87);
+  --color-accent-text: light-dark(#fce1b8, #0f0508);
+  --color-danger: light-dark(#ac0130, #d94060);
+  --color-focus: light-dark(#ac0130, #c96e87);
+  --color-success: light-dark(#9a7840, #c5a870);
+  --color-winner: light-dark(#d5a765, #fce1b8);
+  --color-shadow: light-dark(#030002, #030002);
+  --color-felt-highlight: light-dark(#5a1828, #4a1020);
+  --color-felt-base: light-dark(#2d0510, #251015);
+  --color-felt-shadow: light-dark(#150208, #0f0508);
+  --color-trump-outline: light-dark(transparent, #fce1b8);
 }

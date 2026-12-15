@@ -157,7 +157,7 @@ never gives up.
 ## The back-off
 
 All in `timings.ts` and `backoff.ts`, used by the streams, by start-up and
-by the requests for finished games (`docs/history.md`) alike, with the two
+by the requests of the paged lists (`docs/web-app.md`, "Paged lists") alike, with the two
 silence limits beside them:
 
 | Constant                 | Value  | Meaning                                                       |
@@ -178,7 +178,7 @@ silence limits beside them:
 
 ## The reconnecting indicator
 
-- Each stream, start-up while it retries, and a request for finished games
+- Each stream, start-up while it retries, and a request of a paged list
   while it retries, reports to `connectivity` whether it works. The indicator shows while any of them has not worked
   for `INDICATOR_DELAY_MS`, and clears itself when they all work again. A
   server restarting for a deploy therefore shows nothing.

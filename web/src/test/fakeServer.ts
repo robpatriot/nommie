@@ -8,6 +8,7 @@ import {
   type Transport,
 } from "@connectrpc/connect";
 import { TRACE_ID_HEADER } from "../api/traceId";
+import { AdminService } from "../gen/nommie/v1/admin_pb";
 import { ErrorCode, ErrorDetailSchema } from "../gen/nommie/v1/error_pb";
 import { GameService } from "../gen/nommie/v1/game_service_pb";
 import { LobbyService } from "../gen/nommie/v1/lobby_pb";
@@ -29,6 +30,7 @@ export interface FakeHandlers {
   readonly user?: Partial<ServiceImpl<typeof UserService>>;
   readonly game?: Partial<ServiceImpl<typeof GameService>>;
   readonly lobby?: Partial<ServiceImpl<typeof LobbyService>>;
+  readonly admin?: Partial<ServiceImpl<typeof AdminService>>;
 }
 
 /** A call as the server received it. */
@@ -79,6 +81,7 @@ export function createFakeServer(handlers: FakeHandlers = {}): FakeServer {
       router.service(UserService, handlers.user ?? {});
       router.service(GameService, handlers.game ?? {});
       router.service(LobbyService, handlers.lobby ?? {});
+      router.service(AdminService, handlers.admin ?? {});
     },
     { router: { interceptors: [record] } },
   );
@@ -155,6 +158,9 @@ const CONNECT_CODES: Partial<Record<ErrorCode, Code>> = {
   [ErrorCode.VERSION_CONFLICT]: Code.Aborted,
   [ErrorCode.NOT_HOST]: Code.PermissionDenied,
   [ErrorCode.NOT_SEATED]: Code.PermissionDenied,
+  [ErrorCode.NOT_ADMIN]: Code.PermissionDenied,
+  [ErrorCode.USER_NOT_FOUND]: Code.NotFound,
+  [ErrorCode.INVALID_CURSOR]: Code.InvalidArgument,
 };
 
 /**

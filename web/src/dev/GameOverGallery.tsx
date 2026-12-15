@@ -144,7 +144,7 @@ const FIXTURES: readonly GameOverFixture[] = [
  * fixtures, at several widths, with no server and no sign-in. Only
  * development builds have it, at `/dev/gameover`.
  * `?fixture=<id>&width=<px>` shows one alone, for a screenshot; `&locale=`
- * chooses the language.
+ * chooses the language, and `&theme=` and `&scheme=` the look.
  */
 export function GameOverGallery({ search }: { search: string }) {
   const params = new URLSearchParams(search);

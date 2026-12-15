@@ -3,7 +3,12 @@ import { useLocale, useTranslations } from "use-intl";
 import { useServices, useSettings, useSystemScheme } from "../app/services";
 import { LOCALES, pickLocale } from "../i18n/locale";
 import { formatSeconds, parseSeconds } from "./seconds";
-import { colourSchemeSetting, localeSetting, type Shown } from "./settings";
+import {
+  colourSchemeSetting,
+  localeSetting,
+  themeSetting,
+  type Shown,
+} from "./settings";
 import styles from "./SettingsPage.module.css";
 
 /**
@@ -17,6 +22,7 @@ export function SettingsPage() {
     <main className={styles.page}>
       <h1 className={styles.title}>{t("title")}</h1>
       <ColourSchemeCard />
+      <ThemeCard />
       <LanguageCard />
       <ConfirmCardPlayCard />
       <PausesCard />
@@ -168,6 +174,43 @@ function ColourSchemeCard() {
           {t("usingSystem", { scheme: t(`${device}.label`) })}
         </p>
       )}
+    </Card>
+  );
+}
+
+const THEMES = [
+  { theme: "standard", emoji: "🎲" },
+  { theme: "high_roller", emoji: "🎰" },
+  { theme: "oldtime", emoji: "🔥" },
+] as const;
+
+function ThemeCard() {
+  const t = useTranslations("settings.theme");
+  const { settings } = useServices();
+  const { theme: inForce } = useSettings();
+  const titleId = useId();
+
+  return (
+    <Card
+      kicker={t("kicker")}
+      title={t("title")}
+      titleId={titleId}
+      description={t("description")}
+    >
+      <div className={styles.options} role="group" aria-labelledby={titleId}>
+        {THEMES.map(({ theme, emoji }) => (
+          <OptionButton
+            key={theme}
+            pressed={inForce === theme}
+            emoji={emoji}
+            label={t(`${theme}.label`)}
+            description={t(`${theme}.description`)}
+            onPress={() => {
+              settings.change({ case: "theme", value: themeSetting(theme) });
+            }}
+          />
+        ))}
+      </div>
     </Card>
   );
 }

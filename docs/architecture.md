@@ -172,10 +172,12 @@ The front end, in `web/src/`:
 |---|---|
 | `app` | `createApp`, the one way the app starts; routing; the services components reach with `useServices()` |
 | `api` | The API client, its single error shape (`ApiError`) and trace ids |
-| `live` | Live objects that hold each stream, its back-off and the reconnecting indicator |
+| `live` | Live objects that hold each stream, its back-off and the reconnecting indicator, and the retrying of a paged list's calls |
 | `game` | The game room page |
 | `lobby` | The lobby page, at `/`, and its Join, Rejoin and Delete |
-| `history` | A person's finished games: their rows, the history page at `/history`, and fetching them |
+| `history` | A person's finished games: their rows and the history page at `/history` |
+| `admin` | The admin pages: the users, granting and revoking the admin role, the audit log |
+| `paging` | Lists fetched a page at a time, and their "Show more" |
 | `dialog` | The modal dialogs pages share |
 | `table` | Drawing the table, and its layout, calculated from the size available |
 | `pages`, `session`, `toast`, `errors` | Other pages, who is signed in, error toasts, how an error is shown |
@@ -238,6 +240,7 @@ through; the `justfile` names the everyday commands.
 | Streams in the page | `docs/live-state.md` |
 | The lobby | `docs/lobby.md` |
 | Finished games: the lobby's panel and the history page | `docs/history.md` |
+| The admin pages | `docs/admin.md` |
 | The game room | `docs/game-room.md` |
 | A person's settings in the page | `docs/settings.md` |
 | The table's layout | `docs/table-layout.md` |

@@ -144,6 +144,14 @@ All places are in pixels from the top left corner of the space.
 - `pills`: where they go (`place`), and a rectangle for each: `bids` at the
   trick area's top left and `trump` at its top right. No pill lies over a
   card of the trick or its label, wherever its cards may go.
+- `pictures`: a `left` and a `right` rectangle, each `pictureWidth` by
+  `pictureHeight`, or null. Only the cross table has them, and only where
+  the space between the trick area's side and the trick's box is at least
+  `pictureWidth` and `pictureClear` on either side. Each is centred across
+  that space and down the space between the pills' lower edge and the area's
+  lower edge, so it overlaps neither the box nor a pill. The layout knows
+  nothing of themes: it always says where they would go, and the styles
+  draw them in Oldtime alone (`docs/game-room.md`).
 - `hand`: its strip, a gap below everything else and the table's full
   width, which holds the control that plays a card (`docs/game-room.md`);
   its area, a gap below the strip and as wide; and a place for each card.

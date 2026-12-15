@@ -39,37 +39,24 @@ server offers none, and filtering only the pages loaded would mislead.
 
 When the button goes after an answer, the focus moves to the "View game"
 link of the first game added, or of the last game listed when none was
-added, so it is not lost with the button. While the button stays, the
-focus is put back on it. Focus the person has moved elsewhere meanwhile is
-left where it is.
+added, so it is not lost with the button (`ShowMore`, `docs/web-app.md`,
+"Paged lists").
 
 The column is at most `--page-width-medium` wide.
 
 ## Fetching
 
-`createFinishedGames` (`finishedGames.ts`), held in `Services` as
-`finishedGames`, asks for one page with `page(pageSize, pageToken,
-stop)`. `useFinishedGames(pageSize)` holds the games listed, whether a
-further page exists, and `showMore`.
-
-- **Fetched on opening, never refreshed.** Each opening of the lobby or
-  the page asks afresh and shows the loading line meanwhile. Nothing is
-  kept between pages or visits.
-- **Every failure but `UNAUTHENTICATED` is retried** by the back-off, with
-  the same arguments, until it is answered, and no error shows in place:
-  the place keeps its loading state, and the reconnecting indicator
-  reports the failure (`docs/live-state.md`). This is the exception to the
-  rule that a page which cannot load shows its error with a retry button
-  (`docs/web-app.md`, "Toasts"): the live lists beside the panel heal
-  themselves after a dropped connection, and so does the panel.
-- `UNAUTHENTICATED` ends it; the session shows sign-in, as after any call.
-- **Leaving stops it.** Unmounting aborts the request and its retries, and
-  an answer that arrives later is ignored.
+`useFinishedGames(pageSize)` (`useFinishedGames.ts`) names
+`ListFinishedGames` to the shared paged list (`docs/web-app.md`, "Paged
+lists"), which fetches on opening, never refreshes, retries every failure
+but `UNAUTHENTICATED` with no error shown, and stops when the page is left.
+The lobby asks for five, the history page for twenty at a time.
 
 ## The gallery
 
 `/dev/history`, in development builds only, shows the lobby's panel and
 the history page's list for each fixture at 320, 480, 900 and 1280 px.
 `?fixture=<id>&width=<px>` shows one alone; `&locale=` chooses the
-language. Its fixtures are built with `finishedGameEntry`
+language, and `&theme=` and `&scheme=` the look, as in the table's gallery
+(`docs/game-room.md`). Its fixtures are built with `finishedGameEntry`
 (`web/src/test/finishedGames.ts`), which the tests use too.
