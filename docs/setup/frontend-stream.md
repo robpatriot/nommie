@@ -1,14 +1,9 @@
 # Front end: the rest of step 7
 
-Step 7 is the front end, planned as eight steps. The first seven are
-done: the layout function, the app's foundations, the live-state object,
-the read-only table, moves, pauses with the displayed moment, and the
-setup screen, the room's actions, Game Over and the tests in a real
-browser, described in `docs/table-layout.md`, `docs/web-app.md`,
-`docs/live-state.md`, `docs/game-room.md` and `docs/testing.md`. The first
-parts of the eighth, the lobby and the header, and settings, are done too
-(`docs/lobby.md`, "Who is signed in" in `docs/web-app.md`, and
-`docs/settings.md`). This file holds what is left.
+Step 7 is the front end. What is built is described in
+`docs/table-layout.md`, `docs/web-app.md`, `docs/live-state.md`,
+`docs/game-room.md`, `docs/lobby.md`, `docs/settings.md` and
+`docs/testing.md`. This file holds what is left.
 
 Read before working here: the decisions D-05, D-33 to D-37 and D-42,
 with "Errors" in `docs/api.md`. Read
@@ -22,17 +17,13 @@ building it.
 **v2's look is the starting point (D-33).** Plan each part to look and
 behave as v2's did, written afresh. Then propose improvements one at a
 time, each with its reason, and build those agreed. Do not design a new
-look from the decisions alone: the first plan for moves did, and was
-turned down.
+look from the decisions alone.
 
 ## The steps left
 
-**The eighth step: the lobby lists, the history, settings, admin and the
-guide.** The back end for all of them is built (`docs/api.md`). It is done
-in parts, in the order below, the lobby and the header and then settings
-having come first, each with its own design session, branch
-and pull request. They barely touch one another, so each is a diff that can
-be read at one sitting, and a fault in one holds up none of the others.
+**The eighth step**, in parts, in the order below, each with its own
+design session, branch and pull request. The back end for all of them is
+built (`docs/api.md`).
 
 1. **The history.** The lobby's five finished games and the page of all of
    them. It is the first part with plain request-and-response data, and
@@ -66,7 +57,6 @@ be read at one sitting, and a fault in one holds up none of the others.
 - **To judge by eye in the table gallery** (`/dev/table?confirm=off`): the
   one-press status line in the strip, in the button's place, at the
   smallest cards and in German, where it is cut short with an ellipsis.
-
 - **To judge on a real phone:** where the side column is below the table,
   the bid and trump panel is below the hand, as in v2. The bid field, and
   the first trump tile, take the focus on the viewer's turn, which scrolls
@@ -75,8 +65,8 @@ be read at one sitting, and a fault in one holds up none of the others.
   (bottom, left, top, right), as v2's did. Under the stacked seats of a
   narrow screen the words match nothing on the table.
 - **To raise:** in es-ES at the narrowest screens a seat's "Apuesta 2" and
-  "Bazas 0" are cut off at the seat's edges. It predates moves.
-- Every size is in `METRICS`, chosen by arithmetic and not changed since.
+  "Bazas 0" are cut off at the seat's edges.
+- Every size is in `METRICS`, chosen by arithmetic and never judged by eye.
   To judge: the largest card, `cardWidthMax` (88 px), leaves a large window
   mostly empty.
 - To try: a slight rotation of each card of the cross (D-36).
@@ -156,7 +146,6 @@ be read at one sitting, and a fault in one holds up none of the others.
   first. Alone, one return to the game's page moves the second to the
   other; with the fault tests opening connections at the same time, where
   it lands is close to chance.
-
 - jsdom (31) implements no `showModal()` or `close()` on `<dialog>`. The
   test setup stands in for both; the dialog handles Escape and the
   backdrop itself so its tests exercise its own code.
@@ -166,47 +155,3 @@ be read at one sitting, and a fault in one holds up none of the others.
   handlers that use it, even when the ref is read only in those handlers.
   Keep the ref and its handlers in one component, as `ConfirmedButton`
   does.
-
-## v2's tests of moves
-
-Step 5 went through section K of `v2-test-scenarios.md` (bidding, trump
-selection, trick play, optimistic updates, rollback, action dispatch, phase
-controls) and the game room's lines of section G (D-41). Each line has a
-test in `web/src/game/moves.test.tsx`, `web/src/live/pendingMove.test.ts`
-or `web/src/table/withPending.test.ts`, except these, which no longer
-apply:
-
-- A bid out of range clamped on blur and on submit: a typed bid is never
-  changed (D-36).
-- "Bid must be at least {min}": the least is always 0 and the field takes
-  only digits.
-- The allowed range shown before the viewer's turn: the server lists the
-  bids only on it, and the page holds no rule.
-- The submit button named after the value ("Submit bid of 4"), and reading
-  "Submitting" while pending: the form goes as soon as the bid is made.
-- The previous round's bids on the seats and "Last round's final position"
-  during bidding: the seats show this round's bids (D-33), and the last
-  trick is held for the pause, not for the whole of bidding.
-- "Hand will appear once available" for an empty hand: an empty hand keeps
-  its place and says nothing.
-- The "Legal cards:" hint: replaced by "Any card" (D-36).
-- A toast on a successful bid, trump or card (D-36).
-- Every rollback test: nothing is edited locally, so nothing is rolled
-  back. The tests of a refused move stand in their place.
-- A bid with no game held shows a toast: no control exists without a game.
-
-## v2's tests of pauses and the history
-
-Step 6 went through the lines of `v2-test-scenarios.md` on the held trick
-and the score history. "Pausing..." on the disabled play button, the last
-trick shown between rounds, and the score sheet's rows have tests in
-`web/src/game` and `web/src/live`. These no longer apply:
-
-- The Bidding view's "Last round's final position": the seats show this
-  round's bids, and the last trick is held for the pause, not for the whole
-  of bidding.
-- The "Show score history" button disabled while history loads: nothing is
-  fetched, so there is no loading state.
-- History fetched once when the room mounts, refreshed on return, and
-  refetched when the cache ends before the final round: the history is
-  read from the snapshot.
