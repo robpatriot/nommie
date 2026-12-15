@@ -1,10 +1,14 @@
 //go:build integration
 
 // Package storagetest brings a stored game to a late point of play cheaply,
-// for tests that need such a game but not the play that leads to it.
+// for tests that need such a game but not the play that leads to it: by
+// moving a game on, or by copying the fixture game that every run's template
+// database holds.
 package storagetest
 
 import (
+	"context"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -34,43 +38,62 @@ func Advance(t testing.TB, db *pgxpool.Pool, id storage.GameID, at time.Time, do
 		if err != nil {
 			return err
 		}
-		for !done(g.State) {
-			seat, ok := engine.ToAct(g.State)
-			if !ok {
-				t.Fatalf("storagetest: no move is due in a %T, and done does not hold", g.State)
-			}
-			legal := engine.LegalActions(g.State)
-			if len(legal) == 0 {
-				t.Fatalf("storagetest: seat %d is to act in a %T and has no legal action", seat, g.State)
-			}
-			after, events, err := engine.Apply(g.State, seat, legal[0])
-			if err != nil {
-				t.Fatalf("storagetest: seat %d: %+v refused: %v", seat, legal[0], err)
-			}
-			if g, err = storage.Save(ctx, tx, g, after, events, at); err != nil {
-				return err
-			}
-		}
-		game = g
-		return nil
+		game, err = playFirstLegal(ctx, tx, g, at, done, nil)
+		return err
 	})
 	if err != nil {
 		t.Fatalf("storagetest: advancing game %d: %v", id, err)
 	}
 	read := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 	err = pgx.BeginTxFunc(ctx, db, read, func(tx pgx.Tx) error {
-		loaded, err := storage.Load(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		if !reflect.DeepEqual(loaded, game) {
-			t.Fatalf("storagetest: game %d loads as\n%+v\nwant the game the moves made\n%+v", id, loaded, game)
-		}
-		return nil
+		return requireLoadsAs(ctx, tx, game)
 	})
 	if err != nil {
-		t.Fatalf("storagetest: loading game %d: %v", id, err)
+		t.Fatalf("storagetest: %v", err)
 	}
+}
+
+// playFirstLegal makes the engine's first legal move for the seat to act,
+// saving each as a change of its own at the instant at, until done holds of
+// the state. seen, if given, is called with the game as it starts and after
+// every save. It fails if no move is due before done holds.
+func playFirstLegal(ctx context.Context, tx pgx.Tx, g storage.Game, at time.Time, done func(engine.State) bool, seen func(storage.Game)) (storage.Game, error) {
+	if seen != nil {
+		seen(g)
+	}
+	for !done(g.State) {
+		seat, ok := engine.ToAct(g.State)
+		if !ok {
+			return storage.Game{}, fmt.Errorf("no move is due in a %T, and done does not hold", g.State)
+		}
+		legal := engine.LegalActions(g.State)
+		if len(legal) == 0 {
+			return storage.Game{}, fmt.Errorf("seat %d is to act in a %T and has no legal action", seat, g.State)
+		}
+		after, events, err := engine.Apply(g.State, seat, legal[0])
+		if err != nil {
+			return storage.Game{}, fmt.Errorf("seat %d: %+v refused: %w", seat, legal[0], err)
+		}
+		if g, err = storage.Save(ctx, tx, g, after, events, at); err != nil {
+			return storage.Game{}, err
+		}
+		if seen != nil {
+			seen(g)
+		}
+	}
+	return g, nil
+}
+
+// requireLoadsAs fails unless the game loads as want.
+func requireLoadsAs(ctx context.Context, tx pgx.Tx, want storage.Game) error {
+	loaded, err := storage.Load(ctx, tx, want.ID)
+	if err != nil {
+		return err
+	}
+	if !reflect.DeepEqual(loaded, want) {
+		return fmt.Errorf("game %d loads as\n%+v\nwant the game the moves made\n%+v", want.ID, loaded, want)
+	}
+	return nil
 }
 
 // RoundBegun holds from the start of round n's bidding: the moment the next

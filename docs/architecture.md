@@ -162,7 +162,7 @@ Go packages, in `internal/`, from the rules outwards:
 | `config` | The only reader of the environment |
 | `trace` | Trace ids and the log handler that adds them |
 | `simulator` | The simulator's games and records |
-| `fakeidp`, `testdb`, `storage/storagetest` | Test support: the fake identity provider, per-test databases, stored games brought to a late point of play |
+| `fakeidp`, `testdb`, `storage/storagetest` | Test support: the fake identity provider, per-test databases, stored games brought to a late point of play or copied from the fixture game |
 | `stagingcheck` | The staging check: tests of local staging as a whole |
 | `gen` | Generated from `proto/`; never edited |
 

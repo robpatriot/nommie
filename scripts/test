@@ -133,7 +133,8 @@ drop_test_databases() {
 # prepare_test_databases: starts Postgres if it is not running, then builds
 # the databases the integration tests use. The schema is applied once,
 # here, by the migration runner that production uses; no test creates it.
-#   - the template, which each test that commits clones for itself;
+#   - the template, which each test that commits clones for itself, with
+#     the fixture game played into it;
 #   - the shared database, for tests that roll back.
 # Every checkout on this machine shares the one server, and runs overlap. So
 # the names are this run's alone: they carry the checkout's slug and a
@@ -151,6 +152,13 @@ prepare_test_databases() {
   }
   out=$(DATABASE_URL=$TEST_DB_SERVER/${test_db_run}template go run ./cmd/migrate 2>&1) || {
     printf 'migrating the template database failed:\n%s\n' "$out"
+    return 1
+  }
+  # The fixture game, which tests copy when they need a finished game or
+  # one late in play (internal/storage/storagetest). It goes into the
+  # template, so the shared database and every test's copy hold it.
+  out=$(go run -tags integration ./internal/storage/storagetest/buildfixture "$TEST_DB_SERVER/${test_db_run}template" 2>&1) || {
+    printf 'building the fixture game failed:\n%s\n' "$out"
     return 1
   }
   out=$(scripts/databases sql 2>&1 <<<"CREATE DATABASE ${test_db_run}shared TEMPLATE ${test_db_run}template;") || {

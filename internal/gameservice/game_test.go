@@ -4,21 +4,40 @@ package gameservice_test
 
 import (
 	"testing"
+	"time"
 
+	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
+	"github.com/robpatriot/nommie/internal/storage"
 	"github.com/robpatriot/nommie/internal/storage/storagetest"
 )
 
+// copyWith stores a copy of the fixture game, finished for round zero, else at
+// the start of that round's bidding. The humans take the first seats in order,
+// the first hosting, and the default AI takes the others.
+func (e *env) copyWith(round int, humans ...engine.PlayerID) storage.GameID {
+	e.t.Helper()
+	now := time.Now()
+	c := storagetest.Copy{Name: "table", Host: humans[0], Created: now, Started: now, Ended: now, Round: round}
+	for seat := range c.Seats {
+		if seat < len(humans) {
+			c.Seats[seat] = engine.Human{Player: humans[seat], Joined: seat + 1}
+		} else {
+			c.Seats[seat] = ai.Default()
+		}
+	}
+	return storagetest.CopyFinished(e.t, e.pool, c).ID
+}
+
 // The last round, played through the service from its first bid, finishes the
-// game. The API's whole-game test plays every round; the rounds before the
-// last are stored directly here.
+// game. The API's whole-game test plays every round; the game here starts from
+// a copy at the last round.
 func TestTheLastRoundFinishesTheGameThroughTheService(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id, users := e.started(1)
-	host := users[0]
-	e.advanceStored(id, storagetest.RoundBegun(engine.Rounds))
+	host := e.user()
+	id := e.copyWith(engine.Rounds, host)
 
 	v := e.view(id, host)
 	version := v.Version
