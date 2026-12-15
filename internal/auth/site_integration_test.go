@@ -288,9 +288,24 @@ func (b *browser) authorize(idpLocation string) string {
 	return r.location
 }
 
-// signIn runs a whole sign-in as the person the provider is scripted to
-// answer as, ending where the browser lands.
-func (b *browser) signIn(who fakeidp.Identity, returnTo string, faults ...fakeidp.Fault) reply {
+// signIn runs a whole sign-in that must succeed, ending where the browser
+// lands. The test stops here if it fails: signed out, a browser still gets
+// the answers of a successful sign-out, so a later check may not notice.
+// t is the running test, which is not the site's when subtests share a site.
+func (b *browser) signIn(t testing.TB, who fakeidp.Identity, returnTo string) reply {
+	t.Helper()
+	r := b.attemptSignIn(who, returnTo)
+	reason := r.url.Query().Get(auth.ErrorParam)
+	if reason != "" || b.session() == "" {
+		t.Fatalf("sign-in failed: landed at %s with status %d, %s = %q, session cookie held: %t",
+			r.url, r.status, auth.ErrorParam, reason, b.session() != "")
+	}
+	return r
+}
+
+// attemptSignIn runs a whole sign-in as the person the provider is scripted
+// to answer as, ending where the browser lands, whether or not it succeeds.
+func (b *browser) attemptSignIn(who fakeidp.Identity, returnTo string, faults ...fakeidp.Fault) reply {
 	b.s.t.Helper()
 	b.s.idp.SignInNext(who, faults...)
 	return b.get(b.signInURL(returnTo))
