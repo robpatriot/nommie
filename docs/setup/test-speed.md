@@ -62,7 +62,14 @@ examined.
 
 ## Next
 
-A test AI player for `TestAIDueFollowsTheSeatToActThroughAGame` in
+**E2E and CI time.** Three units, each with a design session of its own,
+in this order: the deploy script waiting for convergence itself; faster
+image builds and Playwright install; the browser tests on two workers,
+after the fault tests' silent-network follow-up has merged. The
+measurements, the facts each design rests on and the decisions each must
+settle are in `test-speed-e2e-findings.md`.
+
+**Integration tier.** A test AI player for `TestAIDueFollowsTheSeatToActThroughAGame` in
 `internal/gameservice`, for determinism, not speed. It plays one person
 against three AI players, for up to 2,000 moves, until it has seen every
 kind of hand-over between them, and the person moving twice in a row needs
