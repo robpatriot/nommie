@@ -66,7 +66,10 @@ test("two people and two AI players play a whole game, each on a backend of thei
       `both game streams stayed on backend ${hostBackend}`,
     ).toBeLessThan(MOVES);
     const opened = guestStreams.traceIds.length;
-    await guest.page.getByRole("link", { name: "Nommie" }).click();
+    await guest.page
+      .getByRole("navigation", { name: "Breadcrumb" })
+      .getByRole("link", { name: "Lobby" })
+      .click();
     await expect(guest.page).not.toHaveURL(/\/games\//);
     await guest.page.goBack();
     await expect
