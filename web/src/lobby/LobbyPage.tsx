@@ -35,7 +35,7 @@ export function LobbyPage() {
     lists.myGames.length +
       lists.gamesToJoin.length +
       lists.gamesToWatch.length +
-      (finished.games?.length ?? 0) >
+      (finished.items?.length ?? 0) >
       0;
   const shared = {
     query,
@@ -101,7 +101,7 @@ export function LobbyPage() {
           {...shared}
         />
       </div>
-      <FinishedPanel games={finished.games} query={query} userId={user.id} />
+      <FinishedPanel games={finished.items} query={query} userId={user.id} />
       {creating && (
         <CreateGameDialog
           onClose={() => {

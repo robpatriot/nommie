@@ -2,7 +2,7 @@
 
 Step 7 is the front end. What is built is described in
 `docs/table-layout.md`, `docs/web-app.md`, `docs/live-state.md`,
-`docs/game-room.md`, `docs/lobby.md`, `docs/history.md`,
+`docs/game-room.md`, `docs/lobby.md`, `docs/history.md`, `docs/admin.md`,
 `docs/settings.md` and `docs/testing.md`. This file holds what is left.
 
 Read before working here: the decisions D-05, D-33 to D-37 and D-42,
@@ -25,15 +25,7 @@ look from the decisions alone.
 design session, branch and pull request. The back end for all of them is
 built (`docs/api.md`).
 
-1. **Admin.** The search of users, granting and revoking the admin role,
-   and the audit log (`docs/api.md`, "Admin"). Its paged lists are plain
-   request-and-response data, held without TanStack Query (D-34) as the
-   history's are (`web/src/history/finishedGames.ts` and
-   `useFinishedGames.ts`).
-   - "Admin" goes in the brand's menu, for an admin alone, beside "Lobby".
-   - **To raise:** v2 drew an amber ring round an admin's initials on the
-     account button. It was left out of the header so far.
-2. **The themes.** There are three, standard, high roller and oldtime, and
+1. **The themes.** There are three, standard, high roller and oldtime, and
    oldtime is offered openly, unlike v2, which defined it and hid it: it
    has never been judged as a theme on offer. The settings page has no
    theme control yet, the stored theme is not read, and neither the
@@ -41,7 +33,7 @@ built (`docs/api.md`).
    theme (`docs/settings.md`): the theme's control and its place in the
    copy and the script come with this part, as well as the look, each
    theme agreed by eye.
-3. **The guide.** Last, because it describes the lobby, the settings and
+2. **The guide.** Last, because it describes the lobby, the settings and
    the "Next Game" button, which are settled by then. "Guide" goes in the
    brand's menu.
 
@@ -99,6 +91,21 @@ built (`docs/api.md`).
   disabled while its request is out, and the page puts the focus back on
   it when it stays. Whether a browser moved the focus away while it was
   disabled has not been seen.
+- **To judge by eye in the admin gallery** (`/dev/admin`): looked at in
+  headless Chromium at each width, in German and French and in the dark
+  scheme. Not yet judged: the joke's heading at display size on a phone
+  (five lines in French at 320 px), and the 🔑 of the ace, which headless
+  Chromium drew as a box for want of an emoji font.
+- **To check by hand on local staging** (`scripts/staging up`), the admin
+  pages' one pass, not yet made: sign in as its admin,
+  `admin@example.test`, and in a second browser profile as someone else.
+  The account button's amber ring shows for the admin and not for the
+  other. Granting gives the other the ring and the brand menu's "Admin"
+  with no reload; revoking takes both away and puts the "Admins were led"
+  page in place of an admin page left open. The audit log lists both
+  changes. Look in both colour schemes, and at a focused account button,
+  whose focus outline in the dark scheme is close to the ring's amber.
+  Nothing else checks the ring: the tests load no CSS.
 - **To judge by eye in the gallery:** the marks of a hold (the winning
   card's ring, the winner's seat tint, the "Won" pill tinted for a bid made
   or missed, the points pill), the "Last trick" panel, and the score sheet
@@ -160,6 +167,14 @@ built (`docs/api.md`).
   the calls made on going home. Those tests filter out what the lobby asks
   for by itself, by procedure name; a new such request is added to each
   filter (search the tests for `/WatchLobby`).
+- use-intl types a plain argument of `t.rich` as text, not an element. To
+  set an element into a sentence, wrap its text in a tag of the message
+  ("Joined <time>{date}</time>") and give the tag as a function
+  (`web/src/admin/UserRow.tsx`).
+- A CSS module class that `composes` another file's class cannot override
+  that class's properties: the order of the two files is not fixed. Raise
+  the specificity instead (`.marker.admin` in
+  `web/src/admin/rows.module.css`).
 - `react-hooks/refs` refuses a custom hook that returns a ref with the
   handlers that use it, even when the ref is read only in those handlers.
   Keep the ref and its handlers in one component, as `ConfirmedButton`

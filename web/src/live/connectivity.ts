@@ -12,7 +12,7 @@ export interface ConnectivityState {
 
 /**
  * One connection's report: each live stream, start-up while it retries,
- * and a request for finished games while it retries, holds one.
+ * and a request of a paged list while it retries, holds one.
  */
 export interface ConnectivitySource {
   /** The connection works. */
