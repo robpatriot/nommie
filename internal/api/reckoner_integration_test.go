@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	pReckoner = nommiev1.AiPersonality_AI_PERSONALITY_RECKONER
-	pRandom   = nommiev1.AiPersonality_AI_PERSONALITY_RANDOM
+	pReckoner = "reckoner"
+	pRandom   = "random"
 	dStrong   = nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG
 	dMedium   = nommiev1.AiDifficulty_AI_DIFFICULTY_MEDIUM
 	dWeak     = nommiev1.AiDifficulty_AI_DIFFICULTY_WEAK
@@ -26,7 +26,7 @@ func TestReckonerAndRandomAreAcceptedWhereOffered(t *testing.T) {
 	id, _ := hana.create("table")
 
 	type pairing struct {
-		p nommiev1.AiPersonality
+		p string
 		d nommiev1.AiDifficulty
 	}
 	offered := []pairing{{pReckoner, dStrong}, {pRandom, dStrong}, {pRandom, dMedium}, {pRandom, dWeak}}

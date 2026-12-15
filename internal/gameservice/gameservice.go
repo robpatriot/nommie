@@ -71,8 +71,16 @@ type UnknownAIError struct {
 	Difficulty  string
 }
 
+// quotedLabelLimit is the most of a personality's label the error's text
+// quotes. The label is the client's text, and the text reaches the log.
+const quotedLabelLimit = 32
+
 func (e UnknownAIError) Error() string {
-	return fmt.Sprintf("no AI player %q at difficulty %q", e.Personality, e.Difficulty)
+	label := e.Personality
+	if len(label) > quotedLabelLimit {
+		label = label[:quotedLabelLimit]
+	}
+	return fmt.Sprintf("no AI player %q at difficulty %q", label, e.Difficulty)
 }
 
 // AINotOfferedError: a game cannot start while a seat holds an AI player the

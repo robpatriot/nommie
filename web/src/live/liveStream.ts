@@ -4,7 +4,7 @@ import { Backoff, type Wait } from "./backoff";
 import type { Clock } from "./clock";
 import type { Connectivity } from "./connectivity";
 import { pause } from "./pause";
-import { SILENCE_LIMIT_MS } from "./timings";
+import { FIRST_MESSAGE_LIMIT_MS, SILENCE_LIMIT_MS } from "./timings";
 import type { Wake } from "./wake";
 
 /** What a live object needs besides the API: all of it replaced in tests. */
@@ -47,14 +47,20 @@ export interface LiveStream {
 type Outcome =
   | { readonly kind: "reopen" | "finish" }
   | { readonly kind: "ended"; readonly delivered: boolean }
-  | { readonly kind: "failed"; readonly error: ApiError };
+  | { readonly kind: "failed"; readonly error: ApiError }
+  | { readonly kind: "silent"; readonly error: ApiError };
 
 /**
  * Keeps one stream open for as long as its owner wants it, whatever happens
  * to the network or the server. The page, not the browser, decides a
- * stream is dead: one silent for SILENCE_LIMIT_MS is torn down. There is no
- * state in which it gives up, short of `isFinal` or `close`.
+ * stream is dead: one that has delivered nothing for FIRST_MESSAGE_LIMIT_MS
+ * after it opened, or nothing for SILENCE_LIMIT_MS since its last message,
+ * is torn down. There is no state in which it gives up, short of `isFinal`
+ * or `close`.
  *
+ * - A stream torn down for silence is opened again at once, and the
+ *   back-off is left as it was: the silence was itself the wait, longer
+ *   than the back-off's cap, so there is no tight loop to guard against.
  * - A stream the server ends cleanly is opened again at once: the server
  *   is stopping. One that ended before its first message is retried after
  *   the back-off instead, so a server closing every stream at once cannot
@@ -84,7 +90,9 @@ export function startLiveStream<M>(
         return;
       }
       let wait: Wait = { ms: 0, floor: 0 };
-      if (outcome.kind === "failed") {
+      if (outcome.kind === "silent") {
+        source.down(outcome.error);
+      } else if (outcome.kind === "failed") {
         if (options.isFinal(outcome.error)) {
           return;
         }
@@ -129,19 +137,19 @@ async function attempt<M>(
   // Set by the timer, so an object: a plain variable would read as never set.
   const silence = { fired: false };
   let cancelSilence: () => void = () => undefined;
-  const listen = () => {
+  const listen = (limitMs: number) => {
     cancelSilence();
     cancelSilence = clock.setTimeout(() => {
       silence.fired = true;
       controller.abort();
-    }, SILENCE_LIMIT_MS);
+    }, limitMs);
   };
 
   let delivered = false;
   try {
-    listen();
+    listen(FIRST_MESSAGE_LIMIT_MS);
     for await (const message of options.open(controller.signal)) {
-      listen();
+      listen(SILENCE_LIMIT_MS);
       if (!delivered) {
         delivered = true;
         onFirstMessage();
@@ -154,13 +162,14 @@ async function attempt<M>(
     return { kind: "ended", delivered };
   } catch (reason) {
     const error = toApiError(reason, newTraceId());
-    // Torn down for silence: the network failed without saying so.
-    return {
-      kind: "failed",
-      error: silence.fired
-        ? new ApiError("NETWORK_ERROR", {}, error.traceId)
-        : error,
-    };
+    if (silence.fired) {
+      // The network failed without saying so.
+      return {
+        kind: "silent",
+        error: new ApiError("NETWORK_ERROR", {}, error.traceId),
+      };
+    }
+    return { kind: "failed", error };
   } finally {
     cancelSilence();
     stop.removeEventListener("abort", abort);

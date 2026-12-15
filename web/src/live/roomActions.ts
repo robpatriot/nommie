@@ -1,11 +1,7 @@
 import type { Api } from "../api/client";
 import { toApiError } from "../api/apiError";
 import { newTraceId } from "../api/traceId";
-import {
-  AiDifficulty,
-  AiPersonality,
-  type Seat,
-} from "../gen/nommie/v1/game_pb";
+import type { AiDifficulty, Seat } from "../gen/nommie/v1/game_pb";
 import type { Toasts } from "../toast/toasts";
 import type { LiveGame } from "./liveGame";
 
@@ -16,11 +12,16 @@ export type RoomAction =
   | { readonly kind: "leave" }
   | { readonly kind: "takeSeatBack" }
   | { readonly kind: "setReady"; readonly ready: boolean }
-  | { readonly kind: "addAi" }
+  | {
+      readonly kind: "addAi";
+      readonly personality: string;
+      readonly difficulty: AiDifficulty;
+    }
   | {
       readonly kind: "changeAi";
       readonly seat: Seat;
-      readonly personality: AiPersonality;
+      readonly personality: string;
+      readonly difficulty: AiDifficulty;
     }
   | { readonly kind: "removeAi"; readonly seat: Seat }
   | { readonly kind: "removePlayer"; readonly userId: bigint }
@@ -118,15 +119,12 @@ export function createRoomActions(
           await api.game.setReady({ ...request, ready: action.ready }, options),
         );
       case "addAi":
-        // The default player, which the server's ai.Default() also names
-        // for a seat taken over: the API refuses an unspecified
-        // personality, so the page must name it. A new default changes both.
         return answered(
           await api.game.addAI(
             {
               ...request,
-              personality: AiPersonality.RECKONER,
-              difficulty: AiDifficulty.STRONG,
+              personality: action.personality,
+              difficulty: action.difficulty,
             },
             options,
           ),
@@ -138,7 +136,7 @@ export function createRoomActions(
               ...request,
               seat: action.seat,
               personality: action.personality,
-              difficulty: AiDifficulty.STRONG,
+              difficulty: action.difficulty,
             },
             options,
           ),

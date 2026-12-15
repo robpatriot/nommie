@@ -127,7 +127,7 @@ func TestEveryCallOnItsOrdinaryPath(t *testing.T) {
 	addAI := func(d nommiev1.AiDifficulty) func(int64) (int64, error) {
 		return func(v int64) (int64, error) {
 			return gver(hana, c.AddAI, &nommiev1.AddAIRequest{
-				GameId: id, Version: v, Personality: nommiev1.AiPersonality_AI_PERSONALITY_RANDOM, Difficulty: d,
+				GameId: id, Version: v, Personality: pRandom, Difficulty: d,
 			})
 		}
 	}
@@ -147,7 +147,7 @@ func TestEveryCallOnItsOrdinaryPath(t *testing.T) {
 	snap = step("AI added", addAI(nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG))
 	pregame = pregameOf(t, snap)
 	ai3 := pregame.GetSeats()[2].GetOccupant().GetAi()
-	if ai3.GetPersonality() != nommiev1.AiPersonality_AI_PERSONALITY_RANDOM ||
+	if ai3.GetPersonality() != pRandom ||
 		ai3.GetDifficulty() != nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG || ai3.GetOriginal() != nil {
 		t.Errorf("seat 3 holds %v, want the strong random AI the host added", pregame.GetSeats()[2])
 	}
@@ -159,7 +159,7 @@ func TestEveryCallOnItsOrdinaryPath(t *testing.T) {
 		return func(v int64) (int64, error) {
 			return gver(hana, c.ChangeAI, &nommiev1.ChangeAIRequest{
 				GameId: id, Version: v, Seat: seat3,
-				Personality: nommiev1.AiPersonality_AI_PERSONALITY_RANDOM, Difficulty: d,
+				Personality: pRandom, Difficulty: d,
 			})
 		}
 	}
@@ -302,7 +302,7 @@ func TestEveryCallOnItsOrdinaryPath(t *testing.T) {
 	}
 	stand := occupants(snap)[2].GetAi()
 	if stand == nil || stand.GetDifficulty() != nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG ||
-		stand.GetPersonality() == nommiev1.AiPersonality_AI_PERSONALITY_UNSPECIFIED ||
+		stand.GetPersonality() != pReckoner || stand.GetName() != "Reckoner" ||
 		stand.GetOriginal().GetUserId() != cy.id || stand.GetOriginal().GetDisplayName() != "Cy" {
 		t.Errorf("seat 3 holds %v, want the default AI standing in for Cy", occupants(snap)[2])
 	}
@@ -408,7 +408,7 @@ func TestSeatsAreNumberedFromOneOnTheWire(t *testing.T) {
 	gok(bo, c.JoinGame, &nommiev1.JoinGameRequest{GameId: id, Version: 1})
 	// AddAI takes the third seat: SEAT_3 names it in a request and a snapshot.
 	gok(hana, c.AddAI, &nommiev1.AddAIRequest{GameId: id, Version: 2,
-		Personality: nommiev1.AiPersonality_AI_PERSONALITY_RANDOM, Difficulty: nommiev1.AiDifficulty_AI_DIFFICULTY_WEAK})
+		Personality: pRandom, Difficulty: nommiev1.AiDifficulty_AI_DIFFICULTY_WEAK})
 	snap := hana.game(id)
 	if pregameOf(t, snap).GetSeats()[2].GetOccupant().GetAi() == nil {
 		t.Fatalf("the AI is not in the third entry of the seats: %v", pregameOf(t, snap).GetSeats())
@@ -420,7 +420,7 @@ func TestSeatsAreNumberedFromOneOnTheWire(t *testing.T) {
 	_, err := gcall(hana, c.RemoveAI, &nommiev1.RemoveAIRequest{GameId: id, Version: 3, Seat: seat1})
 	refused(t, err, wantRule(nommiev1.ErrorCode_ERROR_CODE_SEAT_NOT_AI, "seat", "1"))
 	_, err = gcall(hana, c.ChangeAI, &nommiev1.ChangeAIRequest{GameId: id, Version: 3, Seat: seat2,
-		Personality: nommiev1.AiPersonality_AI_PERSONALITY_RANDOM, Difficulty: nommiev1.AiDifficulty_AI_DIFFICULTY_WEAK})
+		Personality: pRandom, Difficulty: nommiev1.AiDifficulty_AI_DIFFICULTY_WEAK})
 	refused(t, err, wantRule(nommiev1.ErrorCode_ERROR_CODE_SEAT_NOT_AI, "seat", "2"))
 	_, err = gcall(bo, c.JoinGame, &nommiev1.JoinGameRequest{GameId: id, Version: 3})
 	refused(t, err, wantRule(nommiev1.ErrorCode_ERROR_CODE_ALREADY_SEATED, "seat", "2"))

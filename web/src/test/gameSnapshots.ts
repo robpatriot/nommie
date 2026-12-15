@@ -4,7 +4,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import {
   AbandonedStateSchema,
   AiDifficulty,
-  AiPersonality,
+  type AiOfferSchema,
   BiddingStateSchema,
   BidReason,
   CardSchema,
@@ -78,12 +78,14 @@ export function human(userId: number, displayName: string): Occupant {
 
 /**
  * An AI player, Reckoner at its strong difficulty and version 1.0 unless
- * told otherwise; given a name, one playing for that human, who left.
+ * told otherwise; given a name, one playing for that human, who left. A
+ * personality given is given with its name, which defaults to none.
  */
 export function ai(
   playingFor?: string,
   player: {
-    readonly personality?: AiPersonality;
+    readonly personality?: string;
+    readonly name?: string;
     readonly major?: number;
     readonly minor?: number;
   } = {},
@@ -92,7 +94,8 @@ export function ai(
     kind: {
       case: "ai",
       value: {
-        personality: player.personality ?? AiPersonality.RECKONER,
+        personality: player.personality ?? "reckoner",
+        name: player.name ?? (player.personality ? "" : "Reckoner"),
         difficulty: AiDifficulty.STRONG,
         version: { major: player.major ?? 1, minor: player.minor ?? 0 },
         ...(playingFor
@@ -344,6 +347,20 @@ export function abandonedGame(
 
 const ALL_SEATS = [Seat.SEAT_1, Seat.SEAT_2, Seat.SEAT_3, Seat.SEAT_4];
 
+/** The AI players the server offers today, in its order. */
+export const OFFERED_AI: readonly MessageInitShape<typeof AiOfferSchema>[] = [
+  {
+    personality: "reckoner",
+    name: "Reckoner",
+    difficulties: [AiDifficulty.STRONG],
+  },
+  {
+    personality: "random",
+    name: "Random",
+    difficulties: [AiDifficulty.STRONG, AiDifficulty.MEDIUM, AiDifficulty.WEAK],
+  },
+];
+
 /** A game not yet started, as the server sends it. */
 export function pregameGame(
   options: {
@@ -364,6 +381,8 @@ export function pregameGame(
     readonly leaveDeletesGame?: boolean;
     /** The seats whose AI player is no longer offered. Default: none. */
     readonly unoffered?: readonly Seat[];
+    /** The AI players a host may choose. Default: OFFERED_AI. */
+    readonly offered?: readonly MessageInitShape<typeof AiOfferSchema>[];
     readonly version?: bigint;
   } = {},
 ): GameSnapshot {
@@ -402,6 +421,7 @@ export function pregameGame(
       join: options.join ?? defaultJoin(),
       leaveDeletesGame: options.leaveDeletesGame ?? false,
       unofferedAiSeats: [...(options.unoffered ?? [])],
+      offeredAi: [...(options.offered ?? OFFERED_AI)],
     }),
   });
 }

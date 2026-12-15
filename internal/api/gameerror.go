@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strconv"
 
+	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/apierror"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
@@ -38,8 +39,11 @@ func gameError(err error) error {
 	case errors.As(err, &name):
 		return invalid(err, "name")
 	case errors.As(err, &unknownAI):
-		// Each personality and difficulty the API names exists, but the AI
-		// package may not offer every pairing of them.
+		// A label the AI package does not know is the personality's fault;
+		// a personality it knows is offered at some difficulties only.
+		if _, known := ai.Name(unknownAI.Personality); !known {
+			return invalid(err, "personality")
+		}
 		return invalid(err, "difficulty")
 	case errors.As(err, new(gameservice.AINotOfferedError)):
 		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_AI_NOT_OFFERED)

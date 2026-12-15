@@ -6,6 +6,16 @@
 /** A stream that has sent nothing for this long is torn down: two missed heartbeats and a margin. */
 export const SILENCE_LIMIT_MS = 25_000;
 
+/**
+ * A new stream that has sent nothing for this long is torn down. The server
+ * sends every stream's first message as soon as it opens, so silence this
+ * long means the path is dead. It is above 10 s because Chromium checks an
+ * HTTP/2 connection only when a request starts on it more than 10 s after
+ * the last byte arrived: the attempt that follows a silent one must start
+ * that check, or it would reuse the dead connection.
+ */
+export const FIRST_MESSAGE_LIMIT_MS = 12_000;
+
 /** The first wait after a failure. Each wait after it is twice the one before. */
 export const FIRST_RETRY_MS = 500;
 

@@ -191,7 +191,7 @@ func (e *aiEnv) pregameOfOne(watch bool) *aiTable {
 		gok(human, e.client.AddAI, &nommiev1.AddAIRequest{
 			GameId:      id,
 			Version:     human.current(id),
-			Personality: nommiev1.AiPersonality_AI_PERSONALITY_RANDOM,
+			Personality: pRandom,
 			Difficulty:  nommiev1.AiDifficulty_AI_DIFFICULTY_MEDIUM,
 		})
 	}
@@ -366,7 +366,7 @@ func TestRecoverMovesAGameLeftAtAnAIsTurn(t *testing.T) {
 	gok(pregame, e.client.AddAI, &nommiev1.AddAIRequest{
 		GameId:      pregameID,
 		Version:     pregame.current(pregameID),
-		Personality: nommiev1.AiPersonality_AI_PERSONALITY_RANDOM,
+		Personality: pRandom,
 		Difficulty:  nommiev1.AiDifficulty_AI_DIFFICULTY_MEDIUM,
 	})
 	people := e.startedTable("Ann", "Ben", "Cat", "Don")

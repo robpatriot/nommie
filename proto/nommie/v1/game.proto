@@ -65,15 +65,6 @@ enum Phase {
   PHASE_ABANDONED = 6;
 }
 
-// AiPersonality is how an AI player plays.
-enum AiPersonality {
-  AI_PERSONALITY_UNSPECIFIED = 0;
-  // Chooses among the legal moves with equal chance.
-  AI_PERSONALITY_RANDOM = 1;
-  // The strong player.
-  AI_PERSONALITY_RECKONER = 2;
-}
-
 // AiDifficulty is how well an AI player plays its personality.
 enum AiDifficulty {
   AI_DIFFICULTY_UNSPECIFIED = 0;
@@ -97,7 +88,9 @@ message AiVersion {
 
 // AiPlayer is an AI player in a seat.
 message AiPlayer {
-  AiPersonality personality = 1;
+  // The personality's stored label, such as "reckoner". It is what AddAI
+  // and ChangeAI take.
+  string personality = 1;
   AiDifficulty difficulty = 2;
   // The person whose seat this is, when the AI is playing for someone who
   // left a started game. Only they may take the seat back. Unset for an AI
@@ -107,6 +100,17 @@ message AiPlayer {
   // filled or changed, and again when the game started. Set in a game's
   // snapshot only: the lobby's lists and the finished games leave it unset.
   AiVersion version = 4;
+  // The personality's name as people read it. Empty when the label is no
+  // longer a personality.
+  string name = 5;
+}
+
+// AiOffer is an AI player a host may choose.
+message AiOffer {
+  string personality = 1;
+  string name = 2;
+  // The difficulties it is offered at, strongest first.
+  repeated AiDifficulty difficulties = 3;
 }
 
 // Occupant is who plays a seat. Neither is set for a free seat.
@@ -181,6 +185,10 @@ message PregameState {
   // that their leaving would delete the game.
   bool leave_deletes_game = 7;
   repeated Seat unoffered_ai_seats = 8;
+  // The AI players a host may choose, in the order to offer them. The
+  // first, at the first of its difficulties, is the one to add when none
+  // is chosen.
+  repeated AiOffer offered_ai = 9;
 }
 
 // RoundResult is the outcome of a completed round. Each list holds four

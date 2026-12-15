@@ -338,58 +338,6 @@ func (Phase) EnumDescriptor() ([]byte, []int) {
 	return file_nommie_v1_game_proto_rawDescGZIP(), []int{4}
 }
 
-// AiPersonality is how an AI player plays.
-type AiPersonality int32
-
-const (
-	AiPersonality_AI_PERSONALITY_UNSPECIFIED AiPersonality = 0
-	// Chooses among the legal moves with equal chance.
-	AiPersonality_AI_PERSONALITY_RANDOM AiPersonality = 1
-	// The strong player.
-	AiPersonality_AI_PERSONALITY_RECKONER AiPersonality = 2
-)
-
-// Enum value maps for AiPersonality.
-var (
-	AiPersonality_name = map[int32]string{
-		0: "AI_PERSONALITY_UNSPECIFIED",
-		1: "AI_PERSONALITY_RANDOM",
-		2: "AI_PERSONALITY_RECKONER",
-	}
-	AiPersonality_value = map[string]int32{
-		"AI_PERSONALITY_UNSPECIFIED": 0,
-		"AI_PERSONALITY_RANDOM":      1,
-		"AI_PERSONALITY_RECKONER":    2,
-	}
-)
-
-func (x AiPersonality) Enum() *AiPersonality {
-	p := new(AiPersonality)
-	*p = x
-	return p
-}
-
-func (x AiPersonality) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (AiPersonality) Descriptor() protoreflect.EnumDescriptor {
-	return file_nommie_v1_game_proto_enumTypes[5].Descriptor()
-}
-
-func (AiPersonality) Type() protoreflect.EnumType {
-	return &file_nommie_v1_game_proto_enumTypes[5]
-}
-
-func (x AiPersonality) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use AiPersonality.Descriptor instead.
-func (AiPersonality) EnumDescriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{5}
-}
-
 // AiDifficulty is how well an AI player plays its personality.
 type AiDifficulty int32
 
@@ -427,11 +375,11 @@ func (x AiDifficulty) String() string {
 }
 
 func (AiDifficulty) Descriptor() protoreflect.EnumDescriptor {
-	return file_nommie_v1_game_proto_enumTypes[6].Descriptor()
+	return file_nommie_v1_game_proto_enumTypes[5].Descriptor()
 }
 
 func (AiDifficulty) Type() protoreflect.EnumType {
-	return &file_nommie_v1_game_proto_enumTypes[6]
+	return &file_nommie_v1_game_proto_enumTypes[5]
 }
 
 func (x AiDifficulty) Number() protoreflect.EnumNumber {
@@ -440,7 +388,7 @@ func (x AiDifficulty) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AiDifficulty.Descriptor instead.
 func (AiDifficulty) EnumDescriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{6}
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{5}
 }
 
 // JoinOption says how a viewer with no seat may take one.
@@ -487,11 +435,11 @@ func (x JoinOption) String() string {
 }
 
 func (JoinOption) Descriptor() protoreflect.EnumDescriptor {
-	return file_nommie_v1_game_proto_enumTypes[7].Descriptor()
+	return file_nommie_v1_game_proto_enumTypes[6].Descriptor()
 }
 
 func (JoinOption) Type() protoreflect.EnumType {
-	return &file_nommie_v1_game_proto_enumTypes[7]
+	return &file_nommie_v1_game_proto_enumTypes[6]
 }
 
 func (x JoinOption) Number() protoreflect.EnumNumber {
@@ -500,7 +448,7 @@ func (x JoinOption) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use JoinOption.Descriptor instead.
 func (JoinOption) EnumDescriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{7}
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{6}
 }
 
 // BidReason says why a bid is refused.
@@ -543,11 +491,11 @@ func (x BidReason) String() string {
 }
 
 func (BidReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_nommie_v1_game_proto_enumTypes[8].Descriptor()
+	return file_nommie_v1_game_proto_enumTypes[7].Descriptor()
 }
 
 func (BidReason) Type() protoreflect.EnumType {
-	return &file_nommie_v1_game_proto_enumTypes[8]
+	return &file_nommie_v1_game_proto_enumTypes[7]
 }
 
 func (x BidReason) Number() protoreflect.EnumNumber {
@@ -556,7 +504,7 @@ func (x BidReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BidReason.Descriptor instead.
 func (BidReason) EnumDescriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{8}
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{7}
 }
 
 type Card struct {
@@ -720,9 +668,11 @@ func (x *AiVersion) GetMinor() int32 {
 
 // AiPlayer is an AI player in a seat.
 type AiPlayer struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	Personality AiPersonality          `protobuf:"varint,1,opt,name=personality,proto3,enum=nommie.v1.AiPersonality" json:"personality,omitempty"`
-	Difficulty  AiDifficulty           `protobuf:"varint,2,opt,name=difficulty,proto3,enum=nommie.v1.AiDifficulty" json:"difficulty,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The personality's stored label, such as "reckoner". It is what AddAI
+	// and ChangeAI take.
+	Personality string       `protobuf:"bytes,1,opt,name=personality,proto3" json:"personality,omitempty"`
+	Difficulty  AiDifficulty `protobuf:"varint,2,opt,name=difficulty,proto3,enum=nommie.v1.AiDifficulty" json:"difficulty,omitempty"`
 	// The person whose seat this is, when the AI is playing for someone who
 	// left a started game. Only they may take the seat back. Unset for an AI
 	// player the host added.
@@ -730,7 +680,10 @@ type AiPlayer struct {
 	// The version of the personality the seat was stamped with when it was
 	// filled or changed, and again when the game started. Set in a game's
 	// snapshot only: the lobby's lists and the finished games leave it unset.
-	Version       *AiVersion `protobuf:"bytes,4,opt,name=version,proto3" json:"version,omitempty"`
+	Version *AiVersion `protobuf:"bytes,4,opt,name=version,proto3" json:"version,omitempty"`
+	// The personality's name as people read it. Empty when the label is no
+	// longer a personality.
+	Name          string `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -765,11 +718,11 @@ func (*AiPlayer) Descriptor() ([]byte, []int) {
 	return file_nommie_v1_game_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *AiPlayer) GetPersonality() AiPersonality {
+func (x *AiPlayer) GetPersonality() string {
 	if x != nil {
 		return x.Personality
 	}
-	return AiPersonality_AI_PERSONALITY_UNSPECIFIED
+	return ""
 }
 
 func (x *AiPlayer) GetDifficulty() AiDifficulty {
@@ -793,6 +746,75 @@ func (x *AiPlayer) GetVersion() *AiVersion {
 	return nil
 }
 
+func (x *AiPlayer) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+// AiOffer is an AI player a host may choose.
+type AiOffer struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Personality string                 `protobuf:"bytes,1,opt,name=personality,proto3" json:"personality,omitempty"`
+	Name        string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// The difficulties it is offered at, strongest first.
+	Difficulties  []AiDifficulty `protobuf:"varint,3,rep,packed,name=difficulties,proto3,enum=nommie.v1.AiDifficulty" json:"difficulties,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AiOffer) Reset() {
+	*x = AiOffer{}
+	mi := &file_nommie_v1_game_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AiOffer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AiOffer) ProtoMessage() {}
+
+func (x *AiOffer) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_game_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AiOffer.ProtoReflect.Descriptor instead.
+func (*AiOffer) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *AiOffer) GetPersonality() string {
+	if x != nil {
+		return x.Personality
+	}
+	return ""
+}
+
+func (x *AiOffer) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AiOffer) GetDifficulties() []AiDifficulty {
+	if x != nil {
+		return x.Difficulties
+	}
+	return nil
+}
+
 // Occupant is who plays a seat. Neither is set for a free seat.
 type Occupant struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -807,7 +829,7 @@ type Occupant struct {
 
 func (x *Occupant) Reset() {
 	*x = Occupant{}
-	mi := &file_nommie_v1_game_proto_msgTypes[4]
+	mi := &file_nommie_v1_game_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -819,7 +841,7 @@ func (x *Occupant) String() string {
 func (*Occupant) ProtoMessage() {}
 
 func (x *Occupant) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_proto_msgTypes[4]
+	mi := &file_nommie_v1_game_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -832,7 +854,7 @@ func (x *Occupant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Occupant.ProtoReflect.Descriptor instead.
 func (*Occupant) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{4}
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Occupant) GetKind() isOccupant_Kind {
@@ -890,7 +912,7 @@ type Viewer struct {
 
 func (x *Viewer) Reset() {
 	*x = Viewer{}
-	mi := &file_nommie_v1_game_proto_msgTypes[5]
+	mi := &file_nommie_v1_game_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -902,7 +924,7 @@ func (x *Viewer) String() string {
 func (*Viewer) ProtoMessage() {}
 
 func (x *Viewer) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_proto_msgTypes[5]
+	mi := &file_nommie_v1_game_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -915,7 +937,7 @@ func (x *Viewer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Viewer.ProtoReflect.Descriptor instead.
 func (*Viewer) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{5}
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Viewer) GetSeat() Seat {
@@ -957,7 +979,7 @@ type GameSnapshot struct {
 
 func (x *GameSnapshot) Reset() {
 	*x = GameSnapshot{}
-	mi := &file_nommie_v1_game_proto_msgTypes[6]
+	mi := &file_nommie_v1_game_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -969,7 +991,7 @@ func (x *GameSnapshot) String() string {
 func (*GameSnapshot) ProtoMessage() {}
 
 func (x *GameSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_proto_msgTypes[6]
+	mi := &file_nommie_v1_game_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -982,7 +1004,7 @@ func (x *GameSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GameSnapshot.ProtoReflect.Descriptor instead.
 func (*GameSnapshot) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{6}
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GameSnapshot) GetGameId() int64 {
@@ -1125,7 +1147,7 @@ type PregameSeat struct {
 
 func (x *PregameSeat) Reset() {
 	*x = PregameSeat{}
-	mi := &file_nommie_v1_game_proto_msgTypes[7]
+	mi := &file_nommie_v1_game_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1137,7 +1159,7 @@ func (x *PregameSeat) String() string {
 func (*PregameSeat) ProtoMessage() {}
 
 func (x *PregameSeat) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_proto_msgTypes[7]
+	mi := &file_nommie_v1_game_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1150,7 +1172,7 @@ func (x *PregameSeat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PregameSeat.ProtoReflect.Descriptor instead.
 func (*PregameSeat) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{7}
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *PregameSeat) GetOccupant() *Occupant {
@@ -1185,13 +1207,17 @@ type PregameState struct {
 	// that their leaving would delete the game.
 	LeaveDeletesGame bool   `protobuf:"varint,7,opt,name=leave_deletes_game,json=leaveDeletesGame,proto3" json:"leave_deletes_game,omitempty"`
 	UnofferedAiSeats []Seat `protobuf:"varint,8,rep,packed,name=unoffered_ai_seats,json=unofferedAiSeats,proto3,enum=nommie.v1.Seat" json:"unoffered_ai_seats,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// The AI players a host may choose, in the order to offer them. The
+	// first, at the first of its difficulties, is the one to add when none
+	// is chosen.
+	OfferedAi     []*AiOffer `protobuf:"bytes,9,rep,name=offered_ai,json=offeredAi,proto3" json:"offered_ai,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PregameState) Reset() {
 	*x = PregameState{}
-	mi := &file_nommie_v1_game_proto_msgTypes[8]
+	mi := &file_nommie_v1_game_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1203,7 +1229,7 @@ func (x *PregameState) String() string {
 func (*PregameState) ProtoMessage() {}
 
 func (x *PregameState) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_proto_msgTypes[8]
+	mi := &file_nommie_v1_game_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1216,7 +1242,7 @@ func (x *PregameState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PregameState.ProtoReflect.Descriptor instead.
 func (*PregameState) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{8}
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PregameState) GetSeats() []*PregameSeat {
@@ -1275,6 +1301,13 @@ func (x *PregameState) GetUnofferedAiSeats() []Seat {
 	return nil
 }
 
+func (x *PregameState) GetOfferedAi() []*AiOffer {
+	if x != nil {
+		return x.OfferedAi
+	}
+	return nil
+}
+
 // RoundResult is the outcome of a completed round. Each list holds four
 // numbers, the first being seat 1's.
 type RoundResult struct {
@@ -1298,7 +1331,7 @@ type RoundResult struct {
 
 func (x *RoundResult) Reset() {
 	*x = RoundResult{}
-	mi := &file_nommie_v1_game_proto_msgTypes[9]
+	mi := &file_nommie_v1_game_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1310,7 +1343,7 @@ func (x *RoundResult) String() string {
 func (*RoundResult) ProtoMessage() {}
 
 func (x *RoundResult) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_proto_msgTypes[9]
+	mi := &file_nommie_v1_game_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1323,7 +1356,7 @@ func (x *RoundResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RoundResult.ProtoReflect.Descriptor instead.
 func (*RoundResult) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{9}
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RoundResult) GetDealer() Seat {
@@ -1408,7 +1441,7 @@ type GameProgress struct {
 
 func (x *GameProgress) Reset() {
 	*x = GameProgress{}
-	mi := &file_nommie_v1_game_proto_msgTypes[10]
+	mi := &file_nommie_v1_game_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1420,7 +1453,7 @@ func (x *GameProgress) String() string {
 func (*GameProgress) ProtoMessage() {}
 
 func (x *GameProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_proto_msgTypes[10]
+	mi := &file_nommie_v1_game_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1433,7 +1466,7 @@ func (x *GameProgress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GameProgress.ProtoReflect.Descriptor instead.
 func (*GameProgress) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{10}
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GameProgress) GetSeats() []*Occupant {
@@ -1503,7 +1536,7 @@ type RoundState struct {
 
 func (x *RoundState) Reset() {
 	*x = RoundState{}
-	mi := &file_nommie_v1_game_proto_msgTypes[11]
+	mi := &file_nommie_v1_game_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1515,7 +1548,7 @@ func (x *RoundState) String() string {
 func (*RoundState) ProtoMessage() {}
 
 func (x *RoundState) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_proto_msgTypes[11]
+	mi := &file_nommie_v1_game_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1528,7 +1561,7 @@ func (x *RoundState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RoundState.ProtoReflect.Descriptor instead.
 func (*RoundState) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{11}
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RoundState) GetNumber() int32 {
@@ -1583,7 +1616,7 @@ type SeatBid struct {
 
 func (x *SeatBid) Reset() {
 	*x = SeatBid{}
-	mi := &file_nommie_v1_game_proto_msgTypes[12]
+	mi := &file_nommie_v1_game_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1595,7 +1628,7 @@ func (x *SeatBid) String() string {
 func (*SeatBid) ProtoMessage() {}
 
 func (x *SeatBid) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_proto_msgTypes[12]
+	mi := &file_nommie_v1_game_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1608,7 +1641,7 @@ func (x *SeatBid) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SeatBid.ProtoReflect.Descriptor instead.
 func (*SeatBid) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{12}
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SeatBid) GetSeat() Seat {
@@ -1636,7 +1669,7 @@ type BidOption struct {
 
 func (x *BidOption) Reset() {
 	*x = BidOption{}
-	mi := &file_nommie_v1_game_proto_msgTypes[13]
+	mi := &file_nommie_v1_game_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1648,7 +1681,7 @@ func (x *BidOption) String() string {
 func (*BidOption) ProtoMessage() {}
 
 func (x *BidOption) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_proto_msgTypes[13]
+	mi := &file_nommie_v1_game_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1661,7 +1694,7 @@ func (x *BidOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BidOption.ProtoReflect.Descriptor instead.
 func (*BidOption) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{13}
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *BidOption) GetTricks() int32 {
@@ -1693,7 +1726,7 @@ type BiddingState struct {
 
 func (x *BiddingState) Reset() {
 	*x = BiddingState{}
-	mi := &file_nommie_v1_game_proto_msgTypes[14]
+	mi := &file_nommie_v1_game_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1705,7 +1738,7 @@ func (x *BiddingState) String() string {
 func (*BiddingState) ProtoMessage() {}
 
 func (x *BiddingState) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_proto_msgTypes[14]
+	mi := &file_nommie_v1_game_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1718,7 +1751,7 @@ func (x *BiddingState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BiddingState.ProtoReflect.Descriptor instead.
 func (*BiddingState) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{14}
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *BiddingState) GetGame() *GameProgress {
@@ -1764,7 +1797,7 @@ type TrumpSelectionState struct {
 
 func (x *TrumpSelectionState) Reset() {
 	*x = TrumpSelectionState{}
-	mi := &file_nommie_v1_game_proto_msgTypes[15]
+	mi := &file_nommie_v1_game_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1776,7 +1809,7 @@ func (x *TrumpSelectionState) String() string {
 func (*TrumpSelectionState) ProtoMessage() {}
 
 func (x *TrumpSelectionState) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_proto_msgTypes[15]
+	mi := &file_nommie_v1_game_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1789,7 +1822,7 @@ func (x *TrumpSelectionState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrumpSelectionState.ProtoReflect.Descriptor instead.
 func (*TrumpSelectionState) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{15}
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *TrumpSelectionState) GetGame() *GameProgress {
@@ -1833,7 +1866,7 @@ type Trick struct {
 
 func (x *Trick) Reset() {
 	*x = Trick{}
-	mi := &file_nommie_v1_game_proto_msgTypes[16]
+	mi := &file_nommie_v1_game_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1845,7 +1878,7 @@ func (x *Trick) String() string {
 func (*Trick) ProtoMessage() {}
 
 func (x *Trick) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_proto_msgTypes[16]
+	mi := &file_nommie_v1_game_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1858,7 +1891,7 @@ func (x *Trick) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Trick.ProtoReflect.Descriptor instead.
 func (*Trick) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{16}
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *Trick) GetLeader() Seat {
@@ -1907,7 +1940,7 @@ type PlayingState struct {
 
 func (x *PlayingState) Reset() {
 	*x = PlayingState{}
-	mi := &file_nommie_v1_game_proto_msgTypes[17]
+	mi := &file_nommie_v1_game_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1919,7 +1952,7 @@ func (x *PlayingState) String() string {
 func (*PlayingState) ProtoMessage() {}
 
 func (x *PlayingState) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_proto_msgTypes[17]
+	mi := &file_nommie_v1_game_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1932,7 +1965,7 @@ func (x *PlayingState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlayingState.ProtoReflect.Descriptor instead.
 func (*PlayingState) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{17}
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *PlayingState) GetGame() *GameProgress {
@@ -2009,7 +2042,7 @@ type FinishedState struct {
 
 func (x *FinishedState) Reset() {
 	*x = FinishedState{}
-	mi := &file_nommie_v1_game_proto_msgTypes[18]
+	mi := &file_nommie_v1_game_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2021,7 +2054,7 @@ func (x *FinishedState) String() string {
 func (*FinishedState) ProtoMessage() {}
 
 func (x *FinishedState) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_proto_msgTypes[18]
+	mi := &file_nommie_v1_game_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2034,7 +2067,7 @@ func (x *FinishedState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishedState.ProtoReflect.Descriptor instead.
 func (*FinishedState) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{18}
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *FinishedState) GetGame() *GameProgress {
@@ -2063,7 +2096,7 @@ type AbandonedState struct {
 
 func (x *AbandonedState) Reset() {
 	*x = AbandonedState{}
-	mi := &file_nommie_v1_game_proto_msgTypes[19]
+	mi := &file_nommie_v1_game_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2075,7 +2108,7 @@ func (x *AbandonedState) String() string {
 func (*AbandonedState) ProtoMessage() {}
 
 func (x *AbandonedState) ProtoReflect() protoreflect.Message {
-	mi := &file_nommie_v1_game_proto_msgTypes[19]
+	mi := &file_nommie_v1_game_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2088,7 +2121,7 @@ func (x *AbandonedState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbandonedState.ProtoReflect.Descriptor instead.
 func (*AbandonedState) Descriptor() ([]byte, []int) {
-	return file_nommie_v1_game_proto_rawDescGZIP(), []int{19}
+	return file_nommie_v1_game_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *AbandonedState) GetSeats() []*Occupant {
@@ -2111,14 +2144,19 @@ const file_nommie_v1_game_proto_rawDesc = "" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"7\n" +
 	"\tAiVersion\x12\x14\n" +
 	"\x05major\x18\x01 \x01(\x05R\x05major\x12\x14\n" +
-	"\x05minor\x18\x02 \x01(\x05R\x05minor\"\xe3\x01\n" +
-	"\bAiPlayer\x12:\n" +
-	"\vpersonality\x18\x01 \x01(\x0e2\x18.nommie.v1.AiPersonalityR\vpersonality\x127\n" +
+	"\x05minor\x18\x02 \x01(\x05R\x05minor\"\xdd\x01\n" +
+	"\bAiPlayer\x12 \n" +
+	"\vpersonality\x18\x01 \x01(\tR\vpersonality\x127\n" +
 	"\n" +
 	"difficulty\x18\x02 \x01(\x0e2\x17.nommie.v1.AiDifficultyR\n" +
 	"difficulty\x122\n" +
 	"\boriginal\x18\x03 \x01(\v2\x16.nommie.v1.HumanPlayerR\boriginal\x12.\n" +
-	"\aversion\x18\x04 \x01(\v2\x14.nommie.v1.AiVersionR\aversion\"i\n" +
+	"\aversion\x18\x04 \x01(\v2\x14.nommie.v1.AiVersionR\aversion\x12\x12\n" +
+	"\x04name\x18\x05 \x01(\tR\x04name\"|\n" +
+	"\aAiOffer\x12 \n" +
+	"\vpersonality\x18\x01 \x01(\tR\vpersonality\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12;\n" +
+	"\fdifficulties\x18\x03 \x03(\x0e2\x17.nommie.v1.AiDifficultyR\fdifficulties\"i\n" +
 	"\bOccupant\x12.\n" +
 	"\x05human\x18\x01 \x01(\v2\x16.nommie.v1.HumanPlayerH\x00R\x05human\x12%\n" +
 	"\x02ai\x18\x02 \x01(\v2\x13.nommie.v1.AiPlayerH\x00R\x02aiB\x06\n" +
@@ -2141,7 +2179,7 @@ const file_nommie_v1_game_proto_rawDesc = "" +
 	"\x05state\"T\n" +
 	"\vPregameSeat\x12/\n" +
 	"\boccupant\x18\x01 \x01(\v2\x13.nommie.v1.OccupantR\boccupant\x12\x14\n" +
-	"\x05ready\x18\x02 \x01(\bR\x05ready\"\x85\x03\n" +
+	"\x05ready\x18\x02 \x01(\bR\x05ready\"\xb8\x03\n" +
 	"\fPregameState\x12,\n" +
 	"\x05seats\x18\x01 \x03(\v2\x16.nommie.v1.PregameSeatR\x05seats\x12 \n" +
 	"\fhost_user_id\x18\x02 \x01(\x03R\n" +
@@ -2152,7 +2190,9 @@ const file_nommie_v1_game_proto_rawDesc = "" +
 	"\x0eviewer_is_host\x18\x05 \x01(\bR\fviewerIsHost\x12)\n" +
 	"\x04join\x18\x06 \x01(\x0e2\x15.nommie.v1.JoinOptionR\x04join\x12,\n" +
 	"\x12leave_deletes_game\x18\a \x01(\bR\x10leaveDeletesGame\x12=\n" +
-	"\x12unoffered_ai_seats\x18\b \x03(\x0e2\x0f.nommie.v1.SeatR\x10unofferedAiSeats\"\x89\x02\n" +
+	"\x12unoffered_ai_seats\x18\b \x03(\x0e2\x0f.nommie.v1.SeatR\x10unofferedAiSeats\x121\n" +
+	"\n" +
+	"offered_ai\x18\t \x03(\v2\x12.nommie.v1.AiOfferR\tofferedAi\"\x89\x02\n" +
 	"\vRoundResult\x12'\n" +
 	"\x06dealer\x18\x01 \x01(\x0e2\x0f.nommie.v1.SeatR\x06dealer\x12\x12\n" +
 	"\x04bids\x18\x02 \x03(\x05R\x04bids\x12&\n" +
@@ -2269,11 +2309,7 @@ const file_nommie_v1_game_proto_rawDesc = "" +
 	"\x15PHASE_TRUMP_SELECTION\x10\x03\x12\x11\n" +
 	"\rPHASE_PLAYING\x10\x04\x12\x12\n" +
 	"\x0ePHASE_FINISHED\x10\x05\x12\x13\n" +
-	"\x0fPHASE_ABANDONED\x10\x06*g\n" +
-	"\rAiPersonality\x12\x1e\n" +
-	"\x1aAI_PERSONALITY_UNSPECIFIED\x10\x00\x12\x19\n" +
-	"\x15AI_PERSONALITY_RANDOM\x10\x01\x12\x1b\n" +
-	"\x17AI_PERSONALITY_RECKONER\x10\x02*y\n" +
+	"\x0fPHASE_ABANDONED\x10\x06*y\n" +
 	"\fAiDifficulty\x12\x1d\n" +
 	"\x19AI_DIFFICULTY_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14AI_DIFFICULTY_STRONG\x10\x01\x12\x18\n" +
@@ -2306,22 +2342,22 @@ func file_nommie_v1_game_proto_rawDescGZIP() []byte {
 	return file_nommie_v1_game_proto_rawDescData
 }
 
-var file_nommie_v1_game_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_nommie_v1_game_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_nommie_v1_game_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
+var file_nommie_v1_game_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_nommie_v1_game_proto_goTypes = []any{
 	(Seat)(0),                   // 0: nommie.v1.Seat
 	(Suit)(0),                   // 1: nommie.v1.Suit
 	(Rank)(0),                   // 2: nommie.v1.Rank
 	(Trump)(0),                  // 3: nommie.v1.Trump
 	(Phase)(0),                  // 4: nommie.v1.Phase
-	(AiPersonality)(0),          // 5: nommie.v1.AiPersonality
-	(AiDifficulty)(0),           // 6: nommie.v1.AiDifficulty
-	(JoinOption)(0),             // 7: nommie.v1.JoinOption
-	(BidReason)(0),              // 8: nommie.v1.BidReason
-	(*Card)(nil),                // 9: nommie.v1.Card
-	(*HumanPlayer)(nil),         // 10: nommie.v1.HumanPlayer
-	(*AiVersion)(nil),           // 11: nommie.v1.AiVersion
-	(*AiPlayer)(nil),            // 12: nommie.v1.AiPlayer
+	(AiDifficulty)(0),           // 5: nommie.v1.AiDifficulty
+	(JoinOption)(0),             // 6: nommie.v1.JoinOption
+	(BidReason)(0),              // 7: nommie.v1.BidReason
+	(*Card)(nil),                // 8: nommie.v1.Card
+	(*HumanPlayer)(nil),         // 9: nommie.v1.HumanPlayer
+	(*AiVersion)(nil),           // 10: nommie.v1.AiVersion
+	(*AiPlayer)(nil),            // 11: nommie.v1.AiPlayer
+	(*AiOffer)(nil),             // 12: nommie.v1.AiOffer
 	(*Occupant)(nil),            // 13: nommie.v1.Occupant
 	(*Viewer)(nil),              // 14: nommie.v1.Viewer
 	(*GameSnapshot)(nil),        // 15: nommie.v1.GameSnapshot
@@ -2342,12 +2378,12 @@ var file_nommie_v1_game_proto_goTypes = []any{
 var file_nommie_v1_game_proto_depIdxs = []int32{
 	2,  // 0: nommie.v1.Card.rank:type_name -> nommie.v1.Rank
 	1,  // 1: nommie.v1.Card.suit:type_name -> nommie.v1.Suit
-	5,  // 2: nommie.v1.AiPlayer.personality:type_name -> nommie.v1.AiPersonality
-	6,  // 3: nommie.v1.AiPlayer.difficulty:type_name -> nommie.v1.AiDifficulty
-	10, // 4: nommie.v1.AiPlayer.original:type_name -> nommie.v1.HumanPlayer
-	11, // 5: nommie.v1.AiPlayer.version:type_name -> nommie.v1.AiVersion
-	10, // 6: nommie.v1.Occupant.human:type_name -> nommie.v1.HumanPlayer
-	12, // 7: nommie.v1.Occupant.ai:type_name -> nommie.v1.AiPlayer
+	5,  // 2: nommie.v1.AiPlayer.difficulty:type_name -> nommie.v1.AiDifficulty
+	9,  // 3: nommie.v1.AiPlayer.original:type_name -> nommie.v1.HumanPlayer
+	10, // 4: nommie.v1.AiPlayer.version:type_name -> nommie.v1.AiVersion
+	5,  // 5: nommie.v1.AiOffer.difficulties:type_name -> nommie.v1.AiDifficulty
+	9,  // 6: nommie.v1.Occupant.human:type_name -> nommie.v1.HumanPlayer
+	11, // 7: nommie.v1.Occupant.ai:type_name -> nommie.v1.AiPlayer
 	0,  // 8: nommie.v1.Viewer.seat:type_name -> nommie.v1.Seat
 	0,  // 9: nommie.v1.Viewer.away_from:type_name -> nommie.v1.Seat
 	14, // 10: nommie.v1.GameSnapshot.viewer:type_name -> nommie.v1.Viewer
@@ -2361,44 +2397,45 @@ var file_nommie_v1_game_proto_depIdxs = []int32{
 	16, // 18: nommie.v1.PregameState.seats:type_name -> nommie.v1.PregameSeat
 	0,  // 19: nommie.v1.PregameState.free_seats:type_name -> nommie.v1.Seat
 	0,  // 20: nommie.v1.PregameState.not_ready_seats:type_name -> nommie.v1.Seat
-	7,  // 21: nommie.v1.PregameState.join:type_name -> nommie.v1.JoinOption
+	6,  // 21: nommie.v1.PregameState.join:type_name -> nommie.v1.JoinOption
 	0,  // 22: nommie.v1.PregameState.unoffered_ai_seats:type_name -> nommie.v1.Seat
-	0,  // 23: nommie.v1.RoundResult.dealer:type_name -> nommie.v1.Seat
-	3,  // 24: nommie.v1.RoundResult.trump:type_name -> nommie.v1.Trump
-	0,  // 25: nommie.v1.RoundResult.trump_chooser:type_name -> nommie.v1.Seat
-	13, // 26: nommie.v1.GameProgress.seats:type_name -> nommie.v1.Occupant
-	18, // 27: nommie.v1.GameProgress.completed:type_name -> nommie.v1.RoundResult
-	25, // 28: nommie.v1.GameProgress.last_trick:type_name -> nommie.v1.Trick
-	0,  // 29: nommie.v1.RoundState.dealer:type_name -> nommie.v1.Seat
-	0,  // 30: nommie.v1.RoundState.to_act:type_name -> nommie.v1.Seat
-	9,  // 31: nommie.v1.RoundState.hand:type_name -> nommie.v1.Card
-	0,  // 32: nommie.v1.SeatBid.seat:type_name -> nommie.v1.Seat
-	8,  // 33: nommie.v1.BidOption.refused:type_name -> nommie.v1.BidReason
-	19, // 34: nommie.v1.BiddingState.game:type_name -> nommie.v1.GameProgress
-	20, // 35: nommie.v1.BiddingState.round:type_name -> nommie.v1.RoundState
-	21, // 36: nommie.v1.BiddingState.bids:type_name -> nommie.v1.SeatBid
-	22, // 37: nommie.v1.BiddingState.options:type_name -> nommie.v1.BidOption
-	19, // 38: nommie.v1.TrumpSelectionState.game:type_name -> nommie.v1.GameProgress
-	20, // 39: nommie.v1.TrumpSelectionState.round:type_name -> nommie.v1.RoundState
-	3,  // 40: nommie.v1.TrumpSelectionState.choices:type_name -> nommie.v1.Trump
-	0,  // 41: nommie.v1.Trick.leader:type_name -> nommie.v1.Seat
-	9,  // 42: nommie.v1.Trick.cards:type_name -> nommie.v1.Card
-	0,  // 43: nommie.v1.Trick.winner:type_name -> nommie.v1.Seat
-	19, // 44: nommie.v1.PlayingState.game:type_name -> nommie.v1.GameProgress
-	20, // 45: nommie.v1.PlayingState.round:type_name -> nommie.v1.RoundState
-	3,  // 46: nommie.v1.PlayingState.trump:type_name -> nommie.v1.Trump
-	25, // 47: nommie.v1.PlayingState.tricks:type_name -> nommie.v1.Trick
-	0,  // 48: nommie.v1.PlayingState.leader:type_name -> nommie.v1.Seat
-	9,  // 49: nommie.v1.PlayingState.plays:type_name -> nommie.v1.Card
-	9,  // 50: nommie.v1.PlayingState.playable:type_name -> nommie.v1.Card
-	19, // 51: nommie.v1.FinishedState.game:type_name -> nommie.v1.GameProgress
-	0,  // 52: nommie.v1.FinishedState.winners:type_name -> nommie.v1.Seat
-	13, // 53: nommie.v1.AbandonedState.seats:type_name -> nommie.v1.Occupant
-	54, // [54:54] is the sub-list for method output_type
-	54, // [54:54] is the sub-list for method input_type
-	54, // [54:54] is the sub-list for extension type_name
-	54, // [54:54] is the sub-list for extension extendee
-	0,  // [0:54] is the sub-list for field type_name
+	12, // 23: nommie.v1.PregameState.offered_ai:type_name -> nommie.v1.AiOffer
+	0,  // 24: nommie.v1.RoundResult.dealer:type_name -> nommie.v1.Seat
+	3,  // 25: nommie.v1.RoundResult.trump:type_name -> nommie.v1.Trump
+	0,  // 26: nommie.v1.RoundResult.trump_chooser:type_name -> nommie.v1.Seat
+	13, // 27: nommie.v1.GameProgress.seats:type_name -> nommie.v1.Occupant
+	18, // 28: nommie.v1.GameProgress.completed:type_name -> nommie.v1.RoundResult
+	25, // 29: nommie.v1.GameProgress.last_trick:type_name -> nommie.v1.Trick
+	0,  // 30: nommie.v1.RoundState.dealer:type_name -> nommie.v1.Seat
+	0,  // 31: nommie.v1.RoundState.to_act:type_name -> nommie.v1.Seat
+	8,  // 32: nommie.v1.RoundState.hand:type_name -> nommie.v1.Card
+	0,  // 33: nommie.v1.SeatBid.seat:type_name -> nommie.v1.Seat
+	7,  // 34: nommie.v1.BidOption.refused:type_name -> nommie.v1.BidReason
+	19, // 35: nommie.v1.BiddingState.game:type_name -> nommie.v1.GameProgress
+	20, // 36: nommie.v1.BiddingState.round:type_name -> nommie.v1.RoundState
+	21, // 37: nommie.v1.BiddingState.bids:type_name -> nommie.v1.SeatBid
+	22, // 38: nommie.v1.BiddingState.options:type_name -> nommie.v1.BidOption
+	19, // 39: nommie.v1.TrumpSelectionState.game:type_name -> nommie.v1.GameProgress
+	20, // 40: nommie.v1.TrumpSelectionState.round:type_name -> nommie.v1.RoundState
+	3,  // 41: nommie.v1.TrumpSelectionState.choices:type_name -> nommie.v1.Trump
+	0,  // 42: nommie.v1.Trick.leader:type_name -> nommie.v1.Seat
+	8,  // 43: nommie.v1.Trick.cards:type_name -> nommie.v1.Card
+	0,  // 44: nommie.v1.Trick.winner:type_name -> nommie.v1.Seat
+	19, // 45: nommie.v1.PlayingState.game:type_name -> nommie.v1.GameProgress
+	20, // 46: nommie.v1.PlayingState.round:type_name -> nommie.v1.RoundState
+	3,  // 47: nommie.v1.PlayingState.trump:type_name -> nommie.v1.Trump
+	25, // 48: nommie.v1.PlayingState.tricks:type_name -> nommie.v1.Trick
+	0,  // 49: nommie.v1.PlayingState.leader:type_name -> nommie.v1.Seat
+	8,  // 50: nommie.v1.PlayingState.plays:type_name -> nommie.v1.Card
+	8,  // 51: nommie.v1.PlayingState.playable:type_name -> nommie.v1.Card
+	19, // 52: nommie.v1.FinishedState.game:type_name -> nommie.v1.GameProgress
+	0,  // 53: nommie.v1.FinishedState.winners:type_name -> nommie.v1.Seat
+	13, // 54: nommie.v1.AbandonedState.seats:type_name -> nommie.v1.Occupant
+	55, // [55:55] is the sub-list for method output_type
+	55, // [55:55] is the sub-list for method input_type
+	55, // [55:55] is the sub-list for extension type_name
+	55, // [55:55] is the sub-list for extension extendee
+	0,  // [0:55] is the sub-list for field type_name
 }
 
 func init() { file_nommie_v1_game_proto_init() }
@@ -2406,11 +2443,11 @@ func file_nommie_v1_game_proto_init() {
 	if File_nommie_v1_game_proto != nil {
 		return
 	}
-	file_nommie_v1_game_proto_msgTypes[4].OneofWrappers = []any{
+	file_nommie_v1_game_proto_msgTypes[5].OneofWrappers = []any{
 		(*Occupant_Human)(nil),
 		(*Occupant_Ai)(nil),
 	}
-	file_nommie_v1_game_proto_msgTypes[6].OneofWrappers = []any{
+	file_nommie_v1_game_proto_msgTypes[7].OneofWrappers = []any{
 		(*GameSnapshot_Pregame)(nil),
 		(*GameSnapshot_Bidding)(nil),
 		(*GameSnapshot_TrumpSelection)(nil),
@@ -2423,8 +2460,8 @@ func file_nommie_v1_game_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nommie_v1_game_proto_rawDesc), len(file_nommie_v1_game_proto_rawDesc)),
-			NumEnums:      9,
-			NumMessages:   20,
+			NumEnums:      8,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

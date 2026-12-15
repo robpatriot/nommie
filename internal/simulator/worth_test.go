@@ -11,6 +11,7 @@ import (
 
 	"pgregory.net/rapid"
 
+	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/simulator"
 )
 
@@ -117,7 +118,7 @@ func TestWorthTableAddsUpToTheRun(t *testing.T) {
 					t.Fatalf("cell %+v names no player", c)
 				}
 				// Criterion 7.
-				if table.Players[c.Player].Kind != simulator.KindRandom {
+				if table.Players[c.Player].Kind != ai.Random {
 					continue
 				}
 				t.Fatalf("a random player has a cell: %+v", c)

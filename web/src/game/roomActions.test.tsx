@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ErrorCode } from "../gen/nommie/v1/error_pb";
 import {
   AiDifficulty,
-  AiPersonality,
   Seat,
   type GameSnapshot,
 } from "../gen/nommie/v1/game_pb";
@@ -235,7 +234,7 @@ const SCENARIOS: readonly Scenario[] = [
     game: () => HOST(),
     labels: [t("setup.ai.add")],
     carries: {
-      personality: AiPersonality.RECKONER,
+      personality: "reckoner",
       difficulty: AiDifficulty.STRONG,
     },
   },

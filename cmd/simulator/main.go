@@ -52,6 +52,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/simulator"
 )
@@ -96,7 +97,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, build sim
 		_, _ = fmt.Fprintln(stderr, "       "+compareUsage)
 		_, _ = fmt.Fprintln(stderr, "       "+bidsUsage)
 		_, _ = fmt.Fprintln(stderr, "       "+worthUsage)
-		_, _ = fmt.Fprintln(stderr, playerUsage)
+		_, _ = fmt.Fprintln(stderr, playerUsage())
 		flags.PrintDefaults()
 	}
 	path := flags.String("o", "", "the file to write the run's record to; without it no record is kept")
@@ -393,7 +394,7 @@ func control(ctx context.Context, args []string, stdout, stderr io.Writer, build
 	flags.Usage = func() {
 		_, _ = fmt.Fprintln(stderr, "usage: simulator control [-runs R] [-games N] [-seed S] [-workers W] PLAYER PLAYER PLAYER PLAYER")
 		_, _ = fmt.Fprintln(stderr, "Plays R runs of the players and counts, for each pair, the runs whose interval lay above zero, contained it or lay below.")
-		_, _ = fmt.Fprintln(stderr, playerUsage)
+		_, _ = fmt.Fprintln(stderr, playerUsage())
 		flags.PrintDefaults()
 	}
 	runs := flags.Int("runs", 100, "runs to play, each with a seed of its own drawn from the seed")
@@ -475,8 +476,13 @@ func compare(args []string, stdout, stderr io.Writer) error {
 	return comparison.Print(stdout)
 }
 
-const playerUsage = "A player is random, reckoner, or reckoner with settings: reckoner:SideLength=0.6,RuffVoid=0.5.\n" +
-	"A label before it, as in a=reckoner, makes it a different player from the same one under another label."
+// playerUsage lists the kinds of player, which are the AI package's
+// personalities.
+func playerUsage() string {
+	return "A player is one of " + strings.Join(ai.Personalities(), ", ") +
+		", or reckoner with settings: reckoner:SideLength=0.6,RuffVoid=0.5.\n" +
+		"A label before it, as in a=reckoner, makes it a different player from the same one under another label."
+}
 
 // options are the flags a run and a control check share.
 type options struct {

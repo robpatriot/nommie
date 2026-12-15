@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 import { ErrorCode } from "../gen/nommie/v1/error_pb";
 import {
   AiDifficulty,
-  AiPersonality,
   OccupantSchema,
   Seat,
   type GameSnapshot,
@@ -81,14 +80,17 @@ function setup(
   };
 }
 
-function aiOf(personality: AiPersonality): Occupant {
+function aiOf(personality: string, name: string): Occupant {
   return create(OccupantSchema, {
     kind: {
       case: "ai",
-      value: { personality, difficulty: AiDifficulty.STRONG },
+      value: { personality, name, difficulty: AiDifficulty.STRONG },
     },
   });
 }
+
+const aiRandom = () => aiOf("random", "Random");
+const aiReckoner = () => aiOf("reckoner", "Reckoner");
 
 const SAM = human(1, "Sam");
 const KIM = human(2, "Kim");
@@ -96,12 +98,7 @@ const KIM = human(2, "Kim");
 /** Sam hosts; seat 2 is a Random player, seat 3 a Reckoner, seat 4 unspecified. */
 const HOST = () =>
   pregameGame({
-    seats: [
-      SAM,
-      aiOf(AiPersonality.RANDOM),
-      aiOf(AiPersonality.RECKONER),
-      aiOf(AiPersonality.UNSPECIFIED),
-    ],
+    seats: [SAM, aiRandom(), aiReckoner(), aiOf("", "")],
     viewer: Seat.SEAT_1,
   });
 
@@ -121,8 +118,8 @@ function choose(el: HTMLSelectElement, words: string) {
   fireEvent.change(el, { target: { value: option.value } });
 }
 
-const RECKONER = () => t("setup.ai.player.reckoner");
-const RANDOM = () => t("setup.ai.player.random");
+const RECKONER = () => "Reckoner";
+const RANDOM = () => t("setup.ai.names.random");
 
 describe("the select on an AI seat's row", () => {
   it("is one combobox on each AI row, named for its seat, with Reckoner then Random", async () => {
@@ -150,12 +147,7 @@ describe("the select on an AI seat's row", () => {
 
     await room.show(
       pregameGame({
-        seats: [
-          SAM,
-          aiOf(AiPersonality.RECKONER),
-          aiOf(AiPersonality.RANDOM),
-          null,
-        ],
+        seats: [SAM, aiReckoner(), aiRandom(), null],
         viewer: Seat.SEAT_1,
       }),
     );
@@ -164,9 +156,9 @@ describe("the select on an AI seat's row", () => {
   });
 
   it.each([
-    { seat: 2, to: () => RECKONER(), personality: AiPersonality.RECKONER },
-    { seat: 3, to: () => RANDOM(), personality: AiPersonality.RANDOM },
-    { seat: 4, to: () => RANDOM(), personality: AiPersonality.RANDOM },
+    { seat: 2, to: () => RECKONER(), personality: "reckoner" },
+    { seat: 3, to: () => RANDOM(), personality: "random" },
+    { seat: 4, to: () => RANDOM(), personality: "random" },
   ])(
     "calls ChangeAI once for seat $seat with the latest version and strong",
     async ({ seat, to, personality }) => {

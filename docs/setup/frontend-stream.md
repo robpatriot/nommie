@@ -25,26 +25,6 @@ turned down.
 
 ## The steps left
 
-**Beside the eighth step, the last follow-up of the network-fault tests:**
-one step, in the same worktree as the first, with a design session, a
-branch and a pull request. The first, the whole-game test's setup race, is
-done: both browser tests set their table through `setTable`
-(`web/e2e/room.ts`).
-
-- **Slow recovery from a silent network.** A move made while the network
-  is silent usually lands about 15 s after the network returns, but about
-  45 s in about one case in five. Chromium checks an HTTP/2 connection
-  only when a request starts on it after about 10 s with nothing
-  received, then gives it up when a ping goes unanswered for about 10 s.
-  If the server's last heartbeat came just before the silence, the
-  page's early retries trigger no check, and the next chance comes only
-  with the page's next attempt, after its 25 s silence limit
-  (`SILENCE_LIMIT_MS`). Whether, and how, the page should give up sooner
-  on an attempt that receives nothing is the design question. The
-  silent-bid test in `web/e2e/networkFaults.spec.ts` shows it (41 s of
-  its 60 s limit) only in untraced runs: traces slow the run enough to
-  hide it.
-
 **The eighth step: the lobby lists, the history, settings, admin and the
 guide.** The back end for all of them is built (`docs/api.md`). It is done
 in six parts, in the order below, each with its own design session, branch
@@ -62,8 +42,7 @@ be read at one sitting, and a fault in one holds up none of the others.
    - The home page's create-game form is what the browser tests start a
      game with (`setTable` in `web/e2e/room.ts`), and their sign-in waits
      for its "Welcome" heading (`web/e2e/players.ts`), so both change
-     with it. The stream of the network-fault follow-up changes `web/e2e`
-     too.
+     with it.
    - v2's lobby is `components/LobbyClient.tsx`, `GameList.tsx`,
      `CreateGameModal.tsx`, `Header.tsx` and `ResumeGameButton.tsx` of
      its front end, described in `v2-behaviour-lobby.md` (3.6) and
@@ -199,6 +178,20 @@ be read at one sitting, and a fault in one holds up none of the others.
   test (`-- --trace on`) slows the run enough to hide a timing fault.
   The backends' log (`docker service logs --since`) shows when each
   stream opened and ended.
+- Chromium checks an HTTP/2 connection only when a request starts on it
+  more than 10 s after the last byte was received. It then sends a ping,
+  and 10 s later, if still nothing has been received, drops the connection
+  and fails every request on it with a network error. Aborting a request
+  neither triggers nor cancels this, and a page cannot make the browser
+  open a new connection any other way. So recovery from a dead connection
+  needs one request started more than 10 s after the last byte, then 10 s,
+  then one more attempt. This is why `FIRST_MESSAGE_LIMIT_MS` is above
+  10 s.
+- Playwright's clock jumps the page's time, not the browser's. A page
+  limit passed in a jump does not bring Chromium's check of a connection
+  any nearer, and retries passed in a jump can all start within its 10 s
+  and trigger no check: a timing fault in the browser can show only in
+  some runs.
 - Swarm places each new connection on the next backend in turn. In the
   browser test the two people's game streams usually land on one backend
   first, and one return to the game's page moves the second to the other.
