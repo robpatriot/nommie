@@ -79,7 +79,7 @@ func lastTrickCard(view engine.PlayingView, playable []engine.Card, need, left i
 			return playable[0], true
 		}
 		for i := len(playable) - 1; i >= 0; i-- {
-			if isTrump(playable[i], view.Trump) {
+			if toolkit.IsTrump(playable[i], view.Trump) {
 				return playable[i], true
 			}
 		}
@@ -91,7 +91,7 @@ func lastTrickCard(view engine.PlayingView, playable []engine.Card, need, left i
 // winCertainty judges how surely c wins the trick if played now.
 func winCertainty(view engine.PlayingView, t toolkit.Table, c engine.Card) certainty {
 	if len(view.Plays) == 0 {
-		if c.Rank == engine.Ace || (isTrump(c, view.Trump) && c.Rank >= engine.Queen) {
+		if c.Rank == engine.Ace || (toolkit.IsTrump(c, view.Trump) && c.Rank >= engine.Queen) {
 			return likely
 		}
 		return fragile
@@ -149,11 +149,11 @@ func scoreAvoiding(view engine.PlayingView, t toolkit.Table, c engine.Card, e fl
 		s += pv * 0.15
 	}
 	s -= pv * 0.2
-	if isTrump(c, view.Trump) {
+	if toolkit.IsTrump(c, view.Trump) {
 		s -= 0.1
 	}
 	if len(view.Plays) == 0 {
-		s -= 0.1 * float64(opponentsVoid(t, c.Suit))
+		s -= 0.1 * float64(t.OpponentsVoid(c.Suit))
 	}
 	return s
 }
@@ -180,7 +180,7 @@ const (
 // accidentRisk is how likely c is to win a trick the seat does not want.
 func accidentRisk(view engine.PlayingView, c engine.Card) float64 {
 	switch {
-	case isTrump(c, view.Trump):
+	case toolkit.IsTrump(c, view.Trump):
 		return 0.8
 	case len(view.Plays) == 0:
 		if c.Rank < engine.Ten {
@@ -212,7 +212,7 @@ func scoreNeeding(view engine.PlayingView, t toolkit.Table, c engine.Card, need,
 	s := reward*tempo + 0.35*pressure*reward
 
 	pv := plainValue(c.Rank)
-	trump := isTrump(c, view.Trump)
+	trump := toolkit.IsTrump(c, view.Trump)
 	gap := float64(need) - e
 	switch {
 	case gap > 1.5:
@@ -242,7 +242,7 @@ func scoreNeeding(view engine.PlayingView, t toolkit.Table, c engine.Card, need,
 		if need > 2 {
 			penalty = 0.15
 		}
-		s -= penalty * float64(opponentsVoid(t, c.Suit))
+		s -= penalty * float64(t.OpponentsVoid(c.Suit))
 	}
 	return s
 }

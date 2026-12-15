@@ -38,7 +38,7 @@ func handEstimate(hand toolkit.Cards, size int) float64 {
 	avg := h / 4
 	var lengths [len(suits)]float64
 	for i, suit := range suits {
-		lengths[i] = float64(suitLength(hand, suit))
+		lengths[i] = float64(hand.CountIn(suit))
 	}
 	sorted := lengths
 	slices.Sort(sorted[:])
