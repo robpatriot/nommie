@@ -59,6 +59,13 @@ Postgres round trips. An execution trace shows the waits (`-trace`, then
 `checks` job 190 to 280 s. Locally, pinned to four cores, the browser part
 took 1.3 to 1.7 min on two workers against 2.4 to 2.5 serially.
 
+**On two workers**, the 17 full runs on CI that passed after the first
+failure: the `scripts/test e2e` step 147 to 210 s (147 to 199 on `main`,
+148 to 210 on pull requests), against 213 to 264 before. Of the first ten
+full runs, one failed: the whole-game test waited for a header link that
+had become a menu button, a cause unrelated to the workers, fixed in the
+test.
+
 ## Where the time goes now
 
 Locally: unit about 6 s, integration 21 to 24, front end 11, e2e 153, the
@@ -157,17 +164,18 @@ Reopening either is a decision to raise first.
 
 ## Open
 
-- The first ten full CI runs after the browser tests went to two workers,
-  on any branch, are to be looked at (list them as "CI step times", under
-  "Ways to measure", says). If a browser test fails in any of them and the
-  cause is not shown to be something else, set `workers: 1` again in
-  `web/e2e/playwright.config.ts` while the cause is found. Note the
-  `scripts/test e2e` step's times beside CI's baseline under "What is in
-  place". Six have passed so far, at 139 to 206 s.
 - The split of `checks`: note the times of `lint`, `backend-tests` and
   the gate over the first few runs once both Go caches are warm on `main`,
   against the 185 s before it. The first run of each new cache key
   compiles from cold.
+- A Go cache that stays current. Each Go job's key hashes `go.mod` and
+  `go.sum` alone, so a key is saved once and then restored unchanged
+  while the code moves on, and each run compiles more of the app's own
+  packages. A key naming the commit, with the job's prefix as a
+  `restore-keys` fallback, would have every push to `main` save a fresh
+  one. Its cost is cache storage (10 GB a repository, the oldest evicted
+  first). Measure the split's warm times first, so the two gains are told
+  apart.
 - `staging` split in two, the deploy check and the browser part: worth it
   once `staging` is required.
 - Whether the server should leave small answers uncompressed in production
