@@ -1,13 +1,14 @@
 # E2E and CI speed: findings for the design sessions
 
 Measured 2026-12-15 on the development machine, with figures from CI's
-logs. Nothing has been built. This is the starting point for the design
-sessions of three units: what was measured, the facts each design rests
-on, and the decisions each must settle. The test-speed track
-(`test-speed.md`) points here.
+logs, before the deploy script waited for convergence itself. This is the
+starting point for the design sessions of two units: what was measured,
+the facts each design rests on, and the decisions each must settle. The
+test-speed track (`test-speed.md`) points here.
 
-Six proposals were examined. Three are worth doing (below, in the
-recommended order); three are not ("Not to pursue").
+Six proposals were examined. One, the deploy script's own wait, is done;
+two are worth doing (below, in the recommended order); three are not
+("Not to pursue").
 
 ## Where the time goes
 
@@ -29,93 +30,8 @@ deploy tests 55 s, and browser tests 136 s (fault tests 66 s, whole game
 78 s). That is within CI's range, so local pinned runs are a fair guide
 to CI's e2e time. They are not a guide to CI's network or caches.
 
-Two units together (deploy convergence and two workers), as prototypes,
-took the full pinned suite from **277 s to 118 s and 122 s**, all passing.
-
-## Unit 1: the deploy script waits for convergence itself
-
-Changes `deploy/deploy`, so it needs a plan, a design session and a run
-of `scripts/test e2e`. It also makes every production deploy faster.
-
-**The cost today.** The main-stack step,
-`docker stack deploy --detach=false`, checks the services one after
-another. For each service where Swarm has no update to report, which
-means any service left unchanged, it waits 5 s for the tasks to stay up:
-"verify: Waiting 5 seconds to verify that tasks are stable…". Four
-services make about 20 s, even when nothing changed and no task was
-replaced. When Swarm reports an update `completed`, the CLI returns at
-once. The suite makes three full deploys (staging start, "deploy again
-with nothing changed", and the ordinary deploy inside the
-failing-migration test) and one that fails fast.
-
-**What was prototyped.** The main stack deployed with `--detach=true`,
-then each service polled until:
-
-- `UpdateStatus.State` is neither `updating` nor empty-while-short (see
-  the next list), and the deploy fails at once on `paused` or
-  `rollback_*`, quoting `UpdateStatus.Message`;
-- the number of running tasks of the current spec equals the service's
-  replicas:
-  `docker service ps <svc> --filter _up-to-date=true --filter desired-state=running`,
-  counting `CurrentState` values that start with `Running`;
-- within `STEP_TIMEOUT`.
-
-| Case | CLI wait | Prototype |
-|---|---|---|
-| No-change deploy | 22 s | 4.2 s |
-| Changed images (retagged) | 18–22 s | 12.5–14.5 s |
-| A backend healthy, then dead after 4 s | fails after 19 s, "service update paused" | fails after 8 s, same message |
-| First deploy in `scripts/staging up` | 34 s | 16 s |
-| Deploy tests (again / failing migration) | 26 s / 29 s | 6.1 s / 9.2 s |
-
-**Facts the design rests on:**
-
-- **`UpdateStatus` alone is racy.** Swarm's API resets it to null on every
-  update call, and the orchestrator sets `updating` afterwards, on its
-  own schedule (swarmkit `manager/controlapi/service.go`, `UpdateService`;
-  `manager/orchestrator/update/updater.go`, `startUpdate`). Just after a
-  deploy, null means either "nothing to update" or "not started yet".
-  `updating` was seen first in 6 of 6 trials, but that is a race.
-- **`_up-to-date=true` removes the ambiguity.** It lists only tasks built
-  from the current spec, so right after a change the count is short. The
-  CLI's own wait uses this filter (docker/cli
-  `cli/command/service/progress/progress.go`, `ServiceProgress`). It is
-  undocumented. A daemon that refused it would make the deploy fail
-  loudly, not pass.
-- **Replica counts alone are wrong.** `docker service ls` showed 2/2 from
-  the old tasks before the update had replaced them.
-- **Every service has Swarm's default update config,** not only the
-  backend: monitor 5 s, failure action pause (swarmkit
-  `api/defaults/service.go`). A crash just after the start of any
-  service that changed therefore shows as `paused`. That is how the CLI
-  itself detects it.
-- **Health gates "running."** Swarm reports a task with a health check
-  as running only once the check passes, so "running" already means
-  "healthy" for the backend and Postgres.
-- **A side gain.** Today the main-stack step has no time limit, so a
-  task left pending would hang the deploy. The replacement has one.
-
-**Decisions for the design session:**
-
-- **What is given up.** The CLI's 5 s watch over services that were not
-  updated. Their tasks are not new, so there is nothing to watch, except
-  after a first deploy. There the services were created detached before
-  the migration, and the backends restart until it has run. Choose:
-  - a short stability window there, for example tasks running for at
-    least 2–3 s, read from the task's state timestamp;
-  - or rely on `check_site`, which needs only one backend to answer.
-- **Where the polling lives:** beside `wait_healthy`, or one helper for
-  both.
-- **Whether the deploy tests should gain a case,** for example a service
-  that crashes after start must fail the deploy. The prototype's crash
-  image was busybox, with the backend's binaries copied in and the
-  entrypoint
-  `sh -c "/usr/local/bin/server & sleep 4; exit 1"`.
-- **Where each trap goes.** The traps above belong in comments at the
-  code that depends on them (the filter, and why the status alone is not
-  read).
-
-**Confirm on CI:** the overall saving only; the behaviour is Swarm's own.
+The deploy script's own wait and unit 3, together as prototypes, took
+the full pinned suite from **277 s to 118 s and 122 s**, all passing.
 
 ## Unit 2: faster image builds and Playwright install
 
@@ -253,7 +169,7 @@ path described in `networkFaults.spec.ts` and within its 60 s limit.
   `TestDeployWithFailingMigrationLeavesBackends` already makes an
   ordinary deploy after its failed one, in the test itself, so it could
   absorb `TestDeployAgainWithNothingChanged` without tying two tests to
-  an order. But after unit 1 a no-change deploy takes 4–6 s. Merging
+  an order. But a no-change deploy now takes 6–7 s. Merging
   would save about 5 s and turn two criteria into one test.
 - **Cache the Playwright browser:** 3–4 s at most, before the cost of
   restoring the cache. Unit 2 drops `--with-deps` instead.
