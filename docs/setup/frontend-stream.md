@@ -35,8 +35,9 @@ and pull request. They barely touch one another, so each is a diff that can
 be read at one sitting, and a fault in one holds up none of the others.
 
 1. **The history.** The lobby's five finished games and the page of all of
-   them. Add TanStack Query here (D-34), the first part with plain
-   request-and-response data.
+   them. It is the first part with plain request-and-response data, and
+   uses no TanStack Query (D-34). Watch for the signs D-34 names for
+   bringing Query in, and raise one if it appears.
    - The lobby's five finished games come from `ListFinishedGames`
      (`docs/api.md`), fetched when the lobby opens and not refreshed while
      it shows (D-26), and go on the lobby page (`web/src/lobby`). The
