@@ -43,6 +43,22 @@ Postgres round trips. An execution trace shows the waits (`-trace`, then
   needs it to stay free.
 - **Front-end tests under `node`**, with jsdom only where a test needs a
   page.
+- **The deploy script waits for convergence itself**: it sends the main
+  stack detached and polls Swarm, where `docker stack deploy
+  --detach=false` waited five seconds on every unchanged service. A deploy
+  with nothing changed went from about 22 s to 6 to 7 s locally; a backend
+  that crashes after starting fails the deploy in about 9 s. The deploy
+  tests gained a broken-`Caddyfile` case. CI's `scripts/test e2e` step
+  was 236 to 292 s before.
+- **Faster image builds and a lighter Playwright install.**
+  `scripts/build-images` builds the three images at once with
+  `docker buildx bake` (`deploy/images.hcl`). The Go Dockerfiles no longer
+  run `go mod download`, which fetched the development tools' modules too
+  (954 MB against the images' 67 MB), and share cache mounts of modules and
+  compiled packages. All three images from empty caches, on four cores:
+  53 to 60 s before, 21 to 24 s after. CI installs the browser without
+  `--with-deps`: the runner image has its libraries. CI's figures are read
+  from the merged pull request's run by the next design session.
 
 ## Where the time goes now
 
@@ -62,7 +78,12 @@ examined.
 
 ## Next
 
-A test AI player for `TestAIDueFollowsTheSeatToActThroughAGame` in
+**E2E and CI time.** The browser tests on two workers, a unit with a
+design session of its own, after the fault tests' silent-network follow-up
+has merged. The measurements, the facts its design rests on and the
+decisions it must settle are in `test-speed-e2e-findings.md`.
+
+**Integration tier.** A test AI player for `TestAIDueFollowsTheSeatToActThroughAGame` in
 `internal/gameservice`, for determinism, not speed. It plays one person
 against three AI players, for up to 2,000 moves, until it has seen every
 kind of hand-over between them, and the person moving twice in a row needs

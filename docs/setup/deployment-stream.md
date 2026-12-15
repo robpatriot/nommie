@@ -88,9 +88,13 @@ Swarm in front of the stack; leaving Swarm is not the fallback.
   the second file winning; `ports` merge by published port; other lists
   (`command`) and scalars (`replicas`) are replaced.
 - **A failed update** (an image that does not exist; a health check that
-  never passes) makes `docker stack deploy --detach=false` exit 1 after
-  15 s and 88 s, with "update paused"; the old tasks keep serving, and the
-  next good deploy clears the pause.
+  never passes) pauses after 15 s and 88 s; the old tasks keep serving,
+  and the next good deploy clears the pause. The deploy script sends the
+  stack detached and reads the tasks and the update status itself: a
+  paused or rolled-back update fails the deploy at once, with the
+  service and Swarm's message, and a service not converged within 120 s
+  fails it too, as when the same broken images are deployed again and
+  Swarm starts no update.
 - **Start-up with nothing ordering it.** With no schema the backends exit
   and restart every 5 or 6 s until the migration has run, then come up
   within 6 s. A real restart of the host or the daemon was not tried, so

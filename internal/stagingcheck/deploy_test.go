@@ -5,7 +5,9 @@ package stagingcheck
 import (
 	"errors"
 	"net/http"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -134,4 +136,73 @@ func TestDeployWithFailingMigrationLeavesBackends(t *testing.T) {
 	}
 	restored = true
 	requireTwoBackends(t)
+}
+
+// A Caddy task that starts and exits makes the update pause. The deploy has
+// to notice that itself and fail with the service and the state named, with
+// no later step run.
+func TestDeployWithBrokenCaddyfileFails(t *testing.T) {
+	const caddyService = "nommie-local_caddy"
+
+	folder := t.TempDir()
+	copyDir(t, filepath.Join(repoRoot(t), "deploy"), folder)
+	caddyfile := filepath.Join(folder, "Caddyfile")
+	f, err := os.OpenFile(caddyfile, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatalf("opening the copy's Caddyfile: %v", err)
+	}
+	if _, err := f.WriteString("\nnot a directive {\n"); err != nil {
+		_ = f.Close()
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	restored := false
+	t.Cleanup(func() {
+		if restored {
+			return
+		}
+		if out, _, err := deploy(t, 5*time.Minute); err != nil {
+			t.Errorf("restoring deploy: %v\n%s", err, out)
+		}
+	})
+
+	publishBefore := jobIteration(t, publishService)
+	before := serviceTasks(t, backendService)
+	slices.Sort(before)
+
+	out, elapsed, err := deployFrom(t, folder, 90*time.Second)
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) || exitErr.ExitCode() == 0 {
+		t.Fatalf("deploy error = %v, want a non-zero exit\n%s", err, out)
+	}
+	if elapsed >= 60*time.Second {
+		t.Errorf("deploy took %s, want under sixty seconds", elapsed)
+	}
+	for _, want := range []string{caddyService, "paused"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("deploy output lacks %q:\n%s", want, out)
+		}
+	}
+
+	if got := jobIteration(t, publishService); got != publishBefore {
+		t.Errorf("publish run number = %s, want %s: the publish job ran again", got, publishBefore)
+	}
+	after := serviceTasks(t, backendService)
+	slices.Sort(after)
+	if !slices.Equal(before, after) {
+		t.Errorf("backend task ids changed:\nbefore %v\nafter  %v", before, after)
+	}
+
+	out, _, err = deploy(t, 5*time.Minute)
+	if err != nil {
+		t.Fatalf("next ordinary deploy: %v\n%s", err, out)
+	}
+	restored = true
+	requireTwoBackends(t)
+	if got := replicas(t, caddyService); got != "1/1" {
+		t.Errorf("caddy replicas = %s, want 1/1", got)
+	}
 }

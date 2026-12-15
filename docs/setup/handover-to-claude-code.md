@@ -1,6 +1,6 @@
 # Handover: where the work stands
 
-Last updated 2026-12-14. This folder is temporary: delete it once the setup
+Last updated 2026-12-15. This folder is temporary: delete it once the setup
 stages below are finished.
 
 ## Read first
@@ -25,12 +25,12 @@ background, not instruction: read a file when work reaches its area.
 
 | Track | File | Where it stands |
 |---|---|---|
-| Back end: the API and sign-in (step 6) | `backend-stream.md` | Nine pull requests merged, the last being local staging (`docs/staging.md`). Next: public staging, a unit with its own design session |
+| Back end: the API and sign-in (step 6) | `backend-stream.md` | Nine pull requests merged, the last being local staging (`docs/staging.md`). `TestSignOutOverHTTP` failed once on 2026-12-15 because its sign-in failed; why is not known. A test sign-in that fails now stops its test and shows the service's log: if it happens again, start from that log. Next: public staging, a unit with its own design session |
 | Front end (step 7) | `frontend-stream.md` | Seven steps of eight done. The eighth is done in six parts: the lobby and the header, settings, the history, admin, the themes, the guide. The lobby and the header are done. Next: settings |
-| AI players (step 8) | `ai-players-stream.md` | The valuation of trumps was corrected (trumping counted round by round, a trump's own discount for waiting), worth about seven points; the bid probe is deleted. Reckoner, the strong player, is selectable and the default. `simulator worth`, a calibration report of the valuation, is built, and the two faults it showed are corrected, worth about three points. Each personality has a version that players see, on the setup page and in the scores panel, and a game does not start while a seat holds an AI player no longer offered. Each player is a package of its own: the framework in `internal/ai`, the shared facts in `internal/ai/toolkit`, Reckoner and the random player beside them. A personality is added in one place, the table in `internal/ai/player.go`: the API carries labels and sends the offered list, and the page, the simulator and the lint rules follow the table. Agreed next: three v2 players (Strategic, Tactician, Heuristic) ported as personalities, one step each, the first named Strategist |
+| AI players (step 8) | `ai-players-stream.md` | The valuation of trumps was corrected (trumping counted round by round, a trump's own discount for waiting), worth about seven points; the bid probe is deleted. Reckoner, the strong player, is selectable and the default. `simulator worth`, a calibration report of the valuation, is built, and the two faults it showed are corrected, worth about three points. Each personality has a version that players see, on the setup page and in the scores panel, and a game does not start while a seat holds an AI player no longer offered. Each player is a package of its own: the framework in `internal/ai`, the shared facts in `internal/ai/toolkit`, Reckoner and the random player beside them. A personality is added in one place, the table in `internal/ai/player.go`: the API carries labels and sends the offered list, and the page, the simulator and the lint rules follow the table. Three v2 players are ported as personalities, one step each: Strategic is done, as Strategist, offered at strong only at version 1.3, and Tactician, under its own name, at strong only at version 1.4. Next: Heuristic |
 | Simulator (step 8) | `simulator-stream.md` | First version complete. Further work only when a player is blocked for want of it |
 | Deployment (steps 9 to 11) | `deployment-stream.md` | Local staging is built on Swarm, with the deploy script production will use. One check is left for production (callers' addresses). Everything stays on the development machine until settled; production is a later, separate step. Next: public staging, on the back end track |
-| Test speed | `test-speed.md` | A full integration run takes about 19 seconds on the development machine, paced by the API's whole-game test. Next: a test AI player for one game service test, for determinism. Other levers are each a decision to raise first |
+| Test speed | `test-speed.md` | A full integration run takes about 19 seconds on the development machine, paced by the API's whole-game test. CI's e2e job was measured, and three units were found that should roughly halve it (`test-speed-e2e-findings.md`). Two are done: the deploy script waiting for convergence itself (a deploy with nothing changed takes 6 to 7 s locally, from about 22), and faster image builds with a lighter Playwright install (all three images from empty caches in 21 to 24 s locally, from 53 to 60). Next: the browser tests on two workers, a unit with its own design session, once the fault tests' silent-network follow-up has merged; or, on the integration tier, a test AI player for one game service test, for determinism. Other levers are each a decision to raise first |
 
 Steps 1 to 5 of the build order (the skeleton, the streaming spike, the
 engine, the AI player interface, storage) are finished.
@@ -53,7 +53,7 @@ front end comes only where a step needs the other.
    name on port 443, with Google sign-in.
 
 The AI players (step 8) depend on none of these and go on beside them:
-the three v2 players, one step each.
+the last of the three v2 players, Heuristic.
 
 ## Standing points
 

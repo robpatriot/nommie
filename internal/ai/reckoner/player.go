@@ -267,13 +267,7 @@ func (p Player) winsTrick(view engine.PlayingView, t table, c engine.Card) float
 	led := c.Suit
 	if len(view.Plays) > 0 {
 		led = view.Plays[0].Suit
-		winning := view.Plays[0]
-		for _, played := range view.Plays[1:] {
-			if engine.Beats(played, winning, view.Trump) {
-				winning = played
-			}
-		}
-		if !engine.Beats(c, winning, view.Trump) {
+		if !engine.Beats(c, toolkit.Winning(view.Plays, view.Trump), view.Trump) {
 			return 0
 		}
 	}

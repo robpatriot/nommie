@@ -49,6 +49,11 @@ func (s Cards) Count() int {
 	return bits.OnesCount64(uint64(s))
 }
 
+// CountIn returns how many cards of a suit the set holds.
+func (s Cards) CountIn(suit engine.Suit) int {
+	return (s & SuitCards(suit)).Count()
+}
+
 // List returns the cards of the set, by suit and then from the lowest rank
 // up.
 func (s Cards) List() []engine.Card {
@@ -62,4 +67,23 @@ func (s Cards) List() []engine.Card {
 		s &= s - 1
 	}
 	return list
+}
+
+// IsTrump reports whether c is of the trump suit. No card is a trump under
+// no trumps.
+func IsTrump(c engine.Card, trump engine.Trump) bool {
+	suit, ok := trump.Suit()
+	return ok && c.Suit == suit
+}
+
+// Winning returns the card winning a trick so far, from its plays in the
+// order played. There must be at least one.
+func Winning(plays []engine.Card, trump engine.Trump) engine.Card {
+	winning := plays[0]
+	for _, c := range plays[1:] {
+		if engine.Beats(c, winning, trump) {
+			winning = c
+		}
+	}
+	return winning
 }

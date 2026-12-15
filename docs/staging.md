@@ -52,6 +52,11 @@ update a service. Only `scripts/staging up` passes it. No image is tagged
 `latest`. The Go, Node and pnpm versions come from `go.mod`, `.nvmrc` and
 `web/package.json`.
 
+The three are built at once, from the list in `deploy/images.hcl`. The two
+Go builds share BuildKit caches of modules and compiled packages, as do all
+checkouts on the machine, so a rebuild after a small change takes seconds.
+`docker builder prune` clears them with the rest of the build cache.
+
 ## The stacks
 
 `deploy/stack.yaml` defines `postgres`, `backend` and `caddy` once, with
@@ -73,7 +78,10 @@ stops non-zero at the first step that fails:
    exist; the backends restart until the migration has run;
 2. wait until Postgres is healthy;
 3. the migration job, and its result;
-4. the main stack, waiting until every service runs its new tasks;
+4. the main stack, waiting until every service runs as many tasks of its
+   new spec as it has replicas, each running for at least five seconds,
+   with no update under way. An update that Swarm pauses or rolls back
+   fails the deploy at once, naming the service and the state;
 5. the publish job, and its result;
 6. the page and a signed-out `GetMe`, asked through Caddy at the site's
    address, for up to thirty seconds. `GetMe` must answer with the API's
@@ -84,7 +92,8 @@ The one-shot steps are stacks of their own because a stack deploy runs
 every job in the stack again beside every service's update: a job in the
 main stack would run during the backends' update, not before or after it
 (`docs/adr/0036-a-script-orders-a-deploy-each-one-shot-step-a-stack.md`).
-A job that has not finished in 120 seconds has failed. A failed
+A job, or the wait of step 4, that has not finished in 120 seconds has
+failed. A failed
 migration leaves the backends as they were.
 
 Backends are updated one at a time, a new one started and healthy before an
