@@ -27,6 +27,8 @@ These settings live on GitHub, not in the repository's files.
   review, requires the `checks` and `vulnerabilities` jobs to pass, and
   blocks force pushes and deletion. Nobody is exempt, the owner included.
   In an emergency, disable the ruleset and enable it again afterwards.
+  `checks` is a gate that passes only when `lint` and `backend-tests`,
+  which run at once, have both passed.
 - A branch must be up to date with the main branch before it merges.
 - Squash is the only merge method.
 - A branch is deleted when its pull request merges.

@@ -38,6 +38,13 @@ Postgres round trips. An execution trace shows the waits (`-trace`, then
 - The tests of the API run in parallel, but
   `TestACallThatCannotReachTheDatabaseIsUnavailable`, which gives up a port
   and needs it to stay free.
+- CI's `checks` job is a gate over two jobs that run at once: `lint`
+  (lint, `scripts/generate --check` and the front-end tests) and
+  `backend-tests` (`scripts/test backend`, with no Node set up). Each
+  keeps its own Go cache (`actions/cache`, a key naming the job), since
+  `setup-go`'s one key is saved by whichever job ends first. Before the
+  split, on 15 December 2026, `checks` took about 185 s: setup 35 to 45,
+  `scripts/lint` 36 to 39, `scripts/test` 98 to 110.
 - The browser tests run on two workers (`web/e2e/playwright.config.ts`), so
   the whole-game file and the fault file run at once; `fullyParallel` stays
   off and `retries` stays 0. The whole-game test may move the guest's game
@@ -55,9 +62,10 @@ took 1.3 to 1.7 min on two workers against 2.4 to 2.5 serially.
 ## Where the time goes now
 
 Locally: unit about 6 s, integration 21 to 24, front end 11, e2e 153, the
-first three one after another. On CI, `checks` (209 to 308 s) and `staging`
-(216 to 293) are about level, but `staging` is not a required check, so
-merges wait on `checks` alone.
+first three one after another. On CI, before its split, `checks` (209 to
+308 s) and `staging` (216 to 293) were about level, but `staging` is not a
+required check, so merges wait on `checks` alone. Its times since the split
+are to be noted under "Open".
 
 Integration is paced by `internal/api` (16.5 to 18.5 s, the whole-game
 test 12 to 15), well ahead of `internal/gameservice` (8 to 9) and
@@ -156,8 +164,10 @@ Reopening either is a decision to raise first.
   `web/e2e/playwright.config.ts` while the cause is found. Note the
   `scripts/test e2e` step's times beside CI's baseline under "What is in
   place". Six have passed so far, at 139 to 206 s.
-- `checks` split into parallel jobs. To settle: the Go cache key the jobs
-  share, the required check's name, the documents-only skip.
+- The split of `checks`: note the times of `lint`, `backend-tests` and
+  the gate over the first few runs once both Go caches are warm on `main`,
+  against the 185 s before it. The first run of each new cache key
+  compiles from cold.
 - `staging` split in two, the deploy check and the browser part: worth it
   once `staging` is required.
 - Whether the server should leave small answers uncompressed in production

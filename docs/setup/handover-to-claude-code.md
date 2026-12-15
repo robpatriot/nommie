@@ -25,7 +25,7 @@ background, not instruction: read a file when work reaches its area.
 | Sorting decisions into records | `decisions-to-adr.md` | Done for every area but the AI players, the front end, deployment, and the scope and goals |
 | Simulator (step 8) | `simulator-stream.md` | First version complete. Further work only when a player is blocked for want of it |
 | Deployment (steps 9 to 11) | `deployment-stream.md` | Local staging is built on Swarm, with the deploy script production will use. Production is a later, separate step. Next: public staging, on the back end track |
-| Test speed | `test-speed.md` | Three units on CI's e2e job are done, and the integration tier plays one whole game. Next: a look at the first ten full CI runs since the browser tests went to two workers (`test-speed.md`, "Open") |
+| Test speed | `test-speed.md` | Three units on CI's e2e job are done, the integration tier plays one whole game, and the `checks` job is split in two that run at once. Next: a look at the first ten full CI runs since the browser tests went to two workers (`test-speed.md`, "Open") |
 
 Steps 1 to 5 of the build order (the skeleton, the streaming spike, the
 engine, the AI player interface, storage) are finished.
