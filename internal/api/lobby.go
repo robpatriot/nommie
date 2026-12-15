@@ -166,6 +166,7 @@ func entriesToWire(entries []lobbystream.Entry) []*nommiev1.LobbyGame {
 			Started:    game.Started,
 			HostUserId: int64(game.Host),
 			Seats:      seats,
+			CreatedAt:  timestamppb.New(game.Created),
 		}
 		// Only a game to join says how; elsewhere the option is left
 		// unspecified, as the definition promises.

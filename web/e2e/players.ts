@@ -42,7 +42,7 @@ export async function signIn(browser: Browser, label: string): Promise<Person> {
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(
-    page.getByRole("heading", { name: `Welcome, ${name}` }),
+    page.getByRole("button", { name: `Account menu, ${name}` }),
   ).toBeVisible();
   return { name, page };
 }

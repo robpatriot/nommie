@@ -1,10 +1,14 @@
 import type { Clock } from "../live/clock";
 import type { Wake } from "../live/wake";
 
-/** A clock that moves only when a test moves it. */
+/** The instant a fake clock starts at: noon UTC on 1 June 2026. */
+export const FAKE_CLOCK_START_MS = Date.UTC(2026, 5, 1, 12);
+
+/**
+ * A clock that moves only when a test moves it. Its time starts at
+ * `FAKE_CLOCK_START_MS`.
+ */
 export interface FakeClock extends Clock {
-  /** Milliseconds since the clock was made. */
-  readonly now: () => number;
   /**
    * Moves time on by `ms`, firing each timer that falls due, in order, and
    * letting the work each one starts run before the next.
@@ -19,7 +23,7 @@ interface Timer {
 }
 
 export function createFakeClock(): FakeClock {
-  let now = 0;
+  let now = FAKE_CLOCK_START_MS;
   let order = 0;
   const timers = new Set<Timer>();
 

@@ -1,43 +1,217 @@
-import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { Link, useParams } from "@tanstack/react-router";
+import { useCallback, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { toApiError } from "../api/apiError";
 import { newTraceId } from "../api/traceId";
-import controls from "../styles/controls.module.css";
-import { useServices, useUser } from "./services";
+import { parseGameId } from "../game/gameId";
+import { Disclosure } from "./Disclosure";
+import { initials } from "./initials";
+import { useServices, useUser, useWaitingGames } from "./services";
 import styles from "./Header.module.css";
 
+type Menu = "brand" | "account";
+
+/**
+ * The header of every page shown to someone signed in: the brand's menu
+ * and the trail at the left, "Next Game" and the account menu at the
+ * right. What shows gives way by the room the row has, at no set width:
+ * the trail first, then the word beside the brand's mark, then the words
+ * of "Next Game", whose arrow and count stay.
+ */
 export function Header() {
+  // At most one menu is open: opening one closes the other.
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const setBrand = useCallback((open: boolean) => {
+    setMenu((current) => opened(current, "brand", open));
+  }, []);
+  const setAccount = useCallback((open: boolean) => {
+    setMenu((current) => opened(current, "account", open));
+  }, []);
+  // The game whose room is on screen, if any.
+  const { gameId } = useParams({ strict: false });
+  const onScreen = gameId === undefined ? null : parseGameId(gameId);
+
+  return (
+    <header className={styles.header}>
+      <div className={styles.row}>
+        <BrandMenu open={menu === "brand"} onOpenChange={setBrand} />
+        <div className={styles.trailBox}>
+          {onScreen !== null && <Trail gameId={onScreen} />}
+        </div>
+        <NextGame onScreen={onScreen} />
+        <AccountMenu open={menu === "account"} onOpenChange={setAccount} />
+      </div>
+    </header>
+  );
+}
+
+function opened(current: Menu | null, which: Menu, open: boolean) {
+  if (open) return which;
+  return current === which ? null : current;
+}
+
+function BrandMenu({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const t = useTranslations();
+
+  return (
+    <Disclosure
+      open={open}
+      onOpenChange={onOpenChange}
+      className={styles.brandMenu}
+      buttonClassName={styles.brand}
+      panelClassName={[styles.panel, styles.panelStart].join(" ")}
+      label={t("header.brand.menu")}
+      button={
+        <>
+          <span className={styles.mark} aria-hidden="true">
+            🃏
+          </span>
+          <span className={styles.wordBox} aria-hidden="true">
+            <span>{t("app.name")}</span>
+          </span>
+          <span className={styles.caret} data-open={open} aria-hidden="true">
+            ▼
+          </span>
+        </>
+      }
+    >
+      {(close) => (
+        <ul className={styles.items}>
+          <li>
+            <Link
+              to="/"
+              activeOptions={{ exact: true }}
+              className={styles.item}
+              onClick={close}
+            >
+              {t("header.brand.lobby")}
+            </Link>
+          </li>
+        </ul>
+      )}
+    </Disclosure>
+  );
+}
+
+/** "Lobby / Game 12", in the game room. */
+function Trail({ gameId }: { gameId: bigint }) {
+  const t = useTranslations("header");
+
+  return (
+    <nav className={styles.trail} aria-label={t("trail.label")}>
+      <Link to="/" className={styles.crumb}>
+        {t("brand.lobby")}
+      </Link>
+      <span aria-hidden="true">/</span>
+      <span className={styles.here} aria-current="page">
+        {t("trail.game", { id: String(gameId) })}
+      </span>
+    </nav>
+  );
+}
+
+/**
+ * A link to the first game waiting on the person, less the one on screen,
+ * with how many wait in a badge. The badge shows "1" too, so the button
+ * keeps its shape. Its words are "Next Game" or "Next", the widest that
+ * fits: both lie in one cell, the longer above, and each is hidden by
+ * wrapping out of its one-line box when the cell is narrower than it.
+ */
+function NextGame({ onScreen }: { onScreen: bigint | null }) {
+  const t = useTranslations("header.nextGame");
+  const waiting = useWaitingGames().filter((id) => id !== onScreen);
+  const [next] = waiting;
+  if (next === undefined) return null;
+  const count = String(waiting.length);
+
+  return (
+    <Link
+      to="/games/$gameId"
+      params={{ gameId: String(next) }}
+      className={styles.next}
+      aria-label={t("spoken", { count })}
+    >
+      <span aria-hidden="true">▶</span>
+      <span className={styles.nextWords} aria-hidden="true">
+        <span className={styles.fit}>
+          <span>{t("short")}</span>
+        </span>
+        <span className={styles.fit}>
+          <span className={styles.long}>{t("long")}</span>
+        </span>
+      </span>
+      <span className={styles.badge} aria-hidden="true">
+        {count}
+      </span>
+    </Link>
+  );
+}
+
+/**
+ * The account button and its menu. The menu holds the sign-out's state,
+ * not its button, which unmounts whenever the panel closes: closed and
+ * opened again while signing out, it still reads "Signing out…" and is
+ * still disabled. The menu stays open on "Sign out", so that this shows;
+ * once the session has ended the person sees sign-in in place of the page.
+ */
+function AccountMenu({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const t = useTranslations("header");
   const user = useUser();
   const { session, signOut, toasts } = useServices();
   const [signingOut, setSigningOut] = useState(false);
+  // A second press may come before the disabled button is drawn.
+  const busy = useRef(false);
 
   const onSignOut = async () => {
+    if (busy.current) return;
+    busy.current = true;
     setSigningOut(true);
     try {
       await signOut();
       session.signedOut();
     } catch (reason) {
       toasts.showError(toApiError(reason, newTraceId()));
+      busy.current = false;
       setSigningOut(false);
     }
   };
 
   return (
-    <header className={styles.header}>
-      <Link to="/" className={styles.brand}>
-        {t("app.name")}
-      </Link>
-      <span className={styles.user}>{user.displayName}</span>
-      <button
-        type="button"
-        className={controls.quiet}
-        disabled={signingOut}
-        onClick={() => void onSignOut()}
-      >
-        {signingOut ? t("header.signingOut") : t("header.signOut")}
-      </button>
-    </header>
+    <Disclosure
+      open={open}
+      onOpenChange={onOpenChange}
+      className={styles.accountMenu}
+      buttonClassName={styles.account}
+      panelClassName={[styles.panel, styles.panelEnd].join(" ")}
+      label={t("account.menu", { name: user.displayName })}
+      button={<span aria-hidden="true">{initials(user.displayName)}</span>}
+    >
+      {() => (
+        <>
+          <p className={styles.signedInAs}>{t("account.signedInAs")}</p>
+          <p className={styles.name}>{user.displayName}</p>
+          <button
+            type="button"
+            className={styles.item}
+            disabled={signingOut}
+            onClick={() => void onSignOut()}
+          >
+            {signingOut ? t("signingOut") : t("signOut")}
+          </button>
+        </>
+      )}
+    </Disclosure>
   );
 }

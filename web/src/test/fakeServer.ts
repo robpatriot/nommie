@@ -10,6 +10,7 @@ import {
 import { TRACE_ID_HEADER } from "../api/traceId";
 import { ErrorCode, ErrorDetailSchema } from "../gen/nommie/v1/error_pb";
 import { GameService } from "../gen/nommie/v1/game_service_pb";
+import { LobbyService } from "../gen/nommie/v1/lobby_pb";
 import { UserSchema, UserService, type User } from "../gen/nommie/v1/user_pb";
 
 /**
@@ -19,6 +20,7 @@ import { UserSchema, UserService, type User } from "../gen/nommie/v1/user_pb";
 export interface FakeHandlers {
   readonly user?: Partial<ServiceImpl<typeof UserService>>;
   readonly game?: Partial<ServiceImpl<typeof GameService>>;
+  readonly lobby?: Partial<ServiceImpl<typeof LobbyService>>;
 }
 
 /** A call as the server received it. */
@@ -68,6 +70,7 @@ export function createFakeServer(handlers: FakeHandlers = {}): FakeServer {
     (router) => {
       router.service(UserService, handlers.user ?? {});
       router.service(GameService, handlers.game ?? {});
+      router.service(LobbyService, handlers.lobby ?? {});
     },
     { router: { interceptors: [record] } },
   );

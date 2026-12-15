@@ -15,21 +15,109 @@
   },
   "header": {
     "signOut": "Abmelden",
-    "signingOut": "Abmeldung …"
-  },
-  "home": {
-    "welcome": "Willkommen, {name}",
-    "newGame": {
-      "title": "Neues Spiel",
-      "name": "Name des Spiels (optional)",
-      "create": "Spiel erstellen",
-      "creating": "Wird erstellt …"
+    "signingOut": "Abmeldung …",
+    "brand": {
+      "menu": "Nommie Navigationsmenü",
+      "lobby": "Spielhalle"
+    },
+    "trail": {
+      "label": "Pfadnavigation",
+      "game": "Spiel {id}"
+    },
+    "account": {
+      "menu": "Kontomenü, {name}",
+      "signedInAs": "Angemeldet als"
+    },
+    "nextGame": {
+      "long": "Nächstes Spiel",
+      "short": "Weiter",
+      "spoken": "Nächstes Spiel, {count} warten"
     }
   },
   "notFound": {
     "title": "Seite nicht gefunden",
     "body": "Unter dieser Adresse gibt es nichts.",
-    "home": "Zur Startseite"
+    "lobby": "Zur Spielhalle"
+  },
+  "lobby": {
+    "hero": {
+      "kicker": "Spiellobby",
+      "title": "Setz dich an den Tisch und teile die nächste Hand aus.",
+      "description": "Wähle einen Tisch, nimm einen Platz ein und starte die Gebote, sobald alle bereit sind."
+    },
+    "stats": {
+      "joinable": {
+        "label": "Beitretbare Tische",
+        "description": "Noch nicht begonnene Spiele"
+      },
+      "seats": {
+        "label": "Freie Plätze",
+        "description": "Über alle beitretbaren Tische"
+      },
+      "inProgress": {
+        "label": "Läuft",
+        "description": "Begonnene Spiele"
+      }
+    },
+    "create": "Spiel erstellen",
+    "search": {
+      "label": "Spiele suchen",
+      "placeholder": "Nach Spiel, Spieler oder ID suchen",
+      "noMatches": "Keine Spiele entsprechen deiner Suche"
+    },
+    "lists": {
+      "mine": {
+        "title": "Meine Spiele",
+        "empty": "Du bist in keinem Spiel. Tritt einem bei oder erstelle dein eigenes."
+      },
+      "toJoin": {
+        "title": "Spiele zum Beitreten",
+        "empty": "Keine Spiele zum Beitreten verfügbar. Erstelle eins, um zu starten!"
+      },
+      "toWatch": {
+        "title": "Spiele zum Zuschauen",
+        "empty": "Zurzeit keine laufenden Spiele."
+      }
+    },
+    "card": {
+      "game": "Spiel {id}",
+      "notStarted": "Nicht begonnen",
+      "inProgress": "Läuft",
+      "yourTurn": "Du bist dran",
+      "players": "Spieler",
+      "playerCount": "{n} / 4",
+      "seatsOpen": "Freie Plätze",
+      "host": "Gastgeber",
+      "created": "Erstellt",
+      "freeSeat": "Freier Platz",
+      "aiSeat": "Kein Platz ist frei. Beim Beitreten übernimmst du den Platz eines KI-Spielers."
+    },
+    "time": {
+      "justNow": "gerade eben",
+      "minutes": "vor {n} Min.",
+      "hours": "vor {n} Std.",
+      "days": "vor {n} T."
+    },
+    "actions": {
+      "goToGame": "Zum Spiel",
+      "rejoin": "Zurückkehren",
+      "rejoining": "Rückkehr …",
+      "join": "Beitreten",
+      "joining": "Beitritt …",
+      "watch": "Zuschauen",
+      "delete": "Löschen",
+      "deleting": "Wird gelöscht …"
+    },
+    "createDialog": {
+      "kicker": "Neuer Tisch",
+      "title": "Benenne dein Spiel",
+      "description": "Gib dem Tisch einen Namen, damit deine Gruppe weiß, wo sie Platz nimmt.",
+      "name": "Name des Spiels (optional)",
+      "helper": "Bleibt das Feld leer, wird das Spiel nach seinem Gastgeber benannt.",
+      "cancel": "Abbrechen",
+      "create": "Spiel erstellen",
+      "creating": "Wird erstellt …"
+    }
   },
   "startFailed": {
     "title": "Nommie konnte nicht starten",
@@ -51,7 +139,7 @@
   "game": {
     "notFound": "Dieses Spiel gibt es nicht, oder es wurde gelöscht.",
     "unknown": "Dieses Spiel kann nicht angezeigt werden. Lade die Seite neu, um es erneut zu versuchen.",
-    "home": "Zur Startseite"
+    "lobby": "Zur Spielhalle"
   },
   "gameOver": {
     "kicker": "Spiel beendet",
@@ -182,7 +270,8 @@
   "notice": {
     "linkCopied": "Einladungslink kopiert",
     "linkNotCopied": "Der Link konnte nicht kopiert werden. Kopiere ihn aus der Adressleiste.",
-    "gameDeleted": "„{name}“ wurde gelöscht."
+    "gameDeleted": "„{name}“ wurde gelöscht.",
+    "notJoinable": "„{name}“ ist nicht mehr offen."
   },
   "table": {
     "seats": "Spieler",

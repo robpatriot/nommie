@@ -1,8 +1,11 @@
 import { createContext, use, useSyncExternalStore } from "react";
 import type { Api } from "../api/client";
 import type { User } from "../gen/nommie/v1/user_pb";
+import type { Clock } from "../live/clock";
 import type { Connectivity, ConnectivityState } from "../live/connectivity";
 import type { Games } from "../live/games";
+import type { Lobby } from "../live/lobby";
+import type { WaitingGames } from "../live/liveUser";
 import type { Session, SessionState } from "../session/session";
 import type { Toast, Toasts } from "../toast/toasts";
 
@@ -11,8 +14,14 @@ export interface Services {
   readonly api: Api;
   readonly session: Session;
   readonly toasts: Toasts;
+  /** The app's time: the browser's, or a test's fake. */
+  readonly clock: Clock;
   readonly connectivity: Connectivity;
   readonly games: Games;
+  /** The lobby's lists, while the lobby page holds them. */
+  readonly lobby: Lobby;
+  /** The games waiting on the signed-in user; empty while nobody is. */
+  readonly waiting: WaitingGames;
   readonly signOut: () => Promise<void>;
 }
 
@@ -51,4 +60,10 @@ export function useToasts(): readonly Toast[] {
 export function useConnectivity(): ConnectivityState {
   const { connectivity } = useServices();
   return useSyncExternalStore(connectivity.subscribe, connectivity.get);
+}
+
+/** The ids of the games waiting on the signed-in user, the next first. */
+export function useWaitingGames(): readonly bigint[] {
+  const { waiting } = useServices();
+  return useSyncExternalStore(waiting.subscribe, waiting.get);
 }

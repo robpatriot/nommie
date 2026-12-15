@@ -1,20 +1,284 @@
+/*
+ * Sticky, translucent and blurred, over every page, the table included. Its
+ * layer is above the page's and below the toasts'.
+ */
 .header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: var(--space-3);
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--color-border) 60%, transparent);
+  background: color-mix(in srgb, var(--color-muted) 70%, transparent);
+  box-shadow: var(--shadow-elevated);
+  backdrop-filter: blur(var(--blur-glass));
+}
+
+/*
+ * One row that never wraps. It gives way by its room, at no set width:
+ * the trail's box takes only what is left over, so the trail goes first;
+ * then the brand's word, whose box alone shrinks while the rest keep
+ * their size; then the words of "Next Game". A box that hides its content
+ * holds it on one line behind an empty first item, so content that does
+ * not fit wraps to a second line, out of sight.
+ */
+.row {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
+  gap: var(--space-3);
+  max-width: var(--page-width-wide);
+  margin: 0 auto;
+}
+
+.trailBox,
+.wordBox,
+.fit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  min-width: 0;
+  height: 1lh;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.trailBox::before,
+.wordBox::before,
+.fit::before {
+  content: "";
+  height: 100%;
+}
+
+/* One line of the trail, with room for the padding of its pills. */
+.trailBox {
+  flex: 1 1 0;
+  height: calc(1lh + 2 * var(--space-1));
+}
+
+/* Its shrink is far above that of "Next Game", so it gives way first. */
+.brandMenu {
+  position: relative;
+  flex: 0 100000 auto;
+  min-width: 0;
 }
 
 .brand {
-  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
   color: var(--color-text);
   font-size: var(--font-size-title);
-  font-weight: 700;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.mark,
+.caret {
+  flex: none;
+}
+
+.wordBox {
+  flex: 0 1 auto;
+  letter-spacing: -0.01em;
+}
+
+.caret {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-tiny);
+}
+
+.caret[data-open="true"] {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .caret {
+    transition: transform 150ms;
+  }
+}
+
+.trail {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.crumb {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-panel);
+  color: var(--color-text-muted);
+  font-weight: 500;
   text-decoration: none;
 }
 
-.user {
+.crumb:hover {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.here {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  font-size: var(--font-size-tiny);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.next {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-panel);
+  background: var(--color-accent);
+  box-shadow: var(--shadow-accent);
+  color: var(--color-accent-text);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.next > :not(.nextWords) {
+  flex: none;
+}
+
+/* "Next" and "Next Game" in one cell; the longer, above, covers the other. */
+.nextWords {
+  display: grid;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.nextWords > * {
+  grid-area: 1 / 1;
+}
+
+.long {
+  background: var(--color-accent);
+}
+
+.badge {
+  min-width: var(--space-6);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-panel);
+  background: var(--color-accent-text);
+  color: var(--color-accent);
+  font-size: var(--font-size-tiny);
+  text-align: center;
+}
+
+.accountMenu {
+  position: relative;
+  flex: none;
+}
+
+.account {
+  display: grid;
+  place-items: center;
+  width: calc(var(--space-8) + var(--space-1));
+  height: calc(var(--space-8) + var(--space-1));
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: 50%;
+  background: var(--color-surface);
   color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.account:hover {
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.panel {
+  position: absolute;
+  top: 100%;
+  display: grid;
+  gap: var(--space-2);
+  min-width: calc(var(--space-8) * 6);
+  max-width: calc(100vw - 2 * var(--space-3));
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-floating);
+  font-size: var(--font-size-small);
+}
+
+.panelStart {
+  left: 0;
+}
+
+.panelEnd {
+  right: 0;
+}
+
+.panel > * {
+  margin: 0;
+}
+
+.items {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: block;
+  width: 100%;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.item:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+
+.item[aria-current="page"] {
+  border-color: var(--color-accent);
+}
+
+.item:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.signedInAs {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-tiny);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

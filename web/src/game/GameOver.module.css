@@ -1,8 +1,8 @@
-/* A column of at most the page's width, which scrolls with the page. */
+/* A column of at most the Game Over page's width, which scrolls with the page. */
 .page {
   display: grid;
   gap: var(--space-6);
-  max-width: var(--page-width);
+  max-width: var(--page-width-medium);
   margin: 0 auto;
   padding: var(--space-8) var(--space-4);
 }

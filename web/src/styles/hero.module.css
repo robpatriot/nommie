@@ -1,0 +1,87 @@
+/*
+ * The panel at the head of a page, with its kicker, title and stat cards:
+ * the look the setup screen and the lobby share. Each composes from here.
+ */
+
+/*
+ * Its parts sit side by side where both fit and stack where not, by
+ * wrapping on each part's least width.
+ */
+.hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6);
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-elevated);
+}
+
+.part {
+  display: grid;
+  gap: var(--space-4);
+  flex: 1 1 var(--part-width);
+  min-width: 0;
+}
+
+.heading {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.heading > *,
+.stat > * {
+  margin: 0;
+}
+
+.kicker {
+  font-size: var(--font-size-tiny);
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.title {
+  font-size: var(--font-size-display);
+  overflow-wrap: anywhere;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, var(--stat-width)), 1fr)
+  );
+  gap: var(--space-3);
+}
+
+.stat {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  justify-items: center;
+  text-align: center;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-large);
+  background: var(--color-muted);
+}
+
+.statLabel {
+  composes: kicker;
+  letter-spacing: 0.1em;
+}
+
+.figure {
+  font-size: var(--font-size-title);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.note {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}

@@ -6,7 +6,8 @@ import { NOTICE_MS } from "../live/timings";
 export type Notice =
   | { readonly key: "linkCopied" }
   | { readonly key: "linkNotCopied" }
-  | { readonly key: "gameDeleted"; readonly name: string };
+  | { readonly key: "gameDeleted"; readonly name: string }
+  | { readonly key: "notJoinable"; readonly name: string };
 
 /**
  * A message about a one-off event. An error toast stays until it is

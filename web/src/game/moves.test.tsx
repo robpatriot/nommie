@@ -589,7 +589,7 @@ describe("playing a card", () => {
     );
     await screen.findByRole("status");
     const elsewhere = screen.getByRole("button", {
-      name: t("header.signOut"),
+      name: t("header.account.menu", { name: "Ada" }),
     });
     elsewhere.focus();
 

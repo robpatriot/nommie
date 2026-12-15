@@ -14,6 +14,7 @@ import type { DeleteGameRequest } from "../gen/nommie/v1/game_service_pb";
 import type { User } from "../gen/nommie/v1/user_pb";
 import {
   driveStreams,
+  emptyLobby,
   type GameStreams,
   type UserStreams,
 } from "../test/drivenStreams";
@@ -42,6 +43,7 @@ function setup(
       watchGame: games.handler,
       deleteGame: options.deleteGame ?? (() => Promise.resolve({})),
     },
+    lobby: { watchLobby: emptyLobby },
   });
   const app = renderApp({ server, path: "/games/7" });
   let version = 0n;
@@ -562,7 +564,7 @@ describe("the finished game's page", () => {
     );
 
     await screen.findByText(t("game.unknown"));
-    expect(screen.getByRole("link", { name: t("game.home") })).toBeTruthy();
+    expect(screen.getByRole("link", { name: t("game.lobby") })).toBeTruthy();
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
     expect(screen.queryByRole("list")).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
@@ -715,7 +717,12 @@ describe.each(PAGES)("the buttons of the %s page", (_page, game) => {
 
       expect(screen.queryByRole("dialog")).toBeNull();
       expect(room.history.location.pathname).toBe("/");
-      expect(room.server.received.slice(before)).toEqual([]);
+      // The lobby the page goes to opens its own stream; nothing else is sent.
+      expect(
+        room.server.received
+          .slice(before)
+          .filter((call) => !call.procedure.endsWith("/WatchLobby")),
+      ).toEqual([]);
     },
   );
 

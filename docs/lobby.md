@@ -1,0 +1,124 @@
+# The lobby
+
+The page at `/`: the games the person is in, those they may join and those
+they may watch, live while it shows. The code is in `web/src/lobby`. What
+the server sends is in `docs/live-updates.md` ("The lobby stream"); how the
+page holds the stream is in `docs/live-state.md`.
+
+## The page
+
+- **From the top:** the hero; the search box; the panel "My games" across
+  the full width, its cards side by side where they fit; then "Games to
+  join" and "Games to watch", side by side where both fit and stacked
+  where not. Every panel always shows, each a section named by its heading,
+  holding its games in the order the server sent them.
+- **The hero** has the kicker, the title and the description, three stat
+  cards and "Create game". It shares the setup screen's look
+  (`web/src/styles/hero.module.css`). The page is at most
+  `--page-width-wide` wide.
+- **The stat cards** count the lists as received, not as searched:
+  "Joinable tables", the games to join; "Seats available", the free seats
+  across them, a seat an AI player holds not counted; "In progress", the
+  started games among "My games" and "Games to watch".
+- **Until the first lists arrive** each panel shows the loading line, the
+  stat cards "–", and there is no search box. A list sent replaces all
+  three. A failure of the stream raises no toast: the reconnecting
+  indicator reports it, as for a game.
+- An empty list shows its own message in place of cards.
+
+## A card
+
+- An `article` named by the game's name, its heading, with "Game 12" above
+  it and a badge, "Not started" or "In progress". Its controls are inside
+  it.
+- **Four tiles,** four across where they fit and else two by two: "Players"
+  (the seats a person or an AI player holds, "3 / 4"), "Seats open", "Host"
+  (the host's display name, with the "you" marker when it is the person,
+  or "–" when no seat holds the host) and "Created".
+- **"Created"** reads "just now" under a minute, then "5m ago", "3h ago"
+  and "2d ago", each rounded down; a time in the future reads "just now".
+  It is a `time` element, worked out from the app's clock, read again each
+  minute (`useNow`), so it is right again within a minute with no message
+  from the server.
+- **The four seats** are listed beneath, named as the table names them
+  (`seatNames`, shown by `PlayerName`); a free seat reads "Free seat".
+- **A game waiting on the person,** in "My games", is marked by the accent
+  down its left edge and the label "Your turn", which follow the user
+  stream's list.
+- **Its controls,** by list:
+
+| List | The entry | Controls |
+|---|---|---|
+| My games | a seat holds the person | the link "Go to game" |
+| My games | no seat holds the person (an AI plays the seat they left) | "Rejoin" |
+| My games | the person is the host, as well as either row above | "Delete" |
+| Games to join | a free seat | "Join", the link "Watch" |
+| Games to join | only an AI player's seat | "Join", with a note that joining takes an AI player's place, and "Watch" |
+| Games to watch | any | the link "Watch" |
+
+An admin who is not the host deletes from the room.
+
+## Search
+
+One box for the whole lobby, shown when any list holds a game. A game
+matches when the query, trimmed and without regard to case, is part of its
+name, its id in decimal, or the name of a person at its table, the person
+an AI player plays for included. Each list shows only its matches, in
+order; a list with games and no match says so, and an empty list keeps its
+own message.
+
+## Creating a game
+
+"Create game" opens a modal dialog with a name field, the focus in it. The
+name is sent as typed, empty included: its rules are the server's, which
+names a blank one after the host, in English whatever the page's language,
+so the dialog says only that. The call is made once however often the form
+is submitted; while it is out the buttons are disabled and the dialog
+cannot be dismissed. On success the page opens the new game. A refusal is
+shown inside the dialog, not as a toast, which would lie behind it; the
+next submit removes it. Cancel, Escape and the backdrop close it and return
+the focus to "Create game".
+
+## Join, Rejoin and Delete
+
+The lobby holds no game's version, which each call needs, and the entries
+leave it out so that a move changes no list. So each of these takes the
+game from the games' registry, which opens its stream, waits for the first
+snapshot (`games.ready`) and runs the room's action on it
+(`createLobbyActions`, `lobbyActions.ts`). The snapshot, newer than the
+card, decides:
+
+- **Join:** `JoinGame` for a free seat, `TakeAISeat` for an AI player's;
+  nothing, and the page goes to the game, when the person is already
+  seated; nothing, and the notice that the game is no longer open to join,
+  when it is full or started.
+- **Rejoin:** `TakeSeatBack` when the seat can be taken back; otherwise
+  nothing, and the page goes to the game.
+- **Delete** opens the room's dialog ("Delete this game?") and the game's
+  stream at once, so the version is nearly always held when the person
+  confirms. Confirming closes the dialog and calls `DeleteGame` as soon as
+  a snapshot is held; the person stays in the lobby.
+
+Further:
+
+- **One action at a time,** from the press, or the confirming of a
+  deletion, until its call has answered or it has ended without one.
+  Meanwhile the button pressed reads "Joining…", "Rejoining…" or
+  "Deleting…", and every Join, Rejoin and Delete is disabled, so that two
+  presses cannot seat a person at two tables.
+- **After a Join or Rejoin** the page goes to the game, and the lobby lets
+  go of it only once it is left, so the room takes the stream already
+  open.
+- **A failure** raises the room's error toast, and the person stays.
+  Nothing is sent again.
+- **A game found deleted or missing** while an action waits for its
+  snapshot, or while the Delete dialog is open, calls nothing, closes the
+  dialog and raises the notice that it was deleted, once: the registry's
+  when it had a snapshot to name it by, the lobby's otherwise.
+- **Leaving the lobby** abandons an action that waits for its snapshot,
+  and the game's stream closes unless the page now showing uses the game.
+
+## Testing
+
+The tests run the whole app on the fake server (`docs/web-app.md`), with a
+driven lobby stream, or `emptyLobby` where the lists do not matter.

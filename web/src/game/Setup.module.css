@@ -1,17 +1,20 @@
-/* A column of at most the page's width, which scrolls with the page. */
+/* A column of at most the setup screen's width, which scrolls with the page. */
 .page {
   display: grid;
   gap: var(--space-6);
-  max-width: var(--page-width);
+  max-width: var(--page-width-wide);
   margin: 0 auto;
   padding: var(--space-8) var(--space-4);
+}
+
+.hero {
+  composes: hero from "../styles/hero.module.css";
 }
 
 /*
  * Two parts that sit side by side where both fit and stack where not, by
  * wrapping on each part's least width.
  */
-.hero,
 .lower {
   display: flex;
   flex-wrap: wrap;
@@ -19,16 +22,11 @@
   gap: var(--space-6);
 }
 
-.hero {
-  padding: var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
-  border-radius: var(--radius-panel);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-elevated);
+.intro,
+.aside {
+  composes: part from "../styles/hero.module.css";
 }
 
-.intro,
-.aside,
 .lower > * {
   display: grid;
   gap: var(--space-4);
@@ -37,19 +35,19 @@
 }
 
 .heading {
-  display: grid;
-  gap: var(--space-2);
+  composes: heading from "../styles/hero.module.css";
 }
 
-.heading > *,
 .panel > *,
 .card > *,
-.stat > *,
 .rowHead p {
   margin: 0;
 }
 
-.kicker,
+.kicker {
+  composes: kicker from "../styles/hero.module.css";
+}
+
 .label {
   font-size: var(--font-size-tiny);
   font-weight: 600;
@@ -59,8 +57,7 @@
 }
 
 .title {
-  font-size: var(--font-size-display);
-  overflow-wrap: anywhere;
+  composes: title from "../styles/hero.module.css";
 }
 
 .muted {
@@ -73,34 +70,19 @@
 }
 
 .stats {
-  display: grid;
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(min(100%, var(--stat-width)), 1fr)
-  );
-  gap: var(--space-3);
+  composes: stats from "../styles/hero.module.css";
+}
+
+.stat {
+  composes: stat from "../styles/hero.module.css";
 }
 
 .stat .label {
   letter-spacing: 0.1em;
 }
 
-.stat {
-  display: grid;
-  gap: var(--space-1);
-  align-content: start;
-  justify-items: center;
-  text-align: center;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
-  border-radius: var(--radius-large);
-  background: var(--color-muted);
-}
-
 .figure {
-  font-size: var(--font-size-title);
-  font-weight: 600;
-  color: var(--color-text);
+  composes: figure from "../styles/hero.module.css";
 }
 
 .status {

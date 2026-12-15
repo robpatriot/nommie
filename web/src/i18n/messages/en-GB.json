@@ -15,21 +15,109 @@
   },
   "header": {
     "signOut": "Sign out",
-    "signingOut": "Signing out…"
-  },
-  "home": {
-    "welcome": "Welcome, {name}",
-    "newGame": {
-      "title": "New game",
-      "name": "Game name (optional)",
-      "create": "Create game",
-      "creating": "Creating…"
+    "signingOut": "Signing out…",
+    "brand": {
+      "menu": "Nommie navigation menu",
+      "lobby": "Lobby"
+    },
+    "trail": {
+      "label": "Breadcrumb",
+      "game": "Game {id}"
+    },
+    "account": {
+      "menu": "Account menu, {name}",
+      "signedInAs": "Signed in as"
+    },
+    "nextGame": {
+      "long": "Next Game",
+      "short": "Next",
+      "spoken": "Next game, {count} waiting"
     }
   },
   "notFound": {
     "title": "Page not found",
     "body": "There’s nothing at this address.",
-    "home": "Go to the home page"
+    "lobby": "Go to the lobby"
+  },
+  "lobby": {
+    "hero": {
+      "kicker": "Game Lobby",
+      "title": "Seat your table and deal the next hand.",
+      "description": "Select a table, claim a seat, and begin the bidding once everyone is ready."
+    },
+    "stats": {
+      "joinable": {
+        "label": "Joinable tables",
+        "description": "Games not yet started"
+      },
+      "seats": {
+        "label": "Seats available",
+        "description": "Across joinable tables"
+      },
+      "inProgress": {
+        "label": "In progress",
+        "description": "Games under way"
+      }
+    },
+    "create": "Create game",
+    "search": {
+      "label": "Search games",
+      "placeholder": "Search by game, player or ID",
+      "noMatches": "No games match your search"
+    },
+    "lists": {
+      "mine": {
+        "title": "My games",
+        "empty": "You’re not in any games. Join one or create your own."
+      },
+      "toJoin": {
+        "title": "Games to join",
+        "empty": "No games available to join. Create one to get started!"
+      },
+      "toWatch": {
+        "title": "Games to watch",
+        "empty": "No games currently in progress."
+      }
+    },
+    "card": {
+      "game": "Game {id}",
+      "notStarted": "Not started",
+      "inProgress": "In progress",
+      "yourTurn": "Your turn",
+      "players": "Players",
+      "playerCount": "{n} / 4",
+      "seatsOpen": "Seats open",
+      "host": "Host",
+      "created": "Created",
+      "freeSeat": "Free seat",
+      "aiSeat": "No seat is free. Joining takes the place of an AI player."
+    },
+    "time": {
+      "justNow": "just now",
+      "minutes": "{n}m ago",
+      "hours": "{n}h ago",
+      "days": "{n}d ago"
+    },
+    "actions": {
+      "goToGame": "Go to game",
+      "rejoin": "Rejoin",
+      "rejoining": "Rejoining…",
+      "join": "Join",
+      "joining": "Joining…",
+      "watch": "Watch",
+      "delete": "Delete",
+      "deleting": "Deleting…"
+    },
+    "createDialog": {
+      "kicker": "New table",
+      "title": "Name your game",
+      "description": "Give the table a name so your group knows where to sit.",
+      "name": "Game name (optional)",
+      "helper": "Left blank, the game is named after its host.",
+      "cancel": "Cancel",
+      "create": "Create game",
+      "creating": "Creating…"
+    }
   },
   "startFailed": {
     "title": "Nommie couldn’t start",
@@ -51,7 +139,7 @@
   "game": {
     "notFound": "This game doesn’t exist, or has been deleted.",
     "unknown": "This game can’t be shown. Reload the page to try again.",
-    "home": "Go to the home page"
+    "lobby": "Go to the lobby"
   },
   "gameOver": {
     "kicker": "Game complete",
@@ -182,7 +270,8 @@
   "notice": {
     "linkCopied": "Invite link copied",
     "linkNotCopied": "Couldn’t copy the link. Copy it from the address bar.",
-    "gameDeleted": "“{name}” was deleted."
+    "gameDeleted": "“{name}” was deleted.",
+    "notJoinable": "“{name}” is no longer open to join."
   },
   "table": {
     "seats": "Players",
