@@ -33,7 +33,8 @@
       "short": "Avanti",
       "spoken": "Prossima partita, {count} in attesa"
     },
-    "settings": "Impostazioni"
+    "settings": "Impostazioni",
+    "history": "Cronologia"
   },
   "notFound": {
     "title": "Pagina non trovata",
@@ -78,6 +79,11 @@
       "toWatch": {
         "title": "Partite da guardare",
         "empty": "Nessuna partita attualmente in corso."
+      },
+      "finished": {
+        "title": "Terminate di recente",
+        "empty": "Ancora nessuna partita terminata.",
+        "all": "Tutte le partite terminate"
       }
     },
     "card": {
@@ -473,6 +479,17 @@
       "invalid": "Inserisci un numero di secondi da 0 a 10, con al massimo una cifra decimale.",
       "betweenTricks": "Pausa dopo ogni presa",
       "atRoundEnd": "Pausa alla fine di ogni mano"
+    }
+  },
+  "history": {
+    "title": "Cronologia delle partite",
+    "description": "Ogni partita terminata a cui hai partecipato, dalla più recente.",
+    "empty": "Non hai ancora finito nessuna partita.",
+    "showMore": "Mostra altre",
+    "loadingMore": "Caricamento…",
+    "row": {
+      "view": "Vedi partita",
+      "winner": "Vincitore"
     }
   }
 }

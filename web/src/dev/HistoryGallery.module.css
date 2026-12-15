@@ -1,0 +1,8 @@
+/* The lobby's panel above the history page's column, on the page's background. */
+.frame {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-4) 0;
+  outline: 1px dashed var(--color-border);
+  background: var(--color-background);
+}

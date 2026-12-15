@@ -2,8 +2,8 @@
 
 Step 7 is the front end. What is built is described in
 `docs/table-layout.md`, `docs/web-app.md`, `docs/live-state.md`,
-`docs/game-room.md`, `docs/lobby.md`, `docs/settings.md` and
-`docs/testing.md`. This file holds what is left.
+`docs/game-room.md`, `docs/lobby.md`, `docs/history.md`,
+`docs/settings.md` and `docs/testing.md`. This file holds what is left.
 
 Read before working here: the decisions D-05, D-33 to D-37 and D-42,
 with "Errors" in `docs/api.md`. Read
@@ -25,20 +25,15 @@ look from the decisions alone.
 design session, branch and pull request. The back end for all of them is
 built (`docs/api.md`).
 
-1. **The history.** The lobby's five finished games and the page of all of
-   them. It is the first part with plain request-and-response data, and
-   uses no TanStack Query (D-34). Watch for the signs D-34 names for
-   bringing Query in, and raise one if it appears.
-   - The lobby's five finished games come from `ListFinishedGames`
-     (`docs/api.md`), fetched when the lobby opens and not refreshed while
-     it shows (D-26), and go on the lobby page (`web/src/lobby`). The
-     history page pages through the same call.
-2. **Admin.** The search of users, granting and revoking the admin role,
-   and the audit log (`docs/api.md`, "Admin").
+1. **Admin.** The search of users, granting and revoking the admin role,
+   and the audit log (`docs/api.md`, "Admin"). Its paged lists are plain
+   request-and-response data, held without TanStack Query (D-34) as the
+   history's are (`web/src/history/finishedGames.ts` and
+   `useFinishedGames.ts`).
    - "Admin" goes in the brand's menu, for an admin alone, beside "Lobby".
    - **To raise:** v2 drew an amber ring round an admin's initials on the
      account button. It was left out of the header so far.
-3. **The themes.** There are three, standard, high roller and oldtime, and
+2. **The themes.** There are three, standard, high roller and oldtime, and
    oldtime is offered openly, unlike v2, which defined it and hid it: it
    has never been judged as a theme on offer. The settings page has no
    theme control yet, the stored theme is not read, and neither the
@@ -46,7 +41,7 @@ built (`docs/api.md`).
    theme (`docs/settings.md`): the theme's control and its place in the
    copy and the script come with this part, as well as the look, each
    theme agreed by eye.
-4. **The guide.** Last, because it describes the lobby, the settings and
+3. **The guide.** Last, because it describes the lobby, the settings and
    the "Next Game" button, which are settled by then. "Guide" goes in the
    brand's menu.
 
@@ -97,6 +92,13 @@ built (`docs/api.md`).
 - **To check in a real browser:** the ➕ of the lobby's "Create game" and
   the 🃏 of the brand showed as a box and an odd glyph in a headless
   browser, likely for want of an emoji font there.
+- **To judge by eye in the history gallery** (`/dev/history`): the
+  finished games' rows at each width and in each language, the long
+  names' fixture above all. Not yet looked at.
+- **To judge in a real browser:** "Show more" on the history page is
+  disabled while its request is out, and the page puts the focus back on
+  it when it stays. Whether a browser moved the focus away while it was
+  disabled has not been seen.
 - **To judge by eye in the gallery:** the marks of a hold (the winning
   card's ring, the winner's seat tint, the "Won" pill tinted for a bid made
   or missed, the points pill), the "Last trick" panel, and the score sheet
@@ -151,6 +153,13 @@ built (`docs/api.md`).
   backdrop itself so its tests exercise its own code.
 - A control inside a table's `<caption>` becomes part of the table's
   accessible name. The scores' "History" button sits outside the table.
+- A component holding TanStack Router's `Link` throws when no router is
+  above it. A gallery that shows one wraps it in `RouterContextProvider`
+  with the app's router on a memory history (`web/src/dev/HistoryGallery.tsx`).
+- A request the lobby makes as it opens shows up in every test that counts
+  the calls made on going home. Those tests filter out what the lobby asks
+  for by itself, by procedure name; a new such request is added to each
+  filter (search the tests for `/WatchLobby`).
 - `react-hooks/refs` refuses a custom hook that returns a ref with the
   handlers that use it, even when the ref is read only in those handlers.
   Keep the ref and its handlers in one component, as `ConfirmedButton`

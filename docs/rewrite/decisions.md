@@ -176,20 +176,13 @@ Built; nothing remains of it.
 
 ### D-26 — Finished games
 
-For the lobby and the history page, not yet built:
-
-- The lobby shows each player a short list of their own five most recently finished games, with date, players and final scores.
-- A link from that list leads to a separate page with the player's full game history, paginated.
+Built.
 
 **Deferred:** "play again with the same players".
 
 ### D-28 — The lobby's lists and the lobby stream
 
-Built, with each entry showing the game's creation time, but for the list of recently finished games. For the lobby page, not yet built:
-
-| List | Contents | Kept current by |
-|---|---|---|
-| Recently finished | The user's own five most recent finished games, linking to the full history page (D-26) | Fetched when the lobby opens |
+Built, with each entry showing the game's creation time.
 
 Do not paginate the lobby lists until they are long enough to need it.
 
@@ -346,7 +339,7 @@ Duplicate attempts by two instances are harmless. An attempt carries no version:
 
 - Use TanStack Router for pages. It checks every route, parameter and link at compile time and is built for single-page apps.
 - **Write the routes in code,** not as a folder of files that a plugin ties together. The app has about seven pages; the plugin would be one more dependency and its output a third kind of generated code to keep current. Both ways are checked alike at compile time.
-- **No TanStack Query.** Every piece of server data is held one way: a plain object made outside React, or for a request answered once, a small hook in the same style, holding the loading state, the answer or the error, and ignoring an answer that comes too late. Errors and retries follow the app's own rules: the back-off with the reconnecting indicator, a toast for a failed action, an error with a retry button in a page that cannot load.
+- **No TanStack Query.** Every piece of server data is held one way: a plain object made outside React, or for a request answered once, a small hook in the same style, holding the loading state, the answer or the error, and ignoring an answer that comes too late. Errors and retries follow the app's own rules: the back-off with the reconnecting indicator, a toast for a failed action, an error with a retry button in a page that cannot load. The lists of finished games are the exception to the last: they are retried by the back-off after every failure but `UNAUTHENTICATED` and show no error, as the live lists beside them do.
   - Why: almost all of the app's data arrives on server streams, where the server pushes every change, so nothing goes stale and nothing needs invalidating: the stream is the cache. What is left is a few paged lists (the history, the admin's search of users and the audit log), each read on one page, none refreshed in the background, and two changes (granting and revoking the admin role), after which the search is simply run again. Query would add a dependency, a second model for server data beside the live objects, and retry and refetch defaults that each have to be overridden to match the app's rules.
   - Rejected: Query for request-and-response data alone, as first planned: it would leave the app holding server data two ways for two features. Query for everything, the streams included: they would still need all their own code (the stream's life, the back-off, versions, pending moves, holds), with each message then pushed into Query's cache, whose own refetching and collection can act on data a stream is meant to own. v2 did this, and ended up hand-rolling flags and latches inside the cache's data.
   - Bring Query in, for request-and-response data alone, if a list comes to need a cache shared between pages, invalidation from more than one place, merged duplicate requests or refreshing in the background. The history and admin, as specified, need none of these.
@@ -454,7 +447,7 @@ Duplicate attempts by two instances are harmless. An attempt carries no version:
   - a toast for a one-off event, including a failed action; an error toast stays until dismissed and carries the copyable trace id (D-20);
   - a persistent indicator for a continuing condition such as reconnecting or the server being unavailable; it clears itself when the condition ends. (35, 37)
 - **A stream's failure raises no toast.** The indicator reports it: a "Details" button unfolds the latest failure's message and its copyable trace id (D-20), which change as each retry fails and go when the indicator clears. Decided on 2026-12-08: a toast would repeat the indicator, and a stream retrying for a minute would pile them up.
-- Do not show an error box inside the page for live state. v2's sat below the table on small screens. A page that fails to load at all, for a reason waiting will not cure, shows its error in the page, with a retry button; while waiting may cure it, the page retries with the indicator. (37)
+- Do not show an error box inside the page for live state. v2's sat below the table on small screens. A page that fails to load at all, for a reason waiting will not cure, shows its error in the page, with a retry button; while waiting may cure it, the page retries with the indicator. The lists of finished games are the exception: they are retried after every failure and show no error. (37)
 - Show no toast for a successful card, bid or trump choice. The move appearing on the table is the confirmation. (36)
 - Confirm leaving a game with an in-app dialog, styled, translated and usable from the keyboard (D-37), not the browser's native box. (38)
 

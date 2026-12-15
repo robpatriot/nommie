@@ -18,6 +18,7 @@ import {
 import { settle } from "../test/fakeClock";
 import { ErrorCode } from "../gen/nommie/v1/error_pb";
 import { aUser, createFakeServer, serverError } from "../test/fakeServer";
+import { noFinishedGames } from "../test/finishedGames";
 import { renderApp, t } from "../test/renderApp";
 
 const TRACE_ID = "fedcba9876543210fedcba9876543210";
@@ -42,7 +43,7 @@ function setup(
       watchUser: users.handler,
     },
     game: { watchGame: games.handler },
-    lobby: { watchLobby: emptyLobby },
+    lobby: { watchLobby: emptyLobby, listFinishedGames: noFinishedGames },
   });
   const app = renderApp({
     server,

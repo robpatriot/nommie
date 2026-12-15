@@ -11,6 +11,7 @@ import {
 } from "../test/drivenStreams";
 import { settle } from "../test/fakeClock";
 import { aUser, createFakeServer, serverError } from "../test/fakeServer";
+import { noFinishedGames } from "../test/finishedGames";
 import { renderApp, t } from "../test/renderApp";
 
 const TRACE_ID = "fedcba9876543210fedcba9876543210";
@@ -46,7 +47,7 @@ async function setup(...answers: Answer[]) {
       watchGame: games.handler,
       createGame: () => (answers.shift() ?? (() => ({ gameId: 42n })))(),
     },
-    lobby: { watchLobby: lobby.handler },
+    lobby: { watchLobby: lobby.handler, listFinishedGames: noFinishedGames },
   });
   const app = renderApp({ server });
   await screen.findByRole("button", {

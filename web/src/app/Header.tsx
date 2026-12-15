@@ -30,14 +30,16 @@ export function Header() {
   // The game whose room is on screen, if any.
   const { gameId } = useParams({ strict: false });
   const onScreen = gameId === undefined ? null : parseGameId(gameId);
-  const onSettings = useMatchRoute()({ to: "/settings" }) !== false;
+  const matchRoute = useMatchRoute();
   const t = useTranslations("header");
-  const here =
-    onScreen !== null
-      ? t("trail.game", { id: String(onScreen) })
-      : onSettings
-        ? t("settings")
-        : null;
+  let here: string | null = null;
+  if (onScreen !== null) {
+    here = t("trail.game", { id: String(onScreen) });
+  } else if (matchRoute({ to: "/settings" }) !== false) {
+    here = t("settings");
+  } else if (matchRoute({ to: "/history" }) !== false) {
+    here = t("history");
+  }
 
   return (
     <header className={styles.header}>
@@ -107,7 +109,10 @@ function BrandMenu({
   );
 }
 
-/** "Lobby / Game 12" in the game room, "Lobby / Settings" in the settings. */
+/**
+ * "Lobby / Game 12" in the game room, "Lobby / Settings" in the settings,
+ * "Lobby / History" in the history.
+ */
 function Trail({ here }: { here: string }) {
   const t = useTranslations("header");
 
