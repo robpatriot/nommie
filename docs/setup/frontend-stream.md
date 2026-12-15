@@ -194,7 +194,9 @@ be read at one sitting, and a fault in one holds up none of the others.
   some runs.
 - Swarm places each new connection on the next backend in turn. In the
   browser test the two people's game streams usually land on one backend
-  first, and one return to the game's page moves the second to the other.
+  first. Alone, one return to the game's page moves the second to the
+  other; with the fault tests opening connections at the same time, where
+  it lands is close to chance.
 
 - jsdom (31) implements no `showModal()` or `close()` on `<dialog>`. The
   test setup stands in for both; the dialog handles Escape and the
