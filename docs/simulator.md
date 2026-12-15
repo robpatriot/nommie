@@ -23,7 +23,7 @@ untracked file blocks the cleanup of a worktree.
 narrows it.** The output is read after every run, often by an agent.
 
 - Four players are named. A player is any personality's label, as
-  `ai.Personalities` lists them (`reckoner`, `strategist`, `tactician`, `random`), played as the server
+  `ai.Personalities` lists them (`reckoner`, `strategist`, `tactician`, `heuristic`, `random`), played as the server
   plays it; or `reckoner` with settings that differ from the defaults:
   `reckoner:SideLength=0.6,RuffVoid=0.5`. Only `reckoner` takes settings.
   A setting is named by its field in `reckoner.Settings`, spelled exactly. The

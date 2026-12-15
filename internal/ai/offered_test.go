@@ -15,6 +15,7 @@ func TestOfferedListsTheOfferedPersonalitiesInOrder(t *testing.T) {
 		{Personality: "reckoner", Name: "Reckoner", Difficulties: []string{"strong"}},
 		{Personality: "strategist", Name: "Strategist", Difficulties: []string{"strong"}},
 		{Personality: "tactician", Name: "Tactician", Difficulties: []string{"strong"}},
+		{Personality: "heuristic", Name: "Heuristic", Difficulties: []string{"strong"}},
 		{Personality: "random", Name: "Random", Difficulties: []string{"strong", "medium", "weak"}},
 	}
 	if got := ai.Offered(); !reflect.DeepEqual(got, want) {

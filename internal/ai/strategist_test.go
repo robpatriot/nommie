@@ -41,7 +41,7 @@ func TestStrategistGamesReplayIdentically(t *testing.T) {
 
 // Criterion 6: one seat each of reckoner, strategist, tactician and random, in
 // any order.
-func TestMixedSeatsOfEveryPersonalityFinish(t *testing.T) {
+func TestMixedSeatsOfReckonerStrategistTacticianAndRandomFinish(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
 		labels := []string{ai.Reckoner, strategist, tactician, ai.Random}
