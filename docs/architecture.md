@@ -175,6 +175,7 @@ The front end, in `web/src/`:
 | `live` | Live objects that hold each stream, its back-off and the reconnecting indicator |
 | `game` | The game room page |
 | `lobby` | The lobby page, at `/`, and its Join, Rejoin and Delete |
+| `history` | A person's finished games: their rows, the history page at `/history`, and fetching them |
 | `dialog` | The modal dialogs pages share |
 | `table` | Drawing the table, and its layout, calculated from the size available |
 | `pages`, `session`, `toast`, `errors` | Other pages, who is signed in, error toasts, how an error is shown |
@@ -236,6 +237,7 @@ through; the `justfile` names the everyday commands.
 | The front end's structure | `docs/web-app.md` |
 | Streams in the page | `docs/live-state.md` |
 | The lobby | `docs/lobby.md` |
+| Finished games: the lobby's panel and the history page | `docs/history.md` |
 | The game room | `docs/game-room.md` |
 | A person's settings in the page | `docs/settings.md` |
 | The table's layout | `docs/table-layout.md` |

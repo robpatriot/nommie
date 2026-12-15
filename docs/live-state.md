@@ -156,8 +156,9 @@ never gives up.
 
 ## The back-off
 
-All in `timings.ts` and `backoff.ts`, used by the streams and by start-up
-alike, with the two silence limits beside them:
+All in `timings.ts` and `backoff.ts`, used by the streams, by start-up and
+by the requests for finished games (`docs/history.md`) alike, with the two
+silence limits beside them:
 
 | Constant                 | Value  | Meaning                                                       |
 | ------------------------ | ------ | ------------------------------------------------------------- |
@@ -177,8 +178,8 @@ alike, with the two silence limits beside them:
 
 ## The reconnecting indicator
 
-- Each stream, and start-up while it retries, reports to `connectivity`
-  whether it works. The indicator shows while any of them has not worked
+- Each stream, start-up while it retries, and a request for finished games
+  while it retries, reports to `connectivity` whether it works. The indicator shows while any of them has not worked
   for `INDICATOR_DELAY_MS`, and clears itself when they all work again. A
   server restarting for a deploy therefore shows nothing.
 - It sits in the toasts' corner, below them. **A stream's failure raises no
@@ -201,7 +202,9 @@ tests replace them, and the server, and nothing else.
   fails or ends the latest one. `requests` lists what each was opened with.
   `emptyLobby` answers `WatchLobby` with empty lists at once: a test that
   opens the app at `/` needs a lobby handler, or the stream is refused,
-  retried, and the reconnecting indicator shows.
+  retried, and the reconnecting indicator shows. It needs a
+  `ListFinishedGames` handler too, for the same reason: `noFinishedGames`
+  (`web/src/test/finishedGames.ts`).
 - The fake server's `dropStreams()` fails every open stream as a dropped
   network does; with `offline` it makes an outage.
 - The scenarios with moves (a reconnect on the viewer's turn, a move made

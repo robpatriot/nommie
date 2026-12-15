@@ -33,7 +33,8 @@
       "short": "Siguiente",
       "spoken": "Próxima partida, {count} en espera"
     },
-    "settings": "Ajustes"
+    "settings": "Ajustes",
+    "history": "Historial"
   },
   "notFound": {
     "title": "Página no encontrada",
@@ -78,6 +79,11 @@
       "toWatch": {
         "title": "Partidas para ver",
         "empty": "No hay partidas en curso ahora mismo."
+      },
+      "finished": {
+        "title": "Terminadas recientemente",
+        "empty": "Aún no hay partidas terminadas.",
+        "all": "Todas las partidas terminadas"
       }
     },
     "card": {
@@ -473,6 +479,17 @@
       "invalid": "Introduce un número de segundos de 0 a 10, con un decimal como máximo.",
       "betweenTricks": "Pausa tras cada baza",
       "atRoundEnd": "Pausa al final de cada ronda"
+    }
+  },
+  "history": {
+    "title": "Historial de partidas",
+    "description": "Todas las partidas terminadas en las que jugaste, de la más reciente a la más antigua.",
+    "empty": "Aún no has terminado ninguna partida.",
+    "showMore": "Mostrar más",
+    "loadingMore": "Cargando…",
+    "row": {
+      "view": "Ver partida",
+      "winner": "Ganador"
     }
   }
 }

@@ -19,6 +19,7 @@ import {
 } from "../test/drivenStreams";
 import { FAKE_CLOCK_START_MS, settle } from "../test/fakeClock";
 import { aUser, createFakeServer, serverError } from "../test/fakeServer";
+import { noFinishedGames } from "../test/finishedGames";
 import { ai, human } from "../test/gameSnapshots";
 import { renderApp, t } from "../test/renderApp";
 import { create } from "@bufbuild/protobuf";
@@ -73,7 +74,7 @@ function setup(options: { path?: string } = {}) {
   const server = createFakeServer({
     user: { getMe: () => ({ user: aUser() }), watchUser: users.handler },
     game: { watchGame: games.handler },
-    lobby: { watchLobby: lobby.handler },
+    lobby: { watchLobby: lobby.handler, listFinishedGames: noFinishedGames },
   });
   const app = renderApp({ server, path: options.path });
 
@@ -257,7 +258,7 @@ describe("the lobby page", () => {
   });
 
   describe("the page", () => {
-    it("has, in order, the hero, the search box and the panels My games, Games to join and Games to watch", async () => {
+    it("has, in order, the hero, the search box and the panels My games, Games to join, Games to watch and Recently finished", async () => {
       const s = setup();
       await s.load();
       await s.show({
@@ -275,6 +276,7 @@ describe("the lobby page", () => {
         t("lobby.lists.mine.title"),
         t("lobby.lists.toJoin.title"),
         t("lobby.lists.toWatch.title"),
+        t("lobby.lists.finished.title"),
       ]);
       const before = (a: Node, b: Node) =>
         Boolean(

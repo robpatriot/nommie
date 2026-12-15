@@ -39,8 +39,8 @@ Components reach what `createApp` made through `useServices()`: the API's
 clients, the session, the settings (`docs/settings.md`, read with
 `useSettings()`), the device's colour scheme, the browser's languages, the
 toasts, the app's clock, the connections' state,
-the games' registry, the lobby's lists, the games waiting on the person
-and the sign-out call (`docs/live-state.md` has the live ones). The app's
+the games' registry, the lobby's lists, the games waiting on the person,
+the finished games (`docs/history.md`) and the sign-out call (`docs/live-state.md` has the live ones). The app's
 clock (`Clock` in `web/src/live/clock.ts`) is the one source of the time,
 `now()`, as of its timers: a test hands in a fake.
 
@@ -123,9 +123,9 @@ blurred, and its row is at most `--page-width-wide` wide. From the left:
 
 - **the brand's button,** the mark and "Nommie", which opens a menu
   holding "Lobby";
-- **the trail,** in the game room, "Lobby / Game 12", and on the settings
-  page, "Lobby / Settings": a `nav` named "Breadcrumb" whose "Lobby" is a
-  link;
+- **the trail,** in the game room, "Lobby / Game 12", on the settings
+  page, "Lobby / Settings", and on the history page, "Lobby / History": a
+  `nav` named "Breadcrumb" whose "Lobby" is a link;
 - **"Next Game",** a link to the first of the games waiting on the
   person, less the one on screen, with how many wait in a badge, "1"
   included; there is none when no other game waits. It follows the user
@@ -162,13 +162,14 @@ button always show.
 - `/` is the lobby (`docs/lobby.md`).
 - `/games/$gameId` is the game room (`docs/game-room.md`).
 - `/settings` is the settings page (`docs/settings.md`).
+- `/history` is the history page (`docs/history.md`).
 - An address no route has shows a page saying so, with a link to the
   lobby.
 - The root lays the header above the page and gives the page at least the
   rest of the window's height, which the game room fills.
 - **Every page but the table in play has a greatest width,** a token in
   `tokens.css`: the lobby and the setup screen `--page-width-wide` (72
-  rem), the Game Over and abandoned games' pages and the settings
+  rem), the Game Over and abandoned games' pages, the settings and the history
   `--page-width-medium` (56 rem), and the pages of text (sign-in, not found, the start failure, the
   loading line, the room's own lines) `--page-width` (40 rem).
 
@@ -244,7 +245,9 @@ button always show.
   appeared, by the app's clock, or sooner when dismissed. A success raises
   none: what is on screen shows it.
 - A page that cannot load at all shows its error in the page, with a button
-  to try again, and raises no toast.
+  to try again, and raises no toast. The lists of finished games are the
+  exception: they are retried after every failure and show no error
+  (`docs/history.md`).
 - The reconnecting indicator shares the corner, below the toasts
   (`docs/live-state.md`). A stream's failure is reported there, not by a
   toast.
@@ -264,6 +267,10 @@ connection code (`docs/testing.md` has the general rules).
   for a handler to throw; `aUser()` makes a user and `someSettings(fields)`
   settings, the page's defaults with whatever a test names. Streams a test drives, and
   the fake clock, are in `docs/live-state.md`.
+- `web/src/test/finishedGames.ts` has `noFinishedGames`, a
+  `ListFinishedGames` handler that answers no games, which every test
+  that opens the lobby needs, and `finishedGameEntry(fields)`, a finished
+  game with whatever a test does not name filled in.
 - `renderApp({ server, path, languages, signOut, storage, scheme })`
   (`web/src/test/renderApp.tsx`) starts the whole app on the fake, at an
   address, in React's strict mode as the page does, and returns the

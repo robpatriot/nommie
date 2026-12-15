@@ -25,6 +25,7 @@ import {
 } from "../test/drivenStreams";
 import { settle } from "../test/fakeClock";
 import { aUser, createFakeServer } from "../test/fakeServer";
+import { noFinishedGames } from "../test/finishedGames";
 import { ai, biddingGame, human, pregameGame } from "../test/gameSnapshots";
 import { renderApp, t } from "../test/renderApp";
 
@@ -55,7 +56,7 @@ function setup(options: { user?: User } = {}) {
       leaveGame: () => ({ version: 0n, deleted: false }),
       deleteGame: () => ({}),
     },
-    lobby: { watchLobby: emptyLobby },
+    lobby: { watchLobby: emptyLobby, listFinishedGames: noFinishedGames },
   });
   const app = renderApp({ server, path: "/games/7" });
   let version = 0n;
@@ -976,11 +977,16 @@ describe("the invite link, leaving and deleting", () => {
     press(t("room.leave.button"));
     await settled();
     expect(room.history.location.pathname).toBe("/");
-    // The lobby the page goes to opens its own stream; nothing else is sent.
+    // The lobby the page goes to opens its own stream and asks for its
+    // finished games; nothing else is sent.
     expect(
       room.server.received
         .slice(before)
-        .filter((call) => !call.procedure.endsWith("/WatchLobby")),
+        .filter(
+          (call) =>
+            !call.procedure.endsWith("/WatchLobby") &&
+            !call.procedure.endsWith("/ListFinishedGames"),
+        ),
     ).toEqual([]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });

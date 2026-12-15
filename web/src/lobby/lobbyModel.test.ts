@@ -305,3 +305,48 @@ describe("ageOf", () => {
     expect(ago(ms)).toEqual({ unit: "days", n });
   });
 });
+
+describe("matches, given a finished game's name, id and seats", () => {
+  const finished = {
+    name: "Friday Night",
+    gameId: 4207n,
+    seats: [human(1, "Sam Carter"), ai(), human(3, "Kim"), ai("Lee Moss")],
+  };
+
+  it.each([
+    ["the name", "Friday"],
+    ["the id in decimal", "4207"],
+    ["a part of the id", "20"],
+    ["a person's display name", "carter"],
+    ["the person an AI player plays for", "LEE MOSS"],
+    ["a query with blanks round it", "  kim  "],
+    ["a blank query", "   "],
+  ])("matches a query that is %s", (_what, query) => {
+    expect(matches(finished, query)).toBe(true);
+  });
+
+  it.each([["Saturday"], ["9999"], ["0x106f"]])(
+    "does not match %j",
+    (query) => {
+      expect(matches(finished, query)).toBe(false);
+    },
+  );
+
+  it("does not match the placeholder name of an AI player", () => {
+    expect(
+      matches(
+        { name: "Table", gameId: 1n, seats: [human(1, "Sam"), ai()] },
+        "Reckoner",
+      ),
+    ).toBe(false);
+  });
+
+  it("matches a game with no seats by name and id alone", () => {
+    expect(matches({ name: "Empty", gameId: 12n, seats: [] }, "empty")).toBe(
+      true,
+    );
+    expect(matches({ name: "Empty", gameId: 12n, seats: [] }, "kim")).toBe(
+      false,
+    );
+  });
+});

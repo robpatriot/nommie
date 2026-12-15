@@ -33,7 +33,8 @@
       "short": "Weiter",
       "spoken": "Nächstes Spiel, {count} warten"
     },
-    "settings": "Einstellungen"
+    "settings": "Einstellungen",
+    "history": "Verlauf"
   },
   "notFound": {
     "title": "Seite nicht gefunden",
@@ -78,6 +79,11 @@
       "toWatch": {
         "title": "Spiele zum Zuschauen",
         "empty": "Zurzeit keine laufenden Spiele."
+      },
+      "finished": {
+        "title": "Kürzlich beendet",
+        "empty": "Noch keine beendeten Spiele.",
+        "all": "Alle beendeten Spiele"
       }
     },
     "card": {
@@ -473,6 +479,17 @@
       "invalid": "Gib eine Zahl von 0 bis 10 Sekunden mit höchstens einer Nachkommastelle ein.",
       "betweenTricks": "Pause nach jedem Stich",
       "atRoundEnd": "Pause am Ende jeder Runde"
+    }
+  },
+  "history": {
+    "title": "Spielverlauf",
+    "description": "Jedes beendete Spiel, bei dem du mitgespielt hast, das neueste zuerst.",
+    "empty": "Du hast noch kein Spiel beendet.",
+    "showMore": "Mehr anzeigen",
+    "loadingMore": "Wird geladen …",
+    "row": {
+      "view": "Spiel ansehen",
+      "winner": "Sieger"
     }
   }
 }

@@ -1,6 +1,7 @@
 import { createContext, use, useSyncExternalStore } from "react";
 import type { Api } from "../api/client";
 import type { User } from "../gen/nommie/v1/user_pb";
+import type { FinishedGames } from "../history/finishedGames";
 import type { Clock } from "../live/clock";
 import type { Connectivity, ConnectivityState } from "../live/connectivity";
 import type { Games } from "../live/games";
@@ -30,6 +31,8 @@ export interface Services {
   readonly lobby: Lobby;
   /** The games waiting on the signed-in user; empty while nobody is. */
   readonly waiting: WaitingGames;
+  /** The signed-in user's finished games, fetched afresh on each request. */
+  readonly finishedGames: FinishedGames;
   readonly signOut: () => Promise<void>;
 }
 

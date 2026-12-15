@@ -52,6 +52,10 @@ caller is always Caddy, which reads. A write deadline on each send would
 cure it, and needs the response writer passed to the stream. Look again if
 it is ever seen.
 
+`TestSignOutOverHTTP` failed once on 2026-12-15 because its sign-in failed;
+why is not known. A test sign-in that fails now stops its test and shows the
+service's log: if it happens again, start from that log.
+
 ## Learned the hard way
 
 - A test's changes share one transaction, so the database's `now()` is the

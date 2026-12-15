@@ -33,7 +33,8 @@
       "short": "Next",
       "spoken": "Next game, {count} waiting"
     },
-    "settings": "Settings"
+    "settings": "Settings",
+    "history": "History"
   },
   "notFound": {
     "title": "Page not found",
@@ -78,6 +79,11 @@
       "toWatch": {
         "title": "Games to watch",
         "empty": "No games currently in progress."
+      },
+      "finished": {
+        "title": "Recently finished",
+        "empty": "No finished games yet.",
+        "all": "All finished games"
       }
     },
     "card": {
@@ -473,6 +479,17 @@
       "invalid": "Enter a number of seconds from 0 to 10, with at most one decimal place.",
       "betweenTricks": "Pause after each trick",
       "atRoundEnd": "Pause at the end of each round"
+    }
+  },
+  "history": {
+    "title": "Game history",
+    "description": "Every finished game you played in, newest first.",
+    "empty": "You haven’t finished a game yet.",
+    "showMore": "Show more",
+    "loadingMore": "Loading…",
+    "row": {
+      "view": "View game",
+      "winner": "Winner"
     }
   }
 }

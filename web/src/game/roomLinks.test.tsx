@@ -9,6 +9,7 @@ import {
 } from "../test/drivenStreams";
 import { settle } from "../test/fakeClock";
 import { aUser, createFakeServer, serverError } from "../test/fakeServer";
+import { noFinishedGames } from "../test/finishedGames";
 import { renderApp, t } from "../test/renderApp";
 
 function setup(path: string) {
@@ -16,7 +17,7 @@ function setup(path: string) {
   const server = createFakeServer({
     user: { getMe: () => ({ user: aUser() }) },
     game: { watchGame: games.handler },
-    lobby: { watchLobby: emptyLobby },
+    lobby: { watchLobby: emptyLobby, listFinishedGames: noFinishedGames },
   });
   return { ...renderApp({ server, path }), games };
 }
