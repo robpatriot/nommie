@@ -50,6 +50,13 @@ exit codes.
   `pnpm --dir web exec playwright install chromium`. When it fails, a trace
   of each page is left in the folder `test-results` of `web/`, which
   `pnpm --dir web exec playwright show-trace <file>` opens.
+- The browser tests' files run at once, each on a worker of its own, and
+  the tests of one file run in order. A new file shares no person or game
+  with the others. The files also share the site's sign-in limit, 10
+  requests at once from one address and two for each person who signs in:
+  the two files and the staging check leave room for one more person, so a
+  third worker would not fit. `scripts/test e2e --browser -- --workers=1`
+  gives a serial run.
 - The staging check's files begin with `//go:build staging`. Its tests
   redeploy, so none runs in parallel, and each leaves two healthy backends
   on the tag it found.
