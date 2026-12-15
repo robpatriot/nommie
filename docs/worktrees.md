@@ -232,7 +232,9 @@ slug (its test databases and its development database), only if:
   and the branch's tip is the commit that was that pull request's head when
   it merged; or every commit on the branch is already on `origin/main`, as
   on a branch `step` made for a step that was then dropped. Either way no
-  pull request for the branch is open;
+  pull request for the branch is open. The commit is matched, not the
+  branch name, because names are used again; it also shows that the branch
+  holds no commit the pull request did not;
 - it has no uncommitted changes and no untracked files;
 - its ignored files are only those setup or a build recreates
   (`.env.worktree`, the installed dependencies, the front end's build
@@ -242,6 +244,9 @@ slug (its test databases and its development database), only if:
   repeats would have failed the task's own runs, which replay those files.
   The record of one that does not repeat, or whose test was renamed since,
   is lost with the worktree; that is accepted.
+
+The local branch is deleted with force (`git branch -D`), since git does
+not see the squash; the checks above are what make that safe.
 
 The databases are dropped last, once the worktree is gone, and never for a
 worktree that was kept: the drop is refused while any worktree holds the

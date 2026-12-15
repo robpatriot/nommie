@@ -145,53 +145,22 @@ designs, and a new one implements from the plan alone.
   dropped: a unit waiting to be implemented looks the same.
 
 ## Cleaning up after merges
-Pull requests merge by squash, so git cannot tell that a branch was merged.
-The pull request on GitHub is the evidence, and `scripts/worktree clean`
-checks it. Only the session in the main checkout cleans up, and only with
-that command. No branch is deleted by hand. The one deletion made
-elsewhere is by `scripts/worktree step`, which applies the checks below to
-the branch a stream leaves for its next step.
+Before any cleanup, read "Tidying up after merges" in `docs/worktrees.md`:
+it says what `scripts/worktree` checks before it deletes anything.
 
-- `scripts/worktree clean` alone tidies the main checkout after its own
-  task has merged, and touches no worktree. If the checkout is on a task's
-  branch, that branch must pass the checks below, less the one on ignored
-  files. The checkout then returns to `main`, `main` is updated and the
-  branch is deleted. If it fails them, the command stops there.
-- `scripts/worktree clean <worktree>` removes the worktrees named, and is
-  run only when asked to remove those streams. Never infer that a stream is
+- Only `scripts/worktree` deletes a branch or a worktree: `clean`, run in
+  the main checkout, and `step`, for the branch a stream leaves. Nothing is
+  deleted by hand.
+- It alone uses force (`git branch -D`), because git cannot see a squash
+  merge, and only after its checks pass. Never force anything else, and
+  never use force to get past a failed check.
+- `scripts/worktree clean <worktree>` is run only when asked to remove
+  those streams, with `--dry-run` first. Never infer that a stream is
   finished from a merge: between steps a worktree looks the same as a
-  finished one. Run it with `--dry-run` first to see what it would do.
-- A worktree is removed only if all of these hold:
-  - nothing on its branch is missing from `main`. Either GitHub reports a
-    pull request for the branch as merged into `main`, its merge commit is
-    on `origin/main`, and the local branch tip is the commit that was the
-    head of that pull request when it merged; or every commit on the branch
-    is already on `origin/main` (a step that was dropped; not for the main
-    checkout's own branch, where a task just begun looks the same). The
-    commit is matched, not the branch name, because names are used again;
-    it also shows that the branch holds no commit the pull request did
-    not. With `--drop-plan`, a branch that adds only files under `plans/`
-    passes too. No pull request for the branch may be open;
-  - there are no uncommitted changes, no untracked files, and no ignored
-    files other than those setup or a build recreates and the reproduction
-    files of failed property tests (`testdata/rapid/`).
-- Only then is the worktree deleted, then its local branch, then the branch
-  on GitHub if GitHub has not already deleted it, then the databases that
-  belong to the worktree. Deleting the local branch
-  needs force (`git branch -D`), because git does not see the squash. That
-  is the one permitted use of force, made only by `scripts/worktree` and
-  only after the checks pass. Never force anything else, and never use
-  force to get past a failed check.
-- A worktree or branch that fails a check is left alone and reported with
-  the reason:
-  an open pull request, commits on the branch with no merged pull request
-  for them, a branch tip that differs from the merged commit, files that
-  would be lost, a locked worktree, or one with no branch checked out.
-- If the command exits 3, GitHub or the remote could not be consulted or an
-  answer was ambiguous. Stop and ask. Do not fall back to a weaker check, and
-  do not remove a worktree by hand.
-- Cleanup runs from the main checkout, never from inside a worktree being
-  removed.
+  finished one.
+- Report what the command leaves alone, with its reason.
+- If it exits 3, stop and ask. Do not fall back to a weaker check, and do
+  not remove a worktree by hand.
 
 ## How to communicate
 - Explain in plain language and keep it light. Lead with the outcome, then

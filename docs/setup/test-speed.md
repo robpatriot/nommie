@@ -20,67 +20,31 @@ machine (16 cores) the whole-game API test waited as much as it worked, on
 Postgres round trips. An execution trace shows the waits (`-trace`, then
 `go tool trace -pprof=net`); a CPU profile alone does not.
 
-## Done
+## What is in place
 
-- **Fewer whole games.** Only `TestAWholeGamePlayedThroughTheAPI` plays all
-  26 rounds. The rest take the game where they need it with
-  `storagetest.Advance`, which stores the engine's first legal move for
-  whoever is to act.
-- **A test that sets up its case** instead of playing random moves until it
-  arises: `TestWaitOfAPlayerWhoWinsATrickAndLeadsNextKeepsItsInstant`
-  chooses its moves (`lastToActWins`) and fails at once if round 1 ends
-  without its cases.
-- **One whole game in the marker test**
-  (`TestMarkerMatchesEngineThroughAWholeGame`).
-- **No compressed answers in the game tests.** The client of `newGameEnv`
-  asks for none; `TestACompressedAnswerReadsTheSame` reads one compressed
-  answer with a default client. Gzip writers had been nearly 90% of the
-  whole-game test's allocations.
-- **A game loaded in one round trip**: the loader sends its queries as one
-  batch (`internal/storage/fetch.go`).
-- **The tests of the API parallel, but one**:
-  `TestACallThatCannotReachTheDatabaseIsUnavailable` gives up a port and
-  needs it to stay free.
-- **Front-end tests under `node`**, with jsdom only where a test needs a
-  page.
-- **The deploy script waits for convergence itself**: it sends the main
-  stack detached and polls Swarm, where `docker stack deploy
-  --detach=false` waited five seconds on every unchanged service. A deploy
-  with nothing changed went from about 22 s to 6 to 7 s locally; a backend
-  that crashes after starting fails the deploy in about 9 s. The deploy
-  tests gained a broken-`Caddyfile` case. CI's `scripts/test e2e` step
-  was 236 to 292 s before.
-- **Faster image builds and a lighter Playwright install.**
-  `scripts/build-images` builds the three images at once with
-  `docker buildx bake` (`deploy/images.hcl`). The Go Dockerfiles no longer
-  run `go mod download`, which fetched the development tools' modules too
-  (954 MB against the images' 67 MB), and share cache mounts of modules and
-  compiled packages. All three images from empty caches, on four cores:
-  53 to 60 s before, 21 to 24 s after. CI installs the browser without
-  `--with-deps`: the runner image has its libraries. CI's `staging` job,
-  read from GitHub on 2026-12-15:
+- Only `TestAWholeGamePlayedThroughTheAPI` plays all 26 rounds. The rest
+  take the game where they need it with `storagetest.Advance`, which stores
+  the engine's first legal move for whoever is to act, or choose their moves
+  to set up their case.
+- The client of `newGameEnv` asks for no compressed answers: gzip writers
+  had been nearly 90% of the whole-game test's allocations.
+  `TestACompressedAnswerReadsTheSame` reads one compressed answer.
+- The tests of the API run in parallel, but
+  `TestACallThatCannotReachTheDatabaseIsUnavailable`, which gives up a port
+  and needs it to stay free.
+- The browser tests run on two workers (`web/e2e/playwright.config.ts`), so
+  the whole-game file and the fault file run at once; `fullyParallel` stays
+  off and `retries` stays 0. The whole-game test may move the guest's game
+  stream up to 20 times (`MOVES`): with the fault tests' connections in
+  between, where a move lands is close to chance. The sign-in limit fits
+  both files and the staging check, with room for one more person
+  (`docs/testing.md`, "End to end").
 
-  | Step | Before the deploy wait | After it | After the image builds too |
-  |---|---|---|---|
-  | `playwright install` | 15–39 s | 16–44 s | 14 s at most |
-  | `scripts/build-images` | 60–89 s | 60–100 s | 42–56 s |
-  | `scripts/test e2e` | 236–292 s | 213–264 s | 216–251 s |
-  | The whole job | about 7 min | 332–422 s | 302–338 s |
-
-  The middle column is 7 runs and the last 3. The image builds do not touch
-  `scripts/test e2e`, so its last two figures are one range, 213 to 264 s.
-  The `checks` job took 190 to 280 s over the first nine of those ten runs.
-- **The browser tests on two workers.** `web/e2e/playwright.config.ts`
-  sets `workers: 2`, so the whole-game file and the fault file run at once;
-  `fullyParallel` stays off, so each file's tests run in order on one
-  worker, and `retries` stays 0. The whole-game test may move the guest's
-  game stream up to 20 times (`MOVES`, from 8): with the fault tests'
-  connections in between, where a move lands is close to chance. Five
-  runs pinned to four cores: the browser part took 1.3 min four times and
-  1.7 once, against 2.4 to 2.5 serially; the whole game 1.3 to 1.7 min,
-  the fault tests about 36, 8 and 29 s. The sign-in limit was left alone:
-  both files and the staging check fit within it, with room for one more
-  person (`docs/testing.md`, "End to end").
+**CI's baseline**, before the browser tests went to two workers: the
+`staging` job 302 to 338 s, its `scripts/test e2e` step 213 to 264 s,
+`scripts/build-images` 42 to 56 s, `playwright install` 14 s at most; the
+`checks` job 190 to 280 s. Locally, pinned to four cores, the browser part
+took 1.3 to 1.7 min on two workers against 2.4 to 2.5 serially.
 
 ## Where the time goes now
 
@@ -178,7 +142,8 @@ Reopening either is a decision to raise first.
   "Ways to measure", says). If a browser test fails in any of them and the
   cause is not shown to be something else, set `workers: 1` again in
   `web/e2e/playwright.config.ts` while the cause is found. Note the
-  `scripts/test e2e` step's times beside the figures under "Done".
+  `scripts/test e2e` step's times beside CI's baseline under "What is in
+  place".
 - Whether the server should leave small answers uncompressed in production
   (`connect.WithCompressMinBytes`): a change of behaviour, so a decision to
   raise.
@@ -231,8 +196,7 @@ Reopening either is a decision to raise first.
   without it: give the mounts fresh ids, the same in every Dockerfile
   that shares them, and change an `ENV` line after the first `FROM` so
   that the steps run again.
-- **Machine state:** the experiments of 2026-12-15 left BuildKit cache
-  mounts that no build uses. They hold only disk space;
+- **Machine state:** stale BuildKit cache mounts hold only disk space;
   `docker builder prune` clears them, along with the rest of the build
   cache.
 
