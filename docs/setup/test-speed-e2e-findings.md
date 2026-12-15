@@ -1,17 +1,18 @@
 # E2E and CI speed: findings for the design sessions
 
 Measured 2026-12-15 on the development machine, with figures from CI's
-logs, before the deploy script waited for convergence itself. This is the
-starting point for the design sessions of two units: what was measured,
-the facts each design rests on, and the decisions each must settle. The
-test-speed track (`test-speed.md`) points here.
+logs. This is the starting point for the design session of one unit, the
+browser tests on two workers: what was measured, the facts its design
+rests on, and the decisions it must settle. The test-speed track
+(`test-speed.md`) points here.
 
-Six proposals were examined. One, the deploy script's own wait, is done;
-two are worth doing (below, in the recommended order); three are not
-("Not to pursue").
+Six proposals were examined. Two, the deploy script's own wait and faster
+image builds with a lighter Playwright install, are done; one is worth
+doing (below); three are not ("Not to pursue").
 
 ## Where the time goes
 
+Measured before the deploy script's own wait and the faster image builds.
 CI's `staging` job (12 recent full runs) is CI's longest, at about 7 min:
 
 | Step | Time |
@@ -32,94 +33,6 @@ to CI's e2e time. They are not a guide to CI's network or caches.
 
 The deploy script's own wait and unit 3, together as prototypes, took
 the full pinned suite from **277 s to 118 s and 122 s**, all passing.
-
-## Unit 2: faster image builds and Playwright install
-
-A CI and Dockerfile unit: `deploy/Dockerfile.backend`,
-`deploy/Dockerfile.fakeidp`, `.github/workflows/ci.yml`, and possibly
-`scripts/build-images`. It changes Dockerfiles, so `scripts/test e2e`
-runs. Its own pull request's CI runs are the confirmation.
-
-**The build today** (a CI run of 92 s):
-
-| Part | Time |
-|---|---|
-| Pull `golang` | 14.6 s |
-| `go mod download` | 15.7 s |
-| Backend `go build` (three binaries) | 23.5 s |
-| fakeidp `go build` | 13.4 s |
-| Front end | about 16 s |
-
-fakeidp compiles everything again, because no build cache is shared
-between the Dockerfiles. `scripts/build-images` builds the three images
-one after another.
-
-**The main finding.** `go mod download` fetches every module in go.mod,
-including those of the `tool` block (sqlc and its dependencies,
-govulncheck, the protoc plugins). Its layer is **954 MB**. The images
-need a fraction of it.
-
-**Measured locally** (cold, `--no-cache`, fresh mounts, three runs). The
-variant removes `RUN go mod download` and gives the build step
-`--mount=type=cache,target=/go/pkg/mod` and
-`--mount=type=cache,target=/root/.cache/go-build`, so `go build` fetches
-only the modules it needs:
-
-| Variant | Backend + fakeidp, cold |
-|---|---|
-| Dockerfiles as today | 68–70 s |
-| No `go mod download`, both caches mounted | 19–22 s |
-
-- The server binary built both ways was byte-identical (`-trimpath`).
-- One cold build of the variant took 145 s, unexplained and not repeated
-  in four later runs; probably the network. Watch for it on CI.
-- With only the build cache mounted (`go mod download` kept): a local
-  rebuild after a small change to `internal/engine` took 5–9 s, against
-  21–27 s today (fakeidp 1.4 s against 6–7 s). On an empty mount, which
-  is what CI starts with, fakeidp took 1.6 s against 4.6–6.4 s, because
-  it reuses what the backend build compiled.
-- Estimate for CI: 20–25 s off the build. Locally, about 45 s off a cold
-  build, and every rebuild after a change down to a few seconds (this
-  also fixes the local fakeidp recompile).
-
-**The Playwright step.** In a 20.5 s CI step, `--with-deps` took 15.5 s
-and the browser 4 s (131 MiB: about 1 s to download, 3 s to unpack). In a
-36 s step, deps took 32 s, 13.5 s of it the apt index. The spread between
-runs is apt. `--with-deps` installs 9 new packages, all fonts
-(`fonts-freefont-ttf`, `fonts-ipafont-gothic`, `fonts-unifont`,
-`xfonts-*` and others), and upgrades 13 packages the runner already has
-(dbus, alsa, cups, pango). Every library Chromium needs is already
-there, and no test compares screenshots. Dropping `--with-deps` could
-save 15–32 s; caching the browser at most 3–4 s.
-
-**Decisions for the design session:**
-
-- **Mounts.** Cache mounts need BuildKit; `docker build` uses it here and
-  on CI. Decide the mount ids and `sharing` mode: the two Go Dockerfiles
-  should share the build cache.
-- **`--with-deps`.** Drop it outright and rely on the runner image, or
-  keep a fallback. If a later image drops a library, Chromium fails to
-  start, loudly. Development machines are unaffected: `docs/testing.md`
-  gives the one-time install.
-- **Parallel builds.** Whether `scripts/build-images` runs the three
-  builds at once. Not measured: the front end's 16 s could overlap the Go
-  builds, which compete for CPU on 4 cores.
-- **Setting aside a GitHub Actions layer cache** (`type=gha`), the other
-  half of the original proposal. Reasons:
-  - a pull request always changes code, so the `go build` layer always
-    misses;
-  - the module layer is the only one worth restoring, and it would mean
-    moving about 1 GB through the cache;
-  - the `gha` exporter does not save cache mounts;
-  - exporting needs Buildx's container driver (images then loaded into
-    Docker) or the containerd image store, which CI's runner may not
-    have. The development machine has it.
-
-**Confirm on CI:**
-
-- the build saving, and whether the 145 s outlier recurs;
-- that the headless shell starts without `--with-deps`;
-- the Playwright step's new time.
 
 ## Unit 3: browser tests on two workers
 
@@ -172,7 +85,8 @@ path described in `networkFaults.spec.ts` and within its 60 s limit.
   an order. But a no-change deploy now takes 6–7 s. Merging
   would save about 5 s and turn two criteria into one test.
 - **Cache the Playwright browser:** 3–4 s at most, before the cost of
-  restoring the cache. Unit 2 drops `--with-deps` instead.
+  restoring the cache. The install no longer runs `--with-deps`, which
+  took most of the step.
 - **Remove the whole-game browser test.** With unit 3 it runs beside the
   fault file, so removing it saves at most 12 s.
   - **What it alone covers:**
@@ -223,9 +137,12 @@ path described in `networkFaults.spec.ts` and within its 60 s limit.
   the tag from `docker service inspect nommie-local_backend`.
 - **A changed deploy without a rebuild:** `docker tag` the three images
   under a new tag and deploy that tag. Remove the tags afterwards.
-- **Cold builds:** `--no-cache`, with a fresh cache-mount `id` on each
-  run; `--no-cache` does not empty cache mounts.
+- **Cold builds:** `--no-cache` gives each build an empty cache mount of
+  its own, so it cannot time builds that share a cache. Time those
+  without it: give the mounts fresh ids, the same in every Dockerfile
+  that shares them, and change an `ENV` line after the first `FROM` so
+  that the steps run again.
 - **Machine state:** the experiments of 2026-12-15 left BuildKit cache
-  mounts with ids beginning `gobuild-`, `nm-mod-` and `nm-build-`. They
-  hold only disk space; `docker builder prune` clears them, along with
-  the rest of the build cache.
+  mounts that no build uses. They hold only disk space;
+  `docker builder prune` clears them, along with the rest of the build
+  cache.
