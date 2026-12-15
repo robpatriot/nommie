@@ -9,7 +9,7 @@ export function NotFoundPage() {
     <main className={styles.page}>
       <h1 className={styles.title}>{t("title")}</h1>
       <p>{t("body")}</p>
-      <Link to="/">{t("home")}</Link>
+      <Link to="/">{t("lobby")}</Link>
     </main>
   );
 }

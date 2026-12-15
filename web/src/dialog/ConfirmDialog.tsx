@@ -1,5 +1,5 @@
 import { useId, useRef } from "react";
-import { ModalDialog } from "../dialog/ModalDialog";
+import { ModalDialog } from "./ModalDialog";
 import controls from "../styles/controls.module.css";
 import styles from "./ConfirmDialog.module.css";
 

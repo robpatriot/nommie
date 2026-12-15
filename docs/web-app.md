@@ -34,15 +34,18 @@ kept. `main.tsx` hands it the network's; a test hands it the fake server's
 server who is signed in, and while someone is it keeps the user stream open.
 
 Components reach what `createApp` made through `useServices()`: the API's
-clients, the session, the toasts, the connections' state and the sign-out
-call.
+clients, the session, the toasts, the app's clock, the connections' state,
+the games' registry, the lobby's lists, the games waiting on the person
+and the sign-out call (`docs/live-state.md` has the live ones). The app's
+clock (`Clock` in `web/src/live/clock.ts`) is the one source of the time,
+`now()`, as of its timers: a test hands in a fake.
 
 ## Calling the server
 
 - The TypeScript for the API is generated from `proto/` into `web/src/gen` by
   `scripts/generate`, and committed. Never edit it.
 - Every call goes through the clients of `createApi` (`web/src/api/client.ts`):
-  `api.user` and `api.game`. They use Connect's JSON encoding, which can be
+  `api.user`, `api.game` and `api.lobby`. They use Connect's JSON encoding, which can be
   read in the browser's network tab.
 - Every call, unary or stream, is sent with a new trace id in the
   `X-Trace-Id` header: 32 lower-case hex characters.
@@ -110,11 +113,38 @@ person to where they were. When the address carries `sign_in_error`, a
 message for its reason is shown: `cancelled`, `restricted`, `unverified` or
 `failed`; any other value is shown as `failed`.
 
-**Signed in,** the header shows the app's name, linking home, the person's
-display name, and a sign-out button. While signing out the button is
-disabled. Once the session has ended the person sees sign-in at the same
-address; if it could not be ended, an error toast says why and the button can
-be used again.
+**Signed in,** the header (`web/src/app/Header.tsx`) shows at every
+address, the not-found page included. It is sticky, translucent and
+blurred, and its row is at most `--page-width-wide` wide. From the left:
+
+- **the brand's button,** the mark and "Nommie", which opens a menu
+  holding "Lobby";
+- **the trail,** in the game room alone: "Lobby / Game 12", a `nav`
+  named "Breadcrumb";
+- **"Next Game",** a link to the first of the games waiting on the
+  person, less the one on screen, with how many wait in a badge, "1"
+  included; there is none when no other game waits. It follows the user
+  stream with no reload;
+- **the account button,** a round button of the display name's initials,
+  which opens a menu: "Signed in as", the display name and "Sign out".
+
+The two menus are disclosures, not ARIA menus: a button with
+`aria-expanded` and a list reached by Tab (`Disclosure.tsx`). One closes
+on choosing an item, a pointer press outside it, and Escape, which returns
+the focus to its button; opening one closes the other.
+
+"Sign out" stays in its open menu while it works, reading "Signing out…",
+disabled, and calling once however often pressed. Once the session has
+ended the person sees sign-in at the same address; if it could not be
+ended, an error toast says why and the button can be used again.
+
+The header gives way by the room its row has, at no set width: the trail
+goes first, as its box takes only what is left over; then the word
+"Nommie", whose box alone shrinks while the rest keep their size; then
+"Next Game" shortens to "Next" and to its arrow alone. Each hides by the
+strip's method (`docs/game-room.md`): a box one line high wraps what does
+not fit out of sight. The brand's button, the badge and the account
+button always show.
 
 ## Pages
 
@@ -122,15 +152,17 @@ be used again.
   Router. A route is added there, as a child of the root route. A page is a
   component in `web/src/pages`, or in the folder of its own area when it
   has one, as the game room has in `web/src/game`.
-- `/` is the home page, which welcomes the person by display name and
-  has a form to create a game. The name is sent as typed, empty included:
-  its rules are the server's, and a refusal comes back as an error toast.
-  While the call is out the button is disabled; on success the page opens
-  the new game.
+- `/` is the lobby (`docs/lobby.md`).
 - `/games/$gameId` is the game room (`docs/game-room.md`).
-- An address no route has shows a page saying so, with a link home.
+- An address no route has shows a page saying so, with a link to the
+  lobby.
 - The root lays the header above the page and gives the page at least the
   rest of the window's height, which the game room fills.
+- **Every page but the table in play has a greatest width,** a token in
+  `tokens.css`: the lobby and the setup screen `--page-width-wide` (72
+  rem), the Game Over and abandoned games' pages `--page-width-medium` (56
+  rem), and the pages of text (sign-in, not found, the start failure, the
+  loading line, the room's own lines) `--page-width` (40 rem).
 
 ## Text and languages
 

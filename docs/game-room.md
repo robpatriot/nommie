@@ -21,12 +21,12 @@ is in `docs/live-state.md`.
 | Pregame | the setup screen (`Setup`) |
 | Finished | the Game Over page (`GameOver`) |
 | Abandoned | the abandoned game's page (`Abandoned`) |
-| Missing | a line saying so, with a link home |
-| Deleted | the loading line, while the page goes home with a notice |
-| In a phase the page does not know, or finished with no progress | a line asking for a reload, with a link home |
+| Missing | a line saying so, with a link to the lobby |
+| Deleted | the loading line, while the page goes to the lobby with a notice |
+| In a phase the page does not know, or finished with no progress | a line asking for a reload, with a link to the lobby |
 
 - The phase is the server's: the room has no address of its own for it.
-- A game deleted while the room shows it sends the viewer home, with the
+- A game deleted while the room shows it sends the viewer to the lobby, with the
   notice "“Sam’s game” was deleted" unless their own leave or delete
   removed it (`docs/live-state.md`).
 
@@ -74,7 +74,9 @@ gallery can show it.
   the first difficulty it is offered at, its strongest.
 - The hero's two parts, and the seat list and the AI panel, sit side by
   side where both fit and stack where not, by wrapping on each part's
-  least width.
+  least width. The screen is at most `--page-width-wide` (72 rem) wide,
+  as the lobby is, and shares the look of its hero and stat cards with
+  the lobby's (`web/src/styles/hero.module.css`).
 
 ## The finished and abandoned games' pages
 
@@ -83,7 +85,7 @@ as `Setup` does. Both open with a card holding a kicker ("Game complete",
 "Game abandoned") over the game's name and a line under it. Every list of
 seats on them is in the scores' order: the order of play from the
 viewer's seat, or the one they left, else seat 1. Their buttons are
-"Leave", which goes home at once and calls nothing, since nobody leaves a
+"Leave", which goes to the lobby at once and calls nothing, since nobody leaves a
 game that is over, and "Delete game" for an admin alone: the server
 refuses the host once the game is over.
 
@@ -104,7 +106,9 @@ refuses the host once the game is over.
   then "At the table" lists the occupied seats sent, an AI that played
   for someone who left as "AI for Kim".
 - The statistics and the aside sit side by side where both fit and stack
-  where not, by wrapping on each part's least width.
+  where not, by wrapping on each part's least width. Both pages are at
+  most `--page-width-medium` (56 rem) wide; the room's own lines keep the
+  page of text's 40 rem, and the table has no cap.
 
 ## The room's actions
 
@@ -122,18 +126,19 @@ on failure and none on success.
   the host (the snapshot's `host_user_id`) and an admin. `PlayView` draws
   what the room hands it there, and the gallery hands it nothing. When the
   latest snapshot is finished, as it is only under the last round's hold,
-  "Leave" alone remains, and goes home. The finished and abandoned games'
+  "Leave" alone remains, and goes to the lobby. The finished and abandoned games'
   pages have their own buttons (above).
 - **"Leave"** asks first for a seated viewer; for anyone else, someone who
-  left their seat included, it goes home at once and calls nothing.
-- **The dialogs** (`ConfirmDialog`) are modal, as the round history is,
+  left their seat included, it goes to the lobby at once and calls nothing.
+- **The dialogs** (`ConfirmDialog`, `web/src/dialog`, which the lobby
+  shares) are modal, as the round history is,
   with the focus on their cancel button ("Stay", "Keep it"). The leave
   dialog says what leaving will do, from the latest snapshot: free the
   seat, or delete the game when the viewer is the last human
   (`leave_deletes_game`); hand the seat to an AI that can be taken back,
   or end the game when the viewer is the last human playing
   (`leave_ends_game`). Confirming calls the server and closes the dialog;
-  on success the page goes home. Cancel, Escape and the backdrop close it
+  on success the page goes to the lobby. Cancel, Escape and the backdrop close it
   and return the focus to the button that opened it.
 
 ## The displayed moment
@@ -460,7 +465,9 @@ refuses a static import of one from the app.
   does not, as in a browser.
 - The browser test (`web/e2e/`, run by `scripts/test e2e --browser`, see
   `docs/testing.md`) plays a whole game on local staging: two people, each
-  in a browser of their own, and two AI players. Before the game starts it
+  in a browser of their own, and two AI players. The host creates the game
+  through the lobby's dialog, and the guest, in the lobby, takes a seat by
+  the "Join" of the game's card. Before the game starts it
   reads from the backends' `stream opened` lines which backend holds each
   person's game stream, and moves one person's by leaving the game's page
   and coming back until the two differ, so every move reaches one of them

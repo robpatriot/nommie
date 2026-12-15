@@ -26,7 +26,7 @@ background, not instruction: read a file when work reaches its area.
 | Track | File | Where it stands |
 |---|---|---|
 | Back end: the API and sign-in (step 6) | `backend-stream.md` | Nine pull requests merged, the last being local staging (`docs/staging.md`). Next: public staging, a unit with its own design session |
-| Front end (step 7) | `frontend-stream.md` | Seven steps of eight done. The eighth is done in six parts: the lobby and the header, settings, the history, admin, the themes, the guide. Next: the lobby and the header |
+| Front end (step 7) | `frontend-stream.md` | Seven steps of eight done. The eighth is done in six parts: the lobby and the header, settings, the history, admin, the themes, the guide. The lobby and the header are done. Next: settings |
 | AI players (step 8) | `ai-players-stream.md` | The valuation of trumps was corrected (trumping counted round by round, a trump's own discount for waiting), worth about seven points; the bid probe is deleted. Reckoner, the strong player, is selectable and the default. `simulator worth`, a calibration report of the valuation, is built, and the two faults it showed are corrected, worth about three points. Each personality has a version that players see, on the setup page and in the scores panel, and a game does not start while a seat holds an AI player no longer offered. Each player is a package of its own: the framework in `internal/ai`, the shared facts in `internal/ai/toolkit`, Reckoner and the random player beside them. A personality is added in one place, the table in `internal/ai/player.go`: the API carries labels and sends the offered list, and the page, the simulator and the lint rules follow the table. Agreed next: three v2 players (Strategic, Tactician, Heuristic) ported as personalities, one step each, the first named Strategist |
 | Simulator (step 8) | `simulator-stream.md` | First version complete. Further work only when a player is blocked for want of it |
 | Deployment (steps 9 to 11) | `deployment-stream.md` | Local staging is built on Swarm, with the deploy script production will use. One check is left for production (callers' addresses). Everything stays on the development machine until settled; production is a later, separate step. Next: public staging, on the back end track |
@@ -45,8 +45,8 @@ A recommended order, not a required one: a task may be taken out of turn
 unless it depends on one not yet done. Each switch between back end and
 front end comes only where a step needs the other.
 
-1. Step 7, eighth step (`frontend-stream.md`), in six parts: the lobby
-   and the header, settings, the history, admin, the themes, the guide.
+1. Step 7, eighth step (`frontend-stream.md`), in the five parts left:
+   settings, the history, admin, the themes, the guide.
    It comes before public staging so that whoever is first shown the site
    meets a whole app.
 2. Public staging (`backend-stream.md`): local staging's stack under a real

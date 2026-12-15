@@ -86,8 +86,16 @@
   --shadow-floating: 0 0.25rem 1rem rgb(0 0 0 / 0.25);
   --shadow-elevated: 0 22px 55px -26px
     color-mix(in srgb, var(--color-shadow) 46%, transparent);
+  /* The blur behind the translucent header. */
+  --blur-glass: 1rem;
+  /* The glow under a button of the accent colour. */
+  --shadow-accent: 0 0.5rem 1rem -0.5rem
+    color-mix(in srgb, var(--color-accent) 60%, transparent);
   --toast-width: 24rem;
+  /* A page of text; the Game Over page; the lobby, setup and the header's row. */
   --page-width: 40rem;
+  --page-width-medium: 56rem;
+  --page-width-wide: 72rem;
   /* The least width of a part of a page that sits beside another where both fit. */
   --part-width: 17rem;
   --stat-width: 5.5rem;

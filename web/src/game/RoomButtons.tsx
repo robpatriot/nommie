@@ -1,13 +1,13 @@
 import { useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import type { RoomAction } from "../live/roomActions";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog } from "../dialog/ConfirmDialog";
 
 /** What the room's buttons need to act: the action in hand, and how to start one. */
 export interface RoomControl {
   readonly action: RoomAction | null;
   readonly run: (action: RoomAction) => Promise<boolean>;
-  /** Goes to the home page. */
+  /** Goes to the lobby. */
   readonly onHome: () => void;
 }
 

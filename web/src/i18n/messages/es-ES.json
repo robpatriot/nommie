@@ -15,21 +15,109 @@
   },
   "header": {
     "signOut": "Cerrar sesión",
-    "signingOut": "Cerrando sesión…"
-  },
-  "home": {
-    "welcome": "Te damos la bienvenida, {name}",
-    "newGame": {
-      "title": "Nueva partida",
-      "name": "Nombre de la partida (opcional)",
-      "create": "Crear partida",
-      "creating": "Creando…"
+    "signingOut": "Cerrando sesión…",
+    "brand": {
+      "menu": "Menú de navegación de Nommie",
+      "lobby": "Sala"
+    },
+    "trail": {
+      "label": "Ruta de navegación",
+      "game": "Partida {id}"
+    },
+    "account": {
+      "menu": "Menú de cuenta, {name}",
+      "signedInAs": "Has iniciado sesión como"
+    },
+    "nextGame": {
+      "long": "Próxima partida",
+      "short": "Siguiente",
+      "spoken": "Próxima partida, {count} en espera"
     }
   },
   "notFound": {
     "title": "Página no encontrada",
     "body": "No hay nada en esta dirección.",
-    "home": "Ir a la página de inicio"
+    "lobby": "Ir a la sala"
+  },
+  "lobby": {
+    "hero": {
+      "kicker": "Sala de juego",
+      "title": "Siéntate a la mesa y reparte la siguiente mano.",
+      "description": "Elige una mesa, ocupa un asiento y empieza la puja cuando todos estén listos."
+    },
+    "stats": {
+      "joinable": {
+        "label": "Mesas disponibles",
+        "description": "Partidas sin empezar"
+      },
+      "seats": {
+        "label": "Asientos libres",
+        "description": "En todas las mesas disponibles"
+      },
+      "inProgress": {
+        "label": "En curso",
+        "description": "Partidas empezadas"
+      }
+    },
+    "create": "Crear partida",
+    "search": {
+      "label": "Buscar partidas",
+      "placeholder": "Buscar por partida, jugador o ID",
+      "noMatches": "No hay partidas que coincidan con tu búsqueda"
+    },
+    "lists": {
+      "mine": {
+        "title": "Mis partidas",
+        "empty": "No estás en ninguna partida. Únete a una o crea la tuya."
+      },
+      "toJoin": {
+        "title": "Partidas a las que unirse",
+        "empty": "No hay partidas disponibles. ¡Crea una para empezar!"
+      },
+      "toWatch": {
+        "title": "Partidas para ver",
+        "empty": "No hay partidas en curso ahora mismo."
+      }
+    },
+    "card": {
+      "game": "Partida {id}",
+      "notStarted": "Sin empezar",
+      "inProgress": "En curso",
+      "yourTurn": "Tu turno",
+      "players": "Jugadores",
+      "playerCount": "{n} / 4",
+      "seatsOpen": "Asientos libres",
+      "host": "Anfitrión",
+      "created": "Creada",
+      "freeSeat": "Asiento libre",
+      "aiSeat": "No hay ningún asiento libre. Al unirte ocupas el lugar de un jugador IA."
+    },
+    "time": {
+      "justNow": "ahora mismo",
+      "minutes": "hace {n} min",
+      "hours": "hace {n} h",
+      "days": "hace {n} d"
+    },
+    "actions": {
+      "goToGame": "Ir a la partida",
+      "rejoin": "Volver a entrar",
+      "rejoining": "Volviendo…",
+      "join": "Unirse",
+      "joining": "Uniéndote…",
+      "watch": "Ver",
+      "delete": "Eliminar",
+      "deleting": "Eliminando…"
+    },
+    "createDialog": {
+      "kicker": "Nueva mesa",
+      "title": "Ponle nombre a la partida",
+      "description": "Dale un nombre a la mesa para que tu grupo sepa dónde sentarse.",
+      "name": "Nombre de la partida (opcional)",
+      "helper": "Si lo dejas en blanco, la partida lleva el nombre de su anfitrión.",
+      "cancel": "Cancelar",
+      "create": "Crear partida",
+      "creating": "Creando…"
+    }
   },
   "startFailed": {
     "title": "Nommie no pudo iniciarse",
@@ -51,7 +139,7 @@
   "game": {
     "notFound": "Esta partida no existe o se ha eliminado.",
     "unknown": "No se puede mostrar esta partida. Recarga la página para volver a intentarlo.",
-    "home": "Ir a la página de inicio"
+    "lobby": "Ir a la sala"
   },
   "gameOver": {
     "kicker": "Partida terminada",
@@ -182,7 +270,8 @@
   "notice": {
     "linkCopied": "Enlace de invitación copiado",
     "linkNotCopied": "No se pudo copiar el enlace. Cópialo de la barra de direcciones.",
-    "gameDeleted": "Se ha eliminado «{name}»."
+    "gameDeleted": "Se ha eliminado «{name}».",
+    "notJoinable": "Ya no se puede entrar en «{name}»."
   },
   "table": {
     "seats": "Jugadores",
