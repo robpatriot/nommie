@@ -631,7 +631,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
   - At most two backend versions ever run together, and only for the length of a deploy. Pages are different: a tab can stay open for days.
   - CI checks the rule (D-46): it compiles the deployed version's queries against the changed schema with `sqlc` (D-16) and fails if any no longer compiles. The previous deploy is the commit `production` names, not the main branch: several merges may wait between two deploys (stage two), so the check takes its queries from the newest version tag. No database runs and no earlier backend is built. Confirm when building it that `sqlc` can take its queries from one commit and its schema from another (O-37 in `open-items.md`).
   - The check cannot see a column that keeps its name and changes its meaning. That rests on review.
-  - Take a backup (D-48) immediately before a migration that removes anything. It guards against a mistaken removal. It is not a way to roll back: restoring it loses every game played since.
+  - Take a dump of the database immediately before a migration that removes anything. It guards against a mistaken removal. It is not a way to roll back: restoring it loses every game played since.
 - **A page is never newer than a backend that may answer it.** The frontend is published only once every backend is on the new version. A rollback goes the other way: the frontend first, then the backends.
 - **A page older than the backend works by default.** The check for protobuf changes that would break existing clients (D-46) keeps every page ever published working, across any number of deploys. That check sees the shape of the API, not its meaning: a field that keeps its shape and changes what it means is caught only in review.
 - **The backend refuses a page that is too old, for the rare change that must break older pages.**
@@ -658,20 +658,6 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 
 **Why three stages:** each adds one new thing to something already working, so a fault has one place to be. A playable game in production comes first because nothing else is worth deploying carefully until it exists. Automatic deployment comes before rolling updates because a rolling update is a longer deploy procedure: building it by hand first would mean building it twice.
 
-### D-48 — Backups
-
-- Take a nightly dump of the database with `pg_dump`. Compress it, encrypt it, and upload it to object storage off the host.
-- **Encrypt before upload,** with `age`, to a public key. The dump contains users' email addresses. The host holds only the public key, so it can make a backup and cannot read one; the private key is kept off the host.
-- **Store the dumps in Cloudflare R2.** The job's key can only write to that one bucket. Check R2's free terms at step 9 (D-51); Backblaze B2 is the alternative.
-- **Limit how many backups are kept.** A rule on the bucket deletes each dump after 30 days. Stored backups must never grow without bound.
-- **The job is a short script of the project's own, in a small image,** not a ready-made backup image.
-- **A missed run goes unnoticed: a known gap.** The script calls a heartbeat address after each success if one is set, and does nothing if none is.
-- **A script in `deploy/` restores a chosen dump** into a database. It is what restores in earnest, so the test below runs it rather than commands typed by hand.
-- **Test one restore for real:** download a dump, load it into a scratch Postgres with that script, and check the row counts. Repeat after any change to the backup job or the script.
-- Set this up as part of the first production deploy.
-
-**Why:** finished games are kept indefinitely (D-26) and the database holds real accounts. v2 had no backups of any kind.
-
 ### D-49 — No TLS between backend and Postgres on one host
 
 - Do not encrypt the connection between the backend and Postgres while both run on the same host's private container network. Do not carry over v2's private certificate authority, custom Postgres image or certificate scripts.
@@ -695,7 +681,7 @@ Each step ends with something that runs.
 6. **API and auth:** RPCs, streams, sign-in, and the test of a stream across two instances (D-09).
 7. **Frontend:** layout function first, then the game room, then the lobby and the rest. The complete game in a real browser against two instances (D-41) comes with the game room.
 8. **AI players and simulator:** the shared facts, Reckoner, the three players ported from v2 and the difficulty levels (D-30, D-31).
-9. **Deployment and backups on staging** (D-47, D-48): everything of stage one that needs no production host, built and proven on public staging. One backend, on Docker Swarm, deployed by a script that is given a version tag; the commit stamped into the backend and the endpoint that returns it; the order of a rollback; the removal of a replaced build's files; and backups, unless their design needs the production host.
+9. **Deployment by version on staging** (D-47): everything of stage one that needs no production host, built and proven on public staging. One backend, on Docker Swarm, deployed by a script that is given a version tag; the commit stamped into the backend and the endpoint that returns it; the order of a rollback; and the removal of a replaced build's files.
 10. **Automatic deployment** (D-47): a version tagged for release reaches public staging with no command run on the machine. Still one backend.
 11. **Rolling updates** (D-47, D-09): a second backend instance, and deploys that interrupt nobody, on public staging. Swarm is already in place, so this is configuration and proof.
 12. **Production:** the production host is set up, with the check Swarm's spike left for it, and the first version goes live there by hand with step 9's script. Then steps 10 and 11 are confirmed there.
