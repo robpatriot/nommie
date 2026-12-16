@@ -36,7 +36,7 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
 - **Do not migrate v2 data.** The rewrite starts with an empty database. v2 is removed entirely once the rewrite is live: nothing of it keeps running and nothing is brought across.
 - **Prefer simulated clocks in tests**, for speed and repeatability. Do not use short real timeouts to make tests fast.
 - **Treat scalability as a learning goal.** Expected use is friends and family for an extended period, but the system must be designed so that it can scale out.
-- **Treat automatic deployment and updates without downtime as learning goals too.** Both are more than a game for friends and family needs. They are built for the understanding they give, in stages, once the first version is live (D-47, D-51).
+- **Treat automatic deployment and updates without downtime as learning goals too.** Both are more than a game for friends and family needs. They are built for the understanding they give, in stages, on public staging first (D-47, D-51).
 - Everything remains open to discussion, including the capabilities listed above.
 
 ---
@@ -127,7 +127,7 @@ Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api`
 
 **Keeping it honest.** "The rules above" are those of record 25 in `docs/adr/`.
 
-- **Build to the rules above from the first line of code, and run one backend instance until rolling updates are built** (step 11 of D-51). The first version goes live with a single backend.
+- **Build to the rules above from the first line of code, and run one backend instance until rolling updates are built** (step 11 of D-51). Production first goes live by hand with stage one's script (step 12).
 - **The number of backend instances is one setting, honoured in every environment:** development, tests and production. It is one everywhere except in the tests below, until step 11.
 - While there is one instance, a deploy causes a brief reconnect for anyone playing, which the liveness rules make harmless. From step 11 a deploy replaces the backend without interrupting games (D-47).
 - **Two tests set the count to two.** Both are built long before production has a second instance and run only in the test environment.
@@ -513,11 +513,11 @@ Not yet built:
 
 Build deployment in three stages. Each works before the next begins (D-51).
 
-1. **Deploy by hand** (step 9). One backend. A script run on the host builds and deploys the version it is told to. The first version goes live this way.
-2. **Deploy automatically** (step 10). A version chosen for release reaches production with no command run on the host. Still one backend, so each deploy still causes a brief reconnect.
+1. **Deploy by hand** (step 9 on public staging, step 12 on production). One backend. A script run on the host builds and deploys the version it is told to. The first version goes live this way.
+2. **Deploy automatically** (step 10). A version chosen for release reaches its environment with no command run on the host. Still one backend, so each deploy still causes a brief reconnect.
 3. **Rolling updates** (step 11). A deploy replaces the backend without interrupting anyone.
 
-Stages two and three are more than the project needs; they are built to learn how they work (see the goals).
+Stages two and three are more than the project needs; they are built to learn how they work (see the goals). All three are built and proven on public staging first, and production takes them on once they work there (D-51, step 12).
 
 **Build stage one so that the later stages add to it and replace little.** The scaling rules (D-09) and graceful shutdown are followed from the start. Images are tagged by commit, one command builds them, migrations are a separate step, and the frontend files are published to a volume; all four are what the later stages build on. Do not build any part of stage two or three early. **Docker Swarm is the one exception** (below): staging and production run on it from stage one, so that stage three configures what is already there and replaces nothing.
 
@@ -526,7 +526,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 **Building**
 
 - **One command builds the images.** A `just` command builds them from a clean, committed checkout and tags each with the exact commit. It refuses to run with uncommitted changes unless given `--allow-dirty`, which only local staging passes: it builds the working tree and tags the images `<commit>-dirty-<time>`, so no image claims a commit it is not. No image is ever tagged "latest".
-- **The deploy script deploys images already built and builds nothing:** the migration step, then the backends (D-09), then the frontend. The command that builds and then deploys is `scripts/staging up` on local staging; the host's own, which is given a version tag and deploys that tag's commit, is written with the first production deploy. Go and Vite builds are light enough for the host.
+- **The deploy script deploys images already built and builds nothing:** the migration step, then the backends (D-09), then the frontend. The command that builds and then deploys is `scripts/staging up` on local staging; the host's own, which is given a version tag and deploys that tag's commit, is written at step 9 and used first on public staging. Go and Vite builds are light enough for the host.
 - **CI runs the same build on every change and, in this stage, publishes nothing** (D-46), so a broken build is found before a deploy.
 - Keep the previous images on the host.
 - **A rollback is a new release on the earlier commit.** Give that commit a new version tag and deploy it as any other.
@@ -631,7 +631,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
   - At most two backend versions ever run together, and only for the length of a deploy. Pages are different: a tab can stay open for days.
   - CI checks the rule (D-46): it compiles the deployed version's queries against the changed schema with `sqlc` (D-16) and fails if any no longer compiles. The previous deploy is the commit `production` names, not the main branch: several merges may wait between two deploys (stage two), so the check takes its queries from the newest version tag. No database runs and no earlier backend is built. Confirm when building it that `sqlc` can take its queries from one commit and its schema from another (O-37 in `open-items.md`).
   - The check cannot see a column that keeps its name and changes its meaning. That rests on review.
-  - Take a backup (D-48) immediately before a migration that removes anything. It guards against a mistaken removal. It is not a way to roll back: restoring it loses every game played since.
+  - Take a dump of the database immediately before a migration that removes anything. It guards against a mistaken removal. It is not a way to roll back: restoring it loses every game played since.
 - **A page is never newer than a backend that may answer it.** The frontend is published only once every backend is on the new version. A rollback goes the other way: the frontend first, then the backends.
 - **A page older than the backend works by default.** The check for protobuf changes that would break existing clients (D-46) keeps every page ever published working, across any number of deploys. That check sees the shape of the API, not its meaning: a field that keeps its shape and changes what it means is caught only in review.
 - **The backend refuses a page that is too old, for the rare change that must break older pages.**
@@ -658,20 +658,6 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 
 **Why three stages:** each adds one new thing to something already working, so a fault has one place to be. A playable game in production comes first because nothing else is worth deploying carefully until it exists. Automatic deployment comes before rolling updates because a rolling update is a longer deploy procedure: building it by hand first would mean building it twice.
 
-### D-48 — Backups
-
-- Take a nightly dump of the database with `pg_dump`. Compress it, encrypt it, and upload it to object storage off the host.
-- **Encrypt before upload,** with `age`, to a public key. The dump contains users' email addresses. The host holds only the public key, so it can make a backup and cannot read one; the private key is kept off the host.
-- **Store the dumps in Cloudflare R2.** The job's key can only write to that one bucket. Check R2's free terms at step 9 (D-51); Backblaze B2 is the alternative.
-- **Limit how many backups are kept.** A rule on the bucket deletes each dump after 30 days. Stored backups must never grow without bound.
-- **The job is a short script of the project's own, in a small image,** not a ready-made backup image.
-- **A missed run goes unnoticed: a known gap.** The script calls a heartbeat address after each success if one is set, and does nothing if none is.
-- **A script in `deploy/` restores a chosen dump** into a database. It is what restores in earnest, so the test below runs it rather than commands typed by hand.
-- **Test one restore for real:** download a dump, load it into a scratch Postgres with that script, and check the row counts. Repeat after any change to the backup job or the script.
-- Set this up as part of the first production deploy.
-
-**Why:** finished games are kept indefinitely (D-26) and the database holds real accounts. v2 had no backups of any kind.
-
 ### D-49 — No TLS between backend and Postgres on one host
 
 - Do not encrypt the connection between the backend and Postgres while both run on the same host's private container network. Do not carry over v2's private certificate authority, custom Postgres image or certificate scripts.
@@ -695,15 +681,18 @@ Each step ends with something that runs.
 6. **API and auth:** RPCs, streams, sign-in, and the test of a stream across two instances (D-09).
 7. **Frontend:** layout function first, then the game room, then the lobby and the rest. The complete game in a real browser against two instances (D-41) comes with the game room.
 8. **AI players and simulator:** the shared facts, Reckoner, the three players ported from v2 and the difficulty levels (D-30, D-31).
-9. **Deployment and backups** (D-47, D-48): one backend, on Docker Swarm, which a spike has confirmed but for one check on production, deployed by a script run on the host. The first version goes live at the end of this step.
-10. **Automatic deployment** (D-47): a version tagged for release reaches production with no command run on the host. Still one backend.
-11. **Rolling updates** (D-47, D-09): a second backend instance in production, and deploys that interrupt nobody. Swarm is already in place, so this is configuration and proof.
+9. **Deployment by version on staging** (D-47): everything of stage one that needs no production host, built and proven on public staging. One backend, on Docker Swarm, deployed by a script that is given a version tag; the commit stamped into the backend and the endpoint that returns it; the order of a rollback; and the removal of a replaced build's files.
+10. **Automatic deployment** (D-47): a version tagged for release reaches public staging with no command run on the machine. Still one backend.
+11. **Rolling updates** (D-47, D-09): a second backend instance, and deploys that interrupt nobody, on public staging. Swarm is already in place, so this is configuration and proof.
+12. **Production:** the production host is set up, with the check Swarm's spike left for it, and the first version goes live there by hand with step 9's script. Then steps 10 and 11 are confirmed there.
 
-Steps 1 to 9 produce the working game. Steps 10 and 11 are learning goals (see the goals); neither starts until the step before it works in production.
+Steps 1 to 9 and 12 produce the working game. Steps 10 and 11 are learning goals (see the goals). Each of steps 9 to 11 starts only when the step before it works on public staging.
+
+**Why production comes last:** on 2026-12-16 the production host could not be reached. Public staging runs the same stack, deploy script and file of differences as production, so building all three stages there first loses nothing, and production then confirms work already proven rather than hosting its first attempt.
 
 **Accepted costs**
 
-- From step 9 to step 11 every deploy briefly disconnects anyone playing. The liveness rules make this harmless.
+- Until step 11 works in an environment, every deploy there briefly disconnects anyone playing. The liveness rules make this harmless.
 
 - Nothing is playable in a browser until step 7. A thin end-to-end slice after step 3 was considered and rejected: it would build on an engine and API still in motion, and the spike in step 2 already covers the riskiest integration.
 - From step 4 to step 8 the only AI player chooses at random, so games against it show that the game works, not how it plays.
