@@ -3,6 +3,18 @@
 # the Caddy service, set in each environment's file of differences.
 {
 	admin off
+	# No HTTP/3: it would be offered on a UDP port that no stack publishes.
+	servers {
+		protocols h1 h2
+	}
+	# Certificates for a public name come by the DNS challenge, which needs
+	# no port open to Let's Encrypt. Caddy issues its own for localhost, so
+	# local staging never uses this.
+	acme_dns cloudflare {file./run/secrets/cloudflare_api_token}
+	# Keeping the site's DNS record on the connection's address, on a public
+	# environment; a comment alone on local staging, which must never change
+	# the real record.
+	import /etc/caddy/dynamic-dns
 }
 
 {$SITE_ADDRESS} {

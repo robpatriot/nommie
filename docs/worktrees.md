@@ -113,6 +113,10 @@ front-end dev server and the tests at the same time as the others.
 | Development database | `nommie` | `nommie_dev_<slug>` |
 | Test databases | `nommie_test_main_<run>_<role>` | `nommie_test_<slug>_<run>_<role>` |
 
+- The restricted role `nommie_app`, which the server and the tests connect
+  as, belongs to the whole Postgres server, so every checkout shares it,
+  with one throwaway password from `deploy/dev-secrets/`. The migration step
+  sets it on every run.
 - The ports are whatever `.env` holds, plus the offset. A URL that is not on
   this machine, such as a real identity provider's, is left alone.
 - `just dev` in each checkout runs on that checkout's ports and database,

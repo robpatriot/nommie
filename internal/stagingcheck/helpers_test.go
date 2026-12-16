@@ -325,6 +325,10 @@ func copyDir(t *testing.T, src, dst string) {
 		if d.IsDir() {
 			return os.MkdirAll(target, 0o755)
 		}
+		// Files of values are never copied, so that a real one is not.
+		if strings.HasSuffix(d.Name(), ".env") {
+			return nil
+		}
 		info, err := d.Info()
 		if err != nil {
 			return err

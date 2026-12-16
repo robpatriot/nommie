@@ -138,6 +138,10 @@ func keepFixture(ctx context.Context, tx pgx.Tx, id storage.GameID, versions map
 	}
 
 	for _, statement := range []string{
+		// The tests connect as the restricted role, whose name the fixture
+		// does not know; they only ever read the fixture.
+		"GRANT USAGE ON SCHEMA " + schema + " TO PUBLIC",
+		"GRANT SELECT ON ALL TABLES IN SCHEMA " + schema + " TO PUBLIC",
 		// Every row of play goes with its game, and a user's settings with
 		// the user.
 		"DELETE FROM games",

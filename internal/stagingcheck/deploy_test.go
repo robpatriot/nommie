@@ -98,7 +98,7 @@ func TestDeployWithFailingMigrationLeavesBackends(t *testing.T) {
 	slices.Sort(before)
 
 	out, elapsed, err := deploy(t, 90*time.Second,
-		"MIGRATE_DATABASE_URL=postgres://nommie:nommie-local@postgres:5432/nosuchdb")
+		"MIGRATE_DATABASE_URL=postgres://nommie_app@postgres:5432/nosuchdb")
 	var exitErr *exec.ExitError
 	if !errors.As(err, &exitErr) || exitErr.ExitCode() == 0 {
 		t.Fatalf("deploy error = %v, want a non-zero exit\n%s", err, out)

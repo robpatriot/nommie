@@ -14,14 +14,14 @@ func setSignIn(t *testing.T) {
 	set(t, config.PublicURLVar, "https://nommie.example")
 	set(t, config.IssuerURLVar, "https://accounts.example.test")
 	set(t, config.ClientIDVar, "client-id-value")
-	set(t, config.ClientSecretVar, "client-secret-value")
+	set(t, config.ClientSecretFileVar, writeCredential(t, "client-secret-value\n"))
 	set(t, config.AllowedEmailsVar, "")
 	set(t, config.AdminEmailVar, "")
 }
 
 func setBase(t *testing.T) {
 	t.Helper()
-	set(t, config.DatabaseURLVar, validURL)
+	setDatabase(t)
 	set(t, config.ListenAddrVar, ":8080")
 	setSignIn(t)
 }
@@ -179,7 +179,7 @@ func TestLoadRefusesSignInSettings(t *testing.T) {
 		{"issuer without scheme", map[string]string{config.IssuerURLVar: "accounts.example.test"}, []string{config.IssuerURLVar}},
 		{"issuer other scheme", map[string]string{config.IssuerURLVar: "ftp://accounts.example.test"}, []string{config.IssuerURLVar}},
 		{"client id missing", map[string]string{config.ClientIDVar: ""}, []string{config.ClientIDVar}},
-		{"client secret missing", map[string]string{config.ClientSecretVar: ""}, []string{config.ClientSecretVar}},
+		{"client secret file unset", map[string]string{config.ClientSecretFileVar: ""}, []string{config.ClientSecretFileVar}},
 		{"allowlist entry without at sign", map[string]string{config.AllowedEmailsVar: "ok@example.test,hidden-entry-" + secret}, []string{config.AllowedEmailsVar}},
 		{"allowlist empty entry", map[string]string{config.AllowedEmailsVar: "ok@example.test,,other@example.test"}, []string{config.AllowedEmailsVar}},
 		{"allowlist trailing comma", map[string]string{config.AllowedEmailsVar: "ok@example.test,"}, []string{config.AllowedEmailsVar}},
@@ -190,18 +190,18 @@ func TestLoadRefusesSignInSettings(t *testing.T) {
 		{
 			"several at once",
 			map[string]string{
-				config.PublicURLVar:     "http://nommie.example/" + secret,
-				config.ClientIDVar:      "",
-				config.ClientSecretVar:  "",
-				config.AllowedEmailsVar: "no-at-sign-" + secret,
-				config.AdminEmailVar:    "also-no-at-sign-" + secret,
+				config.PublicURLVar:        "http://nommie.example/" + secret,
+				config.ClientIDVar:         "",
+				config.ClientSecretFileVar: "",
+				config.AllowedEmailsVar:    "no-at-sign-" + secret,
+				config.AdminEmailVar:       "also-no-at-sign-" + secret,
 			},
-			[]string{config.PublicURLVar, config.ClientIDVar, config.ClientSecretVar, config.AllowedEmailsVar, config.AdminEmailVar},
+			[]string{config.PublicURLVar, config.ClientIDVar, config.ClientSecretFileVar, config.AllowedEmailsVar, config.AdminEmailVar},
 		},
 	}
 	signInVars := []string{
 		config.PublicURLVar, config.IssuerURLVar, config.ClientIDVar,
-		config.ClientSecretVar, config.AllowedEmailsVar, config.AdminEmailVar,
+		config.ClientSecretFileVar, config.AllowedEmailsVar, config.AdminEmailVar,
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -255,7 +255,7 @@ func TestLoadErrorNeverRepeatsAValue(t *testing.T) {
 	}
 	for _, value := range []string{
 		"https://nommie.example", "https://accounts.example.test", "client-id-value",
-		"client-secret-value", "admin@example.test", validURL, "nonsense",
+		"client-secret-value", "admin@example.test", validURL, dbPassword, "nonsense",
 	} {
 		if strings.Contains(err.Error(), value) {
 			t.Errorf("error repeats %q: %q", value, err)

@@ -1,0 +1,16 @@
+# Caddy with the two plugins every environment loads: the Cloudflare DNS
+# provider, for the DNS challenge, and dynamic DNS, which keeps the site's
+# record on the connection's address. scripts/build-images tags the image
+# with a hash of this file, so every version is pinned here and the tag
+# changes exactly when the image should. Updated by hand.
+FROM caddy:2.11.9-builder AS build
+RUN xcaddy build v2.11.9 \
+    --with github.com/caddy-dns/cloudflare@v0.2.4 \
+    --with github.com/mholt/caddy-dynamicdns@67d107a42c02
+
+FROM caddy:2.11.9
+# COPY keeps the file capability that lets a user other than root bind
+# ports 80 and 443.
+COPY --from=build /usr/bin/caddy /usr/bin/caddy
+RUN mkdir -p /data/caddy /config/caddy && chown -R 65532:65532 /data /config
+USER 65532:65532

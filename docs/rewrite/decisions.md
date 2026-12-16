@@ -115,7 +115,7 @@ Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api`
 - The image carries no frontend files. Caddy serves them from a volume that a deploy fills (D-47), so a frontend change does not replace Caddy.
 - **Every environment runs the custom image,** local staging included, from one Caddyfile, so that the Caddy checked in CI is the one production runs. Development runs no Caddy (D-44). Decided on 2026-12-16.
   - The DNS challenge is a global option (`acme_dns`). Caddy asks Let's Encrypt only for a public name: for `localhost` it issues a certificate from its own authority, so on local staging the option is never used.
-  - The dynamic DNS block would update the real record from any machine it runs on, so it is not in the shared Caddyfile. The Caddyfile `import`s a file that each environment supplies as a Swarm config: the block on public staging and production, an empty file on local staging.
+  - The dynamic DNS block would update the real record from any machine it runs on, so it is not in the shared Caddyfile. The Caddyfile `import`s a file that each environment supplies as a Swarm config: the block on public staging and production, and on local staging a file that holds only a comment, because Swarm refuses an empty config.
 
 **Staging comes in two:** local staging, `https://localhost:8443` on the development machine, signing in through the fake identity provider, checked in CI on every change; and public staging, the same stack under a real name on port 443 with Google sign-in, a stack of its own.
 
@@ -498,7 +498,7 @@ Not yet built:
 ### D-44 — Task runner, toolchains and environment
 
 - **No Caddy in development.** The Vite dev server proxies `/api` to the backend. Caddy runs only in staging and production. Staging is the whole stack in Docker on the development machine, from the production images and on Docker Swarm as production is, so Caddy's configuration is exercised there before it reaches production. It comes in two (D-06): local staging, started by `scripts/staging up`, and public staging. Every environment runs the same custom Caddy image (D-06).
-- **Environment:** load it automatically from a git-ignored `.env` file in development. Commit an example file. Staging and production have no env file: their settings are in the stack's files. Credentials are in Swarm's secret store in every environment (D-47); local staging's are throwaway values that `scripts/staging` creates.
+- **Environment:** load it automatically from a git-ignored `.env` file in development. Commit an example file. Local staging has no env file: its settings are in the stack's files. Public staging and production take their values (the site's name, the OAuth client's id, the admin and the allowlist) from a file of values that git ignores, because the repository is public and they hold the site's name and personal emails; an example of it is committed (D-47). Credentials are in Swarm's secret store in every stack (D-47); local staging's are throwaway values that `scripts/staging` creates. Development and the tests read credentials from files too, as every environment does: throwaway ones, committed in `deploy/dev-secrets/`.
 
 ### D-46 — Continuous integration from the first commit
 
@@ -547,7 +547,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 - **Frontend image:** the built frontend files and the means to copy them. It runs only as the publish step.
 - **Postgres:** the stock official image, pinned to a version, with no changes (D-49). Give it a health check. In a stack no service waits for another (below), so it is the deploy script that puts the migration and the backends after it. Production has no test database.
 - **Define each service once.** Staging and production share one stack definition, with a small file of differences. Development keeps Compose and `.env` (D-44). Decided on 2026-12-16:
-  - Public staging and production share one file of differences, and each has a file of values (its name, its OAuth client): the two differ in values alone. Local staging has its own file, whose only additions are the fake identity provider and its own ports.
+  - Public staging and production share one file of differences, and each has a file of values (its name, its OAuth client), which git ignores and of which an example is committed: the two differ in values alone. Local staging has its own file, whose only additions are the fake identity provider and its own ports.
   - A check renders each environment with `docker stack config`, which needs no daemon and takes hundredths of a second, and fails on any difference outside a list of allowed ones. It runs in an existing CI job, not a new one.
 - **Give each container only the variables it needs** (D-44).
 - **Two database roles.** An owner role changes the schema and is used only by the migration runner. The backend connects as a restricted role and never holds the owner's credentials.
@@ -561,7 +561,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
   - Whether Caddy, with its ports published in host mode, sees callers' addresses, which the rate limits key on, cannot be shown on the development machine, whose Docker Desktop hides them. It is the first check on production. If it fails there, Caddy runs outside Swarm, in front of the stack; Swarm stays.
 - **The deploy script holds the order of a deploy:** migrate, update the backends, publish the frontend. A stack file ignores `depends_on`, and a stack deploy runs every job in the stack beside its services' updates, so the stack cannot express it. Each one-shot step is therefore a stack of its own, deployed by the script, which waits for the job's result.
 - **Credentials live in Swarm's secret store, in every environment.** A container reads each from a file named by a variable ending in `_FILE`, so `docker inspect` shows no value. The backend reads a credential only from its file, so local staging exercises the path production uses. Other settings stay plain variables.
-- **Keep a copy of every credential off the host,** in a password manager. Swarm holds the only other one.
+- **Keep a copy of every credential off the host,** somewhere safe. Swarm holds the only other one.
 - **The host is under this project's control.** It is not a shared machine in someone else's care, so turning Swarm on, which changes the Docker daemon for everything on the host, is this project's choice. Keep what the project asks of the host light all the same, and have a deploy touch only this project's containers: good practice on any host.
 
 **Migrations**

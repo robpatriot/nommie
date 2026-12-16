@@ -116,9 +116,18 @@ fi
 PROPERTY_CASES=25
 
 # Postgres for the integration tier: the development server of
-# deploy/compose.dev.yaml, which names the same user, password and port.
-# scripts/databases starts it and knows how its databases are named.
-TEST_DB_SERVER=postgres://nommie:nommie@localhost:5432
+# deploy/compose.dev.yaml. scripts/databases starts it and knows how its
+# databases are named. The migration step and the building of the databases
+# connect as the owner; the code under test as the restricted role, as the
+# backend does, so that a query needing more rights fails here. The
+# passwords are development's throwaway ones.
+TEST_DB_HOST=localhost:5432
+TEST_DB_OWNER=nommie
+TEST_DB_ROLE=nommie_app
+TEST_DB_OWNER_PASSWORD_FILE=deploy/dev-secrets/database_owner_password
+TEST_DB_ROLE_PASSWORD_FILE=deploy/dev-secrets/database_password
+TEST_DB_SERVER=postgres://$TEST_DB_OWNER:$(<"$TEST_DB_OWNER_PASSWORD_FILE")@$TEST_DB_HOST
+TEST_DB_ROLE_SERVER=postgres://$TEST_DB_ROLE:$(<"$TEST_DB_ROLE_PASSWORD_FILE")@$TEST_DB_HOST
 # The prefix of the names of this run's databases, once they exist.
 test_db_run=
 
@@ -134,7 +143,8 @@ drop_test_databases() {
 # the databases the integration tests use. The schema is applied once,
 # here, by the migration runner that production uses; no test creates it.
 #   - the template, which each test that commits clones for itself, with
-#     the fixture game played into it;
+#     the fixture game played into it and the restricted role's rights
+#     granted, which a clone keeps;
 #   - the shared database, for tests that roll back.
 # Every checkout on this machine shares the one server, and runs overlap. So
 # the names are this run's alone: they carry the checkout's slug and a
@@ -150,7 +160,11 @@ prepare_test_databases() {
     printf 'creating the template database failed:\n%s\n' "$out"
     return 1
   }
-  out=$(DATABASE_URL=$TEST_DB_SERVER/${test_db_run}template go run ./cmd/migrate 2>&1) || {
+  out=$(DATABASE_URL=postgres://$TEST_DB_ROLE@$TEST_DB_HOST/${test_db_run}template \
+    DATABASE_PASSWORD_FILE=$TEST_DB_ROLE_PASSWORD_FILE \
+    DATABASE_OWNER=$TEST_DB_OWNER \
+    DATABASE_OWNER_PASSWORD_FILE=$TEST_DB_OWNER_PASSWORD_FILE \
+    go run ./cmd/migrate 2>&1) || {
     printf 'migrating the template database failed:\n%s\n' "$out"
     return 1
   }
@@ -165,7 +179,8 @@ prepare_test_databases() {
     printf 'creating the shared test database failed:\n%s\n' "$out"
     return 1
   }
-  export TEST_DATABASE_URL=$TEST_DB_SERVER/${test_db_run}shared
+  export TEST_DATABASE_URL=$TEST_DB_ROLE_SERVER/${test_db_run}shared
+  export TEST_DATABASE_OWNER_URL=$TEST_DB_SERVER/${test_db_run}shared
   export TEST_DATABASE_TEMPLATE=${test_db_run}template
   export TEST_DATABASE_CAP TEST_DATABASE_CAP_PATTERN
 }

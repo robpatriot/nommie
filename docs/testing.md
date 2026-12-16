@@ -86,6 +86,15 @@ exit codes.
   - Yes: `testdb.New`, a database of the test's own, copied from the migrated
     one. Racing connections and anything that must be seen from a second
     connection need this.
+- Both connect as the restricted role the backend connects as,
+  `nommie_app`, so a query that needs more rights fails here and not on
+  staging. A test's own statement that changes the schema, a trigger
+  included, or writes `goose_db_version` goes through `testdb.Owner`, a
+  pool for the owner on a `testdb.New` database; the code under test never
+  does. The fixture's schema is readable by every role.
+- A role belongs to the whole server, which every checkout's runs share. A
+  test that needs a role of its own gives it a random name and drops it when
+  it ends; none touches `nommie_app` beyond what the migration step does.
 - These tests run in parallel, so one must never depend on what another
   wrote: `testdb.Tx` hides a test's writes and `testdb.New` keeps them apart.
 - No result is replayed from Go's test cache: a saved pass says nothing about

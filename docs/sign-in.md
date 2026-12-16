@@ -11,7 +11,7 @@ flow with PKCE. The browser never sees a token from the identity provider.
 1. The browser navigates to `GET /api/auth/sign-in`, optionally with
    `return_to`, the page to come back to. The server stores the attempt in a
    short-lived cookie and redirects to the identity provider.
-2. The provider redirects back to `GET /api/auth/callback`. The server checks
+2. The provider redirects back to `GET /api/auth/callback/google`. The server checks
    that the answer belongs to the attempt, exchanges the code, verifies the
    identity token, applies the sign-up rules, creates a session, sets the
    session cookie and redirects to the return address.
@@ -125,11 +125,13 @@ never "signed out": the session may well be valid.
 |---|---|
 | `PUBLIC_URL` | The origin people reach the site at, with no path, query or fragment. It is kept in the form a browser writes an origin: lower case, no trailing slash, no port that is the scheme's own. Plain http only on this machine. |
 | `OIDC_ISSUER_URL` | The identity provider. `https://accounts.google.com` in production. Plain http only when `PUBLIC_URL` is on this machine. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The site's credentials at the provider. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET_FILE` | The site's credentials at the provider: the id, and a file that holds the secret. The secret is never a setting's value. |
 | `ALLOWED_EMAILS`, `ADMIN_EMAIL` | Optional; described above. |
 
 The provider must be told the redirect address `PUBLIC_URL` followed by
-`/api/auth/callback`.
+`/api/auth/callback/google`. The path is named for the provider: a second
+provider would have an address of its own, which keeps one provider's
+answer from being taken for another's.
 
 The server contacts the provider on the first sign-in, not at start-up, so
 that the provider being down does not stop people who are signed in from
@@ -155,6 +157,14 @@ listening on any address, and `-issuer`, the address it is reached at when
 that is not `http://` followed by its listening address. A program signs in
 as below, against `https://localhost:8443` without verifying the
 certificate.
+
+**Real Google in development** needs no change to the code, only to `.env`:
+`OIDC_ISSUER_URL=https://accounts.google.com`, which also stops `just dev`
+starting the fake provider; `GOOGLE_CLIENT_ID` set to a Google client's id;
+and `GOOGLE_CLIENT_SECRET_FILE` naming a file that holds its secret,
+outside the repository or ignored by git. Never put a real secret in
+`deploy/dev-secrets/`, which is committed. The client is told the redirect
+address `http://localhost:5173/api/auth/callback/google`.
 
 **A program signs in** with two requests and a cookie jar, with no browser.
 The callback comes back to `PUBLIC_URL`, which in development is the front

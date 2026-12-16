@@ -20,10 +20,12 @@ import (
 )
 
 // The paths of the sign-in endpoints. They are plain HTTP and not calls of
-// the API, because the browser navigates to them.
+// the API, because the browser navigates to them. The callback is named for
+// its provider: a second provider would have an address of its own, which
+// keeps one provider's answer from being taken for another's.
 const (
 	SignInPath   = "/api/auth/sign-in"
-	CallbackPath = "/api/auth/callback"
+	CallbackPath = "/api/auth/callback/google"
 	SignOutPath  = "/api/auth/sign-out"
 
 	// ReturnParam is the query parameter of SignInPath that names the page

@@ -1,10 +1,22 @@
 # The migration, a stack of its own: each `docker stack deploy` of it runs
 # the job again. A job in the main stack would run beside the backends'
 # update instead of before it. deploy/deploy deploys it and waits for it.
+#
+# It connects as the owner of the schema, and gives the restricted role the
+# backends connect as its password and its rights. It reads the restricted
+# role's name from DATABASE_URL, the same URL as the backends'.
 services:
   migrate:
     image: nommie-backend:${IMAGE_TAG:?}
     entrypoint: ["/usr/local/bin/migrate"]
+    environment:
+      DATABASE_URL: postgres://nommie_app@postgres:5432/nommie
+      DATABASE_PASSWORD_FILE: /run/secrets/database_password
+      DATABASE_OWNER: nommie
+      DATABASE_OWNER_PASSWORD_FILE: /run/secrets/database_owner_password
+    secrets:
+      - database_password
+      - database_owner_password
     deploy:
       mode: replicated-job
       restart_policy:
@@ -18,4 +30,12 @@ services:
 networks:
   default:
     name: ${STACK:?}_default
+    external: true
+
+secrets:
+  database_password:
+    name: ${STACK:?}_database_password
+    external: true
+  database_owner_password:
+    name: ${STACK:?}_database_owner_password
     external: true

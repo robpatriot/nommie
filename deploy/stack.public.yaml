@@ -1,0 +1,30 @@
+# The differences of every public environment, public staging and
+# production alike: a real name, Google sign-in and the ports of the web.
+# Every value comes from deploy/<environment>.env, which git ignores, and
+# none has a fallback: deploy/public.env.example lists them.
+services:
+  backend:
+    environment:
+      PUBLIC_URL: https://${SITE_HOST:?}
+      OIDC_ISSUER_URL: https://accounts.google.com
+      GOOGLE_CLIENT_ID: ${SITE_CLIENT_ID:?}
+      # May be empty, which lets anyone create an account, but must be set.
+      ALLOWED_EMAILS: ${SITE_ALLOWED_EMAILS?}
+      ADMIN_EMAIL: ${SITE_ADMIN_EMAIL:?}
+
+  caddy:
+    environment:
+      SITE_ADDRESS: https://${SITE_HOST:?}
+      DNS_ZONE: ${SITE_DNS_ZONE:?}
+      DNS_LABEL: ${SITE_DNS_LABEL:?}
+    # In host mode, so that Caddy sees each caller's own address. Port 80
+    # only redirects to https.
+    ports:
+      - target: 80
+        published: 80
+        protocol: tcp
+        mode: host
+      - target: 443
+        published: 443
+        protocol: tcp
+        mode: host

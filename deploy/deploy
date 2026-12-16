@@ -2,6 +2,9 @@
 # Deploys images already built to one environment's stacks, in order, and
 # stops with a non-zero exit at the first step that fails:
 #
+#   0. render every stack and look for every secret they name, so that a
+#      fault in a value or a missing secret stops the deploy before it
+#      changes anything;
 #   1. on a first deploy, the main stack, so that Postgres and the network
 #      exist (the backends restart until the migration has run);
 #   2. wait until Postgres is running and healthy;
@@ -13,9 +16,16 @@
 #   IMAGE_TAG=<tag> deploy/deploy <environment>
 #
 # IMAGE_TAG is required: the tag of nommie-backend, nommie-frontend and, on
-# local staging, nommie-fakeidp. BACKEND_REPLICAS is the number of backends,
-# 1 when unset. The environment names deploy/stack.<environment>.yaml and
-# deploy/migrate.<environment>.yaml, and the stack nommie-<environment>.
+# local staging, nommie-fakeidp. Caddy's image is tagged with a hash of its
+# Dockerfile, as scripts/build-images tags it. BACKEND_REPLICAS is the number
+# of backends, 1 when unset. The stack is nommie-<environment>.
+#
+# The environment chooses the file of differences by one rule. `local`, local
+# staging, uses stack.local.yaml and migrate.local.yaml and no values. Any
+# other name is a public environment: it uses stack.public.yaml with the
+# values in deploy/<environment>.env, which git ignores, and is refused
+# without that file. Its secrets, <stack>_<name>, are made beforehand
+# (docs/staging.md).
 #
 # The one-shot steps are replicated jobs, each in a stack of its own: a
 # `docker stack deploy` runs every job in the stack again beside every
@@ -28,21 +38,41 @@ cd "$(dirname "$0")"
 
 [ $# -eq 1 ] || { echo "usage: IMAGE_TAG=<tag> deploy/deploy <environment>" >&2; exit 2; }
 env_name=$1
-[ -f "stack.$env_name.yaml" ] || { echo "deploy: no environment $env_name (no deploy/stack.$env_name.yaml)" >&2; exit 2; }
+[[ $env_name =~ ^[a-z][a-z0-9-]*$ ]] || { echo "deploy: an environment's name is lower-case letters, digits and hyphens" >&2; exit 2; }
 [ -n "${IMAGE_TAG:-}" ] || { echo "deploy: IMAGE_TAG is required" >&2; exit 2; }
 
-export IMAGE_TAG
+case $env_name in
+  local) DIFFERENCES=local ;;
+  *)
+    DIFFERENCES=public
+    values=$env_name.env
+    [ -f "$values" ] || { echo "deploy: no values for $env_name: deploy/$values is missing (copy deploy/public.env.example)" >&2; exit 2; }
+    # Only the file's values: one left out of it must not be taken from
+    # the environment the script was run in.
+    while read -r name; do unset "$name"; done < <(compgen -v SITE_)
+    set -a
+    # shellcheck disable=SC1090 # the environment's own file
+    . "./$values"
+    set +a
+    ;;
+esac
+
+export IMAGE_TAG DIFFERENCES
 export BACKEND_REPLICAS=${BACKEND_REPLICAS:-1}
 export STACK=nommie-$env_name
 CADDYFILE_HASH=$(sha256sum Caddyfile | cut -c1-12)
-export CADDYFILE_HASH
+DYNAMIC_DNS_HASH=$(sha256sum "dynamic-dns.$DIFFERENCES" | cut -c1-12)
+CADDY_TAG=$(sha256sum Dockerfile.caddy | cut -c1-12)
+export CADDYFILE_HASH DYNAMIC_DNS_HASH CADDY_TAG
 
 # A step that has not finished in this time has failed: an image that is
 # missing, for one, leaves its task pending for ever.
 STEP_TIMEOUT=120
 # How long the site has to answer at the end: Caddy may just have been
-# replaced.
-SITE_TIMEOUT=30
+# replaced, and on a first deploy of a public name it waits for the DNS
+# challenge before it has a certificate. A site that answers sooner ends
+# the wait at once.
+SITE_TIMEOUT=180
 
 log() { printf '%s deploy: %s\n' "$(date +%T)" "$*" >&2; }
 
@@ -62,8 +92,8 @@ logs_of() {
 # for that run's task to finish. It fails if the task does.
 run_job() {
   local name=$1 stack=$STACK-$1 service=$STACK-$1_$1
-  local files=(-c "$name.yaml")
-  [ ! -f "$name.$env_name.yaml" ] || files+=(-c "$name.$env_name.yaml")
+  local files
+  job_files "$name"
   log "running $name"
   stack_deploy --detach=true "${files[@]}" "$stack"
   local iteration task state
@@ -90,6 +120,38 @@ run_job() {
   done
   log "$name did not finish within ${STEP_TIMEOUT}s"
   return 1
+}
+
+# job_files NAME sets files to the -c arguments of a job's stack: its file,
+# and the file of differences when the job has one.
+job_files() {
+  files=(-c "$1.yaml")
+  [ ! -f "$1.$DIFFERENCES.yaml" ] || files+=(-c "$1.$DIFFERENCES.yaml")
+}
+
+# check_before renders the main stack and the job stacks, and looks for
+# every secret they name. It reports every fault it finds, then fails.
+check_before() {
+  local out failed=0 files name secret secrets=() missing=()
+  for name in main migrate publish; do
+    if [ "$name" = main ]; then files=("${main_stack[@]}"); else job_files "$name"; fi
+    if out=$(docker stack config "${files[@]}" 2>&1); then
+      # A stack's top-level secrets, by their names in the swarm.
+      while read -r secret; do secrets+=("$secret"); done < <(printf '%s\n' "$out" |
+        sed -n '/^secrets:/,/^[a-z]/s/^ *name: //p')
+    else
+      log "the $name stack does not render: $out"
+      failed=1
+    fi
+  done
+  for secret in $(printf '%s\n' "${secrets[@]}" | sort -u); do
+    docker secret inspect "$secret" >/dev/null 2>&1 || missing+=("$secret")
+  done
+  if [ ${#missing[@]} -gt 0 ]; then
+    log "secrets missing: ${missing[*]}"
+    failed=1
+  fi
+  return $failed
 }
 
 # wait_healthy SERVICE waits until every replica of a service is running
@@ -186,8 +248,12 @@ check_site() {
     --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' |
     sed -n 's/^SITE_ADDRESS=//p')
   [ -n "$site" ] || { log "no SITE_ADDRESS on ${STACK}_caddy"; return 1; }
-  local curl=(curl --silent --max-time 5)
-  # Caddy's own certificate on localhost is trusted by nothing here.
+  # Asked on this machine's own address, with the site's name and port:
+  # many home routers do not pass a request for their own outside address
+  # back in. Being reachable from outside is checked by hand.
+  local curl=(curl --silent --max-time 5 --connect-to ::127.0.0.1:)
+  # Caddy's own certificate on localhost is trusted by nothing here. Every
+  # other site's certificate is checked.
   case "$site" in
     https://localhost:* | https://localhost | https://*.localhost:* | https://*.localhost) curl+=(--insecure) ;;
   esac
@@ -212,7 +278,9 @@ check_site() {
   return 1
 }
 
-main_stack=(-c stack.yaml -c "stack.$env_name.yaml")
+main_stack=(-c stack.yaml -c "stack.$DIFFERENCES.yaml")
+
+check_before || exit 1
 
 if ! docker network inspect "${STACK}_default" >/dev/null 2>&1; then
   log "first deploy: creating $STACK"

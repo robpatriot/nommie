@@ -51,9 +51,9 @@ func newServer(args []string, output io.Writer) (*http.Server, string, error) {
 		"allow an -addr that is not loopback: only in a container serving a site on this machine")
 	issuer := flags.String("issuer", "", "the issuer URL the server is given (default http:// followed by -addr)")
 	clientID := flags.String("client-id", "nommie-dev", "the server's GOOGLE_CLIENT_ID")
-	clientSecret := flags.String("client-secret", "nommie-dev-secret", "the server's GOOGLE_CLIENT_SECRET")
-	redirectURL := flags.String("redirect-url", "http://localhost:8080/api/auth/callback",
-		"the server's PUBLIC_URL followed by /api/auth/callback")
+	clientSecret := flags.String("client-secret", "nommie-dev-secret", "the contents of the file the server's GOOGLE_CLIENT_SECRET_FILE names")
+	redirectURL := flags.String("redirect-url", "http://localhost:8080/api/auth/callback/google",
+		"the server's PUBLIC_URL followed by /api/auth/callback/google")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil, "", err

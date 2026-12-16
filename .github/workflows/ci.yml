@@ -201,11 +201,25 @@ jobs:
         run: pnpm --dir web exec playwright install --only-shell chromium
       - if: steps.scope.outputs.docs_only != 'true'
         run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
+      # Caddy's image takes about a minute to build and changes only with
+      # its Dockerfile, so it is kept in the cache, keyed by that file.
+      # scripts/build-images builds it only when it is not loaded.
+      - if: steps.scope.outputs.docs_only != 'true'
+        id: caddy-image
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/caddy-image.tar
+          key: caddy-image-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('deploy/Dockerfile.caddy') }}
+      - if: steps.scope.outputs.docs_only != 'true' && steps.caddy-image.outputs.cache-hit == 'true'
+        run: docker load --quiet --input ~/caddy-image.tar
       # Without --allow-dirty, on a clean checkout: the build refuses
       # nothing and tags by the commit. The check's own build then finds
       # every layer already built.
       - if: steps.scope.outputs.docs_only != 'true'
         run: scripts/build-images
+      # Saved by the cache step when the job ends.
+      - if: steps.scope.outputs.docs_only != 'true' && steps.caddy-image.outputs.cache-hit != 'true'
+        run: docker save --output ~/caddy-image.tar "nommie-caddy:$(sha256sum deploy/Dockerfile.caddy | cut -c1-12)"
       - if: steps.scope.outputs.docs_only != 'true'
         run: scripts/test e2e
       # The browser test's trace of each page, kept when it fails.

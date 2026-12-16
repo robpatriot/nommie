@@ -3,10 +3,12 @@
 # it, at https://localhost:8443, signing in through the fake identity
 # provider. docs/staging.md describes it.
 #
-#   scripts/staging up      build the images from the working tree and deploy
-#   scripts/staging down    remove the stacks; the data is kept
-#   scripts/staging reset   down, then remove the data and the images that
-#                           were built from uncommitted work
+#   scripts/staging up      build the images from the working tree, make the
+#                           stack's secrets if they are missing, and deploy
+#   scripts/staging down    remove the stacks; the data and the secrets are
+#                           kept, since the data was made with the secrets
+#   scripts/staging reset   down, then remove the data, the secrets and the
+#                           images that were built from uncommitted work
 #
 # BACKEND_REPLICAS sets the number of backends for up, 1 when unset.
 #
@@ -19,7 +21,18 @@ STACK=nommie-local
 JOB_STACKS=("$STACK-migrate" "$STACK-publish")
 IMAGES=(nommie-backend nommie-frontend nommie-fakeidp)
 
-usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; }
+# Local staging's credentials: throwaway, for a site on this machine alone.
+# The fake provider takes the same client secret as a flag, in
+# deploy/stack.local.yaml. Caddy's DNS plugin does not start without a token
+# that is well formed, though local staging never uses it.
+declare -A SECRETS=(
+  [database_owner_password]=nommie-local
+  [database_password]=nommie-local-app
+  [google_client_secret]=nommie-local-secret
+  [cloudflare_api_token]=$(printf 'a%.0s' {1..40})
+)
+
+usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; }
 
 [ $# -eq 1 ] || { usage >&2; exit 2; }
 case "$1" in
@@ -44,6 +57,13 @@ up() {
     echo "  docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1" >&2
     exit 1
   fi
+  local name
+  for name in "${!SECRETS[@]}"; do
+    if ! docker secret inspect "${STACK}_$name" >/dev/null 2>&1; then
+      printf '%s' "${SECRETS[$name]}" | docker secret create "${STACK}_$name" - >/dev/null
+      log "made the secret ${STACK}_$name"
+    fi
+  done
   local tag
   tag=$(scripts/build-images --allow-dirty | tail -n 1)
   IMAGE_TAG=$tag deploy/deploy local
@@ -83,6 +103,16 @@ reset() {
     ((SECONDS < deadline)) || { docker volume rm "${volumes[@]}"; exit 1; }
     sleep 1
   done
+  # A secret, like a volume, is removed only once no task uses it.
+  local name
+  for name in "${!SECRETS[@]}"; do
+    deadline=$((SECONDS + 60))
+    while docker secret inspect "${STACK}_$name" >/dev/null 2>&1; do
+      docker secret rm "${STACK}_$name" >/dev/null 2>&1 && break
+      ((SECONDS < deadline)) || { docker secret rm "${STACK}_$name"; exit 1; }
+      sleep 1
+    done
+  done
   local image refs=()
   for image in "${IMAGES[@]}"; do
     mapfile -t -O ${#refs[@]} refs < <(
@@ -90,7 +120,7 @@ reset() {
     )
   done
   [ ${#refs[@]} -eq 0 ] || docker image rm "${refs[@]}" >/dev/null
-  log "reset: data and images built from uncommitted work removed"
+  log "reset: data, secrets and images built from uncommitted work removed"
 }
 
 "$1"
