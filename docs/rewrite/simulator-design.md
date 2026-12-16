@@ -8,7 +8,7 @@ holds the decisions. Delete this file with the rest of `docs/rewrite/`, once
 what is left of it has been built or dropped.
 
 **Sources merged:** the brief for this design and the discussion of it;
-D-30 to D-32, D-51, O-30 and O-33; `docs/setup/ai-players-stream.md`,
+D-30 to D-32, D-51 and O-33; `docs/setup/ai-players-stream.md`,
 which states what the AI players need from the simulator;
 `v2-reference/v2-behaviour-ai.md` section 6 and `v2-audit.md`; the code of
 v2's `packages/ai-simulator`; and `internal/ai` as it stands, with

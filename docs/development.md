@@ -30,5 +30,6 @@ These settings live on GitHub, not in the repository's files.
   `checks` is a gate that passes only when `lint` and `backend-tests`,
   which run at once, have both passed.
 - A branch must be up to date with the main branch before it merges.
-- Squash is the only merge method.
+- Squash is the only merge method. A squash commit takes the pull
+  request's title and description, which `scripts/pr` relies on.
 - A branch is deleted when its pull request merges.
