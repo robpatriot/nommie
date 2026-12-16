@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# Checks that local staging and the public environments differ only where
+# they must, so that what local staging shows is what runs in public. It
+# renders the stacks with `docker stack config`, which needs no daemon and
+# no swarm, and fails if:
+#
+#   - local staging's main stack (stack.yaml with stack.local.yaml) and the
+#     public one (with stack.public.yaml) differ in a setting that is not on
+#     the list of allowed differences below;
+#   - the migration stacks differ at all;
+#   - a public stack, rendered as production with the example values,
+#     holds the word staging;
+#   - stack.public.yaml renders with one of the example's values unset, that
+#     is, when a value has a fallback.
+#
+# Run by scripts/lint. Takes no arguments; exits 0 or 1.
+set -euo pipefail
+cd "$(dirname "$0")/../deploy"
+checkout=$(cd .. && pwd -P)
+
+# The differences allowed between the main stacks, as patterns of the
+# flattened paths below.
+ALLOWED=(
+  '^configs\.dynamic-dns\.file$'
+  '^services\.backend\.environment\.(PUBLIC_URL|OIDC_ISSUER_URL|GOOGLE_CLIENT_ID|ALLOWED_EMAILS|ADMIN_EMAIL)$'
+  '^services\.caddy\.environment\.(SITE_ADDRESS|DNS_ZONE|DNS_LABEL)$'
+  '^services\.caddy\.ports\.'
+  '^services\.fakeidp\.'
+)
+
+# The same deploy settings on every side, so that only the files differ.
+export IMAGE_TAG=check CADDY_TAG=check BACKEND_REPLICAS=1 STACK=nommie-check
+export CADDYFILE_HASH=check DYNAMIC_DNS_HASH=check
+unset MIGRATE_DATABASE_URL
+while read -r name; do unset "$name"; done < <(compgen -v SITE_)
+mapfile -t site_values < <(sed -n 's/^\(SITE_[A-Z_]*\)=.*/\1/p' public.env.example)
+
+failed=0
+fail() { echo "check-environments: $*" >&2; failed=1; }
+
+# render SIDE FILE... prints the stack the files make for local or public,
+# with the checkout's path removed. A public side has the example's values.
+render() {
+  local side=$1
+  shift
+  local args=()
+  local file
+  for file in "$@"; do args+=(-c "$file"); done
+  (
+    export DIFFERENCES=$side
+    if [ "$side" = public ]; then
+      set -a
+      . ./public.env.example
+      set +a
+    fi
+    docker stack config "${args[@]}"
+  ) | sed "s|$checkout/||g"
+}
+
+# flatten turns YAML as docker stack config writes it into sorted lines of
+# `path = value`, an item of a list being `-` in its path.
+flatten() {
+  awk '
+    { match($0, /^ */); ind = RLENGTH; body = substr($0, ind + 1)
+      while (n > 0 && (depth[n] > ind || (depth[n] == ind && !(body ~ /^- / && !item[n])))) n--
+      while (body ~ /^- /) { n++; depth[n] = ind; key[n] = "-"; item[n] = 1; body = substr(body, 3); ind += 2 }
+      if (match(body, /^[A-Za-z0-9_.\/-]+:( |$)/)) {
+        k = substr(body, 1, RLENGTH); sub(/: ?$/, "", k); v = substr(body, RLENGTH + 1)
+        n++; depth[n] = ind; key[n] = k; item[n] = 0
+      } else v = body
+      if (v != "") { p = ""; for (i = 1; i <= n; i++) p = p (i > 1 ? "." : "") key[i]; print p " = " v } }
+  ' | sort
+}
+
+# compare NAME LOCAL PUBLIC ALLOWED reports each setting that differs
+# between the two flattened stacks and whose path ALLOWED does not match,
+# with both its values.
+compare() {
+  local name=$1 allowed=$4 out
+  # The patterns reach awk through the environment: given with -v, their
+  # backslashes would be taken as escapes and dropped.
+  out=$(comm -3 <(printf '%s\n' "$2") <(printf '%s\n' "$3") | ALLOWED=$allowed awk '
+    BEGIN { allowed = ENVIRON["ALLOWED"] }
+    { side = /^\t/ ? "public" : "local"; sub(/^\t/, "")
+      i = index($0, " = "); path = substr($0, 1, i - 1); value = substr($0, i + 3)
+      if (allowed != "" && path ~ allowed) next
+      if (!(path in seen)) { seen[path] = 1; order[++n] = path }
+      values[path, side] = values[path, side] (values[path, side] == "" ? "" : ", ") value }
+    END { for (j = 1; j <= n; j++) { p = order[j]
+      printf "  %s\n    local:  %s\n    public: %s\n", p,
+        ((p, "local") in values ? values[p, "local"] : "(unset)"),
+        ((p, "public") in values ? values[p, "public"] : "(unset)") } }')
+  [ -z "$out" ] || fail "the $name stacks differ where they may not:"$'\n'"$out"
+}
+
+allowed=$(IFS='|'; echo "${ALLOWED[*]}")
+local_main=$(render local stack.yaml stack.local.yaml | flatten)
+public_main=$(render public stack.yaml stack.public.yaml | flatten)
+compare main "$local_main" "$public_main" "$allowed"
+local_migrate=$(render local migrate.yaml migrate.local.yaml | flatten)
+public_migrate=$(render public migrate.yaml | flatten)
+compare migration "$local_migrate" "$public_migrate" ""
+
+# Production's stacks must hold nothing of staging's.
+# Rendered whole before it is searched: grep -q stopping at its first match
+# would make the rendering fail, and the pipeline with it.
+for files in "stack.yaml stack.public.yaml" "migrate.yaml" "publish.yaml"; do
+  # shellcheck disable=SC2086 # one argument for each file
+  if ! rendered=$(STACK=nommie-production render public $files); then
+    fail "$files does not render for production"
+  elif grep -qi staging <<<"$rendered"; then
+    fail "rendered for production, $files holds the word staging"
+  fi
+done
+
+# Every value of a public environment must come from its file of values.
+for name in "${site_values[@]}"; do
+  if (
+    set -a
+    . ./public.env.example
+    set +a
+    unset "$name"
+    DIFFERENCES=public docker stack config -c stack.yaml -c stack.public.yaml
+  ) >/dev/null 2>&1; then
+    fail "stack.public.yaml renders without $name: it has a fallback"
+  fi
+done
+
+exit $failed

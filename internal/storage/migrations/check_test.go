@@ -39,7 +39,7 @@ func TestCheckAppliedMigrated(t *testing.T) {
 
 func TestCheckAppliedMissingMigration(t *testing.T) {
 	db := testdb.New(t)
-	exec(t, db, "DELETE FROM goose_db_version WHERE version_id = 1")
+	exec(t, testdb.Owner(t, db), "DELETE FROM goose_db_version WHERE version_id = 1")
 
 	err := migrations.CheckApplied(t.Context(), db)
 	var pending *migrations.PendingError
@@ -53,7 +53,7 @@ func TestCheckAppliedMissingMigration(t *testing.T) {
 
 func TestCheckAppliedUnappliedRow(t *testing.T) {
 	db := testdb.New(t)
-	exec(t, db, "UPDATE goose_db_version SET is_applied = false WHERE version_id = 1")
+	exec(t, testdb.Owner(t, db), "UPDATE goose_db_version SET is_applied = false WHERE version_id = 1")
 
 	var pending *migrations.PendingError
 	if err := migrations.CheckApplied(t.Context(), db); !errors.As(err, &pending) {
@@ -66,7 +66,7 @@ func TestCheckAppliedUnappliedRow(t *testing.T) {
 
 func TestCheckAppliedNeverMigratedChangesNothing(t *testing.T) {
 	db := testdb.New(t)
-	exec(t, db, "DROP TABLE goose_db_version")
+	exec(t, testdb.Owner(t, db), "DROP TABLE goose_db_version")
 
 	err := migrations.CheckApplied(t.Context(), db)
 	var pending *migrations.PendingError
@@ -87,7 +87,7 @@ func TestCheckAppliedNeverMigratedChangesNothing(t *testing.T) {
 
 func TestCheckAppliedNewerSchemaPasses(t *testing.T) {
 	db := testdb.New(t)
-	exec(t, db, "INSERT INTO goose_db_version (version_id, is_applied) VALUES (2, true)")
+	exec(t, testdb.Owner(t, db), "INSERT INTO goose_db_version (version_id, is_applied) VALUES (2, true)")
 
 	if err := migrations.CheckApplied(t.Context(), db); err != nil {
 		t.Fatalf("CheckApplied = %v, want nil", err)

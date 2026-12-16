@@ -1,8 +1,9 @@
 # Weekly update pull requests, one group per area. A new release waits
 # a week before it is proposed, so a withdrawn bad release is never offered.
 #
-# Not covered, update by hand: .golangci-lint-version and the Node major
-# version in .nvmrc.
+# Not covered, update by hand: .golangci-lint-version, the Node major
+# version in .nvmrc, and Caddy and its two plugins in
+# deploy/Dockerfile.caddy.
 version: 2
 updates:
   - package-ecosystem: gomod

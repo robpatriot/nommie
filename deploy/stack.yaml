@@ -1,12 +1,17 @@
 # The main stack: every long-running service, defined once, with nothing
-# that differs between environments. stack.<environment>.yaml adds what
-# does. Deploy only with deploy/deploy, which holds the order of a deploy;
-# the migration and the publish step are stacks of their own, migrate.yaml
-# and publish.yaml.
+# that differs between environments. stack.local.yaml, for local staging, or
+# stack.public.yaml, for every public environment, adds what does. Deploy
+# only with deploy/deploy, which holds the order of a deploy; the migration
+# and the publish step are stacks of their own, migrate.yaml and
+# publish.yaml.
 #
-# Read from the deploy's environment: IMAGE_TAG, BACKEND_REPLICAS, STACK and
-# CADDYFILE_HASH. Nothing else, so that no development setting from .env
-# reaches a stack.
+# Read from the deploy's environment: IMAGE_TAG, CADDY_TAG,
+# BACKEND_REPLICAS, STACK, DIFFERENCES, CADDYFILE_HASH and DYNAMIC_DNS_HASH.
+# Nothing else, so that no development setting from .env reaches a stack.
+#
+# Every credential is a secret of the swarm, made before the first deploy
+# and named after the stack. A container reads it as a file, so no
+# inspection of the container shows it.
 
 x-logging: &logging
   # Bounded, so that a chatty service cannot fill the disk.
@@ -22,6 +27,14 @@ services:
     # An init process is process 1, so that an orphaned process is not
     # adopted by Postgres, which takes one that fails for a crashed child.
     init: true
+    environment:
+      # The owner of the schema, which only the migration step connects as.
+      # The password is taken only when the volume is new.
+      POSTGRES_USER: nommie
+      POSTGRES_PASSWORD_FILE: /run/secrets/database_owner_password
+      POSTGRES_DB: nommie
+    secrets:
+      - database_owner_password
     healthcheck:
       # Over TCP, not the socket: while a new volume is being set up the
       # image runs a temporary server on the socket alone.
@@ -36,9 +49,16 @@ services:
   backend:
     image: nommie-backend:${IMAGE_TAG:?}
     environment:
+      # The restricted role, which reads and writes rows and nothing else.
+      DATABASE_URL: postgres://nommie_app@postgres:5432/nommie
+      DATABASE_PASSWORD_FILE: /run/secrets/database_password
+      GOOGLE_CLIENT_SECRET_FILE: /run/secrets/google_client_secret
       LISTEN_ADDR: ":8080"
       # Caddy, on the stack's private network, says who the caller is.
       TRUSTED_PROXIES: private
+    secrets:
+      - database_password
+      - google_client_secret
     healthcheck:
       # The image has no shell: the health check is a program of its own.
       test: ["CMD", "/usr/local/bin/healthcheck"]
@@ -61,10 +81,16 @@ services:
     logging: *logging
 
   caddy:
-    image: caddy:2.11.9
+    # Tagged by its Dockerfile, so that a deploy replaces Caddy only when
+    # Caddy itself changed.
+    image: nommie-caddy:${CADDY_TAG:?}
     configs:
       - source: caddyfile
         target: /etc/caddy/Caddyfile
+      - source: dynamic-dns
+        target: /etc/caddy/dynamic-dns
+    secrets:
+      - cloudflare_api_token
     volumes:
       # The publish step is the only writer.
       - site:/srv:ro
@@ -83,6 +109,23 @@ configs:
     # Config names are global to the swarm, so the stack's is in it too.
     name: ${STACK:?}_caddyfile-${CADDYFILE_HASH:?}
     file: ./Caddyfile
+  dynamic-dns:
+    name: ${STACK:?}_dynamic-dns-${DYNAMIC_DNS_HASH:?}
+    file: ./dynamic-dns.${DIFFERENCES:?}
+
+secrets:
+  database_owner_password:
+    name: ${STACK:?}_database_owner_password
+    external: true
+  database_password:
+    name: ${STACK:?}_database_password
+    external: true
+  google_client_secret:
+    name: ${STACK:?}_google_client_secret
+    external: true
+  cloudflare_api_token:
+    name: ${STACK:?}_cloudflare_api_token
+    external: true
 
 volumes:
   postgres-data:

@@ -3,4 +3,4 @@ services:
     environment:
       # Overridden only by the staging check, to show that a failing
       # migration stops a deploy.
-      DATABASE_URL: ${MIGRATE_DATABASE_URL:-postgres://nommie:nommie-local@postgres:5432/nommie}
+      DATABASE_URL: ${MIGRATE_DATABASE_URL:-postgres://nommie_app@postgres:5432/nommie}

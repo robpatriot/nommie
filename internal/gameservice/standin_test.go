@@ -9,6 +9,7 @@ import (
 
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/storage"
+	"github.com/robpatriot/nommie/internal/testdb"
 )
 
 var standInTables = []string{"stand_in_bids", "stand_in_plays", "stand_in_trumps"}
@@ -152,13 +153,14 @@ func TestAFailedStandInMoveStoresNoRow(t *testing.T) {
 	e.untilDue(id, host, hostSeat, leaverSeat, func() {})
 
 	// As in the test of a save failing part way: the games row is written last.
+	owner := testdb.Owner(t, e.pool)
 	for _, stmt := range []string{
 		`CREATE FUNCTION refuse_change() RETURNS trigger LANGUAGE plpgsql AS
 		 $$ BEGIN RAISE EXCEPTION 'changes to a game are refused'; END $$`,
 		`CREATE TRIGGER refuse_change BEFORE UPDATE ON games
 		 FOR EACH ROW EXECUTE FUNCTION refuse_change()`,
 	} {
-		if _, err := e.pool.Exec(t.Context(), stmt); err != nil {
+		if _, err := owner.Exec(t.Context(), stmt); err != nil {
 			t.Fatalf("making the database refuse changes to a game: %v", err)
 		}
 	}

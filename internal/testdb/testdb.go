@@ -7,6 +7,11 @@
 // A test chooses by one question: does the code under test commit?
 //   - No: Tx, a transaction that is rolled back when the test ends.
 //   - Yes: New, a database of the test's own.
+//
+// Both connect as the restricted role the backend connects as, so that a
+// query needing more rights fails here. A test that must itself change the
+// schema, or write the migration library's bookkeeping, does so through
+// Owner.
 package testdb
 
 import (
@@ -24,9 +29,11 @@ import (
 )
 
 const (
-	// urlVar names the shared database, and templateVar the migrated
-	// database that New clones. scripts/test sets both.
+	// urlVar names the shared database for the restricted role, ownerURLVar
+	// the same database for the owner, and templateVar the migrated
+	// database that New clones. scripts/test sets all three.
 	urlVar      = "TEST_DATABASE_URL"
+	ownerURLVar = "TEST_DATABASE_OWNER_URL"
 	templateVar = "TEST_DATABASE_TEMPLATE"
 	// capPatternVar holds the pattern that matches every test database of
 	// this checkout, and capVar how many of them it may hold. scripts/test
@@ -66,13 +73,8 @@ func Tx(t *testing.T) pgx.Tx {
 // test ends.
 func New(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	shared := setting(t, urlVar)
 	template := setting(t, templateVar)
-
-	u, err := url.Parse(shared)
-	if err != nil {
-		t.Fatalf("testdb: reading %s: %v", urlVar, err)
-	}
+	u := parsedSetting(t, urlVar)
 	run, ok := strings.CutSuffix(template, templateRole)
 	if !ok {
 		t.Fatalf("testdb: %s does not end in %q", templateVar, templateRole)
@@ -82,7 +84,8 @@ func New(t *testing.T) *pgxpool.Pool {
 	name := pgx.Identifier{run + strings.ToLower(rand.Text())[:cloneRoleLen]}.Sanitize()
 	u.Path = "/" + name[1:len(name)-1]
 
-	admin := connect(t, shared)
+	// Only the owner may create and drop databases.
+	admin := connect(t, setting(t, ownerURLVar))
 	requireRoom(t, admin)
 	create := fmt.Sprintf("CREATE DATABASE %s TEMPLATE %s", name, pgx.Identifier{template}.Sanitize())
 	if _, err := admin.Exec(t.Context(), create); err != nil {
@@ -103,6 +106,23 @@ func New(t *testing.T) *pgxpool.Pool {
 	}
 	t.Cleanup(pool.Close)
 	return pool
+}
+
+// Owner returns a pool of connections, as the owner of the schema, to the
+// database of pool, which came from New. It is for a test's own statement
+// that changes the schema or writes the migration library's bookkeeping,
+// never for the code under test. It closes before that database is dropped.
+func Owner(t *testing.T, pool *pgxpool.Pool) *pgxpool.Pool {
+	t.Helper()
+	u := parsedSetting(t, ownerURLVar)
+	u.Path = "/" + pool.Config().ConnConfig.Database
+	owner, err := pgxpool.New(t.Context(), u.String())
+	if err != nil {
+		t.Fatalf("testdb: opening the test's database as the owner: %v", err)
+	}
+	// Registered after New's drop, so it runs before it.
+	t.Cleanup(owner.Close)
+	return owner
 }
 
 // requireRoom fails the test if this checkout already holds as many test
@@ -138,6 +158,15 @@ func connect(t *testing.T, databaseURL string) *pgx.Conn {
 		}
 	})
 	return conn
+}
+
+func parsedSetting(t *testing.T, name string) *url.URL {
+	t.Helper()
+	u, err := url.Parse(setting(t, name))
+	if err != nil {
+		t.Fatalf("testdb: reading %s: %v", name, err)
+	}
+	return u
 }
 
 func setting(t *testing.T, name string) string {

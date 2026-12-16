@@ -24,7 +24,7 @@ func TestOpenDatabase(t *testing.T) {
 	t.Run("migrations missing", func(t *testing.T) {
 		t.Parallel()
 		db := testdb.New(t)
-		if _, err := db.Exec(t.Context(), "DELETE FROM goose_db_version"); err != nil {
+		if _, err := testdb.Owner(t, db).Exec(t.Context(), "DELETE FROM goose_db_version"); err != nil {
 			t.Fatalf("forgetting the migrations: %v", err)
 		}
 		pool, err := openDatabase(t.Context(), db.Config().ConnString())

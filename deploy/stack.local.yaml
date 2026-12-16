@@ -4,23 +4,16 @@
 # configuration, and inside the stack the network alias below makes it the
 # provider, so the browser and the backends reach it by one address.
 #
-# The credentials are throwaway and written here plainly: local staging
-# holds no data worth keeping, and the server accepts a plain-http provider
-# only for a site on this machine.
+# The fake provider's credentials are throwaway and written here plainly:
+# local staging holds no data worth keeping, and the server accepts a
+# plain-http provider only for a site on this machine. The server reads the
+# same client secret from the stack's secret, which scripts/staging makes.
 services:
-  postgres:
-    environment:
-      POSTGRES_USER: nommie
-      POSTGRES_PASSWORD: nommie-local
-      POSTGRES_DB: nommie
-
   backend:
     environment:
-      DATABASE_URL: postgres://nommie:nommie-local@postgres:5432/nommie
       PUBLIC_URL: https://localhost:8443
       OIDC_ISSUER_URL: http://fakeidp.localhost:8091
       GOOGLE_CLIENT_ID: nommie-local
-      GOOGLE_CLIENT_SECRET: nommie-local-secret
       ADMIN_EMAIL: admin@example.test
 
   caddy:
@@ -47,7 +40,7 @@ services:
       - -client-secret
       - nommie-local-secret
       - -redirect-url
-      - https://localhost:8443/api/auth/callback
+      - https://localhost:8443/api/auth/callback/google
     networks:
       default:
         aliases: [fakeidp.localhost]

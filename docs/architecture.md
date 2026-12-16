@@ -25,6 +25,11 @@ Postgres ◄──────────────────────�
   generated from it into `internal/gen` and `web/src/gen`.
 - Any number of server processes can run against one database. They tell
   each other "this game changed" through Postgres and share nothing else.
+- The server connects to Postgres as `nommie_app`, which may read and write
+  the rows of every table and nothing else. Only the migration step connects
+  as the schema's owner, `nommie`. Every credential is read from a file
+  that a `_FILE` setting names, in every environment
+  (`internal/config`).
 
 ## Ideas the code is built on
 
@@ -131,7 +136,7 @@ Programs, in `cmd/`:
 | Program | What it is |
 |---|---|
 | `cmd/server` | The server. `main.go` builds every part and owns shutdown |
-| `cmd/migrate` | Applies the schema |
+| `cmd/migrate` | Applies the schema, as its owner, then gives the restricted role the backends connect as its password and its rights |
 | `cmd/healthcheck` | Asks a server whether it is ready, for the container health check of an image with no shell |
 | `cmd/fakeidp` | A fake identity provider for development, tests and local staging |
 | `cmd/simulator` | Plays AI-only games in memory to compare players |

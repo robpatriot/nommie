@@ -19,12 +19,12 @@ background, not instruction: read a file when work reaches its area.
 
 | Track | File | Where it stands |
 |---|---|---|
-| Back end: the API and sign-in (step 6) | `backend-stream.md` | Nine pull requests merged, the last being local staging. Next: public staging, a unit with its own design session |
+| Back end: the API and sign-in (step 6) | `backend-stream.md` | Built, public staging last: in review. After its merge every checkout updates `.env` once and public staging is deployed by hand (`backend-stream.md`). Left: the points open in `backend-stream.md` |
 | Front end (step 7) | `frontend-stream.md` | All eight steps done, the guide last. Left: the points open in any step (`frontend-stream.md`) |
 | AI players (step 8) | `ai-players-stream.md` | Reckoner is the default strong player; Strategist, Tactician and Heuristic are ported from v2 as personalities. Sampling card play is measured, worth 8 to 15 points, and goes into Reckoner as version 2.0. Next: sampling in Reckoner's card play, with a budget that keeps the longest decision within 50 ms |
 | Sorting decisions into records | `decisions-to-adr.md` | Done for every area but the AI players, the front end, deployment, and the scope and goals |
 | Simulator (step 8) | `simulator-stream.md` | First version complete. Further work only when a player is blocked for want of it |
-| Deployment (steps 9 to 11) | `deployment-stream.md` | Local staging is built on Swarm, with the deploy script production will use. Production is a later, separate step. Next: public staging, on the back end track |
+| Deployment (steps 9 to 11) | `deployment-stream.md` | Local and public staging are built on Swarm, with the deploy script, the secrets and the file of differences production will use. Next: step 9, production, a separate step with its own design session |
 | Test speed | `test-speed.md` | Three units on CI's e2e job are done, the integration tier plays one whole game, the `checks` job is split in two that run at once, and the browser tests stay on two workers after ten CI runs. Next: the split's times once its caches are warm, then a Go cache that stays current (`test-speed.md`, "Open") |
 
 Steps 1 to 5 of the build order (the skeleton, the streaming spike, the
@@ -40,8 +40,8 @@ A recommended order, not a required one: a task may be taken out of turn
 unless it depends on one not yet done. Each switch between back end and
 front end comes only where a step needs the other.
 
-1. Public staging (`backend-stream.md`): local staging's stack under a real
-   name on port 443, with Google sign-in.
+1. Step 9, production (`deployment-stream.md`), once public staging has
+   merged and been deployed.
 
 The AI players (step 8) depend on none of these and go on beside them:
 the sampling player.

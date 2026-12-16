@@ -10,6 +10,7 @@ import (
 
 	"github.com/robpatriot/nommie/internal/admin"
 	"github.com/robpatriot/nommie/internal/engine"
+	"github.com/robpatriot/nommie/internal/testdb"
 )
 
 var at = time.Date(2030, 1, 1, 12, 0, 0, 0, time.UTC)
@@ -35,13 +36,14 @@ func (e *env) auditCount() int {
 // failAuditInserts makes every insert into admin_audit raise.
 func (e *env) failAuditInserts() {
 	e.t.Helper()
+	owner := testdb.Owner(e.t, e.pool)
 	for _, q := range []string{
 		`CREATE FUNCTION refuse_audit() RETURNS trigger LANGUAGE plpgsql AS
 			$$ BEGIN RAISE EXCEPTION 'audit insert refused'; END $$`,
 		`CREATE TRIGGER refuse_audit BEFORE INSERT ON admin_audit
 			FOR EACH ROW EXECUTE FUNCTION refuse_audit()`,
 	} {
-		if _, err := e.pool.Exec(e.t.Context(), q); err != nil {
+		if _, err := owner.Exec(e.t.Context(), q); err != nil {
 			e.t.Fatalf("creating the failing trigger: %v", err)
 		}
 	}

@@ -6,3 +6,5 @@ node_modules/
 /web/test-results/
 # Reproduction files rapid writes when a property test fails.
 **/testdata/rapid/
+# A public environment's values: the site's name and personal emails.
+/deploy/*.env

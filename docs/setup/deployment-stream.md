@@ -1,7 +1,8 @@
 # Deployment: steps 9 to 11
 
-Local staging is built (`docs/staging.md`): the images, the stack files,
-the Caddyfile and the deploy script that production will use too. Read D-06, D-09, D-44,
+Local and public staging are built (`docs/staging.md`): the images, the
+stack files, the Caddyfile, the secrets and the deploy script that
+production will use too. Read D-06, D-09, D-44,
 D-47 to D-50, "Stopping a server" in `docs/live-updates.md`, and the open items O-31 and O-32 before starting.
 
 The build order ends with three deployment steps (D-47, D-51): step 9
@@ -22,9 +23,8 @@ those decisions.
   frontend dev server running on it directly and only Postgres in Docker,
   under Compose, with settings in `.env`.
 - **Staging:** the same machine, running the whole stack on Swarm from the
-  production images: `docs/staging.md`. Local staging is built; public
-  staging, the same stack under a real name, is the back end track's next
-  unit (`backend-stream.md`).
+  production images: `docs/staging.md`. Local staging, and public
+  staging, the same stack under a real name, are built.
 - **Production:** the production host. It is under this project's control,
   not a shared machine in someone else's care. Keep what the project asks
   of it light, and have a deploy touch only this project's containers.
@@ -115,13 +115,10 @@ before.
 
 ## Step 9
 
-- Both database roles of D-47 arrive here. Until then one role owns the
-  schema and runs the tests. When the second arrives, the test databases
-  need its privileges granted too: default privileges belong to one
-  database and are not copied from the server.
-- Production gets its file of values for the file of differences public
-  staging brings, and with it the parts local staging left out: the two
-  database roles, the commit stamped into the server
+- Production needs `deploy/production.env`, made from
+  `deploy/public.env.example`, and its four secrets, and nothing else from
+  the stack files (`docs/staging.md`). With it come the parts staging left
+  out: the commit stamped into the server
   and the endpoint that returns it, the removal of a replaced build's
   files after thirty days, deploying a named version tag, the reversed
   order of a rollback, and backups.
