@@ -66,15 +66,14 @@ Playwright's headless shell is at
 
 - Cloud sessions refuse GitHub's GraphQL API, so every `gh pr` command and
   `gh auth status` fail there; `gh auth status` then calls a working token
-  invalid. `scripts/worktree` asks GitHub through the REST API alone for
-  that reason. In place of the `gh pr` commands in `CLAUDE.md`, a cloud
-  session lists and opens pull requests with the REST API
-  (`gh api repos/{owner}/{repo}/pulls`). The REST API cannot turn on
-  merging when checks pass; a cloud session does it through a route its own
-  proxy adds, which exists nowhere else:
-  `gh api -X PUT repos/{owner}/{repo}/pulls/<n>/ccr/auto_merge -f merge_method=squash`.
-  It waits for checks by subscribing to the pull request's activity, not
-  with `gh pr checks --watch`. Open: whether `CLAUDE.md` should name these.
+  invalid. `scripts/worktree`, `scripts/pr` and `CLAUDE.md` ask GitHub
+  through the REST API for that reason. The REST API cannot turn merging
+  when checks pass on or off, so `scripts/pr` tries `gh pr merge`, then a
+  route that the cloud's proxy adds and that exists nowhere else
+  (`repos/{owner}/{repo}/pulls/<n>/ccr/auto_merge`, `PUT` with
+  `merge_method=squash` to set it, `DELETE` to cancel it). A cloud session
+  waits for checks by subscribing to the pull request's activity, not with
+  `gh pr checks --watch`.
 - The cloud environment's setup script is kept in the environment's
   settings and not in the repository, so the two drift apart silently and
   this section is the only record of what it does. It installs `column` for
