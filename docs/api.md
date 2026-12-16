@@ -22,6 +22,23 @@ and the rate limits. The definitions are in `proto/`; the code is
   `web/package.json`.
 - A request message may be 64 KiB at most.
 
+## The server's commit
+
+`GET /api/version` is plain HTTP, not a call of the protobuf API. It answers
+200 with `Cache-Control: no-store` and the commit the server was built from,
+as the image's tag names it:
+
+```
+{"commit":"<commit>"}
+```
+
+A build of uncommitted work answers `<commit>-dirty-<time>`, and one built
+without the image's build, such as `go run`, answers `development`. The
+version, a tag's name, is never reported: an image is built once for its
+commit, and a rollback names that commit by a new tag. The endpoint needs no session, touches neither the
+database nor a rate limit, and is served beside the health checks in
+`cmd/server`, so a deploy can be confirmed with `curl`.
+
 ## Who may call
 
 Every call needs a signed-in user. `auth.Middleware` works out the user of a

@@ -8,8 +8,9 @@
 # The first three are tagged with the checkout's commit, and that tag alone
 # is the last line of standard output; everything else goes to standard
 # error. Caddy's image is tagged with a hash of its Dockerfile, as
-# deploy/deploy expects, and built only when that tag is not already on the
-# machine. A checkout with uncommitted changes, or an untracked file git does
+# deploy/deploy expects. An image whose tag is already on the machine is not
+# built again: one tagged with a commit was built from that commit, so a new
+# build could only differ from what ran. A checkout with uncommitted changes, or an untracked file git does
 # not ignore, is refused, so that no image claims a commit it was not built
 # from.
 #
@@ -26,7 +27,7 @@ allow_dirty=0
 for arg in "$@"; do
   case "$arg" in
     --allow-dirty) allow_dirty=1 ;;
-    -h | --help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "build-images: unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
@@ -52,14 +53,20 @@ done
 # The images, their Dockerfiles and their arguments are listed in
 # deploy/images.hcl. Bake builds them at once and fails if any one fails.
 caddy_tag=$(sha256sum deploy/Dockerfile.caddy | cut -c1-12)
-targets=(default)
-if docker image inspect "nommie-caddy:$caddy_tag" >/dev/null 2>&1; then
-  echo "build-images: nommie-caddy:$caddy_tag is already built" >&2
-else
-  targets+=(caddy)
+targets=()
+for target in backend frontend fakeidp caddy; do
+  image_tag=$tag
+  [ "$target" != caddy ] || image_tag=$caddy_tag
+  if docker image inspect "nommie-$target:$image_tag" >/dev/null 2>&1; then
+    echo "build-images: nommie-$target:$image_tag is already built" >&2
+  else
+    targets+=("$target")
+  fi
+done
+if [ ${#targets[@]} -gt 0 ]; then
+  echo "build-images: building ${targets[*]} at $tag" >&2
+  IMAGE_TAG=$tag CADDY_TAG=$caddy_tag GO_VERSION=$go_version NODE_VERSION=$node_version PNPM_VERSION=$pnpm_version \
+    docker buildx bake --file deploy/images.hcl "${targets[@]}" >&2
 fi
-echo "build-images: building the images at $tag" >&2
-IMAGE_TAG=$tag CADDY_TAG=$caddy_tag GO_VERSION=$go_version NODE_VERSION=$node_version PNPM_VERSION=$pnpm_version \
-  docker buildx bake --file deploy/images.hcl "${targets[@]}" >&2
 
 echo "$tag"

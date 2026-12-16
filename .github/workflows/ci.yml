@@ -20,7 +20,9 @@ jobs:
   # steps one by one: the ruleset on main requires checks and
   # vulnerabilities, a required check that never reports blocks the merge,
   # and one skipped as a whole counts as passed, even when the run was
-  # cancelled before it began.
+  # cancelled before it began. release-test, which runs only on main, is
+  # the exception: it is skipped as a whole, which is how the release gate
+  # knows a change to documents.
   #
   # The checks made before a merge are split between this job and
   # backend-tests so that they run at once; the checks job gates on both.
@@ -214,7 +216,7 @@ jobs:
         run: docker load --quiet --input ~/caddy-image.tar
       # Without --allow-dirty, on a clean checkout: the build refuses
       # nothing and tags by the commit. The check's own build then finds
-      # every layer already built.
+      # every image already built, and builds none.
       - if: steps.scope.outputs.docs_only != 'true'
         run: scripts/build-images
       # Saved by the cache step when the job ends.
@@ -229,3 +231,52 @@ jobs:
           name: browser-test-results
           path: web/test-results/
           if-no-files-found: ignore
+
+  # Whether a push to main changed only documents, for release-test's
+  # condition. A job's condition cannot run a step, and this one ends in
+  # seconds, so release-test still runs beside staging.
+  scope:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The commit under test and its first parent, which the next
+          # step compares.
+          fetch-depth: 2
+      - id: scope
+        run: scripts/ci-docs-only >> "$GITHUB_OUTPUT"
+
+  # Real deploys of versions on local staging, a rollback among them
+  # (docs/staging.md). Slow, so run after a merge and not on pull requests.
+  # deploy/deploy-version refuses a commit whose run did not pass this job,
+  # and one where it was skipped as a whole: a change to documents alone.
+  # Skipped on every pull request, so it must never be a required check.
+  release-test:
+    needs: scope
+    if: github.event_name == 'push' && needs.scope.outputs.docs_only == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # No cache: see the lint job.
+          cache: false
+      - run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
+      # Caddy's image, as the staging job keeps it. That job saves it.
+      - id: caddy-image
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/caddy-image.tar
+          key: caddy-image-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('deploy/Dockerfile.caddy') }}
+      - if: steps.caddy-image.outputs.cache-hit == 'true'
+        run: docker load --quiet --input ~/caddy-image.tar
+      - run: scripts/test e2e --release

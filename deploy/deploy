@@ -4,7 +4,8 @@
 #
 #   0. render every stack and look for every secret they name, so that a
 #      fault in a value or a missing secret stops the deploy before it
-#      changes anything;
+#      changes anything, and work out the order from the tag the backends
+#      run now (deploy/order);
 #   1. on a first deploy, the main stack, so that Postgres and the network
 #      exist (the backends restart until the migration has run);
 #   2. wait until Postgres is running and healthy;
@@ -12,6 +13,12 @@
 #   4. the main stack, and wait until its services have converged;
 #   5. the publish job, and its result;
 #   6. ask the site, through Caddy, for its page and for one call of the API.
+#
+# A rollback, to a commit older than the one running, swaps steps 4 and 5:
+# the front end is published before the backends are replaced, so that no
+# page is newer than the backend that answers it. The migration still runs
+# first, so that one that fails still leaves everything as it was; an older
+# migration step changes nothing in a newer schema.
 #
 #   IMAGE_TAG=<tag> deploy/deploy <environment>
 #
@@ -282,6 +289,18 @@ main_stack=(-c stack.yaml -c "stack.$DIFFERENCES.yaml")
 
 check_before || exit 1
 
+# The tag the backends run now, read from the service and not the site, so
+# that it is known when the site is down. A first deploy has none.
+running=$(docker service inspect "${STACK}_backend" \
+  --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' 2>/dev/null) || running=
+running=${running%%@*}
+if [[ $running == *:* ]]; then running=${running##*:}; else running=; fi
+order=$(./order "$running" "$IMAGE_TAG")
+case $order in
+  rollback) log "rollback from $running: publishing before the backends are replaced" ;;
+  unknown) log "git cannot compare $running with $IMAGE_TAG here: using the ordinary order" ;;
+esac
+
 if ! docker network inspect "${STACK}_default" >/dev/null 2>&1; then
   log "first deploy: creating $STACK"
   stack_deploy --detach=true "${main_stack[@]}" "$STACK"
@@ -290,14 +309,23 @@ wait_healthy "${STACK}_postgres"
 
 run_job migrate
 
-log "updating $STACK to $IMAGE_TAG with $BACKEND_REPLICAS backend(s)"
-# A paused update leaves the old tasks serving. wait_converged is called
-# plainly: in an `if` or before `||`, set -e would be off inside it and a
-# failing Docker command passed over.
-stack_deploy --detach=true "${main_stack[@]}" "$STACK"
-wait_converged
+# update_main deploys the main stack and waits until it has converged. A
+# paused update leaves the old tasks serving. It and wait_converged are
+# called plainly: in an `if` or before `||`, set -e would be off inside them
+# and a failing Docker command passed over.
+update_main() {
+  log "updating $STACK to $IMAGE_TAG with $BACKEND_REPLICAS backend(s)"
+  stack_deploy --detach=true "${main_stack[@]}" "$STACK"
+  wait_converged
+}
 
-run_job publish
+if [ "$order" = rollback ]; then
+  run_job publish
+  update_main
+else
+  update_main
+  run_job publish
+fi
 
 check_site
 log "deployed $IMAGE_TAG"

@@ -122,11 +122,16 @@ Built on public staging: the parts of stage one that staging left out and
 that need no production host. It is done in two units, in this order, each
 with its own design session and pull request:
 
-1. **Deploying a version by its tag,** on the branch `deploy-version-tag`:
-   the commit stamped into the server and the endpoint that returns it, a
-   command given an environment and a version tag that builds and deploys
-   that tag's commit, and the reversed order of a rollback.
-2. **The published files and the logs:** the removal of a replaced build's
+1. **Deploying a version by its tag: built.** `deploy/deploy-version`,
+   the release gate on CI's run, the commit at `GET /api/version`, the
+   rollback order in `deploy/deploy`, and the CI job `release-test`, which
+   runs on `main` only (`docs/staging.md`, `docs/testing.md`). It is not
+   proved on public staging as built: images are to be built by CI and
+   pulled, not built on the host, so the proof (a first tag, a second, then
+   a rollback to the first) waits for the pull path. The first tag must
+   name a commit that holds this unit: an older one brings a
+   `deploy/deploy` that does not know the rollback order.
+2. **The published files and the logs: next.** the removal of a replaced build's
    files after thirty days, and a command that shows an environment's logs,
    pretty-printed by `jq`.
 
@@ -204,6 +209,5 @@ fails the lint.
 
 `docs/adr/` takes a record when the work it describes is finished. When
 each step is built, write records for the decisions of
-2026-12-12 that it carries out: the version as the name of a tag,
-at step 9; the nudged pull at step 10; Swarm on one host (or the
+2026-12-12 that it carries out: the nudged pull at step 10; Swarm on one host (or the
 fallback), at step 12.

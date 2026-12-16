@@ -21,6 +21,11 @@ its output arrives a batch at a time, as each batch ends.
 ## Tiers
 The backend and the front end each have two tiers:
 - Unit (`--unit`): no network, database or filesystem. Runs in seconds.
+  The script tests (`internal/deployscripts`) are the exception: they run
+  the deploy scripts against real temporary git repositories, and the
+  release gate against a server on loopback, with no Docker and no stand-in
+  for it. They copy each script with `os.ReadFile`, since Go's test cache
+  notices a change only to files the test itself opens.
 - Integration (`--integration`): the area against real neighbours, such as
   the server against a real Postgres.
 
@@ -31,13 +36,17 @@ exit codes.
 
 ## End to end
 - The area `e2e` is the whole app as deployed, tested from outside. It runs
-  against local staging (`docs/staging.md`), and has two parts:
+  against local staging (`docs/staging.md`), and has three parts:
   - `--deploy`: the staging check, the tests of `internal/stagingcheck`,
     which deploy the stack and check it as a whole.
   - `--browser`: real browsers, with Playwright, in `web/e2e/`: a whole
     game (`docs/game-room.md`), and the tests of network faults, which cut
     one person's path to the site (`docs/live-state.md`, "Testing").
-- `scripts/test e2e` runs both. It resets local staging and starts it with
+  - `--release`: the release test, real deploys of versions with
+    `deploy/deploy-version`, a rollback among them, from a temporary
+    repository made from the working tree. It runs only when named, and
+    alone; at its end it deploys again the tag staging ran before.
+- `scripts/test e2e` runs the first two. It resets local staging and starts it with
   two backends from the working tree once, however many parts run, and
   leaves staging running. The staging check runs first: it redeploys the
   backends, and the browser test reads the tasks it left.
@@ -46,6 +55,13 @@ exit codes.
   documents and the Claude Code setup alone, which runs only
   `scripts/check-no-plans` and `scripts/check-doc-paths`
   (`.github/workflows/ci.yml`).
+- CI's `release-test` job runs `--release` on a push to `main` that changes
+  code, and never on a pull request: it is slow, and a version is deployed
+  only once its commit's run has passed it (`docs/staging.md`, "The
+  release gate").
+- The `staging` job, which runs the first two parts, has a budget of about
+  five minutes, so that it can be a required check. A new slow test goes
+  to `release-test` unless agreed otherwise.
 - The browser tests need Chromium, installed once with
   `pnpm --dir web exec playwright install chromium`. When it fails, a trace
   of each page is left in the folder `test-results` of `web/`, which
@@ -57,7 +73,9 @@ exit codes.
   the two files and the staging check leave room for one more person, so a
   third worker would not fit. `scripts/test e2e --browser -- --workers=1`
   gives a serial run.
-- The staging check's files begin with `//go:build staging`. Its tests
+- The staging check's files begin with `//go:build staging`; the release
+  test's with `//go:build staging && release`, so that `--deploy` leaves it
+  out. Its tests
   redeploy, so none runs in parallel, and each leaves two healthy backends
   on the tag it found.
 - These tests alone may wait on real time, because they watch real

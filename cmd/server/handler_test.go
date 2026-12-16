@@ -25,7 +25,7 @@ func serveOne(t *testing.T, db pinger, r *http.Request) (*httptest.ResponseRecor
 	var out bytes.Buffer
 	log := slog.New(trace.NewLogHandler(slog.NewJSONHandler(&out, nil)))
 	rec := httptest.NewRecorder()
-	newHandler(log, db, http.NotFoundHandler()).ServeHTTP(rec, r)
+	newHandler(log, db, "development", http.NotFoundHandler()).ServeHTTP(rec, r)
 
 	var lines []map[string]any
 	for _, raw := range bytes.Split(bytes.TrimSpace(out.Bytes()), []byte("\n")) {
@@ -230,5 +230,46 @@ func TestRequestLogOfAPanickingHandler(t *testing.T) {
 				t.Errorf("got %d fault lines, want fault logged: %t", faults, tt.wantFault)
 			}
 		})
+	}
+}
+
+func TestVersion(t *testing.T) {
+	const built = "0123456789abcdef0123456789abcdef01234567"
+	// No session cookie is sent, and the database does not answer.
+	rec := httptest.NewRecorder()
+	newHandler(slog.New(slog.DiscardHandler), fakeDB{err: errors.New("down")}, built, http.NotFoundHandler()).
+		ServeHTTP(rec, httptest.NewRequest(http.MethodGet, versionPath, nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("got status %d, want 200", rec.Code)
+	}
+	if got := rec.Header().Get("Content-Type"); got != "application/json" {
+		t.Errorf("Content-Type = %q, want application/json", got)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", got)
+	}
+	if got, want := rec.Body.String(), `{"commit":"`+built+`"}`; got != want {
+		t.Errorf("body = %s, want %s", got, want)
+	}
+}
+
+func TestVersionAnswersOnlyGet(t *testing.T) {
+	rec := httptest.NewRecorder()
+	newHandler(slog.New(slog.DiscardHandler), fakeDB{}, "abc", http.NotFoundHandler()).
+		ServeHTTP(rec, httptest.NewRequest(http.MethodPost, versionPath, nil))
+	if rec.Code == http.StatusOK {
+		t.Errorf("POST %s answered 200", versionPath)
+	}
+}
+
+// A build that does not set the commit with the linker, as go test and
+// go run build it, reports "development".
+func TestVersionWithoutACommit(t *testing.T) {
+	rec := httptest.NewRecorder()
+	newHandler(slog.New(slog.DiscardHandler), fakeDB{}, commit, http.NotFoundHandler()).
+		ServeHTTP(rec, httptest.NewRequest(http.MethodGet, versionPath, nil))
+	if got, want := rec.Body.String(), `{"commit":"development"}`; got != want {
+		t.Errorf("body = %s, want %s", got, want)
 	}
 }

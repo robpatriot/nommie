@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+# Deploys a version, named by its git tag, to one environment:
+#
+#   deploy/deploy-version [--ci-unreachable] <environment> <version>
+#
+# A version is a tag of the form vYYYY.M.N, the Nth release of a month, or
+# vYYYY.M.N-rc.N, a candidate for one: v2027.3.1, v2027.3.1-rc.2. The tag
+# must be on origin, naming the same commit as any local tag of that name,
+# and its commit must be on origin/main.
+#
+# Every environment but local also passes the release gate: the commit's CI
+# run for its push to main must have finished with every job passed
+# (deploy/ci-verdict). When GitHub cannot be reached or does not answer 200,
+# the deploy is refused unless --ci-unreachable is given; an answer that
+# was received is always obeyed.
+#
+# The tagged commit is checked out in a temporary clone, whatever state this
+# checkout is in, and its own scripts/build-images and deploy/deploy build
+# and deploy it. Only the file of values, deploy/<environment>.env, comes
+# from this checkout. BACKEND_REPLICAS passes through to deploy/deploy.
+#
+# One deploy runs at a time for each environment.
+#
+# Exit: 0 deployed, 1 refused or failed, 2 usage error.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+usage() { sed -n '2,24p' "./${0##*/}" | sed 's/^# \{0,1\}//'; }
+log() { printf '%s deploy-version: %s\n' "$(date +%T)" "$*" >&2; }
+usage_error() { echo "deploy-version: $*" >&2; exit 2; }
+refuse() { echo "deploy-version: $*" >&2; exit 1; }
+
+ci_unreachable=0
+args=()
+for arg in "$@"; do
+  case $arg in
+    --ci-unreachable) ci_unreachable=1 ;;
+    -h | --help) usage; exit 0 ;;
+    -*) usage_error "unknown flag: $arg (see --help)" ;;
+    *) args+=("$arg") ;;
+  esac
+done
+[ ${#args[@]} -eq 2 ] || { usage >&2; exit 2; }
+env_name=${args[0]} version=${args[1]}
+
+[[ $env_name =~ ^[a-z][a-z0-9-]*$ ]] ||
+  usage_error "an environment's name is lower-case letters, digits and hyphens"
+if [ "$env_name" != local ] && [ ! -f "$env_name.env" ]; then
+  usage_error "no values for $env_name: deploy/$env_name.env is missing"
+fi
+# A year of four digits, a month from 1 to 12 and counts from 1, with no
+# leading zeros.
+count='[1-9][0-9]*'
+[[ $version =~ ^v[1-9][0-9]{3}\.([1-9]|1[0-2])\.$count(-rc\.$count)?$ ]] ||
+  usage_error "$version is not a version: one is vYYYY.M.N or vYYYY.M.N-rc.N, such as v2027.3.1"
+
+# The lock belongs to the environment, not to the checkout: scripts/staging
+# takes the same one for local.
+exec 9>"/tmp/nommie-$env_name.lock"
+flock --nonblock 9 || refuse "busy: another deploy to $env_name is running"
+
+# git refuses to fetch a tag over a local one that names another commit,
+# which is a fault to report, not to pass over.
+log "fetching $version and main from origin"
+if ! fetched=$(git fetch --quiet --no-tags origin \
+  "+refs/heads/main:refs/remotes/origin/main" "refs/tags/$version:refs/tags/$version" 2>&1); then
+  # ls-remote exits 2 when origin answers without the ref, and 0 when it
+  # has it; any other answer means origin could not be asked.
+  status=0
+  git ls-remote --exit-code --tags origin "refs/tags/$version" >/dev/null 2>&1 || status=$?
+  [ $status -ne 2 ] || refuse "origin has no tag $version: push it first (git push origin $version)"
+  if [ $status -eq 0 ] && git rev-parse --verify --quiet "refs/tags/$version" >/dev/null; then
+    refuse "the local tag $version names another commit than origin's: delete it (git tag -d $version) and try again"
+  fi
+  refuse "fetching $version from origin failed: $fetched"
+fi
+commit=$(git rev-parse --verify --quiet "refs/tags/$version^{commit}") ||
+  refuse "$version does not name a commit"
+git merge-base --is-ancestor "$commit" origin/main ||
+  refuse "$version names $commit, which is not on origin/main"
+log "$version is $commit"
+
+# get URL FILE: asks GitHub's API for URL, the answer to FILE. Fails when
+# GitHub cannot be reached or answers anything but 200.
+get() {
+  local code
+  code=$(curl --silent --show-error --max-time 30 --output "$2" --write-out '%{http_code}' \
+    -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' "$1") || return 1
+  [ "$code" = 200 ] || { echo "GitHub answered $code" >&2; return 1; }
+}
+
+# gate decides whether the commit may be deployed. It returns 1 only when
+# GitHub's API could not be asked; every other refusal exits.
+gate() {
+  local url repo api answer run
+  # The address as written: git remote get-url would apply
+  # url.<base>.insteadOf, which may point fetches elsewhere.
+  url=$(git config --get remote.origin.url) || refuse "origin has no address"
+  case $url in
+    https://github.com/*) repo=${url#https://github.com/} ;;
+    git@github.com:*) repo=${url#git@github.com:} ;;
+    ssh://git@github.com/*) repo=${url#ssh://git@github.com/} ;;
+    *) refuse "origin is not a GitHub address ($url): the release gate cannot ask its CI" ;;
+  esac
+  repo=${repo%.git}
+  repo=${repo%/}
+  [[ $repo =~ ^[^/]+/[^/]+$ ]] || refuse "origin is not a GitHub repository's address ($url)"
+  api=${GITHUB_API_URL:-https://api.github.com}
+  answer=$work/answer.json
+
+  log "asking GitHub for the CI run of $commit"
+  # The CI workflow's run, not the commit's checks: other workflows' runs
+  # attach to commits of main too.
+  get "$api/repos/$repo/actions/workflows/ci.yml/runs?head_sha=$commit&event=push&branch=main&per_page=1" "$answer" ||
+    return 1
+  run=$(jq -r '.workflow_runs[0].id // empty' "$answer") ||
+    refuse "GitHub's list of CI runs could not be read"
+  [ -n "$run" ] || refuse "$commit has no CI run for a push to main"
+  get "$api/repos/$repo/actions/runs/$run/jobs?per_page=100" "$answer" || return 1
+  ./ci-verdict <"$answer" || refuse "the release gate refuses $version"
+}
+
+# The work folder holds the gate's answers and the clone. It is removed
+# however the script exits, short of being killed outright.
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
+if [ "$env_name" != local ]; then
+  if ! gate; then
+    [ $ci_unreachable -eq 1 ] ||
+      refuse "GitHub's API could not be asked whether CI passed. If it is down, --ci-unreachable deploys without the gate"
+    log "GitHub's API could not be asked: going on without the release gate, as --ci-unreachable asks"
+  fi
+fi
+
+# A shared clone, not a worktree: a worktree is registered in the
+# repository, and one left by a killed deploy would linger there.
+clone=$work/nommie
+log "checking out $commit in a temporary clone"
+git clone --quiet --shared --no-checkout "$(git rev-parse --show-toplevel)" "$clone"
+git -C "$clone" checkout --quiet --detach "$commit"
+# Linked, not copied, so that a deploy killed half-way leaves no copy of the
+# values behind. Git ignores the link, so the clone is still clean.
+[ "$env_name" = local ] || ln -s "$PWD/$env_name.env" "$clone/deploy/$env_name.env"
+
+tag=$("$clone/scripts/build-images" | tail -n 1)
+[ "$tag" = "$commit" ] || refuse "the images were tagged $tag, not $commit"
+
+# Not exec: the trap must still remove the clone.
+IMAGE_TAG=$commit "$clone/deploy/deploy" "$env_name"
+log "deployed $version ($commit) to $env_name"

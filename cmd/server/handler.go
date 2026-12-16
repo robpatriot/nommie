@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 const (
 	livenessPath  = "/healthz"
 	readinessPath = "/readyz"
+	versionPath   = "/api/version"
 	// readinessTimeout bounds the readiness query, so that a database that
 	// does not answer reads as not ready and not as a hung call.
 	readinessTimeout = 2 * time.Second
@@ -24,13 +26,17 @@ type pinger interface {
 	Ping(ctx context.Context) error
 }
 
-// newHandler returns the server's whole HTTP handler: the health checks, and
-// api for everything under /api/. Every request gets a trace id first, so
-// that the line logged for it carries one.
-func newHandler(log *slog.Logger, db pinger, api http.Handler) http.Handler {
+// newHandler returns the server's whole HTTP handler: the health checks, the
+// commit the server was built from, and api for everything else under /api/.
+// Every request gets a trace id first, so that the line logged for it
+// carries one.
+func newHandler(log *slog.Logger, db pinger, commit string, api http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+livenessPath, handleLiveness)
 	mux.Handle("GET "+readinessPath, handleReadiness(log, db))
+	// More specific than "/api/", so it wins for GET. Any other method falls
+	// through to api, which knows no such call.
+	mux.Handle("GET "+versionPath, handleVersion(commit))
 	mux.Handle("/api/", api)
 	return trace.Middleware(logRequests(log, mux))
 }
@@ -53,6 +59,25 @@ func handleReadiness(log *slog.Logger, db pinger) http.Handler {
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	})
+}
+
+// handleVersion answers the commit the server was built from, so that a
+// deploy can be confirmed from outside. It needs no session and touches
+// neither the database nor any limit: refusing it would cost as much as
+// answering.
+func handleVersion(commit string) http.Handler {
+	body, err := json.Marshal(struct {
+		Commit string `json:"commit"`
+	}{commit})
+	if err != nil {
+		// A struct of one string always encodes.
+		panic(err)
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(body)
 	})
 }
 

@@ -66,6 +66,10 @@ full runs, one failed: the whole-game test waited for a header link that
 had become a menu button, a cause unrelated to the workers, fixed in the
 test.
 
+**The `staging` job's budget** is about five minutes, so that it can be a
+required check. A new slow test goes to `release-test`, which runs only on
+`main`, unless agreed otherwise (`docs/testing.md`, "End to end").
+
 ## Where the time goes now
 
 Locally: unit about 6 s, integration 21 to 24, front end 11, e2e 153, the
