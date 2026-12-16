@@ -1,4 +1,4 @@
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useMatchRoute, useParams } from "@tanstack/react-router";
 import { useCallback, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { toApiError } from "../api/apiError";
@@ -30,13 +30,30 @@ export function Header() {
   // The game whose room is on screen, if any.
   const { gameId } = useParams({ strict: false });
   const onScreen = gameId === undefined ? null : parseGameId(gameId);
+  const matchRoute = useMatchRoute();
+  const t = useTranslations("header");
+  let here: string | null = null;
+  if (onScreen !== null) {
+    here = t("trail.game", { id: String(onScreen) });
+  } else if (matchRoute({ to: "/settings" }) !== false) {
+    here = t("settings");
+  } else if (matchRoute({ to: "/history" }) !== false) {
+    here = t("history");
+  } else if (matchRoute({ to: "/guide" }) !== false) {
+    here = t("brand.guide");
+  } else if (
+    matchRoute({ to: "/admin/users" }) !== false ||
+    matchRoute({ to: "/admin/audit" }) !== false
+  ) {
+    here = t("brand.admin");
+  }
 
   return (
     <header className={styles.header}>
       <div className={styles.row}>
         <BrandMenu open={menu === "brand"} onOpenChange={setBrand} />
         <div className={styles.trailBox}>
-          {onScreen !== null && <Trail gameId={onScreen} />}
+          {here !== null && <Trail here={here} />}
         </div>
         <NextGame onScreen={onScreen} />
         <AccountMenu open={menu === "account"} onOpenChange={setAccount} />
@@ -58,6 +75,7 @@ function BrandMenu({
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useTranslations();
+  const user = useUser();
 
   return (
     <Disclosure
@@ -93,14 +111,31 @@ function BrandMenu({
               {t("header.brand.lobby")}
             </Link>
           </li>
+          <li>
+            <Link to="/guide" className={styles.item} onClick={close}>
+              {t("header.brand.guide")}
+            </Link>
+          </li>
+          {user.admin && (
+            <li>
+              {/* Current at every address under /admin; the route leads on to the users. */}
+              <Link to="/admin" className={styles.item} onClick={close}>
+                {t("header.brand.admin")}
+              </Link>
+            </li>
+          )}
         </ul>
       )}
     </Disclosure>
   );
 }
 
-/** "Lobby / Game 12", in the game room. */
-function Trail({ gameId }: { gameId: bigint }) {
+/**
+ * "Lobby / Game 12" in the game room, "Lobby / Settings" in the settings,
+ * "Lobby / History" in the history, "Lobby / Guide" in the guide,
+ * "Lobby / Admin" on the admin pages.
+ */
+function Trail({ here }: { here: string }) {
   const t = useTranslations("header");
 
   return (
@@ -110,7 +145,7 @@ function Trail({ gameId }: { gameId: bigint }) {
       </Link>
       <span aria-hidden="true">/</span>
       <span className={styles.here} aria-current="page">
-        {t("trail.game", { id: String(gameId) })}
+        {here}
       </span>
     </nav>
   );
@@ -124,16 +159,27 @@ function Trail({ gameId }: { gameId: bigint }) {
  * wrapping out of its one-line box when the cell is narrower than it.
  */
 function NextGame({ onScreen }: { onScreen: bigint | null }) {
-  const t = useTranslations("header.nextGame");
   const waiting = useWaitingGames().filter((id) => id !== onScreen);
   const [next] = waiting;
   if (next === undefined) return null;
-  const count = String(waiting.length);
+  return <NextGameLink gameId={next} waiting={waiting.length} />;
+}
+
+/** The link "Next Game" draws, to `gameId`, with `waiting` in its badge. */
+export function NextGameLink({
+  gameId,
+  waiting,
+}: {
+  gameId: bigint;
+  waiting: number;
+}) {
+  const t = useTranslations("header.nextGame");
+  const count = String(waiting);
 
   return (
     <Link
       to="/games/$gameId"
-      params={{ gameId: String(next) }}
+      params={{ gameId: String(gameId) }}
       className={styles.next}
       aria-label={t("spoken", { count })}
     >
@@ -193,15 +239,20 @@ function AccountMenu({
       open={open}
       onOpenChange={onOpenChange}
       className={styles.accountMenu}
-      buttonClassName={styles.account}
+      buttonClassName={
+        user.admin ? [styles.account, styles.admin].join(" ") : styles.account
+      }
       panelClassName={[styles.panel, styles.panelEnd].join(" ")}
       label={t("account.menu", { name: user.displayName })}
       button={<span aria-hidden="true">{initials(user.displayName)}</span>}
     >
-      {() => (
+      {(close) => (
         <>
           <p className={styles.signedInAs}>{t("account.signedInAs")}</p>
           <p className={styles.name}>{user.displayName}</p>
+          <Link to="/settings" className={styles.item} onClick={close}>
+            {t("settings")}
+          </Link>
           <button
             type="button"
             className={styles.item}

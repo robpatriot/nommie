@@ -1,4 +1,5 @@
 import type { Api } from "../api/client";
+import type { Account } from "../gen/nommie/v1/user_pb";
 import {
   startLiveStream,
   type LiveDeps,
@@ -28,7 +29,15 @@ export interface LiveUser extends WaitingGames {
 
 const NONE: readonly bigint[] = [];
 
-export function createLiveUser(api: Api, deps: LiveDeps): LiveUser {
+/**
+ * `onAccount` is handed each `account` message: the user and their
+ * settings as they now stand.
+ */
+export function createLiveUser(
+  api: Api,
+  deps: LiveDeps,
+  onAccount: (account: Account) => void,
+): LiveUser {
   let gameIds = NONE;
   // Names the list held; sent back when a stream is opened again.
   let token = "";
@@ -65,6 +74,9 @@ export function createLiveUser(api: Api, deps: LiveDeps): LiveUser {
                 // A heartbeat names the list the server holds: another means
                 // the list was missed, and a new stream sends it.
                 return message.value.token === token ? "keep" : "reopen";
+              case "account":
+                onAccount(message.value);
+                return "keep";
               default:
                 return "keep";
             }

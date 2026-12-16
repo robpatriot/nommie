@@ -4,12 +4,9 @@ package api_test
 
 import (
 	"testing"
-	"time"
 
 	"github.com/robpatriot/nommie/internal/ai"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
-	"github.com/robpatriot/nommie/internal/storage"
-	"github.com/robpatriot/nommie/internal/storage/storagetest"
 )
 
 // requireLabelAndName requires every AI among the occupants to carry the
@@ -61,7 +58,8 @@ func TestAnAISeatCarriesItsLabelAndNameEverywhere(t *testing.T) {
 		t.Errorf("started: %d AI seats, want 3", n)
 	}
 
-	storagetest.Advance(t, e.acc.pool, storage.GameID(id), time.Now(), storagetest.Finished)
+	// A finished game of the same seats is a copy, not this game played out.
+	finishedID := e.finishedWithAIs(host, ai.Random)
 	page, err := host.listFinished(10, "")
 	if err != nil {
 		t.Fatalf("listing the finished games: %v", err)
@@ -76,7 +74,7 @@ func TestAnAISeatCarriesItsLabelAndNameEverywhere(t *testing.T) {
 	if n := requireLabelAndName(t, "finished list", finished, "random", "Random"); n != 3 {
 		t.Errorf("finished list: %d AI seats, want 3", n)
 	}
-	if n := requireLabelAndName(t, "finished game", occupantsOfAny(host.game(id)), "random", "Random"); n != 3 {
+	if n := requireLabelAndName(t, "finished game", occupantsOfAny(host.game(finishedID)), "random", "Random"); n != 3 {
 		t.Errorf("finished game: %d AI seats, want 3", n)
 	}
 }

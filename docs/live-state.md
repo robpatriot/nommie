@@ -13,8 +13,11 @@ current over the API's streams, and what it shows when it cannot. The code is in
   - `watchGame(api, gameId, deps)` keeps one game over `WatchGame`. Its
     state is `loading`, `ready` with the latest snapshot, `deleted` or
     `notFound`.
-  - `createLiveUser(api, deps)` keeps the games waiting on the user over
-    `WatchUser`. It is made once, and components reach it as
+  - `createLiveUser(api, deps, onAccount)` keeps the games waiting on the
+    user over `WatchUser`, and hands each `account` message to
+    `onAccount`: `createApp` replaces the session's user and the
+    settings' server values with it (`docs/settings.md`), while someone
+    is signed in. It is made once, and components reach it as
     `useServices().waiting` (`useWaitingGames()`): the ids, the next
     first, empty until the first list and whenever nobody is signed in.
     `createApp` calls its `open` when someone signs in and its `close`,
@@ -110,8 +113,9 @@ the game.
   progress, if any. `Hold` keeps the snapshot that started it (`from`,
   holding the trick shown) and the one the page was up to date on
   (`before`).
-- On a new state with no hold running, `holdFor(before, next, pauses)`, a
-  pure function, says whether one starts; if so a timer of the pause's
+- On a new state with no hold running, it reads the pauses in force, and
+  `holdFor(before, next, pauses)`, a pure function, says whether one
+  starts; if so a timer of the pause's
   length starts on the clock of `LiveDeps`, so tests drive it with the
   fake clock. A state that arrives during a hold changes only the latest.
   A state that is not `ready` ends any hold.
@@ -119,8 +123,9 @@ the game.
   is sent, so the move is drawn on the latest state.
 - `get` returns the same object until something changes, as
   `useSyncExternalStore` requires.
-- `createApp` takes the pause settings as an option, `DEFAULT_PAUSES`
-  unless given.
+- The pauses come from the settings: `createGames` takes a function that
+  returns those in force. `DEFAULT_PAUSES` is for tests that build a
+  display or the registry directly.
 
 ## Keeping a stream open
 
@@ -151,8 +156,9 @@ never gives up.
 
 ## The back-off
 
-All in `timings.ts` and `backoff.ts`, used by the streams and by start-up
-alike, with the two silence limits beside them:
+All in `timings.ts` and `backoff.ts`, used by the streams, by start-up and
+by the requests of the paged lists (`docs/web-app.md`, "Paged lists") alike, with the two
+silence limits beside them:
 
 | Constant                 | Value  | Meaning                                                       |
 | ------------------------ | ------ | ------------------------------------------------------------- |
@@ -172,8 +178,8 @@ alike, with the two silence limits beside them:
 
 ## The reconnecting indicator
 
-- Each stream, and start-up while it retries, reports to `connectivity`
-  whether it works. The indicator shows while any of them has not worked
+- Each stream, start-up while it retries, and a request of a paged list
+  while it retries, reports to `connectivity` whether it works. The indicator shows while any of them has not worked
   for `INDICATOR_DELAY_MS`, and clears itself when they all work again. A
   server restarting for a deploy therefore shows nothing.
 - It sits in the toasts' corner, below them. **A stream's failure raises no
@@ -196,7 +202,9 @@ tests replace them, and the server, and nothing else.
   fails or ends the latest one. `requests` lists what each was opened with.
   `emptyLobby` answers `WatchLobby` with empty lists at once: a test that
   opens the app at `/` needs a lobby handler, or the stream is refused,
-  retried, and the reconnecting indicator shows.
+  retried, and the reconnecting indicator shows. It needs a
+  `ListFinishedGames` handler too, for the same reason: `noFinishedGames`
+  (`web/src/test/finishedGames.ts`).
 - The fake server's `dropStreams()` fails every open stream as a dropped
   network does; with `offline` it makes an outage.
 - The scenarios with moves (a reconnect on the viewer's turn, a move made

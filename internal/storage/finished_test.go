@@ -3,52 +3,15 @@
 package storage_test
 
 import (
-	"math/rand/v2"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/storage"
+	"github.com/robpatriot/nommie/internal/storage/storagetest"
 	"github.com/robpatriot/nommie/internal/testdb"
 )
-
-// finishAt plays the game to its end, each move the first the engine offers
-// the seat to act, all saved at the instant. The game is loaded once, at the
-// end, and not between the moves: a whole game is long. It returns the
-// event that finished the game.
-func (h *table) finishAt(at time.Time) engine.GameFinished {
-	ctx := h.t.Context()
-	var finished *engine.GameFinished
-	g := h.g
-	for g.State.Phase() != engine.PhaseFinished {
-		seat, ok := engine.ToAct(g.State)
-		if !ok {
-			h.t.Fatalf("no move is due in a %T", g.State)
-		}
-		after, events, err := engine.Apply(g.State, seat, engine.LegalActions(g.State)[0])
-		if err != nil {
-			h.t.Fatalf("seat %d: %v", seat, err)
-		}
-		for _, e := range events {
-			if e, ok := e.(engine.GameFinished); ok {
-				finished = &e
-			}
-		}
-		if g, err = storage.Save(ctx, h.tx, g, after, events, at); err != nil {
-			h.t.Fatalf("saving: %v", err)
-		}
-	}
-	loaded, err := storage.Load(ctx, h.tx, g.ID)
-	if err != nil {
-		h.t.Fatalf("loading the finished game: %v", err)
-	}
-	h.g = loaded
-	if finished == nil {
-		h.t.Fatalf("the game finished with no GameFinished event")
-	}
-	return *finished
-}
 
 func finishedGames(t tb, tx storage.Conn, u engine.PlayerID, after *storage.FinishedAfter, limit int) []storage.FinishedGame {
 	got, err := storage.FinishedGames(t.Context(), tx, u, after, limit)
@@ -78,28 +41,36 @@ func TestFinishedGamesOfAUser(t *testing.T) {
 	early, late, latest := day(2022, 3, 1), day(2022, 3, 2), day(2022, 3, 3)
 
 	type made struct {
-		id       storage.GameID
-		finished engine.GameFinished
-		other    engine.PlayerID
+		id      storage.GameID
+		totals  [engine.Seats]int
+		winners []engine.Seat
+		other   engine.PlayerID
 	}
-	finish := func(seed int, at time.Time, leave bool) made {
-		h, users := startedHostedBy(t, tx, seedFrom(seed), u, 2, at)
+	finish := func(at time.Time, leave bool) made {
+		other := newUser(t, tx)
+		seats := [engine.Seats]engine.Occupant{engine.Human{Player: u, Joined: 1}, engine.Human{Player: other, Joined: 2}, cautious, cautious}
 		if leave {
-			// A few moves in, the user leaves and an AI plays their seat to
-			// the end.
-			h.playAt(at, rand.New(rand.NewPCG(uint64(seed), 1)), 9)
-			h.mustAt(at, u, engine.Leave{StandIn: standIn})
+			// The user left part-way and an AI played their seat to the end.
+			ai := standIn
+			ai.Original = engine.Human{Player: u, Joined: 1}
+			seats[0] = ai
 		}
-		finished := h.finishAt(at)
-		checkDerived(t, tx, h.g.ID)
-		return made{id: h.g.ID, finished: finished, other: users[1]}
+		g := storagetest.CopyFinished(t, tx, storagetest.Copy{
+			Name: "test game", Host: u, Seats: seats, Created: at, Started: at, Ended: at,
+		})
+		checkDerived(t, tx, g.ID)
+		fin, ok := g.State.(engine.Finished)
+		if !ok {
+			t.Fatalf("the copy is a %T, want finished", g.State)
+		}
+		return made{id: g.ID, totals: fin.Totals(), winners: fin.Winners(), other: other}
 	}
 	// Made out of order, so that neither the order of making nor the id
 	// alone gives the order of the list.
-	second := finish(701, late, false)
-	first := finish(702, early, false)
-	tied := finish(703, late, false)
-	left := finish(704, latest, true)
+	second := finish(late, false)
+	first := finish(early, false)
+	tied := finish(late, false)
+	left := finish(latest, true)
 
 	abandoned, users := startedHostedBy(t, tx, seedFrom(705), u, 2, latest)
 	for _, p := range users {
@@ -120,10 +91,10 @@ func TestFinishedGamesOfAUser(t *testing.T) {
 			t.Errorf("game %d is named %q", g.ID, g.Name)
 		}
 		for seat := range engine.Seats {
-			won := slices.Contains(m.finished.Winners, engine.Seat(seat))
-			if g.Scores[seat] != m.finished.Totals[seat] || g.Won[seat] != won {
+			won := slices.Contains(m.winners, engine.Seat(seat))
+			if g.Scores[seat] != m.totals[seat] || g.Won[seat] != won {
 				t.Errorf("game %d seat %d: score %d won %t, the engine stated %d and %t",
-					g.ID, seat, g.Scores[seat], g.Won[seat], m.finished.Totals[seat], won)
+					g.ID, seat, g.Scores[seat], g.Won[seat], m.totals[seat], won)
 			}
 		}
 		if g.Names[u] == "" || g.Names[m.other] == "" {

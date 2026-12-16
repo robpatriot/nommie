@@ -5,14 +5,23 @@ import type { Clock } from "../live/clock";
 import type { Connectivity, ConnectivityState } from "../live/connectivity";
 import type { Games } from "../live/games";
 import type { Lobby } from "../live/lobby";
+import type { Retried } from "../live/retried";
 import type { WaitingGames } from "../live/liveUser";
 import type { Session, SessionState } from "../session/session";
+import type { SettingsStore, Shown } from "../settings/settings";
+import type { SystemScheme } from "../settings/systemScheme";
 import type { Toast, Toasts } from "../toast/toasts";
 
 /** What every component may reach: one of each, made by `createApp`. */
 export interface Services {
   readonly api: Api;
   readonly session: Session;
+  /** The person's settings; the defaults while nobody is signed in. */
+  readonly settings: SettingsStore;
+  /** The colour scheme the device gives. */
+  readonly systemScheme: SystemScheme;
+  /** The browser's languages, most preferred first. */
+  readonly languages: readonly string[];
   readonly toasts: Toasts;
   /** The app's time: the browser's, or a test's fake. */
   readonly clock: Clock;
@@ -22,6 +31,8 @@ export interface Services {
   readonly lobby: Lobby;
   /** The games waiting on the signed-in user; empty while nobody is. */
   readonly waiting: WaitingGames;
+  /** Makes a call of a paged list until it is answered. */
+  readonly retried: Retried;
   readonly signOut: () => Promise<void>;
 }
 
@@ -66,4 +77,16 @@ export function useConnectivity(): ConnectivityState {
 export function useWaitingGames(): readonly bigint[] {
   const { waiting } = useServices();
   return useSyncExternalStore(waiting.subscribe, waiting.get);
+}
+
+/** The settings in force. */
+export function useSettings(): Shown {
+  const { settings } = useServices();
+  return useSyncExternalStore(settings.subscribe, settings.get);
+}
+
+/** The colour scheme the device gives, kept current. */
+export function useSystemScheme(): "light" | "dark" {
+  const { systemScheme } = useServices();
+  return useSyncExternalStore(systemScheme.subscribe, systemScheme.get);
 }

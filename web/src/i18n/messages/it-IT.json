@@ -18,7 +18,9 @@
     "signingOut": "Uscita in corso…",
     "brand": {
       "menu": "Menu di navigazione Nommie",
-      "lobby": "Sala"
+      "lobby": "Sala",
+      "admin": "Admin",
+      "guide": "Guida"
     },
     "trail": {
       "label": "Percorso di navigazione",
@@ -32,7 +34,9 @@
       "long": "Prossima partita",
       "short": "Avanti",
       "spoken": "Prossima partita, {count} in attesa"
-    }
+    },
+    "settings": "Impostazioni",
+    "history": "Cronologia"
   },
   "notFound": {
     "title": "Pagina non trovata",
@@ -77,6 +81,11 @@
       "toWatch": {
         "title": "Partite da guardare",
         "empty": "Nessuna partita attualmente in corso."
+      },
+      "finished": {
+        "title": "Terminate di recente",
+        "empty": "Ancora nessuna partita terminata.",
+        "all": "Tutte le partite terminate"
       }
     },
     "card": {
@@ -314,7 +323,8 @@
       "waiting": "In attesa di {name}",
       "chosen": "Gioca la carta: {card}",
       "anyCard": "Qualsiasi carta",
-      "anyCardFull": "Si può giocare qualsiasi carta"
+      "anyCardFull": "Si può giocare qualsiasi carta",
+      "tapToPlay": "Tocca una carta valida per giocarla subito"
     },
     "panel": {
       "yourTurn": "Tocca a te",
@@ -403,5 +413,297 @@
     "INVALID_CURSOR": "Questo elenco è cambiato. Ricaricalo per ricominciare dall’inizio.",
     "NETWORK_ERROR": "Impossibile connettersi. Controlla la connessione e riprova.",
     "UNKNOWN": "Qualcosa è andato storto."
+  },
+  "settings": {
+    "title": "Impostazioni",
+    "separator": "o",
+    "colourScheme": {
+      "kicker": "Schermo",
+      "title": "Schema colori",
+      "description": "Scegli come appare Nommie su tutti i tuoi dispositivi. L’impostazione dello schema colori si applica ovunque tu abbia effettuato l’accesso.",
+      "light": {
+        "label": "Chiaro",
+        "description": "Sfondo chiaro con testo scuro."
+      },
+      "dark": {
+        "label": "Scuro",
+        "description": "Sfondo scuro, più riposante per gli occhi di notte."
+      },
+      "system": {
+        "label": "Usa impostazione predefinita del sistema",
+        "description": "Si allinea automaticamente alle impostazioni del tuo dispositivo."
+      },
+      "usingSystem": "Impostazione del sistema: {scheme}."
+    },
+    "theme": {
+      "kicker": "Schermo",
+      "title": "Tema",
+      "description": "Scegli lo stile del tavolo e delle pagine. Ogni tema ha una versione chiara e una scura.",
+      "standard": {
+        "label": "Classico",
+        "description": "Il feltro verde di un classico tavolo da gioco."
+      },
+      "high_roller": {
+        "label": "Grande giocatore",
+        "description": "Las Vegas in rosso intenso e oro."
+      },
+      "oldtime": {
+        "label": "Retrò",
+        "description": "Bordeaux e crema, con un tocco di art déco."
+      }
+    },
+    "language": {
+      "kicker": "Lingua",
+      "title": "Lingua",
+      "description": "Scegli la lingua che Nommie usa per menu, pulsanti e messaggi di gioco.",
+      "browser": {
+        "label": "Usa impostazione predefinita del browser",
+        "description": "Usa automaticamente la lingua del tuo dispositivo"
+      },
+      "own": {
+        "en-GB": "English (UK)",
+        "fr-FR": "Français",
+        "de-DE": "Deutsch",
+        "es-ES": "Español",
+        "it-IT": "Italiano"
+      },
+      "name": {
+        "en-GB": "Inglese",
+        "fr-FR": "Francese",
+        "de-DE": "Tedesco",
+        "es-ES": "Spagnolo",
+        "it-IT": "Italiano"
+      },
+      "usingBrowser": "Lingua del dispositivo: {language}."
+    },
+    "confirmCardPlay": {
+      "kicker": "Gioco",
+      "title": "Conferma delle carte",
+      "description": "Mantieni il pulsante di conferma se preferisci un’azione in due passaggi, oppure disattivalo per giocare subito una carta valida quando la selezioni.",
+      "on": {
+        "title": "Conferma richiesta",
+        "description": "Viene mostrato il pulsante Gioca. Scegli una carta, poi conferma."
+      },
+      "off": {
+        "title": "Gioca le carte subito",
+        "description": "Salta il pulsante di conferma. Facendo clic su una carta valida, viene giocata immediatamente."
+      }
+    },
+    "pauses": {
+      "kicker": "Gioco",
+      "title": "Pause",
+      "description": "Quanto resta sul tavolo una presa completata, e quando.",
+      "length": "Durata (secondi)",
+      "help": "0 significa nessuna pausa.",
+      "invalid": "Inserisci un numero di secondi da 0 a 10, con al massimo una cifra decimale.",
+      "betweenTricks": "Pausa dopo ogni presa",
+      "atRoundEnd": "Pausa alla fine di ogni mano"
+    }
+  },
+  "history": {
+    "title": "Cronologia delle partite",
+    "description": "Ogni partita terminata a cui hai partecipato, dalla più recente.",
+    "empty": "Non hai ancora finito nessuna partita.",
+    "showMore": "Mostra altre",
+    "loadingMore": "Caricamento…",
+    "row": {
+      "view": "Vedi partita",
+      "winner": "Vincitore"
+    }
+  },
+  "admin": {
+    "sections": {
+      "label": "Sezioni di amministrazione",
+      "users": "Utenti",
+      "audit": "Registro di controllo"
+    },
+    "users": {
+      "search": "Cerca per nome o email",
+      "noMatches": "Nessun utente corrisponde alla tua ricerca.",
+      "id": "ID {id}",
+      "joined": "Iscritto il <time>{date}</time>",
+      "admin": "Admin"
+    },
+    "grant": {
+      "button": "Rendi admin",
+      "title": "Rendere {name} admin?",
+      "body": "{email} potrà vedere l’email di tutti, eliminare qualsiasi partita e concedere o revocare il ruolo di admin.",
+      "working": "Concessione…"
+    },
+    "revoke": {
+      "button": "Revoca admin",
+      "title": "Revocare il ruolo di admin a {name}?",
+      "body": "{email} diventerà un utente normale.",
+      "working": "Revoca in corso…"
+    },
+    "cancel": "Annulla",
+    "audit": {
+      "empty": "Non è stato ancora registrato nulla.",
+      "granted": "{actor} ha reso {target} admin.",
+      "revoked": "{actor} ha revocato il ruolo di admin a {target}.",
+      "deleted": "{actor} ha eliminato la partita «{game}».",
+      "bootstrapped": "{target} è diventato admin all’accesso, non essendocene altri.",
+      "unknown": "È stata registrata una modifica che questa pagina non conosce.",
+      "person": "{name}: ID {id}",
+      "phase": {
+        "notStarted": "Non iniziata",
+        "inProgress": "In corso",
+        "finished": "Terminata",
+        "abandoned": "Abbandonata"
+      }
+    },
+    "only": {
+      "title": "Il seme di uscita è Admin, e non puoi rispondere.",
+      "body": "Questa pagina è riservata agli admin."
+    }
+  },
+  "guide": {
+    "title": "Guida del giocatore",
+    "description": "Impara a giocare a Nommie e orientati al tavolo, nella sala e nelle tue impostazioni. Accomodati! 🃏",
+    "toc": {
+      "title": "Indice",
+      "rules": "Come si gioca a Nommie",
+      "start": "Avviare una partita",
+      "table": "Al tavolo",
+      "between": "Andare e venire",
+      "settings": "Come piace a te"
+    },
+    "nutshell": {
+      "title": "Nommie in breve",
+      "players": "4 giocatori",
+      "rounds": "26 mani",
+      "bid": "Indovina quante prese farai",
+      "bonus": "Fai centro per un bonus di +10 🎯"
+    },
+    "rules": {
+      "kicker": "Regole del gioco",
+      "title": "Come si gioca a Nommie",
+      "description": "Nommie è un gioco di carte a prese con dichiarazioni per 4 giocatori. Ecco le regole principali:",
+      "players": {
+        "title": "Giocatori",
+        "description": "Si gioca sempre in esattamente 4 giocatori, in un ordine fisso in senso orario. I giocatori possono essere umani o IA."
+      },
+      "rounds": {
+        "title": "Mani",
+        "description": "La partita ha 26 mani. Si parte con 13 carte, una in meno a ogni mano fino a 2, si resta a 2 per quattro mani e poi si risale fino a 13. Ogni mano usa un mazzo nuovo da 52 carte, e il mazziere ruota in senso orario a ogni mano.",
+        "chart": "Carte distribuite in ognuna delle 26 mani: {sizes}",
+        "round": "Mano {n}: {cards, plural, one {# carta} other {# carte}}"
+      },
+      "cards": {
+        "title": "Carte",
+        "description": "Gli assi sono alti e i due bassi: A, K, Q, J, 10, 9 e così via fino al 2."
+      },
+      "bidding": {
+        "title": "Dichiarazioni",
+        "description": "Ogni giocatore fa esattamente una dichiarazione per mano, prevedendo quante prese vincerà. Si può dichiarare da 0 al numero di carte in mano. Si può dichiarare 0, ma non per più di tre mani di fila. La dichiarazione più alta vince il diritto di scegliere la briscola (in caso di parità, vince chi ha dichiarato prima).",
+        "dealer": "Il mazziere dichiara sempre per ultimo e non può scegliere una dichiarazione che renda il totale delle 4 dichiarazioni uguale al numero di carte in mano. Così qualcuno sbaglierà di sicuro!",
+        "example": "Per esempio, con 5 carte a testa e dichiarazioni di 2, 1 e 1 finora, il mazziere può dichiarare qualsiasi numero tranne 1."
+      },
+      "trumpSelection": {
+        "title": "Scelta della briscola",
+        "description": "Chi vince le dichiarazioni sceglie il seme di briscola della mano. Le scelte sono Fiori (<black>♣</black>), Quadri (<red>♦</red>), Cuori (<red>♥</red>), Picche (<black>♠</black>) o Senza briscola. Con Senza briscola non ci sono briscole in quella mano e le prese vanno alla carta più alta del seme di uscita."
+      },
+      "trickPlay": {
+        "title": "Gioco delle prese",
+        "description": "Il giocatore alla sinistra del mazziere apre la prima presa. Bisogna rispondere al seme se possibile; altrimenti si può giocare qualsiasi carta. Se la mano ha una briscola e vengono giocate briscole, la presa va alla briscola più alta. Altrimenti va alla carta più alta del seme di uscita. Chi vince la presa apre la successiva. Ogni mano ha esattamente tante prese quante sono le carte in mano.",
+        "example": "Cuori è briscola. È uscito picche, e il piccolo 3 di cuori batte perfino l’asso di picche!"
+      },
+      "scoring": {
+        "title": "Punteggio",
+        "description": "Ogni presa vinta vale +1 punto. Se vinci esattamente le prese dichiarate, ottieni un bonus di +10 (anche con una dichiarazione di 0 se non fai prese). Se sbagli la dichiarazione perdi solo il bonus; i punti non si perdono mai. I punti si sommano nelle 26 mani. Vince chi ha il totale più alto alla fine.",
+        "examples": "Qualche esempio:",
+        "made": "Dichiara 3, vince 3: 3 + 10 = 13 punti",
+        "missed": "Dichiara 2, vince 4: 4 punti",
+        "zero": "Dichiara 0, vince 0: 10 punti"
+      }
+    },
+    "start": {
+      "kicker": "Preparazione",
+      "title": "Avviare una partita",
+      "description": "Dalla sala alla prima carta:",
+      "lobby": {
+        "title": "La sala",
+        "description": "La sala è il tuo punto di partenza 🏠. Premi <b>{create}</b> per aprire un tavolo tutto tuo, <b>{join}</b> su una partita con un posto libero, oppure <b>{watch}</b> su qualsiasi partita in corso. Le tue partite sono in <b>{mine}</b>, e quelle finite di recente poco più in basso."
+      },
+      "invite": {
+        "title": "Invitare gli amici",
+        "description": "In una partita non ancora iniziata, premi <b>{copy}</b> e manda il link ai tuoi amici. Aprendolo arrivano direttamente alla partita, dove possono sedersi."
+      },
+      "startingGame": {
+        "title": "Iniziare la partita",
+        "description": "Ogni giocatore preme <b>{ready}</b> ✅ quando è a posto. Quando tutti i posti sono occupati e sono tutti pronti, l’host preme <b>{start}</b> e le carte vengono distribuite."
+      },
+      "aiPlayers": {
+        "title": "Giocatori IA",
+        "description": "Come host, puoi configurare dei 🤖 giocatori IA prima dell’inizio della partita. Occupano i posti vuoti così potete giocare anche in meno di quattro persone. I giocatori IA sono sempre pronti, quindi devono dichiararsi pronti solo i giocatori umani.",
+        "add": "Premi <b>{add}</b> per occupare il prossimo posto libero. Ogni IA occupa un posto.",
+        "remove": "Rimuovi i giocatori IA per liberare posti per le persone. Altri giocatori potranno così unirsi alla partita.",
+        "changeType": "Scegli dal suo menu quale giocatore IA siede a ogni posto. Ognuno ha il suo stile di gioco, e il suo nome e la sua versione compaiono sotto il suo posto.",
+        "available": "I giocatori IA che puoi scegliere oggi: {names}."
+      }
+    },
+    "table": {
+      "kicker": "Interfaccia",
+      "title": "Al tavolo",
+      "description": "La stanza di gioco è divisa in diverse zone che ti aiutano a giocare e a seguire la partita.",
+      "playerHand": {
+        "title": "La tua mano",
+        "description": "🃏 In fondo allo schermo vedi le tue carte. Premi una carta per sceglierla, poi premi <b>{play}</b> per giocarla. Se la conferma delle carte è disattivata nelle impostazioni, la carta viene giocata appena la premi. Quando tocca a te, le carte che non puoi giocare sono oscurate."
+      },
+      "seatCards": {
+        "title": "Posti dei giocatori",
+        "description": "Intorno al tavolo, ogni giocatore ha un posto che mostra il suo nome, se è un’IA, la sua dichiarazione e quante prese ha vinto nella mano. Il mazziere ha il segno <b>{dealer}</b>, e il giocatore di turno è evidenziato."
+      },
+      "trickArea": {
+        "title": "Zona delle prese",
+        "description": "Il centro del tavolo mostra la presa in corso. Le carte compaiono scoperte man mano che vengono giocate. Quando una presa è completa, resta sul tavolo per una breve pausa così vedi chi l’ha vinta, e c’è un’altra pausa alla fine di ogni mano. Poi il pannello <b>{lastTrick}</b> accanto al tavolo la mostra finché non si completa la presa successiva."
+      },
+      "gameInfo": {
+        "title": "Dichiarazioni e briscola",
+        "description": "Due piccole pillole in cima alla zona delle prese tengono sott’occhio l’essenziale: il totale delle dichiarazioni rispetto alle carte distribuite e il seme di briscola della mano."
+      },
+      "biddingPanel": {
+        "title": "Pannello delle dichiarazioni",
+        "description": "Durante le dichiarazioni, un pannello mostra quali puoi fare in quella mano e, se un numero non è ammesso, perché. Durante la scelta della briscola, se hai vinto le dichiarazioni, vedi i semi tra cui scegliere."
+      },
+      "scoreSidebar": {
+        "title": "Punteggi",
+        "description": "Accanto al tavolo sugli schermi larghi, o sotto su quelli stretti, trovi a chi tocca, la mano, il mazziere, la briscola e le dichiarazioni fatte, con i punteggi di tutti sotto. Chi è in testa è evidenziato. Premi <b>{history}</b> per vedere la cronologia dettagliata dei punteggi di tutte le mani."
+      }
+    },
+    "between": {
+      "kicker": "Funzioni",
+      "title": "Andare e venire",
+      "description": "Come funzionano le principali funzioni di Nommie:",
+      "nextGameButton": {
+        "title": "Pulsante Prossima partita",
+        "description": "Il pulsante <b>{long}</b> nell’intestazione ti porta a una partita in cui tocca a te, e il suo badge mostra quante partite ti aspettano. Compare quando hai un’altra partita, oltre a quella che stai guardando, in attesa della tua mossa. Sugli schermi piccoli diventa <b>{short}</b> o solo la sua freccia."
+      },
+      "leavingGame": {
+        "title": "Lasciare una partita",
+        "description": "Puoi lasciare una partita in qualsiasi momento, ma cosa succede dipende da se è già iniziata. Prima di uscire ti viene sempre detto cosa succederà:",
+        "inLobby": "Se la partita non è iniziata, il tuo posto si libera semplicemente per qualcun altro.",
+        "activeGame": "Se la partita è iniziata, un 🤖 giocatore IA prende il tuo posto e continua a giocare. Torna quando vuoi e premi <b>{seatBack}</b>.",
+        "last": "Se sei l’ultimo giocatore umano, uscire elimina una partita non ancora iniziata, o termina una già in corso.",
+        "spectator": "Se stai guardando, puoi uscire senza conferma."
+      },
+      "spectators": {
+        "title": "Guardare le partite",
+        "description": "Puoi guardare qualsiasi partita come spettatore senza unirti come giocatore. 👁️ Da spettatore vedi le carte giocate nelle prese e lo stato della partita, ma non le carte in mano ai giocatori, e non puoi dichiarare né giocare. Gli spettatori possono uscire in qualsiasi momento senza disturbare la partita."
+      },
+      "gameOver": {
+        "title": "Fine partita",
+        "description": "Dopo l’ultima mano, i vincitori vengono incoronati 🏆, con i punteggi finali di tutti e qualche statistica, come quante volte ogni giocatore ha centrato la dichiarazione. Le tue partite finite restano nella sala, e <b>{all}</b> ti porta alla cronologia completa."
+      }
+    },
+    "settings": {
+      "kicker": "Impostazioni",
+      "title": "Come piace a te",
+      "description": "Apri <b>{settings}</b> dal pulsante dell’account in alto a destra per sistemare tutto come preferisci:",
+      "look": "Scegli uno schema di colori chiaro o scuro, e un tema: {standard}, {highRoller} o {oldtime}.",
+      "language": "Nommie parla {languages}.",
+      "confirm": "Disattiva la conferma delle carte per giocare una carta con un solo tocco.",
+      "pauses": "Scegli quanto resta sul tavolo una presa completata, o disattiva del tutto le pause."
+    }
   }
 }

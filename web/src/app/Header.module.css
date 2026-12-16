@@ -86,6 +86,7 @@
 }
 
 .wordBox {
+  composes: title from "../styles/title.module.css";
   flex: 0 1 auto;
   letter-spacing: -0.01em;
 }
@@ -200,6 +201,12 @@
   font-weight: 600;
   letter-spacing: 0.05em;
   cursor: pointer;
+}
+
+/* An admin's ring. Pointing at the button still turns its border to the accent. */
+.admin {
+  border-color: color-mix(in srgb, var(--color-admin) 80%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-admin) 50%, transparent);
 }
 
 .account:hover {

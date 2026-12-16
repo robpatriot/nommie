@@ -18,7 +18,9 @@
     "signingOut": "Déconnexion…",
     "brand": {
       "menu": "Menu de navigation Nommie",
-      "lobby": "Hall"
+      "lobby": "Hall",
+      "admin": "Admin",
+      "guide": "Guide"
     },
     "trail": {
       "label": "Fil d’Ariane",
@@ -32,7 +34,9 @@
       "long": "Partie suivante",
       "short": "Suivant",
       "spoken": "Partie suivante, {count} en attente"
-    }
+    },
+    "settings": "Paramètres",
+    "history": "Historique"
   },
   "notFound": {
     "title": "Page introuvable",
@@ -77,6 +81,11 @@
       "toWatch": {
         "title": "Parties à regarder",
         "empty": "Aucune partie en cours pour le moment."
+      },
+      "finished": {
+        "title": "Récemment terminées",
+        "empty": "Aucune partie terminée pour le moment.",
+        "all": "Toutes les parties terminées"
       }
     },
     "card": {
@@ -314,7 +323,8 @@
       "waiting": "En attente de {name}",
       "chosen": "Jouer la carte : {card}",
       "anyCard": "Toute carte",
-      "anyCardFull": "Toute carte peut être jouée"
+      "anyCardFull": "Toute carte peut être jouée",
+      "tapToPlay": "Appuyez sur une carte valide pour la jouer immédiatement"
     },
     "panel": {
       "yourTurn": "À vous",
@@ -403,5 +413,297 @@
     "INVALID_CURSOR": "Cette liste a changé. Rechargez-la pour reprendre depuis le début.",
     "NETWORK_ERROR": "Connexion impossible. Vérifiez votre connexion et réessayez.",
     "UNKNOWN": "Une erreur s’est produite."
+  },
+  "settings": {
+    "title": "Paramètres",
+    "separator": "ou",
+    "colourScheme": {
+      "kicker": "Affichage",
+      "title": "Schéma de couleurs",
+      "description": "Choisissez l’apparence de Nommie sur tous vos appareils. Ce réglage s’applique partout où vous êtes connecté.",
+      "light": {
+        "label": "Clair",
+        "description": "Fond clair avec texte sombre."
+      },
+      "dark": {
+        "label": "Sombre",
+        "description": "Fond sombre, plus reposant pour les yeux la nuit."
+      },
+      "system": {
+        "label": "Utiliser le réglage système",
+        "description": "S’aligne automatiquement sur le réglage de votre appareil."
+      },
+      "usingSystem": "Réglage système : {scheme}."
+    },
+    "theme": {
+      "kicker": "Affichage",
+      "title": "Thème",
+      "description": "Choisissez le style de la table et des pages. Chaque thème existe en clair et en sombre.",
+      "standard": {
+        "label": "Classique",
+        "description": "Le feutre vert d’une table de jeu classique."
+      },
+      "high_roller": {
+        "label": "Gros joueur",
+        "description": "Las Vegas en rouge profond et or."
+      },
+      "oldtime": {
+        "label": "Rétro",
+        "description": "Bordeaux et crème, avec une touche d’Art déco."
+      }
+    },
+    "language": {
+      "kicker": "Langue",
+      "title": "Langue",
+      "description": "Choisissez la langue utilisée par Nommie pour les menus, les boutons et les invites de jeu.",
+      "browser": {
+        "label": "Utiliser la langue du navigateur",
+        "description": "Utiliser automatiquement la langue de votre appareil"
+      },
+      "own": {
+        "en-GB": "English (UK)",
+        "fr-FR": "Français",
+        "de-DE": "Deutsch",
+        "es-ES": "Español",
+        "it-IT": "Italiano"
+      },
+      "name": {
+        "en-GB": "Anglais",
+        "fr-FR": "Français",
+        "de-DE": "Allemand",
+        "es-ES": "Espagnol",
+        "it-IT": "Italien"
+      },
+      "usingBrowser": "Langue de l’appareil : {language}."
+    },
+    "confirmCardPlay": {
+      "kicker": "Jeu",
+      "title": "Confirmation des cartes",
+      "description": "Conservez le bouton de confirmation si vous préférez une action en deux étapes, ou désactivez-le pour jouer immédiatement une carte valide en cliquant dessus.",
+      "on": {
+        "title": "Confirmation requise",
+        "description": "Le bouton Jouer est affiché. Choisissez une carte, puis confirmez."
+      },
+      "off": {
+        "title": "Jeu automatique",
+        "description": "Ignore le bouton de confirmation. Un clic sur une carte valide la joue immédiatement."
+      }
+    },
+    "pauses": {
+      "kicker": "Jeu",
+      "title": "Pauses",
+      "description": "Combien de temps un pli terminé reste sur la table, et quand.",
+      "length": "Durée (secondes)",
+      "help": "0 signifie aucune pause.",
+      "invalid": "Saisissez un nombre de secondes de 0 à 10, avec au plus une décimale.",
+      "betweenTricks": "Pause après chaque pli",
+      "atRoundEnd": "Pause à la fin de chaque manche"
+    }
+  },
+  "history": {
+    "title": "Historique des parties",
+    "description": "Toutes les parties terminées auxquelles vous avez participé, les plus récentes d’abord.",
+    "empty": "Vous n’avez encore terminé aucune partie.",
+    "showMore": "Afficher plus",
+    "loadingMore": "Chargement…",
+    "row": {
+      "view": "Voir la partie",
+      "winner": "Gagnant"
+    }
+  },
+  "admin": {
+    "sections": {
+      "label": "Sections d’administration",
+      "users": "Utilisateurs",
+      "audit": "Journal d’audit"
+    },
+    "users": {
+      "search": "Rechercher par nom ou e-mail",
+      "noMatches": "Aucun utilisateur ne correspond à votre recherche.",
+      "id": "ID {id}",
+      "joined": "Inscrit le <time>{date}</time>",
+      "admin": "Admin"
+    },
+    "grant": {
+      "button": "Nommer admin",
+      "title": "Nommer {name} admin ?",
+      "body": "{email} pourra voir l’e-mail de chacun, supprimer n’importe quelle partie, et nommer ou révoquer des admins.",
+      "working": "Nomination…"
+    },
+    "revoke": {
+      "button": "Révoquer admin",
+      "title": "Révoquer le rôle d’admin de {name} ?",
+      "body": "{email} deviendra un utilisateur ordinaire.",
+      "working": "Révocation…"
+    },
+    "cancel": "Annuler",
+    "audit": {
+      "empty": "Rien n’a encore été enregistré.",
+      "granted": "{actor} a nommé {target} admin.",
+      "revoked": "{actor} a révoqué le rôle d’admin de {target}.",
+      "deleted": "{actor} a supprimé la partie « {game} ».",
+      "bootstrapped": "{target} est devenu admin en se connectant, faute d’autre admin.",
+      "unknown": "Une modification que cette page ne connaît pas a été enregistrée.",
+      "person": "{name} : ID {id}",
+      "phase": {
+        "notStarted": "Pas commencée",
+        "inProgress": "En cours",
+        "finished": "Terminée",
+        "abandoned": "Abandonnée"
+      }
+    },
+    "only": {
+      "title": "La couleur demandée est Admin, et vous n’en avez pas.",
+      "body": "Cette page est réservée aux admins."
+    }
+  },
+  "guide": {
+    "title": "Guide du joueur",
+    "description": "Apprenez à jouer à Nommie et trouvez vos repères à la table, dans le hall et dans vos paramètres. Installez-vous ! 🃏",
+    "toc": {
+      "title": "Sommaire",
+      "rules": "Comment jouer à Nommie",
+      "start": "Lancer une partie",
+      "table": "À la table",
+      "between": "Aller et venir",
+      "settings": "À votre goût"
+    },
+    "nutshell": {
+      "title": "Nommie en bref",
+      "players": "4 joueurs",
+      "rounds": "26 manches",
+      "bid": "Devinez combien de plis vous ferez",
+      "bonus": "Visez juste pour un bonus de +10 🎯"
+    },
+    "rules": {
+      "kicker": "Règles du jeu",
+      "title": "Comment jouer à Nommie",
+      "description": "Nommie est un jeu de cartes à plis et à enchères pour 4 joueurs. Voici les règles essentielles :",
+      "players": {
+        "title": "Joueurs",
+        "description": "Une partie se joue toujours à exactement 4 joueurs, dans un ordre fixe dans le sens des aiguilles d’une montre. Les joueurs peuvent être humains ou contrôlés par l’IA."
+      },
+      "rounds": {
+        "title": "Manches",
+        "description": "La partie compte 26 manches. La main commence à 13 cartes et diminue d’une carte à chaque manche jusqu’à 2, reste à 2 pendant quatre manches, puis remonte jusqu’à 13. Chaque manche utilise un jeu neuf de 52 cartes, et le donneur change dans le sens des aiguilles d’une montre à chaque manche.",
+        "chart": "Cartes distribuées à chacune des 26 manches : {sizes}",
+        "round": "Manche {n} : {cards, plural, one {# carte} other {# cartes}}"
+      },
+      "cards": {
+        "title": "Cartes",
+        "description": "L’as est la plus forte et le deux la plus faible : A, R, D, V, 10, 9 et ainsi de suite jusqu’au 2."
+      },
+      "bidding": {
+        "title": "Enchères",
+        "description": "Chaque joueur fait exactement une enchère par manche, en annonçant combien de plis il pense remporter. Les enchères vont de 0 à la taille de la main. On peut annoncer 0, mais pas plus de trois manches de suite. Le plus fort enchérisseur gagne le droit de choisir l’atout (en cas d’égalité, c’est le premier à avoir enchéri).",
+        "dealer": "Le donneur enchérit toujours en dernier et ne peut pas choisir une enchère qui rendrait le total des 4 enchères égal à la taille de la main. Ainsi, quelqu’un va forcément se tromper !",
+        "example": "Par exemple, avec 5 cartes chacun et des enchères de 2, 1 et 1, le donneur peut annoncer n’importe quoi sauf 1."
+      },
+      "trumpSelection": {
+        "title": "Choix de l’atout",
+        "description": "Le gagnant des enchères choisit l’atout de la manche. Les choix possibles sont Trèfle (<black>♣</black>), Carreau (<red>♦</red>), Cœur (<red>♥</red>), Pique (<black>♠</black>) ou Sans atout. En Sans atout, il n’y a pas d’atout pour la manche et les plis sont remportés par la plus forte carte de la couleur demandée."
+      },
+      "trickPlay": {
+        "title": "Jeu des plis",
+        "description": "Le joueur à gauche du donneur entame le premier pli. Il faut fournir la couleur demandée si possible ; sinon, on peut jouer n’importe quelle carte. Si la manche a un atout et que des atouts sont joués, le pli revient au plus fort atout. Sinon, il revient à la plus forte carte de la couleur demandée. Le gagnant du pli entame le suivant. Chaque manche compte exactement autant de plis que la taille de la main.",
+        "example": "Cœur est l’atout. Pique a été demandé, et le petit 3 de cœur bat même l’as de pique !"
+      },
+      "scoring": {
+        "title": "Score",
+        "description": "Chaque pli remporté rapporte +1 point. Si vous remportez exactement le nombre de plis annoncé, vous gagnez un bonus de +10 (même pour une enchère de 0 si vous ne faites aucun pli). Manquer son enchère prive simplement du bonus ; on ne perd jamais de points. Les scores s’additionnent sur les 26 manches. Le ou les joueurs au plus haut total à la fin gagnent.",
+        "examples": "Quelques exemples :",
+        "made": "Enchère 3, 3 plis : 3 + 10 = 13 points",
+        "missed": "Enchère 2, 4 plis : 4 points",
+        "zero": "Enchère 0, 0 pli : 10 points"
+      }
+    },
+    "start": {
+      "kicker": "Préparation",
+      "title": "Lancer une partie",
+      "description": "Du hall à la première carte :",
+      "lobby": {
+        "title": "Le hall",
+        "description": "Le hall, c’est votre point de départ 🏠. Appuyez sur <b>{create}</b> pour ouvrir votre propre table, sur <b>{join}</b> pour une partie qui a une place libre, ou sur <b>{watch}</b> pour suivre une partie en cours. Vos parties sont sous <b>{mine}</b>, et vos parties terminées récemment un peu plus bas."
+      },
+      "invite": {
+        "title": "Inviter des amis",
+        "description": "Dans une partie qui n’a pas commencé, appuyez sur <b>{copy}</b> et envoyez le lien à vos amis. En l’ouvrant, ils arrivent directement dans la partie et peuvent s’asseoir."
+      },
+      "startingGame": {
+        "title": "Commencer la partie",
+        "description": "Chaque joueur appuie sur <b>{ready}</b> ✅ une fois installé. Quand toutes les places sont prises et que tout le monde est prêt, l’hôte appuie sur <b>{start}</b> et les cartes sont distribuées."
+      },
+      "aiPlayers": {
+        "title": "Joueurs IA",
+        "description": "En tant qu’hôte, vous pouvez configurer des 🤖 joueurs IA avant le début de la partie. Ils occupent les places vides pour que vous puissiez jouer à moins de quatre humains. Les joueurs IA sont toujours prêts : seuls vos joueurs humains doivent se déclarer prêts.",
+        "add": "Appuyez sur <b>{add}</b> pour occuper la prochaine place libre. Chaque IA prend une place.",
+        "remove": "Retirez des joueurs IA pour libérer des places pour des humains. D’autres joueurs peuvent alors rejoindre la partie.",
+        "changeType": "Choisissez dans son menu quel joueur IA occupe chaque place. Chacun a son propre style de jeu, et son nom et sa version s’affichent sous sa place.",
+        "available": "Les joueurs IA disponibles aujourd’hui : {names}."
+      }
+    },
+    "table": {
+      "kicker": "Interface",
+      "title": "À la table",
+      "description": "La salle de jeu est divisée en plusieurs zones qui vous aident à jouer et à suivre la partie.",
+      "playerHand": {
+        "title": "Votre main",
+        "description": "🃏 En bas de l’écran, vous voyez vos cartes. Appuyez sur une carte pour la choisir, puis sur <b>{play}</b> pour la jouer. Si la confirmation est désactivée dans vos paramètres, la carte est jouée dès que vous appuyez dessus. Quand c’est votre tour, les cartes que vous ne pouvez pas jouer sont grisées."
+      },
+      "seatCards": {
+        "title": "Places des joueurs",
+        "description": "Autour de la table, chaque joueur a une place qui indique son nom, s’il s’agit d’une IA, son enchère et le nombre de plis remportés dans la manche. Le donneur porte le repère <b>{dealer}</b>, et le joueur dont c’est le tour est mis en évidence."
+      },
+      "trickArea": {
+        "title": "Zone des plis",
+        "description": "Le centre de la table montre le pli en cours. Les cartes s’affichent face visible à mesure qu’elles sont jouées. Quand un pli est terminé, il reste sur la table un court instant pour que vous voyiez qui l’a remporté, et une autre pause a lieu à la fin de chaque manche. Le panneau <b>{lastTrick}</b> à côté de la table le montre ensuite jusqu’à la fin du pli suivant."
+      },
+      "gameInfo": {
+        "title": "Enchères et atout",
+        "description": "Deux petites pastilles en haut de la zone des plis gardent l’essentiel sous vos yeux : le total des enchères face aux cartes distribuées, et l’atout de la manche."
+      },
+      "biddingPanel": {
+        "title": "Panneau d’enchères",
+        "description": "Pendant les enchères, un panneau indique les enchères possibles pour la manche et, si un nombre n’est pas permis, pourquoi. Pendant le choix de l’atout, si vous avez remporté les enchères, vous voyez les atouts au choix."
+      },
+      "scoreSidebar": {
+        "title": "Scores",
+        "description": "À côté de la table sur grand écran, ou en dessous sur petit écran, vous trouvez à qui c’est le tour, la manche, le donneur, l’atout et les enchères, avec les scores de chacun en dessous. Le joueur en tête est mis en évidence. Appuyez sur <b>{history}</b> pour voir l’historique détaillé des scores de toutes les manches."
+      }
+    },
+    "between": {
+      "kicker": "Fonctionnalités",
+      "title": "Aller et venir",
+      "description": "Comment fonctionnent les principales fonctionnalités de Nommie :",
+      "nextGameButton": {
+        "title": "Bouton Partie suivante",
+        "description": "Le bouton <b>{long}</b> de l’en-tête vous emmène à une partie où c’est votre tour, et son badge indique combien de parties vous attendent. Il apparaît quand une autre partie que celle affichée attend votre coup. Sur petit écran, il devient <b>{short}</b> ou simplement sa flèche."
+      },
+      "leavingGame": {
+        "title": "Quitter une partie",
+        "description": "Vous pouvez quitter une partie à tout moment, mais ce qui se passe dépend de si elle a commencé. On vous dit toujours ce qui va se passer avant que vous partiez :",
+        "inLobby": "Si la partie n’a pas commencé, votre place est simplement libérée pour quelqu’un d’autre.",
+        "activeGame": "Si la partie a commencé, un 🤖 joueur IA prend votre place et continue de jouer. Revenez quand vous voulez et appuyez sur <b>{seatBack}</b>.",
+        "last": "Si vous êtes le dernier joueur humain, partir supprime une partie qui n’a pas commencé, ou met fin à une partie en cours.",
+        "spectator": "Si vous êtes spectateur, vous pouvez partir sans confirmation."
+      },
+      "spectators": {
+        "title": "Regarder des parties",
+        "description": "Vous pouvez regarder n’importe quelle partie en spectateur sans y jouer. 👁️ En spectateur, vous voyez les cartes jouées dans les plis et l’état de la partie, mais pas les cartes en main des joueurs, et vous ne pouvez ni enchérir ni jouer. Les spectateurs peuvent partir à tout moment sans gêner la partie."
+      },
+      "gameOver": {
+        "title": "Fin de partie",
+        "description": "Après la dernière manche, les gagnants sont couronnés 🏆, avec les scores finaux de chacun et quelques statistiques, comme la fréquence à laquelle chaque joueur a réussi son enchère. Vos parties terminées restent dans le hall, et <b>{all}</b> vous mène à l’historique complet."
+      }
+    },
+    "settings": {
+      "kicker": "Paramètres",
+      "title": "À votre goût",
+      "description": "Ouvrez <b>{settings}</b> depuis le bouton de compte en haut à droite pour tout régler comme vous l’aimez :",
+      "look": "Choisissez un mode clair ou sombre, et un thème : {standard}, {highRoller} ou {oldtime}.",
+      "language": "Nommie parle {languages}.",
+      "confirm": "Désactivez la confirmation pour jouer une carte d’une seule pression.",
+      "pauses": "Réglez combien de temps un pli terminé reste sur la table, ou désactivez complètement les pauses."
+    }
   }
 }

@@ -1,0 +1,101 @@
+# Settings
+
+A signed-in person's settings: the colour scheme, the theme, the language,
+playing a card at one press, and the pauses. The API is `GetMe`, `SetSetting` and the
+`account` message of `WatchUser` (`docs/api.md`).
+
+## Where the page gets them
+
+The store (`web/src/settings/settings.ts`) is made by `createApp`, outside
+React, and read with `useSettings()`. Its `Shown` has every choice resolved:
+a missing `Settings`, or an enum left unspecified, gives that setting's
+default (system scheme, Standard theme, browser language, confirmation on, 2000 ms, both
+pauses on).
+
+- **The server's settings** come only from the server: `GetMe`, handed to
+  the store before the session says the person is signed in, so the first
+  page is drawn with them; each `account` message on the user stream, which
+  also replaces the user in the session (the header's name and initials);
+  and the answer to `SetSetting`.
+- **The page's own change** is held beside them, for its one setting, and
+  laid on top when read, as a pending move is. It shows at once and is
+  sent as a `SetSetting` naming that setting alone. Calls for one setting go
+  one at a time; while one is unanswered, only the newest value waits, and
+  it goes once the answer arrives unless it equals the value just answered
+  for. Different settings do not wait for each other. A change that leaves
+  what is shown as it is sends nothing.
+- While a change is held, an `account` message cannot move that setting:
+  the tab's own change coming back cannot flick a control pressed twice
+  quickly to its first value. Once the last call has answered, what shows
+  is the latest of that answer and the `account` messages, by arrival. So an
+  `account` message read before the last change but delivered after its
+  answer shows the older value until the next message: `SetSetting` carries
+  no version to tell them apart.
+- **A failed change** returns the setting to the server's value, drops any
+  value waiting, and raises one error toast (none for `UNAUTHENTICATED`). It
+  is not retried. No control is disabled while a call is out.
+- **Signing out**, by "Sign out" or by any call failing `UNAUTHENTICATED`,
+  resets the store: the defaults, nothing pending, answers still due
+  ignored. The sign-in page so follows the device's scheme and the
+  browser's language. A start that failed for another reason changes
+  nothing.
+
+## What each one does
+
+- **Language:** with a locale chosen, the page and the document's `lang` are
+  in it; with "browser", the browser's languages decide
+  (`docs/web-app.md`, "Text and languages").
+- **Colour scheme:** light or dark is set as the root element's inline
+  `color-scheme`, which the tokens' `light-dark()` follow; with system it is
+  unset and the device decides.
+- **Theme:** High Roller and Oldtime are set as the root's `data-theme`
+  (`high_roller`, `oldtime`); Standard has none. Every difference is in the
+  styles (`docs/web-app.md`, "Styles"); no component reads the theme but
+  the settings page. Theme and colour scheme are independent: each theme
+  has a light and a dark look.
+- **Card confirmation and pauses:** `docs/game-room.md`.
+
+## The browser's copy
+
+While someone is signed in, `localStorage` holds the colour scheme under
+`nommie.colour_scheme` (`light` or `dark`; none for system), the theme
+under `nommie.theme` (`high_roller` or `oldtime`; none for Standard) and the
+locale
+under `nommie.locale` (a locale's code; none for browser), following every
+change. It is a hint for the moments before `GetMe` answers; the server's
+settings overwrite it.
+
+- The store starts from it, so the loading line is in the chosen language.
+- An inline script in the head of `web/index.html` sets the root's
+  `color-scheme` and `data-theme` from it before the first paint, so a dark
+  choice on a light device, or a theme, does not flash. It reads only those
+  two entries, each alone having its effect. It is classic, not a module, and sits before
+  any stylesheet or module script.
+- Any other content of an entry is ignored, and a storage that throws
+  on every call changes nothing else.
+- Signed out, every entry is removed and the root's `color-scheme` and
+  `data-theme` are unset, so the sign-in page is in Standard. Each tab does this for itself when it learns it is signed out.
+
+## The settings page
+
+`/settings`, reached from the account menu, is one column of cards, at most
+`--page-width-medium` wide: colour scheme, theme, language, card
+confirmation and pauses (`web/src/settings/SettingsPage.tsx`).
+
+- The colour scheme and the language are groups of buttons with
+  `aria-pressed`, the default last after a rule with "or". With system or
+  browser in force, a line says what it resolves to, following the device.
+- The theme is a group of three buttons, Standard, High Roller and Oldtime,
+  with no default set apart.
+- Each language is listed under its own name, with its name in the language
+  shown beneath, so that someone in a language they cannot read finds their
+  own.
+- Card confirmation is a switch (`role="switch"`).
+- **The pause's length** is typed in seconds. Valid text is optional spaces
+  round one or two digits, optionally followed by "." or "," and one digit,
+  giving at most 10 (`web/src/settings/seconds.ts`). It is sent, in whole
+  milliseconds, on Enter and on leaving the field. The field holds the
+  person's text from their first edit until a valid Enter or leaving; text
+  that is not valid is flagged (`aria-invalid` and a message tied with
+  `aria-describedby`) and kept, never put back. With no text of theirs it
+  shows the length in force, with the language's decimal mark.

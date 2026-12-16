@@ -15,6 +15,7 @@
 }
 
 .title {
+  composes: title from "../styles/title.module.css";
   font-size: var(--font-size-title);
   font-weight: 600;
 }
@@ -46,4 +47,10 @@
     auto-fill,
     minmax(min(100%, calc(var(--part-width) * 1.5)), 1fr)
   );
+}
+
+/* The finished games' link to the history page. */
+.all {
+  color: var(--color-text);
+  font-weight: 600;
 }

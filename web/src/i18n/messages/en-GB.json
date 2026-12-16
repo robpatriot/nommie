@@ -18,7 +18,9 @@
     "signingOut": "Signing out…",
     "brand": {
       "menu": "Nommie navigation menu",
-      "lobby": "Lobby"
+      "lobby": "Lobby",
+      "admin": "Admin",
+      "guide": "Guide"
     },
     "trail": {
       "label": "Breadcrumb",
@@ -32,7 +34,9 @@
       "long": "Next Game",
       "short": "Next",
       "spoken": "Next game, {count} waiting"
-    }
+    },
+    "settings": "Settings",
+    "history": "History"
   },
   "notFound": {
     "title": "Page not found",
@@ -77,6 +81,11 @@
       "toWatch": {
         "title": "Games to watch",
         "empty": "No games currently in progress."
+      },
+      "finished": {
+        "title": "Recently finished",
+        "empty": "No finished games yet.",
+        "all": "All finished games"
       }
     },
     "card": {
@@ -314,7 +323,8 @@
       "waiting": "Waiting for {name}",
       "chosen": "Play card: {card}",
       "anyCard": "Any card",
-      "anyCardFull": "Any card can be played"
+      "anyCardFull": "Any card can be played",
+      "tapToPlay": "Tap a legal card to play immediately"
     },
     "panel": {
       "yourTurn": "Your turn",
@@ -403,5 +413,297 @@
     "INVALID_CURSOR": "This list has changed. Reload it to start again from the top.",
     "NETWORK_ERROR": "Couldn’t connect. Check your connection and try again.",
     "UNKNOWN": "Something went wrong."
+  },
+  "settings": {
+    "title": "Settings",
+    "separator": "or",
+    "colourScheme": {
+      "kicker": "Display",
+      "title": "Colour Scheme",
+      "description": "Choose how Nommie looks across all devices. The colour scheme setting applies everywhere you’re signed in.",
+      "light": {
+        "label": "Light",
+        "description": "Bright background with dark text."
+      },
+      "dark": {
+        "label": "Dark",
+        "description": "Dim background that is easier on eyes at night."
+      },
+      "system": {
+        "label": "Use system default",
+        "description": "Automatically align with your device setting."
+      },
+      "usingSystem": "Using your system default: {scheme}."
+    },
+    "theme": {
+      "kicker": "Display",
+      "title": "Theme",
+      "description": "Choose the look of the table and the pages. Each theme has a light and a dark version.",
+      "standard": {
+        "label": "Standard",
+        "description": "The green felt of a classic card table."
+      },
+      "high_roller": {
+        "label": "High Roller",
+        "description": "Las Vegas in deep red and gold."
+      },
+      "oldtime": {
+        "label": "Oldtime",
+        "description": "Burgundy and cream, with a touch of art deco."
+      }
+    },
+    "language": {
+      "kicker": "Language",
+      "title": "Language",
+      "description": "Choose the language Nommie uses for menus, buttons, and game prompts.",
+      "browser": {
+        "label": "Use browser default",
+        "description": "Automatically use your device language"
+      },
+      "own": {
+        "en-GB": "English (UK)",
+        "fr-FR": "Français",
+        "de-DE": "Deutsch",
+        "es-ES": "Español",
+        "it-IT": "Italiano"
+      },
+      "name": {
+        "en-GB": "English",
+        "fr-FR": "French",
+        "de-DE": "German",
+        "es-ES": "Spanish",
+        "it-IT": "Italian"
+      },
+      "usingBrowser": "Using your device language: {language}."
+    },
+    "confirmCardPlay": {
+      "kicker": "Gameplay",
+      "title": "Card confirmation",
+      "description": "Keep the confirmation button if you prefer a two-step action, or turn it off to play a legal card immediately when you click it.",
+      "on": {
+        "title": "Confirmation required",
+        "description": "Play button is shown. Pick a card, then confirm."
+      },
+      "off": {
+        "title": "Auto-play cards",
+        "description": "Skips the confirmation button. Clicking a legal card plays it immediately."
+      }
+    },
+    "pauses": {
+      "kicker": "Gameplay",
+      "title": "Pauses",
+      "description": "How long a completed trick stays on the table, and when.",
+      "length": "Length (seconds)",
+      "help": "0 means no pause.",
+      "invalid": "Enter a number of seconds from 0 to 10, with at most one decimal place.",
+      "betweenTricks": "Pause after each trick",
+      "atRoundEnd": "Pause at the end of each round"
+    }
+  },
+  "history": {
+    "title": "Game history",
+    "description": "Every finished game you played in, newest first.",
+    "empty": "You haven’t finished a game yet.",
+    "showMore": "Show more",
+    "loadingMore": "Loading…",
+    "row": {
+      "view": "View game",
+      "winner": "Winner"
+    }
+  },
+  "admin": {
+    "sections": {
+      "label": "Admin sections",
+      "users": "Users",
+      "audit": "Audit log"
+    },
+    "users": {
+      "search": "Search by name or email",
+      "noMatches": "No users match your search.",
+      "id": "ID {id}",
+      "joined": "Joined <time>{date}</time>",
+      "admin": "Admin"
+    },
+    "grant": {
+      "button": "Grant admin",
+      "title": "Make {name} an admin?",
+      "body": "{email} will be able to see everyone’s email, delete any game, and grant or revoke admin.",
+      "working": "Granting…"
+    },
+    "revoke": {
+      "button": "Revoke admin",
+      "title": "Revoke {name}’s admin role?",
+      "body": "{email} will become an ordinary user.",
+      "working": "Revoking…"
+    },
+    "cancel": "Cancel",
+    "audit": {
+      "empty": "Nothing has been recorded yet.",
+      "granted": "{actor} made {target} an admin.",
+      "revoked": "{actor} revoked {target}’s admin role.",
+      "deleted": "{actor} deleted the game “{game}”.",
+      "bootstrapped": "{target} became an admin on signing in, as there was no other.",
+      "unknown": "A change this page doesn’t know was recorded.",
+      "person": "{name}: ID {id}",
+      "phase": {
+        "notStarted": "Not started",
+        "inProgress": "In progress",
+        "finished": "Finished",
+        "abandoned": "Abandoned"
+      }
+    },
+    "only": {
+      "title": "Admins were led, and you haven’t got one.",
+      "body": "This page is for admins only."
+    }
+  },
+  "guide": {
+    "title": "Player Guide",
+    "description": "Learn how to play Nommie and find your way around the table, the lobby and your settings. Pull up a chair! 🃏",
+    "toc": {
+      "title": "Contents",
+      "rules": "How to Play Nommie",
+      "start": "Getting a Game Going",
+      "table": "At the Table",
+      "between": "Coming and Going",
+      "settings": "Making It Yours"
+    },
+    "nutshell": {
+      "title": "Nommie in a nutshell",
+      "players": "4 players",
+      "rounds": "26 rounds",
+      "bid": "Guess how many tricks you’ll take",
+      "bonus": "Get it exactly right for a +10 bonus 🎯"
+    },
+    "rules": {
+      "kicker": "Game Rules",
+      "title": "How to Play Nommie",
+      "description": "Nommie is a 4-player trick-taking card game with bidding. Here are the core rules:",
+      "players": {
+        "title": "Players",
+        "description": "The game is always played with exactly 4 players in a fixed clockwise order. Players can be human or AI-controlled."
+      },
+      "rounds": {
+        "title": "Rounds",
+        "description": "The game consists of 26 rounds. The hand starts at 13 cards and shrinks by one each round down to 2, stays at 2 for four rounds, then grows back to 13. Each round uses a fresh 52-card deck, and the dealer rotates clockwise each round.",
+        "chart": "Cards dealt in each of the 26 rounds: {sizes}",
+        "round": "Round {n}: {cards, plural, one {# card} other {# cards}}"
+      },
+      "cards": {
+        "title": "Cards",
+        "description": "Aces are high and twos are low: A, K, Q, J, 10, 9 and so on down to 2."
+      },
+      "bidding": {
+        "title": "Bidding",
+        "description": "Each player must make exactly one bid per round, predicting how many tricks they’ll win. Valid bids are from 0 to the hand size. A player may bid 0, but cannot do so more than three rounds in a row. The highest bidder wins the right to select trumps (ties go to the earliest bidder).",
+        "dealer": "The dealer always bids last and cannot choose a bid that would make the total of all 4 bids equal to the hand size. That way, someone is always going to miss!",
+        "example": "For example, with 5 cards each and bids of 2, 1 and 1 so far, the dealer can bid anything except 1."
+      },
+      "trumpSelection": {
+        "title": "Trump Selection",
+        "description": "The winning bidder chooses the trump suit for that round. Valid choices are Clubs (<black>♣</black>), Diamonds (<red>♦</red>), Hearts (<red>♥</red>), Spades (<black>♠</black>), or No Trumps. If No Trumps is chosen, there are no trump cards for that round and tricks are won by the highest card of the lead suit."
+      },
+      "trickPlay": {
+        "title": "Trick Play",
+        "description": "The player to the left of the dealer leads the first trick. Players must follow suit if able; otherwise they may play any card. If the round has a trump suit and any trump cards are played, the trick is won by the highest trump. Otherwise, the trick is won by the highest card of the lead suit. The trick winner leads the next trick. Each round has exactly as many tricks as the hand size.",
+        "example": "Hearts are trumps. Spades were led, and the little 3 of hearts beats even the ace of spades!"
+      },
+      "scoring": {
+        "title": "Scoring",
+        "description": "Each trick won gives you +1 point. If you win exactly as many tricks as you bid, you gain a +10 bonus (this applies even to a bid of 0 if you take no tricks). Missing your bid means you simply don’t receive the bonus; you never lose points. Scores are cumulative across all 26 rounds. The player(s) with the highest total score at the end wins.",
+        "examples": "A few examples:",
+        "made": "Bid 3, won 3: 3 + 10 = 13 points",
+        "missed": "Bid 2, won 4: 4 points",
+        "zero": "Bid 0, won 0: 10 points"
+      }
+    },
+    "start": {
+      "kicker": "Setup",
+      "title": "Getting a Game Going",
+      "description": "From the lobby to the first card:",
+      "lobby": {
+        "title": "The Lobby",
+        "description": "The lobby is home base 🏠. Press <b>{create}</b> to set up a table of your own, <b>{join}</b> a game that has a free seat, or <b>{watch}</b> any game in progress. Your own games are under <b>{mine}</b>, and your recently finished games are further down."
+      },
+      "invite": {
+        "title": "Inviting Friends",
+        "description": "In a game that hasn’t started yet, press <b>{copy}</b> and send the link to your friends. Opening it takes them straight to the game, where they can take a seat."
+      },
+      "startingGame": {
+        "title": "Starting the Game",
+        "description": "Each player presses <b>{ready}</b> ✅ once they’re settled. When every seat is filled and everyone is ready, the host presses <b>{start}</b> and the cards are dealt."
+      },
+      "aiPlayers": {
+        "title": "AI Players",
+        "description": "As the game host, you can configure 🤖 AI players before the game starts. AI players fill empty seats so you can start a game with fewer than four human players. AI players are always marked ready, so you only need your human players to press ready.",
+        "add": "Press <b>{add}</b> to fill the next free seat. Each AI takes one open slot.",
+        "remove": "Remove AI players to free seats for human players. Other players can then join the game.",
+        "changeType": "Pick which AI player sits in each seat from its menu. Each one has its own style of play, and its name and version show under its seat.",
+        "available": "The AI players you can choose from today: {names}."
+      }
+    },
+    "table": {
+      "kicker": "Interface",
+      "title": "At the Table",
+      "description": "The game room is divided into several key areas that help you play and track the game.",
+      "playerHand": {
+        "title": "Your Hand",
+        "description": "🃏 At the bottom of the screen, you’ll see your cards. Press a card to choose it, then press <b>{play}</b> to play it. If card confirmation is turned off in your settings, a card is played as soon as you press it. When it’s your turn, the cards you can’t play are dimmed."
+      },
+      "seatCards": {
+        "title": "Player Seats",
+        "description": "Around the table, each player has a seat showing their name, whether they’re an AI, their bid and how many tricks they’ve won this round. The dealer has a <b>{dealer}</b> marker, and the player whose turn it is is highlighted."
+      },
+      "trickArea": {
+        "title": "Trick Area",
+        "description": "The centre of the table shows the current trick being played. Cards are displayed face-up as they’re played. When a trick is complete, it stays on the table for a short pause so you can see who won it, and there’s another pause at the end of each round. The <b>{lastTrick}</b> panel beside the table then shows it until the next trick is done."
+      },
+      "gameInfo": {
+        "title": "Bids and Trumps",
+        "description": "Two small pills at the top of the trick area keep the key facts in view: how many tricks have been bid against the cards dealt, and the trump suit for the round."
+      },
+      "biddingPanel": {
+        "title": "Bidding Panel",
+        "description": "During the bidding phase, a panel shows the bids you can make for that round and, if a number isn’t allowed, why not. During trump selection, if you won the bid, you’ll see options to choose the trump suit."
+      },
+      "scoreSidebar": {
+        "title": "Scores",
+        "description": "Beside the table on wide screens, or below it on narrow ones, you’ll find whose turn it is, the round, the dealer, the trump and the bids so far, with everyone’s scores underneath. The leader is highlighted. Press <b>{history}</b> to see a detailed history of scores across all rounds."
+      }
+    },
+    "between": {
+      "kicker": "Features",
+      "title": "Coming and Going",
+      "description": "Understanding how key features work in Nommie:",
+      "nextGameButton": {
+        "title": "Next Game Button",
+        "description": "The <b>{long}</b> button in the header takes you to a game where it’s your turn, and its badge shows how many games are waiting for you. It appears when you have another game, besides the one you’re looking at, that is waiting for your move. On small screens it shortens to <b>{short}</b> or just its arrow."
+      },
+      "leavingGame": {
+        "title": "Leaving a Game",
+        "description": "You can leave a game at any time, but what happens depends on whether the game has started. You’ll always be told what will happen before you leave:",
+        "inLobby": "If the game hasn’t started, your seat is simply freed for someone else.",
+        "activeGame": "If the game has started, a 🤖 AI player will take over your seat and keep playing. Come back to the game whenever you like and press <b>{seatBack}</b>.",
+        "last": "If you’re the last human player, leaving deletes a game that hasn’t started, or ends one that has.",
+        "spectator": "If you’re spectating, you can leave without any confirmation."
+      },
+      "spectators": {
+        "title": "Spectating Games",
+        "description": "You can watch any game as a spectator without joining as a player. 👁️ As a spectator, you can see the cards as they are played in tricks and the game state, but you cannot see cards in players’ hands and you cannot take part in bidding or playing. Spectators can leave at any time without affecting the game."
+      },
+      "gameOver": {
+        "title": "Game Over",
+        "description": "After the last round, the winners are crowned 🏆 with everyone’s final scores and a few stats, such as how often each player made their bid. Your finished games stay in the lobby, and <b>{all}</b> takes you to the full history."
+      }
+    },
+    "settings": {
+      "kicker": "Settings",
+      "title": "Making It Yours",
+      "description": "Open <b>{settings}</b> from the account button at the top right to set things up just the way you like:",
+      "look": "Choose a light or dark colour scheme, and a theme: {standard}, {highRoller} or {oldtime}.",
+      "language": "Nommie speaks {languages}.",
+      "confirm": "Turn card confirmation off to play a card with a single press.",
+      "pauses": "Set how long a finished trick stays on the table, or turn the pauses off altogether."
+    }
   }
 }

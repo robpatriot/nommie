@@ -14,6 +14,9 @@ two.
   Docker 29 with Compose. Docker works only while Docker Desktop is running
   on the host. Caddy is not installed. `sqlc` and `goose` need no install:
   `sqlc` is a Go tool in `go.mod` and `goose` an ordinary dependency.
+- **`gopls`**, in `~/go/bin`, serves the Go language server that
+  `.claude/settings.json` enables for Claude Code (the `gopls-lsp` plugin).
+  It is not pinned; any recent version works.
 - A fresh machine needs Buf at the version in `.buf-version`;
   `scripts/require-buf` prints the command. The automatic dependency
   updates do not cover that file. `sqlc` needs a C compiler the first time
@@ -86,6 +89,9 @@ Playwright's headless shell is at
   background. That hook does run in a new session, and leaves Postgres
   healthy with the development database present. If Docker is nonetheless
   down, start it with `setsid dockerd >/tmp/dockerd.log 2>&1 &`.
+- The setup script does not install `gopls`, so the Go language server
+  that `.claude/settings.json` enables does not start there. Open: whether
+  to add `go install golang.org/x/tools/gopls@latest` to it.
 - Tools come from GitHub's release downloads. The network allows GitHub, the
   package registries and `vuln.go.dev` and nothing else, so the install
   command `scripts/lint` prints cannot run there: the proxy refuses
@@ -120,9 +126,12 @@ Playwright's headless shell is at
 ## CI
 
 - CI's time is compiling, not testing: with a warm build cache both test
-  tiers take about ten seconds together. If a step of `checks` downloads
-  modules or takes half a minute again, look at which job saved the cache
-  (`gh cache list`) before looking at the tests.
+  tiers take about ten seconds together. If a step of `lint` or
+  `backend-tests` downloads modules or takes half a minute again, check
+  with `gh cache list` that `main` holds that job's Go cache
+  (`go-lint-…` or `go-backend-tests-…`) for the present hash of `go.mod`
+  and `go.sum` before looking at the tests. A key is saved once, so a
+  cache saved long ago may be stale for the code it compiles.
 - After a change to what is cached, delete the old cache on `main`, or it is
   restored until the key next changes. Caches belong to a branch: one saved
   by a pull request serves that pull request alone, and the one every branch

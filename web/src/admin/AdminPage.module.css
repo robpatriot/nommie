@@ -1,0 +1,53 @@
+/* One column, at most the medium page's width. */
+.page {
+  display: grid;
+  gap: var(--space-6);
+  justify-items: stretch;
+  max-width: var(--page-width-medium);
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-4);
+}
+
+/* A modal dialog among them keeps the browser's margin, which centres it. */
+.page > :not(dialog) {
+  margin: 0;
+}
+
+/* The sections, as a row of pills over a rule. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--color-border) 60%, transparent);
+}
+
+.tab {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-large);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.tab:hover {
+  background: color-mix(in srgb, var(--color-muted) 50%, transparent);
+  color: var(--color-text);
+}
+
+.tab[aria-current="page"] {
+  background: var(--color-highlight);
+  color: var(--color-text);
+}
+
+.title {
+  composes: title from "../styles/title.module.css";
+  font-size: var(--font-size-display);
+}
+
+/* "Show more", centred under a list. */
+.page > button {
+  justify-self: center;
+}

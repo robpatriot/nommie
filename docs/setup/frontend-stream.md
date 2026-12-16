@@ -1,14 +1,10 @@
 # Front end: the rest of step 7
 
-Step 7 is the front end, planned as eight steps. The first seven are
-done: the layout function, the app's foundations, the live-state object,
-the read-only table, moves, pauses with the displayed moment, and the
-setup screen, the room's actions, Game Over and the tests in a real
-browser, described in `docs/table-layout.md`, `docs/web-app.md`,
-`docs/live-state.md`, `docs/game-room.md` and `docs/testing.md`. The first
-part of the eighth, the lobby and the header, is done too
-(`docs/lobby.md`, and "Who is signed in" in `docs/web-app.md`). This file
-holds what is left.
+Step 7 is the front end. What is built is described in
+`docs/table-layout.md`, `docs/web-app.md`, `docs/live-state.md`,
+`docs/game-room.md`, `docs/lobby.md`, `docs/history.md`, `docs/admin.md`,
+`docs/settings.md`, `docs/guide.md` and `docs/testing.md`. Every step is
+done; this file holds the points left open.
 
 Read before working here: the decisions D-05, D-33 to D-37 and D-42,
 with "Errors" in `docs/api.md`. Read
@@ -22,69 +18,15 @@ building it.
 **v2's look is the starting point (D-33).** Plan each part to look and
 behave as v2's did, written afresh. Then propose improvements one at a
 time, each with its reason, and build those agreed. Do not design a new
-look from the decisions alone: the first plan for moves did, and was
-turned down.
-
-## The steps left
-
-**The eighth step: the lobby lists, the history, settings, admin and the
-guide.** The back end for all of them is built (`docs/api.md`). It is done
-in parts, in the order below, the lobby and the header having come first, each with its own design session, branch
-and pull request. They barely touch one another, so each is a diff that can
-be read at one sitting, and a fault in one holds up none of the others.
-
-1. **Settings, on the standard theme alone.** The account kept current
-   from the user stream, the settings page, the language, the colour
-   scheme, playing a card at one press, and the pauses. The choice of
-   theme comes with the themes.
-   - The settings page's link goes in the account menu
-     (`web/src/app/Header.tsx`), which holds "Sign out" alone until then.
-   - **Playing a card at one press** is the card-confirmation setting
-     switched off (D-36). Build it with the settings: no play button, a
-     press on a playable card plays it, and v2's status line shows under
-     the hand's title ("Tap a legal card to play immediately", "Waiting
-     for {name}", "Pausing..."). The line was liked; do not drop it.
-   - The pause settings replace the source of `DEFAULT_PAUSES`
-     (`web/src/live/display.ts`), which `createApp` passes to the games'
-     registry, and nothing else.
-   - **Settings** are described in `docs/api.md` and
-     `docs/live-updates.md` (the `account` message). The pause length is
-     whole milliseconds, 0 to 10000: the settings page shows and takes it
-     in seconds, with one decimal place at most ("2", "1.5"), and
-     converts. Nobody is asked for milliseconds.
-   - **To raise in this part's design:** the page is static, so its first
-     paint comes before `GetMe` answers. v2 avoided a flash of the wrong
-     theme by keeping the theme and colour scheme in `localStorage`, read
-     by a small script before the first paint, and the locale in a cookie.
-     v2 also kept tabs of one browser in step through the `storage` event,
-     applying what it heard without writing it back. Here the `account`
-     message does that for every tab and device, and it reaches the tab
-     that made the change too: decide how that tab treats its own change
-     coming back, so that a control changed twice quickly does not flick
-     to the first value. Decide too what a signed-out page shows, which has
-     no stream: v2 put the defaults back on signing out.
-2. **The history.** The lobby's five finished games and the page of all of
-   them. Add TanStack Query here (D-34), the first part with plain
-   request-and-response data.
-   - The lobby's five finished games come from `ListFinishedGames`
-     (`docs/api.md`), fetched when the lobby opens and not refreshed while
-     it shows (D-26), and go on the lobby page (`web/src/lobby`). The
-     history page pages through the same call.
-3. **Admin.** The search of users, granting and revoking the admin role,
-   and the audit log (`docs/api.md`, "Admin").
-   - "Admin" goes in the brand's menu, for an admin alone, beside "Lobby".
-   - **To raise:** v2 drew an amber ring round an admin's initials on the
-     account button. It was left out of the header so far.
-4. **The themes.** There are three, standard, high roller and oldtime, and
-   oldtime is offered openly, unlike v2, which defined it and hid it: it
-   has never been judged as a theme on offer. By this part the switching
-   is built, so the work is the look alone, each theme agreed by eye.
-5. **The guide.** Last, because it describes the lobby, the settings and
-   the "Next Game" button, which are settled by then. "Guide" goes in the
-   brand's menu.
+look from the decisions alone.
 
 ## Open in any step
 
+- **To raise:** the display name has no field. The settings page would be
+  its home; `SetDisplayName` is built (`docs/api.md`).
+- **To judge by eye in the table gallery** (`/dev/table?confirm=off`): the
+  one-press status line in the strip, in the button's place, at the
+  smallest cards and in German, where it is cut short with an ellipsis.
 - **To judge on a real phone:** where the side column is below the table,
   the bid and trump panel is below the hand, as in v2. The bid field, and
   the first trump tile, take the focus on the viewer's turn, which scrolls
@@ -93,8 +35,8 @@ be read at one sitting, and a fault in one holds up none of the others.
   (bottom, left, top, right), as v2's did. Under the stacked seats of a
   narrow screen the words match nothing on the table.
 - **To raise:** in es-ES at the narrowest screens a seat's "Apuesta 2" and
-  "Bazas 0" are cut off at the seat's edges. It predates moves.
-- Every size is in `METRICS`, chosen by arithmetic and not changed since.
+  "Bazas 0" are cut off at the seat's edges.
+- Every size is in `METRICS`, chosen by arithmetic and never judged by eye.
   To judge: the largest card, `cardWidthMax` (88 px), leaves a large window
   mostly empty.
 - To try: a slight rotation of each card of the cross (D-36).
@@ -125,6 +67,31 @@ be read at one sitting, and a fault in one holds up none of the others.
 - **To check in a real browser:** the ➕ of the lobby's "Create game" and
   the 🃏 of the brand showed as a box and an odd glyph in a headless
   browser, likely for want of an emoji font there.
+- **To judge by eye in the history gallery** (`/dev/history`): the
+  finished games' rows at each width and in each language, the long
+  names' fixture above all. Not yet looked at.
+- **To judge in a real browser:** "Show more" on the history page is
+  disabled while its request is out, and the page puts the focus back on
+  it when it stays. Whether a browser moved the focus away while it was
+  disabled has not been seen.
+- **To judge by eye in the admin gallery** (`/dev/admin`): looked at in
+  headless Chromium at each width, in German and French and in the dark
+  scheme. Not yet judged: the joke's heading at display size on a phone
+  (five lines in French at 320 px), and the 🔑 of the ace, which headless
+  Chromium drew as a box for want of an emoji font.
+- **To check by hand on local staging** (`scripts/staging up`), the admin
+  pages' one pass, not yet made: sign in as its admin,
+  `admin@example.test`, and in a second browser profile as someone else.
+  The account button's amber ring shows for the admin and not for the
+  other. Granting gives the other the ring and the brand menu's "Admin"
+  with no reload; revoking takes both away and puts the "Admins were led"
+  page in place of an admin page left open. The audit log lists both
+  changes. Look in both colour schemes, and at a focused account button,
+  whose focus outline in the dark scheme is close to the ring's amber.
+  Nothing else checks the ring: the tests load no CSS.
+- **To judge by eye:** Oldtime's titles are wider, in capitals; a long
+  game's name on a lobby card or the setup screen wraps sooner than in the
+  other themes.
 - **To judge by eye in the gallery:** the marks of a hold (the winning
   card's ring, the winner's seat tint, the "Won" pill tinted for a bid made
   or missed, the points pill), the "Last trick" panel, and the score sheet
@@ -174,60 +141,27 @@ be read at one sitting, and a fault in one holds up none of the others.
   first. Alone, one return to the game's page moves the second to the
   other; with the fault tests opening connections at the same time, where
   it lands is close to chance.
-
 - jsdom (31) implements no `showModal()` or `close()` on `<dialog>`. The
   test setup stands in for both; the dialog handles Escape and the
   backdrop itself so its tests exercise its own code.
 - A control inside a table's `<caption>` becomes part of the table's
   accessible name. The scores' "History" button sits outside the table.
+- A component holding TanStack Router's `Link` throws when no router is
+  above it. A gallery that shows one wraps it in `RouterContextProvider`
+  with the app's router on a memory history (`web/src/dev/HistoryGallery.tsx`).
+- A request the lobby makes as it opens shows up in every test that counts
+  the calls made on going home. Those tests filter out what the lobby asks
+  for by itself, by procedure name; a new such request is added to each
+  filter (search the tests for `/WatchLobby`).
+- use-intl types a plain argument of `t.rich` as text, not an element. To
+  set an element into a sentence, wrap its text in a tag of the message
+  ("Joined <time>{date}</time>") and give the tag as a function
+  (`web/src/admin/UserRow.tsx`).
+- A CSS module class that `composes` another file's class cannot override
+  that class's properties: the order of the two files is not fixed. Raise
+  the specificity instead (`.marker.admin` in
+  `web/src/admin/rows.module.css`).
 - `react-hooks/refs` refuses a custom hook that returns a ref with the
   handlers that use it, even when the ref is read only in those handlers.
   Keep the ref and its handlers in one component, as `ConfirmedButton`
   does.
-
-## v2's tests of moves
-
-Step 5 went through section K of `v2-test-scenarios.md` (bidding, trump
-selection, trick play, optimistic updates, rollback, action dispatch, phase
-controls) and the game room's lines of section G (D-41). Each line has a
-test in `web/src/game/moves.test.tsx`, `web/src/live/pendingMove.test.ts`
-or `web/src/table/withPending.test.ts`, except these, which no longer
-apply:
-
-- A bid out of range clamped on blur and on submit: a typed bid is never
-  changed (D-36).
-- "Bid must be at least {min}": the least is always 0 and the field takes
-  only digits.
-- The allowed range shown before the viewer's turn: the server lists the
-  bids only on it, and the page holds no rule.
-- The submit button named after the value ("Submit bid of 4"), and reading
-  "Submitting" while pending: the form goes as soon as the bid is made.
-- The previous round's bids on the seats and "Last round's final position"
-  during bidding: the seats show this round's bids (D-33), and the last
-  trick is held for the pause, not for the whole of bidding.
-- "Hand will appear once available" for an empty hand: an empty hand keeps
-  its place and says nothing.
-- The "Legal cards:" hint: replaced by "Any card" (D-36).
-- Playing with confirmation off, and "Pausing..." in the status line under
-  the hand: step 8. "Pausing..." on the strip's button is tested with the
-  pauses.
-- A toast on a successful bid, trump or card (D-36).
-- Every rollback test: nothing is edited locally, so nothing is rolled
-  back. The tests of a refused move stand in their place.
-- A bid with no game held shows a toast: no control exists without a game.
-
-## v2's tests of pauses and the history
-
-Step 6 went through the lines of `v2-test-scenarios.md` on the held trick
-and the score history. "Pausing..." on the disabled play button, the last
-trick shown between rounds, and the score sheet's rows have tests in
-`web/src/game` and `web/src/live`. These no longer apply:
-
-- The Bidding view's "Last round's final position": the seats show this
-  round's bids, and the last trick is held for the pause, not for the whole
-  of bidding.
-- The "Show score history" button disabled while history loads: nothing is
-  fetched, so there is no loading state.
-- History fetched once when the room mounts, refreshed on return, and
-  refetched when the cache ends before the final round: the history is
-  read from the snapshot.

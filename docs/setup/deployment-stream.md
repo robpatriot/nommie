@@ -39,31 +39,21 @@ is settled.
 
 ## The Swarm spike
 
-A throwaway spike, run on 2026-12-13 on the development machine (Docker
-Desktop 29.10.1 in WSL2, Caddy 2.11.9, Postgres 18.7), showed that the
-one-shot steps work as Swarm jobs and that rolling updates keep streams and
-calls working. Both are now built into `deploy/` (`docs/staging.md`, and
-record 36 in `docs/adr/`). Its files are on the unmerged branch
-`spike-swarm`, under `spike/`. **Keep the branch** until the check of
-callers' addresses on the production host is done: it holds the only copy
-of `spike/address/`. Delete it then.
+A throwaway spike on the development machine showed that the one-shot steps
+work as Swarm jobs and that rolling updates keep streams and calls working;
+both are built into `deploy/` (`docs/staging.md`, ADR 0036). Its files are
+on the unmerged branch `spike-swarm`, under `spike/`. **Keep the branch**
+until the check of callers' addresses on the production host is done: it
+holds the only copy of `spike/address/`. Delete it then.
 
 ### Rolling updates and streams
 
-Updated start-first, one task at a time, with the backend's health check
-and `stop_grace_period: 15s`. A page held `WatchUser` open throughout while
-a loop called `GetMe` every 100 ms; one replica and two, twelve updates in
-all.
-
-- Reaching the backends **by the service's name** did as well as by the
-  tasks' own addresses (`dynamic a tasks.backend 8080`), so the name is
-  used.
-- Every stream on a stopping task ended within 10 ms of its SIGTERM and was
-  working again within 10 ms more, on a task not being stopped.
-- No unary call failed (about 6,700), and no request reached a task after
-  its SIGTERM. Old tasks exited 0.27 to 0.42 s after SIGTERM.
-- One replica, updated start-first, did as well as two: the new task is
-  ready before the old one stops. This bears on O-32.
+Start-first, one task at a time, with the backend's health check and
+`stop_grace_period: 15s`, reaching the backends by the service's name:
+every stream on a stopping task ended at its SIGTERM and was working again
+within milliseconds on another task, and no unary call failed. One replica,
+updated start-first, did as well as two: the new task is ready before the
+old one stops. This bears on O-32.
 
 ### Callers' addresses: deferred to the production step
 
@@ -192,7 +182,7 @@ today it pauses.
 At go-live, before any page is served to players, restore the comparison
 of the API's definitions with `main` in `scripts/lint`:
 `buf breaking --against '.git#ref=origin/main'`, with a check that
-`origin/main` has been fetched, and give the `checks` job in
+`origin/main` has been fetched, and give the `lint` job in
 `.github/workflows/ci.yml` the full history again (`fetch-depth: 0`), so
 that CI has `main` to compare with. It was removed while nothing was deployed,
 so that a field could change type in place; `buf.yaml` still holds its
@@ -201,8 +191,8 @@ fails the lint.
 
 ## Records
 
-`docs/adr/` takes a record when the work it describes is finished. Record
-36, the order of a deploy, came with local staging. When each step is built, write records for the decisions of
+`docs/adr/` takes a record when the work it describes is finished. When
+each step is built, write records for the decisions of
 2026-12-12 that it carries out: Swarm on one host (or the fallback), the
 version as the name of a tag, and backups, at step 9; the nudged pull at
 step 10.

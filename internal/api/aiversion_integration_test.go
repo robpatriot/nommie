@@ -10,6 +10,7 @@ import (
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 
+	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/storage"
@@ -25,6 +26,20 @@ func (g *gameEnv) pregameWithAIs(host *gamer) int64 {
 		gok(host, g.client.AddAI, &nommiev1.AddAIRequest{GameId: id, Version: host.current(id), Personality: pRandom, Difficulty: dStrong})
 	}
 	return id
+}
+
+// finishedWithAIs stores a finished game that the host sat in the first seat of
+// and three AI players of the personality, each at strong and version 1.0, held
+// in the other seats: a copy of the fixture game. It returns the game's id.
+func (g *gameEnv) finishedWithAIs(host *gamer, personality string) int64 {
+	g.t.Helper()
+	at := time.Now()
+	c := storagetest.Copy{Name: "table", Host: engine.PlayerID(host.id), Created: at, Started: at, Ended: at}
+	c.Seats[0] = engine.Human{Player: engine.PlayerID(host.id), Joined: 1}
+	for i := 1; i < engine.Seats; i++ {
+		c.Seats[i] = engine.AI{Personality: personality, Difficulty: ai.Strong, Version: engine.AIVersion{Major: 1, Minor: 0}}
+	}
+	return int64(storagetest.CopyFinished(g.t, g.acc.pool, c).ID)
 }
 
 // requireVersionOne requires every AI player among the occupants to carry
@@ -81,18 +96,23 @@ func TestASnapshotCarriesEachAIsVersionInEveryPhase(t *testing.T) {
 		{nommiev1.Phase_PHASE_BIDDING, func(s engine.State) bool { return s.Phase() == engine.PhaseBidding }},
 		{nommiev1.Phase_PHASE_TRUMP_SELECTION, func(s engine.State) bool { return s.Phase() == engine.PhaseTrumpSelection }},
 		{nommiev1.Phase_PHASE_PLAYING, func(s engine.State) bool { return s.Phase() == engine.PhasePlaying }},
-		{nommiev1.Phase_PHASE_FINISHED, storagetest.Finished},
+	}
+	check := func(game int64, want nommiev1.Phase) {
+		t.Helper()
+		snap := host.game(game)
+		if got := phaseOf(snap); got != want {
+			t.Fatalf("the game is in %v, want %v", got, want)
+		}
+		if n := requireVersionOne(t, want.String(), occupants(snap)); n != 3 {
+			t.Errorf("%v: %d AI players shown, want 3", want, n)
+		}
 	}
 	for _, p := range phases {
 		storagetest.Advance(t, g.acc.pool, storage.GameID(id), time.Now(), p.done)
-		snap := host.game(id)
-		if got := phaseOf(snap); got != p.want {
-			t.Fatalf("the game is in %v, want %v", got, p.want)
-		}
-		if n := requireVersionOne(t, p.want.String(), occupants(snap)); n != 3 {
-			t.Errorf("%v: %d AI players shown, want 3", p.want, n)
-		}
+		check(id, p.want)
 	}
+	// A finished game of the same seats is a copy, not this game played out.
+	check(g.finishedWithAIs(host, ai.Random), nommiev1.Phase_PHASE_FINISHED)
 }
 
 // A stored version is read as it is, so a snapshot must carry both numbers,
@@ -165,9 +185,9 @@ func TestTheLobbyAndTheFinishedGamesSendNoAIVersion(t *testing.T) {
 			t.Errorf("%s: %d AI seats listed, want 3", where, n)
 		}
 	}
-	requireVersion := func(where string) {
+	requireVersion := func(where string, game int64) {
 		t.Helper()
-		if n := requireVersionOne(t, where, occupantsOfAny(host.game(id))); n != 3 {
+		if n := requireVersionOne(t, where, occupantsOfAny(host.game(game))); n != 3 {
 			t.Errorf("%s: the game's own snapshot shows %d AI players, want 3", where, n)
 		}
 	}
@@ -175,7 +195,7 @@ func TestTheLobbyAndTheFinishedGamesSendNoAIVersion(t *testing.T) {
 	lobby := e.watchLobby(host, "")
 	lists := lobby.requireLobby(games(id), nil, nil)
 	requireNoVersion("lobby, pregame", lists.GetMyGames()[0].GetSeats())
-	requireVersion("pregame")
+	requireVersion("pregame", id)
 
 	gok(host, e.client.SetReady, &nommiev1.SetReadyRequest{GameId: id, Version: host.current(id), Ready: true})
 	gok(host, e.client.StartGame, &nommiev1.StartGameRequest{GameId: id, Version: host.current(id)})
@@ -184,9 +204,9 @@ func TestTheLobbyAndTheFinishedGamesSendNoAIVersion(t *testing.T) {
 		lists = lobby.until(games(id), nil, nil)
 	}
 	requireNoVersion("lobby, started", lists.GetMyGames()[0].GetSeats())
-	requireVersion("started game")
+	requireVersion("started game", id)
 
-	storagetest.Advance(t, e.acc.pool, storage.GameID(id), time.Now(), storagetest.Finished)
+	finished := e.finishedWithAIs(host, ai.Random)
 	page, err := host.listFinished(10, "")
 	if err != nil {
 		t.Fatalf("listing the finished games: %v", err)
@@ -199,7 +219,7 @@ func TestTheLobbyAndTheFinishedGamesSendNoAIVersion(t *testing.T) {
 		seats = append(seats, s.GetOccupant())
 	}
 	requireNoVersion("finished games", seats)
-	requireVersion("finished game")
+	requireVersion("finished game", finished)
 }
 
 // occupantsOfAny returns the seats of a game in any phase.

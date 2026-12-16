@@ -45,6 +45,7 @@
 }
 
 .title {
+  composes: title from "./title.module.css";
   font-size: var(--font-size-display);
   overflow-wrap: anywhere;
 }

@@ -20,7 +20,10 @@ PART    --deploy | --browser, with e2e
                 arrives a batch of packages at a time, as each ends)
 -h, --help
 
-Go runs every package unless one is named, as ./path or by import path.
+Go runs every package unless one is named, as ./path or by import path,
+less the simulator's two (internal/simulator, cmd/simulator), which run
+only when named:
+  scripts/test backend --unit -- ./internal/simulator ./cmd/simulator
 
 Examples:
   scripts/test --unit
@@ -130,7 +133,8 @@ drop_test_databases() {
 # prepare_test_databases: starts Postgres if it is not running, then builds
 # the databases the integration tests use. The schema is applied once,
 # here, by the migration runner that production uses; no test creates it.
-#   - the template, which each test that commits clones for itself;
+#   - the template, which each test that commits clones for itself, with
+#     the fixture game played into it;
 #   - the shared database, for tests that roll back.
 # Every checkout on this machine shares the one server, and runs overlap. So
 # the names are this run's alone: they carry the checkout's slug and a
@@ -148,6 +152,13 @@ prepare_test_databases() {
   }
   out=$(DATABASE_URL=$TEST_DB_SERVER/${test_db_run}template go run ./cmd/migrate 2>&1) || {
     printf 'migrating the template database failed:\n%s\n' "$out"
+    return 1
+  }
+  # The fixture game, which tests copy when they need a finished game or
+  # one late in play (internal/storage/storagetest). It goes into the
+  # template, so the shared database and every test's copy hold it.
+  out=$(go run -tags integration ./internal/storage/storagetest/buildfixture "$TEST_DB_SERVER/${test_db_run}template" 2>&1) || {
+    printf 'building the fixture game failed:\n%s\n' "$out"
     return 1
   }
   out=$(scripts/databases sql 2>&1 <<<"CREATE DATABASE ${test_db_run}shared TEMPLATE ${test_db_run}template;") || {
@@ -277,6 +288,15 @@ run() {
         prepare_test_databases || return 1
       fi
       mod=$(go list -m)
+      if [ "$scope" = backend/unit ]; then
+        # The simulator is an offline tool, not part of the game, and its
+        # tests play many whole games. They run only when named. A listing
+        # that fails leaves ./..., whose listing below reports the error.
+        mapfile -t default_pkgs < <(
+          go list ./... 2>/dev/null | grep -Ev "^$mod/(cmd|internal)/simulator(/|$)"
+        )
+        [ ${#default_pkgs[@]} -gt 0 ] || default_pkgs=(./...)
+      fi
       local prev=
       for arg in "$@"; do
         case "$prev" in

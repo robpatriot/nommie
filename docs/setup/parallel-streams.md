@@ -20,6 +20,14 @@ Each was exercised by hand on a throwaway repository with a stand-in for
 - Setup's copy of local agent settings: the main checkout had none when
   the first worktree was made.
 
+`scripts/worktree` and `scripts/pr` have no automated tests. Both were
+checked by hand in a scratch clone with a bare repository as its origin and
+a stand-in for `gh` on the path: `scripts/worktree` for its handling of a
+dropped unit's plan (`--drop-plan`), and `scripts/pr` for its refusals, a
+plan with uncommitted edits, `main` moved with and without a conflict, a
+merge concluded after its conflicts were resolved, and a branch whose pull
+request had already merged.
+
 ## Known limits
 
 - A run killed outright (`kill -9`, a closed terminal that takes the shell

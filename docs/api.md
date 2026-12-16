@@ -98,7 +98,8 @@ finished games. `AdminService` holds what an admin uses to run the site:
   host may choose, the same for every viewer: each one's label, its name and
   the difficulties it is offered at, strongest first, in the order to offer
   them. Today that is Reckoner, Strategist, Tactician and Heuristic, each at strong
-  only, then the random player at all three. `AddAI` and `ChangeAI` take a label and a difficulty. An empty
+  only, then the random player at all three. `ListAIPlayers` returns the
+  same list outside any game, for the guide. `AddAI` and `ChangeAI` take a label and a difficulty. An empty
   label, or one that is no personality, is refused with `VALIDATION_ERROR`
   for `personality`; a personality at a difficulty it is not offered at,
   for `difficulty`. These are checked after the game's version and the game

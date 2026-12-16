@@ -26,6 +26,7 @@ import {
 } from "../test/drivenStreams";
 import { FAKE_CLOCK_START_MS, settle } from "../test/fakeClock";
 import { aUser, createFakeServer, serverError } from "../test/fakeServer";
+import { noFinishedGames } from "../test/finishedGames";
 import {
   ai,
   biddingGame,
@@ -135,7 +136,7 @@ function setup() {
       takeSeatBack: () => answers.takeSeatBack(),
       deleteGame: () => answers.deleteGame(),
     },
-    lobby: { watchLobby: lobby.handler },
+    lobby: { watchLobby: lobby.handler, listFinishedGames: noFinishedGames },
   });
   const app = renderApp({ server });
 

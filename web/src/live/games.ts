@@ -78,7 +78,8 @@ export function createGames(
   api: Api,
   toasts: Toasts,
   deps: LiveDeps,
-  pauses: PauseSettings,
+  /** The pauses in force, read whenever a hold could start. */
+  pauses: () => PauseSettings,
 ): Games {
   const open = new Map<
     bigint,

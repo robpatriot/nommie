@@ -20,83 +20,68 @@ machine (16 cores) the whole-game API test waited as much as it worked, on
 Postgres round trips. An execution trace shows the waits (`-trace`, then
 `go tool trace -pprof=net`); a CPU profile alone does not.
 
-## Done
+## What is in place
 
-- **Fewer whole games.** Only `TestAWholeGamePlayedThroughTheAPI` plays all
-  26 rounds. The rest take the game where they need it with
-  `storagetest.Advance`, which stores the engine's first legal move for
-  whoever is to act.
-- **A test that sets up its case** instead of playing random moves until it
-  arises: `TestWaitOfAPlayerWhoWinsATrickAndLeadsNextKeepsItsInstant`
-  chooses its moves (`lastToActWins`) and fails at once if round 1 ends
-  without its cases.
-- **One whole game in the marker test**
-  (`TestMarkerMatchesEngineThroughAWholeGame`).
-- **No compressed answers in the game tests.** The client of `newGameEnv`
-  asks for none; `TestACompressedAnswerReadsTheSame` reads one compressed
-  answer with a default client. Gzip writers had been nearly 90% of the
-  whole-game test's allocations.
-- **A game loaded in one round trip**: the loader sends its queries as one
-  batch (`internal/storage/fetch.go`).
-- **The tests of the API parallel, but one**:
-  `TestACallThatCannotReachTheDatabaseIsUnavailable` gives up a port and
-  needs it to stay free.
-- **Front-end tests under `node`**, with jsdom only where a test needs a
-  page.
-- **The deploy script waits for convergence itself**: it sends the main
-  stack detached and polls Swarm, where `docker stack deploy
-  --detach=false` waited five seconds on every unchanged service. A deploy
-  with nothing changed went from about 22 s to 6 to 7 s locally; a backend
-  that crashes after starting fails the deploy in about 9 s. The deploy
-  tests gained a broken-`Caddyfile` case. CI's `scripts/test e2e` step
-  was 236 to 292 s before.
-- **Faster image builds and a lighter Playwright install.**
-  `scripts/build-images` builds the three images at once with
-  `docker buildx bake` (`deploy/images.hcl`). The Go Dockerfiles no longer
-  run `go mod download`, which fetched the development tools' modules too
-  (954 MB against the images' 67 MB), and share cache mounts of modules and
-  compiled packages. All three images from empty caches, on four cores:
-  53 to 60 s before, 21 to 24 s after. CI installs the browser without
-  `--with-deps`: the runner image has its libraries. CI's `staging` job,
-  read from GitHub on 2026-12-15:
+- Only `TestAWholeGamePlayedThroughTheAPI` plays a game from its start to
+  its finish. Each run plays one fixture game into the template
+  (`internal/storage/storagetest`, about 1.3 s before any test starts); a
+  test that needs a finished game, or one at the start of a late round,
+  copies it with `storagetest.CopyFinished` in a few statements. Tests
+  that check every move check short stretches: round 1 from the start,
+  round 15 (the last 2-card round) into 16, and round 26 to the finish.
+  `storagetest.Advance` takes a game a few moves on. The rule for keeping
+  another whole game is in `docs/testing.md`.
+- The simulator's tests run only when named (`docs/testing.md`, "Go").
+- The client of `newGameEnv` asks for no compressed answers: gzip writers
+  had been nearly 90% of the whole-game test's allocations.
+  `TestACompressedAnswerReadsTheSame` reads one compressed answer.
+- The tests of the API run in parallel, but
+  `TestACallThatCannotReachTheDatabaseIsUnavailable`, which gives up a port
+  and needs it to stay free.
+- CI's `checks` job is a gate over two jobs that run at once: `lint`
+  (lint, `scripts/generate --check` and the front-end tests) and
+  `backend-tests` (`scripts/test backend`, with no Node set up). Each
+  keeps its own Go cache (`actions/cache`, a key naming the job), since
+  `setup-go`'s one key is saved by whichever job ends first. Before the
+  split, on 15 December 2026, `checks` took about 185 s: setup 35 to 45,
+  `scripts/lint` 36 to 39, `scripts/test` 98 to 110.
+- The browser tests run on two workers (`web/e2e/playwright.config.ts`), so
+  the whole-game file and the fault file run at once; `fullyParallel` stays
+  off and `retries` stays 0. The whole-game test may move the guest's game
+  stream up to 20 times (`MOVES`): with the fault tests' connections in
+  between, where a move lands is close to chance. The sign-in limit fits
+  both files and the staging check, with room for one more person
+  (`docs/testing.md`, "End to end").
 
-  | Step | Before the deploy wait | After it | After the image builds too |
-  |---|---|---|---|
-  | `playwright install` | 15–39 s | 16–44 s | 14 s at most |
-  | `scripts/build-images` | 60–89 s | 60–100 s | 42–56 s |
-  | `scripts/test e2e` | 236–292 s | 213–264 s | 216–251 s |
-  | The whole job | about 7 min | 332–422 s | 302–338 s |
+**CI's baseline**, before the browser tests went to two workers: the
+`staging` job 302 to 338 s, its `scripts/test e2e` step 213 to 264 s,
+`scripts/build-images` 42 to 56 s, `playwright install` 14 s at most; the
+`checks` job 190 to 280 s. Locally, pinned to four cores, the browser part
+took 1.3 to 1.7 min on two workers against 2.4 to 2.5 serially.
 
-  The middle column is 7 runs and the last 3. The image builds do not touch
-  `scripts/test e2e`, so its last two figures are one range, 213 to 264 s.
-  The `checks` job took 190 to 280 s over the first nine of those ten runs.
-- **The browser tests on two workers.** `web/e2e/playwright.config.ts`
-  sets `workers: 2`, so the whole-game file and the fault file run at once;
-  `fullyParallel` stays off, so each file's tests run in order on one
-  worker, and `retries` stays 0. The whole-game test may move the guest's
-  game stream up to 20 times (`MOVES`, from 8): with the fault tests'
-  connections in between, where a move lands is close to chance. Five
-  runs pinned to four cores: the browser part took 1.3 min four times and
-  1.7 once, against 2.4 to 2.5 serially; the whole game 1.3 to 1.7 min,
-  the fault tests about 36, 8 and 29 s. The sign-in limit was left alone:
-  both files and the staging check fit within it, with room for one more
-  person (`docs/testing.md`, "End to end").
+**On two workers**, the 17 full runs on CI that passed after the first
+failure: the `scripts/test e2e` step 147 to 210 s (147 to 199 on `main`,
+148 to 210 on pull requests), against 213 to 264 before. Of the first ten
+full runs, one failed: the whole-game test waited for a header link that
+had become a menu button, a cause unrelated to the workers, fixed in the
+test.
 
 ## Where the time goes now
 
-The full run, of about 19 seconds, is paced by `internal/api` (15 to 17),
-nearly all of it the whole-game test (12 to 16 within a full run), which
-keeps the real AI players. `internal/storage` follows at about 10. Some 3.5
-seconds pass outside the Go tests (the databases, the build, the drop): not
-examined. Work on other packages saves CPU but not time. At about 19
-seconds the run may not be worth more work.
+Locally: unit about 6 s, integration 21 to 24, front end 11, e2e 153, the
+first three one after another. On CI, before its split, `checks` (209 to
+308 s) and `staging` (216 to 293) were about level, but `staging` is not a
+required check, so merges wait on `checks` alone. Its times since the split
+are to be noted under "Open".
 
-The slowest tests outside `internal/api`, all in `internal/storage`:
-`TestMarkerMatchesEngineThroughAWholeGame` (about 6.5 seconds),
-`TestMarkerWhenAHumanLeavesWhileDueAndTakesTheSeatBack` (about 6), then
-`TestLoadRefusesAStartedGameWithAFreeSeat` (about 5.5) and
-`TestLoadRefusesDamagedFinishedGame` (about 5). The last three were not
-examined.
+Integration is paced by `internal/api` (16.5 to 18.5 s, the whole-game
+test 12 to 15), well ahead of `internal/gameservice` (8 to 9) and
+`internal/storage` (7.5 to 8). The rest of the run, about 5 s, is setting
+up the databases, building the fixture and compiling. Before the fixture,
+the tier played 35 whole games and took 23.7 to 25.1 s.
+
+In e2e, the deploy check takes 40 s, `TestDeployWithBrokenCaddyfileFails`
+23 of it, not examined; the browser part 84 s.
 
 ## Next
 
@@ -136,6 +121,12 @@ Reopening either is a decision to raise first.
   its order.
 - **A start of its own for the whole-game test** needs a package of its own
   and the game helpers shared with it: not thought worth about a second.
+- **`TestTheRowsAreExactlyTheStandInMoves` in fewer rounds.** It plays
+  three seeds to round 14, its schedule of leaves and returns spread over
+  rounds 1 to 13. Packed into fewer rounds, each absence is shorter, and
+  the test needs a stand-in to win a bid while away: the seeds might then
+  need choosing. Worth it only if `internal/storage` comes near pacing the
+  run.
 - **One deploy shared by the two deploy tests.**
   `TestDeployWithFailingMigrationLeavesBackends` already makes an ordinary
   deploy after its failed one, in the test itself, so it could absorb
@@ -173,12 +164,20 @@ Reopening either is a decision to raise first.
 
 ## Open
 
-- The first ten full CI runs after the browser tests went to two workers,
-  on any branch, are to be looked at (list them as "CI step times", under
-  "Ways to measure", says). If a browser test fails in any of them and the
-  cause is not shown to be something else, set `workers: 1` again in
-  `web/e2e/playwright.config.ts` while the cause is found. Note the
-  `scripts/test e2e` step's times beside the figures under "Done".
+- The split of `checks`: note the times of `lint`, `backend-tests` and
+  the gate over the first few runs once both Go caches are warm on `main`,
+  against the 185 s before it. The first run of each new cache key
+  compiles from cold.
+- A Go cache that stays current. Each Go job's key hashes `go.mod` and
+  `go.sum` alone, so a key is saved once and then restored unchanged
+  while the code moves on, and each run compiles more of the app's own
+  packages. A key naming the commit, with the job's prefix as a
+  `restore-keys` fallback, would have every push to `main` save a fresh
+  one. Its cost is cache storage (10 GB a repository, the oldest evicted
+  first). Measure the split's warm times first, so the two gains are told
+  apart.
+- `staging` split in two, the deploy check and the browser part: worth it
+  once `staging` is required.
 - Whether the server should leave small answers uncompressed in production
   (`connect.WithCompressMinBytes`): a change of behaviour, so a decision to
   raise.
@@ -231,8 +230,7 @@ Reopening either is a decision to raise first.
   without it: give the mounts fresh ids, the same in every Dockerfile
   that shares them, and change an `ENV` line after the first `FROM` so
   that the steps run again.
-- **Machine state:** the experiments of 2026-12-15 left BuildKit cache
-  mounts that no build uses. They hold only disk space;
+- **Machine state:** stale BuildKit cache mounts hold only disk space;
   `docker builder prune` clears them, along with the rest of the build
   cache.
 
@@ -259,3 +257,6 @@ Reopening either is a decision to raise first.
 - Connect keeps gzip writers in a pool and the game tests were not reusing
   them; whether that is the race detector's doing (it makes a pool drop
   items) or also happens in a normal build was not checked.
+- A fault planted in `storage.Save` or `storage.Load` that the fixture game
+  shows stops the run at the fixture's build, before any test. To see which
+  tests catch it, spare the fixture: it is game 1 in the template.

@@ -8,10 +8,12 @@ import (
 	"math/rand/v2"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"pgregory.net/rapid"
 
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/storage"
+	"github.com/robpatriot/nommie/internal/storage/storagetest"
 	"github.com/robpatriot/nommie/internal/testdb"
 )
 
@@ -128,35 +130,66 @@ func TestRandomTableChangesRoundTrip(t *testing.T) {
 	})
 }
 
-func TestFullGameRoundTrips(t *testing.T) {
+// requireStretchStored requires, after a stretch of play that began at the
+// given version, the version to be that plus the saves made, the stored version
+// to be the loaded one, and the rows to follow from the rules and the times to
+// be in order.
+func requireStretchStored(t *testing.T, tx pgx.Tx, h *table, from int64, ended bool) {
+	t.Helper()
+	if want := from + h.saves; h.g.Version != want {
+		t.Fatalf("version %d after %d saves from %d, want %d", h.g.Version, h.saves, from, want)
+	}
+	if got := queryInt(t, tx, "SELECT version FROM games WHERE id = $1", h.g.ID); int64(got) != h.g.Version {
+		t.Fatalf("stored version %d, loaded version %d", got, h.g.Version)
+	}
+	checkDerived(t, tx, h.g.ID)
+	checkTimes(t, tx, h.g.ID, true, ended)
+}
+
+// Every move of three stretches of a game is saved and loaded back: round 1
+// from the start of a new game, the last two-card round into the first
+// three-card round after it, and the last round to the finish. The second and
+// third begin from copies of a finished game.
+func TestEveryMoveRoundTrips(t *testing.T) {
 	t.Parallel()
+	at := day(2022, 6, 1)
 	for n := 1; n <= 3; n++ {
-		t.Run(fmt.Sprintf("seed %d", n), func(t *testing.T) {
+		t.Run(fmt.Sprintf("round 1, seed %d", n), func(t *testing.T) {
 			t.Parallel()
 			tx := testdb.Tx(t)
 			h, _ := startedTable(t, tx, seedFrom(n), 2)
-			h.play(rand.New(rand.NewPCG(uint64(n), 1)), -1)
-
-			finished, ok := h.g.State.(engine.Finished)
-			if !ok {
-				t.Fatalf("the game ended in %+v, want finished", h.g.State)
-			}
-			if len(finished.Completed) != engine.Rounds {
-				t.Fatalf("a finished game has %d completed rounds, want %d", len(finished.Completed), engine.Rounds)
-			}
-			if got := queryInt(t, tx, "SELECT count(*) FROM round_scores WHERE game_id = $1", h.g.ID); got != engine.Rounds*engine.Seats {
-				t.Fatalf("%d score rows, want %d", got, engine.Rounds*engine.Seats)
-			}
-			if want := h.saves + 1; h.g.Version != want {
-				t.Fatalf("version %d after %d saves, want %d", h.g.Version, h.saves, want)
-			}
-			if got := queryInt(t, tx, "SELECT version FROM games WHERE id = $1", h.g.ID); int64(got) != h.g.Version {
-				t.Fatalf("stored version %d, loaded version %d", got, h.g.Version)
-			}
-			checkDerived(t, tx, h.g.ID)
-			checkTimes(t, tx, h.g.ID, true, true)
+			h.playUntil(rand.New(rand.NewPCG(uint64(n), 1)), storagetest.RoundBegun(2))
+			// A new game is at version 1 and every save adds one.
+			requireStretchStored(t, tx, h, 1, false)
 		})
 	}
+	t.Run("round 15 to round 17", func(t *testing.T) {
+		t.Parallel()
+		tx := testdb.Tx(t)
+		start, _ := copied(t, tx, 15, at)
+		h := tableFrom(t, tx, start)
+		h.playUntil(rand.New(rand.NewPCG(15, 1)), storagetest.RoundBegun(17))
+		requireStretchStored(t, tx, h, start.Version, false)
+	})
+	t.Run("round 26 to the finish", func(t *testing.T) {
+		t.Parallel()
+		tx := testdb.Tx(t)
+		start, _ := copied(t, tx, 26, at)
+		h := tableFrom(t, tx, start)
+		h.playUntil(rand.New(rand.NewPCG(26, 1)), storagetest.Finished)
+
+		finished, ok := h.g.State.(engine.Finished)
+		if !ok {
+			t.Fatalf("the game ended in %+v, want finished", h.g.State)
+		}
+		if len(finished.Completed) != engine.Rounds {
+			t.Fatalf("a finished game has %d completed rounds, want %d", len(finished.Completed), engine.Rounds)
+		}
+		if got := queryInt(t, tx, "SELECT count(*) FROM round_scores WHERE game_id = $1", h.g.ID); got != engine.Rounds*engine.Seats {
+			t.Fatalf("%d score rows, want %d", got, engine.Rounds*engine.Seats)
+		}
+		requireStretchStored(t, tx, h, start.Version, true)
+	})
 }
 
 func TestLeavingAndTakingTheSeatBackRoundTrips(t *testing.T) {

@@ -7,12 +7,14 @@ import (
 	crand "crypto/rand"
 	"math/rand/v2"
 	"reflect"
+	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/storage"
+	"github.com/robpatriot/nommie/internal/storage/storagetest"
 )
 
 // tb is what the helpers need of a *testing.T or a *rapid.T.
@@ -186,6 +188,41 @@ func (h *table) play(rng *rand.Rand, n int) {
 		}
 		h.move(seat, legal[rng.IntN(len(legal))])
 	}
+}
+
+// playUntil makes card-game moves, each chosen at random from the legal ones,
+// until done holds of the state. It fails if no move is due before then.
+func (h *table) playUntil(rng *rand.Rand, done func(engine.State) bool) {
+	for !done(h.g.State) {
+		if _, ok := engine.ToAct(h.g.State); !ok {
+			h.t.Fatalf("no move is due in a %T, and the stop does not hold", h.g.State)
+		}
+		h.play(rng, 1)
+	}
+}
+
+// tableFrom returns a table that goes on from a stored game, such as a copy
+// of the fixture game. Its count of saves starts at zero.
+func tableFrom(t tb, tx pgx.Tx, g storage.Game) *table {
+	return &table{t: t, tx: tx, g: g}
+}
+
+// copied stores a copy of the fixture game in the test's transaction: the
+// finished game for round zero, else the start of that round's bidding. The
+// seats are those of startedTable: two new users, the first hosting, and two
+// AI players. It returns the copy and the users.
+func copied(t *testing.T, tx pgx.Tx, round int, at time.Time) (storage.Game, []engine.PlayerID) {
+	users := []engine.PlayerID{newUser(t, tx), newUser(t, tx)}
+	c := storagetest.Copy{
+		Name:    "test game",
+		Host:    users[0],
+		Seats:   [engine.Seats]engine.Occupant{engine.Human{Player: users[0], Joined: 1}, engine.Human{Player: users[1], Joined: 2}, cautious, cautious},
+		Created: at,
+		Started: at,
+		Ended:   at,
+		Round:   round,
+	}
+	return storagetest.CopyFinished(t, tx, c), users
 }
 
 // startedGameAfter returns a started game of two humans and two AI players,

@@ -1,0 +1,6 @@
+/* Room for the ace at the left and the fan at the right, turned cards included. */
+.picture {
+  position: relative;
+  width: 16.5rem;
+  height: 7.5rem;
+}

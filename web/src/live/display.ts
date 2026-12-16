@@ -48,7 +48,8 @@ export interface Display {
 export function createDisplay(
   game: LiveGame,
   deps: LiveDeps,
-  pauses: PauseSettings,
+  /** The pauses in force: read as each snapshot arrives. */
+  pausesNow: () => PauseSettings,
 ): Display {
   let latest = game.get();
   let hold: Hold | null = null;
@@ -80,6 +81,7 @@ export function createDisplay(
     } else if (!hold && previous.status === "ready") {
       // Measured from the snapshot the page was up to date on. A snapshot
       // that arrives during a hold changes nothing until the hold ends.
+      const pauses = pausesNow();
       const kind = holdFor(previous.game, next.game, pauses);
       if (kind) {
         hold = { kind, from: next.game, before: previous.game };

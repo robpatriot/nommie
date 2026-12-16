@@ -11,7 +11,6 @@ import (
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	"github.com/robpatriot/nommie/internal/storage"
-	"github.com/robpatriot/nommie/internal/storage/storagetest"
 )
 
 // aiDueIn says, from a view alone, whether the move due is an AI player's:
@@ -187,7 +186,7 @@ func TestAIDueFollowsTheSeatToActThroughAGame(t *testing.T) {
 	play(func(v engine.View) bool {
 		return roundsCompleted(v) >= 1 && humanThenAI > 0 && humanThenHuman > 0 && aiThenAI > 0 && aiThenHuman > 0
 	})
-	e.advanceStored(id, storagetest.RoundBegun(engine.Rounds))
+	id = e.copyOf(id, engine.Rounds)
 	play(isFinished)
 
 	if v := e.view(id, human); v.AIDue {
@@ -294,8 +293,7 @@ func TestStartedWithAIListsStartedGamesWithAnAISeatAndNoOthers(t *testing.T) {
 	e.aiDueStart(4)
 	abandoned, abandonedUsers, _ := e.aiDueStart(1)
 	e.table(abandoned, abandonedUsers[0], engine.Leave{})
-	over, _, _ := e.aiDueStart(1)
-	e.advanceStored(over, storagetest.Finished)
+	e.copyWith(0, e.user())
 
 	got, err := e.svc.StartedWithAI(t.Context())
 	if err != nil {

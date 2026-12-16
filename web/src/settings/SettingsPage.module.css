@@ -1,0 +1,247 @@
+/* One column of cards, at most the medium page's width. */
+.page {
+  display: grid;
+  gap: var(--space-6);
+  max-width: var(--page-width-medium);
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-4);
+}
+
+.title {
+  composes: title from "../styles/title.module.css";
+  margin: 0;
+  font-size: var(--font-size-display);
+}
+
+.card {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-8) var(--space-6);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-elevated);
+}
+
+.heading {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.heading > *,
+.card p {
+  margin: 0;
+}
+
+.kicker {
+  composes: kicker from "../styles/hero.module.css";
+}
+
+.cardTitle {
+  composes: title from "../styles/title.module.css";
+  margin: 0;
+  font-size: var(--font-size-title);
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.options {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/*
+ * A full-width choice: its emoji and words at the left, at the right a
+ * filled accent circle with a tick when in force, an empty ring when not.
+ */
+.option,
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.option:hover,
+.switch:hover {
+  border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  color: var(--color-text);
+}
+
+.option[data-fallback="true"] {
+  border-style: dashed;
+  background: var(--color-muted);
+}
+
+.option[aria-pressed="true"],
+.switch[aria-checked="true"] {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
+  background: var(--color-highlight);
+  color: var(--color-text);
+}
+
+.optionMain {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.emoji {
+  flex: none;
+  font-size: var(--font-size-title);
+  line-height: 1;
+}
+
+.optionText {
+  display: grid;
+  min-width: 0;
+}
+
+.optionLabel {
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.optionDescription {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-tiny);
+}
+
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: 50%;
+  font-size: var(--font-size-tiny);
+  font-weight: 600;
+}
+
+.option[aria-pressed="true"] .mark {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+/* A rule with its word at the middle. */
+.separator {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-2) 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-tiny);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.separator::before,
+.separator::after {
+  content: "";
+  flex: 1 1 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--color-border) 30%, transparent);
+}
+
+.status {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+/* The pill of the switch, whose knob slides to the right when on. */
+.track {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: calc(2 * var(--space-6));
+  height: var(--space-6);
+  padding: 2px;
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-border) 30%, transparent);
+}
+
+.knob {
+  width: calc(var(--space-6) - 6px);
+  height: calc(var(--space-6) - 6px);
+  border-radius: 50%;
+  background: var(--color-text);
+}
+
+.switch[aria-checked="true"] .track {
+  border-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 20%, transparent);
+}
+
+.switch[aria-checked="true"] .knob {
+  transform: translateX(var(--space-6));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .knob {
+    transition: transform 150ms;
+  }
+}
+
+.field {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.input {
+  width: calc(4 * var(--space-8));
+  max-width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-small);
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.help {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-tiny);
+}
+
+.invalid {
+  color: var(--color-danger);
+  font-size: var(--font-size-small);
+}
+
+.boxes {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+}

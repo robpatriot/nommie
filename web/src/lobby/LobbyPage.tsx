@@ -1,7 +1,9 @@
 import { useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { useUser, useWaitingGames } from "../app/services";
+import { useFinishedGames } from "../history/useFinishedGames";
 import { CreateGameDialog } from "./CreateGameDialog";
+import { FinishedPanel } from "./FinishedPanel";
 import { GameList } from "./GameList";
 import { lobbyStats } from "./lobbyModel";
 import { useLobby, useLobbyActions } from "./useLobby";
@@ -10,13 +12,15 @@ import styles from "./LobbyPage.module.css";
 
 /**
  * The lobby, at `/`: the games the person is in, those they may join and
- * those they may watch, live while the page shows. The lists are not kept
- * when it is left.
+ * those they may watch, live while the page shows, and their most recent
+ * finished games, fetched once as it opens. Nothing is kept when it is
+ * left.
  */
 export function LobbyPage() {
   const t = useTranslations("lobby");
   const user = useUser();
   const lists = useLobby();
+  const finished = useFinishedGames(RECENT_FINISHED);
   const now = useNow();
   const waiting = useWaitingGames();
   const { actions, current, confirming } = useLobbyActions();
@@ -25,11 +29,13 @@ export function LobbyPage() {
   const createButton = useRef<HTMLButtonElement>(null);
 
   const stats = lists && lobbyStats(lists);
+  // No search box until the live lists arrive, whatever else has.
   const any =
     lists !== null &&
     lists.myGames.length +
       lists.gamesToJoin.length +
-      lists.gamesToWatch.length >
+      lists.gamesToWatch.length +
+      (finished.items?.length ?? 0) >
       0;
   const shared = {
     query,
@@ -95,6 +101,7 @@ export function LobbyPage() {
           {...shared}
         />
       </div>
+      <FinishedPanel games={finished.items} query={query} userId={user.id} />
       {creating && (
         <CreateGameDialog
           onClose={() => {
@@ -106,6 +113,9 @@ export function LobbyPage() {
     </main>
   );
 }
+
+/** The finished games the lobby's panel shows. */
+const RECENT_FINISHED = 5;
 
 function Stat({
   stat,

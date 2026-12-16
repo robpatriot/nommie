@@ -1,17 +1,19 @@
 # The lobby
 
 The page at `/`: the games the person is in, those they may join and those
-they may watch, live while it shows. The code is in `web/src/lobby`. What
-the server sends is in `docs/live-updates.md` ("The lobby stream"); how the
-page holds the stream is in `docs/live-state.md`.
+they may watch, live while it shows, and the games they finished most
+recently. The code is in `web/src/lobby`. What the server sends is in
+`docs/live-updates.md` ("The lobby stream"); how the page holds the stream
+is in `docs/live-state.md`; the finished games are in `docs/history.md`.
 
 ## The page
 
 - **From the top:** the hero; the search box; the panel "My games" across
   the full width, its cards side by side where they fit; then "Games to
   join" and "Games to watch", side by side where both fit and stacked
-  where not. Every panel always shows, each a section named by its heading,
-  holding its games in the order the server sent them.
+  where not; last, "Recently finished" across the full width. Every panel
+  always shows, each a section named by its heading, holding its games in
+  the order the server sent them.
 - **The hero** has the kicker, the title and the description, three stat
   cards and "Create game". It shares the setup screen's look
   (`web/src/styles/hero.module.css`). The page is at most
@@ -19,12 +21,19 @@ page holds the stream is in `docs/live-state.md`.
 - **The stat cards** count the lists as received, not as searched:
   "Joinable tables", the games to join; "Seats available", the free seats
   across them, a seat an AI player holds not counted; "In progress", the
-  started games among "My games" and "Games to watch".
+  started games among "My games" and "Games to watch". Finished games
+  count in none of them.
 - **Until the first lists arrive** each panel shows the loading line, the
   stat cards "–", and there is no search box. A list sent replaces all
   three. A failure of the stream raises no toast: the reconnecting
   indicator reports it, as for a game.
 - An empty list shows its own message in place of cards.
+- **"Recently finished"** holds the person's five most recent finished
+  games as the history's rows (`docs/history.md`), fetched once as the
+  page opens, not by the lobby's stream, and not refreshed while it
+  shows. It shows the loading line until they arrive, which the other
+  panels do not wait for. When it holds a game, the link "All finished
+  games" under it leads to the history page.
 
 ## A card
 
@@ -60,7 +69,8 @@ An admin who is not the host deletes from the room.
 
 ## Search
 
-One box for the whole lobby, shown when any list holds a game. A game
+One box for the whole lobby, shown once the live lists have arrived when
+any panel holds a game, the finished games' included. A game, live or finished,
 matches when the query, trimmed and without regard to case, is part of its
 name, its id in decimal, or the name of a person at its table, the person
 an AI player plays for included. Each list shows only its matches, in
@@ -121,4 +131,6 @@ Further:
 ## Testing
 
 The tests run the whole app on the fake server (`docs/web-app.md`), with a
-driven lobby stream, or `emptyLobby` where the lists do not matter.
+driven lobby stream, or `emptyLobby` where the lists do not matter, and a
+`ListFinishedGames` handler, `noFinishedGames` where the finished games do
+not matter.

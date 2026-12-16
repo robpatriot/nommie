@@ -4,7 +4,6 @@ package storage_test
 
 import (
 	"errors"
-	"math/rand/v2"
 	"testing"
 
 	"github.com/robpatriot/nommie/internal/engine"
@@ -150,12 +149,8 @@ func TestLoadRefusesGapsInTheOpenTrick(t *testing.T) {
 func TestLoadRefusesDamagedFinishedGame(t *testing.T) {
 	t.Parallel()
 	tx := testdb.Tx(t)
-	h, _ := startedTable(t, tx, seedFrom(34), 2)
-	h.play(rand.New(rand.NewPCG(34, 1)), -1)
-	if h.g.State.Phase() != engine.PhaseFinished {
-		t.Fatalf("setup: the game is %+v", h.g.State)
-	}
-	loadDamaged(t, h, []damage{
+	g, _ := copied(t, tx, 0, day(2022, 1, 1))
+	loadDamaged(t, tableFrom(t, tx, g), []damage{
 		{"the last round has no scores", "DELETE FROM round_scores WHERE game_id = $1 AND round = 26"},
 		{"a score row of the last round is missing", "DELETE FROM round_scores WHERE game_id = $1 AND round = 26 AND seat = 0"},
 		{"a middle round has no scores", "DELETE FROM round_scores WHERE game_id = $1 AND round = 13"},
@@ -188,12 +183,8 @@ func TestLoadRefusesAStartedGameWithAFreeSeat(t *testing.T) {
 		})
 	}
 	t.Run("finished", func(t *testing.T) {
-		h, _ := startedTable(t, tx, seedFrom(37), 2)
-		h.play(rand.New(rand.NewPCG(37, 1)), -1)
-		if h.g.State.Phase() != engine.PhaseFinished {
-			t.Fatalf("setup: the game is %+v", h.g.State)
-		}
-		loadDamaged(t, h, seatDeletions())
+		g, _ := copied(t, tx, 0, day(2022, 1, 1))
+		loadDamaged(t, tableFrom(t, tx, g), seatDeletions())
 	})
 	t.Run("abandoned", func(t *testing.T) {
 		h, users := startedGameAfter(t, tx, 38, 8)

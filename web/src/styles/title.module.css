@@ -1,0 +1,11 @@
+/*
+ * The large titles: the headings at the title and display sizes, and the
+ * brand's word. Oldtime sets them in its art deco face; the other themes
+ * leave them as their own rules have them.
+ */
+:global(:root[data-theme="oldtime"]) .title {
+  font-family: var(--font-title);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}

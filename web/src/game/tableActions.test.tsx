@@ -19,6 +19,7 @@ import {
 } from "../test/drivenStreams";
 import { settle } from "../test/fakeClock";
 import { aUser, createFakeServer, type ReceivedCall } from "../test/fakeServer";
+import { noFinishedGames } from "../test/finishedGames";
 import {
   biddingGame,
   cards,
@@ -32,11 +33,15 @@ import {
 import { renderApp, t } from "../test/renderApp";
 
 /**
- * The calls that are not the lobby's stream, which the page going home
- * opens by itself.
+ * The calls that are not the lobby's stream or its finished games, which
+ * the page going home asks for by itself.
  */
 function notLobby(calls: readonly ReceivedCall[]) {
-  return calls.filter((call) => !call.procedure.endsWith("/WatchLobby"));
+  return calls.filter(
+    (call) =>
+      !call.procedure.endsWith("/WatchLobby") &&
+      !call.procedure.endsWith("/ListFinishedGames"),
+  );
 }
 
 /** The room of game 7 on the fake server; every action is accepted. */
@@ -54,7 +59,7 @@ function setup(options: { user?: User } = {}) {
       leaveGame: () => ({ version: 0n, deleted: false }),
       deleteGame: () => ({}),
     },
-    lobby: { watchLobby: emptyLobby },
+    lobby: { watchLobby: emptyLobby, listFinishedGames: noFinishedGames },
   });
   const app = renderApp({ server, path: "/games/7" });
   let version = 0n;

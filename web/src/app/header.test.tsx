@@ -18,6 +18,7 @@ import {
 import { settle } from "../test/fakeClock";
 import { ErrorCode } from "../gen/nommie/v1/error_pb";
 import { aUser, createFakeServer, serverError } from "../test/fakeServer";
+import { noFinishedGames } from "../test/finishedGames";
 import { renderApp, t } from "../test/renderApp";
 
 const TRACE_ID = "fedcba9876543210fedcba9876543210";
@@ -42,7 +43,7 @@ function setup(
       watchUser: users.handler,
     },
     game: { watchGame: games.handler },
-    lobby: { watchLobby: emptyLobby },
+    lobby: { watchLobby: emptyLobby, listFinishedGames: noFinishedGames },
   });
   const app = renderApp({
     server,
@@ -343,6 +344,33 @@ describe("the header", () => {
       expect(s.history.location.pathname).toBe("/");
     });
 
+    it("reads Lobby / Settings at /settings, with Lobby a link to / and Settings the current page", async () => {
+      const s = setup({ path: "/settings" });
+      await s.load();
+      const nav = trail() as HTMLElement;
+      expect(nav).toBeTruthy();
+      expect(
+        within(nav)
+          .getByRole("link", { name: t("header.brand.lobby") })
+          .getAttribute("href"),
+      ).toBe("/");
+      const here = within(nav).getByText(t("header.settings"));
+      expect(here.getAttribute("aria-current")).toBe("page");
+      expect(within(nav).getAllByRole("link")).toHaveLength(1);
+    });
+
+    it("goes to the lobby by its link at /settings", async () => {
+      const s = setup({ path: "/settings" });
+      await s.load();
+      fireEvent.click(
+        within(trail() as HTMLElement).getByRole("link", {
+          name: t("header.brand.lobby"),
+        }),
+      );
+      await s.waiting([]);
+      expect(s.history.location.pathname).toBe("/");
+    });
+
     it.each([
       ["the lobby", "/"],
       ["an address no route has", "/no/such/page"],
@@ -391,12 +419,42 @@ describe("the header", () => {
       ).toBeTruthy();
     });
 
-    it("holds no link", async () => {
+    it("holds one link, Settings, to /settings, above Sign out", async () => {
       const s = setup();
       await s.load();
       fireEvent.click(accountButton());
       const panel = accountButton().nextElementSibling as HTMLElement;
-      expect(within(panel).queryAllByRole("link")).toEqual([]);
+      const links = within(panel).getAllByRole("link");
+      expect(links).toHaveLength(1);
+      const settings = links[0] as HTMLElement;
+      expect(settings.textContent).toBe(t("header.settings"));
+      expect(settings.getAttribute("href")).toBe("/settings");
+      expect(
+        before(
+          settings,
+          within(panel).getByRole("button", { name: t("header.signOut") }),
+        ),
+      ).toBe(true);
+    });
+
+    it("goes to /settings by the Settings link, and closes", async () => {
+      const s = setup({ path: "/" });
+      await s.load();
+      fireEvent.click(accountButton());
+      fireEvent.click(
+        within(banner()).getByRole("link", { name: t("header.settings") }),
+      );
+      await act(async () => {
+        await settle();
+      });
+      expect(s.history.location.pathname).toBe("/settings");
+      expect(accountButton().getAttribute("aria-expanded")).toBe("false");
+      expect(
+        await screen.findByRole("heading", {
+          level: 1,
+          name: t("settings.title"),
+        }),
+      ).toBeTruthy();
     });
 
     it("holds nothing while closed", async () => {

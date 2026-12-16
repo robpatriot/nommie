@@ -19,12 +19,16 @@ function setup() {
   const server = createFakeServer({ user: { watchUser: streams.handler } });
   const api = createApi({ transport: server.transport, onSignedOut: vi.fn() });
   const clock = createFakeClock();
-  const user = createLiveUser(api, {
-    clock,
-    random: () => 0.5,
-    wake: createFakeWake(),
-    connectivity: createConnectivity(clock),
-  });
+  const user = createLiveUser(
+    api,
+    {
+      clock,
+      random: () => 0.5,
+      wake: createFakeWake(),
+      connectivity: createConnectivity(clock),
+    },
+    () => undefined,
+  );
   made.push(user);
   return {
     user,

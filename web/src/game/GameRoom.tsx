@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect } from "react";
 import { useTranslations } from "use-intl";
-import { useServices, useUser } from "../app/services";
+import { useServices, useSettings, useUser } from "../app/services";
 import { PlayView } from "../table/PlayView";
 import { parseGameId } from "./gameId";
 import { Abandoned, GameOver } from "./GameOver";
@@ -35,6 +35,7 @@ function OpenGame({ gameId }: { gameId: bigint }) {
   const { displayed, endHold } = useDisplayed(gameId);
   const moves = useMoves(gameId);
   const { action, run } = useActions(gameId);
+  const { confirmCardPlay } = useSettings();
   const state = displayed.state;
 
   const onHome = useCallback(() => {
@@ -69,6 +70,7 @@ function OpenGame({ gameId }: { gameId: bigint }) {
               pending={moves.pending}
               onMove={moves.send}
               actions={actions}
+              confirm={confirmCardPlay}
             />
           </main>
         );
@@ -84,6 +86,7 @@ function OpenGame({ gameId }: { gameId: bigint }) {
                 pending={moves.pending}
                 onMove={moves.send}
                 actions={actions}
+                confirm={confirmCardPlay}
               />
             </main>
           );

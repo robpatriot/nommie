@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "use-intl";
-import type { Card } from "../gen/nommie/v1/game_pb";
+import type { Card, Trump } from "../gen/nommie/v1/game_pb";
 import { cardKey, sameCard, trumpSuit } from "./cards";
 import type { PendingMove } from "../live/pendingMove";
 import { placeTrick, type Rect, type TableLayout } from "./layout";
@@ -20,20 +20,28 @@ function place(rect: Rect): CSSProperties {
   };
 }
 
+/** `rect`, measured from the corner of `area` that holds it. */
+function inArea(rect: Rect, area: Rect): Rect {
+  return { ...rect, x: rect.x - area.x, y: rect.y - area.y };
+}
+
 /**
  * The seats, the trick and the viewer's hand, each where the layout puts
  * it. It draws what it is given and decides nothing.
  *
- * On the viewer's turn to play, the cards they may play are controls:
- * choosing one raises it, and the strip's button plays it. Choosing the
- * raised card again puts it back, except from the keyboard, where it plays
- * the card, so that a card can be played without leaving the hand.
+ * On the viewer's turn to play, the cards they may play are controls.
+ * With confirmation, choosing one raises it, and the strip's button plays
+ * it. Choosing the raised card again puts it back, except from the
+ * keyboard, where it plays the card, so that a card can be played without
+ * leaving the hand. Without confirmation, choosing a card plays it, and the
+ * strip has a line of status in the button's place.
  */
 export function Table({
   model,
   layout,
   hand,
   pending,
+  confirm = true,
   onPlay,
 }: {
   model: TableModel;
@@ -42,14 +50,19 @@ export function Table({
   hand: readonly Card[];
   /** The viewer's move the server has not yet shown, if any. */
   pending: PendingMove | null;
+  /** Whether a card is chosen first and played by the strip's button. */
+  confirm?: boolean;
   onPlay: (card: Card) => void;
 }) {
   const t = useTranslations("table");
   const [chosenCard, setChosenCard] = useState<Card | null>(null);
   const playable = pending ? null : model.playable;
-  // A card stays chosen only while it may still be played.
+  // A card stays chosen only while it may still be played, and while cards
+  // are confirmed.
   const chosen =
-    chosenCard && playable?.some((each) => sameCard(each, chosenCard))
+    confirm &&
+    chosenCard &&
+    playable?.some((each) => sameCard(each, chosenCard))
       ? chosenCard
       : null;
   const isChosen = chosen !== null;
@@ -121,6 +134,22 @@ export function Table({
 
       <div className={styles.trickArea} style={place(layout.trickArea)}>
         <Pills model={model} layout={layout} />
+        {layout.pictures && (
+          <>
+            <span
+              className={styles.picture}
+              data-side="left"
+              aria-hidden="true"
+              style={place(inArea(layout.pictures.left, layout.trickArea))}
+            />
+            <span
+              className={styles.picture}
+              data-side="right"
+              aria-hidden="true"
+              style={place(inArea(layout.pictures.right, layout.trickArea))}
+            />
+          </>
+        )}
         <ol
           className={styles.list}
           aria-label={t("trick")}
@@ -164,6 +193,7 @@ export function Table({
           model={model}
           pending={pending}
           chosen={chosen}
+          confirm={confirm}
           allPlayable={playable !== null && playable.length === hand.length}
           onPlay={play}
           style={place(layout.hand.strip)}
@@ -193,7 +223,9 @@ export function Table({
                   onChoose={
                     mayPlay
                       ? (event) => {
-                          if (!raised) {
+                          if (!confirm) {
+                            play(each);
+                          } else if (!raised) {
                             setChosenCard(each);
                           } else if (event.detail === 0) {
                             // Activated from the keyboard, not by a pointer.
@@ -226,12 +258,14 @@ export function Table({
  * card, and a note when any card may be played, so that a hand with nothing
  * dimmed is known to be the server's answer. The button is shown during
  * play, except while a round's last trick is held; the note and the title
- * are shown where they fit beside it, the note first.
+ * are shown where they fit beside it, the note first. Without confirmation
+ * a line of status takes the button's place, on the same terms.
  */
 function HandStrip({
   model,
   pending,
   chosen,
+  confirm,
   allPlayable,
   onPlay,
   style,
@@ -239,6 +273,7 @@ function HandStrip({
   model: TableModel;
   pending: PendingMove | null;
   chosen: Card | null;
+  confirm: boolean;
   allPlayable: boolean;
   onPlay: (card: Card) => void;
   style: CSSProperties;
@@ -248,36 +283,48 @@ function HandStrip({
   const playing = pending?.move.kind === "card";
   const canPlay = !pending && model.playable !== null;
 
+  // During a hold, the trick's winner is the one who plays next.
+  const next = model.held
+    ? model.seats.find((seat) => seat.wonTrick)
+    : model.toAct;
+  const waiting =
+    next && !next.viewer ? t("play.waiting", { name: next.name.name }) : null;
+
   // The spoken name starts with the words shown, and adds the card chosen.
   let text = t("play.button");
   let label: string | undefined;
+  // The line shown in the button's place without confirmation.
+  let status: string | null = null;
   if (playing) {
-    text = t("play.playing");
+    text = status = t("play.playing");
   } else if (model.pausing) {
-    text = t("play.pausing");
-  } else if (canPlay && chosen) {
-    label = t("play.chosen", {
-      card: cards("name", {
-        rank: rankKey(chosen.rank),
-        suit: handSuit(chosen.suit),
-      }),
-    });
-  } else if (!canPlay) {
-    // During a hold, the trick's winner is the one who plays next.
-    const next = model.held
-      ? model.seats.find((seat) => seat.wonTrick)
-      : model.toAct;
-    if (next && !next.viewer) {
-      text = t("play.waiting", { name: next.name.name });
+    text = status = t("play.pausing");
+  } else if (canPlay) {
+    status = t("play.tapToPlay");
+    if (chosen) {
+      label = t("play.chosen", {
+        card: cards("name", {
+          rank: rankKey(chosen.rank),
+          suit: handSuit(chosen.suit),
+        }),
+      });
     }
+  } else if (waiting) {
+    text = status = waiting;
   }
+  const inPlay = model.phase === "playing" && model.held !== "round";
 
   return (
     <div className={styles.strip} style={style}>
       <div className={styles.stripTitle} aria-hidden="true">
         <span>{t("hand")}</span>
       </div>
-      {model.phase === "playing" && model.held !== "round" && (
+      {inPlay && !confirm && (
+        <p className={styles.status} aria-live="polite">
+          {status}
+        </p>
+      )}
+      {inPlay && confirm && (
         <button
           type="button"
           className={styles.play}
@@ -313,14 +360,41 @@ function HandStrip({
  * corners. Each says in full what it shows in short.
  */
 function Pills({ model, layout }: { model: TableModel; layout: TableLayout }) {
-  const t = useTranslations("table");
   const area = layout.trickArea;
   const within = (rect: Rect): CSSProperties =>
     place({ ...rect, x: rect.x - area.x, y: rect.y - area.y });
-  const bids = t("bids", { bids: model.bidsMade, tricks: model.handSize });
-  const suit = model.trump === null ? null : trumpSuit(model.trump);
-  const trump =
-    model.trump === null
+
+  return (
+    <TablePills
+      bidsMade={model.bidsMade}
+      handSize={model.handSize}
+      trump={model.trump}
+      bidsStyle={within(layout.pills.bids)}
+      trumpStyle={within(layout.pills.trump)}
+    />
+  );
+}
+
+/** The two pills, each at the place and size its style gives. */
+export function TablePills({
+  bidsMade,
+  handSize,
+  trump,
+  bidsStyle,
+  trumpStyle,
+}: {
+  bidsMade: number;
+  handSize: number;
+  /** The round's trump, or null before it is chosen. */
+  trump: Trump | null;
+  bidsStyle: CSSProperties;
+  trumpStyle: CSSProperties;
+}) {
+  const t = useTranslations("table");
+  const bids = t("bids", { bids: bidsMade, tricks: handSize });
+  const suit = trump === null ? null : trumpSuit(trump);
+  const trumpWords =
+    trump === null
       ? t("trumpsUndecided")
       : suit === null
         ? t("noTrumps")
@@ -333,22 +407,22 @@ function Pills({ model, layout }: { model: TableModel; layout: TableLayout }) {
         role="img"
         aria-label={bids}
         title={bids}
-        style={within(layout.pills.bids)}
+        style={bidsStyle}
       >
         <span aria-hidden="true">
-          {model.bidsMade}/{model.handSize}
+          {bidsMade}/{handSize}
         </span>
       </span>
       <span
         className={[styles.pill, styles.trump].join(" ")}
         role="img"
-        aria-label={trump}
-        title={trump}
+        aria-label={trumpWords}
+        title={trumpWords}
         data-suit={suit ?? undefined}
-        style={within(layout.pills.trump)}
+        style={trumpStyle}
       >
         <span aria-hidden="true">
-          {model.trump === null
+          {trump === null
             ? "\u2014"
             : suit === null
               ? t("noTrumpsShort")
