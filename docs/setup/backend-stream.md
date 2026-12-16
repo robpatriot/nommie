@@ -25,19 +25,6 @@ restricted role `nommie_app`, the shared file `deploy/stack.public.yaml`,
 and `scripts/check-environments`. The sign-in callback became
 `/api/auth/callback/google`.
 
-Every checkout does this once after the change merges:
-
-- Take the new lines of `.env.example` into `.env`: `DATABASE_URL` loses
-  its password and names `nommie_app`, `DATABASE_PASSWORD_FILE`,
-  `DATABASE_OWNER` and `DATABASE_OWNER_PASSWORD_FILE` are added, and
-  `GOOGLE_CLIENT_SECRET` becomes `GOOGLE_CLIENT_SECRET_FILE`. Then
-  `just migrate`, which creates the role.
-- Run `just staging-reset` once on the machine: Caddy's old volume belongs
-  to root, and the new image runs as 65532.
-
-The public staging site itself is first deployed by hand from a clean
-`main` after the merge (`docs/staging.md`, "Public staging").
-
 Carried from step 6, still open: a stream stuck sending to a caller that
 stopped reading without closing is not ended by shutdown, which then takes
 its full ten seconds and exits with an error. Accepted: behind Caddy the

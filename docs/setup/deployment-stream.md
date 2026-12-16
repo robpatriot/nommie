@@ -1,18 +1,21 @@
-# Deployment: steps 9 to 11
+# Deployment: steps 9 to 12
 
 Local and public staging are built (`docs/staging.md`): the images, the
 stack files, the Caddyfile, the secrets and the deploy script that
 production will use too. Read D-06, D-09, D-44,
 D-47 to D-50, "Stopping a server" in `docs/live-updates.md`, and the open items O-31 and O-32 before starting.
 
-The build order ends with three deployment steps (D-47, D-51): step 9
-deploys one backend by a script run on the host, and the first version goes
-live there; step 10 makes deployment automatic; step 11 adds rolling updates
-and the second backend instance in production. Steps 10 and 11 are learning
-goals: explain the reasoning while building each of the three, since
-understanding it is a goal, not only having it work.
+The build order ends with four deployment steps (D-47, D-51). Steps 9 to
+11 are built and proven on public staging, because the production host
+cannot be reached for now: step 9 deploys one backend by a script given a
+version tag; step 10 makes deployment automatic; step 11 adds rolling
+updates and the second backend instance. Step 12 sets up production, puts
+the first version live there by hand, and confirms steps 10 and 11 on it.
+Steps 10 and 11 are learning goals: explain the reasoning while building
+each of the three, since understanding it is a goal, not only having it
+work.
 
-D-47, D-48 and D-50 hold the agreed approach: Docker Swarm from step 9; the
+D-47, D-48 and D-50 hold the agreed approach: Docker Swarm from the start; the
 version as the name of a git tag; a rollback as a new release; a nudged
 pull for step 10; backups to Cloudflare R2, encrypted with `age`. This file holds only what a session needs beyond
 those decisions.
@@ -34,7 +37,7 @@ differences: local staging has its own, and public staging and production
 share one, with a file of values each (D-47).
 
 All work on the deployment process is done on the development machine. The
-production host is touched only in a separate, later step, once the setup
+production host is touched only in a separate, later step (step 12), once the setup
 is settled.
 
 ## The Swarm spike
@@ -115,31 +118,22 @@ before.
 
 ## Step 9
 
-- Production needs `deploy/production.env`, made from
-  `deploy/public.env.example`, and its four secrets, and nothing else from
-  the stack files (`docs/staging.md`). With it come the parts staging left
-  out: the commit stamped into the server
-  and the endpoint that returns it, the removal of a replaced build's
-  files after thirty days, deploying a named version tag, the reversed
-  order of a rollback, and backups.
+Built on public staging: the parts of stage one that staging left out and
+that need no production host. They are the commit stamped into the server
+and the endpoint that returns it, the removal of a replaced build's files
+after thirty days, deploying a named version tag, the reversed order of a
+rollback, and backups, unless their design turns out to need the
+production host.
 
 Points to check or propose while building step 9:
 
-- On production, first of all, check that callers' real addresses arrive
-  with Caddy's ports in host mode, with `spike/address/` (the spike,
-  above), then that ports 80 and 443 reach Caddy and that the addresses
-  are logged and counted by the rate limits. Check that the host's router
-  forwards the ports rather than proxying them. If host mode fails, Caddy
-  runs outside Swarm.
-- Make the containers that production can run without (the backup job,
-  and any deployer) genuinely optional, so that a fault in one never stops a deploy. Compose profiles
+- Whether public staging's backups go to a bucket of their own, apart
+  from the one production will use.
+- Make the containers that an environment can run without (the backup
+  job, and any deployer) genuinely optional, so that a fault in one never stops a deploy. Compose profiles
   were the first thought; a separate stack works, joining the main
   stack's network by a fixed name, as the spike's jobs do.
-- A command that shows production's logs, pretty-printed by `jq`.
-- Production runs `deploy/deploy` and the build directly, not through
-  `just`: `just` loads `.env` into every recipe, so a stray `.env` on the
-  host could reach a deploy, and it would be one more tool to install
-  there. `just` stays for local staging on the development machine.
+- A command that shows an environment's logs, pretty-printed by `jq`.
 
 ## Step 10
 
@@ -151,10 +145,10 @@ the same commit again, while D-47 says a failed deploy is not tried again
 by itself. No plan of pull requests is approved: propose one when step 10
 is reached.
 
-Before the first automatic deploy to production, run the whole of it end to
-end on staging, with its own OAuth redirect address and its own secrets,
-following a tag that accepts pre-release versions, so that a release
-candidate can be deployed there without moving `production`.
+Step 10 is built on public staging, which already has its own OAuth
+client and secrets. There the deployer follows a tag of its own that
+accepts pre-release versions, so that a release candidate can be deployed
+without moving `production`.
 
 Points to weigh when this step is designed, none decided:
 
@@ -163,17 +157,40 @@ Points to weigh when this step is designed, none decided:
   different contents later.
 - Signing the "check now" call, against the present design's unsigned
   call that carries no instruction.
+- Public staging is down while the development machine is off or asleep,
+  so a release job's nudge and its watch of the version endpoint fail
+  then.
 
 ## Step 11
 
-D-47's stage three holds the design; with Swarm in place from step 9 it is
-configuration and proof. Open: O-32, on which the spike bears (one backend
+D-47's stage three holds the design. It is built on public staging; with
+Swarm already in place it is configuration and proof. Open: O-32, on which the spike bears (one backend
 updated start-first did as well as two).
 
 A point to weigh when this step is designed, not decided:
 `failure_action: rollback` on the backends' update, which the spike did not
 try, so that a failed update restores the previous backends by itself where
 today it pauses.
+
+## Step 12
+
+Production needs `deploy/production.env`, made from
+`deploy/public.env.example`, and its four secrets, and nothing else from
+the stack files (`docs/staging.md`). The first version goes live by hand
+with step 9's script; then steps 10 and 11 are confirmed on production.
+
+Points to check or propose while building step 12:
+
+- On production, first of all, check that callers' real addresses arrive
+  with Caddy's ports in host mode, with `spike/address/` (the spike,
+  above), then that ports 80 and 443 reach Caddy and that the addresses
+  are logged and counted by the rate limits. Check that the host's router
+  forwards the ports rather than proxying them. If host mode fails, Caddy
+  runs outside Swarm.
+- Production runs `deploy/deploy` and the build directly, not through
+  `just`: `just` loads `.env` into every recipe, so a stray `.env` on the
+  host could reach a deploy, and it would be one more tool to install
+  there. `just` stays for local staging on the development machine.
 
 At go-live, before any page is served to players, restore the comparison
 of the API's definitions with `main` in `scripts/lint`:
@@ -189,6 +206,6 @@ fails the lint.
 
 `docs/adr/` takes a record when the work it describes is finished. When
 each step is built, write records for the decisions of
-2026-12-12 that it carries out: Swarm on one host (or the fallback), the
-version as the name of a tag, and backups, at step 9; the nudged pull at
-step 10.
+2026-12-12 that it carries out: the version as the name of a tag, and
+backups, at step 9; the nudged pull at step 10; Swarm on one host (or the
+fallback), at step 12.
