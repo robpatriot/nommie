@@ -28,17 +28,37 @@ Known:
   client registered at Google with the redirect address `PUBLIC_URL`
   followed by `/api/auth/callback`. The fake provider cannot serve it: the
   server accepts a plain-http provider only for a site on this machine.
-- It is a second stack, `nommie-staging`, with `deploy/stack.staging.yaml`
-  and `deploy/migrate.staging.yaml`, deployed by `deploy/deploy staging`.
+- It is a second stack, `nommie-staging`, deployed by
+  `deploy/deploy staging`.
+- Agreed on 2026-12-16, to keep the environments alike (D-06, D-44, D-47):
+  - Public staging and production share one file of differences, with a
+    file of values each. How `deploy/deploy` finds the two files is for
+    the design session.
+  - Every environment, local staging included, runs the custom Caddy image
+    with its two plugins, from one Caddyfile. `acme_dns cloudflare` is a
+    global option: Caddy uses it only for a public name, and gives
+    `localhost` a certificate of its own. The `dynamic_dns` block is in a
+    file the Caddyfile `import`s, supplied by each environment as a Swarm
+    config and empty on local staging.
+  - Credentials are in Swarm's secret store in every environment, local
+    staging included (`scripts/staging` creates throwaway ones). The
+    server reads a credential only from the file named by its `_FILE`
+    variable, with no fallback to a plain one. `DATABASE_URL` holds a
+    password: either it becomes a secret whole or the password leaves it.
+    The fake provider needs the client secret too; it may keep taking it
+    as a flag.
+  - A check renders each environment with `docker stack config` and fails
+    on any difference outside a list of allowed ones. It runs in an
+    existing CI job: a new job's start-up would cost more than the check,
+    and CI is not to grow by more than ten seconds.
 
 To decide in its design session:
 
-- The name, and how its DNS record follows a changing address.
-- How the certificate is obtained: Caddy's own challenge on port 443 with
-  the stock image, or the Cloudflare DNS challenge with the custom image
-  and its two plugins (D-06).
-- Credentials in Swarm's secret store, which needs the server to read a
-  setting from a file named by a variable ending in `_FILE` (D-47).
+- The name.
+- Check first: whether the Cloudflare DNS plugin starts with no token, as
+  on local staging (if not, local staging is given a dummy one); and
+  whether `import` works inside the Caddyfile's global options block (if
+  not, the imported file holds the whole block).
 - Whether the two database roles (D-47) come with it.
 - `ALLOWED_EMAILS`, so that strangers cannot sign up.
 - Docker Desktop hides callers' addresses on this machine, so every

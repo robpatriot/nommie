@@ -31,7 +31,8 @@ those decisions.
   of it light, and have a deploy touch only this project's containers.
 
 Every environment shares `deploy/stack.yaml`, with a small file of
-differences for each.
+differences: local staging has its own, and public staging and production
+share one, with a file of values each (D-47).
 
 All work on the deployment process is done on the development machine. The
 production host is touched only in a separate, later step, once the setup
@@ -119,9 +120,9 @@ before.
   schema and runs the tests. When the second arrives, the test databases
   need its privileges granted too: default privileges belong to one
   database and are not copied from the server.
-- Production gets a file of differences beside `deploy/stack.local.yaml`,
-  and with it the parts local staging left out: credentials in Swarm's
-  secret store, the two database roles, the commit stamped into the server
+- Production gets its file of values for the file of differences public
+  staging brings, and with it the parts local staging left out: the two
+  database roles, the commit stamped into the server
   and the endpoint that returns it, the removal of a replaced build's
   files after thirty days, deploying a named version tag, the reversed
   order of a rollback, and backups.
