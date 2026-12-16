@@ -11,9 +11,10 @@ Usage: scripts/test [AREA] [TIER... | PART...] [-- RUNNER_ARGS]
 AREA    all (default) | backend | frontend | e2e
         all is backend and frontend: e2e runs only when named
 TIER    --unit | --integration, with backend, frontend or all
-PART    --deploy | --browser, with e2e
+PART    --deploy | --browser | --release, with e2e
         With none named, every tier or part of the area runs, less any
-        tier with no runner yet. A tier named that has none exits 3.
+        tier with no runner yet and less --release, which runs only when
+        named, and alone. A tier named that has none exits 3.
 --      pass remaining arguments to the runner (needs one area and one
         tier or part)
 -v, --verbose   show every test and the runner's full output (Go's
@@ -42,7 +43,9 @@ staging and starts it with two backends from the working tree, once
 however many parts run, runs them and leaves staging running. It needs an
 active swarm and takes minutes. --deploy is the staging check, in Go;
 --browser plays a whole game in a real browser, and cuts one person's
-network path during play, with Playwright.
+network path during play, with Playwright. --release deploys versions of a
+temporary repository with deploy/deploy-version, a rollback among them,
+then deploys again what staging ran before; CI runs it only on main.
 
 Output: one line on success; failing tests and their errors on failure.
         With --verbose, everything the runner prints, then that one line.
@@ -73,6 +76,7 @@ while [ $# -gt 0 ]; do
     --integration) add integration tiers ;;
     --deploy) add deploy parts ;;
     --browser) add browser parts ;;
+    --release) add release parts ;;
     -v | --verbose) verbose=1 ;;
     -h | --help) usage; exit 0 ;;
     --) shift; runner_args=("$@"); break ;;
@@ -86,7 +90,11 @@ if [ "$area" = e2e ] && [ ${#tiers[@]} -gt 0 ]; then
   exit 2
 fi
 if [ "$area" != e2e ] && [ ${#parts[@]} -gt 0 ]; then
-  echo "--deploy and --browser go with e2e (see --help)" >&2
+  echo "--deploy, --browser and --release go with e2e (see --help)" >&2
+  exit 2
+fi
+if [ ${#parts[@]} -gt 1 ] && [[ " ${parts[*]} " == *" release "* ]]; then
+  echo "--release runs alone (see --help)" >&2
   exit 2
 fi
 
@@ -422,11 +430,15 @@ run() {
       [ $verbose -eq 1 ] || printf '%s' "$out" | grep -Ev '^(ok|\?) |^FAIL$'
       return 1
       ;;
-    e2e/deploy)
+    e2e/deploy | e2e/release)
       start_staging || return 1
       # Below the CI job's fifteen minutes, which also cover building the
       # images, so that a hung test is ended by go test, with its stacks.
       local flags=(-tags staging -count=1 -timeout 8m)
+      # The release test is in the same package, behind a second tag. Its
+      # tests alone run; a -run among the runner's arguments comes later and
+      # so overrides this.
+      [ "$scope" = e2e/deploy ] || flags=(-tags staging,release -count=1 -timeout 8m -run '^TestRelease')
       [ $verbose -eq 1 ] && flags+=(-v)
       local pkgs=() args=() arg status=0
       for arg in "$@"; do

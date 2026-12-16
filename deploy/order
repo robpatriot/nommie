@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Says in which order a deploy replaces the parts of a site, from the image
+# tag the backend runs now and the one it is to run:
+#
+#   deploy/order <running tag> <target tag>
+#
+# and prints one word:
+#
+#   rollback   the target is a commit older than the running one, on the same
+#              line of history: the front end is published before the
+#              backends are replaced, so that no page is newer than the
+#              backend that answers it
+#   ordinary   anything else that can be decided: a newer commit, one on
+#              another line, the same commit, or a tag that is empty or not
+#              a whole commit, such as one built from uncommitted work
+#   unknown    two different commits that git cannot compare here, because
+#              this repository lacks one or the script is in none. The
+#              caller uses the ordinary order.
+#
+# History is read from the repository the script is in.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+[ $# -eq 2 ] || { echo "usage: deploy/order <running tag> <target tag>" >&2; exit 2; }
+running=$1 target=$2
+
+full='^[0-9a-f]{40}$'
+if ! [[ $running =~ $full && $target =~ $full ]] || [ "$running" = "$target" ]; then
+  echo ordinary
+  exit 0
+fi
+status=0
+git merge-base --is-ancestor "$target" "$running" 2>/dev/null || status=$?
+case $status in
+  0) echo rollback ;;
+  1) echo ordinary ;;
+  *) echo unknown ;;
+esac

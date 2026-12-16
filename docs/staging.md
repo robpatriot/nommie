@@ -19,12 +19,13 @@ There are two, beside development (`just dev`) and each other:
 | `just staging-down` | Removes local staging's stacks; the data and the secrets are kept |
 | `just staging-reset` | `down`, then removes the data, the secrets and every image tagged `-dirty-` |
 | `just build-images` (`scripts/build-images`) | Builds the images alone |
-| `IMAGE_TAG=<tag> deploy/deploy staging` | Deploys public staging (below) |
-| `scripts/test e2e` | Resets local staging, starts it with two backends and runs the end-to-end tests: `--deploy` the staging check alone, `--browser` the browser test alone (`docs/testing.md`) |
+| `deploy/deploy-version <environment> <version>` | Builds the commit a version's tag names and deploys it (below) |
+| `IMAGE_TAG=<tag> deploy/deploy <environment>` | Deploys images already built |
+| `scripts/test e2e` | Resets local staging, starts it with two backends and runs the end-to-end tests: `--deploy` the staging check alone, `--browser` the browser test alone; `--release`, named alone, deploys versions (`docs/testing.md`) |
 | `scripts/check-environments` | Checks that the stacks differ only where they may (below); `scripts/lint` runs it |
 
-`BACKEND_REPLICAS` sets the number of backends for `up` and `deploy/deploy`,
-one when unset.
+`BACKEND_REPLICAS` sets the number of backends for `up`, `deploy/deploy` and
+`deploy/deploy-version`, one when unset.
 
 Staging needs a swarm, kept to this machine. `up` refuses to start without
 one and prints the command:
@@ -35,8 +36,9 @@ docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data
 
 There is one local staging for the machine. Its stack name and ports are
 fixed, so whichever checkout runs `up` replaces what was deployed, and a
-worktree has none of its own. A lock lets one `scripts/staging` command run
-at a time; a second says that staging is busy.
+worktree has none of its own. A lock, `/tmp/nommie-local.lock`, lets one
+`scripts/staging` command or `deploy/deploy-version local` run at a time; a
+second says that staging is busy. Every environment has such a lock.
 
 ## The files
 
@@ -108,8 +110,7 @@ the DNS challenge, and dynamic DNS, which keeps the site's record on the
 connection's address. `deploy/Dockerfile.caddy` pins every version. The
 image is tagged with the first twelve characters of the file's SHA-256, not
 the commit, so a deploy replaces Caddy, dropping every connection, only when
-Caddy changed. `scripts/build-images` builds it only when that tag is not on
-the machine, and CI keeps it in its cache. Dependabot does not cover it:
+Caddy changed. CI keeps it in its cache. Dependabot does not cover it:
 update its versions by hand.
 
 The dynamic DNS block is in `deploy/dynamic-dns.public`, which the Caddyfile
@@ -130,9 +131,13 @@ a UDP port no stack publishes.
 | `nommie-caddy` | Caddy and its plugins (above) |
 
 All but Caddy are tagged with the full commit, and the tag is the last line
-the command prints. A checkout with uncommitted changes or untracked files is
+the command prints. An image whose tag is already on the machine is not
+built again: one tagged with a commit was built from that commit, so a new
+build could only differ from what ran. A `-dirty-` tag holds the time, so
+it is always built. A checkout with uncommitted changes or untracked files is
 refused unless `--allow-dirty` is given, which tags the images
-`<commit>-dirty-<UTC time>`: no image claims a commit it was not built from,
+`<commit>-dirty-<UTC time>`, and the server reports that tag as its
+commit at `GET /api/version` (`docs/api.md`): no image claims a commit it was not built from,
 and each dirty build has a name of its own, without which Swarm would not
 update a service. `scripts/staging up` passes it. Public staging runs only
 images of a clean commit. No image is tagged `latest`. The Go, Node and pnpm
@@ -165,6 +170,18 @@ built, and stops non-zero at the first step that fails:
    reachable from outside is checked by hand. `GetMe` must answer with the
    API's own error, so the answer is known to come from a backend. The
    certificate is verified unless the address is on `localhost`.
+
+A rollback swaps steps 4 and 5: the front end is published before the
+backends are replaced, so that no page is newer than the backend that
+answers it. The script calls a deploy a rollback when the target tag's
+commit is an ancestor of the one in the running backend service's image tag
+(`deploy/order`); it reads the service, not the site, so it works when the
+site is down. A tag that is not a whole commit, such as a `-dirty-` one,
+gets the ordinary order, and so do two commits git cannot compare, which
+the script says. The migration still runs first, so that one that fails
+leaves everything as it was; an older migration step changes nothing in a
+newer schema, since the migration library passes over migrations it does
+not know.
 
 The one-shot steps are stacks of their own because a stack deploy runs
 every job in the stack again beside every service's update: a job in the
@@ -269,13 +286,60 @@ Once, by whoever runs the site, who types every value and credential:
 
 ### Deploying
 
-From a clean checkout of the commit to run:
+A version is the name of a git tag, and is written nowhere else: `vYYYY.M.N`,
+the Nth release of a month, such as `v2027.3.1`, or `vYYYY.M.N-rc.N`, a
+candidate for one. The tag names a commit of `main`:
+
+```
+git tag v2027.3.1 <commit>
+git push origin v2027.3.1
+deploy/deploy-version staging v2027.3.1
+```
+
+`deploy-version` refuses a tag that is not on `origin`, a local tag that
+names another commit than `origin`'s, and a commit that is not on
+`origin/main`. It then checks the commit out in a temporary clone, whatever
+state the checkout it is run from is in, builds it with that commit's own
+`scripts/build-images` and deploys it with its own `deploy/deploy`. Only
+`staging.env` comes from the checkout, linked into the clone. The clone is
+removed however the command ends, short of being killed outright.
+
+Check that the site runs the commit, then from a device outside the home
+network that it opens:
+
+```
+curl https://<the site's name>/api/version
+```
+
+#### The release gate
+
+Every environment but `local` deploys a commit only when its CI run for its
+push to `main` finished with every job passed (`deploy/ci-verdict`). A
+merge is no evidence: work merges before `release-test`, which deploys
+versions on local staging, has run. The gate refuses while CI is running,
+names the jobs that failed, and refuses a commit that changed documents
+alone, whose jobs pass having tested nothing: tag the commit that changed
+code.
+
+When GitHub's API cannot be reached, or does not answer 200, the deploy is
+refused and names `--ci-unreachable`, which goes on without the gate in that
+case alone. An answer that was received is always obeyed.
+
+#### Rolling back
+
+Tag the earlier commit with a new version and deploy it. Its images are
+still on the machine, so nothing is built, and the deploy publishes before
+it replaces the backends (above). A rollback goes one deploy back only. The
+database is not rolled back: the earlier backends run on the schema as it
+is.
+
+#### Deploying by hand
+
+Without GitHub, build a clean checkout of the commit and deploy its images:
 
 ```
 IMAGE_TAG=$(scripts/build-images | tail -n 1) deploy/deploy staging
 ```
-
-Then check from a device outside the home network that the site opens.
 
 ### Taking it down
 

@@ -7,25 +7,13 @@ variable "NODE_VERSION" {}
 variable "PNPM_VERSION" {}
 variable "CADDY_TAG" {}
 
-group "default" {
-  targets = ["backend", "fakeidp", "frontend"]
-}
-
-# Caddy's image is tagged by its Dockerfile's contents, not the commit, so
-# that a deploy replaces Caddy, dropping every connection, only when Caddy
-# itself changed. scripts/build-images builds it only when its tag is not
-# already on the machine.
-group "caddy" {
-  targets = ["caddy"]
-}
-
 # The context is the folder bake runs in: the script runs it from the
 # repository root. type=docker loads each image into Docker's own store,
 # whichever builder is in use.
 target "backend" {
   context    = "."
   dockerfile = "deploy/Dockerfile.backend"
-  args       = { GO_VERSION = GO_VERSION }
+  args       = { GO_VERSION = GO_VERSION, COMMIT = IMAGE_TAG }
   tags       = ["nommie-backend:${IMAGE_TAG}"]
   output     = ["type=docker"]
 }
@@ -46,6 +34,9 @@ target "frontend" {
   output     = ["type=docker"]
 }
 
+# Caddy's image is tagged by its Dockerfile's contents, not the commit, so
+# that a deploy replaces Caddy, dropping every connection, only when Caddy
+# itself changed.
 target "caddy" {
   context    = "."
   dockerfile = "deploy/Dockerfile.caddy"
