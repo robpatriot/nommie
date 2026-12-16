@@ -18,8 +18,9 @@ approved:
   3. pushes the branch;
   4. opens a pull request titled and described by MESSAGE, unless the
      branch has one open;
-  5. sets the pull request to merge by squash when its checks pass, as one
-     commit that carries the pull request's title and description.
+  5. sets the pull request to merge by squash when its checks pass. The
+     repository's setting makes the squash commit carry the pull request's
+     title and description.
 
 MESSAGE is read from standard input: a subject line, then a blank line and
 a body if there is one. It is needed when there is anything to commit or no
@@ -40,6 +41,56 @@ EOF
 }
 
 die() { echo "pr: $*" >&2; exit 1; }
+
+# GitHub is asked through its REST API, which every environment allows:
+# some, cloud sessions among them, refuse its GraphQL API, which gh pr uses.
+# Automatic merging is the exception, since REST has no call for it. It is
+# tried with gh pr, then through the route that cloud sessions' proxy
+# offers in its place.
+
+# pulls STATE: the branch's pull requests in that state (open or closed),
+# as GitHub's REST API gives them.
+pulls() {
+  gh api -X GET 'repos/{owner}/{repo}/pulls' \
+    -f head="$owner:$branch" -f state="$1" -f per_page=100
+}
+
+# open_pull_request: the branch's open pull request as JSON (number, url,
+# auto_merge), or nothing. The branch is matched here as well as by
+# GitHub's filter, which is not relied on alone.
+open_pull_request() {
+  local all
+  all=$(pulls open) || return 1
+  jq -c --arg branch "$branch" '[.[] | select(.head.ref == $branch
+      and .head.repo.full_name == .base.repo.full_name)]
+    | .[0] // empty | {number, url: .html_url, auto_merge}' <<<"$all"
+}
+
+# merged_pull_requests: one line, number and head commit, for each pull
+# request from the branch that has merged.
+merged_pull_requests() {
+  local all
+  all=$(pulls closed) || return 1
+  jq -r --arg branch "$branch" '.[] | select(.head.ref == $branch
+      and .head.repo.full_name == .base.repo.full_name and .merged_at != null)
+    | "\(.number) \(.head.sha)"' <<<"$all"
+}
+
+# auto_merge on|off NUMBER: sets or cancels the pull request's automatic
+# merge by squash. Both ways are safe to repeat, so the second is tried
+# after any failure of the first; if both fail, both errors are shown.
+auto_merge() {
+  local first second
+  if [ "$1" = on ]; then
+    first=$(gh pr merge "$2" --auto --squash 2>&1) && return 0
+    second=$(gh api -X PUT "repos/{owner}/{repo}/pulls/$2/ccr/auto_merge" -f merge_method=squash 2>&1) && return 0
+  else
+    first=$(gh pr merge "$2" --disable-auto 2>&1) && return 0
+    second=$(gh api -X DELETE "repos/{owner}/{repo}/pulls/$2/ccr/auto_merge" 2>&1) && return 0
+  fi
+  printf 'pr: gh pr merge: %s\npr: the REST route: %s\n' "$first" "$second" >&2
+  return 1
+}
 
 case ${1:-} in
   -h|--help) usage; exit 0 ;;
@@ -73,15 +124,25 @@ fi
 
 git fetch --quiet origin main || die "origin/main could not be fetched"
 
-pr=$(gh pr list --head "$branch" --state open \
-  --json number,title,body,url,autoMergeRequest --jq '.[0] // empty') ||
+repo=$(gh api 'repos/{owner}/{repo}') ||
+  die "GitHub could not be asked about this repository"
+owner=$(jq -r '.owner.login // empty' <<<"$repo")
+[ -n "$owner" ] || die "GitHub did not give the repository's owner"
+# The script passes no message for the squash commit, which leaves it to
+# the repository's setting; GitHub's default lists the message of every
+# commit on the branch, the plan's and each merge of main among them.
+squash=$(jq -r '"\(.squash_merge_commit_title) \(.squash_merge_commit_message)"' <<<"$repo")
+[ "$squash" = "PR_TITLE PR_BODY" ] ||
+  die "the repository's squash commits are set to '$squash'; set the default message to the pull request's title and description on GitHub first"
+
+pr=$(open_pull_request) ||
   die "GitHub could not be asked for the branch's pull request"
 
 number=""
 auto=""
 if [ -n "$pr" ]; then
   number=$(jq -r .number <<<"$pr")
-  auto=$(jq -r '.autoMergeRequest // empty' <<<"$pr")
+  auto=$(jq -r '.auto_merge // empty' <<<"$pr")
 fi
 
 merging=""
@@ -93,8 +154,7 @@ if [ -z "$pr" ]; then
     die "the branch has no open pull request, so a message is needed on standard input"
   # Sent up again, a branch whose pull request has merged would get a
   # second one, and a tip that cleanup no longer recognises as merged.
-  merged=$(gh pr list --head "$branch" --state merged --json number,headRefOid \
-    --jq '.[] | "\(.number) \(.headRefOid)"') ||
+  merged=$(merged_pull_requests) ||
     die "GitHub could not be asked for the branch's merged pull requests"
   while read -r merged_number merged_head; do
     [ -n "$merged_head" ] || continue
@@ -142,7 +202,7 @@ if ! git merge --quiet --no-edit --no-overwrite-ignore origin/main; then
   git rev-parse --quiet --verify MERGE_HEAD >/dev/null ||
     die "origin/main could not be merged into the branch. Nothing was pushed"
   if [ -n "$auto" ]; then
-    gh pr merge "$number" --disable-auto ||
+    auto_merge off "$number" ||
       echo "pr: the pull request's automatic merge could not be cancelled; cancel it by hand" >&2
   fi
   die "origin/main conflicts with the branch. Nothing was pushed. The merge is left in the working tree: resolve the conflicts, stage them and have the result reviewed, then run scripts/pr again"
@@ -152,22 +212,18 @@ fi
 git push --quiet -u origin "$branch" || die "the push failed"
 
 if [ -z "$pr" ]; then
-  url=$(gh pr create --base main --head "$branch" --title "$subject" --body "$body") ||
+  created=$(gh api -X POST 'repos/{owner}/{repo}/pulls' \
+    -f base=main -f head="$branch" -f title="$subject" -f body="$body" \
+    --jq '"\(.number) \(.html_url)"') ||
     die "the branch was pushed, but the pull request could not be opened"
-  url=$(printf '%s\n' "$url" | tail -n 1)
-  number=${url##*/}
-  title=$subject
-  description=$body
+  number=${created%% *}
+  url=${created#* }
 else
   url=$(jq -r .url <<<"$pr")
-  title=$(jq -r .title <<<"$pr")
-  description=$(jq -r .body <<<"$pr")
 fi
 
-# Left to itself the squash commit lists the message of every commit on the
-# branch, the plan's and each merge of main among them.
 if [ -z "$auto" ]; then
-  gh pr merge "$number" --auto --squash --subject "$title (#$number)" --body "$description" ||
+  auto_merge on "$number" ||
     die "pull request #$number is open at $url, but could not be set to merge automatically"
 fi
 

@@ -27,7 +27,7 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   a command in another worktree, and never check out `main` in a worktree.
   Subagents work in their lead's checkout.
 - Before the first step of a unit, list the open pull requests
-  (`gh pr list --state open`) and report them. Another task's open pull
+  (`gh api 'repos/{owner}/{repo}/pulls?state=open' --jq '.[] | "\(.number) \(.head.ref) \(.title)"'`) and report them. Another task's open pull
   request blocks nothing; if it changes the area in hand, say so in the plan.
 - Design before coding, in a session of its own: "Design, then
   implementation" below.
@@ -66,8 +66,8 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   the background, confirm that the pull request merged and report the
   result. Do not wait for the run on `main` that follows the merge.
 - A pull request merges only when its branch is up to date with `main`.
-  When one falls behind or conflicts (`gh pr view --json mergeStateStatus`
-  shows `BEHIND` or `DIRTY`), or has not merged once its checks have
+  When one falls behind or conflicts (`gh api repos/{owner}/{repo}/pulls/<number> --jq .mergeable_state`
+  shows `behind` or `dirty`; `unknown` means ask again in a moment), or has not merged once its checks have
   passed, run `scripts/pr` again in its checkout and report what it did.
   Never rebase, and never use `gh pr update-branch`: nothing is
   force-pushed, and the local branch must stay the pull request's head.
@@ -91,7 +91,8 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
 - If a check fails after approval, a fix that changes no behaviour
   (formatting, a lint complaint, a re-run) is made, sent up with
   `scripts/pr` and reported; the pull request then merges itself. For any
-  other fix, cancel the merge (`gh pr merge --disable-auto`) and stop for
+  other fix, cancel the merge (`gh pr merge --disable-auto`, or in a
+  cloud session `gh api -X DELETE repos/{owner}/{repo}/pulls/<number>/ccr/auto_merge`) and stop for
   review again, with the fix left uncommitted in the working tree. Once
   approved, `scripts/pr` sends it up and sets the merge again.
 - Commit messages and pull request descriptions carry no AI attribution: no
@@ -202,7 +203,7 @@ Tier definitions and rules for writing tests: `docs/testing.md`.
   call `go test` or `vitest` directly.
 - Do not poll GitHub in a tight loop; it draws a rate-limit warning. Wait for
   a pull request's checks with `gh pr checks <number> --watch --interval 15`,
-  then confirm they ran on the latest commit.
+  or in a cloud session by subscribing to its activity, then confirm they ran on the latest commit.
 - `scripts/generate --check` compares with what git has committed, so it
   fails on uncommitted work that changes or adds generated code. Check
   instead that a second `scripts/generate` changes nothing.

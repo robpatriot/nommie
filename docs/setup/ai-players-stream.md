@@ -86,7 +86,7 @@ reads it before proposing the next unit. D-30 and D-31 in
     the technique behind it: a label such as "bold" gives opponents free
     information. Heuristic keeps v2's name, since it says that it plays by
     rules of thumb but not which. The name a seat shows at the table is a
-    separate name (O-30).
+    separate name.
 13. **A calibration is a diagnostic.** It shows where the valuation is wrong
     and never decides what is kept: how often a card won includes what the
     player chose to do. Point 11 decides.

@@ -85,7 +85,7 @@ Games are often played in one sitting of 30–60 minutes, and sometimes paused a
 
 **Clean-up of unstarted games:** a game not yet started is deleted when its last human leaves (D-24). Otherwise, do not remove idle unstarted games automatically. The host or an admin deletes them by hand. Add automatic removal later only if it proves necessary.
 
-**Still open** (`open-items.md`): what each AI personality is called and how it is described to players (O-30); and the memory settings behind the medium and weak levels, which are set by measurement (D-31, O-33).
+**Still open** (`open-items.md`): the memory settings behind the medium and weak levels, which are set by measurement (D-31, O-33).
 
 ### D-02 — Private games: out of scope for now
 
@@ -207,7 +207,7 @@ Built; nothing remains of it.
 - **Each player is a package of its own** under `internal/ai`, so that nothing of one player's judgement is visible to another.
 - Make memory degradation a pure function over the engine's trick history and a seed, with no database access, applied to the shared facts, so that every player is weakened through the same memory. The server and the simulator use the same view builder.
 - **No AI player targets an individual opponent.** A player counts only its own score while its bid can still be made. Once its bid is lost it may play so that as few opponents as possible make theirs, counting every opponent alike.
-- What each personality is called is still open (O-30 in `open-items.md`).
+- The personalities are called Reckoner, Strategist, Tactician and Heuristic, and none of the names is translated. A name never says how the player plays.
 
 **The players**
 
@@ -665,7 +665,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 - **Store the dumps in Cloudflare R2.** The job's key can only write to that one bucket. Check R2's free terms at step 9 (D-51); Backblaze B2 is the alternative.
 - **Limit how many backups are kept.** A rule on the bucket deletes each dump after 30 days. Stored backups must never grow without bound.
 - **The job is a short script of the project's own, in a small image,** not a ready-made backup image.
-- **A missed run goes unnoticed for now: a known gap.** A backup job that stops silently is the main risk, and external monitoring is deferred (D-50). The script calls a heartbeat address after each success if one is set, and does nothing if none is, so monitoring can be added later without changing the job.
+- **A missed run goes unnoticed: a known gap.** The script calls a heartbeat address after each success if one is set, and does nothing if none is.
 - **A script in `deploy/` restores a chosen dump** into a database. It is what restores in earnest, so the test below runs it rather than commands typed by hand.
 - **Test one restore for real:** download a dump, load it into a scratch Postgres with that script, and check the row counts. Repeat after any change to the backup job or the script.
 - Set this up as part of the first production deploy.
@@ -679,21 +679,9 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 
 **Why:** on one host, anyone able to read traffic on the private network already has root and can read the database files directly, so encryption there protects nothing. The scaling rules (D-09) may later put backends on other machines; the second rule covers that.
 
-### D-50 — Observability: logs first
-
-**At the start**
+### D-50 — Observability: logs
 
 - Structured logs, one line per request, carrying the trace id. Let the container runtime keep them, with a size limit.
-
-**Deferred**
-
-- **Error reporting to a service** (such as Sentry). Start with logs only. Reconsider once everything is working.
-- **External monitoring:** an uptime check, and a receiver for the backup job's heartbeat (D-48). Until it exists, a backup job that stops goes unnoticed.
-  - An uptime check would fetch the public version endpoint (D-47). `/healthz` and `/readyz` are private behind Caddy, so nothing outside can reach them.
-- **Metrics and dashboards.** Wanted, and part of the scalability learning goal. Add them later; the first load test is the natural point.
-  - The intended order, each working before the next: logs gathered by Alloy into Loki; then Prometheus with its default scrapes and the Postgres exporter; then tracing, carrying the trace id into spans. Keep about six months of each.
-  - The first alerts: the backend's response time, and open streams growing faster than signed-in users, which points to streams that are not being closed.
-  - Each of these is an optional container. Production must run without them (see `deployment-stream.md`).
 
 ### D-51 — Build order
 

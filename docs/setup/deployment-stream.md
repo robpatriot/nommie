@@ -14,8 +14,7 @@ understanding it is a goal, not only having it work.
 
 D-47, D-48 and D-50 hold the agreed approach: Docker Swarm from step 9; the
 version as the name of a git tag; a rollback as a new release; a nudged
-pull for step 10; backups to Cloudflare R2, encrypted with `age`; external
-monitoring deferred. This file holds only what a session needs beyond
+pull for step 10; backups to Cloudflare R2, encrypted with `age`. This file holds only what a session needs beyond
 those decisions.
 
 ## Environments
@@ -132,9 +131,8 @@ Points to check or propose while building step 9:
   are logged and counted by the rate limits. Check that the host's router
   forwards the ports rather than proxying them. If host mode fails, Caddy
   runs outside Swarm.
-- Make the containers that production can run without (the backup job, and
-  later the metrics exporter, monitoring and any deployer) genuinely
-  optional, so that a fault in one never stops a deploy. Compose profiles
+- Make the containers that production can run without (the backup job,
+  and any deployer) genuinely optional, so that a fault in one never stops a deploy. Compose profiles
   were the first thought; a separate stack works, joining the main
   stack's network by a fixed name, as the spike's jobs do.
 - A command that shows production's logs, pretty-printed by `jq`.
