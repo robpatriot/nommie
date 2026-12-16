@@ -46,13 +46,16 @@ reads it before proposing the next unit. D-30 and D-31 in
 7. **No stored trace of a player's reasoning.** Games replay identically,
    so a decision can be re-run. Each decision scores every legal choice
    before choosing, so those scores can be read on a recorded position.
-8. **Sampling is unproven and held back.** Dealing out the unseen cards at
-   random and playing each deal through is the usual method in strong
-   programs for bridge, skat and spades. Here it is only as good as the
-   simple player used inside the playing-through, it must guess how
-   opponents chase their bids, and it never values a play made to find
-   something out. It is built as one switch on top of Reckoner, and deleted
-   if it shows no gain.
+8. **Sampling card play goes into Reckoner, as version 2.0.** Dealing out
+   the unseen cards at random and playing each deal through is the usual
+   method in strong programs for bridge, skat and spades. Here it is only
+   as good as the player used inside the playing-through, it must guess
+   how opponents chase their bids, and it never values a play made to find
+   something out. Even so it gained 8 to 15 points in every line-up
+   ("Sampling card play, measured"). It is not a new personality, since a
+   name never names a technique (ADR 0037); the major version marks the
+   change. With sampling off, Reckoner plays byte for byte as 1.0 does,
+   and that play may later be offered as Reckoner's medium level.
 9. **Adjusting risk to the standings comes last.** Over 26 rounds, the
    best expected score is close to the best chance of winning until the
    final rounds.
@@ -192,13 +195,43 @@ What a new attempt would need is the point of each line.
   +0.9) and not playing a trump that cannot win while it needs tricks
   (+0.7 to +1.5).
 
+## Sampling card play, measured
+
+A throwaway prototype, not kept, measured sampling before it was designed.
+For each card play it dealt the unseen cards at random N times, keeping to
+the voids shown, played the round out for each distinct option with every
+seat playing as Reckoner does, and chose the best mean round score. Cards
+of one suit with no live card between them were one option. `Deviate=1`
+kept Reckoner's own choice unless the sampled best beat it by one standard
+error.
+
+Score gain over Reckoner 1.0, 2,400 games, seeds 1 and 2; "ported" is
+`a=<candidate> strategist tactician heuristic` against
+`a=reckoner strategist tactician heuristic`:
+
+| Candidate | Copies | Own table | Ported | Longest decision, one core |
+|---|---|---|---|---|
+| 30 deals | +14.7, +14.3 | +13.4, +12.9 | +12.5, +12.2 | 141 ms (mean 3.8) |
+| 10 deals, `Deviate=1` | +10.2, +9.7 | +10.6, +9.4 | +8.7, +8.5 | 48 ms (mean 1.3) |
+
+Margins were ±0.8 to ±0.9; the share of wins rose in every line-up. Both
+pass point 11. Only the second fits point 4: the longest decisions are the
+first tricks of the biggest rounds.
+
+Not pursued yet (seed 1, copies): sampling the bid (+3.7) or the trump
+(+2.4), and weighting deals by how likely the others' bids made them, which
+lost (+3.6 against +7.9 unweighted, at 10 deals). Seeing every hand gained
++56 in card play, +84 in bidding and +17 in trump choice: upper bounds.
+
+Not measured: 30 deals with `Deviate=1`, and a budget that gives big
+decisions fewer deals than small ones.
+
 ## What is left, in order
 
-1. **The sampling player** (point 8), as one switch. Its design session
-   first measures whether enough playings-through fit in the limit of
-   point 4. An estimate, not a measurement: at about 75 µs a decision, one
-   playing-through of a 13-card round takes about 4 ms, so about a dozen fit
-   in 50 ms.
+1. **Sampling in Reckoner's card play** (point 8), as Reckoner 2.0. Its
+   design session measures the two open points under "Sampling card play,
+   measured" and sets a budget of playings-through that keeps the longest
+   decision within point 4.
 2. **More reasoning for Reckoner**, each piece measured: see the
    table below.
 3. **Softer inference and the endgame:** weights on sampled deals, and
@@ -274,6 +307,9 @@ As a stage needs it:
 
 These are points to raise, not a plan of the next unit.
 
+- Nothing yet shows that sampling plays better against people. Offering
+  1.0's play as Reckoner's medium level would let people play both.
+
 - The top card of a long side suit is still given too much, and nothing
   in the last corrections explains it.
 - The two findings on trumps under "Known simplifications" are to be read
@@ -289,6 +325,8 @@ These are points to raise, not a plan of the next unit.
 - The simulator's decision times are wall time with 16 games at once: the
   same games gave a longest of 89 ms with the default workers and 0.8 ms
   with `-workers 1`.
+- A limit on the longest decision is checked against the longest: 30
+  sampled deals averaged under 4 ms and took 141 ms at worst.
 - `simulate worth -player a=reckoner` needs a record played with that
   label; a record of four unlabelled copies names only `reckoner`.
 - Records played by a build replay only under that build. Play the
