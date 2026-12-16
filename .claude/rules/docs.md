@@ -8,8 +8,8 @@ Apply to everything under `docs/` except `docs/setup/`, `docs/rewrite/` and
 `docs/rewrite/` is temporary: it is deleted once the Go version has superseded
 the Rust one.
 
-- A document describes how one topic works in the codebase now. No plans,
-  history or roadmap.
+- A document describes one topic: how it works in the codebase now, or,
+  in a document of its own, what may be built later. No history.
 - One topic per document. Link to other documents; do not repeat them.
 - When a code change makes a document wrong, fix the document in the same change.
 - Keep documents short and dense. Include code only where it clarifies an

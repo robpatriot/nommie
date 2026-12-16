@@ -1,23 +1,12 @@
 # Nommie rewrite — open items
 
-**Status:** the list of everything not yet decided. Five items remain; each is waiting for a later point in the build. O-30 is a question with options to weigh. O-31 and O-32 are what remains of two now mostly decided. O-33 and O-37 are smaller points that a decision left to be settled or confirmed during the build. Last updated 2026-12-14.
+**Status:** the list of everything not yet decided. Four items remain; each is waiting for a later point in the build. O-31 and O-32 are what remains of two now mostly decided. O-33 and O-37 are smaller points that a decision left to be settled or confirmed during the build. Last updated 2026-12-16.
 
 When an item is decided, record the outcome in `decisions.md`, remove the decision's pointer to the item, and delete the item here. A decision that leaves a point unsettled adds an item here and cites it. When the list is empty, delete this file; `decisions.md` is then the complete record.
 
 **Sources** are cited as: `D-nn` = `decisions.md`. Background on v2's AI players is in `v2-reference/v2-behaviour-ai.md`.
 
 ---
-
-### O-30 — The personalities' names [Product]
-**Question:** What is each AI personality called, and how is it described to players?
-**Background:** The personalities are Reckoner and three players ported from v2, Strategic, Tactician and Heuristic (D-01). v2's names for them describe how they play.
-**Constraints agreed so far:**
-- **No personality targets an individual player.** A "spoiler" that sets out to break one opponent's bid was considered and rejected, because a player could feel singled out.
-- **A personality must not hand opponents reliable inside information.** Labels such as "cautious" or "bold" tell human players how that AI will bid. Giving the AI a character name does not hide it, because the host chose the personality and knows which is which.
-**Directions to consider:** persistent named characters whose approach is not stated, so players learn what a character is like by playing against it, as they would a person; the host picks a character, not a description.
-**Decided:** the first strong player is called Reckoner, on the setup screen and in the API; `docs/setup/ai-players-stream.md` gives the rule for such a name. v2's Strategic is called Strategist, v2's Tactician keeps its name, Tactician, and v2's Heuristic its name, Heuristic; none of the three is translated. The name a seat shows at the table is separate.
-**Also decide here:** how AI seats are named. **What is in place is a placeholder, expected to be replaced here:** the page derives a name from the seat number, from four names in its message files, and nothing stores or sends one. When naming is decided, remove that function and its four messages, and rewrite the rule in `docs/game-room.md`. If a name is then chosen for each seat and not derived, the seat's row and the API's `AiPlayer` need a field for it. v2 picks a random name from a pool of 16. If personalities become named characters, the name is the personality; otherwise use a name pool that avoids names already at the table.
-**When:** at step 8 of the build order (D-51), once the simulator can show how candidates actually play and the interface lets a person play against them.
 
 ### O-31 — What the "check now" listener is [Operations]
 **Question:** In stage two of deployment (D-47), what on the host receives the "check now" call and runs the deploy?

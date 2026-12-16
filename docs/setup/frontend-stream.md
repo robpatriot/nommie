@@ -22,8 +22,6 @@ look from the decisions alone.
 
 ## Open in any step
 
-- **To raise:** the display name has no field. The settings page would be
-  its home; `SetDisplayName` is built (`docs/api.md`).
 - **To judge by eye in the table gallery** (`/dev/table?confirm=off`): the
   one-press status line in the strip, in the button's place, at the
   smallest cards and in German, where it is cut short with an ellipsis.
