@@ -62,13 +62,18 @@ idea still to be tried.
 8. **No stored trace of a player's reasoning.** Games replay identically,
    so a decision can be re-run. Each decision scores every legal choice
    before choosing, so those scores can be read on a recorded position.
-9. **Sampling is unproven and held back.** Dealing out the unseen cards at
-   random and playing each deal through is the usual method in strong
-   programs for bridge, skat and spades. Here it is only as good as the
-   simple player used inside the playing-through, it must guess how
-   opponents chase their bids, and it never values a play made to find
-   something out. It is built as one switch on top of Reckoner once
-   the simulator can judge it, and deleted if it shows no gain.
+9. **Sampling card play is measured, and goes into Reckoner.** Dealing out
+   the unseen cards at random and playing each deal through is the usual
+   method in strong programs for bridge, skat and spades. Here it is only
+   as good as the player used inside the playing-through, it must guess
+   how opponents chase their bids, and it never values a play made to find
+   something out. Even so, a throwaway prototype gained 8 to 15 points in
+   every line-up ("Sampling card play, measured"). It is built into
+   Reckoner's card play, not as a new personality: the name names a player,
+   not a technique (`docs/adr/` holds the record), and the stronger play
+   arrives as Reckoner 2.0, a major version, agreed on 2026-12-16. Today's
+   play stays in the code as the player inside the playing-through, so it
+   could later be offered as a weaker level (stage 6).
 10. **Adjusting risk to the standings comes last.** Over 26 rounds, the
     best expected score is close to the best chance of winning until the
     final rounds.
@@ -997,6 +1002,91 @@ version lives):
   1.4. Heuristic starts at 1.1, one minor version above v2's 1.0, for its
   corrected discard.
 
+## Sampling card play, measured
+
+Before the sampling unit was designed, a throwaway prototype asked whether
+sampling is worth a large effort, given that cards are dealt evenly and so
+little can be inferred about where they lie. Its code was not kept; the
+sampling unit builds its own.
+
+**What the prototype did.** For each card play, it dealt the unseen cards
+at random N times, keeping to the voids shown. For each distinct option it
+played the round to its end with every seat playing as Reckoner does, and
+chose the option with the best mean round score. Cards of one suit with no
+live card between them counted as one option. Its settings:
+
+- `SamplePlay=N`: sample card play with N deals.
+- `Deviate=k`: keep Reckoner's own choice unless the sampled best beats it
+  by k standard errors.
+- `SampleBid=N`, `SampleTrump=N`: the same for the bid (Reckoner's bid ±2)
+  and for the choice of trump.
+- `BidTemp=t`: weight each sampled deal by how likely the others' bids and
+  trump choice were under Reckoner's bidding.
+- `Cheat=true`: use the real hands instead of a sample, an upper bound
+  only.
+
+With sampling off it played byte for byte the same games as `main` at
+7303f2f.
+
+**Upper bounds and first trials.** Seed 1, 2,400 games, the candidate
+against three Reckoners. Reckoner there scores 191.22 and wins 25.6%:
+
+| Candidate | Score gain | Share of wins |
+|---|---|---|
+| Card play sees all hands | +56.49 ±0.79 | 90.5% |
+| Trump choice sees all hands | +17.08 ±0.51 | 47.9% |
+| Bidding sees all hands | +83.81 ±0.99 | 99.1% |
+| `SamplePlay=10` | +7.91 ±0.90 | 34.8% |
+| `SamplePlay=30` | +14.74 ±0.87 | 44.2% |
+| `SamplePlay=10,Deviate=1` | +10.21 ±0.79 | 36.7% |
+| `SamplePlay=10,BidTemp=1` | +3.57 ±0.93 | 29.4% |
+| `SamplePlay=30,BidTemp=1` | +10.31 ±0.92 | 37.4% |
+| `SampleTrump=20` | +2.40 ±0.40 | 27.7% |
+| `SampleBid=20` | +3.66 ±0.97 | 28.9% |
+
+Sampling card play gains more than any change to the valuation so far (the
+trump correction was worth about seven points). Bidding and trump gain
+little, and weighting by bids lost at the one strength tried, probably
+because few deals then carry the weight; that was not checked. Those three
+are not pursued yet: they are stage 5 or later.
+
+**The two candidates in full.** 2,400 games a seed. Score is the
+candidate less Reckoner, with its 95% margin; shares of wins are
+Reckoner's, then the candidate's. "Against the ported players" is
+`a=<candidate> strategist tactician heuristic` against
+`a=reckoner strategist tactician heuristic`, a check that the sampler's
+assumption that every seat plays as Reckoner does costs nothing against
+players that do not.
+
+| Line-up | Seed | `SamplePlay=30` | Wins | `SamplePlay=10,Deviate=1` | Wins |
+|---|---|---|---|---|---|
+| Copies | 1 | +14.74 ±0.87 | 25.6% → 44.2% | +10.21 ±0.79 | 25.6% → 36.7% |
+| Copies | 2 | +14.29 ±0.89 | 25.4% → 42.7% | +9.69 ±0.80 | 25.4% → 36.2% |
+| Own table | 1 | +13.38 ±0.90 | 13.6% → 24.7% | +10.56 ±0.85 | 15.6% → 27.0% |
+| Own table | 2 | +12.87 ±0.93 | 12.9% → 24.5% | +9.36 ±0.83 | 15.4% → 24.0% |
+| Against the ported players | 1 | +12.46 ±0.85 | 80.3% → 88.7% | +8.71 ±0.77 | 80.3% → 85.8% |
+| Against the ported players | 2 | +12.15 ±0.88 | 79.1% → 88.8% | +8.52 ±0.78 | 79.1% → 86.6% |
+
+Both pass the keeping rule (point 13) on both seeds, and the share of wins
+rises everywhere.
+
+**Time a decision**, 48 games of seed 3 on one worker, 10,388 decisions:
+
+| Candidate | Mean | Longest |
+|---|---|---|
+| `SamplePlay=30` | 3.77 ms | 141.3 ms |
+| `SamplePlay=10,Deviate=1` | 1.31 ms | 47.6 ms |
+
+The mean is far inside the limit of point 5; the longest decisions, in
+the first tricks of the biggest rounds, are not. Thirty deals gain three to
+four and a half points over ten, but only ten with `Deviate=1` fits the
+limit. So the work is set by a budget of playings-through that gives big
+decisions fewer deals and small ones more, not by a fixed number of deals.
+
+**Not measured:** `SamplePlay=30,Deviate=1`, so whether the cautious rule
+adds to the larger sample is unknown; and any budget that varies the deals
+with the size of the decision.
+
 ## What is left, in order
 
 1. **The simulator**, in its own stream. Done.
@@ -1027,14 +1117,14 @@ Before stage 3, in this order:
 - **The three v2 players** ("Porting three v2 players"), one step each:
   Strategic, then Tactician, then Heuristic. Each is measured against
   Reckoner in this simulator when it is built. Done: Strategic as
-  Strategist, and Tactician and Heuristic under their own names. The
-  sampling player is next.
+  Strategist, and Tactician and Heuristic under their own names.
+- **Whether sampling is worth it** ("Sampling card play, measured"). Done:
+  it is, for card play.
 
-3. **The sampling player** (point 9), as one switch. Its design session
-   first measures whether enough playings-through fit in the limit of
-   point 5. An estimate, not a measurement: at about 75 µs a decision, one
-   playing-through of a 13-card round takes about 4 ms, so about a dozen fit
-   in 50 ms.
+3. **Sampling in Reckoner's card play** (point 9), as Reckoner 2.0. Its
+   design session measures the two open points under "Sampling card play,
+   measured" and sets a budget of playings-through that keeps the longest
+   decision within point 5.
 4. **More reasoning for Reckoner**, each piece measured: see the
    table below.
 5. **Softer inference and the endgame:** weights on sampled deals, and
@@ -1127,6 +1217,11 @@ Later, as a stage needs it:
 
 These are points to raise, not a plan of the next unit.
 
+- Today's Reckoner stays reachable after sampling arrives: with sampling
+  off, Reckoner plays byte for byte as 1.0 does. It may later be offered
+  to hosts, as Reckoner's medium level, so that people can play both. No
+  game with people has yet shown that sampling plays better against them.
+
 - The top card of a long side suit is still given too much, and nothing
   in the two corrections explains it.
 - The two findings on trumps under "Known simplifications" (a low trump in
@@ -1195,6 +1290,11 @@ These are points to raise, not a plan of the next unit.
   comments say: Heuristic's choice among equally long suits followed the
   map's order. A move-by-move check against such code must accept any of
   the equal choices.
+- A decision's cost is set by its largest cases: sampling with 30 deals
+  averaged under 4 ms and took 141 ms at worst, so a limit on the longest
+  decision is checked against the longest, on one worker.
+- A record replays and compares only under the build that wrote it, so a
+  prototype's baselines are played by the prototype's own build.
 - A move of code between packages is shown to change no play by the
   pinned record and by four `just simulate` runs played before and after,
   whose records agree byte for byte after the header.
