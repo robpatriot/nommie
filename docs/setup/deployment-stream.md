@@ -3,7 +3,7 @@
 Local and public staging are built (`docs/staging.md`): the images, the
 stack files, the Caddyfile, the secrets and the deploy script that
 production will use too. Read D-06, D-09, D-44,
-D-47 to D-50, "Stopping a server" in `docs/live-updates.md`, and the open items O-31 and O-32 before starting.
+D-47, D-49, D-50, "Stopping a server" in `docs/live-updates.md`, and the open items O-31 and O-32 before starting.
 
 The build order ends with four deployment steps (D-47, D-51). Steps 9 to
 11 are built and proven on public staging, because the production host
@@ -15,10 +15,10 @@ Steps 10 and 11 are learning goals: explain the reasoning while building
 each of the three, since understanding it is a goal, not only having it
 work.
 
-D-47, D-48 and D-50 hold the agreed approach: Docker Swarm from the start; the
+D-47 and D-50 hold the agreed approach: Docker Swarm from the start; the
 version as the name of a git tag; a rollback as a new release; a nudged
-pull for step 10; backups to Cloudflare R2, encrypted with `age`. This file holds only what a session needs beyond
-those decisions.
+pull for step 10. This file holds only what a session needs beyond those
+decisions.
 
 ## Environments
 
@@ -119,21 +119,16 @@ before.
 ## Step 9
 
 Built on public staging: the parts of stage one that staging left out and
-that need no production host. They are the commit stamped into the server
-and the endpoint that returns it, the removal of a replaced build's files
-after thirty days, deploying a named version tag, the reversed order of a
-rollback, and backups, unless their design turns out to need the
-production host.
+that need no production host. It is done in two units, in this order, each
+with its own design session and pull request:
 
-Points to check or propose while building step 9:
-
-- Whether public staging's backups go to a bucket of their own, apart
-  from the one production will use.
-- Make the containers that an environment can run without (the backup
-  job, and any deployer) genuinely optional, so that a fault in one never stops a deploy. Compose profiles
-  were the first thought; a separate stack works, joining the main
-  stack's network by a fixed name, as the spike's jobs do.
-- A command that shows an environment's logs, pretty-printed by `jq`.
+1. **Deploying a version by its tag,** on the branch `deploy-version-tag`:
+   the commit stamped into the server and the endpoint that returns it, a
+   command given an environment and a version tag that builds and deploys
+   that tag's commit, and the reversed order of a rollback.
+2. **The published files and the logs:** the removal of a replaced build's
+   files after thirty days, and a command that shows an environment's logs,
+   pretty-printed by `jq`.
 
 ## Step 10
 
@@ -152,6 +147,9 @@ without moving `production`.
 
 Points to weigh when this step is designed, none decided:
 
+- Making a deployer that runs in a container genuinely optional, so that a
+  fault in it never stops a deploy by hand. A separate stack works, joining
+  the main stack's network by a fixed name, as the one-shot steps do.
 - Naming a release's images by digest in a release manifest, where the
   present design moves a registry tag: a digest cannot be pointed at
   different contents later.
@@ -206,6 +204,6 @@ fails the lint.
 
 `docs/adr/` takes a record when the work it describes is finished. When
 each step is built, write records for the decisions of
-2026-12-12 that it carries out: the version as the name of a tag, and
-backups, at step 9; the nudged pull at step 10; Swarm on one host (or the
+2026-12-12 that it carries out: the version as the name of a tag,
+at step 9; the nudged pull at step 10; Swarm on one host (or the
 fallback), at step 12.

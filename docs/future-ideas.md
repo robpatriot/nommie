@@ -85,16 +85,42 @@ seat, rather than derived, needs a field on the seat's row and on the API's
 keeps the name the identity provider gave at sign-up. The settings page
 would be its home.
 
+## Offsite backups
+
+**The problem.** Finished games are kept indefinitely and the database holds
+real accounts, but its only copy is the Docker volume on the host. Losing
+the disk or the volume loses everything.
+
+**The idea.** A nightly job dumps the database with `pg_dump`, compresses
+and encrypts the dump, and uploads it to object storage off the host.
+
+**Points for its design.**
+
+- Encrypt before upload, with `age`, to a public key: the dump holds
+  people's email addresses. The host holds only the public key, so it can
+  make a backup and cannot read one. The private key is kept off the host.
+- Store the dumps in Cloudflare R2, with a key that can only write to that
+  one bucket. Check R2's free terms first; Backblaze B2 is the alternative.
+  Public staging may need a bucket apart from production's.
+- A rule on the bucket deletes each dump after 30 days, so that stored
+  backups never grow without bound.
+- The job is a short script of the project's own in a small image, not a
+  ready-made backup image. It runs as a stack of its own, so that a fault in
+  it never stops a deploy.
+- A missed run goes unnoticed unless something watches for it. The script
+  calls a heartbeat address after each success if one is set.
+- A script restores a chosen dump into a database. Prove it once for real:
+  download a dump, load it into a scratch Postgres with that script, and
+  check the row counts. Repeat after any change to the job or the script.
+
 ## Monitoring
 
 Logs are the only observability: structured, one line per request,
 carrying the trace id, and kept by the container runtime.
 
-- **External monitoring.** An uptime check, and a receiver for the backup
-  job's heartbeat. The job already calls a heartbeat address after each
-  success when one is set. Until a receiver exists, a backup job that stops
-  goes unnoticed, and that is the main risk to stored games. The uptime
-  check would fetch the public version endpoint, since `/healthz` and
+- **External monitoring.** An uptime check and, once there are offsite
+  backups, a receiver for their job's heartbeat, without which a job that
+  stops goes unnoticed. The uptime check would fetch the public version endpoint, since `/healthz` and
   `/readyz` are private behind Caddy.
 - **Error reporting to a service** such as Sentry.
 - **Metrics and dashboards,** part of learning how the system scales. The
