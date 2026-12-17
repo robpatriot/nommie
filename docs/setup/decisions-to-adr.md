@@ -6,17 +6,10 @@ a documents-only unit.
 
 ## Where it stands
 
-Done: the engine and storage, the API, connections and sign-in, the
-architecture less D-06, the process, testing, and the lifecycle and the
-lobby, as records 5 to 35 and `docs/table-rules.md`.
-
-D-06 is untouched: Caddy is not yet in the repository, and a record
-describes what was built, so it moves with the deployment decisions.
-
-Next, each when its area is finished: the AI players (D-30 to D-32), the
-front end (D-33 to D-37), deployment (D-06, D-47 to D-51), and the scope
-and goals (D-01, D-02 and the opening). Ask which is finished before
-starting one.
+Sorted: every area but the AI players (D-30 to D-32), the front end (D-33 to
+D-37), deployment (D-06, D-47 to D-51), and the scope and goals (D-01, D-02
+and the opening). D-06 is sorted with the deployment decisions. Each of these is sorted
+when its area is finished; ask which is before starting one.
 
 ## The pattern
 

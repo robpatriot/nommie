@@ -20,21 +20,11 @@ Each was exercised by hand on a throwaway repository with a stand-in for
 - Setup's copy of local agent settings: the main checkout had none when
   the first worktree was made.
 
-`scripts/worktree` and `scripts/pr` have no automated tests. Both were
+`scripts/worktree` and `scripts/pr` have no automated tests; both are
 checked by hand in a scratch clone with a bare repository as its origin and
-a stand-in for `gh` on the path: `scripts/worktree` for its handling of a
-dropped unit's plan (`--drop-plan`), and `scripts/pr` for its refusals, a
-plan with uncommitted edits, `main` moved with and without a conflict, a
-merge concluded after its conflicts were resolved, and a branch whose pull
-request had already merged. Once `scripts/pr` asked GitHub over REST, its
-GitHub calls were checked again the same way, the stand-in acting as the
-desktop (`gh pr merge` works) or the cloud (it fails and the proxy's route
-works): the refusal of a squash setting other than the pull request's title
-and description, a pull request opened over REST, automatic merging set by
-each way and an error showing both when neither works, a re-run that leaves
-a set merge alone, and a conflict that cancels it through the proxy's route.
-Not yet seen on GitHub itself: whether the proxy's route sets GitHub's own
-automatic merge, which the script reads to know a merge is set.
+a stand-in for `gh` on the path. Not yet seen on GitHub itself: whether the
+cloud proxy's route sets GitHub's own automatic merge, which the script
+reads to know a merge is set.
 
 ## Known limits
 
@@ -64,8 +54,7 @@ automatic merge, which the script reads to know a merge is set.
 
 ## Claude Code and worktrees
 
-- **Claude Code's own worktree support is not used.** Checked on 2026-12-07
-  against the documentation: it places worktrees under `.claude/worktrees/`
+- **Claude Code's own worktree support is not used.** It places worktrees under `.claude/worktrees/`
   and no setting moves them; only a `WorktreeCreate` hook can, and that
   changes every native worktree feature. `CLAUDE_PROJECT_DIR` stays at the
   folder a session started in even after it enters a worktree, and the

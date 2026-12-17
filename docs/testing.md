@@ -69,7 +69,15 @@ exit codes.
 - The browser tests need Chromium, installed once with
   `pnpm --dir web exec playwright install chromium`. When it fails, a trace
   of each page is left in the folder `test-results` of `web/`, which
-  `pnpm --dir web exec playwright show-trace <file>` opens.
+  `pnpm --dir web exec playwright show-trace <file>` opens. A trace
+  snapshots the page's markup only at each action, so a toast raised during
+  a wait is missing from it; its screencast frames show it, and its network
+  log holds each refused call's body.
+- `scripts/test e2e --browser` prints nothing until it ends: add `-v` for
+  each test's time, and `DEBUG=pw:api` to see how long each wait took.
+  Tracing every test (`-- --trace on`) slows the run enough to hide a
+  timing fault. The backends' log (`docker service logs --since`) shows
+  when each stream opened and ended.
 - The browser tests' files run at once, each on a worker of its own, and
   the tests of one file run in order. A new file shares no person or game
   with the others. The files also share the site's sign-in limit, 10
