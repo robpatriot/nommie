@@ -17,7 +17,7 @@ There are two, beside development (`just dev`) and each other:
 |---|---|
 | `just staging` (`scripts/staging up`) | Builds the images from the working tree, makes local staging's secrets if they are missing, and deploys local staging |
 | `just staging-down` | Removes local staging's stacks; the data and the secrets are kept |
-| `just staging-reset` | `down`, then removes the data, the secrets and every image tagged `-dirty-` |
+| `just staging-reset` | `down`, then removes the data and the secrets |
 | `just build-images` (`scripts/build-images`) | Builds the images alone |
 | `deploy/deploy-version <environment> <version>` | Builds the commit a version's tag names and deploys it (below) |
 | `IMAGE_TAG=<tag> deploy/deploy <environment>` | Deploys images already built |
@@ -139,14 +139,29 @@ refused unless `--allow-dirty` is given, which tags the images
 `<commit>-dirty-<UTC time>`, and the server reports that tag as its
 commit at `GET /api/version` (`docs/api.md`): no image claims a commit it was not built from,
 and each dirty build has a name of its own, without which Swarm would not
-update a service. `scripts/staging up` passes it. Public staging runs only
-images of a clean commit. No image is tagged `latest`. The Go, Node and pnpm
+update a service. `scripts/staging up` passes it. Public staging normally
+runs a clean commit, since `deploy/deploy-version` always builds one, but
+`deploy/deploy` takes any tag, so that an emergency release can be built
+from a checkout with local changes. No image is tagged `latest`. The Go, Node and pnpm
 versions come from `go.mod`, `.nvmrc` and `web/package.json`.
 
 The images are built at once, from the list in `deploy/images.hcl`. The two
 Go builds share BuildKit caches of modules and compiled packages, as do all
 checkouts on the machine, so a rebuild after a small change takes seconds.
 `docker builder prune` clears them with the rest of the build cache.
+
+No script deletes images: both stagings and every checkout share this
+machine's Docker, so none can tell which images another still needs. Remove
+the unused ones by hand, while no build or deploy is running, or it could
+take images built but not yet deployed:
+
+```
+docker image ls --filter 'reference=nommie-*' --format '{{.Repository}}:{{.Tag}}' | xargs docker image rm
+```
+
+Docker refuses each image that a container holds, running or stopped, so
+what the stacks run and what Swarm keeps as their history stays. The command
+then exits non-zero, which is expected.
 
 ## A deploy
 
@@ -327,8 +342,9 @@ case alone. An answer that was received is always obeyed.
 
 #### Rolling back
 
-Tag the earlier commit with a new version and deploy it. Its images are
-still on the machine, so nothing is built, and the deploy publishes before
+Tag the earlier commit with a new version and deploy it. Images still on the
+machine are not built again, and any that were removed are; the deploy
+publishes before
 it replaces the backends (above). A rollback goes one deploy back only. The
 database is not rolled back: the earlier backends run on the schema as it
 is.
@@ -340,6 +356,9 @@ Without GitHub, build a clean checkout of the commit and deploy its images:
 ```
 IMAGE_TAG=$(scripts/build-images | tail -n 1) deploy/deploy staging
 ```
+
+In an emergency, `--allow-dirty` on `scripts/build-images` builds a checkout
+with local changes.
 
 ### Taking it down
 

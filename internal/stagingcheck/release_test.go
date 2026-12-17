@@ -138,49 +138,13 @@ func TestReleaseDeployVersions(t *testing.T) {
 	startTag := backendTag(t)
 	start := time.Now()
 
-	var commits []string
 	// At the end, pass or fail: the tag the backend ran at the start again,
-	// with two backends, then the images this test made removed.
+	// with two backends.
 	t.Cleanup(func() {
 		env := append(os.Environ(), "IMAGE_TAG="+startTag, "BACKEND_REPLICAS=2")
 		out, err := relRun(root, env, 110*time.Second, filepath.Join(root, "deploy", "deploy"), "local")
 		if err != nil {
 			t.Errorf("restoring %s: %v\n%s", startTag, err, out)
-		}
-		for _, c := range commits {
-			for _, name := range []string{"backend", "frontend", "fakeidp"} {
-				image := "nommie-" + name + ":" + c
-				// Swarm keeps the exited containers of old tasks as history,
-				// and they hold the image. Only those of local staging's own
-				// stacks are removed, and nothing is forced.
-				for _, stack := range []string{"nommie-local", "nommie-local-migrate", "nommie-local-publish"} {
-					ids, err := docker(30*time.Second, "ps", "-a", "-q",
-						"--filter", "ancestor="+image,
-						"--filter", "status=exited",
-						"--filter", "label=com.docker.stack.namespace="+stack)
-					if err != nil {
-						t.Errorf("listing exited containers of %s in %s: %v\n%s", image, stack, err, ids)
-						continue
-					}
-					if f := strings.Fields(ids); len(f) > 0 {
-						if out, err := docker(60*time.Second, append([]string{"rm"}, f...)...); err != nil {
-							t.Errorf("removing exited containers of %s: %v\n%s", image, err, out)
-						}
-					}
-				}
-				if out, err := docker(30*time.Second, "rmi", image); err != nil {
-					t.Errorf("removing %s: %v\n%s", image, err, out)
-				}
-			}
-		}
-		if listed, err := docker(30*time.Second, "image", "ls", "--format", "{{.Repository}}:{{.Tag}}"); err != nil {
-			t.Errorf("listing images: %v\n%s", err, listed)
-		} else {
-			for _, c := range commits {
-				if strings.Contains(listed, c) {
-					t.Errorf("an image tagged %s is left behind:\n%s", c, listed)
-				}
-			}
 		}
 		t.Logf("release test took %s", time.Since(start).Round(time.Second))
 	})
@@ -205,7 +169,6 @@ func TestReleaseDeployVersions(t *testing.T) {
 	c1 := strings.TrimSpace(relGit(t, work, "rev-parse", "HEAD"))
 	relGit(t, work, "commit", "-q", "--allow-empty", "-m", "second")
 	c2 := strings.TrimSpace(relGit(t, work, "rev-parse", "HEAD"))
-	commits = []string{c1, c2}
 	const v1, v2, v3 = "v2030.1.1", "v2030.1.2", "v2030.1.3"
 	relGit(t, work, "tag", v1, c1)
 	relGit(t, work, "tag", v2, c2)
