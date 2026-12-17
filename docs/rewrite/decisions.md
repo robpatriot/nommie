@@ -614,7 +614,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
   - Count from the publishing of the build that replaced it, not from its own. Otherwise a build that had been current for two months would lose its files at the next deploy, under pages loaded that morning.
   - Never remove the current build's files, however old.
   - Builds share files: one whose contents did not change keeps its name. Remove a file only when no kept build lists it.
-  - The publish step records in the volume each build's file list and when it was replaced. Nothing else holds this, and it is rebuilt with the volume.
+  - A file's modification time records when it was last part of the current build. Each publish dates the replaced build's files to now, writes the new build's, and removes every file dated more than 30 days ago. The volume also holds the list of the current build's files; without it, every file there counts as replaced just now. Nothing else holds this, and it is rebuilt with the volume. Decided on 2026-12-17, in place of a list for each build with the time it was replaced, which gives the same result with more to write and prune.
 - **A missing file is harmless.** A page that asks for one of its own files and gets 404 shows a screen asking the user to reload. That screen is part of the page's main file, never fetched on demand, or it could itself be missing.
   - The 30 days are therefore a courtesy, not a guarantee, and the exact figure matters little.
   - Removing a build's files when it falls below the compatibility number (stage three) was considered and rejected. It is safe, but that number rarely moves, so the age rule is needed regardless and a second rule would add little.

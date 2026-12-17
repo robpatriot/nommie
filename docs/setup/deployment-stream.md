@@ -147,9 +147,16 @@ design session and pull request:
    the backend, which the deploy's log and the start times of Swarm's
    tasks both showed. Public staging runs `v2026.12.3`; the next version
    is `v2026.12.4`, or the first of a later month.
-4. **The published files and the logs.** The removal of a replaced build's
-   files after thirty days, and a command that shows an environment's logs,
-   pretty-printed by `jq`.
+4. **The published files: built, not yet proven on public staging.**
+   `deploy/publish`, which the front end's image runs, removes a build's
+   files thirty days after it was replaced, by their modification times
+   and the list `.published` in the volume (`docs/staging.md`). Left: once
+   CI has published the images of the merge, tag and deploy a new version
+   to public staging when told to; `/.published` on the site then lists the
+   build's files. No file there is due for removal until thirty days after
+   a build was replaced.
+
+Step 9 is finished once unit 4 is proven. Next: step 10's unit 1.
 
 At the end of step 9, after unit 4:
 
