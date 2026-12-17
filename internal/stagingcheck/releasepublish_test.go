@@ -284,6 +284,7 @@ func (p *pubRepo) publish(t *testing.T) {
 
 // Criteria 8 and 9.
 func TestReleasePublishImages(t *testing.T) {
+	t.Parallel()
 	reg := startRegistry(t)
 	p := newPubRepo(t, reg.port)
 	p.makeLocal(t, "one")
@@ -357,9 +358,11 @@ func wantNoVersion(t *testing.T, p *pubRepo, reg *regAddress, version string, ex
 
 // Criterion 10.
 func TestReleasePublishVersion(t *testing.T) {
+	t.Parallel()
 	reg := startRegistry(t)
 
 	t.Run("tags every image with the commit's digest, and again changes nothing", func(t *testing.T) {
+		t.Parallel()
 		p := publishedRepo(t, reg, "v")
 		commitDigests := p.digests(t, reg)
 		for run := range 2 {
@@ -376,6 +379,7 @@ func TestReleasePublishVersion(t *testing.T) {
 	})
 
 	t.Run("a wrong form is a usage error", func(t *testing.T) {
+		t.Parallel()
 		p := publishedRepo(t, reg, "form")
 		for _, v := range []string{"2030.2.1", "v2030.13.1", "v2030.2.0", "main", "v2030.2.1-rc"} {
 			if out, code := p.run(t, "scripts/publish-version", v); code != 2 {
@@ -387,6 +391,7 @@ func TestReleasePublishVersion(t *testing.T) {
 
 	for i, name := range imageNameList {
 		t.Run(name+" of the commit is not present", func(t *testing.T) {
+			t.Parallel()
 			p := publishedRepo(t, reg, "absent")
 			reg.remove(t, p.regName(i), p.digests(t, reg)[i])
 			if out, code := p.run(t, "scripts/publish-version", releaseVersion); code != 1 {
@@ -396,6 +401,7 @@ func TestReleasePublishVersion(t *testing.T) {
 		})
 
 		t.Run("the version already names another digest on "+name, func(t *testing.T) {
+			t.Parallel()
 			p := publishedRepo(t, reg, "other")
 			other := p.publicNames()[i]
 			otherVersion := strings.TrimSuffix(other, ":"+p.tags()[i]) + ":" + releaseVersion
@@ -416,6 +422,7 @@ func TestReleasePublishVersion(t *testing.T) {
 
 		for _, status := range []int{401, 403, 429, 500} {
 			t.Run(fmt.Sprintf("the registry answers %d about the version of %s", status, name), func(t *testing.T) {
+				t.Parallel()
 				p := publishedRepo(t, reg, "fault")
 				target, err := url.Parse("http://127.0.0.1:" + reg.port)
 				if err != nil {
@@ -443,6 +450,10 @@ func TestReleasePublishVersion(t *testing.T) {
 }
 
 // Criterion 11.
+//
+// Not parallel: it stops its registry and wants nothing to answer on the
+// freed port, which a parallel test's fault proxy could take. go test runs it
+// before every parallel test starts.
 func TestReleasePullImages(t *testing.T) {
 	reg := startRegistry(t)
 	p := publishedRepo(t, reg, "pull")
@@ -523,6 +534,7 @@ func wantLabel(t *testing.T, image string) {
 // differs from it by a comment in Caddy's Dockerfile, so that Caddy's tag is
 // the test's own and its layers still come from the cache.
 func TestReleaseBuildImagesPublic(t *testing.T) {
+	t.Parallel()
 	root := repoRoot(t)
 	work := t.TempDir()
 	relCopyWorkingTree(t, root, work)

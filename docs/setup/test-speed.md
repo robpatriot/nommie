@@ -53,6 +53,18 @@ Postgres round trips. An execution trace shows the waits (`-trace`, then
   both files and the staging check, with room for one more person
   (`docs/testing.md`, "End to end").
 
+- The release tests run in parallel (`docs/testing.md`, "End to end"):
+  `TestReleaseDeployVersions`, the one that deploys, sets the pace, and
+  the registry tests and the image build run beside it.
+  `TestReleasePullImages` runs alone first (about 5 s), since it stops its
+  registry and a fault proxy could take the freed port. `scripts/test`
+  runs at most four at once (`-parallel 4`, CI's core count): unpinned on
+  the development machine, sixteen at once timed out pushing to the one
+  registry through the Docker daemon. Locally, pinned to
+  four cores, `scripts/test e2e --release` went from 234 s to 128 s in
+  two runs, the Go tests from 195 s to 89 to 92. Beside the others, the
+  image build test took 18 to 27 s, against 13 alone.
+
 **CI's baseline**, before the browser tests went to two workers: the
 `staging` job 302 to 338 s, its `scripts/test e2e` step 213 to 264 s,
 `scripts/build-images` 42 to 56 s, `playwright install` 14 s at most; the
@@ -103,10 +115,11 @@ tier includes compiling; warm it is about 6 s.
 is about 1.8 for `release-test` and 3 for the front-end tests, which are
 bound by CPU. More cores on the runner would barely move the e2e jobs.
 
-- `release-test`: `TestReleaseDeployVersions` 81 s (real deploys and a
-  rollback) and `TestReleasePublishVersion` 59 s, which is many subtests of
-  2 to 3.5 s, one for each registry failure it checks. The other tests are
-  5 to 13 s each.
+- `release-test`, measured with its tests one after another:
+  `TestReleaseDeployVersions` 81 s (real deploys and a rollback) and
+  `TestReleasePublishVersion` 59 s, which is many subtests of 2 to 3.5 s,
+  one for each registry failure it checks. The other tests are 5 to 13 s
+  each. They now run at once ("What is in place").
 - Deploy check: `TestDeployWithBrokenCaddyfileFails` 25 s,
   `TestDeployWithFailingMigrationLeavesBackends` 10 s,
   `TestDeployAgainWithNothingChanged` 7 s, all waits for Swarm to settle;
@@ -208,6 +221,15 @@ Reopening either is a decision to raise first.
 
 ## Open
 
+- The release tests in parallel on CI: note the `release-test` job's
+  times over the first few runs on `main`, against 365 s for the job and
+  347 s for its `scripts/test e2e --release` step before. The deploy test
+  should pace the step. Its first deploy builds four images while
+  `TestReleaseBuildImagesPublic` builds its own, under limits set for a
+  serial run (150 s for that deploy, 120 s for each step inside
+  `deploy/deploy`). A time-out there in the first runs is that contention,
+  not a regression: raise the first deploy's limit or keep the build test
+  serial, as a decision to raise.
 - The split of `checks`: note the times of `lint`, `backend-tests` and
   the gate over the first few runs once both Go caches are warm on `main`,
   against the 185 s before it. The first run of each new cache key

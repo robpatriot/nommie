@@ -134,7 +134,12 @@ func relCheckBackend(t *testing.T, commit string) {
 	}
 }
 
+// The one release test that touches staging. It runs in parallel only so
+// that the others, each with a registry and image tags of its own, run beside
+// it: go test starts parallel tests only after every serial one has ended.
+// A new test that deploys goes inside this one.
 func TestReleaseDeployVersions(t *testing.T) {
+	t.Parallel()
 	root := repoRoot(t)
 	startTag := backendTag(t)
 	start := time.Now()
