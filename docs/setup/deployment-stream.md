@@ -127,11 +127,12 @@ design session and pull request:
    runs on `main` only (`docs/staging.md`, `docs/testing.md`). It still
    builds on the host, and is not proved on public staging: the proof waits
    for unit 3.
-2. **Images are no longer deleted by scripts: next.** `scripts/staging
-   reset` stops deleting images, and the release test's `rmi` loop goes
-   ("Images left behind", below). `docs/staging.md` describes a clean
-   commit as the normal path, not a guarantee.
-3. **Publish from CI and pull.** The `publish` job, the job that adds a
+2. **Images are no longer deleted by scripts: built.** Neither
+   `scripts/staging reset` nor the release test deletes an image. The
+   development machine is pruned by hand, with the command in
+   `docs/staging.md`, which also describes a clean commit as public
+   staging's normal path, not a guarantee.
+3. **Publish from CI and pull: next.** The `publish` job, the job that adds a
    version to published images, the source label, and public environments
    pulling. It settles O-41 and O-42. Then the proof of step 9 on public
    staging: a first tag, a second, then a rollback to the first. The first
@@ -168,11 +169,6 @@ development machine:
   stopped ones as history: five tasks for each service slot, the running one
   included, and the last five runs of each job. The history is bounded and
   needs no cleaning.
-- The two stagings share one Docker. `reset` once failed because public
-  staging's history held a `-dirty-` image that it tried to delete.
-- Nothing removes images built from clean commits, and the release test
-  leaves about six behind in each run: its `rmi` fails, for the same reason,
-  and only logs it.
 - Docker's builder caps its own cache, at about 20 GiB here.
 
 ## Step 10
