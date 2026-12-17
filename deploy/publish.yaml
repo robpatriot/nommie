@@ -3,7 +3,7 @@
 # Caddy serves, after the backends have been updated.
 services:
   publish:
-    image: nommie-frontend:${IMAGE_TAG:?}
+    image: ${IMAGE_PREFIX?}nommie-frontend:${IMAGE_TAG:?}
     volumes:
       - site:/site
     deploy:

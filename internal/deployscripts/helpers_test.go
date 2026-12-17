@@ -138,12 +138,3 @@ func (r *repo) pushTag(name string) {
 	r.tb.Helper()
 	r.git(r.dir, "push", "--quiet", "origin", "refs/tags/"+name)
 }
-
-// asGitHub gives origin a GitHub address as written in the configuration,
-// while git still fetches from the bare repository.
-func (r *repo) asGitHub() {
-	r.tb.Helper()
-	const addr = "https://github.com/owner/name"
-	r.git(r.dir, "config", "remote.origin.url", addr)
-	r.git(r.dir, "config", "url."+r.origin+".insteadOf", addr)
-}

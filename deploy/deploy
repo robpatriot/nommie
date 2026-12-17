@@ -27,6 +27,12 @@
 # Dockerfile, as scripts/build-images tags it. BACKEND_REPLICAS is the number
 # of backends, 1 when unset. The stack is nommie-<environment>.
 #
+# The images must be on this machine already: the deploy pulls nothing.
+# Local staging runs images named nommie-<name>; a public environment runs
+# them under the registry's prefix (deploy/registry), as deploy/pull-images
+# pulls them and `scripts/build-images --public` builds them. The two names
+# keep a local build from passing for a published image.
+#
 # The environment chooses the file of differences by one rule. `local`, local
 # staging, uses stack.local.yaml and migrate.local.yaml and no values. Any
 # other name is a public environment: it uses stack.public.yaml with the
@@ -49,9 +55,13 @@ env_name=$1
 [ -n "${IMAGE_TAG:-}" ] || { echo "deploy: IMAGE_TAG is required" >&2; exit 2; }
 
 case $env_name in
-  local) DIFFERENCES=local ;;
+  local)
+    DIFFERENCES=local
+    IMAGE_PREFIX=
+    ;;
   *)
     DIFFERENCES=public
+    IMAGE_PREFIX=$(cat registry)/
     values=$env_name.env
     [ -f "$values" ] || { echo "deploy: no values for $env_name: deploy/$values is missing (copy deploy/public.env.example)" >&2; exit 2; }
     # Only the file's values: one left out of it must not be taken from
@@ -64,7 +74,7 @@ case $env_name in
     ;;
 esac
 
-export IMAGE_TAG DIFFERENCES
+export IMAGE_PREFIX IMAGE_TAG DIFFERENCES
 export BACKEND_REPLICAS=${BACKEND_REPLICAS:-1}
 export STACK=nommie-$env_name
 CADDYFILE_HASH=$(sha256sum Caddyfile | cut -c1-12)
@@ -84,8 +94,11 @@ SITE_TIMEOUT=180
 log() { printf '%s deploy: %s\n' "$(date +%T)" "$*" >&2; }
 
 stack_deploy() {
-  # Local images: without --resolve-image never each deploy warns that the
-  # image is on no registry.
+  # The images are on this machine already. Resolving them would pin each
+  # to a digest, and a service is replaced whenever its image's name
+  # changes, digest included: Postgres would restart when its tag was
+  # published again upstream, and every service whenever a registry could
+  # not be reached. Local images are on no registry at all.
   docker stack deploy --resolve-image never --prune --quiet "$@" >/dev/null
 }
 
@@ -137,9 +150,12 @@ job_files() {
 }
 
 # check_before renders the main stack and the job stacks, and looks for
-# every secret they name. It reports every fault it finds, then fails.
+# every secret they name and for this project's images. It reports every
+# fault it finds, then fails. The images' names come from the script's own
+# variables, so that they are checked when a stack does not render; Swarm
+# pulls Postgres from Docker Hub itself.
 check_before() {
-  local out failed=0 files name secret secrets=() missing=()
+  local out failed=0 files name secret secrets=() missing=() image images=()
   for name in main migrate publish; do
     if [ "$name" = main ]; then files=("${main_stack[@]}"); else job_files "$name"; fi
     if out=$(docker stack config "${files[@]}" 2>&1); then
@@ -156,6 +172,17 @@ check_before() {
   done
   if [ ${#missing[@]} -gt 0 ]; then
     log "secrets missing: ${missing[*]}"
+    failed=1
+  fi
+  missing=()
+  images=("${IMAGE_PREFIX}nommie-backend:$IMAGE_TAG" "${IMAGE_PREFIX}nommie-frontend:$IMAGE_TAG"
+    "${IMAGE_PREFIX}nommie-caddy:$CADDY_TAG")
+  [ "$env_name" != local ] || images+=("nommie-fakeidp:$IMAGE_TAG")
+  for image in "${images[@]}"; do
+    docker image inspect "$image" >/dev/null 2>&1 || missing+=("$image")
+  done
+  if [ ${#missing[@]} -gt 0 ]; then
+    log "images missing on this machine: ${missing[*]}"
     failed=1
   fi
   return $failed

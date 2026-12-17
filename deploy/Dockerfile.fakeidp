@@ -18,6 +18,8 @@ RUN --mount=type=cache,id=nommie-go-mod,target=/go/pkg/mod \
     CGO_ENABLED=0 go build -trimpath -o /out/ ./cmd/fakeidp
 
 FROM gcr.io/distroless/static-debian13:nonroot
+# Links the image, once published, to its repository.
+LABEL org.opencontainers.image.source="https://github.com/robpatriot/nommie"
 COPY --from=build /out/fakeidp /usr/local/bin/fakeidp
 USER nonroot:nonroot
 EXPOSE 8091

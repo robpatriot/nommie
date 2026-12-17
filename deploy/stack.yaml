@@ -5,7 +5,7 @@
 # and the publish step are stacks of their own, migrate.yaml and
 # publish.yaml.
 #
-# Read from the deploy's environment: IMAGE_TAG, CADDY_TAG,
+# Read from the deploy's environment: IMAGE_PREFIX, IMAGE_TAG, CADDY_TAG,
 # BACKEND_REPLICAS, STACK, DIFFERENCES, CADDYFILE_HASH and DYNAMIC_DNS_HASH.
 # Nothing else, so that no development setting from .env reaches a stack.
 #
@@ -47,7 +47,7 @@ services:
     logging: *logging
 
   backend:
-    image: nommie-backend:${IMAGE_TAG:?}
+    image: ${IMAGE_PREFIX?}nommie-backend:${IMAGE_TAG:?}
     environment:
       # The restricted role, which reads and writes rows and nothing else.
       DATABASE_URL: postgres://nommie_app@postgres:5432/nommie
@@ -83,7 +83,7 @@ services:
   caddy:
     # Tagged by its Dockerfile, so that a deploy replaces Caddy only when
     # Caddy itself changed.
-    image: nommie-caddy:${CADDY_TAG:?}
+    image: ${IMAGE_PREFIX?}nommie-caddy:${CADDY_TAG:?}
     configs:
       - source: caddyfile
         target: /etc/caddy/Caddyfile
