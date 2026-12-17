@@ -147,14 +147,22 @@ design session and pull request:
    the backend, which the deploy's log and the start times of Swarm's
    tasks both showed. Public staging runs `v2026.12.3`; the next version
    is `v2026.12.4`, or the first of a later month.
-4. **The published files: built, not yet proven on public staging.**
+4. **The published files: built; one deploy left to prove.**
    `deploy/publish`, which the front end's image runs, removes a build's
    files thirty days after it was replaced, by their modification times
-   and the list `.published` in the volume (`docs/staging.md`). Left: once
-   CI has published the images of the merge, tag and deploy a new version
-   to public staging when told to; `/.published` on the site then lists the
-   build's files. No file there is due for removal until thirty days after
-   a build was replaced.
+   and the list `.meta/published` in the volume, a folder Caddy answers
+   404 for (`docs/staging.md`). `v2026.12.4` on `147fa90` was deployed to
+   public staging and its publish wrote the list, then at `/.published`,
+   where Caddy served it; `v2026.12.5` names the same commit and was
+   deployed too. Left, when told to: once CI has published the images of
+   the merge that moved the list, tag it `v2026.12.6` and deploy
+   it to public staging; then remove the old list, which nothing else
+   removes, with the front end's image the deploy pulled:
+   `docker run --rm -v nommie-staging_site:/site ghcr.io/robpatriot/nommie-frontend:<commit> rm /site/.published`.
+   `/.published`, `/.meta/` and `/.meta/published` on the site then answer
+   404. The first publish into `.meta` finds no list there and so counts
+   every file as replaced at that publish: nothing is due for removal for
+   thirty days.
 
 Step 9 is finished once unit 4 is proven. Next: step 10's unit 1.
 

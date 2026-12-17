@@ -312,7 +312,7 @@ func TestPublishRollbackIsWholeAndCurrent(t *testing.T) {
 func TestPublishWithoutListTreatsExistingFilesAsReplacedNow(t *testing.T) {
 	e := newPubEnv(t)
 	e.mustPublish(e.folder(buildA))
-	if err := os.Remove(filepath.Join(e.site, ".published")); err != nil {
+	if err := os.Remove(filepath.Join(e.site, ".meta", "published")); err != nil {
 		t.Fatal(err)
 	}
 	e.age(400 * day)

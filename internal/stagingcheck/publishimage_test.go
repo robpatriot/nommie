@@ -68,10 +68,10 @@ func TestImagePublishesAndRemovesFilesReplacedForThirtyDays(t *testing.T) {
 	if !slices.Equal(served, built) {
 		t.Errorf("assets in the volume after the first publish = %v, want the image's %v", served, built)
 	}
-	listed := strings.Fields(inVolume(t, image, "cat /site/.published"))
+	listed := strings.Fields(inVolume(t, image, "cat /site/.meta/published"))
 	slices.Sort(listed)
 	if !slices.Equal(listed, built) {
-		t.Errorf(".published after the first publish = %v, want the image's %v", listed, built)
+		t.Errorf(".meta/published after the first publish = %v, want the image's %v", listed, built)
 	}
 
 	now := time.Now().UTC()
