@@ -438,7 +438,10 @@ run() {
       # The release test is in the same package, behind a second tag. Its
       # tests alone run; a -run among the runner's arguments comes later and
       # so overrides this.
-      [ "$scope" = e2e/deploy ] || flags=(-tags staging,release -count=1 -timeout 8m -run '^TestRelease')
+      # Its tests run in parallel, at most four at once whatever the
+      # machine: more push to one registry through one Docker daemon beside
+      # two image builds, and the daemon's answers then time out.
+      [ "$scope" = e2e/deploy ] || flags=(-tags staging,release -count=1 -timeout 8m -run '^TestRelease' -parallel 4)
       [ $verbose -eq 1 ] && flags+=(-v)
       local pkgs=() args=() arg status=0
       for arg in "$@"; do

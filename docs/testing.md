@@ -78,9 +78,13 @@ exit codes.
   gives a serial run.
 - The staging check's files begin with `//go:build staging`; the release
   test's with `//go:build staging && release`, so that `--deploy` leaves it
-  out. Its tests
+  out. The staging check's tests
   redeploy, so none runs in parallel, and each leaves two healthy backends
-  on the tag it found.
+  on the tag it found. The release tests run in parallel, all but
+  `TestReleasePullImages`, which stops its registry and wants its port to
+  stay free: only `TestReleaseDeployVersions` deploys, and each of the
+  others has a registry and image tags of its own. A new release test that
+  deploys goes inside that one.
 - These tests alone may wait on real time, because they watch real
   containers and a real browser. Each wait has a limit.
 
