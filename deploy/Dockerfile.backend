@@ -25,6 +25,8 @@ RUN --mount=type=cache,id=nommie-go-mod,target=/go/pkg/mod \
     -o /out/ ./cmd/server ./cmd/migrate ./cmd/healthcheck
 
 FROM gcr.io/distroless/static-debian13:nonroot
+# Links the image, once published, to its repository.
+LABEL org.opencontainers.image.source="https://github.com/robpatriot/nommie"
 COPY --from=build /out/ /usr/local/bin/
 USER nonroot:nonroot
 EXPOSE 8080

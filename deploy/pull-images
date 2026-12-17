@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Brings a commit's published images to this machine, for a public
+# environment:
+#
+#   deploy/pull-images <commit>
+#
+# The images are nommie-caddy, nommie-frontend and nommie-backend under the
+# registry's prefix (deploy/registry). The backend and the front end are
+# tagged with the commit, Caddy with a hash of this checkout's
+# deploy/Dockerfile.caddy, so <commit> must be the checkout's HEAD.
+#
+# CI publishes a commit's images only once every job of its run on main has
+# passed, so an image in the registry is the proof that CI passed. The
+# registry is asked about all three first (deploy/ask-registry), and an
+# answer that one is absent or denied is always obeyed: nothing is pulled.
+# When the registry cannot be reached, or Docker fails to pull an image it
+# has, the deploy goes on with the image already on this machine, and says
+# so.
+#
+# REGISTRY_USER and REGISTRY_PASSWORD, when set, are passed to the registry
+# for its token.
+#
+# Exit: 0 every image on this machine, 1 refused or failed, 2 usage error.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+log() { printf '%s pull-images: %s\n' "$(date +%T)" "$*" >&2; }
+refuse() { echo "pull-images: $*" >&2; exit 1; }
+
+[ $# -eq 1 ] || { echo "usage: deploy/pull-images <commit>" >&2; exit 2; }
+commit=$1
+head=$(git rev-parse HEAD)
+[ "$commit" = "$head" ] ||
+  refuse "this checkout is at $head, not $commit: its Dockerfile.caddy names Caddy's image"
+
+prefix=$(cat registry)/
+caddy_tag=$(sha256sum Dockerfile.caddy | cut -c1-12)
+# The backend last, as they are published.
+images=("${prefix}nommie-caddy:$caddy_tag" "${prefix}nommie-frontend:$commit" "${prefix}nommie-backend:$commit")
+
+declare -A answers
+refused=0
+for image in "${images[@]}"; do
+  answers[$image]=$(./ask-registry "$image")
+  case ${answers[$image]} in
+    absent)
+      echo "pull-images: the registry has no $image: CI has not finished, a job failed, or the commit changed documents alone" >&2
+      refused=1
+      ;;
+    denied)
+      echo "pull-images: the registry refused to say whether it has $image: the package may still be private" >&2
+      refused=1
+      ;;
+  esac
+done
+[ $refused -eq 0 ] || exit 1
+
+missing=()
+for image in "${images[@]}"; do
+  if [[ ${answers[$image]} == present\ * ]]; then
+    log "pulling $image"
+    docker pull --quiet "$image" >/dev/null && continue
+    log "pulling $image failed: going on with the image on this machine"
+  else
+    log "the registry could not be asked about $image: going on with the image on this machine"
+  fi
+  docker image inspect "$image" >/dev/null 2>&1 || missing+=("$image")
+done
+[ ${#missing[@]} -eq 0 ] || refuse "not on this machine, and not pulled: ${missing[*]}"
+log "every image is on this machine"

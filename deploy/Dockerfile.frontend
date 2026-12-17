@@ -16,6 +16,8 @@ COPY web/ ./
 RUN pnpm build
 
 FROM busybox:1.37
+# Links the image, once published, to its repository.
+LABEL org.opencontainers.image.source="https://github.com/robpatriot/nommie"
 COPY --from=build /web/dist /dist
 # A new, empty volume takes the owner of the folder it is first mounted over,
 # which is how this user can write the volume at /site.

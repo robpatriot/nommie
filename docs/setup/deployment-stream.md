@@ -4,7 +4,7 @@ Local and public staging are built (`docs/staging.md`): the images, the
 stack files, the Caddyfile, the secrets and the deploy script that
 production will use too. Before starting, read D-06, D-09, D-44, D-47,
 D-49, D-50, "Stopping a server" in `docs/live-updates.md`, and the open
-items O-31, O-32 and O-41 to O-44.
+items O-31, O-32, O-43 and O-44.
 
 The build order ends with four deployment steps (D-47, D-51). Steps 9 to
 11 are built and proven on public staging, because the production host
@@ -122,43 +122,70 @@ that need no production host. Its units, in this order, each with its own
 design session and pull request:
 
 1. **Deploying a version by its tag: built.** `deploy/deploy-version`,
-   the release gate on CI's run, the commit at `GET /api/version`, the
-   rollback order in `deploy/deploy`, and the CI job `release-test`, which
-   runs on `main` only (`docs/staging.md`, `docs/testing.md`). It still
-   builds on the host, and is not proved on public staging: the proof waits
-   for unit 3.
+   the commit at `GET /api/version`, the rollback order in `deploy/deploy`,
+   and the CI job `release-test`, which runs on `main` only
+   (`docs/staging.md`, `docs/testing.md`). Its proof on public staging
+   waits for unit 3's steps after the merge.
 2. **Images are no longer deleted by scripts: built.** Neither
    `scripts/staging reset` nor the release test deletes an image. The
    development machine is pruned by hand, with the command in
    `docs/staging.md`, which also describes a clean commit as public
    staging's normal path, not a guarantee.
-3. **Publish from CI and pull: next.** The `publish` job, the job that adds a
-   version to published images, the source label, and public environments
-   pulling. It settles O-41 and O-42. Then the proof of step 9 on public
-   staging: a first tag, a second, then a rollback to the first. The first
-   tag must name a commit that holds this unit: an older one has no
-   published images.
+3. **Publish from CI and pull: built, with steps left after the merge.**
+   CI's `publish` job pushes the images the `staging` job tested to GHCR
+   once every job on `main` has passed; `.github/workflows/release.yml`
+   adds a version to them on the push of its tag; `deploy/deploy-version`
+   pulls them for a public environment, and their being there replaces the
+   release gate that asked GitHub's API (`docs/staging.md`, ADRs 46 and
+   47). Public images are named under `ghcr.io/robpatriot/`, local ones
+   not. The production host is x86_64, so images are built for amd64
+   alone. After the merge, in order:
+   1. Confirm that the first `publish` run on `main` passed. How GHCR
+      answers a signed-in caller about a package that does not exist yet
+      was not tried: if it is `denied`, the job stops having pushed
+      nothing, and needs a fix.
+   2. The owner sets each of the three packages (`nommie-backend`,
+      `nommie-frontend`, `nommie-caddy`) public, once.
+   3. The proof of step 9 on public staging: deploy a first version, a
+      second, then a rollback to the first under a new version. The first
+      must name a commit that holds this unit. Its deploy replaces Caddy
+      once, because the image's name changes.
 4. **The published files and the logs.** The removal of a replaced build's
    files after thirty days, and a command that shows an environment's logs,
    pretty-printed by `jq`.
 
-Before unit 3:
+At the end of step 9, after unit 4:
 
-- **The production host's architecture is known.** If it is arm64, CI must
-  build and test on arm64.
+- **Two publishes racing on Caddy's tag.** `scripts/publish-images` asks
+  whether a tag is there, then pushes. Two runs on `main` that both
+  rebuilt Caddy after a change to its Dockerfile can both find it absent,
+  and the second push replaces the first, against "a tag is written once".
+  Accepted for now and described in `docs/staging.md`. A concurrency group
+  on the `publish` job was considered and not taken: GitHub cancels a
+  waiting job when a third run arrives, which would leave a commit
+  unpublished until its job is run again by hand.
+
+Before the first version is tagged:
+
 - **`v*` tags are protected on GitHub** by a ruleset that stops them from
   being changed or deleted. The repository's owner makes it;
   `docs/development.md` is edited when it is made. Only `main` has a ruleset
-  now.
+  now (checked on 2026-12-17).
 
-For unit 3's design:
+Learned in unit 3:
 
-- The packages are private when first published. Each is set public once,
-  by hand.
-- A published image's name begins with the registry's address, and a local
-  one's does not. An emergency build must have the name the stack asks for.
-- A version names more than one image, and they are tagged one after
-  another. Nothing may act on a version that only some of them have yet.
+- `docker stack config` does not refuse an unset `${VAR?}` when another
+  variable follows in the same value, as the tag does in every image's
+  name. `deploy/deploy` always sets `IMAGE_PREFIX`.
+- `docker buildx imagetools create` writes to a registry on `localhost` over
+  plain http. Without `--prefer-index=false` it wraps a single image in an
+  index, whose digest differs.
+- On Docker Desktop the daemon reaches a container published as
+  `-p 127.0.0.1:0:5000`, but not as `-p 127.0.0.1::5000`, whose port the
+  desktop's own proxy gives: the release test's registry uses the first.
+- A version's images are tagged one after another, the backend last, so a
+  later deployer can take a version's backend tag to mean all three are
+  there.
 
 ### Images left behind
 
@@ -232,7 +259,7 @@ must be proved without running it on the development machine's images.
 
 Check on the host before relying on the design:
 
-- its architecture, already asked before step 9's unit 3;
+- its architecture: x86_64, as built for since step 9's unit 3;
 - outbound HTTPS to `ghcr.io` and `pkg-containers.githubusercontent.com`
   for this project's images, to Docker Hub for Postgres's, and to
   `github.com` if the deployer checks commits out;
@@ -265,6 +292,5 @@ fails the lint.
 ## Records
 
 `docs/adr/` takes a record when the work it describes is finished. Each unit
-writes its own: building in CI and pulling, at step 9's unit 3; the
-deployer and the hold, at step 10's unit 1; polling, and the call, at its
+writes its own: the deployer and the hold, at step 10's unit 1; polling, and the call, at its
 units 2 and 3; Swarm on one host (or the fallback), at step 12.

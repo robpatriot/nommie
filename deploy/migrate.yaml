@@ -7,7 +7,7 @@
 # role's name from DATABASE_URL, the same URL as the backends'.
 services:
   migrate:
-    image: nommie-backend:${IMAGE_TAG:?}
+    image: ${IMAGE_PREFIX?}nommie-backend:${IMAGE_TAG:?}
     entrypoint: ["/usr/local/bin/migrate"]
     environment:
       DATABASE_URL: postgres://nommie_app@postgres:5432/nommie

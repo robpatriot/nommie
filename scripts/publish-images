@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Publishes a commit's images, built and tested, to the registry:
+#
+#   scripts/publish-images <commit>
+#
+# Run by CI once every job of a push to main has passed, so that an image in
+# the registry is the proof that CI passed. The images are the local
+# nommie-caddy, nommie-frontend and nommie-backend that scripts/build-images
+# made, pushed under the registry's prefix (deploy/registry): the backend
+# and the front end tagged with the commit, Caddy with a hash of this
+# checkout's deploy/Dockerfile.caddy, so <commit> must be the checkout's
+# HEAD. The fake provider is never published.
+#
+# A tag in the registry is written once. The registry is asked about all
+# three first (deploy/ask-registry): one present is left as it is, one
+# absent is pushed, and any other answer stops the run before it pushes
+# anything, since only absent shows that nothing would be overwritten. A run
+# repeated after a partial publish therefore adds only what is missing. The
+# backend is pushed last, so that its tag means the others are there.
+#
+# REGISTRY_USER and REGISTRY_PASSWORD, when set, are passed to the registry
+# for its token; docker push uses Docker's own login.
+#
+# Exit: 0 every image published, 1 refused or failed, 2 usage error.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+log() { printf '%s publish-images: %s\n' "$(date +%T)" "$*" >&2; }
+refuse() { echo "publish-images: $*" >&2; exit 1; }
+
+[ $# -eq 1 ] || { echo "usage: scripts/publish-images <commit>" >&2; exit 2; }
+commit=$1
+head=$(git rev-parse HEAD)
+[ "$commit" = "$head" ] ||
+  refuse "this checkout is at $head, not $commit: its Dockerfile.caddy names Caddy's image"
+
+prefix=$(cat deploy/registry)/
+caddy_tag=$(sha256sum deploy/Dockerfile.caddy | cut -c1-12)
+images=("nommie-caddy:$caddy_tag" "nommie-frontend:$commit" "nommie-backend:$commit")
+
+to_push=() stopped=0
+for image in "${images[@]}"; do
+  answer=$(deploy/ask-registry "$prefix$image")
+  case $answer in
+    present\ *) log "$prefix$image is published already: left as it is" ;;
+    absent) to_push+=("$image") ;;
+    *)
+      echo "publish-images: the registry's answer about $prefix$image is $answer: nothing is pushed" >&2
+      stopped=1
+      ;;
+  esac
+done
+[ $stopped -eq 0 ] || exit 1
+
+for image in "${to_push[@]}"; do
+  docker image inspect "$image" >/dev/null 2>&1 || refuse "$image is not on this machine"
+done
+for image in "${to_push[@]}"; do
+  log "pushing $prefix$image"
+  docker tag "$image" "$prefix$image"
+  docker push --quiet "$prefix$image" >/dev/null
+done
+log "every image of $commit is published"

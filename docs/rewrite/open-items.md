@@ -1,6 +1,6 @@
 # Nommie rewrite — open items
 
-**Status:** the list of everything not yet decided, each item waiting for a later point in the build. O-31 and O-32 are what remains of two now mostly decided. O-33 and O-37 are smaller points that a decision left to be settled or confirmed during the build. O-41 to O-44 came out of the change to images built by CI. Last updated 2026-12-17.
+**Status:** the list of everything not yet decided, each item waiting for a later point in the build. O-31 and O-32 are what remains of two now mostly decided. O-33 and O-37 are smaller points that a decision left to be settled or confirmed during the build. O-43 and O-44 came out of the change to images built by CI. Last updated 2026-12-17.
 
 When an item is decided, record the outcome in `decisions.md`, remove the decision's pointer to the item, and delete the item here. A decision that leaves a point unsettled adds an item here and cites it. When the list is empty, delete this file; `decisions.md` is then the complete record.
 
@@ -30,18 +30,6 @@ When an item is decided, record the outcome in `decisions.md`, remove the decisi
 **Question:** Can `sqlc` compile the queries from one commit against the schema from another?
 **Background:** The CI check that a migration removes nothing the deployed version's queries still use is designed on that assumption (D-47). If `sqlc` cannot do it, the check needs another means.
 **When:** at step 11 of the build order (D-51), when the check is built.
-
-### O-41 — Whether a published image replaces the release gate [Operations]
-**Question:** Does "the commit's images are in the registry" replace asking GitHub's API whether CI passed (`deploy/ci-verdict` and `--ci-unreachable`)?
-**Background:** CI publishes only after every test has passed (D-47), so a published image already says what the gate asks. Keeping both is a second check of one fact, which can disagree with the first.
-**Suggested:** replace it.
-**When:** when publishing and pulling are built, in step 9 of the build order (D-51).
-
-### O-42 — Whether a deploy pins images by digest [Operations]
-**Question:** Does a deploy of published images pass `--resolve-image always`, so that each service names the exact image and not only its tag?
-**Background:** A digest cannot come to mean another image. But Swarm replaces a service whenever its image's name changes, digest included. If `postgres:18.7` is published again upstream, an ordinary deploy would restart Postgres; and if the registry cannot be reached, the name loses its digest, which could restart Postgres and Caddy together. Tags that are written once (D-47) already give most of the benefit for this project's own images.
-**Suggested:** pin this project's images, and Postgres and Caddy only if those restarts are prevented.
-**When:** with O-41.
 
 ### O-43 — Where an environment's values live [Operations]
 **Question:** Where is the one authoritative copy of a public environment's file of values, such as `production.env`?

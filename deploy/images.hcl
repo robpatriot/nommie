@@ -6,6 +6,9 @@ variable "GO_VERSION" {}
 variable "NODE_VERSION" {}
 variable "PNPM_VERSION" {}
 variable "CADDY_TAG" {}
+# Empty for local images; the registry prefix, ending in a slash, for the
+# names a public environment runs. The fake provider is local alone.
+variable "IMAGE_PREFIX" {}
 
 # The context is the folder bake runs in: the script runs it from the
 # repository root. type=docker loads each image into Docker's own store,
@@ -14,7 +17,7 @@ target "backend" {
   context    = "."
   dockerfile = "deploy/Dockerfile.backend"
   args       = { GO_VERSION = GO_VERSION, COMMIT = IMAGE_TAG }
-  tags       = ["nommie-backend:${IMAGE_TAG}"]
+  tags       = ["${IMAGE_PREFIX}nommie-backend:${IMAGE_TAG}"]
   output     = ["type=docker"]
 }
 
@@ -30,7 +33,7 @@ target "frontend" {
   context    = "."
   dockerfile = "deploy/Dockerfile.frontend"
   args       = { NODE_VERSION = NODE_VERSION, PNPM_VERSION = PNPM_VERSION }
-  tags       = ["nommie-frontend:${IMAGE_TAG}"]
+  tags       = ["${IMAGE_PREFIX}nommie-frontend:${IMAGE_TAG}"]
   output     = ["type=docker"]
 }
 
@@ -40,6 +43,6 @@ target "frontend" {
 target "caddy" {
   context    = "."
   dockerfile = "deploy/Dockerfile.caddy"
-  tags       = ["nommie-caddy:${CADDY_TAG}"]
+  tags       = ["${IMAGE_PREFIX}nommie-caddy:${CADDY_TAG}"]
   output     = ["type=docker"]
 }

@@ -22,9 +22,10 @@ its output arrives a batch at a time, as each batch ends.
 The backend and the front end each have two tiers:
 - Unit (`--unit`): no network, database or filesystem. Runs in seconds.
   The script tests (`internal/deployscripts`) are the exception: they run
-  the deploy scripts against real temporary git repositories, and the
-  release gate against a server on loopback, with no Docker and no stand-in
-  for it. They copy each script with `os.ReadFile`, since Go's test cache
+  the deploy scripts against real temporary git repositories, and their
+  questions to the registry against a server on loopback, with no Docker.
+  Where a script would call Docker or `deploy/deploy`, a stand-in on `PATH`
+  or in the repository records the call. They copy each script with `os.ReadFile`, since Go's test cache
   notices a change only to files the test itself opens.
 - Integration (`--integration`): the area against real neighbours, such as
   the server against a real Postgres.
@@ -44,8 +45,10 @@ exit codes.
     one person's path to the site (`docs/live-state.md`, "Testing").
   - `--release`: the release test, real deploys of versions with
     `deploy/deploy-version`, a rollback among them, from a temporary
-    repository made from the working tree. It runs only when named, and
-    alone; at its end it deploys again the tag staging ran before.
+    repository made from the working tree, and the publishing scripts
+    against a real registry in a container on loopback. It runs only when
+    named, and alone; at its end it deploys again the tag staging ran
+    before.
 - `scripts/test e2e` runs the first two. It resets local staging and starts it with
   two backends from the working tree once, however many parts run, and
   leaves staging running. The staging check runs first: it redeploys the
@@ -56,9 +59,9 @@ exit codes.
   `scripts/check-no-plans` and `scripts/check-doc-paths`
   (`.github/workflows/ci.yml`).
 - CI's `release-test` job runs `--release` on a push to `main` that changes
-  code, and never on a pull request: it is slow, and a version is deployed
-  only once its commit's run has passed it (`docs/staging.md`, "The
-  release gate").
+  code, and never on a pull request: it is slow, and a commit's images are
+  published only once its run has passed it (`docs/staging.md`,
+  "Publishing").
 - The `staging` job, which runs the first two parts, has a budget of about
   five minutes, so that it can be a required check. A new slow test goes
   to `release-test` unless agreed otherwise.

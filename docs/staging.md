@@ -18,9 +18,12 @@ There are two, beside development (`just dev`) and each other:
 | `just staging` (`scripts/staging up`) | Builds the images from the working tree, makes local staging's secrets if they are missing, and deploys local staging |
 | `just staging-down` | Removes local staging's stacks; the data and the secrets are kept |
 | `just staging-reset` | `down`, then removes the data and the secrets |
-| `just build-images` (`scripts/build-images`) | Builds the images alone |
-| `deploy/deploy-version <environment> <version>` | Builds the commit a version's tag names and deploys it (below) |
-| `IMAGE_TAG=<tag> deploy/deploy <environment>` | Deploys images already built |
+| `just build-images` (`scripts/build-images`) | Builds the images alone; `--public` under the published names |
+| `deploy/deploy-version <environment> <version>` | Deploys the commit a version's tag names: built on `local`, pulled from the registry elsewhere (below) |
+| `IMAGE_TAG=<tag> deploy/deploy <environment>` | Deploys images already on the machine |
+| `deploy/pull-images <commit>` | Pulls a commit's published images (below) |
+| `deploy/ask-registry <image>` | Says whether the registry has an image: `present <digest>`, `absent`, `denied` or `unknown` |
+| `scripts/publish-images <commit>`, `scripts/publish-version <version>` | Publish a commit's images, and add a version to them; run by CI (below) |
 | `scripts/test e2e` | Resets local staging, starts it with two backends and runs the end-to-end tests: `--deploy` the staging check alone, `--browser` the browser test alone; `--release`, named alone, deploys versions (`docs/testing.md`) |
 | `scripts/check-environments` | Checks that the stacks differ only where they may (below); `scripts/lint` runs it |
 
@@ -130,6 +133,19 @@ a UDP port no stack publishes.
 | `nommie-fakeidp` | The fake identity provider |
 | `nommie-caddy` | Caddy and its plugins (above) |
 
+Each carries the label `org.opencontainers.image.source`, which links a
+published package to the repository. It is written in each Dockerfile, so
+that Caddy's tag, a hash of its Dockerfile, changes with it.
+
+Local staging runs them under these names. A public environment runs the
+backend, the front end and Caddy under the registry's prefix, written once
+in `deploy/registry`: `ghcr.io/robpatriot/nommie-backend`, and so on. The
+fake provider is never published. The two names keep a local build from
+passing for a published image while the registry is down, since this
+machine holds both stagings. `deploy/deploy` sets `IMAGE_PREFIX`, which the
+stack files put before each name, and looks for every image before it
+changes anything, naming each one missing in full. It pulls nothing.
+
 All but Caddy are tagged with the full commit, and the tag is the last line
 the command prints. An image whose tag is already on the machine is not
 built again: one tagged with a commit was built from that commit, so a new
@@ -140,8 +156,8 @@ refused unless `--allow-dirty` is given, which tags the images
 commit at `GET /api/version` (`docs/api.md`): no image claims a commit it was not built from,
 and each dirty build has a name of its own, without which Swarm would not
 update a service. `scripts/staging up` passes it. Public staging normally
-runs a clean commit, since `deploy/deploy-version` always builds one, but
-`deploy/deploy` takes any tag, so that an emergency release can be built
+runs a clean, tested commit, since `deploy/deploy-version` pulls only what CI
+published, but `deploy/deploy` takes any tag, so that an emergency release can be built
 from a checkout with local changes. No image is tagged `latest`. The Go, Node and pnpm
 versions come from `go.mod`, `.nvmrc` and `web/package.json`.
 
@@ -156,7 +172,8 @@ the unused ones by hand, while no build or deploy is running, or it could
 take images built but not yet deployed:
 
 ```
-docker image ls --filter 'reference=nommie-*' --format '{{.Repository}}:{{.Tag}}' | xargs docker image rm
+docker image ls --filter 'reference=nommie-*' --filter 'reference=ghcr.io/robpatriot/nommie-*' \
+  --format '{{.Repository}}:{{.Tag}}' | xargs docker image rm
 ```
 
 Docker refuses each image that a container holds, running or stopped, so
@@ -165,10 +182,11 @@ then exits non-zero, which is expected.
 
 ## A deploy
 
-`IMAGE_TAG=<tag> deploy/deploy <environment>` deploys images already
-built, and stops non-zero at the first step that fails:
+`IMAGE_TAG=<tag> deploy/deploy <environment>` deploys images already on
+the machine, and stops non-zero at the first step that fails:
 
-0. render every stack and look for every secret, changing nothing;
+0. render every stack and look for every secret and image, changing
+   nothing;
 1. on a first deploy, the main stack, so that Postgres and the network
    exist; the backends restart until the migration has run;
 2. wait until Postgres is healthy;
@@ -314,10 +332,12 @@ deploy/deploy-version staging v2027.3.1
 `deploy-version` refuses a tag that is not on `origin`, a local tag that
 names another commit than `origin`'s, and a commit that is not on
 `origin/main`. It then checks the commit out in a temporary clone, whatever
-state the checkout it is run from is in, builds it with that commit's own
-`scripts/build-images` and deploys it with its own `deploy/deploy`. Only
-`staging.env` comes from the checkout, linked into the clone. The clone is
-removed however the command ends, short of being killed outright.
+state the checkout it is run from is in. The clone's `deploy/pull-images`
+brings the commit's published images to this machine, and its own
+`deploy/deploy` deploys them. Only `staging.env` comes from the checkout,
+linked into the clone. The clone is removed however the command ends, short
+of being killed outright. On `local` the clone's `scripts/build-images`
+builds the images instead.
 
 Check that the site runs the commit, then from a device outside the home
 network that it opens:
@@ -326,39 +346,62 @@ network that it opens:
 curl https://<the site's name>/api/version
 ```
 
-#### The release gate
+#### Publishing
 
-Every environment but `local` deploys a commit only when its CI run for its
-push to `main` finished with every job passed (`deploy/ci-verdict`). A
-merge is no evidence: work merges before `release-test`, which deploys
-versions on local staging, has run. The gate refuses while CI is running,
-names the jobs that failed, and refuses a commit that changed documents
-alone, whose jobs pass having tested nothing: tag the commit that changed
+CI publishes a commit's images to GitHub's container registry (GHCR) only
+once every job of its push to `main` has passed: the `publish` job pushes
+the images the `staging` job built and tested, and builds nothing. A
+published image is therefore the proof that CI passed, and is the only one
+a deploy asks for. A merge is no evidence: work merges before
+`release-test`, which deploys versions on local staging, has run. A commit
+that changed documents alone has no images: tag the commit that changed
 code.
 
-When GitHub's API cannot be reached, or does not answer 200, the deploy is
-refused and names `--ci-unreachable`, which goes on without the gate in that
-case alone. An answer that was received is always obeyed.
+A tag in the registry is written once. `scripts/publish-images` and
+`scripts/publish-version` ask the registry about every name first
+(`deploy/ask-registry`), leave a tag that is there, and push nothing when
+any answer is `denied` or `unknown`: only `absent` shows that nothing would
+be overwritten. The backend is written last, so that its tag means the
+others are there. Asking and pushing are not one step: two runs on `main`
+that both rebuilt Caddy after a change to its Dockerfile can both find its
+tag absent, and the second push then replaces the first. Both images passed
+CI; a version already tagged on the first then fails in the release
+workflow with "names another digest". Pushing a version's tag runs
+`.github/workflows/release.yml`, which adds the version as a tag to all
+three images; a version pushed before its commit's images are published
+fails there, and the job is run again by hand.
+
+`deploy/pull-images` asks about all three images first, and refuses when
+any is absent, naming the three causes (CI has not finished, a job failed,
+or the commit changed documents alone), or denied, which usually means a
+package is still private. When the registry cannot be reached, or Docker
+fails to pull an image it has, it goes on with the image on this machine
+and says so. An answer of absent or denied is always obeyed. A version
+whose commit predates published images is refused.
+
+`REGISTRY_USER` and `REGISTRY_PASSWORD`, when set, are passed to the
+registry for its token; the packages are public, so a deploy needs neither.
 
 #### Rolling back
 
-Tag the earlier commit with a new version and deploy it. Images still on the
-machine are not built again, and any that were removed are; the deploy
-publishes before
-it replaces the backends (above). A rollback goes one deploy back only. The
-database is not rolled back: the earlier backends run on the schema as it
-is.
+Tag the earlier commit with a new version and deploy it. Its images are
+pulled again, or taken from the machine if the registry cannot be reached;
+the deploy publishes before it replaces the backends (above). A rollback
+goes one deploy back only. The database is not rolled back: the earlier
+backends run on the schema as it is.
 
 #### Deploying by hand
 
-Without GitHub, build a clean checkout of the commit and deploy its images:
+When the registry cannot serve the images, build a clean checkout of the
+commit under the published names and deploy them:
 
 ```
-IMAGE_TAG=$(scripts/build-images | tail -n 1) deploy/deploy staging
+IMAGE_TAG=$(scripts/build-images --public | tail -n 1) deploy/deploy staging
 ```
 
-In an emergency, `--allow-dirty` on `scripts/build-images` builds a checkout
-with local changes.
+In an emergency, `--allow-dirty` beside `--public` builds a checkout with
+local changes. A clean build has the name the published image would have;
+the next pull replaces it.
 
 ### Taking it down
 
