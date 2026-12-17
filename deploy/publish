@@ -7,8 +7,9 @@
 # modification time records when it was last part of the current build: the
 # files of the build being replaced are dated now, the new build's are written
 # now, and anything dated more than thirty days ago goes. The current build's
-# files are named in <site>/.published; without that list every file already
-# there counts as replaced just now, so nothing goes for thirty days.
+# files are named in <site>/.meta/published, a folder Caddy never serves;
+# without that list every file already there counts as replaced just now, so
+# nothing goes for thirty days.
 #
 # The assets are copied first, then index.html, each under a temporary name
 # and renamed, so that no page is served that names a file not yet complete:
@@ -17,13 +18,13 @@
 set -eu
 build=${1:-/dist}
 site=${2:-/site}
-list=$site/.published
+list=$site/.meta/published
 
 if [ ! -f "$build/index.html" ] || [ ! -d "$build/assets" ]; then
   echo "$build holds no index.html or no assets folder" >&2
   exit 1
 fi
-mkdir -p "$site/assets"
+mkdir -p "$site/assets" "$site/.meta"
 
 if [ -f "$list" ]; then
   while IFS= read -r name; do

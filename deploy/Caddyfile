@@ -22,8 +22,9 @@
 
 	# The backends' health endpoints are for Swarm alone. They sit outside
 	# /api and so never reach a backend from here; this block keeps the page
-	# fallback from answering them either.
-	@private path /healthz /readyz
+	# fallback from answering them either. /.meta holds the publish step's
+	# own records, which are not part of the site.
+	@private path /healthz /readyz /.meta /.meta/*
 	handle @private {
 		respond 404
 	}

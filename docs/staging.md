@@ -232,7 +232,7 @@ a file not yet there or half written. A page loaded before the deploy still
 names its own build's files, so they stay for thirty days after the build is
 replaced. A file's modification time records when it was last part of the
 current build: the step dates the replaced build's files, which
-`.published` in the volume lists, to now, then removes every file dated more
+`.meta/published` in the volume lists, to now, then removes every file dated more
 than thirty days ago. Without the list, every file already there counts as
 replaced just now. Files are removed only by a publish.
 
@@ -245,6 +245,8 @@ Caddy service's `SITE_ADDRESS`.
   stream's messages pass at once. Swarm picks a backend for each
   connection.
 - `/healthz` and `/readyz` answer 404: they are for Swarm's health checks.
+  So does `/.meta`, the folder in the volume where the publish step keeps
+  its own records.
 - A file under `/assets/` is served with
   `Cache-Control: public, max-age=31536000, immutable`; a missing one is a
   404.
