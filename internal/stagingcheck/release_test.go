@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -223,11 +224,24 @@ func TestReleaseDeployVersions(t *testing.T) {
 	deployVersion(v1, 150*time.Second)
 	relCheckBackend(t, c1)
 	id1 := relImageID(t, "nommie-backend:"+c1)
+	// Every version shares Caddy's Dockerfile, so the deploys that follow
+	// must leave Caddy's tasks, and its connections, alone.
+	caddyTasks := serviceTasks(t, caddyService)
+	slices.Sort(caddyTasks)
+	checkCaddyAlone := func(version string) {
+		t.Helper()
+		after := serviceTasks(t, caddyService)
+		slices.Sort(after)
+		if !slices.Equal(caddyTasks, after) {
+			t.Errorf("the deploy of %s changed Caddy's tasks:\nbefore %v\nafter  %v", version, caddyTasks, after)
+		}
+	}
 
 	// 2nd: the second commit, in the ordinary order.
 	began := time.Now()
 	out2 := deployVersion(v2, 100*time.Second)
 	relCheckBackend(t, c2)
+	checkCaddyAlone(v2)
 	if strings.Contains(out2, "rollback from") {
 		t.Errorf("the second deploy says it is a rollback:\n%s", out2)
 	}
@@ -258,6 +272,7 @@ func TestReleaseDeployVersions(t *testing.T) {
 	began = time.Now()
 	out3 := deployVersion(v3, 100*time.Second)
 	relCheckBackend(t, c1)
+	checkCaddyAlone(v3)
 	if !strings.Contains(out3, "rollback from") {
 		t.Errorf("the third deploy does not say it is a rollback:\n%s", out3)
 	}

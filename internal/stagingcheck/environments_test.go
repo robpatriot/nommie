@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 const (
@@ -157,44 +156,5 @@ func TestBackendsConnectAsTheRestrictedRole(t *testing.T) {
 		if user != "nommie_app" {
 			t.Errorf("a session belongs to %q, want nommie_app", user)
 		}
-	}
-}
-
-// Criterion 22.
-func TestDeployWithANewImageTagLeavesCaddyAlone(t *testing.T) {
-	original := backendTag(t)
-	suffix, err := randomHex(4)
-	if err != nil {
-		t.Fatal(err)
-	}
-	newTag := "caddycheck-" + suffix
-	images := []string{"nommie-backend", "nommie-frontend", "nommie-fakeidp"}
-	for _, image := range images {
-		mustDocker(t, "tag", image+":"+original, image+":"+newTag)
-	}
-	t.Cleanup(func() {
-		for _, image := range images {
-			_, _ = docker(30*time.Second, "rmi", image+":"+newTag)
-		}
-	})
-	t.Cleanup(func() {
-		// Leaves the backends on the tag the test found.
-		if out, _, err := deploy(t, 5*time.Minute, "IMAGE_TAG="+original); err != nil {
-			t.Errorf("restoring deploy: %v\n%s", err, out)
-		}
-	})
-
-	before := serviceTasks(t, caddyService)
-	out, _, err := deploy(t, 5*time.Minute, "IMAGE_TAG="+newTag)
-	if err != nil {
-
-		t.Fatalf("deploy: %v\n%s", err, out)
-	}
-	if got := backendTag(t); got != newTag {
-		t.Fatalf("the backend runs %q, want %q: the deploy did not use the new tag", got, newTag)
-	}
-	after := serviceTasks(t, caddyService)
-	if !slices.Equal(before, after) {
-		t.Errorf("Caddy's tasks changed:\nbefore %v\nafter  %v", before, after)
 	}
 }

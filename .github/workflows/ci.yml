@@ -205,7 +205,10 @@ jobs:
         run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
       # Caddy's image takes about a minute to build and changes only with
       # its Dockerfile, so it is kept in the cache, keyed by that file.
-      # scripts/build-images builds it only when it is not loaded.
+      # scripts/build-images builds it only when it is not loaded. A job
+      # that fails saves nothing, and a pull request's cache serves that
+      # pull request alone: after a change to the file, other pull requests
+      # and main build Caddy until a staging job on main passes.
       - if: steps.scope.outputs.docs_only != 'true'
         id: caddy-image
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
