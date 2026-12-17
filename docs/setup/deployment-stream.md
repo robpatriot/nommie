@@ -143,9 +143,7 @@ design session and pull request:
    1. Done: the first `publish` run on `main` failed with GHCR's
       "unknown blob" (below), and passed when its job was run again; the
       images of `5102f22` are published.
-   2. The owner sets each of the three packages (`nommie-backend`,
-      `nommie-frontend`, `nommie-caddy`) public, once.
-   3. The proof of step 9 on public staging: deploy a first version, a
+   2. The proof of step 9 on public staging: deploy a first version, a
       second, then a rollback to the first under a new version. The first
       must name a commit that holds this unit. Its deploy replaces Caddy
       once, because the image's name changes.
@@ -164,13 +162,6 @@ At the end of step 9, after unit 4:
   waiting job when a third run arrives, which would leave a commit
   unpublished until its job is run again by hand.
 
-Before the first version is tagged:
-
-- **`v*` tags are protected on GitHub** by a ruleset that stops them from
-  being changed or deleted. The repository's owner makes it;
-  `docs/development.md` is edited when it is made. Only `main` has a ruleset
-  now (checked on 2026-12-17).
-
 Learned in unit 3:
 
 - `docker stack config` does not refuse an unset `${VAR?}` when another
@@ -187,6 +178,8 @@ Learned in unit 3:
   there.
 - GHCR answers a signed-in caller `absent` about a package that does not
   exist yet, not `denied`.
+- The packages were public from their first publish, as the repository is,
+  which the images' source label links them to: none is set public by hand.
 - GHCR now and then fails a `docker push` with "unknown blob" after some
   layers have gone up; other projects report the same. It is the registry,
   not the images: the runner's Docker (28.0.4, the classic image store, not
