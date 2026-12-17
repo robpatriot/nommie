@@ -355,7 +355,8 @@ published image is therefore the proof that CI passed, and is the only one
 a deploy asks for. A merge is no evidence: work merges before
 `release-test`, which deploys versions on local staging, has run. A commit
 that changed documents alone has no images: tag the commit that changed
-code.
+code. GHCR now and then fails a push with "unknown blob", a fault of its
+own: run the `publish` job again, which pushes only what is missing.
 
 A tag in the registry is written once. `scripts/publish-images` and
 `scripts/publish-version` ask the registry about every name first

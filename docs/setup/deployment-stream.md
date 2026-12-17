@@ -140,10 +140,9 @@ design session and pull request:
    47). Public images are named under `ghcr.io/robpatriot/`, local ones
    not. The production host is x86_64, so images are built for amd64
    alone. After the merge, in order:
-   1. Confirm that the first `publish` run on `main` passed. How GHCR
-      answers a signed-in caller about a package that does not exist yet
-      was not tried: if it is `denied`, the job stops having pushed
-      nothing, and needs a fix.
+   1. Done: the first `publish` run on `main` failed with GHCR's
+      "unknown blob" (below), and passed when its job was run again; the
+      images of `5102f22` are published.
    2. The owner sets each of the three packages (`nommie-backend`,
       `nommie-frontend`, `nommie-caddy`) public, once.
    3. The proof of step 9 on public staging: deploy a first version, a
@@ -186,6 +185,19 @@ Learned in unit 3:
 - A version's images are tagged one after another, the backend last, so a
   later deployer can take a version's backend tag to mean all three are
   there.
+- GHCR answers a signed-in caller `absent` about a package that does not
+  exist yet, not `denied`.
+- GHCR now and then fails a `docker push` with "unknown blob" after some
+  layers have gone up; other projects report the same. It is the registry,
+  not the images: the runner's Docker (28.0.4, the classic image store, not
+  containerd) saved, loaded and pushed the same kind of image to a plain
+  registry without fault, and the failed job, run again on the same
+  artifact, pushed all three. The answer is to run the job again; layers
+  that went up stay. A retry inside `scripts/publish-images` was
+  considered and not taken.
+- The `staging` job took 6m18s on the first run on `main` (5m20s on its
+  pull request), over its budget of about five minutes. Watch whether that
+  repeats.
 
 ### Images left behind
 
