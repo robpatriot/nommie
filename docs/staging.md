@@ -226,9 +226,15 @@ failed. A failed migration leaves the backends as they were.
 Backends are updated one at a time, a new one started and healthy before an
 old one stops. Each has fifteen seconds to stop, above the server's own ten.
 
-The publish step copies the new assets into the volume Caddy serves, then
-replaces `index.html` by a rename, so no page names a file not yet there.
-It removes nothing: a page loaded before the deploy still names its files.
+The publish step, `deploy/publish`, copies the new assets into the volume
+Caddy serves, then replaces `index.html`, each by a rename, so no page names
+a file not yet there or half written. A page loaded before the deploy still
+names its own build's files, so they stay for thirty days after the build is
+replaced. A file's modification time records when it was last part of the
+current build: the step dates the replaced build's files, which
+`.published` in the volume lists, to now, then removes every file dated more
+than thirty days ago. Without the list, every file already there counts as
+replaced just now. Files are removed only by a publish.
 
 ## What Caddy serves
 

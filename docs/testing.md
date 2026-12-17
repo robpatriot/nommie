@@ -22,7 +22,8 @@ its output arrives a batch at a time, as each batch ends.
 The backend and the front end each have two tiers:
 - Unit (`--unit`): no network, database or filesystem. Runs in seconds.
   The script tests (`internal/deployscripts`) are the exception: they run
-  the deploy scripts against real temporary git repositories, and their
+  the deploy scripts against real temporary git repositories, the publish
+  step against temporary folders under the system's `sh`, and their
   questions to the registry against a server on loopback, with no Docker.
   Where a script would call Docker or `deploy/deploy`, a stand-in on `PATH`
   or in the repository records the call. They copy each script with `os.ReadFile`, since Go's test cache

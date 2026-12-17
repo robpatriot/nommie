@@ -1,6 +1,7 @@
-# Only the front end's sources reach the builder, without what a local
-# install or build left behind.
+# Only the front end's sources and its publish step reach the builder,
+# without what a local install or build left behind.
 *
 !web
+!deploy/publish
 web/node_modules
 web/dist
