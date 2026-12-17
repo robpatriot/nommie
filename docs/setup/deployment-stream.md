@@ -147,24 +147,20 @@ design session and pull request:
    the backend, which the deploy's log and the start times of Swarm's
    tasks both showed. Public staging runs `v2026.12.3`; the next version
    is `v2026.12.4`, or the first of a later month.
-4. **The published files: built; one deploy left to prove.**
+4. **The published files: built and proven on public staging.**
    `deploy/publish`, which the front end's image runs, removes a build's
    files thirty days after it was replaced, by their modification times
    and the list `.meta/published` in the volume, a folder Caddy answers
-   404 for (`docs/staging.md`). `v2026.12.4` on `147fa90` was deployed to
-   public staging and its publish wrote the list, then at `/.published`,
-   where Caddy served it; `v2026.12.5` names the same commit and was
-   deployed too. Left, when told to: once CI has published the images of
-   the merge that moved the list, tag it `v2026.12.6` and deploy
-   it to public staging; then remove the old list, which nothing else
-   removes, with the front end's image the deploy pulled:
-   `docker run --rm -v nommie-staging_site:/site ghcr.io/robpatriot/nommie-frontend:<commit> rm /site/.published`.
-   `/.published`, `/.meta/` and `/.meta/published` on the site then answer
-   404. The first publish into `.meta` finds no list there and so counts
-   every file as replaced at that publish: nothing is due for removal for
-   thirty days.
+   404 for (`docs/staging.md`). The list was first written at
+   `/.published`, where Caddy served it: `v2026.12.4` and `v2026.12.5`,
+   both on `147fa90`, ran that version. `v2026.12.6` on `5027835` moved
+   it, and the old list was then removed from the volume by hand. Its
+   first publish into `.meta` found no list there, so every file in the
+   volume counts as replaced on 2026-12-17: none is due for removal
+   before 2027-01-16. Public staging runs `v2026.12.6`; the next version
+   is `v2026.12.7`, or the first of a later month.
 
-Step 9 is finished once unit 4 is proven. Next: step 10's unit 1.
+Step 9 is finished. Next: step 10's unit 1.
 
 At the end of step 9, after unit 4:
 

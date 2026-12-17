@@ -24,7 +24,7 @@ background, not instruction: read a file when work reaches its area.
 | AI players (step 8) | `ai-players-stream.md` | Reckoner is the default strong player; Strategist, Tactician and Heuristic are ported from v2 as personalities. Sampling card play is measured, worth 8 to 15 points, and goes into Reckoner as version 2.0. Next: sampling in Reckoner's card play, with a budget that keeps the longest decision within 50 ms |
 | Sorting decisions into records | `decisions-to-adr.md` | Done for every area but the AI players, the front end, deployment, and the scope and goals |
 | Simulator (step 8) | `simulator-stream.md` | First version complete. Further work only when a player is blocked for want of it |
-| Deployment (steps 9 to 12) | `deployment-stream.md` | Local and public staging are built on Swarm, with the deploy script, the secrets and the file of differences production will use. The production host cannot be reached for now, so steps 9 to 11 are built on public staging and production is step 12. Step 9 is built: deploying a version by its tag, scripts that no longer delete images, publishing from CI and pulling, and removing the files of replaced builds. All but the last are proven on public staging; its proof is one more version deployed there (`deployment-stream.md`). Next: step 10's unit 1, the deployer started by hand (`deployment-stream.md`) |
+| Deployment (steps 9 to 12) | `deployment-stream.md` | Local and public staging are built on Swarm, with the deploy script, the secrets and the file of differences production will use. The production host cannot be reached for now, so steps 9 to 11 are built on public staging and production is step 12. Step 9 is finished and proven on public staging: deploying a version by its tag, scripts that no longer delete images, publishing from CI and pulling, and removing the files of replaced builds. Next: step 10's unit 1, the deployer started by hand (`deployment-stream.md`) |
 | Test speed | `test-speed.md` | Three units on CI's e2e job are done, the integration tier plays one whole game, the `checks` job is split in two that run at once, the browser tests stay on two workers after ten CI runs, and the release tests run in parallel. Next: the release test's and the split's times on CI, then a Go cache that stays current (`test-speed.md`, "Open") |
 
 Steps 1 to 5 of the build order (the skeleton, the streaming spike, the
@@ -40,8 +40,8 @@ A recommended order, not a required one: a task may be taken out of turn
 unless it depends on one not yet done. Each switch between back end and
 front end comes only where a step needs the other.
 
-1. Step 9's last proof, then steps 10 and 11 on public staging, unit by
-   unit (`deployment-stream.md`), each unit with its own design session.
+1. Steps 10 and 11 on public staging, unit by unit
+   (`deployment-stream.md`), each unit with its own design session.
 2. Step 12, production, once the production host can be reached.
 
 The AI players (step 8) depend on none of these and go on beside them:
