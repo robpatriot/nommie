@@ -2,23 +2,22 @@
 
 Local and public staging are built (`docs/staging.md`): the images, the
 stack files, the Caddyfile, the secrets and the deploy script that
-production will use too. Read D-06, D-09, D-44,
-D-47, D-49, D-50, "Stopping a server" in `docs/live-updates.md`, and the open items O-31 and O-32 before starting.
+production will use too. Before starting, read D-06, D-09, D-44, D-47,
+D-49, D-50, "Stopping a server" in `docs/live-updates.md`, and the open
+items O-31, O-32 and O-41 to O-44.
 
 The build order ends with four deployment steps (D-47, D-51). Steps 9 to
 11 are built and proven on public staging, because the production host
-cannot be reached for now: step 9 deploys one backend by a script given a
-version tag; step 10 makes deployment automatic; step 11 adds rolling
-updates and the second backend instance. Step 12 sets up production, puts
-the first version live there by hand, and confirms steps 10 and 11 on it.
-Steps 10 and 11 are learning goals: explain the reasoning while building
-each of the three, since understanding it is a goal, not only having it
-work.
+cannot be reached for now: step 9 deploys one backend, from images CI
+publishes, by a script given a version tag; step 10 makes deployment
+automatic; step 11 adds rolling updates and proves two backends side by
+side. Step 12 sets up production, puts the first version live there by
+hand, and confirms steps 10 and 11 on it. Steps 10 and 11 are learning
+goals: explain the reasoning while building each of the three, since
+understanding it is a goal, not only having it work.
 
-D-47 and D-50 hold the agreed approach: Docker Swarm from the start; the
-version as the name of a git tag; a rollback as a new release; a nudged
-pull for step 10. This file holds only what a session needs beyond those
-decisions.
+D-47 and D-50 hold the agreed approach. This file holds only what a session
+needs beyond those decisions.
 
 ## Environments
 
@@ -28,9 +27,9 @@ decisions.
 - **Staging:** the same machine, running the whole stack on Swarm from the
   production images: `docs/staging.md`. Local staging, and public
   staging, the same stack under a real name, are built.
-- **Production:** the production host. It is under this project's control,
-  not a shared machine in someone else's care. Keep what the project asks
-  of it light, and have a deploy touch only this project's containers.
+- **Production:** the production host, which an external party may provide.
+  D-47 ("Docker Swarm") says what is always needed of it and what has a
+  fallback.
 
 Every environment shares `deploy/stack.yaml`, with a small file of
 differences: local staging has its own, and public staging and production
@@ -56,7 +55,7 @@ Start-first, one task at a time, with the backend's health check and
 every stream on a stopping task ended at its SIGTERM and was working again
 within milliseconds on another task, and no unary call failed. One replica,
 updated start-first, did as well as two: the new task is ready before the
-old one stops. This bears on O-32.
+old one stops.
 
 ### Callers' addresses: deferred to the production step
 
@@ -119,56 +118,105 @@ before.
 ## Step 9
 
 Built on public staging: the parts of stage one that staging left out and
-that need no production host. It is done in two units, in this order, each
-with its own design session and pull request:
+that need no production host. Its units, in this order, each with its own
+design session and pull request:
 
 1. **Deploying a version by its tag: built.** `deploy/deploy-version`,
    the release gate on CI's run, the commit at `GET /api/version`, the
    rollback order in `deploy/deploy`, and the CI job `release-test`, which
-   runs on `main` only (`docs/staging.md`, `docs/testing.md`). It is not
-   proved on public staging as built: images are to be built by CI and
-   pulled, not built on the host, so the proof (a first tag, a second, then
-   a rollback to the first) waits for the pull path. The first tag must
-   name a commit that holds this unit: an older one brings a
-   `deploy/deploy` that does not know the rollback order.
-2. **The published files and the logs: next.** the removal of a replaced build's
+   runs on `main` only (`docs/staging.md`, `docs/testing.md`). It still
+   builds on the host, and is not proved on public staging: the proof waits
+   for unit 3.
+2. **Images are no longer deleted by scripts: next.** `scripts/staging
+   reset` stops deleting images, and the release test's `rmi` loop goes
+   ("Images left behind", below). `docs/staging.md` describes a clean
+   commit as the normal path, not a guarantee.
+3. **Publish from CI and pull.** The `publish` job, the job that adds a
+   version to published images, the source label, and public environments
+   pulling. It settles O-41 and O-42. Then the proof of step 9 on public
+   staging: a first tag, a second, then a rollback to the first. The first
+   tag must name a commit that holds this unit: an older one has no
+   published images.
+4. **The published files and the logs.** The removal of a replaced build's
    files after thirty days, and a command that shows an environment's logs,
    pretty-printed by `jq`.
 
+Before unit 3:
+
+- **The production host's architecture is known.** If it is arm64, CI must
+  build and test on arm64.
+- **`v*` tags are protected on GitHub** by a ruleset that stops them from
+  being changed or deleted. The repository's owner makes it;
+  `docs/development.md` is edited when it is made. Only `main` has a ruleset
+  now.
+
+For unit 3's design:
+
+- The packages are private when first published. Each is set public once,
+  by hand.
+- A published image's name begins with the registry's address, and a local
+  one's does not. An emergency build must have the name the stack asks for.
+- A version names more than one image, and they are tagged one after
+  another. Nothing may act on a version that only some of them have yet.
+
+### Images left behind
+
+What a design needs to know about images on a host, found on the
+development machine:
+
+- A stopped container keeps its image from being deleted, and Swarm keeps
+  stopped ones as history: five tasks for each service slot, the running one
+  included, and the last five runs of each job. The history is bounded and
+  needs no cleaning.
+- The two stagings share one Docker. `reset` once failed because public
+  staging's history held a `-dirty-` image that it tried to delete.
+- Nothing removes images built from clean commits, and the release test
+  leaves about six behind in each run: its `rmi` fails, for the same reason,
+  and only logs it.
+- Docker's builder caps its own cache, at about 20 GiB here.
+
 ## Step 10
 
-D-47's stage two holds the design. Open: what the "check now" listener is
-(O-31), which must also be startable from the host without the external
-call. To settle with it: after a failed deploy `production` still differs
-from what runs, so a restart of the deployer, or the next call, would try
-the same commit again, while D-47 says a failed deploy is not tried again
-by itself. No plan of pull requests is approved: propose one when step 10
-is reached.
+D-47's stage two holds the design. It is built on public staging, where the
+deployer accepts candidates. Its units, in this order, each with its own
+design session and pull request:
 
-Step 10 is built on public staging, which already has its own OAuth
-client and secrets. There the deployer follows a tag of its own that
-accepts pre-release versions, so that a release candidate can be deployed
-without moving `production`.
+1. **The deployer, started by hand.** The container, the lock in the swarm,
+   the hold's label, and `resume`. It includes making `deploy/deploy`'s last
+   check work from anywhere, since inside a container `127.0.0.1` is the
+   container; the same change makes a deploy over SSH work. It settles
+   O-43.
+2. **Polling.** It settles O-44.
+3. **The entry point GitHub calls.** It settles O-31.
 
-Points to weigh when this step is designed, none decided:
+Points to weigh in unit 1, none decided:
 
-- Making a deployer that runs in a container genuinely optional, so that a
-  fault in it never stops a deploy by hand. A separate stack works, joining
-  the main stack's network by a fixed name, as the one-shot steps do.
-- Naming a release's images by digest in a release manifest, where the
-  present design moves a registry tag: a digest cannot be pointed at
-  different contents later.
-- Signing the "check now" call, against the present design's unsigned
-  call that carries no instruction.
-- Public staging is down while the development machine is off or asleep,
-  so a release job's nudge and its watch of the version endpoint fail
-  then.
+- Asking the site from a container on the stack's network would serve all
+  three ways of deploying, but does not show that the published ports
+  answer.
+- Which commit's `deploy/` the deployer runs, its own or the version's.
+  `deploy/deploy-version` uses the version's, since the stack files must
+  match the images. That takes a checkout from `github.com`, and so does
+  the order of a rollback, which compares commits.
+- How the deployer's own image is published and replaced. It must not
+  replace itself during a deploy.
+- `deploy/deploy` judges a task settled by comparing the task's time with
+  the clock of the machine the script runs on. Over SSH those are two
+  clocks.
+
+For unit 2: after a failed update the service already names the new image,
+so its image does not show whether a deploy succeeded. That a version
+failed must be recorded in some other way.
+
+Public staging is down while the development machine is off or asleep, so a
+call to it fails then.
 
 ## Step 11
 
 D-47's stage three holds the design. It is built on public staging; with
-Swarm already in place it is configuration and proof. Open: O-32, on which the spike bears (one backend
-updated start-first did as well as two).
+Swarm already in place it is configuration and proof. One backend updated
+start-first is the default; two running all the time must be tested and
+shown to work with no fault. Open: O-32.
 
 A point to weigh when this step is designed, not decided:
 `failure_action: rollback` on the backends' update, which the spike did not
@@ -177,10 +225,23 @@ today it pauses.
 
 ## Step 12
 
-Production needs `deploy/production.env`, made from
-`deploy/public.env.example`, and its four secrets, and nothing else from
-the stack files (`docs/staging.md`). The first version goes live by hand
-with step 9's script; then steps 10 and 11 are confirmed on production.
+Production needs its file of values, made from `deploy/public.env.example`
+(O-43 asks where it lives), and its four secrets, and nothing else from the
+stack files (`docs/staging.md`). The first version goes live with a deploy
+started by hand; then steps 10 and 11 are confirmed on production.
+
+Its last unit is **pruning**: the deployer removes unused images of this
+project after a deploy that succeeded. It is for production alone, so it
+must be proved without running it on the development machine's images.
+
+Check on the host before relying on the design:
+
+- its architecture, already asked before step 9's unit 3;
+- outbound HTTPS to `ghcr.io` and `pkg-containers.githubusercontent.com`
+  for this project's images, to Docker Hub for Postgres's, and to
+  `github.com` if the deployer checks commits out;
+- SSH access to its Docker;
+- one trial emergency deploy, from images built on the development machine.
 
 Points to check or propose while building step 12:
 
@@ -190,10 +251,10 @@ Points to check or propose while building step 12:
   are logged and counted by the rate limits. Check that the host's router
   forwards the ports rather than proxying them. If host mode fails, Caddy
   runs outside Swarm.
-- Production runs `deploy/deploy` and the build directly, not through
-  `just`: `just` loads `.env` into every recipe, so a stray `.env` on the
-  host could reach a deploy, and it would be one more tool to install
-  there. `just` stays for local staging on the development machine.
+- Nothing on production runs through `just`: it loads `.env` into every
+  recipe, so a stray `.env` could reach a deploy, and it would be one more
+  tool on the host. `just` stays for local staging on the development
+  machine.
 
 At go-live, before any page is served to players, restore the comparison
 of the API's definitions with `main` in `scripts/lint`:
@@ -207,7 +268,7 @@ fails the lint.
 
 ## Records
 
-`docs/adr/` takes a record when the work it describes is finished. When
-each step is built, write records for the decisions of
-2026-12-12 that it carries out: the nudged pull at step 10; Swarm on one host (or the
-fallback), at step 12.
+`docs/adr/` takes a record when the work it describes is finished. Each unit
+writes its own: building in CI and pulling, at step 9's unit 3; the
+deployer and the hold, at step 10's unit 1; polling, and the call, at its
+units 2 and 3; Swarm on one host (or the fallback), at step 12.

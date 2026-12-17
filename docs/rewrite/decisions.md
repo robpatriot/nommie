@@ -127,8 +127,8 @@ Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api`
 
 **Keeping it honest.** "The rules above" are those of record 25 in `docs/adr/`.
 
-- **Build to the rules above from the first line of code, and run one backend instance until rolling updates are built** (step 11 of D-51). Production first goes live by hand with stage one's script (step 12).
-- **The number of backend instances is one setting, honoured in every environment:** development, tests and production. It is one everywhere except in the tests below, until step 11.
+- **Build to the rules above from the first line of code, and run one backend instance until rolling updates are built** (step 11 of D-51). Production first goes live with a deploy started by hand (step 12).
+- **The number of backend instances is one setting, honoured in every environment:** development, tests and production. It is one everywhere except in the tests below. From step 11 the default is still one, and two running all the time is supported and tested (D-47).
 - While there is one instance, a deploy causes a brief reconnect for anyone playing, which the liveness rules make harmless. From step 11 a deploy replaces the backend without interrupting games (D-47).
 - **Two tests set the count to two.** Both are built long before production has a second instance and run only in the test environment.
   - With the streams (step 6 of D-51): two instances share one database, and a move made through one arrives on a stream held by the other. It is a Go test and needs no browser.
@@ -513,30 +513,50 @@ Not yet built:
 
 Build deployment in three stages. Each works before the next begins (D-51).
 
-1. **Deploy by hand** (step 9 on public staging, step 12 on production). One backend. A script run on the host builds and deploys the version it is told to. The first version goes live this way.
-2. **Deploy automatically** (step 10). A version chosen for release reaches its environment with no command run on the host. Still one backend, so each deploy still causes a brief reconnect.
+1. **Deploy by hand** (step 9 on public staging, step 12 on production). One backend. CI publishes the images, and a script started by hand pulls and deploys the version it is told to. The first version goes live this way.
+2. **Deploy automatically** (step 10). A deployer in a container, built in three parts: started by hand, then polling the registry, then called by GitHub. A version tagged for release reaches its environment with no command run on the host. Still one backend, so each deploy still causes a brief reconnect.
 3. **Rolling updates** (step 11). A deploy replaces the backend without interrupting anyone.
 
 Stages two and three are more than the project needs; they are built to learn how they work (see the goals). All three are built and proven on public staging first, and production takes them on once they work there (D-51, step 12).
 
-**Build stage one so that the later stages add to it and replace little.** The scaling rules (D-09) and graceful shutdown are followed from the start. Images are tagged by commit, one command builds them, migrations are a separate step, and the frontend files are published to a volume; all four are what the later stages build on. Do not build any part of stage two or three early. **Docker Swarm is the one exception** (below): staging and production run on it from stage one, so that stage three configures what is already there and replaces nothing.
+**Build stage one so that the later stages add to it and replace little.** The scaling rules (D-09) and graceful shutdown are followed from the start. Images are tagged by commit, one command builds them, CI publishes them, migrations are a separate step, and the frontend files are published to a volume; all five are what the later stages build on. Do not build any part of stage two or three early. **Docker Swarm is the one exception** (below): staging and production run on it from stage one, so that stage three configures what is already there and replaces nothing.
 
-The sections from "Building" to "Publishing the frontend" describe stage one. Decided on 2026-12-12: Swarm from stage one, the version as the name of a tag, a rollback as a new release, and the nudge of stage two.
+The sections from "Building" to "Publishing the frontend" describe stage one. Decided on 2026-12-12: Swarm from stage one, the version as the name of a tag, and a rollback as a new release. Decided on 2026-12-16: images built by CI and pulled, in place of building on the host; and the deployer, its modes and the hold of stage two, in place of a call as the only trigger.
 
 **Building**
 
-- **One command builds the images.** A `just` command builds them from a clean, committed checkout and tags each with the exact commit. It refuses to run with uncommitted changes unless given `--allow-dirty`, which only local staging passes: it builds the working tree and tags the images `<commit>-dirty-<time>`, so no image claims a commit it is not. No image is ever tagged "latest".
-- **The deploy script deploys images already built and builds nothing:** the migration step, then the backends (D-09), then the frontend. The command that builds and then deploys is `scripts/staging up` on local staging; the host's own, which is given a version tag and deploys that tag's commit, is written at step 9 and used first on public staging. Go and Vite builds are light enough for the host.
-- **CI runs the same build on every change and, in this stage, publishes nothing** (D-46), so a broken build is found before a deploy.
-- Keep the previous images on the host.
+- **CI builds and publishes the images; a public environment pulls them.** On a merge to the main branch, once every test has passed, CI pushes the images to GitHub's container registry (GHCR), tagged by commit. Only local staging builds from the working tree.
+  - They are the images the `staging` job tested, carried by artifact to a `publish` job, not built a second time. Base images are pinned by tag, so a second build could differ from what was tested.
+  - Only the jobs that write to the registry hold `packages: write`: the one that publishes, and the one that adds a version's tag (below). Neither runs a build or a test.
+  - **A tag in the registry is written once.** Publishing leaves a commit's tag that is already there as it is, or a second CI run on an old commit would replace the images that were tested. The same holds for a version's tag, and for Caddy's image, which is tagged by its Dockerfile's contents (D-06).
+  - The backend, the frontend and Caddy are published. The fake identity provider never is: only local staging uses it.
+  - Each image carries the label `org.opencontainers.image.source`. It links the package to the repository, and is how pruning knows this project's images (below).
+  - **The images are public.** The repository is public and an image holds no secret, so a host needs no registry credential.
+- **One command builds the images,** in CI, for local staging and in an emergency. It tags each with the exact commit and refuses a checkout with uncommitted changes unless given `--allow-dirty`, which tags the images `<commit>-dirty-<time>`, so no image claims a commit it is not. No image is ever tagged "latest".
+- **The deploy script deploys images that exist and builds nothing:** the migration step, then the backends (D-09), then the frontend.
+- **A clean, tested commit is the normal path, not a guarantee.** `deploy/deploy` accepts any image tag, so that an emergency release can be built from a checkout with local changes. Documents do not promise that a public environment runs only clean commits.
+- **When the registry cannot be reached, a deploy started by hand goes on with the images on the host.** Only then: when the registry answers that it has no such image, the deploy is refused, or an untested commit could pass for a published one.
+- **There are three ways to deploy, and all run the same deploy script:**
+  - the deployer, by itself (stage two);
+  - from the development machine, against the host's Docker over SSH (`DOCKER_HOST=ssh://`);
+  - on the host over SSH, by starting the deployer's container by hand.
+- **The script assumes nothing about where it runs.** Its last check asks the site at `127.0.0.1`, which is the host only when the script runs there: from another machine, or inside a container, it must reach the site another way.
+- **One deploy at a time for each environment, whichever way it starts.** The lock is an object in the swarm, since the three ways share no file system: a Docker config with a fixed name, made when a deploy starts and removed when it ends. Docker refuses a second of the same name, so a second deploy stops and says the environment is busy. A deploy that is killed leaves it behind, and one command clears it.
+  - Without it, a poll during a deploy by hand could start a second deploy and leave one version's pages with another's backend: the hold (stage two) is written only part of the way through a deploy.
+- **Pruning.** On production the deployer removes unused images that carry this project's label, after a deploy that succeeded. The images of the previous deploy are kept, for a rollback while the registry is unreachable. The development machine is pruned by hand: its two stagings and every checkout share one Docker, so no script there can tell which images are unwanted. `scripts/staging reset` and the release test delete no images.
+- **Not decided** (`open-items.md`): whether a published image replaces the release gate that asks GitHub's API about CI (O-41), and whether a deploy pins images by digest (O-42).
 - **A rollback is a new release on the earlier commit.** Give that commit a new version tag and deploy it as any other.
+  - It names images already published, so what runs is exactly what ran before.
   - The deploy script compares its target with the commit that is running. When the target is an ancestor of it, the script reverses its order: the frontend first, then the backends.
   - It goes one deploy back only, and the database is never rolled back (stage three).
 - **A second command runs the whole production stack locally** from the same images, as a check before deploying: `scripts/staging up`, local staging.
 - **The version is the name of a git tag and lives nowhere else.** No file in the repository holds it and no build is given it.
   - Tags are date-based: `v2027.3.1` is the first release of March 2027 and `v2027.3.2` the second. `v2027.3.1-rc.1` is a candidate, for staging.
-  - Every deploy has a tag, from stage one: tag the commit, then run the deploy script on the host, naming the tag. Stage two changes only what starts the script.
-- **Each backend knows its commit, and not its version.** The build stamps the commit into the Go binary, and a public endpoint returns it, so a deploy can be confirmed from outside. The version cannot be stamped: from stage two the images are built when a change merges, before any tag names that commit, and are never built again. In stage two the host reads the endpoint to learn which commit is running. The commit is not secret: the repository is public.
+  - Every ordinary deploy has a tag, from stage one. Stage two changes only what starts the script.
+  - **A release is a version tag pushed to GitHub.** CI adds the version to the images already published for that commit and rebuilds nothing, so what runs is what was tested. CI refuses a version on a commit that has no published images: one that changed only documents, or one whose tests have not all passed.
+  - **Merging deploys nothing.** The version's tag is the decision to release: public staging takes any version, `-rc.N` included; production takes full versions only. A candidate goes to staging alone, and the full version on the same commit then goes to production with the same images. A separate `production` tag, moved in the registry, was the first design and was dropped: it would only repeat what the full version says.
+  - **A version's git tag never moves.** A rule on GitHub stops `v*` tags from being changed or deleted.
+- **Each backend knows its commit, and not its version.** The build stamps the commit into the Go binary, and a public endpoint returns it, so a deploy can be confirmed from outside. The version cannot be stamped: the images are built when a change merges, before any tag names that commit, and are never built again. The commit is not secret: the repository is public.
 
 **Images and containers**
 
@@ -562,7 +582,13 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 - **The deploy script holds the order of a deploy:** migrate, update the backends, publish the frontend. A stack file ignores `depends_on`, and a stack deploy runs every job in the stack beside its services' updates, so the stack cannot express it. Each one-shot step is therefore a stack of its own, deployed by the script, which waits for the job's result.
 - **Credentials live in Swarm's secret store, in every environment.** A container reads each from a file named by a variable ending in `_FILE`, so `docker inspect` shows no value. The backend reads a credential only from its file, so local staging exercises the path production uses. Other settings stay plain variables.
 - **Keep a copy of every credential off the host,** somewhere safe. Swarm holds the only other one.
-- **The host is under this project's control.** It is not a shared machine in someone else's care, so turning Swarm on, which changes the Docker daemon for everything on the host, is this project's choice. Keep what the project asks of the host light all the same, and have a deploy touch only this project's containers: good practice on any host.
+- **Production may run on a host that an external party provides,** so how much of it this project controls can vary. Ask little of the host, have a deploy touch only this project's containers and images, and have a fallback for whatever a host may refuse.
+  - **Always needed:** Docker with Swarm on, which changes the Docker daemon for everything on the host; leave to run a container that controls Docker, which amounts to control of the host; outbound HTTPS; and ports 80 and 443 reaching Caddy.
+  - **Nothing more is set up on the host** than `docker swarm init` and the firewall: no scheduled job, no service outside Docker, no tools. Everything else is in the deployer's container.
+  - **No inbound call to deploy:** the deployer polls.
+  - **No SSH to the host's Docker from outside:** deploy with the deployer's container, on the host.
+  - **No automatic deploys:** the deployer is started by hand for each one.
+- **Each environment's file of values has one authoritative copy,** whichever way a deploy starts. With a copy on the host and another on the development machine, a deploy from the older one would quietly undo a change to the allowlist. Where it lives is not decided (O-43 in `open-items.md`).
 
 **Migrations**
 
@@ -597,39 +623,42 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 
 **Stage two: automatic deployment**
 
-- **CI publishes; the host fetches.** Once a merge to the main branch has passed its checks, CI pushes its images to GitHub's container registry, tagged by commit. The host pulls them. Nothing outside the host holds a credential that can change production, and the one call the host accepts from outside can only ask it to look (below).
-- **The images are public.** The repository is public and an image holds no secret, so the host needs no registry credential.
-- **Publishing is not deploying.** A deploy is requested by publishing a GitHub release, which makes the version tag (stage one). CI then points the registry's `production` tag at the images already published for that commit. It rebuilds nothing, so what runs is what was tested. CI refuses a version tag on a commit that has no published images.
-- **The host follows `production` and nothing else.** A merge that is not tagged, a change to documents included, deploys nothing.
-- Deploying on every merge was the first intent and is deferred. It would be a small change in CI: move `production` on each merge. Make it only once deploys by tag have proved reliable.
-- **A small deployer on the host starts the deploy, when nudged.** It looks up the commit `production` names, and if that is not the commit running, checks that commit out and runs its deploy script. It runs one deploy at a time.
-  - It does not poll on a schedule. It looks when it is called, and once when it starts, which covers a call that came while it was down.
-  - **The release job nudges it.** The CI job that moved `production` then calls the host with "check now". The call names no commit and its content is ignored: the host learns what to deploy from the registry alone.
-  - The address it calls sits behind Caddy on one path and is rate limited.
-  - **A person on the host can start the same check without that call,** for when inbound connections are blocked. The deployer may run in a container, so this is a command run on the host that sets the check going wherever the deployer is. The call from CI and the command lead to the same check.
-- **The same job confirms the deploy.** It watches the public version endpoint (stage one) and fails if the new commit does not appear within a few minutes. A failed deploy therefore reaches a person as a failed release job.
-- **The deployer touches only this project's containers,** though the host is the project's own (above).
-- Keep the migration step and the order of a deploy from stage one. What changes is what starts them, and that the images are pulled, not built.
-- **Keep the build command and the deploy script usable by hand,** for building images on the host and for when the automation is broken.
-- **A rollback is a release like any other** (stage one): publish a new release on the earlier commit. Nothing is rolled back by hand unless the automation is broken. Then `production` must be moved back too: the deployer looks when it starts, and would deploy the fault again.
-- **A deploy that fails stops and is reported.** It does not leave production silently on the old version or half updated: the release job fails (above). It does not roll back and does not try that commit again by itself. Reconsider if failures prove frequent.
+- **The deployer is a container that runs the deploy script.** It is built in three parts, each working before the next begins:
+  1. **By hand:** a person starts it on the host for one deploy, naming the version.
+  2. **Polling:** it stays up, looks at the registry on a schedule and deploys a new version.
+  3. **Called:** GitHub calls it when a version is released, and it looks at once.
+- **Each deployer is set to poll, to be called, or neither.** A host that accepts no inbound call polls; one that allows no automatic deploy does neither.
+- **It follows the highest version its environment accepts** (stage one), and deploys when that version's commit is not the one running. A candidate comes before its full version. A rollback is the highest version like any other, so it needs no case of its own.
+- **A call carries no instruction.** It only makes the deployer look, and the deployer learns what to deploy from the registry alone.
+- **CI holds no credential that can change an environment.**
+- **The deployer is optional.** A fault in it never stops a deploy from the development machine.
+- **The hold: a deploy started by hand stops automatic ones.** Otherwise the next poll would undo it.
+  - Every deploy writes a label on a service that says how it was started. The value comes through a variable in the stack file, because `docker stack deploy` overwrites labels set any other way.
+  - The default is `manual`, so that a way of deploying that says nothing holds. Only the deployer's automatic paths write `automatic`.
+  - While the label is `manual` the deployer starts nothing by itself, and says so in its log. A command of the deployer, `resume`, lifts the hold.
+- **A version that failed is never tried again automatically,** whether by the next poll, a restart of the deployer or a call. A newer version, or a person, starts the next deploy. Nothing is rolled back automatically.
+  - Most failures leave the old version serving: a failed migration changes nothing, and a new backend that never becomes healthy replaces none. There are two exceptions. A broken Caddy or Postgres takes the site down, because the old one stops first. And when only the last check of the site fails, the new version is already live.
 - A deploy happens when a version is tagged, whoever is playing. With one backend that is a brief reconnect each time (D-09), accepted until stage three.
-- **Not decided:** what the "check now" listener is (O-31 in `open-items.md`).
+- **Not decided** (`open-items.md`): how GitHub's call reaches the deployer (O-31) and how a failed automatic deploy reaches a person (O-44).
 
-**Why not an existing updater:** Watchtower and tools like it replace a running container when its image changes. They do not run a deploy in order: the migration and publish steps are one-shot steps they never see. The order of a deploy and stopping on failure are in the stage-one deploy script whatever starts it, so what stage two writes is only the trigger.
+**Why not an existing updater:** Watchtower and tools like it replace a running container when its image changes. They do not run a deploy in order: the migration and publish steps are one-shot steps they never see. The order of a deploy and stopping on failure are in the deploy script whatever starts it, so what stage two writes is only the trigger.
 
-**Why a nudge, and why it is safe:** looking on a schedule was the first design. With a call the deploy starts at once, so the release job can wait for it and report its failure. Having CI deploy over a connection to the host, or run on the host, stays rejected: the first gives CI a credential that can change production; the second runs whatever a workflow says on the production host, from a public repository. "Check now" is neither. It carries no credential and no instruction, so the inbound connection to a home address (D-06) gives a caller nothing but the power to make the host look, and the rate limit bounds that.
+**Why CI builds and not the host:** what runs is then what was tested; a host needs no checkout, toolchain or build cache; and images need no cleaning up by rules that must tell several environments' builds apart. Building on the host was the first design for stage one, and was light enough; the cleaning up is what it cost.
+
+**Why polling before a call:** polling needs nothing inbound, so it works on every host. A call deploys at once, and is built last, for hosts that accept one. Having CI deploy over a connection to the host, or run on the host, stays rejected: the first gives CI a credential that can change production; the second runs whatever a workflow says on the production host, from a public repository.
+
+**Why a container and not a service of the host:** a systemd unit or a scheduled job would have to be installed on a host that may not be this project's, and would not be removed with the rest.
 
 **Stage three: rolling updates**
 
 - **With Swarm in place from stage one, this stage is configuration and proof.** Swarm's rolling update performs the switch described next; the spike bore it out.
 - A deploy starts a backend on the new version and waits for it to report ready before the old one is told to stop. The old one shuts down gracefully, and its streams reconnect to the new one at once.
-- Two backend instances therefore run at the same time, at least during a deploy. Caddy spreads calls across them and sends none to an instance that is not yet ready or is stopping. This is where production first relies on the scaling rules (D-09).
+- **One backend is the default, and a second exists only during a deploy,** started first. Two running all the time is supported, and is tested and confirmed to work with no fault, but is not the default. Caddy spreads calls across the two and sends none to an instance that is not yet ready or is stopping. This is where production first relies on the scaling rules (D-09).
 - **Old and new backends share one database during a deploy.** A migration must leave the schema usable by the version still running. The same holds for anything else both versions read.
 - **A migration removes a column or table only when the backend of the previous deploy had already stopped reading and writing it.** Adding is always safe; removing waits one deploy. All migrations still run before the backends, as in stage one.
   - Only backends matter to this rule. A page never sees the schema; it sees the API, and the backend answers from whatever schema it has.
   - At most two backend versions ever run together, and only for the length of a deploy. Pages are different: a tab can stay open for days.
-  - CI checks the rule (D-46): it compiles the deployed version's queries against the changed schema with `sqlc` (D-16) and fails if any no longer compiles. The previous deploy is the commit `production` names, not the main branch: several merges may wait between two deploys (stage two), so the check takes its queries from the newest version tag. No database runs and no earlier backend is built. Confirm when building it that `sqlc` can take its queries from one commit and its schema from another (O-37 in `open-items.md`).
+  - CI checks the rule (D-46): it compiles the deployed version's queries against the changed schema with `sqlc` (D-16) and fails if any no longer compiles. The previous deploy is the commit of the highest full version, not the main branch: several merges may wait between two deploys, so the check takes its queries from that version. No database runs and no earlier backend is built. Confirm when building it that `sqlc` can take its queries from one commit and its schema from another (O-37 in `open-items.md`).
   - The check cannot see a column that keeps its name and changes its meaning. That rests on review.
   - Take a dump of the database immediately before a migration that removes anything. It guards against a mistaken removal. It is not a way to roll back: restoring it loses every game played since.
 - **A page is never newer than a backend that may answer it.** The frontend is published only once every backend is on the new version. A rollback goes the other way: the frontend first, then the backends.
@@ -640,7 +669,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
   - The number does not move with each deploy. A change that must break older pages adds one to it in the same pull request (D-46). That one edit marks every page built from then on as compatible and makes the new backend refuse the rest, so neither half can be forgotten.
   - It is built in, not a runtime setting. It states what that build can serve, so during a deploy each backend rightly enforces its own.
   - It is not the project's version (stage one), which is for people and names a release.
-  - A window of "the current version and the one before" was considered and rejected: with a deploy on every merge it would turn away a tab a few hours old when nothing had broken.
+  - A window of "the current version and the one before" was considered and rejected: with frequent deploys it would turn away a tab a few hours old when nothing had broken.
   - Each page also sends its build id (below). Log both with each request (neither is personal data), so the effect of raising the number can be seen beforehand.
 - **Tell an open page when a different one has been published.**
   - Each page carries a build id: the commit its frontend was built from. Nothing sets it by hand.
@@ -654,7 +683,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
   - Further back is not supported. Fix the fault and deploy forward.
   - The guarantee holds only while the removal rule is followed. Rehearsing each rollback against a copy of the database was considered and rejected as more machinery than the project warrants.
 - **Prove it:** deploy while a game is in play and confirm that nobody is disconnected for longer than a stream takes to reconnect and that no move is lost.
-- **Not decided:** whether two instances run all the time or only during a deploy, and whether to accept that replacing Caddy or Postgres interrupts every connection (O-32 in `open-items.md`).
+- **Not decided:** whether to accept that replacing Caddy or Postgres interrupts every connection (O-32 in `open-items.md`).
 
 **Why three stages:** each adds one new thing to something already working, so a fault has one place to be. A playable game in production comes first because nothing else is worth deploying carefully until it exists. Automatic deployment comes before rolling updates because a rolling update is a longer deploy procedure: building it by hand first would mean building it twice.
 
@@ -681,10 +710,10 @@ Each step ends with something that runs.
 6. **API and auth:** RPCs, streams, sign-in, and the test of a stream across two instances (D-09).
 7. **Frontend:** layout function first, then the game room, then the lobby and the rest. The complete game in a real browser against two instances (D-41) comes with the game room.
 8. **AI players and simulator:** the shared facts, Reckoner, the three players ported from v2 and the difficulty levels (D-30, D-31).
-9. **Deployment by version on staging** (D-47): everything of stage one that needs no production host, built and proven on public staging. One backend, on Docker Swarm, deployed by a script that is given a version tag; the commit stamped into the backend and the endpoint that returns it; the order of a rollback; and the removal of a replaced build's files.
-10. **Automatic deployment** (D-47): a version tagged for release reaches public staging with no command run on the machine. Still one backend.
-11. **Rolling updates** (D-47, D-09): a second backend instance, and deploys that interrupt nobody, on public staging. Swarm is already in place, so this is configuration and proof.
-12. **Production:** the production host is set up, with the check Swarm's spike left for it, and the first version goes live there by hand with step 9's script. Then steps 10 and 11 are confirmed there.
+9. **Deployment by version on staging** (D-47): everything of stage one that needs no production host, built and proven on public staging. One backend, on Docker Swarm; images published by CI and pulled; a script that is given a version tag; the commit stamped into the backend and the endpoint that returns it; the order of a rollback; and the removal of a replaced build's files.
+10. **Automatic deployment** (D-47): the deployer, started by hand, then polling, then called by GitHub. A version tagged for release reaches public staging with no command run on the machine. Still one backend.
+11. **Rolling updates** (D-47, D-09): deploys that interrupt nobody, on public staging, with one backend updated start-first and with two running all the time. Swarm is already in place, so this is configuration and proof.
+12. **Production:** the production host is set up, with the check Swarm's spike left for it, and the first version goes live there with a deploy started by hand. Then steps 10 and 11 are confirmed there, and the deployer prunes old images after a deploy.
 
 Steps 1 to 9 and 12 produce the working game. Steps 10 and 11 are learning goals (see the goals). Each of steps 9 to 11 starts only when the step before it works on public staging.
 
