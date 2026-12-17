@@ -72,20 +72,60 @@ required check. A new slow test goes to `release-test`, which runs only on
 
 ## Where the time goes now
 
-Locally: unit about 6 s, integration 21 to 24, front end 11, e2e 153, the
-first three one after another. On CI, before its split, `checks` (209 to
-308 s) and `staging` (216 to 293) were about level, but `staging` is not a
-required check, so merges wait on `checks` alone. Its times since the split
-are to be noted under "Open".
+Measured on 17 December 2026: locally on the development machine (16 cores,
+one run of each, one suite after another), and on CI from two runs, a pull
+request and the push to `main` that followed it.
 
-Integration is paced by `internal/api` (16.5 to 18.5 s, the whole-game
+**What gates a run.** On a pull request the required checks are `lint` and
+`backend-tests`, which run at once, so a merge waits on `lint` (113 to 115
+s). `staging` (234 s) is longer but not required. On `main`, `publish`
+needs every other job, so the run is the chain `release-test` (365 s) then
+`publish` (39 s): about seven minutes, against about four on a pull
+request. `release-test` is the longest step in CI.
+
+| Suite | CI | Locally |
+|---|---|---|
+| `scripts/test e2e --release` | 347 s | 197 s |
+| `scripts/test e2e` (deploy check and browser part) | 155 to 183 s | 84 s and 118 s, run apart |
+| `scripts/build-images` | 40 to 53 s | 5 s, every layer cached |
+| `scripts/lint` | 32 to 38 s | 28 s |
+| `scripts/test frontend` | 33 to 40 s | 12 s |
+| `scripts/test backend` (unit and integration) | 68 to 88 s | 19 s and 24 s |
+| `scripts/vuln` | 17 to 23 s | 2 s |
+| `scripts/publish-images`, in `publish` | 18 s | |
+| `scripts/generate --check` | | 1 s |
+
+Each local `scripts/test e2e` part resets and starts staging, which is
+roughly 20 to 40 s of its time; on CI the parts share one start. The local unit
+tier includes compiling; warm it is about 6 s.
+
+**The end-to-end jobs wait; they do not compute.** The ratio of CI to local
+is about 1.8 for `release-test` and 3 for the front-end tests, which are
+bound by CPU. More cores on the runner would barely move the e2e jobs.
+
+- `release-test`: `TestReleaseDeployVersions` 81 s (real deploys and a
+  rollback) and `TestReleasePublishVersion` 59 s, which is many subtests of
+  2 to 3.5 s, one for each registry failure it checks. The other tests are
+  5 to 13 s each.
+- Deploy check: `TestDeployWithBrokenCaddyfileFails` 25 s,
+  `TestDeployWithFailingMigrationLeavesBackends` 10 s,
+  `TestDeployAgainWithNothingChanged` 7 s, all waits for Swarm to settle;
+  everything else is under 4 s.
+- Browser part: 78 s, on two workers. The whole-game test (78 s) is the
+  longest and sets the pace; the fault file's three tests (36, 30 and 9 s)
+  run one after another beside it.
+- On CI, `scripts/build-images` is about a fifth of the `staging` job and
+  runs before any e2e test.
+
+**Integration is paced by `internal/api`** (16.5 to 18.5 s, the whole-game
 test 12 to 15), well ahead of `internal/gameservice` (8 to 9) and
 `internal/storage` (7.5 to 8). The rest of the run, about 5 s, is setting
 up the databases, building the fixture and compiling. Before the fixture,
 the tier played 35 whole games and took 23.7 to 25.1 s.
 
-In e2e, the deploy check takes 40 s, `TestDeployWithBrokenCaddyfileFails`
-23 of it, not examined; the browser part 84 s.
+**Setup repeats in each job.** Checkout, `setup-go`, `setup-node`, pnpm and
+the caches take 25 to 40 s in each of five or six jobs. They run at once,
+so the wall clock does not grow, but the minutes billed do.
 
 ## Next
 
