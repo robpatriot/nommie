@@ -124,14 +124,14 @@ design session and pull request:
 1. **Deploying a version by its tag: built.** `deploy/deploy-version`,
    the commit at `GET /api/version`, the rollback order in `deploy/deploy`,
    and the CI job `release-test`, which runs on `main` only
-   (`docs/staging.md`, `docs/testing.md`). Its proof on public staging
-   waits for unit 3's steps after the merge.
+   (`docs/staging.md`, `docs/testing.md`). Proven on public staging with
+   unit 3.
 2. **Images are no longer deleted by scripts: built.** Neither
    `scripts/staging reset` nor the release test deletes an image. The
    development machine is pruned by hand, with the command in
    `docs/staging.md`, which also describes a clean commit as public
    staging's normal path, not a guarantee.
-3. **Publish from CI and pull: built, with steps left after the merge.**
+3. **Publish from CI and pull: built and proven on public staging.**
    CI's `publish` job pushes the images the `staging` job tested to GHCR
    once every job on `main` has passed; `.github/workflows/release.yml`
    adds a version to them on the push of its tag; `deploy/deploy-version`
@@ -139,14 +139,14 @@ design session and pull request:
    release gate that asked GitHub's API (`docs/staging.md`, ADRs 46 and
    47). Public images are named under `ghcr.io/robpatriot/`, local ones
    not. The production host is x86_64, so images are built for amd64
-   alone. After the merge, in order:
-   1. Done: the first `publish` run on `main` failed with GHCR's
-      "unknown blob" (below), and passed when its job was run again; the
-      images of `5102f22` are published.
-   2. The proof of step 9 on public staging: deploy a first version, a
-      second, then a rollback to the first under a new version. The first
-      must name a commit that holds this unit. Its deploy replaces Caddy
-      once, because the image's name changes.
+   alone. The proof: `v2026.12.1` on `5102f22`, `v2026.12.2` on
+   `b15969d`, then `v2026.12.3` on `5102f22` again, each deployed with
+   `deploy/deploy-version staging` from the published images. The first
+   replaced Caddy, whose image was renamed, and the others left it alone;
+   the third was taken for a rollback and published before it replaced
+   the backend, which the deploy's log and the start times of Swarm's
+   tasks both showed. Public staging runs `v2026.12.3`; the next version
+   is `v2026.12.4`, or the first of a later month.
 4. **The published files and the logs.** The removal of a replaced build's
    files after thirty days, and a command that shows an environment's logs,
    pretty-printed by `jq`.
