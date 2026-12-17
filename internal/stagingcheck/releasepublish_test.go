@@ -139,7 +139,7 @@ func (r *regAddress) remove(t *testing.T, name, digest string) {
 // tag is removed when the test ends; only tags the test made are.
 func makeImage(t *testing.T, tag, marker string) {
 	t.Helper()
-	cid := strings.TrimSpace(mustDocker(t, "create", smallImage, "true"))
+	cid := strings.TrimSpace(mustDocker(t, "create", "--quiet", smallImage, "true"))
 	defer func() { _, _ = docker(30*time.Second, "rm", cid) }()
 	mustDocker(t, "commit", "--change", "LABEL reltest="+marker, cid, tag)
 	forgetTag(t, tag)

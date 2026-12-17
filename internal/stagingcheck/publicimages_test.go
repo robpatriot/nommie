@@ -123,6 +123,10 @@ func TestPublicDeployNamesMissingImagesBesideSecrets(t *testing.T) {
 func TestPublicDeployNamesOnlyTheImagesMissing(t *testing.T) {
 	requireNoCheckSecrets(t)
 	requireNothingOfCheck(t, "before the test")
+	// Any image will do as one present, so the one local staging runs: a
+	// base image such as busybox may be only in BuildKit's cache, not in
+	// Docker's own store.
+	present := "nommie-backend:" + backendTag(t)
 	for missing := range 3 {
 		t.Run([]string{"backend", "frontend", "caddy"}[missing], func(t *testing.T) {
 			folder, caddyTag := imageCheckFolder(t, true)
@@ -134,7 +138,7 @@ func TestPublicDeployNamesOnlyTheImagesMissing(t *testing.T) {
 				if i == missing {
 					continue
 				}
-				mustDocker(t, "tag", "busybox:1.37", image)
+				mustDocker(t, "tag", present, image)
 				t.Cleanup(func() {
 					if out, err := docker(30*time.Second, "rmi", image); err != nil {
 						t.Errorf("removing the tag %s: %v\n%s", image, err, out)
