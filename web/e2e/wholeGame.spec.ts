@@ -37,6 +37,13 @@ async function playerNames(page: Page): Promise<string[]> {
   return headers.locator(":scope > span > span:first-child").allTextContents();
 }
 
+// This test alone covers: the two people's game streams held for the whole
+// game through Caddy, on different backends, never reopened (a stream that
+// lives through many silence-limit periods, which also tests cross-backend
+// fan-out); the page's state carried through 26 rounds; the
+// 2-card rounds (12 to 15, only in the middle), where the bid control must
+// mark the zero-bid limit and the dealer's bar; and both pages agreeing on
+// the final scores.
 test("two people and two AI players play a whole game, each on a backend of their own", async ({
   browser,
 }) => {

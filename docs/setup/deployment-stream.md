@@ -41,21 +41,12 @@ is settled.
 
 ## The Swarm spike
 
-A throwaway spike on the development machine showed that the one-shot steps
-work as Swarm jobs and that rolling updates keep streams and calls working;
-both are built into `deploy/` (`docs/staging.md`, ADR 0036). Its files are
-on the unmerged branch `spike-swarm`, under `spike/`. **Keep the branch**
-until the check of callers' addresses on the production host is done: it
-holds the only copy of `spike/address/`. Delete it then.
-
-### Rolling updates and streams
-
-Start-first, one task at a time, with the backend's health check and
-`stop_grace_period: 15s`, reaching the backends by the service's name:
-every stream on a stopping task ended at its SIGTERM and was working again
-within milliseconds on another task, and no unary call failed. One replica,
-updated start-first, did as well as two: the new task is ready before the
-old one stops.
+A throwaway spike showed that the one-shot steps work as Swarm jobs and
+that rolling updates keep streams and calls working; both are built into
+`deploy/` (`docs/staging.md`, ADR 0036). Its files are on the unmerged
+branch `spike-swarm`, under `spike/`. **Keep the branch** until the check
+of callers' addresses on the production host is done: it holds the only
+copy of `spike/address/`. Delete it then.
 
 ### Callers' addresses: deferred to the production step
 
@@ -75,133 +66,30 @@ Swarm in front of the stack; leaving Swarm is not the fallback.
 
 ### Smaller points
 
-- **Two `-c` files** combine as wanted (`docker stack config -c base -c
-  diff` shows the result): maps, `environment` included, merge by key with
-  the second file winning; `ports` merge by published port; other lists
-  (`command`) and scalars (`replicas`) are replaced.
-- **A failed update** (an image that does not exist; a health check that
-  never passes) pauses after 15 s and 88 s; the old tasks keep serving,
-  and the next good deploy clears the pause. The deploy script sends the
-  stack detached and reads the tasks and the update status itself: a
-  paused or rolled-back update fails the deploy at once, with the
-  service and Swarm's message, and a service not converged within 120 s
-  fails it too, as when the same broken images are deployed again and
-  Swarm starts no update.
-- **Start-up with nothing ordering it.** With no schema the backends exit
-  and restart every 5 or 6 s until the migration has run, then come up
-  within 6 s. A real restart of the host or the daemon was not tried, so
-  whether completed jobs run again then is unknown.
+- **Start-up with nothing ordering it.** A real restart of the host or the
+  daemon was not tried, so whether completed jobs run again then is unknown.
 - **Swarm's ports** after the `docker swarm init` of `docs/staging.md`,
   autolock off: 2377/tcp and 7946/tcp and udp listen on loopback alone;
   4789/udp (VXLAN) listens on every address whatever `init` is given. On
   production, a firewall rule drops 4789/udp from outside.
-- **Compose beside Swarm:** `scripts/test backend --integration` passes
-  with the swarm active and a stack deployed.
 
-## Learned the hard way
+## Points to raise
 
-- `node:26` ships no corepack: the front end's image installs pnpm with
-  `npm install --global` at the version `web/package.json` names.
-- A name under `.localhost` looked up from a container before the network
-  alias that makes it a service exists is passed by Docker to the host's
-  resolver, which answers loopback. Once the aliased task runs, lookups
-  reach it.
-- `timeout docker run …` ends the client and leaves the container running.
-
-## A point to raise
-
-The CI job `staging` is to be made a required check on `main` once it has
-passed a few times. The ruleset is a setting on GitHub, changed there by
-the repository's owner; `docs/development.md` is edited when it is, not
-before.
+- The CI job `staging` is to be made a required check on `main` once it has
+  passed a few times. The ruleset is a setting on GitHub, changed there by
+  the repository's owner; `docs/development.md` is edited when it is, not
+  before.
+- The `staging` job's first run on `main` after images were published from
+  CI took 6m18s, against a budget of about five minutes
+  (`docs/setup/test-speed.md`). Watch whether that repeats.
 
 ## Step 9
 
-Built on public staging: the parts of stage one that staging left out and
-that need no production host. Its units, in this order, each with its own
-design session and pull request:
-
-1. **Deploying a version by its tag: built.** `deploy/deploy-version`,
-   the commit at `GET /api/version`, the rollback order in `deploy/deploy`,
-   and the CI job `release-test`, which runs on `main` only
-   (`docs/staging.md`, `docs/testing.md`). Proven on public staging with
-   unit 3.
-2. **Images are no longer deleted by scripts: built.** Neither
-   `scripts/staging reset` nor the release test deletes an image. The
-   development machine is pruned by hand, with the command in
-   `docs/staging.md`, which also describes a clean commit as public
-   staging's normal path, not a guarantee.
-3. **Publish from CI and pull: built and proven on public staging.**
-   CI's `publish` job pushes the images the `staging` job tested to GHCR
-   once every job on `main` has passed; `.github/workflows/release.yml`
-   adds a version to them on the push of its tag; `deploy/deploy-version`
-   pulls them for a public environment, and their being there replaces the
-   release gate that asked GitHub's API (`docs/staging.md`, ADRs 46 and
-   47). Public images are named under `ghcr.io/robpatriot/`, local ones
-   not. The production host is x86_64, so images are built for amd64
-   alone. The proof: `v2026.12.1` on `5102f22`, `v2026.12.2` on
-   `b15969d`, then `v2026.12.3` on `5102f22` again, each deployed with
-   `deploy/deploy-version staging` from the published images. The first
-   replaced Caddy, whose image was renamed, and the others left it alone;
-   the third was taken for a rollback and published before it replaced
-   the backend, which the deploy's log and the start times of Swarm's
-   tasks both showed. Public staging runs `v2026.12.3`; the next version
-   is `v2026.12.4`, or the first of a later month.
-4. **The published files: built and proven on public staging.**
-   `deploy/publish`, which the front end's image runs, removes a build's
-   files thirty days after it was replaced, by their modification times
-   and the list `.meta/published` in the volume, a folder Caddy answers
-   404 for (`docs/staging.md`). The list was first written at
-   `/.published`, where Caddy served it: `v2026.12.4` and `v2026.12.5`,
-   both on `147fa90`, ran that version. `v2026.12.6` on `5027835` moved
-   it, and the old list was then removed from the volume by hand. Its
-   first publish into `.meta` found no list there, so every file in the
-   volume counts as replaced on 2026-12-17: none is due for removal
-   before 2027-01-16. Public staging runs `v2026.12.6`; the next version
-   is `v2026.12.7`, or the first of a later month.
-
-Step 9 is finished. Next: step 10's unit 1.
-
-At the end of step 9, after unit 4:
-
-- **Two publishes racing on Caddy's tag.** `scripts/publish-images` asks
-  whether a tag is there, then pushes. Two runs on `main` that both
-  rebuilt Caddy after a change to its Dockerfile can both find it absent,
-  and the second push replaces the first, against "a tag is written once".
-  Accepted for now and described in `docs/staging.md`. A concurrency group
-  on the `publish` job was considered and not taken: GitHub cancels a
-  waiting job when a third run arrives, which would leave a commit
-  unpublished until its job is run again by hand.
-
-Learned in unit 3:
-
-- `docker stack config` does not refuse an unset `${VAR?}` when another
-  variable follows in the same value, as the tag does in every image's
-  name. `deploy/deploy` always sets `IMAGE_PREFIX`.
-- `docker buildx imagetools create` writes to a registry on `localhost` over
-  plain http. Without `--prefer-index=false` it wraps a single image in an
-  index, whose digest differs.
-- On Docker Desktop the daemon reaches a container published as
-  `-p 127.0.0.1:0:5000`, but not as `-p 127.0.0.1::5000`, whose port the
-  desktop's own proxy gives: the release test's registry uses the first.
-- A version's images are tagged one after another, the backend last, so a
-  later deployer can take a version's backend tag to mean all three are
-  there.
-- GHCR answers a signed-in caller `absent` about a package that does not
-  exist yet, not `denied`.
-- The packages were public from their first publish, as the repository is,
-  which the images' source label links them to: none is set public by hand.
-- GHCR now and then fails a `docker push` with "unknown blob" after some
-  layers have gone up; other projects report the same. It is the registry,
-  not the images: the runner's Docker (28.0.4, the classic image store, not
-  containerd) saved, loaded and pushed the same kind of image to a plain
-  registry without fault, and the failed job, run again on the same
-  artifact, pushed all three. The answer is to run the job again; layers
-  that went up stay. A retry inside `scripts/publish-images` was
-  considered and not taken.
-- The `staging` job took 6m18s on the first run on `main` (5m20s on its
-  pull request), over its budget of about five minutes. Watch whether that
-  repeats.
+Finished and proven on public staging: deploying a version by its tag,
+scripts that delete no image, publishing from CI and pulling, and removing
+the files of replaced builds (`docs/staging.md`, ADRs 46 and 47). Public
+staging runs `v2026.12.6`; the next version is `v2026.12.7`, or the first of
+a later month. Next: step 10's unit 1.
 
 ### Images left behind
 
@@ -275,7 +163,7 @@ must be proved without running it on the development machine's images.
 
 Check on the host before relying on the design:
 
-- its architecture: x86_64, as built for since step 9's unit 3;
+- its architecture: x86_64, as built for since images were published from CI;
 - outbound HTTPS to `ghcr.io` and `pkg-containers.githubusercontent.com`
   for this project's images, to Docker Hub for Postgres's, and to
   `github.com` if the deployer checks commits out;

@@ -18,7 +18,9 @@ type Timing struct {
 }
 
 // PlayerTiming is the time one player spent deciding. A decision is one
-// turn: the time from asking for a move to having it applied.
+// turn: the time from asking for a move to having it applied. It is wall
+// time, so it grows with the games played at once: judge a limit on a run of
+// one worker.
 type PlayerTiming struct {
 	Player    Player
 	Decisions int

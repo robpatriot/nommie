@@ -20,3 +20,9 @@ order of preference, into a check (a lint rule or a test), a comment where
 the edit is made, or a rules file in `.claude/rules/` scoped by `paths` to
 its area. A rules file holds only traps with no single place in the code, at
 most about a dozen of them.
+
+`docs/setup/` files hold the present state of a track, what comes next, the
+open points and the latest measurements. They keep no record of what was
+built or tried: that is the code, the git history or an ADR. An option
+rejected that is not to be reopened without asking is an open point, and
+stays.

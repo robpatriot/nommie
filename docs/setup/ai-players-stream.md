@@ -99,49 +99,16 @@ reads it before proposing the next unit. D-30 and D-31 in
     is a different opponent and the port can be proved. An improvement is a
     later unit, measured and with a raised version.
 
-## What is built
+## Where it stands
 
-Seven packages, with one change to the engine. Each player is a package of
-its own and sees neither the framework nor another player; the lint rules
-in `.golangci.yml` hold the direction (ADR 0039).
+The players are in `internal/ai` (ADRs 0039 and 0040 say how they plug in).
 
-- `internal/ai`, the framework: `player.go` holds the `Player` interface
-  and the one table of personalities, with each one's label, name, player,
-  difficulties and version, in the order to offer them, the default first.
-  Adding a personality is writing its package and one entry in that table;
-  the API, the page, the simulator and the lint rules follow it (ADR 0040).
-  A name that is a word of the language, as Random's is, may also get the
-  message `setup.ai.names.<label>` in all five message files.
-- `internal/ai/toolkit`, the facts every player shares: the set of cards,
-  what a seat knows for certain, and the card winning a trick so far.
-  Nothing in it judges.
-- `internal/ai/reckoner`, Reckoner, the default, offered at strong only:
-  `worth.go` is one valuation of a hand, the chance that each card wins a
-  trick, which bidding, the choice of trump and play all use.
-  `reckoner.Settings` has ten numbers and no switch. `DealWorth` is the one
-  exported view into the valuation, read by `simulator worth`
-  (`docs/simulator.md`, "The valuation against tricks").
-- `internal/ai/strategist`, `tactician` and `heuristic`: v2's Strategic,
-  Tactician and Heuristic, offered at strong only, with their numbers as
-  constants and no settings struct. Strategist differs from v2 in using the
-  shared facts and in never valuing a card above one that ranks higher.
-  Heuristic differs in its discard (its lowest card that is not a trump)
-  and in drawing from the generator to settle equally long suits when it
-  leads, where v2 followed a `HashMap`'s order.
-- `internal/ai/random`: offered at all three difficulties.
-- `internal/ai/turn.go`: `TakeTurnWith` seats a player for each seat; the
-  simulator uses it.
-
-Tests cover the facts, that every move is legal, that a game replays
-identically and that a faulty player cannot stop a game. They do not check
-how the player chooses.
-
-**Where the players stand**, mean final score whoever they sit with:
+Mean final score whoever they sit with:
 Reckoner about 195 to 200, Strategist about 154, Tactician 151 to 153,
 Heuristic about 110, the random player about 82. Each player's longest
 decision with `-workers 1` was under 1 ms when last measured.
 
-**Known simplifications**
+## Known simplifications
 
 - The chances treat every place an unseen card may be as equally likely.
   That stops being exact once a seat has shown out of a suit.
@@ -249,7 +216,6 @@ to be confirmed by measurement, not assumed. A stage is a numbered item of
 
 | Idea | Status |
 |---|---|
-| Track which top cards have gone; detect voids from a failure to follow | Built |
 | Softer signs: a high card held back, a low card unloaded before a high one | Stage 3 |
 | A table of where each unseen card is, hard facts first, soft layers above that never override them, strengths tuned from data | Hard facts built as chances; the layers are stage 3 |
 | Trust inference more in big rounds than small | Emerges for hard facts, since undealt cards are counted; for soft signs, stage 3 |
@@ -258,11 +224,9 @@ to be confirmed by measurement, not assumed. A stage is a numbered item of
 
 | Idea | Status |
 |---|---|
-| Bid for the best expected score with the bonus, from the chance of each trick count | Built |
 | Value a hand by steerability: high and low together, weak bare middle cards, low cards as a way to lose | Partly: low cards guarding a middle card are counted; choosing to win or lose is not modelled |
-| Condition the bid on bids made and on how far the total is over or under | Built (`BidPressure` and the bid scales), worth about a point |
 | Bid down on hands of low cards | Emerges |
-| Trump choice by length, entries, and the voids and short suits created; the bid includes that ruffing value | Built, in one valuation, with trumping counted round by round; entries are not modelled |
+| Trump choice by entries | Not modelled: the valuation counts length, voids and short suits |
 | Plan for the rule on the last bidder | Only as a legal-move limit; no planning. Stage 2 |
 | Budget bids of 0 by looking ahead; a forced bid is cheapest where the seat bids first, since a 2 there claims both tricks and the trump | Stage 2. Test against opponents that back off and ones that do not |
 | Two-card rounds: 0 the default, 2 a claim on both, 1 forced or awkward; do not match a bid already made; the last bidder after three 0s may claim 2 | Stage 2. An equal bid made earlier keeps the trump choice in `bids` |
@@ -274,7 +238,6 @@ to be confirmed by measurement, not assumed. A stage is a numbered item of
 |---|---|
 | Play uncertain middle cards early to learn whether they win | Not built. Sampling cannot value it either; needs its own rule. Stage 2 |
 | Keep options open unless the bid is safe | Emerges in part |
-| Past the bid, take every trick | Built |
 | Decide early that a bid will fall short | Stage 2 |
 | Spot opponents past their bids, and big bidders with few tricks who are sitting on trumps | Not built (`ReadNeeds` was rejected). The trump inference is stage 3 |
 | Lead low when wanting to lose, lower when the table has what it bid | Not built. Stage 2 |
@@ -319,53 +282,3 @@ These are points to raise, not a plan of the next unit.
   Reckoner.
 - Reckoner's numbers were tuned only against copies of itself and the
   random player; the ported players are now there to check them against.
-
-## Learned the hard way
-
-- The simulator's decision times are wall time with 16 games at once: the
-  same games gave a longest of 89 ms with the default workers and 0.8 ms
-  with `-workers 1`.
-- A limit on the longest decision is checked against the longest: 30
-  sampled deals averaged under 4 ms and took 141 ms at worst.
-- `simulate worth -player a=reckoner` needs a record played with that
-  label; a record of four unlabelled copies names only `reckoner`.
-- Records played by a build replay only under that build. Play the
-  baselines again at `main` before using `worth` on them.
-- Planting faults in the code while a reviewer reads the same files shows
-  the reviewer a fault that is not there. Do one, then the other.
-- A trump that nothing unseen beats is still not a sure winner while a
-  higher trump lies in the trick in progress.
-- A switch's worth depends on the others: measure the remaining switches
-  again after each removal.
-- A change that raises the bids is not shown to be good by the bid table;
-  only the paired score decides. The bid is already the likeliest number
-  of tricks in every row; mean tricks above mean bid comes from the long
-  upward tail, not from bidding too low.
-- Settings given on the command line let a design session measure without
-  changing code, so a plan can state what play the code must reproduce.
-- A gain against three of the present player can come from that table's
-  habits: three candidates won there and lost once every seat played them.
-- A probe that moves the output shows the size and place of a fault; a
-  calibration shows its cause. Fix from the cause.
-- Renaming a player changes `TestPinnedRecord`'s hash with no game
-  changed, since a record's header holds each player's name and kind. Build
-  the simulator before and after, run the same games, and compare the
-  records with the old name replaced and the build left out: the game
-  lines must be identical.
-- An internal test of a player cannot import `internal/ai`: the framework
-  imports the player, and a test inside a package counts as that package,
-  so the import is a cycle. Test through the engine alone (`gameStates`),
-  or ask the player itself for each move (`playedBy`).
-- A port is checked best move by move. A copy of v2, with the fault in its
-  rules corrected, logs each deal, bid, trump and card; throwaway code of
-  the port is given the same positions and must choose the same. A hash of
-  the games the throwaway code plays then checks the real port.
-- v2 refuses the dealer a bid of 0 where the first three bids already come
-  to more than the hand size, which `docs/game-rules.md` allows. Correct it
-  in any copy of v2 used for comparison.
-- v2 code that iterates a Rust `HashMap` is not deterministic, whatever its
-  comments say. A move-by-move check against such code must accept any of
-  the equal choices.
-- A move of code between packages is shown to change no play by the
-  pinned record and by four `just simulate` runs played before and after,
-  whose records agree byte for byte after the header.
