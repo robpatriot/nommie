@@ -514,14 +514,14 @@ Not yet built:
 Build deployment in three stages. Each works before the next begins (D-51).
 
 1. **Deploy by hand** (step 9 on public staging, step 12 on production). One backend. CI publishes the images, and a script started by hand pulls and deploys the version it is told to. The first version goes live this way.
-2. **Deploy automatically** (step 10). A deployer in a container, built in three parts: started by hand, then polling the registry, then called by GitHub. A version tagged for release reaches its environment with no command run on the host. Still one backend, so each deploy still causes a brief reconnect.
+2. **Deploy automatically** (step 10). A deployer in a container, built in two parts: started by hand, then polling the registry. A version tagged for release reaches its environment with no command run on the host. Still one backend, so each deploy still causes a brief reconnect.
 3. **Rolling updates** (step 11). A deploy replaces the backend without interrupting anyone.
 
 Stages two and three are more than the project needs; they are built to learn how they work (see the goals). All three are built and proven on public staging first, and production takes them on once they work there (D-51, step 12).
 
 **Build stage one so that the later stages add to it and replace little.** The scaling rules (D-09) and graceful shutdown are followed from the start. Images are tagged by commit, one command builds them, CI publishes them, migrations are a separate step, and the frontend files are published to a volume; all five are what the later stages build on. Do not build any part of stage two or three early. **Docker Swarm is the one exception** (below): staging and production run on it from stage one, so that stage three configures what is already there and replaces nothing.
 
-The sections from "Building" to "Publishing the frontend" describe stage one. Decided on 2026-12-12: Swarm from stage one, the version as the name of a tag, and a rollback as a new release. Decided on 2026-12-16: images built by CI and pulled, in place of building on the host; and the deployer, its modes and the hold of stage two, in place of a call as the only trigger.
+The sections from "Building" to "Publishing the frontend" describe stage one. Decided on 2026-12-12: Swarm from stage one, the version as the name of a tag, and a rollback as a new release. Decided on 2026-12-16: images built by CI and pulled, in place of building on the host; and the deployer, its modes and the hold of stage two.
 
 **Building**
 
@@ -626,30 +626,27 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 
 **Stage two: automatic deployment**
 
-- **The deployer is a container that runs the deploy script.** It is built in three parts, each working before the next begins:
+- **The deployer is a container that runs the deploy script.** It is built in two parts, each working before the next begins:
   1. **By hand:** a person starts the version's deployer on the host for one deploy; it deploys its own commit and exits.
   2. **Polling:** a container of the deployer's image stays up, looks at the registry on a schedule and, for a new version, starts that version's deployer as a container of its own.
-  3. **Called:** GitHub calls it when a version is released, and it looks at once.
-- **Each deployer is set to poll, to be called, or neither.** A host that accepts no inbound call polls; one that allows no automatic deploy does neither.
+- **Each deployer is set to poll or not.** A host that allows no automatic deploy does not.
 - **It follows the highest version its environment accepts** (stage one), and deploys when that version's commit is not the one running. A candidate comes before its full version. A rollback is the highest version like any other, so it needs no case of its own.
-- **A call carries no instruction.** It only makes the deployer look, and the deployer learns what to deploy from the registry alone.
 - **CI holds no credential that can change an environment.**
 - **The deployer is optional.** A fault in it never stops a deploy from the development machine.
 - **The hold: a deploy started by hand stops automatic ones.** Otherwise the next poll would undo it.
   - Every deploy writes a label on a service that says how it was started. The value comes through a variable in the stack file, because `docker stack deploy` overwrites labels set any other way.
   - The default is `manual`, so that a way of deploying that says nothing holds. Only the deployer's automatic paths write `automatic`.
   - While the label is `manual` the deployer starts nothing by itself, and says so in its log. A command of the deployer, `resume`, lifts the hold.
-- **Each version is started automatically once,** whether by the next poll, a restart of the poller or a call, so a version that failed is never tried again automatically. The poller records a version in the swarm before it starts that version's deploy, and never starts a recorded version (ADR 52). A newer version, or a person, starts the next deploy. Nothing is rolled back automatically.
+- **Each version is started automatically once,** whether by the next poll or a restart of the poller, so a version that failed is never tried again automatically. The poller records a version in the swarm before it starts that version's deploy, and never starts a recorded version (ADR 52). A newer version, or a person, starts the next deploy. Nothing is rolled back automatically.
   - Most failures leave the old version serving: a failed migration changes nothing, and a new backend that never becomes healthy replaces none. There are two exceptions. A broken Caddy or Postgres takes the site down, because the old one stops first. And when only the last check of the site fails, the new version is already live.
 - A deploy happens when a version is tagged, whoever is playing. With one backend that is a brief reconnect each time (D-09), accepted until stage three.
 - **Nothing sends a message when an automatic deploy fails or holds.** The deployer's `status` command and the poller's log say what happened, and the last automatic deploy's container is kept for its exit code and log. Whoever pushed the version's tag decided to release moments before and can look. Rejected: the release job watching the site's version endpoint (it needs the site's name stored at GitHub, and fails falsely while public staging's machine is asleep or a hold is on); a message sent by the poller, by email or a webhook (a credential on the host and an outside service, for a site with one operator), weighed again at step 12. Decided on 2026-12-18.
-- **Not decided** (`open-items.md`): how GitHub's call reaches the deployer (O-31).
 
 **Why not an existing updater:** Watchtower and tools like it replace a running container when its image changes. They do not run a deploy in order: the migration and publish steps are one-shot steps they never see. The order of a deploy and stopping on failure are in the deploy script whatever starts it, so what stage two writes is only the trigger.
 
 **Why CI builds and not the host:** what runs is then what was tested; a host needs no checkout, toolchain or build cache; and images need no cleaning up by rules that must tell several environments' builds apart. Building on the host was the first design for stage one, and was light enough; the cleaning up is what it cost.
 
-**Why polling before a call:** polling needs nothing inbound, so it works on every host. A call deploys at once, and is built last, for hosts that accept one. Having CI deploy over a connection to the host, or run on the host, stays rejected: the first gives CI a credential that can change production; the second runs whatever a workflow says on the production host, from a public repository.
+**Why polling:** polling needs nothing inbound, so it works on every host. Having CI deploy over a connection to the host, or run on the host, stays rejected: the first gives CI a credential that can change production; the second runs whatever a workflow says on the production host, from a public repository.
 
 **Why a container and not a service of the host:** a systemd unit or a scheduled job would have to be installed on a host that may not be this project's, and would not be removed with the rest.
 
@@ -715,7 +712,7 @@ Each step ends with something that runs.
 7. **Frontend:** layout function first, then the game room, then the lobby and the rest. The complete game in a real browser against two instances (D-41) comes with the game room.
 8. **AI players and simulator:** the shared facts, Reckoner, the three players ported from v2 and the difficulty levels (D-30, D-31).
 9. **Deployment by version on staging** (D-47): everything of stage one that needs no production host, built and proven on public staging. One backend, on Docker Swarm; images published by CI and pulled; a script that is given a version tag; the commit stamped into the backend and the endpoint that returns it; the order of a rollback; and the removal of a replaced build's files.
-10. **Automatic deployment** (D-47): the deployer, started by hand, then polling, then called by GitHub. A version tagged for release reaches public staging with no command run on the machine. Still one backend.
+10. **Automatic deployment** (D-47): the deployer, started by hand, then polling. A version tagged for release reaches public staging with no command run on the machine. Still one backend.
 11. **Rolling updates** (D-47, D-09): deploys that interrupt nobody, on public staging, with one backend updated start-first and with two running all the time. Swarm is already in place, so this is configuration and proof.
 12. **Production:** the production host is set up, with the check Swarm's spike left for it, and the first version goes live there with a deploy started by hand. Then steps 10 and 11 are confirmed there, and the deployer prunes old images after a deploy.
 

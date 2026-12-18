@@ -4,7 +4,7 @@ Local and public staging are built (`docs/staging.md`): the images, the
 stack files, the Caddyfile, the secrets and the deploy script that
 production will use too. Before starting, read D-06, D-09, D-44, D-47,
 D-49, D-50, "Stopping a server" in `docs/live-updates.md`, and the open
-items O-31 and O-32.
+item O-32.
 
 The build order ends with four deployment steps (D-47, D-51). Steps 9 to
 11 are built and proven on public staging, because the production host
@@ -111,8 +111,8 @@ design session and pull request:
 1. **The deployer, started by hand.** Built and proven on public staging
    (ADRs 48, 49 and 50, `docs/staging.md`).
 2. **Polling.** Built (ADRs 51 and 52, `docs/staging.md`, "Polling").
-   Next: its proof on public staging (below).
-3. **The entry point GitHub calls.** It settles O-31.
+   Next: its proof on public staging (below), after which step 10 is
+   finished and step 11 is next.
 
 ### Unit 2's proof on public staging
 
@@ -133,11 +133,6 @@ For whoever runs the site, once unit 2 has merged:
    `https://<the site's name>/api/version`.
 5. A version whose deploy fails is not tried again: `status` shows it
    failed, and the poller's log that it was already started.
-
-### For unit 3
-
-- The poller is written as a look that anything can trigger
-  (`deploy/poll --once`), and it listens to nothing.
 
 Public staging is down while the development machine is off or asleep, so a
 call to it fails then.
@@ -203,5 +198,4 @@ fails the lint.
 ## Records
 
 `docs/adr/` takes a record when the work it describes is finished. Each unit
-writes its own: the call, at step 10's unit 3; Swarm on one host (or the
-fallback), at step 12.
+writes its own: Swarm on one host (or the fallback), at step 12.
