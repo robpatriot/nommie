@@ -540,7 +540,10 @@ not a start.
   decision 3; D-44's list of an environment's values gains the two.
   `docs/rewrite/open-items.md`: O-44 is deleted and the status line
   updated.
-- `docs/setup/deployment-stream.md`: unit 2 built; "For unit 2" goes;
+- `docs/setup/deployment-stream.md`: unit 2 built; "Unit 1's proof on
+  public staging" goes, with "Next: its proof" in the list of units: it
+  is done, and public staging runs `v2026.12.7`, which has a deployer and
+  no poller; "For unit 2" goes;
   unit 2's proof on public staging, for whoever runs the site (store the
   values with the two lines; deploy this unit's version by hand; `resume`;
   tag a version on a later commit that has published images and watch it
