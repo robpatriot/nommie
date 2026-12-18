@@ -4,6 +4,13 @@ Ideas worth building one day, none of them agreed or planned. Nothing else
 links here on purpose: read this file only when choosing what to do next.
 An idea that is taken up moves into a plan and leaves this file.
 
+## Stronger AI players
+
+Reckoner, the strong player, samples its card play but not its bid or its
+choice of trump, and the medium and weak levels are not built.
+`docs/future-ideas-ai.md` holds where the players stand, how a change is
+judged, the recommended order of work and every idea, tried or not.
+
 ## "Your turn" notifications by Web Push
 
 **The problem.** A game may be paused and resumed later, and survives the
