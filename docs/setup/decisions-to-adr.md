@@ -6,10 +6,10 @@ a documents-only unit.
 
 ## Where it stands
 
-Sorted: every area but the front end (D-33 to
-D-37), deployment (D-06, D-47 to D-51), and the scope and goals (D-01, D-02
-and the opening). D-06 is sorted with the deployment decisions. Each of these is sorted
-when its area is finished; ask which is before starting one.
+Sorted: every area but deployment (D-06, D-47 to D-51) and the scope and
+goals (D-01, D-02 and the opening). D-06 is sorted with the deployment
+decisions. Each of these is sorted when its area is finished; ask which is
+before starting one.
 
 ## The pattern
 

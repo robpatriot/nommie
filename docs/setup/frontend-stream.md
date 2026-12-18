@@ -6,8 +6,7 @@ Step 7 is the front end. What is built is described in
 `docs/settings.md`, `docs/guide.md` and `docs/testing.md`. Every step is
 done; this file holds the points left open.
 
-Read before working here: the decisions D-05, D-33 to D-37 and D-42,
-with "Errors" in `docs/api.md`. Read
+Read before working here: "Errors" in `docs/api.md`. Read
 `docs/rewrite/v2-reference/v2-behaviour-ui.md` when work reaches its area,
 and the v2 source at `../nommie-v2/apps/frontend` where the description is
 not enough.
@@ -15,10 +14,11 @@ not enough.
 Each step has its own branch and pull request. Propose its approach before
 building it.
 
-**v2's look is the starting point (D-33).** Plan each part to look and
-behave as v2's did, written afresh. Then propose improvements one at a
-time, each with its reason, and build those agreed. Do not design a new
-look from the decisions alone.
+**v2's look is the starting point.** A long time went into it, and its
+faults were technical. Plan each part to look and behave as v2's did,
+written afresh. Then propose improvements one at a time, each with its
+reason, and build those agreed. Departures already built stand. Do not
+design a new look from scratch.
 
 ## Open in any step
 
@@ -37,7 +37,7 @@ look from the decisions alone.
 - Every size is in `METRICS`, chosen by arithmetic and never judged by eye.
   To judge: the largest card, `cardWidthMax` (88 px), leaves a large window
   mostly empty.
-- To try: a slight rotation of each card of the cross (D-36).
+- To try: a slight rotation of each card of the cross.
 - A short, wide window (700 × 340, like a phone held sideways) still
   scrolls: at the smallest cards the cross table is 319 px high and the
   space for it about 280. Left, since phones are expected to be held
