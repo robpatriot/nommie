@@ -22,7 +22,7 @@ import (
 // Caddy's tag is not one any real image holds, and the tag Caddy's image has.
 func imageCheckFolder(t *testing.T, values bool) (folder, caddyTag string) {
 	t.Helper()
-	folder = checkFolder(t, values, nil)
+	folder = checkFolder(t, values)
 	random, err := randomHex(8)
 	if err != nil {
 		t.Fatal(err)
@@ -72,13 +72,15 @@ func registryPrefix(t *testing.T, folder string) string {
 	return strings.TrimSpace(string(body)) + "/"
 }
 
-// publicImageNames are the three images of a public deploy, in full.
-func publicImageNames(prefix, tag, caddyTag string) (backend, frontend, caddy string) {
-	return prefix + "nommie-backend:" + tag, prefix + "nommie-frontend:" + tag, prefix + "nommie-caddy:" + caddyTag
+// publicImageNames are the four images of a public deploy, in full.
+func publicImageNames(prefix, tag, caddyTag string) (backend, frontend, deployer, caddy string) {
+	return prefix + "nommie-backend:" + tag, prefix + "nommie-frontend:" + tag,
+		prefix + "nommie-deployer:" + tag, prefix + "nommie-caddy:" + caddyTag
 }
 
-// Criterion 12: a public deploy names every missing image in full, with the
-// prefix of deploy/registry, beside the missing secrets, and creates nothing.
+// Criterion 10: a public deploy names every missing image in full, the
+// deployer's among them, with the prefix of deploy/registry, beside the
+// missing secrets, and creates nothing.
 func TestPublicDeployNamesMissingImagesBesideSecrets(t *testing.T) {
 	requireNoCheckSecrets(t)
 	requireNothingOfCheck(t, "before the test")
@@ -98,8 +100,8 @@ func TestPublicDeployNamesMissingImagesBesideSecrets(t *testing.T) {
 			// A prefix in the caller's environment is not the deploy's.
 			out, err := deployNamed(t, folder, checkEnvironment, tag, "IMAGE_PREFIX=from-the-caller.example.test/")
 			requireNonZeroExit(t, err, out)
-			backend, frontend, caddy := publicImageNames(prefix, tag, caddyTag)
-			for _, image := range []string{backend, frontend, caddy} {
+			backend, frontend, deployer, caddy := publicImageNames(prefix, tag, caddyTag)
+			for _, image := range []string{backend, frontend, deployer, caddy} {
 				if !strings.Contains(out, image) {
 					t.Errorf("the output does not name %s:\n%s", image, out)
 				}
@@ -119,7 +121,7 @@ func TestPublicDeployNamesMissingImagesBesideSecrets(t *testing.T) {
 	}
 }
 
-// Criterion 12: only the images that are missing are named.
+// Criterion 10: only the images that are missing are named.
 func TestPublicDeployNamesOnlyTheImagesMissing(t *testing.T) {
 	requireNoCheckSecrets(t)
 	requireNothingOfCheck(t, "before the test")
@@ -127,13 +129,13 @@ func TestPublicDeployNamesOnlyTheImagesMissing(t *testing.T) {
 	// base image such as busybox may be only in BuildKit's cache, not in
 	// Docker's own store.
 	present := "nommie-backend:" + backendTag(t)
-	for missing := range 3 {
-		t.Run([]string{"backend", "frontend", "caddy"}[missing], func(t *testing.T) {
+	for missing := range 4 {
+		t.Run([]string{"backend", "frontend", "deployer", "caddy"}[missing], func(t *testing.T) {
 			folder, caddyTag := imageCheckFolder(t, true)
 			prefix := registryPrefix(t, folder)
 			tag := randomTag(t)
-			backend, frontend, caddy := publicImageNames(prefix, tag, caddyTag)
-			images := []string{backend, frontend, caddy}
+			backend, frontend, deployer, caddy := publicImageNames(prefix, tag, caddyTag)
+			images := []string{backend, frontend, deployer, caddy}
 			for i, image := range images {
 				if i == missing {
 					continue
@@ -157,15 +159,16 @@ func TestPublicDeployNamesOnlyTheImagesMissing(t *testing.T) {
 	}
 }
 
-// Criterion 12: on local the fake provider is looked for too, under names with
-// no prefix, whatever prefix the caller had set.
+// Criterion 10: on local the deployer and the fake provider are looked for,
+// under names with no prefix, whatever prefix the caller had set.
 func TestLocalDeployNamesImagesWithNoPrefix(t *testing.T) {
 	folder, caddyTag := imageCheckFolder(t, false)
 	tag := randomTag(t)
 	out, err := deployNamed(t, folder, "local", tag, "IMAGE_PREFIX=from-the-caller.example.test/")
 	requireNonZeroExit(t, err, out)
 	for _, image := range []string{
-		"nommie-backend:" + tag, "nommie-frontend:" + tag, "nommie-fakeidp:" + tag, "nommie-caddy:" + caddyTag,
+		"nommie-backend:" + tag, "nommie-frontend:" + tag, "nommie-fakeidp:" + tag, "nommie-deployer:" + tag,
+		"nommie-caddy:" + caddyTag,
 	} {
 		if !strings.Contains(out, image) {
 			t.Errorf("the output does not name %s:\n%s", image, out)
@@ -179,15 +182,16 @@ func TestLocalDeployNamesImagesWithNoPrefix(t *testing.T) {
 	}
 }
 
-// Criterion 14, on every pull request: the images local staging runs carry
-// the source label. The release test checks the same of a --public build.
+// Criterion 1, on every pull request: the images local staging runs, the
+// deployer's among them, carry the source label. The release test checks the
+// same of a --public build.
 func TestRunningImagesCarryTheSourceLabel(t *testing.T) {
 	const want = "https://github.com/robpatriot/nommie"
 	tag := backendTag(t)
 	caddy := strings.TrimSpace(mustDocker(t, "service", "inspect", caddyService,
 		"--format", "{{.Spec.TaskTemplate.ContainerSpec.Image}}"))
 	caddy, _, _ = strings.Cut(caddy, "@")
-	for _, image := range []string{"nommie-backend:" + tag, "nommie-frontend:" + tag, "nommie-fakeidp:" + tag, caddy} {
+	for _, image := range []string{"nommie-backend:" + tag, "nommie-frontend:" + tag, "nommie-fakeidp:" + tag, "nommie-deployer:" + tag, caddy} {
 		got := strings.TrimSpace(mustDocker(t, "image", "inspect", image,
 			"--format", `{{index .Config.Labels "org.opencontainers.image.source"}}`))
 		if got != want {

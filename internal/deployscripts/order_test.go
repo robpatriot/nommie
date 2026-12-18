@@ -1,14 +1,19 @@
 package deployscripts_test
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
 	"pgregory.net/rapid"
 )
 
-func orderIn(r *repo, running, target string) result {
-	return run(r.dir, r.env(), "", r.dir+"/deploy/order", running, target)
+// orderIn runs deploy/order in a folder that is no git repository.
+func orderIn(t testing.TB, args ...string) result {
+	t.Helper()
+	dir := t.TempDir()
+	path := installScript(t, dir, "order")
+	return run(dir, baseEnv(dir), "", path, args...)
 }
 
 func wantWord(t *testing.T, res result, word string) {
@@ -18,74 +23,69 @@ func wantWord(t *testing.T, res result, word string) {
 	}
 }
 
-// Criterion 5, and the descendant case of 6, over every pair of a linear
-// history.
-func TestOrderLinearHistory(t *testing.T) {
-	r := newRepo(t)
-	installScript(t, r.dir, "order")
-	var commits []string
-	for range 6 {
-		commits = append(commits, r.commit())
-	}
+// Criterion 11: any two times, in whole seconds, as far as the clock goes.
+func TestOrderComparesTimes(t *testing.T) {
+	dir := t.TempDir()
+	path := installScript(t, dir, "order")
 	rapid.Check(t, func(rt *rapid.T) {
-		running := rapid.IntRange(0, len(commits)-1).Draw(rt, "running")
-		target := rapid.IntRange(0, len(commits)-1).Draw(rt, "target")
+		running := rapid.Int64Range(0, 1<<40).Draw(rt, "running")
+		target := rapid.Int64Range(0, 1<<40).Draw(rt, "target")
+		if rapid.Bool().Draw(rt, "equal") {
+			target = running
+		}
 		want := "ordinary"
 		if target < running {
 			want = "rollback"
 		}
-		res := orderIn(r, commits[running], commits[target])
+		res := run(dir, baseEnv(dir), "", path, strconv.FormatInt(running, 10), strconv.FormatInt(target, 10))
 		if res.code != 0 || strings.TrimSpace(res.stdout) != want {
-			rt.Fatalf("running #%d target #%d: exit %d, stdout %q, stderr %q; want %q",
+			rt.Fatalf("running %d target %d: exit %d, stdout %q, stderr %q; want %q",
 				running, target, res.code, res.stdout, res.stderr, want)
 		}
 	})
 }
 
-func TestOrderOtherLineOfHistoryIsOrdinary(t *testing.T) {
-	r := newRepo(t)
-	installScript(t, r.dir, "order")
-	base := r.commit()
-	a := r.commit()
-	r.git(r.dir, "checkout", "--quiet", "-b", "side", base)
-	b := r.commit()
-	wantWord(t, orderIn(r, a, b), "ordinary")
-	wantWord(t, orderIn(r, b, a), "ordinary")
+func TestOrderExamples(t *testing.T) {
+	cases := []struct {
+		running, target, want string
+	}{
+		{"1700000000", "1700000000", "ordinary"},
+		{"1700000000", "1700000001", "ordinary"},
+		{"1700000001", "1700000000", "rollback"},
+		{"0", "0", "ordinary"},
+		{"9", "10", "ordinary"},
+		{"10", "9", "rollback"},
+		{"99999999999", "100000000000", "ordinary"},
+		{"100000000000", "99999999999", "rollback"},
+	}
+	for _, c := range cases {
+		t.Run(c.running+" then "+c.target, func(t *testing.T) { wantWord(t, orderIn(t, c.running, c.target), c.want) })
+	}
 }
 
-func TestOrderEmptyOrNotACommitIsOrdinary(t *testing.T) {
-	r := newRepo(t)
-	installScript(t, r.dir, "order")
-	older := r.commit()
-	newer := r.commit()
+// Criterion 11: a time that is empty or not a whole number is unknown.
+func TestOrderUnknown(t *testing.T) {
 	cases := map[string][2]string{
-		"empty running (first deploy)": {"", older},
-		"empty target":                 {newer, ""},
+		"empty running (first deploy)": {"", "1700000000"},
+		"empty target":                 {"1700000000", ""},
 		"both empty":                   {"", ""},
-		"dirty running":                {newer + "-dirty-20261216T101010", older},
-		"dirty target":                 {newer, older + "-dirty-20261216T101010"},
-		"short commit":                 {newer, older[:12]},
-		"not hex":                      {newer, "latest"},
+		"a commit id":                  {"1700000000", strings.Repeat("a", 40)},
+		"a word":                       {"latest", "1700000000"},
+		"a fraction":                   {"1700000000", "1700000000.5"},
+		"negative":                     {"-5", "1700000000"},
+		"trailing letters":             {"1700000000", "1700000000s"},
+		"both not numbers":             {"x", "y"},
 	}
 	for name, c := range cases {
-		t.Run(name, func(t *testing.T) { wantWord(t, orderIn(r, c[0], c[1]), "ordinary") })
+		t.Run(name, func(t *testing.T) { wantWord(t, orderIn(t, c[0], c[1]), "unknown") })
 	}
 }
 
-// Criterion 7.
-func TestOrderUnknownWhenGitCannotCompare(t *testing.T) {
-	r := newRepo(t)
-	installScript(t, r.dir, "order")
-	have := r.commit()
-	missing := strings.Repeat("0", 40)
-	t.Run("repository lacks the target", func(t *testing.T) { wantWord(t, orderIn(r, have, missing), "unknown") })
-	t.Run("repository lacks the running commit", func(t *testing.T) { wantWord(t, orderIn(r, missing, have), "unknown") })
-
-	t.Run("script in no repository", func(t *testing.T) {
-		bare := t.TempDir()
-		path := installScript(t, bare, "order")
-		other := strings.Repeat("1", 40)
-		res := run(bare, r.env(), "", path, have, other)
-		wantWord(t, res, "unknown")
-	})
+// Criterion 11: any other count of arguments exits 2.
+func TestOrderWrongCountOfArguments(t *testing.T) {
+	for _, args := range [][]string{nil, {"1"}, {"1", "2", "3"}, {"1", "2", "3", "4"}} {
+		if res := orderIn(t, args...); res.code != 2 {
+			t.Errorf("args %q: exit %d, stdout %q; want 2", args, res.code, res.stdout)
+		}
+	}
 }

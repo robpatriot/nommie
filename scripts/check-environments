@@ -31,7 +31,7 @@ ALLOWED=(
 # The same deploy settings on every side, so that only the files differ.
 export IMAGE_PREFIX= IMAGE_TAG=check CADDY_TAG=check BACKEND_REPLICAS=1 STACK=nommie-check
 export CADDYFILE_HASH=check DYNAMIC_DNS_HASH=check
-unset MIGRATE_DATABASE_URL
+unset MIGRATE_DATABASE_URL DEPLOY_STARTED_BY
 while read -r name; do unset "$name"; done < <(compgen -v SITE_)
 mapfile -t site_values < <(sed -n 's/^\(SITE_[A-Z_]*\)=.*/\1/p' public.env.example)
 

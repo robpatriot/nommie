@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# The lock that lets one deploy at a time change an environment:
+#
+#   deploy/lock take <environment> <what>   take it, recording <what> took
+#                                           it, and print its id alone
+#   deploy/lock release <environment> <id>  remove it, if it is still the
+#                                           one with that id
+#   deploy/lock clear <environment>         remove it, whoever took it
+#
+# The lock is the swarm's config nommie-<environment>_deploy-lock. The swarm
+# refuses a second config of a name, so creating it is the test and the
+# taking at once, and every way of deploying sees the same lock, from a
+# checkout, from the deployer's container or from another machine.
+#
+# A lock outlives a deploy killed outright, which runs no cleanup. It never
+# expires by itself, since no age shows that a deploy is over: a person who
+# knows that none is running clears it. That is why it records when it was
+# taken, and by what.
+#
+# release removes the lock only by its id, so a deploy refused by another's
+# lock, or one whose lock was cleared and taken again, never removes a lock
+# that is not its own.
+#
+# Exit: 0 done, 1 refused or failed, 2 usage error.
+set -euo pipefail
+
+usage() {
+  echo "usage: deploy/lock take <environment> <what> | release <environment> <id> | clear <environment>" >&2
+  exit 2
+}
+
+[ $# -ge 2 ] || usage
+command=$1 env_name=$2
+[[ $env_name =~ ^[a-z][a-z0-9-]*$ ]] ||
+  { echo "lock: an environment's name is lower-case letters, digits and hyphens" >&2; exit 2; }
+name=nommie-${env_name}_deploy-lock
+
+# held prints what the lock records, and fails when there is no lock or the
+# swarm cannot be asked.
+held() {
+  local data
+  data=$(docker config inspect "$name" --format '{{json .Spec.Data}}' 2>/dev/null) || return 1
+  tr -d '"' <<<"$data" | base64 -d
+}
+
+case $command in
+  take)
+    [ $# -eq 3 ] && [ -n "$3" ] || usage
+    err=$(mktemp)
+    trap 'rm -f "$err"' EXIT
+    if printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$3" |
+      docker config create "$name" - 2>"$err"; then
+      exit 0
+    fi
+    # Created by someone else, or not created for another reason, such as
+    # no swarm: only the first is busy.
+    if record=$(held); then
+      since=${record%% *} by=${record#* }
+      echo "lock: $env_name is busy: $by has held its lock since $since." \
+        "If nothing is deploying, clear it with deploy/lock clear $env_name," \
+        "or with the deployer's unlock $env_name." >&2
+    else
+      cat "$err" >&2
+    fi
+    exit 1
+    ;;
+  release)
+    [ $# -eq 3 ] && [ -n "$3" ] || usage
+    # Inspected by its id, the lock must still bear the name: an id of
+    # another config is left alone.
+    found=$(docker config inspect "$3" --format '{{.Spec.Name}}' 2>/dev/null) || exit 0
+    [ "$found" = "$name" ] || exit 0
+    docker config rm "$3" >/dev/null 2>&1 || true
+    ;;
+  clear)
+    [ $# -eq 2 ] || usage
+    # Listed rather than inspected, so that no lock is told from a swarm
+    # that cannot be asked. The filter matches a prefix: the name is
+    # compared in full.
+    names=$(docker config ls --filter "name=$name" --format '{{.Name}}')
+    if ! grep -qxF -- "$name" <<<"$names"; then
+      echo "lock: $env_name holds no lock"
+      exit 0
+    fi
+    record=$(held) || record=
+    docker config rm "$name" >/dev/null
+    echo "lock: removed the lock of $env_name: $record"
+    ;;
+  *) usage ;;
+esac

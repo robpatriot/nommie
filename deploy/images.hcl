@@ -2,6 +2,10 @@
 # passes every variable through the environment; none has a default, so that
 # no version is written twice.
 variable "IMAGE_TAG" {}
+# The committer time of the checkout's commit, in seconds since 1970, which
+# the backend's image carries: a deploy compares two images' times to find
+# a rollback, with no git history at hand.
+variable "COMMIT_TIME" {}
 variable "GO_VERSION" {}
 variable "NODE_VERSION" {}
 variable "PNPM_VERSION" {}
@@ -16,8 +20,18 @@ variable "IMAGE_PREFIX" {}
 target "backend" {
   context    = "."
   dockerfile = "deploy/Dockerfile.backend"
-  args       = { GO_VERSION = GO_VERSION, COMMIT = IMAGE_TAG }
+  args       = { GO_VERSION = GO_VERSION, COMMIT = IMAGE_TAG, COMMIT_TIME = COMMIT_TIME }
   tags       = ["${IMAGE_PREFIX}nommie-backend:${IMAGE_TAG}"]
+  output     = ["type=docker"]
+}
+
+# The deployer: the commit's deploy/ folder, which deploys the commit's own
+# images. It knows them by the tag it was built with.
+target "deployer" {
+  context    = "."
+  dockerfile = "deploy/Dockerfile.deployer"
+  args       = { COMMIT = IMAGE_TAG }
+  tags       = ["${IMAGE_PREFIX}nommie-deployer:${IMAGE_TAG}"]
   output     = ["type=docker"]
 }
 

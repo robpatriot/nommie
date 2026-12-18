@@ -4,13 +4,13 @@
 #   scripts/publish-version <version>
 #
 # Run by CI on the push of a version's tag, in a checkout of that tag. Each
-# of nommie-caddy, nommie-frontend and nommie-backend under the registry's
-# prefix (deploy/registry) gets a tag named after the version, naming the
-# same manifest as the commit's: the backend and the front end tagged with
-# HEAD, Caddy with a hash of deploy/Dockerfile.caddy. The registry alone then
+# of nommie-caddy, nommie-frontend, nommie-deployer and nommie-backend under
+# the registry's prefix (deploy/registry) gets a tag named after the
+# version, naming the same manifest as the commit's: all but Caddy tagged
+# with HEAD, Caddy with a hash of deploy/Dockerfile.caddy. The registry alone then
 # says what a version consists of. git's tags are not looked at.
 #
-# A tag in the registry is written once. The registry is asked about all six
+# A tag in the registry is written once. The registry is asked about all eight
 # names first (deploy/ask-registry), and nothing is tagged unless every one
 # of the commit's images is present and every version's tag is absent or
 # already names the same digest. Run again, it changes nothing. The backend
@@ -37,7 +37,7 @@ commit=$(git rev-parse HEAD)
 prefix=$(cat deploy/registry)/
 caddy_tag=$(sha256sum deploy/Dockerfile.caddy | cut -c1-12)
 # Each image's name and the tag the commit gave it.
-sources=("nommie-caddy:$caddy_tag" "nommie-frontend:$commit" "nommie-backend:$commit")
+sources=("nommie-caddy:$caddy_tag" "nommie-frontend:$commit" "nommie-deployer:$commit" "nommie-backend:$commit")
 
 declare -A digests
 to_tag=() stopped=0

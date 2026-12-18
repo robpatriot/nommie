@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# Stores and shows the values of a public environment:
+#
+#   deploy/values <environment> set    store the file of values read on
+#                                      standard input, replacing any before
+#   deploy/values <environment> show   print what is stored, exactly
+#
+# The values are the swarm's config nommie-<environment>_values, so that
+# every way of deploying reads the one copy through Docker: from a
+# checkout, from the deployer's container, or from another machine. They
+# show nothing new: the same values are in the backend service's settings.
+# Local staging has none.
+#
+# The file has the form of deploy/public.env.example: each line is blank, a
+# comment beginning #, or NAME=value with no space before the name or around
+# the first =. The value is taken literally, to the end of the line: $,
+# quotes, * and spaces mean nothing, and nothing in it is ever run. set
+# refuses, naming every fault and leaving what is stored as it was, a file
+# that:
+#
+#   - lacks a variable the example lists, or names one it does not;
+#   - leaves one empty, other than SITE_ALLOWED_EMAILS, which may be empty
+#     as a choice;
+#   - has a value holding a quote or a carriage return: a file written for
+#     the shell would otherwise change its meaning unnoticed;
+#   - has a line of any other form.
+#
+# Exit: 0 done, 1 refused or failed (show: nothing stored), 2 usage error.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+usage() { echo "usage: deploy/values <environment> show | set < <file>" >&2; exit 2; }
+
+[ $# -eq 2 ] || usage
+env_name=$1 action=$2
+[[ $env_name =~ ^[a-z][a-z0-9-]*$ ]] ||
+  { echo "values: an environment's name is lower-case letters, digits and hyphens" >&2; exit 2; }
+case $action in show | set) ;; *) usage ;; esac
+[ "$env_name" != local ] ||
+  { echo "values: local staging has no values: its settings are in deploy/stack.local.yaml" >&2; exit 1; }
+
+name=nommie-${env_name}_values
+setting="deploy/values $env_name set < <file>, or the deployer's values $env_name set"
+
+# stored fails when no values are stored, and when the swarm cannot be
+# asked, with Docker's message. The filter matches a prefix: the name is
+# compared in full.
+stored() {
+  local names
+  names=$(docker config ls --filter "name=$name" --format '{{.Name}}') || return 1
+  grep -qxF -- "$name" <<<"$names"
+}
+
+# print_stored writes the stored values as they were stored, with or without
+# a final newline.
+print_stored() {
+  docker config inspect "$name" --format '{{json .Spec.Data}}' | tr -d '"\n' | base64 -d
+}
+
+if [ "$action" = show ]; then
+  stored || { echo "values: no values are stored for $env_name: store them with $setting" >&2; exit 1; }
+  print_stored
+  exit 0
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cat >"$work/new"
+
+mapfile -t listed < <(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' public.env.example)
+declare -A wanted seen
+for variable in "${listed[@]}"; do wanted[$variable]=1; done
+faults=()
+number=0
+while IFS= read -r line || [ -n "$line" ]; do
+  number=$((number + 1))
+  [[ $line =~ ^[[:space:]]*$ || $line == '#'* ]] && continue
+  if ! [[ $line =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || [[ ${BASH_REMATCH[2]} == [[:space:]]* ]]; then
+    faults+=("line $number is not blank, a comment beginning #, or NAME=value with no spaces around the =")
+    continue
+  fi
+  variable=${BASH_REMATCH[1]} value=${BASH_REMATCH[2]}
+  if [ -z "${wanted[$variable]:-}" ]; then
+    faults+=("line $number: $variable is not a variable of deploy/public.env.example")
+    continue
+  fi
+  seen[$variable]=1
+  if [[ $value == *[\"\']* || $value == *$'\r'* ]]; then
+    faults+=("line $number: the value of $variable holds a quote or a carriage return")
+  elif [ -z "$value" ] && [ "$variable" != SITE_ALLOWED_EMAILS ]; then
+    faults+=("line $number: $variable is empty")
+  fi
+done <"$work/new"
+for variable in "${listed[@]}"; do
+  [ -n "${seen[$variable]:-}" ] || faults+=("$variable is missing")
+done
+if [ ${#faults[@]} -gt 0 ]; then
+  echo "values: nothing is stored for $env_name:" >&2
+  printf '  %s\n' "${faults[@]}" >&2
+  exit 1
+fi
+
+# A config cannot be changed in place: the old one is removed and a new one
+# made. Until the new one is made, however the script ends, the old one is
+# put back: removed is 1 from just before the removal.
+removed=0
+finish() {
+  if [ $removed -eq 1 ] && ! stored; then
+    if docker config create "$name" "$work/old" >/dev/null; then
+      echo "values: storing the values of $env_name failed: the values before are kept" >&2
+    else
+      echo "values: storing the values of $env_name failed, and the values before could not be put back: store them again" >&2
+    fi
+  fi
+  rm -rf "$work"
+  [ -z "$lock_id" ] || ./lock release "$env_name" "$lock_id"
+}
+# The traps are set before the lock is taken: a signal that arrives while
+# it is taken runs its trap only once the id is known.
+lock_id=
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+lock_id=$(./lock take "$env_name" "deploy/values set") || exit 1
+
+if stored; then
+  print_stored >"$work/old"
+  removed=1
+  docker config rm "$name" >/dev/null
+fi
+docker config create "$name" "$work/new" >/dev/null || exit 1
+removed=0
+echo "values: stored for $env_name" >&2

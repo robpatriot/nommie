@@ -1,0 +1,383 @@
+package deployscripts_test
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const (
+	wholeCommit = "0123456789abcdef0123456789abcdef01234567"
+	dirtyTag    = wholeCommit + "-dirty-20261216T101010"
+)
+
+// stubDeploy stands for deploy/deploy: it records how it was called and how
+// many images had been pulled by then.
+const stubDeploy = `#!/usr/bin/env bash
+pulled=$(grep -c '^pull ' "$DOCKER_LOG" || true)
+echo "deploy $* tag=$IMAGE_TAG by=${DEPLOY_STARTED_BY-unset} pulled=$pulled" >> "$DEPLOY_MARKER"
+exit "${DEPLOY_EXIT:-0}"
+`
+
+// deployerStage is a stage as the deployer's image holds it, built with a tag.
+type deployerStage struct {
+	*stage
+	reg    *fakeRegistry
+	tag    string
+	images [4]string // as named on the host and in the registry
+	marker string
+}
+
+func newDeployerStage(t *testing.T, tag string, realDeploy bool) *deployerStage {
+	t.Helper()
+	st := newStage(t)
+	d := &deployerStage{stage: st, reg: newFakeRegistry(t), tag: tag}
+	addr := hostOf(d.reg.srv)
+	st.write("deploy/registry", addr+"/owner\n", 0o644)
+	st.write("deploy/built-from", tag+"\n", 0o644)
+	d.marker = filepath.Join(t.TempDir(), "deployed")
+	st.eng.set("DEPLOY_MARKER", d.marker)
+	if !realDeploy {
+		st.write("deploy/deploy", stubDeploy, 0o755)
+	}
+	tags := [4]string{st.caddyTag(), tag, tag, tag}
+	for i, n := range imageNames {
+		key := "owner/" + n + ":" + tags[i]
+		d.reg.set(key, 200)
+		d.images[i] = addr + "/" + key
+	}
+	return d
+}
+
+func (d *deployerStage) onHost(images ...string) {
+	d.eng.set("DOCKER_HAVE", strings.Join(images, " "))
+}
+
+func (d *deployerStage) deployed() string {
+	body, err := os.ReadFile(d.marker)
+	if err != nil {
+		return ""
+	}
+	return string(body)
+}
+
+func (d *deployerStage) deployer(extra []string, args ...string) result {
+	d.tb.Helper()
+	return d.runWith(extra, "", "deployer", args...)
+}
+
+func (d *deployerStage) wantNothingDone(t *testing.T) {
+	t.Helper()
+	if got := d.deployed(); got != "" {
+		t.Errorf("deployed %q; want nothing deployed", got)
+	}
+	if pulls := d.eng.calls("pull "); len(pulls) != 0 {
+		t.Errorf("pulled %v; want nothing pulled", pulls)
+	}
+}
+
+// Criterion 3: no command, or an unknown one, prints the usage on standard
+// error and exits 2; --help prints it and exits 0; an unknown flag exits 2.
+func TestDeployerUsage(t *testing.T) {
+	d := newDeployerStage(t, wholeCommit, false)
+	wantUsage := func(t *testing.T, text string) {
+		t.Helper()
+		for _, want := range []string{"deploy", "resume", "unlock", "values", "show", "set", "--images-on-host"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("the usage %q does not mention %q", text, want)
+			}
+		}
+	}
+	for name, args := range map[string][]string{
+		"no command":                     nil,
+		"unknown command":                {"frobnicate"},
+		"unknown command with arguments": {"frobnicate", "check"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			res := d.deployer(nil, args...)
+			if res.code != 2 {
+				t.Errorf("exit %d; want 2", res.code)
+			}
+			if res.stdout != "" {
+				t.Errorf("stdout %q; want the usage on standard error alone", res.stdout)
+			}
+			wantUsage(t, res.stderr)
+		})
+	}
+	t.Run("--help", func(t *testing.T) {
+		res := d.deployer(nil, "--help")
+		if res.code != 0 {
+			t.Errorf("exit %d, stderr %q; want 0", res.code, res.stderr)
+		}
+		wantUsage(t, res.stdout+res.stderr)
+	})
+	for name, args := range map[string][]string{
+		"alone":              {"--frobnicate"},
+		"after a command":    {"deploy", "check", "--frobnicate"},
+		"before the command": {"--frobnicate", "deploy", "check"},
+		"on resume":          {"resume", "check", "--frobnicate"},
+	} {
+		t.Run("unknown flag "+name, func(t *testing.T) {
+			if res := d.deployer(nil, args...); res.code != 2 {
+				t.Errorf("exit %d, stderr %q; want 2", res.code, res.stderr)
+			}
+			d.wantNothingDone(t)
+		})
+	}
+	t.Run("wrong counts of arguments", func(t *testing.T) {
+		for _, args := range [][]string{
+			{"deploy"}, {"deploy", "check", "extra"}, {"resume"}, {"unlock"}, {"unlock", "a", "b"},
+			{"values"}, {"values", "check"}, {"values", "check", "show", "extra"},
+		} {
+			if res := d.deployer(nil, args...); res.code != 2 {
+				t.Errorf("args %q: exit %d, stderr %q; want 2", args, res.code, res.stderr)
+			}
+		}
+	})
+}
+
+// Criterion 7: for a public environment the deployer brings the images of the
+// commit it was built from to the host, and then deploys that tag.
+func TestDeployerBringsTheImagesThenDeploys(t *testing.T) {
+	d := newDeployerStage(t, wholeCommit, false)
+	// The name the container was started under, and a tag in the caller's
+	// environment, play no part.
+	res := d.deployer([]string{"IMAGE_TAG=v2026.12.7"}, "deploy", "check")
+	if res.code != 0 {
+		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+	}
+	pulls := d.eng.calls("pull ")
+	if len(pulls) != 4 {
+		t.Fatalf("pulls %v; want four", pulls)
+	}
+	for i, image := range d.images {
+		if !strings.HasSuffix(pulls[i], image) {
+			t.Errorf("pull %d is %q; want %s", i, pulls[i], image)
+		}
+	}
+	if got, want := d.deployed(), "deploy check tag="+wholeCommit+" by=unset pulled=4\n"; got != want {
+		t.Errorf("deploy ran as %q; want %q", got, want)
+	}
+}
+
+func TestDeployerPassesWhoStartedTheDeploy(t *testing.T) {
+	d := newDeployerStage(t, wholeCommit, false)
+	if res := d.deployer([]string{"DEPLOY_STARTED_BY=automatic"}, "deploy", "check"); res.code != 0 {
+		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+	}
+	if got := d.deployed(); !strings.Contains(got, "by=automatic") {
+		t.Errorf("deploy ran as %q; want DEPLOY_STARTED_BY=automatic", got)
+	}
+}
+
+// Criterion 7: an answer of absent or denied is refused.
+func TestDeployerRefusesAnImageAbsentOrDenied(t *testing.T) {
+	for i, name := range imageNames {
+		for kind, status := range map[string]int{"absent": 404, "denied": 403} {
+			t.Run(name+" "+kind, func(t *testing.T) {
+				d := newDeployerStage(t, wholeCommit, false)
+				_, key, _ := strings.Cut(d.images[i], "/")
+				d.reg.set(key, status)
+				d.onHost(d.images[:]...)
+				res := d.deployer(nil, "deploy", "check")
+				if res.code == 0 {
+					t.Fatal("exit 0")
+				}
+				if !strings.Contains(res.stderr, name) {
+					t.Errorf("stderr %q does not name %s", res.stderr, name)
+				}
+				d.wantNothingDone(t)
+			})
+		}
+	}
+}
+
+// Criterion 7: a registry that cannot be reached leaves the images on the
+// host to be used.
+func TestDeployerWithTheRegistryUnreachable(t *testing.T) {
+	t.Run("every image on the host", func(t *testing.T) {
+		d := newDeployerStage(t, wholeCommit, false)
+		d.reg.srv.Close()
+		d.onHost(d.images[:]...)
+		if res := d.deployer(nil, "deploy", "check"); res.code != 0 {
+			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+		}
+		if d.deployed() == "" {
+			t.Error("nothing was deployed")
+		}
+	})
+	t.Run("the deployer's image not on the host", func(t *testing.T) {
+		d := newDeployerStage(t, wholeCommit, false)
+		d.reg.srv.Close()
+		d.onHost(d.images[0], d.images[1], d.images[3])
+		res := d.deployer(nil, "deploy", "check")
+		if res.code == 0 || !strings.Contains(res.stderr, d.images[2]) {
+			t.Errorf("exit %d, stderr %q; want a refusal naming %s", res.code, res.stderr, d.images[2])
+		}
+		if got := d.deployed(); got != "" {
+			t.Errorf("deployed %q", got)
+		}
+	})
+}
+
+// Criterion 7: for local, or a tag that is not a whole commit, or with the
+// flag, nothing is asked of a registry, and the tag deployed is the one the
+// image was built with.
+func TestDeployerAsksNoRegistry(t *testing.T) {
+	cases := []struct {
+		name, tag, environment string
+		extra                  []string
+		args                   []string
+		wantLog                bool
+	}{
+		{"local, a whole commit", wholeCommit, "local", nil, []string{"deploy", "local"}, false},
+		{"a dirty build", dirtyTag, "check", nil, []string{"deploy", "check"}, false},
+		{"a tag that is no commit", "v2026.12.7", "check", nil, []string{"deploy", "check"}, false},
+		{"a short commit", wholeCommit[:12], "check", nil, []string{"deploy", "check"}, false},
+		{"the flag, a whole commit", wholeCommit, "check", nil, []string{"deploy", "check", "--images-on-host"}, true},
+		{"the flag, a dirty build", dirtyTag, "check", nil, []string{"deploy", "check", "--images-on-host"}, true},
+		{"the flag, local", wholeCommit, "local", nil, []string{"deploy", "local", "--images-on-host"}, true},
+		{"the flag with manual", wholeCommit, "check", []string{"DEPLOY_STARTED_BY=manual"}, []string{"deploy", "check", "--images-on-host"}, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			d := newDeployerStage(t, c.tag, false)
+			res := d.deployer(append([]string{"IMAGE_TAG=other"}, c.extra...), c.args...)
+			if res.code != 0 {
+				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+			}
+			if n := d.reg.asked(); n != 0 {
+				t.Errorf("the registry was asked %d times; want never", n)
+			}
+			if pulls := d.eng.calls("pull "); len(pulls) != 0 {
+				t.Errorf("pulled %v", pulls)
+			}
+			if got := d.deployed(); !strings.HasPrefix(got, "deploy "+c.environment+" tag="+c.tag+" ") {
+				t.Errorf("deploy ran as %q; want %s of the tag %s", got, c.environment, c.tag)
+			}
+			if c.wantLog && !strings.Contains(strings.ToLower(res.stderr), "registry") {
+				t.Errorf("stderr %q does not say that no registry was asked", res.stderr)
+			}
+		})
+	}
+}
+
+// Criterion 7: the flag is refused with DEPLOY_STARTED_BY=automatic, and
+// nothing is done.
+func TestDeployerRefusesTheFlagWhenAutomatic(t *testing.T) {
+	d := newDeployerStage(t, wholeCommit, false)
+	d.onHost(d.images[:]...)
+	res := d.deployer([]string{"DEPLOY_STARTED_BY=automatic"}, "deploy", "check", "--images-on-host")
+	if res.code == 0 {
+		t.Fatalf("exit 0; stderr %q", res.stderr)
+	}
+	d.wantNothingDone(t)
+	if n := d.reg.asked(); n != 0 {
+		t.Errorf("the registry was asked %d times", n)
+	}
+}
+
+// Criterion 7, with criterion 10: with the flag, every image must be on the
+// host already, or the deploy is refused naming each one missing.
+func TestDeployerWithTheFlagNamesEveryMissingImage(t *testing.T) {
+	for _, environment := range environments {
+		t.Run(environment, func(t *testing.T) {
+			d := newDeployerStage(t, wholeCommit, true)
+			d.eng.addConfig(valuesConfig("check"), d.example())
+			res := d.deployer(nil, "deploy", environment, "--images-on-host")
+			if res.code == 0 {
+				t.Fatal("exit 0 with no image on the host")
+			}
+			want := d.imagesOf("local", wholeCommit)
+			if environment != "local" {
+				want = d.images[:]
+			}
+			for _, image := range want {
+				if !strings.Contains(res.stderr, image) {
+					t.Errorf("stderr %q does not name %s", res.stderr, image)
+				}
+			}
+			if n := d.reg.asked(); n != 0 {
+				t.Errorf("the registry was asked %d times", n)
+			}
+			if calls := d.eng.calls("stack deploy"); len(calls) != 0 {
+				t.Errorf("a refused deploy ran %v", calls)
+			}
+			d.wantNoLock(t, environment)
+		})
+	}
+}
+
+// Criterion 19: a deploy started through the deployer is refused while the
+// environment is locked, and the message names both ways to clear it.
+func TestDeployerDeployIsRefusedWhileLocked(t *testing.T) {
+	d := newDeployerStage(t, wholeCommit, true)
+	d.eng.addConfig(valuesConfig("check"), d.example())
+	d.onHost(d.images[:]...)
+	id := d.hold("check", "another deploy")
+	res := d.deployer(nil, "deploy", "check", "--images-on-host")
+	wantBusy(t, res, "check")
+	d.wantLockHeld(t, "check", id)
+	if calls := d.eng.calls("stack"); len(calls) != 0 {
+		t.Errorf("a refused deploy ran %v", calls)
+	}
+}
+
+// Criteria 14, 22 and 26: the deployer's other commands do what the scripts do.
+func TestDeployerCommandsReachTheirScripts(t *testing.T) {
+	t.Run("unlock removes a lock and says what", func(t *testing.T) {
+		d := newDeployerStage(t, wholeCommit, false)
+		d.hold("check", "a killed deploy")
+		res := d.deployer(nil, "unlock", "check")
+		if res.code != 0 {
+			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+		}
+		if out := res.stdout + res.stderr; !strings.Contains(out, "a killed deploy") {
+			t.Errorf("output %q does not say what was removed", out)
+		}
+		d.wantNoLock(t, "check")
+	})
+	t.Run("unlock with no lock", func(t *testing.T) {
+		d := newDeployerStage(t, wholeCommit, false)
+		if res := d.deployer(nil, "unlock", "check"); res.code != 0 {
+			t.Errorf("exit %d, stderr %q; want 0", res.code, res.stderr)
+		}
+	})
+	t.Run("values set and show", func(t *testing.T) {
+		d := newDeployerStage(t, wholeCommit, false)
+		content := d.example()
+		if res := d.runWith(nil, content, "deployer", "values", "check", "set"); res.code != 0 {
+			t.Fatalf("set: exit %d, stderr %q; want 0", res.code, res.stderr)
+		}
+		if res := d.deployer(nil, "values", "check", "show"); res.code != 0 || res.stdout != content {
+			t.Errorf("show: exit %d, stdout %q; want %q", res.code, res.stdout, content)
+		}
+	})
+	t.Run("resume", func(t *testing.T) {
+		d := newDeployerStage(t, wholeCommit, false)
+		d.eng.addService("nommie-check_backend")
+		if res := d.deployer(nil, "resume", "check"); res.code != 0 {
+			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+		}
+		if got := d.eng.labels("nommie-check_backend"); fmt.Sprint(got) != "[nommie.started-by=automatic]" {
+			t.Errorf("labels %v; want nommie.started-by=automatic", got)
+		}
+	})
+	t.Run("resume with no stack", func(t *testing.T) {
+		d := newDeployerStage(t, wholeCommit, false)
+		if res := d.deployer(nil, "resume", "check"); res.code != 1 {
+			t.Errorf("exit %d, stderr %q; want 1", res.code, res.stderr)
+		}
+	})
+}
+
+// Criterion 4: a failing deploy makes the deployer fail.
+func TestDeployerFailsWhenTheDeployFails(t *testing.T) {
+	d := newDeployerStage(t, wholeCommit, false)
+	d.onHost(d.images[:]...)
+	if res := d.deployer([]string{"DEPLOY_EXIT=1"}, "deploy", "check"); res.code == 0 {
+		t.Error("exit 0 although the deploy failed")
+	}
+}

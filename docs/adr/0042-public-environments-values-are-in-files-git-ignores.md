@@ -1,6 +1,6 @@
 # 42. A public environment's values are in a file git ignores
 
-Status: accepted, on 2026-12-16
+Status: superseded by 49, on 2026-12-17
 
 ## Context
 Public staging and production share one file of differences,

@@ -1,0 +1,26 @@
+# The deployer: the deploy/ folder of one commit, which deploys that
+# commit's images (deploy/deployer). scripts/build-images builds it from the
+# repository root, tagged like the backend, and passes the tag as COMMIT.
+#
+# The scripts are written for bash and the GNU tools, which Debian has and
+# Docker's own Alpine image does not; the Docker command is copied from
+# Docker's image, pinned to the version the hosts run.
+FROM docker:29.10.1-cli AS cli
+
+FROM debian:13-slim
+# Links the image, once published, to its repository.
+LABEL org.opencontainers.image.source="https://github.com/robpatriot/nommie"
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=cli /usr/local/bin/docker /usr/local/bin/docker
+COPY deploy /deploy
+# The tag the image was built with, which names its commit's images. Declared
+# here, so that the layers before it stay cached from one commit to the next.
+ARG COMMIT
+RUN test -n "$COMMIT" && printf '%s\n' "$COMMIT" >/deploy/built-from
+WORKDIR /deploy
+# As root, the one image of this project that is: it holds the host's Docker
+# socket, which belongs to root and to a group whose number differs between
+# hosts, and holding it amounts to root on the host whatever the user.
+ENTRYPOINT ["/deploy/deployer"]

@@ -1,7 +1,8 @@
 # The differences of every public environment, public staging and
 # production alike: a real name, Google sign-in and the ports of the web.
-# Every value comes from deploy/<environment>.env, which git ignores, and
-# none has a fallback: deploy/public.env.example lists them.
+# Every value comes from the environment's values stored in the swarm
+# (deploy/values), and none has a fallback: deploy/public.env.example lists
+# them.
 services:
   backend:
     environment:

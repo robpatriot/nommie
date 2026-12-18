@@ -170,7 +170,7 @@ Reopening any of these is a decision to raise first.
 - The release tests in parallel on CI: note the `release-test` job's
   times over the first few runs on `main`, against 365 s for the job and
   347 s for its `scripts/test e2e --release` step before. The deploy test
-  should pace the step. Its first deploy builds four images while
+  should pace the step. Its first deploy builds five images while
   `TestReleaseBuildImagesPublic` builds its own, under limits set for a
   serial run (150 s for that deploy, 120 s for each step inside
   `deploy/deploy`). A time-out there in the first runs is that contention,
@@ -235,7 +235,7 @@ Reopening any of these is a decision to raise first.
   To redeploy the running staging,
   `BACKEND_REPLICAS=2 IMAGE_TAG=<running tag> deploy/deploy local`. Read
   the tag from `docker service inspect nommie-local_backend`.
-- **A changed deploy without a rebuild:** `docker tag` the three images
+- **A changed deploy without a rebuild:** `docker tag` the four images
   under a new tag and deploy that tag. Remove the tags afterwards.
 - **Cold builds:** `--no-cache` gives each build an empty cache mount of
   its own, so it cannot time builds that share a cache. Time those

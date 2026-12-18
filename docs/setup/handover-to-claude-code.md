@@ -24,7 +24,7 @@ background, not instruction: read a file when work reaches its area.
 | AI players (step 8) | `ai-players-stream.md` | Next: sampling in Reckoner's card play, as version 2.0, with a budget that keeps the longest decision within 50 ms |
 | Sorting decisions into records | `decisions-to-adr.md` | Done for every area but the AI players, the front end, deployment, and the scope and goals |
 | Simulator (step 8) | `simulator-stream.md` | Nothing planned until a player is blocked for want of it |
-| Deployment (steps 9 to 12) | `deployment-stream.md` | The production host cannot be reached for now, so steps 9 to 11 are built on public staging and production is step 12. Step 9 is finished. Next: step 10's unit 1, the deployer started by hand |
+| Deployment (steps 9 to 12) | `deployment-stream.md` | The production host cannot be reached for now, so steps 9 to 11 are built on public staging and production is step 12. Step 9 is finished. Step 10's unit 1, the deployer started by hand, is built. Next: its proof on public staging, then unit 2, polling |
 | Test speed | `test-speed.md` | Next: the release test's and the split's times on CI, then a Go cache that stays current (`test-speed.md`, "Open") |
 
 Steps 1 to 5 of the build order (the skeleton, the streaming spike, the

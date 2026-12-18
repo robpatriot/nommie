@@ -498,7 +498,7 @@ Not yet built:
 ### D-44 — Task runner, toolchains and environment
 
 - **No Caddy in development.** The Vite dev server proxies `/api` to the backend. Caddy runs only in staging and production. Staging is the whole stack in Docker on the development machine, from the production images and on Docker Swarm as production is, so Caddy's configuration is exercised there before it reaches production. It comes in two (D-06): local staging, started by `scripts/staging up`, and public staging. Every environment runs the same custom Caddy image (D-06).
-- **Environment:** load it automatically from a git-ignored `.env` file in development. Commit an example file. Local staging has no env file: its settings are in the stack's files. Public staging and production take their values (the site's name, the OAuth client's id, the admin and the allowlist) from a file of values that git ignores, because the repository is public and they hold the site's name and personal emails; an example of it is committed (D-47). Credentials are in Swarm's secret store in every stack (D-47); local staging's are throwaway values that `scripts/staging` creates. Development and the tests read credentials from files too, as every environment does: throwaway ones, committed in `deploy/dev-secrets/`.
+- **Environment:** load it automatically from a git-ignored `.env` file in development. Commit an example file. Local staging has no env file: its settings are in the stack's files. Public staging and production take their values (the site's name, the OAuth client's id, the admin and the allowlist) from values stored in the swarm, not committed, because the repository is public and they hold the site's name and personal emails; an example of their file is committed (D-47). Credentials are in Swarm's secret store in every stack (D-47); local staging's are throwaway values that `scripts/staging` creates. Development and the tests read credentials from files too, as every environment does: throwaway ones, committed in `deploy/dev-secrets/`.
 
 ### D-46 — Continuous integration from the first commit
 
@@ -540,7 +540,8 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
   - the deployer, by itself (stage two);
   - from the development machine, against the host's Docker over SSH (`DOCKER_HOST=ssh://`);
   - on the host over SSH, by starting the deployer's container by hand.
-- **The script assumes nothing about where it runs.** Its last check asks the site at `127.0.0.1`, which is the host only when the script runs there: from another machine, or inside a container, it must reach the site another way.
+- **The script assumes nothing about where it runs.** Its last check runs in a throwaway container of the deployer's image on the host's network, where `127.0.0.1` is the daemon's host however the script reaches the daemon, and the request goes through the published port. Swarm's tasks are judged settled by the daemon's clock. Decided on 2026-12-17.
+- **Each commit has a deployer image,** holding that commit's `deploy/` folder and published with its other images, so that the scripts match the images they deploy. It is run once for each deploy and exits; a host needs Docker alone, and no deployer ever replaces itself. Versions up to `v2026.12.6` have none. Decided on 2026-12-17.
 - **One deploy at a time for each environment, whichever way it starts.** The lock is an object in the swarm, since the three ways share no file system: a Docker config with a fixed name, made when a deploy starts and removed when it ends. Docker refuses a second of the same name, so a second deploy stops and says the environment is busy. A deploy that is killed leaves it behind, and one command clears it.
   - Without it, a poll during a deploy by hand could start a second deploy and leave one version's pages with another's backend: the hold (stage two) is written only part of the way through a deploy.
 - **Pruning.** On production the deployer removes unused images that carry this project's label, after a deploy that succeeded. The images of the previous deploy are kept, for a rollback while the registry is unreachable. The development machine is pruned by hand: its two stagings and every checkout share one Docker, so no script there can tell which images are unwanted. `scripts/staging reset` and the release test delete no images.
@@ -549,7 +550,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 - **A public environment's images have names of their own,** under the registry's prefix; local staging's have none. The development machine holds both stagings, so with one name a local build could pass for a published image while the registry is down. An emergency build asks for the public names.
 - **A rollback is a new release on the earlier commit.** Give that commit a new version tag and deploy it as any other.
   - It names images already published, so what runs is exactly what ran before.
-  - The deploy script compares its target with the commit that is running. When the target is an ancestor of it, the script reverses its order: the frontend first, then the backends.
+  - The deploy script compares the commit time stamped on the target backend's image with the one running. When the target's is older, the script reverses its order: the frontend first, then the backends. `main` is linear and only GitHub commits to it, by squash, so time order is commit order, and the deployer needs no git history. Decided on 2026-12-17.
   - It goes one deploy back only, and the database is never rolled back (stage three).
 - **A second command runs the whole production stack locally** from the same images, as a check before deploying: `scripts/staging up`, local staging.
 - **The version is the name of a git tag and lives nowhere else.** No file in the repository holds it and no build is given it.
@@ -569,7 +570,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 - **Frontend image:** the built frontend files and the means to copy them. It runs only as the publish step.
 - **Postgres:** the stock official image, pinned to a version, with no changes (D-49). Give it a health check. In a stack no service waits for another (below), so it is the deploy script that puts the migration and the backends after it. Production has no test database.
 - **Define each service once.** Staging and production share one stack definition, with a small file of differences. Development keeps Compose and `.env` (D-44). Decided on 2026-12-16:
-  - Public staging and production share one file of differences, and each has a file of values (its name, its OAuth client), which git ignores and of which an example is committed: the two differ in values alone. Local staging has its own file, whose only additions are the fake identity provider and its own ports.
+  - Public staging and production share one file of differences, and each has its values (its name, its OAuth client), stored in the swarm and of whose file an example is committed: the two differ in values alone. Local staging has its own file, whose only additions are the fake identity provider and its own ports.
   - A check renders each environment with `docker stack config`, which needs no daemon and takes hundredths of a second, and fails on any difference outside a list of allowed ones. It runs in an existing CI job, not a new one.
 - **Give each container only the variables it needs** (D-44).
 - **Two database roles.** An owner role changes the schema and is used only by the migration runner. The backend connects as a restricted role and never holds the owner's credentials.
@@ -590,7 +591,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
   - **No inbound call to deploy:** the deployer polls.
   - **No SSH to the host's Docker from outside:** deploy with the deployer's container, on the host.
   - **No automatic deploys:** the deployer is started by hand for each one.
-- **Each environment's file of values has one authoritative copy,** whichever way a deploy starts. With a copy on the host and another on the development machine, a deploy from the older one would quietly undo a change to the allowlist. Where it lives is not decided (O-43 in `open-items.md`).
+- **Each environment's values have one authoritative copy,** whichever way a deploy starts. With a copy on the host and another on the development machine, a deploy from the older one would quietly undo a change to the allowlist. It is a Docker config in the swarm, which every way of deploying reaches through Docker and which, unlike a secret, can be read back. A value is taken literally and never run. Decided on 2026-12-17.
 
 **Migrations**
 
@@ -626,8 +627,8 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 **Stage two: automatic deployment**
 
 - **The deployer is a container that runs the deploy script.** It is built in three parts, each working before the next begins:
-  1. **By hand:** a person starts it on the host for one deploy, naming the version.
-  2. **Polling:** it stays up, looks at the registry on a schedule and deploys a new version.
+  1. **By hand:** a person starts the version's deployer on the host for one deploy; it deploys its own commit and exits.
+  2. **Polling:** a container of the deployer's image stays up, looks at the registry on a schedule and, for a new version, starts that version's deployer as a container of its own.
   3. **Called:** GitHub calls it when a version is released, and it looks at once.
 - **Each deployer is set to poll, to be called, or neither.** A host that accepts no inbound call polls; one that allows no automatic deploy does neither.
 - **It follows the highest version its environment accepts** (stage one), and deploys when that version's commit is not the one running. A candidate comes before its full version. A rollback is the highest version like any other, so it needs no case of its own.
