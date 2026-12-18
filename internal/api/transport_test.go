@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"strings"
 	"testing"
@@ -29,6 +30,7 @@ func transportServer(t *testing.T) string {
 	return start(t, h).URL
 }
 
+// post sends a request with the headers, as callUnary sends them.
 func post(t *testing.T, url, contentType string, body []byte, header http.Header) (*http.Response, []byte) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, bytes.NewReader(body))
@@ -38,11 +40,7 @@ func post(t *testing.T, url, contentType string, body []byte, header http.Header
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
-	for k, vs := range header {
-		for _, v := range vs {
-			req.Header.Add(k, v)
-		}
-	}
+	maps.Copy(req.Header, requestHeader(header))
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("POST %s: %v", url, err)

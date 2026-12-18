@@ -307,7 +307,9 @@ the game played again, and anything the record reader refuses.
 winning a trick against how often the card then won one. It is a
 diagnostic: how often a card won includes what the player chose to do with
 it, so it shows where the valuation is wrong and never decides what is
-kept.
+kept. `-player` names a player by the label it was played under, so the
+record must have been played with that label. The record replays only under
+the build that played it: play it again before reading it at another.
 
 A sample is one card dealt to a seat a Reckoner holds, in one round; a
 random player's seat gives none. The sample won when its seat played it to

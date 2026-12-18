@@ -132,6 +132,11 @@
     "title": "Nommie n’a pas pu démarrer",
     "retry": "Réessayer"
   },
+  "outdated": {
+    "title": "Place à une page toute neuve ✨",
+    "body": "Nommie a été mis à jour, et cette page est trop ancienne pour suivre. Rechargez-la pour continuer. Vos parties sont en sécurité.",
+    "reload": "Recharger"
+  },
   "toast": {
     "region": "Notifications",
     "dismiss": "Fermer"
@@ -412,7 +417,8 @@
     "AI_NOT_OFFERED": "Un joueur IA de cette table n’est plus disponible. Choisissez-en un autre pour chaque place signalée.",
     "INVALID_CURSOR": "Cette liste a changé. Rechargez-la pour reprendre depuis le début.",
     "NETWORK_ERROR": "Connexion impossible. Vérifiez votre connexion et réessayez.",
-    "UNKNOWN": "Une erreur s’est produite."
+    "UNKNOWN": "Une erreur s’est produite.",
+    "CLIENT_TOO_OLD": "Cette page n’est plus à jour. Rechargez-la pour continuer."
   },
   "settings": {
     "title": "Paramètres",

@@ -1,0 +1,145 @@
+package deployscripts_test
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+type result struct {
+	code           int
+	stdout, stderr string
+}
+
+// run starts a program and reports how it ended. It never fails the test, so
+// that property tests (whose T is not a testing.TB) can use it too. A program
+// that cannot start has code -1.
+func run(dir string, env []string, stdin, name string, args ...string) result {
+	cmd := exec.Command(name, args...)
+	cmd.Dir = dir
+	cmd.Env = env
+	cmd.Stdin = strings.NewReader(stdin)
+	var out, errOut bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &errOut
+	err := cmd.Run()
+	res := result{stdout: out.String(), stderr: errOut.String()}
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+	case errors.As(err, &exit):
+		res.code = exit.ExitCode()
+	default:
+		res.code = -1
+		res.stderr += err.Error()
+	}
+	return res
+}
+
+// baseEnv isolates git and the scripts from the user's own configuration.
+func baseEnv(home string, extra ...string) []string {
+	env := []string{
+		"PATH=" + os.Getenv("PATH"),
+		"HOME=" + home,
+		"LANG=C",
+		"GIT_CONFIG_GLOBAL=/dev/null",
+		"GIT_CONFIG_NOSYSTEM=1",
+		"GIT_AUTHOR_NAME=Test",
+		"GIT_AUTHOR_EMAIL=test@example.invalid",
+		"GIT_COMMITTER_NAME=Test",
+		"GIT_COMMITTER_EMAIL=test@example.invalid",
+	}
+	return append(env, extra...)
+}
+
+// installScript copies a script of deploy/ into dir/deploy. It reads the file
+// itself, so that Go's test cache sees a change to the script.
+func installScript(tb testing.TB, dir, name string) string {
+	tb.Helper()
+	body, err := os.ReadFile(filepath.Join("..", "..", "deploy", name))
+	if err != nil {
+		tb.Fatal(err)
+	}
+	folder := filepath.Join(dir, "deploy")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		tb.Fatal(err)
+	}
+	path := filepath.Join(folder, name)
+	if err := os.WriteFile(path, body, 0o755); err != nil {
+		tb.Fatal(err)
+	}
+	return path
+}
+
+// repo is a temporary git repository on branch main with a bare origin.
+type repo struct {
+	tb      testing.TB
+	dir     string
+	origin  string
+	tmp     string // the scripts' TMPDIR
+	home    string
+	name    string // the environment a deploy-version test names
+	extra   []string
+	eng     *engine // the stand-in for docker, when a test has one
+	counter int
+}
+
+func newRepo(tb testing.TB) *repo {
+	tb.Helper()
+	root := tb.TempDir()
+	r := &repo{
+		tb:     tb,
+		dir:    filepath.Join(root, "repo"),
+		origin: filepath.Join(root, "origin.git"),
+		tmp:    filepath.Join(root, "tmp"),
+		home:   filepath.Join(root, "home"),
+	}
+	for _, d := range []string{r.dir, r.origin, r.tmp, r.home} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			tb.Fatal(err)
+		}
+	}
+	r.git(r.origin, "init", "--quiet", "--bare", "-b", "main")
+	r.git(r.dir, "init", "--quiet", "-b", "main")
+	r.git(r.dir, "remote", "add", "origin", r.origin)
+	return r
+}
+
+func (r *repo) env() []string {
+	env := append([]string{"TMPDIR=" + r.tmp}, r.extra...)
+	if r.eng != nil {
+		env = append(env, r.eng.env()...)
+	}
+	return baseEnv(r.home, env...)
+}
+
+// git runs git in dir and returns its trimmed output.
+func (r *repo) git(dir string, args ...string) string {
+	r.tb.Helper()
+	res := run(dir, r.env(), "", "git", args...)
+	if res.code != 0 {
+		r.tb.Fatalf("git %v: exit %d: %s", args, res.code, res.stderr)
+	}
+	return strings.TrimSpace(res.stdout)
+}
+
+// commit adds an empty commit to the current branch and returns its id.
+func (r *repo) commit() string {
+	r.tb.Helper()
+	r.counter++
+	r.git(r.dir, "commit", "--quiet", "--allow-empty", "-m", "commit "+string(rune('a'+r.counter)))
+	return r.git(r.dir, "rev-parse", "HEAD")
+}
+
+func (r *repo) pushMain() { r.tb.Helper(); r.git(r.dir, "push", "--quiet", "origin", "main") }
+
+func (r *repo) tag(name, commit string) { r.tb.Helper(); r.git(r.dir, "tag", name, commit) }
+
+func (r *repo) pushTag(name string) {
+	r.tb.Helper()
+	r.git(r.dir, "push", "--quiet", "origin", "refs/tags/"+name)
+}

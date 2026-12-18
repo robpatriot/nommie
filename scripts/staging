@@ -7,19 +7,20 @@
 #                           stack's secrets if they are missing, and deploy
 #   scripts/staging down    remove the stacks; the data and the secrets are
 #                           kept, since the data was made with the secrets
-#   scripts/staging reset   down, then remove the data, the secrets and the
-#                           images that were built from uncommitted work
+#   scripts/staging reset   down, then remove the data and the secrets
 #
 # BACKEND_REPLICAS sets the number of backends for up, 1 when unset.
 #
-# There is one local staging for the machine, whichever checkout deploys it,
-# and one command runs at a time. It reads nothing from .env.
+# There is one local staging for the machine, whichever checkout deploys it.
+# Each command holds local staging's lock (deploy/lock) while it changes the
+# stack, and is refused while another holds it: up from when its build is
+# done, through deploy/deploy, and down and reset throughout. It reads
+# nothing from .env.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 STACK=nommie-local
 JOB_STACKS=("$STACK-migrate" "$STACK-publish")
-IMAGES=(nommie-backend nommie-frontend nommie-fakeidp)
 
 # Local staging's credentials: throwaway, for a site on this machine alone.
 # The fake provider takes the same client secret as a flag, in
@@ -32,7 +33,7 @@ declare -A SECRETS=(
   [cloudflare_api_token]=$(printf 'a%.0s' {1..40})
 )
 
-usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; }
 
 [ $# -eq 1 ] || { usage >&2; exit 2; }
 case "$1" in
@@ -40,14 +41,6 @@ case "$1" in
   -h | --help) usage; exit 0 ;;
   *) usage >&2; exit 2 ;;
 esac
-
-# The lock belongs to the stack, not to the checkout: every checkout deploys
-# the same one.
-exec 9>"/tmp/$STACK.lock"
-if ! flock --nonblock 9; then
-  echo "staging: busy: another scripts/staging command is running" >&2
-  exit 1
-fi
 
 log() { printf 'staging: %s\n' "$*" >&2; }
 
@@ -113,14 +106,17 @@ reset() {
       sleep 1
     done
   done
-  local image refs=()
-  for image in "${IMAGES[@]}"; do
-    mapfile -t -O ${#refs[@]} refs < <(
-      docker image ls --format '{{.Repository}}:{{.Tag}}' "$image" | grep -- '-dirty-' || true
-    )
-  done
-  [ ${#refs[@]} -eq 0 ] || docker image rm "${refs[@]}" >/dev/null
-  log "reset: data, secrets and images built from uncommitted work removed"
+  log "reset: data and secrets removed"
 }
 
+# up takes the lock in deploy/deploy, once the build is done.
+if [ "$1" != up ]; then
+  # The traps are set before the lock is taken: a signal that arrives
+  # while it is taken runs its trap only once the id is known.
+  lock_id=
+  trap '[ -z "$lock_id" ] || deploy/lock release local "$lock_id"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  lock_id=$(deploy/lock take local "scripts/staging $1") || exit 1
+fi
 "$1"

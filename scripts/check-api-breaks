@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Compares the API's definitions with those of a base commit, with the rules
+# in buf.yaml, and fails on a change that would break a page already loaded,
+# unless the change also raises the compatibility number in
+# proto/compatibility. The number never goes down. Buf's findings are
+# printed whenever there are any, allowed or not: what broke is for review.
+#
+# Usage: scripts/check-api-breaks [BASE]
+#
+# BASE defaults to the merge base of HEAD and origin/main, so that a branch
+# behind main is not charged with what main has added since.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+case $# in
+  0 | 1) ;;
+  *) echo "usage: scripts/check-api-breaks [BASE]" >&2; exit 2 ;;
+esac
+
+base=${1:-}
+if [ -z "$base" ]; then
+  if ! git rev-parse --verify --quiet origin/main >/dev/null; then
+    echo "origin/main is needed to compare the API definitions with; fetch it: git fetch origin main" >&2
+    exit 1
+  fi
+  base=$(git merge-base HEAD origin/main)
+fi
+if ! git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
+  echo "the base $base is not a commit; fetch it" >&2
+  exit 1
+fi
+
+# whole_number succeeds when its argument is one to nine digits with no
+# leading zero, as scripts/generate requires.
+whole_number() {
+  case $1 in
+    "" | 0* | *[!0-9]* | ??????????*) return 1 ;;
+  esac
+}
+
+now=$(cat proto/compatibility)
+if ! whole_number "$now"; then
+  echo "proto/compatibility must hold one whole number of one to nine digits, with no leading zero" >&2
+  exit 1
+fi
+# A base from before the number existed counts as 0.
+if git cat-file -e "$base:proto/compatibility" 2>/dev/null; then
+  before=$(git show "$base:proto/compatibility")
+  if ! whole_number "$before"; then
+    echo "proto/compatibility at $base does not hold a whole number" >&2
+    exit 1
+  fi
+else
+  before=0
+fi
+if [ "$now" -lt "$before" ]; then
+  echo "the compatibility number never goes down: it is $before at $base, and $now here" >&2
+  exit 1
+fi
+
+# Buf compares with a folder of the base's definitions, which works whatever
+# the depth of the checkout.
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+git archive "$base" proto buf.yaml | tar -x -C "$tmp"
+
+status=0
+buf breaking --against "$tmp" || status=$?
+case $status in
+  0) ;;
+  # Buf exits 100 when it reports findings.
+  100)
+    if [ "$now" -gt "$before" ]; then
+      echo "allowed: the compatibility number rose from $before to $now, so pages built before it are refused and reload" >&2
+    else
+      echo "the API definitions above break pages already loaded. Keep the change compatible, or raise the number in proto/compatibility and run scripts/generate" >&2
+      exit 1
+    fi
+    ;;
+  *)
+    echo "buf breaking failed with exit status $status" >&2
+    exit "$status"
+    ;;
+esac

@@ -21,6 +21,13 @@ its output arrives a batch at a time, as each batch ends.
 ## Tiers
 The backend and the front end each have two tiers:
 - Unit (`--unit`): no network, database or filesystem. Runs in seconds.
+  The script tests (`internal/deployscripts`) are the exception: they run
+  the deploy scripts against real temporary git repositories, the publish
+  step against temporary folders under the system's `sh`, and their
+  questions to the registry against a server on loopback, with no Docker.
+  Where a script would call Docker or `deploy/deploy`, a stand-in on `PATH`
+  or in the repository records the call. They copy each script with `os.ReadFile`, since Go's test cache
+  notices a change only to files the test itself opens.
 - Integration (`--integration`): the area against real neighbours, such as
   the server against a real Postgres.
 
@@ -31,13 +38,19 @@ exit codes.
 
 ## End to end
 - The area `e2e` is the whole app as deployed, tested from outside. It runs
-  against local staging (`docs/staging.md`), and has two parts:
+  against local staging (`docs/staging.md`), and has three parts:
   - `--deploy`: the staging check, the tests of `internal/stagingcheck`,
     which deploy the stack and check it as a whole.
   - `--browser`: real browsers, with Playwright, in `web/e2e/`: a whole
     game (`docs/game-room.md`), and the tests of network faults, which cut
     one person's path to the site (`docs/live-state.md`, "Testing").
-- `scripts/test e2e` runs both. It resets local staging and starts it with
+  - `--release`: the release test, real deploys of versions with
+    `deploy/deploy-version`, a rollback among them, from a temporary
+    repository made from the working tree, and the publishing scripts
+    against a real registry in a container on loopback. It runs only when
+    named, and alone; at its end it deploys again the tag staging ran
+    before.
+- `scripts/test e2e` runs the first two. It resets local staging and starts it with
   two backends from the working tree once, however many parts run, and
   leaves staging running. The staging check runs first: it redeploys the
   backends, and the browser test reads the tasks it left.
@@ -46,10 +59,25 @@ exit codes.
   documents and the Claude Code setup alone, which runs only
   `scripts/check-no-plans` and `scripts/check-doc-paths`
   (`.github/workflows/ci.yml`).
+- CI's `release-test` job runs `--release` on a push to `main` that changes
+  code, and never on a pull request: it is slow, and a commit's images are
+  published only once its run has passed it (`docs/staging.md`,
+  "Publishing").
+- The `staging` job, which runs the first two parts, has a budget of about
+  five minutes, so that it can be a required check. A new slow test goes
+  to `release-test` unless agreed otherwise.
 - The browser tests need Chromium, installed once with
   `pnpm --dir web exec playwright install chromium`. When it fails, a trace
   of each page is left in the folder `test-results` of `web/`, which
-  `pnpm --dir web exec playwright show-trace <file>` opens.
+  `pnpm --dir web exec playwright show-trace <file>` opens. A trace
+  snapshots the page's markup only at each action, so a toast raised during
+  a wait is missing from it; its screencast frames show it, and its network
+  log holds each refused call's body.
+- `scripts/test e2e --browser` prints nothing until it ends: add `-v` for
+  each test's time, and `DEBUG=pw:api` to see how long each wait took.
+  Tracing every test (`-- --trace on`) slows the run enough to hide a
+  timing fault. The backends' log (`docker service logs --since`) shows
+  when each stream opened and ended.
 - The browser tests' files run at once, each on a worker of its own, and
   the tests of one file run in order. A new file shares no person or game
   with the others. The files also share the site's sign-in limit, 10
@@ -57,9 +85,15 @@ exit codes.
   the two files and the staging check leave room for one more person, so a
   third worker would not fit. `scripts/test e2e --browser -- --workers=1`
   gives a serial run.
-- The staging check's files begin with `//go:build staging`. Its tests
+- The staging check's files begin with `//go:build staging`; the release
+  test's with `//go:build staging && release`, so that `--deploy` leaves it
+  out. The staging check's tests
   redeploy, so none runs in parallel, and each leaves two healthy backends
-  on the tag it found.
+  on the tag it found. The release tests run in parallel, all but
+  `TestReleasePullImages`, which stops its registry and wants its port to
+  stay free: only `TestReleaseDeployVersions` deploys, and each of the
+  others has a registry and image tags of its own. A new release test that
+  deploys goes inside that one.
 - These tests alone may wait on real time, because they watch real
   containers and a real browser. Each wait has a limit.
 

@@ -11,7 +11,9 @@ export type SessionState =
   | { readonly status: "signedIn"; readonly user: User }
   | { readonly status: "signedOut" }
   /** The user could not be read, for a reason other than being signed out. */
-  | { readonly status: "failed"; readonly error: ApiError };
+  | { readonly status: "failed"; readonly error: ApiError }
+  /** The server refused this page as too old. Final: only a reload ends it. */
+  | { readonly status: "outdated" };
 
 /**
  * Who is signed in. It is created outside React, which reads it through
@@ -29,6 +31,8 @@ export interface Session {
   readonly load: () => Promise<void>;
   /** Records that nobody is signed in. */
   readonly signedOut: () => void;
+  /** Records that the server refused this page as too old. */
+  readonly outdated: () => void;
   /** Replaces the signed-in user, as the user stream says; else nothing. */
   readonly setUser: (user: User) => void;
 }
@@ -46,7 +50,11 @@ export function createSession(
   let state: SessionState = { status: "loading" };
   const listeners = new Set<() => void>();
 
+  // Once the page is outdated nothing else is recorded: a call already in
+  // flight may still end, and `load` reacts to its own failure after the
+  // client has reported it.
   const set = (next: SessionState) => {
+    if (state.status === "outdated") return;
     state = next;
     for (const listener of listeners) {
       listener();
@@ -94,6 +102,9 @@ export function createSession(
     },
     signedOut() {
       set({ status: "signedOut" });
+    },
+    outdated() {
+      set({ status: "outdated" });
     },
     setUser(user) {
       if (state.status === "signedIn") {

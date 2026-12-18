@@ -36,6 +36,12 @@ const (
 	startupTimeout = 10 * time.Second
 )
 
+// commit is the commit the server was built from. The image's build sets it
+// with the linker, as <commit> or, for a build of uncommitted work,
+// <commit>-dirty-<time>; a build that does not, such as go run, keeps this
+// value.
+var commit = "development"
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -116,7 +122,8 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	if err != nil {
 		return fmt.Errorf("listening on %s: %w", cfg.ListenAddr, err)
 	}
-	return serve(ctx, log, ln, newHandler(log, pool, apiHandler), func() { close(stopping) }, aiTurns.Stop)
+	log.Info("starting", "commit", commit)
+	return serve(ctx, log, ln, newHandler(log, pool, commit, apiHandler), func() { close(stopping) }, aiTurns.Stop)
 }
 
 // openDatabase returns a pool of connections to a database that is reachable

@@ -21,7 +21,11 @@ async function setup(leaveDeleted = false) {
       }),
     },
   });
-  const api = createApi({ transport: server.transport, onSignedOut: vi.fn() });
+  const api = createApi({
+    transport: server.transport,
+    onSignedOut: vi.fn(),
+    onTooOld: vi.fn(),
+  });
   const clock = createFakeClock();
   const toasts = createToasts(clock);
   const games = createGames(

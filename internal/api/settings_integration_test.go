@@ -21,7 +21,7 @@ func (g *gameEnv) users() nommiev1connect.UserServiceClient {
 	g.t.Helper()
 	hc := &http.Client{}
 	g.t.Cleanup(hc.CloseIdleConnections)
-	return nommiev1connect.NewUserServiceClient(hc, g.base)
+	return nommiev1connect.NewUserServiceClient(hc, g.base, compatible())
 }
 
 // me returns what GetMe answers the person.

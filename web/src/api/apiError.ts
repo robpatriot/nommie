@@ -23,6 +23,15 @@ export const ERROR_CODES: readonly ApiErrorCode[] = [
 ];
 
 /**
+ * Whether a failure is one the API's client reports to the app, which
+ * reacts to it once for every call: nobody is signed in, or the page is too
+ * old to be served. A call or stream that fails so is not retried.
+ */
+export function reportedToApp(error: ApiError): boolean {
+  return error.code === "UNAUTHENTICATED" || error.code === "CLIENT_TOO_OLD";
+}
+
+/**
  * The one shape of every failure of a call to the server: the code, the
  * parameters its message needs, and the trace id under which the server
  * logged it. The message a person reads is built from the code and the

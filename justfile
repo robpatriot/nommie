@@ -103,7 +103,6 @@ staging:
 staging-down:
     @scripts/staging down
 
-# Remove local staging's stacks, its data and the images built from
-# uncommitted work.
+# Remove local staging's stacks, its data and its secrets.
 staging-reset:
     @scripts/staging reset

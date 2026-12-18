@@ -65,6 +65,18 @@ func TestHealthEndpointsAreNotServed(t *testing.T) {
 	}
 }
 
+func TestPublishRecordsAreNotServed(t *testing.T) {
+	for _, path := range []string{"/.meta/published", "/.meta/", "/.meta"} {
+		resp, body := getBody(t, path, nil)
+		if resp.StatusCode != http.StatusNotFound {
+			t.Errorf("GET %s = %d, want 404", path, resp.StatusCode)
+		}
+		if strings.Contains(body, ".js") {
+			t.Errorf("GET %s body names an asset:\n%s", path, body)
+		}
+	}
+}
+
 // Criterion 14.
 func TestMissingFilesAnd404sAndFallback(t *testing.T) {
 	resp, _ := getBody(t, "/assets/no-such-file-0123456789.js", nil)

@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Adds a version to the published images of this checkout's commit:
+#
+#   scripts/publish-version <version>
+#
+# Run by CI on the push of a version's tag, in a checkout of that tag. Each
+# of nommie-caddy, nommie-frontend, nommie-deployer and nommie-backend under
+# the registry's prefix (deploy/registry) gets a tag named after the
+# version, naming the same manifest as the commit's: all but Caddy tagged
+# with HEAD, Caddy with a hash of deploy/Dockerfile.caddy. The registry alone then
+# says what a version consists of. git's tags are not looked at.
+#
+# A tag in the registry is written once. The registry is asked about all eight
+# names first (deploy/ask-registry), and nothing is tagged unless every one
+# of the commit's images is present and every version's tag is absent or
+# already names the same digest. Run again, it changes nothing. The backend
+# is tagged last, so that its tag means the others are there.
+#
+# A version pushed before its commit's images are published is refused: run
+# the job again once they are.
+#
+# REGISTRY_USER and REGISTRY_PASSWORD, when set, are passed to the registry
+# for its token; the tags are written with Docker's own login.
+#
+# Exit: 0 every image tagged, 1 refused or failed, 2 usage error.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+log() { printf '%s publish-version: %s\n' "$(date +%T)" "$*" >&2; }
+refuse() { echo "publish-version: $*" >&2; exit 1; }
+
+[ $# -eq 1 ] || { echo "usage: scripts/publish-version <version>" >&2; exit 2; }
+version=$1
+deploy/check-version "$version" || exit 2
+
+commit=$(git rev-parse HEAD)
+prefix=$(cat deploy/registry)/
+caddy_tag=$(sha256sum deploy/Dockerfile.caddy | cut -c1-12)
+# Each image's name and the tag the commit gave it.
+sources=("nommie-caddy:$caddy_tag" "nommie-frontend:$commit" "nommie-deployer:$commit" "nommie-backend:$commit")
+
+declare -A digests
+to_tag=() stopped=0
+for source in "${sources[@]}"; do
+  name=${source%%:*}
+  answer=$(deploy/ask-registry "$prefix$source")
+  if [[ $answer != present\ * ]]; then
+    echo "publish-version: the registry's answer about $prefix$source is $answer, not present" >&2
+    stopped=1
+    continue
+  fi
+  digests[$source]=${answer#present }
+  target=$prefix$name:$version
+  answer=$(deploy/ask-registry "$target")
+  case $answer in
+    absent) to_tag+=("$source") ;;
+    "present ${digests[$source]}") log "$target names $prefix$source already" ;;
+    present\ *)
+      echo "publish-version: $target names ${answer#present }, not $prefix$source (${digests[$source]})" >&2
+      stopped=1
+      ;;
+    *)
+      echo "publish-version: the registry's answer about $target is $answer: nothing is tagged" >&2
+      stopped=1
+      ;;
+  esac
+done
+[ $stopped -eq 0 ] || exit 1
+
+for source in "${to_tag[@]}"; do
+  target=$prefix${source%%:*}:$version
+  log "tagging $prefix$source as $target"
+  # A single source is copied as it is: by default buildx would wrap it in
+  # an index, which has a digest of its own.
+  docker buildx imagetools create --progress none --prefer-index=false \
+    --tag "$target" "$prefix$source@${digests[$source]}" >&2
+  answer=$(deploy/ask-registry "$target")
+  [ "$answer" = "present ${digests[$source]}" ] ||
+    refuse "$target is $answer after tagging, not ${digests[$source]}"
+done
+log "$version is published as $commit"

@@ -1,11 +1,12 @@
 version: "2"
 
-# Integration tests and the staging check are behind build tags
-# (docs/testing.md); lint them too.
+# Integration tests, the staging check and the release test are behind
+# build tags (docs/testing.md); lint them too.
 run:
   build-tags:
     - integration
     - staging
+    - release
 
 linters:
   enable:

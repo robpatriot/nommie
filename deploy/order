@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Says in which order a deploy replaces the parts of a site, from the commit
+# times of the backend's image that runs now and of the one it is to run:
+#
+#   deploy/order <running time> <target time>
+#
+# Each time is the label nommie.commit-time of a backend's image, whole
+# seconds since 1970. It prints one word:
+#
+#   rollback   the target's commit is older than the running one's: the front
+#              end is published before the backends are replaced, so that
+#              no page is newer than the backend that answers it
+#   ordinary   the target's commit is as old or newer
+#   unknown    a time is empty or not a whole number, as for an image built
+#              before images carried the label. The caller uses the
+#              ordinary order.
+#
+# main is linear and only GitHub commits to it, by squash, so the order of
+# commit times is the order of the commits. Neither side needs the history.
+set -euo pipefail
+
+[ $# -eq 2 ] || { echo "usage: deploy/order <running time> <target time>" >&2; exit 2; }
+running=$1 target=$2
+
+if ! [[ $running =~ ^[0-9]+$ && $target =~ ^[0-9]+$ ]]; then
+  echo unknown
+elif ((10#$target < 10#$running)); then
+  echo rollback
+else
+  echo ordinary
+fi

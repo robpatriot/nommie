@@ -32,7 +32,11 @@ function setup() {
   const streams: LobbyStreams = driveStreams();
   const server = createFakeServer({ lobby: { watchLobby: streams.handler } });
   const onSignedOut = vi.fn();
-  const api = createApi({ transport: server.transport, onSignedOut });
+  const api = createApi({
+    transport: server.transport,
+    onSignedOut,
+    onTooOld: vi.fn(),
+  });
   const d = deps();
   const lobby = watchLobby(api, d);
   open.push(lobby);
@@ -208,6 +212,7 @@ describe("the lobby holder", () => {
     const api = createApi({
       transport: server.transport,
       onSignedOut: vi.fn(),
+      onTooOld: vi.fn(),
     });
     const d = deps();
     const lobby = createLobby(api, d);

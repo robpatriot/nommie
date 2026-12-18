@@ -5,8 +5,9 @@
 # and the publish step are stacks of their own, migrate.yaml and
 # publish.yaml.
 #
-# Read from the deploy's environment: IMAGE_TAG, CADDY_TAG,
-# BACKEND_REPLICAS, STACK, DIFFERENCES, CADDYFILE_HASH and DYNAMIC_DNS_HASH.
+# Read from the deploy's environment: IMAGE_PREFIX, IMAGE_TAG, CADDY_TAG,
+# BACKEND_REPLICAS, STACK, DIFFERENCES, CADDYFILE_HASH, DYNAMIC_DNS_HASH,
+# DEPLOY_STARTED_BY, DEPLOY_ENVIRONMENT and POLLER_REPLICAS.
 # Nothing else, so that no development setting from .env reaches a stack.
 #
 # Every credential is a secret of the swarm, made before the first deploy
@@ -47,7 +48,7 @@ services:
     logging: *logging
 
   backend:
-    image: nommie-backend:${IMAGE_TAG:?}
+    image: ${IMAGE_PREFIX?}nommie-backend:${IMAGE_TAG:?}
     environment:
       # The restricted role, which reads and writes rows and nothing else.
       DATABASE_URL: postgres://nommie_app@postgres:5432/nommie
@@ -73,6 +74,13 @@ services:
     stop_grace_period: 15s
     deploy:
       replicas: ${BACKEND_REPLICAS:-1}
+      # Whether a person started the deploy, which holds the environment
+      # until deploy/resume. Set here, since a deploy of the stack replaces
+      # a label set any other way; manual when unsaid, so that a way of
+      # deploying that says nothing holds. A label under deploy belongs to
+      # the service, not its tasks, so changing it replaces none.
+      labels:
+        nommie.started-by: ${DEPLOY_STARTED_BY:-manual}
       update_config:
         # A new backend is ready before an old one stops.
         parallelism: 1
@@ -83,7 +91,7 @@ services:
   caddy:
     # Tagged by its Dockerfile, so that a deploy replaces Caddy only when
     # Caddy itself changed.
-    image: nommie-caddy:${CADDY_TAG:?}
+    image: ${IMAGE_PREFIX?}nommie-caddy:${CADDY_TAG:?}
     configs:
       - source: caddyfile
         target: /etc/caddy/Caddyfile
@@ -95,6 +103,22 @@ services:
       # The publish step is the only writer.
       - site:/srv:ro
       - caddy-data:/data
+    logging: *logging
+
+  poller:
+    # Deploys each new version the environment accepts (deploy/poll), from
+    # the deployer's image of the version deployed, so that every deploy
+    # replaces it. It has no replica unless the environment polls: a stack
+    # cannot leave a service out. It listens to nothing. Swarm's default
+    # update stops the old task before it starts the new one, so two pollers
+    # never run together.
+    image: ${IMAGE_PREFIX?}nommie-deployer:${IMAGE_TAG:?}
+    command: ["poll", "${DEPLOY_ENVIRONMENT:?}"]
+    volumes:
+      # The host's Docker, which amounts to root on the host.
+      - /var/run/docker.sock:/var/run/docker.sock
+    deploy:
+      replicas: ${POLLER_REPLICAS:-0}
     logging: *logging
 
 networks:

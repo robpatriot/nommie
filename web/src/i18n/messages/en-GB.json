@@ -132,6 +132,11 @@
     "title": "Nommie couldn’t start",
     "retry": "Try again"
   },
+  "outdated": {
+    "title": "Time for a fresh page ✨",
+    "body": "Nommie has been updated, and this page is too old to keep up. Reload to carry on. Your games are safe.",
+    "reload": "Reload"
+  },
   "toast": {
     "region": "Notifications",
     "dismiss": "Dismiss"
@@ -412,7 +417,8 @@
     "AI_NOT_OFFERED": "An AI player at this table is no longer available. Choose another for each seat marked.",
     "INVALID_CURSOR": "This list has changed. Reload it to start again from the top.",
     "NETWORK_ERROR": "Couldn’t connect. Check your connection and try again.",
-    "UNKNOWN": "Something went wrong."
+    "UNKNOWN": "Something went wrong.",
+    "CLIENT_TOO_OLD": "This page is out of date. Reload it to carry on."
   },
   "settings": {
     "title": "Settings",

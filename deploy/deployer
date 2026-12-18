@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# The entry point of the deployer's image, nommie-deployer, which holds the
+# deploy/ folder of the commit it was built from and deploys that commit's
+# images. It is run once for each command, with the socket of the host's
+# Docker:
+#
+#   docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+#     <registry>/nommie-deployer:<version> <command>
+#
+# Commands:
+#   deploy <environment> [--images-on-host]
+#                        deploy this commit's images (deploy/deploy). For a
+#                        public environment they are first brought to the
+#                        host from the registry (deploy/pull-images), whose
+#                        holding them is the proof that CI passed.
+#                        --images-on-host asks no registry: every image must
+#                        be on the host already. Refused with
+#                        DEPLOY_STARTED_BY=automatic.
+#   resume <environment> lift the hold on the environment (deploy/resume)
+#   unlock <environment> remove a lock left by a deploy killed outright
+#                        (deploy/lock clear)
+#   values <environment> show|set
+#                        show or store the environment's values
+#                        (deploy/values); set reads standard input, which
+#                        docker run passes on with -i
+#   status <environment> say where the environment stands: what runs,
+#                        whether it is held or polls, and how the last
+#                        automatic deploy ended (deploy/status)
+#   poll <environment> [--once]
+#                        deploy each new version the environment accepts
+#                        (deploy/poll): what the poller's service runs.
+#                        --once looks once and exits
+#
+# BACKEND_REPLICAS, DEPLOY_STARTED_BY, REGISTRY_USER and REGISTRY_PASSWORD
+# are read as deploy/deploy and deploy/pull-images read them, and ACCEPTS
+# and POLL_INTERVAL as deploy/poll reads them, passed with -e.
+#
+# Exit: that of the command; 2 usage error.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+# The header, up to its first line that is not a comment.
+usage() { sed -n '2,/^[^#]/p' "./${0##*/}" | sed '$d; s/^# \{0,1\}//'; }
+usage_error() { [ $# -eq 0 ] || echo "deployer: $*" >&2; usage >&2; exit 2; }
+log() { printf '%s deployer: %s\n' "$(date +%T)" "$*" >&2; }
+
+images_on_host=0 once=0
+args=()
+for arg in "$@"; do
+  case $arg in
+    -h | --help) usage; exit 0 ;;
+    --images-on-host) images_on_host=1 ;;
+    --once) once=1 ;;
+    -*) usage_error "unknown flag: $arg" ;;
+    *) args+=("$arg") ;;
+  esac
+done
+[ ${#args[@]} -gt 0 ] || usage_error
+command=${args[0]}
+[ "$command" = deploy ] || [ $images_on_host -eq 0 ] || usage_error "--images-on-host goes with deploy alone"
+[ "$command" = poll ] || [ $once -eq 0 ] || usage_error "--once goes with poll alone"
+
+case $command in
+  deploy)
+    [ ${#args[@]} -eq 2 ] || usage_error
+    env_name=${args[1]}
+    [[ $env_name =~ ^[a-z][a-z0-9-]*$ ]] ||
+      usage_error "an environment's name is lower-case letters, digits and hyphens"
+    if [ $images_on_host -eq 1 ] && [ "${DEPLOY_STARTED_BY:-}" = automatic ]; then
+      usage_error "--images-on-host is for a person alone: it passes over the proof that CI passed"
+    fi
+    # The tag scripts/build-images gave this image, which names every image
+    # of its commit. The name the container was started under plays no part.
+    tag=$(cat built-from)
+    if [ $images_on_host -eq 1 ]; then
+      log "--images-on-host: no registry is asked; every image must be on the host already"
+    elif [ "$env_name" != local ] && [[ $tag =~ ^[0-9a-f]{40}$ ]]; then
+      ./pull-images "$tag"
+    fi
+    # exec, so that deploy/deploy is process 1 and gets the stop signal.
+    IMAGE_TAG=$tag exec ./deploy "$env_name"
+    ;;
+  resume)
+    [ ${#args[@]} -eq 2 ] || usage_error
+    exec ./resume "${args[1]}"
+    ;;
+  unlock)
+    [ ${#args[@]} -eq 2 ] || usage_error
+    exec ./lock clear "${args[1]}"
+    ;;
+  values)
+    [ ${#args[@]} -eq 3 ] || usage_error
+    exec ./values "${args[1]}" "${args[2]}"
+    ;;
+  status)
+    [ ${#args[@]} -eq 2 ] || usage_error
+    exec ./status "${args[1]}"
+    ;;
+  poll)
+    [ ${#args[@]} -eq 2 ] || usage_error
+    if [ $once -eq 1 ]; then exec ./poll "${args[1]}" --once; fi
+    exec ./poll "${args[1]}"
+    ;;
+  ask-site)
+    # For deploy/deploy alone: its last check, run in a container of this
+    # image on the host's network.
+    [ ${#args[@]} -eq 2 ] || usage_error
+    exec ./ask-site "${args[1]}"
+    ;;
+  *) usage_error "unknown command: $command" ;;
+esac

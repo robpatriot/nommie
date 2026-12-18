@@ -20,7 +20,9 @@ jobs:
   # steps one by one: the ruleset on main requires checks and
   # vulnerabilities, a required check that never reports blocks the merge,
   # and one skipped as a whole counts as passed, even when the run was
-  # cancelled before it began.
+  # cancelled before it began. release-test and publish, which run only on
+  # main, are the exception: they are skipped as a whole, so that a change
+  # to documents publishes no images.
   #
   # The checks made before a merge are split between this job and
   # backend-tests so that they run at once; the checks job gates on both.
@@ -32,7 +34,8 @@ jobs:
         with:
           persist-credentials: false
           # The commit under test and its first parent, which the next
-          # step compares.
+          # step compares, and with whose API definitions the lint compares
+          # the commit's.
           fetch-depth: 2
       - id: scope
         run: scripts/ci-docs-only >> "$GITHUB_OUTPUT"
@@ -80,7 +83,11 @@ jobs:
           setup_only: true
       - if: steps.scope.outputs.docs_only != 'true'
         run: pnpm --dir web install --frozen-lockfile
+      # The commit under test is a pull request's merge with main, or on
+      # main the squashed commit: either way its first parent is the base.
       - if: steps.scope.outputs.docs_only != 'true'
+        env:
+          API_BASE: HEAD^1
         run: scripts/lint
       - if: steps.scope.outputs.docs_only != 'true'
         run: scripts/generate --check
@@ -203,7 +210,10 @@ jobs:
         run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
       # Caddy's image takes about a minute to build and changes only with
       # its Dockerfile, so it is kept in the cache, keyed by that file.
-      # scripts/build-images builds it only when it is not loaded.
+      # scripts/build-images builds it only when it is not loaded. A job
+      # that fails saves nothing, and a pull request's cache serves that
+      # pull request alone: after a change to the file, other pull requests
+      # and main build Caddy until a staging job on main passes.
       - if: steps.scope.outputs.docs_only != 'true'
         id: caddy-image
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -214,14 +224,30 @@ jobs:
         run: docker load --quiet --input ~/caddy-image.tar
       # Without --allow-dirty, on a clean checkout: the build refuses
       # nothing and tags by the commit. The check's own build then finds
-      # every layer already built.
+      # every image already built, and builds none.
       - if: steps.scope.outputs.docs_only != 'true'
         run: scripts/build-images
+      # On main, the images tested here are the ones the publish job
+      # pushes: built again, they could differ, since base images are
+      # pinned by tag. Saved before the tests, which may tag images.
+      - if: steps.scope.outputs.docs_only != 'true' && github.event_name == 'push'
+        run: |
+          docker save --output ~/images.tar "nommie-backend:$GITHUB_SHA" "nommie-frontend:$GITHUB_SHA" \
+            "nommie-deployer:$GITHUB_SHA" \
+            "nommie-caddy:$(sha256sum deploy/Dockerfile.caddy | cut -c1-12)"
       # Saved by the cache step when the job ends.
       - if: steps.scope.outputs.docs_only != 'true' && steps.caddy-image.outputs.cache-hit != 'true'
         run: docker save --output ~/caddy-image.tar "nommie-caddy:$(sha256sum deploy/Dockerfile.caddy | cut -c1-12)"
       - if: steps.scope.outputs.docs_only != 'true'
         run: scripts/test e2e
+      # Kept long enough for a failed publish job to be run again.
+      - if: steps.scope.outputs.docs_only != 'true' && github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images
+          path: ~/images.tar
+          retention-days: 7
+          if-no-files-found: error
       # The browser test's trace of each page, kept when it fails.
       - if: failure() && steps.scope.outputs.docs_only != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -229,3 +255,85 @@ jobs:
           name: browser-test-results
           path: web/test-results/
           if-no-files-found: ignore
+
+  # Whether a push to main changed only documents, for the conditions of
+  # release-test and publish. A job's condition cannot run a step, and this one ends in
+  # seconds, so release-test still runs beside staging.
+  scope:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The commit under test and its first parent, which the next
+          # step compares.
+          fetch-depth: 2
+      - id: scope
+        run: scripts/ci-docs-only >> "$GITHUB_OUTPUT"
+
+  # Real deploys of versions on local staging, a rollback among them
+  # (docs/staging.md). Slow, so run after a merge and not on pull requests.
+  # The publish job waits for it, so a commit whose run did not pass it has
+  # no images to deploy. Skipped on every pull request, so it must never be
+  # a required check.
+  release-test:
+    needs: scope
+    if: github.event_name == 'push' && needs.scope.outputs.docs_only == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # No cache: see the lint job.
+          cache: false
+      - run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
+      # Caddy's image, as the staging job keeps it. That job saves it.
+      - id: caddy-image
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/caddy-image.tar
+          key: caddy-image-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('deploy/Dockerfile.caddy') }}
+      - if: steps.caddy-image.outputs.cache-hit == 'true'
+        run: docker load --quiet --input ~/caddy-image.tar
+      - run: scripts/test e2e --release
+
+  # Publishes the images the staging job built and tested, once every other
+  # job has passed: an image in the registry is the proof that CI passed,
+  # which deploy/deploy-version asks for before it deploys. It builds
+  # nothing. A tag in the registry is written once (scripts/publish-images).
+  publish:
+    needs: [scope, checks, vulnerabilities, staging, release-test]
+    if: github.event_name == 'push' && needs.scope.outputs.docs_only == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+          path: ~/images
+      - run: docker load --quiet --input ~/images/images.tar
+      # Asked anonymously, the registry denies a package that is private or
+      # does not exist yet, and a denied answer stops a push: so the
+      # scripts ask with the job's token too.
+      - env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$REGISTRY_PASSWORD" | docker login ghcr.io --username "$REGISTRY_USER" --password-stdin
+      - env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/publish-images "$GITHUB_SHA"

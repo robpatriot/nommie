@@ -85,16 +85,42 @@ seat, rather than derived, needs a field on the seat's row and on the API's
 keeps the name the identity provider gave at sign-up. The settings page
 would be its home.
 
+## Offsite backups
+
+**The problem.** Finished games are kept indefinitely and the database holds
+real accounts, but its only copy is the Docker volume on the host. Losing
+the disk or the volume loses everything.
+
+**The idea.** A nightly job dumps the database with `pg_dump`, compresses
+and encrypts the dump, and uploads it to object storage off the host.
+
+**Points for its design.**
+
+- Encrypt before upload, with `age`, to a public key: the dump holds
+  people's email addresses. The host holds only the public key, so it can
+  make a backup and cannot read one. The private key is kept off the host.
+- Store the dumps in Cloudflare R2, with a key that can only write to that
+  one bucket. Check R2's free terms first; Backblaze B2 is the alternative.
+  Public staging may need a bucket apart from production's.
+- A rule on the bucket deletes each dump after 30 days, so that stored
+  backups never grow without bound.
+- The job is a short script of the project's own in a small image, not a
+  ready-made backup image. It runs as a stack of its own, so that a fault in
+  it never stops a deploy.
+- A missed run goes unnoticed unless something watches for it. The script
+  calls a heartbeat address after each success if one is set.
+- A script restores a chosen dump into a database. Prove it once for real:
+  download a dump, load it into a scratch Postgres with that script, and
+  check the row counts. Repeat after any change to the job or the script.
+
 ## Monitoring
 
 Logs are the only observability: structured, one line per request,
 carrying the trace id, and kept by the container runtime.
 
-- **External monitoring.** An uptime check, and a receiver for the backup
-  job's heartbeat. The job already calls a heartbeat address after each
-  success when one is set. Until a receiver exists, a backup job that stops
-  goes unnoticed, and that is the main risk to stored games. The uptime
-  check would fetch the public version endpoint, since `/healthz` and
+- **External monitoring.** An uptime check and, once there are offsite
+  backups, a receiver for their job's heartbeat, without which a job that
+  stops goes unnoticed. The uptime check would fetch the public version endpoint, since `/healthz` and
   `/readyz` are private behind Caddy.
 - **Error reporting to a service** such as Sentry.
 - **Metrics and dashboards,** part of learning how the system scales. The
@@ -106,3 +132,73 @@ carrying the trace id, and kept by the container runtime.
   which points to streams that are not being closed.
 - Each of these is an optional container, so a fault in one never stops a
   deploy: production must run without them.
+
+## The deploy's status on the admin page
+
+**The problem.** Whether an automatic deploy ran, failed or waits behind a
+hold is seen only on the host: the deployer's `status` command, the
+poller's log and the kept container of the last automatic deploy
+(`docs/staging.md`, "Polling").
+
+**The idea.** Show the lines `status` prints on the admin page.
+
+**What it must allow for.**
+
+- The backend holds no Docker socket, and must not: the status has to be
+  handed to it, by the poller or by something else that reads it.
+- The page cannot show a failure that takes the site down.
+- A poller that is not running cannot report itself. A page or a message
+  fed by the poller must take its silence for the fault, or read the state
+  from outside it, as `status` does.
+
+## A poll interval to suit how often versions come
+
+**The problem.** The poller asks the registry for its list of versions
+every 60 seconds, in every environment: over half a million looks a year.
+Once development settles, a version may come a few times a year, and
+almost every look finds nothing. Each look is small, but it is requests to
+the registry and to Docker for nothing, on a host that may be an external
+party's.
+
+**The idea.** Look far less often: an interval of hours, or one stored with
+the environment's other values (`docs/staging.md`, "The files"), beside
+`SITE_DEPLOYS` and `SITE_ACCEPTS`, so that each environment chooses.
+`POLL_INTERVAL` already sets it; nothing gives it today.
+
+**What it must allow for.**
+
+- The interval is also the longest wait between tagging a version and its
+  deploy starting. An hour is fine for a release planned in advance; an
+  urgent fix would be deployed by hand, which needs no poll.
+- Every stored value must be written: `deploy/values` refuses a file that
+  lacks one, and `scripts/check-environments` refuses a fallback. Every
+  environment's values are then stored again before its next deploy. A
+  fixed longer interval in `deploy/stack.yaml` avoids that.
+
+## An entry point for GitHub to call the deployer
+
+**The problem.** A poller finds a new version only at its next look, so a
+tagged version waits up to one interval before its deploy starts. A host
+that can accept an inbound call could start the deploy at once.
+
+**The idea.** When a version is released, GitHub calls the host, and the
+poller's look runs now. The call carries no instruction: it only makes the
+deployer look, and the deployer learns what to deploy from the registry.
+`deploy/poll --once` is already that look, written so that anything can
+trigger it; the poller listens to nothing today. A host that accepts no
+inbound call keeps polling.
+
+**What it must settle.**
+
+- Whether the call arrives through Caddy on a path of its own, with a rate
+  limit, or another way.
+- Whether it is signed.
+- Whether what listens is kept apart from what holds Docker's control
+  socket, which amounts to control of the host, and whether a proxy limits
+  what that socket allows. The deployer started by hand has none: it must
+  create services, which can mount the host's disk, so a filter by kind of
+  request limits little.
+- A service of the host outside Docker, such as a systemd unit, is ruled
+  out: nothing is installed on a host that may be an external party's.
+- CI must hold no credential that can change an environment.
+- Each version is still started once, whether by a poll or a call.

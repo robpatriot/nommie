@@ -1,0 +1,61 @@
+# The questions deploy/poll and deploy/status ask about an environment,
+# sourced by both with env_name set. No answer is never taken for "none":
+# what may be absent is listed with a filter and compared in full, since an
+# inspection fails alike for a thing that is not there and for a Docker that
+# cannot be asked. Every function fails when Docker cannot be asked.
+
+backend=nommie-${env_name}_backend
+poller=nommie-${env_name}_poller
+lock_config=nommie-${env_name}_deploy-lock
+record_config=nommie-${env_name}_automatic-deploy
+deploy_container=nommie-${env_name}-automatic-deploy
+
+# listed KIND NAME returns 0 when the swarm has a service or a config of
+# that name, 1 when it has none, and 2 when it cannot be asked. The filter
+# matches a prefix.
+listed() {
+  local names
+  names=$(docker "$1" ls --filter "name=$2" --format '{{.Name}}') || return 2
+  grep -qxF -- "$2" <<<"$names"
+}
+
+# started_by prints the backend service's label nommie.started-by.
+started_by() {
+  docker service inspect "$backend" --format '{{index .Spec.Labels "nommie.started-by"}}'
+}
+
+# running_tag prints the tag of the image the backend service runs, the
+# commit it was built from: without its digest and without everything up to
+# the last colon.
+running_tag() {
+  local image
+  image=$(docker service inspect "$backend" --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}') || return 1
+  image=${image%%@*}
+  echo "${image##*:}"
+}
+
+# backend_replicas prints the number of backends the service wants.
+backend_replicas() {
+  docker service inspect "$backend" --format '{{.Spec.Mode.Replicated.Replicas}}'
+}
+
+# record prints the record of the last automatic deploy, "<UTC time>
+# <version>", or nothing when there is none.
+record() {
+  local found=0 data
+  listed config "$record_config" || found=$?
+  case $found in 1) return 0 ;; 2) return 1 ;; esac
+  data=$(docker config inspect "$record_config" --format '{{json .Spec.Data}}') || return 1
+  tr -d '"\n' <<<"$data" | base64 -d | head -n 1
+}
+
+# deploy_container_state prints "<state> <exit code> <version>" of the
+# container of the last automatic deploy, the version from its label, or
+# nothing when there is none. The name filter matches any part of a name.
+deploy_container_state() {
+  local names
+  names=$(docker ps --all --filter "name=$deploy_container" --format '{{.Names}}') || return 1
+  grep -qxF -- "$deploy_container" <<<"$names" || return 0
+  docker container inspect "$deploy_container" \
+    --format '{{.State.Status}} {{.State.ExitCode}} {{index .Config.Labels "nommie.automatic-deploy"}}'
+}

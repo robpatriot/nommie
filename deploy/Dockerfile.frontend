@@ -16,12 +16,12 @@ COPY web/ ./
 RUN pnpm build
 
 FROM busybox:1.37
+# Links the image, once published, to its repository.
+LABEL org.opencontainers.image.source="https://github.com/robpatriot/nommie"
 COPY --from=build /web/dist /dist
 # A new, empty volume takes the owner of the folder it is first mounted over,
 # which is how this user can write the volume at /site.
 RUN mkdir /site && chown 65532:65532 /site
 USER 65532:65532
-# The assets first, then index.html by a rename, so that no page is served
-# that names a file not yet copied. Old assets stay: a page loaded before
-# this deploy still names them.
-CMD ["sh", "-c", "set -e; mkdir -p /site/assets; cp -R /dist/assets/. /site/assets/; cp /dist/index.html /site/index.html.new; mv /site/index.html.new /site/index.html; echo published"]
+COPY deploy/publish /usr/local/bin/publish
+CMD ["publish"]

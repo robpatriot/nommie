@@ -1,6 +1,6 @@
 # Handover: where the work stands
 
-Last updated 2026-12-15. This folder is temporary: delete it once the setup
+This folder is temporary: delete it once the setup
 stages below are finished.
 
 ## Read first
@@ -19,16 +19,13 @@ background, not instruction: read a file when work reaches its area.
 
 | Track | File | Where it stands |
 |---|---|---|
-| Back end: the API and sign-in (step 6) | `backend-stream.md` | Built, public staging last: in review. After its merge every checkout updates `.env` once and public staging is deployed by hand (`backend-stream.md`). Left: the points open in `backend-stream.md` |
-| Front end (step 7) | `frontend-stream.md` | All eight steps done, the guide last. Left: the points open in any step (`frontend-stream.md`) |
+| Back end: the API and sign-in (step 6) | `backend-stream.md` | Built. Left: the points open in `backend-stream.md` |
+| Front end (step 7) | `frontend-stream.md` | Built. Left: the points open in `frontend-stream.md` |
 | AI players (step 8) | `ai-players-stream.md` | Reckoner 2.0 samples its card play under a budget of counted work, about 17 points stronger than 1.0. Next: sampled bidding, designed in a session of its own |
 | Sorting decisions into records | `decisions-to-adr.md` | Done for every area but the AI players, the front end, deployment, and the scope and goals |
-| Simulator (step 8) | `simulator-stream.md` | First version complete. Further work only when a player is blocked for want of it |
-| Deployment (steps 9 to 11) | `deployment-stream.md` | Local and public staging are built on Swarm, with the deploy script, the secrets and the file of differences production will use. Next: step 9, production, a separate step with its own design session |
-| Test speed | `test-speed.md` | Three units on CI's e2e job are done, the integration tier plays one whole game, the `checks` job is split in two that run at once, and the browser tests stay on two workers after ten CI runs. Next: the split's times once its caches are warm, then a Go cache that stays current (`test-speed.md`, "Open") |
-
-Steps 1 to 5 of the build order (the skeleton, the streaming spike, the
-engine, the AI player interface, storage) are finished.
+| Simulator (step 8) | `simulator-stream.md` | Nothing planned until a player is blocked for want of it |
+| Deployment (steps 9 to 12) | `deployment-stream.md` | The production host cannot be reached for now, so steps 9 to 11 are built on public staging and production is step 12. Step 9 is finished. Step 10's units 1 and 2, the deployer started by hand and polling, are built. Step 11's first unit, refusing a page that is too old, is built. Next: unit 2's proof on public staging, then step 11's remaining units |
+| Test speed | `test-speed.md` | Next: the release test's and the split's times on CI, then a Go cache that stays current (`test-speed.md`, "Open") |
 
 Also in this folder: `environment.md` (the development machine, cloud
 sessions and CI) and `parallel-streams.md` (what is open and not yet
@@ -40,8 +37,9 @@ A recommended order, not a required one: a task may be taken out of turn
 unless it depends on one not yet done. Each switch between back end and
 front end comes only where a step needs the other.
 
-1. Step 9, production (`deployment-stream.md`), once public staging has
-   merged and been deployed.
+1. Unit 2's proof, then step 11, on public staging, unit by unit
+   (`deployment-stream.md`), each unit with its own design session.
+2. Step 12, production, once the production host can be reached.
 
 The AI players (step 8) depend on none of these and go on beside them:
 sampled bidding.
@@ -62,21 +60,12 @@ sampled bidding.
 
 ## Later setup stages
 
-Stage 1 of the setup is built: `CLAUDE.md`, the rules in `.claude/rules/`
-(`claude-setup.md` holds its principles), the two subagents and their
-hooks, the format hook and `scripts/test`.
-
-Stage 2 is built and in use: a design session on Fable that ends with a
-plan, an implementation session on Opus that works from it, the
-`plan-reader` subagent, the review against the plan with its cap of two
-rounds, and the records in `docs/adr/` (`CLAUDE.md`, "Design, then
-implementation").
-
-Each later stage is built when its trigger occurs, not before.
+Stages 1 and 2 are built (`CLAUDE.md`, `.claude/rules/`). Each later stage
+is built when its trigger occurs, not before.
 
 | Stage | Build it when |
 |---|---|
 | Permissions: commands allowed without asking, and commands forbidden | Approval prompts become a nuisance, or a week of real use has shown which commands recur |
 | Move the lasting decisions of finished areas from `docs/rewrite/decisions.md` to `docs/adr/` | In hand: `decisions-to-adr.md` |
 | A Stop hook that runs the fast tests when a turn ends. Run it only when relevant files changed, scope it by area, and stop its loop with the flag Claude Code passes when a stop hook is already continuing. Not built because a turn can end with a task half done, when failing tests are expected; the reviewer and CI catch failures | Work is seen presented with failing tests |
-| Cost tuning, MCP connections, skills, further subagents | A specific problem appears. Done once, for what every session reads: the cleanup rules moved from `CLAUDE.md` to `docs/worktrees.md`, and this document cut to status and pointers. Then the track files were cut to their present state, the AI players' from about 17,000 tokens to 5,000, and the Go language server enabled (`environment.md`) |
+| Cost tuning, MCP connections, skills, further subagents | A specific problem appears. |

@@ -34,6 +34,8 @@ export interface Services {
   /** Makes a call of a paged list until it is answered. */
   readonly retried: Retried;
   readonly signOut: () => Promise<void>;
+  /** Loads the page afresh. */
+  readonly reload: () => void;
 }
 
 export const ServicesContext = createContext<Services | null>(null);

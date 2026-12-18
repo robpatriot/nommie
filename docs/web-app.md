@@ -53,7 +53,9 @@ clock (`Clock` in `web/src/live/clock.ts`) is the one source of the time,
   `api.user`, `api.game`, `api.lobby` and `api.admin`. They use Connect's JSON encoding, which can be
   read in the browser's network tab.
 - Every call, unary or stream, is sent with a new trace id in the
-  `X-Trace-Id` header: 32 lower-case hex characters.
+  `X-Trace-Id` header: 32 lower-case hex characters, and with the page's
+  compatibility number, built in from `web/src/gen/compatibility.ts`, in
+  the `X-Nommie-Compatibility` header (`docs/api.md`).
 - **Every failure is an `ApiError`**, with a code, the parameters its message
   needs, and a trace id. Nothing else is thrown by a call, and a stream that
   fails part-way fails with one too.
@@ -71,6 +73,10 @@ clock (`Clock` in `web/src/live/clock.ts`) is the one source of the time,
 - **Signed out is handled in one place:** when any call fails with
   `UNAUTHENTICATED`, the client tells the session, and the person sees
   sign-in in place of the page. No other code reacts to it.
+- **Too old is handled beside it:** when any call fails with
+  `CLIENT_TOO_OLD`, the client tells the session, which becomes `outdated`.
+  A stream, a paged list's retries and start-up stop on either code, as
+  `reportedToApp` says.
 - `SERVICE_UNAVAILABLE`, `TIMEOUT` and `NETWORK_ERROR` never mean signed out.
 
 ### Signing in and out
@@ -90,7 +96,9 @@ posts to `/api/auth/sign-out` with a trace id of its own, and fails with an
 ## Who is signed in
 
 The session (`web/src/session/session.ts`) is `loading`, `signedIn` with the
-user, `signedOut`, or `failed` with an error. Reading the user:
+user, `signedOut`, `failed` with an error, or `outdated`. `outdated` is
+final: nothing that ends afterwards, such as a call already in flight,
+replaces it. Reading the user:
 
 - calls `GetMe`;
 - is `signedOut` if it fails with `UNAUTHENTICATED`;
@@ -107,6 +115,13 @@ What the root shows, at every address:
 | `failed` | a page saying the app could not start, with the error's message, its trace id and a button that reads the user again |
 | `signedOut` | sign-in, at the same address |
 | `signedIn` | the header and the page for the address |
+| `outdated` | only a screen asking for a reload: a heading, a paragraph and a "Reload" button. No header, page or toast |
+
+**Outdated,** the user stream is closed and the pages, which close their own
+streams as they unmount, are gone, so the app makes no further call. The
+page never reloads itself: the button calls the reload `createApp` was
+given, the browser's `location.reload()` unless a test gives one, so nothing
+is lost unasked and a fault that refused every page cannot loop.
 
 A page is shown only to someone signed in, so a page gets the user from
 `useUser()`.
@@ -277,11 +292,11 @@ code in `web/src/paging` and `web/src/live/retried.ts`.
   is read when a page is asked for, so it may be made anew on each render.
 - **Fetched on opening, never refreshed.** Each opening asks afresh and
   shows the loading line meanwhile. Nothing is kept between visits.
-- **Every failure but `UNAUTHENTICATED` is retried** by the back-off
-  (`retried`, held in `Services`), with the same arguments, until it is
-  answered: the place keeps its loading state, and the reconnecting
-  indicator reports the failure (`docs/live-state.md`). `UNAUTHENTICATED`
-  ends it; the session shows sign-in.
+- **Every failure but `UNAUTHENTICATED` and `CLIENT_TOO_OLD` is retried**
+  by the back-off (`retried`, held in `Services`), with the same arguments,
+  until it is answered: the place keeps its loading state, and the
+  reconnecting indicator reports the failure (`docs/live-state.md`). Either
+  of those two ends it; the session shows sign-in or the reload screen.
 - **Leaving stops it.** Unmounting, or a new `key`, aborts the request and
   its retries, and an answer that arrives later is ignored.
 - `ShowMore` is the button under a list. While its request is out it is

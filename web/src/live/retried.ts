@@ -1,4 +1,4 @@
-import { toApiError } from "../api/apiError";
+import { reportedToApp, toApiError } from "../api/apiError";
 import { newTraceId } from "../api/traceId";
 import { Backoff } from "./backoff";
 import type { ConnectivitySource } from "./connectivity";
@@ -7,7 +7,7 @@ import { pause } from "./pause";
 
 /**
  * Makes `call` until it is answered. Resolves to null when `stop` is
- * aborted or nobody is signed in.
+ * aborted, nobody is signed in, or the page is too old to be served.
  */
 export type Retried = <T>(
   call: (signal: AbortSignal) => Promise<T>,
@@ -15,8 +15,8 @@ export type Retried = <T>(
 ) => Promise<T | null>;
 
 /**
- * Every failure but `UNAUTHENTICATED`, which the API's client reports to
- * the session, is retried by the back-off, so a paged list heals itself as
+ * Every failure but those the API's client reports to the app, signed out
+ * and too old, is retried by the back-off, so a paged list heals itself as
  * the live lists do. A call that fails reports to `connectivity` for the
  * reconnecting indicator until it is answered or stopped; one answered at
  * once never touches it.
@@ -36,7 +36,7 @@ export function createRetried(deps: LiveDeps): Retried {
           // An error that is not an ApiError arose in the browser, with no
           // call of its own; it gets an id so that it can still be reported.
           const error = toApiError(reason, newTraceId());
-          if (error.code === "UNAUTHENTICATED") return null;
+          if (reportedToApp(error)) return null;
           source ??= deps.connectivity.source();
           source.down(error);
           const wait = backoff.after(error);

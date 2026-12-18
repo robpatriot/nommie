@@ -1,7 +1,8 @@
 # The differences of every public environment, public staging and
 # production alike: a real name, Google sign-in and the ports of the web.
-# Every value comes from deploy/<environment>.env, which git ignores, and
-# none has a fallback: deploy/public.env.example lists them.
+# Every value comes from the environment's values stored in the swarm
+# (deploy/values), and none has a fallback: deploy/public.env.example lists
+# them.
 services:
   backend:
     environment:
@@ -28,3 +29,10 @@ services:
         published: 443
         protocol: tcp
         mode: host
+
+  poller:
+    environment:
+      ACCEPTS: ${SITE_ACCEPTS:?}
+      # Not read by the poller: it shows the setting on the service, whose
+      # replicas follow it.
+      DEPLOYS: ${SITE_DEPLOYS:?}

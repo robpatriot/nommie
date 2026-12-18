@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -17,7 +18,9 @@ import (
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/auth"
+	"github.com/robpatriot/nommie/internal/gen/compatibility"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
 	"github.com/robpatriot/nommie/internal/trace"
@@ -183,32 +186,88 @@ func wrapped(h http.Handler, wrap func(http.Handler) http.Handler) http.Handler 
 	return wrap(h)
 }
 
-// callUnary makes the call with the headers and returns the error.
+// compatible returns the option that makes a client send this build's
+// compatibility number with every call and stream, as the page does.
+func compatible() connect.ClientOption {
+	return connect.WithInterceptors(sendsCompatibility{})
+}
+
+type sendsCompatibility struct{}
+
+func (sendsCompatibility) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
+	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+		withCompatibility(req.Header())
+		return next(ctx, req)
+	}
+}
+
+func (sendsCompatibility) WrapStreamingClient(next connect.StreamingClientFunc) connect.StreamingClientFunc {
+	return func(ctx context.Context, spec connect.Spec) connect.StreamingClientConn {
+		conn := next(ctx, spec)
+		withCompatibility(conn.RequestHeader())
+		return conn
+	}
+}
+
+func (sendsCompatibility) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
+	return next
+}
+
+// withCompatibility gives a request's headers this build's compatibility
+// number, unless they already name the header: a test that names it, even
+// with no value, means what it sent.
+func withCompatibility(h http.Header) {
+	if _, named := h[http.CanonicalHeaderKey(api.CompatibilityHeader)]; named {
+		return
+	}
+	h.Set(api.CompatibilityHeader, strconv.Itoa(compatibility.Number))
+}
+
+// requestHeader copies header for a request, with this build's
+// compatibility number unless header names it. A header named with no values
+// is left out, so a test can send none.
+func requestHeader(header http.Header) http.Header {
+	out := http.Header{}
+	for k, vs := range header {
+		for _, v := range vs {
+			out.Add(k, v)
+		}
+	}
+	if _, named := header[http.CanonicalHeaderKey(api.CompatibilityHeader)]; !named {
+		out.Set(api.CompatibilityHeader, strconv.Itoa(compatibility.Number))
+	}
+	return out
+}
+
+// compatibleRequest returns a request of GetMe that carries this build's
+// compatibility number, for a test that calls the interceptor directly.
+func compatibleRequest() *connect.Request[nommiev1.GetMeRequest] {
+	req := connect.NewRequest(&nommiev1.GetMeRequest{})
+	maps.Copy(req.Header(), requestHeader(nil))
+	return req
+}
+
+// callUnary makes the call with the headers and returns the error. The
+// call carries this build's compatibility number unless header names the
+// header; named with no values, no number is sent.
 func callUnary(t testing.TB, base string, hc *http.Client, header http.Header) (*connect.Response[nommiev1.GetMeResponse], error) {
 	t.Helper()
 	client := nommiev1connect.NewUserServiceClient(hc, base)
 	req := connect.NewRequest(&nommiev1.GetMeRequest{})
-	for k, vs := range header {
-		for _, v := range vs {
-			req.Header().Add(k, v)
-		}
-	}
+	maps.Copy(req.Header(), requestHeader(header))
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	return client.GetMe(ctx, req)
 }
 
 // callStream makes the call as a server stream, reads it to the end, and
-// returns the response headers and the error the stream ended with.
+// returns the response headers and the error the stream ended with. Its
+// headers are as callUnary's.
 func callStream(t testing.TB, base string, hc *http.Client, header http.Header) (http.Header, error) {
 	t.Helper()
 	client := connect.NewClient[nommiev1.GetMeRequest, nommiev1.GetMeResponse](hc, base+getMe)
 	req := connect.NewRequest(&nommiev1.GetMeRequest{})
-	for k, vs := range header {
-		for _, v := range vs {
-			req.Header().Add(k, v)
-		}
-	}
+	maps.Copy(req.Header(), requestHeader(header))
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	stream, err := client.CallServerStream(ctx, req)

@@ -17,10 +17,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/robpatriot/nommie/internal/api"
+	"github.com/robpatriot/nommie/internal/gen/compatibility"
 )
 
 const (
@@ -78,6 +82,12 @@ type getMeReply struct {
 	} `json:"user"`
 }
 
+// sendCompatibility gives a call of the API the compatibility number of the
+// working tree, from which staging was built, as the page sends it.
+func sendCompatibility(req *http.Request) {
+	req.Header.Set(api.CompatibilityHeader, strconv.Itoa(compatibility.Number))
+}
+
 // getMe calls GetMe with the client's cookies.
 func getMe(ctx context.Context, client *http.Client) (int, http.Header, getMeReply, error) {
 	var reply getMeReply
@@ -86,6 +96,7 @@ func getMe(ctx context.Context, client *http.Client) (int, http.Header, getMeRep
 		return 0, nil, reply, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	sendCompatibility(req)
 	resp, err := client.Do(req)
 	if err != nil {
 		return 0, nil, reply, err

@@ -1,3 +1,4 @@
+import { reportedToApp } from "../api/apiError";
 import type { Api } from "../api/client";
 import type { GameSnapshot } from "../gen/nommie/v1/game_pb";
 import { startLiveStream, type LiveDeps, type Receipt } from "./liveStream";
@@ -65,8 +66,9 @@ export function watchGame(api: Api, gameId: bigint, deps: LiveDeps): LiveGame {
           set({ status: "notFound" });
           return true;
         }
-        // Signed out: the session reacts, and closes what the page holds.
-        return error.code === "UNAUTHENTICATED";
+        // Signed out or too old: the session reacts, and closes what the
+        // page holds.
+        return reportedToApp(error);
       },
     },
     deps,

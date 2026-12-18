@@ -2,30 +2,66 @@
 # Deploys images already built to one environment's stacks, in order, and
 # stops with a non-zero exit at the first step that fails:
 #
-#   0. render every stack and look for every secret they name, so that a
-#      fault in a value or a missing secret stops the deploy before it
-#      changes anything;
+#   0. render every stack and look for every secret and image they name,
+#      so that a fault in a value or a missing secret stops the deploy
+#      before it changes anything, and work out the order from the commit
+#      times of the backend's image running now and of the target's
+#      (deploy/order);
 #   1. on a first deploy, the main stack, so that Postgres and the network
 #      exist (the backends restart until the migration has run);
 #   2. wait until Postgres is running and healthy;
 #   3. the migration job, and its result;
 #   4. the main stack, and wait until its services have converged;
 #   5. the publish job, and its result;
-#   6. ask the site, through Caddy, for its page and for one call of the API.
+#   6. ask the site, through Caddy, for its page and for one call of the API
+#      (deploy/ask-site), from a container of the deployer's image on the
+#      network of the daemon's host;
+#   7. where the environment polls, wait until its poller runs.
+#
+# A rollback, to a commit older than the one running, swaps steps 4 and 5:
+# the front end is published before the backends are replaced, so that no
+# page is newer than the backend that answers it. The migration still runs
+# first, so that one that fails still leaves everything as it was; an older
+# migration step changes nothing in a newer schema.
 #
 #   IMAGE_TAG=<tag> deploy/deploy <environment>
 #
-# IMAGE_TAG is required: the tag of nommie-backend, nommie-frontend and, on
-# local staging, nommie-fakeidp. Caddy's image is tagged with a hash of its
-# Dockerfile, as scripts/build-images tags it. BACKEND_REPLICAS is the number
-# of backends, 1 when unset. The stack is nommie-<environment>.
+# IMAGE_TAG is required: the tag of nommie-backend, nommie-frontend,
+# nommie-deployer and, on local staging, nommie-fakeidp. Caddy's image is
+# tagged with a hash of its Dockerfile, as scripts/build-images tags it.
+# BACKEND_REPLICAS is the number of backends, 1 when unset. The stack is
+# nommie-<environment>.
+#
+# The poller (deploy/poll), a service of the main stack, runs where the
+# stored SITE_DEPLOYS is poll, and has no replica elsewhere, local staging
+# included. It is optional: the wait at step 4 passes over it, so that a
+# poller that does not start never keeps the front end from being
+# published, and step 7 then fails the deploy, with the site already on the
+# new version.
+#
+# DEPLOY_STARTED_BY says who started the deploy: manual, a person, when
+# unset; automatic otherwise. It is recorded on the backend service as the
+# label nommie.started-by: a deploy by a person holds the environment until
+# deploy/resume lifts the hold. Any other value is refused.
+#
+# The script runs wherever the Docker command reaches the daemon: on its
+# host, in the deployer's container with the host's socket, or on another
+# machine with DOCKER_HOST. The images must be on the daemon's host already:
+# the deploy pulls nothing. Local staging runs images named nommie-<name>; a
+# public environment runs them under the registry's prefix (deploy/registry),
+# as deploy/pull-images pulls them and `scripts/build-images --public` builds
+# them. The two names keep a local build from passing for a published image.
 #
 # The environment chooses the file of differences by one rule. `local`, local
 # staging, uses stack.local.yaml and migrate.local.yaml and no values. Any
 # other name is a public environment: it uses stack.public.yaml with the
-# values in deploy/<environment>.env, which git ignores, and is refused
-# without that file. Its secrets, <stack>_<name>, are made beforehand
-# (docs/staging.md).
+# values stored in the swarm (deploy/values), and is refused without them.
+# Its secrets, <stack>_<name>, are made beforehand (docs/staging.md).
+#
+# One deploy runs at a time for each environment: the script holds the
+# environment's lock (deploy/lock) from after its arguments are checked
+# until it ends, however it ends short of being killed outright, and is
+# refused while another holds it.
 #
 # The one-shot steps are replicated jobs, each in a stack of its own: a
 # `docker stack deploy` runs every job in the stack again beside every
@@ -35,29 +71,79 @@
 # `--detach=false` never returns when a job fails.
 set -euo pipefail
 cd "$(dirname "$0")"
+# Run as process 1 in the deployer's container, the script ignores a signal
+# it has no trap for.
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 [ $# -eq 1 ] || { echo "usage: IMAGE_TAG=<tag> deploy/deploy <environment>" >&2; exit 2; }
 env_name=$1
 [[ $env_name =~ ^[a-z][a-z0-9-]*$ ]] || { echo "deploy: an environment's name is lower-case letters, digits and hyphens" >&2; exit 2; }
 [ -n "${IMAGE_TAG:-}" ] || { echo "deploy: IMAGE_TAG is required" >&2; exit 2; }
+case ${DEPLOY_STARTED_BY:-manual} in
+  manual | automatic) DEPLOY_STARTED_BY=${DEPLOY_STARTED_BY:-manual} ;;
+  *) echo "deploy: DEPLOY_STARTED_BY is manual or automatic, not $DEPLOY_STARTED_BY" >&2; exit 2 ;;
+esac
+
+log() { printf '%s deploy: %s\n' "$(date +%T)" "$*" >&2; }
+
+# The container of the last check, while it runs.
+ask_site_container=
+release() {
+  [ -z "$ask_site_container" ] || docker rm --force "$ask_site_container" >/dev/null 2>&1 || true
+  [ -z "$lock_id" ] || ./lock release "$env_name" "$lock_id"
+}
+# Set before the lock is taken: a signal that arrives while it is taken
+# runs its trap only once the id is known, and the release must follow.
+lock_id=
+trap release EXIT
+lock_id=$(./lock take "$env_name" "a deploy of $IMAGE_TAG") || exit 1
 
 case $env_name in
-  local) DIFFERENCES=local ;;
+  local)
+    DIFFERENCES=local
+    IMAGE_PREFIX=
+    ;;
   *)
     DIFFERENCES=public
-    values=$env_name.env
-    [ -f "$values" ] || { echo "deploy: no values for $env_name: deploy/$values is missing (copy deploy/public.env.example)" >&2; exit 2; }
-    # Only the file's values: one left out of it must not be taken from
-    # the environment the script was run in.
+    IMAGE_PREFIX=$(cat registry)/
+    # Only the stored values: one left out of them must not be taken from
+    # the environment the script was run in. Each is read as it is written,
+    # never run, and only a variable the example lists is set.
     while read -r name; do unset "$name"; done < <(compgen -v SITE_)
-    set -a
-    # shellcheck disable=SC1090 # the environment's own file
-    . "./$values"
-    set +a
+    stored=$(./values "$env_name" show) || exit 1
+    mapfile -t listed < <(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' public.env.example)
+    declare -A wanted
+    for name in "${listed[@]}"; do wanted[$name]=1; done
+    while IFS= read -r line; do
+      [[ $line =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
+      [ -z "${wanted[${BASH_REMATCH[1]}]:-}" ] || export "${BASH_REMATCH[1]}=${BASH_REMATCH[2]}"
+    done <<<"$stored"
+    faults=()
+    for name in "${listed[@]}"; do
+      if [ -z "${!name+set}" ]; then
+        faults+=("$name is missing")
+      elif [ -z "${!name}" ] && [ "$name" != SITE_ALLOWED_EMAILS ]; then
+        faults+=("$name is empty")
+      fi
+    done
+    # The values that take one of a few words, as deploy/values checks them.
+    case ${SITE_DEPLOYS:-} in poll | manual | '') ;; *) faults+=("SITE_DEPLOYS is poll or manual, not $SITE_DEPLOYS") ;; esac
+    case ${SITE_ACCEPTS:-} in candidates | releases | '') ;; *) faults+=("SITE_ACCEPTS is candidates or releases, not $SITE_ACCEPTS") ;; esac
+    if [ ${#faults[@]} -gt 0 ]; then
+      log "the values stored for $env_name are not complete: ${faults[*]}." \
+        "Store them again with deploy/values $env_name set < <file>, or the deployer's values $env_name set"
+      exit 1
+    fi
     ;;
 esac
 
-export IMAGE_TAG DIFFERENCES
+# From the stored values alone: a public environment's SITE_ variables are
+# those, and local staging never polls.
+POLLER_REPLICAS=0
+if [ "$DIFFERENCES" = public ] && [ "$SITE_DEPLOYS" = poll ]; then POLLER_REPLICAS=1; fi
+DEPLOY_ENVIRONMENT=$env_name
+export IMAGE_PREFIX IMAGE_TAG DIFFERENCES DEPLOY_STARTED_BY POLLER_REPLICAS DEPLOY_ENVIRONMENT
 export BACKEND_REPLICAS=${BACKEND_REPLICAS:-1}
 export STACK=nommie-$env_name
 CADDYFILE_HASH=$(sha256sum Caddyfile | cut -c1-12)
@@ -68,17 +154,13 @@ export CADDYFILE_HASH DYNAMIC_DNS_HASH CADDY_TAG
 # A step that has not finished in this time has failed: an image that is
 # missing, for one, leaves its task pending for ever.
 STEP_TIMEOUT=120
-# How long the site has to answer at the end: Caddy may just have been
-# replaced, and on a first deploy of a public name it waits for the DNS
-# challenge before it has a certificate. A site that answers sooner ends
-# the wait at once.
-SITE_TIMEOUT=180
-
-log() { printf '%s deploy: %s\n' "$(date +%T)" "$*" >&2; }
 
 stack_deploy() {
-  # Local images: without --resolve-image never each deploy warns that the
-  # image is on no registry.
+  # The images are on this machine already. Resolving them would pin each
+  # to a digest, and a service is replaced whenever its image's name
+  # changes, digest included: Postgres would restart when its tag was
+  # published again upstream, and every service whenever a registry could
+  # not be reached. Local images are on no registry at all.
   docker stack deploy --resolve-image never --prune --quiet "$@" >/dev/null
 }
 
@@ -130,9 +212,12 @@ job_files() {
 }
 
 # check_before renders the main stack and the job stacks, and looks for
-# every secret they name. It reports every fault it finds, then fails.
+# every secret they name and for this project's images. It reports every
+# fault it finds, then fails. The images' names come from the script's own
+# variables, so that they are checked when a stack does not render; Swarm
+# pulls Postgres from Docker Hub itself.
 check_before() {
-  local out failed=0 files name secret secrets=() missing=()
+  local out failed=0 files name secret secrets=() missing=() image images=()
   for name in main migrate publish; do
     if [ "$name" = main ]; then files=("${main_stack[@]}"); else job_files "$name"; fi
     if out=$(docker stack config "${files[@]}" 2>&1); then
@@ -151,18 +236,31 @@ check_before() {
     log "secrets missing: ${missing[*]}"
     failed=1
   fi
+  missing=()
+  images=("${IMAGE_PREFIX}nommie-backend:$IMAGE_TAG" "${IMAGE_PREFIX}nommie-frontend:$IMAGE_TAG"
+    "${IMAGE_PREFIX}nommie-caddy:$CADDY_TAG" "${IMAGE_PREFIX}nommie-deployer:$IMAGE_TAG")
+  [ "$env_name" != local ] || images+=("nommie-fakeidp:$IMAGE_TAG")
+  for image in "${images[@]}"; do
+    docker image inspect "$image" >/dev/null 2>&1 || missing+=("$image")
+  done
+  if [ ${#missing[@]} -gt 0 ]; then
+    log "images missing on the host: ${missing[*]}"
+    failed=1
+  fi
   return $failed
 }
 
-# wait_healthy SERVICE waits until every replica of a service is running
-# and, where it has a health check, healthy: Swarm counts a task as running
-# only once its health check passes.
+# wait_healthy SERVICE [LIMIT] waits up to LIMIT seconds, STEP_TIMEOUT when
+# unsaid, until every replica of a service is running and, where it has a
+# health check, healthy: Swarm counts a task as running only once its health
+# check passes.
 wait_healthy() {
-  local deadline=$((SECONDS + STEP_TIMEOUT)) replicas
+  local limit=${2:-$STEP_TIMEOUT} replicas
+  local deadline=$((SECONDS + limit))
   until replicas=$(docker service ls --filter "name=$1" --format '{{.Name}} {{.Replicas}}' |
     awk -v n="$1" '$1 == n { print $2 }') &&
     [[ -n $replicas && ${replicas%%/*} == "${replicas##*/}" ]]; do
-    ((SECONDS < deadline)) || { log "$1 not running within ${STEP_TIMEOUT}s ($replicas)"; return 1; }
+    ((SECONDS < deadline)) || { log "$1 not running within ${limit}s ($replicas)"; return 1; }
     sleep 1
   done
 }
@@ -176,7 +274,8 @@ wait_healthy() {
 STABLE_FOR=5
 
 # settled_tasks SERVICE prints how many tasks of the service's current spec
-# have been running for STABLE_FOR seconds. The filter _up-to-date=true,
+# have been running for STABLE_FOR seconds, by the daemon's clock: the
+# tasks' times are the daemon's, and the script may run elsewhere. The filter _up-to-date=true,
 # undocumented, keeps the tasks of the current spec, as Docker's own wait
 # does; a daemon that does not know it answers with an error. A task can go
 # between the listing and its inspection, so one that cannot be inspected
@@ -189,7 +288,7 @@ settled_tasks() {
     # shellcheck disable=SC2086 # one argument for each id
     tasks=$(docker inspect --type task \
       --format '{{.Status.State}} {{json .Status.Timestamp}}' $ids 2>/dev/null) || true
-    now=$(date +%s)
+    now=$(date -d "$(docker info --format '{{.SystemTime}}')" +%s) || return 1
     # The plain timestamp ends in Go's "+0000 UTC", which date cannot read;
     # its JSON form is RFC 3339.
     while read -r state since; do
@@ -201,9 +300,9 @@ settled_tasks() {
   echo "$count"
 }
 
-# wait_converged waits until every service of the main stack runs as many
-# settled tasks of its current spec as it has replicas, with no update under
-# way. It fails at once when an update stops in any other state, and at
+# wait_converged waits until every service of the main stack but the poller
+# runs as many settled tasks of its current spec as it has replicas, with no
+# update under way. It fails at once when an update stops in any other state, and at
 # STEP_TIMEOUT for the whole stack. Swarm goes on with an update after the
 # script has given up.
 #
@@ -219,6 +318,7 @@ wait_converged() {
   while :; do
     waiting=
     for service in $services; do
+      [ "$service" != "${STACK}_poller" ] || continue
       wanted=$(docker service inspect "$service" --format '{{.Spec.Mode.Replicated.Replicas}}')
       settled=$(settled_tasks "$service")
       status=$(docker service inspect "$service" \
@@ -239,48 +339,55 @@ wait_converged() {
 }
 
 # check_site asks the site, from outside the stack and through Caddy, for
-# its page and for one call of the API that only a backend answers. Its
-# address is read from the Caddy service as deployed, so that it is written
-# in one place.
+# its page and for one call of the API that only a backend answers
+# (deploy/ask-site). Its address is read from the Caddy service as deployed,
+# so that it is written in one place.
+#
+# It is asked from a container of the deployer's image on the network of
+# the daemon's host, where 127.0.0.1 is that host whether the script runs
+# there, in a container or on another machine, and the request goes through
+# the port the host publishes. The container runs in the background so that
+# a stop signal is handled at once, not when the wait is over; the trap
+# removes it.
 check_site() {
   local site
   site=$(docker service inspect "${STACK}_caddy" \
     --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' |
     sed -n 's/^SITE_ADDRESS=//p')
   [ -n "$site" ] || { log "no SITE_ADDRESS on ${STACK}_caddy"; return 1; }
-  # Asked on this machine's own address, with the site's name and port:
-  # many home routers do not pass a request for their own outside address
-  # back in. Being reachable from outside is checked by hand.
-  local curl=(curl --silent --max-time 5 --connect-to ::127.0.0.1:)
-  # Caddy's own certificate on localhost is trusted by nothing here. Every
-  # other site's certificate is checked.
-  case "$site" in
-    https://localhost:* | https://localhost | https://*.localhost:* | https://*.localhost) curl+=(--insecure) ;;
-  esac
-  log "asking $site"
-  local deadline=$((SECONDS + SITE_TIMEOUT)) page=failed api=failed body
-  while ((SECONDS < deadline)); do
-    if [ "$page" != ok ]; then
-      body=$("${curl[@]}" --fail "$site/" 2>/dev/null) && [[ $body == *'<div id="root">'* ]] && page=ok
-    fi
-    if [ "$api" != ok ]; then
-      # Signed out, GetMe answers the API's own error, which shows that a
-      # backend answered and not Caddy's page.
-      body=$("${curl[@]}" -H 'Content-Type: application/json' --data '{}' \
-        "$site/api/nommie.v1.UserService/GetMe" 2>/dev/null) &&
-        [[ $body == *'"code":"unauthenticated"'* ]] && api=ok
-    fi
-    [[ $page == ok && $api == ok ]] && { log "the site answers"; return 0; }
-    sleep 1
-  done
-  [ "$page" = ok ] || log "the page did not answer 200 with the app within ${SITE_TIMEOUT}s"
-  [ "$api" = ok ] || log "the API did not answer GetMe from a backend within ${SITE_TIMEOUT}s"
-  return 1
+  ask_site_container=$STACK-ask-site-$(date +%s)-$RANDOM
+  docker run --rm --init --network host --pull never --name "$ask_site_container" \
+    "${IMAGE_PREFIX}nommie-deployer:$IMAGE_TAG" ask-site "$site" >&2 &
+  wait $!
+  ask_site_container=
 }
 
 main_stack=(-c stack.yaml -c "stack.$DIFFERENCES.yaml")
 
 check_before || exit 1
+
+# commit_time IMAGE prints the commit time an image carries, and nothing
+# when it carries none or is not on the host.
+commit_time() {
+  docker image inspect "$1" --format '{{index .Config.Labels "nommie.commit-time"}}' 2>/dev/null || true
+}
+
+# The image the backends run now, read from the service and not the site, so
+# that it is known when the site is down. A first deploy has none, and
+# nothing to compare.
+order=ordinary
+if running=$(docker service inspect "${STACK}_backend" \
+  --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' 2>/dev/null); then
+  running=${running%%@*}
+  order=$(./order "$(commit_time "$running")" "$(commit_time "${IMAGE_PREFIX}nommie-backend:$IMAGE_TAG")")
+  case $order in
+    rollback) log "rollback from $running: publishing before the backends are replaced" ;;
+    unknown)
+      log "$running or the target has no commit time: using the ordinary order"
+      order=ordinary
+      ;;
+  esac
+fi
 
 if ! docker network inspect "${STACK}_default" >/dev/null 2>&1; then
   log "first deploy: creating $STACK"
@@ -290,14 +397,32 @@ wait_healthy "${STACK}_postgres"
 
 run_job migrate
 
-log "updating $STACK to $IMAGE_TAG with $BACKEND_REPLICAS backend(s)"
-# A paused update leaves the old tasks serving. wait_converged is called
-# plainly: in an `if` or before `||`, set -e would be off inside it and a
-# failing Docker command passed over.
-stack_deploy --detach=true "${main_stack[@]}" "$STACK"
-wait_converged
+# update_main deploys the main stack and waits until it has converged. A
+# paused update leaves the old tasks serving. It and wait_converged are
+# called plainly: in an `if` or before `||`, set -e would be off inside them
+# and a failing Docker command passed over.
+update_main() {
+  log "updating $STACK to $IMAGE_TAG with $BACKEND_REPLICAS backend(s)"
+  stack_deploy --detach=true "${main_stack[@]}" "$STACK"
+  wait_converged
+}
 
-run_job publish
+if [ "$order" = rollback ]; then
+  run_job publish
+  update_main
+else
+  update_main
+  run_job publish
+fi
 
 check_site
+
+# The poller has no health check and starts in seconds: a minute without it
+# is a fault, not a slow start.
+POLLER_TIMEOUT=60
+if [ "$POLLER_REPLICAS" = 1 ] && ! wait_healthy "${STACK}_poller" "$POLLER_TIMEOUT"; then
+  log "the site runs $IMAGE_TAG, but the poller is not running, so no new version will be deployed by itself:" \
+    "docker service ps ${STACK}_poller says why"
+  exit 1
+fi
 log "deployed $IMAGE_TAG"

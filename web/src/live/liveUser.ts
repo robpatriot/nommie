@@ -1,3 +1,4 @@
+import { reportedToApp } from "../api/apiError";
 import type { Api } from "../api/client";
 import type { Account } from "../gen/nommie/v1/user_pb";
 import {
@@ -82,7 +83,7 @@ export function createLiveUser(
             }
           },
           // Signed out: the session reacts, and closes the stream.
-          isFinal: (error) => error.code === "UNAUTHENTICATED",
+          isFinal: reportedToApp,
         },
         deps,
       );

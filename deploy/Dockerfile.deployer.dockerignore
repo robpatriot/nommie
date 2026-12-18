@@ -1,0 +1,29 @@
+# Only the files a deploy runs reach the builder: never a file of values, nor
+# the secrets of development.
+*
+!deploy/deployer
+!deploy/deploy
+!deploy/ask-site
+!deploy/lock
+!deploy/resume
+!deploy/values
+!deploy/order
+!deploy/pull-images
+!deploy/ask-registry
+!deploy/poll
+!deploy/status
+!deploy/environment-state
+!deploy/list-tags
+!deploy/highest-version
+!deploy/registry
+!deploy/public.env.example
+!deploy/Caddyfile
+!deploy/Dockerfile.caddy
+!deploy/dynamic-dns.*
+!deploy/stack.yaml
+!deploy/stack.*.yaml
+!deploy/migrate.yaml
+!deploy/migrate.*.yaml
+!deploy/publish.yaml
+deploy/*.env
+deploy/dev-secrets

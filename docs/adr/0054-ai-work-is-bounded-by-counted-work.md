@@ -1,4 +1,4 @@
-# 51. An AI decision's work is bounded by counting it, never by a clock
+# 54. An AI decision's work is bounded by counting it, never by a clock
 
 Status: accepted, on 2026-12-18
 

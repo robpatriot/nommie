@@ -24,16 +24,29 @@ func mustAtoi(t *testing.T, s string) int {
 	return n
 }
 
-// Criterion 21.
+// Criteria 4, 6, 25 and 28: the deploy is made through the deployer's
+// container, with the host's socket, as it is by hand on a host; it runs the
+// migration and the publish step again, replaces no task of a service, and
+// records that a person started it.
 func TestDeployAgainWithNothingChanged(t *testing.T) {
 	s := sharedSession(t)
 	migrateBefore := mustAtoi(t, jobIteration(t, migrateService))
 	publishBefore := mustAtoi(t, jobIteration(t, publishService))
+	tasksBefore := tasksOfStack(t)
+	tag := backendTag(t)
 
-	out, _, err := deploy(t, 5*time.Minute)
+	out, err := runDeployer(t, 5*time.Minute, nil, "deploy", "local")
 	if err != nil {
-		t.Fatalf("deploy: %v\n%s", err, out)
+		t.Fatalf("deploy through the deployer: %v\n%s", err, out)
 	}
+	requireSameTasks(t, tasksBefore, tasksOfStack(t), "a deploy of nothing changed")
+	if got := backendTag(t); got != tag {
+		t.Errorf("the backend runs %s after the deploy, want %s", got, tag)
+	}
+	if got := holdOf(t); got != "manual" {
+		t.Errorf("the label %s is %q after a deploy that said nothing, want manual", holdLabel, got)
+	}
+	requireNoConfig(t, lockConfig("local"), "after the deploy")
 
 	if got := mustAtoi(t, jobIteration(t, migrateService)); got <= migrateBefore {
 		t.Errorf("migrate run number = %d, want more than %d", got, migrateBefore)
@@ -129,6 +142,8 @@ func TestDeployWithFailingMigrationLeavesBackends(t *testing.T) {
 	if !slices.Equal(before, after) {
 		t.Errorf("backend task ids changed:\nbefore %v\nafter  %v", before, after)
 	}
+	// Criterion 20: the lock is gone when a step failed.
+	requireNoConfig(t, lockConfig("local"), "after a deploy whose migration failed")
 
 	out, _, err = deploy(t, 5*time.Minute)
 	if err != nil {
@@ -195,6 +210,7 @@ func TestDeployWithBrokenCaddyfileFails(t *testing.T) {
 	if !slices.Equal(before, after) {
 		t.Errorf("backend task ids changed:\nbefore %v\nafter  %v", before, after)
 	}
+	requireNoConfig(t, lockConfig("local"), "after a deploy that stopped at a paused update")
 
 	out, _, err = deploy(t, 5*time.Minute)
 	if err != nil {
