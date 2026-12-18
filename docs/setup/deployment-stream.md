@@ -87,9 +87,7 @@ Swarm in front of the stack; leaving Swarm is not the fallback.
 
 Finished and proven on public staging: deploying a version by its tag,
 scripts that delete no image, publishing from CI and pulling, and removing
-the files of replaced builds (`docs/staging.md`, ADRs 46 and 47). Public
-staging runs `v2026.12.7`, which has a deployer and no poller; the next
-version is `v2026.12.8`, or the first of a later month.
+the files of replaced builds (`docs/staging.md`, ADRs 46 and 47).
 
 ### Images left behind
 
@@ -104,38 +102,9 @@ development machine:
 
 ## Step 10
 
-D-47's stage two holds the design. It is built on public staging, where the
-deployer accepts candidates. Its units, in this order, each with its own
-design session and pull request:
-
-1. **The deployer, started by hand.** Built and proven on public staging
-   (ADRs 48, 49 and 50, `docs/staging.md`).
-2. **Polling.** Built (ADRs 51 and 52, `docs/staging.md`, "Polling").
-   Next: its proof on public staging (below), after which step 10 is
-   finished and step 11 is next.
-
-### Unit 2's proof on public staging
-
-For whoever runs the site, once unit 2 has merged:
-
-1. Store the values again with the two new lines, `SITE_DEPLOYS=poll` and
-   `SITE_ACCEPTS=candidates`: `deploy/values staging show >
-   deploy/staging.env`, add them, `deploy/values staging set <
-   deploy/staging.env`. Keep the copy off the machine, then delete the
-   file.
-2. Tag a version on this unit's merge commit and deploy it by hand with its
-   deployer, as `docs/staging.md` shows under "Deploying". Check that
-   `docker service ls` shows `nommie-staging_poller` at `1/1`.
-3. Run the deployer's `resume staging`.
-4. Tag a version on a later commit of `main` that has published images, and
-   watch it arrive with the deployer's `status staging` and
-   `docker service logs nommie-staging_poller`, then at
-   `https://<the site's name>/api/version`.
-5. A version whose deploy fails is not tried again: `status` shows it
-   failed, and the poller's log that it was already started.
-
-Public staging is down while the development machine is off or asleep, so a
-call to it fails then.
+Finished and proven on public staging: the deployer started by hand, and
+polling (ADRs 48 to 52, `docs/staging.md`). D-47's stage two holds the
+design.
 
 ## Step 11
 
@@ -147,8 +116,7 @@ shown to work with no fault.
 Built: the backend refuses a page older than its compatibility number with
 `CLIENT_TOO_OLD`, the page shows a screen asking for a reload, and the lint
 compares the API's definitions with the base commit's, a raised number
-being its only override (`docs/api.md`, ADR 53). It is not yet deployed to
-public staging.
+being its only override (`docs/api.md`, ADR 53).
 
 The units still to build, each designed in its own session:
 
