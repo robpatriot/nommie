@@ -1,4 +1,4 @@
-# 56. An open page reads the published page's build id from the page itself
+# 57. An open page reads the published page's build id from the page itself
 
 Status: accepted, on 2026-12-18
 

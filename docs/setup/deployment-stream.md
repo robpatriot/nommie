@@ -119,7 +119,7 @@ compares the API's definitions with the base commit's, a raised number
 being its only override (`docs/api.md`, ADR 53). A page that still works
 offers a reload once a different page is published, by a build id that is a
 hash of the built page, and every call sends that id for the request log
-(`docs/web-app.md`, "A newer page"; ADR 56).
+(`docs/web-app.md`, "A newer page"; ADR 57).
 
 The units still to build, each designed in its own session:
 

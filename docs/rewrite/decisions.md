@@ -375,7 +375,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
   - It is not the project's version (stage one), which is for people and names a release.
   - A window of "the current version and the one before" was considered and rejected: with frequent deploys it would turn away a tab a few hours old when nothing had broken.
   - Each page also sends its build id (below). Log both with each request (neither is personal data), so the effect of raising the number can be seen beforehand. The build id is only logged, and only when well formed; it refuses no request.
-- **Tell an open page when a different one has been published** (ADR 56).
+- **Tell an open page when a different one has been published** (ADR 57).
   - Each production page carries a build id in `index.html`: the first 12 hex characters of the SHA-256 of the built page. The page names its files by hashes of their contents, so the id changes exactly when the page does; a release that changes only the backend prompts nobody. Not the commit, which would prompt every page at every release. Nothing sets it by hand.
   - The page reads the published id by fetching `/` itself, uncached: it holds the id of exactly the page a reload would load. Not a separate file written by the publish step, which could disagree with the page while the two are replaced.
   - The page reads it when a stream reconnects and on a wake-up (the tab becoming visible, or the browser coming online), and at no other time: no timer. A deploy publishes the page last, so its own reconnect comes too early; a tab kept in front is prompted at its next wake-up or reconnect, and is accepted.
