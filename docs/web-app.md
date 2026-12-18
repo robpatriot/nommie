@@ -325,6 +325,17 @@ code in `web/src/paging` and `web/src/live/retried.ts`.
   (`docs/live-state.md`). A stream's failure is reported there, not by a
   toast.
 
+## Accessibility
+
+Every part of the app keeps to three rules:
+
+- **Reduced motion is honoured.** Under the system's reduced-motion
+  setting, movement is replaced by simple appearance.
+- **The keyboard's order is the screen's.** The focus moves through
+  controls in the order they are seen.
+- **Everything can be done from the keyboard alone,** playing a card and
+  bidding included (`docs/game-room.md`).
+
 ## Testing
 
 Tests replace only the server, and use the real components, helpers and
