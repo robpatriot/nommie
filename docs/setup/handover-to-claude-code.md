@@ -24,7 +24,7 @@ background, not instruction: read a file when work reaches its area.
 | AI players (step 8) | `ai-players-stream.md` | Reckoner 2.0 samples its card play under a budget of counted work, about 17 points stronger than 1.0. Next: sampled bidding, designed in a session of its own |
 | Sorting decisions into records | `decisions-to-adr.md` | Done for every area but the AI players, the front end, deployment, and the scope and goals |
 | Simulator (step 8) | `simulator-stream.md` | Nothing planned until a player is blocked for want of it |
-| Deployment (steps 9 to 12) | `deployment-stream.md` | The production host cannot be reached for now, so steps 9 to 11 are built on public staging and production is step 12. Step 9 is finished. Step 10's units 1 and 2, the deployer started by hand and polling, are built. Step 11's first unit, refusing a page that is too old, is built. Next: unit 2's proof on public staging, then step 11's remaining units |
+| Deployment (steps 9 to 12) | `deployment-stream.md` | The production host cannot be reached for now, so steps 9 to 11 are built on public staging and production is step 12. Steps 9 and 10 are finished. Step 11's first unit, refusing a page that is too old, is built. Next: step 11's reload prompt for a page that still works |
 | Test speed | `test-speed.md` | Next: the release test's and the split's times on CI, then a Go cache that stays current (`test-speed.md`, "Open") |
 
 Also in this folder: `environment.md` (the development machine, cloud
@@ -37,7 +37,7 @@ A recommended order, not a required one: a task may be taken out of turn
 unless it depends on one not yet done. Each switch between back end and
 front end comes only where a step needs the other.
 
-1. Unit 2's proof, then step 11, on public staging, unit by unit
+1. Step 11, on public staging, unit by unit
    (`deployment-stream.md`), each unit with its own design session.
 2. Step 12, production, once the production host can be reached.
 
