@@ -156,7 +156,7 @@ func (e *aiEnv) serve(turns api.AITurns) (nommiev1connect.GameServiceClient, str
 	})
 	srv := start(e.t, h)
 	base := srv.URL + api.Prefix
-	return nommiev1connect.NewGameServiceClient(srv.Client(), base), base
+	return nommiev1connect.NewGameServiceClient(srv.Client(), base, compatible()), base
 }
 
 // requireNoRunnerTrouble requires that no runner logged a warning or an error.

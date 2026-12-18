@@ -7,6 +7,7 @@ import {
   type ServiceImpl,
   type Transport,
 } from "@connectrpc/connect";
+import { COMPATIBILITY_HEADER } from "../api/compatibility";
 import { TRACE_ID_HEADER } from "../api/traceId";
 import { AdminService } from "../gen/nommie/v1/admin_pb";
 import { ErrorCode, ErrorDetailSchema } from "../gen/nommie/v1/error_pb";
@@ -38,6 +39,8 @@ export interface ReceivedCall {
   /** `<package>.<Service>/<Method>`, such as `nommie.v1.UserService/GetMe`. */
   readonly procedure: string;
   readonly traceId: string | null;
+  /** The value of the compatibility number's header, as it was sent. */
+  readonly compatibility: string | null;
   /** The request message of a unary call; a stream's is not kept. */
   readonly message: unknown;
 }
@@ -71,6 +74,7 @@ export function createFakeServer(handlers: FakeHandlers = {}): FakeServer {
     received.push({
       procedure: `${request.service.typeName}/${request.method.name}`,
       traceId: request.header.get(TRACE_ID_HEADER),
+      compatibility: request.header.get(COMPATIBILITY_HEADER),
       message: request.stream ? undefined : request.message,
     });
     return next(request);

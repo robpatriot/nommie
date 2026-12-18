@@ -47,7 +47,8 @@ current over the API's streams, and what it shows when it cannot. The code is in
   closed. The lobby's actions wait on it (`docs/lobby.md`).
 - `close()` closes the stream and stops every retry. The game and the
   session are the only final states: a deleted or missing game, and being
-  signed out, which the session reacts to (`docs/web-app.md`).
+  signed out or refused as too old (`CLIENT_TOO_OLD`), which the session
+  reacts to (`docs/web-app.md`).
 
 ## A pending move
 

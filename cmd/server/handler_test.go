@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/trace"
 )
 
@@ -271,5 +272,59 @@ func TestVersionWithoutACommit(t *testing.T) {
 		ServeHTTP(rec, httptest.NewRequest(http.MethodGet, versionPath, nil))
 	if got, want := rec.Body.String(), `{"commit":"development"}`; got != want {
 		t.Errorf("body = %s, want %s", got, want)
+	}
+}
+
+func TestRequestLineNamesTheCompatibilityNumber(t *testing.T) {
+	tests := []struct {
+		name   string
+		header []string
+		want   any
+	}{
+		{"a number", []string{"12"}, float64(12)},
+		{"leading zeros", []string{"007"}, float64(7)},
+		{"zero", []string{"0"}, float64(0)},
+		{"nine digits", []string{"999999999"}, float64(999999999)},
+		{"no header", nil, nil},
+		{"an empty header", []string{""}, nil},
+		{"negative", []string{"-1"}, nil},
+		{"a fraction", []string{"1.0"}, nil},
+		{"a sign", []string{"+1"}, nil},
+		{"a letter", []string{"1a"}, nil},
+		{"two numbers", []string{"1 2"}, nil},
+		{"a word", []string{"one"}, nil},
+		{"ten digits", []string{"1234567890"}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var out bytes.Buffer
+			log := slog.New(slog.NewJSONHandler(&out, nil))
+			handler := logRequests(log, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusNoContent)
+			}))
+			req := httptest.NewRequest(http.MethodPost, "/api/nommie.v1.UserService/GetMe", nil)
+			for _, v := range tt.header {
+				req.Header.Add(api.CompatibilityHeader, v)
+			}
+			handler.ServeHTTP(httptest.NewRecorder(), req)
+
+			var line map[string]any
+			if err := json.Unmarshal(bytes.TrimSpace(out.Bytes()), &line); err != nil {
+				t.Fatalf("reading log line %q: %v", out.Bytes(), err)
+			}
+			if line["msg"] != "request" {
+				t.Fatalf("logged %q, want the request line", line["msg"])
+			}
+			got, present := line["compatibility"]
+			if tt.want == nil {
+				if present {
+					t.Errorf("the line carries compatibility %v, want none", got)
+				}
+				return
+			}
+			if got != tt.want {
+				t.Errorf("compatibility = %#v, want the number %v", got, tt.want)
+			}
+		})
 	}
 }

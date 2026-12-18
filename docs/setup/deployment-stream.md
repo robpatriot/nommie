@@ -142,12 +142,27 @@ call to it fails then.
 D-47's stage three holds the design. It is built on public staging; with
 Swarm already in place it is configuration and proof. One backend updated
 start-first is the default; two running all the time must be tested and
-shown to work with no fault. Open: O-32.
+shown to work with no fault.
 
-A point to weigh when this step is designed, not decided:
-`failure_action: rollback` on the backends' update, which the spike did not
-try, so that a failed update restores the previous backends by itself where
-today it pauses.
+Built: the backend refuses a page older than its compatibility number with
+`CLIENT_TOO_OLD`, the page shows a screen asking for a reload, and the lint
+compares the API's definitions with the base commit's, a raised number
+being its only override (`docs/api.md`, ADR 53). It is not yet deployed to
+public staging.
+
+The units still to build, each designed in its own session:
+
+- the reload prompt for a page that still works, with the build id, which
+  the request log line also names beside the compatibility number;
+- the check of the removal rule, with O-37;
+- the proof on public staging: a deploy while a game is in play.
+
+Open points:
+
+- O-32.
+- `failure_action: rollback` on the backends' update, which the spike did
+  not try, so that a failed update restores the previous backends by itself
+  where today it pauses. To weigh when designed, not decided.
 
 ## Step 12
 
@@ -184,16 +199,8 @@ Points to check or propose while building step 12:
   recipe, so a stray `.env` could reach a deploy, and it would be one more
   tool on the host. `just` stays for local staging on the development
   machine.
-
-At go-live, before any page is served to players, restore the comparison
-of the API's definitions with `main` in `scripts/lint`:
-`buf breaking --against '.git#ref=origin/main'`, with a check that
-`origin/main` has been fetched, and give the `lint` job in
-`.github/workflows/ci.yml` the full history again (`fetch-depth: 0`), so
-that CI has `main` to compare with. It was removed while nothing was deployed,
-so that a field could change type in place; `buf.yaml` still holds its
-rules. From then on a change that would break a page loaded before it
-fails the lint.
+- Take a dump of the database immediately before a migration that removes
+  anything (D-47's stage three).
 
 ## Records
 

@@ -17,7 +17,11 @@ const SERVER_TRACE_ID = "0123456789abcdef0123456789abcdef";
 function setup(handlers: FakeHandlers = {}) {
   const server = createFakeServer(handlers);
   const onSignedOut = vi.fn();
-  const api = createApi({ transport: server.transport, onSignedOut });
+  const api = createApi({
+    transport: server.transport,
+    onSignedOut,
+    onTooOld: vi.fn(),
+  });
   return { server, api, onSignedOut };
 }
 

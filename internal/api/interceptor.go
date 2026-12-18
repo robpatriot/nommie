@@ -14,6 +14,7 @@ import (
 
 	"github.com/robpatriot/nommie/internal/apierror"
 	"github.com/robpatriot/nommie/internal/auth"
+	"github.com/robpatriot/nommie/internal/gen/compatibility"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/ratelimit"
 	"github.com/robpatriot/nommie/internal/storage"
@@ -31,7 +32,8 @@ const RetryAfterParam = "retry_after"
 const callTimeout = 3 * time.Second
 
 // An Interceptor stands around every call and stream of the API. Before one
-// runs it refuses a caller over the rate limit, requires a signed-in user,
+// runs it refuses a caller over the rate limit, refuses a page built for an
+// older API than this build serves, requires a signed-in user,
 // refuses a request in which a choice was left unspecified, and gives a
 // unary call its time limit. After, it
 // turns whatever error came back, or a panic, into the one shape of error
@@ -73,7 +75,7 @@ func (i *Interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 		ctx, cancel := context.WithTimeout(ctx, callTimeout)
 		defer cancel()
 		var res connect.AnyResponse
-		err := i.guard(ctx, req.Spec(), func() error {
+		err := i.guard(ctx, req.Spec(), req.Header(), func() error {
 			if err := checkRequest(req.Any()); err != nil {
 				return err
 			}
@@ -95,7 +97,7 @@ func (i *Interceptor) WrapStreamingClient(next connect.StreamingClientFunc) conn
 
 func (i *Interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
 	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
-		return i.guard(ctx, conn.Spec(), func() error {
+		return i.guard(ctx, conn.Spec(), conn.RequestHeader(), func() error {
 			// Which process holds a stream is otherwise visible only in the
 			// line logged when it closes.
 			i.log.InfoContext(ctx, "stream opened", "procedure", conn.Spec().Procedure)
@@ -134,7 +136,7 @@ var errPageGone = errors.New("the stream's caller has gone")
 
 // guard runs a call if its caller may make it, and returns the error to
 // answer with, if any.
-func (i *Interceptor) guard(ctx context.Context, spec connect.Spec, call func() error) (answer error) {
+func (i *Interceptor) guard(ctx context.Context, spec connect.Spec, header http.Header, call func() error) (answer error) {
 	defer func() {
 		panicked := recover()
 		if panicked == nil {
@@ -153,7 +155,7 @@ func (i *Interceptor) guard(ctx context.Context, spec connect.Spec, call func() 
 		answer = response(ctx, apierror.New(nommiev1.ErrorCode_ERROR_CODE_INTERNAL))
 	}()
 
-	err := admit(ctx)
+	err := admit(ctx, header)
 	if err == nil {
 		err = call()
 	}
@@ -164,10 +166,19 @@ func (i *Interceptor) guard(ctx context.Context, spec connect.Spec, call func() 
 }
 
 // admit returns the error that refuses the caller, or nil.
-func admit(ctx context.Context) error {
+//
+// The rate limit comes first, as the cheapest refusal. A page that is too old
+// is refused before the session is looked at: it must reload whether or not
+// anyone is signed in, and told to sign in first it would only be refused
+// after.
+func admit(ctx context.Context, header http.Header) error {
 	if wait, over := ctx.Value(overLimitKey{}).(time.Duration); over {
 		return apierror.New(nommiev1.ErrorCode_ERROR_CODE_RATE_LIMITED,
 			RetryAfterParam, strconv.Itoa(ratelimit.RetryAfterSeconds(wait)))
+	}
+	if sent, _ := ClientCompatibility(header); sent < compatibility.Number {
+		return apierror.New(nommiev1.ErrorCode_ERROR_CODE_CLIENT_TOO_OLD,
+			"sent", strconv.Itoa(sent), "required", strconv.Itoa(compatibility.Number))
 	}
 	_, err := auth.UserFrom(ctx)
 	switch {

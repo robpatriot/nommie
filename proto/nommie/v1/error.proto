@@ -80,6 +80,11 @@ enum ErrorCode {
   // The game may not start: a seat holds an AI player that is no longer
   // offered. The pregame's unoffered_ai_seats lists each such seat.
   ERROR_CODE_AI_NOT_OFFERED = 29;
+  // The page was built for an older API than the server serves and must be
+  // reloaded. Parameter sent: the compatibility number the page sent, 0
+  // when it sent none or a malformed one. Parameter required: the server's
+  // own.
+  ERROR_CODE_CLIENT_TOO_OLD = 30;
 }
 
 // ErrorDetail is carried in the details of every error the server's own code

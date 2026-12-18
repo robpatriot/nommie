@@ -260,8 +260,11 @@ the script's.
    name and port but on the host's own address, for up to 180 seconds:
    on a first deploy Caddy waits for the DNS challenge. Many home routers do
    not pass a request for their own outside address back in, so being
-   reachable from outside is checked by hand. `GetMe` must answer with the
-   API's own error, so the answer is known to come from a backend. The
+   reachable from outside is checked by hand. `GetMe` is sent with no
+   compatibility number and no session, and must answer with the API's own
+   error, whichever refusal it is: its detail, of type
+   `nommie.v1.ErrorDetail`, is written only by a backend, so the answer is
+   known to come from one. The
    certificate is verified unless the address is on `localhost`. It is
    asked from a container of the deployer's image on the host's network
    (`deploy/ask-site`), where `127.0.0.1` is the daemon's host and the

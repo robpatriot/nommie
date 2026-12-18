@@ -85,7 +85,7 @@ func newGameEnvLimited(t *testing.T, limits api.Limits) *gameEnv {
 		t:      t,
 		acc:    a,
 		base:   base,
-		client: nommiev1connect.NewGameServiceClient(srv.Client(), base, uncompressed),
+		client: nommiev1connect.NewGameServiceClient(srv.Client(), base, uncompressed, compatible()),
 		logs:   logs,
 	}
 }
@@ -116,7 +116,7 @@ func (p *gamer) makeAdmin() {
 // adminClient returns a client of the admin service, at the address the
 // game client calls.
 func (g *gameEnv) adminClient() nommiev1connect.AdminServiceClient {
-	return nommiev1connect.NewAdminServiceClient(http.DefaultClient, g.base)
+	return nommiev1connect.NewAdminServiceClient(http.DefaultClient, g.base, compatible())
 }
 
 // gcall makes one call as the person, with the generated client.

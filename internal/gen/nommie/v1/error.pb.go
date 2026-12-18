@@ -97,6 +97,11 @@ const (
 	// The game may not start: a seat holds an AI player that is no longer
 	// offered. The pregame's unoffered_ai_seats lists each such seat.
 	ErrorCode_ERROR_CODE_AI_NOT_OFFERED ErrorCode = 29
+	// The page was built for an older API than the server serves and must be
+	// reloaded. Parameter sent: the compatibility number the page sent, 0
+	// when it sent none or a malformed one. Parameter required: the server's
+	// own.
+	ErrorCode_ERROR_CODE_CLIENT_TOO_OLD ErrorCode = 30
 )
 
 // Enum value maps for ErrorCode.
@@ -132,6 +137,7 @@ var (
 		27: "ERROR_CODE_USER_NOT_FOUND",
 		28: "ERROR_CODE_CANNOT_REVOKE_OWN_ADMIN",
 		29: "ERROR_CODE_AI_NOT_OFFERED",
+		30: "ERROR_CODE_CLIENT_TOO_OLD",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":             0,
@@ -164,6 +170,7 @@ var (
 		"ERROR_CODE_USER_NOT_FOUND":          27,
 		"ERROR_CODE_CANNOT_REVOKE_OWN_ADMIN": 28,
 		"ERROR_CODE_AI_NOT_OFFERED":          29,
+		"ERROR_CODE_CLIENT_TOO_OLD":          30,
 	}
 )
 
@@ -270,7 +277,7 @@ const file_nommie_v1_error_proto_rawDesc = "" +
 	"\btrace_id\x18\x03 \x01(\tR\atraceId\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\xa1\a\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\xc0\a\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aERROR_CODE_UNAUTHENTICATED\x10\x01\x12\x1b\n" +
@@ -302,7 +309,8 @@ const file_nommie_v1_error_proto_rawDesc = "" +
 	"\x14ERROR_CODE_NOT_ADMIN\x10\x1a\x12\x1d\n" +
 	"\x19ERROR_CODE_USER_NOT_FOUND\x10\x1b\x12&\n" +
 	"\"ERROR_CODE_CANNOT_REVOKE_OWN_ADMIN\x10\x1c\x12\x1d\n" +
-	"\x19ERROR_CODE_AI_NOT_OFFERED\x10\x1dB\x9e\x01\n" +
+	"\x19ERROR_CODE_AI_NOT_OFFERED\x10\x1d\x12\x1d\n" +
+	"\x19ERROR_CODE_CLIENT_TOO_OLD\x10\x1eB\x9e\x01\n" +
 	"\rcom.nommie.v1B\n" +
 	"ErrorProtoP\x01Z<github.com/robpatriot/nommie/internal/gen/nommie/v1;nommiev1\xa2\x02\x03NXX\xaa\x02\tNommie.V1\xca\x02\tNommie\\V1\xe2\x02\x15Nommie\\V1\\GPBMetadata\xea\x02\n" +
 	"Nommie::V1b\x06proto3"

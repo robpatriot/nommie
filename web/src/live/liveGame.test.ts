@@ -31,7 +31,11 @@ function setup({ random = () => 0.5 }: { random?: () => number } = {}) {
   const streams: GameStreams = driveStreams();
   const server = createFakeServer({ game: { watchGame: streams.handler } });
   const onSignedOut = vi.fn();
-  const api = createApi({ transport: server.transport, onSignedOut });
+  const api = createApi({
+    transport: server.transport,
+    onSignedOut,
+    onTooOld: vi.fn(),
+  });
   const clock = createFakeClock();
   const wake = createFakeWake();
   const connectivity = createConnectivity(clock);

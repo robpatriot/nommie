@@ -41,6 +41,8 @@ export interface AppOptions {
   readonly storage?: Storage;
   /** The device's colour scheme: the browser's, unless a test gives a fake. */
   readonly systemScheme?: SystemScheme;
+  /** Loads the page afresh: the browser's reload, unless a test gives one. */
+  readonly reload?: () => void;
 }
 
 /**
@@ -53,6 +55,9 @@ export function createApp(options: AppOptions): ReactElement {
     transport: options.transport,
     onSignedOut: () => {
       session.signedOut();
+    },
+    onTooOld: () => {
+      session.outdated();
     },
   });
   const clock = options.clock ?? browserClock;
@@ -91,6 +96,11 @@ export function createApp(options: AppOptions): ReactElement {
     waiting: user,
     retried: createRetried(live),
     signOut: options.signOut,
+    reload:
+      options.reload ??
+      (() => {
+        location.reload();
+      }),
   };
 
   session.subscribe(() => {
@@ -147,6 +157,9 @@ function App({
   // Read here, above the provider of the services.
   const { settings } = services;
   const shown = useSyncExternalStore(settings.subscribe, settings.get);
+  const outdated =
+    useSyncExternalStore(services.session.subscribe, services.session.get)
+      .status === "outdated";
   const locale: Locale =
     shown.locale === "browser" ? pickLocale(services.languages) : shown.locale;
   useEffect(() => {
@@ -157,7 +170,8 @@ function App({
     <ServicesContext value={services}>
       <IntlProvider locale={locale} messages={MESSAGES[locale]}>
         <RouterProvider router={router} />
-        <ToastRegion />
+        {/* A page refused as too old shows its screen and nothing else. */}
+        {!outdated && <ToastRegion />}
       </IntlProvider>
     </ServicesContext>
   );

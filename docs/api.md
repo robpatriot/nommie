@@ -16,10 +16,28 @@ and the rate limits. The definitions are in `proto/`; the code is
 - The code generated from the definitions is committed: Go in
   `internal/gen`, TypeScript in `web/src/gen`. `scripts/generate`
   regenerates both.
-- `scripts/lint` formats and lints the definitions, and does not compare
-  them with those on the main branch. Buf's version is pinned in `.buf-version`, the two Go
-  generator plugins in `go.mod`, and the TypeScript one in
-  `web/package.json`.
+- `scripts/lint` formats and lints the definitions, and compares them with
+  those of the base commit, with the rules in `buf.yaml`
+  (`scripts/check-api-breaks`). The base is the merge base of `HEAD` and
+  `origin/main` locally, and the commit's first parent in CI, where
+  `API_BASE` names it. A change that would break a page already loaded
+  fails unless it raises the compatibility number. Buf's version is pinned
+  in `.buf-version`, the two Go generator plugins in `go.mod`, and the
+  TypeScript one in `web/package.json`.
+- **The compatibility number** is a whole number in `proto/compatibility`.
+  `scripts/generate` writes it into both builds, as
+  `internal/gen/compatibility` and `web/src/gen/compatibility.ts`. The page
+  sends its number with every call and stream in the header
+  `X-Nommie-Compatibility`; a backend refuses a call whose number is lower
+  than its own, or that sends none or a malformed one, with
+  `CLIENT_TOO_OLD`, and the page asks the person to reload
+  (`docs/web-app.md`). The number never goes down, and one raised excuses
+  every break in that change.
+- Raise the number, by editing `proto/compatibility` and running
+  `scripts/generate`, for a change the lint reports as breaking, or one
+  that keeps the API's shape and changes its meaning, which no check sees.
+  Each request's log line names the number it sent, so the pages a rise
+  would refuse can be counted beforehand.
 - A request message may be 64 KiB at most.
 
 ## The server's commit
@@ -45,6 +63,13 @@ Every call needs a signed-in user. `auth.Middleware` works out the user of a
 request (`docs/sign-in.md`) and the interceptor refuses a call without one.
 `api.LimitCalls` stands in front of both, and passes a request over the rate
 limit straight to the interceptor to refuse.
+
+The interceptor refuses in this order: over the rate limit, the cheapest
+refusal; then a page too old (`CLIENT_TOO_OLD`), whether or not anyone is
+signed in, since a page told to sign in first would only be refused after;
+then nobody signed in. The sign-in endpoints under `/api/auth/` and
+`GET /api/version` are plain HTTP and need no number: a redirect from the
+identity provider carries no header of the page's.
 
 Every call of `AdminService` also needs the caller to be an admin; anyone
 else is refused with `NOT_ADMIN`. The handler checks the session's user,
@@ -273,6 +298,7 @@ holds it.
 | No such user | `USER_NOT_FOUND{user_id}` | `not_found` |
 | The game moved on since the version sent | `VERSION_CONFLICT` | `aborted` |
 | The caller is not who may do this | `NOT_HOST`, `NOT_SEATED`, `NOT_ADMIN` | `permission_denied` |
+| The page sent a compatibility number lower than the server's, or none | `CLIENT_TOO_OLD{sent, required}` | `failed_precondition` |
 | The rules refuse the action as things stand | the codes below | `failed_precondition` |
 
 - **A unary call has three seconds.** The interceptor sets the deadline,

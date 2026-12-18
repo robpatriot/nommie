@@ -53,7 +53,7 @@ func TestTheCallsOwnDeadlineIsATimeout(t *testing.T) {
 	call := in.WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 		return nil, ctx.Err()
 	})
-	_, err := call(ctx, connect.NewRequest(&nommiev1.GetMeRequest{}))
+	_, err := call(ctx, compatibleRequest())
 
 	var ce *connect.Error
 	if !errors.As(err, &ce) {
@@ -104,7 +104,7 @@ func TestAnInnerDeadlineWithALiveCallIsInternal(t *testing.T) {
 		<-inner.Done()
 		return nil, inner.Err()
 	})
-	_, err := call(ctx, connect.NewRequest(&nommiev1.GetMeRequest{}))
+	_, err := call(ctx, compatibleRequest())
 	var ce *connect.Error
 	if !errors.As(err, &ce) {
 		t.Fatalf("got %v, want a connect error", err)
@@ -135,7 +135,7 @@ func TestAUnaryCallIsGivenATimeLimit(t *testing.T) {
 			return nil, fmt.Errorf("loading the game: %w", ctx.Err())
 		})
 		began := time.Now()
-		_, err := call(ctx, connect.NewRequest(&nommiev1.GetMeRequest{}))
+		_, err := call(ctx, compatibleRequest())
 
 		if got := time.Since(began); got != 3*time.Second {
 			t.Errorf("the call was ended after %v, want 3s", got)
@@ -163,7 +163,7 @@ func TestAStepCancelledAtTheTimeLimitIsATimeout(t *testing.T) {
 			cancel()
 			return nil, fmt.Errorf("loading the game: %w", step.Err())
 		})
-		_, err := call(ctx, connect.NewRequest(&nommiev1.GetMeRequest{}))
+		_, err := call(ctx, compatibleRequest())
 
 		if got := connect.CodeOf(err); got != connect.CodeDeadlineExceeded {
 			t.Errorf("code = %v, want deadline_exceeded", got)
@@ -194,10 +194,13 @@ func TestAStreamIsGivenNoTimeLimit(t *testing.T) {
 	}
 }
 
-// specOnly is a stream of which only the description is asked.
+// specOnly is a stream of which only the description and the request's
+// headers are asked. The headers carry this build's compatibility number.
 type specOnly struct{ connect.StreamingHandlerConn }
 
 func (specOnly) Spec() connect.Spec { return connect.Spec{Procedure: getMe} }
+
+func (specOnly) RequestHeader() http.Header { return requestHeader(nil) }
 
 // A call that could not reach the database is answered unavailable, with a
 // warning in the logs and nothing of the cause in the answer.

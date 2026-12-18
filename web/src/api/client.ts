@@ -10,7 +10,9 @@ import { AdminService } from "../gen/nommie/v1/admin_pb";
 import { GameService } from "../gen/nommie/v1/game_service_pb";
 import { LobbyService } from "../gen/nommie/v1/lobby_pb";
 import { UserService } from "../gen/nommie/v1/user_pb";
+import { COMPATIBILITY } from "../gen/compatibility";
 import { ApiError, toApiError } from "./apiError";
+import { COMPATIBILITY_HEADER } from "./compatibility";
 import { newTraceId, TRACE_ID_HEADER } from "./traceId";
 
 /** The clients of the API's services. Every call goes through these. */
@@ -26,6 +28,8 @@ export interface ApiOptions {
   readonly transport: Transport;
   /** Called whenever the server says nobody is signed in. */
   readonly onSignedOut: () => void;
+  /** Called whenever the server says this page is too old to be served. */
+  readonly onTooOld: () => void;
 }
 
 /**
@@ -38,14 +42,21 @@ export function networkTransport(): Transport {
 
 /**
  * Builds the clients over `transport`. Each call is sent with a trace id of
- * its own, and fails only with an ApiError. The reaction to "signed out" is
- * here and nowhere else.
+ * its own and the page's compatibility number, and fails only with an
+ * ApiError. The reactions to "signed out" and "too old" are here and nowhere
+ * else.
  */
-export function createApi({ transport, onSignedOut }: ApiOptions): Api {
+export function createApi({
+  transport,
+  onSignedOut,
+  onTooOld,
+}: ApiOptions): Api {
   const fail = (reason: unknown, traceId: string): ApiError => {
     const error = toApiError(reason, traceId);
     if (error.code === "UNAUTHENTICATED") {
       onSignedOut();
+    } else if (error.code === "CLIENT_TOO_OLD") {
+      onTooOld();
     }
     return error;
   };
@@ -58,7 +69,7 @@ export function createApi({ transport, onSignedOut }: ApiOptions): Api {
           method,
           signal,
           timeoutMs,
-          withTraceId(header, traceId),
+          withHeaders(header, traceId),
           input,
           contextValues,
         );
@@ -75,7 +86,7 @@ export function createApi({ transport, onSignedOut }: ApiOptions): Api {
           method,
           signal,
           timeoutMs,
-          withTraceId(header, traceId),
+          withHeaders(header, traceId),
           input,
           contextValues,
         );
@@ -94,9 +105,11 @@ export function createApi({ transport, onSignedOut }: ApiOptions): Api {
   };
 }
 
-function withTraceId(header: HeadersInit | undefined, traceId: string) {
+/** The headers of a call: its trace id and the page's compatibility number. */
+function withHeaders(header: HeadersInit | undefined, traceId: string) {
   const headers = new Headers(header);
   headers.set(TRACE_ID_HEADER, traceId);
+  headers.set(COMPATIBILITY_HEADER, String(COMPATIBILITY));
   return headers;
 }
 

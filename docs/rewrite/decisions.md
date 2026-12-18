@@ -158,8 +158,6 @@ Use Caddy to terminate HTTPS, serve the static frontend files and forward `/api`
 
 ### D-20 — Error handling
 
-**Not yet built:** the code `CLIENT_TOO_OLD` and the screen that asks the user to reload, which come with rolling updates (D-47).
-
 ---
 
 ## Game lifecycle and the lobby
@@ -504,7 +502,6 @@ Not yet built:
 
 **Checks still to add,** each in the change that introduces what it checks:
 
-- Protobuf lint, and a check for changes that would break existing clients. Once the backend refuses pages that are too old (stage three of D-47), a change that overrides this check raises the compatibility number in the same pull request.
 - From stage three of D-47: a check that a migration removes nothing the deployed version's queries still use.
 
 ### D-47 — Deployment
@@ -666,8 +663,9 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 - **A page older than the backend works by default.** The check for protobuf changes that would break existing clients (D-46) keeps every page ever published working, across any number of deploys. That check sees the shape of the API, not its meaning: a field that keeps its shape and changes what it means is caught only in review.
 - **The backend refuses a page that is too old, for the rare change that must break older pages.**
   - One compatibility number, a whole number, is kept in one place in the repository and built into both the page and the backend.
-  - Each page sends its number with every call, streams included. A backend refuses a call whose number is lower than its own with `CLIENT_TOO_OLD` (D-20), and the page shows the screen asking the user to reload (stage one).
-  - The number does not move with each deploy. A change that must break older pages adds one to it in the same pull request (D-46). That one edit marks every page built from then on as compatible and makes the new backend refuse the rest, so neither half can be forgotten.
+  - Each page sends its number with every call, streams included. A backend refuses a call whose number is lower than its own, or that sends none, with `CLIENT_TOO_OLD` (D-20), and the page shows the screen asking the user to reload.
+  - The number does not move with each deploy. A change that must break older pages adds one to it in the same pull request. That one edit marks every page built from then on as compatible and makes the new backend refuse the rest, so neither half can be forgotten.
+  - The lint compares the API's definitions with the base commit's from the moment the number exists, not from go-live, and a raised number is its only override (ADR 53).
   - It is built in, not a runtime setting. It states what that build can serve, so during a deploy each backend rightly enforces its own.
   - It is not the project's version (stage one), which is for people and names a release.
   - A window of "the current version and the one before" was considered and rejected: with frequent deploys it would turn away a tab a few hours old when nothing had broken.

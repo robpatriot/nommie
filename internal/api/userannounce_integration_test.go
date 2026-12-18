@@ -108,7 +108,7 @@ func newRecordedEnv(t *testing.T) (*gameEnv, *recorded) {
 		t:      t,
 		acc:    acc,
 		base:   base,
-		client: nommiev1connect.NewGameServiceClient(srv.Client(), base),
+		client: nommiev1connect.NewGameServiceClient(srv.Client(), base, compatible()),
 		logs:   logs,
 	}, notifier
 }

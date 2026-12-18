@@ -270,7 +270,7 @@ func TestACancelledCallIsAnsweredCanceledWithoutDetail(t *testing.T) {
 	call := in.WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 		return nil, ctx.Err()
 	})
-	_, err = call(ctx, connect.NewRequest(&nommiev1.GetMeRequest{}))
+	_, err = call(ctx, compatibleRequest())
 	var ce *connect.Error
 	if !errors.As(err, &ce) {
 		t.Fatalf("got %v, want a connect error", err)

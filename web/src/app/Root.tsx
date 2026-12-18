@@ -1,6 +1,7 @@
 import { Outlet } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
 import { Header } from "./Header";
+import { Outdated } from "./Outdated";
 import { useSession } from "./services";
 import { SignInView } from "./SignInView";
 import { StartFailed } from "./StartFailed";
@@ -8,7 +9,8 @@ import styles from "./page.module.css";
 
 /**
  * Every address passes through here. Pages are shown only to someone signed
- * in; anyone else sees sign-in in their place.
+ * in; anyone else sees sign-in in their place. A page the server has refused
+ * as too old shows only the screen that asks for a reload.
  */
 export function Root() {
   const t = useTranslations();
@@ -19,6 +21,8 @@ export function Root() {
       return <p className={styles.page}>{t("loading")}</p>;
     case "failed":
       return <StartFailed error={state.error} />;
+    case "outdated":
+      return <Outdated />;
     case "signedOut":
       return <SignInView />;
     case "signedIn":

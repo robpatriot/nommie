@@ -59,6 +59,7 @@ func TestWatchUserStreamsWithoutDelay(t *testing.T) {
 		}
 		req.Header.Set("Content-Type", "application/connect+json")
 		req.Header.Set("Connect-Protocol-Version", "1")
+		sendCompatibility(req)
 		client := newClient(s.jar)
 		client.Timeout = 0
 		resp, err := client.Do(req)
