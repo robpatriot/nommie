@@ -11,19 +11,23 @@
 # The tagged commit is checked out in a temporary clone, whatever state this
 # checkout is in. For local, its own scripts/build-images builds the images.
 # Every other environment runs the images CI published for the commit,
-# which the clone's deploy/pull-images brings to this machine: CI publishes
+# which the clone's deploy/pull-images brings to Docker's host: CI publishes
 # them only once every job passed, so a commit whose images are not in the
-# registry is refused. The clone's deploy/deploy then deploys them. Only the
-# file of values, deploy/<environment>.env, comes from this checkout.
-# BACKEND_REPLICAS, REGISTRY_USER and REGISTRY_PASSWORD pass through.
+# registry is refused. The clone's deploy/deploy then deploys them, with
+# the environment's values stored in the swarm (deploy/values), and holds
+# the environment's lock while it does (deploy/lock). A version older than
+# the deployer, whose commit has no deploy/lock, read its values from a
+# file and is refused. BACKEND_REPLICAS, DEPLOY_STARTED_BY, REGISTRY_USER
+# and REGISTRY_PASSWORD pass through.
 #
-# One deploy runs at a time for each environment.
+# With DOCKER_HOST set, as ssh://<host>, the deploy runs on that host's
+# Docker from this machine.
 #
 # Exit: 0 deployed, 1 refused or failed, 2 usage error.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-usage() { sed -n '2,22p' "./${0##*/}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,25p' "./${0##*/}" | sed 's/^# \{0,1\}//'; }
 log() { printf '%s deploy-version: %s\n' "$(date +%T)" "$*" >&2; }
 usage_error() { echo "deploy-version: $*" >&2; exit 2; }
 refuse() { echo "deploy-version: $*" >&2; exit 1; }
@@ -41,15 +45,10 @@ env_name=${args[0]} version=${args[1]}
 
 [[ $env_name =~ ^[a-z][a-z0-9-]*$ ]] ||
   usage_error "an environment's name is lower-case letters, digits and hyphens"
-if [ "$env_name" != local ] && [ ! -f "$env_name.env" ]; then
-  usage_error "no values for $env_name: deploy/$env_name.env is missing"
-fi
 ./check-version "$version" || exit 2
-
-# The lock belongs to the environment, not to the checkout: scripts/staging
-# takes the same one for local.
-exec 9>"/tmp/nommie-$env_name.lock"
-flock --nonblock 9 || refuse "busy: another deploy to $env_name is running"
+# Asked before anything is fetched or pulled, so that an environment with
+# no values stops at once.
+[ "$env_name" = local ] || ./values "$env_name" show >/dev/null || exit 1
 
 # git refuses to fetch a tag over a local one that names another commit,
 # which is a fault to report, not to pass over.
@@ -85,16 +84,13 @@ clone=$work/nommie
 log "checking out $commit in a temporary clone"
 git clone --quiet --shared --no-checkout "$(git rev-parse --show-toplevel)" "$clone"
 git -C "$clone" checkout --quiet --detach "$commit"
-# Linked, not copied, so that a deploy killed half-way leaves no copy of the
-# values behind. Git ignores the link, so the clone is still clean.
-[ "$env_name" = local ] || ln -s "$PWD/$env_name.env" "$clone/deploy/$env_name.env"
+[ -x "$clone/deploy/lock" ] ||
+  refuse "$version is older than the deployer: its deploy/deploy reads a file of values, not the stored ones"
 
 if [ "$env_name" = local ]; then
   tag=$("$clone/scripts/build-images" | tail -n 1)
   [ "$tag" = "$commit" ] || refuse "the images were tagged $tag, not $commit"
 else
-  [ -x "$clone/deploy/pull-images" ] ||
-    refuse "$version is older than published images: its commit cannot pull them"
   "$clone/deploy/pull-images" "$commit"
 fi
 

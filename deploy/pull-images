@@ -4,14 +4,16 @@
 #
 #   deploy/pull-images <commit>
 #
-# The images are nommie-caddy, nommie-frontend and nommie-backend under the
-# registry's prefix (deploy/registry). The backend and the front end are
-# tagged with the commit, Caddy with a hash of this checkout's
-# deploy/Dockerfile.caddy, so <commit> must be the checkout's HEAD.
+# The images are nommie-caddy, nommie-frontend, nommie-deployer and
+# nommie-backend under the registry's prefix (deploy/registry). All but
+# Caddy are tagged with the commit, Caddy with a hash of this folder's
+# Dockerfile.caddy, so <commit> must be the commit the folder is from: in the
+# deployer's image the tag it was built with (built-from), in a checkout its
+# HEAD.
 #
 # CI publishes a commit's images only once every job of its run on main has
 # passed, so an image in the registry is the proof that CI passed. The
-# registry is asked about all three first (deploy/ask-registry), and an
+# registry is asked about all four first (deploy/ask-registry), and an
 # answer that one is absent or denied is always obeyed: nothing is pulled.
 # When the registry cannot be reached, or Docker fails to pull an image it
 # has, the deploy goes on with the image already on this machine, and says
@@ -29,14 +31,21 @@ refuse() { echo "pull-images: $*" >&2; exit 1; }
 
 [ $# -eq 1 ] || { echo "usage: deploy/pull-images <commit>" >&2; exit 2; }
 commit=$1
-head=$(git rev-parse HEAD)
-[ "$commit" = "$head" ] ||
-  refuse "this checkout is at $head, not $commit: its Dockerfile.caddy names Caddy's image"
+if [ -f built-from ]; then
+  own=$(cat built-from)
+  [ "$commit" = "$own" ] ||
+    refuse "this deployer was built from $own, not $commit: its Dockerfile.caddy names Caddy's image"
+else
+  own=$(git rev-parse HEAD)
+  [ "$commit" = "$own" ] ||
+    refuse "this checkout is at $own, not $commit: its Dockerfile.caddy names Caddy's image"
+fi
 
 prefix=$(cat registry)/
 caddy_tag=$(sha256sum Dockerfile.caddy | cut -c1-12)
 # The backend last, as they are published.
-images=("${prefix}nommie-caddy:$caddy_tag" "${prefix}nommie-frontend:$commit" "${prefix}nommie-backend:$commit")
+images=("${prefix}nommie-caddy:$caddy_tag" "${prefix}nommie-frontend:$commit"
+  "${prefix}nommie-deployer:$commit" "${prefix}nommie-backend:$commit")
 
 declare -A answers
 refused=0

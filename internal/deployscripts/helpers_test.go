@@ -84,6 +84,7 @@ type repo struct {
 	home    string
 	name    string // the environment a deploy-version test names
 	extra   []string
+	eng     *engine // the stand-in for docker, when a test has one
 	counter int
 }
 
@@ -109,7 +110,11 @@ func newRepo(tb testing.TB) *repo {
 }
 
 func (r *repo) env() []string {
-	return baseEnv(r.home, append([]string{"TMPDIR=" + r.tmp}, r.extra...)...)
+	env := append([]string{"TMPDIR=" + r.tmp}, r.extra...)
+	if r.eng != nil {
+		env = append(env, r.eng.env()...)
+	}
+	return baseEnv(r.home, env...)
 }
 
 // git runs git in dir and returns its trimmed output.

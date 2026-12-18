@@ -4,7 +4,7 @@ Local and public staging are built (`docs/staging.md`): the images, the
 stack files, the Caddyfile, the secrets and the deploy script that
 production will use too. Before starting, read D-06, D-09, D-44, D-47,
 D-49, D-50, "Stopping a server" in `docs/live-updates.md`, and the open
-items O-31, O-32, O-43 and O-44.
+items O-31, O-32 and O-44.
 
 The build order ends with four deployment steps (D-47, D-51). Steps 9 to
 11 are built and proven on public staging, because the production host
@@ -33,7 +33,7 @@ needs beyond those decisions.
 
 Every environment shares `deploy/stack.yaml`, with a small file of
 differences: local staging has its own, and public staging and production
-share one, with a file of values each (D-47).
+share one, with values stored in the swarm for each (D-47).
 
 All work on the deployment process is done on the development machine. The
 production host is touched only in a separate, later step (step 12), once the setup
@@ -89,7 +89,7 @@ Finished and proven on public staging: deploying a version by its tag,
 scripts that delete no image, publishing from CI and pulling, and removing
 the files of replaced builds (`docs/staging.md`, ADRs 46 and 47). Public
 staging runs `v2026.12.6`; the next version is `v2026.12.7`, or the first of
-a later month. Next: step 10's unit 1.
+a later month.
 
 ### Images left behind
 
@@ -108,32 +108,33 @@ D-47's stage two holds the design. It is built on public staging, where the
 deployer accepts candidates. Its units, in this order, each with its own
 design session and pull request:
 
-1. **The deployer, started by hand.** The container, the lock in the swarm,
-   the hold's label, and `resume`. It includes making `deploy/deploy`'s last
-   check work from anywhere, since inside a container `127.0.0.1` is the
-   container; the same change makes a deploy over SSH work. It settles
-   O-43.
+1. **The deployer, started by hand.** Built (ADRs 48, 49 and 50,
+   `docs/staging.md`). Next: its proof on public staging (below).
 2. **Polling.** It settles O-44.
 3. **The entry point GitHub calls.** It settles O-31.
 
-Points to weigh in unit 1, none decided:
+### Unit 1's proof on public staging
 
-- Asking the site from a container on the stack's network would serve all
-  three ways of deploying, but does not show that the published ports
-  answer.
-- Which commit's `deploy/` the deployer runs, its own or the version's.
-  `deploy/deploy-version` uses the version's, since the stack files must
-  match the images. That takes a checkout from `github.com`, and so does
-  the order of a rollback, which compares commits.
-- How the deployer's own image is published and replaced. It must not
-  replace itself during a deploy.
-- `deploy/deploy` judges a task settled by comparing the task's time with
-  the clock of the machine the script runs on. Over SSH those are two
-  clocks.
+For whoever runs the site, once unit 1 has merged:
 
-For unit 2: after a failed update the service already names the new image,
-so its image does not show whether a deploy succeeded. That a version
-failed must be recorded in some other way.
+1. Set the new package `nommie-deployer` public on GitHub, once. Until then
+   a deploy is refused as denied.
+2. Store the values: `deploy/values staging set < deploy/staging.env`. Keep
+   the copy off the machine, then delete the file.
+3. Tag the next version, wait for the release workflow, and run the
+   deployer with it, as `docs/staging.md` shows under "Deploying".
+4. Check `https://<the site's name>/api/version`, then that `resume`
+   changes the label `nommie.started-by` and restarts nothing.
+
+Then unit 2.
+
+### For unit 2
+
+- After a failed update the service already names the new image, so its
+  image does not show whether a deploy succeeded. That a version failed
+  must be recorded in some other way.
+- Proposed, not decided: the polling container, being of one version's
+  image, is replaced after a deploy, as a service Swarm restarts.
 
 Public staging is down while the development machine is off or asleep, so a
 call to it fails then.
@@ -152,8 +153,8 @@ today it pauses.
 
 ## Step 12
 
-Production needs its file of values, made from `deploy/public.env.example`
-(O-43 asks where it lives), and its four secrets, and nothing else from the
+Production needs its values, written from `deploy/public.env.example` and
+stored with `deploy/values production set`, and its four secrets, and nothing else from the
 stack files (`docs/staging.md`). The first version goes live with a deploy
 started by hand; then steps 10 and 11 are confirmed on production.
 
@@ -165,8 +166,7 @@ Check on the host before relying on the design:
 
 - its architecture: x86_64, as built for since images were published from CI;
 - outbound HTTPS to `ghcr.io` and `pkg-containers.githubusercontent.com`
-  for this project's images, to Docker Hub for Postgres's, and to
-  `github.com` if the deployer checks commits out;
+  for this project's images, and to Docker Hub for Postgres's;
 - SSH access to its Docker;
 - one trial emergency deploy, from images built on the development machine.
 
@@ -196,5 +196,4 @@ fails the lint.
 ## Records
 
 `docs/adr/` takes a record when the work it describes is finished. Each unit
-writes its own: the deployer and the hold, at step 10's unit 1; polling, and the call, at its
-units 2 and 3; Swarm on one host (or the fallback), at step 12.
+writes its own: polling, and the call, at step 10's units 2 and 3; Swarm on one host (or the fallback), at step 12.

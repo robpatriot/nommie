@@ -47,6 +47,18 @@ func relGit(t *testing.T, dir string, args ...string) string {
 	return out
 }
 
+// relGitAt runs git with the committer time set, in whole seconds since 1970
+// in the zone-less form git reads. The order of a deploy comes from commit
+// times, so commits made in one second would have equal times.
+func relGitAt(t *testing.T, dir, seconds string, args ...string) string {
+	t.Helper()
+	out, err := relRun(dir, append(relEnv(), "GIT_COMMITTER_DATE="+seconds+" +0000"), 60*time.Second, "git", args...)
+	if err != nil {
+		t.Fatalf("git %s (in %s): %v\n%s", strings.Join(args, " "), dir, err, out)
+	}
+	return out
+}
+
 // relCopyWorkingTree copies the files git would commit from the real
 // checkout, less those deleted from disk.
 func relCopyWorkingTree(t *testing.T, src, dst string) {
@@ -171,9 +183,10 @@ func TestReleaseDeployVersions(t *testing.T) {
 	relCopyWorkingTree(t, root, work)
 	relGit(t, work, "remote", "add", "origin", origin)
 	relGit(t, work, "add", "-A")
-	relGit(t, work, "commit", "-q", "-m", "first")
+	// Commits made in one second have equal times, which are no rollback.
+	relGitAt(t, work, "1893456000", "commit", "-q", "-m", "first")
 	c1 := strings.TrimSpace(relGit(t, work, "rev-parse", "HEAD"))
-	relGit(t, work, "commit", "-q", "--allow-empty", "-m", "second")
+	relGitAt(t, work, "1893456060", "commit", "-q", "--allow-empty", "-m", "second")
 	c2 := strings.TrimSpace(relGit(t, work, "rev-parse", "HEAD"))
 	const v1, v2, v3 = "v2030.1.1", "v2030.1.2", "v2030.1.3"
 	relGit(t, work, "tag", v1, c1)
@@ -322,12 +335,15 @@ func TestReleaseDeployVersions(t *testing.T) {
 	if got := relImageID(t, "nommie-backend:"+c1); got != id1 {
 		t.Errorf("nommie-backend:%s is image %s after the rollback, was %s", c1, got, id1)
 	}
-	if n := strings.Count(out3, "is already built"); n != 4 {
-		t.Errorf("the rollback reports %d images already built, want 4:\n%s", n, out3)
+	if n := strings.Count(out3, "is already built"); n != 5 {
+		t.Errorf("the rollback reports %d images already built, want 5:\n%s", n, out3)
 	}
 	if strings.Contains(out3, "build-images: building") {
 		t.Errorf("the rollback built an image:\n%s", out3)
 	}
+
+	// 20: no deploy left its lock.
+	requireNoConfig(t, lockConfig("local"), "after the deploys")
 
 	// 16: the checkout and the temporary folder are as they were.
 	if after := snapshot(); after != before {

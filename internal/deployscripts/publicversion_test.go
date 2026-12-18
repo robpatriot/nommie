@@ -14,19 +14,25 @@ import (
 )
 
 // fakeRegistry answers HEAD requests for manifests from a table of
-// "<name>:<tag>" to a status. A tag not in the table is a 404. A 200 carries
-// a digest made from the key.
+// "<name>:<tag>" to a status. A tag not in the table is a 404, unless the
+// stand-in for docker recorded tagging it (the file tagged). A 200 carries a
+// digest made from the key.
 type fakeRegistry struct {
 	srv *httptest.Server
 
-	mu     sync.Mutex
-	status map[string]int
+	mu       sync.Mutex
+	status   map[string]int
+	tagged   string
+	requests int
 }
 
 func newFakeRegistry(t *testing.T) *fakeRegistry {
 	t.Helper()
 	f := &fakeRegistry{status: map[string]int{}}
 	f.srv = serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		f.requests++
+		f.mu.Unlock()
 		rest, ok := strings.CutPrefix(r.URL.Path, "/v2/")
 		name, tag, found := strings.Cut(rest, "/manifests/")
 		if !ok || !found {
@@ -36,16 +42,46 @@ func newFakeRegistry(t *testing.T) *fakeRegistry {
 		key := name + ":" + tag
 		f.mu.Lock()
 		status, set := f.status[key]
+		tagged := f.tagged
 		f.mu.Unlock()
+		digest := digestOf(key)
 		if !set {
 			status = 404
+			if d, ok := taggedDigest(tagged, key); ok {
+				status, digest = 200, d
+			}
 		}
 		if status == 200 {
-			w.Header().Set("Docker-Content-Digest", digestOf(key))
+			w.Header().Set("Docker-Content-Digest", digest)
 		}
 		w.WriteHeader(status)
 	}))
 	return f
+}
+
+// taggedDigest reads the file in which the stand-in for docker records each
+// `buildx imagetools create`: "<target> <source>@<digest>" on a line.
+func taggedDigest(file, key string) (string, bool) {
+	if file == "" {
+		return "", false
+	}
+	body, err := os.ReadFile(file)
+	if err != nil {
+		return "", false
+	}
+	for _, line := range strings.Split(string(body), "\n") {
+		target, source, ok := strings.Cut(line, " ")
+		if !ok {
+			continue
+		}
+		if _, targetKey, _ := strings.Cut(target, "/"); targetKey != key {
+			continue
+		}
+		if _, digest, found := strings.Cut(source, "@"); found {
+			return digest, true
+		}
+	}
+	return "", false
 }
 
 func digestOf(key string) string {
@@ -59,61 +95,87 @@ func (f *fakeRegistry) set(key string, status int) {
 	f.status[key] = status
 }
 
-// A fake docker records its arguments and answers from the environment, so
-// that no test needs Docker: `image inspect` succeeds for the images named in
-// DOCKER_HAVE, and `pull` fails when DOCKER_PULL_FAIL is 1.
-const fakeDocker = `#!/usr/bin/env bash
-echo "$*" >> "$DOCKER_LOG"
-if [ "${1:-}" = image ] && [ "${2:-}" = inspect ]; then
-  for have in $DOCKER_HAVE; do
-    [ "$have" = "${3:-}" ] && exit 0
-  done
-  exit 1
-fi
-if [ "${1:-}" = pull ] && [ "${DOCKER_PULL_FAIL:-}" = 1 ]; then
-  exit 1
-fi
-exit 0
-`
+func (f *fakeRegistry) setTagged(file string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.tagged = file
+}
 
-// The fake deploy script stands for deploy/deploy: it records that it ran.
+// asked is how many requests the registry has had.
+func (f *fakeRegistry) asked() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.requests
+}
+
+// The fake deploy script stands for deploy/deploy: it records that it ran, and
+// which files of values the folder it runs in holds.
 const fakeDeploy = `#!/usr/bin/env bash
 echo "deployed $1 tag=$IMAGE_TAG" >> "$DEPLOY_MARKER"
+for f in "$(dirname "$0")"/*.env; do [ -e "$f" ] && echo "file of values: $f" >> "$DEPLOY_MARKER"; done
+exit 0
 `
 
 // published is a repository of a public environment: its tagged commit holds
 // the scripts of a deploy, a registry file that names a fake registry, and a
-// fake deploy script.
+// fake deploy script (or the real one, with the options).
 type published struct {
 	*repo
-	reg       *fakeRegistry
-	commit    string
-	keys      [3]string // in the registry: caddy, frontend, backend
-	images    [3]string // as named on the host
-	dockerLog string
-	marker    string
-	github    *int
-	githubMu  *sync.Mutex
+	reg      *fakeRegistry
+	commit   string
+	keys     [4]string // in the registry: caddy, frontend, deployer, backend
+	images   [4]string // as named on the host
+	marker   string
+	tagged   string
+	github   *int
+	githubMu *sync.Mutex
 }
 
-var imageNames = [3]string{"nommie-caddy", "nommie-frontend", "nommie-backend"}
+// The images of a public deploy, in the order they are brought and published:
+// the backend, whose tag means the others are there, is last.
+var imageNames = [4]string{"nommie-caddy", "nommie-frontend", "nommie-deployer", "nommie-backend"}
 
-func newPublished(t *testing.T, withPull bool) *published {
+type publishedOpts struct {
+	noLock     bool // the commit has no deploy/lock: older than the deployer
+	realDeploy bool // the commit holds the real deploy/deploy, not a stand-in
+}
+
+func newPublished(t *testing.T, withLock bool) *published {
+	t.Helper()
+	return newPublishedWith(t, publishedOpts{noLock: !withLock})
+}
+
+func newPublishedWith(t *testing.T, o publishedOpts) *published {
 	t.Helper()
 	r := deployRepo(t)
 	p := &published{repo: r, reg: newFakeRegistry(t)}
 	addr := hostOf(p.reg.srv)
 
-	if withPull {
-		installScript(t, r.dir, "pull-images")
-	}
+	installScript(t, r.dir, "pull-images")
 	installScript(t, r.dir, "ask-registry")
+	files := []string{"deploy-version", "check-version", "ask-registry", "registry", "Dockerfile.caddy", "deploy", "pull-images"}
 	const dockerfile = "FROM scratch\n# a caddy of this test\n"
-	for name, body := range map[string]string{
+	if !o.noLock {
+		installScript(t, r.dir, "lock")
+		files = append(files, "lock")
+	}
+	written := map[string]string{
 		"registry":         addr + "/owner\n",
 		"Dockerfile.caddy": dockerfile,
 		"deploy":           fakeDeploy,
-	} {
+	}
+	if o.realDeploy {
+		for _, name := range []string{"deploy", "order", "public.env.example"} {
+			installScript(t, r.dir, name)
+			files = append(files, name)
+		}
+		delete(written, "deploy")
+		for _, name := range []string{"Caddyfile", "dynamic-dns.public", "dynamic-dns.local"} {
+			written[name] = "# " + name + "\n"
+			files = append(files, name)
+		}
+	}
+	for name, body := range written {
 		mode := os.FileMode(0o644)
 		if name == "deploy" {
 			mode = 0o755
@@ -121,10 +183,6 @@ func newPublished(t *testing.T, withPull bool) *published {
 		if err := os.WriteFile(filepath.Join(r.dir, "deploy", name), []byte(body), mode); err != nil {
 			t.Fatal(err)
 		}
-	}
-	files := []string{"deploy-version", "check-version", "ask-registry", "registry", "Dockerfile.caddy", "deploy"}
-	if withPull {
-		files = append(files, "pull-images")
 	}
 	for _, f := range files {
 		r.git(r.dir, "add", "deploy/"+f)
@@ -134,21 +192,16 @@ func newPublished(t *testing.T, withPull bool) *published {
 	r.tag(version, p.commit)
 	r.pushTag(version)
 
-	sum := sha256.Sum256([]byte(dockerfile))
-	caddyTag := hex.EncodeToString(sum[:])[:12]
-	tags := [3]string{caddyTag, p.commit, p.commit}
+	tags := [4]string{hash12(dockerfile), p.commit, p.commit, p.commit}
 	for i, n := range imageNames {
 		p.keys[i] = "owner/" + n + ":" + tags[i]
 		p.images[i] = addr + "/" + p.keys[i]
 	}
 
-	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(fakeDocker), 0o755); err != nil {
-		t.Fatal(err)
-	}
 	out := t.TempDir()
-	p.dockerLog = filepath.Join(out, "docker.log")
 	p.marker = filepath.Join(out, "deployed")
+	p.tagged = filepath.Join(out, "tagged")
+	p.reg.setTagged(p.tagged)
 	p.github = new(int)
 	p.githubMu = new(sync.Mutex)
 	gh := serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -158,18 +211,17 @@ func newPublished(t *testing.T, withPull bool) *published {
 		w.WriteHeader(500)
 	}))
 	r.extra = []string{
-		"PATH=" + bin + ":" + os.Getenv("PATH"),
-		"DOCKER_LOG=" + p.dockerLog,
 		"DEPLOY_MARKER=" + p.marker,
 		"GITHUB_API_URL=" + gh.URL,
 	}
+	r.eng.set("DOCKER_TAGGED", p.tagged)
 	p.onHost()
 	return p
 }
 
 // onHost sets which images the host holds.
 func (p *published) onHost(images ...string) {
-	p.extra = append(p.extra[:4:4], "DOCKER_HAVE="+strings.Join(images, " "))
+	p.eng.set("DOCKER_HAVE", strings.Join(images, " "))
 }
 
 func (p *published) allPresent() {
@@ -180,19 +232,7 @@ func (p *published) allPresent() {
 
 func (p *published) deploy() result { return deployVersion(p.repo, p.name, version) }
 
-func (p *published) dockerCalls(verb string) []string {
-	body, err := os.ReadFile(p.dockerLog)
-	if err != nil {
-		return nil
-	}
-	var out []string
-	for _, line := range strings.Split(string(body), "\n") {
-		if strings.HasPrefix(line, verb+" ") {
-			out = append(out, line)
-		}
-	}
-	return out
-}
+func (p *published) dockerCalls(verb string) []string { return p.eng.calls(verb + " ") }
 
 func (p *published) deployed() string {
 	body, err := os.ReadFile(p.marker)
@@ -213,7 +253,8 @@ func (p *published) wantNothingDone(t *testing.T) {
 	wantEmptyTmp(t, p.repo)
 }
 
-// Criteria 4 and 6: every image present, an origin that is not on GitHub.
+// Criteria 7 and 9: every image present, an origin that is not on GitHub; the
+// four images are brought in order.
 func TestDeployVersionPublicPullsAndDeploys(t *testing.T) {
 	p := newPublished(t, true)
 	p.allPresent()
@@ -221,10 +262,13 @@ func TestDeployVersionPublicPullsAndDeploys(t *testing.T) {
 	if res.code != 0 {
 		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 	}
-	pulls := strings.Join(p.dockerCalls("pull"), "\n")
-	for _, image := range p.images {
-		if !strings.Contains(pulls, image) {
-			t.Errorf("%s not pulled; docker pull calls:\n%s", image, pulls)
+	pulls := p.dockerCalls("pull")
+	if len(pulls) != len(p.images) {
+		t.Fatalf("pulls %v; want one of each of %v", pulls, p.images)
+	}
+	for i, image := range p.images {
+		if !strings.HasSuffix(pulls[i], image) {
+			t.Errorf("pull %d is %q; want the pull of %s (caddy, front end, deployer, backend in order)", i, pulls[i], image)
 		}
 	}
 	if got, want := p.deployed(), fmt.Sprintf("deployed %s tag=%s\n", p.name, p.commit); got != want {
@@ -236,7 +280,22 @@ func TestDeployVersionPublicPullsAndDeploys(t *testing.T) {
 	wantEmptyTmp(t, p.repo)
 }
 
-// Criterion 4.
+// Criterion 27: no file of values is needed or linked into the clone.
+func TestDeployVersionLinksNoFileOfValues(t *testing.T) {
+	p := newPublished(t, true)
+	p.allPresent()
+	if err := os.WriteFile(filepath.Join(p.dir, "deploy", p.name+".env"), []byte("SITE_HOST=from-a-file\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if res := p.deploy(); res.code != 0 {
+		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+	}
+	if got, want := p.deployed(), fmt.Sprintf("deployed %s tag=%s\n", p.name, p.commit); got != want {
+		t.Errorf("deploy ran as %q, want %q: a file of values reached the clone", got, want)
+	}
+}
+
+// Criterion 7.
 func TestDeployVersionPublicRefusesAnImageAbsentOrDenied(t *testing.T) {
 	type refusal struct {
 		status int
@@ -249,14 +308,13 @@ func TestDeployVersionPublicRefusesAnImageAbsentOrDenied(t *testing.T) {
 	}
 	for i, name := range imageNames {
 		for kind, ref := range refusals {
-			// Each of the other two images may be present, or unknown.
+			// Another of the images may be present, or unknown.
 			for _, other := range []int{200, 500} {
 				t.Run(fmt.Sprintf("%s %s, others %d", name, kind, other), func(t *testing.T) {
 					p := newPublished(t, true)
 					p.allPresent()
 					p.reg.set(p.keys[i], ref.status)
-					// One of the other two answers as given, the last present.
-					p.reg.set(p.keys[(i+1)%3], other)
+					p.reg.set(p.keys[(i+1)%4], other)
 					p.onHost(p.images[:]...)
 					res := p.deploy()
 					wantRefusal(t, res, 1, name)
@@ -272,16 +330,16 @@ func TestDeployVersionPublicRefusesAnImageAbsentOrDenied(t *testing.T) {
 	}
 }
 
-// Criterion 5, and the decision that follows it: the deploy goes on with the
-// images on the host when the registry cannot say or Docker cannot pull.
+// Criterion 7: the deploy goes on with the images on the host when the
+// registry cannot say or Docker cannot pull.
 func TestDeployVersionPublicRegistryCannotBeReached(t *testing.T) {
 	for mode, setup := range map[string]func(p *published){
 		"no connection": func(p *published) { p.reg.srv.Close() },
 		"answers 500":   func(p *published) { p.allPresentWith(500) },
 		"answers 429":   func(p *published) { p.allPresentWith(429) },
 	} {
-		for mask := range 8 {
-			t.Run(fmt.Sprintf("%s, host holds %03b", mode, mask), func(t *testing.T) {
+		for mask := range 16 {
+			t.Run(fmt.Sprintf("%s, host holds %04b", mode, mask), func(t *testing.T) {
 				p := newPublished(t, true)
 				setup(p)
 				var have, missing []string
@@ -315,13 +373,12 @@ func TestDeployVersionPublicRegistryCannotBeReached(t *testing.T) {
 		p := newPublished(t, true)
 		p.allPresent()
 		p.onHost(p.images[:]...)
-		p.extra = append(p.extra, "DOCKER_PULL_FAIL=1")
+		p.eng.set("DOCKER_PULL_FAIL", "1")
 		if res := p.deploy(); res.code != 0 {
 			t.Errorf("every image on the host: exit %d, stderr %q; want 0", res.code, res.stderr)
 		}
-		p.onHost(p.images[:2]...)
-		p.extra = append(p.extra, "DOCKER_PULL_FAIL=1")
-		wantRefusal(t, p.deploy(), 1, p.images[2])
+		p.onHost(p.images[:3]...)
+		wantRefusal(t, p.deploy(), 1, p.images[3])
 	})
 }
 
@@ -331,7 +388,7 @@ func (p *published) allPresentWith(status int) {
 	}
 }
 
-// Criterion 6: GitHub's API is never asked and the old flag is unknown.
+// GitHub's API is never asked and the old flag is unknown.
 func TestDeployVersionPublicIgnoresTheOldGate(t *testing.T) {
 	p := newPublished(t, true)
 	p.allPresent()
@@ -347,11 +404,44 @@ func TestDeployVersionPublicIgnoresTheOldGate(t *testing.T) {
 	}
 }
 
-// Criterion 7.
-func TestDeployVersionPublicRefusesACommitWithoutPullImages(t *testing.T) {
-	p := newPublished(t, false)
+// Criterion 27: a version whose commit has no deploy/lock is older than the
+// deployer, and is refused for a public environment and for local alike.
+func TestDeployVersionRefusesACommitWithoutLock(t *testing.T) {
+	for _, environment := range []string{"public", "local"} {
+		t.Run(environment, func(t *testing.T) {
+			p := newPublished(t, false)
+			p.allPresent()
+			p.onHost(p.images[:]...)
+			name := p.name
+			if environment == "local" {
+				name = "local"
+			}
+			wantRefusal(t, deployVersion(p.repo, name, version), 1, "older")
+			p.wantNothingDone(t)
+		})
+	}
+}
+
+// Criteria 19 and 27: a deploy by deploy-version is refused while another deploy
+// to the environment runs, by the lock of the swarm.
+func TestDeployVersionIsRefusedWhileTheEnvironmentIsLocked(t *testing.T) {
+	p := newPublishedWith(t, publishedOpts{realDeploy: true})
 	p.allPresent()
 	p.onHost(p.images[:]...)
-	wantRefusal(t, p.deploy(), 1, "older")
-	p.wantNothingDone(t)
+	p.eng.set("DOCKER_FAIL", "stack:config")
+	held := run(p.dir, p.env(), "", p.dir+"/deploy/lock", "take", p.name, "another deploy")
+	if held.code != 0 {
+		t.Fatalf("taking the lock: exit %d, stderr %q", held.code, held.stderr)
+	}
+	lock := fmt.Sprintf(lockOf, p.name)
+	id := p.eng.configID(lock)
+	res := p.deploy()
+	wantRefusal(t, res, 1, "busy", "deploy/lock clear "+p.name, "unlock "+p.name)
+	if got := p.eng.configID(lock); got != id {
+		t.Errorf("the lock is now %s, was %s: a refused deploy changed it", got, id)
+	}
+	if calls := p.eng.calls("stack"); len(calls) != 0 {
+		t.Errorf("a refused deploy ran %v", calls)
+	}
+	wantEmptyTmp(t, p.repo)
 }

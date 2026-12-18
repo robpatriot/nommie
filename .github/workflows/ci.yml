@@ -228,6 +228,7 @@ jobs:
       - if: steps.scope.outputs.docs_only != 'true' && github.event_name == 'push'
         run: |
           docker save --output ~/images.tar "nommie-backend:$GITHUB_SHA" "nommie-frontend:$GITHUB_SHA" \
+            "nommie-deployer:$GITHUB_SHA" \
             "nommie-caddy:$(sha256sum deploy/Dockerfile.caddy | cut -c1-12)"
       # Saved by the cache step when the job ends.
       - if: steps.scope.outputs.docs_only != 'true' && steps.caddy-image.outputs.cache-hit != 'true'

@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Asks a site, through Caddy, for its page and for one call of the API that
+# only a backend answers, until both answer or the time is up:
+#
+#   ask-site <address>        such as https://localhost:8443
+#
+# deploy/deploy runs it as the last step of a deploy, in a container of the
+# deployer's image on the network of the daemon's host, so that 127.0.0.1 is
+# that host wherever the deploy itself runs, and the request goes through
+# the port the host publishes.
+#
+# Exit: 0 both answered, 1 not within the time, 2 usage error.
+set -euo pipefail
+
+[ $# -eq 1 ] || { echo "usage: ask-site <address>" >&2; exit 2; }
+site=$1
+
+# How long the site has to answer: Caddy may just have been replaced, and on
+# a first deploy of a public name it waits for the DNS challenge before it
+# has a certificate. A site that answers sooner ends the wait at once.
+SITE_TIMEOUT=180
+
+log() { printf '%s deploy: %s\n' "$(date +%T)" "$*" >&2; }
+
+# Asked on the host's own address, with the site's name and port: many home
+# routers do not pass a request for their own outside address back in.
+# Being reachable from outside is checked by hand.
+curl=(curl --silent --max-time 5 --connect-to ::127.0.0.1:)
+# Caddy's own certificate on localhost is trusted by nothing here. Every
+# other site's certificate is checked.
+case "$site" in
+  https://localhost:* | https://localhost | https://*.localhost:* | https://*.localhost) curl+=(--insecure) ;;
+esac
+log "asking $site"
+deadline=$((SECONDS + SITE_TIMEOUT)) page=failed api=failed
+while ((SECONDS < deadline)); do
+  if [ "$page" != ok ]; then
+    body=$("${curl[@]}" --fail "$site/" 2>/dev/null) && [[ $body == *'<div id="root">'* ]] && page=ok
+  fi
+  if [ "$api" != ok ]; then
+    # Signed out, GetMe answers the API's own error, which shows that a
+    # backend answered and not Caddy's page.
+    body=$("${curl[@]}" -H 'Content-Type: application/json' --data '{}' \
+      "$site/api/nommie.v1.UserService/GetMe" 2>/dev/null) &&
+      [[ $body == *'"code":"unauthenticated"'* ]] && api=ok
+  fi
+  [[ $page == ok && $api == ok ]] && { log "the site answers"; exit 0; }
+  sleep 1
+done
+[ "$page" = ok ] || log "the page did not answer 200 with the app within ${SITE_TIMEOUT}s"
+[ "$api" = ok ] || log "the API did not answer GetMe from a backend within ${SITE_TIMEOUT}s"
+exit 1

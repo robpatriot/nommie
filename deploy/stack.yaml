@@ -6,7 +6,8 @@
 # publish.yaml.
 #
 # Read from the deploy's environment: IMAGE_PREFIX, IMAGE_TAG, CADDY_TAG,
-# BACKEND_REPLICAS, STACK, DIFFERENCES, CADDYFILE_HASH and DYNAMIC_DNS_HASH.
+# BACKEND_REPLICAS, STACK, DIFFERENCES, CADDYFILE_HASH, DYNAMIC_DNS_HASH and
+# DEPLOY_STARTED_BY.
 # Nothing else, so that no development setting from .env reaches a stack.
 #
 # Every credential is a secret of the swarm, made before the first deploy
@@ -73,6 +74,13 @@ services:
     stop_grace_period: 15s
     deploy:
       replicas: ${BACKEND_REPLICAS:-1}
+      # Whether a person started the deploy, which holds the environment
+      # until deploy/resume. Set here, since a deploy of the stack replaces
+      # a label set any other way; manual when unsaid, so that a way of
+      # deploying that says nothing holds. A label under deploy belongs to
+      # the service, not its tasks, so changing it replaces none.
+      labels:
+        nommie.started-by: ${DEPLOY_STARTED_BY:-manual}
       update_config:
         # A new backend is ready before an old one stops.
         parallelism: 1

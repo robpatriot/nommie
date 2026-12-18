@@ -71,6 +71,7 @@ func TestPublishImagesWritesOnlyAbsentTags(t *testing.T) {
 		script := installFromScripts(t, p.dir, "publish-images")
 		return run(p.dir, p.env(), "", script, p.commit)
 	}
+	// Criterion 9: four images, in order.
 	t.Run("all absent: pushed with the backend last", func(t *testing.T) {
 		p := newPublished(t, true)
 		p.onHost(p.localImages()...)
@@ -78,13 +79,26 @@ func TestPublishImagesWritesOnlyAbsentTags(t *testing.T) {
 			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 		}
 		pushes := p.dockerCalls("push")
-		if len(pushes) != 3 {
-			t.Fatalf("pushes %v; want three", pushes)
+		if len(pushes) != 4 {
+			t.Fatalf("pushes %v; want four", pushes)
 		}
 		for i, image := range p.images {
 			if !strings.HasSuffix(pushes[i], image) {
-				t.Errorf("push %d is %q; want the push of %s (caddy, front end, backend in order)", i, pushes[i], image)
+				t.Errorf("push %d is %q; want the push of %s (caddy, front end, deployer, backend in order)", i, pushes[i], image)
 			}
+		}
+	})
+	t.Run("only the deployer absent: it alone is pushed", func(t *testing.T) {
+		p := newPublished(t, true)
+		p.allPresent()
+		p.reg.set(p.keys[2], 404)
+		p.onHost(p.localImages()...)
+		if res := publishIn(p); res.code != 0 {
+			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+		}
+		pushes := p.dockerCalls("push")
+		if len(pushes) != 1 || !strings.HasSuffix(pushes[0], p.images[2]) {
+			t.Errorf("pushes %v; want only the deployer", pushes)
 		}
 	})
 	t.Run("present ones are left", func(t *testing.T) {
@@ -125,6 +139,109 @@ func TestPublishImagesWritesOnlyAbsentTags(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// Criterion 9: publish-version tags the four images, the backend last, and a
+// second run changes nothing.
+func TestPublishVersionTagsFourImagesBackendLast(t *testing.T) {
+	p := newPublished(t, true)
+	p.allPresent()
+	script := installFromScripts(t, p.dir, "publish-version")
+	res := run(p.dir, p.env(), "", script, version)
+	if res.code != 0 {
+		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+	}
+	calls := p.dockerCalls("buildx")
+	if len(calls) != 4 {
+		t.Fatalf("tagging calls %v; want four", calls)
+	}
+	for i, key := range p.keys {
+		name, _, _ := strings.Cut(key, ":")
+		target := hostOf(p.reg.srv) + "/" + name + ":" + version
+		if !strings.Contains(calls[i], "--tag "+target) {
+			t.Errorf("call %d is %q; want the tag %s (caddy, front end, deployer, backend in order)", i, calls[i], target)
+		}
+	}
+	if res := run(p.dir, p.env(), "", script, version); res.code != 0 {
+		t.Fatalf("second run: exit %d, stderr %q; want 0", res.code, res.stderr)
+	}
+	if calls := p.dockerCalls("buildx"); len(calls) != 4 {
+		t.Errorf("after a second run the tagging calls are %v; want still four", calls)
+	}
+}
+
+// Criterion 9: a version is refused while the deployer's image of the commit
+// is not in the registry, and nothing is tagged.
+func TestPublishVersionNeedsTheDeployerImage(t *testing.T) {
+	p := newPublished(t, true)
+	p.allPresent()
+	p.reg.set(p.keys[2], 404)
+	script := installFromScripts(t, p.dir, "publish-version")
+	if res := run(p.dir, p.env(), "", script, version); res.code != 1 {
+		t.Errorf("exit %d, stderr %q; want 1", res.code, res.stderr)
+	}
+	if calls := p.dockerCalls("buildx"); len(calls) != 0 {
+		t.Errorf("tagging calls %v; want none", calls)
+	}
+}
+
+// Criterion 8: in the deployer, whose folder holds no git repository, a commit
+// other than the tag its image was built with is refused; the tag it holds
+// takes the place of git's HEAD even where there is a repository.
+func TestPullImagesAnswersToTheTagItWasBuiltWith(t *testing.T) {
+	const built = "0123456789abcdef0123456789abcdef01234567"
+	const other = "fedcba9876543210fedcba9876543210fedcba98"
+	setup := func(t *testing.T, inRepo bool) (*stage, *fakeRegistry, [4]string) {
+		st := newStage(t)
+		reg := newFakeRegistry(t)
+		addr := hostOf(reg.srv)
+		st.write("deploy/registry", addr+"/owner\n", 0o644)
+		st.write("deploy/built-from", built+"\n", 0o644)
+		var images [4]string
+		tags := [4]string{st.caddyTag(), built, built, built}
+		for i, n := range imageNames {
+			key := "owner/" + n + ":" + tags[i]
+			reg.set(key, 200)
+			images[i] = addr + "/" + key
+		}
+		st.eng.set("DOCKER_HAVE", strings.Join(images[:], " "))
+		if inRepo {
+			r := &repo{tb: t, dir: st.root, tmp: st.tmp, home: st.home}
+			r.git(st.root, "init", "--quiet", "-b", "main")
+			r.git(st.root, "commit", "--quiet", "--allow-empty", "-m", "head")
+		}
+		return st, reg, images
+	}
+	for _, inRepo := range []bool{false, true} {
+		t.Run(fmt.Sprintf("in a repository: %v", inRepo), func(t *testing.T) {
+			st, reg, images := setup(t, inRepo)
+			if res := st.run("", "pull-images", other); res.code != 1 {
+				t.Errorf("another commit: exit %d, stderr %q; want 1", res.code, res.stderr)
+			}
+			if reg.asked() != 0 || len(st.eng.calls("pull")) != 0 {
+				t.Errorf("a refused commit asked the registry %d times and pulled %v", reg.asked(), st.eng.calls("pull"))
+			}
+			if inRepo {
+				head := run(st.root, st.env(), "", "git", "rev-parse", "HEAD")
+				if res := st.run("", "pull-images", strings.TrimSpace(head.stdout)); res.code != 1 {
+					t.Errorf("the repository's HEAD: exit %d, stderr %q; want 1", res.code, res.stderr)
+				}
+			}
+			res := st.run("", "pull-images", built)
+			if res.code != 0 {
+				t.Fatalf("the tag it was built with: exit %d, stderr %q; want 0", res.code, res.stderr)
+			}
+			pulls := st.eng.calls("pull")
+			if len(pulls) != 4 {
+				t.Fatalf("pulls %v; want four", pulls)
+			}
+			for i, image := range images {
+				if !strings.HasSuffix(pulls[i], image) {
+					t.Errorf("pull %d is %q; want %s (caddy, front end, deployer, backend in order)", i, pulls[i], image)
+				}
+			}
+		})
 	}
 }
 

@@ -28,7 +28,7 @@ const testRegistryImage = "registry:3.1.4@sha256:41d26afe8fcc6a4207477775043700b
 
 const smallImage = "busybox:1.37"
 
-var imageNameList = [3]string{"nommie-caddy", "nommie-frontend", "nommie-backend"}
+var imageNameList = [4]string{"nommie-caddy", "nommie-frontend", "nommie-deployer", "nommie-backend"}
 
 // regAddress is a registry container on a free port of 127.0.0.1.
 type regAddress struct {
@@ -216,16 +216,16 @@ func (p *pubRepo) writeRegistry(t *testing.T, port string) {
 	}
 }
 
-func (p *pubRepo) tags() [3]string { return [3]string{p.caddyTag, p.commit, p.commit} }
+func (p *pubRepo) tags() [4]string { return [4]string{p.caddyTag, p.commit, p.commit, p.commit} }
 
-func (p *pubRepo) localNames() (out [3]string) {
+func (p *pubRepo) localNames() (out [4]string) {
 	for i, n := range imageNameList {
 		out[i] = n + ":" + p.tags()[i]
 	}
 	return out
 }
 
-func (p *pubRepo) publicNames() (out [3]string) {
+func (p *pubRepo) publicNames() (out [4]string) {
 	for i, n := range p.localNames() {
 		out[i] = p.prefix + n
 	}
@@ -235,7 +235,7 @@ func (p *pubRepo) publicNames() (out [3]string) {
 // regName is an image's name in the registry, without host.
 func (p *pubRepo) regName(i int) string { return p.owner + "/" + imageNameList[i] }
 
-// makeLocal replaces the three local images by new ones, which differ from
+// makeLocal replaces the four local images by new ones, which differ from
 // every earlier set.
 func (p *pubRepo) makeLocal(t *testing.T, generation string) {
 	t.Helper()
@@ -244,7 +244,7 @@ func (p *pubRepo) makeLocal(t *testing.T, generation string) {
 	}
 }
 
-func (p *pubRepo) digests(t *testing.T, r *regAddress) (out [3]string) {
+func (p *pubRepo) digests(t *testing.T, r *regAddress) (out [4]string) {
 	t.Helper()
 	for i := range out {
 		out[i] = r.digest(t, p.regName(i), p.tags()[i])
@@ -252,7 +252,7 @@ func (p *pubRepo) digests(t *testing.T, r *regAddress) (out [3]string) {
 	return out
 }
 
-func (p *pubRepo) versionDigests(t *testing.T, r *regAddress, version string) (out [3]string) {
+func (p *pubRepo) versionDigests(t *testing.T, r *regAddress, version string) (out [4]string) {
 	t.Helper()
 	for i := range out {
 		out[i] = r.digest(t, p.regName(i), version)
@@ -308,7 +308,7 @@ func TestReleasePublishImages(t *testing.T) {
 		t.Errorf("digests after the second run %v; want %v", got, first)
 	}
 
-	// Criterion 9: with one of the three missing, that one alone is pushed.
+	// Criterion 9: with one of the four missing, that one alone is pushed.
 	before := first
 	for i := range imageNameList {
 		reg.remove(t, p.regName(i), before[i])
@@ -484,8 +484,8 @@ func TestReleasePullImages(t *testing.T) {
 		t.Errorf("the output does not say that it goes on with the images on the host:\n%s", out)
 	}
 
-	if o, err := docker(30*time.Second, "rmi", p.publicNames()[2]); err != nil {
-		t.Fatalf("removing the tag %s: %v\n%s", p.publicNames()[2], err, o)
+	if o, err := docker(30*time.Second, "rmi", p.publicNames()[3]); err != nil {
+		t.Fatalf("removing the tag %s: %v\n%s", p.publicNames()[3], err, o)
 	}
 	if out, code := p.run(t, "deploy/pull-images", p.commit); code != 1 {
 		t.Errorf("registry stopped, the backend not on the host: exit %d, want 1\n%s", code, out)
@@ -551,9 +551,23 @@ func TestReleaseBuildImagesPublic(t *testing.T) {
 	if err := os.WriteFile(path, body, 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// Files that no image may hold: a file of values, which git ignores, and
+	// the secrets of development.
+	for rel, content := range map[string]string{
+		"deploy/staging.env":           "NOT_A_REAL_VALUE=1\n",
+		"deploy/dev-secrets/a-secret":  "not a real secret\n",
+		"deploy/dev-secrets/other.env": "NOT_A_REAL_VALUE=2\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(work, rel)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(work, rel), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	relGit(t, work, "init", "-b", "main")
 	relGit(t, work, "add", "-A")
-	relGit(t, work, "commit", "-q", "-m", "first")
+	relGitAt(t, work, commitTime, "commit", "-q", "-m", "first")
 	commit := strings.TrimSpace(relGit(t, work, "rev-parse", "HEAD"))
 	sum := sha256.Sum256(body)
 	caddyTag := hex.EncodeToString(sum[:])[:12]
@@ -565,11 +579,13 @@ func TestReleaseBuildImagesPublic(t *testing.T) {
 	prefix := strings.TrimSpace(string(registry)) + "/"
 
 	tagsFor := func(tag string) (local, public []string) {
-		for _, n := range []string{"nommie-backend", "nommie-frontend", "nommie-fakeidp"} {
+		for _, n := range []string{"nommie-backend", "nommie-frontend", "nommie-deployer", "nommie-fakeidp"} {
 			local = append(local, n+":"+tag)
 		}
 		local = append(local, "nommie-caddy:"+caddyTag)
-		for _, n := range []string{"nommie-backend:" + tag, "nommie-frontend:" + tag, "nommie-caddy:" + caddyTag} {
+		for _, n := range []string{
+			"nommie-backend:" + tag, "nommie-frontend:" + tag, "nommie-deployer:" + tag, "nommie-caddy:" + caddyTag,
+		} {
 			public = append(public, prefix+n)
 		}
 		return local, public
@@ -600,8 +616,13 @@ func TestReleaseBuildImagesPublic(t *testing.T) {
 			t.Errorf("%s exists after a build without --public", n)
 		}
 	}
+	// Criterion 13: the backend carries its commit's committer time.
+	wantCommitTime(t, "nommie-backend:"+commit)
+	// Criterion 2: the deployer holds no file of values and no folder of the
+	// secrets of development, though the checkout it was built from had both.
+	wantNoSecretsIn(t, "nommie-deployer:"+commit)
 
-	// With --public: the three published images, and not the fake provider.
+	// With --public: the four published images, and not the fake provider.
 	stdout, stderr, code = buildRun(t, work, "--public")
 	if code != 0 {
 		t.Fatalf("build-images --public: exit %d\n%s", code, stderr)
@@ -616,6 +637,8 @@ func TestReleaseBuildImagesPublic(t *testing.T) {
 			wantLabel(t, n)
 		}
 	}
+	wantCommitTime(t, prefix+"nommie-backend:"+commit)
+	wantNoSecretsIn(t, prefix+"nommie-deployer:"+commit)
 	if imageExists(prefix + "nommie-fakeidp:" + commit) {
 		t.Errorf("the fake provider was built under the prefix")
 	}
@@ -643,5 +666,35 @@ func TestReleaseBuildImagesPublic(t *testing.T) {
 		} else {
 			wantLabel(t, n)
 		}
+	}
+	// Criterion 13: a build of uncommitted work carries its base commit's time.
+	wantCommitTime(t, prefix+"nommie-backend:"+dirty)
+}
+
+// commitTime is the committer time of the commits this file makes, in seconds
+// since 1970: 2030-01-01T00:00:00Z.
+const commitTime = "1893456000"
+
+const commitTimeLabel = "nommie.commit-time"
+
+func wantCommitTime(t *testing.T, image string) {
+	t.Helper()
+	got := strings.TrimSpace(mustDocker(t, "image", "inspect", "--format", `{{index .Config.Labels "`+commitTimeLabel+`"}}`, image))
+	if got != commitTime {
+		t.Errorf("%s: label %s = %q, want %s", image, commitTimeLabel, got, commitTime)
+	}
+}
+
+// wantNoSecretsIn checks that no file of the image has a name ending in .env
+// and that no folder in it is named dev-secrets.
+func wantNoSecretsIn(t *testing.T, image string) {
+	t.Helper()
+	out, err := docker(2*time.Minute, "run", "--rm", "--entrypoint", "find", image,
+		"/", "-xdev", "(", "-name", "*.env", "-o", "-name", "dev-secrets", ")", "-print")
+	if err != nil {
+		t.Fatalf("looking through %s: %v\n%s", image, err, out)
+	}
+	if strings.TrimSpace(out) != "" {
+		t.Errorf("%s holds files of values or secrets:\n%s", image, out)
 	}
 }

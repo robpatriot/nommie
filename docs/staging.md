@@ -19,16 +19,21 @@ There are two, beside development (`just dev`) and each other:
 | `just staging-down` | Removes local staging's stacks; the data and the secrets are kept |
 | `just staging-reset` | `down`, then removes the data and the secrets |
 | `just build-images` (`scripts/build-images`) | Builds the images alone; `--public` under the published names |
-| `deploy/deploy-version <environment> <version>` | Deploys the commit a version's tag names: built on `local`, pulled from the registry elsewhere (below) |
-| `IMAGE_TAG=<tag> deploy/deploy <environment>` | Deploys images already on the machine |
+| the deployer, `nommie-deployer:<tag> deploy <environment>` | Deploys its own commit's images, pulled from the registry for a public environment; needs nothing on the host but Docker (below) |
+| `deploy/deploy-version <environment> <version>` | Deploys the commit a version's tag names from a checkout: built on `local`, pulled from the registry elsewhere (below) |
+| `IMAGE_TAG=<tag> deploy/deploy <environment>` | Deploys images already on Docker's host |
 | `deploy/pull-images <commit>` | Pulls a commit's published images (below) |
+| `deploy/values <environment> show\|set` | Shows or stores a public environment's values (below) |
+| `deploy/lock clear <environment>` | Removes a lock left by a deploy killed outright (below) |
+| `deploy/resume <environment>` | Lifts the hold a deploy by a person leaves (below) |
 | `deploy/ask-registry <image>` | Says whether the registry has an image: `present <digest>`, `absent`, `denied` or `unknown` |
 | `scripts/publish-images <commit>`, `scripts/publish-version <version>` | Publish a commit's images, and add a version to them; run by CI (below) |
 | `scripts/test e2e` | Resets local staging, starts it with two backends and runs the end-to-end tests: `--deploy` the staging check alone, `--browser` the browser test alone; `--release`, named alone, deploys versions (`docs/testing.md`) |
 | `scripts/check-environments` | Checks that the stacks differ only where they may (below); `scripts/lint` runs it |
 
-`BACKEND_REPLICAS` sets the number of backends for `up`, `deploy/deploy` and
-`deploy/deploy-version`, one when unset.
+`BACKEND_REPLICAS` sets the number of backends for `up`, `deploy/deploy`,
+`deploy/deploy-version` and the deployer, one when unset.
+`DEPLOY_STARTED_BY` is `manual` when unset, or `automatic` (below).
 
 Staging needs a swarm, kept to this machine. `up` refuses to start without
 one and prints the command:
@@ -39,9 +44,27 @@ docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data
 
 There is one local staging for the machine. Its stack name and ports are
 fixed, so whichever checkout runs `up` replaces what was deployed, and a
-worktree has none of its own. A lock, `/tmp/nommie-local.lock`, lets one
-`scripts/staging` command or `deploy/deploy-version local` run at a time; a
-second says that staging is busy. Every environment has such a lock.
+worktree has none of its own.
+
+## The lock
+
+One deploy at a time changes an environment. Its lock is the swarm's config
+`nommie-<environment>_deploy-lock`, which `deploy/deploy` creates once its
+arguments are checked and removes when it ends: when it succeeds, when a
+step fails, and when it is stopped by Ctrl-C, `SIGTERM` or `docker stop`.
+The swarm refuses a second config of one name, so every way of deploying,
+from a checkout, from the deployer or from another machine, meets the same
+lock. Another deploy is refused, with what holds the lock and since when;
+a deploy to another environment is not affected. `scripts/staging down` and
+`reset`, `deploy/resume` and `deploy/values set` take it too. `scripts/staging
+up` takes it only when its build is done and the deploy starts. A lock that
+cannot be taken for another reason, such as no swarm, is reported with
+Docker's own message.
+
+A deploy killed outright, or a host that lost power, leaves the lock. It
+never expires by itself, since no age shows that a deploy is over. Once
+sure that nothing is deploying, clear it with `deploy/lock clear
+<environment>`, or the deployer's `unlock <environment>`.
 
 ## The files
 
@@ -52,19 +75,39 @@ differences is added to it:
 | Environment | File of differences | Values |
 |---|---|---|
 | `local` | `stack.local.yaml`: the address, the fake provider's settings, port 8443 and the `fakeidp` service | none |
-| any other name | `stack.public.yaml`: the address, Google's settings, the allowlist, the admin, the DNS record, ports 80 and 443 | `deploy/<name>.env` |
+| any other name | `stack.public.yaml`: the address, Google's settings, the allowlist, the admin, the DNS record, ports 80 and 443 | stored in the swarm |
 
-`deploy/deploy` finds them by that rule, so production needs only
-`production.env` in `deploy/` and its secrets. A public environment is refused
-without its values file. The values are `SITE_` variables, listed with
-made-up values in `deploy/public.env.example`. Every one must be set, and
-`SITE_ALLOWED_EMAILS` must be written even when empty, since empty lets
-anyone sign up. Values files are ignored by git, because the repository is
-public and they hold the site's name and personal emails. Keep a copy off
-the machine with the environment's credentials.
+`deploy/deploy` finds them by that rule, so production needs only its
+values and its secrets. The values are `SITE_` variables, listed with
+made-up values in `deploy/public.env.example`. They are not committed,
+because the repository is public and they hold the site's name and
+personal emails. They are stored in the swarm as the config
+`nommie-<environment>_values`, so that every way of deploying reads the
+one copy through Docker; they show nothing new, since the same values are
+in the backend service's settings.
 
-The script reads only the values file. It unsets every `SITE_` variable
-before reading it, and the stack files read nothing else from the
+```
+deploy/values staging set < deploy/staging.env    # store, replacing any before
+deploy/values staging show > deploy/staging.env   # print back, to edit
+```
+
+`deploy/<environment>.env` is ignored by git, for such a copy. Keep one
+off the host with the environment's credentials, and delete it from the
+host. Through the deployer, standard input needs `docker run -i`.
+
+`set` refuses a file, naming every fault and keeping what was stored, when a
+variable of the example is missing or not in it, when one other than
+`SITE_ALLOWED_EMAILS` is empty, or when a line is not blank, a comment
+beginning `#`, or `NAME=value` with no space before the name or around the
+first `=`. The allowlist must be written even when empty, since empty lets
+anyone sign up. A value is taken literally to the end of the line, and
+nothing in it is ever run; one holding a quote or a carriage return is
+refused, since a file written for the shell would otherwise change its
+meaning unnoticed.
+
+A deploy to a public environment reads only the stored values: it unsets
+every `SITE_` variable first, and is refused when none are stored or one is
+missing or wrongly empty. The stack files read nothing else from the
 environment that development sets, so `.env` never reaches a stack.
 
 The migration and the publish step are stacks of their own,
@@ -130,8 +173,15 @@ a UDP port no stack publishes.
 |---|---|
 | `nommie-backend` | The server, the migration runner and `cmd/healthcheck`, on a base with no shell, as a non-root user. Never the fake provider |
 | `nommie-frontend` | The front end's build, made inside the image's build, and the publish step |
+| `nommie-deployer` | The commit's `deploy/` folder, with bash, curl and the Docker command, which deploys the commit's images (below) |
 | `nommie-fakeidp` | The fake identity provider |
 | `nommie-caddy` | Caddy and its plugins (above) |
+
+The backend's image also carries `nommie.commit-time`, its commit's
+committer time in seconds since 1970, which a deploy compares to find a
+rollback; a `-dirty-` build carries its base commit's. The deployer holds
+the whole tag it was built with, in `/deploy/built-from`, and no file of
+values or development secret, whatever the checkout holds.
 
 Each carries the label `org.opencontainers.image.source`, which links a
 published package to the repository. It is written in each Dockerfile, so
@@ -143,8 +193,9 @@ in `deploy/registry`: `ghcr.io/robpatriot/nommie-backend`, and so on. The
 fake provider is never published. The two names keep a local build from
 passing for a published image while the registry is down, since this
 machine holds both stagings. `deploy/deploy` sets `IMAGE_PREFIX`, which the
-stack files put before each name, and looks for every image before it
-changes anything, naming each one missing in full. It pulls nothing.
+stack files put before each name, and looks for every image, the
+deployer's included, before it changes anything, naming each one missing in
+full. It pulls nothing.
 
 All but Caddy are tagged with the full commit, and the tag is the last line
 the command prints. An image whose tag is already on the machine is not
@@ -183,7 +234,11 @@ then exits non-zero, which is expected.
 ## A deploy
 
 `IMAGE_TAG=<tag> deploy/deploy <environment>` deploys images already on
-the machine, and stops non-zero at the first step that fails:
+Docker's host, and stops non-zero at the first step that fails. It runs
+wherever the Docker command reaches the daemon: on the host, in the
+deployer's container with the host's socket, or on another machine with
+`DOCKER_HOST`. Swarm's tasks are judged settled by the daemon's clock, not
+the script's.
 
 0. render every stack and look for every secret and image, changing
    nothing;
@@ -197,21 +252,25 @@ the machine, and stops non-zero at the first step that fails:
    fails the deploy at once, naming the service and the state;
 5. the publish job, and its result;
 6. the page and a signed-out `GetMe`, asked through Caddy at the site's
-   name and port but on this machine's own address, for up to 180 seconds:
+   name and port but on the host's own address, for up to 180 seconds:
    on a first deploy Caddy waits for the DNS challenge. Many home routers do
    not pass a request for their own outside address back in, so being
    reachable from outside is checked by hand. `GetMe` must answer with the
    API's own error, so the answer is known to come from a backend. The
-   certificate is verified unless the address is on `localhost`.
+   certificate is verified unless the address is on `localhost`. It is
+   asked from a container of the deployer's image on the host's network
+   (`deploy/ask-site`), where `127.0.0.1` is the daemon's host and the
+   request goes through the published port, wherever the deploy runs.
 
 A rollback swaps steps 4 and 5: the front end is published before the
 backends are replaced, so that no page is newer than the backend that
-answers it. The script calls a deploy a rollback when the target tag's
-commit is an ancestor of the one in the running backend service's image tag
-(`deploy/order`); it reads the service, not the site, so it works when the
-site is down. A tag that is not a whole commit, such as a `-dirty-` one,
-gets the ordinary order, and so do two commits git cannot compare, which
-the script says. The migration still runs first, so that one that fails
+answers it. The script calls a deploy a rollback when the target backend
+image's `nommie.commit-time` is lower than that of the image the backend
+service runs (`deploy/order`); equal times are ordinary. It reads the
+service, not the site, so it works when the site is down, and needs no git
+history. `main` is linear and only GitHub commits to it, by squash, so time
+order is commit order. An image with no commit time gets the ordinary
+order, which the script says. The migration still runs first, so that one that fails
 leaves everything as it was; an older migration step changes nothing in a
 newer schema, since the migration library passes over migrations it does
 not know.
@@ -293,6 +352,11 @@ about five people can sign in at once.
 | publish step | 65532, from the image; a new volume takes the owner of the folder it is mounted over |
 | Postgres | its own user; only the init process is root |
 | Caddy | 65532, from `nommie-caddy`; the binary keeps the capability to bind ports 80 and 443 |
+| the deployer | root: it holds the host's Docker socket, which belongs to root and a group whose number differs between hosts, and holding it amounts to root on the host whoever the user is |
+
+No proxy filters the deployer's calls to the socket: it must create
+services, and whoever can do that can mount the host's disk. Nothing
+listens; a person starts the container and it exits.
 
 ## Public staging
 
@@ -306,8 +370,14 @@ Once, by whoever runs the site, who types every value and credential:
    and DNS Edit. Public staging's own, not production's.
 2. At Google, an OAuth client of the web type, with the redirect address
    `https://<the site's name>/api/auth/callback/google`.
-3. `staging.env` in `deploy/`, copied from `deploy/public.env.example`, with the
-   real values.
+3. The values, written in a copy of `deploy/public.env.example` named
+   `deploy/<environment>.env` and stored (above):
+
+   ```
+   deploy/values staging set < deploy/staging.env
+   ```
+
+   Keep the copy off the machine, and delete it here.
 4. The four secrets, each pasted at a silent prompt, so that it is never
    written to a file or the shell's history, and holds no newline:
 
@@ -318,8 +388,8 @@ Once, by whoever runs the site, who types every value and credential:
    done; unset value
    ```
 
-   Keep a copy of the secrets and of `staging.env` somewhere safe off the
-   machine, if wanted: every one of them can be made again (below).
+   Keep a copy of the secrets somewhere safe off the machine, if wanted:
+   every one of them can be made again (below).
 5. The router forwards TCP 443 to the development machine, and the
    machine's firewall lets it in. Port 80 may be forwarded too, for the
    redirect to https. Ports 8443 and 8091 are never forwarded: the fake
@@ -329,23 +399,47 @@ Once, by whoever runs the site, who types every value and credential:
 
 A version is the name of a git tag, and is written nowhere else: `vYYYY.M.N`,
 the Nth release of a month, such as `v2027.3.1`, or `vYYYY.M.N-rc.N`, a
-candidate for one. The tag names a commit of `main`:
+candidate for one. The tag names a commit of `main`. Pushing it adds the
+version to the commit's published images (below), and the version's
+deployer then deploys it, on the host, which needs nothing but Docker:
 
 ```
 git tag v2027.3.1 <commit>
 git push origin v2027.3.1
-deploy/deploy-version staging v2027.3.1
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+  ghcr.io/robpatriot/nommie-deployer:v2027.3.1 deploy staging
 ```
 
-`deploy-version` refuses a tag that is not on `origin`, a local tag that
-names another commit than `origin`'s, and a commit that is not on
-`origin/main`. It then checks the commit out in a temporary clone, whatever
-state the checkout it is run from is in. The clone's `deploy/pull-images`
-brings the commit's published images to this machine, and its own
-`deploy/deploy` deploys them. Only `staging.env` comes from the checkout,
-linked into the clone. The clone is removed however the command ends, short
-of being killed outright. On `local` the clone's `scripts/build-images`
-builds the images instead.
+The deployer is the image `nommie-deployer` of the commit: its `deploy/`
+folder, run once and exiting. It deploys the images of the tag it was built
+with, whatever name it was started under. For a public environment it first
+brings them to the host with `deploy/pull-images`; for `local`, or a
+deployer built from uncommitted work, it asks no registry. Its other
+commands are `resume`, `unlock` and `values` (`--help`). A version tagged
+before the deployer existed, up to `v2026.12.6`, has none, and cannot be
+deployed by `deploy-version` either.
+
+From a checkout, `deploy/deploy-version staging v2027.3.1` does the same.
+It refuses a tag that is not on `origin`, a local tag that names another
+commit than `origin`'s, and a commit that is not on `origin/main`, and an
+environment with no stored values. It then checks the commit out in a
+temporary clone, whatever state the checkout it is run from is in. The
+clone's `deploy/pull-images` brings the commit's published images to the
+host, and its own `deploy/deploy` deploys them. The clone is removed however
+the command ends, short of being killed outright. On `local` the clone's
+`scripts/build-images` builds the images instead. With
+`DOCKER_HOST=ssh://<host>` it deploys to another machine's Docker, which
+needs no checkout and no git.
+
+#### The hold
+
+Every deploy records on the backend service, in the label
+`nommie.started-by`, who started it: `manual`, a person, unless
+`DEPLOY_STARTED_BY=automatic` was set; any other value is refused. A deploy
+by a person holds the environment at that version. `deploy/resume
+<environment>` (the deployer's `resume <environment>`) sets the label to
+`automatic` and restarts nothing; the next deploy that does not say it is
+automatic sets it back. Nothing acts on the hold yet.
 
 Check that the site runs the commit, then from a device outside the home
 network that it opens:
@@ -377,14 +471,17 @@ tag absent, and the second push then replaces the first. Both images passed
 CI; a version already tagged on the first then fails in the release
 workflow with "names another digest". Pushing a version's tag runs
 `.github/workflows/release.yml`, which adds the version as a tag to all
-three images; a version pushed before its commit's images are published
+four images: Caddy, the front end, the deployer and the backend; a version pushed before its commit's images are published
 fails there, and the job is run again by hand.
 
-`deploy/pull-images` asks about all three images first, and refuses when
+The package `nommie-deployer` is set public by hand once, as the others
+were; until then a deploy is refused as denied.
+
+`deploy/pull-images` asks about all four images first, and refuses when
 any is absent, naming the three causes (CI has not finished, a job failed,
 or the commit changed documents alone), or denied, which usually means a
 package is still private. When the registry cannot be reached, or Docker
-fails to pull an image it has, it goes on with the image on this machine
+fails to pull an image it has, it goes on with the image on the host
 and says so. An answer of absent or denied is always obeyed. A version
 whose commit predates published images is refused.
 
@@ -393,24 +490,43 @@ registry for its token; the packages are public, so a deploy needs neither.
 
 #### Rolling back
 
-Tag the earlier commit with a new version and deploy it. Its images are
-pulled again, or taken from the machine if the registry cannot be reached;
-the deploy publishes before it replaces the backends (above). A rollback
+Tag the earlier commit with a new version and deploy it with its own
+deployer, which runs the older commit's scripts. Its images are pulled
+again, or taken from the host if the registry cannot be reached; the deploy
+publishes before it replaces the backends (above). A rollback
 goes one deploy back only. The database is not rolled back: the earlier
 backends run on the schema as it is.
 
-#### Deploying by hand
+#### Deploying images built elsewhere
 
 When the registry cannot serve the images, build a clean checkout of the
-commit under the published names and deploy them:
+commit under the published names on any machine, load the four images onto
+the host and deploy them with that commit's deployer, asking no registry:
+
+```
+tag=$(scripts/build-images --public | tail -n 1)
+caddy=$(sha256sum deploy/Dockerfile.caddy | cut -c1-12)
+p=ghcr.io/robpatriot
+docker save $p/nommie-caddy:$caddy $p/nommie-frontend:$tag $p/nommie-deployer:$tag \
+  $p/nommie-backend:$tag | ssh <host> docker load
+ssh <host> docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+  $p/nommie-deployer:$tag deploy staging --images-on-host
+```
+
+`--images-on-host` says in the log that no registry was asked, and every
+image must then be on the host, or the deploy is refused naming each one
+missing. Without it an answer of absent refuses a deploy, so that an
+untested commit cannot pass for a published one unnoticed; an automatic
+deploy can never pass it. In an emergency, `--allow-dirty` beside
+`--public` builds a checkout with local changes. A clean build has the
+name the published image would have; the next pull replaces it.
+
+On the host itself, a clone with git and Docker builds and deploys in one
+step, with the same flag's effect:
 
 ```
 IMAGE_TAG=$(scripts/build-images --public | tail -n 1) deploy/deploy staging
 ```
-
-In an emergency, `--allow-dirty` beside `--public` builds a checkout with
-local changes. A clean build has the name the published image would have;
-the next pull replaces it.
 
 ### Taking it down
 
@@ -440,8 +556,15 @@ docker exec -it $(docker ps -q --filter name=nommie-staging_postgres) psql -U no
 
 ### Changing the allowlist or another value
 
-Edit `staging.env` in `deploy/` and deploy again. The allowlist is checked only
-when an account is created.
+Print the values to a file, edit it, store it and deploy again, then
+delete the file from the host:
+
+```
+deploy/values staging show > deploy/staging.env
+deploy/values staging set < deploy/staging.env
+```
+
+The allowlist is checked only when an account is created.
 
 ### A changed schema
 

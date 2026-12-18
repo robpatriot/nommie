@@ -1,6 +1,6 @@
 # Nommie rewrite — open items
 
-**Status:** the list of everything not yet decided, each item waiting for a later point in the build. O-31 and O-32 are what remains of two now mostly decided. O-33 and O-37 are smaller points that a decision left to be settled or confirmed during the build. O-43 and O-44 came out of the change to images built by CI. Last updated 2026-12-17.
+**Status:** the list of everything not yet decided, each item waiting for a later point in the build. O-31 and O-32 are what remains of two now mostly decided. O-33 and O-37 are smaller points that a decision left to be settled or confirmed during the build. O-44 came out of the change to images built by CI. Last updated 2026-12-17.
 
 When an item is decided, record the outcome in `decisions.md`, remove the decision's pointer to the item, and delete the item here. A decision that leaves a point unsettled adds an item here and cites it. When the list is empty, delete this file; `decisions.md` is then the complete record.
 
@@ -14,8 +14,8 @@ When an item is decided, record the outcome in `decisions.md`, remove the decisi
 **To settle:**
 - Whether the call arrives through Caddy on a path of its own, with a rate limit, or another way.
 - Whether it is signed.
-- Whether what listens is kept apart from what holds Docker's control socket, which amounts to control of the host, and whether a proxy limits what that socket allows.
-**When:** at the last part of step 10 of the build order (D-51), with polling working on public staging. Whether the socket needs a proxy is asked earlier, at the first part, which already uses it.
+- Whether what listens is kept apart from what holds Docker's control socket, which amounts to control of the host, and whether a proxy limits what that socket allows. The deployer started by hand has none: it must create services, which can mount the host's disk, so a filter by kind of request limits little, and nothing listens.
+**When:** at the last part of step 10 of the build order (D-51), with polling working on public staging.
 
 ### O-32 — Replacing Caddy or Postgres [Operations]
 **Question:** May replacing Caddy or Postgres interrupt every connection? A frontend change does not replace Caddy (D-47); a new Caddy image or a Postgres upgrade does.
@@ -30,12 +30,6 @@ When an item is decided, record the outcome in `decisions.md`, remove the decisi
 **Question:** Can `sqlc` compile the queries from one commit against the schema from another?
 **Background:** The CI check that a migration removes nothing the deployed version's queries still use is designed on that assumption (D-47). If `sqlc` cannot do it, the check needs another means.
 **When:** at step 11 of the build order (D-51), when the check is built.
-
-### O-43 — Where an environment's values live [Operations]
-**Question:** Where is the one authoritative copy of a public environment's file of values, such as `production.env`?
-**Background:** Every way of deploying needs it: the deployer on the host, and a deploy from the development machine (D-47). It holds the site's name and personal emails, so it is in neither the repository nor an image, and a host is given no checkout to keep it in.
-**Candidates:** a file on the host, mounted into the deployer, which a deploy from the development machine must fetch; or an object in the swarm, which every way of deploying can reach, though a Swarm secret can be read only from inside a service.
-**When:** at the first part of step 10 of the build order (D-51).
 
 ### O-44 — How a failed automatic deploy reaches a person [Operations]
 **Question:** When the deployer fails, or holds, how does anyone find out?

@@ -5,42 +5,27 @@ import (
 	"math/rand/v2"
 	"os"
 	"strings"
-	"syscall"
 	"testing"
 )
 
 const version = "v2027.3.1"
 
 // Every case here is one the script refuses before it reaches the clone's
-// scripts. None of these tests runs in parallel: each repository has an
-// environment of its own, so that its lock file, which is machine-wide, never
-// meets another run's.
+// scripts. Docker is a stand-in that keeps the swarm's configs as files, so
+// that an environment's values can be stored for the script to ask about.
 
 func deployRepo(t *testing.T) *repo {
 	t.Helper()
 	r := newRepo(t)
 	r.name = fmt.Sprintf("check-%x", rand.Uint64())
-	t.Cleanup(func() { _ = os.Remove("/tmp/nommie-" + r.name + ".lock") })
+	r.eng = newEngine(t)
+	r.eng.addConfig(fmt.Sprintf(valuesOf, r.name), readExample(t))
 	installScript(t, r.dir, "deploy-version")
 	installScript(t, r.dir, "check-version")
-	if err := os.WriteFile(r.dir+"/deploy/"+r.name+".env", []byte("SOMETHING=1\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	installScript(t, r.dir, "values")
 	r.commit()
 	r.pushMain()
 	return r
-}
-
-// released is a repository whose tip of main on origin is tagged version on
-// origin.
-func released(t *testing.T) (r *repo, commit string) {
-	t.Helper()
-	r = deployRepo(t)
-	commit = r.commit()
-	r.pushMain()
-	r.tag(version, commit)
-	r.pushTag(version)
-	return r, commit
 }
 
 func deployVersion(r *repo, args ...string) result {
@@ -81,7 +66,6 @@ func TestDeployVersionUsageErrors(t *testing.T) {
 			wantRefusal(t, deployVersion(r, args...), 2)
 		}
 	})
-	// Criterion 6: the flag of the old release gate is unknown.
 	t.Run("--ci-unreachable is an unknown flag", func(t *testing.T) {
 		for _, args := range [][]string{
 			{"--ci-unreachable", r.name, version},
@@ -93,8 +77,16 @@ func TestDeployVersionUsageErrors(t *testing.T) {
 			wantRefusal(t, deployVersion(r, args...), 2)
 		}
 	})
-	t.Run("no file of values", func(t *testing.T) {
-		wantRefusal(t, deployVersion(r, "nosuch", version), 2, "nosuch")
+	// Criterion 27: the values are the swarm's, and an environment with none
+	// stops the deploy before anything is fetched or pulled.
+	t.Run("no values stored", func(t *testing.T) {
+		res := deployVersion(r, "nosuch", version)
+		if res.code == 0 {
+			t.Fatalf("exit 0 for an environment with no values stored; stderr %q", res.stderr)
+		}
+		if pulls := r.eng.calls("pull"); len(pulls) != 0 {
+			t.Errorf("pulled %v; want nothing", pulls)
+		}
 	})
 	t.Run("bad versions", func(t *testing.T) {
 		for _, v := range []string{
@@ -112,12 +104,12 @@ func TestDeployVersionUsageErrors(t *testing.T) {
 			wantRefusal(t, deployVersion(r, r.name, v), 1, v)
 		}
 	})
-	t.Run("local needs no file of values", func(t *testing.T) {
-		// Fails on the version, which comes after the file check, not on the file.
+	t.Run("local needs no values", func(t *testing.T) {
+		before := len(r.eng.calls("config"))
 		res := deployVersion(r, "local", "bad")
 		wantRefusal(t, res, 2, "bad")
-		if strings.Contains(res.stderr, "local.env") {
-			t.Errorf("asked for a file of values: %q", res.stderr)
+		if calls := r.eng.calls("config"); len(calls) != before {
+			t.Errorf("asked the swarm for values: %v", calls[before:])
 		}
 	})
 	t.Run("help", func(t *testing.T) {
@@ -173,17 +165,5 @@ func TestDeployVersionTagRefusals(t *testing.T) {
 		r.pushTag(version)
 		r.git(r.dir, "checkout", "--quiet", "main")
 		wantRefusal(t, deployVersion(r, r.name, version), 1, "origin/main")
-	})
-	t.Run("another process holds the lock", func(t *testing.T) {
-		r, _ := released(t)
-		f, err := os.OpenFile("/tmp/nommie-"+r.name+".lock", os.O_CREATE|os.O_RDWR, 0o666)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer func() { _ = f.Close() }()
-		if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-			t.Fatal(err)
-		}
-		wantRefusal(t, deployVersion(r, r.name, version), 1, r.name)
 	})
 }

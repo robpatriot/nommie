@@ -27,6 +27,10 @@ RUN --mount=type=cache,id=nommie-go-mod,target=/go/pkg/mod \
 FROM gcr.io/distroless/static-debian13:nonroot
 # Links the image, once published, to its repository.
 LABEL org.opencontainers.image.source="https://github.com/robpatriot/nommie"
+# The commit's committer time, which a deploy compares to find a rollback.
+# Declared in this stage, so that no build layer depends on it.
+ARG COMMIT_TIME
+LABEL nommie.commit-time="${COMMIT_TIME}"
 COPY --from=build /out/ /usr/local/bin/
 USER nonroot:nonroot
 EXPOSE 8080
