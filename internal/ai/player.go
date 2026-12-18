@@ -66,7 +66,7 @@ var table = []personality{
 		// Strong only, since a weaker Reckoner is not built and a seat
 		// labelled as one would play at full strength.
 		levels:  []string{Strong},
-		version: engine.AIVersion{Major: 1, Minor: 0},
+		version: engine.AIVersion{Major: 2, Minor: 0},
 	},
 	{
 		label:  "strategist",

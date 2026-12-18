@@ -42,9 +42,9 @@ func (g *gameEnv) finishedWithAIs(host *gamer, personality string) int64 {
 	return int64(storagetest.CopyFinished(g.t, g.acc.pool, c).ID)
 }
 
-// requireVersionOne requires every AI player among the occupants to carry
-// version 1.0 and returns how many there were.
-func requireVersionOne(t *testing.T, where string, seats []*nommiev1.Occupant) int {
+// requireCurrentVersion requires every AI player among the occupants to carry
+// its personality's current version and returns how many there were.
+func requireCurrentVersion(t *testing.T, where string, seats []*nommiev1.Occupant) int {
 	t.Helper()
 	n := 0
 	for i, o := range seats {
@@ -53,8 +53,14 @@ func requireVersionOne(t *testing.T, where string, seats []*nommiev1.Occupant) i
 			continue
 		}
 		n++
-		if a.GetVersion() == nil || a.GetVersion().GetMajor() != 1 || a.GetVersion().GetMinor() != 0 {
-			t.Errorf("%s: the AI in seat %d carries version %v, want 1.0", where, i+1, a.GetVersion())
+		want, ok := ai.Version(a.GetPersonality())
+		if !ok {
+			t.Errorf("%s: the AI in seat %d has personality %q, which does not exist", where, i+1, a.GetPersonality())
+			continue
+		}
+		got := a.GetVersion()
+		if got == nil || got.GetMajor() != int32(want.Major) || got.GetMinor() != int32(want.Minor) {
+			t.Errorf("%s: the AI in seat %d carries version %v, want %d.%d", where, i+1, got, want.Major, want.Minor)
 		}
 	}
 	return n
@@ -82,7 +88,7 @@ func TestASnapshotCarriesEachAIsVersionInEveryPhase(t *testing.T) {
 	for _, s := range pregameOf(t, pre).GetSeats() {
 		occ = append(occ, s.GetOccupant())
 	}
-	if n := requireVersionOne(t, "pregame", occ); n != 3 {
+	if n := requireCurrentVersion(t, "pregame", occ); n != 3 {
 		t.Fatalf("the pregame shows %d AI players, want 3", n)
 	}
 
@@ -103,7 +109,7 @@ func TestASnapshotCarriesEachAIsVersionInEveryPhase(t *testing.T) {
 		if got := phaseOf(snap); got != want {
 			t.Fatalf("the game is in %v, want %v", got, want)
 		}
-		if n := requireVersionOne(t, want.String(), occupants(snap)); n != 3 {
+		if n := requireCurrentVersion(t, want.String(), occupants(snap)); n != 3 {
 			t.Errorf("%v: %d AI players shown, want 3", want, n)
 		}
 	}
@@ -187,7 +193,7 @@ func TestTheLobbyAndTheFinishedGamesSendNoAIVersion(t *testing.T) {
 	}
 	requireVersion := func(where string, game int64) {
 		t.Helper()
-		if n := requireVersionOne(t, where, occupantsOfAny(host.game(game))); n != 3 {
+		if n := requireCurrentVersion(t, where, occupantsOfAny(host.game(game))); n != 3 {
 			t.Errorf("%s: the game's own snapshot shows %d AI players, want 3", where, n)
 		}
 	}
@@ -242,7 +248,7 @@ func TestAStandInCarriesAVersion(t *testing.T) {
 	gok(cat, g.client.LeaveGame, &nommiev1.LeaveGameRequest{GameId: tb.id, Version: cat.current(tb.id)})
 
 	seats := occupants(tb.seats[0].game(tb.id))
-	if n := requireVersionOne(t, "stand-in", seats[2:3]); n != 1 {
+	if n := requireCurrentVersion(t, "stand-in", seats[2:3]); n != 1 {
 		t.Fatalf("seat 3 holds no AI player after its human left")
 	}
 }
@@ -261,7 +267,7 @@ func TestAnAbandonedGameCarriesTheVersionsOfItsAIs(t *testing.T) {
 		t.Fatalf("the game is in %v, not abandoned, after its only human left", phaseOf(snap))
 	}
 	// The three the host added and the one standing in for the host.
-	if n := requireVersionOne(t, "abandoned", occupants(snap)); n != 4 {
+	if n := requireCurrentVersion(t, "abandoned", occupants(snap)); n != 4 {
 		t.Errorf("%d AI players shown, want 4", n)
 	}
 }

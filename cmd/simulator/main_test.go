@@ -78,7 +78,7 @@ func headerOf(t *testing.T, path string) simulator.Header {
 
 func TestRecordGoesToTheFileAndReportToStdout(t *testing.T) {
 	t.Parallel()
-	r, path := runRecorded(t, testBuild, "-games", "4", "-seed", "5", "reckoner", "random", "random", "random")
+	r, path := runRecorded(t, testBuild, "-games", "4", "-seed", "5", "reckoner:SampleDeals=0", "random", "random", "random")
 	if r.err != nil {
 		t.Fatal(r.err)
 	}
@@ -107,7 +107,7 @@ func TestRecordGoesToTheFileAndReportToStdout(t *testing.T) {
 	if len(stdout) == 0 {
 		t.Fatal("nothing on standard output")
 	}
-	for _, name := range []string{"reckoner", "random"} {
+	for _, name := range []string{"reckoner:SampleDeals=0", "random"} {
 		if !strings.Contains(r.stdout.String(), name) {
 			t.Errorf("the report does not name %q:\n%s", name, r.stdout.String())
 		}
@@ -126,7 +126,7 @@ func TestRecordGoesToTheFileAndReportToStdout(t *testing.T) {
 // The record written to a file holds the bytes Run writes for the header.
 func TestRecordFileHoldsWhatRunWrites(t *testing.T) {
 	t.Parallel()
-	r, path := runRecorded(t, testBuild, "-games", "4", "-seed", "5", "reckoner", "random", "random", "random")
+	r, path := runRecorded(t, testBuild, "-games", "4", "-seed", "5", "reckoner:SampleDeals=0", "random", "random", "random")
 	if r.err != nil {
 		t.Fatal(r.err)
 	}
@@ -160,7 +160,7 @@ func TestNoRecordWithoutAFile(t *testing.T) {
 // for.
 func TestRunOutputInOrder(t *testing.T) {
 	t.Parallel()
-	players := []string{"p1=reckoner", "p2=random", "p2=random", "p2=random"}
+	players := []string{"p1=reckoner:SampleDeals=0", "p2=random", "p2=random", "p2=random"}
 	for _, neighbours := range []bool{false, true} {
 		args := []string{"-games", "4", "-seed", "5"}
 		if neighbours {
@@ -212,7 +212,7 @@ func TestRunOutputInOrder(t *testing.T) {
 // none.
 func TestNeighboursOfOnePlayerPrintNothing(t *testing.T) {
 	t.Parallel()
-	r := runArgs(t, testBuild, "-neighbours", "-games", "2", "-seed", "1", "reckoner", "reckoner", "reckoner", "reckoner")
+	r := runArgs(t, testBuild, "-neighbours", "-games", "2", "-seed", "1", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0")
 	if r.err != nil {
 		t.Fatal(r.err)
 	}
@@ -274,7 +274,7 @@ func TestBadArgumentsWriteNoRecord(t *testing.T) {
 		"three players":     {"random", "random", "random"},
 		"five players":      {"random", "random", "random", "random", "random"},
 		"unknown player":    {"random", "random", "random", "other"},
-		"bad settings":      {"random", "random", "random", "reckoner:Nonexistent=1"},
+		"bad settings":      {"random", "random", "random", "reckoner:SampleDeals=0,Nonexistent=1"},
 		"zero games":        {"-games", "0", "random", "random", "random", "random"},
 		"negative games":    {"-games", "-1", "random", "random", "random", "random"},
 		"unknown flag":      {"-bogus", "random", "random", "random", "random"},
@@ -418,7 +418,7 @@ func TestBuildFrom(t *testing.T) {
 func TestWorkersDoNotChangeTheRecord(t *testing.T) {
 	t.Parallel()
 	args := func(workers string) []string {
-		return []string{"-workers", workers, "-games", "8", "-seed", "3", "reckoner", "random", "random", "random"}
+		return []string{"-workers", workers, "-games", "8", "-seed", "3", "reckoner:SampleDeals=0", "random", "random", "random"}
 	}
 	one, onePath := runRecorded(t, testBuild, args("1")...)
 	four, fourPath := runRecorded(t, testBuild, args("4")...)

@@ -18,8 +18,8 @@ import (
 const worthConvention = "given: the mean chance Reckoner gave a card at the deal of winning a trick, scaled as its bidding scales the hand of a seat that did not choose trump; won: the share that won one."
 
 var worthLineups = [][]string{
-	{"reckoner", "random", "random", "random"},
-	{"a=reckoner", "b=reckoner", "random", "random"},
+	{"reckoner:SampleDeals=0", "random", "random", "random"},
+	{"a=reckoner:SampleDeals=0", "b=reckoner:SampleDeals=0", "random", "random"},
 	{"random", "random", "random", "random"},
 }
 
@@ -204,7 +204,7 @@ func TestWorthTableAddsUpToTheRun(t *testing.T) {
 // Criterion 10.
 func TestWorthTableDoesNotDependOnWorkers(t *testing.T) {
 	t.Parallel()
-	h := newHeader(t, 23, 12, "a=reckoner", "b=reckoner", "random", "random")
+	h := newHeader(t, 23, 12, "a=reckoner:SampleDeals=0", "b=reckoner:SampleDeals=0", "random", "random")
 	_, _, data := worthRun(t, h, 1)
 	_, one := mustWorthReplay(t, data, 1)
 	if len(one.Cells()) == 0 {
@@ -221,7 +221,7 @@ func TestWorthTableDoesNotDependOnWorkers(t *testing.T) {
 // Criterion 11.
 func TestReplayWorthRefusesWhatReplayRefuses(t *testing.T) {
 	t.Parallel()
-	h := newHeader(t, 24, 12, "reckoner", "random", "random", "random")
+	h := newHeader(t, 24, 12, "reckoner:SampleDeals=0", "random", "random", "random")
 	_, _, data := worthRun(t, h, 2)
 	lines := bidLines(data)
 

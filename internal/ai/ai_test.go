@@ -2,6 +2,7 @@ package ai_test
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"pgregory.net/rapid"
 
 	"github.com/robpatriot/nommie/internal/ai"
+	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
@@ -86,10 +88,76 @@ func play(tb reporter, state engine.State, checkLegal bool) []engine.State {
 	return states
 }
 
+// quietReckoners seats Reckoner with sampling turned off in every seat. Games
+// played with it reach their positions cheaply; a test that needs sampling
+// calls TakeTurn only at the positions it checks.
+func quietReckoners() [engine.Seats]ai.Player {
+	settings := reckoner.DefaultSettings()
+	settings.SampleDeals = 0
+	var players [engine.Seats]ai.Player
+	for i := range players {
+		players[i] = reckoner.New(settings)
+	}
+	return players
+}
+
+// playQuiet plays the game from its start to its finish with players that do
+// not sample, and returns every state.
+func playQuiet(tb reporter, seed engine.Seed, seats [engine.Seats]engine.Occupant) []engine.State {
+	tb.Helper()
+	return playPlayers(tb, start(tb, seed, seats), quietReckoners())
+}
+
+// playPlayers plays the game on with TakeTurnWith and returns every state
+// from the given one to the end.
+func playPlayers(tb reporter, state engine.State, players [engine.Seats]ai.Player) []engine.State {
+	tb.Helper()
+	states := []engine.State{state}
+	for state.Phase() != engine.PhaseFinished {
+		turn, err := ai.TakeTurnWith(state, players)
+		if err != nil || turn.Fault != nil {
+			tb.Fatalf("err %v, fault %v", err, turn.Fault)
+		}
+		state = turn.State
+		states = append(states, state)
+	}
+	return states
+}
+
+// mixedPlayers gives each seat the player its label names, except that Reckoner
+// does not sample. The returned occupants carry the same labels.
+func mixedPlayers(tb reporter, labels []string) ([engine.Seats]engine.Occupant, [engine.Seats]ai.Player) {
+	tb.Helper()
+	var seats [engine.Seats]engine.Occupant
+	players := quietReckoners()
+	for i, label := range labels {
+		seats[i] = engine.AI{Personality: label, Difficulty: ai.Strong}
+		if label == ai.Reckoner {
+			continue
+		}
+		p, ok := ai.PlayerOf(label)
+		if !ok {
+			tb.Fatalf("no player for %q", label)
+		}
+		players[i] = p
+	}
+	return seats, players
+}
+
+// isLegalMove reports whether the turn's state is what the engine gives for
+// one of the legal actions of the state it was taken from.
+func isLegalMove(state engine.State, turn ai.Turn) bool {
+	seat, _ := engine.ToAct(state)
+	return slices.ContainsFunc(engine.LegalActions(state), func(a engine.Action) bool {
+		next, _, err := engine.Apply(state, seat, a)
+		return err == nil && reflect.DeepEqual(next, turn.State)
+	})
+}
+
 func TestWholeGamesAreCompleted(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
-		states := playOut(t, start(t, seedGen().Draw(t, "seed"), allDefault()))
+		states := playQuiet(t, seedGen().Draw(t, "seed"), allDefault())
 		fin, ok := states[len(states)-1].(engine.Finished)
 		if !ok {
 			t.Fatalf("last state is %T", states[len(states)-1])
@@ -104,10 +172,24 @@ func TestWholeGamesAreCompleted(t *testing.T) {
 // run over every generated game.
 var fixedSeeds = [...]engine.Seed{{1}, {2}, {3}, {4}, {5}}
 
-func TestEveryMoveIsLegal(t *testing.T) {
+// TestDefaultPlayersPlayLegallyAndReplay plays whole games of four default
+// players, which sample, and finds every move among the engine's legal
+// actions. Each game is played twice and must replay identically. Only a few
+// games are played because each costs seconds.
+func TestDefaultPlayersPlayLegallyAndReplay(t *testing.T) {
 	t.Parallel()
-	for _, seed := range fixedSeeds {
-		play(t, start(t, seed, allDefault()), true)
+	for _, seed := range fixedSeeds[:2] {
+		t.Run(fmt.Sprintf("seed %d", seed[0]), func(t *testing.T) {
+			t.Parallel()
+			a := play(t, start(t, seed, allDefault()), true)
+			b := playOut(t, start(t, seed, allDefault()))
+			if !reflect.DeepEqual(a, b) {
+				t.Fatal("same seed and seating gave different games")
+			}
+			if _, ok := a[len(a)-1].(engine.Finished); !ok {
+				t.Fatalf("last state is %T", a[len(a)-1])
+			}
+		})
 	}
 }
 
@@ -193,28 +275,24 @@ func TestUnrecognisedLabelsStillPlay(t *testing.T) {
 				Difficulty:  rapid.SampledFrom(append([]string{ai.Strong}, labels...)).Draw(t, "difficulty"),
 			}
 		}
-		states := playOut(t, start(t, seedGen().Draw(t, "seed"), seats))
-		if _, ok := states[len(states)-1].(engine.Finished); !ok {
-			t.Fatalf("game did not finish")
+		// The positions are reached without sampling; the seats' labels are
+		// still the ones under test at the position checked.
+		states := playQuiet(t, seedGen().Draw(t, "seed"), seats)
+		state := states[rapid.IntRange(0, len(states)-2).Draw(t, "step")]
+		turn, err := ai.TakeTurn(state)
+		if err != nil || turn.Fault != nil {
+			t.Fatalf("err %v, fault %v", err, turn.Fault)
+		}
+		if !isLegalMove(state, turn) {
+			t.Fatal("the move is not a legal action")
 		}
 	})
-}
-
-func TestReplayIsIdentical(t *testing.T) {
-	t.Parallel()
-	for _, seed := range fixedSeeds {
-		a := playOut(t, start(t, seed, allDefault()))
-		b := playOut(t, start(t, seed, allDefault()))
-		if !reflect.DeepEqual(a, b) {
-			t.Fatalf("seed %v: same seed and seating gave different games", seed[0])
-		}
-	}
 }
 
 func TestTakeTurnTwiceAgrees(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
-		states := playOut(t, start(t, seedGen().Draw(t, "seed"), allDefault()))
+		states := playQuiet(t, seedGen().Draw(t, "seed"), allDefault())
 		state := states[rapid.IntRange(0, len(states)-2).Draw(t, "step")]
 		first, err1 := ai.TakeTurn(state)
 		second, err2 := ai.TakeTurn(state)
@@ -231,10 +309,10 @@ func TestTakeTurnDoesNotChangeItsInput(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
 		seed := seedGen().Draw(t, "seed")
-		all := playOut(t, start(t, seed, allDefault()))
+		all := playQuiet(t, seed, allDefault())
 		step := rapid.IntRange(0, len(all)-2).Draw(t, "step")
 		// A second copy, built independently, shares no memory with the first.
-		other := playOut(t, start(t, seed, allDefault()))
+		other := playQuiet(t, seed, allDefault())
 		state, want := all[step], other[step]
 		if _, err := ai.TakeTurn(state); err != nil {
 			t.Fatal(err)
@@ -288,7 +366,7 @@ func TestPregameIsNotAITurn(t *testing.T) {
 
 func TestFinishedGameIsNotAITurn(t *testing.T) {
 	t.Parallel()
-	states := playOut(t, start(t, engine.Seed{3}, allDefault()))
+	states := playQuiet(t, engine.Seed{3}, allDefault())
 	if _, err := ai.TakeTurn(states[len(states)-1]); !errors.Is(err, ai.ErrNotAITurn) {
 		t.Fatalf("err = %v, want ErrNotAITurn", err)
 	}

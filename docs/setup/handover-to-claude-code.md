@@ -21,7 +21,7 @@ background, not instruction: read a file when work reaches its area.
 |---|---|---|
 | Back end: the API and sign-in (step 6) | `backend-stream.md` | Built. Left: the points open in `backend-stream.md` |
 | Front end (step 7) | `frontend-stream.md` | Built. Left: the points open in `frontend-stream.md` |
-| AI players (step 8) | `ai-players-stream.md` | Next: sampling in Reckoner's card play, as version 2.0, with a budget that keeps the longest decision within 50 ms |
+| AI players (step 8) | `ai-players-stream.md` | Reckoner 2.0 samples its card play under a budget of counted work, about 17 points stronger than 1.0. Next: sampled bidding, designed in a session of its own |
 | Sorting decisions into records | `decisions-to-adr.md` | Done for every area but the AI players, the front end, deployment, and the scope and goals |
 | Simulator (step 8) | `simulator-stream.md` | Nothing planned until a player is blocked for want of it |
 | Deployment (steps 9 to 12) | `deployment-stream.md` | The production host cannot be reached for now, so steps 9 to 11 are built on public staging and production is step 12. Step 9 is finished. Step 10's units 1 and 2, the deployer started by hand and polling, are built. Step 11's first unit, refusing a page that is too old, is built. Next: unit 2's proof on public staging, then step 11's remaining units |
@@ -42,7 +42,7 @@ front end comes only where a step needs the other.
 2. Step 12, production, once the production host can be reached.
 
 The AI players (step 8) depend on none of these and go on beside them:
-the sampling player.
+sampled bidding.
 
 ## Standing points
 

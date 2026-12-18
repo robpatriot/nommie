@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/robpatriot/nommie/internal/ai"
-	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
@@ -87,7 +86,7 @@ func countOf(samples []bidSample) map[bidSample]int {
 // The table of a run equals a count made from the engine's finished games.
 func TestBidTableEqualsACountFromTheEngine(t *testing.T) {
 	t.Parallel()
-	h := mustHeader(t, 6, "reckoner", "random", "reckoner", "random")
+	h := mustHeader(t, 6, "reckoner:SampleDeals=0", "random", "reckoner:SampleDeals=0", "random")
 	_, bids, _, err := Run(context.Background(), h, io.Discard, 2)
 	if err != nil {
 		t.Fatal(err)
@@ -135,8 +134,8 @@ func (biddingFails) Bid(engine.BiddingView, *rand.Rand) int {
 func TestFallbackBidIsCountedAsRecorded(t *testing.T) {
 	t.Parallel()
 	players := [engine.Seats]ai.Player{
-		biddingFails{reckoner.New(reckoner.DefaultSettings())},
-		reckoner.New(reckoner.DefaultSettings()),
+		biddingFails{unsampled()},
+		unsampled(),
 	}
 	seed := engine.Seed{7}
 	game, samples, _, err := timedPlay(seed, players)

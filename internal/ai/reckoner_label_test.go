@@ -19,11 +19,10 @@ func labelled(personality, difficulty string) [engine.Seats]engine.Occupant {
 	return seats
 }
 
-// Criterion 4.
 func TestReckonerLabelSeatsTheReckonerPlayer(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
-		states := playOut(t, start(t, seedGen().Draw(t, "seed"), labelled(ai.Reckoner, ai.Strong)))
+		states := playQuiet(t, seedGen().Draw(t, "seed"), labelled(ai.Reckoner, ai.Strong))
 		state := states[rapid.IntRange(0, len(states)-2).Draw(t, "step")]
 		got, err1 := ai.TakeTurn(state)
 		want, err2 := ai.TakeTurnWith(state, reckonerPlayers())
@@ -39,36 +38,22 @@ func TestReckonerLabelSeatsTheReckonerPlayer(t *testing.T) {
 // Criterion 5.
 func TestUnknownLabelPlaysAsReckoner(t *testing.T) {
 	t.Parallel()
-	for _, seed := range fixedSeeds {
-		known := start(t, seed, labelled(ai.Reckoner, ai.Strong))
-		unknown := start(t, seed, labelled("nonsense", "nonsense"))
-		for known.Phase() != engine.PhaseFinished {
-			a, err1 := ai.TakeTurn(known)
-			b, err2 := ai.TakeTurn(unknown)
-			if err1 != nil || err2 != nil {
-				t.Fatalf("errors: %v, %v", err1, err2)
-			}
-			if !reflect.DeepEqual(a.Events, b.Events) {
-				t.Fatalf("seed %v: unknown label made a different move from reckoner", seed[0])
-			}
-			known, unknown = a.State, b.State
+	rapid.Check(t, func(t *rapid.T) {
+		seed := seedGen().Draw(t, "seed")
+		// The two seatings differ only in their labels, so the quiet games
+		// reach the same positions.
+		known := playQuiet(t, seed, labelled(ai.Reckoner, ai.Strong))
+		unknown := playQuiet(t, seed, labelled("nonsense", "nonsense"))
+		step := rapid.IntRange(0, len(known)-2).Draw(t, "step")
+		a, err1 := ai.TakeTurn(known[step])
+		b, err2 := ai.TakeTurn(unknown[step])
+		if err1 != nil || err2 != nil {
+			t.Fatalf("errors: %v, %v", err1, err2)
 		}
-	}
-}
-
-// Criterion 6.
-func TestReckonerGamesAreLegalAndReplay(t *testing.T) {
-	t.Parallel()
-	for _, seed := range fixedSeeds {
-		a := play(t, start(t, seed, labelled(ai.Reckoner, ai.Strong)), true)
-		b := play(t, start(t, seed, labelled(ai.Reckoner, ai.Strong)), false)
-		if !reflect.DeepEqual(a, b) {
-			t.Fatalf("seed %v: same seed gave different games", seed[0])
+		if !reflect.DeepEqual(a.Events, b.Events) {
+			t.Fatal("unknown label made a different move from reckoner")
 		}
-		if _, ok := a[len(a)-1].(engine.Finished); !ok {
-			t.Fatalf("seed %v: game did not finish", seed[0])
-		}
-	}
+	})
 }
 
 // Criterion 1.

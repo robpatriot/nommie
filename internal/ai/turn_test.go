@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
@@ -86,6 +87,9 @@ func TestDecisionSeedsDiffer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	settings := reckoner.DefaultSettings()
+	settings.SampleDeals = 0
+	quiet := reckoner.New(settings)
 	seen := map[[32]byte]bool{}
 	var state engine.State = start
 	for state.Phase() != engine.PhaseFinished {
@@ -95,7 +99,8 @@ func TestDecisionSeedsDiffer(t *testing.T) {
 			t.Fatalf("seed repeated in phase %v for seat %d", state.Phase(), seat)
 		}
 		seen[seed] = true
-		turn, err := TakeTurn(state)
+		// Sampling is turned off so that a whole game's decisions stay cheap.
+		turn, err := takeTurn(state, func(engine.Seat, engine.AI) Player { return quiet })
 		if err != nil {
 			t.Fatal(err)
 		}

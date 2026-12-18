@@ -15,7 +15,7 @@ import (
 	"github.com/robpatriot/nommie/internal/simulator"
 )
 
-var worthRunArgs = []string{"-games", "4", "-seed", "1", "a=reckoner", "random", "random", "random"}
+var worthRunArgs = []string{"-games", "4", "-seed", "1", "a=reckoner:SampleDeals=0", "random", "random", "random"}
 
 // expectedWorth is what the worth command should print for the record at
 // path, played again under the build that wrote it, without the line that
@@ -55,15 +55,15 @@ func TestWorthPrintsTheTableAsAsked(t *testing.T) {
 	}{
 		"no flags":   {nil, simulator.WorthPrint{}},
 		"cut by two": {[]string{"-by", "suit,rank"}, simulator.WorthPrint{Cuts: []simulator.WorthCut{simulator.BySuit, simulator.ByRank}}},
-		"one player": {[]string{"-player", "a=reckoner"}, simulator.WorthPrint{Player: "a=reckoner"}},
+		"one player": {[]string{"-player", "a=reckoner:SampleDeals=0"}, simulator.WorthPrint{Player: "a=reckoner:SampleDeals=0"}},
 		"hands pooled": {[]string{"-hands", "10-13", "-by", "chose"},
 			simulator.WorthPrint{Cuts: []simulator.WorthCut{simulator.ByWorthChose}, MinHand: 10, MaxHand: 13}},
 		"one hand size": {[]string{"-hands", "2-2", "-by", "hand,length"},
 			simulator.WorthPrint{Cuts: []simulator.WorthCut{simulator.ByWorthHand, simulator.ByLength}, MinHand: 2, MaxHand: 2}},
 		"one worker": {[]string{"-workers", "1", "-by", "length"}, simulator.WorthPrint{Cuts: []simulator.WorthCut{simulator.ByLength}}},
-		"all at once": {[]string{"-by", "hand,chose,suit,rank,length", "-player", "a=reckoner", "-hands", "3-5", "-workers", "3"},
+		"all at once": {[]string{"-by", "hand,chose,suit,rank,length", "-player", "a=reckoner:SampleDeals=0", "-hands", "3-5", "-workers", "3"},
 			simulator.WorthPrint{Cuts: []simulator.WorthCut{simulator.ByWorthHand, simulator.ByWorthChose, simulator.BySuit, simulator.ByRank, simulator.ByLength},
-				Player: "a=reckoner", MinHand: 3, MaxHand: 5}},
+				Player: "a=reckoner:SampleDeals=0", MinHand: 3, MaxHand: 5}},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -182,8 +182,8 @@ func TestWorthRefusals(t *testing.T) {
 		{"cut twice", testBuild, []string{"-by", "rank,rank", good}, `"rank"`, "-by:"},
 		{"empty cut", testBuild, []string{"-by", "suit,", good}, "empty", "-by:"},
 		{"zero workers", testBuild, []string{"-workers", "0", good}, "-workers", ""},
-		{"unknown player", testBuild, []string{"-player", "b=reckoner", good}, "a=reckoner", "-player:"},
-		{"unknown player, games altered", testBuild, []string{"-player", "b=reckoner", altered}, "a=reckoner", "-player:"},
+		{"unknown player", testBuild, []string{"-player", "b=reckoner:SampleDeals=0", good}, "a=reckoner:SampleDeals=0", "-player:"},
+		{"unknown player, games altered", testBuild, []string{"-player", "b=reckoner:SampleDeals=0", altered}, "a=reckoner:SampleDeals=0", "-player:"},
 		{"random player", testBuild, []string{"-player", "random", good}, "random", "-player:"},
 		{"random player, games altered", testBuild, []string{"-player", "random", altered}, "random", "-player:"},
 		{"no Reckoner", testBuild, []string{allRandom}, "Reckoner", ""},
@@ -250,7 +250,7 @@ func TestMainUsageListsWorth(t *testing.T) {
 func TestWriteReplayedMarksAFaultyRunLast(t *testing.T) {
 	t.Parallel()
 	var players [4]simulator.Player
-	for i, spec := range []string{"a=reckoner", "random", "random", "random"} {
+	for i, spec := range []string{"a=reckoner:SampleDeals=0", "random", "random", "random"} {
 		p, err := simulator.ParsePlayer(spec)
 		if err != nil {
 			t.Fatal(err)

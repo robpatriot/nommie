@@ -15,7 +15,7 @@ import (
 // game played with the players in the order named would differ.
 func TestPlaySeatsThePlayersAsTheSeatingNames(t *testing.T) {
 	t.Parallel()
-	h := mustHeader(t, 4, "reckoner", "random", "random", "random")
+	h := mustHeader(t, 4, "reckoner:SampleDeals=0", "random", "random", "random")
 	different, _ := distinct(h.Players)
 	for n := range h.Games {
 		var players [engine.Seats]ai.Player
@@ -43,7 +43,7 @@ func TestPlaySeatsThePlayersAsTheSeatingNames(t *testing.T) {
 // that the seating names for the seat.
 func TestReportCreditsTheSeatedPlayer(t *testing.T) {
 	t.Parallel()
-	h := mustHeader(t, 1, "random", "reckoner", "reckoner:SideLength=0.6", "reckoner:RuffVoid=0.5")
+	h := mustHeader(t, 1, "random", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0,SideLength=0.6", "reckoner:SampleDeals=0,RuffVoid=0.5")
 	s, err := NewReport(h)
 	if err != nil {
 		t.Fatal(err)

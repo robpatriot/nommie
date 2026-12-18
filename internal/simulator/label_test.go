@@ -87,16 +87,16 @@ func TestLabelsMakeDifferentPlayers(t *testing.T) {
 		players int
 		cycle   int
 	}{
-		{"one label on one copy", []string{"a=reckoner", "reckoner", "reckoner", "reckoner"}, 2, 4},
-		{"four labels", []string{"a=reckoner", "b=reckoner", "c=reckoner", "d=reckoner"}, 4, 24},
-		{"a label on two copies", []string{"a=reckoner", "a=reckoner", "reckoner", "reckoner"}, 2, 6},
-		{"no labels", []string{"reckoner", "reckoner", "reckoner", "reckoner"}, 1, 1},
-		{"one label on all four", []string{"a=reckoner", "a=reckoner", "a=reckoner", "a=reckoner"}, 1, 1},
-		{"equal settings under one label", []string{"a=reckoner", "a=reckoner:SideLength=0.3", "reckoner", "reckoner"}, 2, 6},
-		{"different settings under one label", []string{"a=reckoner", "a=reckoner:SideLength=0.6", "a=reckoner", "a=reckoner"}, 2, 4},
-		{"one label on two kinds", []string{"a=reckoner", "a=random", "a=random", "a=random"}, 2, 4},
+		{"one label on one copy", []string{"a=reckoner:SampleDeals=0", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0"}, 2, 4},
+		{"four labels", []string{"a=reckoner:SampleDeals=0", "b=reckoner:SampleDeals=0", "c=reckoner:SampleDeals=0", "d=reckoner:SampleDeals=0"}, 4, 24},
+		{"a label on two copies", []string{"a=reckoner:SampleDeals=0", "a=reckoner:SampleDeals=0", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0"}, 2, 6},
+		{"no labels", []string{"reckoner:SampleDeals=0", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0"}, 1, 1},
+		{"one label on all four", []string{"a=reckoner:SampleDeals=0", "a=reckoner:SampleDeals=0", "a=reckoner:SampleDeals=0", "a=reckoner:SampleDeals=0"}, 1, 1},
+		{"equal settings under one label", []string{"a=reckoner:SampleDeals=0", "a=reckoner:SampleDeals=0,SideLength=0.3", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0"}, 2, 6},
+		{"different settings under one label", []string{"a=reckoner:SampleDeals=0", "a=reckoner:SampleDeals=0,SideLength=0.6", "a=reckoner:SampleDeals=0", "a=reckoner:SampleDeals=0"}, 2, 4},
+		{"one label on two kinds", []string{"a=reckoner:SampleDeals=0", "a=random", "a=random", "a=random"}, 2, 4},
 		{"labelled random beside random", []string{"a=random", "random", "random", "random"}, 2, 4},
-		{"labels are case sensitive", []string{"a=reckoner", "A=reckoner", "a=reckoner", "A=reckoner"}, 2, 6},
+		{"labels are case sensitive", []string{"a=reckoner:SampleDeals=0", "A=reckoner:SampleDeals=0", "a=reckoner:SampleDeals=0", "A=reckoner:SampleDeals=0"}, 2, 6},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -128,9 +128,9 @@ func TestHeaderCarriesTheLabelOnlyWhenThereIsOne(t *testing.T) {
 		specs []string
 		want  [engine.Seats]string
 	}{
-		{"all labelled", []string{"a=reckoner", "b=reckoner", "c=reckoner", "d=reckoner"}, [engine.Seats]string{"a", "b", "c", "d"}},
-		{"none labelled", []string{"reckoner", "reckoner", "random", "reckoner:RuffVoid=0.5"}, [engine.Seats]string{}},
-		{"mixed", []string{"a=reckoner", "reckoner", "x=random", "random"}, [engine.Seats]string{"a", "", "x", ""}},
+		{"all labelled", []string{"a=reckoner:SampleDeals=0", "b=reckoner:SampleDeals=0", "c=reckoner:SampleDeals=0", "d=reckoner:SampleDeals=0"}, [engine.Seats]string{"a", "b", "c", "d"}},
+		{"none labelled", []string{"reckoner:SampleDeals=0", "reckoner:SampleDeals=0", "random", "reckoner:SampleDeals=0,RuffVoid=0.5"}, [engine.Seats]string{}},
+		{"mixed", []string{"a=reckoner:SampleDeals=0", "reckoner:SampleDeals=0", "x=random", "random"}, [engine.Seats]string{"a", "", "x", ""}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -182,8 +182,8 @@ func TestFormatIsUnchanged(t *testing.T) {
 // A label changes nothing about how a player plays.
 func TestALabelledPlayerPlaysAsTheUnlabelledOne(t *testing.T) {
 	t.Parallel()
-	labelled := newHeader(t, 21, 24, "a=reckoner", "b=reckoner", "c=reckoner", "d=reckoner")
-	plain := newHeader(t, 21, 24, "reckoner", "reckoner", "reckoner", "reckoner")
+	labelled := newHeader(t, 21, 24, "a=reckoner:SampleDeals=0", "b=reckoner:SampleDeals=0", "c=reckoner:SampleDeals=0", "d=reckoner:SampleDeals=0")
+	plain := newHeader(t, 21, 24, "reckoner:SampleDeals=0", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0")
 	if labelled.Games != 24 || plain.Games != 24 {
 		t.Fatalf("games %d and %d, want 24", labelled.Games, plain.Games)
 	}

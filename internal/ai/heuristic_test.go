@@ -33,7 +33,7 @@ func TestHeuristicIsAtVersion1Point1AndOthersAreUnchanged(t *testing.T) {
 		heuristic:  {Major: 1, Minor: 1},
 		strategist: {Major: 1, Minor: 3},
 		tactician:  {Major: 1, Minor: 4},
-		"reckoner": {Major: 1, Minor: 0},
+		"reckoner": {Major: 2, Minor: 0},
 		"random":   {Major: 1, Minor: 0},
 	}
 	for label, v := range want {
@@ -88,14 +88,11 @@ func TestMixedSeatsWithHeuristicFinish(t *testing.T) {
 			}
 		}
 		order := rapid.Permutation(labels).Draw(t, "order")
-		var seats [engine.Seats]engine.Occupant
-		for i, label := range order {
-			seats[i] = engine.AI{Personality: label, Difficulty: ai.Strong}
-		}
 		if !slices.Contains(order, heuristic) || len(order) != engine.Seats {
 			t.Fatalf("bad line-up %v", order)
 		}
-		states := playOut(t, start(t, seedGen().Draw(t, "seed"), seats))
+		seats, players := mixedPlayers(t, order)
+		states := playPlayers(t, start(t, seedGen().Draw(t, "seed"), seats), players)
 		if _, ok := states[len(states)-1].(engine.Finished); !ok {
 			t.Fatalf("game did not finish")
 		}

@@ -1,7 +1,9 @@
 // Package reckoner is Reckoner, the strong AI player. It values each card of
 // a hand by the chance that it wins a trick, from the facts the seat knows
 // for certain and the chance that each unseen card is in a hand that can use
-// it, and makes every decision for the best score to expect.
+// it, and makes every decision for the best score to expect. In card play it
+// also samples: it deals the unseen cards at random many times and plays each
+// deal out, to judge its choices by their results.
 package reckoner
 
 import (
@@ -15,15 +17,17 @@ import (
 // Player plays by reasoning from what it knows for certain: the cards
 // gone, the seats that have shown out of a suit, and the chance that an
 // unseen card is in a hand that can use it. It bids, chooses trump and plays
-// for the best score to expect, the bonus included, and looks no further
-// ahead than the worth of the cards it would keep.
+// for the best score to expect, the bonus included. Its valuation looks no
+// further ahead than the worth of the cards it would keep; when it samples,
+// it plays the round out on deals of the unseen cards to see further.
 type Player struct {
-	set Settings
+	set  Settings
+	look *lookup
 }
 
 // New returns a Reckoner with the given settings.
 func New(set Settings) Player {
-	return Player{set: set}
+	return Player{set: set, look: newLookup(set)}
 }
 
 // option is one choice open to the player and the score it expects from the
@@ -65,7 +69,10 @@ func (p Player) ChooseTrump(view engine.TrumpSelectionView, rng *rand.Rand) engi
 }
 
 func (p Player) PlayCard(view engine.PlayingView, rng *rand.Rand) engine.Card {
-	return best(p.plays(view), rng)
+	if p.set.SampleDeals <= 0 || len(view.Playable) == 1 {
+		return best(p.plays(view), rng)
+	}
+	return p.sampledPlay(view, rng)
 }
 
 // everyTrump is the choices of trump in the order the valuations below are
@@ -98,7 +105,7 @@ func (p Player) bids(view engine.BiddingView) []option[int] {
 	var choosing, following [len(everyTrump)][]float64
 	var weight [len(everyTrump)]float64
 	for i, trump := range everyTrump {
-		worth := table{toolkit.AtDeal(me, hand, view.HandSize, trump)}.worth(hand, p.set, leading)
+		worth := table{toolkit.AtDeal(me, hand, view.HandSize, trump)}.worth(hand, p.set, p.look, leading)
 		choosing[i] = trickCounts(scaled(worth, scale))
 		following[i] = trickCounts(scaled(worth, scale*p.set.FollowDiscount))
 		if suit, isSuit := trump.Suit(); isSuit {
@@ -165,7 +172,7 @@ func (p Player) trumps(view engine.TrumpSelectionView) []option[engine.Trump] {
 
 	var options []option[engine.Trump]
 	for _, trump := range view.Choices {
-		worth := table{toolkit.AtDeal(me, hand, view.HandSize, trump)}.worth(hand, p.set, leading)
+		worth := table{toolkit.AtDeal(me, hand, view.HandSize, trump)}.worth(hand, p.set, p.look, leading)
 		score := roundScore(trickCounts(scaled(worth, scale)), view.Bids[me])
 		options = append(options, option[engine.Trump]{trump, score})
 	}
@@ -197,7 +204,7 @@ func (p Player) DealWorth(view engine.PlayingView, chose bool) ([]CardWorth, err
 		return nil, errors.New("a card of the round has been played")
 	}
 	hand := toolkit.Of(view.Hand...)
-	worth := table{toolkit.AtDeal(me, hand, view.HandSize, view.Trump)}.worth(hand, p.set, view.Dealer.Next() == me)
+	worth := table{toolkit.AtDeal(me, hand, view.HandSize, view.Trump)}.worth(hand, p.set, p.look, view.Dealer.Next() == me)
 	if !chose {
 		worth = scaled(worth, p.set.FollowDiscount)
 	}
@@ -230,24 +237,26 @@ func (p Player) plays(view engine.PlayingView) []option[engine.Card] {
 	t := table{toolkit.InPlay(view, me)}
 	hand := toolkit.Of(view.Hand...)
 	need := view.Bids[me] - view.TricksWon[me]
-	goal := p.aim(need, hand.Count())
 
-	var options []option[engine.Card]
+	options := make([]option[engine.Card], 0, len(view.Playable))
 	for _, c := range view.Playable {
-		wins := p.winsTrick(view, t, c)
-		rest := t.worth(hand&^toolkit.Of(c), p.set, false)
-		counts := trickCounts(append(rest, wins))
-
-		var score float64
-		switch goal {
-		case aimBid:
-			score = roundScore(counts, need)
-		case aimMost:
-			score = roundScore(counts, -1)
-		}
-		options = append(options, option[engine.Card]{c, score})
+		options = append(options, option[engine.Card]{c, p.playScore(t, hand, view.Plays, need, c)})
 	}
 	return options
+}
+
+// playScore returns the score a seat expects from playing card c of its hand
+// to the trick whose plays so far are given, when it needs need more tricks
+// for its bid. t is what the seat knows. It is the one scoring of a card in
+// play, for the real seat and for every seat of a deal played out.
+func (p Player) playScore(t table, hand toolkit.Cards, plays []engine.Card, need int, c engine.Card) float64 {
+	wins := p.winsTrick(t, plays, c)
+	rest := t.worth(hand&^toolkit.Of(c), p.set, p.look, false)
+	counts := trickCounts(append(rest, wins))
+	if p.aim(need, hand.Count()) == aimMost {
+		return roundScore(counts, -1)
+	}
+	return roundScore(counts, need)
 }
 
 // aim decides what a seat that still needs need tricks, with left cards in
@@ -261,20 +270,20 @@ func (Player) aim(need, left int) aim {
 	return aimBid
 }
 
-// winsTrick returns the chance that card c, played now, wins the trick in
-// progress.
-func (p Player) winsTrick(view engine.PlayingView, t table, c engine.Card) float64 {
+// winsTrick returns the chance that card c, played now, wins the trick whose
+// plays so far are given.
+func (p Player) winsTrick(t table, plays []engine.Card, c engine.Card) float64 {
 	led := c.Suit
-	if len(view.Plays) > 0 {
-		led = view.Plays[0].Suit
-		if !engine.Beats(c, toolkit.Winning(view.Plays, view.Trump), view.Trump) {
+	if len(plays) > 0 {
+		led = plays[0].Suit
+		if !engine.Beats(c, toolkit.Winning(plays, t.Trump), t.Trump) {
 			return 0
 		}
 	}
 	// Every seat still to play is assumed to take the trick if it can.
 	chance := 1.0
 	seat := t.Me
-	for range engine.Seats - 1 - len(view.Plays) {
+	for range engine.Seats - 1 - len(plays) {
 		seat = seat.Next()
 		chance *= 1 - t.canBeat(seat, c, led)
 	}

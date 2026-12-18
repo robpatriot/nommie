@@ -23,7 +23,7 @@ func writeRecord(t *testing.T, build simulator.Build, name string, args ...strin
 }
 
 var (
-	baselineArgs  = []string{"-games", "8", "-seed", "1", "a=reckoner", "random", "random", "random"}
+	baselineArgs  = []string{"-games", "8", "-seed", "1", "a=reckoner:SampleDeals=0", "random", "random", "random"}
 	candidateArgs = []string{"-games", "8", "-seed", "1", "a=random", "random", "random", "random"}
 )
 

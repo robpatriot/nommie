@@ -128,7 +128,7 @@ func checkSample(t tb, what string, got simulator.Sample, want []float64) {
 
 func TestNewReport(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 1, 4, "reckoner", "random", "random", "random")
+	h := makeHeader(t, 1, 4, "reckoner:SampleDeals=0", "random", "random", "random")
 	r, err := simulator.NewReport(h)
 	if err != nil {
 		t.Fatal(err)
@@ -234,7 +234,7 @@ func TestAddRefusesWhatItCannotTakeAndChangesNothing(t *testing.T) {
 // The standings are in the order the players were first named.
 func TestStandingsAreInTheOrderFirstNamed(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 1, 4, "random", "reckoner", "random", "reckoner")
+	h := makeHeader(t, 1, 4, "random", "reckoner:SampleDeals=0", "random", "reckoner:SampleDeals=0")
 	r := mustReport(t, h)
 	var scoreTotal int
 	for n := range h.Games {
@@ -245,7 +245,7 @@ func TestStandingsAreInTheOrderFirstNamed(t *testing.T) {
 	if len(r.Standings) != 2 {
 		t.Fatalf("%d standings", len(r.Standings))
 	}
-	if r.Standings[0].Player.Name != "random" || r.Standings[1].Player.Name != "reckoner" {
+	if r.Standings[0].Player.Name != "random" || r.Standings[1].Player.Name != "reckoner:SampleDeals=0" {
 		t.Errorf("standings are for %q and %q, want random then reckoner", r.Standings[0].Player.Name, r.Standings[1].Player.Name)
 	}
 	for i, s := range r.Standings {
@@ -266,12 +266,12 @@ func TestPairsAreEachPairOfDifferentPlayersInOrder(t *testing.T) {
 		specs []string
 		want  [][2]int
 	}{
-		{"four", []string{"random", "reckoner", "reckoner:SideLength=0.6", "reckoner:RuffVoid=0.5"}, [][2]int{{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}}},
-		{"three", []string{"reckoner", "random", "random", "reckoner:RuffVoid=0.5"}, [][2]int{{0, 1}, {0, 2}, {1, 2}}},
-		{"two", []string{"reckoner", "random", "random", "random"}, [][2]int{{0, 1}}},
-		{"two labelled copies", []string{"a=reckoner", "b=reckoner", "a=reckoner", "b=reckoner"}, [][2]int{{0, 1}}},
-		{"one", []string{"reckoner", "reckoner", "reckoner", "reckoner"}, nil},
-		{"one labelled", []string{"a=reckoner", "a=reckoner", "a=reckoner", "a=reckoner"}, nil},
+		{"four", []string{"random", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0,SideLength=0.6", "reckoner:SampleDeals=0,RuffVoid=0.5"}, [][2]int{{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}}},
+		{"three", []string{"reckoner:SampleDeals=0", "random", "random", "reckoner:SampleDeals=0,RuffVoid=0.5"}, [][2]int{{0, 1}, {0, 2}, {1, 2}}},
+		{"two", []string{"reckoner:SampleDeals=0", "random", "random", "random"}, [][2]int{{0, 1}}},
+		{"two labelled copies", []string{"a=reckoner:SampleDeals=0", "b=reckoner:SampleDeals=0", "a=reckoner:SampleDeals=0", "b=reckoner:SampleDeals=0"}, [][2]int{{0, 1}}},
+		{"one", []string{"reckoner:SampleDeals=0", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0"}, nil},
+		{"one labelled", []string{"a=reckoner:SampleDeals=0", "a=reckoner:SampleDeals=0", "a=reckoner:SampleDeals=0", "a=reckoner:SampleDeals=0"}, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -317,7 +317,7 @@ func seatOf(t tb, h simulator.Header) int {
 // A pair's differences in score and in share of wins, worked by hand.
 func TestPairWorkedExamples(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 1, 4, "reckoner", "random", "random", "random")
+	h := makeHeader(t, 1, 4, "reckoner:SampleDeals=0", "random", "random", "random")
 	s := seatOf(t, h)
 	tests := []struct {
 		name        string
@@ -354,7 +354,7 @@ func TestPairWorkedExamples(t *testing.T) {
 // in the sample, not one total.
 func TestPairHoldsOneNumberForEachGame(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 1, 4, "reckoner", "random", "random", "random")
+	h := makeHeader(t, 1, 4, "reckoner:SampleDeals=0", "random", "random", "random")
 	seatings := seatingsOf(t, h)
 	r := mustReport(t, h)
 	var want []float64
@@ -384,7 +384,7 @@ func TestRelationsAreInOrder(t *testing.T) {
 // hand for one game.
 func TestNeighbourWorkedExample(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 1, 4, "reckoner", "random", "random", "random")
+	h := makeHeader(t, 1, 4, "reckoner:SampleDeals=0", "random", "random", "random")
 	s := seatOf(t, h)
 	r := mustReport(t, h)
 	// Counted on from Reckoner's seat: reckoner, random, random, random,
@@ -431,7 +431,7 @@ func TestNeighbourWorkedExample(t *testing.T) {
 // definitions, worked here from each game's seating.
 func TestPairsAndNeighboursMatchTheirDefinitions(t *testing.T) {
 	t.Parallel()
-	specs := []string{"random", "reckoner", "reckoner:SideLength=0.6", "a=reckoner", "b=reckoner", "a=random"}
+	specs := []string{"random", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0,SideLength=0.6", "a=reckoner:SampleDeals=0", "b=reckoner:SampleDeals=0", "a=random"}
 	rapid.Check(t, func(t *rapid.T) {
 		var players [engine.Seats]simulator.Player
 		for i := range players {
@@ -543,7 +543,7 @@ func TestPairsAndNeighboursMatchTheirDefinitions(t *testing.T) {
 // Over a whole run every seating of the cycle is used equally often.
 func TestSeatingsAreUsedEquallyOverAWholeRun(t *testing.T) {
 	t.Parallel()
-	specs := []string{"random", "reckoner", "reckoner:SideLength=0.6", "a=reckoner", "b=reckoner", "a=random"}
+	specs := []string{"random", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0,SideLength=0.6", "a=reckoner:SampleDeals=0", "b=reckoner:SampleDeals=0", "a=random"}
 	rapid.Check(t, func(t *rapid.T) {
 		var players [engine.Seats]simulator.Player
 		for i := range players {
@@ -590,9 +590,9 @@ var realLineups = []struct {
 	name  string
 	specs []string
 }{
-	{"one reckoner and three random", []string{"reckoner", "random", "random", "random"}},
-	{"four labelled copies", []string{"a=reckoner", "b=reckoner", "c=reckoner", "d=reckoner"}},
-	{"two and two", []string{"reckoner", "reckoner", "random", "random"}},
+	{"one reckoner and three random", []string{"reckoner:SampleDeals=0", "random", "random", "random"}},
+	{"four labelled copies", []string{"a=reckoner:SampleDeals=0", "b=reckoner:SampleDeals=0", "c=reckoner:SampleDeals=0", "d=reckoner:SampleDeals=0"}},
+	{"two and two", []string{"reckoner:SampleDeals=0", "reckoner:SampleDeals=0", "random", "random"}},
 }
 
 // Over a whole cycle a player has another player to its left, opposite and to
@@ -660,8 +660,8 @@ func TestWorkersDoNotChangeTheReport(t *testing.T) {
 func TestRunGivesTheReportOfItsRecordReadBack(t *testing.T) {
 	t.Parallel()
 	for _, specs := range [][]string{
-		{"reckoner", "random", "random", "random"},
-		{"a=reckoner", "a=reckoner", "reckoner", "reckoner"},
+		{"reckoner:SampleDeals=0", "random", "random", "random"},
+		{"a=reckoner:SampleDeals=0", "a=reckoner:SampleDeals=0", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0"},
 		{"random", "random", "random", "random"},
 	} {
 		t.Run(strings.Join(specs, " "), func(t *testing.T) {
@@ -749,7 +749,7 @@ func anyLineHas(lines []string, parts ...string) bool {
 // each section is seen by where the players' names appear.
 func TestPrintOfAComparison(t *testing.T) {
 	t.Parallel()
-	const first, second = "zq9=reckoner", "yx8=reckoner"
+	const first, second = "zq9=reckoner:SampleDeals=0", "yx8=reckoner:SampleDeals=0"
 	h := makeHeader(t, 1, 12, first, second, second, second)
 	if h.Games != 12 || h.Cycle() != 4 {
 		t.Fatalf("games %d, cycle %d", h.Games, h.Cycle())
@@ -780,7 +780,7 @@ func TestPrintOfAComparison(t *testing.T) {
 
 func TestPrintShowsMarginsThatDoNotExistAsNotAvailable(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 1, 4, "zq9=reckoner", "yx8=reckoner", "yx8=reckoner", "yx8=reckoner")
+	h := makeHeader(t, 1, 4, "zq9=reckoner:SampleDeals=0", "yx8=reckoner:SampleDeals=0", "yx8=reckoner:SampleDeals=0", "yx8=reckoner:SampleDeals=0")
 	r := mustReport(t, h)
 	someGames(t, &r, 1)
 	if out := printed(t, r); !strings.Contains(out, "n/a") {
@@ -790,7 +790,7 @@ func TestPrintShowsMarginsThatDoNotExistAsNotAvailable(t *testing.T) {
 
 func TestPrintOfOneDifferentPlayerHasNoComparison(t *testing.T) {
 	t.Parallel()
-	for _, name := range []string{"zq9=reckoner", "zq9=random"} {
+	for _, name := range []string{"zq9=reckoner:SampleDeals=0", "zq9=random"} {
 		h := makeHeader(t, 1, 6, name, name, name, name)
 		r := mustReport(t, h)
 		someGames(t, &r, 6)
@@ -809,11 +809,11 @@ func TestPrintOfOneDifferentPlayerHasNoComparison(t *testing.T) {
 
 func TestPrintListsEverySeatingCountWhenTheyDiffer(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 1, 12, "zq9=reckoner", "zq9=reckoner", "yx8=reckoner", "yx8=reckoner")
+	h := makeHeader(t, 1, 12, "zq9=reckoner:SampleDeals=0", "zq9=reckoner:SampleDeals=0", "yx8=reckoner:SampleDeals=0", "yx8=reckoner:SampleDeals=0")
 	if h.Cycle() != 6 {
 		t.Fatalf("cycle %d", h.Cycle())
 	}
-	names := []string{"zq9=reckoner", "yx8=reckoner"}
+	names := []string{"zq9=reckoner:SampleDeals=0", "yx8=reckoner:SampleDeals=0"}
 
 	whole := mustReport(t, h)
 	someGames(t, &whole, 12)
@@ -836,8 +836,8 @@ func TestPrintMarksAFaultyRunOfOnePlayerAndOfSeveral(t *testing.T) {
 	t.Parallel()
 	const marker = "not valid for comparison"
 	for _, specs := range [][]string{
-		{"reckoner", "reckoner", "reckoner", "reckoner"},
-		{"a=reckoner", "b=reckoner", "a=reckoner", "b=reckoner"},
+		{"reckoner:SampleDeals=0", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0"},
+		{"a=reckoner:SampleDeals=0", "b=reckoner:SampleDeals=0", "a=reckoner:SampleDeals=0", "b=reckoner:SampleDeals=0"},
 	} {
 		h := makeHeader(t, 1, 6, specs...)
 		clean, faulty := mustReport(t, h), mustReport(t, h)

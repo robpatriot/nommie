@@ -259,7 +259,7 @@ Build it on the new engine, as a command-line program with no database. `simulat
 
 Judge changes to AI settings by simulator results, not by reading the code. No formal acceptance bar is set; when an AI player is good enough to release is a judgement made with the simulator's results in hand.
 
-**Held until the simulator can judge it:** a player that samples deals of the unseen cards consistent with what is known for certain, plays each out with Reckoner in every seat, and chooses by the results. It is one switch on top of Reckoner, and is deleted if it shows no gain. It works to a fixed number of samples, never a time limit, so that a game still replays identically; the target is about 50 ms for a decision on one core.
+**Sampling in card play:** Reckoner samples its card play: it deals the unseen cards consistent with what is known for certain, plays each deal out with Reckoner's valuation in every seat, and chooses by the results, under a fixed budget of counted work, never a time limit, so that a game still replays identically. Sampling can be turned off by its settings. The target is about 50 ms for a decision on one core.
 
 **Measure against a varied pool.** Players are tuned and compared against a pool that includes crude players, not only copies of the candidate, and against an opponent tuned to beat the candidate. No record of human games exists; the first evidence about play against people comes from games on the live site.
 

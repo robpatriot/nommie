@@ -2,7 +2,6 @@ package reckoner
 
 import (
 	"cmp"
-	"math"
 	"slices"
 
 	"github.com/robpatriot/nommie/internal/ai/toolkit"
@@ -13,16 +12,18 @@ import (
 // the chance that it wins a trick before the round ends. It is the one
 // valuation of a hand: bidding, the choice of trump and card play all ask it.
 //
+// look must be built from set.
+//
 // leading says that the seat leads the next trick, so that one side-suit
 // card of its choosing is sure to be played to a trick of its own suit.
-func (t table) worth(hand toolkit.Cards, set Settings, leading bool) []float64 {
+func (t table) worth(hand toolkit.Cards, set Settings, look *lookup, leading bool) []float64 {
 	list := hand.List()
 	worth := make([]float64, len(list))
 	trumpSuit, hasTrump := t.Trump.Suit()
 
 	// A side-suit card wins only a trick led in its suit, and the fewer
 	// tricks are left, the less likely one is.
-	led := 1 - math.Pow(1-set.SuitLedChance, float64(len(list)))
+	led := look.led[len(list)]
 
 	var trumps []int // places in list of the trumps held, lowest first
 	var ruffs []float64
@@ -36,7 +37,7 @@ func (t table) worth(hand toolkit.Cards, set Settings, leading bool) []float64 {
 		// led more often than there are cards of it left to play.
 		if hasTrump && !isTrump && t.UnseenIn(suit) > 0 {
 			for round := length + 1; round <= len(list) && round <= length+t.UnseenIn(suit); round++ {
-				ruffs = append(ruffs, set.RuffVoid*atLeast(len(list), round, set.SuitLedChance))
+				ruffs = append(ruffs, set.RuffVoid*look.atLeast[len(list)][round])
 			}
 		}
 		if length == 0 {
@@ -59,13 +60,13 @@ func (t table) worth(hand toolkit.Cards, set Settings, leading bool) []float64 {
 			// The card wins at once if no opponent holds a higher one. It
 			// may also win later, if each higher card an opponent holds is
 			// drawn by a lower card played first.
-			discount := set.LaterRoundDiscount
+			discount := &look.later
 			if isTrump {
-				discount = set.TrumpLaterDiscount
+				discount = &look.trumpLater
 			}
 			byRank, rankWorth := 0.0, 0.0
 			for wait := 0; wait <= min(i-first, higher); wait++ {
-				term := holds(wait, pool, higher, opponents) * math.Pow(discount, float64(wait))
+				term := holds(wait, pool, higher, opponents) * discount[wait]
 				byRank += term
 				rankWorth += term * safe(wait+1)
 			}

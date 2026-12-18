@@ -3,8 +3,8 @@ package reckoner
 // Settings holds everything that can be varied in Reckoner: a switch
 // for each piece of reasoning whose worth is in doubt, so that it can be
 // measured with and without it, and every number the reasoning uses. No
-// number is written into the logic itself. No reasoning is in doubt at
-// present, so there is no switch.
+// number is written into the logic itself. Sampling in card play is the one
+// switch: SampleDeals at 0 turns it off.
 //
 // The numbers are starting values chosen by judgement. They are meant to be
 // replaced by values measured in games.
@@ -38,6 +38,23 @@ type Settings struct {
 	BidPressure float64
 	MinBidScale float64
 	MaxBidScale float64
+
+	// SampleDeals is the most deals of the unseen cards played out for one
+	// card play. At 0 the player plays the card its valuation scores best,
+	// with no sampling.
+	SampleDeals int
+	// SampleWork is the budget of work for one card play, checked before
+	// each deal after the first. The work counted is the play of the seats
+	// in the deals played out: each time a seat chooses among two or more
+	// cards, the number of cards it chooses among times the number in its
+	// hand. Work is counted, never timed, so that a game replays
+	// identically on any machine.
+	SampleWork int
+	// SampleMargin is how clearly the deals must favour another card over
+	// the one the valuation scores best before it is played: its mean gain
+	// over that card must exceed SampleMargin standard errors. At 0 the
+	// card with the best mean is played.
+	SampleMargin float64
 }
 
 // DefaultSettings returns Reckoner as it plays by default.
@@ -54,5 +71,9 @@ func DefaultSettings() Settings {
 		BidPressure:    0.5,
 		MinBidScale:    0.6,
 		MaxBidScale:    1.3,
+
+		SampleDeals:  60,
+		SampleWork:   150000,
+		SampleMargin: 1,
 	}
 }

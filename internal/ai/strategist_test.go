@@ -46,11 +46,8 @@ func TestMixedSeatsOfReckonerStrategistTacticianAndRandomFinish(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		labels := []string{ai.Reckoner, strategist, tactician, ai.Random}
 		order := rapid.Permutation(labels).Draw(t, "order")
-		var seats [engine.Seats]engine.Occupant
-		for i, label := range order {
-			seats[i] = engine.AI{Personality: label, Difficulty: ai.Strong}
-		}
-		states := playOut(t, start(t, seedGen().Draw(t, "seed"), seats))
+		seats, players := mixedPlayers(t, order)
+		states := playPlayers(t, start(t, seedGen().Draw(t, "seed"), seats), players)
 		if _, ok := states[len(states)-1].(engine.Finished); !ok {
 			t.Fatalf("game did not finish")
 		}
