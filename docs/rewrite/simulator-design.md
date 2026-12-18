@@ -3,13 +3,12 @@
 **Status:** the design is agreed. Steps 1 to 5 of the build order in
 section 12, the first version, are built, and `docs/simulator.md` describes
 it; the rest is proposed, and is built only when work on a player is
-blocked for want of it. D-31
-holds the decisions. Delete this file with the rest of `docs/rewrite/`, once
+blocked for want of it. Delete this file with the rest of `docs/rewrite/`, once
 what is left of it has been built or dropped.
 
 **Sources merged:** the brief for this design and the discussion of it;
-D-30 to D-32, D-51 and O-33; `docs/setup/ai-players-stream.md`,
-which states what the AI players need from the simulator;
+the AI players' decisions and D-51; what the AI players need from the
+simulator;
 `v2-reference/v2-behaviour-ai.md` section 6 and `v2-audit.md`; the code of
 v2's `packages/ai-simulator`; and `internal/ai` as it stands, with
 Reckoner, its settings and `TakeTurnWith`.
@@ -19,7 +18,7 @@ Reckoner, its settings and `TakeTurnWith`.
 A command-line program, `cmd/simulator`, with no database and no server. It
 plays complete games between AI players in memory, on every core, and reports
 what happened with a margin of error. It is the only way a change to an AI
-player is judged (D-31).
+player is judged.
 
 It implements no rule and makes no choice for a player. It starts games and
 applies moves through the engine, which is built, and reaches players only
@@ -198,7 +197,7 @@ a fixed number are handed out ahead of the next one to be written.
 Measure before optimising. A game has about 870 decisions. With players that
 decide in microseconds, tens of thousands of games take seconds to minutes
 and more games is the first answer to noise. Reckoner takes about 50
-microseconds a decision. The 50 ms allowed a sampling player (D-31) was a
+microseconds a decision. The 50 ms allowed a sampling player was a
 guess, made before any player was measured; a player that slow, up to 40
 seconds a game on one core, could not afford more games, and the paired
 comparison above and the replayed deals of section 7 would be what make a
@@ -250,7 +249,7 @@ conveniences and refinements on top:
   are drawn by the seed, so that an idea is not judged only against copies
   of itself. A pool is recorded in the header and never changes under its
   name; results are compared only within one pool. It includes the current
-  best player, crude players (D-31) and, once they exist, the memory
+  best player, crude players and, once they exist, the memory
   levels. Its members are chosen by the AI work.
 - **Batches:** *switch off* (the full player less one idea, for each idea)
   and *build up* (the bare player plus one idea), run as a set and shown
@@ -278,7 +277,7 @@ as far as an import list can.
 
 Still needed:
 
-1. **The scores behind a decision,** for unpack. D-30 settles the means:
+1. **The scores behind a decision,** for unpack. The means are settled:
    each decision scores every legal choice and takes the best, so a
    replayed position can be scored again and nothing is stored. Anyone with
    the code could do that by hand; unpack does it because it already has
@@ -307,17 +306,17 @@ in the state, whatever its labels say.
 | Point | Sources | Settled as |
 |---|---|---|
 | Random streams | The brief: one stream for each player. The code: one seed for each decision. | A seed for each decision (section 4). |
-| What is stored | D-31: record every action. The brief: little beyond final scores. | Final scores only; replay recovers the rest. D-31 changes to match. |
-| Seating | D-31: rotate seats. The brief: six circular orders, balanced. | A fixed cycle through every arrangement (section 3). |
+| What is stored | The AI decisions: record every action. The brief: little beyond final scores. | Final scores only; replay recovers the rest. |
+| Seating | The AI decisions: rotate seats. The brief: six circular orders, balanced. | A fixed cycle through every arrangement (section 3). |
 | "Seat" in bid calibration | The brief and v2 cut by seat. | Position in the bidding order. |
 | Memory level | D-01 drops the 0 to 100 level. The brief wants any player at any level. | Hosts choose a difficulty; the dial behind it is internal. Its shape belongs to the AI work. |
 | The engine | The brief: being ported in parallel. The handover: finished. | Finished; the simulator calls it. |
 | Earlier versions | The brief: line-ups against earlier versions. | Saved runs compared across commits (section 7). |
-| Reference player | An earlier plan: build a second simple player with the simulator, from v2's Heuristic. | Not built. Reckoner and the random player are the first two, and D-30 no longer treats v2's players as a foundation. |
+| Reference player | An earlier plan: build a second simple player with the simulator, from v2's Heuristic. | Not built. Reckoner and the random player are the first two, and the AI work no longer treats v2's players as a foundation. |
 | Same deals for both sides | The AI stream: both sides of a comparison play the same deals. This design: fresh cards for each game. | Both. Each game in a run has fresh cards; two runs on one master seed are the same games, paired (section 5). |
 | When bids are set against tricks | This design had it after unpack. The AI stream needs it to restart. | In the first version. |
-| A player's explanation | An earlier answer here: a sink given to each decision, holding named numbers, weighed options and a summary. D-30: nothing stored; score a recorded position again. | D-30 (section 8). Named numbers and a summary can be added to what the scoring returns if diagnosis needs them. |
-| The random player in a pool | An earlier answer here: not a member. D-31: the pool includes crude players. | Crude players are in. Whether the random player is one of them is the AI work's choice; Reckoner beat it in 149 games of 150, so such tables say little. |
+| A player's explanation | An earlier answer here: a sink given to each decision, holding named numbers, weighed options and a summary. The AI decisions: nothing stored; score a recorded position again. | Nothing stored (section 8). Named numbers and a summary can be added to what the scoring returns if diagnosis needs them. |
+| The random player in a pool | An earlier answer here: not a member. The AI decisions: the pool includes crude players. | Crude players are in. Whether the random player is one of them is the AI work's choice; Reckoner beat it in 149 games of 150, so such tables say little. |
 | Headline measure | v2: win rate. An earlier draft of this design: score. | Both (section 5). |
 
 ## 10. From v2

@@ -1,8 +1,8 @@
 # The simulator: where it stands
 
 Part of step 8, a stream of its own beside the AI players
-(`ai-players-stream.md`). `docs/simulator.md` describes what is built and
-how to use it; D-31 records the decisions; `docs/rewrite/simulator-design.md`
+(`docs/future-ideas-ai.md`). `docs/simulator.md` describes what is built and
+how to use it; `docs/rewrite/simulator-design.md`
 holds the agreed design, the reasons, what was dropped and the build order.
 
 The first version is complete, and `simulator worth` sets the chance

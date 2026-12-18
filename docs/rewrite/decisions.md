@@ -18,7 +18,6 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
 - **Storage and transactions:** D-16
 - **API and connections:** D-20
 - **Game lifecycle and the lobby:** D-23 to D-29
-- **AI players:** D-30 to D-32
 - **Frontend:** D-33 to D-37
 - **Testing:** D-41 to D-42
 - **Process and operations:** D-44 to D-51
@@ -84,8 +83,6 @@ Games are often played in one sitting of 30–60 minutes, and sometimes paused a
 **Not planned:** in-game chat, sound.
 
 **Clean-up of unstarted games:** a game not yet started is deleted when its last human leaves (D-24). Otherwise, do not remove idle unstarted games automatically. The host or an admin deletes them by hand. Add automatic removal later only if it proves necessary.
-
-**Still open** (`open-items.md`): the memory settings behind the medium and weak levels, which are set by measurement (D-31, O-33).
 
 ### D-02 — Private games: out of scope for now
 
@@ -189,113 +186,6 @@ Do not paginate the lobby lists until they are long enough to need it.
 ### D-29 — Waiting-games list pushed by the server
 
 Built; nothing remains of it.
-
----
-
-## AI players
-
-### D-30 — AI players: shared facts, a judgement of their own
-
-**Shared by every player** (decided on 2026-12-14, replacing a single shared library of every calculation the players need)
-
-- **The framework**, in `internal/ai`: the player interface, the dispatch of a turn and the seed of each decision.
-- **The facts a seat can know**, in the package `internal/ai/toolkit`: values every player would work out alike: the cards gone, the cards unseen in a suit or above a card, the seats proven void by a failure to follow, which card is winning the trick. One copy of each. The package holds only what this decision allows, never a calculation that judges; it is not the library of every calculation that was replaced.
-- **Nothing that judges.** How a card or a hand is valued, the chance an unseen card is in some hand, the choice of trump, the bid and the card to play belong to each player. They are what makes one player different from another.
-- A fact moves into the shared part when a second player needs it, never in advance. The same holds for a calculation that judges nothing, such as the count of ways to deal unseen cards.
-- **Each player is a package of its own** under `internal/ai`, so that nothing of one player's judgement is visible to another.
-- Make memory degradation a pure function over the engine's trick history and a seed, with no database access, applied to the shared facts, so that every player is weakened through the same memory. The server and the simulator use the same view builder.
-- **No AI player targets an individual opponent.** A player counts only its own score while its bid can still be made. Once its bid is lost it may play so that as few opponents as possible make theirs, counting every opponent alike.
-- The personalities are called Reckoner, Strategist, Tactician and Heuristic, and none of the names is translated. A name never says how the player plays.
-
-**The players**
-
-- **Port three v2 players, Strategic (named Strategist here), Tactician and Heuristic, by their behaviour,** as personalities of their own (D-01), each with its own judgement as in v2. They give Reckoner opponents other than itself, and hosts a different approach to play against. v2's Reckoner is not ported: it shares Strategic's play and lost to it.
-- `v2-reference/v2-behaviour-ai.md` is read for ideas worth keeping and mistakes to avoid, and describes the players ported.
-
-**Reckoner**
-
-- **Make Reckoner as strong as it can be**, with every idea that proves useful, and measure what each is worth.
-- **Work from chances, not card-value tables.** From the shared facts it derives the chance that an unseen card is in a hand that can use it. Most of the deck is undealt in a small round, and the chances account for it.
-- **Bid, choose trump and play for the best score to expect, the bonus included**, from the chance of each number of tricks, not from an expected number of tricks.
-  - A bid is judged twice: as the bid that wins the choice of trump, and as a bid under a trump someone else chooses. The two estimates of tricks are never merged. The bid takes the first score when no earlier bid equals or exceeds it, and the second otherwise. An estimate of the chance that a later bidder goes higher was measured, proved a guess that cost points, and was removed; it is to be rebuilt from measured frequencies of being outbid.
-  - The choice of trump uses the same valuation as the bid.
-- **Every piece of reasoning is a switch in one settings struct, and every number it uses is a field of it.** Put no constants inline in logic. A piece of reasoning gets a switch only while its worth is in doubt. The simulator compares any two configurations and knows nothing of the switches; a switch whose worth is settled either way is deleted, with its reasoning kept or removed.
-- Each decision works out a score for every legal choice and then takes the best, so the reasoning behind a move can be examined by calling the scoring on a recorded position. Nothing is stored for it.
-
-**Built in two parts** (D-51)
-
-- **First, the player interface and one player that chooses at random** among the engine's legal actions. Storage, the API and the frontend are built against it.
-- **Later:** the players, the difficulty levels and the simulator (D-31). Reckoner comes first; the medium and weak levels wait until a strong player with perfect memory exists.
-- The AI package takes its randomness only from a seed it is given, so a game replays identically.
-- The first deployment has Reckoner and whichever other players are built by then (D-01), not the random player alone.
-
-**Why:** v2's Strategic and Reckoner each carry their own near-identical copy of the facts with slightly different constants, and there is no shared module. How a player values cards and chooses is its personality, so a shared valuation would make every player alike. v2 loaded AI memory with a database query per trick on every decision.
-
-### D-31 — AI players: difficulty, pace and the simulator
-
-**Difficulty must be felt**
-
-- Make every player's card play depend on the shared facts of the cards played (D-30): trumps remaining, higher cards still out, who has shown out of a suit. An AI that has forgotten these then makes real mistakes.
-- Set the memory levels behind medium and weak by measurement in the simulator, so the three levels produce clearly different results (O-33 in `open-items.md`).
-- Expect the strong level to play better than v2's AI players, because it counts cards.
-
-**Pace**
-
-- **AI players move instantly.** Add no artificial thinking delay; it would slow the game down.
-- Each AI move is still its own transaction and its own update (D-32).
-
-**The simulator**
-
-Build it on the new engine, as a command-line program with no database. `simulator-design.md` holds the full design and its build order; `docs/simulator.md` describes what is built.
-
-- Every move is made by the AI package's turn function, as the server's are. The simulator implements no rule and chooses nothing for a player.
-- **A game is a pure function of the run's header and the game's number.** Each game's seed is derived from the run's seed, and decides the first dealer, the cards and every random choice of a player.
-- **Seating follows a fixed cycle** through every different way to seat the four players, so that each holds every seat, and has every other to its left, to its right and opposite, equally often.
-- **The record is a header and each game's final scores.** No action is stored: playing a game again recovers every one. The scores are kept to find games worth examining and to check that a game replays identically.
-- Identical replay is promised under the same commit, Go version and processor type, which the header records. Players follow no arithmetic rule to extend that.
-- Report results with a margin of error, on both the share of wins and the score. Winning is the aim; the score is the more sensitive stand-in.
-- Two runs on one seed are the same games with one thing changed, and are compared game by game.
-- Set a memory level per seat, so difficulty can be measured, once the memory function exists.
-
-Judge changes to AI settings by simulator results, not by reading the code. No formal acceptance bar is set; when an AI player is good enough to release is a judgement made with the simulator's results in hand.
-
-**Sampling in card play:** Reckoner samples its card play: it deals the unseen cards consistent with what is known for certain, plays each deal out with Reckoner's valuation in every seat, and chooses by the results, under a fixed budget of counted work, never a time limit, so that a game still replays identically. Sampling can be turned off by its settings. The target is about 50 ms for a decision on one core.
-
-**Measure against a varied pool.** Players are tuned and compared against a pool that includes crude players, not only copies of the candidate, and against an opponent tuned to beat the candidate. No record of human games exists; the first evidence about play against people comes from games on the live site.
-
-**Why:** v2's AI players use only "exact card" and "suit" memories, ignore the vaguer levels and never count trumps, so weakening memory would cost them little. v2's simulator always used perfect memory, never rotated seats, always dealt first from seat 0, replayed the same game when given a seed, could not replay a game to recover its card plays, and gave no margin of error.
-
-### D-32 — AI turns: one move per transaction, triggered by events
-
-Run each AI move as its own transaction, after the preceding move has committed. Do not run AI moves inside a human's request.
-
-The database always records that it is an AI's turn. Three events act on that fact; there is **no periodic sweep**.
-
-1. **A move commits.** The instance that committed the move plays the AI's move immediately. On a transient database error the same task retries with backoff.
-2. **A backend starts.** On startup, query once for the started games with an AI seat and attempt each. This recovers every game stranded by a crash, reboot, deploy or rolling restart.
-   - The query does not work out whose turn it is: that is a rule of play. An attempt on a game where a human is to act does nothing.
-   - The games are attempted one at a time, in the background, so that a start with many waiting does not take every pooled connection from players' calls.
-3. **Someone opens the game.** When a `WatchGame` stream opens and an AI is to act, play it. AI players move instantly (D-31), so one found waiting is overdue. A stream looks only when it opens.
-
-**How the instance knows:** the game service says with every change and every view whether the move now due is an AI's, from the state it has already loaded. Nothing is loaded to find out.
-
-**Failures**
-
-- Each attempt has three seconds of its own, as a unary call has (D-20).
-- **An outage is retried until the instance stops:** a connection refused or lost, or an attempt that ran out of its time. The wait doubles from 100 ms to 5 seconds. Giving up was rejected: it would strand a game nobody is watching until the next restart, to save one attempt every 5 seconds.
-- **Any other failure is a fault and is not retried.** It is logged, and the game waits for the next start or the next person to open it. Waiting does not cure a fault.
-
-**No record of the games being played.** An instance does not track which games have a task running. Two tasks on one game are harmless, as two instances are, and a table of running games is in-process state (D-09) that would need care not to drop a trigger arriving as a task ends.
-
-**A page may see part of a run of AI moves.** Several AI moves made within milliseconds reach a stream as one snapshot or several, by timing. Each is a committed state, and the version check refuses any action based on a stale one. Committing a run in one transaction would prevent it and was rejected: it gives up one move per transaction. The page shows each snapshot as it arrives and adds no step between the cards: a delay on every trick would soon annoy, as a thinking delay would (D-31). The order of play shows in how the trick's cards are stacked (D-36). Look again if a run arriving at once proves confusing.
-
-Duplicate attempts by two instances are harmless. An attempt carries no version: it takes the game's lock, loads the game, and makes the move of the AI player whose turn it then is, or does nothing if no AI is to act. The second attempt therefore never repeats the first one's move. Either it finds nothing to do, or it makes the next AI player's move, which was about to be made anyway.
-
-**Why no sweep:** a query every few seconds, forever, is out of proportion to a failure that occurs around restarts. The startup check is the same query, run once.
-
-**Known gap:** an instance is hard-killed and never replaced, and nobody opens the game. On a single host with automatic container restarts this does not arise. Graceful shutdown finishes a pending AI move before an instance leaves, which narrows the gap further. If instances are ever removed abruptly at scale, turn the startup check into a periodic sweep.
-
-**Engine guard:** validate every AI output in the engine. On an error, an illegal move or a panic, log it and play a legal fallback move. An AI fault must never fail a request or stall a game.
 
 ---
 
@@ -704,11 +594,11 @@ Each step ends with something that runs.
 1. **Skeleton:** repository, CI and task runner (D-46, D-44), so every later step is checked.
 2. **Streaming spike:** a throwaway Connect stream from browser through Caddy to Go. This is the condition attached to D-07. Done; the condition is met.
 3. **Engine,** with its property tests. It depends on nothing.
-4. **The AI player interface and a random player** (D-30). Enough for every later step to have AI seats that move.
+4. **The AI player interface and a random player.** Enough for every later step to have AI seats that move.
 5. **Storage and transactions:** schema, loader, the one-move transaction.
 6. **API and auth:** RPCs, streams, sign-in, and the test of a stream across two instances (D-09).
 7. **Frontend:** layout function first, then the game room, then the lobby and the rest. The complete game in a real browser against two instances (D-41) comes with the game room.
-8. **AI players and simulator:** the shared facts, Reckoner, the three players ported from v2 and the difficulty levels (D-30, D-31).
+8. **AI players and simulator:** the shared facts, Reckoner, the three players ported from v2 and the difficulty levels.
 9. **Deployment by version on staging** (D-47): everything of stage one that needs no production host, built and proven on public staging. One backend, on Docker Swarm; images published by CI and pulled; a script that is given a version tag; the commit stamped into the backend and the endpoint that returns it; the order of a rollback; and the removal of a replaced build's files.
 10. **Automatic deployment** (D-47): the deployer, started by hand, then polling. A version tagged for release reaches public staging with no command run on the machine. Still one backend.
 11. **Rolling updates** (D-47, D-09): deploys that interrupt nobody, on public staging, with one backend updated start-first and with two running all the time. Swarm is already in place, so this is configuration and proof.
