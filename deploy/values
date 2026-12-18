@@ -23,7 +23,9 @@
 #     as a choice;
 #   - has a value holding a quote or a carriage return: a file written for
 #     the shell would otherwise change its meaning unnoticed;
-#   - has a line of any other form.
+#   - has a line of any other form;
+#   - gives SITE_DEPLOYS other than poll or manual, or SITE_ACCEPTS other
+#     than candidates or releases.
 #
 # Exit: 0 done, 1 refused or failed (show: nothing stored), 2 usage error.
 set -euo pipefail
@@ -68,7 +70,9 @@ trap 'rm -rf "$work"' EXIT
 cat >"$work/new"
 
 mapfile -t listed < <(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' public.env.example)
-declare -A wanted seen
+declare -A wanted seen given
+# The variables that take one of a few words, and the words.
+declare -A words=([SITE_DEPLOYS]="poll manual" [SITE_ACCEPTS]="candidates releases")
 for variable in "${listed[@]}"; do wanted[$variable]=1; done
 faults=()
 number=0
@@ -84,7 +88,7 @@ while IFS= read -r line || [ -n "$line" ]; do
     faults+=("line $number: $variable is not a variable of deploy/public.env.example")
     continue
   fi
-  seen[$variable]=1
+  seen[$variable]=1 given[$variable]=$value
   if [[ $value == *[\"\']* || $value == *$'\r'* ]]; then
     faults+=("line $number: the value of $variable holds a quote or a carriage return")
   elif [ -z "$value" ] && [ "$variable" != SITE_ALLOWED_EMAILS ]; then
@@ -92,7 +96,14 @@ while IFS= read -r line || [ -n "$line" ]; do
   fi
 done <"$work/new"
 for variable in "${listed[@]}"; do
-  [ -n "${seen[$variable]:-}" ] || faults+=("$variable is missing")
+  if [ -z "${seen[$variable]:-}" ]; then
+    faults+=("$variable is missing")
+  elif [ -n "${words[$variable]:-}" ] && [ -n "${given[$variable]}" ]; then
+    read -ra allowed <<<"${words[$variable]}"
+    match=0
+    for word in "${allowed[@]}"; do [ "$word" != "${given[$variable]}" ] || match=1; done
+    [ $match -eq 1 ] || faults+=("$variable is ${words[$variable]// / or }, not ${given[$variable]}")
+  fi
 done
 if [ ${#faults[@]} -gt 0 ]; then
   echo "values: nothing is stored for $env_name:" >&2

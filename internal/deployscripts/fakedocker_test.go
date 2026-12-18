@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -27,6 +28,25 @@ import (
 //	DOCKER_ASK_SITE_BLOCK 1: the last check's container runs until removed
 //	DOCKER_ASK_SITE_EXIT the exit code of the last check's container
 //	DOCKER_TAGGED        a file that records each `buildx imagetools create`
+//	DOCKER_SERVICES      kept: only the services kept under DOCKER_STATE
+//	                     exist; otherwise every service asked about exists,
+//	                     healthy, unless kept with other answers
+//	DOCKER_PULL_FAIL_FOR images whose `pull` fails, space separated
+//	DOCKER_BUILT_FROM    image=commit pairs: the /deploy/built-from that
+//	                     `run --entrypoint cat` reads from a deployer image
+//	DOCKER_CREATE_FAIL   1 makes `create` fail
+//	DOCKER_START_FAIL    1 makes `start` fail, leaving the container created;
+//	                     running makes it fail with the container running
+//	DOCKER_START_WAIT    a file: `start` waits until it exists, up to 30s,
+//	                     and records in DOCKER_STATE/start-waiting that it is
+//	                     waiting
+//	DOCKER_CONFIG_CREATE_WAIT the same for `config create`, recorded in
+//	                     DOCKER_STATE/config-create-waiting
+//
+// A service kept under DOCKER_STATE (engine.setService) answers with its
+// image, its labels, its replicas and its running tasks. A container
+// (engine.addContainer, or `create`) has a state, an exit code, labels and
+// the arguments it was created with.
 const statefulDocker = `#!/usr/bin/env bash
 echo "$*" >> "$DOCKER_LOG"
 state=$DOCKER_STATE
@@ -52,6 +72,18 @@ format_arg() {
   done
 }
 
+# service_kept NAME succeeds when a test kept the service under the state.
+service_kept() { [ -e "$state/services/$1" ]; }
+
+# service_known NAME succeeds when the service exists: kept, or any service
+# unless only kept ones exist.
+service_known() { service_kept "$1" || [ "${DOCKER_SERVICES:-}" != kept ]; }
+
+# service_value NAME FILE DEFAULT prints a kept service's value.
+service_value() {
+  if [ -f "$state/services/$1.$2" ]; then cat "$state/services/$1.$2"; else echo "$3"; fi
+}
+
 # config_find NAME-OR-ID prints the name of the config that has either.
 config_find() {
   local d
@@ -68,6 +100,10 @@ config_find() {
 case "$verb $noun" in
   "config create")
     no_swarm
+    if [ -n "${DOCKER_CONFIG_CREATE_WAIT:-}" ]; then
+      touch "$state/config-create-waiting"
+      for ((i = 0; i < 300; i++)); do [ -e "$DOCKER_CONFIG_CREATE_WAIT" ] && break; sleep 0.1; done
+    fi
     name=$3
     mkdir -p "$state/configs"
     if ! mkdir "$state/configs/$name" 2>/dev/null; then
@@ -115,16 +151,32 @@ case "$verb $noun" in
     ;;
   "service inspect")
     name=$3
-    case $(format_arg "$@") in
+    format=$(format_arg "$@")
+    if [ -n "$format" ] && ! service_known "$name"; then
+      echo "Status: Error: no such service: $name, Code: 1" >&2
+      exit 1
+    fi
+    case $format in
       *ContainerSpec.Image*)
+        if [ -f "$state/services/$name.image" ]; then
+          cat "$state/services/$name.image"
+          exit 0
+        fi
         case $name in
           *_backend) [ -n "${DOCKER_RUNNING_IMAGE:-}" ] || exit 1; echo "$DOCKER_RUNNING_IMAGE" ;;
           *) exit 1 ;;
         esac
         ;;
+      *Spec.Labels*nommie.started-by*)
+        value=
+        if [ -f "$state/services/$name.labels" ]; then
+          value=$(sed -n 's/^nommie.started-by=//p' "$state/services/$name.labels" | tail -n 1)
+        fi
+        echo "$value"
+        ;;
       *ContainerSpec.Env*) echo "SITE_ADDRESS=https://localhost:8443"; echo ;;
       *JobStatus*) echo 1 ;;
-      *Replicated.Replicas*) echo 1 ;;
+      *Replicated.Replicas*) service_value "$name" replicas 1 ;;
       *UpdateStatus*) echo ;;
       '') [ -e "$state/services/$name" ] || { echo "Status: Error: no such service: $name, Code: 1" >&2; exit 1; } ;;
       *) echo "fake docker: format not supported" >&2; exit 1 ;;
@@ -146,10 +198,35 @@ case "$verb $noun" in
       if [ "$prev" = --filter ]; then filter=${a#name=}; fi
       prev=$a
     done
-    echo "$filter 1/1"
+    # service_line NAME prints a service as the format asks.
+    service_line() {
+      case $(format_arg "$@") in
+        *Replicas*) echo "$1 $(service_value "$1" running "$(service_value "$1" replicas 1)")/$(service_value "$1" replicas 1)" ;;
+        *) echo "$1" ;;
+      esac
+    }
+    listed=0
+    for f in "$state"/services/*; do
+      [ -f "$f" ] || continue
+      n=$(basename "$f")
+      [[ $n != *.* ]] || continue
+      case $n in "$filter"*) service_line "$n" "$@"; listed=1 ;; esac
+    done
+    if [ $listed -eq 0 ] && [ "${DOCKER_SERVICES:-}" != kept ]; then service_line "$filter" "$@"; fi
     ;;
-  "service ps") echo task1 ;;
-  "stack services") echo "${3}_backend" ;;
+  "service ps")
+    count=$(service_value "${!#}" running 1)
+    for ((i = 1; i <= count; i++)); do echo "task$i"; done
+    ;;
+  "stack services")
+    echo "${3}_backend"
+    for f in "$state/services/${3}"_*; do
+      [ -f "$f" ] || continue
+      n=$(basename "$f")
+      [[ $n != *.* && $n != "${3}_backend" ]] || continue
+      echo "$n"
+    done
+    ;;
   "stack ls" | "stack rm" | "stack deploy" | "stack config" | "volume ls") ;;
   "secret inspect") exit 1 ;;
   "network inspect") [ "${DOCKER_NETWORK_UP:-}" = 1 ] || exit 1 ;;
@@ -173,7 +250,65 @@ case "$verb $noun" in
     done
     exit 1
     ;;
-  pull\ *) [ "${DOCKER_PULL_FAIL:-}" != 1 ] || exit 1 ;;
+  pull\ *)
+    [ "${DOCKER_PULL_FAIL:-}" != 1 ] || exit 1
+    for failing in ${DOCKER_PULL_FAIL_FOR:-}; do
+      if [ "$failing" = "${!#}" ]; then echo "fake docker: pulling ${!#} fails" >&2; exit 1; fi
+    done
+    ;;
+  "ps --all" | "ps -a")
+    filter= prev=
+    for a in "$@"; do
+      if [ "$prev" = --filter ]; then filter=${a#name=}; fi
+      prev=$a
+    done
+    for d in "$state"/containers/*/; do
+      [ -d "$d" ] || continue
+      n=$(basename "$d")
+      case $n in *"$filter"*) echo "$n" ;; esac
+    done
+    ;;
+  "container inspect")
+    d=$state/containers/$3
+    [ -d "$d" ] || { echo "Error: No such container: $3" >&2; exit 1; }
+    version=$(sed -n 's/^nommie.automatic-deploy=//p' "$d/labels")
+    echo "$(cat "$d/status") $(cat "$d/exit") $version"
+    ;;
+  create\ *)
+    [ "${DOCKER_CREATE_FAIL:-}" != 1 ] || { echo "fake docker: create fails" >&2; exit 1; }
+    name= prev=
+    labels=()
+    for a in "$@"; do
+      if [ "$prev" = --name ]; then name=$a; fi
+      if [ "$prev" = --label ]; then labels+=("$a"); fi
+      prev=$a
+    done
+    mkdir -p "$state/containers"
+    if ! mkdir "$state/containers/$name" 2>/dev/null; then
+      echo "Error response from daemon: Conflict. The container name \"/$name\" is already in use" >&2
+      exit 1
+    fi
+    printf '%s\n' "${labels[@]}" > "$state/containers/$name/labels"
+    echo created > "$state/containers/$name/status"
+    echo 0 > "$state/containers/$name/exit"
+    echo "$*" > "$state/containers/$name/args"
+    echo "c$RANDOM"
+    ;;
+  start\ *)
+    if [ -n "${DOCKER_START_WAIT:-}" ]; then
+      touch "$state/start-waiting"
+      for ((i = 0; i < 300; i++)); do [ -e "$DOCKER_START_WAIT" ] && break; sleep 0.1; done
+    fi
+    [ "${DOCKER_START_FAIL:-}" != 1 ] || { echo "fake docker: start fails" >&2; exit 1; }
+    d=$state/containers/${!#}
+    if [ "${DOCKER_START_FAIL:-}" = running ]; then
+      [ ! -d "$d" ] || echo running > "$d/status"
+      echo "fake docker: start fails" >&2
+      exit 1
+    fi
+    [ -d "$d" ] || { echo "Error: No such container: ${!#}" >&2; exit 1; }
+    echo running > "$d/status"
+    ;;
   "buildx imagetools")
     if [ -n "${DOCKER_TAGGED:-}" ]; then
       target= prev=
@@ -186,6 +321,15 @@ case "$verb $noun" in
     ;;
   run\ *)
     case " $* " in
+      *" --entrypoint cat "*" /deploy/built-from ")
+        args=("$@")
+        image=${args[$((${#args[@]} - 2))]}
+        for entry in ${DOCKER_BUILT_FROM:-}; do
+          if [ "${entry%%=*}" = "$image" ]; then echo "${entry#*=}"; exit 0; fi
+        done
+        echo "fake docker: no built-from for $image" >&2
+        exit 1
+        ;;
       *" ask-site "*)
         echo "ASK-SITE-RUNNING"
         name= prev=
@@ -206,6 +350,14 @@ case "$verb $noun" in
     if [ -f "$pidfile" ]; then
       kill "$(cat "$pidfile")" 2>/dev/null || true
       rm -f "$pidfile"
+    fi
+    d=$state/containers/${!#}
+    if [ -d "$d" ]; then
+      if [ "$(cat "$d/status")" = running ] && [ "$2" != --force ]; then
+        echo "Error response from daemon: cannot remove container ${!#}: container is running" >&2
+        exit 1
+      fi
+      rm -rf "$d"
     fi
     ;;
 esac
@@ -332,6 +484,99 @@ func (e *engine) addService(name string) {
 	}
 }
 
+// service is what a kept service answers. An empty Image leaves the answer
+// to DOCKER_RUNNING_IMAGE; Labels are K=V.
+type service struct {
+	Image    string
+	Labels   []string
+	Replicas int
+	Running  int
+}
+
+// setService keeps a service under the state, replacing any kept before.
+func (e *engine) setService(name string, s service) {
+	e.tb.Helper()
+	e.addService(name)
+	dir := filepath.Join(e.state, "services")
+	files := map[string]string{
+		name + ".labels":   strings.Join(s.Labels, "\n") + "\n",
+		name + ".replicas": strconv.Itoa(s.Replicas),
+		name + ".running":  strconv.Itoa(s.Running),
+	}
+	if s.Image != "" {
+		files[name+".image"] = s.Image
+	}
+	for file, body := range files {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(body), 0o644); err != nil {
+			e.tb.Fatal(err)
+		}
+	}
+}
+
+// removeService forgets a kept service.
+func (e *engine) removeService(name string) {
+	e.tb.Helper()
+	matches, err := filepath.Glob(filepath.Join(e.state, "services", name+"*"))
+	if err != nil {
+		e.tb.Fatal(err)
+	}
+	for _, m := range matches {
+		if base := filepath.Base(m); base == name || strings.HasPrefix(base, name+".") {
+			if err := os.Remove(m); err != nil {
+				e.tb.Fatal(err)
+			}
+		}
+	}
+}
+
+// container is a container as the stand-in keeps it.
+type container struct {
+	Status string // created, running or exited
+	Exit   int
+	Labels []string // K=V
+	Args   string   // the create command, for a container made by `create`
+}
+
+// addContainer keeps a container under the state, replacing any before.
+func (e *engine) addContainer(name string, c container) {
+	e.tb.Helper()
+	dir := filepath.Join(e.state, "containers", name)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		e.tb.Fatal(err)
+	}
+	for file, body := range map[string]string{
+		"status": c.Status + "\n",
+		"exit":   strconv.Itoa(c.Exit) + "\n",
+		"labels": strings.Join(c.Labels, "\n") + "\n",
+		"args":   c.Args + "\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(body), 0o644); err != nil {
+			e.tb.Fatal(err)
+		}
+	}
+}
+
+// containerOf reads a container the stand-in keeps.
+func (e *engine) containerOf(name string) (container, bool) {
+	e.tb.Helper()
+	dir := filepath.Join(e.state, "containers", name)
+	if _, err := os.Stat(dir); err != nil {
+		return container{}, false
+	}
+	read := func(file string) string {
+		body, err := os.ReadFile(filepath.Join(dir, file))
+		if err != nil {
+			e.tb.Fatal(err)
+		}
+		return strings.TrimSpace(string(body))
+	}
+	exit, err := strconv.Atoi(read("exit"))
+	if err != nil {
+		e.tb.Fatal(err)
+	}
+	return container{Status: read("status"), Exit: exit, Labels: strings.Fields(read("labels")), Args: read("args")}, true
+}
+
 // labels lists the labels added to a service, as K=V.
 func (e *engine) labels(service string) []string {
 	body, err := os.ReadFile(filepath.Join(e.state, "services", service+".labels"))
@@ -377,7 +622,8 @@ type stage struct {
 // realScripts are the scripts a stage holds as they are in deploy/.
 var realScripts = []string{
 	"deploy", "deployer", "lock", "values", "resume", "order", "pull-images",
-	"ask-registry", "ask-site", "public.env.example",
+	"ask-registry", "ask-site", "public.env.example", "poll", "status",
+	"environment-state", "list-tags", "highest-version",
 }
 
 const stageRegistry = "registry.example.invalid/owner\n"

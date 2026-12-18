@@ -6,8 +6,8 @@
 # publish.yaml.
 #
 # Read from the deploy's environment: IMAGE_PREFIX, IMAGE_TAG, CADDY_TAG,
-# BACKEND_REPLICAS, STACK, DIFFERENCES, CADDYFILE_HASH, DYNAMIC_DNS_HASH and
-# DEPLOY_STARTED_BY.
+# BACKEND_REPLICAS, STACK, DIFFERENCES, CADDYFILE_HASH, DYNAMIC_DNS_HASH,
+# DEPLOY_STARTED_BY, DEPLOY_ENVIRONMENT and POLLER_REPLICAS.
 # Nothing else, so that no development setting from .env reaches a stack.
 #
 # Every credential is a secret of the swarm, made before the first deploy
@@ -103,6 +103,22 @@ services:
       # The publish step is the only writer.
       - site:/srv:ro
       - caddy-data:/data
+    logging: *logging
+
+  poller:
+    # Deploys each new version the environment accepts (deploy/poll), from
+    # the deployer's image of the version deployed, so that every deploy
+    # replaces it. It has no replica unless the environment polls: a stack
+    # cannot leave a service out. It listens to nothing. Swarm's default
+    # update stops the old task before it starts the new one, so two pollers
+    # never run together.
+    image: ${IMAGE_PREFIX?}nommie-deployer:${IMAGE_TAG:?}
+    command: ["poll", "${DEPLOY_ENVIRONMENT:?}"]
+    volumes:
+      # The host's Docker, which amounts to root on the host.
+      - /var/run/docker.sock:/var/run/docker.sock
+    deploy:
+      replicas: ${POLLER_REPLICAS:-0}
     logging: *logging
 
 networks:

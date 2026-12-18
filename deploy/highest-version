@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Prints the highest version among the names read on standard input, one a
+# line:
+#
+#   deploy/highest-version candidates   of every version
+#   deploy/highest-version releases     of full versions alone
+#
+# A version is vYYYY.M.N or a candidate for one, vYYYY.M.N-rc.N, by the rule
+# of deploy/check-version. The pattern is written here too, since the
+# deployer's image does not hold that script: the two change together. Names
+# of any other form, such as commits or latest, are passed over.
+#
+# Versions are ordered by year, then month, then count, each as a number. A
+# full version is above every candidate for it, and the candidates of one
+# version are ordered by their number.
+#
+# Exit: 0, with the version printed, or nothing when no name is one; 2 usage
+# error.
+set -euo pipefail
+
+[ $# -eq 1 ] && [[ $1 == candidates || $1 == releases ]] ||
+  { echo "usage: deploy/highest-version candidates|releases" >&2; exit 2; }
+accepts=$1
+
+count='[1-9][0-9]*'
+pattern="^v([1-9][0-9]{3})\.([1-9]|1[0-2])\.($count)(-rc\.($count))?$"
+
+# Each version becomes a line of five numbers and the name: year, month,
+# count, 1 for a full version or 0 for a candidate, and the candidate's
+# number. GNU sort compares numbers of any length.
+while IFS= read -r name || [ -n "$name" ]; do
+  [[ $name =~ $pattern ]] || continue
+  if [ -n "${BASH_REMATCH[4]}" ]; then
+    [ "$accepts" = candidates ] || continue
+    full=0 rc=${BASH_REMATCH[5]}
+  else
+    full=1 rc=0
+  fi
+  printf '%s %s %s %s %s %s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" \
+    "$full" "$rc" "$name"
+done | sort -k1,1n -k2,2n -k3,3n -k4,4n -k5,5n | tail -n 1 | cut -d' ' -f6

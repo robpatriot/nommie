@@ -9,7 +9,8 @@ There are two, beside development (`just dev`) and each other:
   change.
 - **Public staging**, stack `nommie-staging`, serves a real name on port 443
   with a Let's Encrypt certificate and signs in through Google. It is
-  deployed by hand.
+  deployed by a person, or, with polling on, deploys each new version by
+  itself (below).
 
 ## Commands
 
@@ -26,6 +27,9 @@ There are two, beside development (`just dev`) and each other:
 | `deploy/values <environment> show\|set` | Shows or stores a public environment's values (below) |
 | `deploy/lock clear <environment>` | Removes a lock left by a deploy killed outright (below) |
 | `deploy/resume <environment>` | Lifts the hold a deploy by a person leaves (below) |
+| `deploy/status <environment>`, the deployer's `status <environment>` | Says what runs, whether it is held and polls, the highest version accepted, and how the last automatic deploy ended (below) |
+| `deploy/poll <environment>` | The poller, which deploys each new version (below); run by its service, `--once` to look once |
+| `deploy/list-tags <image>`, `deploy/highest-version candidates\|releases` | List an image's tags in the registry, and pick the highest version of a list |
 | `deploy/ask-registry <image>` | Says whether the registry has an image: `present <digest>`, `absent`, `denied` or `unknown` |
 | `scripts/publish-images <commit>`, `scripts/publish-version <version>` | Publish a commit's images, and add a version to them; run by CI (below) |
 | `scripts/test e2e` | Resets local staging, starts it with two backends and runs the end-to-end tests: `--deploy` the staging check alone, `--browser` the browser test alone; `--release`, named alone, deploys versions (`docs/testing.md`) |
@@ -68,8 +72,8 @@ sure that nothing is deploying, clear it with `deploy/lock clear
 
 ## The files
 
-`deploy/stack.yaml` defines `postgres`, `backend` and `caddy` once, with
-everything that does not differ between environments. One file of
+`deploy/stack.yaml` defines `postgres`, `backend`, `caddy` and `poller` once,
+with everything that does not differ between environments. One file of
 differences is added to it:
 
 | Environment | File of differences | Values |
@@ -99,7 +103,8 @@ host. Through the deployer, standard input needs `docker run -i`.
 variable of the example is missing or not in it, when one other than
 `SITE_ALLOWED_EMAILS` is empty, or when a line is not blank, a comment
 beginning `#`, or `NAME=value` with no space before the name or around the
-first `=`. The allowlist must be written even when empty, since empty lets
+first `=`, and when `SITE_DEPLOYS` is not `poll` or `manual` or
+`SITE_ACCEPTS` not `candidates` or `releases` (below). The allowlist must be written even when empty, since empty lets
 anyone sign up. A value is taken literally to the end of the line, and
 nothing in it is ever run; one holding a quote or a carriage return is
 refused, since a file written for the shell would otherwise change its
@@ -107,7 +112,7 @@ meaning unnoticed.
 
 A deploy to a public environment reads only the stored values: it unsets
 every `SITE_` variable first, and is refused when none are stored or one is
-missing or wrongly empty. The stack files read nothing else from the
+missing, wrongly empty or not one of its words. The stack files read nothing else from the
 environment that development sets, so `.env` never reaches a stack.
 
 The migration and the publish step are stacks of their own,
@@ -260,7 +265,10 @@ the script's.
    certificate is verified unless the address is on `localhost`. It is
    asked from a container of the deployer's image on the host's network
    (`deploy/ask-site`), where `127.0.0.1` is the daemon's host and the
-   request goes through the published port, wherever the deploy runs.
+   request goes through the published port, wherever the deploy runs;
+7. where the environment polls, wait up to 60 seconds for the poller to
+   run. Step 4 passes over the poller, so that one that does not start
+   never keeps the front end from being published.
 
 A rollback swaps steps 4 and 5: the front end is published before the
 backends are replaced, so that no page is newer than the backend that
@@ -352,11 +360,12 @@ about five people can sign in at once.
 | publish step | 65532, from the image; a new volume takes the owner of the folder it is mounted over |
 | Postgres | its own user; only the init process is root |
 | Caddy | 65532, from `nommie-caddy`; the binary keeps the capability to bind ports 80 and 443 |
-| the deployer | root: it holds the host's Docker socket, which belongs to root and a group whose number differs between hosts, and holding it amounts to root on the host whoever the user is |
+| the deployer, the poller | root: each holds the host's Docker socket, which belongs to root and a group whose number differs between hosts, and holding it amounts to root on the host whoever the user is |
 
-No proxy filters the deployer's calls to the socket: it must create
-services, and whoever can do that can mount the host's disk. Nothing
-listens; a person starts the container and it exits.
+No proxy filters their calls to the socket: they must create services and
+containers, and whoever can do that can mount the host's disk. Neither
+listens on any port: a deployer is started, by a person or the poller, and
+exits; the poller only asks the registry and Docker.
 
 ## Public staging
 
@@ -415,7 +424,7 @@ folder, run once and exiting. It deploys the images of the tag it was built
 with, whatever name it was started under. For a public environment it first
 brings them to the host with `deploy/pull-images`; for `local`, or a
 deployer built from uncommitted work, it asks no registry. Its other
-commands are `resume`, `unlock` and `values` (`--help`). A version tagged
+commands are `resume`, `unlock`, `values`, `status` and `poll` (`--help`). A version tagged
 before the deployer existed, up to `v2026.12.6`, has none, and cannot be
 deployed by `deploy-version` either.
 
@@ -439,7 +448,7 @@ Every deploy records on the backend service, in the label
 by a person holds the environment at that version. `deploy/resume
 <environment>` (the deployer's `resume <environment>`) sets the label to
 `automatic` and restarts nothing; the next deploy that does not say it is
-automatic sets it back. Nothing acts on the hold yet.
+automatic sets it back. The poller deploys nothing while it is held.
 
 Check that the site runs the commit, then from a device outside the home
 network that it opens:
@@ -447,6 +456,58 @@ network that it opens:
 ```
 curl https://<the site's name>/api/version
 ```
+
+#### Polling
+
+The poller is the main stack's service `poller`, a container of the
+deployed version's deployer image running `deploy/poll`, so that every
+deploy replaces it. Every 60 seconds it lists the backend image's tags in
+the registry, every page, and takes the highest version the environment
+accepts. When that version's deployer was built from another commit than
+the backend runs, nothing holds the environment, no deploy is running and
+the lock is free, it starts that deployer as a container of its own,
+`nommie-<environment>-automatic-deploy`, which deploys exactly as one
+started by hand, with `DEPLOY_STARTED_BY=automatic` and the number of
+backends the service has. The deploy goes on in that container while the
+deploy replaces the poller.
+
+Two stored values set it, with no default:
+
+| Value | Words |
+|---|---|
+| `SITE_DEPLOYS` | `poll`: the poller runs; `manual`: it has no replica |
+| `SITE_ACCEPTS` | `candidates`: every version; `releases`: full versions alone |
+
+Local staging never polls: its poller has no replica, as `0/0` in
+`docker service ls` shows. To turn polling on, store the values with
+`SITE_DEPLOYS=poll`, deploy a version by hand, which starts the poller,
+then `resume`. A deploy waits up to 60 seconds for the poller after the
+check of the site, and fails, saying that the site runs the new version,
+when it does not start. A version that predates the poller has none, and
+its deploy removes the poller's service: polling starts again with the
+next deploy by hand of a version that has one.
+
+Before it starts a version, the poller records it in the config
+`nommie-<environment>_automatic-deploy`, and it never starts a recorded
+version again, so one whose deploy fails is not tried again: a newer
+version, or a deploy by a person, follows. A container that Docker fails to
+start never ran, so its record is removed and the next look tries again. A deploy by hand of the failed
+version holds the environment; `resume` once the site is right. After a
+deploy by hand of an older version and `resume`, the site stays there
+until a newer version is tagged.
+
+Nothing sends a message when an automatic deploy fails. `status` and the
+poller's log say what happened, and the deploy's container is kept, until
+the next automatic deploy, for its exit code and log:
+
+```
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+  ghcr.io/robpatriot/nommie-deployer:<version> status staging
+docker service logs nommie-staging_poller
+docker logs nommie-staging-automatic-deploy
+```
+
+The poller logs a line only when what it finds changes.
 
 #### Publishing
 

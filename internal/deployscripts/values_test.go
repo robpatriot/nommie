@@ -57,7 +57,9 @@ func TestValuesSetThenShowIsExactAndLiteral(t *testing.T) {
 		values := map[string]string{}
 		for _, v := range variables {
 			value := ""
-			if v != emailsVariable || rapid.Bool().Draw(rt, label+" has "+v) {
+			if words, ok := wordVariables[v]; ok {
+				value = rapid.SampledFrom(words).Draw(rt, label+" word of "+v)
+			} else if v != emailsVariable || rapid.Bool().Draw(rt, label+" has "+v) {
 				first := rapid.SampledFrom(nonSpace).Draw(rt, label+" first of "+v)
 				rest := rapid.SliceOfN(rapid.SampledFrom(alphabet), 0, 20).Draw(rt, label+" rest of "+v)
 				value = string(first) + string(rest)

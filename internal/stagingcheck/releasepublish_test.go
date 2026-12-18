@@ -621,6 +621,8 @@ func TestReleaseBuildImagesPublic(t *testing.T) {
 	// Criterion 2: the deployer holds no file of values and no folder of the
 	// secrets of development, though the checkout it was built from had both.
 	wantNoSecretsIn(t, "nommie-deployer:"+commit)
+	// Criterion 32: and it holds the scripts of polling.
+	wantPollerFilesIn(t, "nommie-deployer:"+commit)
 
 	// With --public: the four published images, and not the fake provider.
 	stdout, stderr, code = buildRun(t, work, "--public")
@@ -639,6 +641,7 @@ func TestReleaseBuildImagesPublic(t *testing.T) {
 	}
 	wantCommitTime(t, prefix+"nommie-backend:"+commit)
 	wantNoSecretsIn(t, prefix+"nommie-deployer:"+commit)
+	wantPollerFilesIn(t, prefix+"nommie-deployer:"+commit)
 	if imageExists(prefix + "nommie-fakeidp:" + commit) {
 		t.Errorf("the fake provider was built under the prefix")
 	}

@@ -1,0 +1,224 @@
+#!/usr/bin/env bash
+# Deploys an environment's newest version once it is in the registry, with
+# no command run on the machine:
+#
+#   deploy/poll <environment> [--once]
+#
+# It runs as the service nommie-<environment>_poller, from the deployer's
+# image of the version deployed, with the host's Docker socket. Every
+# POLL_INTERVAL seconds, 60 when unset, it looks once; --once looks once and
+# exits 0, whatever it found. A look starts nothing, and says why, when:
+#
+#   - the environment is not deployed, or is held: deployed by a person,
+#     until deploy/resume (no registry is asked then);
+#   - the last automatic deploy's container is still running, or the
+#     environment's lock (deploy/lock) is taken;
+#   - the registry's list of the backend's tags cannot be read
+#     (deploy/list-tags), or holds no version the environment accepts;
+#   - the highest version accepted (deploy/highest-version) was started
+#     automatically before, by the record below;
+#   - that version's deployer image cannot be pulled, or was built from the
+#     commit the backend runs now.
+#
+# Otherwise it deploys that version: it creates a container of the
+# version's deployer image, nommie-<environment>-automatic-deploy, which
+# runs `deploy <environment>` with DEPLOY_STARTED_BY=automatic and the
+# number of backends the service has; it records the version as the config
+# nommie-<environment>_automatic-deploy, "<UTC time> <version>"; and then
+# it starts the container. A container that fails to start, and never ran,
+# is removed with the record, and the next look tries again. A version
+# recorded is never started again, so a version whose deploy fails is not
+# tried again: a newer version, or a deploy by a person, follows. The container is kept, for its exit code and
+# its log, until the next automatic deploy removes it. Nothing more may be
+# asked of that deployer: it is of another commit than this one.
+#
+# The backend's image is tagged last when a version is published, so its
+# tag means that the other images are in the registry.
+#
+# ACCEPTS, candidates or releases, says which versions the environment
+# takes: every version, or full versions alone. It is set by the stack from
+# the environment's stored values.
+#
+# A message is logged when a look finds something other than the look
+# before.
+#
+# Exit: 0 (--once); 2 usage error. Without --once it runs until stopped.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+usage() { echo "usage: deploy/poll <environment> [--once]" >&2; exit 2; }
+
+[ $# -ge 1 ] && [ $# -le 2 ] || usage
+env_name=$1
+once=0
+if [ $# -eq 2 ]; then
+  [ "$2" = --once ] || usage
+  once=1
+fi
+[[ $env_name =~ ^[a-z][a-z0-9-]*$ ]] ||
+  { echo "poll: an environment's name is lower-case letters, digits and hyphens" >&2; exit 2; }
+[ "$env_name" != local ] ||
+  { echo "poll: local staging has no registry to look at" >&2; exit 2; }
+case ${ACCEPTS:-} in
+  candidates | releases) ;;
+  *) echo "poll: ACCEPTS is candidates or releases, not '${ACCEPTS:-}'" >&2; exit 2 ;;
+esac
+interval=${POLL_INTERVAL:-60}
+[[ $interval =~ ^[1-9][0-9]*$ ]] ||
+  { echo "poll: POLL_INTERVAL is a number of seconds above 0" >&2; exit 2; }
+
+# shellcheck source=deploy/environment-state
+. ./environment-state
+registry=$(cat registry)
+
+work=$(mktemp -d)
+sleeper=
+trap '[ -z "$sleeper" ] || kill "$sleeper" 2>/dev/null; rm -rf "$work"' EXIT
+# As process 1 in its container, the script ignores a signal it has no trap
+# for.
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+last=
+# say MESSAGE logs a message, unless it is the one logged last.
+say() {
+  [ "$*" != "$last" ] || return 0
+  last="$*"
+  printf '%s poll: %s\n' "$(date +%T)" "$*" >&2
+}
+
+unreachable="Docker cannot be asked about $env_name: nothing started"
+
+# "<version> <commit>" once a look has found that the backend runs the
+# highest version, so that later looks need neither pull its deployer again
+# nor run it, while neither changes.
+found_running=
+
+# write_record VERSION replaces the record with one of the version. Only the
+# poller writes it, and one poller runs.
+write_record() {
+  local found=0
+  listed config "$record_config" || found=$?
+  case $found in
+    0) docker config rm "$record_config" >/dev/null || return 1 ;;
+    2) return 1 ;;
+  esac
+  printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" |
+    docker config create "$record_config" - >/dev/null
+}
+
+# unstart VERSION follows a `docker start` that failed. A container still
+# created never ran, a fault of Docker's and not of the version: the record
+# is removed, so that the next look tries again, and removes the container
+# too. One in any other state, or whose state is not known, may have
+# started after all, and is left with its record, so that a deploy is never
+# stopped or run twice.
+unstart() {
+  local state
+  state=$(deploy_container_state) || state="not known"
+  if [ "${state%% *}" = created ] && docker config rm "$record_config" >/dev/null 2>&1; then
+    docker rm "$deploy_container" >/dev/null 2>&1 || true
+    say "the container for a deploy of $1 could not be started: the next look tries again"
+  else
+    say "starting the container for a deploy of $1 failed, and its state is ${state%% *}: $1 is not tried again"
+  fi
+}
+
+# look decides once, as the header says. Each check either says why it
+# starts nothing and returns, or goes on to the next.
+look() {
+  local found=0 state tags word highest done_before image commit running replicas
+  listed service "$backend" || found=$?
+  case $found in
+    1) say "not deployed: there is no $backend"; return ;;
+    2) say "$unreachable"; return ;;
+  esac
+  state=$(started_by) || { say "$unreachable"; return; }
+  [ "$state" = automatic ] ||
+    { say "held: $env_name was deployed by a person; deploy/resume lifts the hold"; return; }
+
+  state=$(deploy_container_state) || { say "$unreachable"; return; }
+  case ${state%% *} in
+    running | restarting | paused | removing)
+      say "an automatic deploy is still running: docker logs $deploy_container"
+      return
+      ;;
+  esac
+  found=0
+  listed config "$lock_config" || found=$?
+  case $found in
+    0) say "busy: the lock of $env_name is taken, by a deploy or a change of its values"; return ;;
+    2) say "$unreachable"; return ;;
+  esac
+
+  if ! tags=$(./list-tags "$registry/nommie-backend" 2>"$work/error"); then
+    word=$(head -n 1 "$work/error")
+    say "$word: the registry's list of versions could not be read"
+    return
+  fi
+  highest=$(./highest-version "$ACCEPTS" <<<"$tags")
+  [ -n "$highest" ] || { say "no version: the registry holds none that $env_name accepts ($ACCEPTS)"; return; }
+  done_before=$(record) || { say "$unreachable"; return; }
+  if [ "${done_before#* }" = "$highest" ]; then
+    say "$highest was already started automatically, at ${done_before%% *}: a newer version or a deploy by a person follows"
+    return
+  fi
+
+  running=$(running_tag) || { say "$unreachable"; return; }
+  if [ "$found_running" = "$highest $running" ]; then
+    say "$env_name runs $highest ($running)"
+    return
+  fi
+  image=${registry}/nommie-deployer:$highest
+  if ! docker pull --quiet "$image" >/dev/null 2>"$work/error"; then
+    say "$image could not be pulled: $(tr '\n' ' ' <"$work/error")"
+    return
+  fi
+  commit=$(docker run --rm --pull never --entrypoint cat "$image" /deploy/built-from) ||
+    { say "the commit of $highest could not be read from $image"; return; }
+  if [ "$commit" = "$running" ]; then
+    found_running="$highest $running"
+    say "$env_name runs $highest ($commit)"
+    return
+  fi
+  replicas=$(backend_replicas) || { say "$unreachable"; return; }
+
+  # The container of the deploy before, if it has ended or never started.
+  if [ -n "$state" ]; then
+    docker rm "$deploy_container" >/dev/null 2>&1 ||
+      { say "the container of the last automatic deploy, $deploy_container, could not be removed"; return; }
+  fi
+  if ! docker create --name "$deploy_container" --label "nommie.automatic-deploy=$highest" \
+    --log-opt max-size=10m -e DEPLOY_STARTED_BY=automatic -e "BACKEND_REPLICAS=$replicas" \
+    -v /var/run/docker.sock:/var/run/docker.sock --pull never "$image" deploy "$env_name" \
+    >/dev/null 2>"$work/error"; then
+    say "the container for a deploy of $highest could not be created: $(tr '\n' ' ' <"$work/error")"
+    return
+  fi
+  # The record and the start go together: a stop signal between them would
+  # use the version up with nothing started, so it waits until both are done.
+  local stop=
+  trap 'stop=130' INT
+  trap 'stop=143' TERM
+  if ! write_record "$highest"; then
+    docker rm --force "$deploy_container" >/dev/null 2>&1 || true
+    say "$highest could not be recorded as started automatically: nothing started"
+  elif docker start "$deploy_container" >/dev/null; then
+    say "starting a deploy of $highest ($commit): docker logs $deploy_container"
+  else
+    unstart "$highest"
+  fi
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  [ -z "$stop" ] || exit "$stop"
+}
+
+while :; do
+  look
+  [ $once -eq 0 ] || exit 0
+  # In the background, so that a stop signal is handled at once.
+  sleep "$interval" &
+  sleeper=$!
+  wait "$sleeper"
+  sleeper=
+done

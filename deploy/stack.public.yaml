@@ -29,3 +29,10 @@ services:
         published: 443
         protocol: tcp
         mode: host
+
+  poller:
+    environment:
+      ACCEPTS: ${SITE_ACCEPTS:?}
+      # Not read by the poller: it shows the setting on the service, whose
+      # replicas follow it.
+      DEPLOYS: ${SITE_DEPLOYS:?}
