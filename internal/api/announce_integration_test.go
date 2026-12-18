@@ -77,7 +77,7 @@ func newAnnouncedEnv(t *testing.T) (*gameEnv, *announced) {
 		t:      t,
 		acc:    acc,
 		base:   base,
-		client: nommiev1connect.NewGameServiceClient(srv.Client(), base),
+		client: nommiev1connect.NewGameServiceClient(srv.Client(), base, compatible()),
 		logs:   logs,
 	}, notifier
 }

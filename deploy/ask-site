@@ -38,11 +38,14 @@ while ((SECONDS < deadline)); do
     body=$("${curl[@]}" --fail "$site/" 2>/dev/null) && [[ $body == *'<div id="root">'* ]] && page=ok
   fi
   if [ "$api" != ok ]; then
-    # Signed out, GetMe answers the API's own error, which shows that a
-    # backend answered and not Caddy's page.
+    # A GetMe with no session and no compatibility number is refused with
+    # the API's own error, whichever refusal comes first. Its detail is a
+    # type only a backend writes, which shows that a backend answered and
+    # not Caddy's page. Sending no number keeps this script the same
+    # whatever the number is.
     body=$("${curl[@]}" -H 'Content-Type: application/json' --data '{}' \
       "$site/api/nommie.v1.UserService/GetMe" 2>/dev/null) &&
-      [[ $body == *'"code":"unauthenticated"'* ]] && api=ok
+      [[ $body == *'"type":"nommie.v1.ErrorDetail"'* ]] && api=ok
   fi
   [[ $page == ok && $api == ok ]] && { log "the site answers"; exit 0; }
   sleep 1

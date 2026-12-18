@@ -15,7 +15,11 @@ import { createGames } from "./games";
 function setup() {
   const streams: GameStreams = driveStreams();
   const server = createFakeServer({ game: { watchGame: streams.handler } });
-  const api = createApi({ transport: server.transport, onSignedOut: vi.fn() });
+  const api = createApi({
+    transport: server.transport,
+    onSignedOut: vi.fn(),
+    onTooOld: vi.fn(),
+  });
   const clock = createFakeClock();
   const games = createGames(
     api,

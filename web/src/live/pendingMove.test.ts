@@ -50,7 +50,11 @@ async function setup(...answers: Answer[]) {
     },
   });
   const onSignedOut = vi.fn();
-  const api = createApi({ transport: server.transport, onSignedOut });
+  const api = createApi({
+    transport: server.transport,
+    onSignedOut,
+    onTooOld: vi.fn(),
+  });
   const clock = createFakeClock();
   const wake = createFakeWake();
   const connectivity = createConnectivity(clock);

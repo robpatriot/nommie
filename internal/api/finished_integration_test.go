@@ -21,7 +21,7 @@ import (
 func (p *gamer) listFinished(size int32, token string) (*nommiev1.ListFinishedGamesResponse, error) {
 	hc := &http.Client{}
 	p.g.t.Cleanup(hc.CloseIdleConnections)
-	client := nommiev1connect.NewLobbyServiceClient(hc, p.g.base)
+	client := nommiev1connect.NewLobbyServiceClient(hc, p.g.base, compatible())
 	return gcall(p, client.ListFinishedGames, &nommiev1.ListFinishedGamesRequest{PageSize: size, PageToken: token})
 }
 

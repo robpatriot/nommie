@@ -28,7 +28,8 @@ export interface RenderAppOptions {
  * Starts the whole app, as the page does, in React's strict mode, on the
  * fake server, with a fake
  * clock and fake wake-ups. Returns Testing Library's result, the history the
- * address is kept in, the sign-out call as a mock to inspect, the clock
+ * address is kept in, the sign-out call and the page's reload as mocks to
+ * inspect, the clock
  * and wake-ups to drive, the storage, and `setScheme`, which changes the
  * device's colour scheme. The jitter is always none.
  */
@@ -42,6 +43,7 @@ export function renderApp({
 }: RenderAppOptions) {
   const history = createMemoryHistory({ initialEntries: [path] });
   const signOutCall = vi.fn(signOut);
+  const reload = vi.fn<() => void>();
   const clock = createFakeClock();
   const wake = createFakeWake();
   const systemScheme = createFakeScheme(scheme);
@@ -57,6 +59,7 @@ export function renderApp({
         random: () => 0.5,
         storage,
         systemScheme,
+        reload,
       })}
     </StrictMode>,
   );
@@ -69,6 +72,7 @@ export function renderApp({
     ...result,
     history,
     signOut: signOutCall,
+    reload,
     clock,
     wake,
     storage,

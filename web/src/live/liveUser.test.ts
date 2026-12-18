@@ -17,7 +17,11 @@ afterEach(() => {
 function setup() {
   const streams: UserStreams = driveStreams();
   const server = createFakeServer({ user: { watchUser: streams.handler } });
-  const api = createApi({ transport: server.transport, onSignedOut: vi.fn() });
+  const api = createApi({
+    transport: server.transport,
+    onSignedOut: vi.fn(),
+    onTooOld: vi.fn(),
+  });
   const clock = createFakeClock();
   const user = createLiveUser(
     api,

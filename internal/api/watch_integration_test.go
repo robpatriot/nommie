@@ -86,7 +86,7 @@ func (s *streamEnv) serve(log *slog.Logger) (nommiev1connect.GameServiceClient, 
 	})
 	srv := start(s.t, h)
 	base := srv.URL + api.Prefix
-	return nommiev1connect.NewGameServiceClient(srv.Client(), base), base
+	return nommiev1connect.NewGameServiceClient(srv.Client(), base, compatible()), base
 }
 
 // elsewhere returns the same people and games as seen through another server.

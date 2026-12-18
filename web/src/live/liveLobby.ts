@@ -1,3 +1,4 @@
+import { reportedToApp } from "../api/apiError";
 import type { Api } from "../api/client";
 import type { LobbyLists } from "../gen/nommie/v1/lobby_pb";
 import { startLiveStream, type LiveDeps, type Receipt } from "./liveStream";
@@ -41,7 +42,7 @@ export function watchLobby(api: Api, deps: LiveDeps): LiveLobby {
       },
       // Signed out: the session reacts, and the page that held the lobby
       // goes with it.
-      isFinal: (error) => error.code === "UNAUTHENTICATED",
+      isFinal: reportedToApp,
     },
     deps,
   );

@@ -66,7 +66,7 @@ func (g *gameEnv) watchUserRaw(name, session, lastToken string) *userWatcher {
 	g.t.Helper()
 	hc := &http.Client{}
 	g.t.Cleanup(hc.CloseIdleConnections)
-	client := nommiev1connect.NewUserServiceClient(hc, g.base)
+	client := nommiev1connect.NewUserServiceClient(hc, g.base, compatible())
 	ctx, cancel := context.WithCancel(g.t.Context())
 	w := &userWatcher{
 		t: g.t, name: name, cancel: cancel,

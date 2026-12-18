@@ -132,6 +132,11 @@
     "title": "Nommie konnte nicht starten",
     "retry": "Erneut versuchen"
   },
+  "outdated": {
+    "title": "Zeit für eine frische Seite ✨",
+    "body": "Nommie wurde aktualisiert, und diese Seite ist zu alt, um mitzuhalten. Lade sie neu, um weiterzumachen. Deine Spiele sind sicher.",
+    "reload": "Neu laden"
+  },
   "toast": {
     "region": "Benachrichtigungen",
     "dismiss": "Schließen"
@@ -412,7 +417,8 @@
     "AI_NOT_OFFERED": "Ein KI-Spieler an diesem Tisch ist nicht mehr verfügbar. Wähle für jeden markierten Platz einen anderen.",
     "INVALID_CURSOR": "Diese Liste hat sich geändert. Lade sie neu, um von vorn zu beginnen.",
     "NETWORK_ERROR": "Keine Verbindung. Prüfe deine Verbindung und versuche es noch einmal.",
-    "UNKNOWN": "Etwas ist schiefgelaufen."
+    "UNKNOWN": "Etwas ist schiefgelaufen.",
+    "CLIENT_TOO_OLD": "Diese Seite ist veraltet. Lade sie neu, um weiterzumachen."
   },
   "settings": {
     "title": "Einstellungen",

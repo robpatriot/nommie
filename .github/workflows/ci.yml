@@ -34,7 +34,8 @@ jobs:
         with:
           persist-credentials: false
           # The commit under test and its first parent, which the next
-          # step compares.
+          # step compares, and with whose API definitions the lint compares
+          # the commit's.
           fetch-depth: 2
       - id: scope
         run: scripts/ci-docs-only >> "$GITHUB_OUTPUT"
@@ -82,7 +83,11 @@ jobs:
           setup_only: true
       - if: steps.scope.outputs.docs_only != 'true'
         run: pnpm --dir web install --frozen-lockfile
+      # The commit under test is a pull request's merge with main, or on
+      # main the squashed commit: either way its first parent is the base.
       - if: steps.scope.outputs.docs_only != 'true'
+        env:
+          API_BASE: HEAD^1
         run: scripts/lint
       - if: steps.scope.outputs.docs_only != 'true'
         run: scripts/generate --check

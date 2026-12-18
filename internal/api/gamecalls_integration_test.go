@@ -506,7 +506,7 @@ func TestACompressedAnswerReadsTheSame(t *testing.T) {
 	t.Cleanup(hc.CloseIdleConnections)
 	req := connect.NewRequest(&nommiev1.GetGameRequest{GameId: tb.id})
 	req.Header().Set("Cookie", sessionCookie+"="+ann.token)
-	res, err := nommiev1connect.NewGameServiceClient(hc, g.base).GetGame(t.Context(), req)
+	res, err := nommiev1connect.NewGameServiceClient(hc, g.base, compatible()).GetGame(t.Context(), req)
 	if err != nil {
 		t.Fatalf("GetGame with a client that accepts gzip: %v", err)
 	}

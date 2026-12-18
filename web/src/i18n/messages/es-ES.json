@@ -132,6 +132,11 @@
     "title": "Nommie no pudo iniciarse",
     "retry": "Reintentar"
   },
+  "outdated": {
+    "title": "Hora de una página nueva ✨",
+    "body": "Nommie se ha actualizado y esta página es demasiado antigua para seguirle el ritmo. Recárgala para continuar. Tus partidas están a salvo.",
+    "reload": "Recargar"
+  },
   "toast": {
     "region": "Notificaciones",
     "dismiss": "Cerrar"
@@ -412,7 +417,8 @@
     "AI_NOT_OFFERED": "Un jugador IA de esta mesa ya no está disponible. Elige otro para cada asiento marcado.",
     "INVALID_CURSOR": "Esta lista ha cambiado. Vuelve a cargarla para empezar desde el principio.",
     "NETWORK_ERROR": "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo.",
-    "UNKNOWN": "Algo ha fallado."
+    "UNKNOWN": "Algo ha fallado.",
+    "CLIENT_TOO_OLD": "Esta página está desactualizada. Recárgala para continuar."
   },
   "settings": {
     "title": "Ajustes",

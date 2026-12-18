@@ -47,7 +47,7 @@ func (g *gameEnv) watchLobbyWith(name, session, lastToken string) *lobbyWatcher 
 	g.t.Helper()
 	hc := &http.Client{}
 	g.t.Cleanup(hc.CloseIdleConnections)
-	client := nommiev1connect.NewLobbyServiceClient(hc, g.base)
+	client := nommiev1connect.NewLobbyServiceClient(hc, g.base, compatible())
 	ctx, cancel := context.WithCancel(g.t.Context())
 	w := &lobbyWatcher{
 		t: g.t, name: name,

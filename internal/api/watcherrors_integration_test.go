@@ -46,7 +46,7 @@ func envOver(t *testing.T, games api.Games) *gameEnv {
 		t:      t,
 		acc:    acc,
 		base:   base,
-		client: nommiev1connect.NewGameServiceClient(srv.Client(), base),
+		client: nommiev1connect.NewGameServiceClient(srv.Client(), base, compatible()),
 		logs:   logs,
 	}
 }

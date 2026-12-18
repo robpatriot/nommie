@@ -9,6 +9,7 @@ import (
 	"runtime/debug"
 	"time"
 
+	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/trace"
 )
 
@@ -85,7 +86,9 @@ func handleVersion(commit string) http.Handler {
 // check that succeeds is not logged: a monitor calls one every few seconds.
 //
 // The line names the path and never the query, which can carry a secret such
-// as a sign-in code.
+// as a sign-in code. It names the compatibility number a page sent, when it
+// sent a well-formed one, so that the pages a rise of the number would refuse
+// can be counted beforehand.
 //
 // A handler that panics is logged here too, with its trace id, and its
 // request line reports status 500. The connection is then aborted. Left to
@@ -110,12 +113,16 @@ func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 			}
 			healthCheck := r.URL.Path == livenessPath || r.URL.Path == readinessPath
 			if !healthCheck || status >= http.StatusBadRequest {
-				log.InfoContext(r.Context(), "request",
+				attrs := []any{
 					"method", r.Method,
 					"path", r.URL.Path,
 					"status", status,
 					"duration_ms", time.Since(start).Milliseconds(),
-				)
+				}
+				if number, sent := api.ClientCompatibility(r.Header); sent {
+					attrs = append(attrs, "compatibility", number)
+				}
+				log.InfoContext(r.Context(), "request", attrs...)
 			}
 			if panicked != nil {
 				// Already logged: this value ends the response without the
