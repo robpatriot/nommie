@@ -27,9 +27,10 @@ if its own is taken.
 ## Starting the app
 
 `createApp` in `web/src/app/createApp.tsx` is the one way the app starts. It
-is handed how calls reach the server (a Connect transport), the call that ends
-the session, the browser's languages, and optionally where the address is
-kept, the storage for the settings' copy and the device's colour scheme.
+is handed how calls reach the server (a Connect transport), the page's build
+id (`""` for none), the call that ends the session, the browser's languages,
+and optionally where the address is kept, the storage for the settings' copy,
+the device's colour scheme and the read of the published page's build id.
 `main.tsx` hands it the network's; a test hands it the fake server's (see
 Testing), with a fake clock, wake-ups, storage and scheme. As it is
 created, it asks the server who is signed in, and while someone is it keeps
@@ -38,7 +39,7 @@ the user stream open.
 Components reach what `createApp` made through `useServices()`: the API's
 clients, the session, the settings (`docs/settings.md`, read with
 `useSettings()`), the device's colour scheme, the browser's languages, the
-toasts, the app's clock, the connections' state,
+toasts, the offer to reload (`useUpdate()`), the app's clock, the connections' state,
 the games' registry, the lobby's lists, the games waiting on the person,
 `retried`, which makes a call of a paged list until it is answered (see
 "Paged lists"), and the sign-out call (`docs/live-state.md` has the live ones). The app's
@@ -55,7 +56,9 @@ clock (`Clock` in `web/src/live/clock.ts`) is the one source of the time,
 - Every call, unary or stream, is sent with a new trace id in the
   `X-Trace-Id` header: 32 lower-case hex characters, and with the page's
   compatibility number, built in from `web/src/gen/compatibility.ts`, in
-  the `X-Nommie-Compatibility` header (`docs/api.md`).
+  the `X-Nommie-Compatibility` header (`docs/api.md`). A page with a build
+  id sends it in the `X-Nommie-Build` header; a development page sends
+  none. The sign-in link and `signOut`, plain HTTP, carry neither.
 - **Every failure is an `ApiError`**, with a code, the parameters its message
   needs, and a trace id. Nothing else is thrown by a call, and a stream that
   fails part-way fails with one too.
@@ -173,6 +176,41 @@ goes first, as its box takes only what is left over; then the word
 strip's method (`docs/game-room.md`): a box one line high wraps what does
 not fit out of sight. The brand's button, the badge and the account
 button always show.
+
+## A newer page
+
+A production build writes a build id into `index.html`, in
+`<meta name="nommie-build" content="…">`: the first 12 hex characters of the
+SHA-256 of the built page with that content empty (`stampBuildId`,
+`web/src/build/buildId.ts`). The page names each file by a hash of its
+contents, so the id changes exactly when some file of the page does; a
+release that changes only the backend leaves it alone.
+`scripts/check-prod-build` checks that the built page carries the id of
+itself. The development server serves the element empty, and a page with no
+id never checks.
+
+`createUpdate` (`web/src/live/update.ts`) offers a reload when the published
+page differs:
+
+- **It checks on a wake-up and when a stream reconnects,** and at no other
+  time: no timer. A reconnect is a stream's first message on any attempt
+  after its first (`docs/live-state.md`). A check fetches `/` uncached and
+  reads its id (`readPublishedBuild`, `web/src/api/build.ts`). While one
+  read is under way no other starts, and an outdated page reads no more.
+- **"Differs", not "is newer":** after a rollback, pages of the withdrawn
+  build are offered a reload too.
+- **The offer** is a notice in the toasts' corner, after the toasts and
+  above the reconnecting indicator (`UpdatePrompt`), with "Reload" and
+  "Later". It shows signed in or out, and stays until reloaded, put off, or
+  a read finds the page's own id again. The page never reloads itself.
+- **"Later" puts off that published id only,** in memory: a different page
+  published after it is offered again.
+- **A failed read is silent:** no toast, no reconnecting indicator, and the
+  next trigger reads again.
+
+A deploy publishes the page last, so the reconnect it causes comes before
+the new page exists: a tab kept in front through a deploy is offered the
+reload at its next wake-up or reconnect.
 
 ## Pages
 
@@ -321,7 +359,8 @@ code in `web/src/paging` and `web/src/live/retried.ts`.
   to try again, and raises no toast. The paged lists (see "Paged lists")
   are the exception: they are retried after every failure and show no
   error, so they heal themselves as the live lists do.
-- The reconnecting indicator shares the corner, below the toasts
+- The offer to reload a newer page ("A newer page") and the reconnecting
+  indicator share the corner, below the toasts, the indicator last
   (`docs/live-state.md`). A stream's failure is reported there, not by a
   toast.
 
@@ -344,7 +383,8 @@ connection code (`docs/testing.md` has the general rules).
 - `createFakeServer(handlers)` (`web/src/test/fakeServer.ts`) is a server on
   Connect's in-memory transport. A test writes its answers as handlers of
   the generated services; a method without one answers "unimplemented".
-  `received` lists every call it got, with the trace id it carried. While
+  `received` lists every call it got, with the trace id, compatibility
+  number and build id it carried. While
   `offline` is true, every call fails as the browser's `fetch` does when no
   answer arrives, and `dropStreams()` fails the streams already open.
   `serverError(code, params)` is an error as the server's code answers it,
@@ -357,14 +397,17 @@ connection code (`docs/testing.md` has the general rules).
   game with whatever a test does not name filled in. `web/src/test/admin.ts`
   has `anAdminUser(fields)` and `anAuditEntry(fields)`, likewise, used by the
   admin gallery too.
-- `renderApp({ server, path, languages, signOut, storage, scheme })`
-  (`web/src/test/renderApp.tsx`) starts the whole app on the fake, at an
-  address, in React's strict mode as the page does, and returns the
-  sign-out call as a mock, the fake clock and wake-ups the app was given,
+- `renderApp({ server, path, languages, signOut, storage, scheme, build,
+  publishedBuild })` (`web/src/test/renderApp.tsx`) starts the whole app on
+  the fake, at an address, in React's strict mode as the page does, and
+  returns the sign-out call, the page's reload and the read of the
+  published build id as mocks, the fake clock and wake-ups the app was given,
   the storage, and `setScheme(scheme)`, which changes the device's colour
   scheme. Without `storage` it makes an empty in-memory one
   (`web/src/test/memoryStorage.ts`, which also has one that throws on every
-  call); the device's scheme is light unless `scheme` says otherwise. `t` gives the en-GB text
+  call); the device's scheme is light unless `scheme` says otherwise. The
+  page's build id is `TEST_BUILD` unless `build` gives another, and the
+  read answers `TEST_BUILD` unless `publishedBuild` says otherwise. `t` gives the en-GB text
   of a message, so that a test finds what is on screen without repeating its
   wording.
 - jsdom lays nothing out, so tests have a stand-in `ResizeObserver`

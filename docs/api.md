@@ -38,6 +38,12 @@ and the rate limits. The definitions are in `proto/`; the code is
   that keeps the API's shape and changes its meaning, which no check sees.
   Each request's log line names the number it sent, so the pages a rise
   would refuse can be counted beforehand.
+- **The build id.** A production page also sends its build id
+  (`docs/web-app.md`, "A newer page") in the header `X-Nommie-Build`. The
+  server only logs it, as `build` on the request's log line, so that the
+  builds still in use can be counted; a header that is not 12 lower-case
+  hex characters is left out. It refuses no request and changes no answer:
+  the compatibility number alone refuses a page.
 - A request message may be 64 KiB at most.
 
 ## The server's commit

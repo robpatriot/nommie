@@ -374,14 +374,15 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
   - It is built in, not a runtime setting. It states what that build can serve, so during a deploy each backend rightly enforces its own.
   - It is not the project's version (stage one), which is for people and names a release.
   - A window of "the current version and the one before" was considered and rejected: with frequent deploys it would turn away a tab a few hours old when nothing had broken.
-  - Each page also sends its build id (below). Log both with each request (neither is personal data), so the effect of raising the number can be seen beforehand.
-- **Tell an open page when a different one has been published.**
-  - Each page carries a build id: the commit its frontend was built from. Nothing sets it by hand.
-  - The publish step writes a small file holding the build id beside `index.html`, at the same moment.
-  - The page fetches that file when a stream reconnects and when its tab regains focus. If the build id differs from its own, it shows a prompt to reload, which the user may dismiss. The page never reloads itself, so nobody is interrupted during a hand.
-  - "Differs", not "is newer": after a rollback, pages loaded from the withdrawn build are prompted too. Build ids therefore need no order, which commits do not have.
+  - Each page also sends its build id (below). Log both with each request (neither is personal data), so the effect of raising the number can be seen beforehand. The build id is only logged, and only when well formed; it refuses no request.
+- **Tell an open page when a different one has been published** (ADR 57).
+  - Each production page carries a build id in `index.html`: the first 12 hex characters of the SHA-256 of the built page. The page names its files by hashes of their contents, so the id changes exactly when the page does; a release that changes only the backend prompts nobody. Not the commit, which would prompt every page at every release. Nothing sets it by hand.
+  - The page reads the published id by fetching `/` itself, uncached: it holds the id of exactly the page a reload would load. Not a separate file written by the publish step, which could disagree with the page while the two are replaced.
+  - The page reads it when a stream reconnects and on a wake-up (the tab becoming visible, or the browser coming online), and at no other time: no timer. A deploy publishes the page last, so its own reconnect comes too early; a tab kept in front is prompted at its next wake-up or reconnect, and is accepted.
+  - If the id differs from its own, it shows a prompt to reload, which the user may put off for that id. The page never reloads itself, so nobody is interrupted during a hand.
+  - "Differs", not "is newer": after a rollback, pages loaded from the withdrawn build are prompted too. Build ids therefore need no order.
   - The prompt is the everyday case, where the old page still works and the user may carry on. The refusal above is the rare case, where it cannot.
-  - The build id comes from a file, not from a header on the backend's responses: the question is about the frontend, and a backend's answer would change back and forth during a deploy.
+  - The build id comes from the page, not from a header on the backend's responses: the question is about the frontend, and a backend's answer would change back and forth during a deploy.
 - **Rolling back is running the previous images,** frontend first, as a new release (stage one). The database stays as it is; no migration is ever reversed.
   - One deploy back always works: the removal rule means the previous backend depends on nothing the current schema lacks, and a backend accepts a schema newer than it expects.
   - Further back is not supported. Fix the fault and deploy forward.

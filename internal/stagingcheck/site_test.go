@@ -11,6 +11,12 @@ import (
 
 const rootMarker = `<div id="root">`
 
+// buildMeta matches the page's build id: the production build writes it in.
+var buildMeta = regexp.MustCompile(`<meta name="nommie-build" content="([^"]*)"`)
+
+// buildID is the form of a build id: 12 lower-case hex characters.
+var buildID = regexp.MustCompile(`^[0-9a-f]{12}$`)
+
 // assetRef matches the files under /assets/ that the page names.
 var assetRef = regexp.MustCompile(`(?:src|href)="(/assets/[^"]+)"`)
 
@@ -35,6 +41,22 @@ func TestRootServesTheApp(t *testing.T) {
 	}
 	if !strings.Contains(body, rootMarker) {
 		t.Fatalf("GET / body lacks %s:\n%s", rootMarker, body)
+	}
+}
+
+// An open page compares its build id with the published page's to offer a
+// reload, so the page served carries one.
+func TestRootCarriesABuildID(t *testing.T) {
+	resp, body := getBody(t, "/", nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET / = %d, want 200", resp.StatusCode)
+	}
+	m := buildMeta.FindStringSubmatch(body)
+	if m == nil {
+		t.Fatalf("GET / body has no nommie-build element:\n%s", body)
+	}
+	if !buildID.MatchString(m[1]) {
+		t.Fatalf("build id = %q, want 12 lower-case hex characters", m[1])
 	}
 }
 

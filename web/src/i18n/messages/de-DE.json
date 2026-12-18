@@ -137,6 +137,11 @@
     "body": "Nommie wurde aktualisiert, und diese Seite ist zu alt, um mitzuhalten. Lade sie neu, um weiterzumachen. Deine Spiele sind sicher.",
     "reload": "Neu laden"
   },
+  "update": {
+    "message": "Eine frische Version von Nommie ist da ✨ Lade neu, wann immer es dir passt.",
+    "reload": "Neu laden",
+    "later": "Später"
+  },
   "toast": {
     "region": "Benachrichtigungen",
     "dismiss": "Schließen"

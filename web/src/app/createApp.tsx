@@ -2,6 +2,7 @@ import type { Transport } from "@connectrpc/connect";
 import { RouterProvider, type RouterHistory } from "@tanstack/react-router";
 import { useEffect, useSyncExternalStore, type ReactElement } from "react";
 import { IntlProvider } from "use-intl";
+import { readPublishedBuild } from "../api/build";
 import { createApi } from "../api/client";
 import { pickLocale, type Locale } from "../i18n/locale";
 import { MESSAGES } from "../i18n/messages";
@@ -12,6 +13,7 @@ import type { LiveDeps } from "../live/liveStream";
 import { createLobby } from "../live/lobby";
 import { createLiveUser } from "../live/liveUser";
 import { createRetried } from "../live/retried";
+import { createUpdate } from "../live/update";
 import { browserWake, type Wake } from "../live/wake";
 import { createSession } from "../session/session";
 import { createSettings, pausesOf } from "../settings/settings";
@@ -27,6 +29,10 @@ import { ServicesContext, type Services } from "./services";
 export interface AppOptions {
   /** How calls reach the server: the network's, or a test's fake. */
   readonly transport: Transport;
+  /** The page's build id; `""` for none, as in development. */
+  readonly build: string;
+  /** Reads the published page's build id: from the server's page, unless a test gives one. */
+  readonly publishedBuild?: () => Promise<string | null>;
   /** Ends the session on the server. */
   readonly signOut: () => Promise<void>;
   /** The browser's languages, most preferred first. */
@@ -53,6 +59,7 @@ export interface AppOptions {
 export function createApp(options: AppOptions): ReactElement {
   const api = createApi({
     transport: options.transport,
+    build: options.build,
     onSignedOut: () => {
       session.signedOut();
     },
@@ -66,6 +73,9 @@ export function createApp(options: AppOptions): ReactElement {
     random: options.random ?? Math.random,
     wake: options.wake ?? browserWake(),
     connectivity: createConnectivity(clock),
+    reconnected: () => {
+      update.check();
+    },
   };
   const toasts = createToasts(clock);
   const settings = createSettings(
@@ -74,6 +84,13 @@ export function createApp(options: AppOptions): ReactElement {
     options.storage ?? browserStorage(),
   );
   const session = createSession(api, live, settings.receive);
+  const update = createUpdate({
+    own: options.build,
+    read: options.publishedBuild ?? readPublishedBuild,
+    wake: live.wake,
+    // An outdated page calls the server no more.
+    active: () => session.get().status !== "outdated",
+  });
   const user = createLiveUser(api, live, (account) => {
     // A message read before signing out changes nothing after it.
     if (session.get().status !== "signedIn") return;
@@ -89,6 +106,7 @@ export function createApp(options: AppOptions): ReactElement {
     systemScheme: options.systemScheme ?? browserSystemScheme(),
     languages: options.languages,
     toasts,
+    update,
     clock,
     connectivity: live.connectivity,
     games: createGames(api, toasts, live, () => pausesOf(settings.get())),

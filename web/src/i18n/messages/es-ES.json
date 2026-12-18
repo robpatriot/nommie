@@ -137,6 +137,11 @@
     "body": "Nommie se ha actualizado y esta página es demasiado antigua para seguirle el ritmo. Recárgala para continuar. Tus partidas están a salvo.",
     "reload": "Recargar"
   },
+  "update": {
+    "message": "Hay una versión nueva de Nommie lista ✨ Recarga cuando te venga bien.",
+    "reload": "Recargar",
+    "later": "Más tarde"
+  },
   "toast": {
     "region": "Notificaciones",
     "dismiss": "Cerrar"

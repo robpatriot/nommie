@@ -10,6 +10,9 @@ import { createFakeScheme } from "./fakeScheme";
 import type { FakeServer } from "./fakeServer";
 import { createMemoryStorage } from "./memoryStorage";
 
+/** The build id an app in a test is started with unless it is given one. */
+export const TEST_BUILD = "0123456789ab";
+
 export interface RenderAppOptions {
   readonly server: FakeServer;
   /** The address the app opens at. */
@@ -22,14 +25,18 @@ export interface RenderAppOptions {
   readonly storage?: Storage;
   /** The device's colour scheme at the start. Light unless given. */
   readonly scheme?: "light" | "dark";
+  /** The page's own build id. `TEST_BUILD` unless given; `""` for none. */
+  readonly build?: string;
+  /** Reads the published page's id. Answers `TEST_BUILD` unless given. */
+  readonly publishedBuild?: () => Promise<string | null>;
 }
 
 /**
  * Starts the whole app, as the page does, in React's strict mode, on the
  * fake server, with a fake
  * clock and fake wake-ups. Returns Testing Library's result, the history the
- * address is kept in, the sign-out call and the page's reload as mocks to
- * inspect, the clock
+ * address is kept in, the sign-out call, the page's reload and the read of
+ * the published build id as mocks to inspect, the clock
  * and wake-ups to drive, the storage, and `setScheme`, which changes the
  * device's colour scheme. The jitter is always none.
  */
@@ -40,10 +47,13 @@ export function renderApp({
   signOut = () => Promise.resolve(),
   storage = createMemoryStorage(),
   scheme = "light",
+  build = TEST_BUILD,
+  publishedBuild = () => Promise.resolve(TEST_BUILD),
 }: RenderAppOptions) {
   const history = createMemoryHistory({ initialEntries: [path] });
   const signOutCall = vi.fn(signOut);
   const reload = vi.fn<() => void>();
+  const published = vi.fn(publishedBuild);
   const clock = createFakeClock();
   const wake = createFakeWake();
   const systemScheme = createFakeScheme(scheme);
@@ -51,6 +61,8 @@ export function renderApp({
     <StrictMode>
       {createApp({
         transport: server.transport,
+        build,
+        publishedBuild: published,
         signOut: signOutCall,
         languages,
         history,
@@ -73,6 +85,7 @@ export function renderApp({
     history,
     signOut: signOutCall,
     reload,
+    publishedBuild: published,
     clock,
     wake,
     storage,

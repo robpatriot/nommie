@@ -88,7 +88,8 @@ func handleVersion(commit string) http.Handler {
 // The line names the path and never the query, which can carry a secret such
 // as a sign-in code. It names the compatibility number a page sent, when it
 // sent a well-formed one, so that the pages a rise of the number would refuse
-// can be counted beforehand.
+// can be counted beforehand, and likewise the page's build id, so that the
+// builds still in use can be.
 //
 // A handler that panics is logged here too, with its trace id, and its
 // request line reports status 500. The connection is then aborted. Left to
@@ -121,6 +122,9 @@ func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 				}
 				if number, sent := api.ClientCompatibility(r.Header); sent {
 					attrs = append(attrs, "compatibility", number)
+				}
+				if id, sent := api.ClientBuild(r.Header); sent {
+					attrs = append(attrs, "build", id)
 				}
 				log.InfoContext(r.Context(), "request", attrs...)
 			}

@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { signOut } from "./api/auth";
+import { buildIdOf } from "./api/build";
 import { networkTransport } from "./api/client";
 import { createApp } from "./app/createApp";
 import "./styles/tokens.css";
@@ -59,6 +60,7 @@ if (import.meta.env.DEV && location.pathname === "/dev/table") {
     <StrictMode>
       {createApp({
         transport: networkTransport(),
+        build: buildIdOf(document.documentElement.outerHTML) ?? "",
         signOut,
         languages: navigator.languages,
       })}

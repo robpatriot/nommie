@@ -137,6 +137,11 @@
     "body": "Nommie a été mis à jour, et cette page est trop ancienne pour suivre. Rechargez-la pour continuer. Vos parties sont en sécurité.",
     "reload": "Recharger"
   },
+  "update": {
+    "message": "Une nouvelle version de Nommie est prête ✨ Rechargez quand cela vous convient.",
+    "reload": "Recharger",
+    "later": "Plus tard"
+  },
   "toast": {
     "region": "Notifications",
     "dismiss": "Fermer"

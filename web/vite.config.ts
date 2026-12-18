@@ -1,6 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { loadEnv } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
+import { stampBuildId } from "./src/build/buildId";
 
 export default defineConfig(({ mode }) => {
   // A worktree's dev server has a port of its own: scripts/dev-env sets the
@@ -12,7 +13,29 @@ export default defineConfig(({ mode }) => {
   const backend = `http://${env.LISTEN_ADDR ?? "localhost:8080"}`;
 
   return {
-    plugins: [react()],
+    plugins: [
+      react(),
+      // Stamps the page once it is finished, so that its id changes exactly
+      // when one of the files it names does. Vite's HTML hooks are too early:
+      // Vite fills in the names of files the page links to directly, such as
+      // an icon, only after they have run.
+      {
+        name: "nommie-build-id",
+        apply: "build",
+        enforce: "post",
+        generateBundle(_, bundle) {
+          const page = bundle["index.html"];
+          if (page?.type !== "asset") {
+            throw new Error("The build has no index.html to stamp");
+          }
+          const html =
+            typeof page.source === "string"
+              ? page.source
+              : new TextDecoder().decode(page.source);
+          page.source = stampBuildId(html);
+        },
+      },
+    ],
     server: {
       port: 5173 + portOffset,
       strictPort: true,

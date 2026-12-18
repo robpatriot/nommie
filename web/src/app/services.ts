@@ -6,6 +6,7 @@ import type { Connectivity, ConnectivityState } from "../live/connectivity";
 import type { Games } from "../live/games";
 import type { Lobby } from "../live/lobby";
 import type { Retried } from "../live/retried";
+import type { Update } from "../live/update";
 import type { WaitingGames } from "../live/liveUser";
 import type { Session, SessionState } from "../session/session";
 import type { SettingsStore, Shown } from "../settings/settings";
@@ -23,6 +24,8 @@ export interface Services {
   /** The browser's languages, most preferred first. */
   readonly languages: readonly string[];
   readonly toasts: Toasts;
+  /** Whether a different page has been published, and a reload is offered. */
+  readonly update: Update;
   /** The app's time: the browser's, or a test's fake. */
   readonly clock: Clock;
   readonly connectivity: Connectivity;
@@ -79,6 +82,12 @@ export function useConnectivity(): ConnectivityState {
 export function useWaitingGames(): readonly bigint[] {
   const { waiting } = useServices();
   return useSyncExternalStore(waiting.subscribe, waiting.get);
+}
+
+/** Whether a reload to a different published page is offered. */
+export function useUpdate(): boolean {
+  const { update } = useServices();
+  return useSyncExternalStore(update.subscribe, update.get);
 }
 
 /** The settings in force. */
