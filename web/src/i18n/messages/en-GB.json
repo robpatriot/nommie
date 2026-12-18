@@ -137,6 +137,11 @@
     "body": "Nommie has been updated, and this page is too old to keep up. Reload to carry on. Your games are safe.",
     "reload": "Reload"
   },
+  "update": {
+    "message": "A fresh version of Nommie is ready ✨ Reload whenever it suits you.",
+    "reload": "Reload",
+    "later": "Later"
+  },
   "toast": {
     "region": "Notifications",
     "dismiss": "Dismiss"

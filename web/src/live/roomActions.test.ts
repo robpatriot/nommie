@@ -23,6 +23,7 @@ async function setup(leaveDeleted = false) {
   });
   const api = createApi({
     transport: server.transport,
+    build: "",
     onSignedOut: vi.fn(),
     onTooOld: vi.fn(),
   });
@@ -36,6 +37,7 @@ async function setup(leaveDeleted = false) {
       random: () => 0.5,
       wake: createFakeWake(),
       connectivity: createConnectivity(clock),
+      reconnected: () => undefined,
     },
     () => DEFAULT_PAUSES,
   );

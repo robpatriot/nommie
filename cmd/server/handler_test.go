@@ -275,6 +275,60 @@ func TestVersionWithoutACommit(t *testing.T) {
 	}
 }
 
+func TestRequestLineNamesTheBuild(t *testing.T) {
+	tests := []struct {
+		name   string
+		header []string
+		want   any
+	}{
+		{"an id", []string{"0123456789ab"}, "0123456789ab"},
+		{"all letters", []string{"abcdefabcdef"}, "abcdefabcdef"},
+		{"no header", nil, nil},
+		{"an empty header", []string{""}, nil},
+		{"eleven characters", []string{"0123456789a"}, nil},
+		{"thirteen characters", []string{"0123456789abc"}, nil},
+		{"an upper-case letter", []string{"0123456789aB"}, nil},
+		{"a letter past f", []string{"0123456789ag"}, nil},
+		{"a space", []string{"012345 789ab"}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var out bytes.Buffer
+			log := slog.New(slog.NewJSONHandler(&out, nil))
+			handler := logRequests(log, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusNoContent)
+			}))
+			req := httptest.NewRequest(http.MethodPost, "/api/nommie.v1.UserService/GetMe", nil)
+			req.Header.Set(api.CompatibilityHeader, "3")
+			for _, v := range tt.header {
+				req.Header.Add(api.BuildHeader, v)
+			}
+			handler.ServeHTTP(httptest.NewRecorder(), req)
+
+			var line map[string]any
+			if err := json.Unmarshal(bytes.TrimSpace(out.Bytes()), &line); err != nil {
+				t.Fatalf("reading log line %q: %v", out.Bytes(), err)
+			}
+			if line["msg"] != "request" {
+				t.Fatalf("logged %q, want the request line", line["msg"])
+			}
+			if got := line["compatibility"]; got != float64(3) {
+				t.Errorf("compatibility = %#v, want 3 beside the build", got)
+			}
+			got, present := line["build"]
+			if tt.want == nil {
+				if present {
+					t.Errorf("the line carries build %v, want none", got)
+				}
+				return
+			}
+			if got != tt.want {
+				t.Errorf("build = %#v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestRequestLineNamesTheCompatibilityNumber(t *testing.T) {
 	tests := []struct {
 		name   string

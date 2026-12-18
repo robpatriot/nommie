@@ -154,6 +154,10 @@ never gives up.
   back-off instead, so a server closing every stream cannot cause a tight
   loop.
 - **After any other failure it waits by the back-off** and tries again.
+- **A reconnect** is a stream's first message on any attempt after its
+  first. It is reported to `LiveDeps.reconnected`, which checks whether a
+  different page has been published (`docs/web-app.md`, "A newer page").
+  Start-up's retries and a paged list's are not reconnects.
 
 ## The back-off
 
@@ -190,8 +194,9 @@ silence limits beside them:
 
 ## Testing
 
-Every live object takes its clock, jitter and wake-ups as `LiveDeps`, so
-tests replace them, and the server, and nothing else.
+Every live object takes its clock, jitter, wake-ups and `reconnected` as
+`LiveDeps`, so tests replace them, and the server, and nothing else. A test
+that builds `LiveDeps` by hand passes a `reconnected` that does nothing.
 
 - `createFakeClock()` (`web/src/test/fakeClock.ts`) moves only when a test
   calls `advance(ms)`, which fires each timer that falls due and lets the

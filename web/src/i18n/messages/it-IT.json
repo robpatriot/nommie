@@ -137,6 +137,11 @@
     "body": "Nommie è stato aggiornato e questa pagina è troppo vecchia per stare al passo. Ricaricala per continuare. Le tue partite sono al sicuro.",
     "reload": "Ricarica"
   },
+  "update": {
+    "message": "Una nuova versione di Nommie è pronta ✨ Ricarica quando ti fa comodo.",
+    "reload": "Ricarica",
+    "later": "Più tardi"
+  },
   "toast": {
     "region": "Notifiche",
     "dismiss": "Chiudi"

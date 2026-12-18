@@ -19,6 +19,7 @@ function setup(handlers: FakeHandlers = {}) {
   const onSignedOut = vi.fn();
   const api = createApi({
     transport: server.transport,
+    build: "",
     onSignedOut,
     onTooOld: vi.fn(),
   });

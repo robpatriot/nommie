@@ -52,13 +52,20 @@ async function setup(...answers: Answer[]) {
   const onSignedOut = vi.fn();
   const api = createApi({
     transport: server.transport,
+    build: "",
     onSignedOut,
     onTooOld: vi.fn(),
   });
   const clock = createFakeClock();
   const wake = createFakeWake();
   const connectivity = createConnectivity(clock);
-  const deps = { clock, random: () => 0.5, wake, connectivity };
+  const deps = {
+    clock,
+    random: () => 0.5,
+    wake,
+    connectivity,
+    reconnected: () => undefined,
+  };
   const toasts = createToasts(clock);
   const game = watchGame(api, GAME_ID, deps);
   const moves = createMoves(api, GAME_ID, game, toasts, deps);

@@ -14,6 +14,11 @@ export interface LiveDeps {
   readonly random: () => number;
   readonly wake: Wake;
   readonly connectivity: Connectivity;
+  /**
+   * Called when a stream delivers its first message on any attempt after
+   * its first: it has reconnected, perhaps to a server just deployed.
+   */
+  readonly reconnected: () => void;
 }
 
 /** What to do after a message. */
@@ -68,6 +73,8 @@ type Outcome =
  * - After a failure it waits by the back-off, which starts again only when
  *   a new stream delivers its first message.
  * - Its state is reported to `connectivity` for the indicator.
+ * - The first message of every attempt after the first is reported to
+ *   `reconnected`.
  */
 export function startLiveStream<M>(
   options: LiveStreamOptions<M>,
@@ -81,10 +88,16 @@ export function startLiveStream<M>(
 
   const run = async () => {
     source.down();
+    let attempts = 0;
     while (!stopped()) {
+      attempts += 1;
+      const reconnect = attempts > 1;
       const outcome = await attempt(options, deps.clock, stop.signal, () => {
         backoff.reset();
         source.up();
+        if (reconnect) {
+          deps.reconnected();
+        }
       });
       if (stopped() || outcome.kind === "finish") {
         return;

@@ -30,3 +30,9 @@
 .text {
   margin: 0;
 }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

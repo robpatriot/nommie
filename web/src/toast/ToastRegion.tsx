@@ -5,11 +5,12 @@ import { ConnectionIndicator } from "../live/ConnectionIndicator";
 import controls from "../styles/controls.module.css";
 import type { Notice } from "./toasts";
 import styles from "./ToastRegion.module.css";
+import { UpdatePrompt } from "./UpdatePrompt";
 
 /**
- * The corner where toasts appear, newest last, with the "reconnecting"
- * indicator below them, nearest the corner. An error is an alert; a notice
- * is announced politely.
+ * The corner where toasts appear, newest last, then the offer to reload a
+ * newly published page, with the "reconnecting" indicator below them,
+ * nearest the corner. An error is an alert; a notice is announced politely.
  */
 export function ToastRegion() {
   const t = useTranslations("toast");
@@ -40,6 +41,7 @@ export function ToastRegion() {
           </button>
         </div>
       ))}
+      <UpdatePrompt />
       <ConnectionIndicator />
     </section>
   );

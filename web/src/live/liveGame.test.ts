@@ -33,6 +33,7 @@ function setup({ random = () => 0.5 }: { random?: () => number } = {}) {
   const onSignedOut = vi.fn();
   const api = createApi({
     transport: server.transport,
+    build: "",
     onSignedOut,
     onTooOld: vi.fn(),
   });
@@ -44,6 +45,7 @@ function setup({ random = () => 0.5 }: { random?: () => number } = {}) {
     random,
     wake,
     connectivity,
+    reconnected: () => undefined,
   });
   open.push(game);
 

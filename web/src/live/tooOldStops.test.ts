@@ -27,6 +27,7 @@ function parts(server: ReturnType<typeof createFakeServer>) {
   const onTooOld = vi.fn();
   const api = createApi({
     transport: server.transport,
+    build: "",
     onSignedOut: vi.fn(),
     onTooOld,
   });
@@ -37,6 +38,7 @@ function parts(server: ReturnType<typeof createFakeServer>) {
     wake,
     random: () => 0.5,
     connectivity: createConnectivity(clock),
+    reconnected: () => undefined,
   };
   /** Lets time pass far beyond the back-off's cap, with wake-ups. */
   const letTimePass = async () => {

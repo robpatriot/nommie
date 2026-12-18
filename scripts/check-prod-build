@@ -5,6 +5,11 @@
 # build replaces with false; nothing else would notice if a later import
 # brought them back.
 #
+# Fails too unless the built index.html names its files under assets/ and
+# carries the build id of that same page: the id is written in before the
+# build has finished, and a later step of the build that changed the page
+# would leave an id that open pages could no longer compare.
+#
 # The build is Vite's own, with the app's configuration, kept in memory: the
 # check reads the source modules each output chunk was made from, so it does
 # not depend on any text in the tools staying as it is.
@@ -15,6 +20,7 @@ cd "$(dirname "$0")/../web"
 # from standard input, so its imports resolve from web/ and its packages.
 NODE_ENV=production node --input-type=module <<'EOF'
 import { build } from "vite";
+import { stampBuildId } from "./src/build/buildId.ts";
 
 const result = await build({
   mode: "production",
@@ -36,6 +42,32 @@ const dev = modules.filter((id) => id.includes("/src/dev/"));
 if (dev.length > 0) {
   console.error("The production build holds development-only modules:");
   for (const id of dev) console.error(`  ${id}`);
+  process.exit(1);
+}
+
+const page = outputs.find(
+  (each) => each.type === "asset" && each.fileName === "index.html",
+);
+if (!page) {
+  console.error("check-prod-build: the build has no index.html");
+  process.exit(1);
+}
+const html = String(page.source);
+if (!/["']\/assets\/[^"']+["']/.test(html)) {
+  console.error("check-prod-build: index.html names no file under assets/");
+  process.exit(1);
+}
+const stamp = /(<meta\b[^>]*\sname\s*=\s*["']nommie-build["'][^>]*\scontent\s*=\s*["'])([0-9a-f]{12})(["'])/;
+const found = stamp.exec(html);
+if (!found) {
+  console.error("index.html carries no build id of 12 lower-case hex characters");
+  process.exit(1);
+}
+const expected = stampBuildId(html.replace(stamp, "$1$3"));
+if (expected !== html) {
+  console.error(
+    `index.html carries build id ${found[2]}, which is not the id of the page itself`,
+  );
   process.exit(1);
 }
 EOF

@@ -24,6 +24,7 @@ function deps() {
     wake: createFakeWake(),
     random: () => 0.5,
     connectivity: createConnectivity(clock),
+    reconnected: () => undefined,
   };
 }
 
@@ -34,6 +35,7 @@ function setup() {
   const onSignedOut = vi.fn();
   const api = createApi({
     transport: server.transport,
+    build: "",
     onSignedOut,
     onTooOld: vi.fn(),
   });
@@ -211,6 +213,7 @@ describe("the lobby holder", () => {
     const server = createFakeServer({ lobby: { watchLobby: streams.handler } });
     const api = createApi({
       transport: server.transport,
+      build: "",
       onSignedOut: vi.fn(),
       onTooOld: vi.fn(),
     });

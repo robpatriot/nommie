@@ -116,12 +116,13 @@ shown to work with no fault.
 Built: the backend refuses a page older than its compatibility number with
 `CLIENT_TOO_OLD`, the page shows a screen asking for a reload, and the lint
 compares the API's definitions with the base commit's, a raised number
-being its only override (`docs/api.md`, ADR 53).
+being its only override (`docs/api.md`, ADR 53). A page that still works
+offers a reload once a different page is published, by a build id that is a
+hash of the built page, and every call sends that id for the request log
+(`docs/web-app.md`, "A newer page"; ADR 56).
 
 The units still to build, each designed in its own session:
 
-- the reload prompt for a page that still works, with the build id, which
-  the request log line also names beside the compatibility number;
 - the check of the removal rule, with O-37;
 - the proof on public staging: a deploy while a game is in play.
 

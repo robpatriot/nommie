@@ -17,6 +17,7 @@ function setup() {
   const server = createFakeServer({ game: { watchGame: streams.handler } });
   const api = createApi({
     transport: server.transport,
+    build: "",
     onSignedOut: vi.fn(),
     onTooOld: vi.fn(),
   });
@@ -29,6 +30,7 @@ function setup() {
       random: () => 0.5,
       wake: createFakeWake(),
       connectivity: createConnectivity(clock),
+      reconnected: () => undefined,
     },
     () => DEFAULT_PAUSES,
   );
