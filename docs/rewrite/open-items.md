@@ -1,21 +1,12 @@
 # Nommie rewrite — open items
 
-**Status:** the list of everything not yet decided, each item waiting for a later point in the build. O-31 and O-32 are what remains of two now mostly decided. O-33 and O-37 are smaller points that a decision left to be settled or confirmed during the build. Last updated 2026-12-18.
+**Status:** the list of everything not yet decided, each item waiting for a later point in the build. O-32 is what remains of one now mostly decided. O-33 and O-37 are smaller points that a decision left to be settled or confirmed during the build. Last updated 2026-12-18.
 
 When an item is decided, record the outcome in `decisions.md`, remove the decision's pointer to the item, and delete the item here. A decision that leaves a point unsettled adds an item here and cites it. When the list is empty, delete this file; `decisions.md` is then the complete record.
 
 **Sources** are cited as: `D-nn` = `decisions.md`. Background on v2's AI players is in `v2-reference/v2-behaviour-ai.md`.
 
 ---
-
-### O-31 — How GitHub's call reaches the deployer [Operations]
-**Question:** In stage two of deployment (D-47), what receives the call from GitHub, and how does it start a deploy?
-**Background:** D-47 fixes the rest. The deployer is a container, started by hand, then polling, then called. The call is its last part and is for hosts that accept one. It carries no instruction: the deployer learns what to deploy from the registry. A service of the host outside Docker, such as a systemd unit, is ruled out: nothing is installed on a host that may be an external party's.
-**To settle:**
-- Whether the call arrives through Caddy on a path of its own, with a rate limit, or another way.
-- Whether it is signed.
-- Whether what listens is kept apart from what holds Docker's control socket, which amounts to control of the host, and whether a proxy limits what that socket allows. The deployer started by hand has none: it must create services, which can mount the host's disk, so a filter by kind of request limits little, and nothing listens.
-**When:** at the last part of step 10 of the build order (D-51), with polling working on public staging.
 
 ### O-32 — Replacing Caddy or Postgres [Operations]
 **Question:** May replacing Caddy or Postgres interrupt every connection? A frontend change does not replace Caddy (D-47); a new Caddy image or a Postgres upgrade does.
