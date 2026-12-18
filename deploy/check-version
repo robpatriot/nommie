@@ -7,6 +7,9 @@
 # candidate for one: v2027.3.1, v2027.3.1-rc.2. A year has four digits, a
 # month runs from 1 to 12 and the counts from 1, with no leading zeros.
 #
+# deploy/highest-version holds the same pattern for the deployer's image,
+# which does not hold this script: the two change together.
+#
 # Exit: 0 a version, 1 not one (said on standard error), 2 usage error.
 set -euo pipefail
 

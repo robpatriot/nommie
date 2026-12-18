@@ -15,7 +15,8 @@
 #   5. the publish job, and its result;
 #   6. ask the site, through Caddy, for its page and for one call of the API
 #      (deploy/ask-site), from a container of the deployer's image on the
-#      network of the daemon's host.
+#      network of the daemon's host;
+#   7. where the environment polls, wait until its poller runs.
 #
 # A rollback, to a commit older than the one running, swaps steps 4 and 5:
 # the front end is published before the backends are replaced, so that no
@@ -30,6 +31,13 @@
 # tagged with a hash of its Dockerfile, as scripts/build-images tags it.
 # BACKEND_REPLICAS is the number of backends, 1 when unset. The stack is
 # nommie-<environment>.
+#
+# The poller (deploy/poll), a service of the main stack, runs where the
+# stored SITE_DEPLOYS is poll, and has no replica elsewhere, local staging
+# included. It is optional: the wait at step 4 passes over it, so that a
+# poller that does not start never keeps the front end from being
+# published, and step 7 then fails the deploy, with the site already on the
+# new version.
 #
 # DEPLOY_STARTED_BY says who started the deploy: manual, a person, when
 # unset; automatic otherwise. It is recorded on the backend service as the
@@ -119,6 +127,9 @@ case $env_name in
         faults+=("$name is empty")
       fi
     done
+    # The values that take one of a few words, as deploy/values checks them.
+    case ${SITE_DEPLOYS:-} in poll | manual | '') ;; *) faults+=("SITE_DEPLOYS is poll or manual, not $SITE_DEPLOYS") ;; esac
+    case ${SITE_ACCEPTS:-} in candidates | releases | '') ;; *) faults+=("SITE_ACCEPTS is candidates or releases, not $SITE_ACCEPTS") ;; esac
     if [ ${#faults[@]} -gt 0 ]; then
       log "the values stored for $env_name are not complete: ${faults[*]}." \
         "Store them again with deploy/values $env_name set < <file>, or the deployer's values $env_name set"
@@ -127,7 +138,12 @@ case $env_name in
     ;;
 esac
 
-export IMAGE_PREFIX IMAGE_TAG DIFFERENCES DEPLOY_STARTED_BY
+# From the stored values alone: a public environment's SITE_ variables are
+# those, and local staging never polls.
+POLLER_REPLICAS=0
+if [ "$DIFFERENCES" = public ] && [ "$SITE_DEPLOYS" = poll ]; then POLLER_REPLICAS=1; fi
+DEPLOY_ENVIRONMENT=$env_name
+export IMAGE_PREFIX IMAGE_TAG DIFFERENCES DEPLOY_STARTED_BY POLLER_REPLICAS DEPLOY_ENVIRONMENT
 export BACKEND_REPLICAS=${BACKEND_REPLICAS:-1}
 export STACK=nommie-$env_name
 CADDYFILE_HASH=$(sha256sum Caddyfile | cut -c1-12)
@@ -234,15 +250,17 @@ check_before() {
   return $failed
 }
 
-# wait_healthy SERVICE waits until every replica of a service is running
-# and, where it has a health check, healthy: Swarm counts a task as running
-# only once its health check passes.
+# wait_healthy SERVICE [LIMIT] waits up to LIMIT seconds, STEP_TIMEOUT when
+# unsaid, until every replica of a service is running and, where it has a
+# health check, healthy: Swarm counts a task as running only once its health
+# check passes.
 wait_healthy() {
-  local deadline=$((SECONDS + STEP_TIMEOUT)) replicas
+  local limit=${2:-$STEP_TIMEOUT} replicas
+  local deadline=$((SECONDS + limit))
   until replicas=$(docker service ls --filter "name=$1" --format '{{.Name}} {{.Replicas}}' |
     awk -v n="$1" '$1 == n { print $2 }') &&
     [[ -n $replicas && ${replicas%%/*} == "${replicas##*/}" ]]; do
-    ((SECONDS < deadline)) || { log "$1 not running within ${STEP_TIMEOUT}s ($replicas)"; return 1; }
+    ((SECONDS < deadline)) || { log "$1 not running within ${limit}s ($replicas)"; return 1; }
     sleep 1
   done
 }
@@ -282,9 +300,9 @@ settled_tasks() {
   echo "$count"
 }
 
-# wait_converged waits until every service of the main stack runs as many
-# settled tasks of its current spec as it has replicas, with no update under
-# way. It fails at once when an update stops in any other state, and at
+# wait_converged waits until every service of the main stack but the poller
+# runs as many settled tasks of its current spec as it has replicas, with no
+# update under way. It fails at once when an update stops in any other state, and at
 # STEP_TIMEOUT for the whole stack. Swarm goes on with an update after the
 # script has given up.
 #
@@ -300,6 +318,7 @@ wait_converged() {
   while :; do
     waiting=
     for service in $services; do
+      [ "$service" != "${STACK}_poller" ] || continue
       wanted=$(docker service inspect "$service" --format '{{.Spec.Mode.Replicated.Replicas}}')
       settled=$(settled_tasks "$service")
       status=$(docker service inspect "$service" \
@@ -397,4 +416,13 @@ else
 fi
 
 check_site
+
+# The poller has no health check and starts in seconds: a minute without it
+# is a fault, not a slow start.
+POLLER_TIMEOUT=60
+if [ "$POLLER_REPLICAS" = 1 ] && ! wait_healthy "${STACK}_poller" "$POLLER_TIMEOUT"; then
+  log "the site runs $IMAGE_TAG, but the poller is not running, so no new version will be deployed by itself:" \
+    "docker service ps ${STACK}_poller says why"
+  exit 1
+fi
 log "deployed $IMAGE_TAG"

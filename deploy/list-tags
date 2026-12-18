@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# Prints every tag a registry lists for an image, one a line:
+#
+#   deploy/list-tags <registry>/<name>
+#
+# The registry's own API is asked, page by page, following its Link header
+# until there is no next page. LIST_TAGS_PAGE is the size of a page asked
+# for, 100 when unset.
+#
+# A list is whole or absent: from part of a list the highest version would
+# be an older one. When any request fails, a later page included, nothing is
+# printed on standard output, and the first line of standard error is one
+# word, by the rule of deploy/ask-registry:
+#
+#   denied    the registry, or the address that gives its tokens, refused
+#             the caller (401 or 403)
+#   unknown   anything else: no connection, a timeout, another status, an
+#             answer that is not a list of tags
+#
+# When the registry asks for a token (401 naming a Bearer realm), one is
+# asked for as deploy/ask-registry asks: with REGISTRY_USER and
+# REGISTRY_PASSWORD when both are set, otherwise anonymously. A registry at
+# localhost or 127.0.0.1 is asked over http, every other over https. Docker
+# is not asked.
+#
+# Exit: 0 the list printed, 1 the list could not be read, 2 usage error.
+set -euo pipefail
+
+usage() { echo "usage: deploy/list-tags <registry>/<name>" >&2; exit 2; }
+[ $# -eq 1 ] || usage
+image=$1
+host=${image%%/*}
+name=${image#*/}
+[[ $image == */* && -n $host && -n $name && $name != *:* ]] || usage
+page=${LIST_TAGS_PAGE:-100}
+[[ $page =~ ^[1-9][0-9]*$ ]] || { echo "list-tags: LIST_TAGS_PAGE is a number above 0" >&2; exit 2; }
+
+case $host in
+  localhost | localhost:* | 127.0.0.1 | 127.0.0.1:*) scheme=http ;;
+  *) scheme=https ;;
+esac
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# fail WORD WHAT ends the script with nothing printed: the word alone on the
+# first line of standard error, then what failed.
+fail() {
+  printf '%s\nlist-tags: %s\n' "$1" "$2" >&2
+  exit 1
+}
+
+# quoted VALUE writes a value for curl's configuration, in double quotes.
+quoted() {
+  local v=${1//\\/\\\\}
+  printf '"%s"' "${v//\"/\\\"}"
+}
+
+# fetch URL [TOKEN] asks for a page, the body to $work/body and the headers
+# to $work/headers, and prints the status; 000 when there was no answer.
+fetch() {
+  local config=
+  [ $# -lt 2 ] || config="header = $(quoted "Authorization: Bearer $2")"
+  curl --silent --max-time 30 --output "$work/body" --dump-header "$work/headers" \
+    --write-out '%{http_code}' --config <(printf '%s\n' "$config") "$1" || true
+}
+
+# header NAME prints a header of the last answer, without its name.
+header() {
+  sed -n "s/^$1: *//Ip" "$work/headers" | tr -d '\r' | tail -n 1
+}
+
+# param NAME prints a parameter of the Bearer challenge.
+param() {
+  sed -n "s/.*[ ,]$1=\"\([^\"]*\)\".*/\1/p" <<<" ${challenge#* }"
+}
+
+# The token, asked for as deploy/ask-registry asks for it.
+token=
+url="$scheme://$host/v2/$name/tags/list?n=$page"
+status=$(fetch "$url")
+challenge=$(header www-authenticate)
+if [ "$status" = 401 ] && [[ $challenge =~ ^[Bb]earer\  ]]; then
+  realm=$(param realm)
+  service=$(param service)
+  scope=$(param scope)
+  [ -n "$scope" ] || scope="repository:$name:pull"
+  [ -n "$realm" ] || fail denied "the registry asked for a token and named no address for one"
+  config=
+  if [ -n "${REGISTRY_USER:-}" ] && [ -n "${REGISTRY_PASSWORD:-}" ]; then
+    config="user = $(quoted "$REGISTRY_USER:$REGISTRY_PASSWORD")"
+  fi
+  query=(--data-urlencode "scope=$scope")
+  [ -z "$service" ] || query+=(--data-urlencode "service=$service")
+  token_status=$(curl --silent --get --max-time 30 --output "$work/token" --write-out '%{http_code}' \
+    --config <(printf '%s\n' "$config") "${query[@]}" "$realm") || token_status=000
+  case $token_status in
+    200) ;;
+    401 | 403) fail denied "the address that gives tokens answered $token_status" ;;
+    *) fail unknown "the address that gives tokens answered $token_status" ;;
+  esac
+  # The token is a string of the answer's JSON, under token or access_token.
+  token=$(tr -d '\n' <"$work/token" | sed -n 's/.*"\(access_\)\{0,1\}token" *: *"\([^"]*\)".*/\2/p')
+  [ -n "$token" ] || fail unknown "the address that gives tokens answered with no token"
+  status=$(fetch "$url" "$token")
+fi
+
+# The body is one JSON object whose tags are an array of strings, or null
+# for an image with none. A tag holds no comma and no quote.
+tags_re='"tags"[[:space:]]*:[[:space:]]*(null|\[([^]]*)\])'
+tag_re='^[[:space:]]*"([A-Za-z0-9_][A-Za-z0-9_.-]*)"[[:space:]]*$'
+: >"$work/tags"
+pages=0
+while :; do
+  pages=$((pages + 1))
+  case $status in
+    200) ;;
+    401 | 403) fail denied "the registry answered $status for page $pages" ;;
+    *) fail unknown "the registry answered $status for page $pages" ;;
+  esac
+  body=$(tr -d '\r\n' <"$work/body")
+  [[ $body =~ $tags_re ]] || fail unknown "page $pages is not a list of tags"
+  list=${BASH_REMATCH[2]}
+  if [[ $list =~ [^[:space:]] ]]; then
+    while IFS= read -r item; do
+      [[ $item =~ $tag_re ]] || fail unknown "page $pages is not a list of tags"
+      echo "${BASH_REMATCH[1]}" >>"$work/tags"
+    done < <(tr ',' '\n' <<<"$list")
+  fi
+  # Link: </v2/<name>/tags/list?n=100&last=x>; rel="next"
+  next=$(header link | sed -n 's/^[^<]*<\([^>]*\)>.*rel="\{0,1\}next"\{0,1\}.*/\1/p')
+  [ -n "$next" ] || break
+  ((pages < 1000)) || fail unknown "the registry listed more than 1000 pages"
+  case $next in
+    /*) next="$scheme://$host$next" ;;
+    "$scheme://$host"/*) ;;
+    *) fail unknown "the next page is at another address: $next" ;;
+  esac
+  if [ -n "$token" ]; then status=$(fetch "$next" "$token"); else status=$(fetch "$next"); fi
+done
+cat "$work/tags"

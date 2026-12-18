@@ -4,7 +4,7 @@ Local and public staging are built (`docs/staging.md`): the images, the
 stack files, the Caddyfile, the secrets and the deploy script that
 production will use too. Before starting, read D-06, D-09, D-44, D-47,
 D-49, D-50, "Stopping a server" in `docs/live-updates.md`, and the open
-items O-31, O-32 and O-44.
+items O-31 and O-32.
 
 The build order ends with four deployment steps (D-47, D-51). Steps 9 to
 11 are built and proven on public staging, because the production host
@@ -88,8 +88,8 @@ Swarm in front of the stack; leaving Swarm is not the fallback.
 Finished and proven on public staging: deploying a version by its tag,
 scripts that delete no image, publishing from CI and pulling, and removing
 the files of replaced builds (`docs/staging.md`, ADRs 46 and 47). Public
-staging runs `v2026.12.6`; the next version is `v2026.12.7`, or the first of
-a later month.
+staging runs `v2026.12.7`, which has a deployer and no poller; the next
+version is `v2026.12.8`, or the first of a later month.
 
 ### Images left behind
 
@@ -108,33 +108,36 @@ D-47's stage two holds the design. It is built on public staging, where the
 deployer accepts candidates. Its units, in this order, each with its own
 design session and pull request:
 
-1. **The deployer, started by hand.** Built (ADRs 48, 49 and 50,
-   `docs/staging.md`). Next: its proof on public staging (below).
-2. **Polling.** It settles O-44.
+1. **The deployer, started by hand.** Built and proven on public staging
+   (ADRs 48, 49 and 50, `docs/staging.md`).
+2. **Polling.** Built (ADRs 51 and 52, `docs/staging.md`, "Polling").
+   Next: its proof on public staging (below).
 3. **The entry point GitHub calls.** It settles O-31.
 
-### Unit 1's proof on public staging
+### Unit 2's proof on public staging
 
-For whoever runs the site, once unit 1 has merged:
+For whoever runs the site, once unit 2 has merged:
 
-1. Set the new package `nommie-deployer` public on GitHub, once. Until then
-   a deploy is refused as denied.
-2. Store the values: `deploy/values staging set < deploy/staging.env`. Keep
-   the copy off the machine, then delete the file.
-3. Tag the next version, wait for the release workflow, and run the
-   deployer with it, as `docs/staging.md` shows under "Deploying".
-4. Check `https://<the site's name>/api/version`, then that `resume`
-   changes the label `nommie.started-by` and restarts nothing.
+1. Store the values again with the two new lines, `SITE_DEPLOYS=poll` and
+   `SITE_ACCEPTS=candidates`: `deploy/values staging show >
+   deploy/staging.env`, add them, `deploy/values staging set <
+   deploy/staging.env`. Keep the copy off the machine, then delete the
+   file.
+2. Tag a version on this unit's merge commit and deploy it by hand with its
+   deployer, as `docs/staging.md` shows under "Deploying". Check that
+   `docker service ls` shows `nommie-staging_poller` at `1/1`.
+3. Run the deployer's `resume staging`.
+4. Tag a version on a later commit of `main` that has published images, and
+   watch it arrive with the deployer's `status staging` and
+   `docker service logs nommie-staging_poller`, then at
+   `https://<the site's name>/api/version`.
+5. A version whose deploy fails is not tried again: `status` shows it
+   failed, and the poller's log that it was already started.
 
-Then unit 2.
+### For unit 3
 
-### For unit 2
-
-- After a failed update the service already names the new image, so its
-  image does not show whether a deploy succeeded. That a version failed
-  must be recorded in some other way.
-- Proposed, not decided: the polling container, being of one version's
-  image, is replaced after a deploy, as a service Swarm restarts.
+- The poller is written as a look that anything can trigger
+  (`deploy/poll --once`), and it listens to nothing.
 
 Public staging is down while the development machine is off or asleep, so a
 call to it fails then.
@@ -157,6 +160,10 @@ Production needs its values, written from `deploy/public.env.example` and
 stored with `deploy/values production set`, and its four secrets, and nothing else from the
 stack files (`docs/staging.md`). The first version goes live with a deploy
 started by hand; then steps 10 and 11 are confirmed on production.
+
+Weigh again a message sent when an automatic deploy fails or holds, by
+email or a webhook from the poller: rejected for public staging, which has
+one operator, and buildable on the poller's record.
 
 Its last unit is **pruning**: the deployer removes unused images of this
 project after a deploy that succeeded. It is for production alone, so it
@@ -196,4 +203,5 @@ fails the lint.
 ## Records
 
 `docs/adr/` takes a record when the work it describes is finished. Each unit
-writes its own: polling, and the call, at step 10's units 2 and 3; Swarm on one host (or the fallback), at step 12.
+writes its own: the call, at step 10's unit 3; Swarm on one host (or the
+fallback), at step 12.

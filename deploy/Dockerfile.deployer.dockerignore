@@ -10,6 +10,11 @@
 !deploy/order
 !deploy/pull-images
 !deploy/ask-registry
+!deploy/poll
+!deploy/status
+!deploy/environment-state
+!deploy/list-tags
+!deploy/highest-version
 !deploy/registry
 !deploy/public.env.example
 !deploy/Caddyfile

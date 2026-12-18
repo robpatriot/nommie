@@ -23,24 +23,34 @@
 #                        show or store the environment's values
 #                        (deploy/values); set reads standard input, which
 #                        docker run passes on with -i
+#   status <environment> say where the environment stands: what runs,
+#                        whether it is held or polls, and how the last
+#                        automatic deploy ended (deploy/status)
+#   poll <environment> [--once]
+#                        deploy each new version the environment accepts
+#                        (deploy/poll): what the poller's service runs.
+#                        --once looks once and exits
 #
 # BACKEND_REPLICAS, DEPLOY_STARTED_BY, REGISTRY_USER and REGISTRY_PASSWORD
-# are read as deploy/deploy and deploy/pull-images read them, passed with -e.
+# are read as deploy/deploy and deploy/pull-images read them, and ACCEPTS
+# and POLL_INTERVAL as deploy/poll reads them, passed with -e.
 #
 # Exit: that of the command; 2 usage error.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-usage() { sed -n '2,30p' "./${0##*/}" | sed 's/^# \{0,1\}//'; }
+# The header, up to its first line that is not a comment.
+usage() { sed -n '2,/^[^#]/p' "./${0##*/}" | sed '$d; s/^# \{0,1\}//'; }
 usage_error() { [ $# -eq 0 ] || echo "deployer: $*" >&2; usage >&2; exit 2; }
 log() { printf '%s deployer: %s\n' "$(date +%T)" "$*" >&2; }
 
-images_on_host=0
+images_on_host=0 once=0
 args=()
 for arg in "$@"; do
   case $arg in
     -h | --help) usage; exit 0 ;;
     --images-on-host) images_on_host=1 ;;
+    --once) once=1 ;;
     -*) usage_error "unknown flag: $arg" ;;
     *) args+=("$arg") ;;
   esac
@@ -48,6 +58,7 @@ done
 [ ${#args[@]} -gt 0 ] || usage_error
 command=${args[0]}
 [ "$command" = deploy ] || [ $images_on_host -eq 0 ] || usage_error "--images-on-host goes with deploy alone"
+[ "$command" = poll ] || [ $once -eq 0 ] || usage_error "--once goes with poll alone"
 
 case $command in
   deploy)
@@ -80,6 +91,15 @@ case $command in
   values)
     [ ${#args[@]} -eq 3 ] || usage_error
     exec ./values "${args[1]}" "${args[2]}"
+    ;;
+  status)
+    [ ${#args[@]} -eq 2 ] || usage_error
+    exec ./status "${args[1]}"
+    ;;
+  poll)
+    [ ${#args[@]} -eq 2 ] || usage_error
+    if [ $once -eq 1 ]; then exec ./poll "${args[1]}" --once; fi
+    exec ./poll "${args[1]}"
     ;;
   ask-site)
     # For deploy/deploy alone: its last check, run in a container of this
