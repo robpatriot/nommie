@@ -1,7 +1,8 @@
 # Future ideas: the AI players
 
-Ideas for making the AI players stronger, none of them planned. The order
-under "What next, in order" is a recommendation. An idea that is taken up
+Ideas for making the AI players stronger, none of them planned, with the
+rules that work on the players keeps. The order under "What next, in
+order" is a recommendation. An idea that is taken up
 moves into a plan and leaves this file; a measurement that settles one
 updates it.
 
@@ -40,12 +41,33 @@ AMD Ryzen 7 7800X3D): mean decision 5.6 ms, longest 48.7 ms for
 `a=reckoner`, 53.6 ms for the other seats. Each other player's longest
 decision was under 1 ms.
 
+## Rules for work on the players
+
+- **No AI player targets an individual opponent.** While its own bid can
+  be made, a player counts only its own score.
+- **A ported player stays faithful to v2, weaknesses included,** so that
+  it is a different opponent. An improvement is a unit of its own, measured
+  and with a raised version.
+- **Every piece of reasoning is a setting, and so is every number it
+  uses.** A piece of reasoning has a switch only while its worth is in
+  doubt; once measured, the switch is deleted with the reasoning kept or
+  removed. `SampleDeals=0` is kept to play as 1.0 does.
+- **A version is major or minor by asking.** The design of every unit that
+  changes how a player plays asks which, and records the answer in its
+  plan.
+- **Every session of this work, design and implementation alike, runs on
+  Opus.**
+
 ## How a change is judged
 
-The simulator (`docs/simulator.md`) runs the games. No record of human
+The simulator (`docs/simulator.md`) runs the games, and a change is judged
+by its results, not by reading the code. When a player is good enough to
+release is a judgement made with those results in hand. No record of human
 games exists, so every measurement is against AI players, and several
 ideas below are claims about how people play that such games cannot
-confirm. Reconsider when games on the live site give data.
+confirm. To make that safer: a varied pool with crude players in it, and
+an opponent tuned to beat the candidate, since whatever it finds is a real
+weakness. Reconsider when games on the live site give data.
 
 **Three line-ups.**
 
@@ -113,7 +135,11 @@ hours.
 4. **Different styles.** Then the medium and weak levels of difficulty,
    which degrade the memory of the cards played, with settings found by
    measurement so that the three levels differ clearly. Strong is offered
-   alone until then. Then risk by standing, and tuning by self-play.
+   alone until then. The memory is to be weakened by a pure function of the
+   trick history and a seed, applied to the shared facts, so that every
+   player is weakened alike and the server and the simulator build the
+   same view. Every player's card play depends on those facts, so a player
+   that has forgotten them makes real mistakes. Then risk by standing, and tuning by self-play.
    Over 26 rounds the best expected score is close to the best chance of
    winning until the final rounds, so risk by standing comes last.
 

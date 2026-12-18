@@ -6,7 +6,7 @@ Step 6 is the API and sign-in, described in `docs/api.md`,
 `docs/adr/`. This file holds what is left.
 
 Read before working here: the decisions D-09, D-20, D-24 to
-D-29, D-32 and D-41. In each pull request,
+D-29 and D-41. In each pull request,
 go through the matching sections of
 `docs/rewrite/v2-reference/v2-test-scenarios.md` (D-41).
 
