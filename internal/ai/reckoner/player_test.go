@@ -103,12 +103,13 @@ func checkOptions(t *testing.T, p Player, state engine.State) {
 }
 
 // TestReckonerPlayerOffersExactlyTheLegalChoices plays a whole game on each of
-// three seeds. Every move is accepted by the engine, every option offered is
-// legal and every legal choice is offered, every score is a finite number,
-// and the same seed gives the same game again.
+// two seeds, with the default settings, which sample. Every move is accepted
+// by the engine, every option offered is legal and every legal choice is
+// offered, every score is a finite number, and the same seed gives the same
+// game again. Games with sampling cost seconds each, so only two are played.
 func TestReckonerPlayerOffersExactlyTheLegalChoices(t *testing.T) {
 	t.Parallel()
-	for _, seed := range []engine.Seed{{21}, {22}, {23}} {
+	for _, seed := range []engine.Seed{{21}, {22}} {
 		t.Run(fmt.Sprintf("seed %d", seed[0]), func(t *testing.T) {
 			t.Parallel()
 			player := New(DefaultSettings())

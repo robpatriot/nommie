@@ -12,8 +12,17 @@ import (
 	"pgregory.net/rapid"
 
 	"github.com/robpatriot/nommie/internal/ai"
+	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/engine"
 )
+
+// unsampled returns Reckoner with sampling off. These tests check the
+// simulator, not how Reckoner plays, and sampling would only slow them.
+func unsampled() reckoner.Player {
+	set := reckoner.DefaultSettings()
+	set.SampleDeals = 0
+	return reckoner.New(set)
+}
 
 // failer is what both *testing.T and *rapid.T offer.
 type failer interface {

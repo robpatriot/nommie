@@ -59,8 +59,8 @@ func one(simulator.BidCell) int     { return 1 }
 func TestRunCountsEveryBidOfEveryRound(t *testing.T) {
 	t.Parallel()
 	lineups := [][]string{
-		{"reckoner", "random", "random", "random"},
-		{"a=reckoner", "b=reckoner", "random", "random"},
+		{"reckoner:SampleDeals=0", "random", "random", "random"},
+		{"a=reckoner:SampleDeals=0", "b=reckoner:SampleDeals=0", "random", "random"},
 	}
 	for _, specs := range lineups {
 		t.Run(strings.Join(specs, " "), func(t *testing.T) {
@@ -144,7 +144,7 @@ func TestRunCountsEveryBidOfEveryRound(t *testing.T) {
 // Criterion 17, on the table a run returns.
 func TestRunCellsAreInAscendingOrder(t *testing.T) {
 	t.Parallel()
-	_, table, _ := bidRun(t, makeHeader(t, 4, 4, "reckoner", "random", "random", "random"), 1)
+	_, table, _ := bidRun(t, makeHeader(t, 4, 4, "reckoner:SampleDeals=0", "random", "random", "random"), 1)
 	cells := table.Cells()
 	if len(cells) == 0 {
 		t.Fatal("no cells")
@@ -174,7 +174,7 @@ func bidCompare(a, b simulator.BidCell) int {
 // Criterion 5.
 func TestBidTableDoesNotDependOnWorkers(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 5, 12, "a=reckoner", "b=reckoner", "random", "random")
+	h := makeHeader(t, 5, 12, "a=reckoner:SampleDeals=0", "b=reckoner:SampleDeals=0", "random", "random")
 	_, one, _ := bidRun(t, h, 1)
 	_, again, _ := bidRun(t, h, 1)
 	if !reflect.DeepEqual(one.Cells(), again.Cells()) {
@@ -195,7 +195,7 @@ func (bidFailWriter) Write([]byte) (int, error) { return 0, errors.New("disk ful
 // Criterion 6.
 func TestRunThatEndsEarlyReturnsNoTable(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 6, 8, "reckoner", "random", "random", "random")
+	h := makeHeader(t, 6, 8, "reckoner:SampleDeals=0", "random", "random", "random")
 
 	t.Run("interrupted", func(t *testing.T) {
 		t.Parallel()
@@ -225,8 +225,8 @@ func TestRunThatEndsEarlyReturnsNoTable(t *testing.T) {
 func TestReplayGivesWhatRunGave(t *testing.T) {
 	t.Parallel()
 	for _, specs := range [][]string{
-		{"reckoner", "random", "random", "random"},
-		{"a=reckoner", "b=reckoner", "random", "random"},
+		{"reckoner:SampleDeals=0", "random", "random", "random"},
+		{"a=reckoner:SampleDeals=0", "b=reckoner:SampleDeals=0", "random", "random"},
 		{"random", "random", "random", "random"},
 	} {
 		t.Run(strings.Join(specs, " "), func(t *testing.T) {
@@ -282,7 +282,7 @@ func bidEditGame(t testing.TB, lines []string, n int, edit func(g *simulator.Gam
 // Criterion 8.
 func TestReplayRefusesWhatDoesNotReplayAsRecorded(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 8, 12, "reckoner", "random", "random", "random")
+	h := makeHeader(t, 8, 12, "reckoner:SampleDeals=0", "random", "random", "random")
 	_, _, data := bidRun(t, h, 2)
 	lines := bidLines(data)
 	if len(lines) != 13 {
@@ -331,7 +331,7 @@ func TestReplayRefusesAnotherBuild(t *testing.T) {
 	t.Parallel()
 	build := simulator.Build{Commit: "aaaa1111", Go: "v1.0.0", Arch: "x86"}
 	var players [engine.Seats]simulator.Player
-	for i, spec := range []string{"reckoner", "random", "random", "random"} {
+	for i, spec := range []string{"reckoner:SampleDeals=0", "random", "random", "random"} {
 		players[i] = mustPlayer(t, spec)
 	}
 	h, err := simulator.NewHeader(build, players, 9, 4)
@@ -399,7 +399,7 @@ func TestReplayRefusesAnotherBuild(t *testing.T) {
 // Criterion 10.
 func TestReplayStopsWhenTheContextIsDone(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 10, 12, "reckoner", "random", "random", "random")
+	h := makeHeader(t, 10, 12, "reckoner:SampleDeals=0", "random", "random", "random")
 	_, _, data := bidRun(t, h, 1)
 	for _, workers := range []int{1, 4} {
 		ctx, cancel := context.WithCancel(context.Background())

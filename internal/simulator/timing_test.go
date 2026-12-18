@@ -43,7 +43,7 @@ func TestTimingHasOneEntryForEachDifferentPlayerInTheOrderOfTheStandings(t *test
 // A player in three seats makes more decisions than one in a single seat.
 func TestDecisionsAreCreditedToTheSeatedPlayers(t *testing.T) {
 	t.Parallel()
-	h := makeHeader(t, 62, 4, "reckoner", "random", "random", "random")
+	h := makeHeader(t, 62, 4, "reckoner:SampleDeals=0", "random", "random", "random")
 	_, timing, _ := runAll(t, h, 2)
 	if len(timing.Players) != 2 {
 		t.Fatalf("%d timings", len(timing.Players))
@@ -85,7 +85,7 @@ func TestDecisionsDoNotDependOnTheWorkers(t *testing.T) {
 func TestNoReadingOfTheClockReachesAResult(t *testing.T) {
 	t.Parallel()
 	for _, workers := range []int{1, 3} {
-		h := makeHeader(t, 64, 8, "reckoner", "random", "random", "random")
+		h := makeHeader(t, 64, 8, "reckoner:SampleDeals=0", "random", "random", "random")
 		outsideReport, outsideTiming, outsideRecord := runAll(t, h, workers)
 		outside := time.Now()
 

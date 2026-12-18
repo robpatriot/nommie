@@ -148,7 +148,7 @@ Go packages, in `internal/`, from the rules outwards:
 | `engine` | The rules, the state, views, legal actions, whom a game waits on |
 | `ai` | The framework of the AI players: the `Player` interface, `TakeTurn`, which makes an AI's move from its view, and the one table of personalities, which gives each its name, player, difficulties and version. Adding a player is a package under it and an entry in that table. It holds no player |
 | `ai/toolkit` | What every AI player shares: the facts a seat knows for certain, and the set of cards |
-| `ai/reckoner` | Reckoner, the strong AI player: its valuation, its chances and its settings |
+| `ai/reckoner` | Reckoner, the strong AI player: its valuation, its chances, its sampling of card play and its settings |
 | `ai/strategist` | Strategist, an AI player that values a hand from a table of card values and plays to land its bid, with no randomness |
 | `ai/tactician` | Tactician, an AI player that bids boldly when its hand could top the bidding, and in play tries to win or to lose each trick, waiting while it needs few of those left |
 | `ai/heuristic` | Heuristic, a simple AI player that bids from the shape of its hand, leads low from its longest suit, and in play tries to take a trick only while it still needs tricks |

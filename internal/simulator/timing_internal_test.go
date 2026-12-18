@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/robpatriot/nommie/internal/ai"
-	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
@@ -37,7 +36,7 @@ func (s sleeper) PlayCard(view engine.PlayingView, rng *rand.Rand) engine.Card {
 func sleepers() [engine.Seats]ai.Player {
 	var players [engine.Seats]ai.Player
 	for seat := range players {
-		players[seat] = sleeper{reckoner.New(reckoner.DefaultSettings())}
+		players[seat] = sleeper{unsampled()}
 	}
 	return players
 }
@@ -97,7 +96,7 @@ func TestDecisionTimesOfGamesPlayedAtOnce(t *testing.T) {
 // The time each seat spent is credited to the player seated there.
 func TestTimingCreditsTheSeatedPlayer(t *testing.T) {
 	t.Parallel()
-	h := mustHeader(t, 4, "reckoner", "random", "random", "random")
+	h := mustHeader(t, 4, "reckoner:SampleDeals=0", "random", "random", "random")
 	timing := newTiming(h)
 	seating := h.seating(1)
 	var times [engine.Seats]spent

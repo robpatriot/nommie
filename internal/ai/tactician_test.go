@@ -18,7 +18,7 @@ func TestTacticianIsAtVersion1Point4AndOthersAreUnchanged(t *testing.T) {
 	want := map[string]engine.AIVersion{
 		tactician:  {Major: 1, Minor: 4},
 		strategist: {Major: 1, Minor: 3},
-		"reckoner": {Major: 1, Minor: 0},
+		"reckoner": {Major: 2, Minor: 0},
 		"random":   {Major: 1, Minor: 0},
 	}
 	for label, v := range want {

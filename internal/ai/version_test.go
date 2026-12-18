@@ -9,7 +9,7 @@ import (
 
 func TestPersonalitiesAreAtTheirVersions(t *testing.T) {
 	want := map[string]engine.AIVersion{
-		"reckoner":   {Major: 1, Minor: 0},
+		"reckoner":   {Major: 2, Minor: 0},
 		"strategist": {Major: 1, Minor: 3},
 		"tactician":  {Major: 1, Minor: 4},
 		"heuristic":  {Major: 1, Minor: 1},

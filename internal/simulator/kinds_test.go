@@ -35,9 +35,14 @@ func TestEveryPersonalityIsAKind(t *testing.T) {
 func TestAGameOfEachKindIsPlayed(t *testing.T) {
 	t.Parallel()
 	for _, kind := range ai.Personalities() {
+		spec := kind
+		if kind == simulator.KindReckoner {
+			// The test is of the simulator; sampling would only slow it.
+			spec += ":SampleDeals=0"
+		}
 		var players [engine.Seats]simulator.Player
 		for i := range players {
-			players[i] = parse(t, kind)
+			players[i] = parse(t, spec)
 		}
 		h, err := simulator.NewHeader(testBuild, players, 1, 1)
 		if err != nil {

@@ -72,7 +72,7 @@ func play(t testing.TB, h simulator.Header, n int) simulator.Game {
 
 func TestPlayIsDeterministic(t *testing.T) {
 	t.Parallel()
-	h := newHeader(t, 7, 4, "reckoner", "random", "random", "random")
+	h := newHeader(t, 7, 4, "reckoner:SampleDeals=0", "random", "random", "random")
 	for _, n := range []int{0, 3} {
 		a, b := play(t, h, n), play(t, h, n)
 		if !reflect.DeepEqual(a, b) {
@@ -202,7 +202,7 @@ func TestRecord(t *testing.T) {
 
 func TestNewHeader(t *testing.T) {
 	t.Parallel()
-	a, b, c, d := "random", "reckoner", "reckoner:SideLength=0.6", "reckoner:RuffVoid=0.5"
+	a, b, c, d := "random", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0,SideLength=0.6", "reckoner:SampleDeals=0,RuffVoid=0.5"
 	tests := []struct {
 		name    string
 		specs   []string
@@ -221,7 +221,7 @@ func TestNewHeader(t *testing.T) {
 		{"two copies and two different", []string{a, a, b, c}, 13, 12, 24, false},
 		{"two copies and two different, 12", []string{a, b, c, a}, 12, 12, 12, false},
 		{"four copies", []string{b, b, b, b}, 9, 1, 9, false},
-		{"named differently, equal settings", []string{"reckoner", "reckoner:SideLength=0.3", "reckoner", "random"}, 1, 4, 4, false},
+		{"named differently, equal settings", []string{"reckoner:SampleDeals=0", "reckoner:SampleDeals=0,SideLength=0.3", "reckoner:SampleDeals=0", "random"}, 1, 4, 4, false},
 		{"zero games", []string{a, b, c, d}, 0, 0, 0, true},
 		{"negative games", []string{a, a, a, a}, -3, 0, 0, true},
 	}
@@ -257,7 +257,7 @@ func TestNewHeader(t *testing.T) {
 
 func TestNewHeaderRoundsUpToACycle(t *testing.T) {
 	t.Parallel()
-	specs := []string{"random", "reckoner", "reckoner:SideLength=0.6", "reckoner:RuffVoid=0.5", "reckoner:SideLength=0.3"}
+	specs := []string{"random", "reckoner:SampleDeals=0", "reckoner:SampleDeals=0,SideLength=0.6", "reckoner:SampleDeals=0,RuffVoid=0.5", "reckoner:SampleDeals=0,SideLength=0.3"}
 	rapid.Check(t, func(t *rapid.T) {
 		var players [engine.Seats]simulator.Player
 		for i := range players {
@@ -359,10 +359,10 @@ func TestPinnedRecord(t *testing.T) {
 	if runtime.GOARCH != "amd64" {
 		t.Skipf("the record is pinned for amd64; this is %s", runtime.GOARCH)
 	}
-	h := newHeader(t, 1, 4, "reckoner", "random", "random", "random")
+	h := newHeader(t, 1, 4, "reckoner:SampleDeals=0", "random", "random", "random")
 	data, _ := record(t, h, 4)
 	sum := sha256.Sum256(data)
-	const pinned = "86dfc00d3830ea12995d0ba3699e580b341ce7e61f16ba48fdf480b29cefb90e"
+	const pinned = "186ced7b17fb0627c76585567e1a6cfe0649191cc6edf913ea9e4d22c0369e10"
 	if got := hex.EncodeToString(sum[:]); got != pinned {
 		t.Errorf("record hash is %s, pinned %s", got, pinned)
 	}

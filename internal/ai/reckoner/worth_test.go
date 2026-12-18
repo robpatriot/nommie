@@ -23,7 +23,7 @@ func TestWorthAtTheDealIsOneChancePerCard(t *testing.T) {
 		me := engine.Seat(rapid.IntRange(0, 3).Draw(t, "seat"))
 
 		tb := table{toolkit.AtDeal(me, toolkit.Of(hand...), size, trump)}
-		got := tb.worth(toolkit.Of(hand...), set, leading)
+		got := tb.worth(toolkit.Of(hand...), set, newLookup(set), leading)
 		if len(got) != size {
 			t.Fatalf("%d values for %d cards", len(got), size)
 		}
@@ -46,7 +46,7 @@ func TestWorthInPlayIsOneChancePerCard(t *testing.T) {
 		for me := engine.Seat(0); me < engine.Seats; me++ {
 			view := engine.ViewFor(p, engine.SeatViewer(me)).(engine.PlayingView)
 			hand := toolkit.Of(view.Hand...)
-			got := table{toolkit.InPlay(view, me)}.worth(hand, set, me == view.Leader)
+			got := table{toolkit.InPlay(view, me)}.worth(hand, set, newLookup(set), me == view.Leader)
 			if len(got) != hand.Count() {
 				t.Fatalf("%d values for %d cards", len(got), hand.Count())
 			}
@@ -61,7 +61,7 @@ func TestWorthInPlayIsOneChancePerCard(t *testing.T) {
 
 func TestWorthOfNoCards(t *testing.T) {
 	t.Parallel()
-	if got := (table{toolkit.AtDeal(0, 0, 0, engine.TrumpSpades)}).worth(0, DefaultSettings(), true); len(got) != 0 {
+	if got := (table{toolkit.AtDeal(0, 0, 0, engine.TrumpSpades)}).worth(0, DefaultSettings(), newLookup(DefaultSettings()), true); len(got) != 0 {
 		t.Fatalf("worth of an empty hand = %v", got)
 	}
 }

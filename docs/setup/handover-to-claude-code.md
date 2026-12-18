@@ -21,7 +21,7 @@ background, not instruction: read a file when work reaches its area.
 |---|---|---|
 | Back end: the API and sign-in (step 6) | `backend-stream.md` | Built, public staging last: in review. After its merge every checkout updates `.env` once and public staging is deployed by hand (`backend-stream.md`). Left: the points open in `backend-stream.md` |
 | Front end (step 7) | `frontend-stream.md` | All eight steps done, the guide last. Left: the points open in any step (`frontend-stream.md`) |
-| AI players (step 8) | `ai-players-stream.md` | Reckoner is the default strong player; Strategist, Tactician and Heuristic are ported from v2 as personalities. Sampling card play is measured, worth 8 to 15 points, and goes into Reckoner as version 2.0. Next: sampling in Reckoner's card play, with a budget that keeps the longest decision within 50 ms |
+| AI players (step 8) | `ai-players-stream.md` | Reckoner 2.0 samples its card play under a budget of counted work, about 17 points stronger than 1.0. Next: sampled bidding, designed in a session of its own |
 | Sorting decisions into records | `decisions-to-adr.md` | Done for every area but the AI players, the front end, deployment, and the scope and goals |
 | Simulator (step 8) | `simulator-stream.md` | First version complete. Further work only when a player is blocked for want of it |
 | Deployment (steps 9 to 11) | `deployment-stream.md` | Local and public staging are built on Swarm, with the deploy script, the secrets and the file of differences production will use. Next: step 9, production, a separate step with its own design session |
@@ -44,7 +44,7 @@ front end comes only where a step needs the other.
    merged and been deployed.
 
 The AI players (step 8) depend on none of these and go on beside them:
-the sampling player.
+sampled bidding.
 
 ## Standing points
 
