@@ -21,8 +21,8 @@ background, not instruction: read a file when work reaches its area.
 |---|---|---|
 | Back end: the API and sign-in (step 6) | `backend-stream.md` | Built. Left: the points open in `backend-stream.md` |
 | Front end (step 7) | `frontend-stream.md` | Built. Left: the points open in `frontend-stream.md` |
-| AI players (step 8) | `ai-players-stream.md` | Reckoner 2.0 samples its card play under a budget of counted work, about 17 points stronger than 1.0. Next: sampled bidding, designed in a session of its own |
-| Sorting decisions into records | `decisions-to-adr.md` | Done for every area but the AI players, the front end, deployment, and the scope and goals |
+| AI players (step 8) | `docs/future-ideas-ai.md` | Paused after Reckoner 2.0, which samples its card play, about 17 points stronger than 1.0. Its decisions are sorted into records. The file holds what next, for when the work resumes |
+| Sorting decisions into records | `decisions-to-adr.md` | Done for every area but deployment, and the scope and goals |
 | Simulator (step 8) | `simulator-stream.md` | Nothing planned until a player is blocked for want of it |
 | Deployment (steps 9 to 12) | `deployment-stream.md` | The production host cannot be reached for now, so steps 9 to 11 are built on public staging and production is step 12. Steps 9 and 10 are finished. Step 11's first two units, refusing a page that is too old and the reload prompt for a page that still works, are built. Next: step 11's check of the removal rule |
 | Test speed | `test-speed.md` | Next: the release test's and the split's times on CI, then a Go cache that stays current (`test-speed.md`, "Open") |
@@ -41,8 +41,7 @@ front end comes only where a step needs the other.
    (`deployment-stream.md`), each unit with its own design session.
 2. Step 12, production, once the production host can be reached.
 
-The AI players (step 8) depend on none of these and go on beside them:
-sampled bidding.
+The AI players (step 8) are paused; they depend on none of these.
 
 ## Standing points
 

@@ -14,13 +14,11 @@ The design decisions for rewriting Nommie in Go, grouped by area. Each decision 
 **Contents**
 
 - **Scope:** D-01 to D-02
-- **Architecture:** D-05 to D-09
+- **Architecture:** D-06 to D-09
 - **Storage and transactions:** D-16
 - **API and connections:** D-20
 - **Game lifecycle and the lobby:** D-23 to D-29
-- **AI players:** D-30 to D-32
-- **Frontend:** D-33 to D-37
-- **Testing:** D-41 to D-42
+- **Testing:** D-41
 - **Process and operations:** D-44 to D-51
 
 ---
@@ -85,8 +83,6 @@ Games are often played in one sitting of 30–60 minutes, and sometimes paused a
 
 **Clean-up of unstarted games:** a game not yet started is deleted when its last human leaves (D-24). Otherwise, do not remove idle unstarted games automatically. The host or an admin deletes them by hand. Add automatic removal later only if it proves necessary.
 
-**Still open** (`open-items.md`): the memory settings behind the medium and weak levels, which are set by measurement (D-31, O-33).
-
 ### D-02 — Private games: out of scope for now
 
 Leave private games out of the first version. They may be added in a later update. All games are visible to every signed-in user, as in v2.
@@ -96,10 +92,6 @@ Who may view a game is decided in D-25; revisit it when private games are added.
 ---
 
 ## Architecture
-
-### D-05 — No Next.js; a static single-page app
-
-- Treat the v2 frontend as a reference, not a source. **Carry over none of its code, nor its translation files**: the code grew organically and is to be reimplemented cleanly (D-33), and the wording will change with the new interface. **Its look is kept:** the colour values of its themes, the felt of the table and the look of its cards are brought across, reimplemented as this frontend's tokens and styles. Decided on 2026-12-08, correcting an earlier rule that the colours too were left behind. Where a value of the light scheme fails contrast, it is darkened just enough to pass, and a test checks the pairs: a button's text is dark on the light orange accent, and the focus ring and muted text are darker than v2's (decided on 2026-12-09).
 
 ### D-06 — Caddy as the single front door
 
@@ -192,287 +184,6 @@ Built; nothing remains of it.
 
 ---
 
-## AI players
-
-### D-30 — AI players: shared facts, a judgement of their own
-
-**Shared by every player** (decided on 2026-12-14, replacing a single shared library of every calculation the players need)
-
-- **The framework**, in `internal/ai`: the player interface, the dispatch of a turn and the seed of each decision.
-- **The facts a seat can know**, in the package `internal/ai/toolkit`: values every player would work out alike: the cards gone, the cards unseen in a suit or above a card, the seats proven void by a failure to follow, which card is winning the trick. One copy of each. The package holds only what this decision allows, never a calculation that judges; it is not the library of every calculation that was replaced.
-- **Nothing that judges.** How a card or a hand is valued, the chance an unseen card is in some hand, the choice of trump, the bid and the card to play belong to each player. They are what makes one player different from another.
-- A fact moves into the shared part when a second player needs it, never in advance. The same holds for a calculation that judges nothing, such as the count of ways to deal unseen cards.
-- **Each player is a package of its own** under `internal/ai`, so that nothing of one player's judgement is visible to another.
-- Make memory degradation a pure function over the engine's trick history and a seed, with no database access, applied to the shared facts, so that every player is weakened through the same memory. The server and the simulator use the same view builder.
-- **No AI player targets an individual opponent.** A player counts only its own score while its bid can still be made. Once its bid is lost it may play so that as few opponents as possible make theirs, counting every opponent alike.
-- The personalities are called Reckoner, Strategist, Tactician and Heuristic, and none of the names is translated. A name never says how the player plays.
-
-**The players**
-
-- **Port three v2 players, Strategic (named Strategist here), Tactician and Heuristic, by their behaviour,** as personalities of their own (D-01), each with its own judgement as in v2. They give Reckoner opponents other than itself, and hosts a different approach to play against. v2's Reckoner is not ported: it shares Strategic's play and lost to it.
-- `v2-reference/v2-behaviour-ai.md` is read for ideas worth keeping and mistakes to avoid, and describes the players ported.
-
-**Reckoner**
-
-- **Make Reckoner as strong as it can be**, with every idea that proves useful, and measure what each is worth.
-- **Work from chances, not card-value tables.** From the shared facts it derives the chance that an unseen card is in a hand that can use it. Most of the deck is undealt in a small round, and the chances account for it.
-- **Bid, choose trump and play for the best score to expect, the bonus included**, from the chance of each number of tricks, not from an expected number of tricks.
-  - A bid is judged twice: as the bid that wins the choice of trump, and as a bid under a trump someone else chooses. The two estimates of tricks are never merged. The bid takes the first score when no earlier bid equals or exceeds it, and the second otherwise. An estimate of the chance that a later bidder goes higher was measured, proved a guess that cost points, and was removed; it is to be rebuilt from measured frequencies of being outbid.
-  - The choice of trump uses the same valuation as the bid.
-- **Every piece of reasoning is a switch in one settings struct, and every number it uses is a field of it.** Put no constants inline in logic. A piece of reasoning gets a switch only while its worth is in doubt. The simulator compares any two configurations and knows nothing of the switches; a switch whose worth is settled either way is deleted, with its reasoning kept or removed.
-- Each decision works out a score for every legal choice and then takes the best, so the reasoning behind a move can be examined by calling the scoring on a recorded position. Nothing is stored for it.
-
-**Built in two parts** (D-51)
-
-- **First, the player interface and one player that chooses at random** among the engine's legal actions. Storage, the API and the frontend are built against it.
-- **Later:** the players, the difficulty levels and the simulator (D-31). Reckoner comes first; the medium and weak levels wait until a strong player with perfect memory exists.
-- The AI package takes its randomness only from a seed it is given, so a game replays identically.
-- The first deployment has Reckoner and whichever other players are built by then (D-01), not the random player alone.
-
-**Why:** v2's Strategic and Reckoner each carry their own near-identical copy of the facts with slightly different constants, and there is no shared module. How a player values cards and chooses is its personality, so a shared valuation would make every player alike. v2 loaded AI memory with a database query per trick on every decision.
-
-### D-31 — AI players: difficulty, pace and the simulator
-
-**Difficulty must be felt**
-
-- Make every player's card play depend on the shared facts of the cards played (D-30): trumps remaining, higher cards still out, who has shown out of a suit. An AI that has forgotten these then makes real mistakes.
-- Set the memory levels behind medium and weak by measurement in the simulator, so the three levels produce clearly different results (O-33 in `open-items.md`).
-- Expect the strong level to play better than v2's AI players, because it counts cards.
-
-**Pace**
-
-- **AI players move instantly.** Add no artificial thinking delay; it would slow the game down.
-- Each AI move is still its own transaction and its own update (D-32).
-
-**The simulator**
-
-Build it on the new engine, as a command-line program with no database. `simulator-design.md` holds the full design and its build order; `docs/simulator.md` describes what is built.
-
-- Every move is made by the AI package's turn function, as the server's are. The simulator implements no rule and chooses nothing for a player.
-- **A game is a pure function of the run's header and the game's number.** Each game's seed is derived from the run's seed, and decides the first dealer, the cards and every random choice of a player.
-- **Seating follows a fixed cycle** through every different way to seat the four players, so that each holds every seat, and has every other to its left, to its right and opposite, equally often.
-- **The record is a header and each game's final scores.** No action is stored: playing a game again recovers every one. The scores are kept to find games worth examining and to check that a game replays identically.
-- Identical replay is promised under the same commit, Go version and processor type, which the header records. Players follow no arithmetic rule to extend that.
-- Report results with a margin of error, on both the share of wins and the score. Winning is the aim; the score is the more sensitive stand-in.
-- Two runs on one seed are the same games with one thing changed, and are compared game by game.
-- Set a memory level per seat, so difficulty can be measured, once the memory function exists.
-
-Judge changes to AI settings by simulator results, not by reading the code. No formal acceptance bar is set; when an AI player is good enough to release is a judgement made with the simulator's results in hand.
-
-**Sampling in card play:** Reckoner samples its card play: it deals the unseen cards consistent with what is known for certain, plays each deal out with Reckoner's valuation in every seat, and chooses by the results, under a fixed budget of counted work, never a time limit, so that a game still replays identically. Sampling can be turned off by its settings. The target is about 50 ms for a decision on one core.
-
-**Measure against a varied pool.** Players are tuned and compared against a pool that includes crude players, not only copies of the candidate, and against an opponent tuned to beat the candidate. No record of human games exists; the first evidence about play against people comes from games on the live site.
-
-**Why:** v2's AI players use only "exact card" and "suit" memories, ignore the vaguer levels and never count trumps, so weakening memory would cost them little. v2's simulator always used perfect memory, never rotated seats, always dealt first from seat 0, replayed the same game when given a seed, could not replay a game to recover its card plays, and gave no margin of error.
-
-### D-32 — AI turns: one move per transaction, triggered by events
-
-Run each AI move as its own transaction, after the preceding move has committed. Do not run AI moves inside a human's request.
-
-The database always records that it is an AI's turn. Three events act on that fact; there is **no periodic sweep**.
-
-1. **A move commits.** The instance that committed the move plays the AI's move immediately. On a transient database error the same task retries with backoff.
-2. **A backend starts.** On startup, query once for the started games with an AI seat and attempt each. This recovers every game stranded by a crash, reboot, deploy or rolling restart.
-   - The query does not work out whose turn it is: that is a rule of play. An attempt on a game where a human is to act does nothing.
-   - The games are attempted one at a time, in the background, so that a start with many waiting does not take every pooled connection from players' calls.
-3. **Someone opens the game.** When a `WatchGame` stream opens and an AI is to act, play it. AI players move instantly (D-31), so one found waiting is overdue. A stream looks only when it opens.
-
-**How the instance knows:** the game service says with every change and every view whether the move now due is an AI's, from the state it has already loaded. Nothing is loaded to find out.
-
-**Failures**
-
-- Each attempt has three seconds of its own, as a unary call has (D-20).
-- **An outage is retried until the instance stops:** a connection refused or lost, or an attempt that ran out of its time. The wait doubles from 100 ms to 5 seconds. Giving up was rejected: it would strand a game nobody is watching until the next restart, to save one attempt every 5 seconds.
-- **Any other failure is a fault and is not retried.** It is logged, and the game waits for the next start or the next person to open it. Waiting does not cure a fault.
-
-**No record of the games being played.** An instance does not track which games have a task running. Two tasks on one game are harmless, as two instances are, and a table of running games is in-process state (D-09) that would need care not to drop a trigger arriving as a task ends.
-
-**A page may see part of a run of AI moves.** Several AI moves made within milliseconds reach a stream as one snapshot or several, by timing. Each is a committed state, and the version check refuses any action based on a stale one. Committing a run in one transaction would prevent it and was rejected: it gives up one move per transaction. The page shows each snapshot as it arrives and adds no step between the cards: a delay on every trick would soon annoy, as a thinking delay would (D-31). The order of play shows in how the trick's cards are stacked (D-36). Look again if a run arriving at once proves confusing.
-
-Duplicate attempts by two instances are harmless. An attempt carries no version: it takes the game's lock, loads the game, and makes the move of the AI player whose turn it then is, or does nothing if no AI is to act. The second attempt therefore never repeats the first one's move. Either it finds nothing to do, or it makes the next AI player's move, which was about to be made anyway.
-
-**Why no sweep:** a query every few seconds, forever, is out of proportion to a failure that occurs around restarts. The startup check is the same query, run once.
-
-**Known gap:** an instance is hard-killed and never replaced, and nobody opens the game. On a single host with automatic container restarts this does not arise. Graceful shutdown finishes a pending AI move before an instance leaves, which narrows the gap further. If instances are ever removed abruptly at scale, turn the startup check into a periodic sweep.
-
-**Engine guard:** validate every AI output in the engine. On an error, an illegal move or a panic, log it and play a legal fallback move. An AI fault must never fail a request or stall a game.
-
----
-
-## Frontend
-
-### D-33 — Frontend: reimplement cleanly; layout by what fits
-
-**Principles**
-
-- **The v2 frontend is a reference, not a source.** It grew organically. Reimplement it cleanly, as with the backend. `v2-reference/v2-behaviour-ui.md` records what v2 does so that nothing good is lost; copy none of its code across, but keep its look: its colours, felt and cards (D-05).
-- Preserve what the layout achieves and the calculations behind it, and improve them. Do not preserve specific files or pixel values.
-- Aim for a frontend that is clean, consistent and current best practice. Do each thing one way: one way to fetch, one way to show an error, one way to lay out.
-- **v2's look and feel is the starting point for everything visual; each departure from it is agreed first.** Decided on 2026-12-11. A long time went into v2's look, and its faults were technical. Plan each part of the interface to look and behave as v2's did, written afresh, then propose improvements one at a time and build those agreed. The departures recorded in D-35 and D-36 were agreed this way and stand.
-
-**Layout**
-
-- **No fixed viewport breakpoints.** v2 switches arrangement at 640px and 1024px with smaller adjustments at 320, 380, 400 and 768px; these are guesses about the screen. This holds for every component, not the table alone: nothing changes at a set width or height, a component changes by the space it has, and smoothly where it can (confirmed on 2026-12-11).
-- **Decide by the space a component has**, using container queries, not by the size of the window.
-- **Derive every switch point from the content.** Each arrangement needs so many card widths across and down. Use the arrangement that allows the largest cards, and between equal sizes prefer the cross-shaped table, then the cross of the trick, then one row of the hand. The switch points therefore move if a size changes.
-- **Use card width as the base unit** for gaps, seat sizes and the trick area. Scale sizes smoothly between a minimum and a maximum.
-- **Put all of it in one pure layout function.** It takes the available width and height and the number of cards, and returns the arrangement to use and the card positions. It never measures what is on screen and feeds that back in; doing so caused jitter on mobile in v2. Start from v2's hand-fitting algorithm and improve it.
-- **A hand too wide for one row is rebalanced into two,** as in v2: suits are paired across the rows so that the rows are even and neighbouring suits differ in colour, and a suit is cut in two only when no pairing of whole suits is even enough. A short or missing suit is common, so breaking a fixed order would often leave lopsided rows. One search over every pairing replaces v2's four steps.
-- **The split is chosen once and remembered** until the hand fits in one row or a new round is dealt. While it has two rows, a played card leaves its row and no other card moves. Rebalancing after every card was rejected: suits would jump between rows during play. The layout function keeps nothing, so the hand's component remembers the split and passes the rows in.
-- **Handle height as well as width**, including short screens and a phone turned sideways. v2 has no height rules.
-- Keep the behaviours v2 achieves: the same kinds of arrangement, a fixed-height trick area, and a usable game down to very small screens.
-- `docs/table-layout.md` is the specification of all of it.
-
-**Other rules**
-
-- Define colours, spacing and sizes once as named tokens. Use tokens for spacing and sizing as well as colour.
-- **Write styles as plain CSS in CSS Modules, with the tokens as CSS custom properties,** and no styling library to begin with: container queries and custom properties are the platform's own, and nothing is added to the build. Look again once the table is built; a framework adopted then reads the same tokens, and only the components' styles are rewritten.
-- Seat cards show the current round's bids as they are made, and nothing for seats yet to bid. v2 shows the previous round's bids throughout bidding.
-- Show errors as decided in D-20. Leave no hard-coded English strings. The translation checks cover every part of the app, with no exemptions.
-- **Two checks enforce that.** A test compares the message files: the same keys and placeholders in every locale, and a message for every error code. A lint rule kept in the repository refuses text written directly in a component, or given to an attribute a person reads or hears. Text put together in code and then shown is not seen by the rule, and is left to review.
-- Keep components small and single-purpose. Avoid manual performance workarounds unless measured; v2 has 89.
-- Reimplement the connection logic to the liveness rules, using v2's as a reference.
-
-### D-34 — Frontend structure: routing, live state, optimistic moves, the game room
-
-**Routing and data**
-
-- Use TanStack Router for pages. It checks every route, parameter and link at compile time and is built for single-page apps.
-- **Write the routes in code,** not as a folder of files that a plugin ties together. The app has about seven pages; the plugin would be one more dependency and its output a third kind of generated code to keep current. Both ways are checked alike at compile time.
-- **No TanStack Query.** Every piece of server data is held one way: a plain object made outside React, or for a request answered once, a small hook in the same style, holding the loading state, the answer or the error, and ignoring an answer that comes too late. Errors and retries follow the app's own rules: the back-off with the reconnecting indicator, a toast for a failed action, an error with a retry button in a page that cannot load. The paged lists (the finished games, the admin's users and the audit log) are the exception to the last: they are retried by the back-off after every failure but `UNAUTHENTICATED` and show no error, as the live lists do, so that the app's paged lists all behave one way.
-  - Why: almost all of the app's data arrives on server streams, where the server pushes every change, so nothing goes stale and nothing needs invalidating: the stream is the cache. What is left is a few paged lists (the history, the admin's search of users and the audit log), each read on one page, none refreshed in the background, and two changes (granting and revoking the admin role), after which the row takes the user the server answered with, and the search is not run again, so the admin keeps their place. Query would add a dependency, a second model for server data beside the live objects, and retry and refetch defaults that each have to be overridden to match the app's rules.
-  - Rejected: Query for request-and-response data alone, as first planned: it would leave the app holding server data two ways for two features. Query for everything, the streams included: they would still need all their own code (the stream's life, the back-off, versions, pending moves, holds), with each message then pushed into Query's cache, whose own refetching and collection can act on data a stream is meant to own. v2 did this, and ended up hand-rolling flags and latches inside the cache's data.
-  - Bring Query in, for request-and-response data alone, if a list comes to need a cache shared between pages, invalidation from more than one place, merged duplicate requests or refreshing in the background. The history and admin, as specified, need none of these.
-- TanStack Router was confirmed against the package registry on 2026-12-08, when frontend work started, at 1.171, released that week and accepting React 19; its Vite plugin accepts Vite 6 and later. It was added at 1.170.46, the last release a week old then; the automatic updates take it on from there.
-
-**Live state**
-
-- One plain object per stream, created outside React, owns the connection and the latest state. Components subscribe to it.
-- It applies an update if its version is higher. It takes its clock and transport as arguments, so it can be tested with fakes.
-
-**Optimistic moves**
-
-- Show a player's own move immediately, before the server confirms.
-- **Keep server state and the pending action separate, and combine them only when drawing.** Server state is written only by updates from the server. The pending action is held beside it. What is drawn is server state with the pending action laid on top. Nothing is edited locally, so nothing is ever rolled back.
-- Outcomes:
-  - the server confirms: the new state already contains the move; drop the pending action;
-  - the server refuses: drop the pending action and show the error; the card is back in the hand. A version conflict on a request repeated after a lost response is the exception: it shows nothing (D-20);
-  - an older update arrives meanwhile: it replaces server state and the pending action is still laid on top;
-  - the connection drops: keep the pending action visible as sending, and repeat it as it was first sent, with the same version.
-- **Show only the player's own action, never its consequences.** Do not work out locally who won a trick or what phase comes next; wait for the server. The function that lays a pending action over a state contains no game rules.
-- Apply the same to bids and trump choice.
-
-**The game room**
-
-- The app remains a single-page application, and a game keeps one address for its whole life.
-- Behind that address, a small parent component looks at the game's phase and shows exactly one of four components: Setup (pregame), Table (bidding, trump choice, play), Game Over (finished) or the abandoned game's page (abandoned).
-- Do not give the phases separate addresses. The phase is a fact held by the server, so the screen can never disagree with the game.
-- Create the trick area once; the layout function arranges it (D-33).
-
-**Why:** in v2 the connection was owned by a React component, and duplicate connections arose four different ways. Optimistic moves edited the browser's copy of the state directly, giving it two authors, which produced three bugs: a server update overwriting a pending move, a rollback restoring an out-of-date copy, and a played card not leaving the hand. One 991-line component held all three interfaces, and the trick area was created twice with one copy hidden.
-
-### D-35 — The table: tricks, pauses, end of round, small screens
-
-**Completed tricks**
-
-- When a trick completes, highlight the winning card and the winner's seat for the duration of the pause. The server states the winner in the state; the interface works nothing out.
-- The pause is controlled by three per-user settings:
-  - **pause length**, stored and sent as whole milliseconds from 0 to 10000, defaulting to 2000; 0 means no pause anywhere. The page shows and takes it in seconds;
-  - **pause between tricks**, a checkbox;
-  - **pause at the end of a round**, a checkbox.
-  The one length applies wherever a box is ticked. Both boxes are ticked by default.
-- The player who leads next may play through the pause.
-- **The end-of-round pause holds the round's last trick on the table.** v2 never paused there, so the last trick vanished as bidding appeared. The snapshot carries that trick for this.
-
-**The pause is local and never holds up the game**
-
-- The pause affects only what one player's browser shows. Other players and AI players carry on, so the server's state may run ahead of what a paused player is looking at.
-- **Everything on screen reflects the moment being displayed, not the latest state received.** During a player's pause, do not show the game as waiting on them, even if the others have already played and it is now their turn. Turn indicators, the status line and highlighted cards follow the displayed moment and catch up when the pause ends. The one exception is "Pausing…": when the latest state names the viewer to act and they cannot play through, the hand's button reads "Pausing…" for the rest of the hold, to explain why the hand is not live when the others have already played. It goes when the hold ends, however it ends. Revised on 2026-12-11.
-- Playing through the pause still works: the next leader may play without waiting. To make that possible their hand is live during the pause, as on any turn: the cards the latest state lists as playable are controls and the button reads "Play card". Nothing else prompts them: their seat is not marked to act and the status line stays on the held trick. Revised on 2026-12-11: a dead hand until the pause ends would remove playing through.
-- **A pause ends early on a pointer press anywhere, on a key, or on the viewer's own move,** and the press or key still does what it was for. Tab and the modifier keys alone do not end it, nor does a key with Control, Alt or Meta down, so moving the focus, switching windows and browser shortcuts do not make the table jump. Revised on 2026-12-11: the pointer alone left a keyboard player no way to cut a pause short.
-- The "Next Game" button and its count always leave out the game on screen (D-29), so the header never contradicts the table.
-
-**End of round**
-
-- During the end-of-round pause, mark each seat with whether that player made their bid and the points they scored in the round.
-- No separate summary screen.
-
-**Small screens**
-
-- On narrow layouts, list seats in play order starting from the viewer, and mark the viewer's own seat. v2's order ran against play order with no marker.
-- The round history must be usable at phone width. v2's history dialog needs about 836px.
-
-### D-36 — Interface details changed from v2
-
-`v2-reference/v2-behaviour-ui.md` §14 lists 41 behaviours in v2's interface that look accidental. Item numbers below refer to that list.
-
-**The hand**
-
-- Show the hand at full brightness during bidding and trump choice. Dim only cards that cannot be played, and only on the viewer's turn to play. (7)
-
-**Seats and scores**
-
-- Show the viewer the same way everywhere: their display name with a "you" marker beside it. (11)
-- Key the scoreboard by seat, never by name. List seats in seat order starting from the viewer, so positions stay stable, and highlight the current leader. (28)
-
-**The trick area**
-
-- Keep two arrangements for trick cards: a cross, with each card in front of the seat that played it, and a single row in play order with name labels. **The trick follows the table:** the cross with the seats round the outside, where each card lies towards the seat that names its player; the row, with names, under stacked seats, where no card lies towards its seat. The layout function chooses the table as it chooses everything (D-33), but prefers the seats round the outside whenever their cards are at least 90% as large as the stacked table's, so that the stacked table appears only where the width is short; and the side column goes beside the table only if the table keeps its arrangement there and at least 90% of its cards' size. The row's cards are always less than a card's width apart, so they overlap and read as a pile, and each name is centred under its card. Decided on 2026-12-08: pairing the row with the cross of seats repeated the names and left the row spread out. (12)
-- **Stack a trick's cards in the order played**, as v2 did: the first card played lies at the bottom and each later card on top of it, so that the last card played is the one fully visible. This is how a player reads the order of play. It applies to the current trick and to the "Last trick" panel. The layout function (D-33) returns the cards in play order with their place in the stack, and overlaps them in the cross enough for the stack to show. A completed trick lists its cards by seat and names its leader; play order is the seats from the leader round.
-- **Keep v2's jitter in the cross:** each card is moved a few hundredths of its width, by an amount fixed for the round and trick. Without it the cards line up exactly and are hard to tell apart at a glance. The trick's box is sized for every card moved its furthest, so the jitter never changes the layout. A slight rotation of each card as well is worth trying once a table can be seen; the box leaves room for it.
-- The "Last trick" panel follows the displayed moment (D-35). While a completed trick is held on the table, the panel still shows the trick before it, and changes when the table clears. (19)
-- Spectators get the normal pause, with no "next leader" exception. **A trick is held only when the page was up to date and exactly one trick has completed since; a page further behind goes straight to the latest.** A seated player cannot fall more than the current trick behind, because the game waits for their card, but a spectator who watched another game for a while would find a replay of each missed trick a nuisance. **When a pause ends the page shows the latest, with no further pause,** even if a trick completed during it, which only a spectator can meet; holding that trick next would leave a spectator permanently behind a fast game. Revised on 2026-12-11: replaced showing each missed trick in order with only the latest given the full pause. (18)
-
-**Controls and status**
-
-- **The bid and trump controls are in a panel at the head of the side column, as in v2.** Decided on 2026-12-11, replacing the decision of 2026-12-08 that put them in the trick area so that they were always in view: the trick area is about 130 px square at the smallest cards, too small for them, and v2's panel is the look wanted (D-33). Where the column is below the table the panel is below the hand, as in v2; the bid field takes the focus when the viewer's turn comes, which brings it into view. Whether more is needed there is to be judged on a real phone. The panel is v2's, with these agreed differences: the viewer is named as everywhere else (11); the bids are listed from the viewer in the order of play (28); no toast on success (36); the suit tiles are in the order of the hand's suits; a bid out of range is never changed for the player, only flagged, where v2 silently moved it to the nearest allowed number; the pulse of a bid not sent honours reduced motion (D-37); and the badge says "Your turn" for the chooser of trumps, not the button's label (23). (14)
-- **The side column is 320 px wide,** as in v2, when it is beside the table. Decided on 2026-12-11: it had been 240, set for the status and scores alone, and v2's panel needs the width.
-- **A card is chosen and then played, as in v2's default.** A strip above the hand holds, as v2's header did, the hand's title, the button that plays the chosen card, and a note at the right. Decided on 2026-12-11, with these agreed differences:
-  - v2's "Legal:" pill worked the suit to follow out in the page, which holds no rule. In its place the note reads "Any card" when the server lists every card of the hand as playable, so that a hand with nothing dimmed is known to be the server's answer, and is absent otherwise.
-  - What the strip shows follows from its own width, not the window's (D-33): the button always, then the note, then the title.
-  - From the keyboard, pressing the chosen card again plays it; by pointer it puts the card back, as in v2.
-  - The button reads "Waiting for {name}" when it is not the viewer's turn, as in v2. This is the one place a control carries the status.
-  - **Playing at one press, without confirming, is a setting** (D-01). With it, v2's status line ("Tap a legal card to play immediately", "Waiting for {name}"), which showed only in that mode, takes the button's place in the strip rather than a line under the hand's title, so the table's layout does not depend on a setting.
-- Status text says whose turn it is, in the same words in every phase. Never reuse a button label as a status. (23)
-- **Where the status goes:** whose turn it is heads the side column's card, above the round, the dealer, the trump and the bids, in full, and the scores. The trick area shows the bids as a fraction and the trump as a symbol, in pills at its top corners, beside the cards when there is room and in a strip above them when not; the layout function decides which, as it decides everything. There is no status line above the table: it cost the cards height. Decided on 2026-12-08.
-
-**Colour**
-
-- Define card face and suit colours as theme tokens, and check suit-symbol contrast in every theme and scheme. v2 showed near-black symbols on dark tiles. (27, 39)
-- Keep a white card face in every theme for now. The token allows this to change later. (39)
-
-**Messages and errors**
-
-- **Use exactly two floating surfaces, in the same corner, visible at every size:**
-  - a toast for a one-off event, including a failed action; an error toast stays until dismissed and carries the copyable trace id (D-20);
-  - a persistent indicator for a continuing condition such as reconnecting or the server being unavailable; it clears itself when the condition ends. (35, 37)
-- **A stream's failure raises no toast.** The indicator reports it: a "Details" button unfolds the latest failure's message and its copyable trace id (D-20), which change as each retry fails and go when the indicator clears. Decided on 2026-12-08: a toast would repeat the indicator, and a stream retrying for a minute would pile them up.
-- Do not show an error box inside the page for live state. v2's sat below the table on small screens. A page that fails to load at all, for a reason waiting will not cure, shows its error in the page, with a retry button; while waiting may cure it, the page retries with the indicator. The paged lists (the finished games, the admin's users and the audit log) are the exception: they are retried after every failure and show no error. (37)
-- Show no toast for a successful card, bid or trump choice. The move appearing on the table is the confirmation. (36)
-- Confirm leaving a game with an in-app dialog, styled, translated and usable from the keyboard (D-37), not the browser's native box. (38)
-
-**Settings**
-
-- Apply a changed setting immediately, in every open tab. Settings arrive on the user stream. (41)
-
-**Items needing no separate decision**
-
-- Faults and duplication in v2's layout code, replaced by the single layout function (D-33): 1, 2, 3, 5, 6, 8, 20.
-- Already decided: 4 (D-37); 9, 10, 15, 16, 29 (D-35); 17, 24, 33 (D-33); 25, 26.
-- Code faults, stale message keys and document mismatches with no behaviour to choose: 13, 21, 22, 32, 34, 40.
-
-### D-37 — Accessibility baseline
-
-1. Honour the system's reduced-motion setting: replace movement with simple appearance.
-2. Make keyboard focus order match the order on screen.
-3. Make it possible to play a card and make a bid using the keyboard alone.
-
-A full audit against accessibility standards and screen-reader testing are not in scope for the first version.
-
-**Why:** v2 had no reduced-motion handling and a tab order that differed from the visual order.
-
----
-
 ## Testing
 
 ### D-41 — Required tests and the v2 scenario checklist
@@ -482,12 +193,6 @@ A full audit against accessibility standards and screen-reader testing are not i
 - Treat `v2-reference/v2-test-scenarios.md` as the list to port from.
 - As each area is built, go through its section and for every line either write the test or record why it no longer applies, so that dropping a v2 test is a decision and not an oversight.
 - Start with engine rules, error codes, sign-up and admin rules, version handling, and waiting-games ordering.
-
-### D-42 — Frontend tests: fake only the server
-
-Not yet built:
-
-- Nothing stops a test sending a state the real server never produces. Consider having the Go side write real snapshots to files for these tests when the table is built.
 
 ---
 
@@ -705,11 +410,11 @@ Each step ends with something that runs.
 1. **Skeleton:** repository, CI and task runner (D-46, D-44), so every later step is checked.
 2. **Streaming spike:** a throwaway Connect stream from browser through Caddy to Go. This is the condition attached to D-07. Done; the condition is met.
 3. **Engine,** with its property tests. It depends on nothing.
-4. **The AI player interface and a random player** (D-30). Enough for every later step to have AI seats that move.
+4. **The AI player interface and a random player.** Enough for every later step to have AI seats that move.
 5. **Storage and transactions:** schema, loader, the one-move transaction.
 6. **API and auth:** RPCs, streams, sign-in, and the test of a stream across two instances (D-09).
 7. **Frontend:** layout function first, then the game room, then the lobby and the rest. The complete game in a real browser against two instances (D-41) comes with the game room.
-8. **AI players and simulator:** the shared facts, Reckoner, the three players ported from v2 and the difficulty levels (D-30, D-31).
+8. **AI players and simulator:** the shared facts, Reckoner, the three players ported from v2 and the difficulty levels.
 9. **Deployment by version on staging** (D-47): everything of stage one that needs no production host, built and proven on public staging. One backend, on Docker Swarm; images published by CI and pulled; a script that is given a version tag; the commit stamped into the backend and the endpoint that returns it; the order of a rollback; and the removal of a replaced build's files.
 10. **Automatic deployment** (D-47): the deployer, started by hand, then polling. A version tagged for release reaches public staging with no command run on the machine. Still one backend.
 11. **Rolling updates** (D-47, D-09): deploys that interrupt nobody, on public staging, with one backend updated start-first and with two running all the time. Swarm is already in place, so this is configuration and proof.
