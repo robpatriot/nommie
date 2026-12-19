@@ -98,17 +98,18 @@ test changes.
 ## Decisions
 
 1. **A stream that reaches its silence check holding a game in which an AI
-   is to act hands the game over, once for each version.** (ADR)
+   is to act hands the game over, once for each version.** (ADR, amends
+   record 55)
    - Reason: an AI moves as soon as its turn comes, so ten seconds of
      silence at an AI's turn means the hand-over was lost, whatever lost
      it. The rule needs no knowledge of the cause and covers both causes in
      the goal.
    - It adds a fourth occasion to the three that record 55
      (`docs/adr/0055-ai-moves-are-set-going-by-events-never-by-a-sweep.md`)
-     says are the only ones. The new record restates that decision whole,
-     with four occasions, and record 55's status becomes "superseded by"
-     it. It is still no sweep: no query is added and no timer, since the
-     stream's silence check already runs.
+     says are the only ones. The decision is extended, not reversed: moves
+     are still set going by events, never by a sweep, since no query is
+     added and no timer, and the stream's silence check already runs. So
+     record 55 is amended in place to name four occasions.
    - Rejected: **only when the silence check itself finds an unannounced
      change.** A stream can learn of an unannounced change another way:
      when a server's listening connection is replaced, every watcher is
@@ -202,10 +203,15 @@ test changes.
       watching the game.
   - `docs/live-updates.md`, "The game stream", "While open": a bullet for
     the hand-over at the silence check, pointing to `docs/ai-turns.md`.
-- `docs/adr/`: a new record for decision 1, numbered as
-  `docs/adr/README.md` says, restating record 55 whole with four occasions,
-  and record 55's status line changed to "superseded by" its number.
-  Nothing else in record 55 is edited.
+- `docs/adr/0055-ai-moves-are-set-going-by-events-never-by-a-sweep.md`:
+  amended for decision 1 as `docs/adr/README.md` says. Its context,
+  decision and consequences name four occasions, the fourth being an open
+  stream's silence check, once for each version. What it says leaves a
+  game waiting ("until someone opens it", "the next person to open it",
+  "a server ended outright") is made true: a stream already open on the
+  game now moves it too, and may make one further attempt after a fault
+  (decision 4). Its alternatives gain the rejected options of decision 1.
+  Its title and number are kept. No new record is written.
 - No handover or track file needs a change: the fault is listed in none,
   and no next unit follows from this one.
 
@@ -257,7 +263,7 @@ None.
 - [ ] Make the comments true (`internal/gamestream/gamestream.go`,
       `internal/aiturns/aiturns.go`, `internal/api/game.go`).
 - [ ] Update `docs/ai-turns.md` and `docs/live-updates.md`.
-- [ ] Write the record for decision 1 and change record 55's status.
+- [ ] Amend record 55 for decision 1.
 - [ ] Request the `code-reviewer` subagent and fix what it finds.
 - [ ] Run `scripts/generate --check` and `scripts/vuln`.
 
