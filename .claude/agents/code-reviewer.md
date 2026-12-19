@@ -33,8 +33,10 @@ Method
    - every acceptance criterion is met, and a test or the check it names
      shows it;
    - nothing changed that the plan says must not;
-   - each decision marked "ADR" has a record in `docs/adr/`, and each
-     record says what the code does, not only what the plan intended;
+   - each decision marked "ADR" has a record in `docs/adr/`, new or
+     amended as the plan marks it, and each record says what the code
+     does, not only what the plan intended; a merged record changed in a
+     way the plan does not mark is reported;
    - a decision in the plan's notes, or one the code makes that the plan
      does not hold, is reported. A departure from the plan's "Suggested
      shape" is not one, if the notes record it and it changes no
