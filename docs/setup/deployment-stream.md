@@ -2,11 +2,11 @@
 
 Local and public staging are built (`docs/staging.md`): the images, the
 stack files, the Caddyfile, the secrets and the deploy script that
-production will use too. Before starting, read D-06, D-09, D-44, D-47,
-D-49, D-50, "Stopping a server" in `docs/live-updates.md`, and the open
-item O-32.
+production will use too. Before starting, read `docs/staging.md`,
+`docs/deployment-host.md`, the deployment records in `docs/adr/` (ADR 36 and
+ADRs 42 to 58), and "Stopping a server" in `docs/live-updates.md`.
 
-The build order ends with four deployment steps (D-47, D-51). Steps 9 to
+The build order ends with four deployment steps. Steps 9 to
 11 are built and proven on public staging, because the production host
 cannot be reached for now: step 9 deploys one backend, from images CI
 publishes, by a script given a version tag; step 10 makes deployment
@@ -16,8 +16,8 @@ hand, and confirms steps 10 and 11 on it. Steps 10 and 11 are learning
 goals: explain the reasoning while building each of the three, since
 understanding it is a goal, not only having it work.
 
-D-47 and D-50 hold the agreed approach. This file holds only what a session
-needs beyond those decisions.
+`docs/staging.md` and the deployment records hold the agreed approach. This
+file holds only what a session needs beyond them.
 
 ## Environments
 
@@ -28,12 +28,12 @@ needs beyond those decisions.
   production images: `docs/staging.md`. Local staging, and public
   staging, the same stack under a real name, are built.
 - **Production:** the production host, which an external party may provide.
-  D-47 ("Docker Swarm") says what is always needed of it and what has a
+  `docs/deployment-host.md` says what is always needed of it and what has a
   fallback.
 
 Every environment shares `deploy/stack.yaml`, with a small file of
 differences: local staging has its own, and public staging and production
-share one, with values stored in the swarm for each (D-47).
+share one, with values stored in the swarm for each (`docs/staging.md`).
 
 All work on the deployment process is done on the development machine. The
 production host is touched only in a separate, later step (step 12), once the setup
@@ -103,15 +103,33 @@ development machine:
 ## Step 10
 
 Finished and proven on public staging: the deployer started by hand, and
-polling (ADRs 48 to 52, `docs/staging.md`). D-47's stage two holds the
-design.
+polling (ADRs 48 to 52, `docs/staging.md`).
 
 ## Step 11
 
-D-47's stage three holds the design. It is built on public staging; with
-Swarm already in place it is configuration and proof. One backend updated
-start-first is the default; two running all the time must be tested and
-shown to work with no fault.
+Built on public staging; with Swarm already in place it is configuration
+and proof. The design:
+
+- A deploy starts a backend on the new version and waits for it to report
+  ready before the old one is told to stop. The old one shuts down
+  gracefully (`docs/live-updates.md`, "Stopping a server"), and its streams
+  reconnect to the new one at once. Swarm's rolling update performs the
+  switch; the spike moved every stream within about 20 ms, with no failed
+  call.
+- One backend is the default, and a second exists only during a deploy,
+  started first. Two running all the time is supported and must be tested
+  and shown to work with no fault. Caddy spreads calls across the two and
+  sends none to an instance that is not yet ready or is stopping.
+- Old and new backends share one database during a deploy, and at most two
+  backend versions run together. A migration must leave the schema usable
+  by the version still running (ADR 58).
+- A page is never newer than a backend that may answer it: the frontend is
+  published only once every backend is on the new version. A rollback goes
+  the other way: frontend first, then backends.
+- A page older than the backend works by default. Pages the backend must
+  refuse, and the reload prompt, are built (ADRs 53 and 57).
+- Proof: deploy while a game is in play; nobody is disconnected for longer
+  than a stream takes to reconnect, and no move is lost.
 
 Built: the backend refuses a page older than its compatibility number with
 `CLIENT_TOO_OLD`, the page shows a screen asking for a reload, and the lint
@@ -130,7 +148,6 @@ staging, a deploy while a game is in play.
 
 Open points:
 
-- O-32.
 - `failure_action: rollback` on the backends' update, which the spike did
   not try, so that a failed update restores the previous backends by itself
   where today it pauses. To weigh when designed, not decided.

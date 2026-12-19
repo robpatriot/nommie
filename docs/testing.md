@@ -43,7 +43,7 @@ exit codes.
   - `--deploy`: the staging check, the tests of `internal/stagingcheck`,
     which deploy the stack and check it as a whole.
   - `--browser`: real browsers, with Playwright, in `web/e2e/`: a whole
-    game (`docs/game-room.md`), and the tests of network faults, which cut
+    game (`docs/game-room.md`), with a player on each backend, and the tests of network faults, which cut
     one person's path to the site (`docs/live-state.md`, "Testing").
   - `--release`: the release test, real deploys of versions with
     `deploy/deploy-version`, a rollback among them, from a temporary
@@ -141,6 +141,9 @@ exit codes.
 - The run covers the packages that hold integration tests, and their unit
   tests run again with them, so a plain run, which runs both tiers, runs
   those unit tests twice.
+
+- The stream test across two backends: a move made through one arrives on
+  a stream held by the other. It is a Go integration test and needs no browser.
 
 ## Go
 - The simulator's tests (`internal/simulator`, `cmd/simulator`) run only

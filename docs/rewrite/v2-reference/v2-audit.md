@@ -3,7 +3,7 @@
 **Subject:** the nommie-v2 codebase, kept in a separate repository checked out beside this one (last commit 2026-04-10). All file paths are relative to that repository's root unless stated otherwise.
 **Written:** 2026-12-02.
 
-This document describes v2 and the problems found in it. It is reference material, not a set of instructions; what to build is recorded in `../decisions.md`.
+This document describes v2 and the problems found in it. It is reference material, not a set of instructions; what to build is recorded in `docs/adr/` and the topic documents under `docs/`.
 
 ## How to read it
 

@@ -45,8 +45,8 @@ decision was under 1 ms.
 
 - **No AI player targets an individual opponent.** While its own bid can
   be made, a player counts only its own score.
-- **A ported player stays faithful to v2, weaknesses included,** so that
-  it is a different opponent. An improvement is a unit of its own, measured
+- **A ported player keeps its weaknesses,** so that it is a different
+  opponent. An improvement is a unit of its own, measured
   and with a raised version.
 - **Every piece of reasoning is a setting, and so is every number it
   uses.** A piece of reasoning has a switch only while its worth is in
@@ -209,8 +209,8 @@ What a new attempt would need is the point of each line.
   Tactician, allowing for undealt cards in the chance that an opponent is
   void (about +0.4); for Heuristic, never choosing no trumps (+0.3 to
   +0.9) and not playing a trump that cannot win while it needs tricks
-  (+0.7 to +1.5). A ported player stays faithful to v2, weaknesses
-  included, so an improvement is a unit of its own with a raised version.
+  (+0.7 to +1.5). A ported player keeps its weaknesses, so an improvement
+  is a unit of its own with a raised version.
 
 ## Every idea, and where it stands
 
