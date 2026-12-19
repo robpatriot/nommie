@@ -57,7 +57,7 @@ export function TableActions({
         </button>
       )}
       {(host || user.admin) && (
-        <DeleteButton control={control} className={controls.quiet} />
+        <DeleteButton control={control} className={controls.danger} />
       )}
     </div>
   );

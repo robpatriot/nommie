@@ -115,6 +115,67 @@ describe("the brand's menu link to Admin", () => {
   );
 });
 
+describe("the brand's menu items", () => {
+  const menuLinks = () =>
+    within(brandButton().nextElementSibling as HTMLElement).getAllByRole(
+      "link",
+    );
+
+  it("are Lobby, Guide and History, in that order, for anyone else", async () => {
+    const s = setup("/", false);
+    await s.load();
+    fireEvent.click(brandButton());
+    expect(menuLinks().map((link) => link.textContent)).toEqual([
+      t("header.brand.lobby"),
+      t("header.brand.guide"),
+      t("header.history"),
+    ]);
+  });
+
+  it("are Lobby, Guide, History and Admin, in that order, for an admin", async () => {
+    const s = setup("/", true);
+    await s.load();
+    fireEvent.click(brandButton());
+    expect(menuLinks().map((link) => link.textContent)).toEqual([
+      t("header.brand.lobby"),
+      t("header.brand.guide"),
+      t("header.history"),
+      t("header.brand.admin"),
+    ]);
+  });
+
+  it("have History linking to /history", async () => {
+    const s = setup("/", false);
+    await s.load();
+    fireEvent.click(brandButton());
+    expect(
+      within(banner())
+        .getByRole("link", { name: t("header.history") })
+        .getAttribute("href"),
+    ).toBe("/history");
+  });
+
+  it("mark History as the current page at /history, and not at the lobby", async () => {
+    const at = setup("/history", false);
+    await at.load();
+    fireEvent.click(brandButton());
+    const link = within(
+      brandButton().nextElementSibling as HTMLElement,
+    ).getByRole("link", { name: t("header.history") });
+    expect(link.getAttribute("aria-current")).toBe("page");
+  });
+
+  it("leave History unmarked at the lobby", async () => {
+    const s = setup("/", false);
+    await s.load();
+    fireEvent.click(brandButton());
+    const link = within(
+      brandButton().nextElementSibling as HTMLElement,
+    ).getByRole("link", { name: t("header.history") });
+    expect(link.getAttribute("aria-current")).toBeNull();
+  });
+});
+
 describe("the header's trail", () => {
   it.each(["/admin/users", "/admin/audit"])(
     "reads Lobby / Admin at %s, Lobby linking to /",

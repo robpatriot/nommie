@@ -45,9 +45,11 @@ pauses on).
 - **Language:** with a locale chosen, the page and the document's `lang` are
   in it; with "browser", the browser's languages decide
   (`docs/web-app.md`, "Text and languages").
-- **Colour scheme:** light or dark is set as the root element's inline
-  `color-scheme`, which the tokens' `light-dark()` follow; with system it is
-  unset and the device decides.
+- **Colour scheme:** light or dark is set as the root element's
+  `data-scheme` (`light`, `dark`), which rules in `tokens.css` turn into
+  the root's `color-scheme`, which the tokens' `light-dark()` follow; with
+  system it is absent and the device decides. No inline `color-scheme` is
+  set: why is in `docs/web-app.md`, "Styles".
 - **Theme:** High Roller and Oldtime are set as the root's `data-theme`
   (`high_roller`, `oldtime`); Standard has none. Every difference is in the
   styles (`docs/web-app.md`, "Styles"); no component reads the theme but
@@ -67,13 +69,13 @@ settings overwrite it.
 
 - The store starts from it, so the loading line is in the chosen language.
 - An inline script in the head of `web/index.html` sets the root's
-  `color-scheme` and `data-theme` from it before the first paint, so a dark
+  `data-scheme` and `data-theme` from it before the first paint, so a dark
   choice on a light device, or a theme, does not flash. It reads only those
   two entries, each alone having its effect. It is classic, not a module, and sits before
   any stylesheet or module script.
 - Any other content of an entry is ignored, and a storage that throws
   on every call changes nothing else.
-- Signed out, every entry is removed and the root's `color-scheme` and
+- Signed out, every entry is removed and the root's `data-scheme` and
   `data-theme` are unset, so the sign-in page is in Standard. Each tab does this for itself when it learns it is signed out.
 
 ## The settings page

@@ -218,7 +218,7 @@ function OverActions({ user, control }: { user: User; control: RoomControl }) {
     <div className={styles.actions}>
       <LeaveButton control={control} body={null} className={controls.quiet} />
       {user.admin && (
-        <DeleteButton control={control} className={controls.quiet} />
+        <DeleteButton control={control} className={controls.danger} />
       )}
     </div>
   );

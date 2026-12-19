@@ -237,10 +237,7 @@
       "free": "Wartet auf Spieler",
       "ready": "Bereit",
       "notReady": "Nicht bereit",
-      "ai": "KI-Spieler",
-      "human": "Menschlicher Spieler",
       "open": "Freier Platz",
-      "yours": "Dein Platz",
       "host": "Gastgeber",
       "remove": "{name} entfernen"
     },
@@ -373,7 +370,7 @@
       "none": "Noch kein Stich gespielt"
     },
     "history": {
-      "button": "Verlauf",
+      "button": "Punkteblatt",
       "title": "Punkteblatt",
       "close": "Schließen",
       "none": "Noch keine Runde beendet",

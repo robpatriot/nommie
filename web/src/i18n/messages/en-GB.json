@@ -237,10 +237,7 @@
       "free": "Waiting for player",
       "ready": "Ready",
       "notReady": "Not ready",
-      "ai": "AI player",
-      "human": "Human player",
       "open": "Open seat",
-      "yours": "Your seat",
       "host": "Host",
       "remove": "Remove {name}"
     },
@@ -373,7 +370,7 @@
       "none": "No trick completed yet"
     },
     "history": {
-      "button": "History",
+      "button": "Score sheet",
       "title": "Score sheet",
       "close": "Close",
       "none": "No completed rounds yet",

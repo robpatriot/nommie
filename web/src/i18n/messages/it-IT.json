@@ -237,10 +237,7 @@
       "free": "In attesa di un giocatore",
       "ready": "Pronto",
       "notReady": "Non pronto",
-      "ai": "Giocatore IA",
-      "human": "Giocatore umano",
       "open": "Posto libero",
-      "yours": "Il tuo posto",
       "host": "Host",
       "remove": "Rimuovi {name}"
     },
@@ -373,7 +370,7 @@
       "none": "Nessuna presa completata finora"
     },
     "history": {
-      "button": "Cronologia",
+      "button": "Foglio dei punti",
       "title": "Foglio dei punti",
       "close": "Chiudi",
       "none": "Nessuna mano completata finora",

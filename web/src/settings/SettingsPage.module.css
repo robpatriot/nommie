@@ -2,7 +2,8 @@
 .page {
   display: grid;
   gap: var(--space-6);
-  max-width: var(--page-width-medium);
+  align-content: start;
+  width: min(100%, var(--page-width-medium));
   margin: 0 auto;
   padding: var(--space-8) var(--space-4);
 }

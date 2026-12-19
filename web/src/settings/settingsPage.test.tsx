@@ -23,7 +23,7 @@ import {
 import { renderApp, t } from "../test/renderApp";
 
 afterEach(() => {
-  document.documentElement.style.removeProperty("color-scheme");
+  document.documentElement.removeAttribute("data-scheme");
   delete document.documentElement.dataset.theme;
 });
 

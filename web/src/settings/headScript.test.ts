@@ -18,7 +18,8 @@ function execute(names: string[], body: string, args: unknown[]) {
 
 /** What the script set on the root. */
 interface Effect {
-  scheme: string;
+  /** Undefined when no scheme was set. */
+  scheme: string | undefined;
   /** Undefined when no theme was set. */
   theme: string | undefined;
 }
@@ -31,7 +32,9 @@ function rootOf() {
 }
 
 function effect(root: ReturnType<typeof rootOf>): Effect {
-  return { scheme: root.style.colorScheme, theme: root.dataset.theme };
+  // The scheme is chosen by the attribute alone, never by an inline style.
+  expect(root.style.colorScheme).toBe("");
+  return { scheme: root.dataset.scheme, theme: root.dataset.theme };
 }
 
 /** Runs the script in a document whose storage is `storage`. */
@@ -43,7 +46,7 @@ function runBoth(storage: unknown): Effect {
 }
 
 /** The colour scheme the script set. */
-function run(storage: unknown): string {
+function run(storage: unknown): string | undefined {
   return runBoth(storage).scheme;
 }
 
@@ -79,7 +82,7 @@ describe("the script in the head of index.html", () => {
   it.each([null, "system", "blue", "", "Dark", "DARK", " dark"])(
     "sets nothing when the entry is %j",
     (value) => {
-      expect(run(holding(value))).toBe("");
+      expect(run(holding(value))).toBeUndefined();
     },
   );
 
@@ -107,7 +110,7 @@ describe("the script in the head of index.html", () => {
   it("sets the theme alone when the colour scheme entry is absent or not a choice", () => {
     for (const scheme of [null, "system", "blue", ""]) {
       expect(runBoth(holdingEntries(scheme, "oldtime"))).toEqual({
-        scheme: "",
+        scheme: undefined,
         theme: "oldtime",
       });
     }
@@ -150,7 +153,7 @@ describe("the script in the head of index.html", () => {
       },
     };
     expect(() => run(storage)).not.toThrow();
-    expect(runBoth(storage)).toEqual({ scheme: "", theme: undefined });
+    expect(runBoth(storage)).toEqual({ scheme: undefined, theme: undefined });
   });
 
   it("sets nothing and throws nothing when only the second read throws", () => {
@@ -180,6 +183,6 @@ describe("the script in the head of index.html", () => {
         document,
       ]);
     }).not.toThrow();
-    expect(effect(root)).toEqual({ scheme: "", theme: undefined });
+    expect(effect(root)).toEqual({ scheme: undefined, theme: undefined });
   });
 });
