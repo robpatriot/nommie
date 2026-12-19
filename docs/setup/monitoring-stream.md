@@ -1,7 +1,8 @@
 # Monitoring: where it stands
 
 Logs, metrics and dashboards, run in the worktree `metrics-monitoring`.
-Logs into Loki are built: `docs/monitoring.md` describes them, and
+Logs into Loki are built, and Grafana on local staging, signing in through
+the fake provider: `docs/monitoring.md` describes them, and
 `docs/future-ideas.md`, "Monitoring", holds what follows (Prometheus with
 the Postgres exporter, then tracing, and the first alerts).
 
@@ -11,8 +12,20 @@ the Postgres exporter, then tracing, and the first alerts).
    December 2026, a week after monitoring started on public staging
    (`docker system df -v`). If it is more than the disk can spare over 30
    days, raise retention.
-2. **The design of the Grafana unit,** with what is agreed and rejected for
-   it below.
+2. **The design of Grafana on public environments,** the second of the two
+   Grafana units. Local staging rehearses all of it but what is listed
+   here, which the unit settles:
+   - a Google OAuth client of Grafana's own, and whether Grafana uses its
+     Google provider or the generic one it uses with the fake provider on
+     local staging;
+   - the hostname, its DNS record and its certificate, in
+     `deploy/grafana-site.public`, a comment alone until then;
+   - the allowed email as a stored value of the environment, and the role
+     rule built from it (on local staging it is written into
+     `deploy/monitoring.local.yaml`);
+   - Grafana's client secret, which `deploy/monitoring` makes only for
+     `local`;
+   - the image-update open point below.
 
 ## Agreed for Grafana
 
@@ -22,8 +35,6 @@ the Postgres exporter, then tracing, and the first alerts).
 - **Grafana is reached through Caddy on a hostname of its own,** signed in
   with Grafana's own Google sign-in: an OAuth client of its own, its secret
   a swarm secret, the password form off, one allowed email. No backend code.
-  Grafana shares no network with Alloy, so the piece facing the internet is
-  never one hop from the socket.
 
 ## Rejected, not to reopen without asking
 
@@ -44,7 +55,8 @@ the Postgres exporter, then tracing, and the first alerts).
   `deploy/compose.yaml` and `deploy/compose.dev.yaml`, which are run with
   `docker compose`, and pass for one of them. A Dockerfile per image holding
   only a `FROM` line was rejected: two images built and published that add
-  nothing. Settle it in the Grafana unit, whose image faces the internet.
+  nothing. Settle it in the public Grafana unit, whose image faces the
+  internet.
 - **Retention:** 30 days in every environment, no limit on size, until
   the size check above says otherwise.
 - **Later units:** Prometheus finding each backend, by Swarm's DNS name
@@ -68,10 +80,14 @@ the Postgres exporter, then tracing, and the first alerts).
 On local staging, Docker Desktop, 2026-12-19:
 
 - **Memory,** peak over a whole run of `scripts/test e2e --monitoring`:
-  Loki 98 MiB (limit 512M), Alloy 61 MiB (limit 256M). Idle, about 50 MiB
+  Grafana 265 MiB (limit 512M), Loki 98 MiB (limit 512M), Alloy 57 MiB
+  (limit 256M). Idle, Grafana about 250 MiB, Loki and Alloy about 50 MiB
   each.
-- **`scripts/test e2e --monitoring`:** about 5m20s, staging's start
-  included.
+- **`scripts/test e2e --monitoring`:** about 10m20s, staging's start
+  included; the Go tests 578 s. The longest: the lines across `down` and
+  `up` 52 s, `scripts/staging reset` under monitoring 48 s, the stranger's
+  stack 38 s, the site down and up under Grafana 37 s, monitoring with no
+  site 32 s.
 - **The jobs' lines:** none of four deploys' migration or publish lines
   reached Loki; they exit within a second, between Alloy's looks. The need
   is in `docs/future-ideas.md`, "Monitoring".

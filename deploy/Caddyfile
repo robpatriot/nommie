@@ -17,6 +17,10 @@
 	import /etc/caddy/dynamic-dns
 }
 
+# Grafana's site, on a name of its own, on an environment that has one; a
+# comment alone on any other.
+import /etc/caddy/grafana-site
+
 {$SITE_ADDRESS} {
 	encode zstd gzip
 

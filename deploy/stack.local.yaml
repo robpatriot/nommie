@@ -41,8 +41,14 @@ services:
       - nommie-local-secret
       - -redirect-url
       - https://localhost:8443/api/auth/callback/google
+      # Grafana, of monitoring's stack, a client of its own.
+      - -client
+      - grafana-local,grafana-local-secret,https://grafana.localhost:8443/login/generic_oauth
     networks:
       default:
+        aliases: [fakeidp.localhost]
+      # Grafana reaches the token endpoint at the address the browser uses.
+      grafana:
         aliases: [fakeidp.localhost]
     # A Swarm service cannot publish on loopback alone, so another machine
     # on the same network can sign in here as anyone. Accepted: the data is

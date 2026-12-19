@@ -7,7 +7,8 @@
 #      before it changes anything, and work out the order from the commit
 #      times of the backend's image running now and of the target's
 #      (deploy/order);
-#   1. on a first deploy, the main stack, so that Postgres and the network
+#   1. make the network Caddy shares with Grafana when it is missing, and
+#      on a first deploy, the main stack, so that Postgres and the network
 #      exist (the backends restart until the migration has run);
 #   2. wait until Postgres is running and healthy;
 #   3. the migration job, and its result;
@@ -148,8 +149,9 @@ export BACKEND_REPLICAS=${BACKEND_REPLICAS:-1}
 export STACK=nommie-$env_name
 CADDYFILE_HASH=$(sha256sum Caddyfile | cut -c1-12)
 DYNAMIC_DNS_HASH=$(sha256sum "dynamic-dns.$DIFFERENCES" | cut -c1-12)
+GRAFANA_SITE_HASH=$(sha256sum "grafana-site.$DIFFERENCES" | cut -c1-12)
 CADDY_TAG=$(sha256sum Dockerfile.caddy | cut -c1-12)
-export CADDYFILE_HASH DYNAMIC_DNS_HASH CADDY_TAG
+export CADDYFILE_HASH DYNAMIC_DNS_HASH GRAFANA_SITE_HASH CADDY_TAG
 
 # A step that has not finished in this time has failed: an image that is
 # missing, for one, leaves its task pending for ever.
@@ -387,6 +389,17 @@ if running=$(docker service inspect "${STACK}_backend" \
       order=ordinary
       ;;
   esac
+fi
+
+# The network Caddy shares with Grafana belongs to neither stack, so that
+# either is removed without the other; deploy/monitoring makes it too. One
+# made by that script in the same moment is no failure. A deploy does
+# nothing else for monitoring: it never starts, waits for or checks it.
+if ! docker network inspect "$STACK-grafana" >/dev/null 2>&1 &&
+  ! made=$(docker network create --driver overlay "$STACK-grafana" 2>&1) &&
+  ! docker network inspect "$STACK-grafana" >/dev/null 2>&1; then
+  log "the network $STACK-grafana cannot be made: $made"
+  exit 1
 fi
 
 if ! docker network inspect "${STACK}_default" >/dev/null 2>&1; then

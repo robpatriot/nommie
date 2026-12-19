@@ -20,6 +20,7 @@
 !deploy/Caddyfile
 !deploy/Dockerfile.caddy
 !deploy/dynamic-dns.*
+!deploy/grafana-site.*
 !deploy/stack.yaml
 !deploy/stack.*.yaml
 !deploy/migrate.yaml
@@ -27,6 +28,9 @@
 !deploy/publish.yaml
 !deploy/monitoring
 !deploy/monitoring.yaml
+!deploy/monitoring.*.yaml
+!deploy/grafana.ini
+!deploy/grafana-datasources.yaml
 !deploy/loki-config.yaml
 !deploy/alloy-config.alloy
 deploy/*.env

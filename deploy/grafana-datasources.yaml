@@ -1,0 +1,10 @@
+# Grafana's one data source, set here and not editable in its pages.
+apiVersion: 1
+datasources:
+  - name: Loki
+    type: loki
+    uid: loki
+    access: proxy
+    url: http://loki:3100
+    isDefault: true
+    editable: false

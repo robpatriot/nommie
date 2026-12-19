@@ -244,7 +244,7 @@ func newPublishedWith(t *testing.T, o publishedOpts) *published {
 			files = append(files, name)
 		}
 		delete(written, "deploy")
-		for _, name := range []string{"Caddyfile", "dynamic-dns.public", "dynamic-dns.local"} {
+		for _, name := range []string{"Caddyfile", "dynamic-dns.public", "dynamic-dns.local", "grafana-site.public", "grafana-site.local"} {
 			written[name] = "# " + name + "\n"
 			files = append(files, name)
 		}

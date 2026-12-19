@@ -192,9 +192,13 @@ Reopening any of these is a decision to raise first.
   once `staging` is required.
 - The `monitoring` job: about 6.5 minutes on its first run (19 December
   2026), 368 s of it `scripts/test e2e --monitoring`, which builds the
-  images and starts staging before its tests. It is no required check and
+  images and starts staging before its tests, before Grafana joined it.
+  It is no required check and
   nothing needs it, so it costs runner minutes, not time to merge. Locally
-  the part took 320 s, of which the Go tests took about 290 s, mostly
+  the part took 320 s then, and with Grafana's tests 617 s, of which the
+  Go tests took 578 s; its time limit is now 20 minutes and the job's 30.
+  Grafana's two tests that take the site down and up again add about
+  85 s. Before Grafana the Go tests' time was mostly
   waiting: `TestMonitoringLinesSurviveDownAndUp` 49 s,
   `TestMonitoringOnlyTheEnvironmentsStacksArrive` 37 s (a fixed 30 s wait
   to show that a stranger's line never arrives),

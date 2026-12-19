@@ -1,27 +1,29 @@
 # Monitoring
 
 Monitoring keeps the logs of an environment's containers, so that they can
-still be searched after those containers are gone. Two services run in a
+still be searched after those containers are gone. Three services run in a
 stack of their own, `nommie-<environment>-monitoring`
 (`deploy/monitoring.yaml`):
 
 - **Alloy** reads the logs of the environment's containers through the
   host's Docker socket and sends them to Loki.
 - **Loki** stores them on a volume and answers queries.
+- **Grafana** shows them in a browser. It runs on local staging alone so
+  far; elsewhere it is defined with no replica.
 
 Monitoring is optional. No site deploy starts, waits for or checks it, and
 it takes no deploy lock, so it can be started or stopped while a deploy
 runs. The site runs the same without it, and production may run without it.
-Nothing of it is reachable from outside the host: no port is published, and
-Loki is reached only on monitoring's own network, which is why nothing signs
-in to it.
+No port is published. Loki is reached only on monitoring's own networks,
+which is why nothing signs in to it; Grafana is reached through the site's
+Caddy and signs in through an identity provider.
 
 ## The command
 
 | Command | What it does |
 |---|---|
-| `deploy/monitoring <environment> up` | Deploys the stack, or updates it to the checkout's files, pulling an image the host lacks; returns once Loki is ready. Run again with nothing changed, it replaces nothing |
-| `deploy/monitoring <environment> down` | Removes the stack; the volumes, and so the logs, are kept |
+| `deploy/monitoring <environment> up` | Makes the network shared with Caddy and, on local staging, Grafana's client secret, when missing; deploys the stack, or updates it to the checkout's files, pulling an image the host lacks; returns once Loki, Alloy and, where it runs, Grafana are ready. Run again with nothing changed, it replaces nothing |
+| `deploy/monitoring <environment> down` | Removes the stack; the volumes, and so the logs and Grafana's database, are kept, and so are the shared network and the secret |
 | `deploy/monitoring <environment> logs <service>\|<LogQL> [flags]` | Prints lines from Loki, through `logcli query` in a throwaway container |
 
 The deployer's image runs the same command, so it needs no checkout:
@@ -57,6 +59,59 @@ deploy/monitoring staging logs backend --output=jsonl --include-common-labels
 Without `--since` logcli looks back one hour, and without `--limit` it
 prints 30 lines.
 
+## Grafana
+
+On local staging Grafana is at `https://grafana.localhost:8443`, behind the
+site's Caddy (`deploy/grafana-site.local`). While monitoring is down that
+address answers 502 and the site is untouched.
+
+It signs in through the site's fake identity provider, which serves Grafana
+as a client of its own (`docs/sign-in.md`). One email is let in, as Admin:
+`admin@example.test`, the site's admin on local staging. Any other email is
+refused and gets no account. The password form, basic auth and anonymous
+access are off, and no first admin is made. Grafana's login name is the
+provider's subject, not the email, and its `settings` logger writes only
+warnings, since at level info it lists every setting, the allowed email
+among them: so Grafana's own lines hold no email.
+
+Loki is its one data source, uid `loki`, set from
+`deploy/grafana-datasources.yaml` and not editable in Grafana. Logs are read
+in Explore. Grafana asks nothing of the internet: usage reports, update
+checks, news, Gravatar, the plugin catalogue, external snapshots and public
+dashboards are off (`deploy/grafana.ini`).
+
+What is the same everywhere is in `deploy/grafana.ini`; the address and
+the sign-in are in the environment's file of differences,
+`deploy/monitoring.local.yaml`, which `deploy/monitoring` adds for `local`
+alone, with one replica.
+
+### Networks
+
+| Network | Who is on it |
+|---|---|
+| `nommie-<environment>-monitoring_default` | Loki, Alloy |
+| `nommie-<environment>-monitoring_loki` | Loki, Grafana |
+| `nommie-<environment>-grafana` | Grafana, the site's Caddy and, on local staging, the fake provider |
+
+Grafana shares no network with Alloy, so the piece facing users is never one
+hop from the Docker socket, nor with Postgres or the backends.
+
+`nommie-<environment>-grafana` belongs to neither stack: `deploy/deploy` and
+`deploy/monitoring up` each make it when it is missing, so either stack is
+started and removed without the other. `scripts/staging reset` removes it
+unless monitoring runs; on a public environment nothing removes it.
+
+### The client secret
+
+On local staging Grafana's client secret is the swarm secret
+`nommie-local-monitoring_grafana_client_secret`, with the throwaway value
+the fake provider is given in `deploy/stack.local.yaml`. `up` makes it when
+it is missing. Nothing removes it; to do so by hand, after `down`:
+
+```
+docker secret rm nommie-local-monitoring_grafana_client_secret
+```
+
 ## What is kept
 
 Alloy keeps the containers of the environment's stacks, `<stack>`,
@@ -72,7 +127,7 @@ Each line carries two labels:
   `nommie-staging-migrate`;
 - `service`: the service's name without the stack's, such as `backend`,
   `caddy`, `postgres`, `poller`, `fakeidp`, `migrate`, `publish`, `loki`,
-  `alloy`, or `automatic-deploy`.
+  `alloy`, `grafana`, or `automatic-deploy`.
 
 The Swarm task that wrote it, `task`, is structured metadata rather than a
 label: every deploy makes new tasks, and as a label each would add a stream
@@ -103,26 +158,35 @@ restart of Alloy.
 
 ## Who runs as root
 
-Loki runs as its image's user, 10001. Alloy runs as root, since it holds the
-host's Docker socket, and holding it amounts to root on the host, as for the
-poller (`docs/staging.md`, "Who runs as root"). Both have a read-only root
-filesystem, every capability dropped and a memory limit.
+Loki runs as its image's user, 10001, and Grafana as its image's, 472.
+Alloy runs as root, since it holds the host's Docker socket, and holding it
+amounts to root on the host, as for the poller (`docs/staging.md`, "Who
+runs as root"). All three have a read-only root filesystem, every
+capability dropped and a memory limit; Grafana writes only to its volume
+and to a `tmpfs` at `/tmp`.
 
 ## Where the data is
 
-The volumes `nommie-<environment>-monitoring_loki-data`, Loki's store, and
+The volumes `nommie-<environment>-monitoring_loki-data`, Loki's store,
 `nommie-<environment>-monitoring_alloy-data`, how far Alloy has read each
-container's log. `down` keeps both. To remove the logs, after `down`:
+container's log, and `nommie-<environment>-monitoring_grafana-data`,
+Grafana's database: its users and any dashboard made by hand. `down` keeps
+all three. To remove the logs, after `down`:
 
 ```
 docker volume rm nommie-<environment>-monitoring_loki-data \
   nommie-<environment>-monitoring_alloy-data
 ```
 
+and `nommie-<environment>-monitoring_grafana-data` likewise to start
+Grafana afresh.
+
 ## Updating an image
 
-The images are the stock `grafana/loki` and `grafana/alloy`, pinned by
-version in `deploy/monitoring.yaml`. Dependabot does not read that file, so
+The images are the stock `grafana/loki`, `grafana/alloy` and
+`grafana/grafana`, pinned by version in `deploy/monitoring.yaml`. Grafana's
+is the full image: the `-slim` tags lack the Loki plugin, and the
+`-distroless` ones the shell its entrypoint and health check need. Dependabot does not read that file, so
 they are updated by hand: change the version there, then run `up`. `logs`
 runs `grafana/logcli` at the version of Loki's image, read from the same
 file.

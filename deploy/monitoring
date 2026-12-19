@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Monitoring of one environment: Loki, which keeps the logs of the
-# environment's containers, and Alloy, which reads them through the host's
-# Docker and sends them to Loki. It is a stack of its own,
+# environment's containers, Alloy, which reads them through the host's
+# Docker and sends them to Loki, and, on local staging alone so far, Grafana,
+# at https://grafana.localhost:8443. It is a stack of its own,
 # nommie-<environment>-monitoring (monitoring.yaml), and optional: no site
 # deploy starts, waits for or checks it, and the site runs the same without
 # it. This command alone deploys, updates and removes it.
@@ -11,18 +12,22 @@
 #   deploy/monitoring <environment> logs <service>|<LogQL> [logcli flags]
 #
 # up     deploys the stack, or updates it to this checkout's files, pulling
-#        an image the host does not hold, and waits until Loki is ready.
+#        an image the host does not hold, and waits until Loki, Alloy and,
+#        where it runs, Grafana are ready. It first makes, when missing, the
+#        network Grafana shares with the site's Caddy, nommie-<environment>-
+#        grafana, and on local staging Grafana's client secret,
+#        <stack>_grafana_client_secret, with its throwaway value.
 #        Run again with nothing changed, it replaces nothing.
 # down   removes the stack and keeps its volumes, so that the logs are there
-#        at the next up.
+#        at the next up, and keeps the shared network and the secret.
 # logs   prints the lines of a service, such as backend, or of a LogQL query,
 #        an argument that begins with {, taken as written. Every later
 #        argument goes to `logcli query` unchanged: --since, --limit,
 #        --output=jsonl, --forward and the rest.
 #
 # It reads no stored value and no secret, so it works the same for local
-# staging and for a public environment. It takes no deploy lock, so it can
-# run while a deploy does.
+# staging and for a public environment but for Grafana. It takes no deploy
+# lock, so it can run while a deploy does.
 #
 # Exit: 0 done, 1 failed, 2 usage error.
 set -euo pipefail
@@ -51,9 +56,21 @@ network=${stack}_default
 # so that a changed file replaces its service and an unchanged one does not.
 LOKI_CONFIG_HASH=$(sha256sum loki-config.yaml | cut -c1-12)
 ALLOY_CONFIG_HASH=$(sha256sum alloy-config.alloy | cut -c1-12)
-export LOKI_CONFIG_HASH ALLOY_CONFIG_HASH
+GRAFANA_CONFIG_HASH=$(sha256sum grafana.ini | cut -c1-12)
+GRAFANA_DATASOURCES_HASH=$(sha256sum grafana-datasources.yaml | cut -c1-12)
+export LOKI_CONFIG_HASH ALLOY_CONFIG_HASH GRAFANA_CONFIG_HASH GRAFANA_DATASOURCES_HASH
 
-UP_TIMEOUT=120
+# Grafana runs on local staging alone, which has a file of differences.
+files=(-c monitoring.yaml)
+GRAFANA_REPLICAS=0
+if [ "$env_name" = local ]; then
+  files+=(-c monitoring.local.yaml)
+  GRAFANA_REPLICAS=1
+fi
+export GRAFANA_REPLICAS
+
+# Grafana's first start, on a new volume, sets up its database.
+UP_TIMEOUT=180
 DOWN_TIMEOUT=60
 
 # replicas SERVICE prints a service's replicas as running/wanted; Swarm
@@ -85,15 +102,40 @@ up() {
   local image
   # A pull that fails stops here with Docker's own message, where a task
   # left pending would only time out.
-  for image in $(docker stack config -c monitoring.yaml | sed -n 's/^ *image: //p'); do
+  for image in $(docker stack config "${files[@]}" | sed -n 's/^ *image: //p'); do
+    # Grafana's image is not needed where Grafana has no replica.
+    [[ $GRAFANA_REPLICAS != 0 || $image != grafana/grafana:* ]] || continue
     docker image inspect "$image" >/dev/null 2>&1 || docker pull --quiet "$image" >/dev/null
   done
+  # The network shared with the site's Caddy belongs to neither stack, so
+  # that either is removed without the other; deploy/deploy makes it too.
+  # One made by that script in the same moment is no failure.
+  local made
+  if ! docker network inspect "$STACK-grafana" >/dev/null 2>&1 &&
+    ! made=$(docker network create --driver overlay "$STACK-grafana" 2>&1) &&
+    ! docker network inspect "$STACK-grafana" >/dev/null 2>&1; then
+    log "the network $STACK-grafana cannot be made: $made"
+    exit 1
+  fi
+  # Local staging's client secret is throwaway, the value the fake provider
+  # is given in stack.local.yaml. Nothing removes it: a secret in use
+  # cannot be removed, and removing it with the site would tie the stacks
+  # together.
+  if [ "$env_name" = local ]; then
+    if ! docker secret inspect "${stack}_grafana_client_secret" >/dev/null 2>&1 &&
+      ! made=$(printf grafana-local-secret | docker secret create "${stack}_grafana_client_secret" - 2>&1) &&
+      ! docker secret inspect "${stack}_grafana_client_secret" >/dev/null 2>&1; then
+      log "the secret ${stack}_grafana_client_secret cannot be made: $made"
+      exit 1
+    fi
+  fi
   # The images are on the host: resolving them would pin each to a digest,
   # and replace a service whenever its tag was published again upstream.
   docker stack deploy --resolve-image never --prune --quiet --detach=true \
-    -c monitoring.yaml "$stack" >/dev/null
-  local service deadline=$((SECONDS + UP_TIMEOUT))
-  for service in loki alloy; do
+    "${files[@]}" "$stack" >/dev/null
+  local service services=(loki alloy) deadline=$((SECONDS + UP_TIMEOUT))
+  [ "$GRAFANA_REPLICAS" = 0 ] || services+=(grafana)
+  for service in "${services[@]}"; do
     until running "${stack}_$service"; do
       if ((SECONDS >= deadline)); then
         log "${stack}_$service is not running within ${UP_TIMEOUT}s ($(replicas "${stack}_$service")). Its recent log:"
@@ -118,9 +160,12 @@ down() {
   # Removal goes on after docker stack rm returns; the next up needs it
   # finished.
   local deadline=$((SECONDS + DOWN_TIMEOUT))
-  while docker network inspect "$network" >/dev/null 2>&1; do
-    ((SECONDS < deadline)) || { log "the network $network was not removed within ${DOWN_TIMEOUT}s"; exit 1; }
-    sleep 1
+  local net
+  for net in "$network" "${stack}_loki"; do
+    while docker network inspect "$net" >/dev/null 2>&1; do
+      ((SECONDS < deadline)) || { log "the network $net was not removed within ${DOWN_TIMEOUT}s"; exit 1; }
+      sleep 1
+    done
   done
   log "down: $stack; its volumes are kept"
 }

@@ -10,7 +10,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"net/http/cookiejar"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -27,12 +30,22 @@ const (
 	monNetwork = monStack + "_default"
 	monLoki    = monStack + "_loki"
 	monAlloy   = monStack + "_alloy"
+	monGrafana = monStack + "_grafana"
+	// monGrafanaNetwork is the network Caddy shares with Grafana, of
+	// neither stack.
+	monGrafanaNetwork = "nommie-local-grafana"
+	grafanaURL        = "https://grafana.localhost:8443"
+	// grafanaEmail is the one email allowed into Grafana on local staging.
+	grafanaEmail = "admin@example.test"
 	// monPlainStack is the stack of the site, whose lines are the ones the tests look for.
 	monPlainStack = "nommie-local"
 )
 
 // TestMain leaves local staging as it found it: monitoring stopped and its
-// volumes removed, so that a later run starts from nothing.
+// volumes removed, so that a later run starts from nothing. The network
+// shared with Caddy stays, since the running site is on it, and so does
+// Grafana's throwaway client secret, as scripts/staging down keeps the
+// site's.
 func TestMain(m *testing.M) {
 	code := m.Run()
 	root, err := filepath.Abs("../..")
@@ -41,7 +54,7 @@ func TestMain(m *testing.M) {
 		cmd.WaitDelay = 5 * time.Second
 		_, _ = cmd.CombinedOutput()
 	}
-	_, _ = docker(time.Minute, "volume", "rm", monStack+"_loki-data", monStack+"_alloy-data")
+	_, _ = docker(time.Minute, "volume", "rm", monStack+"_loki-data", monStack+"_alloy-data", monStack+"_grafana-data")
 	os.Exit(code)
 }
 
@@ -370,6 +383,7 @@ func monitoringSnapshot(t *testing.T) string {
 		mustDocker(t, "volume", "ls", "--format", "{{.Name}}"),
 		strings.Join(monitoringTasks(t, monLoki), ","),
 		strings.Join(monitoringTasks(t, monAlloy), ","),
+		strings.Join(monitoringTasks(t, monGrafana), ","),
 	}
 	return strings.Join(parts, "\n--\n")
 }
@@ -388,4 +402,52 @@ func ensureTwoBackendsAtEnd(t *testing.T) {
 			t.Errorf("the backends run %s at the end, found %s", got, tag)
 		}
 	})
+}
+
+// grafanaSignIn signs in to Grafana as the email through the fake identity
+// provider, with a new cookie jar: Grafana's sign-in sends the browser to
+// the provider, whose form is posted, and the provider sends it back. It
+// returns a client holding the jar, whatever Grafana made of the sign-in.
+func grafanaSignIn(ctx context.Context, email string) (*http.Client, error) {
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		return nil, err
+	}
+	first := newClient(jar)
+	first.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, grafanaURL+"/login/generic_oauth", nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := first.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("starting Grafana's sign-in: %w", err)
+	}
+	_ = resp.Body.Close()
+	location := resp.Header.Get("Location")
+	if resp.StatusCode < 300 || resp.StatusCode > 399 || location == "" {
+		return nil, fmt.Errorf("Grafana's sign-in answered %d with no redirect", resp.StatusCode)
+	}
+
+	form := url.Values{"email": {email}, "decision": {"allow"}}
+	req, err = http.NewRequestWithContext(ctx, http.MethodPost, location, strings.NewReader(form.Encode()))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	client := newClient(jar)
+	resp, err = client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("posting the provider's form: %w", err)
+	}
+	_, _ = io.Copy(io.Discard, resp.Body)
+	_ = resp.Body.Close()
+	return client, nil
+}
+
+// grafanaGet asks Grafana for a path with the client, and returns the status
+// and the body.
+func grafanaGet(t *testing.T, client *http.Client, path string) (int, string) {
+	t.Helper()
+	return grafanaDo(t, client, http.MethodGet, path, "")
 }

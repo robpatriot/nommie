@@ -32,7 +32,7 @@ func TestMonitoringUpDeploysTheStack(t *testing.T) {
 	if !stackListed(t, monStack) {
 		t.Errorf("the stack %s is not deployed", monStack)
 	}
-	for _, service := range []string{monLoki, monAlloy} {
+	for _, service := range []string{monLoki, monAlloy, monGrafana} {
 		if got := replicas(t, service); got != "1/1" {
 			t.Errorf("%s replicas = %s, want 1/1", service, got)
 		}
@@ -74,7 +74,13 @@ func TestMonitoringDownKeepsTheVolumes(t *testing.T) {
 	if networkExists(monNetwork) {
 		t.Errorf("the network %s is still there after down", monNetwork)
 	}
-	for _, volume := range []string{monStack + "_loki-data", monStack + "_alloy-data"} {
+	if !networkExists(monGrafanaNetwork) {
+		t.Errorf("down removed the network %s", monGrafanaNetwork)
+	}
+	if _, err := docker(30*time.Second, "secret", "inspect", monStack+"_grafana_client_secret"); err != nil {
+		t.Errorf("down removed the secret %s_grafana_client_secret: %v", monStack, err)
+	}
+	for _, volume := range []string{monStack + "_loki-data", monStack + "_alloy-data", monStack + "_grafana-data"} {
 		if !volumeExists(volume) {
 			t.Errorf("down removed the volume %s", volume)
 		}
@@ -83,7 +89,7 @@ func TestMonitoringDownKeepsTheVolumes(t *testing.T) {
 	if r := runMonitoring(t, 3*time.Minute, "local", "down"); r.code != 0 {
 		t.Errorf("down with no stack exited %d:\n%s", r.code, r.all())
 	}
-	for _, volume := range []string{monStack + "_loki-data", monStack + "_alloy-data"} {
+	for _, volume := range []string{monStack + "_loki-data", monStack + "_alloy-data", monStack + "_grafana-data"} {
 		if !volumeExists(volume) {
 			t.Errorf("the second down removed the volume %s", volume)
 		}
@@ -189,7 +195,7 @@ func TestMonitoringSiteDeployWithMonitoringStopped(t *testing.T) {
 func TestMonitoringSiteDeployReplacesNoMonitoringTask(t *testing.T) {
 	ensureTwoBackendsAtEnd(t)
 	monUp(t)
-	lokiBefore, alloyBefore := monitoringTasks(t, monLoki), monitoringTasks(t, monAlloy)
+	lokiBefore, alloyBefore, grafanaBefore := monitoringTasks(t, monLoki), monitoringTasks(t, monAlloy), monitoringTasks(t, monGrafana)
 	if out, _, err := deploy(t, 5*time.Minute); err != nil {
 		t.Fatalf("deploy with monitoring running: %v\n%s", err, out)
 	}
@@ -198,5 +204,8 @@ func TestMonitoringSiteDeployReplacesNoMonitoringTask(t *testing.T) {
 	}
 	if after := monitoringTasks(t, monAlloy); !slices.Equal(alloyBefore, after) {
 		t.Errorf("the deploy changed the tasks of alloy:\nbefore %v\nafter  %v", alloyBefore, after)
+	}
+	if after := monitoringTasks(t, monGrafana); !slices.Equal(grafanaBefore, after) {
+		t.Errorf("the deploy changed the tasks of grafana:\nbefore %v\nafter  %v", grafanaBefore, after)
 	}
 }
