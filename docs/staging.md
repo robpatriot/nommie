@@ -34,6 +34,8 @@ There are two, beside development (`just dev`) and each other:
 | `scripts/publish-images <commit>`, `scripts/publish-version <version>` | Publish a commit's images, and add a version to them; run by CI (below) |
 | `scripts/test e2e` | Resets local staging, starts it with two backends and runs the end-to-end tests: `--deploy` the staging check alone, `--browser` the browser test alone; `--release`, named alone, deploys versions (`docs/testing.md`) |
 | `scripts/check-environments` | Checks that the stacks differ only where they may (below); `scripts/lint` runs it |
+| `scripts/check-removals [base]` | Checks that the queries of the highest full version, or of the base named, compile against the schema (below); `scripts/lint` runs it |
+| `scripts/fetch-release-tag` | Fetches the tag of origin's highest full version alone, for the check above; CI runs it before the lint |
 
 `BACKEND_REPLICAS` sets the number of backends for `up`, `deploy/deploy`,
 `deploy/deploy-version` and the deployer, one when unset.
@@ -443,6 +445,16 @@ the command ends, short of being killed outright. On `local` the clone's
 `DOCKER_HOST=ssh://<host>` it deploys to another machine's Docker, which
 needs no checkout and no git.
 
+A version that removes from the schema is tagged only once the version
+before it runs everywhere it will be deployed: the removal check compares
+with the highest version alone, and a deploy that skips the one between
+runs its old backend against a schema without what it reads. To check a
+jump, in a checkout of the version to deploy:
+
+```
+scripts/check-removals <the version now running>
+```
+
 #### The hold
 
 Every deploy records on the backend service, in the label
@@ -637,3 +649,36 @@ schema needs a new database: take the site down, remove the volume
 `nommie-staging_postgres-data`, then deploy. Keep
 `nommie-staging_caddy-data`, which holds the certificate: Let's Encrypt
 limits how often one is issued for a name.
+
+### Removing from the schema
+
+During a deploy the old backend and the new one share one database, and the
+migration runs before either is replaced. So a migration removes a table or
+a column only once the version already deployed has stopped using it: a
+removal waits one release. Take a dump of the database before deploying a
+migration that removes anything.
+
+`scripts/check-removals`, run by `scripts/lint`, compiles the queries of the
+highest full version among the checkout's tags against the working tree's
+migrations with `sqlc`, and fails when one no longer compiles. It skips,
+passing, when the checkout has no full version, and while the first
+migration differs from the version's: that database is recreated (above),
+so the rule protects nothing. A local run compares with the tags the
+checkout has: `git fetch --tags` brings them up to date, or
+`scripts/fetch-release-tag` fetches the highest full version's alone. CI
+runs the latter.
+
+The word `CASCADE` is refused in a migration, except in `ON DELETE CASCADE`
+and `ON UPDATE CASCADE` written on one line: it drops what depends on the
+object without naming it, where the check cannot see it. Text after `--` is
+not read.
+
+The check cannot see, and review must:
+
+- a column whose type changes;
+- a `NOT NULL` column added with no default, which the old backend's inserts
+  leave out. Postgres refuses it on a table with rows, so the migration
+  fails with the old version still serving; on an empty table it gets
+  through;
+- an enum that loses a value or is replaced;
+- a column that keeps its name and changes its meaning.

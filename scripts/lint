@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Single entry point for linting: Go, the API definitions and their
-# compatibility with the base commit's, the front end
+# compatibility with the base commit's, that the queries of the highest full
+# version still compile against the schema (the rule for removals), the front end
 # (formatting, lint and type checking, and that its production build holds
 # no development-only modules), that the environments' stacks differ only
 # where they may, then the paths named in the agent documentation. The golangci-lint version is pinned in
@@ -27,6 +28,9 @@ buf lint
 # API_BASE names the commit to compare the definitions with; by default the
 # merge base with origin/main.
 scripts/check-api-breaks ${API_BASE:+"$API_BASE"}
+# REMOVALS_BASE names the version whose queries are compiled; by default the
+# highest full version among the tags.
+scripts/check-removals ${REMOVALS_BASE:+"$REMOVALS_BASE"}
 
 for check in format:check lint typecheck; do
   pnpm --dir web --silent run "$check"
