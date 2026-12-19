@@ -59,9 +59,17 @@ Postgres round trips. An execution trace shows the waits (`-trace`, then
   runs at most four at once (`-parallel 4`, CI's core count): unpinned on
   the development machine, sixteen at once timed out pushing to the one
   registry through the Docker daemon. Locally, pinned to
-  four cores, `scripts/test e2e --release` went from 234 s to 128 s in
-  two runs, the Go tests from 195 s to 89 to 92. Beside the others, the
-  image build test took 18 to 27 s, against 13 alone.
+  four cores (19 December 2026, two runs), `scripts/test e2e --release`
+  takes 154 to 167 s, the Go tests 113 to 120 s, and
+  `TestReleaseDeployVersions` 104 to 111 s, which its line "release test
+  took" gives. Playing a game through its second deploy added nothing
+  measurable: before it, the same runs gave 110 to 118 s. Beside the
+  others, the image build test took 34 to 52 s.
+- The game played through that deploy, over three runs: the longest
+  stream gap 18 to 29 ms and the longest stall 131 to 307 ms, against a
+  limit of 2 s for each; 50 or 51 of the people's moves answered while old
+  and new backends served together, 15 or 16 of them by an old one,
+  against at least 15 and 5 of each; and that window 6.2 s long.
 
 **The `staging` job's budget** is about five minutes, so that it can be a
 required check. A new slow test goes to `release-test`, which runs only on

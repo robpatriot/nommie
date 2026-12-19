@@ -316,7 +316,11 @@ Caddy service's `SITE_ADDRESS`.
 
 - `/api/*` goes to the backends by the service's name, unbuffered so a
   stream's messages pass at once. Swarm picks a backend for each
-  connection.
+  connection, only one that is healthy and not stopping, and Caddy keeps
+  no connection for reuse, so Swarm picks for every call. A kept
+  connection would bypass that choice: a call written on one as its
+  backend stops is lost, and Caddy never resends a POST
+  (`docs/adr/0062-caddy-makes-a-new-connection-to-the-backends-for-every-call.md`).
 - `/healthz` and `/readyz` answer 404: they are for Swarm's health checks.
   So does `/.meta`, the folder in the volume where the publish step keeps
   its own records.

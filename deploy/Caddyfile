@@ -30,10 +30,17 @@
 	}
 
 	handle /api/* {
-		# By the service's name: Swarm picks a backend for each connection.
+		# By the service's name: Swarm picks a backend for each connection,
+		# only one that is healthy and not stopping. No connection is kept
+		# for reuse, so that Swarm chooses for every call: a call written on
+		# a kept connection as its backend stops would be lost, and every
+		# call of the API is a POST, which is never resent.
 		# Not buffered, so that a server stream's messages pass at once.
 		reverse_proxy backend:8080 {
 			flush_interval -1
+			transport http {
+				keepalive off
+			}
 		}
 	}
 

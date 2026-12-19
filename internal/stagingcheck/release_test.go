@@ -5,6 +5,7 @@ package stagingcheck
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -113,16 +114,32 @@ type relTask struct {
 
 func relTasks(t *testing.T, service string) []relTask {
 	t.Helper()
-	ids := serviceTasks(t, service)
-	if len(ids) == 0 {
-		return nil
-	}
-	out := mustDocker(t, append([]string{"inspect", "--type", "task"}, ids...)...)
-	var tasks []relTask
-	if err := json.Unmarshal([]byte(out), &tasks); err != nil {
-		t.Fatalf("decoding tasks of %s: %v\n%s", service, err, out)
+	tasks, err := listTasks(service)
+	if err != nil {
+		t.Fatal(err)
 	}
 	return tasks
+}
+
+// listTasks is relTasks for a caller that must go on after a failure.
+func listTasks(service string) ([]relTask, error) {
+	out, err := docker(30*time.Second, "service", "ps", "-q", "--no-trunc", service)
+	if err != nil {
+		return nil, fmt.Errorf("listing tasks of %s: %w\n%s", service, err, out)
+	}
+	ids := strings.Fields(out)
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	out, err = docker(30*time.Second, append([]string{"inspect", "--type", "task"}, ids...)...)
+	if err != nil {
+		return nil, fmt.Errorf("inspecting tasks of %s: %w\n%s", service, err, out)
+	}
+	var tasks []relTask
+	if err := json.Unmarshal([]byte(out), &tasks); err != nil {
+		return nil, fmt.Errorf("decoding tasks of %s: %w\n%s", service, err, out)
+	}
+	return tasks, nil
 }
 
 func relImageID(t *testing.T, image string) string {
@@ -257,7 +274,9 @@ func TestReleaseDeployVersions(t *testing.T) {
 
 	// 2nd: the second commit, in the ordinary order.
 	began := time.Now()
+	players := startPlay(t)
 	out2 := deployVersion(v2, 100*time.Second)
+	players.finish(t, c1, c2)
 	relCheckBackend(t, c2)
 	checkCaddyAlone(v2)
 	if strings.Contains(out2, "rollback from") {

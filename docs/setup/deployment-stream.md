@@ -1,20 +1,21 @@
-# Deployment: steps 9 to 12
+# Deployment: steps 9 to 13
 
 Local and public staging are built (`docs/staging.md`): the images, the
 stack files, the Caddyfile, the secrets and the deploy script that
 production will use too. Before starting, read `docs/staging.md`,
 `docs/deployment-host.md`, the deployment records in `docs/adr/` (ADR 36 and
-ADRs 42 to 58), and "Stopping a server" in `docs/live-updates.md`.
+ADRs 42 to 58 and 62), and "Stopping a server" in `docs/live-updates.md`.
 
-The build order ends with four deployment steps. Steps 9 to
-11 are built and proven on public staging, because the production host
+The build order ends with five deployment steps. Steps 9 to
+12 are built and proven on public staging, because the production host
 cannot be reached for now: step 9 deploys one backend, from images CI
 publishes, by a script given a version tag; step 10 makes deployment
 automatic; step 11 adds rolling updates and proves two backends side by
-side. Step 12 sets up production, puts the first version live there by
-hand, and confirms steps 10 and 11 on it. Steps 10 and 11 are learning
-goals: explain the reasoning while building each of the three, since
-understanding it is a goal, not only having it work.
+side; step 12 has a failed update of the backends roll back by itself.
+Step 13 sets up production, puts the first version live there by hand,
+and confirms steps 10 to 12 on it. Steps 10 and 11 are learning goals:
+explain the reasoning while building each of them, since understanding it
+is a goal, not only having it work.
 
 `docs/staging.md` and the deployment records hold the agreed approach. This
 file holds only what a session needs beyond them.
@@ -36,7 +37,7 @@ differences: local staging has its own, and public staging and production
 share one, with values stored in the swarm for each (`docs/staging.md`).
 
 All work on the deployment process is done on the development machine. The
-production host is touched only in a separate, later step (step 12), once the setup
+production host is touched only in a separate, later step (step 13), once the setup
 is settled.
 
 ## The Swarm spike
@@ -82,6 +83,12 @@ Swarm in front of the stack; leaving Swarm is not the fallback.
 - The `staging` job's first run on `main` after images were published from
   CI took 6m18s, against a budget of about five minutes
   (`docs/setup/test-speed.md`). Watch whether that repeats.
+- A try by hand on public staging of a deploy during play: two people in
+  browsers, one outside the home network, with two AI players, playing
+  while a version deploys. The release test is the proof; this is a look
+  at the real thing. The first version tagged with Caddy keeping no
+  connection to the backends restarts Caddy as it deploys, so the try is
+  made with the deploy of a later version. Remove this item once done.
 
 ## Step 9
 
@@ -107,60 +114,42 @@ polling (ADRs 48 to 52, `docs/staging.md`).
 
 ## Step 11
 
-Built on public staging; with Swarm already in place it is configuration
-and proof. The design:
+Finished: rolling updates of two backends, refusing a page that is too
+old, the reload prompt for a page that still works, the check of the
+removal rule, and Caddy keeping no connection to the backends, proven by
+the release test playing a game through a deploy (`docs/staging.md`,
+`docs/testing.md`, ADRs 53, 57, 58 and 62).
 
-- A deploy starts a backend on the new version and waits for it to report
-  ready before the old one is told to stop. The old one shuts down
-  gracefully (`docs/live-updates.md`, "Stopping a server"), and its streams
-  reconnect to the new one at once. Swarm's rolling update performs the
-  switch; the spike moved every stream within about 20 ms, with no failed
-  call.
-- One backend is the default, and a second exists only during a deploy,
-  started first. Two running all the time is supported and must be tested
-  and shown to work with no fault. Caddy spreads calls across the two and
-  sends none to an instance that is not yet ready or is stopping.
-- Old and new backends share one database during a deploy, and at most two
-  backend versions run together. A migration must leave the schema usable
-  by the version still running (ADR 58).
-- A page is never newer than a backend that may answer it: the frontend is
-  published only once every backend is on the new version. A rollback goes
-  the other way: frontend first, then backends.
-- A page older than the backend works by default. Pages the backend must
-  refuse, and the reload prompt, are built (ADRs 53 and 57).
-- Proof: deploy while a game is in play; nobody is disconnected for longer
-  than a stream takes to reconnect, and no move is lost.
+Open point:
 
-Built: the backend refuses a page older than its compatibility number with
-`CLIENT_TOO_OLD`, the page shows a screen asking for a reload, and the lint
-compares the API's definitions with the base commit's, a raised number
-being its only override (`docs/api.md`, ADR 53). A page that still works
-offers a reload once a different page is published, by a build id that is a
-hash of the built page, and every call sends that id for the request log
-(`docs/web-app.md`, "A newer page"; ADR 57). The lint checks that a
-removal from the schema waits a release, by compiling the highest full
-version's queries against the schema with `sqlc`; it skips while the first
-migration is edited in place (`docs/staging.md`, "Removing from the
-schema"; ADR 58).
-
-The unit still to build, designed in its own session: the proof on public
-staging, a deploy while a game is in play.
-
-Open points:
-
-- `failure_action: rollback` on the backends' update, which the spike did
-  not try, so that a failed update restores the previous backends by itself
-  where today it pauses. To weigh when designed, not decided.
 - Nothing refuses an edit to the first migration after go-live, and the
   removal check skips whenever it is edited. To raise at go-live, when the
   file is frozen.
 
 ## Step 12
 
+`failure_action: rollback` on the backends' update, so that a failed
+update restores the previous backends by itself where today it pauses. It
+changes what a failed deploy leaves behind. Its design starts from these
+findings, none of them tested:
+
+- A paused update leaves the service's definition naming the new image
+  while the old backends run, so a later restart of a backend, after a
+  crash or a reboot of the host, may start the broken version. Test this
+  first.
+- Who started a deploy is a label on the same definition, so a rollback
+  would put the label back too, and the hold with it.
+- The rollback itself replaces backends and needs its own order set to
+  start a backend before it stops one.
+- It needs a test with a backend made to fail as it starts, and the
+  nearest such test takes 25 seconds in a `staging` job near its budget.
+
+## Step 13
+
 Production needs its values, written from `deploy/public.env.example` and
 stored with `deploy/values production set`, and its four secrets, and nothing else from the
 stack files (`docs/staging.md`). The first version goes live with a deploy
-started by hand; then steps 10 and 11 are confirmed on production.
+started by hand; then steps 10 to 12 are confirmed on production.
 
 Weigh again guarding a deploy that skips a version. The removal check
 compares with the highest full version alone, so a jump over a release
@@ -187,7 +176,7 @@ Check on the host before relying on the design:
 - SSH access to its Docker;
 - one trial emergency deploy, from images built on the development machine.
 
-Points to check or propose while building step 12:
+Points to check or propose while building step 13:
 
 - On production, first of all, check that callers' real addresses arrive
   with Caddy's ports in host mode, with `spike/address/` (the spike,
@@ -205,4 +194,4 @@ Points to check or propose while building step 12:
 ## Records
 
 `docs/adr/` takes a record when the work it describes is finished. Each unit
-writes its own: Swarm on one host (or the fallback), at step 12.
+writes its own: Swarm on one host (or the fallback), at step 13.
