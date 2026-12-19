@@ -16,7 +16,9 @@ Under these headings, in this order:
   can show. The test engineer writes the tests from these, so a criterion
   that needs the code read to be understood is not finished.
 - **Decisions:** each with its reason and the alternatives rejected. Mark
-  with "ADR" each one that `docs/adr/README.md` says deserves a record.
+  with "ADR" each one that `docs/adr/README.md` says deserves a record. A
+  decision that changes a merged record is marked "ADR, amends record N" or
+  "ADR, supersedes record N", as that file says.
 - **Affected:** the files and areas that change, in two parts.
   - **Binding:** what is built as written: the interfaces other code or a
     caller sees, the behaviour, and what must not change.
