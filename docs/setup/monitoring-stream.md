@@ -7,17 +7,11 @@ the Postgres exporter, then tracing, and the first alerts).
 
 ## Next
 
-1. **Start monitoring on public staging, by a person:**
-   `deploy/monitoring staging up` from a checkout of `main`. Then the
-   proofs left for public staging:
-   - the real stack's logs arrive, labelled by stack and service, with the
-     task;
-   - how the machine sleeping shows in the logs;
-   - the size of `nommie-staging-monitoring_loki-data` after a week,
-     recorded here in place of an estimate.
-2. **Confirm that the CI job `monitoring` is not a required check** in the
-   ruleset on `main`, after its first run.
-3. **The design of the Grafana unit,** with what is agreed and rejected for
+1. **The size of `nommie-staging-monitoring_loki-data`** on or after 26
+   December 2026, a week after monitoring started on public staging
+   (`docker system df -v`). If it is more than the disk can spare over 30
+   days, raise retention.
+2. **The design of the Grafana unit,** with what is agreed and rejected for
    it below.
 
 ## Agreed for Grafana
@@ -51,8 +45,8 @@ the Postgres exporter, then tracing, and the first alerts).
   `docker compose`, and pass for one of them. A Dockerfile per image holding
   only a `FROM` line was rejected: two images built and published that add
   nothing. Settle it in the Grafana unit, whose image faces the internet.
-- **Retention:** 30 days in every environment, no limit on size. Revisit
-  once the size on public staging after a week is known.
+- **Retention:** 30 days in every environment, no limit on size, until
+  the size check above says otherwise.
 - **Later units:** Prometheus finding each backend, by Swarm's DNS name
   `tasks.backend` rather than the socket; and the Go metrics library,
   `prometheus/client_golang` or OpenTelemetry, with tracing in view.
