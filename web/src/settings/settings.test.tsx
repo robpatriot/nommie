@@ -32,7 +32,7 @@ const LOCALE_KEY = "nommie.locale";
 const THEME_KEY = "nommie.theme";
 
 afterEach(() => {
-  document.documentElement.style.removeProperty("color-scheme");
+  document.documentElement.removeAttribute("data-scheme");
   document.documentElement.removeAttribute("data-theme");
 });
 
@@ -165,8 +165,13 @@ const roundBox = () =>
   screen.getByRole<HTMLInputElement>("checkbox", {
     name: t("settings.pauses.atRoundEnd"),
   });
-const rootScheme = () =>
-  document.documentElement.style.getPropertyValue("color-scheme");
+/** The root's data-scheme; null when absent. The inline colour scheme must stay empty throughout. */
+const rootScheme = () => {
+  expect(document.documentElement.style.getPropertyValue("color-scheme")).toBe(
+    "",
+  );
+  return document.documentElement.getAttribute("data-scheme");
+};
 const rootTheme = () => document.documentElement.getAttribute("data-theme");
 const theme = (which: "standard" | "high_roller" | "oldtime") =>
   within(
@@ -490,11 +495,11 @@ describe("changing a setting", () => {
       screen.getByRole("button", { name: french("header.signOut") }),
     );
     await screen.findByText(french("signIn.prompt"));
-    expect(rootScheme()).toBe("");
+    expect(rootScheme()).toBeNull();
 
     s.calls[0]?.answer(dark({ locale: Locale.DE_DE }));
     await s.flush();
-    expect(rootScheme()).toBe("");
+    expect(rootScheme()).toBeNull();
     expect(storage.getItem(SCHEME_KEY)).toBeNull();
     expect(storage.getItem(LOCALE_KEY)).toBeNull();
     expect(screen.getByText(french("signIn.prompt"))).toBeTruthy();
@@ -570,7 +575,7 @@ describe("the colour scheme", () => {
   it("is not set with system in force", async () => {
     const s = setup();
     await s.load();
-    expect(rootScheme()).toBe("");
+    expect(rootScheme()).toBeNull();
   });
 
   it("follows every change with no reload: the person's own and the stream's", async () => {
@@ -581,7 +586,7 @@ describe("the colour scheme", () => {
     await s.press(scheme("light"));
     expect(rootScheme()).toBe("light");
     await s.press(scheme("system"));
-    expect(rootScheme()).toBe("");
+    expect(rootScheme()).toBeNull();
 
     s.calls[0]?.answer(dark());
     await s.flush();
@@ -590,7 +595,7 @@ describe("the colour scheme", () => {
     await s.account({ settings: dark() });
     expect(rootScheme()).toBe("dark");
     await s.account({ settings: someSettings() });
-    expect(rootScheme()).toBe("");
+    expect(rootScheme()).toBeNull();
   });
 });
 
@@ -796,7 +801,7 @@ describe("the browser's copy", () => {
           getMe: pending,
         });
         expect(rootTheme()).toBe(word);
-        expect(rootScheme()).toBe("");
+        expect(rootScheme()).toBeNull();
       },
     );
 
@@ -816,7 +821,7 @@ describe("the browser's copy", () => {
         getMe: pending,
       });
       expect(await screen.findByText(t("loading"))).toBeTruthy();
-      expect(rootScheme()).toBe("");
+      expect(rootScheme()).toBeNull();
       expect(rootTheme()).toBeNull();
     });
 
@@ -860,7 +865,7 @@ describe("the browser's copy", () => {
       expect(storage.getItem(SCHEME_KEY)).toBeNull();
       expect(storage.getItem(LOCALE_KEY)).toBeNull();
       expect(storage.getItem(THEME_KEY)).toBeNull();
-      expect(rootScheme()).toBe("");
+      expect(rootScheme()).toBeNull();
       expect(rootTheme()).toBeNull();
     }
 

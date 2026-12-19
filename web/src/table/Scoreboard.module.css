@@ -17,13 +17,19 @@
   position: relative;
 }
 
-.history {
+/*
+ * One line no taller than the caption's text, so that it stays above the
+ * rule of the first row. Named with the board so that it outweighs the
+ * padding of the button's look, which it composes.
+ */
+.board .history {
   position: absolute;
   top: 0;
   right: 0;
   padding: 0 var(--space-3);
   font-size: var(--font-size-tiny);
   line-height: 1.6;
+  white-space: nowrap;
 }
 
 .scores th,

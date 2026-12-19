@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+# Monitoring of one environment: Loki, which keeps the logs of the
+# environment's containers, and Alloy, which reads them through the host's
+# Docker and sends them to Loki. It is a stack of its own,
+# nommie-<environment>-monitoring (monitoring.yaml), and optional: no site
+# deploy starts, waits for or checks it, and the site runs the same without
+# it. This command alone deploys, updates and removes it.
+#
+#   deploy/monitoring <environment> up
+#   deploy/monitoring <environment> down
+#   deploy/monitoring <environment> logs <service>|<LogQL> [logcli flags]
+#
+# up     deploys the stack, or updates it to this checkout's files, pulling
+#        an image the host does not hold, and waits until Loki is ready.
+#        Run again with nothing changed, it replaces nothing.
+# down   removes the stack and keeps its volumes, so that the logs are there
+#        at the next up.
+# logs   prints the lines of a service, such as backend, or of a LogQL query,
+#        an argument that begins with {, taken as written. Every later
+#        argument goes to `logcli query` unchanged: --since, --limit,
+#        --output=jsonl, --forward and the rest.
+#
+# It reads no stored value and no secret, so it works the same for local
+# staging and for a public environment. It takes no deploy lock, so it can
+# run while a deploy does.
+#
+# Exit: 0 done, 1 failed, 2 usage error.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+# The header, up to its first line that is not a comment.
+usage() { sed -n '2,/^[^#]/p' "./${0##*/}" | sed '$d; s/^# \{0,1\}//'; }
+usage_error() { [ $# -eq 0 ] || echo "monitoring: $*" >&2; usage >&2; exit 2; }
+log() { printf '%s monitoring: %s\n' "$(date +%T)" "$*" >&2; }
+
+[ $# -ge 2 ] || usage_error
+env_name=$1 command=$2
+shift 2
+[[ $env_name =~ ^[a-z][a-z0-9-]*$ ]] ||
+  usage_error "an environment's name is lower-case letters, digits and hyphens, beginning with a letter"
+case $command in
+  up | down) [ $# -eq 0 ] || usage_error ;;
+  logs) [ $# -ge 1 ] || usage_error "logs needs a service or a query" ;;
+  *) usage_error "unknown command: $command" ;;
+esac
+
+export STACK=nommie-$env_name
+stack=$STACK-monitoring
+network=${stack}_default
+# Each configuration file is a config of the swarm named after its contents,
+# so that a changed file replaces its service and an unchanged one does not.
+LOKI_CONFIG_HASH=$(sha256sum loki-config.yaml | cut -c1-12)
+ALLOY_CONFIG_HASH=$(sha256sum alloy-config.alloy | cut -c1-12)
+export LOKI_CONFIG_HASH ALLOY_CONFIG_HASH
+
+UP_TIMEOUT=120
+DOWN_TIMEOUT=60
+
+# replicas SERVICE prints a service's replicas as running/wanted; Swarm
+# counts a task as running only once its health check passes.
+replicas() {
+  docker service ls --filter "name=$1" --format '{{.Name}} {{.Replicas}}' |
+    awk -v n="$1" '$1 == n { print $2 }'
+}
+
+# running SERVICE succeeds when every replica the service wants runs, and
+# runs its current spec: just after a deploy that changed it, the old task
+# still counts until Swarm replaces it. The filter _up-to-date=true,
+# undocumented, keeps the tasks of the current spec, as Docker's own wait
+# does.
+running() {
+  local r current
+  r=$(replicas "$1") && [[ -n $r && ${r%%/*} != 0 && ${r%%/*} == "${r##*/}" ]] || return 1
+  current=$(docker service ps --filter _up-to-date=true --filter desired-state=running \
+    --format '{{.CurrentState}}' "$1" | grep -c '^Running') || return 1
+  [ "$current" = "${r##*/}" ]
+}
+
+up() {
+  if [ "$(docker info --format '{{.Swarm.LocalNodeState}}')" != active ]; then
+    log "no swarm is active on this machine. Start one, kept to loopback, with:"
+    echo "  docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1" >&2
+    exit 1
+  fi
+  local image
+  # A pull that fails stops here with Docker's own message, where a task
+  # left pending would only time out.
+  for image in $(docker stack config -c monitoring.yaml | sed -n 's/^ *image: //p'); do
+    docker image inspect "$image" >/dev/null 2>&1 || docker pull --quiet "$image" >/dev/null
+  done
+  # The images are on the host: resolving them would pin each to a digest,
+  # and replace a service whenever its tag was published again upstream.
+  docker stack deploy --resolve-image never --prune --quiet --detach=true \
+    -c monitoring.yaml "$stack" >/dev/null
+  local service deadline=$((SECONDS + UP_TIMEOUT))
+  for service in loki alloy; do
+    until running "${stack}_$service"; do
+      if ((SECONDS >= deadline)); then
+        log "${stack}_$service is not running within ${UP_TIMEOUT}s ($(replicas "${stack}_$service")). Its recent log:"
+        # docker service logs has been seen never to exit, so it has a limit.
+        timeout 10 docker service logs --raw --tail 30 "${stack}_$service" >&2 || true
+        exit 1
+      fi
+      sleep 1
+    done
+  done
+  log "up: $stack"
+}
+
+down() {
+  # The list is read whole before it is searched: grep -q stopping at its
+  # first match would fail the listing, and the pipeline with it.
+  local stacks
+  stacks=$(docker stack ls --format '{{.Name}}')
+  if grep -qx -- "$stack" <<<"$stacks"; then
+    docker stack rm "$stack" >/dev/null
+  fi
+  # Removal goes on after docker stack rm returns; the next up needs it
+  # finished.
+  local deadline=$((SECONDS + DOWN_TIMEOUT))
+  while docker network inspect "$network" >/dev/null 2>&1; do
+    ((SECONDS < deadline)) || { log "the network $network was not removed within ${DOWN_TIMEOUT}s"; exit 1; }
+    sleep 1
+  done
+  log "down: $stack; its volumes are kept"
+}
+
+logs() {
+  local query=$1
+  shift
+  [[ $query == '{'* ]] || query="{service=\"$query\"}"
+  if ! docker network inspect "$network" >/dev/null 2>&1; then
+    log "monitoring is not running for $env_name: start it with deploy/monitoring $env_name up"
+    exit 1
+  fi
+  # logcli at the version of Loki itself, so that the version is written
+  # once. Its notices go to standard error, which leaves the lines alone on
+  # standard output.
+  local version
+  version=$(sed -n 's|^ *image: grafana/loki:||p' monitoring.yaml)
+  docker run --rm --quiet --network "$network" "grafana/logcli:$version" \
+    --addr=http://loki:3100 query "$query" "$@"
+}
+
+case $command in
+  up) up ;;
+  down) down ;;
+  logs) logs "$@" ;;
+esac

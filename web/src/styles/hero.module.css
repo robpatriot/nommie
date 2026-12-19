@@ -50,21 +50,28 @@
   overflow-wrap: anywhere;
 }
 
+/*
+ * The stat cards, as many across as fit. Each spans three of the row's
+ * lines and shares them, so that a label that wraps lowers every figure in
+ * the row alike.
+ */
 .stats {
   display: grid;
   grid-template-columns: repeat(
     auto-fit,
-    minmax(min(100%, var(--stat-width)), 1fr)
+    minmax(min(100%, var(--hero-stat-width)), 1fr)
   );
   gap: var(--space-3);
 }
 
 .stat {
   display: grid;
-  gap: var(--space-1);
-  align-content: start;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: var(--space-1);
   justify-items: center;
   text-align: center;
+  overflow-wrap: break-word;
   padding: var(--space-3) var(--space-4);
   border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
   border-radius: var(--radius-large);

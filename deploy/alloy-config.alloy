@@ -1,0 +1,85 @@
+// Alloy's configuration: it reads the logs of one environment's containers
+// through the host's Docker and sends them to Loki. STACK, from the
+// service's environment, is the environment's stack, nommie-<environment>.
+
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+  // A new container is seen only at the next refresh. One with no place
+  // recorded is read from its start, so the wait loses nothing of it.
+  refresh_interval = "5s"
+}
+
+discovery.relabel "environment" {
+  targets = discovery.docker.containers.targets
+
+  // The socket shows every container on the host, and one host may hold
+  // several environments. Keep this environment's stacks, listed rather
+  // than matched by a prefix, since an environment's name may hold a
+  // hyphen, and the container of an automatic deploy, which is no Swarm
+  // task.
+  rule {
+    source_labels = [
+      "__meta_docker_container_label_com_docker_stack_namespace",
+      "__meta_docker_container_name",
+    ]
+    separator = ";"
+    regex     = "(" + sys.env("STACK") + "(-migrate|-publish|-monitoring)?;.*)|(;/" + sys.env("STACK") + "-automatic-deploy)"
+    action    = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_stack_namespace"]
+    regex         = "(.+)"
+    target_label  = "stack"
+  }
+
+  // A Swarm service is named <stack>_<service>, and a stack's name holds
+  // no underscore.
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_swarm_service_name"]
+    regex         = "[^_]+_(.+)"
+    target_label  = "service"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_swarm_task_name"]
+    regex         = "(.+)"
+    target_label  = "task"
+  }
+
+  // The automatic deploy's container: its stack and service from its name.
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.+)-automatic-deploy"
+    target_label  = "stack"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/.+-automatic-deploy"
+    target_label  = "service"
+    replacement   = "automatic-deploy"
+  }
+}
+
+loki.source.docker "containers" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.environment.output
+  forward_to = [loki.process.task.receiver]
+}
+
+// Every deploy makes new tasks: as a label, each would start a stream in
+// Loki's index for good. As structured metadata it is still kept with each
+// line and can be filtered on. The stage removes the label it takes.
+loki.process "task" {
+  stage.structured_metadata {
+    values = { task = "" }
+  }
+  forward_to = [loki.write.loki.receiver]
+}
+
+loki.write "loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

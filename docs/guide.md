@@ -28,8 +28,9 @@ as the game is meant to be.
   hand sizes are a bar chart drawn by the page, a `role="img"` named with
   the 26 sizes; the numbers over the bars hide where the bars are too
   narrow for them.
-- **Text** is at the body size and colour, held to `--page-width` (40 rem)
-  inside cards of `--page-width-medium` (56 rem). Worked examples are set
+- **Text** is at the body size and colour, and with the lists, examples,
+  pictures and the chart fills the width of its card, inside cards of
+  `--page-width-medium` (56 rem). Worked examples are set
   apart with the accent; the suit symbols are red and black as the trump
   pill colours them.
 - **What it says is kept by hand.** The names of controls follow the app,

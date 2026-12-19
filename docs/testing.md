@@ -39,7 +39,7 @@ exit codes.
 
 ## End to end
 - The area `e2e` is the whole app as deployed, tested from outside. It runs
-  against local staging (`docs/staging.md`), and has three parts:
+  against local staging (`docs/staging.md`), and has four parts:
   - `--deploy`: the staging check, the tests of `internal/stagingcheck`,
     which deploy the stack and check it as a whole.
   - `--browser`: real browsers, with Playwright, in `web/e2e/`: a whole
@@ -57,6 +57,13 @@ exit codes.
     answered by a backend, no move is lost or made twice, enough moves
     are answered while old and new backends serve together, and no new
     backend takes a call before it is healthy.
+  - `--monitoring`: the tests of monitoring (`docs/monitoring.md`), in
+    `internal/stagingcheck` behind the build tag `monitoring`, named
+    `TestMonitoring…`. They start monitoring beside local staging, check
+    what reaches Loki, through a rolling replacement of the backends and a
+    restart of Alloy, and at the end stop it and remove its volumes, as a
+    run resets local staging's own data. It runs only when named, and
+    alone, one test at a time.
 - `scripts/test e2e` runs the first two. It resets local staging and starts it with
   two backends from the working tree once, however many parts run, and
   leaves staging running. The staging check runs first: it redeploys the
@@ -70,6 +77,11 @@ exit codes.
   code, and never on a pull request: it is slow, and a commit's images are
   published only once its run has passed it (`docs/staging.md`,
   "Publishing").
+- CI's `monitoring` job runs `--monitoring` on every change that is not
+  documents alone. No other job needs it, and it is not a required check:
+  monitoring is optional, and a fault in it, such as Docker Hub failing to
+  serve an image, must not block a merge or a publish. A failure shows as
+  a red job and stops nothing.
 - The `staging` job, which runs the first two parts, has a budget of about
   five minutes, so that it can be a required check. A new slow test goes
   to `release-test` unless agreed otherwise.

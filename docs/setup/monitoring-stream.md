@@ -1,38 +1,32 @@
 # Monitoring: where it stands
 
 Logs, metrics and dashboards, run in the worktree `metrics-monitoring`.
-Nothing is built: The "Monitoring" section of `docs/future-ideas.md` holds the
-outline: the order (Alloy gathering logs into Loki, then Prometheus with the
-Postgres exporter, then tracing), each piece an optional container that never
-stops a deploy, and the first alerts.
+Logs into Loki are built: `docs/monitoring.md` describes them, and
+`docs/future-ideas.md`, "Monitoring", holds what follows (Prometheus with
+the Postgres exporter, then tracing, and the first alerts).
 
-Next: the design session of the first unit, logs into Loki.
+## Next
 
-## Agreed in discussion
+1. **The size of `nommie-staging-monitoring_loki-data`** on or after 26
+   December 2026, a week after monitoring started on public staging
+   (`docker system df -v`). If it is more than the disk can spare over 30
+   days, raise retention.
+2. **The design of the Grafana unit,** with what is agreed and rejected for
+   it below.
+
+## Agreed for Grafana
 
 - **Purpose:** to see what public staging does day to day, and to learn the
-  stack. Readiness for a load test is configured later. So staging may keep
-  far less than the six months `future-ideas.md` names, and alerts wait
+  stack. Readiness for a load test is configured later, and alerts wait
   until there is a baseline to set them against.
-- **Alloy reads logs through the Docker socket,** mounted directly. The
-  socket amounts to root on the host, which is accepted, as for the poller;
-  comment the mount as the poller's is. A filtered proxy in front of it is a
-  future idea (`future-ideas.md`).
 - **Grafana is reached through Caddy on a hostname of its own,** signed in
   with Grafana's own Google sign-in: an OAuth client of its own, its secret
   a swarm secret, the password form off, one allowed email. No backend code.
   Grafana shares no network with Alloy, so the piece facing the internet is
-  never one hop from the socket. The design says how an update to Grafana,
-  Loki or Alloy gets noticed: Dependabot covers no image in the stack files.
+  never one hop from the socket.
 
 ## Rejected, not to reopen without asking
 
-- **Alloy reading `/var/lib/docker/containers` by a bind mount.** On Docker
-  Desktop the folder is empty: a bind mount takes the path from WSL, not from
-  Docker's VM, so public staging would get nothing. The mount takes in the
-  mounts beneath it by default, so it would also expose every container's
-  swarm secrets and configs, kept under `<container>/mounts/secrets`. The
-  path also depends on how the host's Docker is set up.
 - **A forwarder container** binding Grafana to loopback for an SSH tunnel:
   no more containers than needed.
 - **Caddy admitting Grafana's callers by address:** it fails open. Docker
@@ -41,32 +35,46 @@ Next: the design session of the first unit, logs into Loki.
 - **A client certificate for Grafana:** no sign-in from a new machine.
 - **Grafana's password form exposed on its own.**
 
-## Found while discussing
+## Open points
+
+- **How an update to Grafana, Loki or Alloy gets noticed.** Dependabot reads
+  no image of `deploy/monitoring.yaml`: its Docker Compose support takes
+  only files with `compose` in their name. Naming the stack file so is an
+  option, not taken for logs because it would sit beside
+  `deploy/compose.yaml` and `deploy/compose.dev.yaml`, which are run with
+  `docker compose`, and pass for one of them. A Dockerfile per image holding
+  only a `FROM` line was rejected: two images built and published that add
+  nothing. Settle it in the Grafana unit, whose image faces the internet.
+- **Retention:** 30 days in every environment, no limit on size, until
+  the size check above says otherwise.
+- **Later units:** Prometheus finding each backend, by Swarm's DNS name
+  `tasks.backend` rather than the socket; and the Go metrics library,
+  `prometheus/client_golang` or OpenTelemetry, with tracing in view.
+
+## Found while building
 
 - Swarm cannot publish a port on loopback alone, and on Linux Docker's rules
   pass by `ufw`.
 - `docker stack deploy` ignores an option it does not support with only a
   warning; `security_opt` is one. Confirm hardening with `docker inspect`.
-- Swarm labels every task's container with
-  `com.docker.swarm.service.name`, `com.docker.swarm.task.name` and
-  `com.docker.stack.namespace`.
 - This machine's Docker defaults to the `local` log driver. The stacks set
-  `json-file`; the automatic deploy's container (`deploy/poll`) does not.
+  `json-file`; the automatic deploy's container (`deploy/poll`) does not,
+  and Alloy reads it through the API all the same.
 - Tecnativa's socket proxy allows every path under `/containers` once
   containers are on, `archive` and `export` included.
 
-## Open points
+## Measurements
 
-- **How the monitoring stack is deployed.** A leaning, not agreed: a stack
-  of its own in each environment with a command of its own, never run by
-  `deploy/deploy`.
-- **Retention and disk on staging,** which is the development machine's
-  disk.
-- **To prove on public staging:** every service's logs arrive labelled by
-  service and task; a rolling update of the backends loses and doubles no
-  line; Alloy resumes where it stopped after a restart; the hardening
-  applied; the main stack deploys with monitoring stopped; how the machine
-  sleeping shows.
-- **Later units:** Prometheus finding each backend, by Swarm's DNS name
-  `tasks.backend` rather than the socket; and the Go metrics library,
-  `prometheus/client_golang` or OpenTelemetry, with tracing in view.
+On local staging, Docker Desktop, 2026-12-19:
+
+- **Memory,** peak over a whole run of `scripts/test e2e --monitoring`:
+  Loki 98 MiB (limit 512M), Alloy 61 MiB (limit 256M). Idle, about 50 MiB
+  each.
+- **`scripts/test e2e --monitoring`:** about 5m20s, staging's start
+  included.
+- **The jobs' lines:** none of four deploys' migration or publish lines
+  reached Loki; they exit within a second, between Alloy's looks. The need
+  is in `docs/future-ideas.md`, "Monitoring".
+- **An old backend's last lines** across a forced replacement: every line
+  Docker held arrived (68 of 68, 19 of 19).
+- **Across a restart of Alloy:** 80 marked calls, each line once.

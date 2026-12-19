@@ -132,16 +132,17 @@ export function createApp(options: AppOptions): ReactElement {
       settings.reset();
     }
   });
-  // Light or dark is set on the root, which the colours' `light-dark()`
-  // follow; with neither, the device's scheme applies. The theme is an
-  // attribute on the root that the styles select on; Standard has none.
+  // Light or dark is an attribute on the root that the styles turn into
+  // `color-scheme`, which the colours' `light-dark()` follow; with neither,
+  // the device's scheme applies. The theme is an attribute on the root that
+  // the styles select on; Standard has none.
   const applyLook = () => {
     const { colourScheme, theme } = settings.get();
     const root = document.documentElement;
     if (colourScheme === "system") {
-      root.style.removeProperty("color-scheme");
+      delete root.dataset.scheme;
     } else {
-      root.style.setProperty("color-scheme", colourScheme);
+      root.dataset.scheme = colourScheme;
     }
     if (theme === "standard") {
       delete root.dataset.theme;

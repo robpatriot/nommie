@@ -33,6 +33,7 @@ There are two, beside development (`just dev`) and each other:
 | `deploy/ask-registry <image>` | Says whether the registry has an image: `present <digest>`, `absent`, `denied` or `unknown` |
 | `scripts/publish-images <commit>`, `scripts/publish-version <version>` | Publish a commit's images, and add a version to them; run by CI (below) |
 | `scripts/test e2e` | Resets local staging, starts it with two backends and runs the end-to-end tests: `--deploy` the staging check alone, `--browser` the browser test alone; `--release`, named alone, deploys versions (`docs/testing.md`) |
+| `deploy/monitoring <environment> up\|down\|logs` | Starts, stops or reads the environment's monitoring, which no deploy touches (`docs/monitoring.md`) |
 | `scripts/check-environments` | Checks that the stacks differ only where they may (below); `scripts/lint` runs it |
 | `scripts/check-removals [base]` | Checks that the queries of the highest full version, or of the base named, compile against the schema (below); `scripts/lint` runs it |
 | `scripts/fetch-release-tag` | Fetches the tag of origin's highest full version alone, for the check above; CI runs it before the lint |
@@ -370,10 +371,12 @@ about five people can sign in at once.
 | Postgres | its own user; only the init process is root |
 | Caddy | 65532, from `nommie-caddy`; the binary keeps the capability to bind ports 80 and 443 |
 | the deployer, the poller | root: each holds the host's Docker socket, which belongs to root and a group whose number differs between hosts, and holding it amounts to root on the host whoever the user is |
+| Alloy | root, for the same reason (`docs/monitoring.md`) |
+| Loki | 10001, from the image |
 
-No proxy filters their calls to the socket: they must create services and
-containers, and whoever can do that can mount the host's disk. Neither
-listens on any port: a deployer is started, by a person or the poller, and
+No proxy filters the deployer's and the poller's calls to the socket: they
+must create services and containers, and whoever can do that can mount the
+host's disk. Neither listens on any port: a deployer is started, by a person or the poller, and
 exits; the poller only asks the registry and Docker.
 
 ## Public staging

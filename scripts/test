@@ -11,10 +11,11 @@ Usage: scripts/test [AREA] [TIER... | PART...] [-- RUNNER_ARGS]
 AREA    all (default) | backend | frontend | e2e
         all is backend and frontend: e2e runs only when named
 TIER    --unit | --integration, with backend, frontend or all
-PART    --deploy | --browser | --release, with e2e
+PART    --deploy | --browser | --release | --monitoring, with e2e
         With none named, every tier or part of the area runs, less any
-        tier with no runner yet and less --release, which runs only when
-        named, and alone. A tier named that has none exits 3.
+        tier with no runner yet and less --release and --monitoring,
+        which run only when named, and alone. A tier named that has none
+        exits 3.
 --      pass remaining arguments to the runner (needs one area and one
         tier or part)
 -v, --verbose   show every test and the runner's full output (Go's
@@ -46,6 +47,8 @@ active swarm and takes minutes. --deploy is the staging check, in Go;
 network path during play, with Playwright. --release deploys versions of a
 temporary repository with deploy/deploy-version, a rollback among them,
 then deploys again what staging ran before; CI runs it only on main.
+--monitoring starts monitoring (deploy/monitoring) beside local staging,
+checks the logs it gathers, then stops it and removes its volumes.
 
 Output: one line on success; failing tests and their errors on failure.
         With --verbose, everything the runner prints, then that one line.
@@ -77,6 +80,7 @@ while [ $# -gt 0 ]; do
     --deploy) add deploy parts ;;
     --browser) add browser parts ;;
     --release) add release parts ;;
+    --monitoring) add monitoring parts ;;
     -v | --verbose) verbose=1 ;;
     -h | --help) usage; exit 0 ;;
     --) shift; runner_args=("$@"); break ;;
@@ -90,13 +94,15 @@ if [ "$area" = e2e ] && [ ${#tiers[@]} -gt 0 ]; then
   exit 2
 fi
 if [ "$area" != e2e ] && [ ${#parts[@]} -gt 0 ]; then
-  echo "--deploy, --browser and --release go with e2e (see --help)" >&2
+  echo "--deploy, --browser, --release and --monitoring go with e2e (see --help)" >&2
   exit 2
 fi
-if [ ${#parts[@]} -gt 1 ] && [[ " ${parts[*]} " == *" release "* ]]; then
-  echo "--release runs alone (see --help)" >&2
-  exit 2
-fi
+for part in release monitoring; do
+  if [ ${#parts[@]} -gt 1 ] && [[ " ${parts[*]} " == *" $part "* ]]; then
+    echo "--$part runs alone (see --help)" >&2
+    exit 2
+  fi
+done
 
 # With none named, every tier or part runs, and a tier with no runner yet is
 # left out rather than reported.
@@ -432,18 +438,23 @@ run() {
       [ $verbose -eq 1 ] || printf '%s' "$out" | grep -Ev '^(ok|\?) |^FAIL$'
       return 1
       ;;
-    e2e/deploy | e2e/release)
+    e2e/deploy | e2e/release | e2e/monitoring)
       start_staging || return 1
       # Below the CI job's fifteen minutes, which also cover building the
       # images, so that a hung test is ended by go test, with its stacks.
       local flags=(-tags staging -count=1 -timeout 8m)
-      # The release test is in the same package, behind a second tag. Its
-      # tests alone run; a -run among the runner's arguments comes later and
-      # so overrides this.
-      # Its tests run in parallel, at most four at once whatever the
+      # The release and monitoring tests are in the same package, each
+      # behind a second tag. Their tests alone run; a -run among the
+      # runner's arguments comes later and so overrides this.
+      # The release tests run in parallel, at most four at once whatever the
       # machine: more push to one registry through one Docker daemon beside
       # two image builds, and the daemon's answers then time out.
-      [ "$scope" = e2e/deploy ] || flags=(-tags staging,release -count=1 -timeout 8m -run '^TestRelease' -parallel 4)
+      # The monitoring tests run one at a time: they start, stop and restart
+      # the one monitoring stack and the backends.
+      case $scope in
+        e2e/release) flags=(-tags staging,release -count=1 -timeout 8m -run '^TestRelease' -parallel 4) ;;
+        e2e/monitoring) flags=(-tags staging,monitoring -count=1 -timeout 12m -run '^TestMonitoring' -p 1 -parallel 1) ;;
+      esac
       [ $verbose -eq 1 ] && flags+=(-v)
       local pkgs=() args=() arg status=0
       for arg in "$@"; do

@@ -116,6 +116,11 @@ function BrandMenu({
               {t("header.brand.guide")}
             </Link>
           </li>
+          <li>
+            <Link to="/history" className={styles.item} onClick={close}>
+              {t("header.history")}
+            </Link>
+          </li>
           {user.admin && (
             <li>
               {/* Current at every address under /admin; the route leads on to the users. */}

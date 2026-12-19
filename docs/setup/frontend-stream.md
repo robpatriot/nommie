@@ -48,8 +48,6 @@ design a new look from scratch.
   says "{names} is ready" with a verb in the singular, which reads wrongly
   when several names are listed. The message knows only `viewer`, not how
   many names there are.
-- **To judge by eye in the setup gallery** (`/dev/setup`): at 320 px the
-  three stat cards wrap two and one, more so in German.
 - **To judge by eye in the Game Over gallery** (`/dev/gameover`): at
   320 px the tiles' labels wrap to two lines, more so in German and
   French.
@@ -60,11 +58,9 @@ design a new look from scratch.
   sight, so Tab still reaches its "Lobby" link and a screen reader still
   finds the "Breadcrumb" navigation. CSS cannot tell when it has wrapped;
   a fix measures whether it fits. The brand's menu holds the same link.
-- **To judge by eye:** with a card's four tiles across, a long host's name
-  in the Host tile is cut short and its "you" marker squeezed.
-- **To check in a real browser:** the ➕ of the lobby's "Create game" and
-  the 🃏 of the brand showed as a box and an odd glyph in a headless
-  browser, likely for want of an emoji font there.
+- **To check in a real browser:** the ➕ of the lobby's "Create game"
+  showed as a box in a headless browser, likely for want of an emoji font
+  there.
 - **To judge by eye in the history gallery** (`/dev/history`): the
   finished games' rows at each width and in each language, the long
   names' fixture above all. Not yet looked at.

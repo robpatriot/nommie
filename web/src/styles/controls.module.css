@@ -21,3 +21,9 @@
   color: var(--color-text);
   border-color: var(--color-border);
 }
+
+/* A quiet button whose action cannot be undone, marked by its border. */
+.danger {
+  composes: quiet;
+  border-color: var(--color-danger);
+}

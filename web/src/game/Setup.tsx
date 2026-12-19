@@ -176,7 +176,7 @@ function Stat({
 }) {
   return (
     <div className={styles.stat}>
-      <p className={styles.label}>{label}</p>
+      <p className={styles.statLabel}>{label}</p>
       <p className={styles.figure}>{value}</p>
       <p className={styles.small}>{description}</p>
     </div>
@@ -371,7 +371,7 @@ function QuickActions({
           className={controls.quiet}
         />
         {(pregame.viewerIsHost || user.admin) && (
-          <DeleteButton control={control} className={controls.quiet} />
+          <DeleteButton control={control} className={controls.danger} />
         )}
       </div>
     </div>
@@ -423,11 +423,8 @@ function SetupSeats({
               )}
             </div>
             <div className={styles.pills}>
-              <span className={styles.outlinePill}>
-                {each.ai ? t("ai") : each.name ? t("human") : t("open")}
-              </span>
-              {each.viewer && (
-                <span className={styles.accentPill}>{t("yours")}</span>
+              {!each.ai && !each.name && (
+                <span className={styles.outlinePill}>{t("open")}</span>
               )}
               {each.host && (
                 <span className={styles.outlinePill}>{t("host")}</span>

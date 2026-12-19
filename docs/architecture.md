@@ -195,7 +195,8 @@ The front end, in `web/src/`:
 Elsewhere: `proto/nommie/v1/` defines the API, and `scripts/generate`
 produces both `gen` folders from it; `deploy/` holds the Compose files for
 Postgres in development, and the images, stack files, Caddyfile and deploy
-script of staging (`docs/staging.md`); `scripts/` holds the tools every check runs
+script of staging (`docs/staging.md`), and monitoring's stack and command
+(`docs/monitoring.md`); `scripts/` holds the tools every check runs
 through; the `justfile` names the everyday commands.
 
 ## Where a change goes

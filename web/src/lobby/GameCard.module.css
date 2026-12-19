@@ -99,8 +99,13 @@
   margin: 0;
 }
 
+/*
+ * Its one column is the tile's width, never its content's, so that a long
+ * host's name is cut short and the "You" marker beside it stays whole.
+ */
 .tile {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
   flex: 1 1 calc((var(--tiles-across) - 100%) * 999);
   max-width: calc(50% - var(--space-3) / 2);
@@ -149,7 +154,6 @@
 }
 
 .delete {
-  composes: quiet from "../styles/controls.module.css";
+  composes: danger from "../styles/controls.module.css";
   margin-left: auto;
-  border-color: var(--color-danger);
 }
