@@ -139,6 +139,16 @@ carrying the trace id, and kept by the container runtime.
   which points to streams that are not being closed.
 - Each of these is an optional container, so a fault in one never stops a
   deploy: production must run without them.
+- **A filtered proxy in front of the Docker socket,** for Alloy. Alloy only
+  reads logs, but the socket amounts to root on the host. A proxy holding
+  the socket would allow GET on `_ping`, `version`, `events`,
+  `containers/json` and a container's `json` and `logs`, and refuse
+  everything else, so that Alloy runs without root and without the socket.
+  The filter must match whole paths: one that allows every path under
+  `/containers` also lets through `archive` and `export`, which read files,
+  secrets included, from any container. `wollomatic/socket-proxy` matches
+  each method against an anchored pattern; Tecnativa's
+  `docker-socket-proxy` matches by prefix, which is that trap.
 
 ## The deploy's status on the admin page
 

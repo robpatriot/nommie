@@ -25,6 +25,7 @@ background, not instruction: read a file when work reaches its area.
 | Sorting decisions into records | `decisions-to-adr.md` | Done for every area but deployment, and the scope and goals |
 | Simulator (step 8) | `simulator-stream.md` | Nothing planned until a player is blocked for want of it |
 | Deployment (steps 9 to 12) | `deployment-stream.md` | The production host cannot be reached for now, so steps 9 to 11 are built on public staging and production is step 12. Steps 9 and 10 are finished. Step 11's first two units, refusing a page that is too old and the reload prompt for a page that still works, are built. Next: step 11's check of the removal rule |
+| Monitoring | `monitoring-stream.md` | Discussed, nothing built. Next: the design of its first unit, logs into Loki |
 | Test speed | `test-speed.md` | Next: the release test's and the split's times on CI, then a Go cache that stays current (`test-speed.md`, "Open") |
 
 Also in this folder: `environment.md` (the development machine, cloud
@@ -42,6 +43,7 @@ front end comes only where a step needs the other.
 2. Step 12, production, once the production host can be reached.
 
 The AI players (step 8) are paused; they depend on none of these.
+Monitoring, in its own worktree, depends on none of these either.
 
 ## Standing points
 
