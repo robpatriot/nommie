@@ -190,6 +190,20 @@ Reopening any of these is a decision to raise first.
   apart.
 - `staging` split in two, the deploy check and the browser part: worth it
   once `staging` is required.
+- The `monitoring` job: about 6.5 minutes on its first run (19 December
+  2026), 368 s of it `scripts/test e2e --monitoring`, which builds the
+  images and starts staging before its tests. It is no required check and
+  nothing needs it, so it costs runner minutes, not time to merge. Locally
+  the part took 320 s, of which the Go tests took about 290 s, mostly
+  waiting: `TestMonitoringLinesSurviveDownAndUp` 49 s,
+  `TestMonitoringOnlyTheEnvironmentsStacksArrive` 37 s (a fixed 30 s wait
+  to show that a stranger's line never arrives),
+  `TestMonitoringSiteDeployReplacesNoMonitoringTask` 28 s,
+  `TestMonitoringLogsThroughTheDeployer` 26 s,
+  `TestMonitoringAutomaticDeployContainer` 25 s and
+  `TestMonitoringUpDeploysTheStack` 21 s. The levers: shorter fixed waits,
+  and tests sharing one `up` where each now brings monitoring up and down.
+  Either changes the monitoring track's tests: a decision to raise.
 - Whether the server should leave small answers uncompressed in production
   (`connect.WithCompressMinBytes`): a change of behaviour, so a decision to
   raise.

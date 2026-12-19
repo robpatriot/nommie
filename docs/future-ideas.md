@@ -122,7 +122,8 @@ and encrypts the dump, and uploads it to object storage off the host.
 ## Monitoring
 
 Logs are the only observability: structured, one line per request,
-carrying the trace id, and kept by the container runtime.
+carrying the trace id, and gathered by Alloy into Loki
+(`docs/monitoring.md`).
 
 - **External monitoring.** An uptime check and, once there are offsite
   backups, a receiver for their job's heartbeat, without which a job that
@@ -131,13 +132,18 @@ carrying the trace id, and kept by the container runtime.
 - **Error reporting to a service** such as Sentry.
 - **Metrics and dashboards,** part of learning how the system scales. The
   first load test is the natural point. In order, each working before the
-  next: logs gathered by Alloy into Loki; Prometheus with its default
-  scrapes and the Postgres exporter; tracing, carrying the trace id into
-  spans. Keep about six months of each. The first alerts: the backend's
+  next: Prometheus with its default scrapes and the Postgres exporter;
+  tracing, carrying the trace id into spans. Keep about six months of
+  each, logs included. The first alerts: the backend's
   response time, and open streams growing faster than signed-in users,
   which points to streams that are not being closed.
 - Each of these is an optional container, so a fault in one never stops a
   deploy: production must run without them.
+- **The migration and publish jobs' lines in Loki.** Alloy reads only
+  containers it finds running, every five seconds, and the jobs exit within
+  a second, so a successful run's lines are lost; a failed one's reach Loki
+  only through an automatic deploy's own log. Whatever reads them must not
+  slow a deploy or tie the site's stacks to monitoring.
 - **A filtered proxy in front of the Docker socket,** for Alloy. Alloy only
   reads logs, but the socket amounts to root on the host. A proxy holding
   the socket would allow GET on `_ping`, `version`, `events`,

@@ -23,7 +23,7 @@ background, not instruction: read a file when work reaches its area.
 | AI players (step 8) | `docs/future-ideas-ai.md` | Paused after Reckoner 2.0, which samples its card play, about 17 points stronger than 1.0. Its decisions are sorted into records. The file holds what next, for when the work resumes |
 | Simulator (step 8) | `simulator-stream.md` | Nothing planned until a player is blocked for want of it |
 | Deployment (steps 9 to 12) | `deployment-stream.md` | The production host cannot be reached for now, so steps 9 to 11 are built on public staging and production is step 12. Steps 9 and 10 are finished. Step 11's first three units, refusing a page that is too old, the reload prompt for a page that still works and the check of the removal rule, are built. Next: step 11's proof on public staging, a deploy while a game is in play |
-| Monitoring | `monitoring-stream.md` | Discussed, nothing built. Next: the design of its first unit, logs into Loki |
+| Monitoring | `monitoring-stream.md` | Logs into Loki built (`docs/monitoring.md`), not yet started on public staging. Next: a person starts it there and makes the proofs left, then the design of the Grafana unit |
 | Test speed | `test-speed.md` | Next: the release test's and the split's times on CI, then a Go cache that stays current (`test-speed.md`, "Open") |
 
 Also in this folder: `environment.md` (the development machine, cloud

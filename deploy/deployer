@@ -30,6 +30,10 @@
 #                        deploy each new version the environment accepts
 #                        (deploy/poll): what the poller's service runs.
 #                        --once looks once and exits
+#   monitoring <environment> up|down|logs ...
+#                        start, stop or read the environment's monitoring
+#                        (deploy/monitoring), every argument passed on
+#                        unchanged, logcli's flags included
 #
 # BACKEND_REPLICAS, DEPLOY_STARTED_BY, REGISTRY_USER and REGISTRY_PASSWORD
 # are read as deploy/deploy and deploy/pull-images read them, and ACCEPTS
@@ -43,6 +47,13 @@ cd "$(dirname "$0")"
 usage() { sed -n '2,/^[^#]/p' "./${0##*/}" | sed '$d; s/^# \{0,1\}//'; }
 usage_error() { [ $# -eq 0 ] || echo "deployer: $*" >&2; usage >&2; exit 2; }
 log() { printf '%s deployer: %s\n' "$(date +%T)" "$*" >&2; }
+
+# Monitoring's arguments are its own, flags included: they go to
+# deploy/monitoring before the flags below are checked.
+if [ "${1:-}" = monitoring ]; then
+  shift
+  exec ./monitoring "$@"
+fi
 
 images_on_host=0 once=0
 args=()
