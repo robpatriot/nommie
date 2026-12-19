@@ -221,7 +221,9 @@ through; the `justfile` names the everyday commands.
   and change the loader and writer. A query of the loader is also added to
   the batch in `internal/storage/fetch.go`, and takes the game's id alone. Then `just db-reset` rebuilds the
   development database; the test databases are rebuilt on every run. A stored value derived from a rule must
-  be checked by the replay test (`internal/storage/derived_test.go`).
+  be checked by the replay test (`internal/storage/derived_test.go`). Once
+  the schema is frozen at go-live, removing a table or a column waits a
+  release (`docs/staging.md`, "Removing from the schema").
 - **A stream:** its logic in a package of its own beside the existing
   three, free of the transport; the shared pieces from `internal/liveness`;
   a thin handler in `internal/api`. In the page, a live object in

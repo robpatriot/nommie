@@ -203,12 +203,6 @@ Built; nothing remains of it.
 - **No Caddy in development.** The Vite dev server proxies `/api` to the backend. Caddy runs only in staging and production. Staging is the whole stack in Docker on the development machine, from the production images and on Docker Swarm as production is, so Caddy's configuration is exercised there before it reaches production. It comes in two (D-06): local staging, started by `scripts/staging up`, and public staging. Every environment runs the same custom Caddy image (D-06).
 - **Environment:** load it automatically from a git-ignored `.env` file in development. Commit an example file. Local staging has no env file: its settings are in the stack's files. Public staging and production take their values (the site's name, the OAuth client's id, the admin, the allowlist, whether the environment polls and which versions it accepts) from values stored in the swarm, not committed, because the repository is public and they hold the site's name and personal emails; an example of their file is committed (D-47). Credentials are in Swarm's secret store in every stack (D-47); local staging's are throwaway values that `scripts/staging` creates. Development and the tests read credentials from files too, as every environment does: throwaway ones, committed in `deploy/dev-secrets/`.
 
-### D-46 — Continuous integration from the first commit
-
-**Checks still to add,** each in the change that introduces what it checks:
-
-- From stage three of D-47: a check that a migration removes nothing the deployed version's queries still use.
-
 ### D-47 — Deployment
 
 **Three stages**
@@ -361,11 +355,10 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 - **A migration removes a column or table only when the backend of the previous deploy had already stopped reading and writing it.** Adding is always safe; removing waits one deploy. All migrations still run before the backends, as in stage one.
   - Only backends matter to this rule. A page never sees the schema; it sees the API, and the backend answers from whatever schema it has.
   - At most two backend versions ever run together, and only for the length of a deploy. Pages are different: a tab can stay open for days.
-  - CI checks the rule (D-46): it compiles the deployed version's queries against the changed schema with `sqlc` (D-16) and fails if any no longer compiles. The previous deploy is the commit of the highest full version, not the main branch: several merges may wait between two deploys, so the check takes its queries from that version. No database runs and no earlier backend is built. Confirm when building it that `sqlc` can take its queries from one commit and its schema from another (O-37 in `open-items.md`).
-  - The check cannot see a column that keeps its name and changes its meaning. That rests on review.
+  - The lint checks the rule with `sqlc`, against the queries of the highest full version; how, what it skips and refuses, what it cannot see, and the deploy that skips a version, are in ADR 58.
   - Take a dump of the database immediately before a migration that removes anything. It guards against a mistaken removal. It is not a way to roll back: restoring it loses every game played since.
 - **A page is never newer than a backend that may answer it.** The frontend is published only once every backend is on the new version. A rollback goes the other way: the frontend first, then the backends.
-- **A page older than the backend works by default.** The check for protobuf changes that would break existing clients (D-46) keeps every page ever published working, across any number of deploys. That check sees the shape of the API, not its meaning: a field that keeps its shape and changes what it means is caught only in review.
+- **A page older than the backend works by default.** The check for protobuf changes that would break existing clients keeps every page ever published working, across any number of deploys. That check sees the shape of the API, not its meaning: a field that keeps its shape and changes what it means is caught only in review.
 - **The backend refuses a page that is too old, for the rare change that must break older pages.**
   - One compatibility number, a whole number, is kept in one place in the repository and built into both the page and the backend.
   - Each page sends its number with every call, streams included. A backend refuses a call whose number is lower than its own, or that sends none, with `CLIENT_TOO_OLD` (D-20), and the page shows the screen asking the user to reload.
@@ -407,7 +400,7 @@ The sections from "Building" to "Publishing the frontend" describe stage one. De
 
 Each step ends with something that runs.
 
-1. **Skeleton:** repository, CI and task runner (D-46, D-44), so every later step is checked.
+1. **Skeleton:** repository, CI and task runner (D-44), so every later step is checked.
 2. **Streaming spike:** a throwaway Connect stream from browser through Caddy to Go. This is the condition attached to D-07. Done; the condition is met.
 3. **Engine,** with its property tests. It depends on nothing.
 4. **The AI player interface and a random player.** Enough for every later step to have AI seats that move.

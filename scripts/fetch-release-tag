@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Fetches the tag of the highest full version on origin, and that tag alone,
+# so that scripts/check-removals can compare with it in a shallow checkout.
+# Prints the version.
+#
+# Usage: scripts/fetch-release-tag
+#
+# Exit: 0 fetched; 1 origin has no full version; 2 usage error; any other
+# status is git's, such as when origin cannot be reached.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+[ $# -eq 0 ] || { echo "usage: scripts/fetch-release-tag" >&2; exit 2; }
+
+# Listed first, so that an unreachable origin fails here rather than reading
+# as one with no version.
+# An annotated tag is listed twice, the second time peeled to its commit with
+# ^{} appended; highest-version passes over that name.
+listing=$(git ls-remote --tags origin 'v*')
+version=$(sed 's|.*refs/tags/||' <<<"$listing" | deploy/highest-version releases)
+if [ -z "$version" ]; then
+  echo "origin has no full version among its tags" >&2
+  exit 1
+fi
+commit=$(awk -v tag="refs/tags/$version" '$2 == tag { c = $1 } $2 == tag "^{}" { p = $1 } END { print (p != "" ? p : c) }' <<<"$listing")
+
+# A fetch at depth 1 makes the commit fetched the edge of the history the
+# checkout holds: in a full clone it makes the clone shallow, and in CI's
+# checkout, when the tag names the commit under test, it cuts off the parent
+# the lint compares with. So the depth is given only to a shallow checkout
+# that lacks the commit.
+depth=()
+if [ "$(git rev-parse --is-shallow-repository)" = true ] &&
+  ! git cat-file -e "$commit^{commit}" 2>/dev/null; then
+  depth=(--depth 1)
+fi
+git fetch --quiet --no-tags "${depth[@]}" origin "refs/tags/$version:refs/tags/$version"
+echo "$version"

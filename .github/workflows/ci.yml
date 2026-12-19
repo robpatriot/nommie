@@ -83,6 +83,10 @@ jobs:
           setup_only: true
       - if: steps.scope.outputs.docs_only != 'true'
         run: pnpm --dir web install --frozen-lockfile
+      # The checkout holds no tags, and the lint compiles the queries of the
+      # highest full version against the schema under test.
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: scripts/fetch-release-tag
       # The commit under test is a pull request's merge with main, or on
       # main the squashed commit: either way its first parent is the base.
       - if: steps.scope.outputs.docs_only != 'true'

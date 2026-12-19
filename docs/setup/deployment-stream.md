@@ -119,12 +119,14 @@ compares the API's definitions with the base commit's, a raised number
 being its only override (`docs/api.md`, ADR 53). A page that still works
 offers a reload once a different page is published, by a build id that is a
 hash of the built page, and every call sends that id for the request log
-(`docs/web-app.md`, "A newer page"; ADR 57).
+(`docs/web-app.md`, "A newer page"; ADR 57). The lint checks that a
+removal from the schema waits a release, by compiling the highest full
+version's queries against the schema with `sqlc`; it skips while the first
+migration is edited in place (`docs/staging.md`, "Removing from the
+schema"; ADR 58).
 
-The units still to build, each designed in its own session:
-
-- the check of the removal rule, with O-37;
-- the proof on public staging: a deploy while a game is in play.
+The unit still to build, designed in its own session: the proof on public
+staging, a deploy while a game is in play.
 
 Open points:
 
@@ -132,6 +134,9 @@ Open points:
 - `failure_action: rollback` on the backends' update, which the spike did
   not try, so that a failed update restores the previous backends by itself
   where today it pauses. To weigh when designed, not decided.
+- Nothing refuses an edit to the first migration after go-live, and the
+  removal check skips whenever it is edited. To raise at go-live, when the
+  file is frozen.
 
 ## Step 12
 
@@ -139,6 +144,15 @@ Production needs its values, written from `deploy/public.env.example` and
 stored with `deploy/values production set`, and its four secrets, and nothing else from the
 stack files (`docs/staging.md`). The first version goes live with a deploy
 started by hand; then steps 10 and 11 are confirmed on production.
+
+Weigh again guarding a deploy that skips a version. The removal check
+compares with the highest full version alone, so a jump over a release
+that stopped using a column, to one that drops it, is not guarded; the rule
+for releases and a hand check cover it (`docs/staging.md`, "Deploying").
+Production may lag behind public staging, which makes such a jump likelier.
+Rejected for step 11 as much larger: the deployer compiling the running
+version's queries before it migrates, which needs `sqlc` and both versions'
+files in its image, and the poller deploying each version in turn.
 
 Weigh again a message sent when an automatic deploy fails or holds, by
 email or a webhook from the poller: rejected for public staging, which has
@@ -169,7 +183,7 @@ Points to check or propose while building step 12:
   tool on the host. `just` stays for local staging on the development
   machine.
 - Take a dump of the database immediately before a migration that removes
-  anything (D-47's stage three).
+  anything (`docs/staging.md`, "Removing from the schema").
 
 ## Records
 
