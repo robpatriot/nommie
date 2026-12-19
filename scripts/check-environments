@@ -8,8 +8,9 @@
 #     public one (with stack.public.yaml) differ in a setting that is not on
 #     the list of allowed differences below;
 #   - the migration stacks differ at all;
-#   - a public stack, rendered as production with the example values,
-#     holds the word staging;
+#   - a public stack, or monitoring's (monitoring.yaml), rendered as
+#     production with the example values, does not render or holds the
+#     word staging;
 #   - stack.public.yaml renders with one of the example's values unset, that
 #     is, when a value has a fallback.
 #
@@ -32,6 +33,7 @@ ALLOWED=(
 # The same deploy settings on every side, so that only the files differ.
 export IMAGE_PREFIX= IMAGE_TAG=check CADDY_TAG=check BACKEND_REPLICAS=1 STACK=nommie-check
 export CADDYFILE_HASH=check DYNAMIC_DNS_HASH=check DEPLOY_ENVIRONMENT=check
+export LOKI_CONFIG_HASH=check ALLOY_CONFIG_HASH=check
 unset MIGRATE_DATABASE_URL DEPLOY_STARTED_BY
 while read -r name; do unset "$name"; done < <(compgen -v SITE_)
 mapfile -t site_values < <(sed -n 's/^\(SITE_[A-Z_]*\)=.*/\1/p' public.env.example)
@@ -105,7 +107,7 @@ compare migration "$local_migrate" "$public_migrate" ""
 # Production's stacks must hold nothing of staging's.
 # Rendered whole before it is searched: grep -q stopping at its first match
 # would make the rendering fail, and the pipeline with it.
-for files in "stack.yaml stack.public.yaml" "migrate.yaml" "publish.yaml"; do
+for files in "stack.yaml stack.public.yaml" "migrate.yaml" "publish.yaml" "monitoring.yaml"; do
   # shellcheck disable=SC2086 # one argument for each file
   if ! rendered=$(STACK=nommie-production render public $files); then
     fail "$files does not render for production"

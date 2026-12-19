@@ -260,6 +260,42 @@ jobs:
           path: web/test-results/
           if-no-files-found: ignore
 
+  # Monitoring (deploy/monitoring) beside local staging. No other job needs
+  # it, and it is no required check: monitoring is optional, and a fault
+  # in it, such as Docker Hub failing to serve an image, must not block a
+  # merge or a publish.
+  monitoring:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The commit under test and its first parent, which the next
+          # step compares.
+          fetch-depth: 2
+      - id: scope
+        run: scripts/ci-docs-only >> "$GITHUB_OUTPUT"
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # No cache: see the lint job.
+          cache: false
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
+      # Caddy's image, as the staging job keeps it. That job saves it.
+      - if: steps.scope.outputs.docs_only != 'true'
+        id: caddy-image
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/caddy-image.tar
+          key: caddy-image-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('deploy/Dockerfile.caddy') }}
+      - if: steps.scope.outputs.docs_only != 'true' && steps.caddy-image.outputs.cache-hit == 'true'
+        run: docker load --quiet --input ~/caddy-image.tar
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: scripts/test e2e --monitoring
+
   # Whether a push to main changed only documents, for the conditions of
   # release-test and publish. A job's condition cannot run a step, and this one ends in
   # seconds, so release-test still runs beside staging.

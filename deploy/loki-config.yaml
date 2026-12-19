@@ -1,0 +1,49 @@
+# Loki's configuration, for every environment: one process, its store on
+# the volume mounted at /loki, a single tenant. Loki is reached only on
+# monitoring's own network, which is why nothing signs in to it.
+
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  # Loki logs each query it runs at info, and its own lines come back to
+  # it through Alloy: a search would find its own record.
+  log_level: warn
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2026-01-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        # Retention needs a daily index.
+        period: 24h
+
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+
+limits_config:
+  # Lines are removed by age alone: Loki has no limit on the store's size.
+  retention_period: 720h
+  # The labels are those Alloy sets, stack and service, and no copy of
+  # them under another name.
+  discover_service_name: []
+
+analytics:
+  reporting_enabled: false

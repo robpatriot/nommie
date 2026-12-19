@@ -25,5 +25,9 @@
 !deploy/migrate.yaml
 !deploy/migrate.*.yaml
 !deploy/publish.yaml
+!deploy/monitoring
+!deploy/monitoring.yaml
+!deploy/loki-config.yaml
+!deploy/alloy-config.alloy
 deploy/*.env
 deploy/dev-secrets
