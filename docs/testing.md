@@ -50,7 +50,13 @@ exit codes.
     repository made from the working tree, and the publishing scripts
     against a real registry in a container on loopback. It runs only when
     named, and alone; at its end it deploys again the tag staging ran
-    before.
+    before. Its second deploy, an ordinary one that replaces both
+    backends, is made under a game in play: two people, each on streams
+    of their own, and two AI players. It checks that every stream is cut
+    and back within two seconds, the game never stalls, every call is
+    answered by a backend, no move is lost or made twice, enough moves
+    are answered while old and new backends serve together, and no new
+    backend takes a call before it is healthy.
 - `scripts/test e2e` runs the first two. It resets local staging and starts it with
   two backends from the working tree once, however many parts run, and
   leaves staging running. The staging check runs first: it redeploys the

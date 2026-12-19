@@ -37,7 +37,7 @@ Next: the design session of the first unit, logs into Loki.
   no more containers than needed.
 - **Caddy admitting Grafana's callers by address:** it fails open. Docker
   Desktop shows every caller as its gateway, and on production it depends on
-  the address check of step 12.
+  the address check of step 13.
 - **A client certificate for Grafana:** no sign-in from a new machine.
 - **Grafana's password form exposed on its own.**
 

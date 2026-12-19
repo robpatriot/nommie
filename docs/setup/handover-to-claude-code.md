@@ -22,7 +22,7 @@ background, not instruction: read a file when work reaches its area.
 | Front end (step 7) | `frontend-stream.md` | Built. Left: the points open in `frontend-stream.md` |
 | AI players (step 8) | `docs/future-ideas-ai.md` | Paused after Reckoner 2.0, which samples its card play, about 17 points stronger than 1.0. Its decisions are sorted into records. The file holds what next, for when the work resumes |
 | Simulator (step 8) | `simulator-stream.md` | Nothing planned until a player is blocked for want of it |
-| Deployment (steps 9 to 12) | `deployment-stream.md` | The production host cannot be reached for now, so steps 9 to 11 are built on public staging and production is step 12. Steps 9 and 10 are finished. Step 11's first three units, refusing a page that is too old, the reload prompt for a page that still works and the check of the removal rule, are built. Next: step 11's proof on public staging, a deploy while a game is in play |
+| Deployment (steps 9 to 13) | `deployment-stream.md` | The production host cannot be reached for now, so steps 9 to 12 are built on public staging and production is step 13. Steps 9 to 11 are finished. Next: the design of step 12, a failed update of the backends rolling back by itself |
 | Monitoring | `monitoring-stream.md` | Discussed, nothing built. Next: the design of its first unit, logs into Loki |
 | Test speed | `test-speed.md` | Next: the release test's and the split's times on CI, then a Go cache that stays current (`test-speed.md`, "Open") |
 
@@ -36,9 +36,9 @@ A recommended order, not a required one: a task may be taken out of turn
 unless it depends on one not yet done. Each switch between back end and
 front end comes only where a step needs the other.
 
-1. Step 11, on public staging, unit by unit
-   (`deployment-stream.md`), each unit with its own design session.
-2. Step 12, production, once the production host can be reached.
+1. Step 12, the rollback setting, on public staging
+   (`deployment-stream.md`), with its own design session.
+2. Step 13, production, once the production host can be reached.
 
 The AI players (step 8) are paused; they depend on none of these.
 Monitoring, in its own worktree, depends on none of these either.
