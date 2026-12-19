@@ -124,8 +124,8 @@ designs, and a new one implements from the plan alone.
     tests". The plan's acceptance criteria are the specification.
   - A decision the plan does not settle is raised, never made alone. Once
     agreed it is added to the plan's notes.
-  - When the code is finished and before the review, it writes a record in
-    `docs/adr/` for each decision the plan marks "ADR", as
+  - When the code is finished and before the review, it writes or amends a
+    record in `docs/adr/` for each decision the plan marks "ADR", as
     `docs/adr/README.md` says.
   - After fixing a critical or major finding, it requests the review
     again. There are two rounds at most.
