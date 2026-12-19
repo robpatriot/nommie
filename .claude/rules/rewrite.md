@@ -6,12 +6,9 @@ Delete this file once the Go version has superseded the Rust one.
 - It is the reference for behaviour to preserve, not a style to copy. Do not
   translate it line by line. Where behaviour is unclear, ask.
 - Its front end is being replaced entirely. Do not carry anything over from it.
-- The decisions for the rewrite are in `docs/rewrite/decisions.md`. It is the
-  authority on what to build. A change that contradicts a decision updates the
-  decision in the same change.
-- A new decision of lasting significance is recorded in `docs/adr/`, not
-  added to `decisions.md`. `decisions.md` still changes when a change
-  contradicts it.
+- What to build is recorded in `docs/adr/` (lasting choices) and in the topic
+  documents under `docs/`. A change that contradicts either updates it in the
+  same change.
 - Code, configuration and permanent documents never cite a decision or an
   open item, by number or by path: `docs/rewrite/` is deleted with this file.
   Write a comment that stands on its own. State the rule itself only where

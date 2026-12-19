@@ -5,10 +5,9 @@ Step 6 is the API and sign-in, described in `docs/api.md`,
 `docs/web-app.md` ("Running it") and `docs/staging.md`, with the records in
 `docs/adr/`. This file holds what is left.
 
-Read before working here: the decisions D-09, D-20, D-24 to
-D-29 and D-41. In each pull request,
-go through the matching sections of
-`docs/rewrite/v2-reference/v2-test-scenarios.md` (D-41).
+Read before working here: `docs/api.md`, `docs/live-updates.md` and
+`docs/testing.md`. In each pull request, go through the matching sections of
+`docs/rewrite/v2-reference/v2-test-scenarios.md`.
 
 Propose each pull request's approach before building it, and raise its open
 points then.

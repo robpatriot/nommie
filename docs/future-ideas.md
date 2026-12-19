@@ -74,8 +74,7 @@ placeholder. Nothing stores or sends a name.
   learn what a character is like by playing against it, as they would a
   person. The host would pick a character, not a description, and the name
   would be the personality's.
-- Otherwise, a pool of names, avoiding names already at the table. v2 drew
-  at random from a pool of 16.
+- Otherwise, a pool of names, avoiding names already at the table.
 
 **Constraints.** No name may hand opponents information about how the
 player bids or plays. A character name does not hide the personality from
@@ -236,3 +235,55 @@ are checked against what the server really sends.
 The app keeps to a baseline (`docs/web-app.md`, "Accessibility"). A full
 audit against accessibility standards, and testing with screen readers,
 are not done.
+
+## Encrypting the connection to Postgres
+
+Today the backend and Postgres share one host's private container network,
+and the connection between them is not encrypted. Anyone who can read that
+network already has root on the host. If a backend ever runs on another
+machine, the connection must use `sslmode=verify-full`. A managed database
+supplies its certificates; a self-hosted one can use a single long-lived
+self-signed certificate that the backend trusts directly.
+
+## Renaming a game
+
+A game's name cannot be changed after it is created.
+
+## Handing a seat to someone else
+
+A seat's player cannot pass it to another person.
+
+## Showing how many people are watching
+
+The count could be derived from the open streams, so nothing would need
+storing.
+
+## Playing again with the same players
+
+A finished game cannot start again with the same players.
+
+## Paginating the lobby lists
+
+Not until the lists are long enough to need it.
+
+## Stats and leaderboards
+
+The bids and plays tables keep the data they would need.
+
+## Installing to a phone home screen
+
+## Private games
+
+Out of scope for the first version. Who may view a game would be decided
+again then: today every signed-in user may view every game.
+
+## Removing idle unstarted games automatically
+
+A game not yet started is deleted when its last human leaves. Otherwise the
+host or an admin deletes it by hand. Add automatic removal only if idle
+games prove to be a problem.
+
+## Testing beyond Chromium
+
+Only Chromium has been used to test the front end, and no real mobile
+network has been used.

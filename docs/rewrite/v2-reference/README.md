@@ -2,7 +2,7 @@
 
 These files describe the Rust version of Nommie, `nommie-v2`, kept in a separate repository checked out beside this one: what it does, what its tests assert, what was found wrong with it and what its history shows.
 
-- **They are descriptions, not instructions.** What to build is recorded in `../decisions.md`. Where a file here differs from a decision, the decision wins.
+- **They are descriptions, not instructions.** What to build is recorded in `docs/adr/` and the topic documents under `docs/`. Where a file here differs from them, they win.
 - They were produced by reading v2's source. Nothing was built or run. Each file states its own method and confidence.
 - They are frozen. Do not update them as the rewrite progresses.
 
@@ -15,4 +15,4 @@ These files describe the Rust version of Nommie, `nommie-v2`, kept in a separate
 | `v2-test-scenarios.md` | Every behaviour v2's tests assert, as a checklist to port from |
 | `v2-history-lessons.md` | Lessons from v2's commit history |
 
-Delete this folder, together with `../decisions.md`, once the rewrite has fully superseded v2.
+Delete this folder once the rewrite has fully superseded v2.

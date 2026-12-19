@@ -232,6 +232,23 @@ through; the `justfile` names the everyday commands.
   same key in every other locale. A lint rule refuses literal text in
   components.
 
+## Tools
+
+The back end uses a library for each job:
+
+- **pgx** is the Postgres driver.
+- **sqlc** writes the Go code for the queries from the SQL in
+  `storage/queries`, checking each query against the schema as it does.
+- **goose** applies the migrations, in `cmd/migrate`, for every environment.
+  It records each migration it has run, so an edited migration is not run
+  again on a database that already has it: that database is recreated
+  (`docs/staging.md`, "A changed schema").
+- **goose and sqlc read the same schema file,** so the schema is defined in
+  one place. From go-live the migrations are append-only: a change is a new
+  numbered file, and the first is never edited. Before go-live the schema
+  is that one file, edited in place.
+- **Connect** with **protobuf** carries the API (`docs/api.md`).
+
 ## Topic documents
 
 | Area | Document |
@@ -255,6 +272,7 @@ through; the `justfile` names the everyday commands.
 | Tests | `docs/testing.md` |
 | Worktrees | `docs/worktrees.md` |
 | Local staging: the images, the stacks and a deploy | `docs/staging.md` |
+| What a host must provide to run the stack | `docs/deployment-host.md` |
 | Pinned tools and the repository on GitHub | `docs/development.md` |
 | A guided tour of the code | `docs/walkthrough.md` |
 | Why the lasting choices were made | `docs/adr/` |
