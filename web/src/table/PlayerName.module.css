@@ -17,7 +17,7 @@
   flex: none;
   padding: 0 var(--space-2);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--color-shadow) 20%, transparent);
+  background: var(--color-marker);
   color: var(--color-text);
   font-size: var(--font-size-tiny);
   font-weight: 600;

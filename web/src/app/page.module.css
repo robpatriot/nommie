@@ -15,7 +15,8 @@
   display: grid;
   gap: var(--space-4);
   justify-items: start;
-  max-width: var(--page-width);
+  align-content: start;
+  width: min(100%, var(--page-width));
   margin: 0 auto;
   padding: var(--space-8) var(--space-4);
 }
@@ -28,8 +29,4 @@
 .title {
   composes: title from "../styles/title.module.css";
   font-size: var(--font-size-display);
-}
-
-.alert {
-  color: var(--color-danger);
 }

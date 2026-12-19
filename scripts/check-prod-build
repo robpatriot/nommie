@@ -10,6 +10,12 @@
 # build has finished, and a later step of the build that changed the page
 # would leave an id that open pages could no longer compare.
 #
+# Fails too unless the built CSS sets color-scheme from the root's
+# data-scheme attribute, light and dark. The light and dark setting reaches
+# the colours only through those rules: the build compiles light-dark() into
+# switches that follow the stylesheet's color-scheme rules and the device,
+# never a style set by script.
+#
 # The build is Vite's own, with the app's configuration, kept in memory: the
 # check reads the source modules each output chunk was made from, so it does
 # not depend on any text in the tools staying as it is.
@@ -69,5 +75,28 @@ if (expected !== html) {
     `index.html carries build id ${found[2]}, which is not the id of the page itself`,
   );
   process.exit(1);
+}
+
+const css = outputs
+  .filter((each) => each.type === "asset" && each.fileName.endsWith(".css"))
+  .map((each) => String(each.source))
+  .join("\n");
+const rules = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)];
+for (const scheme of ["light", "dark"]) {
+  const selector = new RegExp(`^:root\\[data-scheme=(["']?)${scheme}\\1\\]$`);
+  const sets = new RegExp(`(^|;)\\s*color-scheme\\s*:\\s*${scheme}\\s*(;|$)`);
+  const found = rules.some(
+    ([, selectors, body]) =>
+      selectors.split(",").some((each) => selector.test(each.trim())) &&
+      sets.test(body.trim()),
+  );
+  if (!found) {
+    console.error(
+      `The built CSS has no rule :root[data-scheme="${scheme}"] that sets color-scheme: ${scheme}. ` +
+        "The light and dark setting reaches the colours only through that rule: " +
+        "the build compiles light-dark() to follow the stylesheet's color-scheme rules, never a style set by script.",
+    );
+    process.exit(1);
+  }
 }
 EOF

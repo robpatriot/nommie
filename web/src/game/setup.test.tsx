@@ -444,9 +444,7 @@ describe("the seat list", () => {
     const first = within(row(1));
     expect(row(1).textContent).toContain("Sam");
     expect(first.getByText(t("setup.seats.notReady"))).toBeTruthy();
-    expect(first.getByText(t("setup.seats.human"))).toBeTruthy();
     expect(first.getByText(t("setup.seats.host"))).toBeTruthy();
-    expect(first.queryByText(t("setup.seats.yours"))).toBeNull();
     expect(row(1).textContent).not.toContain(t("table.you"));
   });
 
@@ -458,11 +456,9 @@ describe("the seat list", () => {
     const second = within(row(2));
     expect(row(2).textContent).toContain("Bruno");
     expect(row(2).textContent).toContain(t("table.ai"));
-    expect(second.getByText(t("setup.seats.ai"))).toBeTruthy();
     expect(second.getByText(t("setup.seats.ready"))).toBeTruthy();
     expect(second.queryByText(t("setup.seats.notReady"))).toBeNull();
     expect(second.queryByText(t("setup.seats.host"))).toBeNull();
-    expect(second.queryByText(t("setup.seats.yours"))).toBeNull();
   });
 
   it("marks the viewer's own seat, with the you marker", async () => {
@@ -473,11 +469,21 @@ describe("the seat list", () => {
     const third = within(row(3));
     expect(row(3).textContent).toContain("Kim");
     expect(row(3).textContent).toContain(t("table.you"));
-    expect(third.getByText(t("setup.seats.yours"))).toBeTruthy();
     expect(third.getByText(t("setup.seats.ready"))).toBeTruthy();
-    expect(third.getByText(t("setup.seats.human"))).toBeTruthy();
     expect(third.queryByText(t("setup.seats.host"))).toBeNull();
-    expect(screen.getAllByText(t("setup.seats.yours"))).toHaveLength(1);
+  });
+
+  it("has no Human player, AI player or Your seat pill on any seat card", async () => {
+    const room = setup();
+    await room.show(MIXED());
+    await screen.findByText(t("setup.kicker"));
+
+    for (const text of ["Human player", "AI player", "Your seat"]) {
+      expect(screen.queryByText(text)).toBeNull();
+    }
+    // The pills that stay: the host's and the open seat's.
+    expect(screen.getAllByText(t("setup.seats.host"))).toHaveLength(1);
+    expect(screen.getAllByText(t("setup.seats.open"))).toHaveLength(1);
   });
 
   it("shows a free seat as waiting and open, with neither ready nor not ready", async () => {
@@ -490,7 +496,6 @@ describe("the seat list", () => {
     expect(fourth.getByText(t("setup.seats.open"))).toBeTruthy();
     expect(fourth.queryByText(t("setup.seats.ready"))).toBeNull();
     expect(fourth.queryByText(t("setup.seats.notReady"))).toBeNull();
-    expect(fourth.queryByText(t("setup.seats.yours"))).toBeNull();
     expect(fourth.queryByText(t("setup.seats.host"))).toBeNull();
   });
 

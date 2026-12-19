@@ -237,10 +237,7 @@
       "free": "Esperando jugador",
       "ready": "Listo",
       "notReady": "No listo",
-      "ai": "Jugador IA",
-      "human": "Jugador humano",
       "open": "Puesto libre",
-      "yours": "Tu puesto",
       "host": "Anfitrión",
       "remove": "Quitar a {name}"
     },
@@ -373,7 +370,7 @@
       "none": "Aún no se ha completado ninguna baza"
     },
     "history": {
-      "button": "Historial",
+      "button": "Hoja de puntos",
       "title": "Hoja de puntos",
       "close": "Cerrar",
       "none": "Aún no hay rondas completadas",

@@ -21,7 +21,11 @@
   position: absolute;
   border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
   border-radius: var(--radius-panel);
-  background: color-mix(in srgb, var(--color-shadow) 25%, transparent);
+  /* In the light scheme a light tint of the theme's felt, in the dark a shade. */
+  background: light-dark(
+    color-mix(in srgb, var(--color-felt-highlight) 12%, transparent),
+    color-mix(in srgb, var(--color-shadow) 25%, transparent)
+  );
   backdrop-filter: blur(8px);
   box-shadow: var(--shadow-elevated);
 }

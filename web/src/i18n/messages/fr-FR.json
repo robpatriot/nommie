@@ -237,10 +237,7 @@
       "free": "En attente d’un joueur",
       "ready": "Prêt",
       "notReady": "Pas prêt",
-      "ai": "Joueur IA",
-      "human": "Joueur humain",
       "open": "Place libre",
-      "yours": "Votre place",
       "host": "Hôte",
       "remove": "Retirer {name}"
     },
@@ -373,7 +370,7 @@
       "none": "Aucun pli terminé pour l’instant"
     },
     "history": {
-      "button": "Historique",
+      "button": "Feuille de score",
       "title": "Feuille de score",
       "close": "Fermer",
       "none": "Aucune manche terminée pour l’instant",

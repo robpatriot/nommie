@@ -16,8 +16,8 @@ export function applyGalleryLook(search: string) {
   }
   const scheme = params.get("scheme");
   if (scheme === "light" || scheme === "dark") {
-    root.style.setProperty("color-scheme", scheme);
+    root.dataset.scheme = scheme;
   } else {
-    root.style.removeProperty("color-scheme");
+    delete root.dataset.scheme;
   }
 }

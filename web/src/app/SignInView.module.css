@@ -1,0 +1,37 @@
+/* A card a little below the top of the window, centred across it. */
+.page {
+  padding: clamp(var(--space-8), 15vh, 12rem) var(--space-4) var(--space-8);
+}
+
+.card {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+  width: min(100%, var(--page-width));
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-6);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-elevated);
+}
+
+.card > * {
+  margin: 0;
+}
+
+.title {
+  composes: title from "../styles/title.module.css";
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--font-size-display);
+}
+
+.mark {
+  flex: none;
+}
+
+.alert {
+  color: var(--color-danger);
+}

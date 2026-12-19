@@ -50,11 +50,12 @@ gallery can show it.
   game is full. Opening the address takes no seat.
 - **Quick actions:** "Copy invite link", which copies the page's address
   and says so in a notice; "Leave"; and "Delete game" for the host and an
-  admin.
+  admin. "Delete game" has the danger look of `controls.module.css`, a
+  quiet button with a red border, here, at the table and on Game Over.
 - **Seating:** a row for each seat, in seat order, with its name as the
-  table names it, whether it is ready, whether an AI, a human or nobody
-  holds it, and markers for the viewer's own seat, which is tinted, and
-  the host's. Under an AI seat's name a muted line gives its personality's
+  table names it (its "You" and "AI" markers included), whether it is
+  ready, an "Open seat" pill where nobody holds it, a "Host" pill for the
+  host's, and the viewer's own seat tinted. Under an AI seat's name a muted line gives its personality's
   name and its version, as "Reckoner 1.0" (`AiLabel`), or "No longer
   available" for a seat in `unoffered_ai_seats`. A personality's name is the
   message `setup.ai.names.<label>` where the language has one, and the name
@@ -97,7 +98,7 @@ refuses the host once the game is over.
   player gives the final score, bid accuracy (a percentage, a count and a
   bar), rounds won, total tricks and biggest round; a winner's card has an
   accent border and a ribbon. Beside or below, the scores with their
-  "History" button, then the buttons.
+  "Score sheet" button, then the buttons.
 - **The statistics** (`gameStats`) count what each completed round
   states: `made`, `tricks`, `scores`, `trump` and `trump_chooser`. Nothing
   is worked out backwards from totals. A round is won by every seat with
@@ -265,7 +266,7 @@ page. A move is laid only over the version of the game it was made on.
   bottom seat, keyed by seat. Under an AI seat's name the same line as on
   the setup screen gives its personality's name and version, also on Game Over;
   nothing else at the table shows the version. The seats with the most
-  points are highlighted, unless every seat has as many. A "History" button opens the
+  points are highlighted, unless every seat has as many. A "Score sheet" button opens the
   round history (below).
 
 ### The "Last trick" panel
@@ -283,10 +284,10 @@ is marked and named as on the table.
 
 ### The round history
 
-The "History" button opens `RoundHistory`, a native `<dialog>` opened with
+The "Score sheet" button opens `RoundHistory`, a native `<dialog>` opened with
 `showModal()`, titled "Score sheet", with the focus on its close button.
 It closes on that button, Escape or a press on the backdrop, and the focus
-returns to "History". Escape and the backdrop are handled by the shared
+returns to "Score sheet". Escape and the backdrop are handled by the shared
 shell `ModalDialog` (`web/src/dialog`), not left to the browser.
 
 - It lists the completed rounds of the snapshot the table is drawn from:
@@ -457,7 +458,8 @@ refuses a static import of one from the app.
 - Every gallery takes `&theme=high_roller` or `&theme=oldtime`, and
   `&scheme=light` or `&scheme=dark`. Without them, or with any other value,
   it is in Standard and follows the device: `web/src/dev/galleryLook.ts`
-  clears what the head's script set from the browser's copy.
+  sets the root's `data-theme` and `data-scheme`, and clears what the
+  head's script set from the browser's copy.
 - A fixture with a hold passes `PlayView` a `Hold` built from two
   snapshots. The history's fixtures show `RoundSheet` alone, outside any
   dialog, at 320, 480 and 900 px: a modal dialog is sized to the window,

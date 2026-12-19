@@ -129,7 +129,8 @@ is lost unasked and a fault that refused every page cannot loop.
 A page is shown only to someone signed in, so a page gets the user from
 `useUser()`.
 
-**Signed out,** sign-in shows the app's name, a prompt and a sign-in link to
+**Signed out,** sign-in shows a card, centred and a little below the top of
+the window: the brand's mark and the app's name, a prompt and a sign-in link to
 `/api/auth/sign-in?return_to=<path>`, where the path is the current address's
 path and query without `sign_in_error`. Signing in therefore returns the
 person to where they were. When the address carries `sign_in_error`, a
@@ -141,7 +142,7 @@ address, the not-found page included. It is sticky, translucent and
 blurred, and its row is at most `--page-width-wide` wide. From the left:
 
 - **the brand's button,** the mark and "Nommie", which opens a menu
-  holding "Lobby", "Guide" and, for an admin, "Admin", a link to `/admin` marked
+  holding "Lobby", "Guide", "History" and, for an admin, "Admin", a link to `/admin` marked
   current at every admin page. It comes and goes with the user stream's
   `account` message, with no reload;
 - **the trail,** in the game room, "Lobby / Game 12", on the settings
@@ -235,7 +236,9 @@ reload at its next wake-up or reconnect.
   `tokens.css`: the lobby and the setup screen `--page-width-wide` (72
   rem), the Game Over and abandoned games' pages, the settings, the history, the guide and the admin pages
   `--page-width-medium` (56 rem), and the pages of text (sign-in, not found, the start failure, the
-  loading line, the room's own lines) `--page-width` (40 rem).
+  loading line, the room's own lines) `--page-width` (40 rem). Each is as
+  wide as that token where the window allows, whatever its content, and its
+  parts are packed at the top, one gap apart, with any space left below.
 
 ## Text and languages
 
@@ -277,6 +280,13 @@ reload at its next wake-up or reconnect.
   its light and its dark value with `light-dark()`; the root's
   `color-scheme` chooses: the setting's light or dark, else the device's
   (`docs/settings.md`).
+- **The setting reaches the colours through the stylesheet.** The root's
+  `data-scheme` selects a rule in `tokens.css` that sets `color-scheme`.
+  The build, for browsers older than `light-dark()`, compiles every
+  `light-dark()` into switches that follow only the `color-scheme` rules in
+  the stylesheet and the device's scheme, so an inline `color-scheme` set
+  by script would change no colour. `scripts/check-prod-build` fails
+  unless the built CSS holds both rules.
 - **Three themes**, each with a light and a dark scheme. Standard is the
   `:root` block: pale green-grey with an orange accent in light, deep green
   with a green accent in dark. High Roller (deep red and gold) and Oldtime

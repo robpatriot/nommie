@@ -29,7 +29,8 @@ The row and the list take what they show as props and use no services.
 
 ## The history page
 
-`/history`, reached only by the panel's link "All finished games". Its
+`/history`, reached by the panel's link "All finished games" and by
+"History" in the brand's menu. Its
 trail reads "Lobby / History". The heading "Game history" and a line under
 it, then the rows, newest first, twenty at a time. "Show more" shows while
 the latest answer carried a token for a further page; pressing it asks

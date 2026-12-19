@@ -103,6 +103,22 @@
   /* The least width of a part of a page that sits beside another where both fit. */
   --part-width: 17rem;
   --stat-width: 5.5rem;
+  /* The least width of a hero's stat card: its longest label word in any language, and its padding. */
+  --hero-stat-width: 9rem;
+}
+
+/*
+ * Light or dark chosen in the settings, as an attribute on the root. It must
+ * be a rule here rather than a style set by script: the build compiles
+ * `light-dark()` for older browsers into switches that follow only the
+ * `color-scheme` rules in the stylesheet and the device's scheme.
+ */
+:root[data-scheme="light"] {
+  color-scheme: light;
+}
+
+:root[data-scheme="dark"] {
+  color-scheme: dark;
 }
 
 /*

@@ -17,7 +17,10 @@ is in `docs/live-state.md`; the finished games are in `docs/history.md`.
 - **The hero** has the kicker, the title and the description, three stat
   cards and "Create game". It shares the setup screen's look
   (`web/src/styles/hero.module.css`). The page is at most
-  `--page-width-wide` wide.
+  `--page-width-wide` wide. The stat cards are as many across as their
+  least width allows (`--hero-stat-width`, which holds the longest label
+  word in any language), and the figures of a row sit on one line however
+  their labels wrap.
 - **The stat cards** count the lists as received, not as searched:
   "Joinable tables", the games to join; "Seats available", the free seats
   across them, a seat an AI player holds not counted; "In progress", the
@@ -43,7 +46,8 @@ is in `docs/live-state.md`; the finished games are in `docs/history.md`.
 - **Four tiles,** four across where they fit and else two by two: "Players"
   (the seats a person or an AI player holds, "3 / 4"), "Seats open", "Host"
   (the host's display name, with the "you" marker when it is the person,
-  or "–" when no seat holds the host) and "Created".
+  or "–" when no seat holds the host; a long name is cut short with an
+  ellipsis, the marker never) and "Created".
 - **"Created"** reads "just now" under a minute, then "5m ago", "3h ago"
   and "2d ago", each rounded down; a time in the future reads "just now".
   It is a `time` element, worked out from the app's clock, read again each

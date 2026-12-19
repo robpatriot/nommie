@@ -19,7 +19,7 @@
       try {
         var scheme = localStorage.getItem("nommie.colour_scheme");
         if (scheme === "light" || scheme === "dark") {
-          document.documentElement.style.colorScheme = scheme;
+          document.documentElement.dataset.scheme = scheme;
         }
         var theme = localStorage.getItem("nommie.theme");
         if (theme === "high_roller" || theme === "oldtime") {
