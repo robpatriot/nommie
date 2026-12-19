@@ -1,7 +1,8 @@
 // Package aiturns has the moves of AI players made. Nothing calls for an
 // AI's move, so something must notice that one is due: a change that leaves
-// an AI to act, a person opening the game, the server starting. Each of
-// those hands the game to the Runner, which plays until a human is to act.
+// an AI to act, a person opening the game, a stream of the game that has
+// been silent at an AI's turn, the server starting. Each of those hands the
+// game to the Runner, which plays until a human is to act.
 //
 // It decides nothing about the game. The game service makes each move, in a
 // transaction of its own, and says whether another AI is due after it.
@@ -90,7 +91,8 @@ func New(games Games, notifier Notifier, log *slog.Logger) *Runner {
 // to them.
 //
 // It does nothing once the runner has stopped. The game then waits for a
-// server to start or for someone to open it.
+// server to start, or for a stream of it, open or opened later, to hand it
+// over.
 func (r *Runner) Play(ctx context.Context, id storage.GameID) {
 	if !r.begin() {
 		return
@@ -104,8 +106,8 @@ func (r *Runner) Play(ctx context.Context, id storage.GameID) {
 
 // Recover plays every game an AI was left waiting in: a server that stops,
 // or fails, between a change and the AI move that follows it leaves the
-// game where it was, and nothing else would move it until someone opened
-// it. Call it once, when the server starts. It returns when every such game
+// game where it was, and nothing else would move it unless someone was
+// watching it or opened it. Call it once, when the server starts. It returns when every such game
 // has been attempted, or when ctx ends or the runner stops.
 //
 // The games are played one at a time, so that a start with many of them
@@ -225,7 +227,8 @@ func (r *Runner) play(ctx context.Context, id storage.GameID, quit <-chan struct
 			continue
 		default:
 			// A fault, which waiting does not cure. The game stays where it
-			// is until it is opened or a server starts.
+			// is until a stream of it hands it over again or a server
+			// starts.
 			r.log.ErrorContext(ctx, "an AI move failed", "game", int64(id), "error", err)
 			return
 		}
@@ -278,7 +281,7 @@ func (r *Runner) waiting(ctx context.Context, quit <-chan struct{}) ([]storage.G
 
 // announce tells every server that the game changed. The move has
 // committed, so a failure here fails nothing: a stream learns of the change
-// at its next heartbeat instead.
+// when it checks the game after ten seconds in which it sent nothing.
 func (r *Runner) announce(ctx context.Context, id storage.GameID, waited []engine.PlayerID, lobby bool) {
 	ctx, cancel := context.WithTimeout(ctx, attemptTimeout)
 	defer cancel()

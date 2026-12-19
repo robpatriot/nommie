@@ -115,6 +115,10 @@ A message is one of three:
   version. If the game has moved on, it sends the snapshot: this is what
   covers a lost announcement. If not, it sends a heartbeat. Any message
   starts the 10 seconds again.
+- After that check's message, when an AI player is to act in the version
+  the stream holds and the stream has not had that version's move made
+  before, it has the move made (`docs/ai-turns.md`). It does not wait for
+  it.
 - **The versions a stream sends never go down,** and no snapshot repeats the
   version of the one before.
 - When the game is found to be gone, by either path, the stream sends

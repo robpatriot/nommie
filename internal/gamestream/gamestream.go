@@ -66,6 +66,13 @@ type stream struct {
 	// held is the version the person holds: the one they said they had,
 	// then the latest sent. Nothing older is ever sent.
 	held int64
+	// aiDue says whether an AI is to act in the game at version held. It
+	// depends on the game's state alone, so it stands while the version
+	// does.
+	aiDue bool
+	// handed is the version at which the stream last had the AI move made,
+	// or 0 for never.
+	handed int64
 	// sent counts the messages sent.
 	sent int
 }
@@ -95,11 +102,13 @@ func (s *Streams) Run(ctx context.Context, id storage.GameID, player engine.Play
 	if err != nil {
 		return err
 	}
+	st.aiDue = viewed.AIDue
 	if viewed.AIDue {
 		// AI players move as soon as their turn comes, so one found waiting
-		// was left behind: the server that should have moved it stopped
-		// first. Opening the game is what sets it going again.
+		// was left behind: the hand-over after the change that left it to
+		// act was lost. Opening the game sets it going again.
 		s.aiTurns.Play(ctx, id)
+		st.handed = viewed.Version
 	}
 	if lastVersion != 0 && lastVersion == viewed.Version {
 		err = st.heartbeat(lastVersion)
@@ -113,7 +122,7 @@ func (s *Streams) Run(ctx context.Context, id storage.GameID, player engine.Play
 	silence := time.NewTimer(liveness.HeartbeatInterval)
 	defer silence.Stop()
 	for {
-		var gone bool
+		var gone, silent bool
 		before := st.sent
 		select {
 		case <-ctx.Done():
@@ -123,6 +132,7 @@ func (s *Streams) Run(ctx context.Context, id storage.GameID, player engine.Play
 		case <-changed:
 			gone, err = st.update(ctx)
 		case <-silence.C:
+			silent = true
 			gone, err = st.check(ctx)
 		}
 		if err != nil {
@@ -130,6 +140,15 @@ func (s *Streams) Run(ctx context.Context, id storage.GameID, player engine.Play
 		}
 		if gone {
 			return nil
+		}
+		if silent && st.aiDue && st.handed != st.held {
+			// Ten seconds of silence at an AI's turn mean the hand-over
+			// after the change was lost: the call's time ran out while its
+			// commit landed, or its server ended first. Once for each
+			// version, so that a move that keeps failing does not gain a
+			// task from every stream at every silence.
+			s.aiTurns.Play(ctx, id)
+			st.handed = st.held
 		}
 		// Only a message breaks the silence. A wake-up that found nothing
 		// new leaves the heartbeat due when it was, or wake-ups arriving
@@ -188,6 +207,7 @@ func (st *stream) snapshot(viewed gameservice.Viewed) error {
 		return err
 	}
 	st.held = viewed.Version
+	st.aiDue = viewed.AIDue
 	st.sent++
 	return nil
 }
