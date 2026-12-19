@@ -17,26 +17,39 @@ server must notice that one is due and make it. The code is
   human who moved before it; that call answers without waiting.
 - **Nothing searches for work.** The game service says, with every change
   and every view of a game, whether the move now due is an AI's
-  (`AIDue`). Whoever holds that answer hands the game to the runner. There
-  is no timer and no repeated query.
+  (`AIDue`). Whoever holds that answer hands the game to the runner. No
+  query looks for games to play, and no timer is added for it: the one
+  timed occasion is the check a stream already makes after a silence.
 - **A page may see any committed state.** Several AI moves made within
   milliseconds may reach a page as one snapshot or as several. Each is a
   real state of the game.
 
 ## What sets a game going
 
-`aiturns.Runner` is given a game on three occasions.
+`aiturns.Runner` is given a game on four occasions.
 
 | When | Who hands it over |
 |---|---|
 | A change commits that leaves an AI to act: a move, the start of a game, a human leaving a started game | The handler of the call, after announcing the change |
 | A stream of the game opens and an AI is to act | The stream, from the game it read to send first |
+| A stream of the game checks it after 10 seconds in which it sent nothing, and an AI is to act | The stream, once for each version |
 | The server starts | The server, once, for every started game with an AI player in a seat |
 
-- The first is the ordinary one. The other two recover a game left waiting
-  by a server that stopped or failed between a change and the AI move that
-  should have followed.
-- A stream looks only when it opens, not at each later read.
+- The first is the ordinary one. The others recover a game left waiting
+  because the hand-over after a change was lost while the change stands: a
+  server stopped or failed between the change and the AI move that should
+  have followed, or a call's three seconds ran out while its commit was in
+  flight, so that the commit landed but the call answered with an error
+  and handed nothing over.
+- AI players move at once, so a game silent for ten seconds at an AI's
+  turn was left behind, whatever lost the hand-over. A stream hands the
+  game over at its silence check when, in its last read of the version it
+  holds, an AI was to act, and it has not already handed over that
+  version, at its opening or at an earlier check. A new version hands over
+  again; the same version never does. An announcement never hands over.
+- Whether an AI is to act is remembered from the stream's own reads: the
+  silence check reads only the version when nothing has changed, and the
+  answer depends on the game's state alone.
 - The list read at start-up names the games in which an AI's move *may* be
   due. Whose turn it is depends on the rules of play, so no query asks; the
   runner attempts each game and the attempt finds out.
@@ -78,7 +91,9 @@ task repeats:
   not.
 - **Any other failure is a fault.** It is logged as an error and the task
   ends with no further attempt. The game waits until someone opens it or a
-  server starts.
+  server starts, except that a stream open on the game that was sent the
+  version at which the fault arose, and did not open at it, hands it over
+  once more at its next silence check, and the fault is logged again.
 - An announcement that fails is logged and fails nothing: the move stands,
   and the task goes on to the next.
 - The list read at start-up follows the same rules: read again after an
@@ -99,5 +114,5 @@ The runner is stopped after the calls in progress have finished
 ## What can leave a game waiting
 
 A server ended outright while an AI is to act, where no server starts after
-it and nobody opens the game. On one host that restarts its containers this
+it, nobody is watching the game and nobody opens it. On one host that restarts its containers this
 does not arise.
