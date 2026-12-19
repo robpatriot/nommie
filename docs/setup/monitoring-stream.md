@@ -1,14 +1,12 @@
 # Monitoring: where it stands
 
 Logs, metrics and dashboards, run in the worktree `metrics-monitoring`.
-Nothing is built: today the only observability is D-50's, structured logs
-kept by Docker. The "Monitoring" section of `docs/future-ideas.md` holds the
+Nothing is built: The "Monitoring" section of `docs/future-ideas.md` holds the
 outline: the order (Alloy gathering logs into Loki, then Prometheus with the
 Postgres exporter, then tracing), each piece an optional container that never
 stops a deploy, and the first alerts.
 
-Next: the design session of the first unit, logs into Loki. Building
-monitoring changes D-50, which says logs are the only observability.
+Next: the design session of the first unit, logs into Loki.
 
 ## Agreed in discussion
 
