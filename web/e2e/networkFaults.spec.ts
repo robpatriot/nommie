@@ -108,12 +108,12 @@ function indicator(page: Page) {
 }
 
 function yourTurn(page: Page) {
-  return statusLine(page).filter({ hasText: /^Your turn to / });
+  return statusLine(page).filter({ hasText: /Turn: You$/ });
 }
 
 function waitingFor(page: Page, name: string) {
   return statusLine(page).filter({
-    hasText: new RegExp(`^Waiting for ${name} to (bid|choose trumps|play)$`),
+    hasText: new RegExp(`Turn: ${name}$`),
   });
 }
 
@@ -130,8 +130,8 @@ async function startGame(): Promise<void> {
 }
 
 /**
- * Plays until the other person's status line reads "Your turn to …" and the
- * cut person's reads "Waiting for {other} to …".
+ * Plays until the other person's status line ends "Turn: You" and the cut
+ * person's ends "Turn: {other}".
  */
 async function reachOthersTurn(): Promise<void> {
   const { cut, other } = people();
@@ -238,14 +238,12 @@ test("a move made while the network is silent is not lost", async () => {
   await startGame();
   await Promise.all([
     playUntil(other.page, waitingFor(other.page, cut.name)),
-    expect(statusLine(cut.page)).toHaveText("Your turn to bid", {
+    expect(statusLine(cut.page)).toHaveText("Bidding Turn: You", {
       timeout: TURN_MS,
     }),
   ]);
-  await expect(statusLine(cut.page)).toHaveText("Your turn to bid");
-  await expect(statusLine(other.page)).toHaveText(
-    `Waiting for ${cut.name} to bid`,
-  );
+  await expect(statusLine(cut.page)).toHaveText("Bidding Turn: You");
+  await expect(statusLine(other.page)).toHaveText(`Bidding Turn: ${cut.name}`);
 
   forwarder.silence();
   // Submitted as makeMove does, but without waiting for the server's
@@ -257,9 +255,7 @@ test("a move made while the network is silent is not lost", async () => {
   await expect(indicator(cut.page)).toBeVisible({
     timeout: INDICATOR_SHOWS_MS,
   });
-  await expect(statusLine(other.page)).toHaveText(
-    `Waiting for ${cut.name} to bid`,
-  );
+  await expect(statusLine(other.page)).toHaveText(`Bidding Turn: ${cut.name}`);
 
   forwarder.restore();
   await passTime(cut.page, SILENT_RESTORED_JUMP_MS);
@@ -267,7 +263,7 @@ test("a move made while the network is silent is not lost", async () => {
   await Promise.all([
     expect(
       statusLine(other.page).filter({
-        hasText: `Waiting for ${cut.name} to bid`,
+        hasText: `Bidding Turn: ${cut.name}`,
       }),
     ).toHaveCount(0, { timeout: SILENT_RECOVERY_MS }),
     expect(indicator(cut.page)).toHaveCount(0, {

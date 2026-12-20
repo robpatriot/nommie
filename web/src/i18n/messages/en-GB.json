@@ -309,10 +309,11 @@
     "missedBid": "Missed bid",
     "points": "+{n}",
     "status": {
-      "waiting": "Waiting for {name} to {action, select, bidding {bid} trump {choose trumps} other {play}}",
-      "yourTurn": "Your turn to {action, select, bidding {bid} trump {choose trumps} other {play}}",
-      "wonTrick": "{name} won the trick",
-      "youWonTrick": "You won the trick",
+      "phase": "{phase, select, bidding {Bidding} trump {Choosing trumps} other {Trick play}}",
+      "turn": "Turn: <who>{name}</who>",
+      "yourTurn": "Turn: <who>You</who>",
+      "wonTrick": "Won by <who>{name}</who>",
+      "youWonTrick": "Won by <who>you</who>",
       "roundOver": "Round {n} is over"
     },
     "round": "Round {n}",
@@ -322,6 +323,17 @@
     "trumpsUndecided": "Trumps: not chosen yet",
     "dealerIs": "Dealer: {name}",
     "bids": "Bids: {bids} of {tricks}",
+    "facts": {
+      "game": "Game {id}",
+      "round": "Round",
+      "dealer": "Dealer",
+      "trumps": "Trumps",
+      "trumpsUndecided": "Not chosen yet",
+      "bids": "Bids",
+      "bidsValue": "{bids} of {tricks}",
+      "trick": "Trick",
+      "trickValue": "{n} / {of}"
+    },
     "suit": "{suit, select, clubs {Clubs} diamonds {Diamonds} hearts {Hearts} other {Spades}}",
     "play": {
       "button": "Play card",

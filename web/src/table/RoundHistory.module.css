@@ -152,7 +152,7 @@
   position: absolute;
   top: var(--space-1);
   right: var(--space-1);
-  color: var(--color-accent);
+  color: var(--color-accent-strong);
   font-size: var(--font-size-tiny);
 }
 

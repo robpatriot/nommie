@@ -309,10 +309,11 @@
     "missedBid": "Ansage verfehlt",
     "points": "+{n}",
     "status": {
-      "waiting": "Warten, bis {name} {action, select, bidding {ansagt} trump {Trumpf wählt} other {spielt}}",
-      "yourTurn": "Du bist dran: {action, select, bidding {ansagen} trump {Trumpf wählen} other {spielen}}",
-      "wonTrick": "{name} hat den Stich gewonnen",
-      "youWonTrick": "Du hast den Stich gewonnen",
+      "phase": "{phase, select, bidding {Ansagen} trump {Trumpfwahl} other {Stichspiel}}",
+      "turn": "<who>{name}</who> ist dran",
+      "yourTurn": "<who>Du</who> bist dran",
+      "wonTrick": "Stich geht an <who>{name}</who>",
+      "youWonTrick": "Stich geht an <who>dich</who>",
       "roundOver": "Runde {n} ist vorbei"
     },
     "round": "Runde {n}",
@@ -322,6 +323,17 @@
     "trumpsUndecided": "Trumpf: noch nicht gewählt",
     "dealerIs": "Geber: {name}",
     "bids": "Ansagen: {bids} von {tricks}",
+    "facts": {
+      "game": "Spiel {id}",
+      "round": "Runde",
+      "dealer": "Geber",
+      "trumps": "Trumpf",
+      "trumpsUndecided": "Noch nicht gewählt",
+      "bids": "Ansagen",
+      "bidsValue": "{bids} von {tricks}",
+      "trick": "Stich",
+      "trickValue": "{n} / {of}"
+    },
     "suit": "{suit, select, clubs {Kreuz} diamonds {Karo} hearts {Herz} other {Pik}}",
     "play": {
       "button": "Karte spielen",

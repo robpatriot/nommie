@@ -91,6 +91,11 @@ const playButton = () => {
   return button;
 };
 const status = () => screen.getByRole("status").textContent;
+const plain = { who: (chunks: string) => chunks };
+const trickPlay = t("table.status.phase", { phase: "playing" });
+/** The value shown under a label in the side card's facts. */
+const factOf = (label: string) =>
+  screen.getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
 
 // Trick holds: round 1 of 4 cards each, two tricks complete.
 
@@ -187,13 +192,15 @@ describe("a trick hold", () => {
 
   it("names the winner in the status line, or says 'You' for the viewer (T3)", async () => {
     await holding(Seat.SEAT_3);
-    expect(status()).toContain(t("table.status.wonTrick", { name: "Kim" }));
-    expect(status()).toBe("Kim won the trick");
+    expect(status()).toBe(
+      `${trickPlay} ${t.markup("table.status.wonTrick", { ...plain, name: "Kim" })}`,
+    );
+    expect(status()).toBe("Trick play Won by Kim");
   });
 
-  it("says 'You won the trick' when the viewer's seat won (T3)", async () => {
+  it("says 'Won by you' when the viewer's seat won (T3)", async () => {
     await holding(Seat.SEAT_1);
-    expect(status()).toBe("You won the trick");
+    expect(status()).toBe("Trick play Won by you");
   });
 
   it("counts the held trick in each seat's tricks won (T4)", async () => {
@@ -239,7 +246,7 @@ describe("a trick hold", () => {
 
     it("leaves the prompts on the held trick", async () => {
       await holding(Seat.SEAT_1, { playable: cards(HAND) });
-      expect(status()).toBe("You won the trick");
+      expect(status()).toBe("Trick play Won by you");
       expect(seat("Sam").textContent).toContain(t("table.wonTrick"));
       const seats = screen.getByRole("list", { name: t("table.seats") });
       expect(seats.querySelectorAll("[aria-current]")).toHaveLength(0);
@@ -270,7 +277,7 @@ describe("a trick hold", () => {
 
     it("still shows the held trick's status and winner", async () => {
       await pausing();
-      expect(status()).toBe("Dario won the trick");
+      expect(status()).toBe("Trick play Won by Dario");
       expect(seat("Dario").textContent).toContain(t("table.wonTrick"));
     });
 
@@ -316,12 +323,8 @@ describe("a trick hold", () => {
     expect(
       screen.getByRole("img", { name: t("table.trumps", { suit: "hearts" }) }),
     ).toBeTruthy();
-    expect(screen.getByText(t("table.round", { n: 1 }))).toBeTruthy();
-    expect(screen.queryByText(t("table.round", { n: 2 }))).toBeNull();
-    expect(
-      screen.getByText(t("table.dealerIs", { name: "Dario" })),
-    ).toBeTruthy();
-    expect(screen.queryByText(t("table.dealerIs", { name: "Sam" }))).toBeNull();
+    expect(factOf(t("table.facts.round"))).toBe("1");
+    expect(factOf(t("table.facts.dealer"))).toBe("Dario");
   });
 });
 
@@ -464,14 +467,8 @@ describe("a round hold", () => {
     expect(
       screen.getByRole("img", { name: t("table.trumps", { suit: "spades" }) }),
     ).toBeTruthy();
-    expect(screen.getByText(t("table.round", { n: 3 }))).toBeTruthy();
-    expect(screen.queryByText(t("table.round", { n: 4 }))).toBeNull();
-    expect(
-      screen.getByText(t("table.dealerIs", { name: "Bruno" })),
-    ).toBeTruthy();
-    expect(
-      screen.queryByText(t("table.dealerIs", { name: "Clara" })),
-    ).toBeNull();
+    expect(factOf(t("table.facts.round"))).toBe("3");
+    expect(factOf(t("table.facts.dealer"))).toBe("Bruno");
   });
 
   it("empties the hand, keeping its place, and shows no strip button (R5)", async () => {
