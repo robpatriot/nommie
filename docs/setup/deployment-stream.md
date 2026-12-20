@@ -20,33 +20,8 @@ and what has a fallback.
 
 ## Ideas
 
-Two proposals to make the deployment easier to operate. Neither is
-designed yet; the first session of this work decides which to take up. The
-approach is sound, but operating it is hard to learn, because
-`docs/staging.md` mixes everyday commands, emergency recipes and rationale,
-and offers several ways to do one thing.
-
-### An operator's guide
-
-A short document, separate from `docs/staging.md`, for running a public
-environment with no checkout on the host: what a person actually does, in
-plain steps. `docs/staging.md` stays the reference. Documents alone, so it
-needs no plan and is done in one session.
-
-- Everyday tasks first: release a version (push a tag, the poller deploys
-  it), check what runs (`status`, `/api/version`), roll back (tag the
-  earlier commit as a new version).
-- Then what to do when something goes wrong: a failed automatic deploy, a
-  deploy whose update Swarm rolled back (what it leaves, and the deploy
-  that says the environment may not be held), a lock left behind, the hold
-  and `resume`, changing a value, replacing a secret, and deploying images
-  built locally when the registry or GitHub cannot serve them.
-- On the host every command is the deployer image's, run with
-  `docker run`. `deploy/deploy-version` is left out: it needs a checkout
-  and is a testing tool (next idea).
-- Open point: the `docker run` line is long. A short wrapper on the host
-  (a script or shell alias) would make each command one word, but it is a
-  file made by hand on the host. To decide in that session.
+A proposal to make the deployment easier to operate, not yet designed:
+it leaves `deploy/` one way to deploy.
 
 ### Fold `deploy/deploy-version` into the release test
 
