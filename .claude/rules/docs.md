@@ -15,11 +15,16 @@ the Rust one.
 - Keep documents short and dense. Include code only where it clarifies an
   interface, invariant or data structure.
 
-Everywhere, `docs/setup/` included: a trap learned the hard way goes, in
-order of preference, into a check (a lint rule or a test), a comment where
-the edit is made, or a rules file in `.claude/rules/` scoped by `paths` to
-its area. A rules file holds only traps with no single place in the code, at
-most about a dozen of them.
+Everywhere, `docs/setup/` included:
+
+- An edit leaves no trace of itself. Remove a finished item instead of
+  marking it done, and write what is true now without "no longer", "now",
+  "moved to" or a note of what changed. Git keeps the history.
+- A trap learned the hard way goes, in order of preference, into a check
+  (a lint rule or a test), a comment where the edit is made, or a rules
+  file in `.claude/rules/` scoped by `paths` to its area. A rules file
+  holds only traps with no single place in the code, at most about a dozen
+  of them.
 
 `docs/setup/` files hold the present state of a track, what comes next, the
 open points and the latest measurements. They keep no record of what was

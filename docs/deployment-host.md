@@ -41,8 +41,7 @@ underneath.
   address does not.
 - **A host may refuse automatic deploys.** It then runs no poller, and every
   deploy is started by hand.
-- **Each deploy briefly disconnects** anyone playing, until rolling updates
-  run. A change of Caddy or Postgres drops every connection; they reconnect.
+- **A change of Caddy or Postgres drops every connection;** they reconnect.
 - **The registry can be unreachable.** A deploy started by hand then uses the
   images already on the host. A registry that answers that an image does not
   exist refuses the deploy.
