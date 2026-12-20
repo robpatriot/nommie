@@ -10,25 +10,27 @@ on Fable, is decided unit by unit, when the unit starts.
 ## Where the time goes
 
 Measured on 19 and 20 December 2026 (the monitoring row after Grafana joined
-its tests). Every CI job starts at once, and a job's setup steps cost
-seconds; its test steps are nearly all its time.
+its tests; CI's times from runs that restored warm Go caches). Every CI job
+starts at once, and a job's setup steps cost seconds; its test steps are
+nearly all its time.
 
 **What gates a run.** The ruleset on `main` requires only `checks` (`lint`
 and `backend-tests`) and `vulnerabilities`, so a merge waits on
-`backend-tests`, about 4 to 4.5 minutes. `staging` is no required check: a
-failure there shows only on `main`, where it stops `publish`. On `main`,
-`publish` waits on every job but `monitoring`, so the run that matters is
-`staging` then `publish`, about 6.5 minutes. `monitoring` runs on to about
+`backend-tests` and `lint`, level at about 2 minutes each. `staging` is no
+required check: a failure there shows only on `main`, where it stops
+`publish`. On `main`, `publish` waits on every job but `monitoring`, so the
+run that matters is `release-test` then `publish`, about 5.2 minutes, with
+`staging` about 20 s behind `release-test`. `monitoring` runs on to about
 11 minutes, but nothing waits on it.
 
 | Job | Runs on | Test step | CI | Locally (16 cores) |
 |---|---|---|---|---|
-| `monitoring` | PR and `main` | `scripts/test e2e --monitoring` (builds the images) | 635 s | 617 s |
-| `staging` | PR and `main` | `scripts/build-images`, then `scripts/test e2e` | 50 to 58 s, then 217 to 275 s | 207 s for the second |
-| `backend-tests` | PR and `main` | `scripts/test backend` | 197 to 275 s, from a stale build cache | 41 to 50 s; about 65 s pinned to four cores |
-| `release-test` | `main` | `scripts/test e2e --release` (builds the images) | 153 to 166 s | 154 to 167 s, pinned to four cores |
-| `lint` | PR and `main` | `scripts/lint`, then `scripts/test frontend` | 35 to 50 s, then 37 to 51 s | |
-| `vulnerabilities` | PR and `main` | `scripts/vuln` | 15 to 22 s | |
+| `monitoring` | PR and `main` | `scripts/test e2e --monitoring` (builds the images) | 630 to 635 s | 617 s |
+| `staging` | PR and `main` | `scripts/build-images`, then `scripts/test e2e` | 41 to 42 s, then 162 to 167 s | 207 s for the second |
+| `backend-tests` | PR and `main` | `scripts/test backend` | 96 to 105 s | 41 to 50 s; about 65 s pinned to four cores |
+| `release-test` | `main` | `scripts/test e2e --release` (builds the images) | 247 s, the one run since the deploy gained the main stack's rollback; 153 to 166 s before it | 154 to 167 s, pinned to four cores, before the rollback |
+| `lint` | PR and `main` | `scripts/lint`, then `scripts/test frontend` | 38 to 40 s, then 40 to 44 s | |
+| `vulnerabilities` | PR and `main` | `scripts/vuln` | 16 s | |
 
 **Local runs are a fair proxy by relative size.** The end-to-end suites wait
 on Docker, deploys and time limits rather than on CPU, so they take about as
@@ -60,17 +62,12 @@ times on `main`.
 four cores the unit tier takes 40 s with a warm build cache, paced by
 `internal/deployscripts` (36 to 37 s) ahead of `internal/ai` (about 25 s),
 and about 200 s with an empty one; the integration tier takes 24 to 26 s,
-paced by `internal/api`. On CI the unit tier took 201 to 221 s, from a Go
-cache that lacked most of the code. Each push to `main` saves the Go caches
-under its commit; the `backend-tests` and `lint` jobs' times from a warm
-cache are not yet measured.
+paced by `internal/api`. On CI the whole step takes 96 to 105 s from the Go
+caches that each push to `main` saves under its commit (`gh cache list`),
+and 200 to 445 s from a cache that lacks most of the code.
 
 ## Next
 
-- The `backend-tests` and `lint` jobs' CI times from a warm Go cache, from
-  a pull request run after a push to `main` has saved the caches
-  (`gh cache list`). They replace the table's rows and settle which job a
-  merge waits on, before the next unit is chosen.
 - The monitoring tests, then the end-to-end jobs.
 - **Integration tier.** A test AI player for
   `TestAIDueFollowsTheSeatToActThroughAGame` in `internal/gameservice`,
