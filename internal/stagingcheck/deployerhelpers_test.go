@@ -16,6 +16,7 @@ import (
 const (
 	dockerSocket = "/var/run/docker.sock"
 	holdLabel    = "nommie.started-by"
+	versionLabel = "nommie.version"
 )
 
 // deployerImage is the deployer's image of the tag the backend runs.
@@ -25,13 +26,19 @@ func deployerImage(t *testing.T) string { return "nommie-deployer:" + backendTag
 // the host's socket, as the deployer is started by hand.
 func deployerArgs(t *testing.T, flags []string, extraEnv []string, command ...string) []string {
 	t.Helper()
+	return deployerArgsFor(deployerImage(t), flags, extraEnv, command...)
+}
+
+// deployerArgsFor is deployerArgs for the deployer's image under another
+// name.
+func deployerArgsFor(image string, flags []string, extraEnv []string, command ...string) []string {
 	args := []string{"run"}
 	args = append(args, flags...)
 	args = append(args, "-v", dockerSocket+":"+dockerSocket, "-e", "BACKEND_REPLICAS=2")
 	for _, e := range extraEnv {
 		args = append(args, "-e", e)
 	}
-	args = append(args, deployerImage(t))
+	args = append(args, image)
 	return append(args, command...)
 }
 
@@ -39,7 +46,13 @@ func deployerArgs(t *testing.T, flags []string, extraEnv []string, command ...st
 // returns what it printed.
 func runDeployer(t *testing.T, limit time.Duration, extraEnv []string, command ...string) (string, error) {
 	t.Helper()
-	return docker(limit, deployerArgs(t, []string{"--rm"}, extraEnv, command...)...)
+	return runDeployerAs(deployerImage(t), limit, extraEnv, command...)
+}
+
+// runDeployerAs is runDeployer with the deployer's image started under
+// another name.
+func runDeployerAs(image string, limit time.Duration, extraEnv []string, command ...string) (string, error) {
+	return docker(limit, deployerArgsFor(image, []string{"--rm"}, extraEnv, command...)...)
 }
 
 // configExists says whether a config of exactly this name is in the swarm.
@@ -76,6 +89,14 @@ func holdOf(t *testing.T) string {
 	t.Helper()
 	return strings.TrimSpace(mustDocker(t, "service", "inspect", backendService,
 		"--format", `{{index .Spec.Labels "`+holdLabel+`"}}`))
+}
+
+// versionOf is the value of the label of the backend service that says
+// which version the last deploy was started as.
+func versionOf(t *testing.T) string {
+	t.Helper()
+	return strings.TrimSpace(mustDocker(t, "service", "inspect", backendService,
+		"--format", `{{index .Spec.Labels "`+versionLabel+`"}}`))
 }
 
 // stackServices are the long-running services of local staging.

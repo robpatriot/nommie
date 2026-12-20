@@ -63,6 +63,12 @@
 # update of the main stack fails sets it to manual again: the poller must
 # not act on its own while a person sees to the failure.
 #
+# DEPLOY_VERSION is the version the deploy was started as, recorded on the
+# backend service as the label nommie.version for deploy/status: a version
+# name (deploy/highest-version), none when the deploy is not of a version,
+# as when unset or empty, or unknown when it could not be told. Any other
+# value is refused.
+#
 # The script runs wherever the Docker command reaches the daemon: on its
 # host, in the deployer's container with the host's socket, or on another
 # machine with DOCKER_HOST. The images must be on the daemon's host already:
@@ -105,6 +111,14 @@ ROLLBACK_TIMEOUT=${ROLLBACK_TIMEOUT:-120}
 case ${DEPLOY_STARTED_BY:-manual} in
   manual | automatic) DEPLOY_STARTED_BY=${DEPLOY_STARTED_BY:-manual} ;;
   *) echo "deploy: DEPLOY_STARTED_BY is manual or automatic, not $DEPLOY_STARTED_BY" >&2; exit 2 ;;
+esac
+DEPLOY_VERSION=${DEPLOY_VERSION:-none}
+case $DEPLOY_VERSION in
+  none | unknown) ;;
+  *)
+    [ "$(./highest-version candidates <<<"$DEPLOY_VERSION")" = "$DEPLOY_VERSION" ] ||
+      { echo "deploy: DEPLOY_VERSION is a version name, none or unknown, not $DEPLOY_VERSION" >&2; exit 2; }
+    ;;
 esac
 POLLER_TIMEOUT=${POLLER_TIMEOUT:-60}
 [[ $POLLER_TIMEOUT =~ ^[1-9][0-9]*$ ]] ||
@@ -171,7 +185,7 @@ esac
 POLLER_REPLICAS=0
 if [ "$DIFFERENCES" = public ] && [ "$SITE_DEPLOYS" = poll ]; then POLLER_REPLICAS=1; fi
 DEPLOY_ENVIRONMENT=$env_name
-export IMAGE_PREFIX IMAGE_TAG DIFFERENCES DEPLOY_STARTED_BY POLLER_REPLICAS DEPLOY_ENVIRONMENT
+export IMAGE_PREFIX IMAGE_TAG DIFFERENCES DEPLOY_STARTED_BY DEPLOY_VERSION POLLER_REPLICAS DEPLOY_ENVIRONMENT
 export BACKEND_REPLICAS=${BACKEND_REPLICAS:-1}
 export STACK=nommie-$env_name
 CADDY_TAG=$(sha256sum Dockerfile.caddy | cut -c1-12)

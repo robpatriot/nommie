@@ -9,12 +9,12 @@ import (
 
 // statusWant is what deploy/status prints, line by line.
 type statusWant struct {
-	environment, running, held, polling, accepts, highest, last, result string
+	environment, running, version, held, polling, accepts, highest, last, result string
 }
 
 func (w statusWant) String() string {
-	return fmt.Sprintf("environment: %s\nrunning: %s\nheld: %s\npolling: %s\naccepts: %s\nhighest: %s\nlast automatic: %s\nlast automatic result: %s\n",
-		w.environment, w.running, w.held, w.polling, w.accepts, w.highest, w.last, w.result)
+	return fmt.Sprintf("environment: %s\nrunning: %s\nversion: %s\nheld: %s\npolling: %s\naccepts: %s\nhighest: %s\nlast automatic: %s\nlast automatic result: %s\n",
+		w.environment, w.running, w.version, w.held, w.polling, w.accepts, w.highest, w.last, w.result)
 }
 
 // statusStage is a poll stage with the values stored (SITE_ACCEPTS releases)
@@ -42,9 +42,17 @@ func (p *pollStage) status() result {
 	return p.run("", "status", plEnv)
 }
 
+// labelledBackend keeps the backend service with exactly these labels, K=V.
+func (p *pollStage) labelledBackend(labels ...string) {
+	p.tb.Helper()
+	p.eng.setService(plBackend, service{
+		Image: p.prefix + "nommie-backend:run0", Labels: labels, Replicas: 1, Running: 1,
+	})
+}
+
 func baseWant() statusWant {
 	return statusWant{
-		environment: plEnv, running: "run0", held: "no", polling: "on", accepts: "releases",
+		environment: plEnv, running: "run0", version: "unknown", held: "no", polling: "on", accepts: "releases",
 		highest: "v2027.3.1", last: "none", result: "-",
 	}
 }
@@ -70,7 +78,39 @@ func TestStatusLines(t *testing.T) {
 		{"no backend", func(p *pollStage) {
 			p.eng.set("DOCKER_SERVICES", "kept")
 			p.eng.removeService(plBackend)
-		}, func(w *statusWant) { w.running, w.held = "nothing", "-" }},
+		}, func(w *statusWant) { w.running, w.version, w.held = "nothing", "-", "-" }},
+		{"the backend has a version label", func(p *pollStage) {
+			p.labelledBackend("nommie.started-by=automatic", "nommie.version=v2027.3.1")
+		}, func(w *statusWant) { w.version = "v2027.3.1" }},
+		{"the version label of a candidate", func(p *pollStage) {
+			p.labelledBackend("nommie.started-by=automatic", "nommie.version=v2027.3.2-rc.1")
+		}, func(w *statusWant) { w.version = "v2027.3.2-rc.1" }},
+		{"the version label is none", func(p *pollStage) {
+			p.labelledBackend("nommie.started-by=automatic", "nommie.version=none")
+		}, func(w *statusWant) { w.version = "none" }},
+		{"the version label is unknown", func(p *pollStage) {
+			p.labelledBackend("nommie.started-by=automatic", "nommie.version=unknown")
+		}, func(w *statusWant) { w.version = "unknown" }},
+		{"a version label and a hold", func(p *pollStage) {
+			p.labelledBackend("nommie.started-by=manual", "nommie.version=v2027.3.1")
+		}, func(w *statusWant) { w.version, w.held = "v2027.3.1", "yes" }},
+		{"a version label and no started-by label", func(p *pollStage) {
+			p.labelledBackend("nommie.version=v2027.3.1")
+		}, func(w *statusWant) { w.version, w.held = "v2027.3.1", "yes" }},
+		{"a version label and the registry's list cannot be read", func(p *pollStage) {
+			p.labelledBackend("nommie.started-by=automatic", "nommie.version=v2027.3.1")
+			p.reg.failPage(1, 500)
+		}, func(w *statusWant) { w.version, w.highest = "v2027.3.1", "unknown" }},
+		{"Docker cannot inspect the backend", func(p *pollStage) {
+			p.labelledBackend("nommie.started-by=automatic", "nommie.version=v2027.3.1")
+			p.eng.set("DOCKER_FAIL", "service:inspect")
+		}, func(w *statusWant) { w.running, w.version, w.held = "unknown", "unknown", "unknown" }},
+		{"Docker cannot list services", func(p *pollStage) {
+			p.labelledBackend("nommie.started-by=automatic", "nommie.version=v2027.3.1")
+			p.eng.set("DOCKER_FAIL", "service:ls")
+		}, func(w *statusWant) {
+			w.running, w.version, w.held, w.polling = "unknown", "unknown", "unknown", "unknown"
+		}},
 		{"the poller wants none", func(p *pollStage) { p.poller(0, 0) }, func(w *statusWant) { w.polling = "off" }},
 		{"no poller service", func(p *pollStage) {
 			p.eng.set("DOCKER_SERVICES", "kept")
@@ -169,7 +209,7 @@ func TestStatusForLocal(t *testing.T) {
 	p := newStatusStage(t)
 	p.eng.set("DOCKER_SERVICES", "kept")
 	p.eng.setService("nommie-local_backend", service{
-		Image: "nommie-backend:run0", Labels: []string{"nommie.started-by=manual"}, Replicas: 1, Running: 1,
+		Image: "nommie-backend:run0", Labels: []string{"nommie.started-by=manual", "nommie.version=v2027.3.1"}, Replicas: 1, Running: 1,
 	})
 	p.eng.setService("nommie-local_poller", service{Replicas: 0, Running: 0})
 	res := p.run("", "status", "local")
@@ -177,7 +217,7 @@ func TestStatusForLocal(t *testing.T) {
 		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 	}
 	want := statusWant{
-		environment: "local", running: "run0", held: "yes", polling: "off", accepts: "-", highest: "-", last: "none", result: "-",
+		environment: "local", running: "run0", version: "v2027.3.1", held: "yes", polling: "off", accepts: "-", highest: "-", last: "none", result: "-",
 	}
 	if res.stdout != want.String() {
 		t.Errorf("stdout\n%s\nwant\n%s", res.stdout, want)

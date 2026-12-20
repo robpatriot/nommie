@@ -239,7 +239,7 @@ func newPublishedWith(t *testing.T, o publishedOpts) *published {
 		"deploy":           fakeDeploy,
 	}
 	if o.realDeploy {
-		for _, name := range []string{"deploy", "order", "public.env.example"} {
+		for _, name := range []string{"deploy", "order", "public.env.example", "highest-version"} {
 			installScript(t, r.dir, name)
 			files = append(files, name)
 		}
@@ -353,6 +353,57 @@ func TestDeployVersionPublicPullsAndDeploys(t *testing.T) {
 		t.Errorf("GitHub's API was asked %d times; want never", *p.github)
 	}
 	wantEmptyTmp(t, p.repo)
+}
+
+// stubDeployOfVersion stands for the clone's deploy/deploy: it records the
+// version it is given.
+const stubDeployOfVersion = `#!/usr/bin/env bash
+echo "deployed $1 tag=$IMAGE_TAG version=${DEPLOY_VERSION-unset}" >> "$DEPLOY_MARKER"
+exit 0
+`
+
+// deploy/deploy-version passes the version it deploys to the clone's
+// deploy/deploy as DEPLOY_VERSION, whatever the caller's environment holds.
+func TestDeployVersionPassesTheVersion(t *testing.T) {
+	t.Parallel()
+	for _, v := range []string{"v2027.4.2", "v2027.4.2-rc.1", "v2030.12.10"} {
+		for _, callers := range []string{"", "v2020.1.1", "unknown"} {
+			t.Run(v+", caller's "+callers, func(t *testing.T) {
+				p := newPublished(t, true)
+				// The commit the version names holds a stand-in that reports it.
+				if err := os.WriteFile(filepath.Join(p.dir, "deploy", "deploy"), []byte(stubDeployOfVersion), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				p.git(p.dir, "add", "deploy/deploy")
+				commit := p.repo.commit()
+				p.pushMain()
+				p.tag(v, commit)
+				p.pushTag(v)
+				addr := hostOf(p.reg.srv)
+				var images []string
+				for _, name := range imageNames {
+					tag := commit
+					if name == "nommie-caddy" {
+						tag = hash12("FROM scratch\n# a caddy of this test\n")
+					}
+					key := "owner/" + name + ":" + tag
+					p.reg.set(key, 200)
+					images = append(images, addr+"/"+key)
+				}
+				p.onHost(images...)
+				if callers != "" {
+					p.extra = append(p.extra, "DEPLOY_VERSION="+callers)
+				}
+				res := deployVersion(p.repo, p.name, v)
+				if res.code != 0 {
+					t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+				}
+				if got, want := p.deployed(), fmt.Sprintf("deployed %s tag=%s version=%s\n", p.name, commit, v); got != want {
+					t.Errorf("deploy ran as %q; want %q", got, want)
+				}
+			})
+		}
+	}
 }
 
 // Criterion 27: no file of values is needed or linked into the clone.
