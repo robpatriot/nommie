@@ -9,6 +9,7 @@ import (
 // Criterion 26: resume sets the label of the backend service to automatic,
 // by a change of the service alone, and releases its lock.
 func TestResumeSetsTheLabel(t *testing.T) {
+	t.Parallel()
 	st := newStage(t)
 	st.eng.addService("nommie-check_backend")
 	st.eng.addService("nommie-other_backend")
@@ -34,6 +35,7 @@ func TestResumeSetsTheLabel(t *testing.T) {
 
 // Criterion 26: with no such stack it exits 1, and changes nothing.
 func TestResumeWithNoStack(t *testing.T) {
+	t.Parallel()
 	st := newStage(t)
 	st.eng.addService("nommie-other_backend")
 	res := st.run("", "resume", "check")
@@ -47,6 +49,7 @@ func TestResumeWithNoStack(t *testing.T) {
 }
 
 func TestResumeUsageErrors(t *testing.T) {
+	t.Parallel()
 	st := newStage(t)
 	st.eng.addService("nommie-check_backend")
 	for _, args := range [][]string{nil, {"check", "extra"}} {

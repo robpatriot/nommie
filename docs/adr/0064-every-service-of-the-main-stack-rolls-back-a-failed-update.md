@@ -46,8 +46,12 @@ the definition restores the label too.
 ## Consequences
 - A failed update leaves each service as it was before the deploy, and
   nothing on the service names the broken version.
-- A failed deploy holds the lock about ten seconds longer, while Swarm
-  rolls back.
+- A failed deploy holds the lock while Swarm rolls back, usually about ten
+  seconds longer. A rollback of Caddy can take a minute more, with the site
+  down: Caddy stops before its replacement starts, and its port is in host
+  mode, so a task its restart policy makes on the broken definition is
+  never placed, and Swarm's rollback waits its fixed one-minute timeout for
+  that task to stop. Whether the task appears depends on timing.
 - After a failed rollback-order deploy, newer backends may serve an older
   page; a page whose compatibility number the backends no longer accept
   asks to reload, and gets itself again, until the next deploy.

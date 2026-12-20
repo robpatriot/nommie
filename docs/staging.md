@@ -268,7 +268,10 @@ the script's.
    as their update does. The deploy waits for the rollback to end, up to
    120 seconds from when it first sees one (`ROLLBACK_TIMEOUT`), holding
    the lock, then fails naming each service rolled back, or still rolling
-   back as a timeout, and runs no later step. An update or a rollback that
+   back as a timeout, and runs no later step. A rollback of Caddy can take
+   over a minute, with the site down: Swarm sometimes waits a fixed minute
+   for a task of Caddy's restart policy that it never places, its port
+   being in host mode. An update or a rollback that
    Swarm pauses fails the deploy, naming the service and the state, as
    soon as no other service is rolling back, without waiting for other
    updates;

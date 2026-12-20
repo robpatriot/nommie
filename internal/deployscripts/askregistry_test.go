@@ -86,6 +86,7 @@ func closedAddress(t *testing.T) string {
 
 // Criterion 1: each final status and its one-line answer.
 func TestAskRegistryAnswers(t *testing.T) {
+	t.Parallel()
 	a := newAsker(t)
 	cases := []struct {
 		name   string
@@ -137,6 +138,7 @@ func TestAskRegistryAnswers(t *testing.T) {
 // Criterion 1 as a property: a status other than 200, 401, 403 and 404 is
 // unknown, and a 200 gives back the digest sent.
 func TestAskRegistryStatusProperty(t *testing.T) {
+	t.Parallel()
 	a := newAsker(t)
 	rapid.Check(t, func(rt *rapid.T) {
 		status := rapid.IntRange(201, 599).Filter(func(s int) bool {
@@ -242,6 +244,7 @@ func (s *tokenSetup) manifestReqs() []manifestReq {
 
 // Criterion 2: the token request and the repeated request.
 func TestAskRegistryToken(t *testing.T) {
+	t.Parallel()
 	a := newAsker(t)
 	t.Run("anonymous", func(t *testing.T) {
 		s := newTokenSetup(t)
@@ -334,6 +337,7 @@ func TestAskRegistryToken(t *testing.T) {
 
 // Criterion 3: the scheme.
 func TestAskRegistryScheme(t *testing.T) {
+	t.Parallel()
 	a := newAsker(t)
 	t.Run("127.0.0.1 and localhost over http", func(t *testing.T) {
 		srv := serveHandler(t, statusHandler(200, digestA))
@@ -398,6 +402,7 @@ func TestAskRegistryScheme(t *testing.T) {
 
 // Criterion 3: the number of arguments.
 func TestAskRegistryUsage(t *testing.T) {
+	t.Parallel()
 	a := newAsker(t)
 	for _, args := range [][]string{
 		nil,

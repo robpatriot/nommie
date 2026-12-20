@@ -48,6 +48,9 @@
 # published, and step 7 then fails the deploy, with the site already on the
 # new version.
 #
+# POLLER_TIMEOUT is how many seconds step 7 waits for the poller, 60 when
+# unset; tests set a shorter one.
+#
 # DEPLOY_STARTED_BY says who started the deploy: manual, a person, when
 # unset; automatic otherwise. It is recorded on the backend service as the
 # label nommie.started-by: a deploy by a person holds the environment until
@@ -99,6 +102,9 @@ case ${DEPLOY_STARTED_BY:-manual} in
   manual | automatic) DEPLOY_STARTED_BY=${DEPLOY_STARTED_BY:-manual} ;;
   *) echo "deploy: DEPLOY_STARTED_BY is manual or automatic, not $DEPLOY_STARTED_BY" >&2; exit 2 ;;
 esac
+POLLER_TIMEOUT=${POLLER_TIMEOUT:-60}
+[[ $POLLER_TIMEOUT =~ ^[1-9][0-9]*$ ]] ||
+  { echo "deploy: POLLER_TIMEOUT is a whole number of seconds above 0, not $POLLER_TIMEOUT" >&2; exit 2; }
 
 log() { printf '%s deploy: %s\n' "$(date +%T)" "$*" >&2; }
 
@@ -531,13 +537,11 @@ fi
 
 check_site
 
-# The poller has no health check and starts in seconds: a minute without it
-# is a fault, not a slow start.
-POLLER_TIMEOUT=60
-
 # wait_poller waits up to POLLER_TIMEOUT seconds until the poller runs with
-# no update under way. It fails at once when Swarm rolled its update back,
-# since the poller restored then runs the version before, or left it paused.
+# no update under way: it has no health check and starts in seconds, so a
+# minute without it is a fault, not a slow start. It fails at once when
+# Swarm rolled its update back, since the poller restored then runs the
+# version before, or left it paused.
 wait_poller() {
   local service=${STACK}_poller deadline=$((SECONDS + POLLER_TIMEOUT)) status replicas
   while :; do

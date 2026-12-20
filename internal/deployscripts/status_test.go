@@ -51,6 +51,7 @@ func baseWant() statusWant {
 
 // Criterion 27: the lines, in order.
 func TestStatusLines(t *testing.T) {
+	t.Parallel()
 	const at = "2027-03-01T10:20:30Z"
 	digest := "@sha256:" + strings.Repeat("a", 64)
 	cases := []struct {
@@ -129,6 +130,7 @@ func TestStatusLines(t *testing.T) {
 
 // Criterion 27: with nothing stored, accepts is - and highest unknown.
 func TestStatusWithNoValuesStored(t *testing.T) {
+	t.Parallel()
 	p := newPollStage(t)
 	p.poller(1, 1)
 	res := p.status()
@@ -145,6 +147,7 @@ func TestStatusWithNoValuesStored(t *testing.T) {
 
 // Criterion 28: a failed last automatic deploy says how to read its log.
 func TestStatusSaysHowToReadAFailedDeploy(t *testing.T) {
+	t.Parallel()
 	p := newStatusStage(t)
 	p.eng.addConfig(plRecord, "2027-03-01T10:20:30Z v2027.2.1\n")
 	p.eng.addContainer(plContainer, container{Status: "exited", Exit: 1, Labels: []string{"nommie.automatic-deploy=v2027.2.1"}})
@@ -162,6 +165,7 @@ func TestStatusSaysHowToReadAFailedDeploy(t *testing.T) {
 
 // Criterion 29: local staging has no registry and no values.
 func TestStatusForLocal(t *testing.T) {
+	t.Parallel()
 	p := newStatusStage(t)
 	p.eng.set("DOCKER_SERVICES", "kept")
 	p.eng.setService("nommie-local_backend", service{
@@ -202,6 +206,7 @@ func (p *pollStage) wantOnlyLooked(t *testing.T) {
 }
 
 func TestStatusUsage(t *testing.T) {
+	t.Parallel()
 	p := newStatusStage(t)
 	for _, args := range [][]string{nil, {plEnv, "extra"}} {
 		if res := p.run("", "status", args...); res.code != 2 {

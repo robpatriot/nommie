@@ -44,6 +44,7 @@ func withLine(example, variable, line string) string {
 // replaces the first. Criterion 16: any value without a quote or a carriage
 // return is taken literally, to the end of the line, whatever it holds.
 func TestValuesSetThenShowIsExactAndLiteral(t *testing.T) {
+	t.Parallel()
 	variables := exampleVariables(t)
 	st := newStage(t)
 	alphabet := []rune("abcXYZ019 $*?\\#=&;|<>(){}[]~!%^-_.:/@,+`")
@@ -117,6 +118,7 @@ func TestValuesSetThenShowIsExactAndLiteral(t *testing.T) {
 // Criterion 16: nothing in a value is run, and $, quotes of another kind and
 // * mean nothing. The same values are stored and read back.
 func TestValuesNothingInAValueIsRun(t *testing.T) {
+	t.Parallel()
 	st := newStage(t)
 	marker := filepath.Join(t.TempDir(), "ran")
 	content := st.example()
@@ -152,6 +154,7 @@ func TestValuesNothingInAValueIsRun(t *testing.T) {
 
 // Criterion 15: set is refused, naming each fault, and leaves what was stored.
 func TestValuesSetRefusals(t *testing.T) {
+	t.Parallel()
 	example := readExample(t)
 	variables := exampleVariables(t)
 	type fault struct {
@@ -219,6 +222,7 @@ func TestValuesSetRefusals(t *testing.T) {
 // Criterion 15: what is allowed. Blank lines and comments, a list of emails
 // left empty, and a file with no final newline.
 func TestValuesSetAcceptsWhatIsAllowed(t *testing.T) {
+	t.Parallel()
 	example := readExample(t)
 	cases := map[string]string{
 		"the example itself":         example,
@@ -245,6 +249,7 @@ func TestValuesSetAcceptsWhatIsAllowed(t *testing.T) {
 // Criterion 17: show with nothing stored exits 1 and names the command that
 // stores values.
 func TestValuesShowWithNothingStored(t *testing.T) {
+	t.Parallel()
 	st := newStage(t)
 	res := st.show("check")
 	if res.code != 1 {
@@ -262,6 +267,7 @@ func TestValuesShowWithNothingStored(t *testing.T) {
 
 // Criterion 17: local staging has no values: either command is refused.
 func TestValuesAreRefusedForLocal(t *testing.T) {
+	t.Parallel()
 	st := newStage(t)
 	if res := st.show("local"); res.code != 1 {
 		t.Errorf("show: exit %d, stderr %q; want 1", res.code, res.stderr)
@@ -275,6 +281,7 @@ func TestValuesAreRefusedForLocal(t *testing.T) {
 }
 
 func TestValuesUsageErrors(t *testing.T) {
+	t.Parallel()
 	st := newStage(t)
 	for _, args := range [][]string{nil, {"check"}, {"check", "frob"}, {"check", "show", "extra"}} {
 		if res := st.run("", "values", args...); res.code != 2 {
@@ -285,6 +292,7 @@ func TestValuesUsageErrors(t *testing.T) {
 
 // Criterion 18: deploy reads only what is stored.
 func TestDeployReadsOnlyTheStoredValues(t *testing.T) {
+	t.Parallel()
 	example := readExample(t)
 	stored := map[string]string{}
 	for _, line := range strings.Split(example, "\n") {

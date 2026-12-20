@@ -44,6 +44,7 @@ func lines(names ...string) string {
 // Criteria 1, 2 and 3: worked examples, each given in the order written and in
 // the reverse order.
 func TestHighestVersionExamples(t *testing.T) {
+	t.Parallel()
 	h := newHighest(t)
 	commit := "0123456789abcdef0123456789abcdef01234567"
 	cases := []struct {
@@ -128,6 +129,7 @@ func (a semver) above(b semver) bool {
 // Criteria 1 to 4 as a property: whatever the names and their order, the
 // answer is the highest version, by the order of the specification.
 func TestHighestVersionIsTheHighestInAnyOrder(t *testing.T) {
+	t.Parallel()
 	h := newHighest(t)
 	versionGen := rapid.Custom(func(rt *rapid.T) semver {
 		return semver{
@@ -182,6 +184,7 @@ func TestHighestVersionIsTheHighestInAnyOrder(t *testing.T) {
 // Criterion 4: a name counts as a version exactly when deploy/check-version
 // accepts it.
 func TestHighestVersionCountsWhatCheckVersionAccepts(t *testing.T) {
+	t.Parallel()
 	h := newHighest(t)
 	nameGen := rapid.OneOf(
 		rapid.SampledFrom([]string{
@@ -211,6 +214,7 @@ func TestHighestVersionCountsWhatCheckVersionAccepts(t *testing.T) {
 
 // Criterion 4: any other argument, or none, is a usage error.
 func TestHighestVersionUsage(t *testing.T) {
+	t.Parallel()
 	h := newHighest(t)
 	for _, args := range [][]string{
 		nil, {"latest"}, {"Candidates"}, {"release"}, {""}, {"candidates", "releases"}, {"releases", "extra"}, {"--help"}, {"-h"},
