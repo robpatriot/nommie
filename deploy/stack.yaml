@@ -10,6 +10,12 @@
 # GRAFANA_SITE_HASH, DEPLOY_STARTED_BY, DEPLOY_ENVIRONMENT and POLLER_REPLICAS.
 # Nothing else, so that no development setting from .env reaches a stack.
 #
+# Every service rolls back an update that fails, rather than pausing it: a
+# paused update leaves the service naming the new image while the old tasks
+# serve, so a task that restarts later comes back on the broken version, and
+# Caddy, whose update stops its old task before it starts the new one, is
+# left with none. scripts/check-environments requires the setting.
+#
 # Every credential is a secret of the swarm, made before the first deploy
 # and named after the stack. A container reads it as a file, so no
 # inspection of the container shows it.
@@ -45,6 +51,9 @@ services:
       retries: 30
     volumes:
       - postgres-data:/var/lib/postgresql
+    deploy:
+      update_config:
+        failure_action: rollback
     logging: *logging
 
   backend:
@@ -86,6 +95,12 @@ services:
         parallelism: 1
         order: start-first
         monitor: 5s
+        failure_action: rollback
+      # A rollback replaces backends too, in the same order, so that one is
+      # always serving.
+      rollback_config:
+        parallelism: 1
+        order: start-first
     logging: *logging
 
   caddy:
@@ -108,6 +123,9 @@ services:
       # The publish step is the only writer.
       - site:/srv:ro
       - caddy-data:/data
+    deploy:
+      update_config:
+        failure_action: rollback
     logging: *logging
 
   poller:
@@ -124,6 +142,8 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     deploy:
       replicas: ${POLLER_REPLICAS:-0}
+      update_config:
+        failure_action: rollback
     logging: *logging
 
 networks:

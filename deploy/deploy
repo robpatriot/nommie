@@ -12,7 +12,10 @@
 #      exist (the backends restart until the migration has run);
 #   2. wait until Postgres is running and healthy;
 #   3. the migration job, and its result;
-#   4. the main stack, and wait until its services have converged;
+#   4. the main stack, and wait until its services have converged. Swarm
+#      rolls back an update that fails, restoring the service as it was
+#      before the deploy; the deploy waits for the rollback to end, then
+#      fails;
 #   5. the publish job, and its result;
 #   6. ask the site, through Caddy, for its page and for one call of the API
 #      (deploy/ask-site), from a container of the deployer's image on the
@@ -33,6 +36,11 @@
 # BACKEND_REPLICAS is the number of backends, 1 when unset. The stack is
 # nommie-<environment>.
 #
+# ROLLBACK_TIMEOUT, 120 when unset, is how many seconds the deploy waits for
+# a rollback from when it first sees one, so that the lock is not released
+# while Swarm still restores a service and a second deploy cannot start on a
+# half-restored one; tests set a shorter one.
+#
 # The poller (deploy/poll), a service of the main stack, runs where the
 # stored SITE_DEPLOYS is poll, and has no replica elsewhere, local staging
 # included. It is optional: the wait at step 4 passes over it, so that a
@@ -43,7 +51,10 @@
 # DEPLOY_STARTED_BY says who started the deploy: manual, a person, when
 # unset; automatic otherwise. It is recorded on the backend service as the
 # label nommie.started-by: a deploy by a person holds the environment until
-# deploy/resume lifts the hold. Any other value is refused.
+# deploy/resume lifts the hold. Any other value is refused. A rollback
+# restores the label of the deploy before, so a deploy by a person whose
+# update of the main stack fails sets it to manual again: the poller must
+# not act on its own while a person sees to the failure.
 #
 # The script runs wherever the Docker command reaches the daemon: on its
 # host, in the deployer's container with the host's socket, or on another
@@ -81,6 +92,9 @@ trap 'exit 143' TERM
 env_name=$1
 [[ $env_name =~ ^[a-z][a-z0-9-]*$ ]] || { echo "deploy: an environment's name is lower-case letters, digits and hyphens" >&2; exit 2; }
 [ -n "${IMAGE_TAG:-}" ] || { echo "deploy: IMAGE_TAG is required" >&2; exit 2; }
+ROLLBACK_TIMEOUT=${ROLLBACK_TIMEOUT:-120}
+[[ $ROLLBACK_TIMEOUT =~ ^[1-9][0-9]*$ ]] ||
+  { echo "deploy: ROLLBACK_TIMEOUT is a whole number of seconds above 0, not $ROLLBACK_TIMEOUT" >&2; exit 2; }
 case ${DEPLOY_STARTED_BY:-manual} in
   manual | automatic) DEPLOY_STARTED_BY=${DEPLOY_STARTED_BY:-manual} ;;
   *) echo "deploy: DEPLOY_STARTED_BY is manual or automatic, not $DEPLOY_STARTED_BY" >&2; exit 2 ;;
@@ -252,17 +266,29 @@ check_before() {
   return $failed
 }
 
-# wait_healthy SERVICE [LIMIT] waits up to LIMIT seconds, STEP_TIMEOUT when
-# unsaid, until every replica of a service is running and, where it has a
-# health check, healthy: Swarm counts a task as running only once its health
-# check passes.
+# replicas_of SERVICE prints the service's replicas as running/wanted.
+replicas_of() {
+  docker service ls --filter "name=$1" --format '{{.Name}} {{.Replicas}}' |
+    awk -v n="$1" '$1 == n { print $2 }'
+}
+
+# all_running REPLICAS succeeds when replicas_of printed as many running as
+# wanted.
+all_running() { [[ -n $1 && ${1%%/*} == "${1##*/}" ]]; }
+
+# update_state SERVICE prints the state of the service's last update and
+# Swarm's message, or nothing when it has none.
+update_state() {
+  docker service inspect "$1" --format '{{with .UpdateStatus}}{{.State}} {{.Message}}{{end}}'
+}
+
+# wait_healthy SERVICE waits up to STEP_TIMEOUT seconds until every replica
+# of a service is running and, where it has a health check, healthy: Swarm
+# counts a task as running only once its health check passes.
 wait_healthy() {
-  local limit=${2:-$STEP_TIMEOUT} replicas
-  local deadline=$((SECONDS + limit))
-  until replicas=$(docker service ls --filter "name=$1" --format '{{.Name}} {{.Replicas}}' |
-    awk -v n="$1" '$1 == n { print $2 }') &&
-    [[ -n $replicas && ${replicas%%/*} == "${replicas##*/}" ]]; do
-    ((SECONDS < deadline)) || { log "$1 not running within ${limit}s ($replicas)"; return 1; }
+  local replicas deadline=$((SECONDS + STEP_TIMEOUT))
+  until replicas=$(replicas_of "$1") && all_running "$replicas"; do
+    ((SECONDS < deadline)) || { log "$1 not running within ${STEP_TIMEOUT}s ($replicas)"; return 1; }
     sleep 1
   done
 }
@@ -302,11 +328,24 @@ settled_tasks() {
   echo "$count"
 }
 
+# What wait_converged found: whether the update failed, the services Swarm
+# rolled back, those still rolling back when the wait ended, and those whose
+# update or rollback stopped in another state, with Swarm's message.
+update_failed=0
+rolled_back=()
+rolling_back=()
+stopped=()
+
 # wait_converged waits until every service of the main stack but the poller
 # runs as many settled tasks of its current spec as it has replicas, with no
-# update under way. It fails at once when an update stops in any other state, and at
-# STEP_TIMEOUT for the whole stack. Swarm goes on with an update after the
-# script has given up.
+# update or rollback under way, for at most STEP_TIMEOUT or, once a rollback
+# is seen, ROLLBACK_TIMEOUT from then. A rollback that has ended fails the
+# update once nothing else is under way. An update or rollback that stops
+# paused, or in any other state, fails it as soon as no rollback is under
+# way, without waiting for the other updates: the lock is not released while
+# Swarm still restores a service. It records a failure in update_failed and
+# returns 0, so that it is called plainly (update_main). Swarm goes on after
+# the script has given up.
 #
 # Neither question is enough alone. The update status is empty both when
 # there is nothing to update and when Swarm has not started yet. The count
@@ -315,29 +354,56 @@ settled_tasks() {
 # the status, or an update starting between the two reads could be missed.
 wait_converged() {
   local deadline=$((SECONDS + STEP_TIMEOUT)) services service wanted settled status waiting
+  local rollback_seen=0
   services=$(docker stack services "$STACK" --format '{{.Name}}')
-  [ -n "$services" ] || { log "$STACK has no services"; return 1; }
+  [ -n "$services" ] || { log "$STACK has no services"; update_failed=1; return 0; }
   while :; do
     waiting=
+    rolling_back=()
+    stopped=()
     for service in $services; do
       [ "$service" != "${STACK}_poller" ] || continue
       wanted=$(docker service inspect "$service" --format '{{.Spec.Mode.Replicated.Replicas}}')
       settled=$(settled_tasks "$service")
-      status=$(docker service inspect "$service" \
-        --format '{{with .UpdateStatus}}{{.State}} {{.Message}}{{end}}')
+      status=$(update_state "$service")
       case ${status%% *} in
         '' | completed) ((settled == wanted)) || waiting+=" $service ($settled/$wanted)" ;;
         updating) waiting+=" $service ($settled/$wanted, updating)" ;;
-        *)
-          log "$service: update ${status%% *}: ${status#* }"
-          return 1
+        rollback_started)
+          rolling_back+=("$service")
+          if ((!rollback_seen)); then
+            rollback_seen=1
+            deadline=$((SECONDS + ROLLBACK_TIMEOUT))
+          fi
           ;;
+        rollback_completed)
+          [[ " ${rolled_back[*]} " == *" $service "* ]] || rolled_back+=("$service")
+          ;;
+        *) stopped+=("$service: update ${status%% *}: ${status#* }") ;;
       esac
     done
-    [ -n "$waiting" ] || return 0
-    ((SECONDS < deadline)) || { log "not converged within ${STEP_TIMEOUT}s:$waiting"; return 1; }
+    if [ ${#rolling_back[@]} -eq 0 ] && { [ -z "$waiting" ] || [ ${#stopped[@]} -gt 0 ]; }; then
+      report_update
+      return 0
+    fi
+    if ((SECONDS >= deadline)); then
+      [ -z "$waiting" ] || log "timed out: not converged:$waiting"
+      [ ${#rolling_back[@]} -eq 0 ] || log "timed out: still rolling back: ${rolling_back[*]}"
+      report_update
+      update_failed=1
+      return 0
+    fi
     sleep 1
   done
+}
+
+# report_update logs the updates that stopped and the services rolled back,
+# as wait_converged found them, and records a failure if there is any.
+report_update() {
+  local line
+  for line in "${stopped[@]}"; do log "$line"; done
+  [ ${#rolled_back[@]} -eq 0 ] || log "the update failed and was rolled back: ${rolled_back[*]} run as before this deploy"
+  [ ${#stopped[@]} -eq 0 ] && [ ${#rolled_back[@]} -eq 0 ] || update_failed=1
 }
 
 # check_site asks the site, from outside the stack and through Caddy, for
@@ -410,14 +476,49 @@ wait_healthy "${STACK}_postgres"
 
 run_job migrate
 
-# update_main deploys the main stack and waits until it has converged. A
-# paused update leaves the old tasks serving. It and wait_converged are
-# called plainly: in an `if` or before `||`, set -e would be off inside them
-# and a failing Docker command passed over.
+# hold_after_failure keeps the environment held after a deploy by a person
+# whose update failed. A rollback restores the label of the deploy before,
+# so the label is set again, but only on a backend that has settled: setting
+# it is an update of the service to Swarm, which would resume a paused update
+# or rollback, turn a rollback under way into an update, and make the spec of
+# an update under way the one a later rollback restores. A paused backend
+# still has this deploy's spec, whose label is manual already. One whose
+# update or rollback is under way may end restored to the label of the
+# deploy before, so the environment may not be held.
+hold_after_failure() {
+  local service=${STACK}_backend state
+  state=$(update_state "$service")
+  case ${state%% *} in
+    '' | completed | rollback_completed)
+      # A label belongs to the service, not its tasks: setting it replaces none.
+      docker service update --detach --quiet --label-add nommie.started-by=manual "$service" >/dev/null
+      log "$env_name is held: deploy/resume $env_name lifts the hold"
+      ;;
+    paused) log "$env_name is held: deploy/resume $env_name lifts the hold" ;;
+    *)
+      log "$env_name may not be held: $service is ${state%% *}, and its label is left to Swarm." \
+        "deploy/status $env_name says whether it is held"
+      ;;
+  esac
+}
+
+# update_main deploys the main stack and waits until it has converged, and
+# ends the deploy when the update failed. A service whose update failed is
+# rolled back by Swarm to its definition before the deploy, or, where the
+# rollback itself failed, left paused with its old tasks serving. It and
+# wait_converged are called plainly: in an `if` or before `||`, set -e would
+# be off inside them and a failing Docker command passed over.
 update_main() {
   log "updating $STACK to $IMAGE_TAG with $BACKEND_REPLICAS backend(s)"
   stack_deploy --detach=true "${main_stack[@]}" "$STACK"
   wait_converged
+  ((update_failed)) || return 0
+  if [ "$DEPLOY_STARTED_BY" = manual ]; then hold_after_failure; fi
+  local backend=" ${rolled_back[*]} ${rolling_back[*]} "
+  if [ "$order" = rollback ] && [[ $backend == *" ${STACK}_backend "* ]]; then
+    log "the front end of $IMAGE_TAG is published, while the backends run $running, the image they ran before"
+  fi
+  exit 1
 }
 
 if [ "$order" = rollback ]; then
@@ -433,9 +534,34 @@ check_site
 # The poller has no health check and starts in seconds: a minute without it
 # is a fault, not a slow start.
 POLLER_TIMEOUT=60
-if [ "$POLLER_REPLICAS" = 1 ] && ! wait_healthy "${STACK}_poller" "$POLLER_TIMEOUT"; then
-  log "the site runs $IMAGE_TAG, but the poller is not running, so no new version will be deployed by itself:" \
-    "docker service ps ${STACK}_poller says why"
-  exit 1
-fi
+
+# wait_poller waits up to POLLER_TIMEOUT seconds until the poller runs with
+# no update under way. It fails at once when Swarm rolled its update back,
+# since the poller restored then runs the version before, or left it paused.
+wait_poller() {
+  local service=${STACK}_poller deadline=$((SECONDS + POLLER_TIMEOUT)) status replicas
+  while :; do
+    status=$(update_state "$service")
+    case ${status%% *} in
+      '' | completed)
+        replicas=$(replicas_of "$service")
+        if all_running "$replicas"; then return 0; fi
+        ;;
+      updating | rollback_started) ;;
+      *)
+        log "the site runs $IMAGE_TAG, but the update of $service ended ${status%% *}: ${status#* }." \
+          "No new version will be deployed by itself: docker service ps $service says why"
+        exit 1
+        ;;
+    esac
+    if ((SECONDS >= deadline)); then
+      log "the site runs $IMAGE_TAG, but the poller is not running, so no new version will be deployed by itself:" \
+        "docker service ps $service says why"
+      exit 1
+    fi
+    sleep 1
+  done
+}
+
+if [ "$POLLER_REPLICAS" = 1 ]; then wait_poller; fi
 log "deployed $IMAGE_TAG"

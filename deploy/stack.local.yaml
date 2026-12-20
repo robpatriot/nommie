@@ -58,6 +58,9 @@ services:
         published: 8091
         protocol: tcp
         mode: host
+    deploy:
+      update_config:
+        failure_action: rollback
     logging:
       driver: json-file
       options:

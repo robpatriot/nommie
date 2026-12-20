@@ -1,15 +1,15 @@
 # Deployment: steps 9 to 13
 
 Before starting, read `docs/staging.md`, `docs/deployment-host.md`, the
-deployment records in `docs/adr/` (ADR 36 and ADRs 42 to 58 and 62), and
+deployment records in `docs/adr/` (ADR 36, ADRs 42 to 58, 62 and 64), and
 "Stopping a server" in `docs/live-updates.md`. They hold the agreed
 approach; this file holds only what a session needs beyond them.
 
-Steps 9 to 11 are finished on public staging, because the production host
-cannot be reached for now. Step 12 has a failed update of the backends roll
-back by itself, also built on public staging. Step 13 sets up production,
-puts the first version live there by hand, and confirms steps 10 to 12 on
-it.
+Steps 9 to 12 are finished, built on public staging because the production
+host cannot be reached for now. Improvements to the deployment process come
+next, starting from "Ideas" below; their first session decides what to take
+up. Step 13 sets up production, puts the first version live there by hand,
+and confirms steps 10 to 12 on it.
 
 The production host, which an external party may provide, is touched only
 in step 13; all other work on deployment is done on the development
@@ -23,7 +23,8 @@ for each unit when it starts.
 ## Ideas
 
 Two proposals to make the deployment easier to operate. Neither is
-scheduled; each is taken up when asked for. The approach is sound, but
+designed yet; the first session of this work decides which to take up. The
+approach is sound, but
 operating it is hard to learn, because
 `docs/staging.md` mixes everyday commands, emergency recipes and rationale,
 and offers several ways to do one thing.
@@ -70,24 +71,6 @@ needs a design session and a plan. Points for that design:
   the test needs it, and is otherwise the deployer's to guarantee.
 - `docs/staging.md`, `docs/testing.md` and the records that name
   `deploy-version` (ADRs 45, 46, 48 and 49) change with it.
-
-## Step 12
-
-`failure_action: rollback` on the backends' update, so that a failed
-update restores the previous backends by itself where today it pauses. It
-changes what a failed deploy leaves behind. Its design starts from these
-findings, none of them tested:
-
-- A paused update leaves the service's definition naming the new image
-  while the old backends run, so a later restart of a backend, after a
-  crash or a reboot of the host, may start the broken version. Test this
-  first.
-- Who started a deploy is a label on the same definition, so a rollback
-  would put the label back too, and the hold with it.
-- The rollback itself replaces backends and needs its own order set to
-  start a backend before it stops one.
-- It needs a test with a backend made to fail as it starts, and the
-  nearest such test takes 25 seconds in the `staging` job.
 
 ## Step 13
 

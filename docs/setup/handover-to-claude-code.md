@@ -22,7 +22,7 @@ background, not instruction: read a file when work reaches its area.
 | Front end (step 7) | `frontend-stream.md` | Built. Left: the points open in `frontend-stream.md` |
 | AI players (step 8) | `docs/future-ideas-ai.md` | Paused after Reckoner 2.0, which samples its card play, about 17 points stronger than 1.0. Its decisions are sorted into records. The file holds what next, for when the work resumes |
 | Simulator (step 8) | `simulator-stream.md` | Nothing planned until a player is blocked for want of it |
-| Deployment (steps 9 to 13) | `deployment-stream.md` | The production host cannot be reached for now, so steps 9 to 12 are built on public staging and production is step 13. Steps 9 to 11 are finished. Next: the design of step 12, a failed update of the backends rolling back by itself. Two ideas for simpler operation wait under "Ideas" |
+| Deployment (steps 9 to 13) | `deployment-stream.md` | Steps 9 to 12 are finished, built on public staging because the production host cannot be reached for now; production is step 13. Next: improvements to the deployment process, starting from "Ideas" in `deployment-stream.md` |
 | Monitoring | `monitoring-stream.md` | Logs into Loki built (`docs/monitoring.md`) and running on public staging; Grafana on local staging. Next: the design of Grafana on public environments |
 | Test speed | `test-speed.md` | Next: `internal/deployscripts`' tests, with a decision to raise first (`test-speed.md`) |
 
@@ -36,8 +36,8 @@ A recommended order, not a required one: a task may be taken out of turn
 unless it depends on one not yet done. Each switch between back end and
 front end comes only where a step needs the other.
 
-1. Step 12, the rollback setting, on public staging
-   (`deployment-stream.md`), with its own design session.
+1. Improvements to the deployment process, starting from "Ideas" in
+   `deployment-stream.md`.
 2. Step 13, production, once the production host can be reached.
 
 The AI players (step 8) are paused; they depend on none of these.

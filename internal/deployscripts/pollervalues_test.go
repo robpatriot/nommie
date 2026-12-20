@@ -316,3 +316,59 @@ func TestDeployWaitsForThePoller(t *testing.T) {
 		})
 	}
 }
+
+// The wait for the poller after the last check fails, naming the poller and
+// the state, when Swarm rolled its update back or left it paused, although
+// the poller restored runs; an update of the poller that completes passes.
+func TestDeployFailsWhenThePollersUpdateFails(t *testing.T) {
+	t.Parallel()
+	for _, state := range []string{"rollback_completed", "paused", "rollback_paused"} {
+		t.Run(state, func(t *testing.T) {
+			t.Parallel()
+			st := pollerStage(t, "poll")
+			st.eng.setService(pollerOfCheck, service{Replicas: 1, Running: 1})
+			st.eng.setUpdates(pollerOfCheck, state)
+			begin := time.Now()
+			res := st.deployRun("check")
+			if res.code != 1 {
+				t.Errorf("exit %d, stderr %q; want 1", res.code, res.stderr)
+			}
+			for _, want := range []string{"the site runs " + deployTag, pollerOfCheck, state} {
+				if !strings.Contains(res.stderr, want) {
+					t.Errorf("stderr %q; want it to hold %q", res.stderr, want)
+				}
+			}
+			if took := time.Since(begin); took > 20*time.Second {
+				t.Errorf("the deploy took %v; want it to fail at once", took)
+			}
+			if got := st.stacksDeployed(); !slices.Contains(got, "nommie-check-publish") {
+				t.Errorf("stacks deployed %v; want the site published", got)
+			}
+			st.wantNoLock(t, "check")
+		})
+	}
+	t.Run("a rollback seen under way", func(t *testing.T) {
+		t.Parallel()
+		st := pollerStage(t, "poll")
+		st.eng.setService(pollerOfCheck, service{Replicas: 1, Running: 1})
+		st.eng.setUpdates(pollerOfCheck, "rollback_started", "rollback_started", "rollback_completed")
+		res := st.deployRun("check")
+		if res.code != 1 {
+			t.Errorf("exit %d, stderr %q; want 1: the poller restored runs the version before", res.code, res.stderr)
+		}
+		for _, want := range []string{pollerOfCheck, "rollback_completed"} {
+			if !strings.Contains(res.stderr, want) {
+				t.Errorf("stderr %q; want it to hold %q", res.stderr, want)
+			}
+		}
+	})
+	t.Run("an update that completes", func(t *testing.T) {
+		t.Parallel()
+		st := pollerStage(t, "poll")
+		st.eng.setService(pollerOfCheck, service{Replicas: 1, Running: 1})
+		st.eng.setUpdates(pollerOfCheck, "updating", "updating", "completed")
+		if res := st.deployRun("check"); res.code != 0 {
+			t.Errorf("exit %d, stderr %q; want 0", res.code, res.stderr)
+		}
+	})
+}
