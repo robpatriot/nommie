@@ -32,7 +32,9 @@ failure there shows only on `main`, where it stops `publish`. On `main`,
 
 **Local runs are a fair proxy by relative size.** The end-to-end suites wait
 on Docker, deploys and time limits rather than on CPU, so they take about as
-long locally as on CI; the backend suite is about 1.5 times faster locally.
+long locally as on CI. The backend suite runs its tests at once, so its
+time depends on the cores: pin it to four, as CI has, to compare
+("Ways to measure").
 
 **Monitoring:** about 40 s resets and starts staging; the rest is its Go
 tests, run one at a time by design, since they share one monitoring stack.
@@ -65,6 +67,10 @@ cache are not yet measured.
 
 ## Next
 
+- The `backend-tests` and `lint` jobs' CI times from a warm Go cache, from
+  a pull request run after a push to `main` has saved the caches
+  (`gh cache list`). They replace the table's rows and settle which job a
+  merge waits on, before the next unit is chosen.
 - The monitoring tests, then the end-to-end jobs.
 - **Integration tier.** A test AI player for
   `TestAIDueFollowsTheSeatToActThroughAGame` in `internal/gameservice`,
