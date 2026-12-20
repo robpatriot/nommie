@@ -5,64 +5,57 @@ decision to raise before any work.
 
 ## Where the time goes
 
-Measured on 19 and 20 December 2026 (CI's times from runs that restored warm
-Go caches). Every CI job starts at once, and a job's setup steps cost
-seconds; its test steps are nearly all its time.
+Every CI job starts at once, and a job's setup steps cost seconds; its test
+steps are nearly all its time.
+
+**The figures.** Before a session's work, run `scripts/test-timings ci` and
+`scripts/test-timings local`, then read `.test-timings/timings.md`: the time
+of each job and test step on the newest run of `main` that restored warm
+caches and on this machine, side by side, and the slowest Go packages and
+tests and browser tests of each local run. `ci --branch NAME` reads a pull
+request's run instead, to compare with `main` before a merge. The file does
+not show CI's times by test: its logs hold only `scripts/test`'s summary.
+Locally each `scripts/test e2e` step builds the images through local
+staging, where CI builds them in a step of their own, so the local
+`staging` row includes a build and `scripts/build-images` has no local
+figure. Each half is one run: times vary by several seconds from run to
+run ("Ways to measure").
 
 **What gates a run.** The ruleset on `main` requires only `checks` (`lint`
-and `backend-tests`) and `vulnerabilities`, so a merge waits on
-`backend-tests` and `lint`, level at about 2 minutes each. `staging` is no
-required check: a failure there shows only on `main`, where it stops
-`publish`. On `main`, `publish` waits on every job but `monitoring`, so the
-run that matters is `release-test` then `publish`, about 5.2 minutes, with
-`staging` about 20 s behind `release-test`. Nothing waits on `monitoring`.
-
-| Job | Runs on | Test step | CI | Locally (16 cores) |
-|---|---|---|---|---|
-| `monitoring` | PR and `main` | `scripts/test e2e --monitoring` (builds the images) | not yet measured | 168 s |
-| `staging` | PR and `main` | `scripts/build-images`, then `scripts/test e2e` | 41 to 42 s, then 162 to 167 s | 207 s for the second |
-| `backend-tests` | PR and `main` | `scripts/test backend` | 96 to 105 s | 41 to 50 s; about 65 s pinned to four cores |
-| `release-test` | `main` | `scripts/test e2e --release` (builds the images) | 247 s, the one run since the deploy gained the main stack's rollback; 153 to 166 s before it | 154 to 167 s, pinned to four cores, before the rollback |
-| `lint` | PR and `main` | `scripts/lint`, then `scripts/test frontend` | 38 to 40 s, then 40 to 44 s | |
-| `vulnerabilities` | PR and `main` | `scripts/vuln` | 16 s | |
+and `backend-tests`) and `vulnerabilities`, so a merge waits on the slower
+of `backend-tests` and `lint`. `staging` is no required check: a failure
+there shows only on `main`, where it stops `publish`. On `main`, `publish`
+waits on every job but `monitoring`, so the run that matters is the slower
+of `release-test` and `staging`, then `publish`. Nothing waits on
+`monitoring`.
 
 **Local runs are a fair proxy by relative size.** The end-to-end suites wait
 on Docker, deploys and time limits rather than on CPU, so they take about as
 long locally as on CI. The backend suite runs its tests at once, so its
-time depends on the cores: pin it to four, as CI has, to compare
-("Ways to measure").
+time depends on the cores: `scripts/test-timings local` pins it to four, as
+CI has.
 
-**Monitoring (168 s):** about 40 s resets and starts staging; the rest is
-its Go tests, 128 s, run one at a time by design, since they share one
-monitoring stack. A run brings monitoring up from nothing twice, about
-15 s each: in `UpDeploysTheStack` (17 s) and `UpMakesTheMissingSecret`
-(16 s). The other large tests are `OnlyTheEnvironmentsStacksArrive` 19 s,
-`LogsPrintsServiceAndQueryLines` 10 s, `BackendLineArrivesOnceWithItsTask`
-10 s, `LogsThroughTheDeployer` 9 s, `DownKeepsTheVolumes` 8 s and
-`EveryServiceHasLines` 7 s; most of each is waiting for a line to reach
-Loki.
+**What paces each suite.**
 
-**End to end (207 s):** about 34 s starts staging, the images already built;
-about 92 s is the Go deploy check, one test after another
-(`DeployWithBrokenCaddyfileFails` 28 s, `DeployLockAndHold` 15 s,
-`DeployWithFailingMigrationLeavesBackends` 12 s,
-`DeployAgainWithNothingChanged` 9 s, mostly waits for Swarm to settle);
-about 81 s is the browser tests, paced by the whole-game test. Each
-end-to-end job resets and starts staging afresh, 35 to 40 s each, three
-times on `main`.
-
-**Backend (41 to 50 s on all 16 cores; about 65 s pinned to four):** on
-four cores the unit tier takes 40 s with a warm build cache, paced by
-`internal/deployscripts` (36 to 37 s) ahead of `internal/ai` (about 25 s),
-and about 200 s with an empty one; the integration tier takes 24 to 26 s,
-paced by `internal/api`. On CI the whole step takes 96 to 105 s from the Go
-caches that each push to `main` saves under its commit (`gh cache list`),
-and 200 to 445 s from a cache that lacks most of the code.
+- **Monitoring:** resetting and starting staging, then its Go tests, run
+  one at a time by design, since they share one monitoring stack. A run
+  brings monitoring up from nothing twice, in `UpDeploysTheStack` and
+  `UpMakesTheMissingSecret`; most of each other large test is waiting for
+  a line to reach Loki.
+- **End to end:** starting staging, then the Go deploy check, one test
+  after another and mostly waits for Swarm to settle, then the browser
+  tests, paced by the whole-game test. Each end-to-end job resets and
+  starts staging afresh, three times on `main`.
+- **Backend:** the unit tier is paced by `internal/deployscripts` ahead of
+  `internal/ai`, and takes several times as long with an empty build
+  cache; the integration tier is paced by `internal/api`. On CI the step
+  starts from the Go caches that each push to `main` saves under its commit
+  (`gh cache list`), and is far slower from a cache that lacks most of the
+  code.
 
 ## Next
 
-- The end-to-end jobs, after CI's `monitoring` time is measured on a run
-  of `main` and recorded.
+- The end-to-end jobs.
 - **Integration tier.** A test AI player for
   `TestAIDueFollowsTheSeatToActThroughAGame` in `internal/gameservice`,
   for determinism, not speed. It plays one person against three AI
@@ -143,10 +136,9 @@ Reopening any of these is a decision to raise first.
   run, then count the lines `docker logs` shows matching
   `LOG:  (execute [^:]*|statement):`. The driver logs `execute` with the
   statement's name before the colon. Reset the setting afterwards.
-- **CI step times:** `gh api repos/{owner}/{repo}/actions/runs/<id>/jobs`
-  gives each step's start and end. Documents-only runs skip every step,
-  so filter them out (`scripts/build-images` near 0 s). For a step's
-  log, use `gh api repos/{owner}/{repo}/actions/jobs/<job id>/logs`.
+- **CI step times:** `scripts/test-timings ci`, with `--run ID` for a
+  run of choice. For a step's log, use
+  `gh api repos/{owner}/{repo}/actions/jobs/<job id>/logs`.
 - **Four cores locally, like CI:**
   - run `scripts/test` under `taskset -c 0-3`;
   - in the background, run
