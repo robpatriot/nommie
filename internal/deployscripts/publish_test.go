@@ -187,6 +187,7 @@ func names(b build) []string {
 }
 
 func TestPublishIntoEmptySiteCopiesEverything(t *testing.T) {
+	t.Parallel()
 	e := newPubEnv(t)
 	res := e.publish(e.folder(buildA))
 	if res.code != 0 {
@@ -199,6 +200,7 @@ func TestPublishIntoEmptySiteCopiesEverything(t *testing.T) {
 }
 
 func TestPublishSecondBuildKeepsEveryAsset(t *testing.T) {
+	t.Parallel()
 	e := newPubEnv(t)
 	e.mustPublish(e.folder(buildA))
 	e.mustPublish(e.folder(buildB))
@@ -217,6 +219,7 @@ func replacedThenPublished(e *pubEnv) {
 }
 
 func TestPublishThirtyDaysCountFromReplacementNotFromPublishing(t *testing.T) {
+	t.Parallel()
 	e := newPubEnv(t)
 	replacedThenPublished(e)
 	e.wantThere(names(buildA)...)
@@ -224,6 +227,7 @@ func TestPublishThirtyDaysCountFromReplacementNotFromPublishing(t *testing.T) {
 }
 
 func TestPublishRemovesReplacedAssetsAfterThirtyDays(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		age  time.Duration
@@ -257,6 +261,7 @@ func prefixed(p string, in []string) []string {
 }
 
 func TestPublishSharedAssetIsNeverRemoved(t *testing.T) {
+	t.Parallel()
 	a := build{index: "A", assets: map[string]string{"shared.js": "shared", "a-only.js": "a"}}
 	b := build{index: "B", assets: map[string]string{"shared.js": "shared", "b-only.js": "b"}}
 	e := newPubEnv(t)
@@ -270,6 +275,7 @@ func TestPublishSharedAssetIsNeverRemoved(t *testing.T) {
 }
 
 func TestPublishCurrentBuildSurvivesAnyAge(t *testing.T) {
+	t.Parallel()
 	e := newPubEnv(t)
 	dir := e.folder(buildA)
 	e.mustPublish(dir)
@@ -282,6 +288,7 @@ func TestPublishCurrentBuildSurvivesAnyAge(t *testing.T) {
 }
 
 func TestPublishRollbackIsWholeAndCurrent(t *testing.T) {
+	t.Parallel()
 	e := newPubEnv(t)
 	dirA := e.folder(buildA)
 	e.mustPublish(dirA)
@@ -310,6 +317,7 @@ func TestPublishRollbackIsWholeAndCurrent(t *testing.T) {
 }
 
 func TestPublishWithoutListTreatsExistingFilesAsReplacedNow(t *testing.T) {
+	t.Parallel()
 	e := newPubEnv(t)
 	e.mustPublish(e.folder(buildA))
 	if err := os.Remove(filepath.Join(e.site, ".meta", "published")); err != nil {
@@ -322,6 +330,7 @@ func TestPublishWithoutListTreatsExistingFilesAsReplacedNow(t *testing.T) {
 }
 
 func TestPublishFailureLeavesSiteAsItWas(t *testing.T) {
+	t.Parallel()
 	cases := map[string]func(e *pubEnv) string{
 		"build without index.html": func(e *pubEnv) string {
 			dir := e.folder(buildB)
@@ -361,6 +370,7 @@ func TestPublishFailureLeavesSiteAsItWas(t *testing.T) {
 }
 
 func TestPublishPrintsEachRemovedFileAndThenPublished(t *testing.T) {
+	t.Parallel()
 	e := newPubEnv(t)
 	replacedThenPublished(e)
 	e.age(31*day, prefixed("assets/", names(buildA))...)
@@ -386,6 +396,7 @@ func TestPublishPrintsEachRemovedFileAndThenPublished(t *testing.T) {
 }
 
 func TestPublishPrintsOnlyPublishedWhenNothingIsRemoved(t *testing.T) {
+	t.Parallel()
 	e := newPubEnv(t)
 	res := e.mustPublish(e.folder(buildA))
 	if strings.TrimSpace(res.stdout) != "published" {

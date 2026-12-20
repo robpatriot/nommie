@@ -50,6 +50,7 @@ const backendTags = "owner/nommie-backend"
 
 // Criterion 5: every page is read; five tags, two to a page, all five.
 func TestListTagsReadsEveryPage(t *testing.T) {
+	t.Parallel()
 	l := newLister(t)
 	reg := newFakeRegistry(t)
 	tags := []string{"v2027.3.1", "v2027.3.2-rc.1", "latest", "0123456789abcdef", "v2027.4.1"}
@@ -68,6 +69,7 @@ func TestListTagsReadsEveryPage(t *testing.T) {
 
 // Criterion 5 with no page size set: a list longer than one page.
 func TestListTagsWithTheDefaultPage(t *testing.T) {
+	t.Parallel()
 	l := newLister(t)
 	reg := newFakeRegistry(t)
 	var tags []string
@@ -86,6 +88,7 @@ func TestListTagsWithTheDefaultPage(t *testing.T) {
 
 // Criterion 5 as a property: any list, any page size.
 func TestListTagsPrintsExactlyWhatIsListed(t *testing.T) {
+	t.Parallel()
 	l := newLister(t)
 	tagGen := rapid.StringMatching(`[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,30}`)
 	rapid.Check(t, func(rt *rapid.T) {
@@ -159,6 +162,7 @@ func (s *tokenRegistry) setTokenStatus(status int) {
 // Criterion 6: a token is asked for, anonymously or with credentials, and the
 // whole list is then printed, every page with the token.
 func TestListTagsAsksForAToken(t *testing.T) {
+	t.Parallel()
 	l := newLister(t)
 	tags := []string{"a1", "b2", "c3", "d4", "e5"}
 	t.Run("anonymously", func(t *testing.T) {
@@ -208,6 +212,7 @@ func TestListTagsAsksForAToken(t *testing.T) {
 
 // Criterion 7: the words, by the rule of deploy/ask-registry.
 func TestListTagsFailures(t *testing.T) {
+	t.Parallel()
 	l := newLister(t)
 	tags := []string{"a1", "b2", "c3", "d4", "e5"}
 	statuses := map[int]string{
@@ -290,6 +295,7 @@ func TestListTagsFailures(t *testing.T) {
 }
 
 func TestListTagsUsage(t *testing.T) {
+	t.Parallel()
 	l := newLister(t)
 	for _, args := range [][]string{nil, {"a", "b"}} {
 		res := run(l.home, baseEnv(l.home), "", l.script, args...)

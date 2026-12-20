@@ -40,6 +40,9 @@
 # published, and step 7 then fails the deploy, with the site already on the
 # new version.
 #
+# POLLER_TIMEOUT is how many seconds step 7 waits for the poller, 60 when
+# unset; tests set a shorter one.
+#
 # DEPLOY_STARTED_BY says who started the deploy: manual, a person, when
 # unset; automatic otherwise. It is recorded on the backend service as the
 # label nommie.started-by: a deploy by a person holds the environment until
@@ -85,6 +88,9 @@ case ${DEPLOY_STARTED_BY:-manual} in
   manual | automatic) DEPLOY_STARTED_BY=${DEPLOY_STARTED_BY:-manual} ;;
   *) echo "deploy: DEPLOY_STARTED_BY is manual or automatic, not $DEPLOY_STARTED_BY" >&2; exit 2 ;;
 esac
+POLLER_TIMEOUT=${POLLER_TIMEOUT:-60}
+[[ $POLLER_TIMEOUT =~ ^[1-9][0-9]*$ ]] ||
+  { echo "deploy: POLLER_TIMEOUT is a whole number of seconds above 0, not $POLLER_TIMEOUT" >&2; exit 2; }
 
 log() { printf '%s deploy: %s\n' "$(date +%T)" "$*" >&2; }
 
@@ -432,7 +438,6 @@ check_site
 
 # The poller has no health check and starts in seconds: a minute without it
 # is a fault, not a slow start.
-POLLER_TIMEOUT=60
 if [ "$POLLER_REPLICAS" = 1 ] && ! wait_healthy "${STACK}_poller" "$POLLER_TIMEOUT"; then
   log "the site runs $IMAGE_TAG, but the poller is not running, so no new version will be deployed by itself:" \
     "docker service ps ${STACK}_poller says why"

@@ -14,6 +14,7 @@ import (
 // started the deploy: the container and the record are kept, and the version is
 // not tried again.
 func TestPollWhenTheStartFailsAndTheContainerRuns(t *testing.T) {
+	t.Parallel()
 	p := newPollStage(t)
 	p.eng.set("DOCKER_START_FAIL", "running")
 	res := p.look("releases")
@@ -40,6 +41,7 @@ func TestPollWhenTheStartFailsAndTheContainerRuns(t *testing.T) {
 // A failed start with the container still created, when its removal fails too:
 // the record is still removed, and the next look deploys the version.
 func TestPollWhenTheStartFailsAndTheContainerCannotBeRemoved(t *testing.T) {
+	t.Parallel()
 	p := newPollStage(t)
 	p.eng.set("DOCKER_START_FAIL", "1")
 	p.eng.set("DOCKER_FAIL", "rm:"+plContainer)
@@ -90,6 +92,7 @@ func TestPollHoldsASignalUntilTheStartIsDone(t *testing.T) {
 // A docker start that fails while the container is only created: the
 // container and the record are removed, and the next look tries again.
 func TestPollWhenTheStartFailsAndNothingRan(t *testing.T) {
+	t.Parallel()
 	p := newPollStage(t)
 	p.eng.set("DOCKER_START_FAIL", "1")
 	res := p.look("releases")
@@ -139,6 +142,7 @@ func TestPollLoopDoesNotPullAgainWhileNothingChanges(t *testing.T) {
 
 // POLL_INTERVAL and LIST_TAGS_PAGE are numbers above 0.
 func TestPollRefusesABadInterval(t *testing.T) {
+	t.Parallel()
 	for _, bad := range []string{"0", "-1", "x", "1.5", "1x", " 5"} {
 		t.Run(bad, func(t *testing.T) {
 			p := newPollStage(t)
@@ -163,6 +167,7 @@ func TestPollRefusesABadInterval(t *testing.T) {
 }
 
 func TestListTagsRefusesABadPage(t *testing.T) {
+	t.Parallel()
 	l := newLister(t)
 	for _, bad := range []string{"0", "-1", "x", "1.5"} {
 		t.Run(bad, func(t *testing.T) {
@@ -182,6 +187,7 @@ func TestListTagsRefusesABadPage(t *testing.T) {
 // A Link to another host is not followed: the list is unknown. A null list is
 // an empty one.
 func TestListTagsLinkAndNullBody(t *testing.T) {
+	t.Parallel()
 	l := newLister(t)
 	t.Run("a next page at another host", func(t *testing.T) {
 		other := serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -217,6 +223,7 @@ func statusLines(out string) map[string]string {
 
 // Docker that cannot be asked gives unknown, and the exit is 0.
 func TestStatusWhenDockerCannotBeAsked(t *testing.T) {
+	t.Parallel()
 	const at = "2027-03-01T10:20:30Z"
 	cases := []struct {
 		name    string
@@ -254,6 +261,7 @@ func TestStatusWhenDockerCannotBeAsked(t *testing.T) {
 // Docker that cannot be asked at one of the poller's questions: nothing is
 // started, and the log says so.
 func TestPollWhenDockerCannotBeAsked(t *testing.T) {
+	t.Parallel()
 	for name, fail := range map[string]string{
 		"the backend's listing": "service:ls",
 		"the backend's label":   "service:inspect",

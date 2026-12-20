@@ -38,6 +38,7 @@ func (p *published) localImages() []string {
 // Binding: pull-images and publish-images read the prefix and Dockerfile.caddy
 // of their own checkout, so a commit that is not its HEAD is refused.
 func TestPullAndPublishImagesNeedTheCheckoutsHead(t *testing.T) {
+	t.Parallel()
 	p := newPublished(t, true)
 	p.allPresent()
 	publish := installFromScripts(t, p.dir, "publish-images")
@@ -67,6 +68,7 @@ func TestPullAndPublishImagesNeedTheCheckoutsHead(t *testing.T) {
 // Decisions: a tag in the registry is written once, only absent permits a
 // push, and the backend is written last.
 func TestPublishImagesWritesOnlyAbsentTags(t *testing.T) {
+	t.Parallel()
 	publishIn := func(p *published) result {
 		script := installFromScripts(t, p.dir, "publish-images")
 		return run(p.dir, p.env(), "", script, p.commit)
@@ -145,6 +147,7 @@ func TestPublishImagesWritesOnlyAbsentTags(t *testing.T) {
 // Criterion 9: publish-version tags the four images, the backend last, and a
 // second run changes nothing.
 func TestPublishVersionTagsFourImagesBackendLast(t *testing.T) {
+	t.Parallel()
 	p := newPublished(t, true)
 	p.allPresent()
 	script := installFromScripts(t, p.dir, "publish-version")
@@ -174,6 +177,7 @@ func TestPublishVersionTagsFourImagesBackendLast(t *testing.T) {
 // Criterion 9: a version is refused while the deployer's image of the commit
 // is not in the registry, and nothing is tagged.
 func TestPublishVersionNeedsTheDeployerImage(t *testing.T) {
+	t.Parallel()
 	p := newPublished(t, true)
 	p.allPresent()
 	p.reg.set(p.keys[2], 404)
@@ -190,6 +194,7 @@ func TestPublishVersionNeedsTheDeployerImage(t *testing.T) {
 // other than the tag its image was built with is refused; the tag it holds
 // takes the place of git's HEAD even where there is a repository.
 func TestPullImagesAnswersToTheTagItWasBuiltWith(t *testing.T) {
+	t.Parallel()
 	const built = "0123456789abcdef0123456789abcdef01234567"
 	const other = "fedcba9876543210fedcba9876543210fedcba98"
 	setup := func(t *testing.T, inRepo bool) (*stage, *fakeRegistry, [4]string) {
@@ -247,6 +252,7 @@ func TestPullImagesAnswersToTheTagItWasBuiltWith(t *testing.T) {
 
 // Criterion 10: a version of the wrong form is a usage error.
 func TestPublishVersionBadFormIsAUsageError(t *testing.T) {
+	t.Parallel()
 	p := newPublished(t, true)
 	script := installFromScripts(t, p.dir, "publish-version")
 	for _, v := range []string{

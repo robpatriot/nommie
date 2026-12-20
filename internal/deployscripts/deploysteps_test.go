@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -78,6 +79,7 @@ var environments = []string{"local", "check"}
 // Criteria 4 and 20: a deploy runs, releases its lock when it succeeds, and
 // asks the site in a container of the deployer's image on the host's network.
 func TestDeploySucceedsReleasesTheLockAndAsksFromTheHostsNetwork(t *testing.T) {
+	t.Parallel()
 	for _, environment := range environments {
 		t.Run(environment, func(t *testing.T) {
 			st := deployStage(t, environment)
@@ -113,6 +115,7 @@ func TestDeploySucceedsReleasesTheLockAndAsksFromTheHostsNetwork(t *testing.T) {
 // Criterion 12: the order comes from the commit times on the images, with no
 // git repository present.
 func TestDeployOrderComesFromCommitTimes(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name            string
 		running, target string
@@ -161,6 +164,7 @@ func TestDeployOrderComesFromCommitTimes(t *testing.T) {
 
 // Criterion 20: the lock is gone when a step fails.
 func TestDeployReleasesTheLockWhenAStepFails(t *testing.T) {
+	t.Parallel()
 	for _, environment := range environments {
 		for _, failing := range []string{"stack:config", "stack:deploy", "service:inspect"} {
 			t.Run(environment+", "+failing, func(t *testing.T) {
@@ -186,6 +190,7 @@ func TestDeployReleasesTheLockWhenAStepFails(t *testing.T) {
 // Criteria 19 and 21: a deploy is refused while the environment's lock is
 // held, changes nothing and leaves the lock; another environment is free.
 func TestDeployIsRefusedWhileTheEnvironmentIsLocked(t *testing.T) {
+	t.Parallel()
 	for _, environment := range environments {
 		t.Run(environment, func(t *testing.T) {
 			st := deployStage(t, environment)
@@ -213,6 +218,7 @@ func TestDeployIsRefusedWhileTheEnvironmentIsLocked(t *testing.T) {
 
 // Criterion 24: a missing swarm is reported as Docker reports it.
 func TestDeployWithNoSwarmIsNotBusy(t *testing.T) {
+	t.Parallel()
 	st := deployStage(t, "local")
 	st.eng.set("DOCKER_NO_SWARM", "1")
 	res := st.deployRun("local")
@@ -227,6 +233,7 @@ func TestDeployWithNoSwarmIsNotBusy(t *testing.T) {
 // Criterion 10: the deployer is named among the missing images, for local and
 // for a public environment, and only the missing one is named.
 func TestDeployNamesTheMissingImages(t *testing.T) {
+	t.Parallel()
 	for _, environment := range environments {
 		st := deployStage(t, environment)
 		images := st.imagesOf(environment, deployTag)
@@ -261,6 +268,7 @@ func TestDeployNamesTheMissingImages(t *testing.T) {
 // Criterion 25: only manual and automatic are accepted, and the deploy says
 // which to the stack; with nothing said it is manual.
 func TestDeployStartedBy(t *testing.T) {
+	t.Parallel()
 	for _, bogus := range []string{"Automatic", "yes", "manual ", "auto", "0"} {
 		t.Run("refuses "+bogus, func(t *testing.T) {
 			st := deployStage(t, "local")
@@ -297,15 +305,19 @@ func startBlockedDeploy(t *testing.T, st *stage, environment string) *exec.Cmd {
 	st.eng.set("DOCKER_ASK_SITE_BLOCK", "1")
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	t.Cleanup(cancel)
-	cmd := exec.CommandContext(ctx, filepath.Join(st.deploy, "deploy"), environment)
-	cmd.Dir = st.root
-	cmd.Env = st.env("IMAGE_TAG=" + deployTag)
-	cmd.WaitDelay = 5 * time.Second
-	stderr, err := cmd.StderrPipe()
+	var stderr io.ReadCloser
+	cmd, err := start(func() *exec.Cmd {
+		cmd := exec.CommandContext(ctx, filepath.Join(st.deploy, "deploy"), environment)
+		cmd.Dir = st.root
+		cmd.Env = st.env("IMAGE_TAG=" + deployTag)
+		cmd.WaitDelay = 5 * time.Second
+		var err error
+		if stderr, err = cmd.StderrPipe(); err != nil {
+			t.Fatal(err)
+		}
+		return cmd
+	})
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
@@ -334,6 +346,7 @@ func startBlockedDeploy(t *testing.T, st *stage, environment string) *exec.Cmd {
 // refused and leaves its lock; when the running one is stopped, by SIGINT or
 // SIGTERM, which is what docker stop sends, its lock is gone.
 func TestDeployStoppedBySignalReleasesTheLock(t *testing.T) {
+	t.Parallel()
 	for _, sig := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM} {
 		t.Run(sig.String(), func(t *testing.T) {
 			st := deployStage(t, "local")
@@ -365,6 +378,7 @@ func TestDeployStoppedBySignalReleasesTheLock(t *testing.T) {
 // Criterion 19: a deploy to a different environment is not affected by one
 // that runs.
 func TestDeployRunningDoesNotLockAnotherEnvironment(t *testing.T) {
+	t.Parallel()
 	st := deployStage(t, "local")
 	st.eng.addConfig(valuesConfig("check"), st.example())
 	st.eng.set("DOCKER_HAVE", strings.Join(append(st.imagesOf("local", deployTag), st.imagesOf("check", deployTag)...), " "))

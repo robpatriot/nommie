@@ -56,6 +56,7 @@ func wantEmptyTmp(t *testing.T, r *repo) {
 }
 
 func TestDeployVersionUsageErrors(t *testing.T) {
+	t.Parallel()
 	r := deployRepo(t)
 	t.Run("number of arguments", func(t *testing.T) {
 		for _, args := range [][]string{
@@ -120,6 +121,7 @@ func TestDeployVersionUsageErrors(t *testing.T) {
 }
 
 func TestDeployVersionTagRefusals(t *testing.T) {
+	t.Parallel()
 	t.Run("no tag on origin", func(t *testing.T) {
 		r := deployRepo(t)
 		wantRefusal(t, deployVersion(r, r.name, version), 1, version, "origin")

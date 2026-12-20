@@ -102,6 +102,7 @@ func (a *apiRepo) bufCalls(t *testing.T) []string {
 
 // Criterion 16: no break from buf passes, whether or not the number rose.
 func TestCheckAPIBreaksPassesWhenBufFindsNothing(t *testing.T) {
+	t.Parallel()
 	for name, number := range map[string]string{"unchanged": "5\n", "raised": "6\n"} {
 		t.Run(name, func(t *testing.T) {
 			a := newAPIRepo(t, "5")
@@ -118,6 +119,7 @@ func TestCheckAPIBreaksPassesWhenBufFindsNothing(t *testing.T) {
 
 // Criterion 17: a break with an unchanged number fails and names the fix.
 func TestCheckAPIBreaksFailsOnBreakWithSameNumber(t *testing.T) {
+	t.Parallel()
 	a := newAPIRepo(t, "5")
 	res := a.check("100", "HEAD")
 	if res.code != 1 {
@@ -133,6 +135,7 @@ func TestCheckAPIBreaksFailsOnBreakWithSameNumber(t *testing.T) {
 
 // Criterion 18: a break with a higher number passes.
 func TestCheckAPIBreaksAllowsBreakWithHigherNumber(t *testing.T) {
+	t.Parallel()
 	a := newAPIRepo(t, "5")
 	a.setNumber(t, "6\n")
 	if res := a.check("100", "HEAD"); res.code != 0 {
@@ -142,6 +145,7 @@ func TestCheckAPIBreaksAllowsBreakWithHigherNumber(t *testing.T) {
 
 // Criterion 19: a lower number fails, with a break or without.
 func TestCheckAPIBreaksFailsWhenNumberFalls(t *testing.T) {
+	t.Parallel()
 	for _, bufExit := range []string{"0", "100"} {
 		t.Run("buf exit "+bufExit, func(t *testing.T) {
 			a := newAPIRepo(t, "5")
@@ -155,6 +159,7 @@ func TestCheckAPIBreaksFailsWhenNumberFalls(t *testing.T) {
 
 // Criterion 20: a base without the file counts as number 0.
 func TestCheckAPIBreaksBaseWithoutNumberCountsAsZero(t *testing.T) {
+	t.Parallel()
 	a := newAPIRepo(t, "")
 	a.setNumber(t, "1\n")
 	if res := a.check("100", "HEAD"); res.code != 0 {
@@ -164,6 +169,7 @@ func TestCheckAPIBreaksBaseWithoutNumberCountsAsZero(t *testing.T) {
 
 // Criterion 21: any other buf failure fails the check, even with a raised number.
 func TestCheckAPIBreaksFailsWhenBufFails(t *testing.T) {
+	t.Parallel()
 	for _, bufExit := range []string{"1", "2", "3", "99", "101"} {
 		t.Run("buf exit "+bufExit, func(t *testing.T) {
 			a := newAPIRepo(t, "5")
@@ -177,6 +183,7 @@ func TestCheckAPIBreaksFailsWhenBufFails(t *testing.T) {
 
 // Criterion 22: buf is handed the base commit's proto/ and buf.yaml.
 func TestCheckAPIBreaksComparesWithTheBaseNotTheWorkingTree(t *testing.T) {
+	t.Parallel()
 	a := newAPIRepo(t, "5")
 	writeFile(t, filepath.Join(a.dir, "proto/nommie/v1/a.proto"), "// changed\n")
 	writeFile(t, filepath.Join(a.dir, "proto/nommie/v1/new.proto"), "// new\n")
@@ -208,6 +215,7 @@ func TestCheckAPIBreaksComparesWithTheBaseNotTheWorkingTree(t *testing.T) {
 // Criterion 22: when HEAD has moved on from the base, buf is still handed the
 // base's files, not HEAD's, whether the base is named or is the merge base.
 func TestCheckAPIBreaksComparesWithTheBaseNotHead(t *testing.T) {
+	t.Parallel()
 	assertBase := func(t *testing.T, a *apiRepo) {
 		t.Helper()
 		for rel, want := range map[string]string{
@@ -250,6 +258,7 @@ func TestCheckAPIBreaksComparesWithTheBaseNotHead(t *testing.T) {
 
 // Criterion 23: with no base and no origin/main, the check fails and says to fetch.
 func TestCheckAPIBreaksWithoutOriginMainSaysToFetch(t *testing.T) {
+	t.Parallel()
 	r := newRepo(t)
 	root := filepath.Dir(r.dir)
 	bin := filepath.Join(root, "bin")
@@ -276,6 +285,7 @@ func TestCheckAPIBreaksWithoutOriginMainSaysToFetch(t *testing.T) {
 
 // Criterion 24: the default base is the merge base with origin/main.
 func TestCheckAPIBreaksDefaultBaseIsMergeBase(t *testing.T) {
+	t.Parallel()
 	a := newAPIRepo(t, "5")
 	a.git(a.dir, "checkout", "--quiet", "-b", "feature")
 	a.git(a.dir, "checkout", "--quiet", "main")
@@ -301,6 +311,7 @@ func TestCheckAPIBreaksDefaultBaseIsMergeBase(t *testing.T) {
 
 // Criterion 25: the number must be one to nine digits with no leading zero.
 func TestCheckAPIBreaksRejectsMalformedNumber(t *testing.T) {
+	t.Parallel()
 	for _, content := range []string{"", "\n", "0\n", "01\n", "007\n", "1234567890\n", "1a\n", "-1\n", "+1\n", "1.5\n", "1 2\n", "one\n", "1\n2\n"} {
 		t.Run(strings.TrimSpace(content)+"/"+strings.ReplaceAll(content, "\n", "n"), func(t *testing.T) {
 			a := newAPIRepo(t, "1")

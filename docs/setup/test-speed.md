@@ -25,7 +25,7 @@ failure there shows only on `main`, where it stops `publish`. On `main`,
 |---|---|---|---|---|
 | `monitoring` | PR and `main` | `scripts/test e2e --monitoring` (builds the images) | 635 s | 617 s |
 | `staging` | PR and `main` | `scripts/build-images`, then `scripts/test e2e` | 50 to 58 s, then 217 to 275 s | 207 s for the second |
-| `backend-tests` | PR and `main` | `scripts/test backend` | 197 to 275 s | 158 s |
+| `backend-tests` | PR and `main` | `scripts/test backend` | 197 to 275 s, before the deploy scripts' tests ran in parallel | 41 to 50 s; about 65 s pinned to four cores |
 | `release-test` | `main` | `scripts/test e2e --release` (builds the images) | 153 to 166 s | 154 to 167 s, pinned to four cores |
 | `lint` | PR and `main` | `scripts/lint`, then `scripts/test frontend` | 35 to 50 s, then 37 to 51 s | |
 | `vulnerabilities` | PR and `main` | `scripts/vuln` | 15 to 22 s | |
@@ -54,38 +54,17 @@ about 81 s is the browser tests, paced by the whole-game test. Each
 end-to-end job resets and starts staging afresh, 35 to 40 s each, three
 times on `main`.
 
-**Backend (158 s):** the unit tier ends at about 133 s, paced by
-`internal/deployscripts` (about 130 s); the integration tier takes about
-25 s, paced by `internal/api` (17 s). Every other package finishes within
-17 s.
-
-## internal/deployscripts
-
-- 153 of its 161 top-level tests do not call `t.Parallel()`; alone they
-  take 69 s. The 8 parallel ones start after them.
-- Two parallel tests, `TestDeployPublishesWhenThePollerIsDown` and
-  `TestDeployWaitsForThePoller` ("a poller that does not run"), each wait a
-  real 60 s: `deploy/deploy` waits `POLLER_TIMEOUT` (60, hard-coded) for the
-  poller, and the fake Docker reports it never running.
-- 69 + 60 s is the 129 s measured.
-- The tests look isolated (their own temporary folders, the environment
-  passed to each command, no `t.Setenv`), and no project rule asks for
-  serial tests.
-
-The options:
-- A. Make the tests parallel: about 60 to 65 s, by estimate.
-- B. Let the environment override `POLLER_TIMEOUT` (60 stays the default),
-  with tests passing a second or two; the test that the deploy waits about
-  60 s then checks the time limit it was given. With A, about 20 s, and the
-  `backend-tests` job on CI about 1.5 to 2 minutes.
-
-Open decision: is a `POLLER_TIMEOUT` that tests can set acceptable in
-`deploy/deploy`? The recommendation is yes, A and B together.
+**Backend (41 to 50 s on all 16 cores; about 65 s pinned to four):**
+`internal/deployscripts`' tests run in parallel. On four cores the unit tier
+takes 40 s, paced by `internal/deployscripts` (36 to 37 s) ahead of
+`internal/ai` (about 25 s), and the integration tier 24 to 26 s, paced by
+`internal/api`. The `backend-tests` job's CI time is not yet measured: by
+the four-core figure it should be about level with `lint`'s, about two
+minutes.
 
 ## Next
 
-- After `internal/deployscripts`: the monitoring tests, then the
-  end-to-end jobs.
+- The monitoring tests, then the end-to-end jobs.
 - **Integration tier.** A test AI player for
   `TestAIDueFollowsTheSeatToActThroughAGame` in `internal/gameservice`,
   for determinism, not speed. It plays one person against three AI

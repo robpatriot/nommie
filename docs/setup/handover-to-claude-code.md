@@ -24,7 +24,7 @@ background, not instruction: read a file when work reaches its area.
 | Simulator (step 8) | `simulator-stream.md` | Nothing planned until a player is blocked for want of it |
 | Deployment (steps 9 to 13) | `deployment-stream.md` | The production host cannot be reached for now, so steps 9 to 12 are built on public staging and production is step 13. Steps 9 to 11 are finished. Next: the design of step 12, a failed update of the backends rolling back by itself |
 | Monitoring | `monitoring-stream.md` | Logs into Loki built (`docs/monitoring.md`) and running on public staging; Grafana on local staging. Next: the design of Grafana on public environments |
-| Test speed | `test-speed.md` | Next: `internal/deployscripts`' tests, with a decision to raise first (`test-speed.md`) |
+| Test speed | `test-speed.md` | Next: the monitoring tests (`test-speed.md`) |
 
 Also in this folder: `environment.md` (the development machine, cloud
 sessions and CI) and `parallel-streams.md` (what is open and not yet

@@ -81,6 +81,7 @@ func (d *deployerStage) wantNothingDone(t *testing.T) {
 // Criterion 3: no command, or an unknown one, prints the usage on standard
 // error and exits 2; --help prints it and exits 0; an unknown flag exits 2.
 func TestDeployerUsage(t *testing.T) {
+	t.Parallel()
 	d := newDeployerStage(t, wholeCommit, false)
 	wantUsage := func(t *testing.T, text string) {
 		t.Helper()
@@ -141,6 +142,7 @@ func TestDeployerUsage(t *testing.T) {
 // Criterion 7: for a public environment the deployer brings the images of the
 // commit it was built from to the host, and then deploys that tag.
 func TestDeployerBringsTheImagesThenDeploys(t *testing.T) {
+	t.Parallel()
 	d := newDeployerStage(t, wholeCommit, false)
 	// The name the container was started under, and a tag in the caller's
 	// environment, play no part.
@@ -163,6 +165,7 @@ func TestDeployerBringsTheImagesThenDeploys(t *testing.T) {
 }
 
 func TestDeployerPassesWhoStartedTheDeploy(t *testing.T) {
+	t.Parallel()
 	d := newDeployerStage(t, wholeCommit, false)
 	if res := d.deployer([]string{"DEPLOY_STARTED_BY=automatic"}, "deploy", "check"); res.code != 0 {
 		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
@@ -174,6 +177,7 @@ func TestDeployerPassesWhoStartedTheDeploy(t *testing.T) {
 
 // Criterion 7: an answer of absent or denied is refused.
 func TestDeployerRefusesAnImageAbsentOrDenied(t *testing.T) {
+	t.Parallel()
 	for i, name := range imageNames {
 		for kind, status := range map[string]int{"absent": 404, "denied": 403} {
 			t.Run(name+" "+kind, func(t *testing.T) {
@@ -197,6 +201,7 @@ func TestDeployerRefusesAnImageAbsentOrDenied(t *testing.T) {
 // Criterion 7: a registry that cannot be reached leaves the images on the
 // host to be used.
 func TestDeployerWithTheRegistryUnreachable(t *testing.T) {
+	t.Parallel()
 	t.Run("every image on the host", func(t *testing.T) {
 		d := newDeployerStage(t, wholeCommit, false)
 		d.reg.srv.Close()
@@ -226,6 +231,7 @@ func TestDeployerWithTheRegistryUnreachable(t *testing.T) {
 // flag, nothing is asked of a registry, and the tag deployed is the one the
 // image was built with.
 func TestDeployerAsksNoRegistry(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, tag, environment string
 		extra                  []string
@@ -267,6 +273,7 @@ func TestDeployerAsksNoRegistry(t *testing.T) {
 // Criterion 7: the flag is refused with DEPLOY_STARTED_BY=automatic, and
 // nothing is done.
 func TestDeployerRefusesTheFlagWhenAutomatic(t *testing.T) {
+	t.Parallel()
 	d := newDeployerStage(t, wholeCommit, false)
 	d.onHost(d.images[:]...)
 	res := d.deployer([]string{"DEPLOY_STARTED_BY=automatic"}, "deploy", "check", "--images-on-host")
@@ -282,6 +289,7 @@ func TestDeployerRefusesTheFlagWhenAutomatic(t *testing.T) {
 // Criterion 7, with criterion 10: with the flag, every image must be on the
 // host already, or the deploy is refused naming each one missing.
 func TestDeployerWithTheFlagNamesEveryMissingImage(t *testing.T) {
+	t.Parallel()
 	for _, environment := range environments {
 		t.Run(environment, func(t *testing.T) {
 			d := newDeployerStage(t, wholeCommit, true)
@@ -313,6 +321,7 @@ func TestDeployerWithTheFlagNamesEveryMissingImage(t *testing.T) {
 // Criterion 19: a deploy started through the deployer is refused while the
 // environment is locked, and the message names both ways to clear it.
 func TestDeployerDeployIsRefusedWhileLocked(t *testing.T) {
+	t.Parallel()
 	d := newDeployerStage(t, wholeCommit, true)
 	d.eng.addConfig(valuesConfig("check"), d.example())
 	d.onHost(d.images[:]...)
@@ -327,6 +336,7 @@ func TestDeployerDeployIsRefusedWhileLocked(t *testing.T) {
 
 // Criteria 14, 22 and 26: the deployer's other commands do what the scripts do.
 func TestDeployerCommandsReachTheirScripts(t *testing.T) {
+	t.Parallel()
 	t.Run("unlock removes a lock and says what", func(t *testing.T) {
 		d := newDeployerStage(t, wholeCommit, false)
 		d.hold("check", "a killed deploy")
@@ -375,6 +385,7 @@ func TestDeployerCommandsReachTheirScripts(t *testing.T) {
 
 // Criterion 4: a failing deploy makes the deployer fail.
 func TestDeployerFailsWhenTheDeployFails(t *testing.T) {
+	t.Parallel()
 	d := newDeployerStage(t, wholeCommit, false)
 	d.onHost(d.images[:]...)
 	if res := d.deployer([]string{"DEPLOY_EXIT=1"}, "deploy", "check"); res.code == 0 {

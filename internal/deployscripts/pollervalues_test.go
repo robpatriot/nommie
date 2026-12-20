@@ -1,6 +1,8 @@
 package deployscripts_test
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -18,6 +20,7 @@ var wordVariables = map[string][]string{
 
 // Criterion 33: the example lists both variables, with values that are words.
 func TestExampleListsThePollingValues(t *testing.T) {
+	t.Parallel()
 	variables := exampleVariables(t)
 	for name, words := range wordVariables {
 		if !slices.Contains(variables, name) {
@@ -33,6 +36,7 @@ func TestExampleListsThePollingValues(t *testing.T) {
 
 // Criterion 33: every word of each variable is stored.
 func TestValuesSetAcceptsEachWord(t *testing.T) {
+	t.Parallel()
 	example := readExample(t)
 	for name, words := range wordVariables {
 		for _, word := range words {
@@ -71,6 +75,7 @@ func wantWordRefusal(t *testing.T, st *stage, previous, content, name string) {
 
 // Criterion 33: any other word is refused.
 func TestValuesSetRefusesOtherWords(t *testing.T) {
+	t.Parallel()
 	example := readExample(t)
 	others := map[string][]string{
 		"SITE_DEPLOYS": {"auto", "Poll", "POLL", "polls", "pol", "poll,manual", "poll manual", "manual poll", "poll ", "yes", "0", "true", "automatic"},
@@ -93,6 +98,7 @@ func TestValuesSetRefusesOtherWords(t *testing.T) {
 
 // Criterion 33 as a property: whatever is not one of the words is refused.
 func TestValuesSetRefusesAnythingButTheWords(t *testing.T) {
+	t.Parallel()
 	example := readExample(t)
 	st := newStage(t)
 	rapid.Check(t, func(rt *rapid.T) {
@@ -117,6 +123,7 @@ func TestValuesSetRefusesAnythingButTheWords(t *testing.T) {
 // Criterion 34: a deploy refuses a stored word that is not one of the words,
 // naming it, before it changes anything; the words are taken.
 func TestDeployRefusesOtherStoredWords(t *testing.T) {
+	t.Parallel()
 	example := readExample(t)
 	for name, words := range wordVariables {
 		for _, bad := range []string{"auto", "Poll", "poll manual", "releases candidates", "yes", ""} {
@@ -166,6 +173,7 @@ func pollerStage(t *testing.T, deploys string) *stage {
 // Criterion 35: the stack is rendered with POLLER_REPLICAS from the stored
 // SITE_DEPLOYS, whatever the environment the script was run in says.
 func TestDeploySetsThePollerReplicas(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name        string
 		environment string
@@ -220,14 +228,46 @@ func TestDeployPublishesWhenThePollerIsDown(t *testing.T) {
 	t.Parallel()
 	st := pollerStage(t, "poll")
 	st.eng.setService(pollerOfCheck, service{Replicas: 1, Running: 0})
-	res := st.deployRun("check")
+	res := st.deployRun("check", "POLLER_TIMEOUT=1")
 	if got := st.stacksDeployed(); !slices.Contains(got, "nommie-check-publish") {
 		t.Errorf("stacks deployed %v (exit %d, stderr %q); want the publish step among them", got, res.code, res.stderr)
 	}
 }
 
+// A POLLER_TIMEOUT that is not a whole number of seconds above 0 is refused
+// before anything is deployed.
+func TestDeployRefusesABadPollerTimeout(t *testing.T) {
+	t.Parallel()
+	for _, bad := range []string{"0", "1m", "-5", "x"} {
+		t.Run(bad, func(t *testing.T) {
+			t.Parallel()
+			st := pollerStage(t, "poll")
+			res := st.deployRun("check", "POLLER_TIMEOUT="+bad)
+			if res.code != 2 || !strings.Contains(res.stderr, "POLLER_TIMEOUT") {
+				t.Errorf("exit %d, stderr %q; want 2 and a message naming POLLER_TIMEOUT", res.code, res.stderr)
+			}
+			if got := st.stacksDeployed(); len(got) != 0 {
+				t.Errorf("stacks deployed %v; want none", got)
+			}
+		})
+	}
+}
+
+// The tests set a short POLLER_TIMEOUT, so none waits out the default: this
+// reads it from the script instead.
+func TestDeployWaitsAMinuteForThePollerByDefault(t *testing.T) {
+	t.Parallel()
+	body, err := os.ReadFile(filepath.Join("..", "..", "deploy", "deploy"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), "\nPOLLER_TIMEOUT=${POLLER_TIMEOUT:-60}\n") {
+		t.Error("deploy/deploy does not set POLLER_TIMEOUT=${POLLER_TIMEOUT:-60}")
+	}
+}
+
 // Criterion 39: after the last check of the site a deploy that polls waits up
-// to 60 seconds for the poller.
+// to POLLER_TIMEOUT seconds for the poller.
 func TestDeployWaitsForThePoller(t *testing.T) {
 	t.Parallel()
 	t.Run("a poller that does not run", func(t *testing.T) {
@@ -235,7 +275,7 @@ func TestDeployWaitsForThePoller(t *testing.T) {
 		st := pollerStage(t, "poll")
 		st.eng.setService(pollerOfCheck, service{Replicas: 1, Running: 0})
 		begin := time.Now()
-		res := st.deployRun("check")
+		res := st.deployRun("check", "POLLER_TIMEOUT=3")
 		took := time.Since(begin)
 		if res.code != 1 {
 			t.Errorf("exit %d, stderr %q; want 1", res.code, res.stderr)
@@ -245,8 +285,9 @@ func TestDeployWaitsForThePoller(t *testing.T) {
 				t.Errorf("log %q does not hold %q", res.stderr, want)
 			}
 		}
-		if took < 55*time.Second || took > 100*time.Second {
-			t.Errorf("the deploy took %v; want it to wait about 60 seconds", took)
+		// The script counts whole seconds, so a limit of 3 can end after 2.
+		if took < 2*time.Second || took > 30*time.Second {
+			t.Errorf("the deploy took %v; want it to wait about the 3 seconds given", took)
 		}
 		if got := st.stacksDeployed(); !slices.Contains(got, "nommie-check-publish") {
 			t.Errorf("stacks deployed %v; want the site published", got)
