@@ -25,7 +25,7 @@ failure there shows only on `main`, where it stops `publish`. On `main`,
 |---|---|---|---|---|
 | `monitoring` | PR and `main` | `scripts/test e2e --monitoring` (builds the images) | 635 s | 617 s |
 | `staging` | PR and `main` | `scripts/build-images`, then `scripts/test e2e` | 50 to 58 s, then 217 to 275 s | 207 s for the second |
-| `backend-tests` | PR and `main` | `scripts/test backend` | 197 to 275 s, before the deploy scripts' tests ran in parallel | 41 to 50 s; about 65 s pinned to four cores |
+| `backend-tests` | PR and `main` | `scripts/test backend` | 197 to 275 s, from a stale build cache | 41 to 50 s; about 65 s pinned to four cores |
 | `release-test` | `main` | `scripts/test e2e --release` (builds the images) | 153 to 166 s | 154 to 167 s, pinned to four cores |
 | `lint` | PR and `main` | `scripts/lint`, then `scripts/test frontend` | 35 to 50 s, then 37 to 51 s | |
 | `vulnerabilities` | PR and `main` | `scripts/vuln` | 15 to 22 s | |
@@ -54,13 +54,14 @@ about 81 s is the browser tests, paced by the whole-game test. Each
 end-to-end job resets and starts staging afresh, 35 to 40 s each, three
 times on `main`.
 
-**Backend (41 to 50 s on all 16 cores; about 65 s pinned to four):**
-`internal/deployscripts`' tests run in parallel. On four cores the unit tier
-takes 40 s, paced by `internal/deployscripts` (36 to 37 s) ahead of
-`internal/ai` (about 25 s), and the integration tier 24 to 26 s, paced by
-`internal/api`. The `backend-tests` job's CI time is not yet measured: by
-the four-core figure it should be about level with `lint`'s, about two
-minutes.
+**Backend (41 to 50 s on all 16 cores; about 65 s pinned to four):** on
+four cores the unit tier takes 40 s with a warm build cache, paced by
+`internal/deployscripts` (36 to 37 s) ahead of `internal/ai` (about 25 s),
+and about 200 s with an empty one; the integration tier takes 24 to 26 s,
+paced by `internal/api`. On CI the unit tier took 201 to 221 s, from a Go
+cache that lacked most of the code. Each push to `main` saves the Go caches
+under its commit; the `backend-tests` and `lint` jobs' times from a warm
+cache are not yet measured.
 
 ## Next
 
@@ -86,12 +87,6 @@ minutes.
   one `up`. Either changes the monitoring track's tests.
 - Whether `staging` should be a required check, and if so, whether to split
   it in two: the deploy check and the browser part.
-- A Go cache that stays current. Each Go job's key hashes `go.mod` and
-  `go.sum` alone, so a key is saved once and then restored unchanged while
-  the code moves on, and each run compiles more of the app's own packages.
-  A key naming the commit, with the job's prefix as a `restore-keys`
-  fallback, would have every push to `main` save a fresh one. Its cost is
-  cache storage (10 GB a repository, the oldest evicted first).
 - Whether the server should leave small answers uncompressed in production
   (`connect.WithCompressMinBytes`): a change of behaviour.
 - A run's peak of test databases and connections. `scripts/databases`,
