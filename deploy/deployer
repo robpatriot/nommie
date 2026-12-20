@@ -39,6 +39,13 @@
 # are read as deploy/deploy and deploy/pull-images read them, and ACCEPTS
 # and POLL_INTERVAL as deploy/poll reads them, passed with -e.
 #
+# deploy sets DEPLOY_VERSION for deploy/deploy itself, from the name its
+# container was started under, which Docker gives: the tag when it is a
+# version, none for any other tag or none, unknown when Docker cannot say.
+# One passed with -e is not used. The container is found by $HOSTNAME,
+# which Docker sets to its short ID unless --hostname or --network host is
+# given.
+#
 # Exit: that of the command; 2 usage error.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -81,13 +88,28 @@ case $command in
       usage_error "--images-on-host is for a person alone: it passes over the proof that CI passed"
     fi
     # The tag scripts/build-images gave this image, which names every image
-    # of its commit. The name the container was started under plays no part.
+    # of its commit. The name the container was started under plays no part
+    # in what is deployed: it gives only the version recorded.
     tag=$(cat built-from)
     if [ $images_on_host -eq 1 ]; then
       log "--images-on-host: no registry is asked; every image must be on the host already"
     elif [ "$env_name" != local ] && [[ $tag =~ ^[0-9a-f]{40}$ ]]; then
       ./pull-images "$tag"
     fi
+    # The label is informative only, so a deploy whose name Docker cannot
+    # give still runs.
+    if ref=$(docker container inspect --format '{{.Config.Image}}' "$HOSTNAME" 2>/dev/null); then
+      ref_tag=${ref##*/} ref_tag=${ref_tag%%@*}
+      if [[ $ref_tag == *:* ]]; then ref_tag=${ref_tag##*:}; else ref_tag=; fi
+      DEPLOY_VERSION=
+      if [ -n "$ref_tag" ] && [ "$(./highest-version candidates <<<"$ref_tag")" = "$ref_tag" ]; then
+        DEPLOY_VERSION=$ref_tag
+      fi
+    else
+      log "Docker cannot say what this container was started as: the version is recorded as unknown"
+      DEPLOY_VERSION=unknown
+    fi
+    export DEPLOY_VERSION
     # exec, so that deploy/deploy is process 1 and gets the stop signal.
     IMAGE_TAG=$tag exec ./deploy "$env_name"
     ;;

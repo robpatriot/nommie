@@ -6,8 +6,8 @@
 # publish.yaml.
 #
 # Read from the deploy's environment: IMAGE_PREFIX, IMAGE_TAG, CADDY_TAG,
-# BACKEND_REPLICAS, STACK, DEPLOY_STARTED_BY, DEPLOY_ENVIRONMENT and
-# POLLER_REPLICAS.
+# BACKEND_REPLICAS, STACK, DEPLOY_STARTED_BY, DEPLOY_VERSION,
+# DEPLOY_ENVIRONMENT and POLLER_REPLICAS.
 # Nothing else, so that no development setting from .env reaches a stack.
 #
 # Every service rolls back an update that fails, rather than pausing it: a
@@ -88,8 +88,11 @@ services:
       # a label set any other way; manual when unsaid, so that a way of
       # deploying that says nothing holds. A label under deploy belongs to
       # the service, not its tasks, so changing it replaces none.
+      # The version the deploy was started as, for deploy/status: none for
+      # a deploy not of a version. A rollback restores it with the image.
       labels:
         nommie.started-by: ${DEPLOY_STARTED_BY:-manual}
+        nommie.version: ${DEPLOY_VERSION:-none}
       update_config:
         # A new backend is ready before an old one stops.
         parallelism: 1

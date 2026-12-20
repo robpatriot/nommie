@@ -173,9 +173,9 @@ The display object that decides it is in `docs/live-state.md`.
   with a gold rim and glow and named so ("Queen of hearts, winning
   card"), the winner's seat tinted gold and marked "Won the trick". Gold
   (`--color-winner`) keeps the winner apart from the accent ring of a card
-  being chosen. The status line says who won ("Kim won the trick", "You
-  won the trick"). No seat is marked to act. The tricks won, pills and
-  facts are those of the held moment.
+  being chosen. The side card says who won ("Won by Kim", "Won by you").
+  No seat is marked to act. The tricks won, pills and facts are those of
+  the held moment.
   - **Playing through.** When the latest has the viewer leading the next
     trick of the same round, their hand is live as on any turn, so they
     can play at once; nothing else prompts them.
@@ -189,8 +189,8 @@ The display object that decides it is in `docs/live-state.md`.
   states it: its number, dealer, trump, bids against its hand size, each
   seat's bid and tricks won, and on each seat whether the bid was made
   ("✓" or "✗", the "Won" pill tinted) and the round's points ("+13"). The
-  status line reads "Round 3 is over". The scores include the round. The
-  viewer's hand is empty and keeps its place, with no strip button, and
+  side card's heading reads "Round 3 is over". The scores include the
+  round. The viewer's hand is empty and keeps its place, with no strip button, and
   the bid and trump panel waits: the next round's cards appear with it
   when the hold ends, so a new hand of another size does not rearrange the
   table under the held trick. After the game's last round the hold shows
@@ -209,11 +209,17 @@ The display object that decides it is in `docs/live-state.md`.
   no size.
 - In the stage, **the table and the side column.** The column holds the
   panel of the round's choices while there is one to make (below), or the
-  "Last trick" panel while cards are played, and under it a floating card: whose turn it is, in the same words in every phase
-  ("Waiting for Kim to bid", "Your turn to play"), or during a hold who won
-  the trick or which round is over, announced to screen readers; then the
-  round, the dealer, the trump (or that it is not chosen
-  yet) and the bids made against the cards dealt, in full; then the scores.
+  "Last trick" panel while cards are played, and under it a floating card.
+  It opens with a kicker, "Game 12", and at the end of its line, while
+  cards are played, a box with "Trick" over "3 / 7". Under them, at the
+  card's full width, the phase as its heading ("Bidding", "Choosing
+  trumps", "Trick play") over whose turn it is ("Turn: Kim", "Turn: You"),
+  or during a held trick who won it, the player's name in the accent
+  colour; during a held round the heading is "Round 3 is over" alone. The
+  two are one status, announced to screen readers together. Then a bordered box of four facts two by two, each a small
+  uppercase label over its value: the round, the dealer, the trump (or
+  "Not chosen yet") and the bids made against the cards dealt. Then the
+  scores.
   `placeTable` chooses: the column, `SIDE_COLUMN_WIDTH` wide, goes beside
   the table only when the table laid out in the narrower space fits, has
   cards at least `SIDE_COLUMN_SHARE` (0.9) of their size in the whole

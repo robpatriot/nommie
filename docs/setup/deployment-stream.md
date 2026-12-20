@@ -44,13 +44,6 @@ are removed, so `deploy/` keeps one way to deploy. Points for its design:
 - `docs/staging.md`, `docs/testing.md` and the records that name
   `deploy-version` (ADRs 45, 46, 48 and 49) change with it.
 
-## Open point
-
-ADR 36's consequences still say that a failed update pauses with the old
-backends serving; ADR 64 has every service roll back instead. A merged
-record changes only by a decision in an approved plan, so the next plan
-that touches deployment amends it.
-
 ## Step 13
 
 Production needs its values, written from `deploy/public.env.example` and

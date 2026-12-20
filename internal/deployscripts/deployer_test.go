@@ -175,6 +175,113 @@ func TestDeployerPassesWhoStartedTheDeploy(t *testing.T) {
 	}
 }
 
+// stubDeployVersion stands for deploy/deploy: it records the version the
+// deployer passes it. An unset or empty one is the label none.
+const stubDeployVersion = `#!/usr/bin/env bash
+echo "version=${DEPLOY_VERSION:-none}" >> "$DEPLOY_MARKER"
+exit 0
+`
+
+// The deployer reads the name its own container was started under from
+// Docker, found by $HOSTNAME, and passes deploy/deploy the version in it.
+func TestDeployerPassesTheVersionItWasStartedAs(t *testing.T) {
+	t.Parallel()
+	const digest = "@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	cases := []struct {
+		name, ref, want string
+	}{
+		{"a version tag", "registry.example/owner/nommie-deployer:v2027.3.1", "v2027.3.1"},
+		{"a candidate tag", "registry.example/owner/nommie-deployer:v2027.3.1-rc.2", "v2027.3.1-rc.2"},
+		{"a version tag of two digits", "registry.example/owner/nommie-deployer:v2099.12.10", "v2099.12.10"},
+		{"a commit tag", "registry.example/owner/nommie-deployer:" + wholeCommit, "none"},
+		{"a dirty tag", "registry.example/owner/nommie-deployer:" + dirtyTag, "none"},
+		{"a tag that is not a version", "registry.example/owner/nommie-deployer:latest", "none"},
+		{"a tag that is a month", "registry.example/owner/nommie-deployer:v2027.3", "none"},
+		{"a tag that is release zero", "registry.example/owner/nommie-deployer:v2027.3.0", "none"},
+		{"no tag", "registry.example/owner/nommie-deployer", "none"},
+		{"a registry with a port and a version tag", "localhost:5000/owner/nommie-deployer:v2027.3.1", "v2027.3.1"},
+		{"a registry with a port and no tag", "localhost:5000/owner/nommie-deployer", "none"},
+		{"a registry with a port and a commit tag", "localhost:5000/owner/nommie-deployer:" + wholeCommit, "none"},
+		{"a version tag and a digest", "registry.example/owner/nommie-deployer:v2027.3.1" + digest, "v2027.3.1"},
+		{"a commit tag and a digest", "registry.example/owner/nommie-deployer:" + wholeCommit + digest, "none"},
+		{"a digest and no tag", "registry.example/owner/nommie-deployer" + digest, "none"},
+		{"a registry with a port, a digest and no tag", "localhost:5000/owner/nommie-deployer" + digest, "none"},
+		{"a registry with a port, a version tag and a digest", "localhost:5000/owner/nommie-deployer:v2027.3.1" + digest, "v2027.3.1"},
+		{"a name alone with a version tag", "nommie-deployer:v2027.3.1", "v2027.3.1"},
+		{"a name alone", "nommie-deployer", "none"},
+	}
+	for _, environment := range []string{"check", "local"} {
+		for _, c := range cases {
+			t.Run(environment+", "+c.name, func(t *testing.T) {
+				d := newDeployerStage(t, wholeCommit, false)
+				d.write("deploy/deploy", stubDeployVersion, 0o755)
+				d.onHost(d.images[:]...)
+				d.eng.set("DOCKER_SELF_IMAGE", c.ref)
+				res := d.deployer([]string{"HOSTNAME=0123abcd4567"}, "deploy", environment)
+				if res.code != 0 {
+					t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+				}
+				if got, want := d.deployed(), "version="+c.want+"\n"; got != want {
+					t.Errorf("deploy ran as %q; want %q", got, want)
+				}
+			})
+		}
+	}
+	t.Run("the container is found by HOSTNAME", func(t *testing.T) {
+		d := newDeployerStage(t, wholeCommit, false)
+		d.write("deploy/deploy", stubDeployVersion, 0o755)
+		d.eng.set("DOCKER_SELF_IMAGE", "registry.example/owner/nommie-deployer:v2027.3.1")
+		if res := d.deployer([]string{"HOSTNAME=0123abcd4567"}, "deploy", "check"); res.code != 0 {
+			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+		}
+		calls := d.eng.calls("container inspect")
+		if len(calls) == 0 {
+			t.Fatal("the deployer never asked Docker about its container")
+		}
+		for _, call := range calls {
+			if !strings.HasSuffix(strings.TrimSpace(call), "0123abcd4567") {
+				t.Errorf("docker call %q; want the container named by HOSTNAME", call)
+			}
+		}
+	})
+	t.Run("Docker cannot say", func(t *testing.T) {
+		for _, environment := range []string{"check", "local"} {
+			d := newDeployerStage(t, wholeCommit, false)
+			d.write("deploy/deploy", stubDeployVersion, 0o755)
+			d.onHost(d.images[:]...)
+			res := d.deployer([]string{"HOSTNAME=0123abcd4567"}, "deploy", environment)
+			if res.code != 0 {
+				t.Fatalf("%s: exit %d, stderr %q; want the deploy to go on", environment, res.code, res.stderr)
+			}
+			if got, want := d.deployed(), "version=unknown\n"; got != want {
+				t.Errorf("%s: deploy ran as %q; want %q", environment, got, want)
+			}
+		}
+	})
+	t.Run("the caller's DEPLOY_VERSION is not used", func(t *testing.T) {
+		for _, c := range []struct{ name, ref, want string }{
+			{"a version tag", "registry.example/owner/nommie-deployer:v2027.3.1", "v2027.3.1"},
+			{"a commit tag", "registry.example/owner/nommie-deployer:" + wholeCommit, "none"},
+			{"no answer", "", "unknown"},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				d := newDeployerStage(t, wholeCommit, false)
+				d.write("deploy/deploy", stubDeployVersion, 0o755)
+				if c.ref != "" {
+					d.eng.set("DOCKER_SELF_IMAGE", c.ref)
+				}
+				res := d.deployer([]string{"HOSTNAME=0123abcd4567", "DEPLOY_VERSION=v2020.1.1"}, "deploy", "check")
+				if res.code != 0 {
+					t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+				}
+				if got, want := d.deployed(), "version="+c.want+"\n"; got != want {
+					t.Errorf("deploy ran as %q; want %q", got, want)
+				}
+			})
+		}
+	})
+}
+
 // Criterion 7: an answer of absent or denied is refused.
 func TestDeployerRefusesAnImageAbsentOrDenied(t *testing.T) {
 	t.Parallel()

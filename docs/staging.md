@@ -30,7 +30,7 @@ How to run a public environment, task by task, is in
 | `deploy/values <environment> show\|set` | Shows or stores a public environment's values (below) |
 | `deploy/lock clear <environment>` | Removes a lock left by a deploy killed outright (below) |
 | `deploy/resume <environment>` | Lifts the hold a deploy by a person leaves (below) |
-| `deploy/status <environment>`, the deployer's `status <environment>` | Says what runs, whether it is held and polls, the highest version accepted, and how the last automatic deploy ended (below) |
+| `deploy/status <environment>`, the deployer's `status <environment>` | Says what runs and the version it was deployed as, whether it is held and polls, the highest version accepted, and how the last automatic deploy ended (below) |
 | `deploy/poll <environment>` | The poller, which deploys each new version (below); run by its service, `--once` to look once |
 | `deploy/list-tags <image>`, `deploy/highest-version candidates\|releases` | List an image's tags in the registry, and pick the highest version of a list |
 | `deploy/ask-registry <image>` | Says whether the registry has an image: `present <digest>`, `absent`, `denied` or `unknown` |
@@ -471,7 +471,8 @@ Once, by whoever runs the site, who types every value and credential:
 
 ### Deploying
 
-A version is the name of a git tag, and is written nowhere else: `vYYYY.M.N`,
+A version is the name of a git tag, and is written nowhere else but in the
+label a deploy records (below): `vYYYY.M.N`,
 the Nth release of a month, such as `v2027.3.1`, or `vYYYY.M.N-rc.N`, a
 candidate for one. The tag names a commit of `main`. Pushing it adds the
 version to the commit's published images (below), and the version's
@@ -536,6 +537,25 @@ its rollback stopped paused, the deploy leaves it alone and says that the
 environment may not be held, since an update that fails later is rolled
 back to the label before: `deploy/status` shows whether it is. An
 automatic deploy that fails leaves the label as Swarm left it.
+
+A deploy also records, in the label `nommie.version`, the version it was
+started as, which `deploy/status` prints on its line `version:`.
+`deploy/deploy` takes it from `DEPLOY_VERSION`: a version name, `none` when
+unset or empty, or `unknown`; anything else is refused.
+`deploy-version` gives it the version it was asked for. The deployer gives
+it the tag of the name its own container was started under, which Docker
+says: a version's tag, `none` for any other tag, such as a commit, or for
+none, and `unknown` when Docker cannot say, the deploy going on. A
+`DEPLOY_VERSION` passed to the deployer is not used, and the deployer must
+not be started with `--hostname` or `--network host`, since it finds its
+container by the host name Docker gives it. One commit may carry several
+versions; the label is the one the deploy was started as, so a release
+tagged on the commit of a candidate that runs leaves `version:` at the
+candidate: the poller, which compares commits, deploys nothing for it. Like the hold, it
+belongs to the service, so a deploy that changes only the label replaces no
+backend, and a rollback restores it with the image. A version whose
+`deploy/stack.yaml` predates the label records none, so a service deployed
+by one, as a rollback to an old commit may be, shows `unknown`.
 
 Check that the site runs the commit, then from a device outside the home
 network that it opens:

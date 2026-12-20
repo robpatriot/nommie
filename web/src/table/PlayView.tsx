@@ -109,6 +109,7 @@ export function PlayView({
       <div className={styles.stage} ref={stage}>
         {model && space && (
           <Stage
+            gameId={snapshot.gameId}
             model={model}
             space={space}
             pending={laid}
@@ -135,6 +136,7 @@ export function frameInset(width: number): number {
 const FRAME_BORDER = 1;
 
 function Stage({
+  gameId,
   model,
   space,
   pending,
@@ -142,6 +144,7 @@ function Stage({
   actions,
   confirm,
 }: {
+  gameId: bigint;
   model: TableModel;
   space: Size;
   pending: PendingMove | null;
@@ -192,7 +195,7 @@ function Stage({
           onMove={onMove}
         />
         <div className={styles.card}>
-          <GameStatus model={model} />
+          <GameStatus gameId={gameId} model={model} />
           <Scoreboard seats={model.seats} rounds={model.completed} />
         </div>
         {actions}

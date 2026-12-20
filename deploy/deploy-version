@@ -18,7 +18,8 @@
 # the environment's lock while it does (deploy/lock). A version older than
 # the deployer, whose commit has no deploy/lock, read its values from a
 # file and is refused. BACKEND_REPLICAS, DEPLOY_STARTED_BY, REGISTRY_USER
-# and REGISTRY_PASSWORD pass through.
+# and REGISTRY_PASSWORD pass through; the version is recorded as
+# DEPLOY_VERSION.
 #
 # With DOCKER_HOST set, as ssh://<host>, the deploy runs on that host's
 # Docker from this machine.
@@ -27,7 +28,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-usage() { sed -n '2,25p' "./${0##*/}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,26p' "./${0##*/}" | sed 's/^# \{0,1\}//'; }
 log() { printf '%s deploy-version: %s\n' "$(date +%T)" "$*" >&2; }
 usage_error() { echo "deploy-version: $*" >&2; exit 2; }
 refuse() { echo "deploy-version: $*" >&2; exit 1; }
@@ -95,5 +96,5 @@ else
 fi
 
 # Not exec: the trap must still remove the clone.
-IMAGE_TAG=$commit "$clone/deploy/deploy" "$env_name"
+IMAGE_TAG=$commit DEPLOY_VERSION=$version "$clone/deploy/deploy" "$env_name"
 log "deployed $version ($commit) to $env_name"

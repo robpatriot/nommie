@@ -16,16 +16,25 @@ deployer() {
   if [ "${1-}" = --at ]; then v=$2; shift 2
   else
     v=$(docker service inspect "nommie-$2_backend" \
-      --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}') || return
-    v=${v%%@*}; v=${v##*:}
+      --format '{{index .Spec.Labels "nommie.version"}}') || return
+    case $v in
+      v*) ;;
+      *)
+        v=$(docker service inspect "nommie-$2_backend" \
+          --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}') || return
+        v=${v%%@*}; v=${v##*:}
+        ;;
+    esac
   fi
   docker run --rm -i -v /var/run/docker.sock:/var/run/docker.sock \
     "ghcr.io/robpatriot/nommie-deployer:$v" "$@"
 }
 ```
 
-`deployer <command> staging` runs the deployer of the commit that runs
-now, so `deployer deploy staging` deploys again what runs.
+`deployer <command> staging` runs the deployer of what runs now, by the
+version it was deployed as, or by its commit when it was deployed as none,
+so `deployer deploy staging` deploys again what runs and keeps the version
+`status` shows.
 `deployer --at <version> <command> staging` runs that version's instead:
 for a new version, and whenever nothing runs. `deployer --at <version>
 --help` lists the commands.
@@ -49,7 +58,7 @@ deployer --at v2027.3.1 deploy staging
 ```
 
 Done when the deploy ends with no error, and `status` says `running:`
-with the commit. A deploy by hand holds the environment: see "Resume
+with the commit and `version:` with the version. A deploy by hand holds the environment: see "Resume
 polling". Versions are `vYYYY.M.N`, or `vYYYY.M.N-rc.N` for a candidate.
 A commit that changed documents alone has no images; tag one that changed
 code. ([Deploying](staging.md#deploying), [Publishing](staging.md#publishing))
@@ -60,8 +69,9 @@ code. ([Deploying](staging.md#deploying), [Publishing](staging.md#publishing))
 deployer status staging
 ```
 
-It says the commit running (not its version's name), whether the
-environment is held or polls, the highest version on offer and how the
+It says the commit running and, on its line `version:`, the version it was
+deployed as (`none` when deployed by commit), whether the environment is
+held or polls, the highest version on offer and how the
 last automatic deploy ended. To check that the site opens from outside,
 from a device off the home network:
 
@@ -128,15 +138,15 @@ When: a credential leaked or expired. Make the new one at its provider
 first (Google, Cloudflare). About a minute down.
 
 ```
-deployer status staging    # note the commit under running:
+deployer status staging    # note the version, or when it is not a vYYYY name, the commit under running:
 docker stack rm nommie-staging-publish nommie-staging-migrate nommie-staging
 docker secret rm nommie-staging_<name>
 read -rsp "<name>: " value && echo &&
   printf '%s' "$value" | docker secret create nommie-staging_<name> - >/dev/null; unset value
-deployer --at <that commit> deploy staging
+deployer --at <what you noted> deploy staging
 ```
 
-Taking the stack down removes what `deployer` reads the running commit
+Taking the stack down removes what `deployer` reads the running version
 from, hence `--at`.
 
 Then `resume`, if the environment polls. The owner's database password

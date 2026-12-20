@@ -142,7 +142,7 @@
   border: 2px solid color-mix(in srgb, var(--color-accent) 40%, transparent);
   border-radius: var(--radius-large);
   background: var(--color-surface);
-  color: var(--color-accent);
+  color: var(--color-accent-strong);
   cursor: pointer;
 }
 

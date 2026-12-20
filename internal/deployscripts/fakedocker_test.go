@@ -46,6 +46,10 @@ import (
 //	                     Caddy service, 1 when unset
 //	DOCKER_CADDY_REFUSE  set: `caddy reload` in Caddy's container fails,
 //	                     printing this
+//	DOCKER_SELF_IMAGE    the image the deployer's own container was started
+//	                     under, which `container inspect` of .Config.Image
+//	                     prints for any container; unset, it fails as for a
+//	                     container that does not exist
 //
 // Caddy's volume, /etc/caddy, is the folder DOCKER_STATE/caddy
 // (engine.caddyVolume). `exec` in one of Caddy's containers runs the command
@@ -182,6 +186,13 @@ case "$verb $noun" in
         value=
         if [ -f "$state/services/$name.labels" ]; then
           value=$(sed -n 's/^nommie.started-by=//p' "$state/services/$name.labels" | tail -n 1)
+        fi
+        echo "$value"
+        ;;
+      *'Spec.Labels "nommie.version"'*)
+        value=
+        if [ -f "$state/services/$name.labels" ]; then
+          value=$(sed -n 's/^nommie.version=//p' "$state/services/$name.labels" | tail -n 1)
         fi
         echo "$value"
         ;;
@@ -325,6 +336,13 @@ case "$verb $noun" in
     done
     ;;
   "container inspect")
+    case $(format_arg "$@") in
+      *Config.Image*)
+        [ -n "${DOCKER_SELF_IMAGE:-}" ] || { echo "Error: No such container: ${!#}" >&2; exit 1; }
+        echo "$DOCKER_SELF_IMAGE"
+        exit 0
+        ;;
+    esac
     d=$state/containers/$3
     [ -d "$d" ] || { echo "Error: No such container: $3" >&2; exit 1; }
     version=$(sed -n 's/^nommie.automatic-deploy=//p' "$d/labels")

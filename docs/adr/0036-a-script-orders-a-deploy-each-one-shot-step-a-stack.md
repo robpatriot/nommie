@@ -1,6 +1,6 @@
 # 36. A script holds the order of a deploy, and each one-shot step is a stack of its own
 
-Status: accepted, on 2026-12-13
+Status: accepted, on 2026-12-13; amended on 2026-12-20
 
 ## Context
 The site runs on Docker Swarm. A deploy has two one-shot steps besides the
@@ -39,8 +39,9 @@ fails.
 ## Consequences
 - A deploy is one command whatever the environment, and staging and
   production run the same steps in the same order.
-- A failed migration leaves the backends untouched; a failed update pauses
-  with the old backends serving.
+- A failed migration leaves the backends untouched; every service of the
+  main stack rolls back a failed update, restoring it as it was before the
+  deploy (record 64).
 - The jobs' stacks must be removed before the main stack: one still
   attached to the network stops it from being removed.
 - Anything that deploys, a later automatic deployer included, runs this

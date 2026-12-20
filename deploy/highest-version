@@ -9,6 +9,8 @@
 # of deploy/check-version. The pattern is written here too, since the
 # deployer's image does not hold that script: the two change together. Names
 # of any other form, such as commits or latest, are passed over.
+# deploy/deploy and deploy/deployer test a version name with it, given as
+# the only name.
 #
 # Versions are ordered by year, then month, then count, each as a number. A
 # full version is above every candidate for it, and the candidates of one

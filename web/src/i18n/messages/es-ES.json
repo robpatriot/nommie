@@ -309,10 +309,11 @@
     "missedBid": "Apuesta fallida",
     "points": "+{n}",
     "status": {
-      "waiting": "Esperando a que {name} {action, select, bidding {apueste} trump {elija el triunfo} other {juegue}}",
-      "yourTurn": "Te toca {action, select, bidding {apostar} trump {elegir el triunfo} other {jugar}}",
-      "wonTrick": "{name} ha ganado la baza",
-      "youWonTrick": "Has ganado la baza",
+      "phase": "{phase, select, bidding {Apuestas} trump {Elección del triunfo} other {Juego de bazas}}",
+      "turn": "Turno de <who>{name}</who>",
+      "yourTurn": "Te toca a <who>ti</who>",
+      "wonTrick": "Baza para <who>{name}</who>",
+      "youWonTrick": "Baza para <who>ti</who>",
       "roundOver": "La ronda {n} ha terminado"
     },
     "round": "Ronda {n}",
@@ -322,6 +323,17 @@
     "trumpsUndecided": "Triunfo: aún sin elegir",
     "dealerIs": "Reparte: {name}",
     "bids": "Apuestas: {bids} de {tricks}",
+    "facts": {
+      "game": "Partida {id}",
+      "round": "Ronda",
+      "dealer": "Reparte",
+      "trumps": "Triunfo",
+      "trumpsUndecided": "Aún sin elegir",
+      "bids": "Apuestas",
+      "bidsValue": "{bids} de {tricks}",
+      "trick": "Baza",
+      "trickValue": "{n} / {of}"
+    },
     "suit": "{suit, select, clubs {Tréboles} diamonds {Diamantes} hearts {Corazones} other {Picas}}",
     "play": {
       "button": "Jugar carta",
