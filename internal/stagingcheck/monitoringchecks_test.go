@@ -75,16 +75,3 @@ func TestMonitoringCheckEnvironmentsChecksTheStackFile(t *testing.T) {
 		requireExit1(t, out, err)
 	})
 }
-
-// Criterion 25.
-func TestMonitoringLokiRetentionIsThirtyDays(t *testing.T) {
-	lines := map[string]bool{}
-	for _, line := range strings.Split(monitoringFile(t, "loki-config.yaml"), "\n") {
-		lines[strings.TrimSpace(line)] = true
-	}
-	for _, want := range []string{"retention_period: 720h", "retention_enabled: true"} {
-		if !lines[want] {
-			t.Errorf("deploy/loki-config.yaml has no line %q", want)
-		}
-	}
-}

@@ -83,11 +83,6 @@ On local staging, Docker Desktop, 2026-12-19:
   Grafana 265 MiB (limit 512M), Loki 98 MiB (limit 512M), Alloy 57 MiB
   (limit 256M). Idle, Grafana about 250 MiB, Loki and Alloy about 50 MiB
   each.
-- **`scripts/test e2e --monitoring`:** about 10m20s, staging's start
-  included; the Go tests 578 s. The longest: the lines across `down` and
-  `up` 52 s, `scripts/staging reset` under monitoring 48 s, the stranger's
-  stack 38 s, the site down and up under Grafana 37 s, monitoring with no
-  site 32 s.
 - **The jobs' lines:** none of four deploys' migration or publish lines
   reached Loki; they exit within a second, between Alloy's looks. The need
   is in `docs/future-ideas.md`, "Monitoring".
