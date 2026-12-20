@@ -1,130 +1,75 @@
 # Deployment: steps 9 to 13
 
-Local and public staging are built (`docs/staging.md`): the images, the
-stack files, the Caddyfile, the secrets and the deploy script that
-production will use too. Before starting, read `docs/staging.md`,
-`docs/deployment-host.md`, the deployment records in `docs/adr/` (ADR 36 and
-ADRs 42 to 58 and 62), and "Stopping a server" in `docs/live-updates.md`.
+Before starting, read `docs/staging.md`, `docs/deployment-host.md`, the
+deployment records in `docs/adr/` (ADR 36 and ADRs 42 to 58 and 62), and
+"Stopping a server" in `docs/live-updates.md`. They hold the agreed
+approach; this file holds only what a session needs beyond them.
 
-The build order ends with five deployment steps. Steps 9 to
-12 are built and proven on public staging, because the production host
-cannot be reached for now: step 9 deploys one backend, from images CI
-publishes, by a script given a version tag; step 10 makes deployment
-automatic; step 11 adds rolling updates and proves two backends side by
-side; step 12 has a failed update of the backends roll back by itself.
-Step 13 sets up production, puts the first version live there by hand,
-and confirms steps 10 to 12 on it. Steps 10 and 11 are learning goals:
-explain the reasoning while building each of them, since understanding it
-is a goal, not only having it work.
+Steps 9 to 11 are finished on public staging, because the production host
+cannot be reached for now. Step 12 has a failed update of the backends roll
+back by itself, also built on public staging. Step 13 sets up production,
+puts the first version live there by hand, and confirms steps 10 to 12 on
+it.
 
-`docs/staging.md` and the deployment records hold the agreed approach. This
-file holds only what a session needs beyond them.
+The production host, which an external party may provide, is touched only
+in step 13; all other work on deployment is done on the development
+machine. `docs/deployment-host.md` says what is always needed of the host
+and what has a fallback.
 
-## Environments
+**Every session of this work runs on Opus.** Whether a unit has a design
+session of its own, and whether any of its work runs on Fable, is decided
+for each unit when it starts.
 
-- **Development:** the development machine, with the backend and the
-  frontend dev server running on it directly and only Postgres in Docker,
-  under Compose, with settings in `.env`.
-- **Staging:** the same machine, running the whole stack on Swarm from the
-  production images: `docs/staging.md`. Local staging, and public
-  staging, the same stack under a real name, are built.
-- **Production:** the production host, which an external party may provide.
-  `docs/deployment-host.md` says what is always needed of it and what has a
-  fallback.
+## Ideas
 
-Every environment shares `deploy/stack.yaml`, with a small file of
-differences: local staging has its own, and public staging and production
-share one, with values stored in the swarm for each (`docs/staging.md`).
+Two proposals to make the deployment easier to operate. Neither is
+scheduled; each is taken up when asked for. The approach is sound, but
+operating it is hard to learn, because
+`docs/staging.md` mixes everyday commands, emergency recipes and rationale,
+and offers several ways to do one thing.
 
-All work on the deployment process is done on the development machine. The
-production host is touched only in a separate, later step (step 13), once the setup
-is settled.
+### An operator's guide
 
-## The Swarm spike
+A short document, separate from `docs/staging.md`, for running a public
+environment with no checkout on the host: what a person actually does, in
+plain steps. `docs/staging.md` stays the reference. Documents alone, so it
+needs no plan and is done in one session.
 
-A throwaway spike showed that the one-shot steps work as Swarm jobs and
-that rolling updates keep streams and calls working; both are built into
-`deploy/` (`docs/staging.md`, ADR 0036). Its files are on the unmerged
-branch `spike-swarm`, under `spike/`. **Keep the branch** until the check
-of callers' addresses on the production host is done: it holds the only
-copy of `spike/address/`. Delete it then.
+- Everyday tasks first: release a version (push a tag, the poller deploys
+  it), check what runs (`status`, `/api/version`), roll back (tag the
+  earlier commit as a new version).
+- Then what to do when something goes wrong: a failed automatic deploy, a
+  lock left behind, the hold and `resume`, changing a value, replacing a
+  secret, and deploying images built locally when the registry or GitHub
+  cannot serve them.
+- On the host every command is the deployer image's, run with
+  `docker run`. `deploy/deploy-version` is left out: it needs a checkout
+  and is a testing tool (next idea).
+- Open point: the `docker run` line is long. A short wrapper on the host
+  (a script or shell alias) would make each command one word, but it is a
+  file made by hand on the host. To decide in that session.
 
-### Callers' addresses: deferred to the production step
+### Fold `deploy/deploy-version` into the release test
 
-Docker Desktop's own network stands between every caller and every
-container on the development machine, so the question cannot be answered
-there. Caddy saw Docker Desktop's gateway (`172.19.0.1`) with its port
-published in host mode, and an ingress network address (`10.0.0.2`)
-through the ingress network. On a Linux host, host mode publishes as
-`docker run -p` does, which keeps the caller's address; that is expected,
-not shown.
+For a public environment, `deploy-version` does what the deployer image
+does, from a checkout instead of the host: a second path to the same deploy.
+Its one job nothing else does is the release test's: deploying a series of
+versions, a rollback among them, to local staging, each built from its own
+commit and deployed by its own scripts (`scripts/test`,
+`internal/stagingcheck/release_test.go`).
 
-The first check when production is set up: `spike/address/` (stock Caddy
-answering with the address it sees, on one port in host mode and one
-through ingress), called from the host's network and from the internet.
-If host mode does not show callers' addresses there, Caddy runs outside
-Swarm in front of the stack; leaving Swarm is not the fallback.
+The proposal: the release test checks out, builds and deploys each version
+itself, and `deploy-version` and `internal/deployscripts/deployversion_test.go`
+are removed, so `deploy/` keeps one way to deploy. A code change, so it
+needs a design session and a plan. Points for that design:
 
-### Smaller points
-
-- **Start-up with nothing ordering it.** A real restart of the host or the
-  daemon was not tried, so whether completed jobs run again then is unknown.
-- **Swarm's ports** after the `docker swarm init` of `docs/staging.md`,
-  autolock off: 2377/tcp and 7946/tcp and udp listen on loopback alone;
-  4789/udp (VXLAN) listens on every address whatever `init` is given. On
-  production, a firewall rule drops 4789/udp from outside.
-
-## Points to raise
-
-- The CI job `staging` is to be made a required check on `main` once it has
-  passed a few times. The ruleset is a setting on GitHub, changed there by
-  the repository's owner; `docs/development.md` is edited when it is, not
-  before.
-- The `staging` job's first run on `main` after images were published from
-  CI took 6m18s, against a budget of about five minutes
-  (`docs/setup/test-speed.md`). Watch whether that repeats.
-- A try by hand on public staging of a deploy during play: two people in
-  browsers, one outside the home network, with two AI players, playing
-  while a version deploys. The release test is the proof; this is a look
-  at the real thing. The first version tagged with Caddy keeping no
-  connection to the backends restarts Caddy as it deploys, so the try is
-  made with the deploy of a later version. Remove this item once done.
-
-## Step 9
-
-Finished and proven on public staging: deploying a version by its tag,
-scripts that delete no image, publishing from CI and pulling, and removing
-the files of replaced builds (`docs/staging.md`, ADRs 46 and 47).
-
-### Images left behind
-
-What a design needs to know about images on a host, found on the
-development machine:
-
-- A stopped container keeps its image from being deleted, and Swarm keeps
-  stopped ones as history: five tasks for each service slot, the running one
-  included, and the last five runs of each job. The history is bounded and
-  needs no cleaning.
-- Docker's builder caps its own cache, at about 20 GiB here.
-
-## Step 10
-
-Finished and proven on public staging: the deployer started by hand, and
-polling (ADRs 48 to 52, `docs/staging.md`).
-
-## Step 11
-
-Finished: rolling updates of two backends, refusing a page that is too
-old, the reload prompt for a page that still works, the check of the
-removal rule, and Caddy keeping no connection to the backends, proven by
-the release test playing a game through a deploy (`docs/staging.md`,
-`docs/testing.md`, ADRs 53, 57, 58 and 62).
-
-Open point:
-
-- Nothing refuses an edit to the first migration after go-live, and the
-  removal check skips whenever it is edited. To raise at go-live, when the
-  file is frozen.
+- The release test is the main proof that a deploy keeps games playing;
+  it must prove the same after the change.
+- What `deploy-version` checks today (the tag on `origin`, its commit on
+  `origin/main`, a clean copy whatever the checkout holds) is kept where
+  the test needs it, and is otherwise the deployer's to guarantee.
+- `docs/staging.md`, `docs/testing.md` and the records that name
+  `deploy-version` (ADRs 45, 46, 48 and 49) change with it.
 
 ## Step 12
 
@@ -142,7 +87,7 @@ findings, none of them tested:
 - The rollback itself replaces backends and needs its own order set to
   start a backend before it stops one.
 - It needs a test with a backend made to fail as it starts, and the
-  nearest such test takes 25 seconds in a `staging` job near its budget.
+  nearest such test takes 25 seconds in the `staging` job.
 
 ## Step 13
 
@@ -151,47 +96,55 @@ stored with `deploy/values production set`, and its four secrets, and nothing el
 stack files (`docs/staging.md`). The first version goes live with a deploy
 started by hand; then steps 10 to 12 are confirmed on production.
 
-Weigh again guarding a deploy that skips a version. The removal check
-compares with the highest full version alone, so a jump over a release
-that stopped using a column, to one that drops it, is not guarded; the rule
-for releases and a hand check cover it (`docs/staging.md`, "Deploying").
-Production may lag behind public staging, which makes such a jump likelier.
-Rejected for step 11 as much larger: the deployer compiling the running
+A deploy that skips a version is guarded by the deployer: before it
+migrates, it refuses when a full release lies between the running version
+and the one it deploys, unless a flag says `scripts/check-removals <running
+version>` was run by hand. The removal check compares with the highest full
+version alone, so a jump over a release that stopped using a column, to one
+that drops it, is otherwise unguarded, and production may lag behind public
+staging. Rejected as much larger: the deployer compiling the running
 version's queries before it migrates, which needs `sqlc` and both versions'
 files in its image, and the poller deploying each version in turn.
 
-Weigh again a message sent when an automatic deploy fails or holds, by
-email or a webhook from the poller: rejected for public staging, which has
-one operator, and buildable on the poller's record.
+Production relies on nightly backups (`docs/future-ideas.md`, "Offsite
+backups"), built when asked for.
+
+Nothing refuses an edit to the first migration after go-live, and the
+removal check skips whenever it is edited. To raise at go-live, when the
+file is frozen.
 
 Its last unit is **pruning**: the deployer removes unused images of this
 project after a deploy that succeeded. It is for production alone, so it
 must be proved without running it on the development machine's images.
+What its design needs to know, found on the development machine:
+
+- A stopped container keeps its image from being deleted, and Swarm keeps
+  stopped ones as history: five tasks for each service slot, the running one
+  included, and the last five runs of each job. The history is bounded and
+  needs no cleaning.
+- Docker's builder caps its own cache, at about 20 GiB here.
 
 Check on the host before relying on the design:
 
-- its architecture: x86_64, as built for since images were published from CI;
+- its architecture: x86_64, which the images CI publishes are built for;
 - outbound HTTPS to `ghcr.io` and `pkg-containers.githubusercontent.com`
   for this project's images, and to Docker Hub for Postgres's;
-- SSH access to its Docker;
 - one trial emergency deploy, from images built on the development machine.
 
 Points to check or propose while building step 13:
 
 - On production, first of all, check that callers' real addresses arrive
-  with Caddy's ports in host mode, with `spike/address/` (the spike,
-  above), then that ports 80 and 443 reach Caddy and that the addresses
-  are logged and counted by the rate limits. Check that the host's router
-  forwards the ports rather than proxying them. If host mode fails, Caddy
-  runs outside Swarm.
-- Nothing on production runs through `just`: it loads `.env` into every
-  recipe, so a stray `.env` could reach a deploy, and it would be one more
-  tool on the host. `just` stays for local staging on the development
-  machine.
-- Take a dump of the database immediately before a migration that removes
-  anything (`docs/staging.md`, "Removing from the schema").
-
-## Records
-
-`docs/adr/` takes a record when the work it describes is finished. Each unit
-writes its own: Swarm on one host (or the fallback), at step 13.
+  with Caddy's ports in host mode. Docker Desktop hides them, so this
+  cannot be checked on the development machine. Use `spike/address/` on
+  the unmerged branch `spike-swarm`: stock Caddy answering with the address
+  it sees, on one port in host mode and one through ingress, called from
+  the host's network and from the internet. **Keep the branch** until this
+  check is done: it holds the only copy. Then check that ports 80 and 443
+  reach Caddy, that the addresses are logged and counted by the rate
+  limits, and that the host's router forwards the ports rather than
+  proxying them. If host mode fails, Caddy runs outside Swarm in front of
+  the stack; leaving Swarm is not the fallback.
+- Swarm's ports, after the `docker swarm init` of `docs/staging.md`,
+  autolock off: 2377/tcp and 7946/tcp and udp listen on loopback alone;
+  4789/udp (VXLAN) listens on every address whatever `init` is given. A
+  firewall rule drops 4789/udp from outside.

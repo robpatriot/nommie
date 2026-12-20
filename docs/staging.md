@@ -676,8 +676,7 @@ limits how often one is issued for a name.
 During a deploy the old backend and the new one share one database, and the
 migration runs before either is replaced. So a migration removes a table or
 a column only once the version already deployed has stopped using it: a
-removal waits one release. Take a dump of the database before deploying a
-migration that removes anything.
+removal waits one release.
 
 `scripts/check-removals`, run by `scripts/lint`, compiles the queries of the
 highest full version among the checkout's tags against the working tree's
