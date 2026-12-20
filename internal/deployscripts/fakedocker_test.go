@@ -44,7 +44,8 @@ import (
 //	                     DOCKER_STATE/config-create-waiting
 //
 // A service kept under DOCKER_STATE (engine.setService) answers with its
-// image, its labels, its replicas and its running tasks. A container
+// image, its labels, its replicas and its running tasks. Any service answers
+// with the update states engine.setUpdates gives it, and with none otherwise. A container
 // (engine.addContainer, or `create`) has a state, an exit code, labels and
 // the arguments it was created with.
 const statefulDocker = `#!/usr/bin/env bash
@@ -177,7 +178,16 @@ case "$verb $noun" in
       *ContainerSpec.Env*) echo "SITE_ADDRESS=https://localhost:8443"; echo ;;
       *JobStatus*) echo 1 ;;
       *Replicated.Replicas*) service_value "$name" replicas 1 ;;
-      *UpdateStatus*) echo ;;
+      *UpdateStatus*)
+        # One state for each question, the last for ever after.
+        updates=$state/services/$name.updates
+        if [ -s "$updates" ]; then
+          echo "$(head -n 1 "$updates") the fake's message"
+          if [ "$(wc -l < "$updates")" -gt 1 ]; then sed -i 1d "$updates"; fi
+        else
+          echo
+        fi
+        ;;
       '') [ -e "$state/services/$name" ] || { echo "Status: Error: no such service: $name, Code: 1" >&2; exit 1; } ;;
       *) echo "fake docker: format not supported" >&2; exit 1 ;;
     esac
@@ -510,6 +520,19 @@ func (e *engine) setService(name string, s service) {
 		if err := os.WriteFile(filepath.Join(dir, file), []byte(body), 0o644); err != nil {
 			e.tb.Fatal(err)
 		}
+	}
+}
+
+// setUpdates makes a service answer the question of its update's state with
+// each of states in turn, the last one for every question after.
+func (e *engine) setUpdates(name string, states ...string) {
+	e.tb.Helper()
+	dir := filepath.Join(e.state, "services")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		e.tb.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, name+".updates"), []byte(strings.Join(states, "\n")+"\n"), 0o644); err != nil {
+		e.tb.Fatal(err)
 	}
 }
 

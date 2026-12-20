@@ -262,8 +262,19 @@ the script's.
 3. the migration job, and its result;
 4. the main stack, waiting until every service runs as many tasks of its
    new spec as it has replicas, each running for at least five seconds,
-   with no update under way. An update that Swarm pauses or rolls back
-   fails the deploy at once, naming the service and the state;
+   with no update under way. Every service of the main stack rolls back
+   an update that fails: Swarm restores its definition from before the
+   deploy, the backends' rollback starting a backend before it stops one,
+   as their update does. The deploy waits for the rollback to end, up to
+   120 seconds from when it first sees one (`ROLLBACK_TIMEOUT`), holding
+   the lock, then fails naming each service rolled back, or still rolling
+   back as a timeout, and runs no later step. A rollback of Caddy can take
+   over a minute, with the site down: Swarm sometimes waits a fixed minute
+   for a task of Caddy's restart policy that it never places, its port
+   being in host mode. An update or a rollback that
+   Swarm pauses fails the deploy, naming the service and the state, as
+   soon as no other service is rolling back, without waiting for other
+   updates;
 5. the publish job, and its result;
 6. the page and a signed-out `GetMe`, asked through Caddy at the site's
    name and port but on the host's own address, for up to 180 seconds:
@@ -280,7 +291,9 @@ the script's.
    request goes through the published port, wherever the deploy runs;
 7. where the environment polls, wait up to 60 seconds for the poller to
    run. Step 4 passes over the poller, so that one that does not start
-   never keeps the front end from being published.
+   never keeps the front end from being published. A poller whose update
+   Swarm rolled back or paused fails this step at once, although the
+   poller restored runs: it runs the version before.
 
 A rollback swaps steps 4 and 5: the front end is published before the
 backends are replaced, so that no page is newer than the backend that
@@ -486,6 +499,18 @@ by a person holds the environment at that version. `deploy/resume
 `automatic` and restarts nothing; the next deploy that does not say it is
 automatic sets it back. The poller deploys nothing while it is held.
 
+A deploy by a person whose update of the main stack fails holds too. A
+rollback restores the whole definition from before, the label included, so
+the deploy sets the label to `manual` again and says that the environment
+is held: the poller must not act while a person sees to the failure. It
+sets it only on a backend that has settled, since setting a label is an
+update of the service to Swarm; a paused backend carries this deploy's
+`manual` already. When the backend's update or rollback has not ended, or
+its rollback stopped paused, the deploy leaves it alone and says that the
+environment may not be held, since an update that fails later is rolled
+back to the label before: `deploy/status` shows whether it is. An
+automatic deploy that fails leaves the label as Swarm left it.
+
 Check that the site runs the commit, then from a device outside the home
 network that it opens:
 
@@ -593,6 +618,11 @@ again, or taken from the host if the registry cannot be reached; the deploy
 publishes before it replaces the backends (above). A rollback
 goes one deploy back only. The database is not rolled back: the earlier
 backends run on the schema as it is.
+
+If the backends' update then fails, Swarm restores the newer backends and
+the older front end stays published, which the deploy says. A newer backend
+serves the older page, unless it raised its compatibility number since,
+when the page asks to reload and gets itself again until the next deploy.
 
 #### Deploying images built elsewhere
 

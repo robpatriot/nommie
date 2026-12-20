@@ -1,6 +1,6 @@
 # 50. The deploy lock and the hold are in the swarm
 
-Status: accepted, on 2026-12-17
+Status: accepted, on 2026-12-17; amended on 2026-12-20
 
 ## Context
 One deploy at a time may change an environment. The lock was a file in
@@ -26,6 +26,23 @@ person, and must not undo a version a person chose to run.
   a way of deploying that says nothing holds. `deploy/resume` sets it to
   `automatic`. A service's label is not part of its tasks, so changing it
   restarts nothing.
+- A deploy by a person whose update of the main stack fails holds the
+  environment too: a rollback restores the whole previous definition, the
+  label of the deploy before included. When a person's deploy fails, a
+  person is at hand and in charge, and the poller must not act on its own
+  straight after, for instance by deploying the release the person was
+  moving away from. The deploy sets the label to `manual` again only when
+  the backend service has settled, rolled back or not updated at all:
+  setting a label is an update of the service to Swarm, which would resume
+  a paused update or rollback, turn a rollback under way into an update,
+  and make the spec of an update under way the one a later rollback
+  restores. A paused backend still has this deploy's spec, whose label is
+  `manual`. One whose update or rollback has not ended, or whose rollback
+  stopped paused, is left alone, and the deploy says that the environment
+  may not be held: an update that fails later is rolled back to the label
+  before. An automatic deploy that fails leaves the
+  label as Swarm left it: its rollback restores `automatic`, and the poller
+  has recorded the version and does not try it again.
 
 ## Alternatives rejected
 - **A file lock, beside the config.** Two locks for one question, and a
@@ -34,11 +51,16 @@ person, and must not undo a version a person chose to run.
   one that has stalled would be overrun.
 - **The hold as a label set by `docker service update` alone.** The next
   stack deploy would remove it.
+- **Leaving the label as a rollback restores it.** A person's failed deploy
+  would hand the environment back to the poller.
+- **Setting the label after every failure.** On a backend not settled, it
+  would disturb Swarm's update or rollback, as above.
 
 ## Consequences
 - A lock outlives a deploy killed outright, or a host that lost power, and
   a person must clear it; the refusal says how.
 - `scripts/staging up` takes the lock only when its build is done, so a
   second `up` is refused later than before.
-- Nothing acts on the hold yet: it is there for the deploys a later unit
-  makes without a person.
+- The poller deploys nothing while the environment is held.
+- A person's deploy whose backend rollback did not end may leave the
+  environment unheld; the deploy says so, and `deploy/status` shows it.
