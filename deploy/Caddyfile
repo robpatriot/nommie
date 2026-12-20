@@ -1,8 +1,14 @@
 # The front door of every environment: the front end's files, and /api
 # passed to the backends. The site's address comes from the environment of
 # the Caddy service, set in each environment's file of differences.
+#
+# The deploy copies this file and the two it imports into a folder of their
+# own in Caddy's volume and has Caddy reload them; the imports are relative
+# to this file's folder.
 {
-	admin off
+	# Inside Caddy's own network namespace, so only a process in its
+	# container reaches it: the deploy's reload, through docker exec.
+	admin localhost:2019
 	# No HTTP/3: it would be offered on a UDP port that no stack publishes.
 	servers {
 		protocols h1 h2
@@ -14,12 +20,12 @@
 	# Keeping the site's DNS record on the connection's address, on a public
 	# environment; a comment alone on local staging, which must never change
 	# the real record.
-	import /etc/caddy/dynamic-dns
+	import dynamic-dns
 }
 
 # Grafana's site, on a name of its own, on an environment that has one; a
 # comment alone on any other.
-import /etc/caddy/grafana-site
+import grafana-site
 
 {$SITE_ADDRESS} {
 	encode zstd gzip

@@ -6,8 +6,8 @@
 # publish.yaml.
 #
 # Read from the deploy's environment: IMAGE_PREFIX, IMAGE_TAG, CADDY_TAG,
-# BACKEND_REPLICAS, STACK, DIFFERENCES, CADDYFILE_HASH, DYNAMIC_DNS_HASH,
-# GRAFANA_SITE_HASH, DEPLOY_STARTED_BY, DEPLOY_ENVIRONMENT and POLLER_REPLICAS.
+# BACKEND_REPLICAS, STACK, DEPLOY_STARTED_BY, DEPLOY_ENVIRONMENT and
+# POLLER_REPLICAS.
 # Nothing else, so that no development setting from .env reaches a stack.
 #
 # Every service rolls back an update that fails, rather than pausing it: a
@@ -107,13 +107,6 @@ services:
     # Tagged by its Dockerfile, so that a deploy replaces Caddy only when
     # Caddy itself changed.
     image: ${IMAGE_PREFIX?}nommie-caddy:${CADDY_TAG:?}
-    configs:
-      - source: caddyfile
-        target: /etc/caddy/Caddyfile
-      - source: dynamic-dns
-        target: /etc/caddy/dynamic-dns
-      - source: grafana-site
-        target: /etc/caddy/grafana-site
     secrets:
       - cloudflare_api_token
     # A service that names its networks joins those alone, so the site's
@@ -123,6 +116,10 @@ services:
       # The publish step is the only writer.
       - site:/srv:ro
       - caddy-data:/data
+      # The Caddyfile and the files it imports, written by the deploy and
+      # reloaded without replacing Caddy, so that a new Caddyfile drops no
+      # connection.
+      - caddy-config:/etc/caddy
     deploy:
       update_config:
         failure_action: rollback
@@ -158,19 +155,6 @@ networks:
     name: ${STACK:?}-grafana
     external: true
 
-configs:
-  caddyfile:
-    # A config cannot be changed in place: new contents take a new name.
-    # Config names are global to the swarm, so the stack's is in it too.
-    name: ${STACK:?}_caddyfile-${CADDYFILE_HASH:?}
-    file: ./Caddyfile
-  dynamic-dns:
-    name: ${STACK:?}_dynamic-dns-${DYNAMIC_DNS_HASH:?}
-    file: ./dynamic-dns.${DIFFERENCES:?}
-  grafana-site:
-    name: ${STACK:?}_grafana-site-${GRAFANA_SITE_HASH:?}
-    file: ./grafana-site.${DIFFERENCES:?}
-
 secrets:
   database_owner_password:
     name: ${STACK:?}_database_owner_password
@@ -191,3 +175,4 @@ volumes:
     # Named, so that publish.yaml can name it.
     name: ${STACK:?}_site
   caddy-data:
+  caddy-config:

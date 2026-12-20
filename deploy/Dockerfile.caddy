@@ -14,5 +14,28 @@ LABEL org.opencontainers.image.source="https://github.com/robpatriot/nommie"
 # COPY keeps the file capability that lets a user other than root bind
 # ports 80 and 443.
 COPY --from=build /usr/bin/caddy /usr/bin/caddy
-RUN mkdir -p /data/caddy /config/caddy && chown -R 65532:65532 /data /config
+# /etc/caddy is the mount point of the volume the deploy writes each set of
+# files to. Docker fills a new volume from the image's folder, so the stock
+# Caddyfile is removed and the volume starts empty, owned by root: Caddy only
+# reads it.
+RUN mkdir -p /data/caddy /config/caddy && chown -R 65532:65532 /data /config \
+    && rm -f /etc/caddy/Caddyfile
+# The files are written here, not copied, so that the image's tag, a hash of
+# this file alone, changes whenever they do.
+# An empty configuration runs the admin endpoint alone, at its default,
+# localhost:2019, so that the deploy can load the first set into it.
+COPY <<'EOF' /usr/share/nommie-caddy/empty.json
+{}
+EOF
+# Caddy starts from the set the deploy last loaded: only a set that has
+# loaded once is named by current.
+COPY --chmod=755 <<'EOF' /usr/local/bin/start-caddy
+#!/bin/sh
+set -eu
+if [ -f /etc/caddy/current ]; then
+  exec caddy run --adapter caddyfile --config "/etc/caddy/$(cat /etc/caddy/current)/Caddyfile"
+fi
+exec caddy run --config /usr/share/nommie-caddy/empty.json
+EOF
 USER 65532:65532
+CMD ["/usr/local/bin/start-caddy"]
