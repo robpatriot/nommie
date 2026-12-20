@@ -51,13 +51,20 @@ jobs:
           # ends first and lacking what the others compile. Each Go job that
           # caches keeps a key of its own instead.
           cache: false
+      # The newest Go cache a push to main saved. Each such push saves one
+      # under its own commit (the last step), so the cache keeps up with the
+      # code; a key saved once would be restored unchanged as the code moved
+      # on. A change to go.sum starts a fresh one, so that superseded modules
+      # are not carried forward for ever. Pull requests save none, so that
+      # their copies do not crowd out main's in the repository's cache space.
       - if: steps.scope.outputs.docs_only != 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-lint-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.mod', 'go.sum') }}
+          key: go-lint-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: go-lint-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-
       - if: steps.scope.outputs.docs_only != 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -97,6 +104,13 @@ jobs:
         run: scripts/generate --check
       - if: steps.scope.outputs.docs_only != 'true'
         run: scripts/test frontend
+      - if: steps.scope.outputs.docs_only != 'true' && github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-lint-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
 
   backend-tests:
     runs-on: ubuntu-24.04
@@ -116,15 +130,24 @@ jobs:
           go-version-file: go.mod
           # A cache of its own: see the lint job.
           cache: false
+      # The newest Go cache a push to main saved: see the lint job.
       - if: steps.scope.outputs.docs_only != 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-backend-tests-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.mod', 'go.sum') }}
+          key: go-backend-tests-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: go-backend-tests-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-
       - if: steps.scope.outputs.docs_only != 'true'
         run: scripts/test backend
+      - if: steps.scope.outputs.docs_only != 'true' && github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-backend-tests-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
 
   # The check the ruleset requires in place of the jobs it gates on. Without
   # always() it would be skipped when one of them failed, and a skipped job
