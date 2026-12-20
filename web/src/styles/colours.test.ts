@@ -15,7 +15,8 @@ const STANDARD: Record<string, [string, string]> = {
   "color-accent": ["#ef954a", "#78e5ab"],
   "color-accent-strong": ["#a8520f", "#78e5ab"],
   "color-accent-text": ["#12231e", "#092418"],
-  "color-danger": ["#dc5252", "#f87171"],
+  "color-danger": ["#cc3b3b", "#f87171"],
+  "color-danger-text": ["#fff5f4", "#300808"],
   "color-focus": ["#da6200", "#fbbc62"],
   "color-success": ["#47b575", "#78e5ab"],
   "color-winner": ["#d9a400", "#f2c84b"],
@@ -46,6 +47,7 @@ const HIGH_ROLLER: Record<string, [string, string]> = {
   "color-accent-strong": ["#c41e3a", "#ff6b6b"],
   "color-accent-text": ["#fff5f5", "#2a0a0a"],
   "color-danger": ["#dc2626", "#f87171"],
+  "color-danger-text": ["#fff5f5", "#2a0a0a"],
   "color-focus": ["#a67c00", "#ffd700"],
   "color-success": ["#16a34a", "#4ade80"],
   "color-winner": ["#daa520", "#ffd700"],
@@ -66,6 +68,7 @@ const OLDTIME: Record<string, [string, string]> = {
   "color-accent-strong": ["#ac0130", "#c96e87"],
   "color-accent-text": ["#fce1b8", "#0f0508"],
   "color-danger": ["#ac0130", "#d94060"],
+  "color-danger-text": ["#fff8f5", "#0f0508"],
   "color-focus": ["#ac0130", "#c96e87"],
   "color-success": ["#9a7840", "#c5a870"],
   "color-winner": ["#d5a765", "#fce1b8"],
@@ -241,6 +244,7 @@ for (const { name: theme } of THEMES) {
       ["color-focus", grounds, GRAPHIC_CONTRAST],
       ["color-accent-strong", grounds, TEXT_CONTRAST],
       ["color-accent-text", ["color-accent"], TEXT_CONTRAST],
+      ["color-danger-text", ["color-danger"], TEXT_CONTRAST],
     ] as const;
 
     for (const [colour, on, least] of checks) {

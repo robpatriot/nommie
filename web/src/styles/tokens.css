@@ -23,7 +23,9 @@
   --color-accent-text: light-dark(#12231e, #092418);
   /* The accent as text or a symbol on the page: in light, deeper to be read. */
   --color-accent-strong: light-dark(#a8520f, #78e5ab);
-  --color-danger: light-dark(#dc5252, #f87171);
+  --color-danger: light-dark(#cc3b3b, #f87171);
+  /* Text on a button filled with the danger colour. */
+  --color-danger-text: light-dark(#fff5f4, #300808);
   --color-focus: light-dark(#da6200, #fbbc62);
   --color-success: light-dark(#47b575, #78e5ab);
   /* The winner of a trick: gold, apart from the accent of a choice. */
@@ -97,6 +99,13 @@
   /* The glow under a button of the accent colour. */
   --shadow-accent: 0 0.5rem 1rem -0.5rem
     color-mix(in srgb, var(--color-accent) 60%, transparent);
+  --shadow-accent-hover: 0 0.75rem 1.75rem -0.25rem
+    color-mix(in srgb, var(--color-accent) 80%, transparent);
+  /* The glow under a button of the danger colour. */
+  --shadow-danger: 0 0.5rem 1rem -0.5rem
+    color-mix(in srgb, var(--color-danger) 60%, transparent);
+  --shadow-danger-hover: 0 0.75rem 1.75rem -0.25rem
+    color-mix(in srgb, var(--color-danger) 80%, transparent);
   --toast-width: 24rem;
   /* A page of text; the Game Over page; the lobby, setup and the header's row. */
   --page-width: 40rem;
@@ -107,6 +116,9 @@
   --stat-width: 5.5rem;
   /* The least width of a hero's stat card: its longest label word in any language, and its padding. */
   --hero-stat-width: 9rem;
+  /* The least width of a room's quick-action tile, and the square of its icon. */
+  --tile-width: 13rem;
+  --tile-icon-size: 2.75rem;
 }
 
 /*
@@ -139,6 +151,7 @@
   --color-accent-text: light-dark(#fff5f5, #2a0a0a);
   --color-accent-strong: light-dark(#c41e3a, #ff6b6b);
   --color-danger: light-dark(#dc2626, #f87171);
+  --color-danger-text: light-dark(#fff5f5, #2a0a0a);
   --color-focus: light-dark(#a67c00, #ffd700);
   --color-success: light-dark(#16a34a, #4ade80);
   --color-winner: light-dark(#daa520, #ffd700);
@@ -159,6 +172,7 @@
   --color-accent-text: light-dark(#fce1b8, #0f0508);
   --color-accent-strong: light-dark(#ac0130, #c96e87);
   --color-danger: light-dark(#ac0130, #d94060);
+  --color-danger-text: light-dark(#fff8f5, #0f0508);
   --color-focus: light-dark(#ac0130, #c96e87);
   --color-success: light-dark(#9a7840, #c5a870);
   --color-winner: light-dark(#d5a765, #fce1b8);

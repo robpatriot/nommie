@@ -90,3 +90,22 @@ design a new look from scratch.
   card's ring, the winner's seat tint, the "Won" pill tinted for a bid made
   or missed, the points pill), the "Last trick" panel, and the score sheet
   at 320, 480 and 900 px (`?fixture=history-many`).
+- **To judge by eye:** the lobby card's "Delete" is now the filled red
+  button of `controls.danger`, beside "Join" or "Rejoin" on every card the
+  viewer may delete; no gallery shows it. If it is too loud, v2's lobby
+  had a red-outline pill that filled red on hover.
+- **To judge by eye:** buttons now take v2's smaller text
+  (`--font-size-small`). The lobby's "Create game" keeps the body size.
+  The table's buttons (the strip's, "Take your seat back", the bid and
+  trump panel's) have not yet been looked at with the new look.
+- **To judge by eye:** the standard light theme's danger red was deepened
+  to `#cc3b3b` so that text on the red button passes 4.5 to 1. It is also
+  the red of every danger text and border in that theme.
+- **To judge by eye:** a filled button's hover strengthens its glow and
+  leaves the fill as it is, so its text keeps the contrast the test
+  checks. v2 changed the fill to 90%, which in the light scheme lowered
+  the contrast of white text on red below 4.5 to 1.
+- **To judge by eye:** the room's tiles space their heading's letters at
+  0.2em, not v2's 0.35em, and have less padding than v2's, so that at
+  320 px every language breaks only between words. Each language was
+  looked at once at 320 px in the setup gallery's Quick actions.

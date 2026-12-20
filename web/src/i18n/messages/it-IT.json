@@ -229,7 +229,8 @@
     },
     "actions": {
       "title": "Azioni rapide",
-      "copy": "Copia link d’invito"
+      "copy": "Copia link d’invito",
+      "copyKicker": "Condividi link"
     },
     "seats": {
       "title": "Posti",
@@ -262,6 +263,7 @@
   "room": {
     "leave": {
       "button": "Esci",
+      "kicker": "Esci dalla partita",
       "title": "Uscire da questa partita?",
       "pregame": "Il tuo posto sarà libero per qualcun altro.",
       "pregameLast": "Sei l’ultimo giocatore qui, quindi se esci questa partita sarà eliminata.",
@@ -276,6 +278,7 @@
     },
     "delete": {
       "button": "Elimina partita",
+      "kicker": "Irreversibile",
       "title": "Eliminare questa partita?",
       "body": "Sarà rimossa per tutti e non potrà essere recuperata.",
       "confirm": "Elimina partita",

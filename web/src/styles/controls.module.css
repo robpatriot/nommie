@@ -1,29 +1,66 @@
 /* The look of the app's buttons, shared by every component that has one. */
 .button {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
   border: 1px solid var(--color-accent);
-  border-radius: var(--radius-small);
+  border-radius: var(--radius-large);
   background: var(--color-accent);
+  box-shadow: var(--shadow-accent);
   color: var(--color-accent-text);
+  font-size: var(--font-size-small);
+  font-weight: 600;
   text-decoration: none;
   cursor: pointer;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .button {
+    transition:
+      background-color 150ms,
+      border-color 150ms,
+      box-shadow 150ms;
+  }
+}
+
+/*
+ * Hover strengthens the glow and leaves the fill alone, so the text keeps
+ * the contrast checked against the fill.
+ */
+.button:hover:not(:disabled) {
+  box-shadow: var(--shadow-accent-hover);
+}
+
 .button:disabled {
-  opacity: 0.6;
-  cursor: default;
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .quiet {
   composes: button;
-  background: transparent;
+  border-color: color-mix(in srgb, var(--color-border) 70%, transparent);
+  background: var(--color-surface);
+  box-shadow: none;
   color: var(--color-text);
-  border-color: var(--color-border);
 }
 
-/* A quiet button whose action cannot be undone, marked by its border. */
+.quiet:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--color-accent) 50%, transparent);
+  background: color-mix(in srgb, var(--color-muted) 40%, var(--color-surface));
+  box-shadow: none;
+}
+
+/* A button whose action cannot be undone: filled with the danger colour. */
 .danger {
-  composes: quiet;
+  composes: button;
   border-color: var(--color-danger);
+  background: var(--color-danger);
+  box-shadow: var(--shadow-danger);
+  color: var(--color-danger-text);
+}
+
+.danger:hover:not(:disabled) {
+  box-shadow: var(--shadow-danger-hover);
 }

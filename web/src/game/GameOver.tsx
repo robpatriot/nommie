@@ -22,7 +22,7 @@ import {
 } from "../table/tableModel";
 import { gameStats, type GameStats, type SeatStats } from "./gameStats";
 import { DeleteButton, LeaveButton, type RoomControl } from "./RoomButtons";
-import controls from "../styles/controls.module.css";
+import tiles from "./ActionTile.module.css";
 import styles from "./GameOver.module.css";
 
 /** A game that is over is no round's: no dealer, no turn, no bids. */
@@ -215,11 +215,9 @@ function OverHeader({
  */
 function OverActions({ user, control }: { user: User; control: RoomControl }) {
   return (
-    <div className={styles.actions}>
-      <LeaveButton control={control} body={null} className={controls.quiet} />
-      {user.admin && (
-        <DeleteButton control={control} className={controls.danger} />
-      )}
+    <div className={tiles.tiles}>
+      <LeaveButton control={control} body={null} />
+      {user.admin && <DeleteButton control={control} />}
     </div>
   );
 }
