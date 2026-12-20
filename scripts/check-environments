@@ -11,6 +11,8 @@
 #   - a public stack, or monitoring's (monitoring.yaml), rendered as
 #     production with the example values, does not render or holds the
 #     word staging;
+#   - monitoring's stack for local staging (monitoring.yaml with
+#     monitoring.local.yaml) does not render;
 #   - stack.public.yaml renders with one of the example's values unset, that
 #     is, when a value has a fallback.
 #
@@ -23,6 +25,7 @@ checkout=$(cd .. && pwd -P)
 # flattened paths below.
 ALLOWED=(
   '^configs\.dynamic-dns\.file$'
+  '^configs\.grafana-site\.file$'
   '^services\.backend\.environment\.(PUBLIC_URL|OIDC_ISSUER_URL|GOOGLE_CLIENT_ID|ALLOWED_EMAILS|ADMIN_EMAIL)$'
   '^services\.caddy\.environment\.(SITE_ADDRESS|DNS_ZONE|DNS_LABEL)$'
   '^services\.caddy\.ports\.'
@@ -32,8 +35,8 @@ ALLOWED=(
 
 # The same deploy settings on every side, so that only the files differ.
 export IMAGE_PREFIX= IMAGE_TAG=check CADDY_TAG=check BACKEND_REPLICAS=1 STACK=nommie-check
-export CADDYFILE_HASH=check DYNAMIC_DNS_HASH=check DEPLOY_ENVIRONMENT=check
-export LOKI_CONFIG_HASH=check ALLOY_CONFIG_HASH=check
+export CADDYFILE_HASH=check DYNAMIC_DNS_HASH=check GRAFANA_SITE_HASH=check DEPLOY_ENVIRONMENT=check
+export LOKI_CONFIG_HASH=check ALLOY_CONFIG_HASH=check GRAFANA_CONFIG_HASH=check GRAFANA_DATASOURCES_HASH=check
 unset MIGRATE_DATABASE_URL DEPLOY_STARTED_BY
 while read -r name; do unset "$name"; done < <(compgen -v SITE_)
 mapfile -t site_values < <(sed -n 's/^\(SITE_[A-Z_]*\)=.*/\1/p' public.env.example)
@@ -115,6 +118,10 @@ for files in "stack.yaml stack.public.yaml" "migrate.yaml" "publish.yaml" "monit
     fail "rendered for production, $files holds the word staging"
   fi
 done
+
+if ! render local monitoring.yaml monitoring.local.yaml >/dev/null; then
+  fail "monitoring.yaml with monitoring.local.yaml does not render"
+fi
 
 # Every value of a public environment must come from its file of values.
 for name in "${site_values[@]}"; do

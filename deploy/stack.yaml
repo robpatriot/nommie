@@ -7,7 +7,7 @@
 #
 # Read from the deploy's environment: IMAGE_PREFIX, IMAGE_TAG, CADDY_TAG,
 # BACKEND_REPLICAS, STACK, DIFFERENCES, CADDYFILE_HASH, DYNAMIC_DNS_HASH,
-# DEPLOY_STARTED_BY, DEPLOY_ENVIRONMENT and POLLER_REPLICAS.
+# GRAFANA_SITE_HASH, DEPLOY_STARTED_BY, DEPLOY_ENVIRONMENT and POLLER_REPLICAS.
 # Nothing else, so that no development setting from .env reaches a stack.
 #
 # Every credential is a secret of the swarm, made before the first deploy
@@ -97,8 +97,13 @@ services:
         target: /etc/caddy/Caddyfile
       - source: dynamic-dns
         target: /etc/caddy/dynamic-dns
+      - source: grafana-site
+        target: /etc/caddy/grafana-site
     secrets:
       - cloudflare_api_token
+    # A service that names its networks joins those alone, so the site's
+    # own is named beside the one shared with Grafana.
+    networks: [default, grafana]
     volumes:
       # The publish step is the only writer.
       - site:/srv:ro
@@ -126,6 +131,12 @@ networks:
     # Named and attachable, so that the job stacks can join it.
     name: ${STACK:?}_default
     attachable: true
+  grafana:
+    # Shared with Grafana, of monitoring's stack. It belongs to neither
+    # stack: deploy/deploy and deploy/monitoring each make it when it is
+    # missing, so that either stack is removed without the other.
+    name: ${STACK:?}-grafana
+    external: true
 
 configs:
   caddyfile:
@@ -136,6 +147,9 @@ configs:
   dynamic-dns:
     name: ${STACK:?}_dynamic-dns-${DYNAMIC_DNS_HASH:?}
     file: ./dynamic-dns.${DIFFERENCES:?}
+  grafana-site:
+    name: ${STACK:?}_grafana-site-${GRAFANA_SITE_HASH:?}
+    file: ./grafana-site.${DIFFERENCES:?}
 
 secrets:
   database_owner_password:

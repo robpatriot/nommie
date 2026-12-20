@@ -158,6 +158,14 @@ that is not `http://` followed by its listening address. A program signs in
 as below, against `https://localhost:8443` without verifying the
 certificate.
 
+**Several clients.** `-client-id`, `-client-secret` and `-redirect-url`
+name the provider's first client, with development's values as defaults.
+`-client <id>,<secret>,<return address>`, which may be repeated, adds
+another; the value is split at its first two commas. Local staging so
+serves Grafana beside the site (`docs/monitoring.md`). A code is redeemed
+only by the client it was issued to, and the identity token's `aud` is that
+client's id. In tests, `fakeidp.New` takes one client or more.
+
 **Real Google in development** needs no change to the code, only to `.env`:
 `OIDC_ISSUER_URL=https://accounts.google.com`, which also stops `just dev`
 starting the fake provider; `GOOGLE_CLIENT_ID` set to a Google client's id;

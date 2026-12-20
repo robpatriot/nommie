@@ -453,7 +453,7 @@ run() {
       # the one monitoring stack and the backends.
       case $scope in
         e2e/release) flags=(-tags staging,release -count=1 -timeout 8m -run '^TestRelease' -parallel 4) ;;
-        e2e/monitoring) flags=(-tags staging,monitoring -count=1 -timeout 12m -run '^TestMonitoring' -p 1 -parallel 1) ;;
+        e2e/monitoring) flags=(-tags staging,monitoring -count=1 -timeout 20m -run '^TestMonitoring' -p 1 -parallel 1) ;;
       esac
       [ $verbose -eq 1 ] && flags+=(-v)
       local pkgs=() args=() arg status=0

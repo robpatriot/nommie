@@ -20,6 +20,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -30,7 +31,7 @@ import (
 	"time"
 )
 
-// Client is the one client the provider serves.
+// Client is a client the provider serves.
 type Client struct {
 	ID     string
 	Secret string
@@ -79,9 +80,9 @@ const (
 // Provider is the identity provider. It is an http.Handler serving the
 // discovery document, the keys, and the authorization and token endpoints.
 type Provider struct {
-	issuer string
-	client Client
-	key    *ecdsa.PrivateKey
+	issuer  string
+	clients map[string]Client
+	key     *ecdsa.PrivateKey
 	// rogue signs the tokens of the BadSignature fault.
 	rogue *ecdsa.PrivateKey
 	mux   *http.ServeMux
@@ -98,6 +99,9 @@ type scripted struct {
 
 // A grant is what a code can be redeemed for.
 type grant struct {
+	// client is the id of the client the code was issued to, the only one
+	// that may redeem it.
+	client    string
 	identity  Identity
 	faults    []Fault
 	nonce     string
@@ -105,8 +109,19 @@ type grant struct {
 }
 
 // New returns a provider whose issuer is the given URL: the address it is
-// served at, with no trailing slash. Each provider has its own signing key.
-func New(issuer string, client Client) (*Provider, error) {
+// served at, with no trailing slash, serving one client or more, each with
+// an id of its own. Each provider has its own signing key.
+func New(issuer string, clients ...Client) (*Provider, error) {
+	if len(clients) == 0 {
+		return nil, errors.New("a provider needs a client")
+	}
+	byID := make(map[string]Client, len(clients))
+	for _, c := range clients {
+		if _, dup := byID[c.ID]; dup {
+			return nil, fmt.Errorf("two clients have the id %q", c.ID)
+		}
+		byID[c.ID] = c
+	}
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, fmt.Errorf("generating the signing key: %w", err)
@@ -116,12 +131,12 @@ func New(issuer string, client Client) (*Provider, error) {
 		return nil, fmt.Errorf("generating the rogue key: %w", err)
 	}
 	p := &Provider{
-		issuer: strings.TrimSuffix(issuer, "/"),
-		client: client,
-		key:    key,
-		rogue:  rogue,
-		mux:    http.NewServeMux(),
-		grants: map[string]grant{},
+		issuer:  strings.TrimSuffix(issuer, "/"),
+		clients: byID,
+		key:     key,
+		rogue:   rogue,
+		mux:     http.NewServeMux(),
+		grants:  map[string]grant{},
 	}
 	p.mux.HandleFunc("GET /.well-known/openid-configuration", p.handleDiscovery)
 	p.mux.HandleFunc("GET /keys", p.handleKeys)
@@ -199,11 +214,12 @@ var form = template.Must(template.New("form").Parse(`<!doctype html>
 // provider answers a client it does not trust.
 func (p *Provider) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
+	client, known := p.clients[q.Get("client_id")]
 	switch {
-	case q.Get("client_id") != p.client.ID:
+	case !known:
 		http.Error(w, "unknown client_id", http.StatusBadRequest)
 		return
-	case q.Get("redirect_uri") != p.client.RedirectURL:
+	case q.Get("redirect_uri") != client.RedirectURL:
 		http.Error(w, "redirect_uri is not registered", http.StatusBadRequest)
 		return
 	case q.Get("response_type") != "code":
@@ -254,7 +270,7 @@ func (p *Provider) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		p.mu.Unlock()
 	}
 
-	back, err := url.Parse(p.client.RedirectURL)
+	back, err := url.Parse(client.RedirectURL)
 	if err != nil {
 		http.Error(w, "the registered redirect_uri is malformed", http.StatusInternalServerError)
 		return
@@ -270,6 +286,7 @@ func (p *Provider) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		code := rand.Text()
 		p.mu.Lock()
 		p.grants[code] = grant{
+			client:    client.ID,
 			identity:  who.identity,
 			faults:    who.faults,
 			nonce:     q.Get("nonce"),
@@ -295,7 +312,8 @@ func (p *Provider) handleToken(w http.ResponseWriter, r *http.Request) {
 	} else {
 		id, secret = r.PostForm.Get("client_id"), r.PostForm.Get("client_secret")
 	}
-	if id != p.client.ID || subtle.ConstantTimeCompare([]byte(secret), []byte(p.client.Secret)) != 1 {
+	client, known := p.clients[id]
+	if !known || subtle.ConstantTimeCompare([]byte(secret), []byte(client.Secret)) != 1 {
 		tokenError(w, http.StatusUnauthorized, "invalid_client")
 		return
 	}
@@ -307,13 +325,14 @@ func (p *Provider) handleToken(w http.ResponseWriter, r *http.Request) {
 	// A code is spent by its first use, whether or not that use succeeds.
 	code := r.PostForm.Get("code")
 	p.mu.Lock()
-	g, known := p.grants[code]
+	g, issued := p.grants[code]
 	delete(p.grants, code)
 	p.mu.Unlock()
 	challenge := sha256.Sum256([]byte(r.PostForm.Get("code_verifier")))
 	switch {
-	case !known,
-		r.PostForm.Get("redirect_uri") != p.client.RedirectURL,
+	case !issued,
+		g.client != client.ID,
+		r.PostForm.Get("redirect_uri") != client.RedirectURL,
 		base64.RawURLEncoding.EncodeToString(challenge[:]) != g.challenge:
 		tokenError(w, http.StatusBadRequest, "invalid_grant")
 		return
@@ -350,7 +369,7 @@ func (p *Provider) idToken(g grant, now time.Time) (string, error) {
 	claims := map[string]any{
 		"iss":            p.issuer,
 		"sub":            subject,
-		"aud":            p.client.ID,
+		"aud":            g.client,
 		"iat":            now.Unix(),
 		"exp":            now.Add(time.Hour).Unix(),
 		"nonce":          g.nonce,

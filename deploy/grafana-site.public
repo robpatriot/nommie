@@ -1,0 +1,2 @@
+# No public environment serves Grafana yet. Swarm refuses an empty config,
+# so this comment is the whole file.

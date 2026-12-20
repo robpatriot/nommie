@@ -1,0 +1,6 @@
+# Grafana, on a name of its own. Monitoring is optional: while it is not
+# running, this site answers 502 and the main site is untouched.
+https://grafana.localhost:8443 {
+	# By the alias Grafana takes on the network it shares with Caddy.
+	reverse_proxy grafana:3000
+}

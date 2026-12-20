@@ -17,6 +17,8 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/robpatriot/nommie/internal/fakeidp"
@@ -54,11 +56,33 @@ func newServer(args []string, output io.Writer) (*http.Server, string, error) {
 	clientSecret := flags.String("client-secret", "nommie-dev-secret", "the contents of the file the server's GOOGLE_CLIENT_SECRET_FILE names")
 	redirectURL := flags.String("redirect-url", "http://localhost:8080/api/auth/callback/google",
 		"the server's PUBLIC_URL followed by /api/auth/callback/google")
+	var others []fakeidp.Client
+	flags.Func("client", "another client, as `id,secret,return-address`; may be repeated", func(v string) error {
+		// The return address may hold commas; the id and secret may not.
+		parts := strings.SplitN(v, ",", 3)
+		if len(parts) != 3 || slices.Contains(parts, "") {
+			return errors.New("want id,secret,return-address, none of them empty")
+		}
+		others = append(others, fakeidp.Client{ID: parts[0], Secret: parts[1], RedirectURL: parts[2]})
+		return nil
+	})
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil, "", err
 		}
 		return nil, "", fmt.Errorf("%w: %w", errFlags, err)
+	}
+
+	// The id of -client-id is known only once every flag is read.
+	seen := map[string]bool{*clientID: true}
+	for _, c := range others {
+		if seen[c.ID] {
+			err := fmt.Errorf("-client: the id %q is another client's", c.ID)
+			_, _ = fmt.Fprintln(output, err)
+			flags.Usage()
+			return nil, "", fmt.Errorf("%w: %w", errFlags, err)
+		}
+		seen[c.ID] = true
 	}
 
 	if !*beyondLoopback {
@@ -69,7 +93,8 @@ func newServer(args []string, output io.Writer) (*http.Server, string, error) {
 	if *issuer == "" {
 		*issuer = "http://" + *addr
 	}
-	provider, err := fakeidp.New(*issuer, fakeidp.Client{ID: *clientID, Secret: *clientSecret, RedirectURL: *redirectURL})
+	clients := append([]fakeidp.Client{{ID: *clientID, Secret: *clientSecret, RedirectURL: *redirectURL}}, others...)
+	provider, err := fakeidp.New(*issuer, clients...)
 	if err != nil {
 		return nil, "", err
 	}

@@ -18,7 +18,7 @@ There are two, beside development (`just dev`) and each other:
 |---|---|
 | `just staging` (`scripts/staging up`) | Builds the images from the working tree, makes local staging's secrets if they are missing, and deploys local staging |
 | `just staging-down` | Removes local staging's stacks; the data and the secrets are kept |
-| `just staging-reset` | `down`, then removes the data and the secrets |
+| `just staging-reset` | `down`, then removes the data and the secrets, and the network shared with Grafana unless monitoring runs |
 | `just build-images` (`scripts/build-images`) | Builds the images alone; `--public` under the published names |
 | the deployer, `nommie-deployer:<tag> deploy <environment>` | Deploys its own commit's images, pulled from the registry for a public environment; needs nothing on the host but Docker (below) |
 | `deploy/deploy-version <environment> <version>` | Deploys the commit a version's tag names from a checkout: built on `local`, pulled from the registry elsewhere (below) |
@@ -81,7 +81,7 @@ differences is added to it:
 
 | Environment | File of differences | Values |
 |---|---|---|
-| `local` | `stack.local.yaml`: the address, the fake provider's settings, port 8443 and the `fakeidp` service | none |
+| `local` | `stack.local.yaml`: the address, the fake provider's settings, port 8443 and the `fakeidp` service, which serves Grafana as a second client | none |
 | any other name | `stack.public.yaml`: the address, Google's settings, the allowlist, the admin, the DNS record, ports 80 and 443 | stored in the swarm |
 
 `deploy/deploy` finds them by that rule, so production needs only its
@@ -173,6 +173,10 @@ imports into its global options. Local staging imports
 record. Caddy serves HTTP/1.1 and HTTP/2 only, so it advertises no HTTP/3 on
 a UDP port no stack publishes.
 
+Grafana's site is imported the same way, from `deploy/grafana-site.local`
+or `deploy/grafana-site.public`, the latter a comment alone until a public
+environment serves Grafana.
+
 ## The images
 
 `scripts/build-images` builds the images from Dockerfiles in `deploy/`:
@@ -250,8 +254,10 @@ the script's.
 
 0. render every stack and look for every secret and image, changing
    nothing;
-1. on a first deploy, the main stack, so that Postgres and the network
-   exist; the backends restart until the migration has run;
+1. make the network `nommie-<environment>-grafana`, which Caddy shares
+   with Grafana, when it is missing, and on a first deploy the main stack,
+   so that Postgres and the network exist; the backends restart until the
+   migration has run. A deploy does nothing else for monitoring;
 2. wait until Postgres is healthy;
 3. the migration job, and its result;
 4. the main stack, waiting until every service runs as many tasks of its
@@ -332,9 +338,15 @@ Caddy service's `SITE_ADDRESS`.
 - On a public name, port 80 redirects to https. A certificate for
   `localhost` comes from Caddy's own authority, so local staging never asks
   Let's Encrypt.
+- On local staging, `https://grafana.localhost:8443` is a site of its own
+  that passes everything to Grafana, which answers 502 while monitoring is
+  down (`docs/monitoring.md`). Nothing of the site is served under that
+  name.
 
 Only Caddy publishes ports, and on local staging the fake provider; Postgres
-and the backends are reachable only on the stack's network. Port 8080 is
+and the backends are reachable only on the stack's network. Caddy, and on
+local staging the fake provider, are also on `nommie-<environment>-grafana`,
+which they share with Grafana alone. Port 8080 is
 left to the development server.
 
 ## Signing in on local staging
@@ -344,7 +356,9 @@ The backends and the browser both reach the fake provider at
 browser and on this machine; inside the stack a network alias makes it the
 provider. The provider runs with `-beyond-loopback`, since its container's
 address is not loopback, and `-issuer`, since it is not reached at its
-listening address. The server accepts a plain-http provider only for a site
+listening address. It serves Grafana as a second client, with `-client`,
+and has the same alias on the network it shares with Grafana, so Grafana
+reaches it at the address the browser uses. The server accepts a plain-http provider only for a site
 on this machine, so it can never sign in to a public one.
 
 A Swarm service cannot publish a port on loopback alone, so another machine

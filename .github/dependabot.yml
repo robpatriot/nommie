@@ -3,7 +3,7 @@
 #
 # Not covered, update by hand: .golangci-lint-version, the Node major
 # version in .nvmrc, Caddy and its two plugins in deploy/Dockerfile.caddy,
-# and Loki, Alloy and logcli in deploy/monitoring.yaml.
+# and Loki, Alloy, logcli and Grafana in deploy/monitoring.yaml.
 version: 2
 updates:
   - package-ecosystem: gomod

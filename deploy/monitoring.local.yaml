@@ -1,0 +1,33 @@
+# Local staging's differences for monitoring: Grafana at
+# https://grafana.localhost:8443, signing in through the site's fake
+# identity provider, which serves Grafana as a client of its own. Its
+# credentials are throwaway: deploy/monitoring makes the secret, with the
+# value the provider is given in stack.local.yaml.
+#
+# One email is let in, as Admin; the strict role rule refuses everyone
+# else, so no account is made for them. The login name is the provider's
+# subject, not the email, so that Grafana's log lines hold no email.
+services:
+  grafana:
+    environment:
+      GF_SERVER_ROOT_URL: https://grafana.localhost:8443/
+      GF_AUTH_GENERIC_OAUTH_ENABLED: "true"
+      GF_AUTH_GENERIC_OAUTH_NAME: the fake provider
+      GF_AUTH_GENERIC_OAUTH_CLIENT_ID: grafana-local
+      GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET__FILE: /run/secrets/grafana_client_secret
+      GF_AUTH_GENERIC_OAUTH_SCOPES: openid email profile
+      GF_AUTH_GENERIC_OAUTH_AUTH_URL: http://fakeidp.localhost:8091/authorize
+      GF_AUTH_GENERIC_OAUTH_TOKEN_URL: http://fakeidp.localhost:8091/token
+      GF_AUTH_GENERIC_OAUTH_USE_PKCE: "true"
+      GF_AUTH_GENERIC_OAUTH_AUTO_LOGIN: "true"
+      GF_AUTH_GENERIC_OAUTH_ALLOW_SIGN_UP: "true"
+      GF_AUTH_GENERIC_OAUTH_LOGIN_ATTRIBUTE_PATH: sub
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: email == 'admin@example.test' && 'Admin'
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT: "true"
+    secrets:
+      - grafana_client_secret
+
+secrets:
+  grafana_client_secret:
+    name: ${STACK:?}-monitoring_grafana_client_secret
+    external: true

@@ -648,16 +648,18 @@ func newStage(tb testing.TB) *stage {
 		installScript(tb, root, name)
 	}
 	for name, body := range map[string]string{
-		"registry":           stageRegistry,
-		"Caddyfile":          "# a Caddyfile\n",
-		"Dockerfile.caddy":   "FROM scratch\n# a caddy of this test\n",
-		"dynamic-dns.local":  "# local\n",
-		"dynamic-dns.public": "# public\n",
-		"stack.yaml":         "",
-		"stack.local.yaml":   "",
-		"stack.public.yaml":  "",
-		"migrate.yaml":       "",
-		"publish.yaml":       "",
+		"registry":            stageRegistry,
+		"Caddyfile":           "# a Caddyfile\n",
+		"Dockerfile.caddy":    "FROM scratch\n# a caddy of this test\n",
+		"dynamic-dns.local":   "# local\n",
+		"dynamic-dns.public":  "# public\n",
+		"grafana-site.local":  "# local\n",
+		"grafana-site.public": "# public\n",
+		"stack.yaml":          "",
+		"stack.local.yaml":    "",
+		"stack.public.yaml":   "",
+		"migrate.yaml":        "",
+		"publish.yaml":        "",
 	} {
 		st.write("deploy/"+name, body, 0o644)
 	}

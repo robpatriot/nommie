@@ -115,7 +115,7 @@ func TestMonitoringPublishesNoPortAndJoinsNoSiteNetwork(t *testing.T) {
 // Criterion 19.
 func TestMonitoringHasMemoryLimitsAndBoundedLogs(t *testing.T) {
 	monUp(t)
-	for _, service := range []string{monLoki, monAlloy} {
+	for _, service := range []string{monLoki, monAlloy, monGrafana} {
 		limit := strings.TrimSpace(mustDocker(t, "service", "inspect", "--format",
 			"{{.Spec.TaskTemplate.Resources.Limits.MemoryBytes}}", service))
 		if limit == "" || limit == "0" || limit == "<no value>" {

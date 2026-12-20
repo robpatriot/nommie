@@ -61,7 +61,9 @@ exit codes.
     `internal/stagingcheck` behind the build tag `monitoring`, named
     `TestMonitoring…`. They start monitoring beside local staging, check
     what reaches Loki, through a rolling replacement of the backends and a
-    restart of Alloy, and at the end stop it and remove its volumes, as a
+    restart of Alloy, sign in to Grafana through the fake provider, take
+    the site down and up under a running Grafana, and at the end stop it
+    and remove its volumes, as a
     run resets local staging's own data. It runs only when named, and
     alone, one test at a time.
 - `scripts/test e2e` runs the first two. It resets local staging and starts it with

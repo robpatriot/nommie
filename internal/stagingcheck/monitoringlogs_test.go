@@ -225,14 +225,18 @@ func TestMonitoringBackendLineArrivesOnceWithItsTask(t *testing.T) {
 func TestMonitoringEveryServiceHasLines(t *testing.T) {
 	monUp(t)
 	mustMarkedCall(t)
-	for _, service := range []string{"postgres", "backend", "caddy", "fakeidp"} {
+	stacks := map[string]string{
+		"postgres": "nommie-local", "backend": "nommie-local", "caddy": "nommie-local", "fakeidp": "nommie-local",
+		"grafana": "nommie-local-monitoring",
+	}
+	for service, stack := range stacks {
 		entries, ok := pollEntries(t, 60*time.Second, `{service="`+service+`"}`, "24h", atLeast(1))
 		if !ok {
 			t.Errorf("no line of service %s in Loki after up", service)
 			continue
 		}
-		if entries[0].Labels["stack"] != "nommie-local" {
-			t.Errorf("a line of %s has stack %q, want nommie-local", service, entries[0].Labels["stack"])
+		if entries[0].Labels["stack"] != stack {
+			t.Errorf("a line of %s has stack %q, want %s", service, entries[0].Labels["stack"], stack)
 		}
 	}
 }
