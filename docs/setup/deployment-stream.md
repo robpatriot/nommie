@@ -1,18 +1,14 @@
 # Deployment: steps 9 to 13
 
 Before starting, read `docs/staging.md`, `docs/deployment-host.md`, the
-deployment records in `docs/adr/` (ADR 36, ADRs 42 to 58, 62 and 64), and
+deployment records in `docs/adr/` (ADR 36, ADRs 42 to 58, 62, 64 and 65), and
 "Stopping a server" in `docs/live-updates.md`. They hold the agreed
 approach; this file holds only what a session needs beyond them.
 
 Steps 9 to 12 are finished, built on public staging because the production
-host cannot be reached for now. Two pieces of work come next, in an order
-settled when the next deployment work starts:
-
-- "Caddy takes a new Caddyfile by reload" below, a unit of its own with a
-  design session, which reinstates a skipped deploy test;
-- improvements to the deployment process, from "Ideas" below, whose first
-  session decides which to take up.
+host cannot be reached for now. Improvements to the deployment process,
+from "Ideas" below, come next; their first session decides which to take
+up.
 
 Step 13 sets up production, puts the first version live there by hand, and
 confirms steps 10 to 12 on it.
@@ -21,10 +17,6 @@ The production host, which an external party may provide, is touched only
 in step 13; all other work on deployment is done on the development
 machine. `docs/deployment-host.md` says what is always needed of the host
 and what has a fallback.
-
-**Every session of this work runs on Opus.** Whether a unit has a design
-session of its own, and whether any of its work runs on Fable, is decided
-for each unit when it starts.
 
 ## Ideas
 
@@ -67,8 +59,7 @@ commit and deployed by its own scripts (`scripts/test`,
 
 The proposal: the release test checks out, builds and deploys each version
 itself, and `deploy-version` and `internal/deployscripts/deployversion_test.go`
-are removed, so `deploy/` keeps one way to deploy. A code change, so it
-needs a design session and a plan. Points for that design:
+are removed, so `deploy/` keeps one way to deploy. Points for its design:
 
 - The release test is the main proof that a deploy keeps games playing;
   it must prove the same after the change.
@@ -77,47 +68,6 @@ needs a design session and a plan. Points for that design:
   the test needs it, and is otherwise the deployer's to guarantee.
 - `docs/staging.md`, `docs/testing.md` and the records that name
   `deploy-version` (ADRs 45, 46, 48 and 49) change with it.
-
-## Caddy takes a new Caddyfile by reload
-
-Not designed yet: a code change, so it needs a design session and a plan.
-`TestDeployWithBrokenCaddyfileFails` (`internal/stagingcheck/deploy_test.go`)
-is skipped until this is done, and reinstated by it, its expectations
-rewritten to suit.
-
-The Caddyfile is a Swarm config, so every change to it replaces Caddy: the
-site is down while Caddy restarts, and a broken Caddyfile leaves Caddy to
-the rollback. That rollback usually ends within seconds, but sometimes
-takes a minute more, with the site down. The broken task exits; at once
-Caddy's restart policy makes a task on the broken Caddyfile and the
-rollback one on the old. Caddy's port is in host mode, so only one can be
-placed on the node, and the rollback's is; the other stays pending. The
-rollback's task is not started until the slot's old task has stopped
-(Swarm's stop-first replacement), which a pending task never does, so it
-waits for Swarm's fixed one-minute timeout (`defaultOldTaskTimeout` in
-swarmkit). Whether the extra task appears depends on timing, so tests
-cannot show that a change avoids it. Rejected, not to be reopened without
-asking:
-
-- a longer time limit in the test: the minute is a minute of site downtime;
-- turning Caddy's restart policy off during an update: a change of the
-  policy is a change of the service, so turning it back on replaces Caddy
-  again on every deploy, and a Caddy that crashes meanwhile stays down;
-- a start-first rollback for Caddy: whether it avoids the wait, and does
-  not leave the good task waiting for the port held by a broken one, can
-  only be shown by tests that may never meet the bad timing.
-
-Caddy's own answer is `caddy reload`: the running Caddy loads the new
-Caddyfile without dropping connections, or refuses an invalid one and keeps
-serving the old, failing in seconds. A Caddy task is then replaced only when
-its image changes. Points for the design:
-
-- how the Caddyfile reaches the running Caddy other than as a Swarm config
-  (for example a volume written by a job, as the site's files are), and how
-  the deploy asks Caddy to reload it;
-- what a Caddy that restarts after a crash reads;
-- what the deploy's rollback still covers for Caddy (an image change), and
-  how the skipped test proves the new behaviour.
 
 ## Open point
 

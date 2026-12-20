@@ -3,8 +3,8 @@ paths: "/plans/**"
 ---
 # Plans
 
-A plan is the whole handover from design to implementation: the implementer
-has seen none of the design discussion. One plan for each unit of work, at
+A plan is the whole handover from design to implementation, written for an
+implementer who has seen none of the design discussion. One plan for each unit of work, at
 `plans/<branch>.md`.
 
 ## What a plan holds

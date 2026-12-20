@@ -228,9 +228,9 @@ exit codes.
 - The `test-engineer` subagent writes every test that comes from a
   specification, worked examples and properties alike. A plan's acceptance
   criteria are a specification. It can write test files only, so a helper
-  in another file or a fixture is the implementation session's to write,
+  in another file or a fixture is the lead session's to write,
   and it changes an existing test only when that test is named to it. The
-  implementation session writes only tests of what no specification mentions, such as "a view is a
+  lead session writes only tests of what no specification mentions, such as "a view is a
   copy", and tests that must sit inside a package: those of `cmd/server`,
   which is package `main`, and files such as `watch_internal_test.go`.
 - After each run of the test engineer, check `git status` and the diff:

@@ -15,7 +15,11 @@
 #   4. the main stack, and wait until its services have converged. Swarm
 #      rolls back an update that fails, restoring the service as it was
 #      before the deploy; the deploy waits for the rollback to end, then
-#      fails;
+#      fails. Then Caddy's files, the Caddyfile and the two it imports, are
+#      copied into Caddy's volume through its running container, and Caddy
+#      reloads them without dropping a connection (reload_caddy). Caddy
+#      refuses a set that does not load and goes on serving the old one, and
+#      the deploy fails;
 #   5. the publish job, and its result;
 #   6. ask the site, through Caddy, for its page and for one call of the API
 #      (deploy/ask-site), from a container of the deployer's image on the
@@ -108,10 +112,13 @@ POLLER_TIMEOUT=${POLLER_TIMEOUT:-60}
 
 log() { printf '%s deploy: %s\n' "$(date +%T)" "$*" >&2; }
 
-# The container of the last check, while it runs.
+# The container of the last check, while it runs, and the folder in which
+# Caddy's set of files is put together.
 ask_site_container=
+caddy_set=
 release() {
   [ -z "$ask_site_container" ] || docker rm --force "$ask_site_container" >/dev/null 2>&1 || true
+  [ -z "$caddy_set" ] || rm -rf "$caddy_set"
   [ -z "$lock_id" ] || ./lock release "$env_name" "$lock_id"
 }
 # Set before the lock is taken: a signal that arrives while it is taken
@@ -167,11 +174,8 @@ DEPLOY_ENVIRONMENT=$env_name
 export IMAGE_PREFIX IMAGE_TAG DIFFERENCES DEPLOY_STARTED_BY POLLER_REPLICAS DEPLOY_ENVIRONMENT
 export BACKEND_REPLICAS=${BACKEND_REPLICAS:-1}
 export STACK=nommie-$env_name
-CADDYFILE_HASH=$(sha256sum Caddyfile | cut -c1-12)
-DYNAMIC_DNS_HASH=$(sha256sum "dynamic-dns.$DIFFERENCES" | cut -c1-12)
-GRAFANA_SITE_HASH=$(sha256sum "grafana-site.$DIFFERENCES" | cut -c1-12)
 CADDY_TAG=$(sha256sum Dockerfile.caddy | cut -c1-12)
-export CADDYFILE_HASH DYNAMIC_DNS_HASH GRAFANA_SITE_HASH CADDY_TAG
+export CADDY_TAG
 
 # A step that has not finished in this time has failed: an image that is
 # missing, for one, leaves its task pending for ever.
@@ -482,6 +486,9 @@ wait_healthy "${STACK}_postgres"
 
 run_job migrate
 
+# The held message of a deploy by a person whose update failed.
+held() { log "$env_name is held: deploy/resume $env_name lifts the hold"; }
+
 # hold_after_failure keeps the environment held after a deploy by a person
 # whose update failed. A rollback restores the label of the deploy before,
 # so the label is set again, but only on a backend that has settled: setting
@@ -498,9 +505,9 @@ hold_after_failure() {
     '' | completed | rollback_completed)
       # A label belongs to the service, not its tasks: setting it replaces none.
       docker service update --detach --quiet --label-add nommie.started-by=manual "$service" >/dev/null
-      log "$env_name is held: deploy/resume $env_name lifts the hold"
+      held
       ;;
-    paused) log "$env_name is held: deploy/resume $env_name lifts the hold" ;;
+    paused) held ;;
     *)
       log "$env_name may not be held: $service is ${state%% *}, and its label is left to Swarm." \
         "deploy/status $env_name says whether it is held"
@@ -508,8 +515,91 @@ hold_after_failure() {
   esac
 }
 
-# update_main deploys the main stack and waits until it has converged, and
-# ends the deploy when the update failed. A service whose update failed is
+# caddy_failed MESSAGE... ends the deploy at the reload. The update of the
+# main stack has succeeded by then and set the label of whoever started the
+# deploy, and nothing rolls it back, so a deploy by a person stays held.
+caddy_failed() {
+  log "$@"
+  if [ "$DEPLOY_STARTED_BY" = manual ]; then held; fi
+  exit 1
+}
+
+# reload_caddy hands Caddy this deploy's Caddyfile and the two files it
+# imports and has the running Caddy reload them, which drops no connection.
+# Caddy's volume, at /etc/caddy, holds each set in a folder named after a
+# hash of its contents, and current, the name of the set last loaded, from
+# which a Caddy that starts reads. A set is copied under a temporary name
+# and renamed once complete, so a folder of that name is always whole and a
+# set already there is not copied again. current moves only once Caddy has
+# loaded the set, so a Caddy that starts never reads one that was refused.
+# The files are written as root and Caddy, which runs as another user, can
+# only read them.
+reload_caddy() {
+  local service=${STACK}_caddy ids id hash current out
+  caddy_set=$(mktemp -d)
+  cp Caddyfile "$caddy_set/Caddyfile"
+  cp "dynamic-dns.$DIFFERENCES" "$caddy_set/dynamic-dns"
+  cp "grafana-site.$DIFFERENCES" "$caddy_set/grafana-site"
+  # Over each file's name and hash, so that no two sets share a name.
+  hash=$(cd "$caddy_set" && sha256sum Caddyfile dynamic-dns grafana-site | sha256sum | cut -c1-12)
+
+  # The container is on the daemon's host, as every task is on local staging
+  # and on a public environment's single node.
+  ids=$(docker ps -q --filter "label=com.docker.swarm.service.name=$service" --filter status=running)
+  [ "$(wc -w <<<"$ids")" -eq 1 ] ||
+    caddy_failed "$service has not exactly one running container on the daemon's host (${ids//$'\n'/ }): its files cannot be reloaded"
+  id=$ids
+  current=$(timeout "$STEP_TIMEOUT" docker exec "$id" sh -c 'cat /etc/caddy/current 2>/dev/null || true') ||
+    caddy_failed "$service's volume cannot be read: its files were not reloaded"
+
+  # tar keeps the folder's own mode, 700 from mktemp, until chmod.
+  if [ "$hash" != "$current" ] && ! tar -C "$caddy_set" -cf - . |
+    timeout "$STEP_TIMEOUT" docker exec -i -u 0 "$id" sh -c '
+      set -e
+      rm -rf "/etc/caddy/.$1.tmp"
+      # A set already there is whole; its copy is read and dropped, so
+      # that tar is not cut off.
+      if [ -d "/etc/caddy/$1" ]; then cat >/dev/null; exit 0; fi
+      mkdir "/etc/caddy/.$1.tmp"
+      tar -x -C "/etc/caddy/.$1.tmp"
+      chown -R 0:0 "/etc/caddy/.$1.tmp"
+      chmod -R a+rX,go-w "/etc/caddy/.$1.tmp"
+      mv "/etc/caddy/.$1.tmp" "/etc/caddy/$1"' sh "$hash"; then
+    caddy_failed "the files cannot be copied into $service's volume: they were not reloaded"
+  fi
+  rm -rf "$caddy_set"
+  caddy_set=
+
+  log "reloading $service with the set $hash"
+  # Caddy itself skips a configuration that has not changed.
+  local code=0
+  out=$(timeout "$STEP_TIMEOUT" docker exec "$id" caddy reload --adapter caddyfile \
+    --address localhost:2019 --config "/etc/caddy/$hash/Caddyfile" 2>&1) || code=$?
+  # The reload goes on in the container after the timeout, and may yet load
+  # the set, so the set stays; current, unmoved, still names one that loads.
+  ((code != 124)) ||
+    caddy_failed "$service did not answer the reload within ${STEP_TIMEOUT}s: which set it serves is not known: $out"
+  if ((code != 0)); then
+    [ "$hash" = "$current" ] || docker exec -u 0 "$id" rm -rf "/etc/caddy/$hash" || true
+    caddy_failed "caddy refused the new configuration, and $service serves the one before: $out"
+  fi
+  [ "$hash" != "$current" ] || return 0
+  # current is replaced by a rename, so a Caddy that starts meanwhile reads
+  # either name whole; then every other set goes.
+  timeout "$STEP_TIMEOUT" docker exec -u 0 "$id" sh -c '
+    set -e
+    cd /etc/caddy
+    echo "$1" > .current.tmp
+    mv .current.tmp current
+    for entry in * .[!.]* ..?*; do
+      [ -e "$entry" ] || continue
+      [ "$entry" = current ] || [ "$entry" = "$1" ] || rm -rf "$entry"
+    done' sh "$hash" ||
+    caddy_failed "$service serves the set $hash, but current cannot be pointed at it: a Caddy that starts again reads the set before"
+}
+
+# update_main deploys the main stack and waits until it has converged, then
+# reloads Caddy, and ends the deploy when the update failed. A service whose update failed is
 # rolled back by Swarm to its definition before the deploy, or, where the
 # rollback itself failed, left paused with its old tasks serving. It and
 # wait_converged are called plainly: in an `if` or before `||`, set -e would
@@ -518,7 +608,10 @@ update_main() {
   log "updating $STACK to $IMAGE_TAG with $BACKEND_REPLICAS backend(s)"
   stack_deploy --detach=true "${main_stack[@]}" "$STACK"
   wait_converged
-  ((update_failed)) || return 0
+  if ((!update_failed)); then
+    reload_caddy
+    return 0
+  fi
   if [ "$DEPLOY_STARTED_BY" = manual ]; then hold_after_failure; fi
   local backend=" ${rolled_back[*]} ${rolling_back[*]} "
   if [ "$order" = rollback ] && [[ $backend == *" ${STACK}_backend "* ]]; then
