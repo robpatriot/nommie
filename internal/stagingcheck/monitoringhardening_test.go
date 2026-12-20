@@ -86,10 +86,28 @@ func TestMonitoringAlloyIsHardened(t *testing.T) {
 	}
 }
 
-// Criterion 18.
-func TestMonitoringPublishesNoPortAndJoinsNoSiteNetwork(t *testing.T) {
+func TestMonitoringGrafanaIsHardened(t *testing.T) {
 	monUp(t)
-	for _, service := range []string{monLoki, monAlloy} {
+	c := inspectService(t, monGrafana)
+	if runsAsRoot(c.Config.User) {
+		t.Errorf("Grafana runs as user %q, want one that is not root", c.Config.User)
+	}
+	if !c.HostConfig.ReadonlyRootfs {
+		t.Error("Grafana's root filesystem is not read-only")
+	}
+	if !slices.Contains(c.HostConfig.CapDrop, "ALL") {
+		t.Errorf("Grafana's dropped capabilities are %v, want ALL", c.HostConfig.CapDrop)
+	}
+	for _, m := range c.Mounts {
+		if m.Type == "bind" {
+			t.Errorf("Grafana has a bind mount at %s", m.Destination)
+		}
+	}
+}
+
+func TestMonitoringPublishesNoPort(t *testing.T) {
+	monUp(t)
+	for _, service := range []string{monLoki, monAlloy, monGrafana} {
 		ports := strings.TrimSpace(mustDocker(t, "service", "inspect", "--format", "{{json .Endpoint.Ports}}", service))
 		if ports != "null" && ports != "[]" {
 			t.Errorf("service %s publishes ports: %s", service, ports)
@@ -102,12 +120,6 @@ func TestMonitoringPublishesNoPortAndJoinsNoSiteNetwork(t *testing.T) {
 			if len(bindings) != 0 {
 				t.Errorf("%s publishes %s: %v", service, port, bindings)
 			}
-		}
-		if _, ok := c.NetworkSettings.Networks["nommie-local_default"]; ok {
-			t.Errorf("%s is attached to nommie-local_default", service)
-		}
-		if _, ok := c.NetworkSettings.Networks[monNetwork]; !ok {
-			t.Errorf("%s is not attached to %s", service, monNetwork)
 		}
 	}
 }

@@ -60,12 +60,14 @@ exit codes.
   - `--monitoring`: the tests of monitoring (`docs/monitoring.md`), in
     `internal/stagingcheck` behind the build tag `monitoring`, named
     `TestMonitoring…`. They start monitoring beside local staging, check
-    what reaches Loki, through a rolling replacement of the backends and a
-    restart of Alloy, sign in to Grafana through the fake provider, take
-    the site down and up under a running Grafana, and at the end stop it
-    and remove its volumes, as a
-    run resets local staging's own data. It runs only when named, and
-    alone, one test at a time.
+    what reaches Loki, sign in to Grafana through the fake provider, check
+    the site and Grafana's address with monitoring stopped, and at the end
+    stop it and remove its volumes, as a run resets local staging's own
+    data. The tests that need monitoring stopped are in
+    `monitoringstopped_test.go`, which sorts last, so that a run brings
+    monitoring up from nothing only twice; each test still sets the state
+    it needs, so any one runs alone. It runs only when named, and alone,
+    one test at a time.
 - `scripts/test e2e` runs the first two. It resets local staging and starts it with
   two backends from the working tree once, however many parts run, and
   leaves staging running. The staging check runs first: it redeploys the

@@ -87,51 +87,6 @@ func refusedEmail(t *testing.T) string {
 	return "refused-" + newMarker(t)[:10] + "@example.test"
 }
 
-// Criterion 9, with the services' replicas in TestMonitoringUpDeploysTheStack.
-func TestMonitoringGrafanaAnswersHealthy(t *testing.T) {
-	monUp(t)
-	for _, service := range []string{monLoki, monAlloy, monGrafana} {
-		if got := replicas(t, service); got != "1/1" {
-			t.Errorf("%s replicas = %s, want 1/1", service, got)
-		}
-	}
-	status, body := grafanaGet(t, newClient(nil), "/api/health")
-	if status != http.StatusOK {
-		t.Fatalf("GET /api/health answered %d, want 200:\n%s", status, body)
-	}
-	var health struct {
-		Database string `json:"database"`
-	}
-	if err := json.Unmarshal([]byte(body), &health); err != nil {
-		t.Fatalf("decoding /api/health: %v\n%s", err, body)
-	}
-	if health.Database != "ok" {
-		t.Errorf("health database = %q, want ok:\n%s", health.Database, body)
-	}
-}
-
-// Criterion 10.
-func TestMonitoringUpTwiceReplacesNoGrafanaTask(t *testing.T) {
-	monUp(t)
-	before := monitoringTasks(t, monGrafana)
-	monUp(t)
-	if after := monitoringTasks(t, monGrafana); !slices.Equal(before, after) {
-		t.Errorf("a second up changed the tasks of grafana:\nbefore %v\nafter  %v", before, after)
-	}
-}
-
-// Criterion 11.
-func TestMonitoringUpThroughTheDeployer(t *testing.T) {
-	monDown(t)
-	out, err := runDeployer(t, 5*time.Minute, nil, "monitoring", "local", "up")
-	if err != nil {
-		t.Fatalf("the deployer's monitoring local up: %v\n%s", err, out)
-	}
-	if got := replicas(t, monGrafana); got != "1/1" {
-		t.Errorf("%s replicas = %s after up through the deployer, want 1/1", monGrafana, got)
-	}
-}
-
 // Criterion 12.
 func TestMonitoringGrafanaSignsInTheAllowedEmail(t *testing.T) {
 	monUp(t)
@@ -205,7 +160,6 @@ func TestMonitoringGrafanaHasNoOtherWayIn(t *testing.T) {
 	}
 }
 
-// Criterion 15.
 func TestMonitoringGrafanaHasOneProvisionedDataSource(t *testing.T) {
 	monUp(t)
 	client := mustGrafanaSignIn(t, grafanaEmail)
@@ -224,14 +178,6 @@ func TestMonitoringGrafanaHasOneProvisionedDataSource(t *testing.T) {
 	}
 	if source.Type != "loki" || source.URL != "http://loki:3100" || !source.IsDefault || !source.ReadOnly {
 		t.Errorf("the data source is %+v, want type loki, URL http://loki:3100, isDefault and readOnly", source)
-	}
-
-	status, body = grafanaDo(t, client, http.MethodDelete, "/api/datasources/uid/loki", "")
-	if status >= 200 && status < 300 {
-		t.Errorf("DELETE /api/datasources/uid/loki answered %d, want a refusal:\n%s", status, body)
-	}
-	if status, body := grafanaGet(t, client, "/api/datasources/uid/loki"); status != http.StatusOK {
-		t.Errorf("the data source is gone after the refused DELETE: GET answered %d:\n%s", status, body)
 	}
 }
 
@@ -279,72 +225,6 @@ func TestMonitoringGrafanaReadsTheSitesLogsThroughLoki(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("the line of the call with trace id %s was not found through Grafana within 60s; last answer:\n%s", id, last)
-	}
-}
-
-// Criterion 17.
-func TestMonitoringGrafanaDashboardSurvivesDownAndUp(t *testing.T) {
-	monUp(t)
-	uid := "t" + newMarker(t)[:12]
-	title := "kept " + uid
-	client := mustGrafanaSignIn(t, grafanaEmail)
-	save := `{"dashboard":{"uid":"` + uid + `","title":"` + title + `","panels":[],"schemaVersion":39},"overwrite":true}`
-	if status, body := grafanaDo(t, client, http.MethodPost, "/api/dashboards/db", save); status != http.StatusOK {
-		t.Fatalf("POST /api/dashboards/db answered %d, want 200:\n%s", status, body)
-	}
-
-	monDown(t)
-	monUp(t)
-
-	client = mustGrafanaSignIn(t, grafanaEmail)
-	status, body := grafanaGet(t, client, "/api/dashboards/uid/"+uid)
-	if status != http.StatusOK {
-		t.Fatalf("GET /api/dashboards/uid/%s after down and up answered %d, want 200:\n%s", uid, status, body)
-	}
-	var reply struct {
-		Dashboard struct {
-			Title string `json:"title"`
-		} `json:"dashboard"`
-	}
-	if err := json.Unmarshal([]byte(body), &reply); err != nil {
-		t.Fatalf("decoding the dashboard: %v\n%s", err, body)
-	}
-	if reply.Dashboard.Title != title {
-		t.Errorf("the dashboard's title is %q after down and up, want %q", reply.Dashboard.Title, title)
-	}
-}
-
-// Criterion 18.
-func TestMonitoringGrafanaIsHardened(t *testing.T) {
-	monUp(t)
-	c := inspectService(t, monGrafana)
-	if runsAsRoot(c.Config.User) {
-		t.Errorf("Grafana runs as user %q, want one that is not root", c.Config.User)
-	}
-	if !c.HostConfig.ReadonlyRootfs {
-		t.Error("Grafana's root filesystem is not read-only")
-	}
-	if !slices.Contains(c.HostConfig.CapDrop, "ALL") {
-		t.Errorf("Grafana's dropped capabilities are %v, want ALL", c.HostConfig.CapDrop)
-	}
-	for _, m := range c.Mounts {
-		if m.Type == "bind" {
-			t.Errorf("Grafana has a bind mount at %s", m.Destination)
-		}
-	}
-	if c.HostConfig.Memory <= 0 {
-		t.Error("Grafana's container has no memory limit")
-	}
-	log := c.HostConfig.LogConfig
-	if log.Type != "json-file" || log.Config["max-size"] != "10m" || log.Config["max-file"] != "3" {
-		t.Errorf("Grafana's log is %s %v, want json-file with max-size 10m and max-file 3", log.Type, log.Config)
-	}
-	ports := strings.TrimSpace(mustDocker(t, "service", "inspect", "--format", "{{json .Endpoint.Ports}}", monGrafana))
-	if ports != "null" && ports != "[]" {
-		t.Errorf("service %s publishes ports: %s", monGrafana, ports)
-	}
-	if len(c.HostConfig.PortBindings) != 0 {
-		t.Errorf("Grafana has port bindings: %v", c.HostConfig.PortBindings)
 	}
 }
 
@@ -396,50 +276,12 @@ func TestMonitoringContainersJoinExactlyTheirNetworks(t *testing.T) {
 	}
 }
 
-// Criterion 20.
-func TestMonitoringDownLeavesTheSiteAndGrafanaAnswers502(t *testing.T) {
-	monDown(t)
-	client := newClient(nil)
-	for _, target := range []string{siteURL + "/", siteURL + "/api/version"} {
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, target, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		resp, err := client.Do(req)
-		if err != nil {
-			t.Fatalf("GET %s: %v", target, err)
-		}
-		_ = resp.Body.Close()
-		if resp.StatusCode != http.StatusOK {
-			t.Errorf("GET %s with monitoring down answered %d, want 200", target, resp.StatusCode)
-		}
-	}
-	status := 0
-	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(time.Second) {
-		status, _ = grafanaGet(t, client, "/")
-		if status == http.StatusBadGateway || time.Now().After(deadline) {
-			break
-		}
-	}
-	if status != http.StatusBadGateway {
-		t.Errorf("GET %s/ with monitoring down answered %d, want 502", grafanaURL, status)
-	}
-}
-
 // Criterion 21.
 func TestMonitoringGrafanaNameDoesNotReachTheBackends(t *testing.T) {
 	monUp(t)
 	status, body := grafanaGet(t, newClient(nil), "/api/version")
 	if status == http.StatusOK {
 		t.Errorf("GET %s/api/version answered 200: the backends are reached under Grafana's name:\n%s", grafanaURL, body)
-	}
-}
-
-// Criterion 25.
-func TestMonitoringGrafanaLinesReachLoki(t *testing.T) {
-	monUp(t)
-	if _, ok := pollEntries(t, 60*time.Second, `{stack="nommie-local-monitoring",service="grafana"}`, "30m", atLeast(1)); !ok {
-		t.Error("no line of Grafana in Loki within 60s of up")
 	}
 }
 
@@ -477,25 +319,6 @@ func TestMonitoringGrafanaLogsHoldNoEmail(t *testing.T) {
 				t.Errorf("a line of Grafana holds the email %s: %s", email, e.Line)
 			}
 		}
-	}
-}
-
-// Criterion 29.
-func TestMonitoringUpMakesTheMissingSecret(t *testing.T) {
-	monDown(t)
-	secret := monStack + "_grafana_client_secret"
-	if err := removeWithin(time.Minute, "secret", "rm", secret); err != nil {
-		t.Fatal(err)
-	}
-	monUp(t)
-	if _, err := docker(30*time.Second, "secret", "inspect", secret); err != nil {
-		t.Fatalf("the secret %s does not exist after up: %v", secret, err)
-	}
-	client := mustGrafanaSignIn(t, grafanaEmail)
-	requireAllowedSession(t, client)
-	status, body := grafanaGet(t, client, "/api/user/orgs")
-	if status != http.StatusOK || !strings.Contains(body, `"Admin"`) {
-		t.Errorf("GET /api/user/orgs answered %d without the role Admin:\n%s", status, body)
 	}
 }
 

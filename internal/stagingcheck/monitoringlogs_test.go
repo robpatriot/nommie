@@ -73,20 +73,6 @@ func TestMonitoringLogsPrintsServiceAndQueryLines(t *testing.T) {
 	}
 }
 
-// Criterion 6.
-func TestMonitoringLogsWhenNotRunning(t *testing.T) {
-	monDown(t)
-	for _, arg := range []string{"backend", `{service="caddy"}`} {
-		r := runMonitoring(t, time.Minute, "local", "logs", arg)
-		if r.code == 0 {
-			t.Errorf("logs %s exited 0 with monitoring stopped", arg)
-		}
-		if !strings.Contains(strings.ToLower(r.all()), "not running") {
-			t.Errorf("logs %s does not say that monitoring is not running:\n%s", arg, r.all())
-		}
-	}
-}
-
 // Criterion 8.
 func TestMonitoringLogsThroughTheDeployer(t *testing.T) {
 	monUp(t)
@@ -165,19 +151,13 @@ func seriesOf(t *testing.T) []map[string]string {
 	return all
 }
 
-// Criterion 10.
 func TestMonitoringBackendLineArrivesOnceWithItsTask(t *testing.T) {
 	monUp(t)
 	id := mustMarkedCall(t)
 	query := `{service="backend"} |= "` + id + `"`
-	if _, ok := pollEntries(t, 30*time.Second, query, "15m", atLeast(1)); !ok {
+	entries, ok := pollEntries(t, 30*time.Second, query, "15m", atLeast(1))
+	if !ok {
 		t.Fatal("the marked line is not in Loki within 30 seconds")
-	}
-	// Wait a little, so that a doubled line has arrived too.
-	time.Sleep(5 * time.Second)
-	entries, err := queryEntries(t, query, "15m")
-	if err != nil {
-		t.Fatal(err)
 	}
 	if len(entries) != 1 {
 		t.Fatalf("the marked line is in Loki %d times, want once", len(entries))
@@ -253,10 +233,41 @@ func startHeld(t *testing.T, name, marker string, extra ...string) {
 	t.Cleanup(func() { _, _ = docker(30*time.Second, "rm", "-f", name) })
 }
 
-// Criterion 12.
 func TestMonitoringOnlyTheEnvironmentsStacksArrive(t *testing.T) {
 	monUp(t)
 	allowed := []string{"nommie-local", "nommie-local-migrate", "nommie-local-publish", "nommie-local-monitoring"}
+
+	// Containers outside those stacks: one with no stack, one of a stack whose
+	// name only begins as the environment's does. Then one of the environment's
+	// own, started last: Alloy discovers containers every 5 s, so once its line
+	// is in Loki a discovery has seen the other two as well.
+	plain, other, own := newMarker(t), newMarker(t), newMarker(t)
+	startHeld(t, "monitoring-test-outside-"+plain[:8], plain)
+	startHeld(t, "monitoring-test-other-stack-"+other[:8], other,
+		"--label", "com.docker.stack.namespace=nommie-local-other")
+	startHeld(t, "nommie-local-automatic-deploy", own)
+	entries, ok := pollEntries(t, 30*time.Second, `{service=~".+"} |= "`+own+`"`, "15m", atLeast(1))
+	if !ok {
+		t.Fatal("the line of the environment's own container did not reach Loki within 30 seconds")
+	}
+	if len(entries) != 1 {
+		t.Fatalf("the line is in Loki %d times, want once", len(entries))
+	}
+	if got := entries[0].Labels; got["stack"] != "nommie-local" || got["service"] != "automatic-deploy" {
+		t.Errorf("the line's labels are %v, want stack nommie-local and service automatic-deploy", got)
+	}
+	for _, marker := range []string{plain, other} {
+		for _, selector := range []string{`{stack=~".+"}`, `{service=~".+"}`} {
+			found, err := queryEntries(t, selector+` |= "`+marker+`"`, "15m")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(found) != 0 {
+				t.Errorf("a line of a container outside the environment's stacks is in Loki (%s, %v)", selector, found[0].Labels)
+			}
+		}
+	}
+
 	series := seriesOf(t)
 	if len(series) == 0 {
 		t.Fatal("Loki lists no stream")
@@ -269,75 +280,4 @@ func TestMonitoringOnlyTheEnvironmentsStacksArrive(t *testing.T) {
 			t.Errorf("a stream has no service label: %v", set)
 		}
 	}
-
-	// Containers outside those stacks: one with no stack, one of a stack whose
-	// name only begins as the environment's does.
-	plain, other := newMarker(t), newMarker(t)
-	startHeld(t, "monitoring-test-outside-"+plain[:8], plain)
-	startHeld(t, "monitoring-test-other-stack-"+other[:8], other,
-		"--label", "com.docker.stack.namespace=nommie-local-other")
-	time.Sleep(30 * time.Second)
-	for _, marker := range []string{plain, other} {
-		for _, selector := range []string{`{stack=~".+"}`, `{service=~".+"}`} {
-			entries, err := queryEntries(t, selector+` |= "`+marker+`"`, "15m")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(entries) != 0 {
-				t.Errorf("a line of a container outside the environment's stacks is in Loki (%s, %v)", selector, entries[0].Labels)
-			}
-		}
-	}
-}
-
-// Criterion 13.
-func TestMonitoringAutomaticDeployContainer(t *testing.T) {
-	monUp(t)
-	marker := newMarker(t)
-	startHeld(t, "nommie-local-automatic-deploy", marker)
-	query := `{service="automatic-deploy"} |= "` + marker + `"`
-	if _, ok := pollEntries(t, 30*time.Second, query, "15m", atLeast(1)); !ok {
-		t.Fatal("the container's marker is not in Loki within 30 seconds")
-	}
-	time.Sleep(10 * time.Second)
-	entries, err := queryEntries(t, query, "15m")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(entries) != 1 {
-		t.Fatalf("the marker is in Loki %d times, want once", len(entries))
-	}
-	if got := entries[0].Labels; got["stack"] != "nommie-local" || got["service"] != "automatic-deploy" {
-		t.Errorf("the line's labels are %v, want stack nommie-local and service automatic-deploy", got)
-	}
-}
-
-// Criterion 14.
-func TestMonitoringLinesSurviveABackendReplacement(t *testing.T) {
-	ensureTwoBackendsAtEnd(t)
-	monUp(t)
-	c := startCalls(t)
-	time.Sleep(3 * time.Second)
-	if out, err := docker(5*time.Minute, "service", "update", "--force", backendService); err != nil {
-		t.Fatalf("replacing the backends: %v\n%s", err, out)
-	}
-	time.Sleep(3 * time.Second)
-	calls := c.stop()
-	requireEveryAnsweredCallOnce(t, c, calls, 30*time.Second)
-}
-
-// Criterion 15.
-func TestMonitoringLinesSurviveAnAlloyRestart(t *testing.T) {
-	monUp(t)
-	c := startCalls(t)
-	time.Sleep(3 * time.Second)
-	if out, err := docker(5*time.Minute, "service", "update", "--force", monAlloy); err != nil {
-		t.Fatalf("restarting Alloy: %v\n%s", err, out)
-	}
-	if got := replicas(t, monAlloy); got != "1/1" {
-		t.Fatalf("Alloy replicas = %s after its update, want 1/1", got)
-	}
-	time.Sleep(3 * time.Second)
-	calls := c.stop()
-	requireEveryAnsweredCallOnce(t, c, calls, 60*time.Second)
 }

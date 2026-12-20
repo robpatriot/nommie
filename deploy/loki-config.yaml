@@ -33,6 +33,12 @@ schema_config:
         # Retention needs a daily index.
         period: 24h
 
+ingester:
+  lifecycler:
+    # One instance on an in-memory ring has no ring to settle into: report
+    # ready as soon as it is.
+    min_ready_duration: 0s
+
 compactor:
   working_directory: /loki/compactor
   retention_enabled: true
