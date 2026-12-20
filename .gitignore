@@ -8,3 +8,5 @@ node_modules/
 **/testdata/rapid/
 # A public environment's values: the site's name and personal emails.
 /deploy/*.env
+# What scripts/test-timings gathers: stale between bursts of work.
+/.test-timings/
