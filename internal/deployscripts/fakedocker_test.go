@@ -42,6 +42,16 @@ import (
 //	                     waiting
 //	DOCKER_CONFIG_CREATE_WAIT the same for `config create`, recorded in
 //	                     DOCKER_STATE/config-create-waiting
+//	DOCKER_CADDY_CONTAINERS how many running containers `ps -q` finds for a
+//	                     Caddy service, 1 when unset
+//	DOCKER_CADDY_REFUSE  set: `caddy reload` in Caddy's container fails,
+//	                     printing this
+//
+// Caddy's volume, /etc/caddy, is the folder DOCKER_STATE/caddy
+// (engine.caddyVolume). `exec` in one of Caddy's containers runs the command
+// itself with that path put for /etc/caddy, chown doing nothing, so that a
+// test reads what the volume holds; `caddy reload` succeeds when the file it
+// names is there.
 //
 // A service kept under DOCKER_STATE (engine.setService) answers with its
 // image, its labels, its replicas and its running tasks. Any service answers
@@ -266,6 +276,42 @@ case "$verb $noun" in
       if [ "$failing" = "${!#}" ]; then echo "fake docker: pulling ${!#} fails" >&2; exit 1; fi
     done
     ;;
+  "ps -q")
+    case " $* " in
+      *" label=com.docker.swarm.service.name="*"_caddy "*)
+        for ((i = 1; i <= ${DOCKER_CADDY_CONTAINERS:-1}; i++)); do echo "caddy-container$i"; done
+        ;;
+    esac
+    ;;
+  exec\ *)
+    shift
+    while [ $# -gt 0 ]; do
+      case $1 in
+        -i) shift ;;
+        -u) shift 2 ;;
+        *) break ;;
+      esac
+    done
+    id=$1
+    shift
+    [[ $id == caddy-container* ]] || { echo "Error response from daemon: No such container: $id" >&2; exit 1; }
+    args=("${@//\/etc\/caddy/$state/caddy}")
+    if [ "${args[0]}" = caddy ]; then
+      if [ -n "${DOCKER_CADDY_REFUSE:-}" ]; then echo "$DOCKER_CADDY_REFUSE" >&2; exit 1; fi
+      config= prev=
+      for a in "${args[@]}"; do
+        if [ "$prev" = --config ]; then config=$a; fi
+        prev=$a
+      done
+      [ -f "$config" ] || { echo "reading config from file: open $config: no such file or directory" >&2; exit 1; }
+      exit 0
+    fi
+    # The files are root's in the real volume; here they stay the test's.
+    chown() { :; }
+    export -f chown
+    if [ "${args[0]}" = sh ]; then args[0]=bash; fi
+    exec "${args[@]}"
+    ;;
   "ps --all" | "ps -a")
     filter= prev=
     for a in "$@"; do
@@ -403,7 +449,58 @@ func (e *engine) fresh() {
 	if err := os.MkdirAll(e.state, 0o755); err != nil {
 		e.tb.Fatal(err)
 	}
+	if err := os.MkdirAll(e.caddyVolume(), 0o755); err != nil {
+		e.tb.Fatal(err)
+	}
 	e.vars = map[string]string{"DOCKER_NETWORK_UP": "1"}
+}
+
+// caddyVolume is the folder that stands for Caddy's volume, /etc/caddy. It
+// starts empty, as a new volume does.
+func (e *engine) caddyVolume() string { return filepath.Join(e.state, "caddy") }
+
+// addCaddySet puts a set of Caddy's files in its volume, as an earlier
+// deploy left it, and when current is true names it in current.
+func (e *engine) addCaddySet(name string, current bool) {
+	e.tb.Helper()
+	dir := filepath.Join(e.caddyVolume(), name)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		e.tb.Fatal(err)
+	}
+	for _, file := range caddyFiles {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte("# earlier\n"), 0o644); err != nil {
+			e.tb.Fatal(err)
+		}
+	}
+	if current {
+		if err := os.WriteFile(filepath.Join(e.caddyVolume(), "current"), []byte(name+"\n"), 0o644); err != nil {
+			e.tb.Fatal(err)
+		}
+	}
+}
+
+// caddyEntries lists what the volume holds at its top, hidden entries
+// included.
+func (e *engine) caddyEntries() []string {
+	e.tb.Helper()
+	entries, err := os.ReadDir(e.caddyVolume())
+	if err != nil {
+		e.tb.Fatal(err)
+	}
+	var out []string
+	for _, entry := range entries {
+		out = append(out, entry.Name())
+	}
+	return out
+}
+
+// caddyCurrent reads current from the volume, and whether there is one.
+func (e *engine) caddyCurrent() (string, bool) {
+	body, err := os.ReadFile(filepath.Join(e.caddyVolume(), "current"))
+	if err != nil {
+		return "", false
+	}
+	return strings.TrimSpace(string(body)), true
 }
 
 func (e *engine) set(key, value string) { e.vars[key] = value }
@@ -732,6 +829,32 @@ func (st *stage) caddyTag() string {
 		st.tb.Fatal(err)
 	}
 	return hash12(string(body))
+}
+
+// caddyFiles are the files of a set in Caddy's volume, in the order the
+// set's name is taken over them.
+var caddyFiles = []string{"Caddyfile", "dynamic-dns", "grafana-site"}
+
+// caddySet is the name the deploy gives the stage's set of Caddy's files for
+// the differences, local or public: a hash over each file's hash and name,
+// as sha256sum lists them.
+func (st *stage) caddySet(differences string) string {
+	st.tb.Helper()
+	var list strings.Builder
+	for _, file := range caddyFiles {
+		source := file
+		if file != "Caddyfile" {
+			source += "." + differences
+		}
+		body, err := os.ReadFile(filepath.Join(st.deploy, source))
+		if err != nil {
+			st.tb.Fatal(err)
+		}
+		sum := sha256.Sum256(body)
+		list.WriteString(hex.EncodeToString(sum[:]))
+		list.WriteString("  " + file + "\n")
+	}
+	return hash12(list.String())
 }
 
 func readExample(tb testing.TB) string {

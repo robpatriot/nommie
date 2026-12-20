@@ -76,7 +76,7 @@ func TestPollerServiceOfPublicStack(t *testing.T) {
 				"SITE_ACCEPTS="+accepts,
 				"IMAGE_PREFIX=registry.example.test/owner/", "IMAGE_TAG=0123abc", "CADDY_TAG=caddytag",
 				"BACKEND_REPLICAS=1", "STACK=nommie-staging", "DIFFERENCES=public",
-				"CADDYFILE_HASH=hash", "DYNAMIC_DNS_HASH=hash", "GRAFANA_SITE_HASH=hash", "DEPLOY_ENVIRONMENT=staging",
+				"DEPLOY_ENVIRONMENT=staging",
 				"POLLER_REPLICAS=1")
 			cmd.WaitDelay = 5 * time.Second
 			out, err := cmd.CombinedOutput()

@@ -1,6 +1,6 @@
 # 64. Every service of the main stack rolls back a failed update
 
-Status: accepted, on 2026-12-20
+Status: accepted, on 2026-12-20; amended on 2026-12-20
 
 ## Context
 When an update of a service fails, Swarm by default pauses it. A paused
@@ -47,8 +47,9 @@ the definition restores the label too.
 - A failed update leaves each service as it was before the deploy, and
   nothing on the service names the broken version.
 - A failed deploy holds the lock while Swarm rolls back, usually about ten
-  seconds longer. A rollback of Caddy can take a minute more, with the site
-  down: Caddy stops before its replacement starts, and its port is in host
+  seconds longer. A rollback of Caddy, which follows only a change of its
+  image or environment since a new Caddyfile is reloaded (record 65), can
+  take a minute more, with the site down: Caddy stops before its replacement starts, and its port is in host
   mode, so a task its restart policy makes on the broken definition is
   never placed, and Swarm's rollback waits its fixed one-minute timeout for
   that task to stop. Whether the task appears depends on timing.

@@ -28,8 +28,6 @@ checkout=$(cd .. && pwd -P)
 # The differences allowed between the main stacks, as patterns of the
 # flattened paths below.
 ALLOWED=(
-  '^configs\.dynamic-dns\.file$'
-  '^configs\.grafana-site\.file$'
   '^services\.backend\.environment\.(PUBLIC_URL|OIDC_ISSUER_URL|GOOGLE_CLIENT_ID|ALLOWED_EMAILS|ADMIN_EMAIL)$'
   '^services\.caddy\.environment\.(SITE_ADDRESS|DNS_ZONE|DNS_LABEL)$'
   '^services\.caddy\.ports\.'
@@ -39,7 +37,7 @@ ALLOWED=(
 
 # The same deploy settings on every side, so that only the files differ.
 export IMAGE_PREFIX= IMAGE_TAG=check CADDY_TAG=check BACKEND_REPLICAS=1 STACK=nommie-check
-export CADDYFILE_HASH=check DYNAMIC_DNS_HASH=check GRAFANA_SITE_HASH=check DEPLOY_ENVIRONMENT=check
+export DEPLOY_ENVIRONMENT=check
 export LOKI_CONFIG_HASH=check ALLOY_CONFIG_HASH=check GRAFANA_CONFIG_HASH=check GRAFANA_DATASOURCES_HASH=check
 unset MIGRATE_DATABASE_URL DEPLOY_STARTED_BY
 while read -r name; do unset "$name"; done < <(compgen -v SITE_)

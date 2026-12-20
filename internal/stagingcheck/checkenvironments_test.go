@@ -46,8 +46,8 @@ func TestCheckEnvironmentsRequiresRollbacks(t *testing.T) {
 	}{
 		{
 			"Caddy pauses", "stack.yaml",
-			"      - caddy-data:/data\n    deploy:\n      update_config:\n        failure_action: rollback\n",
-			"      - caddy-data:/data\n    deploy:\n      update_config:\n        failure_action: pause\n",
+			"      - caddy-config:/etc/caddy\n    deploy:\n      update_config:\n        failure_action: rollback\n",
+			"      - caddy-config:/etc/caddy\n    deploy:\n      update_config:\n        failure_action: pause\n",
 			"caddy does not roll back",
 		},
 		{

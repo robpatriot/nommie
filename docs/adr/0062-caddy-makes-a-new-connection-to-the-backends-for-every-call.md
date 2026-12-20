@@ -1,6 +1,6 @@
 # 62. Caddy makes a new connection to the backends for every call
 
-Status: accepted, on 2026-12-19
+Status: accepted, on 2026-12-19; amended on 2026-12-20
 
 ## Context
 Caddy passes `/api` to the backends by the service's name, one virtual
@@ -38,6 +38,6 @@ the fault absent while connections are kept.
   spread over the backends.
 - Each call pays for one new connection, on the host's own network. Streams
   are unaffected: each already has a connection of its own.
-- A deploy replaces Caddy only when its image or its Caddyfile changed, so
-  the first deploy of this rule to an environment restarts Caddy once and
-  drops every connection for a few seconds.
+- A deploy replaces Caddy only when its image or its environment changes;
+  it takes a new Caddyfile by a reload that keeps its connections (record
+  65).

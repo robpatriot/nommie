@@ -164,8 +164,19 @@ the DNS challenge, and dynamic DNS, which keeps the site's record on the
 connection's address. `deploy/Dockerfile.caddy` pins every version. The
 image is tagged with the first twelve characters of the file's SHA-256, not
 the commit, so a deploy replaces Caddy, dropping every connection, only when
-Caddy changed. CI keeps it in its cache. Dependabot does not cover it:
-update its versions by hand.
+the image or Caddy's environment changed. CI keeps it in its cache.
+Dependabot does not cover it: update its versions by hand.
+
+The Caddyfile and the two files it imports are not in the image. Each
+deploy copies them into Caddy's volume, `caddy-config` at `/etc/caddy`, and
+has the running Caddy reload them (step 4 of a deploy). Each set sits in a
+folder named after a hash of its contents, and `/etc/caddy/current` names
+the set last loaded. The image starts Caddy from the set `current` names,
+or, with no `current`, as on a new volume, from an empty configuration that
+serves nothing until the first deploy's reload. Every file in the volume is
+root's, and Caddy only reads them. Caddy's admin endpoint is on
+`localhost:2019` in Caddy's own network namespace, which only a process in
+its container, the deploy's `docker exec`, reaches.
 
 The dynamic DNS block is in `deploy/dynamic-dns.public`, which the Caddyfile
 imports into its global options. Local staging imports
@@ -268,13 +279,24 @@ the script's.
    as their update does. The deploy waits for the rollback to end, up to
    120 seconds from when it first sees one (`ROLLBACK_TIMEOUT`), holding
    the lock, then fails naming each service rolled back, or still rolling
-   back as a timeout, and runs no later step. A rollback of Caddy can take
-   over a minute, with the site down: Swarm sometimes waits a fixed minute
-   for a task of Caddy's restart policy that it never places, its port
-   being in host mode. An update or a rollback that
+   back as a timeout, and runs no later step. A rollback of Caddy, after a
+   change of its image or environment, can take over a minute, with the
+   site down: Swarm sometimes waits a fixed minute for a task of Caddy's
+   restart policy that it never places, its port being in host mode. An
+   update or a rollback that
    Swarm pauses fails the deploy, naming the service and the state, as
    soon as no other service is rolling back, without waiting for other
-   updates;
+   updates.
+   Once the stack has converged, the deploy copies the Caddyfile and the
+   environment's `dynamic-dns.*` and `grafana-site.*` into Caddy's volume
+   through its one running container, unless that set is already there,
+   and has Caddy reload them, which drops no connection. When Caddy
+   accepts the set, `current` names it and every other set is removed.
+   When it refuses, it goes on serving the set from before and `current`
+   is unchanged; the deploy removes the set it copied and fails within
+   seconds, naming the Caddy service with Caddy's own error, and runs no
+   later step. A deploy by a person is then held, since its update of the
+   main stack has set the label;
 5. the publish job, and its result;
 6. the page and a signed-out `GetMe`, asked through Caddy at the site's
    name and port but on the host's own address, for up to 180 seconds:
@@ -331,7 +353,8 @@ replaced just now. Files are removed only by a publish.
 ## What Caddy serves
 
 `deploy/Caddyfile` serves every environment; its address comes from the
-Caddy service's `SITE_ADDRESS`.
+Caddy service's `SITE_ADDRESS`. A deploy hands it to the running Caddy by a
+reload (above, "Caddy's image").
 
 - `/api/*` goes to the backends by the service's name, unbuffered so a
   stream's messages pass at once. Swarm picks a backend for each
