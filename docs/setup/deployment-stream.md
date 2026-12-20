@@ -9,8 +9,8 @@ Steps 9 to 12 are finished, built on public staging because the production
 host cannot be reached for now. Two pieces of work come next, in an order
 settled when the next deployment work starts:
 
-- "Caddy takes a new Caddyfile by reload" below, a unit of its own with a
-  design session, which reinstates a skipped deploy test;
+- "Caddy takes a new Caddyfile by reload" below, a unit of its own, which
+  reinstates a skipped deploy test;
 - improvements to the deployment process, from "Ideas" below, whose first
   session decides which to take up.
 
@@ -21,10 +21,6 @@ The production host, which an external party may provide, is touched only
 in step 13; all other work on deployment is done on the development
 machine. `docs/deployment-host.md` says what is always needed of the host
 and what has a fallback.
-
-**Every session of this work runs on Opus.** Whether a unit has a design
-session of its own, and whether any of its work runs on Fable, is decided
-for each unit when it starts.
 
 ## Ideas
 
@@ -67,8 +63,7 @@ commit and deployed by its own scripts (`scripts/test`,
 
 The proposal: the release test checks out, builds and deploys each version
 itself, and `deploy-version` and `internal/deployscripts/deployversion_test.go`
-are removed, so `deploy/` keeps one way to deploy. A code change, so it
-needs a design session and a plan. Points for that design:
+are removed, so `deploy/` keeps one way to deploy. Points for its design:
 
 - The release test is the main proof that a deploy keeps games playing;
   it must prove the same after the change.
@@ -80,7 +75,7 @@ needs a design session and a plan. Points for that design:
 
 ## Caddy takes a new Caddyfile by reload
 
-Not designed yet: a code change, so it needs a design session and a plan.
+Not designed yet.
 `TestDeployWithBrokenCaddyfileFails` (`internal/stagingcheck/deploy_test.go`)
 is skipped until this is done, and reinstated by it, its expectations
 rewritten to suit.

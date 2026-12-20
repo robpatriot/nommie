@@ -1,6 +1,6 @@
 ---
 name: plan-reader
-description: Reads a finished plan cold and lists what an implementer could not do from it without guessing. Use only at the end of a design session, before the plan is presented for approval. Not for reviewing code or judging a design.
+description: Reads a finished plan cold and lists what an implementer could not do from it without guessing. Use only once a plan is written, before it is presented for approval. Not for reviewing code or judging a design.
 tools: Read, Grep, Glob
 model: opus
 ---
