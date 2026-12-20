@@ -229,7 +229,8 @@
     },
     "actions": {
       "title": "Quick actions",
-      "copy": "Copy invite link"
+      "copy": "Copy invite link",
+      "copyKicker": "Share link"
     },
     "seats": {
       "title": "Seating",
@@ -262,6 +263,7 @@
   "room": {
     "leave": {
       "button": "Leave",
+      "kicker": "Leave game",
       "title": "Leave this game?",
       "pregame": "Your seat will be free for someone else.",
       "pregameLast": "You’re the last player here, so leaving will delete this game.",
@@ -276,6 +278,7 @@
     },
     "delete": {
       "button": "Delete game",
+      "kicker": "Can’t be undone",
       "title": "Delete this game?",
       "body": "It will be removed for everyone, and can’t be brought back.",
       "confirm": "Delete game",

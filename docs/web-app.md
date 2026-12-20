@@ -325,7 +325,10 @@ reload at its next wake-up or reconnect.
   test checks the contrast against both
   ends of its shading: 4.5 to 1 for the ranks, which are text, and 3 to 1
   for the suits' symbols, which are graphics.
-- Buttons take their look from `web/src/styles/controls.module.css`.
+- Buttons take their look from `web/src/styles/controls.module.css`:
+  `button` filled with the accent, `quiet` an outline on the surface, and
+  `danger` filled with the danger colour. The game room's quick actions are
+  tiles instead (`docs/game-room.md`).
 - **Nothing changes at a set width or height of the window.** A component
   changes by the space it has, and smoothly where it can: sizes scale
   between a least and a most, and what does not fit gives way by the

@@ -1,5 +1,5 @@
+/* Taking a seat back, a button of its own above the tiles. */
 .actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: var(--space-2);
 }

@@ -2,7 +2,7 @@
 import { act, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Seat, type GameSnapshot } from "../gen/nommie/v1/game_pb";
-import controls from "../styles/controls.module.css";
+import tiles from "./ActionTile.module.css";
 import {
   driveStreams,
   emptyLobby,
@@ -45,8 +45,8 @@ const deleteButton = () =>
 const leaveButton = () =>
   screen.getByRole("button", { name: t("room.leave.button") });
 
-/** Every class the shared `danger` name stands for (it may compose others). */
-const dangerClasses = () => (controls.danger ?? "").split(" ").filter(Boolean);
+/** The class only the delete tile carries: the first its name stands for. */
+const deleteClass = () => (tiles.delete ?? "").split(" ")[0] ?? "";
 
 describe("the Delete game button", () => {
   const rooms = [
@@ -63,20 +63,22 @@ describe("the Delete game button", () => {
     ["Game Over", () => finishedGame({ viewer: Seat.SEAT_1 })],
   ] as const;
 
-  it.each(rooms)(
-    "carries the shared danger class on %s",
-    async (_where, game) => {
-      await roomShowing(game());
-      expect(dangerClasses().length).toBeGreaterThan(0);
-      for (const name of dangerClasses()) {
-        expect(deleteButton().classList.contains(name)).toBe(true);
-      }
-    },
-  );
+  it.each(rooms)("is the delete tile on %s", async (_where, game) => {
+    await roomShowing(game());
+    expect(deleteClass()).not.toBe("");
+    expect(deleteButton().classList.contains(deleteClass())).toBe(true);
+  });
+
+  it.each(rooms)("is described by its warning on %s", async (_where, game) => {
+    await roomShowing(game());
+    const id = deleteButton().getAttribute("aria-describedby") ?? "";
+    expect(document.getElementById(id)?.textContent).toBe(
+      t("room.delete.kicker"),
+    );
+  });
 
   it.each(rooms)("leaves Leave without it on %s", async (_where, game) => {
     await roomShowing(game());
-    const own = dangerClasses()[0] ?? "";
-    expect(leaveButton().classList.contains(own)).toBe(false);
+    expect(leaveButton().classList.contains(deleteClass())).toBe(false);
   });
 });

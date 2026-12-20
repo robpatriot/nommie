@@ -13,8 +13,10 @@ import { PlayerName } from "../table/PlayerName";
 import { useNameWords } from "../table/PlayView";
 import { seatNames, type SeatName } from "../table/seatNames";
 import type { Notice } from "../toast/toasts";
+import { ActionTile } from "./ActionTile";
 import { DeleteButton, LeaveButton, type RoomControl } from "./RoomButtons";
 import controls from "../styles/controls.module.css";
+import tiles from "./ActionTile.module.css";
 import styles from "./Setup.module.css";
 
 const SEATS = [Seat.SEAT_1, Seat.SEAT_2, Seat.SEAT_3, Seat.SEAT_4] as const;
@@ -351,14 +353,13 @@ function QuickActions({
   return (
     <div className={styles.panel}>
       <h2 className={styles.label}>{t("title")}</h2>
-      <div className={styles.buttons}>
-        <button
-          type="button"
-          className={controls.quiet}
+      <div className={tiles.tiles}>
+        <ActionTile
+          kind="share"
+          kicker={t("copyKicker")}
+          label={t("copy")}
           onClick={() => void copy()}
-        >
-          {t("copy")}
-        </button>
+        />
         <LeaveButton
           control={control}
           body={
@@ -368,10 +369,9 @@ function QuickActions({
                 : "pregame"
               : null
           }
-          className={controls.quiet}
         />
         {(pregame.viewerIsHost || user.admin) && (
-          <DeleteButton control={control} className={controls.danger} />
+          <DeleteButton control={control} />
         )}
       </div>
     </div>

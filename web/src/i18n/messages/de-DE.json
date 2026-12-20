@@ -229,7 +229,8 @@
     },
     "actions": {
       "title": "Schnellaktionen",
-      "copy": "Einladungslink kopieren"
+      "copy": "Einladungslink kopieren",
+      "copyKicker": "Link teilen"
     },
     "seats": {
       "title": "Sitzordnung",
@@ -262,6 +263,7 @@
   "room": {
     "leave": {
       "button": "Verlassen",
+      "kicker": "Spiel verlassen",
       "title": "Dieses Spiel verlassen?",
       "pregame": "Dein Platz wird für jemand anderen frei.",
       "pregameLast": "Du bist der letzte Spieler hier, daher wird dieses Spiel gelöscht, wenn du gehst.",
@@ -276,6 +278,7 @@
     },
     "delete": {
       "button": "Spiel löschen",
+      "kicker": "Nicht rückgängig zu machen",
       "title": "Dieses Spiel löschen?",
       "body": "Es wird für alle entfernt und lässt sich nicht wiederherstellen.",
       "confirm": "Spiel löschen",

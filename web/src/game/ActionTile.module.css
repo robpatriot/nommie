@@ -1,0 +1,111 @@
+/* The room's quick actions, side by side where they fit, else stacked. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, var(--tile-width)), 1fr)
+  );
+  gap: var(--space-2);
+}
+
+.tile {
+  --tile-tint: var(--color-accent);
+  --tile-ink: var(--color-accent-strong);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-large);
+  background: color-mix(in srgb, var(--color-background) 40%, transparent);
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.share {
+  composes: tile;
+}
+
+.leave,
+.delete {
+  composes: tile;
+  --tile-tint: var(--color-danger);
+  --tile-ink: var(--color-danger);
+}
+
+/*
+ * A one-word heading can be wider than a narrow tile: it is hyphenated
+ * where the language allows, and broken anywhere as a last resort.
+ */
+.text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.kicker {
+  font-size: var(--font-size-tiny);
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.label {
+  font-weight: 600;
+}
+
+.icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--tile-icon-size);
+  height: var(--tile-icon-size);
+  border-radius: var(--radius-medium);
+  background: color-mix(in srgb, var(--color-surface) 80%, transparent);
+}
+
+.icon svg {
+  width: 45%;
+  height: 45%;
+}
+
+/* Deleting cannot be undone, so its icon is tinted before any hover. */
+.delete .icon {
+  background: color-mix(in srgb, var(--tile-tint) 10%, transparent);
+  color: var(--tile-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tile,
+  .icon {
+    transition:
+      background-color 150ms,
+      border-color 150ms,
+      color 150ms;
+  }
+}
+
+.tile:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--tile-tint) 50%, transparent);
+  background: color-mix(in srgb, var(--tile-tint) 5%, transparent);
+}
+
+.tile:hover:not(:disabled) .icon {
+  background: color-mix(in srgb, var(--tile-tint) 10%, transparent);
+  color: var(--tile-ink);
+}
+
+.delete:hover:not(:disabled) .icon {
+  background: color-mix(in srgb, var(--tile-tint) 20%, transparent);
+}
+
+.tile:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

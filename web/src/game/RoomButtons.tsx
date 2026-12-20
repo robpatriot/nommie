@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import type { RoomAction } from "../live/roomActions";
 import { ConfirmDialog } from "../dialog/ConfirmDialog";
+import { ActionTile, type TileKind } from "./ActionTile";
 
 /** What the room's buttons need to act: the action in hand, and how to start one. */
 export interface RoomControl {
@@ -22,27 +23,29 @@ export type LeaveBody = "pregame" | "pregameLast" | "started" | "startedLast";
 export function LeaveButton({
   control,
   body,
-  className,
 }: {
   control: RoomControl;
   /** What leaving would do, or null when the viewer has no seat to leave. */
   body: LeaveBody | null;
-  className: string | undefined;
 }) {
   const t = useTranslations("room.leave");
 
   if (body === null) {
     return (
-      <button type="button" className={className} onClick={control.onHome}>
-        {t("button")}
-      </button>
+      <ActionTile
+        kind="leave"
+        kicker={t("kicker")}
+        label={t("button")}
+        onClick={control.onHome}
+      />
     );
   }
   return (
     <ConfirmedButton
       control={control}
       action={{ kind: "leave" }}
-      className={className}
+      kind="leave"
+      kicker={t("kicker")}
       label={t("button")}
       title={t("title")}
       body={t(body)}
@@ -53,20 +56,15 @@ export function LeaveButton({
 }
 
 /** "Delete game", which asks first, then deletes the game and goes home. */
-export function DeleteButton({
-  control,
-  className,
-}: {
-  control: RoomControl;
-  className: string | undefined;
-}) {
+export function DeleteButton({ control }: { control: RoomControl }) {
   const t = useTranslations("room.delete");
 
   return (
     <ConfirmedButton
       control={control}
       action={{ kind: "delete" }}
-      className={className}
+      kind="delete"
+      kicker={t("kicker")}
       label={t("button")}
       title={t("title")}
       body={t("body")}
@@ -84,7 +82,8 @@ export function DeleteButton({
 function ConfirmedButton({
   control,
   action,
-  className,
+  kind,
+  kicker,
   label,
   title,
   body,
@@ -93,7 +92,8 @@ function ConfirmedButton({
 }: {
   control: RoomControl;
   action: RoomAction;
-  className: string | undefined;
+  kind: TileKind;
+  kicker: string;
   label: string;
   title: string;
   body: string;
@@ -110,17 +110,16 @@ function ConfirmedButton({
 
   return (
     <>
-      <button
+      <ActionTile
         ref={opener}
-        type="button"
-        className={className}
+        kind={kind}
+        kicker={kicker}
+        label={label}
         disabled={control.action !== null}
         onClick={() => {
           setOpen(true);
         }}
-      >
-        {label}
-      </button>
+      />
       {isOpen && (
         <ConfirmDialog
           title={title}
