@@ -12,6 +12,9 @@ There are two, beside development (`just dev`) and each other:
   deployed by a person, or, with polling on, deploys each new version by
   itself (below).
 
+How to run a public environment, task by task, is in
+`docs/operator-guide.md`; this document is the reference behind it.
+
 ## Commands
 
 | Command | What it does |

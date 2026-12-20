@@ -273,6 +273,7 @@ The back end uses a library for each job:
 | Tests | `docs/testing.md` |
 | Worktrees | `docs/worktrees.md` |
 | Local staging: the images, the stacks and a deploy | `docs/staging.md` |
+| Running a public environment, task by task | `docs/operator-guide.md` |
 | What a host must provide to run the stack | `docs/deployment-host.md` |
 | Pinned tools and the repository on GitHub | `docs/development.md` |
 | A guided tour of the code | `docs/walkthrough.md` |
