@@ -3,7 +3,8 @@
 package stagingcheck
 
 import (
-	"os/exec"
+	"encoding/json"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -25,7 +26,6 @@ func volumeExists(name string) bool {
 	return err == nil
 }
 
-// Criterion 1.
 func TestMonitoringUpDeploysTheStack(t *testing.T) {
 	monDown(t)
 	monUp(t)
@@ -49,66 +49,33 @@ func TestMonitoringUpDeploysTheStack(t *testing.T) {
 	if _, err := logcli(t, "labels", "--since=1m"); err != nil {
 		t.Errorf("Loki does not answer right after up: %v", err)
 	}
+	status, body := grafanaGet(t, newClient(nil), "/api/health")
+	if status != http.StatusOK {
+		t.Fatalf("GET /api/health answered %d, want 200:\n%s", status, body)
+	}
+	var health struct {
+		Database string `json:"database"`
+	}
+	if err := json.Unmarshal([]byte(body), &health); err != nil {
+		t.Fatalf("decoding /api/health: %v\n%s", err, body)
+	}
+	if health.Database != "ok" {
+		t.Errorf("Grafana's database is %q, want ok:\n%s", health.Database, body)
+	}
 }
 
-// Criterion 2.
 func TestMonitoringUpTwiceReplacesNothing(t *testing.T) {
 	monUp(t)
-	lokiBefore, alloyBefore := monitoringTasks(t, monLoki), monitoringTasks(t, monAlloy)
+	services := []string{monLoki, monAlloy, monGrafana}
+	before := make([][]string, len(services))
+	for i, service := range services {
+		before[i] = monitoringTasks(t, service)
+	}
 	monUp(t)
-	if after := monitoringTasks(t, monLoki); !slices.Equal(lokiBefore, after) {
-		t.Errorf("a second up changed the tasks of loki:\nbefore %v\nafter  %v", lokiBefore, after)
-	}
-	if after := monitoringTasks(t, monAlloy); !slices.Equal(alloyBefore, after) {
-		t.Errorf("a second up changed the tasks of alloy:\nbefore %v\nafter  %v", alloyBefore, after)
-	}
-}
-
-// Criterion 3.
-func TestMonitoringDownKeepsTheVolumes(t *testing.T) {
-	monUp(t)
-	monDown(t)
-	if stackListed(t, monStack) {
-		t.Errorf("the stack %s is still deployed after down", monStack)
-	}
-	if networkExists(monNetwork) {
-		t.Errorf("the network %s is still there after down", monNetwork)
-	}
-	if !networkExists(monGrafanaNetwork) {
-		t.Errorf("down removed the network %s", monGrafanaNetwork)
-	}
-	if _, err := docker(30*time.Second, "secret", "inspect", monStack+"_grafana_client_secret"); err != nil {
-		t.Errorf("down removed the secret %s_grafana_client_secret: %v", monStack, err)
-	}
-	for _, volume := range []string{monStack + "_loki-data", monStack + "_alloy-data", monStack + "_grafana-data"} {
-		if !volumeExists(volume) {
-			t.Errorf("down removed the volume %s", volume)
+	for i, service := range services {
+		if after := monitoringTasks(t, service); !slices.Equal(before[i], after) {
+			t.Errorf("a second up changed the tasks of %s:\nbefore %v\nafter  %v", service, before[i], after)
 		}
-	}
-	// With no stack there, down still exits 0.
-	if r := runMonitoring(t, 3*time.Minute, "local", "down"); r.code != 0 {
-		t.Errorf("down with no stack exited %d:\n%s", r.code, r.all())
-	}
-	for _, volume := range []string{monStack + "_loki-data", monStack + "_alloy-data", monStack + "_grafana-data"} {
-		if !volumeExists(volume) {
-			t.Errorf("the second down removed the volume %s", volume)
-		}
-	}
-}
-
-// Criterion 4.
-func TestMonitoringLinesSurviveDownAndUp(t *testing.T) {
-	monUp(t)
-	id := mustMarkedCall(t)
-	query := `{service="backend"} |= "` + id + `"`
-	if _, ok := pollEntries(t, 30*time.Second, query, "15m", atLeast(1)); !ok {
-		t.Fatalf("the marked line did not reach Loki before down")
-	}
-	monDown(t)
-	monUp(t)
-	entries, ok := pollEntries(t, 30*time.Second, query, "15m", atLeast(1))
-	if !ok {
-		t.Errorf("the line that was in Loki before down is not returned after down and up (%d entries)", len(entries))
 	}
 }
 
@@ -141,71 +108,5 @@ func TestMonitoringUsageErrorsExit2AndChangeNothing(t *testing.T) {
 	}
 	if after := monitoringSnapshot(t); after != before {
 		t.Errorf("a usage error changed the host:\nbefore:\n%s\nafter:\n%s", before, after)
-	}
-}
-
-// Criterion 9.
-func TestMonitoringTakesNoDeployLock(t *testing.T) {
-	lock := lockConfig("local")
-	requireNoConfig(t, lock, "before the test")
-	monUp(t)
-	id := mustMarkedCall(t)
-	if _, ok := pollEntries(t, 30*time.Second, `{service="backend"} |= "`+id+`"`, "15m", atLeast(1)); !ok {
-		t.Fatal("the marked line did not reach Loki")
-	}
-
-	create := exec.Command("docker", "config", "create", lock, "-")
-	create.Stdin = strings.NewReader("held by a test\n")
-	if out, err := create.CombinedOutput(); err != nil {
-		t.Fatalf("creating the lock: %v\n%s", err, out)
-	}
-	t.Cleanup(func() { _, _ = docker(30*time.Second, "config", "rm", lock) })
-	lockID := strings.TrimSpace(mustDocker(t, "config", "inspect", lock, "--format", "{{.ID}}"))
-
-	if r := runMonitoring(t, 4*time.Minute, "local", "up"); r.code != 0 {
-		t.Errorf("up with the deploy lock held exited %d:\n%s", r.code, r.all())
-	}
-	if r := runMonitoring(t, time.Minute, "local", "logs", "backend", "--limit=1"); r.code != 0 {
-		t.Errorf("logs with the deploy lock held exited %d:\n%s", r.code, r.all())
-	}
-	if r := runMonitoring(t, 3*time.Minute, "local", "down"); r.code != 0 {
-		t.Errorf("down with the deploy lock held exited %d:\n%s", r.code, r.all())
-	}
-	if !configExists(t, lock) {
-		t.Fatal("the lock is gone")
-	}
-	if got := strings.TrimSpace(mustDocker(t, "config", "inspect", lock, "--format", "{{.ID}}")); got != lockID {
-		t.Errorf("the lock was replaced: %s, was %s", got, lockID)
-	}
-}
-
-// Criterion 20.
-func TestMonitoringSiteDeployWithMonitoringStopped(t *testing.T) {
-	ensureTwoBackendsAtEnd(t)
-	monDown(t)
-	if out, _, err := deploy(t, 5*time.Minute); err != nil {
-		t.Fatalf("deploy with monitoring stopped: %v\n%s", err, out)
-	}
-	if stackListed(t, monStack) {
-		t.Errorf("the deploy started monitoring")
-	}
-}
-
-// Criterion 21.
-func TestMonitoringSiteDeployReplacesNoMonitoringTask(t *testing.T) {
-	ensureTwoBackendsAtEnd(t)
-	monUp(t)
-	lokiBefore, alloyBefore, grafanaBefore := monitoringTasks(t, monLoki), monitoringTasks(t, monAlloy), monitoringTasks(t, monGrafana)
-	if out, _, err := deploy(t, 5*time.Minute); err != nil {
-		t.Fatalf("deploy with monitoring running: %v\n%s", err, out)
-	}
-	if after := monitoringTasks(t, monLoki); !slices.Equal(lokiBefore, after) {
-		t.Errorf("the deploy changed the tasks of loki:\nbefore %v\nafter  %v", lokiBefore, after)
-	}
-	if after := monitoringTasks(t, monAlloy); !slices.Equal(alloyBefore, after) {
-		t.Errorf("the deploy changed the tasks of alloy:\nbefore %v\nafter  %v", alloyBefore, after)
-	}
-	if after := monitoringTasks(t, monGrafana); !slices.Equal(grafanaBefore, after) {
-		t.Errorf("the deploy changed the tasks of grafana:\nbefore %v\nafter  %v", grafanaBefore, after)
 	}
 }

@@ -5,10 +5,9 @@ decision to raise before any work.
 
 ## Where the time goes
 
-Measured on 19 and 20 December 2026 (the monitoring row after Grafana joined
-its tests; CI's times from runs that restored warm Go caches). Every CI job
-starts at once, and a job's setup steps cost seconds; its test steps are
-nearly all its time.
+Measured on 19 and 20 December 2026 (CI's times from runs that restored warm
+Go caches). Every CI job starts at once, and a job's setup steps cost
+seconds; its test steps are nearly all its time.
 
 **What gates a run.** The ruleset on `main` requires only `checks` (`lint`
 and `backend-tests`) and `vulnerabilities`, so a merge waits on
@@ -16,12 +15,11 @@ and `backend-tests`) and `vulnerabilities`, so a merge waits on
 required check: a failure there shows only on `main`, where it stops
 `publish`. On `main`, `publish` waits on every job but `monitoring`, so the
 run that matters is `release-test` then `publish`, about 5.2 minutes, with
-`staging` about 20 s behind `release-test`. `monitoring` runs on to about
-11 minutes, but nothing waits on it.
+`staging` about 20 s behind `release-test`. Nothing waits on `monitoring`.
 
 | Job | Runs on | Test step | CI | Locally (16 cores) |
 |---|---|---|---|---|
-| `monitoring` | PR and `main` | `scripts/test e2e --monitoring` (builds the images) | 630 to 635 s | 617 s |
+| `monitoring` | PR and `main` | `scripts/test e2e --monitoring` (builds the images) | not yet measured | 168 s |
 | `staging` | PR and `main` | `scripts/build-images`, then `scripts/test e2e` | 41 to 42 s, then 162 to 167 s | 207 s for the second |
 | `backend-tests` | PR and `main` | `scripts/test backend` | 96 to 105 s | 41 to 50 s; about 65 s pinned to four cores |
 | `release-test` | `main` | `scripts/test e2e --release` (builds the images) | 247 s, the one run since the deploy gained the main stack's rollback; 153 to 166 s before it | 154 to 167 s, pinned to four cores, before the rollback |
@@ -34,16 +32,15 @@ long locally as on CI. The backend suite runs its tests at once, so its
 time depends on the cores: pin it to four, as CI has, to compare
 ("Ways to measure").
 
-**Monitoring:** about 40 s resets and starts staging; the rest is its Go
-tests, run one at a time by design, since they share one monitoring stack.
-Grafana's two tests that take the site down and up again add about 85 s.
-Before Grafana, the largest were `LinesSurviveDownAndUp` 49 s,
-`OnlyTheEnvironmentsStacksArrive` 37 s (a fixed 30 s wait to show that a
-stranger's line never arrives), `LogsThroughTheDeployer` 30 s,
-`SiteDeployReplacesNoMonitoringTask` 28 s, `AutomaticDeployContainer` 26 s,
-`UpDeploysTheStack` 21 s, `LinesSurviveABackendReplacement` 21 s and
-`LinesSurviveAnAlloyRestart` 18 s. Each test brings monitoring up and down
-itself.
+**Monitoring (168 s):** about 40 s resets and starts staging; the rest is
+its Go tests, 128 s, run one at a time by design, since they share one
+monitoring stack. A run brings monitoring up from nothing twice, about
+15 s each: in `UpDeploysTheStack` (17 s) and `UpMakesTheMissingSecret`
+(16 s). The other large tests are `OnlyTheEnvironmentsStacksArrive` 19 s,
+`LogsPrintsServiceAndQueryLines` 10 s, `BackendLineArrivesOnceWithItsTask`
+10 s, `LogsThroughTheDeployer` 9 s, `DownKeepsTheVolumes` 8 s and
+`EveryServiceHasLines` 7 s; most of each is waiting for a line to reach
+Loki.
 
 **End to end (207 s):** about 34 s starts staging, the images already built;
 about 92 s is the Go deploy check, one test after another
@@ -64,7 +61,8 @@ and 200 to 445 s from a cache that lacks most of the code.
 
 ## Next
 
-- The monitoring tests, then the end-to-end jobs.
+- The end-to-end jobs, after CI's `monitoring` time is measured on a run
+  of `main` and recorded.
 - **Integration tier.** A test AI player for
   `TestAIDueFollowsTheSeatToActThroughAGame` in `internal/gameservice`,
   for determinism, not speed. It plays one person against three AI
@@ -82,8 +80,6 @@ and 200 to 445 s from a cache that lacks most of the code.
 
 ## Open
 
-- The monitoring tests. The levers: shorter fixed waits, and tests sharing
-  one `up`. Either changes the monitoring track's tests.
 - Whether `staging` should be a required check, and if so, whether to split
   it in two: the deploy check and the browser part.
 - Whether the server should leave small answers uncompressed in production
@@ -121,6 +117,11 @@ Reopening any of these is a decision to raise first.
   it is ever the critical path, design instead: rounds 1–2 and 25–26 in the
   pages, the middle rounds through the API with each person's session
   cookie, the pages left open.
+- **Keeping the backend-replacement monitoring test** (18 s): the one
+  restart a deploy makes every time, set aside with the other tests of
+  lines through a restart.
+- **Shorter health-check intervals for monitoring**, to come up faster:
+  more frequent checks in production for a test's sake.
 
 ## Ways to measure
 

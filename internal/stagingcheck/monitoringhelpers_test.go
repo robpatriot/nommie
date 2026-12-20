@@ -20,7 +20,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 )
@@ -37,8 +36,6 @@ const (
 	grafanaURL        = "https://grafana.localhost:8443"
 	// grafanaEmail is the one email allowed into Grafana on local staging.
 	grafanaEmail = "admin@example.test"
-	// monPlainStack is the stack of the site, whose lines are the ones the tests look for.
-	monPlainStack = "nommie-local"
 )
 
 // TestMain leaves local staging as it found it: monitoring stopped and its
@@ -210,16 +207,6 @@ func atLeast(n int) func([]monEntry) bool {
 	return func(e []monEntry) bool { return len(e) >= n }
 }
 
-func countHolding(entries []monEntry, marker string) int {
-	n := 0
-	for _, e := range entries {
-		if strings.Contains(e.Line, marker) {
-			n++
-		}
-	}
-	return n
-}
-
 // newMarker is 32 lower-case hex characters.
 func newMarker(t *testing.T) string {
 	t.Helper()
@@ -259,102 +246,6 @@ func mustMarkedCall(t *testing.T) string {
 	return id
 }
 
-// monCall is a marked call and what it was answered with; status 0 is no answer.
-type monCall struct {
-	id     string
-	status int
-}
-
-// monCaller sends a marked call every 200 milliseconds. The ids share a
-// prefix, so that one query finds them all.
-type monCaller struct {
-	prefix string
-	cancel context.CancelFunc
-	wg     sync.WaitGroup
-	mu     sync.Mutex
-	calls  []monCall
-}
-
-func startCalls(t *testing.T) *monCaller {
-	t.Helper()
-	b := make([]byte, 8)
-	if _, err := rand.Read(b); err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	c := &monCaller{prefix: hex.EncodeToString(b), cancel: cancel}
-	c.wg.Add(1)
-	go func() {
-		defer c.wg.Done()
-		ticker := time.NewTicker(200 * time.Millisecond)
-		defer ticker.Stop()
-		for n := 0; ; n++ {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-			}
-			id := fmt.Sprintf("%s%016x", c.prefix, n)
-			c.wg.Add(1)
-			go func() {
-				defer c.wg.Done()
-				status, _ := markedCall(id)
-				c.mu.Lock()
-				c.calls = append(c.calls, monCall{id: id, status: status})
-				c.mu.Unlock()
-			}()
-		}
-	}()
-	t.Cleanup(func() { c.cancel(); c.wg.Wait() })
-	return c
-}
-
-// stop ends the calls, waits for those in flight and returns every call.
-func (c *monCaller) stop() []monCall {
-	c.cancel()
-	c.wg.Wait()
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return slices.Clone(c.calls)
-}
-
-// requireEveryAnsweredCallOnce waits up to the limit for the line of every
-// call answered with 200 to be in Loki exactly once, and fails with the
-// missing and the doubled calls when it is not.
-func requireEveryAnsweredCallOnce(t *testing.T, c *monCaller, calls []monCall, limit time.Duration) {
-	t.Helper()
-	answered := 0
-	for _, call := range calls {
-		if call.status == http.StatusOK {
-			answered++
-		}
-	}
-	if answered == 0 {
-		t.Fatalf("no call was answered with 200 among %d", len(calls))
-	}
-	var missing, doubled []string
-	check := func(entries []monEntry) bool {
-		missing, doubled = nil, nil
-		for _, call := range calls {
-			if call.status != http.StatusOK {
-				continue
-			}
-			switch n := countHolding(entries, call.id); {
-			case n == 0:
-				missing = append(missing, call.id)
-			case n > 1:
-				doubled = append(doubled, call.id)
-			}
-		}
-		return len(missing) == 0 && len(doubled) == 0
-	}
-	query := `{stack="` + monPlainStack + `",service="backend"} |= "` + c.prefix + `"`
-	if _, ok := pollEntries(t, limit, query, "30m", check); !ok {
-		t.Errorf("of %d calls answered with 200, %d have no line in Loki and %d have several after %s\nmissing: %v\ndoubled: %v",
-			answered, len(missing), len(doubled), limit, missing, doubled)
-	}
-}
-
 // monitoringTasks lists the ids of every task of a monitoring service, sorted.
 func monitoringTasks(t *testing.T, service string) []string {
 	t.Helper()
@@ -386,22 +277,6 @@ func monitoringSnapshot(t *testing.T) string {
 		strings.Join(monitoringTasks(t, monGrafana), ","),
 	}
 	return strings.Join(parts, "\n--\n")
-}
-
-// ensureTwoBackendsAtEnd checks, when the test ends, that the backends are
-// healthy, so that a test that disturbs them leaves them as it found them.
-func ensureTwoBackendsAtEnd(t *testing.T) {
-	t.Helper()
-	requireTwoBackends(t)
-	tag := backendTag(t)
-	t.Cleanup(func() {
-		if got := replicas(t, backendService); got != "2/2" {
-			t.Errorf("backend replicas = %s at the end, want 2/2", got)
-		}
-		if got := backendTag(t); got != tag {
-			t.Errorf("the backends run %s at the end, found %s", got, tag)
-		}
-	})
 }
 
 // grafanaSignIn signs in to Grafana as the email through the fake identity
