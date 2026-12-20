@@ -50,7 +50,7 @@ This fetches, creates `<branch>` from `origin/main`, switches the worktree
 to it, deletes the merged branch it leaves, on GitHub too if it is still
 there at the same commit, and runs the setup below, since the dependencies
 may have changed on `main`. The worktree keeps its folder, its slug, its
-ports and its databases. The step begins with a new design session, started in
+ports and its databases. The step begins with a new session, started in
 the same window, which runs this command.
 
 It changes nothing unless the worktree has no uncommitted changes and no
@@ -260,7 +260,8 @@ databases it would drop.
 
 ### A unit dropped after its plan was committed
 
-A design session commits and pushes its plan before any code is written.
+A plan implemented by another session is committed and pushed before any
+code is written.
 If the unit is then dropped, its branch holds a commit that is not on
 `main` and will never have a pull request, so the first check fails.
 `--drop-plan` adds a third ground to that check, for `step`, for `clean`
