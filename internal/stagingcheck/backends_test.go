@@ -5,7 +5,6 @@ package stagingcheck
 import (
 	"net/http"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 )
@@ -42,26 +41,16 @@ func TestCallsReachBothBackends(t *testing.T) {
 	before := getMeLines(serviceLogs(backendService, false))
 
 	const calls = 20
-	var wg sync.WaitGroup
-	start := make(chan struct{})
-	statuses := make([]int, calls)
-	errs := make([]error, calls)
+	// One after another, each begun once the one before was answered: made at
+	// once, the calls force several connections to the backends and pass
+	// whatever Caddy does with them.
 	for i := range calls {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			<-start
-			statuses[i], _, _, errs[i] = getMe(t.Context(), newClient(nil))
-		}()
-	}
-	close(start)
-	wg.Wait()
-	for i := range calls {
-		if errs[i] != nil {
-			t.Fatalf("call %d: %v", i, errs[i])
+		status, _, _, err := getMe(t.Context(), newClient(nil))
+		if err != nil {
+			t.Fatalf("call %d: %v", i, err)
 		}
-		if statuses[i] != http.StatusUnauthorized {
-			t.Fatalf("call %d status = %d, want 401", i, statuses[i])
+		if status != http.StatusUnauthorized {
+			t.Fatalf("call %d status = %d, want 401", i, status)
 		}
 	}
 

@@ -44,8 +44,16 @@ What this makes easy, what it makes hard, and what it rules out.
 
 - A record describes what was built. Write it when the work is finished,
   not when the decision is first taken.
-- A record is not edited once merged, except for its status. A decision
-  that changes gets a new record, and the old one's status becomes
-  "superseded by" with the new record's number.
+- A merged record changes only by a decision in an approved plan. The plan
+  marks that decision "ADR, amends record N" or "ADR, supersedes record
+  N"; approving the plan agrees the change.
+- An amended record is rewritten in place to describe what is built now,
+  and its status line gains the date: `accepted, on 2026-01-31; amended on
+  2026-03-01`. Git history keeps the earlier wording. Amend when the
+  decision is extended or adjusted and its record still answers the same
+  question.
+- A superseded record is replaced by a new one, and the old one's status
+  becomes "superseded by" with the new record's number. Supersede when the
+  decision is reversed or replaced by a different one.
 - Code and other documents do not need to cite a record. A comment states
   its rule itself.

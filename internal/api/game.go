@@ -30,8 +30,8 @@ type gameService struct {
 // announce tells every server that the game changed, so that each wakes the
 // streams watching it, those of the people whose waiting games it may have
 // changed, and its lobby if the lists may have changed. The change has
-// committed, so a failure here fails nothing: a
-// stream learns of the change at its next heartbeat instead.
+// committed, so a failure here fails nothing: a stream learns of the change
+// when it checks the game after ten seconds in which it sent nothing.
 //
 // It then has the move of an AI player made, if one is now due. That move
 // is no part of the call: the call answers without waiting for it.

@@ -50,7 +50,13 @@ exit codes.
     repository made from the working tree, and the publishing scripts
     against a real registry in a container on loopback. It runs only when
     named, and alone; at its end it deploys again the tag staging ran
-    before.
+    before. Its second deploy, an ordinary one that replaces both
+    backends, is made under a game in play: two people, each on streams
+    of their own, and two AI players. It checks that every stream is cut
+    and back within two seconds, the game never stalls, every call is
+    answered by a backend, no move is lost or made twice, enough moves
+    are answered while old and new backends serve together, and no new
+    backend takes a call before it is healthy.
   - `--monitoring`: the tests of monitoring (`docs/monitoring.md`), in
     `internal/stagingcheck` behind the build tag `monitoring`, named
     `TestMonitoring…`. They start monitoring beside local staging, check
