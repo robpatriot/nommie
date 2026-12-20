@@ -18,10 +18,6 @@ in step 13; all other work on deployment is done on the development
 machine. `docs/deployment-host.md` says what is always needed of the host
 and what has a fallback.
 
-**Every session of this work runs on Opus.** Whether a unit has a design
-session of its own, and whether any of its work runs on Fable, is decided
-for each unit when it starts.
-
 ## Ideas
 
 Two proposals to make the deployment easier to operate. Neither is
@@ -63,8 +59,7 @@ commit and deployed by its own scripts (`scripts/test`,
 
 The proposal: the release test checks out, builds and deploys each version
 itself, and `deploy-version` and `internal/deployscripts/deployversion_test.go`
-are removed, so `deploy/` keeps one way to deploy. A code change, so it
-needs a design session and a plan. Points for that design:
+are removed, so `deploy/` keeps one way to deploy. Points for its design:
 
 - The release test is the main proof that a deploy keeps games playing;
   it must prove the same after the change.

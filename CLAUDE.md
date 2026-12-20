@@ -29,8 +29,7 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
 - Before the first step of a unit, list the open pull requests
   (`gh api 'repos/{owner}/{repo}/pulls?state=open' --jq '.[] | "\(.number) \(.head.ref) \(.title)"'`) and report them. Another task's open pull
   request blocks nothing; if it changes the area in hand, say so in the plan.
-- Design before coding, in a session of its own: "Design, then
-  implementation" below.
+- Design before coding: "Design, then implementation" below.
 - Ask when a decision is unclear. Do not assume.
 - One task, one checkout. A task too large for one pull request is done
   in steps. Each step is a unit of work with its own branch and its own pull
@@ -52,7 +51,7 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   measurements, as `.claude/rules/docs.md` says; a trap learned the hard way
   goes where that file says. `docs/setup/handover-to-claude-code.md` is
   the entry point and says which file holds each track of work. Do not plan
-  the next unit: that is its design session's task. A task edits
+  the next unit: that is its own design's task. A task edits
   its own track's file, and in the handover only its status line and the
   order of work; work on the Claude Code setup itself also keeps its
   "Later setup stages" section.
@@ -79,7 +78,7 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   `scripts/generate`.
 - Once the pull request has merged, a stream's session reports that and
   stops. If the task has a further step, it is started when asked for, in
-  the same worktree, by a new design session, which runs
+  the same worktree, by a new session, which runs
   `scripts/worktree step <branch>`. The command makes the step's branch from
   `origin/main` and deletes the merged branch it leaves, after the checks
   cleanup makes of a branch; if it refuses, report the reason and stop. A
@@ -104,43 +103,43 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   handed to subagents, which only test, review and read a plan.
 
 ## Design, then implementation
-A unit of work that changes code files is done by two sessions: one
-designs, and a new one implements from the plan alone.
+A unit of work that changes code files has its approach agreed before any
+code is written. Whether it has a written plan, `plans/<branch>.md`, which
+sessions design and implement it and on which models are decided for each
+unit when it starts; if that has not been said, ask.
 
 - A session keeps the model it started with, and gives no subagent a model
-  other than the one in its definition. A session asked to design that is
-  not on Fable, or to implement that is not on Opus, says so and stops.
-  A track's file in `docs/setup/` may instead set the models for its work
-  and whether its units have a design session; its rule then applies.
-- **The design session** works on the unit's branch, made as "How we work"
-  says, agrees the approach and writes the plan, `plans/<branch>.md`.
-  `.claude/rules/plans.md` says what a plan holds. It changes no code.
-  - Before presenting the plan, it gives the plan's path to the
-    `plan-reader` subagent and closes the gaps that agent finds.
-  - Once the plan is approved it commits the plan alone, pushes the branch
-    and stops. This is the one commit made before the work is reviewed.
-- **The implementation session** reads the plan, asks its open questions
-  before starting and does not plan again. It ticks the plan's tasks as it
-  goes.
-  - Tests are written as `docs/testing.md` says under "Who writes the
-    tests". The plan's acceptance criteria are the specification.
-  - A decision the plan does not settle is raised, never made alone. Once
-    agreed it is added to the plan's notes.
-  - When the code is finished and before the review, it writes or amends a
-    record in `docs/adr/` for each decision the plan marks "ADR", as
-    `docs/adr/README.md` says.
-  - After fixing a critical or major finding, it requests the review
-    again. There are two rounds at most.
-  - A fix that goes back for review after the plan was removed is reviewed
-    against the plan restored to the working tree, uncommitted
-    (`git restore --source=<the commit that held it> plans`). `scripts/pr`
-    removes it again.
+  other than the one in its definition.
+- **A plan,** when the unit has one, is written on the unit's branch, made
+  as "How we work" says. `.claude/rules/plans.md` says what it holds.
+  Before presenting it, give its path to the `plan-reader` subagent and
+  close the gaps that agent finds. Writing it changes no code.
+  - When another session is to implement it, the approved plan is
+    committed alone, the branch pushed, and the designing session stops.
+    This is the one commit made before the work is reviewed.
+  - Implementation from a plan asks its open questions before starting
+    and does not plan again. It ticks the plan's tasks as it goes.
+- Tests are written as `docs/testing.md` says under "Who writes the
+  tests". The plan's acceptance criteria, or without a plan the agreed
+  approach, are the specification.
+- A decision the plan or the agreed approach does not settle is raised,
+  never made alone. Once agreed it is added to the plan's notes, if there
+  is a plan.
+- When the code is finished and before the review, write or amend a record
+  in `docs/adr/` for each decision the plan marks "ADR", or that was agreed
+  to need one, as `docs/adr/README.md` says.
+- After fixing a critical or major finding, request the review again.
+  There are two rounds at most.
+- A fix that goes back for review after the plan was removed is reviewed
+  against the plan restored to the working tree, uncommitted
+  (`git restore --source=<the commit that held it> plans`). `scripts/pr`
+  removes it again.
 - **When implementation is stuck,** stop and ask what to do. It is stuck
   when the same test still fails after three attempts to fix it, when the
   second round of review still has a critical or major finding, or when the
-  reviewer reports a design finding. First add to the plan's notes what was tried
-  and where the work stands. Do not try another model, and do not ask a
-  subagent for help.
+  reviewer reports a design finding. First add to the plan's notes, or
+  without a plan to the report, what was tried and where the work stands.
+  Do not try another model, and do not ask a subagent for help.
 - A unit that changes only documents or the Claude Code setup needs no
   plan and is done in one session.
 - A unit dropped after its plan was committed leaves a branch that holds

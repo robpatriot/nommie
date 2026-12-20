@@ -54,9 +54,7 @@ decision was under 1 ms.
   removed. `SampleDeals=0` is kept to play as 1.0 does.
 - **A version is major or minor by asking.** The design of every unit that
   changes how a player plays asks which, and records the answer in its
-  plan.
-- **Every session of this work, design and implementation alike, runs on
-  Opus.**
+  plan, if it has one.
 
 ## How a change is judged
 

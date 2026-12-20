@@ -3,10 +3,6 @@
 An open line of work, not placed in the order of work. Each open point is a
 decision to raise before any work.
 
-All work on this track runs on Opus, implementation and design alike.
-Whether a unit has a design session of its own, and whether any of it runs
-on Fable, is decided unit by unit, when the unit starts.
-
 ## Where the time goes
 
 Measured on 19 and 20 December 2026 (the monitoring row after Grafana joined
