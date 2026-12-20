@@ -38,7 +38,25 @@ func TestDeployAgainWithNothingChanged(t *testing.T) {
 	tasksBefore := tasksOfStack(t)
 	tag := backendTag(t)
 
-	out, err := runDeployer(t, 5*time.Minute, nil, "deploy", "local")
+	// The deployer started under a version's name records that version, as
+	// the poller starts it, though only the label changes.
+	const version = "v2099.1.1"
+	versionImage := "nommie-deployer:" + version
+	mustDocker(t, "image", "tag", deployerImage(t), versionImage)
+	t.Cleanup(func() {
+		if out, err := docker(time.Minute, "image", "rm", versionImage); err != nil {
+			t.Logf("removing the tag %s: %v\n%s", versionImage, err, out)
+		}
+		// What an ordinary deploy of local staging records, so that no later
+		// status names a version that does not exist. A label of the service
+		// replaces no task.
+		if out, err := docker(time.Minute, "service", "update", "--detach", "--label-add",
+			versionLabel+"=none", backendService); err != nil {
+			t.Errorf("setting the label %s back to none: %v\n%s", versionLabel, err, out)
+		}
+	})
+
+	out, err := runDeployerAs(versionImage, 5*time.Minute, nil, "deploy", "local")
 	if err != nil {
 		t.Fatalf("deploy through the deployer: %v\n%s", err, out)
 	}
@@ -48,6 +66,9 @@ func TestDeployAgainWithNothingChanged(t *testing.T) {
 	}
 	if got := holdOf(t); got != "manual" {
 		t.Errorf("the label %s is %q after a deploy that said nothing, want manual", holdLabel, got)
+	}
+	if got := versionOf(t); got != version {
+		t.Errorf("the label %s is %q after a deploy by %s, want %s", versionLabel, got, versionImage, version)
 	}
 	requireNoConfig(t, lockConfig("local"), "after the deploy")
 
