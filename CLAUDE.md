@@ -110,6 +110,8 @@ designs, and a new one implements from the plan alone.
 - A session keeps the model it started with, and gives no subagent a model
   other than the one in its definition. A session asked to design that is
   not on Fable, or to implement that is not on Opus, says so and stops.
+  A track's file in `docs/setup/` may instead set the models for its work
+  and whether its units have a design session; its rule then applies.
 - **The design session** works on the unit's branch, made as "How we work"
   says, agrees the approach and writes the plan, `plans/<branch>.md`.
   `.claude/rules/plans.md` says what a plan holds. It changes no code.
