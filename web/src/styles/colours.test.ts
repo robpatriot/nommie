@@ -13,6 +13,7 @@ const STANDARD: Record<string, [string, string]> = {
   "color-text-muted": ["#5b6e66", "#849c95"],
   "color-border": ["#becec6", "#264439"],
   "color-accent": ["#ef954a", "#78e5ab"],
+  "color-accent-strong": ["#a8520f", "#78e5ab"],
   "color-accent-text": ["#12231e", "#092418"],
   "color-danger": ["#dc5252", "#f87171"],
   "color-focus": ["#da6200", "#fbbc62"],
@@ -42,6 +43,7 @@ const HIGH_ROLLER: Record<string, [string, string]> = {
   "color-text-muted": ["#8a5a5a", "#b08870"],
   "color-border": ["#d4a574", "#5a3030"],
   "color-accent": ["#c41e3a", "#ff6b6b"],
+  "color-accent-strong": ["#c41e3a", "#ff6b6b"],
   "color-accent-text": ["#fff5f5", "#2a0a0a"],
   "color-danger": ["#dc2626", "#f87171"],
   "color-focus": ["#a67c00", "#ffd700"],
@@ -61,6 +63,7 @@ const OLDTIME: Record<string, [string, string]> = {
   "color-text-muted": ["#7a3545", "#c96e87"],
   "color-border": ["#e8bac5", "#4a2030"],
   "color-accent": ["#ac0130", "#c96e87"],
+  "color-accent-strong": ["#ac0130", "#c96e87"],
   "color-accent-text": ["#fce1b8", "#0f0508"],
   "color-danger": ["#ac0130", "#d94060"],
   "color-focus": ["#ac0130", "#c96e87"],
@@ -236,6 +239,7 @@ for (const { name: theme } of THEMES) {
       ["color-text", grounds, TEXT_CONTRAST],
       ["color-text-muted", grounds, TEXT_CONTRAST],
       ["color-focus", grounds, GRAPHIC_CONTRAST],
+      ["color-accent-strong", grounds, TEXT_CONTRAST],
       ["color-accent-text", ["color-accent"], TEXT_CONTRAST],
     ] as const;
 

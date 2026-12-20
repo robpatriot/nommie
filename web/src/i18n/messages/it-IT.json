@@ -309,10 +309,11 @@
     "missedBid": "Puntata mancata",
     "points": "+{n}",
     "status": {
-      "waiting": "In attesa che {name} {action, select, bidding {punti} trump {scelga la briscola} other {giochi}}",
-      "yourTurn": "Tocca a te {action, select, bidding {puntare} trump {scegliere la briscola} other {giocare}}",
-      "wonTrick": "{name} ha vinto la presa",
-      "youWonTrick": "Hai vinto la presa",
+      "phase": "{phase, select, bidding {Puntate} trump {Scelta della briscola} other {Gioco delle prese}}",
+      "turn": "Tocca a <who>{name}</who>",
+      "yourTurn": "Tocca a <who>te</who>",
+      "wonTrick": "Presa a <who>{name}</who>",
+      "youWonTrick": "Presa a <who>te</who>",
       "roundOver": "La mano {n} è finita"
     },
     "round": "Mano {n}",
@@ -322,6 +323,17 @@
     "trumpsUndecided": "Briscola: non ancora scelta",
     "dealerIs": "Mazziere: {name}",
     "bids": "Puntate: {bids} su {tricks}",
+    "facts": {
+      "game": "Partita {id}",
+      "round": "Mano",
+      "dealer": "Mazziere",
+      "trumps": "Briscola",
+      "trumpsUndecided": "Non ancora scelta",
+      "bids": "Puntate",
+      "bidsValue": "{bids} su {tricks}",
+      "trick": "Presa",
+      "trickValue": "{n} / {of}"
+    },
     "suit": "{suit, select, clubs {Fiori} diamonds {Quadri} hearts {Cuori} other {Picche}}",
     "play": {
       "button": "Gioca la carta",

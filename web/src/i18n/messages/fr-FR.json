@@ -309,10 +309,11 @@
     "missedBid": "Contrat manqué",
     "points": "+{n}",
     "status": {
-      "waiting": "En attente de {name} pour {action, select, bidding {annoncer} trump {choisir l’atout} other {jouer}}",
-      "yourTurn": "À vous de {action, select, bidding {annoncer} trump {choisir l’atout} other {jouer}}",
-      "wonTrick": "{name} a remporté le pli",
-      "youWonTrick": "Vous avez remporté le pli",
+      "phase": "{phase, select, bidding {Contrats} trump {Choix de l’atout} other {Jeu des plis}}",
+      "turn": "Au tour de <who>{name}</who>",
+      "yourTurn": "À <who>vous</who>",
+      "wonTrick": "Pli pour <who>{name}</who>",
+      "youWonTrick": "Pli pour <who>vous</who>",
       "roundOver": "La manche {n} est terminée"
     },
     "round": "Manche {n}",
@@ -322,6 +323,17 @@
     "trumpsUndecided": "Atout : pas encore choisi",
     "dealerIs": "Donneur : {name}",
     "bids": "Contrats : {bids} sur {tricks}",
+    "facts": {
+      "game": "Partie {id}",
+      "round": "Manche",
+      "dealer": "Donneur",
+      "trumps": "Atout",
+      "trumpsUndecided": "Pas encore choisi",
+      "bids": "Contrats",
+      "bidsValue": "{bids} sur {tricks}",
+      "trick": "Pli",
+      "trickValue": "{n} / {of}"
+    },
     "suit": "{suit, select, clubs {Trèfle} diamonds {Carreau} hearts {Cœur} other {Pique}}",
     "play": {
       "button": "Jouer la carte",

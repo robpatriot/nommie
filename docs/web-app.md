@@ -302,6 +302,12 @@ reload at its next wake-up or reconnect.
   colour as `light-dark()` for the test to read it. Where the accent is
   dark, as in High Roller's and Oldtime's light schemes, a button's text is
   light.
+- **The accent as text** (a name, a score, a symbol, a kicker) is
+  `--color-accent-strong`, which the same test holds to 4.5 to 1 against
+  the page's three grounds. The accent itself stays for fills, borders and
+  glows. Standard's light orange is too pale to read, so its strong colour
+  is a deeper orange; in every other theme and scheme it equals the accent,
+  and each theme sets it, so that none takes Standard's orange.
 - **Oldtime's touches**, all under its selector, so that the other themes
   download nothing of them: the large titles in Righteous, in capitals, by
   composing `title` from `web/src/styles/title.module.css` (every heading at

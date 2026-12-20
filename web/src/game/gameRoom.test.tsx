@@ -103,13 +103,14 @@ describe("the game room", () => {
   it("says whose turn it is", async () => {
     const room = setup();
     await room.show(biddingGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_2 }));
-    expect((await screen.findByRole("status")).textContent).toContain(
-      t("table.status.waiting", { name: "Bruno", action: "bidding" }),
+    const plain = { who: (chunks: string) => chunks };
+    expect((await screen.findByRole("status")).textContent).toBe(
+      `${t("table.status.phase", { phase: "bidding" })} ${t.markup("table.status.turn", { ...plain, name: "Bruno" })}`,
     );
 
     await room.show(playingGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_1 }));
-    expect(screen.getByRole("status").textContent).toContain(
-      t("table.status.yourTurn", { action: "playing" }),
+    expect(screen.getByRole("status").textContent).toBe(
+      `${t("table.status.phase", { phase: "playing" })} ${t.markup("table.status.yourTurn", plain)}`,
     );
   });
 
@@ -163,10 +164,17 @@ describe("the game room", () => {
     expect(
       screen.getByRole("img", { name: t("table.trumpsUndecided") }),
     ).toBeTruthy();
-    expect(card.textContent).toContain(t("table.round", { n: 3 }));
-    expect(card.textContent).toContain(t("table.dealerIs", { name: "Kim" }));
-    expect(card.textContent).toContain(t("table.trumpsUndecided"));
-    expect(card.textContent).toContain(bids);
+    const factOf = (label: string) =>
+      within(card).getByText(label, { selector: "dt" }).nextElementSibling
+        ?.textContent;
+    expect(factOf(t("table.facts.round"))).toBe("3");
+    expect(factOf(t("table.facts.dealer"))).toBe("Kim");
+    expect(factOf(t("table.facts.trumps"))).toBe(
+      t("table.facts.trumpsUndecided"),
+    );
+    expect(factOf(t("table.facts.bids"))).toBe(
+      t("table.facts.bidsValue", { bids: 4, tricks: 11 }),
+    );
 
     await room.show(playingGame({ viewer: Seat.SEAT_1, trump: Trump.SPADES }));
     expect(

@@ -18,7 +18,7 @@ export function statusLine(page: Page): Locator {
 /** A held trick or round's status line. */
 function holdOf(page: Page): Locator {
   return statusLine(page).filter({
-    hasText: /won the trick$|^Round \d+ is over$/,
+    hasText: / Won by .+$|^Round \d+ is over$/,
   });
 }
 
@@ -80,8 +80,7 @@ export async function playUntil(page: Page, until: Locator): Promise<void> {
 /**
  * Makes the one move the page asks for (a bid, a choice of trumps or a
  * card) as playGame makes it, and returns once the page shows it made. It
- * ends no hold and makes no second move. The page must be showing
- * "Your turn to …".
+ * ends no hold and makes no second move. It must be the viewer's turn.
  */
 export async function makeMove(page: Page): Promise<void> {
   const { bid, trump, hand, cards } = controls(page);
