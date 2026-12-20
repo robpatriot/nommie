@@ -24,6 +24,12 @@ started_by() {
   docker service inspect "$backend" --format '{{index .Spec.Labels "nommie.started-by"}}'
 }
 
+# version_label prints the backend service's label nommie.version, the
+# version the deploy was started as, or nothing when it has none.
+version_label() {
+  docker service inspect "$backend" --format '{{index .Spec.Labels "nommie.version"}}'
+}
+
 # running_tag prints the tag of the image the backend service runs, the
 # commit it was built from: without its digest and without everything up to
 # the last colon.

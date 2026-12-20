@@ -298,6 +298,64 @@ func TestDeployStartedBy(t *testing.T) {
 	}
 }
 
+// DEPLOY_VERSION: a version name, none or unknown is the label as given, and
+// unset or empty is none; anything else is refused with exit 2, naming the
+// variable, before anything changes.
+func TestDeployVersion(t *testing.T) {
+	t.Parallel()
+	for _, bogus := range []string{
+		"latest", "main", "Unknown", "None", "none ", " none", "unknown ", "v2027.3", "2027.3.1", "V2027.3.1",
+		"v2027.03.1", "v2027.13.1", "v2027.3.0", "v2027.3.1-rc", "v2027.3.1-beta.1", "v2027.3.1-rc.0",
+		"v2027.3.1-rc.01", "v2027.3.1 ", "v2027.3.1,v2027.3.2", wholeCommit, "x", "0",
+	} {
+		for _, environment := range environments {
+			t.Run("refuses "+bogus+" for "+environment, func(t *testing.T) {
+				st := deployStage(t, environment)
+				res := st.deployRun(environment, "DEPLOY_VERSION="+bogus)
+				if res.code != 2 {
+					t.Errorf("exit %d, stderr %q; want 2", res.code, res.stderr)
+				}
+				if !strings.Contains(res.stderr, "DEPLOY_VERSION") {
+					t.Errorf("stderr %q; want the variable named", res.stderr)
+				}
+				if calls := st.eng.calls("stack"); len(calls) != 0 {
+					t.Errorf("a refused deploy ran %v", calls)
+				}
+				if calls := st.eng.calls("config create"); len(calls) != 0 {
+					t.Errorf("a refused deploy ran %v", calls)
+				}
+				st.wantNoLock(t, environment)
+			})
+		}
+	}
+	cases := []struct {
+		name  string
+		extra []string
+		want  string
+	}{
+		{"unset", nil, "none"},
+		{"empty", []string{"DEPLOY_VERSION="}, "none"},
+		{"none", []string{"DEPLOY_VERSION=none"}, "none"},
+		{"unknown", []string{"DEPLOY_VERSION=unknown"}, "unknown"},
+		{"a release", []string{"DEPLOY_VERSION=v2027.3.1"}, "v2027.3.1"},
+		{"a release of two digits", []string{"DEPLOY_VERSION=v2099.12.10"}, "v2099.12.10"},
+		{"a candidate", []string{"DEPLOY_VERSION=v2027.3.1-rc.2"}, "v2027.3.1-rc.2"},
+		{"a candidate of two digits", []string{"DEPLOY_VERSION=v2027.12.1-rc.10"}, "v2027.12.1-rc.10"},
+	}
+	for _, c := range cases {
+		for _, environment := range environments {
+			t.Run("accepts "+c.name+" for "+environment, func(t *testing.T) {
+				st := deployStage(t, environment)
+				st.eng.set("DOCKER_FAIL", "stack:config")
+				st.deployRun(environment, c.extra...)
+				if got := st.eng.configEnv()["DEPLOY_VERSION"]; got != c.want {
+					t.Errorf("the stack is rendered with DEPLOY_VERSION=%q; want %q", got, c.want)
+				}
+			})
+		}
+	}
+}
+
 // startBlockedDeploy starts a deploy whose last check does not end, and
 // returns once that check is running: the deploy then holds its lock.
 func startBlockedDeploy(t *testing.T, st *stage, environment string) *exec.Cmd {

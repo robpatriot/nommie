@@ -1,6 +1,6 @@
 # 45. A version is the name of a git tag
 
-Status: accepted, on 2026-12-16
+Status: accepted, on 2026-12-16; amended on 2026-12-20
 
 ## Context
 A deploy to a public environment needs a name for what is deployed, one
@@ -20,6 +20,12 @@ before.
   digits, a month runs from 1 to 12 and counts from 1, none with a leading
   zero.
 - A rollback is a new tag on the earlier commit, deployed as any other.
+- A deploy records the version it was started as in the backend service's
+  label `nommie.version`, `none` when it was started by commit. The
+  deployer reads it from the name Docker started its own container under,
+  not from what the operator types. The host has no git, and a rollback by
+  Swarm restores the service's definition, labels included, so the label
+  goes back with the image.
 - The server reports its commit, never its version, at `GET /api/version`.
   The image's build stamps it with the linker from the image's tag, so a
   build of uncommitted work reports `<commit>-dirty-<time>`.
@@ -40,5 +46,9 @@ before.
 - The same version can name different commits only if a tag is moved;
   `deploy/deploy-version` fetches the tag from `origin` and refuses a local
   tag that names another commit.
-- Which version runs is read from git (`git tag --points-at <commit>`), not
-  from the site. Two tags on one commit, as after a rollback, both match.
+- Which version runs is read on the host from the label, by
+  `deploy/status`, not from the site. Where one commit carries several
+  versions, as after a rollback, the label is the one deployed; git still
+  lists them all (`git tag --points-at <commit>`). A version whose stack
+  file predates the label records none, and `deploy/status` says
+  `unknown` while it runs.

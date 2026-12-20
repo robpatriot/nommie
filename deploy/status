@@ -6,6 +6,9 @@
 #
 #   environment:            its name
 #   running:                the tag of the backend's image, or nothing
+#   version:                the version the running deploy was started as,
+#                           none when not of a version, unknown when not
+#                           recorded, - when not deployed
 #   held:                   yes when deployed by a person, until
 #                           deploy/resume; no; - when not deployed
 #   polling:                on, off, or not running when the poller
@@ -39,17 +42,19 @@ env_name=$1
 
 line() { printf '%s: %s\n' "$1" "$2"; }
 
-running=unknown held=unknown
+running=unknown recorded=unknown held=unknown
 found=0
 listed service "$backend" || found=$?
 case $found in
   0)
     running=$(running_tag) || running=unknown
+    # A deploy from before the label was recorded has none.
+    if recorded=$(version_label); then [ -n "$recorded" ] || recorded=unknown; else recorded=unknown; fi
     if by=$(started_by); then
       if [ "$by" = automatic ]; then held=no; else held=yes; fi
     fi
     ;;
-  1) running=nothing held=- ;;
+  1) running=nothing recorded=- held=- ;;
 esac
 
 polling=unknown
@@ -104,6 +109,7 @@ fi
 
 line environment "$env_name"
 line running "$running"
+line version "$recorded"
 line held "$held"
 line polling "$polling"
 line accepts "$accepts"
