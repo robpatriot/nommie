@@ -206,6 +206,7 @@ func (p *pollStage) wantStarted(t *testing.T, res result, version string, replic
 
 // Criterion 9.
 func TestPollNotDeployed(t *testing.T) {
+	t.Parallel()
 	p := newPollStage(t)
 	p.eng.set("DOCKER_SERVICES", "kept")
 	p.eng.removeService(plBackend)
@@ -222,6 +223,7 @@ func TestPollNotDeployed(t *testing.T) {
 
 // Criterion 10.
 func TestPollHeld(t *testing.T) {
+	t.Parallel()
 	p := newPollStage(t)
 	p.backend("run0", "manual", 1)
 	before := p.state()
@@ -237,6 +239,7 @@ func TestPollHeld(t *testing.T) {
 
 // Criterion 11.
 func TestPollWhileADeployRuns(t *testing.T) {
+	t.Parallel()
 	p := newPollStage(t)
 	p.eng.addContainer(plContainer, container{Status: "running", Labels: []string{"nommie.automatic-deploy=v2027.2.1"}})
 	before := p.state()
@@ -249,6 +252,7 @@ func TestPollWhileADeployRuns(t *testing.T) {
 
 // Criterion 12.
 func TestPollWhileTheLockIsTaken(t *testing.T) {
+	t.Parallel()
 	p := newPollStage(t)
 	p.eng.addConfig(plLock, "a deploy of something")
 	before := p.state()
@@ -261,6 +265,7 @@ func TestPollWhileTheLockIsTaken(t *testing.T) {
 
 // Criterion 13: the word list-tags gave.
 func TestPollWhenTheListCannotBeRead(t *testing.T) {
+	t.Parallel()
 	cases := map[string]struct {
 		word  string
 		setup func(p *pollStage)
@@ -289,6 +294,7 @@ func TestPollWhenTheListCannotBeRead(t *testing.T) {
 
 // Criterion 14.
 func TestPollWithNoAcceptedVersion(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, accepts string
 		tags          []string
@@ -313,6 +319,7 @@ func TestPollWithNoAcceptedVersion(t *testing.T) {
 
 // Criterion 15.
 func TestPollAlreadyStarted(t *testing.T) {
+	t.Parallel()
 	for accepts, highest := range map[string]string{"releases": "v2027.3.1", "candidates": "v2027.3.2-rc.1"} {
 		t.Run(accepts, func(t *testing.T) {
 			p := newPollStage(t)
@@ -332,6 +339,7 @@ func TestPollAlreadyStarted(t *testing.T) {
 
 // Criterion 16.
 func TestPollWhenTheDeployerCannotBePulled(t *testing.T) {
+	t.Parallel()
 	p := newPollStage(t)
 	p.eng.addConfig(plRecord, plOld)
 	p.eng.set("DOCKER_PULL_FAIL_FOR", p.deployer("v2027.3.1"))
@@ -349,6 +357,7 @@ func TestPollWhenTheDeployerCannotBePulled(t *testing.T) {
 
 // Criterion 17.
 func TestPollWhenTheBackendRunsTheCommit(t *testing.T) {
+	t.Parallel()
 	for name, image := range map[string]string{
 		"a tag":                "commit1",
 		"a tag and its digest": "commit1@sha256:" + strings.Repeat("0", 64),
@@ -371,6 +380,7 @@ func TestPollWhenTheBackendRunsTheCommit(t *testing.T) {
 
 // Criterion 18: the deploy, and with what and in what order.
 func TestPollStartsTheHighestVersion(t *testing.T) {
+	t.Parallel()
 	type before struct {
 		name      string
 		container *container
@@ -410,6 +420,7 @@ func TestPollStartsTheHighestVersion(t *testing.T) {
 
 // Criterion 19: the container cannot be created.
 func TestPollWhenTheContainerCannotBeCreated(t *testing.T) {
+	t.Parallel()
 	p := newPollStage(t)
 	p.eng.addConfig(plRecord, plOld)
 	p.eng.set("DOCKER_CREATE_FAIL", "1")
@@ -435,6 +446,7 @@ func TestPollWhenTheContainerCannotBeCreated(t *testing.T) {
 
 // Criterion 19: the record cannot be written.
 func TestPollWhenTheRecordCannotBeWritten(t *testing.T) {
+	t.Parallel()
 	p := newPollStage(t)
 	p.eng.set("DOCKER_FAIL", "config:create")
 	res := p.look("releases")
@@ -458,6 +470,7 @@ func TestPollWhenTheRecordCannotBeWritten(t *testing.T) {
 // Criteria 20 and 21: a version is started once, whatever the container's end;
 // a higher one is started when it appears.
 func TestPollStartsEachVersionOnce(t *testing.T) {
+	t.Parallel()
 	for _, exit := range []int{0, 1, 137} {
 		t.Run(fmt.Sprintf("exit %d", exit), func(t *testing.T) {
 			p := newPollStage(t)
@@ -483,6 +496,7 @@ func TestPollStartsEachVersionOnce(t *testing.T) {
 
 // Criterion 23.
 func TestPollRefusesWhatItCannotWorkWith(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		env  []string
@@ -534,11 +548,14 @@ func (p *pollStage) startPoll(t *testing.T, extra ...string) *background {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(filepath.Join(p.deploy, "poll"), plEnv)
-	cmd.Dir = p.root
-	cmd.Env = p.env(extra...)
-	cmd.Stdout, cmd.Stderr = stdout, errFile
-	if err := cmd.Start(); err != nil {
+	cmd, err := start(func() *exec.Cmd {
+		cmd := exec.Command(filepath.Join(p.deploy, "poll"), plEnv)
+		cmd.Dir = p.root
+		cmd.Env = p.env(extra...)
+		cmd.Stdout, cmd.Stderr = stdout, errFile
+		return cmd
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	b := &background{cmd: cmd, stderr: stderr, done: make(chan struct{})}

@@ -7,7 +7,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 type result struct {
@@ -15,18 +17,39 @@ type result struct {
 	stdout, stderr string
 }
 
+// start starts the command that newCmd builds. The tests run in parallel and
+// write the scripts they run: a program forked by another test while a
+// script is open for writing holds it open until its own exec, and starting
+// the script meanwhile fails with ETXTBSY. A start that fails ran nothing, so
+// it is tried again with a command built afresh.
+func start(newCmd func() *exec.Cmd) (*exec.Cmd, error) {
+	for attempt := 0; ; attempt++ {
+		cmd := newCmd()
+		err := cmd.Start()
+		if !errors.Is(err, syscall.ETXTBSY) || attempt == 20 {
+			return cmd, err
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 // run starts a program and reports how it ended. It never fails the test, so
 // that property tests (whose T is not a testing.TB) can use it too. A program
 // that cannot start has code -1.
 func run(dir string, env []string, stdin, name string, args ...string) result {
-	cmd := exec.Command(name, args...)
-	cmd.Dir = dir
-	cmd.Env = env
-	cmd.Stdin = strings.NewReader(stdin)
 	var out, errOut bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = &errOut
-	err := cmd.Run()
+	cmd, err := start(func() *exec.Cmd {
+		cmd := exec.Command(name, args...)
+		cmd.Dir = dir
+		cmd.Env = env
+		cmd.Stdin = strings.NewReader(stdin)
+		cmd.Stdout = &out
+		cmd.Stderr = &errOut
+		return cmd
+	})
+	if err == nil {
+		err = cmd.Wait()
+	}
 	res := result{stdout: out.String(), stderr: errOut.String()}
 	var exit *exec.ExitError
 	switch {

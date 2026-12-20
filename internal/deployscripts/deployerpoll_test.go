@@ -1,6 +1,7 @@
 package deployscripts_test
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os/exec"
@@ -26,11 +27,19 @@ type ran struct {
 
 func (d *deployerStage) ranDeployer(extra []string, args ...string) ran {
 	d.tb.Helper()
-	cmd := exec.Command(filepath.Join(d.deploy, "deployer"), args...)
-	cmd.Dir = d.root
-	cmd.Env = d.env(extra...)
-	out, err := cmd.Output()
-	r := ran{pid: cmd.Process.Pid, stdout: string(out)}
+	var out bytes.Buffer
+	cmd, err := start(func() *exec.Cmd {
+		cmd := exec.Command(filepath.Join(d.deploy, "deployer"), args...)
+		cmd.Dir = d.root
+		cmd.Env = d.env(extra...)
+		cmd.Stdout = &out
+		return cmd
+	})
+	if err != nil {
+		d.tb.Fatal(err)
+	}
+	err = cmd.Wait()
+	r := ran{pid: cmd.Process.Pid, stdout: out.String()}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		r.code = exit.ExitCode()
@@ -42,6 +51,7 @@ func (d *deployerStage) ranDeployer(extra []string, args ...string) ran {
 
 // Criterion 31: poll and status run their scripts, each by exec.
 func TestDeployerRunsPollAndStatusByExec(t *testing.T) {
+	t.Parallel()
 	d := newDeployerStage(t, wholeCommit, false)
 	d.write("deploy/poll", stubCommand, 0o755)
 	d.write("deploy/status", stubCommand, 0o755)
@@ -73,6 +83,7 @@ func TestDeployerRunsPollAndStatusByExec(t *testing.T) {
 }
 
 func TestDeployerPollAndStatusUsage(t *testing.T) {
+	t.Parallel()
 	d := newDeployerStage(t, wholeCommit, false)
 	d.write("deploy/poll", stubCommand, 0o755)
 	d.write("deploy/status", stubCommand, 0o755)
@@ -89,6 +100,7 @@ func TestDeployerPollAndStatusUsage(t *testing.T) {
 
 // Criterion 31: --help lists both.
 func TestDeployerHelpListsPollAndStatus(t *testing.T) {
+	t.Parallel()
 	d := newDeployerStage(t, wholeCommit, false)
 	res := d.deployer(nil, "--help")
 	if res.code != 0 {
@@ -104,6 +116,7 @@ func TestDeployerHelpListsPollAndStatus(t *testing.T) {
 // Criterion 31, with the real scripts: status of an environment through the
 // deployer, and poll --once of an environment with no backend.
 func TestDeployerReachesTheRealPollAndStatus(t *testing.T) {
+	t.Parallel()
 	d := newDeployerStage(t, wholeCommit, false)
 	d.eng.set("DOCKER_SERVICES", "kept")
 	res := d.deployer(nil, "status", "staging")

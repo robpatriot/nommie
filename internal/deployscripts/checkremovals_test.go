@@ -192,6 +192,7 @@ func mustContain(t *testing.T, out string, wants ...string) {
 
 // Criterion 1: queries that compile against the schema pass.
 func TestCheckRemovalsPassesWhenQueriesCompile(t *testing.T) {
+	t.Parallel()
 	x := newRemovals(t)
 	c := x.seed(queriesAll)
 	x.tag("v2027.1.1", c)
@@ -201,6 +202,7 @@ func TestCheckRemovalsPassesWhenQueriesCompile(t *testing.T) {
 // Criteria 2 to 4: a second migration that drops a column, drops a table or
 // renames a column fails, naming the query file and what was removed.
 func TestCheckRemovalsFailsOnRemoval(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, migration, named string
 	}{
@@ -222,6 +224,7 @@ func TestCheckRemovalsFailsOnRemoval(t *testing.T) {
 
 // Criterion 5: a second migration that only adds passes.
 func TestCheckRemovalsPassesOnAdditions(t *testing.T) {
+	t.Parallel()
 	x := newRemovals(t)
 	c := x.seed(queriesAll)
 	x.tag("v2027.1.1", c)
@@ -231,6 +234,7 @@ func TestCheckRemovalsPassesOnAdditions(t *testing.T) {
 
 // Criterion 6: the queries compiled are the base's, not the working tree's.
 func TestCheckRemovalsUsesTheBasesQueries(t *testing.T) {
+	t.Parallel()
 	x := newRemovals(t)
 	withEmail := x.seed(queriesAll)
 	x.write(queryFile, queriesWithoutEmail)
@@ -245,6 +249,7 @@ func TestCheckRemovalsUsesTheBasesQueries(t *testing.T) {
 
 // Criterion 7: with no argument the base is the highest full version.
 func TestCheckRemovalsDefaultBaseIsHighestFullVersion(t *testing.T) {
+	t.Parallel()
 	x := newRemovals(t)
 	a := x.seed(queriesAll)
 	x.tag("v2027.3.9", a)
@@ -264,6 +269,7 @@ func TestCheckRemovalsDefaultBaseIsHighestFullVersion(t *testing.T) {
 // Criterion 8: with no full version among the tags the check passes and says
 // there is nothing to compare with.
 func TestCheckRemovalsWithoutFullVersionPasses(t *testing.T) {
+	t.Parallel()
 	for name, tags := range map[string][]string{
 		"no tags":        nil,
 		"candidate only": {"v2027.3.2-rc.1"},
@@ -286,6 +292,7 @@ func TestCheckRemovalsWithoutFullVersionPasses(t *testing.T) {
 // Criterion 9: an argument is the base, a commit or a tag; one that is not a
 // commit says to fetch; two arguments are a usage error.
 func TestCheckRemovalsArgument(t *testing.T) {
+	t.Parallel()
 	x := newRemovals(t)
 	c := x.seed(queriesAll)
 	x.tag("v2027.1.1", c)
@@ -310,6 +317,7 @@ func TestCheckRemovalsArgument(t *testing.T) {
 // Criterion 10: an edited first migration, or a base without one, skips the
 // check without compiling.
 func TestCheckRemovalsSkipsWhenFirstMigrationEdited(t *testing.T) {
+	t.Parallel()
 	t.Run("edited", func(t *testing.T) {
 		x := newRemovals(t)
 		c := x.seed(queriesWithGhost) // would not compile
@@ -338,6 +346,7 @@ func TestCheckRemovalsSkipsWhenFirstMigrationEdited(t *testing.T) {
 // Criterion 11: the word CASCADE is refused line by line, apart from the two
 // foreign-key forms on one line and text after --.
 func TestCheckRemovalsCascade(t *testing.T) {
+	t.Parallel()
 	const up = "-- +goose Up\n"
 	refused := []struct {
 		name, body string
@@ -399,6 +408,7 @@ func TestCheckRemovalsCascade(t *testing.T) {
 // Criterion 11: the refusal comes before the skip and the compile, whether or
 // not the first migration was edited.
 func TestCheckRemovalsCascadeComesFirst(t *testing.T) {
+	t.Parallel()
 	t.Run("first migration unedited", func(t *testing.T) {
 		x := newRemovals(t)
 		c := x.seed(queriesAll)
@@ -422,6 +432,7 @@ func TestCheckRemovalsCascadeComesFirst(t *testing.T) {
 // Criterion 12: the script changes nothing in the repository, fetches
 // nothing, and behaves the same with no remote reachable.
 func TestCheckRemovalsWritesNothing(t *testing.T) {
+	t.Parallel()
 	x := newRemovals(t)
 	c := x.seed(queriesAll)
 	x.tag("v2027.1.1", c)
@@ -466,6 +477,7 @@ func TestCheckRemovalsWritesNothing(t *testing.T) {
 
 // Criterion 12: a tag that exists only on origin is not fetched.
 func TestCheckRemovalsDoesNotFetchTags(t *testing.T) {
+	t.Parallel()
 	x := newRemovals(t)
 	c := x.seed(queriesAll)
 	x.pushMain()
@@ -480,6 +492,7 @@ func TestCheckRemovalsDoesNotFetchTags(t *testing.T) {
 
 // Criterion 13: scripts/lint runs the check with REMOVALS_BASE as its base.
 func TestLintRunsCheckRemovals(t *testing.T) {
+	t.Parallel()
 	body, err := os.ReadFile(filepath.Join("..", "..", "scripts", "lint"))
 	if err != nil {
 		t.Fatal(err)
@@ -568,6 +581,7 @@ func (f *fetchRepos) cloneDepth(t *testing.T, depth int) (script, dir string) {
 // Criterion 14 and the note on depth: the highest full version's tag, alone,
 // in a full clone (which stays full) and in a shallow one.
 func TestFetchReleaseTagFetchesTheHighestFullVersionAlone(t *testing.T) {
+	t.Parallel()
 	for _, shallow := range []bool{false, true} {
 		t.Run(fmt.Sprintf("shallow=%v", shallow), func(t *testing.T) {
 			f := newTagged(t, "v2027.3.9", "v2027.3.10", "v2027.4.1-rc.1")
@@ -612,6 +626,7 @@ func runFetch(t *testing.T, f *fetchRepos, script, dir string) string {
 // Criterion 14 with annotated tags, which ls-remote lists twice: the highest
 // full version is found and fetched, and resolves to the right commit.
 func TestFetchReleaseTagAnnotatedTags(t *testing.T) {
+	t.Parallel()
 	for _, depth := range []int{0, 1, 2} {
 		t.Run(fmt.Sprintf("depth=%d", depth), func(t *testing.T) {
 			f := newTaggedAs(t, true, "v2027.3.9", "v2027.3.10", "v2027.4.1-rc.1")
@@ -635,6 +650,7 @@ func TestFetchReleaseTagAnnotatedTags(t *testing.T) {
 // Criterion 14 and the history: in a checkout at depth 2, as CI's is, the
 // fetch leaves HEAD's parent in place whether the tag names HEAD or its parent.
 func TestFetchReleaseTagKeepsTheCheckoutsHistory(t *testing.T) {
+	t.Parallel()
 	for _, annotated := range []bool{false, true} {
 		for _, onHead := range []bool{true, false} {
 			t.Run(fmt.Sprintf("annotated=%v/onHead=%v", annotated, onHead), func(t *testing.T) {
@@ -672,6 +688,7 @@ func TestFetchReleaseTagKeepsTheCheckoutsHistory(t *testing.T) {
 
 // Criterion 14: a tag on a commit the shallow clone does not hold is fetched.
 func TestFetchReleaseTagFetchesACommitTheCloneLacks(t *testing.T) {
+	t.Parallel()
 	f := newTagged(t, "v2027.3.9")
 	script, dir := f.cloneDepth(t, 1)
 	if got := f.git(dir, "rev-parse", "--is-shallow-repository"); got != "true" {
@@ -694,6 +711,7 @@ func TestFetchReleaseTagFetchesACommitTheCloneLacks(t *testing.T) {
 // Criterion 15: no full version on origin, an unreachable origin, and an
 // argument.
 func TestFetchReleaseTagErrors(t *testing.T) {
+	t.Parallel()
 	for name, tags := range map[string][]string{"no tags": nil, "candidate only": {"v2027.3.2-rc.1"}} {
 		t.Run(name, func(t *testing.T) {
 			f := newTagged(t, tags...)

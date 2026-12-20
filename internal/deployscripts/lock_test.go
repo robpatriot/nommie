@@ -62,6 +62,7 @@ func (st *stage) wantNoLock(t *testing.T, environment string) {
 // Criterion 22 and the plan's interface: take prints the lock's id alone, and
 // release removes the lock only by that id.
 func TestLockTakePrintsTheIdAndReleaseNeedsIt(t *testing.T) {
+	t.Parallel()
 	st := newStage(t)
 	st.eng.addConfig(fmt.Sprintf(valuesOf, "check"), "SITE_HOST=x\n")
 	res := st.run("", "lock", "take", "check", "a test")
@@ -94,6 +95,7 @@ func TestLockTakePrintsTheIdAndReleaseNeedsIt(t *testing.T) {
 // Criteria 19 and 21: a second take is refused as busy, says since when and
 // how to clear, and leaves the lock it was refused by.
 func TestLockSecondTakeIsBusy(t *testing.T) {
+	t.Parallel()
 	st := newStage(t)
 	id := st.hold("check", "the first")
 	res := st.run("", "lock", "take", "check", "the second")
@@ -106,6 +108,7 @@ func TestLockSecondTakeIsBusy(t *testing.T) {
 
 // Criterion 19: another environment is not affected.
 func TestLockIsOfOneEnvironment(t *testing.T) {
+	t.Parallel()
 	st := newStage(t)
 	checkID := st.hold("check", "one")
 	otherID := st.hold("other", "two")
@@ -126,6 +129,7 @@ func TestLockIsOfOneEnvironment(t *testing.T) {
 // Criterion 22: clear removes a lock left by a killed deploy, whoever took it,
 // and says what it removed.
 func TestLockClearRemovesTheLockAndSaysWhat(t *testing.T) {
+	t.Parallel()
 	st := newStage(t)
 	st.hold("check", "a deploy that was killed")
 	res := st.run("", "lock", "clear", "check")
@@ -143,6 +147,7 @@ func TestLockClearRemovesTheLockAndSaysWhat(t *testing.T) {
 // Criterion 22: with no lock, clear says so and exits 0, and leaves other
 // configs whose names only begin like the lock's.
 func TestLockClearWithNoLock(t *testing.T) {
+	t.Parallel()
 	st := newStage(t)
 	longer := lockName("check") + "-old"
 	st.eng.addConfig(longer, "x")
@@ -161,6 +166,7 @@ func TestLockClearWithNoLock(t *testing.T) {
 // Criterion 24: a lock that cannot be taken for another reason is reported
 // with Docker's own message and not as busy.
 func TestLockNoSwarmIsNotBusy(t *testing.T) {
+	t.Parallel()
 	st := newStage(t)
 	st.eng.set("DOCKER_NO_SWARM", "1")
 	res := st.run("", "lock", "take", "check", "a test")
@@ -176,6 +182,7 @@ func TestLockNoSwarmIsNotBusy(t *testing.T) {
 }
 
 func TestLockUsageErrors(t *testing.T) {
+	t.Parallel()
 	st := newStage(t)
 	for _, args := range [][]string{
 		nil,
@@ -197,6 +204,7 @@ func TestLockUsageErrors(t *testing.T) {
 // Criterion 23: deploy/resume and deploy/values set are refused as busy while
 // the lock is held, and leave it.
 func TestResumeAndValuesSetAreRefusedWhileLocked(t *testing.T) {
+	t.Parallel()
 	st := newStage(t)
 	st.eng.addService("nommie-check_backend")
 	st.eng.addConfig(fmt.Sprintf(valuesOf, "check"), st.example())
@@ -219,6 +227,7 @@ func TestResumeAndValuesSetAreRefusedWhileLocked(t *testing.T) {
 
 // Criterion 23: scripts/staging down and reset are refused in the same way.
 func TestStagingDownAndResetAreRefusedWhileLocked(t *testing.T) {
+	t.Parallel()
 	st := newStage(t)
 	installFromScripts(t, st.root, "staging")
 	st.eng.set("DOCKER_NETWORK_UP", "")
@@ -239,6 +248,7 @@ func TestStagingDownAndResetAreRefusedWhileLocked(t *testing.T) {
 
 // Criterion 23: when the lock is free they run, and it is gone again at the end.
 func TestStagingDownAndResetTakeAndReleaseTheLock(t *testing.T) {
+	t.Parallel()
 	st := newStage(t)
 	installFromScripts(t, st.root, "staging")
 	st.eng.set("DOCKER_NETWORK_UP", "")

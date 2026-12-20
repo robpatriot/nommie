@@ -25,6 +25,7 @@ func wantWord(t *testing.T, res result, word string) {
 
 // Criterion 11: any two times, in whole seconds, as far as the clock goes.
 func TestOrderComparesTimes(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := installScript(t, dir, "order")
 	rapid.Check(t, func(rt *rapid.T) {
@@ -46,6 +47,7 @@ func TestOrderComparesTimes(t *testing.T) {
 }
 
 func TestOrderExamples(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		running, target, want string
 	}{
@@ -65,6 +67,7 @@ func TestOrderExamples(t *testing.T) {
 
 // Criterion 11: a time that is empty or not a whole number is unknown.
 func TestOrderUnknown(t *testing.T) {
+	t.Parallel()
 	cases := map[string][2]string{
 		"empty running (first deploy)": {"", "1700000000"},
 		"empty target":                 {"1700000000", ""},
@@ -83,6 +86,7 @@ func TestOrderUnknown(t *testing.T) {
 
 // Criterion 11: any other count of arguments exits 2.
 func TestOrderWrongCountOfArguments(t *testing.T) {
+	t.Parallel()
 	for _, args := range [][]string{nil, {"1"}, {"1", "2", "3"}, {"1", "2", "3", "4"}} {
 		if res := orderIn(t, args...); res.code != 2 {
 			t.Errorf("args %q: exit %d, stdout %q; want 2", args, res.code, res.stdout)

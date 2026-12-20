@@ -10,6 +10,7 @@ import (
 // Criterion 26: a backend is recognised by the API's own error, and the call
 // carries no compatibility number.
 func TestAskSiteAcceptsAnyErrorOfTheBackendAndSendsNoNumber(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	var getMe []http.Header
 	mux := http.NewServeMux()

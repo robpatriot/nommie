@@ -330,6 +330,7 @@ func (p *published) wantNothingDone(t *testing.T) {
 // Criteria 7 and 9: every image present, an origin that is not on GitHub; the
 // four images are brought in order.
 func TestDeployVersionPublicPullsAndDeploys(t *testing.T) {
+	t.Parallel()
 	p := newPublished(t, true)
 	p.allPresent()
 	res := p.deploy()
@@ -356,6 +357,7 @@ func TestDeployVersionPublicPullsAndDeploys(t *testing.T) {
 
 // Criterion 27: no file of values is needed or linked into the clone.
 func TestDeployVersionLinksNoFileOfValues(t *testing.T) {
+	t.Parallel()
 	p := newPublished(t, true)
 	p.allPresent()
 	if err := os.WriteFile(filepath.Join(p.dir, "deploy", p.name+".env"), []byte("SITE_HOST=from-a-file\n"), 0o600); err != nil {
@@ -371,6 +373,7 @@ func TestDeployVersionLinksNoFileOfValues(t *testing.T) {
 
 // Criterion 7.
 func TestDeployVersionPublicRefusesAnImageAbsentOrDenied(t *testing.T) {
+	t.Parallel()
 	type refusal struct {
 		status int
 		words  []string
@@ -407,6 +410,7 @@ func TestDeployVersionPublicRefusesAnImageAbsentOrDenied(t *testing.T) {
 // Criterion 7: the deploy goes on with the images on the host when the
 // registry cannot say or Docker cannot pull.
 func TestDeployVersionPublicRegistryCannotBeReached(t *testing.T) {
+	t.Parallel()
 	for mode, setup := range map[string]func(p *published){
 		"no connection": func(p *published) { p.reg.srv.Close() },
 		"answers 500":   func(p *published) { p.allPresentWith(500) },
@@ -464,6 +468,7 @@ func (p *published) allPresentWith(status int) {
 
 // GitHub's API is never asked and the old flag is unknown.
 func TestDeployVersionPublicIgnoresTheOldGate(t *testing.T) {
+	t.Parallel()
 	p := newPublished(t, true)
 	p.allPresent()
 	for _, args := range [][]string{
@@ -481,6 +486,7 @@ func TestDeployVersionPublicIgnoresTheOldGate(t *testing.T) {
 // Criterion 27: a version whose commit has no deploy/lock is older than the
 // deployer, and is refused for a public environment and for local alike.
 func TestDeployVersionRefusesACommitWithoutLock(t *testing.T) {
+	t.Parallel()
 	for _, environment := range []string{"public", "local"} {
 		t.Run(environment, func(t *testing.T) {
 			p := newPublished(t, false)
@@ -499,6 +505,7 @@ func TestDeployVersionRefusesACommitWithoutLock(t *testing.T) {
 // Criteria 19 and 27: a deploy by deploy-version is refused while another deploy
 // to the environment runs, by the lock of the swarm.
 func TestDeployVersionIsRefusedWhileTheEnvironmentIsLocked(t *testing.T) {
+	t.Parallel()
 	p := newPublishedWith(t, publishedOpts{realDeploy: true})
 	p.allPresent()
 	p.onHost(p.images[:]...)
