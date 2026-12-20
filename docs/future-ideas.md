@@ -113,6 +113,9 @@ and encrypts the dump, and uploads it to object storage off the host.
 - The job is a short script of the project's own in a small image, not a
   ready-made backup image. It runs as a stack of its own, so that a fault in
   it never stops a deploy.
+- The job also runs by hand, as one command, before a deploy that might
+  go wrong. No other dump is taken before a migration: a restore goes back
+  to the last backup.
 - A missed run goes unnoticed unless something watches for it. The script
   calls a heartbeat address after each success if one is set.
 - A script restores a chosen dump into a database. Prove it once for real:
