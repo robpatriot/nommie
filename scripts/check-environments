@@ -28,7 +28,7 @@ checkout=$(cd .. && pwd -P)
 # The differences allowed between the main stacks, as patterns of the
 # flattened paths below.
 ALLOWED=(
-  '^services\.backend\.environment\.(PUBLIC_URL|OIDC_ISSUER_URL|GOOGLE_CLIENT_ID|ALLOWED_EMAILS|ADMIN_EMAIL)$'
+  '^services\.backend\.environment\.(PUBLIC_URL|OIDC_ISSUER_URL|GOOGLE_CLIENT_ID|ALLOWED_EMAILS|ADMIN_EMAIL|SIGN_IN_BURST)$'
   '^services\.caddy\.environment\.(SITE_ADDRESS|DNS_ZONE|DNS_LABEL)$'
   '^services\.caddy\.ports\.'
   '^services\.poller\.environment\.(ACCEPTS|DEPLOYS)$'

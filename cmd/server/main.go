@@ -115,7 +115,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 		Lobby:    lobby,
 		Stopping: stopping,
 		Proxies:  cfg.TrustedProxies,
-		Limits:   api.DefaultLimits,
+		Limits:   serverLimits(cfg.SignInBurst),
 	})
 
 	ln, err := net.Listen("tcp", cfg.ListenAddr)
@@ -124,6 +124,18 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	}
 	log.Info("starting", "commit", commit)
 	return serve(ctx, log, ln, newHandler(log, pool, commit, apiHandler), func() { close(stopping) }, aiTurns.Stop)
+}
+
+// serverLimits returns the limits the server runs with: api.DefaultLimits,
+// with the sign-in burst replaced when the setting gives one. A crowd signing
+// in together from one address, or a test run that does, needs more than the
+// default burst at once.
+func serverLimits(signInBurst int) api.Limits {
+	limits := api.DefaultLimits
+	if signInBurst > 0 {
+		limits.SignIn.Burst = signInBurst
+	}
+	return limits
 }
 
 // openDatabase returns a pool of connections to a database that is reachable
