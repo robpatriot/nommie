@@ -11,12 +11,21 @@ lining up.
   width and height the table has and the number of cards in the hand. The
   same input always gives the same layout. Nothing on screen is measured and
   fed back in.
-- **Every size is a multiple of the card's width.** The card's height, the
-  gaps, the seats and the trick area are all fixed multiples of it, held in
-  `METRICS`. Only the card's width is in pixels, between `cardWidthMin` and
-  `cardWidthMax`.
+- **Every size is a multiple of the card's width,** except the strip above
+  the hand. The card's height, the gaps, the seats, the trick area and the
+  hand's panel are all fixed multiples of it, held in `METRICS`, so the
+  table zooms as one picture. The card's width is in pixels, between
+  `cardWidthMin` and `cardWidthMax`.
+- **The strip above the hand follows its text.** It holds a button and a
+  note whose size follows the font, not the cards, so its height and the
+  space above it are pixels, held in `SPACING`: `stripHeight` and
+  `stripAbove`. They are the CSS's sizes at the default font size; the
+  button and the note stretch to the strip's height. The space below it
+  is the room a chosen card rises into, `handChosenRise`, and follows the
+  card.
 - **There are no breakpoints.** The table has a few arrangements, and each
-  needs so many card widths across and down. The arrangement used is the one
+  needs so many card widths across, and so many card widths and pixels
+  down. The arrangement used is the one
   that allows the largest cards.
 - **The functions know no cards and no rules of play.** They work from how
   many cards there are, and of which suits.
@@ -30,11 +39,11 @@ play passes clockwise to `left`, `top` and `right`.
 
 Three things are chosen together.
 
-| Choice | Options |
-|---|---|
+| Choice                  | Options                                                                                                                                                                                                                                                     |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The table and its trick | `cross`: a seat on each side of the trick area, and each card of the trick towards the seat that played it. `stacked`: the four seats in two rows of two above the trick area, and the trick's cards side by side in the order played, each named (the row) |
-| The pills | `corners`: the trick area's two pills in its top corners, beside the cards. `strip`: in a strip of their own above the cards |
-| The hand | One row, or two |
+| The pills               | `corners`: the trick area's two pills in its top corners, beside the cards. `strip`: in a strip of their own above the cards                                                                                                                                |
+| The hand                | One row, or two                                                                                                                                                                                                                                             |
 
 The trick follows the table. Around the cross of seats, each card lies
 towards the seat that played it, and the seat names the player. Under
@@ -54,7 +63,8 @@ two pairs are laid out.
 
 ### What each needs
 
-In card widths, with the names of `METRICS`:
+In card widths, with the names of `METRICS`, and in pixels, with those of
+`SPACING`:
 
 - **Hand width:** `2 × handPadding + 1 + (n − 1) × handStepMin`, where `n`
   is the number of cards in its longest row, taken as 1 for an empty hand;
@@ -85,15 +95,22 @@ In card widths, with the names of `METRICS`:
 - **Width of the stacked table:** the widest of two seats and a gap, the
   trick area, and the hand.
 - **Height of either:** two seats, two gaps and the trick area; then, with a
-  hand, a gap and the hand's panel. The panel holds the strip, a gap and
-  the hand, with `handPadding` on every side. The strip is
-  `handStripHeight` high. The hand is `cardHeight` high, and
-  `handRowOffset` more with two rows.
+  hand, a gap and the hand's panel. The panel holds `stripAbove`, the
+  strip (`stripHeight`), `handChosenRise`, the hand and `handPadding`
+  below it. `handChosenRise` is room for a chosen card, which rises with
+  a ring, to stay clear of the strip. The hand is
+  `cardHeight` high, and `handRowOffset` more with two rows. So a table
+  with a hand needs `gap + cardHeight + handChosenRise + handPadding` card
+  widths down, plus `handRowOffset` with two rows, and
+  `stripAbove + stripHeight` pixels, more than the table
+  alone. Someone watching needs no pixels down.
 
 ### How one is chosen
 
 1. For each combination, the largest card is the largest width, no greater
-   than `cardWidthMax`, at which what it needs fits the space both ways.
+   than `cardWidthMax`, at which what it needs fits the space both ways:
+   the least of `space width ÷ card widths across`,
+   `(space height − pixels down) ÷ card widths down` and `cardWidthMax`.
 2. A combination whose largest card is narrower than `cardWidthMin` does not
    fit.
 3. Of those that fit, the one with the largest card is used, except that
@@ -105,7 +122,7 @@ In card widths, with the names of `METRICS`:
    before the strip; then one row of the hand before two.
 4. If none fits, `fits` is false and the cards are `cardWidthMin` wide. Of
    the combinations narrow enough for the space, the one needing the least
-   height is used, so that the page scrolls down and never sideways, of the
+   height at that card width is used, so that the page scrolls down and never sideways, of the
    cross table's if any is narrow enough; if none is narrow enough, the one
    needing the least width. Ties go by the same order of preference.
 
@@ -155,10 +172,11 @@ All places are in pixels from the top left corner of the space.
   nothing of themes: it always says where they would go, and the styles
   draw them in Oldtime alone (`docs/game-room.md`).
 - `hand`: its panel, a gap below everything else, the table's full width
-  and as high as what it holds with `handPadding` on every side; its
-  strip, `handPadding` inside the panel's top and sides, which holds the
-  control that plays a card (`docs/game-room.md`); its area, a gap below
-  the strip and as wide; and a place for each card.
+  and as high as what it holds, with `handPadding` at its sides and
+  bottom; its strip, `stripAbove` below the panel's top, `stripHeight`
+  high and `handPadding` inside its sides, which holds the control that
+  plays a card (`docs/game-room.md`); its area, `handChosenRise`
+  below the strip and as wide; and a place for each card.
   The strip's place is kept through every phase, so the table does not
   move when play begins. Someone watching has neither. With
   two rows the places are the top row's from left to right, then the bottom
@@ -237,12 +255,12 @@ number.
 colour. Between orders equally good, the suits come in their fixed order.
 Suits not held are left out.
 
-| Suits held | Order |
-|---|---|
-| All four | spades, hearts, clubs, diamonds |
-| No hearts | spades, diamonds, clubs |
-| No clubs | hearts, spades, diamonds |
-| Spades and clubs only | spades, clubs |
+| Suits held            | Order                           |
+| --------------------- | ------------------------------- |
+| All four              | spades, hearts, clubs, diamonds |
+| No hearts             | spades, diamonds, clubs         |
+| No clubs              | hearts, spades, diamonds        |
+| Spades and clubs only | spades, clubs                   |
 
 ### Two rows
 

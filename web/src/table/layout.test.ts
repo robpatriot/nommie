@@ -3,6 +3,7 @@ import {
   CROSS_PREFERENCE,
   METRICS,
   POSITIONS,
+  SPACING,
   layoutTable,
   placeTrick,
   trickBoxSize,
@@ -115,10 +116,22 @@ function longest(combo: Combo, hand: HandRowCounts): number {
     : hand.top + hand.bottom;
 }
 
+/** The space above the strip, and the strip, in pixels. */
+const STRIP_PX = SPACING.stripAbove + SPACING.stripHeight;
+
+/** A height of so many card widths and so many pixels. */
+interface Down {
+  cards: number;
+  px: number;
+}
+
+/** The pixels a height takes at a card width. */
+const pixelsAt = (down: Down, c: number): number => down.cards * c + down.px;
+
 function needs(
   combo: Combo,
   hand: HandRowCounts | null,
-): { width: number; height: number } {
+): { width: number; height: Down } {
   const area = trickAreaNeeds(combo);
   let handWidth = 0;
   if (hand) {
@@ -129,17 +142,19 @@ function needs(
     combo.table === "cross"
       ? 2 * M.seatWidth + 2 * M.gap + area.width
       : Math.max(2 * M.seatWidth + M.gap, area.width);
-  const handHeight = hand
+  const handCards = hand
     ? M.gap +
-      2 * M.handPadding +
-      M.handStripHeight +
-      M.gap +
       M.cardHeight +
+      M.handChosenRise +
+      M.handPadding +
       (combo.rows === 2 ? M.handRowOffset : 0)
     : 0;
   return {
     width: Math.max(tableWidth, handWidth),
-    height: 2 * M.seatHeight + 2 * M.gap + area.height + handHeight,
+    height: {
+      cards: 2 * M.seatHeight + 2 * M.gap + area.height + handCards,
+      px: hand ? STRIP_PX : 0,
+    },
   };
 }
 
@@ -178,7 +193,7 @@ function expectedChoice(
       combo,
       cardWidth: Math.min(
         width / need.width,
-        height / need.height,
+        (height - need.height.px) / need.height.cards,
         M.cardWidthMax,
       ),
     }))
@@ -203,10 +218,13 @@ function expectedChoice(
   const narrowCross = narrow.filter(({ combo }) => combo.table === "cross");
   const pool =
     narrowCross.length > 0 ? narrowCross : narrow.length > 0 ? narrow : all;
-  const by = narrow.length > 0 ? "height" : "width";
+  const measure = (each: (typeof all)[number]): number =>
+    narrow.length > 0
+      ? pixelsAt(each.need.height, M.cardWidthMin)
+      : each.need.width;
   let least: (typeof all)[number] | undefined;
   for (const each of pool) {
-    if (!least || each.need[by] < least.need[by] - SAME) least = each;
+    if (!least || measure(each) < measure(least) - SAME) least = each;
   }
   return {
     combo: (least ?? at(all, 0)).combo,
@@ -397,8 +415,9 @@ describe("layoutTable: the choice", () => {
       rows: 0,
     };
     const cross: Combo = { ...stacked, table: "cross", trick: "cross" };
-    const height = needs(stacked, null).height * M.cardWidthMax;
-    const crossCard = height / needs(cross, null).height;
+    const height = pixelsAt(needs(stacked, null).height, M.cardWidthMax);
+    const crossNeeds = needs(cross, null).height;
+    const crossCard = (height - crossNeeds.px) / crossNeeds.cards;
     expect(crossCard).toBeLessThan(M.cardWidthMax);
     expect(crossCard).toBeGreaterThanOrEqual(CROSS_PREFERENCE * M.cardWidthMax);
 
@@ -575,7 +594,7 @@ describe("layoutTable: nothing outside the size", () => {
       );
       if (layout.size.width < need.width * layout.cardWidth - TOL)
         fail("width");
-      if (layout.size.height < need.height * layout.cardWidth - TOL)
+      if (layout.size.height < pixelsAt(need.height, layout.cardWidth) - TOL)
         fail("height");
     });
   });
@@ -821,9 +840,30 @@ describe("layoutTable: the hand", () => {
     });
     expect(watching.hand).toBeNull();
     expect(watching.cardWidth).toBeCloseTo(empty.cardWidth, 6);
-    expect(empty.size.height - watching.size.height).toBeGreaterThanOrEqual(
-      (M.gap + M.cardHeight) * empty.cardWidth - TOL,
+    expect(empty.size.height - watching.size.height).toBeCloseTo(
+      (M.gap + M.cardHeight + M.handChosenRise + M.handPadding) *
+        empty.cardWidth +
+        STRIP_PX,
+      6,
     );
+  });
+
+  test("someone watching needs no pixels down: their table is as tall as its cards alone need", () => {
+    forEveryCase(({ hand, layout }, fail) => {
+      if (hand !== null) return;
+      const need = needs(
+        {
+          table: layout.table,
+          trick: layout.trick,
+          pills: layout.pills.place,
+          rows: 0,
+        },
+        null,
+      );
+      if (need.height.px !== 0) fail("model needs pixels");
+      if (!near(layout.size.height, need.height.cards * layout.cardWidth))
+        fail("height");
+    });
   });
 
   test("an empty hand keeps the place of one row, so nothing moves when the last card is played", () => {
@@ -885,12 +925,13 @@ describe("layoutTable: the hand", () => {
         fail("size does not end at the panel's bottom");
       if (!near(strip.x, pad)) fail("strip x");
       if (!near(strip.width, layout.size.width - 2 * pad)) fail("strip width");
-      if (!near(strip.y, panel.y + pad)) fail("strip y");
-      if (!near(strip.height, M.handStripHeight * c)) fail("strip height");
-      if (!near(area.x, strip.x) || !near(area.width, strip.width))
-        fail("area not the strip's x and width");
-      if (!near(area.y, bottomOf(strip) + M.gap * c))
-        fail("not a gap below the strip");
+      if (!near(strip.y, panel.y + SPACING.stripAbove)) fail("strip y");
+      if (!near(strip.height, SPACING.stripHeight)) fail("strip height");
+      if (!near(right(panel) - right(strip), pad)) fail("strip right");
+      if (!near(area.x - panel.x, pad)) fail("area x");
+      if (!near(right(panel) - right(area), pad)) fail("area right");
+      if (!near(area.y, bottomOf(strip) + M.handChosenRise * c))
+        fail("area not handChosenRise below the strip");
       const high = (M.cardHeight + (rows === 2 ? M.handRowOffset : 0)) * c;
       if (!near(area.height, high)) fail("height");
     });

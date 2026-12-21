@@ -389,8 +389,8 @@ screen's.
   comes, if nothing else has it, as after their last move took its control
   away. It is never taken from another control.
 - **Choosing, then playing,** with card confirmation on, the default.
-  Pressing a card chooses it: it rises, with
-  a ring. The strip's button then plays it. Pressing the chosen card again
+  A card under the pointer comes to the front and grows a little.
+  Pressing a card chooses it: it lifts, with a ring. The strip's button then plays it. Pressing the chosen card again
   puts it back, as does pressing anywhere else on the page; from the
   keyboard, pressing it again plays it, so a card can be played without
   leaving the hand.
