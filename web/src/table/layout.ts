@@ -44,7 +44,8 @@ export interface TrickCardPlace extends CardPlace {
 /**
  * Every size on the table. The card's width is in pixels; everything else is
  * a multiple of the card's width, so the table keeps its proportions at any
- * size.
+ * size. The one exception is the strip above the hand, whose sizes are
+ * pixels in `SPACING`.
  */
 export const METRICS = {
   cardWidthMin: 52,
@@ -63,9 +64,15 @@ export const METRICS = {
   handStepMax: 0.9,
   /** How far below the top row the bottom row starts. */
   handRowOffset: 0.84,
-  /** The strip above the hand, which holds the control that plays a card. */
-  handStripHeight: 0.56,
-  /** The space between the hand's panel's edge and the strip and cards. */
+  /**
+   * The space between the strip and the cards: how far a chosen card's
+   * top, with its ring, rises above its place, so that it stays clear of
+   * the strip. It follows the chosen card's transform and ring in
+   * PlayingCard.module.css.
+   */
+  handChosenRise: 0.18,
+  /** The space between the hand's panel's sides and bottom and what it
+   * holds. */
   handPadding: 0.15,
 
   /** The space between the trick area's edge and its cards. */
@@ -107,6 +114,20 @@ export const METRICS = {
   /** The least space on either side of a picture, across. */
   pictureClear: 0.1,
 } as const;
+
+/**
+ * The strip above the hand, in pixels. It holds text, whose size follows
+ * the font and not the cards. The values are those of the CSS at the
+ * default font size: the button's height, and --space-3 above it. The
+ * space below it is the chosen card's, `METRICS.handChosenRise`.
+ */
+export const SPACING = {
+  stripHeight: 29,
+  stripAbove: 12,
+} as const;
+
+/** The strip and the space above it, in pixels. */
+const STRIP_SPAN = SPACING.stripAbove + SPACING.stripHeight;
 
 const TRICK_ROW_RAISE_MAX = Math.max(...METRICS.trickRowRaise);
 
@@ -301,17 +322,25 @@ function longestRow(combination: Combination, hand: HandRowCounts): number {
     : hand.top + hand.bottom;
 }
 
-function handHeight(combination: Combination): number {
+/** A height of so many card widths and so many pixels. */
+interface Height {
+  cards: number;
+  px: number;
+}
+
+/** What the hand's panel and the gap above it take, down. */
+function handHeight(combination: Combination): Height {
   const m = METRICS;
-  if (combination.handRows === 0) return 0;
-  return (
-    m.gap +
-    2 * m.handPadding +
-    m.handStripHeight +
-    m.gap +
-    m.cardHeight +
-    (combination.handRows === 2 ? m.handRowOffset : 0)
-  );
+  if (combination.handRows === 0) return { cards: 0, px: 0 };
+  return {
+    cards:
+      m.gap +
+      m.cardHeight +
+      m.handChosenRise +
+      m.handPadding +
+      (combination.handRows === 2 ? m.handRowOffset : 0),
+    px: STRIP_SPAN,
+  };
 }
 
 /** How far below the trick area's top its box starts, in card widths. */
@@ -340,8 +369,12 @@ function trickAreaWidth(combination: Combination): number {
     : fitsBox;
 }
 
-/** What a combination needs, in card widths. */
-function needs(combination: Combination, hand: HandRowCounts | null): Size {
+/** What a combination needs: across in card widths, down in card widths
+ * and pixels. */
+function needs(
+  combination: Combination,
+  hand: HandRowCounts | null,
+): { width: number; height: Height } {
   const m = METRICS;
   const trickWidth = trickAreaWidth(combination);
   const handWidth = hand
@@ -353,15 +386,19 @@ function needs(combination: Combination, hand: HandRowCounts | null): Size {
     combination.table === "cross"
       ? 2 * m.seatWidth + 2 * m.gap + trickWidth
       : Math.max(2 * m.seatWidth + m.gap, trickWidth);
+  // Both tables are two seats, the trick area and the hand, one above
+  // another.
+  const handNeeds = handHeight(combination);
   return {
     width: Math.max(tableWidth, handWidth),
-    // Both tables are two seats, the trick area and the hand, one above
-    // another.
-    height:
-      2 * m.seatHeight +
-      2 * m.gap +
-      trickAreaHeight(combination) +
-      handHeight(combination),
+    height: {
+      cards:
+        2 * m.seatHeight +
+        2 * m.gap +
+        trickAreaHeight(combination) +
+        handNeeds.cards,
+      px: handNeeds.px,
+    },
   };
 }
 
@@ -410,7 +447,7 @@ function choose(space: TableSpace): {
     ...each,
     cardWidth: Math.min(
       space.width / each.needs.width,
-      space.height / each.needs.height,
+      (space.height - each.needs.height.px) / each.needs.height.cards,
       m.cardWidthMax,
     ),
   }));
@@ -455,12 +492,13 @@ function choose(space: TableSpace): {
       : narrowEnough.length > 0
         ? narrowEnough
         : all;
-  const measure = narrowEnough.length > 0 ? "height" : "width";
+  const measure = (each: (typeof all)[number]): number =>
+    narrowEnough.length > 0
+      ? each.needs.height.cards * cardWidth + each.needs.height.px
+      : each.needs.width;
   let least: (typeof all)[number] | undefined;
   for (const each of pool) {
-    if (!least || each.needs[measure] < least.needs[measure] - SAME_SIZE) {
-      least = each;
-    }
+    if (!least || measure(each) < measure(least) - SAME_SIZE) least = each;
   }
   return {
     combination: least?.combination ?? {
@@ -612,13 +650,13 @@ export function layoutTable(space: TableSpace): TableLayout {
     const top = tableBottom + gap;
     const strip = {
       x: inset,
-      y: top + inset,
+      y: top + SPACING.stripAbove,
       width: width - 2 * inset,
-      height: m.handStripHeight * c,
+      height: SPACING.stripHeight,
     };
     const area = {
       x: inset,
-      y: strip.y + strip.height + gap,
+      y: strip.y + strip.height + m.handChosenRise * c,
       width: width - 2 * inset,
       height: (m.cardHeight + (rows === 2 ? m.handRowOffset : 0)) * c,
     };

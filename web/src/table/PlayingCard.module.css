@@ -86,9 +86,10 @@
 }
 
 /*
- * A card that may be chosen. It rises a little under the pointer, and
- * further, with a ring, once chosen. Movement is replaced by simple
- * appearance for anyone who asks for less of it.
+ * A card that may be chosen. Under the pointer it comes to the front and
+ * grows a little, from its top edge, so that it needs no room above it.
+ * Once chosen it keeps that size and lifts, with a ring. Movement is
+ * replaced by simple appearance for anyone who asks for less of it.
  */
 .control {
   padding: 0;
@@ -97,15 +98,23 @@
   font: inherit;
   cursor: pointer;
   transition: transform 300ms ease-out;
-  transform-origin: center bottom;
+  transform-origin: center top;
 }
 
 .control:hover {
-  transform: translateY(-2%) scale(1.05);
+  transform: scale(1.05);
 }
 
+/* Over the cards of the hand, whose places set z-index inline, and under
+ * a chosen card, which the hand raises above 1000. */
+.control:hover:not([aria-pressed="true"]) {
+  z-index: 999 !important;
+}
+
+/* The hand keeps room for this lift and the ring: METRICS.handChosenRise
+ * in layout.ts. */
 .control[aria-pressed="true"] {
-  transform: translateY(-9%) scale(1.1);
+  transform: translateY(-6%) scale(1.05);
 }
 
 .control[aria-pressed="true"] .face {

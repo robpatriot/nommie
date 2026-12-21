@@ -34,12 +34,28 @@ design a new look from scratch.
   narrow screen the words match nothing on the table.
 - **To raise:** in es-ES at the narrowest screens a seat's "Apuesta 2" and
   "Bazas 0" are cut off at the seat's edges.
-- Every size is in `METRICS`, chosen by arithmetic and never judged by eye.
-  To judge: the largest card, `cardWidthMax` (88 px), leaves a large window
-  mostly empty.
+- Every size is in `METRICS` and `SPACING`, chosen by arithmetic and never
+  judged by eye.
+- **Next:** two units on large screens, in this order. Seen in the gallery
+  at 1920 × 1000 and 2560 × 1360
+  (`/dev/table?fixture=playing-any-card&width=…&height=…`):
+  - **Width.** The felt and the hand's panel take the space's whole width,
+    while the cards stop at `cardWidthMax` and the seats and trick stay a
+    compact group in the middle. At 1920 the hand's panel is about 1520 px
+    wide around four cards, with "Any card" about 700 px from the strip's
+    button. They become only as wide as the table needs, centred.
+  - **The largest card.** At 88 px the table uses only the top of a tall
+    window: more than half the height is empty at 2560 × 1360. Raise
+    `cardWidthMax`, judged by eye in the gallery once the width is done, so
+    that the whole table grows in proportion.
+- **To raise:** the strip's pixel sizes (`SPACING` in
+  `web/src/table/layout.ts`) assume the default root font size of 16 px.
+  Its button and note stretch to the strip, so their text fits up to a
+  root size of about 20 px. Following a larger font exactly would mean
+  passing the root font size to the layout.
 - To try: a slight rotation of each card of the cross.
 - A short, wide window (700 × 340, like a phone held sideways) still
-  scrolls: at the smallest cards the cross table is 371 px high and the
+  scrolls: at the smallest cards the cross table is 377 px high and the
   space for it about 280. Left, since phones are expected to be held
   upright, where the stacked table fits.
 - The translations were written in sessions and have not been checked by a
@@ -110,10 +126,13 @@ design a new look from scratch.
   320 px every language breaks only between words. Each language was
   looked at once at 320 px in the setup gallery's Quick actions.
 - **To judge by eye:** the hand sits in a panel framed as the trick
-  area is, `handPadding` (0.15 card widths) inside it; v2's was a little
-  roomier. The strip is 0.56 card widths high, the button's and the
-  note's height at the smallest card, and has 8 px of padding at its
-  ends. A chosen card of the top row rises into the strip's space, still
-  inside the panel. The strip's button stays in the middle, so "Any card"
-  shows only where it fits in half the room beside the button, as the
-  title does.
+  area is, `handPadding` (0.15 card widths) inside it at its sides and
+  bottom; v2's was a little roomier. The strip is 29 px high, 12 px below
+  the panel's top, at every card size; the button and the note stretch to
+  its height. It has 8 px of padding at its ends. Below it is
+  `handChosenRise` (0.18 card widths), the room a chosen card of the top
+  row lifts into, so that it stops just under the button. A hovered card
+  comes to the front and grows 5% downwards, from its top edge; a chosen
+  one keeps that size and lifts 6% of its height, with its ring. The strip's
+  button stays in the middle, so "Any card" shows only where it fits in
+  half the room beside the button, as the title does.
