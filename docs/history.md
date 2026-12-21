@@ -43,7 +43,7 @@ link of the first game added, or of the last game listed when none was
 added, so it is not lost with the button (`ShowMore`, `docs/web-app.md`,
 "Paged lists").
 
-The column is at most `--page-width-medium` wide.
+The column is at most `--page-width` wide.
 
 ## Fetching
 

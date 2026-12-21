@@ -1,10 +1,10 @@
-/* One column, at most the medium page's width. */
+/* One column, at most the page's width. */
 .page {
   display: grid;
   gap: var(--space-6);
   justify-items: stretch;
   align-content: start;
-  width: min(100%, var(--page-width-medium));
+  width: min(100%, var(--page-width));
   margin: 0 auto;
   padding: var(--space-8) var(--space-4);
 }

@@ -26,7 +26,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  max-width: var(--page-width-wide);
+  max-width: var(--page-width);
   margin: 0 auto;
 }
 

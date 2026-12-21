@@ -9,15 +9,11 @@ function length(name: string): string {
 }
 
 describe("the pages' widths", () => {
-  it("cap the lobby, the setup screen and the header's row at 72 rem", () => {
-    expect(length("page-width-wide")).toBe("72rem");
+  it("caps every page, the table and the header's row at 72 rem", () => {
+    expect(length("page-width")).toBe("72rem");
   });
 
-  it("cap the Game Over and abandoned games' pages at 56 rem", () => {
-    expect(length("page-width-medium")).toBe("56rem");
-  });
-
-  it("keep the pages of text at 40 rem", () => {
-    expect(length("page-width")).toBe("40rem");
+  it("caps the settings at 56 rem", () => {
+    expect(length("page-width-narrow")).toBe("56rem");
   });
 });

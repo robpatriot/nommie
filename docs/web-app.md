@@ -139,7 +139,7 @@ message for its reason is shown: `cancelled`, `restricted`, `unverified` or
 
 **Signed in,** the header (`web/src/app/Header.tsx`) shows at every
 address, the not-found page included. It is sticky, translucent and
-blurred, and its row is at most `--page-width-wide` wide. From the left:
+blurred, and its row is at most `--page-width` wide. From the left:
 
 - **the brand's button,** the mark and "Nommie", which opens a menu
   holding "Lobby", "Guide", "History" and, for an admin, "Admin", a link to `/admin` marked
@@ -232,12 +232,12 @@ reload at its next wake-up or reconnect.
   lobby.
 - The root lays the header above the page and gives the page at least the
   rest of the window's height, which the game room fills.
-- **Every page but the table in play has a greatest width,** a token in
-  `tokens.css`: the lobby and the setup screen `--page-width-wide` (72
-  rem), the Game Over and abandoned games' pages, the settings, the history, the guide and the admin pages
-  `--page-width-medium` (56 rem), and the pages of text (sign-in, not found, the start failure, the
-  loading line, the room's own lines) `--page-width` (40 rem). Each is as
-  wide as that token where the window allows, whatever its content, and its
+- **Every page has one greatest width,** `--page-width` (72 rem) in
+  `tokens.css`, the same as the header's row and the table in play, so
+  that nothing changes width from one page to the next. The settings
+  alone are narrower, `--page-width-narrow` (56 rem), since a column of
+  short controls looks sparse any wider. Each page is as
+  wide as that where the window allows, whatever its content, and its
   parts are packed at the top, one gap apart, with any space left below.
 
 ## Text and languages
