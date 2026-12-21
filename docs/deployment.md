@@ -14,6 +14,7 @@ such stack:
   is down while that machine is off or asleep. Production is another, on a
   host of its own.
 
+What a host must provide for any of these is in `docs/deployment-host.md`.
 Every task on a public environment, with what to type, is in
 `docs/operator-guide.md`. This document is how it works.
 
