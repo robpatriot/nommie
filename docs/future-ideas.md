@@ -267,10 +267,6 @@ A seat's player cannot pass it to another person.
 The count could be derived from the open streams, so nothing would need
 storing.
 
-## Playing again with the same players
-
-A finished game cannot start again with the same players.
-
 ## Paginating the lobby lists
 
 Not until the lists are long enough to need it.
@@ -279,20 +275,7 @@ Not until the lists are long enough to need it.
 
 The bids and plays tables keep the data they would need.
 
-## Installing to a phone home screen
-
 ## Private games
 
-Out of scope for the first version. Who may view a game would be decided
-again then: today every signed-in user may view every game.
-
-## Removing idle unstarted games automatically
-
-A game not yet started is deleted when its last human leaves. Otherwise the
-host or an admin deletes it by hand. Add automatic removal only if idle
-games prove to be a problem.
-
-## Testing beyond Chromium
-
-Only Chromium has been used to test the front end, and no real mobile
-network has been used.
+Who may view a game would be decided: today every signed-in 
+user may view every game.
