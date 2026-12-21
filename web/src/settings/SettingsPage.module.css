@@ -1,9 +1,9 @@
-/* One column of cards, at most the medium page's width. */
+/* One column of cards, at most the narrow page's width. */
 .page {
   display: grid;
   gap: var(--space-6);
   align-content: start;
-  width: min(100%, var(--page-width-medium));
+  width: min(100%, var(--page-width-narrow));
   margin: 0 auto;
   padding: var(--space-8) var(--space-4);
 }
@@ -234,9 +234,11 @@
   font-size: var(--font-size-small);
 }
 
+/* Side by side where both fit. */
 .boxes {
-  display: grid;
-  gap: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
 }
 
 .box {

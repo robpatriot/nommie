@@ -3,9 +3,9 @@ import type { Size } from "./layout";
 
 /**
  * The size of an element's content box, kept current as it changes. Null
- * until it has been measured. The element must take its size from its
- * container, never from what is drawn in it: the table is laid out for this
- * size, and nothing laid out is measured and fed back.
+ * until it has been measured. Each dimension that is used must come from
+ * the element's container, never from what is drawn in it: the table is
+ * laid out for this size, and nothing laid out is measured and fed back.
  */
 export function useElementSize(
   ref: RefObject<HTMLElement | null>,

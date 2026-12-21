@@ -17,7 +17,7 @@ is in `docs/live-state.md`; the finished games are in `docs/history.md`.
 - **The hero** has the kicker, the title and the description, three stat
   cards and "Create game". It shares the setup screen's look
   (`web/src/styles/hero.module.css`). The page is at most
-  `--page-width-wide` wide. The stat cards are as many across as their
+  `--page-width` wide. The stat cards are as many across as their
   least width allows (`--hero-stat-width`, which holds the longest label
   word in any language), and the figures of a row sit on one line however
   their labels wrap.

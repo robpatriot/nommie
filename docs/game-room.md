@@ -79,7 +79,7 @@ gallery can show it.
   the first difficulty it is offered at, its strongest.
 - The hero's two parts, and the seat list and the AI panel, sit side by
   side where both fit and stack where not, by wrapping on each part's
-  least width. The screen is at most `--page-width-wide` (72 rem) wide,
+  least width. The screen is at most `--page-width` (72 rem) wide,
   as the lobby is, and shares the look of its hero and stat cards with
   the lobby's (`web/src/styles/hero.module.css`).
 
@@ -111,9 +111,9 @@ refuses the host once the game is over.
   then "At the table" lists the occupied seats sent, an AI that played
   for someone who left as "AI for Kim".
 - The statistics and the aside sit side by side where both fit and stack
-  where not, by wrapping on each part's least width. Both pages are at
-  most `--page-width-medium` (56 rem) wide; the room's own lines keep the
-  page of text's 40 rem, and the table has no cap.
+  where not, by wrapping on each part's least width. Both pages, the
+  room's own lines and the table are at most `--page-width` (72 rem)
+  wide.
 
 ## The room's actions
 
@@ -207,11 +207,14 @@ The display object that decides it is in `docs/live-state.md`.
 - **The stage,** the whole of the room. It takes its size from the
   room, never from what is drawn in it: the room is the window below the
   header, and the play view is placed absolutely within it, so it adds
-  nothing to the room's height. The stage is measured with a
-  `ResizeObserver` (`useElementSize`). It scrolls when the table does not
-  fit, and always keeps a place for its scrollbar, so one appearing changes
-  no size.
-- In the stage, **the table and the side column.** The column holds the
+  nothing to the room's height. It scrolls when the table does not fit,
+  and always keeps a place for its scrollbar on both sides, so one
+  appearing changes no size and what it holds stays centred.
+- In the stage, **the table's column,** at most `--page-width` wide and
+  centred, so that its edges line up with the header's row. The table is
+  laid out for the column's width and the stage's height, each measured
+  with a `ResizeObserver` (`useElementSize`).
+- In the table's column, **the table and the side column.** The column holds the
   panel of the round's choices while there is one to make (below), or the
   "Last trick" panel while cards are played, and under it a floating card.
   It opens with a kicker, "Game 12", and at the end of its line, while
@@ -229,7 +232,7 @@ The display object that decides it is in `docs/live-state.md`.
   cards at least `SIDE_COLUMN_SHARE` (0.9) of their size in the whole
   width, and keeps its arrangement: the column never turns the cross of
   seats into the stacked table. Otherwise it goes below the table, which
-  then has the stage's full size, and the column, with the bid and trump
+  then has the whole width and height, and the column, with the bid and trump
   forms, is below the hand. The column is `SIDE_COLUMN_WIDTH` (320 px) wide
   beside the table.
 

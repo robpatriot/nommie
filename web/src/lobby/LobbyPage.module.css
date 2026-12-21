@@ -1,9 +1,9 @@
-/* A column of at most the lobby's width, which scrolls with the page. */
+/* A column of at most the page's width, which scrolls with the page. */
 .page {
   display: grid;
   gap: var(--space-6);
   align-content: start;
-  width: min(100%, var(--page-width-wide));
+  width: min(100%, var(--page-width));
   margin: 0 auto;
   padding: var(--space-8) var(--space-4);
 }

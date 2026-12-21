@@ -15,7 +15,7 @@ revoking the admin role, and the audit log. The code is in
 - Both lists are paged lists (`docs/web-app.md`, "Paged lists"), twenty at
   a time: fetched on opening, retried after every failure with no error
   shown, stopped when the page is left, with "Show more" under them.
-- The column is at most `--page-width-medium` wide.
+- The column is at most `--page-width` wide.
 
 ## Someone who is not an admin
 

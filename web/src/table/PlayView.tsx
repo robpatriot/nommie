@@ -33,8 +33,9 @@ const QUIET_KEYS = new Set(["Tab", "Shift", "Control", "Alt", "Meta"]);
 /**
  * A game in play: the table, with a card beside it or below it saying whose
  * turn it is, the round's facts and the scores. Empty when the game is not
- * in a phase the table shows. The stage is drawn either way, so that it is
- * measured from the first render and a later snapshot can be shown in it.
+ * in a phase the table shows. The stage and its column are drawn either
+ * way, so that they are measured from the first render and a later
+ * snapshot can be shown in them.
  *
  * While a completed trick is held, the table shows that moment rather than
  * the latest snapshot. A press or a key ends the hold and still does what
@@ -64,7 +65,14 @@ export function PlayView({
 }) {
   const words = useNameWords();
   const stage = useRef<HTMLDivElement>(null);
-  const space = useElementSize(stage);
+  const column = useRef<HTMLDivElement>(null);
+  const stageSize = useElementSize(stage);
+  const columnSize = useElementSize(column);
+  // The column's width, which the page's width caps, and the stage's height.
+  const space =
+    stageSize && columnSize
+      ? { width: columnSize.width, height: stageSize.height }
+      : null;
 
   const shown = hold?.from ?? snapshot;
   const names = seatNames(progressOf(shown)?.seats ?? [], words);
@@ -107,17 +115,19 @@ export function PlayView({
   return (
     <div className={styles.play}>
       <div className={styles.stage} ref={stage}>
-        {model && space && (
-          <Stage
-            gameId={snapshot.gameId}
-            model={model}
-            space={space}
-            pending={laid}
-            onMove={onMove}
-            actions={actions}
-            confirm={confirm}
-          />
-        )}
+        <div className={styles.column} ref={column}>
+          {model && space && (
+            <Stage
+              gameId={snapshot.gameId}
+              model={model}
+              space={space}
+              pending={laid}
+              onMove={onMove}
+              actions={actions}
+              confirm={confirm}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

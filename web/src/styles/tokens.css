@@ -107,10 +107,9 @@
   --shadow-danger-hover: 0 0.75rem 1.75rem -0.25rem
     color-mix(in srgb, var(--color-danger) 80%, transparent);
   --toast-width: 24rem;
-  /* A page of text; the Game Over page; the lobby, setup and the header's row. */
-  --page-width: 40rem;
-  --page-width-medium: 56rem;
-  --page-width-wide: 72rem;
+  /* The greatest width of every page, the table and the header's row; the settings' narrower. */
+  --page-width: 72rem;
+  --page-width-narrow: 56rem;
   /* The least width of a part of a page that sits beside another where both fit. */
   --part-width: 17rem;
   --stat-width: 5.5rem;
