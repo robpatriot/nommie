@@ -7,8 +7,8 @@ approach; this file holds only what a session needs beyond them.
 
 Steps 9 to 12 are finished, built on public staging because the production
 host cannot be reached for now, and the improvements to the deployment
-process are done. Step 13 comes next, once the production host can be
-reached.
+process are done but for the proposal at the end. Step 13 comes next, once
+the production host can be reached.
 
 Step 13 sets up production, puts the first version live there by hand, and
 confirms steps 10 to 12 on it.
@@ -78,3 +78,12 @@ Points to check or propose while building step 13:
   autolock off: 2377/tcp and 7946/tcp and udp listen on loopback alone;
   4789/udp (VXLAN) listens on every address whatever `init` is given. A
   firewall rule drops 4789/udp from outside.
+
+## Proposed improvement
+
+Not yet agreed to build, and independent of step 13: `status` shows every
+setting in effect in one place, beside what runs. That means the stored
+values, the names of the environment's secrets (never their contents), and
+what the deploy worked out (`docs/deployment.md`, "Where each setting comes
+from"), where otherwise the values need `values show` and the secrets
+`docker secret ls`.
