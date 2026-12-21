@@ -29,9 +29,6 @@ design a new look from scratch.
   the bid and trump panel is below the hand, as in v2. The bid field, and
   the first trump tile, take the focus on the viewer's turn, which scrolls
   them into view. Look at both before proposing anything.
-- **To raise:** the "Table bids" list gives each seat's position as a word
-  (bottom, left, top, right), as v2's did. Under the stacked seats of a
-  narrow screen the words match nothing on the table.
 - **To raise:** in es-ES at the narrowest screens a seat's "Apuesta 2" and
   "Bazas 0" are cut off at the seat's edges.
 - Every size is in `METRICS` and `SPACING`, chosen by arithmetic and never

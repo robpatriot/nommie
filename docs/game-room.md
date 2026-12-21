@@ -360,6 +360,9 @@ the table is the confirmation. One it refuses goes back, with a toast.
 choice of trump. Everyone sees its title, a badge saying whose turn it is
 ("Your turn", "Waiting for Kim"), and every seat's bid, listed from the
 viewer round the table in the order of play, with the seat to act marked.
+On the cross table each seat's position word (bottom, left, top, right) is
+shown beside its name; on the stacked table the words are left out, since
+a seat there is not where its word places it.
 
 - **The bid** is a number typed into a field and submitted. A seated
   viewer who has not bid has the form.

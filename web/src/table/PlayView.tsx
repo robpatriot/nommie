@@ -203,6 +203,7 @@ function Stage({
           model={model}
           pending={pending}
           onMove={onMove}
+          stacked={placed.layout.table === "stacked"}
         />
         <div className={styles.card}>
           <GameStatus gameId={gameId} model={model} />
