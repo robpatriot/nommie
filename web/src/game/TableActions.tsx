@@ -4,6 +4,7 @@ import type { User } from "../gen/nommie/v1/user_pb";
 import { progressOf } from "../table/tableModel";
 import { DeleteButton, LeaveButton, type RoomControl } from "./RoomButtons";
 import controls from "../styles/controls.module.css";
+import tiles from "./ActionTile.module.css";
 import styles from "./TableActions.module.css";
 
 /**
@@ -28,8 +29,8 @@ export function TableActions({
 
   if (over || !progress) {
     return (
-      <div className={styles.actions}>
-        <LeaveButton control={control} body={null} className={controls.quiet} />
+      <div className={tiles.tiles}>
+        <LeaveButton control={control} body={null} />
       </div>
     );
   }
@@ -39,13 +40,6 @@ export function TableActions({
   const host = progress.hostUserId === user.id;
   return (
     <div className={styles.actions}>
-      <LeaveButton
-        control={control}
-        body={
-          seated ? (progress.leaveEndsGame ? "startedLast" : "started") : null
-        }
-        className={controls.quiet}
-      />
       {progress.canTakeSeatBack && (
         <button
           type="button"
@@ -56,9 +50,15 @@ export function TableActions({
           {t("seatBack.button")}
         </button>
       )}
-      {(host || user.admin) && (
-        <DeleteButton control={control} className={controls.danger} />
-      )}
+      <div className={tiles.tiles}>
+        <LeaveButton
+          control={control}
+          body={
+            seated ? (progress.leaveEndsGame ? "startedLast" : "started") : null
+          }
+        />
+        {(host || user.admin) && <DeleteButton control={control} />}
+      </div>
     </div>
   );
 }

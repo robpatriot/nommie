@@ -1,0 +1,478 @@
+#!/usr/bin/env bash
+# Gathers the time each CI job and its test steps take, on CI and on this
+# machine, into one file laid out the same way each time.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+usage() {
+  cat <<'EOF'
+Usage: scripts/test-timings ci [--branch NAME | --run ID]
+       scripts/test-timings local [JOB...]
+
+ci      Reads the newest qualifying run of the CI workflow: on main by
+        default, or the pull request runs of --branch NAME. A run
+        qualifies when it has completed and was not cancelled, changed
+        more than documents, and restored warm caches (the Go caches of
+        lint and backend-tests, and Caddy's image in staging). A failed
+        run qualifies. Of the 20 newest runs, the newer ones passed over
+        are listed with their reason. --run ID reads that run whatever it
+        is, and lists what keeps it from qualifying.
+
+local   Runs the test steps of each CI job on this machine, one job at a
+        time: backend-tests, lint, vulnerabilities, staging, release-test,
+        monitoring, or only the JOBs named. backend-tests runs pinned to
+        four cores when the machine has as many. A job not run keeps its
+        earlier figures. Local staging's image build is part of each
+        scripts/test e2e step.
+
+Files, under .test-timings/ (gitignored):
+  timings.md      the table of CI and local times, and the slowest Go
+                  packages and tests and browser tests of each local run
+  ci.json         the CI run read last
+  local.json      each local job's latest figures
+  logs/           each local step's output, <job>--<step>.log
+
+Exit codes:
+  0  done
+  1  a suite failed, or no CI run qualified
+  2  usage error
+  3  GitHub could not be consulted; no file changed
+EOF
+}
+
+OUT=.test-timings
+
+# Stopped part-way, it leaves each file as the last finished job wrote it.
+# A local job runs in the background, since bash holds a trap back until a
+# foreground command ends but not a wait: so the step under way is stopped
+# at once, and its own cleanup runs before this script exits.
+child=''
+stop() {
+  trap '' INT TERM HUP
+  if [ -n "$child" ]; then
+    pkill -TERM -P "$child"
+    wait "$child"
+  fi
+  rm -f "$OUT"/logs/*.part "$OUT"/.tmp.*
+  exit "$1"
+}
+trap 'stop 130' INT
+trap 'stop 143' TERM HUP
+LOCAL_JOBS=(backend-tests lint vulnerabilities staging release-test monitoring)
+
+# Each local job's test steps, one command a line, as CI runs them, with
+# --verbose where the output gives each test's time.
+job_steps() {
+  case "$1" in
+    backend-tests) echo 'scripts/test backend --verbose' ;;
+    lint) printf '%s\n' scripts/lint 'scripts/test frontend' ;;
+    vulnerabilities) echo scripts/vuln ;;
+    staging) echo 'scripts/test e2e --verbose' ;;
+    release-test) echo 'scripts/test e2e --release --verbose' ;;
+    monitoring) echo 'scripts/test e2e --monitoring --verbose' ;;
+  esac
+}
+
+# A step's row name: its command without --verbose, as CI's step names it.
+row_name() { sed 's/ --verbose//' <<<"$1"; }
+
+# The log of a job's step, given the step's row name.
+step_log() {
+  echo "$OUT/logs/$1--$(sed -E 's#^scripts/##; s/[^A-Za-z0-9]+/-/g; s/^-+|-+$//g' <<<"$2").log"
+}
+
+# The local jobs and their row names, for rendering.
+local_jobs_json() {
+  local job
+  for job in "${LOCAL_JOBS[@]}"; do
+    job_steps "$job" | while read -r step; do row_name "$step"; done |
+      jq -R . | jq -s --arg job "$job" '{job: $job, steps: .}'
+  done | jq -s .
+}
+
+# Writes its second argument and a newline to the file named first, through
+# a temporary file beside it, so that a run stopped part-way leaves the
+# earlier copy.
+write_file() {
+  local tmp
+  tmp=$(mktemp "$OUT/.tmp.XXXXXX") && printf '%s\n' "$2" >"$tmp" && chmod 644 "$tmp" &&
+    mv "$tmp" "$1"
+}
+
+render() {
+  local ci=/dev/null loc=/dev/null
+  [ -f "$OUT/ci.json" ] && ci=$OUT/ci.json
+  [ -f "$OUT/local.json" ] && loc=$OUT/local.json
+  local md
+  md=$(jq -n -r --slurpfile ci "$ci" --slurpfile loc "$loc" \
+    --argjson fixed "$(local_jobs_json)" -f /dev/stdin <<'JQ'
+($ci[0] // null) as $ci
+| ($loc[0].jobs // {}) as $lj
+| ($ci.jobs // []) as $cj
+| def when: .[0:10] + " " + .[11:16] + " UTC";
+  def cell($s; $c): if $s == null then "—"
+    else "\($s) s" + (if $c == null or $c == "success" then "" else " (\($c))" end) end;
+  def lcell: if . == null then "—" else cell(.seconds; if .failed then "failed" else null end) end;
+  def cijob($n): first($cj[] | select(.name == $n)) // null;
+  def row($job; $step; $c; $l): "| \($job) | \($step) | \($c) | \($l) |";
+  def ticked: if . == "" then "" else "`\(.)`" end;
+  ($fixed | map(.job)) as $fixednames
+| "# Test timings",
+  "",
+  "## CI",
+  "",
+  (if $ci == null then "No CI run read yet: `scripts/test-timings ci`."
+   else
+     "Run [\($ci.run.id)](\($ci.run.url)): \($ci.run.event) on `\($ci.run.branch)`, commit `\($ci.run.commit)`, started \($ci.run.started | when).",
+     (if ($ci.reasons | length) > 0
+      then "", "Named with `--run`; it would not qualify: \($ci.reasons | join(", "))."
+      else empty end),
+     (if ($ci.passed_over | length) > 0
+      then "", "Newer runs passed over:", "", ($ci.passed_over[] | "- \(.id): \(.reason)")
+      else empty end)
+   end),
+  "",
+  "## Times",
+  "",
+  "| Job | Step | CI | Local |",
+  "|---|---|---|---|",
+  ($fixed[] as $f
+   | cijob($f.job) as $c
+   | $lj[$f.job] as $l
+   | (($c.steps // []) | map(.name)) as $cisteps
+   | row($f.job | ticked; ""; cell($c.seconds; $c.conclusion); $l | lcell),
+     (($cisteps + ($f.steps - $cisteps))[] as $s
+      | (first(($c.steps // [])[] | select(.name == $s)) // null) as $cs
+      | (if $l == null then null else first($l.steps[] | select(.name == $s)) // null end) as $ls
+      | row(""; $s | ticked; cell($cs.seconds; $cs.conclusion); $ls | lcell))),
+  ($cj[] | select(.name as $n | $fixednames | index($n) | not)
+   | row(.name | ticked; ""; cell(.seconds; .conclusion); "—"),
+     (.steps[] | row(""; .name | ticked; cell(.seconds; .conclusion); "—"))),
+  "",
+  "## Local runs",
+  "",
+  (if $lj == {} then "No local run yet: `scripts/test-timings local`."
+   else
+     ($fixednames[] as $n | $lj[$n] // empty
+      | "- `\($n)`: \(.ran), commit `\(.commit)`, \(if .pinned then "pinned to four cores" else "not pinned" end).")
+   end),
+  ($fixednames[] as $n | ($lj[$n].lists // [])[]
+   | "",
+     "### `\($n)`: `\(.step)`",
+     (if (.packages | length) > 0 then
+       "", "Slowest packages:", "", "| Package | Time |", "|---|---|",
+       (.packages[] | "| `\(.name)` | \(.seconds) s |")
+      else empty end),
+     (if (.tests | length) > 0 then
+       "", "Slowest Go tests:", "", "| Test | Package | Time |", "|---|---|---|",
+       (.tests[] | "| `\(.name)` | `\(.package)` | \(.seconds) s |")
+      else empty end),
+     (if (.browser | length) > 0 then
+       "", "Slowest browser tests:", "", "| Test | Time |", "|---|---|",
+       (.browser[] | "| \(.name | gsub("\\|"; "\\|")) | \(.seconds) s |")
+      else empty end))
+JQ
+  ) || return 1
+  write_file "$OUT/timings.md" "$md"
+}
+
+# ---- ci ----------------------------------------------------------------
+
+gh_failed() {
+  echo "scripts/test-timings: GitHub could not be consulted; no file changed" >&2
+  exit 3
+}
+
+# Sets $reasons to the reasons the run in $run does not qualify, one a
+# line. With "first", only the first that applies, checked in order and
+# fetching no more than it needs. Sets $jobs to the run's jobs when
+# fetched. Not called in a subshell, so that both reach the caller and a
+# failure to reach GitHub ends the script.
+run_reasons() {
+  local mode=$1 status conclusion id
+  reasons=''
+  status=$(jq -r .status <<<"$run")
+  conclusion=$(jq -r .conclusion <<<"$run")
+  id=$(jq -r .id <<<"$run")
+  if [ "$status" != completed ]; then
+    reasons+=$'in progress\n'
+    [ "$mode" = first ] && return
+  fi
+  if [ "$conclusion" = cancelled ]; then
+    reasons+=$'cancelled\n'
+    [ "$mode" = first ] && return
+  fi
+  # A run stopped early skips its steps as one of documents does, and
+  # restores no cache, so nothing more can be told of it.
+  [ -n "$reasons" ] && return
+  jobs=$(gh api "repos/{owner}/{repo}/actions/runs/$id/jobs?per_page=100") || gh_failed
+  # A run that changed only documents skips the backend's test step, and
+  # restores no cache, so it is reported as that alone.
+  if ! jq -e '.jobs[] | select(.name == "backend-tests") | .steps[]
+      | select(.name == "Run scripts/test backend" and .conclusion != "skipped")' \
+      <<<"$jobs" >/dev/null; then
+    reasons+=$'documents only\n'
+    return
+  fi
+  local cold=0 job key job_id log
+  for job in lint backend-tests; do
+    key=go-$job-
+    job_id=$(jq -r --arg n "$job" 'first(.jobs[] | select(.name == $n) | .id) // empty' <<<"$jobs")
+    if [ -z "$job_id" ]; then
+      cold=1
+      continue
+    fi
+    log=$(gh api "repos/{owner}/{repo}/actions/jobs/$job_id/logs") || gh_failed
+    grep -qF "Cache restored from key: $key" <<<"$log" || cold=1
+  done
+  # That step runs only when Caddy's image came from the cache.
+  jq -e 'first(.jobs[] | select(.name == "staging") | .steps[]
+      | select((.name | startswith("Run docker load")) and .conclusion != "skipped"))' \
+    <<<"$jobs" >/dev/null || cold=1
+  [ $cold -eq 0 ] || reasons+=$'cold cache\n'
+}
+
+# The rows of the run's jobs: each job not skipped, with each of its
+# scripts/ steps not skipped, named without "Run " and up to the first
+# argument that is quoted, a variable or a redirection.
+ci_jobs() {
+  jq --arg cut $'^["\'$>]' '
+    def secs($a; $b): if $a == null or $b == null then null
+      else ($b | fromdateiso8601) - ($a | fromdateiso8601) end;
+    [.jobs[] | select(.conclusion != "skipped")
+     | {name, conclusion, seconds: secs(.started_at; .completed_at),
+        steps: [.steps[]
+          | select((.name | startswith("Run scripts/")) and .conclusion != "skipped"
+                   and (.name | startswith("Run scripts/ci-docs-only ") | not))
+          | {name: (.name | ltrimstr("Run ") | split(" ") | . as $w
+                    | (first(range(length) | select($w[.] | test($cut))) // length) as $n
+                    | $w[:$n] | join(" ")),
+             conclusion, seconds: secs(.started_at; .completed_at)}]}]' <<<"$jobs"
+}
+
+cmd_ci() {
+  local branch='' run_id=''
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --branch) [ -n "${2:-}" ] || { usage >&2; exit 2; }; branch=$2; shift 2 ;;
+      --run) [ -n "${2:-}" ] || { usage >&2; exit 2; }; run_id=$2; shift 2 ;;
+      *) usage >&2; exit 2 ;;
+    esac
+  done
+  if [ -n "$branch" ] && [ -n "$run_id" ]; then
+    echo "scripts/test-timings: --branch and --run cannot be given together" >&2
+    exit 2
+  fi
+  if [ -n "$run_id" ] && ! [[ $run_id =~ ^[0-9]+$ ]]; then
+    echo "scripts/test-timings: --run takes a run's numeric id" >&2
+    exit 2
+  fi
+
+  local run jobs='' reasons passed_over='[]'
+  if [ -n "$run_id" ]; then
+    run=$(gh api "repos/{owner}/{repo}/actions/runs/$run_id") || gh_failed
+    run_reasons all
+    [ -n "$jobs" ] ||
+      { jobs=$(gh api "repos/{owner}/{repo}/actions/runs/$run_id/jobs?per_page=100") || gh_failed; }
+  else
+    local query='event=push&branch=main'
+    [ -n "$branch" ] && query="event=pull_request&branch=$(jq -rn --arg b "$branch" '$b | @uri')"
+    local runs count i reason
+    runs=$(gh api "repos/{owner}/{repo}/actions/workflows/ci.yml/runs?$query&per_page=20") || gh_failed
+    count=$(jq '.workflow_runs | length' <<<"$runs")
+    if [ "$count" -eq 0 ]; then
+      echo "scripts/test-timings: no CI runs found${branch:+ for branch $branch}" >&2
+      exit 1
+    fi
+    run=''
+    for ((i = 0; i < count; i++)); do
+      local candidate
+      candidate=$(jq ".workflow_runs[$i]" <<<"$runs")
+      jobs=''
+      run=$candidate
+      run_reasons first
+      reason=${reasons%$'\n'}
+      if [ -z "$reason" ]; then
+        break
+      fi
+      passed_over=$(jq --argjson id "$(jq .id <<<"$candidate")" --arg r "$reason" \
+        '. + [{id: $id, reason: $r}]' <<<"$passed_over")
+      run=''
+    done
+    if [ -z "$run" ]; then
+      echo "scripts/test-timings: none of the $count newest runs qualifies:" >&2
+      jq -r '.[] | "  \(.id): \(.reason)"' <<<"$passed_over" >&2
+      exit 1
+    fi
+    reasons=''
+  fi
+
+  mkdir -p "$OUT"
+  local rows json
+  rows=$(ci_jobs) || exit 1
+  json=$(jq -n --argjson run "$run" --argjson jobs "$rows" \
+    --argjson passed "$passed_over" --arg reasons "$reasons" '
+    {run: {id: $run.id, url: $run.html_url, event: $run.event, branch: $run.head_branch,
+           commit: $run.head_sha[0:7], started: $run.run_started_at},
+     reasons: ($reasons | split("\n") | map(select(. != ""))),
+     passed_over: $passed,
+     jobs: $jobs}') || exit 1
+  write_file "$OUT/ci.json" "$json" && render || exit 1
+  echo "scripts/test-timings: read run $(jq .id <<<"$run"); see $OUT/timings.md"
+}
+
+# ---- local -------------------------------------------------------------
+
+# The lists of a step's output, as JSON: the 10 slowest Go packages and
+# top-level Go tests, and the 10 slowest Playwright tests.
+slowest() {
+  awk '
+    { gsub(/\033\[[0-9;]*m/, "") }
+    # go test -v prints the test lines of a package before its result line. A
+    # parallel subtest that ends after its parent is printed unindented
+    # too, so a subtest is told by the slash in its name.
+    $1 == "---" && $2 ~ /^(PASS|FAIL|SKIP):$/ && $4 ~ /^\([0-9.]+s\)$/ && $3 !~ /\// {
+      t = $4; gsub(/[()s]/, "", t)
+      pending[++n] = $3 "\t" t
+      next
+    }
+    # A cached result replays the times of the run that was cached, which
+    # this run did not spend: its tests are dropped with it.
+    ($1 == "ok" || $1 == "FAIL") && NF >= 2 {
+      for (i = 1; i <= n && $3 != "(cached)"; i++) {
+        split(pending[i], p, "\t")
+        print "T\t" p[2] "\t" p[1] "\t" $2
+      }
+      n = 0
+      if ($3 ~ /^[0-9.]+s$/) { t = $3; sub(/s$/, "", t); print "P\t" t "\t" $2 }
+      next
+    }
+    # Playwright list reporter: "  ✓  3 [chromium] › file:1:2 › title (1.2m)"
+    / › / && $NF ~ /^\([0-9.]+(ms|s|m)\)$/ {
+      d = $NF; gsub(/[()]/, "", d)
+      if (d ~ /ms$/) { sub(/ms$/, "", d); s = d / 1000 }
+      else if (d ~ /m$/) { sub(/m$/, "", d); s = d * 60 }
+      else { sub(/s$/, "", d); s = d + 0 }
+      name = $0
+      sub(/^ *[^ ]+ +[0-9]+ +/, "", name)
+      sub(/ +\([0-9.]+(ms|s|m)\)$/, "", name)
+      printf "B\t%.1f\t%s\n", s, name
+    }' "$1" | jq -R -s '
+    split("\n") | map(select(. != "") | split("\t")) as $r
+    | def top($k; f): [$r[] | select(.[0] == $k) | f] | sort_by(-.seconds) | .[:10];
+      {packages: top("P"; {seconds: (.[1] | tonumber), name: .[2]}),
+       tests: top("T"; {seconds: (.[1] | tonumber), name: .[2], package: .[3]}),
+       browser: top("B"; {seconds: (.[1] | tonumber), name: .[2]})}'
+}
+
+# Runs one job's steps, stopping at the first that fails as CI does, and
+# prints its record as JSON. Returns 1 if a step failed, and the status of
+# a step stopped by a signal, printing nothing.
+run_job() {
+  local job=$1 pinned=false failed=0 commit ran
+  local -a prefix=() steps_json=() lists_json=()
+  if [ "$job" = backend-tests ] && [ "$(nproc)" -ge 4 ]; then
+    prefix=(taskset -c 0-3)
+    pinned=true
+  fi
+  commit=$(git rev-parse --short HEAD)
+  [ -n "$(git status --porcelain)" ] && commit="$commit + uncommitted"
+  ran=$(date '+%Y-%m-%d %H:%M %Z')
+
+  local step name log start secs status
+  local -a cmd
+  while read -r step; do
+    name=$(row_name "$step")
+    log=$(step_log "$job" "$name")
+    if [ $failed -eq 1 ]; then
+      steps_json+=("$(jq -n --arg n "$name" '{name: $n, seconds: null, failed: false}')")
+      continue
+    fi
+    read -ra cmd <<<"$step"
+    echo "$job: $name ..." >&2
+    start=$(date +%s)
+    # Written beside the log, and moved into place with the job's figures.
+    "${prefix[@]}" "${cmd[@]}" >"$log.part" 2>&1 </dev/null
+    status=$?
+    secs=$(($(date +%s) - start))
+    # scripts/test exits 130 when interrupted rather than dying of the
+    # signal, so this shell would carry on: a stopped step records nothing.
+    if [ $status -eq 130 ] || [ $status -eq 143 ]; then
+      echo "$job: $name stopped; its earlier figures are kept" >&2
+      return $status
+    fi
+    if [ $status -ne 0 ]; then
+      failed=1
+      echo "$job: $name failed after $secs s (log: $log)" >&2
+    else
+      echo "$job: $name $secs s" >&2
+    fi
+    steps_json+=("$(jq -n --arg n "$name" --argjson s "$secs" --argjson f "$([ $status -ne 0 ] && echo true || echo false)" \
+      '{name: $n, seconds: $s, failed: $f}')")
+    case "$name" in
+      'scripts/test backend' | 'scripts/test e2e'*)
+        lists_json+=("$(slowest "$log.part" | jq --arg n "$name" '{step: $n} + .')") ;;
+    esac
+  done < <(job_steps "$job")
+
+  jq -n --arg ran "$ran" --arg commit "$commit" --argjson pinned "$pinned" \
+    --argjson steps "$(printf '%s\n' "${steps_json[@]}" | jq -s .)" \
+    --argjson lists "$(printf '%s\n' "${lists_json[@]}" | jq -s 'map(select(. != null))')" '
+    {ran: $ran, commit: $commit, pinned: $pinned,
+     seconds: ([$steps[].seconds // 0] | add),
+     failed: any($steps[]; .failed),
+     steps: $steps, lists: $lists}'
+  return $failed
+}
+
+cmd_local() {
+  local -a jobs=()
+  local arg job known
+  for arg in "$@"; do
+    known=0
+    for job in "${LOCAL_JOBS[@]}"; do [ "$arg" = "$job" ] && known=1; done
+    if [ $known -eq 0 ]; then
+      echo "scripts/test-timings: unknown job $arg; the jobs are: ${LOCAL_JOBS[*]}" >&2
+      exit 2
+    fi
+  done
+  # In the fixed order, whatever the order named.
+  for job in "${LOCAL_JOBS[@]}"; do
+    if [ $# -eq 0 ] || [[ " $* " == *" $job "* ]]; then jobs+=("$job"); fi
+  done
+
+  mkdir -p "$OUT/logs"
+  rm -f "$OUT"/logs/*.part
+  local any_failed=0 record current status tmp step log
+  for job in "${jobs[@]}"; do
+    tmp=$(mktemp "$OUT/.tmp.XXXXXX") || exit 1
+    run_job "$job" >"$tmp" &
+    child=$!
+    wait "$child"
+    status=$?
+    child=''
+    record=$(cat "$tmp")
+    rm -f "$tmp"
+    [ $status -ge 128 ] && stop $status
+    [ $status -eq 0 ] || any_failed=1
+    current='{"jobs": {}}'
+    [ -f "$OUT/local.json" ] && current=$(cat "$OUT/local.json")
+    current=$(jq --arg job "$job" --argjson rec "$record" '.jobs[$job] = $rec' <<<"$current") &&
+      write_file "$OUT/local.json" "$current" || exit 1
+    # The logs go with the figures: a step not run this time leaves none.
+    while read -r step; do
+      log=$(step_log "$job" "$(row_name "$step")")
+      if [ -f "$log.part" ]; then mv "$log.part" "$log"; else rm -f "$log"; fi
+    done < <(job_steps "$job")
+    render || exit 1
+  done
+  echo "scripts/test-timings: see $OUT/timings.md" >&2
+  return $any_failed
+}
+
+case "${1:-}" in
+  ci) shift; cmd_ci "$@" ;;
+  local) shift; cmd_local "$@"; exit $? ;;
+  -h | --help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac
