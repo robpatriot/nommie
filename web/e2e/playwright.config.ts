@@ -11,8 +11,9 @@ export default defineConfig({
   // once; a third worker would not.
   workers: 2,
   retries: 0,
-  // A whole game, with every pause ended at once, takes a few minutes.
-  timeout: 6 * 60 * 1000,
+  // The longest test, cut off from the network, runs for under a minute;
+  // this leaves room for a slow machine and fails a hung test soon.
+  timeout: 2 * 60 * 1000,
   reporter: "line",
   use: {
     baseURL: "https://localhost:8443",
