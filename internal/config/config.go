@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -39,6 +40,7 @@ const (
 	AllowedEmailsVar             = "ALLOWED_EMAILS"
 	AdminEmailVar                = "ADMIN_EMAIL"
 	TrustedProxiesVar            = "TRUSTED_PROXIES"
+	SignInBurstVar               = "SIGN_IN_BURST"
 )
 
 // Config holds every setting of the server. A Config from Load is valid.
@@ -70,6 +72,10 @@ type Config struct {
 	// TrustedProxies says which proxies are believed about the address a
 	// request came from. Unset, none is.
 	TrustedProxies ratelimit.Proxies
+	// SignInBurst is the burst of the sign-in limit: how many requests one
+	// address may make to the sign-in endpoints at once. Zero means the
+	// default burst of api.DefaultLimits.
+	SignInBurst int
 }
 
 // Load reads and checks every setting. Its error names each setting that is
@@ -98,6 +104,8 @@ func Load() (Config, error) {
 		proxiesErr = fmt.Errorf("%s is malformed: %w", TrustedProxiesVar, proxiesErr)
 	}
 	cfg.TrustedProxies = proxies
+	burst, burstErr := loadSignInBurst()
+	cfg.SignInBurst = burst
 
 	var adminErr error
 	if cfg.AdminEmail != "" && !auth.ValidEmail(cfg.AdminEmail) {
@@ -113,12 +121,35 @@ func Load() (Config, error) {
 		allowlistErr,
 		adminErr,
 		proxiesErr,
+		burstErr,
 	); err != nil {
 		return Config{}, err
 	}
 	cfg.DatabaseURL = db.url.String()
 	cfg.PublicURL = origin
 	return cfg, nil
+}
+
+// loadSignInBurst reads SIGN_IN_BURST. Unset or empty means the default, zero.
+// Otherwise it must be a whole number of 1 or more in decimal digits alone:
+// a sign, a space or a fraction is refused, as is a number too large for an
+// int, so that a typo does not quietly leave the default in force.
+func loadSignInBurst() (int, error) {
+	value := os.Getenv(SignInBurstVar)
+	if value == "" {
+		return 0, nil
+	}
+	malformed := fmt.Errorf("%s is malformed", SignInBurstVar)
+	for _, r := range value {
+		if r < '0' || r > '9' {
+			return 0, malformed
+		}
+	}
+	n, err := strconv.Atoi(value)
+	if err != nil || n < 1 {
+		return 0, malformed
+	}
+	return n, nil
 }
 
 // Migration holds the settings of the migration step. It connects as the

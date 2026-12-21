@@ -109,13 +109,15 @@ exit codes.
   Tracing every test (`-- --trace on`) slows the run enough to hide a
   timing fault. The backends' log (`docker service logs --since`) shows
   when each stream opened and ended.
-- The browser tests' files run at once, each on a worker of its own, and
-  the tests of one file run in order. A new file shares no person or game
-  with the others. The files also share the site's sign-in limit, 10
-  requests at once from one address and two for each person who signs in:
-  the two files and the staging check leave room for one more person, so a
-  third worker would not fit. `scripts/test e2e --browser -- --workers=1`
-  gives a serial run.
+- The browser tests run at once, each on a worker of its own: each fault
+  test of `networkFaults.spec.ts` and the two-backend file. Each fault test
+  signs in its own people, since a worker runs `beforeAll` for itself, and
+  a test shares no person or game with the others. Local staging sets
+  `SIGN_IN_BURST` (`deploy/stack.local.yaml`) high enough that their
+  sign-ins at once fit under the site's sign-in limit. No test on local
+  staging exercises that limit, so the raised burst hides nothing a test
+  would show. `scripts/test e2e --browser --
+  --workers=1` gives a serial run.
 - The staging check's files begin with `//go:build staging`; the release
   test's with `//go:build staging && release`, so that `--deploy` leaves it
   out. The staging check's tests

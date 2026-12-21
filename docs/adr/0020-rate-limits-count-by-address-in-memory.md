@@ -1,6 +1,6 @@
 # 20. Rate limits count by network address, in each process's memory
 
-Status: accepted, on 2026-12-13
+Status: accepted, on 2026-12-13; amended on 2026-12-21
 
 ## Context
 The limits exist to stop abuse and runaway clients, not to meter use.
@@ -18,7 +18,9 @@ left its streaming endpoint with no limit.
   connection comes from a proxy the server has been told to trust.
   Told nothing, it trusts none.
 - The limiter is a token bucket written in the repository, and the
-  limits are constants in code.
+  limits are constants in code, except the sign-in burst: the setting
+  `SIGN_IN_BURST` replaces it, for a crowd signing in together from one
+  address or a test run that does. The other three numbers stay constants.
 
 ## Alternatives rejected
 - **Counting by session,** which was the first intent. A session must be
@@ -39,4 +41,7 @@ left its streaming endpoint with no limit.
 - A proxy that stands in front and has not been declared makes every
   caller share one limit. The server logs an error when it sees the
   sign of one.
-- Changing a limit means changing the code.
+- Changing a limit means changing the code, or, for the sign-in burst, the
+  setting, which replaces the burst and leaves the rate as it is. Local
+  staging sets it; no public stack does, so a public environment that
+  needs a higher burst changes its stack file.

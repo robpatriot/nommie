@@ -421,7 +421,14 @@ and runaway clients and does not meter.
 | What | Burst | Then |
 |---|---|---|
 | Calls of the API | 300 | 50 a second |
-| The sign-in endpoints | 10 | 1 every 6 seconds |
+| The sign-in endpoints | 10, or `SIGN_IN_BURST` | 1 every 6 seconds |
+
+`SIGN_IN_BURST` sets the sign-in endpoints' burst, for a crowd behind one
+address signing in together. Unset or empty, the default stands. Only local
+staging sets it: a public stack's file does not, so a public environment
+that needs a higher burst changes that file. Otherwise it
+must be a whole number of 1 or more in decimal digits alone; any other value
+stops the server starting, as a malformed setting does.
 
 - The two are counted apart: neither spends the other.
 - Everyone behind one address shares its count, signed in or not, so the
@@ -443,7 +450,8 @@ and runaway clients and does not meter.
   hold the address. The HTTP server does not let this happen.
 - A key that has its whole burst back is forgotten, so memory does not grow
   with every caller ever seen.
-- The limits are `api.DefaultLimits`. A test passes its own.
+- The limits are `api.DefaultLimits`, with the sign-in burst replaced by
+  `SIGN_IN_BURST` when it is set. A test passes its own.
 
 ### Whose address
 
