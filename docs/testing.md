@@ -39,7 +39,7 @@ exit codes.
 
 ## End to end
 - The area `e2e` is the whole app as deployed, tested from outside. It runs
-  against local staging (`docs/staging.md`), and has four parts:
+  against local staging (`docs/deployment.md`), and has four parts:
   - `--deploy`: the staging check, the tests of `internal/stagingcheck`,
     which deploy the stack and check it as a whole.
   - `--browser`: real browsers, with Playwright, in `web/e2e/`: a whole
@@ -79,7 +79,7 @@ exit codes.
   (`.github/workflows/ci.yml`).
 - CI's `release-test` job runs `--release` on a push to `main` that changes
   code, and never on a pull request: it is slow, and a commit's images are
-  published only once its run has passed it (`docs/staging.md`,
+  published only once its run has passed it (`docs/deployment.md`,
   "Publishing").
 - CI's `monitoring` job runs `--monitoring` on every change that is not
   documents alone. No other job needs it, and it is not a required check:

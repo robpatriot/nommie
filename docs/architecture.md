@@ -195,7 +195,7 @@ The front end, in `web/src/`:
 Elsewhere: `proto/nommie/v1/` defines the API, and `scripts/generate`
 produces both `gen` folders from it; `deploy/` holds the Compose files for
 Postgres in development, and the images, stack files, Caddyfile and deploy
-script of staging (`docs/staging.md`), and monitoring's stack and command
+scripts of every environment (`docs/deployment.md`), and monitoring's stack and command
 (`docs/monitoring.md`); `scripts/` holds the tools every check runs
 through; the `justfile` names the everyday commands.
 
@@ -224,7 +224,7 @@ through; the `justfile` names the everyday commands.
   development database; the test databases are rebuilt on every run. A stored value derived from a rule must
   be checked by the replay test (`internal/storage/derived_test.go`). Once
   the schema is frozen at go-live, removing a table or a column waits a
-  release (`docs/staging.md`, "Removing from the schema").
+  release (`docs/deployment.md`, "Changing the schema").
 - **A stream:** its logic in a package of its own beside the existing
   three, free of the transport; the shared pieces from `internal/liveness`;
   a thin handler in `internal/api`. In the page, a live object in
@@ -243,7 +243,7 @@ The back end uses a library for each job:
 - **goose** applies the migrations, in `cmd/migrate`, for every environment.
   It records each migration it has run, so an edited migration is not run
   again on a database that already has it: that database is recreated
-  (`docs/staging.md`, "A changed schema").
+  (`docs/deployment.md`, "Changing the schema").
 - **goose and sqlc read the same schema file,** so the schema is defined in
   one place. From go-live the migrations are append-only: a change is a new
   numbered file, and the first is never edited. Before go-live the schema
@@ -272,7 +272,7 @@ The back end uses a library for each job:
 | The table's layout | `docs/table-layout.md` |
 | Tests | `docs/testing.md` |
 | Worktrees | `docs/worktrees.md` |
-| Local staging: the images, the stacks and a deploy | `docs/staging.md` |
+| How every environment runs: the images, the stacks and a deploy | `docs/deployment.md` |
 | Running a public environment, task by task | `docs/operator-guide.md` |
 | What a host must provide to run the stack | `docs/deployment-host.md` |
 | Pinned tools and the repository on GitHub | `docs/development.md` |

@@ -22,7 +22,7 @@ background, not instruction: read a file when work reaches its area.
 | Front end (step 7) | `frontend-stream.md` | Built. Left: the points open in `frontend-stream.md` |
 | AI players (step 8) | `docs/future-ideas-ai.md` | Paused after Reckoner 2.0, which samples its card play, about 17 points stronger than 1.0. Its decisions are sorted into records. The file holds what next, for when the work resumes |
 | Simulator (step 8) | `simulator-stream.md` | Nothing planned until a player is blocked for want of it |
-| Deployment (steps 9 to 13) | `deployment-stream.md` | Steps 9 to 12 are finished, built on public staging because the production host cannot be reached for now; the improvements to the deployment process are done. Next: step 13, production, once the production host can be reached |
+| Deployment (steps 9 to 13) | `deployment-stream.md` | Steps 9 to 12 are finished, built on public staging because the production host cannot be reached for now; the improvements to the deployment process are done. Next: moving the deploy scripts into `deploy/scripts/`, then step 13, production, once the production host can be reached |
 | Monitoring | `monitoring-stream.md` | Logs into Loki built (`docs/monitoring.md`) and running on public staging; Grafana on local staging. Next: the design of Grafana on public environments |
 | Test speed | `test-speed.md` | Next: the end-to-end jobs (`test-speed.md`) |
 
@@ -36,7 +36,9 @@ A recommended order, not a required one: a task may be taken out of turn
 unless it depends on one not yet done. Each switch between back end and
 front end comes only where a step needs the other.
 
-1. Step 13, production, once the production host can be reached.
+1. Moving the deploy scripts into `deploy/scripts/`, once no other branch
+   changes them.
+2. Step 13, production, once the production host can be reached.
 
 The AI players (step 8) are paused; they depend on none of these.
 Monitoring, in its own worktree, depends on none of these either.

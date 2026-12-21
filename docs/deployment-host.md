@@ -1,7 +1,7 @@
 # Hosting Nommie
 
 What a host must provide to run Nommie's stack, and what the stack asks of
-it. The stack itself is in `docs/staging.md`; this file is about the host
+it. The stack itself is in `docs/deployment.md`; this file is about the host
 underneath.
 
 ## What the host provides
@@ -46,4 +46,4 @@ underneath.
   images already on the host. A registry that answers that an image does not
   exist refuses the deploy.
 - **Keep the Caddy data volume.** It holds the certificate, and Let's Encrypt
-  limits how often one is issued for a name (`docs/staging.md`).
+  limits how often one is issued for a name (`docs/deployment.md`).

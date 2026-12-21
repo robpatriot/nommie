@@ -95,7 +95,7 @@ build-images *args:
     @scripts/build-images {{args}}
 
 # Build the images from the working tree and deploy local staging at
-# https://localhost:8443 (docs/staging.md).
+# https://localhost:8443 (docs/deployment.md).
 staging:
     @scripts/staging up
 

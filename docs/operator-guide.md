@@ -2,13 +2,15 @@
 
 What to do, on the host, to run a public environment. Each task says when,
 what to type and what shows it worked; why it works so is in
-`docs/staging.md`, linked from each task. The examples use `staging`;
+`docs/deployment.md`, linked from each task. The examples use `staging`;
 another environment is named in its place.
 
 ## Before you start
 
 The host needs Docker and nothing else: every command is the deployer
-image's. Define it once in the shell (or in the shell's profile):
+image's, and the deployer is the standard way in. The scripts in a checkout
+serve local staging, and emergencies (see "Deploy images built
+elsewhere"). Define it once in the shell (or in the shell's profile):
 
 ```
 deployer() {
@@ -39,6 +41,54 @@ so `deployer deploy staging` deploys again what runs and keeps the version
 for a new version, and whenever nothing runs. `deployer --at <version>
 --help` lists the commands.
 
+## Setting up
+
+Once for each environment, by whoever runs the site, who types every value
+and credential.
+
+1. Swarm on, kept to the host:
+
+   ```
+   docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
+   ```
+2. The first version, tagged and pushed as in "Release a version" (below),
+   and its release workflow passed, so that its deployer is in the
+   registry.
+3. At Cloudflare, an API token limited to the site's zone, with Zone Read
+   and DNS Edit: the environment's own, not another's.
+4. At Google, an OAuth client of the web type, with the redirect address
+   `https://<the site's name>/api/auth/callback/google`.
+5. The values: a copy of `deploy/public.env.example` with every value
+   filled in, stored with the first version's deployer:
+
+   ```
+   deployer --at v2027.3.1 values staging set < staging.env
+   ```
+
+   `set` names every fault of a faulty file. Keep the copy off the host,
+   with the environment's credentials, and delete it from the host.
+6. The four secrets, each pasted at a silent prompt, so that it is never
+   written to a file or the shell's history, and holds no newline:
+
+   ```
+   for name in database_owner_password database_password google_client_secret cloudflare_api_token; do
+     read -rsp "$name: " value && echo &&
+       printf '%s' "$value" | docker secret create "nommie-staging_$name" - >/dev/null
+   done; unset value
+   ```
+
+   A copy off the host is optional: every one can be made again (see
+   "Replace a secret").
+7. The router forwards TCP 443 to the host, and the host's firewall lets it
+   in. Port 80 may be forwarded too, for the redirect to https. On the
+   development machine, ports 8443 and 8091 are never forwarded: local
+   staging's fake provider signs in anyone.
+
+Then deploy the first version: `deployer --at v2027.3.1 deploy staging`.
+To turn polling on, store the values with `SITE_DEPLOYS=poll` before that
+deploy, which starts the poller, and `resume` after it. ([The files](deployment.md#the-files),
+[Secrets](deployment.md#secrets), [Polling](deployment.md#polling))
+
 ## Everyday
 
 ### Release a version
@@ -61,7 +111,19 @@ Done when the deploy ends with no error, and `status` says `running:`
 with the commit and `version:` with the version. A deploy by hand holds the environment: see "Resume
 polling". Versions are `vYYYY.M.N`, or `vYYYY.M.N-rc.N` for a candidate.
 A commit that changed documents alone has no images; tag one that changed
-code. ([Deploying](staging.md#deploying), [Publishing](staging.md#publishing))
+code.
+
+A version that removes from the schema waits for the version before it to
+run everywhere. To check a jump over versions, in a checkout of the version
+to deploy:
+
+```
+scripts/check-removals <the version now running>
+```
+
+([Versions and the deployer](deployment.md#versions-and-the-deployer),
+[Publishing](deployment.md#publishing),
+[Changing the schema](deployment.md#changing-the-schema))
 
 ### See what runs
 
@@ -87,7 +149,7 @@ When: the version running is wrong and the one before was right.
 
 Tag the earlier commit with a new version and release it as above. Only one
 version back; the database stays as it is.
-([Rolling back](staging.md#rolling-back))
+([Rolling back](deployment.md#rolling-back))
 
 ### Resume polling
 
@@ -99,7 +161,7 @@ deployer resume staging
 ```
 
 Done when `status` says `held: no`. The poller then deploys the next new
-version. ([The hold](staging.md#the-hold))
+version. ([The hold](deployment.md#the-hold))
 
 ## When something goes wrong
 
@@ -107,11 +169,11 @@ Start with `status`. Then:
 
 | What you see | What to do |
 |---|---|
-| `last automatic result: failed` | Read why: `docker logs nommie-staging-automatic-deploy`, and `docker service logs nommie-staging_poller`. The poller never retries a version: fix it in a new version, or deploy one by hand. ([Polling](staging.md#polling)) |
-| A deploy fails naming services rolled back | Swarm has put back what ran before; the site serves the old version. The deploy held the environment. Read the service's log (`docker service logs nommie-staging_<service>`), fix in a new version, then `resume`. ([A deploy](staging.md#a-deploy)) |
+| `last automatic result: failed` | Read why: `docker logs nommie-staging-automatic-deploy`, and `docker service logs nommie-staging_poller`. The poller never retries a version: fix it in a new version, or deploy one by hand. ([Polling](deployment.md#polling)) |
+| A deploy fails naming services rolled back | Swarm has put back what ran before; the site serves the old version. The deploy held the environment. Read the service's log (`docker service logs nommie-staging_<service>`), fix in a new version, then `resume`. ([A deploy](deployment.md#a-deploy)) |
 | A deploy says the environment may not be held | An update or rollback was still going. Check `held:` in `status`, a minute later; `resume` once the site is right. |
 | A deploy fails naming Caddy with Caddy's error | Caddy refused the new configuration and still serves the old one. Fix it in a new version. |
-| A deploy is refused because the lock is held | Another deploy is running: wait. If none is (one was killed, or the host lost power), `deployer unlock staging`. ([The lock](staging.md#the-lock)) |
+| A deploy is refused because the lock is held | Another deploy is running: wait. If none is (one was killed, or the host lost power), `deployer unlock staging`. ([The lock](deployment.md#the-lock)) |
 | A deploy is refused as `absent` | CI has not finished, a job failed, or the commit changed documents alone. |
 | A deploy is refused as `denied`, or the registry is down | Deploy images built elsewhere (below). |
 
@@ -130,12 +192,23 @@ rm staging.env
 `set` refuses a faulty file, naming each fault, and keeps what was stored.
 Then `resume`, if the environment polls. The allowlist applies only to
 accounts created after it.
-([The files](staging.md#the-files))
+([The files](deployment.md#the-files))
 
 ### Replace a secret
 
 When: a credential leaked or expired. Make the new one at its provider
 first (Google, Cloudflare). About a minute down.
+
+For the owner's database password, `database_owner_password`, first set it
+in Postgres while the site runs, since Postgres takes the secret only when
+its volume is new. Over the socket inside the Postgres container no
+password is asked, so this works even when the old one is lost:
+
+```
+docker exec -it $(docker ps -q --filter name=nommie-staging_postgres) psql -U nommie -d nommie
+```
+
+and there `ALTER ROLE nommie PASSWORD '…';`. Then, for any secret:
 
 ```
 deployer status staging    # note the version, or when it is not a vYYYY name, the commit under running:
@@ -149,22 +222,68 @@ deployer --at <what you noted> deploy staging
 Taking the stack down removes what `deployer` reads the running version
 from, hence `--at`.
 
-Then `resume`, if the environment polls. The owner's database password
-also needs changing in Postgres. ([Replacing a secret](staging.md#replacing-a-secret))
+A new password for the restricted role takes effect with that deploy.
+
+Then `resume`, if the environment polls.
+([Secrets](deployment.md#secrets))
 
 ### Deploy images built elsewhere
 
 When: the registry or GitHub cannot serve the images.
 
-On any machine with a clean checkout of the commit, build them, copy them
-to the host and deploy with that commit's deployer, which then asks no
-registry. The commands are in
-[Deploying images built elsewhere](staging.md#deploying-images-built-elsewhere).
-Pulls from the registry replace them later.
+On any machine with a clean checkout of the commit, build them under the
+published names, copy them to the host and deploy with that commit's
+deployer, which then asks no registry:
+
+```
+tag=$(scripts/build-images --public | tail -n 1)
+caddy=$(sha256sum deploy/Dockerfile.caddy | cut -c1-12)
+p=ghcr.io/robpatriot
+docker save $p/nommie-caddy:$caddy $p/nommie-frontend:$tag $p/nommie-deployer:$tag \
+  $p/nommie-backend:$tag | ssh <host> docker load
+ssh <host> docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+  $p/nommie-deployer:$tag deploy staging --images-on-host
+```
+
+The deploy is refused naming each image missing from the host. On the host
+itself, a clone with git and Docker builds and deploys in one step:
+
+```
+IMAGE_TAG=$(scripts/build-images --public | tail -n 1) deploy/deploy staging
+```
+
+Pulls from the registry replace these images later.
+([Images built elsewhere](deployment.md#images-built-elsewhere))
+
+### Take it down
+
+```
+deployer status staging    # note the version, as in "Replace a secret"
+docker stack rm nommie-staging-publish nommie-staging-migrate nommie-staging
+```
+
+The volumes and the secrets are kept. Bring it back with
+`deployer --at <what you noted> deploy staging`, then `resume`, if the
+environment polls.
+
+### Start again with a new database
+
+When: before go-live, a version changed an earlier migration rather than
+adding one.
+
+Take it down as above, noting the version, then:
+
+```
+docker volume rm nommie-staging_postgres-data
+deployer --at <the version to run> deploy staging
+```
+
+Then `resume`, if the environment polls. Keep `nommie-staging_caddy-data`:
+it holds the certificate.
+([Changing the schema](deployment.md#changing-the-schema))
 
 ## Elsewhere
 
-- Setting up an environment, taking it down and a changed schema:
-  [Public staging](staging.md#public-staging).
+- How it all works: `docs/deployment.md`.
 - Monitoring and its logs: `docs/monitoring.md`.
 - What the host must provide: `docs/deployment-host.md`.

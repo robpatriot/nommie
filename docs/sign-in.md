@@ -151,7 +151,7 @@ on this machine only and refuses any other address, because it will sign in
 anyone, the admin included.
 
 **On local staging** it runs as a service of the stack, at
-`http://fakeidp.localhost:8091` (`docs/staging.md`). There its container's
+`http://fakeidp.localhost:8091` (`docs/deployment.md`). There its container's
 address is not loopback, so it runs with `-beyond-loopback`, which allows
 listening on any address, and `-issuer`, the address it is reached at when
 that is not `http://` followed by its listening address. A program signs in
