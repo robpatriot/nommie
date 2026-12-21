@@ -13,8 +13,9 @@ before.
 
 ## Decision
 - A version is the name of a git tag on `origin`, and is written in no file
-  and no image. `deploy/deploy-version <environment> <version>` deploys the
-  commit it names.
+  and no image. The version's deployer,
+  `nommie-deployer:<version> deploy <environment>`, deploys the commit it
+  names.
 - Tags are by date: `vYYYY.M.N` is the Nth release of a month, such as
   `v2027.3.1`, and `vYYYY.M.N-rc.N` a candidate for one. A year has four
   digits, a month runs from 1 to 12 and counts from 1, none with a leading
@@ -43,9 +44,8 @@ before.
 
 ## Consequences
 - Releasing needs no commit: tag, push the tag, deploy.
-- The same version can name different commits only if a tag is moved;
-  `deploy/deploy-version` fetches the tag from `origin` and refuses a local
-  tag that names another commit.
+- The registry writes a version's tag once, so moving the git tag does not
+  change what that version deploys.
 - Which version runs is read on the host from the label, by
   `deploy/status`, not from the site. Where one commit carries several
   versions, as after a rollback, the label is the one deployed; git still

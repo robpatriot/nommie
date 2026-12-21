@@ -1,10 +1,10 @@
 # 46. CI publishes the images it tested, and a published image is the proof that CI passed
 
-Status: accepted, on 2026-12-17
+Status: accepted, on 2026-12-17; amended on 2026-12-20
 
 ## Context
 A public environment built its images on the host from the tagged commit,
-and `deploy/deploy-version` asked GitHub's API whether the commit's CI run
+and the script `deploy-version` asked GitHub's API whether the commit's CI run
 on `main` had passed every job. Building on a host makes images that CI
 never tested: base images are pinned by tag, so a second build can differ.
 A host may be an external party's, with no toolchain and no reason to
@@ -18,9 +18,9 @@ round it for when the API was down.
   `staging` job built and tested, carried to it as an artifact, to GitHub's
   container registry. It builds nothing. The fake identity provider is
   never published.
-- A published image is the proof that CI passed. `deploy/deploy-version`
-  asks the registry for a commit's three images and refuses the deploy when
-  any is absent or denied. It no longer asks GitHub's API.
+- A published image is the proof that CI passed. The deployer, through
+  `deploy/pull-images`, asks the registry for a commit's images and refuses
+  the deploy when any is absent or denied. Nothing asks GitHub's API.
 - A tag in the registry is written once. The publishing scripts ask whether
   a tag is there before writing it and leave it if so; an answer other
   than "absent" stops them. A run repeated after a partial publish adds

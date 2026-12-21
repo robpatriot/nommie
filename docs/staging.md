@@ -24,7 +24,6 @@ How to run a public environment, task by task, is in
 | `just staging-reset` | `down`, then removes the data and the secrets, and the network shared with Grafana unless monitoring runs |
 | `just build-images` (`scripts/build-images`) | Builds the images alone; `--public` under the published names |
 | the deployer, `nommie-deployer:<tag> deploy <environment>` | Deploys its own commit's images, pulled from the registry for a public environment; needs nothing on the host but Docker (below) |
-| `deploy/deploy-version <environment> <version>` | Deploys the commit a version's tag names from a checkout: built on `local`, pulled from the registry elsewhere (below) |
 | `IMAGE_TAG=<tag> deploy/deploy <environment>` | Deploys images already on Docker's host |
 | `deploy/pull-images <commit>` | Pulls a commit's published images (below) |
 | `deploy/values <environment> show\|set` | Shows or stores a public environment's values (below) |
@@ -41,8 +40,8 @@ How to run a public environment, task by task, is in
 | `scripts/check-removals [base]` | Checks that the queries of the highest full version, or of the base named, compile against the schema (below); `scripts/lint` runs it |
 | `scripts/fetch-release-tag` | Fetches the tag of origin's highest full version alone, for the check above; CI runs it before the lint |
 
-`BACKEND_REPLICAS` sets the number of backends for `up`, `deploy/deploy`,
-`deploy/deploy-version` and the deployer, one when unset.
+`BACKEND_REPLICAS` sets the number of backends for `up`, `deploy/deploy`
+and the deployer, one when unset.
 `DEPLOY_STARTED_BY` is `manual` when unset, or `automatic` (below).
 
 Staging needs a swarm, kept to this machine. `up` refuses to start without
@@ -233,7 +232,7 @@ refused unless `--allow-dirty` is given, which tags the images
 commit at `GET /api/version` (`docs/api.md`): no image claims a commit it was not built from,
 and each dirty build has a name of its own, without which Swarm would not
 update a service. `scripts/staging up` passes it. Public staging normally
-runs a clean, tested commit, since `deploy/deploy-version` pulls only what CI
+runs a clean, tested commit, since the deployer pulls only what CI
 published, but `deploy/deploy` takes any tag, so that an emergency release can be built
 from a checkout with local changes. No image is tagged `latest`. The Go, Node and pnpm
 versions come from `go.mod`, `.nvmrc` and `web/package.json`.
@@ -492,18 +491,12 @@ brings them to the host with `deploy/pull-images`; for `local`, or a
 deployer built from uncommitted work, it asks no registry. Its other
 commands are `resume`, `unlock`, `values`, `status` and `poll` (`--help`). A version tagged
 before the deployer existed, up to `v2026.12.6`, has none, and cannot be
-deployed by `deploy-version` either.
+deployed.
 
-From a checkout, `deploy/deploy-version staging v2027.3.1` does the same.
-It refuses a tag that is not on `origin`, a local tag that names another
-commit than `origin`'s, and a commit that is not on `origin/main`, and an
-environment with no stored values. It then checks the commit out in a
-temporary clone, whatever state the checkout it is run from is in. The
-clone's `deploy/pull-images` brings the commit's published images to the
-host, and its own `deploy/deploy` deploys them. The clone is removed however
-the command ends, short of being killed outright. On `local` the clone's
-`scripts/build-images` builds the images instead. With
-`DOCKER_HOST=ssh://<host>` it deploys to another machine's Docker, which
+To deploy to another machine from this one, run the deployer's `docker run`
+with `DOCKER_HOST=ssh://<host>`. The container then runs on that host's
+Docker, and the socket named in `-v` is the host's own, since Docker
+resolves a mounted path on the machine that runs the container. The host
 needs no checkout and no git.
 
 A version that removes from the schema is tagged only once the version
@@ -542,8 +535,7 @@ A deploy also records, in the label `nommie.version`, the version it was
 started as, which `deploy/status` prints on its line `version:`.
 `deploy/deploy` takes it from `DEPLOY_VERSION`: a version name, `none` when
 unset or empty, or `unknown`; anything else is refused.
-`deploy-version` gives it the version it was asked for. The deployer gives
-it the tag of the name its own container was started under, which Docker
+The deployer gives it the tag of the name its own container was started under, which Docker
 says: a version's tag, `none` for any other tag, such as a commit, or for
 none, and `unknown` when Docker cannot say, the deploy going on. A
 `DEPLOY_VERSION` passed to the deployer is not used, and the deployer must

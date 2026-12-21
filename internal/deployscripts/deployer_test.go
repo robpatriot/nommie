@@ -286,7 +286,7 @@ func TestDeployerPassesTheVersionItWasStartedAs(t *testing.T) {
 func TestDeployerRefusesAnImageAbsentOrDenied(t *testing.T) {
 	t.Parallel()
 	for i, name := range imageNames {
-		for kind, status := range map[string]int{"absent": 404, "denied": 403} {
+		for kind, status := range map[string]int{"absent": 404, "denied": 403, "unauthorised": 401} {
 			t.Run(name+" "+kind, func(t *testing.T) {
 				d := newDeployerStage(t, wholeCommit, false)
 				_, key, _ := strings.Cut(d.images[i], "/")
@@ -309,9 +309,47 @@ func TestDeployerRefusesAnImageAbsentOrDenied(t *testing.T) {
 // host to be used.
 func TestDeployerWithTheRegistryUnreachable(t *testing.T) {
 	t.Parallel()
-	t.Run("every image on the host", func(t *testing.T) {
+	t.Run("the deployer's image not on the host", func(t *testing.T) {
 		d := newDeployerStage(t, wholeCommit, false)
 		d.reg.srv.Close()
+		d.onHost(d.images[0], d.images[1], d.images[3])
+		wantRefusedNaming(t, d, d.images[2])
+	})
+	// An answer of 500 or 429 is the registry unable to say, like no
+	// connection: the images on the host are used, and only one missing is
+	// refused.
+	for mode, cannotSay := range map[string]func(d *deployerStage){
+		"no connection": func(d *deployerStage) { d.reg.srv.Close() },
+		"answers 500":   func(d *deployerStage) { d.allAnswer(500) },
+		"answers 429":   func(d *deployerStage) { d.allAnswer(429) },
+	} {
+		t.Run(mode+", every image on the host", func(t *testing.T) {
+			d := newDeployerStage(t, wholeCommit, false)
+			cannotSay(d)
+			d.onHost(d.images[:]...)
+			if res := d.deployer(nil, "deploy", "check"); res.code != 0 {
+				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+			}
+			if d.deployed() == "" {
+				t.Error("nothing was deployed")
+			}
+		})
+		t.Run(mode+", the front end not on the host", func(t *testing.T) {
+			d := newDeployerStage(t, wholeCommit, false)
+			cannotSay(d)
+			d.onHost(d.images[0], d.images[2], d.images[3])
+			wantRefusedNaming(t, d, d.images[1])
+		})
+	}
+}
+
+// Criterion 7: the registry has the images but Docker cannot pull them; the
+// deploy goes on with the images on the host.
+func TestDeployerWhenDockerCannotPull(t *testing.T) {
+	t.Parallel()
+	t.Run("every image on the host", func(t *testing.T) {
+		d := newDeployerStage(t, wholeCommit, false)
+		d.eng.set("DOCKER_PULL_FAIL", "1")
 		d.onHost(d.images[:]...)
 		if res := d.deployer(nil, "deploy", "check"); res.code != 0 {
 			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
@@ -320,18 +358,32 @@ func TestDeployerWithTheRegistryUnreachable(t *testing.T) {
 			t.Error("nothing was deployed")
 		}
 	})
-	t.Run("the deployer's image not on the host", func(t *testing.T) {
+	t.Run("the backend not on the host", func(t *testing.T) {
 		d := newDeployerStage(t, wholeCommit, false)
-		d.reg.srv.Close()
-		d.onHost(d.images[0], d.images[1], d.images[3])
-		res := d.deployer(nil, "deploy", "check")
-		if res.code == 0 || !strings.Contains(res.stderr, d.images[2]) {
-			t.Errorf("exit %d, stderr %q; want a refusal naming %s", res.code, res.stderr, d.images[2])
-		}
-		if got := d.deployed(); got != "" {
-			t.Errorf("deployed %q", got)
-		}
+		d.eng.set("DOCKER_PULL_FAIL", "1")
+		d.onHost(d.images[:3]...)
+		wantRefusedNaming(t, d, d.images[3])
 	})
+}
+
+func (d *deployerStage) allAnswer(status int) {
+	for _, image := range d.images {
+		_, key, _ := strings.Cut(image, "/")
+		d.reg.set(key, status)
+	}
+}
+
+// wantRefusedNaming deploys and wants a refusal that names the image, with
+// nothing deployed.
+func wantRefusedNaming(t *testing.T, d *deployerStage, image string) {
+	t.Helper()
+	res := d.deployer(nil, "deploy", "check")
+	if res.code == 0 || !strings.Contains(res.stderr, image) {
+		t.Errorf("exit %d, stderr %q; want a refusal naming %s", res.code, res.stderr, image)
+	}
+	if got := d.deployed(); got != "" {
+		t.Errorf("deployed %q", got)
+	}
 }
 
 // Criterion 7: for local, or a tag that is not a whole commit, or with the
