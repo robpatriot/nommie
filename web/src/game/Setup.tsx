@@ -208,6 +208,7 @@ function StatusLine({ model }: { model: SetupModel }) {
         : "also";
     text = t("notReady", {
       viewer,
+      n: others.length,
       names: format.list(others, { type: "conjunction" }),
     });
   } else if (pregame.unofferedAiSeats.length > 0) {

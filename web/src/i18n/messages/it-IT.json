@@ -204,7 +204,7 @@
     },
     "status": {
       "players": "{n, plural, one {In attesa di # altro giocatore} other {In attesa di altri # giocatori}}",
-      "notReady": "{viewer, select, only {In attesa che tu sia pronto} also {In attesa che tu e {names} siate pronti} other {In attesa che {names} sia pronto}}",
+      "notReady": "{viewer, select, only {In attesa che tu sia pronto} also {In attesa che tu e {names} siate pronti} other {{n, plural, one {In attesa che {names} sia pronto} other {In attesa che {names} siano pronti}}}}",
       "unoffered": "Un giocatore IA non è più disponibile",
       "start": "Pronti per iniziare",
       "host": "In attesa che {name} avvii la partita"

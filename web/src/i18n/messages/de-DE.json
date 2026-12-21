@@ -204,7 +204,7 @@
     },
     "status": {
       "players": "{n, plural, one {Warte auf # weiteren Spieler} other {Warte auf # weitere Spieler}}",
-      "notReady": "{viewer, select, only {Warte darauf, dass du bereit bist} also {Warte darauf, dass du und {names} bereit seid} other {Warte darauf, dass {names} bereit ist}}",
+      "notReady": "{viewer, select, only {Warte darauf, dass du bereit bist} also {Warte darauf, dass du und {names} bereit seid} other {{n, plural, one {Warte darauf, dass {names} bereit ist} other {Warte darauf, dass {names} bereit sind}}}}",
       "unoffered": "Ein KI-Spieler ist nicht mehr verfügbar",
       "start": "Bereit zum Start",
       "host": "Warte darauf, dass {name} das Spiel startet"
