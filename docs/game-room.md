@@ -79,7 +79,7 @@ gallery can show it.
   the first difficulty it is offered at, its strongest.
 - The hero's two parts, and the seat list and the AI panel, sit side by
   side where both fit and stack where not, by wrapping on each part's
-  least width. The screen is at most `--page-width-wide` (72 rem) wide,
+  least width. The screen is at most `--page-width` (72 rem) wide,
   as the lobby is, and shares the look of its hero and stat cards with
   the lobby's (`web/src/styles/hero.module.css`).
 
@@ -111,9 +111,9 @@ refuses the host once the game is over.
   then "At the table" lists the occupied seats sent, an AI that played
   for someone who left as "AI for Kim".
 - The statistics and the aside sit side by side where both fit and stack
-  where not, by wrapping on each part's least width. Both pages are at
-  most `--page-width-medium` (56 rem) wide; the room's own lines keep the
-  page of text's 40 rem, and the table has no cap.
+  where not, by wrapping on each part's least width. Both pages, the
+  room's own lines and the table are at most `--page-width` (72 rem)
+  wide.
 
 ## The room's actions
 
@@ -207,11 +207,14 @@ The display object that decides it is in `docs/live-state.md`.
 - **The stage,** the whole of the room. It takes its size from the
   room, never from what is drawn in it: the room is the window below the
   header, and the play view is placed absolutely within it, so it adds
-  nothing to the room's height. The stage is measured with a
-  `ResizeObserver` (`useElementSize`). It scrolls when the table does not
-  fit, and always keeps a place for its scrollbar, so one appearing changes
-  no size.
-- In the stage, **the table and the side column.** The column holds the
+  nothing to the room's height. It scrolls when the table does not fit,
+  and always keeps a place for its scrollbar on both sides, so one
+  appearing changes no size and what it holds stays centred.
+- In the stage, **the table's column,** at most `--page-width` wide and
+  centred, so that its edges line up with the header's row. The table is
+  laid out for the column's width and the stage's height, each measured
+  with a `ResizeObserver` (`useElementSize`).
+- In the table's column, **the table and the side column.** The column holds the
   panel of the round's choices while there is one to make (below), or the
   "Last trick" panel while cards are played, and under it a floating card.
   It opens with a kicker, "Game 12", and at the end of its line, while
@@ -229,7 +232,7 @@ The display object that decides it is in `docs/live-state.md`.
   cards at least `SIDE_COLUMN_SHARE` (0.9) of their size in the whole
   width, and keeps its arrangement: the column never turns the cross of
   seats into the stacked table. Otherwise it goes below the table, which
-  then has the stage's full size, and the column, with the bid and trump
+  then has the whole width and height, and the column, with the bid and trump
   forms, is below the hand. The column is `SIDE_COLUMN_WIDTH` (320 px) wide
   beside the table.
 
@@ -506,14 +509,16 @@ refuses a static import of one from the app.
   click that counts itself (`detail: 1`); a key on a button is one that
   does not, as in a browser.
 - The browser test (`web/e2e/`, run by `scripts/test e2e --browser`, see
-  `docs/testing.md`) plays a whole game on local staging: two people, each
-  in a browser of their own, and two AI players. The host creates the game
+  `docs/testing.md`) plays two rounds of a game on local staging: two
+  people, each in a browser of their own, and two AI players. The host creates the game
   through the lobby's dialog, and the guest, in the lobby, takes a seat by
   the "Join" of the game's card. Before the game starts it
   reads from the backends' `stream opened` lines which backend holds each
   person's game stream, and moves one person's by leaving the game's page
   and coming back until the two differ, so every move reaches one of them
   through the other backend. It plays through the page's own controls,
-  knowing no rule of the game, ends each pause with a key, and checks that
-  both pages reach Game Over with the same scores, with no error toast,
-  no "reconnecting" and no stream reopened on the way.
+  knowing no rule of the game, ends each pause with a key, and stops once
+  both pages show round 3. It checks that both show the same scores, with
+  no error toast, no "reconnecting" and no stream reopened on the way.
+  The end of a game is left to the API's whole-game test and the pages'
+  own tests.

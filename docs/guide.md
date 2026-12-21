@@ -28,9 +28,18 @@ as the game is meant to be.
   hand sizes are a bar chart drawn by the page, a `role="img"` named with
   the 26 sizes; the numbers over the bars hide where the bars are too
   narrow for them.
-- **Text** is at the body size and colour, and with the lists, examples,
-  pictures and the chart fills the width of its card, inside cards of
-  `--page-width-medium` (56 rem). Worked examples are set
+- **Each picture's panel is as wide as the picture,** centred, and the
+  chart's is as wide as its bars need with their numbers (34 rem), so
+  that no panel stretches empty across a wide card.
+- **The keyboard's keys** close "At the table": a panel of rows, each a
+  key or keys, drawn as key caps (`<kbd>`), beside what they do: Tab to
+  move, Enter or Space to press (a card chosen, then played), a bid typed
+  and sent, Esc to close a menu or dialog, and almost any key to end a
+  pause (`docs/game-room.md`). It is a description list, real text, not a
+  picture. Where the card is narrow, each row's keys sit above its words.
+- **Text** is at the body size and colour, and with the lists and
+  examples fills the width of its card, inside cards of `--page-width`
+  (72 rem). Worked examples are set
   apart with the accent; the suit symbols are red and black as the trump
   pill colours them.
 - **What it says is kept by hand.** The names of controls follow the app,

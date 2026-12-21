@@ -1,6 +1,7 @@
 /*
- * The stage takes the whole room. Its size comes from here alone, never
- * from the table drawn in it, because the table is laid out for that size.
+ * The stage takes the whole room. Its height, and the width of the column
+ * in it, come from here alone, never from the table drawn in them, because
+ * the table is laid out for that size.
  *
  * In the dark scheme the room is felt: a gradient lit from two corners,
  * a glow in the middle and a faint speckle. In the light scheme each of
@@ -82,12 +83,25 @@
   mix-blend-mode: soft-light;
 }
 
-/* Its scrollbar's place is always kept, so one appearing changes no size. */
+/*
+ * Its scrollbar's place is always kept, so one appearing changes no size,
+ * and on both sides, so that the column is centred under the header's row.
+ */
 .stage {
   min-height: 0;
   overflow: auto;
-  scrollbar-gutter: stable;
+  scrollbar-gutter: stable both-edges;
   padding: var(--space-2);
+}
+
+/*
+ * The table's width: the stage's up to the page's, centred. Its height
+ * follows what is drawn in it, so the stage scrolls over it, padding
+ * included, and the table takes its height from the stage's.
+ */
+.column {
+  width: min(100%, var(--page-width));
+  margin: 0 auto;
 }
 
 .beside {

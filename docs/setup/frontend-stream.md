@@ -36,18 +36,6 @@ design a new look from scratch.
   "Bazas 0" are cut off at the seat's edges.
 - Every size is in `METRICS` and `SPACING`, chosen by arithmetic and never
   judged by eye.
-- **Next:** two units on large screens, in this order. Seen in the gallery
-  at 1920 × 1000 and 2560 × 1360
-  (`/dev/table?fixture=playing-any-card&width=…&height=…`):
-  - **Width.** The felt and the hand's panel take the space's whole width,
-    while the cards stop at `cardWidthMax` and the seats and trick stay a
-    compact group in the middle. At 1920 the hand's panel is about 1520 px
-    wide around four cards, with "Any card" about 700 px from the strip's
-    button. They become only as wide as the table needs, centred.
-  - **The largest card.** At 88 px the table uses only the top of a tall
-    window: more than half the height is empty at 2560 × 1360. Raise
-    `cardWidthMax`, judged by eye in the gallery once the width is done, so
-    that the whole table grows in proportion.
 - **To raise:** the strip's pixel sizes (`SPACING` in
   `web/src/table/layout.ts`) assume the default root font size of 16 px.
   Its button and note stretch to the strip, so their text fits up to a

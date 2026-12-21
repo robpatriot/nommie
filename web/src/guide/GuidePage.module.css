@@ -1,9 +1,9 @@
-/* A column of cards at most the medium page's width, whose content fills each card. */
+/* A column of cards at most the page's width, whose text fills each card. */
 .page {
   display: grid;
   gap: var(--space-6);
   align-content: start;
-  width: min(100%, var(--page-width-medium));
+  width: min(100%, var(--page-width));
   margin: 0 auto;
   padding: var(--space-8) var(--space-4);
 
@@ -201,10 +201,18 @@
   text-shadow: var(--shadow-trump-outline);
 }
 
-/* A picture sits on a panel of its own under its words. */
+/*
+ * A picture sits on a panel of its own under its words, as wide as it. It
+ * may shrink below its content's width, so that on a narrow screen the
+ * card's width limits it and the parts in it shrink in turn.
+ */
 .picture {
   display: flex;
   justify-content: center;
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline: auto;
   padding: var(--space-4);
   border-radius: var(--radius-large);
   background: var(--color-muted);
@@ -213,14 +221,17 @@
 
 /*
  * The hand sizes: a bar per round, its number above it where the bars are
- * wide enough to hold one.
+ * wide enough to hold one. Its width is set, since a container's cannot
+ * follow its content: room for each round's number at its widest.
  */
 .sizes {
   container-type: inline-size;
   display: flex;
   align-items: flex-end;
   gap: 2px;
+  width: min(100%, 34rem);
   height: 6rem;
+  margin-inline: auto;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-large);
   background: var(--color-muted);
@@ -285,9 +296,70 @@
 }
 
 .scores {
-  width: min(100%, 20rem);
+  width: 20rem;
+  max-width: 100%;
 }
 
 .aiPanel {
-  width: min(100%, 26rem);
+  width: 26rem;
+  max-width: 100%;
+}
+
+/*
+ * The keyboard's keys: a panel of rows, each its keys beside what they do,
+ * the keys' column as wide as its widest. Where the card is too narrow for
+ * both, each row's keys sit above its words.
+ */
+.keys {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+  padding: var(--space-4) var(--space-6);
+  border-radius: var(--radius-large);
+  background: var(--color-muted);
+}
+
+.keyRow {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+
+.keyNames {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.keyText {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+  line-height: 1.6;
+}
+
+@container (width < 30rem) {
+  .keyRow {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+}
+
+.kbd {
+  display: inline-block;
+  min-width: 1.75em;
+  padding: 0.1em 0.5em;
+  border: 1px solid var(--color-border);
+  border-bottom-width: 3px;
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
 }

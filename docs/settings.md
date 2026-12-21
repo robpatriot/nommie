@@ -81,7 +81,7 @@ settings overwrite it.
 ## The settings page
 
 `/settings`, reached from the account menu, is one column of cards, at most
-`--page-width-medium` wide: colour scheme, theme, language, card
+`--page-width-narrow` wide: colour scheme, theme, language, card
 confirmation and pauses (`web/src/settings/SettingsPage.tsx`).
 
 - The colour scheme and the language are groups of buttons with

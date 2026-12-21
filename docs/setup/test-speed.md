@@ -46,7 +46,8 @@ CI has.
 - **End to end:** building the images once, then two jobs at once, each
   starting staging from them: one runs the Go deploy check, one test
   after another and mostly waits for Swarm to settle; the other the
-  browser tests, paced by the whole-game test. Each end-to-end job resets
+  browser tests, paced by the network-fault file, whose tests run one
+  after another beside the two-backend game test. Each end-to-end job resets
   and starts staging afresh, four times on `main`.
 - **Backend:** the unit tier is paced by `internal/deployscripts` ahead of
   `internal/ai`, and takes several times as long with an empty build
@@ -57,7 +58,16 @@ CI has.
 
 ## Next
 
-- The end-to-end jobs.
+- The end-to-end jobs. `staging-browser` sets the pace of every pull
+  request, after `staging-build`. In it:
+  - **The fault tests at once** rather than one after another: the
+    largest saving left, and a decision to raise, since they run in
+    series until they are stable.
+  - Not yet looked into: starting staging within the test step; the
+    job's setup steps before it, Go's among them, which it may not need;
+    the compression of the images' artifact, upload and download; and
+    `scripts/build-images` in `staging-build`.
+  `release-test` holds up only `main`, and only once staging is faster.
 - **Integration tier.** A test AI player for
   `TestAIDueFollowsTheSeatToActThroughAGame` in `internal/gameservice`,
   for determinism, not speed. It plays one person against three AI
@@ -103,13 +113,11 @@ Reopening any of these is a decision to raise first.
   turn two criteria into one test.
 - **A cache of the Playwright browser:** 3 to 4 s at most, before the cost
   of restoring the cache.
-- **Removing the whole-game browser test.** It runs beside the fault file,
-  so removing it saves at most 12 s, and the comment above it lists what it
-  alone covers. A test of the start and one from a near-end fixture would
-  reach no 2-card round: rounds 1–2 and 25–26 all deal 12 or 13 cards. If
-  it is ever the critical path, design instead: rounds 1–2 and 25–26 in the
-  pages, the middle rounds through the API with each person's session
-  cookie, the pages left open.
+- **Dropping the silent-bid fault test,** or folding it into the
+  dead-connection one. A move's call has no time limit of its own, so a
+  bid sent on a dead connection is freed only when Chromium fails the
+  call; no other test shows that. The dead-connection test has no move
+  in flight when the path dies.
 - **Keeping the backend-replacement monitoring test** (18 s): the one
   restart a deploy makes every time, set aside with the other tests of
   lines through a restart.
