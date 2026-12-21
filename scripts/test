@@ -440,8 +440,9 @@ run() {
       ;;
     e2e/deploy | e2e/release | e2e/monitoring)
       start_staging || return 1
-      # Below the CI job's fifteen minutes, which also cover building the
-      # images, so that a hung test is ended by go test, with its stacks.
+      # Below the CI job's twelve minutes, which also cover setup and
+      # starting staging, so that a hung test is ended by go test, with its
+      # stacks.
       local flags=(-tags staging -count=1 -timeout 8m)
       # The release and monitoring tests are in the same package, each
       # behind a second tag. Their tests alone run; a -run among the
