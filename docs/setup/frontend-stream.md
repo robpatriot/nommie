@@ -6,19 +6,10 @@ Step 7 is the front end. What is built is described in
 `docs/settings.md`, `docs/guide.md` and `docs/testing.md`. Every step is
 done; this file holds the points left open.
 
-Read before working here: "Errors" in `docs/api.md`. Read
-`docs/rewrite/v2-reference/v2-behaviour-ui.md` when work reaches its area,
-and the v2 source at `../nommie-v2/apps/frontend` where the description is
-not enough.
+Read before working here: "Errors" in `docs/api.md`.
 
 Each step has its own branch and pull request. Propose its approach before
 building it.
-
-**v2's look is the starting point.** A long time went into it, and its
-faults were technical. Plan each part to look and behave as v2's did,
-written afresh. Then propose improvements one at a time, each with its
-reason, and build those agreed. Departures already built stand. Do not
-design a new look from scratch.
 
 ## Open in any step
 
@@ -26,7 +17,7 @@ design a new look from scratch.
   one-press status line in the strip, in the button's place, at the
   smallest cards and in German, where it is cut short with an ellipsis.
 - **To judge on a real phone:** where the side column is below the table,
-  the bid and trump panel is below the hand, as in v2. The bid field, and
+  the bid and trump panel is below the hand. The bid field, and
   the first trump tile, take the focus on the viewer's turn, which scrolls
   them into view. Look at both before proposing anything.
 - **To raise:** in es-ES at the narrowest screens a seat's "Apuesta 2" and
@@ -89,26 +80,26 @@ design a new look from scratch.
   at 320, 480 and 900 px (`?fixture=history-many`).
 - **To judge by eye:** the lobby card's "Delete" is now the filled red
   button of `controls.danger`, beside "Join" or "Rejoin" on every card the
-  viewer may delete; no gallery shows it. If it is too loud, v2's lobby
-  had a red-outline pill that filled red on hover.
-- **To judge by eye:** buttons now take v2's smaller text
+  viewer may delete; no gallery shows it. If it is too loud, a red-outline
+  pill that fills red on hover is the alternative.
+- **To judge by eye:** buttons take the smaller text
   (`--font-size-small`). The lobby's "Create game" keeps the body size.
   The table's buttons (the strip's, "Take your seat back", the bid and
-  trump panel's) have not yet been looked at with the new look.
+  trump panel's) have not yet been judged by eye.
 - **To judge by eye:** the standard light theme's danger red was deepened
   to `#cc3b3b` so that text on the red button passes 4.5 to 1. It is also
   the red of every danger text and border in that theme.
 - **To judge by eye:** a filled button's hover strengthens its glow and
   leaves the fill as it is, so its text keeps the contrast the test
-  checks. v2 changed the fill to 90%, which in the light scheme lowered
-  the contrast of white text on red below 4.5 to 1.
+  checks. A fill of 90% would lower the contrast of white text on red in
+  the light scheme below 4.5 to 1.
 - **To judge by eye:** the room's tiles space their heading's letters at
-  0.2em, not v2's 0.35em, and have less padding than v2's, so that at
-  320 px every language breaks only between words. Each language was
+  0.2em rather than 0.35em, with less padding, so that at 320 px every
+  language breaks only between words. Each language was
   looked at once at 320 px in the setup gallery's Quick actions.
 - **To judge by eye:** the hand sits in a panel framed as the trick
   area is, `handPadding` (0.15 card widths) inside it at its sides and
-  bottom; v2's was a little roomier. The strip is 29 px high, 12 px below
+  bottom. The strip is 29 px high, 12 px below
   the panel's top, at every card size; the button and the note stretch to
   its height. It has 8 px of padding at its ends. Below it is
   `handChosenRise` (0.18 card widths), the room a chosen card of the top

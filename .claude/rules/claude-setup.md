@@ -31,8 +31,6 @@ instruction file.
 
 - `CLAUDE.md` points to other files by plain path, not `@` imports: an
   import loads in full in every session, so it saves no context.
-- Rules that apply only during the rewrite are in `.claude/rules/rewrite.md`,
-  so that deleting one file removes them.
 
 ## Facts checked against the Claude Code documentation
 
