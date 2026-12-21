@@ -191,8 +191,10 @@ rm staging.env
 
 `set` refuses a faulty file, naming each fault, and keeps what was stored.
 Then `resume`, if the environment polls. The allowlist applies only to
-accounts created after it.
-([The files](deployment.md#the-files))
+accounts created after it. The site stays up, but for a few seconds when the
+name or the DNS record changes.
+([Where each setting comes from](deployment.md#where-each-setting-comes-from),
+[The files](deployment.md#the-files))
 
 ### Replace a secret
 
