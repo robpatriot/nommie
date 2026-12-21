@@ -20,9 +20,10 @@ jobs:
   # its steps one by one: the ruleset on main requires checks,
   # vulnerabilities and staging, a required check that never reports blocks
   # the merge, and one skipped as a whole counts as passed, even when the
-  # run was cancelled before it began. release-test and publish, which run only on
-  # main, are the exception: they are skipped as a whole, so that a change
-  # to documents publishes no images.
+  # run was cancelled before it began. release-test, monitoring and publish,
+  # which run only on main and are not required, are the exception: they
+  # are skipped as a whole, so that a change to documents publishes no
+  # images and runs no slow tests.
   #
   # The checks made before a merge are split between this job and
   # backend-tests so that they run at once; the checks job gates on both.
@@ -360,42 +361,38 @@ jobs:
   # Monitoring (deploy/monitoring) beside local staging. No other job needs
   # it, and it is no required check: monitoring is optional, and a fault
   # in it, such as Docker Hub failing to serve an image, must not block a
-  # merge or a publish.
+  # merge or a publish. It runs only on a push to main that changes code:
+  # it takes longer than the required checks, so a pull request would merge
+  # before it ended.
   monitoring:
+    needs: scope
+    if: github.event_name == 'push' && needs.scope.outputs.docs_only == 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The commit under test and its first parent, which the next
-          # step compares.
-          fetch-depth: 2
-      - id: scope
-        run: scripts/ci-docs-only >> "$GITHUB_OUTPUT"
-      - if: steps.scope.outputs.docs_only != 'true'
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           # No cache: see the lint job.
           cache: false
-      - if: steps.scope.outputs.docs_only != 'true'
-        run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
+      - run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
       # Caddy's image, as the staging-build job keeps it. That job saves it.
-      - if: steps.scope.outputs.docs_only != 'true'
-        id: caddy-image
+      - id: caddy-image
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/caddy-image.tar
           key: caddy-image-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('deploy/Dockerfile.caddy') }}
-      - if: steps.scope.outputs.docs_only != 'true' && steps.caddy-image.outputs.cache-hit == 'true'
+      - if: steps.caddy-image.outputs.cache-hit == 'true'
         run: docker load --quiet --input ~/caddy-image.tar
-      - if: steps.scope.outputs.docs_only != 'true'
-        run: scripts/test e2e --monitoring
+      - run: scripts/test e2e --monitoring
 
   # Whether a push to main changed only documents, for the conditions of
-  # release-test and publish. A job's condition cannot run a step, and this one ends in
-  # seconds, so release-test still runs beside the staging jobs.
+  # release-test, monitoring and publish. A job's condition cannot run a
+  # step, and this one ends in seconds, so release-test and monitoring still
+  # run beside the staging jobs.
   scope:
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04

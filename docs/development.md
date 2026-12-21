@@ -24,8 +24,8 @@ version in `.nvmrc`. Update them by hand.
 These settings live on GitHub, not in the repository's files.
 
 - A ruleset on the main branch requires a pull request with no approving
-  review, requires the `checks` and `vulnerabilities` jobs to pass, and
-  blocks force pushes and deletion. Nobody is exempt, the owner included.
+  review, requires the `checks`, `vulnerabilities` and `staging` jobs to
+  pass, and blocks force pushes and deletion. Nobody is exempt, the owner included.
   In an emergency, disable the ruleset and enable it again afterwards.
   `checks` is a gate that passes only when `lint` and `backend-tests`,
   which run at once, have both passed.
