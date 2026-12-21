@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Local staging: the whole site on this machine's swarm, as production runs
 # it, at https://localhost:8443, signing in through the fake identity
-# provider. docs/staging.md describes it.
+# provider. docs/deployment.md describes it.
 #
 #   scripts/staging up      build the images from the working tree, make the
 #                           stack's secrets if they are missing, and deploy

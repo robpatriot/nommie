@@ -198,7 +198,7 @@ jobs:
         run: scripts/vuln
 
   # The whole stack on Swarm, from the production images, as local staging
-  # runs it on the development machine (docs/staging.md).
+  # runs it on the development machine (docs/deployment.md).
   staging:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -339,7 +339,7 @@ jobs:
         run: scripts/ci-docs-only >> "$GITHUB_OUTPUT"
 
   # Real deploys of versions on local staging, a rollback among them
-  # (docs/staging.md). Slow, so run after a merge and not on pull requests.
+  # (docs/deployment.md). Slow, so run after a merge and not on pull requests.
   # The publish job waits for it, so a commit whose run did not pass it has
   # no images to deploy. Skipped on every pull request, so it must never be
   # a required check.

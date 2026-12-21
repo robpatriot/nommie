@@ -160,7 +160,7 @@ restart of Alloy.
 
 Loki runs as its image's user, 10001, and Grafana as its image's, 472.
 Alloy runs as root, since it holds the host's Docker socket, and holding it
-amounts to root on the host, as for the poller (`docs/staging.md`, "Who
+amounts to root on the host, as for the poller (`docs/deployment.md`, "Who
 runs as root"). All three have a read-only root filesystem, every
 capability dropped and a memory limit; Grafana writes only to its volume
 and to a `tmpfs` at `/tmp`.

@@ -81,7 +81,7 @@
 # staging, uses stack.local.yaml and migrate.local.yaml and no values. Any
 # other name is a public environment: it uses stack.public.yaml with the
 # values stored in the swarm (deploy/values), and is refused without them.
-# Its secrets, <stack>_<name>, are made beforehand (docs/staging.md).
+# Its secrets, <stack>_<name>, are made beforehand (docs/deployment.md).
 #
 # One deploy runs at a time for each environment: the script holds the
 # environment's lock (deploy/lock) from after its arguments are checked
