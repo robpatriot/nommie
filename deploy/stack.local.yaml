@@ -15,6 +15,10 @@ services:
       OIDC_ISSUER_URL: http://fakeidp.localhost:8091
       GOOGLE_CLIENT_ID: nommie-local
       ADMIN_EMAIL: admin@example.test
+      # The browser tests sign in several people at once, from one address:
+      # a burst of 16 requests, more than the default of 10. Public stacks
+      # keep the default.
+      SIGN_IN_BURST: "40"
 
   caddy:
     environment:

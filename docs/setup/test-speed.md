@@ -46,9 +46,10 @@ CI has.
 - **End to end:** building the images once, then two jobs at once, each
   starting staging from them: one runs the Go deploy check, one test
   after another and mostly waits for Swarm to settle; the other the
-  browser tests, paced by the network-fault file, whose tests run one
-  after another beside the two-backend game test. Each end-to-end job resets
-  and starts staging afresh, four times on `main`.
+  browser tests, paced by the slowest of the network-fault tests, which run
+  at once beside the two-backend game test, each on a worker of its own.
+  Each end-to-end job resets and starts staging afresh, four times on
+  `main`.
 - **Backend:** the unit tier is paced by `internal/deployscripts` ahead of
   `internal/ai`, and takes several times as long with an empty build
   cache; the integration tier is paced by `internal/api`. On CI the step
@@ -60,9 +61,6 @@ CI has.
 
 - The end-to-end jobs. `staging-browser` sets the pace of every pull
   request, after `staging-build`. In it:
-  - **The fault tests at once** rather than one after another: the
-    largest saving left, and a decision to raise, since they run in
-    series until they are stable.
   - Not yet looked into: starting staging within the test step; the
     job's setup steps before it, Go's among them, which it may not need;
     the compression of the images' artifact, upload and download; and

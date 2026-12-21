@@ -107,7 +107,7 @@ differences is added to it, chosen by the environment's name:
 
 | Environment | File of differences | Values |
 |---|---|---|
-| `local` | `stack.local.yaml`: the address, the fake provider's settings, port 8443 and the `fakeidp` service, which serves Grafana as a second client | none |
+| `local` | `stack.local.yaml`: the address, the fake provider's settings, port 8443, the `fakeidp` service, which serves Grafana as a second client, and a raised sign-in burst (`SIGN_IN_BURST`) for the browser tests' sign-ins at once | none |
 | any other name | `stack.public.yaml`: the address, Google's settings, the allowlist, the admin, the DNS record, ports 80 and 443 | stored in the swarm |
 
 So a new public environment needs only its values and its secrets. The

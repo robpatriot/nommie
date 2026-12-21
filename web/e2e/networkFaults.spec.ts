@@ -78,6 +78,10 @@ function people(): { forwarder: Forwarder; cut: Person; other: Person } {
   return { forwarder: rig.forwarder, cut: rig.cut, other: rig.other };
 }
 
+// Each test runs in a worker of its own. A worker runs beforeAll for itself,
+// so every test has its own people, forwarder and cut-off browser.
+test.describe.configure({ mode: "parallel" });
+
 test.beforeAll(async ({ browser, playwright }, testInfo) => {
   const forwarder = await startForwarder();
   const cutBrowser = await launchThrough(playwright.chromium, forwarder, {

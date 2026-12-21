@@ -4,12 +4,13 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: ".",
   outputDir: "../test-results",
-  // One for each file: a file's own tests run one after another. The files
-  // run at once against one site, so they share no person or game. They also
-  // share the site's sign-in limit: 10 requests at once from one address, two
-  // for each person who signs in (internal/api/api.go). Two files fit at
-  // once; a third worker would not.
-  workers: 2,
+  // One for each fault test in networkFaults.spec.ts and one for
+  // twoBackends.spec.ts, so nothing waits for a free worker. Each runs
+  // against the one site with its own people, so they share no person or
+  // game. They share the site's sign-in limit, which local staging raises
+  // with SIGN_IN_BURST (deploy/stack.local.yaml) so that their sign-ins at
+  // once fit.
+  workers: 4,
   retries: 0,
   // The longest test, cut off from the network, runs for under a minute;
   // this leaves room for a slow machine and fails a hung test soon.
