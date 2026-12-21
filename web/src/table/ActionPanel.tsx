@@ -21,7 +21,7 @@ interface PanelProps {
  * Someone watching sees who is choosing and the bids alone. Nothing is
  * shown while cards are played. It is made afresh for each round.
  */
-export function ActionPanel(props: PanelProps) {
+export function ActionPanel(props: PanelProps & { stacked: boolean }) {
   const t = useTranslations("table.panel");
   const { model } = props;
   // Kept here, above the form, which goes while a bid is pending: a bid
@@ -67,6 +67,7 @@ export function ActionPanel(props: PanelProps) {
       <TableBids
         model={model}
         sending={props.pending?.sending === true && bidding}
+        stacked={props.stacked}
       />
     </section>
   );
@@ -288,10 +289,17 @@ function TrumpForm({
 function TableBids({
   model,
   sending,
+  stacked,
 }: {
   model: TableModel;
   /** The viewer's bid is slow to send, and is shown faint until it lands. */
   sending: boolean;
+  /**
+   * On the stacked table a seat is not where its position word places it
+   * (`left` sits in the first row's right-hand column), so the words are
+   * left out and the list's order gives each seat.
+   */
+  stacked: boolean;
 }) {
   const t = useTranslations("table.panel");
 
@@ -307,9 +315,11 @@ function TableBids({
           >
             <span className={styles.who}>
               <PlayerName seat={seat} />
-              <span className={styles.position}>
-                {t("position", { position: seat.position })}
-              </span>
+              {!stacked && (
+                <span className={styles.position}>
+                  {t("position", { position: seat.position })}
+                </span>
+              )}
             </span>
             <span
               className={styles.bid}

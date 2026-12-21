@@ -222,6 +222,27 @@ describe("the game room", () => {
     ]);
   });
 
+  it("gives each seat's bid its position only where the table is a cross", async () => {
+    const word = (position: string) => t("table.panel.position", { position });
+    setObservedSize({ width: 375, height: 640 });
+    const phone = setup();
+    await phone.show(biddingGame({ viewer: Seat.SEAT_1 }));
+    const stacked = await screen.findByRole("region", {
+      name: t("table.panel.bidding.title"),
+    });
+    expect(within(stacked).getByText(t("table.panel.tableBids"))).toBeTruthy();
+    expect(within(stacked).queryByText(word("left"))).toBeNull();
+    phone.unmount();
+
+    setObservedSize({ width: 1024, height: 700 });
+    const desktop = setup();
+    await desktop.show(biddingGame({ viewer: Seat.SEAT_1 }));
+    const cross = await screen.findByRole("region", {
+      name: t("table.panel.bidding.title"),
+    });
+    expect(within(cross).getByText(word("left"))).toBeTruthy();
+  });
+
   it("keeps a hand's two rows as it is played, until the next round", async () => {
     setObservedSize({ width: 375, height: 640 });
     const room = setup();
