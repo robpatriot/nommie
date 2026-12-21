@@ -7,9 +7,11 @@ another environment is named in its place.
 
 ## Before you start
 
-The host needs Docker and nothing else: every command is the deployer
-image's, and the deployer is the standard way in. The scripts in a checkout
-serve local staging, and emergencies (see "Deploy images built
+The host must meet the requirements in `docs/deployment-host.md`: Linux
+with Docker and Swarm, the ports, outbound access and the Cloudflare zone.
+Beyond Docker, nothing is installed on the host: every command is the
+deployer image's, and the deployer is the standard way in. The scripts in a
+checkout serve local staging, and emergencies (see "Deploy images built
 elsewhere"). Define it once in the shell (or in the shell's profile):
 
 ```
