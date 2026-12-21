@@ -6,8 +6,7 @@ Step 6 is the API and sign-in, described in `docs/api.md`,
 `docs/adr/`. This file holds what is left.
 
 Read before working here: `docs/api.md`, `docs/live-updates.md` and
-`docs/testing.md`. In each pull request, go through the matching sections of
-`docs/rewrite/v2-reference/v2-test-scenarios.md`.
+`docs/testing.md`.
 
 Propose each pull request's approach before building it, and raise its open
 points then.

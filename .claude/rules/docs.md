@@ -3,10 +3,8 @@ paths: "docs/**/*.md"
 ---
 # Documentation rules
 
-Apply to everything under `docs/` except `docs/setup/`, `docs/rewrite/` and
-`docs/adr/`, whose own `README.md` holds its rules.
-`docs/rewrite/` is temporary: it is deleted once the Go version has superseded
-the Rust one.
+Apply to everything under `docs/` except `docs/setup/` and `docs/adr/`,
+whose own `README.md` holds its rules.
 
 - A document describes one topic: how it works in the codebase now, or,
   in a document of its own, what may be built later. No history.

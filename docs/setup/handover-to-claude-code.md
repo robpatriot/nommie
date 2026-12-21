@@ -11,9 +11,6 @@ What to build is recorded in `docs/adr/` and the topic documents under
 `docs/`; read the records and documents the track's file names.
 `docs/game-rules.md` is the authority on the rules of play.
 
-`docs/rewrite/v2-reference/` describes how the Rust version behaves. It is
-background, not instruction: read a file when work reaches its area.
-
 ## Tracks
 
 | Track | File | Where it stands |
@@ -48,8 +45,7 @@ Monitoring, in its own worktree, depends on none of these either.
 - **Decisions are recorded** in `docs/adr/` (lasting choices) and in the
   topic documents under `docs/`.
 - **Nothing permanent cites a decision.** Code, configuration and the
-  permanent documents name no decision or open item;
-  `.claude/rules/rewrite.md` holds the rule.
+  permanent documents name no decision or open item.
 
 ## Later setup stages
 

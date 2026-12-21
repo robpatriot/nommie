@@ -77,7 +77,7 @@ The engine needs no change.
 - **What the first opponent pool holds.** The AI work chooses. Whether the
   random player is a member is open: Reckoner beat it in 149 games of 150, so
   such tables say little.
-- **A reference player** built from v2's Heuristic with the simulator was
+- **A reference player** built from the Heuristic player with the simulator was
   planned and is not built. Reckoner and the random player are the first two.
 - **Rejected, and not to be reopened without asking:**
   - Seating at random. The fixed pattern balances exactly.
