@@ -45,9 +45,9 @@ exit codes.
   - `--browser`: real browsers, with Playwright, in `web/e2e/`: a whole
     game (`docs/game-room.md`), with a player on each backend, and the tests of network faults, which cut
     one person's path to the site (`docs/live-state.md`, "Testing").
-  - `--release`: the release test, real deploys of versions with
-    `deploy/deploy-version`, a rollback among them, from a temporary
-    repository made from the working tree, and the publishing scripts
+  - `--release`: the release test, real deploys of versions, a rollback
+    among them, each through its commit's own deployer started under the
+    version's name, from a temporary repository made from the working tree, and the publishing scripts
     against a real registry in a container on loopback. It runs only when
     named, and alone; at its end it deploys again the tag staging ran
     before. Its second deploy, an ordinary one that replaces both

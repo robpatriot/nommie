@@ -26,6 +26,76 @@ func installFromScripts(t *testing.T, dir, name string) string {
 	return path
 }
 
+const version = "v2027.3.1"
+
+// published is a repository whose HEAD holds what the scripts that publish
+// and pull images read: a registry file that names a fake registry, the
+// Dockerfile of Caddy and the scripts they call.
+type published struct {
+	*repo
+	reg    *fakeRegistry
+	commit string
+	keys   [4]string // in the registry: caddy, frontend, deployer, backend
+	images [4]string // as named on the host
+}
+
+// The images of a public deploy, in the order they are brought and published:
+// the backend, whose tag means the others are there, is last.
+var imageNames = [4]string{"nommie-caddy", "nommie-frontend", "nommie-deployer", "nommie-backend"}
+
+func newPublished(t *testing.T) *published {
+	t.Helper()
+	r := newRepo(t)
+	r.eng = newEngine(t)
+	p := &published{repo: r, reg: newFakeRegistry(t)}
+	addr := hostOf(p.reg.srv)
+
+	const dockerfile = "FROM scratch\n# a caddy of this test\n"
+	files := []string{"check-version", "ask-registry", "pull-images"}
+	for _, name := range files {
+		installScript(t, r.dir, name)
+	}
+	for name, body := range map[string]string{
+		"registry":         addr + "/owner\n",
+		"Dockerfile.caddy": dockerfile,
+	} {
+		if err := os.WriteFile(filepath.Join(r.dir, "deploy", name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, name)
+	}
+	for _, f := range files {
+		r.git(r.dir, "add", "deploy/"+f)
+	}
+	p.commit = r.commit()
+
+	tags := [4]string{hash12(dockerfile), p.commit, p.commit, p.commit}
+	for i, n := range imageNames {
+		p.keys[i] = "owner/" + n + ":" + tags[i]
+		p.images[i] = addr + "/" + p.keys[i]
+	}
+
+	// The registry answers for a tag that publish-version has made.
+	tagged := filepath.Join(t.TempDir(), "tagged")
+	p.reg.setTagged(tagged)
+	r.eng.set("DOCKER_TAGGED", tagged)
+	p.onHost()
+	return p
+}
+
+// onHost sets which images the host holds.
+func (p *published) onHost(images ...string) {
+	p.eng.set("DOCKER_HAVE", strings.Join(images, " "))
+}
+
+func (p *published) allPresent() {
+	for _, k := range p.keys {
+		p.reg.set(k, 200)
+	}
+}
+
+func (p *published) dockerCalls(verb string) []string { return p.eng.calls(verb + " ") }
+
 func (p *published) localImages() []string {
 	var out []string
 	for i, n := range imageNames {
@@ -39,7 +109,7 @@ func (p *published) localImages() []string {
 // of their own checkout, so a commit that is not its HEAD is refused.
 func TestPullAndPublishImagesNeedTheCheckoutsHead(t *testing.T) {
 	t.Parallel()
-	p := newPublished(t, true)
+	p := newPublished(t)
 	p.allPresent()
 	publish := installFromScripts(t, p.dir, "publish-images")
 	pull := p.dir + "/deploy/pull-images"
@@ -75,7 +145,7 @@ func TestPublishImagesWritesOnlyAbsentTags(t *testing.T) {
 	}
 	// Criterion 9: four images, in order.
 	t.Run("all absent: pushed with the backend last", func(t *testing.T) {
-		p := newPublished(t, true)
+		p := newPublished(t)
 		p.onHost(p.localImages()...)
 		if res := publishIn(p); res.code != 0 {
 			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
@@ -91,7 +161,7 @@ func TestPublishImagesWritesOnlyAbsentTags(t *testing.T) {
 		}
 	})
 	t.Run("only the deployer absent: it alone is pushed", func(t *testing.T) {
-		p := newPublished(t, true)
+		p := newPublished(t)
 		p.allPresent()
 		p.reg.set(p.keys[2], 404)
 		p.onHost(p.localImages()...)
@@ -104,7 +174,7 @@ func TestPublishImagesWritesOnlyAbsentTags(t *testing.T) {
 		}
 	})
 	t.Run("present ones are left", func(t *testing.T) {
-		p := newPublished(t, true)
+		p := newPublished(t)
 		p.allPresent()
 		p.reg.set(p.keys[1], 404)
 		p.onHost(p.localImages()...)
@@ -117,7 +187,7 @@ func TestPublishImagesWritesOnlyAbsentTags(t *testing.T) {
 		}
 	})
 	t.Run("all present: nothing pushed", func(t *testing.T) {
-		p := newPublished(t, true)
+		p := newPublished(t)
 		p.allPresent()
 		p.onHost(p.localImages()...)
 		if res := publishIn(p); res.code != 0 {
@@ -130,7 +200,7 @@ func TestPublishImagesWritesOnlyAbsentTags(t *testing.T) {
 	for i, name := range imageNames {
 		for _, status := range []int{401, 403, 429, 500} {
 			t.Run(fmt.Sprintf("%s answered %d stops every push", name, status), func(t *testing.T) {
-				p := newPublished(t, true)
+				p := newPublished(t)
 				p.onHost(p.localImages()...) // the others are absent, so would be pushed
 				p.reg.set(p.keys[i], status)
 				if res := publishIn(p); res.code != 1 {
@@ -148,7 +218,7 @@ func TestPublishImagesWritesOnlyAbsentTags(t *testing.T) {
 // second run changes nothing.
 func TestPublishVersionTagsFourImagesBackendLast(t *testing.T) {
 	t.Parallel()
-	p := newPublished(t, true)
+	p := newPublished(t)
 	p.allPresent()
 	script := installFromScripts(t, p.dir, "publish-version")
 	res := run(p.dir, p.env(), "", script, version)
@@ -178,7 +248,7 @@ func TestPublishVersionTagsFourImagesBackendLast(t *testing.T) {
 // is not in the registry, and nothing is tagged.
 func TestPublishVersionNeedsTheDeployerImage(t *testing.T) {
 	t.Parallel()
-	p := newPublished(t, true)
+	p := newPublished(t)
 	p.allPresent()
 	p.reg.set(p.keys[2], 404)
 	script := installFromScripts(t, p.dir, "publish-version")
@@ -253,7 +323,7 @@ func TestPullImagesAnswersToTheTagItWasBuiltWith(t *testing.T) {
 // Criterion 10: a version of the wrong form is a usage error.
 func TestPublishVersionBadFormIsAUsageError(t *testing.T) {
 	t.Parallel()
-	p := newPublished(t, true)
+	p := newPublished(t)
 	script := installFromScripts(t, p.dir, "publish-version")
 	for _, v := range []string{
 		"2027.3.1", "v2027.03.1", "v2027.13.1", "v2027.3.0", "v2027.3",
