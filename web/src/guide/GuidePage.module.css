@@ -304,3 +304,62 @@
   width: 26rem;
   max-width: 100%;
 }
+
+/*
+ * The keyboard's keys: a panel of rows, each its keys beside what they do,
+ * the keys' column as wide as its widest. Where the card is too narrow for
+ * both, each row's keys sit above its words.
+ */
+.keys {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+  padding: var(--space-4) var(--space-6);
+  border-radius: var(--radius-large);
+  background: var(--color-muted);
+}
+
+.keyRow {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+
+.keyNames {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.keyText {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+  line-height: 1.6;
+}
+
+@container (width < 30rem) {
+  .keyRow {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+}
+
+.kbd {
+  display: inline-block;
+  min-width: 1.75em;
+  padding: 0.1em 0.5em;
+  border: 1px solid var(--color-border);
+  border-bottom-width: 3px;
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
+}

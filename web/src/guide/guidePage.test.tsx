@@ -303,6 +303,41 @@ describe.each(["en-GB", "de-DE", "fr-FR"] as const)(
       );
     });
 
+    it("lists the keyboard keys as five rows, with kbd keys and real text", async () => {
+      const s = setup({ languages: [locale] });
+      await s.load();
+      await s.flush();
+      const section = topic(tl("guide.table.keyboard.title"));
+      const lists = [...section.querySelectorAll("dl")];
+      expect(lists).toHaveLength(1);
+      const list = lists[0] as HTMLElement;
+      expect(list.closest("[inert]")).toBeNull();
+      expect(list.closest("[aria-hidden='true']")).toBeNull();
+
+      const rows = ["move", "press", "bid", "close", "skip"] as const;
+      const terms = [...list.querySelectorAll("dt")];
+      const definitions = [...list.querySelectorAll("dd")];
+      expect(terms).toHaveLength(rows.length);
+      expect(definitions).toHaveLength(rows.length);
+      rows.forEach((row, i) => {
+        const term = terms[i] as HTMLElement;
+        const raw = tl.raw(`guide.table.keyboard.${row}.keys`) as string;
+        const expectedKeys = [...raw.matchAll(/<k>(.*?)<\/k>/g)].map(
+          (m) => m[1],
+        );
+        const kbds = [...term.querySelectorAll("kbd")].map(
+          (k) => k.textContent,
+        );
+        expect(kbds).toEqual(expectedKeys);
+        expect(
+          (definitions[i] as HTMLElement).textContent.trim().length,
+        ).toBeGreaterThan(0);
+      });
+      expect((definitions[1] as HTMLElement).textContent).toContain(
+        tl("table.panel.trump.confirm"),
+      );
+    });
+
     it("joins the AI players as a list in its language", async () => {
       const s = setup({ languages: [locale] });
       await s.load();
