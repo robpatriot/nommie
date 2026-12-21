@@ -9,8 +9,9 @@ import (
 	"testing"
 )
 
-// These tests run the real deploy/deploy against the stand-in for docker and
-// read what the deploy left in the folder that stands for Caddy's volume.
+// These tests run the real deploy/scripts/deploy against the stand-in for
+// docker and read what the deploy left in the folder that stands for Caddy's
+// volume.
 
 const caddyRefusal = "adapting config using caddyfile: syntax error: the test's own"
 
@@ -168,7 +169,7 @@ func TestDeployFailsWhenCaddyRefusesTheReload(t *testing.T) {
 					}
 					st.wantNoLock(t, environment)
 
-					held := strings.Contains(res.stderr, "held") && strings.Contains(res.stderr, "deploy/resume "+environment)
+					held := strings.Contains(res.stderr, "held") && strings.Contains(res.stderr, "deploy/scripts/resume "+environment)
 					if wantHeld := startedBy != "automatic"; held != wantHeld {
 						t.Errorf("stderr %q: says the environment is held: %v, want %v", res.stderr, held, wantHeld)
 					}

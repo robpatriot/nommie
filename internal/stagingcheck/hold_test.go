@@ -33,15 +33,15 @@ func TestDeployLockAndHold(t *testing.T) {
 	// Criteria 19 and 21: another deploy, started any way, is refused as busy,
 	// with both ways to clear the lock, and leaves the lock it was refused by.
 	refused := map[string]func() (string, error){
-		"deploy/deploy": func() (string, error) {
+		"deploy/scripts/deploy": func() (string, error) {
 			out, _, err := deploy(t, 60*time.Second)
 			return out, err
 		},
 		"the deployer's container": func() (string, error) {
 			return runDeployer(t, 60*time.Second, nil, "deploy", "local")
 		},
-		"deploy/resume": func() (string, error) {
-			out, err := exec.Command(filepath.Join(repoRoot(t), "deploy", "resume"), "local").CombinedOutput()
+		"deploy/scripts/resume": func() (string, error) {
+			out, err := exec.Command(filepath.Join(repoRoot(t), "deploy", "scripts", "resume"), "local").CombinedOutput()
 			return string(out), err
 		},
 	}
@@ -51,7 +51,7 @@ func TestDeployLockAndHold(t *testing.T) {
 			t.Errorf("%s was not refused while a deploy runs:\n%s", name, out)
 			continue
 		}
-		for _, want := range []string{"busy", "deploy/lock clear local", "unlock local"} {
+		for _, want := range []string{"busy", "deploy/scripts/lock clear local", "unlock local"} {
 			if !strings.Contains(out, want) {
 				t.Errorf("the refusal of %s does not mention %q:\n%s", name, want, out)
 			}
@@ -110,8 +110,8 @@ func TestDeployLockAndHold(t *testing.T) {
 func TestResumeWithNoStack(t *testing.T) {
 	requireNothingOfCheck(t, "before the test")
 	for name, attempt := range map[string]func() (string, error){
-		"deploy/resume": func() (string, error) {
-			out, err := exec.Command(filepath.Join(repoRoot(t), "deploy", "resume"), checkEnvironment).CombinedOutput()
+		"deploy/scripts/resume": func() (string, error) {
+			out, err := exec.Command(filepath.Join(repoRoot(t), "deploy", "scripts", "resume"), checkEnvironment).CombinedOutput()
 			return string(out), err
 		},
 		"the deployer's container": func() (string, error) {

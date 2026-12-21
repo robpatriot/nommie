@@ -12,8 +12,8 @@ import (
 func wantPollerFilesIn(t *testing.T, image string) {
 	t.Helper()
 	for _, file := range []string{
-		"/deploy/poll", "/deploy/status", "/deploy/list-tags", "/deploy/highest-version",
-		"/deploy/environment-state",
+		"/deploy/scripts/poll", "/deploy/scripts/status", "/deploy/scripts/list-tags", "/deploy/scripts/highest-version",
+		"/deploy/scripts/environment-state",
 	} {
 		if out, err := docker(2*time.Minute, "run", "--rm", "--entrypoint", "test", image, "-f", file); err != nil {
 			t.Errorf("%s does not hold %s: %v\n%s", image, file, err, out)

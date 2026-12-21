@@ -12,15 +12,15 @@
 #                           monitoring runs
 #
 # None of them touches monitoring's stack, volumes or secret
-# (deploy/monitoring).
+# (deploy/scripts/monitoring).
 #
 # BACKEND_REPLICAS sets the number of backends for up, 1 when unset.
 #
 # There is one local staging for the machine, whichever checkout deploys it.
-# Each command holds local staging's lock (deploy/lock) while it changes the
-# stack, and is refused while another holds it: up from when its build is
-# done, through deploy/deploy, and down and reset throughout. It reads
-# nothing from .env.
+# Each command holds local staging's lock (deploy/scripts/lock) while it
+# changes the stack, and is refused while another holds it: up from when its
+# build is done, through deploy/scripts/deploy, and down and reset throughout.
+# It reads nothing from .env.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -65,7 +65,7 @@ up() {
   done
   local tag
   tag=$(scripts/build-images --allow-dirty | tail -n 1)
-  IMAGE_TAG=$tag deploy/deploy local
+  IMAGE_TAG=$tag deploy/scripts/deploy local
   log "up at https://localhost:8443"
 }
 
@@ -130,14 +130,14 @@ reset() {
   log "reset: data and secrets removed"
 }
 
-# up takes the lock in deploy/deploy, once the build is done.
+# up takes the lock in deploy/scripts/deploy, once the build is done.
 if [ "$1" != up ]; then
   # The traps are set before the lock is taken: a signal that arrives
   # while it is taken runs its trap only once the id is known.
   lock_id=
-  trap '[ -z "$lock_id" ] || deploy/lock release local "$lock_id"' EXIT
+  trap '[ -z "$lock_id" ] || deploy/scripts/lock release local "$lock_id"' EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
-  lock_id=$(deploy/lock take local "scripts/staging $1") || exit 1
+  lock_id=$(deploy/scripts/lock take local "scripts/staging $1") || exit 1
 fi
 "$1"

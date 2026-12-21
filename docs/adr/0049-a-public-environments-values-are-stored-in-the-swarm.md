@@ -1,6 +1,6 @@
 # 49. A public environment's values are stored in the swarm
 
-Status: accepted, on 2026-12-17; amended on 2026-12-20
+Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21
 
 ## Context
 A public environment's values, its site's name, DNS record, Google client
@@ -11,7 +11,7 @@ are not secret: the same ones are in the backend service's settings.
 
 ## Decision
 - Each public environment's values are the swarm's config
-  `nommie-<environment>_values`, stored and shown with `deploy/values
+  `nommie-<environment>_values`, stored and shown with `deploy/scripts/values
   <environment> set|show`. Every way of deploying reads the one copy
   through Docker. There is no fallback to a file.
 - The file stored has the form of `deploy/public.env.example`: lines of

@@ -2,7 +2,7 @@
 # Says in which order a deploy replaces the parts of a site, from the commit
 # times of the backend's image that runs now and of the one it is to run:
 #
-#   deploy/order <running time> <target time>
+#   deploy/scripts/order <running time> <target time>
 #
 # Each time is the label nommie.commit-time of a backend's image, whole
 # seconds since 1970. It prints one word:
@@ -19,7 +19,7 @@
 # commit times is the order of the commits. Neither side needs the history.
 set -euo pipefail
 
-[ $# -eq 2 ] || { echo "usage: deploy/order <running time> <target time>" >&2; exit 2; }
+[ $# -eq 2 ] || { echo "usage: deploy/scripts/order <running time> <target time>" >&2; exit 2; }
 running=$1 target=$2
 
 if ! [[ $running =~ ^[0-9]+$ && $target =~ ^[0-9]+$ ]]; then

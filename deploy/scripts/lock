@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # The lock that lets one deploy at a time change an environment:
 #
-#   deploy/lock take <environment> <what>   take it, recording <what> took
-#                                           it, and print its id alone
-#   deploy/lock release <environment> <id>  remove it, if it is still the
-#                                           one with that id
-#   deploy/lock clear <environment>         remove it, whoever took it
+#   deploy/scripts/lock take <environment> <what>   take it, recording <what>
+#                                                   took it, and print its id
+#                                                   alone
+#   deploy/scripts/lock release <environment> <id>  remove it, if it is still
+#                                                   the one with that id
+#   deploy/scripts/lock clear <environment>         remove it, whoever took it
 #
 # The lock is the swarm's config nommie-<environment>_deploy-lock. The swarm
 # refuses a second config of a name, so creating it is the test and the
@@ -25,7 +26,7 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: deploy/lock take <environment> <what> | release <environment> <id> | clear <environment>" >&2
+  echo "usage: deploy/scripts/lock take <environment> <what> | release <environment> <id> | clear <environment>" >&2
   exit 2
 }
 
@@ -57,7 +58,7 @@ case $command in
     if record=$(held); then
       since=${record%% *} by=${record#* }
       echo "lock: $env_name is busy: $by has held its lock since $since." \
-        "If nothing is deploying, clear it with deploy/lock clear $env_name," \
+        "If nothing is deploying, clear it with deploy/scripts/lock clear $env_name," \
         "or with the deployer's unlock $env_name." >&2
     else
       cat "$err" >&2

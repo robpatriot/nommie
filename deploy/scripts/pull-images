@@ -2,7 +2,7 @@
 # Brings a commit's published images to this machine, for a public
 # environment:
 #
-#   deploy/pull-images <commit>
+#   deploy/scripts/pull-images <commit>
 #
 # The images are nommie-caddy, nommie-frontend, nommie-deployer and
 # nommie-backend under the registry's prefix (deploy/registry). All but
@@ -13,7 +13,7 @@
 #
 # CI publishes a commit's images only once every job of its run on main has
 # passed, so an image in the registry is the proof that CI passed. The
-# registry is asked about all four first (deploy/ask-registry), and an
+# registry is asked about all four first (deploy/scripts/ask-registry), and an
 # answer that one is absent or denied is always obeyed: nothing is pulled.
 # When the registry cannot be reached, or Docker fails to pull an image it
 # has, the deploy goes on with the image already on this machine, and says
@@ -24,12 +24,12 @@
 #
 # Exit: 0 every image on this machine, 1 refused or failed, 2 usage error.
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 log() { printf '%s pull-images: %s\n' "$(date +%T)" "$*" >&2; }
 refuse() { echo "pull-images: $*" >&2; exit 1; }
 
-[ $# -eq 1 ] || { echo "usage: deploy/pull-images <commit>" >&2; exit 2; }
+[ $# -eq 1 ] || { echo "usage: deploy/scripts/pull-images <commit>" >&2; exit 2; }
 commit=$1
 if [ -f built-from ]; then
   own=$(cat built-from)
@@ -50,7 +50,7 @@ images=("${prefix}nommie-caddy:$caddy_tag" "${prefix}nommie-frontend:$commit"
 declare -A answers
 refused=0
 for image in "${images[@]}"; do
-  answers[$image]=$(./ask-registry "$image")
+  answers[$image]=$(scripts/ask-registry "$image")
   case ${answers[$image]} in
     absent)
       echo "pull-images: the registry has no $image: CI has not finished, a job failed, or the commit changed documents alone" >&2

@@ -47,7 +47,7 @@ func TestMain(m *testing.M) {
 	code := m.Run()
 	root, err := filepath.Abs("../..")
 	if err == nil {
-		cmd := exec.Command(filepath.Join(root, "deploy", "monitoring"), "local", "down")
+		cmd := exec.Command(filepath.Join(root, "deploy", "scripts", "monitoring"), "local", "down")
 		cmd.WaitDelay = 5 * time.Second
 		_, _ = cmd.CombinedOutput()
 	}
@@ -62,13 +62,13 @@ type monResult struct {
 
 func (r monResult) all() string { return r.stdout + r.stderr }
 
-// runMonitoring runs deploy/monitoring with the arguments, within the limit.
-// code is -1 when the command could not run or was cut off.
+// runMonitoring runs deploy/scripts/monitoring with the arguments, within the
+// limit. code is -1 when the command could not run or was cut off.
 func runMonitoring(t *testing.T, limit time.Duration, args ...string) monResult {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(repoRoot(t), "deploy", "monitoring"), args...)
+	cmd := exec.CommandContext(ctx, filepath.Join(repoRoot(t), "deploy", "scripts", "monitoring"), args...)
 	cmd.Dir = repoRoot(t)
 	var out, errOut bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errOut
@@ -91,7 +91,7 @@ func monUp(t *testing.T) {
 	t.Helper()
 	r := runMonitoring(t, 4*time.Minute, "local", "up")
 	if r.code != 0 {
-		t.Fatalf("deploy/monitoring local up exited %d:\n%s", r.code, r.all())
+		t.Fatalf("deploy/scripts/monitoring local up exited %d:\n%s", r.code, r.all())
 	}
 }
 
@@ -99,7 +99,7 @@ func monDown(t *testing.T) {
 	t.Helper()
 	r := runMonitoring(t, 3*time.Minute, "local", "down")
 	if r.code != 0 {
-		t.Fatalf("deploy/monitoring local down exited %d:\n%s", r.code, r.all())
+		t.Fatalf("deploy/scripts/monitoring local down exited %d:\n%s", r.code, r.all())
 	}
 }
 
@@ -161,8 +161,8 @@ type monEntry struct {
 	Timestamp string            `json:"timestamp"`
 }
 
-// queryEntries asks Loki, through deploy/monitoring logs, for the lines of a
-// LogQL query of the last since.
+// queryEntries asks Loki, through deploy/scripts/monitoring logs, for the
+// lines of a LogQL query of the last since.
 func queryEntries(t *testing.T, query, since string) ([]monEntry, error) {
 	t.Helper()
 	r := runMonitoring(t, 2*time.Minute, "local", "logs", query,
@@ -264,7 +264,8 @@ func monContainer(t *testing.T, service string) string {
 	return out[0]
 }
 
-// monitoringSnapshot is what deploy/monitoring could change on the host.
+// monitoringSnapshot is what deploy/scripts/monitoring could change on the
+// host.
 func monitoringSnapshot(t *testing.T) string {
 	t.Helper()
 	parts := []string{

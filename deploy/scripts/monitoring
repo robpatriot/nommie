@@ -7,9 +7,9 @@
 # deploy starts, waits for or checks it, and the site runs the same without
 # it. This command alone deploys, updates and removes it.
 #
-#   deploy/monitoring <environment> up
-#   deploy/monitoring <environment> down
-#   deploy/monitoring <environment> logs <service>|<LogQL> [logcli flags]
+#   deploy/scripts/monitoring <environment> up
+#   deploy/scripts/monitoring <environment> down
+#   deploy/scripts/monitoring <environment> logs <service>|<LogQL> [logcli flags]
 #
 # up     deploys the stack, or updates it to this checkout's files, pulling
 #        an image the host does not hold, and waits until Loki, Alloy and,
@@ -31,10 +31,10 @@
 #
 # Exit: 0 done, 1 failed, 2 usage error.
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 # The header, up to its first line that is not a comment.
-usage() { sed -n '2,/^[^#]/p' "./${0##*/}" | sed '$d; s/^# \{0,1\}//'; }
+usage() { sed -n '2,/^[^#]/p' "scripts/${0##*/}" | sed '$d; s/^# \{0,1\}//'; }
 usage_error() { [ $# -eq 0 ] || echo "monitoring: $*" >&2; usage >&2; exit 2; }
 log() { printf '%s monitoring: %s\n' "$(date +%T)" "$*" >&2; }
 
@@ -108,8 +108,8 @@ up() {
     docker image inspect "$image" >/dev/null 2>&1 || docker pull --quiet "$image" >/dev/null
   done
   # The network shared with the site's Caddy belongs to neither stack, so
-  # that either is removed without the other; deploy/deploy makes it too.
-  # One made by that script in the same moment is no failure.
+  # that either is removed without the other; deploy/scripts/deploy makes it
+  # too. One made by that script in the same moment is no failure.
   local made
   if ! docker network inspect "$STACK-grafana" >/dev/null 2>&1 &&
     ! made=$(docker network create --driver overlay "$STACK-grafana" 2>&1) &&
@@ -175,7 +175,7 @@ logs() {
   shift
   [[ $query == '{'* ]] || query="{service=\"$query\"}"
   if ! docker network inspect "$network" >/dev/null 2>&1; then
-    log "monitoring is not running for $env_name: start it with deploy/monitoring $env_name up"
+    log "monitoring is not running for $env_name: start it with deploy/scripts/monitoring $env_name up"
     exit 1
   fi
   # logcli at the version of Loki itself, so that the version is written

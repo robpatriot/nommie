@@ -1,6 +1,6 @@
 # 36. A script holds the order of a deploy, and each one-shot step is a stack of its own
 
-Status: accepted, on 2026-12-13; amended on 2026-12-20
+Status: accepted, on 2026-12-13; amended on 2026-12-20; amended on 2026-12-21
 
 ## Context
 The site runs on Docker Swarm. A deploy has two one-shot steps besides the
@@ -16,7 +16,7 @@ job in the stack again, even when nothing in it changed. Waiting with
 fails.
 
 ## Decision
-- The order of a deploy lives in one script, `deploy/deploy`: migrate,
+- The order of a deploy lives in one script, `deploy/scripts/deploy`: migrate,
   update the main stack and wait for it, publish, then ask the site through
   its front door for a page and one call of the API.
 - Each one-shot step is a replicated job in a stack of its own, which joins

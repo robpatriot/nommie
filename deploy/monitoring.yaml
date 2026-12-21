@@ -1,11 +1,11 @@
 # Monitoring, a stack of its own for each environment,
 # nommie-<environment>-monitoring: Loki keeps the logs of the environment's
 # containers, Alloy reads them through the host's Docker and sends them to
-# Loki, and Grafana shows them. Deploy only with deploy/monitoring; no site
-# deploy deploys, waits for or checks it.
+# Loki, and Grafana shows them. Deploy only with deploy/scripts/monitoring; no
+# site deploy deploys, waits for or checks it.
 #
-# Grafana has no replica unless deploy/monitoring gives it one, with the
-# environment's file of differences (monitoring.<differences>.yaml), which
+# Grafana has no replica unless deploy/scripts/monitoring gives it one, with
+# the environment's file of differences (monitoring.<differences>.yaml), which
 # holds its address and its sign-in: a stack cannot leave a service out.
 #
 # Read from the environment: STACK, the environment's main stack,
@@ -134,15 +134,15 @@ services:
 
 networks:
   default:
-    # Attachable, so that deploy/monitoring logs can join it.
+    # Attachable, so that deploy/scripts/monitoring logs can join it.
     name: ${STACK:?}-monitoring_default
     attachable: true
   # Grafana and Loki alone.
   loki:
   grafana:
-    # Shared with the site's Caddy. deploy/deploy and deploy/monitoring each
-    # make it when it is missing, so that either stack is removed without
-    # the other.
+    # Shared with the site's Caddy. deploy/scripts/deploy and
+    # deploy/scripts/monitoring each make it when it is missing, so that either
+    # stack is removed without the other.
     name: ${STACK:?}-grafana
     external: true
 

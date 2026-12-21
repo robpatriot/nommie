@@ -10,12 +10,6 @@ host cannot be reached for now, and the improvements to the deployment
 process are done. Step 13 comes next, once the production host can be
 reached.
 
-One tidy-up can come first: every script in `deploy/`, `deployer` and
-`environment-state` included, moves into `deploy/scripts/`, so that
-`deploy/` holds only what defines an environment. It waits until no other
-branch changes those scripts, since a move conflicts with every edit made
-beside it.
-
 Step 13 sets up production, puts the first version live there by hand, and
 confirms steps 10 to 12 on it.
 
@@ -27,9 +21,10 @@ and what has a fallback.
 ## Step 13
 
 Production needs its values, written from `deploy/public.env.example` and
-stored with `deploy/values production set`, and its four secrets, and nothing else from the
-stack files (`docs/deployment.md`). The first version goes live with a deploy
-started by hand; then steps 10 to 12 are confirmed on production.
+stored with `deploy/scripts/values production set`, and its four secrets, and
+nothing else from the stack files (`docs/deployment.md`). The first version
+goes live with a deploy started by hand; then steps 10 to 12 are confirmed on
+production.
 
 A deploy that skips a version is guarded by the deployer: before it
 migrates, it refuses when a full release lies between the running version

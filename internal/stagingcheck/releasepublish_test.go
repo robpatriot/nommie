@@ -172,7 +172,7 @@ func newPubRepo(t *testing.T, port string) *pubRepo {
 	root := repoRoot(t)
 	for _, f := range []string{
 		"scripts/publish-images", "scripts/publish-version",
-		"deploy/ask-registry", "deploy/pull-images", "deploy/check-version",
+		"deploy/scripts/ask-registry", "deploy/scripts/pull-images", "deploy/scripts/check-version",
 	} {
 		body, err := os.ReadFile(filepath.Join(root, f))
 		if err != nil {
@@ -465,7 +465,7 @@ func TestReleasePullImages(t *testing.T) {
 			t.Fatalf("removing the tag %s: %v\n%s", n, err, out)
 		}
 	}
-	if out, code := p.run(t, "deploy/pull-images", p.commit); code != 0 {
+	if out, code := p.run(t, "deploy/scripts/pull-images", p.commit); code != 0 {
 		t.Fatalf("pull-images: exit %d\n%s", code, out)
 	}
 	for i, n := range p.publicNames() {
@@ -476,7 +476,7 @@ func TestReleasePullImages(t *testing.T) {
 	}
 
 	mustDocker(t, "stop", reg.name)
-	out, code := p.run(t, "deploy/pull-images", p.commit)
+	out, code := p.run(t, "deploy/scripts/pull-images", p.commit)
 	if code != 0 {
 		t.Fatalf("registry stopped, every image on the host: exit %d\n%s", code, out)
 	}
@@ -487,7 +487,7 @@ func TestReleasePullImages(t *testing.T) {
 	if o, err := docker(30*time.Second, "rmi", p.publicNames()[3]); err != nil {
 		t.Fatalf("removing the tag %s: %v\n%s", p.publicNames()[3], err, o)
 	}
-	if out, code := p.run(t, "deploy/pull-images", p.commit); code != 1 {
+	if out, code := p.run(t, "deploy/scripts/pull-images", p.commit); code != 1 {
 		t.Errorf("registry stopped, the backend not on the host: exit %d, want 1\n%s", code, out)
 	}
 }

@@ -6,7 +6,7 @@
 #      so that a fault in a value or a missing secret stops the deploy
 #      before it changes anything, and work out the order from the commit
 #      times of the backend's image running now and of the target's
-#      (deploy/order);
+#      (deploy/scripts/order);
 #   1. make the network Caddy shares with Grafana when it is missing, and
 #      on a first deploy, the main stack, so that Postgres and the network
 #      exist (the backends restart until the migration has run);
@@ -22,8 +22,8 @@
 #      the deploy fails;
 #   5. the publish job, and its result;
 #   6. ask the site, through Caddy, for its page and for one call of the API
-#      (deploy/ask-site), from a container of the deployer's image on the
-#      network of the daemon's host;
+#      (deploy/scripts/ask-site), from a container of the deployer's image on
+#      the network of the daemon's host;
 #   7. where the environment polls, wait until its poller runs.
 #
 # A rollback, to a commit older than the one running, swaps steps 4 and 5:
@@ -32,7 +32,7 @@
 # first, so that one that fails still leaves everything as it was; an older
 # migration step changes nothing in a newer schema.
 #
-#   IMAGE_TAG=<tag> deploy/deploy <environment>
+#   IMAGE_TAG=<tag> deploy/scripts/deploy <environment>
 #
 # IMAGE_TAG is required: the tag of nommie-backend, nommie-frontend,
 # nommie-deployer and, on local staging, nommie-fakeidp. Caddy's image is
@@ -45,7 +45,7 @@
 # while Swarm still restores a service and a second deploy cannot start on a
 # half-restored one; tests set a shorter one.
 #
-# The poller (deploy/poll), a service of the main stack, runs where the
+# The poller (deploy/scripts/poll), a service of the main stack, runs where the
 # stored SITE_DEPLOYS is poll, and has no replica elsewhere, local staging
 # included. It is optional: the wait at step 4 passes over it, so that a
 # poller that does not start never keeps the front end from being
@@ -58,33 +58,34 @@
 # DEPLOY_STARTED_BY says who started the deploy: manual, a person, when
 # unset; automatic otherwise. It is recorded on the backend service as the
 # label nommie.started-by: a deploy by a person holds the environment until
-# deploy/resume lifts the hold. Any other value is refused. A rollback
+# deploy/scripts/resume lifts the hold. Any other value is refused. A rollback
 # restores the label of the deploy before, so a deploy by a person whose
 # update of the main stack fails sets it to manual again: the poller must
 # not act on its own while a person sees to the failure.
 #
 # DEPLOY_VERSION is the version the deploy was started as, recorded on the
-# backend service as the label nommie.version for deploy/status: a version
-# name (deploy/highest-version), none when the deploy is not of a version,
-# as when unset or empty, or unknown when it could not be told. Any other
-# value is refused.
+# backend service as the label nommie.version for deploy/scripts/status: a
+# version name (deploy/scripts/highest-version), none when the deploy is not of
+# a version, as when unset or empty, or unknown when it could not be told. Any
+# other value is refused.
 #
 # The script runs wherever the Docker command reaches the daemon: on its
 # host, in the deployer's container with the host's socket, or on another
 # machine with DOCKER_HOST. The images must be on the daemon's host already:
 # the deploy pulls nothing. Local staging runs images named nommie-<name>; a
 # public environment runs them under the registry's prefix (deploy/registry),
-# as deploy/pull-images pulls them and `scripts/build-images --public` builds
-# them. The two names keep a local build from passing for a published image.
+# as deploy/scripts/pull-images pulls them and `scripts/build-images --public`
+# builds them. The two names keep a local build from passing for a published
+# image.
 #
 # The environment chooses the file of differences by one rule. `local`, local
 # staging, uses stack.local.yaml and migrate.local.yaml and no values. Any
 # other name is a public environment: it uses stack.public.yaml with the
-# values stored in the swarm (deploy/values), and is refused without them.
-# Its secrets, <stack>_<name>, are made beforehand (docs/deployment.md).
+# values stored in the swarm (deploy/scripts/values), and is refused without
+# them. Its secrets, <stack>_<name>, are made beforehand (docs/deployment.md).
 #
 # One deploy runs at a time for each environment: the script holds the
-# environment's lock (deploy/lock) from after its arguments are checked
+# environment's lock (deploy/scripts/lock) from after its arguments are checked
 # until it ends, however it ends short of being killed outright, and is
 # refused while another holds it.
 #
@@ -95,13 +96,13 @@
 # it is run again. Its result is read from the task of the run just started:
 # `--detach=false` never returns when a job fails.
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 # Run as process 1 in the deployer's container, the script ignores a signal
 # it has no trap for.
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-[ $# -eq 1 ] || { echo "usage: IMAGE_TAG=<tag> deploy/deploy <environment>" >&2; exit 2; }
+[ $# -eq 1 ] || { echo "usage: IMAGE_TAG=<tag> deploy/scripts/deploy <environment>" >&2; exit 2; }
 env_name=$1
 [[ $env_name =~ ^[a-z][a-z0-9-]*$ ]] || { echo "deploy: an environment's name is lower-case letters, digits and hyphens" >&2; exit 2; }
 [ -n "${IMAGE_TAG:-}" ] || { echo "deploy: IMAGE_TAG is required" >&2; exit 2; }
@@ -116,7 +117,7 @@ DEPLOY_VERSION=${DEPLOY_VERSION:-none}
 case $DEPLOY_VERSION in
   none | unknown) ;;
   *)
-    [ "$(./highest-version candidates <<<"$DEPLOY_VERSION")" = "$DEPLOY_VERSION" ] ||
+    [ "$(scripts/highest-version candidates <<<"$DEPLOY_VERSION")" = "$DEPLOY_VERSION" ] ||
       { echo "deploy: DEPLOY_VERSION is a version name, none or unknown, not $DEPLOY_VERSION" >&2; exit 2; }
     ;;
 esac
@@ -133,13 +134,13 @@ caddy_set=
 release() {
   [ -z "$ask_site_container" ] || docker rm --force "$ask_site_container" >/dev/null 2>&1 || true
   [ -z "$caddy_set" ] || rm -rf "$caddy_set"
-  [ -z "$lock_id" ] || ./lock release "$env_name" "$lock_id"
+  [ -z "$lock_id" ] || scripts/lock release "$env_name" "$lock_id"
 }
 # Set before the lock is taken: a signal that arrives while it is taken
 # runs its trap only once the id is known, and the release must follow.
 lock_id=
 trap release EXIT
-lock_id=$(./lock take "$env_name" "a deploy of $IMAGE_TAG") || exit 1
+lock_id=$(scripts/lock take "$env_name" "a deploy of $IMAGE_TAG") || exit 1
 
 case $env_name in
   local)
@@ -153,7 +154,7 @@ case $env_name in
     # the environment the script was run in. Each is read as it is written,
     # never run, and only a variable the example lists is set.
     while read -r name; do unset "$name"; done < <(compgen -v SITE_)
-    stored=$(./values "$env_name" show) || exit 1
+    stored=$(scripts/values "$env_name" show) || exit 1
     mapfile -t listed < <(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' public.env.example)
     declare -A wanted
     for name in "${listed[@]}"; do wanted[$name]=1; done
@@ -169,12 +170,13 @@ case $env_name in
         faults+=("$name is empty")
       fi
     done
-    # The values that take one of a few words, as deploy/values checks them.
+    # The values that take one of a few words, as deploy/scripts/values checks
+    # them.
     case ${SITE_DEPLOYS:-} in poll | manual | '') ;; *) faults+=("SITE_DEPLOYS is poll or manual, not $SITE_DEPLOYS") ;; esac
     case ${SITE_ACCEPTS:-} in candidates | releases | '') ;; *) faults+=("SITE_ACCEPTS is candidates or releases, not $SITE_ACCEPTS") ;; esac
     if [ ${#faults[@]} -gt 0 ]; then
       log "the values stored for $env_name are not complete: ${faults[*]}." \
-        "Store them again with deploy/values $env_name set < <file>, or the deployer's values $env_name set"
+        "Store them again with deploy/scripts/values $env_name set < <file>, or the deployer's values $env_name set"
       exit 1
     fi
     ;;
@@ -432,8 +434,8 @@ report_update() {
 
 # check_site asks the site, from outside the stack and through Caddy, for
 # its page and for one call of the API that only a backend answers
-# (deploy/ask-site). Its address is read from the Caddy service as deployed,
-# so that it is written in one place.
+# (deploy/scripts/ask-site). Its address is read from the Caddy service as
+# deployed, so that it is written in one place.
 #
 # It is asked from a container of the deployer's image on the network of
 # the daemon's host, where 127.0.0.1 is that host whether the script runs
@@ -471,7 +473,7 @@ order=ordinary
 if running=$(docker service inspect "${STACK}_backend" \
   --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' 2>/dev/null); then
   running=${running%%@*}
-  order=$(./order "$(commit_time "$running")" "$(commit_time "${IMAGE_PREFIX}nommie-backend:$IMAGE_TAG")")
+  order=$(scripts/order "$(commit_time "$running")" "$(commit_time "${IMAGE_PREFIX}nommie-backend:$IMAGE_TAG")")
   case $order in
     rollback) log "rollback from $running: publishing before the backends are replaced" ;;
     unknown)
@@ -482,8 +484,8 @@ if running=$(docker service inspect "${STACK}_backend" \
 fi
 
 # The network Caddy shares with Grafana belongs to neither stack, so that
-# either is removed without the other; deploy/monitoring makes it too. One
-# made by that script in the same moment is no failure. A deploy does
+# either is removed without the other; deploy/scripts/monitoring makes it too.
+# One made by that script in the same moment is no failure. A deploy does
 # nothing else for monitoring: it never starts, waits for or checks it.
 if ! docker network inspect "$STACK-grafana" >/dev/null 2>&1 &&
   ! made=$(docker network create --driver overlay "$STACK-grafana" 2>&1) &&
@@ -501,7 +503,7 @@ wait_healthy "${STACK}_postgres"
 run_job migrate
 
 # The held message of a deploy by a person whose update failed.
-held() { log "$env_name is held: deploy/resume $env_name lifts the hold"; }
+held() { log "$env_name is held: deploy/scripts/resume $env_name lifts the hold"; }
 
 # hold_after_failure keeps the environment held after a deploy by a person
 # whose update failed. A rollback restores the label of the deploy before,
@@ -524,7 +526,7 @@ hold_after_failure() {
     paused) held ;;
     *)
       log "$env_name may not be held: $service is ${state%% *}, and its label is left to Swarm." \
-        "deploy/status $env_name says whether it is held"
+        "deploy/scripts/status $env_name says whether it is held"
       ;;
   esac
 }

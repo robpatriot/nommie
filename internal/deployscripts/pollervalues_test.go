@@ -257,12 +257,12 @@ func TestDeployRefusesABadPollerTimeout(t *testing.T) {
 // reads it from the script instead.
 func TestDeployWaitsAMinuteForThePollerByDefault(t *testing.T) {
 	t.Parallel()
-	body, err := os.ReadFile(filepath.Join("..", "..", "deploy", "deploy"))
+	body, err := os.ReadFile(filepath.Join("..", "..", "deploy", "scripts", "deploy"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(body), "\nPOLLER_TIMEOUT=${POLLER_TIMEOUT:-60}\n") {
-		t.Error("deploy/deploy does not set POLLER_TIMEOUT=${POLLER_TIMEOUT:-60}")
+		t.Error("deploy/scripts/deploy does not set POLLER_TIMEOUT=${POLLER_TIMEOUT:-60}")
 	}
 }
 

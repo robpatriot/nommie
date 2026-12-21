@@ -249,7 +249,7 @@ The deploy is refused naming each image missing from the host. On the host
 itself, a clone with git and Docker builds and deploys in one step:
 
 ```
-IMAGE_TAG=$(scripts/build-images --public | tail -n 1) deploy/deploy staging
+IMAGE_TAG=$(scripts/build-images --public | tail -n 1) deploy/scripts/deploy staging
 ```
 
 Pulls from the registry replace these images later.

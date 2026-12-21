@@ -2,6 +2,6 @@
 # without what a local install or build left behind.
 *
 !web
-!deploy/publish
+!deploy/scripts/publish
 web/node_modules
 web/dist

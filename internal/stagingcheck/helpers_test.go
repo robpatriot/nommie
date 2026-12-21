@@ -295,8 +295,8 @@ func backendTag(t *testing.T) string {
 	return tag
 }
 
-// deploy runs deploy/deploy local with two backends on the tag the backend
-// runs now, within the limit. extraEnv is added to the environment.
+// deploy runs deploy/scripts/deploy local with two backends on the tag the
+// backend runs now, within the limit. extraEnv is added to the environment.
 func deploy(t *testing.T, limit time.Duration, extraEnv ...string) (string, time.Duration, error) {
 	t.Helper()
 	return deployFrom(t, filepath.Join(repoRoot(t), "deploy"), limit, extraEnv...)
@@ -310,7 +310,7 @@ func deployFrom(t *testing.T, folder string, limit time.Duration, extraEnv ...st
 	tag := backendTag(t)
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(folder, "deploy"), "local")
+	cmd := exec.CommandContext(ctx, filepath.Join(folder, "scripts", "deploy"), "local")
 	cmd.Dir = repoRoot(t)
 	cmd.Env = append(cmd.Environ(), "IMAGE_TAG="+tag, "BACKEND_REPLICAS=2")
 	cmd.Env = append(cmd.Env, extraEnv...)

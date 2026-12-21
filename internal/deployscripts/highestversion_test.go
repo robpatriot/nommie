@@ -10,8 +10,8 @@ import (
 	"pgregory.net/rapid"
 )
 
-// highest runs deploy/highest-version and deploy/check-version as installed in
-// a temporary folder.
+// highest runs deploy/scripts/highest-version and deploy/scripts/check-version
+// as installed in a temporary folder.
 type highest struct {
 	script, check, home string
 }
@@ -181,8 +181,8 @@ func TestHighestVersionIsTheHighestInAnyOrder(t *testing.T) {
 	})
 }
 
-// Criterion 4: a name counts as a version exactly when deploy/check-version
-// accepts it.
+// Criterion 4: a name counts as a version exactly when
+// deploy/scripts/check-version accepts it.
 func TestHighestVersionCountsWhatCheckVersionAccepts(t *testing.T) {
 	t.Parallel()
 	h := newHighest(t)

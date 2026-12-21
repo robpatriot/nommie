@@ -1,6 +1,6 @@
 # 51. The poller is a service of the main stack; a deploy is a container of its own
 
-Status: accepted, on 2026-12-18
+Status: accepted, on 2026-12-18; amended on 2026-12-21
 
 ## Context
 An environment that deploys itself needs something that stays up, looks at
@@ -13,14 +13,14 @@ output, its exit code and Ctrl-C, and `values set` reads standard input.
 
 ## Decision
 - The poller is the service `poller` of the main stack, `deploy/stack.yaml`:
-  the deployed version's deployer image running `deploy/poll`, with the
+  the deployed version's deployer image running `deploy/scripts/poll`, with the
   host's Docker socket. Every deploy, by a person or automatic, replaces it
   with the backends.
-- It is switched by its replicas: `POLLER_REPLICAS`, which `deploy/deploy`
-  sets to 1 when the environment's stored `SITE_DEPLOYS` is `poll` and to 0
-  otherwise, local staging included. `docker service ls` then shows `1/1`
-  for a poller running, `0/0` for an environment that does not poll and
-  `0/1` for a fault.
+- It is switched by its replicas: `POLLER_REPLICAS`, which
+  `deploy/scripts/deploy` sets to 1 when the environment's stored
+  `SITE_DEPLOYS` is `poll` and to 0 otherwise, local staging included.
+  `docker service ls` then shows `1/1` for a poller running, `0/0` for an
+  environment that does not poll and `0/1` for a fault.
 - A deploy runs in a plain container the poller creates and starts,
   `nommie-<environment>-automatic-deploy`, of the new version's deployer,
   with `deploy <environment>` and `DEPLOY_STARTED_BY=automatic`. Nothing

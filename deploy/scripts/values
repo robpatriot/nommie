@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Stores and shows the values of a public environment:
 #
-#   deploy/values <environment> set    store the file of values read on
-#                                      standard input, replacing any before
-#   deploy/values <environment> show   print what is stored, exactly
+#   deploy/scripts/values <environment> set    store the file of values read on
+#                                              standard input, replacing any
+#                                              before
+#   deploy/scripts/values <environment> show   print what is stored, exactly
 #
 # The values are the swarm's config nommie-<environment>_values, so that
 # every way of deploying reads the one copy through Docker: from a
@@ -29,9 +30,9 @@
 #
 # Exit: 0 done, 1 refused or failed (show: nothing stored), 2 usage error.
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
-usage() { echo "usage: deploy/values <environment> show | set < <file>" >&2; exit 2; }
+usage() { echo "usage: deploy/scripts/values <environment> show | set < <file>" >&2; exit 2; }
 
 [ $# -eq 2 ] || usage
 env_name=$1 action=$2
@@ -42,7 +43,7 @@ case $action in show | set) ;; *) usage ;; esac
   { echo "values: local staging has no values: its settings are in deploy/stack.local.yaml" >&2; exit 1; }
 
 name=nommie-${env_name}_values
-setting="deploy/values $env_name set < <file>, or the deployer's values $env_name set"
+setting="deploy/scripts/values $env_name set < <file>, or the deployer's values $env_name set"
 
 # stored fails when no values are stored, and when the swarm cannot be
 # asked, with Docker's message. The filter matches a prefix: the name is
@@ -124,7 +125,7 @@ finish() {
     fi
   fi
   rm -rf "$work"
-  [ -z "$lock_id" ] || ./lock release "$env_name" "$lock_id"
+  [ -z "$lock_id" ] || scripts/lock release "$env_name" "$lock_id"
 }
 # The traps are set before the lock is taken: a signal that arrives while
 # it is taken runs its trap only once the id is known.
@@ -132,7 +133,7 @@ lock_id=
 trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-lock_id=$(./lock take "$env_name" "deploy/values set") || exit 1
+lock_id=$(scripts/lock take "$env_name" "deploy/scripts/values set") || exit 1
 
 if stored; then
   print_stored >"$work/old"

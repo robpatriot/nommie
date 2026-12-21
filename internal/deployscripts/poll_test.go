@@ -535,7 +535,7 @@ type background struct {
 	done   chan struct{}
 }
 
-// startPoll starts deploy/poll for the environment without --once.
+// startPoll starts deploy/scripts/poll for the environment without --once.
 func (p *pollStage) startPoll(t *testing.T, extra ...string) *background {
 	t.Helper()
 	dir := t.TempDir()
@@ -549,7 +549,7 @@ func (p *pollStage) startPoll(t *testing.T, extra ...string) *background {
 		t.Fatal(err)
 	}
 	cmd, err := start(func() *exec.Cmd {
-		cmd := exec.Command(filepath.Join(p.deploy, "poll"), plEnv)
+		cmd := exec.Command(filepath.Join(p.deploy, "scripts", "poll"), plEnv)
 		cmd.Dir = p.root
 		cmd.Env = p.env(extra...)
 		cmd.Stdout, cmd.Stderr = stdout, errFile

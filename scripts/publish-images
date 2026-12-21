@@ -12,7 +12,7 @@
 # checkout's HEAD. The fake provider is never published.
 #
 # A tag in the registry is written once. The registry is asked about all
-# four first (deploy/ask-registry): one present is left as it is, one
+# four first (deploy/scripts/ask-registry): one present is left as it is, one
 # absent is pushed, and any other answer stops the run before it pushes
 # anything, since only absent shows that nothing would be overwritten. A run
 # repeated after a partial publish therefore adds only what is missing. The
@@ -40,7 +40,7 @@ images=("nommie-caddy:$caddy_tag" "nommie-frontend:$commit" "nommie-deployer:$co
 
 to_push=() stopped=0
 for image in "${images[@]}"; do
-  answer=$(deploy/ask-registry "$prefix$image")
+  answer=$(deploy/scripts/ask-registry "$prefix$image")
   case $answer in
     present\ *) log "$prefix$image is published already: left as it is" ;;
     absent) to_push+=("$image") ;;

@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # Says whether a name has the form of a version:
 #
-#   deploy/check-version <version>
+#   deploy/scripts/check-version <version>
 #
 # A version is vYYYY.M.N, the Nth release of a month, or vYYYY.M.N-rc.N, a
 # candidate for one: v2027.3.1, v2027.3.1-rc.2. A year has four digits, a
 # month runs from 1 to 12 and the counts from 1, with no leading zeros.
 #
-# deploy/highest-version holds the same pattern for the deployer's image,
-# which does not hold this script: the two change together.
+# deploy/scripts/highest-version holds the same pattern for the deployer's
+# image, which does not hold this script: the two change together.
 #
 # Exit: 0 a version, 1 not one (said on standard error), 2 usage error.
 set -euo pipefail
 
-[ $# -eq 1 ] || { echo "usage: deploy/check-version <version>" >&2; exit 2; }
+[ $# -eq 1 ] || { echo "usage: deploy/scripts/check-version <version>" >&2; exit 2; }
 
 count='[1-9][0-9]*'
 [[ $1 =~ ^v[1-9][0-9]{3}\.([1-9]|1[0-2])\.$count(-rc\.$count)?$ ]] || {

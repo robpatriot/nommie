@@ -13,8 +13,8 @@ const (
 	dirtyTag    = wholeCommit + "-dirty-20261216T101010"
 )
 
-// stubDeploy stands for deploy/deploy: it records how it was called and how
-// many images had been pulled by then.
+// stubDeploy stands for deploy/scripts/deploy: it records how it was called
+// and how many images had been pulled by then.
 const stubDeploy = `#!/usr/bin/env bash
 pulled=$(grep -c '^pull ' "$DOCKER_LOG" || true)
 echo "deploy $* tag=$IMAGE_TAG by=${DEPLOY_STARTED_BY-unset} pulled=$pulled" >> "$DEPLOY_MARKER"
@@ -40,7 +40,7 @@ func newDeployerStage(t *testing.T, tag string, realDeploy bool) *deployerStage 
 	d.marker = filepath.Join(t.TempDir(), "deployed")
 	st.eng.set("DEPLOY_MARKER", d.marker)
 	if !realDeploy {
-		st.write("deploy/deploy", stubDeploy, 0o755)
+		st.write("deploy/scripts/deploy", stubDeploy, 0o755)
 	}
 	tags := [4]string{st.caddyTag(), tag, tag, tag}
 	for i, n := range imageNames {
@@ -175,15 +175,16 @@ func TestDeployerPassesWhoStartedTheDeploy(t *testing.T) {
 	}
 }
 
-// stubDeployVersion stands for deploy/deploy: it records the version the
-// deployer passes it. An unset or empty one is the label none.
+// stubDeployVersion stands for deploy/scripts/deploy: it records the version
+// the deployer passes it. An unset or empty one is the label none.
 const stubDeployVersion = `#!/usr/bin/env bash
 echo "version=${DEPLOY_VERSION:-none}" >> "$DEPLOY_MARKER"
 exit 0
 `
 
 // The deployer reads the name its own container was started under from
-// Docker, found by $HOSTNAME, and passes deploy/deploy the version in it.
+// Docker, found by $HOSTNAME, and passes deploy/scripts/deploy the version in
+// it.
 func TestDeployerPassesTheVersionItWasStartedAs(t *testing.T) {
 	t.Parallel()
 	const digest = "@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
@@ -214,7 +215,7 @@ func TestDeployerPassesTheVersionItWasStartedAs(t *testing.T) {
 		for _, c := range cases {
 			t.Run(environment+", "+c.name, func(t *testing.T) {
 				d := newDeployerStage(t, wholeCommit, false)
-				d.write("deploy/deploy", stubDeployVersion, 0o755)
+				d.write("deploy/scripts/deploy", stubDeployVersion, 0o755)
 				d.onHost(d.images[:]...)
 				d.eng.set("DOCKER_SELF_IMAGE", c.ref)
 				res := d.deployer([]string{"HOSTNAME=0123abcd4567"}, "deploy", environment)
@@ -229,7 +230,7 @@ func TestDeployerPassesTheVersionItWasStartedAs(t *testing.T) {
 	}
 	t.Run("the container is found by HOSTNAME", func(t *testing.T) {
 		d := newDeployerStage(t, wholeCommit, false)
-		d.write("deploy/deploy", stubDeployVersion, 0o755)
+		d.write("deploy/scripts/deploy", stubDeployVersion, 0o755)
 		d.eng.set("DOCKER_SELF_IMAGE", "registry.example/owner/nommie-deployer:v2027.3.1")
 		if res := d.deployer([]string{"HOSTNAME=0123abcd4567"}, "deploy", "check"); res.code != 0 {
 			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
@@ -247,7 +248,7 @@ func TestDeployerPassesTheVersionItWasStartedAs(t *testing.T) {
 	t.Run("Docker cannot say", func(t *testing.T) {
 		for _, environment := range []string{"check", "local"} {
 			d := newDeployerStage(t, wholeCommit, false)
-			d.write("deploy/deploy", stubDeployVersion, 0o755)
+			d.write("deploy/scripts/deploy", stubDeployVersion, 0o755)
 			d.onHost(d.images[:]...)
 			res := d.deployer([]string{"HOSTNAME=0123abcd4567"}, "deploy", environment)
 			if res.code != 0 {
@@ -266,7 +267,7 @@ func TestDeployerPassesTheVersionItWasStartedAs(t *testing.T) {
 		} {
 			t.Run(c.name, func(t *testing.T) {
 				d := newDeployerStage(t, wholeCommit, false)
-				d.write("deploy/deploy", stubDeployVersion, 0o755)
+				d.write("deploy/scripts/deploy", stubDeployVersion, 0o755)
 				if c.ref != "" {
 					d.eng.set("DOCKER_SELF_IMAGE", c.ref)
 				}
