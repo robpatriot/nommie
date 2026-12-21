@@ -204,7 +204,7 @@
     },
     "status": {
       "players": "{n, plural, one {Waiting for # more player} other {Waiting for # more players}}",
-      "notReady": "{viewer, select, only {Waiting for you to be ready} also {Waiting for you and {names} to be ready} other {Waiting for {names} to be ready}}",
+      "notReady": "{viewer, select, only {Waiting for you to be ready} also {Waiting for you and {names} to be ready} other {{n, plural, one {Waiting for {names} to be ready} other {Waiting for {names} to be ready}}}}",
       "unoffered": "An AI player is no longer available",
       "start": "Ready to start",
       "host": "Waiting for {name} to start the game"

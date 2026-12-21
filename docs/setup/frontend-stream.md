@@ -48,10 +48,6 @@ design a new look from scratch.
   upright, where the stacked table fits.
 - The translations were written in sessions and have not been checked by a
   native speaker.
-- **To raise:** in fr-FR, de-DE, es-ES and it-IT, `setup.status.notReady`
-  says "{names} is ready" with a verb in the singular, which reads wrongly
-  when several names are listed. The message knows only `viewer`, not how
-  many names there are.
 - **To judge by eye in the Game Over gallery** (`/dev/gameover`): at
   320 px the tiles' labels wrap to two lines, more so in German and
   French.

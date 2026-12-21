@@ -204,7 +204,7 @@
     },
     "status": {
       "players": "{n, plural, one {Esperando a # jugador más} other {Esperando a # jugadores más}}",
-      "notReady": "{viewer, select, only {Esperando a que estés listo} also {Esperando a que tú y {names} estéis listos} other {Esperando a que {names} esté listo}}",
+      "notReady": "{viewer, select, only {Esperando a que estés listo} also {Esperando a que tú y {names} estéis listos} other {{n, plural, one {Esperando a que {names} esté listo} other {Esperando a que {names} estén listos}}}}",
       "unoffered": "Un jugador IA ya no está disponible",
       "start": "Listo para empezar",
       "host": "Esperando a que {name} empiece la partida"

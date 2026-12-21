@@ -335,6 +335,7 @@ describe("the status line", () => {
       text: () =>
         t("setup.status.notReady", {
           viewer: "other",
+          n: 2,
           names: list(["Kim", "Lee"]),
         }),
     },
@@ -345,7 +346,8 @@ describe("the status line", () => {
           seats: [SAM, KIM, ai(), ai()],
           ready: [Seat.SEAT_1],
         }),
-      text: () => t("setup.status.notReady", { viewer: "other", names: "Kim" }),
+      text: () =>
+        t("setup.status.notReady", { viewer: "other", n: 1, names: "Kim" }),
     },
     {
       name: "that the host may start, for the host",
@@ -409,6 +411,7 @@ describe("the status line", () => {
       screen.getByText(
         t("setup.status.notReady", {
           viewer: "other",
+          n: 2,
           names: list(["Sam (2)", "Sam (3)"]),
         }),
       ),
