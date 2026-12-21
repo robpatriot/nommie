@@ -39,7 +39,7 @@ design a new look from scratch.
   mostly empty.
 - To try: a slight rotation of each card of the cross.
 - A short, wide window (700 × 340, like a phone held sideways) still
-  scrolls: at the smallest cards the cross table is 319 px high and the
+  scrolls: at the smallest cards the cross table is 371 px high and the
   space for it about 280. Left, since phones are expected to be held
   upright, where the stacked table fits.
 - The translations were written in sessions and have not been checked by a
@@ -109,3 +109,11 @@ design a new look from scratch.
   0.2em, not v2's 0.35em, and have less padding than v2's, so that at
   320 px every language breaks only between words. Each language was
   looked at once at 320 px in the setup gallery's Quick actions.
+- **To judge by eye:** the hand sits in a panel framed as the trick
+  area is, `handPadding` (0.15 card widths) inside it; v2's was a little
+  roomier. The strip is 0.56 card widths high, the button's and the
+  note's height at the smallest card, and has 8 px of padding at its
+  ends. A chosen card of the top row rises into the strip's space, still
+  inside the panel. The strip's button stays in the middle, so "Any card"
+  shows only where it fits in half the room beside the button, as the
+  title does.

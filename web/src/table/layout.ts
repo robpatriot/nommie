@@ -64,7 +64,9 @@ export const METRICS = {
   /** How far below the top row the bottom row starts. */
   handRowOffset: 0.84,
   /** The strip above the hand, which holds the control that plays a card. */
-  handStripHeight: 0.65,
+  handStripHeight: 0.56,
+  /** The space between the hand's panel's edge and the strip and cards. */
+  handPadding: 0.15,
 
   /** The space between the trick area's edge and its cards. */
   trickPadding: 0.2,
@@ -240,7 +242,9 @@ export interface TableSpace {
 }
 
 export interface HandLayout {
-  /** The strip above the cards, as wide as the table. */
+  /** The panel that frames the strip and the cards, as wide as the table. */
+  panel: Rect;
+  /** The strip above the cards, across the panel inside its padding. */
   strip: Rect;
   /** Where the cards go. */
   area: Rect;
@@ -302,6 +306,7 @@ function handHeight(combination: Combination): number {
   if (combination.handRows === 0) return 0;
   return (
     m.gap +
+    2 * m.handPadding +
     m.handStripHeight +
     m.gap +
     m.cardHeight +
@@ -340,7 +345,9 @@ function needs(combination: Combination, hand: HandRowCounts | null): Size {
   const m = METRICS;
   const trickWidth = trickAreaWidth(combination);
   const handWidth = hand
-    ? 1 + Math.max(longestRow(combination, hand) - 1, 0) * m.handStepMin
+    ? 2 * m.handPadding +
+      1 +
+      Math.max(longestRow(combination, hand) - 1, 0) * m.handStepMin
     : 0;
   const tableWidth =
     combination.table === "cross"
@@ -601,17 +608,25 @@ export function layoutTable(space: TableSpace): TableLayout {
   let height = tableBottom;
   if (space.hand && combination.handRows !== 0) {
     const rows = combination.handRows;
+    const inset = m.handPadding * c;
+    const top = tableBottom + gap;
     const strip = {
-      x: 0,
-      y: tableBottom + gap,
-      width,
+      x: inset,
+      y: top + inset,
+      width: width - 2 * inset,
       height: m.handStripHeight * c,
     };
     const area = {
-      x: 0,
+      x: inset,
       y: strip.y + strip.height + gap,
-      width,
+      width: width - 2 * inset,
       height: (m.cardHeight + (rows === 2 ? m.handRowOffset : 0)) * c,
+    };
+    const panel = {
+      x: 0,
+      y: top,
+      width,
+      height: area.y + area.height + inset - top,
     };
     const cards =
       rows === 2
@@ -626,8 +641,8 @@ export function layoutTable(space: TableSpace): TableLayout {
             ),
           ]
         : placeRow(space.hand.top + space.hand.bottom, c, area, area.y, 0);
-    hand = { strip, area, rows, cards };
-    height = area.y + area.height;
+    hand = { panel, strip, area, rows, cards };
+    height = panel.y + panel.height;
   }
 
   return {
