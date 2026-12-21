@@ -1,8 +1,9 @@
-# The questions deploy/poll and deploy/status ask about an environment,
-# sourced by both with env_name set. No answer is never taken for "none":
-# what may be absent is listed with a filter and compared in full, since an
-# inspection fails alike for a thing that is not there and for a Docker that
-# cannot be asked. Every function fails when Docker cannot be asked.
+# The questions deploy/scripts/poll and deploy/scripts/status ask about an
+# environment, sourced by both with env_name set. No answer is never taken for
+# "none": what may be absent is listed with a filter and compared in full,
+# since an inspection fails alike for a thing that is not there and for a
+# Docker that cannot be asked. Every function fails when Docker cannot be
+# asked.
 
 backend=nommie-${env_name}_backend
 poller=nommie-${env_name}_poller

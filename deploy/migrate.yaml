@@ -1,6 +1,7 @@
 # The migration, a stack of its own: each `docker stack deploy` of it runs
 # the job again. A job in the main stack would run beside the backends'
-# update instead of before it. deploy/deploy deploys it and waits for it.
+# update instead of before it. deploy/scripts/deploy deploys it and waits for
+# it.
 #
 # It connects as the owner of the schema, and gives the restricted role the
 # backends connect as its password and its rights. It reads the restricted

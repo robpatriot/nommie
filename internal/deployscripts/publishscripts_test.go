@@ -51,9 +51,10 @@ func newPublished(t *testing.T) *published {
 	addr := hostOf(p.reg.srv)
 
 	const dockerfile = "FROM scratch\n# a caddy of this test\n"
-	files := []string{"check-version", "ask-registry", "pull-images"}
-	for _, name := range files {
+	var files []string
+	for _, name := range []string{"check-version", "ask-registry", "pull-images"} {
 		installScript(t, r.dir, name)
+		files = append(files, "deploy/scripts/"+name)
 	}
 	for name, body := range map[string]string{
 		"registry":         addr + "/owner\n",
@@ -62,10 +63,10 @@ func newPublished(t *testing.T) *published {
 		if err := os.WriteFile(filepath.Join(r.dir, "deploy", name), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		files = append(files, name)
+		files = append(files, "deploy/"+name)
 	}
 	for _, f := range files {
-		r.git(r.dir, "add", "deploy/"+f)
+		r.git(r.dir, "add", f)
 	}
 	p.commit = r.commit()
 
@@ -112,7 +113,7 @@ func TestPullAndPublishImagesNeedTheCheckoutsHead(t *testing.T) {
 	p := newPublished(t)
 	p.allPresent()
 	publish := installFromScripts(t, p.dir, "publish-images")
-	pull := p.dir + "/deploy/pull-images"
+	pull := p.dir + "/deploy/scripts/pull-images"
 	other := p.commit
 	p.git(p.dir, "commit", "--quiet", "--allow-empty", "-m", "moves HEAD")
 	head := p.git(p.dir, "rev-parse", "HEAD")

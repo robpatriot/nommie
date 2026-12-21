@@ -12,7 +12,7 @@ import (
 	"pgregory.net/rapid"
 )
 
-// lister runs deploy/list-tags as installed in a temporary folder.
+// lister runs deploy/scripts/list-tags as installed in a temporary folder.
 type lister struct{ script, home string }
 
 func newLister(tb testing.TB) *lister {
@@ -210,7 +210,7 @@ func TestListTagsAsksForAToken(t *testing.T) {
 	})
 }
 
-// Criterion 7: the words, by the rule of deploy/ask-registry.
+// Criterion 7: the words, by the rule of deploy/scripts/ask-registry.
 func TestListTagsFailures(t *testing.T) {
 	t.Parallel()
 	l := newLister(t)

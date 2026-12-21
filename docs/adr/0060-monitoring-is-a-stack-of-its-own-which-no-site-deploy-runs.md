@@ -1,6 +1,6 @@
 # 60. Monitoring is a stack of its own, which no site deploy runs
 
-Status: accepted, on 2026-12-19
+Status: accepted, on 2026-12-19; amended on 2026-12-21
 
 ## Context
 Logs are to be gathered into Loki by Alloy, and later metrics and
@@ -13,10 +13,10 @@ Swarm stack cannot leave out a service it names.
 - Monitoring is a stack of its own for each environment,
   `nommie-<environment>-monitoring` (`deploy/monitoring.yaml`), with a
   network and volumes of its own.
-- `deploy/monitoring <environment> up|down|logs` alone deploys, updates and
-  removes it. The deployer's image runs the same command.
-- `deploy/deploy`, the poller and `scripts/staging` never start it, wait for
-  it or check it, and it takes no deploy lock.
+- `deploy/scripts/monitoring <environment> up|down|logs` alone deploys, updates
+  and removes it. The deployer's image runs the same command.
+- `deploy/scripts/deploy`, the poller and `scripts/staging` never start it,
+  wait for it or check it, and it takes no deploy lock.
 
 ## Alternatives rejected
 - **Loki and Alloy as services of the main stack, as the poller is.** A

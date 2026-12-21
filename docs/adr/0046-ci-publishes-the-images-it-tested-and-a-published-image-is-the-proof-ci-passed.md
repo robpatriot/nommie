@@ -1,6 +1,6 @@
 # 46. CI publishes the images it tested, and a published image is the proof that CI passed
 
-Status: accepted, on 2026-12-17; amended on 2026-12-20
+Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21
 
 ## Context
 A public environment built its images on the host from the tagged commit,
@@ -15,12 +15,18 @@ round it for when the API was down.
 - CI's `publish` job, on a push to `main` that changed code, runs only
   after `checks`, `vulnerabilities`, `staging` and `release-test` have all
   passed. It pushes the backend, front-end and Caddy images that the
-  `staging` job built and tested, carried to it as an artifact, to GitHub's
-  container registry. It builds nothing. The fake identity provider is
+  `staging-build` job built once, and that `staging-deploy` and
+  `staging-browser` each tested from that build, carried to it as an
+  artifact, to GitHub's container registry. It builds nothing; nor do the
+  two test jobs, which check before their tests that every image they
+  need is the one loaded from the artifact. The fake identity provider is
   never published.
+- `staging` is a gate over the three staging jobs, passing only when all
+  three did, and is the check a pull request must pass and the one
+  `publish` waits on.
 - A published image is the proof that CI passed. The deployer, through
-  `deploy/pull-images`, asks the registry for a commit's images and refuses
-  the deploy when any is absent or denied. Nothing asks GitHub's API.
+  `deploy/scripts/pull-images`, asks the registry for a commit's images and
+  refuses the deploy when any is absent or denied. Nothing asks GitHub's API.
 - A tag in the registry is written once. The publishing scripts ask whether
   a tag is there before writing it and leave it if so; an answer other
   than "absent" stops them. A run repeated after a partial publish adds
@@ -40,6 +46,11 @@ round it for when the API was down.
   one fact can disagree, and the gate needed a flag to pass it over.
 - **Building again in the `publish` job.** What is published would not be
   what was tested.
+- **Each staging test job building its own images, one build published.**
+  About 40 seconds faster, but the browser tests would pass on a build that
+  is never published.
+- **Requiring the three staging jobs by name, without a gate.** A failed
+  build skips both test jobs, and a skipped job passes a required check.
 - **Overwriting a tag on publish.** A second CI run on an old commit would
   replace the images that were tested with new builds.
 - **One name for local and published images.** The development machine

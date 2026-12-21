@@ -29,17 +29,17 @@ checkout serve local staging, CI and emergencies.
 | `just staging-reset` | `down`, then removes the data and the secrets, and the network shared with Grafana unless monitoring runs |
 | `just build-images` (`scripts/build-images`) | Builds the images alone; `--public` under the published names |
 | the deployer, `nommie-deployer:<tag> <command> <environment>` | Deploys its own commit's images, and runs `status`, `values`, `resume`, `unlock`, `poll` and `monitoring`; needs nothing on the host but Docker |
-| `IMAGE_TAG=<tag> deploy/deploy <environment>` | Deploys images already on Docker's host |
-| `deploy/status`, `deploy/values`, `deploy/resume`, `deploy/lock`, `deploy/poll` | What the deployer's commands run, from a checkout |
-| `deploy/monitoring <environment> up\|down\|logs` | Starts, stops or reads the environment's monitoring, which no deploy touches (`docs/monitoring.md`) |
+| `IMAGE_TAG=<tag> deploy/scripts/deploy <environment>` | Deploys images already on Docker's host |
+| `status`, `values`, `resume`, `lock` and `poll` in `deploy/scripts/` | What the deployer's commands run, from a checkout |
+| `deploy/scripts/monitoring <environment> up\|down\|logs` | Starts, stops or reads the environment's monitoring, which no deploy touches (`docs/monitoring.md`) |
 | `scripts/publish-images <commit>`, `scripts/publish-version <version>` | Publish a commit's images, and add a version to them; run by CI |
 | `scripts/test e2e` | Resets local staging, starts it with two backends and runs the end-to-end tests: `--deploy` the staging check alone, `--browser` the browser test alone; `--release`, named alone, deploys versions (`docs/testing.md`) |
 | `scripts/check-environments` | Checks that the stacks differ only where they may; `scripts/lint` runs it |
 | `scripts/check-removals [base]` | Checks that the queries of the highest full version, or of the base named, compile against the schema; `scripts/lint` runs it |
 | `scripts/fetch-release-tag` | Fetches the tag of origin's highest full version alone, for the check above; CI runs it before the lint |
 
-`BACKEND_REPLICAS` sets the number of backends for `up`, `deploy/deploy`
-and the deployer, one when unset.
+`BACKEND_REPLICAS` sets the number of backends for `up`,
+`deploy/scripts/deploy` and the deployer, one when unset.
 
 Every environment needs a swarm, kept to its host. `scripts/staging up`
 refuses to start without one and prints the command:
@@ -61,9 +61,9 @@ another machine, meets the same lock. A deploy takes it once its arguments
 are checked and releases it however it ends, short of being killed
 outright. Another deploy to that environment is refused, naming what holds
 the lock and since when. `scripts/staging down` and `reset`,
-`deploy/resume` and `deploy/values set` take it too; `scripts/staging up`
-only once its build is done. A lock that cannot be taken for another
-reason, such as no swarm, is reported with Docker's own message.
+`deploy/scripts/resume` and `deploy/scripts/values set` take it too;
+`scripts/staging up` only once its build is done. A lock that cannot be taken
+for another reason, such as no swarm, is reported with Docker's own message.
 
 A deploy killed outright, or a host that lost power, leaves the lock. It
 never expires by itself, since no age shows that a deploy is over: it is
@@ -89,9 +89,9 @@ way of deploying reads the one copy; they show nothing new, since the same
 values are in the backend service's settings. `deploy/<environment>.env` is
 ignored by git, for a copy being edited.
 
-`deploy/values set` refuses a faulty file, naming every fault and keeping
-what was stored; its header lists the rules. The allowlist must be written
-even when empty, since empty lets anyone sign up. A value is taken
+`deploy/scripts/values set` refuses a faulty file, naming every fault and
+keeping what was stored; its header lists the rules. The allowlist must be
+written even when empty, since empty lets anyone sign up. A value is taken
 literally and nothing in it is ever run.
 
 A deploy to a public environment reads only the stored values: it unsets
@@ -191,8 +191,8 @@ under the registry's prefix, written once in `deploy/registry`:
 `ghcr.io/robpatriot/nommie-backend`, and so on. The fake provider is never
 published. The two names keep a local build from passing for a published
 image while the registry is down, since one machine holds both stagings.
-`deploy/deploy` looks for every image, the deployer's included, before it
-changes anything, and pulls nothing.
+`deploy/scripts/deploy` looks for every image, the deployer's included, before
+it changes anything, and pulls nothing.
 
 All but Caddy are tagged with the full commit, and the tag is the last line
 `scripts/build-images` prints. An image whose tag is already on the machine
@@ -227,7 +227,7 @@ exits non-zero.
 
 ## A deploy
 
-`IMAGE_TAG=<tag> deploy/deploy <environment>` deploys images already on
+`IMAGE_TAG=<tag> deploy/scripts/deploy <environment>` deploys images already on
 Docker's host and stops non-zero at the first step that fails. It runs
 wherever the Docker command reaches the daemon: on the host, in the
 deployer's container with the host's socket, or on another machine with
@@ -275,8 +275,8 @@ the script's.
    a backend, so the answer is known to come from one. The certificate is
    verified unless the address is on `localhost`. The request is made from
    a container of the deployer's image on the host's network
-   (`deploy/ask-site`), so that `127.0.0.1` is the daemon's host wherever
-   the deploy runs.
+   (`deploy/scripts/ask-site`), so that `127.0.0.1` is the daemon's host
+   wherever the deploy runs.
 7. Where the environment polls, wait up to 60 seconds for the poller to
    run. Step 4 passes over the poller, so that one that does not start never
    keeps the front end from being published; this step then fails, with the
@@ -289,7 +289,7 @@ A rollback swaps steps 4 and 5: the front end is published before the
 backends are replaced, so that no page is newer than the backend that
 answers it. A deploy is a rollback when the target backend image's
 `nommie.commit-time` is lower than that of the image the backend service
-runs (`deploy/order`); equal times, or a missing one, give the ordinary
+runs (`deploy/scripts/order`); equal times, or a missing one, give the ordinary
 order. It reads the service, not the site, so it works when the site is
 down, and needs no git history: `main` is linear and only GitHub commits to
 it, by squash, so time order is commit order. The migration still runs
@@ -307,8 +307,8 @@ failed. A failed migration leaves the backends as they were.
 Backends are updated one at a time, a new one started and healthy before an
 old one stops. Each has fifteen seconds to stop, above the server's own ten.
 
-The publish step, `deploy/publish`, puts the new assets in the volume Caddy
-serves before it replaces `index.html`, so no page names a file not yet
+The publish step, `deploy/scripts/publish`, puts the new assets in the volume
+Caddy serves before it replaces `index.html`, so no page names a file not yet
 there or half written. A page loaded before the deploy still names its own
 build's files, so they stay for thirty days after the build is replaced.
 
@@ -404,9 +404,9 @@ The deployer is the image `nommie-deployer` of a commit: its `deploy/`
 folder, run once and exiting. It deploys the images of the tag it was built
 with, whatever name it was started under, so its scripts, the stack files
 and the images always belong to one commit. For a public environment it
-first brings them to the host with `deploy/pull-images`; for `local`, or a
-deployer built from uncommitted work, it asks no registry. A version tagged
-before the deployer existed, up to `v2026.12.6`, has none, and cannot be
+first brings them to the host with `deploy/scripts/pull-images`; for `local`,
+or a deployer built from uncommitted work, it asks no registry. A version
+tagged before the deployer existed, up to `v2026.12.6`, has none, and cannot be
 deployed.
 
 Run with `DOCKER_HOST=ssh://<host>`, the deployer's container runs on that
@@ -446,8 +446,8 @@ a commit that predates the label shows `unknown`.
 #### Polling
 
 The poller is the main stack's service `poller`, a container of the
-deployed version's deployer image running `deploy/poll`, so every deploy
-replaces it. Every 60 seconds it lists the backend image's tags in the
+deployed version's deployer image running `deploy/scripts/poll`, so every
+deploy replaces it. Every 60 seconds it lists the backend image's tags in the
 registry and takes the highest version the environment accepts. When that
 version's deployer was built from another commit than the backend runs,
 nothing holds the environment and the lock is free, it starts that deployer
@@ -485,10 +485,11 @@ only when what it finds changes.
 
 CI publishes a commit's images to GitHub's container registry (GHCR) only
 once every job of its push to `main` has passed: the `publish` job pushes
-the images the `staging` job built and tested, and builds nothing. A
-published image is therefore the proof that CI passed, and is the only one
-a deploy asks for. A merge is no evidence: work merges before
-`release-test`, which deploys versions on local staging, has run. A commit
+the images `staging-build` built and `staging-deploy` and
+`staging-browser` tested, and builds nothing. A published image is
+therefore the proof that CI passed, and is the only one a deploy asks
+for. A merge is no evidence: work merges before `release-test`, which
+deploys versions on local staging, has run. A commit
 that changed documents alone has no images. GHCR now and then fails a push
 with "unknown blob", a fault of its own: run the `publish` job again, which
 pushes only what is missing.
@@ -508,8 +509,8 @@ are published fails there, and the job is run again by hand.
 The package `nommie-deployer` is set public by hand once, as the others
 were; until then a deploy is refused as denied.
 
-`deploy/pull-images` asks about all four images first, and refuses when any
-is absent or denied, which usually means a package is still private. When
+`deploy/scripts/pull-images` asks about all four images first, and refuses when
+any is absent or denied, which usually means a package is still private. When
 the registry cannot be reached, or Docker fails to pull an image it has, it
 goes on with the image on the host and says so. A version whose commit
 predates published images is refused. The packages are public, so a deploy
@@ -538,8 +539,8 @@ host. Without the flag an answer of absent refuses a deploy, so that an
 untested commit cannot pass for a published one unnoticed; an automatic
 deploy can never pass it. A clean build has the name the published image
 would have, so the next pull replaces it. In an emergency, `--allow-dirty`
-beside `--public` builds a checkout with local changes, and `deploy/deploy`
-takes any tag.
+beside `--public` builds a checkout with local changes, and
+`deploy/scripts/deploy` takes any tag.
 
 ## Changing the schema
 

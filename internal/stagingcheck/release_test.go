@@ -177,7 +177,7 @@ func TestReleaseDeployVersions(t *testing.T) {
 	// with two backends.
 	t.Cleanup(func() {
 		env := append(os.Environ(), "IMAGE_TAG="+startTag, "BACKEND_REPLICAS=2")
-		out, err := relRun(root, env, 110*time.Second, filepath.Join(root, "deploy", "deploy"), "local")
+		out, err := relRun(root, env, 110*time.Second, filepath.Join(root, "deploy", "scripts", "deploy"), "local")
 		if err != nil {
 			t.Errorf("restoring %s: %v\n%s", startTag, err, out)
 		}

@@ -22,9 +22,9 @@ Caddy and signs in through an identity provider.
 
 | Command | What it does |
 |---|---|
-| `deploy/monitoring <environment> up` | Makes the network shared with Caddy and, on local staging, Grafana's client secret, when missing; deploys the stack, or updates it to the checkout's files, pulling an image the host lacks; returns once Loki, Alloy and, where it runs, Grafana are ready. Run again with nothing changed, it replaces nothing |
-| `deploy/monitoring <environment> down` | Removes the stack; the volumes, and so the logs and Grafana's database, are kept, and so are the shared network and the secret |
-| `deploy/monitoring <environment> logs <service>\|<LogQL> [flags]` | Prints lines from Loki, through `logcli query` in a throwaway container |
+| `deploy/scripts/monitoring <environment> up` | Makes the network shared with Caddy and, on local staging, Grafana's client secret, when missing; deploys the stack, or updates it to the checkout's files, pulling an image the host lacks; returns once Loki, Alloy and, where it runs, Grafana are ready. Run again with nothing changed, it replaces nothing |
+| `deploy/scripts/monitoring <environment> down` | Removes the stack; the volumes, and so the logs and Grafana's database, are kept, and so are the shared network and the secret |
+| `deploy/scripts/monitoring <environment> logs <service>\|<LogQL> [flags]` | Prints lines from Loki, through `logcli query` in a throwaway container |
 
 The deployer's image runs the same command, so it needs no checkout:
 
@@ -44,16 +44,16 @@ unchanged. Its notices go to standard error, so standard output holds the
 lines alone.
 
 ```
-deploy/monitoring staging logs backend --since=1h
-deploy/monitoring staging logs '{service="caddy"}' --limit=50
+deploy/scripts/monitoring staging logs backend --since=1h
+deploy/scripts/monitoring staging logs '{service="caddy"}' --limit=50
 # one request across every service, by its trace id
-deploy/monitoring staging logs '{stack="nommie-staging"} |= "<trace id>"'
+deploy/scripts/monitoring staging logs '{stack="nommie-staging"} |= "<trace id>"'
 # the backends' errors, parsed when queried
-deploy/monitoring staging logs '{service="backend"} | json | level="ERROR"'
+deploy/scripts/monitoring staging logs '{service="backend"} | json | level="ERROR"'
 # one task's lines
-deploy/monitoring staging logs '{service="backend"} | task="nommie-staging_backend.1.<id>"'
+deploy/scripts/monitoring staging logs '{service="backend"} | task="nommie-staging_backend.1.<id>"'
 # one JSON object a line
-deploy/monitoring staging logs backend --output=jsonl --include-common-labels
+deploy/scripts/monitoring staging logs backend --output=jsonl --include-common-labels
 ```
 
 Without `--since` logcli looks back one hour, and without `--limit` it
@@ -82,8 +82,8 @@ dashboards are off (`deploy/grafana.ini`).
 
 What is the same everywhere is in `deploy/grafana.ini`; the address and
 the sign-in are in the environment's file of differences,
-`deploy/monitoring.local.yaml`, which `deploy/monitoring` adds for `local`
-alone, with one replica.
+`deploy/monitoring.local.yaml`, which `deploy/scripts/monitoring` adds for
+`local` alone, with one replica.
 
 ### Networks
 
@@ -96,10 +96,11 @@ alone, with one replica.
 Grafana shares no network with Alloy, so the piece facing users is never one
 hop from the Docker socket, nor with Postgres or the backends.
 
-`nommie-<environment>-grafana` belongs to neither stack: `deploy/deploy` and
-`deploy/monitoring up` each make it when it is missing, so either stack is
-started and removed without the other. `scripts/staging reset` removes it
-unless monitoring runs; on a public environment nothing removes it.
+`nommie-<environment>-grafana` belongs to neither stack:
+`deploy/scripts/deploy` and `deploy/scripts/monitoring up` each make it when it
+is missing, so either stack is started and removed without the other.
+`scripts/staging reset` removes it unless monitoring runs; on a public
+environment nothing removes it.
 
 ### The client secret
 
@@ -147,7 +148,7 @@ container's log from its start; Loki refuses lines older than a week.
 Alloy finds containers by listing the running ones every five seconds, so
 a container that starts and exits between two looks is never read. The
 migration and publish jobs run for under a second, and their lines do not
-reach Loki. A failed job's log is printed by `deploy/deploy`, so for an
+reach Loki. A failed job's log is printed by `deploy/scripts/deploy`, so for an
 automatic deploy it is in Loki under `service="automatic-deploy"`; Docker
 keeps the last few runs of each job, which `docker service logs
 nommie-<environment>-migrate_migrate` shows.

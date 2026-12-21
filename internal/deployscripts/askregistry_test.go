@@ -29,7 +29,7 @@ const (
 	digestA  = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 )
 
-// asker runs deploy/ask-registry as installed in a temporary folder.
+// asker runs deploy/scripts/ask-registry as installed in a temporary folder.
 type asker struct {
 	script string
 	home   string

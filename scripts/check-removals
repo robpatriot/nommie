@@ -71,7 +71,7 @@ fi
 
 base=${1:-}
 if [ -z "$base" ]; then
-  base=$(git tag --list 'v*' | deploy/highest-version releases)
+  base=$(git tag --list 'v*' | deploy/scripts/highest-version releases)
   if [ -z "$base" ]; then
     echo "no full version among the tags to compare the queries of; the check of removals is skipped"
     exit 0

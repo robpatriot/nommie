@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Lifts the hold on an environment:
 #
-#   deploy/resume <environment>
+#   deploy/scripts/resume <environment>
 #
 # Every deploy records on the backend service, in the label
 # nommie.started-by, whether a person started it (manual) or not
@@ -12,9 +12,9 @@
 #
 # Exit: 0 done, 1 refused or failed (no such stack), 2 usage error.
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
-[ $# -eq 1 ] || { echo "usage: deploy/resume <environment>" >&2; exit 2; }
+[ $# -eq 1 ] || { echo "usage: deploy/scripts/resume <environment>" >&2; exit 2; }
 env_name=$1
 [[ $env_name =~ ^[a-z][a-z0-9-]*$ ]] ||
   { echo "resume: an environment's name is lower-case letters, digits and hyphens" >&2; exit 2; }
@@ -23,10 +23,10 @@ service=nommie-${env_name}_backend
 # The traps are set before the lock is taken: a signal that arrives while
 # it is taken runs its trap only once the id is known.
 lock_id=
-trap '[ -z "$lock_id" ] || ./lock release "$env_name" "$lock_id"' EXIT
+trap '[ -z "$lock_id" ] || scripts/lock release "$env_name" "$lock_id"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-lock_id=$(./lock take "$env_name" "deploy/resume") || exit 1
+lock_id=$(scripts/lock take "$env_name" "deploy/scripts/resume") || exit 1
 
 docker service inspect "$service" >/dev/null 2>&1 ||
   { echo "resume: there is no stack nommie-$env_name: no $service" >&2; exit 1; }

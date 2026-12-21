@@ -1,6 +1,6 @@
 # 45. A version is the name of a git tag
 
-Status: accepted, on 2026-12-16; amended on 2026-12-20
+Status: accepted, on 2026-12-16; amended on 2026-12-20; amended on 2026-12-21
 
 ## Context
 A deploy to a public environment needs a name for what is deployed, one
@@ -47,8 +47,8 @@ before.
 - The registry writes a version's tag once, so moving the git tag does not
   change what that version deploys.
 - Which version runs is read on the host from the label, by
-  `deploy/status`, not from the site. Where one commit carries several
+  `deploy/scripts/status`, not from the site. Where one commit carries several
   versions, as after a rollback, the label is the one deployed; git still
   lists them all (`git tag --points-at <commit>`). A version whose stack
-  file predates the label records none, and `deploy/status` says
+  file predates the label records none, and `deploy/scripts/status` says
   `unknown` while it runs.

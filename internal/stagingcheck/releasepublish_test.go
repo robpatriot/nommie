@@ -172,7 +172,7 @@ func newPubRepo(t *testing.T, port string) *pubRepo {
 	root := repoRoot(t)
 	for _, f := range []string{
 		"scripts/publish-images", "scripts/publish-version",
-		"deploy/ask-registry", "deploy/pull-images", "deploy/check-version",
+		"deploy/scripts/ask-registry", "deploy/scripts/pull-images", "deploy/scripts/check-version",
 	} {
 		body, err := os.ReadFile(filepath.Join(root, f))
 		if err != nil {
@@ -465,7 +465,7 @@ func TestReleasePullImages(t *testing.T) {
 			t.Fatalf("removing the tag %s: %v\n%s", n, err, out)
 		}
 	}
-	if out, code := p.run(t, "deploy/pull-images", p.commit); code != 0 {
+	if out, code := p.run(t, "deploy/scripts/pull-images", p.commit); code != 0 {
 		t.Fatalf("pull-images: exit %d\n%s", code, out)
 	}
 	for i, n := range p.publicNames() {
@@ -476,7 +476,7 @@ func TestReleasePullImages(t *testing.T) {
 	}
 
 	mustDocker(t, "stop", reg.name)
-	out, code := p.run(t, "deploy/pull-images", p.commit)
+	out, code := p.run(t, "deploy/scripts/pull-images", p.commit)
 	if code != 0 {
 		t.Fatalf("registry stopped, every image on the host: exit %d\n%s", code, out)
 	}
@@ -487,7 +487,7 @@ func TestReleasePullImages(t *testing.T) {
 	if o, err := docker(30*time.Second, "rmi", p.publicNames()[3]); err != nil {
 		t.Fatalf("removing the tag %s: %v\n%s", p.publicNames()[3], err, o)
 	}
-	if out, code := p.run(t, "deploy/pull-images", p.commit); code != 1 {
+	if out, code := p.run(t, "deploy/scripts/pull-images", p.commit); code != 1 {
 		t.Errorf("registry stopped, the backend not on the host: exit %d, want 1\n%s", code, out)
 	}
 }
@@ -596,6 +596,35 @@ func TestReleaseBuildImagesPublic(t *testing.T) {
 		forgetTag(t, n)
 	}
 
+	// --check on a machine without the images fails, names each one and builds
+	// nothing.
+	wantCheckNames := func(label string, stderr string, names []string, phrase string) {
+		t.Helper()
+		for _, n := range names {
+			if !strings.Contains(stderr, "build-images: "+n+" "+phrase) {
+				t.Errorf("%s: standard error lacks %q:\n%s", label, "build-images: "+n+" "+phrase, stderr)
+			}
+		}
+	}
+	_, stderr, code := buildRun(t, work, "--check")
+	if code != 1 {
+		t.Errorf("--check with no image: exit %d, want 1\n%s", code, stderr)
+	}
+	wantCheckNames("--check with no image", stderr, local, "is not on this machine")
+	_, stderr, code = buildRun(t, work, "--public", "--check")
+	if code != 1 {
+		t.Errorf("--public --check with no image: exit %d, want 1\n%s", code, stderr)
+	}
+	wantCheckNames("--public --check with no image", stderr, public, "is not on this machine")
+	if strings.Contains(stderr, "fakeidp") {
+		t.Errorf("--public --check mentions the fake provider:\n%s", stderr)
+	}
+	for _, n := range append(append([]string{}, local...), public...) {
+		if imageExists(n) {
+			t.Errorf("%s exists after --check alone", n)
+		}
+	}
+
 	// Without --public: the local names, and none of the public ones.
 	stdout, stderr, code := buildRun(t, work)
 	if code != 0 {
@@ -649,9 +678,75 @@ func TestReleaseBuildImagesPublic(t *testing.T) {
 		t.Errorf("--public mentions the fake provider:\n%s", stderr)
 	}
 
+	// --check with every image present passes and prints the tag, as a build does.
+	stdout, stderr, code = buildRun(t, work, "--check")
+	if code != 0 {
+		t.Errorf("--check with every image: exit %d, want 0\n%s", code, stderr)
+	}
+	if strings.TrimSpace(stdout) != commit {
+		t.Errorf("--check: standard output %q; want the tag %s alone", stdout, commit)
+	}
+	wantCheckNames("--check", stderr, local, "is already built")
+	stdout, stderr, code = buildRun(t, work, "--public", "--check")
+	if code != 0 {
+		t.Errorf("--public --check with every image: exit %d, want 0\n%s", code, stderr)
+	}
+	if strings.TrimSpace(stdout) != commit {
+		t.Errorf("--public --check: standard output %q; want the tag %s alone", stdout, commit)
+	}
+	wantCheckNames("--public --check", stderr, public, "is already built")
+
+	// With every image present, a dirty checkout is still refused by --check,
+	// before any image is inspected: one line, naming no image.
+	untracked := filepath.Join(work, "untracked.txt")
+	if err := os.WriteFile(untracked, []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	const dirtyLine = "build-images: the checkout has uncommitted changes or untracked files, so it names no image that was built from it"
+	for _, args := range [][]string{{"--check"}, {"--public", "--check"}} {
+		stdout, stderr, code = buildRun(t, work, args...)
+		if code != 1 {
+			t.Errorf("%v with an untracked file: exit %d, want 1\n%s", args, code, stderr)
+		}
+		if strings.TrimSpace(stderr) != dirtyLine {
+			t.Errorf("%v with an untracked file: standard error %q; want the single line %q", args, stderr, dirtyLine)
+		}
+		if strings.TrimSpace(stdout) == commit {
+			t.Errorf("%v with an untracked file printed the tag", args)
+		}
+	}
+	if err := os.Remove(untracked); err != nil {
+		t.Fatal(err)
+	}
+
+	// With one image absent, --check fails naming that one alone, and does not
+	// build it.
+	if out, err := docker(30*time.Second, "rmi", local[3]); err != nil {
+		t.Fatalf("removing the tag %s: %v\n%s", local[3], err, out)
+	}
+	_, stderr, code = buildRun(t, work, "--check")
+	if code != 1 {
+		t.Errorf("--check with %s absent: exit %d, want 1\n%s", local[3], code, stderr)
+	}
+	wantCheckNames("--check with one absent", stderr, []string{local[3]}, "is not on this machine")
+	wantCheckNames("--check with one absent", stderr, append(append([]string{}, local[:3]...), local[4]), "is already built")
+	if imageExists(local[3]) {
+		t.Errorf("%s was built by --check", local[3])
+	}
+
+	// --check and --allow-dirty together are a usage error.
+	_, stderr, code = buildRun(t, work, "--check", "--allow-dirty")
+	if code != 2 {
+		t.Errorf("--check --allow-dirty: exit %d, want 2\n%s", code, stderr)
+	}
+
 	// --allow-dirty combines with it.
 	if err := os.WriteFile(filepath.Join(work, "untracked.txt"), []byte("x\n"), 0o644); err != nil {
 		t.Fatal(err)
+	}
+	_, stderr, code = buildRun(t, work, "--check", "--allow-dirty")
+	if code != 2 {
+		t.Errorf("--check --allow-dirty with an untracked file: exit %d, want 2\n%s", code, stderr)
 	}
 	stdout, stderr, code = buildRun(t, work, "--public", "--allow-dirty")
 	if code != 0 {

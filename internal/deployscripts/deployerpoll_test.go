@@ -10,8 +10,8 @@ import (
 	"testing"
 )
 
-// stubCommand stands for deploy/poll and deploy/status: it says how it was
-// called and what its process id is.
+// stubCommand stands for deploy/scripts/poll and deploy/scripts/status: it
+// says how it was called and what its process id is.
 const stubCommand = `#!/usr/bin/env bash
 echo "$(basename "$0") $*"
 echo "pid $$"
@@ -29,7 +29,7 @@ func (d *deployerStage) ranDeployer(extra []string, args ...string) ran {
 	d.tb.Helper()
 	var out bytes.Buffer
 	cmd, err := start(func() *exec.Cmd {
-		cmd := exec.Command(filepath.Join(d.deploy, "deployer"), args...)
+		cmd := exec.Command(filepath.Join(d.deploy, "scripts", "deployer"), args...)
 		cmd.Dir = d.root
 		cmd.Env = d.env(extra...)
 		cmd.Stdout = &out
@@ -53,8 +53,8 @@ func (d *deployerStage) ranDeployer(extra []string, args ...string) ran {
 func TestDeployerRunsPollAndStatusByExec(t *testing.T) {
 	t.Parallel()
 	d := newDeployerStage(t, wholeCommit, false)
-	d.write("deploy/poll", stubCommand, 0o755)
-	d.write("deploy/status", stubCommand, 0o755)
+	d.write("deploy/scripts/poll", stubCommand, 0o755)
+	d.write("deploy/scripts/status", stubCommand, 0o755)
 	for _, c := range []struct {
 		args []string
 		want string
@@ -85,8 +85,8 @@ func TestDeployerRunsPollAndStatusByExec(t *testing.T) {
 func TestDeployerPollAndStatusUsage(t *testing.T) {
 	t.Parallel()
 	d := newDeployerStage(t, wholeCommit, false)
-	d.write("deploy/poll", stubCommand, 0o755)
-	d.write("deploy/status", stubCommand, 0o755)
+	d.write("deploy/scripts/poll", stubCommand, 0o755)
+	d.write("deploy/scripts/status", stubCommand, 0o755)
 	for _, args := range [][]string{
 		{"poll"}, {"status"}, {"poll", "a", "b"}, {"status", "a", "b"}, {"status", "staging", "--once"},
 		{"deploy", "check", "--once"}, {"resume", "check", "--once"}, {"poll", "staging", "--frobnicate"},

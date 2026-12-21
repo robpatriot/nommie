@@ -54,7 +54,7 @@ func deployNamed(t *testing.T, folder, environment, tag string, extraEnv ...stri
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(folder, "deploy"), environment)
+	cmd := exec.CommandContext(ctx, filepath.Join(folder, "scripts", "deploy"), environment)
 	cmd.Dir = repoRoot(t)
 	cmd.Env = append(cmd.Environ(), "IMAGE_TAG="+tag)
 	cmd.Env = append(cmd.Env, extraEnv...)

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// statusWant is what deploy/status prints, line by line.
+// statusWant is what deploy/scripts/status prints, line by line.
 type statusWant struct {
 	environment, running, version, held, polling, accepts, highest, last, result string
 }

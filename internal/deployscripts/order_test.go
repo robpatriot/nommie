@@ -8,7 +8,7 @@ import (
 	"pgregory.net/rapid"
 )
 
-// orderIn runs deploy/order in a folder that is no git repository.
+// orderIn runs deploy/scripts/order in a folder that is no git repository.
 func orderIn(t testing.TB, args ...string) result {
 	t.Helper()
 	dir := t.TempDir()

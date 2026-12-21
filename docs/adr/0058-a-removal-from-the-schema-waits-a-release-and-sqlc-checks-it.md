@@ -1,6 +1,6 @@
 # 58. A removal from the schema waits a release, and sqlc checks it
 
-Status: accepted, on 2026-12-18
+Status: accepted, on 2026-12-18; amended on 2026-12-21
 
 ## Context
 During a deploy the old backend and the new one share one database, and the
@@ -23,8 +23,8 @@ deployed had stopped using it: removing waits one release.
   configuration has a `gen` section, so it has one, with `sqlc.yaml`'s
   options; it writes no file.
 - The base is the highest full version among the tags the checkout has,
-  ordered by `deploy/highest-version releases`. Candidates are passed over:
-  production accepts full versions alone. A named commit replaces it.
+  ordered by `deploy/scripts/highest-version releases`. Candidates are passed
+  over: production accepts full versions alone. A named commit replaces it.
 - The check uses no network. CI runs `scripts/fetch-release-tag` first,
   which lists the origin's tags and fetches the highest full version's
   alone, at depth 1 when the checkout is shallow and lacks its commit: a
