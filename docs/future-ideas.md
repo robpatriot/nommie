@@ -277,5 +277,5 @@ The bids and plays tables keep the data they would need.
 
 ## Private games
 
-Who may view a game would be decided again then: today every signed-in 
+Who may view a game would be decided: today every signed-in 
 user may view every game.
