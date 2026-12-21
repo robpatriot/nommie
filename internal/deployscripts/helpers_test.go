@@ -105,7 +105,6 @@ type repo struct {
 	origin  string
 	tmp     string // the scripts' TMPDIR
 	home    string
-	name    string // the environment a deploy-version test names
 	extra   []string
 	eng     *engine // the stand-in for docker, when a test has one
 	counter int

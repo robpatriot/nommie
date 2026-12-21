@@ -370,7 +370,7 @@ jobs:
 
   # Publishes the images the staging job built and tested, once every other
   # job has passed: an image in the registry is the proof that CI passed,
-  # which deploy/deploy-version asks for before it deploys. It builds
+  # which the deployer asks for before it deploys. It builds
   # nothing. A tag in the registry is written once (scripts/publish-images).
   publish:
     needs: [scope, checks, vulnerabilities, staging, release-test]
