@@ -152,10 +152,10 @@ Reopening any of these is a decision to raise first.
   `scripts/test e2e --browser -v -- --workers=1`. Each `scripts/test e2e`
   resets and restarts local staging, which is one for the whole machine,
   behind a lock.
-- **A deploy's step times:** `deploy/deploy` timestamps its log lines.
+- **A deploy's step times:** `deploy/scripts/deploy` timestamps its log lines.
   To redeploy the running staging,
-  `BACKEND_REPLICAS=2 IMAGE_TAG=<running tag> deploy/deploy local`. Read
-  the tag from `docker service inspect nommie-local_backend`.
+  `BACKEND_REPLICAS=2 IMAGE_TAG=<running tag> deploy/scripts/deploy local`.
+  Read the tag from `docker service inspect nommie-local_backend`.
 - **A changed deploy without a rebuild:** `docker tag` the four images
   under a new tag and deploy that tag. Remove the tags afterwards.
 - **Cold builds:** `--no-cache` gives each build an empty cache mount of

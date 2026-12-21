@@ -1,20 +1,20 @@
 # Only the files a deploy runs reach the builder: never a file of values, nor
 # the secrets of development.
 *
-!deploy/deployer
-!deploy/deploy
-!deploy/ask-site
-!deploy/lock
-!deploy/resume
-!deploy/values
-!deploy/order
-!deploy/pull-images
-!deploy/ask-registry
-!deploy/poll
-!deploy/status
-!deploy/environment-state
-!deploy/list-tags
-!deploy/highest-version
+!deploy/scripts/deployer
+!deploy/scripts/deploy
+!deploy/scripts/ask-site
+!deploy/scripts/lock
+!deploy/scripts/resume
+!deploy/scripts/values
+!deploy/scripts/order
+!deploy/scripts/pull-images
+!deploy/scripts/ask-registry
+!deploy/scripts/poll
+!deploy/scripts/status
+!deploy/scripts/environment-state
+!deploy/scripts/list-tags
+!deploy/scripts/highest-version
 !deploy/registry
 !deploy/public.env.example
 !deploy/Caddyfile
@@ -26,7 +26,7 @@
 !deploy/migrate.yaml
 !deploy/migrate.*.yaml
 !deploy/publish.yaml
-!deploy/monitoring
+!deploy/scripts/monitoring
 !deploy/monitoring.yaml
 !deploy/monitoring.*.yaml
 !deploy/grafana.ini

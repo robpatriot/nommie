@@ -69,13 +69,13 @@ func removeCheckValuesWhenDone(t *testing.T) {
 	})
 }
 
-// storeCheckValues stores values with the copy's deploy/values, as a person
-// does.
+// storeCheckValues stores values with the copy's deploy/scripts/values, as a
+// person does.
 func storeCheckValues(t *testing.T, folder, content string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(folder, "values"), checkEnvironment, "set")
+	cmd := exec.CommandContext(ctx, filepath.Join(folder, "scripts", "values"), checkEnvironment, "set")
 	cmd.Dir = repoRoot(t)
 	cmd.Stdin = strings.NewReader(content)
 	out, err := cmd.CombinedOutput()
@@ -106,7 +106,7 @@ func deployCheck(t *testing.T, folder string) (string, error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(folder, "deploy"), checkEnvironment)
+	cmd := exec.CommandContext(ctx, filepath.Join(folder, "scripts", "deploy"), checkEnvironment)
 	cmd.Dir = repoRoot(t)
 	cmd.Env = append(cmd.Environ(), "IMAGE_TAG=checktag",
 		"SITE_HOST=from-the-shell.example.test", "SITE_DNS_ZONE=example.test", "SITE_DNS_LABEL=shell",
@@ -264,7 +264,7 @@ func TestPublicDeployWithAValueMissingNamesItAndRunsNothing(t *testing.T) {
 func TestValuesStoredInTheSwarm(t *testing.T) {
 	folder := checkFolder(t, false)
 	example := exampleOf(t, folder)
-	values := filepath.Join(folder, "values")
+	values := filepath.Join(folder, "scripts", "values")
 	runValues := func(stdin string, args ...string) (string, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()

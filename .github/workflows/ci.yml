@@ -358,8 +358,8 @@ jobs:
             exit 1
           fi
 
-  # Monitoring (deploy/monitoring) beside local staging. No other job needs
-  # it, and it is no required check: monitoring is optional, and a fault
+  # Monitoring (deploy/scripts/monitoring) beside local staging. No other job
+  # needs it, and it is no required check: monitoring is optional, and a fault
   # in it, such as Docker Hub failing to serve an image, must not block a
   # merge or a publish. It runs only on a push to main that changes code:
   # it takes longer than the required checks, so a pull request would merge

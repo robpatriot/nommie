@@ -4,9 +4,9 @@
 #
 #   ask-site <address>        such as https://localhost:8443
 #
-# deploy/deploy runs it as the last step of a deploy, in a container of the
-# deployer's image on the network of the daemon's host, so that 127.0.0.1 is
-# that host wherever the deploy itself runs, and the request goes through
+# deploy/scripts/deploy runs it as the last step of a deploy, in a container of
+# the deployer's image on the network of the daemon's host, so that 127.0.0.1
+# is that host wherever the deploy itself runs, and the request goes through
 # the port the host publishes.
 #
 # Exit: 0 both answered, 1 not within the time, 2 usage error.

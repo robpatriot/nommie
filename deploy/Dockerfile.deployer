@@ -1,6 +1,7 @@
 # The deployer: the deploy/ folder of one commit, which deploys that
-# commit's images (deploy/deployer). scripts/build-images builds it from the
-# repository root, tagged like the backend, and passes the tag as COMMIT.
+# commit's images (deploy/scripts/deployer). scripts/build-images builds it
+# from the repository root, tagged like the backend, and passes the tag as
+# COMMIT.
 #
 # The scripts are written for bash and the GNU tools, which Debian has and
 # Docker's own Alpine image does not; the Docker command is copied from
@@ -23,4 +24,4 @@ WORKDIR /deploy
 # As root, the one image of this project that is: it holds the host's Docker
 # socket, which belongs to root and to a group whose number differs between
 # hosts, and holding it amounts to root on the host whatever the user.
-ENTRYPOINT ["/deploy/deployer"]
+ENTRYPOINT ["/deploy/scripts/deployer"]

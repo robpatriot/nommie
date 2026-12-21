@@ -23,7 +23,7 @@ the Postgres exporter, then tracing, and the first alerts).
    - the allowed email as a stored value of the environment, and the role
      rule built from it (on local staging it is written into
      `deploy/monitoring.local.yaml`);
-   - Grafana's client secret, which `deploy/monitoring` makes only for
+   - Grafana's client secret, which `deploy/scripts/monitoring` makes only for
      `local`;
    - the image-update open point below.
 
@@ -70,8 +70,8 @@ the Postgres exporter, then tracing, and the first alerts).
 - `docker stack deploy` ignores an option it does not support with only a
   warning; `security_opt` is one. Confirm hardening with `docker inspect`.
 - This machine's Docker defaults to the `local` log driver. The stacks set
-  `json-file`; the automatic deploy's container (`deploy/poll`) does not,
-  and Alloy reads it through the API all the same.
+  `json-file`; the automatic deploy's container (`deploy/scripts/poll`) does
+  not, and Alloy reads it through the API all the same.
 - Tecnativa's socket proxy allows every path under `/containers` once
   containers are on, `archive` and `export` included.
 

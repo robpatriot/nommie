@@ -2,7 +2,7 @@
 # Deploys an environment's newest version once it is in the registry, with
 # no command run on the machine:
 #
-#   deploy/poll <environment> [--once]
+#   deploy/scripts/poll <environment> [--once]
 #
 # It runs as the service nommie-<environment>_poller, from the deployer's
 # image of the version deployed, with the host's Docker socket. Every
@@ -10,12 +10,12 @@
 # exits 0, whatever it found. A look starts nothing, and says why, when:
 #
 #   - the environment is not deployed, or is held: deployed by a person,
-#     until deploy/resume (no registry is asked then);
+#     until deploy/scripts/resume (no registry is asked then);
 #   - the last automatic deploy's container is still running, or the
-#     environment's lock (deploy/lock) is taken;
+#     environment's lock (deploy/scripts/lock) is taken;
 #   - the registry's list of the backend's tags cannot be read
-#     (deploy/list-tags), or holds no version the environment accepts;
-#   - the highest version accepted (deploy/highest-version) was started
+#     (deploy/scripts/list-tags), or holds no version the environment accepts;
+#   - the highest version accepted (deploy/scripts/highest-version) was started
 #     automatically before, by the record below;
 #   - that version's deployer image cannot be pulled, or was built from the
 #     commit the backend runs now.
@@ -44,9 +44,9 @@
 #
 # Exit: 0 (--once); 2 usage error. Without --once it runs until stopped.
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
-usage() { echo "usage: deploy/poll <environment> [--once]" >&2; exit 2; }
+usage() { echo "usage: deploy/scripts/poll <environment> [--once]" >&2; exit 2; }
 
 [ $# -ge 1 ] && [ $# -le 2 ] || usage
 env_name=$1
@@ -67,8 +67,8 @@ interval=${POLL_INTERVAL:-60}
 [[ $interval =~ ^[1-9][0-9]*$ ]] ||
   { echo "poll: POLL_INTERVAL is a number of seconds above 0" >&2; exit 2; }
 
-# shellcheck source=deploy/environment-state
-. ./environment-state
+# shellcheck source=deploy/scripts/environment-state
+. scripts/environment-state
 registry=$(cat registry)
 
 work=$(mktemp -d)
@@ -135,7 +135,7 @@ look() {
   esac
   state=$(started_by) || { say "$unreachable"; return; }
   [ "$state" = automatic ] ||
-    { say "held: $env_name was deployed by a person; deploy/resume lifts the hold"; return; }
+    { say "held: $env_name was deployed by a person; deploy/scripts/resume lifts the hold"; return; }
 
   state=$(deploy_container_state) || { say "$unreachable"; return; }
   case ${state%% *} in
@@ -151,12 +151,12 @@ look() {
     2) say "$unreachable"; return ;;
   esac
 
-  if ! tags=$(./list-tags "$registry/nommie-backend" 2>"$work/error"); then
+  if ! tags=$(scripts/list-tags "$registry/nommie-backend" 2>"$work/error"); then
     word=$(head -n 1 "$work/error")
     say "$word: the registry's list of versions could not be read"
     return
   fi
-  highest=$(./highest-version "$ACCEPTS" <<<"$tags")
+  highest=$(scripts/highest-version "$ACCEPTS" <<<"$tags")
   [ -n "$highest" ] || { say "no version: the registry holds none that $env_name accepts ($ACCEPTS)"; return; }
   done_before=$(record) || { say "$unreachable"; return; }
   if [ "${done_before#* }" = "$highest" ]; then

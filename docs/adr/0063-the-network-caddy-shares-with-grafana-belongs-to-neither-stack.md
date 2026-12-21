@@ -1,6 +1,6 @@
 # 63. The network Caddy shares with Grafana belongs to neither stack
 
-Status: accepted, on 2026-12-19
+Status: accepted, on 2026-12-19; amended on 2026-12-21
 
 ## Context
 Grafana, in monitoring's stack, is reached through the site's Caddy, so
@@ -14,9 +14,9 @@ that will face the internet.
 
 ## Decision
 - The shared network is `nommie-<environment>-grafana`, an overlay network
-  of the swarm, named as external by both stacks. `deploy/deploy` and
-  `deploy/monitoring up` each make it when it is missing, and neither takes
-  a failure to make it as a fault when it then exists.
+  of the swarm, named as external by both stacks. `deploy/scripts/deploy` and
+  `deploy/scripts/monitoring up` each make it when it is missing, and neither
+  takes a failure to make it as a fault when it then exists.
 - Only Caddy and Grafana join it, and on local staging the fake identity
   provider, which Grafana signs in through.
 - Grafana reaches Loki on a network of monitoring's own,

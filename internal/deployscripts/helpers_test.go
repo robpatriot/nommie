@@ -79,15 +79,16 @@ func baseEnv(home string, extra ...string) []string {
 	return append(env, extra...)
 }
 
-// installScript copies a script of deploy/ into dir/deploy. It reads the file
-// itself, so that Go's test cache sees a change to the script.
+// installScript copies a script of deploy/scripts/ into dir/deploy/scripts.
+// It reads the file itself, so that Go's test cache sees a change to the
+// script.
 func installScript(tb testing.TB, dir, name string) string {
 	tb.Helper()
-	body, err := os.ReadFile(filepath.Join("..", "..", "deploy", name))
+	body, err := os.ReadFile(filepath.Join("..", "..", "deploy", "scripts", name))
 	if err != nil {
 		tb.Fatal(err)
 	}
-	folder := filepath.Join(dir, "deploy")
+	folder := filepath.Join(dir, "deploy", "scripts")
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		tb.Fatal(err)
 	}

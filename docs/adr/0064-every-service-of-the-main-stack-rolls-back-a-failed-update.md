@@ -1,6 +1,6 @@
 # 64. Every service of the main stack rolls back a failed update
 
-Status: accepted, on 2026-12-20; amended on 2026-12-20
+Status: accepted, on 2026-12-20; amended on 2026-12-20; amended on 2026-12-21
 
 ## Context
 When an update of a service fails, Swarm by default pauses it. A paused
@@ -22,8 +22,8 @@ the definition restores the label too.
   their update has, so that a backend is always serving. The other
   services keep Swarm's default order, stop-first, which Caddy needs for
   its ports. A rollback that itself fails pauses, Swarm's default.
-- `deploy/deploy` waits for a rollback to end, up to 120 seconds from when
-  it first sees one, holding the lock, then fails naming each service
+- `deploy/scripts/deploy` waits for a rollback to end, up to 120 seconds from
+  when it first sees one, holding the lock, then fails naming each service
   rolled back. An update or a rollback that stops paused fails the deploy
   as soon as no other service is rolling back.
 - A rollback-order deploy, which publishes the older front end before the

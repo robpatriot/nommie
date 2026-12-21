@@ -9,38 +9,40 @@
 #
 # Commands:
 #   deploy <environment> [--images-on-host]
-#                        deploy this commit's images (deploy/deploy). For a
-#                        public environment they are first brought to the
-#                        host from the registry (deploy/pull-images), whose
-#                        holding them is the proof that CI passed.
+#                        deploy this commit's images (deploy/scripts/deploy).
+#                        For a public environment they are first brought to the
+#                        host from the registry (deploy/scripts/pull-images),
+#                        whose holding them is the proof that CI passed.
 #                        --images-on-host asks no registry: every image must
 #                        be on the host already. Refused with
 #                        DEPLOY_STARTED_BY=automatic.
-#   resume <environment> lift the hold on the environment (deploy/resume)
+#   resume <environment> lift the hold on the environment
+#                        (deploy/scripts/resume)
 #   unlock <environment> remove a lock left by a deploy killed outright
-#                        (deploy/lock clear)
+#                        (deploy/scripts/lock clear)
 #   values <environment> show|set
 #                        show or store the environment's values
-#                        (deploy/values); set reads standard input, which
-#                        docker run passes on with -i
+#                        (deploy/scripts/values); set reads standard input,
+#                        which docker run passes on with -i
 #   status <environment> say where the environment stands: what runs,
 #                        whether it is held or polls, and how the last
-#                        automatic deploy ended (deploy/status)
+#                        automatic deploy ended (deploy/scripts/status)
 #   poll <environment> [--once]
 #                        deploy each new version the environment accepts
-#                        (deploy/poll): what the poller's service runs.
+#                        (deploy/scripts/poll): what the poller's service runs.
 #                        --once looks once and exits
 #   monitoring <environment> up|down|logs ...
 #                        start, stop or read the environment's monitoring
-#                        (deploy/monitoring), every argument passed on
+#                        (deploy/scripts/monitoring), every argument passed on
 #                        unchanged, logcli's flags included
 #
 # BACKEND_REPLICAS, DEPLOY_STARTED_BY, REGISTRY_USER and REGISTRY_PASSWORD
-# are read as deploy/deploy and deploy/pull-images read them, and ACCEPTS
-# and POLL_INTERVAL as deploy/poll reads them, passed with -e.
+# are read as deploy/scripts/deploy and deploy/scripts/pull-images read them,
+# and ACCEPTS and POLL_INTERVAL as deploy/scripts/poll reads them, passed with
+# -e.
 #
-# deploy sets DEPLOY_VERSION for deploy/deploy itself, from the name its
-# container was started under, which Docker gives: the tag when it is a
+# deploy sets DEPLOY_VERSION for deploy/scripts/deploy itself, from the name
+# its container was started under, which Docker gives: the tag when it is a
 # version, none for any other tag or none, unknown when Docker cannot say.
 # One passed with -e is not used. The container is found by $HOSTNAME,
 # which Docker sets to its short ID unless --hostname or --network host is
@@ -48,18 +50,18 @@
 #
 # Exit: that of the command; 2 usage error.
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 # The header, up to its first line that is not a comment.
-usage() { sed -n '2,/^[^#]/p' "./${0##*/}" | sed '$d; s/^# \{0,1\}//'; }
+usage() { sed -n '2,/^[^#]/p' "scripts/${0##*/}" | sed '$d; s/^# \{0,1\}//'; }
 usage_error() { [ $# -eq 0 ] || echo "deployer: $*" >&2; usage >&2; exit 2; }
 log() { printf '%s deployer: %s\n' "$(date +%T)" "$*" >&2; }
 
 # Monitoring's arguments are its own, flags included: they go to
-# deploy/monitoring before the flags below are checked.
+# deploy/scripts/monitoring before the flags below are checked.
 if [ "${1:-}" = monitoring ]; then
   shift
-  exec ./monitoring "$@"
+  exec scripts/monitoring "$@"
 fi
 
 images_on_host=0 once=0
@@ -94,7 +96,7 @@ case $command in
     if [ $images_on_host -eq 1 ]; then
       log "--images-on-host: no registry is asked; every image must be on the host already"
     elif [ "$env_name" != local ] && [[ $tag =~ ^[0-9a-f]{40}$ ]]; then
-      ./pull-images "$tag"
+      scripts/pull-images "$tag"
     fi
     # The label is informative only, so a deploy whose name Docker cannot
     # give still runs.
@@ -102,7 +104,7 @@ case $command in
       ref_tag=${ref##*/} ref_tag=${ref_tag%%@*}
       if [[ $ref_tag == *:* ]]; then ref_tag=${ref_tag##*:}; else ref_tag=; fi
       DEPLOY_VERSION=
-      if [ -n "$ref_tag" ] && [ "$(./highest-version candidates <<<"$ref_tag")" = "$ref_tag" ]; then
+      if [ -n "$ref_tag" ] && [ "$(scripts/highest-version candidates <<<"$ref_tag")" = "$ref_tag" ]; then
         DEPLOY_VERSION=$ref_tag
       fi
     else
@@ -110,35 +112,36 @@ case $command in
       DEPLOY_VERSION=unknown
     fi
     export DEPLOY_VERSION
-    # exec, so that deploy/deploy is process 1 and gets the stop signal.
-    IMAGE_TAG=$tag exec ./deploy "$env_name"
+    # exec, so that deploy/scripts/deploy is process 1 and gets the stop
+    # signal.
+    IMAGE_TAG=$tag exec scripts/deploy "$env_name"
     ;;
   resume)
     [ ${#args[@]} -eq 2 ] || usage_error
-    exec ./resume "${args[1]}"
+    exec scripts/resume "${args[1]}"
     ;;
   unlock)
     [ ${#args[@]} -eq 2 ] || usage_error
-    exec ./lock clear "${args[1]}"
+    exec scripts/lock clear "${args[1]}"
     ;;
   values)
     [ ${#args[@]} -eq 3 ] || usage_error
-    exec ./values "${args[1]}" "${args[2]}"
+    exec scripts/values "${args[1]}" "${args[2]}"
     ;;
   status)
     [ ${#args[@]} -eq 2 ] || usage_error
-    exec ./status "${args[1]}"
+    exec scripts/status "${args[1]}"
     ;;
   poll)
     [ ${#args[@]} -eq 2 ] || usage_error
-    if [ $once -eq 1 ]; then exec ./poll "${args[1]}" --once; fi
-    exec ./poll "${args[1]}"
+    if [ $once -eq 1 ]; then exec scripts/poll "${args[1]}" --once; fi
+    exec scripts/poll "${args[1]}"
     ;;
   ask-site)
-    # For deploy/deploy alone: its last check, run in a container of this
-    # image on the host's network.
+    # For deploy/scripts/deploy alone: its last check, run in a container of
+    # this image on the host's network.
     [ ${#args[@]} -eq 2 ] || usage_error
-    exec ./ask-site "${args[1]}"
+    exec scripts/ask-site "${args[1]}"
     ;;
   *) usage_error "unknown command: $command" ;;
 esac

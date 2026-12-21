@@ -12,8 +12,8 @@ import (
 	"time"
 )
 
-// Criterion 8: against the real registry, deploy/list-tags prints exactly the
-// tags pushed for an image, with a page size below their number.
+// Criterion 8: against the real registry, deploy/scripts/list-tags prints
+// exactly the tags pushed for an image, with a page size below their number.
 func TestReleaseListTags(t *testing.T) {
 	t.Parallel()
 	reg := startRegistry(t)
@@ -34,7 +34,7 @@ func TestReleaseListTags(t *testing.T) {
 	for _, page := range []string{"2", "1", "100"} {
 		t.Run("page size "+page, func(t *testing.T) {
 			env := append(relEnv(), "LIST_TAGS_PAGE="+page)
-			out, err := relRun(repoRoot(t), env, time.Minute, filepath.Join(repoRoot(t), "deploy", "list-tags"), image)
+			out, err := relRun(repoRoot(t), env, time.Minute, filepath.Join(repoRoot(t), "deploy", "scripts", "list-tags"), image)
 			if err != nil {
 				var exit *exec.ExitError
 				if errors.As(err, &exit) {

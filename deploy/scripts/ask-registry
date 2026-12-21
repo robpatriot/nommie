@@ -2,7 +2,7 @@
 # Asks a registry whether it holds an image, and prints its answer as one
 # line:
 #
-#   deploy/ask-registry <registry>/<name>:<tag>
+#   deploy/scripts/ask-registry <registry>/<name>:<tag>
 #
 #   present <digest>   the registry holds the tag; the manifest's digest
 #   absent             it answered that it does not (404)
@@ -26,7 +26,7 @@
 # Exit: 0 with an answer printed, 2 usage error.
 set -euo pipefail
 
-usage() { echo "usage: deploy/ask-registry <registry>/<name>:<tag>" >&2; exit 2; }
+usage() { echo "usage: deploy/scripts/ask-registry <registry>/<name>:<tag>" >&2; exit 2; }
 [ $# -eq 1 ] || usage
 image=$1
 host=${image%%/*}

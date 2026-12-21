@@ -47,8 +47,9 @@ active swarm and takes minutes. --deploy is the staging check, in Go;
 network path during play, with Playwright. --release deploys versions of a
 temporary repository through each commit's deployer, a rollback among
 them, then deploys again what staging ran before; CI runs it only on main.
---monitoring starts monitoring (deploy/monitoring) beside local staging,
-checks the logs it gathers, then stops it and removes its volumes.
+--monitoring starts monitoring (deploy/scripts/monitoring) beside local
+staging, checks the logs it gathers, then stops it and removes its
+volumes.
 
 Output: one line on success; failing tests and their errors on failure.
         With --verbose, everything the runner prints, then that one line.

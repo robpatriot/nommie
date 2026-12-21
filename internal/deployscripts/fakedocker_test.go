@@ -14,8 +14,8 @@ import (
 // statefulDocker stands for the docker command. It records every call in
 // DOCKER_LOG and keeps a swarm's configs and services as files under
 // DOCKER_STATE, so that the scripts' use of configs (the lock and the values)
-// can be run for real. It answers the questions deploy/deploy asks with fixed,
-// healthy answers, and is set through the environment:
+// can be run for real. It answers the questions deploy/scripts/deploy asks
+// with fixed, healthy answers, and is set through the environment:
 //
 //	DOCKER_HAVE          images on the host, space separated; `image inspect`
 //	                     succeeds for these alone
@@ -757,10 +757,10 @@ type stage struct {
 	eng    *engine
 }
 
-// realScripts are the scripts a stage holds as they are in deploy/.
+// realScripts are the scripts a stage holds as they are in deploy/scripts/.
 var realScripts = []string{
 	"deploy", "deployer", "lock", "values", "resume", "order", "pull-images",
-	"ask-registry", "ask-site", "public.env.example", "poll", "status",
+	"ask-registry", "ask-site", "poll", "status",
 	"environment-state", "list-tags", "highest-version",
 }
 
@@ -798,6 +798,7 @@ func newStage(tb testing.TB) *stage {
 		"stack.public.yaml":   "",
 		"migrate.yaml":        "",
 		"publish.yaml":        "",
+		"public.env.example":  readExample(tb),
 	} {
 		st.write("deploy/"+name, body, 0o644)
 	}
@@ -820,14 +821,15 @@ func (st *stage) env(extra ...string) []string {
 	return baseEnv(st.home, append(env, extra...)...)
 }
 
-// run runs a script of the stage's deploy/ folder from the stage's root.
+// run runs a script of the stage's deploy/scripts/ folder from the stage's
+// root.
 func (st *stage) run(stdin, script string, args ...string) result {
 	return st.runWith(nil, stdin, script, args...)
 }
 
 func (st *stage) runWith(extra []string, stdin, script string, args ...string) result {
 	st.tb.Helper()
-	return run(st.root, st.env(extra...), stdin, filepath.Join(st.deploy, script), args...)
+	return run(st.root, st.env(extra...), stdin, filepath.Join(st.deploy, "scripts", script), args...)
 }
 
 // runScripts runs a script of the stage's scripts/ folder.

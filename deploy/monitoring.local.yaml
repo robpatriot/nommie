@@ -1,8 +1,8 @@
 # Local staging's differences for monitoring: Grafana at
 # https://grafana.localhost:8443, signing in through the site's fake
 # identity provider, which serves Grafana as a client of its own. Its
-# credentials are throwaway: deploy/monitoring makes the secret, with the
-# value the provider is given in stack.local.yaml.
+# credentials are throwaway: deploy/scripts/monitoring makes the secret, with
+# the value the provider is given in stack.local.yaml.
 #
 # One email is let in, as Admin; the strict role rule refuses everyone
 # else, so no account is made for them. The login name is the provider's

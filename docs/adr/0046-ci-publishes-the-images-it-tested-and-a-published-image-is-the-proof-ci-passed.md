@@ -25,8 +25,8 @@ round it for when the API was down.
   three did, and is the check a pull request must pass and the one
   `publish` waits on.
 - A published image is the proof that CI passed. The deployer, through
-  `deploy/pull-images`, asks the registry for a commit's images and refuses
-  the deploy when any is absent or denied. Nothing asks GitHub's API.
+  `deploy/scripts/pull-images`, asks the registry for a commit's images and
+  refuses the deploy when any is absent or denied. Nothing asks GitHub's API.
 - A tag in the registry is written once. The publishing scripts ask whether
   a tag is there before writing it and leave it if so; an answer other
   than "absent" stops them. A run repeated after a partial publish adds

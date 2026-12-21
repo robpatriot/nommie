@@ -1,8 +1,8 @@
 # The main stack: every long-running service, defined once, with nothing
 # that differs between environments. stack.local.yaml, for local staging, or
 # stack.public.yaml, for every public environment, adds what does. Deploy
-# only with deploy/deploy, which holds the order of a deploy; the migration
-# and the publish step are stacks of their own, migrate.yaml and
+# only with deploy/scripts/deploy, which holds the order of a deploy; the
+# migration and the publish step are stacks of their own, migrate.yaml and
 # publish.yaml.
 #
 # Read from the deploy's environment: IMAGE_PREFIX, IMAGE_TAG, CADDY_TAG,
@@ -84,12 +84,12 @@ services:
     deploy:
       replicas: ${BACKEND_REPLICAS:-1}
       # Whether a person started the deploy, which holds the environment
-      # until deploy/resume. Set here, since a deploy of the stack replaces
-      # a label set any other way; manual when unsaid, so that a way of
-      # deploying that says nothing holds. A label under deploy belongs to
+      # until deploy/scripts/resume. Set here, since a deploy of the stack
+      # replaces a label set any other way; manual when unsaid, so that a way
+      # of deploying that says nothing holds. A label under deploy belongs to
       # the service, not its tasks, so changing it replaces none.
-      # The version the deploy was started as, for deploy/status: none for
-      # a deploy not of a version. A rollback restores it with the image.
+      # The version the deploy was started as, for deploy/scripts/status: none
+      # for a deploy not of a version. A rollback restores it with the image.
       labels:
         nommie.started-by: ${DEPLOY_STARTED_BY:-manual}
         nommie.version: ${DEPLOY_VERSION:-none}
@@ -129,8 +129,8 @@ services:
     logging: *logging
 
   poller:
-    # Deploys each new version the environment accepts (deploy/poll), from
-    # the deployer's image of the version deployed, so that every deploy
+    # Deploys each new version the environment accepts (deploy/scripts/poll),
+    # from the deployer's image of the version deployed, so that every deploy
     # replaces it. It has no replica unless the environment polls: a stack
     # cannot leave a service out. It listens to nothing. Swarm's default
     # update stops the old task before it starts the new one, so two pollers
@@ -153,8 +153,8 @@ networks:
     attachable: true
   grafana:
     # Shared with Grafana, of monitoring's stack. It belongs to neither
-    # stack: deploy/deploy and deploy/monitoring each make it when it is
-    # missing, so that either stack is removed without the other.
+    # stack: deploy/scripts/deploy and deploy/scripts/monitoring each make it
+    # when it is missing, so that either stack is removed without the other.
     name: ${STACK:?}-grafana
     external: true
 
