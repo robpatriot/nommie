@@ -16,11 +16,11 @@ concurrency:
 
 jobs:
   # A change to documents and the Claude Code setup alone runs only the
-  # checks made of documents. Every job but the gate still runs and skips its
-  # steps one by one: the ruleset on main requires checks and
-  # vulnerabilities, a required check that never reports blocks the merge,
-  # and one skipped as a whole counts as passed, even when the run was
-  # cancelled before it began. release-test and publish, which run only on
+  # checks made of documents. Every job but the gates still runs and skips
+  # its steps one by one: the ruleset on main requires checks,
+  # vulnerabilities and staging, a required check that never reports blocks
+  # the merge, and one skipped as a whole counts as passed, even when the
+  # run was cancelled before it began. release-test and publish, which run only on
   # main, are the exception: they are skipped as a whole, so that a change
   # to documents publishes no images.
   #
@@ -198,10 +198,16 @@ jobs:
         run: scripts/vuln
 
   # The whole stack on Swarm, from the production images, as local staging
-  # runs it on the development machine (docs/staging.md).
-  staging:
+  # runs it on the development machine (docs/staging.md). The images are
+  # built once, here, and the deploy check and the browser tests each test
+  # them on a staging of their own at the same time. On main, the publish
+  # job pushes these same images: built again, they could differ, since
+  # base images are pinned by tag.
+  staging-build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -211,36 +217,12 @@ jobs:
           fetch-depth: 2
       - id: scope
         run: scripts/ci-docs-only >> "$GITHUB_OUTPUT"
-      - if: steps.scope.outputs.docs_only != 'true'
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          # No cache: see the lint job.
-          cache: false
-      - if: steps.scope.outputs.docs_only != 'true'
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          package_json_file: web/package.json
-      # No cache: the lint job saves pnpm's, and a key is saved once, by
-      # the job that ends first.
-      - if: steps.scope.outputs.docs_only != 'true'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-      - if: steps.scope.outputs.docs_only != 'true'
-        run: pnpm --dir web install --frozen-lockfile
-      # The runner image has the libraries Chromium needs. If a later one
-      # does not, the browser fails to start; --with-deps installs them.
-      - if: steps.scope.outputs.docs_only != 'true'
-        run: pnpm --dir web exec playwright install --only-shell chromium
-      - if: steps.scope.outputs.docs_only != 'true'
-        run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
       # Caddy's image takes about a minute to build and changes only with
       # its Dockerfile, so it is kept in the cache, keyed by that file.
       # scripts/build-images builds it only when it is not loaded. A job
       # that fails saves nothing, and a pull request's cache serves that
       # pull request alone: after a change to the file, other pull requests
-      # and main build Caddy until a staging job on main passes.
+      # and main build Caddy until a staging-build job on main passes.
       - if: steps.scope.outputs.docs_only != 'true'
         id: caddy-image
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -250,38 +232,130 @@ jobs:
       - if: steps.scope.outputs.docs_only != 'true' && steps.caddy-image.outputs.cache-hit == 'true'
         run: docker load --quiet --input ~/caddy-image.tar
       # Without --allow-dirty, on a clean checkout: the build refuses
-      # nothing and tags by the commit. The check's own build then finds
-      # every image already built, and builds none.
+      # nothing and tags by the commit, the tags the test jobs look for.
       - if: steps.scope.outputs.docs_only != 'true'
         run: scripts/build-images
-      # On main, the images tested here are the ones the publish job
-      # pushes: built again, they could differ, since base images are
-      # pinned by tag. Saved before the tests, which may tag images.
-      - if: steps.scope.outputs.docs_only != 'true' && github.event_name == 'push'
+      - if: steps.scope.outputs.docs_only != 'true'
         run: |
           docker save --output ~/images.tar "nommie-backend:$GITHUB_SHA" "nommie-frontend:$GITHUB_SHA" \
-            "nommie-deployer:$GITHUB_SHA" \
+            "nommie-deployer:$GITHUB_SHA" "nommie-fakeidp:$GITHUB_SHA" \
             "nommie-caddy:$(sha256sum deploy/Dockerfile.caddy | cut -c1-12)"
-      # Saved by the cache step when the job ends.
-      - if: steps.scope.outputs.docs_only != 'true' && steps.caddy-image.outputs.cache-hit != 'true'
-        run: docker save --output ~/caddy-image.tar "nommie-caddy:$(sha256sum deploy/Dockerfile.caddy | cut -c1-12)"
+      # On main, kept long enough for a failed publish job to be run again.
       - if: steps.scope.outputs.docs_only != 'true'
-        run: scripts/test e2e
-      # Kept long enough for a failed publish job to be run again.
-      - if: steps.scope.outputs.docs_only != 'true' && github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: images
           path: ~/images.tar
-          retention-days: 7
+          retention-days: ${{ github.event_name == 'push' && 7 || 1 }}
           if-no-files-found: error
+      # Saved by the cache step when the job ends.
+      - if: steps.scope.outputs.docs_only != 'true' && steps.caddy-image.outputs.cache-hit != 'true'
+        run: docker save --output ~/caddy-image.tar "nommie-caddy:$(sha256sum deploy/Dockerfile.caddy | cut -c1-12)"
+
+  staging-deploy:
+    needs: staging-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # No cache: see the lint job.
+          cache: false
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+          path: ~/images
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        run: docker load --quiet --input ~/images/images.tar
+      # The job tests the images staging-build made and no others: a
+      # checkout made dirty, or an image missing, would have scripts/staging
+      # build its own.
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        run: scripts/build-images --check
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        run: scripts/test e2e --deploy
+
+  staging-browser:
+    needs: staging-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # No cache: see the lint job.
+          cache: false
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      # No cache: the lint job saves pnpm's, and a key is saved once, by
+      # the job that ends first.
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        run: pnpm --dir web install --frozen-lockfile
+      # The runner image has the libraries Chromium needs. If a later one
+      # does not, the browser fails to start; --with-deps installs them.
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        run: pnpm --dir web exec playwright install --only-shell chromium
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+          path: ~/images
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        run: docker load --quiet --input ~/images/images.tar
+      # As in staging-deploy.
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        run: scripts/build-images --check
+      # On a staging of its own, started fresh with two backends, as the
+      # browser tests need.
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        run: scripts/test e2e --browser
       # The browser test's trace of each page, kept when it fails.
-      - if: failure() && steps.scope.outputs.docs_only != 'true'
+      - if: failure() && needs.staging-build.outputs.docs_only != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-test-results
           path: web/test-results/
           if-no-files-found: ignore
+
+  # The check the ruleset requires for the three staging jobs, and the one
+  # publish waits on: see the checks job. A failed build skips both test
+  # jobs, which alone would count as passed.
+  staging:
+    needs: [staging-build, staging-deploy, staging-browser]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$NEEDS")
+          if [ -n "$failed" ]; then
+            echo "$failed" >&2
+            exit 1
+          fi
 
   # Monitoring (deploy/monitoring) beside local staging. No other job needs
   # it, and it is no required check: monitoring is optional, and a fault
@@ -307,7 +381,7 @@ jobs:
           cache: false
       - if: steps.scope.outputs.docs_only != 'true'
         run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
-      # Caddy's image, as the staging job keeps it. That job saves it.
+      # Caddy's image, as the staging-build job keeps it. That job saves it.
       - if: steps.scope.outputs.docs_only != 'true'
         id: caddy-image
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -321,7 +395,7 @@ jobs:
 
   # Whether a push to main changed only documents, for the conditions of
   # release-test and publish. A job's condition cannot run a step, and this one ends in
-  # seconds, so release-test still runs beside staging.
+  # seconds, so release-test still runs beside the staging jobs.
   scope:
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
@@ -358,7 +432,7 @@ jobs:
           # No cache: see the lint job.
           cache: false
       - run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
-      # Caddy's image, as the staging job keeps it. That job saves it.
+      # Caddy's image, as the staging-build job keeps it. That job saves it.
       - id: caddy-image
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -368,8 +442,8 @@ jobs:
         run: docker load --quiet --input ~/caddy-image.tar
       - run: scripts/test e2e --release
 
-  # Publishes the images the staging job built and tested, once every other
-  # job has passed: an image in the registry is the proof that CI passed,
+  # Publishes the images staging-build built and the staging jobs tested,
+  # once every other job has passed: an image in the registry is the proof that CI passed,
   # which deploy/deploy-version asks for before it deploys. It builds
   # nothing. A tag in the registry is written once (scripts/publish-images).
   publish:

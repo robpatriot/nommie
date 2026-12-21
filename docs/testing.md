@@ -86,9 +86,14 @@ exit codes.
   monitoring is optional, and a fault in it, such as Docker Hub failing to
   serve an image, must not block a merge or a publish. A failure shows as
   a red job and stops nothing.
-- The `staging` job, which runs the first two parts, has a budget of about
-  five minutes, so that it can be a required check. A new slow test goes
-  to `release-test` unless agreed otherwise.
+- CI builds the images once, in `staging-build`, and runs the first two
+  parts at the same time from that build: `staging-deploy` runs `--deploy`
+  and `staging-browser` runs `--browser`, each on a staging of its own.
+  Neither builds an image: `scripts/build-images --check` fails the job if
+  one is missing. The gate `staging` passes when all three have passed,
+  and is a required check. From the start of the run to the gate passing
+  the budget is about 3.5 minutes. A new slow test goes to `release-test`
+  unless agreed otherwise.
 - The browser tests need Chromium, installed once with
   `pnpm --dir web exec playwright install chromium`. When it fails, a trace
   of each page is left in the folder `test-results` of `web/`, which

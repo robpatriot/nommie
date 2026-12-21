@@ -27,25 +27,39 @@
 #                   registry's names (deploy/registry), and not the fake
 #                   provider: for a deploy by hand when the registry cannot
 #                   serve them.
+#   --check         build nothing: fail, naming each one, if any image this
+#                   checkout would ask for is not on the machine. For a job
+#                   given images built elsewhere, which must test those and
+#                   no others. Refuses a dirty checkout, as a build does.
 #
 # No image is tagged latest: a stack names the tag it runs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-allow_dirty=0 public=0
+allow_dirty=0 public=0 check=0
 for arg in "$@"; do
   case "$arg" in
     --allow-dirty) allow_dirty=1 ;;
     --public) public=1 ;;
-    -h | --help) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --check) check=1 ;;
+    -h | --help) sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "build-images: unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
+# A dirty tag holds the time of its build, so no image could match it.
+if [ $check -eq 1 ] && [ $allow_dirty -eq 1 ]; then
+  echo "build-images: --check and --allow-dirty cannot be given together" >&2
+  exit 2
+fi
 
 commit=$(git rev-parse HEAD)
 commit_time=$(git show -s --format=%ct HEAD)
 tag=$commit
 if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
+  if [ $check -eq 1 ]; then
+    echo "build-images: the checkout has uncommitted changes or untracked files, so it names no image that was built from it" >&2
+    exit 1
+  fi
   if [ $allow_dirty -eq 0 ]; then
     echo "build-images: the checkout has uncommitted changes or untracked files; commit them, or pass --allow-dirty to build the working tree" >&2
     exit 1
@@ -77,9 +91,11 @@ for target in "${wanted[@]}"; do
   if docker image inspect "${prefix}nommie-$target:$image_tag" >/dev/null 2>&1; then
     echo "build-images: ${prefix}nommie-$target:$image_tag is already built" >&2
   else
+    [ $check -eq 0 ] || echo "build-images: ${prefix}nommie-$target:$image_tag is not on this machine" >&2
     targets+=("$target")
   fi
 done
+[ $check -eq 0 ] || [ ${#targets[@]} -eq 0 ] || exit 1
 if [ ${#targets[@]} -gt 0 ]; then
   echo "build-images: building ${targets[*]} at $tag" >&2
   IMAGE_PREFIX=$prefix IMAGE_TAG=$tag COMMIT_TIME=$commit_time CADDY_TAG=$caddy_tag GO_VERSION=$go_version NODE_VERSION=$node_version PNPM_VERSION=$pnpm_version \

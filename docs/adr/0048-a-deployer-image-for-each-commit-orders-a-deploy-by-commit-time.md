@@ -1,6 +1,6 @@
 # 48. A deployer image for each commit, and a deploy ordered by commit time
 
-Status: accepted, on 2026-12-17
+Status: accepted, on 2026-12-17; amended on 2026-12-21
 
 ## Context
 A deploy ran from a checkout on the host: `deploy/deploy-version` cloned
@@ -56,4 +56,4 @@ after it.
   it, nor by `deploy/deploy-version`.
 - An image published before the label has no commit time: the first deploy
   from one uses the ordinary order and says so.
-- Building the deployer adds about ten seconds to CI's `staging` job.
+- Building the deployer adds about ten seconds to CI's `staging-build` job.

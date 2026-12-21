@@ -620,7 +620,8 @@ The poller logs a line only when what it finds changes.
 
 CI publishes a commit's images to GitHub's container registry (GHCR) only
 once every job of its push to `main` has passed: the `publish` job pushes
-the images the `staging` job built and tested, and builds nothing. A
+the images `staging-build` built and `staging-deploy` and
+`staging-browser` tested, and builds nothing. A
 published image is therefore the proof that CI passed, and is the only one
 a deploy asks for. A merge is no evidence: work merges before
 `release-test`, which deploys versions on local staging, has run. A commit

@@ -13,17 +13,18 @@ ci      Reads the newest qualifying run of the CI workflow: on main by
         default, or the pull request runs of --branch NAME. A run
         qualifies when it has completed and was not cancelled, changed
         more than documents, and restored warm caches (the Go caches of
-        lint and backend-tests, and Caddy's image in staging). A failed
+        lint and backend-tests, and Caddy's image in staging-build). A failed
         run qualifies. Of the 20 newest runs, the newer ones passed over
         are listed with their reason. --run ID reads that run whatever it
         is, and lists what keeps it from qualifying.
 
 local   Runs the test steps of each CI job on this machine, one job at a
-        time: backend-tests, lint, vulnerabilities, staging, release-test,
-        monitoring, or only the JOBs named. backend-tests runs pinned to
-        four cores when the machine has as many. A job not run keeps its
-        earlier figures. Local staging's image build is part of each
-        scripts/test e2e step.
+        time: backend-tests, lint, vulnerabilities, staging-deploy,
+        staging-browser, release-test, monitoring, or only the JOBs
+        named. backend-tests runs pinned to four cores when the machine
+        has as many. A job not run keeps its earlier figures. Local
+        staging's image build is part of each scripts/test e2e step, which
+        starts staging afresh.
 
 Files, under .test-timings/ (gitignored):
   timings.md      the table of CI and local times, and the slowest Go
@@ -58,7 +59,7 @@ stop() {
 }
 trap 'stop 130' INT
 trap 'stop 143' TERM HUP
-LOCAL_JOBS=(backend-tests lint vulnerabilities staging release-test monitoring)
+LOCAL_JOBS=(backend-tests lint vulnerabilities staging-deploy staging-browser release-test monitoring)
 
 # Each local job's test steps, one command a line, as CI runs them, with
 # --verbose where the output gives each test's time.
@@ -67,7 +68,8 @@ job_steps() {
     backend-tests) echo 'scripts/test backend --verbose' ;;
     lint) printf '%s\n' scripts/lint 'scripts/test frontend' ;;
     vulnerabilities) echo scripts/vuln ;;
-    staging) echo 'scripts/test e2e --verbose' ;;
+    staging-deploy) echo 'scripts/test e2e --deploy --verbose' ;;
+    staging-browser) echo 'scripts/test e2e --browser --verbose' ;;
     release-test) echo 'scripts/test e2e --release --verbose' ;;
     monitoring) echo 'scripts/test e2e --monitoring --verbose' ;;
   esac
@@ -226,7 +228,7 @@ run_reasons() {
     grep -qF "Cache restored from key: $key" <<<"$log" || cold=1
   done
   # That step runs only when Caddy's image came from the cache.
-  jq -e 'first(.jobs[] | select(.name == "staging") | .steps[]
+  jq -e 'first(.jobs[] | select(.name == "staging-build") | .steps[]
       | select((.name | startswith("Run docker load")) and .conclusion != "skipped"))' \
     <<<"$jobs" >/dev/null || cold=1
   [ $cold -eq 0 ] || reasons+=$'cold cache\n'

@@ -16,18 +16,18 @@ tests and browser tests of each local run. `ci --branch NAME` reads a pull
 request's run instead, to compare with `main` before a merge. The file does
 not show CI's times by test: its logs hold only `scripts/test`'s summary.
 Locally each `scripts/test e2e` step builds the images through local
-staging, where CI builds them in a step of their own, so the local
-`staging` row includes a build and `scripts/build-images` has no local
-figure. Each half is one run: times vary by several seconds from run to
+staging, where CI builds them once in `staging-build`, so the local
+`staging-deploy` and `staging-browser` rows each include a build and
+`scripts/build-images` has no local figure. Each half is one run: times vary by several seconds from run to
 run ("Ways to measure").
 
-**What gates a run.** The ruleset on `main` requires only `checks` (`lint`
-and `backend-tests`) and `vulnerabilities`, so a merge waits on the slower
-of `backend-tests` and `lint`. `staging` is no required check: a failure
-there shows only on `main`, where it stops `publish`. On `main`, `publish`
-waits on every job but `monitoring`, so the run that matters is the slower
-of `release-test` and `staging`, then `publish`. Nothing waits on
-`monitoring`.
+**What gates a run.** The ruleset on `main` requires `checks` (`lint` and
+`backend-tests`), `vulnerabilities` and `staging` (`staging-build`, then
+`staging-deploy` and `staging-browser` at once), so a merge waits on the
+slowest of `backend-tests`, `lint` and the staging jobs, whose budget is
+about 3.5 minutes. On `main`, `publish` waits on every job but
+`monitoring`, so the run that matters is the slower of `release-test` and
+`staging`, then `publish`. Nothing waits on `monitoring`.
 
 **Local runs are a fair proxy by relative size.** The end-to-end suites wait
 on Docker, deploys and time limits rather than on CPU, so they take about as
@@ -42,10 +42,11 @@ CI has.
   brings monitoring up from nothing twice, in `UpDeploysTheStack` and
   `UpMakesTheMissingSecret`; most of each other large test is waiting for
   a line to reach Loki.
-- **End to end:** starting staging, then the Go deploy check, one test
-  after another and mostly waits for Swarm to settle, then the browser
-  tests, paced by the whole-game test. Each end-to-end job resets and
-  starts staging afresh, three times on `main`.
+- **End to end:** building the images once, then two jobs at once, each
+  starting staging from them: one runs the Go deploy check, one test
+  after another and mostly waits for Swarm to settle; the other the
+  browser tests, paced by the whole-game test. Each end-to-end job resets
+  and starts staging afresh, four times on `main`.
 - **Backend:** the unit tier is paced by `internal/deployscripts` ahead of
   `internal/ai`, and takes several times as long with an empty build
   cache; the integration tier is paced by `internal/api`. On CI the step
@@ -73,8 +74,6 @@ CI has.
 
 ## Open
 
-- Whether `staging` should be a required check, and if so, whether to split
-  it in two: the deploy check and the browser part.
 - Whether the server should leave small answers uncompressed in production
   (`connect.WithCompressMinBytes`): a change of behaviour.
 - A run's peak of test databases and connections. `scripts/databases`,
