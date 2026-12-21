@@ -5,14 +5,13 @@ import type { Person } from "./players";
  * Creates a game through the host's lobby and sets its table: the guest
  * seated by the "Join" of the game's card in their lobby, two AI players,
  * both people ready. It ends with the host's
- * "Start game" button enabled, and does not press it. Returns the game's
- * name.
+ * "Start game" button enabled, and does not press it.
  *
  * A room action based on a version the other person's action has just
  * moved on is refused, so each person's action is seen to reach the other
  * person's page before the other acts.
  */
-export async function setTable(host: Person, guest: Person): Promise<string> {
+export async function setTable(host: Person, guest: Person): Promise<void> {
   // The host's name is new on each run, so the table's is too.
   const table = `${host.name} table`;
   await host.page.getByRole("button", { name: "Create game" }).click();
@@ -48,5 +47,4 @@ export async function setTable(host: Person, guest: Person): Promise<string> {
   await expect(
     host.page.getByRole("button", { name: "Start game" }),
   ).toBeEnabled();
-  return table;
 }
