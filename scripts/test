@@ -43,8 +43,9 @@ e2e is the whole app as deployed, tested from outside. It resets local
 staging and starts it with two backends from the working tree, once
 however many parts run, runs them and leaves staging running. It needs an
 active swarm and takes minutes. --deploy is the staging check, in Go;
---browser plays a whole game in a real browser, and cuts one person's
-network path during play, with Playwright. --release deploys versions of a
+--browser plays two rounds of a game in a real browser, with a player on
+each backend, and cuts one person's network path during play, with
+Playwright. --release deploys versions of a
 temporary repository through each commit's deployer, a rollback among
 them, then deploys again what staging ran before; CI runs it only on main.
 --monitoring starts monitoring (deploy/scripts/monitoring) beside local

@@ -506,14 +506,16 @@ refuses a static import of one from the app.
   click that counts itself (`detail: 1`); a key on a button is one that
   does not, as in a browser.
 - The browser test (`web/e2e/`, run by `scripts/test e2e --browser`, see
-  `docs/testing.md`) plays a whole game on local staging: two people, each
-  in a browser of their own, and two AI players. The host creates the game
+  `docs/testing.md`) plays two rounds of a game on local staging: two
+  people, each in a browser of their own, and two AI players. The host creates the game
   through the lobby's dialog, and the guest, in the lobby, takes a seat by
   the "Join" of the game's card. Before the game starts it
   reads from the backends' `stream opened` lines which backend holds each
   person's game stream, and moves one person's by leaving the game's page
   and coming back until the two differ, so every move reaches one of them
   through the other backend. It plays through the page's own controls,
-  knowing no rule of the game, ends each pause with a key, and checks that
-  both pages reach Game Over with the same scores, with no error toast,
-  no "reconnecting" and no stream reopened on the way.
+  knowing no rule of the game, ends each pause with a key, and stops once
+  both pages show round 3. It checks that both show the same scores, with
+  no error toast, no "reconnecting" and no stream reopened on the way.
+  The end of a game is left to the API's whole-game test and the pages'
+  own tests.

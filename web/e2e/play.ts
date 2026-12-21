@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 /** How long a page may wait for its next turn: the other person's and the AI players' moves. */
 const TURN_LIMIT = 60_000;
 
-/** The bids tried in order: one of them is always allowed (see playGame). */
+/** The bids tried in order: one of them is always allowed (see playUntil). */
 const BIDS = [1, 0, 2];
 
 /**
@@ -35,20 +35,12 @@ function controls(page: Page) {
 
 /**
  * Plays the viewer's part of a game through the page's own controls until
- * the Game Over page shows. It holds no rule of the game: it takes the
- * first card the page offers and the first trump tile, and bids 1, then 0,
- * then 2, taking the first the page does not mark invalid. Of those one is
- * always allowed: the limit on bids of 0 bars only 0, the dealer's sum bars
- * one value, and the smallest hand has two cards.
- */
-export function playGame(page: Page): Promise<void> {
-  return playUntil(page, page.getByText("Game complete", { exact: true }));
-}
-
-/**
- * Plays the page's part as playGame does until `until` is visible. It looks
- * for `until` before every action, so a page that already shows it makes no
- * move.
+ * `until` is visible. It holds no rule of the game: it takes the first card
+ * the page offers and the first trump tile, and bids 1, then 0, then 2,
+ * taking the first the page does not mark invalid. Of those one is always
+ * allowed: the limit on bids of 0 bars only 0, the dealer's sum bars one
+ * value, and the smallest hand has two cards. It looks for `until` before
+ * every action, so a page that already shows it makes no move.
  *
  * A held trick or round is ended with a key, as a person may, rather than
  * waited out.
@@ -79,7 +71,7 @@ export async function playUntil(page: Page, until: Locator): Promise<void> {
 
 /**
  * Makes the one move the page asks for (a bid, a choice of trumps or a
- * card) as playGame makes it, and returns once the page shows it made. It
+ * card) as playUntil makes it, and returns once the page shows it made. It
  * ends no hold and makes no second move. It must be the viewer's turn.
  */
 export async function makeMove(page: Page): Promise<void> {
@@ -113,7 +105,7 @@ export async function makeMove(page: Page): Promise<void> {
 
 /**
  * Fills the bid field with the first of 1, 0 and 2 that the page does not
- * mark invalid (see playGame), and submits nothing.
+ * mark invalid (see playUntil), and submits nothing.
  */
 export async function fillBid(page: Page): Promise<void> {
   const field = page.getByLabel("Your bid");

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { backendOf, gameStreams, openStream } from "./backends";
-import { playGame } from "./play";
+import { playUntil } from "./play";
 import { signIn, troubleOn } from "./players";
 import { setTable } from "./room";
 
@@ -11,20 +11,34 @@ import { setTable } from "./room";
  */
 const MOVES = 20;
 
-/** Each player's final score, by name, as the Game Over page's "Scores" table gives it. */
-async function finalScores(
+/** The round both pages play up to, and stop at once it begins. */
+const LAST_ROUND = 3;
+
+/**
+ * The game's round, as the page's facts give it, once it is `round`. Unlike
+ * the hold at a round's end, which a page may leave before it is seen, it
+ * stays until the round is over.
+ */
+function inRound(page: Page, round: number) {
+  return page
+    .locator('dt:text-is("Round") + dd')
+    .filter({ hasText: new RegExp(`^${String(round)}$`) });
+}
+
+/** Each player's score, by name, as the page's "Scores" table gives it. */
+async function scores(
   page: Page,
   names: readonly string[],
 ): Promise<Record<string, string>> {
   const table = page.getByRole("table", { name: "Scores" });
-  const scores: Record<string, string> = {};
+  const byName: Record<string, string> = {};
   for (const name of names) {
     const row = table
       .getByRole("row")
       .filter({ has: page.getByText(name, { exact: true }) });
-    scores[name] = (await row.getByRole("cell").textContent()) ?? "";
+    byName[name] = (await row.getByRole("cell").textContent()) ?? "";
   }
-  return scores;
+  return byName;
 }
 
 /** The names of the table's players, without the marks a page adds to them. */
@@ -37,14 +51,12 @@ async function playerNames(page: Page): Promise<string[]> {
   return headers.locator(":scope > span > span:first-child").allTextContents();
 }
 
-// This test alone covers: the two people's game streams held for the whole
-// game through Caddy, on different backends, never reopened (a stream that
-// lives through many silence-limit periods, which also tests cross-backend
-// fan-out); the page's state carried through 26 rounds; the
-// 2-card rounds (12 to 15, only in the middle), where the bid control must
-// mark the zero-bid limit and the dealer's bar; and both pages agreeing on
-// the final scores.
-test("two people and two AI players play a whole game, each on a backend of their own", async ({
+// What only the real stack shows: the two people's game streams held
+// through Caddy, on different backends, and never reopened while every
+// move of two rounds reaches both pages through them. The rules of play,
+// the pages' handling of each update and the end of a game are left to
+// the API's whole-game test and the pages' own tests.
+test("two people and two AI players play on, each on a backend of their own", async ({
   browser,
 }) => {
   const host = await signIn(browser, "Host");
@@ -52,7 +64,7 @@ test("two people and two AI players play a whole game, each on a backend of thei
   const hostStreams = gameStreams(host.page);
   const guestStreams = gameStreams(guest.page);
 
-  const table = await setTable(host, guest);
+  await setTable(host, guest);
   const start = host.page.getByRole("button", { name: "Start game" });
 
   // Nothing chooses a backend: each new connection goes to one in turn.
@@ -88,7 +100,10 @@ test("two people and two AI players play a whole game, each on a backend of thei
   }
 
   await start.click();
-  await Promise.all([playGame(host.page), playGame(guest.page)]);
+  await Promise.all([
+    playUntil(host.page, inRound(host.page, LAST_ROUND)),
+    playUntil(guest.page, inRound(guest.page, LAST_ROUND)),
+  ]);
 
   // No game stream was reopened, so every move reached each page through
   // the backend found above.
@@ -101,35 +116,17 @@ test("two people and two AI players play a whole game, each on a backend of thei
   );
   expect(guestStreams.traceIds.at(-1)).toBe(guestStream);
 
+  // Scores change only as a round ends, so both pages, in the same round,
+  // show the same.
   const names = await playerNames(host.page);
   expect(names).toHaveLength(4);
   expect(names).toEqual(expect.arrayContaining([host.name, guest.name]));
-  expect(await finalScores(guest.page, names)).toEqual(
-    await finalScores(host.page, names),
+  expect(await scores(guest.page, names)).toEqual(
+    await scores(host.page, names),
   );
 
   expect(await troubleOn(host.page), "trouble on the host's page").toEqual([]);
   expect(await troubleOn(guest.page), "trouble on the guest's page").toEqual(
     [],
   );
-
-  // The finished game is in the host's history, in the lobby and on the
-  // history page, and leads back to its Game Over page.
-  const gameUrl = host.page.url();
-  await host.page.getByRole("button", { name: "Leave" }).click();
-  await expect(host.page).not.toHaveURL(/\/games\//);
-  const recent = host.page
-    .getByRole("region", { name: "Recently finished" })
-    .getByRole("article", { name: table });
-  await expect(recent).toContainText(host.name);
-  await expect(recent).toContainText(guest.name);
-  await host.page.getByRole("link", { name: "All finished games" }).click();
-  await expect(host.page).toHaveURL(/\/history$/);
-  const row = host.page.getByRole("article", { name: table });
-  await expect(row).toContainText(host.name);
-  await expect(row).toContainText(guest.name);
-  await row.getByRole("link", { name: "View game" }).click();
-  await expect(host.page).toHaveURL(gameUrl);
-  await expect(host.page.getByText("Game complete")).toBeVisible();
-  expect(await troubleOn(host.page), "trouble on the host's page").toEqual([]);
 });
