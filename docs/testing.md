@@ -82,11 +82,12 @@ exit codes.
   code, and never on a pull request: it is slow, and a commit's images are
   published only once its run has passed it (`docs/deployment.md`,
   "Publishing").
-- CI's `monitoring` job runs `--monitoring` on every change that is not
-  documents alone. No other job needs it, and it is not a required check:
-  monitoring is optional, and a fault in it, such as Docker Hub failing to
-  serve an image, must not block a merge or a publish. A failure shows as
-  a red job and stops nothing.
+- CI's `monitoring` job runs `--monitoring` on a push to `main` that
+  changes code, and never on a pull request. No other job needs it, and it
+  is not a required check: monitoring is optional, and a fault in it, such
+  as Docker Hub failing to serve an image, must not block a merge or a
+  publish. A failure shows as a red job on `main` and stops nothing; it is
+  fixed in a pull request of its own.
 - CI builds the images once, in `staging-build`, and runs the first two
   parts at the same time from that build: `staging-deploy` runs `--deploy`
   and `staging-browser` runs `--browser`, each on a staging of its own.

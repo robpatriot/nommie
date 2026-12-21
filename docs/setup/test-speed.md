@@ -27,7 +27,8 @@ run ("Ways to measure").
 slowest of `backend-tests`, `lint` and the staging jobs, whose budget is
 about 3.5 minutes. On `main`, `publish` waits on every job but
 `monitoring`, so the run that matters is the slower of `release-test` and
-`staging`, then `publish`. Nothing waits on `monitoring`.
+`staging`, then `publish`. Nothing waits on `monitoring`, which runs only
+on `main`.
 
 **Local runs are a fair proxy by relative size.** The end-to-end suites wait
 on Docker, deploys and time limits rather than on CPU, so they take about as
