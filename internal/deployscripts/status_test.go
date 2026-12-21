@@ -9,12 +9,50 @@ import (
 
 // statusWant is what deploy/scripts/status prints, line by line.
 type statusWant struct {
-	environment, running, version, held, polling, accepts, highest, last, result string
+	environment, running, version, held, polling, highest, last, result string
+	registry, backends, secrets, values                                 string
+	// site is the SITE_ rows, each ending in a newline.
+	site string
 }
 
 func (w statusWant) String() string {
-	return fmt.Sprintf("environment: %s\nrunning: %s\nversion: %s\nheld: %s\npolling: %s\naccepts: %s\nhighest: %s\nlast automatic: %s\nlast automatic result: %s\n",
-		w.environment, w.running, w.version, w.held, w.polling, w.accepts, w.highest, w.last, w.result)
+	return fmt.Sprintf("environment: %s\nrunning: %s\nversion: %s\nheld: %s\npolling: %s\nhighest: %s\nlast automatic: %s\nlast automatic result: %s\nregistry: %s\nbackends: %s\nsecrets: %s\nvalues: %s\n%s",
+		w.environment, w.running, w.version, w.held, w.polling, w.highest, w.last, w.result,
+		w.registry, w.backends, w.secrets, w.values, w.site)
+}
+
+// siteRows is the SITE_ rows of the example's values, in its order, with
+// these values in place of the example's; the allowlist as a count alone.
+// The stage's stack.public.yaml passes nothing, so no row has an arrow.
+func siteRows(tb testing.TB, overrides map[string]string) string {
+	tb.Helper()
+	var out strings.Builder
+	for _, name := range exampleVariables(tb) {
+		if !strings.HasPrefix(name, "SITE_") {
+			continue
+		}
+		value := exampleValues(tb)[name]
+		if name == "SITE_ALLOWED_EMAILS" {
+			value = "2 entries"
+		}
+		if o, ok := overrides[name]; ok {
+			value = o
+		}
+		out.WriteString(name + ": " + value + "\n")
+	}
+	return out.String()
+}
+
+// exampleValues are the NAME=value lines of the example.
+func exampleValues(tb testing.TB) map[string]string {
+	tb.Helper()
+	out := map[string]string{}
+	for _, line := range strings.Split(readExample(tb), "\n") {
+		if name, value, ok := strings.Cut(line, "="); ok && !strings.HasPrefix(line, "#") && name != "" {
+			out[name] = value
+		}
+	}
+	return out
 }
 
 // statusStage is a poll stage with the values stored (SITE_ACCEPTS releases)
@@ -50,10 +88,14 @@ func (p *pollStage) labelledBackend(labels ...string) {
 	})
 }
 
-func baseWant() statusWant {
+// baseWant is the stage as newStatusStage makes it: the backend has two
+// replicas, and the empty stack files name no secret and pass no value.
+func baseWant(p *pollStage) statusWant {
 	return statusWant{
-		environment: plEnv, running: "run0", version: "unknown", held: "no", polling: "on", accepts: "releases",
+		environment: plEnv, running: "run0", version: "unknown", held: "no", polling: "on",
 		highest: "v2027.3.1", last: "none", result: "-",
+		registry: strings.TrimSuffix(p.prefix, "/"), backends: "2", secrets: "all present", values: "stored",
+		site: siteRows(p.tb, nil),
 	}
 }
 
@@ -72,44 +114,49 @@ func TestStatusLines(t *testing.T) {
 			p.eng.setService(plBackend, service{
 				Image: p.prefix + "nommie-backend:run0" + digest, Labels: []string{"nommie.started-by=automatic"}, Replicas: 1, Running: 1,
 			})
-		}, func(w *statusWant) {}},
-		{"held by a person", func(p *pollStage) { p.backend("run0", "manual", 1) }, func(w *statusWant) { w.held = "yes" }},
-		{"held, with no label", func(p *pollStage) { p.backend("run0", "", 1) }, func(w *statusWant) { w.held = "yes" }},
+		}, func(w *statusWant) { w.backends = "1" }},
+		{"held by a person", func(p *pollStage) { p.backend("run0", "manual", 1) }, func(w *statusWant) { w.held, w.backends = "yes", "1" }},
+		{"held, with no label", func(p *pollStage) { p.backend("run0", "", 1) }, func(w *statusWant) { w.held, w.backends = "yes", "1" }},
 		{"no backend", func(p *pollStage) {
 			p.eng.set("DOCKER_SERVICES", "kept")
 			p.eng.removeService(plBackend)
-		}, func(w *statusWant) { w.running, w.version, w.held = "nothing", "-", "-" }},
+		}, func(w *statusWant) {
+			w.running, w.version, w.held, w.registry, w.backends = "nothing", "-", "-", "-", "-"
+		}},
 		{"the backend has a version label", func(p *pollStage) {
 			p.labelledBackend("nommie.started-by=automatic", "nommie.version=v2027.3.1")
-		}, func(w *statusWant) { w.version = "v2027.3.1" }},
+		}, func(w *statusWant) { w.version, w.backends = "v2027.3.1", "1" }},
 		{"the version label of a candidate", func(p *pollStage) {
 			p.labelledBackend("nommie.started-by=automatic", "nommie.version=v2027.3.2-rc.1")
-		}, func(w *statusWant) { w.version = "v2027.3.2-rc.1" }},
+		}, func(w *statusWant) { w.version, w.backends = "v2027.3.2-rc.1", "1" }},
 		{"the version label is none", func(p *pollStage) {
 			p.labelledBackend("nommie.started-by=automatic", "nommie.version=none")
-		}, func(w *statusWant) { w.version = "none" }},
+		}, func(w *statusWant) { w.version, w.backends = "none", "1" }},
 		{"the version label is unknown", func(p *pollStage) {
 			p.labelledBackend("nommie.started-by=automatic", "nommie.version=unknown")
-		}, func(w *statusWant) { w.version = "unknown" }},
+		}, func(w *statusWant) { w.version, w.backends = "unknown", "1" }},
 		{"a version label and a hold", func(p *pollStage) {
 			p.labelledBackend("nommie.started-by=manual", "nommie.version=v2027.3.1")
-		}, func(w *statusWant) { w.version, w.held = "v2027.3.1", "yes" }},
+		}, func(w *statusWant) { w.version, w.held, w.backends = "v2027.3.1", "yes", "1" }},
 		{"a version label and no started-by label", func(p *pollStage) {
 			p.labelledBackend("nommie.version=v2027.3.1")
-		}, func(w *statusWant) { w.version, w.held = "v2027.3.1", "yes" }},
+		}, func(w *statusWant) { w.version, w.held, w.backends = "v2027.3.1", "yes", "1" }},
 		{"a version label and the registry's list cannot be read", func(p *pollStage) {
 			p.labelledBackend("nommie.started-by=automatic", "nommie.version=v2027.3.1")
 			p.reg.failPage(1, 500)
-		}, func(w *statusWant) { w.version, w.highest = "v2027.3.1", "unknown" }},
+		}, func(w *statusWant) { w.version, w.highest, w.backends = "v2027.3.1", "unknown", "1" }},
 		{"Docker cannot inspect the backend", func(p *pollStage) {
 			p.labelledBackend("nommie.started-by=automatic", "nommie.version=v2027.3.1")
 			p.eng.set("DOCKER_FAIL", "service:inspect")
-		}, func(w *statusWant) { w.running, w.version, w.held = "unknown", "unknown", "unknown" }},
+		}, func(w *statusWant) {
+			w.running, w.version, w.held, w.registry, w.backends = "unknown", "unknown", "unknown", "unknown", "unknown"
+		}},
 		{"Docker cannot list services", func(p *pollStage) {
 			p.labelledBackend("nommie.started-by=automatic", "nommie.version=v2027.3.1")
 			p.eng.set("DOCKER_FAIL", "service:ls")
 		}, func(w *statusWant) {
 			w.running, w.version, w.held, w.polling = "unknown", "unknown", "unknown", "unknown"
+			w.registry, w.backends = "unknown", "unknown"
 		}},
 		{"the poller wants none", func(p *pollStage) { p.poller(0, 0) }, func(w *statusWant) { w.polling = "off" }},
 		{"no poller service", func(p *pollStage) {
@@ -118,7 +165,8 @@ func TestStatusLines(t *testing.T) {
 		}, func(w *statusWant) { w.polling = "off" }},
 		{"the poller wants one and has none", func(p *pollStage) { p.poller(1, 0) }, func(w *statusWant) { w.polling = "not running" }},
 		{"candidates accepted", func(p *pollStage) { p.storeAccepts("candidates") }, func(w *statusWant) {
-			w.accepts, w.highest = "candidates", "v2027.3.2-rc.1"
+			w.highest = "v2027.3.2-rc.1"
+			w.site = siteRows(t, map[string]string{"SITE_ACCEPTS": "candidates"})
 		}},
 		{"the registry's list cannot be read", func(p *pollStage) { p.reg.failPage(1, 500) }, func(w *statusWant) { w.highest = "unknown" }},
 		{"no version accepted", func(p *pollStage) { p.listing("latest", "v2027.3", "v2027.3.1-rc.1") }, func(w *statusWant) { w.highest = "none" }},
@@ -153,7 +201,7 @@ func TestStatusLines(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			p := newStatusStage(t)
 			c.setup(p)
-			want := baseWant()
+			want := baseWant(p)
 			c.want(&want)
 			res := p.status()
 			if res.code != 0 {
@@ -168,7 +216,8 @@ func TestStatusLines(t *testing.T) {
 	}
 }
 
-// Criterion 27: with nothing stored, accepts is - and highest unknown.
+// Criteria 1 and 5: with nothing stored, highest is unknown, values says none
+// stored and no SITE_ row appears.
 func TestStatusWithNoValuesStored(t *testing.T) {
 	t.Parallel()
 	p := newPollStage(t)
@@ -177,8 +226,8 @@ func TestStatusWithNoValuesStored(t *testing.T) {
 	if res.code != 0 {
 		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 	}
-	want := baseWant()
-	want.accepts, want.highest = "-", "unknown"
+	want := baseWant(p)
+	want.highest, want.values, want.site = "unknown", "none stored", ""
 	if res.stdout != want.String() {
 		t.Errorf("stdout\n%s\nwant\n%s", res.stdout, want)
 	}
@@ -217,7 +266,8 @@ func TestStatusForLocal(t *testing.T) {
 		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 	}
 	want := statusWant{
-		environment: "local", running: "run0", version: "v2027.3.1", held: "yes", polling: "off", accepts: "-", highest: "-", last: "none", result: "-",
+		environment: "local", running: "run0", version: "v2027.3.1", held: "yes", polling: "off", highest: "-", last: "none", result: "-",
+		registry: "none", backends: "1", secrets: "all present", values: "-",
 	}
 	if res.stdout != want.String() {
 		t.Errorf("stdout\n%s\nwant\n%s", res.stdout, want)

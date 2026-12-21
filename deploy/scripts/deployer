@@ -25,8 +25,11 @@
 #                        (deploy/scripts/values); set reads standard input,
 #                        which docker run passes on with -i
 #   status <environment> say where the environment stands: what runs,
-#                        whether it is held or polls, and how the last
-#                        automatic deploy ended (deploy/scripts/status)
+#                        whether it is held or polls, how the last
+#                        automatic deploy ended, the registry, the number of
+#                        backends, whether the secrets exist, and the stored
+#                        values with what the next deploy changes
+#                        (deploy/scripts/status)
 #   poll <environment> [--once]
 #                        deploy each new version the environment accepts
 #                        (deploy/scripts/poll): what the poller's service runs.
