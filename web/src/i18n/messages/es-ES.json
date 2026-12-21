@@ -692,6 +692,30 @@
       "scoreSidebar": {
         "title": "Puntuaciones",
         "description": "Junto a la mesa en pantallas anchas, o debajo en las estrechas, verás a quién le toca, la ronda, el repartidor, el triunfo y las apuestas hasta ahora, con las puntuaciones de todos debajo. Quien va en cabeza se resalta. Pulsa <b>{history}</b> para ver el historial detallado de puntuaciones de todas las rondas."
+      },
+      "keyboard": {
+        "title": "Jugar con el teclado",
+        "description": "⌨️ Puedes jugar una partida entera sin tocar el ratón. Cuando te toca apostar, te colocas directamente en la casilla de la apuesta. Cuando te toca elegir el triunfo o jugar una carta, te colocas en el primer palo de triunfo o en la primera carta que puedes jugar, salvo que mientras tanto te hayas movido a otra cosa de la página: entonces te quedas ahí.",
+        "move": {
+          "keys": "<k>Tab</k> / <k>Mayús</k> + <k>Tab</k>",
+          "description": "Pasar a la siguiente carta, botón o casilla, o volver a la anterior."
+        },
+        "press": {
+          "keys": "<k>Intro</k> o <k>Espacio</k>",
+          "description": "Pulsar lo que tengas seleccionado. En una carta, la primera pulsación la levanta y la segunda la juega; con la confirmación de cartas desactivada, la primera pulsación la juega al momento. Para el triunfo, elige un palo y pulsa <b>{confirm}</b>."
+        },
+        "bid": {
+          "keys": "<k>0</k>–<k>9</k> y luego <k>Intro</k>",
+          "description": "Escribe tu apuesta en su casilla y envíala."
+        },
+        "close": {
+          "keys": "<k>Esc</k>",
+          "description": "Cerrar un menú o un diálogo."
+        },
+        "skip": {
+          "keys": "Casi cualquier tecla",
+          "description": "Saltar la pausa tras una baza o al final de una ronda."
+        }
       }
     },
     "between": {

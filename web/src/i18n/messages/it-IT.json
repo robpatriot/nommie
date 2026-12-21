@@ -692,6 +692,30 @@
       "scoreSidebar": {
         "title": "Punteggi",
         "description": "Accanto al tavolo sugli schermi larghi, o sotto su quelli stretti, trovi a chi tocca, la mano, il mazziere, la briscola e le dichiarazioni fatte, con i punteggi di tutti sotto. Chi è in testa è evidenziato. Premi <b>{history}</b> per vedere la cronologia dettagliata dei punteggi di tutte le mani."
+      },
+      "keyboard": {
+        "title": "Giocare con la tastiera",
+        "description": "⌨️ Puoi giocare un’intera partita senza toccare il mouse. Quando tocca a te puntare, ti ritrovi subito nella casella della puntata. Quando tocca a te scegliere la briscola o giocare una carta, ti ritrovi sul primo seme di briscola o sulla prima carta che puoi giocare, a meno che nel frattempo tu non sia passato a qualcos’altro nella pagina: in quel caso resti lì.",
+        "move": {
+          "keys": "<k>Tab</k> / <k>Maiusc</k> + <k>Tab</k>",
+          "description": "Passare alla carta, al pulsante o alla casella successiva, o tornare alla precedente."
+        },
+        "press": {
+          "keys": "<k>Invio</k> o <k>Spazio</k>",
+          "description": "Premere ciò su cui ti trovi. Su una carta, la prima pressione la solleva e la seconda la gioca; con la conferma delle carte disattivata, la prima pressione la gioca subito. Per la briscola, scegli un seme e poi premi <b>{confirm}</b>."
+        },
+        "bid": {
+          "keys": "<k>0</k>–<k>9</k>, poi <k>Invio</k>",
+          "description": "Scrivi la tua puntata nella sua casella e inviala."
+        },
+        "close": {
+          "keys": "<k>Esc</k>",
+          "description": "Chiudere un menu o una finestra di dialogo."
+        },
+        "skip": {
+          "keys": "Quasi ogni tasto",
+          "description": "Saltare la pausa dopo una presa o alla fine di una mano."
+        }
       }
     },
     "between": {

@@ -692,6 +692,30 @@
       "scoreSidebar": {
         "title": "Scores",
         "description": "À côté de la table sur grand écran, ou en dessous sur petit écran, vous trouvez à qui c’est le tour, la manche, le donneur, l’atout et les enchères, avec les scores de chacun en dessous. Le joueur en tête est mis en évidence. Appuyez sur <b>{history}</b> pour voir l’historique détaillé des scores de toutes les manches."
+      },
+      "keyboard": {
+        "title": "Jouer au clavier",
+        "description": "⌨️ Vous pouvez jouer une partie entière sans toucher à la souris. Quand c’est à vous d’annoncer votre contrat, vous êtes placé directement dans son champ. Quand c’est à vous de choisir l’atout ou de jouer une carte, vous êtes placé sur la première couleur d’atout ou la première carte jouable, sauf si vous êtes passé entre-temps à autre chose sur la page : vous y restez alors.",
+        "move": {
+          "keys": "<k>Tab</k> / <k>Maj</k> + <k>Tab</k>",
+          "description": "Passer à la carte, au bouton ou au champ suivant, ou revenir au précédent."
+        },
+        "press": {
+          "keys": "<k>Entrée</k> ou <k>Espace</k>",
+          "description": "Appuyer sur ce qui est sélectionné. Sur une carte, le premier appui la soulève et le second la joue ; si la confirmation des cartes est désactivée, le premier appui la joue aussitôt. Pour l’atout, choisissez une couleur, puis appuyez sur <b>{confirm}</b>."
+        },
+        "bid": {
+          "keys": "<k>0</k>–<k>9</k>, puis <k>Entrée</k>",
+          "description": "Tapez votre contrat dans son champ et validez-le."
+        },
+        "close": {
+          "keys": "<k>Échap</k>",
+          "description": "Fermer un menu ou une boîte de dialogue."
+        },
+        "skip": {
+          "keys": "Presque toutes les touches",
+          "description": "Passer la pause après un pli ou à la fin d’une manche."
+        }
       }
     },
     "between": {

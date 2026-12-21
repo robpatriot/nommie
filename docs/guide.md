@@ -31,6 +31,12 @@ as the game is meant to be.
 - **Each picture's panel is as wide as the picture,** centred, and the
   chart's is as wide as its bars need with their numbers (34 rem), so
   that no panel stretches empty across a wide card.
+- **The keyboard's keys** close "At the table": a panel of rows, each a
+  key or keys, drawn as key caps (`<kbd>`), beside what they do: Tab to
+  move, Enter or Space to press (a card chosen, then played), a bid typed
+  and sent, Esc to close a menu or dialog, and almost any key to end a
+  pause (`docs/game-room.md`). It is a description list, real text, not a
+  picture. Where the card is narrow, each row's keys sit above its words.
 - **Text** is at the body size and colour, and with the lists and
   examples fills the width of its card, inside cards of `--page-width`
   (72 rem). Worked examples are set
