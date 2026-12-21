@@ -17,7 +17,9 @@
   inset: auto;
 }
 
-.trickArea {
+/* The trick's area and the hand's panel, framed alike. */
+.trickArea,
+.handPanel {
   position: absolute;
   border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
   border-radius: var(--radius-panel);
@@ -103,15 +105,14 @@
 }
 
 /*
- * The strip above the hand. The button keeps its size, and the note at the
- * right its own while there is room for it beside the button. The space
- * left over is shared between the title's box at the left and an empty box
- * of the same size after the button, which so stays in the middle of it.
- * The title and the note are each the only thing in a wrapping box one line
- * high, behind an empty first item: where one does not fit its box, it
- * wraps to a second line and is out of sight. So what shows follows from
- * the space and the words, at no set width: the button always, then the
- * note, then the title.
+ * The strip above the hand. The button keeps its size, and the space left
+ * over is shared equally between the title's box at the left and the
+ * note's at the right, so the button stays in the middle whatever they
+ * hold. The title and the note are each the only thing in a wrapping box
+ * one line high, behind an empty first item: where one does not fit its
+ * box, it wraps to a second line and is out of sight. So what shows follows
+ * from the space and the words, at no set width: the button always, and
+ * the title and the note where each fits.
  */
 .strip {
   position: absolute;
@@ -138,7 +139,7 @@
 }
 
 .stripTitle,
-.stripSpace {
+.stripNote {
   flex: 1 1 0;
 }
 
@@ -151,9 +152,7 @@
   white-space: nowrap;
 }
 
-/* Out of sight, the note gives its room up before the button gives any. */
 .stripNote {
-  flex: 0 1000 auto;
   justify-content: flex-end;
 }
 

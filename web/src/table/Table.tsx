@@ -189,6 +189,10 @@ export function Table({
       </div>
 
       {layout.hand && (
+        <div className={styles.handPanel} style={place(layout.hand.panel)} />
+      )}
+
+      {layout.hand && (
         <HandStrip
           model={model}
           pending={pending}
@@ -257,9 +261,10 @@ export function Table({
  * The strip above the hand: its title, the button that plays the chosen
  * card, and a note when any card may be played, so that a hand with nothing
  * dimmed is known to be the server's answer. The button is shown during
- * play, except while a round's last trick is held; the note and the title
- * are shown where they fit beside it, the note first. Without confirmation
- * a line of status takes the button's place, on the same terms.
+ * play, except while a round's last trick is held, and stays in the middle;
+ * the title and the note are each shown where they fit beside it. Without
+ * confirmation a line of status takes the button's place, on the same
+ * terms.
  */
 function HandStrip({
   model,
@@ -338,7 +343,6 @@ function HandStrip({
           {text}
         </button>
       )}
-      <div className={styles.stripSpace} />
       <div className={styles.stripNote}>
         {canPlay && allPlayable && (
           <span
