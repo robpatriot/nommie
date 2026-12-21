@@ -163,7 +163,7 @@ carrying the trace id, and gathered by Alloy into Loki
 **The problem.** Whether an automatic deploy ran, failed or waits behind a
 hold is seen only on the host: the deployer's `status` command, the
 poller's log and the kept container of the last automatic deploy
-(`docs/staging.md`, "Polling").
+(`docs/deployment.md`, "Polling").
 
 **The idea.** Show the lines `status` prints on the admin page.
 
@@ -186,7 +186,7 @@ the registry and to Docker for nothing, on a host that may be an external
 party's.
 
 **The idea.** Look far less often: an interval of hours, or one stored with
-the environment's other values (`docs/staging.md`, "The files"), beside
+the environment's other values (`docs/deployment.md`, "The files"), beside
 `SITE_DEPLOYS` and `SITE_ACCEPTS`, so that each environment chooses.
 `POLL_INTERVAL` already sets it; nothing gives it today.
 

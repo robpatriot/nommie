@@ -1,9 +1,9 @@
 # 48. A deployer image for each commit, and a deploy ordered by commit time
 
-Status: accepted, on 2026-12-17; amended on 2026-12-21
+Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21
 
 ## Context
-A deploy ran from a checkout on the host: `deploy/deploy-version` cloned
+A deploy ran from a checkout on the host: the script `deploy-version` cloned
 the tagged commit and ran its scripts. A host then needed git, a clone of
 the repository and access to `github.com`, and the deploy depended on
 GitHub as well as the registry. A host may be an external party's. Later
@@ -22,6 +22,9 @@ after it.
   the tag it was built with, and deploys that commit's images: started
   once with the host's Docker socket, it pulls them (for a public
   environment), deploys and exits. A host needs Docker alone.
+- The deployer is the one way to deploy a version. The release test
+  deploys each of its versions through that commit's own deployer, started
+  under the version's name, so it proves the path a host takes.
 - The image holds no file of values and no development secret: its build
   context lets in a list of files and nothing else.
 - The last check of a deploy runs in a throwaway container of the
@@ -52,8 +55,8 @@ after it.
 ## Consequences
 - The stack files and the images are published together, and a rollback
   runs the older commit's scripts. No deployer ever replaces itself.
-- Versions up to `v2026.12.6` have no deployer and cannot be deployed by
-  it, nor by `deploy/deploy-version`.
+- Versions up to `v2026.12.6` have no deployer and cannot be deployed.
+- No script deploys a version from a checkout.
 - An image published before the label has no commit time: the first deploy
   from one uses the ordinary order and says so.
 - Building the deployer adds about ten seconds to CI's `staging-build` job.

@@ -1,14 +1,20 @@
 # Deployment: steps 9 to 13
 
-Before starting, read `docs/staging.md`, `docs/deployment-host.md`, the
+Before starting, read `docs/deployment.md`, `docs/deployment-host.md`, the
 deployment records in `docs/adr/` (ADR 36, ADRs 42 to 58, 62, 64 and 65), and
 "Stopping a server" in `docs/live-updates.md`. They hold the agreed
 approach; this file holds only what a session needs beyond them.
 
 Steps 9 to 12 are finished, built on public staging because the production
-host cannot be reached for now. Improvements to the deployment process,
-from "Ideas" below, come next; their first session decides which to take
-up.
+host cannot be reached for now, and the improvements to the deployment
+process are done. Step 13 comes next, once the production host can be
+reached.
+
+One tidy-up can come first: every script in `deploy/`, `deployer` and
+`environment-state` included, moves into `deploy/scripts/`, so that
+`deploy/` holds only what defines an environment. It waits until no other
+branch changes those scripts, since a move conflicts with every edit made
+beside it.
 
 Step 13 sets up production, puts the first version live there by hand, and
 confirms steps 10 to 12 on it.
@@ -18,37 +24,11 @@ in step 13; all other work on deployment is done on the development
 machine. `docs/deployment-host.md` says what is always needed of the host
 and what has a fallback.
 
-## Ideas
-
-A proposal to make the deployment easier to operate, not yet designed:
-it leaves `deploy/` one way to deploy.
-
-### Fold `deploy/deploy-version` into the release test
-
-For a public environment, `deploy-version` does what the deployer image
-does, from a checkout instead of the host: a second path to the same deploy.
-Its one job nothing else does is the release test's: deploying a series of
-versions, a rollback among them, to local staging, each built from its own
-commit and deployed by its own scripts (`scripts/test`,
-`internal/stagingcheck/release_test.go`).
-
-The proposal: the release test checks out, builds and deploys each version
-itself, and `deploy-version` and `internal/deployscripts/deployversion_test.go`
-are removed, so `deploy/` keeps one way to deploy. Points for its design:
-
-- The release test is the main proof that a deploy keeps games playing;
-  it must prove the same after the change.
-- What `deploy-version` checks today (the tag on `origin`, its commit on
-  `origin/main`, a clean copy whatever the checkout holds) is kept where
-  the test needs it, and is otherwise the deployer's to guarantee.
-- `docs/staging.md`, `docs/testing.md` and the records that name
-  `deploy-version` (ADRs 45, 46, 48 and 49) change with it.
-
 ## Step 13
 
 Production needs its values, written from `deploy/public.env.example` and
 stored with `deploy/values production set`, and its four secrets, and nothing else from the
-stack files (`docs/staging.md`). The first version goes live with a deploy
+stack files (`docs/deployment.md`). The first version goes live with a deploy
 started by hand; then steps 10 to 12 are confirmed on production.
 
 A deploy that skips a version is guarded by the deployer: before it
@@ -99,7 +79,7 @@ Points to check or propose while building step 13:
   limits, and that the host's router forwards the ports rather than
   proxying them. If host mode fails, Caddy runs outside Swarm in front of
   the stack; leaving Swarm is not the fallback.
-- Swarm's ports, after the `docker swarm init` of `docs/staging.md`,
+- Swarm's ports, after the `docker swarm init` of `docs/deployment.md`,
   autolock off: 2377/tcp and 7946/tcp and udp listen on loopback alone;
   4789/udp (VXLAN) listens on every address whatever `init` is given. A
   firewall rule drops 4789/udp from outside.

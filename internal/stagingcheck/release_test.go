@@ -184,79 +184,55 @@ func TestReleaseDeployVersions(t *testing.T) {
 		t.Logf("release test took %s", time.Since(start).Round(time.Second))
 	})
 
-	base := t.TempDir()
-	work := filepath.Join(base, "work")
-	origin := filepath.Join(base, "origin.git")
-	checkout := filepath.Join(base, "checkout")
-	tmp := filepath.Join(base, "tmp")
-	for _, d := range []string{work, tmp} {
-		if err := os.MkdirAll(d, 0o755); err != nil {
-			t.Fatal(err)
-		}
+	// A repository of its own made from the working tree, with two commits
+	// at fixed times: the order of a deploy comes from commit times, which
+	// the build records, so commits made in one second would be no rollback.
+	work := filepath.Join(t.TempDir(), "work")
+	if err := os.MkdirAll(work, 0o755); err != nil {
+		t.Fatal(err)
 	}
-
-	relGit(t, base, "init", "--bare", "-b", "main", origin)
 	relGit(t, work, "init", "-b", "main")
 	relCopyWorkingTree(t, root, work)
-	relGit(t, work, "remote", "add", "origin", origin)
 	relGit(t, work, "add", "-A")
-	// Commits made in one second have equal times, which are no rollback.
 	relGitAt(t, work, "1893456000", "commit", "-q", "-m", "first")
 	c1 := strings.TrimSpace(relGit(t, work, "rev-parse", "HEAD"))
 	relGitAt(t, work, "1893456060", "commit", "-q", "--allow-empty", "-m", "second")
 	c2 := strings.TrimSpace(relGit(t, work, "rev-parse", "HEAD"))
 	const v1, v2, v3 = "v2030.1.1", "v2030.1.2", "v2030.1.3"
-	relGit(t, work, "tag", v1, c1)
-	relGit(t, work, "tag", v2, c2)
-	relGit(t, work, "tag", v3, c1)
-	relGit(t, work, "push", "-q", "origin", "main", "refs/tags/"+v1, "refs/tags/"+v2, "refs/tags/"+v3)
 
-	// The checkout: on another commit, with a tracked file changed and an
-	// untracked file.
-	relGit(t, base, "clone", "-q", origin, checkout)
-	relGit(t, checkout, "checkout", "-q", "-b", "elsewhere")
-	if err := os.WriteFile(filepath.Join(checkout, "elsewhere.txt"), []byte("x\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	relGit(t, checkout, "add", "elsewhere.txt")
-	relGit(t, checkout, "commit", "-q", "-m", "third, not on main")
-	tracked := filepath.Join(checkout, "docs", "testing.md")
-	f, err := os.OpenFile(tracked, os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.WriteString("\nuncommitted change\n"); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(checkout, "untracked.txt"), []byte("y\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	snapshot := func() [4]string {
-		return [4]string{
-			relGit(t, checkout, "rev-parse", "HEAD"),
-			relGit(t, checkout, "symbolic-ref", "--short", "HEAD"),
-			relGit(t, checkout, "status", "--porcelain"),
-			relGit(t, checkout, "worktree", "list"),
-		}
-	}
-	before := snapshot()
-
-	env := append(relEnv(), "BACKEND_REPLICAS=2", "TMPDIR="+tmp)
-	deployVersion := func(version string, limit time.Duration) string {
+	// deployVersion deploys a commit as a host does: through the commit's own
+	// deployer, started under the version's name. It returns what the build
+	// and the deploy printed, each with a limit of its own.
+	deployVersion := func(commit, version string, limit time.Duration) (build, deploy string) {
 		t.Helper()
-		out, err := relRun(checkout, env, limit, filepath.Join(checkout, "deploy", "deploy-version"), "local", version)
+		relGit(t, work, "checkout", "-q", "--detach", commit)
+		build, err := relRun(work, relEnv(), limit, filepath.Join(work, "scripts", "build-images"))
 		if err != nil {
-			t.Fatalf("deploy-version local %s: %v\n%s", version, err, out)
+			t.Fatalf("building %s: %v\n%s", commit, err, build)
 		}
-		return out
+		lines := strings.Split(strings.TrimSpace(build), "\n")
+		if tag := lines[len(lines)-1]; tag != commit {
+			t.Fatalf("build-images printed the tag %q, want %s\n%s", tag, commit, build)
+		}
+		image := "nommie-deployer:" + version
+		mustDocker(t, "image", "tag", "nommie-deployer:"+commit, image)
+		t.Cleanup(func() {
+			if out, err := docker(30*time.Second, "image", "rm", image); err != nil {
+				t.Errorf("removing the tag %s: %v\n%s", image, err, out)
+			}
+		})
+		deploy, err = runDeployerAs(image, limit, nil, "deploy", "local")
+		if err != nil {
+			t.Fatalf("deploying %s: %v\n%s", version, err, deploy)
+		}
+		if got := versionOf(t); got != version {
+			t.Errorf("the backend service is labelled version %q, want %s", got, version)
+		}
+		return build, deploy
 	}
 
 	// 1st: the first commit.
-	deployVersion(v1, 150*time.Second)
+	deployVersion(c1, v1, 150*time.Second)
 	relCheckBackend(t, c1)
 	id1 := relImageID(t, "nommie-backend:"+c1)
 	// Every version shares Caddy's Dockerfile, so the deploys that follow
@@ -275,7 +251,7 @@ func TestReleaseDeployVersions(t *testing.T) {
 	// 2nd: the second commit, in the ordinary order.
 	began := time.Now()
 	players := startPlay(t)
-	out2 := deployVersion(v2, 100*time.Second)
+	_, out2 := deployVersion(c2, v2, 100*time.Second)
 	players.finish(t, c1, c2)
 	relCheckBackend(t, c2)
 	checkCaddyAlone(v2)
@@ -307,7 +283,7 @@ func TestReleaseDeployVersions(t *testing.T) {
 
 	// 3rd: the first commit again under a new tag, a rollback.
 	began = time.Now()
-	out3 := deployVersion(v3, 100*time.Second)
+	build3, out3 := deployVersion(c1, v3, 100*time.Second)
 	relCheckBackend(t, c1)
 	checkCaddyAlone(v3)
 	if !strings.Contains(out3, "rollback from") {
@@ -350,29 +326,17 @@ func TestReleaseDeployVersions(t *testing.T) {
 		t.Errorf("publish completed at %s, after the first new backend task was created at %s", completed, firstNew)
 	}
 
-	// 15: nothing was built for the third.
+	// Nothing was built for the third.
 	if got := relImageID(t, "nommie-backend:"+c1); got != id1 {
 		t.Errorf("nommie-backend:%s is image %s after the rollback, was %s", c1, got, id1)
 	}
-	if n := strings.Count(out3, "is already built"); n != 5 {
-		t.Errorf("the rollback reports %d images already built, want 5:\n%s", n, out3)
+	if n := strings.Count(build3, "is already built"); n != 5 {
+		t.Errorf("the rollback's build reports %d images already built, want 5:\n%s", n, build3)
 	}
-	if strings.Contains(out3, "build-images: building") {
-		t.Errorf("the rollback built an image:\n%s", out3)
+	if strings.Contains(build3, "build-images: building") {
+		t.Errorf("the rollback built an image:\n%s", build3)
 	}
 
-	// 20: no deploy left its lock.
+	// No deploy left its lock.
 	requireNoConfig(t, lockConfig("local"), "after the deploys")
-
-	// 16: the checkout and the temporary folder are as they were.
-	if after := snapshot(); after != before {
-		t.Errorf("checkout changed:\nbefore %q\nafter  %q", before, after)
-	}
-	left, err := os.ReadDir(tmp)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range left {
-		t.Errorf("temporary folder left behind: %s", e.Name())
-	}
 }

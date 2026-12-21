@@ -56,8 +56,9 @@ two pairs are laid out.
 
 In card widths, with the names of `METRICS`:
 
-- **Hand width:** `1 + (n − 1) × handStepMin`, where `n` is the number of
-  cards in its longest row; 0 for someone watching, 1 for an empty hand.
+- **Hand width:** `2 × handPadding + 1 + (n − 1) × handStepMin`, where `n`
+  is the number of cards in its longest row, taken as 1 for an empty hand;
+  0 for someone watching.
 - **A seat** is `seatWidth` wide and `seatHeight` high.
 - **The pills** are `trickPillWidth` by `trickPillHeight`, `trickPillInset`
   from the trick area's top and its side. Their size is fixed so that
@@ -84,7 +85,8 @@ In card widths, with the names of `METRICS`:
 - **Width of the stacked table:** the widest of two seats and a gap, the
   trick area, and the hand.
 - **Height of either:** two seats, two gaps and the trick area; then, with a
-  hand, a gap, the hand's strip, a gap and the hand. The strip is
+  hand, a gap and the hand's panel. The panel holds the strip, a gap and
+  the hand, with `handPadding` on every side. The strip is
   `handStripHeight` high. The hand is `cardHeight` high, and
   `handRowOffset` more with two rows.
 
@@ -152,9 +154,11 @@ All places are in pixels from the top left corner of the space.
   lower edge, so it overlaps neither the box nor a pill. The layout knows
   nothing of themes: it always says where they would go, and the styles
   draw them in Oldtime alone (`docs/game-room.md`).
-- `hand`: its strip, a gap below everything else and the table's full
-  width, which holds the control that plays a card (`docs/game-room.md`);
-  its area, a gap below the strip and as wide; and a place for each card.
+- `hand`: its panel, a gap below everything else, the table's full width
+  and as high as what it holds with `handPadding` on every side; its
+  strip, `handPadding` inside the panel's top and sides, which holds the
+  control that plays a card (`docs/game-room.md`); its area, a gap below
+  the strip and as wide; and a place for each card.
   The strip's place is kept through every phase, so the table does not
   move when play begins. Someone watching has neither. With
   two rows the places are the top row's from left to right, then the bottom

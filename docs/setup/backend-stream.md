@@ -2,7 +2,7 @@
 
 Step 6 is the API and sign-in, described in `docs/api.md`,
 `docs/live-updates.md`, `docs/ai-turns.md`, `docs/sign-in.md`,
-`docs/web-app.md` ("Running it") and `docs/staging.md`, with the records in
+`docs/web-app.md` ("Running it") and `docs/deployment.md`, with the records in
 `docs/adr/`. This file holds what is left.
 
 Read before working here: `docs/api.md`, `docs/live-updates.md` and

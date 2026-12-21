@@ -39,15 +39,15 @@ exit codes.
 
 ## End to end
 - The area `e2e` is the whole app as deployed, tested from outside. It runs
-  against local staging (`docs/staging.md`), and has four parts:
+  against local staging (`docs/deployment.md`), and has four parts:
   - `--deploy`: the staging check, the tests of `internal/stagingcheck`,
     which deploy the stack and check it as a whole.
   - `--browser`: real browsers, with Playwright, in `web/e2e/`: a whole
     game (`docs/game-room.md`), with a player on each backend, and the tests of network faults, which cut
     one person's path to the site (`docs/live-state.md`, "Testing").
-  - `--release`: the release test, real deploys of versions with
-    `deploy/deploy-version`, a rollback among them, from a temporary
-    repository made from the working tree, and the publishing scripts
+  - `--release`: the release test, real deploys of versions, a rollback
+    among them, each through its commit's own deployer started under the
+    version's name, from a temporary repository made from the working tree, and the publishing scripts
     against a real registry in a container on loopback. It runs only when
     named, and alone; at its end it deploys again the tag staging ran
     before. Its second deploy, an ordinary one that replaces both
@@ -79,7 +79,7 @@ exit codes.
   (`.github/workflows/ci.yml`).
 - CI's `release-test` job runs `--release` on a push to `main` that changes
   code, and never on a pull request: it is slow, and a commit's images are
-  published only once its run has passed it (`docs/staging.md`,
+  published only once its run has passed it (`docs/deployment.md`,
   "Publishing").
 - CI's `monitoring` job runs `--monitoring` on every change that is not
   documents alone. No other job needs it, and it is not a required check:

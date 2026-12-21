@@ -1,6 +1,6 @@
 # 49. A public environment's values are stored in the swarm
 
-Status: accepted, on 2026-12-17
+Status: accepted, on 2026-12-17; amended on 2026-12-20
 
 ## Context
 A public environment's values, its site's name, DNS record, Google client
@@ -38,5 +38,5 @@ are not secret: the same ones are in the backend service's settings.
 - A host needs no file: the values are stored once, and a copy kept with
   the credentials, off the host.
 - Changing a value is `show` to a file, an edit, `set`, and a deploy.
-- A version older than this has scripts that read the file, and is refused
-  by `deploy/deploy-version`.
+- A version older than this has scripts that read the file. It has no
+  deployer, and cannot be deployed.
