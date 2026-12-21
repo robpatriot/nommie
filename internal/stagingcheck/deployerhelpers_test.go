@@ -131,13 +131,13 @@ type runningDeploy struct {
 	cancel context.CancelFunc
 }
 
-// startDeploy starts deploy/deploy local, as deploy does, with the tag the
-// backend runs and two backends, and does not wait for it.
+// startDeploy starts deploy/scripts/deploy local, as deploy does, with the tag
+// the backend runs and two backends, and does not wait for it.
 func startDeploy(t *testing.T, extraEnv ...string) *runningDeploy {
 	t.Helper()
 	tag := backendTag(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	cmd := exec.CommandContext(ctx, filepath.Join(repoRoot(t), "deploy", "deploy"), "local")
+	cmd := exec.CommandContext(ctx, filepath.Join(repoRoot(t), "deploy", "scripts", "deploy"), "local")
 	cmd.Dir = repoRoot(t)
 	cmd.Env = append(cmd.Environ(), "IMAGE_TAG="+tag, "BACKEND_REPLICAS=2")
 	cmd.Env = append(cmd.Env, extraEnv...)

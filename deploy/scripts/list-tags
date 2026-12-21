@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prints every tag a registry lists for an image, one a line:
 #
-#   deploy/list-tags <registry>/<name>
+#   deploy/scripts/list-tags <registry>/<name>
 #
 # The registry's own API is asked, page by page, following its Link header
 # until there is no next page. LIST_TAGS_PAGE is the size of a page asked
@@ -10,7 +10,7 @@
 # A list is whole or absent: from part of a list the highest version would
 # be an older one. When any request fails, a later page included, nothing is
 # printed on standard output, and the first line of standard error is one
-# word, by the rule of deploy/ask-registry:
+# word, by the rule of deploy/scripts/ask-registry:
 #
 #   denied    the registry, or the address that gives its tokens, refused
 #             the caller (401 or 403)
@@ -18,7 +18,7 @@
 #             answer that is not a list of tags
 #
 # When the registry asks for a token (401 naming a Bearer realm), one is
-# asked for as deploy/ask-registry asks: with REGISTRY_USER and
+# asked for as deploy/scripts/ask-registry asks: with REGISTRY_USER and
 # REGISTRY_PASSWORD when both are set, otherwise anonymously. A registry at
 # localhost or 127.0.0.1 is asked over http, every other over https. Docker
 # is not asked.
@@ -26,7 +26,7 @@
 # Exit: 0 the list printed, 1 the list could not be read, 2 usage error.
 set -euo pipefail
 
-usage() { echo "usage: deploy/list-tags <registry>/<name>" >&2; exit 2; }
+usage() { echo "usage: deploy/scripts/list-tags <registry>/<name>" >&2; exit 2; }
 [ $# -eq 1 ] || usage
 image=$1
 host=${image%%/*}
@@ -75,7 +75,7 @@ param() {
   sed -n "s/.*[ ,]$1=\"\([^\"]*\)\".*/\1/p" <<<" ${challenge#* }"
 }
 
-# The token, asked for as deploy/ask-registry asks for it.
+# The token, asked for as deploy/scripts/ask-registry asks for it.
 token=
 url="$scheme://$host/v2/$name/tags/list?n=$page"
 status=$(fetch "$url")

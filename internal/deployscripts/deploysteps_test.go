@@ -16,8 +16,8 @@ import (
 	"time"
 )
 
-// These tests run the real deploy/deploy against the stand-in for docker,
-// which answers every question of a healthy deploy.
+// These tests run the real deploy/scripts/deploy against the stand-in for
+// docker, which answers every question of a healthy deploy.
 
 const deployTag = "tag0123"
 
@@ -365,7 +365,7 @@ func startBlockedDeploy(t *testing.T, st *stage, environment string) *exec.Cmd {
 	t.Cleanup(cancel)
 	var stderr io.ReadCloser
 	cmd, err := start(func() *exec.Cmd {
-		cmd := exec.CommandContext(ctx, filepath.Join(st.deploy, "deploy"), environment)
+		cmd := exec.CommandContext(ctx, filepath.Join(st.deploy, "scripts", "deploy"), environment)
 		cmd.Dir = st.root
 		cmd.Env = st.env("IMAGE_TAG=" + deployTag)
 		cmd.WaitDelay = 5 * time.Second
@@ -503,7 +503,7 @@ func wantHeld(t *testing.T, st *stage, environment string, res result) {
 	if len(labels) == 0 || labels[len(labels)-1] != "nommie.started-by=manual" {
 		t.Errorf("the backend's labels are %v; want nommie.started-by=manual last", labels)
 	}
-	for _, want := range []string{"held", "deploy/resume " + environment} {
+	for _, want := range []string{"held", "deploy/scripts/resume " + environment} {
 		if !strings.Contains(res.stderr, want) {
 			t.Errorf("stderr %q; want it to hold %q", res.stderr, want)
 		}
@@ -731,7 +731,7 @@ func TestDeployHoldsAfterAFailedUpdateByAPerson(t *testing.T) {
 					if len(calls) != 0 {
 						t.Errorf("the deploy ran %v; want a backend under way left alone", calls)
 					}
-					for _, want := range []string{"local is held", "deploy/resume local"} {
+					for _, want := range []string{"local is held", "deploy/scripts/resume local"} {
 						if !strings.Contains(res.stderr, want) {
 							t.Errorf("stderr %q; want it to hold %q", res.stderr, want)
 						}
@@ -740,7 +740,7 @@ func TestDeployHoldsAfterAFailedUpdateByAPerson(t *testing.T) {
 					if len(calls) != 0 {
 						t.Errorf("the deploy ran %v; want a backend rolling back left alone", calls)
 					}
-					for _, want := range []string{"may not be held", c.states[len(c.states)-1], "deploy/status local"} {
+					for _, want := range []string{"may not be held", c.states[len(c.states)-1], "deploy/scripts/status local"} {
 						if !strings.Contains(res.stderr, want) {
 							t.Errorf("stderr %q; want it to hold %q", res.stderr, want)
 						}

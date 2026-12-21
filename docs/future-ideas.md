@@ -195,8 +195,8 @@ the environment's other values (`docs/deployment.md`, "The files"), beside
 - The interval is also the longest wait between tagging a version and its
   deploy starting. An hour is fine for a release planned in advance; an
   urgent fix would be deployed by hand, which needs no poll.
-- Every stored value must be written: `deploy/values` refuses a file that
-  lacks one, and `scripts/check-environments` refuses a fallback. Every
+- Every stored value must be written: `deploy/scripts/values` refuses a file
+  that lacks one, and `scripts/check-environments` refuses a fallback. Every
   environment's values are then stored again before its next deploy. A
   fixed longer interval in `deploy/stack.yaml` avoids that.
 
@@ -209,7 +209,7 @@ that can accept an inbound call could start the deploy at once.
 **The idea.** When a version is released, GitHub calls the host, and the
 poller's look runs now. The call carries no instruction: it only makes the
 deployer look, and the deployer learns what to deploy from the registry.
-`deploy/poll --once` is already that look, written so that anything can
+`deploy/scripts/poll --once` is already that look, written so that anything can
 trigger it; the poller listens to nothing today. A host that accepts no
 inbound call keeps polling.
 

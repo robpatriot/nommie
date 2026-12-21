@@ -9,9 +9,9 @@
 # The first four are tagged with the checkout's commit, and that tag alone
 # is the last line of standard output; everything else goes to standard
 # error. Caddy's image is tagged with a hash of its Dockerfile, as
-# deploy/deploy expects. The backend's image carries the commit's committer
-# time as the label nommie.commit-time, which a deploy compares to find a
-# rollback; a build of uncommitted work carries its base commit's.
+# deploy/scripts/deploy expects. The backend's image carries the commit's
+# committer time as the label nommie.commit-time, which a deploy compares to
+# find a rollback; a build of uncommitted work carries its base commit's.
 #
 # An image whose tag is already on the machine is not built again: one
 # tagged with a commit was built from that commit, so a new build could only

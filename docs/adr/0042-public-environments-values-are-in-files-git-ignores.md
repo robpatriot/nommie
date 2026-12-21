@@ -1,6 +1,6 @@
 # 42. A public environment's values are in a file git ignores
 
-Status: superseded by 49, on 2026-12-17
+Status: superseded by 49, on 2026-12-17; amended on 2026-12-21
 
 ## Context
 Public staging and production share one file of differences,
@@ -15,7 +15,7 @@ deploy read it from the environment.
 - Each public environment's values are in `deploy/<environment>.env`, which
   git ignores. `deploy/public.env.example`, committed, lists every value
   with made-up ones; the check of the environments renders it.
-- `deploy/deploy` finds the files by one rule: `local` uses
+- `deploy/scripts/deploy` finds the files by one rule: `local` uses
   `stack.local.yaml` and no values; any other name uses
   `stack.public.yaml` with `<name>.env`, and is refused without it.
 - The values have names of their own, beginning `SITE_`. The script unsets

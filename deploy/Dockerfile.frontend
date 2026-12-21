@@ -23,5 +23,5 @@ COPY --from=build /web/dist /dist
 # which is how this user can write the volume at /site.
 RUN mkdir /site && chown 65532:65532 /site
 USER 65532:65532
-COPY deploy/publish /usr/local/bin/publish
+COPY deploy/scripts/publish /usr/local/bin/publish
 CMD ["publish"]

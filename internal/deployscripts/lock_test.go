@@ -18,7 +18,7 @@ func wantBusy(t *testing.T, res result, environment string) {
 	}
 	for _, want := range []string{
 		"busy",
-		"deploy/lock clear " + environment,
+		"deploy/scripts/lock clear " + environment,
 		"unlock " + environment,
 		time.Now().UTC().Format("2006"),
 	} {
@@ -201,8 +201,8 @@ func TestLockUsageErrors(t *testing.T) {
 	}
 }
 
-// Criterion 23: deploy/resume and deploy/values set are refused as busy while
-// the lock is held, and leave it.
+// Criterion 23: deploy/scripts/resume and deploy/scripts/values set are
+// refused as busy while the lock is held, and leave it.
 func TestResumeAndValuesSetAreRefusedWhileLocked(t *testing.T) {
 	t.Parallel()
 	st := newStage(t)
