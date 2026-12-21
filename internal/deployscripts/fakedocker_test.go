@@ -58,7 +58,9 @@ import (
 // names is there.
 //
 // A service kept under DOCKER_STATE (engine.setService) answers with its
-// image, its labels, its replicas and its running tasks. Any service answers
+// image, its labels, its replicas, its running tasks and, when kept with one,
+// its environment; otherwise the environment is a fixed one of Caddy's.
+// `secret ls` lists the secrets kept under DOCKER_STATE (engine.addSecret). Any service answers
 // with the update states engine.setUpdates gives it, and with none otherwise. A container
 // (engine.addContainer, or `create`) has a state, an exit code, labels and
 // the arguments it was created with.
@@ -196,7 +198,10 @@ case "$verb $noun" in
         fi
         echo "$value"
         ;;
-      *ContainerSpec.Env*) echo "SITE_ADDRESS=https://localhost:8443"; echo ;;
+      *ContainerSpec.Env*)
+        if [ -f "$state/services/$name.env" ]; then cat "$state/services/$name.env"; else echo "SITE_ADDRESS=https://localhost:8443"; fi
+        echo
+        ;;
       *JobStatus*) echo 1 ;;
       *Replicated.Replicas*) service_value "$name" replicas 1 ;;
       *UpdateStatus*)
@@ -260,6 +265,12 @@ case "$verb $noun" in
     ;;
   "stack ls" | "stack rm" | "stack deploy" | "stack config" | "volume ls") ;;
   "secret inspect") exit 1 ;;
+  "secret ls")
+    no_swarm
+    for f in "$state"/secrets/*; do
+      [ -f "$f" ] && basename "$f"
+    done
+    ;;
   "network inspect") [ "${DOCKER_NETWORK_UP:-}" = 1 ] || exit 1 ;;
   "info --format") echo "2026-01-01T00:01:00Z" ;;
   "inspect --type") echo 'running "2026-01-01T00:00:00Z"' ;;
@@ -610,12 +621,14 @@ func (e *engine) addService(name string) {
 }
 
 // service is what a kept service answers. An empty Image leaves the answer
-// to DOCKER_RUNNING_IMAGE; Labels are K=V.
+// to DOCKER_RUNNING_IMAGE; Labels are K=V; Env, NAME=value, answers the
+// question of its environment when not nil.
 type service struct {
 	Image    string
 	Labels   []string
 	Replicas int
 	Running  int
+	Env      []string
 }
 
 // setService keeps a service under the state, replacing any kept before.
@@ -631,10 +644,30 @@ func (e *engine) setService(name string, s service) {
 	if s.Image != "" {
 		files[name+".image"] = s.Image
 	}
+	if s.Env != nil {
+		files[name+".env"] = ""
+		for _, line := range s.Env {
+			files[name+".env"] += line + "\n"
+		}
+	} else if err := os.Remove(filepath.Join(dir, name+".env")); err != nil && !os.IsNotExist(err) {
+		e.tb.Fatal(err)
+	}
 	for file, body := range files {
 		if err := os.WriteFile(filepath.Join(dir, file), []byte(body), 0o644); err != nil {
 			e.tb.Fatal(err)
 		}
+	}
+}
+
+// addSecret keeps a secret of that name in the swarm.
+func (e *engine) addSecret(name string) {
+	e.tb.Helper()
+	dir := filepath.Join(e.state, "secrets")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		e.tb.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
+		e.tb.Fatal(err)
 	}
 }
 
@@ -803,6 +836,19 @@ func newStage(tb testing.TB) *stage {
 		st.write("deploy/"+name, body, 0o644)
 	}
 	return st
+}
+
+// useRealStacks puts the real deploy/stack.yaml and deploy/stack.public.yaml
+// in the stage, in place of the empty stand-ins a deploy's tests rely on.
+func (st *stage) useRealStacks() {
+	st.tb.Helper()
+	for _, name := range []string{"stack.yaml", "stack.public.yaml"} {
+		body, err := os.ReadFile(filepath.Join("..", "..", "deploy", name))
+		if err != nil {
+			st.tb.Fatal(err)
+		}
+		st.write("deploy/"+name, string(body), 0o644)
+	}
 }
 
 func (st *stage) write(rel, body string, mode os.FileMode) {

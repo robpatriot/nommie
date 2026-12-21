@@ -19,7 +19,10 @@ const TAGS = {
   b: (chunks: ReactNode) => <strong>{chunks}</strong>,
   red: (chunks: ReactNode) => <span className={styles.red}>{chunks}</span>,
   black: (chunks: ReactNode) => <span className={styles.black}>{chunks}</span>,
+  k: (chunks: ReactNode) => <kbd className={styles.kbd}>{chunks}</kbd>,
 };
+
+const KEYS = ["move", "press", "bid", "close", "skip"] as const;
 
 /**
  * The names the app's own controls and panels show, taken from their
@@ -40,6 +43,7 @@ function useLabels() {
     start: t("setup.start.button"),
     addAi: t("setup.ai.add"),
     play: t("table.play.button"),
+    confirmTrumps: t("table.panel.trump.confirm"),
     lastTrick: t("table.lastTrick.title"),
     history: t("table.history.button"),
     nextGame: {
@@ -311,6 +315,24 @@ function AtTheTable() {
             history: labels.history,
           })}
         </p>
+      </Topic>
+      <Topic title={t("keyboard.title")}>
+        <p className={styles.text}>{t("keyboard.description")}</p>
+        <dl className={styles.keys}>
+          {KEYS.map((key) => (
+            <div key={key} className={styles.keyRow}>
+              <dt className={styles.keyNames}>
+                {t.rich(`keyboard.${key}.keys`, TAGS)}
+              </dt>
+              <dd className={styles.keyText}>
+                {t.rich(`keyboard.${key}.description`, {
+                  ...TAGS,
+                  confirm: labels.confirmTrumps,
+                })}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </Topic>
     </Section>
   );

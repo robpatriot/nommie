@@ -31,13 +31,19 @@ version_label() {
   docker service inspect "$backend" --format '{{index .Spec.Labels "nommie.version"}}'
 }
 
-# running_tag prints the tag of the image the backend service runs, the
-# commit it was built from: without its digest and without everything up to
-# the last colon.
-running_tag() {
+# backend_image prints the image the backend service runs, without its
+# digest.
+backend_image() {
   local image
   image=$(docker service inspect "$backend" --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}') || return 1
-  image=${image%%@*}
+  echo "${image%%@*}"
+}
+
+# running_tag prints the tag of the image the backend service runs, the
+# commit it was built from: everything after the last colon.
+running_tag() {
+  local image
+  image=$(backend_image) || return 1
   echo "${image##*:}"
 }
 

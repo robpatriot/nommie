@@ -30,6 +30,7 @@ checkout serve local staging, CI and emergencies.
 | `just build-images` (`scripts/build-images`) | Builds the images alone; `--public` under the published names |
 | the deployer, `nommie-deployer:<tag> <command> <environment>` | Deploys its own commit's images, and runs `status`, `values`, `resume`, `unlock`, `poll` and `monitoring`; needs nothing on the host but Docker |
 | `IMAGE_TAG=<tag> deploy/scripts/deploy <environment>` | Deploys images already on Docker's host |
+| `status <environment>`, of the deployer or in `deploy/scripts/` | Says where the environment stands: what runs, whether it is held or polls, how the last automatic deploy ended, the registry and the number of backends, whether every secret exists, and each stored value with what the next deploy changes in it; it changes nothing |
 | `status`, `values`, `resume`, `lock` and `poll` in `deploy/scripts/` | What the deployer's commands run, from a checkout |
 | `deploy/scripts/monitoring <environment> up\|down\|logs` | Starts, stops or reads the environment's monitoring, which no deploy touches (`docs/monitoring.md`) |
 | `scripts/publish-images <commit>`, `scripts/publish-version <version>` | Publish a commit's images, and add a version to them; run by CI |
@@ -98,6 +99,12 @@ its own environment; it cannot read the swarm's config. So a plain
 deployer, or `deploy/scripts/deploy` in a checkout, fills in the values and
 the last group, and runs the migration and the publish step around the main
 stack (below).
+
+`status` shows the settings in one place, beside what runs: each stored
+value, as `<in effect> -> <stored>` when the next deploy changes it (the
+allowlist as a count, with the entries added and removed), whether each
+secret exists, and the registry and the number of backends the deploy
+worked out. `values show` prints the stored values whole.
 
 ## The files
 

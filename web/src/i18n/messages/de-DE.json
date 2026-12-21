@@ -692,6 +692,30 @@
       "scoreSidebar": {
         "title": "Punkte",
         "description": "Neben dem Tisch auf breiten Bildschirmen, darunter auf schmalen, siehst du, wer am Zug ist, die Runde, den Geber, den Trumpf und die bisherigen Ansagen, darunter die Punkte aller Spieler. Wer vorne liegt, wird hervorgehoben. Tippe auf <b>{history}</b>, um den genauen Punkteverlauf aller Runden zu sehen."
+      },
+      "keyboard": {
+        "title": "Mit der Tastatur spielen",
+        "description": "⌨️ Du kannst ein ganzes Spiel spielen, ohne die Maus anzufassen. Bist du mit deiner Ansage dran, landest du direkt im Feld dafür. Bist du mit der Trumpfwahl oder einer Karte dran, landest du auf der ersten Trumpffarbe oder der ersten Karte, die du spielen kannst – außer du bist inzwischen zu etwas anderem auf der Seite gesprungen, dann bleibst du dort.",
+        "move": {
+          "keys": "<k>Tab</k> / <k>Umschalt</k> + <k>Tab</k>",
+          "description": "Zur nächsten Karte, Schaltfläche oder zum nächsten Feld springen, oder zurück zum vorigen."
+        },
+        "press": {
+          "keys": "<k>Eingabe</k> oder <k>Leertaste</k>",
+          "description": "Drückt, worauf du gerade bist. Bei einer Karte hebt der erste Druck sie an und der zweite spielt sie; ist die Kartenbestätigung aus, spielt schon der erste Druck sie sofort. Für Trumpf wählst du eine Farbe und drückst dann <b>{confirm}</b>."
+        },
+        "bid": {
+          "keys": "<k>0</k>–<k>9</k>, dann <k>Eingabe</k>",
+          "description": "Tippe deine Ansage ins Feld und gib sie ab."
+        },
+        "close": {
+          "keys": "<k>Esc</k>",
+          "description": "Ein Menü oder einen Dialog schließen."
+        },
+        "skip": {
+          "keys": "Fast jede Taste",
+          "description": "Die Pause nach einem Stich oder am Ende einer Runde überspringen."
+        }
       }
     },
     "between": {

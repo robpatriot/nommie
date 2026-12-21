@@ -692,6 +692,30 @@
       "scoreSidebar": {
         "title": "Scores",
         "description": "Beside the table on wide screens, or below it on narrow ones, you’ll find whose turn it is, the round, the dealer, the trump and the bids so far, with everyone’s scores underneath. The leader is highlighted. Press <b>{history}</b> to see a detailed history of scores across all rounds."
+      },
+      "keyboard": {
+        "title": "Playing from the Keyboard",
+        "description": "⌨️ You can play a whole game without touching the mouse. When it’s your turn to bid, you’re put straight into the bid box. When it’s your turn to choose trumps or play a card, you’re put on the first trump suit or the first card you can play, unless you’ve moved to something else on the page in the meantime, in which case you stay there.",
+        "move": {
+          "keys": "<k>Tab</k> / <k>Shift</k> + <k>Tab</k>",
+          "description": "Move to the next card, button or box, or back to the one before."
+        },
+        "press": {
+          "keys": "<k>Enter</k> or <k>Space</k>",
+          "description": "Press whatever you’re on. On a card, the first press picks it up and the second plays it; with card confirmation off, the first press plays it straight away. For trumps, pick a suit, then press <b>{confirm}</b>."
+        },
+        "bid": {
+          "keys": "<k>0</k>–<k>9</k>, then <k>Enter</k>",
+          "description": "Type your bid in the bid box and send it."
+        },
+        "close": {
+          "keys": "<k>Esc</k>",
+          "description": "Close a menu or a dialog."
+        },
+        "skip": {
+          "keys": "Almost any key",
+          "description": "Skip the pause after a trick or at the end of a round."
+        }
       }
     },
     "between": {

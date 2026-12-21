@@ -13,16 +13,36 @@
 #                           deploy/scripts/resume; no; - when not deployed
 #   polling:                on, off, or not running when the poller
 #                           (deploy/scripts/poll) should run and does not
-#   accepts:                the stored SITE_ACCEPTS, or - when none is
-#                           stored and for local staging
-#   highest:                the highest version accepted in the registry,
-#                           none, unknown when it cannot be read or nothing
-#                           is stored, - for local staging
+#   highest:                the highest version the stored SITE_ACCEPTS
+#                           accepts in the registry, none, unknown when it
+#                           cannot be read or nothing is stored, - for local
+#                           staging
 #   last automatic:         the version the poller last started, and when,
 #                           or none
 #   last automatic result:  running, succeeded, failed with its exit code,
 #                           not started, unknown when its container is gone
 #                           or of another version, - with none started
+#   registry:               where the backend's image comes from, such as
+#                           ghcr.io/owner, none for an image built on the
+#                           host, - when not deployed
+#   backends:               how many backends the service wants, - when not
+#                           deployed
+#   secrets:                all present when the swarm has every secret
+#                           stack.yaml names, or missing and the short names
+#                           of those it lacks
+#   values:                 stored, none stored, - for local staging
+#   SITE_<NAME>:            one line for each stored value, in the order of
+#                           public.env.example, when values are stored: the
+#                           value, or "<in effect> -> <stored>" when the
+#                           next deploy changes it. The value in effect is
+#                           read from the setting stack.public.yaml passes it
+#                           to, as ${SITE_X:?} or ${SITE_X?} alone on its
+#                           line, on the first service it names, unknown when
+#                           that cannot be read and unset when the service
+#                           lacks the setting; with no such service there is
+#                           no arrow. SITE_ALLOWED_EMAILS shows how many
+#                           entries, and the entries a change adds and
+#                           removes, never the whole list.
 #
 # After a failed automatic deploy it also says, on standard error, how to
 # read that deploy's log. It takes no lock and changes nothing. A value that
@@ -42,7 +62,15 @@ env_name=$1
 
 line() { printf '%s: %s\n' "$1" "$2"; }
 
-running=unknown recorded=unknown held=unknown
+# joined prints its arguments separated by commas.
+joined() {
+  local out=$1
+  shift
+  for part in "$@"; do out+=", $part"; done
+  echo "$out"
+}
+
+running=unknown recorded=unknown held=unknown registry=unknown backends=unknown
 found=0
 listed service "$backend" || found=$?
 case $found in
@@ -53,8 +81,15 @@ case $found in
     if by=$(started_by); then
       if [ "$by" = automatic ]; then held=no; else held=yes; fi
     fi
+    if image=$(backend_image); then
+      case $image in
+        nommie-backend:*) registry=none ;;
+        */nommie-backend:*) registry=${image%/nommie-backend:*} ;;
+      esac
+    fi
+    backends=$(backend_replicas) || backends=unknown
     ;;
-  1) running=nothing recorded=- held=- ;;
+  1) running=nothing recorded=- held=- registry=- backends=- ;;
 esac
 
 polling=unknown
@@ -70,13 +105,36 @@ if replicas=$(docker service ls --filter "name=$poller" --format '{{.Name}} {{.R
   fi
 fi
 
-accepts=- highest=-
+# The secrets are those stack.yaml names, each as <stack>_<name>.
+secrets=unknown
+mapfile -t needed < <(sed -n '/^secrets:/,/^[a-z]/s/^ *name: \${STACK:?}_//p' stack.yaml)
+if have=$(docker secret ls --format '{{.Name}}'); then
+  missing=()
+  for name in "${needed[@]}"; do
+    grep -qxF -- "nommie-${env_name}_$name" <<<"$have" || missing+=("$name")
+  done
+  if [ ${#missing[@]} -eq 0 ]; then secrets="all present"; else secrets="missing $(joined "${missing[@]}")"; fi
+fi
+
+# stored holds the stored values, the last of a name counting.
+declare -A stored=()
+values=- highest=-
 if [ "$env_name" != local ]; then
-  highest=unknown
-  if stored=$(scripts/values "$env_name" show 2>/dev/null); then
-    accepts=$(sed -n 's/^SITE_ACCEPTS=//p' <<<"$stored" | tail -n 1)
-    [ -n "$accepts" ] || accepts=-
-  fi
+  values=unknown highest=unknown
+  found=0
+  listed config "nommie-${env_name}_values" || found=$?
+  case $found in
+    0)
+      if text=$(scripts/values "$env_name" show 2>/dev/null); then
+        values=stored
+        while IFS= read -r entry; do
+          if [[ $entry =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then stored[${BASH_REMATCH[1]}]=${BASH_REMATCH[2]}; fi
+        done <<<"$text"
+      fi
+      ;;
+    1) values="none stored" ;;
+  esac
+  accepts=${stored[SITE_ACCEPTS]:-}
   case $accepts in
     candidates | releases)
       if tags=$(scripts/list-tags "$(cat registry)/nommie-backend" 2>/dev/null); then
@@ -112,8 +170,140 @@ line running "$running"
 line version "$recorded"
 line held "$held"
 line polling "$polling"
-line accepts "$accepts"
 line highest "$highest"
 line "last automatic" "$last"
 line "last automatic result" "$result"
+line registry "$registry"
+line backends "$backends"
+line secrets "$secrets"
+line values "$values"
 [[ $result != failed* ]] || echo "status: the log of that deploy: docker logs $deploy_container" >&2
+[ "$values" = stored ] || exit 0
+
+# Where each variable reaches a service: the service and the setting of the
+# first line of stack.public.yaml that passes it, and the text around it.
+declare -A to_service to_setting before after
+passes='^ +([A-Za-z_][A-Za-z0-9_]*): (.*)\$\{(SITE_[A-Za-z0-9_]+):?\?\}(.*)$'
+section= service=
+while IFS= read -r entry; do
+  if [[ $entry =~ ^([a-z][a-z0-9_-]*): ]]; then section=${BASH_REMATCH[1]} service=; continue; fi
+  [ "$section" = services ] || continue
+  if [[ $entry =~ ^\ \ ([a-z][a-z0-9_-]*): ]]; then service=${BASH_REMATCH[1]}; continue; fi
+  [ -n "$service" ] && [[ $entry =~ $passes ]] || continue
+  variable=${BASH_REMATCH[3]}
+  [ -z "${to_service[$variable]:-}" ] || continue
+  to_service[$variable]=$service to_setting[$variable]=${BASH_REMATCH[1]}
+  before[$variable]=${BASH_REMATCH[2]} after[$variable]=${BASH_REMATCH[4]}
+done <stack.public.yaml
+
+services_listed=0
+if service_names=$(docker service ls --filter "name=nommie-${env_name}_" --format '{{.Name}}'); then
+  services_listed=1
+fi
+
+# The environment of each service asked about, NAME=value lines, and
+# whether it could be read: ok or failed.
+declare -A env_text env_read
+
+# effect_of VARIABLE sets effect_kind to none when no service holds the
+# variable, unknown when it cannot be read, unset when the service lacks the
+# setting, and otherwise to value, with effect the value in effect.
+effect_of() {
+  local variable=$1 service setting text entry value=
+  effect_kind=none effect=
+  service=${to_service[$variable]:-}
+  [ -n "$service" ] || return 0
+  [ $services_listed -eq 1 ] || { effect_kind=unknown; return 0; }
+  grep -qxF -- "nommie-${env_name}_$service" <<<"$service_names" || return 0
+  if [ -z "${env_read[$service]:-}" ]; then
+    env_read[$service]=failed
+    if text=$(docker service inspect "nommie-${env_name}_$service" \
+      --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}'); then
+      env_text[$service]=$text env_read[$service]=ok
+    fi
+  fi
+  [ "${env_read[$service]}" = ok ] || { effect_kind=unknown; return 0; }
+  setting=${to_setting[$variable]}
+  effect_kind=unset
+  while IFS= read -r entry; do
+    if [[ $entry == "$setting="* ]]; then value=${entry#*=} effect_kind=value; fi
+  done <<<"${env_text[$service]}"
+  [ "$effect_kind" = value ] || return 0
+  local b=${before[$variable]} a=${after[$variable]}
+  if [ ${#value} -ge $((${#b} + ${#a})) ] && [[ $value == "$b"* && $value == *"$a" ]]; then
+    value=${value#"$b"}
+    value=${value%"$a"}
+  fi
+  effect=$value
+}
+
+# entries_of VALUE ARRAY fills ARRAY with the allowlist's entries as the
+# backend reads them: each part between commas, trimmed and in lower case,
+# once, empty parts left out.
+entries_of() {
+  local -n into=$2
+  local -A once=()
+  local -a parts
+  local part
+  into=()
+  IFS=, read -ra parts <<<"$1"
+  for part in "${parts[@]}"; do
+    part=${part#"${part%%[![:space:]]*}"}
+    part=${part%"${part##*[![:space:]]}"}
+    part=${part,,}
+    [ -n "$part" ] && [ -z "${once[$part]:-}" ] || continue
+    once[$part]=1
+    into+=("$part")
+  done
+}
+
+# count_of N prints N entries as a side of a row alone.
+count_of() {
+  case $1 in
+    0) echo "empty, anyone may sign up" ;;
+    1) echo "1 entry" ;;
+    *) echo "$1 entries" ;;
+  esac
+}
+
+# allowlist_row prints the row of SITE_ALLOWED_EMAILS from effect_kind,
+# effect and the stored value.
+allowlist_row() {
+  local -a now later adds=() removes=()
+  local -A in_now=() in_later=()
+  local entry row
+  entries_of "$1" later
+  case $effect_kind in
+    none) count_of ${#later[@]}; return ;;
+    unknown | unset) echo "$effect_kind -> $(count_of ${#later[@]})"; return ;;
+  esac
+  if [ "$effect" = "$1" ]; then count_of ${#later[@]}; return; fi
+  entries_of "$effect" now
+  for entry in "${now[@]}"; do in_now[$entry]=1; done
+  for entry in "${later[@]}"; do
+    in_later[$entry]=1
+    [ -n "${in_now[$entry]:-}" ] || adds+=("$entry")
+  done
+  for entry in "${now[@]}"; do [ -n "${in_later[$entry]:-}" ] || removes+=("$entry"); done
+  row="$(count_of ${#now[@]}) -> "
+  if [ ${#later[@]} -eq 0 ]; then row+=$(count_of 0); else row+=${#later[@]}; fi
+  [ ${#adds[@]} -eq 0 ] || row+=", adds $(joined "${adds[@]}")"
+  [ ${#removes[@]} -eq 0 ] || row+=", removes $(joined "${removes[@]}")"
+  [ ${#adds[@]} -gt 0 ] || [ ${#removes[@]} -gt 0 ] || row+=", same entries"
+  echo "$row"
+}
+
+for variable in $(sed -n 's/^\(SITE_[A-Za-z0-9_]*\)=.*/\1/p' public.env.example); do
+  [ -n "${stored[$variable]+stored}" ] || continue
+  value=${stored[$variable]}
+  effect_of "$variable"
+  if [ "$variable" = SITE_ALLOWED_EMAILS ]; then
+    line "$variable" "$(allowlist_row "$value")"
+    continue
+  fi
+  case $effect_kind in
+    none) line "$variable" "$value" ;;
+    unknown | unset) line "$variable" "$effect_kind -> $value" ;;
+    *) if [ "$effect" = "$value" ]; then line "$variable" "$value"; else line "$variable" "$effect -> $value"; fi ;;
+  esac
+done
