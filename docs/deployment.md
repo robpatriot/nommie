@@ -69,6 +69,36 @@ A deploy killed outright, or a host that lost power, leaves the lock. It
 never expires by itself, since no age shows that a deploy is over: it is
 cleared by hand, once nothing is deploying.
 
+## Where each setting comes from
+
+A public environment takes every setting from one of four places. The
+first two are kept on the host and set by whoever runs the site; the other
+two come with the version deployed.
+
+| Source | What it holds | How it changes | The site meanwhile |
+|---|---|---|---|
+| The values: the swarm's config `nommie-<environment>_values` | The `SITE_` variables of `deploy/public.env.example`: the site's name and DNS record, the Google client's id, the admin, the allowlist, and how the environment is deployed | `values set`, then a deploy, which applies them ([The files](#the-files)) | Stays up, but for a change of the name or the DNS record (below) |
+| The secrets: `nommie-<environment>_<name>` | The four credentials ([Secrets](#secrets)) | The stacks taken down, the secret made again, a deploy | Down, about a minute |
+| The repository, at the version deployed | Everything alike in every environment, written in the stack files and `deploy/Caddyfile`: the database's address and roles, the backend's port and trusted proxies, Google's issuer, Caddy's routes | A new version | As in any deploy |
+| The deploy itself | The image tags and the registry, the stack's name, the poller's replicas from `SITE_DEPLOYS`, and the labels `status` reads, listed at the head of `deploy/stack.yaml` | Nothing: they follow from the version and the environment named | — |
+
+A changed value replaces only the services that read it:
+
+- The allowlist, the admin and the client's id reach the backends alone,
+  which are replaced one at a time, a new one healthy before an old one
+  stops. Open games reconnect at once.
+- `SITE_DEPLOYS` and `SITE_ACCEPTS` reach the poller alone.
+- The name and the DNS record reach Caddy, whose update stops the old task
+  before it starts the new one, since the two cannot hold the host's ports
+  at once: the site is down for a few seconds.
+
+The stack files are filled in by the Docker command that deploys them, from
+its own environment; it cannot read the swarm's config. So a plain
+`docker stack deploy` of them is refused for a missing variable: the
+deployer, or `deploy/scripts/deploy` in a checkout, fills in the values and
+the last group, and runs the migration and the publish step around the main
+stack (below).
+
 ## The files
 
 `deploy/stack.yaml` defines `postgres`, `backend`, `caddy` and `poller` once,
