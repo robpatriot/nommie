@@ -411,8 +411,11 @@ screen's.
     server's answer;
   - at the left, the title, "Your hand".
 - **What shows in the strip follows from its own width and the words,** at
-  no set size: the button always, the note while it fits beside the
-  button, the title while it fits in half of what is then left.
+  no set size: the button always, in the middle whether or not the others
+  show; the title and the note each while it fits in half of what is left
+  beside the button.
+- **The hand's panel** frames the strip and the cards, bordered and tinted
+  as the trick area is.
 - A card chosen and not played is forgotten when it can no longer be
   played, and is not chosen when the turn next comes.
 - The button's spoken name starts with the words it shows, and adds the
