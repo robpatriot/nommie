@@ -47,11 +47,11 @@ CI has.
   for each. `release-publishing` starts no staging; it is paced by the
   subtests of `TestReleasePublishVersion`, four at once beside the others,
   and on CI its public build test builds every image from a cold cache.
-- **Monitoring:** resetting and starting staging, then its Go tests, run
-  one at a time by design, since they share one monitoring stack. A run
-  brings monitoring up from nothing twice, in `UpDeploysTheStack` and
-  `UpMakesTheMissingSecret`; most of each other large test is waiting for
-  a line to reach Loki.
+- **Monitoring:** resetting and starting staging, while CI pulls the
+  monitoring images in the background, then its Go tests, run one at a
+  time by design, since they share one monitoring stack. A run brings
+  monitoring up from nothing once, in `UpDeploysTheStack`; most of each
+  other large test is waiting for a line to reach Loki.
 - **End to end:** building the images once, then two jobs at once, each
   starting staging from them. The deploy job's tests run in series on one
   stack, and five of them run real deploys that mostly wait for Swarm. The
@@ -73,23 +73,6 @@ CI has.
   `backend-tests` is close behind. Open:
   - Whether `staging-browser` needs Go's setup, which costs a few seconds.
   - Starting staging within the test step.
-- **The release jobs on CI.** Read the first run on `main` that has
-  `release-publishing` (`scripts/test-timings ci`): if either release job
-  ends after `staging`, that job sets when `publish` starts, and is the
-  next point to raise.
-- **Monitoring**, the second step of this burst, agreed: drop
-  `TestMonitoringUpMakesTheMissingSecret`; cut
-  `TestMonitoringOnlyTheEnvironmentsStacksArrive` to its check that every
-  stream belongs to the environment's stacks, without the planted
-  containers; merge `TestMonitoringLogsPrintsServiceAndQueryLines` into
-  `TestMonitoringLogsThroughTheDeployer`, which runs the command as a
-  host does; fold `TestMonitoringBackendLineArrivesOnceWithItsTask` into
-  `TestMonitoringEveryServiceHasLines`, which already waits for a marked
-  call; and pull the monitoring images (Grafana, Loki, Alloy and logcli,
-  about 3.2 GB unpacked, never cached on CI) while staging starts. The
-  job stays optional. The rest of the suite is kept: start-up, sign-in and
-  access, no published port, no email in logs, hardening, and the site
-  surviving monitoring's stop.
 - **Integration tier.** A test AI player for
   `TestAIDueFollowsTheSeatToActThroughAGame` in `internal/gameservice`,
   for determinism, not speed. It plays one person against three AI

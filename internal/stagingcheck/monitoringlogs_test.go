@@ -14,65 +14,6 @@ import (
 	"time"
 )
 
-// Criterion 5.
-func TestMonitoringLogsPrintsServiceAndQueryLines(t *testing.T) {
-	monUp(t)
-	id := mustMarkedCall(t)
-	query := `{service="backend"} |= "` + id + `"`
-	if _, ok := pollEntries(t, 30*time.Second, query, "15m", atLeast(1)); !ok {
-		t.Fatal("the marked line did not reach Loki")
-	}
-
-	// A service's name.
-	r := runMonitoring(t, time.Minute, "local", "logs", "backend", "--since=15m", "--limit=5000")
-	if r.code != 0 {
-		t.Fatalf("logs backend exited %d:\n%s", r.code, r.all())
-	}
-	if !strings.Contains(r.stdout, id) {
-		t.Errorf("logs backend does not print the line of the marked call")
-	}
-
-	// A query, taken as written: every line is Caddy's.
-	var caddy []monEntry
-	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(2 * time.Second) {
-		var err error
-		caddy, err = queryEntries(t, `{service="caddy"}`, "15m")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(caddy) > 0 || time.Now().After(deadline) {
-			break
-		}
-	}
-	if len(caddy) == 0 {
-		t.Fatal("logs '{service=\"caddy\"}' printed no line")
-	}
-	for _, e := range caddy {
-		if e.Labels["service"] != "caddy" {
-			t.Fatalf("a line of the query {service=\"caddy\"} has labels %v", e.Labels)
-		}
-	}
-
-	// With --output=jsonl each line is one JSON object.
-	for _, arg := range []string{"backend", `{service="caddy"}`} {
-		r := runMonitoring(t, time.Minute, "local", "logs", arg, "--since=15m", "--limit=50", "--output=jsonl")
-		if r.code != 0 {
-			t.Fatalf("logs %s --output=jsonl exited %d:\n%s", arg, r.code, r.all())
-		}
-		lines := 0
-		for _, line := range strings.Split(strings.TrimRight(r.stdout, "\n"), "\n") {
-			var object map[string]any
-			if err := json.Unmarshal([]byte(line), &object); err != nil {
-				t.Errorf("logs %s --output=jsonl printed a line that is not a JSON object: %q", arg, line)
-			}
-			lines++
-		}
-		if lines == 0 {
-			t.Errorf("logs %s --output=jsonl printed nothing", arg)
-		}
-	}
-}
-
 // Criterion 8.
 func TestMonitoringLogsThroughTheDeployer(t *testing.T) {
 	monUp(t)
@@ -121,6 +62,37 @@ func TestMonitoringLogsThroughTheDeployer(t *testing.T) {
 	if lines == 0 {
 		t.Error("the deployer printed no backend line with --output=jsonl")
 	}
+
+	// A query, taken as written: every line is Caddy's.
+	if _, ok := pollEntries(t, 30*time.Second, `{service="caddy"}`, "15m", atLeast(1)); !ok {
+		t.Fatal("no line of Caddy reached Loki")
+	}
+	stdout.Reset()
+	stderr.Reset()
+	queryCtx, cancelQuery := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancelQuery()
+	cmd = exec.CommandContext(queryCtx, "docker",
+		deployerArgs(t, []string{"--rm"}, nil, "monitoring", "local", "logs", `{service="caddy"}`,
+			"--since=15m", "--limit=50", "--output=jsonl", "--include-common-labels")...)
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	cmd.WaitDelay = 5 * time.Second
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("the deployer's monitoring logs with a query: %v\n%s\n%s", err, stdout.String(), stderr.String())
+	}
+	caddy := strings.TrimRight(stdout.String(), "\n")
+	if caddy == "" {
+		t.Fatal(`the deployer printed no line for the query {service="caddy"}`)
+	}
+	for _, line := range strings.Split(caddy, "\n") {
+		var e monEntry
+		if err := json.Unmarshal([]byte(line), &e); err != nil {
+			t.Errorf("a line the deployer printed for the query is not a JSON object: %q", line)
+			continue
+		}
+		if e.Labels["service"] != "caddy" {
+			t.Errorf("a line of the query {service=\"caddy\"} has labels %v", e.Labels)
+		}
+	}
 }
 
 var seriesPair = regexp.MustCompile(`(\w+)="([^"]*)"`)
@@ -151,7 +123,8 @@ func seriesOf(t *testing.T) []map[string]string {
 	return all
 }
 
-func TestMonitoringBackendLineArrivesOnceWithItsTask(t *testing.T) {
+// Criterion 11.
+func TestMonitoringEveryServiceHasLines(t *testing.T) {
 	monUp(t)
 	id := mustMarkedCall(t)
 	query := `{service="backend"} |= "` + id + `"`
@@ -199,12 +172,7 @@ func TestMonitoringBackendLineArrivesOnceWithItsTask(t *testing.T) {
 	if slices.Contains(strings.Fields(labels), "task") {
 		t.Errorf("Loki lists task among its labels:\n%s", labels)
 	}
-}
 
-// Criterion 11.
-func TestMonitoringEveryServiceHasLines(t *testing.T) {
-	monUp(t)
-	mustMarkedCall(t)
 	stacks := map[string]string{
 		"postgres": "nommie-local", "backend": "nommie-local", "caddy": "nommie-local", "fakeidp": "nommie-local",
 		"grafana": "nommie-local-monitoring",
@@ -221,56 +189,20 @@ func TestMonitoringEveryServiceHasLines(t *testing.T) {
 	}
 }
 
-// startHeld starts a detached container of a stock image that logs the
-// marker and sleeps, and removes it when the test ends.
-func startHeld(t *testing.T, name, marker string, extra ...string) {
-	t.Helper()
-	_, _ = docker(30*time.Second, "rm", "-f", name)
-	args := []string{"run", "-d", "--name", name}
-	args = append(args, extra...)
-	args = append(args, "--entrypoint", "bash", alloyImage(t), "-c", "echo "+marker+"; sleep 600")
-	mustDocker(t, args...)
-	t.Cleanup(func() { _, _ = docker(30*time.Second, "rm", "-f", name) })
-}
-
 func TestMonitoringOnlyTheEnvironmentsStacksArrive(t *testing.T) {
 	monUp(t)
 	allowed := []string{"nommie-local", "nommie-local-migrate", "nommie-local-publish", "nommie-local-monitoring"}
 
-	// Containers outside those stacks: one with no stack, one of a stack whose
-	// name only begins as the environment's does. Then one of the environment's
-	// own, started last: Alloy discovers containers every 5 s, so once its line
-	// is in Loki a discovery has seen the other two as well.
-	plain, other, own := newMarker(t), newMarker(t), newMarker(t)
-	startHeld(t, "monitoring-test-outside-"+plain[:8], plain)
-	startHeld(t, "monitoring-test-other-stack-"+other[:8], other,
-		"--label", "com.docker.stack.namespace=nommie-local-other")
-	startHeld(t, "nommie-local-automatic-deploy", own)
-	entries, ok := pollEntries(t, 30*time.Second, `{service=~".+"} |= "`+own+`"`, "15m", atLeast(1))
-	if !ok {
-		t.Fatal("the line of the environment's own container did not reach Loki within 30 seconds")
-	}
-	if len(entries) != 1 {
-		t.Fatalf("the line is in Loki %d times, want once", len(entries))
-	}
-	if got := entries[0].Labels; got["stack"] != "nommie-local" || got["service"] != "automatic-deploy" {
-		t.Errorf("the line's labels are %v, want stack nommie-local and service automatic-deploy", got)
-	}
-	for _, marker := range []string{plain, other} {
-		for _, selector := range []string{`{stack=~".+"}`, `{service=~".+"}`} {
-			found, err := queryEntries(t, selector+` |= "`+marker+`"`, "15m")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(found) != 0 {
-				t.Errorf("a line of a container outside the environment's stacks is in Loki (%s, %v)", selector, found[0].Labels)
-			}
+	// Run alone from nothing, the first lines may still be on their way.
+	var series []map[string]string
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(2 * time.Second) {
+		series = seriesOf(t)
+		if len(series) > 0 || time.Now().After(deadline) {
+			break
 		}
 	}
-
-	series := seriesOf(t)
 	if len(series) == 0 {
-		t.Fatal("Loki lists no stream")
+		t.Fatal("Loki lists no stream within 30 seconds")
 	}
 	for _, set := range series {
 		if !slices.Contains(allowed, set["stack"]) {
