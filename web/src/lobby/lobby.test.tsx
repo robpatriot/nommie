@@ -625,32 +625,43 @@ describe("a card", () => {
       return within(card).getAllByRole("listitem");
     }
 
-    it("are listed in seat order, a person by display name with you on the person's own, and an AI player by its placeholder name or AI for its person, marked AI", async () => {
+    it("are listed in seat order, a person by display name with you on the person's own, and an AI player, a stand-in too, by the name drawn for its seat, marked AI", async () => {
       await showOne({
         ...TABLE,
-        seats: [ME, ai(), human(3, "Kim"), ai("Lee")],
+        seats: [
+          ME,
+          ai(undefined, { displayName: "Marvin" }),
+          human(3, "Kim"),
+          ai("Lee", { displayName: "Orac" }),
+        ],
       });
       const texts = seatItems(article("Friday Night")).map(
         (item) => item.textContent,
       );
       expect(texts).toEqual([
         `Ada${t("table.you")}`,
-        `${t("table.aiName", { seat: 2 })}${t("table.ai")}`,
+        `Marvin${t("table.ai")}`,
         "Kim",
-        `${t("table.aiFor", { name: "Lee" })}${t("table.ai")}`,
+        `Orac${t("table.ai")}`,
       ]);
     });
 
-    it("name the AI player of each seat by its seat's placeholder", async () => {
-      await showOne({ ...TABLE, seats: [ai(), ai(), ai(), ai()] });
+    it("name the AI players of one name as the table does, numbering the repeats in seat order", async () => {
+      await showOne({
+        ...TABLE,
+        seats: [ai(), ai(), ai(), ai()].map((_, index) =>
+          ai(undefined, { displayName: index === 3 ? "Zen" : "HAL" }),
+        ),
+      });
       const texts = seatItems(article("Friday Night")).map(
         (item) => item.textContent,
       );
-      expect(texts).toEqual(
-        [1, 2, 3, 4].map(
-          (seat) => `${t("table.aiName", { seat })}${t("table.ai")}`,
-        ),
-      );
+      expect(texts).toEqual([
+        `HAL${t("table.ai")}`,
+        `${t("table.repeated", { name: "HAL", count: 2 })}${t("table.ai")}`,
+        `${t("table.repeated", { name: "HAL", count: 3 })}${t("table.ai")}`,
+        `Zen${t("table.ai")}`,
+      ]);
     });
 
     it("read Free seat for a free seat", async () => {
@@ -1027,12 +1038,20 @@ describe("the search", () => {
         "Charlie table",
       ]);
     });
+  });
 
-    it("does not match the placeholder name of an AI player", async () => {
-      await start({ watch: [{ id: 1n, name: "Plain", seats: [ai()] }] });
-      type(t("table.aiName", { seat: 1 }));
-      expect(shown().toWatch).toEqual([]);
+  it("does not match the name drawn for an AI player's seat", async () => {
+    await start({
+      watch: [
+        {
+          id: 1n,
+          name: "Plain",
+          seats: [ai(undefined, { displayName: "Marvin" })],
+        },
+      ],
     });
+    type("marvin");
+    expect(shown().toWatch).toEqual([]);
   });
 
   describe("a list", () => {

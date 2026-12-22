@@ -134,8 +134,8 @@ func (q *Queries) InsertGameResult(ctx context.Context, arg InsertGameResultPara
 }
 
 const InsertSeat = `-- name: InsertSeat :exec
-INSERT INTO game_seats (game_id, seat, kind, user_id, joined, ai_personality, ai_difficulty, ai_version_major, ai_version_minor, ready, waiting_since)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+INSERT INTO game_seats (game_id, seat, kind, user_id, joined, ai_personality, ai_difficulty, ai_version_major, ai_version_minor, ai_name, ready, waiting_since)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 `
 
 type InsertSeatParams struct {
@@ -148,6 +148,7 @@ type InsertSeatParams struct {
 	AiDifficulty   pgtype.Text
 	AiVersionMajor pgtype.Int2
 	AiVersionMinor pgtype.Int2
+	AiName         pgtype.Text
 	Ready          bool
 	WaitingSince   pgtype.Timestamptz
 }
@@ -163,6 +164,7 @@ func (q *Queries) InsertSeat(ctx context.Context, arg InsertSeatParams) error {
 		arg.AiDifficulty,
 		arg.AiVersionMajor,
 		arg.AiVersionMinor,
+		arg.AiName,
 		arg.Ready,
 		arg.WaitingSince,
 	)
@@ -182,7 +184,7 @@ WITH page AS (
     LIMIT $4
 )
 SELECT p.id, p.name, p.ended_at,
-       s.seat, s.kind, s.user_id, s.joined, s.ai_personality, s.ai_difficulty,
+       s.seat, s.kind, s.user_id, s.joined, s.ai_personality, s.ai_difficulty, s.ai_name,
        u.display_name, r.score, r.won
 FROM page p
 JOIN game_seats s ON s.game_id = p.id
@@ -208,6 +210,7 @@ type ListFinishedGamesRow struct {
 	Joined        pgtype.Int4
 	AiPersonality pgtype.Text
 	AiDifficulty  pgtype.Text
+	AiName        pgtype.Text
 	DisplayName   pgtype.Text
 	Score         int16
 	Won           bool
@@ -242,6 +245,7 @@ func (q *Queries) ListFinishedGames(ctx context.Context, arg ListFinishedGamesPa
 			&i.Joined,
 			&i.AiPersonality,
 			&i.AiDifficulty,
+			&i.AiName,
 			&i.DisplayName,
 			&i.Score,
 			&i.Won,
@@ -258,7 +262,7 @@ func (q *Queries) ListFinishedGames(ctx context.Context, arg ListFinishedGamesPa
 
 const ListLobbyGames = `-- name: ListLobbyGames :many
 SELECT g.id, g.name, g.phase, g.host_id, g.created_at,
-       s.seat, s.kind, s.user_id, s.joined, s.ai_personality, s.ai_difficulty,
+       s.seat, s.kind, s.user_id, s.joined, s.ai_personality, s.ai_difficulty, s.ai_name,
        u.display_name
 FROM games g
 JOIN game_seats s ON s.game_id = g.id
@@ -279,6 +283,7 @@ type ListLobbyGamesRow struct {
 	Joined        pgtype.Int4
 	AiPersonality pgtype.Text
 	AiDifficulty  pgtype.Text
+	AiName        pgtype.Text
 	DisplayName   pgtype.Text
 }
 
@@ -306,6 +311,7 @@ func (q *Queries) ListLobbyGames(ctx context.Context) ([]ListLobbyGamesRow, erro
 			&i.Joined,
 			&i.AiPersonality,
 			&i.AiDifficulty,
+			&i.AiName,
 			&i.DisplayName,
 		); err != nil {
 			return nil, err
@@ -319,7 +325,7 @@ func (q *Queries) ListLobbyGames(ctx context.Context) ([]ListLobbyGamesRow, erro
 }
 
 const ListSeats = `-- name: ListSeats :many
-SELECT seat, kind, user_id, joined, ai_personality, ai_difficulty, ai_version_major, ai_version_minor, ready
+SELECT seat, kind, user_id, joined, ai_personality, ai_difficulty, ai_version_major, ai_version_minor, ai_name, ready
 FROM game_seats
 WHERE game_id = $1
 ORDER BY seat
@@ -334,6 +340,7 @@ type ListSeatsRow struct {
 	AiDifficulty   pgtype.Text
 	AiVersionMajor pgtype.Int2
 	AiVersionMinor pgtype.Int2
+	AiName         pgtype.Text
 	Ready          bool
 }
 
@@ -355,6 +362,7 @@ func (q *Queries) ListSeats(ctx context.Context, gameID int64) ([]ListSeatsRow, 
 			&i.AiDifficulty,
 			&i.AiVersionMajor,
 			&i.AiVersionMinor,
+			&i.AiName,
 			&i.Ready,
 		); err != nil {
 			return nil, err

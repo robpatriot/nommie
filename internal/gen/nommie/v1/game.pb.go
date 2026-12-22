@@ -683,7 +683,11 @@ type AiPlayer struct {
 	Version *AiVersion `protobuf:"bytes,4,opt,name=version,proto3" json:"version,omitempty"`
 	// The personality's name as people read it. Empty when the label is no
 	// longer a personality.
-	Name          string `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`
+	Name string `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`
+	// The seat's name, drawn by the server from a pool when the seat was
+	// filled and kept until it is emptied: a change of personality keeps it.
+	// It says nothing about how the seat plays.
+	DisplayName   string `protobuf:"bytes,6,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -749,6 +753,13 @@ func (x *AiPlayer) GetVersion() *AiVersion {
 func (x *AiPlayer) GetName() string {
 	if x != nil {
 		return x.Name
+	}
+	return ""
+}
+
+func (x *AiPlayer) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
 	}
 	return ""
 }
@@ -2144,7 +2155,7 @@ const file_nommie_v1_game_proto_rawDesc = "" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"7\n" +
 	"\tAiVersion\x12\x14\n" +
 	"\x05major\x18\x01 \x01(\x05R\x05major\x12\x14\n" +
-	"\x05minor\x18\x02 \x01(\x05R\x05minor\"\xdd\x01\n" +
+	"\x05minor\x18\x02 \x01(\x05R\x05minor\"\x80\x02\n" +
 	"\bAiPlayer\x12 \n" +
 	"\vpersonality\x18\x01 \x01(\tR\vpersonality\x127\n" +
 	"\n" +
@@ -2152,7 +2163,8 @@ const file_nommie_v1_game_proto_rawDesc = "" +
 	"difficulty\x122\n" +
 	"\boriginal\x18\x03 \x01(\v2\x16.nommie.v1.HumanPlayerR\boriginal\x12.\n" +
 	"\aversion\x18\x04 \x01(\v2\x14.nommie.v1.AiVersionR\aversion\x12\x12\n" +
-	"\x04name\x18\x05 \x01(\tR\x04name\"|\n" +
+	"\x04name\x18\x05 \x01(\tR\x04name\x12!\n" +
+	"\fdisplay_name\x18\x06 \x01(\tR\vdisplayName\"|\n" +
 	"\aAiOffer\x12 \n" +
 	"\vpersonality\x18\x01 \x01(\tR\vpersonality\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12;\n" +

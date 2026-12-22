@@ -115,9 +115,9 @@ func TestStartGameStampsEveryAISeatWithTheCurrentVersion(t *testing.T) {
 	id, host := e.pregame()
 	// Seated by storage with versions that differ from the code's.
 	e.stored(id, host,
-		engine.AddAI{AI: engine.AI{Personality: ai.Reckoner, Difficulty: ai.Strong, Version: engine.AIVersion{Major: 7, Minor: 3}}},
-		engine.AddAI{AI: engine.AI{Personality: ai.Random, Difficulty: ai.Strong, Version: engine.AIVersion{Major: 2, Minor: 10}}},
-		engine.AddAI{AI: engine.AI{Personality: ai.Reckoner, Difficulty: ai.Strong, Version: engine.AIVersion{Major: 1, Minor: 99}}},
+		engine.AddAI{AI: engine.AI{Personality: ai.Reckoner, Difficulty: ai.Strong, Version: engine.AIVersion{Major: 7, Minor: 3}, Name: "HAL"}},
+		engine.AddAI{AI: engine.AI{Personality: ai.Random, Difficulty: ai.Strong, Version: engine.AIVersion{Major: 2, Minor: 10}, Name: "Ada"}},
+		engine.AddAI{AI: engine.AI{Personality: ai.Reckoner, Difficulty: ai.Strong, Version: engine.AIVersion{Major: 1, Minor: 99}, Name: "Zen"}},
 	)
 	before := aiSeats(e, id, host)
 	if got := before[1].(engine.AI).Version; got != (engine.AIVersion{Major: 7, Minor: 3}) {
@@ -155,10 +155,10 @@ func unofferedTable(e *env) (storage.GameID, engine.PlayerID) {
 		if ai.Offers(personality, difficulty) {
 			e.t.Fatalf("%q at %q is offered; the test needs one that is not", personality, difficulty)
 		}
-		return engine.AI{Personality: personality, Difficulty: difficulty, Version: engine.AIVersion{Major: 1}}
+		return engine.AI{Personality: personality, Difficulty: difficulty, Version: engine.AIVersion{Major: 1}, Name: "Ada"}
 	}
 	e.stored(id, host,
-		engine.AddAI{AI: engine.AI{Personality: ai.Reckoner, Difficulty: ai.Strong, Version: engine.AIVersion{Major: 1}}},
+		engine.AddAI{AI: engine.AI{Personality: ai.Reckoner, Difficulty: ai.Strong, Version: engine.AIVersion{Major: 1}, Name: "HAL"}},
 		engine.AddAI{AI: gone("retired", ai.Strong)},
 		engine.AddAI{AI: gone(ai.Reckoner, "impossible")},
 		engine.SetReady{Ready: true},
@@ -237,8 +237,8 @@ func TestTheEnginesRefusalsComeBeforeTheUnofferedSeatRefusal(t *testing.T) {
 func TestAStartedGameWithAnUnofferedSeatStillPlaysIt(t *testing.T) {
 	e := newEnv(t)
 	id, host := e.pregame()
-	gone := engine.AI{Personality: "retired", Difficulty: ai.Strong, Version: engine.AIVersion{Major: 1}}
-	reckoner := engine.AI{Personality: ai.Reckoner, Difficulty: ai.Strong, Version: engine.AIVersion{Major: 1}}
+	gone := engine.AI{Personality: "retired", Difficulty: ai.Strong, Version: engine.AIVersion{Major: 1}, Name: "Ada"}
+	reckoner := engine.AI{Personality: ai.Reckoner, Difficulty: ai.Strong, Version: engine.AIVersion{Major: 1}, Name: "HAL"}
 	e.stored(id, host,
 		engine.AddAI{AI: gone},
 		engine.AddAI{AI: reckoner},

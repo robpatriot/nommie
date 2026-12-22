@@ -90,7 +90,7 @@ func startFixture(ctx context.Context, tx pgx.Tx, at time.Time) (storage.Game, e
 		start.Versions[seat] = ai.Version
 	}
 	changes := []engine.TableAction{
-		engine.AddAI{AI: ai}, engine.AddAI{AI: ai}, engine.AddAI{AI: ai},
+		engine.AddAI{AI: named(ai, "HAL")}, engine.AddAI{AI: named(ai, "ENIAC")}, engine.AddAI{AI: named(ai, "Ada")},
 		engine.SetReady{Ready: true},
 		start,
 	}
@@ -154,4 +154,10 @@ func keepFixture(ctx context.Context, tx pgx.Tx, id storage.GameID, versions map
 		}
 	}
 	return nil
+}
+
+// named returns the AI with the seat's name given.
+func named(ai engine.AI, name string) engine.AI {
+	ai.Name = name
+	return ai
 }

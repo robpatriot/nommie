@@ -25,9 +25,11 @@ import {
 import { settle } from "../test/fakeClock";
 import { aUser, createFakeServer, serverError } from "../test/fakeServer";
 import {
+  ai,
   biddingGame,
   card,
   cards,
+  human,
   playingGame,
   trumpGame,
 } from "../test/gameSnapshots";
@@ -288,6 +290,12 @@ describe("bidding", () => {
       biddingGame({
         viewer: Seat.SEAT_3,
         toAct: Seat.SEAT_4,
+        seats: [
+          human(1, "Sam"),
+          ai(undefined, { displayName: "Bruno" }),
+          human(3, "Kim"),
+          ai(undefined, { displayName: "Dario" }),
+        ],
         bids: [
           [Seat.SEAT_1, 2],
           [Seat.SEAT_2, 0],
@@ -625,7 +633,7 @@ describe("playing a card", () => {
     expect(within(hand()).queryByRole("button")).toBeNull();
     expect(playButton().disabled).toBe(true);
     expect(playButton().textContent).toBe(
-      t("table.play.waiting", { name: "Bruno" }),
+      t("table.play.waiting", { name: "HAL" }),
     );
     expect(
       screen.queryByRole("img", { name: t("table.play.anyCardFull") }),

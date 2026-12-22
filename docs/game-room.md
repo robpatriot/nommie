@@ -108,8 +108,8 @@ refuses the host once the game is over.
   is worked out backwards from totals. A round is won by every seat with
   the round's highest points, if above 0.
 - **Abandoned:** the line says the game ended when its last player left,
-  then "At the table" lists the occupied seats sent, an AI that played
-  for someone who left as "AI for Kim".
+  then "At the table" lists the occupied seats sent, with "Standing in for
+  Kim" in a muted line under an AI that played for someone who left.
 - The statistics and the aside sit side by side where both fit and stack
   where not, by wrapping on each part's least width. Both pages, the
   room's own lines and the table are at most `--page-width` (72 rem)
@@ -278,7 +278,8 @@ page. A move is laid only over the version of the game it was made on.
 - **The scores** list each seat's total in the order of play from the
   bottom seat, keyed by seat. Under an AI seat's name the same line as on
   the setup screen gives its personality's name and version, also on Game Over;
-  nothing else at the table shows the version. The seats with the most
+  nothing else at the table shows the version. A stand-in's line adds whom
+  it plays for: "Reckoner 2.0 · standing in for Kim". The seats with the most
   points are highlighted, unless every seat has as many. A "Score sheet" button opens the
   round history (below).
 
@@ -323,9 +324,12 @@ shell `ModalDialog` (`web/src/dialog`), not left to the browser.
 
 `seatNames` gives every seat's name, and nothing else names a seat.
 
-- A human is named by their display name. An AI player has its seat's
-  placeholder name from the message files: Ada, Bruno, Clara or Dario, for
-  seats 1 to 4. An AI playing for someone who left is "AI for" them.
+- A human is named by their display name. An AI player, a stand-in for
+  someone who left included, by the name the server drew for its seat
+  (`AiPlayer.display_name`, `docs/api.md`), the same in every language.
+- A stand-in's name says whom it plays for in a tooltip ("Standing in for
+  Kim") wherever `PlayerName` shows it, and the muted line under it says so
+  too where there is one. A name written into a sentence carries neither.
 - A name already at the table is numbered: "Sam (2)". Humans are counted
   first, then AI players, each in seat order, so a person's own name is
   never the one numbered. Names kept as they are come first, and a number

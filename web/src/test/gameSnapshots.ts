@@ -77,9 +77,10 @@ export function human(userId: number, displayName: string): Occupant {
 }
 
 /**
- * An AI player, Reckoner at its strong difficulty and version 1.0 unless
- * told otherwise; given a name, one playing for that human, who left. A
- * personality given is given with its name, which defaults to none.
+ * An AI player, Reckoner at its strong difficulty and version 1.0, in a
+ * seat named "HAL", unless told otherwise; given a name, one playing for
+ * that human, who left. A personality given is given with its name, which
+ * defaults to none.
  */
 export function ai(
   playingFor?: string,
@@ -88,6 +89,8 @@ export function ai(
     readonly name?: string;
     readonly major?: number;
     readonly minor?: number;
+    /** The seat's name, drawn by the server. */
+    readonly displayName?: string;
   } = {},
 ): Occupant {
   return create(OccupantSchema, {
@@ -98,6 +101,7 @@ export function ai(
         name: player.name ?? (player.personality ? "" : "Reckoner"),
         difficulty: AiDifficulty.STRONG,
         version: { major: player.major ?? 1, minor: player.minor ?? 0 },
+        displayName: player.displayName ?? "HAL",
         ...(playingFor
           ? { original: { userId: 99n, displayName: playingFor } }
           : {}),

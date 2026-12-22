@@ -62,7 +62,12 @@ const FIXTURES: readonly HistoryFixture[] = [
   {
     id: "the viewer left, an AI in their seat",
     game: finishedGameEntry({
-      seats: [ai("Sam"), ai(), human(3, "Kim"), human(4, "Alex")],
+      seats: [
+        ai("Sam", { displayName: "Orac" }),
+        ai(),
+        human(3, "Kim"),
+        human(4, "Alex"),
+      ],
       scores: [70, 85, 130, 101],
       won: [false, false, true, false],
     }),

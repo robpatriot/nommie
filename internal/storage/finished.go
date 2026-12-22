@@ -69,6 +69,7 @@ func FinishedGames(ctx context.Context, conn Conn, user engine.PlayerID, after *
 			Joined:        row.Joined,
 			AiPersonality: row.AiPersonality,
 			AiDifficulty:  row.AiDifficulty,
+			AiName:        row.AiName,
 		}, row.DisplayName)
 		if err != nil {
 			return nil, fmt.Errorf("listing the finished games of user %d: game %d: %w", user, row.ID, err)

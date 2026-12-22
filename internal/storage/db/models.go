@@ -369,6 +369,7 @@ type GameSeat struct {
 	AiDifficulty   pgtype.Text
 	AiVersionMajor pgtype.Int2
 	AiVersionMinor pgtype.Int2
+	AiName         pgtype.Text
 	Ready          bool
 	WaitingSince   pgtype.Timestamptz
 }

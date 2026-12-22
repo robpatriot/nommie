@@ -141,6 +141,7 @@ func occupantToWire(occupant engine.Occupant, names map[engine.PlayerID]string) 
 		player := &nommiev1.AiPlayer{
 			Personality: o.Personality,
 			Name:        name,
+			DisplayName: o.Name,
 			Difficulty:  difficultyToWire(o.Difficulty),
 			Version:     &nommiev1.AiVersion{Major: int32(o.Version.Major), Minor: int32(o.Version.Minor)},
 		}

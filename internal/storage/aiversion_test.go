@@ -26,8 +26,8 @@ func seatsOfState(t *testing.T, state engine.State) [engine.Seats]engine.Occupan
 func TestAISeatsKeepTheirVersionThroughStorage(t *testing.T) {
 	t.Parallel()
 	tx := testdb.Tx(t)
-	added := engine.AI{Personality: "cautious", Difficulty: "strong", Version: engine.AIVersion{Major: 3, Minor: 12}}
-	standing := engine.AI{Personality: "standin", Difficulty: "medium", Version: engine.AIVersion{Major: 2, Minor: 0}}
+	added := engine.AI{Personality: "cautious", Difficulty: "strong", Version: engine.AIVersion{Major: 3, Minor: 12}, Name: "Ada"}
+	standing := engine.AI{Personality: "standin", Difficulty: "medium", Version: engine.AIVersion{Major: 2, Minor: 0}, Name: "Zen"}
 
 	h, host := newTable(t, tx, seedFrom(41))
 	guest := newUser(t, tx)

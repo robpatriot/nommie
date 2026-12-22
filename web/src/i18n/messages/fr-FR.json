@@ -253,7 +253,8 @@
       "player": {
         "label": "Joueur IA de la place {n}",
         "unavailable": "N’est plus disponible",
-        "versioned": "{name} {version}"
+        "versioned": "{name} {version}",
+        "standingIn": "{label} · remplace {name}"
       },
       "none": "Aucun joueur IA pour l’instant.",
       "open": "{n, plural, =0 {Toutes les places sont prises} one {# place libre en attente d’un joueur} other {# places libres en attente de joueurs}}",
@@ -298,9 +299,8 @@
     "hand": "Votre main",
     "scores": "Scores",
     "leading": "en tête",
-    "aiName": "{seat, select, 1 {Ada} 2 {Bruno} 3 {Clara} other {Dario}}",
-    "aiFor": "IA pour {name}",
     "repeated": "{name} ({count})",
+    "standsIn": "Remplace {name}",
     "you": "vous",
     "ai": "IA",
     "dealer": "Donneur",

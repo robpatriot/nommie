@@ -10,8 +10,10 @@ import {
 } from "../test/drivenStreams";
 import { aUser, createFakeServer } from "../test/fakeServer";
 import {
+  ai,
   biddingGame,
   cards,
+  human,
   playingGame,
   roundResult,
   trumpGame,
@@ -138,18 +140,37 @@ describe("the side card's status", () => {
   it("names another player on their turn", async () => {
     const room = setup();
     await room.show(biddingGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_2 }));
-    expect(statusText()).toBe("Bidding Turn: Bruno");
+    expect(statusText()).toBe("Bidding Turn: HAL");
+  });
+
+  it("names a stand-in by its own name, with no tooltip on it", async () => {
+    const room = setup();
+    await room.show(
+      biddingGame({
+        viewer: Seat.SEAT_1,
+        toAct: Seat.SEAT_2,
+        seats: [
+          human(1, "Sam"),
+          ai("Kim", { displayName: "Orac" }),
+          human(3, "Lee"),
+          ai(),
+        ],
+      }),
+    );
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("Bidding Turn: Orac");
+    expect(status.querySelector("[title]")).toBeNull();
   });
 
   it("puts the named player in an element of their own, apart from the rest of the line", async () => {
     const room = setup();
     await room.show(biddingGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_2 }));
     const status = screen.getByRole("status");
-    const who = within(status).getByText("Bruno");
+    const who = within(status).getByText("HAL");
     expect(who).not.toBe(status);
-    expect(who.textContent).toBe("Bruno");
+    expect(who.textContent).toBe("HAL");
     const line = who.parentElement;
-    expect(line?.textContent).toBe("Turn: Bruno");
+    expect(line?.textContent).toBe("Turn: HAL");
     expect(line).not.toBe(status);
 
     await room.show(biddingGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_1 }));

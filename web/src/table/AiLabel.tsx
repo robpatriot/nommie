@@ -28,22 +28,43 @@ export function useAiName(): (personality: string, name: string) => string {
 
 /**
  * The muted line under an AI seat's name that says which player it is:
- * its personality and the version the seat was stamped with. A personality
- * the page cannot name shows nothing, since a version alone means nothing.
+ * its personality and the version the seat was stamped with, and for a
+ * stand-in whom it plays for. A personality the page cannot name shows no
+ * personality, since a version alone means nothing.
  */
 export function AiLabel({ ai }: { ai: AiPlayer }) {
   const t = useTranslations("setup.ai.player");
   const aiName = useAiName();
 
   const name = aiName(ai.personality, ai.name);
+  const original = ai.original?.displayName;
+  if (original === undefined) {
+    if (name === "") {
+      return null;
+    }
+    return (
+      <span className={styles.label}>
+        {t("versioned", { name, version: formatVersion(ai.version) })}
+      </span>
+    );
+  }
   if (name === "") {
-    return null;
+    return <StandInLabel name={original} />;
   }
   return (
     <span className={styles.label}>
-      {t("versioned", { name, version: formatVersion(ai.version) })}
+      {t("standingIn", {
+        label: t("versioned", { name, version: formatVersion(ai.version) }),
+        name: original,
+      })}
     </span>
   );
+}
+
+/** The same line, saying only whom a stand-in plays for. */
+export function StandInLabel({ name }: { name: string }) {
+  const t = useTranslations("table");
+  return <span className={styles.label}>{t("standsIn", { name })}</span>;
 }
 
 /** The same line for a seat whose AI player is no longer offered. */

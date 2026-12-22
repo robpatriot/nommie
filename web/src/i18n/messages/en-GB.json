@@ -253,7 +253,8 @@
       "player": {
         "label": "AI player for seat {n}",
         "unavailable": "No longer available",
-        "versioned": "{name} {version}"
+        "versioned": "{name} {version}",
+        "standingIn": "{label} · standing in for {name}"
       },
       "none": "No AI players yet.",
       "open": "{n, plural, =0 {All seats filled} one {# open seat waiting for a player} other {# open seats waiting for players}}",
@@ -298,9 +299,8 @@
     "hand": "Your hand",
     "scores": "Scores",
     "leading": "leading",
-    "aiName": "{seat, select, 1 {Ada} 2 {Bruno} 3 {Clara} other {Dario}}",
-    "aiFor": "AI for {name}",
     "repeated": "{name} ({count})",
+    "standsIn": "Standing in for {name}",
     "you": "you",
     "ai": "AI",
     "dealer": "Dealer",

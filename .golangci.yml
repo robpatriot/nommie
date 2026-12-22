@@ -63,6 +63,7 @@ linters:
             - math/bits
             - math/rand/v2
             - slices
+            - strings
             - github.com/robpatriot/nommie/internal/engine
             - github.com/robpatriot/nommie/internal/ai/
         ai-toolkit:

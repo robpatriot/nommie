@@ -17,15 +17,31 @@ import {
 import { settle } from "../test/fakeClock";
 import { aUser, createFakeServer } from "../test/fakeServer";
 import {
-  biddingGame,
+  ai,
+  biddingGame as bidding,
   card,
   cards,
-  finishedGame,
-  playingGame,
+  finishedGame as finishing,
+  human,
+  playingGame as playing,
   roundResult,
   type TrickSpec,
 } from "../test/gameSnapshots";
 import { renderApp, t } from "../test/renderApp";
+
+// The table of every game here: the AI seats are named Bruno and Dario.
+const TABLE = () => [
+  human(1, "Sam"),
+  ai(undefined, { displayName: "Bruno" }),
+  human(3, "Kim"),
+  ai(undefined, { displayName: "Dario" }),
+];
+const biddingGame = (options: Parameters<typeof bidding>[0] = {}) =>
+  bidding({ seats: TABLE(), ...options });
+const playingGame = (options: Parameters<typeof playing>[0] = {}) =>
+  playing({ seats: TABLE(), ...options });
+const finishedGame = (options: Parameters<typeof finishing>[0] = {}) =>
+  finishing({ seats: TABLE(), ...options });
 
 const PAUSE_MS = 2000;
 
