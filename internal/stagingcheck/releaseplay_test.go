@@ -60,16 +60,6 @@ const (
 	errorDetailType = "nommie.v1.ErrorDetail"
 )
 
-// compatibleTransport gives every request, of a call or a stream, the
-// compatibility number a page sends.
-type compatibleTransport struct{ next http.RoundTripper }
-
-func (c compatibleTransport) RoundTrip(r *http.Request) (*http.Response, error) {
-	r = r.Clone(r.Context())
-	sendCompatibility(r)
-	return c.next.RoundTrip(r)
-}
-
 // answered reports whether a backend answered the call: it succeeded, or
 // failed with the API's own error detail. Anything else, such as a status
 // Caddy wrote or a broken connection, carries no such detail.

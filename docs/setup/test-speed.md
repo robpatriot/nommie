@@ -90,9 +90,6 @@ CI has.
 
 ## Open
 
-- Whether the server should leave small answers uncompressed in production
-  (`connect.WithCompressMinBytes`): a change of behaviour.
-
 - **Coverage against time on the staging path.** Dropping the deploy test
   that reloads Caddy with a changed Caddyfile saves its time from the deploy
   job only; the browser job would then set the pace. Dropping the

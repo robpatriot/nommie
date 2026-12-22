@@ -5,6 +5,8 @@ package api_test
 import (
 	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -26,6 +28,23 @@ func (g *gameEnv) personWithEmail(name string) (*gamer, string) {
 	g.t.Helper()
 	p := g.person(name)
 	return p, fmt.Sprintf("person%d@example.test", g.people)
+}
+
+// personWithLongEmail signs in a person with an email of the given length,
+// which holds "long-email" and the person's number, and returns the email.
+// A page of such people makes an answer as large as a test needs.
+func (g *gameEnv) personWithLongEmail(name string, length int) (*gamer, string) {
+	g.t.Helper()
+	g.people++
+	n := strconv.Itoa(g.people)
+	local := "long-email-" + n + "-"
+	const domain = "@example.test"
+	if pad := length - len(local) - len(domain); pad > 0 {
+		local += strings.Repeat("x", pad)
+	}
+	email := local + domain
+	token, user := g.acc.signIn("sub-"+n, email, name)
+	return &gamer{g: g, id: int64(user.ID), name: name, token: token}, email
 }
 
 func (p *gamer) adminSearch(query string, size int32, token string) (*nommiev1.SearchUsersResponse, error) {

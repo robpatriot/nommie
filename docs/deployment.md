@@ -355,7 +355,11 @@ Caddy service's `SITE_ADDRESS`.
   `Cache-Control: public, max-age=31536000, immutable`; a missing one is a
   404.
 - Any other path is the app's page, `no-cache`, which the app routes.
-- Responses are compressed when the caller accepts it.
+- The front end's files are compressed when the caller accepts it. Caddy
+  leaves `/api` alone: the backend compresses an answer of 10 KiB or more,
+  and a smaller one, such as a game's, goes uncompressed, since one round
+  trip carries it either way. Caddy's own defaults would compress the JSON
+  answers of 512 bytes or more that the browser receives.
 - On a public name, port 80 redirects to https. A certificate for
   `localhost` comes from Caddy's own authority, so local staging never asks
   Let's Encrypt.

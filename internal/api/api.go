@@ -32,6 +32,11 @@ const Prefix = "/api"
 // the API is a few fields.
 const maxRequestBytes = 64 << 10
 
+// compressMinBytes is the smallest answer the server compresses. A game's
+// answer is around a kilobyte, far below what one round trip carries, so
+// compressing it would cost the server time and save the caller none.
+const compressMinBytes = 10 << 10
+
 // DefaultLimits are the limits the server runs with. Calls are generous: a
 // person playing makes a call every few seconds, and everyone behind one
 // address shares its count. Signing in is tight: a person does it once.
@@ -122,6 +127,7 @@ func NewHandler(cfg Config) http.Handler {
 	options := connect.WithHandlerOptions(
 		connect.WithInterceptors(NewInterceptor(cfg.Log)),
 		connect.WithReadMaxBytes(maxRequestBytes),
+		connect.WithCompressMinBytes(compressMinBytes),
 	)
 	calls := http.NewServeMux()
 	users := userService{
