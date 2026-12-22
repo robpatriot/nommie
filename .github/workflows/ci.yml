@@ -20,10 +20,10 @@ jobs:
   # its steps one by one: the ruleset on main requires checks,
   # vulnerabilities and staging, a required check that never reports blocks
   # the merge, and one skipped as a whole counts as passed, even when the
-  # run was cancelled before it began. release-test, monitoring and publish,
-  # which run only on main and are not required, are the exception: they
-  # are skipped as a whole, so that a change to documents publishes no
-  # images and runs no slow tests.
+  # run was cancelled before it began. release-test, release-publishing,
+  # monitoring and publish, which run only on main and are not required, are
+  # the exception: they are skipped as a whole, so that a change to
+  # documents publishes no images and runs no slow tests.
   #
   # The checks made before a merge are split between this job, backend-tests
   # and frontend-tests so that they run at once; the checks job gates on all
@@ -419,9 +419,10 @@ jobs:
       - run: scripts/test e2e --monitoring
 
   # Whether a push to main changed only documents, for the conditions of
-  # release-test, monitoring and publish. A job's condition cannot run a
-  # step, and this one ends in seconds, so release-test and monitoring still
-  # run beside the staging jobs.
+  # release-test, release-publishing, monitoring and publish. A job's
+  # condition cannot run a step, and this one ends in seconds, so
+  # release-test, release-publishing and monitoring still run beside the
+  # staging jobs.
   scope:
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
@@ -468,12 +469,35 @@ jobs:
         run: docker load --quiet --input ~/caddy-image.tar
       - run: scripts/test e2e --release
 
+  # The other release tests: the scripts that build, publish, pull and list
+  # images and versions, against registries of their own. They use no
+  # staging and no swarm, so they run in a job of their own beside
+  # release-test rather than after staging has started, and none competes
+  # with its deploys for the Docker daemon. Caddy's cached image is not
+  # loaded: the public build test builds a Caddy of its own. Waited on by
+  # publish and skipped on pull requests, as release-test is.
+  release-publishing:
+    needs: scope
+    if: github.event_name == 'push' && needs.scope.outputs.docs_only == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # No cache: see the lint job.
+          cache: false
+      - run: scripts/test e2e --publishing
+
   # Publishes the images staging-build built and the staging jobs tested,
   # once every other job has passed: an image in the registry is the proof
   # that CI passed, which the deployer asks for before it deploys. It builds
   # nothing. A tag in the registry is written once (scripts/publish-images).
   publish:
-    needs: [scope, checks, vulnerabilities, staging, release-test]
+    needs: [scope, checks, vulnerabilities, staging, release-test, release-publishing]
     if: github.event_name == 'push' && needs.scope.outputs.docs_only == 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

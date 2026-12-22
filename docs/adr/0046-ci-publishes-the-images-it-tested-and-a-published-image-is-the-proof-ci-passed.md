@@ -1,6 +1,6 @@
 # 46. CI publishes the images it tested, and a published image is the proof that CI passed
 
-Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21
+Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-22
 
 ## Context
 A public environment built its images on the host from the tagged commit,
@@ -13,8 +13,8 @@ round it for when the API was down.
 
 ## Decision
 - CI's `publish` job, on a push to `main` that changed code, runs only
-  after `checks`, `vulnerabilities`, `staging` and `release-test` have all
-  passed. It pushes the backend, front-end and Caddy images that the
+  after `checks`, `vulnerabilities`, `staging`, `release-test` and
+  `release-publishing` have all passed. It pushes the backend, front-end and Caddy images that the
   `staging-build` job built once, and that `staging-deploy` and
   `staging-browser` each tested from that build, carried to it as an
   artifact, to GitHub's container registry. It builds nothing; nor do the
