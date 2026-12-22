@@ -21,10 +21,11 @@ staging, where CI builds them once in `staging-build`, so the local
 `scripts/build-images` has no local figure. Each half is one run: times vary by several seconds from run to
 run ("Ways to measure").
 
-**What gates a run.** The ruleset on `main` requires `checks` (`lint` and
-`backend-tests`), `vulnerabilities` and `staging` (`staging-build`, then
-`staging-deploy` and `staging-browser` at once), so a merge waits on the
-slowest of `backend-tests`, `lint` and the staging jobs, whose budget is
+**What gates a run.** The ruleset on `main` requires `checks` (`lint`,
+`backend-tests` and `frontend-tests`), `vulnerabilities` and `staging`
+(`staging-build`, then `staging-deploy` and `staging-browser` at once), so a
+merge waits on the slowest of `lint`, `backend-tests`, `frontend-tests` and
+the staging jobs, whose budget is
 about 3.5 minutes. On `main`, `publish` waits on every job but
 `monitoring`, so the run that matters is the slower of `release-test` and
 `staging`, then `publish`. Nothing waits on `monitoring`, which runs only
