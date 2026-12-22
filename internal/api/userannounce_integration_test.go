@@ -98,7 +98,7 @@ func newRecordedEnv(t *testing.T) (*gameEnv, *recorded) {
 		Auth:     acc.svc,
 		Accounts: account.New(acc.pool),
 		Admin:    admin.New(acc.pool),
-		Games:    gameservice.New(acc.pool, discard()),
+		Games:    gameservice.New(acc.pool, discard(), nil),
 		Notifier: notifier,
 		AITurns:  noAITurns{},
 		Limits:   api.Limits{Calls: gameLimit, SignIn: gameLimit},

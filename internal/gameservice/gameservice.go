@@ -97,11 +97,22 @@ func (AINotOfferedError) Error() string {
 type Service struct {
 	pool *pgxpool.Pool
 	log  *slog.Logger
+	// players goes to ai.TakeTurnWith. Its entries are all nil, so each seat
+	// is played by its labels, unless New was given a player.
+	players [engine.Seats]ai.Player
 }
 
-// New returns a service that keeps its games in the pool's database.
-func New(pool *pgxpool.Pool, log *slog.Logger) *Service {
-	return &Service{pool: pool, log: log}
+// New returns a service that keeps its games in the pool's database. A
+// player that is not nil makes the move of every AI seat, whatever the seat's
+// labels name; it is for tests, and production passes nil.
+func New(pool *pgxpool.Pool, log *slog.Logger, player ai.Player) *Service {
+	s := &Service{pool: pool, log: log}
+	if player != nil {
+		for seat := range s.players {
+			s.players[seat] = player
+		}
+	}
+	return s
 }
 
 // Created is a game that was just created, in its pregame.
@@ -340,7 +351,7 @@ func (s *Service) Move(ctx context.Context, id storage.GameID, player engine.Pla
 func (s *Service) AIMove(ctx context.Context, id storage.GameID, at time.Time) (Change, error) {
 	var fault error
 	change, err := s.change(ctx, id, nil, at, func(_ pgx.Tx, state engine.State) (engine.State, []engine.Event, error) {
-		turn, err := ai.TakeTurn(state)
+		turn, err := ai.TakeTurnWith(state, s.players)
 		if errors.Is(err, ai.ErrNotAITurn) {
 			return state, nil, nil
 		}
