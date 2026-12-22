@@ -147,13 +147,17 @@ func TestCheckEnvironmentsFailsForAFallbackOfThePollerValues(t *testing.T) {
 			t.Fatalf("check-environments: %v\n%s", err, out)
 		}
 	})
-	for _, name := range []string{"SITE_DEPLOYS", "SITE_ACCEPTS"} {
+	for _, name := range []string{"SITE_DEPLOYS", "SITE_ACCEPTS", "SITE_POLL_INTERVAL"} {
 		t.Run(name+" with a fallback", func(t *testing.T) {
 			needle := "${" + name + ":?}"
 			if !strings.Contains(string(stack), needle) {
 				t.Fatalf("stack.public.yaml does not read %s as %s", name, needle)
 			}
-			changed := strings.ReplaceAll(string(stack), needle, "${"+name+":-manual}")
+			fallback := "manual"
+			if name == "SITE_POLL_INTERVAL" {
+				fallback = "60"
+			}
+			changed := strings.ReplaceAll(string(stack), needle, "${"+name+":-"+fallback+"}")
 			out, err := run(t, changed)
 			if err == nil {
 				t.Fatalf("check-environments passed with a fallback for %s\n%s", name, out)
@@ -226,6 +230,7 @@ func TestPollerServiceOfPublicStack(t *testing.T) {
 			}
 			cmd.Env = append(cmd.Env,
 				"SITE_ACCEPTS="+accepts,
+				"SITE_POLL_INTERVAL=120",
 				"IMAGE_PREFIX=registry.example.test/owner/", "IMAGE_TAG=0123abc", "CADDY_TAG=caddytag",
 				"BACKEND_REPLICAS=1", "STACK=nommie-staging", "DIFFERENCES=public",
 				"DEPLOY_ENVIRONMENT=staging",
@@ -246,6 +251,9 @@ func TestPollerServiceOfPublicStack(t *testing.T) {
 			}
 			if want := "ACCEPTS: " + accepts; !strings.Contains(block, want) {
 				t.Errorf("poller's environment lacks %q:\n%s", want, block)
+			}
+			if !regexp.MustCompile(`(?m)^\s+POLL_INTERVAL: "?120"?$`).MatchString(block) {
+				t.Errorf("poller's environment lacks POLL_INTERVAL equal to the stored 120:\n%s", block)
 			}
 			if !regexp.MustCompile(`(?m)^\s+(- )?source: /var/run/docker\.sock$`).MatchString(block) ||
 				!regexp.MustCompile(`(?m)^\s+target: /var/run/docker\.sock$`).MatchString(block) {

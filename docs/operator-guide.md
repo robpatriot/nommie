@@ -102,7 +102,7 @@ git tag v2027.3.1 <commit>        # from any checkout
 git push origin v2027.3.1
 ```
 
-With polling on, the poller deploys it within a minute or two. Without,
+With polling on, the poller deploys it within `SITE_POLL_INTERVAL` seconds. Without,
 or to deploy at once:
 
 ```

@@ -36,8 +36,8 @@
 # tag means that the other images are in the registry.
 #
 # ACCEPTS, candidates or releases, says which versions the environment
-# takes: every version, or full versions alone. It is set by the stack from
-# the environment's stored values.
+# takes: every version, or full versions alone. It and POLL_INTERVAL are set
+# by the stack from the environment's stored values.
 #
 # A message is logged when a look finds something other than the look
 # before.

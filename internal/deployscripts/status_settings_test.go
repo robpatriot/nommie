@@ -59,7 +59,7 @@ func (p *pollStage) applied() {
 		"SITE_ADDRESS=https://"+v["SITE_HOST"],
 		"DNS_ZONE="+v["SITE_DNS_ZONE"],
 		"DNS_LABEL="+v["SITE_DNS_LABEL"])
-	p.keepWithEnv("poller", "ACCEPTS="+v["SITE_ACCEPTS"], "DEPLOYS="+v["SITE_DEPLOYS"])
+	p.keepWithEnv("poller", "ACCEPTS="+v["SITE_ACCEPTS"], "DEPLOYS="+v["SITE_DEPLOYS"], "POLL_INTERVAL="+v["SITE_POLL_INTERVAL"])
 }
 
 // rows reads the lines of status's output, as names in order and values.
@@ -344,11 +344,17 @@ func TestStatusSiteRowsCompareWithWhatRuns(t *testing.T) {
 			p.keepWithEnv("caddy", "DNS_ZONE=old.org", "DNS_LABEL="+v["SITE_DNS_LABEL"])
 		}, "SITE_DNS_ZONE", "old.org -> " + v["SITE_DNS_ZONE"]},
 		{"the poller's accepts", func(p *pollStage) {
-			p.keepWithEnv("poller", "ACCEPTS=candidates", "DEPLOYS="+v["SITE_DEPLOYS"])
+			p.keepWithEnv("poller", "ACCEPTS=candidates", "DEPLOYS="+v["SITE_DEPLOYS"], "POLL_INTERVAL="+v["SITE_POLL_INTERVAL"])
 		}, "SITE_ACCEPTS", "candidates -> releases"},
 		{"the poller's deploys", func(p *pollStage) {
-			p.keepWithEnv("poller", "ACCEPTS=releases", "DEPLOYS=poll")
+			p.keepWithEnv("poller", "ACCEPTS=releases", "DEPLOYS=poll", "POLL_INTERVAL="+v["SITE_POLL_INTERVAL"])
 		}, "SITE_DEPLOYS", "poll -> manual"},
+		{"the poller's interval", func(p *pollStage) {
+			p.keepWithEnv("poller", "ACCEPTS="+v["SITE_ACCEPTS"], "DEPLOYS="+v["SITE_DEPLOYS"], "POLL_INTERVAL=60")
+		}, "SITE_POLL_INTERVAL", "60 -> " + v["SITE_POLL_INTERVAL"]},
+		{"the poller's interval is not set", func(p *pollStage) {
+			p.keepWithEnv("poller", "ACCEPTS="+v["SITE_ACCEPTS"], "DEPLOYS="+v["SITE_DEPLOYS"])
+		}, "SITE_POLL_INTERVAL", "unset -> " + v["SITE_POLL_INTERVAL"]},
 		{"a value holding =, the same", func(p *pollStage) {
 			p.storeValues(withLine(p.example(), "SITE_CLIENT_ID", "SITE_CLIENT_ID=a=b=="))
 			p.keepWithEnv("backend", "PUBLIC_URL=https://"+v["SITE_HOST"], "GOOGLE_CLIENT_ID=a=b==")

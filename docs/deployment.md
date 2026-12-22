@@ -89,7 +89,7 @@ A changed value replaces only the services that read it:
 - The allowlist, the admin and the client's id reach the backends alone,
   which are replaced one at a time, a new one healthy before an old one
   stops. Open games reconnect at once.
-- `SITE_DEPLOYS` and `SITE_ACCEPTS` reach the poller alone.
+- `SITE_DEPLOYS`, `SITE_ACCEPTS` and `SITE_POLL_INTERVAL` reach the poller alone.
 - The name and the DNS record reach Caddy, whose update stops the old task
   before it starts the new one, since the two cannot hold the host's ports
   at once: the site is down for a few seconds.
@@ -485,7 +485,7 @@ a commit that predates the label shows `unknown`.
 
 The poller is the main stack's service `poller`, a container of the
 deployed version's deployer image running `deploy/scripts/poll`, so every
-deploy replaces it. Every 60 seconds it lists the backend image's tags in the
+deploy replaces it. Every `SITE_POLL_INTERVAL` seconds it lists the backend image's tags in the
 registry and takes the highest version the environment accepts. When that
 version's deployer was built from another commit than the backend runs,
 nothing holds the environment and the lock is free, it starts that deployer
@@ -494,12 +494,13 @@ deploys exactly as one started by hand, with `DEPLOY_STARTED_BY=automatic`
 and the number of backends the service has. The deploy goes on in that
 container while it replaces the poller.
 
-Two stored values set it, with no default:
+Three stored values set it, with no default:
 
-| Value | Words |
+| Value | What it takes |
 |---|---|
 | `SITE_DEPLOYS` | `poll`: the poller runs; `manual`: it has no replica |
 | `SITE_ACCEPTS` | `candidates`: every version; `releases`: full versions alone |
+| `SITE_POLL_INTERVAL` | seconds between looks, a whole number above 0, and so the longest wait between a version's tag and its deploy starting |
 
 Local staging never polls: its poller has no replica, `0/0` in
 `docker service ls`. A version that predates the poller has none, and its
