@@ -173,6 +173,28 @@ inbound call keeps polling.
 - CI must hold no credential that can change an environment.
 - Each version is still started once, whether by a poll or a call.
 
+## The deployer refusing a deploy the schema cannot serve
+
+**The problem.** A removal from the schema waits one release, so a deploy
+of the next version, or a rollback to the one before, is always safe. A
+deploy that skips a version, or rolls back further, can leave the backend
+reading a column a later version removed. `scripts/check-removals` finds
+that, but only in a checkout with the tags and `sqlc`, which the host has
+not, so today the operator must remember to have it checked.
+
+**The idea.** The deployer refuses such a deploy by itself, naming what the
+version would read that is gone. It might learn this from a record CI makes
+at release of which earlier versions each version's schema still serves.
+
+## Turning off dynamic DNS for a host
+
+Caddy's dynamic DNS runs in every public environment and sets the site's
+record to the address the host's outbound connections come from
+(`docs/deployment-host.md`). A host with a fixed address, or one whose
+outbound connections leave from an address other than the site's, would be
+better served by a record set by hand and a simple setting in the
+environment's values that leaves the block out.
+
 ## Real snapshots for the front end's tests
 
 **The problem.** The front end's tests build the game snapshots their fake
