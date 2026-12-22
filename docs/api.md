@@ -93,8 +93,8 @@ one; the comments in `proto/nommie/v1/game_service.proto` say what each
 does. `LobbyService.WatchLobby` is the stream of the lobby's lists
 (`docs/live-updates.md`), and `ListFinishedGames` the list of the caller's
 finished games. `AdminService` holds what an admin uses to run the site:
-`SearchUsers`, `GrantAdmin`, `RevokeAdmin` and `ListAuditLog` (see
-"Admin" below).
+`SearchUsers`, `GrantAdmin`, `RevokeAdmin`, `ListAuditLog` and
+`GetDeployReport` (see "Admin" below).
 
 - **Each call is one action of the engine.** A handler names the action and
   passes it to the game service (`internal/gameservice`), which loads the
@@ -240,7 +240,7 @@ games only watched are not listed, since watching is not stored.
 ### Admin
 
 `internal/admin` holds the search, granting and revoking, and the reading of
-the audit log. The game service handles an admin's deletion of a game.
+the audit log and of the last deploy's report. The game service handles an admin's deletion of a game.
 
 - **Searching users.** `SearchUsers` returns the users whose display name or
   email holds the query, without regard to case, newest account first (the
@@ -271,6 +271,15 @@ the audit log. The game service handles an admin's deletion of a game.
   action, its instant, the actor and the target as they now are (id,
   display name, admin flag; never an email), and, for a deleted game, the
   game's id, name and phase when it was deleted.
+- **The last deploy's report.** `GetDeployReport` returns the one row of
+  `deploy_report`, which each deploy replaces as it ends
+  (`docs/deployment.md`, "The deploy's report"), or no report when none was
+  written: when it finished, who started it, its exit code (0 when it
+  succeeded), the tag and the version it deployed, and
+  `deploy/scripts/status`'s output. The server splits that output into its
+  lines, leaving out empty ones, and each at its first `": "` into a name
+  and a value, so the page parses nothing; a line with no `": "` is a name
+  alone.
 - **Paging.** Both lists take a `page_size` of 1 to 50 (any other is
   refused with `VALIDATION_ERROR` for `page_size`) and page as the finished
   games do, with a token that holds the last id of the page. Both are

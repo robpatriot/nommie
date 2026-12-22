@@ -229,3 +229,57 @@ func auditActionOf(column db.AdminAction) (AuditAction, error) {
 	}
 	return 0, fmt.Errorf("audit action %q is not an action", column)
 }
+
+// A DeployStarter is who started a deploy.
+type DeployStarter int
+
+const (
+	// DeployManual: a person.
+	DeployManual DeployStarter = iota + 1
+	// DeployAutomatic: the poller.
+	DeployAutomatic
+)
+
+// DeployReport is what the environment's last deploy wrote as it ended
+// (deploy/scripts/deploy).
+type DeployReport struct {
+	FinishedAt time.Time
+	StartedBy  DeployStarter
+	// ExitCode is 0 when the deploy succeeded.
+	ExitCode int
+	// Tag is the tag of the images it deployed.
+	Tag string
+	// Version is the version it was started as, none or unknown.
+	Version string
+	// Status is deploy/scripts/status's output as printed.
+	Status string
+}
+
+// LastDeployReport returns the last deploy's report, and false when no
+// deploy has written one.
+func LastDeployReport(ctx context.Context, conn Conn) (DeployReport, bool, error) {
+	row, err := db.New(conn).LastDeployReport(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return DeployReport{}, false, nil
+	}
+	if err != nil {
+		return DeployReport{}, false, fmt.Errorf("reading the last deploy's report: %w", err)
+	}
+	var starter DeployStarter
+	switch row.StartedBy {
+	case db.DeployStarterManual:
+		starter = DeployManual
+	case db.DeployStarterAutomatic:
+		starter = DeployAutomatic
+	default:
+		return DeployReport{}, false, fmt.Errorf("reading the last deploy's report: starter %q is not a starter", row.StartedBy)
+	}
+	return DeployReport{
+		FinishedAt: row.FinishedAt.Time,
+		StartedBy:  starter,
+		ExitCode:   int(row.ExitCode),
+		Tag:        row.Tag,
+		Version:    row.Version,
+		Status:     row.Status,
+	}, true, nil
+}

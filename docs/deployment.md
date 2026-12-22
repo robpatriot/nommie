@@ -26,13 +26,14 @@ checkout serve local staging, CI and emergencies.
 | Command | What it does |
 |---|---|
 | `just staging` (`scripts/staging up`) | Builds the images from the working tree, makes local staging's secrets if they are missing, and deploys local staging |
-| `just staging-down` | Removes local staging's stacks; the data and the secrets are kept |
-| `just staging-reset` | `down`, then removes the data and the secrets, and the network shared with Grafana unless monitoring runs |
+| `just staging-down` | Removes local staging's stacks with `deploy/scripts/down`; the data and the secrets are kept |
+| `just staging-reset` | `down`, then removes the data and the secrets, the record of the last deploy and the name `nommie-deployer:local`, and the network shared with Grafana unless monitoring runs |
 | `just build-images` (`scripts/build-images`) | Builds the images alone; `--public` under the published names |
-| the deployer, `nommie-deployer:<tag> <command> <environment>` | Deploys its own commit's images, and runs `status`, `values`, `resume`, `unlock`, `poll` and `monitoring`; needs nothing on the host but Docker |
+| the deployer, `nommie-deployer:<environment> <command> <environment>` | `up` deploys its own commit's images, or with a version hands over to that version's deployer; `down` takes the site down; and it runs `status`, `values`, `resume`, `unlock`, `poll` and `monitoring`. It needs nothing on the host but Docker |
+| `deploy/scripts/down <environment>` | Removes the environment's stacks, keeping its data, secrets, values and images |
 | `IMAGE_TAG=<tag> deploy/scripts/deploy <environment>` | Deploys images already on Docker's host |
-| `status <environment>`, of the deployer or in `deploy/scripts/` | Says where the environment stands: what runs, whether it is held or polls, how the last automatic deploy ended, the registry and the number of backends, whether every secret exists, and each stored value with what the next deploy changes in it; it changes nothing |
-| `status`, `values`, `resume`, `lock` and `poll` in `deploy/scripts/` | What the deployer's commands run, from a checkout |
+| `status <environment>`, of the deployer or in `deploy/scripts/` | Says where the environment stands: what runs, what was last deployed, whether it is held or polls, how the last automatic deploy ended, the registry and the number of backends, whether every secret exists, and each stored value with what the next deploy changes in it; it changes nothing |
+| `status`, `values`, `resume`, `lock`, `down` and `poll` in `deploy/scripts/` | What the deployer's commands run, from a checkout |
 | `deploy/scripts/monitoring <environment> up\|down\|logs` | Starts, stops or reads the environment's monitoring, which no deploy touches (`docs/monitoring.md`) |
 | `scripts/publish-images <commit>`, `scripts/publish-version <version>` | Publish a commit's images, and add a version to them; run by CI |
 | `scripts/test e2e` | Resets local staging, starts it with two backends and runs the end-to-end tests: `--deploy` the staging check alone, `--browser` the browser test alone; `--release`, named alone, deploys versions; `--publishing`, named alone, tests the publishing scripts and starts no staging (`docs/testing.md`) |
@@ -302,6 +303,11 @@ the script's.
      the set before; the deploy removes the set it copied and fails, naming
      Caddy with Caddy's own error. A deploy by a person is then held, since
      its update of the main stack has set the label (below).
+   - Before Caddy's files, the deploy names its deployer image
+     `nommie-deployer:<environment>` on the host and replaces the config
+     `nommie-<environment>_deployed` with `<UTC time> <version> <tag>`
+     (below). A later step that fails leaves both: the backends run the
+     tag.
 5. Run the publish job and read its result.
 6. Ask for the page and a signed-out `GetMe` through Caddy, at the site's
    name and port but on the host's own address, for up to 180 seconds: on a
@@ -349,6 +355,36 @@ The publish step, `deploy/scripts/publish`, puts the new assets in the volume
 Caddy serves before it replaces `index.html`, so no page names a file not yet
 there or half written. A page loaded before the deploy still names its own
 build's files, so they stay for thirty days after the build is replaced.
+
+### The deploy's report
+
+As it ends, if it held the lock, every deploy writes its report, whether it
+succeeded or failed, and whoever started it: how it ended, its exit
+code, who started it (`manual` or `automatic`), the tag and the version it
+deployed, and what `deploy/scripts/status` then prints. The admin page
+shows it (`docs/admin.md`, "The deploys"). It replaces the one row of the
+table `deploy_report`, through `psql` run in Postgres's own container with
+`docker exec`, as the restricted role `nommie_app`: the image lets a
+connection from inside the container sign in as any role with no password
+(`local all all trust`, written when the volume is first set up), so the
+deployer needs no client and no secret. Each value is a `psql` variable,
+never part of the statement. The report is printed to the deploy's log
+too, each line marked `report:`, so an automatic deploy's reaches Loki
+with its container's log. There the emails of `SITE_ADMIN_EMAIL` and
+`SITE_ALLOWED_EMAILS` are masked, `alex.smith@example.com` as
+`a***@example.com`; a `*@domain` entry is kept.
+
+The lock is released before the report is written: the report may take
+longer than the 10 seconds `docker stop` allows before it kills the
+deploy, and a lock left held never expires. A second `INT` or `TERM` while
+the deploy ends is ignored. Storing the report never changes how the
+deploy ends: a report that cannot be stored (no running Postgres, `psql`
+failing, or `REPORT_TIMEOUT`, 30 seconds, passed) is logged, and the exit
+code is as it would have been. `status` has the same limit and gives the
+registry 15 of those seconds (`REGISTRY_TIMEOUT`), past which `highest:`
+reads `unknown`. A deploy that ends before it holds the lock writes
+nothing, and one killed outright writes nothing: the row keeps the report
+before it, with its time.
 
 ## What Caddy serves
 
@@ -443,9 +479,36 @@ folder, run once and exiting. It deploys the images of the tag it was built
 with, whatever name it was started under, so its scripts, the stack files
 and the images always belong to one commit. For a public environment it
 first brings them to the host with `deploy/scripts/pull-images`; for `local`,
-or a deployer built from uncommitted work, it asks no registry. A version
+or a deployer built from uncommitted work, it pulls nothing. A version
 tagged before the deployer existed, up to `v2026.12.6`, has none, and cannot be
 deployed.
+
+Each deploy, once its backends have converged, names the deployer image
+of its commit `nommie-deployer:<environment>` on the host, and records in
+the config `nommie-<environment>_deployed` the version, the tag and the
+time. The deployer of what an environment runs is then started by that
+name, with no version to hand, and `status` shows the record on `last
+deployed:`. The name is the host's alone, never pushed, so a tag in the
+registry is still written once. Both outlive `down`, which removes stacks
+and nothing else, so `up` brings back what was taken down. A deployer
+started under that name reads its version from the record, when the record
+names its own commit, and is `none` otherwise. `docker image prune -a`
+removes the name while nothing runs; the deployer is then started by a
+version's name, and the next deploy names it again.
+
+`up <environment> <version>` hands over: a deployer deploys only its own
+commit, so it pulls that version's deployer (for `local` it must be on the
+host) and runs `up <environment>` in a container of it,
+`nommie-<environment>-up`, attached. It passes on `--images-on-host`,
+`BACKEND_REPLICAS`, `DEPLOY_STARTED_BY` and the registry's credentials, a
+`TERM` or `INT`, and the exit code. That deployer takes the lock.
+
+`down <environment>` (`deploy/scripts/down`) holds the lock while it removes
+the job stacks and the main stack, then waits up to 60 seconds for the
+stack's network to go, so that the next deploy starts clean. Volumes,
+secrets, values, the record, images, monitoring and the network shared with
+Grafana are kept. Starting again is always a deploy: the images are on the
+host already, and the migration changes nothing in a current schema.
 
 Run with `DOCKER_HOST=ssh://<host>`, the deployer's container runs on that
 host's Docker, and the socket named in `-v` is the host's own, since Docker
@@ -471,7 +534,8 @@ it is. An automatic deploy that fails leaves the label as Swarm left it.
 
 A deploy also records, in the label `nommie.version`, the version it was
 started as, which `status` prints. The deployer takes it from the name its
-own container was started under: a version's tag, or `none` for a commit.
+own container was started under: a version's tag, `none` for a commit, or
+under `nommie-deployer:<environment>` the version recorded (above).
 It finds that container by the host name Docker gives it, so it is never
 started with `--hostname` or `--network host`.
 One commit may carry several versions, so a release tagged on the commit of
@@ -515,8 +579,8 @@ never ran, so its record is removed and the next look tries again. After a
 deploy by hand of an older version and `resume`, the site stays there
 until a newer version is tagged.
 
-Nothing sends a message when an automatic deploy fails. `status` and the
-poller's log say what happened, and the deploy's container is kept, for its
+Nothing sends a message when an automatic deploy fails. The admin page's
+Deploys tab, `status` and the poller's log say what happened, and the deploy's container is kept, for its
 exit code and log, until the next automatic deploy. The poller logs a line
 only when what it finds changes.
 
@@ -559,9 +623,12 @@ passed to the registry for its token.
 #### Rolling back
 
 A rollback is a new version tagged on an earlier commit, deployed by its
-own deployer, which runs the older commit's scripts. It goes one deploy
-back only, and the database is not rolled back: the earlier backends run on
-the schema as it is.
+own deployer, which runs the older commit's scripts. The database is not
+rolled back: the earlier backends run on the schema as it is. One version
+back is always safe, since a removal waits one release; further back is
+safe only when nothing the earlier version reads was removed since, which
+`scripts/check-removals <that version>`, in a checkout of the version
+running, checks (below).
 
 If the backends' update then fails, Swarm restores the newer backends and
 the older front end stays published, which the deploy says. A newer backend
@@ -572,9 +639,11 @@ when the page asks to reload and gets itself again until the next deploy.
 
 When the registry cannot serve the images, they are built from a clean
 checkout under the published names, loaded onto the host and deployed with
-that commit's deployer given `--images-on-host`. It asks no registry, says
-so in the log, and refuses the deploy naming each image missing from the
-host. Without the flag an answer of absent refuses a deploy, so that an
+that commit's deployer given `--images-on-host`. It pulls nothing and asks
+the registry about no image, says so in the log, and refuses the deploy
+naming each image missing from the host. Only the deploy's report asks the
+registry, for the highest version, which reads `unknown` when it cannot
+answer. Without the flag an answer of absent refuses a deploy, so that an
 untested commit cannot pass for a published one unnoticed; an automatic
 deploy can never pass it. A clean build has the name the published image
 would have, so the next pull replaces it. In an emergency, `--allow-dirty`

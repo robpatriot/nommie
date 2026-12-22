@@ -89,7 +89,7 @@ func TestDeployerPollAndStatusUsage(t *testing.T) {
 	d.write("deploy/scripts/status", stubCommand, 0o755)
 	for _, args := range [][]string{
 		{"poll"}, {"status"}, {"poll", "a", "b"}, {"status", "a", "b"}, {"status", "staging", "--once"},
-		{"deploy", "check", "--once"}, {"resume", "check", "--once"}, {"poll", "staging", "--frobnicate"},
+		{"up", "check", "--once"}, {"resume", "check", "--once"}, {"poll", "staging", "--frobnicate"},
 	} {
 		r := d.ranDeployer(nil, args...)
 		if r.code != 2 || r.stdout != "" {

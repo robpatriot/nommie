@@ -2,20 +2,40 @@
 # The entry point of the deployer's image, nommie-deployer, which holds the
 # deploy/ folder of the commit it was built from and deploys that commit's
 # images. It is run once for each command, with the socket of the host's
-# Docker:
+# Docker. Each deploy names its own image nommie-deployer:<environment> on
+# the host, so the deployer of what an environment runs is started as:
 #
 #   docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-#     <registry>/nommie-deployer:<version> <command>
+#     nommie-deployer:<environment> <command>
+#
+# and before the first deploy, or when that name is gone, under a version's
+# name: <registry>/nommie-deployer:<version>.
 #
 # Commands:
-#   deploy <environment> [--images-on-host]
-#                        deploy this commit's images (deploy/scripts/deploy).
-#                        For a public environment they are first brought to the
+#   up <environment> [<version>] [--images-on-host]
+#                        deploy this commit's images (deploy/scripts/deploy):
+#                        a first deploy, the same again after down or a
+#                        change of values, or another version. For a public
+#                        environment the images are first brought to the
 #                        host from the registry (deploy/scripts/pull-images),
 #                        whose holding them is the proof that CI passed.
-#                        --images-on-host asks no registry: every image must
-#                        be on the host already. Refused with
+#                        --images-on-host pulls nothing and asks the
+#                        registry about no image: every image must be on
+#                        the host already. Only the deploy's report asks it,
+#                        for the highest version, and reads unknown when it
+#                        cannot answer. Refused with
 #                        DEPLOY_STARTED_BY=automatic.
+#                        With a version, it hands over to that version's
+#                        deployer, since a deployer deploys only its own
+#                        commit: it pulls <registry>/nommie-deployer:<version>
+#                        (for local staging nommie-deployer:<version>, on the
+#                        host already, and for --images-on-host nothing), and
+#                        runs `up <environment>` in a container of it,
+#                        nommie-<environment>-up, attached, passing on
+#                        --images-on-host, a TERM or INT, and its exit code.
+#                        No lock is taken here: that deployer takes it.
+#   down <environment>   take the site down, keeping its data, secrets and
+#                        values (deploy/scripts/down); up brings it back
 #   resume <environment> lift the hold on the environment
 #                        (deploy/scripts/resume)
 #   unlock <environment> remove a lock left by a deploy killed outright
@@ -24,11 +44,11 @@
 #                        show or store the environment's values
 #                        (deploy/scripts/values); set reads standard input,
 #                        which docker run passes on with -i
-#   status <environment> say where the environment stands: what runs,
-#                        whether it is held or polls, how the last
-#                        automatic deploy ended, the registry, the number of
-#                        backends, whether the secrets exist, and the stored
-#                        values with what the next deploy changes
+#   status <environment> say where the environment stands: what runs, what
+#                        was last deployed, whether it is held or polls, how
+#                        the last automatic deploy ended, the registry, the
+#                        number of backends, whether the secrets exist, and
+#                        the stored values with what the next deploy changes
 #                        (deploy/scripts/status)
 #   poll <environment> [--once]
 #                        deploy each new version the environment accepts
@@ -42,12 +62,16 @@
 # BACKEND_REPLICAS, DEPLOY_STARTED_BY, REGISTRY_USER and REGISTRY_PASSWORD
 # are read as deploy/scripts/deploy and deploy/scripts/pull-images read them,
 # and ACCEPTS and POLL_INTERVAL as deploy/scripts/poll reads them, passed with
-# -e.
+# -e. up with a version passes on those of the four that are set, and no
+# other, by name alone, so that no value shows in the command's arguments.
 #
-# deploy sets DEPLOY_VERSION for deploy/scripts/deploy itself, from the name
-# its container was started under, which Docker gives: the tag when it is a
-# version, none for any other tag or none, unknown when Docker cannot say.
-# One passed with -e is not used. The container is found by $HOSTNAME,
+# up sets DEPLOY_VERSION for deploy/scripts/deploy itself, from the name its
+# container was started under, which Docker gives: under
+# nommie-deployer:<environment>, the version the last deploy recorded
+# (deploy/scripts/environment-state's deployed) when it recorded this
+# image's commit, and none otherwise; under any other name, the tag when it
+# is a version, none for any other tag or none; unknown when Docker cannot
+# say. One passed with -e is not used. The container is found by $HOSTNAME,
 # which Docker sets to its short ID unless --hostname or --network host is
 # given.
 #
@@ -80,35 +104,108 @@ for arg in "$@"; do
 done
 [ ${#args[@]} -gt 0 ] || usage_error
 command=${args[0]}
-[ "$command" = deploy ] || [ $images_on_host -eq 0 ] || usage_error "--images-on-host goes with deploy alone"
+[ "$command" = up ] || [ $images_on_host -eq 0 ] || usage_error "--images-on-host goes with up alone"
 [ "$command" = poll ] || [ $once -eq 0 ] || usage_error "--once goes with poll alone"
 
+# hand_over VERSION runs `up <environment>` in a container of the version's
+# deployer, attached, and exits with its exit code. A TERM or INT is sent on
+# to that container, which stops its deploy as it would stop alone. Run as
+# process 1, the deployer would ignore a signal it had no trap for, so one
+# that comes before `docker run` ends it. One that comes while the container
+# is still being made is kept, and sent once the container can take it.
+# send_pending sends the signal kept in pending to the container, and
+# forgets it once sent. It fails while there is no container to take it.
+send_pending() {
+  docker kill --signal "$pending" "nommie-$env_name-up" >/dev/null 2>&1 || return 1
+  pending=
+}
+
+hand_over() {
+  local image name=nommie-$env_name-up variable child status code=0 first=1
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  if [ "$env_name" = local ]; then
+    image=nommie-deployer:$1
+  else
+    image=$(cat registry)/nommie-deployer:$1
+  fi
+  if [ $images_on_host -eq 1 ]; then
+    log "--images-on-host: nothing is pulled; $image must be on the host already"
+  elif [ "$env_name" != local ]; then
+    docker pull --quiet "$image" >/dev/null || { log "$image cannot be pulled: nothing was started"; exit 1; }
+  fi
+  local run=(docker run --rm --pull never --name "$name" -v /var/run/docker.sock:/var/run/docker.sock)
+  for variable in BACKEND_REPLICAS DEPLOY_STARTED_BY REGISTRY_USER REGISTRY_PASSWORD; do
+    [ -z "${!variable+set}" ] || run+=(-e "$variable")
+  done
+  run+=("$image" up "$env_name")
+  [ $images_on_host -eq 0 ] || run+=(--images-on-host)
+  log "handing over to $image"
+  signalled=0 pending=
+  trap 'signalled=1 pending=TERM; send_pending || true' TERM
+  trap 'signalled=1 pending=INT; send_pending || true' INT
+  "${run[@]}" &
+  child=$!
+  # A trapped signal ends a wait early, above 128, so the wait is repeated
+  # until the container's own end. The status of a child already waited for
+  # is 127 to a second wait: the code before it stands.
+  while :; do
+    signalled=0 status=0
+    wait "$child" || status=$?
+    if ((first || status != 127)); then code=$status; fi
+    first=0
+    ((signalled && status > 128)) || break
+    while [ -n "$pending" ] && kill -0 "$child" 2>/dev/null; do send_pending || sleep 0.2; done
+  done
+  exit "$code"
+}
+
 case $command in
-  deploy)
-    [ ${#args[@]} -eq 2 ] || usage_error
+  up)
+    [ ${#args[@]} -eq 2 ] || [ ${#args[@]} -eq 3 ] || usage_error
     env_name=${args[1]}
     [[ $env_name =~ ^[a-z][a-z0-9-]*$ ]] ||
       usage_error "an environment's name is lower-case letters, digits and hyphens"
     if [ $images_on_host -eq 1 ] && [ "${DEPLOY_STARTED_BY:-}" = automatic ]; then
       usage_error "--images-on-host is for a person alone: it passes over the proof that CI passed"
     fi
+    if [ ${#args[@]} -eq 3 ]; then
+      version=${args[2]}
+      [ "$(scripts/highest-version candidates <<<"$version")" = "$version" ] ||
+        usage_error "$version is not a version, such as v2027.3.1 or v2027.3.1-rc.2"
+      hand_over "$version"
+    fi
+    # shellcheck source=deploy/scripts/environment-state
+    . scripts/environment-state
     # The tag scripts/build-images gave this image, which names every image
     # of its commit. The name the container was started under plays no part
     # in what is deployed: it gives only the version recorded.
     tag=$(cat built-from)
     if [ $images_on_host -eq 1 ]; then
-      log "--images-on-host: no registry is asked; every image must be on the host already"
+      log "--images-on-host: nothing is pulled; every image must be on the host already"
     elif [ "$env_name" != local ] && [[ $tag =~ ^[0-9a-f]{40}$ ]]; then
       scripts/pull-images "$tag"
     fi
     # The label is informative only, so a deploy whose name Docker cannot
     # give still runs.
     if ref=$(docker container inspect --format '{{.Config.Image}}' "$HOSTNAME" 2>/dev/null); then
-      ref_tag=${ref##*/} ref_tag=${ref_tag%%@*}
-      if [[ $ref_tag == *:* ]]; then ref_tag=${ref_tag##*:}; else ref_tag=; fi
-      DEPLOY_VERSION=
-      if [ -n "$ref_tag" ] && [ "$(scripts/highest-version candidates <<<"$ref_tag")" = "$ref_tag" ]; then
-        DEPLOY_VERSION=$ref_tag
+      DEPLOY_VERSION=none
+      if [ "${ref%%@*}" = "nommie-deployer:$env_name" ]; then
+        # The name the last deploy gave its image. The record is of this
+        # image only when it names this image's commit.
+        if found=$(deployed); then
+          read -r _ recorded_version recorded_tag <<<"$found"
+          [ "${recorded_tag:-}" != "$tag" ] || DEPLOY_VERSION=$recorded_version
+        else
+          log "Docker cannot say what was last deployed: the version is recorded as unknown"
+          DEPLOY_VERSION=unknown
+        fi
+      else
+        ref_tag=${ref##*/} ref_tag=${ref_tag%%@*}
+        if [[ $ref_tag == *:* ]]; then ref_tag=${ref_tag##*:}; else ref_tag=; fi
+        if [ -n "$ref_tag" ] && [ "$(scripts/highest-version candidates <<<"$ref_tag")" = "$ref_tag" ]; then
+          DEPLOY_VERSION=$ref_tag
+        fi
       fi
     else
       log "Docker cannot say what this container was started as: the version is recorded as unknown"
@@ -118,6 +215,10 @@ case $command in
     # exec, so that deploy/scripts/deploy is process 1 and gets the stop
     # signal.
     IMAGE_TAG=$tag exec scripts/deploy "$env_name"
+    ;;
+  down)
+    [ ${#args[@]} -eq 2 ] || usage_error
+    exec scripts/down "${args[1]}"
     ;;
   resume)
     [ ${#args[@]} -eq 2 ] || usage_error

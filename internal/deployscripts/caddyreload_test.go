@@ -271,7 +271,7 @@ func TestDeployOfTheCurrentSetCopiesNothing(t *testing.T) {
 		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 	}
 	// The read of current and the reload, and nothing that writes.
-	if got := st.eng.calls("exec "); len(got) != 2 || !strings.Contains(got[1], " caddy reload ") {
+	if got := st.eng.caddyExecCalls(); len(got) != 2 || !strings.Contains(got[1], " caddy reload ") {
 		t.Errorf("exec calls %v; want the read of current and one reload", got)
 	}
 	// The set added stands for the deploy's own, with other contents: a copy
@@ -306,7 +306,7 @@ func TestDeployFailsWithoutExactlyOneCaddyContainer(t *testing.T) {
 			if stacks := st.stacksDeployed(); indexOf(stacks, "nommie-local-publish") >= 0 {
 				t.Errorf("stacks deployed %v; want no publish step", stacks)
 			}
-			if got := st.eng.calls("exec "); len(got) != 0 {
+			if got := st.eng.caddyExecCalls(); len(got) != 0 {
 				t.Errorf("exec calls %v; want none", got)
 			}
 			if runs := st.eng.calls("run "); len(runs) != 0 {

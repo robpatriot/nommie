@@ -22,7 +22,7 @@ export function AdminPage({
   return <AdminFrame section={section}>{children}</AdminFrame>;
 }
 
-type Section = "users" | "audit";
+type Section = "users" | "audit" | "deploys";
 
 /** The row of tabs, the section's heading and its content. */
 export function AdminFrame({
@@ -42,6 +42,9 @@ export function AdminFrame({
         </Link>
         <Link to="/admin/audit" className={styles.tab}>
           {t("audit")}
+        </Link>
+        <Link to="/admin/deploys" className={styles.tab}>
+          {t("deploys")}
         </Link>
       </nav>
       <h1 className={styles.title}>{t(section)}</h1>

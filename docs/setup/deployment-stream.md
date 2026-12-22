@@ -1,7 +1,7 @@
 # Deployment: steps 9 to 13
 
 Before starting, read `docs/deployment.md`, `docs/deployment-host.md`, the
-deployment records in `docs/adr/` (ADR 36, ADRs 42 to 58, 62, 64 and 65), and
+deployment records in `docs/adr/` (ADR 36, ADRs 42 to 58, 62, 64, 65 and 67), and
 "Stopping a server" in `docs/live-updates.md`. They hold the agreed
 approach; this file holds only what a session needs beyond them.
 
@@ -16,6 +16,19 @@ the poller's deploy of that version is refused and not tried again. Store
 them with `deploy/scripts/values staging set` from a checkout of `main`:
 the running version's deployer refuses a variable its example does not
 list, and the deployers that would accept it are not yet tagged.
+
+The deployer's command `deploy` is `up`, with no alias. Public staging's
+poller runs a deployer from before, which starts the next version with
+`deploy`, so that automatic deploy fails. Deploy the first version that
+has `up` by hand, in the long form `docs/operator-guide.md` gives under
+"Setting up" with `up staging`, then `resume`. A rollback across that
+version is done the same way.
+
+The deploy's report (`docs/deployment.md`, "The deploy's report") adds the
+table `deploy_report` to the first migration, which public staging's
+database has already applied. Until that database is recreated
+(`docs/deployment.md`, "Changing the schema"), each deploy there logs that
+its report was not stored, and the admin page's Deploys tab fails to load.
 
 Step 13 sets up production, puts the first version live there by hand, and
 confirms steps 10 to 12 on it.
@@ -60,6 +73,9 @@ What its design needs to know, found on the development machine:
   included, and the last five runs of each job. The history is bounded and
   needs no cleaning.
 - Docker's builder caps its own cache, at about 20 GiB here.
+- The image each deploy names `nommie-deployer:<environment>` is in use
+  even when no container holds it: the operator's `deployer` runs it. Keep
+  it, and the image it names.
 
 Check on the host before relying on the design:
 
@@ -81,7 +97,3 @@ Points to check or propose while building step 13:
   limits, and that the host's router forwards the ports rather than
   proxying them. If host mode fails, Caddy runs outside Swarm in front of
   the stack; leaving Swarm is not the fallback.
-- Swarm's ports, after the `docker swarm init` of `docs/deployment.md`,
-  autolock off: 2377/tcp and 7946/tcp and udp listen on loopback alone;
-  4789/udp (VXLAN) listens on every address whatever `init` is given. A
-  firewall rule drops 4789/udp from outside.

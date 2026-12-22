@@ -200,10 +200,9 @@ func TestReleaseDeployVersions(t *testing.T) {
 	c2 := strings.TrimSpace(relGit(t, work, "rev-parse", "HEAD"))
 	const v1, v2, v3 = "v2030.1.1", "v2030.1.2", "v2030.1.3"
 
-	// deployVersion deploys a commit as a host does: through the commit's own
-	// deployer, started under the version's name. It returns what the build
-	// and the deploy printed, each with a limit of its own.
-	deployVersion := func(commit, version string, limit time.Duration) (build, deploy string) {
+	// buildVersion builds a commit and names its deployer's image as the
+	// version, as a registry's tag of the version would, on the host.
+	buildVersion := func(commit, version string, limit time.Duration) (build, image string) {
 		t.Helper()
 		relGit(t, work, "checkout", "-q", "--detach", commit)
 		build, err := relRun(work, relEnv(), limit, filepath.Join(work, "scripts", "build-images"))
@@ -214,14 +213,22 @@ func TestReleaseDeployVersions(t *testing.T) {
 		if tag := lines[len(lines)-1]; tag != commit {
 			t.Fatalf("build-images printed the tag %q, want %s\n%s", tag, commit, build)
 		}
-		image := "nommie-deployer:" + version
+		image = "nommie-deployer:" + version
 		mustDocker(t, "image", "tag", "nommie-deployer:"+commit, image)
 		t.Cleanup(func() {
 			if out, err := docker(30*time.Second, "image", "rm", image); err != nil {
 				t.Errorf("removing the tag %s: %v\n%s", image, err, out)
 			}
 		})
-		deploy, err = runDeployerAs(image, limit, nil, "deploy", "local")
+		return build, image
+	}
+	// deployVersion deploys a commit as a host does: through the commit's own
+	// deployer, started under the version's name. It returns what the build
+	// and the deploy printed, each with a limit of its own.
+	deployVersion := func(commit, version string, limit time.Duration) (build, deploy string) {
+		t.Helper()
+		build, image := buildVersion(commit, version, limit)
+		deploy, err := runDeployerAs(image, limit, nil, "up", "local")
 		if err != nil {
 			t.Fatalf("deploying %s: %v\n%s", version, err, deploy)
 		}
@@ -335,6 +342,74 @@ func TestReleaseDeployVersions(t *testing.T) {
 	}
 	if strings.Contains(build3, "build-images: building") {
 		t.Errorf("the rollback built an image:\n%s", build3)
+	}
+
+	// The deploys named their deployer's image nommie-deployer:local on the
+	// host. The operator's commands run under that name alone, with no
+	// version to hand.
+	const local = "nommie-deployer:local"
+	statusOf := func(key string) string {
+		t.Helper()
+		out, err := runDeployerAs(local, 60*time.Second, nil, "status", "local")
+		if err != nil {
+			t.Fatalf("status through %s: %v\n%s", local, err, out)
+		}
+		for _, line := range strings.Split(out, "\n") {
+			if value, ok := strings.CutPrefix(line, key+": "); ok {
+				return strings.TrimSpace(value)
+			}
+		}
+		t.Fatalf("status through %s has no %q line:\n%s", local, key, out)
+		return ""
+	}
+
+	// The status through the name reports the last version and its commit.
+	if got := statusOf("version"); got != v3 {
+		t.Errorf("status through %s: version %q, want %s", local, got, v3)
+	}
+	if got := statusOf("running"); got != c1 {
+		t.Errorf("status through %s: running %q, want %s", local, got, c1)
+	}
+
+	// down leaves no service of the three stacks and keeps the data; up
+	// through the same name brings back the same version and commit.
+	if out, err := runDeployerAs(local, 120*time.Second, nil, "down", "local"); err != nil {
+		t.Fatalf("down through %s: %v\n%s", local, err, out)
+	}
+	services := mustDocker(t, "service", "ls", "--format", "{{.Name}}")
+	for _, name := range strings.Fields(services) {
+		for _, stack := range []string{"nommie-local_", "nommie-local-migrate_", "nommie-local-publish_"} {
+			if strings.HasPrefix(name, stack) {
+				t.Errorf("service %s is left after down", name)
+			}
+		}
+	}
+	if out, err := docker(30*time.Second, "volume", "inspect", "nommie-local_postgres-data"); err != nil {
+		t.Errorf("the volume nommie-local_postgres-data is gone after down: %v\n%s", err, out)
+	}
+	if out, err := runDeployerAs(local, 150*time.Second, nil, "up", "local"); err != nil {
+		t.Fatalf("up through %s after down: %v\n%s", local, err, out)
+	}
+	relCheckBackend(t, c1)
+	if got := statusOf("version"); got != v3 {
+		t.Errorf("after down and up: version %q, want %s", got, v3)
+	}
+	if got := statusOf("running"); got != c1 {
+		t.Errorf("after down and up: running %q, want %s", got, c1)
+	}
+
+	// up with a version, through the same name, deploys that version.
+	const v4 = "v2030.1.4"
+	_, next := buildVersion(c2, v4, 100*time.Second)
+	if out, err := runDeployerAs(local, 150*time.Second, nil, "up", "local", v4); err != nil {
+		t.Fatalf("up %s through %s: %v\n%s", v4, local, err, out)
+	}
+	relCheckBackend(t, c2)
+	if got := versionOf(t); got != v4 {
+		t.Errorf("the backend service is labelled version %q, want %s", got, v4)
+	}
+	if got, want := relImageID(t, local), relImageID(t, next); got != want {
+		t.Errorf("%s is image %s after up %s, want %s of %s", local, got, v4, want, next)
 	}
 
 	// No deploy left its lock.

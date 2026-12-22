@@ -121,6 +121,14 @@ carrying the trace id, and gathered by Alloy into Loki
   which points to streams that are not being closed.
 - Each of these is an optional container, so a fault in one never stops a
   deploy: production must run without them.
+- **The logs of a deploy started by a person in Loki.** Alloy keeps the
+  automatic deploy's container, whose log holds the deploy's report, and
+  drops every container it does not know. A person's `up` runs in the
+  container they start with `docker run --rm`, which has no name Alloy
+  knows, or, given a version, in `nommie-<environment>-up`, which Alloy does
+  not keep either. Keeping the latter needs only Alloy's rule; the former
+  needs a name or label in the command a person types, which nothing
+  enforces.
 - **The migration and publish jobs' lines in Loki.** Alloy reads only
   containers it finds running, every five seconds, and the jobs exit within
   a second, so a successful run's lines are lost; a failed one's reach Loki
@@ -136,24 +144,6 @@ carrying the trace id, and gathered by Alloy into Loki
   secrets included, from any container. `wollomatic/socket-proxy` matches
   each method against an anchored pattern; Tecnativa's
   `docker-socket-proxy` matches by prefix, which is that trap.
-
-## The deploy's status on the admin page
-
-**The problem.** Whether an automatic deploy ran, failed or waits behind a
-hold is seen only on the host: the deployer's `status` command, the
-poller's log and the kept container of the last automatic deploy
-(`docs/deployment.md`, "Polling").
-
-**The idea.** Show the lines `status` prints on the admin page.
-
-**What it must allow for.**
-
-- The backend holds no Docker socket, and must not: the status has to be
-  handed to it, by the poller or by something else that reads it.
-- The page cannot show a failure that takes the site down.
-- A poller that is not running cannot report itself. A page or a message
-  fed by the poller must take its silence for the fault, or read the state
-  from outside it, as `status` does.
 
 ## An entry point for GitHub to call the deployer
 
@@ -182,6 +172,28 @@ inbound call keeps polling.
   out: nothing is installed on a host that may be an external party's.
 - CI must hold no credential that can change an environment.
 - Each version is still started once, whether by a poll or a call.
+
+## The deployer refusing a deploy the schema cannot serve
+
+**The problem.** A removal from the schema waits one release, so a deploy
+of the next version, or a rollback to the one before, is always safe. A
+deploy that skips a version, or rolls back further, can leave the backend
+reading a column a later version removed. `scripts/check-removals` finds
+that, but only in a checkout with the tags and `sqlc`, which the host has
+not, so today the operator must remember to have it checked.
+
+**The idea.** The deployer refuses such a deploy by itself, naming what the
+version would read that is gone. It might learn this from a record CI makes
+at release of which earlier versions each version's schema still serves.
+
+## Turning off dynamic DNS for a host
+
+Caddy's dynamic DNS runs in every public environment and sets the site's
+record to the address the host's outbound connections come from
+(`docs/deployment-host.md`). A host with a fixed address, or one whose
+outbound connections leave from an address other than the site's, would be
+better served by a record set by hand and a simple setting in the
+environment's values that leaves the block out.
 
 ## Real snapshots for the front end's tests
 

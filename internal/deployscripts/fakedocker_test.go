@@ -21,7 +21,9 @@ import (
 //	                     succeeds for these alone
 //	DOCKER_TIMES         image=commit-time pairs, the label nommie.commit-time
 //	DOCKER_RUNNING_IMAGE the image the backend service runs now, if any
-//	DOCKER_NETWORK_UP    1 when the stack's network exists
+//	DOCKER_NETWORK_UP    1 when the stack's network exists; stack: a
+//	                     network <stack>_default exists while the stack
+//	                     <stack> is kept (engine.addStack)
 //	DOCKER_PULL_FAIL     1 makes `pull` fail
 //	DOCKER_FAIL          verb:noun pairs whose commands fail, such as stack:deploy
 //	DOCKER_NO_SWARM      set: every config command answers as with no swarm
@@ -46,16 +48,50 @@ import (
 //	                     Caddy service, 1 when unset
 //	DOCKER_CADDY_REFUSE  set: `caddy reload` in Caddy's container fails,
 //	                     printing this
+//	DOCKER_POSTGRES_CONTAINERS how many running containers `ps -q` finds
+//	                     for a Postgres service, 1 when unset, with ids
+//	                     postgres-container1, postgres-container2, …
+//	DOCKER_POSTGRES_PS_FAIL set: `ps -q` for a Postgres service prints this
+//	                     on standard error and exits 1
+//	DOCKER_POSTGRES_PS_BLOCK 1: `ps -q` for a Postgres service sleeps 60
+//	                     seconds
+//	DOCKER_PSQL_FAIL     set: `exec` into Postgres's container prints this on
+//	                     standard error and exits 1, after recording the call
+//	DOCKER_PSQL_BLOCK    1: `exec` into Postgres's container records the call
+//	                     and then sleeps 60 seconds
+//	DOCKER_SECRET_LS_BLOCK 1: `secret ls` sleeps 60 seconds. Only
+//	                     deploy/scripts/status runs it
 //	DOCKER_SELF_IMAGE    the image the deployer's own container was started
 //	                     under, which `container inspect` of .Config.Image
 //	                     prints for any container; unset, it fails as for a
 //	                     container that does not exist
+//	DOCKER_CONFIG_CREATE_FAIL_FOR names of configs whose `config create`
+//	                     fails, space separated
+//	DOCKER_RUN_EXIT      the exit code of a container `run` with a --name,
+//	                     other than the last check's, 0 when unset
+//	DOCKER_RUN_BLOCK     1: such a container runs until `kill` sends it a
+//	                     signal, then ends as a process ended by it does
+//	                     (130 for INT, 143 for TERM); while it runs,
+//	                     DOCKER_STATE/run.<name>.running exists. Unblocked
+//	                     after 30s, it exits 124
+//	DOCKER_RUN_START_WAIT a file: such a container is still being made, and
+//	                     `kill` fails as for no container, until the file
+//	                     exists, up to 30s; meanwhile
+//	                     DOCKER_STATE/run.<name>.starting exists
 //
+// `image tag SOURCE TARGET` names an image (engine.imageName), and `image rm`
+// of a name removes it. `stack ls` lists the stacks kept (engine.addStack),
+// and `stack rm` removes one.
 // Caddy's volume, /etc/caddy, is the folder DOCKER_STATE/caddy
 // (engine.caddyVolume). `exec` in one of Caddy's containers runs the command
 // itself with that path put for /etc/caddy, chown doing nothing, so that a
 // test reads what the volume holds; `caddy reload` succeeds when the file it
 // names is there.
+//
+// `exec` into one of Postgres's containers runs nothing: each call is
+// recorded under DOCKER_STATE/psql/<n>/, n counting from 1, as args, the
+// arguments after the container's id one to a line, and stdin, what it read
+// on standard input.
 //
 // A service kept under DOCKER_STATE (engine.setService) answers with its
 // image, its labels, its replicas, its running tasks and, when kept with one,
@@ -122,6 +158,9 @@ case "$verb $noun" in
       for ((i = 0; i < 300; i++)); do [ -e "$DOCKER_CONFIG_CREATE_WAIT" ] && break; sleep 0.1; done
     fi
     name=$3
+    for failing in ${DOCKER_CONFIG_CREATE_FAIL_FOR:-}; do
+      if [ "$failing" = "$name" ]; then echo "fake docker: creating the config $name fails" >&2; exit 1; fi
+    done
     mkdir -p "$state/configs"
     if ! mkdir "$state/configs/$name" 2>/dev/null; then
       echo "Error response from daemon: rpc error: code = AlreadyExists desc = config $name already exists" >&2
@@ -263,15 +302,51 @@ case "$verb $noun" in
       echo "$n"
     done
     ;;
-  "stack ls" | "stack rm" | "stack deploy" | "stack config" | "volume ls") ;;
+  "stack ls")
+    for f in "$state"/stacks/*; do
+      [ -f "$f" ] && basename "$f"
+    done
+    ;;
+  "stack rm")
+    shift 2
+    for name in "$@"; do rm -f "$state/stacks/$name"; done
+    ;;
+  "stack deploy" | "stack config" | "volume ls") ;;
   "secret inspect") exit 1 ;;
   "secret ls")
     no_swarm
+    if [ "${DOCKER_SECRET_LS_BLOCK:-}" = 1 ]; then exec sleep 60; fi
     for f in "$state"/secrets/*; do
       [ -f "$f" ] && basename "$f"
     done
     ;;
-  "network inspect") [ "${DOCKER_NETWORK_UP:-}" = 1 ] || exit 1 ;;
+  "network inspect")
+    case ${DOCKER_NETWORK_UP:-} in
+      1) ;;
+      stack) [[ ${!#} == *_default && -f $state/stacks/${!#%_default} ]] || exit 1 ;;
+      *) exit 1 ;;
+    esac
+    ;;
+  "image tag")
+    mkdir -p "$state/image-names"
+    echo "$3" > "$state/image-names/$4"
+    ;;
+  "image rm")
+    shift 2
+    for name in "$@"; do
+      [ -f "$state/image-names/$name" ] || { echo "Error response from daemon: No such image: $name" >&2; exit 1; }
+      rm -f "$state/image-names/$name"
+    done
+    ;;
+  kill\ *)
+    signal= prev=
+    for a in "$@"; do
+      if [ "$prev" = --signal ]; then signal=$a; fi
+      prev=$a
+    done
+    [ -e "$state/run.${!#}.running" ] || { echo "Error response from daemon: No such container: ${!#}" >&2; exit 1; }
+    echo "${signal:-KILL}" > "$state/run.${!#}.signal"
+    ;;
   "info --format") echo "2026-01-01T00:01:00Z" ;;
   "inspect --type") echo 'running "2026-01-01T00:00:00Z"' ;;
   inspect\ *) echo "1 complete" ;;
@@ -303,6 +378,11 @@ case "$verb $noun" in
       *" label=com.docker.swarm.service.name="*"_caddy "*)
         for ((i = 1; i <= ${DOCKER_CADDY_CONTAINERS:-1}; i++)); do echo "caddy-container$i"; done
         ;;
+      *" label=com.docker.swarm.service.name="*"_postgres "*)
+        if [ -n "${DOCKER_POSTGRES_PS_FAIL:-}" ]; then echo "$DOCKER_POSTGRES_PS_FAIL" >&2; exit 1; fi
+        if [ "${DOCKER_POSTGRES_PS_BLOCK:-}" = 1 ]; then exec sleep 60; fi
+        for ((i = 1; i <= ${DOCKER_POSTGRES_CONTAINERS:-1}; i++)); do echo "postgres-container$i"; done
+        ;;
     esac
     ;;
   exec\ *)
@@ -316,6 +396,16 @@ case "$verb $noun" in
     done
     id=$1
     shift
+    if [[ $id == postgres-container* ]]; then
+      mkdir -p "$state/psql"
+      n=1
+      while ! mkdir "$state/psql/$n" 2>/dev/null; do n=$((n + 1)); done
+      printf '%s\n' "$@" > "$state/psql/$n/args"
+      cat > "$state/psql/$n/stdin"
+      if [ -n "${DOCKER_PSQL_FAIL:-}" ]; then echo "$DOCKER_PSQL_FAIL" >&2; exit 1; fi
+      if [ "${DOCKER_PSQL_BLOCK:-}" = 1 ]; then exec sleep 60; fi
+      exit 0
+    fi
     [[ $id == caddy-container* ]] || { echo "Error response from daemon: No such container: $id" >&2; exit 1; }
     args=("${@//\/etc\/caddy/$state/caddy}")
     if [ "${args[0]}" = caddy ]; then
@@ -429,6 +519,31 @@ case "$verb $noun" in
         exit "${DOCKER_ASK_SITE_EXIT:-0}"
         ;;
     esac
+    name= prev=
+    for a in "$@"; do
+      if [ "$prev" = --name ]; then name=$a; fi
+      prev=$a
+    done
+    [ -n "$name" ] || exit 0
+    if [ -n "${DOCKER_RUN_START_WAIT:-}" ]; then
+      touch "$state/run.$name.starting"
+      for ((i = 0; i < 300; i++)); do [ -e "$DOCKER_RUN_START_WAIT" ] && break; sleep 0.1; done
+      rm -f "$state/run.$name.starting"
+    fi
+    if [ "${DOCKER_RUN_BLOCK:-}" = 1 ]; then
+      touch "$state/run.$name.running"
+      for ((i = 0; i < 300; i++)); do
+        if [ -f "$state/run.$name.signal" ]; then
+          signal=$(cat "$state/run.$name.signal")
+          rm -f "$state/run.$name.running" "$state/run.$name.signal"
+          case $signal in INT) exit 130 ;; TERM) exit 143 ;; *) exit 137 ;; esac
+        fi
+        sleep 0.1
+      done
+      rm -f "$state/run.$name.running"
+      exit 124
+    fi
+    exit "${DOCKER_RUN_EXIT:-0}"
     ;;
   rm\ *)
     pidfile=$state/ask.${!#}.pid
@@ -659,6 +774,53 @@ func (e *engine) setService(name string, s service) {
 	}
 }
 
+// addStack keeps a stack of that name in the swarm, which `stack ls` lists.
+func (e *engine) addStack(name string) {
+	e.tb.Helper()
+	dir := filepath.Join(e.state, "stacks")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		e.tb.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
+		e.tb.Fatal(err)
+	}
+}
+
+// stacks lists the stacks kept in the swarm.
+func (e *engine) stacks() []string {
+	entries, err := os.ReadDir(filepath.Join(e.state, "stacks"))
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, entry := range entries {
+		out = append(out, entry.Name())
+	}
+	return out
+}
+
+// imageName says which image a name given by `image tag` stands for, and
+// whether there is such a name.
+func (e *engine) imageName(name string) (string, bool) {
+	body, err := os.ReadFile(filepath.Join(e.state, "image-names", name))
+	if err != nil {
+		return "", false
+	}
+	return strings.TrimSpace(string(body)), true
+}
+
+// setImageName gives an image a name, as `image tag` does.
+func (e *engine) setImageName(name, image string) {
+	e.tb.Helper()
+	dir := filepath.Join(e.state, "image-names")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		e.tb.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(image+"\n"), 0o644); err != nil {
+		e.tb.Fatal(err)
+	}
+}
+
 // addSecret keeps a secret of that name in the swarm.
 func (e *engine) addSecret(name string) {
 	e.tb.Helper()
@@ -792,7 +954,7 @@ type stage struct {
 
 // realScripts are the scripts a stage holds as they are in deploy/scripts/.
 var realScripts = []string{
-	"deploy", "deployer", "lock", "values", "resume", "order", "pull-images",
+	"deploy", "deployer", "down", "lock", "values", "resume", "order", "pull-images",
 	"ask-registry", "ask-site", "poll", "status",
 	"environment-state", "list-tags", "highest-version",
 }
@@ -945,6 +1107,7 @@ func exampleVariables(tb testing.TB) []string {
 }
 
 const (
-	lockOf   = "nommie-%s_deploy-lock"
-	valuesOf = "nommie-%s_values"
+	lockOf     = "nommie-%s_deploy-lock"
+	valuesOf   = "nommie-%s_values"
+	deployedOf = "nommie-%s_deployed"
 )

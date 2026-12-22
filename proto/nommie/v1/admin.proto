@@ -22,6 +22,9 @@ service AdminService {
   // ListAuditLog returns a page of the audit log, newest entry first. The
   // log holds an entry for each change the admin role made.
   rpc ListAuditLog(ListAuditLogRequest) returns (ListAuditLogResponse);
+  // GetDeployReport returns the report the environment's last deploy wrote
+  // as it ended.
+  rpc GetDeployReport(GetDeployReportRequest) returns (GetDeployReportResponse);
 }
 
 message SearchUsersRequest {
@@ -114,4 +117,43 @@ message AuditEntry {
   string game_name = 7;
   // The phase the game was in when it was deleted.
   Phase game_phase = 8;
+}
+
+message GetDeployReportRequest {}
+
+message GetDeployReportResponse {
+  // Unset when no deploy has written a report.
+  DeployReport report = 1;
+}
+
+// DeployStarter is who started a deploy.
+enum DeployStarter {
+  DEPLOY_STARTER_UNSPECIFIED = 0;
+  // A person.
+  DEPLOY_STARTER_MANUAL = 1;
+  // The poller.
+  DEPLOY_STARTER_AUTOMATIC = 2;
+}
+
+// DeployReport is what a deploy wrote as it ended.
+message DeployReport {
+  google.protobuf.Timestamp finished_at = 1;
+  DeployStarter started_by = 2;
+  // 0 when the deploy succeeded.
+  int32 exit_code = 3;
+  // The tag of the images it deployed: the commit they were built from.
+  string tag = 4;
+  // The version it was started as, none when not of a version, unknown
+  // when it could not be told.
+  string version = 5;
+  // Where the environment stood as the deploy ended, as
+  // deploy/scripts/status printed it, one entry for each line.
+  repeated DeployStatusLine status = 6;
+}
+
+// DeployStatusLine is one line of deploy/scripts/status, "name: value".
+message DeployStatusLine {
+  string name = 1;
+  // Empty for a line with no ": ".
+  string value = 2;
 }

@@ -166,8 +166,8 @@ func (p *pollStage) wantStarted(t *testing.T, res result, version string, replic
 		t.Fatalf("container %+v (kept %v); want it running", c, ok)
 	}
 	fields := strings.Fields(c.Args)
-	if n := len(fields); n < 3 || !slices.Equal(fields[n-3:], []string{p.deployer(version), "deploy", plEnv}) {
-		t.Errorf("created with %q; want it to end with the image %s and the command deploy %s", c.Args, p.deployer(version), plEnv)
+	if n := len(fields); n < 3 || !slices.Equal(fields[n-3:], []string{p.deployer(version), "up", plEnv}) {
+		t.Errorf("created with %q; want it to end with the image %s and the command up %s", c.Args, p.deployer(version), plEnv)
 	}
 	if slices.Contains(fields, "--rm") {
 		t.Errorf("created with %q; want no --rm", c.Args)

@@ -9,14 +9,19 @@
 #   version:                the version the running deploy was started as,
 #                           none when not of a version, unknown when not
 #                           recorded, - when not deployed
+#   last deployed:          what the last deploy whose backends converged
+#                           deployed, as "<version> (<tag>) at <UTC time>",
+#                           kept when the site is taken down, so that it
+#                           says what the deployer's up brings back; none
+#                           when nothing was recorded
 #   held:                   yes when deployed by a person, until
 #                           deploy/scripts/resume; no; - when not deployed
 #   polling:                on, off, or not running when the poller
 #                           (deploy/scripts/poll) should run and does not
 #   highest:                the highest version the stored SITE_ACCEPTS
 #                           accepts in the registry, none, unknown when it
-#                           cannot be read or nothing is stored, - for local
-#                           staging
+#                           cannot be read within REGISTRY_TIMEOUT seconds
+#                           or nothing is stored, - for local staging
 #   last automatic:         the version the poller last started, and when,
 #                           or none
 #   last automatic result:  running, succeeded, failed with its exit code,
@@ -48,6 +53,9 @@
 # read that deploy's log. It takes no lock and changes nothing. A value that
 # Docker or the registry could not give is unknown.
 #
+# REGISTRY_TIMEOUT is how many seconds the registry is given, 15 when unset;
+# tests set a shorter one.
+#
 # Exit: 0; 2 usage error.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -56,6 +64,9 @@ cd "$(dirname "$0")/.."
 env_name=$1
 [[ $env_name =~ ^[a-z][a-z0-9-]*$ ]] ||
   { echo "status: an environment's name is lower-case letters, digits and hyphens" >&2; exit 2; }
+REGISTRY_TIMEOUT=${REGISTRY_TIMEOUT:-15}
+[[ $REGISTRY_TIMEOUT =~ ^[1-9][0-9]*$ ]] ||
+  { echo "status: REGISTRY_TIMEOUT is a whole number of seconds above 0, not $REGISTRY_TIMEOUT" >&2; exit 2; }
 
 # shellcheck source=deploy/scripts/environment-state
 . scripts/environment-state
@@ -137,12 +148,26 @@ if [ "$env_name" != local ]; then
   accepts=${stored[SITE_ACCEPTS]:-}
   case $accepts in
     candidates | releases)
-      if tags=$(scripts/list-tags "$(cat registry)/nommie-backend" 2>/dev/null); then
+      # Bounded, so that a registry that does not answer costs this line
+      # alone: a deploy's report runs status under a limit of its own
+      # (deploy/scripts/deploy), and nothing is printed until every line
+      # is known.
+      if tags=$(timeout "$REGISTRY_TIMEOUT" scripts/list-tags "$(cat registry)/nommie-backend" 2>/dev/null); then
         highest=$(scripts/highest-version "$accepts" <<<"$tags")
         [ -n "$highest" ] || highest=none
       fi
       ;;
   esac
+fi
+
+last_deployed=unknown
+if line_found=$(deployed); then
+  if [ -z "$line_found" ]; then
+    last_deployed=none
+  else
+    read -r when deployed_version deployed_tag <<<"$line_found"
+    last_deployed="$deployed_version ($deployed_tag) at $when"
+  fi
 fi
 
 last=unknown result=unknown
@@ -168,6 +193,7 @@ fi
 line environment "$env_name"
 line running "$running"
 line version "$recorded"
+line "last deployed" "$last_deployed"
 line held "$held"
 line polling "$polling"
 line highest "$highest"

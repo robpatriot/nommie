@@ -264,7 +264,24 @@ CREATE TABLE admin_audit (
                AND game_id IS NOT NULL AND game_name IS NOT NULL AND game_phase IS NOT NULL))
 );
 
+-- Who started a deploy: a person, or the poller.
+CREATE TYPE deploy_starter AS ENUM ('manual', 'automatic');
+
+-- The report of the environment's last deploy, written by the deploy as it
+-- ends (deploy/scripts/deploy), through psql in Postgres's container. One row
+-- at most: each deploy replaces it. status is deploy/scripts/status's output
+-- as printed.
+CREATE TABLE deploy_report (
+    only_row    boolean        PRIMARY KEY DEFAULT true CHECK (only_row),
+    finished_at timestamptz    NOT NULL DEFAULT now(),
+    started_by  deploy_starter NOT NULL,
+    exit_code   integer        NOT NULL CHECK (exit_code BETWEEN 0 AND 255),
+    tag         text           NOT NULL,
+    version     text           NOT NULL,
+    status      text           NOT NULL
+);
+
 -- +goose Down
 
-DROP TABLE admin_audit, game_results, round_scores, stand_in_trumps, stand_in_plays, stand_in_bids, plays, tricks, bids, rounds, game_seats, games, sessions, user_settings, users;
-DROP TYPE admin_action, occupant_kind, trump, game_phase, locale, theme, colour_scheme;
+DROP TABLE deploy_report, admin_audit, game_results, round_scores, stand_in_trumps, stand_in_plays, stand_in_bids, plays, tricks, bids, rounds, game_seats, games, sessions, user_settings, users;
+DROP TYPE deploy_starter, admin_action, occupant_kind, trump, game_phase, locale, theme, colour_scheme;

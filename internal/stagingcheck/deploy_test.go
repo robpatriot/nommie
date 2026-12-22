@@ -31,6 +31,7 @@ func TestDeployWithFailingMigrationLeavesBackends(t *testing.T) {
 
 	before := serviceTasks(t, backendService)
 	slices.Sort(before)
+	failedTag := backendTag(t)
 
 	out, elapsed, err := deploy(t, 90*time.Second,
 		"MIGRATE_DATABASE_URL=postgres://nommie_app@postgres:5432/nosuchdb")
@@ -66,6 +67,18 @@ func TestDeployWithFailingMigrationLeavesBackends(t *testing.T) {
 	}
 	// Criterion 20: the lock is gone when a step failed.
 	requireNoConfig(t, lockConfig("local"), "after a deploy whose migration failed")
+
+	// Criterion 10: the report of the failed deploy.
+	reports := readDeployReports(t)
+	if len(reports) != 1 {
+		t.Fatalf("deploy_report holds %d rows after the failed deploy, want 1: %+v", len(reports), reports)
+	}
+	if reports[0].Tag != failedTag {
+		t.Errorf("report tag = %q, want %q", reports[0].Tag, failedTag)
+	}
+	if reports[0].ExitCode == 0 {
+		t.Error("report exit_code = 0 after a failed deploy, want non-zero")
+	}
 
 	out, _, err = deploy(t, 5*time.Minute)
 	if err != nil {
@@ -257,9 +270,23 @@ func TestDeployWithNewCaddyfileReloadsCaddy(t *testing.T) {
 		return strings.Replace(caddyfile, site, site+"\theader X-Reload-Check "+value+"\n", 1)
 	})
 	caddyBefore := sortedTasks(t, caddyService)
+	tag := backendTag(t)
 
 	if out, _, err := deployFrom(t, folder, 5*time.Minute); err != nil {
 		t.Fatalf("deploy of the changed Caddyfile: %v\n%s", err, out)
+	}
+
+	// Criterion 9: the report of a deploy that succeeded.
+	reports := readDeployReports(t)
+	if len(reports) != 1 {
+		t.Fatalf("deploy_report holds %d rows, want 1: %+v", len(reports), reports)
+	}
+	if r := reports[0]; r.ExitCode != 0 || r.StartedBy != "manual" || r.Tag != tag || r.Version != "none" {
+		t.Errorf("report = exit %d, started by %q, tag %q, version %q; want exit 0, manual, %q, none",
+			r.ExitCode, r.StartedBy, r.Tag, r.Version, tag)
+	}
+	if first, _, _ := strings.Cut(reports[0].Status, "\n"); first != "environment: local" {
+		t.Errorf("first line of the report's status = %q, want %q", first, "environment: local")
 	}
 	if got := sortedTasks(t, caddyService); !slices.Equal(got, caddyBefore) {
 		t.Errorf("caddy's task ids changed:\nbefore %v\nafter  %v", caddyBefore, got)

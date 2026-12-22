@@ -131,7 +131,7 @@ type runningDeploy struct {
 	cancel context.CancelFunc
 }
 
-// startDeploy starts deploy/scripts/deploy local, as deploy does, with the tag
+// startDeploy starts deploy/scripts/deploy local, as up does, with the tag
 // the backend runs and two backends, and does not wait for it.
 func startDeploy(t *testing.T, extraEnv ...string) *runningDeploy {
 	t.Helper()

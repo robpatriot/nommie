@@ -239,11 +239,19 @@ func TestPublicDeployWithAValueMissingNamesItAndRunsNothing(t *testing.T) {
 		createCheckValues(t, content)
 		out, err := deployCheck(t, folder)
 		requireNonZeroExit(t, err, out)
-		if !strings.Contains(out, variable) {
+		// The deploy's report of itself lists every value; it is not the refusal.
+		var refusal []string
+		for _, line := range strings.Split(out, "\n") {
+			if !strings.Contains(line, "deploy: report: ") {
+				refusal = append(refusal, line)
+			}
+		}
+		named := strings.Join(refusal, "\n")
+		if !strings.Contains(named, variable) {
 			t.Errorf("the output does not name %s:\n%s", variable, out)
 		}
 		for _, other := range variables {
-			if other != variable && strings.Contains(out, other) {
+			if other != variable && strings.Contains(named, other) {
 				t.Errorf("the output names %s, which is set:\n%s", other, out)
 			}
 		}

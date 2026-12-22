@@ -1,5 +1,6 @@
 // Package admin holds what an admin does to run the site: finding users,
-// granting and revoking the admin role, and reading the audit log. Each
+// granting and revoking the admin role, reading the audit log, and reading
+// the report of the environment's last deploy. Each
 // change it makes is recorded in the audit log in the transaction of the
 // change. An admin's deletion of a game belongs to the game service, which
 // records it the same way.
@@ -141,4 +142,10 @@ func (s *Service) set(ctx context.Context, actor, target engine.PlayerID, admin 
 // continuing below after when it is not zero.
 func (s *Service) AuditLog(ctx context.Context, after int64, limit int) ([]storage.AuditRecord, error) {
 	return storage.AuditLog(ctx, s.pool, after, limit)
+}
+
+// DeployReport returns the report the environment's last deploy wrote as it
+// ended, and false when no deploy has written one.
+func (s *Service) DeployReport(ctx context.Context) (storage.DeployReport, bool, error) {
+	return storage.LastDeployReport(ctx, s.pool)
 }

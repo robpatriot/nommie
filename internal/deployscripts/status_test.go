@@ -9,15 +9,15 @@ import (
 
 // statusWant is what deploy/scripts/status prints, line by line.
 type statusWant struct {
-	environment, running, version, held, polling, highest, last, result string
-	registry, backends, secrets, values                                 string
+	environment, running, version, lastDeployed, held, polling, highest string
+	last, result, registry, backends, secrets, values                   string
 	// site is the SITE_ rows, each ending in a newline.
 	site string
 }
 
 func (w statusWant) String() string {
-	return fmt.Sprintf("environment: %s\nrunning: %s\nversion: %s\nheld: %s\npolling: %s\nhighest: %s\nlast automatic: %s\nlast automatic result: %s\nregistry: %s\nbackends: %s\nsecrets: %s\nvalues: %s\n%s",
-		w.environment, w.running, w.version, w.held, w.polling, w.highest, w.last, w.result,
+	return fmt.Sprintf("environment: %s\nrunning: %s\nversion: %s\nlast deployed: %s\nheld: %s\npolling: %s\nhighest: %s\nlast automatic: %s\nlast automatic result: %s\nregistry: %s\nbackends: %s\nsecrets: %s\nvalues: %s\n%s",
+		w.environment, w.running, w.version, w.lastDeployed, w.held, w.polling, w.highest, w.last, w.result,
 		w.registry, w.backends, w.secrets, w.values, w.site)
 }
 
@@ -92,7 +92,7 @@ func (p *pollStage) labelledBackend(labels ...string) {
 // replicas, and the empty stack files name no secret and pass no value.
 func baseWant(p *pollStage) statusWant {
 	return statusWant{
-		environment: plEnv, running: "run0", version: "unknown", held: "no", polling: "on",
+		environment: plEnv, running: "run0", version: "unknown", lastDeployed: "none", held: "no", polling: "on",
 		highest: "v2027.3.1", last: "none", result: "-",
 		registry: strings.TrimSuffix(p.prefix, "/"), backends: "2", secrets: "all present", values: "stored",
 		site: siteRows(p.tb, nil),
@@ -266,7 +266,7 @@ func TestStatusForLocal(t *testing.T) {
 		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 	}
 	want := statusWant{
-		environment: "local", running: "run0", version: "v2027.3.1", held: "yes", polling: "off", highest: "-", last: "none", result: "-",
+		environment: "local", running: "run0", version: "v2027.3.1", lastDeployed: "none", held: "yes", polling: "off", highest: "-", last: "none", result: "-",
 		registry: "none", backends: "1", secrets: "all present", values: "-",
 	}
 	if res.stdout != want.String() {

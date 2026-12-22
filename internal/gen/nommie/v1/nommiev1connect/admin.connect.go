@@ -44,6 +44,9 @@ const (
 	// AdminServiceListAuditLogProcedure is the fully-qualified name of the AdminService's ListAuditLog
 	// RPC.
 	AdminServiceListAuditLogProcedure = "/nommie.v1.AdminService/ListAuditLog"
+	// AdminServiceGetDeployReportProcedure is the fully-qualified name of the AdminService's
+	// GetDeployReport RPC.
+	AdminServiceGetDeployReportProcedure = "/nommie.v1.AdminService/GetDeployReport"
 )
 
 // AdminServiceClient is a client for the nommie.v1.AdminService service.
@@ -61,6 +64,9 @@ type AdminServiceClient interface {
 	// ListAuditLog returns a page of the audit log, newest entry first. The
 	// log holds an entry for each change the admin role made.
 	ListAuditLog(context.Context, *connect.Request[v1.ListAuditLogRequest]) (*connect.Response[v1.ListAuditLogResponse], error)
+	// GetDeployReport returns the report the environment's last deploy wrote
+	// as it ended.
+	GetDeployReport(context.Context, *connect.Request[v1.GetDeployReportRequest]) (*connect.Response[v1.GetDeployReportResponse], error)
 }
 
 // NewAdminServiceClient constructs a client for the nommie.v1.AdminService service. By default, it
@@ -98,15 +104,22 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(adminServiceMethods.ByName("ListAuditLog")),
 			connect.WithClientOptions(opts...),
 		),
+		getDeployReport: connect.NewClient[v1.GetDeployReportRequest, v1.GetDeployReportResponse](
+			httpClient,
+			baseURL+AdminServiceGetDeployReportProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetDeployReport")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // adminServiceClient implements AdminServiceClient.
 type adminServiceClient struct {
-	searchUsers  *connect.Client[v1.SearchUsersRequest, v1.SearchUsersResponse]
-	grantAdmin   *connect.Client[v1.GrantAdminRequest, v1.GrantAdminResponse]
-	revokeAdmin  *connect.Client[v1.RevokeAdminRequest, v1.RevokeAdminResponse]
-	listAuditLog *connect.Client[v1.ListAuditLogRequest, v1.ListAuditLogResponse]
+	searchUsers     *connect.Client[v1.SearchUsersRequest, v1.SearchUsersResponse]
+	grantAdmin      *connect.Client[v1.GrantAdminRequest, v1.GrantAdminResponse]
+	revokeAdmin     *connect.Client[v1.RevokeAdminRequest, v1.RevokeAdminResponse]
+	listAuditLog    *connect.Client[v1.ListAuditLogRequest, v1.ListAuditLogResponse]
+	getDeployReport *connect.Client[v1.GetDeployReportRequest, v1.GetDeployReportResponse]
 }
 
 // SearchUsers calls nommie.v1.AdminService.SearchUsers.
@@ -129,6 +142,11 @@ func (c *adminServiceClient) ListAuditLog(ctx context.Context, req *connect.Requ
 	return c.listAuditLog.CallUnary(ctx, req)
 }
 
+// GetDeployReport calls nommie.v1.AdminService.GetDeployReport.
+func (c *adminServiceClient) GetDeployReport(ctx context.Context, req *connect.Request[v1.GetDeployReportRequest]) (*connect.Response[v1.GetDeployReportResponse], error) {
+	return c.getDeployReport.CallUnary(ctx, req)
+}
+
 // AdminServiceHandler is an implementation of the nommie.v1.AdminService service.
 type AdminServiceHandler interface {
 	// SearchUsers returns a page of the users whose display name or email
@@ -144,6 +162,9 @@ type AdminServiceHandler interface {
 	// ListAuditLog returns a page of the audit log, newest entry first. The
 	// log holds an entry for each change the admin role made.
 	ListAuditLog(context.Context, *connect.Request[v1.ListAuditLogRequest]) (*connect.Response[v1.ListAuditLogResponse], error)
+	// GetDeployReport returns the report the environment's last deploy wrote
+	// as it ended.
+	GetDeployReport(context.Context, *connect.Request[v1.GetDeployReportRequest]) (*connect.Response[v1.GetDeployReportResponse], error)
 }
 
 // NewAdminServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -177,6 +198,12 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(adminServiceMethods.ByName("ListAuditLog")),
 		connect.WithHandlerOptions(opts...),
 	)
+	adminServiceGetDeployReportHandler := connect.NewUnaryHandler(
+		AdminServiceGetDeployReportProcedure,
+		svc.GetDeployReport,
+		connect.WithSchema(adminServiceMethods.ByName("GetDeployReport")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/nommie.v1.AdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AdminServiceSearchUsersProcedure:
@@ -187,6 +214,8 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 			adminServiceRevokeAdminHandler.ServeHTTP(w, r)
 		case AdminServiceListAuditLogProcedure:
 			adminServiceListAuditLogHandler.ServeHTTP(w, r)
+		case AdminServiceGetDeployReportProcedure:
+			adminServiceGetDeployReportHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -210,4 +239,8 @@ func (UnimplementedAdminServiceHandler) RevokeAdmin(context.Context, *connect.Re
 
 func (UnimplementedAdminServiceHandler) ListAuditLog(context.Context, *connect.Request[v1.ListAuditLogRequest]) (*connect.Response[v1.ListAuditLogResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nommie.v1.AdminService.ListAuditLog is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) GetDeployReport(context.Context, *connect.Request[v1.GetDeployReportRequest]) (*connect.Response[v1.GetDeployReportResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nommie.v1.AdminService.GetDeployReport is not implemented"))
 }

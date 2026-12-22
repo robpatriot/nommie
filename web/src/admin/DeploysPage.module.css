@@ -1,0 +1,42 @@
+.report {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.report > * {
+  margin: 0;
+}
+
+.headline {
+  font-size: var(--font-size-title);
+  font-weight: 600;
+}
+
+.facts,
+.note {
+  color: var(--color-text-muted);
+}
+
+/* The host's lines: names in one column, values in the next, wrapping where
+   a value is long. */
+.lines {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-small);
+}
+
+.line {
+  display: contents;
+}
+
+.line dt {
+  color: var(--color-text-muted);
+}
+
+.line dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
