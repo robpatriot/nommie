@@ -64,7 +64,6 @@ CI has.
   `staging-deploy` and `staging-browser`, sets the merge time, and
   `backend-tests` is close behind. Open:
   - Whether `staging-browser` needs Go's setup, which costs a few seconds.
-  - The compression of the images' artifact, upload and download.
   - Starting staging within the test step.
 - `release-test` holds up only `main`, and only once staging is faster.
 - **Integration tier.** A test AI player for

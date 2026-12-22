@@ -273,6 +273,9 @@ jobs:
         with:
           name: images
           path: ~/images.tar
+          # The file barely shrinks when compressed, so compressing it
+          # only takes time.
+          compression-level: 0
           retention-days: ${{ github.event_name == 'push' && 7 || 1 }}
           if-no-files-found: error
       # Saved by the cache step when the job ends.
