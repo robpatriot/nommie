@@ -88,6 +88,16 @@ func sendCompatibility(req *http.Request) {
 	req.Header.Set(api.CompatibilityHeader, strconv.Itoa(compatibility.Number))
 }
 
+// compatibleTransport gives every request, of a call or a stream, the
+// compatibility number a page sends.
+type compatibleTransport struct{ next http.RoundTripper }
+
+func (c compatibleTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	sendCompatibility(r)
+	return c.next.RoundTrip(r)
+}
+
 // getMe calls GetMe with the client's cookies.
 func getMe(ctx context.Context, client *http.Client) (int, http.Header, getMeReply, error) {
 	var reply getMeReply

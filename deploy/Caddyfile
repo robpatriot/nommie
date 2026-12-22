@@ -28,8 +28,6 @@
 import grafana-site
 
 {$SITE_ADDRESS} {
-	encode zstd gzip
-
 	# The backends' health endpoints are for Swarm alone. They sit outside
 	# /api and so never reach a backend from here; this block keeps the page
 	# fallback from answering them either. /.meta holds the publish step's
@@ -46,6 +44,9 @@ import grafana-site
 		# a kept connection as its backend stops would be lost, and every
 		# call of the API is a POST, which is never resent.
 		# Not buffered, so that a server stream's messages pass at once.
+		# Not encoded here: the backend compresses only the answers large
+		# enough to gain from it, and Caddy's defaults would compress the
+		# small JSON answers it leaves alone.
 		reverse_proxy backend:8080 {
 			flush_interval -1
 			transport http {
@@ -57,6 +58,7 @@ import grafana-site
 	# Built files carry a hash of their contents in their names, so a name
 	# never changes its contents.
 	handle /assets/* {
+		encode zstd gzip
 		root * /srv
 		@exists file
 		header @exists Cache-Control "public, max-age=31536000, immutable"
@@ -67,6 +69,7 @@ import grafana-site
 	# The page itself must be asked for again on every visit, so that a new
 	# deploy's page, naming the new files, is seen.
 	handle {
+		encode zstd gzip
 		root * /srv
 		try_files {path} /index.html
 		header Cache-Control "no-cache"
