@@ -25,8 +25,9 @@ jobs:
   # are skipped as a whole, so that a change to documents publishes no
   # images and runs no slow tests.
   #
-  # The checks made before a merge are split between this job and
-  # backend-tests so that they run at once; the checks job gates on both.
+  # The checks made before a merge are split between this job, backend-tests
+  # and frontend-tests so that they run at once; the checks job gates on all
+  # three.
   lint:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -103,8 +104,6 @@ jobs:
         run: scripts/lint
       - if: steps.scope.outputs.docs_only != 'true'
         run: scripts/generate --check
-      - if: steps.scope.outputs.docs_only != 'true'
-        run: scripts/test frontend
       - if: steps.scope.outputs.docs_only != 'true' && github.event_name == 'push'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -112,6 +111,33 @@ jobs:
             ~/go/pkg/mod
             ~/.cache/go-build
           key: go-lint-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+
+  frontend-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The commit under test and its first parent, which the next
+          # step compares.
+          fetch-depth: 2
+      - id: scope
+        run: scripts/ci-docs-only >> "$GITHUB_OUTPUT"
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: pnpm --dir web install --frozen-lockfile
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: scripts/test frontend
 
   backend-tests:
     runs-on: ubuntu-24.04
@@ -155,7 +181,7 @@ jobs:
   # counts as passed; so it runs whatever they did and passes only if each
   # of them passed.
   checks:
-    needs: [lint, backend-tests]
+    needs: [lint, backend-tests, frontend-tests]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -304,8 +330,8 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
-      # No cache: the lint job saves pnpm's, and a key is saved once, by
-      # the job that ends first.
+      # No cache: the lint and frontend-tests jobs save pnpm's, and a key is
+      # saved once, by whichever job ends first.
       - if: needs.staging-build.outputs.docs_only != 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
