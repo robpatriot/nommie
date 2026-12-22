@@ -24,8 +24,10 @@ The backend and the front end each have two tiers:
   The script tests (`internal/deployscripts`) are the exception: they run
   the deploy scripts against real temporary git repositories, the publish
   step against temporary folders under the system's `sh`, and their
-  questions to the registry against a server on loopback, with no Docker.
-  Where a script would call Docker or `deploy/scripts/deploy`, a stand-in on
+  questions to the registry against a server on loopback. The check
+  environments tests render the stacks with the Docker CLI, which needs no
+  daemon: the unit tier needs the CLI installed, and no Docker is running.
+  Where a script would call the Docker daemon or `deploy/scripts/deploy`, a stand-in on
   `PATH` or in the repository records the call. The removal check's tests run
   the real `sqlc`, since what it catches is the point of the check. They copy
   each script with `os.ReadFile`, since Go's test cache notices a change only
