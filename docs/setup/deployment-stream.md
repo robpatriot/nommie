@@ -1,6 +1,7 @@
 # Deployment: steps 9 to 13
 
-Before starting, read `docs/deployment.md`, `docs/deployment-host.md`, the
+Before starting, read `docs/deployment.md`, `docs/public-environments.md`,
+`docs/deployment-host.md`, the
 deployment records in `docs/adr/` (ADR 36, ADRs 42 to 58, 62, 64, 65 and 67), and
 "Stopping a server" in `docs/live-updates.md`. They hold the agreed
 approach; this file holds only what a session needs beyond them.
@@ -27,7 +28,7 @@ version is done the same way.
 The deploy's report (`docs/deployment.md`, "The deploy's report") adds the
 table `deploy_report` to the first migration, which public staging's
 database has already applied. Until that database is recreated
-(`docs/deployment.md`, "Changing the schema"), each deploy there logs that
+(`docs/deployment.md`, "A new database before go-live"), each deploy there logs that
 its report was not stored, and the admin page's Deploys tab fails to load.
 
 Step 13 sets up production, puts the first version live there by hand, and
@@ -42,7 +43,7 @@ and what has a fallback.
 
 Production needs its values, written from `deploy/public.env.example` and
 stored with `deploy/scripts/values production set`, and its four secrets, and
-nothing else from the stack files (`docs/deployment.md`). The first version
+nothing else from the stack files (`docs/public-environments.md`). The first version
 goes live with a deploy started by hand; then steps 10 to 12 are confirmed on
 production.
 

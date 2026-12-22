@@ -224,7 +224,7 @@ environment (`docs/deployment.md`) and monitoring's stack
   development database; the test databases are rebuilt on every run. A stored value derived from a rule must
   be checked by the replay test (`internal/storage/derived_test.go`). Once
   the schema is frozen at go-live, removing a table or a column waits a
-  release (`docs/deployment.md`, "Changing the schema").
+  release (`docs/schema.md`).
 - **A stream:** its logic in a package of its own beside the existing
   three, free of the transport; the shared pieces from `internal/liveness`;
   a thin handler in `internal/api`. In the page, a live object in
@@ -243,7 +243,7 @@ The back end uses a library for each job:
 - **goose** applies the migrations, in `cmd/migrate`, for every environment.
   It records each migration it has run, so an edited migration is not run
   again on a database that already has it: that database is recreated
-  (`docs/deployment.md`, "Changing the schema").
+  (`docs/deployment.md`, "A new database before go-live").
 - **goose and sqlc read the same schema file,** so the schema is defined in
   one place. From go-live the migrations are append-only: a change is a new
   numbered file, and the first is never edited. Before go-live the schema
@@ -273,8 +273,10 @@ The back end uses a library for each job:
 | Tests | `docs/testing.md` |
 | Worktrees | `docs/worktrees.md` |
 | How every environment runs: the images, the stacks and a deploy | `docs/deployment.md` |
+| What a public environment adds: settings, versions, polling, publishing | `docs/public-environments.md` |
 | Running a public environment, task by task | `docs/operator-guide.md` |
 | What a host must provide to run the stack | `docs/deployment-host.md` |
+| Changing the schema without breaking the versions around it | `docs/schema.md` |
 | Pinned tools and the repository on GitHub | `docs/development.md` |
 | A guided tour of the code | `docs/walkthrough.md` |
 | Why the lasting choices were made | `docs/adr/` |
