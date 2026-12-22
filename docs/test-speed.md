@@ -1,14 +1,14 @@
 # Test speed
 
-An open line of work, not placed in the order of work. Each open point is a
-decision to raise before any work.
+Where a test run's time goes and how to measure it. `docs/testing.md` says
+what each suite tests, and gives the staging path's budget.
 
 ## Where the time goes
 
 Every CI job starts at once, and a job's setup steps cost seconds; its test
 steps are nearly all its time.
 
-**The figures.** Before a session's work, run `scripts/test-timings ci` and
+**The figures.** Before working on speed, run `scripts/test-timings ci` and
 `scripts/test-timings local`, then read `.test-timings/timings.md`: the time
 of each job and test step on the newest run of `main` that restored warm
 caches and on this machine, side by side, and the slowest Go packages and
@@ -21,16 +21,12 @@ staging, where CI builds them once in `staging-build`, so the local
 `scripts/build-images` has no local figure. Each half is one run: times vary by several seconds from run to
 run ("Ways to measure").
 
-**What gates a run.** The ruleset on `main` requires `checks` (`lint`,
-`backend-tests` and `frontend-tests`), `vulnerabilities` and `staging`
-(`staging-build`, then `staging-deploy` and `staging-browser` at once), so a
-merge waits on the slowest of `lint`, `backend-tests`, `frontend-tests` and
-the staging jobs, whose budget is
-about 3.5 minutes. On `main`, `publish` waits on every job but
-`monitoring`, so the run that matters is the slowest of `release-test`,
-`release-publishing` and `staging`, then `publish`; a version's tag waits
-on `publish` alone. Nothing waits on `monitoring`, which runs only on
-`main` and stays optional: a fault in it must not hold up a release.
+**What gates a run.** A merge waits on the slowest of `lint`,
+`backend-tests`, `frontend-tests` and the staging jobs, which the ruleset
+requires (`docs/development.md`). On `main`, `publish` waits on every job
+but `monitoring`, so the run that matters is the slowest of
+`release-test`, `release-publishing` and `staging`, then `publish`; a
+version's tag waits on `publish` alone.
 
 **Local runs are a fair proxy by relative size.** The end-to-end suites wait
 on Docker, deploys and time limits rather than on CPU, so they take about as
@@ -65,74 +61,6 @@ CI has.
   starts from the Go caches that each push to `main` saves under its commit
   (`gh cache list`), and is far slower from a cache that lacks most of the
   code.
-
-## Next
-
-- **The staging path.** `staging-build`, then the slower of
-  `staging-deploy` and `staging-browser`, sets the merge time, and
-  `backend-tests` is close behind. Open:
-  - Whether `staging-browser` needs Go's setup, which costs a few seconds.
-  - Starting staging within the test step.
-
-## Open
-
-- **Coverage against time on the staging path.** Dropping the deploy test
-  that reloads Caddy with a changed Caddyfile saves its time from the deploy
-  job only; the browser job would then set the pace. Dropping the
-  dead-connection browser test saves little, since the browser step is
-  mostly waiting. Each removal loses a check that no other test makes, so
-  each is a decision to raise first.
-
-## Tried and set aside
-
-Reopening any of these is a decision to raise first.
-
-- **Fewer requests in the API's whole-game test** (reading the game after a
-  move as the next seat): the mover would not read its own move back in
-  three moves out of four, and that a player sees the result of its own
-  move at once is what the test is for.
-- **The race detector off** for the whole-game API test, which runs a real
-  server and is where the detector has most to find. For a trial, change
-  which group a package falls in within `scripts/test`, and revert it.
-- **More slots for parallel tests** (`-parallel 64`): runs exhausted the
-  cap of 150 test databases.
-- **One deploy shared by the two deploy tests:** would save about 5 s and
-  turn two criteria into one test.
-- **A cache of the Playwright browser:** 3 to 4 s at most, before the cost
-  of restoring the cache.
-- **Dropping the silent-bid fault test,** or folding it into the
-  dead-connection one. A move's call has no time limit of its own, so a
-  bid sent on a dead connection is freed only when Chromium fails the
-  call; no other test shows that. The dead-connection test has no move
-  in flight when the path dies.
-- **Keeping the backend-replacement monitoring test** (18 s): the one
-  restart a deploy makes every time, set aside with the other tests of
-  lines through a restart.
-- **Shorter health-check intervals for monitoring**, to come up faster:
-  more frequent checks in production for a test's sake.
-- **A shorter monitor or health interval for the backends' rolling
-  update**, to make the release test's deploys faster: production
-  settings changed for a test's sake.
-- **Skipping the release test's restoring deploy on CI** (about 20 s): the
-  test would differ between CI and a local run, for a saving that moves
-  `publish` only if `release-test` ends after `staging` on CI.
-- **Running the read-only monitoring tests at once:** they share one
-  monitoring stack that other tests stop and start, so the suite would
-  need restructuring for perhaps 20 s, too much for infrastructure that
-  is not critical.
-- **`publish` waiting on `monitoring`:** monitoring is not critical, and
-  a fault in it, such as Docker Hub failing to serve an image, would hold
-  up a release.
-- **Caching base images between CI runs.** The saving is small, and a
-  cache keyed on our own files keeps an upstream security update out of
-  our builds until those files change. A weekly key limits that, but the
-  saving is still small, so it is not worth the staleness.
-- **Building the Go binaries on the runner, outside Docker.** It would
-  remove most of the backend and fake identity provider compiles from the
-  build, but the images would no longer be built from their pinned Go
-  image, two build paths would have to agree, and it changes how images
-  are made, which needs an ADR. Rejected for these costs; reopening it
-  needs a decision first.
 
 ## Ways to measure
 

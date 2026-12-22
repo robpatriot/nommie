@@ -49,12 +49,9 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   a fresh session, with no memory of this one, could carry out the next
   unit: what comes next, the open points to raise and the latest
   measurements, as `.claude/rules/docs.md` says; a trap learned the hard way
-  goes where that file says. `docs/setup/handover-to-claude-code.md` is
-  the entry point and says which file holds each track of work. Do not plan
-  the next unit: that is its own design's task. A task edits
-  its own track's file, and in the handover only its status line and the
-  order of work; work on the Claude Code setup itself also keeps its
-  "Later setup stages" section.
+  goes where that file says. `docs/open-work.md` holds the agreed work and
+  the ideas not agreed, and `docs/open-work-ai.md` the AI players'. Do not
+  plan the next unit: that is its own design's task.
 - Then stop, with every change uncommitted in the working tree, and
   summarise it. The diff is reviewed in the editor. Do not commit, push or
   open a pull request before approval.

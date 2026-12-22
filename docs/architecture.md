@@ -277,6 +277,7 @@ The back end uses a library for each job:
 | Running a public environment, task by task | `docs/operator-guide.md` |
 | What a host must provide to run the stack | `docs/deployment-host.md` |
 | Changing the schema without breaking the versions around it | `docs/schema.md` |
-| Pinned tools and the repository on GitHub | `docs/development.md` |
+| Pinned tools, the machines the work runs on, CI and the repository on GitHub | `docs/development.md` |
+| Where a test run's time goes, and how to measure it | `docs/test-speed.md` |
 | A guided tour of the code | `docs/walkthrough.md` |
 | Why the lasting choices were made | `docs/adr/` |
