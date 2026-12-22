@@ -17,6 +17,13 @@ them with `deploy/scripts/values staging set` from a checkout of `main`:
 the running version's deployer refuses a variable its example does not
 list, and the deployers that would accept it are not yet tagged.
 
+The deployer's command `deploy` is `up`, with no alias. Public staging's
+poller runs a deployer from before, which starts the next version with
+`deploy`, so that automatic deploy fails. Deploy the first version that
+has `up` by hand, in the long form `docs/operator-guide.md` gives under
+"Before you start" with `up staging`, then `resume`. A rollback across that
+version is done the same way.
+
 Step 13 sets up production, puts the first version live there by hand, and
 confirms steps 10 to 12 on it.
 
@@ -60,6 +67,9 @@ What its design needs to know, found on the development machine:
   included, and the last five runs of each job. The history is bounded and
   needs no cleaning.
 - Docker's builder caps its own cache, at about 20 GiB here.
+- The image each deploy names `nommie-deployer:<environment>` is in use
+  even when no container holds it: the operator's `deployer` runs it. Keep
+  it, and the image it names.
 
 Check on the host before relying on the design:
 

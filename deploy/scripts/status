@@ -9,6 +9,11 @@
 #   version:                the version the running deploy was started as,
 #                           none when not of a version, unknown when not
 #                           recorded, - when not deployed
+#   last deployed:          what the last deploy whose backends converged
+#                           deployed, as "<version> (<tag>) at <UTC time>",
+#                           kept when the site is taken down, so that it
+#                           says what the deployer's up brings back; none
+#                           when nothing was recorded
 #   held:                   yes when deployed by a person, until
 #                           deploy/scripts/resume; no; - when not deployed
 #   polling:                on, off, or not running when the poller
@@ -145,6 +150,16 @@ if [ "$env_name" != local ]; then
   esac
 fi
 
+last_deployed=unknown
+if line_found=$(deployed); then
+  if [ -z "$line_found" ]; then
+    last_deployed=none
+  else
+    read -r when deployed_version deployed_tag <<<"$line_found"
+    last_deployed="$deployed_version ($deployed_tag) at $when"
+  fi
+fi
+
 last=unknown result=unknown
 if done_before=$(record); then
   if [ -z "$done_before" ]; then
@@ -168,6 +183,7 @@ fi
 line environment "$env_name"
 line running "$running"
 line version "$recorded"
+line "last deployed" "$last_deployed"
 line held "$held"
 line polling "$polling"
 line highest "$highest"

@@ -16,32 +16,21 @@ elsewhere"). Define it once in the shell (or in the shell's profile):
 
 ```
 deployer() {
-  local v
-  if [ "${1-}" = --at ]; then v=$2; shift 2
-  else
-    v=$(docker service inspect "nommie-$2_backend" \
-      --format '{{index .Spec.Labels "nommie.version"}}') || return
-    case $v in
-      v*) ;;
-      *)
-        v=$(docker service inspect "nommie-$2_backend" \
-          --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}') || return
-        v=${v%%@*}; v=${v##*:}
-        ;;
-    esac
-  fi
   docker run --rm -i -v /var/run/docker.sock:/var/run/docker.sock \
-    "ghcr.io/robpatriot/nommie-deployer:$v" "$@"
+    "nommie-deployer:${2:?name an environment}" "$@"
 }
 ```
 
-`deployer <command> staging` runs the deployer of what runs now, by the
-version it was deployed as, or by its commit when it was deployed as none,
-so `deployer deploy staging` deploys again what runs and keeps the version
-`status` shows.
-`deployer --at <version> <command> staging` runs that version's instead:
-for a new version, and whenever nothing runs. `deployer --at <version>
---help` lists the commands.
+`deployer <command> staging` runs the deployer of what was last deployed
+to staging: each deploy names its own deployer image
+`nommie-deployer:staging` on the host. `deployer --help staging` lists the
+commands. Before the first deploy, and whenever that name is gone, the
+deployer is run by a version's name, in the long form:
+
+```
+docker run --rm -i -v /var/run/docker.sock:/var/run/docker.sock \
+  ghcr.io/robpatriot/nommie-deployer:v2027.3.1 <command> staging
+```
 
 ## Setting up
 
@@ -64,7 +53,8 @@ and credential.
    filled in, stored with the first version's deployer:
 
    ```
-   deployer --at v2027.3.1 values staging set < staging.env
+   docker run --rm -i -v /var/run/docker.sock:/var/run/docker.sock \
+     ghcr.io/robpatriot/nommie-deployer:v2027.3.1 values staging set < staging.env
    ```
 
    `set` names every fault of a faulty file. Keep the copy off the host,
@@ -86,7 +76,14 @@ and credential.
    development machine, ports 8443 and 8091 are never forwarded: local
    staging's fake provider signs in anyone.
 
-Then deploy the first version: `deployer --at v2027.3.1 deploy staging`.
+Then deploy the first version:
+
+```
+docker run --rm -i -v /var/run/docker.sock:/var/run/docker.sock \
+  ghcr.io/robpatriot/nommie-deployer:v2027.3.1 up staging
+```
+
+From then on `deployer` runs the deployer of the version deployed.
 To turn polling on, store the values with `SITE_DEPLOYS=poll` before that
 deploy, which starts the poller, and `resume` after it. ([The files](deployment.md#the-files),
 [Secrets](deployment.md#secrets), [Polling](deployment.md#polling))
@@ -106,10 +103,11 @@ With polling on, the poller deploys it within `SITE_POLL_INTERVAL` seconds. With
 or to deploy at once:
 
 ```
-deployer --at v2027.3.1 deploy staging
+deployer up staging v2027.3.1
 ```
 
-Done when the deploy ends with no error, and `status` says `running:`
+The deployer of what runs hands over to that version's, which does the
+deploy. Done when the deploy ends with no error, and `status` says `running:`
 with the commit and `version:` with the version. A deploy by hand holds the environment: see "Resume
 polling". Versions are `vYYYY.M.N`, or `vYYYY.M.N-rc.N` for a candidate.
 A commit that changed documents alone has no images; tag one that changed
@@ -134,7 +132,9 @@ deployer status staging
 ```
 
 It says the commit running and, on its line `version:`, the version it was
-deployed as (`none` when deployed by commit), whether the environment is
+deployed as (`none` when deployed by commit), on `last deployed:` the
+version and commit the last deploy brought up, kept while the site is
+down, whether the environment is
 held or polls, the highest version on offer and how the
 last automatic deploy ended. To check that the site opens from outside,
 from a device off the home network:
@@ -178,6 +178,7 @@ Start with `status`. Then:
 | A deploy is refused because the lock is held | Another deploy is running: wait. If none is (one was killed, or the host lost power), `deployer unlock staging`. ([The lock](deployment.md#the-lock)) |
 | A deploy is refused as `absent` | CI has not finished, a job failed, or the commit changed documents alone. |
 | A deploy is refused as `denied`, or the registry is down | Deploy images built elsewhere (below). |
+| `deployer` says `Unable to find image 'nommie-deployer:staging'` | The name each deploy gives its deployer is gone, as after `docker image prune -a`. Run the command in the long form of "Before you start", with the version `last deployed:` showed, or the newest in the registry; the next deploy names it again. |
 
 ### Change a value
 
@@ -187,7 +188,7 @@ When: the allowlist, the admin or another `SITE_` value changes.
 deployer values staging show > staging.env
 # edit staging.env
 deployer values staging set < staging.env
-deployer deploy staging
+deployer up staging
 rm staging.env
 ```
 
@@ -215,16 +216,12 @@ docker exec -it $(docker ps -q --filter name=nommie-staging_postgres) psql -U no
 and there `ALTER ROLE nommie PASSWORD '…';`. Then, for any secret:
 
 ```
-deployer status staging    # note the version, or when it is not a vYYYY name, the commit under running:
-docker stack rm nommie-staging-publish nommie-staging-migrate nommie-staging
+deployer down staging
 docker secret rm nommie-staging_<name>
 read -rsp "<name>: " value && echo &&
   printf '%s' "$value" | docker secret create nommie-staging_<name> - >/dev/null; unset value
-deployer --at <what you noted> deploy staging
+deployer up staging
 ```
-
-Taking the stack down removes what `deployer` reads the running version
-from, hence `--at`.
 
 A new password for the restricted role takes effect with that deploy.
 
@@ -246,7 +243,7 @@ p=ghcr.io/robpatriot
 docker save $p/nommie-caddy:$caddy $p/nommie-frontend:$tag $p/nommie-deployer:$tag \
   $p/nommie-backend:$tag | ssh <host> docker load
 ssh <host> docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-  $p/nommie-deployer:$tag deploy staging --images-on-host
+  $p/nommie-deployer:$tag up staging --images-on-host
 ```
 
 The deploy is refused naming each image missing from the host. On the host
@@ -262,25 +259,26 @@ Pulls from the registry replace these images later.
 ### Take it down
 
 ```
-deployer status staging    # note the version, as in "Replace a secret"
-docker stack rm nommie-staging-publish nommie-staging-migrate nommie-staging
+deployer down staging
 ```
 
-The volumes and the secrets are kept. Bring it back with
-`deployer --at <what you noted> deploy staging`, then `resume`, if the
-environment polls.
+The volumes, the secrets and the values are kept, and `status` says on
+`last deployed:` what comes back. Bring it back with `deployer up staging`,
+then `resume`, if the environment polls.
 
 ### Start again with a new database
 
 When: before go-live, a version changed an earlier migration rather than
 adding one.
 
-Take it down as above, noting the version, then:
+Take it down as above, then:
 
 ```
 docker volume rm nommie-staging_postgres-data
-deployer --at <the version to run> deploy staging
+deployer up staging
 ```
+
+To start on another version, `deployer up staging <version>`.
 
 Then `resume`, if the environment polls. Keep `nommie-staging_caddy-data`:
 it holds the certificate.

@@ -24,7 +24,7 @@ func TestDeployStoppedInItsContainerReleasesTheLock(t *testing.T) {
 			}
 			container := "nommie-check-stop-" + suffix
 			tasksBefore := tasksOfStack(t)
-			mustDocker(t, deployerArgs(t, []string{"--detach", "--name", container}, nil, "deploy", "local")...)
+			mustDocker(t, deployerArgs(t, []string{"--detach", "--name", container}, nil, "up", "local")...)
 			t.Cleanup(func() { _, _ = docker(60*time.Second, "rm", "--force", container) })
 			waitForConfig(t, lockConfig("local"), 60*time.Second)
 

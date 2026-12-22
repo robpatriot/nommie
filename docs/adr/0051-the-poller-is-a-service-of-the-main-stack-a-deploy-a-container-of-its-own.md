@@ -1,6 +1,6 @@
 # 51. The poller is a service of the main stack; a deploy is a container of its own
 
-Status: accepted, on 2026-12-18; amended on 2026-12-21
+Status: accepted, on 2026-12-18; amended on 2026-12-21; amended on 2026-12-22
 
 ## Context
 An environment that deploys itself needs something that stays up, looks at
@@ -23,7 +23,7 @@ output, its exit code and Ctrl-C, and `values set` reads standard input.
   environment that does not poll and `0/1` for a fault.
 - A deploy runs in a plain container the poller creates and starts,
   `nommie-<environment>-automatic-deploy`, of the new version's deployer,
-  with `deploy <environment>` and `DEPLOY_STARTED_BY=automatic`. Nothing
+  with `up <environment>` and `DEPLOY_STARTED_BY=automatic`. Nothing
   else is asked of it: it is of another commit than the poller.
 - The deploy's wait for the main stack passes over the poller, and a last
   step after the check of the site waits up to 60 seconds for it: the

@@ -22,7 +22,7 @@
 #
 # Otherwise it deploys that version: it creates a container of the
 # version's deployer image, nommie-<environment>-automatic-deploy, which
-# runs `deploy <environment>` with DEPLOY_STARTED_BY=automatic and the
+# runs `up <environment>` with DEPLOY_STARTED_BY=automatic and the
 # number of backends the service has; it records the version as the config
 # nommie-<environment>_automatic-deploy, "<UTC time> <version>"; and then
 # it starts the container. A container that fails to start, and never ran,
@@ -190,7 +190,7 @@ look() {
   fi
   if ! docker create --name "$deploy_container" --label "nommie.automatic-deploy=$highest" \
     --log-opt max-size=10m -e DEPLOY_STARTED_BY=automatic -e "BACKEND_REPLICAS=$replicas" \
-    -v /var/run/docker.sock:/var/run/docker.sock --pull never "$image" deploy "$env_name" \
+    -v /var/run/docker.sock:/var/run/docker.sock --pull never "$image" up "$env_name" \
     >/dev/null 2>"$work/error"; then
     say "the container for a deploy of $highest could not be created: $(tr '\n' ' ' <"$work/error")"
     return
