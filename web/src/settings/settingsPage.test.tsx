@@ -144,8 +144,18 @@ const languageButton = (which: LocaleCode | "browser") =>
     ),
   });
 const confirmSwitch = () => screen.getByRole("switch");
-/** The page's one text field, whatever language is shown. */
-const field = () => screen.getByRole<HTMLInputElement>("textbox");
+const card = (title: string) => {
+  const section = screen
+    .getByRole("heading", { level: 2, name: title })
+    .closest("section");
+  if (!section) throw new Error(`no card titled ${title}`);
+  return section;
+};
+/** The pause length field, whatever language is shown. */
+const field = () =>
+  within(card(t("settings.pauses.title"))).getByRole<HTMLInputElement>(
+    "textbox",
+  );
 const tricksBox = () =>
   screen.getByRole<HTMLInputElement>("checkbox", {
     name: t("settings.pauses.betweenTricks"),
@@ -156,7 +166,7 @@ const roundBox = () =>
   });
 
 describe("the page", () => {
-  it("has the heading Settings and five cards in order: colour scheme, theme, language, card confirmation, pauses", async () => {
+  it("has the heading Settings and six cards in order: display name, colour scheme, theme, language, card confirmation, pauses", async () => {
     const s = setup();
     await s.load();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
@@ -167,6 +177,7 @@ describe("the page", () => {
         .getAllByRole("heading", { level: 2 })
         .map((each) => each.textContent),
     ).toEqual([
+      t("settings.displayName.title"),
       t("settings.colourScheme.title"),
       t("settings.theme.title"),
       t("settings.language.title"),
@@ -197,12 +208,13 @@ describe("the page", () => {
     await s.press(confirmSwitch());
     await s.press(tricksBox());
     expect(s.calls).toHaveLength(3);
+    const nameCard = card(t("settings.displayName.title"));
     for (const control of [
       ...screen.getAllByRole("button"),
       ...screen.getAllByRole("checkbox"),
       ...screen.getAllByRole("textbox"),
       ...screen.getAllByRole("switch"),
-    ]) {
+    ].filter((each) => !nameCard.contains(each))) {
       expect((control as HTMLButtonElement).disabled).toBe(false);
     }
     expect(screen.queryByText(/saving/i)).toBeNull();

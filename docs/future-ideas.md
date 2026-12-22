@@ -85,11 +85,13 @@ the naming rule in `docs/game-room.md` is rewritten. A name chosen for each
 seat, rather than derived, needs a field on the seat's row and on the API's
 `AiPlayer`.
 
-## A field to set the display name
+## A "Saved" confirmation on the settings page
 
-`SetDisplayName` is built (`docs/api.md`), but no page offers it: a person
-keeps the name the identity provider gave at sign-up. The settings page
-would be its home.
+No setting says that a change was saved: a choice shows at once, and a
+typed value (the display name, the pause length) simply stays. A screen
+reader hears nothing when a typed value has been stored. A confirmation, if
+wanted, is one way for every card, such as a short status line in a polite
+live region, cleared by the next change.
 
 ## Offsite backups
 
