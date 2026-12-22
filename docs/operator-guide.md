@@ -2,7 +2,8 @@
 
 What to do, on the host, to run a public environment. Each task says when,
 what to type and what shows it worked; why it works so is in
-`docs/deployment.md`, linked from each task. The examples use `staging`;
+`docs/deployment.md` and `docs/public-environments.md`, linked from each
+task. The examples use `staging`;
 another environment is named in its place. `vX.Y.Z` stands for a version.
 
 A new environment is set up once, before anything else here: see "Setting
@@ -57,9 +58,9 @@ code.
 
 Deploy versions in order. Skipping a version can leave the backend reading
 a column a later version removed: have it checked first.
-([Versions and the deployer](deployment.md#versions-and-the-deployer),
-[Publishing](deployment.md#publishing),
-[Changing the schema](deployment.md#changing-the-schema))
+([Versions and the deployer](public-environments.md#versions-and-the-deployer),
+[Publishing](public-environments.md#publishing),
+[Rolling back](public-environments.md#rolling-back))
 
 ### See what runs
 
@@ -99,8 +100,7 @@ Tag the earlier commit with a new version and release it as above. The
 database stays as it is. Rolling back further than the version before can
 leave the backend reading a column a later version removed: have it checked
 first.
-([Rolling back](deployment.md#rolling-back),
-[Changing the schema](deployment.md#changing-the-schema))
+([Rolling back](public-environments.md#rolling-back))
 
 ### Resume polling
 
@@ -112,7 +112,7 @@ deployer resume staging
 ```
 
 Done when `status` says `held: no`. The poller then deploys the next new
-version. ([The hold](deployment.md#the-hold))
+version. ([The hold](public-environments.md#the-hold))
 
 ## When something goes wrong
 
@@ -120,7 +120,7 @@ Start with `status`. Then:
 
 | What you see | What to do |
 |---|---|
-| `last automatic result: failed` | Read why: `docker logs nommie-staging-automatic-deploy`, and `docker service logs nommie-staging_poller`. The poller never retries a version: fix it in a new version, or deploy one by hand. ([Polling](deployment.md#polling)) |
+| `last automatic result: failed` | Read why: `docker logs nommie-staging-automatic-deploy`, and `docker service logs nommie-staging_poller`. The poller never retries a version: fix it in a new version, or deploy one by hand. ([Polling](public-environments.md#polling)) |
 | A deploy fails naming services rolled back | Swarm has put back what ran before; the site serves the old version. The deploy held the environment. Read the service's log (`docker service logs nommie-staging_<service>`), fix in a new version, then `resume`. ([A deploy](deployment.md#a-deploy)) |
 | A deploy says the environment may not be held | An update or rollback was still going. Check `held:` in `status`, a minute later; `resume` once the site is right. |
 | A deploy fails naming Caddy with Caddy's error | Caddy refused the new configuration and still serves the old one. Fix it in a new version. |
@@ -145,8 +145,8 @@ rm staging.env
 Then `resume`, if the environment polls. The allowlist applies only to
 accounts created after it. The site stays up, but for a few seconds when the
 name or the DNS record changes.
-([Where each setting comes from](deployment.md#where-each-setting-comes-from),
-[The files](deployment.md#the-files))
+([Where each setting comes from](public-environments.md#where-each-setting-comes-from),
+[The values](public-environments.md#the-values))
 
 ### Take it down
 
@@ -174,7 +174,7 @@ To start on another version, `deployer up staging vX.Y.Z`.
 
 Then `resume`, if the environment polls. Keep `nommie-staging_caddy-data`:
 it holds the certificate.
-([Changing the schema](deployment.md#changing-the-schema))
+([A new database before go-live](deployment.md#a-new-database-before-go-live))
 
 ### Replace a secret
 
@@ -291,7 +291,7 @@ in its top folder.
    The deploy is refused naming each image missing from the host.
 
 Pulls from the registry replace these images later.
-([Images built elsewhere](deployment.md#images-built-elsewhere))
+([Images built elsewhere](public-environments.md#images-built-elsewhere))
 
 ## Setting up
 
@@ -352,11 +352,12 @@ docker run --rm -i -v /var/run/docker.sock:/var/run/docker.sock \
 
 From then on `deployer` runs the deployer of the version deployed.
 To turn polling on, store the values with `SITE_DEPLOYS=poll` before that
-deploy, which starts the poller, and `resume` after it. ([The files](deployment.md#the-files),
-[Secrets](deployment.md#secrets), [Polling](deployment.md#polling))
+deploy, which starts the poller, and `resume` after it. ([The values](public-environments.md#the-values),
+[Secrets](deployment.md#secrets), [Polling](public-environments.md#polling))
 
 ## Elsewhere
 
-- How it all works: `docs/deployment.md`.
+- How it all works: `docs/deployment.md` and
+  `docs/public-environments.md`.
 - Monitoring and its logs: `docs/monitoring.md`.
 - What the host must provide: `docs/deployment-host.md`.
