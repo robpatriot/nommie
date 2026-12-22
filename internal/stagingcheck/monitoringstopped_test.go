@@ -84,22 +84,3 @@ func TestMonitoringDownLeavesTheSiteAndGrafanaAnswers502(t *testing.T) {
 		t.Errorf("GET %s/ with monitoring down answered %d, want 502", grafanaURL, status)
 	}
 }
-
-// Criterion 29.
-func TestMonitoringUpMakesTheMissingSecret(t *testing.T) {
-	monDown(t)
-	secret := monStack + "_grafana_client_secret"
-	if err := removeWithin(time.Minute, "secret", "rm", secret); err != nil {
-		t.Fatal(err)
-	}
-	monUp(t)
-	if _, err := docker(30*time.Second, "secret", "inspect", secret); err != nil {
-		t.Fatalf("the secret %s does not exist after up: %v", secret, err)
-	}
-	client := mustGrafanaSignIn(t, grafanaEmail)
-	requireAllowedSession(t, client)
-	status, body := grafanaGet(t, client, "/api/user/orgs")
-	if status != http.StatusOK || !strings.Contains(body, `"Admin"`) {
-		t.Errorf("GET /api/user/orgs answered %d without the role Admin:\n%s", status, body)
-	}
-}

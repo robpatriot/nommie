@@ -321,29 +321,3 @@ func TestMonitoringGrafanaLogsHoldNoEmail(t *testing.T) {
 		}
 	}
 }
-
-// removeWithin runs a docker removal, again and again within the limit, until
-// it succeeds or says the thing is not there: containers take a few seconds
-// to stop after their stack is removed, and hold what they use until then.
-func removeWithin(limit time.Duration, args ...string) error {
-	deadline := time.Now().Add(limit)
-	for {
-		out, err := docker(30*time.Second, args...)
-		if err == nil || strings.Contains(out, "No such") || strings.Contains(out, "not found") {
-			return nil
-		}
-		if time.Now().After(deadline) {
-			return &removeError{args: args, out: out}
-		}
-		time.Sleep(2 * time.Second)
-	}
-}
-
-type removeError struct {
-	args []string
-	out  string
-}
-
-func (e *removeError) Error() string {
-	return "docker " + strings.Join(e.args, " ") + " did not succeed in time:\n" + e.out
-}
