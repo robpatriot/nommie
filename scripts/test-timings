@@ -20,11 +20,11 @@ ci      Reads the newest qualifying run of the CI workflow: on main by
 
 local   Runs the test steps of each CI job on this machine, one job at a
         time: backend-tests, lint, frontend-tests, vulnerabilities,
-        staging-deploy, staging-browser, release-test, monitoring, or only
-        the JOBs named. backend-tests runs pinned to four cores when the machine
+        staging-deploy, staging-browser, release-test,
+        release-publishing, monitoring, or only the JOBs named. backend-tests runs pinned to four cores when the machine
         has as many. A job not run keeps its earlier figures. Local
-        staging's image build is part of each scripts/test e2e step, which
-        starts staging afresh.
+        staging's image build is part of each scripts/test e2e step that
+        starts staging afresh: every one but release-publishing's.
 
 Files, under .test-timings/ (gitignored):
   timings.md      the table of CI and local times, and the slowest Go
@@ -59,7 +59,7 @@ stop() {
 }
 trap 'stop 130' INT
 trap 'stop 143' TERM HUP
-LOCAL_JOBS=(backend-tests lint frontend-tests vulnerabilities staging-deploy staging-browser release-test monitoring)
+LOCAL_JOBS=(backend-tests lint frontend-tests vulnerabilities staging-deploy staging-browser release-test release-publishing monitoring)
 
 # Each local job's test steps, one command a line, as CI runs them, with
 # --verbose where the output gives each test's time.
@@ -72,6 +72,7 @@ job_steps() {
     staging-deploy) echo 'scripts/test e2e --deploy --verbose' ;;
     staging-browser) echo 'scripts/test e2e --browser --verbose' ;;
     release-test) echo 'scripts/test e2e --release --verbose' ;;
+    release-publishing) echo 'scripts/test e2e --publishing --verbose' ;;
     monitoring) echo 'scripts/test e2e --monitoring --verbose' ;;
   esac
 }

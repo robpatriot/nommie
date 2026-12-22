@@ -11,10 +11,11 @@ Usage: scripts/test [AREA] [TIER... | PART...] [-- RUNNER_ARGS]
 AREA    all (default) | backend | frontend | e2e
         all is backend and frontend: e2e runs only when named
 TIER    --unit | --integration, with backend, frontend or all
-PART    --deploy | --browser | --release | --monitoring, with e2e
+PART    --deploy | --browser | --release | --publishing | --monitoring,
+        with e2e
         With none named, every tier or part of the area runs, less any
-        tier with no runner yet and less --release and --monitoring,
-        which run only when named, and alone. A tier named that has none
+        tier with no runner yet and less --release, --publishing and
+        --monitoring, which run only when named, and alone. A tier named that has none
         exits 3.
 --      pass remaining arguments to the runner (needs one area and one
         tier or part)
@@ -45,9 +46,12 @@ however many parts run, runs them and leaves staging running. It needs an
 active swarm and takes minutes. --deploy is the staging check, in Go;
 --browser plays two rounds of a game in a real browser, with a player on
 each backend, and cuts one person's network path during play, with
-Playwright. --release deploys versions of a
-temporary repository through each commit's deployer, a rollback among
-them, then deploys again what staging ran before; CI runs it only on main.
+Playwright. --release runs the deploy test alone: it deploys versions of
+a temporary repository through each commit's deployer, a rollback among
+them, then deploys again what staging ran before. --publishing runs the
+other release tests, of the scripts that build, publish, pull and list
+images and versions, each against a registry of its own; it starts no
+staging and leaves it as it was. CI runs both only on main.
 --monitoring starts monitoring (deploy/scripts/monitoring) beside local
 staging, checks the logs it gathers, then stops it and removes its
 volumes.
@@ -82,6 +86,7 @@ while [ $# -gt 0 ]; do
     --deploy) add deploy parts ;;
     --browser) add browser parts ;;
     --release) add release parts ;;
+    --publishing) add publishing parts ;;
     --monitoring) add monitoring parts ;;
     -v | --verbose) verbose=1 ;;
     -h | --help) usage; exit 0 ;;
@@ -96,10 +101,10 @@ if [ "$area" = e2e ] && [ ${#tiers[@]} -gt 0 ]; then
   exit 2
 fi
 if [ "$area" != e2e ] && [ ${#parts[@]} -gt 0 ]; then
-  echo "--deploy, --browser, --release and --monitoring go with e2e (see --help)" >&2
+  echo "--deploy, --browser, --release, --publishing and --monitoring go with e2e (see --help)" >&2
   exit 2
 fi
-for part in release monitoring; do
+for part in release publishing monitoring; do
   if [ ${#parts[@]} -gt 1 ] && [[ " ${parts[*]} " == *" $part "* ]]; then
     echo "--$part runs alone (see --help)" >&2
     exit 2
@@ -440,8 +445,10 @@ run() {
       [ $verbose -eq 1 ] || printf '%s' "$out" | grep -Ev '^(ok|\?) |^FAIL$'
       return 1
       ;;
-    e2e/deploy | e2e/release | e2e/monitoring)
-      start_staging || return 1
+    e2e/deploy | e2e/release | e2e/publishing | e2e/monitoring)
+      # The publishing tests use no staging, so it is neither reset nor
+      # started for them.
+      [ "$scope" = e2e/publishing ] || start_staging || return 1
       # Below the CI job's twelve minutes, which also cover setup and
       # starting staging, so that a hung test is ended by go test, with its
       # stacks.
@@ -449,30 +456,53 @@ run() {
       # The release and monitoring tests are in the same package, each
       # behind a second tag. Their tests alone run; a -run among the
       # runner's arguments comes later and so overrides this.
-      # The release tests run in parallel, at most four at once whatever the
-      # machine: more push to one registry through one Docker daemon beside
-      # two image builds, and the daemon's answers then time out.
+      # The release tests are split by need: the deploy test, which uses
+      # staging, runs alone under --release, so that no other test competes
+      # with its deploys for the Docker daemon; every other release test
+      # runs under --publishing. Both name the deploy test: a rename is
+      # made here too. go test keeps only the last -skip, so one among the
+      # runner's arguments is joined to --publishing's rather than passed
+      # on, which would let the deploy test run with no staging, or onto
+      # the running one. The publishing tests run in parallel, at
+      # most four at once whatever the machine: more push to one registry
+      # through one Docker daemon beside two image builds, and the daemon's
+      # answers then time out.
       # The monitoring tests run one at a time: they start, stop and restart
       # the one monitoring stack and the backends.
       case $scope in
-        e2e/release) flags=(-tags staging,release -count=1 -timeout 8m -run '^TestRelease' -parallel 4) ;;
+        e2e/release) flags=(-tags staging,release -count=1 -timeout 8m -run '^TestReleaseDeployVersions$') ;;
+        e2e/publishing) flags=(-tags staging,release -count=1 -timeout 8m -run '^TestRelease' -parallel 4) ;;
         e2e/monitoring) flags=(-tags staging,monitoring -count=1 -timeout 20m -run '^TestMonitoring' -p 1 -parallel 1) ;;
       esac
       [ $verbose -eq 1 ] && flags+=(-v)
-      local pkgs=() args=() arg status=0
+      local pkgs=() args=() arg status=0 skip='^TestReleaseDeployVersions$' next_skip=0
       for arg in "$@"; do
-        case "$arg" in
-          ./*) pkgs+=("$arg") ;;
-          *) args+=("$arg") ;;
-        esac
+        if [ $next_skip -eq 1 ]; then
+          skip+="|$arg"
+          next_skip=0
+        elif [ "$scope" = e2e/publishing ] && [[ "$arg" =~ ^--?(test\.)?skip$ ]]; then
+          next_skip=1
+        elif [ "$scope" = e2e/publishing ] && [[ "$arg" =~ ^--?(test\.)?skip= ]]; then
+          skip+="|${arg#*=}"
+        elif [[ "$arg" == ./* ]]; then
+          pkgs+=("$arg")
+        else
+          args+=("$arg")
+        fi
       done
+      if [ $next_skip -eq 1 ]; then
+        echo "-skip needs a value (see --help)" >&2
+        exit 2
+      fi
+      [ "$scope" = e2e/publishing ] && flags+=(-skip "$skip")
       [ ${#pkgs[@]} -gt 0 ] || pkgs=(./internal/stagingcheck)
       out=$(go test "${flags[@]}" "${args[@]}" "${pkgs[@]}" 2>&1) || status=1
       [ $verbose -eq 1 ] && printf '%s\n' "$out"
       if [ $status -eq 0 ]; then
         # As for the backend: a filter that matches nothing must not pass.
-        if [ $# -gt 0 ] && ! printf '%s' "$out" | grep -E '^ok ' | grep -qv 'no tests to run'; then
-          echo "no Go tests matched: $*"
+        # --release names its one test, so it must always find it.
+        if { [ $# -gt 0 ] || [ "$scope" = e2e/release ]; } && ! printf '%s' "$out" | grep -E '^ok ' | grep -qv 'no tests to run'; then
+          echo "no Go tests matched: ${*:-the filter of the part}"
           return 1
         fi
         return 0

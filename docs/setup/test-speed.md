@@ -27,9 +27,10 @@ run ("Ways to measure").
 merge waits on the slowest of `lint`, `backend-tests`, `frontend-tests` and
 the staging jobs, whose budget is
 about 3.5 minutes. On `main`, `publish` waits on every job but
-`monitoring`, so the run that matters is the slower of `release-test` and
-`staging`, then `publish`. Nothing waits on `monitoring`, which runs only
-on `main`.
+`monitoring`, so the run that matters is the slowest of `release-test`,
+`release-publishing` and `staging`, then `publish`; a version's tag waits
+on `publish` alone. Nothing waits on `monitoring`, which runs only on
+`main` and stays optional: a fault in it must not hold up a release.
 
 **Local runs are a fair proxy by relative size.** The end-to-end suites wait
 on Docker, deploys and time limits rather than on CPU, so they take about as
@@ -39,6 +40,13 @@ CI has.
 
 **What paces each suite.**
 
+- **Release:** two jobs at once. `release-test` starts staging, then
+  runs `TestReleaseDeployVersions` alone: four deploys of about 19 s each
+  (three versions, then the restoring one), each mostly Swarm replacing
+  two backends one at a time, with the stack file's five-second monitor
+  for each. `release-publishing` starts no staging; it is paced by the
+  subtests of `TestReleasePublishVersion`, four at once beside the others,
+  and on CI its public build test builds every image from a cold cache.
 - **Monitoring:** resetting and starting staging, then its Go tests, run
   one at a time by design, since they share one monitoring stack. A run
   brings monitoring up from nothing twice, in `UpDeploysTheStack` and
@@ -65,7 +73,23 @@ CI has.
   `backend-tests` is close behind. Open:
   - Whether `staging-browser` needs Go's setup, which costs a few seconds.
   - Starting staging within the test step.
-- `release-test` holds up only `main`, and only once staging is faster.
+- **The release jobs on CI.** Read the first run on `main` that has
+  `release-publishing` (`scripts/test-timings ci`): if either release job
+  ends after `staging`, that job sets when `publish` starts, and is the
+  next point to raise.
+- **Monitoring**, the second step of this burst, agreed: drop
+  `TestMonitoringUpMakesTheMissingSecret`; cut
+  `TestMonitoringOnlyTheEnvironmentsStacksArrive` to its check that every
+  stream belongs to the environment's stacks, without the planted
+  containers; merge `TestMonitoringLogsPrintsServiceAndQueryLines` into
+  `TestMonitoringLogsThroughTheDeployer`, which runs the command as a
+  host does; fold `TestMonitoringBackendLineArrivesOnceWithItsTask` into
+  `TestMonitoringEveryServiceHasLines`, which already waits for a marked
+  call; and pull the monitoring images (Grafana, Loki, Alloy and logcli,
+  about 3.2 GB unpacked, never cached on CI) while staging starts. The
+  job stays optional. The rest of the suite is kept: start-up, sign-in and
+  access, no published port, no email in logs, hardening, and the site
+  surviving monitoring's stop.
 - **Integration tier.** A test AI player for
   `TestAIDueFollowsTheSeatToActThroughAGame` in `internal/gameservice`,
   for determinism, not speed. It plays one person against three AI
@@ -128,6 +152,19 @@ Reopening any of these is a decision to raise first.
   lines through a restart.
 - **Shorter health-check intervals for monitoring**, to come up faster:
   more frequent checks in production for a test's sake.
+- **A shorter monitor or health interval for the backends' rolling
+  update**, to make the release test's deploys faster: production
+  settings changed for a test's sake.
+- **Skipping the release test's restoring deploy on CI** (about 20 s): the
+  test would differ between CI and a local run, for a saving that moves
+  `publish` only if `release-test` ends after `staging` on CI.
+- **Running the read-only monitoring tests at once:** they share one
+  monitoring stack that other tests stop and start, so the suite would
+  need restructuring for perhaps 20 s, too much for infrastructure that
+  is not critical.
+- **`publish` waiting on `monitoring`:** monitoring is not critical, and
+  a fault in it, such as Docker Hub failing to serve an image, would hold
+  up a release.
 - **Caching base images between CI runs.** The saving is small, and a
   cache keyed on our own files keeps an upstream security update out of
   our builds until those files change. A weekly key limits that, but the
@@ -173,8 +210,8 @@ Reopening any of these is a decision to raise first.
 - **Browser runs:** `-v` prints Playwright's per-test times, and the
   number of workers after `--` overrides the config's without editing it:
   `scripts/test e2e --browser -v -- --workers=1`. Each `scripts/test e2e`
-  resets and restarts local staging, which is one for the whole machine,
-  behind a lock.
+  but `--publishing` resets and restarts local staging, which is one for
+  the whole machine, behind a lock.
 - **A deploy's step times:** `deploy/scripts/deploy` timestamps its log lines.
   To redeploy the running staging,
   `BACKEND_REPLICAS=2 IMAGE_TAG=<running tag> deploy/scripts/deploy local`.
