@@ -21,7 +21,7 @@ What to build is recorded in `docs/adr/` and the topic documents under
 | Simulator (step 8) | `simulator-stream.md` | Nothing planned until a player is blocked for want of it |
 | Deployment (steps 9 to 13) | `deployment-stream.md` | Steps 9 to 12 are finished, built on public staging because the production host cannot be reached for now; the improvements to the deployment process are done. Next: step 13, production, once the production host can be reached |
 | Monitoring | `monitoring-stream.md` | Logs into Loki built (`docs/monitoring.md`) and running on public staging; Grafana on local staging. Next: the design of Grafana on public environments |
-| Test speed | `test-speed.md` | Next: the monitoring suite, agreed and awaiting its design; then the staging path, which sets the merge time (`test-speed.md`) |
+| Test speed | `test-speed.md` | Next: the staging path, which sets the merge time (`test-speed.md`) |
 
 Also in this folder: `environment.md` (the development machine, cloud
 sessions and CI) and `parallel-streams.md` (what is open and not yet

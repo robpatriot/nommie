@@ -124,17 +124,6 @@ func lokiVersion(t *testing.T) string {
 	return m[1]
 }
 
-// alloyImage is the image of Alloy in deploy/monitoring.yaml, which holds
-// bash and is on the host once monitoring has been up.
-func alloyImage(t *testing.T) string {
-	t.Helper()
-	m := regexp.MustCompile(`(?m)^\s*image:\s*(grafana/alloy:\S+)\s*$`).FindStringSubmatch(monitoringFile(t, "monitoring.yaml"))
-	if m == nil {
-		t.Fatal("no grafana/alloy image in deploy/monitoring.yaml")
-	}
-	return m[1]
-}
-
 // logcli runs logcli itself, in a container on monitoring's network, and
 // returns its standard output.
 func logcli(t *testing.T, args ...string) (string, error) {

@@ -402,6 +402,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Monitoring's images are never cached here. Pulled in the background,
+      # they arrive while local staging starts: monitoring up joins a pull
+      # still running, and pulls again any that failed. Their output is
+      # discarded so that the step does not wait on it.
+      - run: |
+          loki=$(sed -n 's|^ *image: grafana/loki:||p' deploy/monitoring.yaml)
+          for image in $(sed -n 's/^ *image: //p' deploy/monitoring.yaml) "grafana/logcli:$loki"; do
+            nohup docker pull --quiet "$image" >/dev/null 2>&1 &
+          done
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
