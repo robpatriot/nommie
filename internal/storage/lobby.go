@@ -57,6 +57,7 @@ func LobbyGames(ctx context.Context, conn Conn) ([]ListedGame, error) {
 			Joined:        row.Joined,
 			AiPersonality: row.AiPersonality,
 			AiDifficulty:  row.AiDifficulty,
+			AiName:        row.AiName,
 		}, row.DisplayName)
 		if err != nil {
 			return nil, fmt.Errorf("listing the games for the lobby: game %d: %w", row.ID, err)

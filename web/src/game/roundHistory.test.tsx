@@ -15,13 +15,27 @@ import {
 import { settle } from "../test/fakeClock";
 import { aUser, createFakeServer } from "../test/fakeServer";
 import {
-  biddingGame,
+  ai,
+  biddingGame as baseBidding,
   cards,
-  playingGame,
+  human,
+  playingGame as basePlaying,
   roundResult,
   type TrickSpec,
 } from "../test/gameSnapshots";
 import { renderApp, t } from "../test/renderApp";
+
+// The table of every game here: the AI seats are named Bruno and Dario.
+const TABLE = () => [
+  human(1, "Sam"),
+  ai(undefined, { displayName: "Bruno" }),
+  human(3, "Kim"),
+  ai(undefined, { displayName: "Dario" }),
+];
+const biddingGame = (options: Parameters<typeof baseBidding>[0] = {}) =>
+  baseBidding({ seats: TABLE(), ...options });
+const playingGame = (options: Parameters<typeof basePlaying>[0] = {}) =>
+  basePlaying({ seats: TABLE(), ...options });
 
 function setup() {
   const games: GameStreams = driveStreams();

@@ -343,7 +343,7 @@ func TestAHumanAloneCanPlayTheLastRoundWithThreeAIPlayersToTheFinish(t *testing.
 	c := storagetest.Copy{Name: "table", Host: engine.PlayerID(human.id), Created: at, Started: at, Round: engine.Rounds}
 	c.Seats[0] = engine.Human{Player: engine.PlayerID(human.id), Joined: 1}
 	for i := 1; i < engine.Seats; i++ {
-		c.Seats[i] = engine.AI{Personality: ai.Random, Difficulty: ai.Medium, Version: version}
+		c.Seats[i] = engine.AI{Personality: ai.Random, Difficulty: ai.Medium, Version: version, Name: "HAL"}
 	}
 	id := int64(storagetest.CopyFinished(t, e.acc.pool, c).ID)
 	// With one person at the table, the game waits on someone only when it is

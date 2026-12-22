@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
 import { act, screen, within } from "@testing-library/react";
-import { createTranslator } from "use-intl";
 import { describe, expect, it, vi } from "vitest";
 import type { FinishedGame } from "../gen/nommie/v1/lobby_pb";
-import { MESSAGES } from "../i18n/messages";
 import {
   driveStreams,
   emptyLobby,
@@ -150,31 +148,42 @@ describe("a finished game's row", () => {
       });
     });
 
-    it("name an AI player by its placeholder for its seat, however the seats are ranked", async () => {
+    it("name an AI player by the name drawn for its seat, however the seats are ranked", async () => {
       const article = await row(
         finishedGameEntry({
-          seats: [human(2, "Kim"), human(3, "Lee"), ai(), human(5, "Joe")],
+          seats: [
+            human(2, "Kim"),
+            human(3, "Lee"),
+            ai(undefined, { displayName: "Orac" }),
+            human(5, "Joe"),
+          ],
           scores: [10, 20, 90, 30],
           won: [false, false, true, false],
         }),
       );
       const first = items(article)[0];
-      expect(first?.textContent).toContain(t("table.aiName", { seat: 3 }));
+      expect(first?.textContent).toContain("Orac");
       expect(
         within(first as HTMLElement).getByText(t("table.ai")),
       ).toBeTruthy();
     });
 
-    it("name an AI player that took a seat by who left it, marked AI", async () => {
+    it("name an AI player that took a seat by its own name, marked AI", async () => {
       const article = await row(
         finishedGameEntry({
-          seats: [human(2, "Kim"), ai("Lee"), human(4, "Sam"), human(5, "Joe")],
+          seats: [
+            human(2, "Kim"),
+            ai("Lee", { displayName: "Orac" }),
+            human(4, "Sam"),
+            human(5, "Joe"),
+          ],
           scores: [40, 30, 20, 10],
           won: [true, false, false, false],
         }),
       );
       const second = items(article)[1] as HTMLElement;
-      expect(second.textContent).toContain(t("table.aiFor", { name: "Lee" }));
+      expect(second.textContent).toContain("Orac");
+      expect(second.textContent).not.toContain("AI for");
       expect(within(second).getByText(t("table.ai"))).toBeTruthy();
     });
 
@@ -221,22 +230,21 @@ describe("a finished game's row", () => {
       expect(within(article).queryAllByText(t("table.you"))).toHaveLength(0);
     });
 
-    it("name a seat in the page's language", async () => {
-      const fr = createTranslator({
-        locale: "fr-FR",
-        messages: MESSAGES["fr-FR"],
-      });
+    it("name an AI player the same in every language", async () => {
       const article = await row(
         finishedGameEntry({
-          seats: [human(2, "Kim"), human(3, "Lee"), ai(), human(5, "Joe")],
+          seats: [
+            human(2, "Kim"),
+            human(3, "Lee"),
+            ai(undefined, { displayName: "Orac" }),
+            human(5, "Joe"),
+          ],
           scores: [10, 20, 90, 30],
           won: [false, false, true, false],
         }),
         { languages: ["fr-FR"] },
       );
-      expect(items(article)[0]?.textContent).toContain(
-        fr("table.aiName", { seat: 3 }),
-      );
+      expect(items(article)[0]?.textContent).toContain("Orac");
     });
   });
 

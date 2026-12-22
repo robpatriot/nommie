@@ -125,7 +125,6 @@ function seat(
 
 /** Sample seats: the viewer's, then three more in the order of play. */
 function useSampleSeats(): SeatView[] {
-  const words = useNameWords();
   return [
     seat({
       seat: Seat.SEAT_1,
@@ -139,7 +138,7 @@ function useSampleSeats(): SeatView[] {
     }),
     seat({
       seat: Seat.SEAT_2,
-      name: { name: words.aiName(2), ai: true },
+      name: { name: "HAL", ai: true },
       dealer: true,
       bid: 3,
       won: 2,
@@ -239,6 +238,9 @@ const NO_ACTION = {
   onHome: () => undefined,
 };
 
+/** Names for the AI seats in the pictures, from the server's pool. */
+const GUIDE_AI_NAMES = ["HAL", "ENIAC"];
+
 /**
  * The host's AI panel, with the first two players offered seated beside
  * the host and a free seat. Nothing shows until the list has arrived.
@@ -254,7 +256,7 @@ export function AiPanel({ offers }: { offers: readonly AiOffer[] }) {
         },
         ready: true,
       },
-      ...seated.map((offer) => ({
+      ...seated.map((offer, index) => ({
         occupant: {
           kind: {
             case: "ai" as const,
@@ -262,6 +264,7 @@ export function AiPanel({ offers }: { offers: readonly AiOffer[] }) {
               personality: offer.personality,
               name: offer.name,
               difficulty: offer.difficulties[0],
+              displayName: GUIDE_AI_NAMES[index],
             },
           },
         },

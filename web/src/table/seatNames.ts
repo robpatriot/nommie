@@ -5,14 +5,15 @@ export interface SeatName {
   readonly name: string;
   /** An AI player plays the seat, and is marked as one. */
   readonly ai: boolean;
+  /**
+   * The display name of the person an AI is playing for, since they left
+   * the seat. Unset for anyone else.
+   */
+  readonly standsInFor?: string;
 }
 
 /** The words the names are made of, from the message files. */
 export interface NameWords {
-  /** The placeholder name of an AI player, by seat number from 1. */
-  readonly aiName: (seat: number) => string;
-  /** An AI playing for a human who left. */
-  readonly aiFor: (name: string) => string;
   /** The second, third or fourth of a name already at the table. */
   readonly repeated: (name: string, count: number) => string;
 }
@@ -22,27 +23,27 @@ export interface NameWords {
  * the one source of every seat's name, so that names at one table never
  * match: a name already used is numbered. Humans are counted before AI
  * players, then by seat, so a person's own name is never the one numbered
- * because of an AI's. An AI's placeholder name follows its seat number, so
- * it lasts the game and no two AI players share one. A free seat has no
- * name.
+ * because of an AI's. An AI is named by the name the server drew for its
+ * seat, which lasts until the seat is emptied. A free seat has no name.
  */
 export function seatNames(
   seats: readonly (Occupant | undefined)[],
   words: NameWords,
 ): (SeatName | null)[] {
-  const base = seats.map((occupant, index): SeatName | null => {
+  const base = seats.map((occupant): SeatName | null => {
     const kind = occupant?.kind;
     switch (kind?.case) {
       case "human":
         return { name: kind.value.displayName, ai: false };
       case "ai": {
         const original = kind.value.original;
-        return {
-          name: original
-            ? words.aiFor(original.displayName)
-            : words.aiName(index + 1),
-          ai: true,
-        };
+        return original
+          ? {
+              name: kind.value.displayName,
+              ai: true,
+              standsInFor: original.displayName,
+            }
+          : { name: kind.value.displayName, ai: true };
       }
       default:
         return null;

@@ -143,9 +143,10 @@ describe("the Last trick panel", () => {
       named("3H"),
       winning("QH"),
     ]);
-    expect(shown[0]?.text).toContain("Dario");
+    expect(shown[0]?.text).toContain("HAL (2)");
     expect(shown[1]?.text).toContain("Sam");
-    expect(shown[2]?.text).toContain("Bruno");
+    expect(shown[2]?.text).toContain("HAL");
+    expect(shown[2]?.text).not.toContain("HAL (2)");
     expect(shown[3]?.text).toContain("Kim");
   });
 

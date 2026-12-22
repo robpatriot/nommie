@@ -35,6 +35,10 @@ type AI struct {
 	// Version is the version of the personality the seat was stamped with.
 	// Like the other labels, the engine keeps it and never looks it up.
 	Version AIVersion
+	// Name is the seat's name, which the caller draws when the seat is
+	// filled. It lasts until the seat is emptied: a change of personality
+	// keeps it.
+	Name string
 	// Original is the human whose seat this is, when the AI is playing for
 	// someone who left a started game. Only that player may take the seat
 	// back. It is the zero value for an AI player the host added.
@@ -452,6 +456,7 @@ func (pregame Pregame) applyTable(player PlayerID, action TableAction) (State, [
 		if !pregame.holdsAI(a.Seat) {
 			return nil, nil, SeatNotAIError{Seat: a.Seat}
 		}
+		a.AI.Name = pregame.Seats[a.Seat].(AI).Name
 		if pregame.Seats[a.Seat] == Occupant(a.AI) {
 			// The same labels again: nothing at the table changed.
 			return pregame, nil, nil

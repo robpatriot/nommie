@@ -132,8 +132,11 @@ finished games. `AdminService` holds what an admin uses to run the site:
   unset seat in a message is never a real one. A list "by seat" holds four
   entries, the first being seat 1's.
 - **Names.** A snapshot gives each person at the table their display name,
-  read in the same transaction as the game. An AI player has no display
-  name; the snapshot gives its personality as the stored label (such as
+  read in the same transaction as the game. An AI player's display name is
+  its seat's, drawn by the server when the seat was filled from a pool in
+  `internal/ai`, avoiding every name the table shows, and kept until the
+  seat is emptied; the lobby's lists and the finished games carry it too.
+  The snapshot also gives its personality as the stored label (such as
   `reckoner`) and as the name people read (`Reckoner`), its difficulty and
   version, and the person it is playing for if it took over a seat. A seat
   whose label is no longer a personality carries the label as stored and an

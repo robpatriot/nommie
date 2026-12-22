@@ -431,10 +431,19 @@ describe("the search", () => {
     expect(namesIn(finishedPanel())).toEqual([names[seat]]);
   });
 
-  it("does not match the placeholder name of an AI player", async () => {
-    await open(() => GAMES);
-    await screen.findByRole("article", { name: "Chess Club" });
-    type(t("table.aiName", { seat: 3 }));
+  it("does not match the name drawn for an AI player's seat", async () => {
+    await open(() => ({
+      games: [
+        game(1, "Plain", [
+          human(2, "Kim"),
+          ai(undefined, { displayName: "Marvin" }),
+          human(3, "Lee"),
+          human(4, "Sam"),
+        ]),
+      ],
+    }));
+    await screen.findByRole("article", { name: "Plain" });
+    type("marvin");
     expect(within(finishedPanel()).queryByRole("article")).toBeNull();
   });
 

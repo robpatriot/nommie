@@ -36,8 +36,11 @@ func (g *gameEnv) finishedWithAIs(host *gamer, personality string) int64 {
 	at := time.Now()
 	c := storagetest.Copy{Name: "table", Host: engine.PlayerID(host.id), Created: at, Started: at, Ended: at}
 	c.Seats[0] = engine.Human{Player: engine.PlayerID(host.id), Joined: 1}
-	for i := 1; i < engine.Seats; i++ {
-		c.Seats[i] = engine.AI{Personality: personality, Difficulty: ai.Strong, Version: engine.AIVersion{Major: 1, Minor: 0}}
+	for i, name := range []string{"", "HAL", "Ada", "Zen"} {
+		if i == 0 {
+			continue
+		}
+		c.Seats[i] = engine.AI{Personality: personality, Difficulty: ai.Strong, Version: engine.AIVersion{Major: 1, Minor: 0}, Name: name}
 	}
 	return int64(storagetest.CopyFinished(g.t, g.acc.pool, c).ID)
 }

@@ -62,29 +62,6 @@ the same piece of work. That also brings the service worker the two share.
 - Email notifications are left out: they bring a mail provider,
   deliverability and personal data in a further system.
 
-## Names for AI seats
-
-**The problem.** The page derives an AI seat's name from its seat number,
-from four names in its message files (Ada, Bruno, Clara, Dario), as a
-placeholder. Nothing stores or sends a name.
-
-**Directions.**
-
-- Persistent named characters whose approach is not stated, so that players
-  learn what a character is like by playing against it, as they would a
-  person. The host would pick a character, not a description, and the name
-  would be the personality's.
-- Otherwise, a pool of names, avoiding names already at the table.
-
-**Constraints.** No name may hand opponents information about how the
-player bids or plays. A character name does not hide the personality from
-the host, who chose it.
-
-**What changes.** The page's naming function and its four messages go, and
-the naming rule in `docs/game-room.md` is rewritten. A name chosen for each
-seat, rather than derived, needs a field on the seat's row and on the API's
-`AiPlayer`.
-
 ## A "Saved" confirmation on the settings page
 
 No setting says that a change was saved: a choice shows at once, and a

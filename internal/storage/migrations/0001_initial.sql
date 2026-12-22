@@ -99,6 +99,9 @@ CREATE TABLE game_seats (
     -- as major.minor. Read as stored: nothing checks it against the code.
     ai_version_major smallint CHECK (ai_version_major >= 1),
     ai_version_minor smallint CHECK (ai_version_minor >= 0),
+    -- The seat's name, drawn when the AI took the seat and kept until it
+    -- leaves it.
+    ai_name        text          CHECK (ai_name <> ''),
     ready          boolean       NOT NULL DEFAULT false,
     -- Since when the game has been waiting for this seat's human to move.
     -- Null when it is not waiting on them. Who a game waits on is the
@@ -112,6 +115,7 @@ CREATE TABLE game_seats (
     CHECK ((ai_personality IS NULL) = (ai_version_major IS NULL)),
     CHECK ((ai_personality IS NULL) = (ai_version_minor IS NULL)),
     CHECK ((kind = 'ai') = (ai_personality IS NOT NULL)),
+    CHECK ((kind = 'ai') = (ai_name IS NOT NULL)),
     CHECK (kind = 'ai' OR user_id IS NOT NULL),
     CHECK (waiting_since IS NULL OR kind = 'human')
 );

@@ -41,7 +41,7 @@ DELETE FROM games
 WHERE id = $1;
 
 -- name: ListSeats :many
-SELECT seat, kind, user_id, joined, ai_personality, ai_difficulty, ai_version_major, ai_version_minor, ready
+SELECT seat, kind, user_id, joined, ai_personality, ai_difficulty, ai_version_major, ai_version_minor, ai_name, ready
 FROM game_seats
 WHERE game_id = $1
 ORDER BY seat;
@@ -54,8 +54,8 @@ WHERE game_id = $1
 RETURNING user_id, waiting_since;
 
 -- name: InsertSeat :exec
-INSERT INTO game_seats (game_id, seat, kind, user_id, joined, ai_personality, ai_difficulty, ai_version_major, ai_version_minor, ready, waiting_since)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+INSERT INTO game_seats (game_id, seat, kind, user_id, joined, ai_personality, ai_difficulty, ai_version_major, ai_version_minor, ai_name, ready, waiting_since)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
 
 -- name: SetWaiting :exec
 -- Marks the game as waiting on the users given and on nobody else. A seat it
@@ -86,7 +86,7 @@ ORDER BY NOT EXISTS (
 -- each occupied seat and the name of the person on it. Every such game has
 -- a seat occupied: an unstarted one is deleted when its last human leaves.
 SELECT g.id, g.name, g.phase, g.host_id, g.created_at,
-       s.seat, s.kind, s.user_id, s.joined, s.ai_personality, s.ai_difficulty,
+       s.seat, s.kind, s.user_id, s.joined, s.ai_personality, s.ai_difficulty, s.ai_name,
        u.display_name
 FROM games g
 JOIN game_seats s ON s.game_id = g.id
@@ -116,7 +116,7 @@ WITH page AS (
     LIMIT sqlc.arg(page_size)
 )
 SELECT p.id, p.name, p.ended_at,
-       s.seat, s.kind, s.user_id, s.joined, s.ai_personality, s.ai_difficulty,
+       s.seat, s.kind, s.user_id, s.joined, s.ai_personality, s.ai_difficulty, s.ai_name,
        u.display_name, r.score, r.won
 FROM page p
 JOIN game_seats s ON s.game_id = p.id

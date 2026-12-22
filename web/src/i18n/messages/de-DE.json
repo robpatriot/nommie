@@ -253,7 +253,8 @@
       "player": {
         "label": "KI-Spieler für Platz {n}",
         "unavailable": "Nicht mehr verfügbar",
-        "versioned": "{name} {version}"
+        "versioned": "{name} {version}",
+        "standingIn": "{label} · spielt für {name}"
       },
       "none": "Noch keine KI-Spieler.",
       "open": "{n, plural, =0 {Alle Plätze besetzt} one {# freier Platz wartet auf einen Spieler} other {# freie Plätze warten auf Spieler}}",
@@ -298,9 +299,8 @@
     "hand": "Deine Hand",
     "scores": "Punkte",
     "leading": "vorne",
-    "aiName": "{seat, select, 1 {Ada} 2 {Bruno} 3 {Clara} other {Dario}}",
-    "aiFor": "KI für {name}",
     "repeated": "{name} ({count})",
+    "standsIn": "Spielt für {name}",
     "you": "du",
     "ai": "KI",
     "dealer": "Geber",

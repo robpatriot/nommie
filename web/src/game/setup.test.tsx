@@ -451,13 +451,21 @@ describe("the seat list", () => {
     expect(row(1).textContent).not.toContain(t("table.you"));
   });
 
-  it("shows an AI player with its placeholder name, its marker, and as ready", async () => {
+  it("shows an AI player with the name the server drew, its marker, and as ready", async () => {
     const room = setup();
-    await room.show(MIXED());
+    await room.show(
+      pregameGame({
+        seats: [SAM, ai(undefined, { displayName: "Marvin" }), KIM, null],
+        ready: [Seat.SEAT_3],
+        hostUserId: 1,
+        viewer: Seat.SEAT_3,
+      }),
+    );
     await screen.findByText(t("setup.kicker"));
 
     const second = within(row(2));
-    expect(row(2).textContent).toContain("Bruno");
+    expect(row(2).textContent).toContain("Marvin");
+    expect(row(2).textContent).not.toContain("Bruno");
     expect(row(2).textContent).toContain(t("table.ai"));
     expect(second.getByText(t("setup.seats.ready"))).toBeTruthy();
     expect(second.queryByText(t("setup.seats.notReady"))).toBeNull();
@@ -519,7 +527,12 @@ describe("the seat list", () => {
     const room = setup();
     await room.show(
       pregameGame({
-        seats: [human(1, "Bruno"), ai(), human(2, "Bruno"), null],
+        seats: [
+          human(1, "Bruno"),
+          ai(undefined, { displayName: "Bruno" }),
+          human(2, "Bruno"),
+          null,
+        ],
         viewer: Seat.SEAT_1,
       }),
     );
@@ -779,7 +792,12 @@ describe("ready and start", () => {
 describe("the host's AI panel", () => {
   const HOST = () =>
     pregameGame({
-      seats: [SAM, ai(), null, ai()],
+      seats: [
+        SAM,
+        ai(undefined, { displayName: "Bruno" }),
+        null,
+        ai(undefined, { displayName: "Dario" }),
+      ],
       viewer: Seat.SEAT_1,
     });
 

@@ -18,8 +18,8 @@ The lobby's panel and the history page show a finished game the same way
 - **The four seats,** an ordered list, highest score first, seats level on
   score in seat order (`ranked`, `historyModel.ts`). Each shows its name
   and its total. The names are `seatNames` over the seats in seat order,
-  shown by `PlayerName`, so an AI player's placeholder name follows its
-  seat and the person's own seat has the "you" marker.
+  shown by `PlayerName`, so a repeated name is numbered as at the table
+  and the person's own seat has the "you" marker.
 - **The winners** are marked with a star, hidden from assistive
   technology, and the word "Winner" read in its place. When every seat
   won, or none did, nobody is marked, as on the Game Over page.

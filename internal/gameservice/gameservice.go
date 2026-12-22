@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	mathrand "math/rand/v2"
 	"slices"
 	"strings"
 	"time"
@@ -193,21 +194,37 @@ func (s *Service) CreateGame(ctx context.Context, host engine.PlayerID, name str
 // A leave from a started game is given the AI package's default player to
 // play the seat, whatever the action carried. An AI that is added or changed,
 // and every AI seat of a game that starts, is stamped with its personality's
-// current version, whatever the action carried.
+// current version, whatever the action carried. An AI that is added, and the
+// one that plays the seat of a leave from a started game, is given a name
+// drawn from the AI package's pool, whatever the action carried.
 func (s *Service) ChangeTable(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.TableAction, at time.Time) (Change, error) {
-	change, err := s.change(ctx, id, &version, at, func(state engine.State) (engine.State, []engine.Event, error) {
+	change, err := s.change(ctx, id, &version, at, func(tx pgx.Tx, state engine.State) (engine.State, []engine.Event, error) {
 		// Checked here and not before the transaction, so that a request
 		// with no version, a stale one or a missing game is refused for
 		// that first, as every other is.
 		switch a := action.(type) {
 		case engine.Leave:
 			a.StandIn = ai.Default()
+			// Only a started game seats the stand-in; a pregame frees the
+			// seat.
+			if inPlay(state) {
+				name, err := drawName(ctx, tx, state, player)
+				if err != nil {
+					return nil, nil, err
+				}
+				a.StandIn.Name = name
+			}
 			action = a
 		case engine.AddAI:
 			if err := offered(a.AI); err != nil {
 				return nil, nil, err
 			}
 			a.AI.Version, _ = ai.Version(a.AI.Personality)
+			name, err := drawName(ctx, tx, state, player)
+			if err != nil {
+				return nil, nil, err
+			}
+			a.AI.Name = name
 			action = a
 		case engine.ChangeAI:
 			if err := offered(a.AI); err != nil {
@@ -257,6 +274,38 @@ func startGame(pregame engine.Pregame, player engine.PlayerID, action engine.Sta
 	return next, events, nil
 }
 
+// inPlay reports whether the game has started and is not over.
+func inPlay(state engine.State) bool {
+	switch state.Phase() {
+	case engine.PhaseBidding, engine.PhaseTrumpSelection, engine.PhasePlaying:
+		return true
+	case engine.PhasePregame, engine.PhaseFinished, engine.PhaseAbandoned:
+	}
+	return false
+}
+
+// drawName draws the name of an AI that is to take a seat at the table: one
+// that is not the name of an AI seated, nor the display name of anyone the
+// table names, which includes the people AI players stand in for.
+func drawName(ctx context.Context, tx pgx.Tx, state engine.State, player engine.PlayerID) (string, error) {
+	view := engine.ViewFor(state, engine.ViewerFor(state, player))
+	var taken []string
+	for _, occupant := range seatsOf(view) {
+		if a, ok := occupant.(engine.AI); ok {
+			taken = append(taken, a.Name)
+		}
+	}
+	names, err := storage.DisplayNames(ctx, tx, people(view))
+	if err != nil {
+		return "", fmt.Errorf("drawing an AI player's name: %w", err)
+	}
+	for _, name := range names {
+		taken = append(taken, name)
+	}
+	rng := mathrand.New(mathrand.NewPCG(mathrand.Uint64(), mathrand.Uint64()))
+	return ai.DrawName(taken, rng), nil
+}
+
 func offered(seat engine.AI) error {
 	if !ai.Offers(seat.Personality, seat.Difficulty) {
 		return UnknownAIError{Personality: seat.Personality, Difficulty: seat.Difficulty}
@@ -271,7 +320,7 @@ func (s *Service) Move(ctx context.Context, id storage.GameID, player engine.Pla
 	if player <= 0 {
 		return Change{}, fmt.Errorf("moving in game %d: invalid player id %d", id, player)
 	}
-	change, err := s.change(ctx, id, &version, at, func(state engine.State) (engine.State, []engine.Event, error) {
+	change, err := s.change(ctx, id, &version, at, func(_ pgx.Tx, state engine.State) (engine.State, []engine.Event, error) {
 		// The engine takes a seat, and this is the only way to one.
 		seat, seated := engine.ViewerFor(state, player).Seat()
 		if !seated {
@@ -290,7 +339,7 @@ func (s *Service) Move(ctx context.Context, id storage.GameID, player engine.Pla
 // same move finds it made. at is the instant of the move.
 func (s *Service) AIMove(ctx context.Context, id storage.GameID, at time.Time) (Change, error) {
 	var fault error
-	change, err := s.change(ctx, id, nil, at, func(state engine.State) (engine.State, []engine.Event, error) {
+	change, err := s.change(ctx, id, nil, at, func(_ pgx.Tx, state engine.State) (engine.State, []engine.Event, error) {
 		turn, err := ai.TakeTurn(state)
 		if errors.Is(err, ai.ErrNotAITurn) {
 			return state, nil, nil
@@ -381,6 +430,22 @@ func (s *Service) Version(ctx context.Context, id storage.GameID) (int64, error)
 // people returns everyone a view names: the humans seated, and those whose
 // seat an AI is playing.
 func people(view engine.View) []engine.PlayerID {
+	var players []engine.PlayerID
+	for _, occupant := range seatsOf(view) {
+		switch o := occupant.(type) {
+		case engine.Human:
+			players = append(players, o.Player)
+		case engine.AI:
+			if o.Original.Player != 0 {
+				players = append(players, o.Original.Player)
+			}
+		}
+	}
+	return players
+}
+
+// seatsOf returns who is in each seat of a view. A free seat is nil.
+func seatsOf(view engine.View) [engine.Seats]engine.Occupant {
 	var seats [engine.Seats]engine.Occupant
 	switch v := view.(type) {
 	case engine.PregameView:
@@ -396,18 +461,7 @@ func people(view engine.View) []engine.PlayerID {
 	case engine.AbandonedView:
 		seats = v.Seats
 	}
-	var players []engine.PlayerID
-	for _, occupant := range seats {
-		switch o := occupant.(type) {
-		case engine.Human:
-			players = append(players, o.Player)
-		case engine.AI:
-			if o.Original.Player != 0 {
-				players = append(players, o.Original.Player)
-			}
-		}
-	}
-	return players
+	return seats
 }
 
 // Delete removes a game and everything stored for it, at the instant at.
@@ -490,14 +544,14 @@ func lockAt(ctx context.Context, tx pgx.Tx, id storage.GameID, version *int64) (
 // change runs the steps every change to a game shares: lock the game at its
 // version, ask the engine through apply, store the answer. at is the instant
 // of the change: the game waits from then on whoever it newly waits on.
-func (s *Service) change(ctx context.Context, id storage.GameID, version *int64, at time.Time, apply func(engine.State) (engine.State, []engine.Event, error)) (Change, error) {
+func (s *Service) change(ctx context.Context, id storage.GameID, version *int64, at time.Time, apply func(pgx.Tx, engine.State) (engine.State, []engine.Event, error)) (Change, error) {
 	var change Change
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		game, err := lockAt(ctx, tx, id, version)
 		if err != nil {
 			return err
 		}
-		after, events, err := apply(game.State)
+		after, events, err := apply(tx, game.State)
 		if err != nil {
 			return err
 		}

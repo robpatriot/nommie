@@ -383,7 +383,9 @@ describe("the scores panel", () => {
     );
     expect(versionedRows()).toHaveLength(3);
     expect(
-      within(scores()).getByText(versioned("reckoner", "1.10")),
+      within(scores()).getByText(
+        `${versioned("reckoner", "1.10")} · standing in for Lee`,
+      ),
     ).toBeTruthy();
   });
 

@@ -103,6 +103,10 @@ message AiPlayer {
   // The personality's name as people read it. Empty when the label is no
   // longer a personality.
   string name = 5;
+  // The seat's name, drawn by the server from a pool when the seat was
+  // filled and kept until it is emptied: a change of personality keeps it.
+  // It says nothing about how the seat plays.
+  string display_name = 6;
 }
 
 // AiOffer is an AI player a host may choose.

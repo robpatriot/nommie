@@ -105,7 +105,7 @@ describe("the game room", () => {
     await room.show(biddingGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_2 }));
     const plain = { who: (chunks: string) => chunks };
     expect((await screen.findByRole("status")).textContent).toBe(
-      `${t("table.status.phase", { phase: "bidding" })} ${t.markup("table.status.turn", { ...plain, name: "Bruno" })}`,
+      `${t("table.status.phase", { phase: "bidding" })} ${t.markup("table.status.turn", { ...plain, name: "HAL" })}`,
     );
 
     await room.show(playingGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_1 }));
@@ -119,7 +119,12 @@ describe("the game room", () => {
     await room.show(
       biddingGame({
         viewer: Seat.SEAT_3,
-        seats: [human(1, "Sam"), ai(), human(3, "Kim"), ai("Sam")],
+        seats: [
+          human(1, "Sam"),
+          ai(undefined, { displayName: "Bruno" }),
+          human(3, "Kim"),
+          ai("Sam", { displayName: "Dario" }),
+        ],
         dealer: Seat.SEAT_2,
       }),
     );
@@ -128,9 +133,37 @@ describe("the game room", () => {
     expect(seat("Kim").textContent).toContain(t("table.you"));
     expect(seat("Bruno").textContent).toContain(t("table.ai"));
     expect(seat("Bruno").textContent).toContain(t("table.dealerShort"));
-    expect(seat("AI for Sam").textContent).toContain(t("table.ai"));
+    expect(seat("Dario").textContent).toContain(t("table.ai"));
     expect(seat("Sam").textContent).not.toContain(t("table.ai"));
     expect(seat("Sam").textContent).not.toContain(t("table.you"));
+  });
+
+  it("names a stand-in by its own name, and says whom it stands in for in the scores and on hover", async () => {
+    const room = setup();
+    await room.show(
+      biddingGame({
+        viewer: Seat.SEAT_3,
+        seats: [
+          human(1, "Sam"),
+          ai(undefined, { displayName: "Bruno", major: 2, minor: 0 }),
+          human(3, "Kim"),
+          ai("Sam", { displayName: "Dario", major: 2, minor: 0 }),
+        ],
+      }),
+    );
+    await screen.findByRole("status");
+
+    const scores = within(
+      await screen.findByRole("table", { name: t("table.scores") }),
+    );
+    expect(scores.getByText("Reckoner 2.0 · standing in for Sam")).toBeTruthy();
+    expect(scores.getByText("Reckoner 2.0")).toBeTruthy();
+    expect(within(seat("Dario")).getByText("Dario").getAttribute("title")).toBe(
+      "Standing in for Sam",
+    );
+    expect(
+      within(seat("Bruno")).getByText("Bruno").getAttribute("title"),
+    ).toBeNull();
   });
 
   it("shows each seat's bid for this round once it is made", async () => {
@@ -140,7 +173,7 @@ describe("the game room", () => {
     );
     await screen.findByRole("status");
 
-    expect(seat("Bruno").textContent).toContain(t("table.bid", { n: 4 }));
+    expect(seat("HAL").textContent).toContain(t("table.bid", { n: 4 }));
     expect(seat("Kim").textContent).not.toMatch(/\d/);
   });
 

@@ -21,8 +21,6 @@ import styles from "./PlayView.module.css";
 export function useNameWords(): NameWords {
   const t = useTranslations("table");
   return {
-    aiName: (seat) => t("aiName", { seat: String(seat) }),
-    aiFor: (name) => t("aiFor", { name }),
     repeated: (name, count) => t("repeated", { name, count }),
   };
 }

@@ -3,33 +3,45 @@ import { ai, human } from "../test/gameSnapshots";
 import { seatNames, type NameWords } from "./seatNames";
 
 const WORDS: NameWords = {
-  aiName: (seat) => ["Ada", "Bruno", "Clara", "Dario"][seat - 1] ?? "",
-  aiFor: (name) => `AI for ${name}`,
   repeated: (name, count) => `${name} (${String(count)})`,
 };
 
 const names = (...seats: Parameters<typeof seatNames>[0]) =>
   seatNames(seats, WORDS);
 
+const robot = (displayName: string) => ai(undefined, { displayName });
+
 describe("seatNames", () => {
   it("names a human by their display name", () => {
     expect(names(human(1, "Sam"))[0]).toEqual({ name: "Sam", ai: false });
   });
 
-  it("names an AI player by its seat number, and marks it", () => {
-    expect(names(human(1, "Sam"), ai(), human(3, "Kim"), ai())).toEqual([
+  it("names an AI player by the display name on its seat, and marks it", () => {
+    expect(
+      names(human(1, "Sam"), robot("Marvin"), human(3, "Kim"), robot("Orac")),
+    ).toEqual([
       { name: "Sam", ai: false },
-      { name: "Bruno", ai: true },
+      { name: "Marvin", ai: true },
       { name: "Kim", ai: false },
-      { name: "Dario", ai: true },
+      { name: "Orac", ai: true },
     ]);
   });
 
-  it("names an AI playing for a human who left after them", () => {
-    expect(names(human(1, "Kim"), ai("Sam"))[1]).toEqual({
-      name: "AI for Sam",
-      ai: true,
-    });
+  it("names a stand-in by its own display name, and records whom it stands in for", () => {
+    expect(
+      names(human(1, "Kim"), ai("Sam", { displayName: "Marvin" }))[1],
+    ).toEqual({ name: "Marvin", ai: true, standsInFor: "Sam" });
+  });
+
+  it("sets standsInFor for a stand-in alone", () => {
+    const result = names(
+      human(1, "Kim"),
+      robot("Marvin"),
+      ai("Sam", { displayName: "Orac" }),
+    );
+    expect(result[0]).not.toHaveProperty("standsInFor");
+    expect(result[1]).not.toHaveProperty("standsInFor");
+    expect(result[2]?.standsInFor).toBe("Sam");
   });
 
   it("numbers a name already at the table, in seat order", () => {
@@ -45,16 +57,27 @@ describe("seatNames", () => {
 
   it("numbers an AI's name rather than a human's that matches it", () => {
     expect(
-      names(ai(), human(2, "Ada"), ai(), ai()).map((each) => each?.name),
-    ).toEqual(["Ada (2)", "Ada", "Clara", "Dario"]);
-  });
-
-  it("numbers two AI players for humans of the same name", () => {
-    expect(
-      names(human(1, "Kim"), ai("Sam"), ai(), ai("Sam")).map(
+      names(robot("Ada"), human(2, "Ada"), robot("Orac"), robot("Zen")).map(
         (each) => each?.name,
       ),
-    ).toEqual(["Kim", "AI for Sam", "Clara", "AI for Sam (2)"]);
+    ).toEqual(["Ada (2)", "Ada", "Orac", "Zen"]);
+  });
+
+  it("numbers AI players of the same name in seat order, after the humans", () => {
+    expect(
+      names(robot("HAL"), robot("Zen"), robot("HAL"), human(4, "HAL")).map(
+        (each) => each?.name,
+      ),
+    ).toEqual(["HAL (2)", "Zen", "HAL (3)", "HAL"]);
+  });
+
+  it("numbers a stand-in's name like any other", () => {
+    const result = names(human(1, "Kim"), ai("Sam", { displayName: "Kim" }));
+    expect(result[1]).toEqual({
+      name: "Kim (2)",
+      ai: true,
+      standsInFor: "Sam",
+    });
   });
 
   it("never numbers a name into one already at the table", () => {

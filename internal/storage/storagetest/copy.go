@@ -166,6 +166,7 @@ func insertSeat(ctx context.Context, tx pgx.Tx, id int64, seat int, occupant eng
 		kind               string
 		human              engine.Human
 		personality, level pgtype.Text
+		name               pgtype.Text
 		major, minor       pgtype.Int2
 	)
 	switch o := occupant.(type) {
@@ -179,6 +180,7 @@ func insertSeat(ctx context.Context, tx pgx.Tx, id int64, seat int, occupant eng
 		level = pgtype.Text{String: o.Difficulty, Valid: true}
 		major = pgtype.Int2{Int16: int16(o.Version.Major), Valid: true}
 		minor = pgtype.Int2{Int16: int16(o.Version.Minor), Valid: true}
+		name = pgtype.Text{String: o.Name, Valid: true}
 	default:
 		return fmt.Errorf("seat %d: %T is not an occupant a copy can take", seat, occupant)
 	}
@@ -186,9 +188,9 @@ func insertSeat(ctx context.Context, tx pgx.Tx, id int64, seat int, occupant eng
 	joined := pgtype.Int4{Int32: int32(human.Joined), Valid: human.Player != 0}
 	_, err := tx.Exec(ctx, `
 		INSERT INTO game_seats (game_id, seat, kind, user_id, joined,
-			ai_personality, ai_difficulty, ai_version_major, ai_version_minor)
-		VALUES ($1, $2, $3::occupant_kind, $4, $5, $6, $7, $8, $9)`,
-		id, seat, kind, user, joined, personality, level, major, minor)
+			ai_personality, ai_difficulty, ai_version_major, ai_version_minor, ai_name)
+		VALUES ($1, $2, $3::occupant_kind, $4, $5, $6, $7, $8, $9, $10)`,
+		id, seat, kind, user, joined, personality, level, major, minor, name)
 	if err != nil {
 		return fmt.Errorf("copying the fixture: seat %d: %w", seat, err)
 	}

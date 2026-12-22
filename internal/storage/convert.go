@@ -100,6 +100,7 @@ func seatRow(game GameID, seat int, occupant engine.Occupant, ready bool) db.Ins
 		row.AiDifficulty = pgtype.Text{String: o.Difficulty, Valid: true}
 		row.AiVersionMajor = pgtype.Int2{Int16: int16(o.Version.Major), Valid: true}
 		row.AiVersionMinor = pgtype.Int2{Int16: int16(o.Version.Minor), Valid: true}
+		row.AiName = pgtype.Text{String: o.Name, Valid: true}
 		// Set only when the AI is playing for a human who left.
 		human(o.Original)
 	}
@@ -121,6 +122,7 @@ func occupantOf(row db.ListSeatsRow) (engine.Occupant, error) {
 				Major: int(row.AiVersionMajor.Int16),
 				Minor: int(row.AiVersionMinor.Int16),
 			},
+			Name:     row.AiName.String,
 			Original: human,
 		}, nil
 	}

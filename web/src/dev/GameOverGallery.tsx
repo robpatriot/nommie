@@ -74,7 +74,12 @@ const FIXTURES: readonly GameOverFixture[] = [
     id: "one winner, the viewer",
     game: finishedGame({
       ...rounds(5),
-      seats: [ai(), human(1, "Sam"), human(3, "Kim"), ai()],
+      seats: [
+        ai(),
+        human(1, "Sam"),
+        human(3, "Kim"),
+        ai(undefined, { displayName: "Grace" }),
+      ],
       viewer: Seat.SEAT_2,
       winners: [Seat.SEAT_2],
     }),
@@ -125,7 +130,12 @@ const FIXTURES: readonly GameOverFixture[] = [
   {
     id: "abandoned, AI for someone",
     game: abandonedGame({
-      seats: [human(1, "Sam"), ai(), ai("Kim"), ai()],
+      seats: [
+        human(1, "Sam"),
+        ai(),
+        ai("Kim", { displayName: "Colossus" }),
+        ai(undefined, { displayName: "Ada" }),
+      ],
       awayFrom: Seat.SEAT_3,
     }),
     admin: false,
@@ -133,7 +143,12 @@ const FIXTURES: readonly GameOverFixture[] = [
   {
     id: "abandoned, admin",
     game: abandonedGame({
-      seats: [human(1, "Sam"), create(OccupantSchema, {}), ai(), ai("Kim")],
+      seats: [
+        human(1, "Sam"),
+        create(OccupantSchema, {}),
+        ai(),
+        ai("Kim", { displayName: "Marvin" }),
+      ],
     }),
     admin: true,
   },

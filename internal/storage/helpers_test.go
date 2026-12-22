@@ -26,9 +26,9 @@ type tb interface {
 // The AI fixtures' labels are made up: storage does not consult the AI
 // package. Each carries a version, as every AI the game service seats does.
 var (
-	cautious = engine.AI{Personality: "cautious", Difficulty: "strong", Version: engine.AIVersion{Major: 1}}
-	reckless = engine.AI{Personality: "reckless", Difficulty: "weak", Version: engine.AIVersion{Major: 1}}
-	standIn  = engine.AI{Personality: "standin", Difficulty: "medium", Version: engine.AIVersion{Major: 1}}
+	cautious = engine.AI{Personality: "cautious", Difficulty: "strong", Version: engine.AIVersion{Major: 1}, Name: "HAL"}
+	reckless = engine.AI{Personality: "reckless", Difficulty: "weak", Version: engine.AIVersion{Major: 1}, Name: "Ada"}
+	standIn  = engine.AI{Personality: "standin", Difficulty: "medium", Version: engine.AIVersion{Major: 1}, Name: "Zen"}
 )
 
 // startGame returns the start of the game in state that keeps each AI seat's

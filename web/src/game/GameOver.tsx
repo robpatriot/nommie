@@ -8,6 +8,7 @@ import {
 } from "../gen/nommie/v1/game_pb";
 import type { User } from "../gen/nommie/v1/user_pb";
 import { trumpSuit } from "../table/cards";
+import { StandInLabel } from "../table/AiLabel";
 import { PlayerName } from "../table/PlayerName";
 import { suitSymbol } from "../table/PlayingCard";
 import { useNameWords } from "../table/PlayView";
@@ -172,6 +173,9 @@ export function Abandoned({
                   className={each.viewer ? styles.ownRow : styles.row}
                 >
                   <PlayerName seat={each} />
+                  {each.name.standsInFor !== undefined && (
+                    <StandInLabel name={each.name.standsInFor} />
+                  )}
                 </li>
               ))}
             </ul>

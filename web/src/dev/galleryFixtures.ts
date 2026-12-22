@@ -380,7 +380,12 @@ export const FIXTURES: readonly {
     id: "ai-names",
     game: biddingGame({
       viewer: Seat.SEAT_2,
-      seats: [ai(), human(2, "Ada"), ai(), ai()],
+      seats: [
+        ai(undefined, { displayName: "Ada" }),
+        human(2, "Ada"),
+        ai(undefined, { displayName: "Deep Thought" }),
+        ai(undefined, { displayName: "ENIAC" }),
+      ],
       hand: cards("2S 9S AH 3C"),
       toAct: Seat.SEAT_4,
       dealer: Seat.SEAT_3,

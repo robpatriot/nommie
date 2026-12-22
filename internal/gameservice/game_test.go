@@ -24,7 +24,9 @@ func (e *env) copyWith(round int, humans ...engine.PlayerID) storage.GameID {
 		if seat < len(humans) {
 			c.Seats[seat] = engine.Human{Player: humans[seat], Joined: seat + 1}
 		} else {
-			c.Seats[seat] = ai.Default()
+			player := ai.Default()
+			player.Name = "HAL"
+			c.Seats[seat] = player
 		}
 	}
 	return storagetest.CopyFinished(e.t, e.pool, c).ID

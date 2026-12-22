@@ -101,6 +101,15 @@ const LEAVE = t("room.leave.button");
 const DELETE = t("room.delete.button");
 const SEAT_BACK = t("room.seatBack.button");
 
+const BRUNO = () => ai(undefined, { displayName: "Bruno" });
+const DARIO = () => ai(undefined, { displayName: "Dario" });
+const TABLE = (): Occupant[] => [
+  human(1, "Sam"),
+  BRUNO(),
+  human(3, "Kim"),
+  DARIO(),
+];
+
 // A game of three rounds between Sam (seat 1), Bruno (AI, 2), Kim (3) and
 // Dario (AI, 4). Worked out by hand from the rounds below:
 //
@@ -151,6 +160,7 @@ type Finished = NonNullable<Parameters<typeof finishedGame>[0]>;
 
 function finished(options: Finished = {}): GameSnapshot {
   return finishedGame({
+    seats: TABLE(),
     viewer: Seat.SEAT_1,
     completed: ROUNDS,
     totals: TOTALS,
@@ -167,6 +177,15 @@ function cardOf(name: string): HTMLElement {
     .getAllByRole("listitem")
     .find((item) => within(item).queryByText(name) !== null);
   if (!found) throw new Error(`no player card for ${name}`);
+  return found;
+}
+
+/** The scores panel's row for a player, found by the name in it. */
+function scoreRow(name: string): HTMLElement {
+  const found = within(screen.getByRole("table", { name: t("table.scores") }))
+    .getAllByRole("row")
+    .find((row) => within(row).queryByText(name) !== null);
+  if (!found) throw new Error(`no scores row for ${name}`);
   return found;
 }
 
@@ -328,16 +347,81 @@ describe("the finished game's page", () => {
       expect(chip.textContent).toContain(t("table.you"));
     });
 
-    it("names an AI that played for a player who left as the table does", async () => {
+    it("names an AI that played for a player who left by its own name, and marks it", async () => {
       const room = setup();
       await room.show(
         finished({
-          seats: [human(1, "Sam"), ai(), human(3, "Kim"), ai("Sam")],
+          seats: [
+            human(1, "Sam"),
+            BRUNO(),
+            human(3, "Kim"),
+            ai("Sam", { displayName: "Dario" }),
+          ],
         }),
       );
 
-      expect(playerList().textContent).toContain("AI for Sam");
-      expect(cardOf("AI for Sam").textContent).toContain(t("table.ai"));
+      expect(cardOf("Dario").textContent).toContain(t("table.ai"));
+      expect(playerList().textContent).not.toContain("AI for");
+    });
+
+    it("says under a stand-in's name which player it is and for whom, and under another AI only which player it is", async () => {
+      const room = setup();
+      await room.show(
+        finished({
+          seats: [
+            human(1, "Sam"),
+            ai(undefined, { displayName: "Bruno", major: 2, minor: 0 }),
+            human(3, "Kim"),
+            ai("Kim", { displayName: "Dario", major: 2, minor: 0 }),
+          ],
+        }),
+      );
+
+      expect(scoreRow("Dario").textContent).toContain(
+        "Reckoner 2.0 · standing in for Kim",
+      );
+      expect(scoreRow("Bruno").textContent).toContain("Reckoner 2.0");
+      expect(scoreRow("Bruno").textContent).not.toContain("standing in");
+      expect(scoreRow("Sam").textContent).not.toContain("standing in");
+    });
+
+    it("says only whom a stand-in plays for when its personality cannot be named", async () => {
+      const room = setup();
+      await room.show(
+        finished({
+          seats: [
+            human(1, "Sam"),
+            BRUNO(),
+            human(3, "Kim"),
+            ai("Kim", { displayName: "Dario", personality: "unheard-of" }),
+          ],
+        }),
+      );
+
+      const text = scoreRow("Dario").textContent;
+      expect(text).toContain("Standing in for Kim");
+      expect(text).not.toContain("·");
+    });
+
+    it("gives a stand-in's name the tooltip, and an AI the host added none", async () => {
+      const room = setup();
+      await room.show(
+        finished({
+          seats: [
+            human(1, "Sam"),
+            BRUNO(),
+            human(3, "Kim"),
+            ai("Kim", { displayName: "Dario" }),
+          ],
+        }),
+      );
+
+      expect(
+        within(cardOf("Dario")).getByText("Dario").getAttribute("title"),
+      ).toBe("Standing in for Kim");
+      expect(
+        within(cardOf("Bruno")).getByText("Bruno").getAttribute("title"),
+      ).toBeNull();
     });
   });
 
@@ -576,9 +660,9 @@ describe("the finished game's page", () => {
 
 const OCCUPIED: readonly Occupant[] = [
   human(1, "Sam"),
-  ai(),
+  BRUNO(),
   human(3, "Kim"),
-  ai("Sam"),
+  ai("Sam", { displayName: "Dario" }),
 ];
 
 const tableList = () =>
@@ -592,7 +676,7 @@ function tableNames(): string[] {
     .map((item) => {
       const text = item.textContent;
       return (
-        ["AI for Sam", "Sam", "Bruno", "Kim", "Dario"].find((name) =>
+        ["Sam", "Bruno", "Kim", "Dario"].find((name) =>
           text.startsWith(name),
         ) ?? text
       );
@@ -622,19 +706,19 @@ describe("the abandoned game's page", () => {
     expect(
       screen.getByRole("heading", { level: 2, name: t("abandoned.table") }),
     ).toBeTruthy();
-    expect(tableNames()).toEqual(["Kim", "AI for Sam", "Sam", "Bruno"]);
+    expect(tableNames()).toEqual(["Kim", "Dario", "Sam", "Bruno"]);
   });
 
   it("starts from the seat the viewer left, else seat 1", async () => {
     const room = setup();
     await room.show(abandonedGame({ seats: OCCUPIED, awayFrom: Seat.SEAT_4 }));
-    expect(tableNames()).toEqual(["AI for Sam", "Sam", "Bruno", "Kim"]);
+    expect(tableNames()).toEqual(["Dario", "Sam", "Bruno", "Kim"]);
 
     await room.show(abandonedGame({ seats: OCCUPIED }));
-    expect(tableNames()).toEqual(["Sam", "Bruno", "Kim", "AI for Sam"]);
+    expect(tableNames()).toEqual(["Sam", "Bruno", "Kim", "Dario"]);
   });
 
-  it("marks the viewer with you and an AI player with AI, an AI playing for someone as AI for them", async () => {
+  it("marks the viewer with you and an AI player, a stand-in too, with AI", async () => {
     const room = setup();
     await room.show(abandonedGame({ seats: OCCUPIED, viewer: Seat.SEAT_3 }));
 
@@ -648,20 +732,59 @@ describe("the abandoned game's page", () => {
     };
     expect(by("Kim")).toContain(t("table.you"));
     expect(by("Kim")).not.toContain(t("table.ai"));
-    expect(by("AI for Sam")).toContain(t("table.ai"));
+    expect(by("Dario")).toContain(t("table.ai"));
     expect(by("Bruno")).toContain(t("table.ai"));
     expect(by("Sam")).not.toContain(t("table.ai"));
     expect(by("Sam")).not.toContain(t("table.you"));
+  });
+
+  it("puts the line Standing in for Sam under a stand-in's name, without its personality, and no line under other rows", async () => {
+    const room = setup();
+    await room.show(abandonedGame({ seats: OCCUPIED, viewer: Seat.SEAT_3 }));
+
+    const items = within(
+      screen.getByRole("list", { name: t("abandoned.table") }),
+    ).getAllByRole("listitem");
+    const by = (name: string) => {
+      const found = items.find((item) => item.textContent.startsWith(name));
+      if (!found) throw new Error(`no item for ${name}`);
+      return found.textContent;
+    };
+    expect(by("Dario")).toContain("Standing in for Sam");
+    expect(by("Dario")).not.toContain("Reckoner");
+    for (const name of ["Sam", "Bruno", "Kim"]) {
+      expect(by(name)).not.toContain("standing in");
+      expect(by(name)).not.toContain("Standing in");
+      expect(by(name)).not.toContain("Reckoner");
+    }
+  });
+
+  it("gives a stand-in's name the tooltip, and an AI the host added none", async () => {
+    const room = setup();
+    await room.show(abandonedGame({ seats: OCCUPIED, viewer: Seat.SEAT_3 }));
+
+    const list = screen.getByRole("list", { name: t("abandoned.table") });
+    expect(within(list).getByText("Dario").getAttribute("title")).toBe(
+      "Standing in for Sam",
+    );
+    expect(within(list).getByText("Bruno").getAttribute("title")).toBeNull();
   });
 
   it("leaves out the free seats", async () => {
     const free = create(OccupantSchema, {});
     const room = setup();
     await room.show(
-      abandonedGame({ seats: [human(1, "Sam"), free, free, ai("Sam")] }),
+      abandonedGame({
+        seats: [
+          human(1, "Sam"),
+          free,
+          free,
+          ai("Sam", { displayName: "Dario" }),
+        ],
+      }),
     );
 
-    expect(tableNames()).toEqual(["Sam", "AI for Sam"]);
+    expect(tableNames()).toEqual(["Sam", "Dario"]);
   });
 
   it.each([
