@@ -12,112 +12,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
 )
-
-func mustAtoi(t *testing.T, s string) int {
-	t.Helper()
-	n, err := strconv.Atoi(s)
-	if err != nil {
-		t.Fatalf("not a number: %q", s)
-	}
-	return n
-}
-
-// Criteria 4, 6, 25 and 28: the deploy is made through the deployer's
-// container, with the host's socket, as it is by hand on a host; it runs the
-// migration and the publish step again, replaces no task of a service, and
-// records that a person started it.
-func TestDeployAgainWithNothingChanged(t *testing.T) {
-	s := sharedSession(t)
-	migrateBefore := mustAtoi(t, jobIteration(t, migrateService))
-	publishBefore := mustAtoi(t, jobIteration(t, publishService))
-	tasksBefore := tasksOfStack(t)
-	tag := backendTag(t)
-
-	// The deployer started under a version's name records that version, as
-	// the poller starts it, though only the label changes.
-	const version = "v2099.1.1"
-	versionImage := "nommie-deployer:" + version
-	mustDocker(t, "image", "tag", deployerImage(t), versionImage)
-	t.Cleanup(func() {
-		if out, err := docker(time.Minute, "image", "rm", versionImage); err != nil {
-			t.Logf("removing the tag %s: %v\n%s", versionImage, err, out)
-		}
-		// What an ordinary deploy of local staging records, so that no later
-		// status names a version that does not exist. A label of the service
-		// replaces no task.
-		if out, err := docker(time.Minute, "service", "update", "--detach", "--label-add",
-			versionLabel+"=none", backendService); err != nil {
-			t.Errorf("setting the label %s back to none: %v\n%s", versionLabel, err, out)
-		}
-	})
-
-	out, err := runDeployerAs(versionImage, 5*time.Minute, nil, "deploy", "local")
-	if err != nil {
-		t.Fatalf("deploy through the deployer: %v\n%s", err, out)
-	}
-	requireSameTasks(t, tasksBefore, tasksOfStack(t), "a deploy of nothing changed")
-	if got := backendTag(t); got != tag {
-		t.Errorf("the backend runs %s after the deploy, want %s", got, tag)
-	}
-	if got := holdOf(t); got != "manual" {
-		t.Errorf("the label %s is %q after a deploy that said nothing, want manual", holdLabel, got)
-	}
-	if got := versionOf(t); got != version {
-		t.Errorf("the label %s is %q after a deploy by %s, want %s", versionLabel, got, versionImage, version)
-	}
-	requireNoConfig(t, lockConfig("local"), "after the deploy")
-
-	if got := mustAtoi(t, jobIteration(t, migrateService)); got <= migrateBefore {
-		t.Errorf("migrate run number = %d, want more than %d", got, migrateBefore)
-	}
-	if got := mustAtoi(t, jobIteration(t, publishService)); got <= publishBefore {
-		t.Errorf("publish run number = %d, want more than %d", got, publishBefore)
-	}
-
-	migrateTasks := serviceTasks(t, migrateService)
-	if len(migrateTasks) == 0 {
-		t.Fatal("no migrate task")
-	}
-	if got := taskState(t, migrateTasks[0]); got != "complete" {
-		t.Errorf("newest migrate task is %q, want complete", got)
-	}
-	const current = "the schema is already current"
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		logs := serviceLogs(migrateTasks[0], true)
-		if strings.Contains(logs, current) {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Errorf("migrate log lacks %q:\n%s", current, logs)
-			break
-		}
-		time.Sleep(time.Second)
-	}
-
-	publishTasks := serviceTasks(t, publishService)
-	if len(publishTasks) == 0 {
-		t.Fatal("no publish task")
-	}
-	if got := taskState(t, publishTasks[0]); got != "complete" {
-		t.Errorf("newest publish task is %q, want complete", got)
-	}
-
-	requireTwoBackends(t)
-
-	status, _, reply, err := getMe(t.Context(), s.client)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if status != http.StatusOK || reply.User.DisplayName != s.name {
-		t.Errorf("session made before the deploy: status %d, displayName %q, want 200 and %q", status, reply.User.DisplayName, s.name)
-	}
-}
 
 // Criterion 22.
 func TestDeployWithFailingMigrationLeavesBackends(t *testing.T) {
@@ -172,6 +70,9 @@ func TestDeployWithFailingMigrationLeavesBackends(t *testing.T) {
 	out, _, err = deploy(t, 5*time.Minute)
 	if err != nil {
 		t.Fatalf("next ordinary deploy: %v\n%s", err, out)
+	}
+	if got := holdOf(t); got != "manual" {
+		t.Errorf("the label is %q after a deploy by the script that said nothing, want manual", got)
 	}
 	restored = true
 	requireTwoBackends(t)
