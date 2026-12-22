@@ -26,13 +26,14 @@ checkout serve local staging, CI and emergencies.
 | Command | What it does |
 |---|---|
 | `just staging` (`scripts/staging up`) | Builds the images from the working tree, makes local staging's secrets if they are missing, and deploys local staging |
-| `just staging-down` | Removes local staging's stacks; the data and the secrets are kept |
-| `just staging-reset` | `down`, then removes the data and the secrets, and the network shared with Grafana unless monitoring runs |
+| `just staging-down` | Removes local staging's stacks with `deploy/scripts/down`; the data and the secrets are kept |
+| `just staging-reset` | `down`, then removes the data and the secrets, the record of the last deploy and the name `nommie-deployer:local`, and the network shared with Grafana unless monitoring runs |
 | `just build-images` (`scripts/build-images`) | Builds the images alone; `--public` under the published names |
-| the deployer, `nommie-deployer:<tag> <command> <environment>` | Deploys its own commit's images, and runs `status`, `values`, `resume`, `unlock`, `poll` and `monitoring`; needs nothing on the host but Docker |
+| the deployer, `nommie-deployer:<environment> <command> <environment>` | `up` deploys its own commit's images, or with a version hands over to that version's deployer; `down` takes the site down; and it runs `status`, `values`, `resume`, `unlock`, `poll` and `monitoring`. It needs nothing on the host but Docker |
+| `deploy/scripts/down <environment>` | Removes the environment's stacks, keeping its data, secrets, values and images |
 | `IMAGE_TAG=<tag> deploy/scripts/deploy <environment>` | Deploys images already on Docker's host |
-| `status <environment>`, of the deployer or in `deploy/scripts/` | Says where the environment stands: what runs, whether it is held or polls, how the last automatic deploy ended, the registry and the number of backends, whether every secret exists, and each stored value with what the next deploy changes in it; it changes nothing |
-| `status`, `values`, `resume`, `lock` and `poll` in `deploy/scripts/` | What the deployer's commands run, from a checkout |
+| `status <environment>`, of the deployer or in `deploy/scripts/` | Says where the environment stands: what runs, what was last deployed, whether it is held or polls, how the last automatic deploy ended, the registry and the number of backends, whether every secret exists, and each stored value with what the next deploy changes in it; it changes nothing |
+| `status`, `values`, `resume`, `lock`, `down` and `poll` in `deploy/scripts/` | What the deployer's commands run, from a checkout |
 | `deploy/scripts/monitoring <environment> up\|down\|logs` | Starts, stops or reads the environment's monitoring, which no deploy touches (`docs/monitoring.md`) |
 | `scripts/publish-images <commit>`, `scripts/publish-version <version>` | Publish a commit's images, and add a version to them; run by CI |
 | `scripts/test e2e` | Resets local staging, starts it with two backends and runs the end-to-end tests: `--deploy` the staging check alone, `--browser` the browser test alone; `--release`, named alone, deploys versions (`docs/testing.md`) |
@@ -302,6 +303,11 @@ the script's.
      the set before; the deploy removes the set it copied and fails, naming
      Caddy with Caddy's own error. A deploy by a person is then held, since
      its update of the main stack has set the label (below).
+   - Before Caddy's files, the deploy names its deployer image
+     `nommie-deployer:<environment>` on the host and replaces the config
+     `nommie-<environment>_deployed` with `<UTC time> <version> <tag>`
+     (below). A later step that fails leaves both: the backends run the
+     tag.
 5. Run the publish job and read its result.
 6. Ask for the page and a signed-out `GetMe` through Caddy, at the site's
    name and port but on the host's own address, for up to 180 seconds: on a
@@ -447,6 +453,33 @@ or a deployer built from uncommitted work, it asks no registry. A version
 tagged before the deployer existed, up to `v2026.12.6`, has none, and cannot be
 deployed.
 
+Each deploy, once its backends have converged, names the deployer image
+of its commit `nommie-deployer:<environment>` on the host, and records in
+the config `nommie-<environment>_deployed` the version, the tag and the
+time. The deployer of what an environment runs is then started by that
+name, with no version to hand, and `status` shows the record on `last
+deployed:`. The name is the host's alone, never pushed, so a tag in the
+registry is still written once. Both outlive `down`, which removes stacks
+and nothing else, so `up` brings back what was taken down. A deployer
+started under that name reads its version from the record, when the record
+names its own commit, and is `none` otherwise. `docker image prune -a`
+removes the name while nothing runs; the deployer is then started by a
+version's name, and the next deploy names it again.
+
+`up <environment> <version>` hands over: a deployer deploys only its own
+commit, so it pulls that version's deployer (for `local` it must be on the
+host) and runs `up <environment>` in a container of it,
+`nommie-<environment>-up`, attached. It passes on `--images-on-host`,
+`BACKEND_REPLICAS`, `DEPLOY_STARTED_BY` and the registry's credentials, a
+`TERM` or `INT`, and the exit code. That deployer takes the lock.
+
+`down <environment>` (`deploy/scripts/down`) holds the lock while it removes
+the job stacks and the main stack, then waits up to 60 seconds for the
+stack's network to go, so that the next deploy starts clean. Volumes,
+secrets, values, the record, images, monitoring and the network shared with
+Grafana are kept. Starting again is always a deploy: the images are on the
+host already, and the migration changes nothing in a current schema.
+
 Run with `DOCKER_HOST=ssh://<host>`, the deployer's container runs on that
 host's Docker, and the socket named in `-v` is the host's own, since Docker
 resolves a mounted path on the machine that runs the container.
@@ -471,7 +504,8 @@ it is. An automatic deploy that fails leaves the label as Swarm left it.
 
 A deploy also records, in the label `nommie.version`, the version it was
 started as, which `status` prints. The deployer takes it from the name its
-own container was started under: a version's tag, or `none` for a commit.
+own container was started under: a version's tag, `none` for a commit, or
+under `nommie-deployer:<environment>` the version recorded (above).
 It finds that container by the host name Docker gives it, so it is never
 started with `--hostname` or `--network host`.
 One commit may carry several versions, so a release tagged on the commit of

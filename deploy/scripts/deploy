@@ -15,7 +15,9 @@
 #   4. the main stack, and wait until its services have converged. Swarm
 #      rolls back an update that fails, restoring the service as it was
 #      before the deploy; the deploy waits for the rollback to end, then
-#      fails. Then Caddy's files, the Caddyfile and the two it imports, are
+#      fails. Then this deploy's deployer image is named
+#      nommie-deployer:<environment> on the host, and what was deployed is
+#      recorded (name_deployer). Then Caddy's files, the Caddyfile and the two it imports, are
 #      copied into Caddy's volume through its running container, and Caddy
 #      reloads them without dropping a connection (reload_caddy). Caddy
 #      refuses a set that does not load and goes on serving the old one, and
@@ -106,6 +108,8 @@ trap 'exit 143' TERM
 env_name=$1
 [[ $env_name =~ ^[a-z][a-z0-9-]*$ ]] || { echo "deploy: an environment's name is lower-case letters, digits and hyphens" >&2; exit 2; }
 [ -n "${IMAGE_TAG:-}" ] || { echo "deploy: IMAGE_TAG is required" >&2; exit 2; }
+# shellcheck source=deploy/scripts/environment-state
+. scripts/environment-state
 ROLLBACK_TIMEOUT=${ROLLBACK_TIMEOUT:-120}
 [[ $ROLLBACK_TIMEOUT =~ ^[1-9][0-9]*$ ]] ||
   { echo "deploy: ROLLBACK_TIMEOUT is a whole number of seconds above 0, not $ROLLBACK_TIMEOUT" >&2; exit 2; }
@@ -155,15 +159,15 @@ case $env_name in
     # never run, and only a variable the example lists is set.
     while read -r name; do unset "$name"; done < <(compgen -v SITE_)
     stored=$(scripts/values "$env_name" show) || exit 1
-    mapfile -t listed < <(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' public.env.example)
+    mapfile -t example_names < <(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' public.env.example)
     declare -A wanted
-    for name in "${listed[@]}"; do wanted[$name]=1; done
+    for name in "${example_names[@]}"; do wanted[$name]=1; done
     while IFS= read -r line; do
       [[ $line =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
       [ -z "${wanted[${BASH_REMATCH[1]}]:-}" ] || export "${BASH_REMATCH[1]}=${BASH_REMATCH[2]}"
     done <<<"$stored"
     faults=()
-    for name in "${listed[@]}"; do
+    for name in "${example_names[@]}"; do
       if [ -z "${!name+set}" ]; then
         faults+=("$name is missing")
       elif [ -z "${!name}" ] && [ "$name" != SITE_ALLOWED_EMAILS ]; then
@@ -616,8 +620,31 @@ reload_caddy() {
     caddy_failed "$service serves the set $hash, but current cannot be pointed at it: a Caddy that starts again reads the set before"
 }
 
+# name_deployer names this deploy's deployer image nommie-deployer:<environment>
+# on the host, and replaces the config nommie-<environment>_deployed with
+# "<UTC time> <version> <tag>". The name lets an operator run the deployer
+# of what was deployed with no version to hand; the record tells that
+# deployer the version it is of, since the name does not, and outlives a
+# take-down, which removes the backend service and its labels. Both are
+# written once the backends run IMAGE_TAG, and a later step that fails
+# leaves them, since the backends still run it. The name is the host's
+# alone: nothing is pushed.
+name_deployer() {
+  local found=0
+  docker image tag "${IMAGE_PREFIX}nommie-deployer:$IMAGE_TAG" "nommie-deployer:$env_name" ||
+    { log "${IMAGE_PREFIX}nommie-deployer:$IMAGE_TAG cannot be named nommie-deployer:$env_name"; exit 1; }
+  listed config "$deployed_config" || found=$?
+  case $found in
+    0) docker config rm "$deployed_config" >/dev/null || { log "the record $deployed_config cannot be replaced"; exit 1; } ;;
+    2) log "the record $deployed_config cannot be read"; exit 1 ;;
+  esac
+  printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$DEPLOY_VERSION" "$IMAGE_TAG" |
+    docker config create "$deployed_config" - >/dev/null ||
+    { log "the record $deployed_config cannot be written"; exit 1; }
+}
+
 # update_main deploys the main stack and waits until it has converged, then
-# reloads Caddy, and ends the deploy when the update failed. A service whose update failed is
+# names the deployer's image and reloads Caddy, and ends the deploy when the update failed. A service whose update failed is
 # rolled back by Swarm to its definition before the deploy, or, where the
 # rollback itself failed, left paused with its old tasks serving. It and
 # wait_converged are called plainly: in an `if` or before `||`, set -e would
@@ -627,6 +654,7 @@ update_main() {
   stack_deploy --detach=true "${main_stack[@]}" "$STACK"
   wait_converged
   if ((!update_failed)); then
+    name_deployer
     reload_caddy
     return 0
   fi

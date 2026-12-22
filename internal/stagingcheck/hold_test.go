@@ -50,7 +50,7 @@ func TestDeployLockAndHold(t *testing.T) {
 			return out, err
 		},
 		"the deployer's container": func() (string, error) {
-			return runDeployer(t, 60*time.Second, nil, "deploy", "local")
+			return runDeployer(t, 60*time.Second, nil, "up", "local")
 		},
 		"deploy/scripts/resume": func() (string, error) {
 			out, err := exec.Command(filepath.Join(repoRoot(t), "deploy", "scripts", "resume"), "local").CombinedOutput()
@@ -118,7 +118,7 @@ func TestDeployLockAndHold(t *testing.T) {
 		}
 	})
 
-	out, err = runDeployerAs(versionImage, 5*time.Minute, nil, "deploy", "local")
+	out, err = runDeployerAs(versionImage, 5*time.Minute, nil, "up", "local")
 	if err != nil {
 		t.Fatalf("deploy through the deployer: %v\n%s", err, out)
 	}
