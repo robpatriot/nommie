@@ -1,7 +1,17 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "use-intl";
-import { useServices, useSettings, useSystemScheme } from "../app/services";
+import { toApiError, type ApiError } from "../api/apiError";
+import { newTraceId } from "../api/traceId";
+import {
+  useServices,
+  useSettings,
+  useSystemScheme,
+  useUser,
+} from "../app/services";
+import { ErrorDetails } from "../errors/ErrorDetails";
 import { LOCALES, pickLocale } from "../i18n/locale";
+import controls from "../styles/controls.module.css";
+import { nameLengthOk, tidyName } from "./displayName";
 import { formatSeconds, parseSeconds } from "./seconds";
 import {
   colourSchemeSetting,
@@ -21,6 +31,7 @@ export function SettingsPage() {
   return (
     <main className={styles.page}>
       <h1 className={styles.title}>{t("title")}</h1>
+      <DisplayNameCard />
       <ColourSchemeCard />
       <ThemeCard />
       <LanguageCard />
@@ -116,6 +127,127 @@ function Separator() {
     <div className={styles.separator}>
       <span>{t("separator")}</span>
     </div>
+  );
+}
+
+/**
+ * The person's display name, sent by "Save" or Enter only: a name is shown
+ * to others, so leaving the field sends nothing. Unlike the other settings
+ * the new name is not shown before the server has stored it, and a failure
+ * is shown under the field, where the text stays to be fixed. The field
+ * holds the person's text from their first edit until a save succeeds, and
+ * is read-only while one is out, so the answer cannot wipe an edit.
+ */
+function DisplayNameCard() {
+  const t = useTranslations("settings.displayName");
+  const { api, session } = useServices();
+  const user = useUser();
+  const titleId = useId();
+  const fieldId = useId();
+  const helpId = useId();
+  const invalidId = useId();
+  const [text, setText] = useState<string | null>(null);
+  const [invalid, setInvalid] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [saving, setSaving] = useState(false);
+  // A second submit may come before the disabled button is drawn.
+  const busy = useRef(false);
+
+  // A save whose answer was lost may still have been stored: the server
+  // announces the name before it answers. Once the name in force is the
+  // one typed, the failure is stale and the field follows the server again.
+  if (error !== null && text !== null && tidyName(text) === user.displayName) {
+    setError(null);
+    setText(null);
+  }
+
+  const shown = text ?? user.displayName;
+  const unchanged = tidyName(shown) === user.displayName;
+
+  const save = async () => {
+    if (busy.current || text === null || unchanged) return;
+    if (!nameLengthOk(tidyName(text))) {
+      setInvalid(true);
+      return;
+    }
+    busy.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      const response = await api.user.setDisplayName({ displayName: text });
+      if (!response.user) {
+        throw new Error("SetDisplayName answered without a user");
+      }
+      session.setUser(response.user);
+      setText(null);
+    } catch (reason) {
+      // Signed out or outdated, the app puts its own view in place of this
+      // page, so nothing set here shows.
+      setError(toApiError(reason, newTraceId()));
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  };
+
+  const describedBy = invalid ? `${helpId} ${invalidId}` : helpId;
+
+  return (
+    <Card
+      kicker={t("kicker")}
+      title={t("title")}
+      titleId={titleId}
+      description={t("description")}
+    >
+      <form
+        className={styles.field}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <label htmlFor={fieldId} className={styles.optionLabel}>
+          {t("label")}
+        </label>
+        <div className={styles.nameRow}>
+          <input
+            id={fieldId}
+            type="text"
+            autoComplete="nickname"
+            className={styles.nameInput}
+            value={shown}
+            readOnly={saving}
+            aria-invalid={invalid || undefined}
+            aria-describedby={describedBy}
+            onChange={(event) => {
+              setText(event.target.value);
+              setInvalid(false);
+              setError(null);
+            }}
+          />
+          <button
+            type="submit"
+            className={controls.button}
+            disabled={saving || unchanged}
+          >
+            {saving ? t("saving") : t("save")}
+          </button>
+        </div>
+        <p id={helpId} className={styles.help}>
+          {t("help")}
+        </p>
+        {invalid && (
+          <p id={invalidId} className={styles.invalid}>
+            {t("invalid")}
+          </p>
+        )}
+        {error && (
+          <div role="alert">
+            <ErrorDetails error={error} />
+          </div>
+        )}
+      </form>
+    </Card>
   );
 }
 

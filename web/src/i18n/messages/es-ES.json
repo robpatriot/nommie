@@ -440,6 +440,16 @@
   "settings": {
     "title": "Ajustes",
     "separator": "o",
+    "displayName": {
+      "kicker": "Perfil",
+      "title": "Nombre visible",
+      "description": "El nombre que ven los demás jugadores en la mesa y en la sala.",
+      "label": "Tu nombre",
+      "help": "De 1 a 20 caracteres.",
+      "invalid": "Un nombre tiene de 1 a 20 caracteres.",
+      "save": "Guardar",
+      "saving": "Guardando…"
+    },
     "colourScheme": {
       "kicker": "Pantalla",
       "title": "Esquema de colores",
