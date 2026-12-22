@@ -532,7 +532,8 @@ func wantLabel(t *testing.T, image string) {
 
 // Criteria 13 and 14: real builds, from a copy of the working tree that
 // differs from it by a comment in Caddy's Dockerfile, so that Caddy's tag is
-// the test's own and its layers still come from the cache.
+// the test's own and its layers come from the build cache when one is warm:
+// locally, but not in CI's release-publishing job, which builds nothing first.
 func TestReleaseBuildImagesPublic(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)

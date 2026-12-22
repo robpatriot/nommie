@@ -42,25 +42,31 @@ exit codes.
 
 ## End to end
 - The area `e2e` is the whole app as deployed, tested from outside. It runs
-  against local staging (`docs/deployment.md`), and has four parts:
+  against local staging (`docs/deployment.md`), and has five parts:
   - `--deploy`: the staging check, the tests of `internal/stagingcheck`,
     which deploy the stack and check it as a whole.
   - `--browser`: real browsers, with Playwright, in `web/e2e/`: two
     rounds of a game (`docs/game-room.md`), with a player on each backend,
     and the tests of network faults, which cut
     one person's path to the site (`docs/live-state.md`, "Testing").
-  - `--release`: the release test, real deploys of versions, a rollback
-    among them, each through its commit's own deployer started under the
-    version's name, from a temporary repository made from the working tree, and the publishing scripts
-    against a real registry in a container on loopback. It runs only when
-    named, and alone; at its end it deploys again the tag staging ran
-    before. Its second deploy, an ordinary one that replaces both
+  - `--release`: the release test, `TestReleaseDeployVersions`, real
+    deploys of versions, a rollback among them, each through its commit's
+    own deployer started under the version's name, from a temporary
+    repository made from the working tree. It runs only when named, and
+    alone; at its end it deploys again the tag staging ran before. Its second deploy, an ordinary one that replaces both
     backends, is made under a game in play: two people, each on streams
     of their own, and two AI players. It checks that every stream is cut
     and back within two seconds, the game never stalls, every call is
     answered by a backend, no move is lost or made twice, enough moves
     are answered while old and new backends serve together, and no new
     backend takes a call before it is healthy.
+  - `--publishing`: the other release tests, `TestRelease…` less the
+    deploy test, of the scripts that build, publish, pull and list images
+    and versions, against a real registry in a container on loopback. They
+    use no staging: the part neither resets nor starts it. It runs only
+    when named, and alone, at most four tests at once. A new test that
+    deploys goes inside `TestReleaseDeployVersions`: one beside it would
+    run under `--publishing`, with no staging.
   - `--monitoring`: the tests of monitoring (`docs/monitoring.md`), in
     `internal/stagingcheck` behind the build tag `monitoring`, named
     `TestMonitoring…`. They start monitoring beside local staging, check
@@ -81,9 +87,10 @@ exit codes.
   documents and the Claude Code setup alone, which runs only
   `scripts/check-no-plans` and `scripts/check-doc-paths`
   (`.github/workflows/ci.yml`).
-- CI's `release-test` job runs `--release` on a push to `main` that changes
-  code, and never on a pull request: it is slow, and a commit's images are
-  published only once its run has passed it (`docs/deployment.md`,
+- CI's `release-test` job runs `--release`, and its `release-publishing`
+  job `--publishing`, at the same time, on a push to `main` that changes
+  code, and never on a pull request: they are slow, and a commit's images
+  are published only once its run has passed both (`docs/deployment.md`,
   "Publishing").
 - CI's `monitoring` job runs `--monitoring` on a push to `main` that
   changes code, and never on a pull request. No other job needs it, and it
@@ -124,11 +131,13 @@ exit codes.
   test's with `//go:build staging && release`, so that `--deploy` leaves it
   out. The staging check's tests
   redeploy, so none runs in parallel, and each leaves two healthy backends
-  on the tag it found. The release tests run in parallel, all but
-  `TestReleasePullImages`, which stops its registry and wants its port to
-  stay free: only `TestReleaseDeployVersions` deploys, and each of the
-  others has a registry and image tags of its own. A new release test that
-  deploys goes inside that one.
+  on the tag it found. `TestReleaseDeployVersions`, the one release test
+  that deploys, runs alone under `--release`. The others run under
+  `--publishing`, in parallel, all but `TestReleasePullImages`, which
+  stops its registry and wants its port to stay free; each has a registry
+  and image tags of its own. A new release test that deploys goes inside
+  `TestReleaseDeployVersions`, and `scripts/test` names that test in both
+  parts, so a rename is made there too.
 - These tests alone may wait on real time, because they watch real
   containers and a real browser. Each wait has a limit.
 

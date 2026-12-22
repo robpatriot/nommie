@@ -35,7 +35,7 @@ checkout serve local staging, CI and emergencies.
 | `status`, `values`, `resume`, `lock` and `poll` in `deploy/scripts/` | What the deployer's commands run, from a checkout |
 | `deploy/scripts/monitoring <environment> up\|down\|logs` | Starts, stops or reads the environment's monitoring, which no deploy touches (`docs/monitoring.md`) |
 | `scripts/publish-images <commit>`, `scripts/publish-version <version>` | Publish a commit's images, and add a version to them; run by CI |
-| `scripts/test e2e` | Resets local staging, starts it with two backends and runs the end-to-end tests: `--deploy` the staging check alone, `--browser` the browser test alone; `--release`, named alone, deploys versions (`docs/testing.md`) |
+| `scripts/test e2e` | Resets local staging, starts it with two backends and runs the end-to-end tests: `--deploy` the staging check alone, `--browser` the browser test alone; `--release`, named alone, deploys versions; `--publishing`, named alone, tests the publishing scripts and starts no staging (`docs/testing.md`) |
 | `scripts/check-environments` | Checks that the stacks differ only where they may; `scripts/lint` runs it |
 | `scripts/check-removals [base]` | Checks that the queries of the highest full version, or of the base named, compile against the schema; `scripts/lint` runs it |
 | `scripts/fetch-release-tag` | Fetches the tag of origin's highest full version alone, for the check above; CI runs it before the lint |
@@ -528,7 +528,7 @@ the images `staging-build` built and `staging-deploy` and
 `staging-browser` tested, and builds nothing. A published image is
 therefore the proof that CI passed, and is the only one a deploy asks
 for. A merge is no evidence: work merges before `release-test`, which
-deploys versions on local staging, has run. A commit
+deploys versions on local staging, and `release-publishing` have run. A commit
 that changed documents alone has no images. GHCR now and then fails a push
 with "unknown blob", a fault of its own: run the `publish` job again, which
 pushes only what is missing.
