@@ -45,12 +45,12 @@ CI has.
   `UpMakesTheMissingSecret`; most of each other large test is waiting for
   a line to reach Loki.
 - **End to end:** building the images once, then two jobs at once, each
-  starting staging from them: one runs the Go deploy check, one test
-  after another and mostly waits for Swarm to settle; the other the
-  browser tests, paced by the slowest of the network-fault tests, which run
-  at once beside the two-backend game test, each on a worker of its own.
-  Each end-to-end job resets and starts staging afresh, four times on
-  `main`.
+  starting staging from them. The deploy job's tests run in series on one
+  stack, and five of them run real deploys that mostly wait for Swarm. The
+  browser tests run at once, each on a worker of its own; the slowest waits
+  on the app's silence limit and on Chromium's dead-connection check, so
+  most of its time is waiting, not rendering. Both jobs take about the same
+  time, so the staging path is set by both.
 - **Backend:** the unit tier is paced by `internal/deployscripts` ahead of
   `internal/ai`, and takes several times as long with an empty build
   cache; the integration tier is paced by `internal/api`. On CI the step
@@ -60,13 +60,13 @@ CI has.
 
 ## Next
 
-- The end-to-end jobs. `staging-browser` sets the pace of every pull
-  request, after `staging-build`. In it:
-  - Not yet looked into: starting staging within the test step; the
-    job's setup steps before it, Go's among them, which it may not need;
-    the compression of the images' artifact, upload and download; and
-    `scripts/build-images` in `staging-build`.
-  `release-test` holds up only `main`, and only once staging is faster.
+- **The staging path.** `staging-build`, then the slower of
+  `staging-deploy` and `staging-browser`, sets the merge time, and
+  `backend-tests` is close behind. Open:
+  - Whether `staging-browser` needs Go's setup, which costs a few seconds.
+  - The compression of the images' artifact, upload and download.
+  - Starting staging within the test step.
+- `release-test` holds up only `main`, and only once staging is faster.
 - **Integration tier.** A test AI player for
   `TestAIDueFollowsTheSeatToActThroughAGame` in `internal/gameservice`,
   for determinism, not speed. It plays one person against three AI
@@ -95,6 +95,13 @@ CI has.
   run, and correct the three figures. The cap of 150 and
   `max_connections=500` leave room for double.
 
+- **Coverage against time on the staging path.** Dropping the deploy test
+  that reloads Caddy with a changed Caddyfile saves its time from the deploy
+  job only; the browser job would then set the pace. Dropping the
+  dead-connection browser test saves little, since the browser step is
+  mostly waiting. Each removal loses a check that no other test makes, so
+  each is a decision to raise first.
+
 ## Tried and set aside
 
 Reopening any of these is a decision to raise first.
@@ -122,6 +129,16 @@ Reopening any of these is a decision to raise first.
   lines through a restart.
 - **Shorter health-check intervals for monitoring**, to come up faster:
   more frequent checks in production for a test's sake.
+- **Caching base images between CI runs.** The saving is small, and a
+  cache keyed on our own files keeps an upstream security update out of
+  our builds until those files change. A weekly key limits that, but the
+  saving is still small, so it is not worth the staleness.
+- **Building the Go binaries on the runner, outside Docker.** It would
+  remove most of the backend and fake identity provider compiles from the
+  build, but the images would no longer be built from their pinned Go
+  image, two build paths would have to agree, and it changes how images
+  are made, which needs an ADR. Rejected for these costs; reopening it
+  needs a decision first.
 
 ## Ways to measure
 
