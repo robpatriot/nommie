@@ -3,8 +3,8 @@ paths: "docs/**/*.md"
 ---
 # Documentation rules
 
-Apply to everything under `docs/` except `docs/setup/` and `docs/adr/`,
-whose own `README.md` holds its rules.
+Apply to everything under `docs/` except `docs/adr/`, whose own
+`README.md` holds its rules, and the two open-work files.
 
 - A document describes one topic: how it works in the codebase now, or,
   in a document of its own, what may be built later. No history.
@@ -13,7 +13,7 @@ whose own `README.md` holds its rules.
 - Keep documents short and dense. Include code only where it clarifies an
   interface, invariant or data structure.
 
-Everywhere, `docs/setup/` included:
+Everywhere, the open-work files included:
 
 - An edit leaves no trace of itself. Remove a finished item instead of
   marking it done, and write what is true now without "no longer", "now",
@@ -24,7 +24,7 @@ Everywhere, `docs/setup/` included:
   holds only traps with no single place in the code, at most about a dozen
   of them.
 
-`docs/setup/` files hold the present state of a track, what comes next, the
+`docs/open-work.md` and `docs/open-work-ai.md` hold what comes next, the
 open points and the latest measurements. They keep no record of what was
 built or tried: that is the code, the git history or an ADR. An option
 rejected that is not to be reopened without asking is an open point, and

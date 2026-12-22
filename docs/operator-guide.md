@@ -166,9 +166,17 @@ adding one.
 Take it down as above, then:
 
 ```
-docker volume rm nommie-staging_postgres-data
-deployer up staging
+for i in $(seq 60); do
+  [ -z "$(docker ps -aq --filter volume=nommie-staging_postgres-data)" ] && break
+  sleep 1
+done
+docker volume rm nommie-staging_postgres-data && deployer up staging
 ```
+
+`down` returns before Swarm has removed Postgres's container, and the volume
+cannot be removed while a container holds it: the loop waits up to a minute
+until none does. If one still holds it, the removal fails and says so, and
+nothing is deployed.
 
 To start on another version, `deployer up staging vX.Y.Z`.
 

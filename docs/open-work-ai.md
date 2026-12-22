@@ -1,4 +1,4 @@
-# Future ideas: the AI players
+# Open work: the AI players
 
 Ideas for making the AI players stronger, none of them planned, with the
 rules that work on the players keeps. The order under "What next, in
@@ -258,14 +258,79 @@ exact bid distributions and an aim of the lead over the best rival. No AI
 player targets an individual opponent, so the aim of a lead over the best
 rival could enter only late in a game, as a chance of winning.
 
-## What the AI players would need from the simulator
+## The simulator
 
-As an item needs it:
+`docs/simulator.md` describes what is built. Nothing more is built until
+work on a player is blocked for want of it. In rough order:
 
-- how often a bid that led the bidding was then outbid, by hand size, the
-  tricks left unclaimed and the number still to bid;
-- the games a player lost, to replay;
-- for styles: how high each player bids, what it chooses as trump and how
-  often it leads trumps;
-- one command that measures many candidates against one baseline and
-  prints one row for each, wanted when tuning means hundreds of runs.
+1. **Unpack**, for diagnosing a loss: `simulator unpack <run> <game>`.
+   It refuses unless the build matches the header, replays the game and
+   refuses unless its scores match the record. It writes a public layer
+   (every deal, bid, trump choice, card and trick winner, and each round's
+   score) and a private layer (at each decision, the view the player was
+   given and the score it gave each legal choice). Text for a person or a
+   language model, and JSON for tools; a round can be selected. First, a
+   plain dump of one game, short by default; the scores wait until a player
+   needs them.
+2. **Outliers:** the games a player lost, and those furthest from its own
+   average, as the games to unpack. Once deals are replayed, the measure is
+   the score less what others made in the same seat with the same cards.
+3. **More measures,** counted during a run like the bid table: how often a
+   bid that led the bidding was then outbid, by hand size, tricks left
+   unclaimed and the number still to bid; and for styles, how high each
+   player bids, what it chooses as trump and how often it leads trumps.
+4. **Saved runs over time:** named fixed line-ups for regression checks,
+   and a line-up's results over time. An earlier version is compared through
+   its saved run on the same master seed, since one program holds one
+   version of the code.
+5. **An opponent pool:** a named list of players from which the other seats
+   are drawn by the seed, recorded in the header and never changed under its
+   name. Results are compared only within one pool. It holds the current best
+   player, crude players and, once they exist, the memory levels. The work
+   on the players chooses its members, and whether the random player is
+   one: Reckoner beat it in 149 games of 150, so such tables say little.
+6. **Batches:** switch-off (the full player less one idea, for each idea) and
+   build-up (the bare player plus one idea), and a sweep over one or two
+   settings, shown side by side, one row for each candidate against one
+   baseline. Wanted when tuning means hundreds of runs. A winner is
+   confirmed on a different master seed.
+7. **Replayed deals within a run:** the same cards under each arrangement.
+   Worth building when a player is slow enough that games are scarce.
+8. **The memory dial:** any player at any memory setting, perfect included,
+   set for each seat and recorded in the header.
+
+A reference player built from the Heuristic player with the simulator is
+not built.
+
+The player interface would need:
+
+- **The scores behind a decision,** for unpack: a function in `internal/ai`,
+  beside `TakeTurnWith`, that takes the same state and players and returns
+  the scored choices for the move due. It builds the view and derives the
+  seed as the real move does, so the scores are those the move was chosen
+  from. A player with no scores to offer, such as the random player, returns
+  none.
+- **Memory as a dial outside the player.** `PlayingView` holds completed
+  tricks exactly, so a forgotten card cannot be expressed. A view type that
+  can say "not remembered" is needed; until then every player has perfect
+  memory.
+
+The engine needs no change.
+
+Rejected, not to be reopened without asking:
+
+- Seating at random. The fixed pattern balances exactly.
+- Running until a result is significant, or a mode that plans the number
+  of games. The margin says what a run showed.
+- Every combination of ideas in an ablation. The cost doubles with each idea.
+- An automatic optimiser. A sweep comes first.
+- Rating scales such as Elo. Direct differences with margins say more.
+- One player object living through a game. Players stay stateless, as in
+  production.
+- A separate analysis script. One program, one language.
+- Output options such as compression, two formats or detail levels. One
+  format.
+- A single headline measure. Win share and score are both shown, and a
+  disagreement between them is a finding.
+- A time limit on a decision. Decisions are bounded by counted work
+  (ADR 0054), so runs replay identically.

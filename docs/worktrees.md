@@ -159,7 +159,10 @@ drops each test's own copy, in the same form.
 - A test run creates its databases under a random run name and drops them
   as it exits, so runs in one checkout or in several never meet
   (`docs/testing.md`).
-- A run that is killed outright leaves its databases behind.
+- A run that is killed outright (`kill -9`, a closed terminal that takes
+  the shell with it) leaves its databases behind, as does a run in flight
+  when Postgres restarts. A run that starts while Postgres recovers from a
+  restart fails at once.
   `just db-prune` drops test databases older than a day that nothing is
   connected to; `--older-than 2h` sets another age. An age under an hour is
   refused, because nothing is connected to the template of a run under way
@@ -291,3 +294,34 @@ holds the folder the command was run from. A name that is not a worktree
 stops the command before anything is removed. Exit code 3 means
 GitHub or the remote could not be consulted, or gave an unclear answer;
 nothing is removed.
+
+## Known limits
+
+- A machine under the load of many runs can push a test past one of its
+  real-time bounds (the three-second session look-up, the ten-second
+  start-up check). Two runs at once stay within them, and a run does not
+  limit how many packages it tests at once.
+- `scripts/dev-env` trusts the slug and offset in `.env.worktree` to be
+  unique, which only `scripts/worktree setup` ensures.
+- Nothing refreshes a worktree's `.env` after it is copied. `clean` treats
+  it as disposable only while it matches the main checkout's `.env` or
+  `.env.example`, so a change to the main checkout's `.env` during a
+  stream's life makes `clean` refuse the worktree. The refusal is wanted
+  when the stream edited its `.env`, since those edits may belong in the
+  main checkout. When `clean` refuses over `.env`, compare the two files:
+  if the worktree's copy is only out of date, delete it and run `clean`
+  again; if it holds a change worth keeping, copy that to the main checkout
+  first.
+
+## Claude Code and worktrees
+
+- **Claude Code's own worktree support is not used.** It places worktrees
+  in a `worktrees` folder under `.claude` and no setting moves them; only a
+  `WorktreeCreate` hook can, and that changes every native worktree
+  feature. `CLAUDE_PROJECT_DIR` stays at the folder a session started in
+  even after it enters a worktree, and the format hook and the test
+  engineer's edit guard depend on it: so a stream's session is started in
+  its worktree, never switched into it.
+- **Auto memory is shared** with a worktree beside the repository's folder,
+  and a session started in a worktree loads that worktree's `CLAUDE.md` and
+  rules.

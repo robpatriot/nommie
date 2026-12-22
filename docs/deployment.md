@@ -413,6 +413,10 @@ must create services and containers, and whoever can do that can mount the
 host's disk. Neither listens on any port: a deployer is started, by a person
 or the poller, and exits; the poller only asks the registry and Docker.
 
+`docker stack deploy` ignores an option it does not support, such as
+`security_opt`, with only a warning: confirm a container's hardening with
+`docker inspect`.
+
 ## A new database before go-live
 
 While the schema is edited in place before go-live, a goose migration that

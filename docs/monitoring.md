@@ -122,6 +122,10 @@ everything else the socket shows: one host may hold several environments.
 The site check's short-lived container is not kept, since its output is in
 the deploy's own log.
 
+The stacks log with Docker's `json-file` driver, where Docker's default on
+a host may be `local`. The automatic deploy's container sets none, and
+Alloy reads it through the API all the same.
+
 Each line carries two labels:
 
 - `stack`: the stack's name, such as `nommie-staging` or
