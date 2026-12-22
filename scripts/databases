@@ -74,7 +74,6 @@ SLUG_RE='[a-z][a-z0-9_]{0,19}'
 RUN_RE='[a-z0-9]{8}'
 ROLE_RE='(template|shared|[a-z0-9]{12})'
 
-# One run holds some 45 test databases at its peak.
 DEFAULT_CAP=150
 DEFAULT_MAX_AGE=1d
 # No run lasts this long, so a database this old belongs to none.

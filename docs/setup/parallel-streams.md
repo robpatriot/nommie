@@ -38,8 +38,6 @@ reads to know a merge is set.
   start-up check), though two runs at once did not. Limiting how many
   packages a run tests at once was considered and not done: two overlapping
   runs peaked at a load of 12 on 16 cores.
-- One integration run peaks at about 60 connections and 45 databases on 16
-  cores. Both grow with the number of cores, since tests run in parallel.
 - `scripts/dev-env` trusts the slug and offset in `.env.worktree` to be
   unique, which only `scripts/worktree setup` ensures.
 - A worktree's `.env` is copied from the main checkout's when the worktree

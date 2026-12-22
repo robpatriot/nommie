@@ -7,8 +7,7 @@ services:
       POSTGRES_PASSWORD: nommie
       POSTGRES_DB: nommie
     # Every checkout on the machine shares this server, and their test runs
-    # overlap. One run holds some sixty connections at its peak; the stock
-    # limit of 100 fails the second.
+    # overlap: the stock limit of 100 connections is too few for them.
     #
     # The server does not wait for the disk to confirm a write. An integration
     # run makes several hundred such requests a second, and a drive that

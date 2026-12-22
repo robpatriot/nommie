@@ -92,14 +92,6 @@ CI has.
 
 - Whether the server should leave small answers uncompressed in production
   (`connect.WithCompressMinBytes`): a change of behaviour.
-- A run's peak of test databases and connections. `scripts/databases`,
-  `deploy/compose.dev.yaml` and `docs/worktrees.md` give about 45 and about
-  sixty, measured while the batches ran one after another. With them at
-  once, a 4-core cloud session peaked at about 20 and 32. On the
-  development machine the peak may approach the sum of the two batches':
-  measure it there, sampling `pg_database` and `pg_stat_activity` during a
-  run, and correct the three figures. The cap of 150 and
-  `max_connections=500` leave room for double.
 
 - **Coverage against time on the staging path.** Dropping the deploy test
   that reloads Caddy with a changed Caddyfile saves its time from the deploy
