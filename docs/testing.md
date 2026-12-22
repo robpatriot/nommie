@@ -75,7 +75,7 @@ exit codes.
     stop it and remove its volumes, as a run resets local staging's own
     data. The tests that need monitoring stopped are in
     `monitoringstopped_test.go`, which sorts last, so that a run brings
-    monitoring up from nothing only twice; each test still sets the state
+    monitoring up from nothing only once; each test still sets the state
     it needs, so any one runs alone. It runs only when named, and alone,
     one test at a time.
 - `scripts/test e2e` runs the first two. It resets local staging and starts it with
