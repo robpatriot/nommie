@@ -90,7 +90,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	notifier := notify.New(pool, log)
 	background.Go(func() { notifier.Listen(ctx) })
 
-	games := gameservice.New(pool, log)
+	games := gameservice.New(pool, log, nil)
 	aiTurns := aiturns.New(games, notifier, log)
 	// A server that stopped between a change and the AI move that follows
 	// it left the game waiting. Serving does not wait for this.

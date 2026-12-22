@@ -73,20 +73,6 @@ CI has.
   `backend-tests` is close behind. Open:
   - Whether `staging-browser` needs Go's setup, which costs a few seconds.
   - Starting staging within the test step.
-- **Integration tier.** A test AI player for
-  `TestAIDueFollowsTheSeatToActThroughAGame` in `internal/gameservice`,
-  for determinism, not speed. It plays one person against three AI
-  players, for up to 2,000 moves, until it has seen every kind of
-  hand-over between them, and the person moving twice in a row needs the
-  AI players to win a bid or a trick. The agreed approach: a test AI player
-  with simple, known behaviour, kept in test code, and the game service
-  taking the players of AI moves as a dependency of its constructor, passed
-  to `ai.TakeTurnWith`; production passes none and plays every seat by its
-  labels. The list of personalities a host can choose is not changed. The
-  whole-game API test and the AI's own tests keep the real AI players. Find
-  the tests of this kind and propose the change before starting it. The
-  `advanceUntil` callers in that package wait for something a move or two
-  away and need no change.
 
 ## Open
 

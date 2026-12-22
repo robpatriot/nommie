@@ -149,7 +149,7 @@ func TestAStartSetsAIDueExactlyWhenAnAIBidsFirst(t *testing.T) {
 // game has none. The rounds skipped repeat what these hold.
 func TestAIDueFollowsTheSeatToActThroughAGame(t *testing.T) {
 	t.Parallel()
-	e := newEnv(t)
+	e := newEnvWith(t, firstAllowed{})
 	id, users, c := e.aiDueStart(1)
 	human := users[0]
 	e.requireAIDue(id, human, c, "the start")
@@ -181,17 +181,16 @@ func TestAIDueFollowsTheSeatToActThroughAGame(t *testing.T) {
 		}
 		t.Fatal("the wanted point was not reached in 2000 moves")
 	}
-	// The person moving twice in a row needs them to win a bid or a trick,
-	// which one round need not hold.
+	// Every seat bids its first allowed bid, so the highest bids in each of the
+	// first four rounds are equal, and equal bids go to the earliest bidder,
+	// the seat left of the dealer, who chooses trump and leads. The dealer
+	// moves one seat each round, so the person sits left of the dealer in one
+	// of the first four rounds, and that round holds every case. The play
+	// stops after four rounds at the latest, and any case not seen by then is
+	// reported before the last round can supply it.
 	play(func(v engine.View) bool {
-		return roundsCompleted(v) >= 1 && humanThenAI > 0 && humanThenHuman > 0 && aiThenAI > 0 && aiThenHuman > 0
+		return roundsCompleted(v) >= 4 || (roundsCompleted(v) >= 1 && humanThenAI > 0 && humanThenHuman > 0 && aiThenAI > 0 && aiThenHuman > 0)
 	})
-	id = e.copyOf(id, engine.Rounds)
-	play(isFinished)
-
-	if v := e.view(id, human); v.AIDue {
-		t.Error("a finished game has AIDue")
-	}
 	for name, n := range map[string]int{
 		"a human move that left an AI next":   humanThenAI,
 		"a human move that left a human next": humanThenHuman,
@@ -199,8 +198,14 @@ func TestAIDueFollowsTheSeatToActThroughAGame(t *testing.T) {
 		"an AI move that left a human next":   aiThenHuman,
 	} {
 		if n == 0 {
-			t.Errorf("the moves played held no case of %s", name)
+			t.Errorf("the first four rounds held no case of %s", name)
 		}
+	}
+
+	id = e.copyOf(id, engine.Rounds)
+	play(isFinished)
+	if v := e.view(id, human); v.AIDue {
+		t.Error("a finished game has AIDue")
 	}
 }
 

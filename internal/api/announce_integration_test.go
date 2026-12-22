@@ -67,7 +67,7 @@ func newAnnouncedEnv(t *testing.T) (*gameEnv, *announced) {
 		Log:      slogTo(logs),
 		Auth:     acc.svc,
 		Accounts: account.New(acc.pool),
-		Games:    gameservice.New(acc.pool, discard()),
+		Games:    gameservice.New(acc.pool, discard(), nil),
 		Notifier: notifier,
 		AITurns:  noAITurns{},
 		Limits:   api.Limits{Calls: gameLimit, SignIn: gameLimit},

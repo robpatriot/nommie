@@ -62,7 +62,7 @@ func newStreamEnvLimited(t *testing.T, limits api.Limits) *streamEnv {
 func (s *streamEnv) serve(log *slog.Logger) (nommiev1connect.GameServiceClient, string) {
 	s.t.Helper()
 	n := notify.New(s.acc.pool, discard())
-	games := gameservice.New(s.acc.pool, discard())
+	games := gameservice.New(s.acc.pool, discard(), nil)
 	lobby := lobbystream.New(games, n, s.stopping, discard())
 	ctx, cancel := context.WithCancel(context.Background())
 	var running sync.WaitGroup
