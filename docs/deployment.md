@@ -623,9 +623,12 @@ passed to the registry for its token.
 #### Rolling back
 
 A rollback is a new version tagged on an earlier commit, deployed by its
-own deployer, which runs the older commit's scripts. It goes one deploy
-back only, and the database is not rolled back: the earlier backends run on
-the schema as it is.
+own deployer, which runs the older commit's scripts. The database is not
+rolled back: the earlier backends run on the schema as it is. One version
+back is always safe, since a removal waits one release; further back is
+safe only when nothing the earlier version reads was removed since, which
+`scripts/check-removals <that version>`, in a checkout of the version
+running, checks (below).
 
 If the backends' update then fails, Swarm restores the newer backends and
 the older front end stays published, which the deploy says. A newer backend

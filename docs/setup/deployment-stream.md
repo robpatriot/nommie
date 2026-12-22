@@ -21,7 +21,7 @@ The deployer's command `deploy` is `up`, with no alias. Public staging's
 poller runs a deployer from before, which starts the next version with
 `deploy`, so that automatic deploy fails. Deploy the first version that
 has `up` by hand, in the long form `docs/operator-guide.md` gives under
-"Before you start" with `up staging`, then `resume`. A rollback across that
+"Setting up" with `up staging`, then `resume`. A rollback across that
 version is done the same way.
 
 The deploy's report (`docs/deployment.md`, "The deploy's report") adds the
@@ -97,7 +97,3 @@ Points to check or propose while building step 13:
   limits, and that the host's router forwards the ports rather than
   proxying them. If host mode fails, Caddy runs outside Swarm in front of
   the stack; leaving Swarm is not the fallback.
-- Swarm's ports, after the `docker swarm init` of `docs/deployment.md`,
-  autolock off: 2377/tcp and 7946/tcp and udp listen on loopback alone;
-  4789/udp (VXLAN) listens on every address whatever `init` is given. A
-  firewall rule drops 4789/udp from outside.
