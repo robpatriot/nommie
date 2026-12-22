@@ -10,6 +10,13 @@ host cannot be reached for now, and the improvements to the deployment
 process are done. Step 13 comes next, once the production host can be
 reached.
 
+Public staging's stored values lack `SITE_POLL_INTERVAL`, which a deploy
+requires: store them again with it before the next version is tagged, or
+the poller's deploy of that version is refused and not tried again. Store
+them with `deploy/scripts/values staging set` from a checkout of `main`:
+the running version's deployer refuses a variable its example does not
+list, and the deployers that would accept it are not yet tagged.
+
 Step 13 sets up production, puts the first version live there by hand, and
 confirms steps 10 to 12 on it.
 

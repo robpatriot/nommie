@@ -25,8 +25,9 @@
 #   - has a value holding a quote or a carriage return: a file written for
 #     the shell would otherwise change its meaning unnoticed;
 #   - has a line of any other form;
-#   - gives SITE_DEPLOYS other than poll or manual, or SITE_ACCEPTS other
-#     than candidates or releases.
+#   - gives SITE_DEPLOYS other than poll or manual, SITE_ACCEPTS other
+#     than candidates or releases, or SITE_POLL_INTERVAL other than a whole
+#     number above 0.
 #
 # Exit: 0 done, 1 refused or failed (show: nothing stored), 2 usage error.
 set -euo pipefail
@@ -104,6 +105,9 @@ for variable in "${listed[@]}"; do
     match=0
     for word in "${allowed[@]}"; do [ "$word" != "${given[$variable]}" ] || match=1; done
     [ $match -eq 1 ] || faults+=("$variable is ${words[$variable]// / or }, not ${given[$variable]}")
+  elif [ "$variable" = SITE_POLL_INTERVAL ] && [ -n "${given[$variable]}" ] &&
+    ! [[ ${given[$variable]} =~ ^[1-9][0-9]*$ ]]; then
+    faults+=("SITE_POLL_INTERVAL is a whole number of seconds above 0, not ${given[$variable]}")
   fi
 done
 if [ ${#faults[@]} -gt 0 ]; then

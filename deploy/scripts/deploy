@@ -170,10 +170,12 @@ case $env_name in
         faults+=("$name is empty")
       fi
     done
-    # The values that take one of a few words, as deploy/scripts/values checks
-    # them.
+    # The values that take one of a few words, or a number, as
+    # deploy/scripts/values checks them.
     case ${SITE_DEPLOYS:-} in poll | manual | '') ;; *) faults+=("SITE_DEPLOYS is poll or manual, not $SITE_DEPLOYS") ;; esac
     case ${SITE_ACCEPTS:-} in candidates | releases | '') ;; *) faults+=("SITE_ACCEPTS is candidates or releases, not $SITE_ACCEPTS") ;; esac
+    [[ ${SITE_POLL_INTERVAL:-} =~ ^([1-9][0-9]*)?$ ]] ||
+      faults+=("SITE_POLL_INTERVAL is a whole number of seconds above 0, not $SITE_POLL_INTERVAL")
     if [ ${#faults[@]} -gt 0 ]; then
       log "the values stored for $env_name are not complete: ${faults[*]}." \
         "Store them again with deploy/scripts/values $env_name set < <file>, or the deployer's values $env_name set"

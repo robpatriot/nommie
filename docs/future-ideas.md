@@ -155,30 +155,6 @@ poller's log and the kept container of the last automatic deploy
   fed by the poller must take its silence for the fault, or read the state
   from outside it, as `status` does.
 
-## A poll interval to suit how often versions come
-
-**The problem.** The poller asks the registry for its list of versions
-every 60 seconds, in every environment: over half a million looks a year.
-Once development settles, a version may come a few times a year, and
-almost every look finds nothing. Each look is small, but it is requests to
-the registry and to Docker for nothing, on a host that may be an external
-party's.
-
-**The idea.** Look far less often: an interval of hours, or one stored with
-the environment's other values (`docs/deployment.md`, "The files"), beside
-`SITE_DEPLOYS` and `SITE_ACCEPTS`, so that each environment chooses.
-`POLL_INTERVAL` already sets it; nothing gives it today.
-
-**What it must allow for.**
-
-- The interval is also the longest wait between tagging a version and its
-  deploy starting. An hour is fine for a release planned in advance; an
-  urgent fix would be deployed by hand, which needs no poll.
-- Every stored value must be written: `deploy/scripts/values` refuses a file
-  that lacks one, and `scripts/check-environments` refuses a fallback. Every
-  environment's values are then stored again before its next deploy. A
-  fixed longer interval in `deploy/stack.yaml` avoids that.
-
 ## An entry point for GitHub to call the deployer
 
 **The problem.** A poller finds a new version only at its next look, so a

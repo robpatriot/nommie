@@ -33,6 +33,7 @@ services:
   poller:
     environment:
       ACCEPTS: ${SITE_ACCEPTS:?}
+      POLL_INTERVAL: ${SITE_POLL_INTERVAL:?}
       # Not read by the poller: it shows the setting on the service, whose
       # replicas follow it.
       DEPLOYS: ${SITE_DEPLOYS:?}
