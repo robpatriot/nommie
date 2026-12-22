@@ -347,8 +347,8 @@ func TestDeployReadsOnlyTheStoredValues(t *testing.T) {
 	}
 	t.Run("empty emails are allowed", func(t *testing.T) {
 		st, res := start(t, withLine(example, emailsVariable, emailsVariable+"="))
-		if strings.Contains(res.stderr, emailsVariable) {
-			t.Errorf("the deploy complains of %s: %q", emailsVariable, res.stderr)
+		if log := withoutReport(res.stderr); strings.Contains(log, emailsVariable) {
+			t.Errorf("the deploy complains of %s: %q", emailsVariable, log)
 		}
 		if len(st.eng.calls("stack config")) == 0 {
 			t.Errorf("the deploy stopped before rendering the stack: %q", res.stderr)

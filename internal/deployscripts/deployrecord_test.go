@@ -248,7 +248,7 @@ func TestDeployStopsWhenTheNameOrTheRecordCannotBeWritten(t *testing.T) {
 				if res.code == 0 {
 					t.Fatalf("exit 0; want the deploy to stop, stderr %q", res.stderr)
 				}
-				if calls := st.eng.calls("exec "); len(calls) != 0 {
+				if calls := st.eng.caddyExecCalls(); len(calls) != 0 {
 					t.Errorf("Caddy's files were reloaded after the failure: %v", calls)
 				}
 				if stacks := st.stacksDeployed(); indexOf(stacks, "nommie-"+environment+"-publish") >= 0 {

@@ -548,7 +548,8 @@
     "sections": {
       "label": "Secciones de administración",
       "users": "Usuarios",
-      "audit": "Registro de auditoría"
+      "audit": "Registro de auditoría",
+      "deploys": "Despliegues"
     },
     "users": {
       "search": "Buscar por nombre o correo electrónico",
@@ -584,6 +585,15 @@
         "finished": "Terminada",
         "abandoned": "Abandonada"
       }
+    },
+    "deploys": {
+      "none": "Ningún despliegue ha dejado todavía un informe aquí. El próximo lo hará. 🚀",
+      "succeeded": "✅ El último despliegue, de {what}, salió bien.",
+      "failed": "❌ El último despliegue, de {what}, falló con el código de salida {code}.",
+      "manual": "Lo inició una persona.",
+      "automatic": "Se inició automáticamente, al llegar una versión nueva.",
+      "finished": "Terminó el <time>{date}</time>.",
+      "note": "Así estaban las cosas en el servidor cuando terminó:"
     },
     "only": {
       "title": "Han salido Admins y no puedes seguir el palo.",

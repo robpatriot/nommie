@@ -42,6 +42,10 @@ services:
       POSTGRES_DB: nommie
     secrets:
       - database_owner_password
+    # The deploy stores its report through psql in this container, as the
+    # restricted role (deploy/scripts/deploy). It relies on the image's
+    # `local all all trust`, written when the volume is first set up: a
+    # change to how local connections sign in stops the report being stored.
     healthcheck:
       # Over TCP, not the socket: while a new volume is being set up the
       # image runs a temporary server on the socket alone.

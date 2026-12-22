@@ -19,8 +19,11 @@
 #                        environment the images are first brought to the
 #                        host from the registry (deploy/scripts/pull-images),
 #                        whose holding them is the proof that CI passed.
-#                        --images-on-host asks no registry: every image must
-#                        be on the host already. Refused with
+#                        --images-on-host pulls nothing and asks the
+#                        registry about no image: every image must be on
+#                        the host already. Only the deploy's report asks it,
+#                        for the highest version, and reads unknown when it
+#                        cannot answer. Refused with
 #                        DEPLOY_STARTED_BY=automatic.
 #                        With a version, it hands over to that version's
 #                        deployer, since a deployer deploys only its own
@@ -127,7 +130,7 @@ hand_over() {
     image=$(cat registry)/nommie-deployer:$1
   fi
   if [ $images_on_host -eq 1 ]; then
-    log "--images-on-host: no registry is asked; $image must be on the host already"
+    log "--images-on-host: nothing is pulled; $image must be on the host already"
   elif [ "$env_name" != local ]; then
     docker pull --quiet "$image" >/dev/null || { log "$image cannot be pulled: nothing was started"; exit 1; }
   fi
@@ -179,7 +182,7 @@ case $command in
     # in what is deployed: it gives only the version recorded.
     tag=$(cat built-from)
     if [ $images_on_host -eq 1 ]; then
-      log "--images-on-host: no registry is asked; every image must be on the host already"
+      log "--images-on-host: nothing is pulled; every image must be on the host already"
     elif [ "$env_name" != local ] && [[ $tag =~ ^[0-9a-f]{40}$ ]]; then
       scripts/pull-images "$tag"
     fi

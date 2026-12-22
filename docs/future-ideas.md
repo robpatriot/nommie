@@ -121,6 +121,14 @@ carrying the trace id, and gathered by Alloy into Loki
   which points to streams that are not being closed.
 - Each of these is an optional container, so a fault in one never stops a
   deploy: production must run without them.
+- **The logs of a deploy started by a person in Loki.** Alloy keeps the
+  automatic deploy's container, whose log holds the deploy's report, and
+  drops every container it does not know. A person's `up` runs in the
+  container they start with `docker run --rm`, which has no name Alloy
+  knows, or, given a version, in `nommie-<environment>-up`, which Alloy does
+  not keep either. Keeping the latter needs only Alloy's rule; the former
+  needs a name or label in the command a person types, which nothing
+  enforces.
 - **The migration and publish jobs' lines in Loki.** Alloy reads only
   containers it finds running, every five seconds, and the jobs exit within
   a second, so a successful run's lines are lost; a failed one's reach Loki
@@ -136,24 +144,6 @@ carrying the trace id, and gathered by Alloy into Loki
   secrets included, from any container. `wollomatic/socket-proxy` matches
   each method against an anchored pattern; Tecnativa's
   `docker-socket-proxy` matches by prefix, which is that trap.
-
-## The deploy's status on the admin page
-
-**The problem.** Whether an automatic deploy ran, failed or waits behind a
-hold is seen only on the host: the deployer's `status` command, the
-poller's log and the kept container of the last automatic deploy
-(`docs/deployment.md`, "Polling").
-
-**The idea.** Show the lines `status` prints on the admin page.
-
-**What it must allow for.**
-
-- The backend holds no Docker socket, and must not: the status has to be
-  handed to it, by the poller or by something else that reads it.
-- The page cannot show a failure that takes the site down.
-- A poller that is not running cannot report itself. A page or a message
-  fed by the poller must take its silence for the fault, or read the state
-  from outside it, as `status` does.
 
 ## An entry point for GitHub to call the deployer
 

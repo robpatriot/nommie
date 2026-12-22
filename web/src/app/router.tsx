@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { AdminPage } from "../admin/AdminPage";
 import { AuditPage } from "../admin/AuditPage";
+import { DeploysPage } from "../admin/DeploysPage";
 import { UsersPage } from "../admin/UsersPage";
 import { GameRoom } from "../game/GameRoom";
 import { GuidePage } from "../guide/GuidePage";
@@ -90,6 +91,18 @@ const adminAuditRoute = createRoute({
   },
 });
 
+const adminDeploysRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin/deploys",
+  component: function AdminDeploys() {
+    return (
+      <AdminPage section="deploys">
+        <DeploysPage />
+      </AdminPage>
+    );
+  },
+});
+
 const routeTree = rootRoute.addChildren([
   lobbyRoute,
   gameRoute,
@@ -99,6 +112,7 @@ const routeTree = rootRoute.addChildren([
   adminRoute,
   adminUsersRoute,
   adminAuditRoute,
+  adminDeploysRoute,
 ]);
 
 /** The app's pages. Without a history, it follows the browser's address. */

@@ -356,6 +356,36 @@ Caddy serves before it replaces `index.html`, so no page names a file not yet
 there or half written. A page loaded before the deploy still names its own
 build's files, so they stay for thirty days after the build is replaced.
 
+### The deploy's report
+
+As it ends, if it held the lock, every deploy writes its report, whether it
+succeeded or failed, and whoever started it: how it ended, its exit
+code, who started it (`manual` or `automatic`), the tag and the version it
+deployed, and what `deploy/scripts/status` then prints. The admin page
+shows it (`docs/admin.md`, "The deploys"). It replaces the one row of the
+table `deploy_report`, through `psql` run in Postgres's own container with
+`docker exec`, as the restricted role `nommie_app`: the image lets a
+connection from inside the container sign in as any role with no password
+(`local all all trust`, written when the volume is first set up), so the
+deployer needs no client and no secret. Each value is a `psql` variable,
+never part of the statement. The report is printed to the deploy's log
+too, each line marked `report:`, so an automatic deploy's reaches Loki
+with its container's log. There the emails of `SITE_ADMIN_EMAIL` and
+`SITE_ALLOWED_EMAILS` are masked, `alex.smith@example.com` as
+`a***@example.com`; a `*@domain` entry is kept.
+
+The lock is released before the report is written: the report may take
+longer than the 10 seconds `docker stop` allows before it kills the
+deploy, and a lock left held never expires. A second `INT` or `TERM` while
+the deploy ends is ignored. Storing the report never changes how the
+deploy ends: a report that cannot be stored (no running Postgres, `psql`
+failing, or `REPORT_TIMEOUT`, 30 seconds, passed) is logged, and the exit
+code is as it would have been. `status` has the same limit and gives the
+registry 15 of those seconds (`REGISTRY_TIMEOUT`), past which `highest:`
+reads `unknown`. A deploy that ends before it holds the lock writes
+nothing, and one killed outright writes nothing: the row keeps the report
+before it, with its time.
+
 ## What Caddy serves
 
 `deploy/Caddyfile` serves every environment; its address comes from the
@@ -449,7 +479,7 @@ folder, run once and exiting. It deploys the images of the tag it was built
 with, whatever name it was started under, so its scripts, the stack files
 and the images always belong to one commit. For a public environment it
 first brings them to the host with `deploy/scripts/pull-images`; for `local`,
-or a deployer built from uncommitted work, it asks no registry. A version
+or a deployer built from uncommitted work, it pulls nothing. A version
 tagged before the deployer existed, up to `v2026.12.6`, has none, and cannot be
 deployed.
 
@@ -549,8 +579,8 @@ never ran, so its record is removed and the next look tries again. After a
 deploy by hand of an older version and `resume`, the site stays there
 until a newer version is tagged.
 
-Nothing sends a message when an automatic deploy fails. `status` and the
-poller's log say what happened, and the deploy's container is kept, for its
+Nothing sends a message when an automatic deploy fails. The admin page's
+Deploys tab, `status` and the poller's log say what happened, and the deploy's container is kept, for its
 exit code and log, until the next automatic deploy. The poller logs a line
 only when what it finds changes.
 
@@ -606,9 +636,11 @@ when the page asks to reload and gets itself again until the next deploy.
 
 When the registry cannot serve the images, they are built from a clean
 checkout under the published names, loaded onto the host and deployed with
-that commit's deployer given `--images-on-host`. It asks no registry, says
-so in the log, and refuses the deploy naming each image missing from the
-host. Without the flag an answer of absent refuses a deploy, so that an
+that commit's deployer given `--images-on-host`. It pulls nothing and asks
+the registry about no image, says so in the log, and refuses the deploy
+naming each image missing from the host. Only the deploy's report asks the
+registry, for the highest version, which reads `unknown` when it cannot
+answer. Without the flag an answer of absent refuses a deploy, so that an
 untested commit cannot pass for a published one unnoticed; an automatic
 deploy can never pass it. A clean build has the name the published image
 would have, so the next pull replaces it. In an emergency, `--allow-dirty`

@@ -37,3 +37,7 @@ LEFT JOIN users target ON target.id = a.target_user_id
 WHERE sqlc.narg(after_id)::bigint IS NULL OR a.id < sqlc.narg(after_id)::bigint
 ORDER BY a.id DESC
 LIMIT sqlc.arg(page_size);
+
+-- name: LastDeployReport :one
+SELECT finished_at, started_by, exit_code, tag, version, status
+FROM deploy_report;

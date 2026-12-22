@@ -548,7 +548,8 @@
     "sections": {
       "label": "Admin sections",
       "users": "Users",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "deploys": "Deploys"
     },
     "users": {
       "search": "Search by name or email",
@@ -584,6 +585,15 @@
         "finished": "Finished",
         "abandoned": "Abandoned"
       }
+    },
+    "deploys": {
+      "none": "No deploy has left a report here yet. The next one will. 🚀",
+      "succeeded": "✅ The last deploy, of {what}, went through.",
+      "failed": "❌ The last deploy, of {what}, failed with exit code {code}.",
+      "manual": "Started by a person.",
+      "automatic": "Started automatically, when a new version arrived.",
+      "finished": "Finished <time>{date}</time>.",
+      "note": "Here’s how things stood on the host when it finished:"
     },
     "only": {
       "title": "Admins were led, and you haven’t got one.",

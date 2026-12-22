@@ -548,7 +548,8 @@
     "sections": {
       "label": "Sezioni di amministrazione",
       "users": "Utenti",
-      "audit": "Registro di controllo"
+      "audit": "Registro di controllo",
+      "deploys": "Deploy"
     },
     "users": {
       "search": "Cerca per nome o email",
@@ -584,6 +585,15 @@
         "finished": "Terminata",
         "abandoned": "Abbandonata"
       }
+    },
+    "deploys": {
+      "none": "Nessun deploy ha ancora lasciato un resoconto qui. Il prossimo lo farà. 🚀",
+      "succeeded": "✅ L’ultimo deploy, di {what}, è andato a buon fine.",
+      "failed": "❌ L’ultimo deploy, di {what}, è fallito con codice di uscita {code}.",
+      "manual": "Avviato da una persona.",
+      "automatic": "Avviato automaticamente, all’arrivo di una nuova versione.",
+      "finished": "Terminato il <time>{date}</time>.",
+      "note": "Ecco com’era la situazione sul server quando è terminato:"
     },
     "only": {
       "title": "Il seme di uscita è Admin, e non puoi rispondere.",

@@ -1,0 +1,833 @@
+package deployscripts_test
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"syscall"
+	"testing"
+	"time"
+)
+
+// These tests run the real deploy/scripts/deploy against the stand-in for
+// docker, which records each `exec` into Postgres's container: the deploy's
+// report is read from those records.
+
+// psqlCall is one `docker exec` into Postgres's container as the stand-in
+// recorded it.
+type psqlCall struct {
+	others []string          // the arguments that are not variables, after the container's id
+	vars   map[string]string // the psql variables given with -v
+	stdin  string
+}
+
+var psqlVariable = regexp.MustCompile(`^(started_by|exit_code|tag|version|status|ON_ERROR_STOP)=`)
+
+// parsePsql reads the arguments the stand-in recorded, one to a line. A value
+// of status may hold lines of its own: they follow it, up to the next
+// variable.
+func parsePsql(args, stdin string) psqlCall {
+	call := psqlCall{vars: map[string]string{}, stdin: stdin}
+	lines := strings.Split(strings.TrimSuffix(args, "\n"), "\n")
+	current := ""
+	for i := 0; i < len(lines); i++ {
+		if lines[i] == "-v" && i+1 < len(lines) && psqlVariable.MatchString(lines[i+1]) {
+			name, value, _ := strings.Cut(lines[i+1], "=")
+			call.vars[name] = value
+			current = ""
+			if name == "status" {
+				current = name
+			}
+			i++
+			continue
+		}
+		if current != "" {
+			call.vars[current] += "\n" + lines[i]
+			continue
+		}
+		call.others = append(call.others, lines[i])
+	}
+	return call
+}
+
+// psqlCalls lists the calls made into Postgres's container, in order.
+func (e *engine) psqlCalls() []psqlCall {
+	var out []psqlCall
+	for n := 1; ; n++ {
+		dir := filepath.Join(e.state, "psql", strconv.Itoa(n))
+		args, err := os.ReadFile(filepath.Join(dir, "args"))
+		if err != nil {
+			return out
+		}
+		stdin, err := os.ReadFile(filepath.Join(dir, "stdin"))
+		if err != nil {
+			e.tb.Fatal(err)
+		}
+		out = append(out, parsePsql(string(args), string(stdin)))
+	}
+}
+
+// caddyExecCalls lists the `docker exec` calls that are not into Postgres's
+// container: the deploy's own work on Caddy's files, apart from its report.
+func (e *engine) caddyExecCalls() []string {
+	var out []string
+	for _, call := range e.calls("exec ") {
+		if !strings.Contains(call, " postgres-container") {
+			out = append(out, call)
+		}
+	}
+	return out
+}
+
+var reportLine = regexp.MustCompile(`(?m)^\d{2}:\d{2}:\d{2} deploy: report: (.*)$`)
+
+// withoutReport is a deploy's log without the lines of its report.
+func withoutReport(log string) string {
+	var out []string
+	for _, line := range strings.Split(log, "\n") {
+		if !reportLine.MatchString(line) {
+			out = append(out, line)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+var notStored = regexp.MustCompile(`(?m)^\d{2}:\d{2}:\d{2} deploy: the report of this deploy was not stored: .+$`)
+
+// psqlReference finds what in a statement follows a colon, other than the
+// colons of a cast.
+var psqlReference = regexp.MustCompile(`(?:^|[^:\w]):([A-Za-z_'"][A-Za-z0-9_']*)`)
+
+var reportVariables = []string{"started_by", "exit_code", "tag", "version", "status"}
+
+// statusNow is what deploy/scripts/status prints for the environment now.
+func (st *stage) statusNow(t *testing.T, environment string) string {
+	t.Helper()
+	res := st.runWith([]string{"REGISTRY_TIMEOUT=3"}, "", "status", environment)
+	if res.code != 0 {
+		t.Fatalf("status: exit %d, stderr %q; want 0", res.code, res.stderr)
+	}
+	return strings.TrimRight(res.stdout, "\n")
+}
+
+// wantReport checks that exactly one report was written, as the criteria say,
+// with the values given, and returns it.
+func (st *stage) wantReport(t *testing.T, environment string, want map[string]string) psqlCall {
+	t.Helper()
+	calls := st.eng.psqlCalls()
+	if len(calls) != 1 {
+		t.Fatalf("%d calls into Postgres's container; want one", len(calls))
+	}
+	c := calls[0]
+	for name, value := range want {
+		if got, ok := c.vars[name]; !ok || got != value {
+			t.Errorf("psql variable %s is %q (given: %v); want %q", name, got, ok, value)
+		}
+	}
+	for _, name := range reportVariables {
+		if _, ok := c.vars[name]; !ok {
+			t.Errorf("psql variable %s is not given with -v", name)
+		}
+		if !strings.Contains(c.stdin, ":'"+name+"'") {
+			t.Errorf("the statement %q does not use :'%s'", c.stdin, name)
+		}
+	}
+	for _, m := range psqlReference.FindAllStringSubmatch(c.stdin, -1) {
+		if !regexp.MustCompile(`^'(started_by|exit_code|tag|version|status)'$`).MatchString(m[1]) {
+			t.Errorf("the statement uses :%s; want only :'name' of the five values", m[1])
+		}
+	}
+	for _, value := range []string{c.vars["tag"], c.vars["status"]} {
+		if value != "" && strings.Contains(c.stdin, value) {
+			t.Errorf("the statement %q holds the value %q; want values to reach psql as variables only", c.stdin, value)
+		}
+	}
+	if !strings.Contains(strings.ToUpper(c.stdin), "INSERT INTO DEPLOY_REPORT") ||
+		!strings.Contains(strings.ToUpper(c.stdin), "ON CONFLICT (ONLY_ROW)") {
+		t.Errorf("the statement %q is not an insert into deploy_report that replaces the row on conflict of only_row", c.stdin)
+	}
+	for flag, value := range map[string]string{"-U": "nommie_app", "-d": "nommie"} {
+		if i := slices.Index(c.others, flag); i < 0 || i+1 >= len(c.others) || c.others[i+1] != value {
+			t.Errorf("psql arguments %v; want %s %s", c.others, flag, value)
+		}
+	}
+	if !slices.Contains(c.others, "psql") {
+		t.Errorf("arguments %v; want psql", c.others)
+	}
+	if exec := st.eng.calls("exec -i postgres-container"); len(exec) != 1 || !strings.HasPrefix(exec[0], "exec -i postgres-container1 psql ") {
+		t.Errorf("exec calls into Postgres %v; want one `exec -i postgres-container1 psql ...`", exec)
+	}
+	label := "label=com.docker.swarm.service.name=nommie-" + environment + "_postgres"
+	found := false
+	for _, call := range st.eng.calls("ps -q") {
+		if strings.Contains(call, label) {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("ps calls %v; want the running containers of nommie-%s_postgres asked for", st.eng.calls("ps -q"), environment)
+	}
+	return c
+}
+
+// wantReportLog checks a deploy's log: the report's first line is outcome,
+// then comes each line of status, in order, each as `report: <line>`.
+//
+// The stage's stored admin address is masked in the log as the criteria say.
+func wantReportLog(t *testing.T, stderr, outcome, status string) {
+	t.Helper()
+	wantReportLogMasking(t, stderr, outcome, status, "admin@example.com", "a***@example.com")
+}
+
+// wantReportLogMasking is wantReportLog with the masked form of each address
+// that appears in the lines of SITE_ADMIN_EMAIL and SITE_ALLOWED_EMAILS, as
+// pairs of address and masked address.
+func wantReportLogMasking(t *testing.T, stderr, outcome, status string, pairs ...string) {
+	t.Helper()
+	var lines []string
+	for _, m := range reportLine.FindAllStringSubmatch(stderr, -1) {
+		lines = append(lines, m[1])
+	}
+	mask := strings.NewReplacer(pairs...)
+	want := []string{outcome}
+	if status != "" {
+		for _, line := range strings.Split(status, "\n") {
+			if strings.HasPrefix(line, "SITE_ADMIN_EMAIL: ") || strings.HasPrefix(line, "SITE_ALLOWED_EMAILS: ") {
+				line = mask.Replace(line)
+			}
+			want = append(want, line)
+		}
+	}
+	if !slices.Equal(lines, want) {
+		t.Errorf("the log's report lines are %q; want %q", lines, want)
+	}
+}
+
+func succeeded(by, version string) string {
+	return fmt.Sprintf("succeeded, started by %s, tag %s, version %s", by, deployTag, version)
+}
+
+func failedWith(code int, by, version string) string {
+	return fmt.Sprintf("failed with exit code %d, started by %s, tag %s, version %s", code, by, deployTag, version)
+}
+
+// Criteria 1, 2, 3 and 7: a deploy that succeeds writes its report once,
+// through psql in the one Postgres container, with the five values, and logs
+// it.
+func TestDeployWritesItsReportWhenItSucceeds(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name        string
+		extra       []string
+		by, version string
+	}{
+		{"by default", nil, "manual", "none"},
+		{"automatic, of a version", []string{"DEPLOY_STARTED_BY=automatic", "DEPLOY_VERSION=v2027.3.1"}, "automatic", "v2027.3.1"},
+		{"manual, of a candidate", []string{"DEPLOY_STARTED_BY=manual", "DEPLOY_VERSION=v2027.3.1-rc.2"}, "manual", "v2027.3.1-rc.2"},
+		{"version unknown", []string{"DEPLOY_VERSION=unknown"}, "manual", "unknown"},
+	}
+	for _, environment := range environments {
+		for _, c := range cases {
+			t.Run(environment+", "+c.name, func(t *testing.T) {
+				t.Parallel()
+				st := deployStage(t, environment)
+				res := st.deployRun(environment, append([]string{"REGISTRY_TIMEOUT=3"}, c.extra...)...)
+				if res.code != 0 {
+					t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+				}
+				got := st.wantReport(t, environment, map[string]string{
+					"started_by": c.by, "exit_code": "0", "tag": deployTag, "version": c.version,
+				})
+				status := st.statusNow(t, environment)
+				if got.vars["status"] != status {
+					t.Errorf("status written %q; want what status prints, %q", got.vars["status"], status)
+				}
+				if first, _, _ := strings.Cut(got.vars["status"], "\n"); first != "environment: "+environment {
+					t.Errorf("the first line of status is %q; want environment: %s", first, environment)
+				}
+				wantReportLog(t, res.stderr, succeeded(c.by, c.version), status)
+				st.wantNoLock(t, environment)
+			})
+		}
+	}
+}
+
+// Criterion 1: the report is written after the lock is released.
+func TestDeployWritesItsReportAfterItReleasesTheLock(t *testing.T) {
+	t.Parallel()
+	for name, extra := range map[string][]string{"success": nil, "failure": {"DOCKER_ASK_SITE_EXIT=7"}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			st := deployStage(t, "local")
+			st.deployRun("local", extra...)
+			calls := st.eng.calls("")
+			written := indexOfCall(calls, "exec -i postgres-container", "")
+			if written < 0 {
+				t.Fatalf("no report written in %v", calls)
+			}
+			if released := lastCall(calls[:written], "config rm"); released < 0 {
+				t.Errorf("the lock is not released before the report is written at call %d in %v", written, calls)
+			}
+			if later := lastCall(calls, "config rm"); later > written {
+				t.Errorf("a config is removed at call %d, after the report is written at %d", later, written)
+			}
+			st.wantNoLock(t, "local")
+		})
+	}
+}
+
+// Criterion 1: a further INT or TERM while the deploy ends is ignored: the
+// lock is released and the report written all the same.
+func TestDeployIgnoresASecondSignalWhileItWritesItsReport(t *testing.T) {
+	t.Parallel()
+	for name, block := range map[string]string{"the write blocks": "DOCKER_PSQL_BLOCK", "status blocks": "DOCKER_SECRET_LS_BLOCK"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			st := deployStage(t, "local")
+			st.eng.set(block, "1")
+			st.eng.set("REPORT_TIMEOUT", "3")
+			cmd := startBlockedDeploy(t, st, "local")
+			if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+				t.Fatal(err)
+			}
+			// The deploy is ending once it has begun to ask for the block's
+			// call: the write for one, and for the other the status run.
+			marker := filepath.Join(st.eng.state, "psql", "1", "args")
+			if block == "DOCKER_SECRET_LS_BLOCK" {
+				marker = ""
+			}
+			deadline := time.Now().Add(20 * time.Second)
+			for time.Now().Before(deadline) {
+				if marker != "" {
+					if _, err := os.Stat(marker); err == nil {
+						break
+					}
+				} else if len(st.eng.calls("secret ls")) > 0 {
+					break
+				}
+				time.Sleep(20 * time.Millisecond)
+			}
+			// The lock is released before the report, so it is gone now.
+			st.wantNoLock(t, "local")
+			for _, sig := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGINT} {
+				if err := cmd.Process.Signal(sig); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := cmd.Wait()
+			var exit *exec.ExitError
+			if !errors.As(err, &exit) || exit.ExitCode() != 143 {
+				t.Errorf("the stopped deploy ended with %v; want exit 143, as the first signal made it", err)
+			}
+			st.wantNoLock(t, "local")
+			calls := st.eng.psqlCalls()
+			if block == "DOCKER_SECRET_LS_BLOCK" {
+				st.wantReport(t, "local", map[string]string{"exit_code": "143"})
+			} else if len(calls) != 1 || calls[0].vars["exit_code"] != "143" {
+				t.Errorf("calls into Postgres's container %v; want one, with exit_code 143", calls)
+			}
+		})
+	}
+}
+
+// Criterion 3: a deploy that fails after it took the lock writes its own
+// non-zero exit code and still exits with it.
+func TestDeployWritesItsReportWhenItFails(t *testing.T) {
+	t.Parallel()
+	failures := []struct {
+		name  string
+		setup func(st *stage, environment string)
+	}{
+		{"the migration fails", func(st *stage, _ string) { st.eng.set("DOCKER_FAIL", "stack:deploy") }},
+		{"an image is missing", func(st *stage, environment string) {
+			st.eng.set("DOCKER_HAVE", strings.Join(st.imagesOf(environment, deployTag)[1:], " "))
+		}},
+		{"the last check of the site fails", func(st *stage, _ string) { st.eng.set("DOCKER_ASK_SITE_EXIT", "7") }},
+		{"Caddy refuses its files", func(st *stage, _ string) { st.eng.set("DOCKER_CADDY_REFUSE", "refused by the test") }},
+		{"the backend's update is rolled back", func(st *stage, environment string) {
+			st.eng.setService(backendOf(environment), service{Replicas: 1, Running: 1})
+			st.eng.setUpdates(backendOf(environment), "rollback_started", "rollback_completed")
+		}},
+	}
+	for _, environment := range environments {
+		for _, f := range failures {
+			for _, startedBy := range []string{"manual", "automatic"} {
+				t.Run(environment+", "+f.name+", "+startedBy, func(t *testing.T) {
+					t.Parallel()
+					st := deployStage(t, environment)
+					f.setup(st, environment)
+					res := st.deployRun(environment, "REGISTRY_TIMEOUT=3", "DEPLOY_STARTED_BY="+startedBy, "DEPLOY_VERSION=v2027.3.1")
+					if res.code == 0 {
+						t.Fatalf("exit 0; want the deploy to fail, stderr %q", res.stderr)
+					}
+					st.wantReport(t, environment, map[string]string{
+						"started_by": startedBy, "exit_code": strconv.Itoa(res.code), "tag": deployTag, "version": "v2027.3.1",
+					})
+					wantReportLog(t, res.stderr, failedWith(res.code, startedBy, "v2027.3.1"), st.statusNow(t, environment))
+					st.wantNoLock(t, environment)
+				})
+			}
+		}
+	}
+}
+
+// Criterion 3: a deploy stopped by TERM writes 143, and by INT 130.
+func TestDeployWritesItsReportWhenItIsStopped(t *testing.T) {
+	t.Parallel()
+	for sig, code := range map[syscall.Signal]int{syscall.SIGINT: 130, syscall.SIGTERM: 143} {
+		t.Run(sig.String(), func(t *testing.T) {
+			t.Parallel()
+			st := deployStage(t, "local")
+			cmd := startBlockedDeploy(t, st, "local")
+			if err := cmd.Process.Signal(sig); err != nil {
+				t.Fatal(err)
+			}
+			err := cmd.Wait()
+			var exit *exec.ExitError
+			if !errors.As(err, &exit) || exit.ExitCode() != code {
+				t.Errorf("the stopped deploy ended with %v; want exit %d", err, code)
+			}
+			st.wantReport(t, "local", map[string]string{
+				"started_by": "manual", "exit_code": strconv.Itoa(code), "tag": deployTag, "version": "none",
+			})
+			st.wantNoLock(t, "local")
+		})
+	}
+}
+
+// Criterion 4: a deploy that ends before it holds the lock writes nothing and
+// asks nothing of Postgres.
+func TestDeployThatEndsBeforeTheLockWritesNothing(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		extra []string
+		args  []string
+		noTag bool
+	}{
+		{"no environment", nil, nil, false},
+		{"two arguments", nil, []string{"local", "extra"}, false},
+		{"a bad environment name", nil, []string{"Bad_Name"}, false},
+		{"no IMAGE_TAG", nil, []string{"local"}, true},
+		{"ROLLBACK_TIMEOUT refused", []string{"ROLLBACK_TIMEOUT=0"}, []string{"local"}, false},
+		{"DEPLOY_STARTED_BY refused", []string{"DEPLOY_STARTED_BY=bogus"}, []string{"local"}, false},
+		{"DEPLOY_VERSION refused", []string{"DEPLOY_VERSION=bogus"}, []string{"local"}, false},
+		{"POLLER_TIMEOUT refused", []string{"POLLER_TIMEOUT=0"}, []string{"local"}, false},
+		{"REPORT_TIMEOUT refused", []string{"REPORT_TIMEOUT=0"}, []string{"local"}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			st := deployStage(t, "local")
+			extra := c.extra
+			if !c.noTag {
+				extra = append([]string{"IMAGE_TAG=" + deployTag}, extra...)
+			}
+			res := st.runWith(extra, "", "deploy", c.args...)
+			if res.code == 0 {
+				t.Fatalf("exit 0; want a refusal, stderr %q", res.stderr)
+			}
+			wantNothingAskedOfPostgres(t, st)
+			if reportLine.MatchString(res.stderr) {
+				t.Errorf("stderr %q holds a report", res.stderr)
+			}
+			st.wantNoLock(t, "local")
+		})
+	}
+	t.Run("the lock is held by another deploy", func(t *testing.T) {
+		t.Parallel()
+		for _, environment := range environments {
+			st := deployStage(t, environment)
+			id := st.hold(environment, "another deploy")
+			res := st.deployRun(environment)
+			wantBusy(t, res, environment)
+			wantNothingAskedOfPostgres(t, st)
+			st.wantLockHeld(t, environment, id)
+		}
+	})
+}
+
+func wantNothingAskedOfPostgres(t *testing.T, st *stage) {
+	t.Helper()
+	if calls := st.eng.psqlCalls(); len(calls) != 0 {
+		t.Errorf("%d calls into Postgres's container; want none", len(calls))
+	}
+	if calls := st.eng.calls("exec "); len(calls) != 0 {
+		t.Errorf("exec calls %v; want none", calls)
+	}
+	if calls := st.eng.calls("ps "); len(calls) != 0 {
+		t.Errorf("ps calls %v; want none", calls)
+	}
+}
+
+// Criterion 4: a public environment's stored values are checked after the
+// lock is taken, so a deploy refused over them writes a report, with exit
+// code 1.
+func TestDeployRefusedOverItsStoredValuesWritesAReport(t *testing.T) {
+	t.Parallel()
+	example := readExample(t)
+	cases := []struct {
+		name  string
+		setup func(st *stage)
+	}{
+		{"nothing stored", func(st *stage) {}},
+		{"a value missing", func(st *stage) { st.eng.addConfig(valuesConfig("check"), withLine(example, "SITE_HOST", "")) }},
+		{"a value empty", func(st *stage) { st.eng.addConfig(valuesConfig("check"), withLine(example, "SITE_HOST", "SITE_HOST=")) }},
+		{"the values cannot be read", func(st *stage) {
+			st.eng.addConfig(valuesConfig("check"), example)
+			st.eng.set("DOCKER_FAIL", "config:ls")
+		}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			st := newStage(t)
+			c.setup(st)
+			res := st.runWith([]string{"IMAGE_TAG=" + deployTag, "REGISTRY_TIMEOUT=3"}, "", "deploy", "check")
+			if res.code != 1 {
+				t.Fatalf("exit %d, stderr %q; want 1", res.code, res.stderr)
+			}
+			st.wantReport(t, "check", map[string]string{
+				"started_by": "manual", "exit_code": "1", "tag": deployTag, "version": "none",
+			})
+			st.wantNoLock(t, "check")
+		})
+	}
+}
+
+// Criterion 5: a report that cannot be written is logged in one line, with
+// the lock released and the exit code the deploy would have had anyway.
+func TestDeployThatCannotWriteItsReportEndsAsItWouldHave(t *testing.T) {
+	t.Parallel()
+	faults := []struct {
+		name  string
+		extra []string
+		calls int      // calls into Postgres's container the deploy makes
+		parts []string // the parts of the reason, each to be on the line
+	}{
+		{"Docker cannot list the containers", []string{"DOCKER_POSTGRES_PS_FAIL=first part of the listing error\nsecond part of the listing error"}, 0,
+			[]string{"first part of the listing error", "second part of the listing error"}},
+		{"Docker does not answer the listing", []string{"DOCKER_POSTGRES_PS_BLOCK=1", "REPORT_TIMEOUT=2"}, 0, nil},
+		{"no running container", []string{"DOCKER_POSTGRES_CONTAINERS=0"}, 0, nil},
+		{"two running containers", []string{"DOCKER_POSTGRES_CONTAINERS=2"}, 0, nil},
+		{"docker exec fails", []string{"DOCKER_PSQL_FAIL=refused by the test"}, 1, nil},
+		{"docker exec fails with an error of two lines", []string{"DOCKER_PSQL_FAIL=first part of the error\nsecond part of the error"}, 1,
+			[]string{"first part of the error", "second part of the error"}},
+		{"docker exec runs past REPORT_TIMEOUT", []string{"DOCKER_PSQL_BLOCK=1", "REPORT_TIMEOUT=2"}, 1, nil},
+	}
+	for _, environment := range environments {
+		for _, f := range faults {
+			for _, failing := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s, %s, deploy fails: %v", environment, f.name, failing), func(t *testing.T) {
+					t.Parallel()
+					var base []string
+					if failing {
+						base = []string{"DOCKER_ASK_SITE_EXIT=7"}
+					}
+					// The code the deploy ends with when its report is stored.
+					baseline := deployStage(t, environment).deployRun(environment, append([]string{"REGISTRY_TIMEOUT=3"}, base...)...)
+					if failing == (baseline.code == 0) {
+						t.Fatalf("the deploy with no fault ended with %d, stderr %q; deploy fails: %v", baseline.code, baseline.stderr, failing)
+					}
+
+					st := deployStage(t, environment)
+					begin := time.Now()
+					res := st.deployRun(environment, append(append([]string{"REGISTRY_TIMEOUT=3"}, base...), f.extra...)...)
+					// The fake blocks for 60 seconds: REPORT_TIMEOUT cuts it off.
+					if took := time.Since(begin); took > 40*time.Second {
+						t.Errorf("the deploy took %v; want the blocked call cut off by REPORT_TIMEOUT", took)
+					}
+					if res.code != baseline.code {
+						t.Errorf("exit %d, stderr %q; want %d, as when the report is stored", res.code, res.stderr, baseline.code)
+					}
+					if n := len(notStored.FindAllString(res.stderr, -1)); n != 1 {
+						t.Errorf("stderr %q holds %d lines `the report of this deploy was not stored: ...`; want one", res.stderr, n)
+					}
+					// The reason is on the line, however many lines the error has,
+					// and no line of it stands bare.
+					for _, part := range f.parts {
+						var holding []string
+						for _, line := range strings.Split(res.stderr, "\n") {
+							if strings.Contains(line, part) {
+								holding = append(holding, line)
+							}
+						}
+						if len(holding) != 1 || !notStored.MatchString(holding[0]) || !strings.Contains(holding[0], f.parts[0]) || !strings.Contains(holding[0], f.parts[len(f.parts)-1]) {
+							t.Errorf("lines holding %q are %q; want the one `the report of this deploy was not stored:` line, holding every part", part, holding)
+						}
+					}
+					if got := len(st.eng.psqlCalls()); got != f.calls {
+						t.Errorf("%d calls into Postgres's container; want %d", got, f.calls)
+					}
+					outcome := succeeded("manual", "none")
+					if failing {
+						outcome = failedWith(baseline.code, "manual", "none")
+					}
+					wantReportLog(t, res.stderr, outcome, st.statusNow(t, environment))
+					st.wantNoLock(t, environment)
+				})
+			}
+		}
+	}
+}
+
+// Criterion 6: status that runs past REPORT_TIMEOUT does not keep the report
+// from being written: its status is whatever status had printed by then.
+func TestDeployWritesItsReportWhenStatusRunsPastTheTimeout(t *testing.T) {
+	t.Parallel()
+	for _, environment := range environments {
+		t.Run(environment, func(t *testing.T) {
+			t.Parallel()
+			st := deployStage(t, environment)
+			begin := time.Now()
+			res := st.deployRun(environment, "DOCKER_SECRET_LS_BLOCK=1", "REPORT_TIMEOUT=2", "REGISTRY_TIMEOUT=3")
+			// The fake blocks for 60 seconds: the deploy must end by the limit.
+			if took := time.Since(begin); took > 30*time.Second {
+				t.Errorf("the deploy took %v with REPORT_TIMEOUT=2; want status cut off well before the 60 second block", took)
+			}
+			if res.code != 0 {
+				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+			}
+			got := st.wantReport(t, environment, map[string]string{
+				"started_by": "manual", "exit_code": "0", "tag": deployTag, "version": "none",
+			})
+			full := st.statusNow(t, environment)
+			if !strings.HasPrefix(full, got.vars["status"]) {
+				t.Errorf("status written %q is no beginning of what status prints, %q", got.vars["status"], full)
+			}
+			if len(got.vars["status"]) >= len(full) {
+				t.Errorf("status written %q is all of what status prints; want less, as it was cut off", got.vars["status"])
+			}
+			// Whatever status had printed, each line of it, in order, and
+			// none after the outcome when it printed nothing.
+			wantReportLog(t, res.stderr, succeeded("manual", "none"), got.vars["status"])
+			if lines := statusFaultLines(res.stderr, "did not finish"); len(lines) != 1 {
+				t.Errorf("lines saying status did not finish: %q; want one", lines)
+			}
+			if n := len(notStored.FindAllString(res.stderr, -1)); n != 0 {
+				t.Errorf("stderr %q says the report was not stored", res.stderr)
+			}
+			st.wantNoLock(t, environment)
+		})
+	}
+}
+
+// Criterion 7: in the log, every email of the lines SITE_ADMIN_EMAIL and
+// SITE_ALLOWED_EMAILS keeps its first character and its domain, and a
+// `*@domain` entry is kept; the stored report holds the lines unmasked.
+func TestDeployMasksEmailsInTheLogAndStoresThemWhole(t *testing.T) {
+	t.Parallel()
+	example := readExample(t)
+	cases := []struct {
+		name                       string
+		adminNow, adminStored      string
+		allowedNow, allowedStored  string
+		pairs                      []string // each address in the lines, and its masked form
+		wantInStored, wantInTheLog []string
+	}{
+		{
+			name:     "an exact email, nothing pending",
+			adminNow: "alex.smith@example.com", adminStored: "alex.smith@example.com",
+			allowedNow: "alex.smith@example.com,*@corp.example", allowedStored: "alex.smith@example.com,*@corp.example",
+			pairs:        []string{"alex.smith@example.com", "a***@example.com"},
+			wantInStored: []string{"SITE_ADMIN_EMAIL: alex.smith@example.com"},
+			wantInTheLog: []string{"SITE_ADMIN_EMAIL: a***@example.com"},
+		},
+		{
+			name:     "a pending change, old -> new",
+			adminNow: "pat.jones@example.org", adminStored: "alex.smith@example.com",
+			allowedNow: "pat.jones@example.org,keep@example.net", allowedStored: "alex.smith@example.com,*@corp.example,keep@example.net",
+			pairs:        []string{"alex.smith@example.com", "a***@example.com", "pat.jones@example.org", "p***@example.org"},
+			wantInStored: []string{"SITE_ADMIN_EMAIL: pat.jones@example.org -> alex.smith@example.com", "alex.smith@example.com", "*@corp.example", "pat.jones@example.org"},
+			wantInTheLog: []string{"SITE_ADMIN_EMAIL: p***@example.org -> a***@example.com", "a***@example.com", "*@corp.example", "p***@example.org"},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			st := deployStage(t, "check")
+			st.useRealStacks()
+			stored := withLine(withLine(example, "SITE_ADMIN_EMAIL", "SITE_ADMIN_EMAIL="+c.adminStored),
+				"SITE_ALLOWED_EMAILS", "SITE_ALLOWED_EMAILS="+c.allowedStored)
+			st.eng.addConfig(valuesConfig("check"), stored)
+			st.eng.setService(backendOf("check"), service{
+				Image: publicPrefix + "nommie-backend:oldtag", Labels: []string{"nommie.started-by=automatic"},
+				Replicas: 1, Running: 1,
+				Env: []string{"ADMIN_EMAIL=" + c.adminNow, "ALLOWED_EMAILS=" + c.allowedNow},
+			})
+			res := st.deployRun("check", "REGISTRY_TIMEOUT=3")
+			got := st.wantReport(t, "check", map[string]string{"tag": deployTag})
+			for _, want := range c.wantInStored {
+				if !strings.Contains(got.vars["status"], want) {
+					t.Errorf("the stored status %q does not hold %q", got.vars["status"], want)
+				}
+			}
+			for i := 0; i < len(c.pairs); i += 2 {
+				if strings.Contains(res.stderr, c.pairs[i]) {
+					t.Errorf("the log holds the address %s: %q", c.pairs[i], res.stderr)
+				}
+			}
+			var logged []string
+			for _, m := range reportLine.FindAllStringSubmatch(res.stderr, -1) {
+				logged = append(logged, m[1])
+			}
+			for _, want := range c.wantInTheLog {
+				if !slices.ContainsFunc(logged, func(line string) bool { return strings.Contains(line, want) }) {
+					t.Errorf("the log's report lines %q do not hold %q", logged, want)
+				}
+			}
+			outcome := succeeded("manual", "none")
+			if res.code != 0 {
+				outcome = failedWith(res.code, "manual", "none")
+			}
+			wantReportLogMasking(t, res.stderr, outcome, got.vars["status"], c.pairs...)
+		})
+	}
+}
+
+// statusFaultLines lists the lines of a deploy's log, other than its report
+// and its not-stored line, that speak of status and hold the phrase.
+func statusFaultLines(log, phrase string) []string {
+	var out []string
+	for _, line := range strings.Split(log, "\n") {
+		if reportLine.MatchString(line) || notStored.MatchString(line) {
+			continue
+		}
+		if strings.Contains(line, "status") && strings.Contains(line, phrase) {
+			out = append(out, line)
+		}
+	}
+	return out
+}
+
+// Criterion 6: status that ends with a non-zero exit code, as for a
+// REGISTRY_TIMEOUT it refuses, does not keep the report from being written:
+// the deploy logs one line naming the exit code.
+func TestDeployWritesItsReportWhenStatusEndsNonZero(t *testing.T) {
+	t.Parallel()
+	for _, environment := range environments {
+		t.Run(environment, func(t *testing.T) {
+			t.Parallel()
+			st := deployStage(t, environment)
+			res := st.deployRun(environment, "REGISTRY_TIMEOUT=0")
+			if res.code != 0 {
+				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+			}
+			got := st.wantReport(t, environment, map[string]string{"exit_code": "0", "tag": deployTag})
+			wantReportLog(t, res.stderr, succeeded("manual", "none"), got.vars["status"])
+			if lines := statusFaultLines(res.stderr, "exit code 2"); len(lines) != 1 {
+				t.Errorf("lines naming status's exit code 2: %q; want one, in %q", lines, res.stderr)
+			}
+			if n := len(notStored.FindAllString(res.stderr, -1)); n != 0 {
+				t.Errorf("stderr %q says the report was not stored", res.stderr)
+			}
+			st.wantNoLock(t, environment)
+		})
+	}
+}
+
+// Criterion 8: REPORT_TIMEOUT is a whole number of seconds above 0, refused
+// with exit code 2 before the lock is taken.
+func TestDeployRefusesAReportTimeoutThatIsNotANumber(t *testing.T) {
+	t.Parallel()
+	for _, bogus := range []string{"two", "-1", "0", "1.5", "2s", "1 2"} {
+		t.Run(bogus, func(t *testing.T) {
+			t.Parallel()
+			st := deployStage(t, "local")
+			res := st.deployRun("local", "REPORT_TIMEOUT="+bogus)
+			if res.code != 2 {
+				t.Errorf("exit %d, stderr %q; want 2", res.code, res.stderr)
+			}
+			if !strings.Contains(res.stderr, "REPORT_TIMEOUT") {
+				t.Errorf("stderr %q; want the variable named", res.stderr)
+			}
+			if calls := st.eng.calls("config create"); len(calls) != 0 {
+				t.Errorf("a refused deploy ran %v; want the lock not taken", calls)
+			}
+			if calls := st.eng.calls("stack"); len(calls) != 0 {
+				t.Errorf("a refused deploy ran %v", calls)
+			}
+			wantNothingAskedOfPostgres(t, st)
+			st.wantNoLock(t, "local")
+		})
+	}
+	t.Run("a number is accepted", func(t *testing.T) {
+		t.Parallel()
+		st := deployStage(t, "local")
+		if res := st.deployRun("local", "REPORT_TIMEOUT=5"); res.code != 0 {
+			t.Errorf("exit %d, stderr %q; want 0", res.code, res.stderr)
+		}
+		st.wantReport(t, "local", map[string]string{"exit_code": "0"})
+	})
+}
+
+// Criterion 8a: status gives the registry REGISTRY_TIMEOUT seconds and past
+// that prints `highest: unknown` and every other line as it would otherwise.
+func TestStatusGivesTheRegistryItsTimeout(t *testing.T) {
+	t.Parallel()
+	t.Run("a registry that does not answer", func(t *testing.T) {
+		t.Parallel()
+		p := newStatusStage(t)
+		var asked atomic.Int32
+		done := make(chan struct{})
+		srv := serveHandler(t, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			asked.Add(1)
+			select {
+			case <-r.Context().Done():
+			case <-done:
+			}
+		}))
+		t.Cleanup(func() { close(done) })
+		p.write("deploy/registry", hostOf(srv)+"/owner\n", 0o644)
+		begin := time.Now()
+		res := p.runWith([]string{"REGISTRY_TIMEOUT=1"}, "", "status", plEnv)
+		// curl's own limit in list-tags is 30 seconds: the answer must come
+		// from REGISTRY_TIMEOUT.
+		if took := time.Since(begin); took > 10*time.Second {
+			t.Errorf("status took %v with REGISTRY_TIMEOUT=1; want it to give up at once", took)
+		}
+		if res.code != 0 {
+			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+		}
+		want := baseWant(p)
+		want.highest = "unknown"
+		if res.stdout != want.String() {
+			t.Errorf("stdout\n%s\nwant\n%s", res.stdout, want)
+		}
+		if asked.Load() == 0 {
+			t.Error("the registry was never asked")
+		}
+	})
+	t.Run("a registry that answers in time", func(t *testing.T) {
+		t.Parallel()
+		p := newStatusStage(t)
+		res := p.runWith([]string{"REGISTRY_TIMEOUT=30"}, "", "status", plEnv)
+		if res.code != 0 {
+			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+		}
+		if want := baseWant(p); res.stdout != want.String() {
+			t.Errorf("stdout\n%s\nwant\n%s", res.stdout, want)
+		}
+	})
+	for _, bogus := range []string{"two", "-1", "0", "1.5", "2s"} {
+		t.Run("refuses "+bogus, func(t *testing.T) {
+			t.Parallel()
+			p := newStatusStage(t)
+			res := p.runWith([]string{"REGISTRY_TIMEOUT=" + bogus}, "", "status", plEnv)
+			if res.code != 2 {
+				t.Errorf("exit %d, stderr %q; want 2", res.code, res.stderr)
+			}
+			if res.stdout != "" {
+				t.Errorf("stdout %q; want nothing", res.stdout)
+			}
+		})
+	}
+}

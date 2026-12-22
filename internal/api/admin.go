@@ -132,6 +132,21 @@ func (a adminService) ListAuditLog(ctx context.Context, req *connect.Request[nom
 	return connect.NewResponse(res), nil
 }
 
+func (a adminService) GetDeployReport(ctx context.Context, _ *connect.Request[nommiev1.GetDeployReportRequest]) (*connect.Response[nommiev1.GetDeployReportResponse], error) {
+	if _, err := callerAdmin(ctx); err != nil {
+		return nil, err
+	}
+	report, found, err := a.admin.DeployReport(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res := &nommiev1.GetDeployReportResponse{}
+	if found {
+		res.Report = deployReportToWire(report)
+	}
+	return connect.NewResponse(res), nil
+}
+
 // adminPage checks a page's size and reads its token: the id the page
 // continues below, or zero for the first page.
 func adminPage(pageSize int32, token string) (int, int64, error) {

@@ -48,6 +48,19 @@ import (
 //	                     Caddy service, 1 when unset
 //	DOCKER_CADDY_REFUSE  set: `caddy reload` in Caddy's container fails,
 //	                     printing this
+//	DOCKER_POSTGRES_CONTAINERS how many running containers `ps -q` finds
+//	                     for a Postgres service, 1 when unset, with ids
+//	                     postgres-container1, postgres-container2, …
+//	DOCKER_POSTGRES_PS_FAIL set: `ps -q` for a Postgres service prints this
+//	                     on standard error and exits 1
+//	DOCKER_POSTGRES_PS_BLOCK 1: `ps -q` for a Postgres service sleeps 60
+//	                     seconds
+//	DOCKER_PSQL_FAIL     set: `exec` into Postgres's container prints this on
+//	                     standard error and exits 1, after recording the call
+//	DOCKER_PSQL_BLOCK    1: `exec` into Postgres's container records the call
+//	                     and then sleeps 60 seconds
+//	DOCKER_SECRET_LS_BLOCK 1: `secret ls` sleeps 60 seconds. Only
+//	                     deploy/scripts/status runs it
 //	DOCKER_SELF_IMAGE    the image the deployer's own container was started
 //	                     under, which `container inspect` of .Config.Image
 //	                     prints for any container; unset, it fails as for a
@@ -74,6 +87,11 @@ import (
 // itself with that path put for /etc/caddy, chown doing nothing, so that a
 // test reads what the volume holds; `caddy reload` succeeds when the file it
 // names is there.
+//
+// `exec` into one of Postgres's containers runs nothing: each call is
+// recorded under DOCKER_STATE/psql/<n>/, n counting from 1, as args, the
+// arguments after the container's id one to a line, and stdin, what it read
+// on standard input.
 //
 // A service kept under DOCKER_STATE (engine.setService) answers with its
 // image, its labels, its replicas, its running tasks and, when kept with one,
@@ -297,6 +315,7 @@ case "$verb $noun" in
   "secret inspect") exit 1 ;;
   "secret ls")
     no_swarm
+    if [ "${DOCKER_SECRET_LS_BLOCK:-}" = 1 ]; then exec sleep 60; fi
     for f in "$state"/secrets/*; do
       [ -f "$f" ] && basename "$f"
     done
@@ -359,6 +378,11 @@ case "$verb $noun" in
       *" label=com.docker.swarm.service.name="*"_caddy "*)
         for ((i = 1; i <= ${DOCKER_CADDY_CONTAINERS:-1}; i++)); do echo "caddy-container$i"; done
         ;;
+      *" label=com.docker.swarm.service.name="*"_postgres "*)
+        if [ -n "${DOCKER_POSTGRES_PS_FAIL:-}" ]; then echo "$DOCKER_POSTGRES_PS_FAIL" >&2; exit 1; fi
+        if [ "${DOCKER_POSTGRES_PS_BLOCK:-}" = 1 ]; then exec sleep 60; fi
+        for ((i = 1; i <= ${DOCKER_POSTGRES_CONTAINERS:-1}; i++)); do echo "postgres-container$i"; done
+        ;;
     esac
     ;;
   exec\ *)
@@ -372,6 +396,16 @@ case "$verb $noun" in
     done
     id=$1
     shift
+    if [[ $id == postgres-container* ]]; then
+      mkdir -p "$state/psql"
+      n=1
+      while ! mkdir "$state/psql/$n" 2>/dev/null; do n=$((n + 1)); done
+      printf '%s\n' "$@" > "$state/psql/$n/args"
+      cat > "$state/psql/$n/stdin"
+      if [ -n "${DOCKER_PSQL_FAIL:-}" ]; then echo "$DOCKER_PSQL_FAIL" >&2; exit 1; fi
+      if [ "${DOCKER_PSQL_BLOCK:-}" = 1 ]; then exec sleep 60; fi
+      exit 0
+    fi
     [[ $id == caddy-container* ]] || { echo "Error response from daemon: No such container: $id" >&2; exit 1; }
     args=("${@//\/etc\/caddy/$state/caddy}")
     if [ "${args[0]}" = caddy ]; then

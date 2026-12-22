@@ -1,7 +1,7 @@
 # Deployment: steps 9 to 13
 
 Before starting, read `docs/deployment.md`, `docs/deployment-host.md`, the
-deployment records in `docs/adr/` (ADR 36, ADRs 42 to 58, 62, 64 and 65), and
+deployment records in `docs/adr/` (ADR 36, ADRs 42 to 58, 62, 64, 65 and 67), and
 "Stopping a server" in `docs/live-updates.md`. They hold the agreed
 approach; this file holds only what a session needs beyond them.
 
@@ -23,6 +23,12 @@ poller runs a deployer from before, which starts the next version with
 has `up` by hand, in the long form `docs/operator-guide.md` gives under
 "Before you start" with `up staging`, then `resume`. A rollback across that
 version is done the same way.
+
+The deploy's report (`docs/deployment.md`, "The deploy's report") adds the
+table `deploy_report` to the first migration, which public staging's
+database has already applied. Until that database is recreated
+(`docs/deployment.md`, "Changing the schema"), each deploy there logs that
+its report was not stored, and the admin page's Deploys tab fails to load.
 
 Step 13 sets up production, puts the first version live there by hand, and
 confirms steps 10 to 12 on it.
