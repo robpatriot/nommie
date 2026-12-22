@@ -330,7 +330,7 @@ func TestALobbyThatCannotReachTheDatabaseIsUnavailable(t *testing.T) {
 	acc := newAccounts(t, nil)
 	logs := &sink{}
 	notifier := &announced{}
-	lobby := lobbystream.New(gameservice.New(pool, discard()), notifier, nil, discard())
+	lobby := lobbystream.New(gameservice.New(pool, discard(), nil), notifier, nil, discard())
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
@@ -345,7 +345,7 @@ func TestALobbyThatCannotReachTheDatabaseIsUnavailable(t *testing.T) {
 		Log:      slogTo(logs),
 		Auth:     acc.svc,
 		Accounts: account.New(acc.pool),
-		Games:    gameservice.New(acc.pool, discard()),
+		Games:    gameservice.New(acc.pool, discard(), nil),
 		Notifier: notifier,
 		AITurns:  noAITurns{},
 		Lobby:    lobby,

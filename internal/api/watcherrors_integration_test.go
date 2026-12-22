@@ -107,7 +107,7 @@ func TestAStreamThatCannotReachTheDatabaseIsUnavailable(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 
-	g := envOver(t, gameservice.New(pool, discard()))
+	g := envOver(t, gameservice.New(pool, discard(), nil))
 	hana := g.person("Hana")
 	g.watch(hana, 7, 0).failed(wantUnavailable)
 	requireStreamLogged(t, g, "SERVICE_UNAVAILABLE", slog.LevelWarn)

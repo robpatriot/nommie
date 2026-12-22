@@ -7,7 +7,9 @@ import (
 	"crypto/rand"
 	"io"
 	"log/slog"
+	mathrand "math/rand/v2"
 	"reflect"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -36,6 +38,13 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
+	return newEnvWith(t, nil)
+}
+
+// newEnvWith is newEnv with player making every AI move, or, when it is nil,
+// each AI seat played by its labels.
+func newEnvWith(t *testing.T, player ai.Player) *env {
+	t.Helper()
 	pool := testdb.New(t)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	// Every game's seed is drawn at random, so a failure names the seeds that
@@ -61,7 +70,7 @@ func newEnv(t *testing.T) *env {
 			t.Logf("game %d has seed %x", id, seed)
 		}
 	})
-	return &env{t: t, pool: pool, svc: gameservice.New(pool, log)}
+	return &env{t: t, pool: pool, svc: gameservice.New(pool, log, player)}
 }
 
 // advanceUntil makes legal human moves and AI moves until done is true of the
@@ -402,23 +411,44 @@ func legalMove(t *testing.T, v engine.View) engine.Action {
 	t.Helper()
 	switch v := v.(type) {
 	case engine.BiddingView:
-		for _, o := range v.Options {
-			if o.Reason == 0 {
-				return engine.Bid{Tricks: o.Tricks}
-			}
+		if slices.ContainsFunc(v.Options, func(o engine.BidOption) bool { return o.Reason == 0 }) {
+			return engine.Bid{Tricks: firstAllowed{}.Bid(v, nil)}
 		}
 	case engine.TrumpSelectionView:
 		if len(v.Choices) > 0 {
-			return engine.ChooseTrump{Trump: v.Choices[0]}
+			return engine.ChooseTrump{Trump: firstAllowed{}.ChooseTrump(v, nil)}
 		}
 	case engine.PlayingView:
 		if len(v.Playable) > 0 {
-			return engine.PlayCard{Card: v.Playable[0]}
+			return engine.PlayCard{Card: firstAllowed{}.PlayCard(v, nil)}
 		}
 	case engine.PregameView, engine.FinishedView, engine.AbandonedView:
 	}
 	t.Fatalf("the view %T offers no move", v)
 	return nil
+}
+
+// firstAllowed is an AI player that makes the first move its view allows, the
+// rule legalMove follows for people. Its play is known in advance, which
+// TestAIDueFollowsTheSeatToActThroughAGame relies on. It assumes its view
+// offers a move, as the engine's does for the seat to act.
+type firstAllowed struct{}
+
+func (firstAllowed) Bid(v engine.BiddingView, _ *mathrand.Rand) int {
+	for _, o := range v.Options {
+		if o.Reason == 0 {
+			return o.Tricks
+		}
+	}
+	panic("the bidding view allows no bid")
+}
+
+func (firstAllowed) ChooseTrump(v engine.TrumpSelectionView, _ *mathrand.Rand) engine.Trump {
+	return v.Choices[0]
+}
+
+func (firstAllowed) PlayCard(v engine.PlayingView, _ *mathrand.Rand) engine.Card {
+	return v.Playable[0]
 }
 
 func sameGame(t *testing.T, got, want gameservice.Viewed) {

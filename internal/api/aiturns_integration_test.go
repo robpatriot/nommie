@@ -107,7 +107,7 @@ func newAIEnv(t *testing.T, live bool) *aiEnv {
 		<-done
 	})
 	e := &aiEnv{
-		svc:     gameservice.New(acc.pool, discard()),
+		svc:     gameservice.New(acc.pool, discard(), nil),
 		rec:     &aiRecorder{inner: n, signal: make(chan struct{}, 1)},
 		logs:    &sink{},
 		runLogs: &sink{},
@@ -490,7 +490,7 @@ func TestAnAIMoveIsRetriedAfterAnOutage(t *testing.T) {
 	t.Cleanup(deadPool.Close)
 
 	const outage = 1
-	flaky := &flakyGames{real: e.svc, dead: gameservice.New(deadPool, discard())}
+	flaky := &flakyGames{real: e.svc, dead: gameservice.New(deadPool, discard(), nil)}
 	flaky.remaining.Store(outage)
 	before := e.rec.count()
 
