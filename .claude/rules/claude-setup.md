@@ -24,7 +24,7 @@ instruction file.
 - Choose each subagent's model for its role: the strongest for review,
   cheaper ones for tests. The agent that reads a plan cold runs on the model
   implementation usually uses, so that it trips where the implementer
-  would. Lead sessions' models are chosen for each unit (`CLAUDE.md`).
+  would.
 - Each agent definition names the files it must read first.
 
 ## How it is built

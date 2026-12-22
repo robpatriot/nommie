@@ -104,14 +104,12 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
 
 ## Design, then implementation
 A unit of work that changes code files has its approach agreed before any
-code is written. Whether it has a written plan, `plans/<branch>.md`, which
-sessions design and implement it and on which models are decided for each
-unit when it starts; if that has not been said, ask.
+code is written.
 
-- A session keeps the model it started with, and gives no subagent a model
-  other than the one in its definition.
-- **A plan,** when the unit has one, is written on the unit's branch, made
-  as "How we work" says. `.claude/rules/plans.md` says what it holds.
+- A session gives no subagent a model other than the one in its
+  definition.
+- **A plan,** when the unit has one, is `plans/<branch>.md`, written on the
+  unit's branch, made as "How we work" says. `.claude/rules/plans.md` says what it holds.
   Before presenting it, give its path to the `plan-reader` subagent and
   close the gaps that agent finds. Writing it changes no code.
   - When another session is to implement it, the approved plan is
