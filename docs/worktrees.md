@@ -141,8 +141,7 @@ front-end dev server and the tests at the same time as the others.
     every checkout's connections, so run it when no other checkout is
     testing or serving.
   - `just db-down` stops it for every checkout.
-- **Its connections:** one integration run holds about sixty at its peak,
-  and the development server allows 500.
+- **Its connections:** the development server allows 500.
 - **Its durability:** the development server does not wait for the disk to
   confirm a write, because a drive that pauses under an integration run's
   requests to do so stalls every checkout's connections. After a crash of
@@ -166,8 +165,8 @@ drops each test's own copy, in the same form.
   refused, because nothing is connected to the template of a run under way
   and age alone tells it from a leftover; `--allow-recent` overrides that
   when no checkout is running tests.
-- A slug may hold 150 test databases (`NOMMIE_TEST_DB_CAP`); one run holds
-  about 45 at its peak. A run that would go over fails and names the cap.
+- A slug may hold 150 test databases (`NOMMIE_TEST_DB_CAP`). A run that
+  would go over fails and names the cap.
 - No command drops a database whose whole name is not of a form it made:
   underscores are matched as themselves, and each name is checked twice.
 
