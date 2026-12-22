@@ -440,6 +440,16 @@
   "settings": {
     "title": "Einstellungen",
     "separator": "oder",
+    "displayName": {
+      "kicker": "Profil",
+      "title": "Anzeigename",
+      "description": "Der Name, den die anderen am Tisch und in der Spielhalle sehen.",
+      "label": "Dein Name",
+      "help": "1 bis 20 Zeichen.",
+      "invalid": "Ein Name hat 1 bis 20 Zeichen.",
+      "save": "Speichern",
+      "saving": "Wird gespeichert…"
+    },
     "colourScheme": {
       "kicker": "Anzeige",
       "title": "Farbschema",

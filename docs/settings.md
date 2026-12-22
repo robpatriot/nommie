@@ -1,7 +1,8 @@
 # Settings
 
 A signed-in person's settings: the colour scheme, the theme, the language,
-playing a card at one press, and the pauses. The API is `GetMe`, `SetSetting` and the
+playing a card at one press, and the pauses. The settings page also sets
+the display name. The API is `GetMe`, `SetSetting` and the
 `account` message of `WatchUser` (`docs/api.md`).
 
 ## Where the page gets them
@@ -81,8 +82,8 @@ settings overwrite it.
 ## The settings page
 
 `/settings`, reached from the account menu, is one column of cards, at most
-`--page-width-narrow` wide: colour scheme, theme, language, card
-confirmation and pauses (`web/src/settings/SettingsPage.tsx`).
+`--page-width-narrow` wide: display name, colour scheme, theme, language,
+card confirmation and pauses (`web/src/settings/SettingsPage.tsx`).
 
 - The colour scheme and the language are groups of buttons with
   `aria-pressed`, the default last after a rule with "or". With system or
@@ -101,3 +102,19 @@ confirmation and pauses (`web/src/settings/SettingsPage.tsx`).
   that is not valid is flagged (`aria-invalid` and a message tied with
   `aria-describedby`) and kept, never put back. With no text of theirs it
   shows the length in force, with the language's decimal mark.
+- **The display name** is not a setting: it is the user, sent by
+  `SetDisplayName` and held by the session, not the store. It is sent only
+  by "Save" or Enter, never on leaving the field, since others see it.
+  "Save" is disabled while the tidied text equals the name in force.
+  Before sending, the page tidies the whitespace and checks the length, 1
+  to 20 characters (`web/src/settings/displayName.ts`); a name outside it
+  is flagged as the pause's length is, and not sent. Its tidying differs
+  from the server's on a few rare whitespace characters; there the
+  server's answer decides. The field holds the
+  person's text from their first edit until a save succeeds, and is
+  read-only while the call is out. The new name shows, in the header too,
+  only once the server answers with it. A failure shows under the field
+  with its trace id, the text kept, and raises no toast. The server
+  announces the name before it answers, so a save whose answer was lost may
+  still have been stored: once the name in force is the one typed, the
+  failure goes and the field follows the server again.

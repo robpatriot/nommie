@@ -440,6 +440,16 @@
   "settings": {
     "title": "Settings",
     "separator": "or",
+    "displayName": {
+      "kicker": "Profile",
+      "title": "Display name",
+      "description": "The name other players see at the table and in the lobby.",
+      "label": "Your name",
+      "help": "From 1 to 20 characters.",
+      "invalid": "A name has from 1 to 20 characters.",
+      "save": "Save",
+      "saving": "Saving…"
+    },
     "colourScheme": {
       "kicker": "Display",
       "title": "Colour Scheme",
