@@ -1,6 +1,8 @@
 package api
 
 import (
+	"strings"
+
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/robpatriot/nommie/internal/ai"
@@ -365,4 +367,36 @@ func auditEntryToWire(record storage.AuditRecord) *nommiev1.AuditEntry {
 		entry.GamePhase = phaseToWire(game.Phase)
 	}
 	return entry
+}
+
+func deployStarterToWire(starter storage.DeployStarter) nommiev1.DeployStarter {
+	switch starter {
+	case storage.DeployManual:
+		return nommiev1.DeployStarter_DEPLOY_STARTER_MANUAL
+	case storage.DeployAutomatic:
+		return nommiev1.DeployStarter_DEPLOY_STARTER_AUTOMATIC
+	}
+	return nommiev1.DeployStarter_DEPLOY_STARTER_UNSPECIFIED
+}
+
+// deployReportToWire splits the report's status into its lines, each at its
+// first ": " into a name and a value, so that the page parses nothing. An
+// empty line is left out; a line with no ": " is a name alone.
+func deployReportToWire(report storage.DeployReport) *nommiev1.DeployReport {
+	wire := &nommiev1.DeployReport{
+		FinishedAt: timestamppb.New(report.FinishedAt),
+		StartedBy:  deployStarterToWire(report.StartedBy),
+		ExitCode:   int32(report.ExitCode),
+		Tag:        report.Tag,
+		Version:    report.Version,
+	}
+	for line := range strings.Lines(report.Status) {
+		line = strings.TrimRight(line, "\r\n")
+		if line == "" {
+			continue
+		}
+		name, value, _ := strings.Cut(line, ": ")
+		wire.Status = append(wire.Status, &nommiev1.DeployStatusLine{Name: name, Value: value})
+	}
+	return wire
 }

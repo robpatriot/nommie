@@ -98,6 +98,48 @@ func (ns NullColourScheme) Value() (driver.Value, error) {
 	return string(ns.ColourScheme), nil
 }
 
+type DeployStarter string
+
+const (
+	DeployStarterManual    DeployStarter = "manual"
+	DeployStarterAutomatic DeployStarter = "automatic"
+)
+
+func (e *DeployStarter) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = DeployStarter(s)
+	case string:
+		*e = DeployStarter(s)
+	default:
+		return fmt.Errorf("unsupported scan type for DeployStarter: %T", src)
+	}
+	return nil
+}
+
+type NullDeployStarter struct {
+	DeployStarter DeployStarter
+	Valid         bool // Valid is true if DeployStarter is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullDeployStarter) Scan(value interface{}) error {
+	if value == nil {
+		ns.DeployStarter, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.DeployStarter.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullDeployStarter) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.DeployStarter), nil
+}
+
 type GamePhase string
 
 const (
@@ -338,6 +380,16 @@ type Bid struct {
 	Seat      int16
 	Tricks    int16
 	CreatedAt pgtype.Timestamptz
+}
+
+type DeployReport struct {
+	OnlyRow    bool
+	FinishedAt pgtype.Timestamptz
+	StartedBy  DeployStarter
+	ExitCode   int32
+	Tag        string
+	Version    string
+	Status     string
 }
 
 type Game struct {

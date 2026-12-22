@@ -66,6 +66,34 @@ func (q *Queries) InsertAdminAudit(ctx context.Context, arg InsertAdminAuditPara
 	return err
 }
 
+const LastDeployReport = `-- name: LastDeployReport :one
+SELECT finished_at, started_by, exit_code, tag, version, status
+FROM deploy_report
+`
+
+type LastDeployReportRow struct {
+	FinishedAt pgtype.Timestamptz
+	StartedBy  DeployStarter
+	ExitCode   int32
+	Tag        string
+	Version    string
+	Status     string
+}
+
+func (q *Queries) LastDeployReport(ctx context.Context) (LastDeployReportRow, error) {
+	row := q.db.QueryRow(ctx, LastDeployReport)
+	var i LastDeployReportRow
+	err := row.Scan(
+		&i.FinishedAt,
+		&i.StartedBy,
+		&i.ExitCode,
+		&i.Tag,
+		&i.Version,
+		&i.Status,
+	)
+	return i, err
+}
+
 const ListAdminAudit = `-- name: ListAdminAudit :many
 SELECT a.id, a.at, a.action,
        a.actor_id, actor.display_name AS actor_display_name, actor.is_admin AS actor_is_admin,

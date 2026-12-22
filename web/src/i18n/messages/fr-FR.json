@@ -548,7 +548,8 @@
     "sections": {
       "label": "Sections d’administration",
       "users": "Utilisateurs",
-      "audit": "Journal d’audit"
+      "audit": "Journal d’audit",
+      "deploys": "Déploiements"
     },
     "users": {
       "search": "Rechercher par nom ou e-mail",
@@ -584,6 +585,15 @@
         "finished": "Terminée",
         "abandoned": "Abandonnée"
       }
+    },
+    "deploys": {
+      "none": "Aucun déploiement n’a encore laissé de rapport ici. Le prochain le fera. 🚀",
+      "succeeded": "✅ Le dernier déploiement, de {what}, s’est bien passé.",
+      "failed": "❌ Le dernier déploiement, de {what}, a échoué avec le code de sortie {code}.",
+      "manual": "Lancé par une personne.",
+      "automatic": "Lancé automatiquement, à l’arrivée d’une nouvelle version.",
+      "finished": "Terminé le <time>{date}</time>.",
+      "note": "Voici où en était le serveur quand il s’est terminé :"
     },
     "only": {
       "title": "La couleur demandée est Admin, et vous n’en avez pas.",

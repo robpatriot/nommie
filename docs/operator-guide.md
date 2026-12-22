@@ -234,7 +234,7 @@ When: the registry or GitHub cannot serve the images.
 
 On any machine with a clean checkout of the commit, build them under the
 published names, copy them to the host and deploy with that commit's
-deployer, which then asks no registry:
+deployer, which then pulls nothing:
 
 ```
 tag=$(scripts/build-images --public | tail -n 1)

@@ -548,7 +548,8 @@
     "sections": {
       "label": "Admin-Bereiche",
       "users": "Nutzer",
-      "audit": "Protokoll"
+      "audit": "Protokoll",
+      "deploys": "Deployments"
     },
     "users": {
       "search": "Nach Name oder E-Mail suchen",
@@ -584,6 +585,15 @@
         "finished": "Beendet",
         "abandoned": "Abgebrochen"
       }
+    },
+    "deploys": {
+      "none": "Bisher hat hier noch kein Deployment einen Bericht hinterlassen. Das nächste wird es tun. 🚀",
+      "succeeded": "✅ Das letzte Deployment, von {what}, ist durchgelaufen.",
+      "failed": "❌ Das letzte Deployment, von {what}, ist mit Exit-Code {code} fehlgeschlagen.",
+      "manual": "Von einer Person gestartet.",
+      "automatic": "Automatisch gestartet, als eine neue Version da war.",
+      "finished": "Beendet am <time>{date}</time>.",
+      "note": "So sah es auf dem Host aus, als es fertig war:"
     },
     "only": {
       "title": "Admin wurde ausgespielt, und du kannst nicht bedienen.",

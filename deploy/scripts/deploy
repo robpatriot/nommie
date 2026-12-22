@@ -28,6 +28,19 @@
 #      the network of the daemon's host;
 #   7. where the environment polls, wait until its poller runs.
 #
+# As it ends, if it held the lock, the deploy writes its report, success or
+# failure: how it ended, who started it, the tag and the version, and what
+# deploy/scripts/status then prints. It replaces the one row of the table
+# deploy_report, which the admin page shows, through psql in Postgres's own
+# container as the restricted role nommie_app: the image lets a connection
+# from inside the container sign in as any role with no password. The report
+# is printed to the deploy's log too, each line marked "report:", with every
+# email in SITE_ADMIN_EMAIL and SITE_ALLOWED_EMAILS masked. The lock is
+# released first, so that a report that takes long, or a docker stop that
+# kills the deploy during it, never leaves the lock held. A report that
+# cannot be stored is logged, and does not change the deploy's exit code. A
+# deploy killed outright writes none.
+#
 # A rollback, to a commit older than the one running, swaps steps 4 and 5:
 # the front end is published before the backends are replaced, so that no
 # page is newer than the backend that answers it. The migration still runs
@@ -56,6 +69,9 @@
 #
 # POLLER_TIMEOUT is how many seconds step 7 waits for the poller, 60 when
 # unset; tests set a shorter one.
+#
+# REPORT_TIMEOUT is how many seconds each of deploy/scripts/status and the
+# report's write may take, 30 when unset; tests set a shorter one.
 #
 # DEPLOY_STARTED_BY says who started the deploy: manual, a person, when
 # unset; automatic otherwise. It is recorded on the backend service as the
@@ -128,6 +144,9 @@ esac
 POLLER_TIMEOUT=${POLLER_TIMEOUT:-60}
 [[ $POLLER_TIMEOUT =~ ^[1-9][0-9]*$ ]] ||
   { echo "deploy: POLLER_TIMEOUT is a whole number of seconds above 0, not $POLLER_TIMEOUT" >&2; exit 2; }
+REPORT_TIMEOUT=${REPORT_TIMEOUT:-30}
+[[ $REPORT_TIMEOUT =~ ^[1-9][0-9]*$ ]] ||
+  { echo "deploy: REPORT_TIMEOUT is a whole number of seconds above 0, not $REPORT_TIMEOUT" >&2; exit 2; }
 
 log() { printf '%s deploy: %s\n' "$(date +%T)" "$*" >&2; }
 
@@ -136,9 +155,79 @@ log() { printf '%s deploy: %s\n' "$(date +%T)" "$*" >&2; }
 ask_site_container=
 caddy_set=
 release() {
+  local code=$?
+  # A second INT or TERM would otherwise run its trap's exit, which ends
+  # this trap at once.
+  trap '' INT TERM
   [ -z "$ask_site_container" ] || docker rm --force "$ask_site_container" >/dev/null 2>&1 || true
   [ -z "$caddy_set" ] || rm -rf "$caddy_set"
   [ -z "$lock_id" ] || scripts/lock release "$env_name" "$lock_id"
+  [ -z "$lock_id" ] || report "$code"
+}
+# masked LINE prints a line of deploy/scripts/status for the log: in the
+# lines of SITE_ADMIN_EMAIL and SITE_ALLOWED_EMAILS, an email keeps the first
+# character before its @ and its domain, as a***@example.com, so that a
+# reader can tell who it is without the log holding the address. A *@domain
+# entry of the allowlist names no one and is kept.
+masked() {
+  case $1 in
+    "SITE_ADMIN_EMAIL: "* | "SITE_ALLOWED_EMAILS: "*)
+      sed -E 's/([^[:space:],*@])[^[:space:],@]*@/\1***@/g' <<<"$1"
+      ;;
+    *) printf '%s\n' "$1" ;;
+  esac
+}
+
+# report CODE logs this deploy's report, the deploy having ended with CODE,
+# and stores it as the one row of deploy_report. It runs in the trap on
+# exit, so nothing in it may end the trap early or change the exit code:
+# every command is guarded, and a failure to store is only logged. STACK is
+# not yet set when a deploy is refused over its stored values.
+report() {
+  local code=$1 outcome status ids id out line
+  if ((code == 0)); then outcome=succeeded; else outcome="failed with exit code $code"; fi
+  local status_code=0
+  status=$(timeout "$REPORT_TIMEOUT" scripts/status "$env_name") || status_code=$?
+  log "report: $outcome, started by $DEPLOY_STARTED_BY, tag $IMAGE_TAG, version $DEPLOY_VERSION"
+  if [ -n "$status" ]; then
+    while IFS= read -r line; do log "report: $(masked "$line")"; done <<<"$status"
+  fi
+
+  if ((status_code == 124)); then
+    log "deploy/scripts/status did not finish within ${REPORT_TIMEOUT}s: the report holds what it printed"
+  elif ((status_code != 0)); then
+    log "deploy/scripts/status ended with exit code $status_code: the report holds what it printed"
+  fi
+
+  ids=$(timeout "$REPORT_TIMEOUT" docker ps -q --filter "label=com.docker.swarm.service.name=nommie-${env_name}_postgres" --filter status=running 2>&1) || {
+    log "the report of this deploy was not stored: Docker cannot list Postgres's containers: ${ids//$'\n'/ }"
+    return 0
+  }
+  if [ "$(wc -w <<<"$ids")" -ne 1 ]; then
+    log "the report of this deploy was not stored: nommie-${env_name}_postgres has not exactly one running container on the daemon's host (${ids//$'\n'/ })"
+    return 0
+  fi
+  id=$ids
+  # Each value is a psql variable, quoted by psql as :'name', so nothing in
+  # it is read as SQL.
+  local sql="INSERT INTO deploy_report (started_by, exit_code, tag, version, status)
+VALUES (:'started_by', :'exit_code'::integer, :'tag', :'version', :'status')
+ON CONFLICT (only_row) DO UPDATE SET
+  finished_at = EXCLUDED.finished_at, started_by = EXCLUDED.started_by,
+  exit_code = EXCLUDED.exit_code, tag = EXCLUDED.tag,
+  version = EXCLUDED.version, status = EXCLUDED.status;"
+  local failed=0
+  out=$(timeout "$REPORT_TIMEOUT" docker exec -i "$id" \
+    psql -X -q -v ON_ERROR_STOP=1 -U nommie_app -d nommie \
+    -v started_by="$DEPLOY_STARTED_BY" -v exit_code="$code" \
+    -v tag="$IMAGE_TAG" -v version="$DEPLOY_VERSION" -v status="$status" \
+    2>&1 <<<"$sql") || failed=$?
+  if ((failed == 124)); then
+    log "the report of this deploy was not stored: psql did not finish within ${REPORT_TIMEOUT}s"
+  elif ((failed != 0)); then
+    log "the report of this deploy was not stored: ${out//$'\n'/ }"
+  fi
+  return 0
 }
 # Set before the lock is taken: a signal that arrives while it is taken
 # runs its trap only once the id is known, and the release must follow.

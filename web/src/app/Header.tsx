@@ -43,7 +43,8 @@ export function Header() {
     here = t("brand.guide");
   } else if (
     matchRoute({ to: "/admin/users" }) !== false ||
-    matchRoute({ to: "/admin/audit" }) !== false
+    matchRoute({ to: "/admin/audit" }) !== false ||
+    matchRoute({ to: "/admin/deploys" }) !== false
   ) {
     here = t("brand.admin");
   }

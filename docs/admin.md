@@ -1,13 +1,13 @@
 # The admin pages
 
 How an admin runs the site from the page: the users, with granting and
-revoking the admin role, and the audit log. The code is in
+revoking the admin role, the audit log, and the last deploy's report. The code is in
 `web/src/admin`; the server's side is `AdminService` (`docs/api.md`,
 "Admin").
 
 ## The pages
 
-- `/admin/users` and `/admin/audit`, under one row of tabs, a `nav` named
+- `/admin/users`, `/admin/audit` and `/admin/deploys`, under one row of tabs, a `nav` named
   "Admin sections" whose link to the page on screen is marked current.
   Each page's heading is its tab's name. `/admin` leads to the users.
 - An admin reaches them by "Admin" in the brand's menu (`docs/web-app.md`,
@@ -19,7 +19,7 @@ revoking the admin role, and the audit log. The code is in
 
 ## Someone who is not an admin
 
-At either address they see `AdminsOnly`: a joke from the game, "Admins
+At any of these addresses they see `AdminsOnly`: a joke from the game, "Admins
 were led, and you haven't got one.", over the plain line "This page is for
 admins only." and a link to the lobby. Its picture, an ace whose suit is a
 key beside a hand of three cards, all dimmed as unplayable cards are, is
@@ -78,6 +78,27 @@ item, built by `auditView` (`auditModel.ts`):
 - "Ada: ID 1" for each person sent, the actor first, since names change
   and need not be unique; for a deleted game, "Game 12" and the state it
   was in: not started, in progress, finished or abandoned.
+
+## The deploys
+
+The report the environment's last deploy wrote as it ended
+(`docs/deployment.md`, "The deploy's report"), fetched each time the page
+opens and asked for again after every failure, with no error shown.
+
+- A headline says how it went, naming the version deployed, or the tag
+  when it was deployed as `none` or `unknown`: "✅ The last deploy, of
+  v2027.3.1, went through." or "❌ The last deploy, of v2027.3.1, failed
+  with exit code 1."
+- Under it, who started it, a person or the poller, and when it finished,
+  in a `time` element (medium date, short time).
+- Then a note that what follows is how the host stood when it finished,
+  and `deploy/scripts/status`'s lines as a list of names and values in the
+  monospace face, as the host printed them: they are not translated.
+- With no report, "No deploy has left a report here yet."
+
+The report is of the last deploy, not of now: a version tagged since, a
+poller that has stopped, or `resume` and `values set` show only after the
+next deploy.
 
 ## The gallery
 

@@ -423,8 +423,8 @@ func TestDeployerAsksNoRegistry(t *testing.T) {
 			if got := d.deployed(); !strings.HasPrefix(got, "deploy "+c.environment+" tag="+c.tag+" ") {
 				t.Errorf("deploy ran as %q; want %s of the tag %s", got, c.environment, c.tag)
 			}
-			if c.wantLog && !strings.Contains(strings.ToLower(res.stderr), "registry") {
-				t.Errorf("stderr %q does not say that no registry was asked", res.stderr)
+			if c.wantLog && !strings.Contains(strings.ToLower(res.stderr), "pull") {
+				t.Errorf("stderr %q does not say that nothing is pulled", res.stderr)
 			}
 		})
 	}
@@ -467,8 +467,18 @@ func TestDeployerWithTheFlagNamesEveryMissingImage(t *testing.T) {
 					t.Errorf("stderr %q does not name %s", res.stderr, image)
 				}
 			}
-			if n := d.reg.asked(); n != 0 {
-				t.Errorf("the registry was asked %d times", n)
+			// The deploy pulls nothing and asks about no image. Only the
+			// report's status may ask, once, for the list of the backend's
+			// tags, and only for a public environment.
+			maxAsks := 0
+			if environment != "local" {
+				maxAsks = 1
+			}
+			if n := d.reg.asked(); n > maxAsks {
+				t.Errorf("the registry was asked %d times; want at most %d, for the report's status", n, maxAsks)
+			}
+			if pulls := d.eng.calls("pull "); len(pulls) != 0 {
+				t.Errorf("pulled %v", pulls)
 			}
 			if calls := d.eng.calls("stack deploy"); len(calls) != 0 {
 				t.Errorf("a refused deploy ran %v", calls)

@@ -20,8 +20,8 @@
 #                           (deploy/scripts/poll) should run and does not
 #   highest:                the highest version the stored SITE_ACCEPTS
 #                           accepts in the registry, none, unknown when it
-#                           cannot be read or nothing is stored, - for local
-#                           staging
+#                           cannot be read within REGISTRY_TIMEOUT seconds
+#                           or nothing is stored, - for local staging
 #   last automatic:         the version the poller last started, and when,
 #                           or none
 #   last automatic result:  running, succeeded, failed with its exit code,
@@ -53,6 +53,9 @@
 # read that deploy's log. It takes no lock and changes nothing. A value that
 # Docker or the registry could not give is unknown.
 #
+# REGISTRY_TIMEOUT is how many seconds the registry is given, 15 when unset;
+# tests set a shorter one.
+#
 # Exit: 0; 2 usage error.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -61,6 +64,9 @@ cd "$(dirname "$0")/.."
 env_name=$1
 [[ $env_name =~ ^[a-z][a-z0-9-]*$ ]] ||
   { echo "status: an environment's name is lower-case letters, digits and hyphens" >&2; exit 2; }
+REGISTRY_TIMEOUT=${REGISTRY_TIMEOUT:-15}
+[[ $REGISTRY_TIMEOUT =~ ^[1-9][0-9]*$ ]] ||
+  { echo "status: REGISTRY_TIMEOUT is a whole number of seconds above 0, not $REGISTRY_TIMEOUT" >&2; exit 2; }
 
 # shellcheck source=deploy/scripts/environment-state
 . scripts/environment-state
@@ -142,7 +148,11 @@ if [ "$env_name" != local ]; then
   accepts=${stored[SITE_ACCEPTS]:-}
   case $accepts in
     candidates | releases)
-      if tags=$(scripts/list-tags "$(cat registry)/nommie-backend" 2>/dev/null); then
+      # Bounded, so that a registry that does not answer costs this line
+      # alone: a deploy's report runs status under a limit of its own
+      # (deploy/scripts/deploy), and nothing is printed until every line
+      # is known.
+      if tags=$(timeout "$REGISTRY_TIMEOUT" scripts/list-tags "$(cat registry)/nommie-backend" 2>/dev/null); then
         highest=$(scripts/highest-version "$accepts" <<<"$tags")
         [ -n "$highest" ] || highest=none
       fi

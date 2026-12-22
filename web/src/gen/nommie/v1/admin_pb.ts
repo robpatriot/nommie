@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file nommie/v1/admin.proto.
  */
 export const file_nommie_v1_admin: GenFile = /*@__PURE__*/
-  fileDesc("ChVub21taWUvdjEvYWRtaW4ucHJvdG8SCW5vbW1pZS52MSJKChJTZWFyY2hVc2Vyc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSEQoJcGFnZV9zaXplGAIgASgFEhIKCnBhZ2VfdG9rZW4YAyABKAkiUwoTU2VhcmNoVXNlcnNSZXNwb25zZRIjCgV1c2VycxgBIAMoCzIULm5vbW1pZS52MS5BZG1pblVzZXISFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJImkKCUFkbWluVXNlchIdCgR1c2VyGAEgASgLMg8ubm9tbWllLnYxLlVzZXISDQoFZW1haWwYAiABKAkSLgoKY3JlYXRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiJAoRR3JhbnRBZG1pblJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoAyI4ChJHcmFudEFkbWluUmVzcG9uc2USIgoEdXNlchgBIAEoCzIULm5vbW1pZS52MS5BZG1pblVzZXIiJQoSUmV2b2tlQWRtaW5SZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAMiOQoTUmV2b2tlQWRtaW5SZXNwb25zZRIiCgR1c2VyGAEgASgLMhQubm9tbWllLnYxLkFkbWluVXNlciI8ChNMaXN0QXVkaXRMb2dSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJIlcKFExpc3RBdWRpdExvZ1Jlc3BvbnNlEiYKB2VudHJpZXMYASADKAsyFS5ub21taWUudjEuQXVkaXRFbnRyeRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAki8wEKCkF1ZGl0RW50cnkSCgoCaWQYASABKAMSJgoCYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiYKBmFjdGlvbhgDIAEoDjIWLm5vbW1pZS52MS5BdWRpdEFjdGlvbhIeCgVhY3RvchgEIAEoCzIPLm5vbW1pZS52MS5Vc2VyEh8KBnRhcmdldBgFIAEoCzIPLm5vbW1pZS52MS5Vc2VyEg8KB2dhbWVfaWQYBiABKAMSEQoJZ2FtZV9uYW1lGAcgASgJEiQKCmdhbWVfcGhhc2UYCCABKA4yEC5ub21taWUudjEuUGhhc2UqqAEKC0F1ZGl0QWN0aW9uEhwKGEFVRElUX0FDVElPTl9VTlNQRUNJRklFRBAAEiAKHEFVRElUX0FDVElPTl9CT09UU1RSQVBfQURNSU4QARIcChhBVURJVF9BQ1RJT05fR1JBTlRfQURNSU4QAhIdChlBVURJVF9BQ1RJT05fUkVWT0tFX0FETUlOEAMSHAoYQVVESVRfQUNUSU9OX0RFTEVURV9HQU1FEAQyxgIKDEFkbWluU2VydmljZRJMCgtTZWFyY2hVc2VycxIdLm5vbW1pZS52MS5TZWFyY2hVc2Vyc1JlcXVlc3QaHi5ub21taWUudjEuU2VhcmNoVXNlcnNSZXNwb25zZRJJCgpHcmFudEFkbWluEhwubm9tbWllLnYxLkdyYW50QWRtaW5SZXF1ZXN0Gh0ubm9tbWllLnYxLkdyYW50QWRtaW5SZXNwb25zZRJMCgtSZXZva2VBZG1pbhIdLm5vbW1pZS52MS5SZXZva2VBZG1pblJlcXVlc3QaHi5ub21taWUudjEuUmV2b2tlQWRtaW5SZXNwb25zZRJPCgxMaXN0QXVkaXRMb2cSHi5ub21taWUudjEuTGlzdEF1ZGl0TG9nUmVxdWVzdBofLm5vbW1pZS52MS5MaXN0QXVkaXRMb2dSZXNwb25zZUKeAQoNY29tLm5vbW1pZS52MUIKQWRtaW5Qcm90b1ABWjxnaXRodWIuY29tL3JvYnBhdHJpb3Qvbm9tbWllL2ludGVybmFsL2dlbi9ub21taWUvdjE7bm9tbWlldjGiAgNOWFiqAglOb21taWUuVjHKAglOb21taWVcVjHiAhVOb21taWVcVjFcR1BCTWV0YWRhdGHqAgpOb21taWU6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_nommie_v1_game, file_nommie_v1_user]);
+  fileDesc("ChVub21taWUvdjEvYWRtaW4ucHJvdG8SCW5vbW1pZS52MSJKChJTZWFyY2hVc2Vyc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSEQoJcGFnZV9zaXplGAIgASgFEhIKCnBhZ2VfdG9rZW4YAyABKAkiUwoTU2VhcmNoVXNlcnNSZXNwb25zZRIjCgV1c2VycxgBIAMoCzIULm5vbW1pZS52MS5BZG1pblVzZXISFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJImkKCUFkbWluVXNlchIdCgR1c2VyGAEgASgLMg8ubm9tbWllLnYxLlVzZXISDQoFZW1haWwYAiABKAkSLgoKY3JlYXRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiJAoRR3JhbnRBZG1pblJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoAyI4ChJHcmFudEFkbWluUmVzcG9uc2USIgoEdXNlchgBIAEoCzIULm5vbW1pZS52MS5BZG1pblVzZXIiJQoSUmV2b2tlQWRtaW5SZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAMiOQoTUmV2b2tlQWRtaW5SZXNwb25zZRIiCgR1c2VyGAEgASgLMhQubm9tbWllLnYxLkFkbWluVXNlciI8ChNMaXN0QXVkaXRMb2dSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJIlcKFExpc3RBdWRpdExvZ1Jlc3BvbnNlEiYKB2VudHJpZXMYASADKAsyFS5ub21taWUudjEuQXVkaXRFbnRyeRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAki8wEKCkF1ZGl0RW50cnkSCgoCaWQYASABKAMSJgoCYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiYKBmFjdGlvbhgDIAEoDjIWLm5vbW1pZS52MS5BdWRpdEFjdGlvbhIeCgVhY3RvchgEIAEoCzIPLm5vbW1pZS52MS5Vc2VyEh8KBnRhcmdldBgFIAEoCzIPLm5vbW1pZS52MS5Vc2VyEg8KB2dhbWVfaWQYBiABKAMSEQoJZ2FtZV9uYW1lGAcgASgJEiQKCmdhbWVfcGhhc2UYCCABKA4yEC5ub21taWUudjEuUGhhc2UiGAoWR2V0RGVwbG95UmVwb3J0UmVxdWVzdCJCChdHZXREZXBsb3lSZXBvcnRSZXNwb25zZRInCgZyZXBvcnQYASABKAsyFy5ub21taWUudjEuRGVwbG95UmVwb3J0IssBCgxEZXBsb3lSZXBvcnQSLwoLZmluaXNoZWRfYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCnN0YXJ0ZWRfYnkYAiABKA4yGC5ub21taWUudjEuRGVwbG95U3RhcnRlchIRCglleGl0X2NvZGUYAyABKAUSCwoDdGFnGAQgASgJEg8KB3ZlcnNpb24YBSABKAkSKwoGc3RhdHVzGAYgAygLMhsubm9tbWllLnYxLkRlcGxveVN0YXR1c0xpbmUiLwoQRGVwbG95U3RhdHVzTGluZRIMCgRuYW1lGAEgASgJEg0KBXZhbHVlGAIgASgJKqgBCgtBdWRpdEFjdGlvbhIcChhBVURJVF9BQ1RJT05fVU5TUEVDSUZJRUQQABIgChxBVURJVF9BQ1RJT05fQk9PVFNUUkFQX0FETUlOEAESHAoYQVVESVRfQUNUSU9OX0dSQU5UX0FETUlOEAISHQoZQVVESVRfQUNUSU9OX1JFVk9LRV9BRE1JThADEhwKGEFVRElUX0FDVElPTl9ERUxFVEVfR0FNRRAEKmgKDURlcGxveVN0YXJ0ZXISHgoaREVQTE9ZX1NUQVJURVJfVU5TUEVDSUZJRUQQABIZChVERVBMT1lfU1RBUlRFUl9NQU5VQUwQARIcChhERVBMT1lfU1RBUlRFUl9BVVRPTUFUSUMQAjKgAwoMQWRtaW5TZXJ2aWNlEkwKC1NlYXJjaFVzZXJzEh0ubm9tbWllLnYxLlNlYXJjaFVzZXJzUmVxdWVzdBoeLm5vbW1pZS52MS5TZWFyY2hVc2Vyc1Jlc3BvbnNlEkkKCkdyYW50QWRtaW4SHC5ub21taWUudjEuR3JhbnRBZG1pblJlcXVlc3QaHS5ub21taWUudjEuR3JhbnRBZG1pblJlc3BvbnNlEkwKC1Jldm9rZUFkbWluEh0ubm9tbWllLnYxLlJldm9rZUFkbWluUmVxdWVzdBoeLm5vbW1pZS52MS5SZXZva2VBZG1pblJlc3BvbnNlEk8KDExpc3RBdWRpdExvZxIeLm5vbW1pZS52MS5MaXN0QXVkaXRMb2dSZXF1ZXN0Gh8ubm9tbWllLnYxLkxpc3RBdWRpdExvZ1Jlc3BvbnNlElgKD0dldERlcGxveVJlcG9ydBIhLm5vbW1pZS52MS5HZXREZXBsb3lSZXBvcnRSZXF1ZXN0GiIubm9tbWllLnYxLkdldERlcGxveVJlcG9ydFJlc3BvbnNlQp4BCg1jb20ubm9tbWllLnYxQgpBZG1pblByb3RvUAFaPGdpdGh1Yi5jb20vcm9icGF0cmlvdC9ub21taWUvaW50ZXJuYWwvZ2VuL25vbW1pZS92MTtub21taWV2MaICA05YWKoCCU5vbW1pZS5WMcoCCU5vbW1pZVxWMeICFU5vbW1pZVxWMVxHUEJNZXRhZGF0YeoCCk5vbW1pZTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_nommie_v1_game, file_nommie_v1_user]);
 
 /**
  * @generated from message nommie.v1.SearchUsersRequest
@@ -302,6 +302,118 @@ export const AuditEntrySchema: GenMessage<AuditEntry> = /*@__PURE__*/
   messageDesc(file_nommie_v1_admin, 9);
 
 /**
+ * @generated from message nommie.v1.GetDeployReportRequest
+ */
+export type GetDeployReportRequest = Message<"nommie.v1.GetDeployReportRequest"> & {
+};
+
+/**
+ * Describes the message nommie.v1.GetDeployReportRequest.
+ * Use `create(GetDeployReportRequestSchema)` to create a new message.
+ */
+export const GetDeployReportRequestSchema: GenMessage<GetDeployReportRequest> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_admin, 10);
+
+/**
+ * @generated from message nommie.v1.GetDeployReportResponse
+ */
+export type GetDeployReportResponse = Message<"nommie.v1.GetDeployReportResponse"> & {
+  /**
+   * Unset when no deploy has written a report.
+   *
+   * @generated from field: nommie.v1.DeployReport report = 1;
+   */
+  report?: DeployReport | undefined;
+};
+
+/**
+ * Describes the message nommie.v1.GetDeployReportResponse.
+ * Use `create(GetDeployReportResponseSchema)` to create a new message.
+ */
+export const GetDeployReportResponseSchema: GenMessage<GetDeployReportResponse> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_admin, 11);
+
+/**
+ * DeployReport is what a deploy wrote as it ended.
+ *
+ * @generated from message nommie.v1.DeployReport
+ */
+export type DeployReport = Message<"nommie.v1.DeployReport"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp finished_at = 1;
+   */
+  finishedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: nommie.v1.DeployStarter started_by = 2;
+   */
+  startedBy: DeployStarter;
+
+  /**
+   * 0 when the deploy succeeded.
+   *
+   * @generated from field: int32 exit_code = 3;
+   */
+  exitCode: number;
+
+  /**
+   * The tag of the images it deployed: the commit they were built from.
+   *
+   * @generated from field: string tag = 4;
+   */
+  tag: string;
+
+  /**
+   * The version it was started as, none when not of a version, unknown
+   * when it could not be told.
+   *
+   * @generated from field: string version = 5;
+   */
+  version: string;
+
+  /**
+   * Where the environment stood as the deploy ended, as
+   * deploy/scripts/status printed it, one entry for each line.
+   *
+   * @generated from field: repeated nommie.v1.DeployStatusLine status = 6;
+   */
+  status: DeployStatusLine[];
+};
+
+/**
+ * Describes the message nommie.v1.DeployReport.
+ * Use `create(DeployReportSchema)` to create a new message.
+ */
+export const DeployReportSchema: GenMessage<DeployReport> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_admin, 12);
+
+/**
+ * DeployStatusLine is one line of deploy/scripts/status, "name: value".
+ *
+ * @generated from message nommie.v1.DeployStatusLine
+ */
+export type DeployStatusLine = Message<"nommie.v1.DeployStatusLine"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * Empty for a line with no ": ".
+   *
+   * @generated from field: string value = 2;
+   */
+  value: string;
+};
+
+/**
+ * Describes the message nommie.v1.DeployStatusLine.
+ * Use `create(DeployStatusLineSchema)` to create a new message.
+ */
+export const DeployStatusLineSchema: GenMessage<DeployStatusLine> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_admin, 13);
+
+/**
  * AuditAction is the kind of change an audit entry records.
  *
  * @generated from enum nommie.v1.AuditAction
@@ -347,6 +459,38 @@ export enum AuditAction {
  */
 export const AuditActionSchema: GenEnum<AuditAction> = /*@__PURE__*/
   enumDesc(file_nommie_v1_admin, 0);
+
+/**
+ * DeployStarter is who started a deploy.
+ *
+ * @generated from enum nommie.v1.DeployStarter
+ */
+export enum DeployStarter {
+  /**
+   * @generated from enum value: DEPLOY_STARTER_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * A person.
+   *
+   * @generated from enum value: DEPLOY_STARTER_MANUAL = 1;
+   */
+  MANUAL = 1,
+
+  /**
+   * The poller.
+   *
+   * @generated from enum value: DEPLOY_STARTER_AUTOMATIC = 2;
+   */
+  AUTOMATIC = 2,
+}
+
+/**
+ * Describes the enum nommie.v1.DeployStarter.
+ */
+export const DeployStarterSchema: GenEnum<DeployStarter> = /*@__PURE__*/
+  enumDesc(file_nommie_v1_admin, 1);
 
 /**
  * AdminService is what an admin uses to run the site. Every call is refused
@@ -399,6 +543,17 @@ export const AdminService: GenService<{
     methodKind: "unary";
     input: typeof ListAuditLogRequestSchema;
     output: typeof ListAuditLogResponseSchema;
+  },
+  /**
+   * GetDeployReport returns the report the environment's last deploy wrote
+   * as it ended.
+   *
+   * @generated from rpc nommie.v1.AdminService.GetDeployReport
+   */
+  getDeployReport: {
+    methodKind: "unary";
+    input: typeof GetDeployReportRequestSchema;
+    output: typeof GetDeployReportResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_nommie_v1_admin, 0);

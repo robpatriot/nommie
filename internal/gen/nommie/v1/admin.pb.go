@@ -83,6 +83,58 @@ func (AuditAction) EnumDescriptor() ([]byte, []int) {
 	return file_nommie_v1_admin_proto_rawDescGZIP(), []int{0}
 }
 
+// DeployStarter is who started a deploy.
+type DeployStarter int32
+
+const (
+	DeployStarter_DEPLOY_STARTER_UNSPECIFIED DeployStarter = 0
+	// A person.
+	DeployStarter_DEPLOY_STARTER_MANUAL DeployStarter = 1
+	// The poller.
+	DeployStarter_DEPLOY_STARTER_AUTOMATIC DeployStarter = 2
+)
+
+// Enum value maps for DeployStarter.
+var (
+	DeployStarter_name = map[int32]string{
+		0: "DEPLOY_STARTER_UNSPECIFIED",
+		1: "DEPLOY_STARTER_MANUAL",
+		2: "DEPLOY_STARTER_AUTOMATIC",
+	}
+	DeployStarter_value = map[string]int32{
+		"DEPLOY_STARTER_UNSPECIFIED": 0,
+		"DEPLOY_STARTER_MANUAL":      1,
+		"DEPLOY_STARTER_AUTOMATIC":   2,
+	}
+)
+
+func (x DeployStarter) Enum() *DeployStarter {
+	p := new(DeployStarter)
+	*p = x
+	return p
+}
+
+func (x DeployStarter) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DeployStarter) Descriptor() protoreflect.EnumDescriptor {
+	return file_nommie_v1_admin_proto_enumTypes[1].Descriptor()
+}
+
+func (DeployStarter) Type() protoreflect.EnumType {
+	return &file_nommie_v1_admin_proto_enumTypes[1]
+}
+
+func (x DeployStarter) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DeployStarter.Descriptor instead.
+func (DeployStarter) EnumDescriptor() ([]byte, []int) {
+	return file_nommie_v1_admin_proto_rawDescGZIP(), []int{1}
+}
+
 type SearchUsersRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Matched, without regard to case, against each user's display name and
@@ -659,6 +711,232 @@ func (x *AuditEntry) GetGamePhase() Phase {
 	return Phase_PHASE_UNSPECIFIED
 }
 
+type GetDeployReportRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDeployReportRequest) Reset() {
+	*x = GetDeployReportRequest{}
+	mi := &file_nommie_v1_admin_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDeployReportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDeployReportRequest) ProtoMessage() {}
+
+func (x *GetDeployReportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_admin_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDeployReportRequest.ProtoReflect.Descriptor instead.
+func (*GetDeployReportRequest) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_admin_proto_rawDescGZIP(), []int{10}
+}
+
+type GetDeployReportResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset when no deploy has written a report.
+	Report        *DeployReport `protobuf:"bytes,1,opt,name=report,proto3" json:"report,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDeployReportResponse) Reset() {
+	*x = GetDeployReportResponse{}
+	mi := &file_nommie_v1_admin_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDeployReportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDeployReportResponse) ProtoMessage() {}
+
+func (x *GetDeployReportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_admin_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDeployReportResponse.ProtoReflect.Descriptor instead.
+func (*GetDeployReportResponse) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_admin_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *GetDeployReportResponse) GetReport() *DeployReport {
+	if x != nil {
+		return x.Report
+	}
+	return nil
+}
+
+// DeployReport is what a deploy wrote as it ended.
+type DeployReport struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	FinishedAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	StartedBy  DeployStarter          `protobuf:"varint,2,opt,name=started_by,json=startedBy,proto3,enum=nommie.v1.DeployStarter" json:"started_by,omitempty"`
+	// 0 when the deploy succeeded.
+	ExitCode int32 `protobuf:"varint,3,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
+	// The tag of the images it deployed: the commit they were built from.
+	Tag string `protobuf:"bytes,4,opt,name=tag,proto3" json:"tag,omitempty"`
+	// The version it was started as, none when not of a version, unknown
+	// when it could not be told.
+	Version string `protobuf:"bytes,5,opt,name=version,proto3" json:"version,omitempty"`
+	// Where the environment stood as the deploy ended, as
+	// deploy/scripts/status printed it, one entry for each line.
+	Status        []*DeployStatusLine `protobuf:"bytes,6,rep,name=status,proto3" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeployReport) Reset() {
+	*x = DeployReport{}
+	mi := &file_nommie_v1_admin_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeployReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeployReport) ProtoMessage() {}
+
+func (x *DeployReport) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_admin_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeployReport.ProtoReflect.Descriptor instead.
+func (*DeployReport) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_admin_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *DeployReport) GetFinishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return nil
+}
+
+func (x *DeployReport) GetStartedBy() DeployStarter {
+	if x != nil {
+		return x.StartedBy
+	}
+	return DeployStarter_DEPLOY_STARTER_UNSPECIFIED
+}
+
+func (x *DeployReport) GetExitCode() int32 {
+	if x != nil {
+		return x.ExitCode
+	}
+	return 0
+}
+
+func (x *DeployReport) GetTag() string {
+	if x != nil {
+		return x.Tag
+	}
+	return ""
+}
+
+func (x *DeployReport) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *DeployReport) GetStatus() []*DeployStatusLine {
+	if x != nil {
+		return x.Status
+	}
+	return nil
+}
+
+// DeployStatusLine is one line of deploy/scripts/status, "name: value".
+type DeployStatusLine struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Empty for a line with no ": ".
+	Value         string `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeployStatusLine) Reset() {
+	*x = DeployStatusLine{}
+	mi := &file_nommie_v1_admin_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeployStatusLine) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeployStatusLine) ProtoMessage() {}
+
+func (x *DeployStatusLine) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_admin_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeployStatusLine.ProtoReflect.Descriptor instead.
+func (*DeployStatusLine) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_admin_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *DeployStatusLine) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DeployStatusLine) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
 var File_nommie_v1_admin_proto protoreflect.FileDescriptor
 
 const file_nommie_v1_admin_proto_rawDesc = "" +
@@ -702,19 +980,39 @@ const file_nommie_v1_admin_proto_rawDesc = "" +
 	"\agame_id\x18\x06 \x01(\x03R\x06gameId\x12\x1b\n" +
 	"\tgame_name\x18\a \x01(\tR\bgameName\x12/\n" +
 	"\n" +
-	"game_phase\x18\b \x01(\x0e2\x10.nommie.v1.PhaseR\tgamePhase*\xa8\x01\n" +
+	"game_phase\x18\b \x01(\x0e2\x10.nommie.v1.PhaseR\tgamePhase\"\x18\n" +
+	"\x16GetDeployReportRequest\"J\n" +
+	"\x17GetDeployReportResponse\x12/\n" +
+	"\x06report\x18\x01 \x01(\v2\x17.nommie.v1.DeployReportR\x06report\"\x82\x02\n" +
+	"\fDeployReport\x12;\n" +
+	"\vfinished_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"finishedAt\x127\n" +
+	"\n" +
+	"started_by\x18\x02 \x01(\x0e2\x18.nommie.v1.DeployStarterR\tstartedBy\x12\x1b\n" +
+	"\texit_code\x18\x03 \x01(\x05R\bexitCode\x12\x10\n" +
+	"\x03tag\x18\x04 \x01(\tR\x03tag\x12\x18\n" +
+	"\aversion\x18\x05 \x01(\tR\aversion\x123\n" +
+	"\x06status\x18\x06 \x03(\v2\x1b.nommie.v1.DeployStatusLineR\x06status\"<\n" +
+	"\x10DeployStatusLine\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value*\xa8\x01\n" +
 	"\vAuditAction\x12\x1c\n" +
 	"\x18AUDIT_ACTION_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cAUDIT_ACTION_BOOTSTRAP_ADMIN\x10\x01\x12\x1c\n" +
 	"\x18AUDIT_ACTION_GRANT_ADMIN\x10\x02\x12\x1d\n" +
 	"\x19AUDIT_ACTION_REVOKE_ADMIN\x10\x03\x12\x1c\n" +
-	"\x18AUDIT_ACTION_DELETE_GAME\x10\x042\xc6\x02\n" +
+	"\x18AUDIT_ACTION_DELETE_GAME\x10\x04*h\n" +
+	"\rDeployStarter\x12\x1e\n" +
+	"\x1aDEPLOY_STARTER_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15DEPLOY_STARTER_MANUAL\x10\x01\x12\x1c\n" +
+	"\x18DEPLOY_STARTER_AUTOMATIC\x10\x022\xa0\x03\n" +
 	"\fAdminService\x12L\n" +
 	"\vSearchUsers\x12\x1d.nommie.v1.SearchUsersRequest\x1a\x1e.nommie.v1.SearchUsersResponse\x12I\n" +
 	"\n" +
 	"GrantAdmin\x12\x1c.nommie.v1.GrantAdminRequest\x1a\x1d.nommie.v1.GrantAdminResponse\x12L\n" +
 	"\vRevokeAdmin\x12\x1d.nommie.v1.RevokeAdminRequest\x1a\x1e.nommie.v1.RevokeAdminResponse\x12O\n" +
-	"\fListAuditLog\x12\x1e.nommie.v1.ListAuditLogRequest\x1a\x1f.nommie.v1.ListAuditLogResponseB\x9e\x01\n" +
+	"\fListAuditLog\x12\x1e.nommie.v1.ListAuditLogRequest\x1a\x1f.nommie.v1.ListAuditLogResponse\x12X\n" +
+	"\x0fGetDeployReport\x12!.nommie.v1.GetDeployReportRequest\x1a\".nommie.v1.GetDeployReportResponseB\x9e\x01\n" +
 	"\rcom.nommie.v1B\n" +
 	"AdminProtoP\x01Z<github.com/robpatriot/nommie/internal/gen/nommie/v1;nommiev1\xa2\x02\x03NXX\xaa\x02\tNommie.V1\xca\x02\tNommie\\V1\xe2\x02\x15Nommie\\V1\\GPBMetadata\xea\x02\n" +
 	"Nommie::V1b\x06proto3"
@@ -731,49 +1029,60 @@ func file_nommie_v1_admin_proto_rawDescGZIP() []byte {
 	return file_nommie_v1_admin_proto_rawDescData
 }
 
-var file_nommie_v1_admin_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_nommie_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_nommie_v1_admin_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_nommie_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_nommie_v1_admin_proto_goTypes = []any{
-	(AuditAction)(0),              // 0: nommie.v1.AuditAction
-	(*SearchUsersRequest)(nil),    // 1: nommie.v1.SearchUsersRequest
-	(*SearchUsersResponse)(nil),   // 2: nommie.v1.SearchUsersResponse
-	(*AdminUser)(nil),             // 3: nommie.v1.AdminUser
-	(*GrantAdminRequest)(nil),     // 4: nommie.v1.GrantAdminRequest
-	(*GrantAdminResponse)(nil),    // 5: nommie.v1.GrantAdminResponse
-	(*RevokeAdminRequest)(nil),    // 6: nommie.v1.RevokeAdminRequest
-	(*RevokeAdminResponse)(nil),   // 7: nommie.v1.RevokeAdminResponse
-	(*ListAuditLogRequest)(nil),   // 8: nommie.v1.ListAuditLogRequest
-	(*ListAuditLogResponse)(nil),  // 9: nommie.v1.ListAuditLogResponse
-	(*AuditEntry)(nil),            // 10: nommie.v1.AuditEntry
-	(*User)(nil),                  // 11: nommie.v1.User
-	(*timestamppb.Timestamp)(nil), // 12: google.protobuf.Timestamp
-	(Phase)(0),                    // 13: nommie.v1.Phase
+	(AuditAction)(0),                // 0: nommie.v1.AuditAction
+	(DeployStarter)(0),              // 1: nommie.v1.DeployStarter
+	(*SearchUsersRequest)(nil),      // 2: nommie.v1.SearchUsersRequest
+	(*SearchUsersResponse)(nil),     // 3: nommie.v1.SearchUsersResponse
+	(*AdminUser)(nil),               // 4: nommie.v1.AdminUser
+	(*GrantAdminRequest)(nil),       // 5: nommie.v1.GrantAdminRequest
+	(*GrantAdminResponse)(nil),      // 6: nommie.v1.GrantAdminResponse
+	(*RevokeAdminRequest)(nil),      // 7: nommie.v1.RevokeAdminRequest
+	(*RevokeAdminResponse)(nil),     // 8: nommie.v1.RevokeAdminResponse
+	(*ListAuditLogRequest)(nil),     // 9: nommie.v1.ListAuditLogRequest
+	(*ListAuditLogResponse)(nil),    // 10: nommie.v1.ListAuditLogResponse
+	(*AuditEntry)(nil),              // 11: nommie.v1.AuditEntry
+	(*GetDeployReportRequest)(nil),  // 12: nommie.v1.GetDeployReportRequest
+	(*GetDeployReportResponse)(nil), // 13: nommie.v1.GetDeployReportResponse
+	(*DeployReport)(nil),            // 14: nommie.v1.DeployReport
+	(*DeployStatusLine)(nil),        // 15: nommie.v1.DeployStatusLine
+	(*User)(nil),                    // 16: nommie.v1.User
+	(*timestamppb.Timestamp)(nil),   // 17: google.protobuf.Timestamp
+	(Phase)(0),                      // 18: nommie.v1.Phase
 }
 var file_nommie_v1_admin_proto_depIdxs = []int32{
-	3,  // 0: nommie.v1.SearchUsersResponse.users:type_name -> nommie.v1.AdminUser
-	11, // 1: nommie.v1.AdminUser.user:type_name -> nommie.v1.User
-	12, // 2: nommie.v1.AdminUser.created_at:type_name -> google.protobuf.Timestamp
-	3,  // 3: nommie.v1.GrantAdminResponse.user:type_name -> nommie.v1.AdminUser
-	3,  // 4: nommie.v1.RevokeAdminResponse.user:type_name -> nommie.v1.AdminUser
-	10, // 5: nommie.v1.ListAuditLogResponse.entries:type_name -> nommie.v1.AuditEntry
-	12, // 6: nommie.v1.AuditEntry.at:type_name -> google.protobuf.Timestamp
+	4,  // 0: nommie.v1.SearchUsersResponse.users:type_name -> nommie.v1.AdminUser
+	16, // 1: nommie.v1.AdminUser.user:type_name -> nommie.v1.User
+	17, // 2: nommie.v1.AdminUser.created_at:type_name -> google.protobuf.Timestamp
+	4,  // 3: nommie.v1.GrantAdminResponse.user:type_name -> nommie.v1.AdminUser
+	4,  // 4: nommie.v1.RevokeAdminResponse.user:type_name -> nommie.v1.AdminUser
+	11, // 5: nommie.v1.ListAuditLogResponse.entries:type_name -> nommie.v1.AuditEntry
+	17, // 6: nommie.v1.AuditEntry.at:type_name -> google.protobuf.Timestamp
 	0,  // 7: nommie.v1.AuditEntry.action:type_name -> nommie.v1.AuditAction
-	11, // 8: nommie.v1.AuditEntry.actor:type_name -> nommie.v1.User
-	11, // 9: nommie.v1.AuditEntry.target:type_name -> nommie.v1.User
-	13, // 10: nommie.v1.AuditEntry.game_phase:type_name -> nommie.v1.Phase
-	1,  // 11: nommie.v1.AdminService.SearchUsers:input_type -> nommie.v1.SearchUsersRequest
-	4,  // 12: nommie.v1.AdminService.GrantAdmin:input_type -> nommie.v1.GrantAdminRequest
-	6,  // 13: nommie.v1.AdminService.RevokeAdmin:input_type -> nommie.v1.RevokeAdminRequest
-	8,  // 14: nommie.v1.AdminService.ListAuditLog:input_type -> nommie.v1.ListAuditLogRequest
-	2,  // 15: nommie.v1.AdminService.SearchUsers:output_type -> nommie.v1.SearchUsersResponse
-	5,  // 16: nommie.v1.AdminService.GrantAdmin:output_type -> nommie.v1.GrantAdminResponse
-	7,  // 17: nommie.v1.AdminService.RevokeAdmin:output_type -> nommie.v1.RevokeAdminResponse
-	9,  // 18: nommie.v1.AdminService.ListAuditLog:output_type -> nommie.v1.ListAuditLogResponse
-	15, // [15:19] is the sub-list for method output_type
-	11, // [11:15] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	16, // 8: nommie.v1.AuditEntry.actor:type_name -> nommie.v1.User
+	16, // 9: nommie.v1.AuditEntry.target:type_name -> nommie.v1.User
+	18, // 10: nommie.v1.AuditEntry.game_phase:type_name -> nommie.v1.Phase
+	14, // 11: nommie.v1.GetDeployReportResponse.report:type_name -> nommie.v1.DeployReport
+	17, // 12: nommie.v1.DeployReport.finished_at:type_name -> google.protobuf.Timestamp
+	1,  // 13: nommie.v1.DeployReport.started_by:type_name -> nommie.v1.DeployStarter
+	15, // 14: nommie.v1.DeployReport.status:type_name -> nommie.v1.DeployStatusLine
+	2,  // 15: nommie.v1.AdminService.SearchUsers:input_type -> nommie.v1.SearchUsersRequest
+	5,  // 16: nommie.v1.AdminService.GrantAdmin:input_type -> nommie.v1.GrantAdminRequest
+	7,  // 17: nommie.v1.AdminService.RevokeAdmin:input_type -> nommie.v1.RevokeAdminRequest
+	9,  // 18: nommie.v1.AdminService.ListAuditLog:input_type -> nommie.v1.ListAuditLogRequest
+	12, // 19: nommie.v1.AdminService.GetDeployReport:input_type -> nommie.v1.GetDeployReportRequest
+	3,  // 20: nommie.v1.AdminService.SearchUsers:output_type -> nommie.v1.SearchUsersResponse
+	6,  // 21: nommie.v1.AdminService.GrantAdmin:output_type -> nommie.v1.GrantAdminResponse
+	8,  // 22: nommie.v1.AdminService.RevokeAdmin:output_type -> nommie.v1.RevokeAdminResponse
+	10, // 23: nommie.v1.AdminService.ListAuditLog:output_type -> nommie.v1.ListAuditLogResponse
+	13, // 24: nommie.v1.AdminService.GetDeployReport:output_type -> nommie.v1.GetDeployReportResponse
+	20, // [20:25] is the sub-list for method output_type
+	15, // [15:20] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_nommie_v1_admin_proto_init() }
@@ -788,8 +1097,8 @@ func file_nommie_v1_admin_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nommie_v1_admin_proto_rawDesc), len(file_nommie_v1_admin_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   10,
+			NumEnums:      2,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
