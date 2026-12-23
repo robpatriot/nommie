@@ -1,0 +1,12 @@
+# Keeps the site's DNS record on the address of the connection Caddy runs
+# behind. Imported into the Caddyfile's global options. The deploy writes
+# the stored zone in place of ZONE, and in place of LABEL the label of
+# SITE_HOST in it (deploy/scripts/dns-names), which allows only DNS names,
+# so neither can add to Caddy's configuration.
+dynamic_dns {
+	provider cloudflare {file./run/secrets/cloudflare_api_token}
+	domains {
+		ZONE LABEL
+	}
+	versions ipv4
+}

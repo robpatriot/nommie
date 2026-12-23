@@ -1,0 +1,28 @@
+# The rules for the site's DNS record, sourced by deploy/scripts/values and
+# deploy/scripts/deploy, which writes the zone and the label into Caddy's
+# configuration: only DNS names pass, so neither can add to it. A part of a
+# name is 1 to 63 letters, digits or hyphens, beginning and ending with a
+# letter or digit.
+
+dns_part='[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?'
+
+# dns_zone_fits ZONE succeeds when ZONE is two parts or more, separated by
+# single dots.
+dns_zone_fits() { [[ $1 =~ ^$dns_part(\.$dns_part)+$ ]]; }
+
+# dns_label_of HOST ZONE prints the label of HOST's record in ZONE: @ when
+# HOST is ZONE itself, and otherwise what comes before .ZONE, which must be
+# one part or more. It fails, printing nothing, when HOST is not in ZONE.
+# The record is the site's own name, so the label is never a value of its
+# own, which could name another record.
+dns_label_of() {
+  local host=$1 zone=$2 rest
+  if [ "$host" = "$zone" ]; then
+    echo @
+    return 0
+  fi
+  [[ $host == *".$zone" ]] || return 1
+  rest=${host%".$zone"}
+  [[ $rest =~ ^$dns_part(\.$dns_part)*$ ]] || return 1
+  echo "$rest"
+}

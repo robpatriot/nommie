@@ -143,7 +143,7 @@ with them. `reset` removes them.
 
 `nommie-caddy` is Caddy with two plugins: the Cloudflare DNS provider, for
 the DNS challenge, and dynamic DNS, which keeps the site's record on the
-connection's address. `deploy/Dockerfile.caddy` pins every version; update
+connection's address where `SITE_DNS_RECORD` is `dynamic`. `deploy/Dockerfile.caddy` pins every version; update
 them by hand, since Dependabot does not cover it. The image is tagged with
 the first twelve characters of the file's SHA-256, not the commit, so a
 deploy replaces Caddy, dropping every connection, only when the image or
@@ -159,10 +159,19 @@ reload. Every file in the volume is root's, and Caddy only reads them.
 Caddy's admin endpoint is on `localhost:2019` in its own network namespace,
 which only a process in its container, the deploy's `docker exec`, reaches.
 
-The imports differ by environment. `deploy/dynamic-dns.public` holds the
-dynamic DNS block, imported into the global options; local staging's
-`deploy/dynamic-dns.local` is a comment alone, so it never changes the real
-record. Grafana's site comes from `deploy/grafana-site.local`, or
+The imports differ by environment. The dynamic DNS import, in the global
+options, is `deploy/dynamic-dns.dynamic` with the stored zone, and the
+record's label taken from `SITE_HOST`, written in by the deploy where
+`SITE_DNS_RECORD` is `dynamic`, and `deploy/dynamic-dns.manual`, a comment
+alone, where it is `manual` and on local staging, which never changes the
+real record. The values are in the
+files, not Caddy's environment, because a Caddy that starts reads the set
+before: one started with new settings would meet values its set cannot
+read. A change of them is a reload, so it drops no connection. Since they
+become Caddy's configuration, `deploy/scripts/values` allows only DNS
+names: a zone, and a `SITE_HOST` that is the zone or a name in it. The
+label is never a value of its own, since the record is always the site's
+name. Grafana's site comes from `deploy/grafana-site.local`, or
 `deploy/grafana-site.public`, a comment alone until a public environment
 serves Grafana. Caddy serves HTTP/1.1 and HTTP/2 only, so it advertises no
 HTTP/3 on a UDP port no stack publishes.

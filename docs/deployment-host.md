@@ -20,10 +20,13 @@ this file is about the host underneath.
 - **Ports 80 and 443 reach Caddy.** Caddy publishes them in host mode, so it
   sees callers' addresses, which the rate limits key on; the host's network
   must deliver them unchanged. Port 80 only redirects to HTTPS.
-- **Outbound connections from the site's address.** Caddy's dynamic DNS
-  plugin runs in every public environment, whatever the host, and sets the
-  site's record to the address the host's outbound connections come from.
-  A host that sends them from any other address has its site pointed there.
+- **Outbound connections from the site's address, or a record set by
+  hand.** With `SITE_DNS_RECORD=dynamic`, Caddy's dynamic DNS plugin sets
+  the site's record to the address the host's outbound connections come
+  from, so a host that sends them from any other address has its site
+  pointed there. With `manual`, the plugin changes nothing and the record
+  at Cloudflare is set by hand, for a host whose address is fixed or whose
+  outbound connections leave from another one.
 - **Outbound HTTPS** to GitHub's container registry (the images), Docker
   Hub (Postgres's image), Let's Encrypt (certificates), Cloudflare (the DNS
   challenge and dynamic DNS) and Google (sign-in).
@@ -62,7 +65,8 @@ A public environment's stacks publish no other port.
 - No inbound call to deploy. The poller asks the registry; nothing calls
   the host.
 - No dynamic DNS of its own. A host whose public address changes needs
-  nothing more: Caddy's dynamic DNS plugin, above, follows it.
+  nothing more with `SITE_DNS_RECORD=dynamic`: Caddy's dynamic DNS plugin,
+  above, follows it.
 - CI holds no credential that can change an environment, and no CI job runs
   on the host or connects to its Docker. The host pulls its own deploys.
 

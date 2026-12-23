@@ -17,9 +17,10 @@
 	# no port open to Let's Encrypt. Caddy issues its own for localhost, so
 	# local staging never uses this.
 	acme_dns cloudflare {file./run/secrets/cloudflare_api_token}
-	# Keeping the site's DNS record on the connection's address, on a public
-	# environment; a comment alone on local staging, which must never change
-	# the real record.
+	# Keeping the site's DNS record on the connection's address, where the
+	# stored SITE_DNS_RECORD is dynamic; a comment alone where the record is
+	# set by hand, and on local staging, which must never change the real
+	# record.
 	import dynamic-dns
 }
 

@@ -240,21 +240,14 @@ func TestDeployPointsCurrentAtTheReloadedSet(t *testing.T) {
 func wantSetOfStage(t *testing.T, st *stage, set, differences string) {
 	t.Helper()
 	for _, file := range caddyFiles {
-		source := file
-		if file != "Caddyfile" {
-			source += "." + differences
-		}
-		want, err := os.ReadFile(filepath.Join(st.deploy, source))
-		if err != nil {
-			t.Fatal(err)
-		}
+		want := st.caddyFile(file, differences)
 		got, err := os.ReadFile(filepath.Join(st.eng.caddyVolume(), set, file))
 		if err != nil {
 			t.Errorf("the set %s lacks %s: %v", set, file, err)
 			continue
 		}
-		if string(got) != string(want) {
-			t.Errorf("the set's %s holds %q; want %q, of %s", file, got, want, source)
+		if string(got) != want {
+			t.Errorf("the set's %s holds %q; want %q, for %s", file, got, want, differences)
 		}
 	}
 }

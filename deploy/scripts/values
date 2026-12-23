@@ -21,17 +21,24 @@
 #
 #   - lacks a variable the example lists, or names one it does not;
 #   - leaves one empty, other than SITE_ALLOWED_EMAILS, which may be empty
-#     as a choice;
+#     as a choice, and SITE_DNS_ZONE, which may be empty when
+#     SITE_DNS_RECORD is manual;
 #   - has a value holding a quote or a carriage return: a file written for
 #     the shell would otherwise change its meaning unnoticed;
 #   - has a line of any other form;
 #   - gives SITE_DEPLOYS other than poll or manual, SITE_ACCEPTS other
-#     than candidates or releases, or SITE_POLL_INTERVAL other than a whole
-#     number above 0.
+#     than candidates or releases, SITE_DNS_RECORD other than dynamic or
+#     manual, or SITE_POLL_INTERVAL other than a whole number above 0;
+#   - gives SITE_DNS_ZONE, when not empty, other than a DNS name of two
+#     parts or more, or with a SITE_HOST that is neither the zone nor a DNS
+#     name in it (scripts/dns-names). The deploy writes the zone, and the
+#     record's label taken from SITE_HOST, into Caddy's configuration.
 #
 # Exit: 0 done, 1 refused or failed (show: nothing stored), 2 usage error.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=deploy/scripts/dns-names
+. scripts/dns-names
 
 usage() { echo "usage: deploy/scripts/values <environment> show | set < <file>" >&2; exit 2; }
 
@@ -72,12 +79,15 @@ trap 'rm -rf "$work"' EXIT
 cat >"$work/new"
 
 mapfile -t listed < <(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' public.env.example)
-declare -A wanted seen given
+declare -A wanted seen given at
 # The variables that take one of a few words, and the words.
-declare -A words=([SITE_DEPLOYS]="poll manual" [SITE_ACCEPTS]="candidates releases")
+declare -A words=([SITE_DEPLOYS]="poll manual" [SITE_ACCEPTS]="candidates releases" [SITE_DNS_RECORD]="dynamic manual")
 for variable in "${listed[@]}"; do wanted[$variable]=1; done
 faults=()
 number=0
+# with_quote VALUE succeeds when VALUE holds a quote or a carriage return:
+# a file written for the shell, a fault of its own.
+with_quote() { [[ $1 == *[\"\']* || $1 == *$'\r'* ]]; }
 while IFS= read -r line || [ -n "$line" ]; do
   number=$((number + 1))
   [[ $line =~ ^[[:space:]]*$ || $line == '#'* ]] && continue
@@ -90,11 +100,17 @@ while IFS= read -r line || [ -n "$line" ]; do
     faults+=("line $number: $variable is not a variable of deploy/public.env.example")
     continue
   fi
-  seen[$variable]=1 given[$variable]=$value
-  if [[ $value == *[\"\']* || $value == *$'\r'* ]]; then
+  seen[$variable]=1 given[$variable]=$value at[$variable]=$number
+  if with_quote "$value"; then
     faults+=("line $number: the value of $variable holds a quote or a carriage return")
-  elif [ -z "$value" ] && [ "$variable" != SITE_ALLOWED_EMAILS ]; then
-    faults+=("line $number: $variable is empty")
+  elif [ -z "$value" ]; then
+    case $variable in
+      SITE_ALLOWED_EMAILS) ;;
+      # Whether it may be empty depends on SITE_DNS_RECORD, which may come
+      # later in the file: it is checked below.
+      SITE_DNS_ZONE) ;;
+      *) faults+=("line $number: $variable is empty") ;;
+    esac
   fi
 done <"$work/new"
 for variable in "${listed[@]}"; do
@@ -110,6 +126,20 @@ for variable in "${listed[@]}"; do
     faults+=("SITE_POLL_INTERVAL is a whole number of seconds above 0, not ${given[$variable]}")
   fi
 done
+if [ -n "${seen[SITE_DNS_ZONE]:-}" ]; then
+  zone=${given[SITE_DNS_ZONE]} host=${given[SITE_HOST]:-}
+  if [ -z "$zone" ]; then
+    # Only dynamic needs the record: with SITE_DNS_RECORD faulty, its own
+    # fault is the one reported.
+    [ "${given[SITE_DNS_RECORD]:-}" != dynamic ] || faults+=("line ${at[SITE_DNS_ZONE]}: SITE_DNS_ZONE is empty")
+  elif with_quote "$zone"; then
+    :
+  elif ! dns_zone_fits "$zone"; then
+    faults+=("line ${at[SITE_DNS_ZONE]}: SITE_DNS_ZONE is a DNS name of two parts or more, not $zone")
+  elif [ -n "$host" ] && ! with_quote "$host" && ! dns_label_of "$host" "$zone" >/dev/null; then
+    faults+=("line ${at[SITE_HOST]}: SITE_HOST is SITE_DNS_ZONE, $zone, or a DNS name in it, not $host")
+  fi
+fi
 if [ ${#faults[@]} -gt 0 ]; then
   echo "values: nothing is stored for $env_name:" >&2
   printf '  %s\n' "${faults[@]}" >&2
