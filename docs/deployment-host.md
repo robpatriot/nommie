@@ -9,9 +9,8 @@ this file is about the host underneath.
 - **Linux with Docker,** with Swarm on and kept to the host by the
   `docker swarm init` in `docs/deployment.md`. Swarm changes the Docker
   daemon for everything on the host, not only for Nommie.
-- **A firewall that drops UDP port 4789 from outside.** Swarm's overlay
-  traffic listens on it on every address, whatever `init` is given. Swarm's
-  other ports, 2377 and 7946, listen on loopback alone.
+- **A firewall that drops UDP port 4789 from outside,** the one port that
+  needs it ("Ports", below).
 - **Addresses free for Swarm's networks.** Every network of the stacks is a
   Swarm overlay, given a /24 from `10.0.0.0/8` unless `docker swarm init`
   is given another pool (`--default-addr-pool <range>`). A host whose own
@@ -28,6 +27,33 @@ this file is about the host underneath.
 - **Outbound HTTPS** to GitHub's container registry (the images), Docker
   Hub (Postgres's image), Let's Encrypt (certificates), Cloudflare (the DNS
   challenge and dynamic DNS) and Google (sign-in).
+
+## Ports
+
+What Docker and the stacks could open on the host, each with what covers
+it. Only 4789 needs the firewall.
+
+- **80 and 443, on TCP:** Caddy's.
+  - *Covered:* open on purpose, the site itself.
+- **UDP 443:** HTTP/3.
+  - *Covered:* Caddy serves no HTTP/3, and no stack publishes the port.
+- **4789/udp:** Swarm's overlay traffic (VXLAN). It listens on every
+  address, whatever `docker swarm init` is given.
+  - *Covered:* the firewall drops it from outside. It is an ordinary
+    socket, so a host firewall such as `ufw` or `firewalld` does.
+- **2377/tcp, and 7946 on TCP and UDP:** Swarm's management and its
+  nodes' gossip.
+  - *Covered:* they listen on loopback alone, as the `init` asks.
+- **IP protocol 50 (ESP):** the traffic of encrypted overlay networks.
+  - *Covered:* no stack's network is encrypted, so Swarm sends and
+    accepts none.
+- **Docker's API:** Docker's own, not Nommie's, which needs no remote
+  API. A daemon set to listen on TCP gives root on the host to whoever
+  reaches it. A deploy from another machine reaches the socket over SSH
+  ("What the host may offer", below).
+  - *Covered:* Docker keeps it on its Unix socket unless told otherwise.
+
+A public environment's stacks publish no other port.
 
 ## What the host is not asked for
 
