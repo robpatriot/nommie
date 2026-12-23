@@ -33,27 +33,61 @@ export function SeatPlate({
           </abbr>
         )}
       </span>
+      <Facts bid={seat.bid} won={seat.won} result={seat.result} />
+      {seat.wonTrick && <span className={styles.hidden}>{t("wonTrick")}</span>}
+    </li>
+  );
+}
+
+/**
+ * The bid and tricks won as one pill, won before bid, and at a round's end
+ * its points. The pills are too narrow for words on every seat, so a screen
+ * reader hears the words instead.
+ */
+function Facts({ bid, won, result }: Pick<SeatView, "bid" | "won" | "result">) {
+  const t = useTranslations("table");
+  // The line stays when empty: its height is part of where the name sits.
+  if (bid === null) return <span className={styles.facts} />;
+
+  const spoken = [t("bid", { n: bid })];
+  if (won !== null) spoken.push(t("won", { n: won }));
+  if (result) {
+    spoken.push(
+      result.made ? t("madeBid") : t("missedBid"),
+      t("points", { n: result.points }),
+    );
+  }
+
+  return (
+    <>
+      <span className={styles.hidden}>{spoken.join(", ")}</span>
       <span className={styles.facts}>
-        {seat.bid !== null && <span>{t("bid", { n: seat.bid })}</span>}
-        {seat.won !== null && (
-          <span data-made={seat.result ? seat.result.made : undefined}>
-            {t("won", { n: seat.won })}
-            {seat.result && (
+        {result ? (
+          <>
+            <span data-made={result.made} aria-hidden="true">
+              {won}/{bid}{" "}
+              <span className={styles.mark}>{result.made ? "✓" : "✗"}</span>
+            </span>
+            <span className={styles.points} aria-hidden="true">
+              {t("points", { n: result.points })}
+            </span>
+          </>
+        ) : (
+          <span aria-hidden="true">
+            {/* The space is inside the word, so that the figures alone have none. */}
+            <span className={styles.word}>
+              {won === null ? t("seatBid") : t("seatWon")}{" "}
+            </span>
+            {won === null ? (
+              bid
+            ) : (
               <>
-                {" "}
-                <span className={styles.mark} aria-hidden="true">
-                  {seat.result.made ? "✓" : "✗"}
-                </span>
-                <span className={styles.hidden}>
-                  {seat.result.made ? t("madeBid") : t("missedBid")}
-                </span>
+                {won}/{bid}
               </>
             )}
           </span>
         )}
-        {seat.result && <span>{t("points", { n: seat.result.points })}</span>}
       </span>
-      {seat.wonTrick && <span className={styles.hidden}>{t("wonTrick")}</span>}
-    </li>
+    </>
   );
 }

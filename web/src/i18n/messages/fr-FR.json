@@ -307,6 +307,8 @@
     "dealerShort": "D",
     "bid": "Contrat {n}",
     "won": "Plis {n}",
+    "seatBid": "Contrat",
+    "seatWon": "Plis",
     "wonTrick": "A remporté le pli",
     "madeBid": "Contrat réussi",
     "missedBid": "Contrat manqué",
@@ -395,7 +397,7 @@
       "dealer": "Donneur {name}",
       "chose": "A choisi l’atout",
       "total": "Total {n}",
-      "key": "Contrat / plis, points, total"
+      "key": "Plis / contrat, points, total"
     }
   },
   "cards": {

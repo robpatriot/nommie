@@ -192,7 +192,7 @@ function Cell({ cell, chose }: { cell: HistoryCell; chose: boolean }) {
       </span>
       <span className={styles.narrowCell} aria-hidden="true">
         <span>
-          {cell.bid}/{cell.won} <span className={styles.mark}>{mark}</span>
+          {cell.won}/{cell.bid} <span className={styles.mark}>{mark}</span>
         </span>
         <span>{points}</span>
         <span className={styles.total}>{cell.total}</span>
