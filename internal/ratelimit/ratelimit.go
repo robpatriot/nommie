@@ -1,4 +1,5 @@
-// Package ratelimit refuses callers that make requests too fast. Its
+// Package ratelimit refuses callers that make requests too fast or hold too
+// many things open at once. Its
 // counters are in memory, so each server process counts for itself: the
 // limit stops abuse and runaway clients and does not meter exactly.
 package ratelimit

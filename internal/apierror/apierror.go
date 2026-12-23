@@ -117,7 +117,8 @@ func CategoryOf(code nommiev1.ErrorCode) Category {
 		nommiev1.ErrorCode_ERROR_CODE_CANNOT_REVOKE_OWN_ADMIN,
 		nommiev1.ErrorCode_ERROR_CODE_CANNOT_START,
 		nommiev1.ErrorCode_ERROR_CODE_AI_NOT_OFFERED,
-		nommiev1.ErrorCode_ERROR_CODE_CLIENT_TOO_OLD:
+		nommiev1.ErrorCode_ERROR_CODE_CLIENT_TOO_OLD,
+		nommiev1.ErrorCode_ERROR_CODE_TOO_MANY_GAMES:
 		return RuleViolation
 	}
 	return Internal

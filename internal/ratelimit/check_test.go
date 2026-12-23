@@ -19,7 +19,8 @@ func newChecker(t testing.TB, limit ratelimit.Limit, trust string) (*ratelimit.B
 
 func check(t *testing.T, b *ratelimit.ByAddress, r *http.Request) (bool, time.Duration) {
 	t.Helper()
-	return b.Check(r)
+	_, ok, wait := b.Check(r)
+	return ok, wait
 }
 
 func TestCheckAllowsTheBurstThenRefusesWithAWait(t *testing.T) {

@@ -2,9 +2,11 @@ package storage
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/robpatriot/nommie/internal/engine"
@@ -64,6 +66,32 @@ func LobbyGames(ctx context.Context, conn Conn) ([]ListedGame, error) {
 		}
 	}
 	return games, nil
+}
+
+// LiveGames returns how many games not yet started or in progress hold a
+// seat of the user's: one they play, or one an AI player plays since they
+// left. It returns ErrNoUser if there is no such user.
+//
+// It locks the user until the transaction ends, so that of two transactions
+// that count before adding a seat, the second counts the first one's. A
+// transaction that also locks a game locks the game first, so that no two can
+// wait on each other.
+func LiveGames(ctx context.Context, tx pgx.Tx, user engine.PlayerID) (int, error) {
+	// Two statements, not one: each sees what had committed when it began,
+	// so only a count that begins once the lock is held sees what the
+	// lock's last holder wrote.
+	_, err := db.New(tx).LockUser(ctx, int64(user))
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = ErrNoUser
+	}
+	if err != nil {
+		return 0, fmt.Errorf("locking user %d: %w", user, err)
+	}
+	count, err := db.New(tx).CountLiveGames(ctx, pgtype.Int8{Int64: int64(user), Valid: true})
+	if err != nil {
+		return 0, fmt.Errorf("counting the live games of user %d: %w", user, err)
+	}
+	return int(count), nil
 }
 
 // seatListed puts the occupant a seat's row describes in its seat, and the

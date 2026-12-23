@@ -11,6 +11,23 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const CountLiveGames = `-- name: CountLiveGames :one
+SELECT count(*)
+FROM game_seats s
+JOIN games g ON g.id = s.game_id
+WHERE s.user_id = $1
+  AND g.phase IN ('pregame', 'bidding', 'trump_selection', 'playing')
+`
+
+// The games not yet started or in progress in which a seat is the user's:
+// one they play, or one an AI player plays since they left.
+func (q *Queries) CountLiveGames(ctx context.Context, userID pgtype.Int8) (int64, error) {
+	row := q.db.QueryRow(ctx, CountLiveGames, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const DeleteGame = `-- name: DeleteGame :execrows
 DELETE FROM games
 WHERE id = $1

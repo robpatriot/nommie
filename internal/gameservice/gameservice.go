@@ -1,8 +1,9 @@
 // Package gameservice runs each operation on a game as one transaction.
 // It is the only code that opens a transaction for a game: it loads
 // the game, asks the engine, and stores what the engine answered. It works
-// out no rule of play. The rules it decides are who may delete a game and
-// who may rename it, which are about what the site keeps.
+// out no rule of play. The rules it decides are who may delete a game, who
+// may rename it and how many games a person may be in, which are about what
+// the site keeps.
 package gameservice
 
 import (
@@ -28,6 +29,11 @@ import (
 
 // MaxNameLength is the most characters a game's name may have.
 const MaxNameLength = 40
+
+// MaxLiveGames is the most live games a person may be in: games not yet
+// started or in progress in which a seat is theirs. A seat they left in a
+// started game counts, because they may take it back at any time.
+const MaxLiveGames = 20
 
 // ErrNoVersion is returned when a change to a game does not say which
 // version of the game it was based on. Such a request is malformed.
@@ -56,6 +62,14 @@ func (e InvalidNameError) Error() string {
 		return "a game's name holds no control character"
 	}
 	return fmt.Sprintf("a game's name has at most %d characters, not %d", MaxNameLength, e.Length)
+}
+
+// TooManyGamesError: the person is in MaxLiveGames live games, and may
+// neither create another nor take a seat in one.
+type TooManyGamesError struct{}
+
+func (TooManyGamesError) Error() string {
+	return fmt.Sprintf("a person may be in at most %d live games", MaxLiveGames)
 }
 
 // ErrNotHost is returned when someone other than the host asks to delete a
@@ -165,7 +179,8 @@ type Viewed struct {
 
 // CreateGame stores a new game in its pregame, with host seated as its host.
 // The name is trimmed. An empty one names the game after its host, here and
-// not in the page, so that everyone sees the same name.
+// not in the page, so that everyone sees the same name. A host already in
+// MaxLiveGames live games is refused with TooManyGamesError.
 func (s *Service) CreateGame(ctx context.Context, host engine.PlayerID, name string) (Created, error) {
 	name, err := trimName(name)
 	if err != nil {
@@ -182,6 +197,9 @@ func (s *Service) CreateGame(ctx context.Context, host engine.PlayerID, name str
 
 	var created Created
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := mayTakeSeat(ctx, tx, host); err != nil {
+			return err
+		}
 		name, err := hostsDefault(ctx, tx, host, name)
 		if err != nil {
 			return err
@@ -206,6 +224,10 @@ func (s *Service) CreateGame(ctx context.Context, host engine.PlayerID, name str
 // current version, whatever the action carried. An AI that is added, and the
 // one that plays the seat of a leave from a started game, is given a name
 // drawn from the AI package's pool, whatever the action carried.
+//
+// A join, or the taking of an AI's seat, by a player already in MaxLiveGames
+// live games is refused with TooManyGamesError. Taking back a seat never is:
+// the game has counted all along.
 func (s *Service) ChangeTable(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.TableAction, at time.Time) (Change, error) {
 	change, err := s.change(ctx, id, &version, at, func(tx pgx.Tx, state engine.State) (engine.State, []engine.Event, error) {
 		// Checked here and not before the transaction, so that a request
@@ -245,8 +267,17 @@ func (s *Service) ChangeTable(ctx context.Context, id storage.GameID, player eng
 			if pregame, ok := state.(engine.Pregame); ok {
 				return startGame(pregame, player, a)
 			}
-		case engine.Join, engine.TakeAISeat, engine.TakeSeatBack, engine.SetReady,
-			engine.RemoveAI, engine.RemovePlayer:
+		case engine.Join, engine.TakeAISeat:
+			// The engine's own refusals come first, as for a start.
+			next, events, err := engine.ApplyTable(state, player, action)
+			if err != nil {
+				return nil, nil, err
+			}
+			if err := mayTakeSeat(ctx, tx, player); err != nil {
+				return nil, nil, err
+			}
+			return next, events, nil
+		case engine.TakeSeatBack, engine.SetReady, engine.RemoveAI, engine.RemovePlayer:
 		}
 		return engine.ApplyTable(state, player, action)
 	})
@@ -257,6 +288,20 @@ func (s *Service) ChangeTable(ctx context.Context, id storage.GameID, player eng
 		change.Lobby = true
 	}
 	return change, nil
+}
+
+// mayTakeSeat returns TooManyGamesError if the player is in as many live
+// games as a person may be. Call it before the new seat is stored, and after
+// locking the game if there is one (storage.LiveGames says why).
+func mayTakeSeat(ctx context.Context, tx pgx.Tx, player engine.PlayerID) error {
+	live, err := storage.LiveGames(ctx, tx, player)
+	if err != nil {
+		return err
+	}
+	if live >= MaxLiveGames {
+		return TooManyGamesError{}
+	}
+	return nil
 }
 
 // startGame starts the pregame with each AI seat stamped with its

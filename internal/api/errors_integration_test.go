@@ -163,7 +163,7 @@ func TestEveryKindOfFailureIsAnsweredAndLoggedOnce(t *testing.T) {
 	for _, o := range outcomes() {
 		t.Run(o.name+"/unary", func(t *testing.T) {
 			logs := &sink{}
-			in := api.NewInterceptor(slogTo(logs))
+			in := newInterceptor(slogTo(logs))
 			impl := userFunc(func(context.Context, *connect.Request[nommiev1.GetMeRequest]) (*connect.Response[nommiev1.GetMeResponse], error) {
 				return nil, o.fail()
 			})
@@ -178,7 +178,7 @@ func TestEveryKindOfFailureIsAnsweredAndLoggedOnce(t *testing.T) {
 		})
 		t.Run(o.name+"/stream", func(t *testing.T) {
 			logs := &sink{}
-			in := api.NewInterceptor(slogTo(logs))
+			in := newInterceptor(slogTo(logs))
 			impl := streamFunc(func(context.Context, *connect.Request[nommiev1.GetMeRequest], *connect.ServerStream[nommiev1.GetMeResponse]) error {
 				return o.fail()
 			})
@@ -209,7 +209,7 @@ func TestTheWholeChainOfCausesIsLogged(t *testing.T) {
 	a := newAccounts(t, nil)
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 	logs := &sink{}
-	in := api.NewInterceptor(slogTo(logs))
+	in := newInterceptor(slogTo(logs))
 	impl := userFunc(func(context.Context, *connect.Request[nommiev1.GetMeRequest]) (*connect.Response[nommiev1.GetMeResponse], error) {
 		return nil, fmt.Errorf("outer step: %w", fmt.Errorf("middle step: %w", errors.New("innermost cause")))
 	})
@@ -229,7 +229,7 @@ func TestASuccessfulCallIsAnsweredAndNotLoggedAsAFailure(t *testing.T) {
 	a := newAccounts(t, nil)
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 	logs := &sink{}
-	in := api.NewInterceptor(slogTo(logs))
+	in := newInterceptor(slogTo(logs))
 	impl := userFunc(func(context.Context, *connect.Request[nommiev1.GetMeRequest]) (*connect.Response[nommiev1.GetMeResponse], error) {
 		return connect.NewResponse(&nommiev1.GetMeResponse{User: &nommiev1.User{Id: 42}}), nil
 	})
@@ -266,7 +266,7 @@ func TestACancelledCallIsAnsweredCanceledWithoutDetail(t *testing.T) {
 	ctx, cancel := context.WithCancel(<-captured)
 	cancel()
 
-	in := api.NewInterceptor(discard())
+	in := newInterceptor(discard())
 	call := in.WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 		return nil, ctx.Err()
 	})

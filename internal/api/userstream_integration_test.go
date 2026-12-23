@@ -494,8 +494,10 @@ func TestWatchingTheUserStreamSignedOutIsRefused(t *testing.T) {
 func TestAUserStreamCountsAsOneCallAgainstTheRateLimit(t *testing.T) {
 	t.Parallel()
 	e := newStreamEnvLimited(t, api.Limits{
-		Calls:  ratelimit.Limit{Burst: 3, Every: time.Hour},
-		SignIn: gameLimit,
+		Calls:             ratelimit.Limit{Burst: 3, Every: time.Hour},
+		SignIn:            gameLimit,
+		StreamsPerUser:    manyStreams,
+		StreamsPerAddress: manyStreams,
 	})
 	p := e.person("Pia")
 	p.create("table")           // one

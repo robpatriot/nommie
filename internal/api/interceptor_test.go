@@ -63,7 +63,7 @@ func TestRefusedCallsOfEachKind(t *testing.T) {
 
 		t.Run(c.name+"/unary", func(t *testing.T) {
 			logs := &sink{}
-			srv := serveUnary(t, unreachable(t), api.NewInterceptor(slogTo(logs)), through(slogTo(logs), roomy, ratelimit.Proxies{}, identify))
+			srv := serveUnary(t, unreachable(t), newInterceptor(slogTo(logs)), through(slogTo(logs), roomy, ratelimit.Proxies{}, identify))
 			_, err := callUnary(t, srv.URL, srv.Client(), nil)
 			if err == nil {
 				t.Fatal("the call succeeded")
@@ -74,7 +74,7 @@ func TestRefusedCallsOfEachKind(t *testing.T) {
 		})
 		t.Run(c.name+"/stream", func(t *testing.T) {
 			logs := &sink{}
-			srv := serveStream(t, unreachableStream(t), api.NewInterceptor(slogTo(logs)), through(slogTo(logs), roomy, ratelimit.Proxies{}, identify))
+			srv := serveStream(t, unreachableStream(t), newInterceptor(slogTo(logs)), through(slogTo(logs), roomy, ratelimit.Proxies{}, identify))
 			header, err := callStream(t, srv.URL, srv.Client(), nil)
 			if err == nil {
 				t.Fatal("the stream ended without an error")
@@ -87,7 +87,7 @@ func TestRefusedCallsOfEachKind(t *testing.T) {
 
 func TestSignedOutCallsAreLimitedByAddress(t *testing.T) {
 	logs := &sink{}
-	srv := serveUnary(t, unreachable(t), api.NewInterceptor(slogTo(logs)),
+	srv := serveUnary(t, unreachable(t), newInterceptor(slogTo(logs)),
 		through(slogTo(logs), slow(2), ratelimit.Proxies{}, signedOutOnly(t).Middleware))
 
 	for i := range 2 {
@@ -114,7 +114,7 @@ func TestSignedOutCallsAreLimitedByAddress(t *testing.T) {
 // the made-up session would fail the test with a panic.
 func TestACallOverTheLimitIsRateLimitedWhoeverMakesIt(t *testing.T) {
 	logs := &sink{}
-	srv := serveUnary(t, unreachable(t), api.NewInterceptor(slogTo(logs)),
+	srv := serveUnary(t, unreachable(t), newInterceptor(slogTo(logs)),
 		through(slogTo(logs), slow(1), ratelimit.Proxies{}, signedOutOnly(t).Middleware))
 	if _, err := callUnary(t, srv.URL, srv.Client(), nil); err == nil {
 		t.Fatal("the first call succeeded")
@@ -168,7 +168,7 @@ func TestRetryAfterParameterName(t *testing.T) {
 // A stream served through LimitCalls is refused the same way.
 func TestStreamsAreLimitedLikeCalls(t *testing.T) {
 	logs := &sink{}
-	srv := serveStream(t, unreachableStream(t), api.NewInterceptor(slogTo(logs)),
+	srv := serveStream(t, unreachableStream(t), newInterceptor(slogTo(logs)),
 		through(slogTo(logs), slow(2), ratelimit.Proxies{}, signedOutOnly(t).Middleware))
 	for range 2 {
 		header, err := callStream(t, srv.URL, srv.Client(), nil)
@@ -190,7 +190,7 @@ func TestStreamAndUnaryCallsShareTheCount(t *testing.T) {
 	logs := &sink{}
 	limit := ratelimit.NewByAddress(slogTo(logs), slow(1), ratelimit.Proxies{})
 	identify := signedOutOnly(t).Middleware
-	in := api.NewInterceptor(slogTo(logs))
+	in := newInterceptor(slogTo(logs))
 	unary := serveUnary(t, unreachable(t), in, func(h http.Handler) http.Handler {
 		return api.LimitCalls(limit, identify, h)
 	})
@@ -209,7 +209,7 @@ func TestStreamAndUnaryCallsShareTheCount(t *testing.T) {
 
 func TestRateLimitedCallIsLoggedOnce(t *testing.T) {
 	logs := &sink{}
-	srv := serveUnary(t, unreachable(t), api.NewInterceptor(slogTo(logs)),
+	srv := serveUnary(t, unreachable(t), newInterceptor(slogTo(logs)),
 		through(slogTo(logs), slow(1), ratelimit.Proxies{}, signedOutOnly(t).Middleware))
 	_, _ = callUnary(t, srv.URL, srv.Client(), nil)
 	_, _ = callUnary(t, srv.URL, srv.Client(), nil)
@@ -242,7 +242,7 @@ func TestForwardedAddressesAreCountedByTheRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := serveUnary(t, unreachable(t), api.NewInterceptor(discard()),
+	srv := serveUnary(t, unreachable(t), newInterceptor(discard()),
 		through(discard(), slow(1), proxies, signedOutOnly(t).Middleware))
 	call := func(header http.Header) bool {
 		_, err := callUnary(t, srv.URL, srv.Client(), header)
@@ -267,7 +267,7 @@ func TestSignedOutCallsAreCountedByIPv6Slash64AndIPv4Address(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := serveUnary(t, unreachable(t), api.NewInterceptor(discard()),
+	srv := serveUnary(t, unreachable(t), newInterceptor(discard()),
 		through(discard(), slow(1), proxies, signedOutOnly(t).Middleware))
 	call := func(addr string) bool {
 		_, err := callUnary(t, srv.URL, srv.Client(), forwardedFor(addr))
@@ -294,7 +294,7 @@ func TestSignedOutCallsAreCountedByIPv6Slash64AndIPv4Address(t *testing.T) {
 }
 
 func TestAnUntrustedForwardedHeaderIsNotBelieved(t *testing.T) {
-	srv := serveUnary(t, unreachable(t), api.NewInterceptor(discard()),
+	srv := serveUnary(t, unreachable(t), newInterceptor(discard()),
 		through(discard(), slow(1), ratelimit.Proxies{}, signedOutOnly(t).Middleware))
 	_, err := callUnary(t, srv.URL, srv.Client(), forwardedFor("203.0.113.1"))
 	if !answeredSignedOut(t, err) {
@@ -310,7 +310,7 @@ func TestAnUntrustedForwardedHeaderIsNotBelieved(t *testing.T) {
 // never holds an address.
 func TestAnIgnoredHeaderOnACallIsLoggedWithoutAnAddress(t *testing.T) {
 	logs := &sink{}
-	srv := serveUnary(t, unreachable(t), api.NewInterceptor(slogTo(logs)),
+	srv := serveUnary(t, unreachable(t), newInterceptor(slogTo(logs)),
 		through(slogTo(logs), roomy, ratelimit.Proxies{}, signedOutOnly(t).Middleware))
 	for range 3 {
 		_, _ = callUnary(t, srv.URL, srv.Client(), forwardedFor("203.0.113.77"))

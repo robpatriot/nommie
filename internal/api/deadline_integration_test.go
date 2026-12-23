@@ -17,7 +17,6 @@ import (
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/robpatriot/nommie/internal/api"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/trace"
 )
@@ -45,7 +44,7 @@ func TestTheCallsOwnDeadlineIsATimeout(t *testing.T) {
 	a := newAccounts(t, nil)
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 	logs := &sink{}
-	in := api.NewInterceptor(slogTo(logs))
+	in := newInterceptor(slogTo(logs))
 
 	// The deadline has passed by the time the call returns.
 	ctx, cancel := context.WithDeadline(signedInContext(t, a, token), time.Now().Add(-time.Second))
@@ -95,7 +94,7 @@ func TestAnInnerDeadlineWithALiveCallIsInternal(t *testing.T) {
 	a := newAccounts(t, nil)
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 	logs := &sink{}
-	in := api.NewInterceptor(slogTo(logs))
+	in := newInterceptor(slogTo(logs))
 
 	ctx := signedInContext(t, a, token)
 	call := in.WrapUnary(func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) {
@@ -130,7 +129,7 @@ func TestAUnaryCallIsGivenATimeLimit(t *testing.T) {
 	// Inside the bubble time is faked, so the limit passes at once.
 	synctest.Test(t, func(t *testing.T) {
 		logs := &sink{}
-		call := api.NewInterceptor(slogTo(logs)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
+		call := newInterceptor(slogTo(logs)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 			<-ctx.Done()
 			return nil, fmt.Errorf("loading the game: %w", ctx.Err())
 		})
@@ -157,7 +156,7 @@ func TestAStepCancelledAtTheTimeLimitIsATimeout(t *testing.T) {
 
 	synctest.Test(t, func(t *testing.T) {
 		logs := &sink{}
-		call := api.NewInterceptor(slogTo(logs)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
+		call := newInterceptor(slogTo(logs)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 			step, cancel := context.WithCancel(context.Background())
 			<-ctx.Done()
 			cancel()
@@ -179,7 +178,7 @@ func TestAStreamIsGivenNoTimeLimit(t *testing.T) {
 	a := newAccounts(t, nil)
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 	ran := false
-	stream := api.NewInterceptor(discard()).WrapStreamingHandler(func(ctx context.Context, _ connect.StreamingHandlerConn) error {
+	stream := newInterceptor(discard()).WrapStreamingHandler(func(ctx context.Context, _ connect.StreamingHandlerConn) error {
 		ran = true
 		if deadline, ok := ctx.Deadline(); ok {
 			t.Errorf("the stream has a deadline, %v", deadline)
@@ -231,7 +230,7 @@ func TestACallThatCannotReachTheDatabaseIsUnavailable(t *testing.T) {
 	srv := serveUnary(t, userFunc(func(ctx context.Context, _ *connect.Request[nommiev1.GetMeRequest]) (*connect.Response[nommiev1.GetMeResponse], error) {
 		_, err := pool.Begin(ctx)
 		return nil, fmt.Errorf("moving in game 7: %w", err)
-	}), api.NewInterceptor(slogTo(logs)), a.front())
+	}), newInterceptor(slogTo(logs)), a.front())
 
 	_, err = callUnary(t, srv.URL, srv.Client(), cookie(token))
 	header := metaOf(t, err)
@@ -252,7 +251,7 @@ func TestAStatementTheDatabaseRefusesIsInternal(t *testing.T) {
 	srv := serveUnary(t, userFunc(func(ctx context.Context, _ *connect.Request[nommiev1.GetMeRequest]) (*connect.Response[nommiev1.GetMeResponse], error) {
 		_, err := a.pool.Exec(ctx, "SELECT 1/0")
 		return nil, fmt.Errorf("moving in game 7: %w", err)
-	}), api.NewInterceptor(slogTo(logs)), a.front())
+	}), newInterceptor(slogTo(logs)), a.front())
 
 	_, err := callUnary(t, srv.URL, srv.Client(), cookie(token))
 	requireFailure(t, err, metaOf(t, err), failure{connect.CodeInternal, nommiev1.ErrorCode_ERROR_CODE_INTERNAL, nil})

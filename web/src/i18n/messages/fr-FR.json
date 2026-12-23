@@ -456,6 +456,7 @@
     "CANNOT_REMOVE_SELF": "Vous ne pouvez pas vous retirer vous-même. Quittez plutôt la partie.",
     "CANNOT_START": "La partie ne peut commencer que lorsque toutes les places sont prises et que tout le monde est prêt.",
     "AI_NOT_OFFERED": "Un joueur IA de cette table n’est plus disponible. Choisissez-en un autre pour chaque place signalée.",
+    "TOO_MANY_GAMES": "Vous êtes déjà dans {limit} parties. Terminez-en ou supprimez-en une avant d’en créer ou d’en rejoindre une autre.",
     "INVALID_CURSOR": "Cette liste a changé. Rechargez-la pour reprendre depuis le début.",
     "NETWORK_ERROR": "Connexion impossible. Vérifiez votre connexion et réessayez.",
     "UNKNOWN": "Une erreur s’est produite.",

@@ -663,7 +663,7 @@ func TestGameCallsNeedASignedInUser(t *testing.T) {
 
 func TestGameCallsOverTheLimitAreRateLimited(t *testing.T) {
 	t.Parallel()
-	g := newGameEnvLimited(t, api.Limits{Calls: slow(2), SignIn: gameLimit})
+	g := newGameEnvLimited(t, api.Limits{Calls: slow(2), SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams})
 	hana := g.person("Hana")
 	id, _ := hana.create("table")
 	hana.game(id)

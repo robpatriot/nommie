@@ -58,7 +58,7 @@ func TestARefusedCallCostsNoQuery(t *testing.T) {
 	svc, counter := tracedService(t, a)
 	h := api.NewHandler(api.Config{
 		Log: discard(), Auth: svc, Accounts: account.New(a.pool),
-		Limits: api.Limits{Calls: slow(1), SignIn: roomy},
+		Limits: api.Limits{Calls: slow(1), SignIn: roomy, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
 	})
 	srv := start(t, h)
 	base := srv.URL + api.Prefix
@@ -97,7 +97,7 @@ func TestARefusedSignInRequestCostsNoQuery(t *testing.T) {
 	svc, counter := tracedService(t, a)
 	h := api.NewHandler(api.Config{
 		Log: discard(), Auth: svc, Accounts: account.New(a.pool),
-		Limits: api.Limits{Calls: roomy, SignIn: ratelimit.Limit{Burst: 1, Every: time.Hour}},
+		Limits: api.Limits{Calls: roomy, SignIn: ratelimit.Limit{Burst: 1, Every: time.Hour}, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
 	})
 	srv := start(t, h)
 

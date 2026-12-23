@@ -37,10 +37,11 @@ const unreadableKey = "unreadable"
 
 // Check counts the request against its caller's address and reports whether
 // it is within the limit. When it is not, wait is how long until the next
-// request would be.
-func (b *ByAddress) Check(r *http.Request) (ok bool, wait time.Duration) {
+// request would be. key is what the address is counted under. It is personal
+// data: never log it.
+func (b *ByAddress) Check(r *http.Request) (key string, ok bool, wait time.Duration) {
 	now := time.Now()
-	key := unreadableKey
+	key = unreadableKey
 	addr, ignored, err := b.proxies.ClientAddr(r.RemoteAddr, r.Header.Values(ForwardedHeader))
 	switch {
 	case err != nil:
@@ -54,14 +55,15 @@ func (b *ByAddress) Check(r *http.Request) (ok bool, wait time.Duration) {
 			b.reportIgnored(r, now)
 		}
 	}
-	return b.limiter.Allow(key, now)
+	ok, wait = b.limiter.Allow(key, now)
+	return key, ok, wait
 }
 
 // Middleware answers 429 with a Retry-After header, in whole seconds, to a
 // caller over the limit, and passes every other request to next.
 func (b *ByAddress) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if ok, wait := b.Check(r); !ok {
+		if _, ok, wait := b.Check(r); !ok {
 			w.Header().Set("Retry-After", strconv.Itoa(RetryAfterSeconds(wait)))
 			w.WriteHeader(http.StatusTooManyRequests)
 			return
