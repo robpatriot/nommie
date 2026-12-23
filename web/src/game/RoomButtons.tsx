@@ -1,8 +1,15 @@
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import type { RoomAction } from "../live/roomActions";
 import { ConfirmDialog } from "../dialog/ConfirmDialog";
+import { ModalDialog } from "../dialog/ModalDialog";
+import dialogStyles from "../lobby/CreateGameDialog.module.css";
+import controls from "../styles/controls.module.css";
 import { ActionTile, type TileKind } from "./ActionTile";
+import styles from "./RenameDialog.module.css";
+
+/** The most characters a game's name may have, as the server counts them. */
+const MAX_NAME_LENGTH = 40;
 
 /** What the room's buttons need to act: the action in hand, and how to start one. */
 export interface RoomControl {
@@ -52,6 +59,158 @@ export function LeaveButton({
       confirm={control.action?.kind === "leave" ? t("leaving") : t("confirm")}
       cancel={t("cancel")}
     />
+  );
+}
+
+/**
+ * "Rename game", for the host before the start. It opens a dialog holding
+ * the game's name, which sends the new one as a room action.
+ */
+export function RenameButton({
+  control,
+  name,
+}: {
+  control: RoomControl;
+  /** The game's name in the latest snapshot. */
+  name: string;
+}) {
+  const t = useTranslations("setup.actions");
+  const [isOpen, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+
+  return (
+    <>
+      <ActionTile
+        ref={opener}
+        kind="rename"
+        kicker={t("renameKicker")}
+        label={t("rename")}
+        disabled={control.action !== null}
+        onClick={() => {
+          setOpen(true);
+        }}
+      />
+      {isOpen && (
+        <RenameDialog
+          control={control}
+          name={name}
+          onClose={() => {
+            setOpen(false);
+            opener.current?.focus();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * The name field and its Save. The text is sent as typed: the blank rule
+ * is the server's. The page checks only the length, so the server's refusal
+ * of it is reached only where their trimming differs. The dialog stays
+ * open until the action has left hand: a success stays in hand until the
+ * stream shows the new name, so the dialog closes onto it with the tile
+ * enabled again to take the focus; a failure ends at once, and its toast
+ * is not hidden behind the dialog.
+ */
+function RenameDialog({
+  control,
+  name,
+  onClose,
+}: {
+  control: RoomControl;
+  name: string;
+  onClose: () => void;
+}) {
+  const t = useTranslations("room.rename");
+  const titleId = useId();
+  const helpId = useId();
+  const invalidId = useId();
+  const field = useRef<HTMLInputElement>(null);
+  const [text, setText] = useState(name);
+  const [sent, setSent] = useState(false);
+  // A second submit may come before the disabled button is drawn.
+  const busy = useRef(false);
+
+  const trimmed = text.trim();
+  // Counted in code points, as the server counts characters.
+  const tooLong = Array.from(trimmed).length > MAX_NAME_LENGTH;
+  const saving = sent || control.action?.kind === "rename";
+  const working = saving || control.action !== null;
+  const disabled = working || tooLong || trimmed === name;
+
+  useEffect(() => {
+    if (sent && control.action === null) onClose();
+  }, [sent, control.action, onClose]);
+
+  const save = () => {
+    if (busy.current || disabled) return;
+    busy.current = true;
+    void control.run({ kind: "rename", name: text }).then(() => {
+      setSent(true);
+    });
+  };
+
+  return (
+    <ModalDialog
+      className={dialogStyles.dialog}
+      labelledBy={titleId}
+      initialFocus={field}
+      onClose={() => {
+        if (!busy.current) onClose();
+      }}
+    >
+      <form
+        className={dialogStyles.content}
+        onSubmit={(event) => {
+          event.preventDefault();
+          save();
+        }}
+      >
+        <header className={dialogStyles.heading}>
+          <p className={dialogStyles.kicker}>{t("kicker")}</p>
+          <h2 className={dialogStyles.title} id={titleId}>
+            {t("title")}
+          </h2>
+        </header>
+        <label className={dialogStyles.field}>
+          <span>{t("name")}</span>
+          <input
+            ref={field}
+            type="text"
+            className={dialogStyles.input}
+            value={text}
+            readOnly={working}
+            aria-invalid={tooLong || undefined}
+            aria-describedby={tooLong ? `${helpId} ${invalidId}` : helpId}
+            onChange={(event) => {
+              setText(event.target.value);
+            }}
+          />
+        </label>
+        <p id={helpId} className={dialogStyles.helper}>
+          {t("helper")}
+        </p>
+        {tooLong && (
+          <p id={invalidId} className={styles.invalid}>
+            {t("tooLong")}
+          </p>
+        )}
+        <div className={dialogStyles.buttons}>
+          <button
+            type="button"
+            className={controls.quiet}
+            disabled={working}
+            onClick={onClose}
+          >
+            {t("cancel")}
+          </button>
+          <button type="submit" className={controls.button} disabled={disabled}>
+            {saving ? t("saving") : t("save")}
+          </button>
+        </div>
+      </form>
+    </ModalDialog>
   );
 }
 

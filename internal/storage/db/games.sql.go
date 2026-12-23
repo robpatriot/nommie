@@ -470,6 +470,29 @@ func (q *Queries) LockGame(ctx context.Context, id int64) (LockGameRow, error) {
 	return i, err
 }
 
+const RenameGame = `-- name: RenameGame :one
+UPDATE games
+SET name    = $1,
+    version = version + 1
+WHERE id = $2 AND version = $3
+RETURNING version
+`
+
+type RenameGameParams struct {
+	Name    string
+	ID      int64
+	Version int64
+}
+
+// Matches the version as UpdateGame does, so that a stale write touches no
+// row.
+func (q *Queries) RenameGame(ctx context.Context, arg RenameGameParams) (int64, error) {
+	row := q.db.QueryRow(ctx, RenameGame, arg.Name, arg.ID, arg.Version)
+	var version int64
+	err := row.Scan(&version)
+	return version, err
+}
+
 const SetWaiting = `-- name: SetWaiting :exec
 UPDATE game_seats
 SET waiting_since = CASE

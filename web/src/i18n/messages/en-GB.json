@@ -230,7 +230,9 @@
     "actions": {
       "title": "Quick actions",
       "copy": "Copy invite link",
-      "copyKicker": "Share link"
+      "copyKicker": "Share link",
+      "rename": "Rename game",
+      "renameKicker": "Change name"
     },
     "seats": {
       "title": "Seating",
@@ -276,6 +278,16 @@
     },
     "seatBack": {
       "button": "Take your seat back"
+    },
+    "rename": {
+      "kicker": "Setup",
+      "title": "Rename your game",
+      "name": "Game name",
+      "helper": "Left blank, the game is named after its host.",
+      "tooLong": "Keep it to 40 characters or fewer.",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…"
     },
     "delete": {
       "button": "Delete game",
@@ -674,7 +686,8 @@
       },
       "startingGame": {
         "title": "Starting the Game",
-        "description": "Each player presses <b>{ready}</b> ✅ once they’re settled. When every seat is filled and everyone is ready, the host presses <b>{start}</b> and the cards are dealt."
+        "description": "Each player presses <b>{ready}</b> ✅ once they’re settled. When every seat is filled and everyone is ready, the host presses <b>{start}</b> and the cards are dealt.",
+        "rename": "Want a better name for your table? ✏️ The host can press <b>{rename}</b> any time before the game starts."
       },
       "aiPlayers": {
         "title": "AI Players",

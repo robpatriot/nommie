@@ -97,6 +97,23 @@ func WaitingGames(ctx context.Context, conn Conn, user engine.PlayerID) ([]GameI
 	return ids, nil
 }
 
+// RenameGame stores the game's new name and moves its version on by one,
+// changing nothing else. The caller holds the game's row locked at
+// game.Version, so a row the update misses is a fault, not a conflict.
+func RenameGame(ctx context.Context, tx pgx.Tx, game Game, name string) (Game, error) {
+	version, err := db.New(tx).RenameGame(ctx, db.RenameGameParams{
+		ID:      int64(game.ID),
+		Version: game.Version,
+		Name:    name,
+	})
+	if err != nil {
+		return Game{}, fmt.Errorf("renaming game %d at version %d: %w", game.ID, game.Version, err)
+	}
+	game.Name = name
+	game.Version = version
+	return game, nil
+}
+
 // DeleteGame removes a game and everything stored for it.
 func DeleteGame(ctx context.Context, tx pgx.Tx, id GameID) error {
 	n, err := db.New(tx).DeleteGame(ctx, int64(id))

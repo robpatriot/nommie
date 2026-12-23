@@ -230,7 +230,9 @@
     "actions": {
       "title": "Azioni rapide",
       "copy": "Copia link d’invito",
-      "copyKicker": "Condividi link"
+      "copyKicker": "Condividi link",
+      "rename": "Rinomina partita",
+      "renameKicker": "Cambia nome"
     },
     "seats": {
       "title": "Posti",
@@ -276,6 +278,16 @@
     },
     "seatBack": {
       "button": "Riprendi il tuo posto"
+    },
+    "rename": {
+      "kicker": "Preparazione",
+      "title": "Rinomina la tua partita",
+      "name": "Nome della partita",
+      "helper": "Se lasci vuoto, la partita prende il nome del suo host.",
+      "tooLong": "Al massimo 40 caratteri, per favore.",
+      "cancel": "Annulla",
+      "save": "Salva",
+      "saving": "Salvataggio…"
     },
     "delete": {
       "button": "Elimina partita",
@@ -674,7 +686,8 @@
       },
       "startingGame": {
         "title": "Iniziare la partita",
-        "description": "Ogni giocatore preme <b>{ready}</b> ✅ quando è a posto. Quando tutti i posti sono occupati e sono tutti pronti, l’host preme <b>{start}</b> e le carte vengono distribuite."
+        "description": "Ogni giocatore preme <b>{ready}</b> ✅ quando è a posto. Quando tutti i posti sono occupati e sono tutti pronti, l’host preme <b>{start}</b> e le carte vengono distribuite.",
+        "rename": "Vuoi un nome migliore per il tuo tavolo? ✏️ L’host può premere <b>{rename}</b> in qualsiasi momento prima che la partita inizi."
       },
       "aiPlayers": {
         "title": "Giocatori IA",

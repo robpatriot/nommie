@@ -230,7 +230,9 @@
     "actions": {
       "title": "Actions rapides",
       "copy": "Copier le lien d’invitation",
-      "copyKicker": "Partager le lien"
+      "copyKicker": "Partager le lien",
+      "rename": "Renommer la partie",
+      "renameKicker": "Changer le nom"
     },
     "seats": {
       "title": "Places",
@@ -276,6 +278,16 @@
     },
     "seatBack": {
       "button": "Reprendre votre place"
+    },
+    "rename": {
+      "kicker": "Préparation",
+      "title": "Renommer votre partie",
+      "name": "Nom de la partie",
+      "helper": "Laissée vide, la partie porte le nom de son hôte.",
+      "tooLong": "40 caractères au maximum, s’il vous plaît.",
+      "cancel": "Annuler",
+      "save": "Enregistrer",
+      "saving": "Enregistrement…"
     },
     "delete": {
       "button": "Supprimer la partie",
@@ -674,7 +686,8 @@
       },
       "startingGame": {
         "title": "Commencer la partie",
-        "description": "Chaque joueur appuie sur <b>{ready}</b> ✅ une fois installé. Quand toutes les places sont prises et que tout le monde est prêt, l’hôte appuie sur <b>{start}</b> et les cartes sont distribuées."
+        "description": "Chaque joueur appuie sur <b>{ready}</b> ✅ une fois installé. Quand toutes les places sont prises et que tout le monde est prêt, l’hôte appuie sur <b>{start}</b> et les cartes sont distribuées.",
+        "rename": "Envie d’un meilleur nom pour votre table ? ✏️ L’hôte peut appuyer sur <b>{rename}</b> à tout moment avant le début de la partie."
       },
       "aiPlayers": {
         "title": "Joueurs IA",

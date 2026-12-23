@@ -230,7 +230,9 @@
     "actions": {
       "title": "Acciones rápidas",
       "copy": "Copiar enlace de invitación",
-      "copyKicker": "Compartir enlace"
+      "copyKicker": "Compartir enlace",
+      "rename": "Renombrar partida",
+      "renameKicker": "Cambiar nombre"
     },
     "seats": {
       "title": "Puestos",
@@ -276,6 +278,16 @@
     },
     "seatBack": {
       "button": "Recuperar tu puesto"
+    },
+    "rename": {
+      "kicker": "Preparación",
+      "title": "Renombra tu partida",
+      "name": "Nombre de la partida",
+      "helper": "Si lo dejas en blanco, la partida lleva el nombre de su anfitrión.",
+      "tooLong": "Que no pase de 40 caracteres.",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saving": "Guardando…"
     },
     "delete": {
       "button": "Eliminar partida",
@@ -674,7 +686,8 @@
       },
       "startingGame": {
         "title": "Empezar la partida",
-        "description": "Cada jugador pulsa <b>{ready}</b> ✅ cuando está listo. Cuando todos los asientos están ocupados y todos están listos, el anfitrión pulsa <b>{start}</b> y se reparten las cartas."
+        "description": "Cada jugador pulsa <b>{ready}</b> ✅ cuando está listo. Cuando todos los asientos están ocupados y todos están listos, el anfitrión pulsa <b>{start}</b> y se reparten las cartas.",
+        "rename": "¿Quieres un nombre mejor para tu mesa? ✏️ El anfitrión puede pulsar <b>{rename}</b> en cualquier momento antes de que empiece la partida."
       },
       "aiPlayers": {
         "title": "Jugadores IA",

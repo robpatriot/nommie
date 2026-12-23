@@ -14,7 +14,12 @@ import { useNameWords } from "../table/PlayView";
 import { seatNames, type SeatName } from "../table/seatNames";
 import type { Notice } from "../toast/toasts";
 import { ActionTile } from "./ActionTile";
-import { DeleteButton, LeaveButton, type RoomControl } from "./RoomButtons";
+import {
+  DeleteButton,
+  LeaveButton,
+  RenameButton,
+  type RoomControl,
+} from "./RoomButtons";
 import controls from "../styles/controls.module.css";
 import tiles from "./ActionTile.module.css";
 import styles from "./Setup.module.css";
@@ -153,6 +158,7 @@ export function Setup({
           <StatusLine model={model} />
           <QuickActions
             model={model}
+            name={snapshot.name}
             user={user}
             control={control}
             notify={notify}
@@ -330,11 +336,14 @@ function JoinPanel({
 
 function QuickActions({
   model,
+  name,
   user,
   control,
   notify,
 }: {
   model: SetupModel;
+  /** The game's name. */
+  name: string;
   user: User;
   control: RoomControl;
   notify: (notice: Notice) => void;
@@ -361,6 +370,7 @@ function QuickActions({
           label={t("copy")}
           onClick={() => void copy()}
         />
+        {pregame.viewerIsHost && <RenameButton control={control} name={name} />}
         <LeaveButton
           control={control}
           body={
