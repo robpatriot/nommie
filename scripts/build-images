@@ -9,9 +9,17 @@
 # The first four are tagged with the checkout's commit, and that tag alone
 # is the last line of standard output; everything else goes to standard
 # error. Caddy's image is tagged with a hash of its Dockerfile, as
-# deploy/scripts/deploy expects. The backend's image carries the commit's
-# committer time as the label nommie.commit-time, which a deploy compares to
-# find a rollback; a build of uncommitted work carries its base commit's.
+# deploy/scripts/deploy expects.
+#
+# The backend's and the deployer's images carry, as labels, what a deploy
+# compares (deploy/scripts/serves):
+#   nommie.commit-time    the commit's committer time; a build of uncommitted
+#                         work carries its base commit's
+#   nommie.serves-from    which earlier versions the schema still serves
+#                         (scripts/schema-record)
+#   nommie.tags-as-held   yes when that was found with --tags-as-held, or no
+# The versions are origin's tags, so a build of either image needs origin,
+# and fails without it unless told --tags-as-held.
 #
 # An image whose tag is already on the machine is not built again: one
 # tagged with a commit was built from that commit, so a new build could only
@@ -27,6 +35,10 @@
 #                   registry's names (deploy/registry), and not the fake
 #                   provider: for a deploy by hand when the registry cannot
 #                   serve them.
+#   --tags-as-held  compare the schema with the versions whose tags this
+#                   checkout holds, asking origin nothing: for a build while
+#                   origin cannot be reached. The images say so, and a deploy
+#                   of them warns that a version may have been missed.
 #   --check         build nothing: fail, naming each one, if any image this
 #                   checkout would ask for is not on the machine. For a job
 #                   given images built elsewhere, which must test those and
@@ -36,13 +48,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-allow_dirty=0 public=0 check=0
+allow_dirty=0 public=0 check=0 tags_as_held=no
 for arg in "$@"; do
   case "$arg" in
     --allow-dirty) allow_dirty=1 ;;
     --public) public=1 ;;
     --check) check=1 ;;
-    -h | --help) sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --tags-as-held) tags_as_held=yes ;;
+    -h | --help) sed -n '2,/^[^#]/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
     *) echo "build-images: unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
@@ -97,8 +110,16 @@ for target in "${wanted[@]}"; do
 done
 [ $check -eq 0 ] || [ ${#targets[@]} -eq 0 ] || exit 1
 if [ ${#targets[@]} -gt 0 ]; then
+  serves_from=
+  case " ${targets[*]} " in
+    *" backend "* | *" deployer "*)
+      record_args=()
+      [ $tags_as_held = no ] || record_args=(--tags-as-held)
+      serves_from=$(scripts/schema-record "${record_args[@]}")
+      ;;
+  esac
   echo "build-images: building ${targets[*]} at $tag" >&2
-  IMAGE_PREFIX=$prefix IMAGE_TAG=$tag COMMIT_TIME=$commit_time CADDY_TAG=$caddy_tag GO_VERSION=$go_version NODE_VERSION=$node_version PNPM_VERSION=$pnpm_version \
+  IMAGE_PREFIX=$prefix IMAGE_TAG=$tag COMMIT_TIME=$commit_time SERVES_FROM=$serves_from TAGS_AS_HELD=$tags_as_held CADDY_TAG=$caddy_tag GO_VERSION=$go_version NODE_VERSION=$node_version PNPM_VERSION=$pnpm_version \
     docker buildx bake --file deploy/images.hcl "${targets[@]}" >&2
 fi
 

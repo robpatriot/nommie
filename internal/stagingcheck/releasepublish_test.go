@@ -492,12 +492,14 @@ func TestReleasePullImages(t *testing.T) {
 	}
 }
 
-// buildRun runs a script and returns its standard output and error apart.
+// buildRun runs scripts/build-images and returns its standard output and error
+// apart. The repositories built from have no origin, so every build goes by
+// the versions' tags held, which are none.
 func buildRun(t *testing.T, dir string, args ...string) (stdout, stderr string, code int) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(dir, "scripts", "build-images"), args...)
+	cmd := exec.CommandContext(ctx, filepath.Join(dir, "scripts", "build-images"), append([]string{"--tags-as-held"}, args...)...)
 	cmd.Dir = dir
 	cmd.Env = relEnv()
 	cmd.WaitDelay = 10 * time.Second

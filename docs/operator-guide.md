@@ -56,8 +56,9 @@ polling". Versions are `vYYYY.M.N`, or `vYYYY.M.N-rc.N` for a candidate.
 A commit that changed documents alone has no images; tag one that changed
 code.
 
-Deploy versions in order. Skipping a version can leave the backend reading
-a column a later version removed: have it checked first.
+A version may be skipped, unless the one running could not live with the new
+version's database. The deploy is then refused with nothing changed, and
+says which version to deploy first; the poller takes that step by itself.
 ([Versions and the deployer](public-environments.md#versions-and-the-deployer),
 [Publishing](public-environments.md#publishing),
 [Rolling back](public-environments.md#rolling-back))
@@ -79,7 +80,9 @@ Read these lines:
 | `secrets:` | `all present` | `missing` and their names: make them as in "Setting up" |
 | `SITE_` lines | A value alone | `<in effect> -> <stored>`: the next deploy changes it |
 
-`last deployed:` names what `deployer up staging` brings back after the
+`schema:` says how far back a version can be deployed over the database as
+it is: `serves back to` and a version, `serves every earlier version` or
+`serves no earlier version`. `last deployed:` names what `deployer up staging` brings back after the
 site is taken down, and `highest:` the newest version the environment
 accepts.
 
@@ -97,13 +100,14 @@ It answers with the commit `running:` names.
 When: the version running is wrong and the one before was right.
 
 Tag the earlier commit with a new version and release it as above. The
-database stays as it is. Rolling back further than the version before can
-leave the backend reading a column a later version removed: have it checked
-first. A version without `SITE_DNS_RECORD` keeps the record dynamically
-whatever is stored, and needs a `SITE_DNS_ZONE` and a `SITE_DNS_LABEL`, the
-record's label in the zone: before rolling back to one, store values in its
-own example's form, and once a version with the setting runs again, store
-values in this one's and check the record at Cloudflare.
+database stays as it is. The version before always works; one further back
+is refused, with nothing changed, when it could not live with the database.
+`schema:` in `status` says how far back is possible. A version without
+`SITE_DNS_RECORD` keeps the record dynamically whatever is stored, and needs
+a `SITE_DNS_ZONE` and a `SITE_DNS_LABEL`, the record's label in the zone:
+before rolling back to one, store values in its own example's form, and once
+a version with the setting runs again, store values in this one's and check
+the record at Cloudflare.
 ([Rolling back](public-environments.md#rolling-back))
 
 ### Resume polling
@@ -129,6 +133,12 @@ Start with `status`. Then:
 | A deploy says the environment may not be held | An update or rollback was still going. Check `held:` in `status`, a minute later; `resume` once the site is right. |
 | A deploy fails naming Caddy with Caddy's error | Caddy refused the new configuration and still serves the old one. Fix it in a new version. |
 | A deploy is refused because the lock is held | Another deploy is running: wait. If none is (one was killed, or the host lost power), `deployer unlock staging`. ([The lock](deployment.md#the-lock)) |
+| A deploy is refused, and names a version to deploy first | The new version's database could not serve the one running. Deploy a version from the one named onwards, then this one. ([What a deploy refuses](schema.md#what-a-deploy-refuses)) |
+| A deploy is refused, and names a version to deploy instead | The rollback goes too far back for the database: deploy a version from the one named onwards. |
+| A deploy is refused, and says to start again with a new database | Before go-live, an earlier migration was changed: see "Start again with a new database" below. |
+| A deploy is refused because an image carries no record or commit time | The image predates both, or was not built by `scripts/build-images`: release its commit's work as a new version. If it is the one running, take the site down and deploy again. A migration that then fails, saying that the database must be started again, means "Start again with a new database" below. |
+| A deploy is refused because the schema record cannot be read | Postgres did not answer: read `docker service logs nommie-staging_postgres`, then deploy again. |
+| The poller's log says no version may be deployed | Each version it passed over is named with its reason, in the words of a refused deploy: do as the row above for that reason says. |
 | A deploy is refused as `absent` | CI has not finished, a job failed, or the commit changed documents alone. |
 | A deploy is refused as `denied`, or the registry is down | Deploy images built elsewhere (below). |
 | `deployer` says `Unable to find image 'nommie-deployer:staging'` | The name each deploy gives its deployer is gone, as after `docker image prune -a`. Run the command in the long form of "Setting up", with the version `last deployed:` showed, or the newest in the registry; the next deploy names it again. |
@@ -165,7 +175,7 @@ then `resume`, if the environment polls.
 ### Start again with a new database
 
 When: before go-live, a version changed an earlier migration rather than
-adding one.
+adding one, and its deploy is refused saying so. The data is lost.
 
 Take it down as above, then:
 
@@ -182,7 +192,8 @@ cannot be removed while a container holds it: the loop waits up to a minute
 until none does. If one still holds it, the removal fails and says so, and
 nothing is deployed.
 
-To start on another version, `deployer up staging vX.Y.Z`.
+To start on another version, such as one whose deploy was refused, end the
+last line with `deployer up staging vX.Y.Z` instead.
 
 Then `resume`, if the environment polls. Keep `nommie-staging_caddy-data`:
 it holds the certificate.
@@ -266,6 +277,11 @@ in its top folder.
    ```
    tag=$(scripts/build-images --public | tail -n 1)
    ```
+
+   The build reads the version tags from GitHub. If it cannot, bring the
+   checkout's tags as near to complete as you can and add
+   `--tags-as-held`: the deploy then warns that its check of the database
+   may have missed a version.
 2. On the host itself, deploy them, and stop here:
 
    ```

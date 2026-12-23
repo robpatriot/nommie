@@ -258,6 +258,23 @@ jobs:
           key: caddy-image-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('deploy/Dockerfile.caddy') }}
       - if: steps.scope.outputs.docs_only != 'true' && steps.caddy-image.outputs.cache-hit == 'true'
         run: docker load --quiet --input ~/caddy-image.tar
+      # The build compiles the queries of the versions before it with sqlc,
+      # which runs through go tool.
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # A cache of its own: see the lint job.
+          cache: false
+      # The newest Go cache a push to main saved: see the lint job.
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-staging-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: go-staging-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-
       # Without --allow-dirty, on a clean checkout: the build refuses
       # nothing and tags by the commit, the tags the test jobs look for.
       - if: steps.scope.outputs.docs_only != 'true'
@@ -278,6 +295,13 @@ jobs:
           compression-level: 0
           retention-days: ${{ github.event_name == 'push' && 7 || 1 }}
           if-no-files-found: error
+      - if: steps.scope.outputs.docs_only != 'true' && github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-staging-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
       # Saved by the cache step when the job ends.
       - if: steps.scope.outputs.docs_only != 'true' && steps.caddy-image.outputs.cache-hit != 'true'
         run: docker save --output ~/caddy-image.tar "nommie-caddy:$(sha256sum deploy/Dockerfile.caddy | cut -c1-12)"

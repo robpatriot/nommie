@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Says whether the schema a deploy leaves in the database serves the backends
+# that run on it, for deploy/scripts/deploy and deploy/scripts/poll, so that
+# the two never disagree:
+#
+#   deploy/scripts/serves <environment> <running> <target> <stored>
+#
+#   running   the backend running now, "<tag> <commit time>", or empty
+#   target    the record of the image to deploy
+#   stored    the database's schema record, or empty
+#
+# A record is "<tag> <commit time> <boundary time> <boundary name> <reason>
+# <yes|no>", as deploy/scripts/environment-state prints one: the schema of
+# the build <tag> serves every backend whose commit time is at or after the
+# boundary's, scripts/schema-record says how the boundary was found and why
+# it is no older, and yes means that it was found from the tags a checkout
+# held.
+#
+# The migrations only ever go forward, so the schema the deploy leaves is
+# that of the newer, by commit time, of the target and the stored record. It
+# must serve the running backend, which stays until it is replaced, and the
+# target, which after a rollback is older than the schema.
+#
+# On standard output: "allowed", then a line for each warning; or one line
+# that says what is not served, by which schema and why, and what to do.
+#
+# Exit: 0 allowed, 1 refused, 2 usage error.
+set -euo pipefail
+
+usage() { echo "usage: deploy/scripts/serves <environment> <running> <target> <stored>" >&2; exit 2; }
+[ $# -eq 4 ] || usage
+environment=$1 running=$2 target=$3 stored=$4
+record='^[^ ]+ [0-9]+ [0-9]+ [^ ]+ (first-migration|removal|limit|history) (yes|no)$'
+[ -z "$running" ] || [[ $running =~ ^[^\ ]+\ [0-9]+$ ]] || usage
+[[ $target =~ $record ]] || usage
+[ -z "$stored" ] || [[ $stored =~ $record ]] || usage
+
+at() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ; }
+
+read -r running_tag running_time <<<"$running"
+read -r target_tag target_time _ _ _ target_held <<<"$target"
+schema=$target of_target=1
+if [ -n "$stored" ]; then
+  read -r _ stored_time _ <<<"$stored"
+  if ((stored_time > target_time)); then schema=$stored of_target=0; fi
+fi
+read -r tag _ boundary name reason held <<<"$schema"
+
+unserved=()
+if [ -n "$running" ] && ((running_time < boundary)); then
+  unserved+=("the backend running now, $running_tag ($(at "$running_time")),")
+fi
+if ((target_time < boundary)); then
+  unserved+=("the version to deploy, $target_tag ($(at "$target_time")),")
+fi
+
+if [ ${#unserved[@]} -eq 0 ]; then
+  echo allowed
+  warned() { echo "the record of $1 was made from the tags its checkout held (--tags-as-held), so it may miss a version the schema does not serve"; }
+  [ "$held" = no ] || warned "$tag"
+  [ $of_target -eq 1 ] || [ "$target_held" = no ] || warned "$target_tag"
+  exit 0
+fi
+
+what=${unserved[0]}
+[ ${#unserved[@]} -eq 1 ] || what+=" and ${unserved[1]}"
+if [ $of_target -eq 1 ]; then whose="$tag, the version to deploy"; else whose="$tag, the newest migrated into this database"; fi
+if [ "$name" = none ]; then
+  reach="no earlier version (boundary none, $(at "$boundary"))"
+else
+  reach="versions back to $name ($(at "$boundary"))"
+fi
+case $reason in
+  first-migration)
+    why="the next older version has another first migration"
+    if [ "$environment" = local ]; then
+      remedy="Reset local staging, which loses its data: scripts/staging reset"
+    else
+      remedy="Start again with a new database: docs/operator-guide.md, \"Start again with a new database\""
+    fi
+    ;;
+  *)
+    why="the next older version reads what the schema has removed"
+    [ "$reason" = removal ] || why="no older version was compared"
+    # Only a target too far ahead is reached by a step between. One too far
+    # behind the database stays there whatever is deployed first.
+    if [ $of_target -eq 0 ]; then
+      if [ "$name" = none ]; then name=$tag; fi
+      remedy="Deploy a version from $name onwards instead"
+    elif [ "$name" = none ]; then
+      remedy="No version can be deployed first: release one that keeps what $tag removed and no longer reads it, deploy that, then this"
+    else
+      remedy="Deploy a version from $name onwards first, which $tag serves"
+    fi
+    ;;
+esac
+echo "$what cannot run on the schema of $whose, which serves $reach; reason $reason: $why. $remedy"
+exit 1

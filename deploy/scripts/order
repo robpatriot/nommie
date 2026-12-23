@@ -11,9 +11,8 @@
 #              end is published before the backends are replaced, so that
 #              no page is newer than the backend that answers it
 #   ordinary   the target's commit is as old or newer
-#   unknown    a time is empty or not a whole number, as for an image built
-#              before images carried the label. The caller uses the
-#              ordinary order.
+#   unknown    a time is empty or not a whole number. The deploy refuses such
+#              an image before it asks.
 #
 # main is linear and only GitHub commits to it, by squash, so the order of
 # commit times is the order of the commits. Neither side needs the history.

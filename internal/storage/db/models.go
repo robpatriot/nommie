@@ -452,6 +452,17 @@ type RoundScore struct {
 	Score     int16
 }
 
+type SchemaRecord struct {
+	OnlyRow      bool
+	Tag          string
+	CommitTime   int64
+	BoundaryTime int64
+	BoundaryName string
+	Reason       string
+	TagsAsHeld   bool
+	WrittenAt    pgtype.Timestamptz
+}
+
 type Session struct {
 	TokenHash  []byte
 	UserID     int64

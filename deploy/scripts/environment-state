@@ -4,7 +4,8 @@
 # "none": what may be absent is listed with a filter and compared in full,
 # since an inspection fails alike for a thing that is not there and for a
 # Docker that cannot be asked. Every function fails when Docker cannot be
-# asked.
+# asked, but image_label and image_record, whose callers refuse an image
+# that says nothing.
 
 backend=nommie-${env_name}_backend
 poller=nommie-${env_name}_poller
@@ -84,4 +85,58 @@ deploy_container_state() {
   grep -qxF -- "$deploy_container" <<<"$names" || return 0
   docker container inspect "$deploy_container" \
     --format '{{.State.Status}} {{.State.ExitCode}} {{index .Config.Labels "nommie.automatic-deploy"}}'
+}
+
+# image_label IMAGE LABEL prints a label of an image, and nothing when the
+# image has none or is not on the host.
+image_label() {
+  docker image inspect "$1" --format "{{index .Config.Labels \"$2\"}}" 2>/dev/null || true
+}
+
+# A record of the versions a schema serves, as deploy/scripts/serves reads it:
+# "<tag> <commit time> <boundary time> <boundary name> <reason> <yes|no>".
+record_form='^[^ ]+ [0-9]+ [0-9]+ [^ ]+ (first-migration|removal|limit|history) (yes|no)$'
+
+# image_record IMAGE TAG prints the record a backend's or a deployer's image
+# carries, under the tag given, or nothing when it carries none that is whole.
+image_record() {
+  local line
+  line="$2 $(image_label "$1" nommie.commit-time) $(image_label "$1" nommie.serves-from) $(image_label "$1" nommie.tags-as-held)"
+  if [[ $line =~ $record_form ]]; then echo "$line"; fi
+}
+
+# schema_record [SECONDS] prints the schema record of the environment's
+# database, or nothing when it has none: a database made before the table, or
+# not yet migrated, when the restricted role is missing too. It fails, with
+# the reason in one line on standard error, when Postgres's container cannot be asked.
+# SECONDS bounds each of its two questions, 10 when not given.
+schema_record() {
+  local limit=${1:-10} service=nommie-${env_name}_postgres ids errors out failed=0
+  ids=$(timeout "$limit" docker ps -q --filter "label=com.docker.swarm.service.name=$service" --filter status=running 2>&1) ||
+    { echo "Docker cannot list Postgres's containers: ${ids//$'\n'/ }" >&2; return 1; }
+  [ "$(wc -w <<<"$ids")" -eq 1 ] ||
+    { echo "$service has not exactly one running container on the daemon's host (${ids//$'\n'/ })" >&2; return 1; }
+  # Standard error is kept apart: Postgres may print a warning beside the row.
+  errors=$(mktemp)
+  out=$(timeout "$limit" docker exec -i "$ids" \
+    psql -X -q -A -t -F ' ' -v ON_ERROR_STOP=1 -U nommie_app -d nommie 2>"$errors" <<'SQL'
+SELECT to_regclass('public.schema_record') IS NOT NULL AS found \gset
+\if :found
+SELECT tag, commit_time, boundary_time, boundary_name, reason,
+       CASE WHEN tags_as_held THEN 'yes' ELSE 'no' END
+FROM schema_record;
+\endif
+SQL
+  ) || failed=$?
+  # The first migration step makes the role, so a database without it has
+  # never been migrated.
+  if ((failed)) && grep -qF 'role "nommie_app" does not exist' "$errors"; then failed=0 out=; fi
+  if ((failed == 0)) && [[ -z $out || $out =~ $record_form ]]; then
+    rm -f "$errors"
+    [ -z "$out" ] || echo "$out"
+    return 0
+  fi
+  echo "psql ended with exit code $failed: $(tr '\n' ' ' <"$errors")${out//$'\n'/ }" >&2
+  rm -f "$errors"
+  return 1
 }

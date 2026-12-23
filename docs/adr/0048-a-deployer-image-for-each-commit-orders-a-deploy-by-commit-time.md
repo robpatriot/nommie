@@ -1,6 +1,6 @@
 # 48. A deployer image for each commit, and a deploy ordered by commit time
 
-Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21
+Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-23
 
 ## Context
 A deploy ran from a checkout on the host: the script `deploy-version` cloned
@@ -57,6 +57,6 @@ after it.
   runs the older commit's scripts. No deployer ever replaces itself.
 - Versions up to `v2026.12.6` have no deployer and cannot be deployed.
 - No script deploys a version from a checkout.
-- An image published before the label has no commit time: the first deploy
-  from one uses the ordinary order and says so.
+- An image published before the label has no commit time, and a deploy to or
+  from one is refused.
 - Building the deployer adds about ten seconds to CI's `staging-build` job.

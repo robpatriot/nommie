@@ -98,7 +98,7 @@ func TestStatusRowOrder(t *testing.T) {
 	res := p.status()
 	names, _ := rows(t, res)
 	want := []string{
-		"environment", "running", "version", "last deployed", "held", "polling", "highest", "last automatic", "last automatic result",
+		"environment", "running", "version", "last deployed", "schema", "held", "polling", "highest", "last automatic", "last automatic result",
 		"registry", "backends", "secrets", "values",
 	}
 	for _, v := range exampleVariables(t) {

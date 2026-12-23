@@ -115,7 +115,7 @@ func TestPollWhenTheStartFailsAndNothingRan(t *testing.T) {
 }
 
 // Looks that find the backend running the highest version do not pull or run
-// the deployer again while neither changes; a change makes the next look pull.
+// the deployer again; once the backend's image changes, the next look deploys.
 func TestPollLoopDoesNotPullAgainWhileNothingChanges(t *testing.T) {
 	t.Parallel()
 	p := newPollStage(t)
@@ -132,8 +132,8 @@ func TestPollLoopDoesNotPullAgainWhileNothingChanges(t *testing.T) {
 	}
 
 	p.backend("run9", "automatic", 1)
-	if !waitFor(10*time.Second, func() bool { return len(p.eng.calls("pull ")) >= 2 }) {
-		t.Errorf("the backend's image changed and the deployer was not pulled again; log %q", b.log())
+	if !waitFor(10*time.Second, func() bool { return len(p.eng.calls("start ")) == 1 }) {
+		t.Errorf("the backend's image changed and no deploy was started; log %q", b.log())
 	}
 	if _, ended := b.stop(2 * time.Second); !ended {
 		t.Error("the script did not end after SIGTERM")

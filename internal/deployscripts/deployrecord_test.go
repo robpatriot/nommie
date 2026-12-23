@@ -108,7 +108,7 @@ func TestDeployNamesItsDeployerBetweenTheMainStackAndTheLaterSteps(t *testing.T)
 				publish := indexOfCall(calls, "stack deploy", " "+stack+"-publish")
 				tag := indexOfCall(calls, "image tag ", "")
 				record := indexOfCall(calls, "config create "+st.deployedConfig(environment), "")
-				reload := indexOfCall(calls, "exec ", "")
+				reload := indexOfCall(calls, "exec caddy-container", "")
 				site := indexOfCall(calls, "run ", "")
 				for name, i := range map[string]int{"main stack": main, "publish": publish, "image tag": tag, "record": record, "reload": reload, "site check": site} {
 					if i < 0 {

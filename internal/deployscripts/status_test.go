@@ -9,15 +9,15 @@ import (
 
 // statusWant is what deploy/scripts/status prints, line by line.
 type statusWant struct {
-	environment, running, version, lastDeployed, held, polling, highest string
-	last, result, registry, backends, secrets, values                   string
+	environment, running, version, lastDeployed, schema, held, polling, highest string
+	last, result, registry, backends, secrets, values                           string
 	// site is the SITE_ rows, each ending in a newline.
 	site string
 }
 
 func (w statusWant) String() string {
-	return fmt.Sprintf("environment: %s\nrunning: %s\nversion: %s\nlast deployed: %s\nheld: %s\npolling: %s\nhighest: %s\nlast automatic: %s\nlast automatic result: %s\nregistry: %s\nbackends: %s\nsecrets: %s\nvalues: %s\n%s",
-		w.environment, w.running, w.version, w.lastDeployed, w.held, w.polling, w.highest, w.last, w.result,
+	return fmt.Sprintf("environment: %s\nrunning: %s\nversion: %s\nlast deployed: %s\nschema: %s\nheld: %s\npolling: %s\nhighest: %s\nlast automatic: %s\nlast automatic result: %s\nregistry: %s\nbackends: %s\nsecrets: %s\nvalues: %s\n%s",
+		w.environment, w.running, w.version, w.lastDeployed, w.schema, w.held, w.polling, w.highest, w.last, w.result,
 		w.registry, w.backends, w.secrets, w.values, w.site)
 }
 
@@ -92,7 +92,7 @@ func (p *pollStage) labelledBackend(labels ...string) {
 // replicas, and the empty stack files name no secret and pass no value.
 func baseWant(p *pollStage) statusWant {
 	return statusWant{
-		environment: plEnv, running: "run0", version: "unknown", lastDeployed: "none", held: "no", polling: "on",
+		environment: plEnv, running: "run0", version: "unknown", lastDeployed: "none", schema: "none", held: "no", polling: "on",
 		highest: "v2027.3.1", last: "none", result: "-",
 		registry: strings.TrimSuffix(p.prefix, "/"), backends: "2", secrets: "all present", values: "stored",
 		site: siteRows(p.tb, nil),
@@ -121,7 +121,7 @@ func TestStatusLines(t *testing.T) {
 			p.eng.set("DOCKER_SERVICES", "kept")
 			p.eng.removeService(plBackend)
 		}, func(w *statusWant) {
-			w.running, w.version, w.held, w.registry, w.backends = "nothing", "-", "-", "-", "-"
+			w.running, w.version, w.schema, w.held, w.registry, w.backends = "nothing", "-", "-", "-", "-", "-"
 		}},
 		{"the backend has a version label", func(p *pollStage) {
 			p.labelledBackend("nommie.started-by=automatic", "nommie.version=v2027.3.1")
@@ -155,7 +155,7 @@ func TestStatusLines(t *testing.T) {
 			p.labelledBackend("nommie.started-by=automatic", "nommie.version=v2027.3.1")
 			p.eng.set("DOCKER_FAIL", "service:ls")
 		}, func(w *statusWant) {
-			w.running, w.version, w.held, w.polling = "unknown", "unknown", "unknown", "unknown"
+			w.running, w.version, w.schema, w.held, w.polling = "unknown", "unknown", "unknown", "unknown", "unknown"
 			w.registry, w.backends = "unknown", "unknown"
 		}},
 		{"the poller wants none", func(p *pollStage) { p.poller(0, 0) }, func(w *statusWant) { w.polling = "off" }},
@@ -266,7 +266,7 @@ func TestStatusForLocal(t *testing.T) {
 		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 	}
 	want := statusWant{
-		environment: "local", running: "run0", version: "v2027.3.1", lastDeployed: "none", held: "yes", polling: "off", highest: "-", last: "none", result: "-",
+		environment: "local", running: "run0", version: "v2027.3.1", lastDeployed: "none", schema: "none", held: "yes", polling: "off", highest: "-", last: "none", result: "-",
 		registry: "none", backends: "1", secrets: "all present", values: "-",
 	}
 	if res.stdout != want.String() {
@@ -288,10 +288,16 @@ func (p *pollStage) wantOnlyLooked(t *testing.T) {
 			continue
 		}
 		looked := len(f) >= 2 && slices.Contains([]string{"inspect", "ls", "services", "ps"}, f[1]) ||
-			len(f) >= 1 && (f[0] == "ps" || f[0] == "inspect")
+			len(f) >= 1 && (f[0] == "ps" || f[0] == "inspect") ||
+			strings.HasPrefix(call, "exec -i postgres-container")
 		if !looked {
 			t.Errorf("docker call %q is neither an inspection nor a listing", call)
 		}
+	}
+	// The stand-in tells a read of the schema record from anything else sent
+	// to psql.
+	if calls := p.eng.psqlCalls(); len(calls) != 0 {
+		t.Errorf("psql was sent %v; want the schema record read alone", calls)
 	}
 }
 

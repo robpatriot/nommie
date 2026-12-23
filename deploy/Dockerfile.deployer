@@ -20,6 +20,12 @@ COPY deploy /deploy
 # here, so that the layers before it stay cached from one commit to the next.
 ARG COMMIT
 RUN test -n "$COMMIT" && printf '%s\n' "$COMMIT" >/deploy/built-from
+# What the poller compares before it starts this deployer
+# (deploy/scripts/serves).
+ARG COMMIT_TIME
+ARG SERVES_FROM
+ARG TAGS_AS_HELD
+LABEL nommie.commit-time="${COMMIT_TIME}" nommie.serves-from="${SERVES_FROM}" nommie.tags-as-held="${TAGS_AS_HELD}"
 WORKDIR /deploy
 # As root, the one image of this project that is: it holds the host's Docker
 # socket, which belongs to root and to a group whose number differs between

@@ -87,6 +87,18 @@ func (e *engine) caddyExecCalls() []string {
 	return out
 }
 
+// reportExecCalls lists the `docker exec` calls that write a report, apart
+// from the deploy's read of the schema record.
+func (e *engine) reportExecCalls() []string {
+	var out []string
+	for _, call := range e.calls("exec -i postgres-container") {
+		if strings.Contains(call, " -v started_by=") {
+			out = append(out, call)
+		}
+	}
+	return out
+}
+
 var reportLine = regexp.MustCompile(`(?m)^\d{2}:\d{2}:\d{2} deploy: report: (.*)$`)
 
 // withoutReport is a deploy's log without the lines of its report.
@@ -162,7 +174,7 @@ func (st *stage) wantReport(t *testing.T, environment string, want map[string]st
 	if !slices.Contains(c.others, "psql") {
 		t.Errorf("arguments %v; want psql", c.others)
 	}
-	if exec := st.eng.calls("exec -i postgres-container"); len(exec) != 1 || !strings.HasPrefix(exec[0], "exec -i postgres-container1 psql ") {
+	if exec := st.eng.reportExecCalls(); len(exec) != 1 || !strings.HasPrefix(exec[0], "exec -i postgres-container1 psql ") {
 		t.Errorf("exec calls into Postgres %v; want one `exec -i postgres-container1 psql ...`", exec)
 	}
 	label := "label=com.docker.swarm.service.name=nommie-" + environment + "_postgres"
@@ -269,7 +281,9 @@ func TestDeployWritesItsReportAfterItReleasesTheLock(t *testing.T) {
 			st := deployStage(t, "local")
 			st.deployRun("local", extra...)
 			calls := st.eng.calls("")
-			written := indexOfCall(calls, "exec -i postgres-container", "")
+			written := slices.IndexFunc(calls, func(call string) bool {
+				return strings.HasPrefix(call, "exec -i postgres-container") && strings.Contains(call, " -v started_by=")
+			})
 			if written < 0 {
 				t.Fatalf("no report written in %v", calls)
 			}
@@ -513,11 +527,11 @@ func TestDeployThatCannotWriteItsReportEndsAsItWouldHave(t *testing.T) {
 		calls int      // calls into Postgres's container the deploy makes
 		parts []string // the parts of the reason, each to be on the line
 	}{
-		{"Docker cannot list the containers", []string{"DOCKER_POSTGRES_PS_FAIL=first part of the listing error\nsecond part of the listing error"}, 0,
+		{"Docker cannot list the containers", []string{"DOCKER_POSTGRES_PS_LATE=1", "DOCKER_POSTGRES_PS_FAIL=first part of the listing error\nsecond part of the listing error"}, 0,
 			[]string{"first part of the listing error", "second part of the listing error"}},
-		{"Docker does not answer the listing", []string{"DOCKER_POSTGRES_PS_BLOCK=1", "REPORT_TIMEOUT=2"}, 0, nil},
-		{"no running container", []string{"DOCKER_POSTGRES_CONTAINERS=0"}, 0, nil},
-		{"two running containers", []string{"DOCKER_POSTGRES_CONTAINERS=2"}, 0, nil},
+		{"Docker does not answer the listing", []string{"DOCKER_POSTGRES_PS_LATE=1", "DOCKER_POSTGRES_PS_BLOCK=1", "REPORT_TIMEOUT=2"}, 0, nil},
+		{"no running container", []string{"DOCKER_POSTGRES_PS_LATE=1", "DOCKER_POSTGRES_CONTAINERS=0"}, 0, nil},
+		{"two running containers", []string{"DOCKER_POSTGRES_PS_LATE=1", "DOCKER_POSTGRES_CONTAINERS=2"}, 0, nil},
 		{"docker exec fails", []string{"DOCKER_PSQL_FAIL=refused by the test"}, 1, nil},
 		{"docker exec fails with an error of two lines", []string{"DOCKER_PSQL_FAIL=first part of the error\nsecond part of the error"}, 1,
 			[]string{"first part of the error", "second part of the error"}},

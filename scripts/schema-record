@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+# Prints which earlier versions the working tree's schema still serves, for
+# scripts/build-images to put in the images it builds:
+#
+#   scripts/schema-record [--tags-as-held]
+#
+# The one line of standard output is "<boundary time> <boundary name>
+# <reason>". A backend whose commit's committer time is at or after the
+# boundary time runs on this schema. What was compared goes to standard
+# error.
+#
+# The version tags of origin (deploy/scripts/highest-version) are walked by
+# their commits' times, newest first, from HEAD's time back, and each one's
+# queries are compiled against the working tree's migrations as
+# scripts/check-removals <tag> does. By time and not by version, because a
+# rollback is a high version on an old commit. The walk stops at the first of:
+#
+#   first-migration   a tag whose first migration differs from the working
+#                     tree's: a database made by one is not one the other
+#                     can use
+#   removal           a tag whose queries do not compile
+#   limit             the 10th full version, once it has passed: it bounds
+#                     what a build fetches as versions are added, and a
+#                     boundary nearer than it need be is safe
+#   history           no tag is left
+#
+# The boundary is the last tag that passed; HEAD's own time and the name none
+# when none did; 0 and the name all when every tag did. Tags whose commits
+# share one time stand or fall together, since a time cannot tell them apart:
+# where one of them fails, the boundary is the time before it in the walk,
+# and at the limit the rest of them are compared too. So every version from
+# the boundary to HEAD was compared and passed, but for one of HEAD's own
+# time that failed, which a time cannot leave out (docs/schema.md).
+#
+# origin's tags are listed afresh and each commit missing here is fetched, so
+# that no version is overlooked; without them the script fails. No tag is
+# made in the checkout, a full clone stays full, and a shallow one keeps the
+# history it holds.
+#
+#   --tags-as-held   walk the tags the checkout holds and ask origin nothing
+#
+# Exit: 0 printed; 1 origin or a tag could not be read; 2 usage error.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+FULL_VERSIONS=10
+first=internal/storage/migrations/0001_initial.sql
+
+as_held=0
+case "$#:${1:-}" in
+  0:) ;;
+  1:--tags-as-held) as_held=1 ;;
+  *) echo "usage: scripts/schema-record [--tags-as-held]" >&2; exit 2 ;;
+esac
+
+log() { echo "schema-record: $*" >&2; }
+unread() {
+  log "$*. Without every version's tag the record could claim too much. To build with the tags this checkout holds, pass --tags-as-held"
+  exit 1
+}
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# commit_of and time_of hold each version's commit and each commit's time.
+declare -A commit_of=() time_of=()
+if [ $as_held -eq 1 ]; then
+  while IFS= read -r version; do
+    commit_of[$version]=$(git rev-parse --verify "refs/tags/$version^{commit}")
+  done < <(git tag --list 'v*' | deploy/scripts/highest-version candidates --all)
+else
+  listing=$(git ls-remote --tags origin 'v*') || unread "origin's tags could not be listed"
+  # An annotated tag is listed twice, the second time peeled to its commit
+  # with ^{} appended, which comes after it and wins.
+  declare -A listed=()
+  while read -r commit ref; do
+    ref=${ref#refs/tags/}
+    [ -z "$ref" ] || listed[${ref%"^{}"}]=$commit
+  done <<<"$listing"
+  while IFS= read -r version; do
+    commit_of[$version]=${listed[$version]}
+  done < <(printf '%s\n' "${!listed[@]}" | deploy/scripts/highest-version candidates --all)
+fi
+
+held() { git cat-file -e "$1^{commit}" 2>/dev/null; }
+
+shallow=$(git rev-parse --is-shallow-repository)
+missing=()
+for version in "${!commit_of[@]}"; do
+  held "${commit_of[$version]}" || missing+=("refs/tags/$version")
+done
+# Every time is needed before the walk starts. A full clone is given the
+# commits it lacks. A shallow one would be given every version's files, so
+# its times are read in a repository of their own, from the commits alone,
+# and a version's files are fetched only when the walk reaches it. The filter
+# is never used on the checkout, whose later fetches would then leave files
+# out too.
+times=.
+if [ ${#missing[@]} -gt 0 ]; then
+  if [ "$shallow" = true ]; then
+    times=$work/times
+    git init --quiet --bare "$times"
+    git -C "$times" fetch --quiet --depth 1 --filter=tree:0 --no-tags \
+      "$(git remote get-url origin)" "${missing[@]}" >&2 || unread "the versions' commits could not be fetched from origin"
+  else
+    git fetch --quiet --no-tags --no-write-fetch-head origin "${missing[@]}" >&2 ||
+      unread "the versions' commits could not be fetched from origin"
+  fi
+fi
+
+head_time=$(git log -1 --format=%ct HEAD)
+for version in "${!commit_of[@]}"; do
+  commit=${commit_of[$version]}
+  [ -z "${time_of[$commit]:-}" ] || continue
+  where=.
+  held "$commit" || where=$times
+  time_of[$commit]=$(git -C "$where" log -1 --format=%ct "$commit") || unread "the commit of $version could not be read"
+done
+
+# The walk's order: time, then version, both downwards. The sort is stable,
+# and the names go into it in descending order of version.
+walk=()
+if [ ${#commit_of[@]} -gt 0 ]; then
+  mapfile -t walk < <(printf '%s\n' "${!commit_of[@]}" | deploy/scripts/highest-version candidates --all |
+    while IFS= read -r version; do
+      time=${time_of[${commit_of[$version]}]}
+      ((time > head_time)) || echo "$time $version"
+    done | sort -s -k1,1nr)
+fi
+
+here=$(git hash-object --no-filters "$first")
+sqlc_runs=0
+# verdict_of COMMIT sets verdict to passed, first-migration or removal.
+verdict_of() {
+  local entry output
+  if ! held "$1"; then
+    git fetch --quiet --depth 1 --no-tags --no-write-fetch-head origin "refs/tags/$version" >&2 &&
+      held "$1" || unread "the files of $version could not be fetched from origin"
+  fi
+  entry=$(git ls-tree "$1" -- "$first") || unread "the files of $version could not be read"
+  # "<mode> blob <id>\t<path>"; nothing when the commit has no such file.
+  read -r _ _ entry _ <<<"$entry"
+  if [ "$entry" != "$here" ]; then verdict=first-migration; return; fi
+  # A sqlc that cannot run at all must not pass for queries that do not
+  # compile.
+  if [ $sqlc_runs -eq 0 ]; then
+    go tool sqlc version >/dev/null || { log "sqlc cannot be run"; exit 1; }
+    sqlc_runs=1
+  fi
+  if output=$(scripts/check-removals "$1" 2>&1); then
+    verdict=passed
+  else
+    verdict=removal
+    printf '%s\n' "$output" >&2
+  fi
+}
+
+reason=history
+boundary_time=0 boundary_name=all
+# The last tag that passed, and the last whose time is before it in the walk.
+passed_time=$head_time passed_name=none
+settled_time=$head_time settled_name=none
+full=0 last_commit='' last_time='' verdict=''
+for entry in "${walk[@]}"; do
+  read -r time version <<<"$entry"
+  commit=${commit_of[$version]}
+  if [ "$time" != "$last_time" ]; then
+    if ((full >= FULL_VERSIONS)); then reason=limit; break; fi
+    settled_time=$passed_time settled_name=$passed_name
+    last_time=$time
+  fi
+  # Several versions may name one commit.
+  if [ "$commit" != "$last_commit" ]; then
+    verdict_of "$commit"
+    last_commit=$commit
+  fi
+  if [ "$verdict" != passed ]; then
+    log "$version is not served: $verdict"
+    passed_time=$settled_time passed_name=$settled_name
+    reason=$verdict
+    break
+  fi
+  log "$version is served"
+  passed_time=$time passed_name=$version
+  [[ $version == *-rc.* ]] || full=$((full + 1))
+done
+# The 10th full version may be the oldest tag of all: the limit was met all
+# the same.
+if [ $reason = history ] && ((full >= FULL_VERSIONS)); then reason=limit; fi
+if [ $reason != history ]; then boundary_time=$passed_time boundary_name=$passed_name; fi
+echo "$boundary_time $boundary_name $reason"

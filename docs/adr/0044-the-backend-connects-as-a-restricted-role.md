@@ -1,6 +1,6 @@
 # 44. The backend connects as a restricted role that the migration step maintains
 
-Status: accepted, on 2026-12-16
+Status: accepted, on 2026-12-16; amended on 2026-12-23
 
 ## Context
 A backend that connects as the schema's owner can drop or alter any table,
@@ -13,9 +13,9 @@ share one server and overlap.
 - `nommie`, the superuser the Postgres image creates, owns the schema. Only
   Postgres and the migration step receive its password.
 - The backend connects as `nommie_app`, which may read, insert, change and
-  delete the rows of every table and read `goose_db_version`, and nothing
-  else: it cannot change the schema, record a migration, or create
-  databases or roles.
+  delete the rows of every table, but only read `goose_db_version` and
+  `schema_record`, and nothing else: it cannot change the schema, record a
+  migration, or create databases or roles.
 - The migration step, after applying the schema, creates the role if it is
   missing, sets its password and grants its rights, on every run, in one
   transaction. It takes the role's name and password from the backend's own

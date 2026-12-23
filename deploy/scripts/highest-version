@@ -5,6 +5,9 @@
 #   deploy/scripts/highest-version candidates   of every version
 #   deploy/scripts/highest-version releases     of full versions alone
 #
+# With --all after either, it prints every version among them, the highest
+# first.
+#
 # A version is vYYYY.M.N or a candidate for one, vYYYY.M.N-rc.N, by the rule
 # of deploy/scripts/check-version. The pattern is written here too, since the
 # deployer's image does not hold that script: the two change together. Names
@@ -20,9 +23,12 @@
 # error.
 set -euo pipefail
 
-[ $# -eq 1 ] && [[ $1 == candidates || $1 == releases ]] ||
-  { echo "usage: deploy/scripts/highest-version candidates|releases" >&2; exit 2; }
+[[ $# -eq 1 || ($# -eq 2 && $2 == --all) ]] && [[ $1 == candidates || $1 == releases ]] ||
+  { echo "usage: deploy/scripts/highest-version candidates|releases [--all]" >&2; exit 2; }
 accepts=$1
+# sed reads to the end where head would not, and cut the sort off.
+print='1p'
+[ $# -eq 1 ] || print=p
 
 count='[1-9][0-9]*'
 pattern="^v([1-9][0-9]{3})\.([1-9]|1[0-2])\.($count)(-rc\.($count))?$"
@@ -40,4 +46,4 @@ while IFS= read -r name || [ -n "$name" ]; do
   fi
   printf '%s %s %s %s %s %s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" \
     "$full" "$rc" "$name"
-done | sort -k1,1n -k2,2n -k3,3n -k4,4n -k5,5n | tail -n 1 | cut -d' ' -f6
+done | sort -k1,1nr -k2,2nr -k3,3nr -k4,4nr -k5,5nr | sed -n "$print" | cut -d' ' -f6

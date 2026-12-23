@@ -19,7 +19,21 @@ import (
 //
 //	DOCKER_HAVE          images on the host, space separated; `image inspect`
 //	                     succeeds for these alone
-//	DOCKER_TIMES         image=commit-time pairs, the label nommie.commit-time
+//	                     and for those pulled or run by a service
+//	DOCKER_TIMES         image=commit-time pairs, the label nommie.commit-time,
+//	                     100 for an image not named; image= is one with none
+//	DOCKER_SERVES        image=boundary-time,boundary-name,reason, separated by
+//	                     spaces: the label nommie.serves-from, "0 all history"
+//	                     for an image not named; image= is one with none
+//	DOCKER_TAGS_AS_HELD  image=yes or image=no pairs, the label
+//	                     nommie.tags-as-held, no for an image not named
+//	DOCKER_SCHEMA_RECORD the row psql prints when asked for the schema record,
+//	                     "<tag> <commit time> <boundary time> <boundary name>
+//	                     <reason> <yes|no>"; nothing when unset, as for a
+//	                     database that has none
+//	DOCKER_SCHEMA_RECORD_FAIL set: psql, asked for it, prints this on standard
+//	                     error and exits 2
+//	DOCKER_SCHEMA_RECORD_BLOCK 1: psql, asked for it, sleeps 60 seconds
 //	DOCKER_RUNNING_IMAGE the image the backend service runs now, if any
 //	DOCKER_NETWORK_UP    1 when the stack's network exists; stack: a
 //	                     network <stack>_default exists while the stack
@@ -55,6 +69,9 @@ import (
 //	                     on standard error and exits 1
 //	DOCKER_POSTGRES_PS_BLOCK 1: `ps -q` for a Postgres service sleeps 60
 //	                     seconds
+//	DOCKER_POSTGRES_PS_LATE 1: the three settings above count only once the
+//	                     schema record has been read, as for a fault that
+//	                     begins after a deploy's check
 //	DOCKER_PSQL_FAIL     set: `exec` into Postgres's container prints this on
 //	                     standard error and exits 1, after recording the call
 //	DOCKER_PSQL_BLOCK    1: `exec` into Postgres's container records the call
@@ -91,7 +108,9 @@ import (
 // `exec` into one of Postgres's containers runs nothing: each call is
 // recorded under DOCKER_STATE/psql/<n>/, n counting from 1, as args, the
 // arguments after the container's id one to a line, and stdin, what it read
-// on standard input.
+// on standard input. A call that asks for the schema record, and writes
+// nothing, is recorded the same way under DOCKER_STATE/schema-record/<n>/
+// instead, and answers by the settings above alone.
 //
 // A service kept under DOCKER_STATE (engine.setService) answers with its
 // image, its labels, its replicas, its running tasks and, when kept with one,
@@ -219,7 +238,10 @@ case "$verb $noun" in
           exit 0
         fi
         case $name in
-          *_backend) [ -n "${DOCKER_RUNNING_IMAGE:-}" ] || exit 1; echo "$DOCKER_RUNNING_IMAGE" ;;
+          *_backend) 
+            if [ -z "${DOCKER_RUNNING_IMAGE:-}" ] && ! service_kept "$name"; then exit 1; fi
+            echo "${DOCKER_RUNNING_IMAGE:-nommie-backend:kept}"
+            ;;
           *) exit 1 ;;
         esac
         ;;
@@ -287,7 +309,9 @@ case "$verb $noun" in
       [[ $n != *.* ]] || continue
       case $n in "$filter"*) service_line "$n" "$@"; listed=1 ;; esac
     done
-    if [ $listed -eq 0 ] && [ "${DOCKER_SERVICES:-}" != kept ]; then service_line "$filter" "$@"; fi
+    # A backend that runs no image is not deployed.
+    if [ $listed -eq 0 ] && [ "${DOCKER_SERVICES:-}" != kept ] &&
+      [[ $filter != *_backend || -n "${DOCKER_RUNNING_IMAGE:-}" ]]; then service_line "$filter" "$@"; fi
     ;;
   "service ps")
     count=$(service_value "${!#}" running 1)
@@ -311,7 +335,8 @@ case "$verb $noun" in
     shift 2
     for name in "$@"; do rm -f "$state/stacks/$name"; done
     ;;
-  "stack deploy" | "stack config" | "volume ls") ;;
+  "stack deploy") echo "${!#} ${BACKEND_REPLICAS:-}" >> "$state/stack-replicas" ;;
+  "stack config" | "volume ls") ;;
   "secret inspect") exit 1 ;;
   "secret ls")
     no_swarm
@@ -351,27 +376,36 @@ case "$verb $noun" in
   "inspect --type") echo 'running "2026-01-01T00:00:00Z"' ;;
   inspect\ *) echo "1 complete" ;;
   "image inspect")
-    for have in ${DOCKER_HAVE:-}; do
-      if [ "$have" = "$3" ]; then
-        case $(format_arg "$@") in
-          *commit-time*)
-            time=
-            for entry in ${DOCKER_TIMES:-}; do
-              if [ "${entry%%=*}" = "$3" ]; then time=${entry#*=}; fi
-            done
-            echo "$time"
-            ;;
-        esac
-        exit 0
-      fi
+    # label_of PAIRS DEFAULT prints the value PAIRS gives the image.
+    label_of() {
+      local entry value=$2
+      for entry in $1; do
+        if [ "${entry%%=*}" = "$image" ]; then value=${entry#*=}; fi
+      done
+      echo "$value"
+    }
+    image=$3
+    known=0
+    for have in ${DOCKER_HAVE:-} ${DOCKER_RUNNING_IMAGE:-} nommie-backend:kept; do
+      if [ "${have%%@*}" = "$image" ]; then known=1; fi
     done
-    exit 1
+    if grep -qxF -- "$image" "$state/pulled" 2>/dev/null; then known=1; fi
+    for f in "$state"/services/*.image; do
+      if [ -f "$f" ] && [ "$(sed 's/@.*//' "$f")" = "$image" ]; then known=1; fi
+    done
+    [ $known -eq 1 ] || exit 1
+    case $(format_arg "$@") in
+      *nommie.commit-time*) label_of "${DOCKER_TIMES:-}" 100 ;;
+      *nommie.serves-from*) label_of "${DOCKER_SERVES:-}" 0,all,history | tr , ' ' ;;
+      *nommie.tags-as-held*) label_of "${DOCKER_TAGS_AS_HELD:-}" no ;;
+    esac
     ;;
   pull\ *)
     [ "${DOCKER_PULL_FAIL:-}" != 1 ] || exit 1
     for failing in ${DOCKER_PULL_FAIL_FOR:-}; do
       if [ "$failing" = "${!#}" ]; then echo "fake docker: pulling ${!#} fails" >&2; exit 1; fi
     done
+    echo "${!#}" >> "$state/pulled"
     ;;
   "ps -q")
     case " $* " in
@@ -379,6 +413,7 @@ case "$verb $noun" in
         for ((i = 1; i <= ${DOCKER_CADDY_CONTAINERS:-1}; i++)); do echo "caddy-container$i"; done
         ;;
       *" label=com.docker.swarm.service.name="*"_postgres "*)
+        if [ "${DOCKER_POSTGRES_PS_LATE:-}" = 1 ] && [ ! -d "$state/schema-record" ]; then echo postgres-container1; exit 0; fi
         if [ -n "${DOCKER_POSTGRES_PS_FAIL:-}" ]; then echo "$DOCKER_POSTGRES_PS_FAIL" >&2; exit 1; fi
         if [ "${DOCKER_POSTGRES_PS_BLOCK:-}" = 1 ]; then exec sleep 60; fi
         for ((i = 1; i <= ${DOCKER_POSTGRES_CONTAINERS:-1}; i++)); do echo "postgres-container$i"; done
@@ -397,11 +432,20 @@ case "$verb $noun" in
     id=$1
     shift
     if [[ $id == postgres-container* ]]; then
-      mkdir -p "$state/psql"
+      sql=$(cat; echo .)
+      kind=psql
+      if [[ $sql == *schema_record* && $sql != *INSERT* ]]; then kind=schema-record; fi
+      mkdir -p "$state/$kind"
       n=1
-      while ! mkdir "$state/psql/$n" 2>/dev/null; do n=$((n + 1)); done
-      printf '%s\n' "$@" > "$state/psql/$n/args"
-      cat > "$state/psql/$n/stdin"
+      while ! mkdir "$state/$kind/$n" 2>/dev/null; do n=$((n + 1)); done
+      printf '%s\n' "$@" > "$state/$kind/$n/args"
+      printf '%s' "${sql%.}" > "$state/$kind/$n/stdin"
+      if [ $kind = schema-record ]; then
+        if [ -n "${DOCKER_SCHEMA_RECORD_FAIL:-}" ]; then echo "$DOCKER_SCHEMA_RECORD_FAIL" >&2; exit 2; fi
+        if [ "${DOCKER_SCHEMA_RECORD_BLOCK:-}" = 1 ]; then exec sleep 60; fi
+        [ -z "${DOCKER_SCHEMA_RECORD:-}" ] || echo "$DOCKER_SCHEMA_RECORD"
+        exit 0
+      fi
       if [ -n "${DOCKER_PSQL_FAIL:-}" ]; then echo "$DOCKER_PSQL_FAIL" >&2; exit 1; fi
       if [ "${DOCKER_PSQL_BLOCK:-}" = 1 ]; then exec sleep 60; fi
       exit 0
@@ -736,7 +780,8 @@ func (e *engine) addService(name string) {
 }
 
 // service is what a kept service answers. An empty Image leaves the answer
-// to DOCKER_RUNNING_IMAGE; Labels are K=V; Env, NAME=value, answers the
+// to DOCKER_RUNNING_IMAGE, or for a backend to nommie-backend:kept, which is on
+// the host; Labels are K=V; Env, NAME=value, answers the
 // question of its environment when not nil.
 type service struct {
 	Image    string
@@ -772,6 +817,22 @@ func (e *engine) setService(name string, s service) {
 			e.tb.Fatal(err)
 		}
 	}
+}
+
+// stackReplicas lists the BACKEND_REPLICAS each `stack deploy` of a stack was
+// run with, in order.
+func (e *engine) stackReplicas(stack string) []string {
+	body, err := os.ReadFile(filepath.Join(e.state, "stack-replicas"))
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, line := range strings.Split(string(body), "\n") {
+		if name, replicas, ok := strings.Cut(line, " "); ok && name == stack {
+			out = append(out, replicas)
+		}
+	}
+	return out
 }
 
 // addStack keeps a stack of that name in the swarm, which `stack ls` lists.
@@ -955,7 +1016,7 @@ type stage struct {
 // realScripts are the scripts a stage holds as they are in deploy/scripts/.
 var realScripts = []string{
 	"deploy", "deployer", "down", "lock", "values", "resume", "order", "pull-images",
-	"ask-registry", "ask-site", "poll", "status",
+	"ask-registry", "ask-site", "poll", "status", "serves",
 	"environment-state", "dns-names", "list-tags", "highest-version",
 }
 

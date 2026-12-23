@@ -14,6 +14,14 @@
 #                           kept when the site is taken down, so that it
 #                           says what the deployer's up brings back; none
 #                           when nothing was recorded
+#   schema:                 the database's schema record, the newest build
+#                           migrated into it and the versions its schema
+#                           serves: "<tag> serves back to <version> (<UTC
+#                           time>)", "<tag> serves every earlier version" or
+#                           "<tag> serves no earlier version", with " (tags
+#                           as held)" after when it was made from the tags a
+#                           checkout held; none without one, unknown when it
+#                           cannot be read, - when not deployed
 #   held:                   yes when deployed by a person, until
 #                           deploy/scripts/resume; no; - when not deployed
 #   polling:                on, off, or not running when the poller
@@ -81,7 +89,7 @@ joined() {
   echo "$out"
 }
 
-running=unknown recorded=unknown held=unknown registry=unknown backends=unknown
+running=unknown recorded=unknown held=unknown registry=unknown backends=unknown schema=unknown
 found=0
 listed service "$backend" || found=$?
 case $found in
@@ -99,8 +107,24 @@ case $found in
       esac
     fi
     backends=$(backend_replicas) || backends=unknown
+    # Bounded for the same reason as the registry, below.
+    if schema_line=$(schema_record 5 2>/dev/null); then
+      if [ -z "$schema_line" ]; then
+        schema=none
+      else
+        read -r schema_tag _ boundary_time boundary_name _ tags_held <<<"$schema_line"
+        if [ "$boundary_time" = 0 ]; then
+          schema="$schema_tag serves every earlier version"
+        elif [ "$boundary_name" = none ]; then
+          schema="$schema_tag serves no earlier version"
+        else
+          schema="$schema_tag serves back to $boundary_name ($(date -u -d "@$boundary_time" +%Y-%m-%dT%H:%M:%SZ))"
+        fi
+        [ "$tags_held" = no ] || schema+=" (tags as held)"
+      fi
+    fi
     ;;
-  1) running=nothing recorded=- held=- registry=- backends=- ;;
+  1) running=nothing recorded=- held=- registry=- backends=- schema=- ;;
 esac
 
 polling=unknown
@@ -194,6 +218,7 @@ line environment "$env_name"
 line running "$running"
 line version "$recorded"
 line "last deployed" "$last_deployed"
+line schema "$schema"
 line held "$held"
 line polling "$polling"
 line highest "$highest"

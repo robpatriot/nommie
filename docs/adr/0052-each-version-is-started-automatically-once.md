@@ -1,6 +1,6 @@
 # 52. Each version is started automatically once
 
-Status: accepted, on 2026-12-18; amended on 2026-12-21
+Status: accepted, on 2026-12-18; amended on 2026-12-21; amended on 2026-12-23
 
 ## Context
 A version whose automatic deploy failed must not be tried again by the
@@ -23,8 +23,9 @@ starts, older or newer.
   removed, and the next look tries again. A fault once the deploy runs,
   such as the registry failing while the other images are pulled, uses the
   version up.
-- One record, the last, is enough: a version's tag is never removed, so an
-  older version is never the highest again.
+- One record, the last, is enough: the poller considers only versions above
+  the one it names. Versions above it that a deploy would refuse (record 68)
+  are passed over, not recorded, and considered again.
 - The deploy's container is kept, labelled with its version, until the next
   automatic deploy removes it, for its exit code and log;
   `deploy/scripts/status` reads it.
