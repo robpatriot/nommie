@@ -368,14 +368,16 @@ code in `web/src/paging` and `web/src/live/retried.ts`.
 
 - Toasts appear in one corner of the screen, at the bottom on the right, at
   every size.
-- A failed action is reported with `toasts.showError(error)`. An error toast
+- A failed action is reported with `toasts.showError(error)`, except a
+  setting's, shown on its card (`docs/settings.md`). An error toast
   shows the error as `ErrorDetails` does, is an alert, and stays until it
   is dismissed.
 - Something that happened is said with `toasts.showNotice(notice)`: a key
   of the `notice` messages and its parameters. A notice is announced
   politely (`role="status"`) and goes by itself `NOTICE_MS` (5 s) after it
   appeared, by the app's clock, or sooner when dismissed. A success raises
-  none: what is on screen shows it.
+  none, since what is on screen shows it, except a setting saved
+  (`docs/settings.md`): the change shows before it is stored.
 - A page that cannot load at all shows its error in the page, with a button
   to try again, and raises no toast. The paged lists (see "Paged lists")
   are the exception: they are retried after every failure and show no

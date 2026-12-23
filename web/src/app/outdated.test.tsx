@@ -187,7 +187,7 @@ describe("a page that is too old", () => {
   });
 });
 
-describe("a failed action's toast", () => {
+describe("a failed setting's alert", () => {
   /** Changes a setting on the settings page, the server refusing it as `error` says. */
   async function settingRefusedWith(error: () => ConnectError) {
     const server = lobbyServer({
@@ -208,18 +208,21 @@ describe("a failed action's toast", () => {
     return rendered;
   }
 
-  it("shows in the toast region for another failure, so that the next case can show its absence", async () => {
+  it("shows under the setting for another failure, so that the next case can show its absence", async () => {
     await settingRefusedWith(() => serverError(ErrorCode.INTERNAL));
-    const region = await screen.findByRole("region", {
-      name: t("toast.region"),
-    });
-    expect(within(region).getByRole("alert")).toBeTruthy();
-    expect(within(region).getByText(t("errors.INTERNAL"))).toBeTruthy();
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByText(t("errors.INTERNAL"))).toBeTruthy();
+    expect(
+      screen
+        .getByRole("region", { name: t("settings.confirmCardPlay.title") })
+        .contains(alert),
+    ).toBe(true);
   });
 
   it("is not shown for a refusal as too old: the reload screen alone", async () => {
     await settingRefusedWith(tooOld);
     await expectOnlyReloadScreen();
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(
       screen.queryByRole("region", { name: t("toast.region") }),
     ).toBeNull();
