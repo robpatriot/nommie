@@ -45,6 +45,9 @@ function setup(path: string) {
       await vi.waitFor(() => {
         expect(users.open()).toBe(1);
       });
+      await act(async () => {
+        await settle();
+      });
     },
     async waiting(ids: readonly bigint[]) {
       await act(async () => {
