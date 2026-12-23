@@ -203,8 +203,9 @@ The display object that decides it is in `docs/live-state.md`.
 - **What a round hold shows:** the round's last trick (`last_trick`), with
   its winner marked, and the round that ended as the completed round
   states it: its number, dealer, trump, bids against its hand size, each
-  seat's bid and tricks won, and on each seat whether the bid was made
-  ("✓" or "✗", the "Won" pill tinted) and the round's points ("+13"). The
+  seat's bid and tricks won, and on each seat its tricks won of its bid
+  and whether the bid was made ("3/3 ✓" or "1/3 ✗", tinted) and the
+  round's points ("+13"). The
   side card's heading reads "Round 3 is over". The scores include the
   round. The viewer's hand is empty and keeps its place, with no strip button, and
   the bid and trump panel waits: the next round's cards appear with it
@@ -458,8 +459,12 @@ The colours are tokens in `tokens.css` (`docs/web-app.md`).
   `frameInset`, is 3% of the stage's width, between 8 and 24 pixels, and
   the table is laid out in the space inside the frame.
 - **The trick area** is a translucent panel; **seats** are translucent
-  panels with the bid and tricks won as pills, tinted with the accent when
-  it is their turn.
+  panels, tinted with the accent when it is their turn. A seat's bid and
+  tricks won are one pill, tricks won first: "Bid 3" before trick play,
+  "Won 1/3" during it and "3/3 ✓" with a "+13" pill at a round's end. A
+  seat narrower than `7rem` shows the figures without the word, and no
+  points pill: the widest locale's words would be cut off. A screen reader
+  hears the facts in words at every width.
 
 ### Cards
 

@@ -128,7 +128,8 @@ front-end dev server and the tests at the same time as the others.
   (`docs/sign-in.md`). Signing in to one checkout's server leaves another's
   session alone.
 - Nothing is written outside the checkout except to the caches named under
-  "What setup does", which are safe to share.
+  "What setup does", which are safe to share, and to local staging's run
+  lock, below.
 
 ## What the checkouts share
 
@@ -149,6 +150,10 @@ front-end dev server and the tests at the same time as the others.
   `nommie_postgres-data` and run `just db-reset` in each checkout.
 - **The linter's lock:** `golangci-lint` runs one instance on the machine at
   a time. `scripts/lint` waits for it.
+- **Local staging:** one for the machine. An end-to-end run or a
+  `scripts/staging` command holds its run lock, and one from another
+  checkout is refused meanwhile, naming the holder
+  (`docs/deployment.md`, "The lock").
 
 ## Databases
 

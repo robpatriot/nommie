@@ -3,6 +3,7 @@ package deployscripts_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os/exec"
 	"path/filepath"
@@ -272,27 +273,37 @@ func TestDownUsage(t *testing.T) {
 	}
 }
 
-// blockedRun is a command started in a process group of its own. The stand-in
-// network never goes away, so a take-down waits at the network, holding its
-// lock, until the test ends it.
+// blockedRun is a command started in a process group of its own, as a
+// terminal starts one, so that a signal to the group reaches every process.
+// Its standard output and error are kept together in out.
 type blockedRun struct {
-	cmd    *exec.Cmd
-	ended  chan error
-	errOut *bytes.Buffer
-	ctx    context.Context
+	cmd   *exec.Cmd
+	ended chan error
+	out   *bytes.Buffer
+	ctx   context.Context
 }
 
+// startBlocked starts a take-down. The stand-in network never goes away, so
+// it waits at the network, holding its lock, until the test ends it.
 func (st *stage) startBlocked(t *testing.T, dir, path string, args ...string) *blockedRun {
 	t.Helper()
 	st.eng.set("DOCKER_NETWORK_UP", "1")
+	return st.startCommand(t, dir, path, args...)
+}
+
+// startCommand starts a command of the stage, in dir, in a process group of
+// its own.
+func (st *stage) startCommand(t *testing.T, dir, path string, args ...string) *blockedRun {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
 	t.Cleanup(cancel)
-	b := &blockedRun{ended: make(chan error, 1), errOut: new(bytes.Buffer), ctx: ctx}
+	b := &blockedRun{ended: make(chan error, 1), out: new(bytes.Buffer), ctx: ctx}
 	cmd, err := start(func() *exec.Cmd {
 		cmd := exec.CommandContext(ctx, path, args...)
 		cmd.Dir = dir
 		cmd.Env = st.env()
-		cmd.Stderr = b.errOut
+		cmd.Stdout = b.out
+		cmd.Stderr = b.out
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 		cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 		cmd.WaitDelay = 2 * time.Second
@@ -303,6 +314,11 @@ func (st *stage) startBlocked(t *testing.T, dir, path string, args ...string) *b
 	}
 	b.cmd = cmd
 	go func() { b.ended <- cmd.Wait() }()
+	// Ended before the stage's folders are removed, whatever the test did.
+	t.Cleanup(func() {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		b.ended <- <-b.ended
+	})
 	return b
 }
 
@@ -315,9 +331,10 @@ func (b *blockedRun) waitUntil(t *testing.T, what string, cond func() bool) {
 	for !cond() {
 		select {
 		case err := <-b.ended:
-			t.Fatalf("the command ended before %s: %v\n%s", what, err, b.errOut.String())
+			b.ended <- err
+			t.Fatalf("the command ended before %s: %v\n%s", what, err, b.out.String())
 		case <-b.ctx.Done():
-			t.Fatalf("%s never happened\n%s", what, b.errOut.String())
+			t.Fatalf("%s never happened\n%s", what, b.out.String())
 		case <-tick.C:
 		}
 	}
@@ -334,18 +351,35 @@ func (b *blockedRun) running() bool {
 	}
 }
 
-// terminate sends TERM to the command's whole group and waits for it to end.
-func (b *blockedRun) terminate(t *testing.T) {
+// wait waits for the command to end and returns its exit code, -1 when a
+// signal ended it.
+func (b *blockedRun) wait(t *testing.T) int {
 	t.Helper()
-	if err := syscall.Kill(-b.cmd.Process.Pid, syscall.SIGTERM); err != nil {
-		t.Fatal(err)
-	}
+	var err error
 	select {
-	case err := <-b.ended:
+	case err = <-b.ended:
 		b.ended <- err
 	case <-b.ctx.Done():
-		t.Fatalf("the command did not end after TERM\n%s", b.errOut.String())
+		t.Fatalf("the command did not end\n%s", b.out.String())
 	}
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &exit):
+		return exit.ExitCode()
+	}
+	t.Fatal(err)
+	return -1
+}
+
+// signal sends sig to the command's whole group and waits for it to end.
+func (b *blockedRun) signal(t *testing.T, sig syscall.Signal) {
+	t.Helper()
+	if err := syscall.Kill(-b.cmd.Process.Pid, sig); err != nil {
+		t.Fatal(err)
+	}
+	b.wait(t)
 }
 
 // networkAsked says whether the stage's log holds at least two looks at the
@@ -383,7 +417,7 @@ func TestDownHoldsTheLockWhileItWaitsForTheNetwork(t *testing.T) {
 	if got := st.removedStacks(); !slices.Equal(got, threeStacks("check")) {
 		t.Errorf("stacks removed %v; want %v before the wait", got, threeStacks("check"))
 	}
-	b.terminate(t)
+	b.signal(t, syscall.SIGTERM)
 	st.wantNoLock(t, "check")
 }
 
@@ -411,7 +445,7 @@ func TestStagingDownAndResetHoldTheLock(t *testing.T) {
 			if calls := st.eng.calls("config create " + lockName("local")); len(calls) != 1 {
 				t.Errorf("the lock was made %d times (%v); want once", len(calls), calls)
 			}
-			b.terminate(t)
+			b.signal(t, syscall.SIGTERM)
 			st.wantNoLock(t, "local")
 		})
 	}

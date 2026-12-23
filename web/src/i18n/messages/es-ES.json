@@ -303,7 +303,17 @@
     "linkCopied": "Enlace de invitación copiado",
     "linkNotCopied": "No se pudo copiar el enlace. Cópialo de la barra de direcciones.",
     "gameDeleted": "Se ha eliminado «{name}».",
-    "notJoinable": "Ya no se puede entrar en «{name}»."
+    "notJoinable": "Ya no se puede entrar en «{name}».",
+    "saved": {
+      "displayName": "Nombre visible guardado",
+      "colourScheme": "Esquema de colores guardado",
+      "theme": "Tema guardado",
+      "locale": "Idioma guardado",
+      "confirmCardPlay": "Confirmación de cartas guardada",
+      "pauseMs": "Duración de la pausa guardada",
+      "pauseBetweenTricks": "Pausa tras cada baza guardada",
+      "pauseAtRoundEnd": "Pausa al final de la ronda guardada"
+    }
   },
   "table": {
     "seats": "Jugadores",
@@ -319,6 +329,8 @@
     "dealerShort": "R",
     "bid": "Apuesta {n}",
     "won": "Bazas {n}",
+    "seatBid": "Apuesta",
+    "seatWon": "Bazas",
     "wonTrick": "Ha ganado la baza",
     "madeBid": "Apuesta cumplida",
     "missedBid": "Apuesta fallida",
@@ -407,7 +419,7 @@
       "dealer": "Reparte {name}",
       "chose": "Eligió el triunfo",
       "total": "Total {n}",
-      "key": "Apuesta / bazas, puntos, total"
+      "key": "Bazas / apuesta, puntos, total"
     }
   },
   "cards": {

@@ -303,7 +303,17 @@
     "linkCopied": "Link d’invito copiato",
     "linkNotCopied": "Impossibile copiare il link. Copialo dalla barra degli indirizzi.",
     "gameDeleted": "«{name}» è stata eliminata.",
-    "notJoinable": "Non si può più entrare in «{name}»."
+    "notJoinable": "Non si può più entrare in «{name}».",
+    "saved": {
+      "displayName": "Nome visualizzato salvato",
+      "colourScheme": "Schema colori salvato",
+      "theme": "Tema salvato",
+      "locale": "Lingua salvata",
+      "confirmCardPlay": "Conferma delle carte salvata",
+      "pauseMs": "Durata della pausa salvata",
+      "pauseBetweenTricks": "Pausa dopo ogni presa salvata",
+      "pauseAtRoundEnd": "Pausa a fine mano salvata"
+    }
   },
   "table": {
     "seats": "Giocatori",
@@ -319,6 +329,8 @@
     "dealerShort": "M",
     "bid": "Puntata {n}",
     "won": "Prese {n}",
+    "seatBid": "Puntata",
+    "seatWon": "Prese",
     "wonTrick": "Ha vinto la presa",
     "madeBid": "Puntata riuscita",
     "missedBid": "Puntata mancata",
@@ -407,7 +419,7 @@
       "dealer": "Mazziere {name}",
       "chose": "Ha scelto la briscola",
       "total": "Totale {n}",
-      "key": "Puntata / prese, punti, totale"
+      "key": "Prese / puntata, punti, totale"
     }
   },
   "cards": {

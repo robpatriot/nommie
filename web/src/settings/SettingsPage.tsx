@@ -4,6 +4,7 @@ import { toApiError, type ApiError } from "../api/apiError";
 import { newTraceId } from "../api/traceId";
 import {
   useServices,
+  useSettingFailure,
   useSettings,
   useSystemScheme,
   useUser,
@@ -17,13 +18,16 @@ import {
   colourSchemeSetting,
   localeSetting,
   themeSetting,
+  type Change,
   type Shown,
 } from "./settings";
 import styles from "./SettingsPage.module.css";
 
 /**
  * The person's settings, at `/settings`, one card for each. A change shows
- * at once and is sent; a change that fails is put back, with a toast.
+ * at once and is sent; a toast names it once it is stored, and a change
+ * that fails is put back, with the failure under its control until the
+ * setting next changes.
  */
 export function SettingsPage() {
   const t = useTranslations("settings");
@@ -120,6 +124,17 @@ function OptionButton({
   );
 }
 
+/** The setting's last failure to save, until it is next changed. */
+function SettingFailure({ setting }: { setting: Change["case"] }) {
+  const error = useSettingFailure(setting);
+  if (error === null) return null;
+  return (
+    <div role="alert">
+      <ErrorDetails error={error} />
+    </div>
+  );
+}
+
 /** The rule with "or" at its middle, before a group's default. */
 function Separator() {
   const t = useTranslations("settings");
@@ -140,7 +155,7 @@ function Separator() {
  */
 function DisplayNameCard() {
   const t = useTranslations("settings.displayName");
-  const { api, session } = useServices();
+  const { api, session, toasts } = useServices();
   const user = useUser();
   const titleId = useId();
   const fieldId = useId();
@@ -180,9 +195,22 @@ function DisplayNameCard() {
       }
       session.setUser(response.user);
       setText(null);
+      toasts.showNotice({ key: "saved", setting: "displayName" });
     } catch (reason) {
+      // The server announces the name before it answers: a name in force
+      // that is the one typed was stored, and the answer alone was lost.
+      const now = session.get();
+      if (
+        now.status === "signedIn" &&
+        now.user.displayName === tidyName(text)
+      ) {
+        setText(null);
+        toasts.showNotice({ key: "saved", setting: "displayName" });
+        return;
+      }
       // Signed out or outdated, the app puts its own view in place of this
       // page, so nothing set here shows.
+      toasts.clearSaved("displayName");
       setError(toApiError(reason, newTraceId()));
     } finally {
       busy.current = false;
@@ -306,6 +334,7 @@ function ColourSchemeCard() {
           {t("usingSystem", { scheme: t(`${device}.label`) })}
         </p>
       )}
+      <SettingFailure setting="colourScheme" />
     </Card>
   );
 }
@@ -343,6 +372,7 @@ function ThemeCard() {
           />
         ))}
       </div>
+      <SettingFailure setting="theme" />
     </Card>
   );
 }
@@ -395,6 +425,7 @@ function LanguageCard() {
           })}
         </p>
       )}
+      <SettingFailure setting="locale" />
     </Card>
   );
 }
@@ -432,6 +463,7 @@ function ConfirmCardPlayCard() {
           <span className={styles.knob} />
         </span>
       </button>
+      <SettingFailure setting="confirmCardPlay" />
     </Card>
   );
 }
@@ -501,34 +533,41 @@ function PausesCard() {
             {t("invalid")}
           </p>
         )}
+        <SettingFailure setting="pauseMs" />
       </div>
       <div className={styles.boxes}>
-        <label className={styles.box}>
-          <input
-            type="checkbox"
-            checked={shown.pauseBetweenTricks}
-            onChange={(event) => {
-              settings.change({
-                case: "pauseBetweenTricks",
-                value: event.target.checked,
-              });
-            }}
-          />
-          {t("betweenTricks")}
-        </label>
-        <label className={styles.box}>
-          <input
-            type="checkbox"
-            checked={shown.pauseAtRoundEnd}
-            onChange={(event) => {
-              settings.change({
-                case: "pauseAtRoundEnd",
-                value: event.target.checked,
-              });
-            }}
-          />
-          {t("atRoundEnd")}
-        </label>
+        <div className={styles.boxItem}>
+          <label className={styles.box}>
+            <input
+              type="checkbox"
+              checked={shown.pauseBetweenTricks}
+              onChange={(event) => {
+                settings.change({
+                  case: "pauseBetweenTricks",
+                  value: event.target.checked,
+                });
+              }}
+            />
+            {t("betweenTricks")}
+          </label>
+          <SettingFailure setting="pauseBetweenTricks" />
+        </div>
+        <div className={styles.boxItem}>
+          <label className={styles.box}>
+            <input
+              type="checkbox"
+              checked={shown.pauseAtRoundEnd}
+              onChange={(event) => {
+                settings.change({
+                  case: "pauseAtRoundEnd",
+                  value: event.target.checked,
+                });
+              }}
+            />
+            {t("atRoundEnd")}
+          </label>
+          <SettingFailure setting="pauseAtRoundEnd" />
+        </div>
       </div>
     </Card>
   );

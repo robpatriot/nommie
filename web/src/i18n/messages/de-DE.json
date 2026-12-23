@@ -303,7 +303,17 @@
     "linkCopied": "Einladungslink kopiert",
     "linkNotCopied": "Der Link konnte nicht kopiert werden. Kopiere ihn aus der Adressleiste.",
     "gameDeleted": "„{name}“ wurde gelöscht.",
-    "notJoinable": "„{name}“ ist nicht mehr offen."
+    "notJoinable": "„{name}“ ist nicht mehr offen.",
+    "saved": {
+      "displayName": "Anzeigename gespeichert",
+      "colourScheme": "Farbschema gespeichert",
+      "theme": "Thema gespeichert",
+      "locale": "Sprache gespeichert",
+      "confirmCardPlay": "Kartenbestätigung gespeichert",
+      "pauseMs": "Pausendauer gespeichert",
+      "pauseBetweenTricks": "Pause nach jedem Stich gespeichert",
+      "pauseAtRoundEnd": "Pause am Rundenende gespeichert"
+    }
   },
   "table": {
     "seats": "Spieler",
@@ -319,6 +329,8 @@
     "dealerShort": "G",
     "bid": "Ansage {n}",
     "won": "Stiche {n}",
+    "seatBid": "Ansage",
+    "seatWon": "Stiche",
     "wonTrick": "Hat den Stich gewonnen",
     "madeBid": "Ansage erfüllt",
     "missedBid": "Ansage verfehlt",
@@ -407,7 +419,7 @@
       "dealer": "Geber {name}",
       "chose": "Hat Trumpf gewählt",
       "total": "Gesamt {n}",
-      "key": "Ansage / Stiche, Punkte, Gesamt"
+      "key": "Stiche / Ansage, Punkte, Gesamt"
     }
   },
   "cards": {
