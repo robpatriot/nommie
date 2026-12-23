@@ -20,7 +20,8 @@
  * then the brand's word, whose box alone shrinks while the rest keep
  * their size; then the words of "Next Game". A box that hides its content
  * holds it on one line behind an empty first item, so content that does
- * not fit wraps to a second line, out of sight.
+ * not fit wraps to a second line, out of sight. The wrap hides only from
+ * the eye: the trail, which holds a link, is also measured (`useFits`).
  */
 .row {
   display: flex;
