@@ -250,9 +250,11 @@ slug (its test databases and its development database), only if:
 - its ignored files are only those setup or a build recreates
   (`.env.worktree`, the installed dependencies, the front end's build
   output, and a `.env` or local agent settings that still match their
-  source) and whatever lies in a `testdata/rapid/` folder, where the
-  reproduction files of failed property tests are written. A failure that
-  repeats would have failed the task's own runs, which replay those files.
+  source), the figures `scripts/test-timings` gathers (`.test-timings/`),
+  which each burst of speed work gathers afresh, and whatever lies in a
+  `testdata/rapid/` folder, where the reproduction files of failed property
+  tests are written. A failure that repeats would have failed the task's
+  own runs, which replay those files.
   The record of one that does not repeat, or whose test was renamed since,
   is lost with the worktree; that is accepted.
 
