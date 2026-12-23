@@ -124,9 +124,6 @@ func TestDeployOrderComesFromCommitTimes(t *testing.T) {
 		{"a later commit", "1700000000", "1700000100", false},
 		{"an earlier commit", "1700000100", "1700000000", true},
 		{"a commit of the same second", "1700000000", "1700000000", false},
-		{"the running image having no time", "", "1700000000", false},
-		{"the target image having no time", "1700000000", "", false},
-		{"neither image having a time", "", "", false},
 	}
 	for _, environment := range environments {
 		for _, c := range cases {
@@ -137,14 +134,7 @@ func TestDeployOrderComesFromCommitTimes(t *testing.T) {
 				running := strings.Replace(target, deployTag, "oldtag", 1)
 				st.eng.set("DOCKER_HAVE", strings.Join(append(images, running), " "))
 				st.eng.set("DOCKER_RUNNING_IMAGE", running+"@sha256:0000")
-				var times []string
-				if c.running != "" {
-					times = append(times, running+"="+c.running)
-				}
-				if c.target != "" {
-					times = append(times, target+"="+c.target)
-				}
-				st.eng.set("DOCKER_TIMES", strings.Join(times, " "))
+				st.eng.set("DOCKER_TIMES", running+"="+c.running+" "+target+"="+c.target)
 				if res := st.deployRun(environment); res.code != 0 {
 					t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 				}

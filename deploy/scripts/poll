@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Deploys an environment's newest version once it is in the registry, with
-# no command run on the machine:
+# Deploys the newest version an environment's database can take once it is in
+# the registry, with no command run on the machine:
 #
 #   deploy/scripts/poll <environment> [--once]
 #
@@ -16,11 +16,22 @@
 #   - the registry's list of the backend's tags cannot be read
 #     (deploy/scripts/list-tags), or holds no version the environment accepts;
 #   - the highest version accepted (deploy/scripts/highest-version) was started
-#     automatically before, by the record below;
-#   - that version's deployer image cannot be pulled, or was built from the
-#     commit the backend runs now.
+#     automatically before, by the record below, or is not above the version
+#     running;
+#   - the deployer image of a version it considers cannot be pulled;
+#   - the versions of the running backend or of the schema cannot be read, or
+#     no version considered may be deployed.
 #
-# Otherwise it deploys that version: it creates a container of the
+# It considers the accepted versions above both the version running, by the
+# name it was deployed as, and the one last started automatically, from the
+# highest down; the highest alone when there is neither. A version built from
+# the commit the backend runs ends the search: the environment runs it. One
+# whose deploy the schema could not serve, by the rule a deploy itself
+# applies (deploy/scripts/serves), is passed over with a message and
+# considered again at the next look: once a version between has been
+# deployed, it may be reached.
+#
+# The first version that may be deployed is: it creates a container of the
 # version's deployer image, nommie-<environment>-automatic-deploy, which
 # runs `up <environment>` with DEPLOY_STARTED_BY=automatic and the
 # number of backends the service has; it records the version as the config
@@ -28,9 +39,10 @@
 # it starts the container. A container that fails to start, and never ran,
 # is removed with the record, and the next look tries again. A version
 # recorded is never started again, so a version whose deploy fails is not
-# tried again: a newer version, or a deploy by a person, follows. The container is kept, for its exit code and
-# its log, until the next automatic deploy removes it. Nothing more may be
-# asked of that deployer: it is of another commit than this one.
+# tried again, nor is any below it: a newer version, or a deploy by a person,
+# follows. The container is kept, for its exit code and its log, until the
+# next automatic deploy removes it. Nothing more may be asked of that
+# deployer: it is of another commit than this one.
 #
 # The backend's image is tagged last when a version is published, so its
 # tag means that the other images are in the registry.
@@ -89,10 +101,30 @@ say() {
 
 unreachable="Docker cannot be asked about $env_name: nothing started"
 
-# "<version> <commit>" once a look has found that the backend runs the
-# highest version, so that later looks need neither pull its deployer again
-# nor run it, while neither changes.
-found_running=
+# The commit and the schema record of each version whose deployer has been
+# pulled. A version's images never change, so later looks need neither pull
+# it again nor run it.
+declare -A commit_of=() record_of=()
+
+# learn VERSION fills both for a version, or says why it cannot and fails.
+learn() {
+  local image=$registry/nommie-deployer:$1 commit
+  [ -z "${commit_of[$1]:-}" ] || return 0
+  if ! docker pull --quiet "$image" >/dev/null 2>"$work/error"; then
+    say "${passed}$image could not be pulled: $(tr '\n' ' ' <"$work/error")"
+    return 1
+  fi
+  commit=$(docker run --rm --pull never --entrypoint cat "$image" /deploy/built-from) && [ -n "$commit" ] ||
+    { say "${passed}the commit of $1 could not be read from $image"; return 1; }
+  record_of[$1]=$(image_record "$image" "$1")
+  commit_of[$1]=$commit
+}
+
+# above VERSION FLOOR succeeds when the version is higher than the floor, or
+# there is no floor.
+above() {
+  [ -z "$2" ] || { [ "$1" != "$2" ] && [ "$(printf '%s\n' "$1" "$2" | scripts/highest-version candidates)" = "$1" ]; }
+}
 
 # write_record VERSION replaces the record with one of the version. Only the
 # poller writes it, and one poller runs.
@@ -118,16 +150,19 @@ unstart() {
   state=$(deploy_container_state) || state="not known"
   if [ "${state%% *}" = created ] && docker config rm "$record_config" >/dev/null 2>&1; then
     docker rm "$deploy_container" >/dev/null 2>&1 || true
-    say "the container for a deploy of $1 could not be started: the next look tries again"
+    say "${passed}the container for a deploy of $1 could not be started: the next look tries again"
   else
-    say "starting the container for a deploy of $1 failed, and its state is ${state%% *}: $1 is not tried again"
+    say "${passed}starting the container for a deploy of $1 failed, and its state is ${state%% *}: $1 is not tried again"
   fi
 }
 
 # look decides once, as the header says. Each check either says why it
 # starts nothing and returns, or goes on to the next.
 look() {
-  local found=0 state tags word highest done_before image commit running replicas
+  local found=0 state tags word highest done_before running replicas
+  local floor version versions considered=() image running_image asked running_time running_now stored verdict chosen=
+  # What the look passed over, before every message that follows.
+  local passed=
   listed service "$backend" || found=$?
   case $found in
     1) say "not deployed: there is no $backend"; return ;;
@@ -156,7 +191,8 @@ look() {
     say "$word: the registry's list of versions could not be read"
     return
   fi
-  highest=$(scripts/highest-version "$ACCEPTS" <<<"$tags")
+  versions=$(scripts/highest-version "$ACCEPTS" --all <<<"$tags")
+  highest=${versions%%$'\n'*}
   [ -n "$highest" ] || { say "no version: the registry holds none that $env_name accepts ($ACCEPTS)"; return; }
   done_before=$(record) || { say "$unreachable"; return; }
   if [ "${done_before#* }" = "$highest" ]; then
@@ -164,35 +200,71 @@ look() {
     return
   fi
 
-  running=$(running_tag) || { say "$unreachable"; return; }
-  if [ "$found_running" = "$highest $running" ]; then
-    say "$env_name runs $highest ($running)"
+  running=$(running_tag) && running_image=$(backend_image) && floor=$(version_label) && replicas=$(backend_replicas) ||
+    { say "$unreachable"; return; }
+  # The higher of the version running, when it is one, and the version
+  # recorded.
+  floor=$(printf '%s\n' "$floor" "${done_before#* }" | scripts/highest-version candidates)
+  while IFS= read -r version; do
+    above "$version" "$floor" || break
+    considered+=("$version")
+    [ -n "$floor" ] || break
+  done <<<"$versions"
+  if [ ${#considered[@]} -eq 0 ]; then
+    say "no version above $floor: $env_name runs $running"
     return
   fi
-  image=${registry}/nommie-deployer:$highest
-  if ! docker pull --quiet "$image" >/dev/null 2>"$work/error"; then
-    say "$image could not be pulled: $(tr '\n' ' ' <"$work/error")"
+
+  # Read once a version is found that is not the one running.
+  asked=0 running_now= stored=
+  for version in "${considered[@]}"; do
+    learn "$version" || return 0
+    if [ "${commit_of[$version]}" = "$running" ]; then
+      if [ -n "$passed" ]; then break; fi
+      say "$env_name runs $version ($running)"
+      return
+    fi
+    if [ $asked -eq 0 ]; then
+      asked=1
+      # As a deploy judges it: a service with no replica runs nothing.
+      if [ "$replicas" != 0 ]; then
+        running_time=$(image_label "$running_image" nommie.commit-time)
+        [[ $running_time =~ ^[0-9]+$ ]] ||
+          { say "${passed}$running_image, which runs now, carries no commit time: nothing started, and $env_name waits for a person"; return; }
+        running_now="$running $running_time"
+      fi
+      stored=$(schema_record 2>"$work/error") ||
+        { say "${passed}the schema record of $env_name cannot be read: nothing started: $(tr '\n' ' ' <"$work/error")"; return; }
+    fi
+    if [ -z "${record_of[$version]}" ]; then
+      passed+="$version is refused: its image carries no record of the versions its schema serves. "
+    elif verdict=$(scripts/serves "$env_name" "$running_now" "${record_of[$version]}" "$stored"); then
+      chosen=$version
+      break
+    else
+      passed+="$version is refused: $verdict. "
+    fi
+  done
+  if [ -z "$chosen" ]; then
+    say "${passed}No version may be deployed, and $env_name waits for a person"
     return
   fi
-  commit=$(docker run --rm --pull never --entrypoint cat "$image" /deploy/built-from) ||
-    { say "the commit of $highest could not be read from $image"; return; }
-  if [ "$commit" = "$running" ]; then
-    found_running="$highest $running"
-    say "$env_name runs $highest ($commit)"
-    return
-  fi
-  replicas=$(backend_replicas) || { say "$unreachable"; return; }
+  image=$registry/nommie-deployer:$chosen
+  # A first deploy that failed leaves no backend wanted; the site needs one.
+  [ "$replicas" != 0 ] || replicas=1
 
   # The container of the deploy before, if it has ended or never started.
   if [ -n "$state" ]; then
     docker rm "$deploy_container" >/dev/null 2>&1 ||
-      { say "the container of the last automatic deploy, $deploy_container, could not be removed"; return; }
+      { say "${passed}the container of the last automatic deploy, $deploy_container, could not be removed"; return; }
   fi
-  if ! docker create --name "$deploy_container" --label "nommie.automatic-deploy=$highest" \
+  if ! docker create --name "$deploy_container" --label "nommie.automatic-deploy=$chosen" \
     --log-opt max-size=10m -e DEPLOY_STARTED_BY=automatic -e "BACKEND_REPLICAS=$replicas" \
     -v /var/run/docker.sock:/var/run/docker.sock --pull never "$image" up "$env_name" \
     >/dev/null 2>"$work/error"; then
-    say "the container for a deploy of $highest could not be created: $(tr '\n' ' ' <"$work/error")"
+    say "${passed}the container for a deploy of $chosen could not be created: $(tr '\n' ' ' <"$work/error")"
+    # An image removed since it was pulled is pulled again.
+    docker image inspect "$image" >/dev/null 2>&1 || unset "commit_of[$chosen]"
     return
   fi
   # The record and the start go together: a stop signal between them would
@@ -200,13 +272,13 @@ look() {
   local stop=
   trap 'stop=130' INT
   trap 'stop=143' TERM
-  if ! write_record "$highest"; then
+  if ! write_record "$chosen"; then
     docker rm --force "$deploy_container" >/dev/null 2>&1 || true
-    say "$highest could not be recorded as started automatically: nothing started"
+    say "${passed}$chosen could not be recorded as started automatically: nothing started"
   elif docker start "$deploy_container" >/dev/null; then
-    say "starting a deploy of $highest ($commit): docker logs $deploy_container"
+    say "${passed}starting a deploy of $chosen (${commit_of[$chosen]}): docker logs $deploy_container"
   else
-    unstart "$highest"
+    unstart "$chosen"
   fi
   trap 'exit 130' INT
   trap 'exit 143' TERM

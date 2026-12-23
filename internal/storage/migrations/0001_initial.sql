@@ -281,7 +281,24 @@ CREATE TABLE deploy_report (
     status      text           NOT NULL
 );
 
+-- Which versions the schema here serves: the record of the newest build, by
+-- its commit's time, whose migration ran on this database. One row at most.
+-- A deploy reads it before it migrates (deploy/scripts/serves), and only the
+-- migration step writes it. Times are a commit's committer time, in seconds
+-- since 1970, as the images' labels hold them.
+CREATE TABLE schema_record (
+    only_row      boolean     PRIMARY KEY DEFAULT true CHECK (only_row),
+    tag           text        NOT NULL,
+    commit_time   bigint      NOT NULL,
+    -- A backend whose commit is as old as the boundary, or newer, is served.
+    boundary_time bigint      NOT NULL CHECK (boundary_time BETWEEN 0 AND commit_time),
+    boundary_name text        NOT NULL,
+    reason        text        NOT NULL CHECK (reason IN ('first-migration', 'removal', 'limit', 'history')),
+    tags_as_held  boolean     NOT NULL,
+    written_at    timestamptz NOT NULL DEFAULT now()
+);
+
 -- +goose Down
 
-DROP TABLE deploy_report, admin_audit, game_results, round_scores, stand_in_trumps, stand_in_plays, stand_in_bids, plays, tricks, bids, rounds, game_seats, games, sessions, user_settings, users;
+DROP TABLE schema_record, deploy_report, admin_audit, game_results, round_scores, stand_in_trumps, stand_in_plays, stand_in_bids, plays, tricks, bids, rounds, game_seats, games, sessions, user_settings, users;
 DROP TYPE deploy_starter, admin_action, occupant_kind, trump, game_phase, locale, theme, colour_scheme;

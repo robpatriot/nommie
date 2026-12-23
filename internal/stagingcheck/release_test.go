@@ -200,12 +200,16 @@ func TestReleaseDeployVersions(t *testing.T) {
 	c2 := strings.TrimSpace(relGit(t, work, "rev-parse", "HEAD"))
 	const v1, v2, v3 = "v2030.1.1", "v2030.1.2", "v2030.1.3"
 
+	// The repository has no origin and holds no version's tag, so its builds
+	// are told to go by the tags held, and record that their schema serves
+	// every version: each deploy logs a warning of that.
+	//
 	// buildVersion builds a commit and names its deployer's image as the
 	// version, as a registry's tag of the version would, on the host.
 	buildVersion := func(commit, version string, limit time.Duration) (build, image string) {
 		t.Helper()
 		relGit(t, work, "checkout", "-q", "--detach", commit)
-		build, err := relRun(work, relEnv(), limit, filepath.Join(work, "scripts", "build-images"))
+		build, err := relRun(work, relEnv(), limit, filepath.Join(work, "scripts", "build-images"), "--tags-as-held")
 		if err != nil {
 			t.Fatalf("building %s: %v\n%s", commit, err, build)
 		}

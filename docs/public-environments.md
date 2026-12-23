@@ -145,10 +145,15 @@ a commit that predates the label shows `unknown`.
 The poller is the main stack's service `poller`, a container of the
 deployed version's deployer image running `deploy/scripts/poll`, so every
 deploy replaces it. Every `SITE_POLL_INTERVAL` seconds it lists the backend image's tags in the
-registry and takes the highest version the environment accepts. When that
-version's deployer was built from another commit than the backend runs,
-nothing holds the environment and the lock is free, it starts that deployer
-as a container of its own, `nommie-<environment>-automatic-deploy`, which
+registry and, when nothing holds the environment and the lock is free,
+goes through the versions the environment accepts from the highest down, as
+far as the version running and the one it last started. The first whose
+deploy the schema can serve (`docs/schema.md`, "What a deploy refuses") is
+the one it deploys, so an environment that lags behind takes the step
+between by itself. A version it passes over is considered again at the next
+look; when none may be deployed the environment waits for a person, and the
+poller's log says why. A version built from the commit the backend runs ends
+the search. It starts the chosen version's deployer as a container of its own, `nommie-<environment>-automatic-deploy`, which
 deploys exactly as one started by hand, with `DEPLOY_STARTED_BY=automatic`
 and the number of backends the service has. The deploy goes on in that
 container while it replaces the poller.
@@ -168,8 +173,8 @@ deploy by hand of a version that has one.
 
 Before it starts a version, the poller records it in the config
 `nommie-<environment>_automatic-deploy`, and it never starts a recorded
-version again, so one whose deploy fails is not retried: a newer version,
-or a deploy by a person, follows. A container that Docker fails to start
+version again, nor any below it, so one whose deploy fails is not retried:
+a newer version, or a deploy by a person, follows. A container that Docker fails to start
 never ran, so its record is removed and the next look tries again. After a
 deploy by hand of an older version and `resume`, the site stays there
 until a newer version is tagged.
@@ -220,10 +225,10 @@ passed to the registry for its token.
 A rollback is a new version tagged on an earlier commit, deployed by its
 own deployer, which runs the older commit's scripts. The database is not
 rolled back: the earlier backends run on the schema as it is. One version
-back is always safe, since a removal waits one release; further back is
-safe only when nothing the earlier version reads was removed since, which
-`scripts/check-removals <that version>`, in a checkout of the version
-running, checks (`docs/schema.md`).
+back is always safe, since a removal waits one release. Further back, the
+deploy is refused when something the earlier version reads was removed since
+(`docs/schema.md`, "What a deploy refuses"); `status` says on `schema:` how
+far back the schema serves.
 
 If the backends' update then fails, Swarm restores the newer backends and
 the older front end stays published, which the deploy says. A newer backend
@@ -243,4 +248,7 @@ untested commit cannot pass for a published one unnoticed; an automatic
 deploy can never pass it. A clean build has the name the published image
 would have, so the next pull replaces it. In an emergency, `--allow-dirty`
 beside `--public` builds a checkout with local changes, and
-`deploy/scripts/deploy` takes any tag.
+`deploy/scripts/deploy` takes any tag. The build lists origin's version tags
+to find which versions its schema serves. When origin cannot be reached,
+`--tags-as-held` makes it go by the tags the checkout holds, and the deploy
+warns that a version may have been missed.

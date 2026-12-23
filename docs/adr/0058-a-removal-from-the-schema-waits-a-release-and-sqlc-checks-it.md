@@ -1,6 +1,6 @@
 # 58. A removal from the schema waits a release, and sqlc checks it
 
-Status: accepted, on 2026-12-18; amended on 2026-12-21
+Status: accepted, on 2026-12-18; amended on 2026-12-21; amended on 2026-12-23
 
 ## Context
 During a deploy the old backend and the new one share one database, and the
@@ -54,10 +54,9 @@ deployed had stopped using it: removing waits one release.
 - Refusing `CASCADE` only after `DROP` or `ALTER`: it needs statements
   parsed to be sure, and a word refused line by line cannot be slipped past
   by spreading a statement over lines.
-- Guarding a deploy that skips a version, by the deployer compiling the
-  running version's queries before it migrates, or by the poller deploying
-  each version in turn: much larger, and to weigh again when production
-  becomes a second environment that may lag behind public staging.
+- Having this check guard a deploy that skips a version: it runs in a
+  checkout, which the host that deploys has not. Each build makes a record
+  with it instead, which a deploy compares (record 68).
 
 ## Consequences
 - A removal is two releases: one stops using it, the next removes it.
@@ -66,10 +65,9 @@ deployed had stopped using it: removing waits one release.
   on a table with rows, so the migration usually fails with the old version
   still serving), and an enum that loses a value or is replaced. So does a
   column that keeps its name and changes its meaning.
-- A deploy that skips a version is not guarded. A version that removes
-  something is tagged only once the version before it runs everywhere it
-  will be deployed, and `scripts/check-removals <the version running>`, in a
-  checkout of the version to deploy, checks any jump.
+- The check compares with one version. A deploy that skips a version, or a
+  rollback further than the one before, is refused by the deploy itself when
+  the schema would not serve it (record 68).
 - Until go-live only the check's own tests exercise it. Nothing yet refuses
   an edit to the first migration after go-live.
 - A local run compares with the tags the checkout has, which may be stale;

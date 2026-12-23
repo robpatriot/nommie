@@ -3,9 +3,14 @@
 # no version is written twice.
 variable "IMAGE_TAG" {}
 # The committer time of the checkout's commit, in seconds since 1970, which
-# the backend's image carries: a deploy compares two images' times to find
-# a rollback, with no git history at hand.
+# the backend's and the deployer's images carry: a deploy compares two
+# images' times to find a rollback, with no git history at hand.
 variable "COMMIT_TIME" {}
+# Which earlier versions the schema serves (scripts/schema-record), and yes
+# or no, whether that was found from the tags the checkout held. The same two
+# images carry both.
+variable "SERVES_FROM" {}
+variable "TAGS_AS_HELD" {}
 variable "GO_VERSION" {}
 variable "NODE_VERSION" {}
 variable "PNPM_VERSION" {}
@@ -20,7 +25,7 @@ variable "IMAGE_PREFIX" {}
 target "backend" {
   context    = "."
   dockerfile = "deploy/Dockerfile.backend"
-  args       = { GO_VERSION = GO_VERSION, COMMIT = IMAGE_TAG, COMMIT_TIME = COMMIT_TIME }
+  args       = { GO_VERSION = GO_VERSION, COMMIT = IMAGE_TAG, COMMIT_TIME = COMMIT_TIME, SERVES_FROM = SERVES_FROM, TAGS_AS_HELD = TAGS_AS_HELD }
   tags       = ["${IMAGE_PREFIX}nommie-backend:${IMAGE_TAG}"]
   output     = ["type=docker"]
 }
@@ -30,7 +35,7 @@ target "backend" {
 target "deployer" {
   context    = "."
   dockerfile = "deploy/Dockerfile.deployer"
-  args       = { COMMIT = IMAGE_TAG }
+  args       = { COMMIT = IMAGE_TAG, COMMIT_TIME = COMMIT_TIME, SERVES_FROM = SERVES_FROM, TAGS_AS_HELD = TAGS_AS_HELD }
   tags       = ["${IMAGE_PREFIX}nommie-deployer:${IMAGE_TAG}"]
   output     = ["type=docker"]
 }

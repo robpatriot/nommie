@@ -30,7 +30,7 @@ checkout serve local staging, CI and emergencies.
 | `just staging` (`scripts/staging up`) | Builds the images from the working tree, makes local staging's secrets if they are missing, and deploys local staging |
 | `just staging-down` | Removes local staging's stacks with `deploy/scripts/down`; the data and the secrets are kept |
 | `just staging-reset` | `down`, then removes the data and the secrets, the record of the last deploy and the name `nommie-deployer:local`, and the network shared with Grafana unless monitoring runs |
-| `just build-images` (`scripts/build-images`) | Builds the images alone; `--public` under the published names |
+| `just build-images` (`scripts/build-images`) | Builds the images alone; `--public` under the published names, `--tags-as-held` when origin cannot be reached |
 | the deployer, `nommie-deployer:<environment> <command> <environment>` | `up` deploys its own commit's images, or with a version hands over to that version's deployer; `down` takes the site down; and it runs `status`, `values`, `resume`, `unlock`, `poll` and `monitoring`. It needs nothing on the host but Docker |
 | `deploy/scripts/down <environment>` | Removes the environment's stacks, keeping its data, secrets, values and images |
 | `IMAGE_TAG=<tag> deploy/scripts/deploy <environment>` | Deploys images already on Docker's host |
@@ -41,6 +41,8 @@ checkout serve local staging, CI and emergencies.
 | `scripts/test e2e` | Resets local staging, starts it with two backends and runs the end-to-end tests: `--deploy` the staging check alone, `--browser` the browser test alone; `--release`, named alone, deploys versions; `--publishing`, named alone, tests the publishing scripts and starts no staging (`docs/testing.md`) |
 | `scripts/check-environments` | Checks that the stacks differ only where they may; `scripts/lint` runs it |
 | `scripts/check-removals [base]` | Checks that the queries of the highest full version, or of the base named, compile against the schema; `scripts/lint` runs it |
+| `scripts/schema-record` | Prints which earlier versions the working tree's schema serves; `scripts/build-images` runs it (`docs/schema.md`) |
+| `deploy/scripts/serves` | Says whether a deploy's schema serves the backend running and the target; a deploy and the poller run it |
 | `scripts/fetch-release-tag` | Fetches the tag of origin's highest full version alone, for the check above; CI runs it before the lint |
 
 `BACKEND_REPLICAS` sets the number of backends for `up`,
@@ -181,8 +183,12 @@ HTTP/3 on a UDP port no stack publishes.
 
 The backend's image carries `nommie.commit-time`, its commit's committer
 time in seconds since 1970, which a deploy compares to find a rollback; a
-`-dirty-` build carries its base commit's. The deployer holds the whole tag
-it was built with, in `/deploy/built-from`, and no file of values or
+`-dirty-` build carries its base commit's. With `nommie.serves-from` and
+`nommie.tags-as-held`, which say which earlier versions its schema serves,
+it is the image's record (`docs/schema.md`, "What a deploy refuses"); the
+deployer's image carries the same three, for the poller. A build of either
+image therefore asks origin for its version tags. The deployer holds the
+whole tag it was built with, in `/deploy/built-from`, and no file of values or
 development secret, whatever the checkout holds. Each image carries the
 label `org.opencontainers.image.source`, which links a published package to
 the repository; it is written in each Dockerfile, so that Caddy's tag
@@ -239,11 +245,17 @@ the script's.
 0. Render every stack and look for every secret and image, changing
    nothing, and name each one missing.
 1. Make the network `nommie-<environment>-grafana`, which Caddy shares with
-   Grafana, when it is missing, and on a first deploy the main stack, so
-   that Postgres and the network exist; the backends restart until the
-   migration has run. A deploy does nothing else for monitoring.
+   Grafana, when it is missing, and on a first deploy, or the first after a
+   take-down, the main stack with no backend, so that Postgres and the
+   network exist. A deploy does nothing else for monitoring.
 2. Wait until Postgres is healthy.
-3. Run the migration job and read its result.
+3. Check that the schema the migration would leave serves the backend
+   running and the target, and refuse the deploy otherwise, or when the
+   database's record cannot be read (`docs/schema.md`, "What a deploy
+   refuses"). Nothing has changed by then; a main stack made at step 1 is
+   taken down again, so that refusal's report goes to the deploy's log
+   alone. An image that carries no record is refused at step 0. Then run the
+   migration job and read its result.
 4. Deploy the main stack and wait until every service runs as many tasks of
    its new spec as it has replicas, each for at least five seconds, with no
    update under way.
@@ -297,8 +309,7 @@ A rollback swaps steps 4 and 5: the front end is published before the
 backends are replaced, so that no page is newer than the backend that
 answers it. A deploy is a rollback when the target backend image's
 `nommie.commit-time` is lower than that of the image the backend service
-runs (`deploy/scripts/order`); equal times, or a missing one, give the ordinary
-order. It reads the service, not the site, so it works when the site is
+runs (`deploy/scripts/order`); equal times give the ordinary order. It reads the service, not the site, so it works when the site is
 down, and needs no git history: `main` is linear and only GitHub commits to
 it, by squash, so time order is commit order. The migration still runs
 first, so that one that fails leaves everything as it was; an older
@@ -346,7 +357,7 @@ deploy ends: a report that cannot be stored (no running Postgres, `psql`
 failing, or `REPORT_TIMEOUT`, 30 seconds, passed) is logged, and the exit
 code is as it would have been. `status` has the same limit and gives the
 registry 15 of those seconds (`REGISTRY_TIMEOUT`), past which `highest:`
-reads `unknown`. A deploy that ends before it holds the lock writes
+reads `unknown`, and the database a few, past which `schema:` does. A deploy that ends before it holds the lock writes
 nothing, and one killed outright writes nothing: the row keeps the report
 before it, with its time.
 

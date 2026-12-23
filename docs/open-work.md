@@ -277,27 +277,6 @@ inbound call keeps polling.
 - CI must hold no credential that can change an environment.
 - Each version is still started once, whether by a poll or a call.
 
-### The deployer refusing a deploy the schema cannot serve
-
-**The problem.** A removal from the schema waits one release, so a deploy
-of the next version, or a rollback to the one before, is always safe. A
-deploy that skips a version, or rolls back further, can leave the backend
-reading a column a later version removed. `scripts/check-removals` finds
-that, but only in a checkout with the tags and `sqlc`, which the host has
-not. So the deployer refuses a deploy over a full release unless told
-that the check was run by hand, and even then the check compares with the
-highest full version alone: a jump over a release that stopped using a
-column, to one that drops it, is unguarded.
-
-**The idea.** The deployer refuses such a deploy by itself, naming what the
-version would read that is gone. It might learn this from a record CI makes
-at release of which earlier versions each version's schema still serves.
-
-Rejected as much larger: the
-deployer compiling the running version's queries before it migrates, which
-needs `sqlc` and both versions' files in its image, and the poller
-deploying each version in turn.
-
 ### Turning off dynamic DNS for a host
 
 Caddy's dynamic DNS runs in every public environment and sets the site's
@@ -350,6 +329,14 @@ Each point is a decision to raise before any work.
 - **The staging path,** which sets the merge time: whether
   `staging-browser` needs Go's setup, which costs a few seconds, and
   starting staging within the test step.
+- **What finding the versions a schema serves adds to a build**
+  (`scripts/schema-record`, in `staging-build` and every local build). On
+  the development machine it takes 2 to 4 s while the walk stops at an
+  edited first migration, most of it asking origin, and about 5 s without
+  asking origin once ten versions are compiled, as every build will from
+  the freeze of the first migration on. CI has fewer cores and fetches each
+  version's files as well: measure it there after the freeze, and compile
+  versions at once if it sets the pace.
 - **Coverage against time on the staging path.** Dropping the deploy test
   that reloads Caddy with a changed Caddyfile saves its time from the
   deploy job only; the browser job would then set the pace. Dropping the

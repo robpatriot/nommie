@@ -6,12 +6,18 @@
 #      so that a fault in a value or a missing secret stops the deploy
 #      before it changes anything, and work out the order from the commit
 #      times of the backend's image running now and of the target's
-#      (deploy/scripts/order);
+#      (deploy/scripts/order). An image that lacks what the check of step 3
+#      compares is refused here;
 #   1. make the network Caddy shares with Grafana when it is missing, and
-#      on a first deploy, the main stack, so that Postgres and the network
-#      exist (the backends restart until the migration has run);
+#      on a first deploy, or the first since the site was taken down, the
+#      main stack with no backend, so that Postgres and the network exist;
 #   2. wait until Postgres is running and healthy;
-#   3. the migration job, and its result;
+#   3. check that the schema the migration would leave serves the backend
+#      running now and the target (deploy/scripts/serves), from the records
+#      in their images' labels and the schema record in the database. A
+#      deploy that fails the check, or whose record cannot be read, is
+#      refused with nothing changed: a main stack made at step 1 is taken
+#      down again. Then the migration job, and its result;
 #   4. the main stack, and wait until its services have converged. Swarm
 #      rolls back an update that fails, restoring the service as it was
 #      before the deploy; the deploy waits for the rollback to end, then
@@ -555,27 +561,46 @@ main_stack=(-c stack.yaml -c "stack.$DIFFERENCES.yaml")
 
 check_before || exit 1
 
-# commit_time IMAGE prints the commit time an image carries, and nothing
-# when it carries none or is not on the host.
-commit_time() {
-  docker image inspect "$1" --format '{{index .Config.Labels "nommie.commit-time"}}' 2>/dev/null || true
+# Whether this deploy made the main stack, for refuse to take down.
+stack_made=0
+
+# refuse MESSAGE... ends a deploy the schema cannot be shown to serve, before
+# the migration, leaving the environment as it was. A main stack made for the
+# check has no backend, and is removed: left there, its backend service would
+# name a version that never ran.
+refuse() {
+  log "refused, and nothing changed: $*"
+  if [ $stack_made -eq 1 ]; then
+    log "taking down what was started for the check"
+    LOCK_ID=$lock_id scripts/down "$env_name" || log "$STACK could not be taken down"
+  fi
+  exit 1
 }
 
-# The image the backends run now, read from the service and not the site, so
-# that it is known when the site is down. A first deploy has none, and
-# nothing to compare.
+target_image=${IMAGE_PREFIX}nommie-backend:$IMAGE_TAG
+target_record=$(image_record "$target_image" "$IMAGE_TAG")
+[ -n "$target_record" ] ||
+  refuse "$target_image carries no record of the versions its schema serves: it was built before images had one, or not by scripts/build-images"
+
+# The backend running now, read from the service and not the site, so that it
+# is known when the site is down. A first deploy has none, and nothing to
+# compare; nor has a service with no replica, as a first deploy that failed
+# leaves.
 order=ordinary
-if running=$(docker service inspect "${STACK}_backend" \
-  --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' 2>/dev/null); then
-  running=${running%%@*}
-  order=$(scripts/order "$(commit_time "$running")" "$(commit_time "${IMAGE_PREFIX}nommie-backend:$IMAGE_TAG")")
-  case $order in
-    rollback) log "rollback from $running: publishing before the backends are replaced" ;;
-    unknown)
-      log "$running or the target has no commit time: using the ordinary order"
-      order=ordinary
-      ;;
-  esac
+running_now=
+found=0
+listed service "$backend" || found=$?
+[ $found -ne 2 ] || refuse "Docker cannot be asked what runs"
+if [ $found -eq 0 ]; then
+  running=$(backend_image) && replicas=$(backend_replicas) || refuse "Docker cannot be asked what runs"
+  if [ "$replicas" != 0 ]; then
+    running_time=$(image_label "$running" nommie.commit-time)
+    [[ $running_time =~ ^[0-9]+$ ]] ||
+      refuse "$running, which runs now, carries no commit time, so nothing shows that it can run on the schema of $IMAGE_TAG"
+    running_now="${running##*:} $running_time"
+    order=$(scripts/order "$running_time" "$(image_label "$target_image" nommie.commit-time)")
+    [ "$order" != rollback ] || log "rollback from $running: publishing before the backends are replaced"
+  fi
 fi
 
 # The network Caddy shares with Grafana belongs to neither stack, so that
@@ -590,10 +615,19 @@ if ! docker network inspect "$STACK-grafana" >/dev/null 2>&1 &&
 fi
 
 if ! docker network inspect "${STACK}_default" >/dev/null 2>&1; then
-  log "first deploy: creating $STACK"
-  stack_deploy --detach=true "${main_stack[@]}" "$STACK"
+  log "no stack is up: creating $STACK, with no backend until the migration has run"
+  stack_made=1
+  BACKEND_REPLICAS=0 stack_deploy --detach=true "${main_stack[@]}" "$STACK"
 fi
 wait_healthy "${STACK}_postgres"
+
+# On success the function writes nothing to standard error.
+stored_record=$(schema_record 2>&1) ||
+  refuse "the schema record cannot be read from the database: $stored_record"
+verdict=$(scripts/serves "$env_name" "$running_now" "$target_record" "$stored_record") || refuse "$verdict"
+while read -r warning; do
+  [ "$warning" = allowed ] || log "warning: $warning"
+done <<<"$verdict"
 
 run_job migrate
 

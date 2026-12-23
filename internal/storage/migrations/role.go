@@ -12,8 +12,8 @@ import (
 // the schema's owner. It runs on every migration, so that tables added since
 // are covered and a new password takes effect with a deploy.
 //
-// The role may read and write the rows of every table and read the
-// migration library's bookkeeping, and nothing else: it cannot change the
+// The role may read and write the rows of every table, but only read the
+// migration library's bookkeeping and the schema record, and nothing else: it cannot change the
 // schema, record a migration, log in as anyone else or create anything.
 func GrantRole(ctx context.Context, db *sql.DB, role, password string) (err error) {
 	tx, err := db.BeginTx(ctx, nil)
@@ -52,7 +52,7 @@ func GrantRole(ctx context.Context, db *sql.DB, role, password string) (err erro
 		"ALTER ROLE %1$I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %2$L",
 		"GRANT USAGE ON SCHEMA public TO %1$I",
 		"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %1$I",
-		"REVOKE INSERT, UPDATE, DELETE ON goose_db_version FROM %1$I",
+		"REVOKE INSERT, UPDATE, DELETE ON goose_db_version, schema_record FROM %1$I",
 	)
 	for _, template := range statements {
 		var statement string
