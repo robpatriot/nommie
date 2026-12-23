@@ -46,8 +46,8 @@ server processes hear each other with nothing else to run.
   state. It goes to every process alike, so it could carry nothing that one
   player may not see.
 - **The lobby's mark is set by the game service** for a change to who is
-  at the table, including the start and a leave; for a deletion; and for
-  the move that ends a game. A bid, a choice of trump or a card that does
+  at the table, including the start and a leave; for a deletion; for a
+  rename; and for the move that ends a game. A bid, a choice of trump or a card that does
   not end the game is not marked, and nor is a ready mark, which the lists
   do not show. Creating a game is announced with the mark alone.
 - **It is made after the commit,** by the handler of the call that changed

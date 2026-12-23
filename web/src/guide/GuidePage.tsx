@@ -39,6 +39,7 @@ function useLabels() {
       mine: t("lobby.lists.mine.title"),
     },
     copy: t("setup.actions.copy"),
+    rename: t("setup.actions.rename"),
     ready: t("setup.ready.mark"),
     start: t("setup.start.button"),
     addAi: t("setup.ai.add"),
@@ -240,6 +241,9 @@ function Start() {
             ready: labels.ready,
             start: labels.start,
           })}
+        </p>
+        <p className={styles.text}>
+          {t.rich("startingGame.rename", { ...TAGS, rename: labels.rename })}
         </p>
       </Topic>
       <Topic

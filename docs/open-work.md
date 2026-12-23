@@ -324,10 +324,6 @@ The app keeps to a baseline (`docs/web-app.md`, "Accessibility"). A full
 audit against accessibility standards, and testing with screen readers,
 are not done.
 
-### Renaming a game
-
-A game's name cannot be changed after it is created.
-
 ### Showing how many people are watching
 
 The count could be derived from the open streams, so nothing would need

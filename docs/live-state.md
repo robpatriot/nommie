@@ -80,8 +80,8 @@ together, and the table draws the game with the move laid on top
 ## A room action
 
 Taking a seat, marking ready, adding or removing an AI player, removing a
-player, starting, leaving, taking a seat back and deleting are room
-actions: `createRoomActions` (`roomActions.ts`), held by the registry
+player, starting, renaming, leaving, taking a seat back and deleting are
+room actions: `createRoomActions` (`roomActions.ts`), held by the registry
 beside the moves. They are deliberate and rare, so unlike a move they are
 neither laid over the game nor sent again.
 

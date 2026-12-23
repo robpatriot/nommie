@@ -61,6 +61,7 @@ type Games interface {
 	ChangeTable(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.TableAction, at time.Time) (gameservice.Change, error)
 	Move(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.Action, at time.Time) (gameservice.Change, error)
 	Delete(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, at time.Time) (gameservice.Change, error)
+	Rename(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, name string) (gameservice.Change, error)
 	View(ctx context.Context, id storage.GameID, player engine.PlayerID) (gameservice.Viewed, error)
 	Version(ctx context.Context, id storage.GameID) (int64, error)
 	WaitingGames(ctx context.Context, player engine.PlayerID) ([]storage.GameID, error)

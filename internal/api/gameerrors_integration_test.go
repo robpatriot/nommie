@@ -42,6 +42,10 @@ func (g *gameEnv) gameActions(victim int64) []gameAction {
 			_, err := gcall(p, c.DeleteGame, &nommiev1.DeleteGameRequest{GameId: id, Version: v})
 			return err
 		}},
+		{"RenameGame", func(p *gamer, id, v int64) error {
+			_, err := gcall(p, c.RenameGame, &nommiev1.RenameGameRequest{GameId: id, Version: v, Name: "Renamed"})
+			return err
+		}},
 		{"JoinGame", func(p *gamer, id, v int64) error {
 			_, err := gcall(p, c.JoinGame, &nommiev1.JoinGameRequest{GameId: id, Version: v})
 			return err

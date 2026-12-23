@@ -163,9 +163,17 @@ finished games. `AdminService` holds what an admin uses to run the site:
   started game cannot stop, so there such a seat is played by the default
   player.
 - **A game's name** is trimmed and may have 40 characters at most, counted
-  as characters and not bytes; a longer one is refused with
-  `VALIDATION_ERROR` for the field `name`. Left empty or blank, the game is
+  as characters and not bytes, none of them a control character; any other
+  is refused with `VALIDATION_ERROR` for the field `name`. Left empty or blank, the game is
   named after its host: the host's display name followed by `'s game`.
+  The rule is the same for `CreateGame` and `RenameGame`.
+- **Renaming a game.** Only the host may rename a game, and only before it
+  starts. `RenameGame` checks, in order: that a version was sent, the
+  game, that the version is current, the phase (`NOT_IN_PREGAME` after the
+  start, for every caller), the caller (`NOT_HOST`), then the name. A new name moves the game's version, so the
+  game's streams send it, and marks the change for the lobby; a name
+  already the game's, the blank rule applied, changes nothing. The game
+  service decides this and not the engine, whose state holds no name.
 - **A display name** has its whitespace tidied (the ends removed, each run
   inside made one space) and then has from 1 to 20 characters, counted as
   characters and not bytes, none of them a control character; any other is
