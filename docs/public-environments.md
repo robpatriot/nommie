@@ -193,10 +193,13 @@ only when what it finds changes.
 CI publishes a commit's images to GitHub's container registry (GHCR) only
 once every job of its push to `main` has passed: the `publish` job pushes
 the images `staging-build` built and `staging-deploy` and
-`staging-browser` tested, and builds nothing. A published image is
-therefore the proof that CI passed, and is the only one a deploy asks
-for. A merge is no evidence: work merges before `release-test`, which
-deploys versions on local staging, and `release-publishing` have run. A commit
+`staging-browser` tested, and builds nothing. The three jobs that load
+the images, `publish` and the two that test, do so only when the file
+matches the SHA-256 `staging-build` gave for it.
+Caddy's image is the one already published for its Dockerfile, when it can be
+pulled, and is built otherwise. A published image is therefore the proof
+that CI passed, and is the only one a deploy asks for. A merge is no
+evidence: work merges before `release-test`, which deploys versions on local staging, and `release-publishing` have run. A commit
 that changed documents alone has no images. GHCR now and then fails a push
 with "unknown blob", a fault of its own: run the `publish` job again, which
 pushes only what is missing.

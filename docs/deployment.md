@@ -149,7 +149,9 @@ connection's address where `SITE_DNS_RECORD` is `dynamic`. `deploy/Dockerfile.ca
 them by hand, since Dependabot does not cover it. The image is tagged with
 the first twelve characters of the file's SHA-256, not the commit, so a
 deploy replaces Caddy, dropping every connection, only when the image or
-Caddy's environment changed. CI keeps it in its cache.
+Caddy's environment changed. On a push to `main`, CI takes the published
+image, or builds one when it cannot pull it; its cache of the image serves
+pull requests, `release-test` and `monitoring`.
 
 The Caddyfile and the two files it imports are not in the image. Each
 deploy copies them into Caddy's volume, `caddy-config` at `/etc/caddy`, and

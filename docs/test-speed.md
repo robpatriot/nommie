@@ -10,7 +10,7 @@ steps are nearly all its time.
 
 **The figures.** Before working on speed, run `scripts/test-timings ci` and
 `scripts/test-timings local`, then read `.test-timings/timings.md`: the time
-of each job and test step on the newest run of `main` that restored warm
+of each job and test step on the newest run of `main` that had warm
 caches and on this machine, side by side, and the slowest Go packages and
 tests and browser tests of each local run. `ci --branch NAME` reads a pull
 request's run instead, to compare with `main` before a merge. The file does
