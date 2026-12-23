@@ -70,17 +70,20 @@ OFFSET_STEP=100
 OFFSET_MAX=9900
 
 # Ignored files a worktree may hold when it is removed. Setup or a build
-# recreates all but one kind: rapid's reproduction files, each the record of
-# a property test's failure. rapid replays them first in every run, so a
+# recreates all but two kinds. One is rapid's reproduction files, each the
+# record of a property test's failure. rapid replays them first in every run, so a
 # failure that repeats would have failed the task's own runs. One that does
 # not repeat, or whose test was since renamed, loses its record here; that
 # is accepted. The whole of a testdata/rapid folder is taken to be rapid's.
+# The other is what scripts/test-timings gathers: it is stale between bursts
+# of work, and each burst starts by gathering it afresh.
 # .env and the local agent settings are disposable only while they still
 # match their source; kept_ignored checks that.
 is_disposable() {
   case "$1" in
     "$ENV_FILE" | web/dist/ | web/test-results/ | node_modules/ | */node_modules/) return 0 ;;
     testdata/rapid/ | */testdata/rapid/) return 0 ;;
+    .test-timings/) return 0 ;;
   esac
   return 1
 }
