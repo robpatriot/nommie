@@ -175,7 +175,9 @@ goes first, as its box takes only what is left over; then the word
 "Nommie", whose box alone shrinks while the rest keep their size; then
 "Next Game" shortens to "Next" and to its arrow alone. Each hides by the
 strip's method (`docs/game-room.md`): a box one line high wraps what does
-not fit out of sight. The brand's button, the badge and the account
+not fit out of sight. The trail, which holds a link, is also measured
+against its box: where it does not fit it is inert and hidden from screen
+readers, so Tab passes it by. The brand's button, the badge and the account
 button always show.
 
 ## A newer page
