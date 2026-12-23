@@ -332,22 +332,9 @@ The app keeps to a baseline (`docs/web-app.md`, "Accessibility"). A full
 audit against accessibility standards, and testing with screen readers,
 are not done.
 
-### Encrypting the connection to Postgres
-
-Today the backend and Postgres share one host's private container network,
-and the connection between them is not encrypted. Anyone who can read that
-network already has root on the host. If a backend ever runs on another
-machine, the connection must use `sslmode=verify-full`. A managed database
-supplies its certificates; a self-hosted one can use a single long-lived
-self-signed certificate that the backend trusts directly.
-
 ### Renaming a game
 
 A game's name cannot be changed after it is created.
-
-### Handing a seat to someone else
-
-A seat's player cannot pass it to another person.
 
 ### Showing how many people are watching
 
@@ -438,13 +425,6 @@ Set aside, and not reopened without asking:
   still reaches its "Lobby" link and a screen reader still finds the
   "Breadcrumb" navigation. CSS cannot tell when it has wrapped; a fix
   measures whether it fits. The brand's menu holds the same link.
-- A short, wide window (700 × 340, like a phone held sideways) scrolls: at
-  the smallest cards the cross table is 377 px high and the space for it
-  about 280. Left, since phones are expected to be held upright, where the
-  stacked table fits.
-- The translations were written in sessions and have not been checked by
-  a native speaker.
-- To try: a slight rotation of each card of the cross.
 
 ### Proving the worktree scripts
 
