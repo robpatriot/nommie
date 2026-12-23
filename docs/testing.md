@@ -83,10 +83,24 @@ exit codes.
   leaves staging running. The staging check runs first: it redeploys the
   backends, and the browser test reads the tasks it left.
 - It runs only when named: `scripts/test` leaves it out, because it replaces
-  local staging and takes minutes. CI runs it on every change but one to
-  documents and the Claude Code setup alone, which runs only
-  `scripts/check-no-plans` and `scripts/check-doc-paths`
-  (`.github/workflows/ci.yml`).
+  local staging and takes minutes. There is one local staging for the
+  machine and a run resets it, so it runs locally as rarely and as late as
+  possible, which keeps staging free for other streams:
+  - only for a unit that changes `deploy/`, a Dockerfile,
+    `scripts/staging` or `scripts/build-images`; any other unit leaves it
+    to CI;
+  - once, at the end of the unit, after the unit and integration tests
+    pass;
+  - while such a unit is developed, a single part, such as `--deploy`, may
+    run when that is the only way to test a change. The full run is still
+    made at the end.
+- A run holds local staging from its reset to its end, with the run lock
+  (`docs/deployment.md`, "The lock"): another run, or `scripts/staging`
+  from any checkout, is refused meanwhile, naming the run. `--publishing`
+  uses no staging and holds nothing.
+- CI runs it on every change but one to documents and the Claude Code
+  setup alone, which runs only `scripts/check-no-plans` and
+  `scripts/check-doc-paths` (`.github/workflows/ci.yml`).
 - CI's `release-test` job runs `--release`, and its `release-publishing`
   job `--publishing`, at the same time, on a push to `main` that changes
   code, and never on a pull request: they are slow, and a commit's images

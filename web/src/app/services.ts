@@ -1,4 +1,5 @@
 import { createContext, use, useSyncExternalStore } from "react";
+import type { ApiError } from "../api/apiError";
 import type { Api } from "../api/client";
 import type { User } from "../gen/nommie/v1/user_pb";
 import type { Clock } from "../live/clock";
@@ -9,7 +10,7 @@ import type { Retried } from "../live/retried";
 import type { Update } from "../live/update";
 import type { WaitingGames } from "../live/liveUser";
 import type { Session, SessionState } from "../session/session";
-import type { SettingsStore, Shown } from "../settings/settings";
+import type { Change, SettingsStore, Shown } from "../settings/settings";
 import type { SystemScheme } from "../settings/systemScheme";
 import type { Toast, Toasts } from "../toast/toasts";
 
@@ -88,6 +89,14 @@ export function useWaitingGames(): readonly bigint[] {
 export function useUpdate(): boolean {
   const { update } = useServices();
   return useSyncExternalStore(update.subscribe, update.get);
+}
+
+/** The setting's last failure to save, until it is next changed. */
+export function useSettingFailure(setting: Change["case"]): ApiError | null {
+  const { settings } = useServices();
+  return (
+    useSyncExternalStore(settings.subscribe, settings.failures)[setting] ?? null
+  );
 }
 
 /** The settings in force. */

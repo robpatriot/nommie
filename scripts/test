@@ -43,7 +43,9 @@ and builds its own test databases on every run. --unit is the quick run.
 e2e is the whole app as deployed, tested from outside. It resets local
 staging and starts it with two backends from the working tree, once
 however many parts run, runs them and leaves staging running. It needs an
-active swarm and takes minutes. --deploy is the staging check, in Go;
+active swarm and takes minutes. The run holds local staging from the reset
+to its end: another run, or scripts/staging from any checkout, is refused
+meanwhile, naming what holds it. --deploy is the staging check, in Go;
 --browser plays two rounds of a game in a real browser, with a player on
 each backend, and cuts one person's network path during play, with
 Playwright. --release runs the deploy test alone: it deploys versions of
@@ -51,7 +53,7 @@ a temporary repository through each commit's deployer, a rollback among
 them, then deploys again what staging ran before. --publishing runs the
 other release tests, of the scripts that build, publish, pull and list
 images and versions, each against a registry of its own; it starts no
-staging and leaves it as it was. CI runs both only on main.
+staging, holds nothing and leaves it as it was. CI runs both only on main.
 --monitoring starts monitoring (deploy/scripts/monitoring) beside local
 staging, checks the logs it gathers, then stops it and removes its
 volumes.
@@ -273,15 +275,22 @@ trap 'exit 143' TERM HUP
 # scope that needs it asks, then ok or failed.
 staging=
 
+# shellcheck source=scripts/staging-run-lock
+. scripts/staging-run-lock
+
 # start_staging: resets local staging and starts it with two backends from
-# the working tree, the first time a scope asks. A start that failed prints
-# its log once, in the first scope that asked; each later scope fails
-# without trying again.
+# the working tree, the first time a scope asks. It first takes the run lock
+# (scripts/staging-run-lock), which the run then holds until it ends, so that
+# no other run or scripts/staging changes staging under its tests; refused,
+# the scope fails. A start that failed prints its log once, in the first
+# scope that asked; each later scope fails without trying again.
 start_staging() {
   case "$staging" in
     ok) return 0 ;;
     failed) return 1 ;;
   esac
+  take_run_lock "scripts/test e2e" 2>&1 || { staging=failed; return 1; }
+  export STAGING_RUN_LOCK_HELD=1
   local log
   log=$(mktemp) || { staging=failed; return 1; }
   if ! { scripts/staging reset && BACKEND_REPLICAS=2 scripts/staging up; } >"$log" 2>&1; then

@@ -20,9 +20,13 @@
 # BACKEND_REPLICAS sets the number of backends for up, 1 when unset.
 #
 # There is one local staging for the machine, whichever checkout deploys it.
-# Each command holds local staging's lock (deploy/scripts/lock) while it
-# changes the stack, and is refused while another holds it: up from when its
-# build is done, through deploy/scripts/deploy, and down and reset throughout.
+# Each command holds the run lock (scripts/staging-run-lock) from its start
+# to its end, and is refused at once while an end-to-end run or another
+# command holds it; with STAGING_RUN_LOCK_HELD=1 its caller holds it already,
+# and it takes none. Each also holds local staging's deploy lock
+# (deploy/scripts/lock) while it changes the stack, and is refused while
+# another holds it: up from when its build is done, through
+# deploy/scripts/deploy, and down and reset throughout.
 # It reads nothing from .env.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -49,6 +53,10 @@ case "$1" in
   -h | --help) usage; exit 0 ;;
   *) usage >&2; exit 2 ;;
 esac
+
+# shellcheck source=scripts/staging-run-lock
+. scripts/staging-run-lock
+[ "${STAGING_RUN_LOCK_HELD:-}" = 1 ] || take_run_lock "scripts/staging $1" || exit 1
 
 log() { printf 'staging: %s\n' "$*" >&2; }
 

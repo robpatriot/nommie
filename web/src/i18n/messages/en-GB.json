@@ -291,7 +291,17 @@
     "linkCopied": "Invite link copied",
     "linkNotCopied": "Couldn’t copy the link. Copy it from the address bar.",
     "gameDeleted": "“{name}” was deleted.",
-    "notJoinable": "“{name}” is no longer open to join."
+    "notJoinable": "“{name}” is no longer open to join.",
+    "saved": {
+      "displayName": "Display name saved",
+      "colourScheme": "Colour scheme saved",
+      "theme": "Theme saved",
+      "locale": "Language saved",
+      "confirmCardPlay": "Card confirmation saved",
+      "pauseMs": "Pause length saved",
+      "pauseBetweenTricks": "Pause after each trick saved",
+      "pauseAtRoundEnd": "Pause at round end saved"
+    }
   },
   "table": {
     "seats": "Players",

@@ -32,13 +32,21 @@ pauses on).
   `account` message read before the last change but delivered after its
   answer shows the older value until the next message: `SetSetting` carries
   no version to tell them apart.
+- **A stored change** raises a notice naming the setting, such as "Theme
+  saved", once the call for its newest value answers. A setting has at
+  most one: a new one replaces the one it has showing, and notices for
+  other settings stay.
 - **A failed change** returns the setting to the server's value, drops any
-  value waiting, and raises one error toast (none for `UNAUTHENTICATED`). It
-  is not retried. No control is disabled while a call is out.
+  value waiting, and shows the failure under the setting's control, with
+  its trace id, until the setting next changes, here or on the server
+  (nothing for `UNAUTHENTICATED`). It removes the setting's "saved" notice
+  and raises no toast. A call that fails when the server already holds its
+  value was stored, its answer lost: it raises the "saved" notice instead.
+  It is not retried. No control is disabled while a call is out.
 - **Signing out**, by "Sign out" or by any call failing `UNAUTHENTICATED`,
-  resets the store: the defaults, nothing pending, answers still due
-  ignored. The sign-in page so follows the device's scheme and the
-  browser's language. A start that failed for another reason changes
+  resets the store: the defaults, nothing pending, no failure kept,
+  answers still due ignored. The sign-in page so follows the device's
+  scheme and the browser's language. A start that failed for another reason changes
   nothing.
 
 ## What each one does
@@ -113,7 +121,9 @@ card confirmation and pauses (`web/src/settings/SettingsPage.tsx`).
   server's answer decides. The field holds the
   person's text from their first edit until a save succeeds, and is
   read-only while the call is out. The new name shows, in the header too,
-  only once the server answers with it. A failure shows under the field
+  only once the server answers with it, with a "Display name saved"
+  notice, as does a failed save when the name in force is already the one
+  typed. Any other failure removes that notice, and shows under the field
   with its trace id, the text kept, and raises no toast. The server
   announces the name before it answers, so a save whose answer was lost may
   still have been stored: once the name in force is the one typed, the
