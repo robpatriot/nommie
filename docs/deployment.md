@@ -67,12 +67,25 @@ are checked and releases it however it ends, short of being killed
 outright. Another deploy to that environment is refused, naming what holds
 the lock and since when. `scripts/staging down` and `reset`,
 `deploy/scripts/resume` and `deploy/scripts/values set` take it too;
-`scripts/staging up` only once its build is done. A lock that cannot be taken
+`scripts/staging up` only once its build is done, through its deploy. A lock that cannot be taken
 for another reason, such as no swarm, is reported with Docker's own message.
 
 A deploy killed outright, or a host that lost power, leaves the lock. It
 never expires by itself, since no age shows that a deploy is over: it is
 cleared by hand, once nothing is deploying.
+
+Local staging has a second lock, the run lock (`scripts/staging-run-lock`):
+one user of the staging at a time, across many deploys. An end-to-end run
+(`scripts/test e2e`, less `--publishing`) holds it from before its reset to
+its end, and `scripts/staging up`, `down` and `reset` each for the whole
+command, so a second `up` is refused before its build. Another run or
+command is refused at once, naming what holds it, from which checkout and
+since when. The deploy lock cannot serve: the end-to-end tests deploy, and
+take and check it themselves. The run lock is a `flock` on one file for the
+machine, `/tmp/nommie-local-staging-run.lock`, so it is freed when its
+holder ends, however it ends, and is never cleared by hand. A container does
+not see it: a deploy made with `deploy/scripts/deploy local` or the deployer
+during a run is stopped only by the deploy lock.
 
 ## The files
 

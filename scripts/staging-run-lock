@@ -1,0 +1,41 @@
+# The run lock of local staging, sourced by scripts/test and scripts/staging
+# from the checkout's root. While one end-to-end run or one scripts/staging
+# command uses local staging, it holds the lock, and any other is refused at
+# once. There is one local staging for the machine, so there is one lock file
+# for the machine, STAGING_RUN_LOCK, whichever checkout runs.
+#
+# It is separate from the deploy lock (deploy/scripts/lock), which each
+# deploy takes and releases and which the end-to-end tests themselves take
+# and check: a run holds staging across many deploys.
+#
+# The lock is a flock on the file, so it lasts exactly as long as the
+# process that took it and every process that inherited its descriptor: a
+# run interrupted in any way, killed outright included, leaves nothing to
+# clear. A child cannot take it again (a second open of the file is a second
+# lock), so a holder tells its own scripts/staging with
+# STAGING_RUN_LOCK_HELD=1.
+
+STAGING_RUN_LOCK=${STAGING_RUN_LOCK:-/tmp/nommie-local-staging-run.lock}
+
+# take_run_lock WHAT takes the run lock without waiting and records WHAT as
+# its holder, with the time, the checkout and this process. The descriptor
+# is left open on purpose: the lock is held until the process ends. Refused,
+# it prints the holder on standard error and returns 1, and the file is left
+# as it was.
+take_run_lock() {
+  local holder record
+  # Made before the lock is taken, so that the file holds the last holder's
+  # record for no longer than one write once the lock is this process's.
+  record=$(printf '%s %s in %s, process %s' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$PWD" "$$")
+  # <> opens the file without emptying it, so that a refused process does
+  # not erase the holder's record.
+  exec {staging_run_lock_fd}<>"$STAGING_RUN_LOCK" || return 1
+  if ! flock -n "$staging_run_lock_fd"; then
+    holder=$(cat "$STAGING_RUN_LOCK" 2>/dev/null) || holder=
+    echo "local staging is in use by ${holder:-another process}." \
+      "It is free again once that process ends." >&2
+    exec {staging_run_lock_fd}<&-
+    return 1
+  fi
+  printf '%s\n' "$record" >"$STAGING_RUN_LOCK"
+}

@@ -8,9 +8,13 @@ import (
 	"testing"
 )
 
-// installFromScripts copies a script of scripts/ into dir/scripts.
+// installFromScripts copies a script of scripts/ into dir/scripts, with
+// scripts/staging-run-lock beside scripts/staging, which sources it.
 func installFromScripts(t *testing.T, dir, name string) string {
 	t.Helper()
+	if name == "staging" {
+		installFromScripts(t, dir, "staging-run-lock")
+	}
 	body, err := os.ReadFile(filepath.Join("..", "..", "scripts", name))
 	if err != nil {
 		t.Fatal(err)
