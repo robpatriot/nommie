@@ -406,8 +406,6 @@ Set aside, and not reopened without asking:
 
 ### Front end points to raise
 
-- In es-ES at the narrowest screens a seat's "Apuesta 2" and "Bazas 0" are
-  cut off at the seat's edges.
 - The strip's pixel sizes (`SPACING` in `web/src/table/layout.ts`) assume
   the default root font size of 16 px. Its button and note stretch to the
   strip, so their text fits up to a root size of about 20 px. Following a

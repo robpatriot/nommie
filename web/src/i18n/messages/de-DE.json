@@ -317,6 +317,8 @@
     "dealerShort": "G",
     "bid": "Ansage {n}",
     "won": "Stiche {n}",
+    "seatBid": "Ansage",
+    "seatWon": "Stiche",
     "wonTrick": "Hat den Stich gewonnen",
     "madeBid": "Ansage erfüllt",
     "missedBid": "Ansage verfehlt",
@@ -405,7 +407,7 @@
       "dealer": "Geber {name}",
       "chose": "Hat Trumpf gewählt",
       "total": "Gesamt {n}",
-      "key": "Ansage / Stiche, Punkte, Gesamt"
+      "key": "Stiche / Ansage, Punkte, Gesamt"
     }
   },
   "cards": {

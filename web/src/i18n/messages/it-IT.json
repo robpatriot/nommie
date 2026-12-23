@@ -317,6 +317,8 @@
     "dealerShort": "M",
     "bid": "Puntata {n}",
     "won": "Prese {n}",
+    "seatBid": "Puntata",
+    "seatWon": "Prese",
     "wonTrick": "Ha vinto la presa",
     "madeBid": "Puntata riuscita",
     "missedBid": "Puntata mancata",
@@ -405,7 +407,7 @@
       "dealer": "Mazziere {name}",
       "chose": "Ha scelto la briscola",
       "total": "Totale {n}",
-      "key": "Puntata / prese, punti, totale"
+      "key": "Prese / puntata, punti, totale"
     }
   },
   "cards": {

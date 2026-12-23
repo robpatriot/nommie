@@ -317,6 +317,8 @@
     "dealerShort": "R",
     "bid": "Apuesta {n}",
     "won": "Bazas {n}",
+    "seatBid": "Apuesta",
+    "seatWon": "Bazas",
     "wonTrick": "Ha ganado la baza",
     "madeBid": "Apuesta cumplida",
     "missedBid": "Apuesta fallida",
@@ -405,7 +407,7 @@
       "dealer": "Reparte {name}",
       "chose": "Eligió el triunfo",
       "total": "Total {n}",
-      "key": "Apuesta / bazas, puntos, total"
+      "key": "Bazas / apuesta, puntos, total"
     }
   },
   "cards": {

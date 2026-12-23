@@ -317,6 +317,8 @@
     "dealerShort": "D",
     "bid": "Bid {n}",
     "won": "Won {n}",
+    "seatBid": "Bid",
+    "seatWon": "Won",
     "wonTrick": "Won the trick",
     "madeBid": "Made bid",
     "missedBid": "Missed bid",
@@ -405,7 +407,7 @@
       "dealer": "Dealer {name}",
       "chose": "Chose trumps",
       "total": "Total {n}",
-      "key": "Bid / won, points, total"
+      "key": "Won / bid, points, total"
     }
   },
   "cards": {
