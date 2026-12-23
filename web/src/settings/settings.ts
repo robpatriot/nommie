@@ -1,4 +1,4 @@
-import { toApiError } from "../api/apiError";
+import { toApiError, type ApiError } from "../api/apiError";
 import type { Api } from "../api/client";
 import { newTraceId } from "../api/traceId";
 import {
@@ -29,6 +29,12 @@ export interface Shown {
 export type Change = Exclude<SetSettingRequest["setting"], { case: undefined }>;
 
 /**
+ * Each setting's last failure to save, until it is next changed here or
+ * its value on the server moves.
+ */
+export type Failures = Readonly<Partial<Record<Change["case"], ApiError>>>;
+
+/**
  * The person's settings: the server's, with the page's own changes laid on
  * top until the server has answered for them. Created outside React, once.
  *
@@ -46,15 +52,22 @@ export type Change = Exclude<SetSettingRequest["setting"], { case: undefined }>;
 export interface SettingsStore {
   /** The server's settings with the page's own changes laid on top. */
   readonly get: () => Shown;
+  /** Each setting's last failure, a new object whenever one comes or goes. */
+  readonly failures: () => Failures;
   readonly subscribe: (listener: () => void) => () => void;
   /**
    * What the server says: GetMe, whose missing settings mean the defaults,
    * or an account message.
    */
   readonly receive: (settings: Settings | undefined) => void;
-  /** The person's change: shown at once and sent. */
+  /**
+   * The person's change: shown at once and sent, the setting's failure
+   * cleared. Once stored it is named in a toast; a failure is kept in
+   * `failures`, until the setting next changes here or on the server, and
+   * removes the setting's toast.
+   */
   readonly change: (change: Change) => void;
-  /** Signed out: the defaults, nothing pending, the copy removed. */
+  /** Signed out: the defaults, nothing pending or failed, the copy removed. */
   readonly reset: () => void;
 }
 
@@ -103,7 +116,39 @@ export function createSettings(
   // Raised by each reset, so that an answer to a call made before it
   // changes nothing.
   let generation = 0;
+  let failures: Failures = {};
   const listeners = new Set<() => void>();
+
+  const notify = () => {
+    for (const listener of listeners) {
+      listener();
+    }
+  };
+
+  const setFailure = (setting: Change["case"], error: ApiError | null) => {
+    if (error === null && failures[setting] === undefined) return;
+    const next: Partial<Record<Change["case"], ApiError>> = {};
+    for (const [key, value] of Object.entries(failures) as [
+      Change["case"],
+      ApiError,
+    ][]) {
+      if (key !== setting) next[key] = value;
+    }
+    if (error !== null) next[setting] = error;
+    failures = next;
+    notify();
+  };
+
+  // A failure is about a value that did not land: once the server's value
+  // for its setting moves, the change landed after all or a newer one
+  // replaced it, and the failure is stale.
+  const setServer = (next: Shown) => {
+    const before = server;
+    server = next;
+    for (const setting of Object.keys(failures) as Change["case"][]) {
+      if (before[setting] !== next[setting]) setFailure(setting, null);
+    }
+  };
 
   const compose = (): Shown => {
     let next = server;
@@ -119,9 +164,7 @@ export function createSettings(
     // A new object only on a change: React compares what `get` returns.
     if (same(next, shown)) return;
     shown = next;
-    for (const listener of listeners) {
-      listener();
-    }
+    notify();
   };
 
   const send = async (change: Change) => {
@@ -130,7 +173,7 @@ export function createSettings(
       const answer = await api.user.setSetting({ setting: change });
       if (at !== generation) return;
       // An answer without the settings leaves the server's as they were.
-      if (answer.settings) server = resolved(answer.settings);
+      if (answer.settings) setServer(resolved(answer.settings));
       const entry = pending.get(change.case);
       const next = entry?.waiting;
       if (entry && next && next.value !== change.value) {
@@ -139,6 +182,7 @@ export function createSettings(
         void send(next);
       } else {
         pending.delete(change.case);
+        toasts.showNotice({ key: "saved", setting: change.case });
       }
       publish();
     } catch (reason) {
@@ -147,26 +191,34 @@ export function createSettings(
       publish();
       const error = toApiError(reason, newTraceId());
       // Signed out: the session reacts, and says so itself.
-      if (error.code !== "UNAUTHENTICATED") {
-        toasts.showError(error);
+      if (error.code === "UNAUTHENTICATED") return;
+      // A change is sent only when the server's value differs, so a server
+      // that holds it now stored it: the answer alone was lost.
+      if (same(applied(server, change), server)) {
+        toasts.showNotice({ key: "saved", setting: change.case });
+        return;
       }
+      toasts.clearSaved(change.case);
+      setFailure(change.case, error);
     }
   };
 
   return {
     get: () => shown,
+    failures: () => failures,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
     receive(settings) {
       signedIn = true;
-      server = resolved(settings);
+      setServer(resolved(settings));
       publish();
     },
     change(change) {
       // The value already shown is no change.
       if (same(applied(shown, change), shown)) return;
+      setFailure(change.case, null);
       const entry = pending.get(change.case);
       if (entry) {
         entry.waiting = change;
@@ -183,6 +235,8 @@ export function createSettings(
       server = DEFAULT_SETTINGS;
       removeCopy(storage);
       publish();
+      failures = {};
+      notify();
     },
   };
 }

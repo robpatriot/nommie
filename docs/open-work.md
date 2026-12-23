@@ -170,14 +170,6 @@ the same piece of work. That also brings the service worker the two share.
 - Email notifications are left out: they bring a mail provider,
   deliverability and personal data in a further system.
 
-### A "Saved" confirmation on the settings page
-
-No setting says that a change was saved: a choice shows at once, and a
-typed value (the display name, the pause length) simply stays. A screen
-reader hears nothing when a typed value has been stored. A confirmation, if
-wanted, is one way for every card, such as a short status line in a polite
-live region, cleared by the next change.
-
 ### Offsite backups
 
 **The problem.** Finished games are kept indefinitely and the database holds
