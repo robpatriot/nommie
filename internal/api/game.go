@@ -126,6 +126,20 @@ func (g gameService) DeleteGame(ctx context.Context, req *connect.Request[nommie
 	return connect.NewResponse(&nommiev1.DeleteGameResponse{}), nil
 }
 
+func (g gameService) RenameGame(ctx context.Context, req *connect.Request[nommiev1.RenameGameRequest]) (*connect.Response[nommiev1.RenameGameResponse], error) {
+	player, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id := storage.GameID(req.Msg.GetGameId())
+	change, err := g.games.Rename(ctx, id, player, req.Msg.GetVersion(), req.Msg.GetName())
+	if err != nil {
+		return nil, gameError(err)
+	}
+	g.announce(ctx, id, change)
+	return connect.NewResponse(&nommiev1.RenameGameResponse{Version: change.Version}), nil
+}
+
 func (g gameService) JoinGame(ctx context.Context, req *connect.Request[nommiev1.JoinGameRequest]) (*connect.Response[nommiev1.JoinGameResponse], error) {
 	change, err := g.changeTable(ctx, req.Msg.GetGameId(), req.Msg.GetVersion(), engine.Join{})
 	if err != nil {

@@ -26,6 +26,7 @@ export type RoomAction =
   | { readonly kind: "removeAi"; readonly seat: Seat }
   | { readonly kind: "removePlayer"; readonly userId: bigint }
   | { readonly kind: "start" }
+  | { readonly kind: "rename"; readonly name: string }
   | { readonly kind: "delete" };
 
 /**
@@ -154,6 +155,10 @@ export function createRoomActions(
         );
       case "start":
         return answered(await api.game.startGame(request, options));
+      case "rename":
+        return answered(
+          await api.game.renameGame({ ...request, name: action.name }, options),
+        );
       case "delete":
         await api.game.deleteGame(request, options);
         return { version: null, removed: true };

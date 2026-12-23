@@ -170,14 +170,6 @@ the same piece of work. That also brings the service worker the two share.
 - Email notifications are left out: they bring a mail provider,
   deliverability and personal data in a further system.
 
-### A "Saved" confirmation on the settings page
-
-No setting says that a change was saved: a choice shows at once, and a
-typed value (the display name, the pause length) simply stays. A screen
-reader hears nothing when a typed value has been stored. A confirmation, if
-wanted, is one way for every card, such as a short status line in a polite
-live region, cleared by the next change.
-
 ### Offsite backups
 
 **The problem.** Finished games are kept indefinitely and the database holds
@@ -323,10 +315,6 @@ The app keeps to a baseline (`docs/web-app.md`, "Accessibility"). A full
 audit against accessibility standards, and testing with screen readers,
 are not done.
 
-### Renaming a game
-
-A game's name cannot be changed after it is created.
-
 ### Showing how many people are watching
 
 The count could be derived from the open streams, so nothing would need
@@ -405,17 +393,10 @@ Set aside, and not reopened without asking:
 
 ### Front end points to raise
 
-- In es-ES at the narrowest screens a seat's "Apuesta 2" and "Bazas 0" are
-  cut off at the seat's edges.
 - The strip's pixel sizes (`SPACING` in `web/src/table/layout.ts`) assume
   the default root font size of 16 px. Its button and note stretch to the
   strip, so their text fits up to a root size of about 20 px. Following a
   larger font exactly would mean passing the root font size to the layout.
-- Where the header's trail has given way (a game room on a narrow screen),
-  it is hidden only from the eye: its box wraps it out of sight, so Tab
-  still reaches its "Lobby" link and a screen reader still finds the
-  "Breadcrumb" navigation. CSS cannot tell when it has wrapped; a fix
-  measures whether it fits. The brand's menu holds the same link.
 
 ### Proving the worktree scripts
 

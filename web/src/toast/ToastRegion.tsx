@@ -55,6 +55,8 @@ function NoticeText({ notice }: { notice: Notice }) {
       return (
         <p className={styles.text}>{t(notice.key, { name: notice.name })}</p>
       );
+    case "saved":
+      return <p className={styles.text}>{t(`saved.${notice.setting}`)}</p>;
     default:
       return <p className={styles.text}>{t(notice.key)}</p>;
   }

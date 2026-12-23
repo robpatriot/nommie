@@ -230,7 +230,9 @@
     "actions": {
       "title": "Schnellaktionen",
       "copy": "Einladungslink kopieren",
-      "copyKicker": "Link teilen"
+      "copyKicker": "Link teilen",
+      "rename": "Spiel umbenennen",
+      "renameKicker": "Name ändern"
     },
     "seats": {
       "title": "Sitzordnung",
@@ -277,6 +279,16 @@
     "seatBack": {
       "button": "Platz zurücknehmen"
     },
+    "rename": {
+      "kicker": "Vorbereitung",
+      "title": "Spiel umbenennen",
+      "name": "Name des Spiels",
+      "helper": "Bleibt das Feld leer, wird das Spiel nach seinem Gastgeber benannt.",
+      "tooLong": "Höchstens 40 Zeichen, bitte.",
+      "cancel": "Abbrechen",
+      "save": "Speichern",
+      "saving": "Wird gespeichert …"
+    },
     "delete": {
       "button": "Spiel löschen",
       "kicker": "Nicht rückgängig zu machen",
@@ -291,7 +303,17 @@
     "linkCopied": "Einladungslink kopiert",
     "linkNotCopied": "Der Link konnte nicht kopiert werden. Kopiere ihn aus der Adressleiste.",
     "gameDeleted": "„{name}“ wurde gelöscht.",
-    "notJoinable": "„{name}“ ist nicht mehr offen."
+    "notJoinable": "„{name}“ ist nicht mehr offen.",
+    "saved": {
+      "displayName": "Anzeigename gespeichert",
+      "colourScheme": "Farbschema gespeichert",
+      "theme": "Thema gespeichert",
+      "locale": "Sprache gespeichert",
+      "confirmCardPlay": "Kartenbestätigung gespeichert",
+      "pauseMs": "Pausendauer gespeichert",
+      "pauseBetweenTricks": "Pause nach jedem Stich gespeichert",
+      "pauseAtRoundEnd": "Pause am Rundenende gespeichert"
+    }
   },
   "table": {
     "seats": "Spieler",
@@ -307,6 +329,8 @@
     "dealerShort": "G",
     "bid": "Ansage {n}",
     "won": "Stiche {n}",
+    "seatBid": "Ansage",
+    "seatWon": "Stiche",
     "wonTrick": "Hat den Stich gewonnen",
     "madeBid": "Ansage erfüllt",
     "missedBid": "Ansage verfehlt",
@@ -395,7 +419,7 @@
       "dealer": "Geber {name}",
       "chose": "Hat Trumpf gewählt",
       "total": "Gesamt {n}",
-      "key": "Ansage / Stiche, Punkte, Gesamt"
+      "key": "Stiche / Ansage, Punkte, Gesamt"
     }
   },
   "cards": {
@@ -674,7 +698,8 @@
       },
       "startingGame": {
         "title": "Das Spiel beginnen",
-        "description": "Jeder Spieler tippt auf <b>{ready}</b> ✅, sobald er so weit ist. Sind alle Plätze besetzt und alle bereit, tippt der Gastgeber auf <b>{start}</b>, und die Karten werden ausgeteilt."
+        "description": "Jeder Spieler tippt auf <b>{ready}</b> ✅, sobald er so weit ist. Sind alle Plätze besetzt und alle bereit, tippt der Gastgeber auf <b>{start}</b>, und die Karten werden ausgeteilt.",
+        "rename": "Lust auf einen besseren Namen für euren Tisch? ✏️ Der Gastgeber kann jederzeit vor dem Start auf <b>{rename}</b> tippen."
       },
       "aiPlayers": {
         "title": "KI-Spieler",

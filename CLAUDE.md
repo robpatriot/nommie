@@ -42,9 +42,14 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   intent. Changes to documents alone need no review.
 - Before presenting a unit of work that changes code files, run the checks
   CI makes and the reviewer does not: `scripts/generate --check` and
-  `scripts/vuln`. A unit that changes `deploy/`, a Dockerfile,
-  `scripts/staging` or `scripts/build-images` also runs `scripts/test e2e`;
-  any other unit leaves it to CI.
+  `scripts/vuln`. `scripts/test e2e` runs locally only for a unit that
+  changes `deploy/`, a Dockerfile, `scripts/staging` or
+  `scripts/build-images`; any other unit leaves it to CI. It runs once, at
+  the end of the unit, after the unit and integration tests pass. While such
+  a unit is developed, a single part (`--deploy`, say) may run when that is
+  the only way to test a change; the full run is still made at the end.
+  There is one local staging per machine and a run resets it: running e2e
+  rarely and late keeps it free for other streams.
 - Before presenting a unit of work for review, update the documents so that
   a fresh session, with no memory of this one, could carry out the next
   unit: what comes next, the open points to raise and the latest

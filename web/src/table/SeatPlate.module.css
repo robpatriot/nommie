@@ -123,7 +123,7 @@
   white-space: nowrap;
 }
 
-/* A narrow seat with a round's result has three pills: they close up. */
+/* A narrow seat with a round's result has two pills: they close up. */
 @container (width < 12rem) {
   .facts {
     gap: 2px;
@@ -132,5 +132,17 @@
 
   .facts > span {
     padding: 0 var(--space-1);
+  }
+}
+
+/*
+ * The narrowest seats have room for the figures and the mark alone: the
+ * widest locale's word, or a round's points beside its result, would be
+ * cut off. The threshold is in rem so that it grows with the text.
+ */
+@container (width < 7rem) {
+  .word,
+  .points {
+    display: none;
   }
 }

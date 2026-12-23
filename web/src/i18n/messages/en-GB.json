@@ -230,7 +230,9 @@
     "actions": {
       "title": "Quick actions",
       "copy": "Copy invite link",
-      "copyKicker": "Share link"
+      "copyKicker": "Share link",
+      "rename": "Rename game",
+      "renameKicker": "Change name"
     },
     "seats": {
       "title": "Seating",
@@ -277,6 +279,16 @@
     "seatBack": {
       "button": "Take your seat back"
     },
+    "rename": {
+      "kicker": "Setup",
+      "title": "Rename your game",
+      "name": "Game name",
+      "helper": "Left blank, the game is named after its host.",
+      "tooLong": "Keep it to 40 characters or fewer.",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…"
+    },
     "delete": {
       "button": "Delete game",
       "kicker": "Can’t be undone",
@@ -291,7 +303,17 @@
     "linkCopied": "Invite link copied",
     "linkNotCopied": "Couldn’t copy the link. Copy it from the address bar.",
     "gameDeleted": "“{name}” was deleted.",
-    "notJoinable": "“{name}” is no longer open to join."
+    "notJoinable": "“{name}” is no longer open to join.",
+    "saved": {
+      "displayName": "Display name saved",
+      "colourScheme": "Colour scheme saved",
+      "theme": "Theme saved",
+      "locale": "Language saved",
+      "confirmCardPlay": "Card confirmation saved",
+      "pauseMs": "Pause length saved",
+      "pauseBetweenTricks": "Pause after each trick saved",
+      "pauseAtRoundEnd": "Pause at round end saved"
+    }
   },
   "table": {
     "seats": "Players",
@@ -307,6 +329,8 @@
     "dealerShort": "D",
     "bid": "Bid {n}",
     "won": "Won {n}",
+    "seatBid": "Bid",
+    "seatWon": "Won",
     "wonTrick": "Won the trick",
     "madeBid": "Made bid",
     "missedBid": "Missed bid",
@@ -395,7 +419,7 @@
       "dealer": "Dealer {name}",
       "chose": "Chose trumps",
       "total": "Total {n}",
-      "key": "Bid / won, points, total"
+      "key": "Won / bid, points, total"
     }
   },
   "cards": {
@@ -674,7 +698,8 @@
       },
       "startingGame": {
         "title": "Starting the Game",
-        "description": "Each player presses <b>{ready}</b> ✅ once they’re settled. When every seat is filled and everyone is ready, the host presses <b>{start}</b> and the cards are dealt."
+        "description": "Each player presses <b>{ready}</b> ✅ once they’re settled. When every seat is filled and everyone is ready, the host presses <b>{start}</b> and the cards are dealt.",
+        "rename": "Want a better name for your table? ✏️ The host can press <b>{rename}</b> any time before the game starts."
       },
       "aiPlayers": {
         "title": "AI Players",

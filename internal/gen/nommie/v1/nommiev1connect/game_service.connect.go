@@ -39,6 +39,8 @@ const (
 	GameServiceGetGameProcedure = "/nommie.v1.GameService/GetGame"
 	// GameServiceDeleteGameProcedure is the fully-qualified name of the GameService's DeleteGame RPC.
 	GameServiceDeleteGameProcedure = "/nommie.v1.GameService/DeleteGame"
+	// GameServiceRenameGameProcedure is the fully-qualified name of the GameService's RenameGame RPC.
+	GameServiceRenameGameProcedure = "/nommie.v1.GameService/RenameGame"
 	// GameServiceWatchGameProcedure is the fully-qualified name of the GameService's WatchGame RPC.
 	GameServiceWatchGameProcedure = "/nommie.v1.GameService/WatchGame"
 	// GameServiceJoinGameProcedure is the fully-qualified name of the GameService's JoinGame RPC.
@@ -87,6 +89,9 @@ type GameServiceClient interface {
 	// any state, and a deletion only an admin could make is recorded in the
 	// audit log.
 	DeleteGame(context.Context, *connect.Request[v1.DeleteGameRequest]) (*connect.Response[v1.DeleteGameResponse], error)
+	// RenameGame gives a game a new name. Only its host may, and only before
+	// the game starts.
+	RenameGame(context.Context, *connect.Request[v1.RenameGameRequest]) (*connect.Response[v1.RenameGameResponse], error)
 	// WatchGame sends the game as the caller may see it, now and after every
 	// change, until the caller closes the stream. Anyone signed in may watch
 	// any game. A stream the server ends without an error is to be opened
@@ -155,6 +160,12 @@ func NewGameServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+GameServiceDeleteGameProcedure,
 			connect.WithSchema(gameServiceMethods.ByName("DeleteGame")),
+			connect.WithClientOptions(opts...),
+		),
+		renameGame: connect.NewClient[v1.RenameGameRequest, v1.RenameGameResponse](
+			httpClient,
+			baseURL+GameServiceRenameGameProcedure,
+			connect.WithSchema(gameServiceMethods.ByName("RenameGame")),
 			connect.WithClientOptions(opts...),
 		),
 		watchGame: connect.NewClient[v1.WatchGameRequest, v1.WatchGameResponse](
@@ -255,6 +266,7 @@ type gameServiceClient struct {
 	createGame    *connect.Client[v1.CreateGameRequest, v1.CreateGameResponse]
 	getGame       *connect.Client[v1.GetGameRequest, v1.GetGameResponse]
 	deleteGame    *connect.Client[v1.DeleteGameRequest, v1.DeleteGameResponse]
+	renameGame    *connect.Client[v1.RenameGameRequest, v1.RenameGameResponse]
 	watchGame     *connect.Client[v1.WatchGameRequest, v1.WatchGameResponse]
 	joinGame      *connect.Client[v1.JoinGameRequest, v1.JoinGameResponse]
 	takeAISeat    *connect.Client[v1.TakeAISeatRequest, v1.TakeAISeatResponse]
@@ -285,6 +297,11 @@ func (c *gameServiceClient) GetGame(ctx context.Context, req *connect.Request[v1
 // DeleteGame calls nommie.v1.GameService.DeleteGame.
 func (c *gameServiceClient) DeleteGame(ctx context.Context, req *connect.Request[v1.DeleteGameRequest]) (*connect.Response[v1.DeleteGameResponse], error) {
 	return c.deleteGame.CallUnary(ctx, req)
+}
+
+// RenameGame calls nommie.v1.GameService.RenameGame.
+func (c *gameServiceClient) RenameGame(ctx context.Context, req *connect.Request[v1.RenameGameRequest]) (*connect.Response[v1.RenameGameResponse], error) {
+	return c.renameGame.CallUnary(ctx, req)
 }
 
 // WatchGame calls nommie.v1.GameService.WatchGame.
@@ -375,6 +392,9 @@ type GameServiceHandler interface {
 	// any state, and a deletion only an admin could make is recorded in the
 	// audit log.
 	DeleteGame(context.Context, *connect.Request[v1.DeleteGameRequest]) (*connect.Response[v1.DeleteGameResponse], error)
+	// RenameGame gives a game a new name. Only its host may, and only before
+	// the game starts.
+	RenameGame(context.Context, *connect.Request[v1.RenameGameRequest]) (*connect.Response[v1.RenameGameResponse], error)
 	// WatchGame sends the game as the caller may see it, now and after every
 	// change, until the caller closes the stream. Anyone signed in may watch
 	// any game. A stream the server ends without an error is to be opened
@@ -439,6 +459,12 @@ func NewGameServiceHandler(svc GameServiceHandler, opts ...connect.HandlerOption
 		GameServiceDeleteGameProcedure,
 		svc.DeleteGame,
 		connect.WithSchema(gameServiceMethods.ByName("DeleteGame")),
+		connect.WithHandlerOptions(opts...),
+	)
+	gameServiceRenameGameHandler := connect.NewUnaryHandler(
+		GameServiceRenameGameProcedure,
+		svc.RenameGame,
+		connect.WithSchema(gameServiceMethods.ByName("RenameGame")),
 		connect.WithHandlerOptions(opts...),
 	)
 	gameServiceWatchGameHandler := connect.NewServerStreamHandler(
@@ -539,6 +565,8 @@ func NewGameServiceHandler(svc GameServiceHandler, opts ...connect.HandlerOption
 			gameServiceGetGameHandler.ServeHTTP(w, r)
 		case GameServiceDeleteGameProcedure:
 			gameServiceDeleteGameHandler.ServeHTTP(w, r)
+		case GameServiceRenameGameProcedure:
+			gameServiceRenameGameHandler.ServeHTTP(w, r)
 		case GameServiceWatchGameProcedure:
 			gameServiceWatchGameHandler.ServeHTTP(w, r)
 		case GameServiceJoinGameProcedure:
@@ -588,6 +616,10 @@ func (UnimplementedGameServiceHandler) GetGame(context.Context, *connect.Request
 
 func (UnimplementedGameServiceHandler) DeleteGame(context.Context, *connect.Request[v1.DeleteGameRequest]) (*connect.Response[v1.DeleteGameResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nommie.v1.GameService.DeleteGame is not implemented"))
+}
+
+func (UnimplementedGameServiceHandler) RenameGame(context.Context, *connect.Request[v1.RenameGameRequest]) (*connect.Response[v1.RenameGameResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nommie.v1.GameService.RenameGame is not implemented"))
 }
 
 func (UnimplementedGameServiceHandler) WatchGame(context.Context, *connect.Request[v1.WatchGameRequest], *connect.ServerStream[v1.WatchGameResponse]) error {

@@ -49,13 +49,25 @@ gallery can show it.
   or "Take an AI player’s seat" with a line saying why, or a line that the
   game is full. Opening the address takes no seat.
 - **Quick actions:** "Copy invite link", which copies the page's address
-  and says so in a notice; "Leave"; and "Delete game" for the host and an
-  admin. Here, at the table and on Game Over these are tiles
+  and says so in a notice; "Rename game" for the host; "Leave"; and
+  "Delete game" for the host and an admin. Here, at the table and on Game Over these are tiles
   (`ActionTile`): a small uppercase heading over the action's name, which
   alone names the button for a screen reader, and an icon in a square on
   the right. "Delete game"'s heading, "Can’t be undone", is its
-  description. On hover the copy tile tints with the accent, the others with
-  the danger colour; "Delete game" has its icon tinted red even at rest.
+  description. On hover the copy and rename tiles tint with the accent, the
+  others with the danger colour; "Delete game" has its icon tinted red even
+  at rest.
+- **Renaming** opens a modal dialog, the focus in a field holding the
+  game's name. "Save" is disabled while the trimmed text is the name in
+  force, and while it has more than 40 characters, counted as the server
+  counts them; a text over the limit is flagged on the field. The text is
+  sent as typed, a blank one included, which the server names after the
+  host. The rename is a room action: while it is in hand the buttons are
+  disabled, "Save" reads "Saving…" and the dialog cannot be dismissed. The
+  dialog closes when the action leaves hand, so after a success the title
+  already shows the new name, and a failure's toast is not hidden behind
+  it. Cancel, Escape and the backdrop close it; the focus returns to the
+  tile.
 - **Seating:** a row for each seat, in seat order, with its name as the
   table names it (its "You" and "AI" markers included), whether it is
   ready, an "Open seat" pill where nobody holds it, a "Host" pill for the
@@ -191,8 +203,9 @@ The display object that decides it is in `docs/live-state.md`.
 - **What a round hold shows:** the round's last trick (`last_trick`), with
   its winner marked, and the round that ended as the completed round
   states it: its number, dealer, trump, bids against its hand size, each
-  seat's bid and tricks won, and on each seat whether the bid was made
-  ("✓" or "✗", the "Won" pill tinted) and the round's points ("+13"). The
+  seat's bid and tricks won, and on each seat its tricks won of its bid
+  and whether the bid was made ("3/3 ✓" or "1/3 ✗", tinted) and the
+  round's points ("+13"). The
   side card's heading reads "Round 3 is over". The scores include the
   round. The viewer's hand is empty and keeps its place, with no strip button, and
   the bid and trump panel waits: the next round's cards appear with it
@@ -446,8 +459,12 @@ The colours are tokens in `tokens.css` (`docs/web-app.md`).
   `frameInset`, is 3% of the stage's width, between 8 and 24 pixels, and
   the table is laid out in the space inside the frame.
 - **The trick area** is a translucent panel; **seats** are translucent
-  panels with the bid and tricks won as pills, tinted with the accent when
-  it is their turn.
+  panels, tinted with the accent when it is their turn. A seat's bid and
+  tricks won are one pill, tricks won first: "Bid 3" before trick play,
+  "Won 1/3" during it and "3/3 ✓" with a "+13" pill at a round's end. A
+  seat narrower than `7rem` shows the figures without the word, and no
+  points pill: the widest locale's words would be cut off. A screen reader
+  hears the facts in words at every width.
 
 ### Cards
 

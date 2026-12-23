@@ -24,7 +24,8 @@
   cursor: pointer;
 }
 
-.share {
+.share,
+.rename {
   composes: tile;
 }
 

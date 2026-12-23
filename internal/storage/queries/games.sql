@@ -36,6 +36,15 @@ WHERE g.phase IN ('bidding', 'trump_selection', 'playing')
   AND EXISTS (SELECT 1 FROM game_seats s WHERE s.game_id = g.id AND s.kind = 'ai')
 ORDER BY g.id;
 
+-- name: RenameGame :one
+-- Matches the version as UpdateGame does, so that a stale write touches no
+-- row.
+UPDATE games
+SET name    = sqlc.arg(name),
+    version = version + 1
+WHERE id = sqlc.arg(id) AND version = sqlc.arg(version)
+RETURNING version;
+
 -- name: DeleteGame :execrows
 DELETE FROM games
 WHERE id = $1;

@@ -1,8 +1,8 @@
 // Package gameservice runs each operation on a game as one transaction.
 // It is the only code that opens a transaction for a game: it loads
 // the game, asks the engine, and stores what the engine answered. It works
-// out no rule of play. The one rule it decides is who may delete a game,
-// which is about what the site keeps.
+// out no rule of play. The rules it decides are who may delete a game and
+// who may rename it, which are about what the site keeps.
 package gameservice
 
 import (
@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -43,12 +44,17 @@ func (e VersionConflictError) Error() string {
 	return fmt.Sprintf("the change was based on version %d of the game, which is at version %d", e.Sent, e.Current)
 }
 
-// InvalidNameError: the game's name is too long once trimmed.
+// InvalidNameError: the game's name is too long once trimmed, or holds a
+// control character.
 type InvalidNameError struct {
-	Length int // in characters
+	Length  int // in characters
+	Control bool
 }
 
 func (e InvalidNameError) Error() string {
+	if e.Control {
+		return "a game's name holds no control character"
+	}
 	return fmt.Sprintf("a game's name has at most %d characters, not %d", MaxNameLength, e.Length)
 }
 
@@ -161,9 +167,9 @@ type Viewed struct {
 // The name is trimmed. An empty one names the game after its host, here and
 // not in the page, so that everyone sees the same name.
 func (s *Service) CreateGame(ctx context.Context, host engine.PlayerID, name string) (Created, error) {
-	name = strings.TrimSpace(name)
-	if n := utf8.RuneCountInString(name); n > MaxNameLength {
-		return Created{}, InvalidNameError{Length: n}
+	name, err := trimName(name)
+	if err != nil {
+		return Created{}, err
 	}
 	// The seed decides every deal of the game. The engine generates no
 	// randomness, so it is drawn here, once. rand.Read never fails.
@@ -176,17 +182,9 @@ func (s *Service) CreateGame(ctx context.Context, host engine.PlayerID, name str
 
 	var created Created
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if name == "" {
-			names, err := storage.DisplayNames(ctx, tx, []engine.PlayerID{host})
-			if err != nil {
-				return err
-			}
-			hostName, found := names[host]
-			if !found {
-				return fmt.Errorf("the host is user %d: %w", host, storage.ErrNoUser)
-			}
-			// A display name is short enough that this always fits.
-			name = hostName + "'s game"
+		name, err := hostsDefault(ctx, tx, host, name)
+		if err != nil {
+			return err
 		}
 		game, err := storage.CreateGame(ctx, tx, name, pregame)
 		created = Created{ID: game.ID, Version: game.Version}
@@ -473,6 +471,98 @@ func seatsOf(view engine.View) [engine.Seats]engine.Occupant {
 		seats = v.Seats
 	}
 	return seats
+}
+
+// trimName returns the name with the whitespace at its ends removed, or
+// InvalidNameError if it is then too long or holds a control character. A
+// game's name has this rule wherever it is set. Postgres refuses a NUL in
+// text, and the other control characters have no place in a name shown to
+// others.
+func trimName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	n := utf8.RuneCountInString(name)
+	if n > MaxNameLength {
+		return "", InvalidNameError{Length: n}
+	}
+	if strings.ContainsFunc(name, unicode.IsControl) {
+		return "", InvalidNameError{Length: n, Control: true}
+	}
+	return name, nil
+}
+
+// hostsDefault returns a trimmed name, or for an empty one the name the
+// game takes after its host. It is decided here and not in the page, so
+// that everyone sees the same name.
+func hostsDefault(ctx context.Context, tx pgx.Tx, host engine.PlayerID, name string) (string, error) {
+	if name != "" {
+		return name, nil
+	}
+	names, err := storage.DisplayNames(ctx, tx, []engine.PlayerID{host})
+	if err != nil {
+		return "", err
+	}
+	hostName, found := names[host]
+	if !found {
+		return "", fmt.Errorf("the host is user %d: %w", host, storage.ErrNoUser)
+	}
+	// A display name is short enough that this always fits.
+	return hostName + "'s game", nil
+}
+
+// Rename gives a game a new name, by the rule CreateGame applies. version is
+// the version of the game the decision was based on.
+//
+// Only the host may rename a game, and only before it starts: the name is
+// shown where people find a game to join, and a started game's name stays
+// as the people looking for it know it. The phase is checked before the
+// caller, as for deleting. Like who may delete, this is decided here and not
+// by the engine, whose state holds no name. A name already the game's
+// changes nothing and keeps the version.
+func (s *Service) Rename(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, name string) (Change, error) {
+	var change Change
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		game, err := lockAt(ctx, tx, id, &version)
+		if err != nil {
+			return err
+		}
+		host, err := hostMayRename(game.State, player)
+		if err != nil {
+			return err
+		}
+		name, err := trimName(name)
+		if err != nil {
+			return err
+		}
+		if name, err = hostsDefault(ctx, tx, host, name); err != nil {
+			return err
+		}
+		if name == game.Name {
+			change = Change{Version: game.Version}
+			return nil
+		}
+		renamed, err := storage.RenameGame(ctx, tx, game, name)
+		change = Change{Version: renamed.Version, Lobby: true}
+		return err
+	})
+	if err != nil {
+		return Change{}, fmt.Errorf("renaming game %d: %w", id, err)
+	}
+	return change, nil
+}
+
+// hostMayRename returns the host if the player is the host of a game not
+// yet started, or the error that refuses them.
+func hostMayRename(state engine.State, player engine.PlayerID) (engine.PlayerID, error) {
+	switch phase := state.Phase(); phase {
+	case engine.PhaseBidding, engine.PhaseTrumpSelection, engine.PhasePlaying, engine.PhaseFinished, engine.PhaseAbandoned:
+		return 0, engine.NotInPregameError{Phase: phase}
+	case engine.PhasePregame:
+	}
+	host, ok := engine.HostOf(state)
+	if !ok || host != player {
+		return 0, engine.NotHostError{}
+	}
+	return host, nil
 }
 
 // Delete removes a game and everything stored for it, at the instant at.

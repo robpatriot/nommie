@@ -453,6 +453,73 @@ describe("a failure", () => {
   });
 });
 
+describe("a failure after the server announced the typed name", () => {
+  const alerts = () => screen.queryAllByRole("alert");
+  const savedNotices = () =>
+    within(
+      screen.getByRole("region", { name: t("toast.region") }),
+    ).queryAllByText(t("notice.saved.displayName"));
+
+  it.each([
+    ["an internal failure", ErrorCode.INTERNAL],
+    ["a validation error", ErrorCode.VALIDATION_ERROR],
+  ])(
+    "after %s, shows the saved notice, no error, and the server's name in the field",
+    async (_what, code) => {
+      const s = setup();
+      await s.load();
+      s.type("  Grace   Hopper ");
+      await s.save();
+      await s.account("Grace Hopper");
+      expect(savedNotices()).toHaveLength(0);
+      s.calls[0]?.fail(serverError(code, {}, TRACE));
+      await s.flush();
+      expect(savedNotices()).toHaveLength(1);
+      expect(alerts()).toHaveLength(0);
+      expect(field().value).toBe("Grace Hopper");
+      expect(saveButton().disabled).toBe(true);
+      expect(field().readOnly).toBe(false);
+      await s.account("Margaret");
+      expect(field().value).toBe("Margaret");
+    },
+  );
+
+  it("replaces an earlier saved notice rather than adding a second", async () => {
+    const s = setup();
+    await s.load();
+    s.type("Grace");
+    await s.save();
+    s.calls[0]?.answer(aUser({ displayName: "Grace" }));
+    await s.flush();
+    s.type("Hopper");
+    await s.save();
+    await s.account("Hopper");
+    s.calls[1]?.fail(serverError(ErrorCode.INTERNAL, {}, TRACE));
+    await s.flush();
+    expect(savedNotices()).toHaveLength(1);
+    expect(alerts()).toHaveLength(0);
+  });
+
+  it("shows the error and removes the saved notice when the name in force differs", async () => {
+    const s = setup();
+    await s.load();
+    s.type("Grace");
+    await s.save();
+    s.calls[0]?.answer(aUser({ displayName: "Grace" }));
+    await s.flush();
+    expect(savedNotices()).toHaveLength(1);
+    s.type("Hopper");
+    await s.save();
+    await s.account("Margaret");
+    s.calls[1]?.fail(serverError(ErrorCode.INTERNAL, {}, TRACE));
+    await s.flush();
+    expect(savedNotices()).toHaveLength(0);
+    expect(alerts()).toHaveLength(1);
+    expect(form().contains(alerts()[0] ?? null)).toBe(true);
+    expect(field().value).toBe("Hopper");
+  });
+});
+
 describe("a failure whose save the server stored after all", () => {
   const alerts = () => screen.queryAllByRole("alert");
 

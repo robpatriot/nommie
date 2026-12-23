@@ -1028,8 +1028,14 @@ func (st *stage) write(rel, body string, mode os.FileMode) {
 	}
 }
 
+// runLock is the file that stands for local staging's run lock
+// (scripts/staging-run-lock).
+func (st *stage) runLock() string { return filepath.Join(st.tmp, "run.lock") }
+
+// env is the environment a stage's scripts run in. The run lock of local
+// staging is a file of the stage's own, never the machine's.
 func (st *stage) env(extra ...string) []string {
-	env := append([]string{"TMPDIR=" + st.tmp}, st.eng.env()...)
+	env := append([]string{"TMPDIR=" + st.tmp, "STAGING_RUN_LOCK=" + st.runLock()}, st.eng.env()...)
 	return baseEnv(st.home, append(env, extra...)...)
 }
 
