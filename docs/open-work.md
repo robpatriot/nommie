@@ -277,15 +277,6 @@ inbound call keeps polling.
 - CI must hold no credential that can change an environment.
 - Each version is still started once, whether by a poll or a call.
 
-### Turning off dynamic DNS for a host
-
-Caddy's dynamic DNS runs in every public environment and sets the site's
-record to the address the host's outbound connections come from
-(`docs/deployment-host.md`). A host with a fixed address, or one whose
-outbound connections leave from an address other than the site's, would be
-better served by a record set by hand and a simple setting in the
-environment's values that leaves the block out.
-
 ### Real snapshots for the front end's tests
 
 **The problem.** The front end's tests build the game snapshots their fake

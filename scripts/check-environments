@@ -18,7 +18,11 @@
 #   - monitoring's stack for local staging (monitoring.yaml with
 #     monitoring.local.yaml) does not render;
 #   - stack.public.yaml renders with one of the example's values unset, that
-#     is, when a value has a fallback.
+#     is, when a value has a fallback, apart from the DNS values, which the
+#     deploy writes into Caddy's files;
+#   - a stack file names one of the DNS values, which Caddy's environment
+#     must not hold: a Caddy started on the set before would meet values
+#     that set cannot read.
 #
 # Run by scripts/lint. Takes no arguments; exits 0 or 1.
 set -euo pipefail
@@ -29,7 +33,7 @@ checkout=$(cd .. && pwd -P)
 # flattened paths below.
 ALLOWED=(
   '^services\.backend\.environment\.(PUBLIC_URL|OIDC_ISSUER_URL|GOOGLE_CLIENT_ID|ALLOWED_EMAILS|ADMIN_EMAIL|SIGN_IN_BURST)$'
-  '^services\.caddy\.environment\.(SITE_ADDRESS|DNS_ZONE|DNS_LABEL)$'
+  '^services\.caddy\.environment\.SITE_ADDRESS$'
   '^services\.caddy\.ports\.'
   '^services\.poller\.environment\.(ACCEPTS|DEPLOYS|POLL_INTERVAL)$'
   '^services\.fakeidp\.'
@@ -42,6 +46,8 @@ export LOKI_CONFIG_HASH=check ALLOY_CONFIG_HASH=check GRAFANA_CONFIG_HASH=check 
 unset MIGRATE_DATABASE_URL DEPLOY_STARTED_BY
 while read -r name; do unset "$name"; done < <(compgen -v SITE_)
 mapfile -t site_values < <(sed -n 's/^\(SITE_[A-Z_]*\)=.*/\1/p' public.env.example)
+# The values the deploy writes into Caddy's files, which no stack reads.
+DNS_VALUES=(SITE_DNS_RECORD SITE_DNS_ZONE)
 
 failed=0
 fail() { echo "check-environments: $*" >&2; failed=1; }
@@ -137,6 +143,7 @@ fi
 
 # Every value of a public environment must come from its file of values.
 for name in "${site_values[@]}"; do
+  [[ " ${DNS_VALUES[*]} " != *" $name "* ]] || continue
   if (
     set -a
     . ./public.env.example
@@ -146,6 +153,12 @@ for name in "${site_values[@]}"; do
   ) >/dev/null 2>&1; then
     fail "stack.public.yaml renders without $name: it has a fallback"
   fi
+done
+
+for name in "${DNS_VALUES[@]}"; do
+  for file in stack*.yaml; do
+    ! grep -q "$name" "$file" || fail "$file names $name, which the deploy writes into Caddy's files alone"
+  done
 done
 
 exit $failed

@@ -16,6 +16,8 @@ import (
 var wordVariables = map[string][]string{
 	"SITE_DEPLOYS": {"poll", "manual"},
 	"SITE_ACCEPTS": {"candidates", "releases"},
+
+	"SITE_DNS_RECORD": {"dynamic", "manual"},
 }
 
 // Criterion 33: the example lists both variables, with values that are words.

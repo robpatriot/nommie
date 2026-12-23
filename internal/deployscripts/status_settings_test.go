@@ -55,10 +55,7 @@ func (p *pollStage) applied() {
 		"GOOGLE_CLIENT_ID="+v["SITE_CLIENT_ID"],
 		"ALLOWED_EMAILS="+v["SITE_ALLOWED_EMAILS"],
 		"ADMIN_EMAIL="+v["SITE_ADMIN_EMAIL"])
-	p.keepWithEnv("caddy",
-		"SITE_ADDRESS=https://"+v["SITE_HOST"],
-		"DNS_ZONE="+v["SITE_DNS_ZONE"],
-		"DNS_LABEL="+v["SITE_DNS_LABEL"])
+	p.keepWithEnv("caddy", "SITE_ADDRESS=https://"+v["SITE_HOST"])
 	p.keepWithEnv("poller", "ACCEPTS="+v["SITE_ACCEPTS"], "DEPLOYS="+v["SITE_DEPLOYS"], "POLL_INTERVAL="+v["SITE_POLL_INTERVAL"])
 }
 
@@ -340,9 +337,9 @@ func TestStatusSiteRowsCompareWithWhatRuns(t *testing.T) {
 		{"the first service holding SITE_HOST is read: backend different, caddy equal", func(p *pollStage) {
 			p.keepWithEnv("backend", "PUBLIC_URL=https://other.example.com")
 		}, "SITE_HOST", "other.example.com -> " + v["SITE_HOST"]},
-		{"a setting of Caddy", func(p *pollStage) {
-			p.keepWithEnv("caddy", "DNS_ZONE=old.org", "DNS_LABEL="+v["SITE_DNS_LABEL"])
-		}, "SITE_DNS_ZONE", "old.org -> " + v["SITE_DNS_ZONE"]},
+		{"a setting of the backend", func(p *pollStage) {
+			p.keepWithEnv("backend", "PUBLIC_URL=https://"+v["SITE_HOST"], "GOOGLE_CLIENT_ID=old-client")
+		}, "SITE_CLIENT_ID", "old-client -> " + v["SITE_CLIENT_ID"]},
 		{"the poller's accepts", func(p *pollStage) {
 			p.keepWithEnv("poller", "ACCEPTS=candidates", "DEPLOYS="+v["SITE_DEPLOYS"], "POLL_INTERVAL="+v["SITE_POLL_INTERVAL"])
 		}, "SITE_ACCEPTS", "candidates -> releases"},
@@ -367,22 +364,22 @@ func TestStatusSiteRowsCompareWithWhatRuns(t *testing.T) {
 			p.keepWithEnv("backend", "PUBLIC_URL=https://"+v["SITE_HOST"])
 		}, "SITE_ADMIN_EMAIL", "unset -> " + v["SITE_ADMIN_EMAIL"]},
 		{"a service with no environment at all", func(p *pollStage) {
-			p.keepWithEnv("caddy")
-		}, "SITE_DNS_LABEL", "unset -> " + v["SITE_DNS_LABEL"]},
+			p.keepWithEnv("backend")
+		}, "SITE_ADMIN_EMAIL", "unset -> " + v["SITE_ADMIN_EMAIL"]},
 		{"the service that holds it does not exist", func(p *pollStage) {
 			p.eng.set("DOCKER_SERVICES", "kept")
-			p.eng.removeService("nommie-" + plEnv + "_caddy")
-		}, "SITE_DNS_ZONE", v["SITE_DNS_ZONE"]},
+			p.eng.removeService(plBackend)
+		}, "SITE_ADMIN_EMAIL", v["SITE_ADMIN_EMAIL"]},
 		{"the first service of SITE_HOST does not exist, the second does", func(p *pollStage) {
 			p.keepWithEnv("caddy", "SITE_ADDRESS=https://other.example.com")
 			p.eng.removeService(plBackend)
 		}, "SITE_HOST", v["SITE_HOST"]},
 		{"the services cannot be listed", func(p *pollStage) {
 			p.eng.set("DOCKER_FAIL", "service:ls")
-		}, "SITE_DNS_ZONE", "unknown -> " + v["SITE_DNS_ZONE"]},
+		}, "SITE_ADMIN_EMAIL", "unknown -> " + v["SITE_ADMIN_EMAIL"]},
 		{"the service cannot be inspected", func(p *pollStage) {
 			p.eng.set("DOCKER_FAIL", "service:inspect")
-		}, "SITE_DNS_ZONE", "unknown -> " + v["SITE_DNS_ZONE"]},
+		}, "SITE_ADMIN_EMAIL", "unknown -> " + v["SITE_ADMIN_EMAIL"]},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

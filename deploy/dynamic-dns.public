@@ -1,9 +1,0 @@
-# Keeps the site's DNS record on the address of the connection Caddy runs
-# behind. Imported into the Caddyfile's global options.
-dynamic_dns {
-	provider cloudflare {file./run/secrets/cloudflare_api_token}
-	domains {
-		{$DNS_ZONE} {$DNS_LABEL}
-	}
-	versions ipv4
-}

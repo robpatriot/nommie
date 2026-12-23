@@ -132,6 +132,8 @@ env_name=$1
 [ -n "${IMAGE_TAG:-}" ] || { echo "deploy: IMAGE_TAG is required" >&2; exit 2; }
 # shellcheck source=deploy/scripts/environment-state
 . scripts/environment-state
+# shellcheck source=deploy/scripts/dns-names
+. scripts/dns-names
 ROLLBACK_TIMEOUT=${ROLLBACK_TIMEOUT:-120}
 [[ $ROLLBACK_TIMEOUT =~ ^[1-9][0-9]*$ ]] ||
   { echo "deploy: ROLLBACK_TIMEOUT is a whole number of seconds above 0, not $ROLLBACK_TIMEOUT" >&2; exit 2; }
@@ -265,14 +267,30 @@ case $env_name in
     for name in "${example_names[@]}"; do
       if [ -z "${!name+set}" ]; then
         faults+=("$name is missing")
-      elif [ -z "${!name}" ] && [ "$name" != SITE_ALLOWED_EMAILS ]; then
-        faults+=("$name is empty")
+      elif [ -z "${!name}" ]; then
+        case $name in
+          SITE_ALLOWED_EMAILS) ;;
+          # Only dynamic needs the record: with SITE_DNS_RECORD faulty, its
+          # own fault is the one reported.
+          SITE_DNS_ZONE) [ "${SITE_DNS_RECORD:-}" != dynamic ] || faults+=("$name is empty") ;;
+          *) faults+=("$name is empty") ;;
+        esac
       fi
     done
     # The values that take one of a few words, or a number, as
     # deploy/scripts/values checks them.
     case ${SITE_DEPLOYS:-} in poll | manual | '') ;; *) faults+=("SITE_DEPLOYS is poll or manual, not $SITE_DEPLOYS") ;; esac
     case ${SITE_ACCEPTS:-} in candidates | releases | '') ;; *) faults+=("SITE_ACCEPTS is candidates or releases, not $SITE_ACCEPTS") ;; esac
+    case ${SITE_DNS_RECORD:-} in dynamic | manual | '') ;; *) faults+=("SITE_DNS_RECORD is dynamic or manual, not $SITE_DNS_RECORD") ;; esac
+    # Written into Caddy's configuration, with the label taken from
+    # SITE_HOST, so only DNS names pass.
+    if [ -n "${SITE_DNS_ZONE:-}" ]; then
+      if ! dns_zone_fits "$SITE_DNS_ZONE"; then
+        faults+=("SITE_DNS_ZONE is a DNS name of two parts or more, not $SITE_DNS_ZONE")
+      elif [ -n "${SITE_HOST:-}" ] && ! dns_label_of "$SITE_HOST" "$SITE_DNS_ZONE" >/dev/null; then
+        faults+=("SITE_HOST is SITE_DNS_ZONE, $SITE_DNS_ZONE, or a DNS name in it, not $SITE_HOST")
+      fi
+    fi
     [[ ${SITE_POLL_INTERVAL:-} =~ ^([1-9][0-9]*)?$ ]] ||
       faults+=("SITE_POLL_INTERVAL is a whole number of seconds above 0, not $SITE_POLL_INTERVAL")
     if [ ${#faults[@]} -gt 0 ]; then
@@ -671,6 +689,11 @@ caddy_failed() {
 
 # reload_caddy hands Caddy this deploy's Caddyfile and the two files it
 # imports and has the running Caddy reload them, which drops no connection.
+# The dynamic DNS import is the block with the stored zone, and the label
+# taken from SITE_HOST, written in, where SITE_DNS_RECORD is dynamic, and a comment alone otherwise and on
+# local staging: in the files, not Caddy's environment, so that a Caddy
+# started on the set before never meets values that set cannot read, and a
+# change of them is a reload.
 # Caddy's volume, at /etc/caddy, holds each set in a folder named after a
 # hash of its contents, and current, the name of the set last loaded, from
 # which a Caddy that starts reads. A set is copied under a temporary name
@@ -683,7 +706,15 @@ reload_caddy() {
   local service=${STACK}_caddy ids id hash current out
   caddy_set=$(mktemp -d)
   cp Caddyfile "$caddy_set/Caddyfile"
-  cp "dynamic-dns.$DIFFERENCES" "$caddy_set/dynamic-dns"
+  if [ "$DIFFERENCES" = public ] && [ "$SITE_DNS_RECORD" = dynamic ]; then
+    local block label
+    label=$(dns_label_of "$SITE_HOST" "$SITE_DNS_ZONE")
+    block=$(<dynamic-dns.dynamic)
+    block=${block//ZONE LABEL/"$SITE_DNS_ZONE $label"}
+    printf '%s\n' "$block" >"$caddy_set/dynamic-dns"
+  else
+    cp dynamic-dns.manual "$caddy_set/dynamic-dns"
+  fi
   cp "grafana-site.$DIFFERENCES" "$caddy_set/grafana-site"
   # Over each file's name and hash, so that no two sets share a name.
   hash=$(cd "$caddy_set" && sha256sum Caddyfile dynamic-dns grafana-site | sha256sum | cut -c1-12)

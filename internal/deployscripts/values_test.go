@@ -56,9 +56,29 @@ func TestValuesSetThenShowIsExactAndLiteral(t *testing.T) {
 		}
 		var lines []line
 		values := map[string]string{}
+		record := rapid.SampledFrom(wordVariables["SITE_DNS_RECORD"]).Draw(rt, label+" record")
+		// The zone has rules of its own: draw a valid name, or nothing where
+		// the record is manual. A site in a zone lies in it.
+		zone := ""
+		if record != "manual" || rapid.Bool().Draw(rt, label+" has a zone") {
+			zone = rapid.StringMatching(`[a-z0-9]{1,10}(\.[a-z0-9]{1,10}){1,3}`).Draw(rt, label+" zone")
+		}
+		host := ""
+		if zone != "" {
+			host = zone
+			if rapid.Bool().Draw(rt, label+" host below the zone") {
+				host = rapid.StringMatching(`[a-z0-9]{1,10}(\.[a-z0-9]{1,10}){0,2}`).Draw(rt, label+" host prefix") + "." + zone
+			}
+		}
 		for _, v := range variables {
 			value := ""
-			if words, ok := wordVariables[v]; ok {
+			if v == "SITE_DNS_RECORD" {
+				value = record
+			} else if v == "SITE_DNS_ZONE" {
+				value = zone
+			} else if v == "SITE_HOST" && zone != "" {
+				value = host
+			} else if words, ok := wordVariables[v]; ok {
 				value = rapid.SampledFrom(words).Draw(rt, label+" word of "+v)
 			} else if v == pollIntervalName {
 				value = rapid.StringMatching(`[1-9][0-9]{0,8}`).Draw(rt, label+" number of "+v)
@@ -123,13 +143,12 @@ func TestValuesNothingInAValueIsRun(t *testing.T) {
 	t.Parallel()
 	st := newStage(t)
 	marker := filepath.Join(t.TempDir(), "ran")
-	content := st.example()
+	// A site name that is no DNS name is allowed only where no zone is given.
+	content := withLine(withLine(st.example(), "SITE_DNS_RECORD", "SITE_DNS_RECORD=manual"), "SITE_DNS_ZONE", "SITE_DNS_ZONE=")
 	hostile := map[string]string{
 		"SITE_HOST":        "$(touch " + marker + ")",
-		"SITE_DNS_ZONE":    "`touch " + marker + "`",
-		"SITE_DNS_LABEL":   "a;touch " + marker,
 		"SITE_CLIENT_ID":   "$HOME and ${PATH} and *",
-		"SITE_ADMIN_EMAIL": "a b  c=d",
+		"SITE_ADMIN_EMAIL": "`touch " + marker + "` a;touch " + marker,
 		emailsVariable:     "*@example.com, $USER",
 	}
 	for v, value := range hostile {
@@ -231,8 +250,8 @@ func TestValuesSetAcceptsWhatIsAllowed(t *testing.T) {
 		"emails left empty":          withLine(example, emailsVariable, emailsVariable+"="),
 		"no final newline":           strings.TrimRight(example, "\n"),
 		"blank lines and comments":   "\n\n# a comment\n" + example + "\n\n# another\n",
-		"a value with an equals":     withLine(example, "SITE_HOST", "SITE_HOST=a=b=c"),
-		"a value with spaces inside": withLine(example, "SITE_HOST", "SITE_HOST=a  b"),
+		"a value with an equals":     withLine(example, "SITE_CLIENT_ID", "SITE_CLIENT_ID=a=b=c"),
+		"a value with spaces inside": withLine(example, "SITE_CLIENT_ID", "SITE_CLIENT_ID=a  b"),
 	}
 	for name, content := range cases {
 		t.Run(name, func(t *testing.T) {
