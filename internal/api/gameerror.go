@@ -47,6 +47,9 @@ func gameError(err error) error {
 		return invalid(err, "difficulty")
 	case errors.As(err, new(gameservice.AINotOfferedError)):
 		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_AI_NOT_OFFERED)
+	case errors.As(err, new(gameservice.TooManyGamesError)):
+		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_TOO_MANY_GAMES,
+			"limit", strconv.Itoa(gameservice.MaxLiveGames))
 	case errors.Is(err, gameservice.ErrNotHost):
 		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_NOT_HOST)
 	case errors.As(err, &over):

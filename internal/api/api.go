@@ -39,20 +39,28 @@ const compressMinBytes = 10 << 10
 
 // DefaultLimits are the limits the server runs with. Calls are generous: a
 // person playing makes a call every few seconds, and everyone behind one
-// address shares its count. Signing in is tight: a person does it once.
+// address shares its count. Signing in is tight: a person does it once. An
+// open tab holds two streams, and a person's limit leaves room for many tabs
+// and a poor connection.
 var DefaultLimits = Limits{
 	Calls:  ratelimit.Limit{Burst: 300, Every: time.Second / 50},
 	SignIn: ratelimit.Limit{Burst: 10, Every: 6 * time.Second},
+
+	StreamsPerUser:    40,
+	StreamsPerAddress: 400,
 }
 
-// Limits holds the rate limits of the API. Each counts the requests of one
-// network address.
+// Limits holds the limits of the API. Each server process counts for itself.
 type Limits struct {
-	// Calls limits the calls of the API.
+	// Calls limits the calls one network address makes to the API.
 	Calls ratelimit.Limit
 	// SignIn limits the requests one network address makes to the sign-in
 	// endpoints.
 	SignIn ratelimit.Limit
+	// StreamsPerUser is the most streams one user may have open at once, and
+	// StreamsPerAddress the most one network address may. Each is 1 or more.
+	StreamsPerUser    int
+	StreamsPerAddress int
 }
 
 // Games is what the API asks of the game service, which is one.
@@ -126,7 +134,7 @@ func NewHandler(cfg Config) http.Handler {
 	mux.Handle(Prefix+"/auth/", signInLimit.Middleware(cfg.Auth.Middleware(signIn)))
 
 	options := connect.WithHandlerOptions(
-		connect.WithInterceptors(NewInterceptor(cfg.Log)),
+		connect.WithInterceptors(NewInterceptor(cfg.Log, cfg.Limits.StreamsPerUser, cfg.Limits.StreamsPerAddress)),
 		connect.WithReadMaxBytes(maxRequestBytes),
 		connect.WithCompressMinBytes(compressMinBytes),
 	)

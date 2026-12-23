@@ -93,6 +93,23 @@ shown inside the dialog, not as a toast, which would lie behind it; the
 next submit removes it. Cancel, Escape and the backdrop close it and return
 the focus to "Create game".
 
+## The limit on live games
+
+A person may be in 20 live games, those not yet started or in progress
+(`gameservice.MaxLiveGames`). In 20, creating a game, joining one and taking
+an AI player's seat are each refused with `TOO_MANY_GAMES`, whose message
+names the limit: in the dialog when creating, as a toast when joining.
+
+- **What counts is a seat,** not being the host: every live game in which a
+  seat is the person's, one they play or one an AI player plays since they
+  left a started game. Finished and abandoned games do not count, nor does a
+  seat left before the start.
+- **Rejoin is never refused by the limit:** the seat counted all along.
+- **The limit is exact.** The count is made with the person's row in `users`
+  locked, so of two requests at once the second counts the first one's
+  game. The game, if there is one, is always locked before the person, so
+  two requests cannot wait on each other.
+
 ## Join, Rejoin and Delete
 
 The lobby holds no game's version, which each call needs, and the entries
@@ -123,7 +140,8 @@ Further:
 - **After a Join or Rejoin** the page goes to the game, and the lobby lets
   go of it only once it is left, so the room takes the stream already
   open.
-- **A failure** raises the room's error toast, and the person stays.
+- **A failure,** such as a Join over the limit on live games, raises the
+  room's error toast, and the person stays.
   Nothing is sent again.
 - **A game found deleted or missing** while an action waits for its
   snapshot, or while the Delete dialog is open, calls nothing, closes the

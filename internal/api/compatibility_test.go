@@ -105,7 +105,7 @@ func TestAUnaryCallOfAnOldPageIsRefused(t *testing.T) {
 	for _, c := range refusedCases() {
 		t.Run(c.name, func(t *testing.T) {
 			logs := &sink{}
-			srv := serveUnary(t, unreachable(t), api.NewInterceptor(slogTo(logs)),
+			srv := serveUnary(t, unreachable(t), newInterceptor(slogTo(logs)),
 				through(slogTo(logs), roomy, ratelimit.Proxies{}, signedOutOnly(t).Middleware))
 			_, err := callUnary(t, srv.URL, srv.Client(), c.header)
 			if err == nil {
@@ -125,7 +125,7 @@ func TestAStreamOfAnOldPageIsRefused(t *testing.T) {
 	for _, c := range refusedCases() {
 		t.Run(c.name, func(t *testing.T) {
 			logs := &sink{}
-			srv := serveStream(t, unreachableStream(t), api.NewInterceptor(slogTo(logs)),
+			srv := serveStream(t, unreachableStream(t), newInterceptor(slogTo(logs)),
 				through(slogTo(logs), roomy, ratelimit.Proxies{}, signedOutOnly(t).Middleware))
 			header, err := callStream(t, srv.URL, srv.Client(), c.header)
 			if err == nil {
@@ -147,7 +147,7 @@ func TestAStreamOfAnOldPageIsRefused(t *testing.T) {
 
 // Criterion 6: with no session, an old page is told so and not to sign in.
 func TestAnOldPageWithNoSessionIsNotToldToSignIn(t *testing.T) {
-	srv := serveUnary(t, unreachable(t), api.NewInterceptor(discard()),
+	srv := serveUnary(t, unreachable(t), newInterceptor(discard()),
 		through(discard(), roomy, ratelimit.Proxies{}, signedOutOnly(t).Middleware))
 	for _, h := range []http.Header{header("0"), header()} {
 		_, err := callUnary(t, srv.URL, srv.Client(), h)
@@ -174,13 +174,13 @@ func TestACallOfACurrentPagePassesTheCompatibilityCheck(t *testing.T) {
 	} {
 		want := failure{connect.CodeUnauthenticated, nommiev1.ErrorCode_ERROR_CODE_UNAUTHENTICATED, nil}
 		t.Run(name+"/unary", func(t *testing.T) {
-			srv := serveUnary(t, unreachable(t), api.NewInterceptor(discard()),
+			srv := serveUnary(t, unreachable(t), newInterceptor(discard()),
 				through(discard(), roomy, ratelimit.Proxies{}, signedOutOnly(t).Middleware))
 			_, err := callUnary(t, srv.URL, srv.Client(), h)
 			requireFailure(t, err, metaOf(t, err), want)
 		})
 		t.Run(name+"/stream", func(t *testing.T) {
-			srv := serveStream(t, unreachableStream(t), api.NewInterceptor(discard()),
+			srv := serveStream(t, unreachableStream(t), newInterceptor(discard()),
 				through(discard(), roomy, ratelimit.Proxies{}, signedOutOnly(t).Middleware))
 			rh, err := callStream(t, srv.URL, srv.Client(), h)
 			requireFailure(t, err, rh, want)
@@ -219,14 +219,14 @@ func TestACallerOverTheLimitIsRateLimitedWhateverItSends(t *testing.T) {
 			}
 		}
 		t.Run(name+"/unary", func(t *testing.T) {
-			srv := serveUnary(t, unreachable(t), api.NewInterceptor(discard()),
+			srv := serveUnary(t, unreachable(t), newInterceptor(discard()),
 				through(discard(), slow(1), ratelimit.Proxies{}, signedOutOnly(t).Middleware))
 			_, _ = callUnary(t, srv.URL, srv.Client(), nil) // spends the burst
 			_, err := callUnary(t, srv.URL, srv.Client(), h)
 			check(t, err)
 		})
 		t.Run(name+"/stream", func(t *testing.T) {
-			srv := serveStream(t, unreachableStream(t), api.NewInterceptor(discard()),
+			srv := serveStream(t, unreachableStream(t), newInterceptor(discard()),
 				through(discard(), slow(1), ratelimit.Proxies{}, signedOutOnly(t).Middleware))
 			_, _ = callStream(t, srv.URL, srv.Client(), nil)
 			_, err := callStream(t, srv.URL, srv.Client(), h)

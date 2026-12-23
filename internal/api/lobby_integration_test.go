@@ -349,7 +349,7 @@ func TestALobbyThatCannotReachTheDatabaseIsUnavailable(t *testing.T) {
 		Notifier: notifier,
 		AITurns:  noAITurns{},
 		Lobby:    lobby,
-		Limits:   api.Limits{Calls: gameLimit, SignIn: gameLimit},
+		Limits:   api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
 	}))
 	g := &gameEnv{t: t, acc: acc, base: srv.URL + api.Prefix, logs: logs}
 

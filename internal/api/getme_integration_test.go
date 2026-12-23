@@ -26,7 +26,9 @@ func apiServer(t *testing.T, a *accounts, limits api.Limits, proxies ratelimit.P
 	return start(t, h), logs
 }
 
-func generous() api.Limits { return api.Limits{Calls: roomy, SignIn: roomy} }
+func generous() api.Limits {
+	return api.Limits{Calls: roomy, SignIn: roomy, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams}
+}
 
 func TestGetMeReturnsTheSignedInUser(t *testing.T) {
 	t.Parallel()
@@ -177,7 +179,7 @@ func requireRateLimited(t *testing.T, err error) {
 func TestCallsAtOneAddressShareOneCount(t *testing.T) {
 	t.Parallel()
 	a := newAccounts(t, nil)
-	srv, logs := apiServer(t, a, api.Limits{Calls: slow(4), SignIn: roomy}, privateProxies(t))
+	srv, logs := apiServer(t, a, api.Limits{Calls: slow(4), SignIn: roomy, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams}, privateProxies(t))
 	base := srv.URL + api.Prefix
 	tokenA, _ := a.signIn("sub-a", "a@example.test", "Ann")
 	tokenB, _ := a.signIn("sub-b", "b@example.test", "Bea")
@@ -218,7 +220,7 @@ func TestCallsAtOneAddressShareOneCount(t *testing.T) {
 func TestCallsAtDifferentAddressesAreCountedApart(t *testing.T) {
 	t.Parallel()
 	a := newAccounts(t, nil)
-	srv, _ := apiServer(t, a, api.Limits{Calls: slow(1), SignIn: roomy}, privateProxies(t))
+	srv, _ := apiServer(t, a, api.Limits{Calls: slow(1), SignIn: roomy, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams}, privateProxies(t))
 	base := srv.URL + api.Prefix
 	token, _ := a.signIn("sub-a", "a@example.test", "Ann")
 
@@ -249,7 +251,7 @@ func TestCallsAtDifferentAddressesAreCountedApart(t *testing.T) {
 func TestADifferentSessionDoesNotEscapeTheLimit(t *testing.T) {
 	t.Parallel()
 	a := newAccounts(t, nil)
-	srv, _ := apiServer(t, a, api.Limits{Calls: slow(1), SignIn: roomy}, ratelimit.Proxies{})
+	srv, _ := apiServer(t, a, api.Limits{Calls: slow(1), SignIn: roomy, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams}, ratelimit.Proxies{})
 	base := srv.URL + api.Prefix
 	tokenA, _ := a.signIn("sub-a", "a@example.test", "Ann")
 	tokenB, _ := a.signIn("sub-b", "b@example.test", "Bea")
@@ -294,8 +296,10 @@ func TestSignInEndpointsAreLimitedByAddressWithTheirOwnLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv, _ := apiServer(t, a, api.Limits{
-		Calls:  roomy,
-		SignIn: ratelimit.Limit{Burst: 3, Every: 90 * time.Second},
+		Calls:             roomy,
+		SignIn:            ratelimit.Limit{Burst: 3, Every: 90 * time.Second},
+		StreamsPerUser:    manyStreams,
+		StreamsPerAddress: manyStreams,
 	}, proxies)
 
 	// The endpoints share one count per address, and the proxy names it.
@@ -331,8 +335,10 @@ func TestTheCallLimitDoesNotSpendTheSignInLimit(t *testing.T) {
 	t.Parallel()
 	a := newAccounts(t, nil)
 	srv, _ := apiServer(t, a, api.Limits{
-		Calls:  slow(1),
-		SignIn: ratelimit.Limit{Burst: 1, Every: time.Hour},
+		Calls:             slow(1),
+		SignIn:            ratelimit.Limit{Burst: 1, Every: time.Hour},
+		StreamsPerUser:    manyStreams,
+		StreamsPerAddress: manyStreams,
 	}, ratelimit.Proxies{})
 	for range 3 {
 		_, _ = callUnary(t, srv.URL+api.Prefix, srv.Client(), nil)

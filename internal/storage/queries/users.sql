@@ -31,6 +31,12 @@ SELECT id, display_name
 FROM users
 WHERE id = ANY(sqlc.arg(ids)::bigint[]);
 
+-- Held until the transaction ends. Rows that refer to the user, such as a
+-- seat in another game, can still be written meanwhile, which FOR UPDATE
+-- would prevent.
+-- name: LockUser :one
+SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE;
+
 -- A racing first sign-in finds the row the first one made.
 -- name: InsertUserSettings :exec
 INSERT INTO user_settings (user_id) VALUES ($1)

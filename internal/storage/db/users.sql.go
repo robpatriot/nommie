@@ -151,6 +151,20 @@ func (q *Queries) LockAdmins(ctx context.Context) error {
 	return err
 }
 
+const LockUser = `-- name: LockUser :one
+SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE
+`
+
+// Held until the transaction ends. Rows that refer to the user, such as a
+// seat in another game, can still be written meanwhile, which FOR UPDATE
+// would prevent.
+func (q *Queries) LockUser(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRow(ctx, LockUser, id)
+	var id_2 int64
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const SetColourScheme = `-- name: SetColourScheme :one
 UPDATE user_settings s SET colour_scheme = $2
 FROM users u

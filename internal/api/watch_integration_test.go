@@ -41,7 +41,7 @@ type streamEnv struct {
 
 func newStreamEnv(t *testing.T) *streamEnv {
 	t.Helper()
-	return newStreamEnvLimited(t, api.Limits{Calls: gameLimit, SignIn: gameLimit})
+	return newStreamEnvLimited(t, api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams})
 }
 
 func newStreamEnvLimited(t *testing.T, limits api.Limits) *streamEnv {
@@ -643,8 +643,10 @@ func TestWatchingSignedOutIsRefused(t *testing.T) {
 func TestAStreamCountsAsOneCallAgainstTheRateLimit(t *testing.T) {
 	t.Parallel()
 	e := newStreamEnvLimited(t, api.Limits{
-		Calls:  ratelimit.Limit{Burst: 3, Every: time.Hour},
-		SignIn: gameLimit,
+		Calls:             ratelimit.Limit{Burst: 3, Every: time.Hour},
+		SignIn:            gameLimit,
+		StreamsPerUser:    manyStreams,
+		StreamsPerAddress: manyStreams,
 	})
 	p := e.person("Pia")
 	id, _ := p.create("table") // one
@@ -725,7 +727,7 @@ func TestACallerClosingItsStreamIsLoggedAsCancelled(t *testing.T) {
 	e := &streamEnv{
 		gameEnv:  &gameEnv{t: t, acc: newAccounts(t, nil), logs: logs},
 		stopping: make(chan struct{}),
-		limits:   api.Limits{Calls: gameLimit, SignIn: gameLimit},
+		limits:   api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
 	}
 	e.client, e.base = e.serve(slog.New(tap{inner: slogTo(logs).Handler(), procedure: nommiev1connect.GameServiceWatchGameProcedure, seen: seen}))
 

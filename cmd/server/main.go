@@ -31,7 +31,11 @@ import (
 
 const (
 	readHeaderTimeout = 10 * time.Second
-	shutdownTimeout   = 10 * time.Second
+	// readTimeout bounds the arrival of a whole request, headers and body.
+	// The HTTP server lifts it once the body has been read, so it does not
+	// end a stream.
+	readTimeout     = 10 * time.Second
+	shutdownTimeout = 10 * time.Second
 	// startupTimeout bounds the checks of the database made before serving.
 	startupTimeout = 10 * time.Second
 )
@@ -174,7 +178,7 @@ func openDatabase(ctx context.Context, databaseURL string) (*pgxpool.Pool, error
 // the work that calls started and left running: the AI moves in hand. It
 // shares the one timeout.
 func serve(ctx context.Context, log *slog.Logger, ln net.Listener, handler http.Handler, endStreams func(), finish func(context.Context) error) error {
-	srv := &http.Server{Handler: handler, ReadHeaderTimeout: readHeaderTimeout}
+	srv := &http.Server{Handler: handler, ReadHeaderTimeout: readHeaderTimeout, ReadTimeout: readTimeout}
 	served := make(chan error, 1)
 	go func() { served <- srv.Serve(ln) }()
 	log.Info("listening", "addr", ln.Addr().String())

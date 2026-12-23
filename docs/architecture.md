@@ -163,7 +163,7 @@ Go packages, in `internal/`, from the rules outwards:
 | `api` | Everything under `/api/`: handlers, the interceptor, wire conversion |
 | `apierror` | The one error type the API answers with, and its codes |
 | `auth` | Sign-in, sessions, the user of a request |
-| `ratelimit` | Rate limits, by network address |
+| `ratelimit` | Rate limits by network address, and the count of what each key holds open |
 | `config` | The only reader of the environment |
 | `trace` | Trace ids and the log handler that adds them |
 | `simulator` | The simulator's games and records |

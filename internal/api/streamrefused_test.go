@@ -3,7 +3,6 @@ package api_test
 import (
 	"testing"
 
-	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/ratelimit"
 )
 
@@ -28,7 +27,7 @@ func TestARefusedStreamLogsNoStreamOpenedLine(t *testing.T) {
 			if !c.identify {
 				identify = nil
 			}
-			srv := serveStream(t, unreachableStream(t), api.NewInterceptor(slogTo(logs)),
+			srv := serveStream(t, unreachableStream(t), newInterceptor(slogTo(logs)),
 				through(slogTo(logs), c.limit, ratelimit.Proxies{}, identify))
 			for range c.calls {
 				if _, err := callStream(t, srv.URL, srv.Client(), nil); err == nil {
@@ -50,7 +49,7 @@ func TestARefusedStreamLogsNoStreamOpenedLine(t *testing.T) {
 // A unary call, refused or not, logs no "stream opened" line.
 func TestARefusedUnaryCallLogsNoStreamOpenedLine(t *testing.T) {
 	logs := &sink{}
-	srv := serveUnary(t, unreachable(t), api.NewInterceptor(slogTo(logs)),
+	srv := serveUnary(t, unreachable(t), newInterceptor(slogTo(logs)),
 		through(slogTo(logs), roomy, ratelimit.Proxies{}, signedOutOnly(t).Middleware))
 	if _, err := callUnary(t, srv.URL, srv.Client(), nil); err == nil {
 		t.Fatal("the call succeeded")

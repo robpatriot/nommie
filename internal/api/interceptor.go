@@ -33,9 +33,9 @@ const callTimeout = 3 * time.Second
 
 // An Interceptor stands around every call and stream of the API. Before one
 // runs it refuses a caller over the rate limit, refuses a page built for an
-// older API than this build serves, requires a signed-in user,
-// refuses a request in which a choice was left unspecified, and gives a
-// unary call its time limit. After, it
+// older API than this build serves, requires a signed-in user, refuses a
+// stream to a caller with too many open, refuses a request in which a choice
+// was left unspecified, and gives a unary call its time limit. After, it
 // turns whatever error came back, or a panic, into the one shape of error
 // response, and logs it once. No handler builds an error response.
 //
@@ -44,26 +44,45 @@ const callTimeout = 3 * time.Second
 // the transport's code and no detail.
 type Interceptor struct {
 	log *slog.Logger
+	// userStreams counts the open streams of each user, and addressStreams
+	// those of each network address.
+	userStreams    *ratelimit.OpenLimit
+	addressStreams *ratelimit.OpenLimit
 }
 
-// NewInterceptor returns an interceptor. Serve its calls through LimitCalls.
-func NewInterceptor(log *slog.Logger) *Interceptor {
-	return &Interceptor{log: log}
+// NewInterceptor returns an interceptor that lets one user have
+// streamsPerUser streams open at once, and one network address
+// streamsPerAddress. Serve its calls through LimitCalls.
+func NewInterceptor(log *slog.Logger, streamsPerUser, streamsPerAddress int) *Interceptor {
+	return &Interceptor{
+		log:            log,
+		userStreams:    ratelimit.NewOpenLimit(streamsPerUser),
+		addressStreams: ratelimit.NewOpenLimit(streamsPerAddress),
+	}
 }
+
+// streamRetryAfter is how long a caller with too many streams open is told
+// to wait. When one will end is not known, so it is the page's own longest
+// wait between tries.
+const streamRetryAfter = 10 * time.Second
 
 type overLimitKey struct{}
+
+// addressKey holds what the caller's network address is counted under.
+type addressKey struct{}
 
 // LimitCalls returns a handler that counts each request against limit. One
 // within it goes through identify, which works out its user, to calls. One
 // over it goes straight to calls, marked for the Interceptor to refuse: the
 // refusal then has the shape of every other error, and no session was
-// looked up for it.
+// looked up for it. The caller's address goes with the request, for the
+// Interceptor to count streams by.
 func LimitCalls(limit *ratelimit.ByAddress, identify func(http.Handler) http.Handler, calls http.Handler) http.Handler {
 	identified := identify(calls)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ok, wait := limit.Check(r)
+		address, ok, wait := limit.Check(r)
 		if ok {
-			identified.ServeHTTP(w, r)
+			identified.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), addressKey{}, address)))
 			return
 		}
 		calls.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), overLimitKey{}, wait)))
@@ -98,12 +117,50 @@ func (i *Interceptor) WrapStreamingClient(next connect.StreamingClientFunc) conn
 func (i *Interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
 	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
 		return i.guard(ctx, conn.Spec(), conn.RequestHeader(), func() error {
+			release, err := i.openStream(ctx)
+			if err != nil {
+				return err
+			}
+			defer release()
 			// Which process holds a stream is otherwise visible only in the
 			// line logged when it closes.
 			i.log.InfoContext(ctx, "stream opened", "procedure", conn.Spec().Procedure)
 			return next(ctx, checkedConn{conn})
 		})
 	}
+}
+
+// openStream takes a place for a stream under its user's limit and its
+// address's, or returns the error that refuses it. release gives both back.
+func (i *Interceptor) openStream(ctx context.Context) (release func(), err error) {
+	user, err := auth.UserFrom(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("opening a stream for no user: %w", err)
+	}
+	releaseUser, ok := i.userStreams.Acquire(strconv.FormatInt(int64(user.ID), 10))
+	if !ok {
+		return nil, tooManyStreams("the user has too many streams open")
+	}
+	// Served without LimitCalls, a stream has no address. All such streams
+	// share the empty key, so that a fault in the wiring limits too much and
+	// never too little.
+	address, _ := ctx.Value(addressKey{}).(string)
+	releaseAddress, ok := i.addressStreams.Acquire(address)
+	if !ok {
+		releaseUser()
+		return nil, tooManyStreams("the network address has too many streams open")
+	}
+	return func() {
+		releaseAddress()
+		releaseUser()
+	}, nil
+}
+
+// tooManyStreams returns the error that refuses a stream. The reason is for
+// the logs, and never holds the address.
+func tooManyStreams(reason string) error {
+	return apierror.Wrap(errors.New(reason), nommiev1.ErrorCode_ERROR_CODE_RATE_LIMITED,
+		RetryAfterParam, strconv.Itoa(ratelimit.RetryAfterSeconds(streamRetryAfter)))
 }
 
 // A checkedConn checks each request a stream receives as a unary call's is
@@ -116,7 +173,10 @@ func (c checkedConn) Receive(msg any) error {
 	if err := c.StreamingHandlerConn.Receive(msg); err != nil {
 		// A stream's request is read inside the call, so what the transport
 		// refuses by itself arrives here, where a unary call's never does.
-		if code := connect.CodeOf(err); code == connect.CodeInvalidArgument || code == connect.CodeResourceExhausted {
+		// The server sets no deadline on a stream, so an exceeded one is a
+		// request that did not arrive in the time the HTTP server allows.
+		code := connect.CodeOf(err)
+		if code == connect.CodeInvalidArgument || code == connect.CodeResourceExhausted || code == connect.CodeDeadlineExceeded {
 			return transportRefusal{err}
 		}
 		return err

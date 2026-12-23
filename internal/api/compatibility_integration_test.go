@@ -38,7 +38,7 @@ func TestCallsOfACurrentPageAreServed(t *testing.T) {
 				ran.Add(1)
 				return connect.NewResponse(&nommiev1.GetMeResponse{}), nil
 			})
-			srv := serveUnary(t, impl, api.NewInterceptor(discard()),
+			srv := serveUnary(t, impl, newInterceptor(discard()),
 				through(discard(), roomy, ratelimit.Proxies{}, a.svc.Middleware))
 			if _, err := callUnary(t, srv.URL, srv.Client(), h); err != nil {
 				t.Fatalf("the call was refused: %v", err)
@@ -53,7 +53,7 @@ func TestCallsOfACurrentPageAreServed(t *testing.T) {
 				ran.Add(1)
 				return nil
 			}
-			srv := serveStream(t, impl, api.NewInterceptor(discard()),
+			srv := serveStream(t, impl, newInterceptor(discard()),
 				through(discard(), roomy, ratelimit.Proxies{}, a.svc.Middleware))
 			if _, err := callStream(t, srv.URL, srv.Client(), h); err != nil {
 				t.Fatalf("the stream was refused: %v", err)
@@ -74,7 +74,7 @@ func TestASignedInOldPageIsRefused(t *testing.T) {
 	h := cookie(token)
 	h.Set(api.CompatibilityHeader, strconv.Itoa(compatibility.Number-1))
 
-	srv := serveUnary(t, unreachable(t), api.NewInterceptor(discard()),
+	srv := serveUnary(t, unreachable(t), newInterceptor(discard()),
 		through(discard(), roomy, ratelimit.Proxies{}, a.svc.Middleware))
 	_, err := callUnary(t, srv.URL, srv.Client(), h)
 	requireFailure(t, err, metaOf(t, err), tooOldFailure(strconv.Itoa(compatibility.Number-1)))
