@@ -420,11 +420,6 @@ Set aside, and not reopened without asking:
   the default root font size of 16 px. Its button and note stretch to the
   strip, so their text fits up to a root size of about 20 px. Following a
   larger font exactly would mean passing the root font size to the layout.
-- Where the header's trail has given way (a game room on a narrow screen),
-  it is hidden only from the eye: its box wraps it out of sight, so Tab
-  still reaches its "Lobby" link and a screen reader still finds the
-  "Breadcrumb" navigation. CSS cannot tell when it has wrapped; a fix
-  measures whether it fits. The brand's menu holds the same link.
 
 ### Proving the worktree scripts
 

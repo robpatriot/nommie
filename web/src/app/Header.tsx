@@ -1,5 +1,5 @@
 import { Link, useMatchRoute, useParams } from "@tanstack/react-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "use-intl";
 import { toApiError } from "../api/apiError";
 import { newTraceId } from "../api/traceId";
@@ -7,6 +7,7 @@ import { parseGameId } from "../game/gameId";
 import { Disclosure } from "./Disclosure";
 import { initials } from "./initials";
 import { useServices, useUser, useWaitingGames } from "./services";
+import { useFits } from "./useFits";
 import styles from "./Header.module.css";
 
 type Menu = "brand" | "account";
@@ -32,6 +33,7 @@ export function Header() {
   const onScreen = gameId === undefined ? null : parseGameId(gameId);
   const matchRoute = useMatchRoute();
   const t = useTranslations("header");
+  const trailBox = useRef<HTMLDivElement>(null);
   let here: string | null = null;
   if (onScreen !== null) {
     here = t("trail.game", { id: String(onScreen) });
@@ -53,8 +55,8 @@ export function Header() {
     <header className={styles.header}>
       <div className={styles.row}>
         <BrandMenu open={menu === "brand"} onOpenChange={setBrand} />
-        <div className={styles.trailBox}>
-          {here !== null && <Trail here={here} />}
+        <div ref={trailBox} className={styles.trailBox}>
+          {here !== null && <Trail here={here} box={trailBox} />}
         </div>
         <NextGame onScreen={onScreen} />
         <AccountMenu open={menu === "account"} onOpenChange={setAccount} />
@@ -139,13 +141,28 @@ function BrandMenu({
 /**
  * "Lobby / Game 12" in the game room, "Lobby / Settings" in the settings,
  * "Lobby / History" in the history, "Lobby / Guide" in the guide,
- * "Lobby / Admin" on the admin pages.
+ * "Lobby / Admin" on the admin pages. Where it does not fit its box, the
+ * wrap hides it from the eye, and a measurement makes it inert and hidden
+ * from assistive technology, so Tab and screen readers pass it by.
  */
-function Trail({ here }: { here: string }) {
+function Trail({
+  here,
+  box,
+}: {
+  here: string;
+  box: RefObject<HTMLElement | null>;
+}) {
   const t = useTranslations("header");
+  const nav = useRef<HTMLElement>(null);
+  const fits = useFits(box, nav);
 
   return (
-    <nav className={styles.trail} aria-label={t("trail.label")}>
+    <nav
+      ref={nav}
+      className={styles.trail}
+      aria-label={t("trail.label")}
+      {...(fits ? {} : { inert: true, "aria-hidden": true })}
+    >
       <Link to="/" className={styles.crumb}>
         {t("brand.lobby")}
       </Link>
