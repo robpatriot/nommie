@@ -217,7 +217,7 @@ func TestResumeAndValuesSetAreRefusedWhileLocked(t *testing.T) {
 		t.Errorf("a refused resume ran %v", updates)
 	}
 
-	changed := strings.ReplaceAll(st.example(), "SITE_DNS_LABEL=nommie", "SITE_DNS_LABEL=other")
+	changed := strings.ReplaceAll(st.example(), "SITE_ACCEPTS=releases", "SITE_ACCEPTS=candidates")
 	wantBusy(t, st.run(changed, "values", "check", "set"), "check")
 	st.wantLockHeld(t, "check", id)
 	if after, _ := st.eng.config(fmt.Sprintf(valuesOf, "check")); after != before {

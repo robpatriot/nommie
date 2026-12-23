@@ -1,0 +1,2 @@
+# Imported in place of the dynamic DNS block where the site's record is set
+# by hand, and on local staging, which must never change the real record.

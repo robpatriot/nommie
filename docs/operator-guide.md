@@ -99,7 +99,11 @@ When: the version running is wrong and the one before was right.
 Tag the earlier commit with a new version and release it as above. The
 database stays as it is. Rolling back further than the version before can
 leave the backend reading a column a later version removed: have it checked
-first.
+first. A version without `SITE_DNS_RECORD` keeps the record dynamically
+whatever is stored, and needs a `SITE_DNS_ZONE` and a `SITE_DNS_LABEL`, the
+record's label in the zone: before rolling back to one, store values in its
+own example's form, and once a version with the setting runs again, store
+values in this one's and check the record at Cloudflare.
 ([Rolling back](public-environments.md#rolling-back))
 
 ### Resume polling
@@ -144,7 +148,7 @@ rm staging.env
 `set` refuses a faulty file, naming each fault, and keeps what was stored.
 Then `resume`, if the environment polls. The allowlist applies only to
 accounts created after it. The site stays up, but for a few seconds when the
-name or the DNS record changes.
+name changes.
 ([Where each setting comes from](public-environments.md#where-each-setting-comes-from),
 [The values](public-environments.md#the-values))
 
@@ -337,6 +341,10 @@ docker run --rm -i -v /var/run/docker.sock:/var/run/docker.sock \
 
    `set` names every fault of a faulty file. Keep the copy off the host,
    with the environment's credentials, and delete it from the host.
+   `SITE_DNS_RECORD=dynamic` has Caddy keep the site's record on the host's
+   outbound address. For a host whose address is fixed, or whose outbound
+   connections leave from another, write `manual` and set the record at
+   Cloudflare by hand to the host's address.
 5. The four secrets, each pasted at a silent prompt, so that it is never
    written to a file or the shell's history, and holds no newline:
 

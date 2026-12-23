@@ -109,7 +109,7 @@ func deployCheck(t *testing.T, folder string) (string, error) {
 	cmd := exec.CommandContext(ctx, filepath.Join(folder, "scripts", "deploy"), checkEnvironment)
 	cmd.Dir = repoRoot(t)
 	cmd.Env = append(cmd.Environ(), "IMAGE_TAG=checktag",
-		"SITE_HOST=from-the-shell.example.test", "SITE_DNS_ZONE=example.test", "SITE_DNS_LABEL=shell",
+		"SITE_HOST=from-the-shell.example.test", "SITE_DNS_RECORD=manual", "SITE_DNS_ZONE=example.test",
 		"SITE_CLIENT_ID=from-the-shell", "SITE_ADMIN_EMAIL=shell@example.test", "SITE_ALLOWED_EMAILS=shell@example.test")
 	cmd.WaitDelay = 5 * time.Second
 	out, err := cmd.CombinedOutput()
@@ -217,7 +217,7 @@ func TestPublicDeployWithAValueMissingNamesItAndRunsNothing(t *testing.T) {
 	for _, name := range checkSecrets {
 		createCheckSecret(t, name)
 	}
-	variables := []string{"SITE_HOST", "SITE_DNS_ZONE", "SITE_DNS_LABEL", "SITE_CLIENT_ID", "SITE_ADMIN_EMAIL", "SITE_ALLOWED_EMAILS"}
+	variables := []string{"SITE_HOST", "SITE_DNS_ZONE", "SITE_CLIENT_ID", "SITE_ADMIN_EMAIL", "SITE_ALLOWED_EMAILS"}
 	example := exampleOf(t, filepath.Join(repoRoot(t), "deploy"))
 	rewrite := func(variable, line string) string {
 		lines := strings.Split(example, "\n")
@@ -290,7 +290,7 @@ func TestValuesStoredInTheSwarm(t *testing.T) {
 	if got, err := runValues("", checkEnvironment, "show"); err != nil || got != example {
 		t.Errorf("show: %v, %q; want exactly what was stored", err, got)
 	}
-	changed := strings.Replace(example, "SITE_DNS_LABEL=nommie", "SITE_DNS_LABEL=another $HOME *", 1)
+	changed := strings.Replace(example, "SITE_ADMIN_EMAIL=admin@example.com", "SITE_ADMIN_EMAIL=another $HOME *", 1)
 	if _, err := runValues(changed, checkEnvironment, "set"); err != nil {
 		t.Fatalf("a second set: %v", err)
 	}

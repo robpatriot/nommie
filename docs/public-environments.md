@@ -13,7 +13,7 @@ two come with the version deployed.
 
 | Source | What it holds | How it changes | The site meanwhile |
 |---|---|---|---|
-| The values: the swarm's config `nommie-<environment>_values` | The `SITE_` variables of `deploy/public.env.example`: the site's name and DNS record, the Google client's id, the admin, the allowlist, and how the environment is deployed | `values set`, then a deploy, which applies them ([The values](#the-values)) | Stays up, but for a change of the name or the DNS record (below) |
+| The values: the swarm's config `nommie-<environment>_values` | The `SITE_` variables of `deploy/public.env.example`: the site's name and DNS record, the Google client's id, the admin, the allowlist, and how the environment is deployed | `values set`, then a deploy, which applies them ([The values](#the-values)) | Stays up, but for a change of the name (below) |
 | The secrets: `nommie-<environment>_<name>` | The four credentials ([Secrets](deployment.md#secrets)) | The stacks taken down, the secret made again, a deploy | Down, about a minute |
 | The repository, at the version deployed | Everything alike in every environment, written in the stack files and `deploy/Caddyfile`: the database's address and roles, the backend's port and trusted proxies, Google's issuer, Caddy's routes | A new version | As in any deploy |
 | The deploy itself | The image tags and the registry, the stack's name, the poller's replicas from `SITE_DEPLOYS`, and the labels `status` reads, listed at the head of `deploy/stack.yaml` | Nothing: they follow from the version and the environment named | — |
@@ -24,9 +24,13 @@ A changed value replaces only the services that read it:
   which are replaced one at a time, a new one healthy before an old one
   stops. Open games reconnect at once.
 - `SITE_DEPLOYS`, `SITE_ACCEPTS` and `SITE_POLL_INTERVAL` reach the poller alone.
-- The name and the DNS record reach Caddy, whose update stops the old task
-  before it starts the new one, since the two cannot hold the host's ports
-  at once: the site is down for a few seconds.
+- The name reaches Caddy, whose update stops the old task before it starts
+  the new one, since the two cannot hold the host's ports at once: the site
+  is down for a few seconds.
+- `SITE_DNS_RECORD` and `SITE_DNS_ZONE` reach no service:
+  the deploy writes them into Caddy's files, which Caddy reloads without
+  dropping a connection ([Caddy's image](deployment.md#caddys-image)).
+  `status` shows them as stored, with no arrow.
 
 The stack files are filled in by the Docker command that deploys them, from
 its own environment; it cannot read the swarm's config. So a plain

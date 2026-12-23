@@ -956,10 +956,14 @@ type stage struct {
 var realScripts = []string{
 	"deploy", "deployer", "down", "lock", "values", "resume", "order", "pull-images",
 	"ask-registry", "ask-site", "poll", "status",
-	"environment-state", "list-tags", "highest-version",
+	"environment-state", "dns-names", "list-tags", "highest-version",
 }
 
 const stageRegistry = "registry.example.invalid/owner\n"
+
+// stageDynamicDNS is the stage's dynamic DNS block, whose ZONE LABEL the
+// deploy replaces with the stored zone and label.
+const stageDynamicDNS = "# dynamic\ndynamic_dns {\n\tdomains {\n\t\tZONE LABEL\n\t}\n}\n"
 
 func newStage(tb testing.TB) *stage {
 	tb.Helper()
@@ -984,8 +988,8 @@ func newStage(tb testing.TB) *stage {
 		"registry":            stageRegistry,
 		"Caddyfile":           "# a Caddyfile\n",
 		"Dockerfile.caddy":    "FROM scratch\n# a caddy of this test\n",
-		"dynamic-dns.local":   "# local\n",
-		"dynamic-dns.public":  "# public\n",
+		"dynamic-dns.manual":  "# manual\n",
+		"dynamic-dns.dynamic": stageDynamicDNS,
 		"grafana-site.local":  "# local\n",
 		"grafana-site.public": "# public\n",
 		"stack.yaml":          "",
@@ -1063,22 +1067,45 @@ func (st *stage) caddyTag() string {
 // set's name is taken over them.
 var caddyFiles = []string{"Caddyfile", "dynamic-dns", "grafana-site"}
 
+// caddyFile is what the deploy writes as the file of a set for the
+// differences, local or public, a public environment having the example's
+// values: the dynamic DNS block with the example's zone and its host's label, since
+// its SITE_DNS_RECORD is dynamic.
+func (st *stage) caddyFile(file, differences string) string {
+	st.tb.Helper()
+	source := file
+	switch {
+	case file == "dynamic-dns" && differences == "public":
+		source += ".dynamic"
+	case file == "dynamic-dns":
+		source += ".manual"
+	case file != "Caddyfile":
+		source += "." + differences
+	}
+	body, err := os.ReadFile(filepath.Join(st.deploy, source))
+	if err != nil {
+		st.tb.Fatal(err)
+	}
+	if source != "dynamic-dns.dynamic" {
+		return string(body)
+	}
+	v := exampleValues(st.tb)
+	label := strings.TrimSuffix(v["SITE_HOST"], "."+v["SITE_DNS_ZONE"])
+	if v["SITE_HOST"] == v["SITE_DNS_ZONE"] {
+		label = "@"
+	}
+	return strings.Replace(string(body), "ZONE LABEL", v["SITE_DNS_ZONE"]+" "+label, 1)
+}
+
 // caddySet is the name the deploy gives the stage's set of Caddy's files for
-// the differences, local or public: a hash over each file's hash and name,
-// as sha256sum lists them.
+// the differences, local or public, a public environment having the
+// example's values: a hash over each file's hash and name, as sha256sum
+// lists them.
 func (st *stage) caddySet(differences string) string {
 	st.tb.Helper()
 	var list strings.Builder
 	for _, file := range caddyFiles {
-		source := file
-		if file != "Caddyfile" {
-			source += "." + differences
-		}
-		body, err := os.ReadFile(filepath.Join(st.deploy, source))
-		if err != nil {
-			st.tb.Fatal(err)
-		}
-		sum := sha256.Sum256(body)
+		sum := sha256.Sum256([]byte(st.caddyFile(file, differences)))
 		list.WriteString(hex.EncodeToString(sum[:]))
 		list.WriteString("  " + file + "\n")
 	}
