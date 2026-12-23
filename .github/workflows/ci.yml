@@ -226,15 +226,19 @@ jobs:
 
   # The whole stack on Swarm, from the production images, as local staging
   # runs it on the development machine (docs/deployment.md). The images are
-  # built once, here, and the deploy check and the browser tests each test
-  # them on a staging of their own at the same time. On main, the publish
-  # job pushes these same images: built again, they could differ, since
-  # base images are pinned by tag.
+  # built once, here (Caddy's, on a push, only when it cannot be pulled),
+  # and the deploy check and the browser tests each test them on a staging
+  # of their own at the same time. On main, the publish job pushes these
+  # same images: built again, they could differ, since base images are
+  # pinned by tag.
   staging-build:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
       docs_only: ${{ steps.scope.outputs.docs_only }}
+      # What the jobs that load the artifact compare it with. Only this job
+      # can set its outputs.
+      images_sha256: ${{ steps.images.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -245,18 +249,23 @@ jobs:
       - id: scope
         run: scripts/ci-docs-only >> "$GITHUB_OUTPUT"
       # Caddy's image takes about a minute to build and changes only with
-      # its Dockerfile, so it is kept in the cache, keyed by that file.
-      # scripts/build-images builds it only when it is not loaded. A job
-      # that fails saves nothing, and a pull request's cache serves that
-      # pull request alone: after a change to the file, other pull requests
-      # and main build Caddy until a staging-build job on main passes.
+      # its Dockerfile, so it is kept in the cache, keyed by that file, for
+      # pull requests, release-test and monitoring. scripts/build-images
+      # builds it only when it is not on the machine. A push, whose images
+      # are published, restores nothing from the cache: it only looks up
+      # whether the entry exists, and saves one if not. A job that fails
+      # saves nothing, and a pull request's cache serves that pull request
+      # alone: after a change to the file, other pull requests build Caddy
+      # until a staging-build job on main passes.
       - if: steps.scope.outputs.docs_only != 'true'
         id: caddy-image
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/caddy-image.tar
           key: caddy-image-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('deploy/Dockerfile.caddy') }}
-      - if: steps.scope.outputs.docs_only != 'true' && steps.caddy-image.outputs.cache-hit == 'true'
+          lookup-only: ${{ github.event_name == 'push' }}
+      # A lookup that finds the entry is a hit too, with no file to load.
+      - if: steps.scope.outputs.docs_only != 'true' && github.event_name == 'pull_request' && steps.caddy-image.outputs.cache-hit == 'true'
         run: docker load --quiet --input ~/caddy-image.tar
       # The build compiles the queries of the versions before it with sqlc,
       # which runs through go tool.
@@ -266,8 +275,9 @@ jobs:
           go-version-file: go.mod
           # A cache of its own: see the lint job.
           cache: false
-      # The newest Go cache a push to main saved: see the lint job.
-      - if: steps.scope.outputs.docs_only != 'true'
+      # The newest Go cache a push to main saved: see the lint job. A push,
+      # whose images are published, restores none and compiles sqlc anew.
+      - if: steps.scope.outputs.docs_only != 'true' && github.event_name == 'pull_request'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -275,6 +285,14 @@ jobs:
             ~/.cache/go-build
           key: go-staging-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
           restore-keys: go-staging-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-
+      # On a push, the Caddy tested is the published one, which environments
+      # run. When it cannot be pulled, because it is not published yet or
+      # the registry is down, the next step builds it.
+      - if: steps.scope.outputs.docs_only != 'true' && github.event_name == 'push'
+        run: |
+          caddy=nommie-caddy:$(sha256sum deploy/Dockerfile.caddy | cut -c1-12)
+          published=$(cat deploy/registry)/$caddy
+          if docker pull --quiet "$published"; then docker tag "$published" "$caddy"; fi
       # Without --allow-dirty, on a clean checkout: the build refuses
       # nothing and tags by the commit, the tags the test jobs look for.
       - if: steps.scope.outputs.docs_only != 'true'
@@ -284,6 +302,9 @@ jobs:
           docker save --output ~/images.tar "nommie-backend:$GITHUB_SHA" "nommie-frontend:$GITHUB_SHA" \
             "nommie-deployer:$GITHUB_SHA" "nommie-fakeidp:$GITHUB_SHA" \
             "nommie-caddy:$(sha256sum deploy/Dockerfile.caddy | cut -c1-12)"
+      - if: steps.scope.outputs.docs_only != 'true'
+        id: images
+        run: echo "sha256=$(sha256sum ~/images.tar | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       # On main, kept long enough for a failed publish job to be run again.
       - if: steps.scope.outputs.docs_only != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -328,6 +349,11 @@ jobs:
         with:
           name: images
           path: ~/images
+      # The file staging-build made, or the job fails before loading it.
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        env:
+          IMAGES_SHA256: ${{ needs.staging-build.outputs.images_sha256 }}
+        run: printf '%s  %s\n' "$IMAGES_SHA256" "$HOME/images/images.tar" | sha256sum --check --strict
       - if: needs.staging-build.outputs.docs_only != 'true'
         run: docker load --quiet --input ~/images/images.tar
       # The job tests the images staging-build made and no others: a
@@ -376,6 +402,11 @@ jobs:
         with:
           name: images
           path: ~/images
+      # The file staging-build made, or the job fails before loading it.
+      - if: needs.staging-build.outputs.docs_only != 'true'
+        env:
+          IMAGES_SHA256: ${{ needs.staging-build.outputs.images_sha256 }}
+        run: printf '%s  %s\n' "$IMAGES_SHA256" "$HOME/images/images.tar" | sha256sum --check --strict
       - if: needs.staging-build.outputs.docs_only != 'true'
         run: docker load --quiet --input ~/images/images.tar
       # As in staging-deploy.
@@ -525,12 +556,14 @@ jobs:
           cache: false
       - run: scripts/test e2e --publishing
 
-  # Publishes the images staging-build built and the staging jobs tested,
+  # Publishes the images staging-build made and the staging jobs tested,
   # once every other job has passed: an image in the registry is the proof
   # that CI passed, which the deployer asks for before it deploys. It builds
   # nothing. A tag in the registry is written once (scripts/publish-images).
+  # It needs staging-build by name, though staging waits on it, because a
+  # job reads the outputs of its direct needs alone.
   publish:
-    needs: [scope, checks, vulnerabilities, staging, release-test, release-publishing]
+    needs: [scope, checks, vulnerabilities, staging-build, staging, release-test, release-publishing]
     if: github.event_name == 'push' && needs.scope.outputs.docs_only == 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -545,6 +578,11 @@ jobs:
         with:
           name: images
           path: ~/images
+      # The file staging-build made and the staging jobs tested, or the job
+      # fails before loading it.
+      - env:
+          IMAGES_SHA256: ${{ needs.staging-build.outputs.images_sha256 }}
+        run: printf '%s  %s\n' "$IMAGES_SHA256" "$HOME/images/images.tar" | sha256sum --check --strict
       - run: docker load --quiet --input ~/images/images.tar
       # Asked anonymously, the registry denies a package that is private or
       # does not exist yet, and a denied answer stops a push: so the
