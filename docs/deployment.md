@@ -132,11 +132,11 @@ nothing uses it.
 | `cloudflare_api_token` | Caddy |
 
 The backends connect as `nommie_app`, which reads and writes rows, may only
-read some tables, and can do nothing else (`docs/architecture.md`). On every
-run the migration step sets its password and rights afresh and clears the
-settings made on the role. `database_password` is printable ASCII: the
-migration step refuses any other, and the deploy fails with the old backends
-serving.
+read some tables, and can do nothing else (`docs/architecture.md`). Of the
+server's databases it can connect to `nommie` alone. On every run the
+migration step sets its password and rights afresh and clears the settings
+made on the role. `database_password` is printable ASCII: the migration step
+refuses any other, and the deploy fails with the old backends serving.
 
 The migration step connects as `nommie`, and so does the deploy, which needs
 no secret for it ("The deploy's report"). `nommie` owns the schema, and is
