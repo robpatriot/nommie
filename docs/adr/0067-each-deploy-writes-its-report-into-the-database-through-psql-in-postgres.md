@@ -1,6 +1,6 @@
 # 67. Each deploy writes its report into the database, through psql in Postgres
 
-Status: accepted, on 2026-12-22
+Status: accepted, on 2026-12-22; amended on 2026-12-23
 
 ## Context
 Whether a deploy ran, how it ended, and where the environment then stood
@@ -23,7 +23,10 @@ person or by the poller, on every environment, runs
   poller does not report between deploys.
 - The report replaces the one row of `deploy_report`. It is written with
   `psql` run in Postgres's own container through `docker exec`, signed in as
-  the restricted role `nommie_app`. The Postgres image trusts any
+  the schema's owner, `nommie`; the deploy reads the schema record the same
+  way. The restricted role only reads the report, and a deploy should not
+  depend on the settings of a role that its own migration step is about to
+  set. The Postgres image trusts any
   connection made inside its container (`local all all trust`, written when
   the volume is first set up), so the deployer needs no client and no
   password. Every value is a `psql` variable, quoted by `psql`.
@@ -48,7 +51,8 @@ person or by the poller, on every environment, runs
 - **A Postgres client in the deployer's image, with the database's
   password.** Weight in the image, and a secret handed to it, for what
   `docker exec` already reaches.
-- **`psql` as the schema's owner.** More rights than writing one row needs.
+- **`psql` as the restricted role `nommie_app`.** It only reads the
+  report, and the deploy would depend on that role's settings.
 - **Writing the report before releasing the lock,** so that no other
   deploy could write in between: a stop during a slow report would leave
   the lock held.

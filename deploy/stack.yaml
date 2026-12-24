@@ -35,17 +35,20 @@ services:
     # adopted by Postgres, which takes one that fails for a crashed child.
     init: true
     environment:
-      # The owner of the schema, which only the migration step connects as.
-      # The password is taken only when the volume is new.
+      # The owner of the schema, which only the migration step and the deploy
+      # sign in as: the deploy through psql in this container, with no
+      # password. The password is taken only when the volume is new.
       POSTGRES_USER: nommie
       POSTGRES_PASSWORD_FILE: /run/secrets/database_owner_password
       POSTGRES_DB: nommie
     secrets:
       - database_owner_password
-    # The deploy stores its report through psql in this container, as the
-    # restricted role (deploy/scripts/deploy). It relies on the image's
+    # The deploy stores its report (deploy/scripts/deploy) and reads the
+    # schema record (deploy/scripts/environment-state) through psql in this
+    # container, as the owner. Both rely on the image's
     # `local all all trust`, written when the volume is first set up: a
-    # change to how local connections sign in stops the report being stored.
+    # change to how local connections sign in stops every deploy, which
+    # cannot go on without the record, and its report being stored.
     healthcheck:
       # Over TCP, not the socket: while a new volume is being set up the
       # image runs a temporary server on the socket alone.
@@ -63,7 +66,8 @@ services:
   backend:
     image: ${IMAGE_PREFIX?}nommie-backend:${IMAGE_TAG:?}
     environment:
-      # The restricted role, which reads and writes rows and nothing else.
+      # The restricted role, which works on rows alone, and may only read
+      # some tables (docs/architecture.md).
       DATABASE_URL: postgres://nommie_app@postgres:5432/nommie
       DATABASE_PASSWORD_FILE: /run/secrets/database_password
       GOOGLE_CLIENT_SECRET_FILE: /run/secrets/google_client_secret

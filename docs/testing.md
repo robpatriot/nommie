@@ -180,10 +180,11 @@ exit codes.
     connection need this.
 - Both connect as the restricted role the backend connects as,
   `nommie_app`, so a query that needs more rights fails here and not on
-  staging. A test's own statement that changes the schema, a trigger
-  included, or writes `goose_db_version` goes through `testdb.Owner`, a
-  pool for the owner on a `testdb.New` database; the code under test never
-  does. The fixture's schema is readable by every role.
+  staging. A test's own statement goes through `testdb.Owner`, a pool for
+  the owner on a `testdb.New` database, when it changes the schema, a
+  trigger included, writes `deploy_report`, `schema_record` or
+  `goose_db_version`, or updates or deletes rows of `admin_audit`; the code
+  under test never does. The fixture's schema is readable by every role.
 - A role belongs to the whole server, which every checkout's runs share. A
   test that needs a role of its own gives it a random name and drops it when
   it ends; none touches `nommie_app` beyond what the migration step does.

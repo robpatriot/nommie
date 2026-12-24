@@ -11,17 +11,18 @@ import (
 	"pgregory.net/rapid"
 
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
+	"github.com/robpatriot/nommie/internal/testdb"
 )
 
 func (p *gamer) deployReport() (*nommiev1.GetDeployReportResponse, error) {
 	return gcall(p, p.g.adminClient().GetDeployReport, &nommiev1.GetDeployReportRequest{})
 }
 
-// storeDeployReport writes the one row as a deploy does, replacing any row
-// there.
+// storeDeployReport writes the one row as a deploy does, as the schema's
+// owner, replacing any row there.
 func (g *gameEnv) storeDeployReport(startedBy string, exitCode int, tag, version, status string, finishedAt time.Time) {
 	g.t.Helper()
-	_, err := g.acc.pool.Exec(g.t.Context(), `
+	_, err := testdb.Owner(g.t, g.acc.pool).Exec(g.t.Context(), `
 		INSERT INTO deploy_report (finished_at, started_by, exit_code, tag, version, status)
 		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (only_row) DO UPDATE SET

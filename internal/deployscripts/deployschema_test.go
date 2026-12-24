@@ -131,7 +131,7 @@ func TestDeployGoesOnWhenTheSchemaServes(t *testing.T) {
 }
 
 // Criterion 7: the schema record is read through psql in Postgres's container
-// as nommie_app, before the migration job runs.
+// as nommie, before the migration job runs.
 func TestDeployReadsTheSchemaRecordBeforeTheMigration(t *testing.T) {
 	t.Parallel()
 	for _, environment := range environments {
@@ -149,7 +149,7 @@ func TestDeployReadsTheSchemaRecordBeforeTheMigration(t *testing.T) {
 				return string(body)
 			}
 			args := strings.Split(read("args"), "\n")
-			for flag, value := range map[string]string{"-U": "nommie_app", "-d": "nommie"} {
+			for flag, value := range map[string]string{"-U": "nommie", "-d": "nommie"} {
 				if i := slices.Index(args, flag); i < 0 || i+1 >= len(args) || args[i+1] != value {
 					t.Errorf("arguments %q; want %s %s", args, flag, value)
 				}
@@ -215,6 +215,7 @@ func TestDeployRefusesWhenTheSchemaRecordCannotBeRead(t *testing.T) {
 	for _, environment := range environments {
 		for name, fault := range map[string][2]string{
 			"psql fails":            {"DOCKER_SCHEMA_RECORD_FAIL", "psql: error: the server closed the connection"},
+			"a role is missing":     {"DOCKER_SCHEMA_RECORD_FAIL", `psql: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  role "nommie_app" does not exist`},
 			"no Postgres container": {"DOCKER_POSTGRES_CONTAINERS", "0"},
 			"two containers":        {"DOCKER_POSTGRES_CONTAINERS", "2"},
 			"Docker cannot list":    {"DOCKER_POSTGRES_PS_FAIL", "the listing fails"},
@@ -234,29 +235,22 @@ func TestDeployRefusesWhenTheSchemaRecordCannotBeRead(t *testing.T) {
 }
 
 // Criteria 8 and 20, with the plan's notes: a database with no schema record,
-// one never migrated included, which has no nommie_app to sign in as, is no
-// refusal.
+// one never migrated included, is no refusal.
 func TestDeployTakesNoRecordForNone(t *testing.T) {
 	t.Parallel()
-	const noRole = `psql: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  role "nommie_app" does not exist`
 	for _, environment := range environments {
-		for name, fail := range map[string]string{"no table or row": "", "no role yet": noRole} {
-			t.Run(environment+", "+name, func(t *testing.T) {
-				t.Parallel()
-				target := svBuild{tag: deployTag, at: svAt(5), boundary: svAt(5), name: "none", reason: "first-migration"}
-				st := svDeploy(t, environment, nil, target, nil)
-				if fail != "" {
-					st.eng.set("DOCKER_SCHEMA_RECORD_FAIL", fail)
-				}
-				res := st.deployRun(environment, "REGISTRY_TIMEOUT=3")
-				if res.code != 0 {
-					t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-				}
-				if stacks := st.stacksDeployed(); indexOf(stacks, "nommie-"+environment+"-migrate") < 0 {
-					t.Errorf("stacks deployed %v; want the migration run", stacks)
-				}
-			})
-		}
+		t.Run(environment, func(t *testing.T) {
+			t.Parallel()
+			target := svBuild{tag: deployTag, at: svAt(5), boundary: svAt(5), name: "none", reason: "first-migration"}
+			st := svDeploy(t, environment, nil, target, nil)
+			res := st.deployRun(environment, "REGISTRY_TIMEOUT=3")
+			if res.code != 0 {
+				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+			}
+			if stacks := st.stacksDeployed(); indexOf(stacks, "nommie-"+environment+"-migrate") < 0 {
+				t.Errorf("stacks deployed %v; want the migration run", stacks)
+			}
+		})
 	}
 }
 

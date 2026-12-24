@@ -26,8 +26,11 @@ Postgres ◄──────────────────────�
 - Any number of server processes can run against one database. They tell
   each other "this game changed" through Postgres and share nothing else.
 - The server connects to Postgres as `nommie_app`, which may read and write
-  the rows of every table, less two it may only read, and nothing else. Only
-  the migration step connects as the schema's owner, `nommie`. Every credential is read from a file
+  the rows of every table, with these exceptions, and nothing else: it may
+  only insert into and read `admin_audit`, and only read `deploy_report`,
+  `schema_record` and `goose_db_version`. Two things connect as the schema's
+  owner, `nommie`: the migration step, and the deploy, through `psql` in
+  Postgres's own container. Every credential is read from a file
   that a `_FILE` setting names, in every environment
   (`internal/config`).
 

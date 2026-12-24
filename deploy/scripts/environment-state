@@ -107,8 +107,9 @@ image_record() {
 
 # schema_record [SECONDS] prints the schema record of the environment's
 # database, or nothing when it has none: a database made before the table, or
-# not yet migrated, when the restricted role is missing too. It fails, with
-# the reason in one line on standard error, when Postgres's container cannot be asked.
+# not yet migrated. It asks as the schema's owner, nommie, which every
+# database has. It fails, with the reason in one line on standard error, when
+# Postgres's container cannot be asked.
 # SECONDS bounds each of its two questions, 10 when not given.
 schema_record() {
   local limit=${1:-10} service=nommie-${env_name}_postgres ids errors out failed=0
@@ -119,7 +120,7 @@ schema_record() {
   # Standard error is kept apart: Postgres may print a warning beside the row.
   errors=$(mktemp)
   out=$(timeout "$limit" docker exec -i "$ids" \
-    psql -X -q -A -t -F ' ' -v ON_ERROR_STOP=1 -U nommie_app -d nommie 2>"$errors" <<'SQL'
+    psql -X -q -A -t -F ' ' -v ON_ERROR_STOP=1 -U nommie -d nommie 2>"$errors" <<'SQL'
 SELECT to_regclass('public.schema_record') IS NOT NULL AS found \gset
 \if :found
 SELECT tag, commit_time, boundary_time, boundary_name, reason,
@@ -128,9 +129,6 @@ FROM schema_record;
 \endif
 SQL
   ) || failed=$?
-  # The first migration step makes the role, so a database without it has
-  # never been migrated.
-  if ((failed)) && grep -qF 'role "nommie_app" does not exist' "$errors"; then failed=0 out=; fi
   if ((failed == 0)) && [[ -z $out || $out =~ $record_form ]]; then
     rm -f "$errors"
     [ -z "$out" ] || echo "$out"
