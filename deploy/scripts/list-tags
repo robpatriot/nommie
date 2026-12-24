@@ -92,7 +92,8 @@ if [ "$status" = 401 ] && [[ $challenge =~ ^[Bb]earer\  ]]; then
   fi
   query=(--data-urlencode "scope=$scope")
   [ -z "$service" ] || query+=(--data-urlencode "service=$service")
-  token_status=$(curl --silent --get --max-time 30 --output "$work/token" --write-out '%{http_code}' \
+  # The registry names this address, and the credentials go to it.
+  token_status=$(curl --silent --get --proto "=https,$scheme" --max-time 30 --output "$work/token" --write-out '%{http_code}' \
     --config <(printf '%s\n' "$config") "${query[@]}" "$realm") || token_status=000
   case $token_status in
     200) ;;

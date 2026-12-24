@@ -35,9 +35,10 @@ services:
     # adopted by Postgres, which takes one that fails for a crashed child.
     init: true
     environment:
-      # The owner of the schema, which only the migration step and the deploy
-      # sign in as: the deploy through psql in this container, with no
-      # password. The password is taken only when the volume is new.
+      # The superuser of the database server, which the image creates, and the
+      # owner of the schema. Only the migration step and the deploy sign in as
+      # it: the deploy through psql in this container, with no password. The
+      # password is taken only when the volume is new.
       POSTGRES_USER: nommie
       POSTGRES_PASSWORD_FILE: /run/secrets/database_owner_password
       POSTGRES_DB: nommie
@@ -45,7 +46,7 @@ services:
       - database_owner_password
     # The deploy stores its report (deploy/scripts/deploy) and reads the
     # schema record (deploy/scripts/environment-state) through psql in this
-    # container, as the owner. Both rely on the image's
+    # container, as that superuser. Both rely on the image's
     # `local all all trust`, written when the volume is first set up: a
     # change to how local connections sign in stops every deploy, which
     # cannot go on without the record, and its report being stored.

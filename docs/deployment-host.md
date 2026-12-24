@@ -9,6 +9,15 @@ this file is about the host underneath.
 - **Linux with Docker,** with Swarm on and kept to the host by the
   `docker swarm init` in `docs/deployment.md`. Swarm changes the Docker
   daemon for everything on the host, not only for Nommie.
+- **Security updates,** for the operating system and for Docker, installed
+  as they come out. A new Docker or kernel needs a restart, which takes the
+  site down for that time.
+- **SSH by key alone,** where the host has SSH: `PasswordAuthentication no`
+  and `KbdInteractiveAuthentication no` in its configuration, which
+  `sudo sshd -T | grep -i authentication` shows as they are in effect, and
+  no `Match` block, which that command leaves out, turning either back on. An
+  account that can use Docker is root on the host, so every such account's
+  key is guarded as root's.
 - **A firewall that drops UDP port 4789 from outside,** the one port that
   needs it ("Ports", below).
 - **Addresses free for Swarm's networks.** Every network of the stacks is a
@@ -55,8 +64,18 @@ it. Only 4789 needs the firewall.
   reaches it. A deploy from another machine reaches the socket over SSH
   ("What the host may offer", below).
   - *Covered:* Docker keeps it on its Unix socket unless told otherwise.
+    To check, `sudo ss -ltnp | grep dockerd` shows what the daemon listens
+    on over TCP: Swarm's 2377 and 7946 on `127.0.0.1`, and nothing on 2375
+    or 2376, the API's usual ports.
 
 A public environment's stacks publish no other port.
+
+A port a container publishes is not covered by a firewall such as `ufw`:
+Docker's own rules let its traffic in before `ufw`'s are read, so the port
+is open whatever `ufw status` says. Publish only what may be reached from
+outside, and close anything else in front of the host, at the router or the
+provider's firewall, or in Docker's `DOCKER-USER` chain. Check from another
+machine, not from the host.
 
 ## What the host is not asked for
 

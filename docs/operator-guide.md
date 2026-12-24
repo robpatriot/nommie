@@ -212,6 +212,12 @@ first (Google, Cloudflare). About a minute down.
    ```
    name=google_client_secret
    ```
+
+   A new database password, either one, is generated, never made up:
+
+   ```
+   head -c 32 /dev/urandom | base64
+   ```
 2. For `database_owner_password` alone, set the new password in Postgres
    first, while the site runs: Postgres takes the secret only when its
    volume is new. Find the id of the Postgres container:
@@ -346,7 +352,10 @@ docker run --rm -i -v /var/run/docker.sock:/var/run/docker.sock \
    docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
    ```
 2. At Cloudflare, an API token limited to the site's zone, with Zone Read
-   and DNS Edit: the environment's own, not another's.
+   and DNS Edit: the environment's own, not another's. A token's narrowest
+   scope is a whole zone, so whoever holds it can change every name there:
+   the site is best in a zone, normally a domain, that holds no mail and no
+   other site.
 3. At Google, an OAuth client of the web type, with the redirect address
    `https://<the site's name>/api/auth/callback/google`.
 4. The values: copy `deploy/public.env.example`, from the repository, to
@@ -363,10 +372,18 @@ docker run --rm -i -v /var/run/docker.sock:/var/run/docker.sock \
    outbound address. For a host whose address is fixed, or whose outbound
    connections leave from another, write `manual` and set the record at
    Cloudflare by hand to the host's address.
-5. The four secrets, each pasted at a silent prompt, so that it is never
-   written to a file or the shell's history, and holds no newline.
-   `database_password` is printable ASCII: letters, digits, spaces and the
-   usual punctuation, with no accents. The first deploy fails with any other:
+5. The four secrets. Generate each of the two database passwords, never
+   the same one twice, with:
+
+   ```
+   head -c 32 /dev/urandom | base64
+   ```
+
+   The other two come from steps 2 and 3. Each is pasted at a silent prompt,
+   so that it is never written to a file or the shell's history, and holds
+   no newline. `database_password` is printable ASCII: letters, digits,
+   spaces and the usual punctuation, with no accents. The first deploy fails
+   with any other:
 
    ```
    for name in database_owner_password database_password google_client_secret cloudflare_api_token; do
