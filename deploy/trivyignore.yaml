@@ -1,0 +1,230 @@
+# Vulnerabilities scripts/scan-images leaves out, each looked at and with
+# nothing to do about it yet. An entry holds for the versions it names and
+# until its date, at most 90 days away: after either, the scan reports it
+# again. scripts/check-images checks this layout:
+#
+#   - id: CVE-2026-0001
+#     purls:
+#       - pkg:golang/stdlib@v1.24.6
+#     expired_at: 2026-01-31
+#     statement: Why nothing is done, on one line.
+vulnerabilities:
+  - id: CVE-2025-61726
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2025-61729
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2025-68121
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-107494
+    purls:
+      - pkg:apk/alpine/libcrypto3@3.5.9-r0
+      - pkg:apk/alpine/libssl3@3.5.9-r0
+    expired_at: 2027-01-31
+    statement: Grafana's image. The fault is in OpenSSL's QUIC, which Grafana does not use.
+  - id: CVE-2026-111943
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-124709
+    purls:
+      - pkg:apk/alpine/libcrypto3@3.5.9-r0
+      - pkg:apk/alpine/libssl3@3.5.9-r0
+    expired_at: 2027-01-31
+    statement: Grafana's image. The fault is in OpenSSL's QUIC, which Grafana does not use.
+  - id: CVE-2026-124747
+    purls:
+      - pkg:apk/alpine/busybox-binsh@1.37.0-r31
+      - pkg:apk/alpine/busybox@1.37.0-r31
+      - pkg:apk/alpine/ssl_client@1.37.0-r31
+    expired_at: 2027-01-31
+    statement: Grafana's image. Its health check calls wget over http on loopback; the shell, FTP and httpd faults are not reached.
+  - id: CVE-2026-140044
+    purls:
+      - pkg:apk/alpine/busybox-binsh@1.37.0-r31
+      - pkg:apk/alpine/busybox@1.37.0-r31
+      - pkg:apk/alpine/ssl_client@1.37.0-r31
+    expired_at: 2027-01-31
+    statement: Grafana's image. Its health check calls wget over http on loopback; the shell, FTP and httpd faults are not reached.
+  - id: CVE-2026-150246
+    purls:
+      - pkg:deb/ubuntu/login@4.13%2Bdfsg1-4ubuntu3.2
+      - pkg:deb/ubuntu/passwd@4.13%2Bdfsg1-4ubuntu3.2
+    expired_at: 2027-01-31
+    statement: Alloy's image. It needs a local user in the container, where nobody signs in.
+  - id: CVE-2026-21728
+    purls:
+      - pkg:golang/github.com/grafana/tempo@v1.5.1-0.20260910130453-bcfe9f230c1d
+    expired_at: 2027-01-31
+    statement: Grafana's Tempo plugin. The fault is in a Tempo server, which nothing here runs.
+  - id: CVE-2026-25679
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-27145
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-28377
+    purls:
+      - pkg:golang/github.com/grafana/tempo@v1.5.1-0.20260910130453-bcfe9f230c1d
+    expired_at: 2027-01-31
+    statement: Grafana's Tempo plugin. The fault is in a Tempo server, which nothing here runs.
+  - id: CVE-2026-32280
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-32281
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-32283
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-33811
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-33814
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-33818
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-38754
+    purls:
+      - pkg:apk/alpine/busybox-binsh@1.37.0-r31
+      - pkg:apk/alpine/busybox@1.37.0-r31
+      - pkg:apk/alpine/ssl_client@1.37.0-r31
+    expired_at: 2027-01-31
+    statement: Grafana's image. Its health check calls wget over http on loopback; the shell, FTP and httpd faults are not reached.
+  - id: CVE-2026-39820
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-39821
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-39822
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-39836
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-42499
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-42504
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-56853
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-56858
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-56859
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-56860
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-56862
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-78667
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-78669
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-97031
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    expired_at: 2027-03-24
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code.
+  - id: CVE-2026-97044
+    purls:
+      - pkg:golang/golang.org/x/net@v0.62.0
+      - pkg:golang/golang.org/x/net@v0.63.0
+      - pkg:golang/stdlib@v1.24.6
+      - pkg:golang/stdlib@v1.26.10
+      - pkg:golang/stdlib@v1.27.3
+      - pkg:golang/stdlib@v1.27.4
+    expired_at: 2027-01-31
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code; and Loki, logcli, Alloy and Grafana, none reachable from the internet; waits for their next releases.
+  - id: CVE-2026-97048
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+      - pkg:golang/stdlib@v1.26.10
+      - pkg:golang/stdlib@v1.27.3
+      - pkg:golang/stdlib@v1.27.4
+    expired_at: 2027-01-31
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code; and Loki, logcli, Alloy and Grafana, none reachable from the internet; waits for their next releases.
+  - id: CVE-2026-97049
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+      - pkg:golang/stdlib@v1.26.10
+      - pkg:golang/stdlib@v1.27.3
+      - pkg:golang/stdlib@v1.27.4
+    expired_at: 2027-01-31
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code; and Loki, logcli, Alloy and Grafana, none reachable from the internet; waits for their next releases.
+  - id: CVE-2026-97050
+    purls:
+      - pkg:golang/stdlib@v1.27.3
+      - pkg:golang/stdlib@v1.27.4
+    expired_at: 2027-01-31
+    statement: Grafana, on local staging alone; waits for its next release.
+  - id: CVE-2026-97053
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+      - pkg:golang/stdlib@v1.26.10
+      - pkg:golang/stdlib@v1.27.3
+      - pkg:golang/stdlib@v1.27.4
+    expired_at: 2027-01-31
+    statement: Postgres's gosu, which govulncheck finds calls none of the vulnerable code; and Loki, logcli, Alloy and Grafana, none reachable from the internet; waits for their next releases.

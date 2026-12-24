@@ -1,6 +1,6 @@
 # 47. Images are not pinned by digest
 
-Status: accepted, on 2026-12-17
+Status: superseded by 69
 
 ## Context
 `docker stack deploy --resolve-image always` asks the registry for each

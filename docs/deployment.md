@@ -40,6 +40,8 @@ checkout serve local staging, CI and emergencies.
 | `scripts/publish-images <commit>`, `scripts/publish-version <version>` | Publish a commit's images, and add a version to them; run by CI |
 | `scripts/test e2e` | Resets local staging, starts it with two backends and runs the end-to-end tests: `--deploy` the staging check alone, `--browser` the browser test alone; `--release`, named alone, deploys versions; `--publishing`, named alone, tests the publishing scripts and starts no staging (`docs/testing.md`) |
 | `scripts/check-environments` | Checks that the stacks differ only where they may; `scripts/lint` runs it |
+| `scripts/check-images` | Checks that every image is named by its digest and that the versions agree; `scripts/lint` runs it |
+| `scripts/scan-images` | Looks for known vulnerabilities in the images published and run; the workflow `scan.yml` runs it |
 | `scripts/check-removals [base]` | Checks that the queries of the highest full version, or of the base named, compile against the schema; `scripts/lint` runs it |
 | `scripts/schema-record` | Prints which earlier versions the working tree's schema serves; `scripts/build-images` runs it (`docs/schema.md`) |
 | `deploy/scripts/serves` | Says whether a deploy's schema serves the backend running and the target; a deploy and the poller run it |
@@ -155,8 +157,10 @@ with them. `reset` removes them.
 
 `nommie-caddy` is Caddy with two plugins: the Cloudflare DNS provider, for
 the DNS challenge, and dynamic DNS, which keeps the site's record on the
-connection's address where `SITE_DNS_RECORD` is `dynamic`. `deploy/Dockerfile.caddy` pins every version; update
-them by hand, since Dependabot does not cover it. The image is tagged with
+connection's address where `SITE_DNS_RECORD` is `dynamic`. `deploy/Dockerfile.caddy` pins every version but those of
+Alpine's packages, which are current when it is built. Dependabot
+updates Caddy; update the plugins, and the libraries the file replaces, by
+hand. The image is tagged with
 the first twelve characters of the file's SHA-256, not the commit, so a
 deploy replaces Caddy, dropping every connection, only when the image or
 Caddy's environment changed. On a push to `main`, CI takes the published
@@ -232,8 +236,17 @@ unless `--allow-dirty` is given, which tags the images
 `GET /api/version` (`docs/api.md`). So no image claims a commit it was not
 built from, and each dirty build has a name of its own, without which Swarm
 would not update a service. `scripts/staging up` passes it. No image is
-tagged `latest`. The Go, Node and pnpm versions come from `go.mod`, `.nvmrc`
-and `web/package.json`.
+tagged `latest`.
+
+Every image a Dockerfile builds on is named by its tag and digest, so its
+contents change only with a commit. Those run as their publishers make them,
+Postgres and monitoring's, are named in `deploy/Dockerfile.upstream`, which is
+never built: Dependabot updates it, `deploy/scripts/upstream <name>` prints a
+line's image, and the scripts pass it to the stack and Compose files. A changed
+line replaces that service at the next deploy, so an update of Postgres
+restarts it. pnpm's version comes from `web/package.json`, and the build
+installs it only if it has the hash in `web/pnpm-lock.yaml`.
+`docs/development.md` says how updates and vulnerabilities are handled.
 
 The images are built at once, from the list in `deploy/images.hcl`. The two
 Go builds share BuildKit caches of modules and compiled packages, as do all

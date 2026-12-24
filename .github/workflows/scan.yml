@@ -1,0 +1,39 @@
+name: Scan
+
+# Looks for known vulnerabilities in the published images and in those the
+# environments run (scripts/scan-images). It blocks no merge and no publish: a
+# fix often exists for a library before any image has it, and a gate would then
+# stop unrelated work. A failed run means something new, or an entry of
+# deploy/trivyignore.yaml that is due another look.
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  # Once CI has published a merge's images.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    # The event is checked too: a pull request's branch may be called main.
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    # On the job, not the workflow: a run that skips it cancels no scan.
+    concurrency:
+      group: scan
+      cancel-in-progress: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # The head of main, whatever started the run, with the commits the
+      # script looks through for the newest published images.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+          fetch-depth: 50
+      - run: scripts/scan-images

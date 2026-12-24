@@ -218,6 +218,7 @@ func TestPollerServiceOfPublicStack(t *testing.T) {
 	deployDir := filepath.Join(repoRoot(t), "deploy")
 	readFiles(t, repoRoot(t), "deploy/stack.yaml", "deploy/stack.public.yaml")
 	values := publicExampleValues(t, deployDir)
+	postgres := upstreamImage(t, "postgres")
 	for _, accepts := range []string{values["SITE_ACCEPTS"], "candidates"} {
 		t.Run("accepts "+accepts, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
@@ -234,7 +235,8 @@ func TestPollerServiceOfPublicStack(t *testing.T) {
 				"IMAGE_PREFIX=registry.example.test/owner/", "IMAGE_TAG=0123abc", "CADDY_TAG=caddytag",
 				"BACKEND_REPLICAS=1", "STACK=nommie-staging", "DIFFERENCES=public",
 				"DEPLOY_ENVIRONMENT=staging",
-				"POLLER_REPLICAS=1")
+				"POLLER_REPLICAS=1",
+				"POSTGRES_IMAGE="+postgres)
 			cmd.WaitDelay = 5 * time.Second
 			out, err := cmd.CombinedOutput()
 			if err != nil {

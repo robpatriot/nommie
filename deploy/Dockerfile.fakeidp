@@ -1,10 +1,7 @@
-# check=skip=InvalidDefaultArgInFrom
-# The version arguments have no default on purpose: scripts/build-images passes them.
 # The fake identity provider, for local staging alone. Its flags are given
 # where it is deployed, not here. scripts/build-images builds it from the
-# repository root and passes the Go version from go.mod.
-ARG GO_VERSION
-FROM golang:${GO_VERSION} AS build
+# repository root. The Go version is go.mod's (scripts/check-images).
+FROM golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 # Nothing downloads the modules first: go.mod also lists the development
@@ -17,7 +14,7 @@ RUN --mount=type=cache,id=nommie-go-mod,target=/go/pkg/mod \
     --mount=type=cache,id=nommie-go-build,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath -o /out/ ./cmd/fakeidp
 
-FROM gcr.io/distroless/static-debian13:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 # Links the image, once published, to its repository.
 LABEL org.opencontainers.image.source="https://github.com/robpatriot/nommie"
 COPY --from=build /out/fakeidp /usr/local/bin/fakeidp

@@ -11,8 +11,6 @@ variable "COMMIT_TIME" {}
 # images carry both.
 variable "SERVES_FROM" {}
 variable "TAGS_AS_HELD" {}
-variable "GO_VERSION" {}
-variable "NODE_VERSION" {}
 variable "PNPM_VERSION" {}
 variable "CADDY_TAG" {}
 # Empty for local images; the registry prefix, ending in a slash, for the
@@ -25,7 +23,7 @@ variable "IMAGE_PREFIX" {}
 target "backend" {
   context    = "."
   dockerfile = "deploy/Dockerfile.backend"
-  args       = { GO_VERSION = GO_VERSION, COMMIT = IMAGE_TAG, COMMIT_TIME = COMMIT_TIME, SERVES_FROM = SERVES_FROM, TAGS_AS_HELD = TAGS_AS_HELD }
+  args       = { COMMIT = IMAGE_TAG, COMMIT_TIME = COMMIT_TIME, SERVES_FROM = SERVES_FROM, TAGS_AS_HELD = TAGS_AS_HELD }
   tags       = ["${IMAGE_PREFIX}nommie-backend:${IMAGE_TAG}"]
   output     = ["type=docker"]
 }
@@ -43,7 +41,6 @@ target "deployer" {
 target "fakeidp" {
   context    = "."
   dockerfile = "deploy/Dockerfile.fakeidp"
-  args       = { GO_VERSION = GO_VERSION }
   tags       = ["nommie-fakeidp:${IMAGE_TAG}"]
   output     = ["type=docker"]
 }
@@ -51,7 +48,7 @@ target "fakeidp" {
 target "frontend" {
   context    = "."
   dockerfile = "deploy/Dockerfile.frontend"
-  args       = { NODE_VERSION = NODE_VERSION, PNPM_VERSION = PNPM_VERSION }
+  args       = { PNPM_VERSION = PNPM_VERSION }
   tags       = ["${IMAGE_PREFIX}nommie-frontend:${IMAGE_TAG}"]
   output     = ["type=docker"]
 }

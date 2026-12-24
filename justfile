@@ -37,7 +37,7 @@ db-up:
 
 # Stop Postgres, for every checkout. Its data is kept.
 db-down:
-    docker compose -f deploy/compose.yaml -f deploy/compose.dev.yaml down
+    @scripts/databases down
 
 # Recreate Postgres from this checkout's compose files, ending every
 # checkout's connections. Its data is kept. The one way a changed setting of

@@ -4,7 +4,8 @@
 # version still compile against the schema (the rule for removals), the front end
 # (formatting, lint and type checking, and that its production build holds
 # no development-only modules), that the environments' stacks differ only
-# where they may, then the paths named in the agent documentation. The golangci-lint version is pinned in
+# where they may, that every image is
+# named by its digest and the versions agree, then the paths named in the agent documentation. The golangci-lint version is pinned in
 # .golangci-lint-version and Buf's in .buf-version; a different installed
 # version is an error, so local and CI results cannot differ.
 set -eu
@@ -39,5 +40,7 @@ done
 scripts/check-prod-build
 
 scripts/check-environments
+
+scripts/check-images
 
 scripts/check-doc-paths

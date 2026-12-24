@@ -1,0 +1,17 @@
+# The images Nommie runs as their publishers make them. This file is never
+# built: it is a list, in the one form Dependabot can both find and update,
+# since it reads no stack file. deploy/scripts/upstream prints a line's image
+# by its name after AS, and the scripts pass it to the stack and Compose files.
+#
+# A changed line replaces that service at the next deploy: Postgres restarts.
+
+FROM postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579 AS postgres
+
+# Monitoring. Loki and logcli, which reads its logs, keep one version.
+FROM grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e AS loki
+FROM grafana/logcli:3.7.11@sha256:b8a8b85ae2c00942a55af065e0c8e38c57f05f868966b7815b0ea3708b93a367 AS logcli
+FROM grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74 AS alloy
+FROM grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2 AS grafana
+
+# The scanner of scripts/scan-images. No environment runs it.
+FROM aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 AS trivy

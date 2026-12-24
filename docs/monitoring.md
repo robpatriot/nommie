@@ -189,9 +189,8 @@ Grafana afresh.
 ## Updating an image
 
 The images are the stock `grafana/loki`, `grafana/alloy` and
-`grafana/grafana`, pinned by version in `deploy/monitoring.yaml`. Grafana's
-is the full image: the `-slim` tags lack the Loki plugin, and the
-`-distroless` ones the shell its entrypoint and health check need. Dependabot does not read that file, so
-they are updated by hand: change the version there, then run `up`. `logs`
-runs `grafana/logcli` at the version of Loki's image, read from the same
-file.
+`grafana/grafana`, named in `deploy/Dockerfile.upstream`, as is the
+`grafana/logcli` that `logs` runs, at Loki's version. Grafana's is the full
+image: the `-slim` tags lack the Loki plugin, and the `-distroless` ones the
+shell its entrypoint and health check need. Dependabot proposes updates; once
+one is merged, run `up`.

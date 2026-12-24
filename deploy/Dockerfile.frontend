@@ -1,21 +1,31 @@
-# check=skip=InvalidDefaultArgInFrom
-# The version arguments have no default on purpose: scripts/build-images passes them.
 # The publish step: the front end's build, and the copy of it into the volume
 # Caddy serves. scripts/build-images builds it from the repository root and
-# passes the Node version from .nvmrc and pnpm's from web/package.json.
-ARG NODE_VERSION
-FROM node:${NODE_VERSION}-slim AS build
+# passes pnpm's version from web/package.json. Node's major version is
+# .nvmrc's (scripts/check-images).
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS build
 ARG PNPM_VERSION
-# This Node ships without corepack, so pnpm is installed at the version
-# package.json names.
-RUN npm install --global --no-fund --no-audit "pnpm@${PNPM_VERSION}"
+WORKDIR /pnpm
+COPY web/pnpm-lock.yaml ./
+# This Node ships without corepack. pnpm is one program, in a package for
+# each platform, and the lockfile records each package's hash: npm install
+# would fetch that package without checking it against anything of ours.
+RUN set -eu; \
+    package="@pnpm/exe.linux-$(node -p process.arch)@${PNPM_VERSION}"; \
+    want=$(awk -v key="  '$package':" '$0 == key { found = 1; next } /^  [^ ]/ { found = 0 } \
+      found && match($0, /sha512-[A-Za-z0-9+\/=]+/) { print substr($0, RSTART, RLENGTH); exit }' pnpm-lock.yaml); \
+    [ -n "$want" ] || { echo "web/pnpm-lock.yaml holds no hash for $package" >&2; exit 1; }; \
+    file=$(npm pack --silent "$package"); \
+    got=$(node -p '"sha512-" + crypto.createHash("sha512").update(fs.readFileSync(process.argv[1])).digest("base64")' "$file"); \
+    [ "$got" = "$want" ] || { echo "$package does not match its hash in web/pnpm-lock.yaml: it is $got, not $want" >&2; exit 1; }; \
+    tar -xzf "$file"; \
+    install package/pnpm /usr/local/bin/pnpm
 WORKDIR /web
 COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY web/ ./
 RUN pnpm build
 
-FROM busybox:1.37
+FROM busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
 # Links the image, once published, to its repository.
 LABEL org.opencontainers.image.source="https://github.com/robpatriot/nommie"
 COPY --from=build /web/dist /dist

@@ -29,7 +29,7 @@ services:
   loki:
     # Runs as user 10001, which owns /loki in the image, and so a new
     # volume mounted there.
-    image: grafana/loki:3.7.11
+    image: ${LOKI_IMAGE:?}
     command: ["-config.file=/etc/loki/config.yaml"]
     configs:
       - source: loki
@@ -54,7 +54,7 @@ services:
     logging: *logging
 
   alloy:
-    image: grafana/alloy:v1.23.0
+    image: ${ALLOY_IMAGE:?}
     # Root, which the host's Docker socket needs: it belongs to root and a
     # group whose number differs between hosts. Named here because the image
     # names no user, and one that did would stop the logs without an error.
@@ -103,7 +103,7 @@ services:
     # new volume mounted there. Not a -slim tag, which lacks the Loki
     # plugin, nor -distroless: the entrypoint reads the __FILE variables and
     # the health check needs wget.
-    image: grafana/grafana:13.4.0
+    image: ${GRAFANA_IMAGE:?}
     configs:
       - source: grafana
         target: /etc/grafana/grafana.ini

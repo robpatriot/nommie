@@ -311,17 +311,19 @@ export BACKEND_REPLICAS=${BACKEND_REPLICAS:-1}
 export STACK=nommie-$env_name
 CADDY_TAG=$(sha256sum Dockerfile.caddy | cut -c1-12)
 export CADDY_TAG
+POSTGRES_IMAGE=$(scripts/upstream postgres)
+export POSTGRES_IMAGE
 
 # A step that has not finished in this time has failed: an image that is
 # missing, for one, leaves its task pending for ever.
 STEP_TIMEOUT=120
 
 stack_deploy() {
-  # The images are on this machine already. Resolving them would pin each
-  # to a digest, and a service is replaced whenever its image's name
-  # changes, digest included: Postgres would restart when its tag was
-  # published again upstream, and every service whenever a registry could
-  # not be reached. Local images are on no registry at all.
+  # This project's images are on this machine already, and Postgres's name
+  # holds its digest. Resolving would add a digest to each of the others, and
+  # a service is replaced whenever its image's name changes: every one would
+  # be whenever a registry could not be reached. Local images are on no
+  # registry at all.
   docker stack deploy --resolve-image never --prune --quiet "$@" >/dev/null
 }
 
