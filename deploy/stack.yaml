@@ -1,4 +1,5 @@
-# The main stack: every long-running service, defined once, with nothing
+# The main stack, but for Postgres, which is in postgres.yaml, deployed
+# with this file: every long-running service, defined once, with nothing
 # that differs between environments. stack.local.yaml, for local staging, or
 # stack.public.yaml, for every public environment, adds what does. Deploy
 # only with deploy/scripts/deploy, which holds the order of a deploy; the
@@ -20,6 +21,12 @@
 # and named after the stack. A container reads it as a file, so no
 # inspection of the container shows it.
 
+# The backend and Caddy, like Postgres and the two jobs, have a read-only root
+# filesystem, no capability but those named and limits on memory and
+# processes; scripts/check-environments requires all four. A service that
+# reaches its memory limit has a process killed, and nothing outside its
+# container is touched.
+
 x-logging: &logging
   # Bounded, so that a chatty service cannot fill the disk.
   driver: json-file
@@ -28,42 +35,6 @@ x-logging: &logging
     max-file: "3"
 
 services:
-  postgres:
-    # The stock image, named in Dockerfile.upstream.
-    image: ${POSTGRES_IMAGE:?}
-    # An init process is process 1, so that an orphaned process is not
-    # adopted by Postgres, which takes one that fails for a crashed child.
-    init: true
-    environment:
-      # The superuser of the database server, which the image creates, and the
-      # owner of the schema. Only the migration step and the deploy sign in as
-      # it: the deploy through psql in this container, with no password. The
-      # password is taken only when the volume is new.
-      POSTGRES_USER: nommie
-      POSTGRES_PASSWORD_FILE: /run/secrets/database_owner_password
-      POSTGRES_DB: nommie
-    secrets:
-      - database_owner_password
-    # The deploy stores its report (deploy/scripts/deploy) and reads the
-    # schema record (deploy/scripts/environment-state) through psql in this
-    # container, as that superuser. Both rely on the image's
-    # `local all all trust`, written when the volume is first set up: a
-    # change to how local connections sign in stops every deploy, which
-    # cannot go on without the record, and its report being stored.
-    healthcheck:
-      # Over TCP, not the socket: while a new volume is being set up the
-      # image runs a temporary server on the socket alone.
-      test: ["CMD-SHELL", "exec pg_isready --host localhost --username \"$$POSTGRES_USER\" --dbname \"$$POSTGRES_DB\""]
-      interval: 2s
-      timeout: 5s
-      retries: 30
-    volumes:
-      - postgres-data:/var/lib/postgresql
-    deploy:
-      update_config:
-        failure_action: rollback
-    logging: *logging
-
   backend:
     image: ${IMAGE_PREFIX?}nommie-backend:${IMAGE_TAG:?}
     environment:
@@ -90,7 +61,13 @@ services:
     # grace is also ten, after which it kills the process, so the two would
     # collide.
     stop_grace_period: 15s
+    read_only: true
+    cap_drop: [ALL]
     deploy:
+      resources:
+        limits:
+          memory: 512M
+          pids: 200
       replicas: ${BACKEND_REPLICAS:-1}
       # Whether a person started the deploy, which holds the environment
       # until deploy/scripts/resume. Set here, since a deploy of the stack
@@ -132,7 +109,17 @@ services:
       # reloaded without replacing Caddy, so that a new Caddyfile drops no
       # connection.
       - caddy-config:/etc/caddy
+    read_only: true
+    # The binary carries this capability in its file and does not start
+    # without it. The deploy's docker exec as root needs none: all it touches
+    # in the volume above is root's.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
     deploy:
+      resources:
+        limits:
+          memory: 512M
+          pids: 200
       update_config:
         failure_action: rollback
     logging: *logging
@@ -168,9 +155,6 @@ networks:
     external: true
 
 secrets:
-  database_owner_password:
-    name: ${STACK:?}_database_owner_password
-    external: true
   database_password:
     name: ${STACK:?}_database_password
     external: true
@@ -182,7 +166,6 @@ secrets:
     external: true
 
 volumes:
-  postgres-data:
   site:
     # Named, so that publish.yaml can name it.
     name: ${STACK:?}_site

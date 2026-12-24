@@ -238,7 +238,7 @@ func networksOfService(t *testing.T, service string) [][]string {
 	}
 	var all [][]string
 	for _, id := range ids {
-		var inspected []monInspect
+		var inspected []containerInspect
 		if err := json.Unmarshal([]byte(mustDocker(t, "inspect", id)), &inspected); err != nil || len(inspected) != 1 {
 			t.Fatalf("decoding docker inspect of %s: %v", id, err)
 		}

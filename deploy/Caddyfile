@@ -9,6 +9,13 @@
 	# Inside Caddy's own network namespace, so only a process in its
 	# container reaches it: the deploy's reload, through docker exec.
 	admin localhost:2019
+	# Caddy would keep a copy of its configuration for --resume, which is not
+	# used, in a folder it cannot write.
+	persist_config off
+	# Where Caddy signs its own certificate, for localhost, it would add its
+	# authority to those its container trusts, which no browser reads, and log
+	# an error when it cannot.
+	skip_install_trust
 	# No HTTP/3: it would be offered on a UDP port that no stack publishes.
 	servers {
 		protocols h1 h2

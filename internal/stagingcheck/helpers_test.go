@@ -375,3 +375,48 @@ func requireTwoBackends(t *testing.T) {
 		t.Fatalf("backend replicas = %s, want 2/2", got)
 	}
 }
+
+// containerInspect is what `docker inspect` says of a container that the
+// tests of its hardening read.
+type containerInspect struct {
+	Config struct {
+		User string
+	}
+	HostConfig struct {
+		ReadonlyRootfs bool
+		CapDrop        []string
+		CapAdd         []string
+		PortBindings   map[string]json.RawMessage
+		Memory         int64
+		PidsLimit      int64
+		LogConfig      struct {
+			Type   string
+			Config map[string]string
+		}
+	}
+	Mounts []struct {
+		Type        string
+		Destination string
+		RW          bool
+	}
+	NetworkSettings struct {
+		Ports    map[string][]struct{ HostPort string }
+		Networks map[string]json.RawMessage
+	}
+}
+
+// inspectContainer runs `docker inspect` of one container.
+func inspectContainer(t *testing.T, id string) containerInspect {
+	t.Helper()
+	out := mustDocker(t, "inspect", id)
+	var all []containerInspect
+	if err := json.Unmarshal([]byte(out), &all); err != nil || len(all) != 1 {
+		t.Fatalf("decoding docker inspect of %s: %v\n%s", id, err, out)
+	}
+	return all[0]
+}
+
+func runsAsRoot(user string) bool {
+	name, _, _ := strings.Cut(user, ":")
+	return name == "" || name == "0" || name == "root"
+}

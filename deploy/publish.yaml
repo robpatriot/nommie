@@ -6,8 +6,14 @@ services:
     image: ${IMAGE_PREFIX?}nommie-frontend:${IMAGE_TAG:?}
     volumes:
       - site:/site
+    read_only: true
+    cap_drop: [ALL]
     deploy:
       mode: replicated-job
+      resources:
+        limits:
+          memory: 128M
+          pids: 200
       restart_policy:
         condition: none
     logging:

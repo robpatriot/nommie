@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -55,12 +56,23 @@ func (st *stage) deployRun(environment string, extra ...string) result {
 	return st.runWith(append([]string{"IMAGE_TAG=" + deployTag}, extra...), "", "deploy", environment)
 }
 
+// postgresAlone says whether a logged docker call deploys Postgres's file by
+// itself.
+func postgresAlone(call string) bool {
+	return strings.HasPrefix(call, "stack deploy ") && strings.Contains(call, " postgres.yaml ") && !strings.Contains(call, " stack.yaml ")
+}
+
 // stacksDeployed lists the stacks named by the `stack deploy` calls, in order.
+// A deploy of Postgres alone is named "<stack> postgres".
 func (st *stage) stacksDeployed() []string {
 	var out []string
 	for _, call := range st.eng.calls("stack deploy") {
 		fields := strings.Fields(call)
-		out = append(out, fields[len(fields)-1])
+		name := fields[len(fields)-1]
+		if postgresAlone(call) {
+			name += " postgres"
+		}
+		out = append(out, name)
 	}
 	return out
 }
@@ -89,8 +101,8 @@ func TestDeploySucceedsReleasesTheLockAndAsksFromTheHostsNetwork(t *testing.T) {
 			}
 			stack := "nommie-" + environment
 			stacks := st.stacksDeployed()
-			if indexOf(stacks, stack+"-migrate") != 0 || indexOf(stacks, stack) < 1 || indexOf(stacks, stack+"-publish") < 1 {
-				t.Errorf("stacks deployed %v; want the migration first, then the stack and the publish step", stacks)
+			if want := []string{stack + " postgres", stack + "-migrate", stack, stack + "-publish"}; !slices.Equal(stacks, want) {
+				t.Errorf("stacks deployed %v; want %v", stacks, want)
 			}
 			st.wantNoLock(t, environment)
 
@@ -458,10 +470,10 @@ func rollbackStage(t *testing.T, environment string) *stage {
 
 func backendOf(environment string) string { return "nommie-" + environment + "_backend" }
 
-// mainServices are the services of the main stack the wait at the main
-// stack's update looks at, in the environment.
+// mainServices are the services the main stack's update may replace, in the
+// environment: Postgres has an update of its own before it.
 func mainServices(environment string) []string {
-	out := []string{"postgres", "backend", "caddy"}
+	out := []string{"backend", "caddy"}
 	if environment == "local" {
 		out = append(out, "fakeidp")
 	}

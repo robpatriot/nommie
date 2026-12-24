@@ -41,7 +41,7 @@
 #   backends:               how many backends the service wants, - when not
 #                           deployed
 #   secrets:                all present when the swarm has every secret
-#                           stack.yaml names, or missing and the short names
+#                           the main stack names, or missing and the short names
 #                           of those it lacks
 #   values:                 stored, none stored, - for local staging
 #   SITE_<NAME>:            one line for each stored value, in the order of
@@ -140,9 +140,9 @@ if replicas=$(docker service ls --filter "name=$poller" --format '{{.Name}} {{.R
   fi
 fi
 
-# The secrets are those stack.yaml names, each as <stack>_<name>.
+# The secrets are those the main stack names, each as <stack>_<name>.
 secrets=unknown
-mapfile -t needed < <(sed -n '/^secrets:/,/^[a-z]/s/^ *name: \${STACK:?}_//p' stack.yaml)
+mapfile -t needed < <(sed -n '/^secrets:/,/^[a-z]/s/^ *name: \${STACK:?}_//p' postgres.yaml stack.yaml)
 if have=$(docker secret ls --format '{{.Name}}'); then
   missing=()
   for name in "${needed[@]}"; do

@@ -17,7 +17,11 @@
 #      in their images' labels and the schema record in the database. A
 #      deploy that fails the check, or whose record cannot be read, is
 #      refused with nothing changed: a main stack made at step 1 is taken
-#      down again. Then the migration job, and its result;
+#      down again. Then Postgres alone (postgres.yaml), and wait until it
+#      has settled: a backend that starts while Postgres is being replaced
+#      exits, and Swarm would roll the backends back. It is replaced only
+#      when its definition changed. When its update fails, the deploy ends
+#      here. Then the migration job, and its result;
 #   4. the main stack, and wait until its services have converged. Swarm
 #      rolls back an update that fails, restoring the service as it was
 #      before the deploy; the deploy waits for the rollback to end, then
@@ -324,7 +328,7 @@ stack_deploy() {
   # a service is replaced whenever its image's name changes: every one would
   # be whenever a registry could not be reached. Local images are on no
   # registry at all.
-  docker stack deploy --resolve-image never --prune --quiet "$@" >/dev/null
+  docker stack deploy --resolve-image never --quiet "$@" >/dev/null
 }
 
 # logs_of TASK prints a task's log. docker service logs has been seen to
@@ -340,7 +344,7 @@ run_job() {
   local files
   job_files "$name"
   log "running $name"
-  stack_deploy --detach=true "${files[@]}" "$stack"
+  stack_deploy --prune --detach=true "${files[@]}" "$stack"
   local iteration task state
   iteration=$(docker service inspect "$service" --format '{{.JobStatus.JobIteration.Index}}')
   local deadline=$((SECONDS + STEP_TIMEOUT))
@@ -483,16 +487,17 @@ rolled_back=()
 rolling_back=()
 stopped=()
 
-# wait_converged waits until every service of the main stack but the poller
-# runs as many settled tasks of its current spec as it has replicas, with no
-# update or rollback under way, for at most STEP_TIMEOUT or, once a rollback
-# is seen, ROLLBACK_TIMEOUT from then. A rollback that has ended fails the
+# wait_converged [SERVICE...] waits until each service named, or with none
+# named every service of the main stack but the poller, runs as many settled
+# tasks of its current spec as it has replicas, with no update or rollback
+# under way, for at most STEP_TIMEOUT or, once a rollback is seen,
+# ROLLBACK_TIMEOUT from then. A rollback that has ended fails the
 # update once nothing else is under way. An update or rollback that stops
 # paused, or in any other state, fails it as soon as no rollback is under
 # way, without waiting for the other updates: the lock is not released while
 # Swarm still restores a service. It records a failure in update_failed and
-# returns 0, so that it is called plainly (update_main). Swarm goes on after
-# the script has given up.
+# returns 0, so that it is called plainly (update_postgres, update_main).
+# Swarm goes on after the script has given up.
 #
 # Neither question is enough alone. The update status is empty both when
 # there is nothing to update and when Swarm has not started yet. The count
@@ -502,7 +507,8 @@ stopped=()
 wait_converged() {
   local deadline=$((SECONDS + STEP_TIMEOUT)) services service wanted settled status waiting
   local rollback_seen=0
-  services=$(docker stack services "$STACK" --format '{{.Name}}')
+  services=$*
+  [ -n "$services" ] || services=$(docker stack services "$STACK" --format '{{.Name}}')
   [ -n "$services" ] || { log "$STACK has no services"; update_failed=1; return 0; }
   while :; do
     waiting=
@@ -577,7 +583,7 @@ check_site() {
   ask_site_container=
 }
 
-main_stack=(-c stack.yaml -c "stack.$DIFFERENCES.yaml")
+main_stack=(-c postgres.yaml -c stack.yaml -c "stack.$DIFFERENCES.yaml")
 
 check_before || exit 1
 
@@ -637,7 +643,7 @@ fi
 if ! docker network inspect "${STACK}_default" >/dev/null 2>&1; then
   log "no stack is up: creating $STACK, with no backend until the migration has run"
   stack_made=1
-  BACKEND_REPLICAS=0 stack_deploy --detach=true "${main_stack[@]}" "$STACK"
+  BACKEND_REPLICAS=0 stack_deploy --prune --detach=true "${main_stack[@]}" "$STACK"
 fi
 wait_healthy "${STACK}_postgres"
 
@@ -649,6 +655,20 @@ while read -r warning; do
   [ "$warning" = allowed ] || log "warning: $warning"
 done <<<"$verdict"
 
+# update_postgres deploys Postgres alone and waits until it has settled, and
+# ends the deploy when its update failed. Without --prune, a deploy of its
+# file leaves the stack's other services as they are. Called plainly, as
+# update_main is.
+update_postgres() {
+  stack_deploy --detach=true -c postgres.yaml "$STACK"
+  wait_converged "${STACK}_postgres"
+  if ((update_failed)); then
+    log "the update of ${STACK}_postgres failed: nothing after it was run"
+    exit 1
+  fi
+}
+
+update_postgres
 run_job migrate
 
 # The held message of a deploy by a person whose update failed.
@@ -808,7 +828,7 @@ name_deployer() {
 # be off inside them and a failing Docker command passed over.
 update_main() {
   log "updating $STACK to $IMAGE_TAG with $BACKEND_REPLICAS backend(s)"
-  stack_deploy --detach=true "${main_stack[@]}" "$STACK"
+  stack_deploy --prune --detach=true "${main_stack[@]}" "$STACK"
   wait_converged
   if ((!update_failed)); then
     name_deployer

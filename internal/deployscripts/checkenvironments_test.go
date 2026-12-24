@@ -21,7 +21,7 @@ import (
 func TestCheckEnvironmentsPassesWhateverWhoStartedTheDeploy(t *testing.T) {
 	// Go replays a passing result unless a file the test opened has changed,
 	// and this test runs the script and the stacks in place.
-	readFiles(t, repoRoot(t), "scripts/check-environments", "deploy/stack.yaml", "deploy/stack.public.yaml", "deploy/stack.local.yaml")
+	readFiles(t, repoRoot(t), "scripts/check-environments", "deploy/postgres.yaml", "deploy/stack.yaml", "deploy/stack.public.yaml", "deploy/stack.local.yaml")
 	for _, value := range []string{"", "automatic", "manual", "anything"} {
 		t.Run("DEPLOY_STARTED_BY="+value, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
@@ -51,8 +51,8 @@ func TestCheckEnvironmentsRequiresRollbacks(t *testing.T) {
 	}{
 		{
 			"Caddy pauses", "stack.yaml",
-			"      - caddy-config:/etc/caddy\n    deploy:\n      update_config:\n        failure_action: rollback\n",
-			"      - caddy-config:/etc/caddy\n    deploy:\n      update_config:\n        failure_action: pause\n",
+			"        failure_action: rollback\n    logging: *logging\n\n  poller:",
+			"        failure_action: pause\n    logging: *logging\n\n  poller:",
 			"caddy does not roll back",
 		},
 		{
@@ -216,14 +216,14 @@ func serviceBlock(t *testing.T, config, service string) string {
 // The poller of the main stack, rendered for a public environment.
 func TestPollerServiceOfPublicStack(t *testing.T) {
 	deployDir := filepath.Join(repoRoot(t), "deploy")
-	readFiles(t, repoRoot(t), "deploy/stack.yaml", "deploy/stack.public.yaml")
+	readFiles(t, repoRoot(t), "deploy/postgres.yaml", "deploy/stack.yaml", "deploy/stack.public.yaml")
 	values := publicExampleValues(t, deployDir)
 	postgres := upstreamImage(t, "postgres")
 	for _, accepts := range []string{values["SITE_ACCEPTS"], "candidates"} {
 		t.Run("accepts "+accepts, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 			defer cancel()
-			cmd := exec.CommandContext(ctx, "docker", "stack", "config", "-c", "stack.yaml", "-c", "stack.public.yaml")
+			cmd := exec.CommandContext(ctx, "docker", "stack", "config", "-c", "postgres.yaml", "-c", "stack.yaml", "-c", "stack.public.yaml")
 			cmd.Dir = deployDir
 			cmd.Env = cmd.Environ()
 			for name, value := range values {

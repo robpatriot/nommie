@@ -19,8 +19,14 @@ services:
     secrets:
       - database_password
       - database_owner_password
+    read_only: true
+    cap_drop: [ALL]
     deploy:
       mode: replicated-job
+      resources:
+        limits:
+          memory: 256M
+          pids: 200
       restart_policy:
         condition: none
     logging:

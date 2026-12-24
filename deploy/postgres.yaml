@@ -1,0 +1,80 @@
+# Postgres, of the main stack, which is this file and stack.yaml together.
+# It has a file of its own so that deploy/scripts/deploy can update it alone
+# and wait for it before anything else changes: Swarm updates every service
+# of a stack at once, and a backend that starts while its database is being
+# replaced exits, which fails the backends' update.
+#
+# A change here replaces Postgres at the next deploy, and calls fail for the
+# seconds that takes.
+#
+# Read from the deploy's environment: STACK and POSTGRES_IMAGE.
+
+services:
+  postgres:
+    # The stock image, named in Dockerfile.upstream.
+    image: ${POSTGRES_IMAGE:?}
+    # An init process is process 1, so that an orphaned process is not
+    # adopted by Postgres, which takes one that fails for a crashed child.
+    init: true
+    # The image's own user from the start, not root handing over to it. It
+    # owns the data in a volume made either way. As root with its
+    # capabilities dropped, the init process could not signal Postgres, and
+    # every stop would be a crash.
+    user: postgres
+    read_only: true
+    cap_drop: [ALL]
+    environment:
+      # The superuser of the database server, which the image creates, and the
+      # owner of the schema. Only the migration step and the deploy sign in as
+      # it: the deploy through psql in this container, with no password. The
+      # password is taken only when the volume is new.
+      POSTGRES_USER: nommie
+      POSTGRES_PASSWORD_FILE: /run/secrets/database_owner_password
+      POSTGRES_DB: nommie
+    secrets:
+      - database_owner_password
+    # The deploy stores its report (deploy/scripts/deploy) and reads the
+    # schema record (deploy/scripts/environment-state) through psql in this
+    # container, as that superuser. Both rely on the image's
+    # `local all all trust`, written when the volume is first set up: a
+    # change to how local connections sign in stops every deploy, which
+    # cannot go on without the record, and its report being stored.
+    healthcheck:
+      # Over TCP, not the socket: while a new volume is being set up the
+      # image runs a temporary server on the socket alone.
+      test: ["CMD-SHELL", "exec pg_isready --host localhost --username \"$$POSTGRES_USER\" --dbname \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      # Its socket and lock file.
+      - type: tmpfs
+        target: /var/run/postgresql
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          # Above its 100 connections, each a process, and its helpers.
+          pids: 200
+      update_config:
+        failure_action: rollback
+    logging:
+      # Bounded, so that a chatty service cannot fill the disk.
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  default:
+    name: ${STACK:?}_default
+    attachable: true
+
+secrets:
+  database_owner_password:
+    name: ${STACK:?}_database_owner_password
+    external: true
+
+volumes:
+  postgres-data:

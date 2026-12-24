@@ -175,13 +175,14 @@ func renderImages(t *testing.T, file string, images map[string]string) (names []
 // render without any variable they use.
 func TestStacksNameTheListsImages(t *testing.T) {
 	t.Parallel()
-	readFiles(t, repoRoot(t), "deploy/stack.yaml", "deploy/monitoring.yaml")
+	readFiles(t, repoRoot(t), "deploy/postgres.yaml", "deploy/stack.yaml", "deploy/monitoring.yaml")
 	for _, tc := range []struct {
 		file string
 		// the list's stages, by the variable that carries each
 		variables map[string]string
 	}{
-		{"stack.yaml", map[string]string{"POSTGRES_IMAGE": "postgres"}},
+		{"postgres.yaml", map[string]string{"POSTGRES_IMAGE": "postgres"}},
+		{"stack.yaml", map[string]string{}},
 		{"monitoring.yaml", map[string]string{"LOKI_IMAGE": "loki", "ALLOY_IMAGE": "alloy", "GRAFANA_IMAGE": "grafana"}},
 	} {
 		t.Run(tc.file, func(t *testing.T) {

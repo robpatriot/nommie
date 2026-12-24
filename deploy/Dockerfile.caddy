@@ -33,9 +33,10 @@ RUN mkdir -p /data/caddy /config/caddy && chown -R 65532:65532 /data /config \
 # The files are written here, not copied, so that the image's tag, a hash of
 # this file alone, changes whenever they do.
 # An empty configuration runs the admin endpoint alone, at its default,
-# localhost:2019, so that the deploy can load the first set into it.
+# localhost:2019, so that the deploy can load the first set into it. Caddy
+# keeps no copy of it: the container's filesystem is read-only.
 COPY <<'EOF' /usr/share/nommie-caddy/empty.json
-{}
+{"admin": {"config": {"persist": false}}}
 EOF
 # Caddy starts from the set the deploy last loaded: only a set that has
 # loaded once is named by current.

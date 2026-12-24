@@ -93,9 +93,11 @@ during a run is stopped only by the deploy lock.
 
 ## The files
 
-`deploy/stack.yaml` defines `postgres`, `backend`, `caddy` and `poller` once,
-with everything that does not differ between environments. One file of
-differences is added to it, chosen by the environment's name:
+The main stack is `deploy/postgres.yaml`, which defines `postgres`, and
+`deploy/stack.yaml`, which defines `backend`, `caddy` and `poller`, with
+everything that does not differ between environments. Postgres has a file of
+its own so that a deploy can update it alone ("A deploy", below). One file of
+differences is added to the two, chosen by the environment's name:
 
 | Environment | File of differences | Values |
 |---|---|---|
@@ -113,7 +115,8 @@ exist.
 
 `scripts/check-environments` renders local staging and the public file with
 the same settings and fails on any difference not on its list. It also
-fails when the public stacks, rendered as production with the example's
+fails when Postgres, the backend, Caddy or a job lacks one of the limits of
+"What a container may do" below, when the public stacks, rendered as production with the example's
 values, hold the word `staging`, and when the public file renders with a
 value unset. It needs no daemon or swarm.
 
@@ -291,8 +294,12 @@ the script's.
    database's record cannot be read (`docs/schema.md`, "What a deploy
    refuses"). Nothing has changed by then; a main stack made at step 1 is
    taken down again, so that refusal's report goes to the deploy's log
-   alone. An image that carries no record is refused at step 0. Then run the
-   migration job and read its result.
+   alone. An image that carries no record is refused at step 0. Then update
+   Postgres alone and wait until it has settled, and only then run the
+   migration job and read its result. Postgres is replaced only when its
+   definition changed, its image included; calls then fail for some seconds,
+   and pages reconnect. An update of Postgres that fails is rolled back and
+   ends the deploy before the migration.
 4. Deploy the main stack and wait until every service runs as many tasks of
    its new spec as it has replicas, each for at least five seconds, with no
    update under way.
@@ -482,7 +489,7 @@ address may have open on each backend, two for each open tab.
 |---|---|
 | backend, migration, fake provider | `nonroot`, from the image |
 | publish step | 65532, from the image; a new volume takes the owner of the folder it is mounted over |
-| Postgres | its own user; only the init process is root |
+| Postgres | its own user, `postgres`, named in the stack file, the init process included |
 | Caddy | 65532, from `nommie-caddy`; the binary keeps the capability to bind ports 80 and 443 |
 | the deployer, the poller | root: each holds the host's Docker socket, which belongs to root and a group whose number differs between hosts, and holding it amounts to root on the host whoever the user is |
 | Alloy | root, for the same reason (`docs/monitoring.md`) |
@@ -493,9 +500,48 @@ must create services and containers, and whoever can do that can mount the
 host's disk. Neither listens on any port: a deployer is started, by a person
 or the poller, and exits; the poller only asks the registry and Docker.
 
+## What a container may do
+
+Postgres, the backends, Caddy, the migration and the publish step each have
+a read-only root filesystem, no Linux capability but those below, a memory
+limit and a limit of 200 processes.
+
+| Container | Capabilities | Writes to | Memory limit |
+|---|---|---|---|
+| Postgres | none | its data volume; a `tmpfs` at `/var/run/postgresql`, for its socket | 1 GB |
+| each backend | none | nothing | 512 MB |
+| Caddy | `NET_BIND_SERVICE`, without which its binary does not start | its volumes at `/data` and `/etc/caddy` | 512 MB |
+| migration | none | nothing | 256 MB |
+| publish step | none | the volume Caddy serves | 128 MB |
+
+The deploy's `docker exec` into Caddy as root has no more than Caddy's own
+capabilities. It needs none: everything it touches in the volume is root's.
+
+The deployer and the poller have no such limits, since holding the Docker
+socket amounts to root on the host whatever the container may do, and the
+fake provider runs on local staging alone.
+
 `docker stack deploy` ignores an option it does not support, such as
-`security_opt`, with only a warning: confirm a container's hardening with
-`docker inspect`.
+`security_opt`, with only a warning: confirm a container's settings with
+`docker inspect`, as the staging check does.
+
+### When a service reaches its memory limit
+
+The kernel ends a process inside that container and nothing outside it.
+Where the host has swap, Docker lets a container use as much swap again as
+its limit, so it slows down before that.
+
+- **A backend:** Swarm starts another. Calls in progress fail and pages
+  reconnect. Games are in the database, and an AI's turn is taken up again
+  by the next server to start or by a page's stream (`docs/ai-turns.md`).
+- **Caddy:** Swarm starts another, which reads the set `current` names. Every
+  connection drops and the site is away for some seconds.
+- **Postgres:** normally the process of the connection that used the most
+  is ended. Postgres then ends every other connection, recovers from its log
+  and serves again, all in the same container. Calls fail for some seconds;
+  no move that was committed is lost.
+- **A job:** it fails, and the deploy stops there. A failed migration leaves
+  the backends as they were, and a failed publish step the page before.
 
 ## A new database before go-live
 

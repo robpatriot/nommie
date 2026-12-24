@@ -335,7 +335,12 @@ case "$verb $noun" in
     shift 2
     for name in "$@"; do rm -f "$state/stacks/$name"; done
     ;;
-  "stack deploy") echo "${!#} ${BACKEND_REPLICAS:-}" >> "$state/stack-replicas" ;;
+  "stack deploy")
+    # Postgres's file alone holds no backend.
+    if [[ " $* " != *" postgres.yaml "* || " $* " == *" stack.yaml "* ]]; then
+      echo "${!#} ${BACKEND_REPLICAS:-}" >> "$state/stack-replicas"
+    fi
+    ;;
   "stack config" | "volume ls") ;;
   "secret inspect") exit 1 ;;
   "secret ls")
@@ -1056,6 +1061,7 @@ func newStage(tb testing.TB) *stage {
 		"grafana-site.public": "# public\n",
 		"hsts.local":          "# local hsts\n",
 		"hsts.public":         "# public hsts\n",
+		"postgres.yaml":       "",
 		"stack.yaml":          "",
 		"stack.local.yaml":    "",
 		"stack.public.yaml":   "",
@@ -1069,11 +1075,11 @@ func newStage(tb testing.TB) *stage {
 	return st
 }
 
-// useRealStacks puts the real deploy/stack.yaml and deploy/stack.public.yaml
+// useRealStacks puts the real files of the public main stack
 // in the stage, in place of the empty stand-ins a deploy's tests rely on.
 func (st *stage) useRealStacks() {
 	st.tb.Helper()
-	for _, name := range []string{"stack.yaml", "stack.public.yaml"} {
+	for _, name := range []string{"postgres.yaml", "stack.yaml", "stack.public.yaml"} {
 		body, err := os.ReadFile(filepath.Join("..", "..", "deploy", name))
 		if err != nil {
 			st.tb.Fatal(err)
