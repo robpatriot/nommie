@@ -30,6 +30,10 @@ share one server and overlap.
 - Postgres lets every role create temporary tables and large objects. The
   transaction revokes both rights, in the database it migrates, from PUBLIC
   and from the restricted role by name.
+- It also lets every role connect to `postgres` and `template1`, the
+  databases each server comes with. The transaction revokes that in the same
+  way, so the restricted role can connect only to Nommie's databases. This
+  is a right of the whole server, unlike the others.
 - It sends Postgres a SCRAM-SHA-256 verifier of the password, computed in
   Go, so no statement holds the password.
 - The password is printable ASCII, and the step refuses any other before it
@@ -60,5 +64,8 @@ share one server and overlap.
 - A copy of a database does not keep the rights on the database itself, so
   the test databases, which are copies, have the right to create temporary
   tables revoked again as they are made.
+- Only a superuser can use `postgres`, as `scripts/databases` does. On a
+  development machine that holds for every checkout, since they share one
+  server.
 - Every checkout's development and test databases share the one role and
   its throwaway password.

@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -393,6 +394,100 @@ func TestStepReplacesAPasswordTheRoleSetItself(t *testing.T) {
 
 	mustConnectAs(t, owner, role, password)
 	signInRefused(t, t, owner, role, own)
+}
+
+// serverDatabases are the databases every server comes with that the role is to
+// be kept out of.
+var serverDatabases = []string{"postgres", "template1"}
+
+// signInTo signs in to a database of the server and closes the connection at
+// once: one left open on template1 stops other runs creating databases from it.
+func signInTo(t *testing.T, u *url.URL, database string) error {
+	t.Helper()
+	at := *u
+	at.Path = "/" + database
+	conn, err := pgx.Connect(t.Context(), at.String())
+	if err != nil {
+		return err
+	}
+	return conn.Close(context.Background())
+}
+
+func roleURL(t *testing.T, role, password string) *url.URL {
+	t.Helper()
+	u := ownerURL(t)
+	u.User = url.UserPassword(role, password)
+	return u
+}
+
+// assertKeptOut fails the test unless the role is refused postgres and
+// template1 for want of the right to connect, and can still sign in to the
+// database that was migrated.
+func assertKeptOut(t *testing.T, owner *pgxpool.Pool, role, password string) {
+	t.Helper()
+	for _, database := range serverDatabases {
+		err := signInTo(t, roleURL(t, role, password), database)
+		assertCode(t, err, insufficientPrivilege, "signing in to "+database)
+	}
+	if err := signInTo(t, roleURL(t, role, password), owner.Config().ConnConfig.Database); err != nil {
+		t.Errorf("signing in to the migrated database: %v", err)
+	}
+}
+
+// changeConnect runs a change to the rights on postgres and template1 under the
+// lock the step takes, so that it cannot collide with a run of the step in
+// another test.
+func changeConnect(ctx context.Context, owner *pgxpool.Pool, statement string) error {
+	return pgx.BeginFunc(ctx, owner, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "LOCK TABLE pg_authid IN SHARE ROW EXCLUSIVE MODE"); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, statement)
+		return err
+	})
+}
+
+func TestStepKeepsTheRoleOutOfTheServersOwnDatabases(t *testing.T) {
+	t.Parallel()
+	owner, role, password := steppedDatabase(t)
+	assertKeptOut(t, owner, role, password)
+}
+
+func TestStepRemovesTheRightToConnectGivenToTheRoleByName(t *testing.T) {
+	t.Parallel()
+	owner, role, password := steppedDatabase(t)
+	databases := strings.Join(serverDatabases, ", ")
+	name := pgx.Identifier{role}.Sanitize()
+	// Runs before dropOwnedAtEnd's cleanup, so that a test that fails part way
+	// leaves DROP OWNED no shared row to change outside the lock.
+	t.Cleanup(func() {
+		if err := changeConnect(context.Background(), owner, "REVOKE CONNECT ON DATABASE "+databases+" FROM "+name); err != nil {
+			t.Errorf("revoking the test's grant: %v", err)
+		}
+	})
+	if err := changeConnect(t.Context(), owner, "GRANT CONNECT ON DATABASE "+databases+" TO "+name); err != nil {
+		t.Fatalf("granting CONNECT to the role: %v", err)
+	}
+	for _, database := range serverDatabases {
+		if err := signInTo(t, roleURL(t, role, password), database); err != nil {
+			t.Fatalf("before the step, signing in to %s: %v", database, err)
+		}
+	}
+
+	mustStep(t, owner, role, password)
+
+	assertKeptOut(t, owner, role, password)
+}
+
+func TestStepLeavesTheOwnerAbleToConnectToPostgres(t *testing.T) {
+	t.Parallel()
+	owner, _, _ := steppedDatabase(t)
+	if super := queryText(t, owner, "SELECT rolsuper::text FROM pg_roles WHERE rolname = current_user"); super != "true" {
+		t.Fatalf("the schema's owner is superuser = %s, want true", super)
+	}
+	if err := signInTo(t, ownerURL(t), "postgres"); err != nil {
+		t.Errorf("the owner signing in to postgres: %v", err)
+	}
 }
 
 // sentRecord is a pgx tracer that keeps the text of every statement sent, and
