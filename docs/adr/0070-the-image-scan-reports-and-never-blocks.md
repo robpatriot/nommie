@@ -42,6 +42,9 @@ and Grafana all had findings of high severity with such a fix.
 ## Consequences
 - A finding in one of this project's own images fails the scan until it is
   fixed: nothing can silence it.
+- A clean result for the front end's image says nothing about its base:
+  BusyBox's image has no package database, so Trivy finds no packages in it.
+  Its fixes arrive only as updates of the base image.
 - A pull request can bring in a vulnerable image, which is learned after the
   merge.
 - An entry of the ignore file comes back by itself, when the image is updated
