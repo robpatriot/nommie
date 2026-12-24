@@ -16,6 +16,11 @@
 # switches that follow the stylesheet's color-scheme rules and the device,
 # never a style set by script.
 #
+# Fails too unless the page keeps to the content policy that Caddy sends
+# (deploy/Caddyfile): the hashes in its script-src are exactly those of the
+# page's inline scripts, and the page has no <style> element, style attribute
+# or event attribute, which the policy would block.
+#
 # The build is Vite's own, with the app's configuration, kept in memory: the
 # check reads the source modules each output chunk was made from, so it does
 # not depend on any text in the tools staying as it is.
@@ -25,6 +30,8 @@ cd "$(dirname "$0")/../web"
 # Vite builds for production only when NODE_ENV says so. The script is read
 # from standard input, so its imports resolve from web/ and its packages.
 NODE_ENV=production node --input-type=module <<'EOF'
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { build } from "vite";
 import { stampBuildId } from "./src/build/buildId.ts";
 
@@ -74,6 +81,44 @@ if (expected !== html) {
   console.error(
     `index.html carries build id ${found[2]}, which is not the id of the page itself`,
   );
+  process.exit(1);
+}
+
+const scriptSrc = /\bscript-src ([^;"]*)/.exec(
+  readFileSync("../deploy/Caddyfile", "utf8"),
+);
+if (!scriptSrc) {
+  console.error("check-prod-build: deploy/Caddyfile has no script-src");
+  process.exit(1);
+}
+const allowed = [...scriptSrc[1].matchAll(/'(sha256-[^']+)'/g)].map((m) => m[1]);
+const markup = html.replace(/<!--[\s\S]*?-->/g, "");
+const inline = [...markup.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+  .filter(([, attributes]) => !/\ssrc\s*=/i.test(attributes))
+  .map(
+    ([, , body]) =>
+      `sha256-${createHash("sha256").update(body, "utf8").digest("base64")}`,
+  );
+const faults = [
+  ...inline
+    .filter((hash) => !allowed.includes(hash))
+    .map((hash) => `an inline script's hash is not in script-src: write '${hash}' there`),
+  ...allowed
+    .filter((hash) => !inline.includes(hash))
+    .map((hash) => `script-src holds '${hash}', which no inline script of the page has`),
+];
+// The tags alone: a script's own text may hold anything.
+const tags = markup
+  .replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/gi, "$1")
+  .match(/<[a-z][^>]*>/gi) ?? [];
+for (const tag of tags) {
+  if (/^<style\b/i.test(tag)) faults.push(`the page has a style element: ${tag}`);
+  if (/\sstyle\s*=/i.test(tag)) faults.push(`the page has a style attribute: ${tag}`);
+  if (/\son[a-z]+\s*=/i.test(tag)) faults.push(`the page has an event attribute: ${tag}`);
+}
+if (faults.length > 0) {
+  console.error("The built index.html does not keep to the content policy of deploy/Caddyfile:");
+  for (const fault of faults) console.error(`  ${fault}`);
   process.exit(1);
 }
 

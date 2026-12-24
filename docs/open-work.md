@@ -82,6 +82,9 @@ settles:
   the fake provider on local staging;
 - the hostname, its DNS record and its certificate, in
   `deploy/grafana-site.public`, a comment alone until then;
+- that name's `Strict-Transport-Security`, which the main site's does not
+  cover, and whether Grafana's own content policy
+  (`content_security_policy`) is turned on;
 - the allowed email as a stored value of the environment, and the role
   rule built from it (on local staging it is written into
   `deploy/monitoring.local.yaml`);

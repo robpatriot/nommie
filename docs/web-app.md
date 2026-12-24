@@ -338,6 +338,25 @@ reload at its next wake-up or reconnect.
   (`docs/game-room.md`). The table's arrangements follow from what fits
   (`docs/table-layout.md`).
 
+## The content policy
+
+Caddy sends a content policy with every page (`deploy/Caddyfile`), and a
+browser refuses whatever it does not list. The dev server sends none, so
+what the policy blocks shows first on local staging, or in
+`scripts/check-prod-build`.
+
+- Scripts, styles, fonts and calls come from the site itself. A picture may
+  also be a `data:` address. Anything new, such as a frame, a worker, a sound
+  or another site's address, needs a directive of its own.
+- No `<style>` element, and no `style` attribute in markup or set as text.
+  React's `style` property is allowed: it sets the style from script.
+- No script in the page but the one in `web/index.html` that sets the theme
+  before the first paint. The policy names it by its hash, so any change to
+  it, a space included, changes the hash in `deploy/Caddyfile`:
+  `scripts/check-prod-build`, which `scripts/lint` runs, fails and prints the
+  new one. A page loaded while a deploy changes the two shows the theme a
+  moment late.
+
 ## Paged lists
 
 The finished games (`docs/history.md`), the admin's users and the audit

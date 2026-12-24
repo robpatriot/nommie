@@ -178,6 +178,10 @@ async function gameGoesOn(): Promise<void> {
 async function expectNoTrouble(): Promise<void> {
   const { cut, other } = people();
   expect(
+    [...other.violations, ...cut.violations],
+    "policy violations on either page",
+  ).toEqual([]);
+  expect(
     await troubleOn(other.page),
     "trouble on the other person's page",
   ).toEqual([]);

@@ -17,6 +17,11 @@ const SETTLE_MS = 100;
 export interface Person {
   readonly name: string;
   readonly page: Page;
+  /**
+   * What the site's content policy blocked on any page this person has been
+   * on, sign-in included, as the browser reported it.
+   */
+  readonly violations: readonly string[];
 }
 
 /** What a page showed that it should not have during a game. */
@@ -24,27 +29,43 @@ interface Trouble {
   __trouble?: string[];
 }
 
+/** The function of the page that tells the test of a policy violation. */
+interface PolicyWatch {
+  __policyViolation?: (what: string) => void;
+}
+
 /**
  * Signs a new person in through the site's link and the fake identity
- * provider's form. Each run's people are new: the email has a random part.
+ * provider's form. Each run's people are new: the email has a random part,
+ * unless the test names one.
  */
-export async function signIn(browser: Browser, label: string): Promise<Person> {
+export async function signIn(
+  browser: Browser,
+  label: string,
+  email?: string,
+): Promise<Person> {
   const tag = randomBytes(4).toString("hex");
   const name = `${label} ${tag}`;
   const context = await browser.newContext();
   await context.addInitScript(watchForTrouble);
+  // Kept outside the page, so that what one page reports outlives it.
+  const violations: string[] = [];
+  await context.exposeFunction("__policyViolation", (what: string) => {
+    violations.push(what);
+  });
+  await context.addInitScript(watchThePolicy);
   const page = await context.newPage();
   await page.goto("/");
   await page.getByRole("link", { name: "Sign in" }).click();
   await page
     .getByLabel("Email", { exact: true })
-    .fill(`e2e-${tag}@example.test`);
+    .fill(email ?? `e2e-${tag}@example.test`);
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(
     page.getByRole("button", { name: `Account menu, ${name}` }),
   ).toBeVisible();
-  return { name, page };
+  return { name, page, violations };
 }
 
 /**
@@ -77,6 +98,15 @@ function watchForTrouble() {
     subtree: true,
     childList: true,
     characterData: true,
+  });
+}
+
+/** Runs in the page: reports each thing the content policy blocks. */
+function watchThePolicy() {
+  document.addEventListener("securitypolicyviolation", (event) => {
+    (window as PolicyWatch).__policyViolation?.(
+      `${event.effectiveDirective} blocked ${event.blockedURI} on ${location.pathname}`,
+    );
   });
 }
 

@@ -23,7 +23,7 @@
 #      before the deploy; the deploy waits for the rollback to end, then
 #      fails. Then this deploy's deployer image is named
 #      nommie-deployer:<environment> on the host, and what was deployed is
-#      recorded (name_deployer). Then Caddy's files, the Caddyfile and the two it imports, are
+#      recorded (name_deployer). Then Caddy's files, the Caddyfile and those it imports, are
 #      copied into Caddy's volume through its running container, and Caddy
 #      reloads them without dropping a connection (reload_caddy). Caddy
 #      refuses a set that does not load and goes on serving the old one, and
@@ -689,7 +689,7 @@ caddy_failed() {
   exit 1
 }
 
-# reload_caddy hands Caddy this deploy's Caddyfile and the two files it
+# reload_caddy hands Caddy this deploy's Caddyfile and the files it
 # imports and has the running Caddy reload them, which drops no connection.
 # The dynamic DNS import is the block with the stored zone, and the label
 # taken from SITE_HOST, written in, where SITE_DNS_RECORD is dynamic, and a comment alone otherwise and on
@@ -718,8 +718,9 @@ reload_caddy() {
     cp dynamic-dns.manual "$caddy_set/dynamic-dns"
   fi
   cp "grafana-site.$DIFFERENCES" "$caddy_set/grafana-site"
+  cp "hsts.$DIFFERENCES" "$caddy_set/hsts"
   # Over each file's name and hash, so that no two sets share a name.
-  hash=$(cd "$caddy_set" && sha256sum Caddyfile dynamic-dns grafana-site | sha256sum | cut -c1-12)
+  hash=$(cd "$caddy_set" && sha256sum Caddyfile dynamic-dns grafana-site hsts | sha256sum | cut -c1-12)
 
   # The container is on the daemon's host, as every task is on local staging
   # and on a public environment's single node.
