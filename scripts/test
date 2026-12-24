@@ -198,7 +198,10 @@ prepare_test_databases() {
     printf 'building the fixture game failed:\n%s\n' "$out"
     return 1
   }
-  out=$(scripts/databases sql 2>&1 <<<"CREATE DATABASE ${test_db_run}shared TEMPLATE ${test_db_run}template;") || {
+  # A copy does not take the template's rights on the database itself, so
+  # what the migration step revoked there is revoked again.
+  out=$(scripts/databases sql 2>&1 <<<"CREATE DATABASE ${test_db_run}shared TEMPLATE ${test_db_run}template;
+    REVOKE TEMPORARY ON DATABASE ${test_db_run}shared FROM PUBLIC;") || {
     printf 'creating the shared test database failed:\n%s\n' "$out"
     return 1
   }

@@ -175,7 +175,7 @@ func (s *Service) SignIn(ctx context.Context, identity Identity, now time.Time, 
 			user, err = storage.CreateUser(ctx, tx, storage.NewUser{
 				Subject:     identity.Subject,
 				Email:       email,
-				DisplayName: displayName(identity.Name, email),
+				DisplayName: displayName(identity.Name),
 			})
 			if err != nil {
 				return err
@@ -280,15 +280,20 @@ func hashToken(token string) [storage.TokenHashSize]byte {
 	return sha256.Sum256([]byte(token))
 }
 
+// defaultDisplayName names a new user for whom the identity provider gives no
+// usable name. Names are not unique, so several users may have it, and it is
+// stored once for every reader, so it is not translated.
+const defaultDisplayName = "Player"
+
 // displayName returns a new user's display name: the name from the
-// identity provider, or failing that the part of the email before the @, cut
-// to the most characters a name may have. Hidden characters are removed, not
-// refused: nobody is there to correct the name.
-func displayName(name, email string) string {
+// identity provider, cut to the most characters a name may have, or
+// defaultDisplayName. It is never made from the email, which only admins
+// may see. Hidden characters are removed, not refused: nobody is there to
+// correct the name.
+func displayName(name string) string {
 	name = cleanName(name)
 	if name == "" {
-		name, _, _ = strings.Cut(email, "@")
-		name = cleanName(name)
+		return defaultDisplayName
 	}
 	if utf8.RuneCountInString(name) > account.MaxDisplayName {
 		// The cut may fall inside an emoji and leave a joiner at the end.

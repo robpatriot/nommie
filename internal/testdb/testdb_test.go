@@ -5,9 +5,11 @@ package testdb_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/robpatriot/nommie/internal/storage/migrations"
@@ -73,6 +75,47 @@ func TestNewDatabasesCanBeMadeAtOnce(t *testing.T) {
 			}
 		})
 	}
+}
+
+// beginner is what a transaction and a pool have in common: on a transaction
+// Begin makes a savepoint, so a refused statement leaves it usable.
+type beginner interface {
+	Begin(ctx context.Context) (pgx.Tx, error)
+}
+
+// assertNoTemporaryOrLargeObjects checks that each way of making a temporary
+// table or a large object is refused for want of permission.
+func assertNoTemporaryOrLargeObjects(t *testing.T, db beginner) {
+	t.Helper()
+	for _, statement := range []string{
+		"CREATE TEMPORARY TABLE refused_temporary (x int)",
+		"SELECT lo_creat(-1)",
+		"SELECT lo_create(0)",
+		"SELECT lo_from_bytea(0, 'x'::bytea)",
+	} {
+		tx, err := db.Begin(t.Context())
+		if err != nil {
+			t.Fatalf("beginning: %v", err)
+		}
+		_, err = tx.Exec(t.Context(), statement)
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "42501" {
+			t.Errorf("%s: error = %v, want SQLSTATE 42501", statement, err)
+		}
+		if err := tx.Rollback(t.Context()); err != nil {
+			t.Fatalf("rolling back: %v", err)
+		}
+	}
+}
+
+func TestTxRoleMakesNoTemporaryTableOrLargeObject(t *testing.T) {
+	t.Parallel()
+	assertNoTemporaryOrLargeObjects(t, testdb.Tx(t))
+}
+
+func TestNewRoleMakesNoTemporaryTableOrLargeObject(t *testing.T) {
+	t.Parallel()
+	assertNoTemporaryOrLargeObjects(t, testdb.New(t))
 }
 
 // The template was migrated by scripts/test, so a copy of it has nothing

@@ -241,6 +241,103 @@ func TestStepRemovesTableRightsGivenOutsideIt(t *testing.T) {
 	assertRefused(t, conn, "UPDATE admin_audit SET game_name = 'other'")
 }
 
+// largeObjectFunctions are the functions the role may not execute.
+const largeObjectFunctions = "lo_creat(integer), lo_create(oid), lo_from_bytea(oid, bytea)"
+
+// temporaryAndLargeObjects are the statements the role must be refused.
+var temporaryAndLargeObjects = []string{
+	"CREATE TEMPORARY TABLE refused_temporary (x int)",
+	"SELECT lo_creat(-1)",
+	"SELECT lo_create(0)",
+	"SELECT lo_from_bytea(0, 'x'::bytea)",
+}
+
+// grantTemporaryAndLargeObjects gives the grantee, PUBLIC or a quoted role,
+// the rights the step must remove.
+func grantTemporaryAndLargeObjects(t *testing.T, owner *pgxpool.Pool, grantee string) {
+	t.Helper()
+	database := pgx.Identifier{owner.Config().ConnConfig.Database}.Sanitize()
+	mustExec(t, owner, "GRANT TEMPORARY ON DATABASE "+database+" TO "+grantee)
+	mustExec(t, owner, "GRANT EXECUTE ON FUNCTION "+largeObjectFunctions+" TO "+grantee)
+}
+
+// assertGrantedDirectly fails the test unless the grantee, "" for PUBLIC, is
+// itself named as holding TEMPORARY and EXECUTE on each of the functions.
+func assertGrantedDirectly(t *testing.T, owner *pgxpool.Pool, grantee string) {
+	t.Helper()
+	got := queryText(t, owner, `WITH g AS (
+			SELECT CASE WHEN $1 = '' THEN 0::oid ELSE (SELECT oid FROM pg_roles WHERE rolname = $1) END AS oid)
+		SELECT concat_ws(' ',
+			(SELECT count(*) FROM pg_database d, aclexplode(d.datacl) a, g
+				WHERE d.datname = current_database() AND a.grantee = g.oid AND a.privilege_type = 'TEMPORARY'),
+			(SELECT count(*) FROM pg_proc p, aclexplode(p.proacl) a, g
+				WHERE p.oid IN ('lo_creat(integer)'::regprocedure, 'lo_create(oid)'::regprocedure,
+					'lo_from_bytea(oid, bytea)'::regprocedure)
+				AND a.grantee = g.oid AND a.privilege_type = 'EXECUTE'))`, grantee)
+	if got != "1 3" {
+		t.Fatalf("grants to %q of TEMPORARY and EXECUTE: %s, want 1 3", grantee, got)
+	}
+}
+
+// assertAllowed fails the test unless the role can do each of the things the
+// step is to stop. Nothing it makes is kept.
+func assertAllowed(t *testing.T, conn *pgx.Conn) {
+	t.Helper()
+	tx, err := conn.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	for _, statement := range temporaryAndLargeObjects {
+		if _, err := tx.Exec(t.Context(), statement); err != nil {
+			t.Fatalf("before the step, %s: %v", statement, err)
+		}
+	}
+}
+
+func TestStepStopsTheRoleMakingTemporaryTablesAndLargeObjects(t *testing.T) {
+	t.Parallel()
+	owner, role, password := steppedDatabase(t)
+	conn := mustConnectAs(t, owner, role, password)
+	for _, statement := range temporaryAndLargeObjects {
+		assertRefused(t, conn, statement)
+	}
+}
+
+func TestStepRemovesTemporaryAndLargeObjectRightsGivenOutsideIt(t *testing.T) {
+	t.Parallel()
+	owner, role, password := steppedDatabase(t)
+	grantTemporaryAndLargeObjects(t, owner, "PUBLIC")
+	grantTemporaryAndLargeObjects(t, owner, pgx.Identifier{role}.Sanitize())
+	assertGrantedDirectly(t, owner, "")
+	assertGrantedDirectly(t, owner, role)
+	assertAllowed(t, mustConnectAs(t, owner, role, password))
+
+	mustStep(t, owner, role, password)
+
+	conn := mustConnectAs(t, owner, role, password)
+	for _, statement := range temporaryAndLargeObjects {
+		assertRefused(t, conn, statement)
+	}
+}
+
+// The run that makes the role removes what PUBLIC holds.
+func TestFirstStepRemovesTemporaryAndLargeObjectRightsOfPublic(t *testing.T) {
+	t.Parallel()
+	owner := newDatabase(t)
+	role, password := newRole(t), randomPassword()
+	dropOwnedAtEnd(t, owner, role)
+	grantTemporaryAndLargeObjects(t, owner, "PUBLIC")
+	assertGrantedDirectly(t, owner, "")
+
+	mustStep(t, owner, role, password)
+
+	conn := mustConnectAs(t, owner, role, password)
+	for _, statement := range temporaryAndLargeObjects {
+		assertRefused(t, conn, statement)
+	}
+}
+
 func TestStepResetsTheRolesOwnSettings(t *testing.T) {
 	t.Parallel()
 	owner, role, password := steppedDatabase(t)

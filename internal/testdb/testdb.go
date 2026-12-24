@@ -99,6 +99,11 @@ func New(t *testing.T) *pgxpool.Pool {
 			t.Errorf("testdb: dropping the test's database: %v", err)
 		}
 	})
+	// A copy does not take the template's rights on the database itself, so
+	// what the migration step revoked there is revoked again.
+	if _, err := admin.Exec(t.Context(), "REVOKE TEMPORARY ON DATABASE "+name+" FROM PUBLIC"); err != nil {
+		t.Fatalf("testdb: revoking temporary tables: %v", err)
+	}
 
 	pool, err := pgxpool.New(t.Context(), u.String())
 	if err != nil {

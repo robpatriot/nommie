@@ -794,6 +794,7 @@
       "kicker": "Ajustes",
       "title": "A tu gusto",
       "description": "Abre <b>{settings}</b> desde el botón de la cuenta, arriba a la derecha, para dejarlo todo como más te guste:",
+      "name": "Elige el nombre que todos ven en la mesa. Si te llamas «Player», es que no recibimos ningún nombre cuando te registraste, así que ¡pon el que más te guste!",
       "look": "Elige un esquema de color claro u oscuro, y un tema: {standard}, {highRoller} o {oldtime}.",
       "language": "Nommie habla {languages}.",
       "confirm": "Desactiva la confirmación de cartas para jugar una carta con una sola pulsación.",

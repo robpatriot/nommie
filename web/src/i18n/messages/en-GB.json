@@ -794,6 +794,7 @@
       "kicker": "Settings",
       "title": "Making It Yours",
       "description": "Open <b>{settings}</b> from the account button at the top right to set things up just the way you like:",
+      "name": "Pick the name everyone sees at the table. If you’re called Player, we didn’t get a name when you signed up, so choose one you like!",
       "look": "Choose a light or dark colour scheme, and a theme: {standard}, {highRoller} or {oldtime}.",
       "language": "Nommie speaks {languages}.",
       "confirm": "Turn card confirmation off to play a card with a single press.",

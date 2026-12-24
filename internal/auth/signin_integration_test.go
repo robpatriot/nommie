@@ -287,15 +287,14 @@ func TestDisplayName(t *testing.T) {
 		{"the provider's name", "a@example.test", "Alice Smith", "Alice Smith"},
 		{"spaces collapsed", "b@example.test", "Ann   Lee", "Ann Lee"},
 		{"spaces at the ends removed", "g@example.test", "   Ann Lee  ", "Ann Lee"},
-		{"only spaces uses the email's local part", "h.i@example.test", "     ", "h.i"},
+		{"only spaces gives Player", "h.i@example.test", "     ", "Player"},
 		{"a space left at the end by the cut is removed", "j@example.test", strings.Repeat("a", 19) + " bbbbb", strings.Repeat("a", 19)},
-		{"no name uses the email's local part", "bob.smith@example.test", "", "bob.smith"},
-		{"local part is lower case", "Carol.Jones@Example.test", "", "carol.jones"},
+		// A second account with no name, which is called the same as the first.
+		{"no name gives Player", "bob.smith@example.test", "", "Player"},
 		{"name of 20 characters", "c@example.test", strings.Repeat("n", 20), strings.Repeat("n", 20)},
 		{"name of 21 characters is cut", "d@example.test", strings.Repeat("n", 21), strings.Repeat("n", 20)},
 		{"long name is cut", "e@example.test", strings.Repeat("m", 40), strings.Repeat("m", 20)},
 		{"characters, not bytes", "f@example.test", strings.Repeat("é", 25), strings.Repeat("é", 20)},
-		{"long local part is cut", "abcdefghijklmnopqrstuvwxyz@example.test", "", "abcdefghijklmnopqrst"},
 	}
 	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
