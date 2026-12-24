@@ -229,8 +229,8 @@ jobs:
   # built once, here (Caddy's, on a push, only when it cannot be pulled),
   # and the deploy check and the browser tests each test them on a staging
   # of their own at the same time. On main, the publish job pushes these
-  # same images: built again, they could differ, since base images are
-  # pinned by tag.
+  # same images: built again, they could differ, since the deployer's
+  # and Caddy's take their distributions' current packages.
   staging-build:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -462,9 +462,8 @@ jobs:
       # still running, and pulls again any that failed. Their output is
       # discarded so that the step does not wait on it.
       - run: |
-          loki=$(sed -n 's|^ *image: grafana/loki:||p' deploy/monitoring.yaml)
-          for image in $(sed -n 's/^ *image: //p' deploy/monitoring.yaml) "grafana/logcli:$loki"; do
-            nohup docker pull --quiet "$image" >/dev/null 2>&1 &
+          for name in loki alloy grafana logcli; do
+            nohup docker pull --quiet "$(deploy/scripts/upstream "$name")" >/dev/null 2>&1 &
           done
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Prints the image, with its tag and digest, that deploy/Dockerfile.upstream
+# gives a name:
+#
+#   deploy/scripts/upstream <name>
+#
+# Exit: 0 printed, 1 the list has no such name, 2 usage error.
+set -euo pipefail
+
+[ $# -eq 1 ] && [ -n "$1" ] || { echo "usage: deploy/scripts/upstream <name>" >&2; exit 2; }
+list=$(dirname "$0")/../Dockerfile.upstream
+image=$(awk -v name="$1" '$1 == "FROM" && $3 == "AS" && $4 == name { print $2; exit }' "$list")
+[ -n "$image" ] || { echo "upstream: deploy/Dockerfile.upstream names no image $1" >&2; exit 1; }
+printf '%s\n' "$image"

@@ -8,6 +8,7 @@
 !deploy/public.env.example
 !deploy/Caddyfile
 !deploy/Dockerfile.caddy
+!deploy/Dockerfile.upstream
 !deploy/dynamic-dns.*
 !deploy/grafana-site.*
 !deploy/stack.yaml

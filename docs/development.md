@@ -17,8 +17,23 @@ tools are not, and each has a version file that its scripts enforce.
   vulnerability check would report advisories against code the server
   never runs.
 
-The automatic dependency updates cover neither file, nor the Node major
-version in `.nvmrc`. Update them by hand.
+The automatic dependency updates cover neither file, nor Node's major
+version, in `.nvmrc` and `deploy/Dockerfile.frontend`. Update them by hand.
+
+## Updates and vulnerabilities
+
+- Dependabot's pull request for Go changes the Dockerfiles alone and fails the
+  lint. Change the `go` line of `go.mod` on its branch to match.
+- `scripts/vuln` checks the Go and npm dependencies, and a pull request must
+  pass it. `scripts/scan-images` checks the images, daily and after each merge
+  (`.github/workflows/scan.yml`), and blocks nothing.
+- A failed scan names what it found. Update the image if a newer one has the
+  fix; Dependabot waits a week before it proposes one. Otherwise add an entry
+  to `deploy/trivyignore.yaml`, whose header shows the form.
+- A scan reads what is published, so a fix clears it only after the merge and
+  its run on `main`.
+- GitHub stops scheduled workflows in a public repository after 60 days with
+  no activity. Turn the scan on again under Actions.
 
 ## The repository on GitHub
 

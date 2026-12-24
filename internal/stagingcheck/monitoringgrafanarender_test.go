@@ -48,7 +48,9 @@ func TestMonitoringGrafanaIsDormantInTheStackFileAlone(t *testing.T) {
 	}
 	env = append(env, "STACK=nommie-production",
 		"LOKI_CONFIG_HASH=check", "ALLOY_CONFIG_HASH=check",
-		"GRAFANA_CONFIG_HASH=check", "GRAFANA_DATASOURCES_HASH=check")
+		"GRAFANA_CONFIG_HASH=check", "GRAFANA_DATASOURCES_HASH=check",
+		"LOKI_IMAGE="+listedImage(t, "loki"), "ALLOY_IMAGE="+listedImage(t, "alloy"),
+		"GRAFANA_IMAGE="+listedImage(t, "grafana"))
 	cmd := exec.CommandContext(t.Context(), "docker", "stack", "config", "-c", "monitoring.yaml")
 	cmd.Dir = filepath.Join(repoRoot(t), "deploy")
 	cmd.Env = env

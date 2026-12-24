@@ -58,6 +58,10 @@ LOKI_CONFIG_HASH=$(sha256sum loki-config.yaml | cut -c1-12)
 ALLOY_CONFIG_HASH=$(sha256sum alloy-config.alloy | cut -c1-12)
 GRAFANA_CONFIG_HASH=$(sha256sum grafana.ini | cut -c1-12)
 GRAFANA_DATASOURCES_HASH=$(sha256sum grafana-datasources.yaml | cut -c1-12)
+LOKI_IMAGE=$(scripts/upstream loki)
+ALLOY_IMAGE=$(scripts/upstream alloy)
+GRAFANA_IMAGE=$(scripts/upstream grafana)
+export LOKI_IMAGE ALLOY_IMAGE GRAFANA_IMAGE
 export LOKI_CONFIG_HASH ALLOY_CONFIG_HASH GRAFANA_CONFIG_HASH GRAFANA_DATASOURCES_HASH
 
 # Grafana runs on local staging alone, which has a file of differences.
@@ -104,7 +108,7 @@ up() {
   # left pending would only time out.
   for image in $(docker stack config "${files[@]}" | sed -n 's/^ *image: //p'); do
     # Grafana's image is not needed where Grafana has no replica.
-    [[ $GRAFANA_REPLICAS != 0 || $image != grafana/grafana:* ]] || continue
+    [[ $GRAFANA_REPLICAS != 0 || $image != "$GRAFANA_IMAGE" ]] || continue
     docker image inspect "$image" >/dev/null 2>&1 || docker pull --quiet "$image" >/dev/null
   done
   # The network shared with the site's Caddy belongs to neither stack, so
@@ -129,8 +133,7 @@ up() {
       exit 1
     fi
   fi
-  # The images are on the host: resolving them would pin each to a digest,
-  # and replace a service whenever its tag was published again upstream.
+  # The images' names hold their digests, so there is nothing to resolve.
   docker stack deploy --resolve-image never --prune --quiet --detach=true \
     "${files[@]}" "$stack" >/dev/null
   local service services=(loki alloy) deadline=$((SECONDS + UP_TIMEOUT))
@@ -178,12 +181,11 @@ logs() {
     log "monitoring is not running for $env_name: start it with deploy/scripts/monitoring $env_name up"
     exit 1
   fi
-  # logcli at the version of Loki itself, so that the version is written
-  # once. Its notices go to standard error, which leaves the lines alone on
+  # Its notices go to standard error, which leaves the lines alone on
   # standard output.
-  local version
-  version=$(sed -n 's|^ *image: grafana/loki:||p' monitoring.yaml)
-  docker run --rm --quiet --network "$network" "grafana/logcli:$version" \
+  local logcli
+  logcli=$(scripts/upstream logcli)
+  docker run --rm --quiet --network "$network" "$logcli" \
     --addr=http://loki:3100 query "$query" "$@"
 }
 

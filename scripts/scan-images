@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Looks for known vulnerabilities in the images Nommie publishes and runs:
+# the newest ones published from this branch's history, and those of
+# deploy/Dockerfile.upstream that an environment runs. Reports each of high
+# or critical severity that has a fix published, unless
+# deploy/trivyignore.yaml covers it.
+#
+# The newest published images are those of the newest commit on HEAD's
+# first-parent history whose backend the registry holds, among the last 50. A
+# commit that changed documents alone has none and is passed over. The
+# backend is written last, so where it is, the others are.
+#
+# Trivy runs from its own image, with no access to Docker, and reads the
+# images from their registries, signed in to none.
+#
+# Run by .github/workflows/scan.yml. Takes no arguments. Exit: 0 nothing to
+# report, 1 something found, 2 an image could not be found or scanned,
+# whatever else was found.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+[ $# -eq 0 ] || { echo "usage: scripts/scan-images" >&2; exit 2; }
+give_up() { echo "scan-images: $*" >&2; exit 2; }
+
+registry=$(cat deploy/registry)
+commit=
+while read -r candidate; do
+  answer=$(deploy/scripts/ask-registry "$registry/nommie-backend:$candidate")
+  case $answer in
+    present*) commit=$candidate; break ;;
+    absent) ;;
+    *) give_up "the registry's answer about $registry/nommie-backend:$candidate is $answer" ;;
+  esac
+done < <(git rev-list --first-parent --max-count=50 HEAD)
+[ -n "$commit" ] || give_up "none of the last 50 commits has published images"
+caddyfile=$(git show "$commit:deploy/Dockerfile.caddy" && echo .) || give_up "$commit has no deploy/Dockerfile.caddy"
+caddy_tag=$(printf '%s' "${caddyfile%.}" | sha256sum | cut -c1-12)
+
+images=()
+for name in backend frontend deployer; do images+=("$registry/nommie-$name:$commit"); done
+images+=("$registry/nommie-caddy:$caddy_tag")
+for name in postgres loki alloy grafana logcli; do
+  image=$(deploy/scripts/upstream "$name") || exit 2
+  images+=("$image")
+done
+trivy=$(deploy/scripts/upstream trivy) || exit 2
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cp deploy/trivyignore.yaml "$work/"
+run_trivy() {
+  docker run --rm --user "$(id -u):$(id -g)" --volume "$work:/work" "$trivy" \
+    image --cache-dir /work/cache --quiet "$@"
+}
+
+run_trivy --download-db-only || give_up "Trivy's database could not be downloaded"
+# scan NUMBER IMAGE leaves the image's report in its own file. The cache of
+# image layers is in memory, since Trivy locks the one on disk.
+scan() {
+  run_trivy --skip-db-update --cache-backend memory --image-src remote --scanners vuln \
+    --severity HIGH,CRITICAL --ignore-unfixed --ignorefile /work/trivyignore.yaml \
+    --format json --output "/work/$1.json" "$2" || rm -f "$work/$1.json"
+}
+# Three at once: each spends its time downloading.
+for i in "${!images[@]}"; do
+  while [ "$(jobs -pr | wc -l)" -ge 3 ]; do wait -n || true; done
+  scan "$i" "${images[i]}" &
+done
+wait
+
+found=0 broken=0
+for i in "${!images[@]}"; do
+  image=${images[i]}
+  # The report is read, not Trivy's exit code, so that a failure of Trivy is
+  # never taken for a finding, nor a finding for a failure.
+  if ! lines=$(jq -er 'if .SchemaVersion then [.Results[]?.Vulnerabilities[]? |
+      "  \(.Severity) \(.VulnerabilityID) \(.PkgName) \(.InstalledVersion), fixed in \(.FixedVersion)"]
+      | unique | join("\n") else error("not a report") end' "$work/$i.json"); then
+    echo "scan-images: $image could not be scanned" >&2
+    broken=1
+  elif [ -n "$lines" ]; then
+    printf '%s\n%s\n' "$image" "$lines"
+    found=1
+  else
+    echo "$image: nothing to report"
+  fi
+done
+[ $broken -eq 0 ] || exit 2
+exit $found

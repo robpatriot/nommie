@@ -80,13 +80,9 @@ if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
   tag=$commit-dirty-$(date -u +%Y%m%dT%H%M%S)
 fi
 
-# The toolchains' versions are written once, where development reads them.
-go_version=$(awk '$1 == "go" { print $2; exit }' go.mod)
-node_version=$(tr -d '[:space:]' <.nvmrc)
+# pnpm's version is written once, where development reads it.
 pnpm_version=$(sed -n 's/.*"packageManager": *"pnpm@\([^"]*\)".*/\1/p' web/package.json)
-for v in go_version node_version pnpm_version; do
-  [ -n "${!v}" ] || { echo "build-images: could not read $v" >&2; exit 1; }
-done
+[ -n "$pnpm_version" ] || { echo "build-images: could not read pnpm's version from web/package.json" >&2; exit 1; }
 
 # The images, their Dockerfiles and their arguments are listed in
 # deploy/images.hcl. Bake builds them at once and fails if any one fails.
@@ -119,7 +115,7 @@ if [ ${#targets[@]} -gt 0 ]; then
       ;;
   esac
   echo "build-images: building ${targets[*]} at $tag" >&2
-  IMAGE_PREFIX=$prefix IMAGE_TAG=$tag COMMIT_TIME=$commit_time SERVES_FROM=$serves_from TAGS_AS_HELD=$tags_as_held CADDY_TAG=$caddy_tag GO_VERSION=$go_version NODE_VERSION=$node_version PNPM_VERSION=$pnpm_version \
+  IMAGE_PREFIX=$prefix IMAGE_TAG=$tag COMMIT_TIME=$commit_time SERVES_FROM=$serves_from TAGS_AS_HELD=$tags_as_held CADDY_TAG=$caddy_tag PNPM_VERSION=$pnpm_version \
     docker buildx bake --file deploy/images.hcl "${targets[@]}" >&2
 fi
 

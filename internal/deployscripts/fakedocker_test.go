@@ -1018,6 +1018,7 @@ var realScripts = []string{
 	"deploy", "deployer", "down", "lock", "values", "resume", "order", "pull-images",
 	"ask-registry", "ask-site", "poll", "status", "serves",
 	"environment-state", "dns-names", "list-tags", "highest-version",
+	"upstream",
 }
 
 const stageRegistry = "registry.example.invalid/owner\n"
@@ -1059,6 +1060,7 @@ func newStage(tb testing.TB) *stage {
 		"migrate.yaml":        "",
 		"publish.yaml":        "",
 		"public.env.example":  readExample(tb),
+		"Dockerfile.upstream": readUpstreamList(tb),
 	} {
 		st.write("deploy/"+name, body, 0o644)
 	}
@@ -1182,6 +1184,17 @@ func (st *stage) caddySet(differences string) string {
 func readExample(tb testing.TB) string {
 	tb.Helper()
 	body, err := os.ReadFile(filepath.Join("..", "..", "deploy", "public.env.example"))
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return string(body)
+}
+
+// readUpstreamList reads deploy/Dockerfile.upstream, the list a deploy takes
+// its outside images from.
+func readUpstreamList(tb testing.TB) string {
+	tb.Helper()
+	body, err := os.ReadFile(filepath.Join("..", "..", "deploy", "Dockerfile.upstream"))
 	if err != nil {
 		tb.Fatal(err)
 	}

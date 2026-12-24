@@ -2,15 +2,25 @@
 # provider, for the DNS challenge, and dynamic DNS, which keeps the site's
 # record on the connection's address. scripts/build-images tags the image
 # with a hash of this file, so every version is pinned here and the tag
-# changes exactly when the image should. Updated by hand.
-FROM caddy:2.11.9-builder AS build
-RUN xcaddy build v2.11.9 \
+# changes exactly when the image should. Dependabot updates Caddy, whose
+# version xcaddy takes from the builder image; the plugins are updated by hand.
+FROM caddy:2.11.9-builder@sha256:409a9e515de42fb07fda78ac23b0c37f75d6a039858c399cad3de5c1c97eeeeb AS build
+# The two libraries replaced have vulnerabilities at the versions this Caddy
+# asks for. Remove each line once Caddy asks for that version or a later one:
+# a replacement holds the library at its version, and would then hold it back.
+RUN xcaddy build \
     --with github.com/caddy-dns/cloudflare@v0.2.4 \
-    --with github.com/mholt/caddy-dynamicdns@67d107a42c02
+    --with github.com/mholt/caddy-dynamicdns@67d107a42c02 \
+    --replace golang.org/x/net=golang.org/x/net@v0.64.0 \
+    --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.2
 
-FROM caddy:2.11.9
+FROM caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
 # Links the image, once published, to its repository.
 LABEL org.opencontainers.image.source="https://github.com/robpatriot/nommie"
+# Alpine's fixes since the base image was made, as of the day of the build. The
+# published image is built once for each version of this file; one built on
+# another machine may hold later packages under the same tag.
+RUN apk upgrade --no-cache
 # COPY keeps the file capability that lets a user other than root bind
 # ports 80 and 443.
 COPY --from=build /usr/bin/caddy /usr/bin/caddy

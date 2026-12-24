@@ -86,15 +86,7 @@ settles:
   rule built from it (on local staging it is written into
   `deploy/monitoring.local.yaml`);
 - Grafana's client secret, which `deploy/scripts/monitoring` makes only for
-  `local`;
-- how an update to Grafana, Loki or Alloy gets noticed, since Grafana's
-  image will face the internet. Dependabot's Docker Compose support reads
-  only files with `compose` in their name. Naming `deploy/monitoring.yaml`
-  so is an option, not taken so far because it would sit beside
-  `deploy/compose.yaml` and `deploy/compose.dev.yaml`, which are run with
-  `docker compose`, and pass for one of them. A Dockerfile per image
-  holding only a `FROM` line was rejected: two images built and published
-  that add nothing.
+  `local`.
 
 Rejected, not to reopen without asking:
 

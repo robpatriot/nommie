@@ -17,7 +17,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -113,15 +112,19 @@ func monitoringFile(t *testing.T, name string) string {
 	return string(b)
 }
 
-// lokiVersion is the tag of Loki's image in deploy/monitoring.yaml, which is
-// also the version of logcli.
-func lokiVersion(t *testing.T) string {
+// listedImage is the image deploy/Dockerfile.upstream gives a name, as
+// deploy/scripts/upstream prints it.
+func listedImage(t *testing.T, name string) string {
 	t.Helper()
-	m := regexp.MustCompile(`(?m)^\s*image:\s*grafana/loki:(\S+)\s*$`).FindStringSubmatch(monitoringFile(t, "monitoring.yaml"))
-	if m == nil {
-		t.Fatal("no grafana/loki image in deploy/monitoring.yaml")
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, filepath.Join(repoRoot(t), "deploy", "scripts", "upstream"), name)
+	cmd.WaitDelay = 5 * time.Second
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("deploy/scripts/upstream %s: %v", name, err)
 	}
-	return m[1]
+	return strings.TrimSpace(string(out))
 }
 
 // logcli runs logcli itself, in a container on monitoring's network, and
@@ -131,7 +134,7 @@ func logcli(t *testing.T, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	full := []string{"run", "--rm", "--quiet", "--network", monNetwork,
-		"grafana/logcli:" + lokiVersion(t), "--addr=http://loki:3100", "-q"}
+		listedImage(t, "logcli"), "--addr=http://loki:3100", "-q"}
 	full = append(full, args...)
 	cmd := exec.CommandContext(ctx, "docker", full...)
 	var out, errOut bytes.Buffer

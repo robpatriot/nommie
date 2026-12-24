@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# Checks how the images Nommie builds on and runs are named. Fails, naming
+# each fault, if:
+#
+#   - a FROM line of deploy/Dockerfile.* names an image without both its tag
+#     and its digest;
+#   - a golang image is not of go.mod's version, or a node image not of
+#     .nvmrc's major version: what is tested and what is shipped would differ;
+#   - the two images of deploy/Dockerfile.caddy, or loki and logcli in
+#     deploy/Dockerfile.upstream, are of different versions;
+#   - an `image:` in a YAML file of deploy/ is neither one variable ending in
+#     _IMAGE, which a script fills from deploy/Dockerfile.upstream, nor an
+#     image of this project;
+#   - an entry of deploy/trivyignore.yaml lacks its CVE, a package with its
+#     version, its reason or a date at most 90 days away. The layout is fixed:
+#     that file's header shows it.
+#
+# Needs no network and no Docker. Run by scripts/lint. Takes no arguments;
+# exits 0 or 1.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+failed=0
+fail() { echo "check-images: $*" >&2; failed=1; }
+
+go_version=$(awk '$1 == "go" { print $2; exit }' go.mod)
+node_major=$(tr -d '[:space:]' <.nvmrc)
+node_major=${node_major#v}
+node_major=${node_major%%.*}
+
+# froms FILE prints the image of each FROM line, apart from the file's own
+# stages and scratch.
+froms() {
+  awk 'toupper($1) == "FROM" {
+    i = 2; while ($i ~ /^--/) i++
+    if (!($i in stage) && $i != "scratch") print $i
+    if (toupper($(i + 1)) == "AS") stage[$(i + 2)] = 1
+  }' "$1"
+}
+
+# version IMAGE prints its tag without a leading v and without a variant.
+version() {
+  local tag=${1%%@*}
+  tag=${tag##*:}
+  tag=${tag#v}
+  printf '%s' "${tag%%-*}"
+}
+
+pinned='^[^@:]+(:[0-9]+/[^@:]+)?:[A-Za-z0-9_][A-Za-z0-9_.-]*@sha256:[0-9a-f]{64}$'
+for file in deploy/Dockerfile.*; do
+  [[ $file != *.dockerignore ]] || continue
+  while read -r image; do
+    [[ $image =~ $pinned ]] || fail "$file: $image needs both a tag and a digest, as name:tag@sha256:..."
+    case ${image%%[:@]*} in
+      golang)
+        [ "$(version "$image")" = "$go_version" ] ||
+          fail "$file: golang is $(version "$image") and go.mod says $go_version: change the go line of go.mod to match"
+        ;;
+      node)
+        have=$(version "$image")
+        [ "${have%%.*}" = "$node_major" ] ||
+          fail "$file: node is $have and .nvmrc says $node_major: change .nvmrc to match"
+        ;;
+    esac
+  done < <(froms "$file")
+done
+
+caddy=()
+while read -r image; do
+  [ "${image%%[:@]*}" != caddy ] || caddy+=("$(version "$image")")
+done < <(froms deploy/Dockerfile.caddy)
+[ "$(printf '%s\n' "${caddy[@]}" | sort -u | wc -l)" -eq 1 ] ||
+  fail "deploy/Dockerfile.caddy: its caddy images are of different versions: ${caddy[*]}"
+if loki=$(deploy/scripts/upstream loki) && logcli=$(deploy/scripts/upstream logcli); then
+  [ "$(version "$loki")" = "$(version "$logcli")" ] ||
+    fail "deploy/Dockerfile.upstream: loki is $(version "$loki") and logcli $(version "$logcli")"
+else
+  failed=1
+fi
+
+# shellcheck disable=SC2016 # the variables are the stack files'
+variable='^\$\{[A-Z][A-Z0-9_]*_IMAGE:\?\}$'
+# shellcheck disable=SC2016
+own='^(\$\{IMAGE_PREFIX\?\})?nommie-[a-z]+:'
+for file in deploy/*.yaml; do
+  while read -r image; do
+    [[ $image =~ $variable || $image =~ $own ]] ||
+      fail "$file: $image is named here: add it to deploy/Dockerfile.upstream and name a variable"
+  done < <(sed -E '/^[[:space:]]*#/d' "$file" |
+    grep -oE "(^|[[:space:]{,])[\"']?image[\"']?:[[:space:]]+[^[:space:]]+" |
+    sed -E "s/^.*image[\"']?:[[:space:]]+[\"']?//; s/[\"']$//")
+done
+
+ignored=deploy/trivyignore.yaml
+latest=$(date -u -d '+90 days' +%F)
+if [ -f "$ignored" ]; then
+  faults=$(awk -v latest="$latest" '
+    function finish() {
+      if (id == "") return
+      if (!purls) print id " names no package with its version under purls"
+      if (reason == "") print id " has no statement"
+      if (date !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) print id " has no expired_at date"
+      else if (date > latest) print id " expires on " date ", more than 90 days away"
+    }
+    function rest() { sub(/^[^:]*: */, ""); return $0 }
+    /^ *(#|$)/ || /^vulnerabilities:( \[\])?$/ { next }
+    /^  - id: / {
+      finish(); id = $3; purls = 0; reason = ""; date = ""; list = 0
+      if (id !~ /^CVE-[0-9]+-[0-9]+$/) print id " is not a CVE id"
+      next
+    }
+    id != "" && /^    purls:$/ { list = 1; next }
+    id != "" && list && /^      - / {
+      if ($2 ~ /^pkg:[^@]+@[^@?]+/) purls++
+      else print id " names " $2 " without a version"
+      next
+    }
+    id != "" && /^    expired_at: / { list = 0; date = $2; next }
+    id != "" && /^    statement: / { list = 0; reason = rest(); next }
+    { print "line " NR " is not of the layout the header shows: " $0 }
+    END { finish() }
+  ' "$ignored")
+  while read -r fault; do
+    [ -z "$fault" ] || fail "$ignored: $fault"
+  done <<<"$faults"
+  while read -r day; do
+    date -u -d "$day" +%F >/dev/null 2>&1 || fail "$ignored: $day is not a date"
+  done < <(sed -n 's/^    expired_at: *//p' "$ignored")
+else
+  fail "$ignored is missing"
+fi
+
+exit $failed

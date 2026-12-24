@@ -29,8 +29,8 @@ x-logging: &logging
 
 services:
   postgres:
-    # The stock image, at the version deploy/compose.yaml names.
-    image: postgres:18.7
+    # The stock image, named in Dockerfile.upstream.
+    image: ${POSTGRES_IMAGE:?}
     # An init process is process 1, so that an orphaned process is not
     # adopted by Postgres, which takes one that fails for a crashed child.
     init: true

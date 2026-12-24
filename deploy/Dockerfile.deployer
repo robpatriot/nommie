@@ -5,10 +5,11 @@
 #
 # The scripts are written for bash and the GNU tools, which Debian has and
 # Docker's own Alpine image does not; the Docker command is copied from
-# Docker's image, pinned to the version the hosts run.
-FROM docker:29.10.1-cli AS cli
+# Docker's image, of the major version the hosts run: a client works with a
+# daemon of another minor version.
+FROM docker:29.10.2-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439 AS cli
 
-FROM debian:13-slim
+FROM debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 # Links the image, once published, to its repository.
 LABEL org.opencontainers.image.source="https://github.com/robpatriot/nommie"
 RUN apt-get update \

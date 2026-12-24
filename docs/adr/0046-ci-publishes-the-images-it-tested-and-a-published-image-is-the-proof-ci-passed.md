@@ -1,12 +1,13 @@
 # 46. CI publishes the images it tested, and a published image is the proof that CI passed
 
-Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-22; amended on 2026-12-23
+Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-22; amended on 2026-12-23; amended on 2026-12-24
 
 ## Context
 A public environment built its images on the host from the tagged commit,
 and the script `deploy-version` asked GitHub's API whether the commit's CI run
 on `main` had passed every job. Building on a host makes images that CI
-never tested: base images are pinned by tag, so a second build can differ.
+never tested: the deployer's and Caddy's take their distributions'
+current packages, so a second build can differ.
 A host may be an external party's, with no toolchain and no reason to
 build. Each check of CI's result through GitHub's API also needed a way
 round it for when the API was down.

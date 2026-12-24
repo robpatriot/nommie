@@ -15,6 +15,8 @@ Usage: scripts/databases COMMAND
   recreate           recreate the server from this checkout's compose files,
                      keeping its data. It ends every connection of every
                      checkout: the one way a changed setting is applied.
+  down               stop and remove the server, for every checkout,
+                     keeping its data.
   create-dev         create this checkout's development database if it is
                      missing.
   reset-dev          drop this checkout's development database and create
@@ -61,6 +63,8 @@ EOF
 
 die() { echo "databases: $*" >&2; exit 1; }
 
+POSTGRES_IMAGE=$(deploy/scripts/upstream postgres) || exit 1
+export POSTGRES_IMAGE
 COMPOSE=(docker compose -f deploy/compose.yaml -f deploy/compose.dev.yaml)
 
 TEST_PREFIX=nommie_test_
@@ -167,6 +171,10 @@ cmd_up() {
     printf 'starting Postgres failed (is Docker running?):\n%s\n' "$out" >&2
     exit 1
   }
+}
+
+cmd_down() {
+  "${COMPOSE[@]}" down || die "stopping Postgres failed"
 }
 
 cmd_recreate() {
@@ -315,6 +323,7 @@ cmd_drop_run() {
 case "${1:-}" in
   up) [ $# -eq 1 ] || { usage >&2; exit 2; }; cmd_up ;;
   recreate) [ $# -eq 1 ] || { usage >&2; exit 2; }; cmd_recreate ;;
+  down) [ $# -eq 1 ] || { usage >&2; exit 2; }; cmd_down ;;
   create-dev) [ $# -eq 1 ] || { usage >&2; exit 2; }; cmd_create_dev ;;
   reset-dev) [ $# -eq 1 ] || { usage >&2; exit 2; }; cmd_reset_dev ;;
   prune) shift; cmd_prune "$@" ;;

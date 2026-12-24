@@ -1,9 +1,9 @@
 # Weekly update pull requests, one group per area. A new release waits
 # a week before it is proposed, so a withdrawn bad release is never offered.
 #
-# Not covered, update by hand: .golangci-lint-version, the Node major
-# version in .nvmrc, Caddy and its two plugins in deploy/Dockerfile.caddy,
-# and Loki, Alloy, logcli and Grafana in deploy/monitoring.yaml.
+# Not covered, update by hand: .golangci-lint-version, .buf-version, the Node
+# major version in .nvmrc and deploy/Dockerfile.frontend, Caddy's two plugins
+# in deploy/Dockerfile.caddy, and the major versions ignored below.
 version: 2
 updates:
   - package-ecosystem: gomod
@@ -39,3 +39,29 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+
+  # Every deploy/Dockerfile.*, the list of images run unchanged included
+  # (deploy/Dockerfile.upstream): a new version, or the same tag's new digest.
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      # Go is left out, so that it gets a pull request of its own: that one
+      # fails the lint until go.mod is changed on its branch to match.
+      images:
+        patterns: ["*"]
+        exclude-patterns: ["golang"]
+    ignore:
+      # Postgres needs its data migrated, Node follows .nvmrc, Docker the
+      # hosts, and Debian changes with distroless's.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+      - dependency-name: docker
+        update-types: ["version-update:semver-major"]
+      - dependency-name: debian
+        update-types: ["version-update:semver-major"]
