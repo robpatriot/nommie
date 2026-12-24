@@ -30,6 +30,8 @@ These settings live on GitHub, not in the repository's files.
   In an emergency, disable the ruleset and enable it again afterwards.
   `checks` is a gate that passes only when `lint`, `backend-tests` and
   `frontend-tests`, which run at once, have all passed.
+- The Actions setting requires every action to be pinned to a full commit
+  SHA: a workflow that names an action by a tag or a branch fails.
 - A branch must be up to date with the main branch before it merges.
 - Squash is the only merge method. A squash commit takes the pull
   request's title and description, which `scripts/pr` relies on.
