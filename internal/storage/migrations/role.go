@@ -17,6 +17,10 @@ import (
 // to create temporary tables and large objects. Settings made for the
 // server's other databases are left.
 //
+// One right it takes away is not of that database alone: no role but a
+// superuser may then connect to postgres and template1, the databases every
+// server comes with, unless it is granted that by name.
+//
 // The role may read and write the rows of every table, with these
 // exceptions: it may only insert into and read the admin audit log, and only
 // read the deploy's report, the migration library's bookkeeping and the
@@ -74,6 +78,10 @@ func GrantRole(ctx context.Context, db *sql.DB, role, password string) (err erro
 	// the role. The three functions are all that make a large object, but for
 	// lo_import, which is a superuser's already. A copy of the database keeps
 	// the rights on functions but not those on the database itself.
+	//
+	// The rights on postgres and template1 are the server's, so runs against
+	// different databases change the same rows. The lock above keeps them
+	// apart: Postgres fails a change to a row that another has just changed.
 	var statements []string
 	if !exists {
 		statements = append(statements, "CREATE ROLE %1$I")
@@ -84,6 +92,7 @@ func GrantRole(ctx context.Context, db *sql.DB, role, password string) (err erro
 		"ALTER ROLE %1$I IN DATABASE %3$I RESET ALL",
 		"REVOKE TEMPORARY ON DATABASE %3$I FROM PUBLIC, %1$I",
 		"REVOKE EXECUTE ON FUNCTION lo_creat(integer), lo_create(oid), lo_from_bytea(oid, bytea) FROM PUBLIC, %1$I",
+		"REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC, %1$I",
 		"GRANT USAGE ON SCHEMA public TO %1$I",
 		"REVOKE ALL ON ALL TABLES IN SCHEMA public FROM %1$I",
 		"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %1$I",
