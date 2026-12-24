@@ -1,7 +1,7 @@
 # 20. Rate limits count by network address, in each process's memory
 
-Status: accepted, on 2026-12-13; amended on 2026-12-21
-and 2026-12-23
+Status: accepted, on 2026-12-13; amended on 2026-12-21,
+2026-12-23 and 2026-12-24
 
 ## Context
 The limits exist to stop abuse and runaway clients, not to meter use.
@@ -14,7 +14,7 @@ version this one replaced left its streaming endpoint with no limit.
   calls of the API, streams included, and a tighter one for the sign-in
   endpoints. An IPv6 caller is counted by its /64.
 - Open streams are limited apart from the rate of requests, by how many
-  are open at once: 40 for each user, whatever their address, and 400 for
+  are open at once: 20 for each user, whatever their address, and 100 for
   each address, whoever its users are. A stream over either is refused as a
   call over the rate limit is, with a wait of 10 seconds.
 - The counters are in memory in each process, so a limit is approximate

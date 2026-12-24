@@ -492,8 +492,8 @@ be open at once is limited too:
 
 | Open streams of | At most |
 |---|---|
-| One user | 40 |
-| One network address, whoever its users are | 400 |
+| One user | 20 |
+| One network address, whoever its users are | 100 |
 
 - `WatchGame`, `WatchUser` and `WatchLobby` count together. A tab holds two
   streams, and a user's limit leaves room for many tabs and a poor
