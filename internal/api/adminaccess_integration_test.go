@@ -120,8 +120,10 @@ func TestAdminCallsAreRateLimited(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			g := newGameEnvLimited(t, api.Limits{
-				Calls:  ratelimit.Limit{Burst: 1, Every: time.Hour},
-				SignIn: gameLimit,
+				Calls:             ratelimit.Limit{Burst: 1, Every: time.Hour},
+				SignIn:            gameLimit,
+				StreamsPerUser:    manyStreams,
+				StreamsPerAddress: manyStreams,
 			})
 			root := g.newAdmin("Root")
 			// The one call the limit allows.

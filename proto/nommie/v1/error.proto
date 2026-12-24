@@ -9,8 +9,8 @@ enum ErrorCode {
   ERROR_CODE_UNSPECIFIED = 0;
   // Nobody is signed in, or the session has ended.
   ERROR_CODE_UNAUTHENTICATED = 1;
-  // The caller is making calls too fast. Parameter retry_after: the whole
-  // seconds to wait before the next call.
+  // The caller is making calls too fast, or has too many streams open.
+  // Parameter retry_after: the whole seconds to wait before the next call.
   ERROR_CODE_RATE_LIMITED = 2;
   // The server cannot answer now. This never means signed out.
   ERROR_CODE_SERVICE_UNAVAILABLE = 3;
@@ -85,6 +85,9 @@ enum ErrorCode {
   // when it sent none or a malformed one. Parameter required: the server's
   // own.
   ERROR_CODE_CLIENT_TOO_OLD = 30;
+  // The caller is in as many live games, those not yet started or in
+  // progress, as a person may be. Parameter limit: the most.
+  ERROR_CODE_TOO_MANY_GAMES = 31;
 }
 
 // ErrorDetail is carried in the details of every error the server's own code

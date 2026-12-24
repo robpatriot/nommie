@@ -56,7 +56,7 @@ type gameEnv struct {
 
 func newGameEnv(t *testing.T) *gameEnv {
 	t.Helper()
-	return newGameEnvLimited(t, api.Limits{Calls: gameLimit, SignIn: gameLimit})
+	return newGameEnvLimited(t, api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams})
 }
 
 func newGameEnvLimited(t *testing.T, limits api.Limits) *gameEnv {

@@ -145,7 +145,9 @@ A message is one of three:
   be opened again at once:** the server is stopping.
 
 The request is checked as a unary call's is (`docs/api.md`), and a stream
-counts against the rate limit as one call.
+counts against the rate limit as one call. How many streams a user or a
+network address may have open at once is limited too (`docs/api.md`, "Open
+streams").
 
 **The caller's session is looked up once, when the stream opens.** A stream
 that is open when its session ends, by signing out or by running out, goes

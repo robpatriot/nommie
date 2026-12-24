@@ -30,8 +30,8 @@ const (
 	ErrorCode_ERROR_CODE_UNSPECIFIED ErrorCode = 0
 	// Nobody is signed in, or the session has ended.
 	ErrorCode_ERROR_CODE_UNAUTHENTICATED ErrorCode = 1
-	// The caller is making calls too fast. Parameter retry_after: the whole
-	// seconds to wait before the next call.
+	// The caller is making calls too fast, or has too many streams open.
+	// Parameter retry_after: the whole seconds to wait before the next call.
 	ErrorCode_ERROR_CODE_RATE_LIMITED ErrorCode = 2
 	// The server cannot answer now. This never means signed out.
 	ErrorCode_ERROR_CODE_SERVICE_UNAVAILABLE ErrorCode = 3
@@ -102,6 +102,9 @@ const (
 	// when it sent none or a malformed one. Parameter required: the server's
 	// own.
 	ErrorCode_ERROR_CODE_CLIENT_TOO_OLD ErrorCode = 30
+	// The caller is in as many live games, those not yet started or in
+	// progress, as a person may be. Parameter limit: the most.
+	ErrorCode_ERROR_CODE_TOO_MANY_GAMES ErrorCode = 31
 )
 
 // Enum value maps for ErrorCode.
@@ -138,6 +141,7 @@ var (
 		28: "ERROR_CODE_CANNOT_REVOKE_OWN_ADMIN",
 		29: "ERROR_CODE_AI_NOT_OFFERED",
 		30: "ERROR_CODE_CLIENT_TOO_OLD",
+		31: "ERROR_CODE_TOO_MANY_GAMES",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":             0,
@@ -171,6 +175,7 @@ var (
 		"ERROR_CODE_CANNOT_REVOKE_OWN_ADMIN": 28,
 		"ERROR_CODE_AI_NOT_OFFERED":          29,
 		"ERROR_CODE_CLIENT_TOO_OLD":          30,
+		"ERROR_CODE_TOO_MANY_GAMES":          31,
 	}
 )
 
@@ -277,7 +282,7 @@ const file_nommie_v1_error_proto_rawDesc = "" +
 	"\btrace_id\x18\x03 \x01(\tR\atraceId\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\xc0\a\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\xdf\a\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aERROR_CODE_UNAUTHENTICATED\x10\x01\x12\x1b\n" +
@@ -310,7 +315,8 @@ const file_nommie_v1_error_proto_rawDesc = "" +
 	"\x19ERROR_CODE_USER_NOT_FOUND\x10\x1b\x12&\n" +
 	"\"ERROR_CODE_CANNOT_REVOKE_OWN_ADMIN\x10\x1c\x12\x1d\n" +
 	"\x19ERROR_CODE_AI_NOT_OFFERED\x10\x1d\x12\x1d\n" +
-	"\x19ERROR_CODE_CLIENT_TOO_OLD\x10\x1eB\x9e\x01\n" +
+	"\x19ERROR_CODE_CLIENT_TOO_OLD\x10\x1e\x12\x1d\n" +
+	"\x19ERROR_CODE_TOO_MANY_GAMES\x10\x1fB\x9e\x01\n" +
 	"\rcom.nommie.v1B\n" +
 	"ErrorProtoP\x01Z<github.com/robpatriot/nommie/internal/gen/nommie/v1;nommiev1\xa2\x02\x03NXX\xaa\x02\tNommie.V1\xca\x02\tNommie\\V1\xe2\x02\x15Nommie\\V1\\GPBMetadata\xea\x02\n" +
 	"Nommie::V1b\x06proto3"

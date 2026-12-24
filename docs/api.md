@@ -73,7 +73,8 @@ limit straight to the interceptor to refuse.
 The interceptor refuses in this order: over the rate limit, the cheapest
 refusal; then a page too old (`CLIENT_TOO_OLD`), whether or not anyone is
 signed in, since a page told to sign in first would only be refused after;
-then nobody signed in. The sign-in endpoints under `/api/auth/` and
+then nobody signed in; then, for a stream, too many open ("Open streams"
+below). The sign-in endpoints under `/api/auth/` and
 `GET /api/version` are plain HTTP and need no number: a redirect from the
 identity provider carries no header of the page's.
 
@@ -313,7 +314,7 @@ holds it.
 | What happened | Code | Connect code |
 |---|---|---|
 | Nobody is signed in, or the session has ended | `UNAUTHENTICATED` | `unauthenticated` |
-| The caller is over the rate limit | `RATE_LIMITED` | `resource_exhausted` |
+| The caller is over the rate limit, or has too many streams open | `RATE_LIMITED` | `resource_exhausted` |
 | The session could not be looked up | `SERVICE_UNAVAILABLE` | `unavailable` |
 | The database could not be reached | `SERVICE_UNAVAILABLE` | `unavailable` |
 | The call's own deadline passed | `TIMEOUT` | `deadline_exceeded` |
@@ -335,6 +336,10 @@ holds it.
   `TIMEOUT`. The look-up of the session comes
   before the interceptor and has three seconds of its own; running out of
   them is a session that could not be looked up.
+- **A request has ten seconds to arrive,** headers and body, a unary call's
+  or a stream's. The HTTP server's `ReadTimeout` sets it, and the
+  connection of one that takes longer is closed. It ends once the body has
+  been read, so a stream stays open past it.
 - Any other step inside a call that ran out of a time limit of its own is
   not a timeout of the call: it is `INTERNAL`, like any other unnamed
   error.
@@ -352,7 +357,8 @@ holds it.
   Nobody reads it. A stream whose message could not be sent is treated the
   same.
 - `RATE_LIMITED` has one parameter, `retry_after`: the whole seconds to
-  wait, rounded up, at least 1.
+  wait, rounded up, at least 1. For a caller with too many streams open it
+  is 10, since when one will end is not known.
 
 **The engine's rule errors.** The engine imports nothing of the API, so it
 returns its own errors: one type for each kind of refused move.
@@ -382,6 +388,11 @@ It names the game service's own errors too.
 The game service refuses a start while a seat holds an AI player that is no
 longer offered with `AI_NOT_OFFERED`, with no parameter: the pregame lists
 the seats.
+
+It refuses `CreateGame`, `JoinGame` and `TakeAISeat` with
+`TOO_MANY_GAMES{limit}` when the caller is in as many live games as a
+person may be (`docs/lobby.md`, "The limit on live games"). Every other
+refusal of the request comes first.
 
 The admin service's refusals are named by `adminError` in the same way. An
 admin's attempt to revoke their own role is `CANNOT_REVOKE_OWN_ADMIN`, a
@@ -413,8 +424,9 @@ comment in `proto/nommie/v1/error.proto` lists its parameters.
 Some answers never reach the interceptor, and hold no `ErrorDetail`:
 
 - Connect refuses, by itself, a body it cannot decode (`invalid_argument`),
-  one over the size limit (`resource_exhausted`), and a malformed timeout or
-  an unknown compression or content type.
+  one over the size limit (`resource_exhausted`), one that did not arrive in
+  time (`deadline_exceeded`), and a malformed timeout or an unknown
+  compression or content type.
 - A stream's request is read inside the call, so the same refusals of it
   pass through the interceptor. They are sent unchanged, with no
   `ErrorDetail`, and logged.
@@ -429,11 +441,11 @@ not change the ids.
 
 ## Rate limits
 
-Every limit counts the requests of one network address. Nothing has to be
+Each rate limit counts the requests of one network address. Nothing has to be
 looked up to count a request, so a limit is applied before the session is
 looked up and a refused request costs no query.
 
-Each limit allows a burst and then a steady rate; a caller that stays idle
+Each rate limit allows a burst and then a steady rate; a caller that stays idle
 regains its burst and never more. The counters are in memory in each server
 process, so a limit is approximate once there are several: it stops abuse
 and runaway clients and does not meter.
@@ -470,8 +482,32 @@ stops the server starting, as a malformed setting does.
   hold the address. The HTTP server does not let this happen.
 - A key that has its whole burst back is forgotten, so memory does not grow
   with every caller ever seen.
-- The limits are `api.DefaultLimits`, with the sign-in burst replaced by
+- The limits, those on open streams included, are `api.DefaultLimits`, with the sign-in burst replaced by
   `SIGN_IN_BURST` when it is set. A test passes its own.
+
+### Open streams
+
+A stream counts against the limit on calls once, as it opens. How many may
+be open at once is limited too:
+
+| Open streams of | At most |
+|---|---|
+| One user | 40 |
+| One network address, whoever its users are | 400 |
+
+- `WatchGame`, `WatchUser` and `WatchLobby` count together. A tab holds two
+  streams, and a user's limit leaves room for many tabs and a poor
+  connection.
+- The counts are in memory in each server process, so several processes
+  allow proportionally more.
+- A stream over either limit is refused with `RATE_LIMITED`, takes no place
+  under either, and is not logged as opened. The open ones go on. The page
+  tries again after `retry_after`, so a tab too many connects by itself once
+  another closes.
+- A stream's place is free again once it has ended, however it ended.
+- Unary calls neither count nor are refused.
+- An address is counted as for the rate limits, from the same reading of
+  the request.
 
 ### Whose address
 

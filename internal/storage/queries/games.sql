@@ -103,6 +103,15 @@ LEFT JOIN users u ON u.id = s.user_id
 WHERE g.phase IN ('pregame', 'bidding', 'trump_selection', 'playing')
 ORDER BY g.id DESC, s.seat;
 
+-- name: CountLiveGames :one
+-- The games not yet started or in progress in which a seat is the user's:
+-- one they play, or one an AI player plays since they left.
+SELECT count(*)
+FROM game_seats s
+JOIN games g ON g.id = s.game_id
+WHERE s.user_id = $1
+  AND g.phase IN ('pregame', 'bidding', 'trump_selection', 'playing');
+
 -- name: InsertGameResult :exec
 INSERT INTO game_results (game_id, seat, score, won)
 VALUES ($1, $2, $3, $4);

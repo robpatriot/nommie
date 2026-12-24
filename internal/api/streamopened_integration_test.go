@@ -12,7 +12,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/robpatriot/nommie/internal/api"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/ratelimit"
 	"github.com/robpatriot/nommie/internal/trace"
@@ -70,7 +69,7 @@ func TestAnAdmittedStreamIsLoggedOnceBeforeItsHandlerRuns(t *testing.T) {
 		seenAtStart.Store(int64(len(opened(logs))))
 		return nil
 	})
-	srv := serveStream(t, impl, api.NewInterceptor(tracedTo(logs)), a.front())
+	srv := serveStream(t, impl, newInterceptor(tracedTo(logs)), a.front())
 	header, err := callStream(t, srv.URL, srv.Client(), cookie(token))
 	if err != nil {
 		t.Fatalf("the stream failed: %v", err)
@@ -109,7 +108,7 @@ func TestTheStreamOpenedLineHoldsNoPersonalData(t *testing.T) {
 	impl := streamFunc(func(context.Context, *connect.Request[nommiev1.GetMeRequest], *connect.ServerStream[nommiev1.GetMeResponse]) error {
 		return nil
 	})
-	srv := serveStream(t, impl, api.NewInterceptor(tracedTo(logs)), a.front())
+	srv := serveStream(t, impl, newInterceptor(tracedTo(logs)), a.front())
 	if _, err := callStream(t, srv.URL, srv.Client(), cookie(token)); err != nil {
 		t.Fatalf("the stream failed: %v", err)
 	}
@@ -139,7 +138,7 @@ func TestAnAdmittedUnaryCallLogsNoStreamOpenedLine(t *testing.T) {
 	impl := userFunc(func(context.Context, *connect.Request[nommiev1.GetMeRequest]) (*connect.Response[nommiev1.GetMeResponse], error) {
 		return connect.NewResponse(&nommiev1.GetMeResponse{}), nil
 	})
-	srv := serveUnary(t, impl, api.NewInterceptor(tracedTo(logs)), a.front())
+	srv := serveUnary(t, impl, newInterceptor(tracedTo(logs)), a.front())
 	if _, err := callUnary(t, srv.URL, srv.Client(), cookie(token)); err != nil {
 		t.Fatalf("the call failed: %v", err)
 	}
@@ -158,7 +157,7 @@ func TestASignedInStreamOverTheLimitLogsNoStreamOpenedLine(t *testing.T) {
 	impl := streamFunc(func(context.Context, *connect.Request[nommiev1.GetMeRequest], *connect.ServerStream[nommiev1.GetMeResponse]) error {
 		return nil
 	})
-	srv := serveStream(t, impl, api.NewInterceptor(tracedTo(logs)),
+	srv := serveStream(t, impl, newInterceptor(tracedTo(logs)),
 		through(tracedTo(logs), slow(1), ratelimit.Proxies{}, a.svc.Middleware))
 	if _, err := callStream(t, srv.URL, srv.Client(), cookie(token)); err != nil {
 		t.Fatalf("the stream within the limit failed: %v", err)

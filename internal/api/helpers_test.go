@@ -89,6 +89,16 @@ func (s *sink) about(procedure string) []logged {
 
 func slogTo(s *sink) *slog.Logger { return slog.New(s) }
 
+// manyStreams is a limit on open streams that no test of another rule comes
+// near.
+const manyStreams = 1 << 20
+
+// newInterceptor returns an interceptor whose limits on open streams no test
+// of another rule comes near.
+func newInterceptor(log *slog.Logger) *api.Interceptor {
+	return api.NewInterceptor(log, manyStreams, manyStreams)
+}
+
 func discard() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
 const publicURL = "http://localhost:8080"
