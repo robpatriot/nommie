@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -354,22 +355,9 @@ func TestAskRegistryScheme(t *testing.T) {
 	t.Run("any other address over https", func(t *testing.T) {
 		// 127.0.0.2 is on the loopback but is neither name the script takes
 		// for plain http.
-		ln, err := net.Listen("tcp", "127.0.0.2:0")
-		if err != nil {
-			t.Skipf("cannot listen on 127.0.0.2: %v", err)
-		}
-		srv := httptest.NewUnstartedServer(statusHandler(200, digestA))
-		_ = srv.Listener.Close()
-		srv.Listener = ln
-		cert, caPEM := selfSigned(t, net.ParseIP("127.0.0.2"))
-		srv.TLS = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
-		srv.StartTLS()
-		t.Cleanup(srv.Close)
-		ca := filepath.Join(t.TempDir(), "ca.pem")
-		if err := os.WriteFile(ca, caPEM, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		got := a.answer(hostOf(srv)+"/"+repoName+":tag", "CURL_CA_BUNDLE="+ca, "SSL_CERT_FILE="+ca)
+		secure := newTrustedTLS(t, "127.0.0.2")
+		srv := secure.serve(t, statusHandler(200, digestA))
+		got := a.answer(hostOf(srv)+"/"+repoName+":tag", secure.env...)
 		if got != "present "+digestA {
 			t.Errorf("answer %q; want present %s over https", got, digestA)
 		}
@@ -411,6 +399,166 @@ func TestAskRegistryUsage(t *testing.T) {
 	} {
 		if res := a.ask(args); res.code != 2 {
 			t.Errorf("args %v: exit %d, stdout %q; want 2", args, res.code, res.stdout)
+		}
+	}
+}
+
+// trustedTLS serves over https on one loopback address, with a certificate that
+// a script's curl trusts when given env.
+type trustedTLS struct {
+	ip   string
+	cert tls.Certificate
+	env  []string
+}
+
+func newTrustedTLS(t *testing.T, ip string) trustedTLS {
+	t.Helper()
+	cert, caPEM := selfSigned(t, net.ParseIP(ip))
+	ca := filepath.Join(t.TempDir(), "ca.pem")
+	if err := os.WriteFile(ca, caPEM, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return trustedTLS{ip: ip, cert: cert, env: []string{"CURL_CA_BUNDLE=" + ca, "SSL_CERT_FILE=" + ca}}
+}
+
+func (tt trustedTLS) serve(t *testing.T, h http.Handler) *httptest.Server {
+	t.Helper()
+	ln, err := net.Listen("tcp", tt.ip+":0")
+	if err != nil {
+		t.Skipf("cannot listen on %s: %v", tt.ip, err)
+	}
+	srv := httptest.NewUnstartedServer(h)
+	_ = srv.Listener.Close()
+	srv.Listener = ln
+	srv.TLS = &tls.Config{Certificates: []tls.Certificate{tt.cert}, MinVersion: tls.VersionTLS12}
+	srv.StartTLS()
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// tokenAddress gives goodToken to whoever asks, and records each request.
+type tokenAddress struct {
+	mu   sync.Mutex
+	reqs []tokenReq
+}
+
+func (a *tokenAddress) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	user, pw, has := r.BasicAuth()
+	a.mu.Lock()
+	a.reqs = append(a.reqs, tokenReq{r.URL.Query(), user, pw, has, r.Header.Get("Authorization")})
+	a.mu.Unlock()
+	_, _ = w.Write([]byte(`{"token":"` + goodToken + `","expires_in":300}`))
+}
+
+func (a *tokenAddress) requests() []tokenReq {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return append([]tokenReq(nil), a.reqs...)
+}
+
+// bearerFront asks for a token from realm before it lets a request through to
+// inner, and counts the requests that reach it.
+func bearerFront(realm string, asked *atomic.Int32, inner http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		if r.Header.Get("Authorization") != "Bearer "+goodToken {
+			w.Header().Set("Www-Authenticate",
+				`Bearer realm="`+realm+`",service="registry.test",scope="repository:`+repoName+`:pull"`)
+			w.WriteHeader(401)
+			return
+		}
+		inner.ServeHTTP(w, r)
+	})
+}
+
+// refusedRealms are realms that are not https addresses, each made from the
+// host and port of a token address that answers plain http.
+var refusedRealms = []struct {
+	name  string
+	realm func(hostPort string) string
+}{
+	{"http", func(h string) string { return "http://" + h + "/token" }},
+	{"http in capitals", func(h string) string { return "HTTP://" + h + "/token" }},
+	{"no scheme", func(h string) string { return h + "/token" }},
+}
+
+var credentialSettings = []struct {
+	name string
+	env  []string
+}{
+	{"anonymous", nil},
+	{"with credentials", []string{"REGISTRY_USER=someone", "REGISTRY_PASSWORD=secret"}},
+}
+
+// A registry asked over https cannot have the token, or the credentials, sent
+// to an address that is not https.
+func TestAskRegistryRefusesARealmThatIsNotHTTPS(t *testing.T) {
+	t.Parallel()
+	a := newAsker(t)
+	for _, r := range refusedRealms {
+		for _, c := range credentialSettings {
+			t.Run(r.name+" "+c.name, func(t *testing.T) {
+				secure := newTrustedTLS(t, "127.0.0.2")
+				tok := &tokenAddress{}
+				tokSrv := serveHandler(t, tok)
+				var asked atomic.Int32
+				reg := secure.serve(t, bearerFront(r.realm(hostOf(tokSrv)), &asked, statusHandler(200, digestA)))
+
+				res := a.ask([]string{hostOf(reg) + "/" + repoName + ":tag"}, append(secure.env, c.env...)...)
+
+				if asked.Load() == 0 {
+					t.Fatalf("the registry was not asked; stderr %q", res.stderr)
+				}
+				if reqs := tok.requests(); len(reqs) != 0 {
+					t.Errorf("the token address received %+v; want no request", reqs)
+				}
+				if res.code != 0 || res.stdout != "unknown\n" {
+					t.Errorf("exit %d, stdout %q, stderr %q; want exit 0 and unknown", res.code, res.stdout, res.stderr)
+				}
+			})
+		}
+	}
+}
+
+// An https realm is asked and its token used, for a registry asked over https
+// and for one at 127.0.0.1, asked over http.
+func TestAskRegistryUsesAnHTTPSRealm(t *testing.T) {
+	t.Parallel()
+	a := newAsker(t)
+	for _, overHTTPS := range []bool{true, false} {
+		for _, c := range credentialSettings {
+			t.Run(fmt.Sprintf("registry over https %v %s", overHTTPS, c.name), func(t *testing.T) {
+				ip := "127.0.0.1"
+				if overHTTPS {
+					ip = "127.0.0.2"
+				}
+				secure := newTrustedTLS(t, ip)
+				tok := &tokenAddress{}
+				tokSrv := secure.serve(t, tok)
+				var asked atomic.Int32
+				front := bearerFront(tokSrv.URL+"/token", &asked, statusHandler(200, digestA))
+				var reg *httptest.Server
+				if overHTTPS {
+					reg = secure.serve(t, front)
+				} else {
+					reg = serveHandler(t, front)
+				}
+
+				got := a.answer(hostOf(reg)+"/"+repoName+":tag", append(secure.env, c.env...)...)
+
+				if got != "present "+digestA {
+					t.Errorf("answer %q; want present %s", got, digestA)
+				}
+				reqs := tok.requests()
+				if len(reqs) != 1 {
+					t.Fatalf("%d token requests; want 1", len(reqs))
+				}
+				if q := reqs[0]; c.env == nil && q.auth != "" {
+					t.Errorf("anonymous token request carries authorization %q", q.auth)
+				} else if c.env != nil && (q.user != "someone" || q.password != "secret") {
+					t.Errorf("token request basic authentication %q, %q; want the credentials", q.user, q.password)
+				}
+			})
 		}
 	}
 }

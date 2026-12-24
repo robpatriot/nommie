@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"pgregory.net/rapid"
@@ -292,6 +293,86 @@ func TestListTagsFailures(t *testing.T) {
 			}
 		}
 	})
+}
+
+// A registry asked over https cannot have the token, or the credentials, sent
+// to an address that is not https.
+func TestListTagsRefusesARealmThatIsNotHTTPS(t *testing.T) {
+	t.Parallel()
+	l := newLister(t)
+	for _, r := range refusedRealms {
+		for _, c := range credentialSettings {
+			t.Run(r.name+" "+c.name, func(t *testing.T) {
+				secure := newTrustedTLS(t, "127.0.0.2")
+				tok := &tokenAddress{}
+				tokSrv := serveHandler(t, tok)
+				fake := newFakeRegistry(t)
+				fake.setTags(backendTags, "a1", "b2")
+				var asked atomic.Int32
+				reg := secure.serve(t, bearerFront(r.realm(hostOf(tokSrv)), &asked, fake.srv.Config.Handler))
+
+				res := l.list(hostOf(reg)+"/"+backendTags, append(secure.env, c.env...)...)
+
+				if asked.Load() == 0 {
+					t.Fatalf("the registry was not asked; stderr %q", res.stderr)
+				}
+				if reqs := tok.requests(); len(reqs) != 0 {
+					t.Errorf("the token address received %+v; want no request", reqs)
+				}
+				wantListFailure(t, res, "unknown")
+			})
+		}
+	}
+}
+
+// An https realm is asked and its token used for every page, for a registry
+// asked over https and for one at 127.0.0.1, asked over http.
+func TestListTagsUsesAnHTTPSRealm(t *testing.T) {
+	t.Parallel()
+	l := newLister(t)
+	tags := []string{"a1", "b2", "c3", "d4", "e5"}
+	for _, overHTTPS := range []bool{true, false} {
+		for _, c := range credentialSettings {
+			t.Run(fmt.Sprintf("registry over https %v %s", overHTTPS, c.name), func(t *testing.T) {
+				ip := "127.0.0.1"
+				if overHTTPS {
+					ip = "127.0.0.2"
+				}
+				secure := newTrustedTLS(t, ip)
+				tok := &tokenAddress{}
+				tokSrv := secure.serve(t, tok)
+				fake := newFakeRegistry(t)
+				fake.setTags(backendTags, tags...)
+				var asked atomic.Int32
+				front := bearerFront(tokSrv.URL+"/token", &asked, fake.srv.Config.Handler)
+				var reg *httptest.Server
+				if overHTTPS {
+					reg = secure.serve(t, front)
+				} else {
+					reg = serveHandler(t, front)
+				}
+
+				env := append([]string{"LIST_TAGS_PAGE=2"}, secure.env...)
+				res := l.list(hostOf(reg)+"/"+backendTags, append(env, c.env...)...)
+
+				if res.code != 0 {
+					t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+				}
+				if got := sortedLines(res.stdout); !slices.Equal(got, tags) {
+					t.Errorf("printed %v; want %v", got, tags)
+				}
+				reqs := tok.requests()
+				if len(reqs) == 0 {
+					t.Fatal("no token was asked for")
+				}
+				if q := reqs[0]; c.env == nil && q.auth != "" {
+					t.Errorf("anonymous token request carries authorization %q", q.auth)
+				} else if c.env != nil && (q.user != "someone" || q.password != "secret") {
+					t.Errorf("token request basic authentication %q, %q; want the credentials", q.user, q.password)
+				}
+			})
+		}
+	}
 }
 
 func TestListTagsUsage(t *testing.T) {

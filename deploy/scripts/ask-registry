@@ -18,7 +18,9 @@
 # asked for and the request made again. With REGISTRY_USER and
 # REGISTRY_PASSWORD set the token is asked for with them; otherwise
 # anonymously, which a public image needs. A registry at localhost or
-# 127.0.0.1 is asked over http, every other over https.
+# 127.0.0.1 is asked over http, every other over https. The address that
+# gives tokens is asked over https alone, or over http too for a registry
+# that is itself asked over http; any other address is not asked: unknown.
 #
 # Docker is not asked: its commands tell absent from unreachable only in the
 # wording of their errors.
@@ -108,7 +110,8 @@ if [ -n "${REGISTRY_USER:-}" ] && [ -n "${REGISTRY_PASSWORD:-}" ]; then
 fi
 query=(--data-urlencode "scope=$scope")
 [ -z "$service" ] || query+=(--data-urlencode "service=$service")
-token_status=$(curl --silent --get --max-time 30 --output "$work/token" --write-out '%{http_code}' \
+# The registry names this address, and the credentials go to it.
+token_status=$(curl --silent --get --proto "=https,$scheme" --max-time 30 --output "$work/token" --write-out '%{http_code}' \
   --config <(printf '%s\n' "$config") "${query[@]}" "$realm") || token_status=000
 case $token_status in
   200) ;;

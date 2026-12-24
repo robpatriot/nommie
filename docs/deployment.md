@@ -124,7 +124,7 @@ nothing uses it.
 
 | Secret | Read by |
 |---|---|
-| `database_owner_password` | Postgres, which sets it for the owner `nommie` only when its volume is new, so a new one is also set in the database; the migration step |
+| `database_owner_password` | Postgres, which sets it for its superuser `nommie` only when its volume is new, so a new one is also set in the database; the migration step |
 | `database_password` | the backends and the migration step, which sets it for the restricted role `nommie_app` on every run |
 | `google_client_secret` | the backends |
 | `cloudflare_api_token` | Caddy |
@@ -134,8 +134,14 @@ read some tables, and can do nothing else (`docs/architecture.md`). On every
 run the migration step sets its password and rights afresh and clears the
 settings made on the role. `database_password` is printable ASCII: the
 migration step refuses any other, and the deploy fails with the old backends
-serving. The migration step connects as the owner, and so does the deploy,
-which needs no secret for it ("The deploy's report").
+serving.
+
+The migration step connects as `nommie`, and so does the deploy, which needs
+no secret for it ("The deploy's report"). `nommie` owns the schema, and is
+the superuser of the whole database server, which the Postgres image
+creates: it can also run programs in Postgres's container and read its
+files. `docs/adr/0044-the-backend-connects-as-a-restricted-role.md` says why
+there is no third account between `nommie` and `nommie_app`.
 
 `scripts/staging up` makes local staging's secrets when they are missing,
 with fixed throwaway values: the owner's password `nommie-local`, the
@@ -354,7 +360,7 @@ code, who started it (`manual` or `automatic`), the tag and the version it
 deployed, and what `deploy/scripts/status` then prints. The admin page
 shows it (`docs/admin.md`, "The deploys"). It replaces the one row of the
 table `deploy_report`, through `psql` run in Postgres's own container with
-`docker exec`, as the schema's owner, `nommie`; the restricted role may only
+`docker exec`, as the superuser, `nommie`; the restricted role may only
 read the table. The image lets a connection from inside the container, over
 its socket or its own loopback, sign in as any role with no password (`trust`
 rules written when the volume is first set up), so the deployer needs no
