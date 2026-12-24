@@ -7,12 +7,12 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robpatriot/nommie/internal/engine"
+	"github.com/robpatriot/nommie/internal/nametext"
 	"github.com/robpatriot/nommie/internal/storage"
 )
 
@@ -25,16 +25,12 @@ const (
 )
 
 // InvalidNameError: the display name is empty or too long once its
-// whitespace is tidied, or holds a control character.
+// whitespace is tidied.
 type InvalidNameError struct {
-	Length  int // in characters
-	Control bool
+	Length int // in characters
 }
 
 func (e InvalidNameError) Error() string {
-	if e.Control {
-		return "a display name holds no control character"
-	}
 	return fmt.Sprintf("a display name has from 1 to %d characters, not %d", MaxDisplayName, e.Length)
 }
 
@@ -96,16 +92,15 @@ func (s *Service) Get(ctx context.Context, id engine.PlayerID) (storage.Account,
 
 // SetDisplayName tidies the name's whitespace, stores it and returns the
 // account as it then stands. It refuses a name that is then empty or too
-// long, or that holds a control character, with InvalidNameError. Postgres
-// refuses a NUL in text, and the other control characters have no place in
-// a name shown to others.
+// long with InvalidNameError, and one that holds a hidden character with
+// nametext.ErrHidden.
 func (s *Service) SetDisplayName(ctx context.Context, id engine.PlayerID, name string) (storage.Account, error) {
 	name = TidyName(name)
 	if n := utf8.RuneCountInString(name); n == 0 || n > MaxDisplayName {
 		return storage.Account{}, InvalidNameError{Length: n}
 	}
-	if strings.ContainsFunc(name, unicode.IsControl) {
-		return storage.Account{}, InvalidNameError{Length: utf8.RuneCountInString(name), Control: true}
+	if err := nametext.Check(name); err != nil {
+		return storage.Account{}, err
 	}
 	return storage.SetDisplayName(ctx, s.pool, id, name)
 }

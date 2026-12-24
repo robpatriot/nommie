@@ -8,8 +8,10 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/robpatriot/nommie/internal/account"
+	"github.com/robpatriot/nommie/internal/apierror"
 	"github.com/robpatriot/nommie/internal/engine"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
+	"github.com/robpatriot/nommie/internal/nametext"
 	"github.com/robpatriot/nommie/internal/storage"
 	"github.com/robpatriot/nommie/internal/userstream"
 )
@@ -96,15 +98,18 @@ func changeFromWire(req *nommiev1.SetSettingRequest) (account.Change, error) {
 	return nil, invalid(errNoSetting, "setting")
 }
 
-// accountError names the field of a change the account service refused. An
-// error that is neither is returned as it is, and is answered as an internal
-// fault: a caller with a session always has an account.
+// accountError names the field of a change the account service refused, or
+// says that a name holds a hidden character. Any other error is returned as
+// it is, and is answered as an internal fault: a caller with a session always
+// has an account.
 func accountError(err error) error {
 	var name account.InvalidNameError
 	var pause account.InvalidPauseError
 	switch {
 	case errors.As(err, &name):
 		return invalid(err, "display_name")
+	case errors.Is(err, nametext.ErrHidden):
+		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_NAME_HIDDEN_CHARACTER)
 	case errors.As(err, &pause):
 		return invalid(err, "pause_ms")
 	}

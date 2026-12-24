@@ -164,10 +164,18 @@ finished games. `AdminService` holds what an admin uses to run the site:
   started game cannot stop, so there such a seat is played by the default
   player.
 - **A game's name** is trimmed and may have 40 characters at most, counted
-  as characters and not bytes, none of them a control character; any other
+  as characters and not bytes; a longer one
   is refused with `VALIDATION_ERROR` for the field `name`. Left empty or blank, the game is
   named after its host: the host's display name followed by `'s game`.
   The rule is the same for `CreateGame` and `RenameGame`.
+- **Neither a game's name nor a display name holds a hidden character:** one
+  that cannot be seen, such as a control character, a zero-width space or a
+  blank letter, or that reorders the text around it. A name with one is
+  refused with `NAME_HIDDEN_CHARACTER`. Names in any script are accepted, and
+  so are emoji, whose own hidden characters count only outside an emoji. For
+  this, symbols such as arrows are taken for emoji. The flags of England,
+  Scotland and Wales are written with hidden tags and are refused.
+  `internal/nametext` holds the rule.
 - **Renaming a game.** Only the host may rename a game, and only before it
   starts. `RenameGame` checks, in order: that a version was sent, the
   game, that the version is current, the phase (`NOT_IN_PREGAME` after the
@@ -177,7 +185,7 @@ finished games. `AdminService` holds what an admin uses to run the site:
   service decides this and not the engine, whose state holds no name.
 - **A display name** has its whitespace tidied (the ends removed, each run
   inside made one space) and then has from 1 to 20 characters, counted as
-  characters and not bytes, none of them a control character; any other is
+  characters and not bytes; any other is
   refused with `VALIDATION_ERROR` for `display_name`. Two people may hold the same name. A change of name
   moves no game's version: a game shows it with the next snapshot it sends,
   and the lobby's lists at once.
@@ -320,6 +328,7 @@ holds it.
 | The call's own deadline passed | `TIMEOUT` | `deadline_exceeded` |
 | A panic, or any error that neither is nor wraps an `*apierror.Error` | `INTERNAL` | `internal` |
 | The request is malformed | `VALIDATION_ERROR` | `invalid_argument` |
+| A name holds a hidden character | `NAME_HIDDEN_CHARACTER` | `invalid_argument` |
 | A page token the server did not give | `INVALID_CURSOR` | `invalid_argument` |
 | No such game | `GAME_NOT_FOUND` | `not_found` |
 | No such user | `USER_NOT_FOUND{user_id}` | `not_found` |

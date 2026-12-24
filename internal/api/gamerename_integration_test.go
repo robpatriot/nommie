@@ -231,9 +231,9 @@ func TestNamesWithControlCharactersAreRefused(t *testing.T) {
 	mine := countGamesOf(t, g)
 	for _, name := range []string{"a\x00b", "a\tb", "a\nb", "a\x7fb", "\x00"} {
 		_, err := g.rename(host, id, before.GetVersion(), name)
-		refused(t, err, wantInvalid("name"))
+		refused(t, err, wantHidden)
 		_, err = gcall(host, g.client.CreateGame, &nommiev1.CreateGameRequest{Name: name})
-		refused(t, err, wantInvalid("name"))
+		refused(t, err, wantHidden)
 	}
 	host.unchanged(id, before)
 	if got := countGamesOf(t, g); got != mine {

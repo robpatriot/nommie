@@ -14,6 +14,7 @@ import (
 	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
+	"github.com/robpatriot/nommie/internal/nametext"
 	"github.com/robpatriot/nommie/internal/storage"
 )
 
@@ -300,15 +301,14 @@ func TestNamesWithControlCharactersAreRefused(t *testing.T) {
 	stored := games()
 	for _, name := range []string{"a\x00b", "a\tb", "a\nb", "a\x7fb", "\x00", " a\x01 "} {
 		_, err := e.svc.Rename(t.Context(), id, host, before.Version, name)
-		var invalid gameservice.InvalidNameError
-		if !errors.As(err, &invalid) || !invalid.Control {
-			t.Errorf("Rename to %q: %v, want InvalidNameError with Control", name, err)
+		if !errors.Is(err, nametext.ErrHidden) {
+			t.Errorf("Rename to %q: %v, want nametext.ErrHidden", name, err)
 		}
 		sameGame(t, e.view(id, host), before)
 
 		_, err = e.svc.CreateGame(t.Context(), host, name)
-		if !errors.As(err, &invalid) || !invalid.Control {
-			t.Errorf("CreateGame named %q: %v, want InvalidNameError with Control", name, err)
+		if !errors.Is(err, nametext.ErrHidden) {
+			t.Errorf("CreateGame named %q: %v, want nametext.ErrHidden", name, err)
 		}
 		if got := games(); got != stored {
 			t.Errorf("CreateGame named %q left %d games, want %d", name, got, stored)
@@ -331,20 +331,29 @@ func TestNamesWithControlCharactersAreRefused(t *testing.T) {
 }
 
 // A rename by the host stores the trimmed name, or the host's default for a
-// blank one, and is refused over 40 characters, for any text.
+// blank one, and is refused over 40 characters or with a hidden character, for
+// any text.
 func TestRenameStoresTheNameRuleForAnyText(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	id, host := e.namedGame("Sam", "start")
+	mixed := rapid.Custom(func(rt *rapid.T) string {
+		return strings.Join(rapid.SliceOfN(rapid.SampledFrom([]string{
+			"a", "B", " ", "\t", "é", "日", "\x00", "\u200b", "\u200d", "\ufe0f", "\u202e", "\u3164",
+			"\u2764\ufe0f", "\U0001f468\u200d\U0001f469", "\U0001f600",
+		}), 0, 12).Draw(rt, "parts"), "")
+	})
 	rapid.Check(t, func(rt *rapid.T) {
-		text := rapid.String().Draw(rt, "name")
+		text := rapid.OneOf(rapid.String(), mixed).Draw(rt, "name")
 		before, err := e.svc.View(t.Context(), id, host)
 		if err != nil {
 			rt.Fatal(err)
 		}
 		want := strings.TrimSpace(text)
 		tooLong := utf8.RuneCountInString(want) > 40
-		control := strings.ContainsFunc(want, unicode.IsControl)
+		// nametext has its own tests against the rule; a control character is
+		// hidden whatever it says.
+		hidden := nametext.Check(want) != nil || strings.ContainsFunc(want, unicode.IsControl)
 		if want == "" {
 			want = "Sam's game"
 		}
@@ -354,13 +363,13 @@ func TestRenameStoresTheNameRuleForAnyText(t *testing.T) {
 		if verr != nil {
 			rt.Fatal(verr)
 		}
-		if tooLong || control {
+		if tooLong || hidden {
 			var invalid gameservice.InvalidNameError
-			if !errors.As(err, &invalid) {
+			if tooLong && !errors.As(err, &invalid) {
 				rt.Fatalf("name %q: %v, want InvalidNameError", text, err)
 			}
-			if control && !tooLong && !invalid.Control {
-				rt.Fatalf("name %q holds a control character, and the refusal is %+v", text, invalid)
+			if !tooLong && !errors.Is(err, nametext.ErrHidden) {
+				rt.Fatalf("name %q holds a hidden character: %v, want nametext.ErrHidden", text, err)
 			}
 			if after.Name != before.Name || after.Version != before.Version {
 				rt.Fatalf("a refused rename changed the game from %q at %d to %q at %d", before.Name, before.Version, after.Name, after.Version)

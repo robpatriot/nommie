@@ -9,6 +9,7 @@ import (
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
+	"github.com/robpatriot/nommie/internal/nametext"
 	"github.com/robpatriot/nommie/internal/storage"
 )
 
@@ -38,6 +39,8 @@ func gameError(err error) error {
 			"current", strconv.FormatInt(conflict.Current, 10))
 	case errors.As(err, &name):
 		return invalid(err, "name")
+	case errors.Is(err, nametext.ErrHidden):
+		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_NAME_HIDDEN_CHARACTER)
 	case errors.As(err, &unknownAI):
 		// A label the AI package does not know is the personality's fault;
 		// a personality it knows is offered at some difficulties only.

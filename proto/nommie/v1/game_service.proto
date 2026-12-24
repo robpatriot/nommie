@@ -69,7 +69,7 @@ service GameService {
 
 message CreateGameRequest {
   // At most 40 characters once the spaces at its ends are removed, none of
-  // them a control character. Left empty, the game is named after its host.
+  // them hidden. Left empty, the game is named after its host.
   string name = 1;
 }
 
@@ -97,7 +97,7 @@ message RenameGameRequest {
   int64 game_id = 1;
   int64 version = 2;
   // At most 40 characters once the spaces at its ends are removed, none of
-  // them a control character. Left empty, the game is named after its host.
+  // them hidden. Left empty, the game is named after its host.
   string name = 3;
 }
 

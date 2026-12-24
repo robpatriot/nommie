@@ -88,6 +88,9 @@ enum ErrorCode {
   // The caller is in as many live games, those not yet started or in
   // progress, as a person may be. Parameter limit: the most.
   ERROR_CODE_TOO_MANY_GAMES = 31;
+  // The display name or the game's name holds a character that cannot be
+  // seen or that reorders the text around it.
+  ERROR_CODE_NAME_HIDDEN_CHARACTER = 32;
 }
 
 // ErrorDetail is carried in the details of every error the server's own code

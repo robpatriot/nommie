@@ -13,6 +13,7 @@ import (
 	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
+	"github.com/robpatriot/nommie/internal/nametext"
 	"github.com/robpatriot/nommie/internal/storage"
 	"github.com/robpatriot/nommie/internal/storage/storagetest"
 )
@@ -204,8 +205,8 @@ func TestOtherRefusalsComeBeforeTheLiveLimit(t *testing.T) {
 	for _, name := range []string{strings.Repeat("n", gameservice.MaxNameLength+1), "a\x00b"} {
 		_, err := e.svc.CreateGame(t.Context(), user, name)
 		var invalid gameservice.InvalidNameError
-		if !errors.As(err, &invalid) {
-			t.Errorf("creating with name %q: got %v, want an InvalidNameError", name, err)
+		if !errors.As(err, &invalid) && !errors.Is(err, nametext.ErrHidden) {
+			t.Errorf("creating with name %q: got %v, want the name refused", name, err)
 		}
 	}
 

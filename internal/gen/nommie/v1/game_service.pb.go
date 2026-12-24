@@ -24,7 +24,7 @@ const (
 type CreateGameRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// At most 40 characters once the spaces at its ends are removed, none of
-	// them a control character. Left empty, the game is named after its host.
+	// them hidden. Left empty, the game is named after its host.
 	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -300,7 +300,7 @@ type RenameGameRequest struct {
 	GameId  int64                  `protobuf:"varint,1,opt,name=game_id,json=gameId,proto3" json:"game_id,omitempty"`
 	Version int64                  `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
 	// At most 40 characters once the spaces at its ends are removed, none of
-	// them a control character. Left empty, the game is named after its host.
+	// them hidden. Left empty, the game is named after its host.
 	Name          string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

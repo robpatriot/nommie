@@ -457,6 +457,7 @@
     "CANNOT_START": "La partita può iniziare solo quando tutti i posti sono occupati e tutti sono pronti.",
     "AI_NOT_OFFERED": "Un giocatore IA di questo tavolo non è più disponibile. Scegline un altro per ogni posto segnalato.",
     "TOO_MANY_GAMES": "Sei già in {limit} partite. Finiscine o eliminane una prima di crearne un’altra o di unirti a un’altra.",
+    "NAME_HIDDEN_CHARACTER": "Questo nome contiene un carattere invisibile che non possiamo usare. Prova a scriverlo invece di incollarlo.",
     "INVALID_CURSOR": "Questo elenco è cambiato. Ricaricalo per ricominciare dall’inizio.",
     "NETWORK_ERROR": "Impossibile connettersi. Controlla la connessione e riprova.",
     "UNKNOWN": "Qualcosa è andato storto.",
