@@ -1,0 +1,11 @@
+# Minutes that must pass after a version is published before pnpm accepts it:
+# a week, as Dependabot waits (.github/dependabot.yml), since a malicious
+# release is usually withdrawn within days. It covers the dependencies of
+# dependencies too, and a frozen install checks the lockfile against it: there,
+# ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION means a version is too new, not broken.
+#
+# For a fix that cannot wait, list the exact version, and those of any new
+# dependencies it needs, under minimumReleaseAgeExclude (- name@1.2.3), and
+# remove them once the week has passed. Never list a bare name: that exempts
+# every later version of the package.
+minimumReleaseAge: 10080

@@ -68,6 +68,10 @@ func TestMonitoringLokiIsHardened(t *testing.T) {
 func TestMonitoringAlloyIsHardened(t *testing.T) {
 	monUp(t)
 	c := inspectService(t, monAlloy)
+	// An empty user is the image's default, which a new version may change.
+	if c.Config.User == "" || !runsAsRoot(c.Config.User) {
+		t.Errorf("Alloy runs as user %q, want root, named in the stack file", c.Config.User)
+	}
 	if !c.HostConfig.ReadonlyRootfs {
 		t.Error("Alloy's root filesystem is not read-only")
 	}

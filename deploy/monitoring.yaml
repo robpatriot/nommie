@@ -55,6 +55,10 @@ services:
 
   alloy:
     image: grafana/alloy:v1.23.0
+    # Root, which the host's Docker socket needs: it belongs to root and a
+    # group whose number differs between hosts. Named here because the image
+    # names no user, and one that did would stop the logs without an error.
+    user: "0:0"
     command:
       - run
       - /etc/alloy/config.alloy

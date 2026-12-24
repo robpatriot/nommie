@@ -431,7 +431,8 @@ address the browser uses. The server accepts a plain-http provider only for
 a site on the same machine, so it can never sign in to a public one.
 
 A Swarm service cannot publish a port on loopback alone, so another machine
-on the same network can sign in to local staging as anyone. Its data is
+on the same network can sign in to local staging as anyone. That includes
+Grafana, as an Admin, since the fake provider serves Grafana too. The data is
 throwaway, and no router may forward ports 8443 or 8091.
 
 ## Callers' addresses
