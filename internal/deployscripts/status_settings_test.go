@@ -11,7 +11,7 @@ import (
 )
 
 // realStatusStage is a status stage with the real stack files and the swarm
-// holding every secret the real stack.yaml names.
+// holding every secret the real main stack names.
 func realStatusStage(t *testing.T) *pollStage {
 	t.Helper()
 	p := newStatusStage(t)
@@ -22,7 +22,8 @@ func realStatusStage(t *testing.T) *pollStage {
 	return p
 }
 
-// realSecrets are the secrets of deploy/stack.yaml, in its order.
+// realSecrets are the secrets of the main stack, in the order its files name
+// them.
 var realSecrets = []string{"database_owner_password", "database_password", "google_client_secret", "cloudflare_api_token"}
 
 func (p *pollStage) storeValues(body string) {

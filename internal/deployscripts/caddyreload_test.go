@@ -30,6 +30,8 @@ func (st *stage) reloadCalls() []string {
 // or "" for any other call.
 func step(call, stack string) string {
 	switch {
+	case postgresAlone(call):
+		return "postgres"
 	case strings.HasPrefix(call, "stack deploy ") && strings.HasSuffix(call, " "+stack):
 		return "main stack"
 	case strings.HasPrefix(call, "stack deploy ") && strings.HasSuffix(call, " "+stack+"-publish"):
@@ -101,7 +103,7 @@ func TestDeployReloadsCaddyAfterTheMainStack(t *testing.T) {
 		if res := st.deployRun("local"); res.code != 0 {
 			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 		}
-		want := []string{"main stack", "wait", "reload", "publish"}
+		want := []string{"postgres", "wait", "main stack", "wait", "reload", "publish"}
 		if got := st.steps("local"); !slices.Equal(got, want) {
 			t.Errorf("steps %v; want %v", got, want)
 		}
@@ -118,7 +120,7 @@ func TestDeployReloadsCaddyAfterTheMainStack(t *testing.T) {
 		if res := st.deployRun("local"); res.code != 0 {
 			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 		}
-		want := []string{"publish", "main stack", "wait", "reload"}
+		want := []string{"postgres", "wait", "publish", "main stack", "wait", "reload"}
 		if got := st.steps("local"); !slices.Equal(got, want) {
 			t.Errorf("steps %v; want %v", got, want)
 		}

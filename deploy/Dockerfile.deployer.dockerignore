@@ -12,6 +12,7 @@
 !deploy/dynamic-dns.*
 !deploy/grafana-site.*
 !deploy/hsts.*
+!deploy/postgres.yaml
 !deploy/stack.yaml
 !deploy/stack.*.yaml
 !deploy/migrate.yaml

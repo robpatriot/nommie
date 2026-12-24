@@ -3,50 +3,15 @@
 package stagingcheck
 
 import (
-	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
 )
 
-type monInspect struct {
-	Config struct {
-		User string
-	}
-	HostConfig struct {
-		ReadonlyRootfs bool
-		CapDrop        []string
-		PortBindings   map[string]json.RawMessage
-		Memory         int64
-		LogConfig      struct {
-			Type   string
-			Config map[string]string
-		}
-	}
-	Mounts []struct {
-		Type        string
-		Destination string
-	}
-	NetworkSettings struct {
-		Ports    map[string][]struct{ HostPort string }
-		Networks map[string]json.RawMessage
-	}
-}
-
 // inspectService runs `docker inspect` of a monitoring service's container.
-func inspectService(t *testing.T, service string) monInspect {
+func inspectService(t *testing.T, service string) containerInspect {
 	t.Helper()
-	out := mustDocker(t, "inspect", monContainer(t, service))
-	var all []monInspect
-	if err := json.Unmarshal([]byte(out), &all); err != nil || len(all) != 1 {
-		t.Fatalf("decoding docker inspect of %s: %v\n%s", service, err, out)
-	}
-	return all[0]
-}
-
-func runsAsRoot(user string) bool {
-	name, _, _ := strings.Cut(user, ":")
-	return name == "" || name == "0" || name == "root"
+	return inspectContainer(t, monContainer(t, service))
 }
 
 // Criterion 16.

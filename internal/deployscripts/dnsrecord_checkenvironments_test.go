@@ -56,7 +56,7 @@ func wantExitOne(t *testing.T, out string, err error) {
 // values, which the stack does not read.
 func TestCheckEnvironmentsFailsForAFallbackOfAnyOtherValue(t *testing.T) {
 	root := repoRoot(t)
-	readFiles(t, root, "scripts/check-environments", "deploy/stack.yaml", "deploy/stack.public.yaml", "deploy/stack.local.yaml", "deploy/public.env.example")
+	readFiles(t, root, "scripts/check-environments", "deploy/postgres.yaml", "deploy/stack.yaml", "deploy/stack.public.yaml", "deploy/stack.local.yaml", "deploy/public.env.example")
 	dns := []string{recordName, zoneName}
 	for _, name := range exampleVariables(t) {
 		if slices.Contains(dns, name) {
@@ -79,7 +79,7 @@ func TestCheckEnvironmentsFailsForAFallbackOfAnyOtherValue(t *testing.T) {
 // Criterion 15: it fails if a stack file names either of the two DNS values.
 func TestCheckEnvironmentsFailsWhenAStackNamesADNSValue(t *testing.T) {
 	root := repoRoot(t)
-	readFiles(t, root, "scripts/check-environments", "deploy/stack.yaml", "deploy/stack.public.yaml", "deploy/stack.local.yaml")
+	readFiles(t, root, "scripts/check-environments", "deploy/postgres.yaml", "deploy/stack.yaml", "deploy/stack.public.yaml", "deploy/stack.local.yaml")
 	for _, file := range []string{"stack.yaml", "stack.local.yaml", "stack.public.yaml"} {
 		for _, name := range []string{recordName, zoneName} {
 			t.Run(file+" names "+name, func(t *testing.T) {

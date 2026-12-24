@@ -1,6 +1,6 @@
 # 67. Each deploy writes its report into the database, through psql in Postgres
 
-Status: accepted, on 2026-12-22; amended on 2026-12-23
+Status: accepted, on 2026-12-22; amended on 2026-12-23; amended on 2026-12-24
 
 ## Context
 Whether a deploy ran, how it ended, and where the environment then stood
@@ -69,7 +69,7 @@ person or by the poller, on every environment, runs
   next deploy.
 - The write depends on the image's local trust rule. A change to how local
   connections sign in stops the report being stored; the deploy logs it,
-  and `deploy/stack.yaml` says so beside the Postgres service.
+  and `deploy/postgres.yaml` says so beside the service.
 - A deploy killed outright writes nothing, and the page keeps the report
   before it. A deploy that takes the lock and ends within the seconds
   another's report takes can have its own report overwritten by that one.

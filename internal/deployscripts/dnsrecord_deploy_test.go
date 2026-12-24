@@ -274,7 +274,7 @@ func renderMainStack(t *testing.T, st *stage) string {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, docker, "stack", "config", "-c", "stack.yaml", "-c", "stack.public.yaml")
+	cmd := exec.CommandContext(ctx, docker, "stack", "config", "-c", "postgres.yaml", "-c", "stack.yaml", "-c", "stack.public.yaml")
 	cmd.Dir = filepath.Join(repoRoot(t), "deploy")
 	cmd.Env = os.Environ()
 	for name, value := range st.eng.configEnv() {
