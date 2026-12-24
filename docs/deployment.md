@@ -440,7 +440,8 @@ Docker Desktop hides callers' addresses: every caller reaches the backends
 from Docker's gateway, so on both stagings all callers share one rate
 limit. On public staging that is 300 calls and then 50 a second, and ten
 sign-in requests and then one every six seconds. A sign-in makes two, so
-about five people can sign in at once.
+about five people can sign in at once. They also share the 100 streams one
+address may have open on each backend, two for each open tab.
 
 ## Who runs as root
 

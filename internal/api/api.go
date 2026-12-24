@@ -46,8 +46,8 @@ var DefaultLimits = Limits{
 	Calls:  ratelimit.Limit{Burst: 300, Every: time.Second / 50},
 	SignIn: ratelimit.Limit{Burst: 10, Every: 6 * time.Second},
 
-	StreamsPerUser:    40,
-	StreamsPerAddress: 400,
+	StreamsPerUser:    20,
+	StreamsPerAddress: 100,
 }
 
 // Limits holds the limits of the API. Each server process counts for itself.

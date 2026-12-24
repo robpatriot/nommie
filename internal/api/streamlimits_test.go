@@ -7,11 +7,11 @@ import (
 )
 
 func TestTheDefaultLimitsOnOpenStreams(t *testing.T) {
-	if got := api.DefaultLimits.StreamsPerUser; got != 40 {
-		t.Errorf("StreamsPerUser = %d, want 40", got)
+	if got := api.DefaultLimits.StreamsPerUser; got != 20 {
+		t.Errorf("StreamsPerUser = %d, want 20", got)
 	}
-	if got := api.DefaultLimits.StreamsPerAddress; got != 400 {
-		t.Errorf("StreamsPerAddress = %d, want 400", got)
+	if got := api.DefaultLimits.StreamsPerAddress; got != 100 {
+		t.Errorf("StreamsPerAddress = %d, want 100", got)
 	}
 }
 
