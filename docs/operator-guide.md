@@ -172,6 +172,10 @@ The volumes, the secrets and the values are kept, and `status` says on
 `last deployed:` what comes back. Bring it back with `deployer up staging`,
 then `resume`, if the environment polls.
 
+A browser that has visited the site uses https alone for its name for a year
+from the last visit, so whatever next answers on that name needs a valid
+certificate.
+
 ### Start again with a new database
 
 When: before go-live, a version changed an earlier migration rather than

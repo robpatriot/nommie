@@ -125,6 +125,8 @@ test("two people and two AI players play on, each on a backend of their own", as
     await scores(host.page, names),
   );
 
+  expect(host.violations, "policy violations on the host's page").toEqual([]);
+  expect(guest.violations, "policy violations on the guest's page").toEqual([]);
   expect(await troubleOn(host.page), "trouble on the host's page").toEqual([]);
   expect(await troubleOn(guest.page), "trouble on the guest's page").toEqual(
     [],

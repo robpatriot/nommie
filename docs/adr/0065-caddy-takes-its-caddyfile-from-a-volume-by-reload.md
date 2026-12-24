@@ -1,9 +1,10 @@
 # 65. Caddy takes its Caddyfile from a volume, by reload
 
-Status: accepted, on 2026-12-20; amended on 2026-12-21
+Status: accepted, on 2026-12-20; amended on
+2026-12-21 and 2026-12-24
 
 ## Context
-The Caddyfile and the two files it imports were Swarm configs on the Caddy
+The Caddyfile and the files it imports were Swarm configs on the Caddy
 service. A config cannot change in place, so every change to one changed
 the service's definition and Swarm replaced Caddy: the site dropped every
 connection while Caddy restarted. A Caddyfile that did not load left Caddy
@@ -17,7 +18,7 @@ must still read a configuration that loads.
 
 ## Decision
 - The Caddy service mounts a named volume, `caddy-config`, at
-  `/etc/caddy`. The three files are no Swarm configs. Once the main stack
+  `/etc/caddy`. None of the files is a Swarm config. Once the main stack
   has converged, `deploy/scripts/deploy` copies them into the volume through
   Caddy's running container (`docker exec`) and runs `caddy reload` there.
   Every file in the volume is root's; Caddy only reads them.

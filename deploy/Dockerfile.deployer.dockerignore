@@ -11,6 +11,7 @@
 !deploy/Dockerfile.upstream
 !deploy/dynamic-dns.*
 !deploy/grafana-site.*
+!deploy/hsts.*
 !deploy/stack.yaml
 !deploy/stack.*.yaml
 !deploy/migrate.yaml

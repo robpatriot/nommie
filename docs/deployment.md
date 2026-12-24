@@ -167,7 +167,7 @@ Caddy's environment changed. On a push to `main`, CI takes the published
 image, or builds one when it cannot pull it; its cache of the image serves
 pull requests, `release-test` and `monitoring`.
 
-The Caddyfile and the two files it imports are not in the image. Each
+The Caddyfile and the files it imports are not in the image. Each
 deploy copies them into Caddy's volume, `caddy-config` at `/etc/caddy`, and
 has the running Caddy reload them, which drops no connection. Each set sits
 in a folder named after a hash of its contents, and `/etc/caddy/current`
@@ -191,7 +191,10 @@ names: a zone, and a `SITE_HOST` that is the zone or a name in it. The
 label is never a value of its own, since the record is always the site's
 name. Grafana's site comes from `deploy/grafana-site.local`, or
 `deploy/grafana-site.public`, a comment alone until a public environment
-serves Grafana. Caddy serves HTTP/1.1 and HTTP/2 only, so it advertises no
+serves Grafana. The HSTS header comes from `deploy/hsts.public`, or
+`deploy/hsts.local`, a comment alone: a browser keeps it for a host whatever
+the port, so from local staging it would force https on the development
+server. Caddy serves HTTP/1.1 and HTTP/2 only, so it advertises no
 HTTP/3 on a UDP port no stack publishes.
 
 ## The images
@@ -413,6 +416,16 @@ Caddy service's `SITE_ADDRESS`.
   These hold for every site Caddy serves. A body on the main site may be
   128 KB at most, above the backends' own limit of 64 KB. None of them ends
   a stream of answers, which begins once its request has arrived.
+- Every answer of the main site, `/api` and Caddy's own errors included,
+  carries a content policy (`Content-Security-Policy`),
+  `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`. The
+  policy lets a page load the site's own files and `data:` images alone, and
+  lets no site show this one in a frame (`docs/web-app.md`, "The content
+  policy"). On a public environment `Strict-Transport-Security` has browsers
+  use https alone for a year from the last visit, for the site's own name
+  only
+  (`docs/adr/0071-browsers-are-held-to-https-for-the-sites-own-name-alone.md`).
+  Grafana's site gets none of these: Grafana sends headers of its own.
 - `/healthz` and `/readyz` answer 404: they are for Swarm's health checks.
   So does `/.meta`, where the publish step keeps its own records.
 - A file under `/assets/` is served with

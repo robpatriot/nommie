@@ -1,0 +1,4 @@
+# Has a browser that has visited the site use https alone for a year from its
+# last visit. For the site's own name only: includeSubDomains would bind the
+# names below it, and SITE_HOST may be a zone that serves others.
+header Strict-Transport-Security "max-age=31536000"

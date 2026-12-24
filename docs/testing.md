@@ -133,7 +133,8 @@ exit codes.
   timing fault. The backends' log (`docker service logs --since`) shows
   when each stream opened and ended.
 - The browser tests run at once, each on a worker of its own: each fault
-  test of `networkFaults.spec.ts` and the two-backend file. Each fault test
+  test of `networkFaults.spec.ts`, the two-backend file and
+  `pages.spec.ts`, which visits the app's pages in every theme. Each fault test
   signs in its own people, since a worker runs `beforeAll` for itself, and
   a test shares no person or game with the others. Local staging sets
   `SIGN_IN_BURST` (`deploy/stack.local.yaml`) high enough that their
@@ -141,6 +142,9 @@ exit codes.
   staging exercises that limit, so the raised burst hides nothing a test
   would show. `scripts/test e2e --browser --
   --workers=1` gives a serial run.
+- The browser tests fail when the site's content policy blocks anything on a
+  page (`docs/web-app.md`, "The content policy"): `signIn` keeps what each
+  person's browser reports in `violations`.
 - The staging check's files begin with `//go:build staging`; the release
   test's with `//go:build staging && release`, so that `--deploy` leaves it
   out. The staging check's tests

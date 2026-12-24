@@ -2,7 +2,7 @@
 # passed to the backends. The site's address comes from the environment of
 # the Caddy service, set in each environment's file of differences.
 #
-# The deploy copies this file and the two it imports into a folder of their
+# The deploy copies this file and the ones it imports into a folder of their
 # own in Caddy's volume and has Caddy reload them; the imports are relative
 # to this file's folder.
 {
@@ -43,6 +43,21 @@ import grafana-site
 		max_size 128KB
 	}
 
+	# On every answer, Caddy's own errors included. What a page may load is
+	# listed kind by kind, and a kind not listed is refused. The hash is that
+	# of the inline script in web/index.html; scripts/check-prod-build fails
+	# when the two differ, and says what to write. data: is for the pictures
+	# in the stylesheet. frame-ancestors keeps other sites from framing this
+	# one.
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'self' 'sha256-iNOZUW1im3zUt7nXFx6+DcpD3PJTF5wypi7DGAsj68I='; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+	}
+	# Strict-Transport-Security on a public environment, and a comment alone
+	# on local staging.
+	import hsts
+
 	# The backends' health endpoints are for Swarm alone. They sit outside
 	# /api and so never reach a backend from here; this block keeps the page
 	# fallback from answering them either. /.meta holds the publish step's
@@ -64,6 +79,9 @@ import grafana-site
 		# small JSON answers it leaves alone.
 		reverse_proxy backend:8080 {
 			flush_interval -1
+			# Go's own error answers set it too, and the site's is there
+			# already: without this the answer would carry two.
+			header_down -X-Content-Type-Options
 			transport http {
 				keepalive off
 			}

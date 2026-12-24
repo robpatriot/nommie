@@ -1,0 +1,2 @@
+# Never sent from local staging: a browser keeps it for the host whatever the
+# port, so it would force https on the development server on localhost.
