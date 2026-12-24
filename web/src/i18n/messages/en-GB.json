@@ -457,6 +457,7 @@
     "CANNOT_START": "The game can’t start until every seat is filled and everyone is ready.",
     "AI_NOT_OFFERED": "An AI player at this table is no longer available. Choose another for each seat marked.",
     "TOO_MANY_GAMES": "You’re already in {limit} games. Finish or delete one before starting or joining another.",
+    "NAME_HIDDEN_CHARACTER": "That name has a hidden character we can’t use. Try typing it instead of pasting it.",
     "INVALID_CURSOR": "This list has changed. Reload it to start again from the top.",
     "NETWORK_ERROR": "Couldn’t connect. Check your connection and try again.",
     "UNKNOWN": "Something went wrong.",

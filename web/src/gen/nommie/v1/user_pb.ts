@@ -144,7 +144,7 @@ export const SettingsSchema: GenMessage<Settings> = /*@__PURE__*/
 export type SetDisplayNameRequest = Message<"nommie.v1.SetDisplayNameRequest"> & {
   /**
    * The new name: at most 20 characters, and not empty, once its whitespace
-   * is tidied.
+   * is tidied, and none of them hidden.
    *
    * @generated from field: string display_name = 1;
    */

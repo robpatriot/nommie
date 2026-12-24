@@ -16,7 +16,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -24,6 +23,7 @@ import (
 
 	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
+	"github.com/robpatriot/nommie/internal/nametext"
 	"github.com/robpatriot/nommie/internal/storage"
 )
 
@@ -50,17 +50,12 @@ func (e VersionConflictError) Error() string {
 	return fmt.Sprintf("the change was based on version %d of the game, which is at version %d", e.Sent, e.Current)
 }
 
-// InvalidNameError: the game's name is too long once trimmed, or holds a
-// control character.
+// InvalidNameError: the game's name is too long once trimmed.
 type InvalidNameError struct {
-	Length  int // in characters
-	Control bool
+	Length int // in characters
 }
 
 func (e InvalidNameError) Error() string {
-	if e.Control {
-		return "a game's name holds no control character"
-	}
 	return fmt.Sprintf("a game's name has at most %d characters, not %d", MaxNameLength, e.Length)
 }
 
@@ -519,18 +514,15 @@ func seatsOf(view engine.View) [engine.Seats]engine.Occupant {
 }
 
 // trimName returns the name with the whitespace at its ends removed, or
-// InvalidNameError if it is then too long or holds a control character. A
-// game's name has this rule wherever it is set. Postgres refuses a NUL in
-// text, and the other control characters have no place in a name shown to
-// others.
+// InvalidNameError if it is then too long, or nametext.ErrHidden if it holds
+// a hidden character. A game's name has this rule wherever it is set.
 func trimName(name string) (string, error) {
 	name = strings.TrimSpace(name)
-	n := utf8.RuneCountInString(name)
-	if n > MaxNameLength {
+	if n := utf8.RuneCountInString(name); n > MaxNameLength {
 		return "", InvalidNameError{Length: n}
 	}
-	if strings.ContainsFunc(name, unicode.IsControl) {
-		return "", InvalidNameError{Length: n, Control: true}
+	if err := nametext.Check(name); err != nil {
+		return "", err
 	}
 	return name, nil
 }

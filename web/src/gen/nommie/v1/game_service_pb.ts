@@ -20,7 +20,7 @@ export const file_nommie_v1_game_service: GenFile = /*@__PURE__*/
 export type CreateGameRequest = Message<"nommie.v1.CreateGameRequest"> & {
   /**
    * At most 40 characters once the spaces at its ends are removed, none of
-   * them a control character. Left empty, the game is named after its host.
+   * them hidden. Left empty, the game is named after its host.
    *
    * @generated from field: string name = 1;
    */
@@ -141,7 +141,7 @@ export type RenameGameRequest = Message<"nommie.v1.RenameGameRequest"> & {
 
   /**
    * At most 40 characters once the spaces at its ends are removed, none of
-   * them a control character. Left empty, the game is named after its host.
+   * them hidden. Left empty, the game is named after its host.
    *
    * @generated from field: string name = 3;
    */

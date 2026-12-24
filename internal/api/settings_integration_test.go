@@ -455,7 +455,7 @@ func TestADisplayNameHoldingAControlCharacterIsRefused(t *testing.T) {
 		{"control character beside a tidied tab", "S\ta\x07m"},
 	} {
 		_, err := p.setName(c.in)
-		refused(t, err, wantInvalid("display_name"))
+		refused(t, err, wantHidden)
 		if got := p.me().GetUser().GetDisplayName(); got != "Keeper" {
 			t.Errorf("%s: refused, but the name is now %q", c.what, got)
 		}

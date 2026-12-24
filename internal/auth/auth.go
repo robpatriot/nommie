@@ -27,6 +27,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/robpatriot/nommie/internal/account"
+	"github.com/robpatriot/nommie/internal/nametext"
 	"github.com/robpatriot/nommie/internal/storage"
 )
 
@@ -281,16 +282,27 @@ func hashToken(token string) [storage.TokenHashSize]byte {
 
 // displayName returns a new user's display name: the name from the
 // identity provider, or failing that the part of the email before the @, cut
-// to the most characters a name may have.
+// to the most characters a name may have. Hidden characters are removed, not
+// refused: nobody is there to correct the name.
 func displayName(name, email string) string {
-	name = account.TidyName(name)
+	name = cleanName(name)
 	if name == "" {
 		name, _, _ = strings.Cut(email, "@")
+		name = cleanName(name)
 	}
 	if utf8.RuneCountInString(name) > account.MaxDisplayName {
-		name = strings.TrimSpace(string([]rune(name)[:account.MaxDisplayName]))
+		// The cut may fall inside an emoji and leave a joiner at the end.
+		name = cleanName(string([]rune(name)[:account.MaxDisplayName]))
 	}
 	return name
+}
+
+// cleanName returns a name as account.SetDisplayName would accept it, but
+// for its length. The whitespace is tidied before the hidden characters go,
+// so that a tab becomes a space, and again after, since one may have stood
+// between two spaces.
+func cleanName(name string) string {
+	return account.TidyName(nametext.Clean(account.TidyName(name)))
 }
 
 // maskEmail returns what the logs may hold of an email: enough of its hash

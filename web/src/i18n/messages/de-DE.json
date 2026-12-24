@@ -457,6 +457,7 @@
     "CANNOT_START": "Das Spiel kann erst beginnen, wenn alle Plätze besetzt und alle bereit sind.",
     "AI_NOT_OFFERED": "Ein KI-Spieler an diesem Tisch ist nicht mehr verfügbar. Wähle für jeden markierten Platz einen anderen.",
     "TOO_MANY_GAMES": "Du bist schon in {limit} Spielen. Beende oder lösche eines, bevor du ein weiteres erstellst oder einem beitrittst.",
+    "NAME_HIDDEN_CHARACTER": "Dieser Name enthält ein unsichtbares Zeichen, das wir nicht verwenden können. Tippe ihn ein, statt ihn einzufügen.",
     "INVALID_CURSOR": "Diese Liste hat sich geändert. Lade sie neu, um von vorn zu beginnen.",
     "NETWORK_ERROR": "Keine Verbindung. Prüfe deine Verbindung und versuche es noch einmal.",
     "UNKNOWN": "Etwas ist schiefgelaufen.",

@@ -71,8 +71,9 @@ No session is created and no account is created or changed in any of them.
   admin audit log, with no actor, in the same transaction
   (`docs/api.md`, "Admin").
 - A new user's display name is the name from the provider with the spaces
-  at its ends removed and those inside collapsed, or the part of the email
-  before the `@` when that leaves nothing. It is cut to 20 characters, and
+  at its ends removed, those inside collapsed and any hidden character
+  (`docs/api.md`) removed, or the part of the email before the `@`, treated
+  the same way, when that leaves nothing. It is cut to 20 characters, and
   a space the cut leaves at the end is removed. Later sign-ins never change
   it, nor a name the person has since chosen (`docs/api.md`).
 
