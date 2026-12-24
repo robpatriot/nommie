@@ -104,11 +104,11 @@ Rejected, not to reopen without asking:
 
 ### The size of Loki's store
 
-On or after 26 December 2026, a week after monitoring started on public
-staging, read the size of `nommie-staging-monitoring_loki-data`
-(`docker system df -v`). If it is more than the disk can spare over 30
-days, the retention, 30 days with no limit on size, is raised for
-decision.
+Monitoring does not run on public staging, and is left out of its deploys
+until more of it is finished. A week after it is first started there, read
+the size of `nommie-staging-monitoring_loki-data` (`docker system df -v`).
+If it is more than the disk can spare over 30 days, the retention, 30 days
+with no limit on size, is raised for decision.
 
 ## Future ideas
 
