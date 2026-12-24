@@ -1,7 +1,8 @@
-# Vulnerabilities scripts/scan-images leaves out, each looked at and with
-# nothing to do about it yet. An entry holds for the versions it names and
-# until its date, at most 90 days away: after either, the scan reports it
-# again. scripts/check-images checks this layout:
+# Vulnerabilities scripts/scan-images leaves out of its report on the images of
+# deploy/Dockerfile.upstream, each looked at and with nothing to do about it
+# yet. This project's own images are reported in full. An entry holds for the
+# versions it names and until its date, at most 90 days away: after either, the
+# scan reports it again. scripts/check-images checks this layout:
 #
 #   - id: CVE-2026-0001
 #     purls:

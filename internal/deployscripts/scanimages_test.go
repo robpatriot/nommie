@@ -18,7 +18,9 @@ import (
 
 // siDocker records each call in $SI/calls. Asked to scan an image, it writes
 // the report a test left for it, or a clean one; with a .fail file for the
-// image it writes none and fails.
+// image it writes none and fails. Given an ignore file, it keeps a copy for
+// the image and leaves out of the report each vulnerability whose id the file
+// names, whatever its package or date.
 const siDocker = `#!/usr/bin/env bash
 printf '%s\n' "$*" >>"$SI/calls"
 volume= output= ignore= prev=
@@ -33,14 +35,20 @@ done
 case " $* " in
   *" --download-db-only "*) [ ! -e "$SI/no-db" ] || exit 1; exit 0 ;;
 esac
-[ -z "$ignore" ] || cp "$volume/$ignore" "$SI/ignore-seen"
 key=$(printf '%s' "${!#}" | tr '/:@' '___')
+[ -z "$ignore" ] || cp "$volume/$ignore" "$SI/$key.ignore-seen"
 [ ! -e "$SI/$key.fail" ] || { echo "fake trivy: cannot scan" >&2; exit 1; }
 if [ -e "$SI/$key.json" ]; then
   cp "$SI/$key.json" "$volume/$output"
 else
   echo '{"SchemaVersion":2,"Results":[{"Target":"clean"}]}' >"$volume/$output"
 fi
+[ -n "$ignore" ] || exit 0
+for id in $(sed -n 's/^ *- id: *//p' "$volume/$ignore"); do
+  jq --arg id "$id" 'del(.Results[]?.Vulnerabilities[]? | select(.VulnerabilityID == $id))' \
+    "$volume/$output" >"$SI/$key.kept"
+  cp "$SI/$key.kept" "$volume/$output"
+done
 `
 
 const (
@@ -118,6 +126,10 @@ func siPublished(t *testing.T) (*siRepo, []string) {
 	x.publish(c)
 	return x, x.images(t, c, siCaddy)
 }
+
+// siOwn is how many of images, from the first, are this project's own. The
+// rest are outside images.
+const siOwn = 4
 
 // images are those a scan looks at when commit's are the newest published.
 func (x *siRepo) images(t *testing.T, commit, caddyfile string) []string {
@@ -284,18 +296,60 @@ func TestScanImagesScansThePublishedAndTheListed(t *testing.T) {
 		if !slices.Contains(args, "--ignore-unfixed") && !slices.Contains(args, "--ignore-unfixed=true") {
 			t.Errorf("%s: not limited to what has a fix: %q", image, args)
 		}
-		// Trivy reads expiry dates only from a file named as YAML.
-		if ignore := flagValues(args, "--ignorefile"); len(ignore) != 1 || !strings.HasSuffix(ignore[0], ".yaml") {
-			t.Errorf("%s: ignore file %q", image, ignore)
+		ignore := flagValues(args, "--ignorefile")
+		if slices.Contains(images[:siOwn], image) {
+			if len(ignore) != 0 {
+				t.Errorf("%s: ignore file %q, want none for this project's image", image, ignore)
+			}
+			continue
 		}
-	}
-	if got := readFile(t, filepath.Join(x.fake, "ignore-seen")); got != siIgnore {
-		t.Errorf("Trivy was given the ignore file %q, want the repository's %q", got, siIgnore)
+		// Trivy reads expiry dates only from a file named as YAML.
+		if len(ignore) != 1 || !strings.HasSuffix(ignore[0], ".yaml") {
+			t.Errorf("%s: ignore file %q", image, ignore)
+			continue
+		}
+		if got := readFile(t, filepath.Join(x.fake, siKey(image)+".ignore-seen")); got != siIgnore {
+			t.Errorf("%s: Trivy was given the ignore file %q, want the repository's %q", image, got, siIgnore)
+		}
 	}
 	for _, args := range x.calls() {
 		if strings.Contains(strings.Join(args, " "), "docker.sock") {
 			t.Errorf("Trivy is given Docker's socket: %q", args)
 		}
+	}
+}
+
+// The ignore file hides what it covers in an outside image, and nothing in one
+// of this project's. Each image holds the finding alone, so that the exit is
+// that image's.
+func TestScanImagesIgnoresOnlyInOutsideImages(t *testing.T) {
+	t.Parallel()
+	finding := siVuln{"CVE-2026-4000", "busybox", "1.37.0", "1.37.1", "HIGH"}
+	ignore := "vulnerabilities:\n  - id: " + finding.VulnerabilityID + "\n"
+	for i, name := range []string{
+		"nommie-backend", "nommie-frontend", "nommie-deployer", "nommie-caddy",
+		"postgres", "loki", "alloy", "grafana", "logcli",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			x := newSIRepo(t)
+			x.write("deploy/trivyignore.yaml", ignore)
+			c := x.commitAll()
+			x.publish(c)
+			images := x.images(t, c, siCaddy)
+			x.found(t, images[i], []siVuln{finding})
+
+			res := x.scan()
+			if i < siOwn {
+				wantExit(t, res, 1)
+				wantFinding(t, output(res), images, images[i], finding)
+				return
+			}
+			wantExit(t, res, 0)
+			if strings.Contains(output(res), finding.VulnerabilityID) {
+				t.Errorf("the ignored finding of %s is reported:\n%s", images[i], output(res))
+			}
+		})
 	}
 }
 
