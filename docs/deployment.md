@@ -129,9 +129,13 @@ nothing uses it.
 | `google_client_secret` | the backends |
 | `cloudflare_api_token` | Caddy |
 
-The backends connect as `nommie_app`, which reads and writes rows and
-nothing else (`docs/architecture.md`). Only the migration step connects as
-the owner.
+The backends connect as `nommie_app`, which reads and writes rows, may only
+read some tables, and can do nothing else (`docs/architecture.md`). On every
+run the migration step sets its password and rights afresh and clears the
+settings made on the role. `database_password` is printable ASCII: the
+migration step refuses any other, and the deploy fails with the old backends
+serving. The migration step connects as the owner, and so does the deploy,
+which needs no secret for it ("The deploy's report").
 
 `scripts/staging up` makes local staging's secrets when they are missing,
 with fixed throwaway values: the owner's password `nommie-local`, the
@@ -350,10 +354,11 @@ code, who started it (`manual` or `automatic`), the tag and the version it
 deployed, and what `deploy/scripts/status` then prints. The admin page
 shows it (`docs/admin.md`, "The deploys"). It replaces the one row of the
 table `deploy_report`, through `psql` run in Postgres's own container with
-`docker exec`, as the restricted role `nommie_app`: the image lets a
-connection from inside the container sign in as any role with no password
-(`local all all trust`, written when the volume is first set up), so the
-deployer needs no client and no secret. Each value is a `psql` variable,
+`docker exec`, as the schema's owner, `nommie`; the restricted role may only
+read the table. The image lets a connection from inside the container, over
+its socket or its own loopback, sign in as any role with no password (`trust`
+rules written when the volume is first set up), so the deployer needs no
+client and no secret. The deploy reads the schema record the same way. Each value is a `psql` variable,
 never part of the statement. The report is printed to the deploy's log
 too, each line marked `report:`, so an automatic deploy's reaches Loki
 with its container's log. There the emails of `SITE_ADMIN_EMAIL` and

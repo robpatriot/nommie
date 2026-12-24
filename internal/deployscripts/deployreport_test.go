@@ -166,7 +166,7 @@ func (st *stage) wantReport(t *testing.T, environment string, want map[string]st
 		!strings.Contains(strings.ToUpper(c.stdin), "ON CONFLICT (ONLY_ROW)") {
 		t.Errorf("the statement %q is not an insert into deploy_report that replaces the row on conflict of only_row", c.stdin)
 	}
-	for flag, value := range map[string]string{"-U": "nommie_app", "-d": "nommie"} {
+	for flag, value := range map[string]string{"-U": "nommie", "-d": "nommie"} {
 		if i := slices.Index(c.others, flag); i < 0 || i+1 >= len(c.others) || c.others[i+1] != value {
 			t.Errorf("psql arguments %v; want %s %s", c.others, flag, value)
 		}

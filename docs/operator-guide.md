@@ -206,6 +206,8 @@ first (Google, Cloudflare). About a minute down.
 
 1. Name the secret to replace: one of `database_owner_password`,
    `database_password`, `google_client_secret` or `cloudflare_api_token`.
+   A new `database_password` is printable ASCII: letters, digits, spaces and
+   the usual punctuation, with no accents. The deploy fails with any other.
 
    ```
    name=google_client_secret
@@ -362,7 +364,9 @@ docker run --rm -i -v /var/run/docker.sock:/var/run/docker.sock \
    connections leave from another, write `manual` and set the record at
    Cloudflare by hand to the host's address.
 5. The four secrets, each pasted at a silent prompt, so that it is never
-   written to a file or the shell's history, and holds no newline:
+   written to a file or the shell's history, and holds no newline.
+   `database_password` is printable ASCII: letters, digits, spaces and the
+   usual punctuation, with no accents. The first deploy fails with any other:
 
    ```
    for name in database_owner_password database_password google_client_secret cloudflare_api_token; do

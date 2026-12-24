@@ -38,8 +38,8 @@
 # failure: how it ended, who started it, the tag and the version, and what
 # deploy/scripts/status then prints. It replaces the one row of the table
 # deploy_report, which the admin page shows, through psql in Postgres's own
-# container as the restricted role nommie_app: the image lets a connection
-# from inside the container sign in as any role with no password. The report
+# container as the schema's owner, nommie: the image lets a connection from
+# inside the container sign in as any role with no password. The report
 # is printed to the deploy's log too, each line marked "report:", with every
 # email in SITE_ADMIN_EMAIL and SITE_ALLOWED_EMAILS masked. The lock is
 # released first, so that a report that takes long, or a docker stop that
@@ -226,7 +226,7 @@ ON CONFLICT (only_row) DO UPDATE SET
   version = EXCLUDED.version, status = EXCLUDED.status;"
   local failed=0
   out=$(timeout "$REPORT_TIMEOUT" docker exec -i "$id" \
-    psql -X -q -v ON_ERROR_STOP=1 -U nommie_app -d nommie \
+    psql -X -q -v ON_ERROR_STOP=1 -U nommie -d nommie \
     -v started_by="$DEPLOY_STARTED_BY" -v exit_code="$code" \
     -v tag="$IMAGE_TAG" -v version="$DEPLOY_VERSION" -v status="$status" \
     2>&1 <<<"$sql") || failed=$?

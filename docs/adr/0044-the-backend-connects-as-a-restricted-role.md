@@ -13,19 +13,30 @@ share one server and overlap.
 - `nommie`, the superuser the Postgres image creates, owns the schema. Only
   Postgres and the migration step receive its password.
 - The backend connects as `nommie_app`, which may read, insert, change and
-  delete the rows of every table, but only read `goose_db_version` and
-  `schema_record`, and nothing else: it cannot change the schema, record a
-  migration, or create databases or roles.
+  delete the rows of every table, with these exceptions, and nothing else.
+  It may only insert into and read `admin_audit`, and only read
+  `deploy_report`, `goose_db_version` and `schema_record`, which is what the
+  backend's queries use. It cannot change the schema, record a migration, or
+  create databases or roles.
 - The migration step, after applying the schema, creates the role if it is
   missing, sets its password and grants its rights, on every run, in one
   transaction. It takes the role's name and password from the backend's own
   settings, adding only the owner's.
+- That transaction first revokes every right on the tables, then grants
+  afresh, and resets the role's own settings, those for the server and those
+  for the database, so that every deploy leaves the role as the code states
+  it.
+- It sends Postgres a SCRAM-SHA-256 verifier of the password, computed in
+  Go, so no statement holds the password.
+- The password is printable ASCII, and the step refuses any other before it
+  changes anything. Postgres and the driver normalise other characters
+  differently, so such a password might be stored and then not sign in.
 - That transaction locks `pg_authid`, because runs against different
   databases of one server race to create the role, and an advisory lock
   covers one database only. It keeps its statements out of the server's log
-  on failure, since one holds the password.
+  on failure, since one holds the verifier.
 - The integration tests run the code under test as the restricted role. A
-  test's own statement that changes the schema uses the owner.
+  test's own statement that needs more rights uses the owner.
 
 ## Alternatives rejected
 - **A third role between the two.** It protects nothing further, since the

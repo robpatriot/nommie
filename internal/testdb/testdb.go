@@ -10,8 +10,8 @@
 //
 // Both connect as the restricted role the backend connects as, so that a
 // query needing more rights fails here. A test that must itself change the
-// schema, or write the migration library's bookkeeping, does so through
-// Owner.
+// schema, write deploy_report, schema_record or goose_db_version, or update
+// or delete rows of admin_audit does so through Owner.
 package testdb
 
 import (
@@ -110,8 +110,8 @@ func New(t *testing.T) *pgxpool.Pool {
 
 // Owner returns a pool of connections, as the owner of the schema, to the
 // database of pool, which came from New. It is for a test's own statement
-// that changes the schema or writes the migration library's bookkeeping,
-// never for the code under test. It closes before that database is dropped.
+// that needs more rights than the restricted role has, never for the code
+// under test. It closes before that database is dropped.
 func Owner(t *testing.T, pool *pgxpool.Pool) *pgxpool.Pool {
 	t.Helper()
 	u := parsedSetting(t, ownerURLVar)
