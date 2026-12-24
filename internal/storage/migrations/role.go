@@ -12,8 +12,9 @@ import (
 // state written here: its password, no settings of its own, and its rights
 // in the database db is connected to. db connects as the schema's owner. It
 // runs on every migration, so that tables added since are covered, a new
-// password takes effect with a deploy, and no setting or right on a table
-// that the role was given by other means remains. Settings made for the
+// password takes effect with a deploy, and nothing the role was given by
+// other means remains of its settings, its rights on tables, or its rights
+// to create temporary tables and large objects. Settings made for the
 // server's other databases are left.
 //
 // The role may read and write the rows of every table, with these
@@ -67,6 +68,12 @@ func GrantRole(ctx context.Context, db *sql.DB, role, password string) (err erro
 	// statements are the whole of what the role has: revoking a right on a
 	// table also revokes it on the table's columns. Other sessions see only
 	// the result, when the transaction commits.
+	//
+	// Postgres lets every role create temporary tables and large objects,
+	// through PUBLIC, so those rights are revoked from PUBLIC as well as from
+	// the role. The three functions are all that make a large object, but for
+	// lo_import, which is a superuser's already. A copy of the database keeps
+	// the rights on functions but not those on the database itself.
 	var statements []string
 	if !exists {
 		statements = append(statements, "CREATE ROLE %1$I")
@@ -75,6 +82,8 @@ func GrantRole(ctx context.Context, db *sql.DB, role, password string) (err erro
 		"ALTER ROLE %1$I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %2$L",
 		"ALTER ROLE %1$I RESET ALL",
 		"ALTER ROLE %1$I IN DATABASE %3$I RESET ALL",
+		"REVOKE TEMPORARY ON DATABASE %3$I FROM PUBLIC, %1$I",
+		"REVOKE EXECUTE ON FUNCTION lo_creat(integer), lo_create(oid), lo_from_bytea(oid, bytea) FROM PUBLIC, %1$I",
 		"GRANT USAGE ON SCHEMA public TO %1$I",
 		"REVOKE ALL ON ALL TABLES IN SCHEMA public FROM %1$I",
 		"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %1$I",

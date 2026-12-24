@@ -402,6 +402,7 @@ function Settings() {
       })}
     >
       <ul className={styles.list}>
+        <li>{t("name")}</li>
         <li>{t("look", labels.themes)}</li>
         <li>{t("language", { languages: labels.languages })}</li>
         <li>{t("confirm")}</li>

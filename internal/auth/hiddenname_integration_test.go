@@ -33,10 +33,7 @@ func TestSignUpCleansTheDisplayName(t *testing.T) {
 		{"cut after cleaning", "h@example.test", strings.Repeat("\u200b", 15) + a(25), a(20)},
 		{"a joiner the cut leaves is removed", "i@example.test", a(18) + "\U0001f468\u200d\U0001f469", a(18) + "\U0001f468"},
 		{"a space the cut leaves is removed", "j@example.test", a(19) + " \u200bbbb", a(19)},
-		{"nothing left uses the email", "kim@example.test", "\u200b\u3164 \u2800\t\ufe0f", "kim"},
-		{"the email's part is cleaned", "lee\u200bann@example.test", "", "leeann"},
-		{"the email's part is cleaned when the name is all hidden", "mo\u202ejo@example.test", "\u200b", "mojo"},
-		{"the email's part is cut", "abcdefghijklmnopqrs\u200btuvwxyz@example.test", "\u200b", "abcdefghijklmnopqrst"},
+		{"nothing left gives Player", "kim@example.test", "\u200b\u3164 \u2800\t\ufe0f", "Player"},
 	}
 	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -85,7 +82,7 @@ func TestSignUpNameRuleForAnyMix(t *testing.T) {
 			want = strings.TrimRight(string(r[:20]), " \u200d")
 		}
 		if want == "" {
-			want = "fallback"
+			want = "Player"
 		}
 		n++
 		id := auth.Identity{Subject: fmt.Sprintf("sub-%d", n), Email: "fallback@example.test", EmailVerified: true, Name: in.String()}

@@ -1,6 +1,6 @@
 # 44. The backend connects as a restricted role that the migration step maintains
 
-Status: accepted, on 2026-12-16; amended on 2026-12-23
+Status: accepted, on 2026-12-16; amended on 2026-12-24
 
 ## Context
 A backend that connects as the schema's owner can drop or alter any table,
@@ -17,7 +17,8 @@ share one server and overlap.
   It may only insert into and read `admin_audit`, and only read
   `deploy_report`, `goose_db_version` and `schema_record`, which is what the
   backend's queries use. It cannot change the schema, record a migration, or
-  create databases or roles.
+  create databases or roles, or, in its own database, temporary tables or
+  large objects.
 - The migration step, after applying the schema, creates the role if it is
   missing, sets its password and grants its rights, on every run, in one
   transaction. It takes the role's name and password from the backend's own
@@ -26,6 +27,9 @@ share one server and overlap.
   afresh, and resets the role's own settings, those for the server and those
   for the database, so that every deploy leaves the role as the code states
   it.
+- Postgres lets every role create temporary tables and large objects. The
+  transaction revokes both rights, in the database it migrates, from PUBLIC
+  and from the restricted role by name.
 - It sends Postgres a SCRAM-SHA-256 verifier of the password, computed in
   Go, so no statement holds the password.
 - The password is printable ASCII, and the step refuses any other before it
@@ -53,5 +57,8 @@ share one server and overlap.
   password takes effect with a deploy.
 - A query that needs more than row access fails in the tests, not first on
   a deployed site.
+- A copy of a database does not keep the rights on the database itself, so
+  the test databases, which are copies, have the right to create temporary
+  tables revoked again as they are made.
 - Every checkout's development and test databases share the one role and
   its throwaway password.

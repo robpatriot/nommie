@@ -12,6 +12,14 @@
 	# No HTTP/3: it would be offered on a UDP port that no stack publishes.
 	servers {
 		protocols h1 h2
+		# How long a request may take to arrive. A body must bring at least
+		# 1024 bytes a second or, after ten seconds, is cut off. Neither
+		# limit applies once a request has arrived, so an answer, such as a
+		# game's stream, may stay open and silent.
+		timeouts {
+			read_header 10s
+			read_body_idle 10s 1024
+		}
 	}
 	# Certificates for a public name come by the DNS challenge, which needs
 	# no port open to Let's Encrypt. Caddy issues its own for localhost, so
@@ -29,6 +37,12 @@
 import grafana-site
 
 {$SITE_ADDRESS} {
+	# Above the 64 KB a backend takes in one message, so that a backend
+	# answers for its own limit.
+	request_body {
+		max_size 128KB
+	}
+
 	# The backends' health endpoints are for Swarm alone. They sit outside
 	# /api and so never reach a backend from here; this block keeps the page
 	# fallback from answering them either. /.meta holds the publish step's

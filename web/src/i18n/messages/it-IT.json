@@ -794,6 +794,7 @@
       "kicker": "Impostazioni",
       "title": "Come piace a te",
       "description": "Apri <b>{settings}</b> dal pulsante dell’account in alto a destra per sistemare tutto come preferisci:",
+      "name": "Scegli il nome che tutti vedono al tavolo. Se ti chiami «Player», vuol dire che non abbiamo ricevuto un nome al momento della registrazione: scegline uno che ti piace!",
       "look": "Scegli uno schema di colori chiaro o scuro, e un tema: {standard}, {highRoller} o {oldtime}.",
       "language": "Nommie parla {languages}.",
       "confirm": "Disattiva la conferma delle carte per giocare una carta con un solo tocco.",

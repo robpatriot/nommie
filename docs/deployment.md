@@ -408,6 +408,11 @@ Caddy service's `SITE_ADDRESS`.
   call written on one as its backend stops is lost, and Caddy never resends
   a POST
   (`docs/adr/0062-caddy-makes-a-new-connection-to-the-backends-for-every-call.md`).
+- A request's headers have ten seconds to arrive on a new connection, and
+  its body is cut off after ten seconds at less than 1024 bytes a second.
+  These hold for every site Caddy serves. A body on the main site may be
+  128 KB at most, above the backends' own limit of 64 KB. None of them ends
+  a stream of answers, which begins once its request has arrived.
 - `/healthz` and `/readyz` answer 404: they are for Swarm's health checks.
   So does `/.meta`, where the publish step keeps its own records.
 - A file under `/assets/` is served with
@@ -445,8 +450,9 @@ a site on the same machine, so it can never sign in to a public one.
 
 A Swarm service cannot publish a port on loopback alone, so another machine
 on the same network can sign in to local staging as anyone. That includes
-Grafana, as an Admin, since the fake provider serves Grafana too. The data is
-throwaway, and no router may forward ports 8443 or 8091.
+Grafana, as an Admin, since the fake provider serves Grafana too. Local
+staging's data must therefore stay throwaway: real data goes only where
+sign-in is real. No router may forward ports 8443 or 8091.
 
 ## Callers' addresses
 

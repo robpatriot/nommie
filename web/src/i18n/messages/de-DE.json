@@ -794,6 +794,7 @@
       "kicker": "Einstellungen",
       "title": "Ganz nach deinem Geschmack",
       "description": "Öffne <b>{settings}</b> über die Kontoschaltfläche oben rechts und richte alles so ein, wie du es magst:",
+      "name": "Such dir den Namen aus, den alle am Tisch sehen. Wenn du „Player“ heißt, haben wir bei deiner Anmeldung keinen Namen bekommen – also nimm einen, der dir gefällt!",
       "look": "Wähle ein helles oder dunkles Farbschema und ein Design: {standard}, {highRoller} oder {oldtime}.",
       "language": "Nommie spricht {languages}.",
       "confirm": "Schalte die Kartenbestätigung aus, um eine Karte mit einem Tipp zu spielen.",

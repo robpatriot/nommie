@@ -72,10 +72,12 @@ No session is created and no account is created or changed in any of them.
   (`docs/api.md`, "Admin").
 - A new user's display name is the name from the provider with the spaces
   at its ends removed, those inside collapsed and any hidden character
-  (`docs/api.md`) removed, or the part of the email before the `@`, treated
-  the same way, when that leaves nothing. It is cut to 20 characters, and
-  a space the cut leaves at the end is removed. Later sign-ins never change
-  it, nor a name the person has since chosen (`docs/api.md`).
+  (`docs/api.md`) removed. It is cut to 20 characters, and a space the cut
+  leaves at the end is removed. When the provider gives no name, or nothing
+  is left of it, the name is "Player", in every language and with no number
+  to tell two apart. It is never made from the email, which only admins
+  see. Later sign-ins never change it, nor a name the person has since
+  chosen (`docs/api.md`).
 
 ## Sessions
 

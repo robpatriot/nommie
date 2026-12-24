@@ -794,6 +794,7 @@
       "kicker": "Paramètres",
       "title": "À votre goût",
       "description": "Ouvrez <b>{settings}</b> depuis le bouton de compte en haut à droite pour tout régler comme vous l’aimez :",
+      "name": "Choisissez le nom que tout le monde voit à la table. Si vous vous appelez « Player », c’est que nous n’avons pas reçu de nom à votre inscription : prenez celui qui vous plaît !",
       "look": "Choisissez un mode clair ou sombre, et un thème : {standard}, {highRoller} ou {oldtime}.",
       "language": "Nommie parle {languages}.",
       "confirm": "Désactivez la confirmation pour jouer une carte d’une seule pression.",
