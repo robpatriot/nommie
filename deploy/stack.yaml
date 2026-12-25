@@ -26,7 +26,7 @@
 # and named after the stack. A container reads it as a file, so no
 # inspection of the container shows it.
 
-# The backend and Caddy, like Postgres and the two jobs, have a read-only root
+# Every service here, like Postgres and the two jobs, has a read-only root
 # filesystem, no capability but those named and limits on memory and
 # processes; scripts/check-environments requires all four. A service that
 # reaches its memory limit has a process killed, and nothing outside its
@@ -143,7 +143,19 @@ services:
     volumes:
       # The host's Docker, which amounts to root on the host.
       - /var/run/docker.sock:/var/run/docker.sock
+      # What its scripts write as they work.
+      - type: tmpfs
+        target: /tmp
+    # These keep a fault in it from exhausting the host. They do not contain
+    # it: the socket above does not heed them. Root owns the socket, so
+    # reaching it needs no capability.
+    read_only: true
+    cap_drop: [ALL]
     deploy:
+      resources:
+        limits:
+          memory: 128M
+          pids: 200
       replicas: ${POLLER_REPLICAS:-0}
       update_config:
         failure_action: rollback

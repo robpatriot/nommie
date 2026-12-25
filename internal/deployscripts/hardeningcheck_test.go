@@ -33,14 +33,14 @@ func hcRemove(body, service, key string) string {
 func TestCheckEnvironmentsRequiresHardening(t *testing.T) {
 	everyService := map[string][]string{ // by the file that defines them
 		"postgres.yaml": {"postgres"},
-		"stack.yaml":    {"backend", "caddy"},
+		"stack.yaml":    {"backend", "caddy", "poller"},
 		"migrate.yaml":  {"migrate"},
 		"publish.yaml":  {"publish"},
 	}
 	// Every service, in each stack that has it.
 	everywhere := []string{
-		"local main backend", "local main caddy", "local main postgres", "local migration migrate",
-		"public main backend", "public main caddy", "public main postgres", "public migration migrate",
+		"local main backend", "local main caddy", "local main poller", "local main postgres", "local migration migrate",
+		"public main backend", "public main caddy", "public main poller", "public main postgres", "public migration migrate",
 		"publish publish",
 	}
 	lacks := regexp.MustCompile(`(?m)^check-environments: the (.+) stack's (\S+) is not hardened: it lacks (.*)$`)
