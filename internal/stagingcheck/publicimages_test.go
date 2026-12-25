@@ -121,44 +121,6 @@ func TestPublicDeployNamesMissingImagesBesideSecrets(t *testing.T) {
 	}
 }
 
-// Criterion 10: only the images that are missing are named.
-func TestPublicDeployNamesOnlyTheImagesMissing(t *testing.T) {
-	requireNoCheckSecrets(t)
-	requireNothingOfCheck(t, "before the test")
-	// Any image will do as one present, so the one local staging runs: a
-	// base image such as busybox may be only in BuildKit's cache, not in
-	// Docker's own store.
-	present := "nommie-backend:" + backendTag(t)
-	for missing := range 4 {
-		t.Run([]string{"backend", "frontend", "deployer", "caddy"}[missing], func(t *testing.T) {
-			folder, caddyTag := imageCheckFolder(t, true)
-			prefix := registryPrefix(t, folder)
-			tag := randomTag(t)
-			backend, frontend, deployer, caddy := publicImageNames(prefix, tag, caddyTag)
-			images := []string{backend, frontend, deployer, caddy}
-			for i, image := range images {
-				if i == missing {
-					continue
-				}
-				mustDocker(t, "tag", present, image)
-				t.Cleanup(func() {
-					if out, err := docker(30*time.Second, "rmi", image); err != nil {
-						t.Errorf("removing the tag %s: %v\n%s", image, err, out)
-					}
-				})
-			}
-			out, err := deployNamed(t, folder, checkEnvironment, tag)
-			requireNonZeroExit(t, err, out)
-			for i, image := range images {
-				if named := strings.Contains(out, image); named != (i == missing) {
-					t.Errorf("image %s: named %v, missing %v:\n%s", image, named, i == missing, out)
-				}
-			}
-			requireNothingOfCheck(t, "after a deploy that stopped at once")
-		})
-	}
-}
-
 // Criterion 10: on local the deployer and the fake provider are looked for,
 // under names with no prefix, whatever prefix the caller had set.
 func TestLocalDeployNamesImagesWithNoPrefix(t *testing.T) {

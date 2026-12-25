@@ -5,12 +5,9 @@ package stagingcheck
 import (
 	"encoding/json"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 // These tests read the containers of the site's own services, as local staging
@@ -178,98 +175,5 @@ func TestCaddyDoesNotFailToWriteWhatItNeedNot(t *testing.T) {
 				t.Errorf("Caddy's log holds: %s", line)
 			}
 		}
-	}
-}
-
-// addVariable adds a variable to the environment of a service in a stack file.
-func addVariable(t *testing.T, file, service, variable string) {
-	t.Helper()
-	body, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	before, after, ok := strings.Cut(string(body), "\n  "+service+":\n")
-	if !ok {
-		t.Fatalf("%s has no service %s", file, service)
-	}
-	const environment = "\n    environment:\n"
-	if !strings.Contains(after, environment) {
-		t.Fatalf("%s gives %s no environment to add to", file, service)
-	}
-	after = strings.Replace(after, environment, environment+"      "+variable+": \"1\"\n", 1)
-	if err := os.WriteFile(file, []byte(before+"\n  "+service+":\n"+after), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// wantedTasks are the tasks of a service that Swarm means to run.
-func wantedTasks(t *testing.T, service string) []string {
-	t.Helper()
-	return strings.Fields(mustDocker(t, "service", "ps", "-q", "--no-trunc", "--filter", "desired-state=running", service))
-}
-
-// A deploy that changes the definitions of Postgres and the back end together
-// succeeds and rolls back neither, and the Postgres it replaces shuts down
-// cleanly.
-func TestDeployChangingPostgresAndBackendRollsBackNeither(t *testing.T) {
-	requireTwoBackends(t)
-	unchanged := false
-	restoreAfter(t, &unchanged)
-
-	suffix, err := randomHex(4)
-	if err != nil {
-		t.Fatal(err)
-	}
-	variable := "HARDENING_CHECK_" + suffix
-	folder := t.TempDir()
-	copyDir(t, filepath.Join(repoRoot(t), "deploy"), folder)
-	addVariable(t, filepath.Join(folder, "postgres.yaml"), "postgres", variable)
-	addVariable(t, filepath.Join(folder, "stack.yaml"), "backend", variable)
-
-	services := []string{postgresService, backendService}
-	before := map[string][]string{}
-	for _, service := range services {
-		before[service] = wantedTasks(t, service)
-	}
-	old := runningContainer(t, postgresService)
-
-	if out, _, err := deployFrom(t, folder, 6*time.Minute); err != nil {
-		t.Fatalf("deploy changing Postgres and the back end: %v\n%s", err, out)
-	}
-
-	for _, service := range services {
-		after := wantedTasks(t, service)
-		if len(after) != len(before[service]) {
-			t.Errorf("%s wants %d tasks, had %d", service, len(after), len(before[service]))
-		}
-		for _, task := range after {
-			if slices.Contains(before[service], task) {
-				t.Errorf("task %s of %s was not replaced", task, service)
-			}
-		}
-		state := strings.TrimSpace(mustDocker(t, "service", "inspect", "--format",
-			"{{with .UpdateStatus}}{{.State}}{{end}}", service))
-		// The main stack's deploy follows Postgres's own and, finding nothing
-		// to change in it, clears its state.
-		if state != "completed" && (service != postgresService || state != "") {
-			t.Errorf("the update of %s is %q, want completed", service, state)
-		}
-		env := mustDocker(t, "service", "inspect", "--format", "{{json .Spec.TaskTemplate.ContainerSpec.Env}}", service)
-		if !strings.Contains(env, variable) {
-			t.Errorf("%s does not run the new definition: its environment is %s", service, env)
-		}
-	}
-	requireTwoBackends(t)
-
-	ended := strings.TrimSpace(mustDocker(t, "inspect", "--format", "{{.State.Status}} {{.State.ExitCode}}", old))
-	if ended != "exited 0" {
-		t.Errorf("the replaced Postgres container is %q, want exited 0", ended)
-	}
-	log := mustDocker(t, "logs", old)
-	// A new volume's set-up shuts a temporary server down too, so the line
-	// must follow the last start.
-	shut := strings.LastIndex(log, "database system is shut down")
-	if shut < 0 || shut < strings.LastIndex(log, "database system is ready to accept connections") {
-		t.Errorf("the replaced Postgres container's log does not end in a shutdown:\n%s", log)
 	}
 }

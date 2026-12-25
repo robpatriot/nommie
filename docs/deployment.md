@@ -469,8 +469,7 @@ Each service shares a network only with those it works with:
 
 - Every service names its networks in its stack file.
   `scripts/check-environments` holds the list and fails on any other, and the
-  staging check opens connections to show what each network reaches and what
-  it does not.
+  staging check reads them from the running containers.
 - None but monitoring's own is attachable, which only a container started
   with `docker run` needs. Docker never changes that on a network that
   exists: a change of it takes a take-down.
