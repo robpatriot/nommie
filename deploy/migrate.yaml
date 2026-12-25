@@ -19,6 +19,7 @@ services:
     secrets:
       - database_password
       - database_owner_password
+    networks: [default]
     read_only: true
     cap_drop: [ALL]
     deploy:

@@ -235,7 +235,7 @@ func TestPollerServiceOfPublicStack(t *testing.T) {
 				"IMAGE_PREFIX=registry.example.test/owner/", "IMAGE_TAG=0123abc", "CADDY_TAG=caddytag",
 				"BACKEND_REPLICAS=1", "STACK=nommie-staging", "DIFFERENCES=public",
 				"DEPLOY_ENVIRONMENT=staging",
-				"POLLER_REPLICAS=1",
+				"POLLER_REPLICAS=1", "EDGE_SUBNET=192.0.2.0/24",
 				"POSTGRES_IMAGE="+postgres)
 			cmd.WaitDelay = 5 * time.Second
 			out, err := cmd.CombinedOutput()

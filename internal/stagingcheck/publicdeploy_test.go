@@ -125,11 +125,14 @@ func requireNonZeroExit(t *testing.T, err error, out string) {
 }
 
 // requireNothingOfCheck fails if the stack of the environment check has any
-// trace: its network, a stack whose name begins with it, or its lock.
+// trace: its data or edge network, a stack whose name begins with it, or its
+// lock.
 func requireNothingOfCheck(t *testing.T, when string) {
 	t.Helper()
-	if _, err := docker(30*time.Second, "network", "inspect", checkStack+"_default"); err == nil {
-		t.Errorf("the network %s_default exists %s", checkStack, when)
+	for _, network := range []string{checkStack + "_default", checkStack + "_edge"} {
+		if _, err := docker(30*time.Second, "network", "inspect", network); err == nil {
+			t.Errorf("the network %s exists %s", network, when)
+		}
 	}
 	for _, name := range strings.Fields(mustDocker(t, "stack", "ls", "--format", "{{.Name}}")) {
 		if strings.HasPrefix(name, checkStack) {

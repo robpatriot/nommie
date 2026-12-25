@@ -28,8 +28,9 @@ fails.
   main stack deploys both files. The step comes after the check of the
   schema, so that a refused deploy has changed nothing.
 - Each one-shot step is a replicated job in a stack of its own, which joins
-  the main stack's network and volume by fixed names. Deploying that stack
-  is how the step is run again.
+  what it needs of the main stack's by fixed names: the migration its data
+  network, the publish step its volume. Deploying that stack is how the step
+  is run again.
 - The script reads the run's number from the job, then polls that run's
   task until it completes or fails, within a limit. A failure prints the
   task's log and stops the deploy.
@@ -56,7 +57,7 @@ fails.
 - A failed migration leaves the backends untouched; every service of the
   main stack rolls back a failed update, restoring it as it was before the
   deploy (record 64).
-- The jobs' stacks must be removed before the main stack: one still
-  attached to the network stops it from being removed.
+- The jobs' stacks must be removed before the main stack: a migration still
+  attached to its network stops that from being removed.
 - Anything that deploys, a later automatic deployer included, runs this
   script rather than `docker stack deploy` alone.

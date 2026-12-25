@@ -104,7 +104,7 @@ host) and runs `up <environment>` in a container of it,
 
 `down <environment>` (`deploy/scripts/down`) holds the lock while it removes
 the job stacks and the main stack, then waits up to 60 seconds for the
-stack's network to go, so that the next deploy starts clean. Volumes,
+site's networks to go, so that the next deploy starts clean. Volumes,
 secrets, values, the record, images, monitoring and the network shared with
 Grafana are kept. Starting again is always a deploy: the images are on the
 host already, and the migration changes nothing in a current schema.

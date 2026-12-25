@@ -46,6 +46,7 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+    networks: [default]
     volumes:
       - postgres-data:/var/lib/postgresql
       # Its socket and lock file.
@@ -67,9 +68,11 @@ services:
         max-file: "3"
 
 networks:
+  # The data network: Postgres and what uses the database, the backends and
+  # the migration, and nothing else. deploy/scripts/deploy takes the site for
+  # one that is not up when no network has this name, so it keeps it.
   default:
     name: ${STACK:?}_default
-    attachable: true
 
 secrets:
   database_owner_password:
