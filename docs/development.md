@@ -48,8 +48,9 @@ These settings live on GitHub, not in the repository's files.
   review, requires the `checks`, `vulnerabilities` and `staging` jobs to
   pass, and blocks force pushes and deletion. Nobody is exempt, the owner included.
   In an emergency, disable the ruleset and enable it again afterwards.
-  `checks` is a gate that passes only when `lint`, `backend-tests` and
-  `frontend-tests`, which run at once, have all passed.
+  `checks` is a gate that passes only when `lint`, `backend-unit`,
+  `backend-integration` and `frontend-tests`, which run at once, have all
+  passed.
 - The Actions setting requires every action to be pinned to a full commit
   SHA: a workflow that names an action by a tag or a branch fails.
 - A branch must be up to date with the main branch before it merges.
@@ -171,11 +172,11 @@ Playwright's headless shell is at
 ## CI
 
 - CI's Go jobs spend their time compiling unless their cache is warm. Each
-  push to `main` saves the `lint` and `backend-tests` jobs' Go caches under
-  its commit, and every run restores the newest for the present `go.sum`.
+  push to `main` saves the Go caches of the `lint`, `backend-unit` and
+  `backend-integration` jobs, a cache each, under its commit, and every run restores the newest for the present `go.sum`.
   If one of those jobs takes minutes again, check with `gh cache list` that
-  `main` holds a recent `go-lint-…` or `go-backend-tests-…` before looking
-  at the tests.
+  `main` holds a recent `go-lint-…`, `go-backend-unit-…` or
+  `go-backend-integration-…` before looking at the tests.
 - The cache space (10 GB) is expected to stay full: GitHub evicts the least
   recently used first, which are the superseded Go caches.
 - The run on `main` after a merge is not waited for, but it matters: it

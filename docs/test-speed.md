@@ -22,8 +22,8 @@ staging, where CI builds them once in `staging-build`, so the local
 run ("Ways to measure").
 
 **What gates a run.** A merge waits on the slowest of `lint`,
-`backend-tests`, `frontend-tests` and the staging jobs, which the ruleset
-requires (`docs/development.md`). On `main`, `publish` waits on every job
+`backend-unit`, `backend-integration`, `frontend-tests` and the staging
+jobs, which the ruleset requires (`docs/development.md`). On `main`, `publish` waits on every job
 but `monitoring`, so the run that matters is the slowest of
 `release-test`, `release-publishing` and `staging`, then `publish`; a
 version's tag waits on `publish` alone.
@@ -55,14 +55,14 @@ CI has.
   on the app's silence limit and on Chromium's dead-connection check, so
   most of its time is waiting, not rendering. Both jobs take about the same
   time, so the staging path is set by both.
-- **Backend:** the unit tier is paced by `internal/deployscripts` ahead of
-  `internal/ai`. Its tests wait on scripts that sleep as well as work, so
-  the package runs twice as many at once as there are cores. The tier takes
-  several times as long with an empty build cache. The integration tier is
-  paced by `internal/api`. On CI the step
-  starts from the Go caches that each push to `main` saves under its commit
-  (`gh cache list`), and is far slower from a cache that lacks most of the
-  code.
+- **Backend:** a job for each tier, at once. The unit tier is paced by
+  `internal/deployscripts` ahead of `internal/ai`. Its tests wait on scripts
+  that sleep as well as work, so the package runs twice as many at once as
+  there are cores. The tier takes several times as long with an empty build
+  cache. The integration tier is paced by `internal/api`. On CI each job starts from a Go cache of its own,
+  which each push to `main` saves under its commit (`gh cache list`), and is
+  far slower from a cache that lacks most of the code. Times vary widely from
+  run to run there, so compare several runs.
 
 ## Ways to measure
 
