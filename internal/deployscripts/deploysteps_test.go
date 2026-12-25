@@ -724,8 +724,8 @@ func TestDeployHoldsAfterAFailedUpdateByAPerson(t *testing.T) {
 					if len(calls) != 0 {
 						t.Errorf("an automatic deploy ran %v; want the label left as Swarm left it", calls)
 					}
-					if log := withoutReport(res.stderr); strings.Contains(log, "held") {
-						t.Errorf("stderr %q; an automatic deploy holds nothing", log)
+					if strings.Contains(res.stderr, "held") {
+						t.Errorf("stderr %q; an automatic deploy holds nothing", res.stderr)
 					}
 				case c.hold == labelSet:
 					wantHeld(t, st, "local", res)

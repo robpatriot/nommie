@@ -58,11 +58,11 @@ func svWantUntouched(t *testing.T, st *stage, environment string, res result) {
 	st.wantNoLock(t, environment)
 }
 
-// svLinesHolding are the lines of the log, apart from the report, that hold
-// the text.
+// svLinesHolding are the lines of the log, apart from the one saying how the
+// deploy ended, that hold the text.
 func svLinesHolding(res result, text string) string {
 	var out []string
-	for _, line := range strings.Split(withoutReport(res.stderr), "\n") {
+	for _, line := range strings.Split(withoutOutcome(res.stderr), "\n") {
 		if strings.Contains(line, text) {
 			out = append(out, line)
 		}

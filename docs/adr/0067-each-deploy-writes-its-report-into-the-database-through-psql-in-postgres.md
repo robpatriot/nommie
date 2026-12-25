@@ -1,6 +1,7 @@
 # 67. Each deploy writes its report into the database, through psql in Postgres
 
-Status: accepted, on 2026-12-22; amended on 2026-12-23; amended on 2026-12-24
+Status: accepted, on 2026-12-22; amended on 2026-12-23; amended on 2026-12-24; amended on
+2026-12-25
 
 ## Context
 Whether a deploy ran, how it ended, and where the environment then stood
@@ -36,9 +37,9 @@ person or by the poller, on every environment, runs
   `docker stop` allows before it kills the deploy, and a lock left held
   never expires. Both `status` and the write are bounded by `REPORT_TIMEOUT`,
   and `status` bounds its question to the registry within that.
-- The report is printed to the deploy's log too, so an automatic deploy's
-  reaches Loki with its container's log, with the emails of
-  `SITE_ADMIN_EMAIL` and `SITE_ALLOWED_EMAILS` masked.
+- The deploy's log gets one line of the report: how the deploy ended, who
+  started it, the tag and the version. An automatic deploy's reaches Loki
+  with its container's log.
 
 ## Alternatives rejected
 - **The poller writing on each look.** It would keep the report current
@@ -59,7 +60,10 @@ person or by the poller, on every environment, runs
 - **Writing only after a deploy that succeeds.** The failures are what the
   page is for.
 - **A history of reports.** One row needs no pruning or paging; while
-  monitoring runs, Loki holds the automatic deploys' reports.
+  monitoring runs, Loki holds how each automatic deploy ended.
+- **Printing what `status` says to the log too.** It pushes a failed
+  deploy's error off the screen, its emails must be masked, and
+  `deploy/scripts/status` prints it whenever it is wanted.
 
 ## Consequences
 - Every environment, local staging included, has a report after its first

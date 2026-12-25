@@ -180,8 +180,8 @@ func TestDeployStopsWhenThePostgresUpdateFails(t *testing.T) {
 					if res.code == 0 {
 						t.Errorf("exit 0; want a failure, stderr %q", res.stderr)
 					}
-					if said := withoutReport(res.stderr); !strings.Contains(said, postgres) {
-						t.Errorf("stderr %q does not name %s", said, postgres)
+					if !strings.Contains(res.stderr, postgres) {
+						t.Errorf("stderr %q does not name %s", res.stderr, postgres)
 					}
 					want := []string{"nommie-" + environment + " postgres"}
 					if got := st.stacksDeployed(); !slices.Equal(got, want) {
