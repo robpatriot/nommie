@@ -11,6 +11,44 @@ what the simulator would add for them.
 
 ## Agreed
 
+The first three sections come before the rest.
+
+### AI moves within the database's connections
+
+Each AI move that falls due starts a task of its own, however many are
+running, and a move is decided inside its transaction, which holds the
+game's lock and one of the pool's connections meanwhile
+(`internal/aiturns`, `AIMove` in `internal/gameservice`). The design
+settles:
+
+- AI tasks run through a bounded set, smaller than the pool, as the reads
+  of open streams do (`liveness.Permits`);
+- a game this process is already playing is not handed over a second time;
+- whether a move is decided before the game's lock is taken, with the
+  version checked again under it;
+- whether a person's game actions get a limit of their own, beside the one
+  by address (ADR 0020).
+
+### Abandoned games are removed
+
+A started game is abandoned when its last human leaves it. It then counts
+towards no limit, is in no list and in nobody's history, has no result, and
+only an admin can delete it; nothing removes it. Agreed: it is removed. The
+design settles whether in the transaction that abandons it, as a game not
+yet started is when its last human leaves, or after a time.
+
+### Names that pass for someone else's
+
+Two people may hold the same display name, by choice, and `nametext`
+refuses only what cannot be seen. The design settles:
+
+- whether a person is refused the names of the AI personalities, the names
+  AI seats draw from, and a few words that read as staff;
+- a cap on the combining marks one character may carry, so that a name
+  stays within its line;
+- how two people at one table with the same name are told apart;
+- whether a game's name gets any of this.
+
 ### Public staging's networks
 
 The next deploy of public staging is preceded by `down staging`: its data
@@ -77,7 +115,11 @@ design needs to know:
 
 ### Grafana on public environments
 
-Grafana runs on local staging alone (`docs/monitoring.md`). Its purpose is
+Monitoring is half built. All of it, Loki and Alloy as much as Grafana,
+runs on local staging alone (`docs/monitoring.md`), and no public
+environment starts any of it until the work of this section and the two
+after it is done. A point about monitoring raised meanwhile is added to
+these sections, not fixed alone. Grafana's purpose is
 to see what public staging does day to day, and to learn the stack.
 Readiness for a load test is configured later, and alerts wait until there
 is a baseline to set them against.
@@ -132,6 +174,10 @@ internet:
   `deploy/scripts/monitoring logs`.
 - **Alloy's Docker socket.** Whether to build the filtered proxy described
   under "Future ideas" is decided here.
+- **A limit on processes.** Each of monitoring's services gets one, as every
+  service of the main stack has, and `scripts/check-environments` requires
+  it. The limit counts threads, so what Loki, Alloy and Grafana use is
+  measured before the numbers are chosen.
 
 ### The size of Loki's store
 

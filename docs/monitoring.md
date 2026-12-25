@@ -8,8 +8,12 @@ stack of their own, `nommie-<environment>-monitoring`
 - **Alloy** reads the logs of the environment's containers through the
   host's Docker socket and sends them to Loki.
 - **Loki** stores them on a volume and answers queries.
-- **Grafana** shows them in a browser. It runs on local staging alone so
-  far; elsewhere it is defined with no replica.
+- **Grafana** shows them in a browser. Outside local staging it is defined
+  with no replica.
+
+Monitoring is not finished. It runs on local staging alone: no public
+environment runs any of it, Loki and Alloy included, and none is to start
+it until the work `docs/open-work.md` lists for it is done.
 
 Monitoring is optional. No site deploy starts, waits for or checks it, and
 it takes no deploy lock, so it can be started or stopped while a deploy
