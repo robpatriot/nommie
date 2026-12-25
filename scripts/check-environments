@@ -16,6 +16,7 @@
 #     on processes;
 #   - a service of a main stack or a job is on other networks than those
 #     listed below, or names none, or a network of the site is attachable;
+#   - the data network or the publish step's is not internal;
 #   - the migration stacks differ at all;
 #   - a public stack, or monitoring's (monitoring.yaml), rendered as
 #     production with the example values, does not render or holds the
@@ -182,6 +183,18 @@ networks_are "public main" "$public_main" "${main_networks[@]}"
 networks_are "local migration" "$local_migrate" "migrate default"
 networks_are "public migration" "$public_migrate" "migrate default"
 networks_are publish "$(render public publish.yaml | flatten)" "publish default"
+
+# internal_is STACK FLAT NETWORK checks that the network is internal, so that
+# what is on it and on no other has no way out.
+internal_is() {
+  grep -qxF "networks.$3.internal = true" <<<"$2" || fail "the $1 stack's network $3 is not internal"
+}
+internal_is "local main" "$local_main" default
+internal_is "public main" "$public_main" default
+# A network that two files define is taken whole from the last, so Postgres's
+# file, which a deploy also deploys alone, is checked by itself.
+internal_is "Postgres" "$(render public postgres.yaml | flatten)" default
+internal_is publish "$(render public publish.yaml | flatten)" default
 
 # Production's stacks must hold nothing of staging's.
 # Rendered whole before it is searched: grep -q stopping at its first match

@@ -150,9 +150,11 @@ services:
     logging: *logging
 
 networks:
-  # The data network (postgres.yaml).
+  # The data network, written as postgres.yaml writes it: Docker takes this
+  # definition whole and merges nothing from that one.
   default:
     name: ${STACK:?}_default
+    internal: true
   edge:
     # Caddy and the backends it calls. deploy/scripts/deploy makes it, since
     # the backends' definition holds its range, and labels it as this stack's,
