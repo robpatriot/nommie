@@ -75,27 +75,32 @@ func svLinesHolding(res result, text string) string {
 // changed and says why.
 func TestDeployRefusesWhatTheSchemaCannotServe(t *testing.T) {
 	t.Parallel()
-	for _, c := range svCases() {
-		if c.allowed {
-			continue
+	// Each refusal once, the cases sharing out the environments and the starters:
+	// TestServesExamples asks for every one in both environments. A refusal
+	// over another first migration names a way out that depends on the
+	// environment the deploy passes on, so it is made in both.
+	refused := slices.DeleteFunc(svCases(), func(c svCase) bool { return c.allowed })
+	for i, c := range refused {
+		by := []string{"manual", "automatic"}[i/2%2]
+		in := environments[i%2 : i%2+1]
+		if strings.HasSuffix(c.name, "over another first migration") {
+			in = environments
 		}
-		for _, environment := range environments {
-			for _, by := range []string{"manual", "automatic"} {
-				t.Run(environment+", "+c.name+", "+by, func(t *testing.T) {
-					t.Parallel()
-					running := c.running
-					if running != nil {
-						running = &svRunning{svRunningTag, running.at}
-					}
-					target := c.target
-					target.tag = deployTag
-					st := svDeploy(t, environment, running, target, c.stored)
-					res := st.deployRun(environment, "DEPLOY_STARTED_BY="+by, "REGISTRY_TIMEOUT=3")
-					svWantUntouched(t, st, environment, res)
-					message := svLinesHolding(res, svJudge(running, target, c.stored).n.reason)
-					svCheckMessage(t, environment, message, running, target, c.stored)
-				})
-			}
+		for _, environment := range in {
+			t.Run(environment+", "+c.name+", "+by, func(t *testing.T) {
+				t.Parallel()
+				running := c.running
+				if running != nil {
+					running = &svRunning{svRunningTag, running.at}
+				}
+				target := c.target
+				target.tag = deployTag
+				st := svDeploy(t, environment, running, target, c.stored)
+				res := st.deployRun(environment, "DEPLOY_STARTED_BY="+by, "REGISTRY_TIMEOUT=3")
+				svWantUntouched(t, st, environment, res)
+				message := svLinesHolding(res, svJudge(running, target, c.stored).n.reason)
+				svCheckMessage(t, environment, message, running, target, c.stored)
+			})
 		}
 	}
 }

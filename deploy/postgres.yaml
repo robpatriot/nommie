@@ -71,8 +71,13 @@ networks:
   # The data network: Postgres and what uses the database, the backends and
   # the migration, and nothing else. deploy/scripts/deploy takes the site for
   # one that is not up when no network has this name, so it keeps it.
+  #
+  # Internal: it gives nothing on it a way out, and Postgres and the migration
+  # are on no other. The backends go out by the edge network. Docker never
+  # changes this on a network that exists.
   default:
     name: ${STACK:?}_default
+    internal: true
 
 secrets:
   database_owner_password:

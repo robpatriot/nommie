@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -339,6 +340,11 @@ func TestDeployReadsOnlyTheStoredValues(t *testing.T) {
 		for _, n := range names {
 			if !strings.Contains(res.stderr, n) {
 				t.Errorf("stderr %q does not mention %q", res.stderr, n)
+			}
+		}
+		for _, v := range exampleVariables(t) {
+			if !slices.Contains(names, v) && strings.Contains(res.stderr, v) {
+				t.Errorf("stderr %q names %s, which is not at fault", res.stderr, v)
 			}
 		}
 		if calls := st.eng.calls("stack"); len(calls) != 0 {

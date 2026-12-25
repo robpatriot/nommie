@@ -50,14 +50,16 @@ CI has.
   other large test is waiting for a line to reach Loki.
 - **End to end:** building the images once, then two jobs at once, each
   starting staging from them. The deploy job's tests run in series on one
-  stack, and five of them run real deploys that mostly wait for Swarm. The
+  stack, and four of them run real deploys that mostly wait for Swarm. The
   browser tests run at once, each on a worker of its own; the slowest waits
   on the app's silence limit and on Chromium's dead-connection check, so
   most of its time is waiting, not rendering. Both jobs take about the same
   time, so the staging path is set by both.
 - **Backend:** the unit tier is paced by `internal/deployscripts` ahead of
-  `internal/ai`, and takes several times as long with an empty build
-  cache; the integration tier is paced by `internal/api`. On CI the step
+  `internal/ai`. Its tests wait on scripts that sleep as well as work, so
+  the package runs twice as many at once as there are cores. The tier takes
+  several times as long with an empty build cache. The integration tier is
+  paced by `internal/api`. On CI the step
   starts from the Go caches that each push to `main` saves under its commit
   (`gh cache list`), and is far slower from a cache that lacks most of the
   code.

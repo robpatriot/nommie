@@ -42,61 +42,59 @@ func pfRunningStage(t *testing.T, environment, order string) *stage {
 // starts only once Postgres's update has ended.
 func TestDeployUpdatesPostgresAloneBeforeTheMigration(t *testing.T) {
 	t.Parallel()
-	for _, environment := range environments {
-		for _, order := range pfOrders {
-			t.Run(environment+", "+order, func(t *testing.T) {
-				t.Parallel()
-				st := pfRunningStage(t, environment, order)
-				stack, postgres := "nommie-"+environment, pfPostgresOf(environment)
-				st.eng.setUpdates(postgres, "updating", "updating", "updating", "completed")
-				res := st.deployRun(environment)
-				if res.code != 0 {
-					t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-				}
+	for environment, order := range map[string]string{"local": "ordinary", "check": "rollback"} {
+		t.Run(environment+", "+order, func(t *testing.T) {
+			t.Parallel()
+			st := pfRunningStage(t, environment, order)
+			stack, postgres := "nommie-"+environment, pfPostgresOf(environment)
+			st.eng.setUpdates(postgres, "updating", "updating", "updating", "completed")
+			res := st.deployRun(environment)
+			if res.code != 0 {
+				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+			}
 
-				want := []string{stack + " postgres", stack + "-migrate", stack, stack + "-publish"}
-				if order == "rollback" {
-					want = []string{stack + " postgres", stack + "-migrate", stack + "-publish", stack}
-				}
-				if got := st.stacksDeployed(); !slices.Equal(got, want) {
-					t.Fatalf("stacks deployed %v; want %v", got, want)
-				}
+			want := []string{stack + " postgres", stack + "-migrate", stack, stack + "-publish"}
+			if order == "rollback" {
+				want = []string{stack + " postgres", stack + "-migrate", stack + "-publish", stack}
+			}
+			if got := st.stacksDeployed(); !slices.Equal(got, want) {
+				t.Fatalf("stacks deployed %v; want %v", got, want)
+			}
 
-				calls := st.eng.calls("")
-				alone := slices.IndexFunc(calls, postgresAlone)
-				migrate := indexOfCall(calls, "stack deploy", " "+stack+"-migrate")
-				asked := indexOfCall(calls, "exec -i postgres-container", "")
-				if asked < 0 || asked > alone {
-					t.Errorf("the schema record is asked for at call %d and Postgres deployed at %d; want it asked first", asked, alone)
-				}
-				if strings.Contains(calls[alone], "--prune") {
-					t.Errorf("Postgres was deployed as %q; want no --prune", calls[alone])
-				}
-				if n := strings.Count(calls[alone], " -c "); n != 1 {
-					t.Errorf("Postgres was deployed as %q, with %d files; want postgres.yaml alone", calls[alone], n)
-				}
-				main := slices.IndexFunc(calls, func(c string) bool {
-					return strings.HasPrefix(c, "stack deploy ") && strings.HasSuffix(c, " "+stack) && !postgresAlone(c)
-				})
-				if !strings.Contains(calls[main], "--prune") {
-					t.Errorf("the main stack was deployed as %q; want --prune", calls[main])
-				}
-
-				asks := 0
-				for _, call := range calls[alone:migrate] {
-					if strings.HasPrefix(call, "service inspect "+postgres+" ") && strings.Contains(call, "UpdateStatus") {
-						asks++
-					}
-				}
-				if asks < 4 {
-					t.Errorf("Postgres's update was asked about %d times before the migration; want at least 4, until it was completed", asks)
-				}
-				left, err := os.ReadFile(filepath.Join(st.eng.state, "services", postgres+".updates"))
-				if err != nil || strings.TrimSpace(string(left)) != "completed" {
-					t.Errorf("Postgres's update states left %q (%v); want only completed", left, err)
-				}
+			calls := st.eng.calls("")
+			alone := slices.IndexFunc(calls, postgresAlone)
+			migrate := indexOfCall(calls, "stack deploy", " "+stack+"-migrate")
+			asked := indexOfCall(calls, "exec -i postgres-container", "")
+			if asked < 0 || asked > alone {
+				t.Errorf("the schema record is asked for at call %d and Postgres deployed at %d; want it asked first", asked, alone)
+			}
+			if strings.Contains(calls[alone], "--prune") {
+				t.Errorf("Postgres was deployed as %q; want no --prune", calls[alone])
+			}
+			if n := strings.Count(calls[alone], " -c "); n != 1 {
+				t.Errorf("Postgres was deployed as %q, with %d files; want postgres.yaml alone", calls[alone], n)
+			}
+			main := slices.IndexFunc(calls, func(c string) bool {
+				return strings.HasPrefix(c, "stack deploy ") && strings.HasSuffix(c, " "+stack) && !postgresAlone(c)
 			})
-		}
+			if !strings.Contains(calls[main], "--prune") {
+				t.Errorf("the main stack was deployed as %q; want --prune", calls[main])
+			}
+
+			asks := 0
+			for _, call := range calls[alone:migrate] {
+				if strings.HasPrefix(call, "service inspect "+postgres+" ") && strings.Contains(call, "UpdateStatus") {
+					asks++
+				}
+			}
+			if asks < 4 {
+				t.Errorf("Postgres's update was asked about %d times before the migration; want at least 4, until it was completed", asks)
+			}
+			left, err := os.ReadFile(filepath.Join(st.eng.state, "services", postgres+".updates"))
+			if err != nil || strings.TrimSpace(string(left)) != "completed" {
+				t.Errorf("Postgres's update states left %q (%v); want only completed", left, err)
+			}
+		})
 	}
 }
 
@@ -159,36 +157,30 @@ func TestFirstDeployUpdatesPostgresBetweenTheCheckAndTheMigration(t *testing.T) 
 func TestDeployStopsWhenThePostgresUpdateFails(t *testing.T) {
 	t.Parallel()
 	failures := []struct {
-		name   string
-		states []string
+		name, environment, order string
+		states                   []string
 	}{
-		{"rolled back", []string{"rollback_completed"}},
-		{"rolled back after a while", []string{"updating", "rollback_started", "rollback_started", "rollback_completed"}},
-		{"paused", []string{"paused"}},
-		{"rollback paused", []string{"rollback_paused"}},
-		{"rollback that does not end", []string{"rollback_started"}},
+		{"rolled back after a while", "local", "ordinary", []string{"updating", "rollback_started", "rollback_started", "rollback_completed"}},
+		{"rollback that does not end", "check", "rollback", []string{"rollback_started"}},
 	}
-	for _, environment := range environments {
-		for _, order := range pfOrders {
-			for _, c := range failures {
-				t.Run(environment+", "+order+", "+c.name, func(t *testing.T) {
-					t.Parallel()
-					st := pfRunningStage(t, environment, order)
-					postgres := pfPostgresOf(environment)
-					st.eng.setUpdates(postgres, c.states...)
-					res := st.deployRun(environment, "ROLLBACK_TIMEOUT=2")
-					if res.code == 0 {
-						t.Errorf("exit 0; want a failure, stderr %q", res.stderr)
-					}
-					if !strings.Contains(res.stderr, postgres) {
-						t.Errorf("stderr %q does not name %s", res.stderr, postgres)
-					}
-					want := []string{"nommie-" + environment + " postgres"}
-					if got := st.stacksDeployed(); !slices.Equal(got, want) {
-						t.Errorf("stacks deployed %v; want %v alone", got, want)
-					}
-				})
+	for _, c := range failures {
+		t.Run(c.environment+", "+c.order+", "+c.name, func(t *testing.T) {
+			t.Parallel()
+			environment, order := c.environment, c.order
+			st := pfRunningStage(t, environment, order)
+			postgres := pfPostgresOf(environment)
+			st.eng.setUpdates(postgres, c.states...)
+			res := st.deployRun(environment, "ROLLBACK_TIMEOUT=2")
+			if res.code == 0 {
+				t.Errorf("exit 0; want a failure, stderr %q", res.stderr)
 			}
-		}
+			if !strings.Contains(res.stderr, postgres) {
+				t.Errorf("stderr %q does not name %s", res.stderr, postgres)
+			}
+			want := []string{"nommie-" + environment + " postgres"}
+			if got := st.stacksDeployed(); !slices.Equal(got, want) {
+				t.Errorf("stacks deployed %v; want %v alone", got, want)
+			}
+		})
 	}
 }

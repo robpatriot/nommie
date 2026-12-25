@@ -517,29 +517,33 @@ func wantHeld(t *testing.T, st *stage, environment string, res result) {
 // its lock.
 func TestDeployFailsWhenSwarmRollsAnUpdateBack(t *testing.T) {
 	t.Parallel()
-	for _, environment := range environments {
-		for _, name := range mainServices(environment) {
-			t.Run(environment+", "+name, func(t *testing.T) {
-				t.Parallel()
-				st := rollbackStage(t, environment)
-				svc := "nommie-" + environment + "_" + name
-				if name != "backend" {
-					st.eng.setService(svc, service{Replicas: 1, Running: 1})
-				}
-				st.eng.setUpdates(svc, "rollback_started", "rollback_started", "rollback_started", "rollback_completed")
-				res := st.deployRun(environment)
-				wantStoppedAtTheMainStack(t, st, environment, res)
-				if !strings.Contains(res.stderr, "rolled back: "+svc) {
-					t.Errorf("stderr %q; want %s named as rolled back", res.stderr, svc)
-				}
-				// The rollback was watched until it ended: the fake's last
-				// state is the one left.
-				body, err := os.ReadFile(filepath.Join(st.eng.state, "services", svc+".updates"))
-				if err != nil || strings.TrimSpace(string(body)) != "rollback_completed" {
-					t.Errorf("update states left %q (%v); want the deploy to have read them all", body, err)
-				}
-			})
+	// Local staging has every service there is; the backend's case is a public
+	// environment's.
+	for _, name := range mainServices("local") {
+		environment := "local"
+		if name == "backend" {
+			environment = "check"
 		}
+		t.Run(environment+", "+name, func(t *testing.T) {
+			t.Parallel()
+			st := rollbackStage(t, environment)
+			svc := "nommie-" + environment + "_" + name
+			if name != "backend" {
+				st.eng.setService(svc, service{Replicas: 1, Running: 1})
+			}
+			st.eng.setUpdates(svc, "rollback_started", "rollback_started", "rollback_started", "rollback_completed")
+			res := st.deployRun(environment)
+			wantStoppedAtTheMainStack(t, st, environment, res)
+			if !strings.Contains(res.stderr, "rolled back: "+svc) {
+				t.Errorf("stderr %q; want %s named as rolled back", res.stderr, svc)
+			}
+			// The rollback was watched until it ended: the fake's last
+			// state is the one left.
+			body, err := os.ReadFile(filepath.Join(st.eng.state, "services", svc+".updates"))
+			if err != nil || strings.TrimSpace(string(body)) != "rollback_completed" {
+				t.Errorf("update states left %q (%v); want the deploy to have read them all", body, err)
+			}
+		})
 	}
 	t.Run("two services, one still updating when the other has rolled back", func(t *testing.T) {
 		t.Parallel()
@@ -688,68 +692,69 @@ func TestDeployHoldsAfterAFailedUpdateByAPerson(t *testing.T) {
 		states  []string
 		caddy   []string // Caddy's states besides, if any
 		hold    int
+		by      string // DEPLOY_STARTED_BY, unset when empty
 	}{
-		{"the backend rolled back", "backend", []string{"rollback_started", "rollback_completed"}, nil, labelSet},
-		{"Caddy rolled back", "caddy", []string{"rollback_completed"}, nil, labelSet},
-		{"the backend paused", "backend", []string{"paused"}, nil, leftHeld},
-		{"the backend still rolling back", "backend", []string{"rollback_started"}, nil, leftUnsure},
-		{"the backend's rollback paused", "backend", []string{"rollback_paused"}, nil, leftUnsure},
+		{"the backend rolled back", "backend", []string{"rollback_started", "rollback_completed"}, nil, labelSet, ""},
+		{"the backend rolled back", "backend", []string{"rollback_started", "rollback_completed"}, nil, labelSet, "automatic"},
+		{"Caddy rolled back", "caddy", []string{"rollback_completed"}, nil, labelSet, "manual"},
+		{"the backend paused", "backend", []string{"paused"}, nil, leftHeld, ""},
+		{"the backend still rolling back", "backend", []string{"rollback_started"}, nil, leftUnsure, "manual"},
+		{"the backend's rollback paused", "backend", []string{"rollback_paused"}, nil, leftUnsure, ""},
 		// Caddy's rollback that does not end brings the wait to its end
 		// within ROLLBACK_TIMEOUT, with the backend's update under way.
-		{"the backend still updating", "backend", []string{"updating"}, []string{"rollback_started"}, leftUnsure},
+		{"the backend still updating", "backend", []string{"updating"}, []string{"rollback_started"}, leftUnsure, "manual"},
 	}
 	for _, c := range failures {
-		for _, startedBy := range []string{"", "manual", "automatic"} {
-			t.Run(c.name+", DEPLOY_STARTED_BY="+startedBy, func(t *testing.T) {
-				t.Parallel()
-				st := rollbackStage(t, "local")
-				svc := "nommie-local_" + c.failing
-				if c.failing != "backend" {
-					st.eng.setService(svc, service{Replicas: 1, Running: 1})
+		startedBy := c.by
+		t.Run(c.name+", DEPLOY_STARTED_BY="+startedBy, func(t *testing.T) {
+			t.Parallel()
+			st := rollbackStage(t, "local")
+			svc := "nommie-local_" + c.failing
+			if c.failing != "backend" {
+				st.eng.setService(svc, service{Replicas: 1, Running: 1})
+			}
+			st.eng.setUpdates(svc, c.states...)
+			if c.caddy != nil {
+				st.eng.setService("nommie-local_caddy", service{Replicas: 1, Running: 1})
+				st.eng.setUpdates("nommie-local_caddy", c.caddy...)
+			}
+			extra := []string{"ROLLBACK_TIMEOUT=2"}
+			if startedBy != "" {
+				extra = append(extra, "DEPLOY_STARTED_BY="+startedBy)
+			}
+			res := st.deployRun("local", extra...)
+			wantStoppedAtTheMainStack(t, st, "local", res)
+			calls := st.eng.calls("service update")
+			switch {
+			case startedBy == "automatic":
+				if len(calls) != 0 {
+					t.Errorf("an automatic deploy ran %v; want the label left as Swarm left it", calls)
 				}
-				st.eng.setUpdates(svc, c.states...)
-				if c.caddy != nil {
-					st.eng.setService("nommie-local_caddy", service{Replicas: 1, Running: 1})
-					st.eng.setUpdates("nommie-local_caddy", c.caddy...)
+				if strings.Contains(res.stderr, "held") {
+					t.Errorf("stderr %q; an automatic deploy holds nothing", res.stderr)
 				}
-				extra := []string{"ROLLBACK_TIMEOUT=2"}
-				if startedBy != "" {
-					extra = append(extra, "DEPLOY_STARTED_BY="+startedBy)
+			case c.hold == labelSet:
+				wantHeld(t, st, "local", res)
+			case c.hold == leftHeld:
+				if len(calls) != 0 {
+					t.Errorf("the deploy ran %v; want a backend under way left alone", calls)
 				}
-				res := st.deployRun("local", extra...)
-				wantStoppedAtTheMainStack(t, st, "local", res)
-				calls := st.eng.calls("service update")
-				switch {
-				case startedBy == "automatic":
-					if len(calls) != 0 {
-						t.Errorf("an automatic deploy ran %v; want the label left as Swarm left it", calls)
-					}
-					if strings.Contains(res.stderr, "held") {
-						t.Errorf("stderr %q; an automatic deploy holds nothing", res.stderr)
-					}
-				case c.hold == labelSet:
-					wantHeld(t, st, "local", res)
-				case c.hold == leftHeld:
-					if len(calls) != 0 {
-						t.Errorf("the deploy ran %v; want a backend under way left alone", calls)
-					}
-					for _, want := range []string{"local is held", "deploy/scripts/resume local"} {
-						if !strings.Contains(res.stderr, want) {
-							t.Errorf("stderr %q; want it to hold %q", res.stderr, want)
-						}
-					}
-				default:
-					if len(calls) != 0 {
-						t.Errorf("the deploy ran %v; want a backend rolling back left alone", calls)
-					}
-					for _, want := range []string{"may not be held", c.states[len(c.states)-1], "deploy/scripts/status local"} {
-						if !strings.Contains(res.stderr, want) {
-							t.Errorf("stderr %q; want it to hold %q", res.stderr, want)
-						}
+				for _, want := range []string{"local is held", "deploy/scripts/resume local"} {
+					if !strings.Contains(res.stderr, want) {
+						t.Errorf("stderr %q; want it to hold %q", res.stderr, want)
 					}
 				}
-			})
-		}
+			default:
+				if len(calls) != 0 {
+					t.Errorf("the deploy ran %v; want a backend rolling back left alone", calls)
+				}
+				for _, want := range []string{"may not be held", c.states[len(c.states)-1], "deploy/scripts/status local"} {
+					if !strings.Contains(res.stderr, want) {
+						t.Errorf("stderr %q; want it to hold %q", res.stderr, want)
+					}
+				}
+			}
+		})
 	}
 	t.Run("a deploy that succeeds", func(t *testing.T) {
 		t.Parallel()

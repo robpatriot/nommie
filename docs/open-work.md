@@ -13,10 +13,10 @@ what the simulator would add for them.
 
 ### Public staging's networks
 
-The next deploy of public staging is preceded by `down staging`: its network
-was made attachable, which only making it again changes (`docs/deployment.md`,
-"Networks"). The site is down until the deploy ends; its data, secrets and
-values are kept.
+The next deploy of public staging is preceded by `down staging`: its data
+network was made attachable and not internal, which only making it again
+changes (`docs/deployment.md`, "Networks"). The site is down until the
+deploy ends; its data, secrets and values are kept.
 
 ### Production
 
@@ -351,6 +351,9 @@ Each point is a decision to raise before any work.
 - **The staging path,** which sets the merge time: whether
   `staging-browser` needs Go's setup, which costs a few seconds, and
   starting staging within the test step.
+- **A CI job of their own for the deploy scripts' tests,** which pace the
+  backend suite, and `backend-tests` a pull request's merge: whether the
+  time a merge would save is worth another job, with its own setup.
 - **The build on a push to `main`,** which sets the time from a merge to
   its published images. `staging-build` restores no cache there, because a
   cache is written by other jobs and a push's images are published: it

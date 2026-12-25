@@ -353,25 +353,24 @@ func TestDeployWritesItsReportWhenItFails(t *testing.T) {
 			st.eng.setUpdates(backendOf(environment), "rollback_started", "rollback_completed")
 		}},
 	}
-	for _, environment := range environments {
-		for _, f := range failures {
-			for _, startedBy := range []string{"manual", "automatic"} {
-				t.Run(environment+", "+f.name+", "+startedBy, func(t *testing.T) {
-					t.Parallel()
-					st := deployStage(t, environment)
-					f.setup(st, environment)
-					res := st.deployRun(environment, "REGISTRY_TIMEOUT=3", "DEPLOY_STARTED_BY="+startedBy, "DEPLOY_VERSION=v2027.3.1")
-					if res.code == 0 {
-						t.Fatalf("exit 0; want the deploy to fail, stderr %q", res.stderr)
-					}
-					st.wantReport(t, environment, map[string]string{
-						"started_by": startedBy, "exit_code": strconv.Itoa(res.code), "tag": deployTag, "version": "v2027.3.1",
-					})
-					wantOutcomeLog(t, res.stderr, failedWith(res.code, startedBy, "v2027.3.1"), st.statusNow(t, environment))
-					st.wantNoLock(t, environment)
-				})
+	// Each failure once, the cases sharing out the environments and the starters:
+	// the script takes the same path to a failure in all of them.
+	for i, f := range failures {
+		environment, startedBy := environments[i%2], []string{"manual", "automatic"}[i/2%2]
+		t.Run(environment+", "+f.name+", "+startedBy, func(t *testing.T) {
+			t.Parallel()
+			st := deployStage(t, environment)
+			f.setup(st, environment)
+			res := st.deployRun(environment, "REGISTRY_TIMEOUT=3", "DEPLOY_STARTED_BY="+startedBy, "DEPLOY_VERSION=v2027.3.1")
+			if res.code == 0 {
+				t.Fatalf("exit 0; want the deploy to fail, stderr %q", res.stderr)
 			}
-		}
+			st.wantReport(t, environment, map[string]string{
+				"started_by": startedBy, "exit_code": strconv.Itoa(res.code), "tag": deployTag, "version": "v2027.3.1",
+			})
+			wantOutcomeLog(t, res.stderr, failedWith(res.code, startedBy, "v2027.3.1"), st.statusNow(t, environment))
+			st.wantNoLock(t, environment)
+		})
 	}
 }
 
@@ -511,70 +510,66 @@ func TestDeployThatCannotWriteItsReportEndsAsItWouldHave(t *testing.T) {
 		extra []string
 		calls int      // calls into Postgres's container the deploy makes
 		parts []string // the parts of the reason, each to be on the line
+		// Whether the deploy itself succeeds.
+		succeeds bool
 	}{
 		{"Docker cannot list the containers", []string{"DOCKER_POSTGRES_PS_LATE=1", "DOCKER_POSTGRES_PS_FAIL=first part of the listing error\nsecond part of the listing error"}, 0,
-			[]string{"first part of the listing error", "second part of the listing error"}},
-		{"Docker does not answer the listing", []string{"DOCKER_POSTGRES_PS_LATE=1", "DOCKER_POSTGRES_PS_BLOCK=1", "REPORT_TIMEOUT=2"}, 0, nil},
-		{"no running container", []string{"DOCKER_POSTGRES_PS_LATE=1", "DOCKER_POSTGRES_CONTAINERS=0"}, 0, nil},
-		{"two running containers", []string{"DOCKER_POSTGRES_PS_LATE=1", "DOCKER_POSTGRES_CONTAINERS=2"}, 0, nil},
-		{"docker exec fails", []string{"DOCKER_PSQL_FAIL=refused by the test"}, 1, nil},
+			[]string{"first part of the listing error", "second part of the listing error"}, false},
+		{"Docker does not answer the listing", []string{"DOCKER_POSTGRES_PS_LATE=1", "DOCKER_POSTGRES_PS_BLOCK=1", "REPORT_TIMEOUT=2"}, 0, nil, false},
+		{"no running container", []string{"DOCKER_POSTGRES_PS_LATE=1", "DOCKER_POSTGRES_CONTAINERS=0"}, 0, nil, false},
+		{"two running containers", []string{"DOCKER_POSTGRES_PS_LATE=1", "DOCKER_POSTGRES_CONTAINERS=2"}, 0, nil, false},
+		{"docker exec fails", []string{"DOCKER_PSQL_FAIL=refused by the test"}, 1, nil, false},
+		{"docker exec fails", []string{"DOCKER_PSQL_FAIL=refused by the test"}, 1, nil, true},
 		{"docker exec fails with an error of two lines", []string{"DOCKER_PSQL_FAIL=first part of the error\nsecond part of the error"}, 1,
-			[]string{"first part of the error", "second part of the error"}},
-		{"docker exec runs past REPORT_TIMEOUT", []string{"DOCKER_PSQL_BLOCK=1", "REPORT_TIMEOUT=2"}, 1, nil},
+			[]string{"first part of the error", "second part of the error"}, false},
+		{"docker exec runs past REPORT_TIMEOUT", []string{"DOCKER_PSQL_BLOCK=1", "REPORT_TIMEOUT=2"}, 1, nil, false},
 	}
-	for _, environment := range environments {
-		for _, f := range faults {
-			for _, failing := range []bool{false, true} {
-				t.Run(fmt.Sprintf("%s, %s, deploy fails: %v", environment, f.name, failing), func(t *testing.T) {
-					t.Parallel()
-					var base []string
-					if failing {
-						base = []string{"DOCKER_ASK_SITE_EXIT=7"}
-					}
-					// The code the deploy ends with when its report is stored.
-					baseline := deployStage(t, environment).deployRun(environment, append([]string{"REGISTRY_TIMEOUT=3"}, base...)...)
-					if failing == (baseline.code == 0) {
-						t.Fatalf("the deploy with no fault ended with %d, stderr %q; deploy fails: %v", baseline.code, baseline.stderr, failing)
-					}
-
-					st := deployStage(t, environment)
-					begin := time.Now()
-					res := st.deployRun(environment, append(append([]string{"REGISTRY_TIMEOUT=3"}, base...), f.extra...)...)
-					// The fake blocks for 60 seconds: REPORT_TIMEOUT cuts it off.
-					if took := time.Since(begin); took > 40*time.Second {
-						t.Errorf("the deploy took %v; want the blocked call cut off by REPORT_TIMEOUT", took)
-					}
-					if res.code != baseline.code {
-						t.Errorf("exit %d, stderr %q; want %d, as when the report is stored", res.code, res.stderr, baseline.code)
-					}
-					if n := len(notStored.FindAllString(res.stderr, -1)); n != 1 {
-						t.Errorf("stderr %q holds %d lines `the report of this deploy was not stored: ...`; want one", res.stderr, n)
-					}
-					// The reason is on the line, however many lines the error has,
-					// and no line of it stands bare.
-					for _, part := range f.parts {
-						var holding []string
-						for _, line := range strings.Split(res.stderr, "\n") {
-							if strings.Contains(line, part) {
-								holding = append(holding, line)
-							}
-						}
-						if len(holding) != 1 || !notStored.MatchString(holding[0]) || !strings.Contains(holding[0], f.parts[0]) || !strings.Contains(holding[0], f.parts[len(f.parts)-1]) {
-							t.Errorf("lines holding %q are %q; want the one `the report of this deploy was not stored:` line, holding every part", part, holding)
-						}
-					}
-					if got := len(st.eng.psqlCalls()); got != f.calls {
-						t.Errorf("%d calls into Postgres's container; want %d", got, f.calls)
-					}
-					outcome := succeeded("manual", "none")
-					if failing {
-						outcome = failedWith(baseline.code, "manual", "none")
-					}
-					wantOutcomeLog(t, res.stderr, outcome, st.statusNow(t, environment))
-					st.wantNoLock(t, environment)
-				})
+	for i, c := range faults {
+		environment := environments[i%2]
+		t.Run(fmt.Sprintf("%s, %s, deploy fails: %v", environment, c.name, !c.succeeds), func(t *testing.T) {
+			t.Parallel()
+			// The code the deploy ends with when its report is stored: that of
+			// the last check of the site.
+			want, base := 7, []string{"DOCKER_ASK_SITE_EXIT=7"}
+			if c.succeeds {
+				want, base = 0, nil
 			}
-		}
+			st := deployStage(t, environment)
+			begin := time.Now()
+			res := st.deployRun(environment, append(append([]string{"REGISTRY_TIMEOUT=3"}, base...), c.extra...)...)
+			// The fake blocks for 60 seconds: REPORT_TIMEOUT cuts it off.
+			if took := time.Since(begin); took > 40*time.Second {
+				t.Errorf("the deploy took %v; want the blocked call cut off by REPORT_TIMEOUT", took)
+			}
+			if res.code != want {
+				t.Errorf("exit %d, stderr %q; want %d, as when the report is stored", res.code, res.stderr, want)
+			}
+			if n := len(notStored.FindAllString(res.stderr, -1)); n != 1 {
+				t.Errorf("stderr %q holds %d lines `the report of this deploy was not stored: ...`; want one", res.stderr, n)
+			}
+			// The reason is on the line, however many lines the error has,
+			// and no line of it stands bare.
+			for _, part := range c.parts {
+				var holding []string
+				for _, line := range strings.Split(res.stderr, "\n") {
+					if strings.Contains(line, part) {
+						holding = append(holding, line)
+					}
+				}
+				if len(holding) != 1 || !notStored.MatchString(holding[0]) || !strings.Contains(holding[0], c.parts[0]) || !strings.Contains(holding[0], c.parts[len(c.parts)-1]) {
+					t.Errorf("lines holding %q are %q; want the one `the report of this deploy was not stored:` line, holding every part", part, holding)
+				}
+			}
+			if got := len(st.eng.psqlCalls()); got != c.calls {
+				t.Errorf("%d calls into Postgres's container; want %d", got, c.calls)
+			}
+			outcome := succeeded("manual", "none")
+			if !c.succeeds {
+				outcome = failedWith(want, "manual", "none")
+			}
+			wantOutcomeLog(t, res.stderr, outcome, st.statusNow(t, environment))
+			st.wantNoLock(t, environment)
+		})
 	}
 }
 

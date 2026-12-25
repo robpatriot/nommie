@@ -115,7 +115,7 @@ exist.
 
 `scripts/check-environments` renders local staging and the public file with
 the same settings and fails on any difference not on its list. It also
-fails when Postgres, the backend, Caddy or a job lacks one of the limits of
+fails when Postgres, the backend, Caddy, the poller or a job lacks one of the limits of
 "What a container may do" below, when the public stacks, rendered as production with the example's
 values, hold the word `staging`, and when the public file renders with a
 value unset. It needs no daemon or swarm.
@@ -461,7 +461,7 @@ Each service shares a network only with those it works with:
 
 | Network | Who is on it |
 |---|---|
-| `nommie-<environment>_default`, the data network | Postgres, the backends, the migration |
+| `nommie-<environment>_default`, the data network | Postgres, the backends, the migration; it has no way out |
 | `nommie-<environment>_edge` | Caddy, the backends and, on local staging, the fake provider |
 | `nommie-<environment>_poller` | the poller |
 | `nommie-<environment>-publish_default` | the publish step; it has no way out |
@@ -469,11 +469,16 @@ Each service shares a network only with those it works with:
 
 - Every service names its networks in its stack file.
   `scripts/check-environments` holds the list and fails on any other, and the
-  staging check opens connections to show what each network reaches and what
-  it does not.
+  staging check reads them from the running containers.
+- The data network and the publish step's are `internal`: they give a
+  container no way out of Docker. Postgres, the migration and the publish step
+  are on no other, so they reach neither the host's network nor the internet.
+  The backends go out by the edge network, to the identity provider, and
+  Caddy by the edge network and Grafana's.
 - None but monitoring's own is attachable, which only a container started
-  with `docker run` needs. Docker never changes that on a network that
-  exists: a change of it takes a take-down.
+  with `docker run` needs.
+- Docker never changes whether a network that exists is internal or
+  attachable: a change of either takes a take-down.
 - The deploy makes the edge network, because the backends are given its
   range ("Callers' addresses", below). It is labelled as the main stack's,
   so `docker stack rm` removes it with the stack.
@@ -531,24 +536,27 @@ or the poller, and exits; the poller only asks the registry and Docker.
 
 ## What a container may do
 
-Postgres, the backends, Caddy, the migration and the publish step each have
-a read-only root filesystem, no Linux capability but those below, a memory
-limit and a limit of 200 processes.
+Postgres, the backends, Caddy, the poller, the migration and the publish step
+each have a read-only root filesystem, no Linux capability but those below, a
+memory limit and a limit of 200 processes.
 
 | Container | Capabilities | Writes to | Memory limit |
 |---|---|---|---|
 | Postgres | none | its data volume; a `tmpfs` at `/var/run/postgresql`, for its socket | 1 GB |
 | each backend | none | nothing | 512 MB |
 | Caddy | `NET_BIND_SERVICE`, without which its binary does not start | its volumes at `/data` and `/etc/caddy` | 512 MB |
+| poller | none | a `tmpfs` at `/tmp`; the Docker socket | 128 MB |
 | migration | none | nothing | 256 MB |
 | publish step | none | the volume Caddy serves | 128 MB |
 
 The deploy's `docker exec` into Caddy as root has no more than Caddy's own
 capabilities. It needs none: everything it touches in the volume is root's.
 
-The deployer and the poller have no such limits, since holding the Docker
-socket amounts to root on the host whatever the container may do, and the
-fake provider runs on local staging alone.
+The poller's limits keep a fault in it from exhausting the host. They do not
+contain it: holding the Docker socket amounts to root on the host whatever the
+container may do. The deployer, which runs only for a deploy, has none for
+that reason, and the fake provider has none because it runs on local staging
+alone.
 
 `docker stack deploy` ignores an option it does not support, such as
 `security_opt`, with only a warning: confirm a container's settings with
@@ -569,6 +577,10 @@ its limit, so it slows down before that.
   is ended. Postgres then ends every other connection, recovers from its log
   and serves again, all in the same container. Calls fail for some seconds;
   no move that was committed is lost.
+- **The poller:** normally the command it is running is ended. The poller logs
+  that the look failed and looks again at the next. Swarm starts another only
+  when the script itself is ended. A deploy it started goes on, in a container
+  of its own.
 - **A job:** it fails, and the deploy stops there. A failed migration leaves
   the backends as they were, and a failed publish step the page before.
 
