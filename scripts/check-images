@@ -10,10 +10,7 @@
 #     deploy/Dockerfile.upstream, are of different versions;
 #   - an `image:` in a YAML file of deploy/ is neither one variable ending in
 #     _IMAGE, which a script fills from deploy/Dockerfile.upstream, nor an
-#     image of this project;
-#   - an entry of deploy/trivyignore.yaml lacks its CVE, a package with its
-#     version, its reason or a date at most 90 days away. The layout is fixed:
-#     that file's header shows it.
+#     image of this project.
 #
 # Needs no network and no Docker. Run by scripts/lint. Takes no arguments;
 # exits 0 or 1.
@@ -90,44 +87,5 @@ for file in deploy/*.yaml; do
     grep -oE "(^|[[:space:]{,])[\"']?image[\"']?:[[:space:]]+[^[:space:]]+" |
     sed -E "s/^.*image[\"']?:[[:space:]]+[\"']?//; s/[\"']$//")
 done
-
-ignored=deploy/trivyignore.yaml
-latest=$(date -u -d '+90 days' +%F)
-if [ -f "$ignored" ]; then
-  faults=$(awk -v latest="$latest" '
-    function finish() {
-      if (id == "") return
-      if (!purls) print id " names no package with its version under purls"
-      if (reason == "") print id " has no statement"
-      if (date !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) print id " has no expired_at date"
-      else if (date > latest) print id " expires on " date ", more than 90 days away"
-    }
-    function rest() { sub(/^[^:]*: */, ""); return $0 }
-    /^ *(#|$)/ || /^vulnerabilities:( \[\])?$/ { next }
-    /^  - id: / {
-      finish(); id = $3; purls = 0; reason = ""; date = ""; list = 0
-      if (id !~ /^CVE-[0-9]+-[0-9]+$/) print id " is not a CVE id"
-      next
-    }
-    id != "" && /^    purls:$/ { list = 1; next }
-    id != "" && list && /^      - / {
-      if ($2 ~ /^pkg:[^@]+@[^@?]+/) purls++
-      else print id " names " $2 " without a version"
-      next
-    }
-    id != "" && /^    expired_at: / { list = 0; date = $2; next }
-    id != "" && /^    statement: / { list = 0; reason = rest(); next }
-    { print "line " NR " is not of the layout the header shows: " $0 }
-    END { finish() }
-  ' "$ignored")
-  while read -r fault; do
-    [ -z "$fault" ] || fail "$ignored: $fault"
-  done <<<"$faults"
-  while read -r day; do
-    date -u -d "$day" +%F >/dev/null 2>&1 || fail "$ignored: $day is not a date"
-  done < <(sed -n 's/^    expired_at: *//p' "$ignored")
-else
-  fail "$ignored is missing"
-fi
 
 exit $failed

@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Looks for known vulnerabilities in the images Nommie publishes and runs:
-# the newest ones published from this branch's history, and those of
-# deploy/Dockerfile.upstream that an environment runs. Reports each of high
-# or critical severity that has a fix published. deploy/trivyignore.yaml
-# leaves some out of the second kind alone: an entry names a package, not an
-# image, and one written for an image that others build must not hide what can
-# be fixed in one of this project's.
+# Looks for known vulnerabilities in the images Nommie publishes: the newest
+# ones published from this branch's history. Reports each of high or critical
+# severity that has a fix published. Nothing is left out of the report: what
+# these images hold is chosen here, so a finding is fixed and not excused.
+# The images of deploy/Dockerfile.upstream that an environment runs are not
+# scanned: a fault in one is its publisher's to fix, and arrives as an update.
 #
 # The newest published images are those of the newest commit on HEAD's
 # first-parent history whose backend the registry holds, among the last 50. A
@@ -38,19 +37,13 @@ done < <(git rev-list --first-parent --max-count=50 HEAD)
 caddyfile=$(git show "$commit:deploy/Dockerfile.caddy" && echo .) || give_up "$commit has no deploy/Dockerfile.caddy"
 caddy_tag=$(printf '%s' "${caddyfile%.}" | sha256sum | cut -c1-12)
 
-own=()
-for name in backend frontend deployer; do own+=("$registry/nommie-$name:$commit"); done
-own+=("$registry/nommie-caddy:$caddy_tag")
-images=("${own[@]}")
-for name in postgres loki alloy grafana logcli; do
-  image=$(deploy/scripts/upstream "$name") || exit 2
-  images+=("$image")
-done
+images=()
+for name in backend frontend deployer; do images+=("$registry/nommie-$name:$commit"); done
+images+=("$registry/nommie-caddy:$caddy_tag")
 trivy=$(deploy/scripts/upstream trivy) || exit 2
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cp deploy/trivyignore.yaml "$work/"
 run_trivy() {
   docker run --rm --user "$(id -u):$(id -g)" --volume "$work:/work" "$trivy" \
     image --cache-dir /work/cache --quiet "$@"
@@ -60,10 +53,8 @@ run_trivy --download-db-only || give_up "Trivy's database could not be downloade
 # scan NUMBER IMAGE leaves the image's report in its own file. The cache of
 # image layers is in memory, since Trivy locks the one on disk.
 scan() {
-  local ignore=()
-  [ "$1" -lt ${#own[@]} ] || ignore=(--ignorefile /work/trivyignore.yaml)
   run_trivy --skip-db-update --cache-backend memory --image-src remote --scanners vuln \
-    --severity HIGH,CRITICAL --ignore-unfixed "${ignore[@]}" \
+    --severity HIGH,CRITICAL --ignore-unfixed \
     --format json --output "/work/$1.json" "$2" || rm -f "$work/$1.json"
 }
 # Three at once: each spends its time downloading.

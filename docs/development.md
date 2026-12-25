@@ -27,14 +27,14 @@ version, in `.nvmrc` and `deploy/Dockerfile.frontend`. Update them by hand.
 - `scripts/vuln` checks the Go and npm dependencies, and a pull request must
   pass it. `scripts/scan-images` checks the images, daily and after each merge
   (`.github/workflows/scan.yml`), and blocks nothing.
-- A failed scan names what it found. Update the image if a newer one has the
-  fix; Dependabot waits a week before it proposes one. For an image of
-  `deploy/Dockerfile.upstream` with no such update, add an entry to
-  `deploy/trivyignore.yaml`, whose header shows the form.
-- The project's own images have no exceptions. Fix a finding in a Go
-  dependency in `go.mod`, and any other in the image's Dockerfile. Caddy's
+- The scan covers the project's own images alone, and has no exceptions. A
+  failed scan names what it found. Fix a finding in a Go dependency in
+  `go.mod`, and any other in the image's Dockerfile: a newer base image if one
+  has the fix, which Dependabot proposes a week after it appears. Caddy's
   image is built again only when `deploy/Dockerfile.caddy` changes, so a newer
   Alpine package needs a change there too.
+- The images of `deploy/Dockerfile.upstream` are not scanned. Dependabot's
+  updates are what bring their publishers' fixes.
 - A scan reads what is published, so a fix clears it only after the merge and
   its run on `main`.
 - GitHub stops scheduled workflows in a public repository after 60 days with

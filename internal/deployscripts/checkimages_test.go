@@ -1,13 +1,11 @@
 package deployscripts_test
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 
 	"pgregory.net/rapid"
 )
@@ -15,14 +13,10 @@ import (
 // These tests run a copy of scripts/check-images and of the files it reads,
 // with one thing changed.
 
-const (
-	ciIgnore = "deploy/trivyignore.yaml"
-	ciDigest = "@sha256:0000000000000000000000000000000000000000000000000000000000000000"
-)
+const ciDigest = "@sha256:0000000000000000000000000000000000000000000000000000000000000000"
 
-// ciTree is a copy of the script, deploy/, go.mod and .nvmrc, with an ignore
-// file that holds no entry, and a docker on PATH that records any call:
-// the check needs none.
+// ciTree is a copy of the script, deploy/, go.mod and .nvmrc, and a docker on
+// PATH that records any call: the check needs none.
 type ciTree struct {
 	root, bin, dockerLog string
 }
@@ -42,7 +36,6 @@ func newCITree(t *testing.T) *ciTree {
 	if err := os.Chmod(filepath.Join(c.bin, "docker"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	writeFile(t, filepath.Join(c.root, ciIgnore), "vulnerabilities: []\n")
 	return c
 }
 
@@ -99,12 +92,10 @@ func (c *ciTree) fails(t *testing.T, names ...string) {
 	}
 }
 
-// The check passes on the tree as it is, its own ignore file included, and
-// asks Docker nothing.
+// The check passes on the tree as it is, and asks Docker nothing.
 func TestCheckImagesPassesOnTheTree(t *testing.T) {
 	t.Parallel()
 	c := newCITree(t)
-	c.put(t, ciIgnore, readFile(t, filepath.Join(repoRoot(t), ciIgnore)))
 	c.passes(t)
 	if calls, err := os.ReadFile(c.dockerLog); err == nil {
 		t.Errorf("docker was called: %s", calls)
@@ -366,154 +357,10 @@ func TestCheckImagesReportsEveryFault(t *testing.T) {
 	c.replace(t, "deploy/Dockerfile.caddy", `FROM caddy:[0-9.]+-builder`, "FROM caddy:2.99.0-builder")
 	c.replace(t, "deploy/Dockerfile.upstream", `grafana/loki:[0-9.]+`, "grafana/loki:3.99.0")
 	c.put(t, "deploy/added.yaml", "services:\n  a:\n    image: redis:7\n  b:\n    image: nginx:1\n")
-	c.put(t, ciIgnore, "vulnerabilities:\n"+ciEntry{id: "CVE-2026-1111", days: 10}.String()+
-		ciEntry{id: "CVE-2026-2222", days: 10}.String())
 	c.fails(t, "alpine:1", "busybox:2", "deploy/Dockerfile.added",
 		"deploy/Dockerfile.backend", "go.mod",
 		"deploy/Dockerfile.frontend",
 		"deploy/Dockerfile.caddy",
 		"deploy/Dockerfile.upstream",
-		"deploy/added.yaml", "redis:7", "nginx:1",
-		ciIgnore, "CVE-2026-1111", "CVE-2026-2222")
-}
-
-// ciEntry is an entry of the ignore file in the layout check-images' header
-// shows; without statement by default, which is the fault of
-// TestCheckImagesReportsEveryFault.
-type ciEntry struct {
-	id        string
-	purls     []string
-	days      int
-	statement string
-}
-
-func (e ciEntry) String() string {
-	s := "  - id: " + e.id + "\n"
-	if e.purls != nil {
-		s += "    purls:\n"
-		for _, p := range e.purls {
-			s += "      - " + p + "\n"
-		}
-	}
-	s += "    expired_at: " + ciDay(e.days) + "\n"
-	if e.statement != "" {
-		s += "    statement: " + e.statement + "\n"
-	}
-	return s
-}
-
-// ciDay is the date that many days after today.
-func ciDay(days int) string {
-	return time.Now().UTC().AddDate(0, 0, days).Format("2006-01-02")
-}
-
-// Criteria 13 and 21: what an entry of the ignore file must hold.
-func TestCheckImagesIgnoreEntries(t *testing.T) {
-	t.Parallel()
-	const (
-		head      = "vulnerabilities:\n"
-		id        = "  - id: CVE-2026-0001\n"
-		purls     = "    purls:\n      - pkg:golang/stdlib@v1.24.6\n"
-		statement = "    statement: No image holds the fix yet.\n"
-	)
-	expires := func(days int) string { return "    expired_at: " + ciDay(days) + "\n" }
-	good := id + purls + expires(30) + statement
-	second := strings.Replace(good, "0001", "0002", 1)
-	for _, tc := range []struct {
-		name, body string
-		passes     bool
-	}{
-		{"no entries", "vulnerabilities: []\n", true},
-		{"one entry", head + good, true},
-		{"the header's comment", "# A comment.\n\n" + head + "# another\n" + good, true},
-		{"two entries", head + good + second, true},
-		{"two packages", head + id + purls + "      - pkg:deb/debian/openssl@3.5.1-1\n" + expires(30) + statement, true},
-		{"expires today", head + id + purls + expires(0) + statement, true},
-		{"expires in 90 days", head + id + purls + expires(90) + statement, true},
-		{"expired yesterday", head + id + purls + expires(-1) + statement, true},
-		{"expired long ago", head + id + purls + expires(-400) + statement, true},
-		{"expires in 91 days", head + id + purls + expires(91) + statement, false},
-		{"expires in ten years", head + id + purls + expires(3650) + statement, false},
-		{"no date", head + id + purls + statement, false},
-		{"an empty date", head + id + purls + "    expired_at:\n" + statement, false},
-		{"a date in words", head + id + purls + "    expired_at: never\n" + statement, false},
-		{"no statement", head + id + purls + expires(30), false},
-		{"an empty statement", head + id + purls + expires(30) + "    statement:\n", false},
-		{"no purls", head + id + expires(30) + statement, false},
-		{"purls with none", head + id + "    purls:\n" + expires(30) + statement, false},
-		{"an empty list of purls", head + id + "    purls: []\n" + expires(30) + statement, false},
-		{"a purl with no version", head + id + "    purls:\n      - pkg:golang/stdlib\n" + expires(30) + statement, false},
-		{"a purl with an empty version", head + id + "    purls:\n      - pkg:golang/stdlib@\n" + expires(30) + statement, false},
-		{"no CVE id", head + "  - id: GHSA-abcd-efgh-ijkl\n" + purls + expires(30) + statement, false},
-		{"an empty id", head + "  - id:\n" + purls + expires(30) + statement, false},
-		{"an entry that begins with no id", head + "  - statement: x\n" + purls + expires(30), false},
-		{"the second entry faulty", head + good + "  - id: CVE-2026-0002\n" + purls + expires(30), false},
-		{"the first entry faulty", head + id + purls + expires(30) + second, false},
-		{"the second has no date of its own", head + good + "  - id: CVE-2026-0002\n" + purls + statement, false},
-		{"an entry on one line", "vulnerabilities: [{id: CVE-2026-0001}]\n", false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			c := newCITree(t)
-			c.put(t, ciIgnore, tc.body)
-			if tc.passes {
-				c.passes(t)
-			} else {
-				c.fails(t, ciIgnore)
-			}
-		})
-	}
-	// A date in the right shape that no calendar holds is named.
-	t.Run("an impossible date", func(t *testing.T) {
-		t.Parallel()
-		c := newCITree(t)
-		c.put(t, ciIgnore, head+id+purls+"    expired_at: 2026-13-45\n"+statement)
-		c.fails(t, ciIgnore, "2026-13-45")
-	})
-}
-
-// Criteria 13 and 21 for any entries: the file passes only when every entry
-// has all it must, and a faulty entry is named.
-func TestCheckImagesAnyIgnoreEntries(t *testing.T) {
-	t.Parallel()
-	c := newCITree(t)
-	rapid.Check(t, func(rt *rapid.T) {
-		body := "vulnerabilities:\n"
-		var faulty []string
-		for i := range rapid.IntRange(1, 4).Draw(rt, "entries") {
-			e := ciEntry{
-				id:        fmt.Sprintf("CVE-2026-%d", 1000+i),
-				days:      rapid.SampledFrom([]int{-30, 0, 1, 89, 90, 91, 92, 365}).Draw(rt, "days"),
-				purls:     []string{"pkg:golang/stdlib@v1.24.6"},
-				statement: "Why.",
-			}
-			broken := rapid.SampledFrom([]string{"", "", "", "purls", "version", "statement"}).Draw(rt, "broken")
-			switch broken {
-			case "purls":
-				e.purls = nil
-			case "version":
-				e.purls = []string{"pkg:golang/stdlib"}
-			case "statement":
-				e.statement = ""
-			}
-			if broken != "" || e.days > 90 {
-				faulty = append(faulty, e.id)
-			}
-			body += e.String()
-		}
-		c.put(t, ciIgnore, body)
-		res := c.check()
-		want := 0
-		if len(faulty) > 0 {
-			want = 1
-		}
-		if res.code != want {
-			rt.Fatalf("exit %d, want %d for\n%s\noutput %q", res.code, want, body, output(res))
-		}
-		for _, id := range faulty {
-			if !strings.Contains(output(res), id) {
-				rt.Fatalf("output %q does not name %s of\n%s", output(res), id, body)
-			}
-		}
-	})
+		"deploy/added.yaml", "redis:7", "nginx:1")
 }
