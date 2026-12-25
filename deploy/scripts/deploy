@@ -8,9 +8,11 @@
 #      times of the backend's image running now and of the target's
 #      (deploy/scripts/order). An image that lacks what the check of step 3
 #      compares is refused here;
-#   1. make the network Caddy shares with Grafana when it is missing, and
-#      on a first deploy, or the first since the site was taken down, the
-#      main stack with no backend, so that Postgres and the network exist;
+#   1. make the network Caddy shares with Grafana, and the edge network,
+#      which it shares with the backends, when either is missing, and read
+#      the edge network's range, the one the backends trust a proxy on. On a
+#      first deploy, or the first since the site was taken down, make the
+#      main stack with no backend, so that Postgres and its network exist;
 #   2. wait until Postgres is running and healthy;
 #   3. check that the schema the migration would leave serves the backend
 #      running now and the target (deploy/scripts/serves), from the records
@@ -317,6 +319,9 @@ CADDY_TAG=$(sha256sum Dockerfile.caddy | cut -c1-12)
 export CADDY_TAG
 POSTGRES_IMAGE=$(scripts/upstream postgres)
 export POSTGRES_IMAGE
+# The edge network's range is read once the network is there (edge_subnet).
+# Until then the stacks are only rendered, with a range kept for examples.
+export EDGE_SUBNET=192.0.2.0/24
 
 # A step that has not finished in this time has failed: an image that is
 # missing, for one, leaves its task pending for ever.
@@ -639,6 +644,35 @@ if ! docker network inspect "$STACK-grafana" >/dev/null 2>&1 &&
   log "the network $STACK-grafana cannot be made: $made"
   exit 1
 fi
+
+# The edge network belongs to the main stack, but the stack's own deploy cannot
+# make it: the backends' definition holds its range, which Swarm chooses as
+# the network is made. The label is the one docker stack deploy gives what it
+# makes, so docker stack rm removes the network with the stack.
+if ! docker network inspect "${STACK}_edge" >/dev/null 2>&1 &&
+  ! made=$(docker network create --driver overlay \
+    --label "com.docker.stack.namespace=$STACK" "${STACK}_edge" 2>&1); then
+  log "the network ${STACK}_edge cannot be made: $made"
+  exit 1
+fi
+
+# edge_subnet prints the edge network's one range, waiting a few seconds for
+# Swarm to have given it one.
+edge_subnet() {
+  local subnets deadline=$((SECONDS + 10))
+  while :; do
+    subnets=$(docker network inspect "${STACK}_edge" --format '{{range .IPAM.Config}}{{println .Subnet}}{{end}}') || return 1
+    [ "$(wc -w <<<"$subnets")" -eq 0 ] || break
+    ((SECONDS < deadline)) || break
+    sleep 1
+  done
+  if [ "$(wc -w <<<"$subnets")" -ne 1 ]; then
+    log "the network ${STACK}_edge has not exactly one address range (${subnets//$'\n'/ })"
+    return 1
+  fi
+  echo "${subnets//[[:space:]]/}"
+}
+EDGE_SUBNET=$(edge_subnet) || exit 1
 
 if ! docker network inspect "${STACK}_default" >/dev/null 2>&1; then
   log "no stack is up: creating $STACK, with no backend until the migration has run"

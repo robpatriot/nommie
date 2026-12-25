@@ -5,7 +5,7 @@
 #
 # It removes the stacks nommie-<environment>-migrate,
 # nommie-<environment>-publish and nommie-<environment>, in that order, each
-# only when it is there, and waits until the main stack's network is gone, so
+# only when it is there, and waits until the site's networks are gone, so
 # that the next deploy starts on a clean slate. Everything a deploy needs to
 # bring the site back is kept: the volumes and so the data, the secrets, the
 # stored values, the record of the last deploy, the images and their names,
@@ -17,6 +17,9 @@
 # lock already: none is taken or released, and it runs although the lock is
 # held.
 #
+# DOWN_TIMEOUT is how many seconds it waits for the networks to go, 60 when
+# unset; tests set a shorter one.
+#
 # Exit: 0 done, 1 refused or failed, 2 usage error.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -26,6 +29,9 @@ env_name=$1
 [[ $env_name =~ ^[a-z][a-z0-9-]*$ ]] ||
   { echo "down: an environment's name is lower-case letters, digits and hyphens" >&2; exit 2; }
 stack=nommie-$env_name
+DOWN_TIMEOUT=${DOWN_TIMEOUT:-60}
+[[ $DOWN_TIMEOUT =~ ^[1-9][0-9]*$ ]] ||
+  { echo "down: DOWN_TIMEOUT is a whole number of seconds above 0, not $DOWN_TIMEOUT" >&2; exit 2; }
 
 log() { printf '%s down: %s\n' "$(date +%T)" "$*" >&2; }
 
@@ -51,10 +57,15 @@ for name in "$stack-migrate" "$stack-publish" "$stack"; do
 done
 # Removal goes on after docker stack rm returns; the next deploy needs it
 # finished. A removal begun before this one is waited for too.
-deadline=$((SECONDS + 60))
-while docker network inspect "${stack}_default" >/dev/null 2>&1; do
-  ((SECONDS < deadline)) || { log "the network ${stack}_default was not removed within 60s"; exit 1; }
-  sleep 1
+deadline=$((SECONDS + DOWN_TIMEOUT))
+for network in "${stack}_default" "${stack}_edge" "${stack}_poller" "$stack-publish_default"; do
+  while docker network inspect "$network" >/dev/null 2>&1; do
+    # The deploy makes the edge network before the stack, so one that failed
+    # between the two leaves it with no stack to remove it.
+    if [ "$network" = "${stack}_edge" ] && docker network rm "$network" >/dev/null 2>&1; then continue; fi
+    ((SECONDS < deadline)) || { log "the network $network was not removed within ${DOWN_TIMEOUT}s"; exit 1; }
+    sleep 1
+  done
 done
 if [ $removed -eq 1 ]; then
   log "$env_name is down: its data, secrets and values are kept"

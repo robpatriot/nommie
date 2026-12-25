@@ -285,14 +285,15 @@ the script's.
 0. Render every stack and look for every secret and image, changing
    nothing, and name each one missing.
 1. Make the network `nommie-<environment>-grafana`, which Caddy shares with
-   Grafana, when it is missing, and on a first deploy, or the first after a
-   take-down, the main stack with no backend, so that Postgres and the
-   network exist. A deploy does nothing else for monitoring.
+   Grafana, and the edge network ("Networks", below), when either is
+   missing, and read the edge network's address range. On a first deploy, or
+   the first after a take-down, make the main stack with no backend, so that
+   Postgres and its network exist. A deploy does nothing else for monitoring.
 2. Wait until Postgres is healthy.
 3. Check that the schema the migration would leave serves the backend
    running and the target, and refuse the deploy otherwise, or when the
    database's record cannot be read (`docs/schema.md`, "What a deploy
-   refuses"). Nothing has changed by then; a main stack made at step 1 is
+   refuses"). Nothing but the networks of step 1 has changed by then; a main stack made at step 1 is
    taken down again, so that refusal's report goes to the deploy's log
    alone. An image that carries no record is refused at step 0. Then update
    Postgres alone and wait until it has settled, and only then run the
@@ -452,20 +453,42 @@ Caddy service's `SITE_ADDRESS`.
   down (`docs/monitoring.md`). Nothing of the site is served under that
   name.
 
-Only Caddy publishes ports, and on local staging the fake provider; Postgres
-and the backends are reachable only on the stack's network. Caddy, and on
-local staging the fake provider, are also on `nommie-<environment>-grafana`,
-which they share with Grafana alone. Port 8080 is left to the development
-server.
+Only Caddy publishes ports, and on local staging the fake provider. Port 8080
+is left to the development server.
+
+## Networks
+
+Each service shares a network only with those it works with:
+
+| Network | Who is on it |
+|---|---|
+| `nommie-<environment>_default`, the data network | Postgres, the backends, the migration |
+| `nommie-<environment>_edge` | Caddy, the backends and, on local staging, the fake provider |
+| `nommie-<environment>_poller` | the poller |
+| `nommie-<environment>-publish_default` | the publish step; it has no way out |
+| `nommie-<environment>-grafana` | Caddy, Grafana and, on local staging, the fake provider (`docs/monitoring.md`) |
+
+- Every service names its networks in its stack file.
+  `scripts/check-environments` holds the list and fails on any other, and the
+  staging check opens connections to show what each network reaches and what
+  it does not.
+- None but monitoring's own is attachable, which only a container started
+  with `docker run` needs. Docker never changes that on a network that
+  exists: a change of it takes a take-down.
+- The deploy makes the edge network, because the backends are given its
+  range ("Callers' addresses", below). It is labelled as the main stack's,
+  so `docker stack rm` removes it with the stack.
+  `docs/adr/0072-each-service-shares-a-network-only-with-those-it-works-with.md`
+  has the reasons.
 
 ## Signing in on local staging
 
 The fake provider and its flags are in `docs/sign-in.md`. The backends and
 the browser both reach it at `http://fakeidp.localhost:8091`. A name under
 `.localhost` is loopback in a browser and on the machine; inside the stack
-a network alias makes it the provider. It has the same alias on the network
-it shares with Grafana, its second client, so Grafana reaches it at the
-address the browser uses. The server accepts a plain-http provider only for
+an alias on the edge network makes it the provider. It has the same alias on
+the network it shares with Grafana, its second client, so Grafana reaches it
+at the address the browser uses. The server accepts a plain-http provider only for
 a site on the same machine, so it can never sign in to a public one.
 
 A Swarm service cannot publish a port on loopback alone, so another machine
@@ -475,6 +498,13 @@ staging's data must therefore stay throwaway: real data goes only where
 sign-in is real. No router may forward ports 8443 or 8091.
 
 ## Callers' addresses
+
+The backends believe Caddy about a caller's address (`docs/api.md`, "Whose
+address"). `TRUSTED_PROXIES` is the range of the edge network, which each
+deploy reads from Docker: Swarm chooses it when the network is made, and a
+take-down followed by a deploy may change it. It is not Caddy's own address,
+since a connection made to a service's name arrives from an address of the
+network's own.
 
 Docker Desktop hides callers' addresses: every caller reaches the backends
 from Docker's gateway, so on both stagings all callers share one rate

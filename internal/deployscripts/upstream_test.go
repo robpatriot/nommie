@@ -156,7 +156,7 @@ func renderImages(t *testing.T, file string, images map[string]string) (names []
 		"IMAGE_PREFIX=", "IMAGE_TAG=tag", "CADDY_TAG=caddytag", "BACKEND_REPLICAS=1",
 		"STACK=nommie-check", "DEPLOY_ENVIRONMENT=check", "POLLER_REPLICAS=0",
 		"LOKI_CONFIG_HASH=check", "ALLOY_CONFIG_HASH=check", "GRAFANA_CONFIG_HASH=check",
-		"GRAFANA_DATASOURCES_HASH=check", "GRAFANA_REPLICAS=1")
+		"GRAFANA_DATASOURCES_HASH=check", "GRAFANA_REPLICAS=1", "EDGE_SUBNET=192.0.2.0/24")
 	for name, value := range images {
 		cmd.Env = append(cmd.Env, name+"="+value)
 	}

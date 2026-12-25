@@ -11,6 +11,13 @@ what the simulator would add for them.
 
 ## Agreed
 
+### Public staging's networks
+
+The next deploy of public staging is preceded by `down staging`: its network
+was made attachable, which only making it again changes (`docs/deployment.md`,
+"Networks"). The site is down until the deploy ends; its data, secrets and
+values are kept.
+
 ### Production
 
 Production runs on a host that an external party may provide;
