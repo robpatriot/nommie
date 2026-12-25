@@ -12,17 +12,17 @@ Usage: scripts/test-timings ci [--branch NAME | --run ID]
 ci      Reads the newest qualifying run of the CI workflow: on main by
         default, or the pull request runs of --branch NAME. A run
         qualifies when it has completed and was not cancelled, changed
-        more than documents, restored the Go caches of lint and
-        backend-tests, and did not build Caddy's image in staging-build. A
-        failed run qualifies. Of the 20 newest runs, the newer ones passed over
+        more than documents, restored the Go caches of lint, backend-unit
+        and backend-integration, and did not build Caddy's image in
+        staging-build. A failed run qualifies. Of the 20 newest runs, the newer ones passed over
         are listed with their reason. --run ID reads that run whatever it
         is, and lists what keeps it from qualifying.
 
 local   Runs the test steps of each CI job on this machine, one job at a
-        time: backend-tests, lint, frontend-tests, vulnerabilities,
-        staging-deploy, staging-browser, release-test,
-        release-publishing, monitoring, or only the JOBs named. backend-tests runs pinned to four cores when the machine
-        has as many. A job not run keeps its earlier figures. Local
+        time: backend-unit, backend-integration, lint, frontend-tests,
+        vulnerabilities, staging-deploy, staging-browser, release-test,
+        release-publishing, monitoring, or only the JOBs named. The two
+        backend jobs run pinned to four cores when the machine has as many. A job not run keeps its earlier figures. Local
         staging's image build is part of each scripts/test e2e step that
         starts staging afresh: every one but release-publishing's.
 
@@ -59,13 +59,14 @@ stop() {
 }
 trap 'stop 130' INT
 trap 'stop 143' TERM HUP
-LOCAL_JOBS=(backend-tests lint frontend-tests vulnerabilities staging-deploy staging-browser release-test release-publishing monitoring)
+LOCAL_JOBS=(backend-unit backend-integration lint frontend-tests vulnerabilities staging-deploy staging-browser release-test release-publishing monitoring)
 
 # Each local job's test steps, one command a line, as CI runs them, with
 # --verbose where the output gives each test's time.
 job_steps() {
   case "$1" in
-    backend-tests) echo 'scripts/test backend --verbose' ;;
+    backend-unit) echo 'scripts/test backend --unit --verbose' ;;
+    backend-integration) echo 'scripts/test backend --integration --verbose' ;;
     lint) echo scripts/lint ;;
     frontend-tests) echo 'scripts/test frontend' ;;
     vulnerabilities) echo scripts/vuln ;;
@@ -210,16 +211,20 @@ run_reasons() {
   # restores no cache, so nothing more can be told of it.
   [ -n "$reasons" ] && return
   jobs=$(gh api "repos/{owner}/{repo}/actions/runs/$id/jobs?per_page=100") || gh_failed
-  # A run that changed only documents skips the backend's test step, and
+  if ! jq -e 'any(.jobs[]; .name == "backend-unit")' <<<"$jobs" >/dev/null; then
+    reasons+=$'no backend-unit job\n'
+    return
+  fi
+  # A run that changed only documents skips the backend's test steps, and
   # restores no cache, so it is reported as that alone.
-  if ! jq -e '.jobs[] | select(.name == "backend-tests") | .steps[]
-      | select(.name == "Run scripts/test backend" and .conclusion != "skipped")' \
+  if ! jq -e '.jobs[] | select(.name == "backend-unit") | .steps[]
+      | select(.name == "Run scripts/test backend --unit" and .conclusion != "skipped")' \
       <<<"$jobs" >/dev/null; then
     reasons+=$'documents only\n'
     return
   fi
   local cold=0 job warm job_id log
-  for job in lint backend-tests staging-build; do
+  for job in lint backend-unit backend-integration staging-build; do
     # Caddy's image comes from the cache or the registry, so what tells is
     # that scripts/build-images found it on the machine.
     case "$job" in
@@ -376,7 +381,7 @@ slowest() {
 run_job() {
   local job=$1 pinned=false failed=0 commit ran
   local -a prefix=() steps_json=() lists_json=()
-  if [ "$job" = backend-tests ] && [ "$(nproc)" -ge 4 ]; then
+  if [[ $job == backend-* ]] && [ "$(nproc)" -ge 4 ]; then
     prefix=(taskset -c 0-3)
     pinned=true
   fi
@@ -415,7 +420,7 @@ run_job() {
     steps_json+=("$(jq -n --arg n "$name" --argjson s "$secs" --argjson f "$([ $status -ne 0 ] && echo true || echo false)" \
       '{name: $n, seconds: $s, failed: $f}')")
     case "$name" in
-      'scripts/test backend' | 'scripts/test e2e'*)
+      'scripts/test backend'* | 'scripts/test e2e'*)
         lists_json+=("$(slowest "$log.part" | jq --arg n "$name" '{step: $n} + .')") ;;
     esac
   done < <(job_steps "$job")

@@ -374,9 +374,11 @@ Each point is a decision to raise before any work.
 - **The staging path,** which sets the merge time: whether
   `staging-browser` needs Go's setup, which costs a few seconds, and
   starting staging within the test step.
-- **A CI job of their own for the deploy scripts' tests,** which pace the
-  backend suite, and `backend-tests` a pull request's merge: whether the
-  time a merge would save is worth another job, with its own setup.
+- **The deploy scripts' tests,** which pace `backend-unit`, and it a pull
+  request's merge. Two ways to shorten them: make each test cheaper, once it
+  is measured where its time goes (starting many small processes, some of
+  them the stand-in for Docker's, is the likely cost), or split them over
+  two CI jobs, which adds a runner and makes no test faster.
 - **The build on a push to `main`,** which sets the time from a merge to
   its published images. `staging-build` restores no cache there, because a
   cache is written by other jobs and a push's images are published: it
