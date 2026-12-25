@@ -29,7 +29,7 @@ import styles from "./SettingsPage.module.css";
  * at once and is sent; a toast names it once it is stored, and a change
  * that fails is put back, with the failure under its control until the
  * setting next changes. The last card is no setting: it signs the person out
- * of their other browsers.
+ * of every browser.
  */
 export function SettingsPage() {
   const t = useTranslations("settings");
@@ -43,7 +43,7 @@ export function SettingsPage() {
       <LanguageCard />
       <ConfirmCardPlayCard />
       <PausesCard />
-      <SignOutElsewhereCard />
+      <SignOutEverywhereCard />
     </main>
   );
 }
@@ -577,12 +577,12 @@ function PausesCard() {
 }
 
 /**
- * Signs the person out everywhere but in this browser, once they confirm.
- * The calls run on when the dialog is cancelled and when the page is left.
+ * Signs the person out everywhere, in this browser too, once they confirm.
+ * The call runs on when the dialog is cancelled and when the page is left.
  */
-function SignOutElsewhereCard() {
-  const t = useTranslations("settings.signOutElsewhere");
-  const { session, signOutElsewhere, toasts } = useServices();
+function SignOutEverywhereCard() {
+  const t = useTranslations("settings.signOutEverywhere");
+  const { session, signOutEverywhere, toasts } = useServices();
   const titleId = useId();
   const [asking, setAsking] = useState(false);
   const [working, setWorking] = useState(false);
@@ -602,8 +602,8 @@ function SignOutElsewhereCard() {
   }, []);
 
   useEffect(() => {
-    // The button takes no focus while the calls are out, so a dialog
-    // cancelled by then gives it back once they are answered, unless the
+    // The button takes no focus while the call is out, so a dialog
+    // cancelled by then gives it back once it has failed, unless the
     // person has put it somewhere else.
     if (!returnFocus.current || asking || working) return;
     returnFocus.current = false;
@@ -620,8 +620,8 @@ function SignOutElsewhereCard() {
     busy.current = true;
     setWorking(true);
     try {
-      await signOutElsewhere();
-      toasts.showNotice({ key: "signedOutElsewhere" });
+      await signOutEverywhere();
+      session.signedOut();
     } catch (reason) {
       const failure = toApiError(reason, newTraceId());
       if (failure.code === "UNAUTHENTICATED") {

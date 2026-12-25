@@ -21,8 +21,8 @@ export interface RenderAppOptions {
   readonly languages?: readonly string[];
   /** What ending the session on the server does. It succeeds by default. */
   readonly signOut?: () => Promise<void>;
-  /** What ending the other sessions does. It succeeds by default. */
-  readonly signOutElsewhere?: () => Promise<void>;
+  /** What ending every session of the person does. It succeeds by default. */
+  readonly signOutEverywhere?: () => Promise<void>;
   /** The browser's storage. An empty one of the test's own unless given. */
   readonly storage?: Storage;
   /** The device's colour scheme at the start. Light unless given. */
@@ -47,7 +47,7 @@ export function renderApp({
   path = "/",
   languages = ["en-GB"],
   signOut = () => Promise.resolve(),
-  signOutElsewhere = () => Promise.resolve(),
+  signOutEverywhere = () => Promise.resolve(),
   storage = createMemoryStorage(),
   scheme = "light",
   build = TEST_BUILD,
@@ -55,7 +55,7 @@ export function renderApp({
 }: RenderAppOptions) {
   const history = createMemoryHistory({ initialEntries: [path] });
   const signOutCall = vi.fn(signOut);
-  const signOutElsewhereCall = vi.fn(signOutElsewhere);
+  const signOutEverywhereCall = vi.fn(signOutEverywhere);
   const reload = vi.fn<() => void>();
   const published = vi.fn(publishedBuild);
   const clock = createFakeClock();
@@ -68,7 +68,7 @@ export function renderApp({
         build,
         publishedBuild: published,
         signOut: signOutCall,
-        signOutElsewhere: signOutElsewhereCall,
+        signOutEverywhere: signOutEverywhereCall,
         languages,
         history,
         clock,
@@ -89,7 +89,7 @@ export function renderApp({
     ...result,
     history,
     signOut: signOutCall,
-    signOutElsewhere: signOutElsewhereCall,
+    signOutEverywhere: signOutEverywhereCall,
     reload,
     publishedBuild: published,
     clock,

@@ -28,9 +28,8 @@ if its own is taken.
 
 `createApp` in `web/src/app/createApp.tsx` is the one way the app starts. It
 is handed how calls reach the server (a Connect transport), the page's build
-id (`""` for none), the calls that end the session and the person's other
-sessions, the browser's languages,
-and optionally where the address is kept, the storage for the settings' copy,
+id (`""` for none), the calls that end the session and every session of the
+person, the browser's languages, and optionally where the address is kept, the storage for the settings' copy,
 the device's colour scheme and the read of the published page's build id.
 `main.tsx` hands it the network's; a test hands it the fake server's (see
 Testing), with a fake clock, wake-ups, storage and scheme. As it is
@@ -171,7 +170,7 @@ disabled, and calling once however often pressed. Once the session has
 ended the person sees sign-in at the same address; if it could not be
 ended, an error toast says why and the button can be used again.
 
-"Sign out everywhere else" is on the settings page (`docs/settings.md`). A
+"Sign out everywhere" is on the settings page (`docs/settings.md`). A
 session can also end elsewhere: its streams then end, the page opens them
 again, and it shows sign-in if the browser's cookie is refused
 (`docs/live-state.md`).

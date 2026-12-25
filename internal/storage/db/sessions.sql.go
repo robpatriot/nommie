@@ -28,24 +28,6 @@ func (q *Queries) DeleteEndedSessions(ctx context.Context, arg DeleteEndedSessio
 	return err
 }
 
-const DeleteOtherSessions = `-- name: DeleteOtherSessions :execrows
-DELETE FROM sessions
-WHERE user_id = $1 AND token_hash <> $2
-`
-
-type DeleteOtherSessionsParams struct {
-	UserID int64
-	Keep   []byte
-}
-
-func (q *Queries) DeleteOtherSessions(ctx context.Context, arg DeleteOtherSessionsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, DeleteOtherSessions, arg.UserID, arg.Keep)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const DeleteSession = `-- name: DeleteSession :one
 DELETE FROM sessions WHERE token_hash = $1
 RETURNING user_id
@@ -56,6 +38,18 @@ func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) (int64, e
 	var user_id int64
 	err := row.Scan(&user_id)
 	return user_id, err
+}
+
+const DeleteUserSessions = `-- name: DeleteUserSessions :execrows
+DELETE FROM sessions WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserSessions(ctx context.Context, userID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, DeleteUserSessions, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const InsertSession = `-- name: InsertSession :exec

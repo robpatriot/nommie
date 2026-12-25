@@ -19,12 +19,11 @@ flow with PKCE. The browser never sees a token from the identity provider.
    answers 204 whether or not anyone was signed in, and 503, keeping the
    cookie, when the session could not be deleted.
 
-These, and the two of "Signing out everywhere else", are plain HTTP
-endpoints, not calls of the API: the browser navigates to the first two, and
-all but the first set or clear a cookie or decide which sessions stand. Each
-call to the identity provider has ten seconds, and the database work of each
-endpoint has three. A callback that runs out of either fails with `failed`;
-any other endpoint that runs out answers 503.
+These, and the one of "Signing out everywhere", are plain HTTP endpoints, not
+calls of the API: the browser navigates to the first two, and each sets or
+clears a cookie. Each call to the identity provider has ten seconds, and the
+database work of each endpoint has three. A callback that runs out of either
+fails with `failed`; any other endpoint that runs out answers 503.
 
 Each network address may make only so many requests to them: over the limit
 they answer 429. `docs/api.md` gives the limit and says whose address is
@@ -101,7 +100,7 @@ No session is created and no account is created or changed in any of them.
 - An open stream is not a use of its session: a tab that makes no call and
   opens no stream for 14 days is signed out.
 - **A session's open streams end with it.** Signing out, signing in again
-  and signing out everywhere else announce the end to every server process
+  and signing out everywhere announce the end to every server process
   as they delete the row; a session that runs out has its streams ended
   within five minutes (`docs/live-updates.md`, "When a session ends").
 - A session's last use is recorded at most once an hour, so most calls write
@@ -110,31 +109,16 @@ No session is created and no account is created or changed in any of them.
   Each sign-in also removes every session that has ended, after it has
   succeeded.
 
-## Signing out everywhere else
+## Signing out everywhere
 
-The settings page signs a person out of every browser but the one they are
-using, with two calls in this order:
+`POST /api/auth/sign-out-everywhere`, which the settings page calls, deletes
+every session of the person, this browser's included, and clears the cookie.
+It answers 204; 401, changing nothing, when there is no session or it has
+ended; and 503, keeping the cookie and changing nothing, when the session
+could not be looked up or the sessions could not be deleted.
 
-1. `POST /api/auth/renew-session` begins a second session for the person and
-   sets the session cookie to it. The new session ends at the latest when the
-   old one would, 90 days after that began, and the cookie lasts until then,
-   so renewing never makes a session last longer. The old session goes on.
-2. `POST /api/auth/sign-out-elsewhere` deletes every session of the person
-   but the one whose cookie it carries, and leaves the cookie alone.
-
-- The new session is what signs out a copy of the browser's old cookie.
-- They are two calls so that the browser holds the new session before the
-  old one ends. The old one's streams end with it and are opened again at
-  once; opened with the old cookie they would be refused, and the page would
-  show sign-in. If the second call fails, the person has one session too
-  many until they try again.
-- Each answers 204; 401, changing nothing, when there is no session or it
-  has ended; and 503, setting no cookie and changing nothing, when the
-  session could not be looked up or the database's work failed.
-- Both lock the person's user row, so a session being renewed while its
-  owner signs out elsewhere is either deleted with the rest or refused.
-- A request sent with the old cookie that reaches the server after both
-  calls is refused, and its tab shows sign-in until it is reloaded.
+Only a sign-in through the identity provider begins a session, so the browser
+that asks signs in again like any other.
 
 Only the person can do this. An admin has no such control: the allowlist
 governs only the creation of an account, so whoever was signed out could

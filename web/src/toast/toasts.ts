@@ -12,7 +12,6 @@ export type Notice =
   | { readonly key: "linkNotCopied" }
   | { readonly key: "gameDeleted"; readonly name: string }
   | { readonly key: "notJoinable"; readonly name: string }
-  | { readonly key: "signedOutElsewhere" }
   | { readonly key: "saved"; readonly setting: Setting };
 
 /**

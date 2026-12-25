@@ -183,7 +183,7 @@ describe("the page", () => {
       t("settings.language.title"),
       t("settings.confirmCardPlay.title"),
       t("settings.pauses.title"),
-      t("settings.signOutElsewhere.title"),
+      t("settings.signOutEverywhere.title"),
     ]);
   });
 

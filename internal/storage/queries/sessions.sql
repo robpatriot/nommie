@@ -18,9 +18,8 @@ WHERE token_hash = $1 AND last_seen_at < $2;
 DELETE FROM sessions WHERE token_hash = $1
 RETURNING user_id;
 
--- name: DeleteOtherSessions :execrows
-DELETE FROM sessions
-WHERE user_id = sqlc.arg(user_id) AND token_hash <> sqlc.arg(keep);
+-- name: DeleteUserSessions :execrows
+DELETE FROM sessions WHERE user_id = $1;
 
 -- name: SessionTimes :many
 SELECT token_hash, last_seen_at, expires_at

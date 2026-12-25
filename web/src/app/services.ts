@@ -38,8 +38,8 @@ export interface Services {
   /** Makes a call of a paged list until it is answered. */
   readonly retried: Retried;
   readonly signOut: () => Promise<void>;
-  /** Ends the person's other sessions; this browser stays signed in. */
-  readonly signOutElsewhere: () => Promise<void>;
+  /** Ends every session of the person, this browser's included. */
+  readonly signOutEverywhere: () => Promise<void>;
   /** Loads the page afresh. */
   readonly reload: () => void;
 }
