@@ -4,26 +4,19 @@ import { newTraceId, TRACE_ID_HEADER } from "./traceId";
 /** Where the browser goes to sign in; `docs/sign-in.md` describes the flow. */
 export const SIGN_IN_PATH = "/api/auth/sign-in";
 const SIGN_OUT_PATH = "/api/auth/sign-out";
-const RENEW_SESSION_PATH = "/api/auth/renew-session";
-const SIGN_OUT_ELSEWHERE_PATH = "/api/auth/sign-out-elsewhere";
+const SIGN_OUT_EVERYWHERE_PATH = "/api/auth/sign-out-everywhere";
 
 /** Ends the session on the server. */
 export async function signOut(): Promise<void> {
   await post(SIGN_OUT_PATH, codeOfStatus);
 }
 
-/**
- * Ends every other session of the person. This browser is given a new one
- * first, so that a copy of its old cookie is signed out with the rest. The
- * second call is made only once the browser holds the new session: the old
- * one's streams end with it, and are opened again with whatever it holds.
- */
-export async function signOutElsewhere(): Promise<void> {
-  // Unlike sign-out, these say 401 when the session has ended.
-  const codeOf = (status: number): ApiErrorCode =>
-    status === 401 ? "UNAUTHENTICATED" : codeOfStatus(status);
-  await post(RENEW_SESSION_PATH, codeOf);
-  await post(SIGN_OUT_ELSEWHERE_PATH, codeOf);
+/** Ends every session of the person, this browser's included. */
+export async function signOutEverywhere(): Promise<void> {
+  // Unlike sign-out, it says 401 when the session has ended.
+  await post(SIGN_OUT_EVERYWHERE_PATH, (status) =>
+    status === 401 ? "UNAUTHENTICATED" : codeOfStatus(status),
+  );
 }
 
 /**

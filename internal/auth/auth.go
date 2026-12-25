@@ -302,65 +302,21 @@ func endSession(ctx context.Context, tx pgx.Tx, session storage.TokenHash) error
 	return notify.SessionsEnded(ctx, tx, user)
 }
 
-// Renew gives the user a second session beside the one given, and returns
-// its token and when it ends however much it is used, which is when the one
-// given does: renewing never makes a session outlast its AbsoluteLifetime.
-// The one given goes on. It returns ErrSignedOut when that has ended by now.
-func (s *Service) Renew(ctx context.Context, user engine.PlayerID, session storage.TokenHash, now time.Time) (string, time.Time, error) {
-	token, hash, err := newToken()
-	if err != nil {
-		return "", time.Time{}, err
-	}
-	var expiresAt time.Time
-	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		current, err := lockSession(ctx, tx, user, session, now)
-		if err != nil {
-			return err
-		}
-		expiresAt = current.ExpiresAt
-		return storage.CreateSession(ctx, tx, hash, user, now, expiresAt)
-	})
-	if err != nil {
-		return "", time.Time{}, fmt.Errorf("renewing a session: %w", err)
-	}
-	s.log.InfoContext(ctx, "renewed a session", "user_id", int64(user))
-	return token, expiresAt, nil
-}
-
-// SignOutElsewhere ends every session of the user but the one given. It
-// returns ErrSignedOut, and ends none, when that one has ended by now.
-func (s *Service) SignOutElsewhere(ctx context.Context, user engine.PlayerID, session storage.TokenHash, now time.Time) error {
+// SignOutEverywhere ends every session of the user.
+func (s *Service) SignOutEverywhere(ctx context.Context, user engine.PlayerID) error {
 	var deleted int64
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, err := lockSession(ctx, tx, user, session, now); err != nil {
-			return err
-		}
 		var err error
-		if deleted, err = storage.DeleteOtherSessions(ctx, tx, user, session); err != nil || deleted == 0 {
+		if deleted, err = storage.DeleteUserSessions(ctx, tx, user); err != nil || deleted == 0 {
 			return err
 		}
 		return notify.SessionsEnded(ctx, tx, user)
 	})
 	if err != nil {
-		return fmt.Errorf("signing out elsewhere: %w", err)
+		return fmt.Errorf("signing out everywhere: %w", err)
 	}
-	s.log.InfoContext(ctx, "signed out elsewhere", "user_id", int64(user), "sessions", deleted)
+	s.log.InfoContext(ctx, "signed out everywhere", "user_id", int64(user), "sessions", deleted)
 	return nil
-}
-
-// lockSession locks the user and returns the session, or ErrSignedOut when it
-// has ended by now. The lock keeps Renew and SignOutElsewhere apart: without
-// it, a stolen session being renewed as its owner signs out everywhere else
-// could leave a new session that the deletion never saw.
-func lockSession(ctx context.Context, tx pgx.Tx, user engine.PlayerID, session storage.TokenHash, now time.Time) (storage.Session, error) {
-	if err := storage.LockUser(ctx, tx, user); err != nil {
-		return storage.Session{}, err
-	}
-	current, err := storage.SessionByTokenHash(ctx, tx, session)
-	if errors.Is(err, storage.ErrNoSession) || (err == nil && ended(current.SessionTimes, now)) {
-		return storage.Session{}, ErrSignedOut
-	}
-	return current, err
 }
 
 // newToken returns a new session token and the hash it is stored under. The

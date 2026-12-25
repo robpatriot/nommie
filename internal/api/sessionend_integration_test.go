@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -67,9 +68,9 @@ func (e *streamEnv) again(p *gamer, n int) *gamer {
 	return &c
 }
 
-// post calls a sign-in endpoint of the server at base with the session token,
-// requires a 204 and returns the session cookie it set, or "".
-func authPost(t *testing.T, base, path, token string) string {
+// authPost calls a sign-in endpoint of the server at base with the session
+// token and requires a 204.
+func authPost(t *testing.T, base, path, token string) {
 	t.Helper()
 	url := strings.TrimSuffix(base, api.Prefix) + path
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, nil)
@@ -85,12 +86,6 @@ func authPost(t *testing.T, base, path, token string) string {
 	if res.StatusCode != http.StatusNoContent {
 		t.Fatalf("POST %s answered %d, want 204", path, res.StatusCode)
 	}
-	for _, c := range res.Cookies() {
-		if c.Name == sessionCookie {
-			return c.Value
-		}
-	}
-	return ""
 }
 
 // A survivor is a stream that must go on; shows makes it send something.
@@ -212,9 +207,9 @@ func TestEndingASessionEndsItsStreamsOnEveryProcessAndNoOthers(t *testing.T) {
 	}
 }
 
-// ---- signing out everywhere else ----
+// ---- signing out everywhere ----
 
-func TestSigningOutElsewhereEndsTheStreamsOfTheOtherSessionsOnly(t *testing.T) {
+func TestSigningOutEverywhereEndsTheStreamsOfEverySessionOfThatPersonOnly(t *testing.T) {
 	t.Parallel()
 	e := newStreamEnv(t)
 	_, there := e.serve(discard())
@@ -234,31 +229,27 @@ func TestSigningOutElsewhereEndsTheStreamsOfTheOtherSessionsOnly(t *testing.T) {
 		}
 	}
 
-	renewed := *ann
-	renewed.token = authPost(t, e.base, auth.RenewSessionPath, ann.token)
-	if renewed.token == "" {
-		t.Fatal("renew-session set no cookie")
-	}
-	for _, base := range []string{e.base, there} {
-		for _, k := range streamKinds {
-			s := k.open(t, base, game, cookie(renewed.token)).admitted()
-			survivors = append(survivors, survivor{k.name + " of the kept session", s})
-		}
-	}
-	authPost(t, there, auth.SignOutElsewherePath, renewed.token)
+	authPost(t, there, auth.SignOutEverywherePath, ann.token)
 
 	for _, s := range ending {
 		s.endsCleanly()
 	}
-	for _, k := range streamKinds {
-		k.open(t, e.base, game, cookie(ann.token)).refusedAs(wantUnauthenticated)
-		k.open(t, there, game, cookie(phone.token)).refusedAs(wantUnauthenticated)
-		k.open(t, there, game, cookie(renewed.token)).admitted()
+	for _, base := range []string{e.base, there} {
+		for _, k := range streamKinds {
+			k.open(t, base, game, cookie(ann.token)).refusedAs(wantUnauthenticated)
+			k.open(t, base, game, cookie(phone.token)).refusedAs(wantUnauthenticated)
+		}
 	}
 	for _, s := range survivors {
 		drain(s.stream)
 	}
-	e.changeEverything(game, survivors, []*gamer{&renewed, bo}, "x")
+	e.changeEverything(game, survivors, []*gamer{bo}, "x")
+
+	back := e.again(ann, 1)
+	for _, k := range streamKinds {
+		k.open(t, e.base, game, cookie(back.token)).admitted()
+		k.open(t, there, game, cookie(back.token)).admitted()
+	}
 }
 
 // ---- the places under the limits ----
@@ -387,12 +378,38 @@ func TestASessionThatEndsBeforeItsStreamIsListedStillEndsIt(t *testing.T) {
 
 // ---- the sign-in endpoints' rate limit ----
 
-func TestRenewingAndSigningOutElsewhereCountAgainstTheSignInLimit(t *testing.T) {
+func TestSigningOutEverywhereCountsAgainstTheSignInLimit(t *testing.T) {
 	t.Parallel()
-	for name, paths := range map[string][]string{
-		"renewing":              {auth.RenewSessionPath, auth.RenewSessionPath, auth.RenewSessionPath},
-		"signing out elsewhere": {auth.SignOutElsewherePath, auth.SignOutElsewherePath, auth.SignOutElsewherePath},
-		"shared with sign-out":  {auth.SignOutPath, auth.RenewSessionPath, auth.SignOutElsewherePath},
+	type call struct {
+		path      string
+		crossSite bool
+		want      int
+	}
+	// Signing out is made with no cookie, so that the session stays for the
+	// calls that follow.
+	out := func(want int) call { return call{path: auth.SignOutPath, want: want} }
+	all := func(want int) call { return call{path: auth.SignOutEverywherePath, want: want} }
+	elsewhere := call{path: auth.SignOutEverywherePath, crossSite: true, want: http.StatusForbidden}
+
+	for name, c := range map[string]struct {
+		calls []call
+		// lives says whether the session is still live after the calls.
+		lives bool
+	}{
+		"on its own": {
+			calls: []call{all(http.StatusNoContent), all(http.StatusUnauthorized), all(http.StatusTooManyRequests)},
+		},
+		"before sign-out": {
+			calls: []call{all(http.StatusNoContent), out(http.StatusNoContent), out(http.StatusTooManyRequests)},
+		},
+		"after sign-out": {
+			calls: []call{out(http.StatusNoContent), out(http.StatusNoContent), all(http.StatusTooManyRequests)},
+			lives: true,
+		},
+		"from another site": {
+			calls: []call{elsewhere, elsewhere, all(http.StatusTooManyRequests)},
+			lives: true,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -402,32 +419,40 @@ func TestRenewingAndSigningOutElsewhereCountAgainstTheSignInLimit(t *testing.T) 
 			srv, _ := apiServer(t, a, limits, ratelimit.Proxies{})
 			token, _ := a.signIn("sub-1", "one@example.test", "One")
 
-			var got []int
-			for i, path := range paths {
-				held := token
-				// Signing out with no cookie, so that the session stays for
-				// the calls that follow.
-				if path == auth.SignOutPath {
-					held = ""
-				}
-				req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL+path, nil)
+			for i, each := range c.calls {
+				req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL+each.path, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
-				req.Header = cookie(held)
+				if each.path == auth.SignOutEverywherePath {
+					req.Header = cookie(token)
+				}
+				if each.crossSite {
+					req.Header.Set("Sec-Fetch-Site", "cross-site")
+				}
 				res, err := srv.Client().Do(req)
 				if err != nil {
 					t.Fatalf("call %d: %v", i, err)
 				}
 				_ = res.Body.Close()
-				got = append(got, res.StatusCode)
-				if res.StatusCode == http.StatusTooManyRequests && len(res.Cookies()) != 0 {
-					t.Errorf("a refused call set a cookie")
+				if res.StatusCode != each.want {
+					t.Errorf("call %d answered %d, want %d", i, res.StatusCode, each.want)
+				}
+				if res.StatusCode == http.StatusTooManyRequests {
+					if len(res.Cookies()) != 0 {
+						t.Error("a refused call set a cookie")
+					}
+					if res.Header.Get("Retry-After") == "" {
+						t.Error("a refused call gave no Retry-After")
+					}
 				}
 			}
-			want := fmt.Sprint([]int{http.StatusNoContent, http.StatusNoContent, http.StatusTooManyRequests})
-			if fmt.Sprint(got) != want {
-				t.Errorf("answers %v, want %s", got, want)
+			_, err := a.svc.Authenticate(t.Context(), token, time.Now())
+			if c.lives && err != nil {
+				t.Errorf("Authenticate: %v, want the session kept", err)
+			}
+			if !c.lives && !errors.Is(err, auth.ErrSignedOut) {
+				t.Errorf("Authenticate: %v, want ErrSignedOut", err)
 			}
 		})
 	}

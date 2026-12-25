@@ -22,7 +22,7 @@ interface Call {
   readonly fail: (code: ApiErrorCode) => void;
 }
 
-async function setup(options: { languages?: readonly string[] } = {}) {
+async function setup() {
   const users: UserStreams = driveStreams();
   const calls: Call[] = [];
   const server = createFakeServer({
@@ -35,8 +35,7 @@ async function setup(options: { languages?: readonly string[] } = {}) {
   const app = renderApp({
     server,
     path: "/settings",
-    languages: options.languages,
-    signOutElsewhere: () =>
+    signOutEverywhere: () =>
       new Promise<void>((resolve, reject) => {
         calls.push({
           succeed: resolve,
@@ -87,7 +86,7 @@ const card = () => {
   const section = screen
     .getByRole("heading", {
       level: 2,
-      name: t("settings.signOutElsewhere.title"),
+      name: t("settings.signOutEverywhere.title"),
     })
     .closest("section");
   if (!section) throw new Error("the card is no section");
@@ -100,8 +99,8 @@ const openDialog = () => screen.getByRole("dialog");
 /** The card's own button, whatever it reads; not the dialog's or a copy. */
 const cardButton = () => {
   const names = [
-    t("settings.signOutElsewhere.button"),
-    t("settings.signOutElsewhere.working"),
+    t("settings.signOutEverywhere.button"),
+    t("settings.signOutEverywhere.working"),
   ];
   const found = [...card().querySelectorAll("button")].filter(
     (each) => !each.closest("dialog") && names.includes(each.textContent),
@@ -112,8 +111,9 @@ const cardButton = () => {
 
 const dialogButton = (name: string) =>
   within(openDialog()).getByRole<HTMLButtonElement>("button", { name });
-const confirmButton = () => dialogButton(t("settings.signOutElsewhere.button"));
-const cancelButton = () => dialogButton(t("settings.signOutElsewhere.cancel"));
+const confirmButton = () =>
+  dialogButton(t("settings.signOutEverywhere.button"));
+const cancelButton = () => dialogButton(t("settings.signOutEverywhere.cancel"));
 
 async function confirm(s: Setup) {
   await s.press(cardButton());
@@ -121,24 +121,30 @@ async function confirm(s: Setup) {
 }
 
 const corner = () => screen.getByRole("region", { name: t("toast.region") });
-const notice = () =>
-  within(corner()).queryByText(t("notice.signedOutElsewhere"));
 const errorToasts = () => within(corner()).queryAllByRole("alert");
 const alerts = () => screen.queryAllByRole("alert");
 const signInShown = () => screen.queryByText(t("signIn.prompt")) !== null;
-const accountButton = () =>
-  screen.queryByRole("button", {
-    name: t("header.account.menu", { name: "Ada" }),
-  });
+const settingsShown = () =>
+  screen.queryByRole("heading", { name: t("settings.title") }) !== null;
 
 function expectReady() {
-  expect(cardButton().textContent).toBe(t("settings.signOutElsewhere.button"));
+  expect(cardButton().textContent).toBe(t("settings.signOutEverywhere.button"));
   expect(cardButton().disabled).toBe(false);
 }
 
 function expectWorking(button: HTMLButtonElement) {
-  expect(button.textContent).toBe(t("settings.signOutElsewhere.working"));
+  expect(button.textContent).toBe(t("settings.signOutEverywhere.working"));
   expect(button.disabled).toBe(true);
+}
+
+/** Sign-in in place of the page, with no toast, notice or failure. */
+function expectSignedOut(s: Setup, path: string) {
+  expect(signInShown()).toBe(true);
+  expect(settingsShown()).toBe(false);
+  expect(dialog()).toBeNull();
+  expect(alerts()).toHaveLength(0);
+  expect(corner().textContent).toBe("");
+  expect(s.history.location.pathname).toBe(path);
 }
 
 describe("the signed-in devices card", () => {
@@ -148,7 +154,7 @@ describe("the signed-in devices card", () => {
     expect(sections[sections.length - 1]).toBe(card());
     for (const key of ["kicker", "title", "description"] as const) {
       expect(
-        within(card()).getByText(t(`settings.signOutElsewhere.${key}`)),
+        within(card()).getByText(t(`settings.signOutEverywhere.${key}`)),
       ).toBeTruthy();
     }
     expectReady();
@@ -160,14 +166,14 @@ describe("the signed-in devices card", () => {
     await s.press(cardButton());
     const asked = openDialog();
     expect(
-      within(asked).getByText(t("settings.signOutElsewhere.confirmTitle")),
+      within(asked).getByText(t("settings.signOutEverywhere.confirmTitle")),
     ).toBeTruthy();
     expect(
-      within(asked).getByText(t("settings.signOutElsewhere.confirmBody")),
+      within(asked).getByText(t("settings.signOutEverywhere.confirmBody")),
     ).toBeTruthy();
     expect(confirmButton().disabled).toBe(false);
     expect(cancelButton().disabled).toBe(false);
-    expect(s.signOutElsewhere).not.toHaveBeenCalled();
+    expect(s.signOutEverywhere).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -180,23 +186,23 @@ describe("the signed-in devices card", () => {
     cancel();
     await s.flush();
     expect(dialog()).toBeNull();
-    expect(s.signOutElsewhere).not.toHaveBeenCalled();
+    expect(s.signOutEverywhere).not.toHaveBeenCalled();
     expectReady();
-    expect(notice()).toBeNull();
+    expect(corner().textContent).toBe("");
     expect(alerts()).toHaveLength(0);
     expect(document.activeElement).toBe(cardButton());
   });
 });
 
-describe("while the calls are out", () => {
+describe("while the call is out", () => {
   it("calls once on confirm, and both buttons read that it is working and are disabled", async () => {
     const s = await setup();
     await confirm(s);
-    expect(s.signOutElsewhere).toHaveBeenCalledTimes(1);
+    expect(s.signOutEverywhere).toHaveBeenCalledTimes(1);
     expectWorking(cardButton());
-    expectWorking(dialogButton(t("settings.signOutElsewhere.working")));
+    expectWorking(dialogButton(t("settings.signOutEverywhere.working")));
     expect(cancelButton().disabled).toBe(false);
-    expect(notice()).toBeNull();
+    expect(signInShown()).toBe(false);
   });
 
   it("calls once when confirm is pressed twice before the page is drawn again", async () => {
@@ -208,22 +214,22 @@ describe("while the calls are out", () => {
       button.click();
     });
     await s.flush();
-    expect(s.signOutElsewhere).toHaveBeenCalledTimes(1);
+    expect(s.signOutEverywhere).toHaveBeenCalledTimes(1);
   });
 
   it("calls no more for presses of the disabled buttons", async () => {
     const s = await setup();
     await confirm(s);
-    await s.press(dialogButton(t("settings.signOutElsewhere.working")));
+    await s.press(dialogButton(t("settings.signOutEverywhere.working")));
     await s.press(cardButton());
-    expect(s.signOutElsewhere).toHaveBeenCalledTimes(1);
+    expect(s.signOutEverywhere).toHaveBeenCalledTimes(1);
   });
 
   it.each([
     ["the cancel button", () => fireEvent.click(cancelButton())],
     ["Escape", () => fireEvent.keyDown(cancelButton(), { key: "Escape" })],
   ])(
-    "closes on %s and leaves the calls running, the card still working",
+    "closes on %s and leaves the call running, the card still working",
     async (_how, cancel) => {
       const s = await setup();
       await confirm(s);
@@ -233,59 +239,52 @@ describe("while the calls are out", () => {
       expectWorking(cardButton());
       await s.press(cardButton());
       expect(dialog()).toBeNull();
-      expect(s.signOutElsewhere).toHaveBeenCalledTimes(1);
-
-      await s.succeed();
-      expect(notice()).not.toBeNull();
-      expectReady();
+      expect(s.signOutEverywhere).toHaveBeenCalledTimes(1);
     },
   );
-
-  it("gives the card's button the focus once the calls a cancelled dialog left are answered", async () => {
-    const s = await setup();
-    await confirm(s);
-    await s.press(cancelButton());
-    await s.succeed();
-    expect(document.activeElement).toBe(cardButton());
-  });
-
-  it("shows on the card a failure that comes after the dialog was cancelled", async () => {
-    const s = await setup();
-    await confirm(s);
-    await s.press(cancelButton());
-    await s.fail("SERVICE_UNAVAILABLE");
-    expect(within(card()).getByRole("alert")).toBeTruthy();
-    expect(errorToasts()).toHaveLength(0);
-    expectReady();
-  });
 });
 
-describe("when both calls succeed", () => {
-  it("closes the dialog, stays signed in on the settings page and says so in a notice", async () => {
+describe.each([
+  ["the call succeeds", (s: Setup) => s.succeed()],
+  ["the call answers UNAUTHENTICATED", (s: Setup) => s.fail("UNAUTHENTICATED")],
+])("when %s", (_what, answer) => {
+  it("shows sign-in at the same address, with no toast and no notice", async () => {
     const s = await setup();
     await confirm(s);
-    await s.succeed();
-
-    expect(dialog()).toBeNull();
-    expect(s.history.location.pathname).toBe("/settings");
-    expect(signInShown()).toBe(false);
-    expect(accountButton()).not.toBeNull();
-    expect(notice()?.closest('[role="status"]')).not.toBeNull();
-    expect(alerts()).toHaveLength(0);
-    expectReady();
+    await answer(s);
+    expectSignedOut(s, "/settings");
+    expect(s.signOutEverywhere).toHaveBeenCalledTimes(1);
     expect(s.signOut).not.toHaveBeenCalled();
-    expect(s.reload).not.toHaveBeenCalled();
   });
 
-  it("returns the focus to the card's button", async () => {
+  it("shows sign-in when the dialog was cancelled", async () => {
     const s = await setup();
     await confirm(s);
-    await s.succeed();
-    expect(document.activeElement).toBe(cardButton());
+    await s.press(cancelButton());
+    await answer(s);
+    expectSignedOut(s, "/settings");
+  });
+
+  it("shows sign-in where the person is when they have left the page", async () => {
+    const s = await setup();
+    await confirm(s);
+    await s.go("/");
+    expect(settingsShown()).toBe(false);
+    await answer(s);
+    expectSignedOut(s, "/");
+  });
+
+  it("shows sign-in when they have left the page and returned", async () => {
+    const s = await setup();
+    await confirm(s);
+    await s.go("/");
+    await s.go("/settings");
+    await answer(s);
+    expectSignedOut(s, "/settings");
   });
 });
 
-describe("when a call fails", () => {
+describe("when the call fails otherwise", () => {
   it.each(["SERVICE_UNAVAILABLE", "NETWORK_ERROR", "UNKNOWN"] as const)(
     "shows %s on the card with its trace id, raises no toast and stays signed in",
     async (code) => {
@@ -302,9 +301,7 @@ describe("when a call fails", () => {
         within(alert).getByRole("button", { name: t("traceId.copy") }),
       ).toBeTruthy();
       expect(errorToasts()).toHaveLength(0);
-      expect(notice()).toBeNull();
       expect(signInShown()).toBe(false);
-      expect(accountButton()).not.toBeNull();
       expect(s.history.location.pathname).toBe("/settings");
       expectReady();
     },
@@ -317,6 +314,17 @@ describe("when a call fails", () => {
     expect(document.activeElement).toBe(cardButton());
   });
 
+  it("shows the failure on the card, with the focus, after the dialog was cancelled", async () => {
+    const s = await setup();
+    await confirm(s);
+    await s.press(cancelButton());
+    await s.fail("SERVICE_UNAVAILABLE");
+    expect(within(card()).getByRole("alert")).toBeTruthy();
+    expect(errorToasts()).toHaveLength(0);
+    expectReady();
+    expect(document.activeElement).toBe(cardButton());
+  });
+
   it("takes the failure away when the button is next pressed, before anything is confirmed", async () => {
     const s = await setup();
     await confirm(s);
@@ -325,7 +333,7 @@ describe("when a call fails", () => {
     expect(alerts()).toHaveLength(0);
     await s.press(cancelButton());
     expect(alerts()).toHaveLength(0);
-    expect(s.signOutElsewhere).toHaveBeenCalledTimes(1);
+    expect(s.signOutEverywhere).toHaveBeenCalledTimes(1);
   });
 
   it("can be tried again, and then succeed", async () => {
@@ -333,50 +341,23 @@ describe("when a call fails", () => {
     await confirm(s);
     await s.fail("SERVICE_UNAVAILABLE");
     await confirm(s);
-    expect(s.signOutElsewhere).toHaveBeenCalledTimes(2);
+    expect(s.signOutEverywhere).toHaveBeenCalledTimes(2);
     expectWorking(cardButton());
     await s.succeed(1);
-    expect(notice()).not.toBeNull();
-    expect(alerts()).toHaveLength(0);
-    expectReady();
-  });
-
-  it("shows sign-in in place of the page for UNAUTHENTICATED, with no toast", async () => {
-    const s = await setup();
-    await confirm(s);
-    await s.fail("UNAUTHENTICATED");
-    expect(signInShown()).toBe(true);
-    expect(dialog()).toBeNull();
-    expect(
-      screen.queryByRole("heading", { name: t("settings.title") }),
-    ).toBeNull();
-    expect(alerts()).toHaveLength(0);
-    expect(notice()).toBeNull();
-    expect(s.signOut).not.toHaveBeenCalled();
-    expect(s.reload).not.toHaveBeenCalled();
+    expectSignedOut(s, "/settings");
   });
 });
 
-describe("when the person has left the settings page", () => {
+describe("a failure after the person has left the settings page", () => {
   async function left() {
     const s = await setup();
     await confirm(s);
     await s.go("/");
-    expect(
-      screen.queryByRole("heading", { name: t("settings.title") }),
-    ).toBeNull();
+    expect(settingsShown()).toBe(false);
     return s;
   }
 
-  it("raises the notice where they are on success", async () => {
-    const s = await left();
-    await s.succeed();
-    expect(notice()).not.toBeNull();
-    expect(errorToasts()).toHaveLength(0);
-    expect(s.history.location.pathname).toBe("/");
-  });
-
-  it("raises an error toast with the trace id on failure", async () => {
+  it("is an error toast with the trace id", async () => {
     const s = await left();
     await s.fail("SERVICE_UNAVAILABLE");
     expect(errorToasts()).toHaveLength(1);
@@ -385,18 +366,10 @@ describe("when the person has left the settings page", () => {
       within(toast).getByText(t("errors.SERVICE_UNAVAILABLE")),
     ).toBeTruthy();
     expect(within(toast).getByText(TRACE)).toBeTruthy();
-    expect(notice()).toBeNull();
     expect(signInShown()).toBe(false);
   });
 
-  it("shows sign-in for UNAUTHENTICATED", async () => {
-    const s = await left();
-    await s.fail("UNAUTHENTICATED");
-    expect(signInShown()).toBe(true);
-    expect(notice()).toBeNull();
-  });
-
-  it("finds the button ready on a return, with no failure on the card", async () => {
+  it("leaves the card ready, with no failure on it, on a return", async () => {
     const s = await left();
     await s.fail("SERVICE_UNAVAILABLE");
     await s.go("/settings");
@@ -404,28 +377,23 @@ describe("when the person has left the settings page", () => {
     expect(within(card()).queryByRole("alert")).toBeNull();
   });
 
-  it("finds the button ready on a return while the calls are still out, and can run it again", async () => {
-    const s = await left();
-    await s.go("/settings");
-    expectReady();
-    expect(dialog()).toBeNull();
-    await confirm(s);
-    expect(s.signOutElsewhere).toHaveBeenCalledTimes(2);
-  });
-
-  it("raises an error toast for the earlier run's failure after a return", async () => {
+  it("is an error toast when it comes after a return", async () => {
     const s = await left();
     await s.go("/settings");
     await s.fail("SERVICE_UNAVAILABLE");
     expect(errorToasts()).toHaveLength(1);
+    expect(
+      within(errorToasts()[0] as HTMLElement).getByText(TRACE),
+    ).toBeTruthy();
     expect(within(card()).queryByRole("alert")).toBeNull();
+    expect(signInShown()).toBe(false);
   });
 });
 
 describe.each(LOCALES)("in %s", (locale) => {
   const translate = createTranslator({ locale, messages: MESSAGES[locale] });
 
-  it("shows the card, the dialog, the working words and the notice in that language", async () => {
+  it("shows the card, the dialog and the working words in that language", async () => {
     const calls: (() => void)[] = [];
     const users: UserStreams = driveStreams();
     const server = createFakeServer({
@@ -438,7 +406,7 @@ describe.each(LOCALES)("in %s", (locale) => {
       server,
       path: "/settings",
       languages: [locale],
-      signOutElsewhere: () =>
+      signOutEverywhere: () =>
         new Promise<void>((resolve) => {
           calls.push(resolve);
         }),
@@ -449,42 +417,40 @@ describe.each(LOCALES)("in %s", (locale) => {
       });
     const heading = await screen.findByRole("heading", {
       level: 2,
-      name: translate("settings.signOutElsewhere.title"),
+      name: translate("settings.signOutEverywhere.title"),
     });
     const section = heading.closest("section") as HTMLElement;
     for (const key of ["kicker", "description"] as const) {
       expect(
         within(section).getByText(
-          translate(`settings.signOutElsewhere.${key}`),
+          translate(`settings.signOutEverywhere.${key}`),
         ),
       ).toBeTruthy();
     }
     fireEvent.click(
       within(section).getByRole("button", {
-        name: translate("settings.signOutElsewhere.button"),
+        name: translate("settings.signOutEverywhere.button"),
       }),
     );
     const asked = screen.getByRole("dialog");
     for (const key of ["confirmTitle", "confirmBody", "cancel"] as const) {
       expect(
-        within(asked).getByText(translate(`settings.signOutElsewhere.${key}`)),
+        within(asked).getByText(translate(`settings.signOutEverywhere.${key}`)),
       ).toBeTruthy();
     }
     fireEvent.click(
       within(asked).getByRole("button", {
-        name: translate("settings.signOutElsewhere.button"),
+        name: translate("settings.signOutEverywhere.button"),
       }),
     );
     await flush();
     expect(
       within(screen.getByRole("dialog")).getByRole("button", {
-        name: translate("settings.signOutElsewhere.working"),
+        name: translate("settings.signOutEverywhere.working"),
       }),
     ).toBeTruthy();
     calls[0]?.();
     await flush();
-    expect(
-      screen.getByText(translate("notice.signedOutElsewhere")),
-    ).toBeTruthy();
+    expect(screen.getByText(translate("signIn.prompt"))).toBeTruthy();
   });
 });

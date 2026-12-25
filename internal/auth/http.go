@@ -28,12 +28,9 @@ const (
 	SignInPath   = "/api/auth/sign-in"
 	CallbackPath = "/api/auth/callback/google"
 	SignOutPath  = "/api/auth/sign-out"
-	// RenewSessionPath and SignOutElsewherePath, called in that order, sign a
-	// person out everywhere but in the browser that calls them. They are two
-	// so that the browser holds its new session before the old one ends: the
-	// old one's streams would otherwise be opened again with it, and refused.
-	RenewSessionPath     = "/api/auth/renew-session"
-	SignOutElsewherePath = "/api/auth/sign-out-elsewhere"
+	// SignOutEverywherePath ends every session of the person, the one of the
+	// browser that calls it included.
+	SignOutEverywherePath = "/api/auth/sign-out-everywhere"
 
 	// ReturnParam is the query parameter of SignInPath that names the page
 	// to come back to.
@@ -88,8 +85,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+SignInPath, s.handleSignIn)
 	mux.HandleFunc("GET "+CallbackPath, s.handleCallback)
 	mux.HandleFunc("POST "+SignOutPath, s.handleSignOut)
-	mux.HandleFunc("POST "+RenewSessionPath, s.handleRenewSession)
-	mux.HandleFunc("POST "+SignOutElsewherePath, s.handleSignOutElsewhere)
+	mux.HandleFunc("POST "+SignOutEverywherePath, s.handleSignOutEverywhere)
 }
 
 type userKey struct{}
@@ -268,25 +264,18 @@ func (s *Service) handleCallback(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, SignInFailed)
 		return
 	}
-	s.setSessionCookie(w, token, AbsoluteLifetime)
-	http.Redirect(w, r, a.ReturnTo, http.StatusSeeOther)
-}
-
-// setSessionCookie gives the browser a session's token to keep for lifetime.
-func (s *Service) setSessionCookie(w http.ResponseWriter, token string, lifetime time.Duration) {
 	http.SetCookie(w, &http.Cookie{
-		Name:  s.cookieName(SessionCookie),
-		Value: token,
-		Path:  "/",
-		// Zero would leave the lifetime out, and the browser would then keep
-		// the cookie for as long as it runs.
-		MaxAge:   max(1, int(lifetime.Seconds())),
+		Name:     s.cookieName(SessionCookie),
+		Value:    token,
+		Path:     "/",
+		MaxAge:   int(AbsoluteLifetime.Seconds()),
 		HttpOnly: true,
 		Secure:   s.secure,
 		// Lax and not Strict: a link to a game from another site must
 		// arrive signed in.
 		SameSite: http.SameSiteLaxMode,
 	})
+	http.Redirect(w, r, a.ReturnTo, http.StatusSeeOther)
 }
 
 func (s *Service) handleSignOut(w http.ResponseWriter, r *http.Request) {
@@ -298,55 +287,37 @@ func (s *Service) handleSignOut(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name: s.cookieName(SessionCookie), Path: "/", MaxAge: -1,
-		HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode,
-	})
+	s.clearSessionCookie(w)
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Service) handleRenewSession(w http.ResponseWriter, r *http.Request) {
-	s.withSession(w, r, "renewing a session", func(ctx context.Context, user engine.PlayerID, session storage.TokenHash) error {
-		now := time.Now()
-		token, expiresAt, err := s.Renew(ctx, user, session, now)
-		if err != nil {
-			return err
-		}
-		s.setSessionCookie(w, token, expiresAt.Sub(now))
-		return nil
-	})
-}
-
-func (s *Service) handleSignOutElsewhere(w http.ResponseWriter, r *http.Request) {
-	s.withSession(w, r, "signing out elsewhere", func(ctx context.Context, user engine.PlayerID, session storage.TokenHash) error {
-		return s.SignOutElsewhere(ctx, user, session, time.Now())
-	})
-}
-
-// withSession runs do, within databaseTimeout, for the user and the session
-// of the request, and answers: 204 when it succeeds, 401 when nobody is
-// signed in, and 503 when anything else goes wrong. do sets no cookie when it
-// fails. doing is for the logs.
-func (s *Service) withSession(w http.ResponseWriter, r *http.Request, doing string, do func(context.Context, engine.PlayerID, storage.TokenHash) error) {
+// handleSignOutEverywhere answers 401 when nobody is signed in, where signing
+// out answers 204: the person's other sessions go on, and a success would say
+// that they had ended.
+func (s *Service) handleSignOutEverywhere(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	ctx, cancel := context.WithTimeout(r.Context(), databaseTimeout)
-	defer cancel()
-	user, err := UserFrom(ctx)
+	user, err := UserFrom(r.Context())
 	if err == nil {
-		var session storage.TokenHash
-		if session, err = SessionFrom(ctx); err == nil {
-			err = do(ctx, user.ID, session)
-		}
+		err = s.signOutEverywhereWithin(r.Context(), user.ID)
 	}
 	switch {
 	case err == nil:
+		s.clearSessionCookie(w)
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, ErrSignedOut):
 		w.WriteHeader(http.StatusUnauthorized)
 	default:
-		s.log.ErrorContext(ctx, doing, "error", err)
+		// The cookie is kept, so that it can be tried again.
+		s.log.ErrorContext(r.Context(), "signing out everywhere", "error", err)
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}
+}
+
+func (s *Service) clearSessionCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name: s.cookieName(SessionCookie), Path: "/", MaxAge: -1,
+		HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode,
+	})
 }
 
 // signInWithin is SignIn with a time limit. The calls to the identity
@@ -363,6 +334,13 @@ func (s *Service) signOutWithin(ctx context.Context, token string) error {
 	ctx, cancel := context.WithTimeout(ctx, databaseTimeout)
 	defer cancel()
 	return s.SignOut(ctx, token)
+}
+
+// signOutEverywhereWithin is SignOutEverywhere with a time limit.
+func (s *Service) signOutEverywhereWithin(ctx context.Context, user engine.PlayerID) error {
+	ctx, cancel := context.WithTimeout(ctx, databaseTimeout)
+	defer cancel()
+	return s.SignOutEverywhere(ctx, user)
 }
 
 // fail sends the browser to the home page with the reason.

@@ -313,8 +313,7 @@
       "pauseMs": "Duración de la pausa guardada",
       "pauseBetweenTricks": "Pausa tras cada baza guardada",
       "pauseAtRoundEnd": "Pausa al final de la ronda guardada"
-    },
-    "signedOutElsewhere": "Sesión cerrada en todos los demás sitios"
+    }
   },
   "table": {
     "seats": "Jugadores",
@@ -559,14 +558,14 @@
       "betweenTricks": "Pausa tras cada baza",
       "atRoundEnd": "Pausa al final de cada ronda"
     },
-    "signOutElsewhere": {
+    "signOutEverywhere": {
       "kicker": "Cuenta",
       "title": "Dispositivos con sesión iniciada",
-      "description": "¿Te has dejado la sesión abierta en algún sitio o has perdido un dispositivo? Cierra la sesión en todos los demás navegadores a la vez. Aquí seguirá abierta.",
-      "button": "Cerrar sesión en todos los demás sitios",
+      "description": "¿Te has dejado la sesión abierta en algún sitio o has perdido un dispositivo? Cierra la sesión en todos los navegadores a la vez, incluido este.",
+      "button": "Cerrar sesión en todas partes",
       "working": "Cerrando sesión…",
-      "confirmTitle": "¿Cerrar sesión en todos los demás sitios?",
-      "confirmBody": "Se cerrará tu sesión en todos los demás navegadores donde la tengas iniciada. Aquí seguirá abierta y conservarás tus partidas.",
+      "confirmTitle": "¿Cerrar sesión en todas partes?",
+      "confirmBody": "Se cerrará tu sesión en todos los navegadores donde la tengas iniciada, incluido este. Tendrás que volver a iniciar sesión para jugar y conservarás tus partidas.",
       "cancel": "Cancelar"
     }
   },

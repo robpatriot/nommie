@@ -231,12 +231,12 @@ func DeleteSession(ctx context.Context, conn Conn, tokenHash TokenHash) (user en
 	return engine.PlayerID(id), true, nil
 }
 
-// DeleteOtherSessions ends every session of the user but the one with the
-// token hash keep, and returns how many it ended.
-func DeleteOtherSessions(ctx context.Context, conn Conn, user engine.PlayerID, keep TokenHash) (int64, error) {
-	deleted, err := db.New(conn).DeleteOtherSessions(ctx, db.DeleteOtherSessionsParams{UserID: int64(user), Keep: keep[:]})
+// DeleteUserSessions ends every session of the user and returns how many it
+// ended.
+func DeleteUserSessions(ctx context.Context, conn Conn, user engine.PlayerID) (int64, error) {
+	deleted, err := db.New(conn).DeleteUserSessions(ctx, int64(user))
 	if err != nil {
-		return 0, fmt.Errorf("deleting the other sessions of user %d: %w", user, err)
+		return 0, fmt.Errorf("deleting the sessions of user %d: %w", user, err)
 	}
 	return deleted, nil
 }

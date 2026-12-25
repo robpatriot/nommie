@@ -55,39 +55,80 @@ func TestDeleteSessionReturnsTheUser(t *testing.T) {
 	}
 }
 
-func TestDeleteOtherSessions(t *testing.T) {
+func TestDeleteUserSessions(t *testing.T) {
 	tx := testdb.Tx(t)
 	mine, theirs := makeUser(t, tx, "sub-1"), makeUser(t, tx, "sub-2")
 	later := base.Add(time.Hour)
-	for _, token := range []string{"keep", "mine 1", "mine 2"} {
+	for _, token := range []string{"mine 1", "mine 2"} {
 		makeSession(t, tx, token, mine.ID, base, later)
 	}
-	// Ended but still stored: every session but the kept one goes.
+	// Past its end but still stored.
 	makeSession(t, tx, "mine expired", mine.ID, base.Add(-time.Hour), base.Add(-time.Minute))
 	makeSession(t, tx, "theirs 1", theirs.ID, base, later)
 	makeSession(t, tx, "theirs 2", theirs.ID, base, later)
 
-	for range 2 {
-		if _, err := storage.DeleteOtherSessions(t.Context(), tx, mine.ID, hashOf("keep")); err != nil {
-			t.Fatal(err)
+	for _, want := range []int64{3, 0} {
+		got, err := storage.DeleteUserSessions(t.Context(), tx, mine.ID)
+		if err != nil || got != want {
+			t.Fatalf("DeleteUserSessions = %d, %v; want %d, nil", got, err, want)
 		}
 		requireSessions(t, tx, map[string]bool{
-			"keep": true, "mine 1": false, "mine 2": false, "mine expired": false,
+			"mine 1": false, "mine 2": false, "mine expired": false,
 			"theirs 1": true, "theirs 2": true,
 		})
 	}
 }
 
-func TestDeleteOtherSessionsKeepingAnothersHash(t *testing.T) {
+// Whatever sessions each person has, deleting one person's removes all of
+// those, counts them, and leaves everyone else's.
+func TestDeleteUserSessionsTakesThatUsersSessionsOnly(t *testing.T) {
 	tx := testdb.Tx(t)
-	mine, theirs := makeUser(t, tx, "sub-1"), makeUser(t, tx, "sub-2")
-	makeSession(t, tx, "mine", mine.ID, base, base.Add(time.Hour))
-	makeSession(t, tx, "theirs", theirs.ID, base, base.Add(time.Hour))
-
-	if _, err := storage.DeleteOtherSessions(t.Context(), tx, mine.ID, hashOf("theirs")); err != nil {
-		t.Fatal(err)
+	users := []engine.PlayerID{
+		makeUser(t, tx, "sub-1").ID, makeUser(t, tx, "sub-2").ID, makeUser(t, tx, "sub-3").ID,
 	}
-	requireSessions(t, tx, map[string]bool{"mine": false, "theirs": true})
+
+	rapid.Check(t, func(rt *rapid.T) {
+		// Each case writes inside a savepoint of its own.
+		sp, err := tx.Begin(t.Context())
+		if err != nil {
+			rt.Fatal(err)
+		}
+		defer func() {
+			if err := sp.Rollback(t.Context()); err != nil {
+				rt.Fatal(err)
+			}
+		}()
+
+		owners := rapid.SliceOfN(rapid.SampledFrom(users), 0, 8).Draw(rt, "owners")
+		for i, owner := range owners {
+			expires := base.Add(time.Duration(rapid.IntRange(-48, 48).Draw(rt, "expires in hours")) * time.Hour)
+			err := storage.CreateSession(t.Context(), sp, hashOf(fmt.Sprint(i)), owner, expires.Add(-time.Hour), expires)
+			if err != nil {
+				rt.Fatal(err)
+			}
+		}
+		gone := rapid.SampledFrom(users).Draw(rt, "signed out")
+		var want int64
+		for _, owner := range owners {
+			if owner == gone {
+				want++
+			}
+		}
+
+		got, err := storage.DeleteUserSessions(t.Context(), sp, gone)
+		if err != nil || got != want {
+			rt.Fatalf("DeleteUserSessions = %d, %v; want %d, nil", got, err, want)
+		}
+		for i, owner := range owners {
+			_, err := storage.SessionByTokenHash(t.Context(), sp, hashOf(fmt.Sprint(i)))
+			if owner == gone && !errors.Is(err, storage.ErrNoSession) {
+				rt.Fatalf("session %d of the person: %v, want it deleted", i, err)
+			}
+			if owner != gone && err != nil {
+				rt.Fatalf("session %d of someone else: %v, want it kept", i, err)
+			}
+		}
+	})
 }
 
 // Whichever sessions are asked for, the answer holds the times of those that
