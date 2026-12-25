@@ -50,7 +50,7 @@ CI has.
   other large test is waiting for a line to reach Loki.
 - **End to end:** building the images once, then two jobs at once, each
   starting staging from them. The deploy job's tests run in series on one
-  stack, and five of them run real deploys that mostly wait for Swarm. The
+  stack, and four of them run real deploys that mostly wait for Swarm. The
   browser tests run at once, each on a worker of its own; the slowest waits
   on the app's silence limit and on Chromium's dead-connection check, so
   most of its time is waiting, not rendering. Both jobs take about the same

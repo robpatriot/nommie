@@ -100,7 +100,7 @@ func versionOf(t *testing.T) string {
 }
 
 // stackServices are the long-running services of local staging.
-var stackServices = []string{postgresService, backendService, caddyService}
+var stackServices = []string{postgresService, backendService, caddyService, fakeIDPService}
 
 // tasksOfStack lists the tasks, current and past, of each long-running
 // service, sorted.

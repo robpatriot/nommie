@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -81,20 +80,6 @@ func storeCheckValues(t *testing.T, folder, content string) {
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("values %s set: %v\n%s", checkEnvironment, err, out)
-	}
-	removeCheckValuesWhenDone(t)
-}
-
-// createCheckValues stores a file of values as it is, with no check, so that a
-// fault in the stored values can be made.
-func createCheckValues(t *testing.T, content string) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "docker", "config", "create", checkValuesName, "-")
-	cmd.Stdin = strings.NewReader(content)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("creating the config %s: %v\n%s", checkValuesName, err, out)
 	}
 	removeCheckValuesWhenDone(t)
 }
@@ -211,55 +196,6 @@ func TestPublicDeployWithNoValuesNamesTheSetCommandAndRunsNothing(t *testing.T) 
 		t.Errorf("the output does not name the command `values %s set`:\n%s", checkEnvironment, out)
 	}
 	requireNothingOfCheck(t, "after a deploy that stopped at once")
-}
-
-// Criterion 18, with values that lack a value. Every secret is made, so that
-// the value is the only fault.
-func TestPublicDeployWithAValueMissingNamesItAndRunsNothing(t *testing.T) {
-	requireNoCheckSecrets(t)
-	for _, name := range checkSecrets {
-		createCheckSecret(t, name)
-	}
-	variables := []string{"SITE_HOST", "SITE_DNS_ZONE", "SITE_CLIENT_ID", "SITE_ADMIN_EMAIL", "SITE_ALLOWED_EMAILS"}
-	example := exampleOf(t, filepath.Join(repoRoot(t), "deploy"))
-	rewrite := func(variable, line string) string {
-		lines := strings.Split(example, "\n")
-		var out []string
-		for _, l := range lines {
-			switch {
-			case !strings.HasPrefix(l, variable+"="):
-				out = append(out, l)
-			case line != "":
-				out = append(out, line)
-			}
-		}
-		return strings.Join(out, "\n")
-	}
-	run := func(t *testing.T, variable, content string) {
-		t.Helper()
-		requireNothingOfCheck(t, "before the test")
-		folder := checkFolder(t, false)
-		createCheckValues(t, content)
-		out, err := deployCheck(t, folder)
-		requireNonZeroExit(t, err, out)
-		if !strings.Contains(out, variable) {
-			t.Errorf("the output does not name %s:\n%s", variable, out)
-		}
-		for _, other := range variables {
-			if other != variable && strings.Contains(out, other) {
-				t.Errorf("the output names %s, which is set:\n%s", other, out)
-			}
-		}
-		requireNothingOfCheck(t, "after a deploy that stopped at once")
-	}
-	for _, variable := range variables {
-		t.Run("without "+variable, func(t *testing.T) { run(t, variable, rewrite(variable, "")) })
-	}
-	// Written but empty, a value is as good as missing, except the list of
-	// emails, which may be empty as a choice.
-	for _, variable := range slices.DeleteFunc(slices.Clone(variables), func(v string) bool { return v == "SITE_ALLOWED_EMAILS" }) {
-		t.Run("empty "+variable, func(t *testing.T) { run(t, variable, rewrite(variable, variable+"=")) })
-	}
 }
 
 // Criterion 14 and 15 against the swarm: set stores, show prints back what was

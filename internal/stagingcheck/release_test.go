@@ -394,6 +394,11 @@ func TestReleaseDeployVersions(t *testing.T) {
 	if out, err := runDeployerAs(local, 150*time.Second, nil, "up", "local"); err != nil {
 		t.Fatalf("up through %s after down: %v\n%s", local, err, out)
 	}
+	// Postgres says as it starts how it last stopped. One that Swarm's stop
+	// signal does not reach is killed, and says that it was interrupted.
+	if log := mustDocker(t, "logs", runningContainer(t, postgresService)); !strings.Contains(log, "database system was shut down at") {
+		t.Errorf("Postgres did not shut down cleanly at down; its log after up:\n%s", log)
+	}
 	relCheckBackend(t, c1)
 	if got := statusOf("version"); got != v3 {
 		t.Errorf("after down and up: version %q, want %s", got, v3)

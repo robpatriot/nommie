@@ -469,8 +469,7 @@ Each service shares a network only with those it works with:
 
 - Every service names its networks in its stack file.
   `scripts/check-environments` holds the list and fails on any other, and the
-  staging check opens connections to show what each network reaches and what
-  it does not.
+  staging check reads them from the running containers.
 - The data network and the publish step's are `internal`: they give a
   container no way out of Docker. Postgres, the migration and the publish step
   are on no other, so they reach neither the host's network nor the internet.
