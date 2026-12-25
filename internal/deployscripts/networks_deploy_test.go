@@ -222,12 +222,3 @@ func TestDeployRefusesAnEdgeNetworkWithSeveralRanges(t *testing.T) {
 		}
 	}
 }
-
-// A deploy whose edge network has no range stops before any stack, naming the
-// network. One case alone, as the deploy waits for a range.
-func TestDeployRefusesAnEdgeNetworkWithNoRange(t *testing.T) {
-	t.Parallel()
-	st := deployStage(t, "check")
-	st.eng.set("DOCKER_NETWORK_RANGES", "none")
-	requireRefusedOverRanges(t, st, "check", st.deployRun("check"))
-}

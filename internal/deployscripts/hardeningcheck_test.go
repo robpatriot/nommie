@@ -2,6 +2,7 @@ package deployscripts_test
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -30,46 +31,60 @@ func hcRemove(body, service, key string) string {
 // a read-only root filesystem, cap_drop: [ALL], a memory limit or a process
 // limit, naming the service and the setting.
 func TestCheckEnvironmentsRequiresHardening(t *testing.T) {
-	services := []struct{ name, file string }{
-		{"postgres", "postgres.yaml"},
-		{"backend", "stack.yaml"},
-		{"caddy", "stack.yaml"},
-		{"migrate", "migrate.yaml"},
-		{"publish", "publish.yaml"},
+	everyService := map[string][]string{ // by the file that defines them
+		"postgres.yaml": {"postgres"},
+		"stack.yaml":    {"backend", "caddy"},
+		"migrate.yaml":  {"migrate"},
+		"publish.yaml":  {"publish"},
 	}
-	settings := []struct {
-		key   string
-		named *regexp.Regexp
+	// Every service, in each stack that has it.
+	everywhere := []string{
+		"local main backend", "local main caddy", "local main postgres", "local migration migrate",
+		"public main backend", "public main caddy", "public main postgres", "public migration migrate",
+		"publish publish",
+	}
+	lacks := regexp.MustCompile(`(?m)^check-environments: the (.+) stack's (\S+) is not hardened: it lacks (.*)$`)
+	// The script reports every fault it finds, so one run shows a setting
+	// missing from every service. The last shows that a service is not named
+	// for what another of its file lacks.
+	cases := []struct {
+		name, key string
+		named     *regexp.Regexp
+		services  map[string][]string
+		want      []string // "<stack> <service>", sorted
 	}{
-		{"read_only", regexp.MustCompile(`read_only`)},
-		{"cap_drop", regexp.MustCompile(`cap_drop`)},
-		{"memory", regexp.MustCompile(`memory`)},
-		{"pids", regexp.MustCompile(`pids|process`)},
+		{"without read_only", "read_only", regexp.MustCompile(`read_only`), everyService, everywhere},
+		{"without cap_drop", "cap_drop", regexp.MustCompile(`cap_drop`), everyService, everywhere},
+		{"without memory", "memory", regexp.MustCompile(`memory`), everyService, everywhere},
+		{"without pids", "pids", regexp.MustCompile(`pids|process`), everyService, everywhere},
+		{"the backend alone without cap_drop", "cap_drop", regexp.MustCompile(`cap_drop`),
+			map[string][]string{"stack.yaml": {"backend"}}, []string{"local main backend", "public main backend"}},
 	}
-	for _, svc := range services {
-		for _, setting := range settings {
-			t.Run(svc.name+" without "+setting.key, func(t *testing.T) {
-				t.Parallel()
-				out, err := runCheckEnvironmentsOnCopy(t, svc.file, func(body string) string {
-					return hcRemove(body, svc.name, setting.key)
-				})
-				if err == nil {
-					t.Fatalf("check-environments passed with %s lacking %s\n%s", svc.name, setting.key, out)
-				}
-				wantExitOne(t, out, err)
-				named := false
-				for _, line := range strings.Split(out, "\n") {
-					_, lacked, ok := strings.Cut(line, svc.name+" is not hardened: it lacks ")
-					named = named || ok && setting.named.MatchString(lacked)
-					if strings.Contains(line, " is not hardened") && !ok {
-						t.Errorf("check-environments names another service than %s: %q", svc.name, line)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			changes := map[string]func(string) string{}
+			for file, names := range c.services {
+				changes[file] = func(body string) string {
+					for _, name := range names {
+						body = hcRemove(body, name, c.key)
 					}
+					return body
 				}
-				if !named {
-					t.Errorf("check-environments said\n%s\nwant %q and the setting %s", out,
-						svc.name+" is not hardened: it lacks", setting.key)
+			}
+			out, err := runCheckEnvironmentsWithChanges(t, changes)
+			wantExitOne(t, out, err)
+			var got []string
+			for _, m := range lacks.FindAllStringSubmatch(out, -1) {
+				got = append(got, m[1]+" "+m[2])
+				if !c.named.MatchString(m[3]) {
+					t.Errorf("%q names another setting than %s", m[0], c.key)
 				}
-			})
-		}
+			}
+			slices.Sort(got)
+			if !slices.Equal(got, c.want) {
+				t.Errorf("check-environments said\n%s\nit names %q as not hardened; want %q", out, got, c.want)
+			}
+		})
 	}
 }
