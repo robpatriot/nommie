@@ -20,7 +20,7 @@ person, and must not undo a version a person chose to run.
 - Local staging also has a run lock, which answers another question: which
   one user, an end-to-end run or a `scripts/staging` command, has the
   staging, across the many deploys a run makes. It is a `flock` on one file
-  for the machine, `/tmp/nommie-local-staging-run.lock`
+  for the machine, `~/.local/state/nommie/local-staging-run.lock`
   (`scripts/staging-run-lock`), taken without waiting by `scripts/test e2e`
   before its reset until it ends, and by `scripts/staging up`, `down` and
   `reset` for the whole command; the run's own `scripts/staging` is told by

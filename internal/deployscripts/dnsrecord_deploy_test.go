@@ -91,8 +91,11 @@ func TestDeployRefusesStoredDNSFaults(t *testing.T) {
 		for _, zone := range []string{"example", "example.com.", "-a.com", "a..com", "a com", "a}.com", "a;b.com", "a.com ", tooLong + ".com"} {
 			faults = append(faults, fault{record + " with the zone " + zone, withDNS(example, record, zone, ""), []string{zoneName}})
 		}
-		for _, host := range []string{"nommie.example.org", "notexample.com", "a b.example.com", ".example.com", "a..example.com", "nommie.example.com."} {
+		for _, host := range []string{"nommie.example.org", "notexample.com"} {
 			faults = append(faults, fault{record + " with the host " + host, withDNS(example, record, "example.com", host), []string{hostName, zoneName}})
+		}
+		for _, host := range []string{"a b.example.com", ".example.com", "a..example.com", "nommie.example.com."} {
+			faults = append(faults, fault{record + " with the host " + host, withDNS(example, record, "example.com", host), []string{notADNSName(host)}})
 		}
 	}
 	for _, f := range faults {

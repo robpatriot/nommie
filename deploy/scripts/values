@@ -29,10 +29,13 @@
 #   - gives SITE_DEPLOYS other than poll or manual, SITE_ACCEPTS other
 #     than candidates or releases, SITE_DNS_RECORD other than dynamic or
 #     manual, or SITE_POLL_INTERVAL other than a whole number above 0;
+#   - gives SITE_HOST other than a DNS name (scripts/dns-names): it is the
+#     site's address in Caddy's configuration, and the backend's
+#     PUBLIC_URL;
 #   - gives SITE_DNS_ZONE, when not empty, other than a DNS name of two
 #     parts or more, or with a SITE_HOST that is neither the zone nor a DNS
-#     name in it (scripts/dns-names). The deploy writes the zone, and the
-#     record's label taken from SITE_HOST, into Caddy's configuration.
+#     name in it. The deploy writes the zone, and the record's label taken
+#     from SITE_HOST, into Caddy's configuration.
 #
 # Exit: 0 done, 1 refused or failed (show: nothing stored), 2 usage error.
 set -euo pipefail
@@ -126,8 +129,16 @@ for variable in "${listed[@]}"; do
     faults+=("SITE_POLL_INTERVAL is a whole number of seconds above 0, not ${given[$variable]}")
   fi
 done
+# Whether a zone is given or not. A host that is empty or holds a quote has
+# its own fault already, and one that is no DNS name is not then looked for
+# in the zone.
+host=${given[SITE_HOST]:-}
+if [ -n "$host" ] && ! with_quote "$host" && ! dns_name_fits "$host"; then
+  faults+=("line ${at[SITE_HOST]}: SITE_HOST is a DNS name, not $host")
+  host=
+fi
 if [ -n "${seen[SITE_DNS_ZONE]:-}" ]; then
-  zone=${given[SITE_DNS_ZONE]} host=${given[SITE_HOST]:-}
+  zone=${given[SITE_DNS_ZONE]}
   if [ -z "$zone" ]; then
     # Only dynamic needs the record: with SITE_DNS_RECORD faulty, its own
     # fault is the one reported.

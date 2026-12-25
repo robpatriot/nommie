@@ -1,10 +1,14 @@
-# The rules for the site's DNS record, sourced by deploy/scripts/values and
-# deploy/scripts/deploy, which writes the zone and the label into Caddy's
-# configuration: only DNS names pass, so neither can add to it. A part of a
-# name is 1 to 63 letters, digits or hyphens, beginning and ending with a
-# letter or digit.
+# The rules for the site's name and its DNS record, sourced by
+# deploy/scripts/values and deploy/scripts/deploy, which writes the name,
+# the zone and the label into Caddy's configuration: only DNS names pass,
+# so none can add to it. A part of a name is 1 to 63 letters, digits or
+# hyphens, beginning and ending with a letter or digit.
 
 dns_part='[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?'
+
+# dns_name_fits NAME succeeds when NAME is one part or more, separated by
+# single dots.
+dns_name_fits() { [[ $1 =~ ^$dns_part(\.$dns_part)*$ ]]; }
 
 # dns_zone_fits ZONE succeeds when ZONE is two parts or more, separated by
 # single dots.
