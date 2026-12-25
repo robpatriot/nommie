@@ -53,19 +53,21 @@ type Streams struct {
 	games    Games
 	accounts Accounts
 	notifier Notifier
+	permits  *liveness.Permits
 	stopping <-chan struct{}
 }
 
-// New returns what opens streams. Closing stopping ends every open stream,
+// New returns what opens streams, whose reads take permits. Closing stopping ends every open stream,
 // so that its page connects again at once; nil never does.
-func New(games Games, accounts Accounts, notifier Notifier, stopping <-chan struct{}) *Streams {
-	return &Streams{games: games, accounts: accounts, notifier: notifier, stopping: stopping}
+func New(games Games, accounts Accounts, notifier Notifier, permits *liveness.Permits, stopping <-chan struct{}) *Streams {
+	return &Streams{games: games, accounts: accounts, notifier: notifier, permits: permits, stopping: stopping}
 }
 
 // A stream is one person following their account and waiting games.
 type stream struct {
 	games    Games
 	accounts Accounts
+	permits  *liveness.Permits
 	player   engine.PlayerID
 	sink     Sink
 	// held names the list the person holds: the one they said they had,
@@ -100,7 +102,7 @@ func (s *Streams) Run(ctx context.Context, player engine.PlayerID, lastToken str
 
 	// No list has the empty token, so someone who holds nothing is sent the
 	// list, even an empty one.
-	st := &stream{games: s.games, accounts: s.accounts, player: player, sink: sink, held: lastToken}
+	st := &stream{games: s.games, accounts: s.accounts, permits: s.permits, player: player, sink: sink, held: lastToken}
 	account, err := st.readAccount(ctx)
 	if err != nil {
 		return err
@@ -169,7 +171,7 @@ func (st *stream) updateAll(ctx context.Context) error {
 }
 
 func (st *stream) readAccount(ctx context.Context) (storage.Account, error) {
-	return liveness.Read(ctx, func(ctx context.Context) (storage.Account, error) {
+	return liveness.Read(ctx, st.permits, func(ctx context.Context) (storage.Account, error) {
 		return st.accounts.Get(ctx, st.player)
 	})
 }
@@ -185,7 +187,7 @@ func (st *stream) sendAccount(account storage.Account) error {
 
 // update reads the list and sends it if it is not the one the person holds.
 func (st *stream) update(ctx context.Context) error {
-	games, err := liveness.Read(ctx, func(ctx context.Context) ([]storage.GameID, error) {
+	games, err := liveness.Read(ctx, st.permits, func(ctx context.Context) ([]storage.GameID, error) {
 		return st.games.WaitingGames(ctx, st.player)
 	})
 	if err != nil {

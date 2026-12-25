@@ -282,7 +282,7 @@ func (h *harness) start(lastVersion int64) {
 
 func (h *harness) startWith(stopping <-chan struct{}, lastVersion int64) {
 	h.t.Helper()
-	streams := gamestream.New(h.games, h.notifier, h.aiTurns, stopping)
+	streams := gamestream.New(h.games, h.notifier, h.aiTurns, liveness.NewPermits(1), stopping)
 	h.begin = time.Now()
 	go func() {
 		err := streams.Run(h.ctx, gameID, playerID, lastVersion, h.sink)

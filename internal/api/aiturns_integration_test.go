@@ -20,6 +20,7 @@ import (
 	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
+	"github.com/robpatriot/nommie/internal/liveness"
 	"github.com/robpatriot/nommie/internal/notify"
 	"github.com/robpatriot/nommie/internal/storage"
 	"github.com/robpatriot/nommie/internal/storage/storagetest"
@@ -146,14 +147,15 @@ func (e *aiEnv) runnerOver(games aiturns.Games) *aiturns.Runner {
 func (e *aiEnv) serve(turns api.AITurns) (nommiev1connect.GameServiceClient, string) {
 	e.t.Helper()
 	h := api.NewHandler(api.Config{
-		Log:      slogTo(e.logs),
-		Auth:     e.acc.svc,
-		Accounts: account.New(e.acc.pool),
-		Games:    e.svc,
-		Notifier: e.rec,
-		AITurns:  turns,
-		Streams:  uncheckedStreams(),
-		Limits:   api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
+		Log:         slogTo(e.logs),
+		Auth:        e.acc.svc,
+		Accounts:    account.New(e.acc.pool),
+		Games:       e.svc,
+		Notifier:    e.rec,
+		AITurns:     turns,
+		Streams:     uncheckedStreams(),
+		StreamReads: liveness.NewPermits(6),
+		Limits:      api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
 	})
 	srv := start(e.t, h)
 	base := srv.URL + api.Prefix

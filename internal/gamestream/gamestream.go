@@ -48,21 +48,23 @@ type Streams struct {
 	games    Games
 	notifier Notifier
 	aiTurns  AITurns
+	permits  *liveness.Permits
 	stopping <-chan struct{}
 }
 
-// New returns what opens streams. Closing stopping ends every open stream,
+// New returns what opens streams, whose reads take permits. Closing stopping ends every open stream,
 // so that its page connects again at once; nil never does.
-func New(games Games, notifier Notifier, aiTurns AITurns, stopping <-chan struct{}) *Streams {
-	return &Streams{games: games, notifier: notifier, aiTurns: aiTurns, stopping: stopping}
+func New(games Games, notifier Notifier, aiTurns AITurns, permits *liveness.Permits, stopping <-chan struct{}) *Streams {
+	return &Streams{games: games, notifier: notifier, aiTurns: aiTurns, permits: permits, stopping: stopping}
 }
 
 // A stream is one person following one game.
 type stream struct {
-	games  Games
-	id     storage.GameID
-	player engine.PlayerID
-	sink   Sink
+	games   Games
+	permits *liveness.Permits
+	id      storage.GameID
+	player  engine.PlayerID
+	sink    Sink
 	// held is the version the person holds: the one they said they had,
 	// then the latest sent. Nothing older is ever sent.
 	held int64
@@ -97,7 +99,7 @@ func (s *Streams) Run(ctx context.Context, id storage.GameID, player engine.Play
 	changed, stop := s.notifier.WatchGame(id)
 	defer stop()
 
-	st := &stream{games: s.games, id: id, player: player, sink: sink}
+	st := &stream{games: s.games, permits: s.permits, id: id, player: player, sink: sink}
 	viewed, err := st.view(ctx)
 	if err != nil {
 		return err
@@ -178,7 +180,7 @@ func (st *stream) update(ctx context.Context) (gone bool, err error) {
 // check is what a stream does after a silence: it sends the game if a change
 // went unannounced, and a heartbeat if there was none.
 func (st *stream) check(ctx context.Context) (gone bool, err error) {
-	version, err := liveness.Read(ctx, func(ctx context.Context) (int64, error) {
+	version, err := liveness.Read(ctx, st.permits, func(ctx context.Context) (int64, error) {
 		return st.games.Version(ctx, st.id)
 	})
 	if err != nil && !errors.Is(err, storage.ErrNoGame) {
@@ -197,7 +199,7 @@ func (st *stream) check(ctx context.Context) (gone bool, err error) {
 }
 
 func (st *stream) view(ctx context.Context) (gameservice.Viewed, error) {
-	return liveness.Read(ctx, func(ctx context.Context) (gameservice.Viewed, error) {
+	return liveness.Read(ctx, st.permits, func(ctx context.Context) (gameservice.Viewed, error) {
 		return st.games.View(ctx, st.id, st.player)
 	})
 }

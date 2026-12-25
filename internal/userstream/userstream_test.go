@@ -267,7 +267,7 @@ func (h *harness) start(lastToken string) {
 
 func (h *harness) startWith(stopping <-chan struct{}, lastToken string) {
 	h.t.Helper()
-	streams := userstream.New(h.games, h.accounts, h.notifier, stopping)
+	streams := userstream.New(h.games, h.accounts, h.notifier, liveness.NewPermits(1), stopping)
 	h.begin = time.Now()
 	go func() {
 		err := streams.Run(h.ctx, playerID, lastToken, h.sink)

@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	neturl "net/url"
 	"testing"
 
 	"github.com/robpatriot/nommie/internal/storage/migrations"
@@ -19,6 +20,28 @@ func TestOpenDatabase(t *testing.T) {
 			t.Fatalf("opening a migrated database: %v", err)
 		}
 		pool.Close()
+	})
+
+	t.Run("size of the pool", func(t *testing.T) {
+		t.Parallel()
+		url := testdb.New(t).Config().ConnString()
+		withSize, err := neturl.Parse(url)
+		if err != nil {
+			t.Fatalf("parsing the database's address: %v", err)
+		}
+		query := withSize.Query()
+		query.Set("pool_max_conns", "3")
+		withSize.RawQuery = query.Encode()
+		for _, address := range []string{url, withSize.String()} {
+			pool, err := openDatabase(t.Context(), address)
+			if err != nil {
+				t.Fatalf("opening the database: %v", err)
+			}
+			if got := pool.Config().MaxConns; got != maxConns {
+				t.Errorf("the pool holds %d connections at most, want %d", got, maxConns)
+			}
+			pool.Close()
+		}
 	})
 
 	t.Run("migrations missing", func(t *testing.T) {

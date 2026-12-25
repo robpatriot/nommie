@@ -30,6 +30,21 @@ definitions are in `proto/nommie/v1/`. The rest of the API is in
 - The database is the only source of the game. An announcement carries
   nothing of it, so a lost one loses nothing: every stream also checks for
   itself after ten seconds of silence.
+- **The streams' reads use part of the pool of connections and no more.** One
+  change may wake any number of streams, and calls draw on the same pool, so
+  every read a stream makes first takes one of the process's permits
+  (`liveness.Permits`), of which there are fewer than connections. Many
+  streams at once then wait for each other, and a call never waits behind
+  all of them. The wait counts towards the read's three seconds: a stream
+  that runs out of them ends, and its page connects again.
+- A read cut short part-way through its query gives its permit back at once,
+  but the pool counts its connection until the driver has closed it, which
+  takes up to 15 seconds when the database does not answer. For that time
+  streams may hold more connections than there are permits. This is accepted:
+  a call's own queries would be stuck then too.
+- Two reads take no permit: the look-up of the session as a stream opens,
+  which is part of the call, and the check of open streams' sessions, which
+  uses one connection at most and must not wait for the streams it may end.
 
 ## Announcements
 

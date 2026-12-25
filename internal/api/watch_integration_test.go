@@ -23,6 +23,7 @@ import (
 	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
+	"github.com/robpatriot/nommie/internal/liveness"
 	"github.com/robpatriot/nommie/internal/lobbystream"
 	"github.com/robpatriot/nommie/internal/notify"
 	"github.com/robpatriot/nommie/internal/openstreams"
@@ -64,7 +65,8 @@ func (s *streamEnv) serve(log *slog.Logger) (nommiev1connect.GameServiceClient, 
 	s.t.Helper()
 	n := notify.New(s.acc.pool, discard())
 	games := gameservice.New(s.acc.pool, discard(), nil)
-	lobby := lobbystream.New(games, n, s.stopping, discard())
+	reads := liveness.NewPermits(6)
+	lobby := lobbystream.New(games, n, reads, s.stopping, discard())
 	streams := openstreams.New(s.acc.svc, n, discard())
 	ctx, cancel := context.WithCancel(context.Background())
 	var running sync.WaitGroup
@@ -76,17 +78,18 @@ func (s *streamEnv) serve(log *slog.Logger) (nommiev1connect.GameServiceClient, 
 		running.Wait()
 	})
 	h := api.NewHandler(api.Config{
-		Log:      log,
-		Auth:     s.acc.svc,
-		Accounts: account.New(s.acc.pool),
-		Admin:    admin.New(s.acc.pool),
-		Games:    games,
-		Notifier: n,
-		AITurns:  noAITurns{},
-		Lobby:    lobby,
-		Streams:  streams,
-		Stopping: s.stopping,
-		Limits:   s.limits,
+		Log:         log,
+		Auth:        s.acc.svc,
+		Accounts:    account.New(s.acc.pool),
+		Admin:       admin.New(s.acc.pool),
+		Games:       games,
+		Notifier:    n,
+		AITurns:     noAITurns{},
+		Lobby:       lobby,
+		Streams:     streams,
+		StreamReads: reads,
+		Stopping:    s.stopping,
+		Limits:      s.limits,
 	})
 	srv := start(s.t, h)
 	base := srv.URL + api.Prefix

@@ -15,6 +15,7 @@ import (
 	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
+	"github.com/robpatriot/nommie/internal/liveness"
 	"github.com/robpatriot/nommie/internal/storage"
 )
 
@@ -64,14 +65,15 @@ func newAnnouncedEnv(t *testing.T) (*gameEnv, *announced) {
 	notifier := &announced{}
 	logs := &sink{}
 	srv := start(t, api.NewHandler(api.Config{
-		Log:      slogTo(logs),
-		Auth:     acc.svc,
-		Accounts: account.New(acc.pool),
-		Games:    gameservice.New(acc.pool, discard(), nil),
-		Notifier: notifier,
-		AITurns:  noAITurns{},
-		Streams:  uncheckedStreams(),
-		Limits:   api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
+		Log:         slogTo(logs),
+		Auth:        acc.svc,
+		Accounts:    account.New(acc.pool),
+		Games:       gameservice.New(acc.pool, discard(), nil),
+		Notifier:    notifier,
+		AITurns:     noAITurns{},
+		Streams:     uncheckedStreams(),
+		StreamReads: liveness.NewPermits(6),
+		Limits:      api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
 	}))
 	base := srv.URL + api.Prefix
 	return &gameEnv{

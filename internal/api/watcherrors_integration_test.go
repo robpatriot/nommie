@@ -33,14 +33,15 @@ func envOver(t *testing.T, games api.Games) *gameEnv {
 	acc := newAccounts(t, nil)
 	logs := &sink{}
 	srv := start(t, api.NewHandler(api.Config{
-		Log:      slogTo(logs),
-		Auth:     acc.svc,
-		Accounts: account.New(acc.pool),
-		Games:    games,
-		Notifier: &announced{},
-		AITurns:  noAITurns{},
-		Streams:  uncheckedStreams(),
-		Limits:   api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
+		Log:         slogTo(logs),
+		Auth:        acc.svc,
+		Accounts:    account.New(acc.pool),
+		Games:       games,
+		Notifier:    &announced{},
+		AITurns:     noAITurns{},
+		Streams:     uncheckedStreams(),
+		StreamReads: liveness.NewPermits(6),
+		Limits:      api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
 	}))
 	base := srv.URL + api.Prefix
 	return &gameEnv{
