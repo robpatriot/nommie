@@ -34,6 +34,7 @@ func TestCheckEnvironmentsRequiresHardening(t *testing.T) {
 		{"postgres", "postgres.yaml"},
 		{"backend", "stack.yaml"},
 		{"caddy", "stack.yaml"},
+		{"poller", "stack.yaml"},
 		{"migrate", "migrate.yaml"},
 		{"publish", "publish.yaml"},
 	}
