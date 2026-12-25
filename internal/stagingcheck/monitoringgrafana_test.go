@@ -260,10 +260,10 @@ func TestMonitoringContainersJoinExactlyTheirNetworks(t *testing.T) {
 		monGrafana:         {monLoki, monGrafanaNetwork},
 		monLoki:            {monNetwork, monLoki},
 		monAlloy:           {monNetwork},
-		site + "_caddy":    {site + "_default", monGrafanaNetwork},
-		site + "_fakeidp":  {site + "_default", monGrafanaNetwork},
+		site + "_caddy":    {site + "_edge", monGrafanaNetwork},
+		site + "_fakeidp":  {site + "_edge", monGrafanaNetwork},
 		site + "_postgres": {site + "_default"},
-		backendService:     {site + "_default"},
+		backendService:     {site + "_default", site + "_edge"},
 	}
 	for service, networks := range want {
 		networks = slices.Clone(networks)

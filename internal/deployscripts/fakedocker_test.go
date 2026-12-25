@@ -35,9 +35,17 @@ import (
 //	                     error and exits 2
 //	DOCKER_SCHEMA_RECORD_BLOCK 1: psql, asked for it, sleeps 60 seconds
 //	DOCKER_RUNNING_IMAGE the image the backend service runs now, if any
-//	DOCKER_NETWORK_UP    1 when the stack's network exists; stack: a
-//	                     network <stack>_default exists while the stack
-//	                     <stack> is kept (engine.addStack)
+//	DOCKER_NETWORK_UP    1: every network exists, and none can be removed;
+//	                     stack: the networks <stack>_default, _edge and
+//	                     _poller exist while the stack <stack> is kept
+//	                     (engine.addStack). Otherwise, and beside those of
+//	                     stack, the networks kept exist (engine.addNetwork,
+//	                     or `network create`)
+//	DOCKER_NETWORK_RANGES the ranges `network inspect` prints for a network,
+//	                     space separated, 10.0.5.0/24 when unset; none for a
+//	                     network with no range
+//	DOCKER_NETWORK_STUCK names of networks kept that neither `network rm`
+//	                     nor the removal of their stack removes
 //	DOCKER_PULL_FAIL     1 makes `pull` fail
 //	DOCKER_FAIL          verb:noun pairs whose commands fail, such as stack:deploy
 //	DOCKER_NO_SWARM      set: every config command answers as with no swarm
@@ -98,7 +106,8 @@ import (
 //
 // `image tag SOURCE TARGET` names an image (engine.imageName), and `image rm`
 // of a name removes it. `stack ls` lists the stacks kept (engine.addStack),
-// and `stack rm` removes one.
+// and `stack rm` removes one, with the networks kept that were created with its
+// label.
 // Caddy's volume, /etc/caddy, is the folder DOCKER_STATE/caddy
 // (engine.caddyVolume). `exec` in one of Caddy's containers runs the command
 // itself with that path put for /etc/caddy, chown doing nothing, so that a
@@ -333,7 +342,13 @@ case "$verb $noun" in
     ;;
   "stack rm")
     shift 2
-    for name in "$@"; do rm -f "$state/stacks/$name"; done
+    for name in "$@"; do
+      rm -f "$state/stacks/$name"
+      for f in "$state"/networks/*; do
+        [ -f "$f" ] && [ "$(cat "$f")" = "com.docker.stack.namespace=$name" ] || continue
+        [[ " ${DOCKER_NETWORK_STUCK:-} " == *" $(basename "$f") "* ]] || rm "$f"
+      done
+    done
     ;;
   "stack deploy")
     # Postgres's file alone holds no backend.
@@ -351,11 +366,45 @@ case "$verb $noun" in
     done
     ;;
   "network inspect")
+    found=0
+    [ ! -f "$state/networks/$3" ] || found=1
     case ${DOCKER_NETWORK_UP:-} in
-      1) ;;
-      stack) [[ ${!#} == *_default && -f $state/stacks/${!#%_default} ]] || exit 1 ;;
-      *) exit 1 ;;
+      1) found=1 ;;
+      stack)
+        case $3 in
+          *_default | *_edge | *_poller) [ ! -f "$state/stacks/${3%_*}" ] || found=1 ;;
+        esac
+        ;;
     esac
+    [ $found -eq 1 ] || { echo "Error response from daemon: network $3 not found" >&2; exit 1; }
+    case $(format_arg "$@") in
+      '') ;;
+      *IPAM*Subnet*)
+        ranges=${DOCKER_NETWORK_RANGES:-10.0.5.0/24}
+        [ "$ranges" = none ] || printf '%s\n' $ranges
+        echo
+        ;;
+      *) echo "fake docker: format not supported" >&2; exit 1 ;;
+    esac
+    ;;
+  "network create")
+    mkdir -p "$state/networks"
+    [ ! -f "$state/networks/${!#}" ] ||
+      { echo "Error response from daemon: network with name ${!#} already exists" >&2; exit 1; }
+    label=
+    prev=
+    for a in "$@"; do
+      if [ "$prev" = --label ]; then label=$a; fi
+      prev=$a
+    done
+    echo "$label" > "$state/networks/${!#}"
+    ;;
+  "network rm")
+    if [ ! -f "$state/networks/$3" ] || [[ " ${DOCKER_NETWORK_STUCK:-} " == *" $3 "* ]]; then
+      echo "Error response from daemon: network $3 cannot be removed" >&2
+      exit 1
+    fi
+    rm "$state/networks/$3"
     ;;
   "image tag")
     mkdir -p "$state/image-names"
@@ -850,6 +899,29 @@ func (e *engine) addStack(name string) {
 	if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
 		e.tb.Fatal(err)
 	}
+}
+
+// addNetwork keeps a network, as one a deploy made and labelled as the
+// stack's, or as one of no stack when stack is empty.
+func (e *engine) addNetwork(name, stack string) {
+	e.tb.Helper()
+	dir := filepath.Join(e.state, "networks")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		e.tb.Fatal(err)
+	}
+	label := ""
+	if stack != "" {
+		label = "com.docker.stack.namespace=" + stack
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(label+"\n"), 0o644); err != nil {
+		e.tb.Fatal(err)
+	}
+}
+
+// networkKept reports whether a network is kept in the swarm.
+func (e *engine) networkKept(name string) bool {
+	_, err := os.Stat(filepath.Join(e.state, "networks", name))
+	return err == nil
 }
 
 // stacks lists the stacks kept in the swarm.

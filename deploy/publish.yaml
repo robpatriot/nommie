@@ -6,6 +6,7 @@ services:
     image: ${IMAGE_PREFIX?}nommie-frontend:${IMAGE_TAG:?}
     volumes:
       - site:/site
+    networks: [default]
     read_only: true
     cap_drop: [ALL]
     deploy:
@@ -23,9 +24,10 @@ services:
         max-file: "3"
 
 networks:
+  # Its own, with no way out: it only copies files, and Swarm runs no service
+  # without a network.
   default:
-    name: ${STACK:?}_default
-    external: true
+    internal: true
 
 volumes:
   site:

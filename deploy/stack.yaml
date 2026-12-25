@@ -8,7 +8,7 @@
 #
 # Read from the deploy's environment: IMAGE_PREFIX, IMAGE_TAG, CADDY_TAG,
 # BACKEND_REPLICAS, STACK, DEPLOY_STARTED_BY, DEPLOY_VERSION,
-# DEPLOY_ENVIRONMENT and POLLER_REPLICAS.
+# DEPLOY_ENVIRONMENT, POLLER_REPLICAS and EDGE_SUBNET.
 # Nothing else, so that no development setting from .env reaches a stack.
 #
 # Every service rolls back an update that fails, rather than pausing it: a
@@ -16,6 +16,11 @@
 # serve, so a task that restarts later comes back on the broken version, and
 # Caddy, whose update stops its old task before it starts the new one, is
 # left with none. scripts/check-environments requires the setting.
+#
+# Every service names its networks, and is on none it does not need: one that
+# names none would join the data network. scripts/check-environments holds
+# the list. No network is attachable, which only a container started by hand
+# needs: a job's stack joins one without it.
 #
 # Every credential is a secret of the swarm, made before the first deploy
 # and named after the stack. A container reads it as a file, so no
@@ -44,8 +49,11 @@ services:
       DATABASE_PASSWORD_FILE: /run/secrets/database_password
       GOOGLE_CLIENT_SECRET_FILE: /run/secrets/google_client_secret
       LISTEN_ADDR: ":8080"
-      # Caddy, on the stack's private network, says who the caller is.
-      TRUSTED_PROXIES: private
+      # Caddy says who the caller is. The range of the edge network, read by
+      # the deploy, and not Caddy's own address: a connection made to a
+      # service's name comes from an address of the network's own.
+      TRUSTED_PROXIES: ${EDGE_SUBNET:?}
+    networks: [default, edge]
     secrets:
       - database_password
       - google_client_secret
@@ -98,9 +106,7 @@ services:
     image: ${IMAGE_PREFIX?}nommie-caddy:${CADDY_TAG:?}
     secrets:
       - cloudflare_api_token
-    # A service that names its networks joins those alone, so the site's
-    # own is named beside the one shared with Grafana.
-    networks: [default, grafana]
+    networks: [edge, grafana]
     volumes:
       # The publish step is the only writer.
       - site:/srv:ro
@@ -133,6 +139,7 @@ services:
     # never run together.
     image: ${IMAGE_PREFIX?}nommie-deployer:${IMAGE_TAG:?}
     command: ["poll", "${DEPLOY_ENVIRONMENT:?}"]
+    networks: [poller]
     volumes:
       # The host's Docker, which amounts to root on the host.
       - /var/run/docker.sock:/var/run/docker.sock
@@ -143,10 +150,19 @@ services:
     logging: *logging
 
 networks:
+  # The data network (postgres.yaml).
   default:
-    # Named and attachable, so that the job stacks can join it.
     name: ${STACK:?}_default
-    attachable: true
+  edge:
+    # Caddy and the backends it calls. deploy/scripts/deploy makes it, since
+    # the backends' definition holds its range, and labels it as this stack's,
+    # so that it is removed with the stack. External, so that a deploy without
+    # it fails instead of making one with another range.
+    name: ${STACK:?}_edge
+    external: true
+  # The poller alone, for its way out to the registry.
+  poller:
+    name: ${STACK:?}_poller
   grafana:
     # Shared with Grafana, of monitoring's stack. It belongs to neither
     # stack: deploy/scripts/deploy and deploy/scripts/monitoring each make it

@@ -49,7 +49,8 @@ services:
       - -client
       - grafana-local,grafana-local-secret,https://grafana.localhost:8443/login/generic_oauth
     networks:
-      default:
+      # The backends reach it here.
+      edge:
         aliases: [fakeidp.localhost]
       # Grafana reaches the token endpoint at the address the browser uses.
       grafana:
