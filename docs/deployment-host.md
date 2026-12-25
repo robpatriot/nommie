@@ -20,6 +20,12 @@ this file is about the host underneath.
   key is guarded as root's.
 - **A firewall that drops UDP port 4789 from outside,** the one port that
   needs it ("Ports", below).
+- **`"no-new-privileges": true` in Docker's `daemon.json`.** Swarm cannot
+  set it for a service, and it stops a process gaining rights it did not
+  start with. There it is the default of every container on the host,
+  Nommie's or not. The backend, Caddy, Postgres, the migration and the
+  publish step have run with it on; the poller and monitoring's services
+  have not been tried with it.
 - **4 GB of memory for the stacks.** It covers the main stack's limits
   (`docs/deployment.md`, "What a container may do") with one backend, a second
   one while a deploy replaces it, and monitoring's. A host with less can run
@@ -86,10 +92,6 @@ machine, not from the host.
 
 - Nothing installed outside Docker: no scheduled job, no service, no tools.
   The deployer and the poller are containers.
-- No `no-new-privileges` in Docker's `daemon.json`. A stack file cannot ask
-  for it, and there it is the default of every container on the host,
-  Nommie's or not. The site's own containers run with it, so a host may set
-  it.
 - No inbound call to deploy. The poller asks the registry; nothing calls
   the host.
 - No dynamic DNS of its own. A host whose public address changes needs

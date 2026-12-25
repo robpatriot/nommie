@@ -561,7 +561,9 @@ alone.
 
 `docker stack deploy` ignores an option it does not support, such as
 `security_opt`, with only a warning: confirm a container's settings with
-`docker inspect`, as the staging check does.
+`docker inspect`, as the staging check does. The host of a
+public environment is asked to set `no-new-privileges`, which Swarm cannot
+set for a service (`docs/deployment-host.md`, "What the host provides").
 
 ### When a service reaches its memory limit
 

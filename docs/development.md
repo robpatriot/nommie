@@ -57,6 +57,9 @@ These settings live on GitHub, not in the repository's files.
 - Squash is the only merge method. A squash commit takes the pull
   request's title and description, which `scripts/pr` relies on.
 - A branch is deleted when its pull request merges.
+- Dependabot alerts are on, so a new advisory against a dependency is
+  reported without a code change. Dependabot security updates are off: their
+  pull requests would not wait the week that the version updates do.
 
 ## The development machine
 
@@ -172,11 +175,14 @@ Playwright's headless shell is at
 ## CI
 
 - CI's Go jobs spend their time compiling unless their cache is warm. Each
-  push to `main` saves the Go caches of the `lint`, `backend-unit` and
-  `backend-integration` jobs, a cache each, under its commit, and every run restores the newest for the present `go.sum`.
+  push to `main` saves the Go caches of the `lint`, `backend-unit`,
+  `backend-integration` and `staging-build` jobs, a cache each, under its
+  commit, and every run restores the newest for the present `go.sum`.
+  `release-test` restores `staging-build`'s and saves none.
   If one of those jobs takes minutes again, check with `gh cache list` that
-  `main` holds a recent `go-lint-…`, `go-backend-unit-…` or
-  `go-backend-integration-…` before looking at the tests.
+  `main` holds a recent `go-lint-…`, `go-backend-unit-…`,
+  `go-backend-integration-…` or `go-staging-build-…` before looking at the
+  tests.
 - The cache space (10 GB) is expected to stay full: GitHub evicts the least
   recently used first, which are the superseded Go caches.
 - The run on `main` after a merge is not waited for, but it matters: it
