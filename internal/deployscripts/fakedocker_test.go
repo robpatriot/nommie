@@ -128,7 +128,10 @@ import (
 // with the update states engine.setUpdates gives it, and with none otherwise. A container
 // (engine.addContainer, or `create`) has a state, an exit code, labels and
 // the arguments it was created with.
-const statefulDocker = `#!/usr/bin/env bash
+//
+// A deploy calls it some sixty times, so it names bash by its path: finding
+// bash through env adds about a third to the cost of a short call.
+const statefulDocker = `#!/bin/bash
 echo "$*" >> "$DOCKER_LOG"
 state=$DOCKER_STATE
 verb=${1:-} noun=${2:-}

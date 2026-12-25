@@ -375,10 +375,12 @@ Each point is a decision to raise before any work.
   `staging-browser` needs Go's setup, which costs a few seconds, and
   starting staging within the test step.
 - **The deploy scripts' tests,** which pace `backend-unit`, and it a pull
-  request's merge. Two ways to shorten them: make each test cheaper, once it
-  is measured where its time goes (starting many small processes, some of
-  them the stand-in for Docker's, is the likely cost), or split them over
-  two CI jobs, which adds a runner and makes no test faster.
+  request's merge. Pinned to four cores they keep nearly all of them busy,
+  so only less work shortens them, not more tests at once. Most of the work
+  is starting processes; about half of a deploy's test is the stand-in for
+  Docker. Two ways to shorten them: fewer cases that run a whole script, or
+  splitting the package over two CI jobs, which adds a runner and makes no
+  test faster.
 - **The build on a push to `main`,** which sets the time from a merge to
   its published images. `staging-build` restores no cache there, because a
   cache is written by other jobs and a push's images are published: it
@@ -408,6 +410,9 @@ Set aside, and not reopened without asking:
   move at once is what the test is for.
 - **The race detector off** for the whole-game API test, which runs a real
   server and is where the detector has most to find.
+- **The stand-in for Docker as a compiled program:** starting even a Go
+  program that does almost nothing costs nearly as much as a call of the
+  bash one, for a rewrite of the whole stand-in.
 - **More slots for parallel tests** (`-parallel 64`): runs exhausted the
   cap of 150 test databases.
 - **One deploy shared by the two deploy tests:** would save about 5 s and

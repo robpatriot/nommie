@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -95,16 +96,39 @@ type removals struct {
 	t      *testing.T
 }
 
+// projectRoot is the root of the checkout the tests run in.
+func projectRoot() (string, error) { return filepath.Abs(filepath.Join("..", "..")) }
+
+// builtSqlc is the path of the project's sqlc, which `go tool -n` builds if
+// need be. It is asked for once for the whole package.
+var builtSqlc = sync.OnceValues(func() (string, error) {
+	root, err := projectRoot()
+	if err != nil {
+		return "", err
+	}
+	res := run(root, os.Environ(), "", "go", "tool", "-n", "sqlc")
+	if res.code != 0 {
+		return "", fmt.Errorf("go tool -n sqlc: exit %d: %s", res.code, res.stderr)
+	}
+	return strings.TrimSpace(res.stdout), nil
+})
+
 // goEnvironment gives the scripts the real go's caches and settings, since
 // HOME is a temporary folder, and a go that runs the real one in the
-// project's root, where go.mod is.
+// project's root, where go.mod is. That go runs `go tool sqlc` as the built
+// sqlc itself: the go command takes many times as long to find a tool as
+// sqlc takes to run, and one test may ask for it ten times.
 func goEnvironment(t *testing.T, bin string) []string {
 	t.Helper()
 	realGo, err := exec.LookPath("go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := filepath.Abs(filepath.Join("..", ".."))
+	root, err := projectRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqlc, err := builtSqlc()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,13 +140,20 @@ func goEnvironment(t *testing.T, bin string) []string {
 	if len(lines) != 6 {
 		t.Fatalf("go env printed %q", res.stdout)
 	}
-	writeFile(t, filepath.Join(bin, "go"), "#!/bin/sh\nexec \"$REAL_GO\" -C \"$PROJECT_ROOT\" \"$@\"\n")
+	writeFile(t, filepath.Join(bin, "go"), `#!/bin/sh
+if [ "$1 $2" = "tool sqlc" ]; then
+  shift 2
+  cd "$PROJECT_ROOT" && exec "$BUILT_SQLC" "$@"
+fi
+exec "$REAL_GO" -C "$PROJECT_ROOT" "$@"
+`)
 	if err := os.Chmod(filepath.Join(bin, "go"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	env := []string{
 		"PATH=" + bin + ":" + os.Getenv("PATH"),
 		"REAL_GO=" + realGo,
+		"BUILT_SQLC=" + sqlc,
 		"PROJECT_ROOT=" + root,
 		"GOCACHE=" + lines[0],
 		"GOMODCACHE=" + lines[1],
