@@ -211,9 +211,20 @@ report() {
   fi
   id=$ids
   # Each value is a psql variable, quoted by psql as :'name', so nothing in
-  # it is read as SQL.
-  local sql="INSERT INTO deploy_report (started_by, exit_code, tag, version, status)
-VALUES (:'started_by', :'exit_code'::integer, :'tag', :'version', :'status')
+  # it is read as SQL. What status printed holds emails, so it is kept off
+  # every command line: it is set on standard input, ahead of the
+  # statement, in base64, whose characters mean nothing to psql, and
+  # Postgres decodes it. printf is the shell's own, so it has no command
+  # line either.
+  local status_base64
+  status_base64=$(printf '%s' "$status" | base64 -w0) || {
+    log "the report of this deploy is stored without what deploy/scripts/status printed: base64 could not encode it"
+    status_base64=
+  }
+  local sql="\\set status_base64 '$status_base64'
+INSERT INTO deploy_report (started_by, exit_code, tag, version, status)
+VALUES (:'started_by', :'exit_code'::integer, :'tag', :'version',
+  convert_from(decode(:'status_base64', 'base64'), 'UTF8'))
 ON CONFLICT (only_row) DO UPDATE SET
   finished_at = EXCLUDED.finished_at, started_by = EXCLUDED.started_by,
   exit_code = EXCLUDED.exit_code, tag = EXCLUDED.tag,
@@ -222,7 +233,7 @@ ON CONFLICT (only_row) DO UPDATE SET
   out=$(timeout "$REPORT_TIMEOUT" docker exec -i "$id" \
     psql -X -q -v ON_ERROR_STOP=1 -U nommie -d nommie \
     -v started_by="$DEPLOY_STARTED_BY" -v exit_code="$code" \
-    -v tag="$IMAGE_TAG" -v version="$DEPLOY_VERSION" -v status="$status" \
+    -v tag="$IMAGE_TAG" -v version="$DEPLOY_VERSION" \
     2>&1 <<<"$sql") || failed=$?
   if ((failed == 124)); then
     log "the report of this deploy was not stored: psql did not finish within ${REPORT_TIMEOUT}s"
@@ -276,12 +287,18 @@ case $env_name in
     case ${SITE_DEPLOYS:-} in poll | manual | '') ;; *) faults+=("SITE_DEPLOYS is poll or manual, not $SITE_DEPLOYS") ;; esac
     case ${SITE_ACCEPTS:-} in candidates | releases | '') ;; *) faults+=("SITE_ACCEPTS is candidates or releases, not $SITE_ACCEPTS") ;; esac
     case ${SITE_DNS_RECORD:-} in dynamic | manual | '') ;; *) faults+=("SITE_DNS_RECORD is dynamic or manual, not $SITE_DNS_RECORD") ;; esac
-    # Written into Caddy's configuration, with the label taken from
-    # SITE_HOST, so only DNS names pass.
+    # Written into Caddy's configuration, the host as the site's address
+    # and, in the zone, as the record's label, so only DNS names pass: the
+    # host whether a zone is stored or not.
+    host_fits=1
+    if [ -n "${SITE_HOST:-}" ] && ! dns_name_fits "$SITE_HOST"; then
+      faults+=("SITE_HOST is a DNS name, not $SITE_HOST")
+      host_fits=0
+    fi
     if [ -n "${SITE_DNS_ZONE:-}" ]; then
       if ! dns_zone_fits "$SITE_DNS_ZONE"; then
         faults+=("SITE_DNS_ZONE is a DNS name of two parts or more, not $SITE_DNS_ZONE")
-      elif [ -n "${SITE_HOST:-}" ] && ! dns_label_of "$SITE_HOST" "$SITE_DNS_ZONE" >/dev/null; then
+      elif [ -n "${SITE_HOST:-}" ] && ((host_fits)) && ! dns_label_of "$SITE_HOST" "$SITE_DNS_ZONE" >/dev/null; then
         faults+=("SITE_HOST is SITE_DNS_ZONE, $SITE_DNS_ZONE, or a DNS name in it, not $SITE_HOST")
       fi
     fi

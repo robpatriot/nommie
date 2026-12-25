@@ -3,6 +3,7 @@ package deployscripts_test
 import (
 	"bufio"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -30,34 +31,43 @@ type psqlCall struct {
 	others []string          // the arguments that are not variables, after the container's id
 	vars   map[string]string // the psql variables given with -v
 	stdin  string
+	status string // the status text, decoded from standard input
+	// statusFault says how standard input fails to give the status text,
+	// and is empty when it does.
+	statusFault string
 }
 
-var psqlVariable = regexp.MustCompile(`^(started_by|exit_code|tag|version|status|ON_ERROR_STOP)=`)
+var psqlVariable = regexp.MustCompile(`^(started_by|exit_code|tag|version|ON_ERROR_STOP)=`)
 
-// parsePsql reads the arguments the stand-in recorded, one to a line. A value
-// of status may hold lines of its own: they follow it, up to the next
-// variable.
+// statusSet is the start of a report's standard input: the status text in
+// base64, on one line, and then the statement.
+var statusSet = regexp.MustCompile(`^\\set status_base64 '([A-Za-z0-9+/]*={0,2})'\nINSERT INTO deploy_report `)
+
+// parsePsql reads the arguments the stand-in recorded, one to a line, and the
+// status text from standard input.
 func parsePsql(args, stdin string) psqlCall {
 	call := psqlCall{vars: map[string]string{}, stdin: stdin}
 	lines := strings.Split(strings.TrimSuffix(args, "\n"), "\n")
-	current := ""
 	for i := 0; i < len(lines); i++ {
 		if lines[i] == "-v" && i+1 < len(lines) && psqlVariable.MatchString(lines[i+1]) {
 			name, value, _ := strings.Cut(lines[i+1], "=")
 			call.vars[name] = value
-			current = ""
-			if name == "status" {
-				current = name
-			}
 			i++
-			continue
-		}
-		if current != "" {
-			call.vars[current] += "\n" + lines[i]
 			continue
 		}
 		call.others = append(call.others, lines[i])
 	}
+	m := statusSet.FindStringSubmatch(stdin)
+	if m == nil {
+		call.statusFault = fmt.Sprintf("standard input %q does not set status_base64 before the insert", stdin)
+		return call
+	}
+	decoded, err := base64.StdEncoding.DecodeString(m[1])
+	if err != nil {
+		call.statusFault = fmt.Sprintf("status_base64 %q is not base64: %v", m[1], err)
+		return call
+	}
+	call.status = string(decoded)
 	return call
 }
 
@@ -115,7 +125,7 @@ var notStored = regexp.MustCompile(`(?m)^\d{2}:\d{2}:\d{2} deploy: the report of
 // colons of a cast.
 var psqlReference = regexp.MustCompile(`(?:^|[^:\w]):([A-Za-z_'"][A-Za-z0-9_']*)`)
 
-var reportVariables = []string{"started_by", "exit_code", "tag", "version", "status"}
+var reportVariables = []string{"started_by", "exit_code", "tag", "version"}
 
 // statusNow is what deploy/scripts/status prints for the environment now.
 func (st *stage) statusNow(t *testing.T, environment string) string {
@@ -149,12 +159,25 @@ func (st *stage) wantReport(t *testing.T, environment string, want map[string]st
 			t.Errorf("the statement %q does not use :'%s'", c.stdin, name)
 		}
 	}
+	if c.statusFault != "" {
+		t.Error(c.statusFault)
+	}
+	if !strings.Contains(c.stdin, "convert_from(decode(:'status_base64', 'base64'), 'UTF8')") {
+		t.Errorf("the statement %q does not decode status_base64", c.stdin)
+	}
 	for _, m := range psqlReference.FindAllStringSubmatch(c.stdin, -1) {
-		if !regexp.MustCompile(`^'(started_by|exit_code|tag|version|status)'$`).MatchString(m[1]) {
+		if !regexp.MustCompile(`^'(started_by|exit_code|tag|version|status_base64)'$`).MatchString(m[1]) {
 			t.Errorf("the statement uses :%s; want only :'name' of the five values", m[1])
 		}
 	}
-	for _, value := range []string{c.vars["tag"], c.vars["status"]} {
+	for _, arg := range c.others {
+		for _, line := range strings.Split(c.status, "\n") {
+			if len(line) > 8 && strings.Contains(arg, line) {
+				t.Errorf("the argument %q of psql holds the line %q of status", arg, line)
+			}
+		}
+	}
+	for _, value := range []string{c.vars["tag"], c.status} {
 		if value != "" && strings.Contains(c.stdin, value) {
 			t.Errorf("the statement %q holds the value %q; want values to reach psql as variables only", c.stdin, value)
 		}
@@ -241,10 +264,10 @@ func TestDeployWritesItsReportWhenItSucceeds(t *testing.T) {
 					"started_by": c.by, "exit_code": "0", "tag": deployTag, "version": c.version,
 				})
 				status := st.statusNow(t, environment)
-				if got.vars["status"] != status {
-					t.Errorf("status written %q; want what status prints, %q", got.vars["status"], status)
+				if got.status != status {
+					t.Errorf("status written %q; want what status prints, %q", got.status, status)
 				}
-				if first, _, _ := strings.Cut(got.vars["status"], "\n"); first != "environment: "+environment {
+				if first, _, _ := strings.Cut(got.status, "\n"); first != "environment: "+environment {
 					t.Errorf("the first line of status is %q; want environment: %s", first, environment)
 				}
 				wantOutcomeLog(t, res.stderr, succeeded(c.by, c.version), status)
@@ -594,13 +617,13 @@ func TestDeployWritesItsReportWhenStatusRunsPastTheTimeout(t *testing.T) {
 				"started_by": "manual", "exit_code": "0", "tag": deployTag, "version": "none",
 			})
 			full := st.statusNow(t, environment)
-			if !strings.HasPrefix(full, got.vars["status"]) {
-				t.Errorf("status written %q is no beginning of what status prints, %q", got.vars["status"], full)
+			if !strings.HasPrefix(full, got.status) {
+				t.Errorf("status written %q is no beginning of what status prints, %q", got.status, full)
 			}
-			if len(got.vars["status"]) >= len(full) {
-				t.Errorf("status written %q is all of what status prints; want less, as it was cut off", got.vars["status"])
+			if len(got.status) >= len(full) {
+				t.Errorf("status written %q is all of what status prints; want less, as it was cut off", got.status)
 			}
-			wantOutcomeLog(t, res.stderr, succeeded("manual", "none"), got.vars["status"])
+			wantOutcomeLog(t, res.stderr, succeeded("manual", "none"), got.status)
 			if lines := statusFaultLines(res.stderr, "did not finish"); len(lines) != 1 {
 				t.Errorf("lines saying status did not finish: %q; want one", lines)
 			}
@@ -655,8 +678,8 @@ func TestDeployKeepsEmailsOutOfTheLogAndStoresThemWhole(t *testing.T) {
 			res := st.deployRun("check", "REGISTRY_TIMEOUT=3")
 			got := st.wantReport(t, "check", map[string]string{"tag": deployTag})
 			for _, want := range c.wantInStored {
-				if !strings.Contains(got.vars["status"], want) {
-					t.Errorf("the stored status %q does not hold %q", got.vars["status"], want)
+				if !strings.Contains(got.status, want) {
+					t.Errorf("the stored status %q does not hold %q", got.status, want)
 				}
 			}
 			for _, address := range append([]string{"***@"}, c.addresses...) {
@@ -668,7 +691,7 @@ func TestDeployKeepsEmailsOutOfTheLogAndStoresThemWhole(t *testing.T) {
 			if res.code != 0 {
 				outcome = failedWith(res.code, "manual", "none")
 			}
-			wantOutcomeLog(t, res.stderr, outcome, got.vars["status"])
+			wantOutcomeLog(t, res.stderr, outcome, got.status)
 		})
 	}
 }
@@ -689,13 +712,13 @@ func TestDeployLogHoldsNothingStatusSaysOfAnEarlierDeploy(t *testing.T) {
 		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 	}
 	got := st.wantReport(t, "check", map[string]string{"exit_code": "0"})
-	if want := "last automatic result: failed, exit 1"; !strings.Contains(got.vars["status"], want) {
-		t.Fatalf("the stored status %q does not hold %q", got.vars["status"], want)
+	if want := "last automatic result: failed, exit 1"; !strings.Contains(got.status, want) {
+		t.Fatalf("the stored status %q does not hold %q", got.status, want)
 	}
 	if strings.Contains(res.stderr, hint) {
 		t.Errorf("the log holds status's hint: %q", res.stderr)
 	}
-	wantOutcomeLog(t, res.stderr, succeeded("manual", "none"), got.vars["status"])
+	wantOutcomeLog(t, res.stderr, succeeded("manual", "none"), got.status)
 }
 
 // holdStatus wraps the stand-in for docker so that `secret ls`, which
@@ -765,7 +788,7 @@ func TestDeployLogsHowItEndedBeforeStatusAnswers(t *testing.T) {
 		t.Fatalf("the deploy ended with %v\n%s", err, seen.String())
 	}
 	got := st.wantReport(t, "local", map[string]string{"exit_code": "0"})
-	wantOutcomeLog(t, seen.String(), succeeded("manual", "none"), got.vars["status"])
+	wantOutcomeLog(t, seen.String(), succeeded("manual", "none"), got.status)
 }
 
 // statusFaultLines lists the lines of a deploy's log, other than its
@@ -797,7 +820,7 @@ func TestDeployWritesItsReportWhenStatusEndsNonZero(t *testing.T) {
 				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 			}
 			got := st.wantReport(t, environment, map[string]string{"exit_code": "0", "tag": deployTag})
-			wantOutcomeLog(t, res.stderr, succeeded("manual", "none"), got.vars["status"])
+			wantOutcomeLog(t, res.stderr, succeeded("manual", "none"), got.status)
 			if lines := statusFaultLines(res.stderr, "exit code 2"); len(lines) != 1 {
 				t.Errorf("lines naming status's exit code 2: %q; want one, in %q", lines, res.stderr)
 			}
