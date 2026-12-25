@@ -21,7 +21,7 @@ esac
 
 deny() {
   echo "Blocked: $cmd" >&2
-  echo "$agent may run only $allowed, one command per call, no chaining or redirection." >&2
+  echo "$agent may run only $allowed, one command per call, no chaining, redirection, quotes or backslashes, and none of { } ~ * ? ( ) [ ]." >&2
   exit 2
 }
 
@@ -30,12 +30,16 @@ case "$cmd" in
   *[';&|<>`$']* | *$'\n'* | *--output*) deny ;;
 esac
 
-# The words of the command. Quotes and backslashes are refused where words
-# are checked, since the shell would strip them and reveal a different word.
+# The checks below read the words as typed, so each word must reach the
+# program as it is read here: no character the shell expands in an unquoted
+# word (braces, tilde, globs, parentheses), and no quote or backslash, which
+# the shell would strip.
+case "$cmd" in
+  *['{}~*?()']* | *'['* | *']'*) deny ;;
+  *[\'\"\\]*) deny ;;
+esac
+
 read -r -a words <<<"$cmd"
-no_quoting() {
-  case "$cmd" in *[\'\"\\]*) deny ;; esac
-}
 
 if [[ "$cmd" =~ ^(\./)?scripts/lint$ ]]; then
   exit 0
@@ -45,7 +49,6 @@ fi
 # runner, which has flags that write files or run programs (-o, -exec,
 # -coverprofile, --config), so only flags that select or repeat tests pass.
 if [[ "$cmd" =~ ^(\./)?scripts/test([[:space:]]|$) ]]; then
-  no_quoting
   runner=0
   for w in "${words[@]:1}"; do
     if ((!runner)); then
@@ -69,7 +72,6 @@ fi
 
 # go doc: -http would download and start a web server.
 if [[ "$agent" == test-engineer && "$cmd" =~ ^go[[:space:]]+doc([[:space:]]|$) ]]; then
-  no_quoting
   for w in "${words[@]:2}"; do
     case "$w" in
       -all | -short | -src | -u | -c | -cmd) ;;

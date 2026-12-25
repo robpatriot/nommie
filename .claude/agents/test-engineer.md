@@ -66,7 +66,9 @@ Limits
   call, run from the project root.
 - After `--`, `scripts/test` accepts only flags that select or repeat tests
   (`-run`, `-skip`, `-count`, `-v`, `-rapid.checks=`, and `-t` for the front
-  end), with no quotes. Give `-run` a plain name: `-run TestDeal`.
+  end). Give `-run` a plain name: `-run TestDeal`.
+- No command may hold a quote, a backslash or any of `{ } ~ * ? ( ) [ ]`:
+  name each file in full, and write `HEAD^`, not `HEAD~1`.
 - A test must not write files, run programs or use the network.
 - Do not commit.
 

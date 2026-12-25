@@ -46,7 +46,9 @@ Method
 Your Bash is limited to `scripts/test`, `scripts/lint` and read-only git
 (`diff`, `log`, `show`, `status`, `blame`), one command per call, run from the
 project root. After `--`, `scripts/test` accepts only flags that select
-or repeat tests (`-run`, `-skip`, `-count`, `-v`), with no quotes.
+or repeat tests (`-run`, `-skip`, `-count`, `-v`). No command may hold a
+quote, a backslash or any of `{ } ~ * ? ( ) [ ]`: name each file in full,
+and write `HEAD^`, not `HEAD~1`.
 
 Flag: incorrect behaviour, missed edge cases and error paths, deviation from
 the intent, duplicated code, convention breaches, changed behaviour with no test.

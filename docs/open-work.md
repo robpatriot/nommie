@@ -68,6 +68,8 @@ First, on the host:
 
 - its architecture is x86_64, which the images CI publishes are built for;
 - it has the memory `docs/deployment-host.md` asks for;
+- Docker's `daemon.json` sets `no-new-privileges`, as
+  `docs/deployment-host.md` asks;
 - outbound HTTPS reaches `ghcr.io` and `pkg-containers.githubusercontent.com`
   for this project's images, and Docker Hub for Postgres's;
 - callers' real addresses arrive with Caddy's ports in host mode. Docker

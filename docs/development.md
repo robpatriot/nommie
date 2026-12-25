@@ -57,6 +57,9 @@ These settings live on GitHub, not in the repository's files.
 - Squash is the only merge method. A squash commit takes the pull
   request's title and description, which `scripts/pr` relies on.
 - A branch is deleted when its pull request merges.
+- Dependabot alerts are on, so a new advisory against a dependency is
+  reported without a code change. Dependabot security updates are off: their
+  pull requests would not wait the week that the version updates do.
 
 ## The development machine
 
