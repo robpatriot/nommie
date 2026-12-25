@@ -191,8 +191,8 @@ func requireRefusedOverRanges(t *testing.T, st *stage, environment string, res r
 	if res.code == 0 {
 		t.Errorf("exit 0; want a failure, stderr %q", res.stderr)
 	}
-	if said := withoutReport(res.stderr); !strings.Contains(said, edgeOf(environment)) {
-		t.Errorf("stderr %q does not name %s", said, edgeOf(environment))
+	if !strings.Contains(res.stderr, edgeOf(environment)) {
+		t.Errorf("stderr %q does not name %s", res.stderr, edgeOf(environment))
 	}
 	if got := st.stacksDeployed(); len(got) != 0 {
 		t.Errorf("stacks deployed %v; want none", got)

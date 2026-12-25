@@ -229,7 +229,7 @@ carrying the trace id, and gathered by Alloy into Loki
 - Each of these is an optional container, so a fault in one never stops a
   deploy: production must run without them.
 - **The logs of a deploy started by a person in Loki.** Alloy keeps the
-  automatic deploy's container, whose log holds the deploy's report, and
+  automatic deploy's container, whose log says how the deploy ended, and
   drops every container it does not know. A person's `up` runs in the
   container they start with `docker run --rm`, which has no name Alloy
   knows, or, given a version, in `nommie-<environment>-up`, which Alloy does

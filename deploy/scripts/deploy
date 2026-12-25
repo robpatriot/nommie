@@ -45,13 +45,12 @@
 # deploy/scripts/status then prints. It replaces the one row of the table
 # deploy_report, which the admin page shows, through psql in Postgres's own
 # container as the schema's owner, nommie: the image lets a connection from
-# inside the container sign in as any role with no password. The report
-# is printed to the deploy's log too, each line marked "report:", with every
-# email in SITE_ADMIN_EMAIL and SITE_ALLOWED_EMAILS masked. The lock is
-# released first, so that a report that takes long, or a docker stop that
-# kills the deploy during it, never leaves the lock held. A report that
-# cannot be stored is logged, and does not change the deploy's exit code. A
-# deploy killed outright writes none.
+# inside the container sign in as any role with no password. The deploy's
+# log gets one line of it, all but what status prints, which holds emails.
+# The lock is released first, so that a report that takes long, or a docker
+# stop that kills the deploy during it, never leaves the lock held. A report
+# that cannot be stored is logged, and does not change the deploy's exit
+# code. A deploy killed outright writes none.
 #
 # A rollback, to a commit older than the one running, swaps steps 4 and 5:
 # the front end is published before the backends are replaced, so that no
@@ -178,39 +177,28 @@ release() {
   [ -z "$lock_id" ] || scripts/lock release "$env_name" "$lock_id"
   [ -z "$lock_id" ] || report "$code"
 }
-# masked LINE prints a line of deploy/scripts/status for the log: in the
-# lines of SITE_ADMIN_EMAIL and SITE_ALLOWED_EMAILS, an email keeps the first
-# character before its @ and its domain, as a***@example.com, so that a
-# reader can tell who it is without the log holding the address. A *@domain
-# entry of the allowlist names no one and is kept.
-masked() {
-  case $1 in
-    "SITE_ADMIN_EMAIL: "* | "SITE_ALLOWED_EMAILS: "*)
-      sed -E 's/([^[:space:],*@])[^[:space:],@]*@/\1***@/g' <<<"$1"
-      ;;
-    *) printf '%s\n' "$1" ;;
-  esac
-}
 
-# report CODE logs this deploy's report, the deploy having ended with CODE,
-# and stores it as the one row of deploy_report. It runs in the trap on
-# exit, so nothing in it may end the trap early or change the exit code:
-# every command is guarded, and a failure to store is only logged. STACK is
-# not yet set when a deploy is refused over its stored values.
+# report CODE logs how this deploy ended, with CODE, and stores its report
+# as the one row of deploy_report. The line comes before status is asked,
+# which can take REPORT_TIMEOUT, and nothing status prints is logged: its
+# rows hold emails, and its standard error may point at an earlier deploy's
+# log, which would read as this one's. When status itself fails, the log
+# says to run it by hand for the reason. report runs in the trap on exit,
+# so nothing in it may end the trap early or change the exit code: every
+# command is guarded, and a failure to store is only logged. STACK is not
+# yet set when a deploy is refused over its stored values.
 report() {
-  local code=$1 outcome status ids id out line
+  local code=$1 outcome status ids id out
   if ((code == 0)); then outcome=succeeded; else outcome="failed with exit code $code"; fi
-  local status_code=0
-  status=$(timeout "$REPORT_TIMEOUT" scripts/status "$env_name") || status_code=$?
-  log "report: $outcome, started by $DEPLOY_STARTED_BY, tag $IMAGE_TAG, version $DEPLOY_VERSION"
-  if [ -n "$status" ]; then
-    while IFS= read -r line; do log "report: $(masked "$line")"; done <<<"$status"
-  fi
+  log "$outcome, started by $DEPLOY_STARTED_BY, tag $IMAGE_TAG, version $DEPLOY_VERSION"
 
+  local status_code=0
+  status=$(timeout "$REPORT_TIMEOUT" scripts/status "$env_name" 2>/dev/null) || status_code=$?
   if ((status_code == 124)); then
     log "deploy/scripts/status did not finish within ${REPORT_TIMEOUT}s: the report holds what it printed"
   elif ((status_code != 0)); then
-    log "deploy/scripts/status ended with exit code $status_code: the report holds what it printed"
+    log "deploy/scripts/status ended with exit code $status_code: the report holds what it printed." \
+      "deploy/scripts/status $env_name says why"
   fi
 
   ids=$(timeout "$REPORT_TIMEOUT" docker ps -q --filter "label=com.docker.swarm.service.name=nommie-${env_name}_postgres" --filter status=running 2>&1) || {

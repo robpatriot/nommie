@@ -1,8 +1,11 @@
 package deployscripts_test
 
 import (
+	"bufio"
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -99,18 +102,12 @@ func (e *engine) reportExecCalls() []string {
 	return out
 }
 
-var reportLine = regexp.MustCompile(`(?m)^\d{2}:\d{2}:\d{2} deploy: report: (.*)$`)
+// outcomeLine is the line of a deploy's log that says how it ended.
+var outcomeLine = regexp.MustCompile(`(?m)^\d{2}:\d{2}:\d{2} deploy: ((?:succeeded|failed with exit code \d+), .*)$`)
 
-// withoutReport is a deploy's log without the lines of its report.
-func withoutReport(log string) string {
-	var out []string
-	for _, line := range strings.Split(log, "\n") {
-		if !reportLine.MatchString(line) {
-			out = append(out, line)
-		}
-	}
-	return strings.Join(out, "\n")
-}
+// withoutOutcome is a deploy's log without that line, which names the tag and
+// the version.
+func withoutOutcome(log string) string { return outcomeLine.ReplaceAllString(log, "") }
 
 var notStored = regexp.MustCompile(`(?m)^\d{2}:\d{2}:\d{2} deploy: the report of this deploy was not stored: .+$`)
 
@@ -190,36 +187,21 @@ func (st *stage) wantReport(t *testing.T, environment string, want map[string]st
 	return c
 }
 
-// wantReportLog checks a deploy's log: the report's first line is outcome,
-// then comes each line of status, in order, each as `report: <line>`.
-//
-// The stage's stored admin address is masked in the log as the criteria say.
-func wantReportLog(t *testing.T, stderr, outcome, status string) {
-	t.Helper()
-	wantReportLogMasking(t, stderr, outcome, status, "admin@example.com", "a***@example.com")
-}
-
-// wantReportLogMasking is wantReportLog with the masked form of each address
-// that appears in the lines of SITE_ADMIN_EMAIL and SITE_ALLOWED_EMAILS, as
-// pairs of address and masked address.
-func wantReportLogMasking(t *testing.T, stderr, outcome, status string, pairs ...string) {
+// wantOutcomeLog checks a deploy's log: one line says how it ended, with
+// outcome, and no line of status is in it.
+func wantOutcomeLog(t *testing.T, stderr, outcome, status string) {
 	t.Helper()
 	var lines []string
-	for _, m := range reportLine.FindAllStringSubmatch(stderr, -1) {
+	for _, m := range outcomeLine.FindAllStringSubmatch(stderr, -1) {
 		lines = append(lines, m[1])
 	}
-	mask := strings.NewReplacer(pairs...)
-	want := []string{outcome}
-	if status != "" {
-		for _, line := range strings.Split(status, "\n") {
-			if strings.HasPrefix(line, "SITE_ADMIN_EMAIL: ") || strings.HasPrefix(line, "SITE_ALLOWED_EMAILS: ") {
-				line = mask.Replace(line)
-			}
-			want = append(want, line)
-		}
+	if !slices.Equal(lines, []string{outcome}) {
+		t.Errorf("the log's lines of how the deploy ended are %q; want %q alone, in %q", lines, outcome, stderr)
 	}
-	if !slices.Equal(lines, want) {
-		t.Errorf("the log's report lines are %q; want %q", lines, want)
+	for _, line := range strings.Split(status, "\n") {
+		if line != "" && strings.Contains(stderr, line) {
+			t.Errorf("the log holds the line %q of status: %q", line, stderr)
+		}
 	}
 }
 
@@ -233,7 +215,7 @@ func failedWith(code int, by, version string) string {
 
 // Criteria 1, 2, 3 and 7: a deploy that succeeds writes its report once,
 // through psql in the one Postgres container, with the five values, and logs
-// it.
+// how it ended.
 func TestDeployWritesItsReportWhenItSucceeds(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -265,7 +247,7 @@ func TestDeployWritesItsReportWhenItSucceeds(t *testing.T) {
 				if first, _, _ := strings.Cut(got.vars["status"], "\n"); first != "environment: "+environment {
 					t.Errorf("the first line of status is %q; want environment: %s", first, environment)
 				}
-				wantReportLog(t, res.stderr, succeeded(c.by, c.version), status)
+				wantOutcomeLog(t, res.stderr, succeeded(c.by, c.version), status)
 				st.wantNoLock(t, environment)
 			})
 		}
@@ -385,7 +367,7 @@ func TestDeployWritesItsReportWhenItFails(t *testing.T) {
 					st.wantReport(t, environment, map[string]string{
 						"started_by": startedBy, "exit_code": strconv.Itoa(res.code), "tag": deployTag, "version": "v2027.3.1",
 					})
-					wantReportLog(t, res.stderr, failedWith(res.code, startedBy, "v2027.3.1"), st.statusNow(t, environment))
+					wantOutcomeLog(t, res.stderr, failedWith(res.code, startedBy, "v2027.3.1"), st.statusNow(t, environment))
 					st.wantNoLock(t, environment)
 				})
 			}
@@ -450,8 +432,8 @@ func TestDeployThatEndsBeforeTheLockWritesNothing(t *testing.T) {
 				t.Fatalf("exit 0; want a refusal, stderr %q", res.stderr)
 			}
 			wantNothingAskedOfPostgres(t, st)
-			if reportLine.MatchString(res.stderr) {
-				t.Errorf("stderr %q holds a report", res.stderr)
+			if outcomeLine.MatchString(res.stderr) {
+				t.Errorf("stderr %q says how the deploy ended; want no such line", res.stderr)
 			}
 			st.wantNoLock(t, "local")
 		})
@@ -463,6 +445,9 @@ func TestDeployThatEndsBeforeTheLockWritesNothing(t *testing.T) {
 			id := st.hold(environment, "another deploy")
 			res := st.deployRun(environment)
 			wantBusy(t, res, environment)
+			if outcomeLine.MatchString(res.stderr) {
+				t.Errorf("stderr %q says how the deploy ended; want no such line", res.stderr)
+			}
 			wantNothingAskedOfPostgres(t, st)
 			st.wantLockHeld(t, environment, id)
 		}
@@ -585,7 +570,7 @@ func TestDeployThatCannotWriteItsReportEndsAsItWouldHave(t *testing.T) {
 					if failing {
 						outcome = failedWith(baseline.code, "manual", "none")
 					}
-					wantReportLog(t, res.stderr, outcome, st.statusNow(t, environment))
+					wantOutcomeLog(t, res.stderr, outcome, st.statusNow(t, environment))
 					st.wantNoLock(t, environment)
 				})
 			}
@@ -620,9 +605,7 @@ func TestDeployWritesItsReportWhenStatusRunsPastTheTimeout(t *testing.T) {
 			if len(got.vars["status"]) >= len(full) {
 				t.Errorf("status written %q is all of what status prints; want less, as it was cut off", got.vars["status"])
 			}
-			// Whatever status had printed, each line of it, in order, and
-			// none after the outcome when it printed nothing.
-			wantReportLog(t, res.stderr, succeeded("manual", "none"), got.vars["status"])
+			wantOutcomeLog(t, res.stderr, succeeded("manual", "none"), got.vars["status"])
 			if lines := statusFaultLines(res.stderr, "did not finish"); len(lines) != 1 {
 				t.Errorf("lines saying status did not finish: %q; want one", lines)
 			}
@@ -634,34 +617,31 @@ func TestDeployWritesItsReportWhenStatusRunsPastTheTimeout(t *testing.T) {
 	}
 }
 
-// Criterion 7: in the log, every email of the lines SITE_ADMIN_EMAIL and
-// SITE_ALLOWED_EMAILS keeps its first character and its domain, and a
-// `*@domain` entry is kept; the stored report holds the lines unmasked.
-func TestDeployMasksEmailsInTheLogAndStoresThemWhole(t *testing.T) {
+// The log holds no address of SITE_ADMIN_EMAIL or SITE_ALLOWED_EMAILS, stored
+// or in effect, masked or not; the stored report holds them whole.
+func TestDeployKeepsEmailsOutOfTheLogAndStoresThemWhole(t *testing.T) {
 	t.Parallel()
 	example := readExample(t)
 	cases := []struct {
-		name                       string
-		adminNow, adminStored      string
-		allowedNow, allowedStored  string
-		pairs                      []string // each address in the lines, and its masked form
-		wantInStored, wantInTheLog []string
+		name                      string
+		adminNow, adminStored     string
+		allowedNow, allowedStored string
+		addresses                 []string
+		wantInStored              []string
 	}{
 		{
 			name:     "an exact email, nothing pending",
 			adminNow: "alex.smith@example.com", adminStored: "alex.smith@example.com",
 			allowedNow: "alex.smith@example.com,*@corp.example", allowedStored: "alex.smith@example.com,*@corp.example",
-			pairs:        []string{"alex.smith@example.com", "a***@example.com"},
+			addresses:    []string{"alex.smith@example.com"},
 			wantInStored: []string{"SITE_ADMIN_EMAIL: alex.smith@example.com"},
-			wantInTheLog: []string{"SITE_ADMIN_EMAIL: a***@example.com"},
 		},
 		{
 			name:     "a pending change, old -> new",
 			adminNow: "pat.jones@example.org", adminStored: "alex.smith@example.com",
 			allowedNow: "pat.jones@example.org,keep@example.net", allowedStored: "alex.smith@example.com,*@corp.example,keep@example.net",
-			pairs:        []string{"alex.smith@example.com", "a***@example.com", "pat.jones@example.org", "p***@example.org"},
-			wantInStored: []string{"SITE_ADMIN_EMAIL: pat.jones@example.org -> alex.smith@example.com", "alex.smith@example.com", "*@corp.example", "pat.jones@example.org"},
-			wantInTheLog: []string{"SITE_ADMIN_EMAIL: p***@example.org -> a***@example.com", "a***@example.com", "*@corp.example", "p***@example.org"},
+			addresses:    []string{"alex.smith@example.com", "pat.jones@example.org", "keep@example.net"},
+			wantInStored: []string{"SITE_ADMIN_EMAIL: pat.jones@example.org -> alex.smith@example.com", "*@corp.example"},
 		},
 	}
 	for _, c := range cases {
@@ -684,35 +664,121 @@ func TestDeployMasksEmailsInTheLogAndStoresThemWhole(t *testing.T) {
 					t.Errorf("the stored status %q does not hold %q", got.vars["status"], want)
 				}
 			}
-			for i := 0; i < len(c.pairs); i += 2 {
-				if strings.Contains(res.stderr, c.pairs[i]) {
-					t.Errorf("the log holds the address %s: %q", c.pairs[i], res.stderr)
-				}
-			}
-			var logged []string
-			for _, m := range reportLine.FindAllStringSubmatch(res.stderr, -1) {
-				logged = append(logged, m[1])
-			}
-			for _, want := range c.wantInTheLog {
-				if !slices.ContainsFunc(logged, func(line string) bool { return strings.Contains(line, want) }) {
-					t.Errorf("the log's report lines %q do not hold %q", logged, want)
+			for _, address := range append([]string{"***@"}, c.addresses...) {
+				if strings.Contains(res.stderr, address) {
+					t.Errorf("the log holds %s: %q", address, res.stderr)
 				}
 			}
 			outcome := succeeded("manual", "none")
 			if res.code != 0 {
 				outcome = failedWith(res.code, "manual", "none")
 			}
-			wantReportLogMasking(t, res.stderr, outcome, got.vars["status"], c.pairs...)
+			wantOutcomeLog(t, res.stderr, outcome, got.vars["status"])
 		})
 	}
 }
 
-// statusFaultLines lists the lines of a deploy's log, other than its report
-// and its not-stored line, that speak of status and hold the phrase.
+// After an earlier automatic deploy that failed, status says on standard error
+// how to read that deploy's log: a deploy's own log does not hold that.
+func TestDeployLogHoldsNothingStatusSaysOfAnEarlierDeploy(t *testing.T) {
+	t.Parallel()
+	const hint = "status: the log of that deploy"
+	st := deployStage(t, "check")
+	st.eng.addConfig("nommie-check_automatic-deploy", "2027-03-01T10:20:30Z v2027.2.1\n")
+	st.eng.addContainer("nommie-check-automatic-deploy", container{Status: "exited", Exit: 1, Labels: []string{"nommie.automatic-deploy=v2027.2.1"}})
+	if res := st.runWith([]string{"REGISTRY_TIMEOUT=3"}, "", "status", "check"); !strings.Contains(res.stderr, hint) {
+		t.Fatalf("status: exit %d, stderr %q; want the hint, for the deploy to leave out", res.code, res.stderr)
+	}
+	res := st.deployRun("check", "REGISTRY_TIMEOUT=3")
+	if res.code != 0 {
+		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+	}
+	got := st.wantReport(t, "check", map[string]string{"exit_code": "0"})
+	if want := "last automatic result: failed, exit 1"; !strings.Contains(got.vars["status"], want) {
+		t.Fatalf("the stored status %q does not hold %q", got.vars["status"], want)
+	}
+	if strings.Contains(res.stderr, hint) {
+		t.Errorf("the log holds status's hint: %q", res.stderr)
+	}
+	wantOutcomeLog(t, res.stderr, succeeded("manual", "none"), got.vars["status"])
+}
+
+// holdStatus wraps the stand-in for docker so that `secret ls`, which
+// deploy/scripts/status alone runs, waits until the function returned is
+// called, or for 60 seconds.
+func holdStatus(t *testing.T, st *stage) (release func()) {
+	t.Helper()
+	docker := filepath.Join(st.eng.bin, "docker")
+	if err := os.Rename(docker, docker+"-stand-in"); err != nil {
+		t.Fatal(err)
+	}
+	wrapper := `#!/usr/bin/env bash
+if [ "${1:-} ${2:-}" = "secret ls" ]; then
+  for ((i = 0; i < 600; i++)); do [ -e "$DOCKER_STATE/status-released" ] && break; sleep 0.1; done
+fi
+exec "$0-stand-in" "$@"
+`
+	if err := os.WriteFile(docker, []byte(wrapper), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		if err := os.WriteFile(filepath.Join(st.eng.state, "status-released"), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// The line saying how the deploy ended is logged before status is asked: it
+// is there while status has not answered.
+func TestDeployLogsHowItEndedBeforeStatusAnswers(t *testing.T) {
+	t.Parallel()
+	st := deployStage(t, "local")
+	release := holdStatus(t, st)
+	// The deploy is killed before status is let go or cut off, so a line that
+	// waits for status never arrives.
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	var stderr io.ReadCloser
+	cmd, err := start(func() *exec.Cmd {
+		cmd := exec.CommandContext(ctx, filepath.Join(st.deploy, "scripts", "deploy"), "local")
+		cmd.Dir = st.root
+		cmd.Env = st.env("IMAGE_TAG="+deployTag, "REPORT_TIMEOUT=120")
+		cmd.WaitDelay = 5 * time.Second
+		var err error
+		if stderr, err = cmd.StderrPipe(); err != nil {
+			t.Fatal(err)
+		}
+		return cmd
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var seen strings.Builder
+	scanner := bufio.NewScanner(stderr)
+	for !outcomeLine.MatchString(seen.String()) {
+		if !scanner.Scan() {
+			release()
+			t.Fatalf("no line of how the deploy ended while status had not answered: %v\n%s", cmd.Wait(), seen.String())
+		}
+		seen.WriteString(scanner.Text() + "\n")
+	}
+	release()
+	for scanner.Scan() {
+		seen.WriteString(scanner.Text() + "\n")
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Fatalf("the deploy ended with %v\n%s", err, seen.String())
+	}
+	got := st.wantReport(t, "local", map[string]string{"exit_code": "0"})
+	wantOutcomeLog(t, seen.String(), succeeded("manual", "none"), got.vars["status"])
+}
+
+// statusFaultLines lists the lines of a deploy's log, other than its
+// not-stored line, that speak of status and hold the phrase.
 func statusFaultLines(log, phrase string) []string {
 	var out []string
 	for _, line := range strings.Split(log, "\n") {
-		if reportLine.MatchString(line) || notStored.MatchString(line) {
+		if notStored.MatchString(line) {
 			continue
 		}
 		if strings.Contains(line, "status") && strings.Contains(line, phrase) {
@@ -736,7 +802,7 @@ func TestDeployWritesItsReportWhenStatusEndsNonZero(t *testing.T) {
 				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 			}
 			got := st.wantReport(t, environment, map[string]string{"exit_code": "0", "tag": deployTag})
-			wantReportLog(t, res.stderr, succeeded("manual", "none"), got.vars["status"])
+			wantOutcomeLog(t, res.stderr, succeeded("manual", "none"), got.vars["status"])
 			if lines := statusFaultLines(res.stderr, "exit code 2"); len(lines) != 1 {
 				t.Errorf("lines naming status's exit code 2: %q; want one, in %q", lines, res.stderr)
 			}

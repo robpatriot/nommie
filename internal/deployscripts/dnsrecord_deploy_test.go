@@ -104,10 +104,9 @@ func TestDeployRefusesStoredDNSFaults(t *testing.T) {
 			if res.code == 0 {
 				t.Fatalf("exit 0; stderr %q", res.stderr)
 			}
-			log := withoutReport(res.stderr)
 			for _, n := range f.names {
-				if !strings.Contains(log, n) {
-					t.Errorf("stderr %q does not name %s", log, n)
+				if !strings.Contains(res.stderr, n) {
+					t.Errorf("stderr %q does not name %s", res.stderr, n)
 				}
 			}
 			if calls := st.eng.calls("stack"); len(calls) != 0 {
@@ -134,12 +133,11 @@ func TestDeployNamesTheRecordAloneWhenItIsFaulty(t *testing.T) {
 			if res.code == 0 {
 				t.Fatalf("exit 0; stderr %q", res.stderr)
 			}
-			log := withoutReport(res.stderr)
-			if !strings.Contains(log, recordName) {
-				t.Errorf("stderr %q does not name %s", log, recordName)
+			if !strings.Contains(res.stderr, recordName) {
+				t.Errorf("stderr %q does not name %s", res.stderr, recordName)
 			}
-			if strings.Contains(log, zoneName) {
-				t.Errorf("stderr %q names %s; want the record's fault alone", log, zoneName)
+			if strings.Contains(res.stderr, zoneName) {
+				t.Errorf("stderr %q names %s; want the record's fault alone", res.stderr, zoneName)
 			}
 		})
 	}

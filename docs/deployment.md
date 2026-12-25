@@ -294,8 +294,8 @@ the script's.
    running and the target, and refuse the deploy otherwise, or when the
    database's record cannot be read (`docs/schema.md`, "What a deploy
    refuses"). Nothing but the networks of step 1 has changed by then; a main stack made at step 1 is
-   taken down again, so that refusal's report goes to the deploy's log
-   alone. An image that carries no record is refused at step 0. Then update
+   taken down again, so that refusal's report is not stored. An image that
+   carries no record is refused at step 0. Then update
    Postgres alone and wait until it has settled, and only then run the
    migration job and read its result. Postgres is replaced only when its
    definition changed, its image included; calls then fail for some seconds,
@@ -389,11 +389,10 @@ read the table. The image lets a connection from inside the container, over
 its socket or its own loopback, sign in as any role with no password (`trust`
 rules written when the volume is first set up), so the deployer needs no
 client and no secret. The deploy reads the schema record the same way. Each value is a `psql` variable,
-never part of the statement. The report is printed to the deploy's log
-too, each line marked `report:`, so an automatic deploy's reaches Loki
-with its container's log. There the emails of `SITE_ADMIN_EMAIL` and
-`SITE_ALLOWED_EMAILS` are masked, `alex.smith@example.com` as
-`a***@example.com`; a `*@domain` entry is kept.
+never part of the statement. The deploy's log gets one line, such as
+`succeeded, started by manual, tag <tag>, version <version>`, or
+`failed with exit code 1, ...`, and nothing of what `status` printed, which
+holds emails.
 
 The lock is released before the report is written: the report may take
 longer than the 10 seconds `docker stop` allows before it kills the
