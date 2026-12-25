@@ -109,6 +109,28 @@ Rejected, not to reopen without asking:
 - A client certificate for Grafana: no sign-in from a new machine.
 - Grafana's password form exposed on its own.
 
+### Securing monitoring before Grafana is public
+
+Done with the work above, and before Grafana can be reached from the
+internet:
+
+- **Access to Loki.** Nothing signs in to it (`docs/monitoring.md`), so
+  whatever shares a network with it may read, add and perhaps delete logs.
+  The design settles what Grafana, Alloy and `deploy/scripts/monitoring
+  logs` may each ask of it, how that is enforced, and whether its
+  deletion API is turned off.
+- **Networks with no way out.** Monitoring's `default` and `loki` networks
+  become `internal`, as the site's data network is (ADR 0072), and
+  `scripts/check-environments` requires it. To be proved first: that Loki
+  and Alloy work with no way out, and that Grafana still reaches Google by
+  the network it shares with Caddy. Docker never changes this on a network
+  that exists, so an environment already running monitoring takes it down
+  first.
+- **Whether `default` stays attachable.** It is so only for
+  `deploy/scripts/monitoring logs`.
+- **Alloy's Docker socket.** Whether to build the filtered proxy described
+  under "Future ideas" is decided here.
+
 ### The size of Loki's store
 
 Monitoring does not run on public staging, and is left out of its deploys
