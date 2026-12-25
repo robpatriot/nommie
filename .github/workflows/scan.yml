@@ -1,11 +1,9 @@
 name: Scan
 
-# Looks for known vulnerabilities in the published images and in those the
-# environments run (scripts/scan-images). It blocks no merge and no publish: a
-# fix often exists for a library before any image has it, and a gate would then
-# stop unrelated work. A failed run means something to fix in one of this
-# project's images, or in an outside one something new or an entry of
-# deploy/trivyignore.yaml that is due another look.
+# Looks for known vulnerabilities in the published images
+# (scripts/scan-images). It blocks no merge and no publish: a fix often exists
+# for a library before any image has it, and a gate would then stop unrelated
+# work. A failed run means something to fix in one of this project's images.
 on:
   schedule:
     - cron: '23 5 * * *'

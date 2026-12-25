@@ -1,6 +1,6 @@
 # 69. Outside images are pinned by digest and listed where Dependabot reads
 
-Status: accepted, on 2026-12-24
+Status: accepted, on 2026-12-24; amended on 2026-12-25
 
 ## Context
 A publisher can point a tag at other contents, so an image named by tag
@@ -47,5 +47,6 @@ registry for each image's digest and writes it into the service.
   Postgres restarts it at the next deploy.
 - An update of Go needs a commit by hand on Dependabot's branch.
 - A command that renders the stack or Compose files must set the variables.
-- What is pinned is not therefore safe: the scan (record 70) reports known
-  vulnerabilities.
+- What is pinned is not therefore safe. A known vulnerability in an outside
+  image is reported nowhere: the scan (record 70) reads this project's own
+  images alone, and a fix arrives as its publisher's update.

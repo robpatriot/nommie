@@ -41,7 +41,7 @@ checkout serve local staging, CI and emergencies.
 | `scripts/test e2e` | Resets local staging, starts it with two backends and runs the end-to-end tests: `--deploy` the staging check alone, `--browser` the browser test alone; `--release`, named alone, deploys versions; `--publishing`, named alone, tests the publishing scripts and starts no staging (`docs/testing.md`) |
 | `scripts/check-environments` | Checks that the stacks differ only where they may; `scripts/lint` runs it |
 | `scripts/check-images` | Checks that every image is named by its digest and that the versions agree; `scripts/lint` runs it |
-| `scripts/scan-images` | Looks for known vulnerabilities in the images published and run; the workflow `scan.yml` runs it |
+| `scripts/scan-images` | Looks for known vulnerabilities in the images published; the workflow `scan.yml` runs it |
 | `scripts/check-removals [base]` | Checks that the queries of the highest full version, or of the base named, compile against the schema; `scripts/lint` runs it |
 | `scripts/schema-record` | Prints which earlier versions the working tree's schema serves; `scripts/build-images` runs it (`docs/schema.md`) |
 | `deploy/scripts/serves` | Says whether a deploy's schema serves the backend running and the target; a deploy and the poller run it |
