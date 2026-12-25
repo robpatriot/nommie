@@ -92,6 +92,17 @@ func addressOn(t *testing.T, id, network string) string {
 // start of the container's sandbox id.
 func gatewayAddress(t *testing.T, id string) string {
 	t.Helper()
+	address := gatewayAddressIfAny(t, id)
+	if address == "" {
+		t.Fatalf("%s lists no address of container %s", gatewayBridge, id)
+	}
+	return address
+}
+
+// gatewayAddressIfAny is gatewayAddress, or "" when the bridge lists none for
+// the container.
+func gatewayAddressIfAny(t *testing.T, id string) string {
+	t.Helper()
 	sandbox := addressesOf(t, id).NetworkSettings.SandboxID
 	if len(sandbox) < 12 {
 		t.Fatalf("container %s has the sandbox id %q", id, sandbox)
@@ -100,13 +111,33 @@ func gatewayAddress(t *testing.T, id string) string {
 	for key, c := range describeNetwork(t, gatewayBridge).Containers {
 		if key == name || c.Name == name {
 			address, _, _ := strings.Cut(c.IPv4Address, "/")
-			if address != "" {
-				return address
-			}
+			return address
 		}
 	}
-	t.Fatalf("%s lists no address for %s, of container %s", gatewayBridge, name, id)
 	return ""
+}
+
+// hasDefaultRoute reads the container's IPv4 routes from the kernel, which
+// needs nothing of the image but cat and sends nothing anywhere.
+func hasDefaultRoute(t *testing.T, id string) bool {
+	t.Helper()
+	out := mustDocker(t, "exec", id, "cat", "/proc/net/route")
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	// Without the header this is not the table, and no route in it would
+	// prove nothing.
+	if header := strings.Fields(lines[0]); len(header) < 8 || header[1] != "Destination" || header[7] != "Mask" {
+		t.Fatalf("/proc/net/route of container %s is not a route table:\n%s", id, out)
+	}
+	for _, line := range lines[1:] {
+		fields := strings.Fields(line)
+		if len(fields) < 8 {
+			t.Fatalf("unreadable route of container %s: %q", id, line)
+		}
+		if fields[1] == "00000000" && fields[7] == "00000000" {
+			return true
+		}
+	}
+	return false
 }
 
 // serviceAddress is the service's own address on the network.
@@ -350,9 +381,6 @@ func requireNoNetworkAttachable(t *testing.T) {
 			t.Errorf("%s is attachable", name)
 		}
 	}
-	if !describeNetwork(t, publishNetwork).Internal {
-		t.Errorf("%s is not internal", publishNetwork)
-	}
 
 	suffix, err := randomHex(4)
 	if err != nil {
@@ -368,6 +396,24 @@ func requireNoNetworkAttachable(t *testing.T) {
 	case !strings.Contains(out, "attachable"):
 		t.Errorf("docker run --network %s failed for another reason than the network not being attachable: %v\n%s",
 			dataNetwork, err, out)
+	}
+}
+
+// requireInternalNetworks fails unless the data network and the publish
+// step's are internal, and the edge network and the poller's are not.
+func requireInternalNetworks(t *testing.T) {
+	for _, n := range []struct {
+		name     string
+		internal bool
+	}{
+		{dataNetwork, true},
+		{publishNetwork, true},
+		{edgeNetwork, false},
+		{pollerNetwork, false},
+	} {
+		if got := describeNetwork(t, n.name).Internal; got != n.internal {
+			t.Errorf("%s has internal = %t, want %t", n.name, got, n.internal)
+		}
 	}
 }
 
@@ -448,12 +494,14 @@ func signInStatuses(t *testing.T, container, address string, count int) map[int]
 
 // The site's services share a network only with those they work with, a back
 // end believes the forwarding header only from the network it shares with
-// Caddy, and no network of the site can be joined by hand.
+// Caddy, no network of the site can be joined by hand, and the data network
+// gives a container on it alone no way out.
 func TestSiteNetworksKeepServicesApart(t *testing.T) {
 	requireTwoBackends(t)
 
 	t.Run("each container is on its service's networks alone", requireEachOnItsNetworks)
 	t.Run("no network can be joined by hand", requireNoNetworkAttachable)
+	t.Run("the data and publish networks alone are internal", requireInternalNetworks)
 	t.Run("the backends trust the edge network's range", requireBackendsTrustTheEdgeRange)
 
 	probes := startProbes(t, dataNetwork, edgeNetwork, pollerNetwork, publishNetwork)
@@ -484,9 +532,29 @@ func TestSiteNetworksKeepServicesApart(t *testing.T) {
 		})
 	})
 
+	t.Run("a container on the data network alone has no way out", func(t *testing.T) {
+		for _, c := range []struct{ what, id string }{
+			{"Postgres", postgres},
+			{"a container on " + dataNetwork, probes[dataNetwork]},
+		} {
+			if hasDefaultRoute(t, c.id) {
+				t.Errorf("%s has a default route", c.what)
+			}
+			if address := gatewayAddressIfAny(t, c.id); address != "" {
+				t.Errorf("%s has the address %s on %s", c.what, address, gatewayBridge)
+			}
+		}
+		// The controls: that a way out is seen where there is one.
+		if !hasDefaultRoute(t, probes[edgeNetwork]) {
+			t.Errorf("a container on %s has no default route", edgeNetwork)
+		}
+		for _, id := range backends {
+			gatewayAddress(t, id)
+		}
+	})
+
 	t.Run("Postgres is reached only from the data network", func(t *testing.T) {
 		tried := append([]reach{{host: "postgres"}}, postgresByAddress...)
-		tried = append(tried, reach{gatewayAddress(t, postgres), postgresPortNo})
 		all := []attempts{{"Caddy's container", runningContainer(t, caddyService), tried}}
 		for _, network := range []string{edgeNetwork, pollerNetwork, publishNetwork} {
 			all = append(all, attempts{"a container on " + network, probes[network], tried})
