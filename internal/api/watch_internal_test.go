@@ -74,7 +74,7 @@ func (l levels) Handle(_ context.Context, r slog.Record) error {
 
 func TestAMessageThatCouldNotBeSentIsACancelledCall(t *testing.T) {
 	log := levels{seen: map[string]slog.Level{}}
-	in := NewInterceptor(slog.New(log), 1, 1)
+	in := NewInterceptor(slog.New(log), nil, 1, 1)
 	err := in.fail(t.Context(), connect.Spec{Procedure: "/x"}, sendError(io.ErrClosedPipe))
 	if connect.CodeOf(err) != connect.CodeCanceled {
 		t.Errorf("answered %v, want canceled", err)

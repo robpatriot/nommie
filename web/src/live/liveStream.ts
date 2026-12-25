@@ -67,7 +67,9 @@ type Outcome =
  *   back-off is left as it was: the silence was itself the wait, longer
  *   than the back-off's cap, so there is no tight loop to guard against.
  * - A stream the server ends cleanly is opened again at once: the server
- *   is stopping. One that ended before its first message is retried after
+ *   is stopping, or the stream's session has ended. For the second, the new
+ *   request carries the cookie the browser holds by then: refused, the
+ *   person is signed out; accepted, the page carries on. One that ended before its first message is retried after
  *   the back-off instead, so a server closing every stream at once cannot
  *   cause a tight loop.
  * - After a failure it waits by the back-off, which starts again only when

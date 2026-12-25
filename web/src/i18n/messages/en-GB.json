@@ -313,7 +313,8 @@
       "pauseMs": "Pause length saved",
       "pauseBetweenTricks": "Pause after each trick saved",
       "pauseAtRoundEnd": "Pause at round end saved"
-    }
+    },
+    "signedOutElsewhere": "Signed out everywhere else"
   },
   "table": {
     "seats": "Players",
@@ -557,6 +558,16 @@
       "invalid": "Enter a number of seconds from 0 to 10, with at most one decimal place.",
       "betweenTricks": "Pause after each trick",
       "atRoundEnd": "Pause at the end of each round"
+    },
+    "signOutElsewhere": {
+      "kicker": "Account",
+      "title": "Signed-in devices",
+      "description": "Left yourself signed in somewhere, or lost a device? Sign out of every other browser at once. You’ll stay signed in here.",
+      "button": "Sign out everywhere else",
+      "working": "Signing out…",
+      "confirmTitle": "Sign out everywhere else?",
+      "confirmBody": "Every other browser you’re signed in on will be signed out. You’ll stay signed in here, and your games are kept.",
+      "cancel": "Cancel"
     }
   },
   "history": {

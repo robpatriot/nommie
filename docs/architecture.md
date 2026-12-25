@@ -163,11 +163,12 @@ Go packages, in `internal/`, from the rules outwards:
 | `admin` | What an admin does: searching users, granting and revoking the role, reading the audit log and the last deploy's report |
 | `aiturns` | Has AI moves made when one is due |
 | `notify` | Announcements between processes, over `LISTEN/NOTIFY` |
+| `openstreams` | The list of the streams a process holds open: how many each user and address has, and ending those whose session has ended |
 | `gamestream`, `userstream`, `lobbystream`, `liveness` | What each stream sends and when, and what they share |
 | `api` | Everything under `/api/`: handlers, the interceptor, wire conversion |
 | `apierror` | The one error type the API answers with, and its codes |
 | `auth` | Sign-in, sessions, the user of a request |
-| `ratelimit` | Rate limits by network address, and the count of what each key holds open |
+| `ratelimit` | Rate limits by network address |
 | `config` | The only reader of the environment |
 | `trace` | Trace ids and the log handler that adds them |
 | `simulator` | The simulator's games and records |

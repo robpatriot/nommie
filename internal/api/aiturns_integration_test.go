@@ -152,6 +152,7 @@ func (e *aiEnv) serve(turns api.AITurns) (nommiev1connect.GameServiceClient, str
 		Games:    e.svc,
 		Notifier: e.rec,
 		AITurns:  turns,
+		Streams:  uncheckedStreams(),
 		Limits:   api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
 	})
 	srv := start(e.t, h)

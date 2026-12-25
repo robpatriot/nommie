@@ -113,7 +113,8 @@ Each step gives:
 - **Start at:** `internal/notify/notify.go`, announcements between
   processes over `LISTEN/NOTIFY`; `internal/gamestream/gamestream.go`, then
   `userstream` and `lobbystream`; `internal/liveness`, what they share;
-  `internal/api/watch.go` and `snapshot.go`, the thin layer over them.
+  `internal/api/watch.go` and `snapshot.go`, the thin layer over them;
+  `internal/openstreams`, which ends them with their session.
 - **See it work:** `scripts/test backend --unit -- ./internal/gamestream`; open one
   game in two browser windows of the running app.
 

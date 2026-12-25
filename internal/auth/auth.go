@@ -27,7 +27,9 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/robpatriot/nommie/internal/account"
+	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/nametext"
+	"github.com/robpatriot/nommie/internal/notify"
 	"github.com/robpatriot/nommie/internal/storage"
 )
 
@@ -204,7 +206,7 @@ func (s *Service) SignIn(ctx context.Context, identity Identity, now time.Time, 
 		}
 
 		if replaces != "" {
-			if err := storage.DeleteSession(ctx, tx, hashToken(replaces)); err != nil {
+			if err := endSession(ctx, tx, hashToken(replaces)); err != nil {
 				return err
 			}
 		}
@@ -241,7 +243,7 @@ func (s *Service) Authenticate(ctx context.Context, token string, now time.Time)
 	if err != nil {
 		return storage.User{}, fmt.Errorf("authenticating: %w", err)
 	}
-	if !now.Before(session.ExpiresAt) || !now.Before(session.LastSeenAt.Add(IdleLifetime)) {
+	if ended(session.SessionTimes, now) {
 		return storage.User{}, ErrSignedOut
 	}
 	if now.Sub(session.LastSeenAt) >= TouchInterval {
@@ -253,30 +255,126 @@ func (s *Service) Authenticate(ctx context.Context, token string, now time.Time)
 	return session.User, nil
 }
 
+// ended reports whether a session with the times has ended by now: the one
+// rule that says so, for a request and for an open stream alike.
+func ended(times storage.SessionTimes, now time.Time) bool {
+	return !now.Before(times.ExpiresAt) || !now.Before(times.LastSeenAt.Add(IdleLifetime))
+}
+
+// Ended returns those of the sessions that have ended by now, by the rule of
+// Authenticate: one that is not stored has. It records none as used. An
+// error means the answer is not known for any of them.
+func (s *Service) Ended(ctx context.Context, sessions []storage.TokenHash, now time.Time) ([]storage.TokenHash, error) {
+	times, err := storage.SessionTimesOf(ctx, s.pool, sessions)
+	if err != nil {
+		return nil, fmt.Errorf("looking for ended sessions: %w", err)
+	}
+	var over []storage.TokenHash
+	for _, session := range sessions {
+		if t, stored := times[session]; !stored || ended(t, now) {
+			over = append(over, session)
+		}
+	}
+	return over, nil
+}
+
 // SignOut ends the session with the token. Ending one that does not exist
 // is no error.
 func (s *Service) SignOut(ctx context.Context, token string) error {
 	if token == "" {
 		return nil
 	}
-	if err := storage.DeleteSession(ctx, s.pool, hashToken(token)); err != nil {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		return endSession(ctx, tx, hashToken(token))
+	})
+	if err != nil {
 		return fmt.Errorf("signing out: %w", err)
 	}
 	return nil
 }
 
+// endSession deletes the session, if it is stored, and announces its end.
+func endSession(ctx context.Context, tx pgx.Tx, session storage.TokenHash) error {
+	user, deleted, err := storage.DeleteSession(ctx, tx, session)
+	if err != nil || !deleted {
+		return err
+	}
+	return notify.SessionsEnded(ctx, tx, user)
+}
+
+// Renew gives the user a second session beside the one given, and returns
+// its token and when it ends however much it is used, which is when the one
+// given does: renewing never makes a session outlast its AbsoluteLifetime.
+// The one given goes on. It returns ErrSignedOut when that has ended by now.
+func (s *Service) Renew(ctx context.Context, user engine.PlayerID, session storage.TokenHash, now time.Time) (string, time.Time, error) {
+	token, hash, err := newToken()
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	var expiresAt time.Time
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		current, err := lockSession(ctx, tx, user, session, now)
+		if err != nil {
+			return err
+		}
+		expiresAt = current.ExpiresAt
+		return storage.CreateSession(ctx, tx, hash, user, now, expiresAt)
+	})
+	if err != nil {
+		return "", time.Time{}, fmt.Errorf("renewing a session: %w", err)
+	}
+	s.log.InfoContext(ctx, "renewed a session", "user_id", int64(user))
+	return token, expiresAt, nil
+}
+
+// SignOutElsewhere ends every session of the user but the one given. It
+// returns ErrSignedOut, and ends none, when that one has ended by now.
+func (s *Service) SignOutElsewhere(ctx context.Context, user engine.PlayerID, session storage.TokenHash, now time.Time) error {
+	var deleted int64
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := lockSession(ctx, tx, user, session, now); err != nil {
+			return err
+		}
+		var err error
+		if deleted, err = storage.DeleteOtherSessions(ctx, tx, user, session); err != nil || deleted == 0 {
+			return err
+		}
+		return notify.SessionsEnded(ctx, tx, user)
+	})
+	if err != nil {
+		return fmt.Errorf("signing out elsewhere: %w", err)
+	}
+	s.log.InfoContext(ctx, "signed out elsewhere", "user_id", int64(user), "sessions", deleted)
+	return nil
+}
+
+// lockSession locks the user and returns the session, or ErrSignedOut when it
+// has ended by now. The lock keeps Renew and SignOutElsewhere apart: without
+// it, a stolen session being renewed as its owner signs out everywhere else
+// could leave a new session that the deletion never saw.
+func lockSession(ctx context.Context, tx pgx.Tx, user engine.PlayerID, session storage.TokenHash, now time.Time) (storage.Session, error) {
+	if err := storage.LockUser(ctx, tx, user); err != nil {
+		return storage.Session{}, err
+	}
+	current, err := storage.SessionByTokenHash(ctx, tx, session)
+	if errors.Is(err, storage.ErrNoSession) || (err == nil && ended(current.SessionTimes, now)) {
+		return storage.Session{}, ErrSignedOut
+	}
+	return current, err
+}
+
 // newToken returns a new session token and the hash it is stored under. The
 // token is 256 random bits: knowing it is the whole proof of the session.
-func newToken() (string, [storage.TokenHashSize]byte, error) {
+func newToken() (string, storage.TokenHash, error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
-		return "", [storage.TokenHashSize]byte{}, fmt.Errorf("drawing a session token: %w", err)
+		return "", storage.TokenHash{}, fmt.Errorf("drawing a session token: %w", err)
 	}
 	token := base64.RawURLEncoding.EncodeToString(raw)
 	return token, hashToken(token), nil
 }
 
-func hashToken(token string) [storage.TokenHashSize]byte {
+func hashToken(token string) storage.TokenHash {
 	return sha256.Sum256([]byte(token))
 }
 

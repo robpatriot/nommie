@@ -313,7 +313,8 @@
       "pauseMs": "Pausendauer gespeichert",
       "pauseBetweenTricks": "Pause nach jedem Stich gespeichert",
       "pauseAtRoundEnd": "Pause am Rundenende gespeichert"
-    }
+    },
+    "signedOutElsewhere": "Überall sonst abgemeldet"
   },
   "table": {
     "seats": "Spieler",
@@ -557,6 +558,16 @@
       "invalid": "Gib eine Zahl von 0 bis 10 Sekunden mit höchstens einer Nachkommastelle ein.",
       "betweenTricks": "Pause nach jedem Stich",
       "atRoundEnd": "Pause am Ende jeder Runde"
+    },
+    "signOutElsewhere": {
+      "kicker": "Konto",
+      "title": "Angemeldete Geräte",
+      "description": "Irgendwo angemeldet geblieben oder ein Gerät verloren? Melde dich in allen anderen Browsern auf einmal ab. Hier bleibst du angemeldet.",
+      "button": "Überall sonst abmelden",
+      "working": "Abmeldung …",
+      "confirmTitle": "Überall sonst abmelden?",
+      "confirmBody": "Du wirst in allen anderen Browsern abgemeldet, in denen du angemeldet bist. Hier bleibst du angemeldet, und deine Spiele bleiben erhalten.",
+      "cancel": "Abbrechen"
     }
   },
   "history": {

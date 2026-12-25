@@ -23,6 +23,7 @@ import (
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
 	"github.com/robpatriot/nommie/internal/lobbystream"
 	"github.com/robpatriot/nommie/internal/notify"
+	"github.com/robpatriot/nommie/internal/openstreams"
 	"github.com/robpatriot/nommie/internal/ratelimit"
 )
 
@@ -77,9 +78,11 @@ func newProxiedEnv(t *testing.T, limits api.Limits) *proxiedEnv {
 	n := notify.New(s.acc.pool, discard())
 	games := gameservice.New(s.acc.pool, discard(), nil)
 	lobby := lobbystream.New(games, n, s.stopping, discard())
+	streams := openstreams.New(s.acc.svc, n, discard())
 	ctx, cancel := context.WithCancel(context.Background())
 	var running sync.WaitGroup
 	running.Go(func() { n.Listen(ctx) })
+	running.Go(func() { streams.Run(ctx) })
 	running.Go(func() { lobby.Run(ctx) })
 	t.Cleanup(func() {
 		cancel()
@@ -94,6 +97,7 @@ func newProxiedEnv(t *testing.T, limits api.Limits) *proxiedEnv {
 		Notifier: n,
 		AITurns:  noAITurns{},
 		Lobby:    lobby,
+		Streams:  streams,
 		Stopping: s.stopping,
 		Proxies:  privateProxies(t),
 		Limits:   limits,
@@ -447,7 +451,7 @@ func TestAStreamThatFailsOrPanicsFreesItsPlaces(t *testing.T) {
 				ran <- struct{}{}
 				return c.end()
 			})
-			srv := serveStream(t, impl, api.NewInterceptor(discard(), 1, 1), a.front())
+			srv := serveStream(t, impl, api.NewInterceptor(discard(), uncheckedStreams(), 1, 1), a.front())
 			for i := range 3 {
 				_, err := callStream(t, srv.URL, srv.Client(), cookie(token))
 				if c.want != 0 && connect.CodeOf(err) != c.want {

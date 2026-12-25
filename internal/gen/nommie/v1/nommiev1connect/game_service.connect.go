@@ -95,7 +95,8 @@ type GameServiceClient interface {
 	// WatchGame sends the game as the caller may see it, now and after every
 	// change, until the caller closes the stream. Anyone signed in may watch
 	// any game. A stream the server ends without an error is to be opened
-	// again at once: the server is stopping.
+	// again at once: the server is stopping, or the caller's session has ended,
+	// and the new request's own session says whether they are signed in.
 	WatchGame(context.Context, *connect.Request[v1.WatchGameRequest]) (*connect.ServerStreamForClient[v1.WatchGameResponse], error)
 	// JoinGame takes the lowest free seat of an unstarted game.
 	JoinGame(context.Context, *connect.Request[v1.JoinGameRequest]) (*connect.Response[v1.JoinGameResponse], error)
@@ -398,7 +399,8 @@ type GameServiceHandler interface {
 	// WatchGame sends the game as the caller may see it, now and after every
 	// change, until the caller closes the stream. Anyone signed in may watch
 	// any game. A stream the server ends without an error is to be opened
-	// again at once: the server is stopping.
+	// again at once: the server is stopping, or the caller's session has ended,
+	// and the new request's own session says whether they are signed in.
 	WatchGame(context.Context, *connect.Request[v1.WatchGameRequest], *connect.ServerStream[v1.WatchGameResponse]) error
 	// JoinGame takes the lowest free seat of an unstarted game.
 	JoinGame(context.Context, *connect.Request[v1.JoinGameRequest]) (*connect.Response[v1.JoinGameResponse], error)

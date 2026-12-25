@@ -25,6 +25,7 @@ import (
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
 	"github.com/robpatriot/nommie/internal/lobbystream"
 	"github.com/robpatriot/nommie/internal/notify"
+	"github.com/robpatriot/nommie/internal/openstreams"
 	"github.com/robpatriot/nommie/internal/ratelimit"
 )
 
@@ -64,9 +65,11 @@ func (s *streamEnv) serve(log *slog.Logger) (nommiev1connect.GameServiceClient, 
 	n := notify.New(s.acc.pool, discard())
 	games := gameservice.New(s.acc.pool, discard(), nil)
 	lobby := lobbystream.New(games, n, s.stopping, discard())
+	streams := openstreams.New(s.acc.svc, n, discard())
 	ctx, cancel := context.WithCancel(context.Background())
 	var running sync.WaitGroup
 	running.Go(func() { n.Listen(ctx) })
+	running.Go(func() { streams.Run(ctx) })
 	running.Go(func() { lobby.Run(ctx) })
 	s.t.Cleanup(func() {
 		cancel()
@@ -81,6 +84,7 @@ func (s *streamEnv) serve(log *slog.Logger) (nommiev1connect.GameServiceClient, 
 		Notifier: n,
 		AITurns:  noAITurns{},
 		Lobby:    lobby,
+		Streams:  streams,
 		Stopping: s.stopping,
 		Limits:   s.limits,
 	})

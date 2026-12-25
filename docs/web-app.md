@@ -28,7 +28,8 @@ if its own is taken.
 
 `createApp` in `web/src/app/createApp.tsx` is the one way the app starts. It
 is handed how calls reach the server (a Connect transport), the page's build
-id (`""` for none), the call that ends the session, the browser's languages,
+id (`""` for none), the calls that end the session and the person's other
+sessions, the browser's languages,
 and optionally where the address is kept, the storage for the settings' copy,
 the device's colour scheme and the read of the published page's build id.
 `main.tsx` hands it the network's; a test hands it the fake server's (see
@@ -42,7 +43,7 @@ clients, the session, the settings (`docs/settings.md`, read with
 toasts, the offer to reload (`useUpdate()`), the app's clock, the connections' state,
 the games' registry, the lobby's lists, the games waiting on the person,
 `retried`, which makes a call of a paged list until it is answered (see
-"Paged lists"), and the sign-out call (`docs/live-state.md` has the live ones). The app's
+"Paged lists"), and the sign-out calls (`docs/live-state.md` has the live ones). The app's
 clock (`Clock` in `web/src/live/clock.ts`) is the one source of the time,
 `now()`, as of its timers: a test hands in a fake.
 
@@ -169,6 +170,11 @@ the focus to its button; opening one closes the other.
 disabled, and calling once however often pressed. Once the session has
 ended the person sees sign-in at the same address; if it could not be
 ended, an error toast says why and the button can be used again.
+
+"Sign out everywhere else" is on the settings page (`docs/settings.md`). A
+session can also end elsewhere: its streams then end, the page opens them
+again, and it shows sign-in if the browser's cookie is refused
+(`docs/live-state.md`).
 
 The header gives way by the room its row has, at no set width: the trail
 goes first, as its box takes only what is left over; then the word

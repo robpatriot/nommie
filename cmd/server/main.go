@@ -25,6 +25,7 @@ import (
 	"github.com/robpatriot/nommie/internal/gameservice"
 	"github.com/robpatriot/nommie/internal/lobbystream"
 	"github.com/robpatriot/nommie/internal/notify"
+	"github.com/robpatriot/nommie/internal/openstreams"
 	"github.com/robpatriot/nommie/internal/storage/migrations"
 	"github.com/robpatriot/nommie/internal/trace"
 )
@@ -85,7 +86,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 		return err
 	}
 
-	// The listener for game changes runs until this function returns, and
+	// The listener for announcements runs until this function returns, and
 	// is waited for before the pool it draws on is closed.
 	ctx, cancel := context.WithCancel(ctx)
 	var background sync.WaitGroup
@@ -93,6 +94,8 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	defer cancel()
 	notifier := notify.New(pool, log)
 	background.Go(func() { notifier.Listen(ctx) })
+	streams := openstreams.New(authn, notifier, log)
+	background.Go(func() { streams.Run(ctx) })
 
 	games := gameservice.New(pool, log, nil)
 	aiTurns := aiturns.New(games, notifier, log)
@@ -117,6 +120,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 		Notifier: notifier,
 		AITurns:  aiTurns,
 		Lobby:    lobby,
+		Streams:  streams,
 		Stopping: stopping,
 		Proxies:  cfg.TrustedProxies,
 		Limits:   serverLimits(cfg.SignInBurst),

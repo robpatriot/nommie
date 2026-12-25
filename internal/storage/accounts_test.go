@@ -301,7 +301,7 @@ func TestDeleteSession(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := storage.DeleteSession(t.Context(), tx, hashOf("a")); err != nil {
+	if _, _, err := storage.DeleteSession(t.Context(), tx, hashOf("a")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := storage.SessionByTokenHash(t.Context(), tx, hashOf("a")); !errors.Is(err, storage.ErrNoSession) {
@@ -310,7 +310,7 @@ func TestDeleteSession(t *testing.T) {
 	if _, err := storage.SessionByTokenHash(t.Context(), tx, hashOf("b")); err != nil {
 		t.Errorf("another session: %v", err)
 	}
-	if err := storage.DeleteSession(t.Context(), tx, hashOf("a")); err != nil {
+	if _, _, err := storage.DeleteSession(t.Context(), tx, hashOf("a")); err != nil {
 		t.Errorf("deleting a session that does not exist: %v", err)
 	}
 	if n := queryInt(t, tx, "SELECT count(*) FROM users"); n != 1 {

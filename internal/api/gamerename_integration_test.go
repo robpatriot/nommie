@@ -324,6 +324,7 @@ func newRenameEnv(t *testing.T) (*gameEnv, *renameNotifier) {
 		Games:    gameservice.New(acc.pool, discard(), nil),
 		Notifier: notifier,
 		AITurns:  noAITurns{},
+		Streams:  uncheckedStreams(),
 		Limits:   api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
 	}))
 	base := srv.URL + api.Prefix

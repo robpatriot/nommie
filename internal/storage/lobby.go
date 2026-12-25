@@ -2,7 +2,6 @@ package storage
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -80,12 +79,8 @@ func LiveGames(ctx context.Context, tx pgx.Tx, user engine.PlayerID) (int, error
 	// Two statements, not one: each sees what had committed when it began,
 	// so only a count that begins once the lock is held sees what the
 	// lock's last holder wrote.
-	_, err := db.New(tx).LockUser(ctx, int64(user))
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = ErrNoUser
-	}
-	if err != nil {
-		return 0, fmt.Errorf("locking user %d: %w", user, err)
+	if err := LockUser(ctx, tx, user); err != nil {
+		return 0, err
 	}
 	count, err := db.New(tx).CountLiveGames(ctx, pgtype.Int8{Int64: int64(user), Valid: true})
 	if err != nil {

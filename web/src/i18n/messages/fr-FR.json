@@ -313,7 +313,8 @@
       "pauseMs": "Durée de pause enregistrée",
       "pauseBetweenTricks": "Pause après chaque pli enregistrée",
       "pauseAtRoundEnd": "Pause en fin de manche enregistrée"
-    }
+    },
+    "signedOutElsewhere": "Déconnexion effectuée partout ailleurs"
   },
   "table": {
     "seats": "Joueurs",
@@ -557,6 +558,16 @@
       "invalid": "Saisissez un nombre de secondes de 0 à 10, avec au plus une décimale.",
       "betweenTricks": "Pause après chaque pli",
       "atRoundEnd": "Pause à la fin de chaque manche"
+    },
+    "signOutElsewhere": {
+      "kicker": "Compte",
+      "title": "Appareils connectés",
+      "description": "Vous êtes resté connecté quelque part, ou vous avez perdu un appareil ? Déconnectez-vous de tous les autres navigateurs en une fois. Vous resterez connecté ici.",
+      "button": "Se déconnecter partout ailleurs",
+      "working": "Déconnexion…",
+      "confirmTitle": "Se déconnecter partout ailleurs ?",
+      "confirmBody": "Vous serez déconnecté de tous les autres navigateurs où vous êtes connecté. Vous resterez connecté ici, et vos parties sont conservées.",
+      "cancel": "Annuler"
     }
   },
   "history": {

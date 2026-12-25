@@ -116,6 +116,20 @@ func SetUserAdmin(ctx context.Context, tx pgx.Tx, id engine.PlayerID, admin bool
 	return nil
 }
 
+// LockUser makes every other transaction that calls it for the user wait
+// until this one ends. What was read before it may have changed while it
+// waited, so read after it. It returns ErrNoUser when there is no such user.
+func LockUser(ctx context.Context, tx pgx.Tx, user engine.PlayerID) error {
+	_, err := db.New(tx).LockUser(ctx, int64(user))
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = ErrNoUser
+	}
+	if err != nil {
+		return fmt.Errorf("locking user %d: %w", user, err)
+	}
+	return nil
+}
+
 // LockAdmins makes every other transaction that calls it wait until this one
 // ends. Call it before deciding anything from AdminExists, so that two
 // transactions cannot both decide from the same answer.
@@ -138,18 +152,27 @@ func AdminExists(ctx context.Context, tx pgx.Tx) (bool, error) {
 // TokenHashSize is the length of a session's token hash, a SHA-256.
 const TokenHashSize = 32
 
-// Session is a stored session with its user.
-type Session struct {
-	User      User
-	CreatedAt time.Time
+// TokenHash is what a session is stored under. It is an alias, so that a
+// package need not import this one to handle it.
+type TokenHash = [TokenHashSize]byte
+
+// SessionTimes holds what decides whether a session has ended.
+type SessionTimes struct {
 	// LastSeenAt is when the session was last recorded as used.
 	LastSeenAt time.Time
 	// ExpiresAt is when the session ends however much it is used.
 	ExpiresAt time.Time
 }
 
+// Session is a stored session with its user.
+type Session struct {
+	User      User
+	CreatedAt time.Time
+	SessionTimes
+}
+
 // CreateSession stores a session that begins, and was last used, at now.
-func CreateSession(ctx context.Context, tx pgx.Tx, tokenHash [TokenHashSize]byte, user engine.PlayerID, now, expiresAt time.Time) error {
+func CreateSession(ctx context.Context, tx pgx.Tx, tokenHash TokenHash, user engine.PlayerID, now, expiresAt time.Time) error {
 	err := db.New(tx).InsertSession(ctx, db.InsertSessionParams{
 		TokenHash: tokenHash[:],
 		UserID:    int64(user),
@@ -164,7 +187,7 @@ func CreateSession(ctx context.Context, tx pgx.Tx, tokenHash [TokenHashSize]byte
 
 // SessionByTokenHash returns the session with the token hash, or
 // ErrNoSession. It does not judge whether the session has ended.
-func SessionByTokenHash(ctx context.Context, conn Conn, tokenHash [TokenHashSize]byte) (Session, error) {
+func SessionByTokenHash(ctx context.Context, conn Conn, tokenHash TokenHash) (Session, error) {
 	row, err := db.New(conn).SessionByTokenHash(ctx, tokenHash[:])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Session{}, ErrNoSession
@@ -179,15 +202,14 @@ func SessionByTokenHash(ctx context.Context, conn Conn, tokenHash [TokenHashSize
 			DisplayName: row.DisplayName,
 			Admin:       row.IsAdmin,
 		},
-		CreatedAt:  row.CreatedAt.Time,
-		LastSeenAt: row.LastSeenAt.Time,
-		ExpiresAt:  row.ExpiresAt.Time,
+		CreatedAt:    row.CreatedAt.Time,
+		SessionTimes: SessionTimes{LastSeenAt: row.LastSeenAt.Time, ExpiresAt: row.ExpiresAt.Time},
 	}, nil
 }
 
 // TouchSession records that a session was used at now. It never moves the
 // time backwards, and a session that does not exist is left alone.
-func TouchSession(ctx context.Context, conn Conn, tokenHash [TokenHashSize]byte, now time.Time) error {
+func TouchSession(ctx context.Context, conn Conn, tokenHash TokenHash, now time.Time) error {
 	err := db.New(conn).TouchSession(ctx, db.TouchSessionParams{TokenHash: tokenHash[:], LastSeenAt: timestamp(now)})
 	if err != nil {
 		return fmt.Errorf("recording the use of a session: %w", err)
@@ -195,12 +217,47 @@ func TouchSession(ctx context.Context, conn Conn, tokenHash [TokenHashSize]byte,
 	return nil
 }
 
-// DeleteSession ends a session. Ending one that does not exist is no error.
-func DeleteSession(ctx context.Context, conn Conn, tokenHash [TokenHashSize]byte) error {
-	if err := db.New(conn).DeleteSession(ctx, tokenHash[:]); err != nil {
-		return fmt.Errorf("deleting a session: %w", err)
+// DeleteSession ends a session and returns the user whose it was. deleted is
+// false, and there is no user, when there was no such session, which is no
+// error.
+func DeleteSession(ctx context.Context, conn Conn, tokenHash TokenHash) (user engine.PlayerID, deleted bool, err error) {
+	id, err := db.New(conn).DeleteSession(ctx, tokenHash[:])
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, false, nil
 	}
-	return nil
+	if err != nil {
+		return 0, false, fmt.Errorf("deleting a session: %w", err)
+	}
+	return engine.PlayerID(id), true, nil
+}
+
+// DeleteOtherSessions ends every session of the user but the one with the
+// token hash keep, and returns how many it ended.
+func DeleteOtherSessions(ctx context.Context, conn Conn, user engine.PlayerID, keep TokenHash) (int64, error) {
+	deleted, err := db.New(conn).DeleteOtherSessions(ctx, db.DeleteOtherSessionsParams{UserID: int64(user), Keep: keep[:]})
+	if err != nil {
+		return 0, fmt.Errorf("deleting the other sessions of user %d: %w", user, err)
+	}
+	return deleted, nil
+}
+
+// SessionTimesOf returns the times of the sessions with the token hashes. A
+// session that does not exist is left out. It does not judge whether one has
+// ended.
+func SessionTimesOf(ctx context.Context, conn Conn, tokenHashes []TokenHash) (map[TokenHash]SessionTimes, error) {
+	hashes := make([][]byte, len(tokenHashes))
+	for i := range tokenHashes {
+		hashes[i] = tokenHashes[i][:]
+	}
+	rows, err := db.New(conn).SessionTimes(ctx, hashes)
+	if err != nil {
+		return nil, fmt.Errorf("reading the times of sessions: %w", err)
+	}
+	times := make(map[TokenHash]SessionTimes, len(rows))
+	for _, row := range rows {
+		times[TokenHash(row.TokenHash)] = SessionTimes{LastSeenAt: row.LastSeenAt.Time, ExpiresAt: row.ExpiresAt.Time}
+	}
+	return times, nil
 }
 
 // DeleteEndedSessions removes every session that expired at or before now,
