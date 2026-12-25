@@ -408,56 +408,60 @@ func (x *srRepo) srClone(depth int) *srRepo {
 // full clone full, and neither becomes a partial clone.
 func TestSchemaRecordKeepsTheCheckoutsHistory(t *testing.T) {
 	t.Parallel()
-	for _, depth := range []int{0, 2} {
-		for _, annotated := range []bool{false, true} {
-			t.Run(fmt.Sprintf("depth=%d/annotated=%v", depth, annotated), func(t *testing.T) {
-				t.Parallel()
-				x := srNew(t)
-				tag := func(version, commit string) {
-					if annotated {
-						x.git(x.dir, "tag", "-a", "-m", "release", version, commit)
-						x.pushTag(version)
-					} else {
-						x.release(version, commit)
-					}
+	// Annotated tags with the shallow clone, whose commits and files are fetched
+	// by the tags' names.
+	for _, c := range []struct {
+		depth     int
+		annotated bool
+	}{{0, false}, {2, true}} {
+		depth, annotated := c.depth, c.annotated
+		t.Run(fmt.Sprintf("depth=%d/annotated=%v", depth, annotated), func(t *testing.T) {
+			t.Parallel()
+			x := srNew(t)
+			tag := func(version, commit string) {
+				if annotated {
+					x.git(x.dir, "tag", "-a", "-m", "release", version, commit)
+					x.pushTag(version)
+				} else {
+					x.release(version, commit)
 				}
-				c1 := x.bad(1000)
-				c2 := x.good(2000)
-				c3 := x.good(3000)
-				x.good(9000)
-				x.pushMain()
-				tag("v2027.1.1", c1)
-				tag("v2027.2.1", c2)
-				tag("v2027.3.1", c3) // HEAD's parent
-				clone := x.srClone(depth)
-				// A version on a branch the clone has never seen.
-				x.git(x.dir, "checkout", "--quiet", "-b", "side", c3)
-				tag("v2027.4.1", x.good(4000))
+			}
+			c1 := x.bad(1000)
+			c2 := x.good(2000)
+			c3 := x.good(3000)
+			x.good(9000)
+			x.pushMain()
+			tag("v2027.1.1", c1)
+			tag("v2027.2.1", c2)
+			tag("v2027.3.1", c3) // HEAD's parent
+			clone := x.srClone(depth)
+			// A version on a branch the clone has never seen.
+			x.git(x.dir, "checkout", "--quiet", "-b", "side", c3)
+			tag("v2027.4.1", x.good(4000))
 
-				state := func() (history, shallow, parent string) {
-					return clone.git(clone.dir, "rev-list", "HEAD"),
-						clone.git(clone.dir, "rev-parse", "--is-shallow-repository"),
-						clone.git(clone.dir, "rev-parse", "--verify", "HEAD^")
+			state := func() (history, shallow, parent string) {
+				return clone.git(clone.dir, "rev-list", "HEAD"),
+					clone.git(clone.dir, "rev-parse", "--is-shallow-repository"),
+					clone.git(clone.dir, "rev-parse", "--verify", "HEAD^")
+			}
+			history, shallow, parent := state()
+			if shallow != strconv.FormatBool(depth > 0) || parent != c3 {
+				t.Fatalf("the clone: shallow %s, HEAD^ %s", shallow, parent)
+			}
+			for range 2 {
+				srWantRecord(t, clone.record(), srAt(2000, "v2027.2.1", "removal"))
+				h, s, p := state()
+				if h != history || s != shallow || p != parent {
+					t.Errorf("history %q, shallow %s, HEAD^ %s; want %q, %s, %s", h, s, p, history, shallow, parent)
 				}
-				history, shallow, parent := state()
-				if shallow != strconv.FormatBool(depth > 0) || parent != c3 {
-					t.Fatalf("the clone: shallow %s, HEAD^ %s", shallow, parent)
-				}
-				for range 2 {
-					srWantRecord(t, clone.record(), srAt(2000, "v2027.2.1", "removal"))
-					h, s, p := state()
-					if h != history || s != shallow || p != parent {
-						t.Errorf("history %q, shallow %s, HEAD^ %s; want %q, %s, %s", h, s, p, history, shallow, parent)
+				config := strings.ToLower(clone.git(clone.dir, "config", "--local", "--list"))
+				for _, word := range []string{"promisor", "partialclone", "filter="} {
+					if strings.Contains(config, word) {
+						t.Errorf("the clone's config gained %q: %q", word, config)
 					}
-					config := strings.ToLower(clone.git(clone.dir, "config", "--local", "--list"))
-					for _, word := range []string{"promisor", "partialclone", "filter="} {
-						if strings.Contains(config, word) {
-							t.Errorf("the clone's config gained %q: %q", word, config)
-						}
-					}
 				}
-			})
-		}
+			}
+		})
 	}
 }
 

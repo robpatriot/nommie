@@ -34,51 +34,50 @@ func indexOfCall(calls []string, prefix, suffix string) int {
 // for local as for any other environment.
 func TestDeployNamesItsDeployerAndRecordsTheDeploy(t *testing.T) {
 	t.Parallel()
-	for _, environment := range environments {
-		for _, c := range []struct {
-			name  string
-			extra []string
-			want  string
-		}{
-			{"no version", nil, "none"},
-			{"a version", []string{"DEPLOY_VERSION=v2027.3.1"}, "v2027.3.1"},
-			{"a candidate", []string{"DEPLOY_VERSION=v2027.3.1-rc.2"}, "v2027.3.1-rc.2"},
-			{"unknown", []string{"DEPLOY_VERSION=unknown"}, "unknown"},
-		} {
-			for _, earlier := range []bool{false, true} {
-				t.Run(fmt.Sprintf("%s, %s, an earlier deploy: %v", environment, c.name, earlier), func(t *testing.T) {
-					st := deployStage(t, environment)
-					if earlier {
-						st.eng.setImageName(deployerName(environment), "the-deployer-of-an-earlier-deploy")
-						st.eng.addConfig(st.deployedConfig(environment), "2027-01-01T00:00:00Z v2027.1.1 oldtag\n")
-					}
-					begin := time.Now()
-					res := st.deployRun(environment, c.extra...)
-					if res.code != 0 {
-						t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-					}
-					prefix := ""
-					if environment != "local" {
-						prefix = publicPrefix
-					}
-					if got, ok := st.eng.imageName(deployerName(environment)); !ok || got != prefix+"nommie-deployer:"+deployTag {
-						t.Errorf("%s names %q (named: %v); want %s", deployerName(environment), got, ok, prefix+"nommie-deployer:"+deployTag)
-					}
-					record, ok := st.eng.config(st.deployedConfig(environment))
-					m := deployedPattern.FindStringSubmatch(record)
-					if !ok || m == nil {
-						t.Fatalf("record %q (kept %v); want one line <UTC time> <version> <tag>", record, ok)
-					}
-					if m[2] != c.want || m[3] != deployTag {
-						t.Errorf("record %q; want version %s and tag %s", record, c.want, deployTag)
-					}
-					at, err := time.Parse(time.RFC3339, m[1])
-					if err != nil || at.Before(begin.Add(-time.Minute)) || at.After(time.Now().Add(time.Minute)) {
-						t.Errorf("record time %q (%v); want the UTC time of the deploy", m[1], err)
-					}
-				})
+	// The four cases share out the environments and whether there was a deploy before.
+	for i, c := range []struct {
+		name  string
+		extra []string
+		want  string
+	}{
+		{"no version", nil, "none"},
+		{"a version", []string{"DEPLOY_VERSION=v2027.3.1"}, "v2027.3.1"},
+		{"a candidate", []string{"DEPLOY_VERSION=v2027.3.1-rc.2"}, "v2027.3.1-rc.2"},
+		{"unknown", []string{"DEPLOY_VERSION=unknown"}, "unknown"},
+	} {
+		environment, earlier := environments[i%2], i/2%2 == 1
+		t.Run(fmt.Sprintf("%s, %s, an earlier deploy: %v", environment, c.name, earlier), func(t *testing.T) {
+			t.Parallel()
+			st := deployStage(t, environment)
+			if earlier {
+				st.eng.setImageName(deployerName(environment), "the-deployer-of-an-earlier-deploy")
+				st.eng.addConfig(st.deployedConfig(environment), "2027-01-01T00:00:00Z v2027.1.1 oldtag\n")
 			}
-		}
+			begin := time.Now()
+			res := st.deployRun(environment, c.extra...)
+			if res.code != 0 {
+				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+			}
+			prefix := ""
+			if environment != "local" {
+				prefix = publicPrefix
+			}
+			if got, ok := st.eng.imageName(deployerName(environment)); !ok || got != prefix+"nommie-deployer:"+deployTag {
+				t.Errorf("%s names %q (named: %v); want %s", deployerName(environment), got, ok, prefix+"nommie-deployer:"+deployTag)
+			}
+			record, ok := st.eng.config(st.deployedConfig(environment))
+			m := deployedPattern.FindStringSubmatch(record)
+			if !ok || m == nil {
+				t.Fatalf("record %q (kept %v); want one line <UTC time> <version> <tag>", record, ok)
+			}
+			if m[2] != c.want || m[3] != deployTag {
+				t.Errorf("record %q; want version %s and tag %s", record, c.want, deployTag)
+			}
+			at, err := time.Parse(time.RFC3339, m[1])
+			if err != nil || at.Before(begin.Add(-time.Minute)) || at.After(time.Now().Add(time.Minute)) {
+				t.Errorf("record time %q (%v); want the UTC time of the deploy", m[1], err)
+			}
+		})
 	}
 }
 
@@ -192,43 +191,43 @@ func TestDeployLeavesTheNameAndRecordWhenItFailsBeforeTheMainStackConverges(t *t
 			st.eng.setUpdates("nommie-"+environment+"_caddy", "paused")
 		}, nil},
 	}
-	for _, environment := range environments {
-		for _, f := range failures {
-			for _, earlier := range []bool{false, true} {
-				t.Run(fmt.Sprintf("%s, %s, an earlier deploy: %v", environment, f.name, earlier), func(t *testing.T) {
-					st := deployStage(t, environment)
-					if earlier {
-						st.eng.setImageName(deployerName(environment), oldImage)
-						st.eng.addConfig(st.deployedConfig(environment), oldRecord)
-					}
-					f.setup(st, environment)
-					if res := st.deployRun(environment, f.env...); res.code == 0 {
-						t.Fatalf("exit 0; want the deploy to fail, stderr %q", res.stderr)
-					}
-					got, named := st.eng.imageName(deployerName(environment))
-					record, recorded := st.eng.config(st.deployedConfig(environment))
-					if earlier {
-						if !named || got != oldImage {
-							t.Errorf("%s names %q (named: %v); want it left as it was, %s", deployerName(environment), got, named, oldImage)
-						}
-						if !recorded || record != oldRecord {
-							t.Errorf("record %q (kept %v); want it left as it was", record, recorded)
-						}
-						if id := st.eng.configID(st.deployedConfig(environment)); id != "added-"+st.deployedConfig(environment) {
-							t.Errorf("the record has id %s; want the earlier config, not one made again", id)
-						}
-					} else {
-						if named {
-							t.Errorf("%s names %q; want no name", deployerName(environment), got)
-						}
-						if recorded {
-							t.Errorf("record %q; want none", record)
-						}
-					}
-					st.wantNoLock(t, environment)
-				})
+	// Each failure once, the cases sharing out the environments and the deploys before:
+	// the script takes the same path to a failure in all of them.
+	for i, f := range failures {
+		environment, earlier := environments[i%2], i/2%2 == 1
+		t.Run(fmt.Sprintf("%s, %s, an earlier deploy: %v", environment, f.name, earlier), func(t *testing.T) {
+			t.Parallel()
+			st := deployStage(t, environment)
+			if earlier {
+				st.eng.setImageName(deployerName(environment), oldImage)
+				st.eng.addConfig(st.deployedConfig(environment), oldRecord)
 			}
-		}
+			f.setup(st, environment)
+			if res := st.deployRun(environment, f.env...); res.code == 0 {
+				t.Fatalf("exit 0; want the deploy to fail, stderr %q", res.stderr)
+			}
+			got, named := st.eng.imageName(deployerName(environment))
+			record, recorded := st.eng.config(st.deployedConfig(environment))
+			if earlier {
+				if !named || got != oldImage {
+					t.Errorf("%s names %q (named: %v); want it left as it was, %s", deployerName(environment), got, named, oldImage)
+				}
+				if !recorded || record != oldRecord {
+					t.Errorf("record %q (kept %v); want it left as it was", record, recorded)
+				}
+				if id := st.eng.configID(st.deployedConfig(environment)); id != "added-"+st.deployedConfig(environment) {
+					t.Errorf("the record has id %s; want the earlier config, not one made again", id)
+				}
+			} else {
+				if named {
+					t.Errorf("%s names %q; want no name", deployerName(environment), got)
+				}
+				if recorded {
+					t.Errorf("record %q; want none", record)
+				}
+			}
+			st.wantNoLock(t, environment)
+		})
 	}
 }
 

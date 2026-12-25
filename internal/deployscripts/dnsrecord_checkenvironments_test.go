@@ -18,21 +18,30 @@ import (
 // deploy/, and returns its output and error.
 func runCheckEnvironmentsOnCopy(t *testing.T, file string, change func(string) string) (string, error) {
 	t.Helper()
+	return runCheckEnvironmentsWithChanges(t, map[string]func(string) string{file: change})
+}
+
+// runCheckEnvironmentsWithChanges is runCheckEnvironmentsOnCopy with several
+// files of deploy/ changed, each by its own function.
+func runCheckEnvironmentsWithChanges(t *testing.T, changes map[string]func(string) string) (string, error) {
+	t.Helper()
 	root := t.TempDir()
 	for _, dir := range []string{"scripts", "deploy"} {
 		copyTree(t, filepath.Join(repoRoot(t), dir), filepath.Join(root, dir))
 	}
-	path := filepath.Join(root, "deploy", file)
-	body, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	changed := change(string(body))
-	if changed == string(body) {
-		t.Fatalf("the change left deploy/%s as it was", file)
-	}
-	if err := os.WriteFile(path, []byte(changed), 0o644); err != nil {
-		t.Fatal(err)
+	for file, change := range changes {
+		path := filepath.Join(root, "deploy", file)
+		body, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		changed := change(string(body))
+		if changed == string(body) {
+			t.Fatalf("the change left deploy/%s as it was", file)
+		}
+		if err := os.WriteFile(path, []byte(changed), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()

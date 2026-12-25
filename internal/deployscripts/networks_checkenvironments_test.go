@@ -2,6 +2,7 @@ package deployscripts_test
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -11,27 +12,26 @@ import (
 type networkEdit struct{ file, from, to string }
 
 // checkWithEdit runs scripts/check-environments on a copy of the stacks with
-// the edits made, in order, all of one file, and requires that it fails with
-// exit code 1.
+// the edits made, in order, and requires that it fails with exit code 1.
 func checkWithEdit(t *testing.T, edits ...networkEdit) string {
 	t.Helper()
-	missing := ""
-	out, err := runCheckEnvironmentsOnCopy(t, edits[0].file, func(body string) string {
-		for _, edit := range edits {
-			switch {
-			case edit.from == "":
-				body += edit.to
-			case strings.Count(body, edit.from) != 1:
-				missing = edit.from
-			default:
-				body = strings.Replace(body, edit.from, edit.to, 1)
+	changes := map[string]func(string) string{}
+	for _, edit := range edits {
+		before := changes[edit.file]
+		changes[edit.file] = func(body string) string {
+			if before != nil {
+				body = before(body)
 			}
+			if edit.from == "" {
+				return body + edit.to
+			}
+			if strings.Count(body, edit.from) != 1 {
+				t.Fatalf("%s does not hold %q once", edit.file, edit.from)
+			}
+			return strings.Replace(body, edit.from, edit.to, 1)
 		}
-		return body
-	})
-	if missing != "" {
-		t.Fatalf("%s does not hold %q once", edits[0].file, missing)
 	}
+	out, err := runCheckEnvironmentsWithChanges(t, changes)
 	if err == nil {
 		t.Fatalf("check-environments passed\n%s", out)
 	}
@@ -55,65 +55,80 @@ func TestCheckEnvironmentsRequiresEachServicesNetworks(t *testing.T) {
 		fakeEdge        = "      edge:\n        aliases: [fakeidp.localhost]\n"
 		fakeGrafana     = "      # Grafana reaches the token endpoint at the address the browser uses.\n      grafana:\n        aliases: [fakeidp.localhost]\n"
 	)
+	// The services of stack.yaml and postgres.yaml are in both main stacks,
+	// and the migration in both of its own.
+	everywhere := []string{
+		"local main backend", "local main caddy", "local main fakeidp", "local main poller", "local main postgres",
+		"local migration migrate",
+		"public main backend", "public main caddy", "public main poller", "public main postgres",
+		"public migration migrate",
+		"publish publish",
+	}
+	// The script reports every fault it finds, so one run makes the same
+	// mistake with every service.
 	cases := []struct {
-		name, service string
-		edits         []networkEdit
+		name  string
+		edits []networkEdit
+		named []string // "<stack> <service>", sorted
 	}{
-		{"Postgres on one too many", "postgres", []networkEdit{{"postgres.yaml", only, "    networks: [default, poller]\n"}}},
-		{"Postgres on a wrong one", "postgres", []networkEdit{{"postgres.yaml", only, "    networks: [edge]\n"}}},
-		{"Postgres naming none", "postgres", []networkEdit{{"postgres.yaml", only, ""}}},
-		{"the backend on one too many", "backend", []networkEdit{{"stack.yaml", backend, "    networks: [default, edge, poller]\n"}}},
-		{"the backend on a wrong one", "backend", []networkEdit{{"stack.yaml", backend, "    networks: [default, poller]\n"}}},
-		{"the backend on one too few", "backend", []networkEdit{{"stack.yaml", backend, only}}},
-		{"the backend naming none", "backend", []networkEdit{{"stack.yaml", backend, ""}}},
-		{"Caddy on the data network too", "caddy", []networkEdit{{"stack.yaml", caddy, "    networks: [default, edge, grafana]\n"}}},
-		{"Caddy on a wrong one", "caddy", []networkEdit{{"stack.yaml", caddy, "    networks: [default, grafana]\n"}}},
-		{"Caddy naming none", "caddy", []networkEdit{{"stack.yaml", caddy, ""}}},
-		{"the poller on one too many", "poller", []networkEdit{{"stack.yaml", poller, "    networks: [default, poller]\n"}}},
-		{"the poller on a wrong one", "poller", []networkEdit{{"stack.yaml", poller, "    networks: [edge]\n"}}},
-		{"the poller naming none", "poller", []networkEdit{{"stack.yaml", poller, ""}}},
-		{"the fake provider on one too many", "fakeidp", []networkEdit{{"stack.local.yaml", fakeEdge, fakeEdge + "      default:\n"}}},
-		{"the fake provider on a wrong one", "fakeidp", []networkEdit{{"stack.local.yaml", fakeEdge, "      default:\n        aliases: [fakeidp.localhost]\n"}}},
-		{"the fake provider naming none", "fakeidp", []networkEdit{{"stack.local.yaml", "    networks:\n      # The backends reach it here.\n" + fakeEdge + fakeGrafana, ""}}},
-
-		{"the local backend on one more", "backend", []networkEdit{{"stack.local.yaml", "  backend:\n", "  backend:\n    networks: [poller]\n"}}},
-		{"the local Caddy on one more", "caddy", []networkEdit{{"stack.local.yaml", "  caddy:\n", "  caddy:\n    networks: [default]\n"}}},
-		{"the local poller on one more", "poller", []networkEdit{{"stack.local.yaml", "  fakeidp:\n", "  poller:\n    networks: [default]\n  fakeidp:\n"}}},
-		{"the public backend on one more", "backend", []networkEdit{{"stack.public.yaml", "  backend:\n", "  backend:\n    networks: [poller]\n"}}},
-		{"the public Caddy on one more", "caddy", []networkEdit{{"stack.public.yaml", "  caddy:\n", "  caddy:\n    networks: [default]\n"}}},
-		{"the public poller on one more", "poller", []networkEdit{{"stack.public.yaml", "  poller:\n", "  poller:\n    networks: [default]\n"}}},
-
-		{"the migration on one too many", "migrate", []networkEdit{
+		{"one too many", []networkEdit{
+			{"postgres.yaml", only, "    networks: [default, poller]\n"},
+			{"stack.yaml", backend, "    networks: [default, edge, poller]\n"},
+			{"stack.yaml", caddy, "    networks: [default, edge, grafana]\n"},
+			{"stack.yaml", poller, "    networks: [default, poller]\n"},
+			{"stack.local.yaml", fakeEdge, fakeEdge + "      default:\n"},
 			{"migrate.yaml", only, "    networks: [default, other]\n"},
-		}},
-		{"the migration on a wrong one", "migrate", []networkEdit{
+			{"migrate.yaml", migrateDeclared, migrateOther},
+			{"publish.yaml", only, "    networks: [default, other]\n"},
+			{"publish.yaml", publishDeclared, publishOther},
+		}, everywhere},
+		{"a wrong one", []networkEdit{
+			{"postgres.yaml", only, "    networks: [edge]\n"},
+			{"stack.yaml", backend, "    networks: [default, poller]\n"},
+			{"stack.yaml", caddy, "    networks: [default, grafana]\n"},
+			{"stack.yaml", poller, "    networks: [edge]\n"},
+			{"stack.local.yaml", fakeEdge, "      default:\n        aliases: [fakeidp.localhost]\n"},
 			{"migrate.yaml", only, "    networks: [other]\n"},
-		}},
-		{"the migration naming none", "migrate", []networkEdit{{"migrate.yaml", only, ""}}},
-		{"the local migration on one more", "migrate", []networkEdit{
+			{"migrate.yaml", migrateDeclared, migrateOther},
+			{"publish.yaml", only, "    networks: [other]\n"},
+			{"publish.yaml", publishDeclared, publishOther},
+		}, everywhere},
+		{"none named", []networkEdit{
+			{"postgres.yaml", only, ""},
+			{"stack.yaml", backend, ""},
+			{"stack.yaml", caddy, ""},
+			{"stack.yaml", poller, ""},
+			{"stack.local.yaml", "    networks:\n      # The backends reach it here.\n" + fakeEdge + fakeGrafana, ""},
+			{"migrate.yaml", only, ""},
+			{"publish.yaml", only, ""},
+		}, everywhere},
+		{"one too few", []networkEdit{{"stack.yaml", backend, only}},
+			[]string{"local main backend", "public main backend"}},
+		{"one more in the local files", []networkEdit{
+			{"stack.local.yaml", "  backend:\n", "  backend:\n    networks: [poller]\n"},
+			{"stack.local.yaml", "  caddy:\n", "  caddy:\n    networks: [default]\n"},
+			{"stack.local.yaml", "  fakeidp:\n", "  poller:\n    networks: [default]\n  fakeidp:\n"},
 			{"migrate.local.yaml", "  migrate:\n", "  migrate:\n    networks: [other]\n"},
 			{"migrate.local.yaml", "", "\nnetworks:\n  other:\n    name: ${STACK:?}_edge\n    external: true\n"},
-		}},
-		{"the publish step on one too many", "publish", []networkEdit{{"publish.yaml", only, "    networks: [default, other]\n"}}},
-		{"the publish step on a wrong one", "publish", []networkEdit{{"publish.yaml", only, "    networks: [other]\n"}}},
-		{"the publish step naming none", "publish", []networkEdit{{"publish.yaml", only, ""}}},
+		}, []string{"local main backend", "local main caddy", "local main poller", "local migration migrate"}},
+		{"one more in the public file", []networkEdit{
+			{"stack.public.yaml", "  backend:\n", "  backend:\n    networks: [poller]\n"},
+			{"stack.public.yaml", "  caddy:\n", "  caddy:\n    networks: [default]\n"},
+			{"stack.public.yaml", "  poller:\n", "  poller:\n    networks: [default]\n"},
+		}, []string{"public main backend", "public main caddy", "public main poller"}},
 	}
-	// The network "other" must be declared for the stack to render.
-	declare := map[string]networkEdit{
-		"migrate.yaml": {"migrate.yaml", migrateDeclared, migrateOther},
-		"publish.yaml": {"publish.yaml", publishDeclared, publishOther},
-	}
+	faulted := regexp.MustCompile(`(?m)^check-environments: the (.+) stack's (\S+) (?:is on the networks|names no network)`)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			edits := c.edits
-			if d, ok := declare[edits[0].file]; ok && strings.Contains(edits[0].to, "other") {
-				edits = append(edits, d)
+			out := checkWithEdit(t, c.edits...)
+			var got []string
+			for _, m := range faulted.FindAllStringSubmatch(out, -1) {
+				got = append(got, m[1]+" "+m[2])
 			}
-			out := checkWithEdit(t, edits...)
-			named := regexp.MustCompile(`(?m)^check-environments: .*\b` + c.service + `\b.*network`)
-			if !named.MatchString(out) {
-				t.Errorf("check-environments said\n%s\nwant it to name %s over its networks", out, c.service)
+			slices.Sort(got)
+			if !slices.Equal(got, c.named) {
+				t.Errorf("check-environments said\n%s\nit names %q over their networks; want %q", out, got, c.named)
 			}
 		})
 	}
