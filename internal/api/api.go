@@ -20,6 +20,7 @@ import (
 	"github.com/robpatriot/nommie/internal/gamestream"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
 	"github.com/robpatriot/nommie/internal/lobbystream"
+	"github.com/robpatriot/nommie/internal/openstreams"
 	"github.com/robpatriot/nommie/internal/ratelimit"
 	"github.com/robpatriot/nommie/internal/storage"
 	"github.com/robpatriot/nommie/internal/userstream"
@@ -113,6 +114,9 @@ type Config struct {
 	AITurns  AITurns
 	// Lobby holds the streams of the lobby. Its Run must be running.
 	Lobby *lobbystream.Hub
+	// Streams lists the open streams of every kind. Its Run must be running.
+	// Nil only where no stream is opened.
+	Streams *openstreams.List
 	// Stopping is closed when the server begins to shut down. Every open
 	// stream then ends, so that its page connects again at once and does
 	// not wait to miss a heartbeat. Nil for a server that is never stopped.
@@ -134,7 +138,7 @@ func NewHandler(cfg Config) http.Handler {
 	mux.Handle(Prefix+"/auth/", signInLimit.Middleware(cfg.Auth.Middleware(signIn)))
 
 	options := connect.WithHandlerOptions(
-		connect.WithInterceptors(NewInterceptor(cfg.Log, cfg.Limits.StreamsPerUser, cfg.Limits.StreamsPerAddress)),
+		connect.WithInterceptors(NewInterceptor(cfg.Log, cfg.Streams, cfg.Limits.StreamsPerUser, cfg.Limits.StreamsPerAddress)),
 		connect.WithReadMaxBytes(maxRequestBytes),
 		connect.WithCompressMinBytes(compressMinBytes),
 	)

@@ -252,6 +252,34 @@ carrying the trace id, and gathered by Alloy into Loki
   each method against an anchored pattern; Tecnativa's
   `docker-socket-proxy` matches by prefix, which is that trap.
 
+### The cost of the ten-second heartbeat
+
+**The question.** Whether the reads behind the heartbeat are worth making
+cheaper. The answer may be no.
+
+A stream that has sent nothing for ten seconds
+(`liveness.HeartbeatInterval`) reads the database before it sends its
+heartbeat, which finds a change whose announcement was lost
+(`docs/live-updates.md`). A game's stream reads the game's version, and a
+user's stream reads the waiting games and the account. These reads grow with
+every open tab, however quiet. The lobby's do not: its hub reads once for all
+of a server's streams.
+
+**What to weigh.**
+
+- Measure first: what the reads cost Postgres at a number of open streams
+  worth planning for. If that is little, leave it as it is and remove this
+  entry.
+- The heartbeat does two jobs that need not share an interval: it shows the
+  page that the connection is alive, which needs no read, and it finds
+  missed changes, which could be done less often.
+- One read could serve many streams, as the lobby's hub does: the versions
+  of every game being watched, in one query for each server.
+- A longer interval for the reads leaves a page out of date for longer after
+  a lost announcement, and delays the check that sets a waiting AI player
+  going again. A longer one for the heartbeat itself also raises the page's
+  limits on silence (`docs/live-state.md`).
+
 ### An entry point for GitHub to call the deployer
 
 **The problem.** A poller finds a new version only at its next look, so a

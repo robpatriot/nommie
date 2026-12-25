@@ -16,6 +16,7 @@ import (
 	"github.com/robpatriot/nommie/internal/auth"
 	"github.com/robpatriot/nommie/internal/gen/compatibility"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
+	"github.com/robpatriot/nommie/internal/openstreams"
 	"github.com/robpatriot/nommie/internal/ratelimit"
 	"github.com/robpatriot/nommie/internal/storage"
 	"github.com/robpatriot/nommie/internal/trace"
@@ -44,20 +45,26 @@ const callTimeout = 3 * time.Second
 // the transport's code and no detail.
 type Interceptor struct {
 	log *slog.Logger
-	// userStreams counts the open streams of each user, and addressStreams
-	// those of each network address.
-	userStreams    *ratelimit.OpenLimit
-	addressStreams *ratelimit.OpenLimit
+	// streams lists the open streams, whose session's end ends them.
+	streams           *openstreams.List
+	streamsPerUser    int
+	streamsPerAddress int
 }
 
 // NewInterceptor returns an interceptor that lets one user have
 // streamsPerUser streams open at once, and one network address
-// streamsPerAddress. Serve its calls through LimitCalls.
-func NewInterceptor(log *slog.Logger, streamsPerUser, streamsPerAddress int) *Interceptor {
+// streamsPerAddress, and puts each on streams, whose Run must be running. It
+// panics on a limit that would allow none. streams may be nil where no stream
+// is opened. Serve its calls through LimitCalls.
+func NewInterceptor(log *slog.Logger, streams *openstreams.List, streamsPerUser, streamsPerAddress int) *Interceptor {
+	if streamsPerUser < 1 || streamsPerAddress < 1 {
+		panic("api: a limit on open streams must allow at least one")
+	}
 	return &Interceptor{
-		log:            log,
-		userStreams:    ratelimit.NewOpenLimit(streamsPerUser),
-		addressStreams: ratelimit.NewOpenLimit(streamsPerAddress),
+		log:               log,
+		streams:           streams,
+		streamsPerUser:    streamsPerUser,
+		streamsPerAddress: streamsPerAddress,
 	}
 }
 
@@ -117,49 +124,56 @@ func (i *Interceptor) WrapStreamingClient(next connect.StreamingClientFunc) conn
 func (i *Interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
 	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
 		return i.guard(ctx, conn.Spec(), conn.RequestHeader(), func() error {
-			release, err := i.openStream(ctx)
+			streamCtx, leave, err := i.openStream(ctx)
 			if err != nil {
 				return err
 			}
-			defer release()
+			defer leave()
 			// Which process holds a stream is otherwise visible only in the
 			// line logged when it closes.
 			i.log.InfoContext(ctx, "stream opened", "procedure", conn.Spec().Procedure)
-			return next(ctx, checkedConn{conn})
+			err = next(streamCtx, checkedConn{conn})
+			if errors.Is(context.Cause(streamCtx), openstreams.ErrSessionEnded) {
+				// Ended cleanly, whatever the handler made of it. The page opens
+				// the stream again with the cookie the browser holds by then, and
+				// the answer to that says whether anyone is signed in.
+				i.log.InfoContext(ctx, "stream ended with its session", "procedure", conn.Spec().Procedure)
+				return nil
+			}
+			return err
 		})
 	}
 }
 
-// openStream takes a place for a stream under its user's limit and its
-// address's, or returns the error that refuses it. release gives both back.
-func (i *Interceptor) openStream(ctx context.Context) (release func(), err error) {
+// openStream puts a stream on the list of open ones, or returns the error
+// that refuses it. The stream runs with the context returned, and leave takes
+// it off the list.
+func (i *Interceptor) openStream(ctx context.Context) (streamCtx context.Context, leave func(), err error) {
 	user, err := auth.UserFrom(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("opening a stream for no user: %w", err)
+		return nil, nil, fmt.Errorf("opening a stream for no user: %w", err)
 	}
-	releaseUser, ok := i.userStreams.Acquire(strconv.FormatInt(int64(user.ID), 10))
-	if !ok {
-		return nil, tooManyStreams("the user has too many streams open")
+	session, err := auth.SessionFrom(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("opening a stream with no session: %w", err)
 	}
 	// Served without LimitCalls, a stream has no address. All such streams
 	// share the empty key, so that a fault in the wiring limits too much and
 	// never too little.
 	address, _ := ctx.Value(addressKey{}).(string)
-	releaseAddress, ok := i.addressStreams.Acquire(address)
-	if !ok {
-		releaseUser()
-		return nil, tooManyStreams("the network address has too many streams open")
+	streamCtx, leave, err = i.streams.Open(ctx,
+		openstreams.Stream{User: user.ID, Session: session, Address: address},
+		i.streamsPerUser, i.streamsPerAddress)
+	if err != nil {
+		return nil, nil, tooManyStreams(err)
 	}
-	return func() {
-		releaseAddress()
-		releaseUser()
-	}, nil
+	return streamCtx, leave, nil
 }
 
 // tooManyStreams returns the error that refuses a stream. The reason is for
 // the logs, and never holds the address.
-func tooManyStreams(reason string) error {
-	return apierror.Wrap(errors.New(reason), nommiev1.ErrorCode_ERROR_CODE_RATE_LIMITED,
+func tooManyStreams(reason error) error {
+	return apierror.Wrap(reason, nommiev1.ErrorCode_ERROR_CODE_RATE_LIMITED,
 		RetryAfterParam, strconv.Itoa(ratelimit.RetryAfterSeconds(streamRetryAfter)))
 }
 

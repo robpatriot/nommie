@@ -3,7 +3,7 @@
 How a change to a game or to a person's account reaches every page it
 matters to: the announcement
 between server processes, the game stream, the user stream, the lobby
-stream, and what happens when a server stops. The code is `internal/notify`,
+stream, and what happens when a session ends or a server stops. The code is `internal/notify`,
 which carries the announcements; `internal/gamestream`,
 `internal/userstream` and `internal/lobbystream`, which decide what a stream
 sends and when, with `internal/liveness` for what they share; and
@@ -75,6 +75,19 @@ server processes hear each other with nothing else to run.
 The API reaches it through the `api.Notifier` interface, so another carrier
 could take its place.
 
+**The end of a session is announced differently** (`notify.SessionsEnded`):
+
+- It names the user and nothing else, so that no session's hash goes to
+  every process. Each process looks at that user's sessions on its own list
+  ("When a session ends").
+- It is made in the transaction that deletes the session. Postgres delivers
+  it as the transaction commits, so neither happens without the other.
+- It has a channel of its own, `session_ended`, heard by the same
+  connection. A process of a version that does not know it hears nothing,
+  where a payload it could not read would be logged as an error.
+- The users announced are kept until they are taken, so several announced
+  at once are all looked at.
+
 ## The game stream
 
 `WatchGame(game_id, last_version)` is a server stream. Anyone signed in may
@@ -142,16 +155,16 @@ A message is one of three:
   cancelled call and is no fault. So is a message that could not be sent
   because the caller had gone.
 - **A stream the server ends without an error, and without `deleted`, is to
-  be opened again at once:** the server is stopping.
+  be opened again at once:** the server is stopping, or the stream's session
+  has ended.
 
 The request is checked as a unary call's is (`docs/api.md`), and a stream
 counts against the rate limit as one call. How many streams a user or a
 network address may have open at once is limited too (`docs/api.md`, "Open
 streams").
 
-**The caller's session is looked up once, when the stream opens.** A stream
-that is open when its session ends, by signing out or by running out, goes
-on until its connection closes.
+The caller's session is looked up when the stream opens, and the stream
+ends with it ("When a session ends").
 
 ## The user stream
 
@@ -309,6 +322,37 @@ winner. It is unset until a round has been completed.
   being played, in which the same cards are dealt again.
 - The engine keeps it on the game's state when it scores a round, and the
   loader reads it back from the cards stored for that round.
+
+## When a session ends
+
+Every open stream of a session, of a game, of a user and of the lobby
+alike, ends soon after the session does. `internal/openstreams` holds the
+one list of the streams a process has open, by session, by user and by
+network address, and `openstreams.List.Run` looks at the sessions on it.
+The limits on open streams (`docs/api.md`) are counted from the same list.
+
+- **It looks at a session** when the end of one of its user's sessions is
+  announced, when a stream of it joins the list, and at every session on
+  the list every five minutes and whenever the listener has connected. Each
+  look is one query for all the sessions due, and there is none for an empty
+  list. The query has three seconds.
+- **The look as a stream joins** catches a session that ended after the
+  stream's request was authenticated, when the stream was not yet listed
+  and nothing would have ended it.
+- **The five-minute look** covers an announcement that was lost, and a
+  session that ran out by itself, which nothing announces.
+- **Whether a session has ended** is decided by the rule a request is judged
+  by (`docs/sign-in.md`, "Sessions"). An open stream is not a use of its
+  session, and nor is a look.
+- **A look that fails ends no stream:** a session that could not be looked
+  up may well be valid. The same sessions are looked at again ten seconds
+  later, until a look succeeds.
+- **The stream ends cleanly,** with no error, and is logged as `stream ended
+  with its session`. The page opens it again at once, with the cookie the
+  browser holds by then, and the answer to that request says whether the
+  browser is signed in (`docs/live-state.md`). An error saying nobody is
+  signed in would be wrong for a browser that has signed in again in another
+  tab.
 
 ## Stopping a server
 

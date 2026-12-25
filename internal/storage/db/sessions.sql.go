@@ -28,13 +28,34 @@ func (q *Queries) DeleteEndedSessions(ctx context.Context, arg DeleteEndedSessio
 	return err
 }
 
-const DeleteSession = `-- name: DeleteSession :exec
-DELETE FROM sessions WHERE token_hash = $1
+const DeleteOtherSessions = `-- name: DeleteOtherSessions :execrows
+DELETE FROM sessions
+WHERE user_id = $1 AND token_hash <> $2
 `
 
-func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
-	_, err := q.db.Exec(ctx, DeleteSession, tokenHash)
-	return err
+type DeleteOtherSessionsParams struct {
+	UserID int64
+	Keep   []byte
+}
+
+func (q *Queries) DeleteOtherSessions(ctx context.Context, arg DeleteOtherSessionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, DeleteOtherSessions, arg.UserID, arg.Keep)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const DeleteSession = `-- name: DeleteSession :one
+DELETE FROM sessions WHERE token_hash = $1
+RETURNING user_id
+`
+
+func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) (int64, error) {
+	row := q.db.QueryRow(ctx, DeleteSession, tokenHash)
+	var user_id int64
+	err := row.Scan(&user_id)
+	return user_id, err
 }
 
 const InsertSession = `-- name: InsertSession :exec
@@ -90,6 +111,38 @@ func (q *Queries) SessionByTokenHash(ctx context.Context, tokenHash []byte) (Ses
 		&i.IsAdmin,
 	)
 	return i, err
+}
+
+const SessionTimes = `-- name: SessionTimes :many
+SELECT token_hash, last_seen_at, expires_at
+FROM sessions
+WHERE token_hash = ANY($1::bytea[])
+`
+
+type SessionTimesRow struct {
+	TokenHash  []byte
+	LastSeenAt pgtype.Timestamptz
+	ExpiresAt  pgtype.Timestamptz
+}
+
+func (q *Queries) SessionTimes(ctx context.Context, tokenHashes [][]byte) ([]SessionTimesRow, error) {
+	rows, err := q.db.Query(ctx, SessionTimes, tokenHashes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SessionTimesRow
+	for rows.Next() {
+		var i SessionTimesRow
+		if err := rows.Scan(&i.TokenHash, &i.LastSeenAt, &i.ExpiresAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const TouchSession = `-- name: TouchSession :exec

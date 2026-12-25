@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { toApiError, type ApiError } from "../api/apiError";
 import { newTraceId } from "../api/traceId";
@@ -9,6 +9,7 @@ import {
   useSystemScheme,
   useUser,
 } from "../app/services";
+import { ConfirmDialog } from "../dialog/ConfirmDialog";
 import { ErrorDetails } from "../errors/ErrorDetails";
 import { LOCALES, pickLocale } from "../i18n/locale";
 import controls from "../styles/controls.module.css";
@@ -27,7 +28,8 @@ import styles from "./SettingsPage.module.css";
  * The person's settings, at `/settings`, one card for each. A change shows
  * at once and is sent; a toast names it once it is stored, and a change
  * that fails is put back, with the failure under its control until the
- * setting next changes.
+ * setting next changes. The last card is no setting: it signs the person out
+ * of their other browsers.
  */
 export function SettingsPage() {
   const t = useTranslations("settings");
@@ -41,6 +43,7 @@ export function SettingsPage() {
       <LanguageCard />
       <ConfirmCardPlayCard />
       <PausesCard />
+      <SignOutElsewhereCard />
     </main>
   );
 }
@@ -569,6 +572,110 @@ function PausesCard() {
           <SettingFailure setting="pauseAtRoundEnd" />
         </div>
       </div>
+    </Card>
+  );
+}
+
+/**
+ * Signs the person out everywhere but in this browser, once they confirm.
+ * The calls run on when the dialog is cancelled and when the page is left.
+ */
+function SignOutElsewhereCard() {
+  const t = useTranslations("settings.signOutElsewhere");
+  const { session, signOutElsewhere, toasts } = useServices();
+  const titleId = useId();
+  const [asking, setAsking] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  // A second press may come before the disabled button is drawn.
+  const busy = useRef(false);
+  const mounted = useRef(false);
+  const button = useRef<HTMLButtonElement>(null);
+  // Whether the dialog has closed and the focus is still to go back.
+  const returnFocus = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    // The button takes no focus while the calls are out, so a dialog
+    // cancelled by then gives it back once they are answered, unless the
+    // person has put it somewhere else.
+    if (!returnFocus.current || asking || working) return;
+    returnFocus.current = false;
+    if (document.activeElement === document.body) button.current?.focus();
+  }, [asking, working]);
+
+  const close = () => {
+    returnFocus.current = true;
+    setAsking(false);
+  };
+
+  const confirm = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setWorking(true);
+    try {
+      await signOutElsewhere();
+      toasts.showNotice({ key: "signedOutElsewhere" });
+    } catch (reason) {
+      const failure = toApiError(reason, newTraceId());
+      if (failure.code === "UNAUTHENTICATED") {
+        session.signedOut();
+      } else if (mounted.current) {
+        setError(failure);
+      } else {
+        // The card is gone, and silence would read as success.
+        toasts.showError(failure);
+      }
+    } finally {
+      busy.current = false;
+      setWorking(false);
+      close();
+    }
+  };
+
+  return (
+    <Card
+      kicker={t("kicker")}
+      title={t("title")}
+      titleId={titleId}
+      description={t("description")}
+    >
+      <div className={styles.field}>
+        <button
+          ref={button}
+          type="button"
+          className={controls.button}
+          disabled={working}
+          onClick={() => {
+            setError(null);
+            setAsking(true);
+          }}
+        >
+          {working ? t("working") : t("button")}
+        </button>
+        {error && (
+          <div role="alert">
+            <ErrorDetails error={error} />
+          </div>
+        )}
+      </div>
+      {asking && (
+        <ConfirmDialog
+          title={t("confirmTitle")}
+          body={t("confirmBody")}
+          confirm={working ? t("working") : t("button")}
+          cancel={t("cancel")}
+          busy={working}
+          onConfirm={() => void confirm()}
+          onCancel={close}
+        />
+      )}
     </Card>
   );
 }

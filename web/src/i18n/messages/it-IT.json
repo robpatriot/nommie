@@ -313,7 +313,8 @@
       "pauseMs": "Durata della pausa salvata",
       "pauseBetweenTricks": "Pausa dopo ogni presa salvata",
       "pauseAtRoundEnd": "Pausa a fine mano salvata"
-    }
+    },
+    "signedOutElsewhere": "Uscita effettuata da tutti gli altri browser"
   },
   "table": {
     "seats": "Giocatori",
@@ -557,6 +558,16 @@
       "invalid": "Inserisci un numero di secondi da 0 a 10, con al massimo una cifra decimale.",
       "betweenTricks": "Pausa dopo ogni presa",
       "atRoundEnd": "Pausa alla fine di ogni mano"
+    },
+    "signOutElsewhere": {
+      "kicker": "Account",
+      "title": "Dispositivi connessi",
+      "description": "Hai lasciato l’accesso aperto da qualche parte o hai perso un dispositivo? Esci da tutti gli altri browser in una volta sola. Qui resterai connesso.",
+      "button": "Esci da tutti gli altri browser",
+      "working": "Uscita in corso…",
+      "confirmTitle": "Uscire da tutti gli altri browser?",
+      "confirmBody": "Uscirai da tutti gli altri browser in cui hai effettuato l’accesso. Qui resterai connesso e le tue partite saranno conservate.",
+      "cancel": "Annulla"
     }
   },
   "history": {

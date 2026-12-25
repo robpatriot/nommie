@@ -507,13 +507,15 @@ be open at once is limited too:
 - `WatchGame`, `WatchUser` and `WatchLobby` count together. A tab holds two
   streams, and a user's limit leaves room for many tabs and a poor
   connection.
-- The counts are in memory in each server process, so several processes
+- The counts are taken from the list of open streams each server process
+  keeps in memory (`internal/openstreams`), so several processes
   allow proportionally more.
 - A stream over either limit is refused with `RATE_LIMITED`, takes no place
   under either, and is not logged as opened. The open ones go on. The page
   tries again after `retry_after`, so a tab too many connects by itself once
   another closes.
-- A stream's place is free again once it has ended, however it ended.
+- A stream's place is free again once it has ended, however it ended. The
+  end of its session ends it (`docs/live-updates.md`, "When a session ends").
 - Unary calls neither count nor are refused.
 - An address is counted as for the rate limits, from the same reading of
   the request.

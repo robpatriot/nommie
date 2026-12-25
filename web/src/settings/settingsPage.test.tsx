@@ -166,7 +166,7 @@ const roundBox = () =>
   });
 
 describe("the page", () => {
-  it("has the heading Settings and six cards in order: display name, colour scheme, theme, language, card confirmation, pauses", async () => {
+  it("has the heading Settings and seven cards in order: display name, colour scheme, theme, language, card confirmation, pauses, signed-in devices", async () => {
     const s = setup();
     await s.load();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
@@ -183,6 +183,7 @@ describe("the page", () => {
       t("settings.language.title"),
       t("settings.confirmCardPlay.title"),
       t("settings.pauses.title"),
+      t("settings.signOutElsewhere.title"),
     ]);
   });
 

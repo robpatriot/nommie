@@ -69,9 +69,10 @@ func newGameEnvLimited(t *testing.T, limits api.Limits) *gameEnv {
 		Accounts: account.New(a.pool),
 		Admin:    admin.New(a.pool),
 		Games:    gameservice.New(a.pool, discard(), nil),
-		// Nothing listens: these tests open no stream.
+		// Nothing listens: these tests hold no stream open.
 		Notifier: notify.New(a.pool, discard()),
 		AITurns:  noAITurns{},
+		Streams:  uncheckedStreams(),
 		Limits:   limits,
 	})
 	srv := start(t, h)

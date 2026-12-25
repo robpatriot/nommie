@@ -150,7 +150,10 @@ never gives up.
 - **A heartbeat that is ahead of what is held** means something was missed:
   the stream is closed and another opened at once.
 - **A stream the server ends cleanly is opened again at once:** the server
-  is stopping. One that ended before its first message waits by the
+  is stopping, or the session the stream was opened with has ended. The new
+  request carries the cookie the browser holds by then: refused, the page
+  shows sign-in; accepted, because the browser has a newer session, it
+  carries on with sign-in never shown. One that ended before its first message waits by the
   back-off instead, so a server closing every stream cannot cause a tight
   loop.
 - **After any other failure it waits by the back-off** and tries again.

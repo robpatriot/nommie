@@ -14,8 +14,18 @@ WHERE s.token_hash = $1;
 UPDATE sessions SET last_seen_at = $2
 WHERE token_hash = $1 AND last_seen_at < $2;
 
--- name: DeleteSession :exec
-DELETE FROM sessions WHERE token_hash = $1;
+-- name: DeleteSession :one
+DELETE FROM sessions WHERE token_hash = $1
+RETURNING user_id;
+
+-- name: DeleteOtherSessions :execrows
+DELETE FROM sessions
+WHERE user_id = sqlc.arg(user_id) AND token_hash <> sqlc.arg(keep);
+
+-- name: SessionTimes :many
+SELECT token_hash, last_seen_at, expires_at
+FROM sessions
+WHERE token_hash = ANY(sqlc.arg(token_hashes)::bytea[]);
 
 -- Removes every session past its expiry, or last used at or before the
 -- given instant.

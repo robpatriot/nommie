@@ -21,6 +21,8 @@ export interface RenderAppOptions {
   readonly languages?: readonly string[];
   /** What ending the session on the server does. It succeeds by default. */
   readonly signOut?: () => Promise<void>;
+  /** What ending the other sessions does. It succeeds by default. */
+  readonly signOutElsewhere?: () => Promise<void>;
   /** The browser's storage. An empty one of the test's own unless given. */
   readonly storage?: Storage;
   /** The device's colour scheme at the start. Light unless given. */
@@ -35,7 +37,7 @@ export interface RenderAppOptions {
  * Starts the whole app, as the page does, in React's strict mode, on the
  * fake server, with a fake
  * clock and fake wake-ups. Returns Testing Library's result, the history the
- * address is kept in, the sign-out call, the page's reload and the read of
+ * address is kept in, the sign-out calls, the page's reload and the read of
  * the published build id as mocks to inspect, the clock
  * and wake-ups to drive, the storage, and `setScheme`, which changes the
  * device's colour scheme. The jitter is always none.
@@ -45,6 +47,7 @@ export function renderApp({
   path = "/",
   languages = ["en-GB"],
   signOut = () => Promise.resolve(),
+  signOutElsewhere = () => Promise.resolve(),
   storage = createMemoryStorage(),
   scheme = "light",
   build = TEST_BUILD,
@@ -52,6 +55,7 @@ export function renderApp({
 }: RenderAppOptions) {
   const history = createMemoryHistory({ initialEntries: [path] });
   const signOutCall = vi.fn(signOut);
+  const signOutElsewhereCall = vi.fn(signOutElsewhere);
   const reload = vi.fn<() => void>();
   const published = vi.fn(publishedBuild);
   const clock = createFakeClock();
@@ -64,6 +68,7 @@ export function renderApp({
         build,
         publishedBuild: published,
         signOut: signOutCall,
+        signOutElsewhere: signOutElsewhereCall,
         languages,
         history,
         clock,
@@ -84,6 +89,7 @@ export function renderApp({
     ...result,
     history,
     signOut: signOutCall,
+    signOutElsewhere: signOutElsewhereCall,
     reload,
     publishedBuild: published,
     clock,

@@ -35,6 +35,8 @@ export interface AppOptions {
   readonly publishedBuild?: () => Promise<string | null>;
   /** Ends the session on the server. */
   readonly signOut: () => Promise<void>;
+  /** Ends every other session of the person on the server. */
+  readonly signOutElsewhere: () => Promise<void>;
   /** The browser's languages, most preferred first. */
   readonly languages: readonly string[];
   /** Where the address is kept. The browser's, unless a test gives one. */
@@ -114,6 +116,7 @@ export function createApp(options: AppOptions): ReactElement {
     waiting: user,
     retried: createRetried(live),
     signOut: options.signOut,
+    signOutElsewhere: options.signOutElsewhere,
     reload:
       options.reload ??
       (() => {

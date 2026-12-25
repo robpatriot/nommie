@@ -1,5 +1,5 @@
 // Package notify tells every server process that a game or a person's
-// account has changed.
+// account has changed, or that a session has ended.
 //
 // An announcement of a game's change names the game, the people whose list
 // of waiting games the change may have altered and whether it may have
@@ -17,7 +17,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"runtime/debug"
+	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -28,8 +31,14 @@ import (
 	"github.com/robpatriot/nommie/internal/storage"
 )
 
-// channel is the Postgres notification channel every process listens on.
-const channel = "game_changed"
+// The Postgres notification channels every process listens on. The end of a
+// session has one of its own, because a server of a version from before it
+// logs a payload it does not know as an error, and hears nothing on a channel
+// it does not listen on.
+const (
+	channel        = "game_changed"
+	sessionChannel = "session_ended"
+)
 
 const (
 	// A lost connection is replaced at once, and a second failure waits.
@@ -50,6 +59,18 @@ type Postgres struct {
 	games watchers[storage.GameID]
 	users watchers[engine.PlayerID]
 	lobby map[chan struct{}]struct{}
+	// sessions holds the watches on the ends of sessions.
+	sessions map[*sessionWatch]struct{}
+}
+
+// A sessionWatch gathers what one watcher of the ends of sessions has yet to
+// take.
+type sessionWatch struct {
+	woken chan struct{}
+	// users are those announced, and all says that some announcements may
+	// have been missed. The notifier's lock guards both.
+	users map[engine.PlayerID]struct{}
+	all   bool
 }
 
 // watchers holds the channels to wake for each thing watched.
@@ -72,6 +93,8 @@ func New(pool *pgxpool.Pool, log *slog.Logger) *Postgres {
 		games: watchers[storage.GameID]{},
 		users: watchers[engine.PlayerID]{},
 		lobby: map[chan struct{}]struct{}{},
+
+		sessions: map[*sessionWatch]struct{}{},
 	}
 }
 
@@ -102,6 +125,46 @@ func (p *Postgres) UserChanged(ctx context.Context, id engine.PlayerID, lobby bo
 		return fmt.Errorf("announcing a change to user %d: %w", id, err)
 	}
 	return nil
+}
+
+// SessionsEnded announces, to this process and every other, that a session of
+// the user has ended. The announcement is made when tx commits, and is not
+// made if it does not, so call it in the transaction that deletes the
+// session.
+func SessionsEnded(ctx context.Context, tx pgx.Tx, user engine.PlayerID) error {
+	payload := strconv.FormatInt(int64(user), 10)
+	if _, err := tx.Exec(ctx, "SELECT pg_notify($1, $2)", sessionChannel, payload); err != nil {
+		return fmt.Errorf("announcing the end of a session of user %d: %w", user, err)
+	}
+	return nil
+}
+
+// WatchSessions returns a channel that receives whenever a session may have
+// ended, a function that says whose, and a function that ends the watch.
+//
+// take returns the users announced since it was last called, in no order that
+// means anything. all is true when announcements may have been missed, so that
+// every session must be looked at. Several announcements may arrive as one
+// receive, and none is lost by that: what was announced is kept until taken.
+func (p *Postgres) WatchSessions() (woken <-chan struct{}, take func() (users []engine.PlayerID, all bool), stop func()) {
+	w := &sessionWatch{woken: make(chan struct{}, 1), users: map[engine.PlayerID]struct{}{}}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.sessions[w] = struct{}{}
+	take = func() ([]engine.PlayerID, bool) {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		users, all := slices.Collect(maps.Keys(w.users)), w.all
+		clear(w.users)
+		w.all = false
+		return users, all
+	}
+	stop = func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		delete(p.sessions, w)
+	}
+	return w.woken, take, stop
 }
 
 // WatchGame returns a channel that receives whenever the game may have
@@ -163,7 +226,7 @@ func watch[K comparable](p *Postgres, watching watchers[K], key K) (<-chan struc
 func (p *Postgres) Listen(ctx context.Context) {
 	defer func() {
 		if panicked := recover(); panicked != nil {
-			p.log.ErrorContext(ctx, "the listener for game changes panicked",
+			p.log.ErrorContext(ctx, "the listener for announcements panicked",
 				"panic", fmt.Sprint(panicked), "stack", string(debug.Stack()))
 		}
 	}()
@@ -175,7 +238,7 @@ func (p *Postgres) Listen(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		p.log.WarnContext(ctx, "the listener for game changes lost its connection", "error", err)
+		p.log.WarnContext(ctx, "the listener for announcements lost its connection", "error", err)
 		// A connection that held for a while is replaced at once. One that
 		// keeps failing is retried ever more slowly.
 		if time.Since(started) > maxRetryDelay {
@@ -208,8 +271,10 @@ func (p *Postgres) listen(ctx context.Context) error {
 		_ = conn.Close(context.WithoutCancel(ctx))
 	}()
 
-	if _, err := conn.Exec(ctx, "LISTEN "+pgx.Identifier{channel}.Sanitize()); err != nil {
-		return fmt.Errorf("listening: %w", err)
+	for _, name := range []string{channel, sessionChannel} {
+		if _, err := conn.Exec(ctx, "LISTEN "+pgx.Identifier{name}.Sanitize()); err != nil {
+			return fmt.Errorf("listening on %s: %w", name, err)
+		}
 	}
 	// Whatever was announced while nothing listened is lost, so every
 	// watcher looks again.
@@ -219,6 +284,15 @@ func (p *Postgres) listen(ctx context.Context) error {
 		notification, err := conn.WaitForNotification(ctx)
 		if err != nil {
 			return fmt.Errorf("waiting for an announcement: %w", err)
+		}
+		if notification.Channel == sessionChannel {
+			user, err := strconv.ParseInt(notification.Payload, 10, 64)
+			if err != nil || user < 1 {
+				p.log.ErrorContext(ctx, "an announcement of a session's end names no user", "payload", notification.Payload)
+				continue
+			}
+			p.wakeSessions(engine.PlayerID(user))
+			continue
 		}
 		var heard announcement
 		if err := json.Unmarshal([]byte(notification.Payload), &heard); err != nil ||
@@ -248,6 +322,15 @@ func (p *Postgres) wake(heard announcement) {
 	}
 }
 
+func (p *Postgres) wakeSessions(user engine.PlayerID) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for w := range p.sessions {
+		w.users[user] = struct{}{}
+		wake(w.woken)
+	}
+}
+
 func (p *Postgres) wakeAll() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -263,6 +346,10 @@ func (p *Postgres) wakeAll() {
 	}
 	for ch := range p.lobby {
 		wake(ch)
+	}
+	for w := range p.sessions {
+		w.all = true
+		wake(w.woken)
 	}
 }
 

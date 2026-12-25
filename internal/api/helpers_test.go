@@ -23,6 +23,7 @@ import (
 	"github.com/robpatriot/nommie/internal/gen/compatibility"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
+	"github.com/robpatriot/nommie/internal/openstreams"
 	"github.com/robpatriot/nommie/internal/trace"
 )
 
@@ -96,7 +97,13 @@ const manyStreams = 1 << 20
 // newInterceptor returns an interceptor whose limits on open streams no test
 // of another rule comes near.
 func newInterceptor(log *slog.Logger) *api.Interceptor {
-	return api.NewInterceptor(log, manyStreams, manyStreams)
+	return api.NewInterceptor(log, uncheckedStreams(), manyStreams, manyStreams)
+}
+
+// uncheckedStreams returns a list of open streams that is never run: it
+// counts them, and ends none with its session.
+func uncheckedStreams() *openstreams.List {
+	return openstreams.New(nil, nil, discard())
 }
 
 func discard() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }

@@ -944,7 +944,8 @@ export const GameService: GenService<{
    * WatchGame sends the game as the caller may see it, now and after every
    * change, until the caller closes the stream. Anyone signed in may watch
    * any game. A stream the server ends without an error is to be opened
-   * again at once: the server is stopping.
+   * again at once: the server is stopping, or the caller's session has ended,
+   * and the new request's own session says whether they are signed in.
    *
    * @generated from rpc nommie.v1.GameService.WatchGame
    */

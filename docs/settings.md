@@ -2,7 +2,7 @@
 
 A signed-in person's settings: the colour scheme, the theme, the language,
 playing a card at one press, and the pauses. The settings page also sets
-the display name. The API is `GetMe`, `SetSetting` and the
+the display name and signs the person out of their other browsers. The API is `GetMe`, `SetSetting` and the
 `account` message of `WatchUser` (`docs/api.md`).
 
 ## Where the page gets them
@@ -91,7 +91,8 @@ settings overwrite it.
 
 `/settings`, reached from the account menu, is one column of cards, at most
 `--page-width-narrow` wide: display name, colour scheme, theme, language,
-card confirmation and pauses (`web/src/settings/SettingsPage.tsx`).
+card confirmation, pauses and signed-in devices
+(`web/src/settings/SettingsPage.tsx`).
 
 - The colour scheme and the language are groups of buttons with
   `aria-pressed`, the default last after a rule with "or". With system or
@@ -128,3 +129,12 @@ card confirmation and pauses (`web/src/settings/SettingsPage.tsx`).
   announces the name before it answers, so a save whose answer was lost may
   still have been stored: once the name in force is the one typed, the
   failure goes and the field follows the server again.
+- **"Sign out everywhere else"** is no setting. It asks in a dialog, then
+  makes the two calls of `docs/sign-in.md`, "Signing out everywhere else",
+  each once however often confirm is pressed. While they are out the card's
+  and the dialog's buttons read "Signing out…" and are disabled; cancelling
+  closes the dialog and leaves the calls running. When both succeed a notice
+  says so. A failure shows on the card with its trace id, until the button
+  is next pressed; pressed again, it begins with the first call. If the
+  person has left the page by then, a failure is an error toast, since
+  silence would read as success. A 401 shows sign-in.
