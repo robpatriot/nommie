@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file nommie/v1/lobby.proto.
  */
 export const file_nommie_v1_lobby: GenFile = /*@__PURE__*/
-  fileDesc("ChVub21taWUvdjEvbG9iYnkucHJvdG8SCW5vbW1pZS52MSInChFXYXRjaExvYmJ5UmVxdWVzdBISCgpsYXN0X3Rva2VuGAEgASgJIncKEldhdGNoTG9iYnlSZXNwb25zZRImCgVsaXN0cxgBIAEoCzIVLm5vbW1pZS52MS5Mb2JieUxpc3RzSAASLgoJaGVhcnRiZWF0GAIgASgLMhkubm9tbWllLnYxLkxvYmJ5SGVhcnRiZWF0SABCCQoHbWVzc2FnZSKeAQoKTG9iYnlMaXN0cxImCghteV9nYW1lcxgBIAMoCzIULm5vbW1pZS52MS5Mb2JieUdhbWUSKwoNZ2FtZXNfdG9fam9pbhgCIAMoCzIULm5vbW1pZS52MS5Mb2JieUdhbWUSLAoOZ2FtZXNfdG9fd2F0Y2gYAyADKAsyFC5ub21taWUudjEuTG9iYnlHYW1lEg0KBXRva2VuGAQgASgJIsoBCglMb2JieUdhbWUSDwoHZ2FtZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJEg8KB3N0YXJ0ZWQYAyABKAgSFAoMaG9zdF91c2VyX2lkGAQgASgDEiIKBXNlYXRzGAUgAygLMhMubm9tbWllLnYxLk9jY3VwYW50EiMKBGpvaW4YBiABKA4yFS5ub21taWUudjEuSm9pbk9wdGlvbhIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIfCg5Mb2JieUhlYXJ0YmVhdBINCgV0b2tlbhgBIAEoCSJBChhMaXN0RmluaXNoZWRHYW1lc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkiXAoZTGlzdEZpbmlzaGVkR2FtZXNSZXNwb25zZRImCgVnYW1lcxgBIAMoCzIXLm5vbW1pZS52MS5GaW5pc2hlZEdhbWUSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIoMBCgxGaW5pc2hlZEdhbWUSDwoHZ2FtZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJEiwKCGVuZGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBImCgVzZWF0cxgEIAMoCzIXLm5vbW1pZS52MS5GaW5pc2hlZFNlYXQiUQoMRmluaXNoZWRTZWF0EiUKCG9jY3VwYW50GAEgASgLMhMubm9tbWllLnYxLk9jY3VwYW50Eg0KBXNjb3JlGAIgASgFEgsKA3dvbhgDIAEoCDK7AQoMTG9iYnlTZXJ2aWNlEksKCldhdGNoTG9iYnkSHC5ub21taWUudjEuV2F0Y2hMb2JieVJlcXVlc3QaHS5ub21taWUudjEuV2F0Y2hMb2JieVJlc3BvbnNlMAESXgoRTGlzdEZpbmlzaGVkR2FtZXMSIy5ub21taWUudjEuTGlzdEZpbmlzaGVkR2FtZXNSZXF1ZXN0GiQubm9tbWllLnYxLkxpc3RGaW5pc2hlZEdhbWVzUmVzcG9uc2VCngEKDWNvbS5ub21taWUudjFCCkxvYmJ5UHJvdG9QAVo8Z2l0aHViLmNvbS9yb2JwYXRyaW90L25vbW1pZS9pbnRlcm5hbC9nZW4vbm9tbWllL3YxO25vbW1pZXYxogIDTlhYqgIJTm9tbWllLlYxygIJTm9tbWllXFYx4gIVTm9tbWllXFYxXEdQQk1ldGFkYXRh6gIKTm9tbWllOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_nommie_v1_game]);
+  fileDesc("ChVub21taWUvdjEvbG9iYnkucHJvdG8SCW5vbW1pZS52MSInChFXYXRjaExvYmJ5UmVxdWVzdBISCgpsYXN0X3Rva2VuGAEgASgJIncKEldhdGNoTG9iYnlSZXNwb25zZRImCgVsaXN0cxgBIAEoCzIVLm5vbW1pZS52MS5Mb2JieUxpc3RzSAASLgoJaGVhcnRiZWF0GAIgASgLMhkubm9tbWllLnYxLkxvYmJ5SGVhcnRiZWF0SABCCQoHbWVzc2FnZSLzAQoKTG9iYnlMaXN0cxImCghteV9nYW1lcxgBIAMoCzIULm5vbW1pZS52MS5Mb2JieUdhbWUSKwoNZ2FtZXNfdG9fam9pbhgCIAMoCzIULm5vbW1pZS52MS5Mb2JieUdhbWUSLAoOZ2FtZXNfdG9fd2F0Y2gYAyADKAsyFC5ub21taWUudjEuTG9iYnlHYW1lEg0KBXRva2VuGAQgASgJEhsKE2dhbWVzX3RvX2pvaW5fdG90YWwYBSABKAUSHAoUZ2FtZXNfdG9fd2F0Y2hfdG90YWwYBiABKAUSGAoQZnJlZV9zZWF0c190b3RhbBgHIAEoBSLKAQoJTG9iYnlHYW1lEg8KB2dhbWVfaWQYASABKAMSDAoEbmFtZRgCIAEoCRIPCgdzdGFydGVkGAMgASgIEhQKDGhvc3RfdXNlcl9pZBgEIAEoAxIiCgVzZWF0cxgFIAMoCzITLm5vbW1pZS52MS5PY2N1cGFudBIjCgRqb2luGAYgASgOMhUubm9tbWllLnYxLkpvaW5PcHRpb24SLgoKY3JlYXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiHwoOTG9iYnlIZWFydGJlYXQSDQoFdG9rZW4YASABKAkiQQoYTGlzdEZpbmlzaGVkR2FtZXNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJIlwKGUxpc3RGaW5pc2hlZEdhbWVzUmVzcG9uc2USJgoFZ2FtZXMYASADKAsyFy5ub21taWUudjEuRmluaXNoZWRHYW1lEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSKDAQoMRmluaXNoZWRHYW1lEg8KB2dhbWVfaWQYASABKAMSDAoEbmFtZRgCIAEoCRIsCghlbmRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJgoFc2VhdHMYBCADKAsyFy5ub21taWUudjEuRmluaXNoZWRTZWF0IlEKDEZpbmlzaGVkU2VhdBIlCghvY2N1cGFudBgBIAEoCzITLm5vbW1pZS52MS5PY2N1cGFudBINCgVzY29yZRgCIAEoBRILCgN3b24YAyABKAgyuwEKDExvYmJ5U2VydmljZRJLCgpXYXRjaExvYmJ5Ehwubm9tbWllLnYxLldhdGNoTG9iYnlSZXF1ZXN0Gh0ubm9tbWllLnYxLldhdGNoTG9iYnlSZXNwb25zZTABEl4KEUxpc3RGaW5pc2hlZEdhbWVzEiMubm9tbWllLnYxLkxpc3RGaW5pc2hlZEdhbWVzUmVxdWVzdBokLm5vbW1pZS52MS5MaXN0RmluaXNoZWRHYW1lc1Jlc3BvbnNlQp4BCg1jb20ubm9tbWllLnYxQgpMb2JieVByb3RvUAFaPGdpdGh1Yi5jb20vcm9icGF0cmlvdC9ub21taWUvaW50ZXJuYWwvZ2VuL25vbW1pZS92MTtub21taWV2MaICA05YWKoCCU5vbW1pZS5WMcoCCU5vbW1pZVxWMeICFU5vbW1pZVxWMVxHUEJNZXRhZGF0YeoCCk5vbW1pZTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_nommie_v1_game]);
 
 /**
  * @generated from message nommie.v1.WatchLobbyRequest
@@ -74,6 +74,10 @@ export const WatchLobbyResponseSchema: GenMessage<WatchLobbyResponse> = /*@__PUR
  * for the caller. Each list is newest first. A game is in one list at most:
  * one not started that is full, and has no seat of the caller's, is in none.
  *
+ * The games to join and the games to watch each hold the newest 200 at most,
+ * so that a message stays small however many games there are. The totals
+ * count every game, those left out included.
+ *
  * @generated from message nommie.v1.LobbyLists
  */
 export type LobbyLists = Message<"nommie.v1.LobbyLists"> & {
@@ -86,26 +90,48 @@ export type LobbyLists = Message<"nommie.v1.LobbyLists"> & {
   myGames: LobbyGame[];
 
   /**
-   * The games not yet started with a free seat or an AI player's seat.
+   * The games not yet started with a free seat or an AI player's seat, the
+   * newest 200 at most.
    *
    * @generated from field: repeated nommie.v1.LobbyGame games_to_join = 2;
    */
   gamesToJoin: LobbyGame[];
 
   /**
-   * The games in progress the caller has no seat in.
+   * The games in progress the caller has no seat in, the newest 200 at most.
    *
    * @generated from field: repeated nommie.v1.LobbyGame games_to_watch = 3;
    */
   gamesToWatch: LobbyGame[];
 
   /**
-   * Names these lists, for this caller. It means nothing else: compare it
-   * and send it back.
+   * Names these lists and totals, for this caller. It means nothing else:
+   * compare it and send it back.
    *
    * @generated from field: string token = 4;
    */
   token: string;
+
+  /**
+   * How many games there are to join.
+   *
+   * @generated from field: int32 games_to_join_total = 5;
+   */
+  gamesToJoinTotal: number;
+
+  /**
+   * How many games there are to watch.
+   *
+   * @generated from field: int32 games_to_watch_total = 6;
+   */
+  gamesToWatchTotal: number;
+
+  /**
+   * The free seats across every game to join. An AI player's is not free.
+   *
+   * @generated from field: int32 free_seats_total = 7;
+   */
+  freeSeatsTotal: number;
 };
 
 /**

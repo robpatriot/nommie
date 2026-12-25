@@ -70,6 +70,7 @@
       "noMatches": "Keine Spiele entsprechen deiner Suche"
     },
     "lists": {
+      "newestOnly": "Hier siehst du die neuesten {shown, number} von {total, number} Spielen. Suchst du das Spiel eines Freundes? Frag nach dem Einladungslink! 🔗",
       "mine": {
         "title": "Meine Spiele",
         "empty": "Du bist in keinem Spiel. Tritt einem bei oder erstelle dein eigenes."

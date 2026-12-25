@@ -65,6 +65,10 @@ interface Lists {
   readonly join?: readonly Entry[];
   readonly watch?: readonly Entry[];
   readonly token?: string;
+  /** The server's totals, over every game; zero unless given. */
+  readonly gamesToJoinTotal?: number;
+  readonly gamesToWatchTotal?: number;
+  readonly freeSeatsTotal?: number;
 }
 
 function setup(options: { path?: string } = {}) {
@@ -116,6 +120,9 @@ function setup(options: { path?: string } = {}) {
               myGames: (lists.mine ?? []).map(entry),
               gamesToJoin: (lists.join ?? []).map(entry),
               gamesToWatch: (lists.watch ?? []).map(entry),
+              gamesToJoinTotal: lists.gamesToJoinTotal,
+              gamesToWatchTotal: lists.gamesToWatchTotal,
+              freeSeatsTotal: lists.freeSeatsTotal,
             },
           },
         });
@@ -387,27 +394,31 @@ describe("the lobby page", () => {
         { id: 7n, name: "W2", seats: [human(2, "Kim")], started: true },
         { id: 8n, name: "W3", seats: [human(2, "Kim")] },
       ],
+      // More than are sent, as when the lists are cut short.
+      gamesToJoinTotal: 341,
+      gamesToWatchTotal: 250,
+      freeSeatsTotal: 612,
     };
 
-    it("counts the games to join, their free seats, and the started games of My games and Games to watch", async () => {
+    it("shows the server's totals, with the started games of My games added to the games to watch", async () => {
       const s = setup();
       await s.load();
       await s.show(LISTS);
-      expect(figure("joinable")).toBe("3");
-      expect(figure("seats")).toBe("5");
-      expect(figure("inProgress")).toBe("3");
+      expect(figure("joinable")).toBe("341");
+      expect(figure("seats")).toBe("612");
+      expect(figure("inProgress")).toBe("251");
     });
 
-    it("counts the lists as received, not as searched", async () => {
+    it("counts every game, whatever the search", async () => {
       const s = setup();
       await s.load();
       await s.show(LISTS);
       fireEvent.change(screen.getByRole("searchbox"), {
         target: { value: "no game is called this" },
       });
-      expect(figure("joinable")).toBe("3");
-      expect(figure("seats")).toBe("5");
-      expect(figure("inProgress")).toBe("3");
+      expect(figure("joinable")).toBe("341");
+      expect(figure("seats")).toBe("612");
+      expect(figure("inProgress")).toBe("251");
     });
 
     it("shows zeros for empty lists", async () => {

@@ -70,6 +70,7 @@
       "noMatches": "Nessuna partita corrisponde alla tua ricerca"
     },
     "lists": {
+      "newestOnly": "Ecco le {shown, number} partite più recenti su {total, number}. Cerchi quella di un amico? Chiedigli il link d’invito! 🔗",
       "mine": {
         "title": "Le mie partite",
         "empty": "Non sei in nessuna partita. Entra in una o creane una tua."

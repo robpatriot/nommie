@@ -76,6 +76,10 @@ interface Lists {
   readonly join?: readonly Live[];
   readonly watch?: readonly Live[];
   readonly token?: string;
+  /** The server's totals, over every game; zero unless given. */
+  readonly gamesToJoinTotal?: number;
+  readonly gamesToWatchTotal?: number;
+  readonly freeSeatsTotal?: number;
 }
 
 function setup(handler: Handler) {
@@ -124,6 +128,9 @@ function setup(handler: Handler) {
               myGames: (lists.mine ?? []).map(live),
               gamesToJoin: (lists.join ?? []).map(live),
               gamesToWatch: (lists.watch ?? []).map(live),
+              gamesToJoinTotal: lists.gamesToJoinTotal,
+              gamesToWatchTotal: lists.gamesToWatchTotal,
+              freeSeatsTotal: lists.freeSeatsTotal,
             },
           },
         });
@@ -269,6 +276,8 @@ describe("the panel", () => {
     await open(() => THREE, {
       mine: [{ id: 5n, name: "Mine", seats: [ME], started: true }],
       join: [{ id: 6n, name: "Joinable", seats: [human(2, "Kim")] }],
+      gamesToJoinTotal: 1,
+      freeSeatsTotal: 3,
     });
     await screen.findByRole("article", { name: "Alpha" });
     const figure = (stat: "joinable" | "seats" | "inProgress") => {

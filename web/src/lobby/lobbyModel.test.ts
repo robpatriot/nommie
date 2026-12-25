@@ -48,48 +48,40 @@ function game(
 }
 
 describe("lobbyStats", () => {
-  it("counts the games to join", () => {
+  it("takes the games to join from their total, those not sent included", () => {
     const lists = create(LobbyListsSchema, {
       gamesToJoin: [game({ id: 1n }), game({ id: 2n }), game({ id: 3n })],
       myGames: [game({ id: 4n })],
       gamesToWatch: [game({ id: 5n })],
+      gamesToJoinTotal: 341,
     });
-    expect(lobbyStats(lists).joinable).toBe(3);
+    expect(lobbyStats(lists).joinable).toBe(341);
   });
 
-  it("counts the free seats of the games to join alone, an AI player's seat not free", () => {
+  it("takes the free seats from their total, not from the seats of the games sent", () => {
     const lists = create(LobbyListsSchema, {
-      gamesToJoin: [
-        game({ seats: [human(1, "Sam")] }), // 3 free
-        game({ seats: [human(1, "Sam"), ai()] }), // 2 free
-        game({
-          seats: [human(1, "Sam"), ai(), ai("Kim"), human(4, "Lee")],
-          join: JoinOption.AI_SEAT,
-        }), // 0 free
-        game({}), // 4 free
-      ],
-      // Not counted: only the games to join have seats to offer.
+      gamesToJoin: [game({ seats: [human(1, "Sam")] }), game({})],
       myGames: [game({ seats: [human(1, "Sam")] })],
       gamesToWatch: [game({ seats: [human(2, "Kim")] })],
+      freeSeatsTotal: 612,
     });
-    expect(lobbyStats(lists).seats).toBe(3 + 2 + 0 + 4);
+    expect(lobbyStats(lists).seats).toBe(612);
   });
 
-  it("counts the started games of My games and Games to watch together", () => {
+  it("adds the total of the games to watch to the started games of My games", () => {
     const lists = create(LobbyListsSchema, {
       myGames: [
         game({ id: 1n, started: true }),
         game({ id: 2n, started: false }),
         game({ id: 3n, started: true }),
       ],
-      gamesToWatch: [
-        game({ id: 4n, started: true }),
-        game({ id: 5n, started: false }),
-      ],
+      gamesToWatch: [game({ id: 4n, started: true })],
+      gamesToWatchTotal: 250,
       // A game to join that is started is not counted.
       gamesToJoin: [game({ id: 6n, started: true })],
+      gamesToJoinTotal: 1,
     });
-    expect(lobbyStats(lists).inProgress).toBe(3);
+    expect(lobbyStats(lists).inProgress).toBe(2 + 250);
   });
 
   it("is zero for empty lists", () => {

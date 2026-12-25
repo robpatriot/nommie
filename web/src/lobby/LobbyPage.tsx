@@ -93,11 +93,13 @@ export function LobbyPage() {
         <GameList
           list="toJoin"
           games={lists?.gamesToJoin ?? null}
+          total={lists?.gamesToJoinTotal}
           {...shared}
         />
         <GameList
           list="toWatch"
           games={lists?.gamesToWatch ?? null}
+          total={lists?.gamesToWatchTotal}
           {...shared}
         />
       </div>

@@ -7,7 +7,7 @@ export const SEATS = 4;
 /** Which of the lobby's lists a game is in. */
 export type ListKind = "mine" | "toJoin" | "toWatch";
 
-/** The hero's three figures, from the lists as received. */
+/** The hero's three figures, over every game, those the lists leave out included. */
 export interface LobbyStats {
   /** The games to join. */
   readonly joinable: number;
@@ -19,14 +19,11 @@ export interface LobbyStats {
 
 export function lobbyStats(lists: LobbyLists): LobbyStats {
   return {
-    joinable: lists.gamesToJoin.length,
-    seats: lists.gamesToJoin.reduce(
-      (sum, game) => sum + SEATS - occupied(game),
-      0,
-    ),
-    inProgress: [...lists.myGames, ...lists.gamesToWatch].filter(
-      (game) => game.started,
-    ).length,
+    joinable: lists.gamesToJoinTotal,
+    seats: lists.freeSeatsTotal,
+    inProgress:
+      lists.myGames.filter((game) => game.started).length +
+      lists.gamesToWatchTotal,
   };
 }
 

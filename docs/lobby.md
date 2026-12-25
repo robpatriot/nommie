@@ -21,11 +21,16 @@ is in `docs/live-state.md`; the finished games are in `docs/history.md`.
   least width allows (`--hero-stat-width`, which holds the longest label
   word in any language), and the figures of a row sit on one line however
   their labels wrap.
-- **The stat cards** count the lists as received, not as searched:
-  "Joinable tables", the games to join; "Seats available", the free seats
-  across them, a seat an AI player holds not counted; "In progress", the
-  started games among "My games" and "Games to watch". Finished games
-  count in none of them.
+- **The stat cards** count every game, those left out of a list cut short
+  included, whatever the search: "Joinable tables", the games to join;
+  "Seats available", the free seats across them, a seat an AI player holds
+  not counted; "In progress", the started games among "My games" and the
+  games to watch. Finished games count in none of them. The server sends
+  the totals with the lists.
+- **A list cut short:** the server sends the newest 200 games to join and
+  the newest 200 to watch at most. When there are more, a line under the
+  panel's title says how many show of how many there are, and that a
+  friend's game is reached by its invite link. It shows during a search too.
 - **Until the first lists arrive** each panel shows the loading line, the
   stat cards "–", and there is no search box. A list sent replaces all
   three. A failure of the stream raises no toast: the reconnecting
@@ -77,7 +82,8 @@ One box for the whole lobby, shown once the live lists have arrived when
 any panel holds a game, the finished games' included. A game, live or finished,
 matches when the query, trimmed and without regard to case, is part of its
 name, its id in decimal, or the name of a person at its table, the person
-an AI player plays for included. Each list shows only its matches, in
+an AI player plays for included. The search is made in the browser, so it
+finds no game left out of a list cut short. Each list shows only its matches, in
 order; a list with games and no match says so, and an empty list keeps its
 own message.
 

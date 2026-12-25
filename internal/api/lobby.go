@@ -131,6 +131,10 @@ func (s lobbySink) Lists(lists lobbystream.Lists, token string) error {
 			GamesToJoin:  entriesToWire(lists.ToJoin),
 			GamesToWatch: entriesToWire(lists.ToWatch),
 			Token:        token,
+
+			GamesToJoinTotal:  int32(lists.ToJoinTotal),
+			GamesToWatchTotal: int32(lists.ToWatchTotal),
+			FreeSeatsTotal:    int32(lists.FreeSeatsTotal),
 		}},
 	}))
 }

@@ -332,7 +332,8 @@ storing.
 
 ### Paginating the lobby lists
 
-Not until the lists are long enough to need it.
+Not until lists longer than the 200 games the server sends are ordinary.
+Search would move to the server with it (ADR 0034).
 
 ### Stats and leaderboards
 

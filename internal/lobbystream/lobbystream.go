@@ -27,6 +27,12 @@ import (
 // costs one read, and no stream is sent more than one update a second.
 const Gap = time.Second
 
+// MaxListed is the most games a person is sent to join, and the most to
+// watch. Every change sends the lists again to every lobby open, so without
+// it the cost of one would grow with the number of games. The person's own
+// games need none: the limit on live games bounds them.
+const MaxListed = 200
+
 // Games reads the games the lobby lists. The game service is one.
 type Games interface {
 	// LobbyGames returns every game not yet started and every game in
@@ -52,6 +58,8 @@ type Sink interface {
 }
 
 // Lists are the games divided for one person. Each list is newest first.
+// ToJoin and ToWatch hold the newest MaxListed at most; the totals count
+// every game.
 type Lists struct {
 	// Mine holds the games the person is seated in, and the games in
 	// progress whose seat they left and may take back.
@@ -61,6 +69,11 @@ type Lists struct {
 	ToJoin []Entry
 	// ToWatch holds the games in progress the person has no seat in.
 	ToWatch []Entry
+	// ToJoinTotal and ToWatchTotal count the games to join and to watch.
+	ToJoinTotal, ToWatchTotal int
+	// FreeSeatsTotal counts the seats nobody holds in the games to join. An
+	// AI player's seat is not one.
+	FreeSeatsTotal int
 }
 
 // Entry is one game in a list.
@@ -474,6 +487,7 @@ func (st *stream) update(r *reading) (bool, error) {
 
 // divide puts each game in the list it belongs in for player, or in none:
 // an unstarted game that cannot be joined is listed only for those seated.
+// The games come newest first, so those a full list leaves out are the oldest.
 func divide(games []storage.ListedGame, player engine.PlayerID) Lists {
 	var lists Lists
 	for _, game := range games {
@@ -482,10 +496,17 @@ func divide(games []storage.ListedGame, player engine.PlayerID) Lists {
 			lists.Mine = append(lists.Mine, Entry{Game: game})
 		case !game.Started:
 			if option := engine.JoinOptionFor(game.Seats); option == engine.JoinFreeSeat || option == engine.JoinAISeat {
-				lists.ToJoin = append(lists.ToJoin, Entry{Game: game, Join: option})
+				lists.ToJoinTotal++
+				lists.FreeSeatsTotal += freeSeats(game.Seats)
+				if len(lists.ToJoin) < MaxListed {
+					lists.ToJoin = append(lists.ToJoin, Entry{Game: game, Join: option})
+				}
 			}
 		default:
-			lists.ToWatch = append(lists.ToWatch, Entry{Game: game})
+			lists.ToWatchTotal++
+			if len(lists.ToWatch) < MaxListed {
+				lists.ToWatch = append(lists.ToWatch, Entry{Game: game})
+			}
 		}
 	}
 	return lists
@@ -498,6 +519,17 @@ func holdsSeat(seats [engine.Seats]engine.Occupant, player engine.PlayerID) bool
 	_, playing := viewer.Seat()
 	_, away := viewer.AwayFrom()
 	return playing || away
+}
+
+// freeSeats counts the seats that hold neither a person nor an AI player.
+func freeSeats(seats [engine.Seats]engine.Occupant) int {
+	free := 0
+	for _, occupant := range seats {
+		if occupant == nil {
+			free++
+		}
+	}
+	return free
 }
 
 // digest names a game by everything the lists show of it: two games have
@@ -535,10 +567,10 @@ func digest(game storage.ListedGame) [sha256.Size]byte {
 	return sum
 }
 
-// tokenOf names one person's lists by their content, so that nothing need
-// be stored for it: the same lists always have the same token, and a change
-// the person is not shown leaves it alone. It is never empty, which a caller
-// that holds nothing sends.
+// tokenOf names one person's lists and totals by their content, so that
+// nothing need be stored for it: the same ones always have the same token,
+// and a change the person is not shown leaves it alone unless it moves a
+// total. It is never empty, which a caller that holds nothing sends.
 func tokenOf(lists Lists, digests map[storage.GameID][sha256.Size]byte) string {
 	h := sha256.New()
 	for _, list := range [][]Entry{lists.Mine, lists.ToJoin, lists.ToWatch} {
@@ -550,6 +582,9 @@ func tokenOf(lists Lists, digests map[storage.GameID][sha256.Size]byte) string {
 			writeInt(h, int64(entry.Join))
 		}
 	}
+	writeInt(h, int64(lists.ToJoinTotal))
+	writeInt(h, int64(lists.ToWatchTotal))
+	writeInt(h, int64(lists.FreeSeatsTotal))
 	// Half the hash is ample to tell one person's lists apart.
 	return hex.EncodeToString(h.Sum(nil)[:16])
 }

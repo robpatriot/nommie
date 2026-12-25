@@ -70,6 +70,7 @@
       "noMatches": "No games match your search"
     },
     "lists": {
+      "newestOnly": "Showing the newest {shown, number} of {total, number} games. Looking for a friend’s? Ask them for the invite link! 🔗",
       "mine": {
         "title": "My games",
         "empty": "You’re not in any games. Join one or create your own."
