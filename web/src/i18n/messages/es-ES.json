@@ -70,6 +70,7 @@
       "noMatches": "No hay partidas que coincidan con tu búsqueda"
     },
     "lists": {
+      "newestOnly": "Estas son las {shown, number} partidas más recientes de {total, number}. ¿Buscas la de un amigo? ¡Pídele el enlace de invitación! 🔗",
       "mine": {
         "title": "Mis partidas",
         "empty": "No estás en ninguna partida. Únete a una o crea la tuya."

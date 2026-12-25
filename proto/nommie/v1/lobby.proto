@@ -35,17 +35,28 @@ message WatchLobbyResponse {
 // LobbyLists divides the games not yet started and the games in progress
 // for the caller. Each list is newest first. A game is in one list at most:
 // one not started that is full, and has no seat of the caller's, is in none.
+//
+// The games to join and the games to watch each hold the newest 200 at most,
+// so that a message stays small however many games there are. The totals
+// count every game, those left out included.
 message LobbyLists {
   // The games the caller is seated in, and the games in progress whose seat
   // they left and may take back.
   repeated LobbyGame my_games = 1;
-  // The games not yet started with a free seat or an AI player's seat.
+  // The games not yet started with a free seat or an AI player's seat, the
+  // newest 200 at most.
   repeated LobbyGame games_to_join = 2;
-  // The games in progress the caller has no seat in.
+  // The games in progress the caller has no seat in, the newest 200 at most.
   repeated LobbyGame games_to_watch = 3;
-  // Names these lists, for this caller. It means nothing else: compare it
-  // and send it back.
+  // Names these lists and totals, for this caller. It means nothing else:
+  // compare it and send it back.
   string token = 4;
+  // How many games there are to join.
+  int32 games_to_join_total = 5;
+  // How many games there are to watch.
+  int32 games_to_watch_total = 6;
+  // The free seats across every game to join. An AI player's is not free.
+  int32 free_seats_total = 7;
 }
 
 // LobbyGame is a game as the lobby lists it: who is at its table, and not

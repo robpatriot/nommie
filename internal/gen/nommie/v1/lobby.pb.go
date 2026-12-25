@@ -155,20 +155,31 @@ func (*WatchLobbyResponse_Heartbeat) isWatchLobbyResponse_Message() {}
 // LobbyLists divides the games not yet started and the games in progress
 // for the caller. Each list is newest first. A game is in one list at most:
 // one not started that is full, and has no seat of the caller's, is in none.
+//
+// The games to join and the games to watch each hold the newest 200 at most,
+// so that a message stays small however many games there are. The totals
+// count every game, those left out included.
 type LobbyLists struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The games the caller is seated in, and the games in progress whose seat
 	// they left and may take back.
 	MyGames []*LobbyGame `protobuf:"bytes,1,rep,name=my_games,json=myGames,proto3" json:"my_games,omitempty"`
-	// The games not yet started with a free seat or an AI player's seat.
+	// The games not yet started with a free seat or an AI player's seat, the
+	// newest 200 at most.
 	GamesToJoin []*LobbyGame `protobuf:"bytes,2,rep,name=games_to_join,json=gamesToJoin,proto3" json:"games_to_join,omitempty"`
-	// The games in progress the caller has no seat in.
+	// The games in progress the caller has no seat in, the newest 200 at most.
 	GamesToWatch []*LobbyGame `protobuf:"bytes,3,rep,name=games_to_watch,json=gamesToWatch,proto3" json:"games_to_watch,omitempty"`
-	// Names these lists, for this caller. It means nothing else: compare it
-	// and send it back.
-	Token         string `protobuf:"bytes,4,opt,name=token,proto3" json:"token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Names these lists and totals, for this caller. It means nothing else:
+	// compare it and send it back.
+	Token string `protobuf:"bytes,4,opt,name=token,proto3" json:"token,omitempty"`
+	// How many games there are to join.
+	GamesToJoinTotal int32 `protobuf:"varint,5,opt,name=games_to_join_total,json=gamesToJoinTotal,proto3" json:"games_to_join_total,omitempty"`
+	// How many games there are to watch.
+	GamesToWatchTotal int32 `protobuf:"varint,6,opt,name=games_to_watch_total,json=gamesToWatchTotal,proto3" json:"games_to_watch_total,omitempty"`
+	// The free seats across every game to join. An AI player's is not free.
+	FreeSeatsTotal int32 `protobuf:"varint,7,opt,name=free_seats_total,json=freeSeatsTotal,proto3" json:"free_seats_total,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *LobbyLists) Reset() {
@@ -227,6 +238,27 @@ func (x *LobbyLists) GetToken() string {
 		return x.Token
 	}
 	return ""
+}
+
+func (x *LobbyLists) GetGamesToJoinTotal() int32 {
+	if x != nil {
+		return x.GamesToJoinTotal
+	}
+	return 0
+}
+
+func (x *LobbyLists) GetGamesToWatchTotal() int32 {
+	if x != nil {
+		return x.GamesToWatchTotal
+	}
+	return 0
+}
+
+func (x *LobbyLists) GetFreeSeatsTotal() int32 {
+	if x != nil {
+		return x.FreeSeatsTotal
+	}
+	return 0
 }
 
 // LobbyGame is a game as the lobby lists it: who is at its table, and not
@@ -627,13 +659,16 @@ const file_nommie_v1_lobby_proto_rawDesc = "" +
 	"\x12WatchLobbyResponse\x12-\n" +
 	"\x05lists\x18\x01 \x01(\v2\x15.nommie.v1.LobbyListsH\x00R\x05lists\x129\n" +
 	"\theartbeat\x18\x02 \x01(\v2\x19.nommie.v1.LobbyHeartbeatH\x00R\theartbeatB\t\n" +
-	"\amessage\"\xc9\x01\n" +
+	"\amessage\"\xd3\x02\n" +
 	"\n" +
 	"LobbyLists\x12/\n" +
 	"\bmy_games\x18\x01 \x03(\v2\x14.nommie.v1.LobbyGameR\amyGames\x128\n" +
 	"\rgames_to_join\x18\x02 \x03(\v2\x14.nommie.v1.LobbyGameR\vgamesToJoin\x12:\n" +
 	"\x0egames_to_watch\x18\x03 \x03(\v2\x14.nommie.v1.LobbyGameR\fgamesToWatch\x12\x14\n" +
-	"\x05token\x18\x04 \x01(\tR\x05token\"\x85\x02\n" +
+	"\x05token\x18\x04 \x01(\tR\x05token\x12-\n" +
+	"\x13games_to_join_total\x18\x05 \x01(\x05R\x10gamesToJoinTotal\x12/\n" +
+	"\x14games_to_watch_total\x18\x06 \x01(\x05R\x11gamesToWatchTotal\x12(\n" +
+	"\x10free_seats_total\x18\a \x01(\x05R\x0efreeSeatsTotal\"\x85\x02\n" +
 	"\tLobbyGame\x12\x17\n" +
 	"\agame_id\x18\x01 \x01(\x03R\x06gameId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +

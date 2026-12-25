@@ -70,6 +70,7 @@
       "noMatches": "Aucune partie ne correspond à votre recherche"
     },
     "lists": {
+      "newestOnly": "Voici les {shown, number} parties les plus récentes sur {total, number}. Vous cherchez celle d’un ami ? Demandez-lui le lien d’invitation ! 🔗",
       "mine": {
         "title": "Mes parties",
         "empty": "Vous n’êtes dans aucune partie. Rejoignez-en une ou créez la vôtre."

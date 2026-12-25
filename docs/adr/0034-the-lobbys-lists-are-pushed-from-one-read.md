@@ -1,6 +1,6 @@
 # 34. The lobby's lists are pushed on their own stream, from one read for each process
 
-Status: accepted, on 2026-12-13
+Status: accepted, on 2026-12-13; amended on 2026-12-25
 
 ## Context
 The lobby shows a person their own games, the games they could join and
@@ -16,6 +16,9 @@ list of every game every five seconds and divided it in the browser.
   announcement, and each process then reads again, at most once a
   second.
 - A person's own games travel on this stream and not on the user stream.
+- The games to join and the games to watch are each cut to the newest 200,
+  and the server sends totals that count every game. The page searches the
+  games it was sent, and says when a list is cut short.
 
 ## Alternatives rejected
 - **Polling.** A request from every open lobby every few seconds,
@@ -29,10 +32,18 @@ list of every game every five seconds and divided it in the browser.
 - **A new stream waiting for a fresh read.** A page would wait up to a
   second for its lists. It is sent the process's latest read at once
   when that read can be trusted.
+- **Pages of the lists.** The server would follow which page each lobby
+  shows, of lists that shift as games start and fill, and would have to
+  search as well, since a page of a list cannot be searched in the browser.
+  That is worth building when lists longer than 200 are ordinary.
+- **Sending only what changed.** The first message would still grow with the
+  number of games, and the page would have to keep the lists in step.
 
 ## Consequences
 - The cost of a change is one read for each process, whatever the number
   of lobbies open.
 - An entry says nothing of how play stands, so a move changes no list.
-- Whole lists are sent each time. With very many games that will need
-  paging, or sending only what changed.
+- Each change sends the lists again, so nearly every change reaches every
+  lobby open. The cut bounds how much is sent, not how often.
+- Beyond 200, a list and its search miss the older games. Those are reached
+  by their link.

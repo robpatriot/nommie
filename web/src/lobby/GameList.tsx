@@ -10,6 +10,7 @@ import styles from "./GameList.module.css";
 export function GameList({
   list,
   games,
+  total = 0,
   query,
   userId,
   now,
@@ -21,6 +22,8 @@ export function GameList({
   list: ListKind;
   /** Null until the first lists arrive. */
   games: readonly LobbyGame[] | null;
+  /** How many games there are, for a list the server may cut short. */
+  total?: number;
   query: string;
   userId: bigint;
   now: number;
@@ -69,6 +72,12 @@ export function GameList({
       <h2 className={styles.title} id={headingId}>
         {t(`lobby.lists.${list}.title`)}
       </h2>
+      {/* Shown during a search too, which looks only at the games sent. */}
+      {games !== null && total > games.length && (
+        <p className={styles.message}>
+          {t("lobby.lists.newestOnly", { shown: games.length, total })}
+        </p>
+      )}
       {body}
     </section>
   );

@@ -253,6 +253,11 @@ holds it only while it shows the lobby.
   has started, its host, its four seats with the names on them, and when it
   was created, which never changes. It says nothing of how play stands, so
   a move changes no entry.
+- **`games_to_join` and `games_to_watch` hold the newest 200 at most**
+  (`lobbystream.MaxListed`), so a message stays small however many games
+  there are. `my_games` is bounded by the limit on live games
+  (`docs/lobby.md`). Three totals count every game: the games to join, the
+  games to watch, and the free seats across the games to join.
 
 **One read for every stream**
 
@@ -279,12 +284,12 @@ holds it only while it shows the lobby.
 
 | Message | Meaning |
 |---|---|
-| `lists` | All three lists as they now stand, with their token. |
+| `lists` | All three lists and the totals as they now stand, with their token. |
 | `heartbeat` | The stream is alive and the lists are still the ones the token names. |
 
-- A token names the lists by their content: the same lists always have the
-  same token, so a change to a game the caller is not shown leaves it
-  alone. It is never empty. A caller compares it and sends it back, and
+- A token names the lists and the totals by their content: the same ones
+  always have the same token, so a change to a game the caller is not shown
+  leaves it alone unless it moves a total. It is never empty. A caller compares it and sends it back, and
   reads nothing else from it.
 - The first message is the lists, or a heartbeat when `last_token` names
   them as they now stand, sent as soon as the stream opens, as on the game
