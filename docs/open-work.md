@@ -429,13 +429,6 @@ Each point is a decision to raise before any work.
   Docker. Two ways to shorten them: fewer cases that run a whole script, or
   splitting the package over two CI jobs, which adds a runner and makes no
   test faster.
-- **The build on a push to `main`,** which sets the time from a merge to
-  its published images. `staging-build` restores no cache there, because a
-  cache is written by other jobs and a push's images are published: it
-  compiles `sqlc` anew and pulls Caddy from the registry. The job takes
-  more than twice as long as it does with the caches. Measure where the
-  added time goes, then decide whether any of it can be won back from a
-  source no other job can write.
 - **What finding the versions a schema serves adds to a build**
   (`scripts/schema-record`, in `staging-build` and every local build). On
   the development machine it takes 2 to 4 s while the walk stops at an
