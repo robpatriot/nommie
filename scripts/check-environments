@@ -11,9 +11,9 @@
 #     fails (failure_action: rollback), or the backend's rollback does not
 #     replace one backend at a time, starting one before it stops one
 #     (parallelism: 1, order: start-first);
-#   - Postgres, the backend, Caddy, the migration or the publish step lacks a
-#     read-only root filesystem, cap_drop: [ALL], a memory limit or a limit
-#     on processes;
+#   - Postgres, the backend, Caddy, the poller, the migration or the publish
+#     step lacks a read-only root filesystem, cap_drop: [ALL], a memory limit
+#     or a limit on processes;
 #   - a service of a main stack or a job is on other networks than those
 #     listed below, or names none, or a network of the site is attachable;
 #   - the data network or the publish step's is not internal;
@@ -149,7 +149,7 @@ hardened() {
       fail "the $stack stack's $service is not hardened: it lacks a limit on $setting"
   done
 }
-for service in postgres backend caddy; do
+for service in postgres backend caddy poller; do
   hardened "local main" "$service" "$local_main"
   hardened "public main" "$service" "$public_main"
 done
