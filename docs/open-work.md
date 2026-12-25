@@ -351,10 +351,9 @@ Each point is a decision to raise before any work.
 - **The staging path,** which sets the merge time: whether
   `staging-browser` needs Go's setup, which costs a few seconds, and
   starting staging within the test step.
-- **The deploy scripts' tests,** which pace the backend suite: whether to
-  cut cases that repeat one path of the script for each environment, order
-  or starter of a deploy, and whether to run more of the package's tests at
-  once, since they wait as well as work.
+- **A CI job of their own for the deploy scripts' tests,** which pace the
+  backend suite, and `backend-tests` a pull request's merge: whether the
+  time a merge would save is worth another job, with its own setup.
 - **The build on a push to `main`,** which sets the time from a merge to
   its published images. `staging-build` restores no cache there, because a
   cache is written by other jobs and a push's images are published: it
