@@ -12,9 +12,9 @@ Usage: scripts/test-timings ci [--branch NAME | --run ID]
 ci      Reads the newest qualifying run of the CI workflow: on main by
         default, or the pull request runs of --branch NAME. A run
         qualifies when it has completed and was not cancelled, changed
-        more than documents, restored the Go caches of lint, backend-unit
-        and backend-integration, and did not build Caddy's image in
-        staging-build. A failed run qualifies. Of the 20 newest runs, the newer ones passed over
+        more than documents, restored the Go caches of lint, backend-unit,
+        backend-integration and staging-build, and did not build Caddy's
+        image in staging-build. A failed run qualifies. Of the 20 newest runs, the newer ones passed over
         are listed with their reason. --run ID reads that run whatever it
         is, and lists what keeps it from qualifying.
 
@@ -223,21 +223,18 @@ run_reasons() {
     reasons+=$'documents only\n'
     return
   fi
-  local cold=0 job warm job_id log
+  local cold=0 job job_id log
   for job in lint backend-unit backend-integration staging-build; do
-    # Caddy's image comes from the cache or the registry, so what tells is
-    # that scripts/build-images found it on the machine.
-    case "$job" in
-      staging-build) warm='nommie-caddy:[0-9a-f]+ is already built' ;;
-      *) warm="Cache restored from key: go-$job-" ;;
-    esac
     job_id=$(jq -r --arg n "$job" 'first(.jobs[] | select(.name == $n) | .id) // empty' <<<"$jobs")
     if [ -z "$job_id" ]; then
       cold=1
       continue
     fi
     log=$(gh api "repos/{owner}/{repo}/actions/jobs/$job_id/logs") || gh_failed
-    grep -qE "$warm" <<<"$log" || cold=1
+    grep -q "Cache restored from key: go-$job-" <<<"$log" || cold=1
+    # Caddy's image comes from the cache or the registry, so what tells is
+    # that scripts/build-images found it on the machine.
+    [ "$job" != staging-build ] || grep -qE 'nommie-caddy:[0-9a-f]+ is already built' <<<"$log" || cold=1
   done
   [ $cold -eq 0 ] || reasons+=$'cold cache\n'
 }

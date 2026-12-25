@@ -1,6 +1,6 @@
 # 46. CI publishes the images it tested, and a published image is the proof that CI passed
 
-Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-22; amended on 2026-12-23; amended on 2026-12-24
+Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-22; amended on 2026-12-23; amended on 2026-12-24; amended on 2026-12-25
 
 ## Context
 A public environment built its images on the host from the tagged commit,
@@ -28,9 +28,12 @@ round it for when the API was down.
   `staging-browser` each compare the artifact with it before loading, and
   fail when it differs, so what is tested and what is published are the file
   that was built.
-- On a push, `staging-build` restores nothing from the Actions cache. It
-  takes Caddy's image from the registry, under the tag of its Dockerfile's
-  hash, and builds it when the pull fails. Pull requests, which publish
+- `staging-build` restores its Go cache from the Actions cache on a push as
+  on a pull request, and `release-test` restores the same one. The images
+  compile inside Docker and do not use the runner's cache; `sqlc`, which
+  finds the versions their schema serves, does.
+- On a push, `staging-build` takes Caddy's image from the registry, under
+  the tag of its Dockerfile's hash, and builds it when the pull fails. Pull requests, which publish
   nothing, keep Caddy's image in the cache, as do `release-test` and
   `monitoring`, whose images are never published.
 - `staging` is a gate over the three staging jobs, passing only when all
