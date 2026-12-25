@@ -20,6 +20,7 @@ import (
 	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
+	"github.com/robpatriot/nommie/internal/liveness"
 	"github.com/robpatriot/nommie/internal/lobbystream"
 )
 
@@ -330,7 +331,8 @@ func TestALobbyThatCannotReachTheDatabaseIsUnavailable(t *testing.T) {
 	acc := newAccounts(t, nil)
 	logs := &sink{}
 	notifier := &announced{}
-	lobby := lobbystream.New(gameservice.New(pool, discard(), nil), notifier, nil, discard())
+	reads := liveness.NewPermits(6)
+	lobby := lobbystream.New(gameservice.New(pool, discard(), nil), notifier, reads, nil, discard())
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
@@ -342,15 +344,16 @@ func TestALobbyThatCannotReachTheDatabaseIsUnavailable(t *testing.T) {
 		<-done
 	})
 	srv := start(t, api.NewHandler(api.Config{
-		Log:      slogTo(logs),
-		Auth:     acc.svc,
-		Accounts: account.New(acc.pool),
-		Games:    gameservice.New(acc.pool, discard(), nil),
-		Notifier: notifier,
-		AITurns:  noAITurns{},
-		Lobby:    lobby,
-		Streams:  uncheckedStreams(),
-		Limits:   api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
+		Log:         slogTo(logs),
+		Auth:        acc.svc,
+		Accounts:    account.New(acc.pool),
+		Games:       gameservice.New(acc.pool, discard(), nil),
+		Notifier:    notifier,
+		AITurns:     noAITurns{},
+		Lobby:       lobby,
+		Streams:     uncheckedStreams(),
+		StreamReads: reads,
+		Limits:      api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
 	}))
 	g := &gameEnv{t: t, acc: acc, base: srv.URL + api.Prefix, logs: logs}
 

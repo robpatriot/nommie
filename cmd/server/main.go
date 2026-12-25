@@ -23,6 +23,7 @@ import (
 	"github.com/robpatriot/nommie/internal/auth"
 	"github.com/robpatriot/nommie/internal/config"
 	"github.com/robpatriot/nommie/internal/gameservice"
+	"github.com/robpatriot/nommie/internal/liveness"
 	"github.com/robpatriot/nommie/internal/lobbystream"
 	"github.com/robpatriot/nommie/internal/notify"
 	"github.com/robpatriot/nommie/internal/openstreams"
@@ -39,6 +40,21 @@ const (
 	shutdownTimeout = 10 * time.Second
 	// startupTimeout bounds the checks of the database made before serving.
 	startupTimeout = 10 * time.Second
+
+	// maxConns is the size of the pool of connections to the database: the
+	// same on every host, where pgx's default follows the number of CPUs.
+	// Listening for announcements holds one connection more. All the
+	// backends together, and the extra one a deploy starts before it stops
+	// an old one, must fit in what Postgres accepts, 100 by default.
+	// Chosen by measuring on four CPUs: more connections made calls no
+	// faster.
+	maxConns = 8
+	// callConns is how many of those connections are kept from the reads of
+	// open streams, however many streams one change wakes. Calls may use the
+	// others too.
+	callConns = 4
+	// maxStreamReads is how many reads open streams may make at once.
+	maxStreamReads = maxConns - callConns
 )
 
 // commit is the commit the server was built from. The image's build sets it
@@ -104,7 +120,8 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	background.Go(func() { aiTurns.Recover(ctx) })
 
 	stopping := make(chan struct{})
-	lobby := lobbystream.New(games, notifier, stopping, log)
+	streamReads := liveness.NewPermits(maxStreamReads)
+	lobby := lobbystream.New(games, notifier, streamReads, stopping, log)
 	// The hub stops only once serve has ended every stream and returned, so
 	// that an open lobby stream ends cleanly, as the others do, and not by
 	// the hub's own end. Deferred last, it runs before the wait above.
@@ -112,18 +129,19 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	defer stopLobby()
 	background.Go(func() { lobby.Run(lobbyCtx) })
 	apiHandler := api.NewHandler(api.Config{
-		Log:      log,
-		Auth:     authn,
-		Games:    games,
-		Accounts: account.New(pool),
-		Admin:    admin.New(pool),
-		Notifier: notifier,
-		AITurns:  aiTurns,
-		Lobby:    lobby,
-		Streams:  streams,
-		Stopping: stopping,
-		Proxies:  cfg.TrustedProxies,
-		Limits:   serverLimits(cfg.SignInBurst),
+		Log:         log,
+		Auth:        authn,
+		Games:       games,
+		Accounts:    account.New(pool),
+		Admin:       admin.New(pool),
+		Notifier:    notifier,
+		AITurns:     aiTurns,
+		Lobby:       lobby,
+		Streams:     streams,
+		StreamReads: streamReads,
+		Stopping:    stopping,
+		Proxies:     cfg.TrustedProxies,
+		Limits:      serverLimits(cfg.SignInBurst),
 	})
 
 	ln, err := net.Listen("tcp", cfg.ListenAddr)
@@ -154,8 +172,13 @@ func openDatabase(ctx context.Context, databaseURL string) (*pgxpool.Pool, error
 	ctx, cancel := context.WithTimeout(ctx, startupTimeout)
 	defer cancel()
 
+	cfg, err := pgxpool.ParseConfig(databaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("opening the database: %w", err)
+	}
+	cfg.MaxConns = maxConns
 	// Creating a pool connects to nothing; the ping is the first use.
-	pool, err := pgxpool.New(ctx, databaseURL)
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("opening the database: %w", err)
 	}

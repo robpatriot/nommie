@@ -19,6 +19,7 @@ import (
 	"github.com/robpatriot/nommie/internal/gameservice"
 	"github.com/robpatriot/nommie/internal/gamestream"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
+	"github.com/robpatriot/nommie/internal/liveness"
 	"github.com/robpatriot/nommie/internal/lobbystream"
 	"github.com/robpatriot/nommie/internal/openstreams"
 	"github.com/robpatriot/nommie/internal/ratelimit"
@@ -117,6 +118,10 @@ type Config struct {
 	// Streams lists the open streams of every kind. Its Run must be running.
 	// Nil only where no stream is opened.
 	Streams *openstreams.List
+	// StreamReads are the permits that every read of a game or user stream
+	// takes. Lobby must have been given the same ones. Nil only where no
+	// stream is opened.
+	StreamReads *liveness.Permits
 	// Stopping is closed when the server begins to shut down. Every open
 	// stream then ends, so that its page connects again at once and does
 	// not wait to miss a heartbeat. Nil for a server that is never stopped.
@@ -146,7 +151,7 @@ func NewHandler(cfg Config) http.Handler {
 	users := userService{
 		accounts: cfg.Accounts,
 		notifier: cfg.Notifier,
-		streams:  userstream.New(cfg.Games, cfg.Accounts, cfg.Notifier, cfg.Stopping),
+		streams:  userstream.New(cfg.Games, cfg.Accounts, cfg.Notifier, cfg.StreamReads, cfg.Stopping),
 		log:      cfg.Log,
 	}
 	calls.Handle(nommiev1connect.NewUserServiceHandler(users, options))
@@ -154,7 +159,7 @@ func NewHandler(cfg Config) http.Handler {
 		games:    cfg.Games,
 		notifier: cfg.Notifier,
 		aiTurns:  cfg.AITurns,
-		streams:  gamestream.New(cfg.Games, cfg.Notifier, cfg.AITurns, cfg.Stopping),
+		streams:  gamestream.New(cfg.Games, cfg.Notifier, cfg.AITurns, cfg.StreamReads, cfg.Stopping),
 		log:      cfg.Log,
 	}
 	calls.Handle(nommiev1connect.NewGameServiceHandler(games, options))

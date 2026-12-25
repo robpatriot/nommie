@@ -237,7 +237,7 @@ func newEnvWith(t *testing.T, notifier *fakeNotifier, games ...storage.ListedGam
 		stopping: make(chan struct{}),
 		ran:      make(chan struct{}),
 	}
-	e.hub = lobbystream.New(e.games, e.notifier, e.stopping, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	e.hub = lobbystream.New(e.games, e.notifier, liveness.NewPermits(1), e.stopping, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	var ctx context.Context
 	ctx, e.cancel = context.WithCancel(context.Background())
 	go func() {

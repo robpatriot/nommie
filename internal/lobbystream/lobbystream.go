@@ -95,6 +95,7 @@ var errHubPanicked = errors.New("the lobby's hub stopped after a panic")
 type Hub struct {
 	games    Games
 	notifier Notifier
+	permits  *liveness.Permits
 	stopping <-chan struct{}
 	log      *slog.Logger
 	// joined holds a wake-up for Run when a stream has joined and no read
@@ -145,12 +146,13 @@ type member struct {
 	seen uint64
 }
 
-// New returns a hub. Closing stopping ends every open stream, so that its
+// New returns a hub, whose reads take permits. Closing stopping ends every open stream, so that its
 // page connects again at once; nil never does.
-func New(games Games, notifier Notifier, stopping <-chan struct{}, log *slog.Logger) *Hub {
+func New(games Games, notifier Notifier, permits *liveness.Permits, stopping <-chan struct{}, log *slog.Logger) *Hub {
 	return &Hub{
 		games:    games,
 		notifier: notifier,
+		permits:  permits,
 		stopping: stopping,
 		log:      log,
 		joined:   make(chan struct{}, 1),
@@ -252,7 +254,7 @@ func (h *Hub) read(ctx context.Context) (r reading) {
 			r = reading{err: errReadPanicked}
 		}
 	}()
-	games, err := liveness.Read(ctx, h.games.LobbyGames)
+	games, err := liveness.Read(ctx, h.permits, h.games.LobbyGames)
 	if err != nil {
 		return reading{err: err}
 	}
