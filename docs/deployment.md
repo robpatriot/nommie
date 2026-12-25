@@ -461,7 +461,7 @@ Each service shares a network only with those it works with:
 
 | Network | Who is on it |
 |---|---|
-| `nommie-<environment>_default`, the data network | Postgres, the backends, the migration |
+| `nommie-<environment>_default`, the data network | Postgres, the backends, the migration; it has no way out |
 | `nommie-<environment>_edge` | Caddy, the backends and, on local staging, the fake provider |
 | `nommie-<environment>_poller` | the poller |
 | `nommie-<environment>-publish_default` | the publish step; it has no way out |
@@ -470,9 +470,15 @@ Each service shares a network only with those it works with:
 - Every service names its networks in its stack file.
   `scripts/check-environments` holds the list and fails on any other, and the
   staging check reads them from the running containers.
+- The data network and the publish step's are `internal`: they give a
+  container no way out of Docker. Postgres, the migration and the publish step
+  are on no other, so they reach neither the host's network nor the internet.
+  The backends go out by the edge network, to the identity provider, and
+  Caddy by the edge network and Grafana's.
 - None but monitoring's own is attachable, which only a container started
-  with `docker run` needs. Docker never changes that on a network that
-  exists: a change of it takes a take-down.
+  with `docker run` needs.
+- Docker never changes whether a network that exists is internal or
+  attachable: a change of either takes a take-down.
 - The deploy makes the edge network, because the backends are given its
   range ("Callers' addresses", below). It is labelled as the main stack's,
   so `docker stack rm` removes it with the stack.

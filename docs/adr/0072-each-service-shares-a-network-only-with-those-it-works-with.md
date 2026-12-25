@@ -1,6 +1,6 @@
 # 72. Each service shares a network only with those it works with
 
-Status: accepted, on 2026-12-24
+Status: accepted, on 2026-12-24; amended on 2026-12-25
 
 ## Context
 The site's services need few of each other: Caddy calls the backends, the
@@ -20,6 +20,9 @@ container. A deploy tells whether a site is up by the network
   poller. The publish step is on a network of its own stack, marked
   `internal`. Every service names its networks, and
   `scripts/check-environments` holds the list.
+- The data network is `internal` too, so Postgres and the migration, which
+  are on no other, have no way out of Docker. The backends, which call the
+  identity provider, go out by the edge network.
 - The data network has the name `<stack>_default`, which does not say what it
   is for.
 - The backends' `TRUSTED_PROXIES` is the edge network's range.
@@ -50,6 +53,8 @@ container. A deploy tells whether a site is up by the network
 - A network made again outside a deploy may have another range. The backends
   then count every caller as one, and log an error that names the setting,
   until the next deploy.
-- Docker does not change whether an existing network is attachable: that
-  takes a take-down.
+- Docker does not change whether an existing network is attachable or
+  internal: that takes a take-down.
+- Anything given to Postgres or the migration that must call out of Docker
+  needs a second network.
 - Each environment uses four address ranges of Swarm's pool, and Grafana's.
