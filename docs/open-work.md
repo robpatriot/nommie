@@ -75,7 +75,11 @@ design needs to know:
 
 ### Grafana on public environments
 
-Grafana runs on local staging alone (`docs/monitoring.md`). Its purpose is
+Monitoring is half built. All of it, Loki and Alloy as much as Grafana,
+runs on local staging alone (`docs/monitoring.md`), and no public
+environment starts any of it until the work of this section and the two
+after it is done. A point about monitoring raised meanwhile is added to
+these sections, not fixed alone. Grafana's purpose is
 to see what public staging does day to day, and to learn the stack.
 Readiness for a load test is configured later, and alerts wait until there
 is a baseline to set them against.
@@ -130,6 +134,10 @@ internet:
   `deploy/scripts/monitoring logs`.
 - **Alloy's Docker socket.** Whether to build the filtered proxy described
   under "Future ideas" is decided here.
+- **A limit on processes.** Each of monitoring's services gets one, as every
+  service of the main stack has, and `scripts/check-environments` requires
+  it. The limit counts threads, so what Loki, Alloy and Grafana use is
+  measured before the numbers are chosen.
 
 ### The size of Loki's store
 
