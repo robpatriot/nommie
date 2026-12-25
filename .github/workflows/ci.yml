@@ -25,9 +25,9 @@ jobs:
   # the exception: they are skipped as a whole, so that a change to
   # documents publishes no images and runs no slow tests.
   #
-  # The checks made before a merge are split between this job, backend-tests
-  # and frontend-tests so that they run at once; the checks job gates on all
-  # three.
+  # The checks made before a merge are split between this job, backend-unit,
+  # backend-integration and frontend-tests so that they run at once; the
+  # checks job gates on all four.
   lint:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -139,7 +139,7 @@ jobs:
       - if: steps.scope.outputs.docs_only != 'true'
         run: scripts/test frontend
 
-  backend-tests:
+  backend-unit:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -164,24 +164,61 @@ jobs:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-backend-tests-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
-          restore-keys: go-backend-tests-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-
+          key: go-backend-unit-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: go-backend-unit-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-
       - if: steps.scope.outputs.docs_only != 'true'
-        run: scripts/test backend
+        run: scripts/test backend --unit
       - if: steps.scope.outputs.docs_only != 'true' && github.event_name == 'push'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-backend-tests-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          key: go-backend-unit-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+
+  backend-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The commit under test and its first parent, which the next
+          # step compares.
+          fetch-depth: 2
+      - id: scope
+        run: scripts/ci-docs-only >> "$GITHUB_OUTPUT"
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # A cache of its own: see the lint job.
+          cache: false
+      # The newest Go cache a push to main saved: see the lint job.
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-backend-integration-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: go-backend-integration-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: scripts/test backend --integration
+      - if: steps.scope.outputs.docs_only != 'true' && github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-backend-integration-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
 
   # The check the ruleset requires in place of the jobs it gates on. Without
   # always() it would be skipped when one of them failed, and a skipped job
   # counts as passed; so it runs whatever they did and passes only if each
   # of them passed.
   checks:
-    needs: [lint, backend-tests, frontend-tests]
+    needs: [lint, backend-unit, backend-integration, frontend-tests]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
