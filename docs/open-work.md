@@ -29,11 +29,6 @@ The app keeps to a baseline (`docs/web-app.md`, "Accessibility"). A full
 audit against accessibility standards, and testing with screen readers,
 are not done.
 
-### Showing how many people are watching
-
-The count could be derived from the open streams, so nothing would need
-storing.
-
 ### Paginating the lobby lists
 
 Not until lists longer than the 200 games the server sends are ordinary.

@@ -44,9 +44,9 @@ What this makes easy, what it makes hard, and what it rules out.
 
 - A record describes what was built. Write it when the work is finished,
   not when the decision is first taken.
-- A merged record changes only by a decision in an approved plan. The plan
-  marks that decision "ADR, amends record N" or "ADR, supersedes record
-  N"; approving the plan agrees the change.
+- A merged record changes only once the change is confirmed; it needs no
+  plan. A plan that changes one marks the decision "ADR, amends record N"
+  or "ADR, supersedes record N", and approving the plan confirms it.
 - An amended record is rewritten in place to describe what is built now,
   and its status line gains the date: `accepted, on 2026-01-31; amended on
   2026-03-01`. Git history keeps the earlier wording. Amend when the

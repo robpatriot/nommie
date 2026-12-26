@@ -1,6 +1,6 @@
 # 31. Watching a game stores nothing
 
-Status: accepted, on 2026-12-13
+Status: accepted, on 2026-12-13; amended on 2026-12-26
 
 ## Context
 People watch games they are not playing in. The version this one
@@ -22,7 +22,6 @@ updates needed membership.
 
 ## Consequences
 - One rule decides what a caller may see, for every call and stream.
-- Nobody can be shown who is watching. A count could be taken from the
-  open streams without storing anything.
+- Nobody can be shown who is watching.
 - Games restricted to invited people would need this decision made
   again.
