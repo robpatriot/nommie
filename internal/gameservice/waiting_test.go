@@ -151,7 +151,7 @@ func (e *env) advanceToHumanAt(id storage.GameID, human engine.PlayerID, at time
 // with every change made at the chosen instant, advanced until the host is due.
 func (e *env) startedAt(host engine.PlayerID, at time.Time) storage.GameID {
 	e.t.Helper()
-	created, err := e.svc.CreateGame(e.t.Context(), host, "table")
+	created, err := e.svc.CreateGame(e.t.Context(), host, "table", false)
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func TestACreatedPregameIsInNobodysList(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	host := e.user()
-	if _, err := e.svc.CreateGame(t.Context(), host, "table"); err != nil {
+	if _, err := e.svc.CreateGame(t.Context(), host, "table", false); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.waiting(host); len(got) != 0 {
@@ -434,7 +434,7 @@ func TestServiceWaitingGamesAgreesWithStorageAndOrdersByWait(t *testing.T) {
 	}
 
 	// An unstarted game the user hosts is never listed.
-	if _, err := e.svc.CreateGame(t.Context(), u, "pregame"); err != nil {
+	if _, err := e.svc.CreateGame(t.Context(), u, "pregame", false); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.waiting(u); len(got) != 0 {

@@ -35,6 +35,16 @@ const FIXTURES: readonly SetupFixture[] = [
     userId: 1,
   },
   {
+    id: "locked game",
+    game: pregameGame({
+      seats: [SAM, ai(), KIM, null],
+      ready: [Seat.SEAT_3],
+      viewer: Seat.SEAT_1,
+      joinCode: "K7M4",
+    }),
+    userId: 1,
+  },
+  {
     id: "seated player",
     game: pregameGame({
       seats: [SAM, ai(), KIM, null],

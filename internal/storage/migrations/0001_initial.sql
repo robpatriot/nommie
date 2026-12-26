@@ -77,7 +77,18 @@ CREATE TABLE games (
     version    bigint      NOT NULL DEFAULT 1 CHECK (version >= 1),
     created_at timestamptz NOT NULL DEFAULT now(),
     started_at timestamptz,
-    ended_at   timestamptz
+    ended_at   timestamptz,
+    -- The code that opens a locked game. Null when the game is not locked.
+    join_code  text        CHECK (join_code ~ '^[A-HJ-NP-Z][2-9A-HJ-NP-Z]{3}$')
+);
+
+-- One row for each person who has given a locked game's code, and for its
+-- creator. It lets them open the game without a seat in it, and says nothing
+-- of whether they are watching.
+CREATE TABLE game_entries (
+    game_id bigint NOT NULL REFERENCES games ON DELETE CASCADE,
+    user_id bigint NOT NULL REFERENCES users,
+    PRIMARY KEY (game_id, user_id)
 );
 
 -- One row for each occupied seat; a free seat has none. The seat is the
@@ -299,5 +310,5 @@ CREATE TABLE schema_record (
 
 -- +goose Down
 
-DROP TABLE schema_record, deploy_report, admin_audit, game_results, round_scores, stand_in_trumps, stand_in_plays, stand_in_bids, plays, tricks, bids, rounds, game_seats, games, sessions, user_settings, users;
+DROP TABLE schema_record, deploy_report, admin_audit, game_results, round_scores, stand_in_trumps, stand_in_plays, stand_in_bids, plays, tricks, bids, rounds, game_seats, game_entries, games, sessions, user_settings, users;
 DROP TYPE deploy_starter, admin_action, occupant_kind, trump, game_phase, locale, theme, colour_scheme;

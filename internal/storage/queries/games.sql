@@ -1,15 +1,15 @@
 -- name: InsertGame :one
-INSERT INTO games (name, seed, host_id, phase)
-VALUES ($1, $2, $3, $4)
+INSERT INTO games (name, seed, host_id, phase, join_code)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING id;
 
 -- name: GetGame :one
-SELECT id, name, seed, host_id, phase, version
+SELECT id, name, seed, host_id, phase, version, join_code
 FROM games
 WHERE id = $1;
 
 -- name: LockGame :one
-SELECT id, name, seed, host_id, phase, version
+SELECT id, name, seed, host_id, phase, version, join_code
 FROM games
 WHERE id = $1
 FOR UPDATE;
@@ -44,6 +44,26 @@ SET name    = sqlc.arg(name),
     version = version + 1
 WHERE id = sqlc.arg(id) AND version = sqlc.arg(version)
 RETURNING version;
+
+-- name: SetJoinCode :exec
+UPDATE games
+SET join_code = $2
+WHERE id = $1;
+
+-- name: InsertEntry :exec
+INSERT INTO game_entries (game_id, user_id)
+VALUES ($1, $2)
+ON CONFLICT DO NOTHING;
+
+-- name: DeleteEntry :exec
+DELETE FROM game_entries
+WHERE game_id = $1 AND user_id = $2;
+
+-- name: HasEntry :one
+SELECT EXISTS (
+    SELECT 1 FROM game_entries
+    WHERE game_id = $1 AND user_id = $2
+);
 
 -- name: DeleteGame :execrows
 DELETE FROM games
@@ -95,6 +115,7 @@ ORDER BY NOT EXISTS (
 -- each occupied seat and the name of the person on it. Every such game has
 -- a seat occupied: a game is deleted when its last human leaves.
 SELECT g.id, g.name, g.phase, g.host_id, g.created_at,
+       (g.join_code IS NOT NULL)::boolean AS locked,
        s.seat, s.kind, s.user_id, s.joined, s.ai_personality, s.ai_difficulty, s.ai_name,
        u.display_name
 FROM games g

@@ -46,7 +46,7 @@ func TestCreateGameDefaultName(t *testing.T) {
 	} {
 		for _, name := range []string{"", " ", "   \t\n  "} {
 			host := e.userCalled(display)
-			created, err := e.svc.CreateGame(t.Context(), host, name)
+			created, err := e.svc.CreateGame(t.Context(), host, name, false)
 			if err != nil {
 				t.Fatalf("host %q, name %q: %v", display, name, err)
 			}
@@ -66,7 +66,7 @@ func TestCreateGameKeepsAGivenName(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	host := e.userCalled("Hana")
-	created, err := e.svc.CreateGame(t.Context(), host, " Friday ")
+	created, err := e.svc.CreateGame(t.Context(), host, " Friday ", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestViewedNames(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	host, guest, stranger := e.userCalled("Hana"), e.userCalled("Bo"), e.userCalled("Eve")
-	created, err := e.svc.CreateGame(t.Context(), host, "table")
+	created, err := e.svc.CreateGame(t.Context(), host, "table", false)
 	if err != nil {
 		t.Fatal(err)
 	}

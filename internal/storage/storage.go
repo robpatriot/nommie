@@ -16,6 +16,7 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/storage/db"
@@ -30,25 +31,30 @@ type Game struct {
 	Name string
 	// Version goes up by one with every saved change, from 1.
 	Version int64
-	State   engine.State
+	// JoinCode opens the game to people with no seat in it. It is empty when
+	// the game is not locked. It must reach no log.
+	JoinCode string
+	State    engine.State
 }
 
 // ErrNoGame is returned when no game has the id asked for.
 var ErrNoGame = errors.New("no such game")
 
-// CreateGame stores a new game in its pregame and returns it at version 1.
-func CreateGame(ctx context.Context, tx pgx.Tx, name string, pregame engine.Pregame) (Game, error) {
+// CreateGame stores a new game in its pregame and returns it at version 1. An
+// empty joinCode leaves the game not locked.
+func CreateGame(ctx context.Context, tx pgx.Tx, name, joinCode string, pregame engine.Pregame) (Game, error) {
 	q := db.New(tx)
 	id, err := q.InsertGame(ctx, db.InsertGameParams{
-		Name:   name,
-		Seed:   pregame.Seed[:],
-		HostID: playerColumn(pregame.Host),
-		Phase:  db.GamePhasePregame,
+		Name:     name,
+		Seed:     pregame.Seed[:],
+		HostID:   playerColumn(pregame.Host),
+		Phase:    db.GamePhasePregame,
+		JoinCode: pgtype.Text{String: joinCode, Valid: joinCode != ""},
 	})
 	if err != nil {
 		return Game{}, fmt.Errorf("creating a game: %w", err)
 	}
-	game := Game{ID: GameID(id), Name: name, Version: 1, State: pregame}
+	game := Game{ID: GameID(id), Name: name, Version: 1, JoinCode: joinCode, State: pregame}
 	if err := writeSeats(ctx, q, game.ID, pregame); err != nil {
 		return Game{}, fmt.Errorf("creating game %d: %w", id, err)
 	}

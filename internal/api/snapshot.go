@@ -17,7 +17,7 @@ import (
 // which are the AI package's to say.
 func snapshot(id storage.GameID, viewed gameservice.Viewed) *nommiev1.GameSnapshot {
 	names := viewed.Names
-	snap := &nommiev1.GameSnapshot{GameId: int64(id), Name: viewed.Name, Version: viewed.Version}
+	snap := &nommiev1.GameSnapshot{GameId: int64(id), Name: viewed.Name, Version: viewed.Version, JoinCode: viewed.JoinCode}
 	switch v := viewed.View.(type) {
 	case engine.PregameView:
 		snap.Viewer = viewerToWire(v.Viewer)

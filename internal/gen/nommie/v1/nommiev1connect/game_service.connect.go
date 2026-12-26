@@ -37,6 +37,8 @@ const (
 	GameServiceCreateGameProcedure = "/nommie.v1.GameService/CreateGame"
 	// GameServiceGetGameProcedure is the fully-qualified name of the GameService's GetGame RPC.
 	GameServiceGetGameProcedure = "/nommie.v1.GameService/GetGame"
+	// GameServiceEnterGameProcedure is the fully-qualified name of the GameService's EnterGame RPC.
+	GameServiceEnterGameProcedure = "/nommie.v1.GameService/EnterGame"
 	// GameServiceDeleteGameProcedure is the fully-qualified name of the GameService's DeleteGame RPC.
 	GameServiceDeleteGameProcedure = "/nommie.v1.GameService/DeleteGame"
 	// GameServiceRenameGameProcedure is the fully-qualified name of the GameService's RenameGame RPC.
@@ -82,8 +84,13 @@ type GameServiceClient interface {
 	// host.
 	CreateGame(context.Context, *connect.Request[v1.CreateGameRequest]) (*connect.Response[v1.CreateGameResponse], error)
 	// GetGame returns a game as the caller may see it. Anyone signed in may
-	// view any game.
+	// view a game that is not locked. A locked one is viewed by those with a
+	// seat in it, those who gave its code to EnterGame, and admins.
 	GetGame(context.Context, *connect.Request[v1.GetGameRequest]) (*connect.Response[v1.GetGameResponse], error)
+	// EnterGame gives a locked game's code. From then on the caller may view
+	// the game and take a seat in it, unless its host removes them. It changes
+	// nothing, whatever the code, when the caller may view the game already.
+	EnterGame(context.Context, *connect.Request[v1.EnterGameRequest]) (*connect.Response[v1.EnterGameResponse], error)
 	// DeleteGame removes a game and everything stored for it. Its host may
 	// until the game is finished. An admin may delete any game in
 	// any state, and a deletion only an admin could make is recorded in the
@@ -93,12 +100,15 @@ type GameServiceClient interface {
 	// the game starts.
 	RenameGame(context.Context, *connect.Request[v1.RenameGameRequest]) (*connect.Response[v1.RenameGameResponse], error)
 	// WatchGame sends the game as the caller may see it, now and after every
-	// change, until the caller closes the stream. Anyone signed in may watch
-	// any game. A stream the server ends without an error is to be opened
+	// change, until the caller closes the stream. Who may watch a game is who
+	// may view it, as GetGame says; a caller who no longer may has the stream
+	// ended with an error. A stream the server ends without an error is to be opened
 	// again at once: the server is stopping, or the caller's session has ended,
 	// and the new request's own session says whether they are signed in.
 	WatchGame(context.Context, *connect.Request[v1.WatchGameRequest]) (*connect.ServerStreamForClient[v1.WatchGameResponse], error)
-	// JoinGame takes the lowest free seat of an unstarted game.
+	// JoinGame takes the lowest free seat of an unstarted game. In a locked
+	// game only those who may view it may take a seat, by this call or by
+	// TakeAISeat.
 	JoinGame(context.Context, *connect.Request[v1.JoinGameRequest]) (*connect.Response[v1.JoinGameResponse], error)
 	// TakeAISeat takes the seat of the lowest-seated AI player of an unstarted
 	// game, removing it. It is allowed only when no seat is free.
@@ -154,6 +164,12 @@ func NewGameServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+GameServiceGetGameProcedure,
 			connect.WithSchema(gameServiceMethods.ByName("GetGame")),
+			connect.WithClientOptions(opts...),
+		),
+		enterGame: connect.NewClient[v1.EnterGameRequest, v1.EnterGameResponse](
+			httpClient,
+			baseURL+GameServiceEnterGameProcedure,
+			connect.WithSchema(gameServiceMethods.ByName("EnterGame")),
 			connect.WithClientOptions(opts...),
 		),
 		deleteGame: connect.NewClient[v1.DeleteGameRequest, v1.DeleteGameResponse](
@@ -265,6 +281,7 @@ func NewGameServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 type gameServiceClient struct {
 	createGame    *connect.Client[v1.CreateGameRequest, v1.CreateGameResponse]
 	getGame       *connect.Client[v1.GetGameRequest, v1.GetGameResponse]
+	enterGame     *connect.Client[v1.EnterGameRequest, v1.EnterGameResponse]
 	deleteGame    *connect.Client[v1.DeleteGameRequest, v1.DeleteGameResponse]
 	renameGame    *connect.Client[v1.RenameGameRequest, v1.RenameGameResponse]
 	watchGame     *connect.Client[v1.WatchGameRequest, v1.WatchGameResponse]
@@ -292,6 +309,11 @@ func (c *gameServiceClient) CreateGame(ctx context.Context, req *connect.Request
 // GetGame calls nommie.v1.GameService.GetGame.
 func (c *gameServiceClient) GetGame(ctx context.Context, req *connect.Request[v1.GetGameRequest]) (*connect.Response[v1.GetGameResponse], error) {
 	return c.getGame.CallUnary(ctx, req)
+}
+
+// EnterGame calls nommie.v1.GameService.EnterGame.
+func (c *gameServiceClient) EnterGame(ctx context.Context, req *connect.Request[v1.EnterGameRequest]) (*connect.Response[v1.EnterGameResponse], error) {
+	return c.enterGame.CallUnary(ctx, req)
 }
 
 // DeleteGame calls nommie.v1.GameService.DeleteGame.
@@ -385,8 +407,13 @@ type GameServiceHandler interface {
 	// host.
 	CreateGame(context.Context, *connect.Request[v1.CreateGameRequest]) (*connect.Response[v1.CreateGameResponse], error)
 	// GetGame returns a game as the caller may see it. Anyone signed in may
-	// view any game.
+	// view a game that is not locked. A locked one is viewed by those with a
+	// seat in it, those who gave its code to EnterGame, and admins.
 	GetGame(context.Context, *connect.Request[v1.GetGameRequest]) (*connect.Response[v1.GetGameResponse], error)
+	// EnterGame gives a locked game's code. From then on the caller may view
+	// the game and take a seat in it, unless its host removes them. It changes
+	// nothing, whatever the code, when the caller may view the game already.
+	EnterGame(context.Context, *connect.Request[v1.EnterGameRequest]) (*connect.Response[v1.EnterGameResponse], error)
 	// DeleteGame removes a game and everything stored for it. Its host may
 	// until the game is finished. An admin may delete any game in
 	// any state, and a deletion only an admin could make is recorded in the
@@ -396,12 +423,15 @@ type GameServiceHandler interface {
 	// the game starts.
 	RenameGame(context.Context, *connect.Request[v1.RenameGameRequest]) (*connect.Response[v1.RenameGameResponse], error)
 	// WatchGame sends the game as the caller may see it, now and after every
-	// change, until the caller closes the stream. Anyone signed in may watch
-	// any game. A stream the server ends without an error is to be opened
+	// change, until the caller closes the stream. Who may watch a game is who
+	// may view it, as GetGame says; a caller who no longer may has the stream
+	// ended with an error. A stream the server ends without an error is to be opened
 	// again at once: the server is stopping, or the caller's session has ended,
 	// and the new request's own session says whether they are signed in.
 	WatchGame(context.Context, *connect.Request[v1.WatchGameRequest], *connect.ServerStream[v1.WatchGameResponse]) error
-	// JoinGame takes the lowest free seat of an unstarted game.
+	// JoinGame takes the lowest free seat of an unstarted game. In a locked
+	// game only those who may view it may take a seat, by this call or by
+	// TakeAISeat.
 	JoinGame(context.Context, *connect.Request[v1.JoinGameRequest]) (*connect.Response[v1.JoinGameResponse], error)
 	// TakeAISeat takes the seat of the lowest-seated AI player of an unstarted
 	// game, removing it. It is allowed only when no seat is free.
@@ -453,6 +483,12 @@ func NewGameServiceHandler(svc GameServiceHandler, opts ...connect.HandlerOption
 		GameServiceGetGameProcedure,
 		svc.GetGame,
 		connect.WithSchema(gameServiceMethods.ByName("GetGame")),
+		connect.WithHandlerOptions(opts...),
+	)
+	gameServiceEnterGameHandler := connect.NewUnaryHandler(
+		GameServiceEnterGameProcedure,
+		svc.EnterGame,
+		connect.WithSchema(gameServiceMethods.ByName("EnterGame")),
 		connect.WithHandlerOptions(opts...),
 	)
 	gameServiceDeleteGameHandler := connect.NewUnaryHandler(
@@ -563,6 +599,8 @@ func NewGameServiceHandler(svc GameServiceHandler, opts ...connect.HandlerOption
 			gameServiceCreateGameHandler.ServeHTTP(w, r)
 		case GameServiceGetGameProcedure:
 			gameServiceGetGameHandler.ServeHTTP(w, r)
+		case GameServiceEnterGameProcedure:
+			gameServiceEnterGameHandler.ServeHTTP(w, r)
 		case GameServiceDeleteGameProcedure:
 			gameServiceDeleteGameHandler.ServeHTTP(w, r)
 		case GameServiceRenameGameProcedure:
@@ -612,6 +650,10 @@ func (UnimplementedGameServiceHandler) CreateGame(context.Context, *connect.Requ
 
 func (UnimplementedGameServiceHandler) GetGame(context.Context, *connect.Request[v1.GetGameRequest]) (*connect.Response[v1.GetGameResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nommie.v1.GameService.GetGame is not implemented"))
+}
+
+func (UnimplementedGameServiceHandler) EnterGame(context.Context, *connect.Request[v1.EnterGameRequest]) (*connect.Response[v1.EnterGameResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nommie.v1.GameService.EnterGame is not implemented"))
 }
 
 func (UnimplementedGameServiceHandler) DeleteGame(context.Context, *connect.Request[v1.DeleteGameRequest]) (*connect.Response[v1.DeleteGameResponse], error) {

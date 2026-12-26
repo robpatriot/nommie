@@ -10,6 +10,7 @@ export type Setting = Change["case"] | "displayName";
 export type Notice =
   | { readonly key: "linkCopied" }
   | { readonly key: "linkNotCopied" }
+  | { readonly key: "codeNotCopied"; readonly code: string }
   | { readonly key: "gameDeleted"; readonly name: string }
   | { readonly key: "notJoinable"; readonly name: string }
   | { readonly key: "saved"; readonly setting: Setting };

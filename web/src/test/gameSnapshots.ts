@@ -154,6 +154,8 @@ export interface TableOptions {
   readonly handSize?: number;
   readonly totals?: readonly number[];
   readonly version?: bigint;
+  /** The code of a locked game, as a seated viewer has it. Default: none. */
+  readonly joinCode?: string;
   /** The completed rounds, oldest first. */
   readonly completed?: readonly RoundResult[];
   /** The last trick of the round completed most recently. */
@@ -204,6 +206,7 @@ function snapshot(
     readonly viewer?: Seat;
     readonly awayFrom?: Seat;
     readonly version?: bigint;
+    readonly joinCode?: string;
   },
   state: MessageInitShape<typeof GameSnapshotSchema>["state"],
 ): GameSnapshot {
@@ -211,6 +214,7 @@ function snapshot(
     gameId: 7n,
     name: "Sam’s game",
     version: options.version ?? 1n,
+    joinCode: options.joinCode ?? "",
     viewer: {
       seat: options.viewer ?? Seat.SEAT_UNSPECIFIED,
       awayFrom: options.awayFrom ?? Seat.SEAT_UNSPECIFIED,
@@ -365,6 +369,8 @@ export function pregameGame(
     /** The AI players a host may choose. Default: OFFERED_AI. */
     readonly offered?: readonly MessageInitShape<typeof AiOfferSchema>[];
     readonly version?: bigint;
+    /** The code of a locked game, as a seated viewer has it. Default: none. */
+    readonly joinCode?: string;
   } = {},
 ): GameSnapshot {
   const seats = options.seats ?? [human(1, "Sam"), null, null, null];

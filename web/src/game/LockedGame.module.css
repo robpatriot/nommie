@@ -1,0 +1,23 @@
+.form {
+  display: grid;
+  gap: var(--space-2);
+  font-weight: 500;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.input {
+  composes: input from "../lobby/CreateGameDialog.module.css";
+  width: 8em;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.wrong {
+  margin: 0;
+  color: var(--color-danger);
+}

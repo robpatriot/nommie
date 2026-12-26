@@ -74,6 +74,8 @@ message LobbyGame {
   JoinOption join = 6;
   // When the game was created, which never changes.
   google.protobuf.Timestamp created_at = 7;
+  // Whether the game is locked: it opens only to people with its code.
+  bool locked = 8;
 }
 
 message LobbyHeartbeat {

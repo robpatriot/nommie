@@ -17,7 +17,8 @@ written from it.
 ## Before the start
 
 - The host may add an AI to the lowest free seat, change or remove an AI,
-  and remove another player. A removed player may join again.
+  and remove another player. A removed player may join again, though in a
+  locked game they need its new code first ("Locked games").
 - Each human marks themselves ready, the host included. An AI is always
   ready.
 - A change to who is at the table clears every other human's ready mark:
@@ -34,6 +35,20 @@ written from it.
   those still playing. This holds before and after the start.
 - A former host who returns does not get the role back.
 
+## Locked games
+
+- Whoever creates a game may lock it. It then has a code, and only people who
+  have given the code may watch the game or take a seat in it. A game is
+  locked, or not, for good.
+- Everyone seated in the game, until it is finished, may see the code and
+  pass it on.
+- A person gives the code once for each game. The game's creator, anyone with
+  a seat in it, one they left after the start included, and an admin need
+  none.
+- When the host removes a person, the game gets a new code, and that person
+  needs it to come back. Nobody else has to give a code again.
+- Nothing else changes the code.
+
 ## After the start
 
 - A human who leaves is replaced by an AI, which plays on with their
@@ -49,5 +64,5 @@ written from it.
 
 ## Watching
 
-Anyone signed in may watch any game. Only a seated player sees a hand, and
+Anyone signed in may watch any game that is not locked. Only a seated player sees a hand, and
 only their own.

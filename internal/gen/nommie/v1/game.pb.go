@@ -978,7 +978,10 @@ type GameSnapshot struct {
 	//	*GameSnapshot_TrumpSelection
 	//	*GameSnapshot_Playing
 	//	*GameSnapshot_Finished
-	State         isGameSnapshot_State `protobuf_oneof:"state"`
+	State isGameSnapshot_State `protobuf_oneof:"state"`
+	// The code that opens the game to others. Set only when the game is
+	// locked and not finished, for a viewer playing a seat in it.
+	JoinCode      string `protobuf:"bytes,10,opt,name=join_code,json=joinCode,proto3" json:"join_code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1091,6 +1094,13 @@ func (x *GameSnapshot) GetFinished() *FinishedState {
 		}
 	}
 	return nil
+}
+
+func (x *GameSnapshot) GetJoinCode() string {
+	if x != nil {
+		return x.JoinCode
+	}
+	return ""
 }
 
 type isGameSnapshot_State interface {
@@ -2108,7 +2118,7 @@ const file_nommie_v1_game_proto_rawDesc = "" +
 	"\x04kind\"[\n" +
 	"\x06Viewer\x12#\n" +
 	"\x04seat\x18\x01 \x01(\x0e2\x0f.nommie.v1.SeatR\x04seat\x12,\n" +
-	"\taway_from\x18\x02 \x01(\x0e2\x0f.nommie.v1.SeatR\bawayFrom\"\xab\x03\n" +
+	"\taway_from\x18\x02 \x01(\x0e2\x0f.nommie.v1.SeatR\bawayFrom\"\xc8\x03\n" +
 	"\fGameSnapshot\x12\x17\n" +
 	"\agame_id\x18\x01 \x01(\x03R\x06gameId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -2118,7 +2128,9 @@ const file_nommie_v1_game_proto_rawDesc = "" +
 	"\abidding\x18\x06 \x01(\v2\x17.nommie.v1.BiddingStateH\x00R\abidding\x12I\n" +
 	"\x0ftrump_selection\x18\a \x01(\v2\x1e.nommie.v1.TrumpSelectionStateH\x00R\x0etrumpSelection\x123\n" +
 	"\aplaying\x18\b \x01(\v2\x17.nommie.v1.PlayingStateH\x00R\aplaying\x126\n" +
-	"\bfinished\x18\t \x01(\v2\x18.nommie.v1.FinishedStateH\x00R\bfinishedB\a\n" +
+	"\bfinished\x18\t \x01(\v2\x18.nommie.v1.FinishedStateH\x00R\bfinished\x12\x1b\n" +
+	"\tjoin_code\x18\n" +
+	" \x01(\tR\bjoinCodeB\a\n" +
 	"\x05state\"T\n" +
 	"\vPregameSeat\x12/\n" +
 	"\boccupant\x18\x01 \x01(\v2\x13.nommie.v1.OccupantR\boccupant\x12\x14\n" +

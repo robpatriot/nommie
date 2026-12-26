@@ -100,7 +100,8 @@
       "host": "Gastgeber",
       "created": "Erstellt",
       "freeSeat": "Freier Platz",
-      "aiSeat": "Kein Platz ist frei. Beim Beitreten übernimmst du den Platz eines KI-Spielers."
+      "aiSeat": "Kein Platz ist frei. Beim Beitreten übernimmst du den Platz eines KI-Spielers.",
+      "locked": "Gesperrt"
     },
     "time": {
       "justNow": "gerade eben",
@@ -126,7 +127,9 @@
       "helper": "Bleibt das Feld leer, wird das Spiel nach seinem Gastgeber benannt.",
       "cancel": "Abbrechen",
       "create": "Spiel erstellen",
-      "creating": "Wird erstellt …"
+      "creating": "Wird erstellt …",
+      "locked": "Beitrittscode verlangen",
+      "lockedHelper": "Nur wer den Code hat, kann zuschauen oder beitreten. Dein Einladungslink enthält ihn."
     }
   },
   "startFailed": {
@@ -159,7 +162,14 @@
   "game": {
     "notFound": "Dieses Spiel gibt es nicht, oder es wurde gelöscht.",
     "unknown": "Dieses Spiel kann nicht angezeigt werden. Lade die Seite neu, um es erneut zu versuchen.",
-    "lobby": "Zur Spielhalle"
+    "lobby": "Zur Spielhalle",
+    "locked": {
+      "title": "Dieses Spiel ist gesperrt",
+      "description": "Zum Zuschauen oder Beitreten brauchst du den Code. Frag jemanden am Tisch danach.",
+      "code": "Beitrittscode",
+      "enter": "Öffnen",
+      "entering": "Wird geöffnet …"
+    }
   },
   "gameOver": {
     "kicker": "Spiel beendet",
@@ -257,6 +267,10 @@
       "none": "Noch keine KI-Spieler.",
       "open": "{n, plural, =0 {Alle Plätze besetzt} one {# freier Platz wartet auf einen Spieler} other {# freie Plätze warten auf Spieler}}",
       "notHost": "Der Gastgeber richtet die KI-Spieler für dieses Spiel ein."
+    },
+    "code": {
+      "title": "Beitrittscode",
+      "description": "Er wird zum Zuschauen und Beitreten gebraucht. Der Einladungslink enthält ihn."
     }
   },
   "room": {
@@ -309,7 +323,8 @@
       "pauseMs": "Pausendauer gespeichert",
       "pauseBetweenTricks": "Pause nach jedem Stich gespeichert",
       "pauseAtRoundEnd": "Pause am Rundenende gespeichert"
-    }
+    },
+    "codeNotCopied": "Der Link konnte nicht kopiert werden. Teile die Adresse dieser Seite und den Code {code}."
   },
   "table": {
     "seats": "Spieler",
@@ -458,7 +473,9 @@
     "INVALID_CURSOR": "Diese Liste hat sich geändert. Lade sie neu, um von vorn zu beginnen.",
     "NETWORK_ERROR": "Keine Verbindung. Prüfe deine Verbindung und versuche es noch einmal.",
     "UNKNOWN": "Etwas ist schiefgelaufen.",
-    "CLIENT_TOO_OLD": "Diese Seite ist veraltet. Lade sie neu, um weiterzumachen."
+    "CLIENT_TOO_OLD": "Diese Seite ist veraltet. Lade sie neu, um weiterzumachen.",
+    "GAME_LOCKED": "Dieses Spiel ist gesperrt. Du brauchst den Code, um es zu öffnen.",
+    "WRONG_JOIN_CODE": "Dieser Code stimmt nicht"
   },
   "settings": {
     "title": "Einstellungen",
@@ -702,7 +719,7 @@
       },
       "invite": {
         "title": "Freunde einladen",
-        "description": "Tippe in einem noch nicht gestarteten Spiel auf <b>{copy}</b> und schick den Link an deine Freunde. Er bringt sie direkt zum Spiel, wo sie sich einen Platz nehmen können."
+        "description": "Tippe in einem noch nicht gestarteten Spiel auf <b>{copy}</b> und schick den Link an deine Freunde. Er bringt sie direkt zum Spiel, wo sie sich einen Platz nehmen können. Ein Spiel kann beim Erstellen gesperrt werden 🔒: Dann können es nur Leute mit dem Code öffnen, und der Link enthält ihn."
       },
       "startingGame": {
         "title": "Das Spiel beginnen",
@@ -789,7 +806,7 @@
       },
       "spectators": {
         "title": "Spiele zuschauen",
-        "description": "Du kannst jedem Spiel zuschauen, ohne mitzuspielen. 👁️ Als Zuschauer siehst du die gespielten Karten in den Stichen und den Spielstand, aber nicht die Karten auf den Händen der Spieler, und du kannst weder ansagen noch spielen. Zuschauer können jederzeit gehen, ohne das Spiel zu stören."
+        "description": "Du kannst jedem Spiel zuschauen, ohne mitzuspielen. Bei einem gesperrten Spiel 🔒 brauchst du zuerst den Code. 👁️ Als Zuschauer siehst du die gespielten Karten in den Stichen und den Spielstand, aber nicht die Karten auf den Händen der Spieler, und du kannst weder ansagen noch spielen. Zuschauer können jederzeit gehen, ohne das Spiel zu stören."
       },
       "gameOver": {
         "title": "Spielende",

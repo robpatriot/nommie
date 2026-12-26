@@ -111,6 +111,11 @@ const (
 	// The display name or the game's name stacks more accents or other
 	// combining marks on one character than a name may.
 	ErrorCode_ERROR_CODE_NAME_STACKED_MARKS ErrorCode = 33
+	// The game is locked, and the caller has neither a seat in it nor given its
+	// code.
+	ErrorCode_ERROR_CODE_GAME_LOCKED ErrorCode = 34
+	// The code is not the locked game's.
+	ErrorCode_ERROR_CODE_WRONG_JOIN_CODE ErrorCode = 35
 )
 
 // Enum value maps for ErrorCode.
@@ -150,6 +155,8 @@ var (
 		31: "ERROR_CODE_TOO_MANY_GAMES",
 		32: "ERROR_CODE_NAME_HIDDEN_CHARACTER",
 		33: "ERROR_CODE_NAME_STACKED_MARKS",
+		34: "ERROR_CODE_GAME_LOCKED",
+		35: "ERROR_CODE_WRONG_JOIN_CODE",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":             0,
@@ -186,6 +193,8 @@ var (
 		"ERROR_CODE_TOO_MANY_GAMES":          31,
 		"ERROR_CODE_NAME_HIDDEN_CHARACTER":   32,
 		"ERROR_CODE_NAME_STACKED_MARKS":      33,
+		"ERROR_CODE_GAME_LOCKED":             34,
+		"ERROR_CODE_WRONG_JOIN_CODE":         35,
 	}
 )
 
@@ -292,7 +301,7 @@ const file_nommie_v1_error_proto_rawDesc = "" +
 	"\btrace_id\x18\x03 \x01(\tR\atraceId\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\xa8\b\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\xe4\b\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aERROR_CODE_UNAUTHENTICATED\x10\x01\x12\x1b\n" +
@@ -328,7 +337,9 @@ const file_nommie_v1_error_proto_rawDesc = "" +
 	"\x19ERROR_CODE_CLIENT_TOO_OLD\x10\x1e\x12\x1d\n" +
 	"\x19ERROR_CODE_TOO_MANY_GAMES\x10\x1f\x12$\n" +
 	" ERROR_CODE_NAME_HIDDEN_CHARACTER\x10 \x12!\n" +
-	"\x1dERROR_CODE_NAME_STACKED_MARKS\x10!B\x9e\x01\n" +
+	"\x1dERROR_CODE_NAME_STACKED_MARKS\x10!\x12\x1a\n" +
+	"\x16ERROR_CODE_GAME_LOCKED\x10\"\x12\x1e\n" +
+	"\x1aERROR_CODE_WRONG_JOIN_CODE\x10#B\x9e\x01\n" +
 	"\rcom.nommie.v1B\n" +
 	"ErrorProtoP\x01Z<github.com/robpatriot/nommie/internal/gen/nommie/v1;nommiev1\xa2\x02\x03NXX\xaa\x02\tNommie.V1\xca\x02\tNommie\\V1\xe2\x02\x15Nommie\\V1\\GPBMetadata\xea\x02\n" +
 	"Nommie::V1b\x06proto3"

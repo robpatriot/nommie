@@ -1,11 +1,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
+import type { GameSnapshot } from "../gen/nommie/v1/game_pb";
 import type { RoomAction } from "../live/roomActions";
 import { ConfirmDialog } from "../dialog/ConfirmDialog";
 import { ModalDialog } from "../dialog/ModalDialog";
 import dialogStyles from "../lobby/CreateGameDialog.module.css";
 import controls from "../styles/controls.module.css";
 import { ActionTile, type TileKind } from "./ActionTile";
+import type { Notice } from "../toast/toasts";
+import { inviteLink } from "./invite";
 import styles from "./RenameDialog.module.css";
 
 /** The most characters a game's name may have, as the server counts them. */
@@ -58,6 +61,43 @@ export function LeaveButton({
       body={t(body)}
       confirm={control.action?.kind === "leave" ? t("leaving") : t("confirm")}
       cancel={t("cancel")}
+    />
+  );
+}
+
+/** "Copy invite link", which carries the code of a locked game. */
+export function InviteButton({
+  snapshot,
+  notify,
+}: {
+  snapshot: GameSnapshot;
+  notify: (notice: Notice) => void;
+}) {
+  const t = useTranslations("setup.actions");
+  const { gameId, joinCode } = snapshot;
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        inviteLink(window.location.origin, gameId, joinCode),
+      );
+      notify({ key: "linkCopied" });
+    } catch {
+      // The address bar holds the link, but never the code.
+      notify(
+        joinCode
+          ? { key: "codeNotCopied", code: joinCode }
+          : { key: "linkNotCopied" },
+      );
+    }
+  };
+
+  return (
+    <ActionTile
+      kind="share"
+      kicker={t("copyKicker")}
+      label={t("copy")}
+      onClick={() => void copy()}
     />
   );
 }

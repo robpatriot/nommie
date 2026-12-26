@@ -2,9 +2,9 @@
 // It is the only code that opens a transaction for a game: it loads
 // the game, asks the engine, and stores what the engine answered. It works
 // out no rule of play. An AI player's move alone is worked out before its
-// transaction, and stored only if the game has not changed. The rules it decides are who may delete a game, who
-// may rename it and how many games a person may be in, which are about what
-// the site keeps.
+// transaction, and stored only if the game has not changed. The rules it decides are who may open a locked game,
+// who may delete a game, who may rename it and how many games a person may be
+// in, which are about what the site keeps.
 package gameservice
 
 import (
@@ -168,13 +168,17 @@ type Viewed struct {
 	Names map[engine.PlayerID]string
 	// AIDue says that the move due is an AI player's.
 	AIDue bool
+	// JoinCode is the game's code, for a viewer playing a seat of a locked
+	// game that is not over. It is empty for anyone else.
+	JoinCode string
 }
 
 // CreateGame stores a new game in its pregame, with host seated as its host.
 // The name is trimmed. An empty one names the game after its host, here and
 // not in the page, so that everyone sees the same name. A host already in
-// MaxLiveGames live games is refused with TooManyGamesError.
-func (s *Service) CreateGame(ctx context.Context, host engine.PlayerID, name string) (Created, error) {
+// MaxLiveGames live games is refused with TooManyGamesError. A locked game is
+// given a code, and its creator may open it even after leaving their seat.
+func (s *Service) CreateGame(ctx context.Context, host engine.PlayerID, name string, locked bool) (Created, error) {
 	name, err := trimName(name)
 	if err != nil {
 		return Created{}, err
@@ -188,6 +192,11 @@ func (s *Service) CreateGame(ctx context.Context, host engine.PlayerID, name str
 		return Created{}, fmt.Errorf("creating a game: %w", err)
 	}
 
+	var joinCode string
+	if locked {
+		joinCode = newJoinCode()
+	}
+
 	var created Created
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if err := mayTakeSeat(ctx, tx, host); err != nil {
@@ -197,9 +206,15 @@ func (s *Service) CreateGame(ctx context.Context, host engine.PlayerID, name str
 		if err != nil {
 			return err
 		}
-		game, err := storage.CreateGame(ctx, tx, name, pregame)
+		game, err := storage.CreateGame(ctx, tx, name, joinCode, pregame)
+		if err != nil {
+			return err
+		}
 		created = Created{ID: game.ID, Version: game.Version}
-		return err
+		if !locked {
+			return nil
+		}
+		return storage.AddEntry(ctx, tx, game.ID, host)
 	})
 	if err != nil {
 		return Created{}, fmt.Errorf("creating a game: %w", err)
@@ -221,8 +236,13 @@ func (s *Service) CreateGame(ctx context.Context, host engine.PlayerID, name str
 // A join, or the taking of an AI's seat, by a player already in MaxLiveGames
 // live games is refused with TooManyGamesError. Taking back a seat never is:
 // the game has counted all along.
+//
+// Either, in a locked game, is refused with ErrLocked for a player who may
+// not open it. Removing a player from one changes its code and shuts them
+// out, or a host could keep out nobody who had once been in.
 func (s *Service) ChangeTable(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.TableAction, at time.Time) (Change, error) {
-	change, err := s.change(ctx, id, &version, at, func(tx pgx.Tx, state engine.State) (engine.State, []engine.Event, error) {
+	change, err := s.change(ctx, id, &version, at, func(tx pgx.Tx, game storage.Game) (engine.State, []engine.Event, error) {
+		state := game.State
 		// Checked here and not before the transaction, so that a request
 		// with no version, a stale one or a missing game is refused for
 		// that first, as every other is.
@@ -261,6 +281,9 @@ func (s *Service) ChangeTable(ctx context.Context, id storage.GameID, player eng
 				return startGame(pregame, player, a)
 			}
 		case engine.Join, engine.TakeAISeat:
+			if err := mayOpen(ctx, tx, game, player); err != nil {
+				return nil, nil, err
+			}
 			// The engine's own refusals come first, as for a start.
 			next, events, err := engine.ApplyTable(state, player, action)
 			if err != nil {
@@ -270,7 +293,13 @@ func (s *Service) ChangeTable(ctx context.Context, id storage.GameID, player eng
 				return nil, nil, err
 			}
 			return next, events, nil
-		case engine.TakeSeatBack, engine.SetReady, engine.RemoveAI, engine.RemovePlayer:
+		case engine.RemovePlayer:
+			next, events, err := engine.ApplyTable(state, player, action)
+			if err != nil || game.JoinCode == "" {
+				return next, events, err
+			}
+			return next, events, storage.ShutOut(ctx, tx, id, a.Player, anotherJoinCode(game.JoinCode))
+		case engine.TakeSeatBack, engine.SetReady, engine.RemoveAI:
 		}
 		return engine.ApplyTable(state, player, action)
 	})
@@ -367,7 +396,8 @@ func (s *Service) Move(ctx context.Context, id storage.GameID, player engine.Pla
 	if player <= 0 {
 		return Change{}, fmt.Errorf("moving in game %d: invalid player id %d", id, player)
 	}
-	change, err := s.change(ctx, id, &version, at, func(_ pgx.Tx, state engine.State) (engine.State, []engine.Event, error) {
+	change, err := s.change(ctx, id, &version, at, func(_ pgx.Tx, game storage.Game) (engine.State, []engine.Event, error) {
+		state := game.State
 		// The engine takes a seat, and this is the only way to one.
 		seat, seated := engine.ViewerFor(state, player).Seat()
 		if !seated {
@@ -466,8 +496,9 @@ func (s *Service) StartedWithAI(ctx context.Context) ([]storage.GameID, error) {
 	return storage.StartedGamesWithAI(ctx, s.pool)
 }
 
-// View returns the game as player may see it. Anyone may view a game; only
-// a player in a seat is shown a hand, and only their own.
+// View returns the game as player may see it. Anyone may view a game that is
+// not locked; a locked one is refused with ErrLocked to a player who may not
+// open it. Only a player in a seat is shown a hand, and only their own.
 func (s *Service) View(ctx context.Context, id storage.GameID, player engine.PlayerID) (Viewed, error) {
 	if player <= 0 {
 		return Viewed{}, fmt.Errorf("viewing game %d: invalid player id %d", id, player)
@@ -482,17 +513,21 @@ func (s *Service) View(ctx context.Context, id storage.GameID, player engine.Pla
 		if err != nil {
 			return err
 		}
+		if err := mayOpen(ctx, tx, game, player); err != nil {
+			return err
+		}
 		view := engine.ViewFor(game.State, engine.ViewerFor(game.State, player))
 		names, err := storage.DisplayNames(ctx, tx, people(view))
 		if err != nil {
 			return err
 		}
 		viewed = Viewed{
-			Name:    game.Name,
-			Version: game.Version,
-			View:    view,
-			Names:   names,
-			AIDue:   ai.Due(game.State),
+			Name:     game.Name,
+			Version:  game.Version,
+			View:     view,
+			Names:    names,
+			AIDue:    ai.Due(game.State),
+			JoinCode: joinCodeFor(game, player),
 		}
 		return nil
 	})
@@ -730,14 +765,14 @@ func lockAt(ctx context.Context, tx pgx.Tx, id storage.GameID, version *int64) (
 // change runs the steps every change to a game shares: lock the game at its
 // version, ask the engine through apply, store the answer. at is the instant
 // of the change: the game waits from then on whoever it newly waits on.
-func (s *Service) change(ctx context.Context, id storage.GameID, version *int64, at time.Time, apply func(pgx.Tx, engine.State) (engine.State, []engine.Event, error)) (Change, error) {
+func (s *Service) change(ctx context.Context, id storage.GameID, version *int64, at time.Time, apply func(pgx.Tx, storage.Game) (engine.State, []engine.Event, error)) (Change, error) {
 	var change Change
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		game, err := lockAt(ctx, tx, id, version)
 		if err != nil {
 			return err
 		}
-		after, events, err := apply(tx, game.State)
+		after, events, err := apply(tx, game)
 		if err != nil {
 			return err
 		}

@@ -13,9 +13,9 @@ import { PlayerName } from "../table/PlayerName";
 import { useNameWords } from "../table/PlayView";
 import { seatNames, type SeatName } from "../table/seatNames";
 import type { Notice } from "../toast/toasts";
-import { ActionTile } from "./ActionTile";
 import {
   DeleteButton,
+  InviteButton,
   LeaveButton,
   RenameButton,
   type RoomControl,
@@ -156,9 +156,10 @@ export function Setup({
             />
           </div>
           <StatusLine model={model} />
+          {snapshot.joinCode && <JoinCode code={snapshot.joinCode} />}
           <QuickActions
             model={model}
-            name={snapshot.name}
+            snapshot={snapshot}
             user={user}
             control={control}
             notify={notify}
@@ -226,6 +227,18 @@ function StatusLine({ model }: { model: SetupModel }) {
     text = t("host", { name: host?.name?.name ?? "" });
   }
   return <p className={styles.status}>{text}</p>;
+}
+
+/** The code of a locked game, for those seated to pass on. */
+function JoinCode({ code }: { code: string }) {
+  const t = useTranslations("setup.code");
+  return (
+    <div className={styles.panel}>
+      <h2 className={styles.label}>{t("title")}</h2>
+      <p className={styles.figure}>{code}</p>
+      <p className={styles.small}>{t("description")}</p>
+    </div>
+  );
 }
 
 function ReadyPanel({
@@ -336,14 +349,13 @@ function JoinPanel({
 
 function QuickActions({
   model,
-  name,
+  snapshot,
   user,
   control,
   notify,
 }: {
   model: SetupModel;
-  /** The game's name. */
-  name: string;
+  snapshot: GameSnapshot;
   user: User;
   control: RoomControl;
   notify: (notice: Notice) => void;
@@ -351,26 +363,14 @@ function QuickActions({
   const t = useTranslations("setup.actions");
   const { pregame } = model;
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      notify({ key: "linkCopied" });
-    } catch {
-      notify({ key: "linkNotCopied" });
-    }
-  };
-
   return (
     <div className={styles.panel}>
       <h2 className={styles.label}>{t("title")}</h2>
       <div className={tiles.tiles}>
-        <ActionTile
-          kind="share"
-          kicker={t("copyKicker")}
-          label={t("copy")}
-          onClick={() => void copy()}
-        />
-        {pregame.viewerIsHost && <RenameButton control={control} name={name} />}
+        <InviteButton snapshot={snapshot} notify={notify} />
+        {pregame.viewerIsHost && (
+          <RenameButton control={control} name={snapshot.name} />
+        )}
         <LeaveButton
           control={control}
           body={

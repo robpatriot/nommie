@@ -168,6 +168,7 @@ func entriesToWire(entries []lobbystream.Entry) []*nommiev1.LobbyGame {
 			GameId:     int64(game.ID),
 			Name:       game.Name,
 			Started:    game.Started,
+			Locked:     game.Locked,
 			HostUserId: int64(game.Host),
 			Seats:      seats,
 			CreatedAt:  timestamppb.New(game.Created),

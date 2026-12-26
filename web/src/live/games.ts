@@ -7,6 +7,7 @@ import {
   type PauseSettings,
 } from "./display";
 import { watchGame, type LiveGame, type LiveGameState } from "./liveGame";
+import { createEntry, type Entry, type EntryState } from "./entry";
 import type { LiveDeps } from "./liveStream";
 import {
   createMoves,
@@ -22,14 +23,15 @@ import {
 import type { Toasts } from "../toast/toasts";
 
 /**
- * A game open on the page, the moment of it the page shows, and the move
- * and the room action its viewer has in hand.
+ * A game open on the page, the moment of it the page shows, the move and the
+ * room action its viewer has in hand, and the giving of its code.
  */
 export interface OpenGame {
   readonly game: LiveGame;
   readonly display: Display;
   readonly moves: Moves;
   readonly actions: RoomActions;
+  readonly entry: Entry;
 }
 
 /**
@@ -63,15 +65,23 @@ export interface Games {
   readonly action: (gameId: bigint) => RoomAction | null;
   /** Starts a room action on a game being used: `RoomActions.run`. */
   readonly run: (gameId: bigint, action: RoomAction) => Promise<boolean>;
+  /** Where the giving of a used game's code stands. */
+  readonly entry: (gameId: bigint) => EntryState;
+  /** Gives a used game's code: `Entry.enter`. */
+  readonly enter: (gameId: bigint, code: string) => void;
+  /** Offers a used game the code of the address: `Entry.offer`. */
+  readonly offer: (gameId: bigint, code: string) => void;
   /**
-   * Resolves with the first snapshot of a game being used, or with null
-   * once it is found to be deleted or missing. A game not being used, or
+   * Resolves with the first snapshot of a game being used, with "locked" when
+   * the viewer must give its code first, or with null once it is found to be
+   * deleted or missing. A game not being used, or
    * closed while this waits, also gives null.
    */
-  readonly ready: (gameId: bigint) => Promise<GameSnapshot | null>;
+  readonly ready: (gameId: bigint) => Promise<GameSnapshot | "locked" | null>;
 }
 
 const LOADING: LiveGameState = { status: "loading" };
+const NOT_ENTERED: EntryState = { status: "idle" };
 const LOADING_DISPLAYED: Displayed = { state: LOADING, hold: null };
 
 export function createGames(
@@ -99,12 +109,14 @@ export function createGames(
         const display = createDisplay(game, deps, pauses);
         const moves = createMoves(api, gameId, game, toasts, deps);
         const actions = createRoomActions(api, gameId, game, toasts);
+        const door = createEntry(api, gameId, game);
         const stopNotice = noticeDeletion(game, actions, toasts);
         entry = {
           game,
           display,
           moves,
           actions,
+          entry: door,
           stopNotice,
           users: 0,
           waiting: new Set(),
@@ -122,6 +134,7 @@ export function createGames(
         if (entry.users === 0 && open.get(gameId) === entry) {
           open.delete(gameId);
           entry.stopNotice();
+          entry.entry.close();
           entry.actions.close();
           entry.moves.close();
           entry.display.close();
@@ -146,6 +159,13 @@ export function createGames(
     action: (gameId) => open.get(gameId)?.actions.get() ?? null,
     run: (gameId, action) =>
       open.get(gameId)?.actions.run(action) ?? Promise.resolve(false),
+    entry: (gameId) => open.get(gameId)?.entry.get() ?? NOT_ENTERED,
+    enter(gameId, code) {
+      open.get(gameId)?.entry.enter(code);
+    },
+    offer(gameId, code) {
+      open.get(gameId)?.entry.offer(code);
+    },
     ready(gameId) {
       const entry = open.get(gameId);
       if (!entry) return Promise.resolve(null);
@@ -156,6 +176,9 @@ export function createGames(
           switch (state.status) {
             case "ready":
               resolve(state.game);
+              return true;
+            case "locked":
+              resolve("locked");
               return true;
             case "deleted":
             case "notFound":

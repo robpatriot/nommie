@@ -25,7 +25,10 @@ export interface LobbyActions {
   /** The game whose deletion waits to be confirmed, or null. */
   readonly confirming: () => bigint | null;
   readonly subscribe: (listener: () => void) => () => void;
-  /** Resolves true when the page should go to the game. */
+  /**
+   * Resolves true when the page should go to the game: the person is
+   * seated, or the game is locked and its page asks for the code.
+   */
   readonly join: (gameId: bigint, name: string) => Promise<boolean>;
   readonly rejoin: (gameId: bigint, name: string) => Promise<boolean>;
   /**
@@ -99,6 +102,14 @@ export function createLobbyActions(games: Games, toasts: Toasts): LobbyActions {
       finish(gameId);
       return false;
     }
+    if (snapshot === "locked") {
+      // The game's page asks for the code.
+      current = null;
+      waiting = false;
+      changed();
+      handedOver.push(gameId);
+      return true;
+    }
     const action = kind === "join" ? joinOf(snapshot) : rejoinOf(snapshot);
     if (action === "notJoinable") {
       toasts.showNotice({ key: "notJoinable", name: snapshot.name });
@@ -152,6 +163,9 @@ export function createLobbyActions(games: Games, toasts: Toasts): LobbyActions {
         } else if (state.status === "deleted" || state.status === "notFound") {
           stopAsking();
           if (state.status === "notFound" || !seen) deleted(name);
+        } else if (state.status === "locked") {
+          // Not the viewer's to delete: they have no seat in it.
+          stopAsking();
         }
       };
       const unsubscribe = game.subscribe(check);
@@ -183,6 +197,10 @@ export function createLobbyActions(games: Games, toasts: Toasts): LobbyActions {
       if (!snapshot) {
         // Deleted before any snapshot came: the registry had no name.
         deleted(name);
+        finish(gameId);
+        return;
+      }
+      if (snapshot === "locked") {
         finish(gameId);
         return;
       }

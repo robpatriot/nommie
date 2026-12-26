@@ -77,7 +77,7 @@ func TestAddAINamesTheSeatFromThePoolAndAvoidsTheTable(t *testing.T) {
 	e := newEnv(t)
 	for range 40 {
 		host := e.userNamed("ada")
-		created, err := e.svc.CreateGame(t.Context(), host, "table")
+		created, err := e.svc.CreateGame(t.Context(), host, "table", false)
 		if err != nil {
 			t.Fatalf("creating a game: %v", err)
 		}
@@ -191,7 +191,7 @@ func TestAStandInIsNamedAwayFromEveryNameAtTheTable(t *testing.T) {
 		for i, name := range display {
 			users[i] = e.userNamed(name)
 		}
-		created, err := e.svc.CreateGame(t.Context(), users[0], "table")
+		created, err := e.svc.CreateGame(t.Context(), users[0], "table", false)
 		if err != nil {
 			t.Fatalf("creating a game: %v", err)
 		}

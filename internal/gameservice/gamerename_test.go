@@ -23,7 +23,7 @@ import (
 func (e *env) namedGame(display, name string) (storage.GameID, engine.PlayerID) {
 	e.t.Helper()
 	host := e.userCalled(display)
-	created, err := e.svc.CreateGame(e.t.Context(), host, name)
+	created, err := e.svc.CreateGame(e.t.Context(), host, name, false)
 	if err != nil {
 		e.t.Fatalf("creating a game: %v", err)
 	}
@@ -301,7 +301,7 @@ func TestNamesWithControlCharactersAreRefused(t *testing.T) {
 		}
 		sameGame(t, e.view(id, host), before)
 
-		_, err = e.svc.CreateGame(t.Context(), host, name)
+		_, err = e.svc.CreateGame(t.Context(), host, name, false)
 		if !errors.Is(err, nametext.ErrHidden) {
 			t.Errorf("CreateGame named %q: %v, want nametext.ErrHidden", name, err)
 		}
@@ -316,7 +316,7 @@ func TestNamesWithControlCharactersAreRefused(t *testing.T) {
 	if got := e.view(id, host).Name; got != "Friday" {
 		t.Errorf("the name is %q, want Friday", got)
 	}
-	created, err := e.svc.CreateGame(t.Context(), host, "\tFriday\n")
+	created, err := e.svc.CreateGame(t.Context(), host, "\tFriday\n", false)
 	if err != nil {
 		t.Fatalf("CreateGame with whitespace controls at the ends: %v", err)
 	}

@@ -29,6 +29,24 @@ is in `docs/live-state.md`.
   notice "“Sam’s game” was deleted" unless their own leave or delete
   removed it (`docs/live-state.md`).
 
+## A locked game
+
+A viewer who may not open a locked game (`docs/api.md`, "Locked games") sees
+`LockedGame` in place of the room: a line saying so, a field for the code and
+"Enter". It does not name the game, of which the server has sent nothing.
+
+- **The invite link carries the code** as `?code=` (`invite.ts`). The page
+  gives it by itself, once, if the game turns out to be locked, and shows the
+  loading line meanwhile. A code that fails is left in the field, with the
+  failure under it.
+- **The code leaves the address** once the game shows or the call has ended,
+  replacing the entry in the browser's history. After a call that found the
+  person signed out it stays, so that sign-in returns them with it.
+- **The query is read raw,** with `URLSearchParams`: the router reads a value
+  that is valid JSON as that value.
+- **A person removed from a locked game** while it shows is sent here by
+  their stream's `GAME_LOCKED`.
+
 ## The setup screen
 
 `Setup` shows a game before its start, from the snapshot alone, and uses no
@@ -47,8 +65,12 @@ gallery can show it.
   ready and no seat is listed in `unoffered_ai_seats`. A viewer with no seat has the snapshot's way in: "Take a seat",
   or "Take an AI player’s seat" with a line saying why, or a line that the
   game is full. Opening the address takes no seat.
-- **Quick actions:** "Copy invite link", which copies the page's address
-  and says so in a notice; "Rename game" for the host; "Leave"; and
+- **The code** of a locked game shows to a seated viewer above the quick
+  actions.
+- **Quick actions:** "Copy invite link", which copies the game's address,
+  with the code when the snapshot holds one, and says so in a notice. When
+  copying fails the notice says to use the address bar or, since that never
+  holds a code, gives the code to share. Beside it are "Rename game" for the host; "Leave"; and
   "Delete game" for the host and an admin. Here, at the table and on Game Over these are tiles
   (`ActionTile`): a small uppercase heading over the action's name, which
   alone names the button for a screen reader, and an icon in a square on
@@ -134,7 +156,8 @@ on failure and none on success.
   cancel, the copy button and a visitor's "Leave" are not. The button
   pressed shows that it is working ("Marking…", "Starting…", "Leaving…",
   "Deleting…") where it has words for it.
-- **On the table,** the side column ends under the scores with "Leave",
+- **On the table,** the side column ends under the scores with "Copy invite link", as on the setup
+  screen, for a seated viewer, then "Leave",
   "Take your seat back" when the snapshot allows it, and "Delete game" for
   the host (the snapshot's `host_user_id`) and an admin. `PlayView` draws
   what the room hands it there, and the gallery hands it nothing. When the

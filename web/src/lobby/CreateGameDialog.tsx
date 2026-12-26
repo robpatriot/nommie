@@ -21,8 +21,10 @@ export function CreateGameDialog({ onClose }: { onClose: () => void }) {
   const { api } = useServices();
   const navigate = useNavigate();
   const titleId = useId();
+  const lockHelpId = useId();
   const field = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
+  const [locked, setLocked] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   // A second submit may come before the disabled button is drawn.
@@ -34,7 +36,7 @@ export function CreateGameDialog({ onClose }: { onClose: () => void }) {
     setCreating(true);
     setError(null);
     try {
-      const response = await api.game.createGame({ name });
+      const response = await api.game.createGame({ name, locked });
       await navigate({
         to: "/games/$gameId",
         params: { gameId: String(response.gameId) },
@@ -84,6 +86,22 @@ export function CreateGameDialog({ onClose }: { onClose: () => void }) {
           />
         </label>
         <p className={styles.helper}>{t("helper")}</p>
+        <div className={styles.lock}>
+          <label className={styles.check}>
+            <input
+              type="checkbox"
+              checked={locked}
+              aria-describedby={lockHelpId}
+              onChange={(event) => {
+                setLocked(event.target.checked);
+              }}
+            />
+            <span>{t("locked")}</span>
+          </label>
+          <p id={lockHelpId} className={styles.helper}>
+            {t("lockedHelper")}
+          </p>
+        </div>
         {error && (
           <div role="alert">
             <ErrorDetails error={error} />

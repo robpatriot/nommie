@@ -960,7 +960,7 @@ describe("the invite link, leaving and deleting", () => {
     expect(maybeButton(t("room.leave.button"))).not.toBeNull();
   });
 
-  it("copies the page's address and says so", async () => {
+  it("copies the game's address and says so", async () => {
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText },
@@ -972,7 +972,9 @@ describe("the invite link, leaving and deleting", () => {
 
     press(t("setup.actions.copy"));
     await settled();
-    expect(writeText).toHaveBeenCalledExactlyOnceWith(window.location.href);
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(
+      `${window.location.origin}/games/7`,
+    );
     expect(screen.getByText(t("notice.linkCopied"))).toBeTruthy();
     expect(screen.queryByText(t("notice.linkNotCopied"))).toBeNull();
   });

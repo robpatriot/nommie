@@ -100,7 +100,8 @@
       "host": "Host",
       "created": "Creata",
       "freeSeat": "Posto libero",
-      "aiSeat": "Nessun posto è libero. Entrando prendi il posto di un giocatore IA."
+      "aiSeat": "Nessun posto è libero. Entrando prendi il posto di un giocatore IA.",
+      "locked": "Bloccata"
     },
     "time": {
       "justNow": "proprio ora",
@@ -126,7 +127,9 @@
       "helper": "Se lasci vuoto, la partita prende il nome del suo host.",
       "cancel": "Annulla",
       "create": "Crea partita",
-      "creating": "Creazione…"
+      "creating": "Creazione…",
+      "locked": "Richiedi un codice d’accesso",
+      "lockedHelper": "Solo chi ha il codice può guardare o entrare. Il tuo link d’invito lo contiene."
     }
   },
   "startFailed": {
@@ -159,7 +162,14 @@
   "game": {
     "notFound": "Questa partita non esiste o è stata eliminata.",
     "unknown": "Questa partita non può essere mostrata. Ricarica la pagina per riprovare.",
-    "lobby": "Vai alla sala"
+    "lobby": "Vai alla sala",
+    "locked": {
+      "title": "Questa partita è bloccata",
+      "description": "Ti serve il codice per guardarla o entrare. Chiedilo a qualcuno al tavolo.",
+      "code": "Codice d’accesso",
+      "enter": "Entra",
+      "entering": "Ingresso…"
+    }
   },
   "gameOver": {
     "kicker": "Partita finita",
@@ -257,6 +267,10 @@
       "none": "Ancora nessun giocatore IA.",
       "open": "{n, plural, =0 {Tutti i posti occupati} one {# posto libero in attesa di un giocatore} other {# posti liberi in attesa di giocatori}}",
       "notHost": "L’host sta configurando i giocatori IA di questa partita."
+    },
+    "code": {
+      "title": "Codice d’accesso",
+      "description": "Serve per guardare o entrare. Il link d’invito lo contiene."
     }
   },
   "room": {
@@ -309,7 +323,8 @@
       "pauseMs": "Durata della pausa salvata",
       "pauseBetweenTricks": "Pausa dopo ogni presa salvata",
       "pauseAtRoundEnd": "Pausa a fine mano salvata"
-    }
+    },
+    "codeNotCopied": "Impossibile copiare il link. Condividi l’indirizzo di questa pagina e il codice {code}."
   },
   "table": {
     "seats": "Giocatori",
@@ -458,7 +473,9 @@
     "INVALID_CURSOR": "Questo elenco è cambiato. Ricaricalo per ricominciare dall’inizio.",
     "NETWORK_ERROR": "Impossibile connettersi. Controlla la connessione e riprova.",
     "UNKNOWN": "Qualcosa è andato storto.",
-    "CLIENT_TOO_OLD": "Questa pagina non è aggiornata. Ricaricala per continuare."
+    "CLIENT_TOO_OLD": "Questa pagina non è aggiornata. Ricaricala per continuare.",
+    "GAME_LOCKED": "Questa partita è bloccata. Ti serve il codice per aprirla.",
+    "WRONG_JOIN_CODE": "Il codice non è corretto"
   },
   "settings": {
     "title": "Impostazioni",
@@ -698,11 +715,11 @@
       "description": "Dalla sala alla prima carta:",
       "lobby": {
         "title": "La sala",
-        "description": "La sala è il tuo punto di partenza 🏠. Premi <b>{create}</b> per aprire un tavolo tutto tuo, <b>{join}</b> su una partita con un posto libero, oppure <b>{watch}</b> su qualsiasi partita in corso. Le tue partite sono in <b>{mine}</b>, e quelle finite di recente poco più in basso."
+        "description": "La sala è il tuo punto di partenza 🏠. Premi <b>{create}</b> per aprire un tavolo tutto tuo, <b>{join}</b> su una partita con un posto libero, oppure <b>{watch}</b> su una partita in corso. Le tue partite sono in <b>{mine}</b>, e quelle finite di recente poco più in basso."
       },
       "invite": {
         "title": "Invitare gli amici",
-        "description": "In una partita non ancora iniziata, premi <b>{copy}</b> e manda il link ai tuoi amici. Aprendolo arrivano direttamente alla partita, dove possono sedersi."
+        "description": "In una partita non ancora iniziata, premi <b>{copy}</b> e manda il link ai tuoi amici. Aprendolo arrivano direttamente alla partita, dove possono sedersi. Una partita può essere bloccata 🔒 quando viene creata: così può aprirla solo chi ha il codice, e il link lo contiene."
       },
       "startingGame": {
         "title": "Iniziare la partita",
@@ -789,7 +806,7 @@
       },
       "spectators": {
         "title": "Guardare le partite",
-        "description": "Puoi guardare qualsiasi partita come spettatore senza unirti come giocatore. 👁️ Da spettatore vedi le carte giocate nelle prese e lo stato della partita, ma non le carte in mano ai giocatori, e non puoi dichiarare né giocare. Gli spettatori possono uscire in qualsiasi momento senza disturbare la partita."
+        "description": "Puoi guardare qualsiasi partita come spettatore senza unirti come giocatore. Una partita bloccata 🔒 richiede prima il codice. 👁️ Da spettatore vedi le carte giocate nelle prese e lo stato della partita, ma non le carte in mano ai giocatori, e non puoi dichiarare né giocare. Gli spettatori possono uscire in qualsiasi momento senza disturbare la partita."
       },
       "gameOver": {
         "title": "Fine partita",

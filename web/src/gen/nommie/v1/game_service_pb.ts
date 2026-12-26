@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file nommie/v1/game_service.proto.
  */
 export const file_nommie_v1_game_service: GenFile = /*@__PURE__*/
-  fileDesc("Chxub21taWUvdjEvZ2FtZV9zZXJ2aWNlLnByb3RvEglub21taWUudjEiIQoRQ3JlYXRlR2FtZVJlcXVlc3QSDAoEbmFtZRgBIAEoCSI2ChJDcmVhdGVHYW1lUmVzcG9uc2USDwoHZ2FtZV9pZBgBIAEoAxIPCgd2ZXJzaW9uGAIgASgDIiEKDkdldEdhbWVSZXF1ZXN0Eg8KB2dhbWVfaWQYASABKAMiOAoPR2V0R2FtZVJlc3BvbnNlEiUKBGdhbWUYASABKAsyFy5ub21taWUudjEuR2FtZVNuYXBzaG90IjUKEURlbGV0ZUdhbWVSZXF1ZXN0Eg8KB2dhbWVfaWQYASABKAMSDwoHdmVyc2lvbhgCIAEoAyIUChJEZWxldGVHYW1lUmVzcG9uc2UiQwoRUmVuYW1lR2FtZVJlcXVlc3QSDwoHZ2FtZV9pZBgBIAEoAxIPCgd2ZXJzaW9uGAIgASgDEgwKBG5hbWUYAyABKAkiJQoSUmVuYW1lR2FtZVJlc3BvbnNlEg8KB3ZlcnNpb24YASABKAMiOQoQV2F0Y2hHYW1lUmVxdWVzdBIPCgdnYW1lX2lkGAEgASgDEhQKDGxhc3RfdmVyc2lvbhgCIAEoAyKhAQoRV2F0Y2hHYW1lUmVzcG9uc2USKwoIc25hcHNob3QYASABKAsyFy5ub21taWUudjEuR2FtZVNuYXBzaG90SAASKQoJaGVhcnRiZWF0GAIgASgLMhQubm9tbWllLnYxLkhlYXJ0YmVhdEgAEikKB2RlbGV0ZWQYAyABKAsyFi5ub21taWUudjEuR2FtZURlbGV0ZWRIAEIJCgdtZXNzYWdlIhwKCUhlYXJ0YmVhdBIPCgd2ZXJzaW9uGAEgASgDIg0KC0dhbWVEZWxldGVkIjMKD0pvaW5HYW1lUmVxdWVzdBIPCgdnYW1lX2lkGAEgASgDEg8KB3ZlcnNpb24YAiABKAMiIwoQSm9pbkdhbWVSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgDIjUKEVRha2VBSVNlYXRSZXF1ZXN0Eg8KB2dhbWVfaWQYASABKAMSDwoHdmVyc2lvbhgCIAEoAyIlChJUYWtlQUlTZWF0UmVzcG9uc2USDwoHdmVyc2lvbhgBIAEoAyI0ChBMZWF2ZUdhbWVSZXF1ZXN0Eg8KB2dhbWVfaWQYASABKAMSDwoHdmVyc2lvbhgCIAEoAyI1ChFMZWF2ZUdhbWVSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgDEg8KB2RlbGV0ZWQYAiABKAgiNwoTVGFrZVNlYXRCYWNrUmVxdWVzdBIPCgdnYW1lX2lkGAEgASgDEg8KB3ZlcnNpb24YAiABKAMiJwoUVGFrZVNlYXRCYWNrUmVzcG9uc2USDwoHdmVyc2lvbhgBIAEoAyJCCg9TZXRSZWFkeVJlcXVlc3QSDwoHZ2FtZV9pZBgBIAEoAxIPCgd2ZXJzaW9uGAIgASgDEg0KBXJlYWR5GAMgASgIIiMKEFNldFJlYWR5UmVzcG9uc2USDwoHdmVyc2lvbhgBIAEoAyJyCgxBZGRBSVJlcXVlc3QSDwoHZ2FtZV9pZBgBIAEoAxIPCgd2ZXJzaW9uGAIgASgDEhMKC3BlcnNvbmFsaXR5GAMgASgJEisKCmRpZmZpY3VsdHkYBCABKA4yFy5ub21taWUudjEuQWlEaWZmaWN1bHR5IiAKDUFkZEFJUmVzcG9uc2USDwoHdmVyc2lvbhgBIAEoAyJSCg9SZW1vdmVBSVJlcXVlc3QSDwoHZ2FtZV9pZBgBIAEoAxIPCgd2ZXJzaW9uGAIgASgDEh0KBHNlYXQYAyABKA4yDy5ub21taWUudjEuU2VhdCIjChBSZW1vdmVBSVJlc3BvbnNlEg8KB3ZlcnNpb24YASABKAMilAEKD0NoYW5nZUFJUmVxdWVzdBIPCgdnYW1lX2lkGAEgASgDEg8KB3ZlcnNpb24YAiABKAMSHQoEc2VhdBgDIAEoDjIPLm5vbW1pZS52MS5TZWF0EhMKC3BlcnNvbmFsaXR5GAQgASgJEisKCmRpZmZpY3VsdHkYBSABKA4yFy5ub21taWUudjEuQWlEaWZmaWN1bHR5IiMKEENoYW5nZUFJUmVzcG9uc2USDwoHdmVyc2lvbhgBIAEoAyJIChNSZW1vdmVQbGF5ZXJSZXF1ZXN0Eg8KB2dhbWVfaWQYASABKAMSDwoHdmVyc2lvbhgCIAEoAxIPCgd1c2VyX2lkGAMgASgDIicKFFJlbW92ZVBsYXllclJlc3BvbnNlEg8KB3ZlcnNpb24YASABKAMiNAoQU3RhcnRHYW1lUmVxdWVzdBIPCgdnYW1lX2lkGAEgASgDEg8KB3ZlcnNpb24YAiABKAMiJAoRU3RhcnRHYW1lUmVzcG9uc2USDwoHdmVyc2lvbhgBIAEoAyIWChRMaXN0QUlQbGF5ZXJzUmVxdWVzdCI/ChVMaXN0QUlQbGF5ZXJzUmVzcG9uc2USJgoKb2ZmZXJlZF9haRgBIAMoCzISLm5vbW1pZS52MS5BaU9mZmVyIk4KCkJpZFJlcXVlc3QSDwoHZ2FtZV9pZBgBIAEoAxIPCgd2ZXJzaW9uGAIgASgDEhMKBnRyaWNrcxgDIAEoBUgAiAEBQgkKB190cmlja3MiHgoLQmlkUmVzcG9uc2USDwoHdmVyc2lvbhgBIAEoAyJXChJDaG9vc2VUcnVtcFJlcXVlc3QSDwoHZ2FtZV9pZBgBIAEoAxIPCgd2ZXJzaW9uGAIgASgDEh8KBXRydW1wGAMgASgOMhAubm9tbWllLnYxLlRydW1wIiYKE0Nob29zZVRydW1wUmVzcG9uc2USDwoHdmVyc2lvbhgBIAEoAyJSCg9QbGF5Q2FyZFJlcXVlc3QSDwoHZ2FtZV9pZBgBIAEoAxIPCgd2ZXJzaW9uGAIgASgDEh0KBGNhcmQYAyABKAsyDy5ub21taWUudjEuQ2FyZCIjChBQbGF5Q2FyZFJlc3BvbnNlEg8KB3ZlcnNpb24YASABKAMy5AoKC0dhbWVTZXJ2aWNlEkkKCkNyZWF0ZUdhbWUSHC5ub21taWUudjEuQ3JlYXRlR2FtZVJlcXVlc3QaHS5ub21taWUudjEuQ3JlYXRlR2FtZVJlc3BvbnNlEkAKB0dldEdhbWUSGS5ub21taWUudjEuR2V0R2FtZVJlcXVlc3QaGi5ub21taWUudjEuR2V0R2FtZVJlc3BvbnNlEkkKCkRlbGV0ZUdhbWUSHC5ub21taWUudjEuRGVsZXRlR2FtZVJlcXVlc3QaHS5ub21taWUudjEuRGVsZXRlR2FtZVJlc3BvbnNlEkkKClJlbmFtZUdhbWUSHC5ub21taWUudjEuUmVuYW1lR2FtZVJlcXVlc3QaHS5ub21taWUudjEuUmVuYW1lR2FtZVJlc3BvbnNlEkgKCVdhdGNoR2FtZRIbLm5vbW1pZS52MS5XYXRjaEdhbWVSZXF1ZXN0Ghwubm9tbWllLnYxLldhdGNoR2FtZVJlc3BvbnNlMAESQwoISm9pbkdhbWUSGi5ub21taWUudjEuSm9pbkdhbWVSZXF1ZXN0Ghsubm9tbWllLnYxLkpvaW5HYW1lUmVzcG9uc2USSQoKVGFrZUFJU2VhdBIcLm5vbW1pZS52MS5UYWtlQUlTZWF0UmVxdWVzdBodLm5vbW1pZS52MS5UYWtlQUlTZWF0UmVzcG9uc2USRgoJTGVhdmVHYW1lEhsubm9tbWllLnYxLkxlYXZlR2FtZVJlcXVlc3QaHC5ub21taWUudjEuTGVhdmVHYW1lUmVzcG9uc2USTwoMVGFrZVNlYXRCYWNrEh4ubm9tbWllLnYxLlRha2VTZWF0QmFja1JlcXVlc3QaHy5ub21taWUudjEuVGFrZVNlYXRCYWNrUmVzcG9uc2USQwoIU2V0UmVhZHkSGi5ub21taWUudjEuU2V0UmVhZHlSZXF1ZXN0Ghsubm9tbWllLnYxLlNldFJlYWR5UmVzcG9uc2USOgoFQWRkQUkSFy5ub21taWUudjEuQWRkQUlSZXF1ZXN0Ghgubm9tbWllLnYxLkFkZEFJUmVzcG9uc2USQwoIUmVtb3ZlQUkSGi5ub21taWUudjEuUmVtb3ZlQUlSZXF1ZXN0Ghsubm9tbWllLnYxLlJlbW92ZUFJUmVzcG9uc2USQwoIQ2hhbmdlQUkSGi5ub21taWUudjEuQ2hhbmdlQUlSZXF1ZXN0Ghsubm9tbWllLnYxLkNoYW5nZUFJUmVzcG9uc2USTwoMUmVtb3ZlUGxheWVyEh4ubm9tbWllLnYxLlJlbW92ZVBsYXllclJlcXVlc3QaHy5ub21taWUudjEuUmVtb3ZlUGxheWVyUmVzcG9uc2USRgoJU3RhcnRHYW1lEhsubm9tbWllLnYxLlN0YXJ0R2FtZVJlcXVlc3QaHC5ub21taWUudjEuU3RhcnRHYW1lUmVzcG9uc2USUgoNTGlzdEFJUGxheWVycxIfLm5vbW1pZS52MS5MaXN0QUlQbGF5ZXJzUmVxdWVzdBogLm5vbW1pZS52MS5MaXN0QUlQbGF5ZXJzUmVzcG9uc2USNAoDQmlkEhUubm9tbWllLnYxLkJpZFJlcXVlc3QaFi5ub21taWUudjEuQmlkUmVzcG9uc2USTAoLQ2hvb3NlVHJ1bXASHS5ub21taWUudjEuQ2hvb3NlVHJ1bXBSZXF1ZXN0Gh4ubm9tbWllLnYxLkNob29zZVRydW1wUmVzcG9uc2USQwoIUGxheUNhcmQSGi5ub21taWUudjEuUGxheUNhcmRSZXF1ZXN0Ghsubm9tbWllLnYxLlBsYXlDYXJkUmVzcG9uc2VCpAEKDWNvbS5ub21taWUudjFCEEdhbWVTZXJ2aWNlUHJvdG9QAVo8Z2l0aHViLmNvbS9yb2JwYXRyaW90L25vbW1pZS9pbnRlcm5hbC9nZW4vbm9tbWllL3YxO25vbW1pZXYxogIDTlhYqgIJTm9tbWllLlYxygIJTm9tbWllXFYx4gIVTm9tbWllXFYxXEdQQk1ldGFkYXRh6gIKTm9tbWllOjpWMWIGcHJvdG8z", [file_nommie_v1_game]);
+  fileDesc("Chxub21taWUvdjEvZ2FtZV9zZXJ2aWNlLnByb3RvEglub21taWUudjEiMQoRQ3JlYXRlR2FtZVJlcXVlc3QSDAoEbmFtZRgBIAEoCRIOCgZsb2NrZWQYAiABKAgiNgoSQ3JlYXRlR2FtZVJlc3BvbnNlEg8KB2dhbWVfaWQYASABKAMSDwoHdmVyc2lvbhgCIAEoAyIhCg5HZXRHYW1lUmVxdWVzdBIPCgdnYW1lX2lkGAEgASgDIjgKD0dldEdhbWVSZXNwb25zZRIlCgRnYW1lGAEgASgLMhcubm9tbWllLnYxLkdhbWVTbmFwc2hvdCIxChBFbnRlckdhbWVSZXF1ZXN0Eg8KB2dhbWVfaWQYASABKAMSDAoEY29kZRgCIAEoCSITChFFbnRlckdhbWVSZXNwb25zZSI1ChFEZWxldGVHYW1lUmVxdWVzdBIPCgdnYW1lX2lkGAEgASgDEg8KB3ZlcnNpb24YAiABKAMiFAoSRGVsZXRlR2FtZVJlc3BvbnNlIkMKEVJlbmFtZUdhbWVSZXF1ZXN0Eg8KB2dhbWVfaWQYASABKAMSDwoHdmVyc2lvbhgCIAEoAxIMCgRuYW1lGAMgASgJIiUKElJlbmFtZUdhbWVSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgDIjkKEFdhdGNoR2FtZVJlcXVlc3QSDwoHZ2FtZV9pZBgBIAEoAxIUCgxsYXN0X3ZlcnNpb24YAiABKAMioQEKEVdhdGNoR2FtZVJlc3BvbnNlEisKCHNuYXBzaG90GAEgASgLMhcubm9tbWllLnYxLkdhbWVTbmFwc2hvdEgAEikKCWhlYXJ0YmVhdBgCIAEoCzIULm5vbW1pZS52MS5IZWFydGJlYXRIABIpCgdkZWxldGVkGAMgASgLMhYubm9tbWllLnYxLkdhbWVEZWxldGVkSABCCQoHbWVzc2FnZSIcCglIZWFydGJlYXQSDwoHdmVyc2lvbhgBIAEoAyINCgtHYW1lRGVsZXRlZCIzCg9Kb2luR2FtZVJlcXVlc3QSDwoHZ2FtZV9pZBgBIAEoAxIPCgd2ZXJzaW9uGAIgASgDIiMKEEpvaW5HYW1lUmVzcG9uc2USDwoHdmVyc2lvbhgBIAEoAyI1ChFUYWtlQUlTZWF0UmVxdWVzdBIPCgdnYW1lX2lkGAEgASgDEg8KB3ZlcnNpb24YAiABKAMiJQoSVGFrZUFJU2VhdFJlc3BvbnNlEg8KB3ZlcnNpb24YASABKAMiNAoQTGVhdmVHYW1lUmVxdWVzdBIPCgdnYW1lX2lkGAEgASgDEg8KB3ZlcnNpb24YAiABKAMiNQoRTGVhdmVHYW1lUmVzcG9uc2USDwoHdmVyc2lvbhgBIAEoAxIPCgdkZWxldGVkGAIgASgIIjcKE1Rha2VTZWF0QmFja1JlcXVlc3QSDwoHZ2FtZV9pZBgBIAEoAxIPCgd2ZXJzaW9uGAIgASgDIicKFFRha2VTZWF0QmFja1Jlc3BvbnNlEg8KB3ZlcnNpb24YASABKAMiQgoPU2V0UmVhZHlSZXF1ZXN0Eg8KB2dhbWVfaWQYASABKAMSDwoHdmVyc2lvbhgCIAEoAxINCgVyZWFkeRgDIAEoCCIjChBTZXRSZWFkeVJlc3BvbnNlEg8KB3ZlcnNpb24YASABKAMicgoMQWRkQUlSZXF1ZXN0Eg8KB2dhbWVfaWQYASABKAMSDwoHdmVyc2lvbhgCIAEoAxITCgtwZXJzb25hbGl0eRgDIAEoCRIrCgpkaWZmaWN1bHR5GAQgASgOMhcubm9tbWllLnYxLkFpRGlmZmljdWx0eSIgCg1BZGRBSVJlc3BvbnNlEg8KB3ZlcnNpb24YASABKAMiUgoPUmVtb3ZlQUlSZXF1ZXN0Eg8KB2dhbWVfaWQYASABKAMSDwoHdmVyc2lvbhgCIAEoAxIdCgRzZWF0GAMgASgOMg8ubm9tbWllLnYxLlNlYXQiIwoQUmVtb3ZlQUlSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgDIpQBCg9DaGFuZ2VBSVJlcXVlc3QSDwoHZ2FtZV9pZBgBIAEoAxIPCgd2ZXJzaW9uGAIgASgDEh0KBHNlYXQYAyABKA4yDy5ub21taWUudjEuU2VhdBITCgtwZXJzb25hbGl0eRgEIAEoCRIrCgpkaWZmaWN1bHR5GAUgASgOMhcubm9tbWllLnYxLkFpRGlmZmljdWx0eSIjChBDaGFuZ2VBSVJlc3BvbnNlEg8KB3ZlcnNpb24YASABKAMiSAoTUmVtb3ZlUGxheWVyUmVxdWVzdBIPCgdnYW1lX2lkGAEgASgDEg8KB3ZlcnNpb24YAiABKAMSDwoHdXNlcl9pZBgDIAEoAyInChRSZW1vdmVQbGF5ZXJSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgDIjQKEFN0YXJ0R2FtZVJlcXVlc3QSDwoHZ2FtZV9pZBgBIAEoAxIPCgd2ZXJzaW9uGAIgASgDIiQKEVN0YXJ0R2FtZVJlc3BvbnNlEg8KB3ZlcnNpb24YASABKAMiFgoUTGlzdEFJUGxheWVyc1JlcXVlc3QiPwoVTGlzdEFJUGxheWVyc1Jlc3BvbnNlEiYKCm9mZmVyZWRfYWkYASADKAsyEi5ub21taWUudjEuQWlPZmZlciJOCgpCaWRSZXF1ZXN0Eg8KB2dhbWVfaWQYASABKAMSDwoHdmVyc2lvbhgCIAEoAxITCgZ0cmlja3MYAyABKAVIAIgBAUIJCgdfdHJpY2tzIh4KC0JpZFJlc3BvbnNlEg8KB3ZlcnNpb24YASABKAMiVwoSQ2hvb3NlVHJ1bXBSZXF1ZXN0Eg8KB2dhbWVfaWQYASABKAMSDwoHdmVyc2lvbhgCIAEoAxIfCgV0cnVtcBgDIAEoDjIQLm5vbW1pZS52MS5UcnVtcCImChNDaG9vc2VUcnVtcFJlc3BvbnNlEg8KB3ZlcnNpb24YASABKAMiUgoPUGxheUNhcmRSZXF1ZXN0Eg8KB2dhbWVfaWQYASABKAMSDwoHdmVyc2lvbhgCIAEoAxIdCgRjYXJkGAMgASgLMg8ubm9tbWllLnYxLkNhcmQiIwoQUGxheUNhcmRSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgDMqwLCgtHYW1lU2VydmljZRJJCgpDcmVhdGVHYW1lEhwubm9tbWllLnYxLkNyZWF0ZUdhbWVSZXF1ZXN0Gh0ubm9tbWllLnYxLkNyZWF0ZUdhbWVSZXNwb25zZRJACgdHZXRHYW1lEhkubm9tbWllLnYxLkdldEdhbWVSZXF1ZXN0Ghoubm9tbWllLnYxLkdldEdhbWVSZXNwb25zZRJGCglFbnRlckdhbWUSGy5ub21taWUudjEuRW50ZXJHYW1lUmVxdWVzdBocLm5vbW1pZS52MS5FbnRlckdhbWVSZXNwb25zZRJJCgpEZWxldGVHYW1lEhwubm9tbWllLnYxLkRlbGV0ZUdhbWVSZXF1ZXN0Gh0ubm9tbWllLnYxLkRlbGV0ZUdhbWVSZXNwb25zZRJJCgpSZW5hbWVHYW1lEhwubm9tbWllLnYxLlJlbmFtZUdhbWVSZXF1ZXN0Gh0ubm9tbWllLnYxLlJlbmFtZUdhbWVSZXNwb25zZRJICglXYXRjaEdhbWUSGy5ub21taWUudjEuV2F0Y2hHYW1lUmVxdWVzdBocLm5vbW1pZS52MS5XYXRjaEdhbWVSZXNwb25zZTABEkMKCEpvaW5HYW1lEhoubm9tbWllLnYxLkpvaW5HYW1lUmVxdWVzdBobLm5vbW1pZS52MS5Kb2luR2FtZVJlc3BvbnNlEkkKClRha2VBSVNlYXQSHC5ub21taWUudjEuVGFrZUFJU2VhdFJlcXVlc3QaHS5ub21taWUudjEuVGFrZUFJU2VhdFJlc3BvbnNlEkYKCUxlYXZlR2FtZRIbLm5vbW1pZS52MS5MZWF2ZUdhbWVSZXF1ZXN0Ghwubm9tbWllLnYxLkxlYXZlR2FtZVJlc3BvbnNlEk8KDFRha2VTZWF0QmFjaxIeLm5vbW1pZS52MS5UYWtlU2VhdEJhY2tSZXF1ZXN0Gh8ubm9tbWllLnYxLlRha2VTZWF0QmFja1Jlc3BvbnNlEkMKCFNldFJlYWR5Ehoubm9tbWllLnYxLlNldFJlYWR5UmVxdWVzdBobLm5vbW1pZS52MS5TZXRSZWFkeVJlc3BvbnNlEjoKBUFkZEFJEhcubm9tbWllLnYxLkFkZEFJUmVxdWVzdBoYLm5vbW1pZS52MS5BZGRBSVJlc3BvbnNlEkMKCFJlbW92ZUFJEhoubm9tbWllLnYxLlJlbW92ZUFJUmVxdWVzdBobLm5vbW1pZS52MS5SZW1vdmVBSVJlc3BvbnNlEkMKCENoYW5nZUFJEhoubm9tbWllLnYxLkNoYW5nZUFJUmVxdWVzdBobLm5vbW1pZS52MS5DaGFuZ2VBSVJlc3BvbnNlEk8KDFJlbW92ZVBsYXllchIeLm5vbW1pZS52MS5SZW1vdmVQbGF5ZXJSZXF1ZXN0Gh8ubm9tbWllLnYxLlJlbW92ZVBsYXllclJlc3BvbnNlEkYKCVN0YXJ0R2FtZRIbLm5vbW1pZS52MS5TdGFydEdhbWVSZXF1ZXN0Ghwubm9tbWllLnYxLlN0YXJ0R2FtZVJlc3BvbnNlElIKDUxpc3RBSVBsYXllcnMSHy5ub21taWUudjEuTGlzdEFJUGxheWVyc1JlcXVlc3QaIC5ub21taWUudjEuTGlzdEFJUGxheWVyc1Jlc3BvbnNlEjQKA0JpZBIVLm5vbW1pZS52MS5CaWRSZXF1ZXN0GhYubm9tbWllLnYxLkJpZFJlc3BvbnNlEkwKC0Nob29zZVRydW1wEh0ubm9tbWllLnYxLkNob29zZVRydW1wUmVxdWVzdBoeLm5vbW1pZS52MS5DaG9vc2VUcnVtcFJlc3BvbnNlEkMKCFBsYXlDYXJkEhoubm9tbWllLnYxLlBsYXlDYXJkUmVxdWVzdBobLm5vbW1pZS52MS5QbGF5Q2FyZFJlc3BvbnNlQqQBCg1jb20ubm9tbWllLnYxQhBHYW1lU2VydmljZVByb3RvUAFaPGdpdGh1Yi5jb20vcm9icGF0cmlvdC9ub21taWUvaW50ZXJuYWwvZ2VuL25vbW1pZS92MTtub21taWV2MaICA05YWKoCCU5vbW1pZS5WMcoCCU5vbW1pZVxWMeICFU5vbW1pZVxWMVxHUEJNZXRhZGF0YeoCCk5vbW1pZTo6VjFiBnByb3RvMw", [file_nommie_v1_game]);
 
 /**
  * @generated from message nommie.v1.CreateGameRequest
@@ -25,6 +25,14 @@ export type CreateGameRequest = Message<"nommie.v1.CreateGameRequest"> & {
    * @generated from field: string name = 1;
    */
   name: string;
+
+  /**
+   * Whether the game is locked: only people with its code, which the server
+   * makes, may watch it or take a seat.
+   *
+   * @generated from field: bool locked = 2;
+   */
+  locked: boolean;
 };
 
 /**
@@ -91,6 +99,43 @@ export const GetGameResponseSchema: GenMessage<GetGameResponse> = /*@__PURE__*/
   messageDesc(file_nommie_v1_game_service, 3);
 
 /**
+ * @generated from message nommie.v1.EnterGameRequest
+ */
+export type EnterGameRequest = Message<"nommie.v1.EnterGameRequest"> & {
+  /**
+   * @generated from field: int64 game_id = 1;
+   */
+  gameId: bigint;
+
+  /**
+   * The code, in either case. White space is ignored.
+   *
+   * @generated from field: string code = 2;
+   */
+  code: string;
+};
+
+/**
+ * Describes the message nommie.v1.EnterGameRequest.
+ * Use `create(EnterGameRequestSchema)` to create a new message.
+ */
+export const EnterGameRequestSchema: GenMessage<EnterGameRequest> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_game_service, 4);
+
+/**
+ * @generated from message nommie.v1.EnterGameResponse
+ */
+export type EnterGameResponse = Message<"nommie.v1.EnterGameResponse"> & {
+};
+
+/**
+ * Describes the message nommie.v1.EnterGameResponse.
+ * Use `create(EnterGameResponseSchema)` to create a new message.
+ */
+export const EnterGameResponseSchema: GenMessage<EnterGameResponse> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_game_service, 5);
+
+/**
  * @generated from message nommie.v1.DeleteGameRequest
  */
 export type DeleteGameRequest = Message<"nommie.v1.DeleteGameRequest"> & {
@@ -110,7 +155,7 @@ export type DeleteGameRequest = Message<"nommie.v1.DeleteGameRequest"> & {
  * Use `create(DeleteGameRequestSchema)` to create a new message.
  */
 export const DeleteGameRequestSchema: GenMessage<DeleteGameRequest> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 4);
+  messageDesc(file_nommie_v1_game_service, 6);
 
 /**
  * @generated from message nommie.v1.DeleteGameResponse
@@ -123,7 +168,7 @@ export type DeleteGameResponse = Message<"nommie.v1.DeleteGameResponse"> & {
  * Use `create(DeleteGameResponseSchema)` to create a new message.
  */
 export const DeleteGameResponseSchema: GenMessage<DeleteGameResponse> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 5);
+  messageDesc(file_nommie_v1_game_service, 7);
 
 /**
  * @generated from message nommie.v1.RenameGameRequest
@@ -153,7 +198,7 @@ export type RenameGameRequest = Message<"nommie.v1.RenameGameRequest"> & {
  * Use `create(RenameGameRequestSchema)` to create a new message.
  */
 export const RenameGameRequestSchema: GenMessage<RenameGameRequest> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 6);
+  messageDesc(file_nommie_v1_game_service, 8);
 
 /**
  * @generated from message nommie.v1.RenameGameResponse
@@ -173,7 +218,7 @@ export type RenameGameResponse = Message<"nommie.v1.RenameGameResponse"> & {
  * Use `create(RenameGameResponseSchema)` to create a new message.
  */
 export const RenameGameResponseSchema: GenMessage<RenameGameResponse> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 7);
+  messageDesc(file_nommie_v1_game_service, 9);
 
 /**
  * @generated from message nommie.v1.WatchGameRequest
@@ -199,7 +244,7 @@ export type WatchGameRequest = Message<"nommie.v1.WatchGameRequest"> & {
  * Use `create(WatchGameRequestSchema)` to create a new message.
  */
 export const WatchGameRequestSchema: GenMessage<WatchGameRequest> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 8);
+  messageDesc(file_nommie_v1_game_service, 10);
 
 /**
  * WatchGameResponse is one message of the stream. The versions a stream
@@ -240,7 +285,7 @@ export type WatchGameResponse = Message<"nommie.v1.WatchGameResponse"> & {
  * Use `create(WatchGameResponseSchema)` to create a new message.
  */
 export const WatchGameResponseSchema: GenMessage<WatchGameResponse> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 9);
+  messageDesc(file_nommie_v1_game_service, 11);
 
 /**
  * Heartbeat says the stream is alive. It is sent whenever a set time has
@@ -262,7 +307,7 @@ export type Heartbeat = Message<"nommie.v1.Heartbeat"> & {
  * Use `create(HeartbeatSchema)` to create a new message.
  */
 export const HeartbeatSchema: GenMessage<Heartbeat> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 10);
+  messageDesc(file_nommie_v1_game_service, 12);
 
 /**
  * GameDeleted says the game is gone: its host or an admin deleted it, or
@@ -278,7 +323,7 @@ export type GameDeleted = Message<"nommie.v1.GameDeleted"> & {
  * Use `create(GameDeletedSchema)` to create a new message.
  */
 export const GameDeletedSchema: GenMessage<GameDeleted> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 11);
+  messageDesc(file_nommie_v1_game_service, 13);
 
 /**
  * @generated from message nommie.v1.JoinGameRequest
@@ -300,7 +345,7 @@ export type JoinGameRequest = Message<"nommie.v1.JoinGameRequest"> & {
  * Use `create(JoinGameRequestSchema)` to create a new message.
  */
 export const JoinGameRequestSchema: GenMessage<JoinGameRequest> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 12);
+  messageDesc(file_nommie_v1_game_service, 14);
 
 /**
  * @generated from message nommie.v1.JoinGameResponse
@@ -317,7 +362,7 @@ export type JoinGameResponse = Message<"nommie.v1.JoinGameResponse"> & {
  * Use `create(JoinGameResponseSchema)` to create a new message.
  */
 export const JoinGameResponseSchema: GenMessage<JoinGameResponse> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 13);
+  messageDesc(file_nommie_v1_game_service, 15);
 
 /**
  * @generated from message nommie.v1.TakeAISeatRequest
@@ -339,7 +384,7 @@ export type TakeAISeatRequest = Message<"nommie.v1.TakeAISeatRequest"> & {
  * Use `create(TakeAISeatRequestSchema)` to create a new message.
  */
 export const TakeAISeatRequestSchema: GenMessage<TakeAISeatRequest> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 14);
+  messageDesc(file_nommie_v1_game_service, 16);
 
 /**
  * @generated from message nommie.v1.TakeAISeatResponse
@@ -356,7 +401,7 @@ export type TakeAISeatResponse = Message<"nommie.v1.TakeAISeatResponse"> & {
  * Use `create(TakeAISeatResponseSchema)` to create a new message.
  */
 export const TakeAISeatResponseSchema: GenMessage<TakeAISeatResponse> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 15);
+  messageDesc(file_nommie_v1_game_service, 17);
 
 /**
  * @generated from message nommie.v1.LeaveGameRequest
@@ -378,7 +423,7 @@ export type LeaveGameRequest = Message<"nommie.v1.LeaveGameRequest"> & {
  * Use `create(LeaveGameRequestSchema)` to create a new message.
  */
 export const LeaveGameRequestSchema: GenMessage<LeaveGameRequest> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 16);
+  messageDesc(file_nommie_v1_game_service, 18);
 
 /**
  * @generated from message nommie.v1.LeaveGameResponse
@@ -404,7 +449,7 @@ export type LeaveGameResponse = Message<"nommie.v1.LeaveGameResponse"> & {
  * Use `create(LeaveGameResponseSchema)` to create a new message.
  */
 export const LeaveGameResponseSchema: GenMessage<LeaveGameResponse> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 17);
+  messageDesc(file_nommie_v1_game_service, 19);
 
 /**
  * @generated from message nommie.v1.TakeSeatBackRequest
@@ -426,7 +471,7 @@ export type TakeSeatBackRequest = Message<"nommie.v1.TakeSeatBackRequest"> & {
  * Use `create(TakeSeatBackRequestSchema)` to create a new message.
  */
 export const TakeSeatBackRequestSchema: GenMessage<TakeSeatBackRequest> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 18);
+  messageDesc(file_nommie_v1_game_service, 20);
 
 /**
  * @generated from message nommie.v1.TakeSeatBackResponse
@@ -443,7 +488,7 @@ export type TakeSeatBackResponse = Message<"nommie.v1.TakeSeatBackResponse"> & {
  * Use `create(TakeSeatBackResponseSchema)` to create a new message.
  */
 export const TakeSeatBackResponseSchema: GenMessage<TakeSeatBackResponse> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 19);
+  messageDesc(file_nommie_v1_game_service, 21);
 
 /**
  * @generated from message nommie.v1.SetReadyRequest
@@ -470,7 +515,7 @@ export type SetReadyRequest = Message<"nommie.v1.SetReadyRequest"> & {
  * Use `create(SetReadyRequestSchema)` to create a new message.
  */
 export const SetReadyRequestSchema: GenMessage<SetReadyRequest> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 20);
+  messageDesc(file_nommie_v1_game_service, 22);
 
 /**
  * @generated from message nommie.v1.SetReadyResponse
@@ -487,7 +532,7 @@ export type SetReadyResponse = Message<"nommie.v1.SetReadyResponse"> & {
  * Use `create(SetReadyResponseSchema)` to create a new message.
  */
 export const SetReadyResponseSchema: GenMessage<SetReadyResponse> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 21);
+  messageDesc(file_nommie_v1_game_service, 23);
 
 /**
  * @generated from message nommie.v1.AddAIRequest
@@ -519,7 +564,7 @@ export type AddAIRequest = Message<"nommie.v1.AddAIRequest"> & {
  * Use `create(AddAIRequestSchema)` to create a new message.
  */
 export const AddAIRequestSchema: GenMessage<AddAIRequest> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 22);
+  messageDesc(file_nommie_v1_game_service, 24);
 
 /**
  * @generated from message nommie.v1.AddAIResponse
@@ -536,7 +581,7 @@ export type AddAIResponse = Message<"nommie.v1.AddAIResponse"> & {
  * Use `create(AddAIResponseSchema)` to create a new message.
  */
 export const AddAIResponseSchema: GenMessage<AddAIResponse> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 23);
+  messageDesc(file_nommie_v1_game_service, 25);
 
 /**
  * @generated from message nommie.v1.RemoveAIRequest
@@ -563,7 +608,7 @@ export type RemoveAIRequest = Message<"nommie.v1.RemoveAIRequest"> & {
  * Use `create(RemoveAIRequestSchema)` to create a new message.
  */
 export const RemoveAIRequestSchema: GenMessage<RemoveAIRequest> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 24);
+  messageDesc(file_nommie_v1_game_service, 26);
 
 /**
  * @generated from message nommie.v1.RemoveAIResponse
@@ -580,7 +625,7 @@ export type RemoveAIResponse = Message<"nommie.v1.RemoveAIResponse"> & {
  * Use `create(RemoveAIResponseSchema)` to create a new message.
  */
 export const RemoveAIResponseSchema: GenMessage<RemoveAIResponse> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 25);
+  messageDesc(file_nommie_v1_game_service, 27);
 
 /**
  * @generated from message nommie.v1.ChangeAIRequest
@@ -617,7 +662,7 @@ export type ChangeAIRequest = Message<"nommie.v1.ChangeAIRequest"> & {
  * Use `create(ChangeAIRequestSchema)` to create a new message.
  */
 export const ChangeAIRequestSchema: GenMessage<ChangeAIRequest> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 26);
+  messageDesc(file_nommie_v1_game_service, 28);
 
 /**
  * @generated from message nommie.v1.ChangeAIResponse
@@ -634,7 +679,7 @@ export type ChangeAIResponse = Message<"nommie.v1.ChangeAIResponse"> & {
  * Use `create(ChangeAIResponseSchema)` to create a new message.
  */
 export const ChangeAIResponseSchema: GenMessage<ChangeAIResponse> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 27);
+  messageDesc(file_nommie_v1_game_service, 29);
 
 /**
  * @generated from message nommie.v1.RemovePlayerRequest
@@ -661,7 +706,7 @@ export type RemovePlayerRequest = Message<"nommie.v1.RemovePlayerRequest"> & {
  * Use `create(RemovePlayerRequestSchema)` to create a new message.
  */
 export const RemovePlayerRequestSchema: GenMessage<RemovePlayerRequest> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 28);
+  messageDesc(file_nommie_v1_game_service, 30);
 
 /**
  * @generated from message nommie.v1.RemovePlayerResponse
@@ -678,7 +723,7 @@ export type RemovePlayerResponse = Message<"nommie.v1.RemovePlayerResponse"> & {
  * Use `create(RemovePlayerResponseSchema)` to create a new message.
  */
 export const RemovePlayerResponseSchema: GenMessage<RemovePlayerResponse> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 29);
+  messageDesc(file_nommie_v1_game_service, 31);
 
 /**
  * @generated from message nommie.v1.StartGameRequest
@@ -700,7 +745,7 @@ export type StartGameRequest = Message<"nommie.v1.StartGameRequest"> & {
  * Use `create(StartGameRequestSchema)` to create a new message.
  */
 export const StartGameRequestSchema: GenMessage<StartGameRequest> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 30);
+  messageDesc(file_nommie_v1_game_service, 32);
 
 /**
  * @generated from message nommie.v1.StartGameResponse
@@ -717,7 +762,7 @@ export type StartGameResponse = Message<"nommie.v1.StartGameResponse"> & {
  * Use `create(StartGameResponseSchema)` to create a new message.
  */
 export const StartGameResponseSchema: GenMessage<StartGameResponse> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 31);
+  messageDesc(file_nommie_v1_game_service, 33);
 
 /**
  * @generated from message nommie.v1.ListAIPlayersRequest
@@ -730,7 +775,7 @@ export type ListAIPlayersRequest = Message<"nommie.v1.ListAIPlayersRequest"> & {
  * Use `create(ListAIPlayersRequestSchema)` to create a new message.
  */
 export const ListAIPlayersRequestSchema: GenMessage<ListAIPlayersRequest> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 32);
+  messageDesc(file_nommie_v1_game_service, 34);
 
 /**
  * @generated from message nommie.v1.ListAIPlayersResponse
@@ -747,7 +792,7 @@ export type ListAIPlayersResponse = Message<"nommie.v1.ListAIPlayersResponse"> &
  * Use `create(ListAIPlayersResponseSchema)` to create a new message.
  */
 export const ListAIPlayersResponseSchema: GenMessage<ListAIPlayersResponse> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 33);
+  messageDesc(file_nommie_v1_game_service, 35);
 
 /**
  * @generated from message nommie.v1.BidRequest
@@ -776,7 +821,7 @@ export type BidRequest = Message<"nommie.v1.BidRequest"> & {
  * Use `create(BidRequestSchema)` to create a new message.
  */
 export const BidRequestSchema: GenMessage<BidRequest> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 34);
+  messageDesc(file_nommie_v1_game_service, 36);
 
 /**
  * @generated from message nommie.v1.BidResponse
@@ -793,7 +838,7 @@ export type BidResponse = Message<"nommie.v1.BidResponse"> & {
  * Use `create(BidResponseSchema)` to create a new message.
  */
 export const BidResponseSchema: GenMessage<BidResponse> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 35);
+  messageDesc(file_nommie_v1_game_service, 37);
 
 /**
  * @generated from message nommie.v1.ChooseTrumpRequest
@@ -820,7 +865,7 @@ export type ChooseTrumpRequest = Message<"nommie.v1.ChooseTrumpRequest"> & {
  * Use `create(ChooseTrumpRequestSchema)` to create a new message.
  */
 export const ChooseTrumpRequestSchema: GenMessage<ChooseTrumpRequest> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 36);
+  messageDesc(file_nommie_v1_game_service, 38);
 
 /**
  * @generated from message nommie.v1.ChooseTrumpResponse
@@ -837,7 +882,7 @@ export type ChooseTrumpResponse = Message<"nommie.v1.ChooseTrumpResponse"> & {
  * Use `create(ChooseTrumpResponseSchema)` to create a new message.
  */
 export const ChooseTrumpResponseSchema: GenMessage<ChooseTrumpResponse> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 37);
+  messageDesc(file_nommie_v1_game_service, 39);
 
 /**
  * @generated from message nommie.v1.PlayCardRequest
@@ -864,7 +909,7 @@ export type PlayCardRequest = Message<"nommie.v1.PlayCardRequest"> & {
  * Use `create(PlayCardRequestSchema)` to create a new message.
  */
 export const PlayCardRequestSchema: GenMessage<PlayCardRequest> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 38);
+  messageDesc(file_nommie_v1_game_service, 40);
 
 /**
  * @generated from message nommie.v1.PlayCardResponse
@@ -881,7 +926,7 @@ export type PlayCardResponse = Message<"nommie.v1.PlayCardResponse"> & {
  * Use `create(PlayCardResponseSchema)` to create a new message.
  */
 export const PlayCardResponseSchema: GenMessage<PlayCardResponse> = /*@__PURE__*/
-  messageDesc(file_nommie_v1_game_service, 39);
+  messageDesc(file_nommie_v1_game_service, 41);
 
 /**
  * GameService holds every action a person takes on a game. Each action on
@@ -906,7 +951,8 @@ export const GameService: GenService<{
   },
   /**
    * GetGame returns a game as the caller may see it. Anyone signed in may
-   * view any game.
+   * view a game that is not locked. A locked one is viewed by those with a
+   * seat in it, those who gave its code to EnterGame, and admins.
    *
    * @generated from rpc nommie.v1.GameService.GetGame
    */
@@ -914,6 +960,18 @@ export const GameService: GenService<{
     methodKind: "unary";
     input: typeof GetGameRequestSchema;
     output: typeof GetGameResponseSchema;
+  },
+  /**
+   * EnterGame gives a locked game's code. From then on the caller may view
+   * the game and take a seat in it, unless its host removes them. It changes
+   * nothing, whatever the code, when the caller may view the game already.
+   *
+   * @generated from rpc nommie.v1.GameService.EnterGame
+   */
+  enterGame: {
+    methodKind: "unary";
+    input: typeof EnterGameRequestSchema;
+    output: typeof EnterGameResponseSchema;
   },
   /**
    * DeleteGame removes a game and everything stored for it. Its host may
@@ -941,8 +999,9 @@ export const GameService: GenService<{
   },
   /**
    * WatchGame sends the game as the caller may see it, now and after every
-   * change, until the caller closes the stream. Anyone signed in may watch
-   * any game. A stream the server ends without an error is to be opened
+   * change, until the caller closes the stream. Who may watch a game is who
+   * may view it, as GetGame says; a caller who no longer may has the stream
+   * ended with an error. A stream the server ends without an error is to be opened
    * again at once: the server is stopping, or the caller's session has ended,
    * and the new request's own session says whether they are signed in.
    *
@@ -954,7 +1013,9 @@ export const GameService: GenService<{
     output: typeof WatchGameResponseSchema;
   },
   /**
-   * JoinGame takes the lowest free seat of an unstarted game.
+   * JoinGame takes the lowest free seat of an unstarted game. In a locked
+   * game only those who may view it may take a seat, by this call or by
+   * TakeAISeat.
    *
    * @generated from rpc nommie.v1.GameService.JoinGame
    */

@@ -193,7 +193,7 @@ func TestStorageBeginsNoTransactionOfItsOwn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new game: %v", err)
 	}
-	rolledBack, err := storage.CreateGame(ctx, tx, "rolled back", pregame)
+	rolledBack, err := storage.CreateGame(ctx, tx, "rolled back", "", pregame)
 	if err != nil {
 		t.Fatalf("creating: %v", err)
 	}
@@ -215,7 +215,7 @@ func TestStorageBeginsNoTransactionOfItsOwn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new game: %v", err)
 	}
-	created, err := storage.CreateGame(ctx, tx, "committed", pregame)
+	created, err := storage.CreateGame(ctx, tx, "committed", "", pregame)
 	if err != nil {
 		t.Fatalf("creating: %v", err)
 	}
@@ -326,7 +326,7 @@ func TestLoadForUpdateLocksTheGame(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new game: %v", err)
 	}
-	game, err := storage.CreateGame(ctx, setup, "locked", pregame)
+	game, err := storage.CreateGame(ctx, setup, "locked", "", pregame)
 	if err != nil {
 		t.Fatalf("creating: %v", err)
 	}

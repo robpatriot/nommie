@@ -90,7 +90,7 @@ func (g gameService) CreateGame(ctx context.Context, req *connect.Request[nommie
 	if err != nil {
 		return nil, err
 	}
-	created, err := g.games.CreateGame(ctx, player, req.Msg.GetName())
+	created, err := g.games.CreateGame(ctx, player, req.Msg.GetName(), req.Msg.GetLocked())
 	if err != nil {
 		return nil, gameError(err)
 	}
@@ -110,6 +110,17 @@ func (g gameService) GetGame(ctx context.Context, req *connect.Request[nommiev1.
 		return nil, gameError(err)
 	}
 	return connect.NewResponse(&nommiev1.GetGameResponse{Game: snapshot(id, viewed)}), nil
+}
+
+func (g gameService) EnterGame(ctx context.Context, req *connect.Request[nommiev1.EnterGameRequest]) (*connect.Response[nommiev1.EnterGameResponse], error) {
+	player, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := g.games.Enter(ctx, storage.GameID(req.Msg.GetGameId()), player, req.Msg.GetCode()); err != nil {
+		return nil, gameError(err)
+	}
+	return connect.NewResponse(&nommiev1.EnterGameResponse{}), nil
 }
 
 func (g gameService) DeleteGame(ctx context.Context, req *connect.Request[nommiev1.DeleteGameRequest]) (*connect.Response[nommiev1.DeleteGameResponse], error) {

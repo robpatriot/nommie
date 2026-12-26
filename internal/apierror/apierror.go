@@ -101,7 +101,9 @@ func CategoryOf(code nommiev1.ErrorCode) Category {
 		return Conflict
 	case nommiev1.ErrorCode_ERROR_CODE_NOT_HOST,
 		nommiev1.ErrorCode_ERROR_CODE_NOT_ADMIN,
-		nommiev1.ErrorCode_ERROR_CODE_NOT_SEATED:
+		nommiev1.ErrorCode_ERROR_CODE_NOT_SEATED,
+		nommiev1.ErrorCode_ERROR_CODE_GAME_LOCKED,
+		nommiev1.ErrorCode_ERROR_CODE_WRONG_JOIN_CODE:
 		return PermissionDenied
 	case nommiev1.ErrorCode_ERROR_CODE_PHASE_MISMATCH,
 		nommiev1.ErrorCode_ERROR_CODE_OUT_OF_TURN,

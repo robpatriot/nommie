@@ -1,14 +1,21 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 import { useCallback, useEffect } from "react";
 import { useTranslations } from "use-intl";
 import { useServices, useSettings, useUser } from "../app/services";
 import { PlayView } from "../table/PlayView";
 import { parseGameId } from "./gameId";
 import { GameOver } from "./GameOver";
+import { codeIn, hasCodeParam, withoutCode } from "./invite";
+import { LockedGame } from "./LockedGame";
 import type { RoomControl } from "./RoomButtons";
 import { Setup } from "./Setup";
 import { TableActions } from "./TableActions";
-import { useActions, useDisplayed, useMoves } from "./useGame";
+import { useActions, useDisplayed, useEntry, useMoves } from "./useGame";
 import pageStyles from "../app/page.module.css";
 import styles from "./GameRoom.module.css";
 
@@ -35,6 +42,10 @@ function OpenGame({ gameId }: { gameId: bigint }) {
   const { displayed, endHold } = useDisplayed(gameId);
   const moves = useMoves(gameId);
   const { action, run } = useActions(gameId);
+  const { pathname, searchStr } = useLocation();
+  const { history } = useRouter();
+  const code = codeIn(searchStr);
+  const { entry, enter } = useEntry(gameId, code);
   const { confirmCardPlay } = useSettings();
   const state = displayed.state;
 
@@ -50,7 +61,26 @@ function OpenGame({ gameId }: { gameId: bigint }) {
     if (deleted) onHome();
   }, [deleted, onHome]);
 
+  // The address keeps no code once it has served, so that it is not copied or
+  // tried again. For someone found signed out it stays, and sign-in returns
+  // them to it: the sign-in page has taken this one's place by then.
+  const served = state.status === "ready" || entry.status === "ended";
+  useEffect(() => {
+    if (served && hasCodeParam(searchStr)) {
+      history.replace(pathname + withoutCode(searchStr));
+    }
+  }, [served, history, pathname, searchStr]);
+
   switch (state.status) {
+    case "locked":
+      // A code from the address is about to be given, or is being given.
+      if (
+        (entry.status === "idle" && code !== null) ||
+        (entry.status === "entering" && entry.offered)
+      ) {
+        return <p className={pageStyles.page}>{t("loading")}</p>;
+      }
+      return <LockedGame entry={entry} onEnter={enter} />;
     case "loading":
     case "deleted":
       return <p className={pageStyles.page}>{t("loading")}</p>;
@@ -58,7 +88,12 @@ function OpenGame({ gameId }: { gameId: bigint }) {
       return <Message text="notFound" />;
     case "ready": {
       const actions = (
-        <TableActions snapshot={state.game} user={user} control={control} />
+        <TableActions
+          snapshot={state.game}
+          user={user}
+          control={control}
+          notify={toasts.showNotice}
+        />
       );
       if (displayed.hold) {
         return (

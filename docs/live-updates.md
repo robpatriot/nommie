@@ -107,7 +107,8 @@ could take its place.
 ## The game stream
 
 `WatchGame(game_id, last_version)` is a server stream. Anyone signed in may
-watch any game, and is sent what `GetGame` would return them: only a caller
+watch a game that is not locked, and whoever may view a locked one may watch
+it (`docs/api.md`, "Locked games"). A watcher is sent what `GetGame` would return them: only a caller
 playing a seat is sent a hand, and only their own.
 
 A message is one of three:
@@ -131,6 +132,9 @@ A message is one of three:
   sends nothing for 12 seconds is taken as a dead path and torn down
   (`docs/live-state.md`). The user and lobby streams do the same.
 - A game that does not exist is answered `GAME_NOT_FOUND`, as an error.
+- A locked game the caller may not view is answered `GAME_LOCKED`. An open
+  stream ends with it too, when the host removes its caller: the removal
+  wakes the stream, and its next read is refused.
 
 - When the game it read shows an AI player to act, the stream has that move
   made (`docs/ai-turns.md`). It does not wait for it.

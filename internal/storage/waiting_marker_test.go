@@ -107,7 +107,7 @@ func newPregameHostedBy(t tb, tx pgx.Tx, seed engine.Seed, host engine.PlayerID)
 	if err != nil {
 		t.Fatalf("new game: %v", err)
 	}
-	created, err := storage.CreateGame(t.Context(), tx, "test game", pregame)
+	created, err := storage.CreateGame(t.Context(), tx, "test game", "", pregame)
 	if err != nil {
 		t.Fatalf("creating a game: %v", err)
 	}
