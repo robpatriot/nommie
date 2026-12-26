@@ -6,10 +6,8 @@ paths: "docs/**/*.md"
 Apply to everything under `docs/` except `docs/adr/`, whose own
 `README.md` holds its rules, and the open-work files.
 
-- A document describes one topic: how it works in the codebase now, or,
-  in a document of its own, what may be built later. No history.
-- One topic per document. Link to other documents; do not repeat them.
-- When a code change makes a document wrong, fix the document in the same change.
+- One topic per document, and no history. Link to other documents; do not
+  repeat them.
 - Keep documents short and dense. Include code only where it clarifies an
   interface, invariant or data structure.
 
@@ -28,4 +26,5 @@ The open-work files, `docs/open-work.md`, `docs/open-work-ai.md` and
 `docs/open-work-monitoring.md`, hold what comes next, the open points
 and the latest measurements. They keep no record of what was built or
 tried: that is the code, the git history or an ADR. An option rejected that
-is not to be reopened without asking is an open point, and stays.
+is not to be reopened without asking is an open point, and stays, unless
+the document of its topic keeps it.
