@@ -72,37 +72,6 @@ func TestDownRemovesAnEdgeNetworkLeftAlone(t *testing.T) {
 	}
 }
 
-// down leaves the network shared with Grafana while the site's own go.
-func TestDownLeavesGrafanasNetwork(t *testing.T) {
-	t.Parallel()
-	for _, environment := range environments {
-		t.Run(environment, func(t *testing.T) {
-			t.Parallel()
-			st := downStage(t)
-			for _, name := range threeStacks(environment) {
-				st.eng.addStack(name)
-			}
-			for _, network := range siteNetworks(environment) {
-				st.eng.addNetwork(network.name, network.stack)
-			}
-			grafana := "nommie-" + environment + "-grafana"
-			st.eng.addNetwork(grafana, "")
-			res := st.down(nil, environment)
-			if res.code != 0 {
-				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-			}
-			for _, network := range siteNetworks(environment) {
-				if st.eng.networkKept(network.name) {
-					t.Errorf("%s is left", network.name)
-				}
-			}
-			if !st.eng.networkKept(grafana) {
-				t.Errorf("%s was removed", grafana)
-			}
-		})
-	}
-}
-
 // A network that is not gone within the limit fails the take-down, which names
 // it.
 func TestDownFailsNamingANetworkThatStays(t *testing.T) {

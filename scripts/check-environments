@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Checks that local staging and the public environments differ only where
 # they must, so that what local staging shows is what runs in public. It
-# renders the stacks with `docker stack config`, which needs no daemon and
-# no swarm, and fails if:
+# renders the stacks with `docker stack config`, and monitoring, a Compose
+# project, with `docker compose config`, neither of which needs a daemon or a
+# swarm, and fails if:
 #
 #   - local staging's main stack (postgres.yaml and stack.yaml with
 #     stack.local.yaml) and the public one (with stack.public.yaml) differ in a setting that is not on
@@ -12,18 +13,19 @@
 #     replace one backend at a time, starting one before it stops one
 #     (parallelism: 1, order: start-first);
 #   - Postgres, the backend, Caddy, the poller, the migration, the publish
-#     step or a service of monitoring's lacks a read-only root filesystem,
-#     cap_drop: [ALL], a memory limit or a limit on processes;
+#     step or a service of monitoring's lacks cap_drop: [ALL], a memory limit
+#     or a limit on processes, or any of them but monitoring's a read-only
+#     root filesystem (monitoring.yaml says why);
 #   - a service of a main stack, a job or monitoring is on other networks than
 #     those listed below, or names none, or a network of theirs is attachable;
 #   - the data network, the publish step's or one of monitoring's own is not
 #     internal;
 #   - the migration stacks differ at all;
-#   - a public stack, or monitoring's (monitoring.yaml), rendered as
-#     production with the example values, does not render or holds the
-#     word staging;
-#   - monitoring's stack for local staging (monitoring.yaml with
-#     monitoring.local.yaml) does not render;
+#   - a port of monitoring's is published on any address but 127.0.0.1, or by
+#     a service other than Grafana;
+#   - a public stack, rendered as production with the example values, or
+#     monitoring, rendered as production, does not render or holds the word
+#     staging;
 #   - stack.public.yaml renders with one of the example's values unset, that
 #     is, when a value has a fallback, apart from the DNS values, which the
 #     deploy writes into Caddy's files;
@@ -49,7 +51,8 @@ ALLOWED=(
 # The same deploy settings on every side, so that only the files differ.
 export IMAGE_PREFIX= IMAGE_TAG=check CADDY_TAG=check BACKEND_REPLICAS=1 STACK=nommie-check
 export DEPLOY_ENVIRONMENT=check EDGE_SUBNET=192.0.2.0/24
-export LOKI_CONFIG_HASH=check ALLOY_CONFIG_HASH=check GRAFANA_CONFIG_HASH=check GRAFANA_DATASOURCES_HASH=check
+export LOKI_CONFIG=check ALLOY_CONFIG=check GRAFANA_CONFIG=check GRAFANA_DATASOURCES=check
+export LOKI_CONFIG_HASH=check ALLOY_CONFIG_HASH=check GRAFANA_CONFIG_HASH=check GRAFANA_PORT=3003
 for name in postgres loki alloy grafana; do
   image=$(scripts/upstream "$name")
   export "${name^^}_IMAGE=$image"
@@ -140,11 +143,15 @@ compare migration "$local_migrate" "$public_migrate" ""
 # was given is asserted on staging too (internal/stagingcheck). The files of
 # differences may add to a service, so both sides are checked.
 hardened() {
+  grep -qxF "services.$2.read_only = true" <<<"$3" ||
+    fail "the $1 stack's $2 is not hardened: it lacks read_only = true"
+  confined "$@"
+}
+# confined is what is asked of monitoring's services too.
+confined() {
   local stack=$1 service=$2 flat=$3 setting
-  for setting in "read_only = true" "cap_drop.- = ALL"; do
-    grep -qxF "services.$service.$setting" <<<"$flat" ||
-      fail "the $stack stack's $service is not hardened: it lacks ${setting/.- = / }"
-  done
+  grep -qxF "services.$service.cap_drop.- = ALL" <<<"$flat" ||
+    fail "the $stack stack's $service is not hardened: it lacks cap_drop ALL"
   for setting in memory pids; do
     grep -qE "^services\.$service\.deploy\.resources\.limits\.$setting = \"?[1-9]" <<<"$flat" ||
       fail "the $stack stack's $service is not hardened: it lacks a limit on $setting"
@@ -178,8 +185,8 @@ networks_are() {
     fail "the $stack stack's network $line is attachable"
   done < <(sed -n 's/^networks\.\([^.]*\)\.attachable = true$/\1/p' <<<"$flat")
 }
-main_networks=("postgres default" "backend default edge" "caddy edge grafana" "poller poller")
-networks_are "local main" "$local_main" "${main_networks[@]}" "fakeidp edge grafana"
+main_networks=("postgres default" "backend default edge" "caddy edge" "poller poller")
+networks_are "local main" "$local_main" "${main_networks[@]}" "fakeidp edge"
 networks_are "public main" "$public_main" "${main_networks[@]}"
 networks_are "local migration" "$local_migrate" "migrate default"
 networks_are "public migration" "$public_migrate" "migrate default"
@@ -200,7 +207,7 @@ internal_is publish "$(render public publish.yaml | flatten)" default
 # Production's stacks must hold nothing of staging's.
 # Rendered whole before it is searched: grep -q stopping at its first match
 # would make the rendering fail, and the pipeline with it.
-for files in "postgres.yaml stack.yaml stack.public.yaml" "migrate.yaml" "publish.yaml" "monitoring.yaml"; do
+for files in "postgres.yaml stack.yaml stack.public.yaml" "migrate.yaml" "publish.yaml"; do
   # shellcheck disable=SC2086 # one argument for each file
   if ! rendered=$(STACK=nommie-production render public $files); then
     fail "$files does not render for production"
@@ -209,21 +216,30 @@ for files in "postgres.yaml stack.yaml stack.public.yaml" "migrate.yaml" "publis
   fi
 done
 
-# Monitoring's stack, alone and with local staging's differences, which may
-# add to a service. A rendering that fails is not flattened: that would end
-# the script with no message.
-for files in "monitoring.yaml" "monitoring.yaml monitoring.local.yaml"; do
-  name=${files/ / with }
-  # shellcheck disable=SC2086 # one argument for each file
-  if ! rendered=$(render local $files); then
-    fail "$name does not render"
-    continue
-  fi
+# Monitoring, rendered for production: every environment has the same file. A
+# rendering that fails is not flattened: that would end the script with no
+# message.
+if ! rendered=$(STACK=nommie-production docker compose --project-name nommie-production-monitoring \
+  --file monitoring.yaml config); then
+  fail "monitoring.yaml does not render"
+else
+  ! grep -qi staging <<<"${rendered//"$checkout/"/}" ||
+    fail "rendered for production, monitoring.yaml holds the word staging"
   flat=$(flatten <<<"$rendered")
-  for service in loki alloy grafana; do hardened "$name" "$service" "$flat"; done
-  networks_are "$name" "$flat" "loki default loki" "alloy default" "grafana grafana loki"
-  for network in default loki; do internal_is "$name" "$flat" "$network"; done
-done
+  for service in loki alloy grafana; do confined monitoring.yaml "$service" "$flat"; done
+  networks_are monitoring.yaml "$flat" "loki default loki" "alloy default" "grafana grafana loki"
+  for network in default loki; do internal_is monitoring.yaml "$flat" "$network"; done
+  # Whoever reaches Grafana's port is let in with no sign-in. A port with no
+  # host_ip is published on every address.
+  while read -r service; do
+    if [ "$service" != grafana ]; then
+      fail "the monitoring.yaml stack's $service publishes a port"
+    elif [ "$(grep -c "^services\.grafana\.ports\.-\.target = " <<<"$flat")" != \
+      "$(grep -cxF "services.grafana.ports.-.host_ip = 127.0.0.1" <<<"$flat")" ]; then
+      fail "the monitoring.yaml stack's grafana publishes a port that is not bound to 127.0.0.1"
+    fi
+  done < <(sed -n 's/^services\.\([^.]*\)\.ports\..*/\1/p' <<<"$flat" | sort -u)
+fi
 
 # Every value of a public environment must come from its file of values.
 for name in "${site_values[@]}"; do

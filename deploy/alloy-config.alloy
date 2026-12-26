@@ -13,17 +13,18 @@ discovery.relabel "environment" {
   targets = discovery.docker.containers.targets
 
   // The socket shows every container on the host, and one host may hold
-  // several environments. Keep this environment's stacks, listed rather
-  // than matched by a prefix, since an environment's name may hold a
-  // hyphen, and the container of an automatic deploy, which is no Swarm
-  // task.
+  // several environments. Keep this environment's Swarm stacks, listed
+  // rather than matched by a prefix, since an environment's name may hold a
+  // hyphen, its monitoring, which is a Compose project, and the container of
+  // an automatic deploy, which is neither.
   rule {
     source_labels = [
       "__meta_docker_container_label_com_docker_stack_namespace",
+      "__meta_docker_container_label_com_docker_compose_project",
       "__meta_docker_container_name",
     ]
     separator = ";"
-    regex     = "(" + sys.env("STACK") + "(-migrate|-publish|-monitoring)?;.*)|(;/" + sys.env("STACK") + "-automatic-deploy)"
+    regex     = "(" + sys.env("STACK") + "(-migrate|-publish)?;.*)|(;" + sys.env("STACK") + "-monitoring;.*)|(;;/" + sys.env("STACK") + "-automatic-deploy)"
     action    = "keep"
   }
 
@@ -45,6 +46,19 @@ discovery.relabel "environment" {
     source_labels = ["__meta_docker_container_label_com_docker_swarm_task_name"]
     regex         = "(.+)"
     target_label  = "task"
+  }
+
+  // Monitoring's own containers, which are no tasks.
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    regex         = "(.+)"
+    target_label  = "stack"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    regex         = "(.+)"
+    target_label  = "service"
   }
 
   // The automatic deploy's container: its stack and service from its name.

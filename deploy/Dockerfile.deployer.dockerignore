@@ -10,7 +10,6 @@
 !deploy/Dockerfile.caddy
 !deploy/Dockerfile.upstream
 !deploy/dynamic-dns.*
-!deploy/grafana-site.*
 !deploy/hsts.*
 !deploy/postgres.yaml
 !deploy/stack.yaml
@@ -19,7 +18,6 @@
 !deploy/migrate.*.yaml
 !deploy/publish.yaml
 !deploy/monitoring.yaml
-!deploy/monitoring.*.yaml
 !deploy/grafana.ini
 !deploy/grafana-datasources.yaml
 !deploy/loki-config.yaml

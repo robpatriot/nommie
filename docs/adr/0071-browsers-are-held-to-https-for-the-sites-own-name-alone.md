@@ -1,6 +1,6 @@
 # 71. Browsers are held to https for the site's own name alone
 
-Status: accepted, on 2026-12-24
+Status: accepted, on 2026-12-24; amended on 2026-12-26
 
 ## Context
 `Strict-Transport-Security` (HSTS) has a browser use https alone for a name,
@@ -19,7 +19,7 @@ is plain http.
 - Local staging never sends the header. It comes from a file for each
   environment that the Caddyfile imports, `deploy/hsts.public` or
   `deploy/hsts.local`, the second a comment alone.
-- Another name that is served in public, such as Grafana's, sends its own.
+- Another name that is served in public sends its own.
 
 ## Alternatives rejected
 - **`includeSubDomains`.** It binds every name below the site's, and those of

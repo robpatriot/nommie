@@ -1154,8 +1154,6 @@ func newStage(tb testing.TB) *stage {
 		"Dockerfile.caddy":    "FROM scratch\n# a caddy of this test\n",
 		"dynamic-dns.manual":  "# manual\n",
 		"dynamic-dns.dynamic": stageDynamicDNS,
-		"grafana-site.local":  "# local\n",
-		"grafana-site.public": "# public\n",
 		"hsts.local":          "# local hsts\n",
 		"hsts.public":         "# public hsts\n",
 		"postgres.yaml":       "",
@@ -1239,7 +1237,7 @@ func (st *stage) caddyTag() string {
 
 // caddyFiles are the files of a set in Caddy's volume, in the order the
 // set's name is taken over them.
-var caddyFiles = []string{"Caddyfile", "dynamic-dns", "grafana-site", "hsts"}
+var caddyFiles = []string{"Caddyfile", "dynamic-dns", "hsts"}
 
 // caddyFile is what the deploy writes as the file of a set for the
 // differences, local or public, a public environment having the example's

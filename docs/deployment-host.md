@@ -10,6 +10,9 @@ ends with the jobs set up on it.
 - **Linux with Docker,** with Swarm on and kept to the host by the
   `docker swarm init` of "Setting up" in `docs/operator-guide.md`. Swarm changes the Docker
   daemon for everything on the host, not only for Nommie.
+- **Docker 28 or later,** where monitoring runs: an earlier one lets machines
+  on the same network reach a port published on loopback, which is Grafana's
+  only guard.
 - **An x86_64 processor,** which CI builds the published images for.
 - **Security updates,** for the operating system and for Docker, installed
   as they come out. A new Docker or kernel needs a restart, which takes the
@@ -31,12 +34,13 @@ ends with the jobs set up on it.
   one while a deploy replaces it, and monitoring's. A host with less can run
   out before any service reaches its own limit. Each further backend adds its
   limit.
-- **Addresses free for Swarm's networks.** Every network of the stacks is a
+- **Addresses free for Swarm's networks.** Every network of the site's stacks is a
   Swarm overlay, given a /24 from `10.0.0.0/8` unless `docker swarm init`
   is given another pool (`--default-addr-pool <range>`). A host whose own
   networks use part of that range passes a free one. The pool is fixed once
   Swarm is on: changing it means leaving Swarm, which loses the secrets and
-  the values.
+  the values. Monitoring's three networks are ordinary bridges, from Docker's
+  own pool (`default-address-pools` in `daemon.json`).
 - **Ports 80 and 443 reach Caddy.** Caddy publishes them in host mode, so it
   sees callers' addresses, which the rate limits key on; the host's network
   must deliver them unchanged, so a router forwards the ports rather than
@@ -80,7 +84,12 @@ it. Only 4789 needs the firewall.
     on over TCP: Swarm's 2377 and 7946 on `127.0.0.1`, and nothing on 2375
     or 2376, the API's usual ports.
 
-A public environment's stacks publish no other port.
+- **3001, 3002 or 3003, on TCP:** Grafana's, where monitoring runs
+  (`docs/monitoring.md`). It has no sign-in.
+  - *Covered:* it is published on loopback alone. SSH is the way in from
+    another machine.
+
+A public environment publishes no other port.
 
 A port a container publishes is not covered by a firewall such as `ufw`:
 Docker's own rules let its traffic in before `ufw`'s are read, so the port

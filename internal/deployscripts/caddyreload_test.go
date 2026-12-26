@@ -321,7 +321,7 @@ func TestDeployRendersTheStackWithoutCaddysConfigs(t *testing.T) {
 		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 	}
 	env := st.eng.configEnv()
-	for _, name := range []string{"CADDYFILE_HASH", "DYNAMIC_DNS_HASH", "GRAFANA_SITE_HASH"} {
+	for _, name := range []string{"CADDYFILE_HASH", "DYNAMIC_DNS_HASH"} {
 		if value, ok := env[name]; ok {
 			t.Errorf("the stack was rendered with %s=%s; want it unset", name, value)
 		}

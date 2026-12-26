@@ -139,13 +139,18 @@ func TestUpstreamReadsAnyList(t *testing.T) {
 }
 
 // renderImages renders a stack file of deploy/ with `docker stack config`,
-// which needs no daemon, with these image variables and no others, and returns
-// the images it names.
+// or monitoring.yaml, a Compose project, with `docker compose config`, neither
+// of which needs a daemon, with these image variables and no others, and
+// returns the images it names.
 func renderImages(t *testing.T, file string, images map[string]string) (names []string, out string, err error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "docker", "stack", "config", "-c", file)
+	args := []string{"stack", "config", "-c", file}
+	if file == "monitoring.yaml" {
+		args = []string{"compose", "--project-name", "nommie-check-monitoring", "--file", file, "config"}
+	}
+	cmd := exec.CommandContext(ctx, "docker", args...)
 	cmd.Dir = filepath.Join(repoRoot(t), "deploy")
 	for _, entry := range os.Environ() {
 		if name, _, _ := strings.Cut(entry, "="); !strings.HasSuffix(name, "_IMAGE") {
@@ -155,8 +160,9 @@ func renderImages(t *testing.T, file string, images map[string]string) (names []
 	cmd.Env = append(cmd.Env,
 		"IMAGE_PREFIX=", "IMAGE_TAG=tag", "CADDY_TAG=caddytag", "BACKEND_REPLICAS=1",
 		"STACK=nommie-check", "DEPLOY_ENVIRONMENT=check", "POLLER_REPLICAS=0",
+		"LOKI_CONFIG=check", "ALLOY_CONFIG=check", "GRAFANA_CONFIG=check", "GRAFANA_DATASOURCES=check",
 		"LOKI_CONFIG_HASH=check", "ALLOY_CONFIG_HASH=check", "GRAFANA_CONFIG_HASH=check",
-		"GRAFANA_DATASOURCES_HASH=check", "GRAFANA_REPLICAS=1", "EDGE_SUBNET=192.0.2.0/24")
+		"GRAFANA_PORT=3003", "EDGE_SUBNET=192.0.2.0/24")
 	for name, value := range images {
 		cmd.Env = append(cmd.Env, name+"="+value)
 	}
@@ -195,7 +201,7 @@ func TestStacksNameTheListsImages(t *testing.T) {
 			}
 			names, out, err := renderImages(t, tc.file, images)
 			if err != nil {
-				t.Fatalf("docker stack config: %v\n%s", err, out)
+				t.Fatalf("rendering %s: %v\n%s", tc.file, err, out)
 			}
 			// This project's own images are beside them.
 			outside := slices.DeleteFunc(names, func(n string) bool { return strings.HasPrefix(n, "nommie-") })

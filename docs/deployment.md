@@ -36,7 +36,7 @@ and a worktree has none of its own.
 
 The fake provider signs in anyone, and a Swarm service cannot publish a port
 on loopback alone, so another machine on the same network can sign in to
-local staging as anyone, and to its Grafana as an Admin. Its data must
+local staging as anyone. Its data must
 therefore stay throwaway: real data goes only where sign-in is real. No
 router may forward ports 8443 or 8091.
 
@@ -144,7 +144,6 @@ Each service shares a network only with those it works with:
 | `nommie-<environment>_edge` | Caddy, the backends and, on local staging, the fake provider |
 | `nommie-<environment>_poller` | the poller |
 | `nommie-<environment>-publish_default` | the publish step; it has no way out |
-| `nommie-<environment>-grafana` | Caddy, Grafana and, on local staging, the fake provider (`docs/monitoring.md`) |
 
 `scripts/check-environments` holds the list, and
 `docs/adr/0072-each-service-shares-a-network-only-with-those-it-works-with.md`

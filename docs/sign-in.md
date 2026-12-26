@@ -163,10 +163,6 @@ that is not `http://` followed by its listening address. A program signs in
 as below, against `https://localhost:8443` without verifying the
 certificate.
 
-**Several clients.** `-client <id>,<secret>,<return address>`, which may be
-repeated, adds a client to the first. Local staging so serves Grafana beside
-the site (`docs/monitoring.md`).
-
 **Real Google in development** needs no change to the code, only to `.env`:
 `OIDC_ISSUER_URL=https://accounts.google.com`, which also stops `just dev`
 starting the fake provider; `GOOGLE_CLIENT_ID` set to a Google client's id;

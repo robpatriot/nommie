@@ -480,7 +480,7 @@ run() {
       # through one Docker daemon beside two image builds, and the daemon's
       # answers then time out.
       # The monitoring tests run one at a time: they start, stop and restart
-      # the one monitoring stack and the backends.
+      # the one monitoring and the backends.
       case $scope in
         e2e/release) flags=(-tags staging,release -count=1 -timeout 8m -run '^TestReleaseDeployVersions$') ;;
         e2e/publishing) flags=(-tags staging,release -count=1 -timeout 8m -run '^TestRelease' -parallel 4) ;;

@@ -1,25 +1,26 @@
-# 60. Monitoring is a stack of its own, which no site deploy runs
+# 60. Monitoring runs apart from the site, and no site deploy runs it
 
-Status: accepted, on 2026-12-19; amended on 2026-12-21
+Status: accepted, on 2026-12-19; amended on 2026-12-21; amended on
+2026-12-26
 
 ## Context
-Logs are to be gathered into Loki by Alloy, and later metrics and
-dashboards will join them. Production must be able to run without any of
+Alloy gathers logs into Loki and Grafana shows them, and later metrics will
+join them. Production must be able to run without any of
 it, and a fault in monitoring, such as a bad configuration or an image
 that cannot be pulled, must never fail or delay a deploy of the site. A
 Swarm stack cannot leave out a service it names.
 
 ## Decision
-- Monitoring is a stack of its own for each environment,
-  `nommie-<environment>-monitoring` (`deploy/monitoring.yaml`), with a
-  network and volumes of its own.
-- `deploy/scripts/monitoring <environment> up|down|logs` alone deploys, updates
+- Monitoring is a Docker Compose project of its own for each environment,
+  `nommie-<environment>-monitoring` (`deploy/monitoring.yaml`), with
+  networks and volumes of its own. It shares none with the site.
+- `deploy/scripts/monitoring <environment> up|down|logs` alone starts, updates
   and removes it. The deployer's image runs the same command.
 - `deploy/scripts/deploy`, the poller and `scripts/staging` never start it,
   wait for it or check it, and it takes no deploy lock.
 
 ## Alternatives rejected
-- **Loki and Alloy as services of the main stack, as the poller is.** A
+- **Monitoring's services in the main stack, as the poller is.** A
   stack cannot leave a service out, so every site deploy would wait on
   them or step around them, and a bad monitoring configuration would
   arrive with a site release.

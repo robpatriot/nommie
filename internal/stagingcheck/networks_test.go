@@ -21,7 +21,6 @@ const (
 	edgeNetwork    = siteStack + "_edge"
 	pollerNetwork  = siteStack + "_poller"
 	publishNetwork = siteStack + "-publish_default"
-	grafanaShared  = siteStack + "-grafana"
 	gatewayBridge  = "docker_gwbridge"
 	fakeIDPService = siteStack + "_fakeidp"
 	pollerService  = siteStack + "_poller"
@@ -105,8 +104,8 @@ func requireEachOnItsNetworks(t *testing.T) {
 	}{
 		{service: postgresService, networks: []string{dataNetwork}},
 		{service: backendService, networks: []string{dataNetwork, edgeNetwork}},
-		{service: caddyService, networks: []string{edgeNetwork, grafanaShared}},
-		{service: fakeIDPService, networks: []string{edgeNetwork, grafanaShared}},
+		{service: caddyService, networks: []string{edgeNetwork}},
+		{service: fakeIDPService, networks: []string{edgeNetwork}},
 		{service: migrateService, job: true, networks: []string{dataNetwork}},
 		{service: publishService, job: true, networks: []string{publishNetwork}},
 	} {

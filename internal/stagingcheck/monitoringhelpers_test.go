@@ -12,8 +12,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/http/cookiejar"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,24 +22,31 @@ import (
 )
 
 const (
-	monStack   = "nommie-local-monitoring"
-	monNetwork = monStack + "_default"
-	monLoki    = monStack + "_loki"
-	monAlloy   = monStack + "_alloy"
-	monGrafana = monStack + "_grafana"
-	// monGrafanaNetwork is the network Caddy shares with Grafana, of
-	// neither stack.
-	monGrafanaNetwork = "nommie-local-grafana"
-	grafanaURL        = "https://grafana.localhost:8443"
-	// grafanaEmail is the one email allowed into Grafana on local staging.
-	grafanaEmail = "admin@example.test"
+	// monProject is local staging's monitoring, a Compose project.
+	monProject        = "nommie-local-monitoring"
+	monDefaultNetwork = monProject + "_default"
+	monLokiNetwork    = monProject + "_loki"
+	monGrafanaNetwork = monProject + "_grafana"
+
+	// The services of the project.
+	monLoki    = "loki"
+	monAlloy   = "alloy"
+	monGrafana = "grafana"
+
+	// The labels by which Compose marks a container with its project and its
+	// service.
+	composeProjectLabel = "com.docker.compose.project"
+	composeServiceLabel = "com.docker.compose.service"
+
+	grafanaURL = "http://localhost:3000"
 )
 
+var monServices = []string{monLoki, monAlloy, monGrafana}
+
+var monVolumes = []string{monProject + "_loki-data", monProject + "_alloy-data", monProject + "_grafana-data"}
+
 // TestMain leaves local staging as it found it: monitoring stopped and its
-// volumes removed, so that a later run starts from nothing. The network
-// shared with Caddy stays, since the running site is on it, and so does
-// Grafana's throwaway client secret, as scripts/staging down keeps the
-// site's.
+// volumes removed, so that a later run starts from nothing.
 func TestMain(m *testing.M) {
 	code := m.Run()
 	root, err := filepath.Abs("../..")
@@ -50,7 +55,7 @@ func TestMain(m *testing.M) {
 		cmd.WaitDelay = 5 * time.Second
 		_, _ = cmd.CombinedOutput()
 	}
-	_, _ = docker(time.Minute, "volume", "rm", monStack+"_loki-data", monStack+"_alloy-data", monStack+"_grafana-data")
+	_, _ = docker(time.Minute, append([]string{"volume", "rm"}, monVolumes...)...)
 	os.Exit(code)
 }
 
@@ -65,9 +70,16 @@ func (r monResult) all() string { return r.stdout + r.stderr }
 // limit. code is -1 when the command could not run or was cut off.
 func runMonitoring(t *testing.T, limit time.Duration, args ...string) monResult {
 	t.Helper()
+	return runMonitoringIn(t, filepath.Join(repoRoot(t), "deploy"), limit, args...)
+}
+
+// runMonitoringIn is runMonitoring for the command and files in the given
+// folder, which is a copy of deploy/ when a test changes a file.
+func runMonitoringIn(t *testing.T, folder string, limit time.Duration, args ...string) monResult {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(repoRoot(t), "deploy", "scripts", "monitoring"), args...)
+	cmd := exec.CommandContext(ctx, filepath.Join(folder, "scripts", "monitoring"), args...)
 	cmd.Dir = repoRoot(t)
 	var out, errOut bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errOut
@@ -88,7 +100,7 @@ func runMonitoring(t *testing.T, limit time.Duration, args ...string) monResult 
 // monUp brings monitoring up, failing the test when that does not exit 0.
 func monUp(t *testing.T) {
 	t.Helper()
-	r := runMonitoring(t, 4*time.Minute, "local", "up")
+	r := runMonitoring(t, 5*time.Minute, "local", "up")
 	if r.code != 0 {
 		t.Fatalf("deploy/scripts/monitoring local up exited %d:\n%s", r.code, r.all())
 	}
@@ -102,14 +114,51 @@ func monDown(t *testing.T) {
 	}
 }
 
-// monitoringFile reads a file of deploy/.
-func monitoringFile(t *testing.T, name string) string {
+// copiedDeploy is a copy of deploy/, whose files a test may change.
+func copiedDeploy(t *testing.T) string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(repoRoot(t), "deploy", name))
+	dir := filepath.Join(t.TempDir(), "deploy")
+	copyDir(t, filepath.Join(repoRoot(t), "deploy"), dir)
+	return dir
+}
+
+// appendToFile adds text at the end of a file of a copy of deploy/.
+func appendToFile(t *testing.T, path, text string) {
+	t.Helper()
+	b, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(b)
+	if err := os.WriteFile(path, append(b, text...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func projectOf(environment string) string { return "nommie-" + environment + "-monitoring" }
+
+// ownEnvironment claims the monitoring of an environment other than local for
+// one test, and removes it, volumes and all, when the test ends. An
+// environment the host already holds something of is left alone, and the test
+// skipped.
+func ownEnvironment(t *testing.T, environment string) {
+	t.Helper()
+	project := projectOf(environment)
+	containers := composeContainers(t, project, "", true)
+	volumes := strings.Fields(mustDocker(t, "volume", "ls", "--quiet", "--filter", "label="+composeProjectLabel+"="+project))
+	if len(containers) != 0 || len(volumes) != 0 {
+		t.Skipf("the host already holds %s (containers %v, volumes %v), which the test would remove", project, containers, volumes)
+	}
+	t.Cleanup(func() {
+		r := runMonitoring(t, 3*time.Minute, environment, "down")
+		if r.code != 0 {
+			t.Errorf("%s down exited %d:\n%s", environment, r.code, r.all())
+		}
+		for _, volume := range []string{project + "_loki-data", project + "_alloy-data", project + "_grafana-data"} {
+			if out, err := docker(time.Minute, "volume", "rm", "--force", volume); err != nil {
+				t.Errorf("removing %s: %v\n%s", volume, err, out)
+			}
+		}
+	})
 }
 
 // listedImage is the image deploy/Dockerfile.upstream gives a name, as
@@ -127,13 +176,76 @@ func listedImage(t *testing.T, name string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// logcli runs logcli itself, in a container in the network namespace of
-// Loki's, and returns its standard output.
+// composeContainers lists the full ids of a project's containers, or of one
+// service's, running ones alone unless all is set, sorted.
+func composeContainers(t *testing.T, project, service string, all bool) []string {
+	t.Helper()
+	args := []string{"ps", "--quiet", "--no-trunc", "--filter", "label=" + composeProjectLabel + "=" + project}
+	if service != "" {
+		args = append(args, "--filter", "label="+composeServiceLabel+"="+service)
+	}
+	if all {
+		args = append(args, "--all")
+	}
+	ids := strings.Fields(mustDocker(t, args...))
+	slices.Sort(ids)
+	return ids
+}
+
+// monContainer is the one running container of a service of local staging's
+// monitoring.
+func monContainer(t *testing.T, service string) string {
+	t.Helper()
+	return containerOf(t, monProject, service)
+}
+
+func containerOf(t *testing.T, project, service string) string {
+	t.Helper()
+	ids := composeContainers(t, project, service, false)
+	if len(ids) != 1 {
+		t.Fatalf("running containers of %s in %s: %v, want one", service, project, ids)
+	}
+	return ids[0]
+}
+
+// monIDs is the id of the container of each service of local staging's
+// monitoring.
+func monIDs(t *testing.T) map[string]string {
+	t.Helper()
+	ids := map[string]string{}
+	for _, service := range monServices {
+		ids[service] = monContainer(t, service)
+	}
+	return ids
+}
+
+// inspectFormat is one field of `docker inspect` of a container.
+func inspectFormat(t *testing.T, id, format string) string {
+	t.Helper()
+	return strings.TrimSpace(mustDocker(t, "inspect", "--format", format, id))
+}
+
+// wgetFrom asks a URL from the network namespace of a container, with a
+// throwaway container of Grafana's image, which has wget.
+func wgetFrom(t *testing.T, id, url string) (string, error) {
+	t.Helper()
+	return docker(time.Minute, "run", "--rm", "--quiet", "--network", "container:"+id,
+		"--entrypoint", "wget", listedImage(t, "grafana"), "-q", "-O", "-", url)
+}
+
+// logcli runs logcli itself, in a container in the network namespace of local
+// staging's Loki, and returns its standard output.
 func logcli(t *testing.T, args ...string) (string, error) {
+	t.Helper()
+	return logcliOn(t, monContainer(t, monLoki), args...)
+}
+
+// logcliOn is logcli for the Loki of the container with the id.
+func logcliOn(t *testing.T, id string, args ...string) (string, error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	full := []string{"run", "--rm", "--quiet", "--network", "container:" + monContainer(t, monLoki),
+	full := []string{"run", "--rm", "--quiet", "--network", "container:" + id,
 		listedImage(t, "logcli"), "--addr=http://127.0.0.1:3100", "-q"}
 	full = append(full, args...)
 	cmd := exec.CommandContext(ctx, "docker", full...)
@@ -153,17 +265,9 @@ type monEntry struct {
 	Timestamp string            `json:"timestamp"`
 }
 
-// queryEntries asks Loki, through deploy/scripts/monitoring logs, for the
-// lines of a LogQL query of the last since.
-func queryEntries(t *testing.T, query, since string) ([]monEntry, error) {
-	t.Helper()
-	r := runMonitoring(t, 2*time.Minute, "local", "logs", query,
-		"--output=jsonl", "--include-common-labels", "--since="+since, "--limit=5000")
-	if r.code != 0 {
-		return nil, fmt.Errorf("logs %s exited %d:\n%s", query, r.code, r.all())
-	}
+func parseEntries(out string) ([]monEntry, error) {
 	var entries []monEntry
-	for _, line := range strings.Split(r.stdout, "\n") {
+	for _, line := range strings.Split(out, "\n") {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
@@ -174,6 +278,18 @@ func queryEntries(t *testing.T, query, since string) ([]monEntry, error) {
 		entries = append(entries, e)
 	}
 	return entries, nil
+}
+
+// queryEntries asks Loki, through deploy/scripts/monitoring logs, for the
+// lines of a LogQL query of the last since.
+func queryEntries(t *testing.T, query, since string) ([]monEntry, error) {
+	t.Helper()
+	r := runMonitoring(t, 2*time.Minute, "local", "logs", query,
+		"--output=jsonl", "--include-common-labels", "--since="+since, "--limit=5000")
+	if r.code != 0 {
+		return nil, fmt.Errorf("logs %s exited %d:\n%s", query, r.code, r.all())
+	}
+	return parseEntries(r.stdout)
 }
 
 // pollEntries repeats a query until done accepts its entries or the limit
@@ -238,79 +354,74 @@ func mustMarkedCall(t *testing.T) string {
 	return id
 }
 
-// monitoringTasks lists the ids of every task of a monitoring service, sorted.
-func monitoringTasks(t *testing.T, service string) []string {
+// swarmSnapshot is what there is of Swarm's: stacks, services with the
+// version of each definition, secrets, configs and networks.
+func swarmSnapshot(t *testing.T) string {
 	t.Helper()
-	tasks := serviceTasks(t, service)
-	slices.Sort(tasks)
-	return tasks
-}
-
-// monContainer is the one running container of a monitoring service.
-func monContainer(t *testing.T, service string) string {
-	t.Helper()
-	out := strings.Fields(mustDocker(t, "ps", "-q", "--no-trunc", "--filter", "label=com.docker.swarm.service.name="+service))
-	if len(out) != 1 {
-		t.Fatalf("running containers of %s: %v, want one", service, out)
+	services := strings.Fields(mustDocker(t, "service", "ls", "--quiet"))
+	slices.Sort(services)
+	versions := ""
+	if len(services) > 0 {
+		versions = mustDocker(t, append([]string{"service", "inspect", "--format",
+			"{{.ID}} {{.Spec.Name}} {{.Version.Index}}"}, services...)...)
 	}
-	return out[0]
+	sorted := func(out string) string {
+		lines := strings.Split(strings.TrimSpace(out), "\n")
+		slices.Sort(lines)
+		return strings.Join(lines, "\n")
+	}
+	return strings.Join([]string{
+		sorted(mustDocker(t, "stack", "ls", "--format", "{{.Name}} {{.Services}}")),
+		sorted(versions),
+		sorted(mustDocker(t, "secret", "ls", "--format", "{{.ID}} {{.Name}}")),
+		sorted(mustDocker(t, "config", "ls", "--format", "{{.ID}} {{.Name}}")),
+		sorted(mustDocker(t, "network", "ls", "--filter", "scope=swarm", "--format", "{{.ID}} {{.Name}}")),
+	}, "\n--\n")
 }
 
 // monitoringSnapshot is what deploy/scripts/monitoring could change on the
 // host.
 func monitoringSnapshot(t *testing.T) string {
 	t.Helper()
-	parts := []string{
-		mustDocker(t, "stack", "ls", "--format", "{{.Name}} {{.Services}}"),
-		mustDocker(t, "config", "ls", "--format", "{{.Name}}"),
+	return strings.Join([]string{
+		swarmSnapshot(t),
 		mustDocker(t, "network", "ls", "--format", "{{.Name}}"),
 		mustDocker(t, "volume", "ls", "--format", "{{.Name}}"),
-		strings.Join(monitoringTasks(t, monLoki), ","),
-		strings.Join(monitoringTasks(t, monAlloy), ","),
-		strings.Join(monitoringTasks(t, monGrafana), ","),
-	}
-	return strings.Join(parts, "\n--\n")
+		strings.Join(composeContainers(t, monProject, "", true), ","),
+		strings.Join(composeContainers(t, monProject, "", false), ","),
+	}, "\n--\n")
 }
 
-// grafanaSignIn signs in to Grafana as the email through the fake identity
-// provider, with a new cookie jar: Grafana's sign-in sends the browser to
-// the provider, whose form is posted, and the provider sends it back. It
-// returns a client holding the jar, whatever Grafana made of the sign-in.
-func grafanaSignIn(ctx context.Context, email string) (*http.Client, error) {
-	jar, err := cookiejar.New(nil)
+// grafanaDo sends a request to Grafana with the client and returns the status
+// and the body. A body is sent as JSON.
+func grafanaDo(t *testing.T, client *http.Client, method, path, body string, mods ...func(*http.Request)) (int, string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	var reader io.Reader
+	if body != "" {
+		reader = strings.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, grafanaURL+path, reader)
 	if err != nil {
-		return nil, err
+		t.Fatal(err)
 	}
-	first := newClient(jar)
-	first.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, grafanaURL+"/login/generic_oauth", nil)
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	for _, mod := range mods {
+		mod(req)
+	}
+	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		t.Fatalf("%s %s: %v", method, path, err)
 	}
-	resp, err := first.Do(req)
+	defer func() { _ = resp.Body.Close() }()
+	b, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("starting Grafana's sign-in: %w", err)
+		t.Fatalf("%s %s: reading the body: %v", method, path, err)
 	}
-	_ = resp.Body.Close()
-	location := resp.Header.Get("Location")
-	if resp.StatusCode < 300 || resp.StatusCode > 399 || location == "" {
-		return nil, fmt.Errorf("Grafana's sign-in answered %d with no redirect", resp.StatusCode)
-	}
-
-	form := url.Values{"email": {email}, "decision": {"allow"}}
-	req, err = http.NewRequestWithContext(ctx, http.MethodPost, location, strings.NewReader(form.Encode()))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	client := newClient(jar)
-	resp, err = client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("posting the provider's form: %w", err)
-	}
-	_, _ = io.Copy(io.Discard, resp.Body)
-	_ = resp.Body.Close()
-	return client, nil
+	return resp.StatusCode, string(b)
 }
 
 // grafanaGet asks Grafana for a path with the client, and returns the status
@@ -318,4 +429,23 @@ func grafanaSignIn(ctx context.Context, email string) (*http.Client, error) {
 func grafanaGet(t *testing.T, client *http.Client, path string) (int, string) {
 	t.Helper()
 	return grafanaDo(t, client, http.MethodGet, path, "")
+}
+
+// requireGrafanaHealthy fails unless /api/health answers 200 with the database
+// ok.
+func requireGrafanaHealthy(t *testing.T) {
+	t.Helper()
+	status, body := grafanaGet(t, newClient(nil), "/api/health")
+	if status != http.StatusOK {
+		t.Fatalf("GET /api/health answered %d, want 200:\n%s", status, body)
+	}
+	var health struct {
+		Database string `json:"database"`
+	}
+	if err := json.Unmarshal([]byte(body), &health); err != nil {
+		t.Fatalf("decoding /api/health: %v\n%s", err, body)
+	}
+	if health.Database != "ok" {
+		t.Errorf("Grafana's database is %q, want ok:\n%s", health.Database, body)
+	}
 }
