@@ -8,7 +8,7 @@ cmd=$(jq -r '.tool_input.command // empty')
 
 case "$agent" in
   code-reviewer)
-    allowed="scripts/test, scripts/lint and git diff|log|show|status|blame"
+    allowed="scripts/test with the tests named after -- (-run, -t or a .test.ts file) and git diff|log|show|status|blame"
     ;;
   test-engineer)
     allowed="scripts/test, scripts/lint, go doc and git diff|log|show|status|blame"
@@ -41,20 +41,26 @@ esac
 
 read -r -a words <<<"$cmd"
 
-if [[ "$cmd" =~ ^(\./)?scripts/lint$ ]]; then
+if [[ "$agent" == test-engineer && "$cmd" =~ ^(\./)?scripts/lint$ ]]; then
   exit 0
 fi
 
 # scripts/test checks its own arguments. Those after "--" go to the test
 # runner, which has flags that write files or run programs (-o, -exec,
 # -coverprofile, --config), so only flags that select or repeat tests pass.
+# The reviewer runs a test to confirm a suspected bug, never a whole tier, so
+# it must name one.
 if [[ "$cmd" =~ ^(\./)?scripts/test([[:space:]]|$) ]]; then
   runner=0
+  named=0
   for w in "${words[@]:1}"; do
     if ((!runner)); then
       [[ "$w" == "--" ]] && runner=1
       continue
     fi
+    case "$w" in
+      -run | -run=* | -t | --testNamePattern | --testNamePattern=* | *.test.ts | *.test.tsx) named=1 ;;
+    esac
     case "$w" in
       -run | -skip | -count | -timeout | -v | -short | -failfast) ;;
       -run=* | -skip=* | -count=* | -timeout=*) ;;
@@ -63,6 +69,9 @@ if [[ "$cmd" =~ ^(\./)?scripts/test([[:space:]]|$) ]]; then
       -*) deny ;;
     esac
   done
+  if [[ "$agent" == code-reviewer ]] && ((!named)) && [[ "${words[*]:1}" != --help ]]; then
+    deny
+  fi
   exit 0
 fi
 
