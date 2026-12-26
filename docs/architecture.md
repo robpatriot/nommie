@@ -205,11 +205,11 @@ The front end, in `web/src/`:
 | `gen` | Generated from `proto/`; never edited |
 
 Elsewhere: `proto/nommie/v1/` defines the API, and `scripts/generate`
-produces both `gen` folders from it; `deploy/` holds the Compose files for
-Postgres in development, the images, stack files and Caddyfile of every
-environment (`docs/deployment.md`) and monitoring's stack
-(`docs/monitoring.md`), and `deploy/scripts/` the scripts that deploy them;
-`scripts/` holds the tools every check runs through; the `justfile` names the everyday commands.
+produces both `gen` folders from it; `deploy/` holds the images, stack files
+and Caddyfile of every environment (`docs/deployment.md`), the Compose files
+of monitoring (`docs/monitoring.md`) and of Postgres in development, and
+`deploy/scripts/` the scripts that deploy them; `scripts/` holds the tools
+every check runs through; the `justfile` names the everyday commands.
 
 ## Where a change goes
 

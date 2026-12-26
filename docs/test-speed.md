@@ -143,7 +143,7 @@ Not reopened without asking:
   test would differ between CI and a local run, for a saving that moves
   `publish` only if `release-test` ends after `staging` on CI.
 - **Running the read-only monitoring tests at once:** they share one
-  monitoring stack that other tests stop and start, so the suite would
+  monitoring that other tests stop and start, so the suite would
   need restructuring for a small saving, too much for infrastructure
   that is not critical.
 - **`publish` waiting on `monitoring`:** monitoring is not critical, and

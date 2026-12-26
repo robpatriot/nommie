@@ -17,9 +17,10 @@ Integration tests always run.
   The script tests (`internal/deployscripts`) are the exception. They run the
   deploy scripts against temporary folders and git repositories, with a
   stand-in on `PATH` where a script would call the Docker daemon. They need
-  the Docker CLI, which renders the stacks, but no running Docker. They copy
-  each script with `os.ReadFile`, since Go's test cache notices a change only
-  to files the test itself opens.
+  the Docker CLI with its Compose plugin, which render the stacks and
+  monitoring, but no running Docker. They copy each script with
+  `os.ReadFile`, since Go's test cache notices a change only to files the test
+  itself opens.
 - **Integration** (`--integration`): the area against real neighbours, such as
   the server against a real Postgres. It needs Docker.
 - **End to end** (`scripts/test e2e`): the whole app as deployed, tested from

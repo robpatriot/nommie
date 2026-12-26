@@ -8,43 +8,51 @@ import (
 	"errors"
 	"net/http"
 	"os/exec"
+	"strings"
 	"testing"
 	"time"
 )
 
-// Criterion 3.
-func TestMonitoringDownKeepsTheVolumes(t *testing.T) {
-	monUp(t)
-	monDown(t)
-	if stackListed(t, monStack) {
-		t.Errorf("the stack %s is still deployed after down", monStack)
+// requireDown fails unless the project has no container and no network left,
+// and keeps its volumes.
+func requireDown(t *testing.T) {
+	t.Helper()
+	if left := composeContainers(t, monProject, "", true); len(left) != 0 {
+		t.Errorf("down left containers: %v", left)
 	}
-	if networkExists(monNetwork) {
-		t.Errorf("the network %s is still there after down", monNetwork)
+	for _, network := range []string{monDefaultNetwork, monLokiNetwork, monGrafanaNetwork} {
+		if networkExists(network) {
+			t.Errorf("down left the network %s", network)
+		}
 	}
-	if !networkExists(monGrafanaNetwork) {
-		t.Errorf("down removed the network %s", monGrafanaNetwork)
-	}
-	if _, err := docker(30*time.Second, "secret", "inspect", monStack+"_grafana_client_secret"); err != nil {
-		t.Errorf("down removed the secret %s_grafana_client_secret: %v", monStack, err)
-	}
-	for _, volume := range []string{monStack + "_loki-data", monStack + "_alloy-data", monStack + "_grafana-data"} {
+	for _, volume := range monVolumes {
 		if !volumeExists(volume) {
 			t.Errorf("down removed the volume %s", volume)
 		}
 	}
-	// With no stack there, down still exits 0.
-	if r := runMonitoring(t, 3*time.Minute, "local", "down"); r.code != 0 {
-		t.Errorf("down with no stack exited %d:\n%s", r.code, r.all())
+}
+
+func TestMonitoringDownKeepsTheVolumesAndTheirLines(t *testing.T) {
+	monUp(t)
+	id := mustMarkedCall(t)
+	query := `{service="backend"} |= "` + id + `"`
+	if _, ok := pollEntries(t, 30*time.Second, query, "30m", atLeast(1)); !ok {
+		t.Fatal("the marked line did not reach Loki")
 	}
-	for _, volume := range []string{monStack + "_loki-data", monStack + "_alloy-data", monStack + "_grafana-data"} {
-		if !volumeExists(volume) {
-			t.Errorf("the second down removed the volume %s", volume)
-		}
+	monDown(t)
+	requireDown(t)
+	// With nothing running, down still exits 0.
+	if r := runMonitoring(t, 3*time.Minute, "local", "down"); r.code != 0 {
+		t.Errorf("down with nothing running exited %d:\n%s", r.code, r.all())
+	}
+	requireDown(t)
+
+	monUp(t)
+	if _, ok := pollEntries(t, 30*time.Second, query, "30m", atLeast(1)); !ok {
+		t.Error("the line logged before down is not found after the next up")
 	}
 }
 
-// Criterion 6.
 func TestMonitoringLogsWhenNotRunning(t *testing.T) {
 	monDown(t)
 	for _, arg := range []string{"backend", `{service="caddy"}`} {
@@ -70,32 +78,61 @@ func TestMonitoringLogsThroughTheDeployerWhenNotRunning(t *testing.T) {
 	requireNotRunning(t, "logs through the deployer", exit.ExitCode(), stdout.String(), stderr.String())
 }
 
-// Criterion 20.
-func TestMonitoringDownLeavesTheSiteAndGrafanaAnswers502(t *testing.T) {
+// The deployer's container has the Docker socket and no other mount
+// (deployerArgs), so up and down have the files of its image alone.
+func TestMonitoringUpAndDownThroughTheDeployer(t *testing.T) {
 	monDown(t)
-	client := newClient(nil)
-	for _, target := range []string{siteURL + "/", siteURL + "/api/version"} {
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, target, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		resp, err := client.Do(req)
-		if err != nil {
-			t.Fatalf("GET %s: %v", target, err)
-		}
-		_ = resp.Body.Close()
+	out, err := runDeployer(t, 5*time.Minute, nil, "monitoring", "local", "up")
+	if err != nil {
+		t.Fatalf("the deployer's monitoring up: %v\n%s", err, out)
+	}
+	requireThreeReady(t)
+	if _, err := logcli(t, "labels", "--since=1m"); err != nil {
+		t.Errorf("Loki does not answer right after the deployer's up: %v", err)
+	}
+	requireGrafanaHealthy(t)
+
+	out, err = runDeployer(t, 3*time.Minute, nil, "monitoring", "local", "down")
+	if err != nil {
+		t.Fatalf("the deployer's monitoring down: %v\n%s", err, out)
+	}
+	requireDown(t)
+	out, err = runDeployer(t, 3*time.Minute, nil, "monitoring", "local", "down")
+	if err != nil {
+		t.Errorf("the deployer's down with nothing running: %v\n%s", err, out)
+	}
+}
+
+// pageAndAPI is what the site says of its page and of its API.
+func pageAndAPI(t *testing.T) string {
+	t.Helper()
+	var all []string
+	for _, path := range []string{"/", "/api/version"} {
+		resp, body := getBody(t, path, nil)
 		if resp.StatusCode != http.StatusOK {
-			t.Errorf("GET %s with monitoring down answered %d, want 200", target, resp.StatusCode)
+			t.Errorf("GET %s answered %d, want 200", path, resp.StatusCode)
+		}
+		all = append(all, path+" "+resp.Status+"\n"+body)
+	}
+	return strings.Join(all, "\n")
+}
+
+func TestMonitoringLeavesTheSiteAndSwarmAlone(t *testing.T) {
+	monUp(t)
+	answers := pageAndAPI(t)
+	swarm := swarmSnapshot(t)
+	requireSwarmAsBefore := func(after string) {
+		t.Helper()
+		if got := swarmSnapshot(t); got != swarm {
+			t.Errorf("%s changed what there is of Swarm's:\nbefore:\n%s\nafter:\n%s", after, swarm, got)
 		}
 	}
-	status := 0
-	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(time.Second) {
-		status, _ = grafanaGet(t, client, "/")
-		if status == http.StatusBadGateway || time.Now().After(deadline) {
-			break
-		}
+
+	monDown(t)
+	requireSwarmAsBefore("down")
+	if got := pageAndAPI(t); got != answers {
+		t.Errorf("the site answers otherwise with monitoring down:\nup:\n%s\ndown:\n%s", answers, got)
 	}
-	if status != http.StatusBadGateway {
-		t.Errorf("GET %s/ with monitoring down answered %d, want 502", grafanaURL, status)
-	}
+	monUp(t)
+	requireSwarmAsBefore("up")
 }

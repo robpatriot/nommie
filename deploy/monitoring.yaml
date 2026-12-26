@@ -1,22 +1,26 @@
-# Monitoring, a stack of its own for each environment,
+# Monitoring, a Docker Compose project of its own for each environment,
 # nommie-<environment>-monitoring: Loki keeps the logs of the environment's
 # containers, Alloy reads them through the host's Docker and sends them to
-# Loki, and Grafana shows them. Deploy only with deploy/scripts/monitoring; no
-# site deploy deploys, waits for or checks it.
-#
-# Grafana has no replica unless deploy/scripts/monitoring gives it one, with
-# the environment's file of differences (monitoring.<differences>.yaml), which
-# holds its address and its sign-in: a stack cannot leave a service out.
+# Loki, and Grafana shows them. Start it only with deploy/scripts/monitoring;
+# no site deploy starts, waits for or checks it. Not a Swarm stack, because
+# Swarm cannot publish a port on loopback alone, which is how Grafana is
+# reached.
 #
 # Read from the environment: STACK, the environment's main stack,
-# LOKI_CONFIG_HASH, ALLOY_CONFIG_HASH, GRAFANA_CONFIG_HASH,
-# GRAFANA_DATASOURCES_HASH and GRAFANA_REPLICAS. Nothing else.
+# GRAFANA_PORT, the images, each configuration file's contents (LOKI_CONFIG,
+# ALLOY_CONFIG, GRAFANA_CONFIG, GRAFANA_DATASOURCES), and a hash of what each
+# service reads (LOKI_CONFIG_HASH, ALLOY_CONFIG_HASH, GRAFANA_CONFIG_HASH).
 #
-# No port is published. Loki is reached on this stack's own networks alone,
-# and Grafana through the site's Caddy, on a network the two share that
-# belongs to neither stack. Grafana shares no network with Alloy, which
-# holds the host's Docker. The images are the stock ones:
-# logs runs logcli at the version of Loki's image here.
+# The contents come through the environment because the deployer's files are
+# in its own container, where the host's Docker could not mount them from.
+# Compose does not replace a container whose config changed: the label
+# nommie.config, which holds the hash, is what does. Compose writes a config
+# into the container's own filesystem, and refuses to where that is
+# read-only, so none is.
+#
+# The one published port is Grafana's, on the host's loopback. Grafana shares
+# no network with Alloy, which holds the host's Docker. The images are the
+# stock ones: logs runs logcli at the version of Loki's image here.
 
 x-logging: &logging
   # Bounded, so that a chatty service cannot fill the disk.
@@ -31,13 +35,15 @@ services:
     # volume mounted there.
     image: ${LOKI_IMAGE:?}
     command: ["-config.file=/etc/loki/config.yaml"]
+    labels:
+      nommie.config: ${LOKI_CONFIG_HASH:?}
     configs:
       - source: loki
         target: /etc/loki/config.yaml
     volumes:
       - loki-data:/loki
     networks: [default, loki]
-    read_only: true
+    restart: unless-stopped
     cap_drop: [ALL]
     healthcheck:
       # The image has no shell: the binary asks its own /ready.
@@ -69,6 +75,8 @@ services:
       - --storage.path=/alloy-data
     environment:
       STACK: ${STACK:?}
+    labels:
+      nommie.config: ${ALLOY_CONFIG_HASH:?}
     configs:
       - source: alloy
         target: /etc/alloy/config.alloy
@@ -82,7 +90,7 @@ services:
       # How far Alloy has read each container's log.
       - alloy-data:/alloy-data
     networks: [default]
-    read_only: true
+    restart: unless-stopped
     cap_drop: [ALL]
     healthcheck:
       # The image has bash but no HTTP client: bash asks Alloy's own page,
@@ -107,28 +115,29 @@ services:
   grafana:
     # Runs as user 472, which owns /var/lib/grafana in the image, and so a
     # new volume mounted there. Not a -slim tag, which lacks the Loki
-    # plugin, nor -distroless: the entrypoint reads the __FILE variables and
-    # the health check needs wget.
+    # plugin, nor -distroless: the health check needs wget.
     image: ${GRAFANA_IMAGE:?}
+    environment:
+      # The address a visitor uses, the same at both ends of an SSH tunnel.
+      GF_SERVER_ROOT_URL: http://localhost:${GRAFANA_PORT:?}/
+    labels:
+      nommie.config: ${GRAFANA_CONFIG_HASH:?}
     configs:
       - source: grafana
         target: /etc/grafana/grafana.ini
       - source: grafana-datasources
         target: /etc/grafana/provisioning/datasources/loki.yaml
     volumes:
-      # Grafana's own database: users, and dashboards made by hand.
+      # Grafana's own database: dashboards made by hand.
       - grafana-data:/var/lib/grafana
-      # The Loki plugin is a process of its own and makes its socket here.
-      - type: tmpfs
-        target: /tmp
-    networks:
-      loki:
-      grafana:
-        aliases: [grafana]
-    read_only: true
+    networks: [loki, grafana]
+    ports:
+      # Loopback alone: whoever reaches this port is let in with no sign-in.
+      - "127.0.0.1:${GRAFANA_PORT:?}:3000"
+    restart: unless-stopped
     cap_drop: [ALL]
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3000/api/health"]
       interval: 5s
       timeout: 3s
       retries: 5
@@ -136,7 +145,6 @@ services:
       start_period: 60s
       start_interval: 1s
     deploy:
-      replicas: ${GRAFANA_REPLICAS:-0}
       resources:
         limits:
           memory: 512M
@@ -146,37 +154,27 @@ services:
     logging: *logging
 
 networks:
+  # Loki and Alloy alone. Nothing signs in to Loki, so its networks are its
+  # guard: both are internal, which leaves Loki and Alloy no way out of
+  # Docker.
   default:
-    # Loki and Alloy alone. Nothing signs in to Loki, so its networks are its
-    # only guard: neither is attachable, and both are internal, which leaves
-    # Loki and Alloy no way out of Docker. Docker changes neither on a network
-    # that exists, and does not say so: take monitoring down first.
-    name: ${STACK:?}-monitoring_default
     internal: true
   # Grafana and Loki alone.
   loki:
     internal: true
-  grafana:
-    # Shared with the site's Caddy. deploy/scripts/deploy and
-    # deploy/scripts/monitoring each make it when it is missing, so that either
-    # stack is removed without the other.
-    name: ${STACK:?}-grafana
-    external: true
+  # Grafana alone, and not internal: Docker publishes no port of a container
+  # that is on internal networks only.
+  grafana: {}
 
 configs:
-  # A config cannot be changed in place: new contents take a new name.
   loki:
-    name: ${STACK:?}-monitoring_loki-${LOKI_CONFIG_HASH:?}
-    file: ./loki-config.yaml
+    environment: LOKI_CONFIG
   alloy:
-    name: ${STACK:?}-monitoring_alloy-${ALLOY_CONFIG_HASH:?}
-    file: ./alloy-config.alloy
+    environment: ALLOY_CONFIG
   grafana:
-    name: ${STACK:?}-monitoring_grafana-${GRAFANA_CONFIG_HASH:?}
-    file: ./grafana.ini
+    environment: GRAFANA_CONFIG
   grafana-datasources:
-    name: ${STACK:?}-monitoring_grafana-datasources-${GRAFANA_DATASOURCES_HASH:?}
-    file: ./grafana-datasources.yaml
+    environment: GRAFANA_DATASOURCES
 
 volumes:
   loki-data:

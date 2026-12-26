@@ -5,25 +5,44 @@ package stagingcheck
 import (
 	"bytes"
 	"context"
-	"errors"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 )
 
-// monPrivateNetworks are monitoring's own networks.
-var monPrivateNetworks = []string{monNetwork, monStack + "_loki"}
-
-func TestMonitoringSecureNetworksAreInternalAndNotAttachable(t *testing.T) {
+func TestMonitoringSecureContainersJoinExactlyTheirNetworks(t *testing.T) {
 	monUp(t)
-	for _, name := range monPrivateNetworks {
-		n := describeNetwork(t, name)
-		if !n.Internal {
-			t.Errorf("%s is not internal", name)
+	ids := monIDs(t)
+	for service, networks := range map[string][]string{
+		monLoki:    {monDefaultNetwork, monLokiNetwork},
+		monAlloy:   {monDefaultNetwork},
+		monGrafana: {monLokiNetwork, monGrafanaNetwork},
+	} {
+		requireNetworks(t, service, ids[service], networks...)
+	}
+	// Nothing else is on any of the three.
+	for network, services := range map[string][]string{
+		monDefaultNetwork: {monLoki, monAlloy},
+		monLokiNetwork:    {monLoki, monGrafana},
+		monGrafanaNetwork: {monGrafana},
+	} {
+		want := []string{}
+		for _, service := range services {
+			want = append(want, ids[service])
 		}
-		if n.Attachable {
-			t.Errorf("%s is attachable", name)
+		got := strings.Fields(mustDocker(t, "network", "inspect", "--format",
+			"{{range $id, $c := .Containers}}{{println $id}}{{end}}", network))
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s holds the containers %v, want those of %v: %v", network, got, services, want)
+		}
+	}
+	for _, network := range []string{monDefaultNetwork, monLokiNetwork} {
+		if !describeNetwork(t, network).Internal {
+			t.Errorf("%s is not internal", network)
 		}
 	}
 }
@@ -58,36 +77,10 @@ func TestMonitoringSecureLokiAndAlloyHaveNoWayOut(t *testing.T) {
 			t.Errorf("%s has a default route", service)
 		}
 	}
-	// The control: Grafana keeps a way out by the network it shares with
-	// Caddy, so a route is seen where there is one.
+	// The control: Grafana keeps a way out by the network of its own, so a
+	// route is seen where there is one.
 	if !namespaceHasDefaultRoute(t, monContainer(t, monGrafana)) {
 		t.Error("Grafana has no default route, so the reading proves nothing")
-	}
-}
-
-func TestMonitoringSecureDefaultNetworkRefusesOtherContainers(t *testing.T) {
-	monUp(t)
-	image := listedImage(t, "grafana")
-	// The control: the image runs, so a refusal is of the network.
-	mustDocker(t, "run", "--rm", "--quiet", "--network", "none", "--entrypoint", "true", image)
-
-	out, err := docker(time.Minute, "run", "--rm", "--quiet", "--network", monNetwork, "--entrypoint", "true", image)
-	var exit *exec.ExitError
-	// 125 is docker run's status when Docker itself fails the run.
-	if !errors.As(err, &exit) || exit.ExitCode() != 125 {
-		t.Fatalf("docker run on %s: error %v, want Docker's refusal, exit 125\n%s", monNetwork, err, out)
-	}
-	if !strings.Contains(out, monNetwork) {
-		t.Errorf("the refusal does not name %s:\n%s", monNetwork, out)
-	}
-}
-
-func TestMonitoringSecureLimitsProcesses(t *testing.T) {
-	monUp(t)
-	for service, want := range map[string]int64{monLoki: 200, monAlloy: 200, monGrafana: 500} {
-		if got := inspectService(t, service).HostConfig.PidsLimit; got != want {
-			t.Errorf("the limit on processes of %s is %d, want %d", service, got, want)
-		}
 	}
 }
 
@@ -141,26 +134,16 @@ func TestMonitoringSecureLogsPrintsLinesAloneOnStandardOutput(t *testing.T) {
 	}
 }
 
-// lokiContainers lists the running containers that carry Loki's service name.
-func lokiContainers(t *testing.T) []string {
-	t.Helper()
-	return strings.Fields(mustDocker(t, "ps", "-q", "--filter", "label="+serviceLabel+"="+monLoki))
-}
-
-// stopLoki leaves the stack deployed, its networks there, with no container
+// stopLoki leaves the project there, its networks with it, with no container
 // of Loki's running, and restores it when the test ends.
 func stopLoki(t *testing.T) {
 	t.Helper()
 	monUp(t)
-	t.Cleanup(func() {
-		mustDocker(t, "service", "scale", "--detach", monLoki+"=1")
-		monUp(t)
-	})
-	mustDocker(t, "service", "scale", "--detach", monLoki+"=0")
-	for deadline := time.Now().Add(time.Minute); len(lokiContainers(t)) != 0; time.Sleep(time.Second) {
-		if time.Now().After(deadline) {
-			t.Fatal("Loki's container still runs a minute after scaling to 0")
-		}
+	t.Cleanup(func() { monUp(t) })
+	// A stopped container stays stopped under unless-stopped.
+	mustDocker(t, "stop", monContainer(t, monLoki))
+	if running := composeContainers(t, monProject, monLoki, false); len(running) != 0 {
+		t.Fatalf("Loki's container still runs after docker stop: %v", running)
 	}
 }
 
@@ -177,20 +160,21 @@ func requireNotRunning(t *testing.T, how string, code int, stdout, stderr string
 	}
 }
 
-func TestMonitoringSecureLogsWithLokiStoppedInADeployedStack(t *testing.T) {
+func TestMonitoringSecureLogsWithLokiStoppedInAProjectThatIsUp(t *testing.T) {
 	stopLoki(t)
 	r := runMonitoring(t, time.Minute, "local", "logs", "backend")
 	requireNotRunning(t, "logs", r.code, r.stdout, r.stderr)
 }
 
-// A container that runs under Loki's service name and listens on nothing
-// stands for a Loki that runs but does not answer yet.
+// A container that runs under Loki's project and service and listens on
+// nothing stands for a Loki that runs but does not answer.
 func TestMonitoringSecureLogsWhileLokiDoesNotAnswer(t *testing.T) {
 	stopLoki(t)
 	const standIn = "nommie-local-monitoring-test-silent-loki"
-	t.Cleanup(func() { _, _ = docker(30*time.Second, "rm", "--force", standIn) })
+	t.Cleanup(func() { _, _ = docker(30*time.Second, "rm", "--force", "--volumes", standIn) })
 	mustDocker(t, "run", "--detach", "--quiet", "--name", standIn, "--network", "none",
-		"--label", serviceLabel+"="+monLoki, "--entrypoint", "sleep", listedImage(t, "grafana"), "300")
+		"--label", composeProjectLabel+"="+monProject, "--label", composeServiceLabel+"="+monLoki,
+		"--entrypoint", "sleep", listedImage(t, "grafana"), "300")
 
 	r := runMonitoring(t, 2*time.Minute, "local", "logs", "backend")
 	if r.code != 1 {

@@ -150,6 +150,62 @@ func TestDeployMakesNoEdgeNetworkWhenThereIsOne(t *testing.T) {
 	}
 }
 
+// No deploy makes a network for Grafana, with no network there at all, nor
+// does it run anything of Compose's, which is how monitoring is run.
+func TestDeployMakesNoNetworkForGrafana(t *testing.T) {
+	t.Parallel()
+	for _, environment := range environments {
+		for _, siteUp := range []bool{false, true} {
+			name := environment + ", first deploy"
+			if siteUp {
+				name = environment + ", over a running site"
+			}
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				st := deployStage(t, environment)
+				stack := "nommie-" + environment
+				st.eng.set("DOCKER_NETWORK_UP", "none")
+				if siteUp {
+					st.eng.addNetwork(stack+"_default", stack)
+					st.eng.addNetwork(edgeOf(environment), stack)
+				}
+				if res := st.deployRun(environment); res.code != 0 {
+					t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+				}
+				for _, call := range st.eng.calls("network ") {
+					if strings.Contains(call, "grafana") {
+						t.Errorf("the deploy ran %q", call)
+					}
+				}
+				if calls := st.eng.calls("compose "); len(calls) != 0 {
+					t.Errorf("the deploy ran %v", calls)
+				}
+			})
+		}
+	}
+}
+
+// Criterion 15: no file of the site's stacks or of Caddy names Grafana,
+// comments aside, so none names a network for it or serves it.
+func TestTheSitesFilesNameNoGrafana(t *testing.T) {
+	t.Parallel()
+	for _, file := range []string{
+		"Caddyfile", "postgres.yaml", "stack.yaml", "stack.local.yaml", "stack.public.yaml",
+		"migrate.yaml", "migrate.local.yaml", "publish.yaml",
+	} {
+		body, err := os.ReadFile(filepath.Join("..", "..", "deploy", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, line := range strings.Split(string(body), "\n") {
+			text, _, _ := strings.Cut(strings.TrimSpace(line), "#")
+			if strings.Contains(strings.ToLower(text), "grafana") {
+				t.Errorf("deploy/%s:%d names Grafana: %q", file, i+1, line)
+			}
+		}
+	}
+}
+
 // A deploy whose edge network cannot be made stops with no stack deployed.
 func TestDeployStopsWhenTheEdgeNetworkCannotBeMade(t *testing.T) {
 	t.Parallel()
@@ -164,9 +220,6 @@ func TestDeployStopsWhenTheEdgeNetworkCannotBeMade(t *testing.T) {
 				st := deployStage(t, environment)
 				stack := "nommie-" + environment
 				st.eng.set("DOCKER_NETWORK_UP", "none")
-				// Grafana's network is there, so the edge network's is the
-				// one creation that fails.
-				st.eng.addNetwork(stack+"-grafana", "")
 				if siteUp {
 					st.eng.addNetwork(stack+"_default", stack)
 				}

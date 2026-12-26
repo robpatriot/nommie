@@ -9,7 +9,7 @@
 # that the next deploy starts on a clean slate. Everything a deploy needs to
 # bring the site back is kept: the volumes and so the data, the secrets, the
 # stored values, the record of the last deploy, the images and their names,
-# monitoring's stack and the network Caddy shares with Grafana. A deploy
+# and monitoring (deploy/scripts/monitoring). A deploy
 # (the deployer's up) brings the site back.
 #
 # It holds the environment's lock (deploy/scripts/lock) throughout, and is

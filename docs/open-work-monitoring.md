@@ -6,9 +6,21 @@ in `docs/monitoring.md`.
 
 ## Where monitoring stands
 
-Monitoring runs on local staging alone, and no public environment starts any
-of it until the work under "Agreed" is done. A point about monitoring raised
-meanwhile is added to this file, not fixed alone.
+Monitoring may run on any environment, public ones included, and has been
+started on local staging alone. What comes next is done by hand, on public
+staging first:
+
+1. See that the host's Docker is version 28 or later
+   (`docs/deployment-host.md`).
+2. Once a deploy has replaced Caddy, remove the network
+   `nommie-<environment>-grafana`, which nothing uses.
+3. Start monitoring (`docs/monitoring.md`).
+4. From another machine on the host's network, see that Grafana's port
+   refuses a connection.
+5. Reboot the host, and see that all three containers run. Docker Desktop
+   can show neither this nor the refusal.
+6. A week later, measure Loki's store, which decides its limit, under
+   "Agreed".
 
 Grafana's purpose is to see what public staging does day to day, and to
 learn the stack. Readiness for a load test is configured later, and alerts
@@ -16,38 +28,12 @@ wait until there is a baseline to set them against.
 
 ## Agreed
 
-### Reaching Grafana on public environments
+### Metrics
 
-Grafana is not served to the internet. It is reached on the host's loopback
-address, by a forwarder that runs only while in use, and from another
-machine over WireGuard and SSH. Grafana's own sign-in would not protect it
-from a flaw that works before signing in, and Grafana has had such flaws.
-Swarm cannot publish a port on loopback alone, hence the forwarder.
-
-The design settles:
-
-- which sign-in Grafana keeps, if any; and if it keeps one, its provider,
-  the allowed email as a stored value of the environment, and the client
-  secret, which `deploy/scripts/monitoring` makes only for `local`;
-- the command that starts and stops the forwarder, and the network by which
-  it reaches Grafana;
-- whether the network Grafana shares with Caddy goes or becomes `internal`,
-  on local staging too. It is Grafana's one way out of Docker;
-- what then becomes of `deploy/grafana-site.public`, what
-  `docs/deployment.md` says of it, and record 72 in `docs/adr/`, all of
-  which expect a public environment to serve Grafana.
-
-Rejected, not to reopen without asking:
-
-- Serving Grafana to the internet through Caddy, whatever its sign-in, for
-  the reason above.
-- A forwarder that runs all the time: no more containers than needed.
-- Caddy admitting Grafana's callers by address: it fails open. Docker
-  Desktop shows every caller as its gateway, and on production it depends
-  on callers' real addresses arriving (`docs/operator-guide.md`, "Setting
-  up").
-- A client certificate for Grafana: no sign-in from a new machine.
-- Grafana's password form exposed on its own.
+Metrics are to be turned on. Grafana's own page, `/metrics`, is left on for
+that, and answers under any host name, so a scraper can reach it by the
+container's. What is gathered, and when, is not settled: the idea is under
+"Future ideas".
 
 ### A limit on the size of Loki's store
 
@@ -70,7 +56,9 @@ as well is decided from the measurement `docs/monitoring.md` asks for under
   response time, and open streams growing faster than signed-in users,
   which points to streams that are not being closed.
   Prometheus would find each backend by Swarm's DNS name `tasks.backend`
-  rather than through the Docker socket. The Go metrics library,
+  rather than through the Docker socket. Monitoring's containers are not on
+  Swarm, so that needs a network of the site's which they may join, and no
+  network of the site is attachable. The Go metrics library,
   `prometheus/client_golang` or OpenTelemetry, is chosen with tracing in
   view.
 - Each of these is an optional container, so a fault in one never stops a

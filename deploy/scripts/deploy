@@ -8,11 +8,10 @@
 #      times of the backend's image running now and of the target's
 #      (deploy/scripts/order). An image that lacks what the check of step 3
 #      compares is refused here;
-#   1. make the network Caddy shares with Grafana, and the edge network,
-#      which it shares with the backends, when either is missing, and read
-#      the edge network's range, the one the backends trust a proxy on. On a
-#      first deploy, or the first since the site was taken down, make the
-#      main stack with no backend, so that Postgres and its network exist;
+#   1. make the edge network, which Caddy shares with the backends, when it
+#      is missing, and read its range, the one the backends trust a proxy on.
+#      On a first deploy, or the first since the site was taken down, make
+#      the main stack with no backend, so that Postgres and its network exist;
 #   2. wait until Postgres is running and healthy;
 #   3. check that the schema the migration would leave serves the backend
 #      running now and the target (deploy/scripts/serves), from the records
@@ -645,17 +644,6 @@ if [ $found -eq 0 ]; then
   fi
 fi
 
-# The network Caddy shares with Grafana belongs to neither stack, so that
-# either is removed without the other; deploy/scripts/monitoring makes it too.
-# One made by that script in the same moment is no failure. A deploy does
-# nothing else for monitoring: it never starts, waits for or checks it.
-if ! docker network inspect "$STACK-grafana" >/dev/null 2>&1 &&
-  ! made=$(docker network create --driver overlay "$STACK-grafana" 2>&1) &&
-  ! docker network inspect "$STACK-grafana" >/dev/null 2>&1; then
-  log "the network $STACK-grafana cannot be made: $made"
-  exit 1
-fi
-
 # The edge network belongs to the main stack, but the stack's own deploy cannot
 # make it: the backends' definition holds its range, which Swarm chooses as
 # the network is made. The label is the one docker stack deploy gives what it
@@ -782,10 +770,9 @@ reload_caddy() {
   else
     cp dynamic-dns.manual "$caddy_set/dynamic-dns"
   fi
-  cp "grafana-site.$DIFFERENCES" "$caddy_set/grafana-site"
   cp "hsts.$DIFFERENCES" "$caddy_set/hsts"
   # Over each file's name and hash, so that no two sets share a name.
-  hash=$(cd "$caddy_set" && sha256sum Caddyfile dynamic-dns grafana-site hsts | sha256sum | cut -c1-12)
+  hash=$(cd "$caddy_set" && sha256sum Caddyfile dynamic-dns hsts | sha256sum | cut -c1-12)
 
   # The container is on the daemon's host, as every task is on local staging
   # and on a public environment's single node.

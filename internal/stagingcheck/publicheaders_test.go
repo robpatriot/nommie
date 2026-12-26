@@ -49,7 +49,6 @@ func startPublicCaddy(t *testing.T) (name, address string) {
 	for _, file := range []struct{ source, loaded string }{
 		{"Caddyfile", "Caddyfile"},
 		{"dynamic-dns.manual", "dynamic-dns"},
-		{"grafana-site.public", "grafana-site"},
 		{"hsts.public", "hsts"},
 	} {
 		args = append(args, "--volume", filepath.Join(folder, file.source)+":/etc/caddy/"+file.loaded+":ro")

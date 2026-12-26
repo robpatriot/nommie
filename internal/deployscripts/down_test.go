@@ -57,7 +57,7 @@ func TestDownRemovesTheStacksThatExist(t *testing.T) {
 						want = append(want, name)
 					}
 				}
-				others := []string{"nommie-" + environment + "-monitoring", "nommie-other", "nommie-other-migrate", "nommie-" + environment + "x"}
+				others := []string{"nommie-other", "nommie-other-migrate", "nommie-" + environment + "x"}
 				for _, name := range others {
 					st.eng.addStack(name)
 				}
@@ -101,7 +101,6 @@ func TestDownRemovesTheStacksThatExist(t *testing.T) {
 func TestDownWithNoStacks(t *testing.T) {
 	t.Parallel()
 	st := downStage(t)
-	st.eng.addStack("nommie-check-monitoring")
 	st.eng.addStack("nommie-other")
 	res := st.down(nil, "check")
 	if res.code != 0 {
@@ -136,8 +135,8 @@ func TestDownRemovesNothingElse(t *testing.T) {
 	for _, name := range threeStacks(environment) {
 		st.eng.addStack(name)
 	}
-	st.eng.addStack("nommie-check-monitoring")
-	st.eng.setService("nommie-check-monitoring_grafana", service{Replicas: 1, Running: 1})
+	st.eng.addStack("nommie-other")
+	st.eng.setService("nommie-other_backend", service{Replicas: 1, Running: 1})
 	st.eng.setService("nommie-check_backend", service{Replicas: 1, Running: 1})
 
 	res := st.down(nil, environment)
@@ -157,13 +156,13 @@ func TestDownRemovesNothingElse(t *testing.T) {
 			t.Errorf("the image name %s is gone", name)
 		}
 	}
-	if !slices.Contains(st.eng.stacks(), "nommie-check-monitoring") {
-		t.Error("monitoring's stack is gone")
+	if !slices.Contains(st.eng.stacks(), "nommie-other") {
+		t.Error("another stack is gone")
 	}
 	for _, forbidden := range []string{
 		"volume rm", "volume prune", "secret rm", "secret create", "image rm", "image tag", "image prune",
 		"network rm", "network create", "network prune", "service rm", "service update", "service create",
-		"stack deploy", "system prune", "container rm", "rm ", "kill ", "config rm nommie-",
+		"stack deploy", "system prune", "container rm", "rm ", "kill ", "config rm nommie-", "compose ",
 	} {
 		if calls := st.eng.calls(forbidden); len(calls) != 0 {
 			t.Errorf("down ran %v", calls)
@@ -461,15 +460,18 @@ func TestStagingDownRemovesTheStacksAndKeepsTheRecord(t *testing.T) {
 	for _, name := range threeStacks("local") {
 		st.eng.addStack(name)
 	}
-	st.eng.addStack("nommie-local-monitoring")
+	st.eng.addStack("nommie-other")
 	st.eng.addConfig(fmt.Sprintf(deployedOf, "local"), "2027-01-01T00:00:00Z none abc\n")
 	st.eng.setImageName("nommie-deployer:local", "nommie-deployer:abc")
 	st.eng.set("DOCKER_HAVE", "nommie-deployer:local")
 	if res := st.runScripts(nil, "staging", "down"); res.code != 0 {
 		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 	}
-	if left := st.eng.stacks(); !slices.Equal(left, []string{"nommie-local-monitoring"}) {
-		t.Errorf("stacks left %v; want monitoring's alone", left)
+	if left := st.eng.stacks(); !slices.Equal(left, []string{"nommie-other"}) {
+		t.Errorf("stacks left %v; want the other one alone", left)
+	}
+	if calls := st.eng.calls("compose "); len(calls) != 0 {
+		t.Errorf("down ran %v; want monitoring left alone", calls)
 	}
 	if _, ok := st.eng.config(fmt.Sprintf(deployedOf, "local")); !ok {
 		t.Error("down removed the record of the last deploy")

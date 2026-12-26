@@ -44,7 +44,7 @@ func checkWithEdit(t *testing.T, edits ...networkEdit) string {
 func TestCheckEnvironmentsRequiresEachServicesNetworks(t *testing.T) {
 	const (
 		backend = "    networks: [default, edge]\n"
-		caddy   = "    networks: [edge, grafana]\n"
+		caddy   = "    networks: [edge]\n"
 		poller  = "    networks: [poller]\n"
 		only    = "    networks: [default]\n"
 		// A further network for a job's stack to declare.
@@ -53,7 +53,6 @@ func TestCheckEnvironmentsRequiresEachServicesNetworks(t *testing.T) {
 		publishDeclared = "    internal: true\n"
 		publishOther    = publishDeclared + "  other:\n    internal: true\n"
 		fakeEdge        = "      edge:\n        aliases: [fakeidp.localhost]\n"
-		fakeGrafana     = "      # Grafana reaches the token endpoint at the address the browser uses.\n      grafana:\n        aliases: [fakeidp.localhost]\n"
 	)
 	// The services of stack.yaml and postgres.yaml are in both main stacks,
 	// and the migration in both of its own.
@@ -74,7 +73,7 @@ func TestCheckEnvironmentsRequiresEachServicesNetworks(t *testing.T) {
 		{"one too many", []networkEdit{
 			{"postgres.yaml", only, "    networks: [default, poller]\n"},
 			{"stack.yaml", backend, "    networks: [default, edge, poller]\n"},
-			{"stack.yaml", caddy, "    networks: [default, edge, grafana]\n"},
+			{"stack.yaml", caddy, "    networks: [default, edge]\n"},
 			{"stack.yaml", poller, "    networks: [default, poller]\n"},
 			{"stack.local.yaml", fakeEdge, fakeEdge + "      default:\n"},
 			{"migrate.yaml", only, "    networks: [default, other]\n"},
@@ -85,7 +84,7 @@ func TestCheckEnvironmentsRequiresEachServicesNetworks(t *testing.T) {
 		{"a wrong one", []networkEdit{
 			{"postgres.yaml", only, "    networks: [edge]\n"},
 			{"stack.yaml", backend, "    networks: [default, poller]\n"},
-			{"stack.yaml", caddy, "    networks: [default, grafana]\n"},
+			{"stack.yaml", caddy, "    networks: [default]\n"},
 			{"stack.yaml", poller, "    networks: [edge]\n"},
 			{"stack.local.yaml", fakeEdge, "      default:\n        aliases: [fakeidp.localhost]\n"},
 			{"migrate.yaml", only, "    networks: [other]\n"},
@@ -98,7 +97,7 @@ func TestCheckEnvironmentsRequiresEachServicesNetworks(t *testing.T) {
 			{"stack.yaml", backend, ""},
 			{"stack.yaml", caddy, ""},
 			{"stack.yaml", poller, ""},
-			{"stack.local.yaml", "    networks:\n      # The backends reach it here.\n" + fakeEdge + fakeGrafana, ""},
+			{"stack.local.yaml", "    networks:\n      # The backends reach it here.\n" + fakeEdge, ""},
 			{"migrate.yaml", only, ""},
 			{"publish.yaml", only, ""},
 		}, everywhere},
@@ -134,8 +133,7 @@ func TestCheckEnvironmentsRequiresEachServicesNetworks(t *testing.T) {
 	}
 }
 
-// scripts/check-environments fails when a network of the site other than
-// Grafana's is attachable.
+// scripts/check-environments fails when a network of the site is attachable.
 func TestCheckEnvironmentsRefusesAnAttachableNetwork(t *testing.T) {
 	const attachable = "    attachable: true\n"
 	data := "    name: ${STACK:?}_default\n"

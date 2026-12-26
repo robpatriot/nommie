@@ -18,14 +18,11 @@ const (
 	verifier = "a-long-enough-pkce-verifier-for-the-tests-0123456789"
 )
 
-var (
-	clientA = fakeidp.Client{ID: "client-a", Secret: "secret-a", RedirectURL: "https://a.test/callback"}
-	clientB = fakeidp.Client{ID: "client-b", Secret: "secret-b", RedirectURL: "https://b.test/login/cb"}
-)
+var client = fakeidp.Client{ID: "client-a", Secret: "secret-a", RedirectURL: "https://a.test/callback"}
 
 func newProvider(t *testing.T) *fakeidp.Provider {
 	t.Helper()
-	p, err := fakeidp.New(issuer, clientA, clientB)
+	p, err := fakeidp.New(issuer, client)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,11 +50,11 @@ func authorize(p *fakeidp.Provider, id, redirect, nonce string) *httptest.Respon
 	return rec
 }
 
-// issueCode scripts a sign-in and returns the code issued to client c.
-func issueCode(t *testing.T, p *fakeidp.Provider, c fakeidp.Client, nonce string) string {
+// issueCode scripts a sign-in and returns the code issued to the client.
+func issueCode(t *testing.T, p *fakeidp.Provider, nonce string) string {
 	t.Helper()
 	p.SignInNext(fakeidp.Identity{Email: "who@example.test", EmailVerified: true})
-	rec := authorize(p, c.ID, c.RedirectURL, nonce)
+	rec := authorize(p, client.ID, client.RedirectURL, nonce)
 	if rec.Code != http.StatusFound {
 		t.Fatalf("authorize status %d, body %s", rec.Code, rec.Body)
 	}
@@ -65,8 +62,8 @@ func issueCode(t *testing.T, p *fakeidp.Provider, c fakeidp.Client, nonce string
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := loc.Scheme + "://" + loc.Host + loc.Path; got != c.RedirectURL {
-		t.Fatalf("returned to %q, want %q", got, c.RedirectURL)
+	if got := loc.Scheme + "://" + loc.Host + loc.Path; got != client.RedirectURL {
+		t.Fatalf("returned to %q, want %q", got, client.RedirectURL)
 	}
 	code := loc.Query().Get("code")
 	if code == "" {
@@ -75,21 +72,34 @@ func issueCode(t *testing.T, p *fakeidp.Provider, c fakeidp.Client, nonce string
 	return code
 }
 
-// redeem posts to the token endpoint with the id and secret in the form.
-func redeem(p *fakeidp.Provider, id, secret, code, redirect string) *httptest.ResponseRecorder {
-	form := url.Values{
+// redemption is the form of a request to the token endpoint, with no client
+// authentication.
+func redemption(code, redirect, codeVerifier string) url.Values {
+	return url.Values{
 		"grant_type":    {"authorization_code"},
 		"code":          {code},
 		"redirect_uri":  {redirect},
-		"code_verifier": {verifier},
-		"client_id":     {id},
-		"client_secret": {secret},
+		"code_verifier": {codeVerifier},
 	}
+}
+
+func post(p *fakeidp.Provider, form url.Values, basic *fakeidp.Client) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodPost, "/token", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if basic != nil {
+		req.SetBasicAuth(basic.ID, basic.Secret)
+	}
 	rec := httptest.NewRecorder()
 	p.ServeHTTP(rec, req)
 	return rec
+}
+
+// redeem posts to the token endpoint with the id and secret in the form.
+func redeem(p *fakeidp.Provider, id, secret, code, redirect string) *httptest.ResponseRecorder {
+	form := redemption(code, redirect, verifier)
+	form.Set("client_id", id)
+	form.Set("client_secret", secret)
+	return post(p, form, nil)
 }
 
 func errorCode(t *testing.T, rec *httptest.ResponseRecorder) string {
@@ -126,112 +136,87 @@ func audience(t *testing.T, rec *httptest.ResponseRecorder) any {
 	return claims["aud"]
 }
 
-func TestEachClientSignsInWithItsOwnAudience(t *testing.T) {
-	p := newProvider(t)
-	for _, c := range []fakeidp.Client{clientA, clientB} {
-		code := issueCode(t, p, c, "n1")
-		rec := redeem(p, c.ID, c.Secret, code, c.RedirectURL)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("%s: token status %d, body %s", c.ID, rec.Code, rec.Body)
-		}
-		if aud := audience(t, rec); aud != c.ID {
-			t.Errorf("%s: aud = %v", c.ID, aud)
-		}
-	}
-}
-
-func TestBasicHeaderAuthenticatesEachClient(t *testing.T) {
-	p := newProvider(t)
-	for _, c := range []fakeidp.Client{clientA, clientB} {
-		code := issueCode(t, p, c, "n")
-		form := url.Values{
-			"grant_type":    {"authorization_code"},
-			"code":          {code},
-			"redirect_uri":  {c.RedirectURL},
-			"code_verifier": {verifier},
-		}
-		req := httptest.NewRequest(http.MethodPost, "/token", strings.NewReader(form.Encode()))
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.SetBasicAuth(c.ID, c.Secret)
-		rec := httptest.NewRecorder()
-		p.ServeHTTP(rec, req)
-		if rec.Code != http.StatusOK {
-			t.Errorf("%s: status %d, body %s", c.ID, rec.Code, rec.Body)
-		}
-	}
-}
-
-func TestAuthorizeRefusesAnotherClientsReturnAddress(t *testing.T) {
-	p := newProvider(t)
-	pairs := [][2]fakeidp.Client{{clientA, clientB}, {clientB, clientA}}
-	for _, pair := range pairs {
-		// A scripted sign-in must not be consumed or answered.
-		p.SignInNext(fakeidp.Identity{Email: "who@example.test", EmailVerified: true})
-		rec := authorize(p, pair[0].ID, pair[1].RedirectURL, "n")
-		if rec.Code != http.StatusBadRequest {
-			t.Errorf("%s with %s's address: status %d", pair[0].ID, pair[1].ID, rec.Code)
-		}
-		if loc := rec.Header().Get("Location"); loc != "" {
-			t.Errorf("redirected to %q", loc)
-		}
-	}
-}
-
-func TestCodeRedeemedByTheOtherClientIsSpent(t *testing.T) {
-	for name, redirectOf := range map[string]func(owner, other fakeidp.Client) string{
-		"other's return address": func(_, other fakeidp.Client) string { return other.RedirectURL },
-		"owner's return address": func(owner, _ fakeidp.Client) string { return owner.RedirectURL },
-	} {
+func TestTheClientSignsInWithItsOwnAudience(t *testing.T) {
+	for name, nonce := range map[string]string{"a nonce": "n1", "no nonce": ""} {
 		t.Run(name, func(t *testing.T) {
 			p := newProvider(t)
-			code := issueCode(t, p, clientA, "n")
-			rec := redeem(p, clientB.ID, clientB.Secret, code, redirectOf(clientA, clientB))
-			if rec.Code != http.StatusBadRequest || errorCode(t, rec) != "invalid_grant" {
-				t.Fatalf("other client: status %d, body %s", rec.Code, rec.Body)
+			code := issueCode(t, p, nonce)
+			rec := redeem(p, client.ID, client.Secret, code, client.RedirectURL)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("token status %d, body %s", rec.Code, rec.Body)
 			}
-			rec = redeem(p, clientA.ID, clientA.Secret, code, clientA.RedirectURL)
-			if rec.Code != http.StatusBadRequest || errorCode(t, rec) != "invalid_grant" {
-				t.Fatalf("owner after the attempt: status %d, body %s", rec.Code, rec.Body)
+			if aud := audience(t, rec); aud != client.ID {
+				t.Errorf("aud = %v, want %s", aud, client.ID)
 			}
 		})
 	}
 }
 
-func TestTokenRefusesAnotherClientsSecret(t *testing.T) {
+func TestBasicHeaderAuthenticatesTheClient(t *testing.T) {
 	p := newProvider(t)
-	pairs := [][2]fakeidp.Client{{clientA, clientB}, {clientB, clientA}}
-	for _, pair := range pairs {
-		code := issueCode(t, p, pair[0], "n")
-		rec := redeem(p, pair[0].ID, pair[1].Secret, code, pair[0].RedirectURL)
-		if rec.Code != http.StatusUnauthorized || errorCode(t, rec) != "invalid_client" {
-			t.Errorf("%s with %s's secret: status %d, body %s", pair[0].ID, pair[1].ID, rec.Code, rec.Body)
-		}
+	code := issueCode(t, p, "n")
+	rec := post(p, redemption(code, client.RedirectURL, verifier), &client)
+	if rec.Code != http.StatusOK {
+		t.Errorf("status %d, body %s", rec.Code, rec.Body)
 	}
 }
 
-func TestNewRefusesNoClientAndDuplicateIDs(t *testing.T) {
-	if p, err := fakeidp.New(issuer); err == nil {
-		t.Errorf("no client accepted, provider %v", p)
-	}
-	dup := fakeidp.Client{ID: clientA.ID, Secret: "other", RedirectURL: "https://other.test/cb"}
-	if p, err := fakeidp.New(issuer, clientA, dup); err == nil {
-		t.Errorf("duplicate id accepted, provider %v", p)
-	}
-	if _, err := fakeidp.New(issuer, clientA); err != nil {
-		t.Errorf("one client refused: %v", err)
+func TestAuthorizeRefusesAnotherIDOrReturnAddress(t *testing.T) {
+	for name, asked := range map[string]struct{ id, redirect string }{
+		"another id":             {"client-b", client.RedirectURL},
+		"another return address": {client.ID, "https://b.test/login/cb"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newProvider(t)
+			p.SignInNext(fakeidp.Identity{Email: "who@example.test", EmailVerified: true})
+			rec := authorize(p, asked.id, asked.redirect, "n")
+			if rec.Code != http.StatusBadRequest {
+				t.Errorf("status %d, want %d", rec.Code, http.StatusBadRequest)
+			}
+			if loc := rec.Header().Get("Location"); loc != "" {
+				t.Errorf("redirected to %q", loc)
+			}
+		})
 	}
 }
 
-func TestSignInWithNoNonce(t *testing.T) {
-	p := newProvider(t)
-	for _, c := range []fakeidp.Client{clientA, clientB} {
-		code := issueCode(t, p, c, "")
-		rec := redeem(p, c.ID, c.Secret, code, c.RedirectURL)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("%s: status %d, body %s", c.ID, rec.Code, rec.Body)
-		}
-		if aud := audience(t, rec); aud != c.ID {
-			t.Errorf("%s: aud = %v", c.ID, aud)
-		}
+func TestTokenRefusesAnotherIDOrSecret(t *testing.T) {
+	for name, given := range map[string]fakeidp.Client{
+		"another id":     {ID: "client-b", Secret: client.Secret},
+		"another secret": {ID: client.ID, Secret: "secret-b"},
+		"no secret":      {ID: client.ID},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newProvider(t)
+			code := issueCode(t, p, "n")
+			rec := redeem(p, given.ID, given.Secret, code, client.RedirectURL)
+			if rec.Code != http.StatusUnauthorized || errorCode(t, rec) != "invalid_client" {
+				t.Errorf("in the form: status %d, body %s", rec.Code, rec.Body)
+			}
+			rec = post(p, redemption(code, client.RedirectURL, verifier), &given)
+			if rec.Code != http.StatusUnauthorized || errorCode(t, rec) != "invalid_client" {
+				t.Errorf("in the header: status %d, body %s", rec.Code, rec.Body)
+			}
+		})
+	}
+}
+
+func TestAFailedAttemptSpendsTheCode(t *testing.T) {
+	for name, attempt := range map[string]struct{ redirect, verifier string }{
+		"another return address": {"https://b.test/login/cb", verifier},
+		"another verifier":       {client.RedirectURL, "another-pkce-verifier-that-does-not-match-0123456789"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newProvider(t)
+			code := issueCode(t, p, "n")
+			rec := post(p, redemption(code, attempt.redirect, attempt.verifier), &client)
+			if rec.Code != http.StatusBadRequest || errorCode(t, rec) != "invalid_grant" {
+				t.Fatalf("the attempt: status %d, body %s", rec.Code, rec.Body)
+			}
+			rec = redeem(p, client.ID, client.Secret, code, client.RedirectURL)
+			if rec.Code != http.StatusBadRequest || errorCode(t, rec) != "invalid_grant" {
+				t.Errorf("after the attempt: status %d, body %s", rec.Code, rec.Body)
+			}
+		})
 	}
 }

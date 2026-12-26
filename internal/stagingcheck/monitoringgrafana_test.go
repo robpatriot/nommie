@@ -4,191 +4,26 @@ package stagingcheck
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
-	"net/http/cookiejar"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 )
 
-// grafanaDo sends a request to Grafana with the client and returns the status
-// and the body. A body is sent as JSON.
-func grafanaDo(t *testing.T, client *http.Client, method, path, body string, mods ...func(*http.Request)) (int, string) {
+// lokiProxy is the path of Grafana's data source proxy to Loki.
+const lokiProxy = "/api/datasources/proxy/uid/loki"
+
+// requireMarkedLineThroughGrafana fails unless a visitor's log query through
+// Grafana finds the line of the call with the trace id.
+func requireMarkedLineThroughGrafana(t *testing.T, client *http.Client, id string) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	var reader io.Reader
-	if body != "" {
-		reader = strings.NewReader(body)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, grafanaURL+path, reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if body != "" {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	for _, mod := range mods {
-		mod(req)
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		t.Fatalf("%s %s: %v", method, path, err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	b, err := io.ReadAll(resp.Body)
-	if err != nil {
-		t.Fatalf("%s %s: reading the body: %v", method, path, err)
-	}
-	return resp.StatusCode, string(b)
-}
-
-// mustGrafanaSignIn signs in to Grafana as the email, failing the test when
-// the sign-in itself breaks; whether Grafana lets the email in is for the
-// test to check.
-func mustGrafanaSignIn(t *testing.T, email string) *http.Client {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	client, err := grafanaSignIn(ctx, email)
-	if err != nil {
-		t.Fatalf("signing in to Grafana: %v", err)
-	}
-	return client
-}
-
-// requireAllowedSession fails unless the client is signed in as the allowed
-// email.
-func requireAllowedSession(t *testing.T, client *http.Client) {
-	t.Helper()
-	status, body := grafanaGet(t, client, "/api/user")
-	if status != http.StatusOK {
-		t.Fatalf("GET /api/user answered %d, want 200:\n%s", status, body)
-	}
-	var user struct {
-		Email string `json:"email"`
-	}
-	if err := json.Unmarshal([]byte(body), &user); err != nil {
-		t.Fatalf("decoding /api/user: %v\n%s", err, body)
-	}
-	if user.Email != grafanaEmail {
-		t.Errorf("GET /api/user email = %q, want %q", user.Email, grafanaEmail)
-	}
-}
-
-// refusedEmail is an email the role rule does not allow, new for each call.
-func refusedEmail(t *testing.T) string {
-	t.Helper()
-	return "refused-" + newMarker(t)[:10] + "@example.test"
-}
-
-// Criterion 12.
-func TestMonitoringGrafanaSignsInTheAllowedEmail(t *testing.T) {
-	monUp(t)
-	client := mustGrafanaSignIn(t, grafanaEmail)
-	requireAllowedSession(t, client)
-	status, body := grafanaGet(t, client, "/api/user/orgs")
-	if status != http.StatusOK {
-		t.Fatalf("GET /api/user/orgs answered %d, want 200:\n%s", status, body)
-	}
-	var orgs []struct {
-		Role string `json:"role"`
-	}
-	if err := json.Unmarshal([]byte(body), &orgs); err != nil {
-		t.Fatalf("decoding /api/user/orgs: %v\n%s", err, body)
-	}
-	if !slices.ContainsFunc(orgs, func(o struct {
-		Role string `json:"role"`
-	}) bool {
-		return o.Role == "Admin"
-	}) {
-		t.Errorf("the allowed email has no organisation with role Admin:\n%s", body)
-	}
-}
-
-// Criterion 13.
-func TestMonitoringGrafanaRefusesAnyOtherEmail(t *testing.T) {
-	monUp(t)
-	admin := mustGrafanaSignIn(t, grafanaEmail)
-	requireAllowedSession(t, admin)
-	other := refusedEmail(t)
-	refused := mustGrafanaSignIn(t, other)
-	if status, body := grafanaGet(t, refused, "/api/user"); status != http.StatusUnauthorized {
-		t.Errorf("GET /api/user after signing in as %s answered %d, want 401:\n%s", other, status, body)
-	}
-	status, body := grafanaGet(t, admin, "/api/org/users")
-	if status != http.StatusOK {
-		t.Fatalf("GET /api/org/users answered %d, want 200:\n%s", status, body)
-	}
-	if strings.Contains(strings.ToLower(body), other) {
-		t.Errorf("the organisation's users hold the refused email %s:\n%s", other, body)
-	}
-}
-
-// Criterion 14.
-func TestMonitoringGrafanaHasNoOtherWayIn(t *testing.T) {
-	monUp(t)
-	anonymous := newClient(nil)
-	for _, path := range []string{"/api/user", "/api/search"} {
-		if status, body := grafanaGet(t, anonymous, path); status != http.StatusUnauthorized {
-			t.Errorf("GET %s with no session answered %d, want 401:\n%s", path, status, body)
-		}
-	}
-	status, body := grafanaDo(t, anonymous, http.MethodGet, "/api/org", "", func(r *http.Request) {
-		r.SetBasicAuth("admin", "admin")
-	})
-	if status != http.StatusUnauthorized {
-		t.Errorf("GET /api/org with basic auth admin:admin answered %d, want 401:\n%s", status, body)
-	}
-
-	jar, err := cookiejar.New(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	client := newClient(jar)
-	status, body = grafanaDo(t, client, http.MethodPost, "/login", `{"user":"admin","password":"admin"}`)
-	if status == http.StatusOK {
-		t.Errorf("POST /login with admin/admin answered 200:\n%s", body)
-	}
-	if status, body := grafanaGet(t, client, "/api/user"); status != http.StatusUnauthorized {
-		t.Errorf("GET /api/user after POST /login answered %d, want 401:\n%s", status, body)
-	}
-}
-
-func TestMonitoringGrafanaHasOneProvisionedDataSource(t *testing.T) {
-	monUp(t)
-	client := mustGrafanaSignIn(t, grafanaEmail)
-	status, body := grafanaGet(t, client, "/api/datasources/uid/loki")
-	if status != http.StatusOK {
-		t.Fatalf("GET /api/datasources/uid/loki answered %d, want 200:\n%s", status, body)
-	}
-	var source struct {
-		Type      string `json:"type"`
-		URL       string `json:"url"`
-		IsDefault bool   `json:"isDefault"`
-		ReadOnly  bool   `json:"readOnly"`
-	}
-	if err := json.Unmarshal([]byte(body), &source); err != nil {
-		t.Fatalf("decoding the data source: %v\n%s", err, body)
-	}
-	if source.Type != "loki" || source.URL != "http://loki:3100" || !source.IsDefault || !source.ReadOnly {
-		t.Errorf("the data source is %+v, want type loki, URL http://loki:3100, isDefault and readOnly", source)
-	}
-}
-
-// Criterion 16.
-func TestMonitoringGrafanaReadsTheSitesLogsThroughLoki(t *testing.T) {
-	monUp(t)
-	client := mustGrafanaSignIn(t, grafanaEmail)
-	id := mustMarkedCall(t)
-
 	var last string
-	found := false
 	for deadline := time.Now().Add(60 * time.Second); ; time.Sleep(2 * time.Second) {
 		now := time.Now()
 		params := url.Values{
@@ -197,8 +32,8 @@ func TestMonitoringGrafanaReadsTheSitesLogsThroughLoki(t *testing.T) {
 			"end":   {strconv.FormatInt(now.Add(time.Minute).UnixNano(), 10)},
 			"limit": {"100"},
 		}
-		status, body := grafanaGet(t, client, "/api/datasources/proxy/uid/loki/loki/api/v1/query_range?"+params.Encode())
-		last = body
+		status, body := grafanaGet(t, client, lokiProxy+"/loki/api/v1/query_range?"+params.Encode())
+		last = strconv.Itoa(status) + " " + body
 		if status == http.StatusOK {
 			var reply struct {
 				Data struct {
@@ -211,113 +46,266 @@ func TestMonitoringGrafanaReadsTheSitesLogsThroughLoki(t *testing.T) {
 				for _, stream := range reply.Data.Result {
 					for _, v := range stream.Values {
 						if len(v) == 2 && strings.Contains(v[1], id) {
-							found = true
+							return
 						}
 					}
 				}
 			}
-		} else {
-			last = strconv.Itoa(status) + " " + body
 		}
-		if found || time.Now().After(deadline) {
-			break
+		if time.Now().After(deadline) {
+			t.Errorf("the line with trace id %s was not found through Grafana within 60s; last answer:\n%s", id, last)
+			return
 		}
-	}
-	if !found {
-		t.Errorf("the line of the call with trace id %s was not found through Grafana within 60s; last answer:\n%s", id, last)
 	}
 }
 
-// networksOfService lists, for each container of the service, the names of
-// its networks, sorted.
-func networksOfService(t *testing.T, service string) [][]string {
-	t.Helper()
-	ids := strings.Fields(mustDocker(t, "ps", "-q", "--no-trunc", "--filter", "label=com.docker.swarm.service.name="+service))
-	if len(ids) == 0 {
-		t.Fatalf("no running container of %s", service)
+func TestMonitoringGrafanaLetsAVisitorReadLogsAndSaveDashboards(t *testing.T) {
+	monUp(t)
+	// No cookie jar and no credentials.
+	visitor := newClient(nil)
+	id := mustMarkedCall(t)
+	requireMarkedLineThroughGrafana(t, visitor, id)
+
+	status, body := grafanaGet(t, visitor, lokiProxy+"/loki/api/v1/labels")
+	var labels struct {
+		Status string   `json:"status"`
+		Data   []string `json:"data"`
 	}
-	var all [][]string
-	for _, id := range ids {
-		var inspected []containerInspect
-		if err := json.Unmarshal([]byte(mustDocker(t, "inspect", id)), &inspected); err != nil || len(inspected) != 1 {
-			t.Fatalf("decoding docker inspect of %s: %v", id, err)
+	if status != http.StatusOK || json.Unmarshal([]byte(body), &labels) != nil ||
+		labels.Status != "success" || len(labels.Data) == 0 {
+		t.Errorf("listing Loki's labels answered %d:\n%s", status, body)
+	}
+
+	dashboard := `{"dashboard":{"title":"test-` + newMarker(t) + `","panels":[]},"overwrite":false}`
+	status, body = grafanaDo(t, visitor, http.MethodPost, "/api/dashboards/db", dashboard)
+	if status != http.StatusOK {
+		t.Fatalf("creating a dashboard answered %d, want 200:\n%s", status, body)
+	}
+	var made struct {
+		UID string `json:"uid"`
+	}
+	if err := json.Unmarshal([]byte(body), &made); err != nil || made.UID == "" {
+		t.Fatalf("no uid of the dashboard made: %v\n%s", err, body)
+	}
+	t.Cleanup(func() { grafanaDo(t, visitor, http.MethodDelete, "/api/dashboards/uid/"+made.UID, "") })
+	if status, body := grafanaGet(t, visitor, "/api/dashboards/uid/"+made.UID); status != http.StatusOK {
+		t.Errorf("reading the dashboard just made answered %d, want 200:\n%s", status, body)
+	}
+
+	source := `{"name":"test-` + newMarker(t) + `","type":"loki","access":"proxy","url":"http://loki:3100"}`
+	if status, body := grafanaDo(t, visitor, http.MethodPost, "/api/datasources", source); status != http.StatusForbidden {
+		t.Errorf("adding a data source answered %d, want 403:\n%s", status, body)
+	}
+}
+
+type frontendSource struct {
+	ID        int    `json:"id"`
+	UID       string `json:"uid"`
+	Name      string `json:"name"`
+	Type      string `json:"type"`
+	IsDefault bool   `json:"isDefault"`
+	ReadOnly  bool   `json:"readOnly"`
+}
+
+// dataSources are the data sources Grafana gives its pages, without those
+// built into Grafana, whose type is "datasource".
+func dataSources(t *testing.T) []frontendSource {
+	t.Helper()
+	status, body := grafanaGet(t, newClient(nil), "/api/frontend/settings")
+	if status != http.StatusOK {
+		t.Fatalf("GET /api/frontend/settings answered %d, want 200:\n%s", status, body)
+	}
+	var settings struct {
+		Datasources map[string]frontendSource `json:"datasources"`
+	}
+	if err := json.Unmarshal([]byte(body), &settings); err != nil {
+		t.Fatalf("decoding the frontend settings: %v", err)
+	}
+	var sources []frontendSource
+	for _, s := range settings.Datasources {
+		if s.Type != "datasource" {
+			sources = append(sources, s)
 		}
-		var names []string
-		for name := range inspected[0].NetworkSettings.Networks {
-			names = append(names, name)
+	}
+	return sources
+}
+
+func TestMonitoringGrafanaHasOneDataSourceItsPagesCannotEdit(t *testing.T) {
+	monUp(t)
+	sources := dataSources(t)
+	if len(sources) != 1 {
+		t.Fatalf("Grafana's data sources are %+v, want Loki alone", sources)
+	}
+	if s := sources[0]; s.Name != "Loki" || s.Type != "loki" || !s.IsDefault || !s.ReadOnly {
+		t.Errorf("the data source is %+v, want Loki, of type loki, the default and read-only", s)
+	}
+
+	visitor := newClient(nil)
+	change := `{"name":"Loki","type":"loki","access":"proxy","url":"http://elsewhere:3100"}`
+	if status, body := grafanaDo(t, visitor, http.MethodPut, "/api/datasources/uid/loki", change); status != http.StatusForbidden {
+		t.Errorf("changing the data source answered %d, want 403:\n%s", status, body)
+	}
+	if status, body := grafanaDo(t, visitor, http.MethodDelete, "/api/datasources/uid/loki", ""); status != http.StatusForbidden {
+		t.Errorf("deleting the data source answered %d, want 403:\n%s", status, body)
+	}
+}
+
+func TestMonitoringGrafanaRedirectsAnyOtherHost(t *testing.T) {
+	monUp(t)
+	client := newClient(nil)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
+	requests := []struct{ method, path, body string }{
+		{http.MethodGet, "/", ""},
+		{http.MethodGet, "/explore", ""},
+		{http.MethodGet, "/api/search", ""},
+		{http.MethodGet, lokiProxy + "/loki/api/v1/labels", ""},
+		{http.MethodPost, "/api/dashboards/db", `{"dashboard":{"title":"test-other-host","panels":[]}}`},
+	}
+	for _, host := range []string{"rebound.example.test:3000", "127.0.0.1:3000", "grafana.localhost:3000"} {
+		for _, r := range requests {
+			var location string
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			req, err := http.NewRequestWithContext(ctx, r.method, grafanaURL+r.path, strings.NewReader(r.body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Host = host
+			req.Header.Set("Content-Type", "application/json")
+			resp, err := client.Do(req)
+			if err != nil {
+				t.Fatalf("%s %s with Host %s: %v", r.method, r.path, host, err)
+			}
+			b, err := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			cancel()
+			if err != nil {
+				t.Fatal(err)
+			}
+			location = resp.Header.Get("Location")
+			if resp.StatusCode < 300 || resp.StatusCode > 399 {
+				t.Errorf("%s %s with Host %s answered %d, want a redirect:\n%s", r.method, r.path, host, resp.StatusCode, b)
+				continue
+			}
+			to, err := url.Parse(location)
+			if err != nil || to.Scheme != "http" || to.Host != "localhost:3000" {
+				t.Errorf("%s %s with Host %s is redirected to %q, want http://localhost:3000", r.method, r.path, host, location)
+			}
+			for _, data := range []string{`"database"`, `"data"`, `"uid"`} {
+				if strings.Contains(string(b), data) {
+					t.Errorf("%s %s with Host %s was given data:\n%s", r.method, r.path, host, b)
+				}
+			}
 		}
-		slices.Sort(names)
-		all = append(all, names)
+	}
+
+	// These answer under any name, and hold nothing of the logs.
+	for _, path := range []string{"/healthz", "/api/health", "/metrics"} {
+		status, body := grafanaDo(t, client, http.MethodGet, path, "", func(r *http.Request) {
+			r.Host = "rebound.example.test:3000"
+		})
+		if status != http.StatusOK {
+			t.Errorf("GET %s with another Host answered %d, want 200:\n%s", path, status, body)
+		}
+	}
+
+	id := monContainer(t, monGrafana)
+	if health := inspectFormat(t, id, "{{.State.Health.Status}}"); health != "healthy" {
+		t.Errorf("Grafana's health check is %s, want healthy", health)
+	}
+}
+
+// deletionRequests is Loki's own list of deletion requests.
+func deletionRequests(t *testing.T) []json.RawMessage {
+	t.Helper()
+	out, err := wgetFrom(t, monContainer(t, monLoki), "http://127.0.0.1:3100/loki/api/v1/delete")
+	if err != nil {
+		t.Fatalf("listing Loki's deletion requests: %v\n%s", err, out)
+	}
+	var all []json.RawMessage
+	if err := json.Unmarshal([]byte(out), &all); err != nil {
+		t.Fatalf("decoding Loki's deletion requests: %v\n%s", err, out)
 	}
 	return all
 }
 
-// Criterion 19.
-func TestMonitoringContainersJoinExactlyTheirNetworks(t *testing.T) {
+func TestMonitoringGrafanaRefusesToDeleteOrWriteThroughLoki(t *testing.T) {
 	monUp(t)
-	const site = "nommie-local"
-	want := map[string][]string{
-		monGrafana:         {monLoki, monGrafanaNetwork},
-		monLoki:            {monNetwork, monLoki},
-		monAlloy:           {monNetwork},
-		site + "_caddy":    {site + "_edge", monGrafanaNetwork},
-		site + "_fakeidp":  {site + "_edge", monGrafanaNetwork},
-		site + "_postgres": {site + "_default"},
-		backendService:     {site + "_default", site + "_edge"},
+	visitor := newClient(nil)
+	// The control: the proxy reaches Loki.
+	if status, body := grafanaGet(t, visitor, lokiProxy+"/loki/api/v1/labels"); status != http.StatusOK {
+		t.Fatalf("listing Loki's labels through the proxy answered %d:\n%s", status, body)
 	}
-	for service, networks := range want {
-		networks = slices.Clone(networks)
-		slices.Sort(networks)
-		for _, got := range networksOfService(t, service) {
-			if !slices.Equal(got, networks) {
-				t.Errorf("a container of %s is on %v, want exactly %v", service, got, networks)
+
+	// Selectors and labels that match no line of anything real.
+	now := time.Now()
+	deletion := url.Values{
+		"query": {`{service="test-no-such-service"}`},
+		"start": {strconv.FormatInt(now.Add(-time.Hour).Unix(), 10)},
+		"end":   {strconv.FormatInt(now.Unix(), 10)},
+	}
+	deletePath := "/loki/api/v1/delete?" + deletion.Encode()
+	push := `{"streams":[{"stream":{"service":"test-pushed"},"values":[["` +
+		strconv.FormatInt(now.UnixNano(), 10) + `","written through Grafana"]]}]}`
+
+	if status, body := grafanaDo(t, visitor, http.MethodPost, lokiProxy+deletePath, ""); status != http.StatusForbidden {
+		t.Errorf("POST delete through the proxy answered %d, want 403:\n%s", status, body)
+	}
+	if status, body := grafanaDo(t, visitor, http.MethodPost, lokiProxy+"/loki/api/v1/push", push); status != http.StatusForbidden {
+		t.Errorf("POST push through the proxy answered %d, want 403:\n%s", status, body)
+	}
+	// The proxy's path by the data source's number, which Grafana may refuse
+	// in any way.
+	if sources := dataSources(t); len(sources) == 1 {
+		byID := "/api/datasources/proxy/" + strconv.Itoa(sources[0].ID)
+		for path, body := range map[string]string{deletePath: "", "/loki/api/v1/push": push} {
+			if status, reply := grafanaDo(t, visitor, http.MethodPost, byID+path, body); status < 300 {
+				t.Errorf("POST %s%s answered %d, want a refusal:\n%s", byID, path, status, reply)
 			}
 		}
 	}
-}
 
-// Criterion 21.
-func TestMonitoringGrafanaNameDoesNotReachTheBackends(t *testing.T) {
-	monUp(t)
-	status, body := grafanaGet(t, newClient(nil), "/api/version")
-	if status == http.StatusOK {
-		t.Errorf("GET %s/api/version answered 200: the backends are reached under Grafana's name:\n%s", grafanaURL, body)
+	if got := deletionRequests(t); len(got) != 0 {
+		t.Errorf("Loki holds deletion requests: %s", got)
 	}
 }
 
-// Criterion 26.
-func TestMonitoringGrafanaLogsHoldNoEmail(t *testing.T) {
+func TestMonitoringGrafanaIsNotServedByCaddy(t *testing.T) {
 	monUp(t)
-	other := refusedEmail(t)
-	start := time.Now()
-	requireAllowedSession(t, mustGrafanaSignIn(t, grafanaEmail))
-	mustGrafanaSignIn(t, other)
+	// The control: Caddy answers for the site's name.
+	if resp, body := getBody(t, "/", nil); resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET %s/ answered %d:\n%s", siteURL, resp.StatusCode, body)
+	}
 
-	// Each sign-in writes a line for its request; wait until one written
-	// after start is in Loki, so that the search is not over older lines
-	// alone.
-	signedIn := func(entries []monEntry) bool {
-		for _, e := range entries {
-			at, err := time.Parse(time.RFC3339Nano, e.Timestamp)
-			if err == nil && !at.Before(start.Truncate(time.Second)) {
-				return true
-			}
+	const name = "grafana.localhost:8443"
+	transport := newTransport()
+	transport.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, "127.0.0.1:8443")
+	}
+	transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true, ServerName: "grafana.localhost"} //nolint:gosec // local staging's own certificate
+	client := &http.Client{
+		Transport:     transport,
+		Timeout:       10 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	for _, path := range []string{"/", "/api/health", "/login"} {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://"+name+path, nil)
+		if err != nil {
+			t.Fatal(err)
 		}
-		return false
-	}
-	if _, ok := pollEntries(t, 60*time.Second, `{service="grafana"} |= "path=/login/generic_oauth"`, "30m", signedIn); !ok {
-		t.Fatal("no line of a sign-in in Loki within 60s")
-	}
-	entries, err := queryEntries(t, `{service="grafana"}`, "30m")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range entries {
-		line := strings.ToLower(e.Line)
-		for _, email := range []string{grafanaEmail, other} {
-			if strings.Contains(line, email) {
-				t.Errorf("a line of Grafana holds the email %s: %s", email, e.Line)
-			}
+		resp, err := client.Do(req)
+		if err != nil {
+			// No certificate for the name, so no connection.
+			continue
+		}
+		b, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := strings.ToLower(string(b) + resp.Header.Get("Location") + resp.Header.Get("Set-Cookie"))
+		if strings.Contains(text, "grafana") || strings.Contains(text, `"database"`) {
+			t.Errorf("GET https://%s%s answered %d with Grafana's answer:\n%s", name, path, resp.StatusCode, b)
 		}
 	}
 }

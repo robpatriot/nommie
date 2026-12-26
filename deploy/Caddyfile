@@ -39,10 +39,6 @@
 	import dynamic-dns
 }
 
-# Grafana's site, on a name of its own, on an environment that has one; a
-# comment alone on any other.
-import grafana-site
-
 {$SITE_ADDRESS} {
 	# Above the 64 KB a backend takes in one message, so that a backend
 	# answers for its own limit.

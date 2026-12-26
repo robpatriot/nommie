@@ -106,7 +106,7 @@ services:
     image: ${IMAGE_PREFIX?}nommie-caddy:${CADDY_TAG:?}
     secrets:
       - cloudflare_api_token
-    networks: [edge, grafana]
+    networks: [edge]
     volumes:
       # The publish step is the only writer.
       - site:/srv:ro
@@ -177,12 +177,6 @@ networks:
   # The poller alone, for its way out to the registry.
   poller:
     name: ${STACK:?}_poller
-  grafana:
-    # Shared with Grafana, of monitoring's stack. It belongs to neither
-    # stack: deploy/scripts/deploy and deploy/scripts/monitoring each make it
-    # when it is missing, so that either stack is removed without the other.
-    name: ${STACK:?}-grafana
-    external: true
 
 secrets:
   database_password:
