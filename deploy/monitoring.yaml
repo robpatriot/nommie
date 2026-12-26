@@ -51,6 +51,7 @@ services:
       resources:
         limits:
           memory: 512M
+          pids: 200
     logging: *logging
 
   alloy:
@@ -80,6 +81,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       # How far Alloy has read each container's log.
       - alloy-data:/alloy-data
+    networks: [default]
     read_only: true
     cap_drop: [ALL]
     healthcheck:
@@ -99,6 +101,7 @@ services:
       resources:
         limits:
           memory: 256M
+          pids: 200
     logging: *logging
 
   grafana:
@@ -137,15 +140,22 @@ services:
       resources:
         limits:
           memory: 512M
+          # It counts threads: Grafana and its Loki plugin use up to 181 when
+          # 20 callers query at once.
+          pids: 500
     logging: *logging
 
 networks:
   default:
-    # Attachable, so that deploy/scripts/monitoring logs can join it.
+    # Loki and Alloy alone. Nothing signs in to Loki, so its networks are its
+    # only guard: neither is attachable, and both are internal, which leaves
+    # Loki and Alloy no way out of Docker. Docker changes neither on a network
+    # that exists, and does not say so: take monitoring down first.
     name: ${STACK:?}-monitoring_default
-    attachable: true
+    internal: true
   # Grafana and Loki alone.
   loki:
+    internal: true
   grafana:
     # Shared with the site's Caddy. deploy/scripts/deploy and
     # deploy/scripts/monitoring each make it when it is missing, so that either

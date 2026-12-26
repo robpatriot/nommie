@@ -127,14 +127,14 @@ func listedImage(t *testing.T, name string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// logcli runs logcli itself, in a container on monitoring's network, and
-// returns its standard output.
+// logcli runs logcli itself, in a container in the network namespace of
+// Loki's, and returns its standard output.
 func logcli(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	full := []string{"run", "--rm", "--quiet", "--network", monNetwork,
-		listedImage(t, "logcli"), "--addr=http://loki:3100", "-q"}
+	full := []string{"run", "--rm", "--quiet", "--network", "container:" + monContainer(t, monLoki),
+		listedImage(t, "logcli"), "--addr=http://127.0.0.1:3100", "-q"}
 	full = append(full, args...)
 	cmd := exec.CommandContext(ctx, "docker", full...)
 	var out, errOut bytes.Buffer

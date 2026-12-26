@@ -11,12 +11,13 @@
 #     fails (failure_action: rollback), or the backend's rollback does not
 #     replace one backend at a time, starting one before it stops one
 #     (parallelism: 1, order: start-first);
-#   - Postgres, the backend, Caddy, the poller, the migration or the publish
-#     step lacks a read-only root filesystem, cap_drop: [ALL], a memory limit
-#     or a limit on processes;
-#   - a service of a main stack or a job is on other networks than those
-#     listed below, or names none, or a network of the site is attachable;
-#   - the data network or the publish step's is not internal;
+#   - Postgres, the backend, Caddy, the poller, the migration, the publish
+#     step or a service of monitoring's lacks a read-only root filesystem,
+#     cap_drop: [ALL], a memory limit or a limit on processes;
+#   - a service of a main stack, a job or monitoring is on other networks than
+#     those listed below, or names none, or a network of theirs is attachable;
+#   - the data network, the publish step's or one of monitoring's own is not
+#     internal;
 #   - the migration stacks differ at all;
 #   - a public stack, or monitoring's (monitoring.yaml), rendered as
 #     production with the example values, does not render or holds the
@@ -208,9 +209,21 @@ for files in "postgres.yaml stack.yaml stack.public.yaml" "migrate.yaml" "publis
   fi
 done
 
-if ! render local monitoring.yaml monitoring.local.yaml >/dev/null; then
-  fail "monitoring.yaml with monitoring.local.yaml does not render"
-fi
+# Monitoring's stack, alone and with local staging's differences, which may
+# add to a service. A rendering that fails is not flattened: that would end
+# the script with no message.
+for files in "monitoring.yaml" "monitoring.yaml monitoring.local.yaml"; do
+  name=${files/ / with }
+  # shellcheck disable=SC2086 # one argument for each file
+  if ! rendered=$(render local $files); then
+    fail "$name does not render"
+    continue
+  fi
+  flat=$(flatten <<<"$rendered")
+  for service in loki alloy grafana; do hardened "$name" "$service" "$flat"; done
+  networks_are "$name" "$flat" "loki default loki" "alloy default" "grafana grafana loki"
+  for network in default loki; do internal_is "$name" "$flat" "$network"; done
+done
 
 # Every value of a public environment must come from its file of values.
 for name in "${site_values[@]}"; do

@@ -3,8 +3,11 @@
 package stagingcheck
 
 import (
+	"bytes"
+	"context"
+	"errors"
 	"net/http"
-	"strings"
+	"os/exec"
 	"testing"
 	"time"
 )
@@ -46,13 +49,25 @@ func TestMonitoringLogsWhenNotRunning(t *testing.T) {
 	monDown(t)
 	for _, arg := range []string{"backend", `{service="caddy"}`} {
 		r := runMonitoring(t, time.Minute, "local", "logs", arg)
-		if r.code == 0 {
-			t.Errorf("logs %s exited 0 with monitoring stopped", arg)
-		}
-		if !strings.Contains(strings.ToLower(r.all()), "not running") {
-			t.Errorf("logs %s does not say that monitoring is not running:\n%s", arg, r.all())
-		}
+		requireNotRunning(t, "logs "+arg, r.code, r.stdout, r.stderr)
 	}
+}
+
+func TestMonitoringLogsThroughTheDeployerWhenNotRunning(t *testing.T) {
+	monDown(t)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "docker",
+		deployerArgs(t, []string{"--rm"}, nil, "monitoring", "local", "logs", "backend")...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	cmd.WaitDelay = 5 * time.Second
+	err := cmd.Run()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) {
+		t.Fatalf("the deployer's logs with monitoring down: %v, want exit 1\n%s", err, stderr.String())
+	}
+	requireNotRunning(t, "logs through the deployer", exit.ExitCode(), stdout.String(), stderr.String())
 }
 
 // Criterion 20.
