@@ -80,7 +80,7 @@ func startFixture(ctx context.Context, tx pgx.Tx, at time.Time) (storage.Game, e
 	if err != nil {
 		return storage.Game{}, fmt.Errorf("making the fixture's pregame: %w", err)
 	}
-	g, err := storage.CreateGame(ctx, tx, "fixture", pregame)
+	g, err := storage.CreateGame(ctx, tx, "fixture", "", pregame)
 	if err != nil {
 		return storage.Game{}, fmt.Errorf("creating the fixture's game: %w", err)
 	}

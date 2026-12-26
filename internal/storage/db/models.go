@@ -401,6 +401,12 @@ type Game struct {
 	CreatedAt pgtype.Timestamptz
 	StartedAt pgtype.Timestamptz
 	EndedAt   pgtype.Timestamptz
+	JoinCode  pgtype.Text
+}
+
+type GameEntry struct {
+	GameID int64
+	UserID int64
 }
 
 type GameResult struct {

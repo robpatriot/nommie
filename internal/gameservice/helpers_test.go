@@ -133,7 +133,7 @@ func (e *env) makeAdmin(id engine.PlayerID) {
 func (e *env) pregame() (storage.GameID, engine.PlayerID) {
 	e.t.Helper()
 	host := e.user()
-	created, err := e.svc.CreateGame(e.t.Context(), host, "table")
+	created, err := e.svc.CreateGame(e.t.Context(), host, "table", false)
 	if err != nil {
 		e.t.Fatalf("creating a game: %v", err)
 	}

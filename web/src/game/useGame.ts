@@ -1,6 +1,7 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { useServices } from "../app/services";
 import type { Displayed } from "../live/display";
+import type { EntryState } from "../live/entry";
 import type { Move, PendingMove } from "../live/pendingMove";
 import type { RoomAction } from "../live/roomActions";
 
@@ -91,4 +92,42 @@ export function useActions(gameId: bigint): {
     [games, gameId],
   );
   return { action, run };
+}
+
+/**
+ * The giving of a locked game's code, and the way to give one. A code the
+ * address came with is given by itself if the game turns out to be locked.
+ * The game is held while a component uses this, as with `useDisplayed`.
+ */
+export function useEntry(
+  gameId: bigint,
+  offered: string | null,
+): {
+  readonly entry: EntryState;
+  readonly enter: (code: string) => void;
+} {
+  const { games } = useServices();
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const { entry } = games.take(gameId);
+      const unsubscribe = entry.subscribe(listener);
+      return () => {
+        unsubscribe();
+        games.release(gameId);
+      };
+    },
+    [games, gameId],
+  );
+  const entry = useSyncExternalStore(subscribe, () => games.entry(gameId));
+  // After the subscription, whose effect takes the game.
+  useEffect(() => {
+    if (offered !== null) games.offer(gameId, offered);
+  }, [games, gameId, offered]);
+  const enter = useCallback(
+    (code: string) => {
+      games.enter(gameId, code);
+    },
+    [games, gameId],
+  );
+  return { entry, enter };
 }

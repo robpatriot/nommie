@@ -276,7 +276,9 @@ type LobbyGame struct {
 	// How the caller may take a seat. Set only in games_to_join.
 	Join JoinOption `protobuf:"varint,6,opt,name=join,proto3,enum=nommie.v1.JoinOption" json:"join,omitempty"`
 	// When the game was created, which never changes.
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Whether the game is locked: it opens only to people with its code.
+	Locked        bool `protobuf:"varint,8,opt,name=locked,proto3" json:"locked,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -358,6 +360,13 @@ func (x *LobbyGame) GetCreatedAt() *timestamppb.Timestamp {
 		return x.CreatedAt
 	}
 	return nil
+}
+
+func (x *LobbyGame) GetLocked() bool {
+	if x != nil {
+		return x.Locked
+	}
+	return false
 }
 
 type LobbyHeartbeat struct {
@@ -668,7 +677,7 @@ const file_nommie_v1_lobby_proto_rawDesc = "" +
 	"\x05token\x18\x04 \x01(\tR\x05token\x12-\n" +
 	"\x13games_to_join_total\x18\x05 \x01(\x05R\x10gamesToJoinTotal\x12/\n" +
 	"\x14games_to_watch_total\x18\x06 \x01(\x05R\x11gamesToWatchTotal\x12(\n" +
-	"\x10free_seats_total\x18\a \x01(\x05R\x0efreeSeatsTotal\"\x85\x02\n" +
+	"\x10free_seats_total\x18\a \x01(\x05R\x0efreeSeatsTotal\"\x9d\x02\n" +
 	"\tLobbyGame\x12\x17\n" +
 	"\agame_id\x18\x01 \x01(\x03R\x06gameId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -678,7 +687,8 @@ const file_nommie_v1_lobby_proto_rawDesc = "" +
 	"\x05seats\x18\x05 \x03(\v2\x13.nommie.v1.OccupantR\x05seats\x12)\n" +
 	"\x04join\x18\x06 \x01(\x0e2\x15.nommie.v1.JoinOptionR\x04join\x129\n" +
 	"\n" +
-	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"&\n" +
+	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x16\n" +
+	"\x06locked\x18\b \x01(\bR\x06locked\"&\n" +
 	"\x0eLobbyHeartbeat\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"V\n" +
 	"\x18ListFinishedGamesRequest\x12\x1b\n" +

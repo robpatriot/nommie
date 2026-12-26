@@ -100,7 +100,8 @@
       "host": "Hôte",
       "created": "Créée",
       "freeSeat": "Place libre",
-      "aiSeat": "Aucune place n’est libre. Rejoindre prend la place d’un joueur IA."
+      "aiSeat": "Aucune place n’est libre. Rejoindre prend la place d’un joueur IA.",
+      "locked": "Verrouillée"
     },
     "time": {
       "justNow": "à l’instant",
@@ -126,7 +127,9 @@
       "helper": "Laissée vide, la partie porte le nom de son hôte.",
       "cancel": "Annuler",
       "create": "Créer la partie",
-      "creating": "Création…"
+      "creating": "Création…",
+      "locked": "Exiger un code d’accès",
+      "lockedHelper": "Seules les personnes ayant le code pourront regarder ou rejoindre. Votre lien d’invitation le contient."
     }
   },
   "startFailed": {
@@ -159,7 +162,14 @@
   "game": {
     "notFound": "Cette partie n’existe pas, ou a été supprimée.",
     "unknown": "Cette partie ne peut pas être affichée. Rechargez la page pour réessayer.",
-    "lobby": "Aller au hall"
+    "lobby": "Aller au hall",
+    "locked": {
+      "title": "Cette partie est verrouillée",
+      "description": "Il vous faut son code pour la regarder ou la rejoindre. Demandez-le à quelqu’un de la table.",
+      "code": "Code d’accès",
+      "enter": "Entrer",
+      "entering": "Entrée…"
+    }
   },
   "gameOver": {
     "kicker": "Partie terminée",
@@ -257,6 +267,10 @@
       "none": "Aucun joueur IA pour l’instant.",
       "open": "{n, plural, =0 {Toutes les places sont prises} one {# place libre en attente d’un joueur} other {# places libres en attente de joueurs}}",
       "notHost": "L’hôte configure les joueurs IA de cette partie."
+    },
+    "code": {
+      "title": "Code d’accès",
+      "description": "Il est nécessaire pour regarder ou rejoindre. Le lien d’invitation le contient."
     }
   },
   "room": {
@@ -309,7 +323,8 @@
       "pauseMs": "Durée de pause enregistrée",
       "pauseBetweenTricks": "Pause après chaque pli enregistrée",
       "pauseAtRoundEnd": "Pause en fin de manche enregistrée"
-    }
+    },
+    "codeNotCopied": "Impossible de copier le lien. Partagez l’adresse de cette page et le code {code}."
   },
   "table": {
     "seats": "Joueurs",
@@ -458,7 +473,9 @@
     "INVALID_CURSOR": "Cette liste a changé. Rechargez-la pour reprendre depuis le début.",
     "NETWORK_ERROR": "Connexion impossible. Vérifiez votre connexion et réessayez.",
     "UNKNOWN": "Une erreur s’est produite.",
-    "CLIENT_TOO_OLD": "Cette page n’est plus à jour. Rechargez-la pour continuer."
+    "CLIENT_TOO_OLD": "Cette page n’est plus à jour. Rechargez-la pour continuer.",
+    "GAME_LOCKED": "Cette partie est verrouillée. Il vous faut son code pour l’ouvrir.",
+    "WRONG_JOIN_CODE": "Ce code n’est pas le bon"
   },
   "settings": {
     "title": "Paramètres",
@@ -702,7 +719,7 @@
       },
       "invite": {
         "title": "Inviter des amis",
-        "description": "Dans une partie qui n’a pas commencé, appuyez sur <b>{copy}</b> et envoyez le lien à vos amis. En l’ouvrant, ils arrivent directement dans la partie et peuvent s’asseoir."
+        "description": "Dans une partie qui n’a pas commencé, appuyez sur <b>{copy}</b> et envoyez le lien à vos amis. En l’ouvrant, ils arrivent directement dans la partie et peuvent s’asseoir. Une partie peut être verrouillée 🔒 à sa création : seules les personnes ayant son code peuvent alors l’ouvrir, et le lien contient ce code."
       },
       "startingGame": {
         "title": "Commencer la partie",
@@ -789,7 +806,7 @@
       },
       "spectators": {
         "title": "Regarder des parties",
-        "description": "Vous pouvez regarder n’importe quelle partie en spectateur sans y jouer. 👁️ En spectateur, vous voyez les cartes jouées dans les plis et l’état de la partie, mais pas les cartes en main des joueurs, et vous ne pouvez ni enchérir ni jouer. Les spectateurs peuvent partir à tout moment sans gêner la partie."
+        "description": "Vous pouvez regarder n’importe quelle partie en spectateur sans y jouer. Une partie verrouillée 🔒 demande d’abord son code. 👁️ En spectateur, vous voyez les cartes jouées dans les plis et l’état de la partie, mais pas les cartes en main des joueurs, et vous ne pouvez ni enchérir ni jouer. Les spectateurs peuvent partir à tout moment sans gêner la partie."
       },
       "gameOver": {
         "title": "Fin de partie",

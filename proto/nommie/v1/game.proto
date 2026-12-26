@@ -148,6 +148,9 @@ message GameSnapshot {
     PlayingState playing = 8;
     FinishedState finished = 9;
   }
+  // The code that opens the game to others. Set only when the game is
+  // locked and not finished, for a viewer playing a seat in it.
+  string join_code = 10;
 }
 
 // JoinOption says how a viewer with no seat may take one.

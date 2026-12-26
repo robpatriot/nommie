@@ -67,6 +67,7 @@ export function GameCard({
         </div>
         <div className={styles.labels}>
           {turn && <span className={styles.turn}>{t("yourTurn")}</span>}
+          {game.locked && <span className={styles.badge}>{t("locked")}</span>}
           <span className={styles.badge} data-started={game.started}>
             {game.started ? t("inProgress") : t("notStarted")}
           </span>

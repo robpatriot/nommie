@@ -32,7 +32,7 @@ func (e *env) createGames(user engine.PlayerID, n int) []storage.GameID {
 	e.t.Helper()
 	ids := make([]storage.GameID, n)
 	for i := range ids {
-		created, err := e.svc.CreateGame(e.t.Context(), user, "table")
+		created, err := e.svc.CreateGame(e.t.Context(), user, "table", false)
 		if err != nil {
 			e.t.Fatalf("creating game %d of %d: %v", i+1, n, err)
 		}
@@ -112,7 +112,7 @@ func (e *env) rows() (games, seats int) {
 func (e *env) requireCreateRefused(user engine.PlayerID) {
 	e.t.Helper()
 	games, seats := e.rows()
-	created, err := e.svc.CreateGame(e.t.Context(), user, "one more")
+	created, err := e.svc.CreateGame(e.t.Context(), user, "one more", false)
 	requireTooMany(e.t, err)
 	if created != (gameservice.Created{}) {
 		e.t.Fatalf("a refused create returned %+v", created)
@@ -203,7 +203,7 @@ func TestOtherRefusalsComeBeforeTheLiveLimit(t *testing.T) {
 	e.requireLive(user, liveLimit)
 
 	for _, name := range []string{strings.Repeat("n", gameservice.MaxNameLength+1), "a\x00b"} {
-		_, err := e.svc.CreateGame(t.Context(), user, name)
+		_, err := e.svc.CreateGame(t.Context(), user, name, false)
 		var invalid gameservice.InvalidNameError
 		if !errors.As(err, &invalid) && !errors.Is(err, nametext.ErrHidden) {
 			t.Errorf("creating with name %q: got %v, want the name refused", name, err)
@@ -394,7 +394,7 @@ func TestTwoRequestsAtOnceCannotPassTheLiveLimit(t *testing.T) {
 		return request{
 			send: func() error {
 				var err error
-				created, err = e.svc.CreateGame(e.t.Context(), user, "at once")
+				created, err = e.svc.CreateGame(e.t.Context(), user, "at once", false)
 				return err
 			},
 			undo: func() {

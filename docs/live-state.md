@@ -11,8 +11,9 @@ current over the API's streams, and what it shows when it cannot. The code is in
   connection and the latest state. Components subscribe to it with
   `useSyncExternalStore`; no component opens a stream.
   - `watchGame(api, gameId, deps)` keeps one game over `WatchGame`. Its
-    state is `loading`, `ready` with the latest snapshot, `deleted` or
-    `notFound`.
+    state is `loading`, `ready` with the latest snapshot, `deleted`,
+    `notFound` or `locked`: the viewer must give the game's code first.
+    `locked` closes the stream, and `reopen` opens another, from no version.
   - `createLiveUser(api, deps, onAccount)` keeps the games waiting on the
     user over `WatchUser`, and hands each `account` message to
     `onAccount`: `createApp` replaces the session's user and the
@@ -42,11 +43,15 @@ current over the API's streams, and what it shows when it cannot. The code is in
 - Only the server writes this state. A snapshot replaces the game only if
   its version is higher than the one held; a list replaces the one held
   whenever it arrives.
+- **A locked game's code** is given through `createEntry` (`entry.ts`), held
+  by the registry beside the game, and reopens the stream when it is right.
+  It is outside React so that the code of an address is given once, whatever
+  mounts twice. Components reach it with `useEntry(gameId, offered)`.
 - `games.ready(gameId)` resolves with the first snapshot of a game being
-  used, or with null once it is found to be deleted or missing, or is
+  used, with `"locked"`, or with null once it is found to be deleted or missing, or is
   closed. The lobby's actions wait on it (`docs/lobby.md`).
 - `close()` closes the stream and stops every retry. The game and the
-  session are the only final states: a deleted or missing game, and being
+  session are the only final states: a deleted, missing or locked game, and being
   signed out or refused as too old (`CLIENT_TOO_OLD`), which the session
   reacts to (`docs/web-app.md`).
 

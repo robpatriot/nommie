@@ -18,6 +18,8 @@ type ListedGame struct {
 	ID      GameID
 	Name    string
 	Started bool
+	// Locked says that the game opens only to people with its code.
+	Locked bool
 	// Created is when the game was created, which never changes.
 	Created time.Time
 	// Host is zero when nobody holds the host's powers.
@@ -45,6 +47,7 @@ func LobbyGames(ctx context.Context, conn Conn) ([]ListedGame, error) {
 				ID:      GameID(row.ID),
 				Name:    row.Name,
 				Started: row.Phase != db.GamePhasePregame,
+				Locked:  row.Locked,
 				Created: row.CreatedAt.Time,
 				Host:    engine.PlayerID(row.HostID.Int64),
 				Names:   map[engine.PlayerID]string{},

@@ -94,6 +94,11 @@ enum ErrorCode {
   // The display name or the game's name stacks more accents or other
   // combining marks on one character than a name may.
   ERROR_CODE_NAME_STACKED_MARKS = 33;
+  // The game is locked, and the caller has neither a seat in it nor given its
+  // code.
+  ERROR_CODE_GAME_LOCKED = 34;
+  // The code is not the locked game's.
+  ERROR_CODE_WRONG_JOIN_CODE = 35;
 }
 
 // ErrorDetail is carried in the details of every error the server's own code

@@ -106,12 +106,12 @@ func gameServiceDescriptor() protoreflect.ServiceDescriptor {
 	return nommiev1.File_nommie_v1_game_service_proto.Services().ByName("GameService")
 }
 
-// Every call of the service is either one of the four that carry no version
+// Every call of the service is either one of the five that carry no version
 // or has a line in the table of actions.
 func TestEveryActionOfTheServiceIsInTheTable(t *testing.T) {
 	t.Parallel()
 	g := newGameEnv(t)
-	listed := map[string]bool{"CreateGame": true, "GetGame": true, "WatchGame": true, "ListAIPlayers": true}
+	listed := map[string]bool{"CreateGame": true, "GetGame": true, "WatchGame": true, "ListAIPlayers": true, "EnterGame": true}
 	for _, a := range g.gameActions(0) {
 		if listed[a.name] {
 			t.Errorf("%s is listed twice", a.name)

@@ -19,7 +19,7 @@ func TestCreateGameSeatsTheHostInSeatZero(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	host := e.user()
-	created, err := e.svc.CreateGame(t.Context(), host, "  Friday night  ")
+	created, err := e.svc.CreateGame(t.Context(), host, "  Friday night  ", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestCreateGameNameLength(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			host := e.user()
-			created, err := e.svc.CreateGame(t.Context(), host, tc.input)
+			created, err := e.svc.CreateGame(t.Context(), host, tc.input, false)
 			if tc.invalid {
 				var inv gameservice.InvalidNameError
 				if !errors.As(err, &inv) {

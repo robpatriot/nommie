@@ -100,7 +100,8 @@
       "host": "Host",
       "created": "Created",
       "freeSeat": "Free seat",
-      "aiSeat": "No seat is free. Joining takes the place of an AI player."
+      "aiSeat": "No seat is free. Joining takes the place of an AI player.",
+      "locked": "Locked"
     },
     "time": {
       "justNow": "just now",
@@ -126,7 +127,9 @@
       "helper": "Left blank, the game is named after its host.",
       "cancel": "Cancel",
       "create": "Create game",
-      "creating": "Creating…"
+      "creating": "Creating…",
+      "locked": "Require a join code",
+      "lockedHelper": "Only people with the code can watch or join. It goes with your invite link."
     }
   },
   "startFailed": {
@@ -159,7 +162,14 @@
   "game": {
     "notFound": "This game doesn’t exist, or has been deleted.",
     "unknown": "This game can’t be shown. Reload the page to try again.",
-    "lobby": "Go to the lobby"
+    "lobby": "Go to the lobby",
+    "locked": {
+      "title": "This game is locked",
+      "description": "You need its code to watch or join. Ask someone at the table for it.",
+      "code": "Join code",
+      "enter": "Enter",
+      "entering": "Entering…"
+    }
   },
   "gameOver": {
     "kicker": "Game complete",
@@ -257,6 +267,10 @@
       "none": "No AI players yet.",
       "open": "{n, plural, =0 {All seats filled} one {# open seat waiting for a player} other {# open seats waiting for players}}",
       "notHost": "The host is configuring AI players for this game."
+    },
+    "code": {
+      "title": "Join code",
+      "description": "People need this to watch or join. The invite link carries it."
     }
   },
   "room": {
@@ -309,7 +323,8 @@
       "pauseMs": "Pause length saved",
       "pauseBetweenTricks": "Pause after each trick saved",
       "pauseAtRoundEnd": "Pause at round end saved"
-    }
+    },
+    "codeNotCopied": "Couldn’t copy the link. Share this page’s address and the code {code}."
   },
   "table": {
     "seats": "Players",
@@ -458,7 +473,9 @@
     "INVALID_CURSOR": "This list has changed. Reload it to start again from the top.",
     "NETWORK_ERROR": "Couldn’t connect. Check your connection and try again.",
     "UNKNOWN": "Something went wrong.",
-    "CLIENT_TOO_OLD": "This page is out of date. Reload it to carry on."
+    "CLIENT_TOO_OLD": "This page is out of date. Reload it to carry on.",
+    "GAME_LOCKED": "This game is locked. You need its code to open it.",
+    "WRONG_JOIN_CODE": "That code isn’t right"
   },
   "settings": {
     "title": "Settings",
@@ -698,11 +715,11 @@
       "description": "From the lobby to the first card:",
       "lobby": {
         "title": "The Lobby",
-        "description": "The lobby is home base 🏠. Press <b>{create}</b> to set up a table of your own, <b>{join}</b> a game that has a free seat, or <b>{watch}</b> any game in progress. Your own games are under <b>{mine}</b>, and your recently finished games are further down."
+        "description": "The lobby is home base 🏠. Press <b>{create}</b> to set up a table of your own, <b>{join}</b> a game that has a free seat, or <b>{watch}</b> a game in progress. Your own games are under <b>{mine}</b>, and your recently finished games are further down."
       },
       "invite": {
         "title": "Inviting Friends",
-        "description": "In a game that hasn’t started yet, press <b>{copy}</b> and send the link to your friends. Opening it takes them straight to the game, where they can take a seat."
+        "description": "In a game that hasn’t started yet, press <b>{copy}</b> and send the link to your friends. Opening it takes them straight to the game, where they can take a seat. A game can be locked 🔒 when it’s created: then only people with its code can open it, and the link carries the code."
       },
       "startingGame": {
         "title": "Starting the Game",
@@ -789,7 +806,7 @@
       },
       "spectators": {
         "title": "Spectating Games",
-        "description": "You can watch any game as a spectator without joining as a player. 👁️ As a spectator, you can see the cards as they are played in tricks and the game state, but you cannot see cards in players’ hands and you cannot take part in bidding or playing. Spectators can leave at any time without affecting the game."
+        "description": "You can watch any game as a spectator without joining as a player. A locked game 🔒 needs its code first. 👁️ As a spectator, you can see the cards as they are played in tricks and the game state, but you cannot see cards in players’ hands and you cannot take part in bidding or playing. Spectators can leave at any time without affecting the game."
       },
       "gameOver": {
         "title": "Game Over",

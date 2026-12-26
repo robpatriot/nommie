@@ -55,6 +55,10 @@ func gameError(err error) error {
 	case errors.As(err, new(gameservice.TooManyGamesError)):
 		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_TOO_MANY_GAMES,
 			"limit", strconv.Itoa(gameservice.MaxLiveGames))
+	case errors.Is(err, gameservice.ErrLocked):
+		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_GAME_LOCKED)
+	case errors.Is(err, gameservice.ErrWrongCode):
+		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_WRONG_JOIN_CODE)
 	case errors.Is(err, gameservice.ErrNotHost):
 		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_NOT_HOST)
 	case errors.As(err, &over):

@@ -104,7 +104,8 @@ finished games. `AdminService` holds what an admin uses to run the site:
 - **Every action on an existing game carries the version it was based on.**
   The game service refuses it with `VERSION_CONFLICT` if the game has moved
   on, and with `VALIDATION_ERROR` for the field `version` if it carries
-  none. `CreateGame`, `GetGame` and `WatchGame` carry no version to check.
+  none. `CreateGame`, `EnterGame`, `GetGame` and `WatchGame` carry no version
+  to check.
 - **An action answers with the game's new version and nothing of its
   state.** `GetGame` returns the state, and `WatchGame` sends it after every
   change, the caller's own included. An action that changed nothing, such
@@ -115,7 +116,7 @@ finished games. `AdminService` holds what an admin uses to run the site:
   `leave_deletes_game`, which the engine works out.
 - **`GetGame` returns a `GameSnapshot`:** the game as the caller may see it,
   built from the engine's view and nothing else. Anyone signed in may view
-  any game. Only a caller playing a seat is shown a hand, and only their
+  a game that is not locked ("Locked games" below). Only a caller playing a seat is shown a hand, and only their
   own. The choices open to the caller are in the snapshot, set only when it
   is their turn: the bids with the reason any is refused, the trumps, the
   playable cards.
@@ -204,6 +205,21 @@ finished games. `AdminService` holds what an admin uses to run the site:
   user's settings start as the defaults stored in the schema
   (`user_settings`). Each open page of the person hears of a change on the
   user stream.
+- **Locked games.** `CreateGame` with `locked` set makes a game that opens
+  only to people with its code (`docs/table-rules.md`, "Locked games").
+  `GetGame`, `WatchGame`, `JoinGame` and `TakeAISeat` refuse anyone else with
+  `GAME_LOCKED`: the last two after the version is checked and before the
+  rules. `EnterGame` gives the code, its white space and case ignored, and
+  the server remembers it for that person and game (`game_entries`); a wrong
+  one is refused with `WRONG_JOIN_CODE`. For a caller who may view the game
+  already it changes nothing, whatever the code. The code is four characters
+  without `I`, `O`, `0` and `1`, the first a letter, so that no code in an
+  address reads as a number. A snapshot holds it in `join_code` for a viewer
+  playing a seat, until the game is finished. `RemovePlayer` on a locked game
+  changes the code and forgets that the person gave it. Guesses have no limit
+  beyond the one on calls. The game service decides all this and not the
+  engine, which knows nothing of locks. An error never holds a code, since
+  errors are logged.
 - **Deleting a game.** The host may delete a game that is not
   finished; `DeleteGame` then removes everything stored for it. An
   admin may delete any game in any state. The host's rule is applied
@@ -341,6 +357,7 @@ holds it.
 | No such user | `USER_NOT_FOUND{user_id}` | `not_found` |
 | The game moved on since the version sent | `VERSION_CONFLICT` | `aborted` |
 | The caller is not who may do this | `NOT_HOST`, `NOT_SEATED`, `NOT_ADMIN` | `permission_denied` |
+| The game is locked and the caller may not open it, or the code is wrong | `GAME_LOCKED`, `WRONG_JOIN_CODE` | `permission_denied` |
 | The page sent a compatibility number lower than the server's, or none | `CLIENT_TOO_OLD{sent, required}` | `failed_precondition` |
 | The rules refuse the action as things stand | the codes below | `failed_precondition` |
 

@@ -547,6 +547,11 @@ func digest(game storage.ListedGame) [sha256.Size]byte {
 	} else {
 		writeInt(h, 0)
 	}
+	if game.Locked {
+		writeInt(h, 1)
+	} else {
+		writeInt(h, 0)
+	}
 	writeInt(h, int64(game.Host))
 	for _, occupant := range game.Seats {
 		switch o := occupant.(type) {

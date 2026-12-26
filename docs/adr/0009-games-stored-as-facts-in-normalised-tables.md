@@ -1,6 +1,6 @@
 # 9. Games are stored as facts, in normalised tables
 
-Status: accepted, on 2026-12-13
+Status: accepted, on 2026-12-13; amended on 2026-12-26
 
 ## Context
 Postgres is the only store, and a server process holds no game between
@@ -30,8 +30,8 @@ game with a query for each trick.
 - **Trimming finished games** to their scores, or to their bids and
   scores. Rows can be removed later and never recovered, so they stay
   until size is a problem.
-- **A rules version and a visibility column on each game.** Either can be
-  added later with one value for every game that exists.
+- **A rules version on each game.** It can be added later with one value for
+  every game that exists.
 - **Deleting a user's seats with the user.** It would rewrite finished
   games.
 

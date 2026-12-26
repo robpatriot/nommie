@@ -67,7 +67,8 @@ type Limits struct {
 
 // Games is what the API asks of the game service, which is one.
 type Games interface {
-	CreateGame(ctx context.Context, host engine.PlayerID, name string) (gameservice.Created, error)
+	CreateGame(ctx context.Context, host engine.PlayerID, name string, locked bool) (gameservice.Created, error)
+	Enter(ctx context.Context, id storage.GameID, player engine.PlayerID, code string) error
 	ChangeTable(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.TableAction, at time.Time) (gameservice.Change, error)
 	Move(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, action engine.Action, at time.Time) (gameservice.Change, error)
 	Delete(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, at time.Time) (gameservice.Change, error)

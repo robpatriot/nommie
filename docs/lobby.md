@@ -46,8 +46,8 @@ is in `docs/live-state.md`; the finished games are in `docs/history.md`.
 ## A card
 
 - An `article` named by the game's name, its heading, with "Game 12" above
-  it and a badge, "Not started" or "In progress". Its controls are inside
-  it.
+  it and a badge, "Not started" or "In progress", with "Locked" before it on
+  a locked game. Its controls are inside it.
 - **Four tiles,** four across where they fit and else two by two: "Players"
   (the seats a person or an AI player holds, "3 / 4"), "Seats open", "Host"
   (the host's name as their seat shows it, with the "you" marker when it is the person,
@@ -89,7 +89,8 @@ own message.
 
 ## Creating a game
 
-"Create game" opens a modal dialog with a name field, the focus in it. The
+"Create game" opens a modal dialog with a name field, the focus in it, and
+the checkbox "Require a join code", off at first, which locks the game. The
 name is sent as typed, empty included: its rules are the server's, which
 names a blank one after the host, in English whatever the page's language,
 so the dialog says only that. The call is made once however often the form
@@ -129,6 +130,10 @@ card, decides:
   nothing, and the page goes to the game, when the person is already
   seated; nothing, and the notice that the game is no longer open to join,
   when it is full or started.
+- **A locked game** the person may not open yet: "Join" calls nothing, and
+  the page goes to the game, which asks for the code (`docs/game-room.md`,
+  "A locked game"). Taking a seat is then a press there. The card cannot know
+  this beforehand, since the lists say only that a game is locked.
 - **Rejoin:** `TakeSeatBack` when the seat can be taken back; otherwise
   nothing, and the page goes to the game.
 - **Delete** opens the room's dialog ("Delete this game?") and the game's

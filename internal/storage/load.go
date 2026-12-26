@@ -55,7 +55,7 @@ func load(rows gameRows) (Game, error) {
 	if err != nil {
 		return Game{}, fmt.Errorf("loading game %d: %w", row.ID, err)
 	}
-	return Game{ID: GameID(row.ID), Name: row.Name, Version: row.Version, State: state}, nil
+	return Game{ID: GameID(row.ID), Name: row.Name, Version: row.Version, JoinCode: row.JoinCode.String, State: state}, nil
 }
 
 func loadState(rows gameRows) (engine.State, error) {

@@ -28,6 +28,21 @@ func (q *Queries) CountLiveGames(ctx context.Context, userID pgtype.Int8) (int64
 	return count, err
 }
 
+const DeleteEntry = `-- name: DeleteEntry :exec
+DELETE FROM game_entries
+WHERE game_id = $1 AND user_id = $2
+`
+
+type DeleteEntryParams struct {
+	GameID int64
+	UserID int64
+}
+
+func (q *Queries) DeleteEntry(ctx context.Context, arg DeleteEntryParams) error {
+	_, err := q.db.Exec(ctx, DeleteEntry, arg.GameID, arg.UserID)
+	return err
+}
+
 const DeleteGame = `-- name: DeleteGame :execrows
 DELETE FROM games
 WHERE id = $1
@@ -75,18 +90,19 @@ func (q *Queries) DeleteSeats(ctx context.Context, gameID int64) ([]DeleteSeatsR
 }
 
 const GetGame = `-- name: GetGame :one
-SELECT id, name, seed, host_id, phase, version
+SELECT id, name, seed, host_id, phase, version, join_code
 FROM games
 WHERE id = $1
 `
 
 type GetGameRow struct {
-	ID      int64
-	Name    string
-	Seed    []byte
-	HostID  pgtype.Int8
-	Phase   GamePhase
-	Version int64
+	ID       int64
+	Name     string
+	Seed     []byte
+	HostID   pgtype.Int8
+	Phase    GamePhase
+	Version  int64
+	JoinCode pgtype.Text
 }
 
 func (q *Queries) GetGame(ctx context.Context, id int64) (GetGameRow, error) {
@@ -99,21 +115,58 @@ func (q *Queries) GetGame(ctx context.Context, id int64) (GetGameRow, error) {
 		&i.HostID,
 		&i.Phase,
 		&i.Version,
+		&i.JoinCode,
 	)
 	return i, err
 }
 
+const HasEntry = `-- name: HasEntry :one
+SELECT EXISTS (
+    SELECT 1 FROM game_entries
+    WHERE game_id = $1 AND user_id = $2
+)
+`
+
+type HasEntryParams struct {
+	GameID int64
+	UserID int64
+}
+
+func (q *Queries) HasEntry(ctx context.Context, arg HasEntryParams) (bool, error) {
+	row := q.db.QueryRow(ctx, HasEntry, arg.GameID, arg.UserID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const InsertEntry = `-- name: InsertEntry :exec
+INSERT INTO game_entries (game_id, user_id)
+VALUES ($1, $2)
+ON CONFLICT DO NOTHING
+`
+
+type InsertEntryParams struct {
+	GameID int64
+	UserID int64
+}
+
+func (q *Queries) InsertEntry(ctx context.Context, arg InsertEntryParams) error {
+	_, err := q.db.Exec(ctx, InsertEntry, arg.GameID, arg.UserID)
+	return err
+}
+
 const InsertGame = `-- name: InsertGame :one
-INSERT INTO games (name, seed, host_id, phase)
-VALUES ($1, $2, $3, $4)
+INSERT INTO games (name, seed, host_id, phase, join_code)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING id
 `
 
 type InsertGameParams struct {
-	Name   string
-	Seed   []byte
-	HostID pgtype.Int8
-	Phase  GamePhase
+	Name     string
+	Seed     []byte
+	HostID   pgtype.Int8
+	Phase    GamePhase
+	JoinCode pgtype.Text
 }
 
 func (q *Queries) InsertGame(ctx context.Context, arg InsertGameParams) (int64, error) {
@@ -122,6 +175,7 @@ func (q *Queries) InsertGame(ctx context.Context, arg InsertGameParams) (int64, 
 		arg.Seed,
 		arg.HostID,
 		arg.Phase,
+		arg.JoinCode,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -279,6 +333,7 @@ func (q *Queries) ListFinishedGames(ctx context.Context, arg ListFinishedGamesPa
 
 const ListLobbyGames = `-- name: ListLobbyGames :many
 SELECT g.id, g.name, g.phase, g.host_id, g.created_at,
+       (g.join_code IS NOT NULL)::boolean AS locked,
        s.seat, s.kind, s.user_id, s.joined, s.ai_personality, s.ai_difficulty, s.ai_name,
        u.display_name
 FROM games g
@@ -294,6 +349,7 @@ type ListLobbyGamesRow struct {
 	Phase         GamePhase
 	HostID        pgtype.Int8
 	CreatedAt     pgtype.Timestamptz
+	Locked        bool
 	Seat          int16
 	Kind          OccupantKind
 	UserID        pgtype.Int8
@@ -322,6 +378,7 @@ func (q *Queries) ListLobbyGames(ctx context.Context) ([]ListLobbyGamesRow, erro
 			&i.Phase,
 			&i.HostID,
 			&i.CreatedAt,
+			&i.Locked,
 			&i.Seat,
 			&i.Kind,
 			&i.UserID,
@@ -458,19 +515,20 @@ func (q *Queries) ListWaitingGames(ctx context.Context, userID pgtype.Int8) ([]i
 }
 
 const LockGame = `-- name: LockGame :one
-SELECT id, name, seed, host_id, phase, version
+SELECT id, name, seed, host_id, phase, version, join_code
 FROM games
 WHERE id = $1
 FOR UPDATE
 `
 
 type LockGameRow struct {
-	ID      int64
-	Name    string
-	Seed    []byte
-	HostID  pgtype.Int8
-	Phase   GamePhase
-	Version int64
+	ID       int64
+	Name     string
+	Seed     []byte
+	HostID   pgtype.Int8
+	Phase    GamePhase
+	Version  int64
+	JoinCode pgtype.Text
 }
 
 func (q *Queries) LockGame(ctx context.Context, id int64) (LockGameRow, error) {
@@ -483,6 +541,7 @@ func (q *Queries) LockGame(ctx context.Context, id int64) (LockGameRow, error) {
 		&i.HostID,
 		&i.Phase,
 		&i.Version,
+		&i.JoinCode,
 	)
 	return i, err
 }
@@ -508,6 +567,22 @@ func (q *Queries) RenameGame(ctx context.Context, arg RenameGameParams) (int64, 
 	var version int64
 	err := row.Scan(&version)
 	return version, err
+}
+
+const SetJoinCode = `-- name: SetJoinCode :exec
+UPDATE games
+SET join_code = $2
+WHERE id = $1
+`
+
+type SetJoinCodeParams struct {
+	ID       int64
+	JoinCode pgtype.Text
+}
+
+func (q *Queries) SetJoinCode(ctx context.Context, arg SetJoinCodeParams) error {
+	_, err := q.db.Exec(ctx, SetJoinCode, arg.ID, arg.JoinCode)
+	return err
 }
 
 const SetWaiting = `-- name: SetWaiting :exec
