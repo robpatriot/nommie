@@ -86,8 +86,8 @@ Logs are the only observability: structured, one line per request,
 carrying the trace id, and gathered by Alloy into Loki
 (`docs/monitoring.md`).
 
-- **External monitoring.** An uptime check and, once there are offsite
-  backups, a receiver for their job's heartbeat, without which a job that
+- **External monitoring.** An uptime check and a receiver for a heartbeat from
+  the nightly backup (`docs/deployment-host.md`), without which a backup that
   stops goes unnoticed. The uptime check would fetch the public version
   endpoint, since `/healthz` and `/readyz` are private behind Caddy.
 - **Error reporting to a service** such as Sentry.

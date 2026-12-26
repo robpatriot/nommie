@@ -14,8 +14,8 @@ up", at the end.
 The host must meet the requirements in `docs/deployment-host.md`: Linux
 with Docker and Swarm, the firewall, the ports, the address and outbound
 access.
-Beyond Docker and a weekly job that deletes old images, nothing is installed
-on the host: every command is the
+Beyond Docker and the host's two jobs, nothing is installed on the host:
+every command is the
 deployer image's, and the deployer is the standard way in. The scripts in a
 checkout serve local staging, and emergencies (see "Deploy images built
 elsewhere"). Define it once in the shell (or in the shell's profile):
@@ -205,6 +205,79 @@ last line with `deployer up staging vX.Y.Z` instead.
 Then `resume`, if the environment polls. Keep `nommie-staging_caddy-data`:
 it holds the certificate.
 ([A new database before go-live](deployment.md#a-new-database-before-go-live))
+
+### Restore a backup
+
+When: the data is lost or wrong, or to prove that a backup can be restored.
+Everything since the backup is lost. The dump is loaded beside the live
+database, which is untouched until step 5, so a trial is steps 1 to 4. The
+backups are set up in `docs/deployment-host.md`, "Back up the database each
+night".
+
+On a new host, or with the volume lost, first set the site up and deploy it
+(`deployer up staging`, or "Setting up"), at the version that ran when the
+backup was made or a later one, then install `age` and mount the stick.
+
+1. Choose a dump, named by its time in UTC:
+
+   ```
+   sudo ls -l /mnt/nommie-backup
+   dump=/mnt/nommie-backup/nommie-staging-<time>.dump.age
+   ```
+2. Paste the private key, the line that starts `AGE-SECRET-KEY-`, at a
+   silent prompt:
+
+   ```
+   read -rsp "key: " key; echo
+   ```
+3. Load the dump into a database of its own, then forget the key:
+
+   ```
+   postgres=$(docker ps -q --filter name=nommie-staging_postgres)
+   docker exec "$postgres" createdb -U nommie -T template0 nommie_restore
+   sudo cat "$dump" | age -d -i <(printf '%s\n' "$key") |
+     docker exec -i "$postgres" pg_restore -U nommie -d nommie_restore --single-transaction --exit-on-error
+   unset key
+   ```
+
+   It prints nothing when it works. After an error the database is empty:
+   drop it as in step 4 and start again.
+4. Compare what it holds with the live database:
+
+   ```
+   for db in nommie nommie_restore; do
+     docker exec "$postgres" psql -U nommie -d "$db" -c 'SELECT (SELECT count(*) FROM users) AS users, (SELECT count(*) FROM games) AS games, (SELECT max(created_at) FROM games) AS newest_game'
+   done
+   ```
+
+   A trial ends here. Drop the copy:
+
+   ```
+   docker exec "$postgres" dropdb -U nommie nommie_restore
+   ```
+5. Stop the backends and the poller, which takes the site down, and swap the
+   two databases:
+
+   ```
+   docker service scale nommie-staging_backend=0 nommie-staging_poller=0
+   docker exec "$postgres" psql -U nommie -d postgres -c 'ALTER DATABASE nommie RENAME TO nommie_before_restore; ALTER DATABASE nommie_restore RENAME TO nommie'
+   ```
+
+   Both are renamed or neither is.
+6. Bring the site back, which also brings an older backup's schema up to
+   date, then `resume`, if the environment polls:
+
+   ```
+   deployer up staging
+   ```
+
+   A page left open may still show a game as it was: reload it.
+7. Once the site is right, drop the old database. Until then, step 5 with
+   the names exchanged undoes the restore:
+
+   ```
+   docker exec "$postgres" dropdb -U nommie nommie_before_restore
+   ```
 
 ### Replace a secret
 
@@ -441,65 +514,20 @@ To turn polling on, store the values with `SITE_DEPLOYS=poll` before that
 deploy, which starts the poller, and `resume` after it. ([The values](public-environments.md#the-values),
 [Secrets](deployment.md#secrets), [Polling](public-environments.md#polling))
 
-### Delete old images each week
+### Set up the host's own jobs
 
-When: after the first deploy. The job deletes from the host the published
-Nommie images built more than 30 days ago and before the deployer last
-deployed; the registry keeps them. Never set it up on the development machine.
-
-A rollback to a version whose images are gone pulls them again. Old images
-of Postgres and monitoring are left alone.
-
-1. Write the job:
-
-   ```
-   sudo tee /etc/systemd/system/nommie-prune-images.service >/dev/null <<'EOF'
-   [Unit]
-   Description=Delete old Nommie images
-   Requires=docker.service
-   After=docker.service
-
-   [Service]
-   Type=oneshot
-   ExecStart=-/bin/sh -c 'docker image ls --filter "reference=ghcr.io/robpatriot/nommie-*" --filter before=nommie-deployer:staging --filter until=720h --format "{{.Repository}}:{{.Tag}}" | xargs -r docker image rm'
-   EOF
-   ```
-
-   Docker refuses to delete an image a container uses. The `-` before the
-   command keeps such a refusal from failing the job.
-2. Write its timer. A run missed while the host was off is made when it is
-   next on:
-
-   ```
-   sudo tee /etc/systemd/system/nommie-prune-images.timer >/dev/null <<'EOF'
-   [Unit]
-   Description=Delete old Nommie images each week
-
-   [Timer]
-   OnCalendar=weekly
-   Persistent=true
-
-   [Install]
-   WantedBy=timers.target
-   EOF
-   ```
-3. Turn the timer on, and run the job once:
-
-   ```
-   sudo systemctl daemon-reload
-   sudo systemctl enable --now nommie-prune-images.timer
-   sudo systemctl start nommie-prune-images.service
-   ```
-
-Done when `systemctl list-timers nommie-prune-images.timer` names the next
-run, and `journalctl -u nommie-prune-images` shows no error but `conflict:
-unable to delete`, which is an image in use. On a new host there is nothing
-to delete yet.
+When: after the first deploy, which both need. `docs/deployment-host.md`,
+"Setting up the host's jobs", has the nightly backup and the weekly deletion
+of old images.
 
 ### Prove a new production host
 
 On a new production host, confirm once, before the site is relied on:
 
+- that the nightly backup runs by itself after a restart of the host
+  (`docs/deployment-host.md`, "Back up the database each night");
+- that a backup from the stick loads, with the key as it is kept: a trial of
+  "Restore a backup";
 - one emergency deploy, of images built on another machine ("Deploy images
   built elsewhere");
 - with polling on, that a new version is deployed by itself, and the site
@@ -511,4 +539,4 @@ On a new production host, confirm once, before the site is relied on:
 - How it all works: `docs/deployment.md` and
   `docs/public-environments.md`.
 - Monitoring and its logs: `docs/monitoring.md`.
-- What the host must provide: `docs/deployment-host.md`.
+- What the host must provide, and its own jobs: `docs/deployment-host.md`.

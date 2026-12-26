@@ -95,7 +95,7 @@ names its own commit, and is `none` otherwise. `docker image prune -a`
 can remove the name even while the poller runs, since the poller's container
 is made from the image's name in the registry; the deployer is then started
 by a version's name, and the next deploy names it again. The host's weekly
-job keeps the name (`docs/operator-guide.md`, "Delete old images each
+job keeps the name (`docs/deployment-host.md`, "Delete old images each
 week").
 
 `up <environment> <version>` hands over: a deployer deploys only its own
