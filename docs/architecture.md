@@ -283,7 +283,7 @@ The back end uses a library for each job:
 | How every environment runs: the images, the stacks and a deploy | `docs/deployment.md` |
 | What a public environment adds: settings, versions, polling, publishing | `docs/public-environments.md` |
 | Running a public environment, task by task | `docs/operator-guide.md` |
-| What a host must provide to run the stack | `docs/deployment-host.md` |
+| What a host must provide to run the stack, and its own jobs | `docs/deployment-host.md` |
 | Changing the schema without breaking the versions around it | `docs/schema.md` |
 | Pinned tools, the machines the work runs on, CI and the repository on GitHub | `docs/development.md` |
 | Where a test run's time goes, and how to measure it | `docs/test-speed.md` |

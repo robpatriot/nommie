@@ -2,7 +2,8 @@
 
 What a host must provide to run Nommie's stack, and the trust the host and
 the stack place in each other. The stack itself is in `docs/deployment.md`;
-this file is about the host underneath.
+this file is about the host underneath, and
+ends with the jobs set up on it.
 
 ## What the host provides
 
@@ -52,8 +53,11 @@ this file is about the host underneath.
   outbound connections leave from another one.
 - **A weekly job that deletes old images.** Docker keeps every image a
   deploy pulls, on the disk Postgres writes to, and nothing in the stacks
-  deletes them. The job is set up in
-  `docs/operator-guide.md`, "Delete old images each week".
+  deletes them ("Delete old images each week", below).
+- **A nightly backup to a USB stick.** The database's only other copy is the
+  volume on the host's disk ("Back up the database each night", below). The
+  stick stays plugged in, so whatever destroys or takes the whole machine
+  takes the backups too: that risk is accepted.
 - **Outbound HTTPS** to GitHub's container registry (the images, from
   `ghcr.io` and `pkg-containers.githubusercontent.com`), Docker Hub
   (Postgres's image), Let's Encrypt (certificates), Cloudflare (the DNS
@@ -98,8 +102,8 @@ machine, not from the host.
 
 ## What the host is not asked for
 
-- Nothing else installed outside Docker: no service, no tools. The deployer
-  and the poller are containers.
+- Nothing installed outside Docker but the two jobs above and `age`, which
+  encrypts the backups. The deployer and the poller are containers.
 - No inbound call to deploy. The poller asks the registry; nothing calls
   the host.
 - No dynamic DNS of its own. A host whose public address changes needs
@@ -124,3 +128,180 @@ machine, not from the host.
   a host that trusts them should run them.
 - **The host's root can read the secrets and the environment's values.**
   Swarm holds both.
+
+## Setting up the host's jobs
+
+Once for each host, after the site's first deploy: both jobs fail or do
+nothing without it. `docs/operator-guide.md`, "Setting up", comes first. The
+examples use `staging`; another environment is named in its place, in the
+script and the jobs too.
+
+### Back up the database each night
+
+The dump holds people's email addresses, so it is encrypted to a public key.
+The host holds that key alone: it can make a backup and cannot read one.
+
+1. Install `age`, from the distribution's packages (`sudo apt install age`
+   on Debian or Ubuntu), and make the key pair:
+
+   ```
+   age-keygen
+   ```
+
+   Keep all it prints in a password manager, off this host: without the
+   `AGE-SECRET-KEY-` line no backup can be read. Then clear the terminal, and
+   store the public key, which starts `age1`:
+
+   ```
+   echo '<the public key>' | sudo tee /etc/nommie-backup.pub
+   ```
+2. Format the stick, which erases it. `lsblk` names its partition: check the
+   size, since the wrong name erases another disk.
+
+   ```
+   lsblk -o NAME,SIZE,MODEL,LABEL,MOUNTPOINTS
+   sudo mkfs.ext4 -L nommie-backup /dev/<the stick's partition>
+   ```
+3. Mount it, now and at each start. With `nofail` the host starts without it:
+
+   ```
+   sudo mkdir -p /mnt/nommie-backup
+   echo 'LABEL=nommie-backup /mnt/nommie-backup ext4 nofail,noatime 0 2' | sudo tee -a /etc/fstab
+   sudo systemctl daemon-reload
+   sudo mount /mnt/nommie-backup
+   sudo chmod 700 /mnt/nommie-backup
+   ```
+4. Write the script. It fails when no stick is mounted, rather than fill a
+   folder on the host's own disk, and deletes all but the newest 30 dumps
+   only after a new one has been read back:
+
+   ```
+   sudo tee /usr/local/sbin/nommie-backup >/dev/null <<'EOF'
+   #!/bin/bash
+   set -euo pipefail
+   umask 077
+   stick=/mnt/nommie-backup
+   fail() { echo "nommie-backup: $*" >&2; exit 1; }
+
+   mountpoint -q "$stick" || fail "no stick is mounted at $stick"
+   postgres=$(docker ps -q --filter name=nommie-staging_postgres --filter health=healthy)
+   [ -n "$postgres" ] || fail "Postgres is not running"
+
+   partial=$stick/partial
+   written=$(docker exec "$postgres" pg_dump -U nommie -d nommie --format=custom |
+     age -R /etc/nommie-backup.pub | tee "$partial" | sha256sum)
+   sync "$partial"
+   # Read from the stick itself, not from the copy in memory.
+   read_back=$(dd if="$partial" iflag=direct bs=1M status=none | sha256sum)
+   [ "$written" = "$read_back" ] || fail "the stick does not hold what was written"
+
+   dump=$stick/nommie-staging-$(date -u +%Y%m%dT%H%M%SZ).dump.age
+   mv "$partial" "$dump"
+   sync "$stick"
+   printf '%s\n' "$stick"/nommie-staging-*.dump.age | head -n -30 | xargs -r rm --
+   echo "nommie-backup: wrote $dump"
+   EOF
+   sudo chmod 755 /usr/local/sbin/nommie-backup
+   ```
+5. Write the job and its timer. A run missed while the host was off is made
+   when it is next on:
+
+   ```
+   sudo tee /etc/systemd/system/nommie-backup.service >/dev/null <<'EOF'
+   [Unit]
+   Description=Back up the Nommie database
+   Requires=docker.service
+   After=docker.service
+   RequiresMountsFor=/mnt/nommie-backup
+
+   [Service]
+   Type=oneshot
+   TimeoutStartSec=1h
+   ExecStart=/usr/local/sbin/nommie-backup
+   EOF
+   sudo tee /etc/systemd/system/nommie-backup.timer >/dev/null <<'EOF'
+   [Unit]
+   Description=Back up the Nommie database each night
+
+   [Timer]
+   OnCalendar=daily
+   Persistent=true
+
+   [Install]
+   WantedBy=timers.target
+   EOF
+   ```
+6. Turn the timer on, and make the first backup:
+
+   ```
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now nommie-backup.timer
+   sudo systemctl start nommie-backup.service
+   ```
+
+Done when `journalctl -u nommie-backup` ends with `wrote` and the dump's
+name, and a trial of "Restore a backup" in `docs/operator-guide.md` loads it.
+Then restart the host, and look the next day: `findmnt /mnt/nommie-backup`
+shows the stick mounted, `systemctl list-timers nommie-backup.timer` shows
+under `LAST` that the timer ran by itself, and there is a new dump from that
+time.
+
+Nothing reports a backup that fails. Look now and then:
+`systemctl status nommie-backup` shows the last run, and
+`sudo ls -l /mnt/nommie-backup` the dumps. Before a deploy that might go
+wrong, make one by hand with the last command of step 6.
+
+### Delete old images each week
+
+The job deletes from the host the published
+Nommie images built more than 30 days ago and before the deployer last
+deployed; the registry keeps them. Never set it up on the development machine.
+
+A rollback to a version whose images are gone pulls them again. Old images
+of Postgres and monitoring are left alone.
+
+1. Write the job:
+
+   ```
+   sudo tee /etc/systemd/system/nommie-prune-images.service >/dev/null <<'EOF'
+   [Unit]
+   Description=Delete old Nommie images
+   Requires=docker.service
+   After=docker.service
+
+   [Service]
+   Type=oneshot
+   ExecStart=-/bin/sh -c 'docker image ls --filter "reference=ghcr.io/robpatriot/nommie-*" --filter before=nommie-deployer:staging --filter until=720h --format "{{.Repository}}:{{.Tag}}" | xargs -r docker image rm'
+   EOF
+   ```
+
+   Docker refuses to delete an image a container uses. The `-` before the
+   command keeps such a refusal from failing the job.
+2. Write its timer. A run missed while the host was off is made when it is
+   next on:
+
+   ```
+   sudo tee /etc/systemd/system/nommie-prune-images.timer >/dev/null <<'EOF'
+   [Unit]
+   Description=Delete old Nommie images each week
+
+   [Timer]
+   OnCalendar=weekly
+   Persistent=true
+
+   [Install]
+   WantedBy=timers.target
+   EOF
+   ```
+3. Turn the timer on, and run the job once:
+
+   ```
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now nommie-prune-images.timer
+   sudo systemctl start nommie-prune-images.service
+   ```
+
+Done when `systemctl list-timers nommie-prune-images.timer` names the next
+run, and `journalctl -u nommie-prune-images` shows no error but `conflict:
+unable to delete`, which is an image in use. On a new host there is nothing
+to delete yet.
