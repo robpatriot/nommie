@@ -50,7 +50,7 @@ func TestDeployWithFailingMigrationLeavesBackends(t *testing.T) {
 	if got := taskState(t, migrateTasks[0]); got == "complete" {
 		t.Fatalf("newest migrate task is complete, want a failure")
 	}
-	taskLog := strings.TrimSpace(serviceLogs(migrateTasks[0], true))
+	taskLog := strings.TrimSpace(mustTaskLogs(t, taskLabel, migrateTasks[0])[0].text)
 	if taskLog == "" {
 		t.Error("the failed migrate task has no log to compare the deploy's output with")
 	}

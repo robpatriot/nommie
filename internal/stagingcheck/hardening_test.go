@@ -165,7 +165,10 @@ func TestSiteServicesWriteOnlyWhereTheyMust(t *testing.T) {
 // never tries to write its configuration, or its own authority's certificate,
 // where it cannot.
 func TestCaddyDoesNotFailToWriteWhatItNeedNot(t *testing.T) {
-	log := serviceLogs(caddyService, true)
+	var log string
+	for _, l := range mustTaskLogs(t, serviceLabel, caddyService) {
+		log += l.text
+	}
 	if strings.TrimSpace(log) == "" {
 		t.Fatal("Caddy has no log to read")
 	}

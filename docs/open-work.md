@@ -509,6 +509,15 @@ a stand-in for `gh` on the path. Not yet exercised:
 - Whether the cloud proxy's route sets GitHub's own automatic merge, which
   `scripts/pr` reads to know a merge is set.
 
+### The deploy scripts' failure logs
+
+`deploy` and `monitoring` print a failed service's log with
+`docker service logs`, which can stop partway without an error, so the
+line that says what failed may be missing from what they print. Reading
+the task's container with `docker logs` would not lose it. A cut there can
+also fail the staging check of a deploy whose migration fails, which
+compares that output with the whole log.
+
 ### The Claude Code setup
 
 Each stage is built when its trigger occurs, not before.
