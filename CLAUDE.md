@@ -41,10 +41,7 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   finds. Give it the plan's path and the branch, not your reasoning; for a
   unit with no plan, the task's intent. Changes to documents alone need no review.
 - Before presenting a unit of work that changes code files, run the other
-  checks CI makes: `scripts/vuln` and, for a unit that does not change
-  generated code, `scripts/generate --check`. That compares with the last
-  commit, so for a unit that does, check instead that a second
-  `scripts/generate` changes nothing.
+  checks CI makes: `scripts/vuln` and `scripts/generate --check`.
   `scripts/test e2e` runs locally only for a unit that changes `deploy/`, a Dockerfile, `scripts/staging` or
   `scripts/build-images`; any other unit leaves it to CI. It runs once, at
   the end of the unit, after the unit and integration tests pass. While such
