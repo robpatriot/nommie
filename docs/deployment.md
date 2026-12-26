@@ -86,7 +86,7 @@ command, so a second `up` is refused before its build. Another run or
 command is refused at once, naming what holds it, from which checkout and
 since when. The deploy lock cannot serve: the end-to-end tests deploy, and
 take and check it themselves. The run lock is a `flock` on one file for the
-machine, `/tmp/nommie-local-staging-run.lock`, so it is freed when its
+machine, `~/.local/state/nommie/local-staging-run.lock`, so it is freed when its
 holder ends, however it ends, and is never cleared by hand. A container does
 not see it: a deploy made with `deploy/scripts/deploy local` or the deployer
 during a run is stopped only by the deploy lock.
@@ -190,7 +190,8 @@ files, not Caddy's environment, because a Caddy that starts reads the set
 before: one started with new settings would meet values its set cannot
 read. A change of them is a reload, so it drops no connection. Since they
 become Caddy's configuration, `deploy/scripts/values` allows only DNS
-names: a zone, and a `SITE_HOST` that is the zone or a name in it. The
+names: a `SITE_HOST`, with a zone or without, and a zone, which is
+`SITE_HOST` or holds it. The
 label is never a value of its own, since the record is always the site's
 name. Grafana's site comes from `deploy/grafana-site.local`, or
 `deploy/grafana-site.public`, a comment alone until a public environment

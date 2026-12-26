@@ -269,7 +269,7 @@ func TestDNSZoneIsADNSName(t *testing.T) {
 }
 
 // Criterion 6: SITE_HOST must be the zone or a name inside it, whatever
-// SITE_DNS_RECORD is.
+// SITE_DNS_RECORD is. A host that is no DNS name gets that fault alone.
 func TestDNSHostLiesInTheZone(t *testing.T) {
 	t.Parallel()
 	example := readExample(t)
@@ -277,13 +277,16 @@ func TestDNSHostLiesInTheZone(t *testing.T) {
 		"nommie.example.com", "example.com", "play.nommie.example.com", "a-b.example.com", "1.example.com",
 		"NOMMIE.example.com", longPart + ".example.com", longPart + "." + longPart + ".example.com", "a.b.c.d.example.com",
 	}
-	invalid := []string{
-		"nommie.example.org", "notexample.com", "a b.example.com", ".example.com", "a..example.com",
-		"example.com.", "nommie.example.com.", "nommie.example.comx", "xexample.com", "nommie.example",
-		"example.org", "com", "nommie.EXAMPLE.com", "nommie.Example.com", "a_b.example.com", "a}.example.com", "a;b.example.com",
-		"-a.example.com", "a-.example.com", tooLong + ".example.com", "a.-.example.com", "nommie.example.com.example.org",
-		"nommie-example.com", "nommie example.com", "https://nommie.example.com", "nommie.example.com/x",
-		"*.example.com", "@.example.com", "$(x).example.com",
+	outside := []string{
+		"nommie.example.org", "notexample.com", "nommie.example.comx", "xexample.com", "nommie.example",
+		"example.org", "com", "nommie.EXAMPLE.com", "nommie.Example.com", "nommie.example.com.example.org",
+		"nommie-example.com",
+	}
+	notNames := []string{
+		"a b.example.com", ".example.com", "a..example.com", "example.com.", "nommie.example.com.",
+		"a_b.example.com", "a}.example.com", "a;b.example.com", "-a.example.com", "a-.example.com",
+		tooLong + ".example.com", "a.-.example.com", "nommie example.com", "https://nommie.example.com",
+		"nommie.example.com/x", "*.example.com", "@.example.com", "$(x).example.com",
 	}
 	for _, record := range recordsOfRules {
 		for _, host := range valid {
@@ -292,10 +295,21 @@ func TestDNSHostLiesInTheZone(t *testing.T) {
 				wantSetAccepted(t, withDNS(example, record, "example.com", host))
 			})
 		}
-		for _, host := range invalid {
+		for _, host := range outside {
 			t.Run(record+" refuses "+host, func(t *testing.T) {
 				t.Parallel()
 				wantSetRefused(t, withDNS(example, record, "example.com", host), hostName, zoneName)
+			})
+		}
+		for _, host := range notNames {
+			t.Run(record+" refuses the non-name "+host, func(t *testing.T) {
+				t.Parallel()
+				st := newStage(t)
+				res := st.set("check", withDNS(example, record, "example.com", host))
+				faults := faultLines(res.stderr)
+				if res.code != 1 || len(faults) != 1 || !strings.HasSuffix(faults[0], ": "+notADNSName(host)) {
+					t.Errorf("exit %d, faults %q; want 1 and that the host is no DNS name alone", res.code, faults)
+				}
 			})
 		}
 	}
@@ -335,12 +349,12 @@ func TestDNSHostIsComparedWithTheZoneGiven(t *testing.T) {
 	}
 }
 
-// Criterion 6: with a zone empty or faulty, SITE_HOST is not checked against
+// Criterion 6: with a zone empty or faulty, a DNS name is not looked for in
 // it.
-func TestDNSHostIsNotCheckedWithoutAGoodZone(t *testing.T) {
+func TestDNSHostIsNotComparedWithoutAGoodZone(t *testing.T) {
 	t.Parallel()
 	example := readExample(t)
-	hosts := []string{"nommie.example.org", "not a name", "$(x)", "a=b"}
+	hosts := []string{"nommie.example.org", "localhost"}
 	for _, host := range hosts {
 		t.Run("manual, zone empty, host "+host, func(t *testing.T) {
 			t.Parallel()
@@ -366,7 +380,7 @@ func TestDNSHostIsNotCheckedWithoutAGoodZone(t *testing.T) {
 	t.Run("dynamic, zone empty, host differs: the empty zone alone", func(t *testing.T) {
 		t.Parallel()
 		st := newStage(t)
-		res := st.set("check", withDNS(example, "dynamic", "", "not a name"))
+		res := st.set("check", withDNS(example, "dynamic", "", "nommie.example.org"))
 		faults := faultLines(res.stderr)
 		if res.code != 1 || len(faults) != 1 || !strings.Contains(faults[0], zoneName) {
 			t.Errorf("exit %d, faults %q; want 1 and the zone's alone", res.code, faults)
@@ -400,8 +414,7 @@ func TestDNSNamesOfValidPartsAreAccepted(t *testing.T) {
 }
 
 // Criteria 5 and 6 as a property: a valid name with a character a DNS name
-// never holds put inside it is refused, naming the variable; in the part of
-// the host before the zone, naming the host and the zone.
+// never holds put inside it is refused, naming the variable it is in.
 func TestDNSNamesWithAForeignCharacterAreRefused(t *testing.T) {
 	t.Parallel()
 	example := readExample(t)
@@ -414,7 +427,7 @@ func TestDNSNamesWithAForeignCharacterAreRefused(t *testing.T) {
 		at := rapid.IntRange(1, len(valid)).Draw(rt, "place")
 		bad := valid[:at] + string(rapid.SampledFrom(foreign).Draw(rt, "character")) + valid[at:]
 		zone, host := "example.com", bad+".example.com"
-		names := []string{hostName, zoneName}
+		names := []string{notADNSName(host)}
 		if rapid.Bool().Draw(rt, "the zone") {
 			zone, host = bad, ""
 			names = []string{zoneName}

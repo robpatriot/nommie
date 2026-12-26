@@ -64,8 +64,11 @@ func TestValuesSetThenShowIsExactAndLiteral(t *testing.T) {
 		if record != "manual" || rapid.Bool().Draw(rt, label+" has a zone") {
 			zone = rapid.StringMatching(`[a-z0-9]{1,10}(\.[a-z0-9]{1,10}){1,3}`).Draw(rt, label+" zone")
 		}
+		// SITE_HOST is a DNS name, with a zone or without.
 		host := ""
-		if zone != "" {
+		if zone == "" {
+			host = rapid.StringMatching(`[a-z0-9]{1,10}(\.[a-z0-9]{1,10}){0,3}`).Draw(rt, label+" host")
+		} else {
 			host = zone
 			if rapid.Bool().Draw(rt, label+" host below the zone") {
 				host = rapid.StringMatching(`[a-z0-9]{1,10}(\.[a-z0-9]{1,10}){0,2}`).Draw(rt, label+" host prefix") + "." + zone
@@ -77,7 +80,7 @@ func TestValuesSetThenShowIsExactAndLiteral(t *testing.T) {
 				value = record
 			} else if v == "SITE_DNS_ZONE" {
 				value = zone
-			} else if v == "SITE_HOST" && zone != "" {
+			} else if v == "SITE_HOST" {
 				value = host
 			} else if words, ok := wordVariables[v]; ok {
 				value = rapid.SampledFrom(words).Draw(rt, label+" word of "+v)
@@ -144,10 +147,8 @@ func TestValuesNothingInAValueIsRun(t *testing.T) {
 	t.Parallel()
 	st := newStage(t)
 	marker := filepath.Join(t.TempDir(), "ran")
-	// A site name that is no DNS name is allowed only where no zone is given.
-	content := withLine(withLine(st.example(), "SITE_DNS_RECORD", "SITE_DNS_RECORD=manual"), "SITE_DNS_ZONE", "SITE_DNS_ZONE=")
+	content := st.example()
 	hostile := map[string]string{
-		"SITE_HOST":        "$(touch " + marker + ")",
 		"SITE_CLIENT_ID":   "$HOME and ${PATH} and *",
 		"SITE_ADMIN_EMAIL": "`touch " + marker + "` a;touch " + marker,
 		emailsVariable:     "*@example.com, $USER",
@@ -168,6 +169,18 @@ func TestValuesNothingInAValueIsRun(t *testing.T) {
 		if got[v] != want {
 			t.Errorf("the deploy read %s as %q; want %q", v, got[v], want)
 		}
+	}
+	// A host must be a DNS name, so one like these is refused, by set and by
+	// a deploy that finds it stored, and is not run by either.
+	host := withLine(st.example(), "SITE_HOST", "SITE_HOST=$(touch "+marker+")")
+	if res := st.set("check", host); res.code != 1 {
+		t.Errorf("set of a host that runs: exit %d, stderr %q; want 1", res.code, res.stderr)
+	}
+	st.eng.fresh()
+	st.eng.addConfig(valuesConfig("check"), host)
+	res := st.runWith([]string{"IMAGE_TAG=tag"}, "", "deploy", "check")
+	if fault := notADNSName("$(touch " + marker + ")"); res.code != 1 || !strings.Contains(res.stderr, fault) {
+		t.Errorf("deploy of a host that runs: exit %d, stderr %q; want 1 and %q", res.code, res.stderr, fault)
 	}
 	if _, err := os.Stat(marker); err == nil {
 		t.Error("something in a value was run")

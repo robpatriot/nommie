@@ -2,7 +2,13 @@
 # from the checkout's root. While one end-to-end run or one scripts/staging
 # command uses local staging, it holds the lock, and any other is refused at
 # once. There is one local staging for the machine, so there is one lock file
-# for the machine, STAGING_RUN_LOCK, whichever checkout runs.
+# for the machine, STAGING_RUN_LOCK, whichever checkout runs. It is in a
+# folder under the user's home, which every checkout shares and only the
+# user can write; the folder is made, for the user alone, when it is
+# missing. The place is worked out when the lock is taken, so that a script
+# that sources this file and never takes the lock needs no home. It does not
+# follow XDG_STATE_HOME or XDG_RUNTIME_DIR, which not every shell sets: two
+# runs that disagreed would hold two locks.
 #
 # It is separate from the deploy lock (deploy/scripts/lock), which each
 # deploy takes and releases and which the end-to-end tests themselves take
@@ -15,20 +21,27 @@
 # lock), so a holder tells its own scripts/staging with
 # STAGING_RUN_LOCK_HELD=1.
 
-STAGING_RUN_LOCK=${STAGING_RUN_LOCK:-/tmp/nommie-local-staging-run.lock}
-
 # take_run_lock WHAT takes the run lock without waiting and records WHAT as
 # its holder, with the time, the checkout and this process. The descriptor
 # is left open on purpose: the lock is held until the process ends. Refused,
 # it prints the holder on standard error and returns 1, and the file is left
-# as it was.
+# as it was. It also returns 1, saying why, when it has no place for the
+# file: STAGING_RUN_LOCK is not set and there is no home.
 take_run_lock() {
   local holder record
+  if [ -z "${STAGING_RUN_LOCK:-}" ]; then
+    [ -n "${HOME:-}" ] || {
+      echo "the run lock of local staging has no place: neither HOME nor STAGING_RUN_LOCK is set" >&2
+      return 1
+    }
+    STAGING_RUN_LOCK=$HOME/.local/state/nommie/local-staging-run.lock
+  fi
   # Made before the lock is taken, so that the file holds the last holder's
   # record for no longer than one write once the lock is this process's.
   record=$(printf '%s %s in %s, process %s' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$PWD" "$$")
   # <> opens the file without emptying it, so that a refused process does
   # not erase the holder's record.
+  mkdir -p -m 700 "$(dirname "$STAGING_RUN_LOCK")" || return 1
   exec {staging_run_lock_fd}<>"$STAGING_RUN_LOCK" || return 1
   if ! flock -n "$staging_run_lock_fd"; then
     holder=$(cat "$STAGING_RUN_LOCK" 2>/dev/null) || holder=
