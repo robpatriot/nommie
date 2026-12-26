@@ -29,6 +29,13 @@ The app keeps to a baseline (`docs/web-app.md`, "Accessibility"). A full
 audit against accessibility standards, and testing with screen readers,
 are not done.
 
+### Auditing the pages with Lighthouse
+
+Lighthouse would score each page of the built front end for performance,
+accessibility, best practices and SEO, and report the fixes. Whether it runs
+by hand, in `scripts/` or in CI, and whether a score below a threshold fails
+a build, are open. The signed-in pages need a session for it to reach them.
+
 ### Paginating the lobby lists
 
 Not until lists longer than the 200 games the server sends are ordinary.
