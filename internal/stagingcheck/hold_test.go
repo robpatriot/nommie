@@ -149,7 +149,7 @@ func TestDeployLockAndHold(t *testing.T) {
 	const current = "the schema is already current"
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		logs := serviceLogs(migrateTasks[0], true)
+		logs := mustTaskLogs(t, taskLabel, migrateTasks[0])[0].text
 		if strings.Contains(logs, current) {
 			break
 		}

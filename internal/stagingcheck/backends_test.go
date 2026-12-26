@@ -14,18 +14,20 @@ func TestTwoBackendsRun(t *testing.T) {
 	requireTwoBackends(t)
 }
 
-// getMeLines counts, for each task id (its first twelve characters, as the
-// labelled log shows them), the request lines logged for GetMe.
-func getMeLines(logs string) map[string]int {
+// getMeLines counts, for each of the tasks, the request lines logged for
+// GetMe. It reads no other task's log: Swarm may remove a stopped task's
+// container at any time.
+func getMeLines(t *testing.T, tasks []string) map[string]int {
+	t.Helper()
 	counts := map[string]int{}
-	for _, line := range strings.Split(logs, "\n") {
-		label, rest, ok := strings.Cut(line, " ")
-		if !ok || !strings.Contains(rest, `"msg":"request"`) || !strings.Contains(rest, `"path":"/api/nommie.v1.UserService/GetMe"`) {
-			continue
+	for _, task := range tasks {
+		for _, l := range mustTaskLogs(t, taskLabel, task) {
+			for line := range strings.Lines(l.text) {
+				if strings.Contains(line, `"msg":"request"`) && strings.Contains(line, `"path":"/api/nommie.v1.UserService/GetMe"`) {
+					counts[task]++
+				}
+			}
 		}
-		label, _, _ = strings.Cut(label, "@")
-		parts := strings.Split(label, ".")
-		counts[parts[len(parts)-1]]++
 	}
 	return counts
 }
@@ -33,12 +35,12 @@ func getMeLines(logs string) map[string]int {
 // Criterion 20.
 func TestCallsReachBothBackends(t *testing.T) {
 	requireTwoBackends(t)
-	out := mustDocker(t, "service", "ps", "--filter", "desired-state=running", "--format", "{{.ID}}", backendService)
+	out := mustDocker(t, "service", "ps", "--no-trunc", "--filter", "desired-state=running", "--format", "{{.ID}}", backendService)
 	running := strings.Fields(out)
 	if len(running) != 2 {
 		t.Fatalf("running backend tasks = %v, want 2", running)
 	}
-	before := getMeLines(serviceLogs(backendService, false))
+	before := getMeLines(t, running)
 
 	const calls = 20
 	// One after another, each begun once the one before was answered: made at
@@ -56,7 +58,7 @@ func TestCallsReachBothBackends(t *testing.T) {
 
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		after := getMeLines(serviceLogs(backendService, false))
+		after := getMeLines(t, running)
 		var missing []string
 		for _, id := range running {
 			if after[id] <= before[id] {

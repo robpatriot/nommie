@@ -130,8 +130,12 @@ exit codes.
 - `scripts/test e2e --browser` prints nothing until it ends: add `-v` for
   each test's time, and `DEBUG=pw:api` to see how long each wait took.
   Tracing every test (`-- --trace on`) slows the run enough to hide a
-  timing fault. The backends' log (`docker service logs --since`) shows
-  when each stream opened and ended.
+  timing fault. The backends' logs (`docker logs --since`, on each
+  backend's container) show when each stream opened and ended.
+- A test reads the log of each container by itself, with `taskLogs` in
+  `internal/stagingcheck` or `backendOf` in `web/e2e`, never with
+  `docker service logs`: that can stop partway through one task's log
+  without an error, so a line it lacks may still have been logged.
 - The browser tests run at once, each on a worker of its own: each fault
   test of `networkFaults.spec.ts`, the two-backend file and
   `pages.spec.ts`, which visits the app's pages in every theme. Each fault test

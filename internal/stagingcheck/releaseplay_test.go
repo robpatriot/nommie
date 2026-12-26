@@ -866,22 +866,15 @@ func (l logLine) began() time.Time {
 	return l.at
 }
 
-// parseLogs reads the labelled lines of `docker service logs`: a task's
-// label, a bar and a JSON record. Anything else is passed over.
-func parseLogs(out string) []logLine {
+// parseLogs reads the JSON records of a task's log. Anything else is passed
+// over.
+func parseLogs(log taskLog) []logLine {
 	var lines []logLine
-	for _, line := range strings.Split(out, "\n") {
-		bar := strings.Index(line, "|")
-		if bar < 0 {
+	for line := range strings.Lines(log.text) {
+		body := strings.TrimSpace(line)
+		if !strings.HasPrefix(body, "{") {
 			continue
 		}
-		fields := strings.Fields(line[:bar])
-		body := strings.TrimSpace(line[bar+1:])
-		if len(fields) == 0 || !strings.HasPrefix(body, "{") {
-			continue
-		}
-		label, _, _ := strings.Cut(fields[0], "@")
-		parts := strings.Split(label, ".")
 		var rec struct {
 			Time       string `json:"time"`
 			Level      string `json:"level"`
@@ -899,7 +892,7 @@ func parseLogs(out string) []logLine {
 			continue
 		}
 		lines = append(lines, logLine{
-			task: parts[len(parts)-1], at: at, level: rec.Level, msg: rec.Msg,
+			task: log.task, at: at, level: rec.Level, msg: rec.Msg,
 			path: rec.Path, status: rec.Status, durationMS: rec.DurationMS, raw: body,
 		})
 	}
@@ -909,19 +902,6 @@ func parseLogs(out string) []logLine {
 type backendTask struct {
 	id  string
 	old bool
-}
-
-// taskFor finds the task a log label names; the label may be cut short.
-func taskFor(tasks []backendTask, label string) (backendTask, bool) {
-	if len(label) < 12 {
-		return backendTask{}, false
-	}
-	for _, b := range tasks {
-		if strings.HasPrefix(b.id, label) || strings.HasPrefix(label, b.id) {
-			return b, true
-		}
-	}
-	return backendTask{}, false
 }
 
 func isMovePath(path string) bool {
@@ -1115,9 +1095,13 @@ func (p *play) checkBackends(v *verdict, f *figures, lines []logLine, tasks []ba
 		v.failf("criterion 14: the window of both could not be found: first new backend healthy %v, last old backend exit %v", firstNew, lastOld)
 	}
 
+	byID := map[string]backendTask{}
+	for _, b := range tasks {
+		byID[b.id] = b
+	}
 	reportedUnhealthy := map[string]bool{}
 	for _, l := range lines {
-		b, known := taskFor(tasks, l.task)
+		b, known := byID[l.task]
 		if l.msg == "request" && l.status >= 500 {
 			v.failf("criterion 16: a request line with status %d: %s", l.status, l.raw)
 		}
@@ -1197,11 +1181,15 @@ func (p *play) finish(t *testing.T, c1, c2 string) {
 	p.stop(t)
 
 	since := p.deployStart.Add(-logLead).UTC().Format(time.RFC3339Nano)
-	out, err := docker(30*time.Second, "service", "logs", "--since", since, backendService)
-	lines := parseLogs(out)
+	logs, err := taskLogs(serviceLabel, backendService, "--since", since)
 	if err != nil {
-		// Lines that arrived before the error may be cut short.
 		v.failf("criterion 16: the backends' logs were not read completely: %v", err)
+	}
+	var lines []logLine
+	read := map[string]bool{}
+	for _, l := range logs {
+		read[l.task] = true
+		lines = append(lines, parseLogs(l)...)
 	}
 	var tasks []backendTask
 	found, err := listTasks(backendService)
@@ -1214,6 +1202,11 @@ func (p *play) finish(t *testing.T, c1, c2 string) {
 			tasks = append(tasks, backendTask{id: b.ID, old: true})
 		case strings.Contains(image, c2):
 			tasks = append(tasks, backendTask{id: b.ID})
+		}
+	}
+	for _, b := range tasks {
+		if !read[b.id] {
+			v.failf("criterion 16: backend %s has no container to read the log of", b.id)
 		}
 	}
 
