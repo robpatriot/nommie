@@ -286,6 +286,6 @@ The back end uses a library for each job:
 | What a host must provide to run the stack, and its own jobs | `docs/deployment-host.md` |
 | Changing the schema without breaking the versions around it | `docs/schema.md` |
 | Pinned tools, the machines the work runs on, CI and the repository on GitHub | `docs/development.md` |
-| Where a test run's time goes, and how to measure it | `docs/test-speed.md` |
+| How to measure where a test run's time goes | `docs/test-speed.md` |
 | A guided tour of the code | `docs/walkthrough.md` |
 | Why the lasting choices were made | `docs/adr/` |
