@@ -11,7 +11,7 @@ what the simulator would add for them.
 
 ## Agreed
 
-The first two sections come before the rest.
+The first section comes before the rest.
 
 ### AI moves within the database's connections
 
@@ -28,18 +28,6 @@ settles:
   version checked again under it;
 - whether a person's game actions get a limit of their own, beside the one
   by address (ADR 0020).
-
-### Names that pass for someone else's
-
-Two people may hold the same display name, by choice, and `nametext`
-refuses only what cannot be seen. The design settles:
-
-- whether a person is refused the names of the AI personalities, the names
-  AI seats draw from, and a few words that read as staff;
-- a cap on the combining marks one character may carry, so that a name
-  stays within its line;
-- how two people at one table with the same name are told apart;
-- whether a game's name gets any of this.
 
 ### Public staging's networks
 

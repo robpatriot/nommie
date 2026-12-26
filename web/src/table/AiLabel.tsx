@@ -30,15 +30,21 @@ export function useAiName(): (personality: string, name: string) => string {
  * The muted line under an AI seat's name that says which player it is:
  * its personality and the version the seat was stamped with, and for a
  * stand-in whom it plays for. A personality the page cannot name shows no
- * personality, since a version alone means nothing.
+ * personality, since a version alone means nothing. `standsInFor` is the
+ * seat's, from `seatNames`.
  */
-export function AiLabel({ ai }: { ai: AiPlayer }) {
+export function AiLabel({
+  ai,
+  standsInFor,
+}: {
+  ai: AiPlayer;
+  standsInFor: string | undefined;
+}) {
   const t = useTranslations("setup.ai.player");
   const aiName = useAiName();
 
   const name = aiName(ai.personality, ai.name);
-  const original = ai.original?.displayName;
-  if (original === undefined) {
+  if (standsInFor === undefined) {
     if (name === "") {
       return null;
     }
@@ -49,13 +55,13 @@ export function AiLabel({ ai }: { ai: AiPlayer }) {
     );
   }
   if (name === "") {
-    return <StandInLabel name={original} />;
+    return <StandInLabel name={standsInFor} />;
   }
   return (
     <span className={styles.label}>
       {t("standingIn", {
         label: t("versioned", { name, version: formatVersion(ai.version) }),
-        name: original,
+        name: standsInFor,
       })}
     </span>
   );

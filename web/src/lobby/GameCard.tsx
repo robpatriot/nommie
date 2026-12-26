@@ -12,7 +12,7 @@ import type { LobbyAction, LobbyActions } from "./lobbyActions";
 import {
   ageOf,
   cardControls,
-  hostName,
+  hostSeat,
   occupied,
   SEATS,
   type ListKind,
@@ -46,7 +46,7 @@ export function GameCard({
   const words = useNameWords();
   const names = seatNames(game.seats, words);
   const seated = occupied(game);
-  const host = hostName(game);
+  const host = names[hostSeat(game)] ?? null;
   const shown = cardControls(list, game, userId);
   const turn = list === "mine" && yourTurn;
 
@@ -89,7 +89,7 @@ export function GameCard({
             ) : (
               <PlayerName
                 seat={{
-                  name: { name: host, ai: false },
+                  name: host,
                   viewer: game.hostUserId === userId,
                 }}
               />

@@ -697,7 +697,7 @@ describe("a card", () => {
         (item) => item.textContent,
       );
       expect(texts.slice(0, 2)).toEqual([
-        "Kim",
+        t("table.repeated", { name: "Kim", count: 1 }),
         t("table.repeated", { name: "Kim", count: 2 }),
       ]);
     });

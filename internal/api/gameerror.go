@@ -41,6 +41,8 @@ func gameError(err error) error {
 		return invalid(err, "name")
 	case errors.Is(err, nametext.ErrHidden):
 		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_NAME_HIDDEN_CHARACTER)
+	case errors.Is(err, nametext.ErrStacked):
+		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_NAME_STACKED_MARKS)
 	case errors.As(err, &unknownAI):
 		// A label the AI package does not know is the personality's fault;
 		// a personality it knows is offered at some difficulties only.
