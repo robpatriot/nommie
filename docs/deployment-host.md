@@ -50,6 +50,10 @@ this file is about the host underneath.
   pointed there. With `manual`, the plugin changes nothing and the record
   at Cloudflare is set by hand, for a host whose address is fixed or whose
   outbound connections leave from another one.
+- **A weekly job that deletes old images.** Docker keeps every image a
+  deploy pulls, on the disk Postgres writes to, and nothing in the stacks
+  deletes them. The job is set up in
+  `docs/operator-guide.md`, "Delete old images each week".
 - **Outbound HTTPS** to GitHub's container registry (the images, from
   `ghcr.io` and `pkg-containers.githubusercontent.com`), Docker Hub
   (Postgres's image), Let's Encrypt (certificates), Cloudflare (the DNS
@@ -94,8 +98,8 @@ machine, not from the host.
 
 ## What the host is not asked for
 
-- Nothing installed outside Docker: no scheduled job, no service, no tools.
-  The deployer and the poller are containers.
+- Nothing else installed outside Docker: no service, no tools. The deployer
+  and the poller are containers.
 - No inbound call to deploy. The poller asks the registry; nothing calls
   the host.
 - No dynamic DNS of its own. A host whose public address changes needs

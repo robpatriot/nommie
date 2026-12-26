@@ -34,21 +34,72 @@ settles:
 - whether a person's game actions get a limit of their own, beside the one
   by address (ADR 0020).
 
-### Pruning images
+### Offsite backups
 
-The deployer removes this project's unused images after a deploy that
-succeeded. It is for production alone, so it is proved without running it on
-the development machine's images. What its design needs to know:
+**The problem.** Finished games are kept indefinitely and the database holds
+real accounts, but its only copy is the Docker volume on the host. Losing
+the disk or the volume loses everything. Production relies on these backups.
 
-- A stopped container keeps its image from being deleted, and Swarm keeps
-  stopped ones as history: five tasks for each service slot, the running
-  one included, and the last five runs of each job. The history is bounded
-  and needs no cleaning.
-- Docker's builder caps its own cache, at about 20 GiB on the development
-  machine.
-- The image each deploy names `nommie-deployer:<environment>` is in use
-  even when no container holds it: the operator's `deployer` runs it. Keep
-  it, and the image it names.
+**The work.** A nightly job dumps the database with `pg_dump`, compresses
+and encrypts the dump, and uploads it to object storage off the host.
+
+**Points for its design.**
+
+- Encrypt before upload, with `age`, to a public key: the dump holds
+  people's email addresses. The host holds only the public key, so it can
+  make a backup and cannot read one. The private key is kept off the host.
+- Store the dumps in Cloudflare R2, with a key that can only write to that
+  one bucket. Check R2's free terms first; Backblaze B2 is the alternative.
+  Public staging may need a bucket apart from production's.
+- A rule on the bucket deletes each dump after 30 days, so that stored
+  backups never grow without bound.
+- The job is a short script of the project's own in a small image, not a
+  ready-made backup image. It runs as a stack of its own, so that a fault in
+  it never stops a deploy.
+- The job also runs by hand, as one command, before a deploy that might
+  go wrong. No other dump is taken before a migration: a restore goes back
+  to the last backup.
+- A missed run goes unnoticed unless something watches for it. The script
+  calls a heartbeat address after each success if one is set.
+- A script restores a chosen dump into a database. Prove it once for real:
+  download a dump, load it into a scratch Postgres with that script, and
+  check the row counts. Repeat after any change to the job or the script.
+
+### The deploy scripts' failure logs
+
+`deploy` and `monitoring` print a failed service's log with
+`docker service logs`, which can stop partway without an error, so the
+line that says what failed may be missing from what they print. A cut
+there can also fail the staging check of a deploy whose migration fails,
+which compares that output with the whole log. Both are to read the task's
+container with `docker logs` instead, which does not lose it.
+
+### The cost of the ten-second heartbeat
+
+**The work.** Measure what the reads behind the heartbeat cost Postgres, at
+a number of open streams worth planning for. If that is little, leave them
+as they are and remove this entry. Making them cheaper is not agreed: it is
+decided on the measurement.
+
+A stream that has sent nothing for ten seconds
+(`liveness.HeartbeatInterval`) reads the database before it sends its
+heartbeat, which finds a change whose announcement was lost
+(`docs/live-updates.md`). A game's stream reads the game's version, and a
+user's stream reads the waiting games and the account. These reads grow with
+every open tab, however quiet. The lobby's do not: its hub reads once for all
+of a server's streams.
+
+**What to weigh, if the cost is not little.**
+
+- The heartbeat does two jobs that need not share an interval: it shows the
+  page that the connection is alive, which needs no read, and it finds
+  missed changes, which could be done less often.
+- One read could serve many streams, as the lobby's hub does: the versions
+  of every game being watched, in one query for each server.
+- A longer interval for the reads leaves a page out of date for longer after
+  a lost announcement, and delays the check that sets a waiting AI player
+  going again. A longer one for the heartbeat itself also raises the page's
+  limits on silence (`docs/live-state.md`).
 
 ## Future ideas
 
@@ -105,65 +156,6 @@ the same piece of work. That also brings the service worker the two share.
   the choice needs weighing.
 - Email notifications are left out: they bring a mail provider,
   deliverability and personal data in a further system.
-
-### Offsite backups
-
-**The problem.** Finished games are kept indefinitely and the database holds
-real accounts, but its only copy is the Docker volume on the host. Losing
-the disk or the volume loses everything. Production relies on these backups.
-
-**The idea.** A nightly job dumps the database with `pg_dump`, compresses
-and encrypts the dump, and uploads it to object storage off the host.
-
-**Points for its design.**
-
-- Encrypt before upload, with `age`, to a public key: the dump holds
-  people's email addresses. The host holds only the public key, so it can
-  make a backup and cannot read one. The private key is kept off the host.
-- Store the dumps in Cloudflare R2, with a key that can only write to that
-  one bucket. Check R2's free terms first; Backblaze B2 is the alternative.
-  Public staging may need a bucket apart from production's.
-- A rule on the bucket deletes each dump after 30 days, so that stored
-  backups never grow without bound.
-- The job is a short script of the project's own in a small image, not a
-  ready-made backup image. It runs as a stack of its own, so that a fault in
-  it never stops a deploy.
-- The job also runs by hand, as one command, before a deploy that might
-  go wrong. No other dump is taken before a migration: a restore goes back
-  to the last backup.
-- A missed run goes unnoticed unless something watches for it. The script
-  calls a heartbeat address after each success if one is set.
-- A script restores a chosen dump into a database. Prove it once for real:
-  download a dump, load it into a scratch Postgres with that script, and
-  check the row counts. Repeat after any change to the job or the script.
-
-### The cost of the ten-second heartbeat
-
-**The question.** Whether the reads behind the heartbeat are worth making
-cheaper. The answer may be no.
-
-A stream that has sent nothing for ten seconds
-(`liveness.HeartbeatInterval`) reads the database before it sends its
-heartbeat, which finds a change whose announcement was lost
-(`docs/live-updates.md`). A game's stream reads the game's version, and a
-user's stream reads the waiting games and the account. These reads grow with
-every open tab, however quiet. The lobby's do not: its hub reads once for all
-of a server's streams.
-
-**What to weigh.**
-
-- Measure first: what the reads cost Postgres at a number of open streams
-  worth planning for. If that is little, leave it as it is and remove this
-  entry.
-- The heartbeat does two jobs that need not share an interval: it shows the
-  page that the connection is alive, which needs no read, and it finds
-  missed changes, which could be done less often.
-- One read could serve many streams, as the lobby's hub does: the versions
-  of every game being watched, in one query for each server.
-- A longer interval for the reads leaves a page out of date for longer after
-  a lost announcement, and delays the check that sets a waiting AI player
-  going again. A longer one for the heartbeat itself also raises the page's
-  limits on silence (`docs/live-state.md`).
 
 ### An entry point for GitHub to call the deployer
 
@@ -329,15 +321,6 @@ a stand-in for `gh` on the path. Not yet exercised:
 - Setup's copy of local agent settings.
 - Whether the cloud proxy's route sets GitHub's own automatic merge, which
   `scripts/pr` reads to know a merge is set.
-
-### The deploy scripts' failure logs
-
-`deploy` and `monitoring` print a failed service's log with
-`docker service logs`, which can stop partway without an error, so the
-line that says what failed may be missing from what they print. Reading
-the task's container with `docker logs` would not lose it. A cut there can
-also fail the staging check of a deploy whose migration fails, which
-compares that output with the whole log.
 
 ### The Claude Code setup
 
