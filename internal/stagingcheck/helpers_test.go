@@ -8,6 +8,7 @@ import (
 	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -216,9 +217,9 @@ func hasSessionCookie(jar http.CookieJar) bool {
 	return false
 }
 
-// docker runs the docker command with a limit: `docker service logs` has been
-// seen to print its output and never exit. Standard output and error come
-// back together.
+// docker runs the docker command with a limit, so that one that hangs fails
+// its test and not the whole run. Standard output and error come back
+// together.
 func docker(timeout time.Duration, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
@@ -237,16 +238,63 @@ func mustDocker(t *testing.T, args ...string) string {
 	return out
 }
 
-// serviceLogs reads a service's or task's log, labelled with task names
-// unless raw is set. It returns whatever arrived before the limit.
-func serviceLogs(target string, raw bool) string {
-	args := []string{"service", "logs"}
-	if raw {
-		args = append(args, "--raw")
+// The labels by which Swarm marks a container with its service and its task.
+const (
+	serviceLabel = "com.docker.swarm.service.name"
+	taskLabel    = "com.docker.swarm.task.id"
+)
+
+// taskLog is what one task's container logged, with the task's full id.
+type taskLog struct {
+	task string
+	text string
+}
+
+// taskLogs reads the log of every container whose label has the value,
+// stopped ones too: Swarm keeps those of the tasks it still lists. Arguments
+// go to `docker logs`. After an error it goes on to the other containers, and
+// returns what it read with the error.
+//
+// Each container is read by itself because `docker service logs` can stop
+// partway through one task's log and say nothing of it, which would hide the
+// very line a test looks for.
+func taskLogs(label, value string, args ...string) ([]taskLog, error) {
+	out, err := docker(30*time.Second, "ps", "--all", "--no-trunc", "--filter", "label="+label+"="+value,
+		"--format", `{{.ID}} {{.Label "`+taskLabel+`"}}`)
+	if err != nil {
+		return nil, fmt.Errorf("listing the containers of %s: %w\n%s", value, err, out)
 	}
-	args = append(args, target)
-	out, _ := docker(10*time.Second, args...)
-	return out
+	var logs []taskLog
+	var errs []error
+	for line := range strings.Lines(out) {
+		container, task, ok := strings.Cut(strings.TrimSpace(line), " ")
+		if !ok {
+			errs = append(errs, fmt.Errorf("listing the containers of %s: unexpected line %q", value, line))
+			continue
+		}
+		text, err := docker(30*time.Second, append(append([]string{"logs"}, args...), container)...)
+		if err != nil {
+			// Docker's own complaint is the last thing it prints.
+			tail := strings.TrimSpace(text)
+			tail = tail[strings.LastIndex(tail, "\n")+1:]
+			errs = append(errs, fmt.Errorf("reading the log of task %s: %w: %s", task, err, tail))
+		}
+		logs = append(logs, taskLog{task: task, text: text})
+	}
+	return logs, errors.Join(errs...)
+}
+
+// mustTaskLogs is taskLogs for a test that needs at least one log, each whole.
+func mustTaskLogs(t *testing.T, label, value string) []taskLog {
+	t.Helper()
+	logs, err := taskLogs(label, value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(logs) == 0 {
+		t.Fatalf("no container of %s to read the log of", value)
+	}
+	return logs
 }
 
 // replicas returns the "running/wanted" column of `docker service ls` for
