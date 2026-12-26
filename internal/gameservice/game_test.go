@@ -56,9 +56,9 @@ func TestTheLastRoundFinishesTheGameThroughTheService(t *testing.T) {
 			t.Fatalf("no one is to act in a %T", v.View)
 		}
 		if mine, _ := viewerOf(v.View).Seat(); mine == seat {
-			// The host's own turn: AIMove changes nothing, and the host moves.
+			// The host's own turn: no AI is to act, and the host moves.
 			if c := e.aiMove(id, host); len(c.Events) != 0 {
-				t.Fatalf("AIMove made a move on the host's turn")
+				t.Fatalf("an AI move was made on the host's turn")
 			}
 		}
 		var c gameservice.Change
@@ -87,6 +87,6 @@ func TestTheLastRoundFinishesTheGameThroughTheService(t *testing.T) {
 	// A finished game takes no more AI moves.
 	c := e.aiMove(id, host)
 	if len(c.Events) != 0 || c.Version != version {
-		t.Fatalf("AIMove on a finished game gave %+v", c)
+		t.Fatalf("an AI move on a finished game gave %+v", c)
 	}
 }

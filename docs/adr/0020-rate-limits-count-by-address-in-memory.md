@@ -1,7 +1,7 @@
 # 20. Rate limits count by network address, in each process's memory
 
 Status: accepted, on 2026-12-13; amended on 2026-12-21,
-2026-12-23 and 2026-12-24
+2026-12-23, 2026-12-24 and 2026-12-26
 
 ## Context
 The limits exist to stop abuse and runaway clients, not to meter use.
@@ -34,6 +34,11 @@ version this one replaced left its streaming endpoint with no limit.
   looked up before it can be counted, so the limit could not protect
   that query, and a caller inventing a cookie for each request would
   cause a query each time.
+- **A limit on each person's game actions,** beside the one by address. A
+  person's session must be looked up first, so it would save no query. The
+  limit by address bounds the calls, a person may be in only so many live
+  games, and the AI moves those games call for take turns with everyone
+  else's.
 - **A shared, exact limiter.** Another thing to run, for a precision the
   purpose does not need. One could be added later behind an interface.
 - **A library.** The standard library has no limiter, and the bucket is

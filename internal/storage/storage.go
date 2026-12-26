@@ -97,6 +97,21 @@ func WaitingGames(ctx context.Context, conn Conn, user engine.PlayerID) ([]GameI
 	return ids, nil
 }
 
+// LockVersion locks the game until the transaction ends, as LoadForUpdate
+// does, and returns the version it is at without reading the rest. It is for
+// a change worked out beforehand, from a game read at a version it knows. It
+// returns ErrNoGame if there is no game with that id.
+func LockVersion(ctx context.Context, tx pgx.Tx, id GameID) (int64, error) {
+	row, err := db.New(tx).LockGame(ctx, int64(id))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, fmt.Errorf("locking game %d: %w", id, ErrNoGame)
+		}
+		return 0, fmt.Errorf("locking game %d: %w", id, err)
+	}
+	return row.Version, nil
+}
+
 // RenameGame stores the game's new name and moves its version on by one,
 // changing nothing else. The caller holds the game's row locked at
 // game.Version, so a row the update misses is a fault, not a conflict.

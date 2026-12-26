@@ -1,6 +1,6 @@
 # 25. A server process holds nothing that matters
 
-Status: accepted, on 2026-12-13
+Status: accepted, on 2026-12-13; amended on 2026-12-26
 
 ## Context
 The site is for friends and family, and one server process would carry
@@ -19,12 +19,13 @@ processes running:
   game.
 - Sessions are in the database.
 - Background work, AI moves included, is safe with several processes:
-  each attempt takes the game's lock and acts on what it then loads, so
-  a duplicate attempt is harmless.
+  a move is stored under the game's lock, and only at the version it was
+  worked out from, so a duplicate attempt is harmless.
 - No request needs to reach the process that served the last.
 - What a process keeps in memory is either its own, such as which of
   its streams watch which game, or only an optimisation, such as its
-  rate-limit counters.
+  rate-limit counters or its list of the games whose AI moves it is
+  making.
 
 No extra component is run until one is needed.
 

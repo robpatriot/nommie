@@ -1,7 +1,8 @@
 // Package gameservice runs each operation on a game as one transaction.
 // It is the only code that opens a transaction for a game: it loads
 // the game, asks the engine, and stores what the engine answered. It works
-// out no rule of play. The rules it decides are who may delete a game, who
+// out no rule of play. An AI player's move alone is worked out before its
+// transaction, and stored only if the game has not changed. The rules it decides are who may delete a game, who
 // may rename it and how many games a person may be in, which are about what
 // the site keeps.
 package gameservice
@@ -380,35 +381,87 @@ func (s *Service) Move(ctx context.Context, id storage.GameID, player engine.Pla
 	return change, nil
 }
 
-// AIMove makes the move of the AI player whose turn it is. If no AI player is
-// to act it changes nothing, which is not an error: a second attempt at the
-// same move finds it made. at is the instant of the move.
-func (s *Service) AIMove(ctx context.Context, id storage.GameID, at time.Time) (Change, error) {
-	var fault error
-	change, err := s.change(ctx, id, nil, at, func(_ pgx.Tx, state engine.State) (engine.State, []engine.Event, error) {
-		turn, err := ai.TakeTurnWith(state, s.players)
-		if errors.Is(err, ai.ErrNotAITurn) {
-			return state, nil, nil
-		}
+// AITurn is a game as it was read for an AI player to move in.
+type AITurn struct {
+	Game storage.Game
+	// Due says that the move due is an AI player's. Without it there is
+	// nothing to choose.
+	Due bool
+}
+
+// AIMove is a move an AI player chose, not yet stored.
+type AIMove struct {
+	// Game is the game as read, which the move was chosen from.
+	Game storage.Game
+	Turn ai.Turn
+}
+
+// ReadAITurn reads a game for an AI player to move in. It is the first of an
+// AI move's three steps, with ChooseAIMove and StoreAIMove. They are apart so
+// that no connection and no lock is held while the player thinks, however
+// long that takes.
+func (s *Service) ReadAITurn(ctx context.Context, id storage.GameID) (AITurn, error) {
+	var turn AITurn
+	// Repeatable read, as for View: several queries, no lock.
+	options := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+	err := pgx.BeginTxFunc(ctx, s.pool, options, func(tx pgx.Tx) error {
+		game, err := storage.Load(ctx, tx, id)
 		if err != nil {
-			return nil, nil, err
+			return err
 		}
-		fault = turn.Fault
-		return turn.State, turn.Events, nil
+		turn = AITurn{Game: game, Due: ai.Due(game.State)}
+		return nil
 	})
 	if err != nil {
-		return Change{}, fmt.Errorf("making an AI move in game %d: %w", id, err)
+		return AITurn{}, fmt.Errorf("reading game %d for an AI move: %w", id, err)
 	}
-	if fault != nil {
+	return turn, nil
+}
+
+// ChooseAIMove has the AI player whose turn it is choose its move. It uses no
+// database. The same turn always gives the same move. A player that fails has
+// a legal move played for it, so an error means that none could be.
+func (s *Service) ChooseAIMove(turn AITurn) (AIMove, error) {
+	taken, err := ai.TakeTurnWith(turn.Game.State, s.players)
+	if err != nil {
+		return AIMove{}, fmt.Errorf("choosing an AI move in game %d: %w", turn.Game.ID, err)
+	}
+	return AIMove{Game: turn.Game, Turn: taken}, nil
+}
+
+// StoreAIMove stores a move that ChooseAIMove returned, at being the instant
+// of the move. If the game has changed since it was read it stores nothing
+// and returns a VersionConflictError: the move belongs to a game that is no
+// longer there.
+func (s *Service) StoreAIMove(ctx context.Context, move AIMove, at time.Time) (Change, error) {
+	id := move.Game.ID
+	var change Change
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		version, err := storage.LockVersion(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		// Every change moves the version on, so the game as read is the game
+		// as it stands, and need not be read again under the lock.
+		if version != move.Game.Version {
+			return VersionConflictError{Sent: move.Game.Version, Current: version}
+		}
+		change, err = save(ctx, tx, move.Game, move.Turn.State, move.Turn.Events, at)
+		return err
+	})
+	if err != nil {
+		return Change{}, fmt.Errorf("storing an AI move in game %d: %w", id, err)
+	}
+	if move.Turn.Fault != nil {
 		s.log.ErrorContext(ctx, "an AI player failed and a legal move was played for it",
-			"game", int64(id), "error", fault)
+			"game", int64(id), "error", move.Turn.Fault)
 	}
 	return change, nil
 }
 
 // StartedWithAI returns every game being played that has an AI player in a
 // seat: the games in which an AI's move may be due. It does not say in which
-// one is; AIMove finds that out, one game at a time.
+// one is; ReadAITurn finds that out, one game at a time.
 func (s *Service) StartedWithAI(ctx context.Context) ([]storage.GameID, error) {
 	return storage.StartedGamesWithAI(ctx, s.pool)
 }
@@ -706,20 +759,29 @@ func (s *Service) change(ctx context.Context, id storage.GameID, version *int64,
 			}
 			return storage.DeleteGame(ctx, tx, id)
 		}
-		saved, err := storage.Save(ctx, tx, game, after, events, at)
-		change = Change{
-			Version: saved.Version,
-			Events:  events,
-			AIDue:   ai.Due(after),
-			Waited:  waited(game.State, after),
-			Lobby:   ended(after),
-		}
+		change, err = save(ctx, tx, game, after, events, at)
 		return err
 	})
 	if err != nil {
 		return Change{}, err
 	}
 	return change, nil
+}
+
+// save stores a change that leaves the game standing, and describes it. The
+// caller holds the game's row locked at game.Version.
+func save(ctx context.Context, tx pgx.Tx, game storage.Game, after engine.State, events []engine.Event, at time.Time) (Change, error) {
+	saved, err := storage.Save(ctx, tx, game, after, events, at)
+	if err != nil {
+		return Change{}, err
+	}
+	return Change{
+		Version: saved.Version,
+		Events:  events,
+		AIDue:   ai.Due(after),
+		Waited:  waited(game.State, after),
+		Lobby:   ended(after),
+	}, nil
 }
 
 // ended reports whether the game is over, which takes it out of the lobby.

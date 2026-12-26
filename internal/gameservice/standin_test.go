@@ -104,7 +104,7 @@ func TestAStandInsMoveThroughTheServiceIsRecordedAndAReturnedHumansIsNot(t *test
 
 	c := e.aiMove(id, host)
 	if len(c.Events) == 0 {
-		t.Fatal("AIMove made no move for the stand-in")
+		t.Fatal("no AI move was made for the stand-in")
 	}
 	var table string
 	switch standInPhase.(type) {
@@ -165,7 +165,7 @@ func TestAFailedStandInMoveStoresNoRow(t *testing.T) {
 		}
 	}
 	before := e.storedRows(id)
-	if _, err := e.svc.AIMove(t.Context(), id, time.Now()); err == nil {
+	if _, err := attemptAIMove(t.Context(), e.svc, id, time.Now()); err == nil {
 		t.Fatal("the stand-in's move succeeded though the change could not be stored")
 	}
 	for table, n := range e.standInCounts(id) {

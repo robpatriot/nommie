@@ -132,7 +132,7 @@ func (e *aiEnv) newRunner() *aiturns.Runner {
 
 func (e *aiEnv) runnerOver(games aiturns.Games) *aiturns.Runner {
 	e.t.Helper()
-	r := aiturns.New(games, e.rec, slogTo(e.runLogs))
+	r := aiturns.New(games, e.rec, aiturns.Limits{Database: 2, Choosing: 2}, slogTo(e.runLogs))
 	e.t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
@@ -437,7 +437,7 @@ func TestOpeningAStreamMovesAGameLeftAtAnAIsTurn(t *testing.T) {
 
 // ---- an outage ----
 
-// flakyGames makes its first failures attempts through a service whose
+// flakyGames makes its first uses of the database through a service whose
 // database refuses every connection, which fails as a real outage does, and
 // the rest through the real one.
 type flakyGames struct {
@@ -454,11 +454,22 @@ func (f *flakyGames) down() bool {
 	return false
 }
 
-func (f *flakyGames) AIMove(ctx context.Context, id storage.GameID, at time.Time) (gameservice.Change, error) {
+func (f *flakyGames) ReadAITurn(ctx context.Context, id storage.GameID) (gameservice.AITurn, error) {
 	if f.down() {
-		return f.dead.AIMove(ctx, id, at)
+		return f.dead.ReadAITurn(ctx, id)
 	}
-	return f.real.AIMove(ctx, id, at)
+	return f.real.ReadAITurn(ctx, id)
+}
+
+func (f *flakyGames) ChooseAIMove(turn gameservice.AITurn) (gameservice.AIMove, error) {
+	return f.real.ChooseAIMove(turn)
+}
+
+func (f *flakyGames) StoreAIMove(ctx context.Context, move gameservice.AIMove, at time.Time) (gameservice.Change, error) {
+	if f.down() {
+		return f.dead.StoreAIMove(ctx, move, at)
+	}
+	return f.real.StoreAIMove(ctx, move, at)
 }
 
 func (f *flakyGames) StartedWithAI(ctx context.Context) ([]storage.GameID, error) {

@@ -73,19 +73,29 @@ type fakes struct {
 	maxActive int
 
 	// onMove, onList and onNotify run before the call answers, with the
-	// number of the call from 1. They may block.
+	// number of the call from 1. They may block. onMove runs as the game is
+	// read and says how that attempt goes: an error fails the read, a change
+	// with no events is a game with no AI to act, and any other change is
+	// what storing the move then gives.
 	onMove   func(ctx context.Context, id storage.GameID, n int) (gameservice.Change, error)
 	onList   func(ctx context.Context, n int) ([]storage.GameID, error)
 	onNotify func(ctx context.Context, id storage.GameID, n int) error
+	// onStore runs before a store answers. It may block.
+	onStore func(ctx context.Context, id storage.GameID)
+
+	// changes holds what each attempt's store is to give, by the number of
+	// its read, which the game as read carries as its version.
+	changes map[int64]gameservice.Change
+	stored  []storage.GameID
 
 	log *recorder
 }
 
-func newFakes() *fakes { return &fakes{log: &recorder{}} }
+func newFakes() *fakes { return &fakes{log: &recorder{}, changes: map[int64]gameservice.Change{}} }
 
 func (f *fakes) logger() *slog.Logger { return slog.New(f.log) }
 
-func (f *fakes) AIMove(ctx context.Context, id storage.GameID, _ time.Time) (gameservice.Change, error) {
+func (f *fakes) ReadAITurn(ctx context.Context, id storage.GameID) (gameservice.AITurn, error) {
 	f.mu.Lock()
 	f.moves = append(f.moves, moveCall{id, time.Now()})
 	n := len(f.moves)
@@ -99,10 +109,39 @@ func (f *fakes) AIMove(ctx context.Context, id storage.GameID, _ time.Time) (gam
 		f.active--
 		f.mu.Unlock()
 	}()
-	if hook == nil {
-		return nothing, nil
+	change := nothing
+	if hook != nil {
+		var err error
+		if change, err = hook(ctx, id, n); err != nil {
+			return gameservice.AITurn{}, err
+		}
 	}
-	return hook(ctx, id, n)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.changes[int64(n)] = change
+	return gameservice.AITurn{Game: storage.Game{ID: id, Version: int64(n)}, Due: len(change.Events) > 0}, nil
+}
+
+func (f *fakes) ChooseAIMove(turn gameservice.AITurn) (gameservice.AIMove, error) {
+	return gameservice.AIMove{Game: turn.Game}, nil
+}
+
+func (f *fakes) StoreAIMove(ctx context.Context, move gameservice.AIMove, _ time.Time) (gameservice.Change, error) {
+	f.mu.Lock()
+	f.stored = append(f.stored, move.Game.ID)
+	hook := f.onStore
+	change := f.changes[move.Game.Version]
+	f.mu.Unlock()
+	if hook != nil {
+		hook(ctx, move.Game.ID)
+	}
+	return change, nil
+}
+
+func (f *fakes) storedIDs() []storage.GameID {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.stored)
 }
 
 func (f *fakes) StartedWithAI(ctx context.Context) ([]storage.GameID, error) {
@@ -228,7 +267,10 @@ func (r *recorder) atLeast(level slog.Level) int {
 
 // ---- helpers ----
 
-func newRunner(f *fakes) *aiturns.Runner { return aiturns.New(f, f, f.logger()) }
+// twoOfEach is the limits of a test whose subject they are not.
+var twoOfEach = aiturns.Limits{Database: 2, Choosing: 2}
+
+func newRunner(f *fakes) *aiturns.Runner { return aiturns.New(f, f, twoOfEach, f.logger()) }
 
 // finish stops the runner, which every test does so that no task outlives
 // its bubble.
@@ -343,31 +385,29 @@ func TestAIMovesFollowWithNoPause(t *testing.T) {
 	})
 }
 
-// Nothing changed: a human is to act, the game is over, or another task made
-// the move. The task stops and announces nothing, even if AIDue is set.
-func TestAnAttemptThatChangedNothingStopsTheTaskWithNoAnnouncement(t *testing.T) {
+// A human is to act, the game is over, or another process made the move. The
+// task stops, having stored and announced nothing.
+func TestAReadThatFindsNoAIToActEndsTheTaskWithNothingStoredOrAnnounced(t *testing.T) {
 	t.Parallel()
-	for _, aiDue := range []bool{false, true} {
-		t.Run(fmt.Sprint("AIDue ", aiDue), func(t *testing.T) {
-			t.Parallel()
-			synctest.Test(t, func(t *testing.T) {
-				f := newFakes()
-				f.script(result{change: gameservice.Change{Version: 1, AIDue: aiDue}}, ok(false))
-				r := newRunner(f)
-				r.Play(context.Background(), 3)
-				synctest.Wait()
-				time.Sleep(time.Hour)
-				synctest.Wait()
-				if got := f.moveIDs(); len(got) != 1 {
-					t.Fatalf("%d moves attempted, want 1", len(got))
-				}
-				if got := f.announcedIDs(); len(got) != 0 {
-					t.Fatalf("announced %v, want nothing", got)
-				}
-				finish(t, r)
-			})
-		})
-	}
+	synctest.Test(t, func(t *testing.T) {
+		f := newFakes()
+		f.script(result{change: nothing}, ok(false))
+		r := newRunner(f)
+		r.Play(context.Background(), 3)
+		synctest.Wait()
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		if got := f.moveIDs(); len(got) != 1 {
+			t.Fatalf("%d moves attempted, want 1", len(got))
+		}
+		if got := f.storedIDs(); len(got) != 0 {
+			t.Fatalf("stored moves in %v, want none", got)
+		}
+		if got := f.announcedIDs(); len(got) != 0 {
+			t.Fatalf("announced %v, want nothing", got)
+		}
+		finish(t, r)
+	})
 }
 
 func TestAGameDeletedMeanwhileEndsItsTaskQuietly(t *testing.T) {
@@ -433,29 +473,6 @@ func TestTheTaskOutlivesTheCallAndKeepsItsValues(t *testing.T) {
 				t.Errorf("move %d ran with the ended context of the call: %v", i+1, errs[i])
 			}
 		}
-		finish(t, r)
-	})
-}
-
-// Two tasks on one game are harmless: each is its own task and runs.
-func TestTwoTasksOnOneGameBothRun(t *testing.T) {
-	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
-		f := newFakes()
-		gate := make(chan struct{})
-		f.onMove = func(context.Context, storage.GameID, int) (gameservice.Change, error) {
-			<-gate
-			return nothing, nil
-		}
-		r := newRunner(f)
-		r.Play(context.Background(), 3)
-		r.Play(context.Background(), 3)
-		synctest.Wait()
-		if got := f.moveIDs(); len(got) != 2 {
-			t.Fatalf("%d attempts under way, want 2", len(got))
-		}
-		close(gate)
-		synctest.Wait()
 		finish(t, r)
 	})
 }
@@ -849,20 +866,16 @@ func TestRecoverAfterStopDoesNothing(t *testing.T) {
 	})
 }
 
-// A move in hand is finished and announced, and Stop returns only after that;
+// A store in hand is finished and announced, and Stop returns only after that;
 // no further move is begun.
-func TestAMoveInHandIsFinishedAndAnnouncedBeforeStopReturnsAndNoMoreIsBegun(t *testing.T) {
+func TestAStoreInHandIsFinishedAndAnnouncedBeforeStopReturnsAndNoMoreIsBegun(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		f := newFakes()
 		moveGate := make(chan struct{})
 		announceGate := make(chan struct{})
-		f.onMove = func(_ context.Context, _ storage.GameID, n int) (gameservice.Change, error) {
-			if n == 1 {
-				<-moveGate
-			}
-			return moved(true), nil
-		}
+		f.script(ok(true), ok(true))
+		f.onStore = func(context.Context, storage.GameID) { <-moveGate }
 		f.onNotify = func(context.Context, storage.GameID, int) error {
 			<-announceGate
 			return nil
@@ -1228,11 +1241,14 @@ func TestRecoverReturnsWhenItsContextEndsBetweenGames(t *testing.T) {
 			return []storage.GameID{1, 2, 3}, nil
 		}
 		ctx, cancel := context.WithCancel(context.Background())
-		f.onMove = func(_ context.Context, id storage.GameID, _ int) (gameservice.Change, error) {
+		f.onMove = func(context.Context, storage.GameID, int) (gameservice.Change, error) {
+			return moved(false), nil
+		}
+		// The context ends during the first game's last step.
+		f.onStore = func(_ context.Context, id storage.GameID) {
 			if id == 1 {
 				cancel()
 			}
-			return moved(false), nil
 		}
 		r := newRunner(f)
 		r.Recover(ctx)
@@ -1252,9 +1268,9 @@ func TestStopEndsARecoveryBetweenGames(t *testing.T) {
 		}
 		gate := make(chan struct{})
 		f.onMove = func(context.Context, storage.GameID, int) (gameservice.Change, error) {
-			<-gate
 			return moved(false), nil
 		}
+		f.onStore = func(context.Context, storage.GameID) { <-gate }
 		r := newRunner(f)
 		recovered := make(chan struct{})
 		go func() {
