@@ -6,15 +6,34 @@ in `docs/monitoring.md`.
 
 ## Where monitoring stands
 
-Monitoring may run on any environment, public ones included. What comes next
-is done by hand: start it on public staging (`docs/monitoring.md`), and a
-week later measure Loki's store, which decides the point under "Agreed".
+Monitoring may run on any environment, public ones included, and has been
+started on local staging alone. What comes next is done by hand, on public
+staging first:
+
+1. See that the host's Docker is version 28 or later
+   (`docs/deployment-host.md`).
+2. Once a deploy has replaced Caddy, remove the network
+   `nommie-<environment>-grafana`, which nothing uses.
+3. Start monitoring (`docs/monitoring.md`).
+4. From another machine on the host's network, see that Grafana's port
+   refuses a connection.
+5. Reboot the host, and see that all three containers run. Docker Desktop
+   can show neither this nor the refusal.
+6. A week later, measure Loki's store, which decides its limit, under
+   "Agreed".
 
 Grafana's purpose is to see what public staging does day to day, and to
 learn the stack. Readiness for a load test is configured later, and alerts
 wait until there is a baseline to set them against.
 
 ## Agreed
+
+### Metrics
+
+Metrics are to be turned on. Grafana's own page, `/metrics`, is left on for
+that, and answers under any host name, so a scraper can reach it by the
+container's. What is gathered, and when, is not settled: the idea is under
+"Future ideas".
 
 ### A limit on the size of Loki's store
 
