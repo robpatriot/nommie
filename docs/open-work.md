@@ -102,17 +102,6 @@ inbound call keeps polling.
 - CI must hold no credential that can change an environment.
 - Each version is still started once, whether by a poll or a call.
 
-### Real snapshots for the front end's tests
-
-**The problem.** The front end's tests build the game snapshots their fake
-server sends by hand (`web/src/test/gameSnapshots.ts`). The generated types
-keep their shape right, but nothing stops a test sending a state the real
-server never produces.
-
-**The idea.** The Go side writes real snapshots to files, from games played
-through the engine, and the front end's tests read them, so that the tests
-are checked against what the server really sends.
-
 ### An accessibility audit
 
 The app keeps to a baseline (`docs/web-app.md`, "Accessibility"). A full
