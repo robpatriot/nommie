@@ -16,32 +16,7 @@ agreed for it and every idea, Grafana and Loki included.
 
 ## Agreed
 
-### The cost of the ten-second heartbeat
-
-**The work.** Measure what the reads behind the heartbeat cost Postgres, at
-a number of open streams worth planning for. If that is little, leave them
-as they are and remove this entry. Making them cheaper is not agreed: it is
-decided on the measurement.
-
-A stream that has sent nothing for ten seconds
-(`liveness.HeartbeatInterval`) reads the database before it sends its
-heartbeat, which finds a change whose announcement was lost
-(`docs/live-updates.md`). A game's stream reads the game's version, and a
-user's stream reads the waiting games and the account. These reads grow with
-every open tab, however quiet. The lobby's do not: its hub reads once for all
-of a server's streams.
-
-**What to weigh, if the cost is not little.**
-
-- The heartbeat does two jobs that need not share an interval: it shows the
-  page that the connection is alive, which needs no read, and it finds
-  missed changes, which could be done less often.
-- One read could serve many streams, as the lobby's hub does: the versions
-  of every game being watched, in one query for each server.
-- A longer interval for the reads leaves a page out of date for longer after
-  a lost announcement, and delays the check that sets a waiting AI player
-  going again. A longer one for the heartbeat itself also raises the page's
-  limits on silence (`docs/live-state.md`).
+Nothing is waiting.
 
 ## Future ideas
 
