@@ -17,8 +17,10 @@ such stack:
 What a host must provide for any of these is in `docs/deployment-host.md`.
 Every task on a public environment, with what to type, is in
 `docs/operator-guide.md`. This document is how every environment is built
-and deployed; what a public environment adds, its settings, versions,
-polling and publishing, is in `docs/public-environments.md`.
+and deployed. What a public environment adds is described where it is done:
+its values in `deploy/public.env.example`, the deployer in
+`deploy/scripts/deployer`, polling in `deploy/scripts/poll`, and publishing
+in `scripts/publish-images` and `scripts/publish-version`.
 
 ## Commands
 
@@ -43,7 +45,7 @@ checkout serve local staging, CI and emergencies.
 | `scripts/check-images` | Checks that every image is named by its digest and that the versions agree; `scripts/lint` runs it |
 | `scripts/scan-images` | Looks for known vulnerabilities in the images published; the workflow `scan.yml` runs it |
 | `scripts/check-removals [base]` | Checks that the queries of the highest full version, or of the base named, compile against the schema; `scripts/lint` runs it |
-| `scripts/schema-record` | Prints which earlier versions the working tree's schema serves; `scripts/build-images` runs it (`docs/schema.md`) |
+| `scripts/schema-record` | Prints which earlier versions the working tree's schema serves; `scripts/build-images` runs it |
 | `deploy/scripts/serves` | Says whether a deploy's schema serves the backend running and the target; a deploy and the poller run it |
 | `scripts/fetch-release-tag` | Fetches the tag of origin's highest full version alone, for the check above; CI runs it before the lint |
 
@@ -104,8 +106,7 @@ differences is added to the two, chosen by the environment's name:
 | `local` | `stack.local.yaml`: the address, the fake provider's settings, port 8443, the `fakeidp` service, which serves Grafana as a second client, and a raised sign-in burst (`SIGN_IN_BURST`) for the browser tests' sign-ins at once | none |
 | any other name | `stack.public.yaml`: the address, Google's settings, the allowlist, the admin, the DNS record, ports 80 and 443 | stored in the swarm |
 
-So a new public environment needs only its values
-(`docs/public-environments.md`, "The values") and its secrets.
+So a new public environment needs only its values and its secrets.
 
 The migration and the publish step are stacks of their own,
 `<stack>-migrate` and `<stack>-publish`, from `migrate.yaml` and
@@ -217,7 +218,7 @@ The backend's image carries `nommie.commit-time`, its commit's committer
 time in seconds since 1970, which a deploy compares to find a rollback; a
 `-dirty-` build carries its base commit's. With `nommie.serves-from` and
 `nommie.tags-as-held`, which say which earlier versions its schema serves,
-it is the image's record (`docs/schema.md`, "What a deploy refuses"); the
+it is the image's record ("What a deploy refuses", below); the
 deployer's image carries the same three, for the poller. A build of either
 image therefore asks origin for its version tags. The deployer holds the
 whole tag it was built with, in `/deploy/built-from`, and no file of values or
@@ -296,8 +297,8 @@ the script's.
 2. Wait until Postgres is healthy.
 3. Check that the schema the migration would leave serves the backend
    running and the target, and refuse the deploy otherwise, or when the
-   database's record cannot be read (`docs/schema.md`, "What a deploy
-   refuses"). Nothing but the networks of step 1 has changed by then; a main stack made at step 1 is
+   database's record cannot be read ("What a deploy
+   refuses", below). Nothing but the networks of step 1 has changed by then; a main stack made at step 1 is
    taken down again, so that refusal's report is not stored. An image that
    carries no record is refused at step 0. Then update
    Postgres alone and wait until it has settled, and only then run the
@@ -327,11 +328,10 @@ the script's.
      the set before; the deploy removes the set it copied and fails, naming
      Caddy with Caddy's own error. A deploy by a person is then held, since
      its update of the main stack has set the label
-     (`docs/public-environments.md`, "The hold").
+     (`deploy/scripts/resume`).
    - Before Caddy's files, the deploy names its deployer image
      `nommie-deployer:<environment>` on the host and replaces the config
-     `nommie-<environment>_deployed` with `<UTC time> <version> <tag>`
-     (`docs/public-environments.md`, "Versions and the deployer"). A later step that fails leaves both: the backends run the
+     `nommie-<environment>_deployed` with `<UTC time> <version> <tag>`. A later step that fails leaves both: the backends run the
      tag.
 5. Run the publish job and read its result.
 6. Ask for the page and a signed-out `GetMe` through Caddy, at the site's
@@ -386,7 +386,7 @@ As it ends, if it held the lock, every deploy writes its report, whether it
 succeeded or failed, and whoever started it: how it ended, its exit
 code, who started it (`manual` or `automatic`), the tag and the version it
 deployed, and what `deploy/scripts/status` then prints. The admin page
-shows it (`docs/admin.md`, "The deploys"). It replaces the one row of the
+shows it at `/admin/deploys`. It replaces the one row of the
 table `deploy_report`, through `psql` run in Postgres's own container with
 `docker exec`, as the superuser, `nommie`; the restricted role may only
 read the table. The image lets a connection from inside the container, over
@@ -421,7 +421,7 @@ Caddy service's `SITE_ADDRESS`.
   Swarm picks for every call. A kept connection would bypass that choice: a
   call written on one as its backend stops is lost, and Caddy never resends
   a POST
-  (`docs/adr/0062-caddy-makes-a-new-connection-to-the-backends-for-every-call.md`).
+  (`deploy/Caddyfile` says why).
 - A request's headers have ten seconds to arrive on a new connection, and
   its body is cut off after ten seconds at less than 1024 bytes a second.
   These hold for every site Caddy serves. A body on the main site may be
@@ -576,7 +576,7 @@ its limit, so it slows down before that.
 
 - **A backend:** Swarm starts another. Calls in progress fail and pages
   reconnect. Games are in the database, and an AI's turn is taken up again
-  by the next server to start or by a page's stream (`docs/ai-turns.md`).
+  by the next server to start or by a page's stream (`internal/aiturns`).
 - **Caddy:** Swarm starts another, which reads the set `current` names. Every
   connection drops and the site is away for some seconds.
 - **Postgres:** normally the process of the connection that used the most
@@ -589,6 +589,24 @@ its limit, so it slows down before that.
   of its own.
 - **A job:** it fails, and the deploy stops there. A failed migration leaves
   the backends as they were, and a failed publish step the page before.
+
+## What a deploy refuses
+
+The migration only goes forward, so after a rollback the schema is still the
+newer one. A deploy is refused, with nothing changed, unless the schema it
+leaves serves both the backend running and the target
+(`deploy/scripts/serves`). Each image carries which earlier versions its
+schema serves, found by `scripts/schema-record` as it was built, and the
+database keeps the record of the newest build migrated into it. Nothing
+overrides a refusal: the way out is a version the schema serves or, before
+go-live, a new database.
+
+- Builds are compared by commit time, and one of uncommitted work carries its
+  base commit's. After editing the first migration, or removing from the
+  schema, without committing it, reset local staging by hand.
+- `scripts/test e2e --release` leaves local staging with the record of a
+  scratch commit dated 2030 that serves every version, so no deploy there is
+  refused until `scripts/staging reset`.
 
 ## A new database before go-live
 

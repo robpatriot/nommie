@@ -229,9 +229,8 @@ reload at its next wake-up or reconnect.
 - `/` is the lobby (`docs/lobby.md`).
 - `/games/$gameId` is the game room (`docs/game-room.md`).
 - `/settings` is the settings page (`docs/settings.md`).
-- `/history` is the history page (`docs/history.md`).
-- `/guide` is the player guide (`docs/guide.md`).
-- `/admin/users` and `/admin/audit` are the admin pages (`docs/admin.md`);
+- `/history` is the history page, and `/guide` the player guide.
+- `/admin/users`, `/admin/audit` and `/admin/deploys` are the admin pages;
   `/admin` leads to the first. They are flat routes, not children of an
   `/admin` layout, so an unknown address under `/admin` shows the
   not-found page without the admin tabs.
@@ -364,8 +363,8 @@ what the policy blocks shows first on local staging, or in
 
 ## Paged lists
 
-The finished games (`docs/history.md`), the admin's users and the audit
-log (`docs/admin.md`) are lists fetched a page at a time, by one shared
+The finished games, the admin's users and the audit
+log are lists fetched a page at a time, by one shared
 code in `web/src/paging` and `web/src/live/retried.ts`.
 
 - `usePagedList(key, fetchPage)` holds the items listed, whether a further

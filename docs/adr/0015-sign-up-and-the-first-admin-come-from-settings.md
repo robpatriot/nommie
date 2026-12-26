@@ -1,6 +1,6 @@
 # 15. Who may sign up, and the first admin, come from settings
 
-Status: accepted, on 2026-12-13
+Status: accepted, on 2026-12-13; amended on 2026-12-26
 
 ## Context
 The site is for a small group that changes slowly. Someone must decide
@@ -36,7 +36,7 @@ the database.
 
 ## Consequences
 - Nothing extra is built, and nothing in the codebase names a person.
-- Adding a person means editing the environment on the host and
-  restarting the server, so restarts must cost players little.
+- Adding a person means changing a setting, which replaces the backends, so
+  a restart must cost players little.
 - If the last admin is ever removed, `ADMIN_EMAIL` takes effect again.
   That is the way back.

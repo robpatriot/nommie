@@ -549,8 +549,8 @@ jobs:
       - id: scope
         run: scripts/ci-docs-only >> "$GITHUB_OUTPUT"
 
-  # Real deploys of versions on local staging, a rollback among them
-  # (docs/public-environments.md). Slow, so run after a merge and not on pull requests.
+  # Real deploys of versions on local staging, a rollback among them.
+  # Slow, so run after a merge and not on pull requests.
   # The publish job waits for it, so a commit whose run did not pass it has
   # no images to deploy. Skipped on every pull request, so it must never be
   # a required check.
@@ -626,6 +626,8 @@ jobs:
   # nothing. A tag in the registry is written once (scripts/publish-images).
   # It needs staging-build by name, though staging waits on it, because a
   # job reads the outputs of its direct needs alone.
+  # GitHub's registry now and then fails a push with "unknown blob", a fault
+  # of its own: run the job again, which pushes only what is missing.
   publish:
     needs: [scope, checks, vulnerabilities, staging-build, staging, release-test, release-publishing]
     if: github.event_name == 'push' && needs.scope.outputs.docs_only == 'false'

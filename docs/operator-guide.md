@@ -2,8 +2,8 @@
 
 What to do, on the host, to run a public environment. Each task says when,
 what to type and what shows it worked; why it works so is in
-`docs/deployment.md` and `docs/public-environments.md`, linked from each
-task. The examples use `staging`;
+`docs/deployment.md` and in the header of each script under
+`deploy/scripts/`. The examples use `staging`;
 another environment is named in its place. `vX.Y.Z` stands for a version.
 
 A new environment is set up once, before anything else here: see "Setting
@@ -55,14 +55,13 @@ deploy. Done when the deploy ends with no error, and `status` says `running:`
 with the commit and `version:` with the version. A deploy by hand holds the environment: see "Resume
 polling". Versions are `vYYYY.M.N`, or `vYYYY.M.N-rc.N` for a candidate.
 A commit that changed documents alone has no images; tag one that changed
-code.
+code. A release tagged on the commit of the candidate that runs changes
+nothing by itself: `version:` stays at the candidate until the release is
+deployed by hand.
 
 A version may be skipped, unless the one running could not live with the new
 version's database. The deploy is then refused with nothing changed, and
 says which version to deploy first; the poller takes that step by itself.
-([Versions and the deployer](public-environments.md#versions-and-the-deployer),
-[Publishing](public-environments.md#publishing),
-[Rolling back](public-environments.md#rolling-back))
 
 ### See what runs
 
@@ -87,6 +86,9 @@ it is: `serves back to` and a version, `serves every earlier version` or
 site is taken down, and `highest:` the newest version the environment
 accepts.
 
+Nothing sends a message when an automatic deploy fails: `status`, the admin
+page's Deploys tab and the poller's log are where it shows.
+
 Then check that the site opens from outside, from a device off the home
 network:
 
@@ -108,8 +110,8 @@ is refused, with nothing changed, when it could not live with the database.
 a `SITE_DNS_ZONE` and a `SITE_DNS_LABEL`, the record's label in the zone:
 before rolling back to one, store values in its own example's form, and once
 a version with the setting runs again, store values in this one's and check
-the record at Cloudflare.
-([Rolling back](public-environments.md#rolling-back))
+the record at Cloudflare. A version up to `v2026.12.6` has no deployer and
+cannot be deployed.
 
 ### Resume polling
 
@@ -121,7 +123,7 @@ deployer resume staging
 ```
 
 Done when `status` says `held: no`. The poller then deploys the next new
-version. ([The hold](public-environments.md#the-hold))
+version.
 
 ## When something goes wrong
 
@@ -129,21 +131,22 @@ Start with `status`. Then:
 
 | What you see | What to do |
 |---|---|
-| `last automatic result: failed` | Read why: `docker logs nommie-staging-automatic-deploy`, and `docker service logs nommie-staging_poller`. The poller never retries a version: fix it in a new version, or deploy one by hand. ([Polling](public-environments.md#polling)) |
+| `last automatic result: failed` | Read why: `docker logs nommie-staging-automatic-deploy`, and `docker service logs nommie-staging_poller`. The poller never retries a version: fix it in a new version, or deploy one by hand. |
 | A deploy fails naming services rolled back | Swarm has put back what ran before; the site serves the old version. The deploy held the environment. Read the service's log (`docker service logs nommie-staging_<service>`), fix in a new version, then `resume`. When going back to a version that has no `deploy/postgres.yaml`, whose deploy replaces Postgres and the backends at once, deploy that version a second time first. ([A deploy](deployment.md#a-deploy)) |
 | A deploy says the environment may not be held | An update or rollback was still going. Check `held:` in `status`, a minute later; `resume` once the site is right. |
 | A deploy fails naming Caddy with Caddy's error | Caddy refused the new configuration and still serves the old one. Fix it in a new version. |
 | `docker service ps nommie-staging_<service>` shows a task that ended with exit code 137, or Postgres's log says a process was terminated by signal 9 | The service probably reached its memory limit. It has started again by itself; if it recurs, raise the limit in its stack file in a new version. ([When a service reaches its memory limit](deployment.md#when-a-service-reaches-its-memory-limit)) |
 | A deploy fails naming `nommie-staging_postgres`, before the migration | Swarm has put Postgres back as it was and nothing else changed. Read `docker service logs nommie-staging_postgres`, fix in a new version. ([A deploy](deployment.md#a-deploy)) |
 | A deploy is refused because the lock is held | Another deploy is running: wait. If none is (one was killed, or the host lost power), `deployer unlock staging`. ([The lock](deployment.md#the-lock)) |
-| A deploy is refused, and names a version to deploy first | The new version's database could not serve the one running. Deploy a version from the one named onwards, then this one. ([What a deploy refuses](schema.md#what-a-deploy-refuses)) |
+| A deploy is refused, and names a version to deploy first | The new version's database could not serve the one running. Deploy a version from the one named onwards, then this one. ([What a deploy refuses](deployment.md#what-a-deploy-refuses)) |
 | A deploy is refused, and names a version to deploy instead | The rollback goes too far back for the database: deploy a version from the one named onwards. |
 | A deploy is refused, and says to start again with a new database | Before go-live, an earlier migration was changed: see "Start again with a new database" below. |
 | A deploy is refused because an image carries no record or commit time | The image predates both, or was not built by `scripts/build-images`: release its commit's work as a new version. If it is the one running, take the site down and deploy again. A migration that then fails, saying that the database must be started again, means "Start again with a new database" below. |
 | A deploy is refused because the schema record cannot be read | Postgres did not answer: read `docker service logs nommie-staging_postgres`, then deploy again. |
 | The poller's log says no version may be deployed | Each version it passed over is named with its reason, in the words of a refused deploy: do as the row above for that reason says. |
 | A deploy is refused as `absent` | CI has not finished, a job failed, or the commit changed documents alone. |
-| A deploy is refused as `denied`, or the registry is down | Deploy images built elsewhere (below). |
+| A deploy is refused as `denied` | A package at GitHub is still private: each is set public by hand, once. |
+| The registry is down | Deploy images built elsewhere (below). |
 | `deployer` says `Unable to find image 'nommie-deployer:staging'` | The name each deploy gives its deployer is gone, as after `docker image prune -a`. Run the command in the long form of "Setting up", with the version `last deployed:` showed, or the newest in the registry; the next deploy names it again. |
 
 If `docker service logs <name>` seems to stop early, which it can do without
@@ -166,9 +169,8 @@ rm staging.env
 `set` refuses a faulty file, naming each fault, and keeps what was stored.
 Then `resume`, if the environment polls. The allowlist applies only to
 accounts created after it. The site stays up, but for a few seconds when the
-name changes.
-([Where each setting comes from](public-environments.md#where-each-setting-comes-from),
-[The values](public-environments.md#the-values))
+name changes, since Caddy is then replaced; the other values replace only the
+backends or the poller, or are reloaded by Caddy.
 
 ### Take it down
 
@@ -411,8 +413,8 @@ in its top folder.
 
    The deploy is refused naming each image missing from the host.
 
-Pulls from the registry replace these images later.
-([Images built elsewhere](public-environments.md#images-built-elsewhere))
+Pulls from the registry replace these images later. As a last resort,
+`--allow-dirty` beside `--public` builds a checkout with local changes.
 
 ## Setting up
 
@@ -516,8 +518,8 @@ docker run --rm -i -v /var/run/docker.sock:/var/run/docker.sock \
 
 From then on `deployer` runs the deployer of the version deployed.
 To turn polling on, store the values with `SITE_DEPLOYS=poll` before that
-deploy, which starts the poller, and `resume` after it. ([The values](public-environments.md#the-values),
-[Secrets](deployment.md#secrets), [Polling](public-environments.md#polling))
+deploy, which starts the poller, and `resume` after it.
+([Secrets](deployment.md#secrets))
 
 ### Set up the host's own jobs
 
@@ -541,7 +543,6 @@ On a new production host, confirm once, before the site is relied on:
 
 ## Elsewhere
 
-- How it all works: `docs/deployment.md` and
-  `docs/public-environments.md`.
+- How it all works: `docs/deployment.md`.
 - Monitoring and its logs: `docs/monitoring.md`.
 - What the host must provide, and its own jobs: `docs/deployment-host.md`.

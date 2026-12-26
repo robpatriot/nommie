@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Single entry point for generated code. With --check it also fails if
 # generating changed anything, which means the committed code was out of date.
+# Generated code is committed so that a fresh checkout builds without the
+# generators, and a change to it shows in review.
 set -eu
 cd "$(dirname "$0")/.."
 

@@ -9,7 +9,8 @@ import styles from "./DeploysPage.module.css";
 /**
  * The report the environment's last deploy wrote as it ended: a headline
  * saying how it went, then deploy/scripts/status's lines as the host
- * printed them, untranslated. Fetched each time the page opens, and asked
+ * printed them, untranslated. It is of that deploy, not of now: a poller
+ * stopped since, or a value set, shows only after the next. Fetched each time the page opens, and asked
  * again after a failure until answered.
  */
 export function DeploysPage() {

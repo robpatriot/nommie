@@ -24,7 +24,9 @@ const FieldParam = "field"
 // is covered without a line being written for it. The one exception is an
 // enum in a oneof that is not the member set: choosing another member is
 // choosing none of it. Which member, if any, a call needs is its own to
-// check.
+// check. SetSetting needs the exception, and no other shape of its request
+// avoids it: optional fields would need one too, and an enum wrapped in a
+// message of its own is still found, since an absent message is searched.
 func checkRequest(request any) error {
 	message, ok := request.(proto.Message)
 	if !ok {

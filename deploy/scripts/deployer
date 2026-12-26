@@ -9,7 +9,8 @@
 #     nommie-deployer:<environment> <command>
 #
 # and before the first deploy, or when that name is gone, under a version's
-# name: <registry>/nommie-deployer:<version>.
+# name: <registry>/nommie-deployer:<version>. With DOCKER_HOST=ssh://<host>
+# the socket mounted is that host's own.
 #
 # Commands:
 #   up <environment> [<version>] [--images-on-host]

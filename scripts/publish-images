@@ -18,6 +18,11 @@
 # repeated after a partial publish therefore adds only what is missing. The
 # backend is pushed last, so that its tag means the others are there.
 #
+# Asking and pushing are not one step: two runs on main that both built Caddy
+# after a change to its Dockerfile can both find its tag absent, and the
+# second push replaces the first. A version already tagged on the first then
+# fails in scripts/publish-version, since the tag names another digest.
+#
 # REGISTRY_USER and REGISTRY_PASSWORD, when set, are passed to the registry
 # for its token; docker push uses Docker's own login.
 #

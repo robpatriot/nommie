@@ -4,7 +4,7 @@ The page at `/`: the games the person is in, those they may join and those
 they may watch, live while it shows, and the games they finished most
 recently. The code is in `web/src/lobby`. What the server sends is in
 `docs/live-updates.md` ("The lobby stream"); how the page holds the stream
-is in `docs/live-state.md`; the finished games are in `docs/history.md`.
+is in `docs/live-state.md`.
 
 ## The page
 
@@ -37,7 +37,7 @@ is in `docs/live-state.md`; the finished games are in `docs/history.md`.
   indicator reports it, as for a game.
 - An empty list shows its own message in place of cards.
 - **"Recently finished"** holds the person's five most recent finished
-  games as the history's rows (`docs/history.md`), fetched once as the
+  games as the history's rows, fetched once as the
   page opens, not by the lobby's stream, and not refreshed while it
   shows. It shows the loading line until they arrive, which the other
   panels do not wait for. When it holds a game, the link "All finished
