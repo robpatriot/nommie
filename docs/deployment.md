@@ -241,7 +241,7 @@ is not built again: a new build of the same commit could only differ from
 what ran. A checkout with uncommitted changes or untracked files is refused
 unless `--allow-dirty` is given, which tags the images
 `<commit>-dirty-<UTC time>`; the server reports that tag as its commit at
-`GET /api/version` (`docs/api.md`). So no image claims a commit it was not
+`GET /api/version`. So no image claims a commit it was not
 built from, and each dirty build has a name of its own, without which Swarm
 would not update a service. `scripts/staging up` passes it. No image is
 tagged `latest`.
