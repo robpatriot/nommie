@@ -4,8 +4,10 @@
 // been silent at an AI's turn, the server starting. Each of those hands the
 // game to the Runner, which plays until a human is to act.
 //
-// It decides nothing about the game. The game service makes each move, in a
-// transaction of its own, and says whether another AI is due after it.
+// It decides nothing about the game. The game service reads the game, has the
+// AI player choose, and stores the move if the game has not changed, saying
+// whether another AI is due after it. The Runner says when each of those steps
+// is taken, and how many are taken at once.
 package aiturns
 
 import (
@@ -23,9 +25,9 @@ import (
 )
 
 const (
-	// attemptTimeout is how long one attempt at a move may take, and one
-	// announcement of it: what a unary call has.
-	attemptTimeout = 3 * time.Second
+	// databaseTimeout is how long one read or store of a game may take, and
+	// one announcement: what a unary call has.
+	databaseTimeout = 3 * time.Second
 
 	// An attempt that could not reach the database is made again after a
 	// wait, which doubles from retryMin to retryMax while it keeps failing.
@@ -35,9 +37,13 @@ const (
 
 // Games makes the moves. The game service is one.
 type Games interface {
-	// AIMove makes the move of the AI player whose turn it is, and changes
-	// nothing if none is to act. at is the instant of the move.
-	AIMove(ctx context.Context, id storage.GameID, at time.Time) (gameservice.Change, error)
+	// ReadAITurn reads the game and says whether an AI player is to act.
+	ReadAITurn(ctx context.Context, id storage.GameID) (gameservice.AITurn, error)
+	// ChooseAIMove has the AI player choose its move. It uses no database.
+	ChooseAIMove(turn gameservice.AITurn) (gameservice.AIMove, error)
+	// StoreAIMove stores the move, or returns a VersionConflictError if the
+	// game has changed since it was read. at is the instant of the move.
+	StoreAIMove(ctx context.Context, move gameservice.AIMove, at time.Time) (gameservice.Change, error)
 	// StartedWithAI lists the games in which an AI's move may be due.
 	StartedWithAI(ctx context.Context) ([]storage.GameID, error)
 }
@@ -50,18 +56,33 @@ type Notifier interface {
 	GameChanged(ctx context.Context, id storage.GameID, waited []engine.PlayerID, lobby bool) error
 }
 
+// Limits are how much a Runner does at once, over all its games.
+type Limits struct {
+	// Database is how many games may be using the database: being read, or
+	// having a move stored and announced. Each uses one connection.
+	Database int
+	// Choosing is how many AI players may be choosing a move. Each keeps a
+	// processor busy.
+	Choosing int
+}
+
 // A Runner plays the moves of AI players.
 //
-// It keeps no record of the games it is playing. Two tasks on one game, in
-// this process or in two, are harmless: each move is made under the game's
-// lock from the state then loaded, so the second finds the first one's move
-// made and makes the next, or none.
+// It plays a game in one task at a time. Another process may be playing the
+// same game: a move is stored only at the version it was chosen from, so one
+// of the two is stored and the other is dropped.
 type Runner struct {
 	games    Games
 	notifier Notifier
 	log      *slog.Logger
 
-	// stopping is closed by Stop. No move is begun after it.
+	// database and choosing hold one entry for each place in use. Those
+	// waiting for a place get it in order of arrival, as Go serves blocked
+	// senders, so games take turns step by step.
+	database chan struct{}
+	choosing chan struct{}
+
+	// stopping is closed by Stop. No step is begun after it.
 	stopping chan struct{}
 
 	mu      sync.Mutex
@@ -70,17 +91,29 @@ type Runner struct {
 	running int
 	// idle is closed once the runner has stopped and no task is running.
 	idle chan struct{}
+	// playing holds the games being played. Its value says that the game was
+	// handed over since the task last began to read it, so that the task may
+	// not end without reading it again. It saves work and settles nothing:
+	// other processes have their own.
+	playing map[storage.GameID]bool
 }
 
-// New returns a runner that makes moves through games and announces each
-// through notifier.
-func New(games Games, notifier Notifier, log *slog.Logger) *Runner {
+// New returns a runner that makes moves through games, within limits, and
+// announces each through notifier. It panics if a limit is below 1, since no
+// move could ever be made.
+func New(games Games, notifier Notifier, limits Limits, log *slog.Logger) *Runner {
+	if limits.Database < 1 || limits.Choosing < 1 {
+		panic(fmt.Sprintf("aiturns: limits of %+v", limits))
+	}
 	return &Runner{
 		games:    games,
 		notifier: notifier,
 		log:      log,
+		database: make(chan struct{}, limits.Database),
+		choosing: make(chan struct{}, limits.Choosing),
 		stopping: make(chan struct{}),
 		idle:     make(chan struct{}),
+		playing:  make(map[storage.GameID]bool),
 	}
 }
 
@@ -88,7 +121,8 @@ func New(games Games, notifier Notifier, log *slog.Logger) *Runner {
 // human is to act or the game is over. It returns at once: the moves are
 // made by a task of their own, which outlives ctx. Only ctx's values are
 // kept, so that the moves are logged with the trace id of the call that led
-// to them.
+// to them. A game that a task is already playing is left to it, and that task
+// reads the game again before it ends.
 //
 // It does nothing once the runner has stopped. The game then waits for a
 // server to start, or for a stream of it, open or opened later, to hand it
@@ -97,10 +131,14 @@ func (r *Runner) Play(ctx context.Context, id storage.GameID) {
 	if !r.begin() {
 		return
 	}
+	if !r.enter(id) {
+		r.end()
+		return
+	}
 	ctx = context.WithoutCancel(ctx)
 	go func() {
 		defer r.end()
-		r.play(ctx, id, nil)
+		r.playEntered(ctx, id, nil)
 	}()
 }
 
@@ -111,7 +149,8 @@ func (r *Runner) Play(ctx context.Context, id storage.GameID) {
 // has been attempted, or when ctx ends or the runner stops.
 //
 // The games are played one at a time, so that a start with many of them
-// waiting does not take every connection from the calls of people playing.
+// waiting leaves places for the games people are playing. One that a task is
+// already playing is left to it.
 func (r *Runner) Recover(ctx context.Context) {
 	if !r.begin() {
 		return
@@ -119,8 +158,8 @@ func (r *Runner) Recover(ctx context.Context) {
 	defer r.end()
 	defer r.recovered(ctx, "recovering the games left at an AI's turn")
 
-	// A move begun is finished even if ctx ends meanwhile; ctx is looked at
-	// between moves.
+	// A step begun is finished even if ctx ends meanwhile; ctx is looked at
+	// between steps.
 	work := context.WithoutCancel(ctx)
 	ids, ok := r.waiting(work, ctx.Done())
 	if !ok {
@@ -130,12 +169,15 @@ func (r *Runner) Recover(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		r.play(work, id, ctx.Done())
+		if r.enter(id) {
+			r.playEntered(work, id, ctx.Done())
+		}
 	}
 }
 
-// Stop has the runner begin no further move, and waits for the moves in
-// hand to be finished and announced. It returns an error if ctx ends first.
+// Stop has the runner begin no further step, and waits for those in hand. A
+// move being stored is stored and announced; one being chosen is dropped, and
+// the next server to start chooses it again. It returns an error if ctx ends first.
 func (r *Runner) Stop(ctx context.Context) error {
 	r.mu.Lock()
 	if !r.stopped {
@@ -192,38 +234,85 @@ func (r *Runner) recovered(ctx context.Context, doing string, attrs ...any) {
 	}
 }
 
-// play makes the AI moves due in one game until none is, the runner stops
-// or quit is closed.
-func (r *Runner) play(ctx context.Context, id storage.GameID, quit <-chan struct{}) {
-	defer r.recovered(ctx, "playing the AI moves of a game", "game", int64(id))
+// enter begins the playing of a game. It reports false if a task is already
+// playing it, which will then read it again before it ends.
+func (r *Runner) enter(id storage.GameID) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, found := r.playing[id]; found {
+		r.playing[id] = true
+		return false
+	}
+	r.playing[id] = false
+	return true
+}
 
+// reading notes that the game is about to be read. The read will see whatever
+// led to the hand-overs so far.
+func (r *Runner) reading(id storage.GameID) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.playing[id] = false
+}
+
+// leave ends the playing of a game. It reports false if the game was handed
+// over since it was last read, and must be played on. Looking and leaving are
+// one step under the lock, so no hand-over falls between them.
+func (r *Runner) leave(id storage.GameID) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.playing[id] {
+		r.playing[id] = false
+		return false
+	}
+	delete(r.playing, id)
+	return true
+}
+
+// playEntered plays a game that enter let in, and leaves it.
+func (r *Runner) playEntered(ctx context.Context, id storage.GameID, quit <-chan struct{}) {
+	// Kept here, so that a hand-over that has the task play on does not cut
+	// the wait of an outage short.
 	wait := retryMin
 	for {
-		select {
-		case <-r.stopping:
+		r.play(ctx, id, quit, &wait)
+		if r.leave(id) {
 			return
-		case <-quit:
-			return
-		default:
 		}
+	}
+}
 
-		change, err := attempt(ctx, func(ctx context.Context) (gameservice.Change, error) {
-			return r.games.AIMove(ctx, id, time.Now())
-		})
+// play makes the AI moves due in one game until none is, the runner stops
+// or quit is closed. wait is how long to wait after the next failure to reach
+// the database.
+func (r *Runner) play(ctx context.Context, id storage.GameID, quit <-chan struct{}, wait *time.Duration) {
+	defer r.recovered(ctx, "playing the AI moves of a game", "game", int64(id))
+
+	for {
+		change, err := r.attempt(ctx, id, quit)
+		var stale gameservice.VersionConflictError
 		switch {
 		case err == nil:
+		case errors.Is(err, errGivenUp):
+			return
 		case errors.Is(err, storage.ErrNoGame):
 			// Deleted since the move fell due.
 			return
+		case errors.As(err, &stale):
+			// The game changed while the move was chosen: someone left or came
+			// back, or another process made the move.
+			continue
 		case unreachable(err):
-			if wait == retryMin {
+			// The wait is put back only by a move stored, so it also grows
+			// while the game can be read and not written.
+			if *wait == retryMin {
 				r.log.WarnContext(ctx, "an AI move could not reach the database and will be tried again",
 					"game", int64(id), "error", err)
 			}
-			if !r.sleep(wait, quit) {
+			if !r.sleep(*wait, quit) {
 				return
 			}
-			wait = min(2*wait, retryMax)
+			*wait = min(2**wait, retryMax)
 			continue
 		default:
 			// A fault, which waiting does not cure. The game stays where it
@@ -232,18 +321,73 @@ func (r *Runner) play(ctx context.Context, id storage.GameID, quit <-chan struct
 			r.log.ErrorContext(ctx, "an AI move failed", "game", int64(id), "error", err)
 			return
 		}
-		wait = retryMin
-
-		if len(change.Events) == 0 {
-			// No AI was to act: another task made the move, or a human is
-			// due.
-			return
+		if len(change.Events) > 0 {
+			*wait = retryMin
 		}
-		r.announce(ctx, id, change.Waited, change.Lobby)
 		if !change.AIDue {
 			return
 		}
 	}
+}
+
+// attempt reads the game, has the AI player to act choose its move, and
+// stores and announces it. It returns no change if no AI is to act, and
+// errGivenUp if the runner stopped or quit was closed between two steps.
+func (r *Runner) attempt(ctx context.Context, id storage.GameID, quit <-chan struct{}) (gameservice.Change, error) {
+	turn, err := step(r, r.database, quit, func() (gameservice.AITurn, error) {
+		r.reading(id)
+		return limited(ctx, func(ctx context.Context) (gameservice.AITurn, error) {
+			return r.games.ReadAITurn(ctx, id)
+		})
+	})
+	if err != nil || !turn.Due {
+		return gameservice.Change{}, err
+	}
+	move, err := step(r, r.choosing, quit, func() (gameservice.AIMove, error) {
+		return r.games.ChooseAIMove(turn)
+	})
+	if err != nil {
+		return gameservice.Change{}, err
+	}
+	return step(r, r.database, quit, func() (gameservice.Change, error) {
+		change, err := limited(ctx, func(ctx context.Context) (gameservice.Change, error) {
+			return r.games.StoreAIMove(ctx, move, time.Now())
+		})
+		if err == nil {
+			// Announced before the place is given back: it uses a connection.
+			r.announce(ctx, id, change.Waited, change.Lobby)
+		}
+		return change, err
+	})
+}
+
+// errGivenUp is returned for a step not begun, because the runner stopped or
+// the task's quit was closed.
+var errGivenUp = errors.New("the task gave up")
+
+// step runs use while holding one of places. The wait for a place has no
+// limit of its own and counts towards none: every step ends, so a place comes
+// free, and a long queue is not an outage.
+func step[T any](r *Runner, places chan struct{}, quit <-chan struct{}, use func() (T, error)) (T, error) {
+	var none T
+	select {
+	case places <- struct{}{}:
+	case <-r.stopping:
+		return none, errGivenUp
+	case <-quit:
+		return none, errGivenUp
+	}
+	defer func() { <-places }()
+	// With a place free and the task told to end, select may have chosen
+	// either.
+	select {
+	case <-r.stopping:
+		return none, errGivenUp
+	case <-quit:
+		return none, errGivenUp
+	default:
+	}
+	return use()
 }
 
 // waiting returns the games an AI's move may be due in, trying again while
@@ -251,18 +395,14 @@ func (r *Runner) play(ctx context.Context, id storage.GameID, quit <-chan struct
 func (r *Runner) waiting(ctx context.Context, quit <-chan struct{}) ([]storage.GameID, bool) {
 	wait := retryMin
 	for {
-		select {
-		case <-r.stopping:
-			return nil, false
-		case <-quit:
-			return nil, false
-		default:
-		}
-
-		ids, err := attempt(ctx, r.games.StartedWithAI)
+		ids, err := step(r, r.database, quit, func() ([]storage.GameID, error) {
+			return limited(ctx, r.games.StartedWithAI)
+		})
 		switch {
 		case err == nil:
 			return ids, true
+		case errors.Is(err, errGivenUp):
+			return nil, false
 		case unreachable(err):
 			if wait == retryMin {
 				r.log.WarnContext(ctx, "listing the games left at an AI's turn could not reach the database and will be tried again",
@@ -283,7 +423,7 @@ func (r *Runner) waiting(ctx context.Context, quit <-chan struct{}) ([]storage.G
 // committed, so a failure here fails nothing: a stream learns of the change
 // when it checks the game after ten seconds in which it sent nothing.
 func (r *Runner) announce(ctx context.Context, id storage.GameID, waited []engine.PlayerID, lobby bool) {
-	ctx, cancel := context.WithTimeout(ctx, attemptTimeout)
+	ctx, cancel := context.WithTimeout(ctx, databaseTimeout)
 	defer cancel()
 	if err := r.notifier.GameChanged(ctx, id, waited, lobby); err != nil {
 		r.log.WarnContext(ctx, "an AI move was not announced", "game", int64(id), "error", err)
@@ -305,12 +445,12 @@ func (r *Runner) sleep(d time.Duration, quit <-chan struct{}) bool {
 	}
 }
 
-// errTimeout marks an attempt that ran out of its time.
-var errTimeout = errors.New("the attempt took too long")
+// errTimeout marks a use of the database that ran out of its time.
+var errTimeout = errors.New("the database took too long")
 
-// attempt runs one use of the database within attemptTimeout.
-func attempt[T any](ctx context.Context, use func(context.Context) (T, error)) (T, error) {
-	limited, cancel := context.WithTimeout(ctx, attemptTimeout)
+// limited runs one use of the database within databaseTimeout.
+func limited[T any](ctx context.Context, use func(context.Context) (T, error)) (T, error) {
+	limited, cancel := context.WithTimeout(ctx, databaseTimeout)
 	defer cancel()
 	value, err := use(limited)
 	if err != nil && errors.Is(limited.Err(), context.DeadlineExceeded) &&
@@ -320,7 +460,7 @@ func attempt[T any](ctx context.Context, use func(context.Context) (T, error)) (
 	return value, err
 }
 
-// unreachable reports whether an attempt failed because the database could
+// unreachable reports whether a step failed because the database could
 // not be used, which passes: it refused or dropped the connection, or did
 // not answer in time.
 func unreachable(err error) bool {

@@ -54,7 +54,9 @@ Postgres ◄──────────────────────�
 - **One transaction per change, opened in one place.**
   Outside test support, `internal/gameservice` is the only code that opens
   a transaction for a game, an admin's deletion included: lock the game's row, check the version, load,
-  apply the engine, save, commit. `internal/storage` takes a transaction and
+  apply the engine, save, commit. An AI's move alone is chosen before its
+  transaction, which then stores it only if the version is still the one it
+  was chosen from. `internal/storage` takes a transaction and
   never begins one.
 - **Every action carries the game version it was based on.** The version
   goes up by one with each change that changes something. A stale version is
@@ -81,8 +83,9 @@ Postgres ◄──────────────────────�
 - **Nothing polls for AI moves.** A change that leaves an AI to act, a page
   opening a stream and the server starting each hand the game to
   `internal/aiturns`, which plays one move per transaction until a human is
-  to act. Duplicate attempts are harmless: each takes the lock and acts on
-  what it then loads.
+  to act, and limits how many moves are chosen and stored at once. Duplicate
+  attempts are harmless: a move is stored only at the version it was chosen
+  from.
 - **Stream logic is separate from the network.** Each stream's logic
   (`internal/gamestream`, `internal/userstream`, `internal/lobbystream`)
   decides what to send and when, and hands it to a small `Sink` interface.

@@ -24,13 +24,19 @@ type oneMove struct {
 	change gameservice.Change
 }
 
-func (o *oneMove) AIMove(context.Context, storage.GameID, time.Time) (gameservice.Change, error) {
+func (o *oneMove) ReadAITurn(_ context.Context, id storage.GameID) (gameservice.AITurn, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if o.made {
-		return gameservice.Change{}, nil
-	}
+	due := !o.made
 	o.made = true
+	return gameservice.AITurn{Game: storage.Game{ID: id}, Due: due}, nil
+}
+
+func (*oneMove) ChooseAIMove(turn gameservice.AITurn) (gameservice.AIMove, error) {
+	return gameservice.AIMove{Game: turn.Game}, nil
+}
+
+func (o *oneMove) StoreAIMove(context.Context, gameservice.AIMove, time.Time) (gameservice.Change, error) {
 	return o.change, nil
 }
 
@@ -60,7 +66,7 @@ func TestAnAIMoveIsAnnouncedWithThePeopleItsGameWaitedOn(t *testing.T) {
 			Waited:  []engine.PlayerID{4, 9},
 		}}
 		notifier := &named{}
-		runner := aiturns.New(games, notifier, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		runner := aiturns.New(games, notifier, twoOfEach, slog.New(slog.NewTextHandler(io.Discard, nil)))
 
 		runner.Play(context.Background(), 7)
 		synctest.Wait()

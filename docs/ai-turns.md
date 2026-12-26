@@ -3,15 +3,15 @@
 How the move of an AI player comes to be made. Nobody calls for it, so the
 server must notice that one is due and make it. The code is
 `internal/aiturns`, which decides when a move is attempted;
-`internal/gameservice` makes it (`AIMove`) and `internal/ai` chooses it
-(`TakeTurn`). How the move reaches the pages showing the game is in
+`internal/gameservice` reads the game for it and stores it, and
+`internal/ai` chooses it (`TakeTurn`). How the move reaches the pages showing the game is in
 `docs/live-updates.md`.
 
 ## The shape of it
 
 - **An AI player moves as soon as its turn comes.** There is no pause for
   thought. While the next to act is an AI, the moves follow one another as
-  fast as the database stores them.
+  fast as they are chosen and stored, within the limits below.
 - **Each AI move is a change of its own:** one transaction, one step of the
   game's version, one announcement. It is never part of the call of the
   human who moved before it; that call answers without waiting.
@@ -59,38 +59,64 @@ server must notice that one is due and make it. The code is
 ## Playing a game
 
 Handed a game, the runner starts a task for it and returns at once. The
-task repeats:
+task repeats an attempt at one move:
 
-1. Attempt one AI move. The game service locks the game, loads it, and
-   makes the move of the AI whose turn it then is, or none if no AI is to
-   act.
-2. If nothing was changed, stop: a human is to act, the game is over, or
-   another task made the move.
-3. Announce the change.
+1. **Read** the game and its version, with no lock (`ReadAITurn`). If no AI
+   is to act, stop.
+2. **Choose** the move (`ChooseAIMove`), with no connection and no lock held,
+   however long the player thinks.
+3. **Store** it (`StoreAIMove`): lock the game and compare its version with
+   the one read. If they are equal, store the move and announce it. If not,
+   the move is dropped and the task goes back to the read at once.
 4. If the change says another AI is due, go again. Otherwise stop.
 
-- **The runner keeps no record of the games it is playing.** Two tasks on
-  one game, in one server process or in two, are harmless: each move is made
-  under the game's lock from the state then loaded, so no move is made
-  twice.
+- **The version settles every race.** Every change moves it on, so an equal
+  version means the game the move was chosen from. While an AI chooses, a
+  person may leave or take their seat back, and another process may make the
+  same move: whichever is stored first stands, and no move is made twice.
+- **A process plays a game in one task at a time.** The runner lists the
+  games it is playing. A game on the list that is handed over again gets no
+  second task: it is marked, and the task reads it once more before it ends,
+  unless a read begun since has served. So a hand-over is lost only as the
+  server stops, and the next to start picks the game up. `Recover` reaching a
+  listed game marks it in the same way and goes on. The list is the process's
+  own and only saves work.
 - A game deleted meanwhile ends its task quietly.
-- A move's log lines carry the trace id of the call that led to it.
+- A move's log lines carry the trace id of the call whose hand-over began
+  the task.
 - A fault in an AI player does not reach the runner: a legal move is played
   in its place and the fault is logged.
 
+## The limits
+
+Each server process limits what its AI players use at once, over all its
+games (`cmd/server/main.go`):
+
+| Limit | At most | Why |
+|---|---|---|
+| Games being read, or having a move stored and announced | 2 | Each uses a connection of the pool, which calls and streams share (`docs/live-updates.md`) |
+| Moves being chosen | 2 | Each keeps a processor busy |
+
+- A task takes a place for one step and gives it back, and places go in order
+  of arrival. Games so take turns, and a long run of AI moves in one does not
+  hold up the rest.
+- Waiting for a place has no time limit and is no failure.
+- A task waiting to try again after an outage holds no place.
+
 ## When an attempt fails
 
-- **Each attempt has three seconds of its own,** and so has each
-  announcement.
-- **An attempt that could not use the database is made again:** the
+- **Each read and each store has three seconds of its own,** from when it has
+  its place, and so has each announcement. A choice has no time limit: its
+  work is bounded by counting it.
+- **An attempt that could not use the database is made again, from its read:** the
   connection was refused or lost, or the three seconds ran out. The task
   waits first, 100 ms after the first failure and twice as long after each
   further one, up to 5 seconds. It keeps trying until the server stops. A
-  success puts the wait back to 100 ms. Of failures that follow one another
-  with no success between, the first is logged as a warning and the rest are
-  not.
+  move stored puts the wait back to 100 ms. Of failures with no move stored
+  between them, the first is logged as a warning and the rest are not.
 - **Any other failure is a fault.** It is logged as an error and the task
-  ends with no further attempt. The game waits until someone opens it or a
+  ends with no further attempt, unless the game was handed over since its
+  last read began. The game waits until someone opens it or a
   server starts, except that a stream open on the game that was sent the
   version at which the fault arose, and did not open at it, hands it over
   once more at its next silence check, and the fault is logged again.
@@ -105,9 +131,12 @@ task repeats:
 The runner is stopped after the calls in progress have finished
 (`docs/live-updates.md`).
 
-- No further move is begun, and a task waiting to try again gives up.
-- A move in hand is finished and announced, and the server waits for it,
+- No further step is begun, and a task waiting for a place or to try again
+  gives up.
+- A move being stored is stored and announced, and the server waits for it,
   within the ten seconds the whole shutdown has.
+- A move being chosen is dropped. The next server to start reads the same
+  game and chooses the same move.
 - A game handed over after the stop is left alone.
 - A game left with an AI to act is picked up by the next server to start.
 

@@ -1,6 +1,7 @@
 # 55. AI moves are set going by events, never by a sweep
 
 Status: accepted, on 2026-12-18; amended on 2026-12-19
+and 2026-12-26
 
 ## Context
 Nobody calls for an AI player's move, so the server must notice that one
@@ -31,9 +32,17 @@ pause for thought: a delay would only slow the game.
   alone, and it remembers the version it last handed over, in memory, so
   that a move that keeps failing does not gain a task from every stream
   every ten seconds.
-- **No record of the games being played.** Two attempts on one game, in
-  one process or in two, are harmless: each takes the game's lock and makes
-  the move then due, or none.
+- **A process plays a game in one task at a time, and drops no hand-over
+  while the server runs.**
+  It lists the games it is playing. A hand-over of a listed game marks it, the
+  start of each read clears the mark, and a task about to end that finds the
+  mark reads the game again. Looking for the mark and leaving the list are
+  one step under a mutex, so none falls between them. AI moves queue for a
+  limited number of places, and a silent stream hands its game over again, so
+  without the list a backlog would lengthen itself. A game marked as the
+  server stops is left to the next server to start.
+- **Two processes may attempt one game,** and it is harmless: a move is
+  stored only at the version it was chosen from (record 11).
 - **An outage is retried until the server stops; a fault is not retried.**
   The game then waits for the next start or the next person to open it,
   except that a stream already open on the game, sent the version at which
@@ -67,13 +76,15 @@ pause for thought: a delay would only slow the game.
 - **Giving up after some retries of an outage:** it would strand a game
   nobody is watching until the next start, to save one attempt every five
   seconds.
-- **A table of the games being played,** to avoid duplicate attempts: it
-  is state held in the process, and a trigger arriving as a task ends could
-  be dropped.
+- **No list of the games being played,** every hand-over getting a task: it
+  is simpler, and harmless while attempts are few, but duplicates take places
+  from other games once moves queue.
 - **A delay on the page between the cards of a run:** on every trick it
   would soon annoy, as a pause for thought would.
 
 ## Consequences
+- A task's log lines keep the trace id of the hand-over that began it. That
+  of a hand-over it absorbed is not logged.
 - A game stranded by a lost hand-over recovers within ten seconds when
   someone is watching it, and otherwise at the next start or when someone
   opens it, with no background load meanwhile: the stream's check was

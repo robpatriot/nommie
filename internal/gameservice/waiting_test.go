@@ -138,9 +138,9 @@ func (e *env) advanceToHumanAt(id storage.GameID, human engine.PlayerID, at time
 				return
 			}
 		}
-		c, err := e.svc.AIMove(e.t.Context(), id, at)
+		c, err := attemptAIMove(e.t.Context(), e.svc, id, at)
 		if err != nil {
-			e.t.Fatalf("AIMove: %v", err)
+			e.t.Fatalf("an AI move: %v", err)
 		}
 		e.checkStep(id, human, v.Version, c)
 	}
@@ -317,12 +317,14 @@ func TestWaitedOfAnAIMove(t *testing.T) {
 	for range 40 {
 		v := e.view(id, human)
 		if len(humansDue(t, v.View)) == 1 {
-			// An AI move when none is due changes nothing.
-			c, err := e.svc.AIMove(t.Context(), id, time.Now())
+			// With a human due there is no AI move to make.
+			turn, err := e.svc.ReadAITurn(t.Context(), id)
 			if err != nil {
 				t.Fatal(err)
 			}
-			e.requireNoChange("an AI move with a human due", c, v.Version)
+			if turn.Due {
+				t.Fatal("an AI is said to be due with a human to act")
+			}
 			e.move(id, human, legalMove(t, v.View))
 			continue
 		}

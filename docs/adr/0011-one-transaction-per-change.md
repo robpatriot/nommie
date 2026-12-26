@@ -1,6 +1,6 @@
 # 11. A change to a game is one transaction, opened in one layer, behind a lock on the game's row
 
-Status: accepted, on 2026-12-13
+Status: accepted, on 2026-12-13; amended on 2026-12-26
 
 ## Context
 Several people and AI players act on one game, and any server process
@@ -14,6 +14,11 @@ request and two paths through the code.
 ## Decision
 - **One transaction for each change:** lock the game's row, check the
   version, load, ask the engine, write, move the version on, commit.
+- **An AI player's move is chosen before its transaction.** The game is read
+  with no lock, the player chooses with no connection held, and the
+  transaction then locks the row and stores the move only if the version is
+  the one read. Every change moves the version on, so the game need not be
+  loaded again. A move whose version has gone is dropped and chosen anew.
 - **The lock comes first** (`SELECT ... FOR UPDATE`). Changes to one game
   queue briefly behind it, and none fails part-way through its writes.
 - **Who may act is decided inside the transaction,** from the game just
@@ -35,12 +40,19 @@ request and two paths through the code.
   nothing between two processes.
 - **The version check alone, with no lock.** Two changes at once would
   both begin to write, and one would fail part-way.
+- **Choosing an AI's move inside its transaction,** as every other change is
+  worked out. A player may think for tens of milliseconds, where the engine
+  answers at once, and a connection and the game's lock would be held
+  meanwhile.
+- **The versioned update of the game's row first, in place of the lock,** for
+  AI moves. It is correct and saves a short query, but it reorders the save
+  that every change shares, or gives AI moves a save of their own.
 - **Transactions opened by handlers and passed down from tests.** The
   test's needs then shape the code that runs in production.
 
 ## Consequences
 - Nothing nests, and what happens together is visible in one function.
-- Two changes to one game never run at once. The second waits for the
+- Two transactions that change one game never run at once. The second waits for the
   first, then meets the version check.
 - A test of code that commits needs a database of its own, since it
   cannot run inside a transaction of the test's.

@@ -49,12 +49,18 @@ const (
 	// Chosen by measuring on four CPUs: more connections made calls no
 	// faster.
 	maxConns = 8
-	// callConns is how many of those connections are kept from the reads of
-	// open streams, however many streams one change wakes. Calls may use the
-	// others too.
-	callConns = 4
-	// maxStreamReads is how many reads open streams may make at once.
-	maxStreamReads = maxConns - callConns
+	// maxStreamReads is how many reads open streams may make at once, however
+	// many streams one change wakes, and maxAIDatabase how many AI moves may
+	// be read or stored at once, however many games are at an AI's turn.
+	// Together they must be fewer than maxConns: the connections left over
+	// are kept for calls, which may use the others too, and for the check of
+	// open streams' sessions, which uses one at most.
+	maxStreamReads = 4
+	maxAIDatabase  = 2
+	// maxAIChoosing is how many AI moves may be chosen at once. Choosing uses
+	// no connection but keeps a processor busy, so without a limit many games
+	// at an AI's turn would slow every call.
+	maxAIChoosing = 2
 )
 
 // commit is the commit the server was built from. The image's build sets it
@@ -114,7 +120,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	background.Go(func() { streams.Run(ctx) })
 
 	games := gameservice.New(pool, log, nil)
-	aiTurns := aiturns.New(games, notifier, log)
+	aiTurns := aiturns.New(games, notifier, aiturns.Limits{Database: maxAIDatabase, Choosing: maxAIChoosing}, log)
 	// A server that stopped between a change and the AI move that follows
 	// it left the game waiting. Serving does not wait for this.
 	background.Go(func() { aiTurns.Recover(ctx) })

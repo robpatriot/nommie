@@ -220,8 +220,8 @@ func TestMissingGameIsNotAVersionConflict(t *testing.T) {
 	ctx := t.Context()
 	_, tableErr := e.svc.ChangeTable(ctx, missingGame, player, 7, engine.Join{}, time.Now())
 	_, moveErr := e.svc.Move(ctx, missingGame, player, 7, engine.Bid{Tricks: 0}, time.Now())
-	_, aiErr := e.svc.AIMove(ctx, missingGame, time.Now())
-	for name, err := range map[string]error{"ChangeTable": tableErr, "Move": moveErr, "AIMove": aiErr} {
+	_, aiErr := e.svc.ReadAITurn(ctx, missingGame)
+	for name, err := range map[string]error{"ChangeTable": tableErr, "Move": moveErr, "ReadAITurn": aiErr} {
 		if !errors.Is(err, storage.ErrNoGame) {
 			t.Errorf("%s: got %v, want ErrNoGame", name, err)
 		}
@@ -232,7 +232,7 @@ func TestMissingGameIsNotAVersionConflict(t *testing.T) {
 	}
 }
 
-func TestAIMoveWhereNoAIIsToAct(t *testing.T) {
+func TestReadAITurnWhereNoAIIsToAct(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	id, host := e.pregame()
@@ -240,12 +240,12 @@ func TestAIMoveWhereNoAIIsToAct(t *testing.T) {
 	check := func(label string) {
 		t.Helper()
 		before := e.view(id, host)
-		c, err := e.svc.AIMove(t.Context(), id, time.Now())
+		turn, err := e.svc.ReadAITurn(t.Context(), id)
 		if err != nil {
 			t.Fatalf("%s: %v", label, err)
 		}
-		if len(c.Events) != 0 || c.Version != before.Version || c.Deleted {
-			t.Fatalf("%s: got %+v, want no events at version %d", label, c, before.Version)
+		if turn.Due || turn.Game.Version != before.Version {
+			t.Fatalf("%s: read Due %v at version %d, want false at %d", label, turn.Due, turn.Game.Version, before.Version)
 		}
 		sameGame(t, e.view(id, host), before)
 	}
