@@ -4,7 +4,7 @@ import { useTranslations } from "use-intl";
 import { useServices, useSettings, useUser } from "../app/services";
 import { PlayView } from "../table/PlayView";
 import { parseGameId } from "./gameId";
-import { Abandoned, GameOver } from "./GameOver";
+import { GameOver } from "./GameOver";
 import type { RoomControl } from "./RoomButtons";
 import { Setup } from "./Setup";
 import { TableActions } from "./TableActions";
@@ -115,15 +115,6 @@ function OpenGame({ gameId }: { gameId: bigint }) {
             />
           );
         }
-        case "abandoned":
-          return (
-            <Abandoned
-              snapshot={state.game}
-              seats={state.game.state.value.seats}
-              user={user}
-              control={control}
-            />
-          );
         case undefined:
           // A phase this page does not know, from a server newer than it.
           return <Message text="unknown" />;

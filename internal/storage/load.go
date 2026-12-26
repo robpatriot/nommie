@@ -106,9 +106,6 @@ func loadState(rows gameRows) (engine.State, error) {
 			return nil, fmt.Errorf("the game is finished but has scores for %d of its %d rounds", len(rounds.completed), rounds.stored)
 		}
 		return engine.Finished{Game: game}, nil
-	case db.GamePhaseAbandoned:
-		// A round under way when the game was abandoned is not part of it.
-		return engine.Abandoned{Game: game}, nil
 	case db.GamePhaseBidding, db.GamePhaseTrumpSelection, db.GamePhasePlaying:
 		if rounds.current == nil {
 			return nil, fmt.Errorf("the game is in phase %q but has no round under way", row.Phase)

@@ -172,7 +172,6 @@ describe("the facts", () => {
     [Phase.TRUMP_SELECTION, "inProgress"],
     [Phase.PLAYING, "inProgress"],
     [Phase.FINISHED, "finished"],
-    [Phase.ABANDONED, "abandoned"],
     [Phase.UNSPECIFIED, null],
   ] as const)(
     "gives the state of a deleted game in phase %s as %s",
@@ -197,10 +196,10 @@ describe("the facts", () => {
         target: null,
         gameId: 12n,
         gameName: "",
-        gamePhase: Phase.ABANDONED,
+        gamePhase: Phase.FINISHED,
       }),
     );
     expect(view.sentence).toEqual(UNKNOWN);
-    expect(view.game).toEqual({ id: "12", phase: "abandoned" });
+    expect(view.game).toEqual({ id: "12", phase: "finished" });
   });
 });

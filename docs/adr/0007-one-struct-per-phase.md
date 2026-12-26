@@ -1,24 +1,24 @@
 # 7. A game's state is one struct per phase
 
-Status: accepted, on 2026-12-13
+Status: accepted, on 2026-12-13; amended on 2026-12-26
 
 ## Context
 A game holds different things at different times: no trump until one is
-chosen, no scores until a round ends, no winner if it was abandoned. The
+chosen, no scores until a round ends, no winner until the last. The
 version this one replaces used one struct with a phase flag and optional
 fields, guarded by checks at run time. Its scoring function did nothing,
 silently, when it met a state that did not fit together.
 
 ## Decision
 `engine.State` is a sealed interface with one struct for each phase:
-`Pregame`, `Bidding`, `TrumpSelection`, `Playing`, `Finished` and
-`Abandoned`. Each struct holds only what its phase has, so a playing
+`Pregame`, `Bidding`, `TrumpSelection`, `Playing` and `Finished`. Each struct holds only what its phase has, so a playing
 state has a trump by construction and a bidding state has nowhere to put
 one.
 
-- Abandoned is a phase of its own and not a kind of finished. An
-  abandoned game has no final scores and no winner, and cannot be read as
-  a completed game.
+- There is no phase for a game its last human has left. The leave gives the
+  same phase with nobody playing, `engine.Empty` says so, and the game
+  service deletes the game in the same transaction. So no empty game is
+  ever stored, started or not.
 - Scoring and dealing are not phases. They happen within the transition
   from a round's last trick to the next round's bidding.
 - The linter requires every switch over the phases to name each one. A
@@ -28,6 +28,12 @@ one.
   else.
 
 ## Alternatives rejected
+- **An `Abandoned` phase for a started game its last human left.** The game
+  was kept with no result, in no list, and only an admin could remove it.
+  Nobody could return to it, so there was nothing to keep it for, and every
+  switch over the phases had to handle it.
+- **Deleting such a game after a time.** It needs a sweeper, and a state for
+  the game to be in until then.
 - **One struct with a phase field and a validation method** called after
   every change. Less code, but it depends on the validation never being
   skipped.

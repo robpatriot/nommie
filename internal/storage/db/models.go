@@ -148,7 +148,6 @@ const (
 	GamePhaseTrumpSelection GamePhase = "trump_selection"
 	GamePhasePlaying        GamePhase = "playing"
 	GamePhaseFinished       GamePhase = "finished"
-	GamePhaseAbandoned      GamePhase = "abandoned"
 )
 
 func (e *GamePhase) Scan(src interface{}) error {

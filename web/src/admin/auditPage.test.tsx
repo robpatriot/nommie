@@ -266,7 +266,6 @@ describe("the log", () => {
     [Phase.TRUMP_SELECTION, "admin.audit.phase.inProgress"],
     [Phase.PLAYING, "admin.audit.phase.inProgress"],
     [Phase.FINISHED, "admin.audit.phase.finished"],
-    [Phase.ABANDONED, "admin.audit.phase.abandoned"],
   ] as const)(
     "adds the game's id and its state for a deletion in phase %s",
     async (gamePhase, key) => {
@@ -313,12 +312,7 @@ describe("the log", () => {
     expect(
       within(item as HTMLElement).getByText(t("lobby.card.game", { id: "12" })),
     ).toBeTruthy();
-    for (const key of [
-      "notStarted",
-      "inProgress",
-      "finished",
-      "abandoned",
-    ] as const) {
+    for (const key of ["notStarted", "inProgress", "finished"] as const) {
       expect(
         within(item as HTMLElement).queryByText(t(`admin.audit.phase.${key}`)),
       ).toBeNull();

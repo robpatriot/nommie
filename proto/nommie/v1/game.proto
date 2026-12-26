@@ -61,8 +61,6 @@ enum Phase {
   PHASE_TRUMP_SELECTION = 3;
   PHASE_PLAYING = 4;
   PHASE_FINISHED = 5;
-  // The game ended because its last human left. It has no result.
-  PHASE_ABANDONED = 6;
 }
 
 // AiDifficulty is how well an AI player plays its personality.
@@ -149,7 +147,6 @@ message GameSnapshot {
     TrumpSelectionState trump_selection = 7;
     PlayingState playing = 8;
     FinishedState finished = 9;
-    AbandonedState abandoned = 10;
   }
 }
 
@@ -226,8 +223,8 @@ message GameProgress {
   // Whether the viewer left a seat in this game and may return to it.
   bool can_take_seat_back = 5;
   // Whether the viewer is the last human playing, so that their leaving
-  // would end the game.
-  bool leave_ends_game = 6;
+  // would delete the game.
+  bool leave_deletes_game = 6;
   // The final trick of the round completed most recently, so that a page
   // can show how the round ended once the next has begun. Unset until a
   // round has been completed.
@@ -321,11 +318,4 @@ message PlayingState {
 message FinishedState {
   GameProgress game = 1;
   repeated Seat winners = 2;
-}
-
-// AbandonedState is a game that ended because its last human left. It shows
-// who was at the table and nothing of the play.
-message AbandonedState {
-  // The four seats, the first being seat 1.
-  repeated Occupant seats = 1;
 }

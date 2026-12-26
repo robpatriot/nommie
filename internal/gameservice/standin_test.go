@@ -114,7 +114,7 @@ func TestAStandInsMoveThroughTheServiceIsRecordedAndAReturnedHumansIsNot(t *test
 		table = "stand_in_trumps"
 	case engine.PlayingView:
 		table = "stand_in_plays"
-	case engine.PregameView, engine.FinishedView, engine.AbandonedView:
+	case engine.PregameView, engine.FinishedView:
 		t.Fatalf("the stand-in was due in a %T", standInPhase)
 	}
 	got := e.standInCounts(id)

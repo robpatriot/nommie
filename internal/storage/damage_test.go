@@ -186,13 +186,6 @@ func TestLoadRefusesAStartedGameWithAFreeSeat(t *testing.T) {
 		g, _ := copied(t, tx, 0, day(2022, 1, 1))
 		loadDamaged(t, tableFrom(t, tx, g), seatDeletions())
 	})
-	t.Run("abandoned", func(t *testing.T) {
-		h, users := startedGameAfter(t, tx, 38, 8)
-		for _, u := range users {
-			h.must(u, engine.Leave{StandIn: standIn})
-		}
-		loadDamaged(t, h, seatDeletions())
-	})
 }
 
 func TestPregameWithAFreeSeatLoads(t *testing.T) {

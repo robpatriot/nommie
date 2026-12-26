@@ -84,13 +84,6 @@ func snapshot(id storage.GameID, viewed gameservice.Viewed) *nommiev1.GameSnapsh
 			Game:    progress(v.GameView, names),
 			Winners: seatsToWire(v.Winners),
 		}}
-	case engine.AbandonedView:
-		snap.Viewer = viewerToWire(v.Viewer)
-		abandoned := &nommiev1.AbandonedState{}
-		for _, occupant := range v.Seats {
-			abandoned.Seats = append(abandoned.Seats, occupantToWire(occupant, names))
-		}
-		snap.State = &nommiev1.GameSnapshot_Abandoned{Abandoned: abandoned}
 	}
 	return snap
 }
@@ -160,10 +153,10 @@ func humanToWire(human engine.Human, names map[engine.PlayerID]string) *nommiev1
 
 func progress(game engine.GameView, names map[engine.PlayerID]string) *nommiev1.GameProgress {
 	wire := &nommiev1.GameProgress{
-		HostUserId:      int64(game.Host),
-		Totals:          bySeat(game.Totals),
-		CanTakeSeatBack: game.CanTakeSeatBack,
-		LeaveEndsGame:   game.LeaveEndsGame,
+		HostUserId:       int64(game.Host),
+		Totals:           bySeat(game.Totals),
+		CanTakeSeatBack:  game.CanTakeSeatBack,
+		LeaveDeletesGame: game.LeaveDeletesGame,
 	}
 	if game.LastTrick != nil {
 		wire.LastTrick = trickToWire(*game.LastTrick)

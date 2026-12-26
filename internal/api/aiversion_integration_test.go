@@ -256,25 +256,6 @@ func TestAStandInCarriesAVersion(t *testing.T) {
 	}
 }
 
-func TestAnAbandonedGameCarriesTheVersionsOfItsAIs(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	host := g.person("Hana")
-	id := g.pregameWithAIs(host)
-	gok(host, g.client.SetReady, &nommiev1.SetReadyRequest{GameId: id, Version: host.current(id), Ready: true})
-	gok(host, g.client.StartGame, &nommiev1.StartGameRequest{GameId: id, Version: host.current(id)})
-	gok(host, g.client.LeaveGame, &nommiev1.LeaveGameRequest{GameId: id, Version: host.current(id)})
-
-	snap := host.game(id)
-	if snap.GetAbandoned() == nil {
-		t.Fatalf("the game is in %v, not abandoned, after its only human left", phaseOf(snap))
-	}
-	// The three the host added and the one standing in for the host.
-	if n := requireCurrentVersion(t, "abandoned", occupants(snap)); n != 4 {
-		t.Errorf("%d AI players shown, want 4", n)
-	}
-}
-
 func TestAddAIAndChangeAIHaveNoFieldForAVersion(t *testing.T) {
 	for _, m := range []protoreflect.MessageDescriptor{
 		(&nommiev1.AddAIRequest{}).ProtoReflect().Descriptor(),

@@ -56,7 +56,7 @@ func gameError(err error) error {
 	case errors.Is(err, gameservice.ErrNotHost):
 		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_NOT_HOST)
 	case errors.As(err, &over):
-		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_GAME_OVER, "phase", phaseToWire(over.Phase).String())
+		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_GAME_OVER)
 	}
 	return err
 }
@@ -96,13 +96,13 @@ func ruleCode(rule engine.RuleError) (nommiev1.ErrorCode, []string) {
 		return nommiev1.ErrorCode_ERROR_CODE_MUST_FOLLOW_SUIT, []string{"suit", suitToWire(e.Suit).String()}
 	case engine.NotInPregameError:
 		return nommiev1.ErrorCode_ERROR_CODE_NOT_IN_PREGAME, []string{"phase", phaseToWire(e.Phase).String()}
-	case engine.PregameClosedError:
-		// An unstarted game is deleted in the transaction that empties it, so a
+	case engine.GameClosedError:
+		// A game is deleted in the transaction that empties it, so a
 		// closed one is never there to act on. To the caller it is a game that
 		// is gone.
 		return nommiev1.ErrorCode_ERROR_CODE_GAME_NOT_FOUND, nil
 	case engine.GameOverError:
-		return nommiev1.ErrorCode_ERROR_CODE_GAME_OVER, []string{"phase", phaseToWire(e.Phase).String()}
+		return nommiev1.ErrorCode_ERROR_CODE_GAME_OVER, nil
 	case engine.NoSeatToTakeBackError:
 		return nommiev1.ErrorCode_ERROR_CODE_NO_SEAT_TO_TAKE_BACK, nil
 	case engine.NotHostError:

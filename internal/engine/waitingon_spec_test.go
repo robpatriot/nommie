@@ -92,8 +92,6 @@ func woSeats(state engine.State) [engine.Seats]engine.Occupant {
 		return v.Seats
 	case engine.FinishedView:
 		return v.Seats
-	case engine.AbandonedView:
-		return v.Seats
 	}
 	return [engine.Seats]engine.Occupant{}
 }
@@ -271,7 +269,7 @@ func TestWaitingOnFinishedGameIsNobody(t *testing.T) {
 	woWant(t, state)
 }
 
-func TestWaitingOnAbandonedGameIsNobody(t *testing.T) {
+func TestWaitingOnGameEveryHumanLeftIsNobody(t *testing.T) {
 	t.Parallel()
 	state := woPregame(t, 1)
 	for range 3 {
@@ -280,8 +278,8 @@ func TestWaitingOnAbandonedGameIsNobody(t *testing.T) {
 	state = woStep(t, state, 1, engine.SetReady{Ready: true})
 	state = woStep(t, state, 1, engine.StartGame{})
 	state = woStep(t, state, 1, engine.Leave{StandIn: woStandIn})
-	if state.Phase() != engine.PhaseAbandoned {
-		t.Fatalf("phase %v, want abandoned", state.Phase())
+	if !engine.Empty(state) {
+		t.Fatalf("the last human left, and the game is not empty: %+v", state)
 	}
 	woWant(t, state)
 }
@@ -414,7 +412,7 @@ func woInvariants(t *rapid.T, state engine.State) {
 		} else if len(got) != 0 {
 			t.Fatalf("%T: seat %d to act holds an AI, WaitingOn = %v", state, seat, got)
 		}
-	case engine.FinishedView, engine.AbandonedView:
+	case engine.FinishedView:
 		if len(got) != 0 {
 			t.Fatalf("%T: WaitingOn = %v, want nobody", state, got)
 		}
@@ -466,8 +464,9 @@ func TestWaitingOnProperty(t *testing.T) {
 			if step > 5000 {
 				rt.Fatalf("game not finished")
 			}
-			// An ended game refuses leaving and returning, though it still
-			// shows who had left, so the game's end is checked first.
+			// A finished game refuses leaving and returning, though it still
+			// shows who had left, so the game's end is checked first. A game
+			// every human left refuses a return, and plays on without them.
 			if _, live := engine.ToAct(state); !live {
 				break
 			}
@@ -477,7 +476,7 @@ func TestWaitingOnProperty(t *testing.T) {
 				if _, playing := viewer.Seat(); playing {
 					state = woStep(rt, state, p, engine.Leave{StandIn: woStandIn})
 					woInvariants(rt, state)
-				} else if _, away := viewer.AwayFrom(); away {
+				} else if _, away := viewer.AwayFrom(); away && !engine.Empty(state) {
 					state = woStep(rt, state, p, engine.TakeSeatBack{})
 					woInvariants(rt, state)
 				}
@@ -490,7 +489,7 @@ func TestWaitingOnProperty(t *testing.T) {
 			state = woMove(rt, state, seat, legal[rng.IntN(len(legal))])
 			woInvariants(rt, state)
 		}
-		if p := state.Phase(); p != engine.PhaseFinished && p != engine.PhaseAbandoned {
+		if p := state.Phase(); p != engine.PhaseFinished {
 			rt.Fatalf("game ended in phase %v", p)
 		}
 	})

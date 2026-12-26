@@ -11,7 +11,7 @@ what the simulator would add for them.
 
 ## Agreed
 
-The first three sections come before the rest.
+The first two sections come before the rest.
 
 ### AI moves within the database's connections
 
@@ -29,14 +29,6 @@ settles:
 - whether a person's game actions get a limit of their own, beside the one
   by address (ADR 0020).
 
-### Abandoned games are removed
-
-A started game is abandoned when its last human leaves it. It then counts
-towards no limit, is in no list and in nobody's history, has no result, and
-only an admin can delete it; nothing removes it. Agreed: it is removed. The
-design settles whether in the transaction that abandons it, as a game not
-yet started is when its last human leaves, or after a time.
-
 ### Names that pass for someone else's
 
 Two people may hold the same display name, by choice, and `nametext`
@@ -53,8 +45,10 @@ refuses only what cannot be seen. The design settles:
 
 The next deploy of public staging is preceded by `down staging`: its data
 network was made attachable and not internal, which only making it again
-changes (`docs/deployment.md`, "Networks"). The site is down until the
-deploy ends; its data, secrets and values are kept.
+changes (`docs/deployment.md`, "Networks"). The deploy also needs a new
+database, since the first migration was edited (`docs/deployment.md`, "A new
+database before go-live"): staging's accounts and games are lost. The site
+is down until the deploy ends; its secrets and values are kept.
 
 ### Production
 

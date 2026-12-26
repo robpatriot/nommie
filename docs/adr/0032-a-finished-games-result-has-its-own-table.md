@@ -1,6 +1,6 @@
 # 32. A finished game's result is stored in a table of its own
 
-Status: accepted, on 2026-12-13
+Status: accepted, on 2026-12-13; amended on 2026-12-26
 
 ## Context
 The lists of finished games show each seat's total and who won. The
@@ -26,4 +26,3 @@ is final.
 - No query decides who won.
 - The table repeats what the round scores say, so a test replays stored
   games and checks that it matches.
-- An abandoned game has no rows, and so is in no list of finished games.

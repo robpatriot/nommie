@@ -62,7 +62,7 @@ export function AiLabel({ ai }: { ai: AiPlayer }) {
 }
 
 /** The same line, saying only whom a stand-in plays for. */
-export function StandInLabel({ name }: { name: string }) {
+function StandInLabel({ name }: { name: string }) {
   const t = useTranslations("table");
   return <span className={styles.label}>{t("standsIn", { name })}</span>;
 }

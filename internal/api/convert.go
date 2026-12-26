@@ -145,8 +145,6 @@ func phaseToWire(phase engine.Phase) nommiev1.Phase {
 		return nommiev1.Phase_PHASE_PLAYING
 	case engine.PhaseFinished:
 		return nommiev1.Phase_PHASE_FINISHED
-	case engine.PhaseAbandoned:
-		return nommiev1.Phase_PHASE_ABANDONED
 	}
 	return nommiev1.Phase_PHASE_UNSPECIFIED
 }
@@ -174,7 +172,7 @@ func joinOptionToWire(option engine.JoinOption) nommiev1.JoinOption {
 	case engine.JoinFull:
 		return nommiev1.JoinOption_JOIN_OPTION_FULL
 	case engine.JoinClosed:
-		// An unstarted game whose last human has left is deleted in the same
+		// A game whose last human has left is deleted in the same
 		// transaction, so no view of one is ever made.
 	}
 	return nommiev1.JoinOption_JOIN_OPTION_UNSPECIFIED

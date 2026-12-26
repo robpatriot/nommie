@@ -12,8 +12,8 @@ service LobbyService {
   // it open only while it shows the lobby.
   rpc WatchLobby(WatchLobbyRequest) returns (stream WatchLobbyResponse);
   // ListFinishedGames returns a page of the finished games the caller holds
-  // a seat in, those they left part-way included, newest first. Abandoned
-  // games and games the caller only watched are not listed.
+  // a seat in, those they left part-way included, newest first. Games
+  // the caller only watched are not listed.
   rpc ListFinishedGames(ListFinishedGamesRequest) returns (ListFinishedGamesResponse);
 }
 

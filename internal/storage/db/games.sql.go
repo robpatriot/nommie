@@ -306,7 +306,7 @@ type ListLobbyGamesRow struct {
 
 // Every game not yet started or in progress, newest first, with a row for
 // each occupied seat and the name of the person on it. Every such game has
-// a seat occupied: an unstarted one is deleted when its last human leaves.
+// a seat occupied: a game is deleted when its last human leaves.
 func (q *Queries) ListLobbyGames(ctx context.Context) ([]ListLobbyGamesRow, error) {
 	rows, err := q.db.Query(ctx, ListLobbyGames)
 	if err != nil {

@@ -181,11 +181,6 @@
       "biggestRound": "Beste Runde"
     }
   },
-  "abandoned": {
-    "kicker": "Spiel aufgegeben",
-    "description": "Dieses Spiel endete, als der letzte Spieler ging.",
-    "table": "Am Tisch"
-  },
   "setup": {
     "kicker": "Vorbereitung",
     "description": "Prüfe, wer am Tisch sitzt, füge bei Bedarf KI-Spieler hinzu und melde dich bereit, sobald der Tisch steht. Der Gastgeber startet das Spiel, wenn alle bereit sind.",
@@ -272,7 +267,7 @@
       "pregame": "Dein Platz wird für jemand anderen frei.",
       "pregameLast": "Du bist der letzte Spieler hier, daher wird dieses Spiel gelöscht, wenn du gehst.",
       "started": "Ein KI-Spieler übernimmt deinen Platz. Du kannst ihn zurücknehmen, solange das Spiel läuft.",
-      "startedLast": "Du bist der letzte Spieler, der noch spielt, daher endet das Spiel endgültig, wenn du gehst.",
+      "startedLast": "Du bist der letzte Spieler, der noch spielt, daher wird dieses Spiel endgültig gelöscht, wenn du gehst.",
       "confirm": "Verlassen",
       "leaving": "Wird verlassen …",
       "cancel": "Bleiben"
@@ -619,8 +614,7 @@
       "phase": {
         "notStarted": "Nicht begonnen",
         "inProgress": "Läuft",
-        "finished": "Beendet",
-        "abandoned": "Abgebrochen"
+        "finished": "Beendet"
       }
     },
     "deploys": {
@@ -789,7 +783,7 @@
         "description": "Du kannst ein Spiel jederzeit verlassen, aber was dann passiert, hängt davon ab, ob es schon begonnen hat. Bevor du gehst, wird dir immer gesagt, was passiert:",
         "inLobby": "Hat das Spiel noch nicht begonnen, wird dein Platz einfach für jemand anderen frei.",
         "activeGame": "Hat das Spiel begonnen, übernimmt ein 🤖 KI-Spieler deinen Platz und spielt weiter. Komm zurück, wann du willst, und tippe auf <b>{seatBack}</b>.",
-        "last": "Bist du der letzte menschliche Spieler, löscht dein Gehen ein noch nicht begonnenes Spiel oder beendet ein laufendes.",
+        "last": "Bist du der letzte menschliche Spieler, wird das Spiel gelöscht, wenn du gehst, egal ob es schon begonnen hat oder nicht.",
         "spectator": "Als Zuschauer kannst du ohne Bestätigung gehen."
       },
       "spectators": {

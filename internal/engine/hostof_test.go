@@ -144,7 +144,7 @@ func TestHostOfAGameInProgressPassesOnWhenTheHostLeaves(t *testing.T) {
 	hostIs(t, state, 4)
 }
 
-func TestHostOfAnAbandonedGameIsNone(t *testing.T) {
+func TestHostOfAGameEveryHumanLeftIsNone(t *testing.T) {
 	t.Parallel()
 	pregame := hostPregame(t, hostSeed(), 1)
 	state := pregame
@@ -155,8 +155,8 @@ func TestHostOfAnAbandonedGameIsNone(t *testing.T) {
 	state = hostStep(t, state, 1, engine.StartGame{})
 	hostIs(t, state, 1)
 	state = hostStep(t, state, 1, engine.Leave{StandIn: hostStandIn})
-	if state.Phase() != engine.PhaseAbandoned {
-		t.Fatalf("the last human left, and the game is in phase %v, want abandoned", state.Phase())
+	if !engine.Empty(state) {
+		t.Fatalf("the last human left, and the game is not empty: %+v", state)
 	}
 	hostNone(t, state)
 }

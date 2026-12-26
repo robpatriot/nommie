@@ -116,27 +116,3 @@ func TestViewedNames(t *testing.T) {
 		t.Errorf("after the guest was renamed their name is %q, want Bobby", got)
 	}
 }
-
-// An abandoned game still names who was at the table.
-func TestViewedNamesOfAnAbandonedGame(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	host := e.userCalled("Hana")
-	created, err := e.svc.CreateGame(t.Context(), host, "table")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for range 3 {
-		e.table(created.ID, host, engine.AddAI{AI: ai.Default()})
-	}
-	e.table(created.ID, host, engine.SetReady{Ready: true})
-	e.table(created.ID, host, engine.StartGame{})
-	e.table(created.ID, host, engine.Leave{})
-	v := e.view(created.ID, e.user())
-	if _, ok := v.View.(engine.AbandonedView); !ok {
-		t.Fatalf("the game is %T, want it abandoned", v.View)
-	}
-	if want := map[engine.PlayerID]string{host: "Hana"}; !maps.Equal(v.Names, want) {
-		t.Errorf("names %v, want %v", v.Names, want)
-	}
-}

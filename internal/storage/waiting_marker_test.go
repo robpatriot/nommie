@@ -469,23 +469,6 @@ func TestNoSeatOfAPregameIsEverMarked(t *testing.T) {
 	none("a leave")
 }
 
-func TestMarkerOfAnAbandonedGame(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-	h, users := startedGameAfter(t, tx, 301, 9)
-	checkMarker(t, tx, h, users)
-	for _, u := range users {
-		h.must(u, engine.Leave{StandIn: standIn})
-		checkMarker(t, tx, h, users)
-	}
-	if h.g.State.Phase() != engine.PhaseAbandoned {
-		t.Fatalf("phase %d, want abandoned", h.g.State.Phase())
-	}
-	if got := markedUsers(t, tx, h.g.ID); len(got) != 0 {
-		t.Fatalf("an abandoned game waits on %v", got)
-	}
-}
-
 func TestMarkerWhenAHumanLeavesWhileDueAndTakesTheSeatBack(t *testing.T) {
 	t.Parallel()
 	tx := testdb.Tx(t)
@@ -638,7 +621,7 @@ func lastToActWins(state engine.State, legal []engine.Action) engine.Action {
 				}
 			}
 		}
-	case engine.Pregame, engine.TrumpSelection, engine.Finished, engine.Abandoned:
+	case engine.Pregame, engine.TrumpSelection, engine.Finished:
 	}
 	return legal[0]
 }
@@ -653,7 +636,7 @@ func roundOf(state engine.State) int {
 		return s.Number
 	case engine.Playing:
 		return s.Number
-	case engine.Pregame, engine.Finished, engine.Abandoned:
+	case engine.Pregame, engine.Finished:
 	}
 	return 0
 }

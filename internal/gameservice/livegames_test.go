@@ -294,18 +294,17 @@ func TestFinishedGamesDoNotCountTowardsTheLiveLimit(t *testing.T) {
 	e.requireCreateRefused(user)
 }
 
-func TestAbandonedGamesDoNotCountTowardsTheLiveLimit(t *testing.T) {
+func TestAStartedGameEveryHumanLeftDoesNotCountTowardsTheLiveLimit(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	user := e.userIn(liveLimit - 1)
 	id, host := e.startedWithUser(user)
 	e.requireCreateRefused(user)
-	// Every human leaving abandons a started game, for both of them.
+	// The last human leaving deletes the game, for both of them.
 	e.table(id, user, engine.Leave{})
 	e.requireCreateRefused(user)
-	e.table(id, host, engine.Leave{})
-	if _, abandoned := e.view(id, user).View.(engine.AbandonedView); !abandoned {
-		t.Fatalf("the game is %T, want abandoned", e.view(id, user).View)
+	if c := e.table(id, host, engine.Leave{}); !c.Deleted {
+		t.Fatalf("the last human leaving: %+v, want a deleted game", c)
 	}
 	e.requireLive(user, liveLimit-1)
 	e.createGames(user, 1)

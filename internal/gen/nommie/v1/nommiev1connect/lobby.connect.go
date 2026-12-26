@@ -47,8 +47,8 @@ type LobbyServiceClient interface {
 	// it open only while it shows the lobby.
 	WatchLobby(context.Context, *connect.Request[v1.WatchLobbyRequest]) (*connect.ServerStreamForClient[v1.WatchLobbyResponse], error)
 	// ListFinishedGames returns a page of the finished games the caller holds
-	// a seat in, those they left part-way included, newest first. Abandoned
-	// games and games the caller only watched are not listed.
+	// a seat in, those they left part-way included, newest first. Games
+	// the caller only watched are not listed.
 	ListFinishedGames(context.Context, *connect.Request[v1.ListFinishedGamesRequest]) (*connect.Response[v1.ListFinishedGamesResponse], error)
 }
 
@@ -101,8 +101,8 @@ type LobbyServiceHandler interface {
 	// it open only while it shows the lobby.
 	WatchLobby(context.Context, *connect.Request[v1.WatchLobbyRequest], *connect.ServerStream[v1.WatchLobbyResponse]) error
 	// ListFinishedGames returns a page of the finished games the caller holds
-	// a seat in, those they left part-way included, newest first. Abandoned
-	// games and games the caller only watched are not listed.
+	// a seat in, those they left part-way included, newest first. Games
+	// the caller only watched are not listed.
 	ListFinishedGames(context.Context, *connect.Request[v1.ListFinishedGamesRequest]) (*connect.Response[v1.ListFinishedGamesResponse], error)
 }
 

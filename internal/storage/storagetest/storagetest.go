@@ -109,7 +109,7 @@ func RoundBegun(n int) func(engine.State) bool {
 			return s.Number >= n
 		case engine.Finished:
 			return true
-		case engine.Pregame, engine.Abandoned:
+		case engine.Pregame:
 		}
 		return false
 	}

@@ -444,7 +444,7 @@ func (r *roundWorth) read(players [engine.Seats]ai.Player, state engine.State, e
 			r.dealt = [engine.Seats][]dealtCard{}
 		case engine.BidMade, engine.GameFinished,
 			engine.PlayerJoined, engine.PlayerLeft, engine.ReadyChanged, engine.AIAdded, engine.AIRemoved,
-			engine.AIChanged, engine.HostChanged, engine.GameStarted, engine.PlayerReturned, engine.GameAbandoned:
+			engine.AIChanged, engine.HostChanged, engine.GameStarted, engine.PlayerReturned:
 		}
 	}
 	return nil

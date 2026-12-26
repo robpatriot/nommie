@@ -107,8 +107,8 @@ func TestOnlyTheMoveThatFinishesAGameIsMarkedForTheLobby(t *testing.T) {
 	}
 }
 
-// Leaving a started game, taking the seat back, abandoning it and deleting
-// it are each marked for the lobby.
+// Leaving a started game, taking the seat back, the last human leaving and
+// deleting it are each marked for the lobby.
 func TestTheLobbyMarkOfChangesToAStartedGame(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -126,10 +126,11 @@ func TestTheLobbyMarkOfChangesToAStartedGame(t *testing.T) {
 	requireLobby(t, "a delete", c, true)
 
 	other, others, _ := e.aiDueStart(1)
-	requireLobby(t, "the last human leaving a started game", e.table(other, others[0], engine.Leave{}), true)
-	if _, ok := e.view(other, others[0]).View.(engine.AbandonedView); !ok {
-		t.Fatal("the last human leaving did not abandon the game")
+	c = e.table(other, others[0], engine.Leave{})
+	if !c.Deleted {
+		t.Fatal("the last human leaving did not delete the game")
 	}
+	requireLobby(t, "the last human leaving a started game", c, true)
 }
 
 // The lobby's read lists every game not yet started and every game in
@@ -148,9 +149,6 @@ func TestLobbyGamesListsTheGamesNotOver(t *testing.T) {
 	// A seat whose human left is played by an AI for them, and still names
 	// them.
 	e.table(playing, players[1], engine.Leave{})
-
-	abandoned, alone, _ := e.aiDueStart(1)
-	e.table(abandoned, alone[0], engine.Leave{})
 
 	e.copyWith(0, e.user())
 
@@ -206,7 +204,7 @@ func hostOf(t *testing.T, v engine.View) engine.PlayerID {
 		return v.Host
 	case engine.PlayingView:
 		return v.Host
-	case engine.FinishedView, engine.AbandonedView:
+	case engine.FinishedView:
 	}
 	t.Fatalf("a game in the lobby has a %T", v)
 	return 0

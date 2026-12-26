@@ -127,8 +127,8 @@ func TestAnEmptyPregameIsClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	closed := state.(Pregame)
-	if !closed.Empty() || closed.Host != 0 {
-		t.Fatalf("after the last human left: Empty = %v, host = %d", closed.Empty(), closed.Host)
+	if !Empty(closed) || closed.Host != 0 {
+		t.Fatalf("after the last human left: Empty = %v, host = %d", Empty(closed), closed.Host)
 	}
 
 	actions := []TableAction{
@@ -138,8 +138,8 @@ func TestAnEmptyPregameIsClosed(t *testing.T) {
 	for _, player := range []PlayerID{7, 8} {
 		for _, action := range actions {
 			next, events, err := ApplyTable(closed, player, action)
-			if _, ok := errors.AsType[PregameClosedError](err); !ok || next != nil || events != nil {
-				t.Errorf("player %d, %#v: got %v, %v, %v; want PregameClosedError", player, action, next, events, err)
+			if _, ok := errors.AsType[GameClosedError](err); !ok || next != nil || events != nil {
+				t.Errorf("player %d, %#v: got %v, %v, %v; want GameClosedError", player, action, next, events, err)
 			}
 		}
 	}
@@ -217,8 +217,8 @@ func TestTableChangesInAStartedGameLeaveTheirInputUnchanged(t *testing.T) {
 		}
 		state = next
 	}
-	if _, ok := state.(Abandoned); !ok {
-		t.Errorf("after every human left the state is %T", state)
+	if !Empty(state) {
+		t.Errorf("after every human left the state is not empty: %+v", state)
 	}
 }
 

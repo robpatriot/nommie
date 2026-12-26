@@ -83,9 +83,9 @@ type GameView struct {
 	// CanTakeSeatBack is set when the viewer left a seat in this game and may
 	// return to it with the TakeSeatBack action.
 	CanTakeSeatBack bool
-	// LeaveEndsGame is set when the viewer is the last human playing, so
-	// that their leaving would abandon the game.
-	LeaveEndsGame bool
+	// LeaveDeletesGame is set when the viewer is the last human playing, so
+	// that their leaving would delete the game.
+	LeaveDeletesGame bool
 }
 
 // CompletedRound is a completed round as a view shows it: its result,
@@ -100,14 +100,6 @@ type CompletedRound struct {
 	TrumpChooser Seat
 	// Made says whether each seat won exactly the tricks it bid.
 	Made [Seats]bool
-}
-
-// AbandonedView is a view of a game that ended because its last human left.
-// It shows who was at the table and nothing of the play: an abandoned game
-// has no result.
-type AbandonedView struct {
-	Viewer Viewer
-	Seats  [Seats]Occupant
 }
 
 // PregameView is a view of a game that has not started. Everything about
@@ -210,14 +202,12 @@ func (BiddingView) Phase() Phase        { return PhaseBidding }
 func (TrumpSelectionView) Phase() Phase { return PhaseTrumpSelection }
 func (PlayingView) Phase() Phase        { return PhasePlaying }
 func (FinishedView) Phase() Phase       { return PhaseFinished }
-func (AbandonedView) Phase() Phase      { return PhaseAbandoned }
 
 func (PregameView) isView()        {}
 func (BiddingView) isView()        {}
 func (TrumpSelectionView) isView() {}
 func (PlayingView) isView()        {}
 func (FinishedView) isView()       {}
-func (AbandonedView) isView()      {}
 
 // ViewFor returns what viewer may see of state. Everything in it is a copy:
 // changing a view cannot change the state. It returns nil for a nil state.
@@ -278,14 +268,12 @@ func ViewFor(state State, viewer Viewer) View {
 		return v
 	case Finished:
 		return FinishedView{GameView: s.gameView(viewer, false), Winners: s.Winners()}
-	case Abandoned:
-		return AbandonedView{Viewer: viewer, Seats: s.Seats}
 	}
 	return nil
 }
 
 // gameView returns the game's part of a view. inProgress says whether the
-// game can still be left and returned to.
+// game's phase lets it be left and returned to; an empty game cannot be.
 func (g Game) gameView(viewer Viewer, inProgress bool) GameView {
 	v := GameView{
 		Viewer:    viewer,
@@ -298,7 +286,7 @@ func (g Game) gameView(viewer Viewer, inProgress bool) GameView {
 		trick := *g.LastTrick
 		v.LastTrick = &trick
 	}
-	if !inProgress {
+	if !inProgress || humansPlaying(g.Seats) == 0 {
 		return v
 	}
 	if seat, ok := viewer.AwayFrom(); ok {
@@ -308,7 +296,7 @@ func (g Game) gameView(viewer Viewer, inProgress bool) GameView {
 	}
 	if seat, ok := viewer.Seat(); ok {
 		_, viewerIsHuman := g.Seats[seat].(Human)
-		v.LeaveEndsGame = viewerIsHuman && humansPlaying(g.Seats) == 1
+		v.LeaveDeletesGame = viewerIsHuman && humansPlaying(g.Seats) == 1
 	}
 	return v
 }

@@ -4,23 +4,15 @@ import {
   Seat,
   type GameProgress,
   type GameSnapshot,
-  type Occupant,
 } from "../gen/nommie/v1/game_pb";
 import type { User } from "../gen/nommie/v1/user_pb";
 import { trumpSuit } from "../table/cards";
-import { StandInLabel } from "../table/AiLabel";
 import { PlayerName } from "../table/PlayerName";
 import { suitSymbol } from "../table/PlayingCard";
 import { useNameWords } from "../table/PlayView";
 import { Scoreboard } from "../table/Scoreboard";
-import { seatNames, type SeatName } from "../table/seatNames";
-import {
-  historyOf,
-  seatAfter,
-  seatViews,
-  standingSeat,
-  type SeatView,
-} from "../table/tableModel";
+import { seatNames } from "../table/seatNames";
+import { historyOf, seatViews, type SeatView } from "../table/tableModel";
 import { gameStats, type GameStats, type SeatStats } from "./gameStats";
 import { DeleteButton, LeaveButton, type RoomControl } from "./RoomButtons";
 import tiles from "./ActionTile.module.css";
@@ -126,70 +118,7 @@ export function GameOver({
   );
 }
 
-/**
- * A game kept as abandoned when its last human left: who was at the table,
- * and a way home. It uses no services, as `GameOver` does not.
- */
-export function Abandoned({
-  snapshot,
-  seats,
-  user,
-  control,
-}: {
-  snapshot: GameSnapshot;
-  seats: readonly Occupant[];
-  user: User;
-  control: RoomControl;
-}) {
-  const t = useTranslations("abandoned");
-  const tableId = useId();
-  const names = seatNames(seats, useNameWords());
-  const viewerSeat = snapshot.viewer?.seat ?? Seat.SEAT_UNSPECIFIED;
-  const bottom = standingSeat(snapshot);
-  const shown: { seat: Seat; name: SeatName; viewer: boolean }[] = [];
-  for (let steps = 0; steps < 4; steps++) {
-    const seat = seatAfter(bottom, steps);
-    const name = names[seat - 1];
-    if (name) shown.push({ seat, name, viewer: seat === viewerSeat });
-  }
-
-  return (
-    <main className={styles.page}>
-      <OverHeader
-        kicker={t("kicker")}
-        title={snapshot.name}
-        description={t("description")}
-      />
-      <div className={styles.parts}>
-        {shown.length > 0 && (
-          <section className={[styles.card, styles.stats].join(" ")}>
-            <h2 className={styles.label} id={tableId}>
-              {t("table")}
-            </h2>
-            <ul className={styles.rows} aria-labelledby={tableId}>
-              {shown.map((each) => (
-                <li
-                  key={each.seat}
-                  className={each.viewer ? styles.ownRow : styles.row}
-                >
-                  <PlayerName seat={each} />
-                  {each.name.standsInFor !== undefined && (
-                    <StandInLabel name={each.name.standsInFor} />
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        <div className={styles.aside}>
-          <OverActions user={user} control={control} />
-        </div>
-      </div>
-    </main>
-  );
-}
-
-/** The card at the head of either page: the game's name under a kicker. */
+/** The card at the head of the page: the game's name under a kicker. */
 function OverHeader({
   kicker,
   title,

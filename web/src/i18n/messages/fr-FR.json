@@ -181,11 +181,6 @@
       "biggestRound": "Meilleure manche"
     }
   },
-  "abandoned": {
-    "kicker": "Partie abandonnée",
-    "description": "Cette partie a pris fin quand son dernier joueur est parti.",
-    "table": "À la table"
-  },
   "setup": {
     "kicker": "Préparation",
     "description": "Vérifiez qui est assis, ajoutez des joueurs IA si besoin, et déclarez-vous prêt une fois la table complète. L’hôte lance la partie quand tout le monde est prêt.",
@@ -272,7 +267,7 @@
       "pregame": "Votre place sera libre pour quelqu’un d’autre.",
       "pregameLast": "Vous êtes le dernier joueur ici : partir supprimera cette partie.",
       "started": "Un joueur IA prendra votre place. Vous pourrez la reprendre tant que la partie est en cours.",
-      "startedLast": "Vous êtes le dernier joueur encore en jeu : partir mettra fin à la partie pour de bon.",
+      "startedLast": "Vous êtes le dernier joueur encore en jeu : partir supprimera définitivement cette partie.",
       "confirm": "Quitter",
       "leaving": "Départ…",
       "cancel": "Rester"
@@ -619,8 +614,7 @@
       "phase": {
         "notStarted": "Pas commencée",
         "inProgress": "En cours",
-        "finished": "Terminée",
-        "abandoned": "Abandonnée"
+        "finished": "Terminée"
       }
     },
     "deploys": {
@@ -789,7 +783,7 @@
         "description": "Vous pouvez quitter une partie à tout moment, mais ce qui se passe dépend de si elle a commencé. On vous dit toujours ce qui va se passer avant que vous partiez :",
         "inLobby": "Si la partie n’a pas commencé, votre place est simplement libérée pour quelqu’un d’autre.",
         "activeGame": "Si la partie a commencé, un 🤖 joueur IA prend votre place et continue de jouer. Revenez quand vous voulez et appuyez sur <b>{seatBack}</b>.",
-        "last": "Si vous êtes le dernier joueur humain, partir supprime une partie qui n’a pas commencé, ou met fin à une partie en cours.",
+        "last": "Si vous êtes le dernier joueur humain, partir supprime la partie, qu’elle ait commencé ou non.",
         "spectator": "Si vous êtes spectateur, vous pouvez partir sans confirmation."
       },
       "spectators": {

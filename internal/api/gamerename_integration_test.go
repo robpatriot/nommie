@@ -147,7 +147,7 @@ func TestOnlyTheHostMayRename(t *testing.T) {
 	host.unchanged(id, before)
 }
 
-// A game in play, abandoned or finished is refused to every caller with
+// A game in play or finished is refused to every caller with
 // NOT_IN_PREGAME and the game's phase, before the caller is looked at.
 func TestRenameRefusedOnceTheGameHasStarted(t *testing.T) {
 	t.Parallel()
@@ -163,21 +163,6 @@ func TestRenameRefusedOnceTheGameHasStarted(t *testing.T) {
 		}
 	}
 	tb.seats[0].unchanged(tb.id, before)
-
-	// An abandoned game answers the same way.
-	for _, p := range tb.seats {
-		gok(p, g.client.LeaveGame, &nommiev1.LeaveGameRequest{GameId: tb.id, Version: p.current(tb.id)})
-	}
-	after := tb.seats[0].game(tb.id)
-	if after.GetAbandoned() == nil {
-		t.Fatalf("every human left, and the game is %v", phaseOf(after))
-	}
-	abandoned := wantRule(nommiev1.ErrorCode_ERROR_CODE_NOT_IN_PREGAME, "phase", nommiev1.Phase_PHASE_ABANDONED.String())
-	for _, p := range []*gamer{tb.seats[0], tb.seats[1], eve} {
-		_, err := g.rename(p, tb.id, after.GetVersion(), "Mine")
-		refused(t, err, abandoned)
-	}
-	tb.seats[0].unchanged(tb.id, after)
 }
 
 // The order of the checks: the game, the version, the phase, the caller, the

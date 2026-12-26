@@ -120,7 +120,7 @@ export interface TableModel {
 }
 
 /** The seat the viewer is shown at the bottom of the table. */
-export function standingSeat(snapshot: GameSnapshot): Seat {
+function standingSeat(snapshot: GameSnapshot): Seat {
   const viewer = snapshot.viewer;
   if (viewer && viewer.seat !== Seat.SEAT_UNSPECIFIED) return viewer.seat;
   if (viewer && viewer.awayFrom !== Seat.SEAT_UNSPECIFIED)
@@ -131,7 +131,7 @@ export function standingSeat(snapshot: GameSnapshot): Seat {
 const SEATS = [Seat.SEAT_1, Seat.SEAT_2, Seat.SEAT_3, Seat.SEAT_4] as const;
 
 /** The seat `steps` places after `seat` in the order of play. */
-export function seatAfter(seat: Seat, steps: number): Seat {
+function seatAfter(seat: Seat, steps: number): Seat {
   return SEATS[(seat - 1 + steps) % 4] ?? Seat.SEAT_1;
 }
 

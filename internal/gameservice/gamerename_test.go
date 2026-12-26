@@ -177,7 +177,7 @@ func TestRenameRefusedToThoseWhoAreNotTheHost(t *testing.T) {
 	sameGame(t, e.view(id, host), before)
 }
 
-// A game that has started, finished or been abandoned is refused to everyone,
+// A game that has started or finished is refused to everyone,
 // the host included, and the phase is checked before the caller.
 func TestRenameRefusedOnceTheGameHasStarted(t *testing.T) {
 	t.Parallel()
@@ -195,11 +195,6 @@ func TestRenameRefusedOnceTheGameHasStarted(t *testing.T) {
 		"finished": func() situation {
 			host := e.user()
 			return situation{e.copyWith(0, host), host, e.user(), engine.PhaseFinished}
-		},
-		"abandoned": func() situation {
-			id, users := e.started(1)
-			e.table(id, users[0], engine.Leave{})
-			return situation{id, users[0], e.user(), engine.PhaseAbandoned}
 		},
 	}
 	for name, build := range cases {

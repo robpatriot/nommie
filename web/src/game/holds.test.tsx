@@ -1,14 +1,8 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, within } from "@testing-library/react";
-import { create } from "@bufbuild/protobuf";
 import { describe, expect, it, vi } from "vitest";
 import { ErrorCode } from "../gen/nommie/v1/error_pb";
-import {
-  GameSnapshotSchema,
-  Seat,
-  type Card,
-  type GameSnapshot,
-} from "../gen/nommie/v1/game_pb";
+import { Seat, type Card, type GameSnapshot } from "../gen/nommie/v1/game_pb";
 import type { PlayCardRequest } from "../gen/nommie/v1/game_service_pb";
 import type { Settings } from "../gen/nommie/v1/user_pb";
 import { handSuit } from "../table/cards";
@@ -454,42 +448,6 @@ describe("no hold", () => {
 
     expect(trickNames()).toEqual(names("6C"));
     expect(anyWinningMark()).toBeNull();
-  });
-
-  it("starts from a game abandoned", async () => {
-    const room = setup();
-    await room.show(
-      create(GameSnapshotSchema, {
-        gameId: 7n,
-        state: { case: "abandoned", value: {} },
-      }),
-    );
-    await screen.findByText(t("abandoned.kicker"));
-    await room.show(
-      playing(2, {
-        leader: Seat.SEAT_3,
-        plays: cards("6C"),
-        toAct: Seat.SEAT_4,
-      }),
-    );
-
-    expect(trickNames()).toEqual(names("6C"));
-    expect(anyWinningMark()).toBeNull();
-  });
-
-  it("starts to a game abandoned: the message shows at once", async () => {
-    const room = setup();
-    await twice(
-      room,
-      playing(1),
-      create(GameSnapshotSchema, {
-        gameId: 7n,
-        state: { case: "abandoned", value: {} },
-      }),
-    );
-
-    await screen.findByText(t("abandoned.kicker"));
-    expect(screen.queryByRole("list", { name: t("table.trick") })).toBeNull();
   });
 
   it("ends a hold when the game is deleted", async () => {

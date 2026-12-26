@@ -88,11 +88,13 @@ func NewPregame(seed Seed, host PlayerID) (Pregame, error) {
 	return l, nil
 }
 
-// Empty reports whether no human is seated. An empty game is closed: it has
-// no host, nobody may join it, and every change to its table is refused. The
-// caller deletes it.
-func (l Pregame) Empty() bool {
-	return humansPlaying(l.Seats) == 0
+// Empty reports whether no human is playing a seat. A game its last human has
+// left is empty and has no host, and an empty game is closed: until it is
+// finished, every change to its table is refused. The caller deletes a game
+// that a change empties. A game played wholly by AI players is empty from the
+// start, and its moves are not refused.
+func Empty(state State) bool {
+	return humansPlaying(state.seating()) == 0
 }
 
 // SeatOf returns the seat the player is playing, or false if they have none.
@@ -118,8 +120,6 @@ func HostOf(state State) (PlayerID, bool) {
 	case Playing:
 		host = s.Host
 	case Finished:
-		host = s.Host
-	case Abandoned:
 		host = s.Host
 	}
 	return host, host != 0
@@ -227,9 +227,6 @@ type GameStarted struct{}
 // PlayerReturned: a human took their seat back from the AI playing it.
 type PlayerReturned struct{}
 
-// GameAbandoned: the last human left a started game, which ended it.
-type GameAbandoned struct{}
-
 func (PlayerJoined) isEvent()   {}
 func (PlayerLeft) isEvent()     {}
 func (ReadyChanged) isEvent()   {}
@@ -239,7 +236,6 @@ func (AIChanged) isEvent()      {}
 func (HostChanged) isEvent()    {}
 func (GameStarted) isEvent()    {}
 func (PlayerReturned) isEvent() {}
-func (GameAbandoned) isEvent()  {}
 
 // ApplyTable makes player's change to the table and returns the new state
 // with what happened. It leaves state unchanged. A change the rules refuse
@@ -273,11 +269,11 @@ func ApplyTable(state State, player PlayerID, action TableAction) (State, []Even
 	case Playing:
 		game, events, err := s.tableChange(s.Phase(), player, action)
 		return afterTableChange(game, events, err, func(g Game) State { s.Game = g; return s })
-	case Finished, Abandoned:
+	case Finished:
 		// A game that is over is read-only.
 		switch action.(type) {
 		case Leave, TakeSeatBack:
-			return nil, nil, GameOverError{Phase: state.Phase()}
+			return nil, nil, GameOverError{}
 		case Join, TakeAISeat, SetReady, AddAI, RemoveAI, ChangeAI, RemovePlayer, StartGame:
 		}
 		return nil, nil, NotInPregameError{Phase: state.Phase()}
@@ -300,14 +296,11 @@ func newAI(action TableAction) (AI, bool) {
 }
 
 // afterTableChange returns what follows a change to a started game's table:
-// the refusal if it was refused, the abandoned game if no human is left
-// playing, and otherwise the same phase with the new seating and host.
+// the refusal if it was refused, and otherwise the same phase with the new
+// seating and host.
 func afterTableChange(game *Game, events []Event, err error, with func(Game) State) (State, []Event, error) {
 	if err != nil {
 		return nil, nil, err
-	}
-	if humansPlaying(game.Seats) == 0 {
-		return Abandoned{Game: *game}, append(events, GameAbandoned{}), nil
 	}
 	return with(*game), events, nil
 }
@@ -316,6 +309,9 @@ func afterTableChange(game *Game, events []Event, err error, with func(Game) Sta
 // taking a seat back are possible; the rest belong to the pregame. It returns
 // nil for the game when the change is refused.
 func (g Game) tableChange(phase Phase, player PlayerID, action TableAction) (*Game, []Event, error) {
+	if humansPlaying(g.Seats) == 0 {
+		return nil, nil, GameClosedError{}
+	}
 	seat, seated := seatOfPlayer(g.Seats, player)
 	switch a := action.(type) {
 	case Leave:
@@ -379,8 +375,8 @@ func seatOfPlayer(seats [Seats]Occupant, player PlayerID) (Seat, bool) {
 
 // applyTable makes a change to an unstarted game's table.
 func (pregame Pregame) applyTable(player PlayerID, action TableAction) (State, []Event, error) {
-	if pregame.Empty() {
-		return nil, nil, PregameClosedError{}
+	if Empty(pregame) {
+		return nil, nil, GameClosedError{}
 	}
 	seat, seated := SeatOf(pregame, player)
 	// The host is always seated, so seat is the host's wherever isHost holds.
@@ -545,7 +541,7 @@ func JoinOptionFor(seats [Seats]Occupant) JoinOption {
 // Join and TakeAISeat are refused exactly when it does not offer them. It
 // reads only the seats, which JoinOptionFor relies on.
 func (l Pregame) joinOption() JoinOption {
-	if l.Empty() {
+	if Empty(l) {
 		return JoinClosed
 	}
 	if _, ok := l.lowestFree(); ok {

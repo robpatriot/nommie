@@ -5,4 +5,4 @@
 package compatibility
 
 // Number is this build's compatibility number.
-const Number = 2
+const Number = 3

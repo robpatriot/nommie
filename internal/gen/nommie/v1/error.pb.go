@@ -65,7 +65,7 @@ const (
 	// The change to the table is allowed only before the game starts.
 	// Parameter phase, a Phase name.
 	ErrorCode_ERROR_CODE_NOT_IN_PREGAME ErrorCode = 14
-	// The game is finished or abandoned. Parameter phase, a Phase name.
+	// The game is finished.
 	ErrorCode_ERROR_CODE_GAME_OVER ErrorCode = 15
 	// The caller has not left a seat in this game that an AI plays for them.
 	ErrorCode_ERROR_CODE_NO_SEAT_TO_TAKE_BACK ErrorCode = 16

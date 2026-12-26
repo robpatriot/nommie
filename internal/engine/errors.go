@@ -98,15 +98,13 @@ type NotInPregameError struct {
 	Phase Phase
 }
 
-// PregameClosedError: the last human has left a game not yet started, which
-// closes it.
-type PregameClosedError struct{}
+// GameClosedError: no human is playing a seat in the game, which closes its
+// table to every change.
+type GameClosedError struct{}
 
-// GameOverError: the game is finished or abandoned, and nobody may leave it
-// or return to it.
-type GameOverError struct {
-	Phase Phase
-}
+// GameOverError: the game is finished, and nobody may leave it or return to
+// it.
+type GameOverError struct{}
 
 // NoSeatToTakeBackError: the player has not left a seat in this game that an
 // AI is playing for them.
@@ -151,13 +149,11 @@ func (e NotInPregameError) Error() string {
 	return fmt.Sprintf("the table can be changed only in the pregame, game is in phase %d", e.Phase)
 }
 
-func (PregameClosedError) Error() string {
-	return "the game is closed: its last human left before it started"
+func (GameClosedError) Error() string {
+	return "the game is closed: no human is playing"
 }
 
-func (e GameOverError) Error() string {
-	return fmt.Sprintf("the game is over (phase %d)", e.Phase)
-}
+func (GameOverError) Error() string { return "the game is over" }
 
 func (NoSeatToTakeBackError) Error() string { return "the player has no seat to take back" }
 
@@ -188,7 +184,7 @@ func (e CannotStartError) Error() string {
 }
 
 func (NotInPregameError) isRuleError()      {}
-func (PregameClosedError) isRuleError()     {}
+func (GameClosedError) isRuleError()        {}
 func (GameOverError) isRuleError()          {}
 func (NoSeatToTakeBackError) isRuleError()  {}
 func (NotHostError) isRuleError()           {}

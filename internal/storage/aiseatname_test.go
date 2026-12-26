@@ -29,8 +29,6 @@ func seatNames(t tb, state engine.State) [engine.Seats]string {
 		seats = s.Seats
 	case engine.Finished:
 		seats = s.Seats
-	case engine.Abandoned:
-		seats = s.Seats
 	default:
 		t.Fatalf("no seats in %T", state)
 	}

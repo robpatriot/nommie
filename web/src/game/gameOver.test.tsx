@@ -4,7 +4,6 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   GameSnapshotSchema,
-  OccupantSchema,
   Seat,
   Trump,
   type GameSnapshot,
@@ -21,13 +20,7 @@ import {
 import { settle } from "../test/fakeClock";
 import { aUser, createFakeServer } from "../test/fakeServer";
 import { noFinishedGames } from "../test/finishedGames";
-import {
-  abandonedGame,
-  ai,
-  finishedGame,
-  human,
-  roundResult,
-} from "../test/gameSnapshots";
+import { ai, finishedGame, human, roundResult } from "../test/gameSnapshots";
 import { renderApp, t } from "../test/renderApp";
 
 function setup(
@@ -658,174 +651,7 @@ describe("the finished game's page", () => {
   });
 });
 
-const OCCUPIED: readonly Occupant[] = [
-  human(1, "Sam"),
-  BRUNO(),
-  human(3, "Kim"),
-  ai("Sam", { displayName: "Dario" }),
-];
-
-const tableList = () =>
-  screen.queryByRole("list", { name: t("abandoned.table") });
-
-function tableNames(): string[] {
-  const list = tableList();
-  if (!list) throw new Error("no abandoned table list");
-  return within(list)
-    .getAllByRole("listitem")
-    .map((item) => {
-      const text = item.textContent;
-      return (
-        ["Sam", "Bruno", "Kim", "Dario"].find((name) =>
-          text.startsWith(name),
-        ) ?? text
-      );
-    });
-}
-
-describe("the abandoned game's page", () => {
-  it("shows the kicker over the game's name as the h1, and the description", async () => {
-    const room = setup();
-    await room.show(abandonedGame({ viewer: Seat.SEAT_1 }));
-
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    const heading = screen.getByRole("heading", { level: 1 });
-    expect(heading.textContent).toBe("Sam’s game");
-    const kicker = screen.getByText(t("abandoned.kicker"));
-    expect(
-      kicker.compareDocumentPosition(heading) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(screen.getByText(t("abandoned.description"))).toBeTruthy();
-  });
-
-  it("lists each occupied seat in display order under a level 2 heading of the same name", async () => {
-    const room = setup();
-    await room.show(abandonedGame({ seats: OCCUPIED, viewer: Seat.SEAT_3 }));
-
-    expect(
-      screen.getByRole("heading", { level: 2, name: t("abandoned.table") }),
-    ).toBeTruthy();
-    expect(tableNames()).toEqual(["Kim", "Dario", "Sam", "Bruno"]);
-  });
-
-  it("starts from the seat the viewer left, else seat 1", async () => {
-    const room = setup();
-    await room.show(abandonedGame({ seats: OCCUPIED, awayFrom: Seat.SEAT_4 }));
-    expect(tableNames()).toEqual(["Dario", "Sam", "Bruno", "Kim"]);
-
-    await room.show(abandonedGame({ seats: OCCUPIED }));
-    expect(tableNames()).toEqual(["Sam", "Bruno", "Kim", "Dario"]);
-  });
-
-  it("marks the viewer with you and an AI player, a stand-in too, with AI", async () => {
-    const room = setup();
-    await room.show(abandonedGame({ seats: OCCUPIED, viewer: Seat.SEAT_3 }));
-
-    const items = within(
-      screen.getByRole("list", { name: t("abandoned.table") }),
-    ).getAllByRole("listitem");
-    const by = (name: string) => {
-      const found = items.find((item) => item.textContent.startsWith(name));
-      if (!found) throw new Error(`no item for ${name}`);
-      return found.textContent;
-    };
-    expect(by("Kim")).toContain(t("table.you"));
-    expect(by("Kim")).not.toContain(t("table.ai"));
-    expect(by("Dario")).toContain(t("table.ai"));
-    expect(by("Bruno")).toContain(t("table.ai"));
-    expect(by("Sam")).not.toContain(t("table.ai"));
-    expect(by("Sam")).not.toContain(t("table.you"));
-  });
-
-  it("puts the line Standing in for Sam under a stand-in's name, without its personality, and no line under other rows", async () => {
-    const room = setup();
-    await room.show(abandonedGame({ seats: OCCUPIED, viewer: Seat.SEAT_3 }));
-
-    const items = within(
-      screen.getByRole("list", { name: t("abandoned.table") }),
-    ).getAllByRole("listitem");
-    const by = (name: string) => {
-      const found = items.find((item) => item.textContent.startsWith(name));
-      if (!found) throw new Error(`no item for ${name}`);
-      return found.textContent;
-    };
-    expect(by("Dario")).toContain("Standing in for Sam");
-    expect(by("Dario")).not.toContain("Reckoner");
-    for (const name of ["Sam", "Bruno", "Kim"]) {
-      expect(by(name)).not.toContain("standing in");
-      expect(by(name)).not.toContain("Standing in");
-      expect(by(name)).not.toContain("Reckoner");
-    }
-  });
-
-  it("gives a stand-in's name the tooltip, and an AI the host added none", async () => {
-    const room = setup();
-    await room.show(abandonedGame({ seats: OCCUPIED, viewer: Seat.SEAT_3 }));
-
-    const list = screen.getByRole("list", { name: t("abandoned.table") });
-    expect(within(list).getByText("Dario").getAttribute("title")).toBe(
-      "Standing in for Sam",
-    );
-    expect(within(list).getByText("Bruno").getAttribute("title")).toBeNull();
-  });
-
-  it("leaves out the free seats", async () => {
-    const free = create(OccupantSchema, {});
-    const room = setup();
-    await room.show(
-      abandonedGame({
-        seats: [
-          human(1, "Sam"),
-          free,
-          free,
-          ai("Sam", { displayName: "Dario" }),
-        ],
-      }),
-    );
-
-    expect(tableNames()).toEqual(["Sam", "Dario"]);
-  });
-
-  it.each([
-    ["the snapshot sends no seats", []],
-    [
-      "every seat is free",
-      Array.from({ length: 4 }, () => create(OccupantSchema, {})),
-    ],
-  ])("shows no list and no heading for it when %s", async (_n, seats) => {
-    const room = setup();
-    await room.show(abandonedGame({ seats }));
-
-    await screen.findByText(t("abandoned.kicker"));
-    expect(tableList()).toBeNull();
-    expect(
-      screen.queryByRole("heading", { name: t("abandoned.table") }),
-    ).toBeNull();
-  });
-
-  it("replaces the Game Over page at once when a finished game turns abandoned", async () => {
-    const room = setup();
-    await room.show(
-      finished({ completed: ROUNDS.slice(0, 1), winners: [Seat.SEAT_1] }),
-    );
-    await room.show(abandonedGame({ viewer: Seat.SEAT_1 }));
-
-    await screen.findByText(t("abandoned.kicker"));
-    expect(screen.queryByRole("list", { name: t("table.seats") })).toBeNull();
-  });
-});
-
-const PAGES = [
-  ["finished", (o: { viewer?: Seat; hostUserId?: number } = {}) => finished(o)],
-  [
-    "abandoned",
-    (o: { viewer?: Seat; hostUserId?: number } = {}) =>
-      abandonedGame({ viewer: o.viewer }),
-  ],
-] as const;
-
-describe.each(PAGES)("the buttons of the %s page", (_page, game) => {
+describe("the buttons of the finished game's page", () => {
   it.each([
     ["a seated viewer", Seat.SEAT_1],
     ["someone with no seat", undefined],
@@ -833,7 +659,7 @@ describe.each(PAGES)("the buttons of the %s page", (_page, game) => {
     "let %s leave by going home, asking nothing and calling nothing",
     async (_who, viewer) => {
       const room = setup();
-      await room.show(game({ viewer }));
+      await room.show(finished({ viewer }));
       const before = room.server.received.length;
 
       click(pageButton(LEAVE));
@@ -857,14 +683,14 @@ describe.each(PAGES)("the buttons of the %s page", (_page, game) => {
 
   it("show Delete game to an admin, the host or not", async () => {
     const room = setup({ user: aUser({ admin: true, id: 5n }) });
-    await room.show(game({ viewer: Seat.SEAT_1, hostUserId: 1 }));
+    await room.show(finished({ viewer: Seat.SEAT_1, hostUserId: 1 }));
 
     expect(maybePageButton(DELETE)).not.toBeNull();
   });
 
   it("show no Delete game to anyone else, the host included", async () => {
     const room = setup({ user: aUser({ admin: false, id: 1n }) });
-    await room.show(game({ viewer: Seat.SEAT_1, hostUserId: 1 }));
+    await room.show(finished({ viewer: Seat.SEAT_1, hostUserId: 1 }));
 
     expect(maybePageButton(LEAVE)).not.toBeNull();
     expect(maybePageButton(DELETE)).toBeNull();
@@ -872,17 +698,17 @@ describe.each(PAGES)("the buttons of the %s page", (_page, game) => {
 
   it("have no Take your seat back, whatever the snapshot's viewer", async () => {
     const room = setup({ user: aUser({ admin: true }) });
-    await room.show(game({ viewer: Seat.SEAT_1 }));
+    await room.show(finished({ viewer: Seat.SEAT_1 }));
     expect(maybePageButton(SEAT_BACK)).toBeNull();
 
-    await room.show(game({ viewer: undefined }));
+    await room.show(finished({ viewer: undefined }));
     expect(maybePageButton(SEAT_BACK)).toBeNull();
   });
 
   it("ask before deleting, and call DeleteGame once with the game and the latest version, then go home with no notice", async () => {
     const room = setup({ user: aUser({ admin: true }) });
-    await room.show(game({ viewer: Seat.SEAT_1 }));
-    await room.show(game({ viewer: Seat.SEAT_1 }));
+    await room.show(finished({ viewer: Seat.SEAT_1 }));
+    await room.show(finished({ viewer: Seat.SEAT_1 }));
 
     click(pageButton(DELETE));
     expect(
@@ -905,7 +731,7 @@ describe.each(PAGES)("the buttons of the %s page", (_page, game) => {
 
   it("close the delete dialog on cancelling, calling nothing, with the focus back on the button", async () => {
     const room = setup({ user: aUser({ admin: true }) });
-    await room.show(game({ viewer: Seat.SEAT_1 }));
+    await room.show(finished({ viewer: Seat.SEAT_1 }));
 
     click(pageButton(DELETE));
     click(dialogButton(t("room.delete.cancel")));
@@ -928,7 +754,7 @@ describe.each(PAGES)("the buttons of the %s page", (_page, game) => {
       user: aUser({ admin: true }),
       deleteGame: () => pending,
     });
-    await room.show(game({ viewer: Seat.SEAT_1 }));
+    await room.show(finished({ viewer: Seat.SEAT_1 }));
 
     click(pageButton(DELETE));
     click(dialogButton(t("room.delete.confirm")));
@@ -960,15 +786,6 @@ describe("the finished game's page: Take your seat back", () => {
         canTakeSeatBack: true,
       }),
     );
-
-    expect(maybePageButton(SEAT_BACK)).toBeNull();
-  });
-});
-
-describe("the abandoned game's page: Take your seat back", () => {
-  it("is absent for a viewer who left a seat", async () => {
-    const room = setup();
-    await room.show(abandonedGame({ awayFrom: Seat.SEAT_1 }));
 
     expect(maybePageButton(SEAT_BACK)).toBeNull();
   });

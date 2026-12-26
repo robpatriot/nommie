@@ -5,6 +5,7 @@ package gameservice_test
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"io"
 	"log/slog"
 	mathrand "math/rand/v2"
@@ -152,13 +153,23 @@ func (e *env) view(id storage.GameID, player engine.PlayerID) gameservice.Viewed
 }
 
 // table makes a change to the table at the game's current version, and
-// requires it to succeed with a version that agrees with its events.
+// requires it to succeed with a version that agrees with its events, or 0 and
+// no game left if it deleted the game.
 func (e *env) table(id storage.GameID, player engine.PlayerID, action engine.TableAction) gameservice.Change {
 	e.t.Helper()
 	before := e.view(id, player).Version
 	c, err := e.svc.ChangeTable(e.t.Context(), id, player, before, action, time.Now())
 	if err != nil {
 		e.t.Fatalf("player %d: %T refused: %v", player, action, err)
+	}
+	if c.Deleted {
+		if c.Version != 0 {
+			e.t.Fatalf("a deleted game is at version %d, want 0", c.Version)
+		}
+		if _, err := e.svc.View(e.t.Context(), id, player); !errors.Is(err, storage.ErrNoGame) {
+			e.t.Fatalf("viewing a deleted game: %v, want ErrNoGame", err)
+		}
+		return c
 	}
 	e.checkStep(id, player, before, c)
 	return c
@@ -277,7 +288,7 @@ func (e *env) copyOf(id storage.GameID, round int) storage.GameID {
 		c.Host, c.Seats = s.Host, s.Seats
 	case engine.Playing:
 		c.Host, c.Seats = s.Host, s.Seats
-	case engine.Pregame, engine.Finished, engine.Abandoned:
+	case engine.Pregame, engine.Finished:
 		e.t.Fatalf("game %d is in a %T; copy the seats of a game in play", id, g.State)
 	}
 	now := time.Now()
@@ -322,7 +333,7 @@ func toAct(v engine.View) (engine.Seat, bool) {
 		return v.ToAct, true
 	case engine.PlayingView:
 		return v.ToAct, true
-	case engine.PregameView, engine.FinishedView, engine.AbandonedView:
+	case engine.PregameView, engine.FinishedView:
 	}
 	return 0, false
 }
@@ -338,8 +349,6 @@ func viewerOf(v engine.View) engine.Viewer {
 	case engine.PlayingView:
 		return v.Viewer
 	case engine.FinishedView:
-		return v.Viewer
-	case engine.AbandonedView:
 		return v.Viewer
 	}
 	return engine.Spectator()
@@ -357,8 +366,6 @@ func seatsOf(t *testing.T, v engine.View) [engine.Seats]engine.Occupant {
 	case engine.PlayingView:
 		return v.Seats
 	case engine.FinishedView:
-		return v.Seats
-	case engine.AbandonedView:
 		return v.Seats
 	}
 	t.Fatalf("no seats in view %T", v)
@@ -387,7 +394,7 @@ func roundsCompleted(v engine.View) int {
 		return len(v.Completed)
 	case engine.FinishedView:
 		return len(v.Completed)
-	case engine.PregameView, engine.AbandonedView:
+	case engine.PregameView:
 	}
 	return 0
 }
@@ -400,7 +407,7 @@ func handOf(v engine.View) []engine.Card {
 		return v.Hand
 	case engine.PlayingView:
 		return v.Hand
-	case engine.PregameView, engine.FinishedView, engine.AbandonedView:
+	case engine.PregameView, engine.FinishedView:
 	}
 	return nil
 }
@@ -422,7 +429,7 @@ func legalMove(t *testing.T, v engine.View) engine.Action {
 		if len(v.Playable) > 0 {
 			return engine.PlayCard{Card: firstAllowed{}.PlayCard(v, nil)}
 		}
-	case engine.PregameView, engine.FinishedView, engine.AbandonedView:
+	case engine.PregameView, engine.FinishedView:
 	}
 	t.Fatalf("the view %T offers no move", v)
 	return nil

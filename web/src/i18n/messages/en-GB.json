@@ -181,11 +181,6 @@
       "biggestRound": "Biggest round"
     }
   },
-  "abandoned": {
-    "kicker": "Game abandoned",
-    "description": "This game ended when its last player left.",
-    "table": "At the table"
-  },
   "setup": {
     "kicker": "Setup",
     "description": "Confirm who is seated, add AI players where needed, and ready up once your table is set. The host starts the game when everyone is ready.",
@@ -272,7 +267,7 @@
       "pregame": "Your seat will be free for someone else.",
       "pregameLast": "You’re the last player here, so leaving will delete this game.",
       "started": "An AI player will take over your seat. You can take it back while the game is in progress.",
-      "startedLast": "You’re the last player still playing, so leaving will end the game for good.",
+      "startedLast": "You’re the last player still playing, so leaving will delete this game for good.",
       "confirm": "Leave",
       "leaving": "Leaving…",
       "cancel": "Stay"
@@ -619,8 +614,7 @@
       "phase": {
         "notStarted": "Not started",
         "inProgress": "In progress",
-        "finished": "Finished",
-        "abandoned": "Abandoned"
+        "finished": "Finished"
       }
     },
     "deploys": {
@@ -789,7 +783,7 @@
         "description": "You can leave a game at any time, but what happens depends on whether the game has started. You’ll always be told what will happen before you leave:",
         "inLobby": "If the game hasn’t started, your seat is simply freed for someone else.",
         "activeGame": "If the game has started, a 🤖 AI player will take over your seat and keep playing. Come back to the game whenever you like and press <b>{seatBack}</b>.",
-        "last": "If you’re the last human player, leaving deletes a game that hasn’t started, or ends one that has.",
+        "last": "If you’re the last human player, leaving deletes the game, whether or not it has started.",
         "spectator": "If you’re spectating, you can leave without any confirmation."
       },
       "spectators": {

@@ -38,7 +38,7 @@ func checkTimes(t tb, tx pgx.Tx, id storage.GameID, started, ended bool) {
 	}
 }
 
-func TestTimesOfAGameThatIsStartedThenAbandoned(t *testing.T) {
+func TestTimesOfAGameThatIsStarted(t *testing.T) {
 	t.Parallel()
 	tx := testdb.Tx(t)
 	h, host := newTable(t, tx, seedFrom(20))
@@ -62,11 +62,6 @@ func TestTimesOfAGameThatIsStartedThenAbandoned(t *testing.T) {
 
 	h.must(host, engine.Leave{StandIn: standIn})
 	checkTimes(t, tx, h.g.ID, true, false)
-	h.must(u2, engine.Leave{StandIn: standIn})
-	if h.g.State.Phase() != engine.PhaseAbandoned {
-		t.Fatalf("phase %d, want abandoned", h.g.State.Phase())
-	}
-	checkTimes(t, tx, h.g.ID, true, true)
 }
 
 func TestTimesOfAPregameThatEmpties(t *testing.T) {
@@ -74,7 +69,7 @@ func TestTimesOfAPregameThatEmpties(t *testing.T) {
 	tx := testdb.Tx(t)
 	h, host := newTable(t, tx, seedFrom(21))
 	h.must(host, engine.Leave{})
-	// An empty game not yet started is deleted by the caller; it is not an abandoned game.
+	// The caller deletes an empty game; emptying one does not end it.
 	checkTimes(t, tx, h.g.ID, false, false)
 }
 

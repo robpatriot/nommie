@@ -238,29 +238,6 @@ func TestPregameWithAnotherHumanIsNotDeletedWhenOneLeaves(t *testing.T) {
 	}
 }
 
-func TestLastHumanLeavingAStartedGameAbandonsIt(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	id, users := e.started(1)
-	host := users[0]
-	before := e.view(id, host).Version
-
-	c := e.table(id, host, engine.Leave{})
-	if c.Deleted {
-		t.Fatal("a started game was deleted")
-	}
-	if c.Version != before+1 {
-		t.Fatalf("version %d, want %d", c.Version, before+1)
-	}
-	v := e.view(id, host)
-	if _, ok := v.View.(engine.AbandonedView); !ok {
-		t.Fatalf("view is %T, want an AbandonedView", v.View)
-	}
-	if v.Version != before+1 {
-		t.Fatalf("view version %d, want %d", v.Version, before+1)
-	}
-}
-
 func TestSettingTheSameThingChangesNothing(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)

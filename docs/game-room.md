@@ -20,7 +20,6 @@ is in `docs/live-state.md`.
 | Bidding, trump choice, play | the table (`PlayView`) |
 | Pregame | the setup screen (`Setup`) |
 | Finished | the Game Over page (`GameOver`) |
-| Abandoned | the abandoned game's page (`Abandoned`) |
 | Missing | a line saying so, with a link to the lobby |
 | Deleted | the loading line, while the page goes to the lobby with a notice |
 | In a phase the page does not know, or finished with no progress | a line asking for a reload, with a link to the lobby |
@@ -95,18 +94,18 @@ gallery can show it.
   as the lobby is, and shares the look of its hero and stat cards with
   the lobby's (`web/src/styles/hero.module.css`).
 
-## The finished and abandoned games' pages
+## The Game Over page
 
-`GameOver` and `Abandoned` (`web/src/game/GameOver.tsx`) use no services,
-as `Setup` does. Both open with a card holding a kicker ("Game complete",
-"Game abandoned") over the game's name and a line under it. Every list of
-seats on them is in the scores' order: the order of play from the
-viewer's seat, or the one they left, else seat 1. Their buttons are
+`GameOver` (`web/src/game/GameOver.tsx`) uses no services,
+as `Setup` does. It opens with a card holding a kicker ("Game complete")
+over the game's name and a line under it. Every list of
+seats on it is in the scores' order: the order of play from the
+viewer's seat, or the one they left, else seat 1. Its buttons are
 "Leave", which goes to the lobby at once and calls nothing, since nobody leaves a
 game that is over, and "Delete game" for an admin alone: the server
 refuses the host once the game is over.
 
-- **Game Over:** the line gives the number of rounds completed. The
+- **The result:** the line gives the number of rounds completed. The
   winners are the snapshot's `winners`, in a chip; when all four or none
   are listed nobody is marked. Two tiles name the trump chosen in the most
   rounds and the player who chose the trump in the most, with the count,
@@ -119,11 +118,8 @@ refuses the host once the game is over.
   states: `made`, `tricks`, `scores`, `trump` and `trump_chooser`. Nothing
   is worked out backwards from totals. A round is won by every seat with
   the round's highest points, if above 0.
-- **Abandoned:** the line says the game ended when its last player left,
-  then "At the table" lists the occupied seats sent, with "Standing in for
-  Kim" in a muted line under an AI that played for someone who left.
 - The statistics and the aside sit side by side where both fit and stack
-  where not, by wrapping on each part's least width. Both pages, the
+  where not, by wrapping on each part's least width. The page, the
   room's own lines and the table are at most `--page-width` (72 rem)
   wide.
 
@@ -143,18 +139,17 @@ on failure and none on success.
   the host (the snapshot's `host_user_id`) and an admin. `PlayView` draws
   what the room hands it there, and the gallery hands it nothing. When the
   latest snapshot is finished, as it is only under the last round's hold,
-  "Leave" alone remains, and goes to the lobby. The finished and abandoned games'
-  pages have their own buttons (above).
+  "Leave" alone remains, and goes to the lobby. The Game Over
+  page has its own buttons (above).
 - **"Leave"** asks first for a seated viewer; for anyone else, someone who
   left their seat included, it goes to the lobby at once and calls nothing.
 - **The dialogs** (`ConfirmDialog`, `web/src/dialog`, which the lobby
   shares) are modal, as the round history is,
   with the focus on their cancel button ("Stay", "Keep it"). The leave
   dialog says what leaving will do, from the latest snapshot: free the
-  seat, or delete the game when the viewer is the last human
-  (`leave_deletes_game`); hand the seat to an AI that can be taken back,
-  or end the game when the viewer is the last human playing
-  (`leave_ends_game`). Confirming calls the server and closes the dialog;
+  seat, or once the game has started hand it to an AI that can be taken
+  back; or delete the game when the viewer is the last human playing
+  (`leave_deletes_game`). Confirming calls the server and closes the dialog;
   on success the page goes to the lobby. Cancel, Escape and the backdrop close it
   and return the focus to the button that opened it.
 
@@ -509,16 +504,15 @@ refuses a static import of one from the app.
 - `/dev/setup` shows the setup screen in the same way, at several widths:
   for the host, a seated player, a visitor at each way in, and a full
   table ready to start. `?fixture=<id>&width=<px>` shows one alone.
-- `/dev/gameover` shows the Game Over and abandoned pages in the same way:
+- `/dev/gameover` shows the Game Over page in the same way:
   one winner who is the viewer, two winners, all four level, 26 rounds
-  seen by an admin spectator, ties in both highlight tiles, and two
-  abandoned games, one seen by an admin.
+  seen by an admin spectator, and ties in both highlight tiles.
 
 ## Testing
 
 - `web/src/test/gameSnapshots.ts` builds snapshots as the server sends
-  them: `pregameGame`, `biddingGame`, `trumpGame`, `playingGame`,
-  `finishedGame` and `abandonedGame`, with
+  them: `pregameGame`, `biddingGame`, `trumpGame`, `playingGame`
+  and `finishedGame`, with
   cards written as `cards("QH 10S")`, `human` and `ai` occupants, and
   completed tricks and rounds (`trick`, `roundResult`).
 - jsdom implements no `showModal()` or `close()`; the test setup adds a

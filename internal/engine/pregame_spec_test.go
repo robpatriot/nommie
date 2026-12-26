@@ -117,8 +117,8 @@ func TestPregameSpecCreatorIsHostInSeatZero(t *testing.T) {
 	if seat, ok := engine.SeatOf(l, 7); !ok || seat != 0 {
 		t.Errorf("SeatOf(creator) = %d, %v", seat, ok)
 	}
-	if l.Empty() || l.Phase() != engine.PhasePregame {
-		t.Errorf("Empty = %v, Phase = %v", l.Empty(), l.Phase())
+	if engine.Empty(l) || l.Phase() != engine.PhasePregame {
+		t.Errorf("Empty = %v, Phase = %v", engine.Empty(l), l.Phase())
 	}
 	if _, ok := engine.SeatOf(l, 8); ok {
 		t.Error("a stranger has a seat")
@@ -625,12 +625,12 @@ func TestPregameSpecEmptyPregameHasNoHost(t *testing.T) {
 	l, _ := lsDo(t, lsNew(t, 1), 1, engine.AddAI{})
 	l = lsJoin(t, l, 2)
 	l, _ = lsDo(t, l, 1, engine.Leave{})
-	if l.Empty() {
+	if engine.Empty(l) {
 		t.Fatal("empty with a human seated")
 	}
 	l, events := lsDo(t, l, 2, engine.Leave{})
-	if !l.Empty() || l.Host != 0 {
-		t.Errorf("Empty = %v, Host = %d", l.Empty(), l.Host)
+	if !engine.Empty(l) || l.Host != 0 {
+		t.Errorf("Empty = %v, Host = %d", engine.Empty(l), l.Host)
 	}
 	if !lsHas(events, engine.HostChanged{}) {
 		t.Errorf("events %v lack HostChanged to nobody", events)
@@ -706,7 +706,7 @@ func lsGameView(v engine.View) (engine.GameView, bool) {
 		return v.GameView, true
 	case engine.FinishedView:
 		return v.GameView, true
-	case engine.PregameView, engine.AbandonedView:
+	case engine.PregameView:
 		return engine.GameView{}, false
 	}
 	return engine.GameView{}, false
@@ -959,8 +959,8 @@ func lsCheckInvariants(t lsT, l engine.Pregame, m lsModel) {
 			}
 		}
 	}
-	if l.Empty() != (humans == 0) {
-		t.Fatalf("Empty = %v with %d humans", l.Empty(), humans)
+	if engine.Empty(l) != (humans == 0) {
+		t.Fatalf("Empty = %v with %d humans", engine.Empty(l), humans)
 	}
 	if (l.Host != 0) != (humans > 0) {
 		t.Fatalf("host %d with %d humans", l.Host, humans)
@@ -1145,7 +1145,7 @@ func TestPregameSpecPropertyRandomTableActions(t *testing.T) {
 			}
 			lsCheckJoined(rt, l, after)
 			l, m = after, nm
-			if l.Empty() {
+			if engine.Empty(l) {
 				lsCheckInvariants(rt, l, m)
 				return
 			}

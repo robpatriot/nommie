@@ -113,7 +113,7 @@ func decide(player Player, view engine.View, rng *rand.Rand) (action engine.Acti
 		return engine.ChooseTrump{Trump: player.ChooseTrump(v, rng)}, nil
 	case engine.PlayingView:
 		return engine.PlayCard{Card: player.PlayCard(v, rng)}, nil
-	case engine.PregameView, engine.FinishedView, engine.AbandonedView:
+	case engine.PregameView, engine.FinishedView:
 	}
 	return nil, fmt.Errorf("no move to make in a %T", view)
 }
@@ -129,8 +129,6 @@ func gameOf(state engine.State) (engine.Game, bool) {
 	case engine.Playing:
 		return s.Game, true
 	case engine.Finished:
-		return s.Game, true
-	case engine.Abandoned:
 		return s.Game, true
 	case engine.Pregame:
 	}
@@ -150,7 +148,7 @@ func decisionSeed(game engine.Seed, seat engine.Seat, view engine.View) [32]byte
 		round = v.Number
 	case engine.PlayingView:
 		round, trick = v.Number, len(v.Tricks)
-	case engine.PregameView, engine.FinishedView, engine.AbandonedView:
+	case engine.PregameView, engine.FinishedView:
 	}
 	// A seat makes at most one move of each kind in a trick, so these four
 	// values name a decision uniquely within a game.
