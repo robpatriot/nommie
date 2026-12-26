@@ -10,3 +10,5 @@ node_modules/
 /deploy/*.env
 # What scripts/test-timings gathers: stale between bursts of work.
 /.test-timings/
+# Vim swap files.
+.*.sw?
