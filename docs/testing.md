@@ -99,7 +99,7 @@ and a stand-in for `gh` on the path.
     run when that is the only way to test a change. The full run is still
     made at the end.
 - A run holds local staging from its reset to its end, with the run lock
-  (`docs/deployment.md`, "The lock"): another run, or `scripts/staging`
+  (`docs/deployment.md`, "The locks"): another run, or `scripts/staging`
   from any checkout, is refused meanwhile, naming the run. `--publishing`
   uses no staging and holds nothing.
 - CI runs it on every change but one to documents and the Claude Code

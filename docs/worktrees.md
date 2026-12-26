@@ -153,7 +153,7 @@ front-end dev server and the tests at the same time as the others.
 - **Local staging:** one for the machine. An end-to-end run or a
   `scripts/staging` command holds its run lock, and one from another
   checkout is refused meanwhile, naming the holder
-  (`docs/deployment.md`, "The lock").
+  (`docs/deployment.md`, "The locks").
 
 ## Databases
 

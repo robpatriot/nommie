@@ -6,9 +6,8 @@ in `docs/monitoring.md`.
 
 ## Where monitoring stands
 
-Monitoring is half built. All of it, Loki and Alloy as much as Grafana,
-runs on local staging alone, and no public environment starts any of it
-until the work under "Agreed" is done. A point about monitoring raised
+Monitoring runs on local staging alone, and no public environment starts any
+of it until the work under "Agreed" is done. A point about monitoring raised
 meanwhile is added to this file, not fixed alone.
 
 Grafana's purpose is to see what public staging does day to day, and to
@@ -81,10 +80,6 @@ as well is decided from the measurement `docs/monitoring.md` asks for under
 "What is kept".
 
 ## Future ideas
-
-Logs are the only observability: structured, one line per request,
-carrying the trace id, and gathered by Alloy into Loki
-(`docs/monitoring.md`).
 
 - **External monitoring.** An uptime check and a receiver for a heartbeat from
   the nightly backup (`docs/deployment-host.md`), without which a backup that
