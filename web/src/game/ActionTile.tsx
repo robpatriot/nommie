@@ -39,19 +39,26 @@ export function ActionTile({
         <span className={styles.label}>{label}</span>
       </span>
       <span className={styles.icon}>
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.8}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          {ICONS[kind]}
-        </svg>
+        <ActionIcon kind={kind} />
       </span>
     </button>
+  );
+}
+
+/** An action's icon alone, sized by its container and hidden from screen readers. */
+export function ActionIcon({ kind }: { kind: TileKind }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {ICONS[kind]}
+    </svg>
   );
 }
 

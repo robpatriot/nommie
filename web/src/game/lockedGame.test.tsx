@@ -161,13 +161,9 @@ const field = () =>
     name: t("game.locked.code"),
   });
 const submitButton = () => {
-  const button =
-    screen.queryByRole<HTMLButtonElement>("button", {
-      name: t("game.locked.enter"),
-    }) ??
-    screen.queryByRole<HTMLButtonElement>("button", {
-      name: t("game.locked.entering"),
-    });
+  const button = screen.queryByRole<HTMLButtonElement>("button", {
+    name: t("game.locked.enter"),
+  });
   if (!button) throw new Error("no submit button");
   return button;
 };
@@ -278,6 +274,32 @@ describe("submitting a code", () => {
     fireEvent.click(submitButton());
     await room.settled();
     expect(room.entering).toHaveLength(1);
+  });
+
+  it("says it is checking only while a code is out, in place of the last alert", async () => {
+    const room = setup();
+    await room.lockedScreen();
+    const status = () => within(screen.getByRole("main")).getByRole("status");
+    expect(status().textContent).toBe("");
+    expect(screen.queryByText(t("game.locked.checking"))).toBeNull();
+
+    await submit(room, "ZZZ9");
+    await room.entry();
+    expect(status().textContent).toBe(t("game.locked.checking"));
+    expect(submitButton().textContent).toBe(t("game.locked.enter"));
+
+    await room.fail(serverError(ErrorCode.WRONG_JOIN_CODE));
+    expect(status().textContent).toBe("");
+    expect(screen.queryByText(t("game.locked.checking"))).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain(
+      t("errors.WRONG_JOIN_CODE"),
+    );
+
+    await submit(room, CODE);
+    await room.entry(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(status().textContent).toBe(t("game.locked.checking"));
+    expect(submitButton().textContent).toBe(t("game.locked.enter"));
   });
 
   it.each(OTHER_FAILURES)(

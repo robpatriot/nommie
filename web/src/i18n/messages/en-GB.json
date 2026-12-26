@@ -168,7 +168,7 @@
       "description": "You need its code to watch or join. Ask someone at the table for it.",
       "code": "Join code",
       "enter": "Enter",
-      "entering": "Entering…"
+      "checking": "Checking…"
     }
   },
   "gameOver": {
