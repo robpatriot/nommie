@@ -74,34 +74,6 @@ the same piece of work. That also brings the service worker the two share.
 - Email notifications are left out: they bring a mail provider,
   deliverability and personal data in a further system.
 
-### An entry point for GitHub to call the deployer
-
-**The problem.** A poller finds a new version only at its next look, so a
-tagged version waits up to one interval before its deploy starts. A host
-that can accept an inbound call could start the deploy at once.
-
-**The idea.** When a version is released, GitHub calls the host, and the
-poller's look runs now. The call carries no instruction: it only makes the
-deployer look, and the deployer learns what to deploy from the registry.
-`deploy/scripts/poll --once` is already that look, written so that anything can
-trigger it; the poller listens to nothing today. A host that accepts no
-inbound call keeps polling.
-
-**What it must settle.**
-
-- Whether the call arrives through Caddy on a path of its own, with a rate
-  limit, or another way.
-- Whether it is signed.
-- Whether what listens is kept apart from what holds Docker's control
-  socket, which amounts to control of the host, and whether a proxy limits
-  what that socket allows. The deployer started by hand has none: it must
-  create services, which can mount the host's disk, so a filter by kind of
-  request limits little.
-- A service of the host outside Docker, such as a systemd unit, is ruled
-  out: a deploy needs nothing installed on the host but Docker.
-- CI must hold no credential that can change an environment.
-- Each version is still started once, whether by a poll or a call.
-
 ### An accessibility audit
 
 The app keeps to a baseline (`docs/web-app.md`, "Accessibility"). A full
