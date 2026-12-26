@@ -509,8 +509,8 @@ func seatsOf(view engine.View) [engine.Seats]engine.Occupant {
 }
 
 // trimName returns the name with the whitespace at its ends removed, or
-// InvalidNameError if it is then too long, or nametext.ErrHidden if it holds
-// a hidden character. A game's name has this rule wherever it is set.
+// InvalidNameError if it is then too long, or the error of nametext.Check if
+// that refuses it. A game's name has this rule wherever it is set.
 func trimName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if n := utf8.RuneCountInString(name); n > MaxNameLength {

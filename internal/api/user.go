@@ -99,8 +99,8 @@ func changeFromWire(req *nommiev1.SetSettingRequest) (account.Change, error) {
 }
 
 // accountError names the field of a change the account service refused, or
-// says that a name holds a hidden character. Any other error is returned as
-// it is, and is answered as an internal fault: a caller with a session always
+// says that a name holds a hidden character or stacks too many marks. Any
+// other error is returned as it is, and is answered as an internal fault: a caller with a session always
 // has an account.
 func accountError(err error) error {
 	var name account.InvalidNameError
@@ -110,6 +110,8 @@ func accountError(err error) error {
 		return invalid(err, "display_name")
 	case errors.Is(err, nametext.ErrHidden):
 		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_NAME_HIDDEN_CHARACTER)
+	case errors.Is(err, nametext.ErrStacked):
+		return apierror.Wrap(err, nommiev1.ErrorCode_ERROR_CODE_NAME_STACKED_MARKS)
 	case errors.As(err, &pause):
 		return invalid(err, "pause_ms")
 	}

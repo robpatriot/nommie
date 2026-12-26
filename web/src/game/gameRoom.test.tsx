@@ -156,10 +156,12 @@ describe("the game room", () => {
     const scores = within(
       await screen.findByRole("table", { name: t("table.scores") }),
     );
-    expect(scores.getByText("Reckoner 2.0 · standing in for Sam")).toBeTruthy();
+    expect(
+      scores.getByText("Reckoner 2.0 · standing in for Sam (2)"),
+    ).toBeTruthy();
     expect(scores.getByText("Reckoner 2.0")).toBeTruthy();
     expect(within(seat("Dario")).getByText("Dario").getAttribute("title")).toBe(
-      "Standing in for Sam",
+      "Standing in for Sam (2)",
     );
     expect(
       within(seat("Bruno")).getByText("Bruno").getAttribute("title"),

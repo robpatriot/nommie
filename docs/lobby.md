@@ -50,7 +50,7 @@ is in `docs/live-state.md`; the finished games are in `docs/history.md`.
   it.
 - **Four tiles,** four across where they fit and else two by two: "Players"
   (the seats a person or an AI player holds, "3 / 4"), "Seats open", "Host"
-  (the host's display name, with the "you" marker when it is the person,
+  (the host's name as their seat shows it, with the "you" marker when it is the person,
   or "–" when no seat holds the host; a long name is cut short with an
   ellipsis, the marker never) and "Created".
 - **"Created"** reads "just now" under a minute, then "5m ago", "3h ago"
