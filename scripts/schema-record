@@ -30,7 +30,7 @@
 # where one of them fails, the boundary is the time before it in the walk,
 # and at the limit the rest of them are compared too. So every version from
 # the boundary to HEAD was compared and passed, but for one of HEAD's own
-# time that failed, which a time cannot leave out (docs/schema.md).
+# time that failed, which a time cannot leave out.
 #
 # origin's tags are listed afresh and each commit missing here is fetched, so
 # that no version is overlooked; without them the script fails. No tag is

@@ -80,7 +80,8 @@ func (l lobbyService) ListFinishedGames(ctx context.Context, req *connect.Reques
 // the precision the database keeps, then the id. The caller is never told
 // what it holds, so it can change without the API changing. Nothing guards
 // it against a caller who makes their own: at worst they skip part of their
-// own list.
+// own list. The next page continues strictly after it: with page numbers, a
+// game that finished meanwhile would move the rest down and show one twice.
 const pageTokenBytes = 16
 
 func encodePageToken(after storage.FinishedAfter) string {

@@ -1,6 +1,6 @@
 # 38. An AI player's version is in the code, and each seat keeps a copy
 
-Status: accepted, on 2026-12-14
+Status: accepted, on 2026-12-14; amended on 2026-12-26
 
 ## Context
 Players see a version beside each AI player, so that they can tell when it
@@ -20,7 +20,13 @@ the game starts; the engine keeps it as a label it never looks up. A
 stored copy is read as it is and never checked against the code: it says
 what the seat was stamped with. The schema checks only that it is whole.
 
+A personality's name names a player, never a technique. A stronger way of
+playing arrives under the same name with a higher version, so the names in
+stored seats and in the API outlive any one technique.
+
 ## Alternatives rejected
+- A name that says how a player plays, such as `rule` for Reckoner: it
+  becomes untrue in every stored seat once the player plays another way.
 - A table of versions in the database: a second copy of what the code
   says, to keep in step with every deployment.
 - A separate table of AI seats holding the personality, difficulty and

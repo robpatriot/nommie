@@ -35,7 +35,7 @@ definitions are in `proto/nommie/v1/`. The rest of the API is in
   every read a stream makes first takes one of the process's permits
   (`liveness.Permits`), of which there are fewer than connections. Many
   streams at once then wait for each other, and a call never waits behind
-  all of them. AI moves have a limit of their own (`docs/ai-turns.md`), and
+  all of them. AI moves have a limit of their own (`internal/aiturns`), and
   the two together leave some connections to calls. The wait counts towards the read's three seconds: a stream
   that runs out of them ends, and its page connects again.
 - A read cut short part-way through its query gives its permit back at once,
@@ -68,7 +68,7 @@ server processes hear each other with nothing else to run.
   do not show. Creating a game is announced with the mark alone.
 - **It is made after the commit,** by the handler of the call that changed
   the game or the account, or by the runner that made an AI player's move
-  (`docs/ai-turns.md`), and only when something changed. A failure to announce is
+  (`internal/aiturns`), and only when something changed. A failure to announce is
   logged and fails nothing: the change stands. The announcement is made
   even if the caller has gone, within three seconds of its own.
 - **Every announcement goes through the database,** to the process that made
@@ -137,7 +137,7 @@ A message is one of three:
   wakes the stream, and its next read is refused.
 
 - When the game it read shows an AI player to act, the stream has that move
-  made (`docs/ai-turns.md`). It does not wait for it.
+  made (`internal/aiturns`). It does not wait for it.
 
 **While open**
 
@@ -150,7 +150,7 @@ A message is one of three:
   starts the 10 seconds again.
 - After that check's message, when an AI player is to act in the version
   the stream holds and the stream has not had that version's move made
-  before, it has the move made (`docs/ai-turns.md`). It does not wait for
+  before, it has the move made (`internal/aiturns`). It does not wait for
   it.
 - **The versions a stream sends never go down,** and no snapshot repeats the
   version of the one before.
@@ -382,7 +382,7 @@ The limits on open streams (`docs/api.md`) are counted from the same list.
 
 When told to stop, the server first ends every open stream, cleanly, then
 lets the calls in progress finish, then waits for the AI moves in hand
-(`docs/ai-turns.md`), all within ten seconds.
+(`internal/aiturns`), all within ten seconds.
 
 - The HTTP server's own shutdown waits for open requests and ends none, so
   streams are ended first. A page then connects again at once, and does not

@@ -15,7 +15,7 @@
 # No port is published. Loki is reached on this stack's own networks alone,
 # and Grafana through the site's Caddy, on a network the two share that
 # belongs to neither stack. Grafana shares no network with Alloy, which
-# holds the host's Docker. The images are the stock ones, updated by hand:
+# holds the host's Docker. The images are the stock ones:
 # logs runs logcli at the version of Loki's image here.
 
 x-logging: &logging
@@ -73,7 +73,10 @@ services:
         target: /etc/alloy/config.alloy
     volumes:
       # The host's Docker, which amounts to root on the host. Mounting it
-      # read-only would not limit what can be asked of it.
+      # read-only would not limit what can be asked of it. Not a mount of
+      # /var/lib/docker/containers: on Docker Desktop that folder is empty,
+      # and it would take in the mounts beneath it, every container's
+      # secrets among them.
       - /var/run/docker.sock:/var/run/docker.sock
       # How far Alloy has read each container's log.
       - alloy-data:/alloy-data

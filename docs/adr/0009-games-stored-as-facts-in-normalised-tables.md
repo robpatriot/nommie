@@ -20,6 +20,10 @@ game with a query for each trick.
   back and works none out.
 - No query decides a rule.
 - A finished game keeps every bid and card.
+- A finished game's result is four rows of `game_results`, one for each
+  seat, written from the engine's event as the game finishes: the seat's
+  total and whether it won. The lists of finished games, read far more
+  often than a game finishes, read them.
 
 ## Alternatives rejected
 - **A snapshot of each game in one row.** Normalised tables are the usual
@@ -30,6 +34,12 @@ game with a query for each trick.
 - **Trimming finished games** to their scores, or to their bids and
   scores. Rows can be removed later and never recovered, so they stay
   until size is a problem.
+- **Columns for the result on the seat rows.** They stay empty for every
+  game not finished, and are safe only because the seat rows are never
+  rewritten after a game finishes, which nothing enforces.
+- **Adding up the round scores when a list is read.** It reads up to 104
+  rows a game, and needs the engine's rule for the winner where the list is
+  built.
 - **A rules version on each game.** It can be added later with one value for
   every game that exists.
 - **Deleting a user's seats with the user.** It would rewrite finished

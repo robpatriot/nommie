@@ -6,6 +6,14 @@ paths: "docs/**/*.md"
 Apply to everything under `docs/` except `docs/adr/`, whose own
 `README.md` holds its rules, and the open-work files.
 
+- A document holds only what no single place in the code can: how several
+  files fit together, a reason, a trap, a specification that tests are
+  written from, or a step done by hand. What a comment, a definition, a
+  script's `--help` or an ADR says is left there. What one place in the
+  code can hold goes in a comment there instead.
+- Do not describe what a screen shows or what a function does. A new
+  feature needs no document or section of its own unless it has something
+  from the list above.
 - One topic per document, and no history. Link to other documents; do not
   repeat them.
 - Keep documents short and dense. Include code only where it clarifies an

@@ -63,7 +63,7 @@ These settings live on GitHub, not in the repository's files.
 
 ## The development machine
 
-It also hosts local and public staging (`docs/public-environments.md`).
+It also hosts local and public staging.
 
 - Docker works only while Docker Desktop is running on the host. Caddy is
   not installed. Node comes through `nvm`. `sqlc` and `goose` need no

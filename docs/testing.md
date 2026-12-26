@@ -108,8 +108,7 @@ and a stand-in for `gh` on the path.
 - CI's `release-test` job runs `--release`, and its `release-publishing`
   job `--publishing`, at the same time, on a push to `main` that changes
   code, and never on a pull request: they are slow, and a commit's images
-  are published only once its run has passed both (`docs/public-environments.md`,
-  "Publishing").
+  are published only once its run has passed both.
 - CI's `monitoring` job runs `--monitoring` on a push to `main` that
   changes code, and never on a pull request. No other job needs it, and it
   is not a required check: monitoring is optional, and a fault in it, such

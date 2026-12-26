@@ -1,6 +1,6 @@
 # 72. Each service shares a network only with those it works with
 
-Status: accepted, on 2026-12-24; amended on 2026-12-25
+Status: accepted, on 2026-12-24; amended on 2026-12-25; amended on 2026-12-26
 
 ## Context
 The site's services need few of each other: Caddy calls the backends, the
@@ -12,6 +12,10 @@ may share one host. A connection made to a service's name reaches the
 service from an address of the network's own, not from the caller's
 container. A deploy tells whether a site is up by the network
 `<stack>_default`.
+
+Grafana, in monitoring's stack, is reached through the site's Caddy, yet
+either stack must start, stop and be removed without the other, and a
+network in use cannot be removed. Grafana will face the internet.
 
 ## Decision
 - The main stack has three networks. `<stack>_default`, the data network,
@@ -30,6 +34,11 @@ container. A deploy tells whether a site is up by the network
   range at every deploy and gives it to the stack, which names the network as
   external. The network carries the stack's label, so `docker stack rm`
   removes it.
+- The network Caddy shares with Grafana, `nommie-<environment>-grafana`,
+  belongs to neither stack: both name it as external, and whichever starts
+  first makes it. Only those two join it, and on local staging the fake
+  provider, which Grafana signs in through. Grafana reaches Loki on a network
+  of theirs alone.
 - No network of the site is attachable. A job of another stack joins one
   without it.
 
@@ -45,6 +54,11 @@ container. A deploy tells whether a site is up by the network
   would have to guess which one is Caddy's.
 - **The stack making the edge network.** Its range is known only afterwards,
   so a first deploy would replace the backends twice.
+- **The site's stack owning the network shared with Grafana.** The site
+  could not be taken down while monitoring was up, and monitoring could not
+  start before the site.
+- **Grafana on the site's data network, or on monitoring's default one.** It
+  would be one hop from Postgres, or from Alloy and the Docker socket.
 - **No network for the publish step.** Swarm refuses a service without one.
 
 ## Consequences
