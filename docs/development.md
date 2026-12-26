@@ -6,16 +6,10 @@ rules.
 
 ## Two tools pinned outside `go.mod`
 
-The Go generators are pinned in `go.mod` with Go's `tool` directive. Two
-tools are not, and each has a version file that its scripts enforce.
-
-- **`golangci-lint`** (`.golangci-lint-version`): its maintainers do not
-  support installing it as a Go tool, since its several hundred
-  dependencies would join the project's.
-- **Buf** (`.buf-version`): as a Go tool its container, registry and
-  network libraries would join the project's in `go.mod`, where the
-  vulnerability check would report advisories against code the server
-  never runs.
+`golangci-lint` (`.golangci-lint-version`) and Buf (`.buf-version`) are not
+Go tools in `go.mod`: their dependencies would join the project's, and the
+vulnerability check would report advisories against code the server never
+runs.
 
 The automatic dependency updates cover neither file, nor Node's major
 version, in `.nvmrc` and `deploy/Dockerfile.frontend`. Update them by hand.
@@ -25,8 +19,7 @@ version, in `.nvmrc` and `deploy/Dockerfile.frontend`. Update them by hand.
 - Dependabot's pull request for Go changes `deploy/Dockerfile.upstream` alone
   and fails the lint. Change the `go` line of `go.mod` on its branch to match.
 - `scripts/vuln` checks the Go and npm dependencies, and a pull request must
-  pass it. `scripts/scan-images` checks the images, daily and after each merge
-  (`.github/workflows/scan.yml`), and blocks nothing.
+  pass it. `scripts/scan-images` checks the images and blocks nothing.
 - The scan covers the project's own images alone, and has no exceptions. A
   failed scan names what it found. Fix a finding in a Go dependency in
   `go.mod`, and any other in the image's Dockerfile: a newer base image if one
@@ -56,7 +49,6 @@ These settings live on GitHub, not in the repository's files.
 - A branch must be up to date with the main branch before it merges.
 - Squash is the only merge method. A squash commit takes the pull
   request's title and description, which `scripts/pr` relies on.
-- A branch is deleted when its pull request merges.
 - Dependabot alerts are on, so a new advisory against a dependency is
   reported without a code change. Dependabot security updates are off: their
   pull requests would not wait the week that the version updates do.
@@ -65,19 +57,12 @@ These settings live on GitHub, not in the repository's files.
 
 It also hosts local and public staging.
 
-- Docker works only while Docker Desktop is running on the host. Caddy is
-  not installed. Node comes through `nvm`. `sqlc` and `goose` need no
-  install: `sqlc` is a Go tool in `go.mod` and `goose` an ordinary
-  dependency. `sqlc` needs a C compiler the first time it is built, and
-  takes about half a minute.
+- Docker works only while Docker Desktop is running on the host.
 - **`gopls`**, in `~/go/bin`, serves the Go language server that
   `.claude/settings.json` enables for Claude Code (the `gopls-lsp` plugin).
   It is not pinned; any recent version works.
-- A fresh machine needs Buf at the version in `.buf-version`;
-  `scripts/require-buf` prints the command.
 - **Pushing** needs the session to see a loaded SSH agent: start the agent
-  and add the key in a shell, then launch the editor from that shell. `gh`
-  is installed and signed in.
+  and add the key in a shell, then launch the editor from that shell.
 - **The clock** (WSL) is stepped back about 1.9 seconds every 30 seconds to
   follow Windows. No test may rely on the clock moving forward between two
   changes.
@@ -88,21 +73,15 @@ It also hosts local and public staging.
   development Postgres therefore runs with `fsync` and `synchronous_commit`
   off. A slow run on another machine is worth checking the same way: a
   small write and `fdatasync` every 100 ms beside the run.
-- **A file behind the `integration` build tag** is invisible to the
-  editor's Go language server unless it is given the tag.
-  `.vscode/settings.json` sets it for VS Code.
 - **Stop development servers** by the processes listening on the
   checkout's own ports, never by a pattern of names: another checkout runs
-  the same programs. `just dev` stops its own three programs on Ctrl-C or
-  `SIGTERM`, and frees their ports before it exits.
+  the same programs.
 
 ### Seeing a page in a headless browser
 
 Playwright's headless shell is at
 `~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell`.
 
-- For a page that needs no session and no measured layout, `--screenshot=<file>
-  --window-size=900,500 <url>` is enough.
 - `--screenshot` and `--dump-dom` take the page as soon as it loads, before
   the dev server's modules have run, and neither `--timeout` nor
   `--virtual-time-budget` waits reliably for a measured layout. What works:
@@ -165,25 +144,16 @@ Playwright's headless shell is at
   line is correct, and `node --version` still answers 22. Linking into a
   directory already ahead on the path is what takes effect. Check the
   version itself rather than the install's exit status.
-- The image's global packages stay in `/opt/node22/lib/node_modules` and
-  work under a newer Node, Playwright included: `NODE_PATH` points at them
-  and does not depend on the running version.
 - Node has no `corepack` after 24, so a newer Node brings no `pnpm` of its
   own. The one on the path stays the image's, which reads `packageManager`
   from `web/package.json` and hands over to the version pinned there.
 
 ## CI
 
-- CI's Go jobs spend their time compiling unless their cache is warm. Each
-  push to `main` saves the Go caches of the `lint`, `backend-unit`,
-  `backend-integration` and `staging-build` jobs, a cache each, under its
-  commit, and every run restores the newest for the present `go.sum`.
-  `release-test`, `release-publishing` and `monitoring`, which build the
-  images too, restore `staging-build`'s and save none.
-  If one of those jobs takes minutes again, check with `gh cache list` that
-  `main` holds a recent `go-lint-…`, `go-backend-unit-…`,
-  `go-backend-integration-…` or `go-staging-build-…` before looking at the
-  tests.
+- CI's Go jobs spend their time compiling unless their cache is warm;
+  `.github/workflows/ci.yml` says which jobs save one. If a job takes minutes
+  again, check with `gh cache list` that `main` holds a recent `go-…` cache
+  for it before looking at the tests.
 - The cache space (10 GB) is expected to stay full: GitHub evicts the least
   recently used first, which are the superseded Go caches.
 - The run on `main` after a merge is not waited for, but it matters: it

@@ -92,10 +92,6 @@ clear fall in the share of wins on either seed stops a change whatever the
 score says. No fixed least gain: a small gain that is clearly real costs
 nothing to keep.
 
-**A calibration is a diagnostic.** `simulator worth` shows where the
-valuation is wrong and never decides what is kept, since how often a card
-won includes what the player chose to do.
-
 **Cost.** At 2,400 games on the development machine, copies take about 15
 minutes and each run of own table about 40, so the four runs take some 2½
 hours.
@@ -299,9 +295,6 @@ work on a player is blocked for want of it. In rough order:
 8. **The memory dial:** any player at any memory setting, perfect included,
    set for each seat and recorded in the header.
 
-A reference player built from the Heuristic player with the simulator is
-not built.
-
 The player interface would need:
 
 - **The scores behind a decision,** for unpack: a function in `internal/ai`,
@@ -314,8 +307,6 @@ The player interface would need:
   tricks exactly, so a forgotten card cannot be expressed. A view type that
   can say "not remembered" is needed; until then every player has perfect
   memory.
-
-The engine needs no change.
 
 Rejected, not to be reopened without asking:
 

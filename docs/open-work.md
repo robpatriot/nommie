@@ -3,16 +3,8 @@
 What is agreed and waiting to be built, then every idea not agreed. An
 idea that is agreed moves under "Agreed".
 
-## The AI players
-
-`docs/open-work-ai.md` holds where the players stand, how a change is
-judged, the recommended order of work and every idea, tried or not, with
-what the simulator would add for them.
-
-## Monitoring
-
-`docs/open-work-monitoring.md` holds where monitoring stands, the work
-agreed for it and every idea, Grafana and Loki included.
+The AI players' work is in `docs/open-work-ai.md` and monitoring's in
+`docs/open-work-monitoring.md`.
 
 ## Agreed
 
