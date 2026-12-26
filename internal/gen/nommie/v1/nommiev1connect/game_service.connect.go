@@ -85,7 +85,7 @@ type GameServiceClient interface {
 	// view any game.
 	GetGame(context.Context, *connect.Request[v1.GetGameRequest]) (*connect.Response[v1.GetGameResponse], error)
 	// DeleteGame removes a game and everything stored for it. Its host may
-	// until the game is finished or abandoned. An admin may delete any game in
+	// until the game is finished. An admin may delete any game in
 	// any state, and a deletion only an admin could make is recorded in the
 	// audit log.
 	DeleteGame(context.Context, *connect.Request[v1.DeleteGameRequest]) (*connect.Response[v1.DeleteGameResponse], error)
@@ -104,9 +104,8 @@ type GameServiceClient interface {
 	// game, removing it. It is allowed only when no seat is free.
 	TakeAISeat(context.Context, *connect.Request[v1.TakeAISeatRequest]) (*connect.Response[v1.TakeAISeatResponse], error)
 	// LeaveGame gives up the caller's seat. In an unstarted game the seat becomes
-	// free, and the game is deleted when its last human leaves. In a started game
-	// an AI plays the seat until the caller takes it back, and the game is
-	// abandoned when its last human leaves.
+	// free. In a started game an AI plays the seat until the caller takes it
+	// back. Either is deleted when its last human leaves.
 	LeaveGame(context.Context, *connect.Request[v1.LeaveGameRequest]) (*connect.Response[v1.LeaveGameResponse], error)
 	// TakeSeatBack returns the caller to the seat they left in a started
 	// game.
@@ -389,7 +388,7 @@ type GameServiceHandler interface {
 	// view any game.
 	GetGame(context.Context, *connect.Request[v1.GetGameRequest]) (*connect.Response[v1.GetGameResponse], error)
 	// DeleteGame removes a game and everything stored for it. Its host may
-	// until the game is finished or abandoned. An admin may delete any game in
+	// until the game is finished. An admin may delete any game in
 	// any state, and a deletion only an admin could make is recorded in the
 	// audit log.
 	DeleteGame(context.Context, *connect.Request[v1.DeleteGameRequest]) (*connect.Response[v1.DeleteGameResponse], error)
@@ -408,9 +407,8 @@ type GameServiceHandler interface {
 	// game, removing it. It is allowed only when no seat is free.
 	TakeAISeat(context.Context, *connect.Request[v1.TakeAISeatRequest]) (*connect.Response[v1.TakeAISeatResponse], error)
 	// LeaveGame gives up the caller's seat. In an unstarted game the seat becomes
-	// free, and the game is deleted when its last human leaves. In a started game
-	// an AI plays the seat until the caller takes it back, and the game is
-	// abandoned when its last human leaves.
+	// free. In a started game an AI plays the seat until the caller takes it
+	// back. Either is deleted when its last human leaves.
 	LeaveGame(context.Context, *connect.Request[v1.LeaveGameRequest]) (*connect.Response[v1.LeaveGameResponse], error)
 	// TakeSeatBack returns the caller to the seat they left in a started
 	// game.

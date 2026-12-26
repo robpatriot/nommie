@@ -27,8 +27,6 @@ func phaseColumn(phase engine.Phase) (db.GamePhase, error) {
 		return db.GamePhasePlaying, nil
 	case engine.PhaseFinished:
 		return db.GamePhaseFinished, nil
-	case engine.PhaseAbandoned:
-		return db.GamePhaseAbandoned, nil
 	}
 	return "", fmt.Errorf("phase %d is not a phase", phase)
 }
@@ -45,8 +43,6 @@ func phaseOf(column db.GamePhase) (engine.Phase, error) {
 		return engine.PhasePlaying, nil
 	case db.GamePhaseFinished:
 		return engine.PhaseFinished, nil
-	case db.GamePhaseAbandoned:
-		return engine.PhaseAbandoned, nil
 	}
 	return 0, fmt.Errorf("phase %q is not a phase", column)
 }
@@ -140,8 +136,6 @@ func started(state engine.State) (engine.Game, bool) {
 	case engine.Playing:
 		return s.Game, true
 	case engine.Finished:
-		return s.Game, true
-	case engine.Abandoned:
 		return s.Game, true
 	case engine.Pregame:
 	}

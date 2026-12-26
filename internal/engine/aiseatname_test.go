@@ -34,7 +34,7 @@ func seatsOf(state engine.State) [engine.Seats]engine.Occupant {
 		return s.Seats
 	case engine.Bidding:
 		return s.Seats
-	case engine.TrumpSelection, engine.Playing, engine.Finished, engine.Abandoned:
+	case engine.TrumpSelection, engine.Playing, engine.Finished:
 	}
 	panic("seatsOf: a state the tests do not reach")
 }

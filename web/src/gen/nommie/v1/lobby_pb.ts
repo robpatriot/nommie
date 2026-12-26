@@ -362,8 +362,8 @@ export const LobbyService: GenService<{
   },
   /**
    * ListFinishedGames returns a page of the finished games the caller holds
-   * a seat in, those they left part-way included, newest first. Abandoned
-   * games and games the caller only watched are not listed.
+   * a seat in, those they left part-way included, newest first. Games
+   * the caller only watched are not listed.
    *
    * @generated from rpc nommie.v1.LobbyService.ListFinishedGames
    */

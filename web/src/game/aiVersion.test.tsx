@@ -11,7 +11,6 @@ import {
 import { settle } from "../test/fakeClock";
 import { aUser, createFakeServer } from "../test/fakeServer";
 import {
-  abandonedGame,
   ai,
   biddingGame,
   cards,
@@ -456,12 +455,5 @@ describe("the scores panel", () => {
     await room.settled();
     const history = screen.getByRole("dialog");
     expect(history.textContent).not.toMatch(ANY_VERSION);
-  });
-
-  it("is not shown on the abandoned game's page", async () => {
-    const room = setup();
-    await room.show(abandonedGame());
-    expect(screen.queryAllByText(label)).toHaveLength(0);
-    expect(document.body.textContent).not.toMatch(ANY_VERSION);
   });
 });

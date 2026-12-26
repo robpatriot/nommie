@@ -168,7 +168,7 @@ export enum ErrorCode {
   NOT_IN_PREGAME = 14,
 
   /**
-   * The game is finished or abandoned. Parameter phase, a Phase name.
+   * The game is finished.
    *
    * @generated from enum value: ERROR_CODE_GAME_OVER = 15;
    */

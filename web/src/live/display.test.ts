@@ -207,18 +207,10 @@ describe("holdFor: games that are not being played", () => {
       gameId: 7n,
       state: { case: "pregame", value: {} },
     });
-  const abandoned = () =>
-    create(GameSnapshotSchema, {
-      gameId: 7n,
-      state: { case: "abandoned", value: {} },
-    });
 
   it.each([
     ["from pregame", pregame(), playing(1)],
-    ["from abandoned", abandoned(), playing(1)],
     ["to pregame", playing(1), pregame()],
-    ["to abandoned", playing(1), abandoned()],
-    ["from pregame to abandoned", pregame(), abandoned()],
     [
       "from a round being bid",
       biddingGame({ viewer: Seat.SEAT_1 }),

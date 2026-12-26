@@ -154,20 +154,6 @@ func (g *gameEnv) adminIDsInDatabase() []int64 {
 	return ids
 }
 
-// abandonedTable starts a game of four people and has each leave it in turn,
-// which leaves it abandoned.
-func (g *gameEnv) abandonedTable(names ...string) *gameTable {
-	g.t.Helper()
-	tb := g.startedTable(names...)
-	for _, p := range tb.seats {
-		gok(p, g.client.LeaveGame, &nommiev1.LeaveGameRequest{GameId: tb.id, Version: p.current(tb.id)})
-	}
-	if got := phaseOf(tb.seats[0].game(tb.id)); got != nommiev1.Phase_PHASE_ABANDONED {
-		g.t.Fatalf("after every player left, the game is in phase %v, want abandoned", got)
-	}
-	return tb
-}
-
 // idsOf returns the ids of the users.
 func idsOf(users []*nommiev1.AdminUser) []int64 {
 	ids := make([]int64, len(users))

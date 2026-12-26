@@ -1,7 +1,6 @@
 package engine_test
 
 import (
-	"reflect"
 	"strconv"
 	"testing"
 
@@ -13,7 +12,7 @@ import (
 // The last trick of a round, per docs/live-updates.md "A round's last trick":
 // nil until a round has been completed; then the final trick of the round
 // completed most recently, in every later phase until the next round
-// completes; present in the finished game; absent from an abandoned one.
+// completes; present in the finished game.
 //
 // The expected trick is worked out here from the cards played and the rules of
 // play in docs/game-rules.md, never from the engine's own Tricks.
@@ -29,7 +28,7 @@ func gameOf(state engine.State) (engine.Game, bool) {
 		return s.Game, true
 	case engine.Finished:
 		return s.Game, true
-	case engine.Pregame, engine.Abandoned:
+	case engine.Pregame:
 	}
 	return engine.Game{}, false
 }
@@ -45,7 +44,7 @@ func lastTrickOfView(view engine.View) (*engine.Trick, bool) {
 		return v.LastTrick, true
 	case engine.FinishedView:
 		return v.LastTrick, true
-	case engine.PregameView, engine.AbandonedView:
+	case engine.PregameView:
 	}
 	return nil, false
 }
@@ -194,58 +193,3 @@ func TestLastTrickThroughWholeGames(t *testing.T) {
 }
 
 func itoa(i int) string { return strconv.Itoa(i) }
-
-// A game that ends because its last human left has no last trick to show: its
-// view holds nothing of the play, though the state under it had a trick.
-func TestAnAbandonedViewHoldsNoLastTrick(t *testing.T) {
-	t.Parallel()
-	var seed engine.Seed
-	seed[0] = 9
-	seats := [engine.Seats]engine.Occupant{
-		engine.Human{Player: 1, Joined: 1},
-		engine.Human{Player: 2, Joined: 2},
-		engine.Human{Player: 3, Joined: 3},
-		engine.Human{Player: 4, Joined: 4},
-	}
-	start, _, err := engine.StartWithoutPregame(seed, seats)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var state engine.State = start
-	// Play the first round out, taking the first move offered each time.
-	for {
-		if game, _ := gameOf(state); game.LastTrick != nil {
-			break
-		}
-		seat, ok := engine.ToAct(state)
-		legal := engine.LegalActions(state)
-		if !ok || len(legal) == 0 {
-			t.Fatalf("no move is due in %T before a round was completed", state)
-		}
-		state, _, err = engine.Apply(state, seat, legal[0])
-		if err != nil {
-			t.Fatalf("a legal move was refused: %v", err)
-		}
-	}
-	for player := engine.PlayerID(1); player <= 4; player++ {
-		state, _, err = engine.ApplyTable(state, player, engine.Leave{StandIn: engine.AI{}})
-		if err != nil {
-			t.Fatalf("player %d leaving: %v", player, err)
-		}
-	}
-	if _, ok := state.(engine.Abandoned); !ok {
-		t.Fatalf("after every human left the game is %T, want abandoned", state)
-	}
-	for _, v := range []engine.Viewer{engine.Spectator(), engine.SeatViewer(0)} {
-		view, ok := engine.ViewFor(state, v).(engine.AbandonedView)
-		if !ok {
-			t.Fatalf("the view of an abandoned game is %T", engine.ViewFor(state, v))
-		}
-		if _, has := reflect.TypeOf(view).FieldByName("LastTrick"); has {
-			t.Error("the view of an abandoned game has a LastTrick")
-		}
-		if _, has := reflect.TypeOf(view).FieldByName("GameView"); has {
-			t.Error("the view of an abandoned game holds the game's progress")
-		}
-	}
-}

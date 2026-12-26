@@ -2,7 +2,6 @@
 
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import {
-  AbandonedStateSchema,
   AiDifficulty,
   type AiOfferSchema,
   BiddingStateSchema,
@@ -164,7 +163,7 @@ export interface TableOptions {
   /** Default false. */
   readonly canTakeSeatBack?: boolean;
   /** Default false. */
-  readonly leaveEndsGame?: boolean;
+  readonly leaveDeletesGame?: boolean;
 }
 
 function progress(options: TableOptions) {
@@ -175,7 +174,7 @@ function progress(options: TableOptions) {
     lastTrick: options.lastTrick ? trick(options.lastTrick) : undefined,
     hostUserId: BigInt(options.hostUserId ?? 0),
     canTakeSeatBack: options.canTakeSeatBack ?? false,
-    leaveEndsGame: options.leaveEndsGame ?? false,
+    leaveDeletesGame: options.leaveDeletesGame ?? false,
   });
 }
 
@@ -323,28 +322,6 @@ export function finishedGame(
     value: create(FinishedStateSchema, {
       game: progress(options),
       winners: [...(options.winners ?? [Seat.SEAT_1])],
-    }),
-  });
-}
-
-/**
- * A game kept as abandoned when its last human left. A free seat is an
- * occupant with no kind; `seats: []` sends no seats.
- */
-export function abandonedGame(
-  options: {
-    readonly seats?: readonly Occupant[];
-    /** The seat the viewer plays; omitted, a spectator. */
-    readonly viewer?: Seat;
-    /** The seat the viewer left. */
-    readonly awayFrom?: Seat;
-    readonly version?: bigint;
-  } = {},
-): GameSnapshot {
-  return snapshot(options, {
-    case: "abandoned",
-    value: create(AbandonedStateSchema, {
-      seats: [...(options.seats ?? DEFAULT_SEATS)],
     }),
   });
 }

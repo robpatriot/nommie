@@ -132,7 +132,7 @@ func Apply(state State, seat Seat, action Action) (State, []Event, error) {
 		return s.chooseTrump(seat, action.(ChooseTrump).Trump)
 	case Playing:
 		return s.play(seat, action.(PlayCard).Card)
-	case Finished, Abandoned:
+	case Finished:
 		// Unreachable: ToAct reported that nobody is to act.
 	}
 	return nil, nil, PhaseMismatchError{Expected: expected, Actual: state.Phase()}

@@ -74,7 +74,6 @@ var phaseByName = map[string]engine.Phase{
 	"trump_selection": engine.PhaseTrumpSelection,
 	"playing":         engine.PhasePlaying,
 	"finished":        engine.PhaseFinished,
-	"abandoned":       engine.PhaseAbandoned,
 }
 
 // checkDerived reads the facts of a stored game with SQL, replays them through
@@ -231,13 +230,6 @@ func checkDerived(t tb, tx pgx.Tx, id storage.GameID) {
 		}
 	}
 
-	if phase == "abandoned" {
-		// An abandoned game stops wherever its last human left it.
-		if state.Phase() == engine.PhaseFinished {
-			t.Fatalf("the game is stored as abandoned but its replay is finished")
-		}
-		return
-	}
 	if state.Phase() != phaseByName[phase] {
 		t.Fatalf("stored phase %q, replay phase %d", phase, state.Phase())
 	}
@@ -251,21 +243,6 @@ func TestDerivedValuesMatchReplayAtEveryStage(t *testing.T) {
 	// point of a trick or a round.
 	for _, moves := range []int{0, 1, 3, 4, 5, 6, 9, 10, 56, 57, 58, 70, 120} {
 		h, _ := startedGameAfter(t, tx, 40+moves, moves)
-		checkDerived(t, tx, h.g.ID)
-	}
-}
-
-func TestDerivedValuesMatchReplayWhenAbandoned(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-	for _, moves := range []int{0, 2, 4, 5, 8, 60} {
-		h, users := startedGameAfter(t, tx, 60+moves, moves)
-		for _, u := range users {
-			h.must(u, engine.Leave{StandIn: standIn})
-		}
-		if h.g.State.Phase() != engine.PhaseAbandoned {
-			t.Fatalf("after %d moves and both humans leaving, the game is in phase %d", moves, h.g.State.Phase())
-		}
 		checkDerived(t, tx, h.g.ID)
 	}
 }

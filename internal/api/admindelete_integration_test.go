@@ -103,42 +103,31 @@ func TestAnAdminDeletesAnUnstartedGameAndAGameInProgress(t *testing.T) {
 	}
 }
 
-// An admin deletes a finished game and an abandoned one, whether or not they
-// played in it; it leaves each player's finished games.
-func TestAnAdminDeletesAFinishedOrAbandonedGame(t *testing.T) {
+// An admin deletes a finished game, whether or not they played in it; it leaves each player's finished games.
+func TestAnAdminDeletesAFinishedGame(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		name     string
-		finished bool
+		name string
 		// admin is the index in the table's seats of the admin who deletes it,
 		// or -1 for one who did not play.
 		admin int
 	}{
-		{"finished, by one who did not play", true, -1},
-		{"finished, by its host", true, 0},
-		{"finished, by another player", true, 2},
-		{"abandoned, by one who did not play", false, -1},
-		{"abandoned, by a player", false, 1},
+		{"by one who did not play", -1},
+		{"by its host", 0},
+		{"by another player", 2},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			g := newGameEnv(t)
-			var tb *gameTable
-			var phase nommiev1.Phase
-			if tc.finished {
-				people := [4]*gamer{g.person("Ann"), g.person("Ben"), g.person("Cat"), g.person("Don")}
-				tb = g.finishedAt(time.Date(2023, 5, 1, 9, 30, 0, 0, time.UTC), people)
-				phase = nommiev1.Phase_PHASE_FINISHED
-				for _, p := range tb.seats {
-					list, err := p.listFinished(50, "")
-					if err != nil || len(list.GetGames()) != 1 || list.GetGames()[0].GetGameId() != tb.id {
-						t.Fatalf("%s: the finished games before the deletion are %v, err %v", p.name, list, err)
-					}
+			people := [4]*gamer{g.person("Ann"), g.person("Ben"), g.person("Cat"), g.person("Don")}
+			tb := g.finishedAt(time.Date(2023, 5, 1, 9, 30, 0, 0, time.UTC), people)
+			phase := nommiev1.Phase_PHASE_FINISHED
+			for _, p := range tb.seats {
+				list, err := p.listFinished(50, "")
+				if err != nil || len(list.GetGames()) != 1 || list.GetGames()[0].GetGameId() != tb.id {
+					t.Fatalf("%s: the finished games before the deletion are %v, err %v", p.name, list, err)
 				}
-			} else {
-				tb = g.abandonedTable("Ann", "Ben", "Cat", "Don")
-				phase = nommiev1.Phase_PHASE_ABANDONED
 			}
 			admin := g.newAdmin("Root")
 			if tc.admin >= 0 {
@@ -155,12 +144,10 @@ func TestAnAdminDeletesAFinishedOrAbandonedGame(t *testing.T) {
 
 			requireGone(t, g, tb.id, append([]*gamer{admin}, tb.seats[:]...)...)
 			requireDeletionEntry(t, admin, tb.id, "table", phase, from, to)
-			if tc.finished {
-				for _, p := range tb.seats {
-					list, err := p.listFinished(50, "")
-					if err != nil || len(list.GetGames()) != 0 {
-						t.Errorf("%s: the finished games after the deletion are %v, err %v", p.name, list, err)
-					}
+			for _, p := range tb.seats {
+				list, err := p.listFinished(50, "")
+				if err != nil || len(list.GetGames()) != 0 {
+					t.Errorf("%s: the finished games after the deletion are %v, err %v", p.name, list, err)
 				}
 			}
 		})
@@ -196,7 +183,7 @@ func TestAnAdminDeletesTheirOwnRunningGameAsItsHost(t *testing.T) {
 }
 
 // Someone who is not an admin is refused as before: NOT_HOST while the game is
-// not over, GAME_OVER once it is finished or abandoned, the host included. A
+// not over, GAME_OVER once it is finished, the host included. A
 // refusal changes nothing and adds no entry.
 func TestARefusedDeleteChangesNothingAndAddsNoEntry(t *testing.T) {
 	t.Parallel()
@@ -208,7 +195,6 @@ func TestARefusedDeleteChangesNothingAndAddsNoEntry(t *testing.T) {
 	running := g.startedTable("Ra", "Rb", "Rc", "Rd")
 	finished := g.finishedAt(time.Date(2023, 5, 1, 9, 30, 0, 0, time.UTC),
 		[4]*gamer{g.person("Fa"), g.person("Fb"), g.person("Fc"), g.person("Fd")})
-	abandoned := g.abandonedTable("Aa", "Ab", "Ac", "Ad")
 
 	del := func(p *gamer, id int64) error {
 		_, err := gcall(p, g.client.DeleteGame, &nommiev1.DeleteGameRequest{GameId: id, Version: p.current(id)})
@@ -231,19 +217,14 @@ func TestARefusedDeleteChangesNothingAndAddsNoEntry(t *testing.T) {
 			t.Errorf("%s: rows were %v, now %v", s.name, before, after)
 		}
 	}
-	for _, s := range []struct {
-		name  string
-		table *gameTable
-	}{{"a finished game", finished}, {"an abandoned game", abandoned}} {
-		before := rowsOf(t, g, s.table.id)
-		for _, p := range s.table.seats {
-			if code := refusedAny(t, del(p, s.table.id)); code != nommiev1.ErrorCode_ERROR_CODE_GAME_OVER {
-				t.Errorf("%s: %s was refused with %v, want GAME_OVER", s.name, p.name, code)
-			}
+	before := rowsOf(t, g, finished.id)
+	for _, p := range finished.seats {
+		if code := refusedAny(t, del(p, finished.id)); code != nommiev1.ErrorCode_ERROR_CODE_GAME_OVER {
+			t.Errorf("a finished game: %s was refused with %v, want GAME_OVER", p.name, code)
 		}
-		if after := rowsOf(t, g, s.table.id); !maps.Equal(before, after) {
-			t.Errorf("%s: rows were %v, now %v", s.name, before, after)
-		}
+	}
+	if after := rowsOf(t, g, finished.id); !maps.Equal(before, after) {
+		t.Errorf("a finished game: rows were %v, now %v", before, after)
 	}
 	root.requireAuditCount(0)
 }

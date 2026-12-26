@@ -20,7 +20,7 @@ func completedOf(t *rapid.T, v engine.View) []engine.CompletedRound {
 		return w.Completed
 	case engine.FinishedView:
 		return w.Completed
-	case engine.PregameView, engine.AbandonedView:
+	case engine.PregameView:
 	}
 	t.Fatalf("a game in play has a view of phase %v", v.Phase())
 	return nil

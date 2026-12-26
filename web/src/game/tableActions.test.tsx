@@ -234,7 +234,7 @@ describe("the table's actions", () => {
     ] as const)("tells %s what leaving does", async (_n, ends, body) => {
       const room = setup();
       await room.show(
-        playingGame({ viewer: Seat.SEAT_1, leaveEndsGame: ends }),
+        playingGame({ viewer: Seat.SEAT_1, leaveDeletesGame: ends }),
       );
       click(pageButton(BUTTONS.leave));
 
@@ -252,7 +252,7 @@ describe("the table's actions", () => {
       expect(within(dialog()).getByText(t("room.leave.started"))).toBeTruthy();
 
       await room.show(
-        playingGame({ viewer: Seat.SEAT_1, leaveEndsGame: true }),
+        playingGame({ viewer: Seat.SEAT_1, leaveDeletesGame: true }),
       );
       expect(
         within(dialog()).getByText(t("room.leave.startedLast")),
@@ -349,7 +349,7 @@ describe("the table's actions during a hold", () => {
         leader: Seat.SEAT_1,
         plays: cards("6C 7C"),
         toAct: Seat.SEAT_3,
-        leaveEndsGame: true,
+        leaveDeletesGame: true,
       }),
     );
 

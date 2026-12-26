@@ -72,7 +72,7 @@ func (w *writer) write(ctx context.Context, event engine.Event) error {
 		engine.AIAdded, engine.AIChanged, engine.AIRemoved, engine.ReadyChanged:
 		w.seatsChanged = true
 
-	case engine.HostChanged, engine.GameAbandoned:
+	case engine.HostChanged:
 		// Held on the game's own row, which every save writes.
 
 	case engine.GameFinished:
@@ -269,7 +269,7 @@ func (w *writer) writeGame(ctx context.Context, version int64) error {
 	}
 	wasPregame := w.before.Phase() == engine.PhasePregame
 	update.Started = wasPregame && w.after.Phase() != engine.PhasePregame
-	update.Ended = !over(w.before) && over(w.after)
+	update.Ended = w.before.Phase() != engine.PhaseFinished && w.after.Phase() == engine.PhaseFinished
 	update.At = pgtype.Timestamptz{Time: w.at, Valid: true}
 
 	n, err := w.q.UpdateGame(ctx, update)
@@ -280,10 +280,6 @@ func (w *writer) writeGame(ctx context.Context, version int64) error {
 		return fmt.Errorf("the game is not at version %d: it was not locked, or no longer exists", version)
 	}
 	return nil
-}
-
-func over(state engine.State) bool {
-	return state.Phase() == engine.PhaseFinished || state.Phase() == engine.PhaseAbandoned
 }
 
 // writeSeats replaces the game's seat rows with the seating of state.

@@ -195,7 +195,7 @@ offer the next game to go to, and to count them.
   an AI playing for a human who left.
 - A game that has not started waits on nobody, whoever has yet to say they
   are ready or to start it. So it is never in the list.
-- A finished or abandoned game waits on nobody.
+- A finished game waits on nobody.
 
 The engine decides this (`engine.WaitingOn`). Storage writes it on each
 seat's row with every change, with the time the wait began, and the list is
@@ -336,8 +336,7 @@ winner. It is unset until a round has been completed.
   next round's bidding, or the final scores. Without `last_trick` a page
   could never show how the round ended.
 - It stays until the next round is completed and then holds that round's.
-  It is there in every phase of a started game, the finished one included,
-  and not in an abandoned one.
+  It is there in every phase of a started game, the finished one included.
 - Its cards are public. They say nothing about the hands of the round now
   being played, in which the same cards are dealt again.
 - The engine keeps it on the game's state when it scores a round, and the

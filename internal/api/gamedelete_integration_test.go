@@ -177,8 +177,8 @@ func TestTheHostRolePassesOnLeaving(t *testing.T) {
 	if hostOf() != don.id {
 		t.Errorf("with only Don playing the host is %d, want Don (%d)", hostOf(), don.id)
 	}
-	if !progressOf(don.game(tb.id)).GetLeaveEndsGame() {
-		t.Error("the last human playing is not told that leaving ends the game")
+	if !progressOf(don.game(tb.id)).GetLeaveDeletesGame() {
+		t.Error("the last human playing is not told that leaving deletes the game")
 	}
 	gok(don, c.DeleteGame, &nommiev1.DeleteGameRequest{GameId: tb.id, Version: don.current(tb.id)})
 }

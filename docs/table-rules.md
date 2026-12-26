@@ -42,10 +42,9 @@ written from it.
   times while the game is in progress. They keep their place in the order
   of who has been seated longest.
 - Until they return they see the game as a spectator does.
-- When the last human still playing leaves, the game is abandoned. A human
-  who left earlier does not count, and nor does anyone watching.
-- An abandoned game has no result. Nobody may leave it, return to it or
-  join it.
+- When the last human still playing leaves, the game is gone, for those who
+  left earlier too. A human who left earlier does not count as playing, and
+  nor does anyone watching.
 - A finished game is read-only. Nobody may leave it or return to it.
 
 ## Watching

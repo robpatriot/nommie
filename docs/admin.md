@@ -77,7 +77,7 @@ item, built by `auditView` (`auditModel.ts`):
 - when it was made, in a `time` element (medium date, short time);
 - "Ada: ID 1" for each person sent, the actor first, since names change
   and need not be unique; for a deleted game, "Game 12" and the state it
-  was in: not started, in progress, finished or abandoned.
+  was in: not started, in progress or finished.
 
 ## The deploys
 

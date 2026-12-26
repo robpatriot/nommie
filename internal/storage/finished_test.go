@@ -30,8 +30,8 @@ func finishedIDs(games []storage.FinishedGame) []storage.GameID {
 }
 
 // The list of a user's finished games: newest first, ties on the end broken
-// by the higher id, a game the user left part-way included, an abandoned
-// game and one in progress left out, and every page size giving the same
+// by the higher id, a game the user left part-way included, one in
+// progress left out, and every page size giving the same
 // games with none repeated or skipped. Each entry holds the seats at the end
 // and the result the engine stated.
 func TestFinishedGamesOfAUser(t *testing.T) {
@@ -72,10 +72,6 @@ func TestFinishedGamesOfAUser(t *testing.T) {
 	tied := finish(late, false)
 	left := finish(latest, true)
 
-	abandoned, users := startedHostedBy(t, tx, seedFrom(705), u, 2, latest)
-	for _, p := range users {
-		abandoned.mustAt(latest, p, engine.Leave{StandIn: standIn})
-	}
 	startedHostedBy(t, tx, seedFrom(706), u, 2, latest)
 
 	// The two that ended together go by id, the higher first.

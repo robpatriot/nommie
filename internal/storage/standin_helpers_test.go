@@ -74,8 +74,6 @@ func seatsIn(t tb, state engine.State) [engine.Seats]engine.Occupant {
 		return s.Seats
 	case engine.Finished:
 		return s.Seats
-	case engine.Abandoned:
-		return s.Seats
 	case engine.Pregame:
 	}
 	t.Fatalf("no seats in %T", state)
@@ -117,7 +115,7 @@ func nextMove(t tb, state engine.State) (standInKey, bool) {
 		return standInKey{"trump", s.Number, 0, int(seat)}, away
 	case engine.Playing:
 		return standInKey{"play", s.Number, len(s.Tricks) + 1, int(seat)}, away
-	case engine.Pregame, engine.Finished, engine.Abandoned:
+	case engine.Pregame, engine.Finished:
 	}
 	t.Fatalf("a move is due in %T", state)
 	return standInKey{}, false

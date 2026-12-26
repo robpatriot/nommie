@@ -17,7 +17,7 @@ func seatsOfState(t *testing.T, state engine.State) [engine.Seats]engine.Occupan
 		return s.Seats
 	case engine.Bidding:
 		return s.Seats
-	case engine.TrumpSelection, engine.Playing, engine.Finished, engine.Abandoned:
+	case engine.TrumpSelection, engine.Playing, engine.Finished:
 	}
 	t.Fatalf("no seats read from %T", state)
 	return [engine.Seats]engine.Occupant{}

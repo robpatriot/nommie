@@ -53,7 +53,7 @@ func playedBy(t *testing.T, seed engine.Seed, player Player) []engine.State {
 			action = engine.ChooseTrump{Trump: player.ChooseTrump(view, rng)}
 		case engine.PlayingView:
 			action = engine.PlayCard{Card: player.PlayCard(view, rng)}
-		case engine.PregameView, engine.FinishedView, engine.AbandonedView:
+		case engine.PregameView, engine.FinishedView:
 			t.Fatalf("view %T for a seat to act", view)
 		}
 		next, _, err := engine.Apply(state, seat, action)
@@ -97,7 +97,7 @@ func checkOptions(t *testing.T, p Player, state engine.State) {
 		if got := offered(t, p.plays(view)); !sameSet(got, view.Playable) {
 			t.Fatalf("round %d: cards offered %v, playable %v", view.Number, got, view.Playable)
 		}
-	case engine.PregameView, engine.FinishedView, engine.AbandonedView:
+	case engine.PregameView, engine.FinishedView:
 		t.Fatalf("view %T for a seat to act", view)
 	}
 }

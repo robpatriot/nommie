@@ -45,7 +45,7 @@ Postgres ◄──────────────────────�
   the engine; none works out a rule for itself.
 - **One type per phase.** `engine.State` is a sealed interface with one
   struct per phase (`Pregame`, `Bidding`, `TrumpSelection`, `Playing`,
-  `Finished`, `Abandoned`), so a state cannot hold what its phase lacks. A
+  `Finished`), so a state cannot hold what its phase lacks. A
   lint rule makes every switch over a sealed set handle every case.
 - **Views hide what a viewer may not see.** `engine.ViewFor` is the only way
   a game leaves the engine, for the page and for AI players alike. A view

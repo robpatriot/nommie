@@ -58,7 +58,7 @@ CREATE TABLE sessions (
 CREATE INDEX sessions_user_id ON sessions (user_id);
 
 CREATE TYPE game_phase AS ENUM (
-    'pregame', 'bidding', 'trump_selection', 'playing', 'finished', 'abandoned'
+    'pregame', 'bidding', 'trump_selection', 'playing', 'finished'
 );
 
 CREATE TYPE trump AS ENUM ('clubs', 'diamonds', 'hearts', 'spades', 'no_trumps');
@@ -226,8 +226,7 @@ CREATE TABLE round_scores (
 -- A finished game's result, four rows written when it finishes, as the
 -- engine states it. The loader does not read them: the engine works the
 -- totals out from the round scores. They are kept for the lists of finished
--- games, and a test checks that they match a replay. An abandoned game has
--- none.
+-- games, and a test checks that they match a replay.
 CREATE TABLE game_results (
     game_id bigint   NOT NULL REFERENCES games ON DELETE CASCADE,
     seat    smallint NOT NULL CHECK (seat BETWEEN 0 AND 3),

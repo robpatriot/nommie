@@ -170,7 +170,7 @@ func TestMoveOutOfTurn(t *testing.T) {
 		action = engine.ChooseTrump{Trump: engine.TrumpClubs}
 	case engine.PlayingView:
 		action = engine.PlayCard{Card: view.Hand[0]}
-	case engine.PregameView, engine.FinishedView, engine.AbandonedView:
+	case engine.PregameView, engine.FinishedView:
 		t.Fatalf("unexpected view %T", v.View)
 	}
 	_, err := e.svc.Move(t.Context(), id, host, v.Version, action, time.Now())

@@ -12,7 +12,6 @@ import (
 	"pgregory.net/rapid"
 
 	"github.com/robpatriot/nommie/internal/engine"
-	"github.com/robpatriot/nommie/internal/storage"
 	"github.com/robpatriot/nommie/internal/storage/storagetest"
 	"github.com/robpatriot/nommie/internal/testdb"
 )
@@ -52,7 +51,7 @@ func TestEmptyPregameRoundTrips(t *testing.T) {
 	h, host := newTable(t, tx, seedFrom(2))
 	h.must(host, engine.Leave{})
 	pregame, ok := h.g.State.(engine.Pregame)
-	if !ok || !pregame.Empty() {
+	if !ok || !engine.Empty(pregame) {
 		t.Fatalf("after the last human left, the game is %+v", h.g.State)
 	}
 }
@@ -113,14 +112,14 @@ func TestRandomTableChangesRoundTrip(t *testing.T) {
 		// covered as well.
 		if rapid.Bool().Draw(t, "start") {
 			for range engine.Seats {
-				if pregame, ok := h.g.State.(engine.Pregame); ok && !pregame.Empty() {
+				if pregame, ok := h.g.State.(engine.Pregame); ok && !engine.Empty(pregame) {
 					tryChange(t, h, pregame.Host, engine.AddAI{AI: cautious})
 				}
 			}
 			for _, u := range users {
 				tryChange(t, h, u, engine.SetReady{Ready: true})
 			}
-			if pregame, ok := h.g.State.(engine.Pregame); ok && !pregame.Empty() {
+			if pregame, ok := h.g.State.(engine.Pregame); ok && !engine.Empty(pregame) {
 				tryChange(t, h, pregame.Host, startGame(h.g.State))
 			}
 			for range rapid.IntRange(0, 10).Draw(t, "after start") {
@@ -237,40 +236,4 @@ func TestHostLeavingAStartedGameRoundTrips(t *testing.T) {
 	// The new host's powers are theirs to use, and the old host may return.
 	h.play(rand.New(rand.NewPCG(9, 9)), 10)
 	h.must(users[0], engine.TakeSeatBack{})
-}
-
-func TestLastHumanLeavingAbandonsAndRoundTrips(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-	// 0: just started; 2: mid-bidding; 4: trump to choose; 5: first trick;
-	// 8: mid-trick; 57 and 80: a round boundary and the next round.
-	for _, moves := range []int{0, 2, 4, 5, 8, 57, 80} {
-		h, users := startedGameAfter(t, tx, 400+moves, moves)
-		h.must(users[0], engine.Leave{StandIn: standIn})
-		if h.g.State.Phase() == engine.PhaseAbandoned {
-			t.Fatalf("the game was abandoned with a human still seated")
-		}
-		h.must(users[1], engine.Leave{StandIn: standIn})
-		if _, ok := h.g.State.(engine.Abandoned); !ok {
-			t.Fatalf("after %d moves the game is %+v, want abandoned", moves, h.g.State)
-		}
-		if _, ok := engine.ToAct(h.g.State); ok {
-			t.Fatalf("a move is due in an abandoned game")
-		}
-	}
-}
-
-func TestSoleHumanLeavingAbandons(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-	h, users := startedTable(t, tx, seedFrom(500), 1)
-	h.play(rand.New(rand.NewPCG(2, 2)), 20)
-	h.must(users[0], engine.Leave{StandIn: standIn})
-	loaded, err := storage.Load(t.Context(), tx, h.g.ID)
-	if err != nil {
-		t.Fatalf("loading: %v", err)
-	}
-	if loaded.State.Phase() != engine.PhaseAbandoned {
-		t.Fatalf("phase %d, want abandoned", loaded.State.Phase())
-	}
 }

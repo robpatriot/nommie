@@ -179,7 +179,7 @@ func TestDeleteChecksTheVersionFirst(t *testing.T) {
 	sameGame(t, e.view(id, host), before)
 }
 
-// A finished game and an abandoned one cannot be deleted by their host.
+// A finished game cannot be deleted by its host.
 func TestDeleteRefusedForAFinishedGame(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -190,31 +190,8 @@ func TestDeleteRefusedForAFinishedGame(t *testing.T) {
 
 	_, err := e.svc.Delete(t.Context(), id, host, before.Version, time.Now())
 	var over gameservice.GameOverError
-	if !errors.As(err, &over) || over.Phase != engine.PhaseFinished {
-		t.Fatalf("Delete of a finished game by its host: %v, want GameOverError for the finished phase", err)
-	}
-	sameGame(t, e.view(id, host), before)
-	if got := e.rowsOfGame(id); !maps.Equal(got, rows) {
-		t.Errorf("rows were %v, now %v", rows, got)
-	}
-}
-
-func TestDeleteRefusedForAnAbandonedGame(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	id, users := e.started(1)
-	host := users[0]
-	e.table(id, host, engine.Leave{})
-	before := e.view(id, host)
-	if _, ok := before.View.(engine.AbandonedView); !ok {
-		t.Fatalf("the last human left, and the game is %T, want it abandoned", before.View)
-	}
-	rows := e.rowsOfGame(id)
-
-	_, err := e.svc.Delete(t.Context(), id, host, before.Version, time.Now())
-	var over gameservice.GameOverError
-	if !errors.As(err, &over) || over.Phase != engine.PhaseAbandoned {
-		t.Fatalf("Delete of an abandoned game by the one who left last: %v, want GameOverError for the abandoned phase", err)
+	if !errors.As(err, &over) {
+		t.Fatalf("Delete of a finished game by its host: %v, want GameOverError", err)
 	}
 	sameGame(t, e.view(id, host), before)
 	if got := e.rowsOfGame(id); !maps.Equal(got, rows) {

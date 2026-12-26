@@ -2,23 +2,16 @@ import { create } from "@bufbuild/protobuf";
 import { useState } from "react";
 import { IntlProvider } from "use-intl";
 import {
-  OccupantSchema,
   Seat,
   Trump,
   type GameSnapshot,
   type RoundResult,
 } from "../gen/nommie/v1/game_pb";
 import { UserSchema } from "../gen/nommie/v1/user_pb";
-import { Abandoned, GameOver } from "../game/GameOver";
+import { GameOver } from "../game/GameOver";
 import { LOCALES, pickLocale, type Locale } from "../i18n/locale";
 import { MESSAGES } from "../i18n/messages";
-import {
-  abandonedGame,
-  ai,
-  finishedGame,
-  human,
-  roundResult,
-} from "../test/gameSnapshots";
+import { ai, finishedGame, human, roundResult } from "../test/gameSnapshots";
 import styles from "./TableGallery.module.css";
 
 /** The widths the pages are shown at. */
@@ -127,35 +120,10 @@ const FIXTURES: readonly GameOverFixture[] = [
     }),
     admin: false,
   },
-  {
-    id: "abandoned, AI for someone",
-    game: abandonedGame({
-      seats: [
-        human(1, "Sam"),
-        ai(),
-        ai("Kim", { displayName: "Colossus" }),
-        ai(undefined, { displayName: "Ada" }),
-      ],
-      awayFrom: Seat.SEAT_3,
-    }),
-    admin: false,
-  },
-  {
-    id: "abandoned, admin",
-    game: abandonedGame({
-      seats: [
-        human(1, "Sam"),
-        create(OccupantSchema, {}),
-        ai(),
-        ai("Kim", { displayName: "Marvin" }),
-      ],
-    }),
-    admin: true,
-  },
 ];
 
 /**
- * The finished and abandoned games' pages in each situation of the
+ * The Game Over page in each situation of the
  * fixtures, at several widths, with no server and no sign-in. Only
  * development builds have it, at `/dev/gameover`.
  * `?fixture=<id>&width=<px>` shows one alone, for a screenshot; `&locale=`
@@ -257,15 +225,6 @@ function FixtureView({ fixture }: { fixture: GameOverFixture }) {
           control={control}
         />
       ) : null;
-    case "abandoned":
-      return (
-        <Abandoned
-          snapshot={fixture.game}
-          seats={state.value.seats}
-          user={user}
-          control={control}
-        />
-      );
     default:
       return null;
   }

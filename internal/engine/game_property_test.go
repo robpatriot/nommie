@@ -416,7 +416,7 @@ func roundHandSize(state engine.State) int {
 		return specHandSizes[s.Number-1]
 	case engine.Playing:
 		return specHandSizes[s.Number-1]
-	case engine.Pregame, engine.Finished, engine.Abandoned:
+	case engine.Pregame, engine.Finished:
 	}
 	return 0
 }

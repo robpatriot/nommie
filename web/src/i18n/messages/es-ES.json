@@ -181,11 +181,6 @@
       "biggestRound": "Mejor ronda"
     }
   },
-  "abandoned": {
-    "kicker": "Partida abandonada",
-    "description": "Esta partida terminó cuando se fue su último jugador.",
-    "table": "En la mesa"
-  },
   "setup": {
     "kicker": "Preparación",
     "description": "Confirma quién está sentado, añade jugadores IA si hace falta y márcate como listo cuando la mesa esté completa. El anfitrión empieza la partida cuando todos están listos.",
@@ -272,7 +267,7 @@
       "pregame": "Tu puesto quedará libre para otra persona.",
       "pregameLast": "Eres el último jugador aquí, así que si sales se eliminará esta partida.",
       "started": "Un jugador IA ocupará tu puesto. Puedes recuperarlo mientras la partida siga en curso.",
-      "startedLast": "Eres el último jugador que sigue jugando, así que si sales la partida terminará para siempre.",
+      "startedLast": "Eres el último jugador que sigue jugando, así que si sales se eliminará esta partida para siempre.",
       "confirm": "Salir",
       "leaving": "Saliendo…",
       "cancel": "Quedarme"
@@ -619,8 +614,7 @@
       "phase": {
         "notStarted": "Sin empezar",
         "inProgress": "En curso",
-        "finished": "Terminada",
-        "abandoned": "Abandonada"
+        "finished": "Terminada"
       }
     },
     "deploys": {
@@ -789,7 +783,7 @@
         "description": "Puedes salir de una partida en cualquier momento, pero lo que pasa depende de si ya ha empezado. Antes de salir, siempre se te dice qué va a pasar:",
         "inLobby": "Si la partida no ha empezado, tu asiento simplemente queda libre para otra persona.",
         "activeGame": "Si la partida ha empezado, un 🤖 jugador IA ocupa tu asiento y sigue jugando. Vuelve cuando quieras y pulsa <b>{seatBack}</b>.",
-        "last": "Si eres el último jugador humano, salir borra una partida que no ha empezado, o termina una que ya está en curso.",
+        "last": "Si eres el último jugador humano, salir borra la partida, haya empezado o no.",
         "spectator": "Si estás de espectador, puedes salir sin confirmación."
       },
       "spectators": {

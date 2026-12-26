@@ -245,8 +245,6 @@ func hostOf(t tb, state engine.State) engine.PlayerID {
 		return s.Host
 	case engine.Finished:
 		return s.Host
-	case engine.Abandoned:
-		return s.Host
 	}
 	t.Fatalf("no host in %+v", state)
 	return 0

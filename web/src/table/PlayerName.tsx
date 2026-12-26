@@ -6,7 +6,7 @@ import styles from "./PlayerName.module.css";
  * A seat's name, as shown everywhere: the viewer's with a "you" marker
  * beside it, an AI player's with a marker that it is one. A stand-in's name
  * says on hover whom it plays for; the line under its name says it to
- * everyone else (`AiLabel`, `StandInLabel`).
+ * everyone else (`AiLabel`).
  */
 export function PlayerName({
   seat,

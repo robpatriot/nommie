@@ -1,9 +1,9 @@
 # 4. One call deletes a game for its host and for an admin
 
-Status: accepted, on 2026-12-12
+Status: accepted, on 2026-12-12; amended on 2026-12-26
 
 ## Context
-A host may delete their game until it is finished or abandoned. An admin
+A host may delete their game until it is finished. An admin
 may delete any game in any state, and that deletion must be recorded in
 the audit log. The two are the same operation under different
 permissions, and the game service already decides who may delete.

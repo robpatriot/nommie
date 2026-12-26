@@ -334,17 +334,12 @@ func phaseOf(s *nommiev1.GameSnapshot) nommiev1.Phase {
 		return nommiev1.Phase_PHASE_PLAYING
 	case s.GetFinished() != nil:
 		return nommiev1.Phase_PHASE_FINISHED
-	case s.GetAbandoned() != nil:
-		return nommiev1.Phase_PHASE_ABANDONED
 	}
 	return nommiev1.Phase_PHASE_UNSPECIFIED
 }
 
-// occupants returns the four seats of a started or abandoned game.
+// occupants returns the four seats of a started game.
 func occupants(s *nommiev1.GameSnapshot) []*nommiev1.Occupant {
-	if s.GetAbandoned() != nil {
-		return s.GetAbandoned().GetSeats()
-	}
 	return progressOf(s).GetSeats()
 }
 

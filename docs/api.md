@@ -110,9 +110,9 @@ finished games. `AdminService` holds what an admin uses to run the site:
   change, the caller's own included. An action that changed nothing, such
   as marking ready when already ready, answers with the version unchanged.
   `LeaveGame` also says when it deleted the game: the caller was the last
-  human of a game not yet started. Its version is then 0. The snapshot
-  says beforehand what leaving would do: `leave_deletes_game` before the
-  start, `leave_ends_game` after it, each worked out by the engine.
+  human playing, whether or not the game had started. Its version is then 0.
+  The snapshot says beforehand whether leaving would do so, in
+  `leave_deletes_game`, which the engine works out.
 - **`GetGame` returns a `GameSnapshot`:** the game as the caller may see it,
   built from the engine's view and nothing else. Anyone signed in may view
   any game. Only a caller playing a seat is shown a hand, and only their
@@ -198,11 +198,11 @@ finished games. `AdminService` holds what an admin uses to run the site:
   user's settings start as the defaults stored in the schema
   (`user_settings`). Each open page of the person hears of a change on the
   user stream.
-- **Deleting a game.** The host may delete a game that is neither finished
-  nor abandoned; `DeleteGame` then removes everything stored for it. An
+- **Deleting a game.** The host may delete a game that is not
+  finished; `DeleteGame` then removes everything stored for it. An
   admin may delete any game in any state. The host's rule is applied
   first: anyone it refuses who is not an admin is refused with `NOT_HOST`,
-  or with `GAME_OVER` for a finished or abandoned game, the host included,
+  or with `GAME_OVER` for a finished game, the host included,
   since the phase is checked before the caller. A deletion the host's rule
   refused and the admin role allowed is recorded in the audit log in the
   same transaction; an admin deleting their own running game as its host
@@ -234,8 +234,8 @@ finished games. `AdminService` holds what an admin uses to run the site:
 ### Finished games
 
 `ListFinishedGames` returns the finished games the caller holds a seat in,
-those they left part-way included, a page at a time. Abandoned games and
-games only watched are not listed, since watching is not stored.
+those they left part-way included, a page at a time. Games
+only watched are not listed, since watching is not stored.
 
 - **Newest first:** by the time the game ended, then by the higher id. The
   end is the instant of the change that finished the game.
@@ -383,7 +383,7 @@ It names the game service's own errors too.
 | The caller does not hold the card | `CARD_NOT_IN_HAND{card}` |
 | The caller could follow suit and did not | `MUST_FOLLOW_SUIT{suit}` |
 | The table changes only before the start | `NOT_IN_PREGAME{phase}` |
-| The game is finished or abandoned | `GAME_OVER{phase}` |
+| The game is finished | `GAME_OVER` |
 | The caller left no seat an AI plays for them | `NO_SEAT_TO_TAKE_BACK` |
 | Only the host may | `NOT_HOST` |
 | The caller already has a seat | `ALREADY_SEATED{seat}` |
@@ -414,9 +414,9 @@ are.
   queen of spades and `TH` the ten of hearts.
 - Three rule errors have no code of their own, because no request can cause
   them. An invalid card or trump cannot be sent, since the API names each
-  one; it would be answered `VALIDATION_ERROR`. A closed game not yet
-  started is deleted in the transaction that empties it; it would be
-  answered `GAME_NOT_FOUND`.
+  one; it would be answered `VALIDATION_ERROR`. A game no
+  human is playing is closed, and is deleted in the transaction that empties
+  it; it would be answered `GAME_NOT_FOUND`.
 
 **What a response holds.** The error's details hold one
 `nommie.v1.ErrorDetail`: the code, the parameters and the trace id of the

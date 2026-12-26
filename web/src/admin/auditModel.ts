@@ -19,7 +19,7 @@ export type AuditSentence =
   | { readonly kind: "unknown" };
 
 /** The message of a deleted game's state. */
-export type AuditPhase = "notStarted" | "inProgress" | "finished" | "abandoned";
+export type AuditPhase = "notStarted" | "inProgress" | "finished";
 
 export interface AuditPerson {
   readonly name: string;
@@ -103,8 +103,6 @@ function phaseOf(phase: Phase): AuditPhase | null {
       return "inProgress";
     case Phase.FINISHED:
       return "finished";
-    case Phase.ABANDONED:
-      return "abandoned";
     default:
       return null;
   }

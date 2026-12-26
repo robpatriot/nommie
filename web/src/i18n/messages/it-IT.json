@@ -181,11 +181,6 @@
       "biggestRound": "Mano migliore"
     }
   },
-  "abandoned": {
-    "kicker": "Partita abbandonata",
-    "description": "Questa partita è finita quando se n’è andato l’ultimo giocatore.",
-    "table": "Al tavolo"
-  },
   "setup": {
     "kicker": "Preparazione",
     "description": "Conferma chi è seduto, aggiungi giocatori IA dove serve e dichiarati pronto quando il tavolo è al completo. L’host avvia la partita quando tutti sono pronti.",
@@ -272,7 +267,7 @@
       "pregame": "Il tuo posto sarà libero per qualcun altro.",
       "pregameLast": "Sei l’ultimo giocatore qui, quindi se esci questa partita sarà eliminata.",
       "started": "Un giocatore IA prenderà il tuo posto. Potrai riprenderlo finché la partita è in corso.",
-      "startedLast": "Sei l’ultimo giocatore ancora in gioco, quindi se esci la partita finirà per sempre.",
+      "startedLast": "Sei l’ultimo giocatore ancora in gioco, quindi se esci questa partita sarà eliminata per sempre.",
       "confirm": "Esci",
       "leaving": "Uscita…",
       "cancel": "Resta"
@@ -619,8 +614,7 @@
       "phase": {
         "notStarted": "Non iniziata",
         "inProgress": "In corso",
-        "finished": "Terminata",
-        "abandoned": "Abbandonata"
+        "finished": "Terminata"
       }
     },
     "deploys": {
@@ -789,7 +783,7 @@
         "description": "Puoi lasciare una partita in qualsiasi momento, ma cosa succede dipende da se è già iniziata. Prima di uscire ti viene sempre detto cosa succederà:",
         "inLobby": "Se la partita non è iniziata, il tuo posto si libera semplicemente per qualcun altro.",
         "activeGame": "Se la partita è iniziata, un 🤖 giocatore IA prende il tuo posto e continua a giocare. Torna quando vuoi e premi <b>{seatBack}</b>.",
-        "last": "Se sei l’ultimo giocatore umano, uscire elimina una partita non ancora iniziata, o termina una già in corso.",
+        "last": "Se sei l’ultimo giocatore umano, uscire elimina la partita, che sia iniziata o no.",
         "spectator": "Se stai guardando, puoi uscire senza conferma."
       },
       "spectators": {

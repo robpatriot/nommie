@@ -245,7 +245,7 @@ func TestWaitingGamesNeverListsAPregame(t *testing.T) {
 	none("a full table, every human ready, the host to start it")
 }
 
-func TestWaitingGamesNeverListsFinishedOrAbandonedGames(t *testing.T) {
+func TestWaitingGamesNeverListsFinishedGames(t *testing.T) {
 	t.Parallel()
 	tx := testdb.Tx(t)
 	u := newUser(t, tx)
@@ -262,18 +262,9 @@ func TestWaitingGamesNeverListsFinishedOrAbandonedGames(t *testing.T) {
 		Created: at, Started: at, Ended: at,
 	})
 
-	abandoned, users2 := startedHostedBy(t, tx, seedFrom(541), u, 2, at)
-	abandoned.playAt(at, rand.New(rand.NewPCG(3, 4)), 7)
-	for _, p := range users2 {
-		abandoned.mustAt(at, p, engine.Leave{StandIn: standIn})
-	}
-	if abandoned.g.State.Phase() != engine.PhaseAbandoned {
-		t.Fatalf("phase %d, want abandoned", abandoned.g.State.Phase())
-	}
-
-	for _, p := range append(users, users2...) {
+	for _, p := range users {
 		if got := waitingGames(t, tx, p); len(got) != 0 {
-			t.Fatalf("user %d is waited on in %v after both games ended", p, got)
+			t.Fatalf("user %d is waited on in %v after the game ended", p, got)
 		}
 	}
 }

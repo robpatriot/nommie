@@ -277,25 +277,3 @@
   height: 100%;
   background: var(--color-accent);
 }
-
-.rows {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.row {
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
-  border-radius: var(--radius-large);
-  background: var(--color-muted);
-}
-
-/* The viewer's own seat, tinted with the accent. */
-.ownRow {
-  composes: row;
-  border-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
-  background: var(--color-highlight);
-}

@@ -108,7 +108,7 @@ names the limit: in the dialog when creating, as a toast when joining.
 
 - **What counts is a seat,** not being the host: every live game in which a
   seat is the person's, one they play or one an AI player plays since they
-  left a started game. Finished and abandoned games do not count, nor does a
+  left a started game. Finished games do not count, nor does a
   seat left before the start.
 - **Rejoin is never refused by the limit:** the seat counted all along.
 - **The limit is exact.** The count is made with the person's row in `users`

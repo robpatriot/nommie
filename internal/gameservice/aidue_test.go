@@ -260,23 +260,6 @@ func TestAIDueAfterALeaveFromAStartedGame(t *testing.T) {
 	}
 }
 
-// The last human leaving a started game ends it: nothing is then due.
-func TestAIDueIsFalseOnAnAbandonedGame(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	id, users, _ := e.aiDueStart(1)
-	c := e.table(id, users[0], engine.Leave{})
-	if _, ok := e.view(id, users[0]).View.(engine.AbandonedView); !ok {
-		t.Fatalf("the game is a %T after its last human left, want it abandoned", e.view(id, users[0]).View)
-	}
-	if c.AIDue {
-		t.Error("an abandoned game's change has AIDue")
-	}
-	if e.view(id, users[0]).AIDue {
-		t.Error("an abandoned game's view has AIDue")
-	}
-}
-
 // ---- the start-up list ----
 
 func TestStartedWithAIListsStartedGamesWithAnAISeatAndNoOthers(t *testing.T) {
@@ -296,8 +279,6 @@ func TestStartedWithAIListsStartedGamesWithAnAISeatAndNoOthers(t *testing.T) {
 	pregame, host := e.pregame()
 	e.table(pregame, host, engine.AddAI{AI: ai.Default()})
 	e.aiDueStart(4)
-	abandoned, abandonedUsers, _ := e.aiDueStart(1)
-	e.table(abandoned, abandonedUsers[0], engine.Leave{})
 	e.copyWith(0, e.user())
 
 	got, err := e.svc.StartedWithAI(t.Context())

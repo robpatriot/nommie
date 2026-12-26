@@ -556,7 +556,7 @@ func (r *roundBids) read(events []engine.Event, samples []bidSample) ([]bidSampl
 			}
 		case engine.CardPlayed, engine.TrickStarted, engine.TrickWon, engine.GameFinished,
 			engine.PlayerJoined, engine.PlayerLeft, engine.ReadyChanged, engine.AIAdded, engine.AIRemoved,
-			engine.AIChanged, engine.HostChanged, engine.GameStarted, engine.PlayerReturned, engine.GameAbandoned:
+			engine.AIChanged, engine.HostChanged, engine.GameStarted, engine.PlayerReturned:
 		}
 	}
 	return samples, nil

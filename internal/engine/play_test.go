@@ -621,9 +621,6 @@ func deepCopy(state State) State {
 		// An unstarted game holds no slices: copying the value copies
 		// everything.
 		return s
-	case Abandoned:
-		s.Game = copyGame(s.Game)
-		return s
 	}
 	return nil
 }

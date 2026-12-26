@@ -71,14 +71,11 @@ func (TooManyGamesError) Error() string {
 // game.
 var ErrNotHost = errors.New("only the host may delete the game")
 
-// GameOverError: the game is finished or abandoned, and its host may no
-// longer delete it.
-type GameOverError struct {
-	Phase engine.Phase
-}
+// GameOverError: the game is finished, and its host may no longer delete it.
+type GameOverError struct{}
 
-func (e GameOverError) Error() string {
-	return fmt.Sprintf("a game in phase %d cannot be deleted by its host", e.Phase)
+func (GameOverError) Error() string {
+	return "a finished game cannot be deleted by its host"
 }
 
 // UnknownAIError: the AI package offers no such player for a seat.
@@ -145,7 +142,7 @@ type Change struct {
 	// It is for telling whether anything did: nothing sends it on.
 	Events []engine.Event
 	// Deleted is set when the game is gone: its host deleted it, or the
-	// change emptied an unstarted game of humans.
+	// last human playing left it.
 	Deleted bool
 	// AIDue says that the move now due is an AI player's, so that whoever
 	// made the change can have it played without loading the game to ask.
@@ -328,7 +325,7 @@ func inPlay(state engine.State) bool {
 	switch state.Phase() {
 	case engine.PhaseBidding, engine.PhaseTrumpSelection, engine.PhasePlaying:
 		return true
-	case engine.PhasePregame, engine.PhaseFinished, engine.PhaseAbandoned:
+	case engine.PhasePregame, engine.PhaseFinished:
 	}
 	return false
 }
@@ -507,8 +504,6 @@ func seatsOf(view engine.View) [engine.Seats]engine.Occupant {
 		seats = v.Seats
 	case engine.FinishedView:
 		seats = v.Seats
-	case engine.AbandonedView:
-		seats = v.Seats
 	}
 	return seats
 }
@@ -591,7 +586,7 @@ func (s *Service) Rename(ctx context.Context, id storage.GameID, player engine.P
 // yet started, or the error that refuses them.
 func hostMayRename(state engine.State, player engine.PlayerID) (engine.PlayerID, error) {
 	switch phase := state.Phase(); phase {
-	case engine.PhaseBidding, engine.PhaseTrumpSelection, engine.PhasePlaying, engine.PhaseFinished, engine.PhaseAbandoned:
+	case engine.PhaseBidding, engine.PhaseTrumpSelection, engine.PhasePlaying, engine.PhaseFinished:
 		return 0, engine.NotInPregameError{Phase: phase}
 	case engine.PhasePregame:
 	}
@@ -608,7 +603,7 @@ func hostMayRename(state engine.State, player engine.PlayerID) (engine.PlayerID,
 // Who may delete is decided here and not by the engine: it is a rule about
 // what the site keeps, not about play. The host may delete a game until it
 // is over: a finished game belongs to the history of everyone who played
-// it, and an abandoned one has no host. The engine says who the host is.
+// it. The engine says who the host is.
 // An admin may delete any game in any state. The host's rule is applied
 // first, and only a deletion it refuses is an admin's, which is recorded in
 // the audit log in the same transaction. An admin deleting their own game
@@ -652,8 +647,8 @@ func (s *Service) Delete(ctx context.Context, id storage.GameID, player engine.P
 // over, or the error that refuses them as a host.
 func hostMayDelete(state engine.State, player engine.PlayerID) error {
 	switch phase := state.Phase(); phase {
-	case engine.PhaseFinished, engine.PhaseAbandoned:
-		return GameOverError{Phase: phase}
+	case engine.PhaseFinished:
+		return GameOverError{}
 	case engine.PhasePregame, engine.PhaseBidding, engine.PhaseTrumpSelection, engine.PhasePlaying:
 	}
 	if host, ok := engine.HostOf(state); !ok || host != player {
@@ -699,10 +694,16 @@ func (s *Service) change(ctx context.Context, id storage.GameID, version *int64,
 			change = Change{Version: game.Version, AIDue: ai.Due(game.State)}
 			return nil
 		}
-		if pregame, ok := after.(engine.Pregame); ok && pregame.Empty() {
-			// The last human left before the start. The game goes in the same
-			// transaction, so an empty game is never there to be found.
-			change = Change{Events: events, Deleted: true, Lobby: true}
+		if engine.Empty(after) {
+			// The last human playing left. The game goes in the same
+			// transaction, so an empty game is never there to be found. It may
+			// have been waiting on them.
+			change = Change{
+				Events:  events,
+				Deleted: true,
+				Waited:  engine.WaitingOn(game.State),
+				Lobby:   true,
+			}
 			return storage.DeleteGame(ctx, tx, id)
 		}
 		saved, err := storage.Save(ctx, tx, game, after, events, at)
@@ -724,7 +725,7 @@ func (s *Service) change(ctx context.Context, id storage.GameID, version *int64,
 // ended reports whether the game is over, which takes it out of the lobby.
 func ended(state engine.State) bool {
 	switch phase := state.Phase(); phase {
-	case engine.PhaseFinished, engine.PhaseAbandoned:
+	case engine.PhaseFinished:
 		return true
 	case engine.PhasePregame, engine.PhaseBidding, engine.PhaseTrumpSelection, engine.PhasePlaying:
 	}

@@ -751,7 +751,7 @@ func (r *gameRun) finished(fin *nommiev1.GameSnapshot) {
 
 	// A finished game is read-only: nobody leaves or returns, and the host
 	// does not delete it.
-	over := wantRule(nommiev1.ErrorCode_ERROR_CODE_GAME_OVER, "phase", nommiev1.Phase_PHASE_FINISHED.String())
+	over := wantRule(nommiev1.ErrorCode_ERROR_CODE_GAME_OVER)
 	version := fin.GetVersion()
 	fin = tb.seats[0].game(tb.id)
 	_, err := gcall(tb.seats[1], c.LeaveGame, &nommiev1.LeaveGameRequest{GameId: tb.id, Version: version})

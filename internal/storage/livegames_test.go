@@ -73,16 +73,6 @@ func TestLiveGamesCountsTheSeatsOfGamesNotOver(t *testing.T) {
 			h.must(user, engine.Leave{StandIn: standIn})
 			return 1
 		},
-		"abandoned": func(rt *rapid.T, s sandbox, user engine.PlayerID) int {
-			h := startedWith(rt, s.tx, user)
-			host := hostOf(rt, h.g.State)
-			h.must(user, engine.Leave{StandIn: standIn})
-			h.must(host, engine.Leave{StandIn: standIn})
-			if _, ok := h.g.State.(engine.Abandoned); !ok {
-				rt.Fatalf("the game is %T, want abandoned", h.g.State)
-			}
-			return 0
-		},
 		"finished": func(_ *rapid.T, s sandbox, user engine.PlayerID) int {
 			s.finished(engine.Human{Player: user, Joined: 1})
 			return 0
@@ -96,7 +86,7 @@ func TestLiveGamesCountsTheSeatsOfGamesNotOver(t *testing.T) {
 	}
 	kinds := []string{
 		"unstarted, joined", "unstarted, left", "someone else's", "in play",
-		"in play, left", "abandoned", "finished", "finished, left",
+		"in play, left", "finished", "finished, left",
 	}
 
 	rapid.Check(t, func(rt *rapid.T) {

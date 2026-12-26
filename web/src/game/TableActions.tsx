@@ -24,7 +24,7 @@ export function TableActions({
 }) {
   const t = useTranslations("room");
   const state = snapshot.state.case;
-  const over = state === "finished" || state === "abandoned";
+  const over = state === "finished";
   const progress = progressOf(snapshot);
 
   if (over || !progress) {
@@ -54,7 +54,11 @@ export function TableActions({
         <LeaveButton
           control={control}
           body={
-            seated ? (progress.leaveEndsGame ? "startedLast" : "started") : null
+            seated
+              ? progress.leaveDeletesGame
+                ? "startedLast"
+                : "started"
+              : null
           }
         />
         {(host || user.admin) && <DeleteButton control={control} />}

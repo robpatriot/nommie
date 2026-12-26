@@ -70,7 +70,7 @@ func TestViewerAtAnswersAsViewerForDoes(t *testing.T) {
 					Original: engine.Human{Player: player, Joined: joined}}
 			}
 		}
-		state := engine.Abandoned{Game: engine.Game{Seats: seats}}
+		state := engine.Bidding{Game: engine.Game{Seats: seats}}
 		for player := engine.PlayerID(9); player <= 14; player++ {
 			if got, want := engine.ViewerAt(seats, player), engine.ViewerFor(state, player); got != want {
 				t.Fatalf("player %d: ViewerAt gives %+v, ViewerFor %+v", player, got, want)

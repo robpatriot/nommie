@@ -305,88 +305,6 @@ func TestRefusalsToThoseWithoutASeatInAStartedGame(t *testing.T) {
 	tb.seats[0].unchanged(tb.id, own)
 }
 
-// A game whose last human left is abandoned: it cannot be left, returned to or
-// deleted, and it is still shown, with who was at the table.
-func TestAnAbandonedGame(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	c := g.client
-	hana, eve := g.person("Hana"), g.person("Eve")
-	id, _ := hana.create("table")
-	for range 3 {
-		gok(hana, c.AddAI, &nommiev1.AddAIRequest{GameId: id, Version: hana.current(id),
-			Personality: pRandom, Difficulty: nommiev1.AiDifficulty_AI_DIFFICULTY_WEAK})
-	}
-	gok(hana, c.SetReady, &nommiev1.SetReadyRequest{GameId: id, Version: hana.current(id), Ready: true})
-	gok(hana, c.StartGame, &nommiev1.StartGameRequest{GameId: id, Version: hana.current(id)})
-	if !progressOf(hana.game(id)).GetLeaveEndsGame() {
-		t.Error("the last human is not told that leaving ends the game")
-	}
-
-	left := gok(hana, c.LeaveGame, &nommiev1.LeaveGameRequest{GameId: id, Version: hana.current(id)})
-	if left.GetDeleted() || left.GetVersion() == 0 {
-		t.Errorf("the last human leaving a started game answered deleted=%v version=%d, want the game kept", left.GetDeleted(), left.GetVersion())
-	}
-	for _, p := range []*gamer{hana, eve} {
-		snap := p.game(id)
-		if snap.GetAbandoned() == nil {
-			t.Fatalf("%s sees %v, want an abandoned game", p.name, phaseOf(snap))
-		}
-		if snap.GetVersion() != left.GetVersion() {
-			t.Errorf("version %d, the leave answered %d", snap.GetVersion(), left.GetVersion())
-		}
-		seats := snap.GetAbandoned().GetSeats()
-		if len(seats) != 4 {
-			t.Fatalf("%d seats, want 4", len(seats))
-		}
-		for i, o := range seats {
-			if o.GetAi() == nil {
-				t.Errorf("seat %d holds %v, want an AI player", i+1, o)
-			}
-		}
-		if got := seats[0].GetAi().GetOriginal(); got.GetUserId() != hana.id || got.GetDisplayName() != "Hana" {
-			t.Errorf("seat 1 shows %v, want the AI that stood in for Hana", seats[0])
-		}
-		if seats[1].GetAi().GetOriginal() != nil {
-			t.Errorf("seat 2 shows an original human: %v", seats[1])
-		}
-	}
-	before := eve.game(id)
-	over := wantRule(nommiev1.ErrorCode_ERROR_CODE_GAME_OVER, "phase", nommiev1.Phase_PHASE_ABANDONED.String())
-	v := before.GetVersion()
-	_, err := gcall(hana, c.LeaveGame, &nommiev1.LeaveGameRequest{GameId: id, Version: v})
-	refused(t, err, over)
-	_, err = gcall(hana, c.TakeSeatBack, &nommiev1.TakeSeatBackRequest{GameId: id, Version: v})
-	refused(t, err, over)
-	_, err = gcall(hana, c.DeleteGame, &nommiev1.DeleteGameRequest{GameId: id, Version: v})
-	refused(t, err, over)
-	_, err = gcall(eve, c.DeleteGame, &nommiev1.DeleteGameRequest{GameId: id, Version: v})
-	refused(t, err, over)
-	eve.unchanged(id, before)
-}
-
-// Everyone who asks to delete an abandoned game is told it is over: a player
-// who left it, and someone who never sat at it.
-func TestEveryoneIsRefusedDeletingAnAbandonedGame(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	c := g.client
-	tb := g.startedTable("Ann", "Ben", "Cat", "Don")
-	for _, p := range tb.seats {
-		gok(p, c.LeaveGame, &nommiev1.LeaveGameRequest{GameId: tb.id, Version: p.current(tb.id)})
-	}
-	before := tb.seats[0].game(tb.id)
-	if before.GetAbandoned() == nil {
-		t.Fatalf("every human left, and the game is %v", phaseOf(before))
-	}
-	over := wantRule(nommiev1.ErrorCode_ERROR_CODE_GAME_OVER, "phase", nommiev1.Phase_PHASE_ABANDONED.String())
-	for _, p := range []*gamer{tb.seats[0], tb.seats[1], g.person("Eve")} {
-		_, err := gcall(p, c.DeleteGame, &nommiev1.DeleteGameRequest{GameId: tb.id, Version: before.GetVersion()})
-		refused(t, err, over)
-	}
-	tb.seats[0].unchanged(tb.id, before)
-}
-
 // SetReady with false takes the caller's flag down; with false when already
 // down it changes nothing.
 func TestSetReadyFalse(t *testing.T) {
@@ -420,13 +338,13 @@ func TestSetReadyFalse(t *testing.T) {
 }
 
 // leaving a game that has another human is not the end of it.
-func TestLeavingTellsWhoseLeaveEndsTheGame(t *testing.T) {
+func TestLeavingTellsWhoseLeaveDeletesTheGame(t *testing.T) {
 	t.Parallel()
 	g := newGameEnv(t)
 	tb := g.startedTable("Ann", "Ben", "Cat", "Don")
 	for _, p := range tb.seats {
-		if progressOf(p.game(tb.id)).GetLeaveEndsGame() {
-			t.Errorf("%s is told that leaving ends the game with four humans playing", p.name)
+		if progressOf(p.game(tb.id)).GetLeaveDeletesGame() {
+			t.Errorf("%s is told that leaving deletes the game with four humans playing", p.name)
 		}
 	}
 	for _, p := range tb.seats[1:] {
@@ -435,8 +353,8 @@ func TestLeavingTellsWhoseLeaveEndsTheGame(t *testing.T) {
 			t.Error("a leave deleted a game that still has humans")
 		}
 	}
-	if !progressOf(tb.seats[0].game(tb.id)).GetLeaveEndsGame() {
-		t.Error("the last human playing is not told that leaving ends the game")
+	if !progressOf(tb.seats[0].game(tb.id)).GetLeaveDeletesGame() {
+		t.Error("the last human playing is not told that leaving deletes the game")
 	}
 }
 
