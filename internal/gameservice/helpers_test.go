@@ -196,7 +196,7 @@ func (e *env) checkStep(id storage.GameID, viewer engine.PlayerID, before int64,
 // step makes the move that is due in a game whose current view, as viewer
 // sees it, is v, and returns the change and viewer's view after it. A seat
 // holding a human moves by a legal move from that human's own view, and one
-// holding an AI moves by AIMove. Every view it uses is read from the
+// holding an AI moves by the AI's three steps. Every view it uses is read from the
 // database, but v is not read again: a test that plays a whole game passes
 // on each view it is returned, which is the game as the next move finds it.
 func (e *env) step(id storage.GameID, viewer engine.PlayerID, v gameservice.Viewed) (gameservice.Change, gameservice.Viewed) {
@@ -209,7 +209,7 @@ func (e *env) step(id storage.GameID, viewer engine.PlayerID, v gameservice.View
 	if !human {
 		c, after := e.aiMoveFrom(id, viewer, v.Version)
 		if len(c.Events) == 0 {
-			e.t.Fatalf("AIMove made no move though seat %d, an AI's, is to act", seat)
+			e.t.Fatalf("no AI move was made though seat %d, an AI's, is to act", seat)
 		}
 		return c, after
 	}
@@ -234,13 +234,31 @@ func (e *env) moveFrom(id storage.GameID, player engine.PlayerID, version int64,
 	return c, e.checkStep(id, viewer, version, c)
 }
 
-// aiMoveFrom calls AIMove on a game at version, which the caller already knows,
-// and returns the change and viewer's view after it.
+// attemptAIMove makes the three steps of an AI's move: read, choose and store.
+// When no AI is to act it stops after the read and returns a change that says
+// nothing happened.
+func attemptAIMove(ctx context.Context, svc *gameservice.Service, id storage.GameID, at time.Time) (gameservice.Change, error) {
+	turn, err := svc.ReadAITurn(ctx, id)
+	if err != nil {
+		return gameservice.Change{}, err
+	}
+	if !turn.Due {
+		return gameservice.Change{Version: turn.Game.Version}, nil
+	}
+	move, err := svc.ChooseAIMove(turn)
+	if err != nil {
+		return gameservice.Change{}, err
+	}
+	return svc.StoreAIMove(ctx, move, at)
+}
+
+// aiMoveFrom attempts an AI's move in a game at version, which the caller
+// already knows, and returns the change and viewer's view after it.
 func (e *env) aiMoveFrom(id storage.GameID, viewer engine.PlayerID, version int64) (gameservice.Change, gameservice.Viewed) {
 	e.t.Helper()
-	c, err := e.svc.AIMove(e.t.Context(), id, time.Now())
+	c, err := attemptAIMove(e.t.Context(), e.svc, id, time.Now())
 	if err != nil {
-		e.t.Fatalf("AIMove: %v", err)
+		e.t.Fatalf("an AI move: %v", err)
 	}
 	return c, e.checkStep(id, viewer, version, c)
 }

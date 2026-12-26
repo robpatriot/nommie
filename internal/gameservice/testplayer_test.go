@@ -87,6 +87,6 @@ func TestAServiceBuiltWithAPlayerMakesEveryAIMoveWithIt(t *testing.T) {
 		t.Fatal("no AI move was made")
 	}
 	if got := player.moves.Load(); got != aiMoves {
-		t.Fatalf("the given player made %d moves, but %d AI moves were made through AIMove", got, aiMoves)
+		t.Fatalf("the given player made %d moves, but %d AI moves were stored", got, aiMoves)
 	}
 }

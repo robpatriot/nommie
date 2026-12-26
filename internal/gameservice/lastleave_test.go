@@ -196,10 +196,10 @@ func TestTheLastHumanLeavingAmongStandInsDeletesTheGame(t *testing.T) {
 				_, move := e.svc.Move(ctx, id, u, version, engine.Bid{}, now)
 				_, del := e.svc.Delete(ctx, id, u, version, now)
 				_, rename := e.svc.Rename(ctx, id, u, version, "again")
-				_, turn := e.svc.AIMove(ctx, id, now)
+				_, turn := e.svc.ReadAITurn(ctx, id)
 				for call, err := range map[string]error{
 					"View": view, "TakeSeatBack": back, "Join": join, "Leave": leave,
-					"Move": move, "Delete": del, "Rename": rename, "AIMove": turn,
+					"Move": move, "Delete": del, "Rename": rename, "ReadAITurn": turn,
 				} {
 					if !errors.Is(err, storage.ErrNoGame) {
 						t.Errorf("%s by %d on the deleted game: %v, want ErrNoGame", call, u, err)

@@ -35,7 +35,8 @@ definitions are in `proto/nommie/v1/`. The rest of the API is in
   every read a stream makes first takes one of the process's permits
   (`liveness.Permits`), of which there are fewer than connections. Many
   streams at once then wait for each other, and a call never waits behind
-  all of them. The wait counts towards the read's three seconds: a stream
+  all of them. AI moves have a limit of their own (`docs/ai-turns.md`), and
+  the two together leave some connections to calls. The wait counts towards the read's three seconds: a stream
   that runs out of them ends, and its page connects again.
 - A read cut short part-way through its query gives its permit back at once,
   but the pool counts its connection until the driver has closed it, which

@@ -68,7 +68,7 @@ func (e *env) aiDueStart(humans int) (storage.GameID, []engine.PlayerID, gameser
 
 // aiDuePlay makes the moves of whoever is to act until done holds of the view
 // the first person has: the humans move from what their own views offer, and
-// AIMove makes the AI players'.
+// the AI players' moves are chosen and stored for them.
 func (e *env) aiDuePlay(id storage.GameID, users []engine.PlayerID, done func(engine.View) bool) {
 	e.t.Helper()
 	v := e.view(id, users[0])

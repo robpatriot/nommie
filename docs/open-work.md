@@ -11,23 +11,7 @@ what the simulator would add for them.
 
 ## Agreed
 
-The first two sections come before the rest.
-
-### AI moves within the database's connections
-
-Each AI move that falls due starts a task of its own, however many are
-running, and a move is decided inside its transaction, which holds the
-game's lock and one of the pool's connections meanwhile
-(`internal/aiturns`, `AIMove` in `internal/gameservice`). The design
-settles:
-
-- AI tasks run through a bounded set, smaller than the pool, as the reads
-  of open streams do (`liveness.Permits`);
-- a game this process is already playing is not handed over a second time;
-- whether a move is decided before the game's lock is taken, with the
-  version checked again under it;
-- whether a person's game actions get a limit of their own, beside the one
-  by address (ADR 0020).
+The first section comes before the rest.
 
 ### Names that pass for someone else's
 

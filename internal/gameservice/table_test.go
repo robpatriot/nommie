@@ -215,8 +215,8 @@ func TestLastHumanLeavingAPregameDeletesTheGame(t *testing.T) {
 	_, viewErr := e.svc.View(ctx, id, host)
 	_, tableErr := e.svc.ChangeTable(ctx, id, host, version, engine.Join{}, time.Now())
 	_, moveErr := e.svc.Move(ctx, id, host, version, engine.Bid{Tricks: 0}, time.Now())
-	_, aiErr := e.svc.AIMove(ctx, id, time.Now())
-	for name, err := range map[string]error{"View": viewErr, "ChangeTable": tableErr, "Move": moveErr, "AIMove": aiErr} {
+	_, aiErr := e.svc.ReadAITurn(ctx, id)
+	for name, err := range map[string]error{"View": viewErr, "ChangeTable": tableErr, "Move": moveErr, "ReadAITurn": aiErr} {
 		if !errors.Is(err, storage.ErrNoGame) {
 			t.Errorf("%s on a deleted game: got %v, want ErrNoGame", name, err)
 		}
