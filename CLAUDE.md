@@ -29,7 +29,6 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
 - Before the first step of a unit, list the open pull requests
   (`gh api 'repos/{owner}/{repo}/pulls?state=open' --jq '.[] | "\(.number) \(.head.ref) \(.title)"'`) and report them. Another task's open pull
   request blocks nothing; if it changes the area in hand, say so in the plan.
-- Design before coding: "Design, then implementation" below.
 - Ask when a decision is unclear. Do not assume.
 - One task, one checkout. A task too large for one pull request is done
   in steps. Each step is a unit of work with its own branch and its own pull
@@ -42,7 +41,10 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   finds. Give it the plan's path and the branch, not your reasoning; for a
   unit with no plan, the task's intent. Changes to documents alone need no review.
 - Before presenting a unit of work that changes code files, run the other
-  checks CI makes: `scripts/generate --check` and `scripts/vuln`.
+  checks CI makes: `scripts/vuln` and, for a unit that does not change
+  generated code, `scripts/generate --check`. That compares with the last
+  commit, so for a unit that does, check instead that a second
+  `scripts/generate` changes nothing.
   `scripts/test e2e` runs locally only for a unit that changes `deploy/`, a Dockerfile, `scripts/staging` or
   `scripts/build-images`; any other unit leaves it to CI. It runs once, at
   the end of the unit, after the unit and integration tests pass. While such
@@ -63,9 +65,7 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   open a pull request before approval.
 - Once approved, send the work up with `scripts/pr`, giving the commit
   message on standard input, without asking again
-  (`scripts/pr --help`). It removes the unit's plan, commits, merges
-  `origin/main` in, pushes, opens the pull request and sets it to merge by
-  squash when its checks pass. Do none of these by hand. Watch the checks in
+  (`scripts/pr --help`). Do none of its steps by hand. Watch the checks in
   the background, confirm that the pull request merged and report the
   result. Do not wait for the run on `main` that follows the merge.
 - A pull request merges only when its branch is up to date with `main`.
@@ -74,20 +74,16 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   passed, run `scripts/pr` again in its checkout and report what it did.
   Never rebase, and never use `gh pr update-branch`: nothing is
   force-pushed, and the local branch must stay the pull request's head.
-  With conflicts the command cancels the automatic merge and leaves the
-  merge in the working tree: resolve them, run the checks and stop for
-  review with the merge uncommitted. Once approved, `scripts/pr` concludes
+  If it leaves a merge with conflicts in the working tree, resolve them, run
+  the checks and stop for review with the merge uncommitted. Once approved, `scripts/pr` concludes
   it. Never resolve a conflict in generated code by hand: run
   `scripts/generate`.
 - Once the pull request has merged, a stream's session reports that and
   stops. If the task has a further step, it is started when asked for, in
   the same worktree, by a new session, which runs
-  `scripts/worktree step <branch>`. The command makes the step's branch from
-  `origin/main` and deletes the merged branch it leaves, after the checks
-  cleanup makes of a branch; if it refuses, report the reason and stop. A
+  `scripts/worktree step <branch>`; if it refuses, report the reason and stop. A
   stream is finished when its last step has merged and it is said to be
-  finished. Its session never removes its own worktree, and deletes no
-  branch any other way. A session whose task was done in the main checkout
+  finished. Its session never removes its own worktree. A session whose task was done in the main checkout
   tidies up itself, with `scripts/worktree clean` and nothing else. A
   session told to work on a named branch makes that branch again from
   `origin/main` once `clean` has removed the merged one.
@@ -152,19 +148,14 @@ code is written.
 Before any cleanup, read "Tidying up after merges" in `docs/worktrees.md`:
 it says what `scripts/worktree` checks before it deletes anything.
 
-- Only `scripts/worktree` deletes a branch or a worktree: `clean`, run in
-  the main checkout, and `step`, for the branch a stream leaves. Nothing is
-  deleted by hand.
-- It alone uses force (`git branch -D`), because git cannot see a squash
-  merge, and only after its checks pass. Never force anything else, and
-  never use force to get past a failed check.
+- Only `scripts/worktree` deletes a branch or a worktree, and it alone uses
+  force. Nothing is deleted or forced by hand, least of all to get past a
+  failed check.
 - `scripts/worktree clean <worktree>` is run only when asked to remove
   those streams, with `--dry-run` first. Never infer that a stream is
-  finished from a merge: between steps a worktree looks the same as a
-  finished one.
+  finished from a merge.
 - Report what the command leaves alone, with its reason.
-- If it exits 3, stop and ask. Do not fall back to a weaker check, and do
-  not remove a worktree by hand.
+- If it exits 3, stop and ask. Do not fall back to a weaker check.
 
 ## How to communicate
 - Explain in plain language and keep it light. Lead with the outcome, then
@@ -183,9 +174,6 @@ it says what `scripts/worktree` checks before it deletes anything.
 - Comments explain rationale, invariants and non-obvious behaviour only. No
   plans, change history or prompt leftovers.
 
-## Conventions
-Go: `.claude/rules/go-conventions.md` (loads automatically with Go files).
-
 ## Testing
 Tier definitions and rules for writing tests: `docs/testing.md`.
 
@@ -196,7 +184,6 @@ Tier definitions and rules for writing tests: `docs/testing.md`.
   account IDs.
 - Until go-live the database schema is defined from scratch in one place. Edit
   it directly; do not add sequential migrations.
-<!-- More once code exists -->
 
 ## Gotchas
 <!-- Grows only from real mistakes -->
@@ -207,6 +194,3 @@ Tier definitions and rules for writing tests: `docs/testing.md`.
 - Do not poll GitHub in a tight loop; it draws a rate-limit warning. Wait for
   a pull request's checks with `gh pr checks <number> --watch --interval 15`,
   or in a cloud session by subscribing to its activity, then confirm they ran on the latest commit.
-- `scripts/generate --check` compares with what git has committed, so it
-  fails on uncommitted work that changes or adds generated code. Check
-  instead that a second `scripts/generate` changes nothing.

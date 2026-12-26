@@ -36,8 +36,6 @@ release sooner, and the gain ends where the next job to end takes over.
 - **Compare warm runs only.** An empty Go cache makes a job several times
   slower. After a change of flags, discard the first run, since it
   compiles.
-- **CI's times by test are not shown:** its logs hold only `scripts/test`'s
-  summary.
 - **Local end-to-end steps include a build.** Each `scripts/test e2e` step
   that starts staging builds the images first, where CI builds them once in
   `staging-build`, so `scripts/build-images` has no local figure.
@@ -60,8 +58,6 @@ release sooner, and the gain ends where the next job to end takes over.
   run, then count the lines `docker logs` shows matching
   `LOG:  (execute [^:]*|statement):`. The driver logs `execute` with the
   statement's name before the colon. Reset the setting afterwards.
-- **A CI step's log:**
-  `gh api repos/{owner}/{repo}/actions/jobs/<job id>/logs`.
 - **Four cores locally, like CI:**
   - run `scripts/test` under `taskset -c 0-3`;
   - in the background, run
@@ -70,11 +66,6 @@ release sooner, and the gain ends where the next job to end takes over.
     `.Actor.ID`; `.ID` fails.
   - Check afterwards with
     `docker inspect --format '{{.HostConfig.CpusetCpus}}'`.
-- **Browser runs:** `-v` prints Playwright's per-test times, and the
-  number of workers after `--` overrides the config's without editing it:
-  `scripts/test e2e --browser -v -- --workers=1`. Each `scripts/test e2e`
-  but `--publishing` resets and restarts local staging, which is one for
-  the whole machine, behind a lock.
 - **A deploy's step times:** `deploy/scripts/deploy` timestamps its log lines.
   To redeploy the running staging,
   `BACKEND_REPLICAS=2 IMAGE_TAG=<running tag> deploy/scripts/deploy local`.
@@ -85,8 +76,6 @@ release sooner, and the gain ends where the next job to end takes over.
   machine's Go cache. Give it an empty one with `GOCACHE=$(mktemp -d)`; the
   modules stay cached. `docker buildx build --no-cache` covers the rest of an
   image, and not the Go programs.
-- **Machine state:** `docker builder prune` clears Docker's build cache, which
-  holds only disk space.
 
 ## Ideas
 
