@@ -99,7 +99,7 @@ It also hosts local and public staging (`docs/public-environments.md`).
 ### Seeing a page in a headless browser
 
 Playwright's headless shell is at
-`~/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell`.
+`~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell`.
 
 - For a page that needs no session and no measured layout, `--screenshot=<file>
   --window-size=900,500 <url>` is enough.
