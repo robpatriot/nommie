@@ -168,7 +168,7 @@
       "description": "Il vous faut son code pour la regarder ou la rejoindre. Demandez-le à quelqu’un de la table.",
       "code": "Code d’accès",
       "enter": "Entrer",
-      "entering": "Entrée…"
+      "checking": "Vérification…"
     }
   },
   "gameOver": {

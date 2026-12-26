@@ -168,7 +168,7 @@
       "description": "Necesitas su código para verla o unirte. Pídeselo a alguien de la mesa.",
       "code": "Código",
       "enter": "Entrar",
-      "entering": "Entrando…"
+      "checking": "Comprobando…"
     }
   },
   "gameOver": {
