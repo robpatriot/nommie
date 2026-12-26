@@ -129,32 +129,43 @@ user may view every game.
 
 ### Test speed
 
-`docs/test-speed.md` says where a run's time goes and how to measure it.
-Each point is a decision to raise before any work.
+`docs/test-speed.md` says how to measure. Each point is a decision to raise
+before any work, against fresh figures.
 
-- **The staging path,** which sets the merge time: whether
-  `staging-browser` needs Go's setup, which costs a few seconds, and
-  starting staging within the test step.
-- **The deploy scripts' tests,** which pace `backend-unit`, and it a pull
-  request's merge. Pinned to four cores they keep nearly all of them busy,
-  so only less work shortens them, not more tests at once. Most of the work
-  is starting processes; about half of a deploy's test is the stand-in for
-  Docker. Two ways to shorten them: fewer cases that run a whole script, or
-  splitting the package over two CI jobs, which adds a runner and makes no
-  test faster.
+- **Compile the images' Go programs outside Docker, on the CI runner from
+  its Go cache,** and copy them into the images. This comes first: both
+  staging jobs wait for `staging-build`, where each run pulls the Go image
+  and compiles from an empty cache. To settle in the design:
+  - ADR 46 says that the images do not use the runner's cache, so it is
+    amended;
+  - the compiler is then chosen by the version in `go.mod`, not pinned by
+    digest, which touches ADR 69 and `scripts/check-images`;
+  - whether `scripts/build-images` compiles the same way everywhere, which
+    keeps one way to build but needs Go on any machine that builds images;
+  - whether `release-publishing` and `monitoring`, which build images and
+    restore no Go cache, should restore one;
+  - whether the repository's cache space holds the added packages.
+- **The deploy tests in `staging-deploy`,** if fresh figures show that a
+  merge waits on that job. Some run real deploys, which mostly wait for
+  Swarm: look for deploys that repeat before dropping a check. Dropping the
+  test that reloads Caddy with a changed Caddyfile would lose a check that
+  no other test makes.
+- **The dead-connection browser test** in `staging-browser`. Dropping it
+  saves little, since the browser step is mostly waiting, and loses a check
+  that no other test makes.
+- **The deploy scripts' tests** in `backend-unit`, if fresh figures show that
+  a merge waits on that job. Pinned to four cores they keep nearly all of
+  them busy, so only less work shortens them, not more tests at once. Most
+  of the work is starting processes; about half of a deploy's test is the
+  stand-in for Docker. Two ways to shorten them: fewer cases that run a
+  whole script, or splitting the package over two CI jobs, which adds a
+  runner and makes no test faster.
 - **What finding the versions a schema serves adds to a build**
-  (`scripts/schema-record`, in `staging-build` and every local build). On
-  the development machine it takes 2 to 4 s while the walk stops at an
-  edited first migration, most of it asking origin, and about 5 s without
-  asking origin once ten versions are compiled, as every build will from
-  the freeze of the first migration on. CI has fewer cores and fetches each
-  version's files as well: measure it there after the freeze, and compile
-  versions at once if it sets the pace.
-- **Coverage against time on the staging path.** Dropping the deploy test
-  that reloads Caddy with a changed Caddyfile saves its time from the
-  deploy job only; the browser job would then set the pace. Dropping the
-  dead-connection browser test saves little, since the browser step is
-  mostly waiting. Each removal loses a check that no other test makes.
+  (`scripts/schema-record`, in `staging-build` and every local build). The
+  walk stops early at an edited first migration; from the freeze of the
+  first migration on, every build compiles each version's queries. CI has
+  fewer cores and fetches each version's files as well: measure it there
+  after the freeze, and compile versions at once if it sets the pace.
 
 Set aside, and not reopened without asking:
 
@@ -169,10 +180,10 @@ Set aside, and not reopened without asking:
   bash one, for a rewrite of the whole stand-in.
 - **More slots for parallel tests** (`-parallel 64`): runs exhausted the
   cap of 150 test databases.
-- **One deploy shared by the two deploy tests:** would save about 5 s and
+- **One deploy shared by the two deploy tests:** would save little and
   turn two criteria into one test.
-- **A cache of the Playwright browser:** 3 to 4 s at most, before the cost
-  of restoring the cache.
+- **A cache of the Playwright browser:** it would save little, before the
+  cost of restoring the cache.
 - **Dropping the silent-bid fault test,** or folding it into the
   dead-connection one. A move's call has no time limit of its own, so a
   bid sent on a dead connection is freed only when Chromium fails the
@@ -185,23 +196,19 @@ Set aside, and not reopened without asking:
 - **A shorter monitor or health interval for the backends' rolling
   update**, to make the release test's deploys faster: production
   settings changed for a test's sake.
-- **Skipping the release test's restoring deploy on CI** (about 20 s): the
+- **Skipping the release test's restoring deploy on CI:** the
   test would differ between CI and a local run, for a saving that moves
   `publish` only if `release-test` ends after `staging` on CI.
 - **Running the read-only monitoring tests at once:** they share one
   monitoring stack that other tests stop and start, so the suite would
-  need restructuring for perhaps 20 s, too much for infrastructure that
-  is not critical.
+  need restructuring for a small saving, too much for infrastructure
+  that is not critical.
 - **`publish` waiting on `monitoring`:** monitoring is not critical, and
   a fault in it, such as Docker Hub failing to serve an image, would hold
   up a release.
 - **Caching base images between CI runs.** The saving is small, and a
   cache keyed on the project's own files keeps an upstream security update
   out of its builds until those files change.
-- **Building the Go binaries on the runner, outside Docker.** The images
-  would no longer be built from their pinned Go image, two build paths
-  would have to agree, and it changes how images are made, which needs an
-  ADR.
 
 ### The Claude Code setup
 

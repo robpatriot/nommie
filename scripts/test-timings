@@ -17,6 +17,9 @@ ci      Reads the newest qualifying run of the CI workflow: on main by
         image in staging-build. A failed run qualifies. Of the 20 newest runs, the newer ones passed over
         are listed with their reason. --run ID reads that run whatever it
         is, and lists what keeps it from qualifying.
+        Every read also gives when each job ended, counted from the start
+        of the run, unless only some of its jobs were run again; and which
+        job a merge and publish waited on, if every job each needs passed.
 
 local   Runs the test steps of each CI job on this machine, one job at a
         time: backend-unit, backend-integration, lint, frontend-tests,
@@ -59,6 +62,10 @@ stop() {
 }
 trap 'stop 130' INT
 trap 'stop 143' TERM HUP
+# The jobs a merge waits on, behind the checks the ruleset requires, and
+# those publish waits on besides (the needs in .github/workflows/ci.yml).
+MERGE_JOBS=(lint backend-unit backend-integration frontend-tests vulnerabilities staging-build staging-deploy staging-browser)
+PUBLISH_JOBS=("${MERGE_JOBS[@]}" release-test release-publishing)
 LOCAL_JOBS=(backend-unit backend-integration lint frontend-tests vulnerabilities staging-deploy staging-browser release-test release-publishing monitoring)
 
 # Each local job's test steps, one command a line, as CI runs them, with
@@ -110,7 +117,8 @@ render() {
   [ -f "$OUT/local.json" ] && loc=$OUT/local.json
   local md
   md=$(jq -n -r --slurpfile ci "$ci" --slurpfile loc "$loc" \
-    --argjson fixed "$(local_jobs_json)" -f /dev/stdin <<'JQ'
+    --argjson fixed "$(local_jobs_json)" \
+    --arg merge "${MERGE_JOBS[*]}" --arg publish "${PUBLISH_JOBS[*]}" -f /dev/stdin <<'JQ'
 ($ci[0] // null) as $ci
 | ($loc[0].jobs // {}) as $lj
 | ($ci.jobs // []) as $cj
@@ -119,7 +127,17 @@ render() {
     else "\($s) s" + (if $c == null or $c == "success" then "" else " (\($c))" end) end;
   def lcell: if . == null then "—" else cell(.seconds; if .failed then "failed" else null end) end;
   def cijob($n): first($cj[] | select(.name == $n)) // null;
-  def row($job; $step; $c; $l): "| \($job) | \($step) | \($c) | \($l) |";
+  def row($job; $step; $c; $e; $l): "| \($job) | \($step) | \($c) | \($e) | \($l) |";
+  # What was waited on: the last to end of the jobs named, and the next.
+  # Nothing unless all of them passed: after a failure others are skipped,
+  # and the last to end is not what a merge would have waited on.
+  def last($what; $names):
+    ($names | split(" ")) as $want
+    | [$cj[] | select(.ended != null and .conclusion == "success" and (.name as $n | $want | index($n)))]
+    | sort_by(-.ended)
+    | if length < ($want | length) then empty else
+        "- \($what) waited on `\(.[0].name)`, which ended at \(.[0].ended) s; next was `\(.[1].name)`, at \(.[1].ended) s."
+      end;
   def ticked: if . == "" then "" else "`\(.)`" end;
   ($fixed | map(.job)) as $fixednames
 | "# Test timings",
@@ -134,25 +152,30 @@ render() {
       else empty end),
      (if ($ci.passed_over | length) > 0
       then "", "Newer runs passed over:", "", ($ci.passed_over[] | "- \(.id): \(.reason)")
-      else empty end)
+      else empty end),
+     ([last("A merge"; $merge),
+       (if $ci.run.event == "push" then last("`publish`"; $publish) else empty end)]
+      | if length > 0
+        then "", "What was waited on, counted from the start of the run:", "", .[]
+        else empty end)
    end),
   "",
   "## Times",
   "",
-  "| Job | Step | CI | Local |",
-  "|---|---|---|---|",
+  "| Job | Step | CI | CI ended at | Local |",
+  "|---|---|---|---|---|",
   ($fixed[] as $f
    | cijob($f.job) as $c
    | $lj[$f.job] as $l
    | (($c.steps // []) | map(.name)) as $cisteps
-   | row($f.job | ticked; ""; cell($c.seconds; $c.conclusion); $l | lcell),
+   | row($f.job | ticked; ""; cell($c.seconds; $c.conclusion); cell($c.ended; null); $l | lcell),
      (($cisteps + ($f.steps - $cisteps))[] as $s
       | (first(($c.steps // [])[] | select(.name == $s)) // null) as $cs
       | (if $l == null then null else first($l.steps[] | select(.name == $s)) // null end) as $ls
-      | row(""; $s | ticked; cell($cs.seconds; $cs.conclusion); $ls | lcell))),
+      | row(""; $s | ticked; cell($cs.seconds; $cs.conclusion); ""; $ls | lcell))),
   ($cj[] | select(.name as $n | $fixednames | index($n) | not)
-   | row(.name | ticked; ""; cell(.seconds; .conclusion); "—"),
-     (.steps[] | row(""; .name | ticked; cell(.seconds; .conclusion); "—"))),
+   | row(.name | ticked; ""; cell(.seconds; .conclusion); cell(.ended; null); "—"),
+     (.steps[] | row(""; .name | ticked; cell(.seconds; .conclusion); ""; "—"))),
   "",
   "## Local runs",
   "",
@@ -241,13 +264,18 @@ run_reasons() {
 
 # The rows of the run's jobs: each job not skipped, with each of its
 # scripts/ steps not skipped, named without "Run " and up to the first
-# argument that is quoted, a variable or a redirection.
+# argument that is quoted, a variable or a redirection. When only some jobs
+# were run again, the others keep the times of the earlier attempt, before
+# this one began, so no job's end can be counted from one start.
 ci_jobs() {
-  jq --arg cut $'^["\'$>]' '
+  jq --arg began "$(jq -r .run_started_at <<<"$run")" --arg cut $'^["\'$>]' '
     def secs($a; $b): if $a == null or $b == null then null
       else ($b | fromdateiso8601) - ($a | fromdateiso8601) end;
-    [.jobs[] | select(.conclusion != "skipped")
+    [.jobs[] | select(.conclusion != "skipped")]
+    | all(.[]; .started_at == null or .started_at >= $began) as $whole
+    | [.[]
      | {name, conclusion, seconds: secs(.started_at; .completed_at),
+        ended: (if $whole then secs($began; .completed_at) else null end),
         steps: [.steps[]
           | select((.name | startswith("Run scripts/")) and .conclusion != "skipped"
                    and (.name | startswith("Run scripts/ci-docs-only ") | not))
