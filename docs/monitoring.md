@@ -20,8 +20,8 @@ it, and production may run without it. It is updated only when `up` runs
 again. `deploy/scripts/monitoring` says how it is started, stopped and read,
 from a checkout or through the deployer; the stack file and the
 configuration files carry the reasons for what they set. No port is
-published, and nothing signs in to Loki, which is reached only on
-monitoring's own networks.
+published, and nothing signs in to Loki: its networks are its guard
+(`docs/adr/0074-loki-has-no-sign-in-and-its-networks-are-its-guard.md`).
 
 ## Reading logs
 

@@ -16,62 +16,38 @@ wait until there is a baseline to set them against.
 
 ## Agreed
 
-### Grafana on public environments
+### Reaching Grafana on public environments
 
-Grafana is reached through Caddy on a hostname of its own, signed in with
-Grafana's own Google sign-in: an OAuth client of its own, its secret a swarm
-secret, the password form off, one allowed email. No backend code. Local
-staging rehearses all of it but what the design settles:
+Grafana is not served to the internet. It is reached on the host's loopback
+address, by a forwarder that runs only while in use, and from another
+machine over WireGuard and SSH. Grafana's own sign-in would not protect it
+from a flaw that works before signing in, and Grafana has had such flaws.
+Swarm cannot publish a port on loopback alone, hence the forwarder.
 
-- whether Grafana uses its Google provider or the generic one it uses with
-  the fake provider on local staging;
-- the hostname, its DNS record and its certificate, in
-  `deploy/grafana-site.public`, a comment alone until then;
-- that name's `Strict-Transport-Security`, which the main site's does not
-  cover, and whether Grafana's own content policy
-  (`content_security_policy`) is turned on;
-- the allowed email as a stored value of the environment, and the role
-  rule built from it (on local staging it is written into
-  `deploy/monitoring.local.yaml`);
-- Grafana's client secret, which `deploy/scripts/monitoring` makes only for
-  `local`.
+The design settles:
+
+- which sign-in Grafana keeps, if any; and if it keeps one, its provider,
+  the allowed email as a stored value of the environment, and the client
+  secret, which `deploy/scripts/monitoring` makes only for `local`;
+- the command that starts and stops the forwarder, and the network by which
+  it reaches Grafana;
+- whether the network Grafana shares with Caddy goes or becomes `internal`,
+  on local staging too. It is Grafana's one way out of Docker;
+- what then becomes of `deploy/grafana-site.public`, what
+  `docs/deployment.md` says of it, and record 72 in `docs/adr/`, all of
+  which expect a public environment to serve Grafana.
 
 Rejected, not to reopen without asking:
 
-- A forwarder container binding Grafana to loopback for an SSH tunnel: no
-  more containers than needed.
+- Serving Grafana to the internet through Caddy, whatever its sign-in, for
+  the reason above.
+- A forwarder that runs all the time: no more containers than needed.
 - Caddy admitting Grafana's callers by address: it fails open. Docker
   Desktop shows every caller as its gateway, and on production it depends
   on callers' real addresses arriving (`docs/operator-guide.md`, "Setting
   up").
 - A client certificate for Grafana: no sign-in from a new machine.
 - Grafana's password form exposed on its own.
-
-### Securing monitoring before Grafana is public
-
-Done with the work above, and before Grafana can be reached from the
-internet:
-
-- **Access to Loki.** Nothing signs in to it (`docs/monitoring.md`), so
-  whatever shares a network with it may read, add and perhaps delete logs.
-  The design settles what Grafana, Alloy and `deploy/scripts/monitoring
-  logs` may each ask of it, how that is enforced, and whether its
-  deletion API is turned off.
-- **Networks with no way out.** Monitoring's `default` and `loki` networks
-  become `internal`, as the site's data network is (ADR 0072), and
-  `scripts/check-environments` requires it. To be proved first: that Loki
-  and Alloy work with no way out, and that Grafana still reaches Google by
-  the network it shares with Caddy. Docker never changes this on a network
-  that exists, so an environment already running monitoring takes it down
-  first.
-- **Whether `default` stays attachable.** It is so only for
-  `deploy/scripts/monitoring logs`.
-- **Alloy's Docker socket.** Whether to build the filtered proxy described
-  under "Future ideas" is decided here.
-- **A limit on processes.** Each of monitoring's services gets one, as every
-  service of the main stack has, and `scripts/check-environments` requires
-  it. The limit counts threads, so what Loki, Alloy and Grafana use is
-  measured before the numbers are chosen.
 
 ### A limit on the size of Loki's store
 
@@ -122,3 +98,7 @@ as well is decided from the measurement `docs/monitoring.md` asks for under
   secrets included, from any container. `wollomatic/socket-proxy` matches
   each method against an anchored pattern; Tecnativa's
   `docker-socket-proxy` matches by prefix, which is that trap.
+  It waits until Alloy is to accept connections, as for traces. Until then
+  nothing but Loki can reach Alloy, and the proxy would be a third-party
+  image holding the same socket, which the poller holds directly in any
+  case.

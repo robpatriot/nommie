@@ -194,16 +194,21 @@ logs() {
   local query=$1
   shift
   [[ $query == '{'* ]] || query="{service=\"$query\"}"
-  if ! docker network inspect "$network" >/dev/null 2>&1; then
+  # The newest of Loki's containers that run; Docker lists it first.
+  local container
+  container=$(docker ps --quiet --filter "label=com.docker.swarm.service.name=${stack}_loki")
+  container=${container%%$'\n'*}
+  if [ -z "$container" ]; then
     log "monitoring is not running for $env_name: start it with deploy/scripts/monitoring $env_name up"
     exit 1
   fi
-  # Its notices go to standard error, which leaves the lines alone on
-  # standard output.
+  # It joins the network namespace of Loki's container, since no network of
+  # monitoring's is attachable. Its notices go to standard error, which leaves
+  # the lines alone on standard output.
   local logcli
   logcli=$(scripts/upstream logcli)
-  docker run --rm --quiet --network "$network" "$logcli" \
-    --addr=http://loki:3100 query "$query" "$@"
+  docker run --rm --quiet --network "container:$container" "$logcli" \
+    --addr=http://127.0.0.1:3100 query "$query" "$@"
 }
 
 case $command in
