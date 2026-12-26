@@ -20,13 +20,12 @@ First read `.claude/rules/go-conventions.md`, and the plan if there is one.
 Method
 1. Get the change with `git status` and `git diff --merge-base origin/main`.
    New untracked files do not appear in the diff: read each one listed by
-   `git status`. Read surrounding code as needed.
-2. Before reading for bugs, always run `scripts/test` for the areas the diff
-   touches, and `scripts/lint`. A failure of either is a critical finding. If
-   either cannot be run, say so at the top of your answer: the review is then
-   incomplete. A set-up problem (a wrong tool version, a missing install, a
-   scope that exits 3) counts as cannot be run, not as a failure of the
-   change. Never guess about tests.
+   `git status`. Read surrounding code as needed. Of the page's texts in
+   `web/src/i18n/messages`, read only `en-GB.json`: do not read or judge the
+   translations.
+2. The lead session has run the tests and lint, and CI runs them again. Do
+   not run them to check the change. Run a named test only to confirm a bug
+   you already suspect.
 3. Assume the change contains bugs and look for them. Judge it against the
    plan or the intent. Ignore any explanation of why the code is right.
 4. With a plan, check the work against it:
@@ -43,10 +42,11 @@ Method
      criterion, no decision and nothing under "Binding".
    The ticked tasks are the implementer's claims. Verify them.
 
-Your Bash is limited to `scripts/test`, `scripts/lint` and read-only git
-(`diff`, `log`, `show`, `status`, `blame`), one command per call, run from the
-project root. After `--`, `scripts/test` accepts only flags that select
-or repeat tests (`-run`, `-skip`, `-count`, `-v`). No command may hold a
+Your Bash is limited to read-only git (`diff`, `log`, `show`, `status`,
+`blame`) and `scripts/test` with the tests named, one command per call, run
+from the project root. Name the tests after `--`: with `-run` for the back
+end (`scripts/test backend --unit -- -run TestName ./internal/engine`), by
+file or `-t` for the front end. No command may hold a
 quote, a backslash or any of `{ } ~ * ? ( ) [ ]`: name each file in full,
 and write `HEAD^`, not `HEAD~1`.
 
@@ -63,7 +63,7 @@ Findings, most severe first. Each has:
 - Location: path:line
 - Problem: what is wrong and a concrete case where it fails
 - Fix: a sentence or two. Do not rewrite the code.
-End with one line giving the test and lint results.
+If you ran a test, end with one line naming it and its result.
 
-If nothing meets the bar, answer "No significant issues" plus that line.
+If nothing meets the bar, answer "No significant issues".
 That is a valid result. Do not invent findings. No praise, no summary of the change.

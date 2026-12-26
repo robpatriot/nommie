@@ -36,14 +36,14 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   request, and one step is in hand at a time.
 - Finish a set of edits before running tests.
 - Run tests only through `scripts/test` (`scripts/test --help` lists scopes).
-- At the end of a unit of work that changes code files, request the
-  `code-reviewer` subagent and fix what it finds. Give it the plan's path
-  and the branch, not your reasoning; for a unit with no plan, the task's
-  intent. Changes to documents alone need no review.
-- Before presenting a unit of work that changes code files, run the checks
-  CI makes and the reviewer does not: `scripts/generate --check` and
-  `scripts/vuln`. `scripts/test e2e` runs locally only for a unit that
-  changes `deploy/`, a Dockerfile, `scripts/staging` or
+- At the end of a unit of work that changes code files, run `scripts/lint`
+  and `scripts/test` for the areas it touches. Once they pass, request the
+  `code-reviewer` subagent, which does not run them, and fix what it
+  finds. Give it the plan's path and the branch, not your reasoning; for a
+  unit with no plan, the task's intent. Changes to documents alone need no review.
+- Before presenting a unit of work that changes code files, run the other
+  checks CI makes: `scripts/generate --check` and `scripts/vuln`.
+  `scripts/test e2e` runs locally only for a unit that changes `deploy/`, a Dockerfile, `scripts/staging` or
   `scripts/build-images`; any other unit leaves it to CI. It runs once, at
   the end of the unit, after the unit and integration tests pass. While such
   a unit is developed, a single part (`--deploy`, say) may run when that is
