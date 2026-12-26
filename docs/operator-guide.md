@@ -14,9 +14,9 @@ up", at the end.
 The host must meet the requirements in `docs/deployment-host.md`: Linux
 with Docker and Swarm, the firewall, the ports, the address and outbound
 access.
-Beyond Docker and the host's two jobs, nothing is installed on the host:
-every command is the
-deployer image's, and the deployer is the standard way in. The scripts in a
+Beyond Docker, the host's two jobs and the `age` that the backup needs,
+nothing is installed on the host: every command is the deployer image's, and
+the deployer is the standard way in. The scripts in a
 checkout serve local staging, and emergencies (see "Deploy images built
 elsewhere"). Define it once in the shell (or in the shell's profile):
 
@@ -137,7 +137,7 @@ Start with `status`. Then:
 | A deploy fails naming Caddy with Caddy's error | Caddy refused the new configuration and still serves the old one. Fix it in a new version. |
 | `docker service ps nommie-staging_<service>` shows a task that ended with exit code 137, or Postgres's log says a process was terminated by signal 9 | The service probably reached its memory limit. It has started again by itself; if it recurs, raise the limit in its stack file in a new version. ([When a service reaches its memory limit](deployment.md#when-a-service-reaches-its-memory-limit)) |
 | A deploy fails naming `nommie-staging_postgres`, before the migration | Swarm has put Postgres back as it was and nothing else changed. Read `docker service logs nommie-staging_postgres`, fix in a new version. ([A deploy](deployment.md#a-deploy)) |
-| A deploy is refused because the lock is held | Another deploy is running: wait. If none is (one was killed, or the host lost power), `deployer unlock staging`. ([The lock](deployment.md#the-lock)) |
+| A deploy is refused because the lock is held | Another deploy is running: wait. If none is (one was killed, or the host lost power), `deployer unlock staging`. ([The locks](deployment.md#the-locks)) |
 | A deploy is refused, and names a version to deploy first | The new version's database could not serve the one running. Deploy a version from the one named onwards, then this one. ([What a deploy refuses](deployment.md#what-a-deploy-refuses)) |
 | A deploy is refused, and names a version to deploy instead | The rollback goes too far back for the database: deploy a version from the one named onwards. |
 | A deploy is refused, and says to start again with a new database | Before go-live, an earlier migration was changed: see "Start again with a new database" below. |
@@ -540,9 +540,3 @@ On a new production host, confirm once, before the site is relied on:
 - with polling on, that a new version is deployed by itself, and the site
   stays up meanwhile unless Caddy is replaced;
 - that an update that fails is rolled back by itself.
-
-## Elsewhere
-
-- How it all works: `docs/deployment.md`.
-- Monitoring and its logs: `docs/monitoring.md`.
-- What the host must provide, and its own jobs: `docs/deployment-host.md`.
