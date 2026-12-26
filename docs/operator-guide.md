@@ -401,6 +401,32 @@ docker run --rm -i -v /var/run/docker.sock:/var/run/docker.sock \
    in. Port 80 may be forwarded too, for the redirect to https. On the
    development machine, ports 8443 and 8091 are never forwarded: local
    staging's fake provider signs in anyone.
+7. Callers' real addresses reach the host's port 443, since the rate limits
+   count by address. Docker Desktop hides them, so there this step is left
+   out. Start a stock Caddy that answers with the address it sees:
+
+   ```
+   docker service create --name address-check \
+     --publish mode=host,published=443,target=8080 \
+     caddy:2 caddy respond --listen :8080 --body '{http.request.remote.host}'
+   ```
+
+   Call it from another machine on the host's network, then from the
+   internet:
+
+   ```
+   curl http://<the host's address>:443/
+   ```
+
+   Each call answers with the caller's own address. If one answers with
+   another, such as the router's or Docker's, do not deploy: a router that
+   proxies the port must forward it instead. If the router is not the cause,
+   Caddy has to run outside Swarm, in front of the stack, which needs
+   building first. Either way, remove the check:
+
+   ```
+   docker service rm address-check
+   ```
 
 Then deploy the first version:
 
@@ -413,6 +439,14 @@ From then on `deployer` runs the deployer of the version deployed.
 To turn polling on, store the values with `SITE_DEPLOYS=poll` before that
 deploy, which starts the poller, and `resume` after it. ([The values](public-environments.md#the-values),
 [Secrets](deployment.md#secrets), [Polling](public-environments.md#polling))
+
+On a new production host, confirm once, before the site is relied on:
+
+- one emergency deploy, of images built on another machine ("Deploy images
+  built elsewhere");
+- with polling on, that a new version is deployed by itself, and the site
+  stays up meanwhile unless Caddy is replaced;
+- that an update that fails is rolled back by itself.
 
 ## Elsewhere
 

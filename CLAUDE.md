@@ -55,8 +55,9 @@ Nommie is a four-player trick-taking card game for the web, with AI players.
   unit: what comes next, the open points to raise and the latest
   measurements, as `.claude/rules/docs.md` says; a trap learned the hard way
   goes where that file says. `docs/open-work.md` holds the agreed work and
-  the ideas not agreed, and `docs/open-work-ai.md` the AI players'. Do not
-  plan the next unit: that is its own design's task.
+  the ideas not agreed, `docs/open-work-ai.md` the AI players' and
+  `docs/open-work-monitoring.md` monitoring's. Do not plan the next unit:
+  that is its own design's task.
 - Then stop, with every change uncommitted in the working tree, and
   summarise it. The diff is reviewed in the editor. Do not commit, push or
   open a pull request before approval.
