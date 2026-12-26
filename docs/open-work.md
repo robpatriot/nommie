@@ -203,31 +203,6 @@ Set aside, and not reopened without asking:
   would have to agree, and it changes how images are made, which needs an
   ADR.
 
-### Front end points to raise
-
-- The strip's pixel sizes (`SPACING` in `web/src/table/layout.ts`) assume
-  the default root font size of 16 px. Its button and note stretch to the
-  strip, so their text fits up to a root size of about 20 px. Following a
-  larger font exactly would mean passing the root font size to the layout.
-
-### Proving the worktree scripts
-
-`scripts/worktree` and `scripts/pr` have no automated tests; both are
-checked by hand in a scratch clone with a bare repository as its origin and
-a stand-in for `gh` on the path. Not yet exercised:
-
-- `clean` removing a merged worktree that holds `testdata/rapid/` files.
-- `clean --dry-run` listing the databases of a worktree whose pull request
-  has merged.
-- Against GitHub: deleting a branch GitHub left behind, and the conflict
-  flow. To rehearse the conflict flow: open a throwaway pull request from a
-  stream cut before another merged and changing the same line; confirm
-  `scripts/worktree list` shows the conflict, merge `origin/main` in, then
-  close it unmerged and confirm `clean` refuses it.
-- Setup's copy of local agent settings.
-- Whether the cloud proxy's route sets GitHub's own automatic merge, which
-  `scripts/pr` reads to know a merge is set.
-
 ### The Claude Code setup
 
 Each stage is built when its trigger occurs, not before.

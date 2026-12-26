@@ -40,6 +40,10 @@ Docker; `--unit` is the quick run. A tier with no runner yet is left out of
 such a run, and exits 3 only when named; `scripts/test --help` gives the
 exit codes.
 
+`scripts/worktree` and `scripts/pr` have no automated tests. Check a change
+to either by hand, in a scratch clone with a bare repository as its origin
+and a stand-in for `gh` on the path.
+
 ## End to end
 - The area `e2e` is the whole app as deployed, tested from outside. It runs
   against local staging (`docs/deployment.md`), and has five parts:
