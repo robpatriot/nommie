@@ -1,6 +1,6 @@
 # 46. CI publishes the images it tested, and a published image is the proof that CI passed
 
-Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-22; amended on 2026-12-23; amended on 2026-12-24; amended on 2026-12-25
+Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-22; amended on 2026-12-23; amended on 2026-12-24; amended on 2026-12-25; amended on 2026-12-26
 
 ## Context
 A public environment built its images on the host from the tagged commit,
@@ -29,9 +29,13 @@ round it for when the API was down.
   fail when it differs, so what is tested and what is published are the file
   that was built.
 - `staging-build` restores its Go cache from the Actions cache on a push as
-  on a pull request, and `release-test` restores the same one. The images
-  compile inside Docker and do not use the runner's cache; `sqlc`, which
-  finds the versions their schema serves, does.
+  on a pull request, and `release-test`, `release-publishing` and `monitoring`
+  restore the same one. The images' Go programs are compiled from it, outside
+  Docker, and copied into the images; so is `sqlc`, which finds the versions
+  their schema serves.
+- `scripts/build-images` compiles the same way on every machine, with the
+  compiler `go.mod` names and with settings of its own, so that a commit gives
+  the same programs on every machine of one architecture.
 - On a push, `staging-build` takes Caddy's image from the registry, under
   the tag of its Dockerfile's hash, and builds it when the pull fails. Pull requests, which publish
   nothing, keep Caddy's image in the cache, as do `release-test` and
@@ -79,11 +83,20 @@ round it for when the API was down.
 - **Building Caddy on every push.** It adds about a minute, and tests a
   build that may differ from the published image, which `publish` leaves in
   place.
+- **Compiling the Go programs inside Docker.** Each run would pull the Go
+  image and compile from an empty cache, and both staging jobs wait for that.
+- **Compiling them from the Go cache on pull requests alone.** What is
+  published would be built another way than what the pull request tested.
 - **Asking Docker whether an image is published.** Its commands tell
   absent from unreachable only in the wording of their errors; the scripts
   ask the registry's API with curl.
 
 ## Consequences
+- What is published is compiled in part from packages an earlier run on `main`
+  saved, and Go does not check a cached package again. A job compromised on
+  `main` could alter that cache. A pull request cannot: its cache serves that
+  pull request alone.
+- A machine that builds the images needs Go.
 - A commit that changed documents alone has no images, and cannot be
   deployed to a public environment: tag the commit that changed code.
 - A version tagged before its commit's images are published fails in the

@@ -361,7 +361,7 @@ When: the registry or GitHub cannot serve the images.
 
 The images are built under the names the registry would give them, put on
 the host, and deployed by that commit's deployer, which then pulls nothing.
-Use any machine with Docker and a clean checkout of the commit to deploy,
+Use any machine with Docker, Go and a clean checkout of the commit to deploy,
 in its top folder.
 
 1. Build the images. The script prints their tag, the commit's id, as its

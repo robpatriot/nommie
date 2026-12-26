@@ -1,6 +1,2 @@
-# Only what the Go build needs reaches the builder.
+# The image copies nothing from the repository.
 *
-!go.mod
-!go.sum
-!cmd
-!internal

@@ -81,11 +81,9 @@ release sooner, and the gain ends where the next job to end takes over.
   Read the tag from `docker service inspect nommie-local_backend`.
 - **A changed deploy without a rebuild:** `docker tag` the four images
   under a new tag and deploy that tag. Remove the tags afterwards.
-- **Cold builds:** `--no-cache` gives each build an empty cache mount of
-  its own, so it cannot time builds that share a cache. Time those
-  without it: give the mounts fresh ids, the same in every Dockerfile
-  that shares them, and change an `ENV` line after the first `FROM` so
-  that the steps run again.
-- **Machine state:** stale BuildKit cache mounts hold only disk space;
-  `docker builder prune` clears them, along with the rest of the build
-  cache.
+- **Cold builds:** `scripts/build-images` compiles the Go programs from this
+  machine's Go cache. Give it an empty one with `GOCACHE=$(mktemp -d)`; the
+  modules stay cached. `docker buildx build --no-cache` covers the rest of an
+  image, and not the Go programs.
+- **Machine state:** `docker builder prune` clears Docker's build cache, which
+  holds only disk space.

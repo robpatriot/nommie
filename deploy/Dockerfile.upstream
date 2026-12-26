@@ -13,5 +13,10 @@ FROM grafana/logcli:3.7.11@sha256:b8a8b85ae2c00942a55af065e0c8e38c57f05f868966b7
 FROM grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74 AS alloy
 FROM grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2 AS grafana
 
+# Nothing runs this one. It is listed so that Dependabot proposes each new
+# version of Go, which it does not for go.mod's go line: the version that
+# compiles the programs. scripts/check-images fails until the two match.
+FROM golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS golang
+
 # The scanner of scripts/scan-images. No environment runs it.
 FROM aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 AS trivy

@@ -21,6 +21,10 @@
 # The versions are origin's tags, so a build of either image needs origin,
 # and fails without it unless told --tags-as-held.
 #
+# The Go programs are compiled here, outside Docker, with this machine's Go and
+# its caches, and copied into the images. The compiler is the version go.mod
+# names, which go fetches if this machine has another.
+#
 # An image whose tag is already on the machine is not built again: one
 # tagged with a commit was built from that commit, so a new build could only
 # differ from what ran. A checkout with uncommitted changes, or an untracked
@@ -115,8 +119,42 @@ if [ ${#targets[@]} -gt 0 ]; then
       ;;
   esac
   echo "build-images: building ${targets[*]} at $tag" >&2
-  IMAGE_PREFIX=$prefix IMAGE_TAG=$tag COMMIT_TIME=$commit_time SERVES_FROM=$serves_from TAGS_AS_HELD=$tags_as_held CADDY_TAG=$caddy_tag PNPM_VERSION=$pnpm_version \
-    docker buildx bake --file deploy/images.hcl "${targets[@]}" >&2
+
+  go_version=$(awk '$1 == "go" { print $2; exit }' go.mod)
+  binaries=$(mktemp -d)
+  trap 'rm -rf "$binaries"' EXIT
+  mkdir "$binaries/backend" "$binaries/fakeidp"
+  # Where this machine keeps and fetches things, by the environment or by
+  # `go env -w`, which GOENV=off below would hide. Read outside the checkout,
+  # so that go.mod starts no other toolchain.
+  places=$(cd / && GOWORK=off GOEXPERIMENT= GOFLAGS= go env GOCACHE GOMODCACHE GOPATH GOPROXY)
+  { read -r gocache; read -r gomodcache; read -r gopath; read -r goproxy; } <<<"$places"
+  # go_build ARGS... compiles with these settings, whatever the environment and
+  # `go env -w` say, so that a commit gives the same programs on any machine.
+  # Without -buildvcs=false they would also carry the state of the checkout.
+  go_build() {
+    env GOCACHE="$gocache" GOMODCACHE="$gomodcache" GOPATH="$gopath" GOPROXY="$goproxy" \
+      GOENV=off GOFLAGS= GOWORK=off GOEXPERIMENT= GOFIPS140=off \
+      GOTOOLCHAIN="go$go_version" CGO_ENABLED=0 GOOS=linux GOARCH= GOAMD64=v1 GOARM64= \
+      go build -trimpath -buildvcs=false "$@" >&2
+  }
+  for target in "${targets[@]}"; do
+    case "$target" in
+      backend)
+        # The image's tag, which the server reports as its commit, and the
+        # record of the versions its schema serves, which the migration writes
+        # into the database. The linker ignores a setting in a program without
+        # the variable. cmd/fakeidp is never built here: it signs in anyone.
+        go_build -ldflags "-X main.commit=$tag -X main.commitTime=$commit_time -X 'main.servesFrom=$serves_from' -X main.tagsAsHeld=$tags_as_held" \
+          -o "$binaries/backend/" ./cmd/server ./cmd/migrate ./cmd/healthcheck
+        ;;
+      fakeidp) go_build -o "$binaries/fakeidp/" ./cmd/fakeidp ;;
+    esac
+  done
+
+  # Bake reads a folder outside the one it runs in only when told that it may.
+  GO_BINARIES=$binaries IMAGE_PREFIX=$prefix IMAGE_TAG=$tag COMMIT_TIME=$commit_time SERVES_FROM=$serves_from TAGS_AS_HELD=$tags_as_held CADDY_TAG=$caddy_tag PNPM_VERSION=$pnpm_version \
+    docker buildx bake --allow="fs.read=$binaries" --file deploy/images.hcl "${targets[@]}" >&2
 fi
 
 echo "$tag"

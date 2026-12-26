@@ -22,8 +22,8 @@ version, in `.nvmrc` and `deploy/Dockerfile.frontend`. Update them by hand.
 
 ## Updates and vulnerabilities
 
-- Dependabot's pull request for Go changes the Dockerfiles alone and fails the
-  lint. Change the `go` line of `go.mod` on its branch to match.
+- Dependabot's pull request for Go changes `deploy/Dockerfile.upstream` alone
+  and fails the lint. Change the `go` line of `go.mod` on its branch to match.
 - `scripts/vuln` checks the Go and npm dependencies, and a pull request must
   pass it. `scripts/scan-images` checks the images, daily and after each merge
   (`.github/workflows/scan.yml`), and blocks nothing.
@@ -178,7 +178,8 @@ Playwright's headless shell is at
   push to `main` saves the Go caches of the `lint`, `backend-unit`,
   `backend-integration` and `staging-build` jobs, a cache each, under its
   commit, and every run restores the newest for the present `go.sum`.
-  `release-test` restores `staging-build`'s and saves none.
+  `release-test`, `release-publishing` and `monitoring`, which build the
+  images too, restore `staging-build`'s and save none.
   If one of those jobs takes minutes again, check with `gh cache list` that
   `main` holds a recent `go-lint-…`, `go-backend-unit-…`,
   `go-backend-integration-…` or `go-staging-build-…` before looking at the

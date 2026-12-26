@@ -312,10 +312,10 @@ jobs:
           go-version-file: go.mod
           # A cache of its own: see the lint job.
           cache: false
-      # The newest Go cache a push to main saved: see the lint job. A push
-      # restores it too, though its images are published. The images compile
-      # inside Docker and do not use the runner's cache; sqlc, which finds the
-      # versions their schema serves, does.
+      # The newest Go cache a push to main saved: see the lint job. The images'
+      # programs are compiled from it, and so is sqlc, which finds the versions
+      # their schema serves. A push restores it too, though its images are
+      # published.
       - if: steps.scope.outputs.docs_only != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -507,8 +507,16 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          # No cache: see the lint job.
+          # setup-go's own cache is off: see the lint job.
           cache: false
+      # The Go cache staging-build saves: see release-test.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-staging-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: go-staging-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-
       - run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
       # Caddy's image, as the staging-build job keeps it. That job saves it.
       - id: caddy-image
@@ -560,8 +568,8 @@ jobs:
           go-version-file: go.mod
           # setup-go's own cache is off: see the lint job.
           cache: false
-      # The Go cache staging-build saves, which holds sqlc: this job builds
-      # the same images. It saves none of its own, to spare the repository's
+      # The Go cache staging-build saves, which holds the images' programs and
+      # sqlc: this job builds the same images. It saves none of its own, to spare the repository's
       # cache space.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -600,8 +608,16 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          # No cache: see the lint job.
+          # setup-go's own cache is off: see the lint job.
           cache: false
+      # The Go cache staging-build saves: see release-test.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-staging-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: go-staging-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-
       - run: scripts/test e2e --publishing
 
   # Publishes the images staging-build made and the staging jobs tested,

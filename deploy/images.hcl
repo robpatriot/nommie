@@ -12,6 +12,9 @@ variable "COMMIT_TIME" {}
 variable "SERVES_FROM" {}
 variable "TAGS_AS_HELD" {}
 variable "PNPM_VERSION" {}
+# The folder of compiled Go programs: backend/ and fakeidp/, each with what
+# its image holds and nothing else.
+variable "GO_BINARIES" {}
 variable "CADDY_TAG" {}
 # Empty for local images; the registry prefix, ending in a slash, for the
 # names a public environment runs. The fake provider is local alone.
@@ -22,8 +25,9 @@ variable "IMAGE_PREFIX" {}
 # whichever builder is in use.
 target "backend" {
   context    = "."
+  contexts   = { binaries = "${GO_BINARIES}/backend" }
   dockerfile = "deploy/Dockerfile.backend"
-  args       = { COMMIT = IMAGE_TAG, COMMIT_TIME = COMMIT_TIME, SERVES_FROM = SERVES_FROM, TAGS_AS_HELD = TAGS_AS_HELD }
+  args       = { COMMIT_TIME = COMMIT_TIME, SERVES_FROM = SERVES_FROM, TAGS_AS_HELD = TAGS_AS_HELD }
   tags       = ["${IMAGE_PREFIX}nommie-backend:${IMAGE_TAG}"]
   output     = ["type=docker"]
 }
@@ -40,6 +44,7 @@ target "deployer" {
 
 target "fakeidp" {
   context    = "."
+  contexts   = { binaries = "${GO_BINARIES}/fakeidp" }
   dockerfile = "deploy/Dockerfile.fakeidp"
   tags       = ["nommie-fakeidp:${IMAGE_TAG}"]
   output     = ["type=docker"]
