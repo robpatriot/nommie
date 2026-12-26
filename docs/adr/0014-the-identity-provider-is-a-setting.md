@@ -1,6 +1,6 @@
 # 14. The identity provider is a setting, and a fake one serves development and tests
 
-Status: accepted, on 2026-12-13
+Status: accepted, on 2026-12-13; amended on 2026-12-26
 
 ## Context
 Sign-in needs an identity provider. Development and tests cannot use
@@ -16,7 +16,8 @@ server holds one sign-in flow and no code for development or tests.
   provider that vouches for whoever it is told to.
 - Two guards keep it out of production. The server accepts a plain-http
   issuer only when its own public address is on the same machine, and
-  the fake provider listens on the loopback address only.
+  the fake provider listens on the loopback address only, unless told
+  otherwise for a container that serves a site on that machine.
 - A lint rule keeps the fake provider out of the server's code.
 - The server contacts the provider on the first sign-in, not at
   start-up.

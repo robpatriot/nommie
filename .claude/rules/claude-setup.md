@@ -44,5 +44,3 @@ Check again before relying on them.
   to the project root; a leading `/` anchors one there.
 - A subagent's `tools` field takes bare tool names. Limiting Bash to
   certain commands needs a `PreToolUse` hook in the agent's definition.
-- A new agent file became usable within the same session, but not at once:
-  the first attempt to call it, moments after it was written, failed.

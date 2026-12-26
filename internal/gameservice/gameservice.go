@@ -696,7 +696,8 @@ func hostMayRename(state engine.State, player engine.PlayerID) (engine.PlayerID,
 // first, and only a deletion it refuses is an admin's, which is recorded in
 // the audit log in the same transaction. An admin deleting their own game
 // as its host is not recorded: the log holds what the admin role alone
-// made possible.
+// made possible. A separate call for admins would leave the page to choose
+// between the two, and the record to depend on which it chose.
 func (s *Service) Delete(ctx context.Context, id storage.GameID, player engine.PlayerID, version int64, at time.Time) (Change, error) {
 	var waited []engine.PlayerID
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {

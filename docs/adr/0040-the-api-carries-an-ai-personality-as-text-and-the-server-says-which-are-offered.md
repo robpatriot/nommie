@@ -1,6 +1,6 @@
 # 40. The API carries an AI personality as text, and the server says which are offered
 
-Status: accepted, on 2026-12-14
+Status: accepted, on 2026-12-14; amended on 2026-12-26
 
 ## Context
 The API named each AI personality as a value of the enum `AiPersonality`.
@@ -27,8 +27,6 @@ offer, and the page already shows a seat whose player it cannot name.
   a translation of it is wanted, as the message `setup.ai.names.<label>`,
   and shows the server's name where there is none.
 - Difficulty stays an enum: its three values are fixed.
-- Record 37 named the API's value `AI_PERSONALITY_RECKONER`, which no
-  longer exists. The rest of record 37 stands.
 
 ## Alternatives rejected
 - **Keeping the enum and generating the rest from it.** The page would
@@ -48,8 +46,7 @@ offer, and the page already shows a seat whose player it cannot name.
   pregame there is no list to look in.
 - **A new field beside the old one, with the old number reserved,** to pass
   Buf's comparison with `main`. It leaves an awkward name and reserved
-  fields for good, to protect pages that were never deployed. The
-  comparison is off until go-live instead.
+  fields for good, to protect pages that were never deployed.
 
 ## Consequences
 - A personality is added by its package under `internal/ai` and one entry
@@ -60,6 +57,3 @@ offer, and the page already shows a seat whose player it cannot name.
   `personality`.
 - A name that is a word of the language needs a message in all five
   message files to be translated; a proper name needs none.
-- Changing a field's type in place broke the comparison of the definitions
-  with `main`. It is restored at go-live, after which such a change needs a
-  new field.

@@ -142,7 +142,7 @@ Programs, in `cmd/`:
 | Program | What it is |
 |---|---|
 | `cmd/server` | The server. `main.go` builds every part and owns shutdown |
-| `cmd/migrate` | Applies the schema, as its owner, records which versions it serves (`docs/schema.md`), then gives the restricted role the backends connect as its password and its rights |
+| `cmd/migrate` | Applies the schema, as its owner, records which versions it serves, then gives the restricted role the backends connect as its password and its rights |
 | `cmd/healthcheck` | Asks a server whether it is ready, for the container health check of an image with no shell |
 | `cmd/fakeidp` | A fake identity provider for development, tests and local staging |
 | `cmd/simulator` | Plays AI-only games in memory to compare players |
@@ -177,6 +177,7 @@ Go packages, in `internal/`, from the rules outwards:
 | `simulator` | The simulator's games and records |
 | `fakeidp`, `testdb`, `storage/storagetest` | Test support: the fake identity provider, per-test databases, stored games brought to a late point of play or copied from the fixture game |
 | `stagingcheck` | The staging check: tests of local staging as a whole |
+| `deployscripts` | Tests of the scripts in `deploy/scripts` and of the checks in `scripts` |
 | `gen` | Generated from `proto/`; never edited |
 
 The front end, in `web/src/`:
@@ -190,6 +191,8 @@ The front end, in `web/src/`:
 | `lobby` | The lobby page, at `/`, and its Join, Rejoin and Delete |
 | `history` | A person's finished games: their rows and the history page at `/history` |
 | `admin` | The admin pages: the users, granting and revoking the admin role, the audit log, the last deploy's report |
+| `settings` | A person's settings and their page |
+| `guide` | The player guide |
 | `paging` | Lists fetched a page at a time, and their "Show more" |
 | `dialog` | The modal dialogs pages share |
 | `table` | Drawing the table, and its layout, calculated from the size available |
@@ -197,6 +200,7 @@ The front end, in `web/src/`:
 | `i18n` | Locales and message files; every word on screen comes from these |
 | `styles` | Design tokens and global styles |
 | `test` | The fake server, fake clock and helpers tests share |
+| `build` | Stamps the page with its build id, for the build and the check of it |
 | `dev` | Development-only pages, kept out of the production build |
 | `gen` | Generated from `proto/`; never edited |
 
@@ -212,7 +216,8 @@ environment (`docs/deployment.md`) and monitoring's stack
 - **A rule of play or of the table:** `internal/engine` alone, with its
   specification tests. `docs/game-rules.md` is the specification of play and
   `docs/table-rules.md` that of the table.
-  If the page or an AI needs to know the outcome, add it to the view.
+  If the page or an AI needs to know the outcome, add it to the view. The
+  player guide's `guide` messages describe the rules too, in every language.
 - **An action on a game:** the call in `proto/nommie/v1/game_service.proto`,
   then `scripts/generate`; a handler in `internal/api/game.go` going through
   `move` or `changeTable`, which announce the change and trigger AI moves
@@ -230,9 +235,14 @@ environment (`docs/deployment.md`) and monitoring's stack
   and change the loader and writer. A query of the loader is also added to
   the batch in `internal/storage/fetch.go`, and takes the game's id alone. Then `just db-reset` rebuilds the
   development database; the test databases are rebuilt on every run. A stored value derived from a rule must
-  be checked by the replay test (`internal/storage/derived_test.go`). Once
-  the schema is frozen at go-live, removing a table or a column waits a
-  release (`docs/schema.md`).
+  be checked by the replay test (`internal/storage/derived_test.go`).
+- **Removing from the schema** once it is frozen at go-live waits a release:
+  the old backend runs on the new schema during a deploy, so the version
+  already deployed must have stopped using what goes.
+  `scripts/check-removals` checks this. Review must catch what it cannot
+  see: a column whose type changes, a `NOT NULL` column added with no
+  default, an enum that loses a value or is replaced, and a column that
+  keeps its name and changes its meaning.
 - **A stream:** its logic in a package of its own beside the existing
   three, free of the transport; the shared pieces from `internal/liveness`;
   a thin handler in `internal/api`. In the page, a live object in
@@ -266,26 +276,19 @@ The back end uses a library for each job:
 | The rules of the table | `docs/table-rules.md` |
 | Calls, errors and rate limits | `docs/api.md` |
 | Announcements, streams and shutdown | `docs/live-updates.md` |
-| AI moves on the server | `docs/ai-turns.md` |
 | Sign-in and sessions | `docs/sign-in.md` |
 | The simulator | `docs/simulator.md` |
 | The front end's structure | `docs/web-app.md` |
 | Streams in the page | `docs/live-state.md` |
 | The lobby | `docs/lobby.md` |
-| Finished games: the lobby's panel and the history page | `docs/history.md` |
-| The admin pages | `docs/admin.md` |
 | The game room | `docs/game-room.md` |
 | A person's settings in the page | `docs/settings.md` |
-| The player guide | `docs/guide.md` |
 | The table's layout | `docs/table-layout.md` |
 | Tests | `docs/testing.md` |
 | Worktrees | `docs/worktrees.md` |
 | How every environment runs: the images, the stacks and a deploy | `docs/deployment.md` |
-| What a public environment adds: settings, versions, polling, publishing | `docs/public-environments.md` |
 | Running a public environment, task by task | `docs/operator-guide.md` |
 | What a host must provide to run the stack, and its own jobs | `docs/deployment-host.md` |
-| Changing the schema without breaking the versions around it | `docs/schema.md` |
 | Pinned tools, the machines the work runs on, CI and the repository on GitHub | `docs/development.md` |
 | How to measure where a test run's time goes, and ideas for shortening it | `docs/test-speed.md` |
-| A guided tour of the code | `docs/walkthrough.md` |
 | Why the lasting choices were made | `docs/adr/` |

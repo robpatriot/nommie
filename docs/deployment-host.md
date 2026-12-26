@@ -8,7 +8,7 @@ ends with the jobs set up on it.
 ## What the host provides
 
 - **Linux with Docker,** with Swarm on and kept to the host by the
-  `docker swarm init` in `docs/deployment.md`. Swarm changes the Docker
+  `docker swarm init` of "Setting up" in `docs/operator-guide.md`. Swarm changes the Docker
   daemon for everything on the host, not only for Nommie.
 - **An x86_64 processor,** which CI builds the published images for.
 - **Security updates,** for the operating system and for Docker, installed
@@ -22,14 +22,12 @@ ends with the jobs set up on it.
   key is guarded as root's.
 - **A firewall that drops UDP port 4789 from outside,** the one port that
   needs it ("Ports", below).
-- **`"no-new-privileges": true` in Docker's `daemon.json`.** Swarm cannot
-  set it for a service, and it stops a process gaining rights it did not
-  start with. There it is the default of every container on the host,
-  Nommie's or not. The backend, Caddy, Postgres, the migration and the
+- **`"no-new-privileges": true` in Docker's `daemon.json`,** since Swarm
+  cannot set it for a service. It applies to every container on the host. The backend, Caddy, Postgres, the migration and the
   publish step have run with it on; the poller and monitoring's services
   have not been tried with it.
 - **4 GB of memory for the stacks.** It covers the main stack's limits
-  (`docs/deployment.md`, "What a container may do") with one backend, a second
+  (set in the stack files under `deploy/`) with one backend, a second
   one while a deploy replaces it, and monitoring's. A host with less can run
   out before any service reaches its own limit. Each further backend adds its
   limit.
@@ -44,13 +42,9 @@ ends with the jobs set up on it.
   must deliver them unchanged, so a router forwards the ports rather than
   proxying them. "Setting up" in `docs/operator-guide.md` checks it. Port 80
   only redirects to HTTPS.
-- **Outbound connections from the site's address, or a record set by
-  hand.** With `SITE_DNS_RECORD=dynamic`, Caddy's dynamic DNS plugin sets
-  the site's record to the address the host's outbound connections come
-  from, so a host that sends them from any other address has its site
-  pointed there. With `manual`, the plugin changes nothing and the record
-  at Cloudflare is set by hand, for a host whose address is fixed or whose
-  outbound connections leave from another one.
+- **Outbound connections from the site's address,** or
+  `SITE_DNS_RECORD=manual`. With `dynamic`, Caddy sets the site's record to
+  the address the host's outbound connections come from.
 - **A weekly job that deletes old images.** Docker keeps every image a
   deploy pulls, on the disk Postgres writes to, and nothing in the stacks
   deletes them ("Delete old images each week", below).
@@ -70,8 +64,6 @@ it. Only 4789 needs the firewall.
 
 - **80 and 443, on TCP:** Caddy's.
   - *Covered:* open on purpose, the site itself.
-- **UDP 443:** HTTP/3.
-  - *Covered:* Caddy serves no HTTP/3, and no stack publishes the port.
 - **4789/udp:** Swarm's overlay traffic (VXLAN). It listens on every
   address, whatever `docker swarm init` is given.
   - *Covered:* the firewall drops it from outside. It is an ordinary
@@ -79,13 +71,10 @@ it. Only 4789 needs the firewall.
 - **2377/tcp, and 7946 on TCP and UDP:** Swarm's management and its
   nodes' gossip.
   - *Covered:* they listen on loopback alone, as the `init` asks.
-- **IP protocol 50 (ESP):** the traffic of encrypted overlay networks.
-  - *Covered:* no stack's network is encrypted, so Swarm sends and
-    accepts none.
 - **Docker's API:** Docker's own, not Nommie's, which needs no remote
   API. A daemon set to listen on TCP gives root on the host to whoever
-  reaches it. A deploy from another machine reaches the socket over SSH
-  ("What the host may offer", below).
+  reaches it. A deploy from another machine reaches the socket over SSH,
+  with `DOCKER_HOST=ssh://<host>`.
   - *Covered:* Docker keeps it on its Unix socket unless told otherwise.
     To check, `sudo ss -ltnp | grep dockerd` shows what the daemon listens
     on over TCP: Swarm's 2377 and 7946 on `127.0.0.1`, and nothing on 2375
@@ -100,26 +89,9 @@ outside, and close anything else in front of the host, at the router or the
 provider's firewall, or in Docker's `DOCKER-USER` chain. Check from another
 machine, not from the host.
 
-## What the host is not asked for
-
-- Nothing installed outside Docker but the two jobs above and `age`, which
-  encrypts the backups. The deployer and the poller are containers.
-- No inbound call to deploy. The poller asks the registry; nothing calls
-  the host.
-- No dynamic DNS of its own. A host whose public address changes needs
-  nothing more with `SITE_DNS_RECORD=dynamic`: Caddy's dynamic DNS plugin,
-  above, follows it.
-- CI holds no credential that can change an environment, and no CI job runs
-  on the host or connects to its Docker. The host pulls its own deploys.
-
-## What the host may offer
-
-- **Automatic deploys.** A host that allows them runs the poller. One that
-  refuses them runs none, and every deploy is started by hand.
-- **SSH.** It lets a deploy be started from another machine, with
-  `DOCKER_HOST=ssh://<host>`, and images built elsewhere be copied in when
-  the registry cannot serve them (`docs/operator-guide.md`, "Deploy images
-  built elsewhere"). Without it, every deploy is started on the host.
+Nothing else is installed on the host but the two jobs above and `age`, which
+encrypts the backups. The host pulls its own deploys: nothing calls it, and
+CI holds no credential that can change an environment.
 
 ## Trust
 

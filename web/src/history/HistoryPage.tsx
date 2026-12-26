@@ -12,7 +12,8 @@ const PAGE_SIZE = 20;
 /**
  * Every finished game the person played in, at `/history`, newest first,
  * twenty at a time: "Show more" adds the next twenty below and goes when
- * none are left.
+ * none are left. It has no search: the server offers none, and filtering
+ * only the games loaded would mislead.
  */
 export function HistoryPage() {
   const t = useTranslations();

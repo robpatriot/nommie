@@ -6,9 +6,8 @@ in `docs/monitoring.md`.
 
 ## Where monitoring stands
 
-Monitoring is half built. All of it, Loki and Alloy as much as Grafana,
-runs on local staging alone, and no public environment starts any of it
-until the work under "Agreed" is done. A point about monitoring raised
+Monitoring runs on local staging alone, and no public environment starts any
+of it until the work under "Agreed" is done. A point about monitoring raised
 meanwhile is added to this file, not fixed alone.
 
 Grafana's purpose is to see what public staging does day to day, and to
@@ -35,7 +34,7 @@ The design settles:
 - whether the network Grafana shares with Caddy goes or becomes `internal`,
   on local staging too. It is Grafana's one way out of Docker;
 - what then becomes of `deploy/grafana-site.public`, what
-  `docs/deployment.md` says of it, and record 63 in `docs/adr/`, all of
+  `docs/deployment.md` says of it, and record 72 in `docs/adr/`, all of
   which expect a public environment to serve Grafana.
 
 Rejected, not to reopen without asking:
@@ -57,10 +56,6 @@ as well is decided from the measurement `docs/monitoring.md` asks for under
 "What is kept".
 
 ## Future ideas
-
-Logs are the only observability: structured, one line per request,
-carrying the trace id, and gathered by Alloy into Loki
-(`docs/monitoring.md`).
 
 - **External monitoring.** An uptime check and a receiver for a heartbeat from
   the nightly backup (`docs/deployment-host.md`), without which a backup that
@@ -103,5 +98,7 @@ carrying the trace id, and gathered by Alloy into Loki
   secrets included, from any container. `wollomatic/socket-proxy` matches
   each method against an anchored pattern; Tecnativa's
   `docker-socket-proxy` matches by prefix, which is that trap.
-  It waits until Alloy is to accept connections, as for traces
-  (`docs/adr/0061-alloy-reads-logs-through-the-docker-socket.md`).
+  It waits until Alloy is to accept connections, as for traces. Until then
+  nothing but Loki can reach Alloy, and the proxy would be a third-party
+  image holding the same socket, which the poller holds directly in any
+  case.

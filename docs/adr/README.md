@@ -52,8 +52,10 @@ What this makes easy, what it makes hard, and what it rules out.
   2026-03-01`. Git history keeps the earlier wording. Amend when the
   decision is extended or adjusted and its record still answers the same
   question.
-- A superseded record is replaced by a new one, and the old one's status
-  becomes "superseded by" with the new record's number. Supersede when the
-  decision is reversed or replaced by a different one.
+- A record is superseded by a new one when its decision is reversed or
+  replaced by a different one. The new record carries over what still holds,
+  the rejected alternatives above all, and the old one is deleted; git keeps
+  it. A record that does not meet the bar above is deleted the same way,
+  once its reason is where the code is.
 - Code and other documents do not need to cite a record. A comment states
   its rule itself.

@@ -1,6 +1,6 @@
 # 39. Each AI player is a package of its own, over a shared toolkit
 
-Status: accepted, on 2026-12-14
+Status: accepted, on 2026-12-14; amended on 2026-12-26
 
 ## Context
 More AI players are to be built beside Reckoner, each with its own
@@ -51,8 +51,7 @@ package if each player is a package of its own.
 
 ## Consequences
 - A new player is a new package, added to the framework's table of
-  players and to the players' lint rule. It cannot see another player's
-  judgement.
+  players. It cannot see another player's judgement.
 - A calculation two players both want is moved to the toolkit only if it
   judges nothing. One that judges is written in each player that wants it.
 - An internal test of a player cannot import the framework, since the

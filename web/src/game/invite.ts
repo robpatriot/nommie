@@ -1,7 +1,11 @@
 /** The parameter of a game's address that holds a locked game's code. */
 const CODE_PARAM = "code";
 
-/** The code in an address's query, or null when it has none or a blank one. */
+/**
+ * The code in an address's query, or null when it has none or a blank one.
+ * The query is read as text and not from the router, which would read a code
+ * that is valid JSON, such as a number, as that value.
+ */
 export function codeIn(search: string): string | null {
   const code = new URLSearchParams(search).get(CODE_PARAM);
   return code?.trim() ? code : null;

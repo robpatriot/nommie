@@ -1,13 +1,15 @@
 # 49. A public environment's values are stored in the swarm
 
-Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21
+Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-26
 
 ## Context
-A public environment's values, its site's name, DNS record, Google client
-and emails, were in `deploy/<environment>.env` in a checkout on the host
-(ADR 42). A deploy from the deployer's container, or from another machine,
-has no such checkout, and a host may be an external party's. The values
-are not secret: the same ones are in the backend service's settings.
+Public staging and production share one file of differences and differ only
+in values: the site's name, DNS record, Google client and emails. The
+repository is public, the name resolves to a home connection, and the
+emails are personal data. A deploy from the deployer's container, or from
+another machine, has no checkout to read them from, and a host may be an
+external party's. The values are not secret: the same ones are in the
+backend service's settings.
 
 ## Decision
 - Each public environment's values are the swarm's config
@@ -22,10 +24,15 @@ are not secret: the same ones are in the backend service's settings.
 - A value is taken literally, never run: a deploy reads it line by line
   and sets only the variables the example lists, after unsetting every
   `SITE_` variable of its own environment.
-- `public.env.example`, its variables, and the rule that only the allowlist
-  may be empty are as before.
+- Every value must be written, with no fallback. An empty allowlist lets
+  anyone sign up, so it is written as a choice.
 
 ## Alternatives rejected
+- **Committing the values, or a file for each environment.** It publishes
+  the link to a home connection and the emails, and separate files drift
+  apart.
+- **The emails in a secret.** Adding a player would mean replacing it, with
+  the site down.
 - **A file on the host.** Each run would have to mount it, a deploy from
   elsewhere would have to fetch it, and it needs a place on a host that may
   be an external party's.

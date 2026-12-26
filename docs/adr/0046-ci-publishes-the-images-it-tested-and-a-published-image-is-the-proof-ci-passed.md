@@ -50,7 +50,7 @@ round it for when the API was down.
   a tag is there before writing it and leave it if so; an answer other
   than "absent" stops them. A run repeated after a partial publish adds
   only what is missing.
-- Pushing a version's git tag adds the version, as a tag, to all three
+- Pushing a version's git tag adds the version, as a tag, to all four
   images, Caddy included (`.github/workflows/release.yml`). The backend is
   written last, for a commit and for a version, so its tag means the
   others are there.
