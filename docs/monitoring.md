@@ -13,7 +13,7 @@ stack of their own, `nommie-<environment>-monitoring`
 
 Monitoring is not finished. It runs on local staging alone: no public
 environment runs any of it, Loki and Alloy included, and none is to start
-it until the work `docs/open-work.md` lists for it is done.
+it until the work agreed in `docs/open-work-monitoring.md` is done.
 
 Monitoring is optional. No site deploy starts, waits for or checks it, and
 it takes no deploy lock, so it can be started or stopped while a deploy
@@ -150,6 +150,16 @@ Loki keeps 30 days, in every environment, set once in
 `deploy/loki-config.yaml`, and removes by age alone: there is no limit on
 the volume's size. The first time Alloy sees a container it reads that
 container's log from its start; Loki refuses lines older than a week.
+
+A week after monitoring is first started on a public environment, read the
+size of its `nommie-<environment>-monitoring_loki-data` volume:
+
+```
+docker system df -v
+```
+
+If 30 days at that rate is more than the disk can spare, the retention needs
+a decision (`docs/open-work-monitoring.md`).
 
 ## What is missing
 
