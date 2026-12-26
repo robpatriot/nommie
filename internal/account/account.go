@@ -92,8 +92,8 @@ func (s *Service) Get(ctx context.Context, id engine.PlayerID) (storage.Account,
 
 // SetDisplayName tidies the name's whitespace, stores it and returns the
 // account as it then stands. It refuses a name that is then empty or too
-// long with InvalidNameError, and one that holds a hidden character with
-// nametext.ErrHidden.
+// long with InvalidNameError, and one that nametext.Check refuses with that
+// error.
 func (s *Service) SetDisplayName(ctx context.Context, id engine.PlayerID, name string) (storage.Account, error) {
 	name = TidyName(name)
 	if n := utf8.RuneCountInString(name); n == 0 || n > MaxDisplayName {

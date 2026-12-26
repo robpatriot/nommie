@@ -454,6 +454,7 @@
     "AI_NOT_OFFERED": "Un jugador IA de esta mesa ya no está disponible. Elige otro para cada asiento marcado.",
     "TOO_MANY_GAMES": "Ya estás en {limit} partidas. Termina o elimina una antes de crear otra o unirte a otra.",
     "NAME_HIDDEN_CHARACTER": "Ese nombre tiene un carácter invisible que no podemos usar. Prueba a escribirlo en lugar de pegarlo.",
+    "NAME_STACKED_MARKS": "Ese nombre tiene demasiados acentos sobre una misma letra. Prueba con menos.",
     "INVALID_CURSOR": "Esta lista ha cambiado. Vuelve a cargarla para empezar desde el principio.",
     "NETWORK_ERROR": "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo.",
     "UNKNOWN": "Algo ha fallado.",

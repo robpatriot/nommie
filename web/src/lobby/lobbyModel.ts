@@ -68,17 +68,12 @@ function peopleOf(seats: readonly Occupant[]): string[] {
   });
 }
 
-/** The display name of the host, if a seat holds them. */
-export function hostName(game: LobbyGame): string | null {
-  for (const seat of game.seats) {
-    if (
-      seat.kind.case === "human" &&
-      seat.kind.value.userId === game.hostUserId
-    ) {
-      return seat.kind.value.displayName;
-    }
-  }
-  return null;
+/** The index of the host's seat, or -1 when no seat holds the host. */
+export function hostSeat(game: LobbyGame): number {
+  return game.seats.findIndex(
+    ({ kind }) =>
+      kind.case === "human" && kind.value.userId === game.hostUserId,
+  );
 }
 
 /** The controls a card shows. */

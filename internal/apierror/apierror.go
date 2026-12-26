@@ -91,7 +91,8 @@ func CategoryOf(code nommiev1.ErrorCode) Category {
 		return Internal
 	case nommiev1.ErrorCode_ERROR_CODE_VALIDATION_ERROR,
 		nommiev1.ErrorCode_ERROR_CODE_INVALID_CURSOR,
-		nommiev1.ErrorCode_ERROR_CODE_NAME_HIDDEN_CHARACTER:
+		nommiev1.ErrorCode_ERROR_CODE_NAME_HIDDEN_CHARACTER,
+		nommiev1.ErrorCode_ERROR_CODE_NAME_STACKED_MARKS:
 		return InvalidArgument
 	case nommiev1.ErrorCode_ERROR_CODE_GAME_NOT_FOUND,
 		nommiev1.ErrorCode_ERROR_CODE_USER_NOT_FOUND:

@@ -35,7 +35,9 @@ export function Scoreboard({
             >
               <th scope="row" className={styles.player}>
                 <PlayerName seat={seat} />
-                {seat.ai && <AiLabel ai={seat.ai} />}
+                {seat.ai && (
+                  <AiLabel ai={seat.ai} standsInFor={seat.name.standsInFor} />
+                )}
                 {seat.leading && (
                   <span className={styles.hidden}>{t("leading")}</span>
                 )}

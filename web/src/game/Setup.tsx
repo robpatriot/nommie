@@ -423,7 +423,12 @@ function SetupSeats({
                   {each.unoffered ? (
                     <UnavailableLabel />
                   ) : (
-                    each.aiPlayer && <AiLabel ai={each.aiPlayer} />
+                    each.aiPlayer && (
+                      <AiLabel
+                        ai={each.aiPlayer}
+                        standsInFor={each.name?.standsInFor}
+                      />
+                    )
                   )}
                 </p>
               </div>

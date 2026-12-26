@@ -176,6 +176,10 @@ finished games. `AdminService` holds what an admin uses to run the site:
   this, symbols such as arrows are taken for emoji. The flags of England,
   Scotland and Wales are written with hidden tags and are refused.
   `internal/nametext` holds the rule.
+- **No character of either name carries more than three combining marks,**
+  such as accents: a taller stack spills over the lines around it. A name
+  with one is refused with `NAME_STACKED_MARKS`. Marks that take a width of
+  their own do not count. `internal/nametext` holds this rule too.
 - **Renaming a game.** Only the host may rename a game, and only before it
   starts. `RenameGame` checks, in order: that a version was sent, the
   game, that the version is current, the phase (`NOT_IN_PREGAME` after the
@@ -186,7 +190,9 @@ finished games. `AdminService` holds what an admin uses to run the site:
 - **A display name** has its whitespace tidied (the ends removed, each run
   inside made one space) and then has from 1 to 20 characters, counted as
   characters and not bytes; any other is
-  refused with `VALIDATION_ERROR` for `display_name`. Two people may hold the same name. A change of name
+  refused with `VALIDATION_ERROR` for `display_name`. Two people may hold the same name,
+  and none is reserved, those of AI players included: the page tells the
+  people at a table apart (`docs/game-room.md`, "Names"). A change of name
   moves no game's version: a game shows it with the next snapshot it sends,
   and the lobby's lists at once.
 - **Settings.** `SetSetting` names one setting and sets it outright,
@@ -329,6 +335,7 @@ holds it.
 | A panic, or any error that neither is nor wraps an `*apierror.Error` | `INTERNAL` | `internal` |
 | The request is malformed | `VALIDATION_ERROR` | `invalid_argument` |
 | A name holds a hidden character | `NAME_HIDDEN_CHARACTER` | `invalid_argument` |
+| A name has more than three combining marks on one character | `NAME_STACKED_MARKS` | `invalid_argument` |
 | A page token the server did not give | `INVALID_CURSOR` | `invalid_argument` |
 | No such game | `GAME_NOT_FOUND` | `not_found` |
 | No such user | `USER_NOT_FOUND{user_id}` | `not_found` |

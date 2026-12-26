@@ -14,7 +14,7 @@ import { ai, human } from "../test/gameSnapshots";
 import {
   ageOf,
   cardControls,
-  hostName,
+  hostSeat,
   lobbyStats,
   matches,
   occupied,
@@ -164,18 +164,19 @@ describe("matches", () => {
   });
 });
 
-describe("hostName", () => {
-  it("is the display name of the seat's person whose id is the host's", () => {
+describe("hostSeat", () => {
+  it("is the index of the seat whose person has the host's id", () => {
     const g = game({
       host: 3n,
       seats: [human(1, "Sam"), ai(), human(3, "Kim")],
     });
-    expect(hostName(g)).toBe("Kim");
+    expect(hostSeat(g)).toBe(2);
+    expect(hostSeat(game({ host: 1n, seats: [human(1, "Sam")] }))).toBe(0);
   });
 
-  it("is null when no seat holds the host", () => {
-    expect(hostName(game({ host: 9n, seats: [human(1, "Sam")] }))).toBeNull();
-    expect(hostName(game({ host: 9n }))).toBeNull();
+  it("is -1 when no seat holds the host", () => {
+    expect(hostSeat(game({ host: 9n, seats: [human(1, "Sam")] }))).toBe(-1);
+    expect(hostSeat(game({ host: 9n }))).toBe(-1);
   });
 });
 

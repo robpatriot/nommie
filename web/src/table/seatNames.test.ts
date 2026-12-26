@@ -52,7 +52,7 @@ describe("seatNames", () => {
         human(3, "Sam"),
         human(4, "Sam"),
       ).map((each) => each?.name),
-    ).toEqual(["Sam", "Kim", "Sam (2)", "Sam (3)"]);
+    ).toEqual(["Sam (1)", "Kim", "Sam (2)", "Sam (3)"]);
   });
 
   it("numbers an AI's name rather than a human's that matches it", () => {
@@ -85,12 +85,12 @@ describe("seatNames", () => {
       names(human(1, "Sam (2)"), human(2, "Sam"), human(3, "Sam")).map(
         (each) => each?.name,
       ),
-    ).toEqual(["Sam (2)", "Sam", "Sam (3)"]);
+    ).toEqual(["Sam (2)", "Sam (1)", "Sam (3)"]);
     expect(
       names(human(1, "Sam"), human(2, "Sam"), human(3, "Sam (2)")).map(
         (each) => each?.name,
       ),
-    ).toEqual(["Sam", "Sam (3)", "Sam (2)"]);
+    ).toEqual(["Sam (1)", "Sam (3)", "Sam (2)"]);
   });
 
   it("gives a free seat no name", () => {
