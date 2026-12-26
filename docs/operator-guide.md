@@ -146,6 +146,11 @@ Start with `status`. Then:
 | A deploy is refused as `denied`, or the registry is down | Deploy images built elsewhere (below). |
 | `deployer` says `Unable to find image 'nommie-deployer:staging'` | The name each deploy gives its deployer is gone, as after `docker image prune -a`. Run the command in the long form of "Setting up", with the version `last deployed:` showed, or the newest in the registry; the next deploy names it again. |
 
+If `docker service logs <name>` seems to stop early, which it can do without
+an error, list the containers with
+`docker ps --all --filter label=com.docker.swarm.service.name=<name>` and read
+one with `docker logs <container>`.
+
 ### Change a value
 
 When: the allowlist, the admin or another `SITE_` value changes.

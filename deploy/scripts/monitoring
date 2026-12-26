@@ -97,6 +97,24 @@ running() {
   [ "$current" = "${r##*/}" ]
 }
 
+# recent_logs SERVICE prints the end of the logs of the service's two newest
+# containers, stopped ones too: Swarm replaces a container that crashes, and
+# the newest may have started too recently to have logged the reason. Each is
+# read by itself because docker service logs can stop partway without an
+# error.
+recent_logs() {
+  local listed container containers
+  listed=$(timeout 10 docker ps --all --quiet --filter "label=com.docker.swarm.service.name=$1") ||
+    { log "the containers of $1 cannot be listed, so no log is shown"; return 0; }
+  [ -n "$listed" ] || { log "$1 has no container, so it has no log"; return 0; }
+  # Docker lists the newest first.
+  mapfile -t containers <<<"$listed"
+  for container in "${containers[@]:0:2}"; do
+    log "the last lines of container $container of $1:"
+    timeout 10 docker logs --tail 30 "$container" >&2 || log "the log of container $container may be incomplete"
+  done
+}
+
 up() {
   if [ "$(docker info --format '{{.Swarm.LocalNodeState}}')" != active ]; then
     log "no swarm is active on this machine. Start one, kept to loopback, with:"
@@ -141,9 +159,8 @@ up() {
   for service in "${services[@]}"; do
     until running "${stack}_$service"; do
       if ((SECONDS >= deadline)); then
-        log "${stack}_$service is not running within ${UP_TIMEOUT}s ($(replicas "${stack}_$service")). Its recent log:"
-        # docker service logs has been seen never to exit, so it has a limit.
-        timeout 10 docker service logs --raw --tail 30 "${stack}_$service" >&2 || true
+        log "${stack}_$service is not running within ${UP_TIMEOUT}s ($(replicas "${stack}_$service"))"
+        recent_logs "${stack}_$service"
         exit 1
       fi
       sleep 1
