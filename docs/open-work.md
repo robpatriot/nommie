@@ -104,19 +104,6 @@ user may view every game.
 `docs/test-speed.md` says how to measure. Each point is a decision to raise
 before any work, against fresh figures.
 
-- **Compile the images' Go programs outside Docker, on the CI runner from
-  its Go cache,** and copy them into the images. This comes first: both
-  staging jobs wait for `staging-build`, where each run pulls the Go image
-  and compiles from an empty cache. To settle in the design:
-  - ADR 46 says that the images do not use the runner's cache, so it is
-    amended;
-  - the compiler is then chosen by the version in `go.mod`, not pinned by
-    digest, which touches ADR 69 and `scripts/check-images`;
-  - whether `scripts/build-images` compiles the same way everywhere, which
-    keeps one way to build but needs Go on any machine that builds images;
-  - whether `release-publishing` and `monitoring`, which build images and
-    restore no Go cache, should restore one;
-  - whether the repository's cache space holds the added packages.
 - **The deploy tests in `staging-deploy`,** if fresh figures show that a
   merge waits on that job. Some run real deploys, which mostly wait for
   Swarm: look for deploys that repeat before dropping a check. Dropping the

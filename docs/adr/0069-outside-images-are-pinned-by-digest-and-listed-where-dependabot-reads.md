@@ -1,6 +1,6 @@
 # 69. Outside images are pinned by digest and listed where Dependabot reads
 
-Status: accepted, on 2026-12-24; amended on 2026-12-25
+Status: accepted, on 2026-12-24; amended on 2026-12-25; amended on 2026-12-26
 
 ## Context
 A publisher can point a tag at other contents, so an image named by tag
@@ -19,12 +19,15 @@ registry for each image's digest and writes it into the service.
 - Every image this project does not build is named by its tag and digest.
   The tag is for people and for Dependabot, which compares it.
 - Those run unchanged are named in `deploy/Dockerfile.upstream`, one `FROM`
-  line each. It is never built. The scripts read it and fill variables of the
-  stack and Compose files, which have no fallback.
+  line each. The file is never built. The scripts read it and fill variables
+  of the stack and Compose files, which have no fallback. It also names the Go
+  image, which nothing runs.
 - Dependabot proposes a new version or a new digest a week after it appears.
-- The Go version is written in the Dockerfiles, since a digest belongs to one
-  version, and `scripts/check-images` fails while `go.mod` differs. Go has a
-  pull request of its own.
+- The programs in the images are compiled outside Docker by the Go version
+  `go.mod` names (record 46), not by a compiler pinned by digest. The Go image
+  is listed so that Dependabot proposes each new version, and
+  `scripts/check-images` fails while `go.mod` differs. Go has a pull request
+  of its own.
 - This project's own images are named by tag, which its scripts write once,
   and every deploy passes `--resolve-image never`.
 
@@ -39,8 +42,12 @@ registry for each image's digest and writes it into the service.
   with `docker compose`.
 - **Renovate.** It can be told which files to read, but is one more party
   able to write to the repository.
-- **Letting the image's Go run ahead of `go.mod`.** What ships would be built
-  with a version the tests did not use.
+- **Letting the listed Go run ahead of `go.mod`.** An update that Dependabot
+  proposed would merge and change nothing: the tests and what ships would
+  still use the older version.
+- **Not listing the Go image.** Dependabot updates no `go` line of a `go.mod`,
+  so a new version of Go would be noticed only once the vulnerability check
+  reported a flaw in the old one.
 
 ## Consequences
 - A change to an outside image is a reviewed pull request. Merging one for

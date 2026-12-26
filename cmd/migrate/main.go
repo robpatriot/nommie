@@ -24,7 +24,7 @@ import (
 )
 
 // The record of this build, set with the linker when an image is built
-// (deploy/Dockerfile.backend): its image's tag, its commit's time, the versions its schema
+// (scripts/build-images): its image's tag, its commit's time, the versions its schema
 // serves as scripts/schema-record prints them, and yes or no, whether they
 // were found from the tags the checkout held. All are empty in a program
 // built any other way, such as by go run in development, whose database no

@@ -251,14 +251,17 @@ Postgres and monitoring's, are named in `deploy/Dockerfile.upstream`, which is
 never built: Dependabot updates it, `deploy/scripts/upstream <name>` prints a
 line's image, and the scripts pass it to the stack and Compose files. A changed
 line replaces that service at the next deploy, so an update of Postgres
-restarts it. pnpm's version comes from `web/package.json`, and the build
+restarts it. The list also names the Go image, which nothing runs, so that
+Dependabot proposes each new version of Go. pnpm's version comes from `web/package.json`, and the build
 installs it only if it has the hash in `web/pnpm-lock.yaml`.
 `docs/development.md` says how updates and vulnerabilities are handled.
 
-The images are built at once, from the list in `deploy/images.hcl`. The two
-Go builds share BuildKit caches of modules and compiled packages, as do all
-checkouts on the machine, so a rebuild after a small change takes seconds.
-`docker builder prune` clears them with the rest of the build cache.
+The Go programs are compiled outside Docker, by the machine's own Go from its
+own caches, so a rebuild after a small change takes seconds, and copied into
+the images. The compiler is the version `go.mod` names, which `go` fetches if
+the machine has another, and no Go setting of the machine reaches the
+programs: a commit gives the same ones on every machine of one architecture.
+The images are then built at once, from the list in `deploy/images.hcl`.
 
 No script deletes images: both stagings and every checkout share the
 machine's Docker, so none can tell which images another still needs. Remove

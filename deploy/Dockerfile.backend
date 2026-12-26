@@ -1,33 +1,6 @@
 # The backend image: the server, the migration runner and the health check,
 # on a base with no shell, running as a non-root user. scripts/build-images
-# builds it from the repository root. The Go version is go.mod's
-# (scripts/check-images).
-FROM golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS build
-WORKDIR /src
-COPY go.mod go.sum ./
-# Nothing downloads the modules first: go.mod also lists the development
-# tools' modules, which the image does not need. go build fetches what it
-# uses and checks it against go.sum. The two caches are shared with the
-# other Go image, and are safe to use from several builds at once.
-COPY cmd cmd
-COPY internal internal
-# The image's tag, which the server reports as its commit, and the record of
-# the versions its schema serves, which the migration writes into the
-# database. All change with every commit, so they are declared here, not
-# above, and the layers before them stay cached. The linker ignores a setting
-# in a command without the variable.
-ARG COMMIT
-ARG COMMIT_TIME
-ARG SERVES_FROM
-ARG TAGS_AS_HELD
-# cmd/fakeidp is never built here: the fake identity provider signs in anyone
-# and has an image of its own.
-RUN --mount=type=cache,id=nommie-go-mod,target=/go/pkg/mod \
-    --mount=type=cache,id=nommie-go-build,target=/root/.cache/go-build \
-    CGO_ENABLED=0 go build -trimpath \
-    -ldflags "-X main.commit=${COMMIT} -X main.commitTime=${COMMIT_TIME} -X 'main.servesFrom=${SERVES_FROM}' -X main.tagsAsHeld=${TAGS_AS_HELD}" \
-    -o /out/ ./cmd/server ./cmd/migrate ./cmd/healthcheck
-
+# compiles the programs and passes them as the build context "binaries".
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 # Links the image, once published, to its repository.
 LABEL org.opencontainers.image.source="https://github.com/robpatriot/nommie"
@@ -36,7 +9,9 @@ ARG COMMIT_TIME
 ARG SERVES_FROM
 ARG TAGS_AS_HELD
 LABEL nommie.commit-time="${COMMIT_TIME}" nommie.serves-from="${SERVES_FROM}" nommie.tags-as-held="${TAGS_AS_HELD}"
-COPY --from=build /out/ /usr/local/bin/
+# Named one by one, so that a missing program fails the build. The mode does
+# not depend on the umask of the machine that compiled them.
+COPY --from=binaries --chmod=755 server migrate healthcheck /usr/local/bin/
 USER nonroot:nonroot
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/server"]

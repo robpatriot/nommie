@@ -15,7 +15,7 @@ import (
 )
 
 // upstreamNames are the stages deploy/Dockerfile.upstream holds.
-var upstreamNames = []string{"postgres", "loki", "alloy", "grafana", "logcli", "trivy"}
+var upstreamNames = []string{"postgres", "loki", "alloy", "grafana", "logcli", "golang", "trivy"}
 
 // taggedAndPinned is a reference with both a tag and a digest.
 var taggedAndPinned = regexp.MustCompile(`^[^@\s]+:[A-Za-z0-9_][A-Za-z0-9_.-]*@sha256:[0-9a-f]{64}$`)

@@ -484,11 +484,53 @@ func TestSchemaRecordComparesWithTheWorkingTree(t *testing.T) {
 	}
 }
 
-// srBuild is a repository that scripts/build-images runs in, with a stand-in
-// docker that records each build.
+// srBuild is a repository that scripts/build-images runs in, with stand-ins for
+// docker and `go build` that record each build.
 type srBuild struct {
 	*srRepo
 	bakes, gits string
+	// compiles records each `go build`, and baked what bake was given.
+	compiles, baked string
+	// set is added to the script's environment, over what is there.
+	set []string
+}
+
+// srGoBuild puts a go before goEnvironment's on PATH that stands in for `go
+// build`, since the repository has no cmd/, and passes every other command on.
+// It records its arguments and settings, writes a file for each program, and
+// fails at the program GO_FAIL names.
+func srGoBuild(t *testing.T, bin string) (log string) {
+	t.Helper()
+	log = filepath.Join(filepath.Dir(bin), "compile.log")
+	other := filepath.Join(bin, "go-other")
+	if err := os.Rename(filepath.Join(bin, "go"), other); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(bin, "go"), `#!/bin/sh
+[ "$1" = build ] || exec '`+other+`' "$@"
+{
+  echo build
+  for a in "$@"; do printf 'arg=%s\n' "$a"; done
+  for v in GOENV GOFLAGS GOWORK GOEXPERIMENT GOFIPS140 GOOS GOARCH GOAMD64 GOARM64 GOTOOLCHAIN CGO_ENABLED GOCACHE GOMODCACHE GOPATH GOPROXY; do
+    eval "value=\${$v-UNSET}"
+    printf 'env=%s=%s\n' "$v" "$value"
+  done
+} >>'`+log+`'
+echo 'the stand-in go build writes to standard output'
+out= prev=
+for a in "$@"; do [ "$prev" != -o ] || out=$a; prev=$a; done
+for a in "$@"; do
+  case "$a" in
+    ./cmd/*)
+      [ "$a" != "$GO_FAIL" ] || exit 1
+      mkdir -p "$out" && echo program >"$out/${a##*/}" ;;
+  esac
+done
+`)
+	if err := os.Chmod(filepath.Join(bin, "go"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return log
 }
 
 // srNewBuild makes the repository; images says whether every image is already
@@ -497,30 +539,42 @@ func srNewBuild(t *testing.T, images bool) *srBuild {
 	t.Helper()
 	x := srNew(t)
 	installFromScripts(t, x.dir, "build-images")
+	// In a fresh HOME go starts a detached telemetry process, which goes on
+	// writing under it after the script has ended, so that removing the test's
+	// folder fails.
+	writeFile(t, filepath.Join(x.home, ".config", "go", "telemetry", "mode"), "off")
 	x.write("go.mod", "module example.invalid/x\n\ngo 1.26\n")
 	x.write(".nvmrc", "24\n")
 	x.write("web/package.json", "{\"packageManager\": \"pnpm@10.0.0\"}\n")
 	x.write("deploy/Dockerfile.caddy", "FROM scratch\n")
 	x.write("deploy/registry", "registry.invalid/x\n")
 	bakes := filepath.Join(filepath.Dir(x.dir), "bake.log")
+	baked := filepath.Join(filepath.Dir(x.dir), "baked.log")
 	inspect := "1"
 	if images {
 		inspect = "0"
 	}
+	// PRESENT names images that are on the machine whatever images says, and
+	// BAKE_FAIL fails the build once bake has been recorded.
 	writeFile(t, filepath.Join(x.bin, "docker"), "#!/bin/sh\n"+
 		"case \"$1 $2\" in\n"+
-		"'image inspect') exit "+inspect+" ;;\n"+
-		"'buildx bake') printf '%s|%s|%s|%s\\n' \"$SERVES_FROM\" \"$TAGS_AS_HELD\" \"$COMMIT_TIME\" \"$*\" >>'"+bakes+"' ;;\n"+
+		"'image inspect') case \" $PRESENT \" in *\" ${3%:*} \"*) exit 0 ;; esac; exit "+inspect+" ;;\n"+
+		"'buildx bake') printf '%s|%s|%s|%s\\n' \"$SERVES_FROM\" \"$TAGS_AS_HELD\" \"$COMMIT_TIME\" \"$*\" >>'"+bakes+"'\n"+
+		"  { printf 'GO_BINARIES=%s\\nIMAGE_TAG=%s\\n' \"$GO_BINARIES\" \"$IMAGE_TAG\"\n"+
+		"    for a in \"$@\"; do printf 'arg=%s\\n' \"$a\"; done\n"+
+		"    [ ! -d \"$GO_BINARIES\" ] || (cd \"$GO_BINARIES\" && find . -type f | sed 's/^/file=/')\n"+
+		"  } >>'"+baked+"'\n"+
+		"  [ -z \"$BAKE_FAIL\" ] || exit 1 ;;\n"+
 		"*) echo \"unexpected: docker $*\" >&2; exit 64 ;;\n"+
 		"esac\n")
 	if err := os.Chmod(filepath.Join(x.bin, "docker"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	return &srBuild{srRepo: x, bakes: bakes, gits: srGitShim(t, x.repo, x.bin, false)}
+	return &srBuild{srRepo: x, bakes: bakes, baked: baked, compiles: srGoBuild(t, x.bin), gits: srGitShim(t, x.repo, x.bin, false)}
 }
 
 func (b *srBuild) build(args ...string) result {
-	return run(b.dir, b.env(), "", filepath.Join(b.dir, "scripts", "build-images"), args...)
+	return run(b.dir, append(b.env(), b.set...), "", filepath.Join(b.dir, "scripts", "build-images"), args...)
 }
 
 func srRead(t *testing.T, path string) string {
@@ -640,6 +694,10 @@ func TestBuildImagesAsksOriginNothingWithNothingToBuild(t *testing.T) {
 			if bakes := srRead(t, b.bakes); bakes != "" {
 				t.Errorf("built %q, want nothing", bakes)
 			}
+			if compiled := srRead(t, b.compiles); compiled != "" {
+				t.Errorf("go build ran: %q", compiled)
+			}
+			b.wantNoTemporaries()
 			if strings.Contains(output(res), "schema-record") {
 				t.Errorf("a record was made: %q", output(res))
 			}

@@ -358,7 +358,7 @@ func TestCheckImagesReportsEveryFault(t *testing.T) {
 	c.replace(t, "deploy/Dockerfile.upstream", `grafana/loki:[0-9.]+`, "grafana/loki:3.99.0")
 	c.put(t, "deploy/added.yaml", "services:\n  a:\n    image: redis:7\n  b:\n    image: nginx:1\n")
 	c.fails(t, "alpine:1", "busybox:2", "deploy/Dockerfile.added",
-		"deploy/Dockerfile.backend", "go.mod",
+		"go.mod",
 		"deploy/Dockerfile.frontend",
 		"deploy/Dockerfile.caddy",
 		"deploy/Dockerfile.upstream",
