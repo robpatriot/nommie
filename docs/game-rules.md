@@ -21,6 +21,7 @@ Hand sizes per round:
 Rules:
 
 - Each round uses a freshly shuffled 52-card deck.
+- In every suit the **ace is highest** and the two lowest.
 - The dealer of the first round is chosen **at random**.
 - The **dealer rotates clockwise** each round.
 

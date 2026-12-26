@@ -177,6 +177,7 @@ Go packages, in `internal/`, from the rules outwards:
 | `simulator` | The simulator's games and records |
 | `fakeidp`, `testdb`, `storage/storagetest` | Test support: the fake identity provider, per-test databases, stored games brought to a late point of play or copied from the fixture game |
 | `stagingcheck` | The staging check: tests of local staging as a whole |
+| `deployscripts` | Tests of the scripts in `deploy/scripts` and of the checks in `scripts` |
 | `gen` | Generated from `proto/`; never edited |
 
 The front end, in `web/src/`:
@@ -190,6 +191,8 @@ The front end, in `web/src/`:
 | `lobby` | The lobby page, at `/`, and its Join, Rejoin and Delete |
 | `history` | A person's finished games: their rows and the history page at `/history` |
 | `admin` | The admin pages: the users, granting and revoking the admin role, the audit log, the last deploy's report |
+| `settings` | A person's settings and their page |
+| `guide` | The player guide |
 | `paging` | Lists fetched a page at a time, and their "Show more" |
 | `dialog` | The modal dialogs pages share |
 | `table` | Drawing the table, and its layout, calculated from the size available |
@@ -197,6 +200,7 @@ The front end, in `web/src/`:
 | `i18n` | Locales and message files; every word on screen comes from these |
 | `styles` | Design tokens and global styles |
 | `test` | The fake server, fake clock and helpers tests share |
+| `build` | Stamps the page with its build id, for the build and the check of it |
 | `dev` | Development-only pages, kept out of the production build |
 | `gen` | Generated from `proto/`; never edited |
 

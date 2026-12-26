@@ -50,7 +50,7 @@ and a stand-in for `gh` on the path.
   - `--deploy`: the staging check, the tests of `internal/stagingcheck`,
     which deploy the stack and check it as a whole.
   - `--browser`: real browsers, with Playwright, in `web/e2e/`: two
-    rounds of a game (`docs/game-room.md`), with a player on each backend,
+    rounds of a game, with a player on each backend,
     and the tests of network faults, which cut
     one person's path to the site (`docs/live-state.md`, "Testing").
   - `--release`: the release test, `TestReleaseDeployVersions`, real

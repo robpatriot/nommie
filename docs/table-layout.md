@@ -170,12 +170,12 @@ All places are in pixels from the top left corner of the space.
   that space and down the space between the pills' lower edge and the area's
   lower edge, so it overlaps neither the box nor a pill. The layout knows
   nothing of themes: it always says where they would go, and the styles
-  draw them in Oldtime alone (`docs/game-room.md`).
+  draw them in Oldtime alone.
 - `hand`: its panel, a gap below everything else, the table's full width
   and as high as what it holds, with `handPadding` at its sides and
   bottom; its strip, `stripAbove` below the panel's top, `stripHeight`
   high and `handPadding` inside its sides, which holds the control that
-  plays a card (`docs/game-room.md`); its area, `handChosenRise`
+  plays a card; its area, `handChosenRise`
   below the strip and as wide; and a place for each card.
   The strip's place is kept through every phase, so the table does not
   move when play begins. Someone watching has neither. With

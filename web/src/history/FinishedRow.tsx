@@ -28,8 +28,8 @@ export function FinishedRow({
   const t = useTranslations();
   const titleId = useId();
   const words = useNameWords();
-  // Names come from the seats in seat order: an AI player's placeholder
-  // name follows its seat number, whatever its place by score.
+  // Names come from the seats in seat order, since names that are alike are
+  // numbered in that order, whatever each seat's place by score.
   const names = seatNames(
     game.seats.map((seat) => seat.occupant),
     words,

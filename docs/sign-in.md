@@ -8,26 +8,20 @@ without Google in development. The code is `internal/auth`.
 The backend runs the whole sign-in, as an OpenID Connect authorization-code
 flow with PKCE. The browser never sees a token from the identity provider.
 
-1. The browser navigates to `GET /api/auth/sign-in`, optionally with
-   `return_to`, the page to come back to. The server stores the attempt in a
-   short-lived cookie and redirects to the identity provider.
-2. The provider redirects back to `GET /api/auth/callback/google`. The server checks
-   that the answer belongs to the attempt, exchanges the code, verifies the
-   identity token, applies the sign-up rules, creates a session, sets the
-   session cookie and redirects to the return address.
-3. `POST /api/auth/sign-out` deletes the session and clears the cookie. It
-   answers 204 whether or not anyone was signed in, and 503, keeping the
-   cookie, when the session could not be deleted.
+1. `GET /api/auth/sign-in`, optionally with `return_to`, the page to come
+   back to, stores the attempt in a short-lived cookie and redirects to the
+   provider.
+2. `GET /api/auth/callback/google` checks the answer, applies the sign-up
+   rules, creates a session and redirects to the return address.
+3. `POST /api/auth/sign-out` ends the session. It answers 204 whether or not
+   anyone was signed in, and 503, keeping the cookie, when the session could
+   not be deleted.
 
 These, and the one of "Signing out everywhere", are plain HTTP endpoints, not
 calls of the API: the browser navigates to the first two, and each sets or
-clears a cookie. Each call to the identity provider has ten seconds, and the
-database work of each endpoint has three. A callback that runs out of either
-fails with `failed`; any other endpoint that runs out answers 503.
-
-Each network address may make only so many requests to them: over the limit
-they answer 429. `docs/api.md` gives the limit and says whose address is
-counted.
+clears a cookie. Each call to the provider has ten seconds, and the database
+work of each endpoint three. A sign-in or a callback that runs out of time
+fails with `failed`; the two that sign out answer 503.
 
 An attempt lasts ten minutes and is used once. It lives in a cookie and not
 in the database, so any instance can answer the callback and nothing needs
@@ -39,7 +33,7 @@ which a browser would resolve to somewhere else.
 
 ## When sign-in does not succeed
 
-The callback redirects to `/?sign_in_error=<reason>`, never to the return
+The browser is sent to `/?sign_in_error=<reason>`, never to the return
 address. The reasons:
 
 | Reason | Meaning |
@@ -66,18 +60,12 @@ No session is created and no account is created or changed in any of them.
   person who signs in with that email becomes one, whether or not they had
   an account and whether or not the allowlist allows them. Once any admin
   exists the setting does nothing; if the last admin is removed it takes
-  effect again. The check and the grant happen in one transaction under a
-  lock, so two instances cannot both grant. The grant is recorded in the
-  admin audit log, with no actor, in the same transaction
-  (`docs/api.md`, "Admin").
-- A new user's display name is the name from the provider with the spaces
-  at its ends removed, those inside collapsed and any hidden character
-  (`docs/api.md`) removed. It is cut to 20 characters, and a space the cut
-  leaves at the end is removed. When the provider gives no name, or nothing
-  is left of it, the name is "Player", in every language and with no number
-  to tell two apart. It is never made from the email, which only admins
-  see. Later sign-ins never change it, nor a name the person has since
-  chosen (`docs/api.md`).
+  effect again. The grant is recorded in the admin audit log,
+  with no actor.
+- A new user's display name is the provider's name for them, cleaned and cut
+  to 20 characters, or "Player" in every language when nothing is left of it.
+  It is never made from the email, which only admins see, and later sign-ins
+  never change it.
 
 ## Sessions
 
@@ -130,15 +118,11 @@ Everything under `/api/` passes through `auth.Middleware`, which does two
 things.
 
 - It refuses, with 403, a request from another site that could change
-  something: any method other than `GET`, `HEAD` and `OPTIONS` whose
-  `Sec-Fetch-Site` or `Origin` header shows another origin. `PUBLIC_URL` is
-  always trusted. A request with neither header is not from a browser and is
-  let through.
-- It looks up the session and records the outcome for `auth.UserFrom` and
-  `auth.SessionFrom`. It
-  refuses nobody for being signed out. The look-up has three seconds; a
-  database that has not answered by then is a session that could not be
-  looked up.
+  something. A request with neither a `Sec-Fetch-Site` nor an `Origin` header
+  is not from a browser and is let through.
+- It looks up the session and records the outcome. It refuses nobody for
+  being signed out. A look-up that takes more than three seconds is a session
+  that could not be looked up.
 
 `auth.UserFrom(ctx)` returns the user, `auth.ErrSignedOut`, or another error
 when the session could not be looked up. That last case is "unavailable",
@@ -146,12 +130,8 @@ never "signed out": the session may well be valid.
 
 ## Settings
 
-| Setting | Meaning |
-|---|---|
-| `PUBLIC_URL` | The origin people reach the site at, with no path, query or fragment. It is kept in the form a browser writes an origin: lower case, no trailing slash, no port that is the scheme's own. Plain http only on this machine. |
-| `OIDC_ISSUER_URL` | The identity provider. `https://accounts.google.com` in production. Plain http only when `PUBLIC_URL` is on this machine. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET_FILE` | The site's credentials at the provider: the id, and a file that holds the secret. The secret is never a setting's value. |
-| `ALLOWED_EMAILS`, `ADMIN_EMAIL` | Optional; described above. |
+`.env.example` describes each. `PUBLIC_URL` may be plain http only on this
+machine, and `OIDC_ISSUER_URL` only when `PUBLIC_URL` is on this machine.
 
 The provider must be told the redirect address `PUBLIC_URL` followed by
 `/api/auth/callback/google`. The path is named for the provider: a second
@@ -183,13 +163,9 @@ that is not `http://` followed by its listening address. A program signs in
 as below, against `https://localhost:8443` without verifying the
 certificate.
 
-**Several clients.** `-client-id`, `-client-secret` and `-redirect-url`
-name the provider's first client, with development's values as defaults.
-`-client <id>,<secret>,<return address>`, which may be repeated, adds
-another; the value is split at its first two commas. Local staging so
-serves Grafana beside the site (`docs/monitoring.md`). A code is redeemed
-only by the client it was issued to, and the identity token's `aud` is that
-client's id. In tests, `fakeidp.New` takes one client or more.
+**Several clients.** `-client <id>,<secret>,<return address>`, which may be
+repeated, adds a client to the first. Local staging so serves Grafana beside
+the site (`docs/monitoring.md`).
 
 **Real Google in development** needs no change to the code, only to `.env`:
 `OIDC_ISSUER_URL=https://accounts.google.com`, which also stops `just dev`
