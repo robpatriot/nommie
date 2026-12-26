@@ -18,8 +18,8 @@ it until the work agreed in `docs/open-work-monitoring.md` is done.
 Monitoring is optional. No site deploy starts, waits for or checks it, and
 it takes no deploy lock, so it can be started or stopped while a deploy
 runs. The site runs the same without it, and production may run without it.
-No port is published. Loki is reached only on monitoring's own networks,
-which is why nothing signs in to it; Grafana is reached through the site's
+No port is published. Nothing signs in to Loki: its networks are its guard
+("Networks", below). Grafana is reached through the site's
 Caddy and signs in through an identity provider.
 
 ## The command
@@ -28,7 +28,7 @@ Caddy and signs in through an identity provider.
 |---|---|
 | `deploy/scripts/monitoring <environment> up` | Makes the network shared with Caddy and, on local staging, Grafana's client secret, when missing; deploys the stack, or updates it to the checkout's files, pulling an image the host lacks; returns once Loki, Alloy and, where it runs, Grafana are ready. Run again with nothing changed, it replaces nothing |
 | `deploy/scripts/monitoring <environment> down` | Removes the stack; the volumes, and so the logs and Grafana's database, are kept, and so are the shared network and the secret |
-| `deploy/scripts/monitoring <environment> logs <service>\|<LogQL> [flags]` | Prints lines from Loki, through `logcli query` in a throwaway container |
+| `deploy/scripts/monitoring <environment> logs <service>\|<LogQL> [flags]` | Prints lines from Loki, through `logcli query` in a throwaway container that shares the network of Loki's |
 
 The deployer's image runs the same command, so it needs no checkout:
 
@@ -96,6 +96,14 @@ the sign-in are in the environment's file of differences,
 | `nommie-<environment>-monitoring_default` | Loki, Alloy |
 | `nommie-<environment>-monitoring_loki` | Loki, Grafana |
 | `nommie-<environment>-grafana` | Grafana, the site's Caddy and, on local staging, the fake provider |
+
+The first two are `internal`, so Loki and Alloy have no way out of Docker,
+and neither is attachable, so no other container can join them.
+`scripts/check-environments` holds all of this
+(`docs/adr/0074-loki-has-no-sign-in-and-its-networks-are-its-guard.md`).
+Docker never changes whether a network that exists is internal or
+attachable, and does not say so: a change of either takes a `down` before
+the `up`.
 
 Grafana shares no network with Alloy, so the piece facing users is never one
 hop from the Docker socket, nor with Postgres or the backends.
@@ -181,7 +189,8 @@ Loki runs as its image's user, 10001, and Grafana as its image's, 472.
 Alloy runs as root, since it holds the host's Docker socket, and holding it
 amounts to root on the host, as for the poller (`docs/deployment.md`, "Who
 runs as root"). All three have a read-only root filesystem, every
-capability dropped and a memory limit; Grafana writes only to its volume
+capability dropped, a memory limit and a limit on processes, which counts
+threads: 200, and 500 for Grafana, which uses up to 181. Grafana writes only to its volume
 and to a `tmpfs` at `/tmp`.
 
 ## Where the data is

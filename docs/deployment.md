@@ -479,8 +479,8 @@ Each service shares a network only with those it works with:
   are on no other, so they reach neither the host's network nor the internet.
   The backends go out by the edge network, to the identity provider, and
   Caddy by the edge network and Grafana's.
-- None but monitoring's own is attachable, which only a container started
-  with `docker run` needs.
+- None is attachable: only a container started with `docker run` would need
+  it.
 - Docker never changes whether a network that exists is internal or
   attachable: a change of either takes a take-down.
 - The deploy makes the edge network, because the backends are given its

@@ -1,6 +1,6 @@
 # 61. Alloy reads logs through the Docker socket
 
-Status: accepted, on 2026-12-19
+Status: accepted, on 2026-12-19; amended on 2026-12-26
 
 ## Context
 Alloy must read the logs of every container of an environment, Swarm tasks
@@ -23,13 +23,17 @@ itself, and offers them through its API and in its own folder on the host.
   from Docker's VM, so public staging would get nothing. The mount takes in
   the mounts beneath it, which would expose every container's secrets and
   configs, and the path depends on how the host's Docker is set up.
-- **A filtering proxy in front of the socket, for now.** It is described in
-  `docs/open-work-monitoring.md`, with the trap of a filter that matches by
-  prefix.
+- **A filtering proxy in front of the socket.** It would be a third-party
+  image holding the same socket, which the poller holds directly in any
+  case, to protect an Alloy that nothing but Loki can reach. It is to be
+  looked at again if Alloy is ever to accept connections, as for traces;
+  `docs/open-work-monitoring.md` describes it, with the trap of a filter
+  that matches by prefix.
 
 ## Consequences
 - Whoever controls Alloy controls the host. Alloy listens on loopback
-  alone, publishes no port and shares a network with Loki alone.
+  alone, publishes no port and shares a network with Loki alone, which has
+  no way out of Docker.
 - The socket shows every container on the host, so each environment's
   Alloy keeps its own environment's containers by their stack's name and
   drops the rest.
