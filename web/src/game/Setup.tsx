@@ -20,6 +20,7 @@ import {
   RenameButton,
   type RoomControl,
 } from "./RoomButtons";
+import { ActionIcon } from "./ActionTile";
 import controls from "../styles/controls.module.css";
 import tiles from "./ActionTile.module.css";
 import styles from "./Setup.module.css";
@@ -136,6 +137,7 @@ export function Setup({
           ) : (
             <JoinPanel join={pregame.join} control={control} />
           )}
+          {snapshot.joinCode && <JoinCode code={snapshot.joinCode} />}
         </div>
         <div className={styles.aside}>
           <div className={styles.stats}>
@@ -156,7 +158,6 @@ export function Setup({
             />
           </div>
           <StatusLine model={model} />
-          {snapshot.joinCode && <JoinCode code={snapshot.joinCode} />}
           <QuickActions
             model={model}
             snapshot={snapshot}
@@ -574,13 +575,15 @@ export function AiSeats({
                   </select>
                   <button
                     type="button"
-                    className={controls.quiet}
+                    className={styles.removeAi}
+                    aria-label={t("remove", { n: each.seat })}
+                    title={t("remove", { n: each.seat })}
                     disabled={action !== null}
                     onClick={() =>
                       void run({ kind: "removeAi", seat: each.seat })
                     }
                   >
-                    {t("remove", { n: each.seat })}
+                    <ActionIcon kind="delete" />
                   </button>
                 </div>
               </div>

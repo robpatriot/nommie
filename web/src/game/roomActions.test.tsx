@@ -175,6 +175,8 @@ interface Scenario {
   readonly labels: readonly string[];
   /** What the pressed button reads while the action is pending. */
   readonly pending?: string;
+  /** The button shows an icon and no words: its label is its name alone. */
+  readonly iconOnly?: boolean;
   /** Pressing the button opens this dialog, whose confirm button is pressed. */
   readonly dialog?: boolean;
   /** What the request carries besides the game and its version. */
@@ -244,6 +246,7 @@ const SCENARIOS: readonly Scenario[] = [
     game: () =>
       pregameGame({ seats: [SAM, ai(), null, null], viewer: Seat.SEAT_1 }),
     labels: [t("setup.ai.remove", { n: 2 })],
+    iconOnly: true,
     carries: { seat: Seat.SEAT_2 },
   },
   {
@@ -351,8 +354,9 @@ describe("every action of the room", () => {
       press(scenario);
       await room.settled();
 
+      // Finding an icon's button by its name is the check of its words.
       expect(pressed(scenario).textContent).toBe(
-        scenario.pending ?? scenario.labels[0],
+        scenario.iconOnly ? "" : (scenario.pending ?? scenario.labels[0]),
       );
     });
 

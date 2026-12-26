@@ -9,7 +9,7 @@ const KEYS = [
   "game.locked.description",
   "game.locked.code",
   "game.locked.enter",
-  "game.locked.entering",
+  "game.locked.checking",
   "setup.code.title",
   "setup.code.description",
   "notice.codeNotCopied",

@@ -168,7 +168,7 @@
       "description": "Zum Zuschauen oder Beitreten brauchst du den Code. Frag jemanden am Tisch danach.",
       "code": "Beitrittscode",
       "enter": "Öffnen",
-      "entering": "Wird geöffnet …"
+      "checking": "Wird geprüft …"
     }
   },
   "gameOver": {

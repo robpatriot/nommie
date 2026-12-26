@@ -168,7 +168,7 @@
       "description": "Ti serve il codice per guardarla o entrare. Chiedilo a qualcuno al tavolo.",
       "code": "Codice d’accesso",
       "enter": "Entra",
-      "entering": "Ingresso…"
+      "checking": "Verifica in corso…"
     }
   },
   "gameOver": {
