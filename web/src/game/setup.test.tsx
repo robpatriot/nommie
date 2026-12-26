@@ -538,8 +538,7 @@ describe("the seat list", () => {
     );
     await screen.findByText(t("setup.kicker"));
 
-    expect(row(1).textContent).toContain("Bruno");
-    expect(row(1).textContent).not.toContain("(");
+    expect(row(1).textContent).toContain("Bruno (1)");
     expect(row(3).textContent).toContain("Bruno (2)");
     expect(row(2).textContent).toContain("Bruno (3)");
     expect(button(t("setup.seats.remove", { name: "Bruno (2)" }))).toBeTruthy();

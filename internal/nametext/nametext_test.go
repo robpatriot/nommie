@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"unicode"
 	"unicode/utf8"
 
 	"pgregory.net/rapid"
@@ -244,8 +245,8 @@ func TestCleanAndCheckAgree(t *testing.T) {
 		if (err == nil) != (c == s) {
 			t.Fatalf("Check(%+q) = %v, but Clean gives %+q", s, err, c)
 		}
-		if err != nil && !errors.Is(err, nametext.ErrHidden) {
-			t.Fatalf("Check(%+q) = %v, want ErrHidden", s, err)
+		if err != nil && !errors.Is(err, nametext.ErrHidden) && !errors.Is(err, nametext.ErrStacked) {
+			t.Fatalf("Check(%+q) = %v, want ErrHidden or ErrStacked", s, err)
 		}
 		if !utf8.ValidString(c) || !isSubsequence(c, s) {
 			t.Fatalf("Clean(%+q) = %+q is not a subsequence", s, c)
@@ -259,11 +260,11 @@ func TestCleanKeepsNoHiddenCharacter(t *testing.T) {
 	for _, r := range alwaysHiddenRunes() {
 		hidden[r] = true
 	}
-	// Of pieces whose characters are all known, only those of the list and
-	// those an emoji may hold can go.
+	// Of pieces whose characters are all known, only those of the list,
+	// those an emoji may hold and stacked marks can go.
 	rest := func(s string) string {
 		return strings.Map(func(r rune) rune {
-			if hidden[r] || contextual(r) {
+			if hidden[r] || contextual(r) || unicode.In(r, unicode.Mn, unicode.Me) {
 				return -1
 			}
 			return r
@@ -313,7 +314,7 @@ func TestCleanRemovesExactlyWhatWasSlippedIn(t *testing.T) {
 			in.WriteString(p.in)
 			out.WriteString(p.out)
 		}
-		s, want := in.String(), out.String()
+		s, want := in.String(), capped(out.String())
 		if got := nametext.Clean(s); got != want {
 			t.Fatalf("Clean(%+q) = %+q, want %+q", s, got, want)
 		}

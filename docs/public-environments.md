@@ -92,8 +92,11 @@ registry is still written once. Both outlive `down`, which removes stacks
 and nothing else, so `up` brings back what was taken down. A deployer
 started under that name reads its version from the record, when the record
 names its own commit, and is `none` otherwise. `docker image prune -a`
-removes the name while nothing runs; the deployer is then started by a
-version's name, and the next deploy names it again.
+can remove the name even while the poller runs, since the poller's container
+is made from the image's name in the registry; the deployer is then started
+by a version's name, and the next deploy names it again. The host's weekly
+job keeps the name (`docs/operator-guide.md`, "Delete old images each
+week").
 
 `up <environment> <version>` hands over: a deployer deploys only its own
 commit, so it pulls that version's deployer (for `local` it must be on the

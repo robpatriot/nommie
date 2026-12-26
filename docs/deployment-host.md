@@ -9,6 +9,7 @@ this file is about the host underneath.
 - **Linux with Docker,** with Swarm on and kept to the host by the
   `docker swarm init` in `docs/deployment.md`. Swarm changes the Docker
   daemon for everything on the host, not only for Nommie.
+- **An x86_64 processor,** which CI builds the published images for.
 - **Security updates,** for the operating system and for Docker, installed
   as they come out. A new Docker or kernel needs a restart, which takes the
   site down for that time.
@@ -39,7 +40,9 @@ this file is about the host underneath.
   the values.
 - **Ports 80 and 443 reach Caddy.** Caddy publishes them in host mode, so it
   sees callers' addresses, which the rate limits key on; the host's network
-  must deliver them unchanged. Port 80 only redirects to HTTPS.
+  must deliver them unchanged, so a router forwards the ports rather than
+  proxying them. "Setting up" in `docs/operator-guide.md` checks it. Port 80
+  only redirects to HTTPS.
 - **Outbound connections from the site's address, or a record set by
   hand.** With `SITE_DNS_RECORD=dynamic`, Caddy's dynamic DNS plugin sets
   the site's record to the address the host's outbound connections come
@@ -47,8 +50,13 @@ this file is about the host underneath.
   pointed there. With `manual`, the plugin changes nothing and the record
   at Cloudflare is set by hand, for a host whose address is fixed or whose
   outbound connections leave from another one.
-- **Outbound HTTPS** to GitHub's container registry (the images), Docker
-  Hub (Postgres's image), Let's Encrypt (certificates), Cloudflare (the DNS
+- **A weekly job that deletes old images.** Docker keeps every image a
+  deploy pulls, on the disk Postgres writes to, and nothing in the stacks
+  deletes them. The job is set up in
+  `docs/operator-guide.md`, "Delete old images each week".
+- **Outbound HTTPS** to GitHub's container registry (the images, from
+  `ghcr.io` and `pkg-containers.githubusercontent.com`), Docker Hub
+  (Postgres's image), Let's Encrypt (certificates), Cloudflare (the DNS
   challenge and dynamic DNS) and Google (sign-in).
 
 ## Ports
@@ -90,8 +98,8 @@ machine, not from the host.
 
 ## What the host is not asked for
 
-- Nothing installed outside Docker: no scheduled job, no service, no tools.
-  The deployer and the poller are containers.
+- Nothing else installed outside Docker: no service, no tools. The deployer
+  and the poller are containers.
 - No inbound call to deploy. The poller asks the registry; nothing calls
   the host.
 - No dynamic DNS of its own. A host whose public address changes needs

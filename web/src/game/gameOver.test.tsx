@@ -371,7 +371,7 @@ describe("the finished game's page", () => {
       );
 
       expect(scoreRow("Dario").textContent).toContain(
-        "Reckoner 2.0 · standing in for Kim",
+        "Reckoner 2.0 · standing in for Kim (2)",
       );
       expect(scoreRow("Bruno").textContent).toContain("Reckoner 2.0");
       expect(scoreRow("Bruno").textContent).not.toContain("standing in");
@@ -392,7 +392,7 @@ describe("the finished game's page", () => {
       );
 
       const text = scoreRow("Dario").textContent;
-      expect(text).toContain("Standing in for Kim");
+      expect(text).toContain("Standing in for Kim (2)");
       expect(text).not.toContain("·");
     });
 
@@ -411,7 +411,7 @@ describe("the finished game's page", () => {
 
       expect(
         within(cardOf("Dario")).getByText("Dario").getAttribute("title"),
-      ).toBe("Standing in for Kim");
+      ).toBe("Standing in for Kim (2)");
       expect(
         within(cardOf("Bruno")).getByText("Bruno").getAttribute("title"),
       ).toBeNull();

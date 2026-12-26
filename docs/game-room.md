@@ -338,10 +338,14 @@ shell `ModalDialog` (`web/src/dialog`), not left to the browser.
 - A stand-in's name says whom it plays for in a tooltip ("Standing in for
   Kim") wherever `PlayerName` shows it, and the muted line under it says so
   too where there is one. A name written into a sentence carries neither.
-- A name already at the table is numbered: "Sam (2)". Humans are counted
-  first, then AI players, each in seat order, so a person's own name is
-  never the one numbered. Names kept as they are come first, and a number
-  is skipped if it would make a name someone at the table has.
+- People who share a name are all numbered, in seat order: "Sam (1)" and
+  "Sam (2)". Names that differ only in case, or in how an accent is
+  encoded, count as shared, and each keeps its own spelling.
+- An AI player whose name is taken is numbered from 2, after the people,
+  and never causes a person to be numbered.
+- The person a stand-in plays for is numbered from 2, last of all, if
+  their name is taken.
+- A number is skipped if it would make a name someone at the table has.
 - `PlayerName` shows a name the same way everywhere: the viewer's with a
   "you" marker, an AI's with an "AI" marker.
 

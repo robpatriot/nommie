@@ -342,8 +342,8 @@ const defaultDisplayName = "Player"
 // displayName returns a new user's display name: the name from the
 // identity provider, cut to the most characters a name may have, or
 // defaultDisplayName. It is never made from the email, which only admins
-// may see. Hidden characters are removed, not refused: nobody is there to
-// correct the name.
+// may see. Hidden characters and excess marks are removed, not refused: nobody
+// is there to correct the name.
 func displayName(name string) string {
 	name = cleanName(name)
 	if name == "" {

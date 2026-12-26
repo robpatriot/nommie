@@ -24,7 +24,7 @@ itself, and offers them through its API and in its own folder on the host.
   the mounts beneath it, which would expose every container's secrets and
   configs, and the path depends on how the host's Docker is set up.
 - **A filtering proxy in front of the socket, for now.** It is described in
-  `docs/open-work.md`, with the trap of a filter that matches by
+  `docs/open-work-monitoring.md`, with the trap of a filter that matches by
   prefix.
 
 ## Consequences

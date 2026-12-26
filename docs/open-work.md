@@ -9,161 +9,79 @@ idea that is agreed moves under "Agreed".
 judged, the recommended order of work and every idea, tried or not, with
 what the simulator would add for them.
 
+## Monitoring
+
+`docs/open-work-monitoring.md` holds where monitoring stands, the work
+agreed for it and every idea, Grafana and Loki included.
+
 ## Agreed
 
-The first section comes before the rest.
+### Offsite backups
 
-### Names that pass for someone else's
+**The problem.** Finished games are kept indefinitely and the database holds
+real accounts, but its only copy is the Docker volume on the host. Losing
+the disk or the volume loses everything. Production relies on these backups.
 
-Two people may hold the same display name, by choice, and `nametext`
-refuses only what cannot be seen. The design settles:
+**The work.** A nightly job dumps the database with `pg_dump`, compresses
+and encrypts the dump, and uploads it to object storage off the host.
 
-- whether a person is refused the names of the AI personalities, the names
-  AI seats draw from, and a few words that read as staff;
-- a cap on the combining marks one character may carry, so that a name
-  stays within its line;
-- how two people at one table with the same name are told apart;
-- whether a game's name gets any of this.
+**Points for its design.**
 
-### Public staging's networks
+- Encrypt before upload, with `age`, to a public key: the dump holds
+  people's email addresses. The host holds only the public key, so it can
+  make a backup and cannot read one. The private key is kept off the host.
+- Store the dumps in Cloudflare R2, with a key that can only write to that
+  one bucket. Check R2's free terms first; Backblaze B2 is the alternative.
+  Public staging may need a bucket apart from production's.
+- A rule on the bucket deletes each dump after 30 days, so that stored
+  backups never grow without bound.
+- The job is a short script of the project's own in a small image, not a
+  ready-made backup image. It runs as a stack of its own, so that a fault in
+  it never stops a deploy.
+- The job also runs by hand, as one command, before a deploy that might
+  go wrong. No other dump is taken before a migration: a restore goes back
+  to the last backup.
+- A missed run goes unnoticed unless something watches for it. The script
+  calls a heartbeat address after each success if one is set.
+- A script restores a chosen dump into a database. Prove it once for real:
+  download a dump, load it into a scratch Postgres with that script, and
+  check the row counts. Repeat after any change to the job or the script.
 
-The next deploy of public staging is preceded by `down staging`: its data
-network was made attachable and not internal, which only making it again
-changes (`docs/deployment.md`, "Networks"). The deploy also needs a new
-database, since the first migration was edited (`docs/deployment.md`, "A new
-database before go-live"): staging's accounts and games are lost. The site
-is down until the deploy ends; its secrets and values are kept.
+### The deploy scripts' failure logs
 
-### Production
+`deploy` and `monitoring` print a failed service's log with
+`docker service logs`, which can stop partway without an error, so the
+line that says what failed may be missing from what they print. A cut
+there can also fail the staging check of a deploy whose migration fails,
+which compares that output with the whole log. Both are to read the task's
+container with `docker logs` instead, which does not lose it.
 
-Production runs on a host that an external party may provide;
-`docs/deployment-host.md` says what is always needed of it and what has a
-fallback. It waits until that host can be reached, and public staging
-stands in until then. All other work on deployment is done on the
-development machine, and the host is touched only by this work.
+### The cost of the ten-second heartbeat
 
-First, on the host:
+**The work.** Measure what the reads behind the heartbeat cost Postgres, at
+a number of open streams worth planning for. If that is little, leave them
+as they are and remove this entry. Making them cheaper is not agreed: it is
+decided on the measurement.
 
-- its architecture is x86_64, which the images CI publishes are built for;
-- it has the memory `docs/deployment-host.md` asks for;
-- Docker's `daemon.json` sets `no-new-privileges`, as
-  `docs/deployment-host.md` asks;
-- outbound HTTPS reaches `ghcr.io` and `pkg-containers.githubusercontent.com`
-  for this project's images, and Docker Hub for Postgres's;
-- callers' real addresses arrive with Caddy's ports in host mode. Docker
-  Desktop hides them, so the development machine cannot show it. Use
-  `spike/address/` on the unmerged branch `spike-swarm`, which holds the
-  only copy and is kept until this is done: stock Caddy answering with the
-  address it sees, on one port in host mode and one through ingress, called
-  from the host's network and from the internet. Then check that ports 80
-  and 443 reach Caddy, that the addresses are logged and counted by the
-  rate limits, and that the host's router forwards the ports rather than
-  proxying them. If host mode fails, Caddy runs outside Swarm in front of
-  the stack; leaving Swarm is not the fallback. On Linux, Docker's port
-  rules bypass `ufw`;
-- one trial emergency deploy, from images built on the development
-  machine.
+A stream that has sent nothing for ten seconds
+(`liveness.HeartbeatInterval`) reads the database before it sends its
+heartbeat, which finds a change whose announcement was lost
+(`docs/live-updates.md`). A game's stream reads the game's version, and a
+user's stream reads the waiting games and the account. These reads grow with
+every open tab, however quiet. The lobby's do not: its hub reads once for all
+of a server's streams.
 
-Then production's values, written from `deploy/public.env.example` and
-stored with `deploy/scripts/values production set`, and its four secrets,
-and nothing else from the stack files (`docs/public-environments.md`). The
-first version goes live with a deploy started by hand; then automatic
-deploys, rolling updates and the automatic rollback of a failed update are
-confirmed on production. Production relies on offsite backups (below),
-built when asked for.
+**What to weigh, if the cost is not little.**
 
-To raise at go-live, when the first migration is frozen: nothing refuses
-an edit to it afterwards, and the removal check skips whenever it is
-edited.
-
-The last unit is **pruning**: the deployer removes this project's unused
-images after a deploy that succeeded. It is for production alone, so it is
-proved without running it on the development machine's images. What its
-design needs to know:
-
-- A stopped container keeps its image from being deleted, and Swarm keeps
-  stopped ones as history: five tasks for each service slot, the running
-  one included, and the last five runs of each job. The history is bounded
-  and needs no cleaning.
-- Docker's builder caps its own cache, at about 20 GiB on the development
-  machine.
-- The image each deploy names `nommie-deployer:<environment>` is in use
-  even when no container holds it: the operator's `deployer` runs it. Keep
-  it, and the image it names.
-
-### Grafana on public environments
-
-Monitoring is half built. All of it, Loki and Alloy as much as Grafana,
-runs on local staging alone (`docs/monitoring.md`), and no public
-environment starts any of it until the work of this section and the two
-after it is done. A point about monitoring raised meanwhile is added to
-these sections, not fixed alone. Grafana's purpose is
-to see what public staging does day to day, and to learn the stack.
-Readiness for a load test is configured later, and alerts wait until there
-is a baseline to set them against.
-
-Agreed: Grafana is reached through Caddy on a hostname of its own, signed
-in with Grafana's own Google sign-in: an OAuth client of its own, its
-secret a swarm secret, the password form off, one allowed email. No
-backend code. Local staging rehearses all of it but what the design
-settles:
-
-- whether Grafana uses its Google provider or the generic one it uses with
-  the fake provider on local staging;
-- the hostname, its DNS record and its certificate, in
-  `deploy/grafana-site.public`, a comment alone until then;
-- that name's `Strict-Transport-Security`, which the main site's does not
-  cover, and whether Grafana's own content policy
-  (`content_security_policy`) is turned on;
-- the allowed email as a stored value of the environment, and the role
-  rule built from it (on local staging it is written into
-  `deploy/monitoring.local.yaml`);
-- Grafana's client secret, which `deploy/scripts/monitoring` makes only for
-  `local`.
-
-Rejected, not to reopen without asking:
-
-- A forwarder container binding Grafana to loopback for an SSH tunnel: no
-  more containers than needed.
-- Caddy admitting Grafana's callers by address: it fails open. Docker
-  Desktop shows every caller as its gateway, and on production it depends
-  on the address check above.
-- A client certificate for Grafana: no sign-in from a new machine.
-- Grafana's password form exposed on its own.
-
-### Securing monitoring before Grafana is public
-
-Done with the work above, and before Grafana can be reached from the
-internet:
-
-- **Access to Loki.** Nothing signs in to it (`docs/monitoring.md`), so
-  whatever shares a network with it may read, add and perhaps delete logs.
-  The design settles what Grafana, Alloy and `deploy/scripts/monitoring
-  logs` may each ask of it, how that is enforced, and whether its
-  deletion API is turned off.
-- **Networks with no way out.** Monitoring's `default` and `loki` networks
-  become `internal`, as the site's data network is (ADR 0072), and
-  `scripts/check-environments` requires it. To be proved first: that Loki
-  and Alloy work with no way out, and that Grafana still reaches Google by
-  the network it shares with Caddy. Docker never changes this on a network
-  that exists, so an environment already running monitoring takes it down
-  first.
-- **Whether `default` stays attachable.** It is so only for
-  `deploy/scripts/monitoring logs`.
-- **Alloy's Docker socket.** Whether to build the filtered proxy described
-  under "Future ideas" is decided here.
-- **A limit on processes.** Each of monitoring's services gets one, as every
-  service of the main stack has, and `scripts/check-environments` requires
-  it. The limit counts threads, so what Loki, Alloy and Grafana use is
-  measured before the numbers are chosen.
-
-### The size of Loki's store
-
-Monitoring does not run on public staging, and is left out of its deploys
-until more of it is finished. A week after it is first started there, read
-the size of `nommie-staging-monitoring_loki-data` (`docker system df -v`).
-If it is more than the disk can spare over 30 days, the retention, 30 days
-with no limit on size, is raised for decision.
+- The heartbeat does two jobs that need not share an interval: it shows the
+  page that the connection is alive, which needs no read, and it finds
+  missed changes, which could be done less often.
+- One read could serve many streams, as the lobby's hub does: the versions
+  of every game being watched, in one query for each server.
+- A longer interval for the reads leaves a page out of date for longer after
+  a lost announcement, and delays the check that sets a waiting AI player
+  going again. A longer one for the heartbeat itself also raises the page's
+  limits on silence (`docs/live-state.md`).
 
 ## Future ideas
 
@@ -220,113 +138,6 @@ the same piece of work. That also brings the service worker the two share.
   the choice needs weighing.
 - Email notifications are left out: they bring a mail provider,
   deliverability and personal data in a further system.
-
-### Offsite backups
-
-**The problem.** Finished games are kept indefinitely and the database holds
-real accounts, but its only copy is the Docker volume on the host. Losing
-the disk or the volume loses everything.
-
-**The idea.** A nightly job dumps the database with `pg_dump`, compresses
-and encrypts the dump, and uploads it to object storage off the host.
-
-**Points for its design.**
-
-- Encrypt before upload, with `age`, to a public key: the dump holds
-  people's email addresses. The host holds only the public key, so it can
-  make a backup and cannot read one. The private key is kept off the host.
-- Store the dumps in Cloudflare R2, with a key that can only write to that
-  one bucket. Check R2's free terms first; Backblaze B2 is the alternative.
-  Public staging may need a bucket apart from production's.
-- A rule on the bucket deletes each dump after 30 days, so that stored
-  backups never grow without bound.
-- The job is a short script of the project's own in a small image, not a
-  ready-made backup image. It runs as a stack of its own, so that a fault in
-  it never stops a deploy.
-- The job also runs by hand, as one command, before a deploy that might
-  go wrong. No other dump is taken before a migration: a restore goes back
-  to the last backup.
-- A missed run goes unnoticed unless something watches for it. The script
-  calls a heartbeat address after each success if one is set.
-- A script restores a chosen dump into a database. Prove it once for real:
-  download a dump, load it into a scratch Postgres with that script, and
-  check the row counts. Repeat after any change to the job or the script.
-
-### Monitoring
-
-Logs are the only observability: structured, one line per request,
-carrying the trace id, and gathered by Alloy into Loki
-(`docs/monitoring.md`).
-
-- **External monitoring.** An uptime check and, once there are offsite
-  backups, a receiver for their job's heartbeat, without which a job that
-  stops goes unnoticed. The uptime check would fetch the public version endpoint, since `/healthz` and
-  `/readyz` are private behind Caddy.
-- **Error reporting to a service** such as Sentry.
-- **Metrics and dashboards,** part of learning how the system scales. The
-  first load test is the natural point. In order, each working before the
-  next: Prometheus with its default scrapes and the Postgres exporter;
-  tracing, carrying the trace id into spans. Keep about six months of
-  each, logs included. The first alerts: the backend's
-  response time, and open streams growing faster than signed-in users,
-  which points to streams that are not being closed.
-  Prometheus would find each backend by Swarm's DNS name `tasks.backend`
-  rather than through the Docker socket. The Go metrics library,
-  `prometheus/client_golang` or OpenTelemetry, is chosen with tracing in
-  view.
-- Each of these is an optional container, so a fault in one never stops a
-  deploy: production must run without them.
-- **The logs of a deploy started by a person in Loki.** Alloy keeps the
-  automatic deploy's container, whose log says how the deploy ended, and
-  drops every container it does not know. A person's `up` runs in the
-  container they start with `docker run --rm`, which has no name Alloy
-  knows, or, given a version, in `nommie-<environment>-up`, which Alloy does
-  not keep either. Keeping the latter needs only Alloy's rule; the former
-  needs a name or label in the command a person types, which nothing
-  enforces.
-- **The migration and publish jobs' lines in Loki.** Alloy reads only
-  containers it finds running, every five seconds, and the jobs exit within
-  a second, so a successful run's lines are lost; a failed one's reach Loki
-  only through an automatic deploy's own log. Whatever reads them must not
-  slow a deploy or tie the site's stacks to monitoring.
-- **A filtered proxy in front of the Docker socket,** for Alloy. Alloy only
-  reads logs, but the socket amounts to root on the host. A proxy holding
-  the socket would allow GET on `_ping`, `version`, `events`,
-  `containers/json` and a container's `json` and `logs`, and refuse
-  everything else, so that Alloy runs without root and without the socket.
-  The filter must match whole paths: one that allows every path under
-  `/containers` also lets through `archive` and `export`, which read files,
-  secrets included, from any container. `wollomatic/socket-proxy` matches
-  each method against an anchored pattern; Tecnativa's
-  `docker-socket-proxy` matches by prefix, which is that trap.
-
-### The cost of the ten-second heartbeat
-
-**The question.** Whether the reads behind the heartbeat are worth making
-cheaper. The answer may be no.
-
-A stream that has sent nothing for ten seconds
-(`liveness.HeartbeatInterval`) reads the database before it sends its
-heartbeat, which finds a change whose announcement was lost
-(`docs/live-updates.md`). A game's stream reads the game's version, and a
-user's stream reads the waiting games and the account. These reads grow with
-every open tab, however quiet. The lobby's do not: its hub reads once for all
-of a server's streams.
-
-**What to weigh.**
-
-- Measure first: what the reads cost Postgres at a number of open streams
-  worth planning for. If that is little, leave it as it is and remove this
-  entry.
-- The heartbeat does two jobs that need not share an interval: it shows the
-  page that the connection is alive, which needs no read, and it finds
-  missed changes, which could be done less often.
-- One read could serve many streams, as the lobby's hub does: the versions
-  of every game being watched, in one query for each server.
-- A longer interval for the reads leaves a page out of date for longer after
-  a lost announcement, and delays the check that sets a waiting AI player
-  going again. A longer one for the heartbeat itself also raises the page's
-  limits on silence (`docs/live-state.md`).
 
 ### An entry point for GitHub to call the deployer
 
@@ -492,15 +303,6 @@ a stand-in for `gh` on the path. Not yet exercised:
 - Setup's copy of local agent settings.
 - Whether the cloud proxy's route sets GitHub's own automatic merge, which
   `scripts/pr` reads to know a merge is set.
-
-### The deploy scripts' failure logs
-
-`deploy` and `monitoring` print a failed service's log with
-`docker service logs`, which can stop partway without an error, so the
-line that says what failed may be missing from what they print. Reading
-the task's container with `docker logs` would not lose it. A cut there can
-also fail the staging check of a deploy whose migration fails, which
-compares that output with the whole log.
 
 ### The Claude Code setup
 
