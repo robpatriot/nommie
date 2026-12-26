@@ -14,7 +14,8 @@ up", at the end.
 The host must meet the requirements in `docs/deployment-host.md`: Linux
 with Docker and Swarm, the firewall, the ports, the address and outbound
 access.
-Beyond Docker, nothing is installed on the host: every command is the
+Beyond Docker and a weekly job that deletes old images, nothing is installed
+on the host: every command is the
 deployer image's, and the deployer is the standard way in. The scripts in a
 checkout serve local staging, and emergencies (see "Deploy images built
 elsewhere"). Define it once in the shell (or in the shell's profile):
@@ -439,6 +440,63 @@ From then on `deployer` runs the deployer of the version deployed.
 To turn polling on, store the values with `SITE_DEPLOYS=poll` before that
 deploy, which starts the poller, and `resume` after it. ([The values](public-environments.md#the-values),
 [Secrets](deployment.md#secrets), [Polling](public-environments.md#polling))
+
+### Delete old images each week
+
+When: after the first deploy. The job deletes from the host the published
+Nommie images built more than 30 days ago and before the deployer last
+deployed; the registry keeps them. Never set it up on the development machine.
+
+A rollback to a version whose images are gone pulls them again. Old images
+of Postgres and monitoring are left alone.
+
+1. Write the job:
+
+   ```
+   sudo tee /etc/systemd/system/nommie-prune-images.service >/dev/null <<'EOF'
+   [Unit]
+   Description=Delete old Nommie images
+   Requires=docker.service
+   After=docker.service
+
+   [Service]
+   Type=oneshot
+   ExecStart=-/bin/sh -c 'docker image ls --filter "reference=ghcr.io/robpatriot/nommie-*" --filter before=nommie-deployer:staging --filter until=720h --format "{{.Repository}}:{{.Tag}}" | xargs -r docker image rm'
+   EOF
+   ```
+
+   Docker refuses to delete an image a container uses. The `-` before the
+   command keeps such a refusal from failing the job.
+2. Write its timer. A run missed while the host was off is made when it is
+   next on:
+
+   ```
+   sudo tee /etc/systemd/system/nommie-prune-images.timer >/dev/null <<'EOF'
+   [Unit]
+   Description=Delete old Nommie images each week
+
+   [Timer]
+   OnCalendar=weekly
+   Persistent=true
+
+   [Install]
+   WantedBy=timers.target
+   EOF
+   ```
+3. Turn the timer on, and run the job once:
+
+   ```
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now nommie-prune-images.timer
+   sudo systemctl start nommie-prune-images.service
+   ```
+
+Done when `systemctl list-timers nommie-prune-images.timer` names the next
+run, and `journalctl -u nommie-prune-images` shows no error but `conflict:
+unable to delete`, which is an image in use. On a new host there is nothing
+to delete yet.
+
+### Prove a new production host
 
 On a new production host, confirm once, before the site is relied on:
 
