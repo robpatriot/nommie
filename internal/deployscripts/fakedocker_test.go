@@ -58,6 +58,13 @@ import (
 //	DOCKER_PULL_FAIL_FOR images whose `pull` fails, space separated
 //	DOCKER_BUILT_FROM    image=commit pairs: the /deploy/built-from that
 //	                     `run --entrypoint cat` reads from a deployer image
+//	DOCKER_JOB_STATE     the state of a job's task, complete when unset; its
+//	                     error is "the fake's task error"
+//	DOCKER_TASK_LOG      set: a task has a container, task-container, whose
+//	                     log, printed on standard error, is this; unset, a
+//	                     task has no container. The container is found by the
+//	                     whole id of the first task `service ps` lists, task1
+//	DOCKER_LOGS_FAIL     1: `logs` exits 1 after printing the log
 //	DOCKER_CREATE_FAIL   1 makes `create` fail
 //	DOCKER_START_FAIL    1 makes `start` fail, leaving the container created;
 //	                     running makes it fail with the container running
@@ -431,7 +438,18 @@ case "$verb $noun" in
     ;;
   "info --format") echo "2026-01-01T00:01:00Z" ;;
   "inspect --type") echo 'running "2026-01-01T00:00:00Z"' ;;
-  inspect\ *) echo "1 complete" ;;
+  inspect\ *)
+    case $(format_arg "$@") in
+      *Status.Err*) echo "the fake's task error" ;;
+      *) echo "1 ${DOCKER_JOB_STATE:-complete}" ;;
+    esac
+    ;;
+  logs\ *)
+    [ "${!#}" = task-container ] && [ -n "${DOCKER_TASK_LOG:-}" ] ||
+      { echo "Error response from daemon: No such container: ${!#}" >&2; exit 1; }
+    printf '%s\n' "$DOCKER_TASK_LOG" >&2
+    [ "${DOCKER_LOGS_FAIL:-}" != 1 ] || exit 1
+    ;;
   "image inspect")
     # label_of PAIRS DEFAULT prints the value PAIRS gives the image.
     label_of() {
@@ -526,6 +544,10 @@ case "$verb $noun" in
     exec "${args[@]}"
     ;;
   "ps --all" | "ps -a")
+    if [[ " $* " == *" label=com.docker.swarm.task.id="* ]]; then
+      if [ -n "${DOCKER_TASK_LOG:-}" ] && [[ " $* " == *" label=com.docker.swarm.task.id=task1 "* ]]; then echo task-container; fi
+      exit 0
+    fi
     filter= prev=
     for a in "$@"; do
       if [ "$prev" = --filter ]; then filter=${a#name=}; fi

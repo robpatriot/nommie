@@ -16,15 +16,6 @@ agreed for it and every idea, Grafana and Loki included.
 
 ## Agreed
 
-### The deploy scripts' failure logs
-
-`deploy` and `monitoring` print a failed service's log with
-`docker service logs`, which can stop partway without an error, so the
-line that says what failed may be missing from what they print. A cut
-there can also fail the staging check of a deploy whose migration fails,
-which compares that output with the whole log. Both are to read the task's
-container with `docker logs` instead, which does not lose it.
-
 ### The cost of the ten-second heartbeat
 
 **The work.** Measure what the reads behind the heartbeat cost Postgres, at

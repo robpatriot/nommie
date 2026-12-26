@@ -341,10 +341,16 @@ stack_deploy() {
   docker stack deploy --resolve-image never --quiet "$@" >/dev/null
 }
 
-# logs_of TASK prints a task's log. docker service logs has been seen to
-# print everything and never exit, so it has a limit.
+# logs_of TASK prints a task's log, read from its container, which has
+# stopped: docker service logs can stop partway without an error, and lose
+# the line that says what failed. A task Swarm could not start may have no
+# container. Each call has a limit, because the deploy holds the lock.
 logs_of() {
-  timeout 10 docker service logs --raw "$1" >&2 || true
+  local container
+  container=$(timeout 10 docker ps --all --quiet --filter "label=com.docker.swarm.task.id=$1") ||
+    { log "the containers cannot be listed, so the task's log is not shown"; return 0; }
+  [ -n "$container" ] || { log "the task has no container, so it has no log"; return 0; }
+  timeout 10 docker logs "$container" >&2 || log "the log of container $container may be incomplete"
 }
 
 # run_job NAME deploys the job's stack, which runs the job again, and waits
