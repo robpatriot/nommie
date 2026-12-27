@@ -1,7 +1,6 @@
 import { useTranslations } from "use-intl";
 import controls from "../styles/controls.module.css";
-import { useServices } from "./services";
-import styles from "./page.module.css";
+import { MessageCard } from "./MessageCard";
 
 /**
  * Shown, and nothing else, once the server has refused this page as too old.
@@ -9,17 +8,15 @@ import styles from "./page.module.css";
  * were reading or typing is lost unasked, and a fault that refused every
  * page cannot become a loop of reloads.
  */
-export function Outdated() {
+export function Outdated({ onReload }: { onReload: () => void }) {
   const t = useTranslations("outdated");
-  const { reload } = useServices();
 
   return (
-    <main className={styles.page}>
-      <h1 className={styles.title}>{t("title")}</h1>
+    <MessageCard title={t("title")}>
       <p>{t("body")}</p>
-      <button type="button" className={controls.button} onClick={reload}>
+      <button type="button" className={controls.button} onClick={onReload}>
         {t("reload")}
       </button>
-    </main>
+    </MessageCard>
   );
 }

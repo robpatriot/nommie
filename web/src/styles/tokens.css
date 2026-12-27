@@ -106,6 +106,8 @@
     color-mix(in srgb, var(--color-danger) 60%, transparent);
   --shadow-danger-hover: 0 0.75rem 1.75rem -0.25rem
     color-mix(in srgb, var(--color-danger) 80%, transparent);
+  /* How long a call may take before the page shows that it is going on. */
+  --patience: 300ms;
   --toast-width: 24rem;
   /* The greatest width of every page, the table and the header's row; the settings' narrower. */
   --page-width: 72rem;

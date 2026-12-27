@@ -38,6 +38,22 @@
   cursor: not-allowed;
 }
 
+/*
+ * A button for a call that is mostly over at once: while disabled it dims and
+ * loses its hover glow only if the call lasts, and the pointer over it stays
+ * as it is, so that a quick answer shows no flash.
+ */
+.patient {
+  composes: button;
+}
+
+.patient:disabled {
+  cursor: pointer;
+  transition:
+    opacity 0s var(--patience),
+    box-shadow 0s var(--patience);
+}
+
 .quiet {
   composes: button;
   border-color: color-mix(in srgb, var(--color-border) 70%, transparent);

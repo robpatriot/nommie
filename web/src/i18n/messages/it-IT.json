@@ -160,8 +160,14 @@
     "copied": "Copiato"
   },
   "game": {
-    "notFound": "Questa partita non esiste o è stata eliminata.",
-    "unknown": "Questa partita non può essere mostrata. Ricarica la pagina per riprovare.",
+    "notFound": {
+      "title": "Partita non trovata",
+      "body": "Non esiste o è stata eliminata."
+    },
+    "unknown": {
+      "title": "Questa partita non può essere mostrata",
+      "body": "Ricarica la pagina per riprovare."
+    },
     "lobby": "Vai alla sala",
     "locked": {
       "title": "Questa partita è bloccata",

@@ -160,8 +160,14 @@
     "copied": "Copié"
   },
   "game": {
-    "notFound": "Cette partie n’existe pas, ou a été supprimée.",
-    "unknown": "Cette partie ne peut pas être affichée. Rechargez la page pour réessayer.",
+    "notFound": {
+      "title": "Partie introuvable",
+      "body": "Elle n’existe pas, ou a été supprimée."
+    },
+    "unknown": {
+      "title": "Cette partie ne peut pas être affichée",
+      "body": "Rechargez la page pour réessayer."
+    },
     "lobby": "Aller au hall",
     "locked": {
       "title": "Cette partie est verrouillée",

@@ -489,7 +489,7 @@ describe("no hold", () => {
       room.games.fail(serverError(ErrorCode.GAME_NOT_FOUND));
       await settle();
     });
-    await screen.findByText(t("game.notFound"));
+    await screen.findByText(t("game.notFound.body"));
     expect(screen.queryByRole("list", { name: t("table.trick") })).toBeNull();
   });
 });

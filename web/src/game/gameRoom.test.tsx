@@ -340,7 +340,7 @@ describe("the game room", () => {
     async (text, state) => {
       const room = setup();
       await room.show(create(GameSnapshotSchema, { gameId: 7n, state }));
-      await screen.findByText(t(`game.${text}`));
+      await screen.findByText(t(`game.${text}.body`));
       expect(screen.queryByRole("list", { name: t("table.seats") })).toBeNull();
     },
   );
@@ -352,7 +352,7 @@ describe("the game room", () => {
       room.games.fail(serverError(ErrorCode.GAME_NOT_FOUND));
       await Promise.resolve();
     });
-    await screen.findByText(t("game.notFound"));
+    await screen.findByText(t("game.notFound.body"));
   });
 
   it("sends the viewer home with a notice when the game is deleted", async () => {
@@ -370,7 +370,7 @@ describe("the game room", () => {
     "opens no stream for %s, which is no game id",
     async (id) => {
       const room = setup(`/games/${id}`);
-      await screen.findByText(t("game.notFound"));
+      await screen.findByText(t("game.notFound.body"));
       expect(room.games.requests).toHaveLength(0);
     },
   );

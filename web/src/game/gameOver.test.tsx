@@ -632,7 +632,7 @@ describe("the finished game's page", () => {
     });
   });
 
-  it("shows the unknown-game line and the link home, and nothing else, for a finished state with no game", async () => {
+  it("shows the unknown-game message and the link home, and nothing else, for a finished state with no game", async () => {
     const room = setup();
     await room.show(
       create(GameSnapshotSchema, {
@@ -641,9 +641,11 @@ describe("the finished game's page", () => {
       }),
     );
 
-    await screen.findByText(t("game.unknown"));
+    await screen.findByText(t("game.unknown.body"));
     expect(screen.getByRole("link", { name: t("game.lobby") })).toBeTruthy();
-    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+    expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual([
+      t("game.unknown.title"),
+    ]);
     expect(screen.queryByRole("list")).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
     expect(maybePageButton(LEAVE)).toBeNull();
