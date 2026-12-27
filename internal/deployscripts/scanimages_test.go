@@ -18,30 +18,47 @@ import (
 
 // siDocker records each call in $SI/calls. Asked to scan an image, it writes
 // the report a test left for it, or a clean one; with a .fail file for the
-// image it writes none and fails.
+// image it writes none and fails. Given an ignore file, it keeps a copy for
+// the image and leaves out of the report each vulnerability whose id the file
+// names. Trivy itself also holds an entry to its paths, package versions and
+// date, which no test here shows: try a change of Trivy's version against a
+// published image.
 const siDocker = `#!/usr/bin/env bash
 printf '%s\n' "$*" >>"$SI/calls"
-volume= output= prev=
+volume= output= ignore= prev=
 for a in "$@"; do
   case $prev in
     --volume) volume=${a%%:/work*} ;;
     --output) output=${a#/work/} ;;
+    --ignorefile) ignore=${a#/work/} ;;
   esac
+  case $a in --ignorefile=*) ignore=${a#--ignorefile=/work/} ;; esac
   prev=$a
 done
 case " $* " in
   *" --download-db-only "*) [ ! -e "$SI/no-db" ] || exit 1; exit 0 ;;
 esac
 key=$(printf '%s' "${!#}" | tr '/:@' '___')
+[ -z "$ignore" ] || cp "$volume/$ignore" "$SI/$key.ignore-seen"
 [ ! -e "$SI/$key.fail" ] || { echo "fake trivy: cannot scan" >&2; exit 1; }
 if [ -e "$SI/$key.json" ]; then
   cp "$SI/$key.json" "$volume/$output"
 else
   echo '{"SchemaVersion":2,"Results":[{"Target":"clean"}]}' >"$volume/$output"
 fi
+[ -n "$ignore" ] || exit 0
+for id in $(sed -n 's/^  - id: *//p' "$volume/$ignore"); do
+  jq --arg id "$id" 'del(.Results[]?.Vulnerabilities[]? | select(.VulnerabilityID == $id))' \
+    "$volume/$output" >"$SI/$key.kept" 2>/dev/null || exit 0
+  cp "$SI/$key.kept" "$volume/$output"
+done
 `
 
 const siCaddy = "FROM scratch\n# the first caddy\n"
+
+// siIgnore is the test repository's ignore file. It holds a comment, so that a
+// copy that is rewritten differs from it.
+const siIgnore = "# The test's ignore file,  kept as it is.\n\nvulnerabilities: []\n"
 
 type siRepo struct {
 	*repo
@@ -84,6 +101,7 @@ func newSIRepo(t *testing.T) *siRepo {
 	x.write("deploy/Dockerfile.upstream", readUpstreamList(t))
 	x.write("deploy/Dockerfile.caddy", siCaddy)
 	x.write("deploy/registry", x.prefix+"\n")
+	x.write("deploy/trivyignore.yaml", siIgnore)
 	return x
 }
 
@@ -278,8 +296,20 @@ func TestScanImagesScansThisProjectsImagesAlone(t *testing.T) {
 		if !slices.Contains(args, "--ignore-unfixed") && !slices.Contains(args, "--ignore-unfixed=true") {
 			t.Errorf("%s: not limited to what has a fix: %q", image, args)
 		}
-		if ignore := flagValues(args, "--ignorefile"); len(ignore) != 0 {
-			t.Errorf("%s: ignore file %q, want none", image, ignore)
+		ignore := flagValues(args, "--ignorefile")
+		if image != images[siDeployer] {
+			if len(ignore) != 0 {
+				t.Errorf("%s: ignore file %q, want none", image, ignore)
+			}
+			continue
+		}
+		// Trivy reads expiry dates only from a file named as YAML.
+		if len(ignore) != 1 || !strings.HasPrefix(ignore[0], "/work/") || !strings.HasSuffix(ignore[0], ".yaml") {
+			t.Errorf("%s: ignore file %q, want one .yaml under /work", image, ignore)
+			continue
+		}
+		if got := readFile(t, filepath.Join(x.fake, siKey(image)+".ignore-seen")); got != siIgnore {
+			t.Errorf("%s: Trivy was given the ignore file %q, want the repository's %q", image, got, siIgnore)
 		}
 	}
 	for _, args := range x.calls() {
@@ -289,42 +319,39 @@ func TestScanImagesScansThisProjectsImagesAlone(t *testing.T) {
 	}
 }
 
-// Nothing is excused: the repository holds no deploy/trivyignore.yaml, and one
-// that names a finding hides it in no image scanned. Each image holds the
-// finding alone, so that the exit is that image's. The images of
-// deploy/Dockerfile.upstream that an environment runs are not scanned, so what
-// they hold is not reported.
-func TestScanImagesExcusesNothingAndLeavesOutsideImages(t *testing.T) {
+// siDeployer is the deployer's place in images.
+const siDeployer = 2
+
+// The ignore file hides what it names in the deployer's image, and nothing in
+// this project's other images. Each image holds the finding alone, so that the
+// exit is that image's. The images of deploy/Dockerfile.upstream that an
+// environment runs are not scanned, so what they hold is not reported.
+func TestScanImagesExcusesTheDeployerAloneAndLeavesOutsideImages(t *testing.T) {
 	t.Parallel()
-	const ignoreFile = "deploy/trivyignore.yaml"
-	if _, err := os.Stat(filepath.Join(repoRoot(t), ignoreFile)); !os.IsNotExist(err) {
-		t.Errorf("the repository holds %s (%v)", ignoreFile, err)
-	}
 	finding := siVuln{"CVE-2026-4000", "busybox", "1.37.0", "1.37.1", "HIGH"}
-	ignore := "vulnerabilities:\n" +
-		"  - id: " + finding.VulnerabilityID + "\n" +
-		"    purls:\n" +
-		"      - pkg:apk/alpine/busybox@1.37.0\n" +
-		"    expired_at: 2027-01-31\n" +
-		"    statement: Nothing to do.\n"
+	entry := ciGood(finding.VulnerabilityID)
+	entry.purls = []string{"pkg:apk/alpine/busybox@1.37.0"}
+	ignore := ciFile(entry)
 	for i, name := range []string{"nommie-backend", "nommie-frontend", "nommie-deployer", "nommie-caddy"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			x := newSIRepo(t)
-			x.write(ignoreFile, ignore)
+			x.write("deploy/trivyignore.yaml", ignore)
 			c := x.commitAll()
 			x.publish(c)
 			images := x.images(t, c, siCaddy)
 			x.found(t, images[i], []siVuln{finding})
 
 			res := x.scan()
+			if i == siDeployer {
+				wantExit(t, res, 0)
+				if strings.Contains(output(res), finding.VulnerabilityID) {
+					t.Errorf("the ignored finding of %s is reported:\n%s", images[i], output(res))
+				}
+				return
+			}
 			wantExit(t, res, 1)
 			wantFinding(t, output(res), images, images[i], finding)
-			for _, args := range x.scans() {
-				if given := flagValues(args, "--ignorefile"); len(given) != 0 {
-					t.Errorf("%s: ignore file %q, want none", args[len(args)-1], given)
-				}
-			}
 		})
 	}
 	for _, name := range []string{"postgres", "loki", "alloy", "grafana", "logcli"} {

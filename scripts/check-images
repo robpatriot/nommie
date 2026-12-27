@@ -10,7 +10,11 @@
 #     deploy/Dockerfile.upstream, are of different versions;
 #   - an `image:` in a YAML file of deploy/ or dev/ is neither one variable
 #     ending in _IMAGE, which a script fills from deploy/Dockerfile.upstream,
-#     nor an image of this project.
+#     nor an image of this project;
+#   - an entry of deploy/trivyignore.yaml lacks its CVE, a file, a package with
+#     its version, its reason or a date at most 30 days away. A date that has
+#     passed is no fault here: the scan reports what the entry covered. The
+#     layout is fixed: that file's header shows it.
 #
 # Needs no network and no Docker. Run by scripts/lint. Takes no arguments;
 # exits 0 or 1.
@@ -87,5 +91,74 @@ for file in deploy/*.yaml dev/*.yaml; do
     grep -oE "(^|[[:space:]{,])[\"']?image[\"']?:[[:space:]]+[^[:space:]]+" |
     sed -E "s/^.*image[\"']?:[[:space:]]+[\"']?//; s/[\"']$//")
 done
+
+ignored=deploy/trivyignore.yaml
+latest=$(date -u -d '+30 days' +%F)
+if [ -f "$ignored" ]; then
+  faults=$(awk -v latest="$latest" '
+    function real(day,   d, last) {
+      if (day !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) return 0
+      split(day, d, "-")
+      if (d[2] < 1 || d[2] > 12) return 0
+      last = d[2] == 2 ? 28 + (d[1] % 4 == 0 && (d[1] % 100 != 0 || d[1] % 400 == 0)) \
+        : 30 + (d[2] ~ /^(01|03|05|07|08|10|12)$/)
+      return d[3] >= 1 && d[3] <= last
+    }
+    function finish() {
+      if (id == "") return
+      if (!paths) print id " names no file under paths"
+      if (!purls) print id " names no package with its version under purls"
+      if (reason == "") print id " has no statement"
+      if (date == "") print id " has no expired_at date"
+      else if (!real(date)) print id " has expired_at " date ", which is not a date"
+      else if (date > latest) print id " expires on " date ", more than 30 days away"
+    }
+    function value() { sub(/^ *(- )?([a-z_]+: +)?/, ""); sub(/ +$/, ""); return $0 }
+    # Trivy cannot read a file in which an entry gives a key twice.
+    function once(k) { if (seen[k]++) print id " gives " k " twice" }
+    /^ *(#|$)/ { next }
+    /^vulnerabilities:( \[\])? *$/ && !key { key = 1; none = /\[/; next }
+    key && !none && /^  - id: / {
+      finish(); id = value(); entries++
+      paths = 0; purls = 0; reason = ""; date = ""; list = ""; split("", seen)
+      if (id !~ /^CVE-[0-9]+-[0-9]+$/) print id " is not a CVE id"
+      next
+    }
+    id != "" && /^    (paths|purls): *$/ { once($1); list = $1; next }
+    # Trivy names a file without a leading slash, and takes a pattern, which
+    # could cover more than the file that was looked at.
+    id != "" && list == "paths:" && /^      - / {
+      item = value()
+      if (item ~ /^[A-Za-z0-9_.+-]+(\/[A-Za-z0-9_.+-]+)*$/) paths++
+      else print id " names " item ", which is not one file, written without a leading slash"
+      next
+    }
+    id != "" && list == "purls:" && /^      - / {
+      item = value()
+      if (item ~ /^pkg:[^@ ]+@[^@? ]+$/) purls++
+      else print id " names " item ", which is not one package with its version"
+      next
+    }
+    id != "" && /^    expired_at: / { once($1); list = ""; date = value(); next }
+    # Plain text alone: YAML reads some other values as empty, and some
+    # would make the whole file one that Trivy cannot read.
+    id != "" && /^    statement: / {
+      once($1); list = ""; reason = value()
+      if (reason != "" && (reason !~ /^[A-Za-z0-9]/ || reason ~ /: |:$| #/ || tolower(reason) == "null"))
+        print id " has a statement that is not plain text: begin with a letter or digit, without \": \" or \" #\""
+      next
+    }
+    { print "line " NR " is not of the layout the header shows: " $0 }
+    END {
+      finish()
+      if (!none && !entries) print "it has no entries: write vulnerabilities: []"
+    }
+  ' "$ignored")
+  while read -r fault; do
+    [ -z "$fault" ] || fail "$ignored: $fault"
+  done <<<"$faults"
+else
+  fail "$ignored is missing"
+fi
 
 exit $failed

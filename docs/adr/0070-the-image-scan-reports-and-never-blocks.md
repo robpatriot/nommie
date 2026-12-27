@@ -1,6 +1,7 @@
 # 70. The image scan reports and never blocks
 
-Status: accepted, on 2026-12-24; amended on 2026-12-24; amended on 2026-12-25
+Status: accepted, on 2026-12-24; amended on 2026-12-24; amended on 2026-12-25;
+amended on 2026-12-27
 
 ## Context
 `scripts/vuln` covers the Go and npm dependencies, and nothing covered the
@@ -14,8 +15,11 @@ and Grafana all had findings of high severity with such a fix.
   project's own, with Trivy, for vulnerabilities of high or critical severity
   that have a fix. A workflow of its own runs it daily and after each merge.
   No merge, publish or deploy waits for it.
-- Nothing is left out of its report. What these images hold is chosen here,
-  so a finding is a reason to update or replace a part, not to excuse it.
+- What these images hold is chosen here, so a finding is a reason to update
+  or replace a part, not to excuse it. The deployer alone has exceptions: it
+  holds programs that others compile, whose newest release can lack a fix.
+  `deploy/trivyignore.yaml` lists them, each for named files and package
+  versions, with its reason and for at most 30 days.
 - The outside images the environments run are not scanned. Each is pinned by
   digest, and Dependabot proposes its publisher's updates, which is the only
   way a fix reaches one.
@@ -34,14 +38,21 @@ and Grafana all had findings of high severity with such a fix.
   yet.** This was built first. Nothing found in such an image can be fixed
   here, so every finding became an entry of the list, each to be looked at
   again when its date passed, for no change that could be made.
-- **Grype.** Chosen against when the scan kept such a list: its ignore rules
-  have no expiry.
+- **No exceptions at all.** The deployer's Compose had findings that its
+  newest release did not fix. The scan failed on every run, which hides the
+  next finding.
+- **Compiling Compose here with the fixed versions.** It is a second build to
+  maintain, for a program whose publisher releases often.
+- **An exception for a package in any file or image.** It would hide the same
+  fault in the backend, where it can be fixed.
+- **Grype.** Its ignore rules have no expiry.
 - **Running it from a private repository.** It would be a second place to
   keep, for a list anyone can make.
 
 ## Consequences
-- A finding in one of this project's own images fails the scan until it is
-  fixed: nothing can silence it.
+- A finding fails the scan until it is fixed or, in the deployer alone,
+  listed. One that is listed comes back by itself when its date passes, or when
+  the program is updated and still holds the fault in another version.
 - A known vulnerability in an outside image is not reported. It stays until
   its publisher's update is merged.
 - A clean result for the front end's image says nothing about its base:

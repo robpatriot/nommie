@@ -20,12 +20,17 @@ version, in `.nvmrc` and `deploy/Dockerfile.frontend`. Update them by hand.
   and fails the lint. Change the `go` line of `go.mod` on its branch to match.
 - `scripts/vuln` checks the Go and npm dependencies, and a pull request must
   pass it. `scripts/scan-images` checks the images and blocks nothing.
-- The scan covers the project's own images alone, and has no exceptions. A
-  failed scan names what it found. Fix a finding in a Go dependency in
-  `go.mod`, and any other in the image's Dockerfile: a newer base image if one
-  has the fix, which Dependabot proposes a week after it appears. Caddy's
-  image is built again only when `deploy/Dockerfile.caddy` changes, so a newer
-  Alpine package needs a change there too.
+- The scan covers the project's own images alone. A failed scan
+  names what it found. Fix a finding in a Go dependency in `go.mod`, and any
+  other in the image's Dockerfile: a newer base image if one has the fix, which
+  Dependabot proposes a week after it appears. Caddy's image is built again
+  only when `deploy/Dockerfile.caddy` changes, so a newer Alpine package needs
+  a change there too.
+- The one exception is a finding in a program copied into the deployer's image,
+  Docker's Compose for one, when no release of it has the fix. Add it to
+  `deploy/trivyignore.yaml`, whose header shows the form, for at most 30 days.
+  When the date passes the scan fails again: update the program, or renew the
+  entry if there is still no fix.
 - The images of `deploy/Dockerfile.upstream` are not scanned. Dependabot's
   updates are what bring their publishers' fixes.
 - A scan reads what is published, so a fix clears it only after the merge and

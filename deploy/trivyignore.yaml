@@ -1,0 +1,62 @@
+# Vulnerabilities scripts/scan-images leaves out of its report on the deployer's
+# image: those in a program that others compile and that is copied into it, when
+# no release of that program has the fix. Any other finding is fixed, and the
+# other images have no exceptions. An entry holds for the package versions and
+# the files it names, and until its date, at most 30 days away: after that the
+# scan reports it again. Then update the program, or look again and give the
+# entry a new date. Remove an entry whose program has been updated.
+# scripts/check-images checks this layout:
+#
+#   - id: CVE-2026-0001
+#     paths:
+#       - usr/local/bin/program
+#     purls:
+#       - pkg:golang/stdlib@v1.24.6
+#     expired_at: 2026-01-31
+#     statement: Why nothing is done, on one line.
+#
+# With no entries the last line is `vulnerabilities: []`.
+vulnerabilities:
+  - id: CVE-2026-78661
+    paths:
+      - usr/local/libexec/docker/cli-plugins/docker-compose
+    purls:
+      - pkg:golang/golang.org/x/net@v0.60.0
+    expired_at: 2027-01-26
+    statement: Compose 5.8.1, the newest release, is built with these versions.
+  - id: CVE-2026-97044
+    paths:
+      - usr/local/libexec/docker/cli-plugins/docker-compose
+    purls:
+      - pkg:golang/golang.org/x/net@v0.60.0
+      - pkg:golang/stdlib@v1.27.4
+    expired_at: 2027-01-26
+    statement: Compose 5.8.1, the newest release, is built with these versions.
+  - id: CVE-2026-97048
+    paths:
+      - usr/local/libexec/docker/cli-plugins/docker-compose
+    purls:
+      - pkg:golang/stdlib@v1.27.4
+    expired_at: 2027-01-26
+    statement: Compose 5.8.1, the newest release, is built with these versions.
+  - id: CVE-2026-97049
+    paths:
+      - usr/local/libexec/docker/cli-plugins/docker-compose
+    purls:
+      - pkg:golang/stdlib@v1.27.4
+    expired_at: 2027-01-26
+    statement: Compose 5.8.1, the newest release, is built with these versions.
+  - id: CVE-2026-97050
+    paths:
+      - usr/local/libexec/docker/cli-plugins/docker-compose
+    purls:
+      - pkg:golang/stdlib@v1.27.4
+    expired_at: 2027-01-26
+    statement: Compose 5.8.1, the newest release, is built with these versions.
+  - id: CVE-2026-97053
+    paths:
+      - usr/local/libexec/docker/cli-plugins/docker-compose
+    purls:
+      - pkg:golang/stdlib@v1.27.4
+    expired_at: 2027-01-26
+    statement: Compose 5.8.1, the newest release, is built with these versions.

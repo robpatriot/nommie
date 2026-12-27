@@ -15,8 +15,9 @@ import (
 
 const ciDigest = "@sha256:0000000000000000000000000000000000000000000000000000000000000000"
 
-// ciTree is a copy of the script, deploy/, dev/, go.mod and .nvmrc, and a
-// docker on PATH that records any call: the check needs none.
+// ciTree is a copy of the script, deploy/, dev/, go.mod and .nvmrc, with an
+// ignore file that holds no entry, and a docker on PATH that records any call:
+// the check needs none.
 type ciTree struct {
 	root, bin, dockerLog string
 }
@@ -38,6 +39,7 @@ func newCITree(t *testing.T) *ciTree {
 	if err := os.Chmod(filepath.Join(c.bin, "docker"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	writeFile(t, filepath.Join(c.root, ciIgnore), "vulnerabilities: []\n")
 	return c
 }
 
@@ -94,10 +96,12 @@ func (c *ciTree) fails(t *testing.T, names ...string) {
 	}
 }
 
-// The check passes on the tree as it is, and asks Docker nothing.
+// The check passes on the tree as it is, its own ignore file included, and
+// asks Docker nothing.
 func TestCheckImagesPassesOnTheTree(t *testing.T) {
 	t.Parallel()
 	c := newCITree(t)
+	c.put(t, ciIgnore, readFile(t, filepath.Join(repoRoot(t), ciIgnore)))
 	c.passes(t)
 	if calls, err := os.ReadFile(c.dockerLog); err == nil {
 		t.Errorf("docker was called: %s", calls)
@@ -359,7 +363,11 @@ func TestCheckImagesReportsEveryFault(t *testing.T) {
 	c.replace(t, "deploy/Dockerfile.caddy", `FROM caddy:[0-9.]+-builder`, "FROM caddy:2.99.0-builder")
 	c.replace(t, "deploy/Dockerfile.upstream", `grafana/loki:[0-9.]+`, "grafana/loki:3.99.0")
 	c.put(t, "deploy/added.yaml", "services:\n  a:\n    image: redis:7\n  b:\n    image: nginx:1\n")
-	c.fails(t, "alpine:1", "busybox:2", "deploy/Dockerfile.added",
+	first, second := ciGood("CVE-2026-1111"), ciGood("CVE-2026-2222")
+	first.statement, second.paths = "", nil
+	c.put(t, ciIgnore, ciFile(first, second))
+	c.fails(t, ciIgnore, "CVE-2026-1111", "CVE-2026-2222",
+		"alpine:1", "busybox:2", "deploy/Dockerfile.added",
 		"go.mod",
 		"deploy/Dockerfile.frontend",
 		"deploy/Dockerfile.caddy",
