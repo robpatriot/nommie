@@ -168,7 +168,7 @@ certificate.
 starting the fake provider; `GOOGLE_CLIENT_ID` set to a Google client's id;
 and `GOOGLE_CLIENT_SECRET_FILE` naming a file that holds its secret,
 outside the repository or ignored by git. Never put a real secret in
-`deploy/dev-secrets/`, which is committed. The client is told the redirect
+`dev/secrets/`, which is committed. The client is told the redirect
 address `http://localhost:5173/api/auth/callback/google`.
 
 **A program signs in** with two requests and a cookie jar, with no browser.
