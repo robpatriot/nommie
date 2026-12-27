@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "use-intl";
 import type { GameSnapshot } from "../gen/nommie/v1/game_pb";
 import type { RoomAction } from "../live/roomActions";
@@ -134,9 +134,9 @@ export function RenameButton({
         <RenameDialog
           control={control}
           name={name}
+          opener={opener}
           onClose={() => {
             setOpen(false);
-            opener.current?.focus();
           }}
         />
       )}
@@ -156,10 +156,12 @@ export function RenameButton({
 function RenameDialog({
   control,
   name,
+  opener,
   onClose,
 }: {
   control: RoomControl;
   name: string;
+  opener: RefObject<HTMLElement | null>;
   onClose: () => void;
 }) {
   const t = useTranslations("room.rename");
@@ -196,6 +198,7 @@ function RenameDialog({
       className={dialogStyles.dialog}
       labelledBy={titleId}
       initialFocus={field}
+      opener={opener}
       onClose={() => {
         if (!busy.current) onClose();
       }}
@@ -304,7 +307,6 @@ function ConfirmedButton({
 
   const close = () => {
     setOpen(false);
-    opener.current?.focus();
   };
 
   return (
@@ -326,6 +328,7 @@ function ConfirmedButton({
           confirm={confirm}
           cancel={cancel}
           busy={control.action !== null}
+          opener={opener}
           onConfirm={() => {
             void control.run(action).then((ok) => {
               close();

@@ -64,7 +64,7 @@ front-end dev server and the tests at the same time as the others.
 
 - **The Postgres server:** one container for the machine, and with it the
   role `nommie_app`. It is never recreated by accident, so a branch that
-  changes the compose files cannot replace it under the other checkouts.
+  changes the compose file cannot replace it under the other checkouts.
   `just db-recreate` applies a changed setting on purpose. It ends every
   checkout's connections, as `just db-down` does, so run either when no
   other checkout is testing or serving.

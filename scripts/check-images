@@ -8,9 +8,9 @@
 #     .nvmrc's major version: what is tested and what is shipped would differ;
 #   - the two images of deploy/Dockerfile.caddy, or loki and logcli in
 #     deploy/Dockerfile.upstream, are of different versions;
-#   - an `image:` in a YAML file of deploy/ is neither one variable ending in
-#     _IMAGE, which a script fills from deploy/Dockerfile.upstream, nor an
-#     image of this project.
+#   - an `image:` in a YAML file of deploy/ or dev/ is neither one variable
+#     ending in _IMAGE, which a script fills from deploy/Dockerfile.upstream,
+#     nor an image of this project.
 #
 # Needs no network and no Docker. Run by scripts/lint. Takes no arguments;
 # exits 0 or 1.
@@ -79,7 +79,7 @@ fi
 variable='^\$\{[A-Z][A-Z0-9_]*_IMAGE:\?\}$'
 # shellcheck disable=SC2016
 own='^(\$\{IMAGE_PREFIX\?\})?nommie-[a-z]+:'
-for file in deploy/*.yaml; do
+for file in deploy/*.yaml dev/*.yaml; do
   while read -r image; do
     [[ $image =~ $variable || $image =~ $own ]] ||
       fail "$file: $image is named here: add it to deploy/Dockerfile.upstream and name a variable"

@@ -2,12 +2,15 @@ import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect } from "react";
 import { useTranslations } from "use-intl";
 import { useServices, useSettings, useUser } from "../app/services";
+import type { GameSnapshot } from "../gen/nommie/v1/game_pb";
+import type { Displayed } from "../live/display";
 import { PlayView } from "../table/PlayView";
 import { parseGameId } from "./gameId";
 import { GameMessage } from "./GameMessage";
 import { GameOver } from "./GameOver";
 import { codeIn, hasCodeParam, withoutCode } from "./invite";
 import { LockedGame } from "./LockedGame";
+import { MoveAnnouncer } from "./MoveAnnouncer";
 import type { RoomControl } from "./RoomButtons";
 import { Setup } from "./Setup";
 import { TableActions } from "./TableActions";
@@ -32,17 +35,13 @@ export function GameRoom({ gameId }: { gameId: string }) {
 
 function OpenGame({ gameId }: { gameId: bigint }) {
   const t = useTranslations();
-  const { toasts } = useServices();
-  const user = useUser();
   const navigate = useNavigate();
   const { displayed, endHold } = useDisplayed(gameId);
-  const moves = useMoves(gameId);
   const { action, run } = useActions(gameId);
   const { pathname, searchStr } = useLocation();
   const { history } = useRouter();
   const code = codeIn(searchStr);
   const { entry, enter } = useEntry(gameId, code);
-  const { confirmCardPlay } = useSettings();
   const state = displayed.state;
 
   const onHome = useCallback(() => {
@@ -82,74 +81,103 @@ function OpenGame({ gameId }: { gameId: bigint }) {
       return <p className={pageStyles.page}>{t("loading")}</p>;
     case "notFound":
       return <GameMessage text="notFound" />;
-    case "ready": {
-      const actions = (
-        <TableActions
-          snapshot={state.game}
+    case "ready":
+      return (
+        <>
+          <ReadyGame
+            game={state.game}
+            displayed={displayed}
+            endHold={endHold}
+            control={control}
+          />
+          <MoveAnnouncer snapshot={state.game} hold={displayed.hold} />
+        </>
+      );
+  }
+}
+
+/** The view a game's phase calls for, or the table while a trick is held. */
+function ReadyGame({
+  game,
+  displayed,
+  endHold,
+  control,
+}: {
+  game: GameSnapshot;
+  displayed: Displayed;
+  endHold: () => void;
+  control: RoomControl;
+}) {
+  const { toasts } = useServices();
+  const user = useUser();
+  const moves = useMoves(game.gameId);
+  const { confirmCardPlay } = useSettings();
+
+  const actions = (
+    <TableActions
+      snapshot={game}
+      user={user}
+      control={control}
+      notify={toasts.showNotice}
+    />
+  );
+  if (displayed.hold) {
+    return (
+      <main className={styles.room}>
+        <PlayView
+          snapshot={game}
+          hold={displayed.hold}
+          onEndHold={endHold}
+          pending={moves.pending}
+          onMove={moves.send}
+          actions={actions}
+          confirm={confirmCardPlay}
+        />
+      </main>
+    );
+  }
+  switch (game.state.case) {
+    case "bidding":
+    case "trumpSelection":
+    case "playing":
+      return (
+        <main className={styles.room}>
+          <PlayView
+            snapshot={game}
+            pending={moves.pending}
+            onMove={moves.send}
+            actions={actions}
+            confirm={confirmCardPlay}
+          />
+        </main>
+      );
+    case "pregame":
+      return (
+        <Setup
+          snapshot={game}
+          pregame={game.state.value}
           user={user}
           control={control}
           notify={toasts.showNotice}
         />
       );
-      if (displayed.hold) {
-        return (
-          <main className={styles.room}>
-            <PlayView
-              snapshot={state.game}
-              hold={displayed.hold}
-              onEndHold={endHold}
-              pending={moves.pending}
-              onMove={moves.send}
-              actions={actions}
-              confirm={confirmCardPlay}
-            />
-          </main>
-        );
-      }
-      switch (state.game.state.case) {
-        case "bidding":
-        case "trumpSelection":
-        case "playing":
-          return (
-            <main className={styles.room}>
-              <PlayView
-                snapshot={state.game}
-                pending={moves.pending}
-                onMove={moves.send}
-                actions={actions}
-                confirm={confirmCardPlay}
-              />
-            </main>
-          );
-        case "pregame":
-          return (
-            <Setup
-              snapshot={state.game}
-              pregame={state.game.state.value}
-              user={user}
-              control={control}
-              notify={toasts.showNotice}
-            />
-          );
-        case "finished": {
-          const finished = state.game.state.value;
-          // The server always sends a finished game's progress; without it
-          // there is nothing to show.
-          if (!finished.game) return <GameMessage text="unknown" />;
-          return (
-            <GameOver
-              snapshot={state.game}
-              game={finished.game}
-              winners={finished.winners}
-              user={user}
-              control={control}
-            />
-          );
-        }
-        case undefined:
-          // A phase this page does not know, from a server newer than it.
-          return <GameMessage text="unknown" />;
-      }
+    case "finished": {
+      const finished = game.state.value;
+      // The server always sends a finished game's progress; without it
+      // there is nothing to show.
+      if (!finished.game) return <GameMessage text="unknown" />;
+      return (
+        <GameOver
+          snapshot={game}
+          game={finished.game}
+          winners={finished.winners}
+          user={user}
+          control={control}
+        />
+      );
     }
+    case undefined:
+      // A phase this page does not know, from a server newer than it.
+      return <GameMessage text="unknown" />;
   }
 }

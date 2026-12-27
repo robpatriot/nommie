@@ -353,12 +353,25 @@
     "missedBid": "Apuesta fallida",
     "points": "+{n}",
     "status": {
+      "label": "Estado de la partida",
       "phase": "{phase, select, bidding {Apuestas} trump {Elección del triunfo} other {Juego de bazas}}",
       "turn": "Turno de <who>{name}</who>",
       "yourTurn": "Te toca a <who>ti</who>",
       "wonTrick": "Baza para <who>{name}</who>",
       "youWonTrick": "Baza para <who>ti</who>",
       "roundOver": "La ronda {n} ha terminado"
+    },
+    "announce": {
+      "bid": "{name} apuesta {n}.",
+      "trumps": "Triunfo: {suit, select, clubs {tréboles} diamonds {diamantes} hearts {corazones} other {picas}}.",
+      "noTrumps": "Sin triunfo.",
+      "played": "{name} juega {card}.",
+      "won": "{name} gana la baza.",
+      "youWon": "Ganas la baza.",
+      "roundOver": "La ronda {n} ha terminado.",
+      "gameOver": "La partida ha terminado.",
+      "yourTurn": "Tu turno.",
+      "waiting": "Esperando a {name}."
     },
     "round": "Ronda {n}",
     "trumps": "Triunfo: {suit, select, clubs {tréboles} diamonds {diamantes} hearts {corazones} other {picas}}",
@@ -442,7 +455,8 @@
   "cards": {
     "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {J} queen {Q} king {K} other {A}}",
     "name": "{rank, select, two {Dos} three {Tres} four {Cuatro} five {Cinco} six {Seis} seven {Siete} eight {Ocho} nine {Nueve} ten {Diez} jack {Jota} queen {Reina} king {Rey} other {As}} de {suit, select, clubs {tréboles} diamonds {diamantes} hearts {corazones} other {picas}}",
-    "winning": "{card}, carta ganadora"
+    "winning": "{card}, carta ganadora",
+    "playedBy": "{card}, {player}"
   },
   "errors": {
     "UNAUTHENTICATED": "Has cerrado sesión. Inicia sesión para continuar.",

@@ -116,9 +116,8 @@ up() {
 
 down() {
   # By the project's name alone, so that whatever version of the file
-  # started it, all of it goes. From /, because Compose given no file takes
-  # the compose.yaml of the folder it is in or of one above: here, the
-  # development database's.
+  # started it, all of it goes. From /, because Compose given no file
+  # searches the current folder and those above it for one.
   (cd / && docker compose --progress quiet --project-name "$project" down) || exit 1
   log "down: $project; its volumes are kept"
 }

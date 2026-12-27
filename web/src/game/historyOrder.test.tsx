@@ -65,7 +65,7 @@ async function openSheet(locale: Locale) {
     await settle();
   });
   const t = createTranslator({ locale, messages: MESSAGES[locale] });
-  await screen.findByRole("status");
+  await screen.findByRole("group", { name: t("table.status.label") });
   fireEvent.click(
     screen.getByRole("button", { name: t("table.history.button") }),
   );

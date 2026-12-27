@@ -353,12 +353,25 @@
     "missedBid": "Puntata mancata",
     "points": "+{n}",
     "status": {
+      "label": "Stato della partita",
       "phase": "{phase, select, bidding {Puntate} trump {Scelta della briscola} other {Gioco delle prese}}",
       "turn": "Tocca a <who>{name}</who>",
       "yourTurn": "Tocca a <who>te</who>",
       "wonTrick": "Presa a <who>{name}</who>",
       "youWonTrick": "Presa a <who>te</who>",
       "roundOver": "La mano {n} è finita"
+    },
+    "announce": {
+      "bid": "{name} punta {n}.",
+      "trumps": "Briscola: {suit, select, clubs {fiori} diamonds {quadri} hearts {cuori} other {picche}}.",
+      "noTrumps": "Senza briscola.",
+      "played": "{name} gioca {card}.",
+      "won": "{name} vince la presa.",
+      "youWon": "Vinci la presa.",
+      "roundOver": "La mano {n} è finita.",
+      "gameOver": "La partita è finita.",
+      "yourTurn": "Tocca a te.",
+      "waiting": "In attesa di {name}."
     },
     "round": "Mano {n}",
     "trumps": "Briscola: {suit, select, clubs {fiori} diamonds {quadri} hearts {cuori} other {picche}}",
@@ -442,7 +455,8 @@
   "cards": {
     "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {J} queen {Q} king {K} other {A}}",
     "name": "{rank, select, two {Due} three {Tre} four {Quattro} five {Cinque} six {Sei} seven {Sette} eight {Otto} nine {Nove} ten {Dieci} jack {Fante} queen {Donna} king {Re} other {Asso}} di {suit, select, clubs {fiori} diamonds {quadri} hearts {cuori} other {picche}}",
-    "winning": "{card}, carta vincente"
+    "winning": "{card}, carta vincente",
+    "playedBy": "{card}, {player}"
   },
   "errors": {
     "UNAUTHENTICATED": "Sei disconnesso. Accedi per continuare.",

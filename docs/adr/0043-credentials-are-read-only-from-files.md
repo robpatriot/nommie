@@ -25,7 +25,7 @@ production takes is a path that only production tests.
 - In a stack, each credential is a swarm secret named `<stack>_<name>`,
   declared external and made before the first deploy. Development's and the
   tests' credentials are committed throwaway files in
-  `deploy/dev-secrets/`; local staging's are throwaway secrets that
+  `dev/secrets/`; local staging's are throwaway secrets that
   `scripts/staging` makes.
 
 ## Alternatives rejected

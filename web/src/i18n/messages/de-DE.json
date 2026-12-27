@@ -353,12 +353,25 @@
     "missedBid": "Ansage verfehlt",
     "points": "+{n}",
     "status": {
+      "label": "Spielstand",
       "phase": "{phase, select, bidding {Ansagen} trump {Trumpfwahl} other {Stichspiel}}",
       "turn": "<who>{name}</who> ist dran",
       "yourTurn": "<who>Du</who> bist dran",
       "wonTrick": "Stich geht an <who>{name}</who>",
       "youWonTrick": "Stich geht an <who>dich</who>",
       "roundOver": "Runde {n} ist vorbei"
+    },
+    "announce": {
+      "bid": "{name} sagt {n} an.",
+      "trumps": "Trumpf: {suit, select, clubs {Kreuz} diamonds {Karo} hearts {Herz} other {Pik}}.",
+      "noTrumps": "Kein Trumpf.",
+      "played": "{name} spielt {card}.",
+      "won": "{name} gewinnt den Stich.",
+      "youWon": "Du gewinnst den Stich.",
+      "roundOver": "Runde {n} ist vorbei.",
+      "gameOver": "Das Spiel ist vorbei.",
+      "yourTurn": "Du bist dran.",
+      "waiting": "Warten auf {name}."
     },
     "round": "Runde {n}",
     "trumps": "Trumpf: {suit, select, clubs {Kreuz} diamonds {Karo} hearts {Herz} other {Pik}}",
@@ -442,7 +455,8 @@
   "cards": {
     "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {B} queen {D} king {K} other {A}}",
     "name": "{suit, select, clubs {Kreuz} diamonds {Karo} hearts {Herz} other {Pik}}-{rank, select, two {Zwei} three {Drei} four {Vier} five {Fünf} six {Sechs} seven {Sieben} eight {Acht} nine {Neun} ten {Zehn} jack {Bube} queen {Dame} king {König} other {Ass}}",
-    "winning": "{card}, Gewinnerkarte"
+    "winning": "{card}, Gewinnerkarte",
+    "playedBy": "{card}, {player}"
   },
   "errors": {
     "UNAUTHENTICATED": "Du bist abgemeldet. Melde dich an, um weiterzumachen.",

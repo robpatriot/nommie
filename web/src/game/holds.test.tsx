@@ -92,13 +92,18 @@ function name(of: Card): string {
 /** What follows a card's name when it won its trick. */
 const WINNING_SUFFIX = t("cards.winning", { card: "" });
 
-/** The cards in the trick area, by name, without any winning mark, sorted. */
+/**
+ * The cards in the trick area, by name, without any winning mark or who
+ * played them, sorted.
+ */
 function trickNames(): string[] {
   const list = screen.queryByRole("list", { name: t("table.trick") });
   if (!list) return [];
   return [...list.querySelectorAll("[aria-label]")]
     .map((each) =>
-      (each.getAttribute("aria-label") ?? "").replace(WINNING_SUFFIX, ""),
+      (each.getAttribute("aria-label") ?? "")
+        .replace(WINNING_SUFFIX, "")
+        .replace(/, [^,]+$/, ""),
     )
     .sort();
 }
@@ -229,7 +234,7 @@ const biddingPanel = () =>
 /** Shows the first of two snapshots, and then the second. */
 async function twice(room: Room, first: GameSnapshot, second: GameSnapshot) {
   await room.show(first);
-  await screen.findByRole("status");
+  await screen.findByRole("group", { name: t("table.status.label") });
   await room.show(second);
 }
 
@@ -243,7 +248,7 @@ describe("the first snapshot", () => {
         toAct: Seat.SEAT_4,
       }),
     );
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
 
     expect(trickNames()).toEqual(names("6C"));
     expect(anyWinningMark()).toBeNull();
@@ -254,7 +259,7 @@ describe("the first snapshot", () => {
   it("is shown as it is when it follows the end of a round", async () => {
     const room = setup();
     await room.show(AFTER.bidding());
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
 
     expect(trickNames()).toEqual([]);
     expect(biddingPanel()).not.toBeNull();

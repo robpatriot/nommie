@@ -253,10 +253,10 @@ function Controls({
           confirm={room("confirm")}
           cancel={room("cancel")}
           busy={false}
+          opener={deleteButton}
           onConfirm={() => void actions.confirmDelete()}
           onCancel={() => {
             actions.cancelDelete();
-            deleteButton.current?.focus();
           }}
         />
       )}

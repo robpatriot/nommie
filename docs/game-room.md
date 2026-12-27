@@ -58,6 +58,21 @@ it shows.
   so that a new hand of another size does not rearrange the table under the
   held trick.
 
+## What a screen reader hears
+
+`web/src/table/announcer.ts` decides what is said and when, and
+`web/src/table/moves.ts` reads the moves from the difference between two
+tables shown.
+
+- **One live region speaks for the game.** Nothing else in the room may be
+  one: a second would speak over the moves. Errors are toasts, and stay
+  alerts.
+- **It says only what the table shows,** so it waits for a hold to end as the
+  table does. A move missed on screen is not said either.
+- **Moves are gathered,** since AI players make several within milliseconds,
+  and are said at once when the viewer may act.
+- The viewer's own moves are not said back to them.
+
 ## Playing from the keyboard
 
 - When the viewer's turn comes, the focus goes to its control: always to the
@@ -66,6 +81,9 @@ it shows.
 - With card confirmation on, a press by pointer on the chosen card puts it
   back, while a press from the keyboard plays it, so that a card can be
   played without leaving the hand.
+- In the setup room every button is disabled while an action is in hand, and
+  a browser takes the focus from a disabled button. `useKeptFocus` gives it
+  back, or to the game's name when the button has gone.
 
 ## The galleries
 

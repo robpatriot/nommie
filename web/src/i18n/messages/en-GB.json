@@ -353,12 +353,25 @@
     "missedBid": "Missed bid",
     "points": "+{n}",
     "status": {
+      "label": "Game status",
       "phase": "{phase, select, bidding {Bidding} trump {Choosing trumps} other {Trick play}}",
       "turn": "Turn: <who>{name}</who>",
       "yourTurn": "Turn: <who>You</who>",
       "wonTrick": "Won by <who>{name}</who>",
       "youWonTrick": "Won by <who>you</who>",
       "roundOver": "Round {n} is over"
+    },
+    "announce": {
+      "bid": "{name} bid {n}.",
+      "trumps": "Trumps: {suit, select, clubs {clubs} diamonds {diamonds} hearts {hearts} other {spades}}.",
+      "noTrumps": "No trumps.",
+      "played": "{name} played {card}.",
+      "won": "{name} won the trick.",
+      "youWon": "You won the trick.",
+      "roundOver": "Round {n} is over.",
+      "gameOver": "The game is over.",
+      "yourTurn": "Your turn.",
+      "waiting": "Waiting for {name}."
     },
     "round": "Round {n}",
     "trumps": "Trumps: {suit, select, clubs {clubs} diamonds {diamonds} hearts {hearts} other {spades}}",
@@ -442,7 +455,8 @@
   "cards": {
     "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {J} queen {Q} king {K} other {A}}",
     "name": "{rank, select, two {Two} three {Three} four {Four} five {Five} six {Six} seven {Seven} eight {Eight} nine {Nine} ten {Ten} jack {Jack} queen {Queen} king {King} other {Ace}} of {suit, select, clubs {clubs} diamonds {diamonds} hearts {hearts} other {spades}}",
-    "winning": "{card}, winning card"
+    "winning": "{card}, winning card",
+    "playedBy": "{card}, {player}"
   },
   "errors": {
     "UNAUTHENTICATED": "You’re signed out. Sign in to carry on.",

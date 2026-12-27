@@ -11,8 +11,8 @@ usage() {
 Usage: scripts/databases COMMAND
 
   up                 start Postgres if it is not running. A running server
-                     is never recreated, whatever the compose files say.
-  recreate           recreate the server from this checkout's compose files,
+                     is never recreated, whatever the compose file says.
+  recreate           recreate the server from this checkout's compose file,
                      keeping its data. It ends every connection of every
                      checkout: the one way a changed setting is applied.
   down               stop and remove the server, for every checkout,
@@ -65,7 +65,7 @@ die() { echo "databases: $*" >&2; exit 1; }
 
 POSTGRES_IMAGE=$(deploy/scripts/upstream postgres) || exit 1
 export POSTGRES_IMAGE
-COMPOSE=(docker compose -f deploy/compose.yaml -f deploy/compose.dev.yaml)
+COMPOSE=(docker compose -f dev/compose.yaml)
 
 TEST_PREFIX=nommie_test_
 DEV_PREFIX=nommie_dev_
@@ -166,7 +166,7 @@ drop_named() {
 cmd_up() {
   local out
   # --no-recreate: the server belongs to every checkout. A branch whose
-  # compose files differ must not replace it under the others.
+  # compose file differs must not replace it under the others.
   out=$("${COMPOSE[@]}" up --detach --wait --no-recreate postgres 2>&1) || {
     printf 'starting Postgres failed (is Docker running?):\n%s\n' "$out" >&2
     exit 1
