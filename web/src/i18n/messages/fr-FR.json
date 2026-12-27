@@ -4,7 +4,9 @@
   },
   "loading": "Chargement…",
   "signIn": {
-    "prompt": "Connectez-vous pour jouer.",
+    "prompt": "Installez-vous !",
+    "line": "4 joueurs, 26 manches, et il y a toujours quelqu’un qui rate son enchère.",
+    "game": "Une partie vous attend.",
     "button": "Se connecter",
     "failed": {
       "cancelled": "La connexion a été annulée.",

@@ -4,7 +4,9 @@
   },
   "loading": "Wird geladen …",
   "signIn": {
-    "prompt": "Melde dich an, um zu spielen.",
+    "prompt": "Setz dich zu uns!",
+    "line": "4 Spieler, 26 Runden, und irgendjemand verfehlt immer seine Ansage.",
+    "game": "Ein Spiel wartet auf dich.",
     "button": "Anmelden",
     "failed": {
       "cancelled": "Die Anmeldung wurde abgebrochen.",
