@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Looks for known vulnerabilities in the images Nommie publishes: the newest
 # ones published from this branch's history. Reports each of high or critical
-# severity that has a fix published. Nothing is left out of the report: what
-# these images hold is chosen here, so a finding is fixed and not excused.
+# severity that has a fix published. deploy/trivyignore.yaml leaves some out of
+# the report on the deployer, which holds programs that others compile, until a
+# date. Nothing is left out for the other images: what they hold is chosen here,
+# so a finding is fixed and not excused.
 # The images of deploy/Dockerfile.upstream that an environment runs are not
 # scanned: a fault in one is its publisher's to fix, and arrives as an update.
 #
@@ -44,6 +46,7 @@ trivy=$(deploy/scripts/upstream trivy) || exit 2
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+cp deploy/trivyignore.yaml "$work/" || give_up "deploy/trivyignore.yaml cannot be read"
 run_trivy() {
   docker run --rm --user "$(id -u):$(id -g)" --volume "$work:/work" "$trivy" \
     image --cache-dir /work/cache --quiet "$@"
@@ -53,8 +56,10 @@ run_trivy --download-db-only || give_up "Trivy's database could not be downloade
 # scan NUMBER IMAGE leaves the image's report in its own file. The cache of
 # image layers is in memory, since Trivy locks the one on disk.
 scan() {
+  local ignore=()
+  [[ $2 != "$registry/nommie-deployer:"* ]] || ignore=(--ignorefile /work/trivyignore.yaml)
   run_trivy --skip-db-update --cache-backend memory --image-src remote --scanners vuln \
-    --severity HIGH,CRITICAL --ignore-unfixed \
+    --severity HIGH,CRITICAL --ignore-unfixed "${ignore[@]}" \
     --format json --output "/work/$1.json" "$2" || rm -f "$work/$1.json"
 }
 # Three at once: each spends its time downloading.
