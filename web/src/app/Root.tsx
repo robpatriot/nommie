@@ -2,7 +2,7 @@ import { Outlet } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
 import { Header } from "./Header";
 import { Outdated } from "./Outdated";
-import { useSession } from "./services";
+import { useServices, useSession } from "./services";
 import { SignInView } from "./SignInView";
 import { StartFailed } from "./StartFailed";
 import styles from "./page.module.css";
@@ -14,15 +14,22 @@ import styles from "./page.module.css";
  */
 export function Root() {
   const t = useTranslations();
+  const { reload, session } = useServices();
   const state = useSession();
 
   switch (state.status) {
     case "loading":
       return <p className={styles.page}>{t("loading")}</p>;
     case "failed":
-      return <StartFailed error={state.error} />;
+      return (
+        <StartFailed
+          error={state.error}
+          retrying={state.retrying}
+          onRetry={() => void session.load()}
+        />
+      );
     case "outdated":
-      return <Outdated />;
+      return <Outdated onReload={reload} />;
     case "signedOut":
       return <SignInView />;
     case "signedIn":

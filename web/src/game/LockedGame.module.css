@@ -1,29 +1,4 @@
-/* The sign-in view's card, narrower as it holds one short field. */
-.page {
-  composes: page from "../app/SignInView.module.css";
-}
-
-.card {
-  composes: card from "../app/SignInView.module.css";
-}
-
-/* The element outranks the composed card, whose rules may load after these. */
-div.card {
-  width: min(100%, calc(var(--part-width) * 2));
-}
-
-.title {
-  composes: title from "../styles/title.module.css";
-  font-size: var(--font-size-display);
-}
-
-.muted {
-  color: var(--color-text-muted);
-}
-
 .form {
-  /* How long a check may take before the page shows that it is going on. */
-  --check-delay: 300ms;
   display: grid;
   gap: var(--space-2);
 }
@@ -45,21 +20,6 @@ div.card {
   text-transform: uppercase;
 }
 
-.enter {
-  composes: button from "../styles/controls.module.css";
-}
-
-/*
- * A check is mostly over at once: the button dims and loses its hover glow
- * only if it lasts, and the pointer over it stays as it is.
- */
-button.enter:disabled {
-  cursor: pointer;
-  transition:
-    opacity 0s var(--check-delay),
-    box-shadow 0s var(--check-delay);
-}
-
 /* Room for one line, so that nothing moves as a message comes and goes. */
 .outcome {
   min-height: 1lh;
@@ -69,7 +29,7 @@ button.enter:disabled {
 .checking {
   margin: 0;
   color: var(--color-text-muted);
-  animation: appear 0s var(--check-delay) backwards;
+  animation: appear 0s var(--patience) backwards;
 }
 
 @keyframes appear {

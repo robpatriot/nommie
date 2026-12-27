@@ -340,7 +340,7 @@ describe("submitting a code", () => {
     room.world.refusal = ErrorCode.GAME_NOT_FOUND;
     await room.fail(serverError(ErrorCode.GAME_NOT_FOUND));
 
-    expect(await screen.findByText(t("game.notFound"))).toBeTruthy();
+    expect(await screen.findByText(t("game.notFound.body"))).toBeTruthy();
     expect(lockedHeading()).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -445,7 +445,7 @@ describe("arriving with a code in the address", () => {
     room.world.refusal = ErrorCode.GAME_NOT_FOUND;
     await room.fail(serverError(ErrorCode.GAME_NOT_FOUND));
 
-    expect(await screen.findByText(t("game.notFound"))).toBeTruthy();
+    expect(await screen.findByText(t("game.notFound.body"))).toBeTruthy();
     await room.settled();
     expect(room.address().has("code")).toBe(false);
     expect(room.history.length).toBe(1);

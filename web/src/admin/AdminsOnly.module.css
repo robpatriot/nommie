@@ -1,6 +1,16 @@
-/* Room for the ace at the left and the fan at the right, turned cards included. */
+.frame {
+  container-type: inline-size;
+  width: 100%;
+}
+
+/*
+ * Room for the ace at the left and the fan at the right, turned cards
+ * included. It and its cards are measured in em, so that the font size
+ * shrinks them together where the frame is narrower than the picture.
+ */
 .picture {
   position: relative;
-  width: 16.5rem;
-  height: 7.5rem;
+  width: 16.5em;
+  height: 7.5em;
+  font-size: min(1rem, calc(100cqw / 16.5));
 }

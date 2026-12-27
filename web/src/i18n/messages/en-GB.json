@@ -160,8 +160,14 @@
     "copied": "Copied"
   },
   "game": {
-    "notFound": "This game doesn’t exist, or has been deleted.",
-    "unknown": "This game can’t be shown. Reload the page to try again.",
+    "notFound": {
+      "title": "Game not found",
+      "body": "It doesn’t exist, or has been deleted."
+    },
+    "unknown": {
+      "title": "This game can’t be shown",
+      "body": "Reload the page to try again."
+    },
     "lobby": "Go to the lobby",
     "locked": {
       "title": "This game is locked",

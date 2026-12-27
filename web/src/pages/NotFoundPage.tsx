@@ -1,18 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
-import styles from "../app/page.module.css";
+import { MessageCard } from "../app/MessageCard";
 import controls from "../styles/controls.module.css";
 
 export function NotFoundPage() {
   const t = useTranslations("notFound");
 
   return (
-    <main className={styles.page}>
-      <h1 className={styles.title}>{t("title")}</h1>
+    <MessageCard title={t("title")}>
       <p>{t("body")}</p>
       <Link to="/" className={controls.quiet}>
         {t("lobby")}
       </Link>
-    </main>
+    </MessageCard>
   );
 }

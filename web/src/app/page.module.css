@@ -10,7 +10,7 @@
   min-height: 100dvh;
 }
 
-/* A page of one column of text, used by every page that is not the table. */
+/* A column of the page's width, for the words shown while a page loads. */
 .page {
   display: grid;
   gap: var(--space-4);
@@ -24,9 +24,4 @@
 /* The grid's gap is the only space between a page's parts. */
 .page > * {
   margin: 0;
-}
-
-.title {
-  composes: title from "../styles/title.module.css";
-  font-size: var(--font-size-display);
 }

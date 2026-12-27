@@ -55,6 +55,13 @@ if (import.meta.env.DEV && location.pathname === "/dev/table") {
       <AdminGallery search={location.search} />
     </StrictMode>,
   );
+} else if (import.meta.env.DEV && location.pathname === "/dev/messages") {
+  const { MessageGallery } = await import("./dev/MessageGallery");
+  createRoot(root).render(
+    <StrictMode>
+      <MessageGallery search={location.search} />
+    </StrictMode>,
+  );
 } else {
   createRoot(root).render(
     <StrictMode>

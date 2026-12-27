@@ -11,7 +11,12 @@ export type SessionState =
   | { readonly status: "signedIn"; readonly user: User }
   | { readonly status: "signedOut" }
   /** The user could not be read, for a reason other than being signed out. */
-  | { readonly status: "failed"; readonly error: ApiError }
+  | {
+      readonly status: "failed";
+      readonly error: ApiError;
+      /** The user is being read again; the last error stands until it ends. */
+      readonly retrying: boolean;
+    }
   /** The server refused this page as too old. Final: only a reload ends it. */
   | { readonly status: "outdated" };
 
@@ -26,7 +31,8 @@ export interface Session {
   /**
    * Reads the user from the server. A failure that waiting may cure is
    * retried by the back-off, with the "reconnecting" indicator, for as long
-   * as it lasts.
+   * as it lasts. After a failure that waiting does not cure, reading again
+   * keeps the state "failed" until it ends, so that the page saying so stays.
    */
   readonly load: () => Promise<void>;
   /** Records that nobody is signed in. */
@@ -68,7 +74,11 @@ export function createSession(
       return () => listeners.delete(listener);
     },
     async load() {
-      set({ status: "loading" });
+      set(
+        state.status === "failed"
+          ? { ...state, retrying: true }
+          : { status: "loading" },
+      );
       const source = deps.connectivity.source();
       const backoff = new Backoff(deps.random);
       const never = new AbortController().signal;
@@ -88,7 +98,7 @@ export function createSession(
               return;
             }
             if (!isTransient(error)) {
-              set({ status: "failed", error });
+              set({ status: "failed", error, retrying: false });
               return;
             }
             source.down(error);
