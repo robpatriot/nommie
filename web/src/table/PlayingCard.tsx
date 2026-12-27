@@ -33,6 +33,7 @@ export function PlayingCard({
   dimmed = false,
   chosen = false,
   winning = false,
+  player,
   onChoose,
 }: {
   card: Card;
@@ -41,6 +42,8 @@ export function PlayingCard({
   chosen?: boolean;
   /** The card that won its trick, marked with a ring and in its name. */
   winning?: boolean;
+  /** Who played it, for its name, where nothing beside it says so. */
+  player?: string | undefined;
   onChoose?: (event: MouseEvent) => void;
 }) {
   const t = useTranslations("cards");
@@ -55,7 +58,11 @@ export function PlayingCard({
   );
 
   const plainName = t("name", { rank: rankKey(card.rank), suit });
-  const name = winning ? t("winning", { card: plainName }) : plainName;
+  const markedName = winning ? t("winning", { card: plainName }) : plainName;
+  const name =
+    player === undefined
+      ? markedName
+      : t("playedBy", { card: markedName, player });
   const face = (
     <div
       className={[

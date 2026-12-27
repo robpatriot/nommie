@@ -142,13 +142,18 @@ function name(of: Card): string {
 }
 const WINNING_SUFFIX = t("cards.winning", { card: "" });
 
-/** The cards in the trick area, by name, without any winning mark, sorted. */
+/**
+ * The cards in the trick area, by name, without any winning mark or who
+ * played them, sorted.
+ */
 function trickNames(): string[] {
   const list = screen.queryByRole("list", { name: t("table.trick") });
   if (!list) return [];
   return [...list.querySelectorAll("[aria-label]")]
     .map((each) =>
-      (each.getAttribute("aria-label") ?? "").replace(WINNING_SUFFIX, ""),
+      (each.getAttribute("aria-label") ?? "")
+        .replace(WINNING_SUFFIX, "")
+        .replace(/, [^,]+$/, ""),
     )
     .sort();
 }

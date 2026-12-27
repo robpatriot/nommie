@@ -347,12 +347,25 @@
     "missedBid": "Contrat manqué",
     "points": "+{n}",
     "status": {
+      "label": "État de la partie",
       "phase": "{phase, select, bidding {Contrats} trump {Choix de l’atout} other {Jeu des plis}}",
       "turn": "Au tour de <who>{name}</who>",
       "yourTurn": "À <who>vous</who>",
       "wonTrick": "Pli pour <who>{name}</who>",
       "youWonTrick": "Pli pour <who>vous</who>",
       "roundOver": "La manche {n} est terminée"
+    },
+    "announce": {
+      "bid": "{name} annonce {n}.",
+      "trumps": "Atout : {suit, select, clubs {trèfle} diamonds {carreau} hearts {cœur} other {pique}}.",
+      "noTrumps": "Sans atout.",
+      "played": "{name} joue {card}.",
+      "won": "{name} remporte le pli.",
+      "youWon": "Vous remportez le pli.",
+      "roundOver": "La manche {n} est terminée.",
+      "gameOver": "La partie est terminée.",
+      "yourTurn": "À vous.",
+      "waiting": "En attente de {name}."
     },
     "round": "Manche {n}",
     "trumps": "Atout : {suit, select, clubs {trèfle} diamonds {carreau} hearts {cœur} other {pique}}",
@@ -436,7 +449,8 @@
   "cards": {
     "rank": "{rank, select, two {2} three {3} four {4} five {5} six {6} seven {7} eight {8} nine {9} ten {10} jack {V} queen {D} king {R} other {A}}",
     "name": "{rank, select, two {Deux} three {Trois} four {Quatre} five {Cinq} six {Six} seven {Sept} eight {Huit} nine {Neuf} ten {Dix} jack {Valet} queen {Dame} king {Roi} other {As}} de {suit, select, clubs {trèfle} diamonds {carreau} hearts {cœur} other {pique}}",
-    "winning": "{card}, carte gagnante"
+    "winning": "{card}, carte gagnante",
+    "playedBy": "{card}, {player}"
   },
   "errors": {
     "UNAUTHENTICATED": "Vous êtes déconnecté. Connectez-vous pour continuer.",
