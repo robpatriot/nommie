@@ -30,7 +30,7 @@ const lobbyLink = () => {
 describe("the game room's link when the game cannot be shown", () => {
   it("reads Go to the lobby and goes to the lobby, for an address that is no game's", async () => {
     const s = setup("/games/abc");
-    expect(await screen.findByText(t("game.notFound"))).toBeTruthy();
+    expect(await screen.findByText(t("game.notFound.body"))).toBeTruthy();
     expect(t("game.lobby")).toBe("Go to the lobby");
     expect(lobbyLink().getAttribute("href")).toBe("/");
 
@@ -50,7 +50,7 @@ describe("the game room's link when the game cannot be shown", () => {
       s.games.fail(serverError(ErrorCode.GAME_NOT_FOUND));
       await settle();
     });
-    expect(await screen.findByText(t("game.notFound"))).toBeTruthy();
+    expect(await screen.findByText(t("game.notFound.body"))).toBeTruthy();
     expect(lobbyLink().getAttribute("href")).toBe("/");
   });
 });

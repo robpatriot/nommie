@@ -160,8 +160,14 @@
     "copied": "Kopiert"
   },
   "game": {
-    "notFound": "Dieses Spiel gibt es nicht, oder es wurde gelöscht.",
-    "unknown": "Dieses Spiel kann nicht angezeigt werden. Lade die Seite neu, um es erneut zu versuchen.",
+    "notFound": {
+      "title": "Spiel nicht gefunden",
+      "body": "Es existiert nicht oder wurde gelöscht."
+    },
+    "unknown": {
+      "title": "Dieses Spiel kann nicht angezeigt werden",
+      "body": "Lade die Seite neu, um es erneut zu versuchen."
+    },
     "lobby": "Zur Spielhalle",
     "locked": {
       "title": "Dieses Spiel ist gesperrt",

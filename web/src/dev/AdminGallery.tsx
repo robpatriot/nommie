@@ -5,7 +5,6 @@ import {
 import { useState, type ReactNode } from "react";
 import { IntlProvider } from "use-intl";
 import { AdminFrame } from "../admin/AdminPage";
-import { AdminsOnly } from "../admin/AdminsOnly";
 import { AuditRow } from "../admin/AuditRow";
 import { accountOf, UserRow, type Account } from "../admin/UserRow";
 import { createAppRouter } from "../app/router";
@@ -135,7 +134,6 @@ const FIXTURES: readonly AdminFixture[] = [
       </AdminFrame>
     ),
   },
-  { id: "not an admin", view: () => <AdminsOnly /> },
 ];
 
 /**

@@ -87,10 +87,10 @@ tables shown.
 
 ## The galleries
 
-`/dev/table`, `/dev/setup`, `/dev/gameover`, `/dev/history` and `/dev/admin`
-show each screen in many situations, with no server and no sign-in, in a
-development build only. `scripts/check-prod-build` fails if a module under
-`web/src/dev` reaches a production build.
+`/dev/table`, `/dev/setup`, `/dev/gameover`, `/dev/history`, `/dev/admin` and
+`/dev/messages` show each screen in many situations, with no server and no
+sign-in, in a development build only. `scripts/check-prod-build` fails if a
+module under `web/src/dev` reaches a production build.
 
 - `?fixture=<id>&width=<px>` shows one frame alone, for a screenshot; the
   table takes `&height=<px>` and `&confirm=off` too. `&locale=`, `&theme=` and

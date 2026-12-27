@@ -934,7 +934,7 @@ describe("a game deleted under the viewer", () => {
       await settle();
     });
 
-    await screen.findByText(t("game.notFound"));
+    await screen.findByText(t("game.notFound.body"));
     expect(room.history.location.pathname).toBe("/games/9");
     expect(screen.queryAllByRole("status")).toHaveLength(0);
   });

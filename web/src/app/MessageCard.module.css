@@ -1,0 +1,23 @@
+/* The sign-in view's card, narrower as it holds only a few words. */
+.page {
+  composes: page from "./SignInView.module.css";
+}
+
+.card {
+  composes: card from "./SignInView.module.css";
+}
+
+/* The element outranks the composed card, whose rules may load after these. */
+div.card {
+  width: min(100%, calc(var(--part-width) * 2));
+}
+
+.card > p {
+  color: var(--color-text-muted);
+}
+
+.title {
+  composes: title from "../styles/title.module.css";
+  font-size: var(--font-size-display);
+  overflow-wrap: anywhere;
+}

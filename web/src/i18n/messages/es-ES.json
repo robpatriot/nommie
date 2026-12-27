@@ -160,8 +160,14 @@
     "copied": "Copiado"
   },
   "game": {
-    "notFound": "Esta partida no existe o se ha eliminado.",
-    "unknown": "No se puede mostrar esta partida. Recarga la página para volver a intentarlo.",
+    "notFound": {
+      "title": "Partida no encontrada",
+      "body": "No existe o se ha eliminado."
+    },
+    "unknown": {
+      "title": "No se puede mostrar esta partida",
+      "body": "Recarga la página para volver a intentarlo."
+    },
     "lobby": "Ir a la sala",
     "locked": {
       "title": "Esta partida está bloqueada",

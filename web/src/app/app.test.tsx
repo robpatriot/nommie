@@ -19,6 +19,7 @@ import {
   emptyLobby,
   type UserStreams,
 } from "../test/drivenStreams";
+import { settle } from "../test/fakeClock";
 import { renderApp, t } from "../test/renderApp";
 import { INDICATOR_DELAY_MS } from "../live/timings";
 
@@ -396,6 +397,100 @@ describe("reading the user", () => {
       expect(getMeCalls(server)).toBe(2);
     });
     expect(await screen.findByText(t("startFailed.title"))).toBeTruthy();
+  });
+
+  /**
+   * A start failure whose 'try again' has been pressed, with the new read
+   * held open until the test answers or refuses it.
+   */
+  async function retryHeldOpen() {
+    // Both are set as the promise is made, before anything can call them.
+    let resolve!: (answer: { user: ReturnType<typeof aUser> }) => void;
+    let reject!: (error: ConnectError) => void;
+    const answer = new Promise<{ user: ReturnType<typeof aUser> }>(
+      (onResolve, onReject) => {
+        resolve = onResolve;
+        reject = onReject;
+      },
+    );
+    const held = { resolve, reject };
+    let reads = 0;
+    const server = createFakeServer({
+      user: {
+        getMe: () => {
+          reads++;
+          if (reads === 1) {
+            throw serverError(ErrorCode.INTERNAL, {}, TRACE_ID);
+          }
+          return answer;
+        },
+      },
+      lobby: { watchLobby: emptyLobby, listFinishedGames: noFinishedGames },
+    });
+    renderApp({ server });
+    await screen.findByText(t("startFailed.title"));
+    const retry = () =>
+      screen.getByRole<HTMLButtonElement>("button", {
+        name: t("startFailed.retry"),
+      });
+    fireEvent.click(retry());
+    return { server, held, retry };
+  }
+
+  /** The start failure's page as it stands while the new read is out. */
+  function expectFailurePageWaiting(retry: HTMLButtonElement) {
+    expect(
+      screen.getByRole("heading", { name: t("startFailed.title") }),
+    ).toBeTruthy();
+    expect(screen.getByText(t("errors.INTERNAL"))).toBeTruthy();
+    expect(screen.getByText(TRACE_ID)).toBeTruthy();
+    expect(screen.queryByText(t("loading"))).toBeNull();
+    expect(retry.disabled).toBe(true);
+  }
+
+  it("keeps the start failure, its button disabled, while 'try again' is out, then shows the new failure", async () => {
+    const nextTraceId = "0123456789abcdef0123456789abcdef";
+    const { server, held, retry } = await retryHeldOpen();
+    expectFailurePageWaiting(retry());
+    await act(() => settle());
+    expect(getMeCalls(server)).toBe(2);
+    expectFailurePageWaiting(retry());
+
+    fireEvent.click(retry());
+    await act(() => settle());
+    expect(getMeCalls(server)).toBe(2);
+    expectFailurePageWaiting(retry());
+
+    held.reject(
+      serverError(
+        ErrorCode.BID_NOT_ALLOWED,
+        { reason: "BID_REASON_ZERO_LIMIT" },
+        nextTraceId,
+      ),
+    );
+    expect(await screen.findByText(nextTraceId)).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: t("startFailed.title") }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        t("errors.BID_NOT_ALLOWED", { reason: "BID_REASON_ZERO_LIMIT" }),
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(TRACE_ID)).toBeNull();
+    expect(screen.queryByText(t("errors.INTERNAL"))).toBeNull();
+    expect(screen.queryByText(t("loading"))).toBeNull();
+    expect(retry().disabled).toBe(false);
+  });
+
+  it("keeps the start failure while 'try again' is out, then shows the app", async () => {
+    const { held, retry } = await retryHeldOpen();
+    await act(() => settle());
+    expectFailurePageWaiting(retry());
+
+    held.resolve({ user: aUser({ displayName: "Grace" }) });
+    expect(await accountButton("Grace")).toBeTruthy();
+    expect(screen.queryByText(t("startFailed.title"))).toBeNull();
   });
 
   it.each([["1"], ["7"]])(

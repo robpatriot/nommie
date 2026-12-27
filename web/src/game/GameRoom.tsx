@@ -1,9 +1,4 @@
-import {
-  Link,
-  useLocation,
-  useNavigate,
-  useRouter,
-} from "@tanstack/react-router";
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect } from "react";
 import { useTranslations } from "use-intl";
 import { useServices, useSettings, useUser } from "../app/services";
@@ -11,6 +6,7 @@ import type { GameSnapshot } from "../gen/nommie/v1/game_pb";
 import type { Displayed } from "../live/display";
 import { PlayView } from "../table/PlayView";
 import { parseGameId } from "./gameId";
+import { GameMessage } from "./GameMessage";
 import { GameOver } from "./GameOver";
 import { codeIn, hasCodeParam, withoutCode } from "./invite";
 import { LockedGame } from "./LockedGame";
@@ -31,7 +27,7 @@ import styles from "./GameRoom.module.css";
 export function GameRoom({ gameId }: { gameId: string }) {
   const id = parseGameId(gameId);
   return id === null ? (
-    <Message text="notFound" />
+    <GameMessage text="notFound" />
   ) : (
     <OpenGame key={gameId} gameId={id} />
   );
@@ -84,7 +80,7 @@ function OpenGame({ gameId }: { gameId: bigint }) {
     case "deleted":
       return <p className={pageStyles.page}>{t("loading")}</p>;
     case "notFound":
-      return <Message text="notFound" />;
+      return <GameMessage text="notFound" />;
     case "ready":
       return (
         <>
@@ -169,7 +165,7 @@ function ReadyGame({
       const finished = game.state.value;
       // The server always sends a finished game's progress; without it
       // there is nothing to show.
-      if (!finished.game) return <Message text="unknown" />;
+      if (!finished.game) return <GameMessage text="unknown" />;
       return (
         <GameOver
           snapshot={game}
@@ -182,17 +178,6 @@ function ReadyGame({
     }
     case undefined:
       // A phase this page does not know, from a server newer than it.
-      return <Message text="unknown" />;
+      return <GameMessage text="unknown" />;
   }
-}
-
-function Message({ text }: { text: "notFound" | "unknown" }) {
-  const t = useTranslations("game");
-
-  return (
-    <main className={pageStyles.page}>
-      <p>{t(text)}</p>
-      <Link to="/">{t("lobby")}</Link>
-    </main>
-  );
 }
