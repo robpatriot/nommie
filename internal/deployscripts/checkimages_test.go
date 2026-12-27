@@ -15,8 +15,8 @@ import (
 
 const ciDigest = "@sha256:0000000000000000000000000000000000000000000000000000000000000000"
 
-// ciTree is a copy of the script, deploy/, go.mod and .nvmrc, and a docker on
-// PATH that records any call: the check needs none.
+// ciTree is a copy of the script, deploy/, dev/, go.mod and .nvmrc, and a
+// docker on PATH that records any call: the check needs none.
 type ciTree struct {
 	root, bin, dockerLog string
 }
@@ -25,7 +25,9 @@ func newCITree(t *testing.T) *ciTree {
 	t.Helper()
 	c := &ciTree{root: t.TempDir(), bin: t.TempDir()}
 	c.dockerLog = filepath.Join(c.bin, "docker.log")
-	copyTree(t, filepath.Join(repoRoot(t), "deploy"), filepath.Join(c.root, "deploy"))
+	for _, folder := range []string{"deploy", "dev"} {
+		copyTree(t, filepath.Join(repoRoot(t), folder), filepath.Join(c.root, folder))
+	}
 	for _, name := range []string{"scripts/check-images", "go.mod", ".nvmrc"} {
 		writeFile(t, filepath.Join(c.root, name), readFile(t, filepath.Join(repoRoot(t), name)))
 	}
@@ -363,4 +365,18 @@ func TestCheckImagesReportsEveryFault(t *testing.T) {
 		"deploy/Dockerfile.caddy",
 		"deploy/Dockerfile.upstream",
 		"deploy/added.yaml", "redis:7", "nginx:1")
+}
+
+// Development's Postgres is the version that ships, so its Compose file names
+// no image of its own either.
+func TestCheckImagesReadsTheDevelopmentComposeFile(t *testing.T) {
+	t.Parallel()
+	for _, image := range []string{"postgres:18", "${POSTGRES_IMAGE:-postgres:18}"} {
+		t.Run(image, func(t *testing.T) {
+			t.Parallel()
+			c := newCITree(t)
+			c.replace(t, "dev/compose.yaml", `image: \S+`, "image: "+strings.ReplaceAll(image, "$", "$$"))
+			c.fails(t, "dev/compose.yaml", image)
+		})
+	}
 }

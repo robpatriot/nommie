@@ -139,7 +139,7 @@ fi
 PROPERTY_CASES=25
 
 # Postgres for the integration tier: the development server of
-# deploy/compose.dev.yaml. scripts/databases starts it and knows how its
+# dev/compose.yaml. scripts/databases starts it and knows how its
 # databases are named. The migration step and the building of the databases
 # connect as the owner; the code under test as the restricted role, as the
 # backend does, so that a query needing more rights fails here. The
@@ -147,8 +147,8 @@ PROPERTY_CASES=25
 TEST_DB_HOST=localhost:5432
 TEST_DB_OWNER=nommie
 TEST_DB_ROLE=nommie_app
-TEST_DB_OWNER_PASSWORD_FILE=deploy/dev-secrets/database_owner_password
-TEST_DB_ROLE_PASSWORD_FILE=deploy/dev-secrets/database_password
+TEST_DB_OWNER_PASSWORD_FILE=dev/secrets/database_owner_password
+TEST_DB_ROLE_PASSWORD_FILE=dev/secrets/database_password
 TEST_DB_SERVER=postgres://$TEST_DB_OWNER:$(<"$TEST_DB_OWNER_PASSWORD_FILE")@$TEST_DB_HOST
 TEST_DB_ROLE_SERVER=postgres://$TEST_DB_ROLE:$(<"$TEST_DB_ROLE_PASSWORD_FILE")@$TEST_DB_HOST
 # The prefix of the names of this run's databases, once they exist.

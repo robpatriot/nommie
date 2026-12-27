@@ -39,7 +39,7 @@ db-up:
 db-down:
     @scripts/databases down
 
-# Recreate Postgres from this checkout's compose files, ending every
+# Recreate Postgres from this checkout's compose file, ending every
 # checkout's connections. Its data is kept. The one way a changed setting of
 # the server is applied.
 db-recreate:

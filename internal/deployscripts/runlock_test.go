@@ -87,8 +87,8 @@ func installTestScript(t *testing.T, st *stage) {
 		t.Fatal(err)
 	}
 	st.write("scripts/test", string(body), 0o755)
-	st.write("deploy/dev-secrets/database_owner_password", "owner\n", 0o644)
-	st.write("deploy/dev-secrets/database_password", "app\n", 0o644)
+	st.write("dev/secrets/database_owner_password", "owner\n", 0o644)
+	st.write("dev/secrets/database_password", "app\n", 0o644)
 }
 
 func (st *stage) toolLog() string    { return filepath.Join(st.tmp, "tools.log") }

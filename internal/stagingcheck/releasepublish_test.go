@@ -555,11 +555,12 @@ func TestReleaseBuildImagesPublic(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Files that no image may hold: a file of values, which git ignores, and
-	// the secrets of development.
+	// the secrets of development, which lie outside the one folder the
+	// deployer's image copies.
 	for rel, content := range map[string]string{
-		"deploy/staging.env":           "NOT_A_REAL_VALUE=1\n",
-		"deploy/dev-secrets/a-secret":  "not a real secret\n",
-		"deploy/dev-secrets/other.env": "NOT_A_REAL_VALUE=2\n",
+		"deploy/staging.env":    "NOT_A_REAL_VALUE=1\n",
+		"dev/secrets/a-secret":  "not a real secret\n",
+		"dev/secrets/other.env": "NOT_A_REAL_VALUE=2\n",
 	} {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(work, rel)), 0o755); err != nil {
 			t.Fatal(err)
@@ -787,11 +788,11 @@ func wantCommitTime(t *testing.T, image string) {
 }
 
 // wantNoSecretsIn checks that no file of the image has a name ending in .env
-// and that no folder in it is named dev-secrets.
+// and that it holds no folder dev/secrets.
 func wantNoSecretsIn(t *testing.T, image string) {
 	t.Helper()
 	out, err := docker(2*time.Minute, "run", "--rm", "--entrypoint", "find", image,
-		"/", "-xdev", "(", "-name", "*.env", "-o", "-name", "dev-secrets", ")", "-print")
+		"/", "-xdev", "(", "-name", "*.env", "-o", "-path", "*/dev/secrets", ")", "-print")
 	if err != nil {
 		t.Fatalf("looking through %s: %v\n%s", image, err, out)
 	}
