@@ -4,7 +4,9 @@
   },
   "loading": "Loading…",
   "signIn": {
-    "prompt": "Sign in to play.",
+    "prompt": "Pull up a chair.",
+    "line": "4 players, 26 rounds, and someone always misses their bid.",
+    "game": "There’s a game waiting for you.",
     "button": "Sign in",
     "failed": {
       "cancelled": "Sign-in was cancelled.",
