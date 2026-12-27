@@ -24,6 +24,7 @@ var alwaysHidden = []span{
 	{0x1D159, 0x1D159},                                   // the null notehead, also blank
 	{0x180E, 0x180E}, {0x034F, 0x034F}, {0x2061, 0x2064}, // invisible
 	{0x2028, 0x2029},
+	{0x17B4, 0x17B5},                   // Khmer vowel signs that are never drawn
 	{0x180B, 0x180D}, {0x180F, 0x180F}, // Mongolian variation selectors
 	{0xFE00, 0xFE0D}, {0xE0100, 0xE01EF}, // the other variation selectors
 	{0xE0001, 0xE0001}, {0xE0020, 0xE007F}, // tags
