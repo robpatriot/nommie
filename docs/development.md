@@ -96,6 +96,24 @@ Playwright's headless shell is at
   lack an emoji font, and draw an emoji as a box. Judge such things in a
   browser.
 
+### Auditing the pages by hand
+
+Lighthouse and axe are run now and then, by hand: neither is a dependency or
+a check in CI, since a performance score varies by several points between
+runs of one build.
+
+- Run Lighthouse from Chrome's developer tools against local staging, never
+  the dev server, whose files are not the built ones. Sign in first, in a
+  profile with no extensions; the audit uses the page's session.
+- Lighthouse sees one theme in one colour scheme. Contrast needs every theme
+  in light and in dark, which the axe DevTools extension checks page by page.
+  Where text lies over a gradient or a blur, as on the table, axe reports it
+  as needing review and not as a failure: work those out by hand.
+- Expected, and not faults: the warning that the page loaded too slowly to
+  finish, since the live streams stay open; the SEO marks for a missing
+  description and an invalid `robots.txt`; and axe's label mismatch on the
+  "Next game" link, which holds a short and a long wording and shows one.
+
 ## Cloud sessions
 
 - Cloud sessions refuse GitHub's GraphQL API, so every `gh pr` command and

@@ -188,6 +188,11 @@ button.removeAi:hover:not(:disabled) {
   background: var(--color-highlight);
 }
 
+.ownRow .label,
+.ownRow .outlinePill {
+  color: var(--color-text);
+}
+
 .rowHead {
   display: flex;
   flex-wrap: wrap;
@@ -220,19 +225,19 @@ button.removeAi:hover:not(:disabled) {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   background: var(--color-marker);
-  color: var(--color-text-muted);
+  color: var(--color-text);
 }
 
 .readyPill {
   composes: pill;
   background: color-mix(in srgb, var(--color-success) 25%, transparent);
-  color: var(--color-text);
 }
 
 .outlinePill {
   composes: pill;
   background: transparent;
   border: 1px solid color-mix(in srgb, var(--color-text-muted) 60%, transparent);
+  color: var(--color-text-muted);
 }
 
 .empty {

@@ -124,6 +124,11 @@
   font-size: var(--font-size-tiny);
 }
 
+.option[aria-pressed="true"] .optionDescription,
+.switch[aria-checked="true"] .optionDescription {
+  color: var(--color-text);
+}
+
 .mark {
   display: grid;
   flex: none;
