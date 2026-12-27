@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { useId, useRef, type RefObject } from "react";
 import { useTranslations } from "use-intl";
 import { ModalDialog } from "../dialog/ModalDialog";
 import type { Seat } from "../gen/nommie/v1/game_pb";
@@ -17,10 +17,12 @@ import styles from "./RoundHistory.module.css";
 export function RoundHistory({
   seats,
   rounds,
+  opener,
   onClose,
 }: {
   seats: readonly SeatView[];
   rounds: readonly HistoryRound[];
+  opener: RefObject<HTMLElement | null>;
   onClose: () => void;
 }) {
   const t = useTranslations("table.history");
@@ -32,6 +34,7 @@ export function RoundHistory({
       className={styles.dialog}
       labelledBy={titleId}
       initialFocus={closeButton}
+      opener={opener}
       onClose={onClose}
     >
       <div className={styles.content}>

@@ -106,9 +106,9 @@ export function LobbyPage() {
       <FinishedPanel games={finished.items} query={query} userId={user.id} />
       {creating && (
         <CreateGameDialog
+          opener={createButton}
           onClose={() => {
             setCreating(false);
-            createButton.current?.focus();
           }}
         />
       )}

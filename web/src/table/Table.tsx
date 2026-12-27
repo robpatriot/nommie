@@ -162,13 +162,14 @@ export function Table({
           {model.trick.plays.map((play, i) => {
             const at = trick[i];
             if (!at) return null;
-            const name = model.seats.find((seat) => seat.seat === play.seat)
-              ?.name.name;
+            const seat = model.seats.find((each) => each.seat === play.seat);
+            const name = seat?.name.name;
             return (
               <li key={cardKey(play.card)}>
                 <PlayingCard
                   card={play.card}
                   winning={play.winning}
+                  player={seat?.viewer ? t("you") : name}
                   // The viewer's own card, greyed while it is slow to send.
                   dimmed={
                     pending?.sending === true &&
@@ -178,7 +179,12 @@ export function Table({
                   style={{ ...card, left: at.x, top: at.y, zIndex: at.z }}
                 />
                 {at.label && (
-                  <span className={styles.label} style={place(at.label)}>
+                  // The card's own name says who played it.
+                  <span
+                    className={styles.label}
+                    aria-hidden="true"
+                    style={place(at.label)}
+                  >
                     {name}
                   </span>
                 )}
@@ -324,11 +330,7 @@ function HandStrip({
       <div className={styles.stripTitle} aria-hidden="true">
         <span>{t("hand")}</span>
       </div>
-      {inPlay && !confirm && (
-        <p className={styles.status} aria-live="polite">
-          {status}
-        </p>
-      )}
+      {inPlay && !confirm && <p className={styles.status}>{status}</p>}
       {inPlay && confirm && (
         <button
           type="button"

@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { useId, useRef, type RefObject } from "react";
 import { ModalDialog } from "./ModalDialog";
 import controls from "../styles/controls.module.css";
 import styles from "./ConfirmDialog.module.css";
@@ -15,6 +15,7 @@ export function ConfirmDialog({
   confirm,
   cancel,
   busy,
+  opener,
   onConfirm,
   onCancel,
 }: {
@@ -24,6 +25,8 @@ export function ConfirmDialog({
   confirm: string;
   cancel: string;
   busy: boolean;
+  /** Has the focus on closing; left out by an owner that places it itself. */
+  opener?: RefObject<HTMLElement | null>;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -35,6 +38,7 @@ export function ConfirmDialog({
       className={styles.dialog}
       labelledBy={titleId}
       initialFocus={cancelButton}
+      opener={opener}
       onClose={onCancel}
     >
       <div className={styles.content}>

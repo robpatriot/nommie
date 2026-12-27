@@ -100,13 +100,17 @@ const labelsIn = (list: HTMLElement) =>
   [...list.querySelectorAll("[aria-label]")]
     .map((each) => each.getAttribute("aria-label") ?? "")
     .sort();
+/** The trick's cards by name, without who played each. */
+const trickCards = () =>
+  labelsIn(trick()).map((label) => label.replace(/, [^,]+$/, ""));
 const sorted = (labels: string[]) => [...labels].sort();
 const playButton = () => {
   const button = hand().previousElementSibling?.querySelector("button");
   if (!button) throw new Error("no play button");
   return button;
 };
-const status = () => screen.getByRole("status").textContent;
+const status = () =>
+  screen.getByRole("group", { name: t("table.status.label") }).textContent;
 const plain = { who: (chunks: string) => chunks };
 const trickPlay = t("table.status.phase", { phase: "playing" });
 /** The value shown under a label in the side card's facts. */
@@ -182,7 +186,7 @@ function afterTrick(winner: Seat, extra: PlayingOptions = {}): GameSnapshot {
 async function holding(winner: Seat, extra: PlayingOptions = {}) {
   const room = setup();
   await room.show(beforeTrick(winner));
-  await screen.findByRole("status");
+  await screen.findByRole("group", { name: t("table.status.label") });
   await room.show(afterTrick(winner, extra));
   return room;
 }
@@ -190,7 +194,7 @@ async function holding(winner: Seat, extra: PlayingOptions = {}) {
 describe("a trick hold", () => {
   it("marks the winning card, and no other, in the trick (T1)", async () => {
     await holding(Seat.SEAT_3);
-    expect(labelsIn(trick())).toEqual(
+    expect(trickCards()).toEqual(
       sorted([named("4H"), named("2H"), named("3H"), winning("QH")]),
     );
     expect(winning("QH")).toBe("Queen of hearts, winning card");
@@ -430,7 +434,7 @@ const afterRound = (totals = TOTALS) =>
 async function holdingRound(after: GameSnapshot = afterRound()) {
   const room = setup();
   await room.show(beforeRound());
-  await screen.findByRole("status");
+  await screen.findByRole("group", { name: t("table.status.label") });
   await room.show(after);
   return room;
 }
@@ -438,7 +442,7 @@ async function holdingRound(after: GameSnapshot = afterRound()) {
 describe("a round hold", () => {
   it("marks the last trick's winning card and winner's seat (R1)", async () => {
     await holdingRound();
-    expect(labelsIn(trick())).toEqual(
+    expect(trickCards()).toEqual(
       sorted([winning("QD"), named("5D"), named("6D"), named("7D")]),
     );
     const marked = ["Sam", "Bruno", "Kim", "Dario"].filter((player) =>
@@ -541,7 +545,7 @@ describe("a round hold", () => {
     it("shows the round as R1 to R7 over the finished snapshot", async () => {
       await holdingRound(finished());
       expect(status()).toContain(t("table.status.roundOver", { n: 3 }));
-      expect(labelsIn(trick())).toEqual(
+      expect(trickCards()).toEqual(
         sorted([winning("QD"), named("5D"), named("6D"), named("7D")]),
       );
       expect(seat("Sam").textContent).toContain(t("table.wonTrick"));

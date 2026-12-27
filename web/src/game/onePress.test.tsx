@@ -92,7 +92,7 @@ const strip = () => {
   return element;
 };
 const stripButton = () => strip().querySelector("button");
-const statusLine = () => strip().querySelector("[aria-live]");
+const statusLine = () => strip().querySelector("p");
 const chosenCards = () => hand().querySelectorAll('[aria-pressed="true"]');
 const press = (element: Element) => fireEvent.click(element, { detail: 1 });
 const pressKey = (element: Element) => fireEvent.click(element, { detail: 0 });
@@ -159,7 +159,9 @@ describe("playing a card with confirmation off", () => {
     const request = room.plays()[0]?.message as PlayCardRequest;
     expect(request.card).toMatchObject(card("2H"));
     const trick = screen.getByRole("list", { name: t("table.trick") });
-    expect(within(trick).getByLabelText(nameOf(card("2H")))).toBeTruthy();
+    expect(
+      within(trick).getByLabelText(`${nameOf(card("2H"))}, ${t("table.you")}`),
+    ).toBeTruthy();
     expect(chosenCards()).toHaveLength(0);
   });
 
@@ -195,12 +197,12 @@ describe("playing a card with confirmation off", () => {
   });
 
   describe("the status line in the button's place", () => {
-    it("reads Tap a legal card to play immediately when the viewer may play, announced politely", async () => {
+    it("reads Tap a legal card to play immediately when the viewer may play, and is no live region", async () => {
       const room = setup();
       await room.show(myTurn());
       const line = statusLine();
       expect(line?.textContent).toBe(t("table.play.tapToPlay"));
-      expect(line?.getAttribute("aria-live")).toBe("polite");
+      expect(line?.getAttribute("aria-live")).toBeNull();
     });
 
     it("reads Playing… while the viewer's card is pending", async () => {
@@ -230,7 +232,7 @@ describe("playing a card with confirmation off", () => {
           tricks: [T1],
         }),
       );
-      await screen.findByRole("status");
+      await screen.findByRole("group", { name: t("table.status.label") });
       // The held trick was won by Seat 3, who led the next; the viewer is
       // to act in it.
       await room.show(

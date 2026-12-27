@@ -87,7 +87,7 @@ describe("the game room", () => {
   it("opens one stream for the game, and closes it when the room is left", async () => {
     const room = setup();
     await room.show(biddingGame({ viewer: Seat.SEAT_1 }));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     expect(room.games.requests.map((r) => r.gameId)).toEqual([7n]);
     expect(room.games.open()).toBe(1);
 
@@ -104,12 +104,17 @@ describe("the game room", () => {
     const room = setup();
     await room.show(biddingGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_2 }));
     const plain = { who: (chunks: string) => chunks };
-    expect((await screen.findByRole("status")).textContent).toBe(
+    expect(
+      (await screen.findByRole("group", { name: t("table.status.label") }))
+        .textContent,
+    ).toBe(
       `${t("table.status.phase", { phase: "bidding" })} ${t.markup("table.status.turn", { ...plain, name: "HAL" })}`,
     );
 
     await room.show(playingGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_1 }));
-    expect(screen.getByRole("status").textContent).toBe(
+    expect(
+      screen.getByRole("group", { name: t("table.status.label") }).textContent,
+    ).toBe(
       `${t("table.status.phase", { phase: "playing" })} ${t.markup("table.status.yourTurn", plain)}`,
     );
   });
@@ -128,7 +133,7 @@ describe("the game room", () => {
         dealer: Seat.SEAT_2,
       }),
     );
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
 
     expect(seat("Kim").textContent).toContain(t("table.you"));
     expect(seat("Bruno").textContent).toContain(t("table.ai"));
@@ -151,7 +156,7 @@ describe("the game room", () => {
         ],
       }),
     );
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
 
     const scores = within(
       await screen.findByRole("table", { name: t("table.scores") }),
@@ -173,7 +178,7 @@ describe("the game room", () => {
     await room.show(
       biddingGame({ viewer: Seat.SEAT_1, bids: [[Seat.SEAT_2, 4]] }),
     );
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
 
     expect(seat("HAL").textContent).toContain(t("table.bid", { n: 4 }));
     expect(seat("Kim").textContent).not.toMatch(/\d/);
@@ -190,7 +195,9 @@ describe("the game room", () => {
         bids: [[Seat.SEAT_2, 4]],
       }),
     );
-    const status = await screen.findByRole("status");
+    const status = await screen.findByRole("group", {
+      name: t("table.status.label"),
+    });
     const card = status.parentElement;
     if (!card) throw new Error("no side card");
 
@@ -229,7 +236,7 @@ describe("the game room", () => {
     await room.show(
       biddingGame({ viewer: Seat.SEAT_1, hand: cards("2S 9H KC") }),
     );
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     expect(handLabels()).toEqual(cards("2S 9H KC").map(label));
 
     await room.show(biddingGame({}));
@@ -240,7 +247,7 @@ describe("the game room", () => {
     const room = setup();
     const hand = cards("2S 9H KH");
     await room.show(biddingGame({ viewer: Seat.SEAT_1, hand }));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     expect(document.querySelectorAll("[data-dimmed]")).toHaveLength(0);
 
     await room.show(
@@ -283,7 +290,7 @@ describe("the game room", () => {
     const room = setup();
     const hand = cards("2S 7S 9S QS 3H 10H KH 4C 8C JC 5D 9D KD");
     await room.show(biddingGame({ viewer: Seat.SEAT_1, hand }));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     const rows = cards("2S 7S 9S QS 5D 9D KD 3H 10H KH 4C 8C JC");
     expect(handLabels()).toEqual(rows.map(label));
 

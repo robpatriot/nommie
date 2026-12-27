@@ -153,7 +153,7 @@ describe("the round history", () => {
   it("opens a dialog titled Score sheet from the History button, and moves the focus into it (G1)", async () => {
     const room = setup();
     await room.show(playingWith(ALL));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     expect(noDialog()).toBeNull();
 
     open();
@@ -164,7 +164,7 @@ describe("the round history", () => {
   it("lists each completed round, oldest first, with its facts (G2)", async () => {
     const room = setup();
     await room.show(playingWith(ALL));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     open();
 
     const rows = roundRows();
@@ -201,7 +201,7 @@ describe("the round history", () => {
   it("gives each seat's cell its bid, tricks, result, points and running total, in order (G2)", async () => {
     const room = setup();
     await room.show(playingWith(ALL));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     open();
 
     roundRows().forEach((row, r) => {
@@ -229,7 +229,7 @@ describe("the round history", () => {
   it("marks the trump chooser's column with a star named Chose trumps (G2)", async () => {
     const room = setup();
     await room.show(playingWith(ALL));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     open();
 
     const chosen = roundRows().map((row) =>
@@ -252,7 +252,7 @@ describe("the round history", () => {
   it("puts the seats in order of play from the viewer's seat, named as elsewhere (G3)", async () => {
     const room = setup();
     await room.show(playingWith([ROUND_4], Seat.SEAT_3));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     open();
 
     const heads = within(dialog())
@@ -280,7 +280,7 @@ describe("the round history", () => {
   it("says so when no round has completed (G4)", async () => {
     const room = setup();
     await room.show(playingWith([]));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     open();
     expect(within(dialog()).getByText(t("table.history.none"))).toBeTruthy();
     expect(within(dialog()).queryAllByRole("row")).toHaveLength(0);
@@ -290,7 +290,7 @@ describe("the round history", () => {
     async function opened() {
       const room = setup();
       await room.show(playingWith(ALL));
-      await screen.findByRole("status");
+      await screen.findByRole("group", { name: t("table.status.label") });
       open();
       return room;
     }
@@ -371,7 +371,7 @@ describe("the round history", () => {
     it("lists the completed rounds of the latest when up to date", async () => {
       const room = setup();
       await room.show(playingWith([ROUND_1, ROUND_2]));
-      await screen.findByRole("status");
+      await screen.findByRole("group", { name: t("table.status.label") });
       open();
       expect(roundRows()).toHaveLength(2);
     });
@@ -379,7 +379,7 @@ describe("the round history", () => {
     it("includes the round that just ended during a round hold, and takes nothing from a snapshot that arrives meanwhile until the hold ends", async () => {
       const room = setup();
       await room.show(beforeRound());
-      await screen.findByRole("status");
+      await screen.findByRole("group", { name: t("table.status.label") });
       await room.show(bidding(ALL));
       open();
       expect(roundRows()).toHaveLength(3);

@@ -116,7 +116,7 @@ describe("the Last trick panel", () => {
   it("is at the head of the side column while a round is played (L1)", async () => {
     const room = setup();
     await room.show(playing([FIRST]));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     const shown = panel();
     expect(shown.parentElement?.firstElementChild).toBe(shown);
   });
@@ -124,7 +124,7 @@ describe("the Last trick panel", () => {
   it("is not shown while a round is bid or awaits its trump (L1)", async () => {
     const room = setup();
     await room.show(biddingGame({ viewer: Seat.SEAT_1 }));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     expect(noPanel()).toBeNull();
 
     await room.show(trumpGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_1 }));
@@ -134,7 +134,7 @@ describe("the Last trick panel", () => {
   it("shows the most recent completed trick: its players, in play order, and its winning card (L2)", async () => {
     const room = setup();
     await room.show(playing([FIRST, SECOND]));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     // Led by seat 4, so seats 4, 1, 2 and 3 played in that order.
     const shown = entries();
     expect(shown.map((entry) => entry.card)).toEqual([
@@ -153,7 +153,7 @@ describe("the Last trick panel", () => {
   it("says no trick has completed before the round's first does (L2)", async () => {
     const room = setup();
     await room.show(playing([]));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     expect(within(panel()).getByText(t("table.lastTrick.none"))).toBeTruthy();
     expect(within(panel()).queryAllByRole("listitem")).toHaveLength(0);
   });
@@ -161,7 +161,7 @@ describe("the Last trick panel", () => {
   it("shows the trick before the held one during a trick hold (L3)", async () => {
     const room = setup();
     await room.show(playing([FIRST]));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     await room.show(playing([FIRST, SECOND]));
     // The hold shows SECOND on the table, and the panel the trick before it.
     expect(entries().map((entry) => entry.card)).toEqual([
@@ -179,7 +179,7 @@ describe("the Last trick panel", () => {
   it("says no trick completed when the held trick is the round's first (L3)", async () => {
     const room = setup();
     await room.show(playing([]));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     await room.show(playing([FIRST]));
     expect(within(panel()).getByText(t("table.lastTrick.none"))).toBeTruthy();
     expect(within(panel()).queryAllByRole("listitem")).toHaveLength(0);
@@ -224,7 +224,7 @@ describe("the Last trick panel", () => {
         playable: cards("QD"),
       }),
     );
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     await room.show(
       biddingGame({
         viewer: Seat.SEAT_1,

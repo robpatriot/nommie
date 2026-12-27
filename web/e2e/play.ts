@@ -7,12 +7,10 @@ const TURN_LIMIT = 60_000;
 const BIDS = [1, 0, 2];
 
 /**
- * The game's status line: whose turn it is, or what a hold shows. It is the
- * one status inside the page's main content; toasts and the reconnecting
- * indicator, which share its role, sit outside it.
+ * The game's status line: whose turn it is, or what a hold shows.
  */
 export function statusLine(page: Page): Locator {
-  return page.getByRole("main").getByRole("status");
+  return page.getByRole("group", { name: "Game status" });
 }
 
 /** A held trick or round's status line. */
