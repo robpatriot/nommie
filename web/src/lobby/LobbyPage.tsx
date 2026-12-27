@@ -29,14 +29,6 @@ export function LobbyPage() {
   const createButton = useRef<HTMLButtonElement>(null);
 
   const stats = lists && lobbyStats(lists);
-  // No search box until the live lists arrive, whatever else has.
-  const any =
-    lists !== null &&
-    lists.myGames.length +
-      lists.gamesToJoin.length +
-      lists.gamesToWatch.length +
-      (finished.items?.length ?? 0) >
-      0;
   const shared = {
     query,
     userId: user.id,
@@ -76,18 +68,18 @@ export function LobbyPage() {
           </button>
         </div>
       </section>
-      {any && (
-        <input
-          type="search"
-          className={styles.search}
-          aria-label={t("search.label")}
-          placeholder={t("search.placeholder")}
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-          }}
-        />
-      )}
+      {/* Shown even with nothing to search: appearing as the lists arrive, it
+          would push them down under a finger about to press. */}
+      <input
+        type="search"
+        className={styles.search}
+        aria-label={t("search.label")}
+        placeholder={t("search.placeholder")}
+        value={query}
+        onChange={(event) => {
+          setQuery(event.target.value);
+        }}
+      />
       <GameList list="mine" games={lists?.myGames ?? null} {...shared} />
       <div className={styles.lower}>
         <GameList

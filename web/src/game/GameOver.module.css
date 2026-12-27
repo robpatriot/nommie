@@ -64,6 +64,10 @@
   background: color-mix(in srgb, var(--color-winner) 15%, transparent);
 }
 
+.chip .label {
+  color: var(--color-text);
+}
+
 /* Names joined into a sentence: each name runs on in the line. */
 .names {
   font-weight: 600;

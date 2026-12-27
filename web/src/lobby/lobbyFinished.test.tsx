@@ -369,27 +369,26 @@ describe("the search", () => {
     ],
   };
 
-  it("shows when the finished games are the only games", async () => {
-    await open(() => GAMES);
-    await screen.findByRole("article", { name: "Chess Club" });
-    expect(search()).not.toBeNull();
-  });
-
-  it("does not show until the lobby's first lists arrive, though the finished games are answered, and shows once they arrive empty", async () => {
-    const s = setup(() => GAMES);
+  it("applies what was typed before the finished games are answered to them, in the same box, before and after the lobby's first lists", async () => {
+    const answer = gate();
+    const s = setup(async () => {
+      await answer.released;
+      return GAMES;
+    });
     await s.load();
-    await screen.findByRole("article", { name: "Chess Club" });
+    await screen.findByRole("searchbox");
+    const box = search();
+    type("chess");
+
+    answer.release();
     await s.flush();
-    expect(search()).toBeNull();
+    expect(search()).toBe(box);
+    expect(namesIn(finishedPanel())).toEqual(["Chess Club"]);
 
     await s.show({});
-    expect(search()).not.toBeNull();
-  });
-
-  it("does not show when there are no games at all", async () => {
-    await open(() => ({ games: [] }));
-    await screen.findByText(t("lobby.lists.finished.empty"));
-    expect(search()).toBeNull();
+    expect(search()).toBe(box);
+    expect(box?.value).toBe("chess");
+    expect(namesIn(finishedPanel())).toEqual(["Chess Club"]);
   });
 
   it.each([
