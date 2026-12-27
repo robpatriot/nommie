@@ -24,23 +24,13 @@ The app was checked against WCAG 2.2 AA in Chromium. These remain:
   the moves before it, and whether hearing every card is too much, which
   would call for a setting. The announcements in the four languages besides
   English need a fluent speaker's check.
-- **Small muted text is too faint** on tinted backgrounds, in every theme:
-  4.5:1 is wanted. The worst are "Not ready" on the viewer's own seat (2.68:1)
-  and the seat positions under "Table bids" (2.70:1), both in Standard's dark
-  scheme. Darkening the muted colour changes the look everywhere; changing it
-  on tinted backgrounds alone changes less.
+- **The "you" marker** on the viewer's own row under "Table bids", when it is
+  their turn, is 4.33:1 in Standard's dark scheme, where 4.5:1 is wanted.
 - **Forced colours,** Windows' high contrast: the chosen trump looks like the
   others, and the seat to act is not marked.
 - **Every page has the title "Nommie".**
 - **The account button** shows initials that its accessible name lacks, which
   can defeat voice control.
-
-### Auditing the pages with Lighthouse
-
-Lighthouse would score each page of the built front end for performance,
-accessibility, best practices and SEO, and report the fixes. Whether it runs
-by hand, in `scripts/` or in CI, and whether a score below a threshold fails
-a build, are open. The signed-in pages need a session for it to reach them.
 
 ### Paginating the lobby lists
 

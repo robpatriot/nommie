@@ -234,7 +234,7 @@ describe("the lobby page", () => {
   });
 
   describe("before the first lists", () => {
-    it("shows the loading line in each panel, a dash in each stat card and no search box", async () => {
+    it("shows the loading line in each panel and a dash in each stat card", async () => {
       const s = setup();
       await s.load();
       await screen.findByRole("heading", { name: t("lobby.hero.title") });
@@ -243,7 +243,6 @@ describe("the lobby page", () => {
         expect(within(panel(list)).getByText(t("loading"))).toBeTruthy();
       }
       expect(screen.getAllByText("–")).toHaveLength(3);
-      expect(screen.queryByRole("searchbox")).toBeNull();
     });
   });
 
@@ -950,9 +949,10 @@ describe("the search", () => {
   }
 
   describe("the box", () => {
-    it("shows when any list holds a game, named Search games, with its placeholder", async () => {
-      await start({ watch: [{ id: 1n, name: "Only" }] });
-      const box = screen.getByRole("searchbox", {
+    it("is there before the first lists, named Search games, with its placeholder", async () => {
+      const s = setup();
+      await s.load();
+      const box = await screen.findByRole("searchbox", {
         name: t("lobby.search.label"),
       });
       expect(box.getAttribute("placeholder")).toBe(
@@ -960,15 +960,43 @@ describe("the search", () => {
       );
     });
 
-    it("does not show while every list is empty", async () => {
-      await start({});
-      expect(screen.queryByRole("searchbox")).toBeNull();
+    it("is the same box when the lists arrive, and what was typed before is applied to them", async () => {
+      const s = setup();
+      await s.load();
+      await screen.findByRole("searchbox");
+      const box = search();
+      type("chess");
+
+      await s.show(LISTS);
+      expect(search()).toBe(box);
+      expect(box.value).toBe("chess");
+      expect(shown()).toEqual({
+        mine: ["Chess Club"],
+        toJoin: [],
+        toWatch: [],
+      });
     });
 
-    it("shows when a game arrives in lists that were empty", async () => {
-      const s = await start({});
-      await s.show({ join: [{ id: 1n, name: "New" }], token: "t2" });
-      expect(screen.getByRole("searchbox")).toBeTruthy();
+    it("stays with no games at all, where each panel keeps its own empty message whatever is typed", async () => {
+      const s = setup();
+      await s.load();
+      await screen.findByRole("searchbox");
+      const box = search();
+
+      await s.show({});
+      expect(search()).toBe(box);
+      type("nothing matches this");
+      for (const list of ["mine", "toJoin", "toWatch", "finished"] as const) {
+        const region = screen.getByRole("region", {
+          name: t(`lobby.lists.${list}.title`),
+        });
+        expect(
+          within(region).getByText(t(`lobby.lists.${list}.empty`)),
+        ).toBeTruthy();
+        expect(
+          within(region).queryByText(t("lobby.search.noMatches")),
+        ).toBeNull();
+      }
     });
   });
 

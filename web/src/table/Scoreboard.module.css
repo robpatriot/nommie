@@ -53,6 +53,8 @@
 
 .leading {
   background: var(--color-highlight);
+  /* For the AI player's label, whose own colour is too faint on the tint. */
+  --color-text-muted: var(--color-text);
 }
 
 /* Read by a screen reader, not shown: the row's colour says it on screen. */

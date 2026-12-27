@@ -17,6 +17,11 @@
   --color-surface: light-dark(#fafcfa, #112620);
   --color-muted: light-dark(#f4f8f5, #0b1a16);
   --color-text: light-dark(#12231e, #e5f4ed);
+  /*
+   * For the plain grounds only: on a tint, such as the marker, the highlight
+   * or the action panel, it is too faint, and text takes --color-text. The
+   * test checks the plain grounds and not the tints.
+   */
   --color-text-muted: light-dark(#5b6e66, #849c95);
   --color-border: light-dark(#becec6, #264439);
   --color-accent: light-dark(#ef954a, #78e5ab);
