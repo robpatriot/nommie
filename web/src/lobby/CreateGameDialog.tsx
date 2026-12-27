@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "use-intl";
 import { toApiError, type ApiError } from "../api/apiError";
 import { newTraceId } from "../api/traceId";
@@ -16,7 +16,13 @@ import styles from "./CreateGameDialog.module.css";
  * would lie behind this modal dialog. While the call is out the dialog
  * cannot be dismissed.
  */
-export function CreateGameDialog({ onClose }: { onClose: () => void }) {
+export function CreateGameDialog({
+  opener,
+  onClose,
+}: {
+  opener: RefObject<HTMLElement | null>;
+  onClose: () => void;
+}) {
   const t = useTranslations("lobby.createDialog");
   const { api } = useServices();
   const navigate = useNavigate();
@@ -55,6 +61,7 @@ export function CreateGameDialog({ onClose }: { onClose: () => void }) {
       className={styles.dialog}
       labelledBy={titleId}
       initialFocus={field}
+      opener={opener}
       onClose={() => {
         if (!busy.current) onClose();
       }}

@@ -116,6 +116,9 @@ const cardsIn = (list: HTMLElement) =>
   [...list.querySelectorAll("[aria-label]")].map((each) =>
     each.getAttribute("aria-label"),
   );
+/** The trick's cards by name, without who played each. */
+const trickCards = () =>
+  cardsIn(trick()).map((label) => label?.replace(/, [^,]+$/, ""));
 const bidField = () =>
   screen.getByRole<HTMLInputElement>("textbox", {
     name: t("table.panel.bid.label"),
@@ -146,7 +149,7 @@ describe("bidding", () => {
   it("sends the bid typed, on the game's version, and shows it at once", async () => {
     const room = setup();
     await room.show(TO_BID());
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     expect(document.activeElement).toBe(bidField());
 
     fireEvent.change(bidField(), { target: { value: "3" } });
@@ -181,7 +184,7 @@ describe("bidding", () => {
   it("can be made with the keyboard alone: the field has the focus, and Enter submits", async () => {
     const room = setup();
     await room.show(TO_BID());
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     const field = bidField();
     expect(document.activeElement).toBe(field);
 
@@ -198,7 +201,7 @@ describe("bidding", () => {
     await room.show(
       biddingGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_2, handSize: 5 }),
     );
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     // Before the turn the server has listed nothing, so nothing is flagged.
     fireEvent.change(bidField(), { target: { value: "99" } });
     expect(screen.queryByRole("alert")).toBeNull();
@@ -244,7 +247,7 @@ describe("bidding", () => {
           },
         }),
       );
-      await screen.findByRole("status");
+      await screen.findByRole("group", { name: t("table.status.label") });
       fireEvent.change(bidField(), { target: { value: typed } });
       fireEvent.blur(bidField());
       press(submitBid());
@@ -262,7 +265,7 @@ describe("bidding", () => {
   it("takes only digits in the field", async () => {
     const room = setup();
     await room.show(TO_BID());
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     fireEvent.change(bidField(), { target: { value: "1x-" } });
     expect(bidField().value).toBe("1");
   });
@@ -272,7 +275,7 @@ describe("bidding", () => {
       refuse(ErrorCode.BID_NOT_ALLOWED, { reason: "BID_REASON_DEALER_SUM" }),
     );
     await room.show(TO_BID());
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     fireEvent.change(bidField(), { target: { value: "3" } });
     press(submitBid());
     await settled();
@@ -362,7 +365,7 @@ describe("choosing trumps", () => {
   it("offers the suits in the hand's order, then no trumps", async () => {
     const room = setup();
     await room.show(trumpGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_1 }));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     expect(tiles().map((each) => each.textContent)).toEqual([
       "♠",
       "♥",
@@ -378,7 +381,7 @@ describe("choosing trumps", () => {
   it("sends the trump chosen and confirmed, and names it at once", async () => {
     const room = setup();
     await room.show(trumpGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_1 }));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     expect(confirm().disabled).toBe(true);
 
     press(tile("♥"));
@@ -409,7 +412,7 @@ describe("choosing trumps", () => {
   it("puts a chosen suit back when it is pressed again, and sends nothing unconfirmed", async () => {
     const room = setup();
     await room.show(trumpGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_1 }));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     press(tile(t("table.noTrumps")));
     expect(confirm().disabled).toBe(false);
     press(tile(t("table.noTrumps")));
@@ -421,7 +424,7 @@ describe("choosing trumps", () => {
   it("puts the focus on the first suit when the choice comes and nothing has it", async () => {
     const room = setup();
     await room.show(trumpGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_1 }));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     expect(document.activeElement).toBe(tile("\u2660"));
   });
 
@@ -453,7 +456,7 @@ describe("playing a card", () => {
   it("makes controls of the cards that may be played, in the order shown, after the button that plays one", async () => {
     const room = setup();
     await room.show(TO_PLAY());
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
 
     expect(
       within(hand())
@@ -472,7 +475,7 @@ describe("playing a card", () => {
   it("plays the card chosen when the button is pressed, and shows it in the trick at once", async () => {
     const room = setup();
     await room.show(TO_PLAY());
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
 
     press(inHand("KH"));
     expect(inHand("KH").getAttribute("aria-pressed")).toBe("true");
@@ -486,7 +489,7 @@ describe("playing a card", () => {
     );
     press(playButton());
 
-    expect(cardsIn(trick())).toEqual(cards("4H 5H KH").map(name));
+    expect(trickCards()).toEqual(cards("4H 5H KH").map(name));
     expect(cardsIn(hand())).toEqual(cards("2S 9H").map(name));
     expect(playButton().textContent).toBe(t("table.play.playing"));
     expect(playButton().disabled).toBe(true);
@@ -503,7 +506,7 @@ describe("playing a card", () => {
   it("puts a chosen card back when it is pressed again, or anything else is", async () => {
     const room = setup();
     await room.show(TO_PLAY());
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
 
     press(inHand("KH"));
     press(inHand("KH"));
@@ -523,7 +526,7 @@ describe("playing a card", () => {
   it("can be done with the keyboard alone: a key on a card chooses it, and again plays it", async () => {
     const room = setup();
     await room.show(TO_PLAY());
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
 
     pressKey(inHand("9H"));
     expect(inHand("9H").getAttribute("aria-pressed")).toBe("true");
@@ -540,7 +543,7 @@ describe("playing a card", () => {
   it("forgets a card chosen and not played, so that it is not chosen on a later turn", async () => {
     const room = setup();
     await room.show(TO_PLAY());
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     press(inHand("KH"));
 
     await room.show(
@@ -564,7 +567,7 @@ describe("playing a card", () => {
         hand: cards("2S 9H KH"),
       }),
     );
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     expect(document.activeElement).toBe(document.body);
 
     await room.show(TO_PLAY());
@@ -595,7 +598,7 @@ describe("playing a card", () => {
         hand: cards("2S 9H KH"),
       }),
     );
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     const elsewhere = screen.getByRole("button", {
       name: t("header.account.menu", { name: "Ada" }),
     });
@@ -608,7 +611,7 @@ describe("playing a card", () => {
   it("says when any card may be played, and nothing when some may not", async () => {
     const room = setup();
     await room.show(TO_PLAY("2S 9H KH"));
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     expect(
       screen.getByRole("img", { name: t("table.play.anyCardFull") })
         .textContent,
@@ -629,7 +632,7 @@ describe("playing a card", () => {
         hand: cards("2S 9H KH"),
       }),
     );
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     expect(within(hand()).queryByRole("button")).toBeNull();
     expect(playButton().disabled).toBe(true);
     expect(playButton().textContent).toBe(
@@ -643,7 +646,7 @@ describe("playing a card", () => {
   it("gives the card back to the hand, with a toast, when the server refuses it", async () => {
     const room = setup(refuse(ErrorCode.MUST_FOLLOW_SUIT));
     await room.show(TO_PLAY());
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     press(inHand("KH"));
     press(playButton());
     await settled();
@@ -652,18 +655,18 @@ describe("playing a card", () => {
       t("errors.MUST_FOLLOW_SUIT"),
     );
     expect(cardsIn(hand())).toEqual(cards("2S 9H KH").map(name));
-    expect(cardsIn(trick())).toEqual(cards("4H 5H").map(name));
+    expect(trickCards()).toEqual(cards("4H 5H").map(name));
     expect(inHand("KH").tagName).toBe("BUTTON");
   });
 
   it("shows the server's game, not the move, once the game has moved on without it", async () => {
     const room = setup(refuse(ErrorCode.SERVICE_UNAVAILABLE));
     await room.show(TO_PLAY());
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     press(inHand("KH"));
     press(playButton());
     await settled();
-    expect(cardsIn(trick())).toEqual(cards("4H 5H KH").map(name));
+    expect(trickCards()).toEqual(cards("4H 5H KH").map(name));
 
     // An AI took the seat over and played for it.
     await room.show(
@@ -675,7 +678,7 @@ describe("playing a card", () => {
         plays: cards("4H 5H 9H"),
       }),
     );
-    expect(cardsIn(trick())).toEqual(cards("4H 5H 9H").map(name));
+    expect(trickCards()).toEqual(cards("4H 5H 9H").map(name));
     expect(cardsIn(hand())).toEqual(cards("2S KH").map(name));
     await act(async () => {
       await room.clock.advance(60_000);
@@ -698,7 +701,7 @@ describe("moves and the connection", () => {
   it("lets the viewer play after a reconnect on their turn, on the version held", async () => {
     const room = setup();
     await room.show(TO_PLAY());
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
 
     // The stream drops on the viewer's turn, and comes back with nothing new.
     await act(async () => {
@@ -727,7 +730,7 @@ describe("moves and the connection", () => {
   it("keeps a move made while offline in view, and sends it as first made once the network is back", async () => {
     const room = setup();
     await room.show(TO_PLAY());
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
 
     room.server.offline = true;
     await act(async () => {
@@ -736,7 +739,7 @@ describe("moves and the connection", () => {
     });
     press(inHand("9H"));
     press(playButton());
-    expect(cardsIn(trick())).toEqual([name(card("9H"))]);
+    expect(trickCards()).toEqual([name(card("9H"))]);
     expect(cardsIn(hand())).toEqual([name(card("2S"))]);
 
     // It stays there, marked as slow, however long the outage lasts.
@@ -747,7 +750,7 @@ describe("moves and the connection", () => {
     await act(async () => {
       await room.clock.advance(30_000);
     });
-    expect(cardsIn(trick())).toEqual([name(card("9H"))]);
+    expect(trickCards()).toEqual([name(card("9H"))]);
     expect(room.actions()).toHaveLength(0);
     await screen.findByText(t("connection.reconnecting"));
 
@@ -778,7 +781,7 @@ describe("moves and the connection", () => {
         plays: cards("9H"),
       }),
     );
-    expect(cardsIn(trick())).toEqual([name(card("9H"))]);
+    expect(trickCards()).toEqual([name(card("9H"))]);
     expect(trick().querySelector("[data-dimmed]")).toBeNull();
     expect(cardsIn(hand())).toEqual([name(card("2S"))]);
     expect(screen.queryByRole("alert")).toBeNull();
@@ -788,7 +791,7 @@ describe("moves and the connection", () => {
   it("shows a bid that is slow to send as faint, until the server answers", async () => {
     const room = setup();
     await room.show(TO_BID());
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     room.server.offline = true;
     fireEvent.change(bidField(), { target: { value: "3" } });
     press(submitBid());
@@ -813,7 +816,7 @@ describe("moves and the connection", () => {
       refuse(ErrorCode.VERSION_CONFLICT),
     );
     await room.show(TO_PLAY());
-    await screen.findByRole("status");
+    await screen.findByRole("group", { name: t("table.status.label") });
     press(inHand("9H"));
     press(playButton());
     await act(async () => {
@@ -829,7 +832,7 @@ describe("moves and the connection", () => {
         plays: cards("9H"),
       }),
     );
-    expect(cardsIn(trick())).toEqual([name(card("9H"))]);
+    expect(trickCards()).toEqual([name(card("9H"))]);
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });

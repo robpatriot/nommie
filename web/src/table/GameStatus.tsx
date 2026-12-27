@@ -62,8 +62,9 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 /**
  * The phase as a heading over whose turn it is, or who won the held trick,
  * with that player in the accent colour. A held round's end is the heading
- * alone. Both lines are one status, so a change to either is announced
- * whole; the space between them keeps their words apart in its text.
+ * alone. It is not announced as it changes: `MoveAnnouncer` says whose turn
+ * it is, after the moves that led to it. The space between the lines keeps
+ * their words apart in its text.
  */
 function Turn({ model }: { model: TableModel }) {
   const t = useTranslations("table.status");
@@ -89,7 +90,7 @@ function Turn({ model }: { model: TableModel }) {
   }
 
   return (
-    <div className={styles.turn} role="status">
+    <div className={styles.turn} role="group" aria-label={t("label")}>
       <p className={styles.heading}>{heading}</p>
       {line && (
         <>

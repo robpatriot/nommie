@@ -21,6 +21,7 @@ import {
   type RoomControl,
 } from "./RoomButtons";
 import { ActionIcon } from "./ActionTile";
+import { useKeptFocus } from "./useKeptFocus";
 import controls from "../styles/controls.module.css";
 import tiles from "./ActionTile.module.css";
 import styles from "./Setup.module.css";
@@ -122,14 +123,17 @@ export function Setup({
   );
   const model = setupModel(snapshot, pregame, names);
   const total = model.seats.length;
+  const { page, heading } = useKeptFocus(control.action);
 
   return (
-    <main className={styles.page}>
+    <main ref={page} className={styles.page}>
       <section className={styles.hero}>
         <div className={styles.intro}>
           <header className={styles.heading}>
             <p className={styles.kicker}>{t("kicker")}</p>
-            <h1 className={styles.title}>{snapshot.name}</h1>
+            <h1 ref={heading} tabIndex={-1} className={styles.title}>
+              {snapshot.name}
+            </h1>
             <p className={styles.muted}>{t("description")}</p>
           </header>
           {model.seated ? (

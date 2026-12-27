@@ -40,7 +40,7 @@ function setup() {
         games.send({ message: { case: "snapshot", value: game } });
         await Promise.resolve();
       });
-      await screen.findByRole("status");
+      await screen.findByRole("group", { name: t("table.status.label") });
     },
     app,
   };
@@ -112,7 +112,8 @@ const trickBox = () =>
   screen.queryByText(trickLabel(), { selector: "dt" })?.nextElementSibling;
 
 const plain = { who: (chunks: string) => chunks };
-const statusText = () => screen.getByRole("status").textContent;
+const statusText = () =>
+  screen.getByRole("group", { name: t("table.status.label") }).textContent;
 
 describe("the side card's status", () => {
   it.each([
@@ -125,7 +126,9 @@ describe("the side card's status", () => {
       const room = setup();
       await room.show(game());
       expect(t("table.status.phase", { phase })).toBe(title);
-      const heading = within(screen.getByRole("status")).getByText(title);
+      const heading = within(
+        screen.getByRole("group", { name: t("table.status.label") }),
+      ).getByText(title);
       expect(heading.tagName).toBe("P");
     },
   );
@@ -157,7 +160,7 @@ describe("the side card's status", () => {
         ],
       }),
     );
-    const status = screen.getByRole("status");
+    const status = screen.getByRole("group", { name: t("table.status.label") });
     expect(status.textContent).toBe("Bidding Turn: Orac");
     expect(status.querySelector("[title]")).toBeNull();
   });
@@ -165,7 +168,7 @@ describe("the side card's status", () => {
   it("puts the named player in an element of their own, apart from the rest of the line", async () => {
     const room = setup();
     await room.show(biddingGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_2 }));
-    const status = screen.getByRole("status");
+    const status = screen.getByRole("group", { name: t("table.status.label") });
     const who = within(status).getByText("HAL");
     expect(who).not.toBe(status);
     expect(who.textContent).toBe("HAL");
@@ -174,14 +177,16 @@ describe("the side card's status", () => {
     expect(line).not.toBe(status);
 
     await room.show(biddingGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_1 }));
-    const you = within(screen.getByRole("status")).getByText("You");
+    const you = within(
+      screen.getByRole("group", { name: t("table.status.label") }),
+    ).getByText("You");
     expect(you.parentElement?.textContent).toBe("Turn: You");
   });
 
   it("says the round is over, with no turn line, while a round is held", async () => {
     const room = setup();
     await holdRound(room);
-    const status = screen.getByRole("status");
+    const status = screen.getByRole("group", { name: t("table.status.label") });
     expect(status.textContent.trim()).toBe("Round 3 is over");
     expect(within(status).queryByText(/Turn:/)).toBeNull();
     expect(status.querySelectorAll("p")).toHaveLength(1);
@@ -280,7 +285,9 @@ describe("the side card's head", () => {
   it("shows the game's number as the kicker", async () => {
     const room = setup();
     await room.show(biddingGame({ viewer: Seat.SEAT_1 }));
-    const card = screen.getByRole("status").parentElement;
+    const card = screen.getByRole("group", {
+      name: t("table.status.label"),
+    }).parentElement;
     if (!card) throw new Error("no side card");
     expect(
       within(card).getByText(t("table.facts.game", { id: "7" })),

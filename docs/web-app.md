@@ -130,7 +130,7 @@ what the policy blocks shows first on local staging, or in
 
 ## Accessibility
 
-Every part of the app keeps to three rules:
+Every part of the app keeps to these rules:
 
 - **Reduced motion is honoured.** Under the system's reduced-motion
   setting, movement is replaced by simple appearance.
@@ -138,6 +138,12 @@ Every part of the app keeps to three rules:
   controls in the order they are seen.
 - **Everything can be done from the keyboard alone,** playing a card and
   bidding included.
+- **A dialog gives the focus back to what opened it.** Its owner names that
+  control as `opener`. An owner cannot do it itself: the page behind an open
+  dialog takes no focus. jsdom does not show this, so
+  `web/e2e/dialogFocus.spec.ts` checks it in a browser.
+- **A game's room has one live region.** `docs/game-room.md`, "What a screen
+  reader hears", says why nothing else there may be one.
 
 ## Testing
 

@@ -1,0 +1,15 @@
+/* Heard by a screen reader and never seen. The wrapper places it, so that it
+ * adds nothing to the page's size. */
+.region {
+  position: relative;
+  height: 0;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

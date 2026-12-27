@@ -62,9 +62,9 @@ export function Scoreboard({
         <RoundHistory
           seats={seats}
           rounds={rounds}
+          opener={historyButton}
           onClose={() => {
             setOpen(false);
-            historyButton.current?.focus();
           }}
         />
       )}

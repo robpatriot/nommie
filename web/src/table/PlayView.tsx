@@ -4,15 +4,15 @@ import type { GameSnapshot } from "../gen/nommie/v1/game_pb";
 import type { Hold } from "../live/display";
 import type { Move, PendingMove } from "../live/pendingMove";
 import { ActionPanel } from "./ActionPanel";
-import { heldModel } from "./heldModel";
 import { LastTrickPanel } from "./LastTrickPanel";
 import { withPending } from "./withPending";
 import type { Size } from "./layout";
 import { GameStatus } from "./GameStatus";
 import { Scoreboard } from "./Scoreboard";
-import { seatNames, type NameWords } from "./seatNames";
+import type { NameWords } from "./seatNames";
+import { shownModel } from "./shownModel";
 import { Table } from "./Table";
-import { progressOf, tableModel, type TableModel } from "./tableModel";
+import type { TableModel } from "./tableModel";
 import { useElementSize } from "./useElementSize";
 import { SIDE_COLUMN_WIDTH, useTableLayout } from "./useTableLayout";
 import styles from "./PlayView.module.css";
@@ -72,18 +72,10 @@ export function PlayView({
       ? { width: columnSize.width, height: stageSize.height }
       : null;
 
-  const shown = hold?.from ?? snapshot;
-  const names = seatNames(progressOf(shown)?.seats ?? [], words);
-  let model: TableModel | null;
-  let laid: PendingMove | null = null;
-  if (hold) {
-    model = heldModel(hold, snapshot, names);
-  } else {
-    const served = tableModel(snapshot, names);
-    // A move is laid over the game it was made on, and no other.
-    laid = pending?.basedOn === snapshot.version ? pending : null;
-    model = served && withPending(served, laid?.move ?? null);
-  }
+  const served = shownModel(snapshot, hold, words);
+  // A move is laid over the game it was made on, and no other.
+  const laid = !hold && pending?.basedOn === snapshot.version ? pending : null;
+  const model = served && laid ? withPending(served, laid.move) : served;
 
   const holding = hold !== null;
   useEffect(() => {
