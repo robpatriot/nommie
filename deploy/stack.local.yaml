@@ -1,8 +1,9 @@
 # Local staging's differences: https://localhost:8443, signing in through
-# the fake identity provider at http://fakeidp.localhost:8091. A name under
-# .localhost is loopback in a browser and on this machine with no
-# configuration, and inside the stack the network alias below makes it the
-# provider, so the browser and the backends reach it by one address.
+# the fake identity provider at http://fakeidp.localhost:8091. A browser takes
+# a name under .localhost as loopback with no configuration, and inside the
+# stack the network alias below makes it the provider, so the browser and the
+# backends reach it by one address. Another program on this machine may ask
+# the system's resolver, which need not know the name: a Go program does.
 #
 # The fake provider's credentials are throwaway and written here plainly:
 # local staging holds no data worth keeping, and the server accepts a
