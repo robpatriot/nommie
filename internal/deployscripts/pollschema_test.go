@@ -405,9 +405,9 @@ func TestPollSchemaNoReplicaNeedsNoCommitTime(t *testing.T) {
 	before := p.state()
 	res := p.look("releases")
 	p.psWantDeployed(t, before, res, "v2027.2.1")
-	// A deploy given the service's own number would leave the site with none.
-	if c, _ := p.eng.containerOf(plContainer); !strings.Contains(c.Args, "BACKEND_REPLICAS=1 ") {
-		t.Errorf("created with %q; want one backend", c.Args)
+	// The deploy takes the stored number, so the poller gives it none.
+	if c, _ := p.eng.containerOf(plContainer); strings.Contains(c.Args, "BACKEND_REPLICAS") {
+		t.Errorf("created with %q; want no BACKEND_REPLICAS", c.Args)
 	}
 }
 

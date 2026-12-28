@@ -149,9 +149,8 @@ func lastCall(calls []string, prefix string) int {
 
 var recordPattern = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z) (\S+)\n$`)
 
-// wantStarted checks criterion 18 for a look that deployed version with the
-// backends at replicas.
-func (p *pollStage) wantStarted(t *testing.T, res result, version string, replicas int) {
+// wantStarted checks criterion 18 for a look that deployed version.
+func (p *pollStage) wantStarted(t *testing.T, res result, version string) {
 	t.Helper()
 	if res.code != 0 {
 		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
@@ -172,7 +171,10 @@ func (p *pollStage) wantStarted(t *testing.T, res result, version string, replic
 	if slices.Contains(fields, "--rm") {
 		t.Errorf("created with %q; want no --rm", c.Args)
 	}
-	for _, want := range []string{"DEPLOY_STARTED_BY=automatic", fmt.Sprintf("BACKEND_REPLICAS=%d", replicas), "/var/run/docker.sock:/var/run/docker.sock"} {
+	if strings.Contains(c.Args, "BACKEND_REPLICAS") {
+		t.Errorf("created with %q; want no BACKEND_REPLICAS", c.Args)
+	}
+	for _, want := range []string{"DEPLOY_STARTED_BY=automatic", "/var/run/docker.sock:/var/run/docker.sock"} {
 		if !slices.Contains(fields, want) {
 			t.Errorf("created with %q; want %q among its arguments", c.Args, want)
 		}
@@ -404,7 +406,7 @@ func TestPollStartsTheHighestVersion(t *testing.T) {
 					p.eng.addConfig(plRecord, c.record)
 				}
 				res := p.look("releases")
-				p.wantStarted(t, res, "v2027.3.1", replicas)
+				p.wantStarted(t, res, "v2027.3.1")
 				if names := p.eng.configNames(); slices.Contains(names, plLock) {
 					t.Errorf("configs %v hold a lock", names)
 				}
@@ -414,7 +416,7 @@ func TestPollStartsTheHighestVersion(t *testing.T) {
 	t.Run("candidates", func(t *testing.T) {
 		p := newPollStage(t)
 		res := p.look("candidates")
-		p.wantStarted(t, res, "v2027.3.2-rc.1", 2)
+		p.wantStarted(t, res, "v2027.3.2-rc.1")
 	})
 }
 
@@ -441,7 +443,7 @@ func TestPollWhenTheContainerCannotBeCreated(t *testing.T) {
 
 	// The next look tries again.
 	p.eng.set("DOCKER_CREATE_FAIL", "")
-	p.wantStarted(t, p.look("releases"), "v2027.3.1", 2)
+	p.wantStarted(t, p.look("releases"), "v2027.3.1")
 }
 
 // Criterion 19: the record cannot be written.
@@ -464,7 +466,7 @@ func TestPollWhenTheRecordCannotBeWritten(t *testing.T) {
 	}
 
 	p.eng.set("DOCKER_FAIL", "")
-	p.wantStarted(t, p.look("releases"), "v2027.3.1", 2)
+	p.wantStarted(t, p.look("releases"), "v2027.3.1")
 }
 
 // Criteria 20 and 21: a version is started once, whatever the container's end;
@@ -474,7 +476,7 @@ func TestPollStartsEachVersionOnce(t *testing.T) {
 	for _, exit := range []int{0, 1, 137} {
 		t.Run(fmt.Sprintf("exit %d", exit), func(t *testing.T) {
 			p := newPollStage(t)
-			p.wantStarted(t, p.look("releases"), "v2027.3.1", 2)
+			p.wantStarted(t, p.look("releases"), "v2027.3.1")
 
 			c, _ := p.eng.containerOf(plContainer)
 			c.Status, c.Exit = "exited", exit
@@ -486,7 +488,7 @@ func TestPollStartsEachVersionOnce(t *testing.T) {
 			// A higher version is then listed.
 			p.listing("v2027.3.1", "v2027.3.2-rc.1", "v2027.4.1", "latest")
 			p.builtFrom("v2027.4.1", "commit3")
-			p.wantStarted(t, p.look("releases"), "v2027.4.1", 2)
+			p.wantStarted(t, p.look("releases"), "v2027.4.1")
 			if got := len(p.eng.calls("create ")); got != 2 {
 				t.Errorf("%d containers created; want 2, one for each version", got)
 			}

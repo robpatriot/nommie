@@ -377,6 +377,10 @@ func TestDeployMakesTheFirstStackWithNoBackend(t *testing.T) {
 			t.Parallel()
 			st := deployStage(t, environment)
 			st.eng.set("DOCKER_NETWORK_UP", "none")
+			// A public environment takes its stored number, local staging the variable.
+			if environment != "local" {
+				st.eng.addConfig(valuesConfig(environment), withLine(st.example(), "SITE_BACKENDS", "SITE_BACKENDS=2"))
+			}
 			if res := st.deployRun(environment, "BACKEND_REPLICAS=2"); res.code != 0 {
 				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 			}

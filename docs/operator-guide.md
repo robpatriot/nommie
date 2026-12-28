@@ -111,7 +111,9 @@ a `SITE_DNS_ZONE` and a `SITE_DNS_LABEL`, the record's label in the zone:
 before rolling back to one, store values in its own example's form, and once
 a version with the setting runs again, store values in this one's and check
 the record at Cloudflare. A version up to `v2026.12.6` has no deployer and
-cannot be deployed.
+cannot be deployed. A version without `SITE_BACKENDS` runs one backend
+whatever is stored: `docker service scale nommie-staging_backend=<number>`
+brings the others back, and that version's poller keeps the number.
 
 ### Resume polling
 
@@ -170,7 +172,19 @@ rm staging.env
 Then `resume`, if the environment polls. The allowlist applies only to
 accounts created after it. The site stays up, but for a few seconds when the
 name changes, since Caddy is then replaced; the other values replace only the
-backends or the poller, or are reloaded by Caddy.
+backends or the poller, or are reloaded by Caddy. `SITE_BACKENDS` says how
+many backends run: a number set with `docker service scale` lasts until the
+next deploy.
+
+A version that needs a new value needs it stored before the version is
+tagged: its automatic deploy is refused otherwise, and not tried again. The
+deployer that runs refuses a name it does not know, so once CI has published
+the new commit's images, store the values with that commit's own:
+
+```
+docker run --rm -i -v /var/run/docker.sock:/var/run/docker.sock \
+  ghcr.io/robpatriot/nommie-deployer:<commit> values staging set < staging.env
+```
 
 ### Take it down
 
