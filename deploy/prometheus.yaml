@@ -1,0 +1,19 @@
+# Prometheus's configuration, for every environment: which of monitoring's
+# containers it asks for their numbers, and how often. Alloy is not here: it
+# holds the host's Docker socket and listens to nobody, so it sends its own
+# (alloy-config.alloy), as often. How long numbers are kept is set in
+# monitoring.yaml.
+global:
+  # Grafana's data source holds the same figure (grafana-datasources.yaml).
+  scrape_interval: 30s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+  - job_name: loki
+    static_configs:
+      - targets: ["loki:3100"]
+  - job_name: grafana
+    static_configs:
+      - targets: ["grafana:3000"]

@@ -1,6 +1,6 @@
 # 75. Monitoring runs under Compose, with Grafana on the host's loopback
 
-Status: accepted, on 2026-12-26
+Status: accepted, on 2026-12-26; amended on 2026-12-27
 
 ## Context
 Grafana shows an environment's logs, public environments' included. It has
@@ -10,13 +10,14 @@ with a key. The site runs on Swarm, which publishes a port on every address
 of the host and cannot publish one on loopback alone.
 
 ## Decision
-- Loki, Alloy and Grafana are the containers of one Docker Compose project
-  for each environment. The site stays on Swarm.
+- Loki, Alloy, Prometheus and Grafana are the containers of one Docker
+  Compose project for each environment. The site stays on Swarm.
 - Grafana's port is published on the host's `127.0.0.1` alone, one port for
   each environment. From another machine it is reached through an SSH tunnel.
-- Grafana always runs with the other two.
+- Grafana always runs with the other three.
 - Grafana has no sign-in, on local staging too: whoever reaches it is an
-  Editor. Its settings and its data source are files, so nobody is an Admin.
+  Editor. Its settings, its data sources and the dashboards that ship are
+  files, so nobody is an Admin.
 - It answers only to the name `localhost`, so that a page of another site
   cannot reach it under a name of its own that resolves to 127.0.0.1. Its
   health and metrics pages answer to any name: they hold its version and

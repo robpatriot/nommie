@@ -3,7 +3,9 @@
 package stagingcheck
 
 import (
+	"encoding/json"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -21,10 +23,10 @@ func volumeExists(name string) bool {
 	return err == nil
 }
 
-// requireThreeReady fails unless the project has exactly the containers of
-// Loki, Alloy and Grafana, all running, Loki and Grafana healthy and Alloy
-// ready.
-func requireThreeReady(t *testing.T) {
+// requireAllReady fails unless the project has exactly the containers of Loki,
+// Alloy, Prometheus and Grafana, all running, Loki, Prometheus and Grafana
+// healthy and Alloy ready.
+func requireAllReady(t *testing.T) {
 	t.Helper()
 	if all := composeContainers(t, monProject, "", true); len(all) != len(monServices) {
 		t.Errorf("the project %s has %d containers, want %d: %v", monProject, len(all), len(monServices), all)
@@ -35,7 +37,7 @@ func requireThreeReady(t *testing.T) {
 			t.Errorf("%s is %s, want running", service, state)
 		}
 	}
-	for _, service := range []string{monLoki, monGrafana} {
+	for _, service := range []string{monLoki, monPrometheus, monGrafana} {
 		if health := inspectFormat(t, monContainer(t, service), "{{.State.Health.Status}}"); health != "healthy" {
 			t.Errorf("%s is %s, want healthy", service, health)
 		}
@@ -46,7 +48,7 @@ func requireThreeReady(t *testing.T) {
 	}
 }
 
-func TestMonitoringUpStartsThreeContainersAndWaitsForThem(t *testing.T) {
+func TestMonitoringUpStartsFourContainersAndWaitsForThem(t *testing.T) {
 	monDown(t)
 	monUp(t)
 	// Right after up: a query and Grafana's health are answered at once.
@@ -54,7 +56,7 @@ func TestMonitoringUpStartsThreeContainersAndWaitsForThem(t *testing.T) {
 		t.Errorf("Loki does not answer right after up: %v", err)
 	}
 	requireGrafanaHealthy(t)
-	requireThreeReady(t)
+	requireAllReady(t)
 }
 
 func TestMonitoringUpTwiceReplacesNothing(t *testing.T) {
@@ -83,10 +85,18 @@ func TestMonitoringUpReplacesOnlyTheReaderOfAChangedFile(t *testing.T) {
 		{"alloy-config.alloy", "//", monAlloy, "/etc/alloy/config.alloy"},
 		{"grafana.ini", "#", monGrafana, "/etc/grafana/grafana.ini"},
 		{"grafana-datasources.yaml", "#", monGrafana, "/etc/grafana/provisioning/datasources/loki.yaml"},
+		{"prometheus.yaml", "#", monPrometheus, "/etc/prometheus/prometheus.yaml"},
+		{"grafana-dashboards.yaml", "#", monGrafana, "/etc/grafana/provisioning/dashboards/nommie.yaml"},
+		// JSON has no comments: this one's description is edited.
+		{"grafana-dashboard-monitoring.json", "", monGrafana, "/etc/grafana/dashboards/monitoring.json"},
 	} {
 		before := monIDs(t)
 		marker := newMarker(t)
-		appendToFile(t, filepath.Join(folder, c.file), "\n"+c.comment+" "+marker+"\n")
+		if c.comment == "" {
+			setDescription(t, filepath.Join(folder, c.file), marker)
+		} else {
+			appendToFile(t, filepath.Join(folder, c.file), "\n"+c.comment+" "+marker+"\n")
+		}
 		upFromCopy()
 		after := monIDs(t)
 
@@ -103,6 +113,47 @@ func TestMonitoringUpReplacesOnlyTheReaderOfAChangedFile(t *testing.T) {
 		if out := mustDocker(t, "cp", after[c.reader]+":"+c.inContainer, "-"); !strings.Contains(out, marker) {
 			t.Errorf("%s does not hold the new contents of %s", c.reader, c.file)
 		}
+		if c.comment == "" {
+			requireServedDescription(t, marker)
+		}
+	}
+}
+
+// setDescription changes the description of the dashboard in a file.
+func setDescription(t *testing.T, path, description string) {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dashboard map[string]any
+	if err := json.Unmarshal(b, &dashboard); err != nil {
+		t.Fatalf("the dashboard's file is not JSON: %v", err)
+	}
+	dashboard["description"] = description
+	if b, err = json.MarshalIndent(dashboard, "", "  "); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// requireServedDescription waits until Grafana serves the dashboard with the
+// description.
+func requireServedDescription(t *testing.T, description string) {
+	t.Helper()
+	deadline := time.Now().Add(60 * time.Second)
+	for {
+		got := requireMonitoringDashboard(t)["description"]
+		if got == description {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Errorf("Grafana serves the description %v, want %s", got, description)
+			return
+		}
+		time.Sleep(2 * time.Second)
 	}
 }
 

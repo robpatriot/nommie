@@ -29,9 +29,10 @@ const (
 	monGrafanaNetwork = monProject + "_grafana"
 
 	// The services of the project.
-	monLoki    = "loki"
-	monAlloy   = "alloy"
-	monGrafana = "grafana"
+	monLoki       = "loki"
+	monAlloy      = "alloy"
+	monPrometheus = "prometheus"
+	monGrafana    = "grafana"
 
 	// The labels by which Compose marks a container with its project and its
 	// service.
@@ -41,9 +42,12 @@ const (
 	grafanaURL = "http://localhost:3000"
 )
 
-var monServices = []string{monLoki, monAlloy, monGrafana}
+var monServices = []string{monLoki, monAlloy, monPrometheus, monGrafana}
 
-var monVolumes = []string{monProject + "_loki-data", monProject + "_alloy-data", monProject + "_grafana-data"}
+var monVolumes = []string{
+	monProject + "_loki-data", monProject + "_alloy-data",
+	monProject + "_prometheus-data", monProject + "_grafana-data",
+}
 
 // TestMain leaves local staging as it found it: monitoring stopped and its
 // volumes removed, so that a later run starts from nothing.
@@ -153,7 +157,10 @@ func ownEnvironment(t *testing.T, environment string) {
 		if r.code != 0 {
 			t.Errorf("%s down exited %d:\n%s", environment, r.code, r.all())
 		}
-		for _, volume := range []string{project + "_loki-data", project + "_alloy-data", project + "_grafana-data"} {
+		for _, volume := range []string{
+			project + "_loki-data", project + "_alloy-data",
+			project + "_prometheus-data", project + "_grafana-data",
+		} {
 			if out, err := docker(time.Minute, "volume", "rm", "--force", volume); err != nil {
 				t.Errorf("removing %s: %v\n%s", volume, err, out)
 			}

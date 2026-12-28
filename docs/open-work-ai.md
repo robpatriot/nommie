@@ -144,6 +144,48 @@ Other open points:
 - Reckoner's numbers were tuned only against copies of itself and the
   random player; the ported players are there to check them against.
 
+## Memory of the cards played
+
+A topic of its own, to be investigated apart from the levels of difficulty.
+Every player remembers every completed trick exactly. The one measurement
+is of Reckoner remembering only the last completed trick: earlier tricks
+left it neither the cards the others played nor the suits they showed out
+of, but it still knew its own cards, the bids and the tricks won. One such
+player sat with three that remember everything, and is compared with a full
+memory in the same seat on the same seeds:
+
+| Player | Games | Seed | Score | Wins |
+|---|---|---|---|---|
+| Reckoner 2.0 | 240 | 1 | -4.12 ±1.97 | -2.9% ±4.6% |
+| `SampleDeals=0` | 2,400 | 1 | -1.69 ±0.54 | -1.0% ±1.5% |
+| `SampleDeals=0` | 2,400 | 2 | -1.34 ±0.56 | -2.4% ±1.5% |
+
+So memory of the older tricks is worth something to Reckoner, but little
+beside sampling's 18 points. The figure for 2.0 is one short run.
+
+How it was done, for a new attempt: only the last tricks were given to
+`toolkit.InPlay`; then, for each forgotten trick, the seat's own card was
+taken out of `Unseen` and 3 was added to `Undealt`. The others' forgotten
+cards are then unseen cards that may be undealt, and the unseen cards still
+fill the places exactly, which the dealing of samples relies on. The round
+played out in `sample.go` works out its undealt cards from the hand size
+and must take the table's number instead. That is enough inside one player,
+with no new view type.
+
+Open points:
+
+- Why the loss is small is not known. Two guesses: bidding uses no memory
+  of tricks, and small rounds leave little to forget. The loss by hand size
+  would test the second.
+- Remembering nothing, or two or more tricks, is not measured, nor is
+  forgetting only the cards or only the suits shown out of.
+- Nor is any other player, or a table where every seat forgets.
+- Forgetting by age is one model. People more likely keep high cards and
+  trumps and lose low ones.
+- Whether Reckoner makes full use of what it remembers: a small loss may
+  mean that memory matters little in this game, or that its reasoning
+  leaves some of it unused.
+
 ## Known simplifications
 
 - The chances treat every place an unseen card may be as equally likely.

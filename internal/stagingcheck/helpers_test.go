@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -41,8 +42,22 @@ const (
 // newTransport trusts every certificate: Caddy's own authority signs the one
 // local staging serves, and nothing here trusts that authority. Compression
 // is left to each test, which asks for it by header.
+//
+// It connects to 127.0.0.1 for a name under .localhost, such as the fake
+// identity provider's. A browser does that by itself, but Go asks the
+// system's resolver, which need not know the name.
 func newTransport() *http.Transport {
 	return &http.Transport{
+		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+			host, port, err := net.SplitHostPort(address)
+			if err != nil {
+				return nil, err
+			}
+			if strings.HasSuffix(host, ".localhost") {
+				address = net.JoinHostPort("127.0.0.1", port)
+			}
+			return (&net.Dialer{}).DialContext(ctx, network, address)
+		},
 		TLSClientConfig:    &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // local staging's own certificate
 		DisableCompression: true,
 		DisableKeepAlives:  true,

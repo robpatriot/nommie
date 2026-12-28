@@ -1,0 +1,10 @@
+# The dashboards that ship with Nommie: the files of this folder in Grafana's
+# container, which its pages can neither change nor delete. A visitor's own
+# dashboards are in Grafana's volume instead.
+apiVersion: 1
+providers:
+  - name: nommie
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards

@@ -354,7 +354,7 @@ func TestScanImagesExcusesTheDeployerAloneAndLeavesOutsideImages(t *testing.T) {
 			wantFinding(t, output(res), images, images[i], finding)
 		})
 	}
-	for _, name := range []string{"postgres", "loki", "alloy", "grafana", "logcli"} {
+	for _, name := range []string{"postgres", "loki", "alloy", "prometheus", "grafana", "logcli"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			x, images := siPublished(t)

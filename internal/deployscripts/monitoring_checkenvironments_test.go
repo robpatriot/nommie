@@ -11,7 +11,7 @@ import (
 // monitoring.yaml is changed.
 
 // monitoringServices are the services of monitoring's project.
-var monitoringServices = []string{"loki", "alloy", "grafana"}
+var monitoringServices = []string{"loki", "alloy", "prometheus", "grafana"}
 
 // faultsHolding are the check's own lines that hold every one of words.
 func faultsHolding(out string, words ...string) []string {
@@ -85,14 +85,15 @@ func TestCheckEnvironmentsRequiresMonitoringsConfinement(t *testing.T) {
 	}
 }
 
-// Criterion 23: it fails, naming the service, when a service is on other
-// networks than criterion 20 lists: Loki on two, one with Alloy alone and one
-// with Grafana alone, and Grafana on that second one and one of its own.
+// It fails, naming the service, when a service is on other networks than its
+// own: Loki and Prometheus on two, one with Alloy and one with Grafana, Alloy
+// on the first alone, and Grafana on the second and one of its own.
 func TestCheckEnvironmentsRequiresMonitoringsNetworks(t *testing.T) {
 	const (
-		loki    = "    networks: [default, loki]\n"
-		alloy   = "    networks: [default]\n"
-		grafana = "    networks: [loki, grafana]\n"
+		loki       = "    networks: [default, loki]\n"
+		alloy      = "    networks: [default]\n"
+		prometheus = "    networks: [loki, default]\n"
+		grafana    = "    networks: [loki, grafana]\n"
 	)
 	cases := []struct {
 		name, service, from, to string
@@ -106,6 +107,10 @@ func TestCheckEnvironmentsRequiresMonitoringsNetworks(t *testing.T) {
 		{"grafana on Alloy's", "grafana", grafana, "    networks: [default, loki, grafana]\n"},
 		{"grafana without its own", "grafana", grafana, "    networks: [loki]\n"},
 		{"grafana off Loki's", "grafana", grafana, "    networks: [grafana]\n"},
+		{"prometheus off Grafana's", "prometheus", prometheus, "    networks: [default]\n"},
+		{"prometheus off Alloy's", "prometheus", prometheus, "    networks: [loki]\n"},
+		{"prometheus on Grafana's own too", "prometheus", prometheus, "    networks: [loki, default, grafana]\n"},
+		{"prometheus on Grafana's own alone", "prometheus", prometheus, "    networks: [grafana]\n"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -141,9 +146,10 @@ func TestCheckEnvironmentsRequiresLokisNetworksInternal(t *testing.T) {
 // bound to 127.0.0.1, or a service other than Grafana publishes one.
 func TestCheckEnvironmentsRequiresPortsOnLoopback(t *testing.T) {
 	const (
-		bound = `- "127.0.0.1:${GRAFANA_PORT:?}:3000"`
-		loki  = "    networks: [default, loki]\n"
-		alloy = "    networks: [default]\n"
+		bound      = `- "127.0.0.1:${GRAFANA_PORT:?}:3000"`
+		loki       = "    networks: [default, loki]\n"
+		alloy      = "    networks: [default]\n"
+		prometheus = "    networks: [loki, default]\n"
 	)
 	cases := []struct {
 		name, service, from, to string
@@ -154,6 +160,8 @@ func TestCheckEnvironmentsRequiresPortsOnLoopback(t *testing.T) {
 		{"a second port with no address", "grafana", bound, bound + "\n      - \"3100:3100\""},
 		{"loki on loopback", "loki", loki, loki + "    ports: [\"127.0.0.1:3100:3100\"]\n"},
 		{"alloy on loopback", "alloy", alloy, alloy + "    ports: [\"127.0.0.1:12345:12345\"]\n"},
+		{"prometheus on loopback", "prometheus", prometheus, prometheus + "    ports: [\"127.0.0.1:9090:9090\"]\n"},
+		{"prometheus on every address", "prometheus", prometheus, prometheus + "    ports: [\"9090:9090\"]\n"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

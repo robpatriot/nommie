@@ -16,16 +16,17 @@ func TestMonitoringSecureContainersJoinExactlyTheirNetworks(t *testing.T) {
 	monUp(t)
 	ids := monIDs(t)
 	for service, networks := range map[string][]string{
-		monLoki:    {monDefaultNetwork, monLokiNetwork},
-		monAlloy:   {monDefaultNetwork},
-		monGrafana: {monLokiNetwork, monGrafanaNetwork},
+		monLoki:       {monDefaultNetwork, monLokiNetwork},
+		monAlloy:      {monDefaultNetwork},
+		monPrometheus: {monDefaultNetwork, monLokiNetwork},
+		monGrafana:    {monLokiNetwork, monGrafanaNetwork},
 	} {
 		requireNetworks(t, service, ids[service], networks...)
 	}
 	// Nothing else is on any of the three.
 	for network, services := range map[string][]string{
-		monDefaultNetwork: {monLoki, monAlloy},
-		monLokiNetwork:    {monLoki, monGrafana},
+		monDefaultNetwork: {monLoki, monAlloy, monPrometheus},
+		monLokiNetwork:    {monLoki, monPrometheus, monGrafana},
 		monGrafanaNetwork: {monGrafana},
 	} {
 		want := []string{}
@@ -70,9 +71,9 @@ func namespaceHasDefaultRoute(t *testing.T, id string) bool {
 	return false
 }
 
-func TestMonitoringSecureLokiAndAlloyHaveNoWayOut(t *testing.T) {
+func TestMonitoringSecureAllButGrafanaHaveNoWayOut(t *testing.T) {
 	monUp(t)
-	for _, service := range []string{monLoki, monAlloy} {
+	for _, service := range []string{monLoki, monAlloy, monPrometheus} {
 		if namespaceHasDefaultRoute(t, monContainer(t, service)) {
 			t.Errorf("%s has a default route", service)
 		}
