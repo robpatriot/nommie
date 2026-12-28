@@ -24,7 +24,13 @@ what the server sends is in `docs/live-updates.md`.
 - **The page decides that a stream is dead,** not the browser, and never
   gives up (`liveStream.ts`). The limits are in `timings.ts`, and are set
   against the server's ten-second heartbeat and Chromium's own check of an
-  idle connection.
+  idle connection. A wake-up, the tab becoming visible or the browser coming
+  online, replaces a stream that has been silent for too long at once. A
+  device that wakes with the tab already in front and the network unchanged
+  may report neither, and then the limit on silence applies. After a sleep
+  the first stream opened may still be sent on the dead connection, if the
+  browser's own clock stood still too: the limit on a first message then ends
+  it, and the next attempt has the connection checked.
 - **A failure of a stream raises no toast.** The reconnecting indicator
   (`connectivity.ts`) reports it, and that of start-up and of a paged list,
   once it has lasted two seconds, so a deploy shows nothing.

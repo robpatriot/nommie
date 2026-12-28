@@ -7,6 +7,14 @@
 export const SILENCE_LIMIT_MS = 25_000;
 
 /**
+ * A stream that has sent nothing for this long when the page wakes is torn
+ * down then. A healthy one is silent for a little over 10 s at most, so it is
+ * left alone. When the device did not sleep, it also outlasts Chromium's 10 s,
+ * as `FIRST_MESSAGE_LIMIT_MS` does.
+ */
+export const WAKE_SILENCE_LIMIT_MS = 12_000;
+
+/**
  * A new stream that has sent nothing for this long is torn down. The server
  * sends every stream's first message as soon as it opens, so silence this
  * long means the path is dead. It is above 10 s because Chromium checks an

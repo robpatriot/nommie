@@ -4,7 +4,11 @@ import { Backoff, type Wait } from "./backoff";
 import type { Clock } from "./clock";
 import type { Connectivity } from "./connectivity";
 import { pause } from "./pause";
-import { FIRST_MESSAGE_LIMIT_MS, SILENCE_LIMIT_MS } from "./timings";
+import {
+  FIRST_MESSAGE_LIMIT_MS,
+  SILENCE_LIMIT_MS,
+  WAKE_SILENCE_LIMIT_MS,
+} from "./timings";
 import type { Wake } from "./wake";
 
 /** What a live object needs besides the API: all of it replaced in tests. */
@@ -60,11 +64,11 @@ type Outcome =
  * to the network or the server. The page, not the browser, decides a
  * stream is dead: one that has delivered nothing for FIRST_MESSAGE_LIMIT_MS
  * after it opened, or nothing for SILENCE_LIMIT_MS since its last message,
- * is torn down. There is no state in which it gives up, short of `isFinal`
- * or `close`.
+ * is torn down. A wake-up tears down one silent for WAKE_SILENCE_LIMIT_MS.
+ * There is no state in which it gives up, short of `isFinal` or `close`.
  *
  * - A stream torn down for silence is opened again at once, and the
- *   back-off is left as it was: the silence was itself the wait, longer
+ *   back-off is left as it was: the silence was itself the wait, no shorter
  *   than the back-off's cap, so there is no tight loop to guard against.
  * - A stream the server ends cleanly is opened again at once: the server
  *   is stopping, or the stream's session has ended. For the second, the new
@@ -94,7 +98,7 @@ export function startLiveStream<M>(
     while (!stopped()) {
       attempts += 1;
       const reconnect = attempts > 1;
-      const outcome = await attempt(options, deps.clock, stop.signal, () => {
+      const outcome = await attempt(options, deps, stop.signal, () => {
         backoff.reset();
         source.up();
         if (reconnect) {
@@ -139,7 +143,7 @@ export function startLiveStream<M>(
 /** Opens the stream once and reads it until it ends, fails or is left. */
 async function attempt<M>(
   options: LiveStreamOptions<M>,
-  clock: Clock,
+  { clock, wake }: Pick<LiveDeps, "clock" | "wake">,
   stop: AbortSignal,
   onFirstMessage: () => void,
 ): Promise<Outcome> {
@@ -149,16 +153,26 @@ async function attempt<M>(
   };
   stop.addEventListener("abort", abort);
 
-  // Set by the timer, so an object: a plain variable would read as never set.
+  // Set by a callback, so an object: a plain variable would read as never set.
   const silence = { fired: false };
-  let cancelSilence: () => void = () => undefined;
-  const listen = (limitMs: number) => {
-    cancelSilence();
-    cancelSilence = clock.setTimeout(() => {
-      silence.fired = true;
-      controller.abort();
-    }, limitMs);
+  const giveUp = () => {
+    silence.fired = true;
+    controller.abort();
   };
+  let cancelSilence: () => void = () => undefined;
+  let heardAt = 0;
+  const listen = (limitMs: number) => {
+    heardAt = clock.now();
+    cancelSilence();
+    cancelSilence = clock.setTimeout(giveUp, limitMs);
+  };
+  // A timer may stand still while the device sleeps, so on waking the
+  // silence is measured by the time of day.
+  const unsubscribeWake = wake.subscribe(() => {
+    if (clock.now() - heardAt >= WAKE_SILENCE_LIMIT_MS) {
+      giveUp();
+    }
+  });
 
   let delivered = false;
   try {
@@ -187,6 +201,7 @@ async function attempt<M>(
     return { kind: "failed", error };
   } finally {
     cancelSilence();
+    unsubscribeWake();
     stop.removeEventListener("abort", abort);
     controller.abort();
   }

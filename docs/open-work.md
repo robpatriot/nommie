@@ -28,10 +28,6 @@ by, and how many games a person needs to be in either.
 
 In this order, each a unit of its own unless it says otherwise:
 
-- **A stream that died while the tab slept is replaced on waking.** With its
-  stream cut in silence, a tab woken after 2 seconds took about 24 to open
-  another, since only the 25-second silence limit ends it. Suggested: on
-  waking, replace any stream silent for longer than the ten-second heartbeat.
 - **Page titles, a site icon, and the focus after moving between pages,** as
   one unit. Every page is titled "Nommie", there is no icon, and the focus
   falls to the body after a choice in the header's menu.
