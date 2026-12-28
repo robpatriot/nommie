@@ -16,7 +16,9 @@ import { LobbyPage } from "../lobby/LobbyPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { SettingsPage } from "../settings/SettingsPage";
 import { StatsPage } from "../stats/StatsPage";
+import { Crashed } from "./Crashed";
 import { Root } from "./Root";
+import { useServices } from "./services";
 
 const rootRoute = createRootRoute({
   component: Root,
@@ -125,7 +127,16 @@ const routeTree = rootRoute.addChildren([
 
 /** The app's pages. Without a history, it follows the browser's address. */
 export function createAppRouter(history?: RouterHistory) {
-  return createRouter({ routeTree, history });
+  return createRouter({
+    routeTree,
+    history,
+    // Every route has its own boundary, the root's included, so a page that
+    // crashes leaves the header, and moving to another page clears it.
+    defaultErrorComponent: function CrashedPage() {
+      const { reload } = useServices();
+      return <Crashed onReload={reload} />;
+    },
+  });
 }
 
 declare module "@tanstack/react-router" {

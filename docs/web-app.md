@@ -29,6 +29,11 @@ other origin.
   through `useUser()`: a page is shown only to someone signed in.
 - **Every call goes through the clients of `createApi`,** and every failure
   is an `ApiError` (`web/src/api/apiError.ts`).
+- **Every request that is not a stream has a time limit,** through `limited`
+  (`web/src/api/limited.ts`): the clients' calls, and each plain `fetch`,
+  which must use it too. One that runs out fails as `TIMEOUT`, and the server
+  may still have done what was asked: creating a game has no key to recognise
+  a repeat by, so a second try may make a second game.
 - **Signed out and too old are handled in one place each:** the client tells
   the session, which replaces the page. No other code reacts to
   `UNAUTHENTICATED` or `CLIENT_TOO_OLD`. `SERVICE_UNAVAILABLE`, `TIMEOUT` and
@@ -127,6 +132,10 @@ what the policy blocks shows first on local staging, or in
   indicator alone.
 - A page that cannot load at all shows its error in the page, with a button
   to try again.
+- A page that crashes while rendering is replaced by a card that offers a
+  reload (`web/src/app/Crashed.tsx`), and the header stays. The toasts are
+  outside the router, so a crash in one is not caught. Nothing tells the
+  server of a crash.
 
 ## Accessibility
 

@@ -1,4 +1,7 @@
+import { Code, ConnectError } from "@connectrpc/connect";
+import { browserClock, type Clock } from "../live/clock";
 import { ApiError, type ApiErrorCode } from "./apiError";
+import { limited } from "./limited";
 import { newTraceId, TRACE_ID_HEADER } from "./traceId";
 
 /** Where the browser goes to sign in; `docs/sign-in.md` describes the flow. */
@@ -7,14 +10,16 @@ const SIGN_OUT_PATH = "/api/auth/sign-out";
 const SIGN_OUT_EVERYWHERE_PATH = "/api/auth/sign-out-everywhere";
 
 /** Ends the session on the server. */
-export async function signOut(): Promise<void> {
-  await post(SIGN_OUT_PATH, codeOfStatus);
+export async function signOut(clock: Clock = browserClock): Promise<void> {
+  await post(clock, SIGN_OUT_PATH, codeOfStatus);
 }
 
 /** Ends every session of the person, this browser's included. */
-export async function signOutEverywhere(): Promise<void> {
+export async function signOutEverywhere(
+  clock: Clock = browserClock,
+): Promise<void> {
   // Unlike sign-out, it says 401 when the session has ended.
-  await post(SIGN_OUT_EVERYWHERE_PATH, (status) =>
+  await post(clock, SIGN_OUT_EVERYWHERE_PATH, (status) =>
     status === 401 ? "UNAUTHENTICATED" : codeOfStatus(status),
   );
 }
@@ -25,19 +30,27 @@ export async function signOutEverywhere(): Promise<void> {
  * call's from their HTTP status, by `codeOf`.
  */
 async function post(
+  clock: Clock,
   path: string,
   codeOf: (status: number) => ApiErrorCode,
 ): Promise<void> {
   const traceId = newTraceId();
   let response: Response;
   try {
-    response = await fetch(path, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { [TRACE_ID_HEADER]: traceId },
-    });
+    response = await limited(clock, (signal) =>
+      fetch(path, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { [TRACE_ID_HEADER]: traceId },
+        signal,
+      }),
+    );
   } catch (reason) {
-    throw new ApiError("NETWORK_ERROR", {}, traceId, { cause: reason });
+    const timedOut =
+      reason instanceof ConnectError && reason.code === Code.DeadlineExceeded;
+    throw new ApiError(timedOut ? "TIMEOUT" : "NETWORK_ERROR", {}, traceId, {
+      cause: reason,
+    });
   }
   if (response.ok) {
     return;

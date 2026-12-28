@@ -16,6 +16,14 @@ export const SILENCE_LIMIT_MS = 25_000;
  */
 export const FIRST_MESSAGE_LIMIT_MS = 12_000;
 
+/**
+ * How long the page waits for the whole answer to a request before it gives
+ * up. It is above the few seconds the server gives a call, and above 10 s
+ * for the reason `FIRST_MESSAGE_LIMIT_MS` is: a retry must not reuse a dead
+ * connection.
+ */
+export const CALL_LIMIT_MS = 12_000;
+
 /** The first wait after a failure. Each wait after it is twice the one before. */
 export const FIRST_RETRY_MS = 500;
 

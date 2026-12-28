@@ -144,6 +144,11 @@
     "body": "Nommie wurde aktualisiert, und diese Seite ist zu alt, um mitzuhalten. Lade sie neu, um weiterzumachen. Deine Spiele sind sicher.",
     "reload": "Neu laden"
   },
+  "crashed": {
+    "title": "Etwas ist schiefgelaufen",
+    "body": "Lade die Seite neu, um weiterzumachen. Deine Spiele sind sicher.",
+    "reload": "Neu laden"
+  },
   "update": {
     "message": "Eine frische Version von Nommie ist da ✨ Lade neu, wann immer es dir passt.",
     "reload": "Neu laden",

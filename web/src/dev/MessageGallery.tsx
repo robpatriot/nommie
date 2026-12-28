@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { IntlProvider } from "use-intl";
 import { AdminsOnly } from "../admin/AdminsOnly";
 import { ApiError } from "../api/apiError";
+import { Crashed } from "../app/Crashed";
 import { Outdated } from "../app/Outdated";
 import { createAppRouter } from "../app/router";
 import { SignInView } from "../app/SignInView";
@@ -61,6 +62,7 @@ const FIXTURES: readonly {
   { id: "start failed", view: () => startFailed(false) },
   { id: "start failed, retrying", view: () => startFailed(true) },
   { id: "outdated", view: () => <Outdated onReload={nothing} /> },
+  { id: "crashed", view: () => <Crashed onReload={nothing} /> },
   { id: "join code", view: () => locked("empty", { status: "idle" }) },
   {
     id: "join code, checking",

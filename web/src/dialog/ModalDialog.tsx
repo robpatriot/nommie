@@ -30,6 +30,9 @@ export function ModalDialog({
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  // A press that starts on the content and ends on the backdrop, as when text
+  // is selected by dragging, is a click on the dialog itself.
+  const pressedInside = useRef(false);
 
   // A layout effect: its cleanup runs while the dialog is still in the page.
   // The page behind an open dialog is inert and takes no focus, so the dialog
@@ -63,10 +66,15 @@ export function ModalDialog({
         event.preventDefault();
         onClose();
       }}
+      onPointerDown={(event) => {
+        pressedInside.current = event.target !== event.currentTarget;
+      }}
       onClick={(event) => {
         // The dialog fills its content, so only the backdrop is the
         // dialog itself.
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget && !pressedInside.current) {
+          onClose();
+        }
       }}
     >
       {children}
