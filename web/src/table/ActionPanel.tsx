@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
+import { focusIsFree } from "../app/focus";
 import { BidReason, Trump } from "../gen/nommie/v1/game_pb";
 import type { Move, PendingMove } from "../live/pendingMove";
 import { trumpSuit } from "./cards";
@@ -217,7 +218,7 @@ function TrumpForm({
   // has it, which also brings it into view below the hand.
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    if (!document.activeElement || document.activeElement === document.body) {
+    if (focusIsFree()) {
       form.current?.querySelector("button")?.focus();
     }
   }, []);

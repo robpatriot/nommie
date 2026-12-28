@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "use-intl";
+import { focusIsFree } from "../app/focus";
 import { toApiError, type ApiError } from "../api/apiError";
 import { newTraceId } from "../api/traceId";
 import {
@@ -607,7 +608,7 @@ function SignOutEverywhereCard() {
     // person has put it somewhere else.
     if (!returnFocus.current || asking || working) return;
     returnFocus.current = false;
-    if (document.activeElement === document.body) button.current?.focus();
+    if (focusIsFree()) button.current?.focus();
   }, [asking, working]);
 
   const close = () => {

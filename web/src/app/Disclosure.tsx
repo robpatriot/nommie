@@ -4,8 +4,9 @@ import { useEffect, useRef, type ReactNode } from "react";
  * A button that shows and hides a panel below it: a disclosure, not an ARIA
  * menu, so its contents are reached by Tab. The owner holds whether it is
  * open, so that opening one closes another. It closes on a pointer press
- * outside it, and on Escape, which returns the focus to its button; closing
- * on choosing an item is the item's part, through `close`.
+ * outside it, and on Escape; closing on choosing an item is the item's part,
+ * through `close`. Both of the last return the focus to its button, since the
+ * item that had it is gone; an item that leads to another page moves it on.
  */
 export function Disclosure({
   open,
@@ -67,12 +68,33 @@ export function Disclosure({
         {button}
       </button>
       {open && (
-        <div className={panelClassName}>
-          {children(() => {
+        <Panel
+          className={panelClassName}
+          close={() => {
             onOpenChange(false);
-          })}
-        </div>
+            opener.current?.focus();
+          }}
+        >
+          {children}
+        </Panel>
       )}
     </div>
   );
+}
+
+/**
+ * What the button shows and hides. A component, so that `close` reaches the
+ * items as a prop: called while the disclosure renders, a function that
+ * reads its ref breaks React's rule for refs.
+ */
+function Panel({
+  className,
+  close,
+  children,
+}: {
+  className: string | undefined;
+  close: () => void;
+  children: (close: () => void) => ReactNode;
+}) {
+  return <div className={className}>{children(close)}</div>;
 }

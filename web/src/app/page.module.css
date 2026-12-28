@@ -10,6 +10,20 @@
   min-height: 100dvh;
 }
 
+/*
+ * The page itself, which fills its row. The whole page is no control, so it
+ * draws no outline when moving to it gives it the focus.
+ */
+.frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.frame:focus-visible {
+  outline: none;
+}
+
 /* A column of the page's width, for the words shown while a page loads. */
 .page {
   display: grid;

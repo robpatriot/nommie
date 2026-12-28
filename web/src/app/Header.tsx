@@ -1,4 +1,4 @@
-import { Link, useMatchRoute, useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { useCallback, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "use-intl";
 import { toApiError } from "../api/apiError";
@@ -6,6 +6,7 @@ import { newTraceId } from "../api/traceId";
 import { parseGameId } from "../game/gameId";
 import { Disclosure } from "./Disclosure";
 import { initials } from "./initials";
+import { usePlace } from "./place";
 import { useServices, useUser, useWaitingGames } from "./services";
 import { useFits } from "./useFits";
 import styles from "./Header.module.css";
@@ -31,34 +32,15 @@ export function Header() {
   // The game whose room is on screen, if any.
   const { gameId } = useParams({ strict: false });
   const onScreen = gameId === undefined ? null : parseGameId(gameId);
-  const matchRoute = useMatchRoute();
-  const t = useTranslations("header");
+  const place = usePlace();
   const trailBox = useRef<HTMLDivElement>(null);
-  let here: string | null = null;
-  if (onScreen !== null) {
-    here = t("trail.game", { id: String(onScreen) });
-  } else if (matchRoute({ to: "/settings" }) !== false) {
-    here = t("settings");
-  } else if (matchRoute({ to: "/history" }) !== false) {
-    here = t("history");
-  } else if (matchRoute({ to: "/stats" }) !== false) {
-    here = t("stats");
-  } else if (matchRoute({ to: "/guide" }) !== false) {
-    here = t("brand.guide");
-  } else if (
-    matchRoute({ to: "/admin/users" }) !== false ||
-    matchRoute({ to: "/admin/audit" }) !== false ||
-    matchRoute({ to: "/admin/deploys" }) !== false
-  ) {
-    here = t("brand.admin");
-  }
 
   return (
     <header className={styles.header}>
       <div className={styles.row}>
         <BrandMenu open={menu === "brand"} onOpenChange={setBrand} />
         <div ref={trailBox} className={styles.trailBox}>
-          {here !== null && <Trail here={here} box={trailBox} />}
+          {place.inTrail && <Trail here={place.name} box={trailBox} />}
         </div>
         <NextGame onScreen={onScreen} />
         <AccountMenu open={menu === "account"} onOpenChange={setAccount} />

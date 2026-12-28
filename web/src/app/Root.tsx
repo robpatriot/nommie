@@ -2,6 +2,7 @@ import { Outlet } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
 import { Header } from "./Header";
 import { Outdated } from "./Outdated";
+import { PageFrame } from "./PageFrame";
 import { useServices, useSession } from "./services";
 import { SignInView } from "./SignInView";
 import { StartFailed } from "./StartFailed";
@@ -36,7 +37,9 @@ export function Root() {
       return (
         <div className={styles.app}>
           <Header />
-          <Outlet />
+          <PageFrame>
+            <Outlet />
+          </PageFrame>
         </div>
       );
   }
