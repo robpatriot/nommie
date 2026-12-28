@@ -12,8 +12,8 @@ import (
 )
 
 const InsertBid = `-- name: InsertBid :exec
-INSERT INTO bids (game_id, round, position, seat, tricks)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO bids (game_id, round, position, seat, tricks, stand_in)
+VALUES ($1, $2, $3, $4, $5, $6)
 `
 
 type InsertBidParams struct {
@@ -22,6 +22,7 @@ type InsertBidParams struct {
 	Position int16
 	Seat     int16
 	Tricks   int16
+	StandIn  bool
 }
 
 func (q *Queries) InsertBid(ctx context.Context, arg InsertBidParams) error {
@@ -31,13 +32,14 @@ func (q *Queries) InsertBid(ctx context.Context, arg InsertBidParams) error {
 		arg.Position,
 		arg.Seat,
 		arg.Tricks,
+		arg.StandIn,
 	)
 	return err
 }
 
 const InsertPlay = `-- name: InsertPlay :exec
-INSERT INTO plays (game_id, round, trick, position, seat, card)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO plays (game_id, round, trick, position, seat, card, stand_in)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 `
 
 type InsertPlayParams struct {
@@ -47,6 +49,7 @@ type InsertPlayParams struct {
 	Position int16
 	Seat     int16
 	Card     string
+	StandIn  bool
 }
 
 func (q *Queries) InsertPlay(ctx context.Context, arg InsertPlayParams) error {
@@ -57,6 +60,7 @@ func (q *Queries) InsertPlay(ctx context.Context, arg InsertPlayParams) error {
 		arg.Position,
 		arg.Seat,
 		arg.Card,
+		arg.StandIn,
 	)
 	return err
 }
@@ -98,60 +102,6 @@ func (q *Queries) InsertRoundScore(ctx context.Context, arg InsertRoundScorePara
 		arg.TricksWon,
 		arg.Score,
 	)
-	return err
-}
-
-const InsertStandInBid = `-- name: InsertStandInBid :exec
-INSERT INTO stand_in_bids (game_id, round, seat)
-VALUES ($1, $2, $3)
-`
-
-type InsertStandInBidParams struct {
-	GameID int64
-	Round  int16
-	Seat   int16
-}
-
-func (q *Queries) InsertStandInBid(ctx context.Context, arg InsertStandInBidParams) error {
-	_, err := q.db.Exec(ctx, InsertStandInBid, arg.GameID, arg.Round, arg.Seat)
-	return err
-}
-
-const InsertStandInPlay = `-- name: InsertStandInPlay :exec
-INSERT INTO stand_in_plays (game_id, round, trick, seat)
-VALUES ($1, $2, $3, $4)
-`
-
-type InsertStandInPlayParams struct {
-	GameID int64
-	Round  int16
-	Trick  int16
-	Seat   int16
-}
-
-func (q *Queries) InsertStandInPlay(ctx context.Context, arg InsertStandInPlayParams) error {
-	_, err := q.db.Exec(ctx, InsertStandInPlay,
-		arg.GameID,
-		arg.Round,
-		arg.Trick,
-		arg.Seat,
-	)
-	return err
-}
-
-const InsertStandInTrump = `-- name: InsertStandInTrump :exec
-INSERT INTO stand_in_trumps (game_id, round, seat)
-VALUES ($1, $2, $3)
-`
-
-type InsertStandInTrumpParams struct {
-	GameID int64
-	Round  int16
-	Seat   int16
-}
-
-func (q *Queries) InsertStandInTrump(ctx context.Context, arg InsertStandInTrumpParams) error {
-	_, err := q.db.Exec(ctx, InsertStandInTrump, arg.GameID, arg.Round, arg.Seat)
 	return err
 }
 
@@ -443,18 +393,26 @@ func (q *Queries) SetTrickWinner(ctx context.Context, arg SetTrickWinnerParams) 
 
 const SetTrump = `-- name: SetTrump :execrows
 UPDATE rounds
-SET trump = $3
+SET trump = $3, trump_seat = $4, trump_stand_in = $5
 WHERE game_id = $1 AND number = $2 AND trump IS NULL
 `
 
 type SetTrumpParams struct {
-	GameID int64
-	Number int16
-	Trump  NullTrump
+	GameID       int64
+	Number       int16
+	Trump        NullTrump
+	TrumpSeat    pgtype.Int2
+	TrumpStandIn pgtype.Bool
 }
 
 func (q *Queries) SetTrump(ctx context.Context, arg SetTrumpParams) (int64, error) {
-	result, err := q.db.Exec(ctx, SetTrump, arg.GameID, arg.Number, arg.Trump)
+	result, err := q.db.Exec(ctx, SetTrump,
+		arg.GameID,
+		arg.Number,
+		arg.Trump,
+		arg.TrumpSeat,
+		arg.TrumpStandIn,
+	)
 	if err != nil {
 		return 0, err
 	}

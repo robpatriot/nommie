@@ -23,7 +23,9 @@ Search would move to the server with it (ADR 0034).
 
 ### Stats and leaderboards
 
-The bids and plays tables keep the data they would need.
+The bids, plays and rounds tables keep the data they would need: each move
+says whether an AI made it for a human who had left, and each round who
+chose its trump.
 
 ### Sharing the rules for stored values
 

@@ -7,23 +7,44 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/storage"
 	"github.com/robpatriot/nommie/internal/testdb"
 )
 
-var standInTables = []string{"stand_in_bids", "stand_in_plays", "stand_in_trumps"}
+var moveKinds = []string{"bid", "play", "trump"}
 
-// standInCounts returns the committed stand-in rows of a game, for each table.
+// markedSeatQueries give, for each kind of move, the seat of every move of a
+// game that is marked as a stand-in's.
+var markedSeatQueries = map[string]string{
+	"bid":   "SELECT seat FROM bids WHERE game_id = $1 AND stand_in",
+	"play":  "SELECT seat FROM plays WHERE game_id = $1 AND stand_in",
+	"trump": "SELECT trump_seat FROM rounds WHERE game_id = $1 AND trump_stand_in",
+}
+
+// markedSeats returns the seats of the committed moves of one kind that are
+// marked as a stand-in's.
+func (e *env) markedSeats(id storage.GameID, kind string) []int {
+	e.t.Helper()
+	rows, err := e.pool.Query(e.t.Context(), markedSeatQueries[kind], int64(id))
+	if err != nil {
+		e.t.Fatalf("reading marked %ss: %v", kind, err)
+	}
+	seats, err := pgx.CollectRows(rows, pgx.RowTo[int])
+	if err != nil {
+		e.t.Fatalf("reading marked %ss: %v", kind, err)
+	}
+	return seats
+}
+
+// standInCounts returns how many committed moves of each kind are marked.
 func (e *env) standInCounts(id storage.GameID) map[string]int {
 	e.t.Helper()
 	out := map[string]int{}
-	for _, table := range standInTables {
-		var n int
-		if err := e.pool.QueryRow(e.t.Context(), "SELECT count(*) FROM "+table+" WHERE game_id = $1", int64(id)).Scan(&n); err != nil {
-			e.t.Fatalf("counting %s: %v", table, err)
-		}
-		out[table] = n
+	for _, kind := range moveKinds {
+		out[kind] = len(e.markedSeats(id, kind))
 	}
 	return out
 }
@@ -31,23 +52,8 @@ func (e *env) standInCounts(id storage.GameID) map[string]int {
 func (e *env) standInSeats(id storage.GameID) []int {
 	e.t.Helper()
 	var seats []int
-	for _, table := range standInTables {
-		rows, err := e.pool.Query(e.t.Context(), "SELECT seat FROM "+table+" WHERE game_id = $1", int64(id))
-		if err != nil {
-			e.t.Fatalf("reading %s: %v", table, err)
-		}
-		for rows.Next() {
-			var s int
-			if err := rows.Scan(&s); err != nil {
-				e.t.Fatalf("reading %s: %v", table, err)
-			}
-			seats = append(seats, s)
-		}
-		err = rows.Err()
-		rows.Close()
-		if err != nil {
-			e.t.Fatalf("reading %s: %v", table, err)
-		}
+	for _, kind := range moveKinds {
+		seats = append(seats, e.markedSeats(id, kind)...)
 	}
 	return seats
 }
@@ -77,7 +83,6 @@ func (e *env) untilDue(id storage.GameID, host engine.PlayerID, hostSeat, due en
 	return v.View
 }
 
-// Criterion 11.
 func TestAStandInsMoveThroughTheServiceIsRecordedAndAReturnedHumansIsNot(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -90,15 +95,16 @@ func TestAStandInsMoveThroughTheServiceIsRecordedAndAReturnedHumansIsNot(t *test
 	hostSeat, _ := viewerOf(e.view(id, host).View).Seat()
 
 	e.table(id, leaver, engine.Leave{})
-	if got := e.standInCounts(id); got["stand_in_bids"]+got["stand_in_plays"]+got["stand_in_trumps"] != 0 {
-		t.Fatalf("a leave stored stand-in rows: %v", got)
+	if got := e.standInSeats(id); len(got) != 0 {
+		t.Fatalf("a leave marked moves of seats %v", got)
 	}
 
-	// Moves of the host and of the AI the host added come first, and add no row.
-	// The stand-in's own move is the first to be made at the leaver's seat.
+	// Moves of the host and of the AI the host added come first, and are not
+	// marked. The stand-in's own move is the first to be made at the leaver's
+	// seat.
 	standInPhase := e.untilDue(id, host, hostSeat, leaverSeat, func() {
-		if got := e.standInCounts(id); got["stand_in_bids"]+got["stand_in_plays"]+got["stand_in_trumps"] != 0 {
-			t.Fatalf("a move before the stand-in's stored rows: %v", got)
+		if got := e.standInSeats(id); len(got) != 0 {
+			t.Fatalf("moves before the stand-in's are marked, of seats %v", got)
 		}
 	})
 
@@ -106,42 +112,41 @@ func TestAStandInsMoveThroughTheServiceIsRecordedAndAReturnedHumansIsNot(t *test
 	if len(c.Events) == 0 {
 		t.Fatal("no AI move was made for the stand-in")
 	}
-	var table string
+	var kind string
 	switch standInPhase.(type) {
 	case engine.BiddingView:
-		table = "stand_in_bids"
+		kind = "bid"
 	case engine.TrumpSelectionView:
-		table = "stand_in_trumps"
+		kind = "trump"
 	case engine.PlayingView:
-		table = "stand_in_plays"
+		kind = "play"
 	case engine.PregameView, engine.FinishedView:
 		t.Fatalf("the stand-in was due in a %T", standInPhase)
 	}
 	got := e.standInCounts(id)
-	for _, name := range standInTables {
+	for _, name := range moveKinds {
 		want := 0
-		if name == table {
+		if name == kind {
 			want = 1
 		}
 		if got[name] != want {
-			t.Fatalf("after the stand-in's move %s has %d rows, want %d (%v)", name, got[name], want, got)
+			t.Fatalf("after the stand-in's move %d %ss are marked, want %d (%v)", got[name], name, want, got)
 		}
 	}
 	if seats := e.standInSeats(id); len(seats) != 1 || seats[0] != int(leaverSeat) {
-		t.Fatalf("the stand-in row is for seats %v, want [%d]", seats, leaverSeat)
+		t.Fatalf("the mark is for seats %v, want [%d]", seats, leaverSeat)
 	}
 
-	// The human returns and moves: no new row.
+	// The human returns and moves: no new mark.
 	e.table(id, leaver, engine.TakeSeatBack{})
 	e.untilDue(id, host, hostSeat, leaverSeat, func() {})
 	own := e.view(id, leaver)
 	e.move(id, leaver, legalMove(t, own.View))
-	if after := e.standInCounts(id); after[table] != 1 || len(e.standInSeats(id)) != 1 {
-		t.Fatalf("the returned human's move changed the stand-in rows: %v", after)
+	if after := e.standInCounts(id); after[kind] != 1 || len(e.standInSeats(id)) != 1 {
+		t.Fatalf("the returned human's move changed the marks: %v", after)
 	}
 }
 
-// Criterion 12: a stand-in's move that cannot be stored leaves no row behind.
 func TestAFailedStandInMoveStoresNoRow(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -168,10 +173,8 @@ func TestAFailedStandInMoveStoresNoRow(t *testing.T) {
 	if _, err := attemptAIMove(t.Context(), e.svc, id, time.Now()); err == nil {
 		t.Fatal("the stand-in's move succeeded though the change could not be stored")
 	}
-	for table, n := range e.standInCounts(id) {
-		if n != 0 {
-			t.Errorf("a failed move left %d rows in %s", n, table)
-		}
+	if seats := e.standInSeats(id); len(seats) != 0 {
+		t.Errorf("a failed move left marks for seats %v", seats)
 	}
 	if after := e.storedRows(id); !reflect.DeepEqual(after, before) {
 		t.Errorf("the failed move changed the stored rows:\n%v\nwas\n%v", after, before)

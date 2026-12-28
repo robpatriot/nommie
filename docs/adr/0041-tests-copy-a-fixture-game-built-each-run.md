@@ -1,6 +1,6 @@
 # 41. Tests copy a fixture game built each run
 
-Status: accepted, on 2026-12-15
+Status: accepted, on 2026-12-15; amended on 2026-12-28
 
 ## Context
 
@@ -43,7 +43,7 @@ plays a game from its start to its finish.
 - A run spends about a second building the fixture before any test starts.
 - Every copy has the same deal and the same result. Its seats, host, name
   and times are the test's.
-- A copy has no rows of a stand-in's moves, even for a seat a human left.
-  A test of those rows plays its own game.
+- A copy marks no move as a stand-in's, even for a seat a human left. A
+  test of those marks plays its own game.
 - A test that checks every move checks a short stretch from a copy, not a
   whole game.

@@ -66,8 +66,8 @@ func TestLoadRefusesDamagedRoundInPlay(t *testing.T) {
 		{"a scored round has no scores", "DELETE FROM round_scores WHERE game_id = $1 AND round = 1"},
 		{"a round is missing", "DELETE FROM rounds WHERE game_id = $1 AND number = 1"},
 		{"a later round has no scored round before it", "INSERT INTO rounds (game_id, number, dealer) VALUES ($1, 3, 0)"},
-		{"the round in play has no trump", "UPDATE rounds SET trump = NULL WHERE game_id = $1 AND number = 2"},
-		{"a scored round has no trump", "UPDATE rounds SET trump = NULL WHERE game_id = $1 AND number = 1"},
+		{"the round in play has no trump", "UPDATE rounds SET trump = NULL, trump_seat = NULL, trump_stand_in = NULL WHERE game_id = $1 AND number = 2"},
+		{"a scored round has no trump", "UPDATE rounds SET trump = NULL, trump_seat = NULL, trump_stand_in = NULL WHERE game_id = $1 AND number = 1"},
 		{"the phase says bidding", "UPDATE games SET phase = 'bidding' WHERE id = $1"},
 		{"the phase says trump selection", "UPDATE games SET phase = 'trump_selection' WHERE id = $1"},
 		{"the phase says finished", "UPDATE games SET phase = 'finished' WHERE id = $1"},
@@ -85,10 +85,10 @@ func TestLoadRefusesDamagedBidding(t *testing.T) {
 		t.Fatalf("setup: the game is %+v", h.g.State)
 	}
 	loadDamaged(t, h, []damage{
-		{"a fourth bid is stored while bidding", `INSERT INTO bids (game_id, round, position, seat, tricks)
-			SELECT $1, 1, 3, s, 0 FROM generate_series(0, 3) s
+		{"a fourth bid is stored while bidding", `INSERT INTO bids (game_id, round, position, seat, tricks, stand_in)
+			SELECT $1, 1, 3, s, 0, false FROM generate_series(0, 3) s
 			WHERE s NOT IN (SELECT seat FROM bids WHERE game_id = $1 AND round = 1)`},
-		{"trump is set while bidding", "UPDATE rounds SET trump = 'hearts' WHERE game_id = $1 AND number = 1"},
+		{"trump is set while bidding", "UPDATE rounds SET trump = 'hearts', trump_seat = 0, trump_stand_in = false WHERE game_id = $1 AND number = 1"},
 		{"the round is missing", "DELETE FROM rounds WHERE game_id = $1"},
 		{"the first bid is missing", "DELETE FROM bids WHERE game_id = $1 AND round = 1 AND position = 0"},
 		{"a middle bid is missing", "DELETE FROM bids WHERE game_id = $1 AND round = 1 AND position = 1"},
@@ -107,7 +107,7 @@ func TestLoadRefusesDamagedTrumpSelection(t *testing.T) {
 		t.Fatalf("setup: the game is %+v", h.g.State)
 	}
 	loadDamaged(t, h, []damage{
-		{"trump is set while it is to be chosen", "UPDATE rounds SET trump = 'spades' WHERE game_id = $1 AND number = 1"},
+		{"trump is set while it is to be chosen", "UPDATE rounds SET trump = 'spades', trump_seat = 0, trump_stand_in = false WHERE game_id = $1 AND number = 1"},
 		{"a bid is missing", "DELETE FROM bids WHERE game_id = $1 AND round = 1 AND position = 1"},
 		{"the phase says bidding with four bids", "UPDATE games SET phase = 'bidding' WHERE id = $1"},
 		{"the phase says playing with no trump", "UPDATE games SET phase = 'playing' WHERE id = $1"},
