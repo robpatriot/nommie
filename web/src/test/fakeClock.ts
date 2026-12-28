@@ -14,6 +14,11 @@ export interface FakeClock extends Clock {
    * letting the work each one starts run before the next.
    */
   readonly advance: (ms: number) => Promise<void>;
+  /**
+   * The device sleeps for `ms`: the time of day moves on, and no timer does.
+   * Each fires as long after the sleep as it had left before it.
+   */
+  readonly sleep: (ms: number) => void;
 }
 
 interface Timer {
@@ -23,12 +28,17 @@ interface Timer {
 }
 
 export function createFakeClock(): FakeClock {
+  // Timers run on time awake; the time of day adds the time asleep to it.
   let now = FAKE_CLOCK_START_MS;
+  let slept = 0;
   let order = 0;
   const timers = new Set<Timer>();
 
   return {
-    now: () => now,
+    now: () => now + slept,
+    sleep(ms) {
+      slept += ms;
+    },
     setTimeout(callback, ms) {
       const timer = { due: now + ms, order: order++, callback };
       timers.add(timer);
