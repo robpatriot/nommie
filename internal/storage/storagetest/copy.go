@@ -42,8 +42,8 @@ type Beginner interface {
 }
 
 // CopyFinished stores a copy of the fixture game under a new id: finished, or
-// at the start of a round. The copy has no rows of a stand-in's moves, even
-// for a seat a human left. It fails the test if the copy does not load, or
+// at the start of a round. The copy marks no move as a stand-in's, even for a
+// seat a human left. It fails the test if the copy does not load, or
 // does not load in the phase asked for, and returns the game as loaded.
 func CopyFinished(t testing.TB, db Beginner, c Copy) storage.Game {
 	t.Helper()
@@ -130,17 +130,20 @@ func copyRows(ctx context.Context, tx pgx.Tx, c Copy) (storage.GameID, error) {
 		sql  string
 		args []any
 	}{
-		{`INSERT INTO rounds (game_id, number, dealer, trump, created_at)
-		  SELECT $1, number, dealer, CASE WHEN number = $3 THEN NULL ELSE trump END, $4
+		{`INSERT INTO rounds (game_id, number, dealer, trump, trump_seat, trump_stand_in, created_at)
+		  SELECT $1, number, dealer,
+		    CASE WHEN number = $3 THEN NULL ELSE trump END,
+		    CASE WHEN number = $3 THEN NULL ELSE trump_seat END,
+		    CASE WHEN number = $3 THEN NULL ELSE trump_stand_in END, $4
 		  FROM fixture.rounds WHERE number <= $2`, stamped},
-		{`INSERT INTO bids (game_id, round, position, seat, tricks, created_at)
-		  SELECT $1, round, position, seat, tricks, $4
+		{`INSERT INTO bids (game_id, round, position, seat, tricks, stand_in, created_at)
+		  SELECT $1, round, position, seat, tricks, stand_in, $4
 		  FROM fixture.bids WHERE round <= $2 AND round <> $3`, stamped},
 		{`INSERT INTO tricks (game_id, round, number, leader, winner)
 		  SELECT $1, round, number, leader, winner
 		  FROM fixture.tricks WHERE round <= $2 AND round <> $3`, unstamped},
-		{`INSERT INTO plays (game_id, round, trick, position, seat, card, created_at)
-		  SELECT $1, round, trick, position, seat, card, $4
+		{`INSERT INTO plays (game_id, round, trick, position, seat, card, stand_in, created_at)
+		  SELECT $1, round, trick, position, seat, card, stand_in, $4
 		  FROM fixture.plays WHERE round <= $2 AND round <> $3`, stamped},
 		{`INSERT INTO round_scores (game_id, round, seat, tricks_won, score)
 		  SELECT $1, round, seat, tricks_won, score

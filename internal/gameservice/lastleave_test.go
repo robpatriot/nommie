@@ -158,9 +158,8 @@ func TestTheLastHumanLeavingAmongStandInsDeletesTheGame(t *testing.T) {
 			}
 			// Play through a round, so the stand-ins' moves are stored.
 			e.advanceUntil(id, last, func(v engine.View) bool { return roundsCompleted(v) == 1 })
-			rows := e.rowsOfGame(id)
-			if rows["stand_in_bids"] == 0 || rows["stand_in_plays"] == 0 {
-				t.Fatalf("no moves of stand-ins are stored: %v", rows)
+			if marked := e.standInCounts(id); marked["bid"] == 0 || marked["play"] == 0 {
+				t.Fatalf("no moves of stand-ins are stored: %v", marked)
 			}
 			for _, u := range users {
 				e.requireLive(u, 1)

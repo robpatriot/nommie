@@ -4,6 +4,7 @@ package storage_test
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -15,8 +16,9 @@ import (
 )
 
 const (
-	uniqueViolation = "23505"
-	checkViolation  = "23514"
+	uniqueViolation  = "23505"
+	checkViolation   = "23514"
+	notNullViolation = "23502"
 )
 
 // refused runs a statement in a savepoint that is then rolled back, and
@@ -98,8 +100,10 @@ func TestBidConstraints(t *testing.T) {
 			free = append(free, s)
 		}
 	}
-	const insert = `INSERT INTO bids (game_id, round, position, seat, tricks) VALUES ($1, 1, $2, $3, $4)`
+	const insert = `INSERT INTO bids (game_id, round, position, seat, tricks, stand_in) VALUES ($1, 1, $2, $3, $4, false)`
 
+	requireRefused(t, tx, "a bid that does not say whether a stand-in made it", notNullViolation, "",
+		`INSERT INTO bids (game_id, round, position, seat, tricks) VALUES ($1, 1, 2, $2, 1)`, id, free[0])
 	requireRefused(t, tx, "a second bid by one seat", uniqueViolation, "bids_game_id_round_seat_key",
 		insert, id, 2, bidders[0].Seat, 1)
 	requireRefused(t, tx, "two bids at one position", uniqueViolation, "bids_pkey",
@@ -113,7 +117,7 @@ func TestBidConstraints(t *testing.T) {
 	requireRefused(t, tx, "a seat of 4", checkViolation, "bids_seat_check",
 		insert, id, 2, 4, 1)
 	requireRefused(t, tx, "a bid in a round that is not stored", "23503", "",
-		`INSERT INTO bids (game_id, round, position, seat, tricks) VALUES ($1, 2, 0, 0, 1)`, id)
+		`INSERT INTO bids (game_id, round, position, seat, tricks, stand_in) VALUES ($1, 2, 0, 0, 1, false)`, id)
 	if err := refused(t, tx, insert, id, 2, free[0], 13); err != nil {
 		t.Fatalf("a bid of 13 by a seat that has not bid is refused: %v", err)
 	}
@@ -154,8 +158,10 @@ func TestPlayConstraints(t *testing.T) {
 			freeSeat = s
 		}
 	}
-	const insert = `INSERT INTO plays (game_id, round, trick, position, seat, card) VALUES ($1, 1, 2, $2, $3, $4)`
+	const insert = `INSERT INTO plays (game_id, round, trick, position, seat, card, stand_in) VALUES ($1, 1, 2, $2, $3, $4, false)`
 
+	requireRefused(t, tx, "a play that does not say whether a stand-in made it", notNullViolation, "",
+		`INSERT INTO plays (game_id, round, trick, position, seat, card) VALUES ($1, 1, 2, 2, $2, $3)`, id, freeSeat, unused)
 	requireRefused(t, tx, "a second card from one seat in a trick", uniqueViolation, "plays_game_id_round_trick_seat_key",
 		insert, id, 2, open[0].Seat, unused)
 	requireRefused(t, tx, "two cards at one position of a trick", uniqueViolation, "plays_pkey",
@@ -165,7 +171,7 @@ func TestPlayConstraints(t *testing.T) {
 	requireRefused(t, tx, "a position of 4", checkViolation, "plays_position_check",
 		insert, id, 4, freeSeat, unused)
 	requireRefused(t, tx, "a play in a trick that is not stored", "23503", "",
-		`INSERT INTO plays (game_id, round, trick, position, seat, card) VALUES ($1, 1, 5, 0, 0, $2)`, id, unused)
+		`INSERT INTO plays (game_id, round, trick, position, seat, card, stand_in) VALUES ($1, 1, 5, 0, 0, $2, false)`, id, unused)
 	if err := refused(t, tx, insert, id, 2, freeSeat, unused); err != nil {
 		t.Fatalf("an unplayed card from a seat that has not played is refused: %v", err)
 	}
@@ -177,6 +183,59 @@ func TestPlayConstraints(t *testing.T) {
 		if err := refused(t, tx, insert, id, 2, freeSeat, card); err != nil && err.ConstraintName == "plays_card_check" {
 			t.Errorf("the card %s is refused as malformed", card)
 		}
+	}
+}
+
+// A choice of trump is stored whole or not at all.
+func TestTrumpColumnConstraints(t *testing.T) {
+	t.Parallel()
+	tx := testdb.Tx(t)
+	// Rounds 1 and 2 are stored, so round 3 is free.
+	h, _ := startedGameAfter(t, tx, 55, 70)
+	id := h.g.ID
+	const insert = `INSERT INTO rounds (game_id, number, dealer, trump, trump_seat, trump_stand_in)
+		VALUES ($1, 3, 0, $2::trump, $3, $4)`
+
+	for _, c := range []struct {
+		name                 string
+		trump, seat, standIn any
+	}{
+		{"a trump alone", "hearts", nil, nil},
+		{"a chooser alone", nil, 1, nil},
+		{"a stand-in mark alone", nil, nil, false},
+		{"a trump with no chooser", "hearts", nil, false},
+		{"a trump with no stand-in mark", "hearts", 1, nil},
+		{"a chooser with no trump", nil, 1, true},
+	} {
+		requireRefused(t, tx, c.name, checkViolation, "", insert, id, c.trump, c.seat, c.standIn)
+	}
+	for _, seat := range []int{-1, 4} {
+		requireRefused(t, tx, fmt.Sprintf("trump chosen by seat %d", seat), checkViolation, "",
+			insert, id, "hearts", seat, false)
+	}
+	for _, seat := range []int{0, 3} {
+		if err := refused(t, tx, insert, id, "hearts", seat, true); err != nil {
+			t.Errorf("trump chosen by seat %d is refused: %v", seat, err)
+		}
+	}
+	if err := refused(t, tx, insert, id, nil, nil, nil); err != nil {
+		t.Errorf("a round with no trump yet is refused: %v", err)
+	}
+	for _, column := range []string{"trump", "trump_seat", "trump_stand_in"} {
+		requireRefused(t, tx, "clearing "+column+" alone", checkViolation, "",
+			"UPDATE rounds SET "+column+" = NULL WHERE game_id = $1 AND number = 1", id)
+	}
+}
+
+// A stand-in's move is marked on the move, not in a table of its own.
+func TestThereAreNoStandInTables(t *testing.T) {
+	t.Parallel()
+	tx := testdb.Tx(t)
+	if n := queryInt(t, tx, `SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename = 'bids'`); n != 1 {
+		t.Fatalf("setup: the catalogue lists %d tables of bids", n)
+	}
+	if n := queryInt(t, tx, `SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND starts_with(tablename, 'stand_in_')`); n != 0 {
+		t.Errorf("%d tables have a name that begins stand_in_", n)
 	}
 }
 

@@ -113,20 +113,13 @@ func (w *writer) write(ctx context.Context, event engine.Event) error {
 		if !ok {
 			return fmt.Errorf("a bid was made in phase %d", w.before.Phase())
 		}
-		err := w.q.InsertBid(ctx, db.InsertBidParams{
+		return w.q.InsertBid(ctx, db.InsertBidParams{
 			GameID:   int64(w.id),
 			Round:    int16(bidding.Number),
 			Position: int16(len(bidding.Bids)),
 			Seat:     int16(e.Seat),
 			Tricks:   int16(e.Tricks),
-		})
-		if err != nil || !w.standIn(e.Seat) {
-			return err
-		}
-		return w.q.InsertStandInBid(ctx, db.InsertStandInBidParams{
-			GameID: int64(w.id),
-			Round:  int16(bidding.Number),
-			Seat:   int16(e.Seat),
+			StandIn:  w.standIn(e.Seat),
 		})
 
 	case engine.TrumpChosen:
@@ -137,23 +130,14 @@ func (w *writer) write(ctx context.Context, event engine.Event) error {
 		if !ok {
 			return fmt.Errorf("a card was played in phase %d", w.before.Phase())
 		}
-		trick := int16(len(playing.Tricks) + 1)
-		err := w.q.InsertPlay(ctx, db.InsertPlayParams{
+		return w.q.InsertPlay(ctx, db.InsertPlayParams{
 			GameID:   int64(w.id),
 			Round:    int16(playing.Number),
-			Trick:    trick,
+			Trick:    int16(len(playing.Tricks) + 1),
 			Position: int16(len(playing.Plays)),
 			Seat:     int16(e.Seat),
 			Card:     e.Card.String(),
-		})
-		if err != nil || !w.standIn(e.Seat) {
-			return err
-		}
-		return w.q.InsertStandInPlay(ctx, db.InsertStandInPlayParams{
-			GameID: int64(w.id),
-			Round:  int16(playing.Number),
-			Trick:  trick,
-			Seat:   int16(e.Seat),
+			StandIn:  w.standIn(e.Seat),
 		})
 
 	case engine.TrickStarted:
@@ -188,7 +172,7 @@ func (w *writer) write(ctx context.Context, event engine.Event) error {
 	return nil
 }
 
-// writeTrump stores the round's trump.
+// writeTrump stores the round's trump and who chose it.
 func (w *writer) writeTrump(ctx context.Context, e engine.TrumpChosen) error {
 	selection, ok := w.before.(engine.TrumpSelection)
 	if !ok {
@@ -199,9 +183,11 @@ func (w *writer) writeTrump(ctx context.Context, e engine.TrumpChosen) error {
 		return err
 	}
 	n, err := w.q.SetTrump(ctx, db.SetTrumpParams{
-		GameID: int64(w.id),
-		Number: int16(selection.Number),
-		Trump:  db.NullTrump{Trump: trump, Valid: true},
+		GameID:       int64(w.id),
+		Number:       int16(selection.Number),
+		Trump:        db.NullTrump{Trump: trump, Valid: true},
+		TrumpSeat:    pgtype.Int2{Int16: int16(e.Seat), Valid: true},
+		TrumpStandIn: pgtype.Bool{Bool: w.standIn(e.Seat), Valid: true},
 	})
 	if err != nil {
 		return err
@@ -209,14 +195,7 @@ func (w *writer) writeTrump(ctx context.Context, e engine.TrumpChosen) error {
 	if n != 1 {
 		return fmt.Errorf("round %d is not stored as awaiting its trump", selection.Number)
 	}
-	if !w.standIn(e.Seat) {
-		return nil
-	}
-	return w.q.InsertStandInTrump(ctx, db.InsertStandInTrumpParams{
-		GameID: int64(w.id),
-		Round:  int16(selection.Number),
-		Seat:   int16(e.Seat),
-	})
+	return nil
 }
 
 // standIn reports whether seat was held, before the change, by an AI playing

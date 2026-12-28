@@ -378,6 +378,7 @@ type Bid struct {
 	Position  int16
 	Seat      int16
 	Tricks    int16
+	StandIn   bool
 	CreatedAt pgtype.Timestamptz
 }
 
@@ -438,15 +439,18 @@ type Play struct {
 	Position  int16
 	Seat      int16
 	Card      string
+	StandIn   bool
 	CreatedAt pgtype.Timestamptz
 }
 
 type Round struct {
-	GameID    int64
-	Number    int16
-	Dealer    int16
-	Trump     NullTrump
-	CreatedAt pgtype.Timestamptz
+	GameID       int64
+	Number       int16
+	Dealer       int16
+	Trump        NullTrump
+	TrumpSeat    pgtype.Int2
+	TrumpStandIn pgtype.Bool
+	CreatedAt    pgtype.Timestamptz
 }
 
 type RoundScore struct {
@@ -474,25 +478,6 @@ type Session struct {
 	CreatedAt  pgtype.Timestamptz
 	LastSeenAt pgtype.Timestamptz
 	ExpiresAt  pgtype.Timestamptz
-}
-
-type StandInBid struct {
-	GameID int64
-	Round  int16
-	Seat   int16
-}
-
-type StandInPlay struct {
-	GameID int64
-	Round  int16
-	Trick  int16
-	Seat   int16
-}
-
-type StandInTrump struct {
-	GameID int64
-	Round  int16
-	Seat   int16
 }
 
 type Trick struct {

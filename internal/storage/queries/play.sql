@@ -4,12 +4,8 @@ VALUES ($1, $2, $3);
 
 -- name: SetTrump :execrows
 UPDATE rounds
-SET trump = $3
+SET trump = $3, trump_seat = $4, trump_stand_in = $5
 WHERE game_id = $1 AND number = $2 AND trump IS NULL;
-
--- name: InsertStandInTrump :exec
-INSERT INTO stand_in_trumps (game_id, round, seat)
-VALUES ($1, $2, $3);
 
 -- name: ListRounds :many
 SELECT number, dealer, trump
@@ -18,12 +14,8 @@ WHERE game_id = $1
 ORDER BY number;
 
 -- name: InsertBid :exec
-INSERT INTO bids (game_id, round, position, seat, tricks)
-VALUES ($1, $2, $3, $4, $5);
-
--- name: InsertStandInBid :exec
-INSERT INTO stand_in_bids (game_id, round, seat)
-VALUES ($1, $2, $3);
+INSERT INTO bids (game_id, round, position, seat, tricks, stand_in)
+VALUES ($1, $2, $3, $4, $5, $6);
 
 -- name: ListBids :many
 SELECT round, position, seat, tricks
@@ -52,12 +44,8 @@ WHERE t.game_id = $1
 ORDER BY t.number;
 
 -- name: InsertPlay :exec
-INSERT INTO plays (game_id, round, trick, position, seat, card)
-VALUES ($1, $2, $3, $4, $5, $6);
-
--- name: InsertStandInPlay :exec
-INSERT INTO stand_in_plays (game_id, round, trick, seat)
-VALUES ($1, $2, $3, $4);
+INSERT INTO plays (game_id, round, trick, position, seat, card, stand_in)
+VALUES ($1, $2, $3, $4, $5, $6, $7);
 
 -- name: ListLatestRoundPlays :many
 -- The cards played in the latest round stored for the game.
