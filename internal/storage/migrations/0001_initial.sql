@@ -144,8 +144,14 @@ CREATE TABLE rounds (
     dealer     smallint    NOT NULL CHECK (dealer BETWEEN 0 AND 3),
     -- Null until the winning bidder has chosen.
     trump      trump,
+    -- The seat that chose the trump, as the engine stated it, so that no
+    -- query works out who won the bidding.
+    trump_seat smallint    CHECK (trump_seat BETWEEN 0 AND 3),
+    -- Whether a stand-in chose it: see bids.stand_in.
+    trump_stand_in boolean,
     created_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (game_id, number)
+    PRIMARY KEY (game_id, number),
+    CONSTRAINT rounds_trump_whole CHECK (num_nulls(trump, trump_seat, trump_stand_in) IN (0, 3))
 );
 
 CREATE TABLE bids (
@@ -155,6 +161,11 @@ CREATE TABLE bids (
     position   smallint    NOT NULL CHECK (position BETWEEN 0 AND 3),
     seat       smallint    NOT NULL CHECK (seat BETWEEN 0 AND 3),
     tricks     smallint    NOT NULL CHECK (tricks BETWEEN 0 AND 13),
+    -- Whether a stand-in made the bid: an AI playing for a human who had left
+    -- the game and kept their seat. The human is the one on the seat's row.
+    -- False for a human's bid and for one of an AI the host added. There is
+    -- no default, so that a writer has to say. No game is loaded from it.
+    stand_in   boolean     NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (game_id, round, position),
     UNIQUE (game_id, round, seat),
@@ -181,45 +192,15 @@ CREATE TABLE plays (
     seat       smallint    NOT NULL CHECK (seat BETWEEN 0 AND 3),
     -- The engine's text form of a card, such as QS.
     card       text        NOT NULL CHECK (card ~ '^[2-9TJQKA][CDHS]$'),
+    -- Whether a stand-in played the card: see bids.stand_in. Placed here it
+    -- fits in the row's padding and takes no space.
+    stand_in   boolean     NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (game_id, round, trick, position),
     UNIQUE (game_id, round, trick, seat),
     -- A card is played once in a round.
     UNIQUE (game_id, round, card),
     FOREIGN KEY (game_id, round, trick) REFERENCES tricks ON DELETE CASCADE
-);
-
--- A move an AI made for a human who had left the game and kept their
--- seat. A row is written with the move and never changed: a human's move
--- has none, and nor has a move of an AI the host added. The human is the
--- one on the seat's row. Nothing here is read to load a game.
-CREATE TABLE stand_in_bids (
-    game_id bigint   NOT NULL,
-    round   smallint NOT NULL,
-    seat    smallint NOT NULL,
-    PRIMARY KEY (game_id, round, seat),
-    FOREIGN KEY (game_id, round, seat)
-        REFERENCES bids (game_id, round, seat) ON DELETE CASCADE
-);
-
-CREATE TABLE stand_in_plays (
-    game_id bigint   NOT NULL,
-    round   smallint NOT NULL,
-    trick   smallint NOT NULL,
-    seat    smallint NOT NULL,
-    PRIMARY KEY (game_id, round, trick, seat),
-    FOREIGN KEY (game_id, round, trick, seat)
-        REFERENCES plays (game_id, round, trick, seat) ON DELETE CASCADE
-);
-
--- The seat is the one the engine states chose the trump.
-CREATE TABLE stand_in_trumps (
-    game_id bigint   NOT NULL,
-    round   smallint NOT NULL,
-    seat    smallint NOT NULL CHECK (seat BETWEEN 0 AND 3),
-    PRIMARY KEY (game_id, round),
-    FOREIGN KEY (game_id, round)
-        REFERENCES rounds (game_id, number) ON DELETE CASCADE
 );
 
 -- Written when a round ends. Each value can be recomputed from the bids and
@@ -310,5 +291,5 @@ CREATE TABLE schema_record (
 
 -- +goose Down
 
-DROP TABLE schema_record, deploy_report, admin_audit, game_results, round_scores, stand_in_trumps, stand_in_plays, stand_in_bids, plays, tricks, bids, rounds, game_seats, game_entries, games, sessions, user_settings, users;
+DROP TABLE schema_record, deploy_report, admin_audit, game_results, round_scores, plays, tricks, bids, rounds, game_seats, game_entries, games, sessions, user_settings, users;
 DROP TYPE deploy_starter, admin_action, occupant_kind, trump, game_phase, locale, theme, colour_scheme;

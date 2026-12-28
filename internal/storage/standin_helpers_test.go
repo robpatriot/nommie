@@ -15,15 +15,14 @@ import (
 	"github.com/robpatriot/nommie/internal/storage"
 )
 
-// standInKey names one stand-in row of any of the three tables. Trick is 0
-// for a bid and a choice of trump.
+// standInKey names one bid, choice of trump or card. Trick is 0 for a bid and
+// a choice of trump.
 type standInKey struct {
 	Kind               string // "bid", "play" or "trump"
 	Round, Trick, Seat int
 }
 
-// readStandIns returns the stand-in rows stored for a game, from all three
-// tables.
+// readStandIns returns the moves of a game that are marked as a stand-in's.
 func readStandIns(t tb, tx pgx.Tx, id storage.GameID) map[standInKey]bool {
 	out := map[standInKey]bool{}
 	read := func(kind, sql string, withTrick bool) {
@@ -48,11 +47,49 @@ func readStandIns(t tb, tx pgx.Tx, id storage.GameID) map[standInKey]bool {
 			t.Fatalf("%s: %v", sql, err)
 		}
 	}
-	read("bid", "SELECT round, seat FROM stand_in_bids WHERE game_id = $1", false)
-	read("play", "SELECT round, trick, seat FROM stand_in_plays WHERE game_id = $1", true)
-	read("trump", "SELECT round, seat FROM stand_in_trumps WHERE game_id = $1", false)
+	read("bid", "SELECT round, seat FROM bids WHERE game_id = $1 AND stand_in", false)
+	read("play", "SELECT round, trick, seat FROM plays WHERE game_id = $1 AND stand_in", true)
+	read("trump", "SELECT number, trump_seat FROM rounds WHERE game_id = $1 AND trump_stand_in", false)
 	return out
 }
+
+// chooser is what a round's row says of who chose its trump.
+type chooser struct {
+	Seat    int
+	StandIn bool
+}
+
+// readChoosers returns, by round, the chooser of every trump stored for a
+// game.
+func readChoosers(t tb, tx pgx.Tx, id storage.GameID) map[int]chooser {
+	type row struct {
+		Round, Seat int
+		StandIn     bool
+	}
+	out := map[int]chooser{}
+	for _, r := range collect[row](t, tx,
+		"SELECT number, trump_seat, trump_stand_in FROM rounds WHERE game_id = $1 AND trump IS NOT NULL", id) {
+		out[r.Round] = chooser{r.Seat, r.StandIn}
+	}
+	return out
+}
+
+// theQuery lists every move a stand-in made for one player, and holds no rule
+// of the game. Production has no use for it.
+const theQuery = `
+SELECT m.game_id, m.round, m.trick, m.seat, m.move
+FROM game_seats s
+JOIN (
+    SELECT game_id, round, NULL::smallint AS trick, seat, 'bid' AS move
+    FROM bids WHERE stand_in
+    UNION ALL
+    SELECT game_id, number, NULL, trump_seat, 'trump'
+    FROM rounds WHERE trump_stand_in
+    UNION ALL
+    SELECT game_id, round, trick, seat, 'play'
+    FROM plays WHERE stand_in
+) m ON m.game_id = s.game_id AND m.seat = s.seat
+WHERE s.user_id = $1`
 
 func countKind(rows map[standInKey]bool, kind string) int {
 	n := 0
@@ -127,12 +164,17 @@ func nextMove(t tb, state engine.State) (standInKey, bool) {
 type siGame struct {
 	*table
 	want map[standInKey]bool
-	rng  *rand.Rand
+	// chose holds, by round, who chose trump, whoever held the seat.
+	chose map[int]chooser
+	rng   *rand.Rand
 }
 
 func newSIGame(t tb, tx pgx.Tx, n, humans int) (*siGame, []engine.PlayerID) {
 	h, users := startedTable(t, tx, seedFrom(n), humans)
-	return &siGame{table: h, want: map[standInKey]bool{}, rng: rand.New(rand.NewPCG(uint64(n), 99))}, users
+	return &siGame{
+		table: h, want: map[standInKey]bool{}, chose: map[int]chooser{},
+		rng: rand.New(rand.NewPCG(uint64(n), 99)),
+	}, users
 }
 
 func (g *siGame) leave(p engine.PlayerID) { g.must(p, engine.Leave{StandIn: standIn}) }
@@ -161,6 +203,9 @@ func (g *siGame) step() {
 	if away {
 		g.want[key] = true
 	}
+	if key.Kind == "trump" {
+		g.chose[key.Round] = chooser{key.Seat, away}
+	}
 }
 
 // until makes moves until done holds of the state, which is tested before
@@ -179,9 +224,12 @@ func (g *siGame) until(limit int, what string, done func(engine.State) bool) {
 
 func (g *siGame) stored() map[standInKey]bool { return readStandIns(g.t, g.tx, g.g.ID) }
 
-// requireRecorded requires the stored stand-in rows to be exactly the moves
-// recorded as made by a stand-in.
+// requireRecorded requires the marked moves to be exactly those made by a
+// stand-in, and every round with a trump to say who chose it.
 func (g *siGame) requireRecorded() {
+	if got := readChoosers(g.t, g.tx, g.g.ID); !maps.Equal(got, g.chose) {
+		g.t.Fatalf("stored choosers of trump by round %v, want %v", got, g.chose)
+	}
 	got := g.stored()
 	if !maps.Equal(got, g.want) {
 		var missing, extra []standInKey
@@ -195,9 +243,54 @@ func (g *siGame) requireRecorded() {
 				extra = append(extra, k)
 			}
 		}
-		g.t.Fatalf("stand-in rows differ from the stand-in moves: %d stored, %d moves; missing %v; extra %v",
+		g.t.Fatalf("marked moves differ from the stand-in moves: %d marked, %d moves; missing %v; extra %v",
 			len(got), len(g.want), sorted(missing), sorted(extra))
 	}
+}
+
+// requireListed requires theQuery, given the player's id, to return each move
+// a stand-in made for them in this game, once, and nothing else. It returns
+// how many there are.
+func (g *siGame) requireListed(player engine.PlayerID) int {
+	seat := int(seatOfUser(g.t, g.g.State, player))
+	want := map[standInKey]bool{}
+	for k := range g.want {
+		if k.Seat == seat {
+			want[k] = true
+		}
+	}
+	rows, err := g.tx.Query(g.t.Context(), theQuery, player)
+	if err != nil {
+		g.t.Fatalf("the query: %v", err)
+	}
+	defer rows.Close()
+	got := map[standInKey]bool{}
+	for rows.Next() {
+		var game storage.GameID
+		var k standInKey
+		var trick *int
+		if err := rows.Scan(&game, &k.Round, &trick, &k.Seat, &k.Kind); err != nil {
+			g.t.Fatalf("the query: %v", err)
+		}
+		if trick != nil {
+			k.Trick = *trick
+		}
+		if game != g.g.ID {
+			g.t.Fatalf("the query for player %d lists %+v of game %d, which they are not in", player, k, game)
+		}
+		if got[k] {
+			g.t.Fatalf("the query for player %d lists %+v twice", player, k)
+		}
+		got[k] = true
+	}
+	if err := rows.Err(); err != nil {
+		g.t.Fatalf("the query: %v", err)
+	}
+	if !maps.Equal(got, want) {
+		g.t.Fatalf("the query for player %d, in seat %d, lists %d moves, want %d: %v",
+			player, seat, len(got), len(want), got)
+	}
+	return len(got)
 }
 
 func sorted(keys []standInKey) []standInKey {
@@ -218,13 +311,13 @@ func sorted(keys []standInKey) []standInKey {
 }
 
 // withAllKinds leaves every human but the first, then plays until the game
-// has a stand-in row in each of the three tables.
+// has a marked bid, play and choice of trump.
 func withAllKinds(t tb, tx pgx.Tx, n int) *siGame {
 	g, users := newSIGame(t, tx, n, 4)
 	for _, u := range users[1:] {
 		g.leave(u)
 	}
-	g.until(3000, "a stand-in row in every table", func(engine.State) bool {
+	g.until(3000, "a marked move of every kind", func(engine.State) bool {
 		rows := g.stored()
 		return countKind(rows, "bid") > 0 && countKind(rows, "play") > 0 && countKind(rows, "trump") > 0
 	})

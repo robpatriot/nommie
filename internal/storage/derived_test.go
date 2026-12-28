@@ -24,9 +24,10 @@ type seatRow struct {
 }
 
 type roundRow struct {
-	Number int
-	Dealer int
-	Trump  *string
+	Number    int
+	Dealer    int
+	Trump     *string
+	TrumpSeat *int
 }
 
 type bidRow struct{ Round, Position, Seat, Tricks int }
@@ -78,9 +79,9 @@ var phaseByName = map[string]engine.Phase{
 
 // checkDerived reads the facts of a stored game with SQL, replays them through
 // the engine from the stored seed, and requires every stored value that follows
-// from a rule to match the replay: each round's dealer, each trick's
-// leader and winner, each round's scores, the game's phase, and a finished
-// game's result.
+// from a rule to match the replay: each round's dealer and the seat that chose
+// its trump, each trick's leader and winner, each round's scores, the game's
+// phase, and a finished game's result.
 func checkDerived(t tb, tx pgx.Tx, id storage.GameID) {
 	ctx := t.Context()
 	var seedBytes []byte
@@ -105,7 +106,7 @@ func checkDerived(t tb, tx pgx.Tx, id storage.GameID) {
 			seats[s.Seat] = engine.AI{Personality: *s.Personality, Difficulty: *s.Difficulty, Original: original}
 		}
 	}
-	rounds := collect[roundRow](t, tx, "SELECT number, dealer, trump::text FROM rounds WHERE game_id = $1 ORDER BY number", id)
+	rounds := collect[roundRow](t, tx, "SELECT number, dealer, trump::text, trump_seat FROM rounds WHERE game_id = $1 ORDER BY number", id)
 	bids := collect[bidRow](t, tx, "SELECT round, position, seat, tricks FROM bids WHERE game_id = $1 ORDER BY round, position", id)
 	tricks := collect[trickRow](t, tx, "SELECT round, number, leader, winner FROM tricks WHERE game_id = $1 ORDER BY round, number", id)
 	plays := collect[playRow](t, tx, "SELECT round, trick, position, seat, card FROM plays WHERE game_id = $1 ORDER BY round, trick, position", id)
@@ -145,6 +146,12 @@ func checkDerived(t tb, tx pgx.Tx, id storage.GameID) {
 			seat, ok := engine.ToAct(state)
 			if !ok {
 				t.Fatalf("round %d: nobody is to choose trump in the replay", r.Number)
+			}
+			if r.TrumpSeat == nil {
+				t.Fatalf("round %d: a trump is stored with no seat that chose it", r.Number)
+			}
+			if *r.TrumpSeat != int(seat) {
+				t.Fatalf("round %d: stored trump seat %d, replay seat %d", r.Number, *r.TrumpSeat, seat)
 			}
 			apply(int(seat), engine.ChooseTrump{Trump: trumpByName[*r.Trump]})
 			for _, tr := range tricks {
