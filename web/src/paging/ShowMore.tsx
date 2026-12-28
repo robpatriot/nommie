@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { useTranslations } from "use-intl";
+import { focusIsFree } from "../app/focus";
 import controls from "../styles/controls.module.css";
 
 /**
@@ -38,8 +39,7 @@ export function ShowMore({
     if (loadingMore || before.current === null || listed === null) return;
     const was = before.current;
     before.current = null;
-    const held = document.activeElement;
-    if (held !== null && held !== document.body && held !== button.current) {
+    if (!focusIsFree() && document.activeElement !== button.current) {
       return;
     }
     if (more) {

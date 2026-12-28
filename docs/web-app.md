@@ -43,6 +43,9 @@ other origin.
 - **A route** is added in `web/src/app/router.tsx` as a child of the root
   route. The admin pages are flat routes, not children of an `/admin` layout,
   so that an unknown address under `/admin` shows the not-found page.
+- **A page's name** comes from `usePlace` (`web/src/app/place.ts`), by its
+  address: a new route needs its name there. The header's trail, the
+  window's title and the name a screen reader hears all use it.
 - **A list fetched a page at a time** uses `usePagedList` and `ShowMore`
   (`web/src/paging`). It is fetched on opening, never refreshed, and retried
   until answered with no error shown.
@@ -147,6 +150,10 @@ Every part of the app keeps to these rules:
   controls in the order they are seen.
 - **Everything can be done from the keyboard alone,** playing a card and
   bidding included.
+- **Moving to another page puts the focus at its start,** unless the page has
+  placed it itself (`web/src/app/PageFrame.tsx`). A page that wants the focus
+  elsewhere takes it as it mounts, or later if `focusIsFree`
+  (`web/src/app/focus.ts`) says no control has it.
 - **A dialog gives the focus back to what opened it.** Its owner names that
   control as `opener`. An owner cannot do it itself: the page behind an open
   dialog takes no focus. jsdom does not show this, so

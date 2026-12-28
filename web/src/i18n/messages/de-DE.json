@@ -1,6 +1,7 @@
 {
   "app": {
-    "name": "Nommie"
+    "name": "Nommie",
+    "pageTitle": "{page} · Nommie"
   },
   "loading": "Wird geladen …",
   "signIn": {

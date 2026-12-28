@@ -28,13 +28,11 @@ by, and how many games a person needs to be in either.
 
 In this order, each a unit of its own unless it says otherwise:
 
-- **Page titles, a site icon, and the focus after moving between pages,** as
-  one unit. Every page is titled "Nommie", there is no icon, and the focus
-  falls to the body after a choice in the header's menu.
 - **Small ones,** taken as wanted: load only the chosen language's messages
   (about 49 KB less); inputs set at 14px, at which iOS zooms the page; the
   confirmation of a delete in the danger colour; the "Score sheet" control,
-  21px high; the guide, 1px too wide at 320px; and `docs/testing.md` and
+  21px high; the guide, 1px too wide at 320px; the game room, 1px taller than
+  the window, so that it scrolls; and `docs/testing.md` and
   the help of `scripts/test`, which name `src/App.test.tsx`, a file that does
   not exist.
 - **The table on a phone, last.** In Chromium's emulation at 390 by 664, with
