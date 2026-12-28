@@ -19,7 +19,10 @@ func monitoringStage(t *testing.T) *stage {
 	t.Helper()
 	st := newStage(t)
 	installScript(t, st.root, "monitoring")
-	for _, name := range []string{"monitoring.yaml", "loki-config.yaml", "alloy-config.alloy", "grafana.ini", "grafana-datasources.yaml"} {
+	for _, name := range []string{
+		"monitoring.yaml", "loki-config.yaml", "alloy-config.alloy", "prometheus.yaml",
+		"grafana.ini", "grafana-datasources.yaml", "grafana-dashboards.yaml", "grafana-dashboard-monitoring.json",
+	} {
 		st.write("deploy/"+name, "# "+name+"\n", 0o644)
 	}
 	docker := filepath.Join(st.eng.bin, "docker")

@@ -51,9 +51,11 @@ ALLOWED=(
 # The same deploy settings on every side, so that only the files differ.
 export IMAGE_PREFIX= IMAGE_TAG=check CADDY_TAG=check BACKEND_REPLICAS=1 STACK=nommie-check
 export DEPLOY_ENVIRONMENT=check EDGE_SUBNET=192.0.2.0/24
-export LOKI_CONFIG=check ALLOY_CONFIG=check GRAFANA_CONFIG=check GRAFANA_DATASOURCES=check
-export LOKI_CONFIG_HASH=check ALLOY_CONFIG_HASH=check GRAFANA_CONFIG_HASH=check GRAFANA_PORT=3003
-for name in postgres loki alloy grafana; do
+export LOKI_CONFIG=check ALLOY_CONFIG=check PROMETHEUS_CONFIG=check GRAFANA_CONFIG=check
+export GRAFANA_DATASOURCES=check GRAFANA_DASHBOARDS=check GRAFANA_DASHBOARD_MONITORING=check
+export LOKI_CONFIG_HASH=check ALLOY_CONFIG_HASH=check PROMETHEUS_CONFIG_HASH=check
+export GRAFANA_CONFIG_HASH=check GRAFANA_PORT=3003
+for name in postgres loki alloy prometheus grafana; do
   image=$(scripts/upstream "$name")
   export "${name^^}_IMAGE=$image"
 done
@@ -226,8 +228,9 @@ else
   ! grep -qi staging <<<"${rendered//"$checkout/"/}" ||
     fail "rendered for production, monitoring.yaml holds the word staging"
   flat=$(flatten <<<"$rendered")
-  for service in loki alloy grafana; do confined monitoring.yaml "$service" "$flat"; done
-  networks_are monitoring.yaml "$flat" "loki default loki" "alloy default" "grafana grafana loki"
+  for service in loki alloy prometheus grafana; do confined monitoring.yaml "$service" "$flat"; done
+  networks_are monitoring.yaml "$flat" "loki default loki" "alloy default" \
+    "prometheus default loki" "grafana grafana loki"
   for network in default loki; do internal_is monitoring.yaml "$flat" "$network"; done
   # Whoever reaches Grafana's port is let in with no sign-in. A port with no
   # host_ip is published on every address.
