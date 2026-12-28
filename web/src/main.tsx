@@ -48,6 +48,13 @@ if (import.meta.env.DEV && location.pathname === "/dev/table") {
       <HistoryGallery search={location.search} />
     </StrictMode>,
   );
+} else if (import.meta.env.DEV && location.pathname === "/dev/stats") {
+  const { StatsGallery } = await import("./dev/StatsGallery");
+  createRoot(root).render(
+    <StrictMode>
+      <StatsGallery search={location.search} />
+    </StrictMode>,
+  );
 } else if (import.meta.env.DEV && location.pathname === "/dev/admin") {
   const { AdminGallery } = await import("./dev/AdminGallery");
   createRoot(root).render(

@@ -49,6 +49,17 @@ const PAGES: readonly Visit[] = [
     ],
   },
   {
+    what: "stats",
+    path: "/stats",
+    content: (page) => [
+      heading(page, "What the cards have to say."),
+      page
+        .getByText("No game has been finished yet.")
+        .or(heading(page, "How it plays out"))
+        .first(),
+    ],
+  },
+  {
     what: "the guide",
     path: "/guide",
     content: (page) => [heading(page, "Player Guide")],

@@ -555,6 +555,23 @@ func (s *Service) FinishedGames(ctx context.Context, player engine.PlayerID, aft
 	return storage.FinishedGames(ctx, s.pool, player, after, limit)
 }
 
+// PlayedGames returns every finished game with its rounds, as the stats are
+// worked out from them, the first to end first.
+func (s *Service) PlayedGames(ctx context.Context) ([]storage.PlayedGame, error) {
+	var games []storage.PlayedGame
+	// Read in several queries, which must see one moment, as View's must.
+	options := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+	err := pgx.BeginTxFunc(ctx, s.pool, options, func(tx pgx.Tx) error {
+		var err error
+		games, err = storage.PlayedGames(ctx, tx)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("reading the finished games: %w", err)
+	}
+	return games, nil
+}
+
 // Version returns the version the game is at, which is all that someone
 // already holding the game needs to learn that it has not changed.
 func (s *Service) Version(ctx context.Context, id storage.GameID) (int64, error) {

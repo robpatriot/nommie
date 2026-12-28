@@ -14,6 +14,7 @@ import { AdminService } from "../gen/nommie/v1/admin_pb";
 import { ErrorCode, ErrorDetailSchema } from "../gen/nommie/v1/error_pb";
 import { GameService } from "../gen/nommie/v1/game_service_pb";
 import { LobbyService } from "../gen/nommie/v1/lobby_pb";
+import { StatsService } from "../gen/nommie/v1/stats_pb";
 import {
   ColourScheme,
   Locale,
@@ -33,6 +34,7 @@ export interface FakeHandlers {
   readonly game?: Partial<ServiceImpl<typeof GameService>>;
   readonly lobby?: Partial<ServiceImpl<typeof LobbyService>>;
   readonly admin?: Partial<ServiceImpl<typeof AdminService>>;
+  readonly stats?: Partial<ServiceImpl<typeof StatsService>>;
 }
 
 /** A call as the server received it. */
@@ -90,6 +92,7 @@ export function createFakeServer(handlers: FakeHandlers = {}): FakeServer {
       router.service(GameService, handlers.game ?? {});
       router.service(LobbyService, handlers.lobby ?? {});
       router.service(AdminService, handlers.admin ?? {});
+      router.service(StatsService, handlers.stats ?? {});
     },
     { router: { interceptors: [record] } },
   );

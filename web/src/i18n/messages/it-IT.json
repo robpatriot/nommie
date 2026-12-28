@@ -38,7 +38,8 @@
       "spoken": "Prossima partita, {count} in attesa"
     },
     "settings": "Impostazioni",
-    "history": "Cronologia"
+    "history": "Cronologia",
+    "stats": "Statistiche"
   },
   "notFound": {
     "title": "Pagina non trovata",
@@ -614,6 +615,71 @@
     "row": {
       "view": "Vedi partita",
       "winner": "Vincitore"
+    }
+  },
+  "stats": {
+    "kicker": "Statistiche",
+    "title": "Quello che dicono le carte.",
+    "description": "Da tutte le partite terminate. Quelle ancora in corso non contano ancora.",
+    "empty": "Nessuna partita è ancora terminata. Finiscine una e comparirà qui.",
+    "totals": {
+      "games": {
+        "label": "Partite",
+        "description": "Terminate"
+      },
+      "rounds": {
+        "label": "Mani",
+        "description": "Giocate"
+      },
+      "tricks": {
+        "label": "Prese",
+        "description": "Fatte"
+      }
+    },
+    "everyoneElse": "Tutti gli altri",
+    "you": "Tu",
+    "percent": "{value}%",
+    "of": "su {count, number}",
+    "notEnough": "Non ancora abbastanza",
+    "play": {
+      "title": "Come va a finire",
+      "note": "Quanto spesso le puntate riescono. Le mani in cui ha aiutato un giocatore IA non contano.",
+      "bidsMade": "Puntate riuscite",
+      "winningScore": "Punteggio vincente medio",
+      "halfway": "In testa a metà partita",
+      "goOnToWin": "finiscono per vincere",
+      "byBid": "Per puntata",
+      "bid": "Puntata",
+      "orMore": "{bid} o più",
+      "byHandSize": "Per numero di carte",
+      "cards": "Carte",
+      "biddingLast": "Puntare per ultimi",
+      "seat": "Posto",
+      "dealer": "Mazziere",
+      "otherSeats": "Altri posti",
+      "trumpsChosen": "Briscole scelte",
+      "madeAfterChoosing": "Puntata riuscita dopo la scelta",
+      "trump": "Briscola"
+    },
+    "records": {
+      "title": "Record",
+      "highestScore": "Punteggio più alto",
+      "longestRun": "Serie più lunga di puntate riuscite",
+      "highestBid": "Puntata riuscita più alta",
+      "biggestWin": "Vittoria più ampia",
+      "biggestComeback": "Rimonta più grande",
+      "points": "{value, plural, one {# punto} other {# punti}}",
+      "bids": "{value, plural, one {# puntata} other {# puntate}}",
+      "holder": "{name}, <time>{date}</time>"
+    },
+    "ai": {
+      "title": "I giocatori IA",
+      "picked": "dei posti dati ai giocatori IA",
+      "score": "Punteggio medio",
+      "won": "Vinte",
+      "bidsMade": "Puntate riuscite",
+      "result": "Risultato",
+      "beaten": "Battuto da persone"
     }
   },
   "admin": {

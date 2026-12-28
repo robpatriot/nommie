@@ -279,7 +279,7 @@ func (g Game) gameView(viewer Viewer, inProgress bool) GameView {
 		Viewer:    viewer,
 		Seats:     g.Seats,
 		Host:      g.Host,
-		Completed: completedRounds(g.Completed),
+		Completed: CompletedRounds(g.Completed),
 		Totals:    g.Totals(),
 	}
 	if g.LastTrick != nil {
@@ -301,9 +301,9 @@ func (g Game) gameView(viewer Viewer, inProgress bool) GameView {
 	return v
 }
 
-// completedRounds returns results as a view shows them. A round's place in
+// CompletedRounds returns results as a view shows them. A round's place in
 // the list gives its number.
-func completedRounds(results []RoundResult) []CompletedRound {
+func CompletedRounds(results []RoundResult) []CompletedRound {
 	if results == nil {
 		return nil
 	}

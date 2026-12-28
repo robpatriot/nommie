@@ -12,3 +12,7 @@ paths: "web/**/*"
 - Text hidden for screen readers with `position: absolute` needs a
   positioned ancestor inside a scroller, or it is placed against the page
   and makes the page scroll.
+- The build puts the rules a class takes with `composes ... from` once, beside
+  the last page that uses them, so on every other page they win over the
+  class's own. To change a property they set, use a selector more specific
+  than theirs. No check catches it.

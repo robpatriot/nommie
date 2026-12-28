@@ -14,6 +14,16 @@ Every public environment's stored values need it, or the next version's
 deploy is refused, and the poller does not try that version again. "Change a
 value" in `docs/operator-guide.md` says how.
 
+### Characters and a leaderboard on the stats page
+
+- "Characters": the boldest bidder, the most cautious, the zero specialist
+  and the one most devoted to a trump.
+- A short leaderboard, low on the page: it is more facts than ranking.
+
+`internal/stats` holds the terms they build on: a person's seat, an own
+round and a person's game. Open points: what the leaderboard ranks
+by, and how many games a person needs to be in either.
+
 ## Future ideas
 
 ### Paginating the lobby lists
@@ -21,11 +31,11 @@ value" in `docs/operator-guide.md` says how.
 Not until lists longer than the 200 games the server sends are ordinary.
 Search would move to the server with it (ADR 0034).
 
-### Stats and leaderboards
+### Stored totals for the stats page
 
-The bids, plays and rounds tables keep the data they would need: each move
-says whether an AI made it for a human who had left, and each round who
-chose its trump.
+`GetStats` reads every finished game each time the page opens: about 0.4
+seconds for 2,000 made-up games on a development machine. At about 5,000
+games, where it should take about a second, consider keeping totals.
 
 ### Sharing the rules for stored values
 
