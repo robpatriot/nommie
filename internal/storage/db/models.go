@@ -383,13 +383,16 @@ type Bid struct {
 }
 
 type DeployReport struct {
-	OnlyRow    bool
-	FinishedAt pgtype.Timestamptz
-	StartedBy  DeployStarter
-	ExitCode   int32
-	Tag        string
-	Version    string
-	Status     string
+	OnlyRow     bool
+	FinishedAt  pgtype.Timestamptz
+	StartedBy   DeployStarter
+	ExitCode    int32
+	Tag         string
+	Version     string
+	Status      string
+	HeldAt      pgtype.Timestamptz
+	HeldVersion pgtype.Text
+	HeldReason  pgtype.Text
 }
 
 type Game struct {

@@ -736,6 +736,8 @@
       "manual": "Lo inició una persona.",
       "automatic": "Se inició automáticamente, al llegar una versión nueva.",
       "finished": "Terminó el <time>{date}</time>.",
+      "held": "⏸️ Los despliegues automáticos están en pausa: {version} necesita algo que aquí todavía falta.",
+      "heldSince": "En pausa desde el <time>{date}</time>. Falta esto:",
       "note": "Así estaban las cosas en el servidor cuando terminó:"
     },
     "only": {

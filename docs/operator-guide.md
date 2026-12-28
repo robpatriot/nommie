@@ -74,7 +74,7 @@ Read these lines:
 | Line | When all is well | Otherwise |
 |---|---|---|
 | `running:`, `version:` | The commit and version released | `version: none`: deployed by commit, not by a version |
-| `held:` | `no`, when the environment polls | `yes`: a deploy by hand held it; `resume` once the site is right |
+| `held:` | `no`, when the environment polls | `yes`: a deploy by hand held it; `resume` once the site is right. `yes` with a version and what it needs: see "When something goes wrong" |
 | `polling:` | `on`, when the environment polls | `not running`: read `docker service logs nommie-staging_poller` |
 | `last automatic result:` | `succeeded` | `failed`: see "When something goes wrong" |
 | `secrets:` | `all present` | `missing` and their names: make them as in "Setting up" |
@@ -86,8 +86,9 @@ it is: `serves back to` and a version, `serves every earlier version` or
 site is taken down, and `highest:` the newest version the environment
 accepts.
 
-Nothing sends a message when an automatic deploy fails: `status`, the admin
-page's Deploys tab and the poller's log are where it shows.
+Nothing sends a message when an automatic deploy fails or the poller holds
+the environment: `status`, the admin page's Deploys tab and the poller's log
+are where it shows.
 
 Then check that the site opens from outside, from a device off the home
 network:
@@ -118,14 +119,15 @@ brings the others back, and that version's poller keeps the number.
 ### Resume polling
 
 When: a deploy by hand, or a failed one, has held the environment and the
-site is right again.
+site is right again; or the poller held it, and what the version needs is
+stored.
 
 ```
 deployer resume staging
 ```
 
 Done when `status` says `held: no`. The poller then deploys the next new
-version.
+version, or holds the environment again if that still lacks something.
 
 ## When something goes wrong
 
@@ -134,6 +136,8 @@ Start with `status`. Then:
 | What you see | What to do |
 |---|---|
 | `last automatic result: failed` | Read why: `docker logs nommie-staging-automatic-deploy`, and `docker service logs nommie-staging_poller`. The poller never retries a version: fix it in a new version, or deploy one by hand. |
+| `held: yes`, naming a version and what it needs | That version lacks a stored value or a secret, and the poller waits for it. Store a value as the end of "Change a value" says, with that version in place of the commit; make a secret as in "Setting up". Then `resume`: the version is deployed by itself. |
+| The poller's log says that what a version needs could not be checked | The poller asks again at each look. If it goes on, the log gives the reason: Docker did not answer, or that version's deployer is at fault, which a new version fixes. |
 | A deploy fails naming services rolled back | Swarm has put back what ran before; the site serves the old version. The deploy held the environment. Read the service's log (`docker service logs nommie-staging_<service>`), fix in a new version, then `resume`. When going back to a version that has no `deploy/postgres.yaml`, whose deploy replaces Postgres and the backends at once, deploy that version a second time first. ([A deploy](deployment.md#a-deploy)) |
 | A deploy says the environment may not be held | An update or rollback was still going. Check `held:` in `status`, a minute later; `resume` once the site is right. |
 | A deploy fails naming Caddy with Caddy's error | Caddy refused the new configuration and still serves the old one. Fix it in a new version. |
@@ -176,8 +180,9 @@ backends or the poller, or are reloaded by Caddy. `SITE_BACKENDS` says how
 many backends run: a number set with `docker service scale` lasts until the
 next deploy.
 
-A version that needs a new value needs it stored before the version is
-tagged: its automatic deploy is refused otherwise, and not tried again. The
+When a version needs a new value, store it before the version is tagged.
+Otherwise the poller holds the environment until the value is stored and
+`resume` is run; `up` is not needed. The
 deployer that runs refuses a name it does not know, so once CI has published
 the new commit's images, store the values with that commit's own:
 

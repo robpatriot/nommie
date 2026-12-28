@@ -1,7 +1,7 @@
 # 67. Each deploy writes its report into the database, through psql in Postgres
 
 Status: accepted, on 2026-12-22; amended on 2026-12-23; amended on 2026-12-24; amended on
-2026-12-25
+2026-12-25; amended on 2026-12-28
 
 ## Context
 Whether a deploy ran, how it ended, and where the environment then stood
@@ -20,7 +20,7 @@ person or by the poller, on every environment, runs
 - As it ends, if it held the environment's lock, `deploy/scripts/deploy`
   writes its report, from the trap on exit, once the lock is released,
   success or failure: its exit code, who started it, the tag and the version, and
-  what `deploy/scripts/status` then prints. Only the deploy writes it; the
+  what `deploy/scripts/status` then prints. Only the deploy writes those; the
   poller does not report between deploys.
 - The report replaces the one row of `deploy_report`. It is written with
   `psql` run in Postgres's own container through `docker exec`, signed in as
@@ -40,8 +40,17 @@ person or by the poller, on every environment, runs
 - The deploy's log gets one line of the report: how the deploy ended, who
   started it, the tag and the version. An automatic deploy's reaches Loki
   with its container's log.
+- A hold by the poller (record 50) is three more columns of that row, its time,
+  the version and what it lacks, null when there is none. The poller sets them,
+  `resume` clears them, and a deploy's report replaces them. They are a copy
+  for the page: the backend's labels are what holds, so a write that fails is
+  only logged.
 
 ## Alternatives rejected
+- **A hold in a table of its own.** It needs its own grants and query, and
+  would not go when a deploy replaces the report.
+- **The poller rewriting the stored `status`.** The page dates it by the
+  deploy.
 - **The poller writing on each look.** It would keep the report current
   between deploys, at the cost of running `status` every interval, which
   almost always finds nothing, and environments that do not poll would
@@ -69,8 +78,9 @@ person or by the poller, on every environment, runs
 - Every environment, local staging included, has a report after its first
   deploy with this table, and the staging check reads it.
 - The report is of the last deploy, not of now: a version tagged since, a
-  poller that stopped, or `resume` and `values set` show only after the
-  next deploy.
+  poller that stopped, or `values set` show only after the next deploy.
+- A deploy by hand that fails while the poller's hold stands clears the
+  columns; its own `held:` line still gives the reason.
 - The write depends on the image's local trust rule. A change to how local
   connections sign in stops the report being stored; the deploy logs it,
   and `deploy/postgres.yaml` says so beside the service.

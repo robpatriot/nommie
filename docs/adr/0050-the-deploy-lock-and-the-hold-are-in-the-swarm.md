@@ -1,6 +1,6 @@
 # 50. The deploy lock and the hold are in the swarm
 
-Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-23
+Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-23; amended on 2026-12-28
 
 ## Context
 One deploy at a time may change an environment. The lock was a file in
@@ -16,7 +16,8 @@ person, and must not undo a version a person chose to run.
   creating it is the test and the taking at once. It records when it was
   taken and by what. It is the only deploy lock, for local staging too:
   `scripts/staging down` and `reset`, `deploy/scripts/resume` and
-  `deploy/scripts/values set` take it as well.
+  `deploy/scripts/values set` take it as well, as does the poller to hold an
+  environment.
 - Local staging also has a run lock, which answers another question: which
   one user, an end-to-end run or a `scripts/staging` command, has the
   staging, across the many deploys a run makes. It is a `flock` on one file
@@ -54,8 +55,23 @@ person, and must not undo a version a person chose to run.
   before. An automatic deploy that fails leaves the
   label as Swarm left it: its rollback restores `automatic`, and the poller
   has recorded the version and does not try it again.
+- The poller holds an environment too, when the version it is about to deploy
+  lacks a stored value or a secret (record 51). It sets the label to `manual`,
+  which every script that asks about a hold reads, those of other versions
+  included, and gives the reason in a second label, `nommie.held-for`.
+  `resume` removes that one, as does the next deploy of the main stack. The
+  poller checks a second time under the lock, since `values set` takes it,
+  and sets the labels only on a settled backend, as above.
 
 ## Alternatives rejected
+- **The poller waiting, and deploying once the value is there.** A stalled
+  environment would look like one with nothing to deploy, and storing a value
+  would start a deploy.
+- **The poller deploying a lower version that lacks nothing.** It would hide
+  that the newest one waits for a person.
+- **A third word in `nommie.started-by`, or the reason in a swarm config.**
+  Scripts of other versions would not know the word, and a config would
+  outlive the hold it describes.
 - **A file for the deploy lock, beside the config.** Two locks for one
   question, and a container sees neither the other's file nor the host's.
 - **A second swarm config for the run lock.** Like the deploy lock, it would
@@ -80,6 +96,7 @@ person, and must not undo a version a person chose to run.
 - A deploy made with `deploy/scripts/deploy local` or the deployer during an
   end-to-end run is stopped only by the deploy lock, between the run's own
   deploys.
-- The poller deploys nothing while the environment is held.
+- The poller deploys nothing while the environment is held, a later version
+  that would lack nothing included.
 - A person's deploy whose backend rollback did not end may leave the
   environment unheld; the deploy says so, and `deploy/scripts/status` shows it.

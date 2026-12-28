@@ -253,6 +253,16 @@ type DeployReport struct {
 	Version string
 	// Status is deploy/scripts/status's output as printed.
 	Status string
+	// Hold is nil unless the poller has held the environment since.
+	Hold *DeployHold
+}
+
+// DeployHold is why the poller deploys nothing until a person resumes it
+// (deploy/scripts/poll): Version needs what Reason says is missing.
+type DeployHold struct {
+	HeldAt  time.Time
+	Version string
+	Reason  string
 }
 
 // LastDeployReport returns the last deploy's report, and false when no
@@ -274,6 +284,10 @@ func LastDeployReport(ctx context.Context, conn Conn) (DeployReport, bool, error
 	default:
 		return DeployReport{}, false, fmt.Errorf("reading the last deploy's report: starter %q is not a starter", row.StartedBy)
 	}
+	var hold *DeployHold
+	if row.HeldAt.Valid {
+		hold = &DeployHold{HeldAt: row.HeldAt.Time, Version: row.HeldVersion.String, Reason: row.HeldReason.String}
+	}
 	return DeployReport{
 		FinishedAt: row.FinishedAt.Time,
 		StartedBy:  starter,
@@ -281,5 +295,6 @@ func LastDeployReport(ctx context.Context, conn Conn) (DeployReport, bool, error
 		Tag:        row.Tag,
 		Version:    row.Version,
 		Status:     row.Status,
+		Hold:       hold,
 	}, true, nil
 }

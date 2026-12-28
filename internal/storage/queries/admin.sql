@@ -39,5 +39,6 @@ ORDER BY a.id DESC
 LIMIT sqlc.arg(page_size);
 
 -- name: LastDeployReport :one
-SELECT finished_at, started_by, exit_code, tag, version, status
+SELECT finished_at, started_by, exit_code, tag, version, status,
+       held_at, held_version, held_reason
 FROM deploy_report;

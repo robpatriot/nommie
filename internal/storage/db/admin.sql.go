@@ -67,17 +67,21 @@ func (q *Queries) InsertAdminAudit(ctx context.Context, arg InsertAdminAuditPara
 }
 
 const LastDeployReport = `-- name: LastDeployReport :one
-SELECT finished_at, started_by, exit_code, tag, version, status
+SELECT finished_at, started_by, exit_code, tag, version, status,
+       held_at, held_version, held_reason
 FROM deploy_report
 `
 
 type LastDeployReportRow struct {
-	FinishedAt pgtype.Timestamptz
-	StartedBy  DeployStarter
-	ExitCode   int32
-	Tag        string
-	Version    string
-	Status     string
+	FinishedAt  pgtype.Timestamptz
+	StartedBy   DeployStarter
+	ExitCode    int32
+	Tag         string
+	Version     string
+	Status      string
+	HeldAt      pgtype.Timestamptz
+	HeldVersion pgtype.Text
+	HeldReason  pgtype.Text
 }
 
 func (q *Queries) LastDeployReport(ctx context.Context) (LastDeployReportRow, error) {
@@ -90,6 +94,9 @@ func (q *Queries) LastDeployReport(ctx context.Context) (LastDeployReportRow, er
 		&i.Tag,
 		&i.Version,
 		&i.Status,
+		&i.HeldAt,
+		&i.HeldVersion,
+		&i.HeldReason,
 	)
 	return i, err
 }

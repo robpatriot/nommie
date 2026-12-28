@@ -141,6 +141,8 @@ env_name=$1
 . scripts/environment-state
 # shellcheck source=deploy/scripts/dns-names
 . scripts/dns-names
+# shellcheck source=deploy/scripts/stored-values
+. scripts/stored-values
 ROLLBACK_TIMEOUT=${ROLLBACK_TIMEOUT:-120}
 [[ $ROLLBACK_TIMEOUT =~ ^[1-9][0-9]*$ ]] ||
   { echo "deploy: ROLLBACK_TIMEOUT is a whole number of seconds above 0, not $ROLLBACK_TIMEOUT" >&2; exit 2; }
@@ -230,7 +232,8 @@ VALUES (:'started_by', :'exit_code'::integer, :'tag', :'version',
 ON CONFLICT (only_row) DO UPDATE SET
   finished_at = EXCLUDED.finished_at, started_by = EXCLUDED.started_by,
   exit_code = EXCLUDED.exit_code, tag = EXCLUDED.tag,
-  version = EXCLUDED.version, status = EXCLUDED.status;"
+  version = EXCLUDED.version, status = EXCLUDED.status,
+  held_at = NULL, held_version = NULL, held_reason = NULL;"
   local failed=0
   out=$(timeout "$REPORT_TIMEOUT" docker exec -i "$id" \
     psql -X -q -v ON_ERROR_STOP=1 -U nommie -d nommie \
@@ -258,56 +261,8 @@ case $env_name in
   *)
     DIFFERENCES=public
     IMAGE_PREFIX=$(cat registry)/
-    # Only the stored values: one left out of them must not be taken from
-    # the environment the script was run in. Each is read as it is written,
-    # never run, and only a variable the example lists is set.
-    while read -r name; do unset "$name"; done < <(compgen -v SITE_)
     stored=$(scripts/values "$env_name" show) || exit 1
-    mapfile -t example_names < <(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' public.env.example)
-    declare -A wanted
-    for name in "${example_names[@]}"; do wanted[$name]=1; done
-    while IFS= read -r line; do
-      [[ $line =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
-      [ -z "${wanted[${BASH_REMATCH[1]}]:-}" ] || export "${BASH_REMATCH[1]}=${BASH_REMATCH[2]}"
-    done <<<"$stored"
-    faults=()
-    for name in "${example_names[@]}"; do
-      if [ -z "${!name+set}" ]; then
-        faults+=("$name is missing")
-      elif [ -z "${!name}" ]; then
-        case $name in
-          SITE_ALLOWED_EMAILS) ;;
-          # Only dynamic needs the record: with SITE_DNS_RECORD faulty, its
-          # own fault is the one reported.
-          SITE_DNS_ZONE) [ "${SITE_DNS_RECORD:-}" != dynamic ] || faults+=("$name is empty") ;;
-          *) faults+=("$name is empty") ;;
-        esac
-      fi
-    done
-    # The values that take one of a few words, or a number, as
-    # deploy/scripts/values checks them.
-    case ${SITE_DEPLOYS:-} in poll | manual | '') ;; *) faults+=("SITE_DEPLOYS is poll or manual, not $SITE_DEPLOYS") ;; esac
-    case ${SITE_ACCEPTS:-} in candidates | releases | '') ;; *) faults+=("SITE_ACCEPTS is candidates or releases, not $SITE_ACCEPTS") ;; esac
-    case ${SITE_DNS_RECORD:-} in dynamic | manual | '') ;; *) faults+=("SITE_DNS_RECORD is dynamic or manual, not $SITE_DNS_RECORD") ;; esac
-    # Written into Caddy's configuration, the host as the site's address
-    # and, in the zone, as the record's label, so only DNS names pass: the
-    # host whether a zone is stored or not.
-    host_fits=1
-    if [ -n "${SITE_HOST:-}" ] && ! dns_name_fits "$SITE_HOST"; then
-      faults+=("SITE_HOST is a DNS name, not $SITE_HOST")
-      host_fits=0
-    fi
-    if [ -n "${SITE_DNS_ZONE:-}" ]; then
-      if ! dns_zone_fits "$SITE_DNS_ZONE"; then
-        faults+=("SITE_DNS_ZONE is a DNS name of two parts or more, not $SITE_DNS_ZONE")
-      elif [ -n "${SITE_HOST:-}" ] && ((host_fits)) && ! dns_label_of "$SITE_HOST" "$SITE_DNS_ZONE" >/dev/null; then
-        faults+=("SITE_HOST is SITE_DNS_ZONE, $SITE_DNS_ZONE, or a DNS name in it, not $SITE_HOST")
-      fi
-    fi
-    [[ ${SITE_POLL_INTERVAL:-} =~ ^([1-9][0-9]*)?$ ]] ||
-      faults+=("SITE_POLL_INTERVAL is a whole number of seconds above 0, not $SITE_POLL_INTERVAL")
-    [[ ${SITE_BACKENDS:-} =~ ^([1-9][0-9]*)?$ ]] ||
-      faults+=("SITE_BACKENDS is a whole number above 0, not $SITE_BACKENDS")
+    read_stored_values "$stored"
     if [ ${#faults[@]} -gt 0 ]; then
       log "the values stored for $env_name are not complete: ${faults[*]}." \
         "Store them again with deploy/scripts/values $env_name set < <file>, or the deployer's values $env_name set"
@@ -453,12 +408,6 @@ replicas_of() {
 # all_running REPLICAS succeeds when replicas_of printed as many running as
 # wanted.
 all_running() { [[ -n $1 && ${1%%/*} == "${1##*/}" ]]; }
-
-# update_state SERVICE prints the state of the service's last update and
-# Swarm's message, or nothing when it has none.
-update_state() {
-  docker service inspect "$1" --format '{{with .UpdateStatus}}{{.State}} {{.Message}}{{end}}'
-}
 
 # wait_healthy SERVICE waits up to STEP_TIMEOUT seconds until every replica
 # of a service is running and, where it has a health check, healthy: Swarm

@@ -736,6 +736,8 @@
       "manual": "Von einer Person gestartet.",
       "automatic": "Automatisch gestartet, als eine neue Version da war.",
       "finished": "Beendet am <time>{date}</time>.",
+      "held": "⏸️ Automatische Deployments sind angehalten: {version} braucht etwas, das hier noch fehlt.",
+      "heldSince": "Angehalten seit <time>{date}</time>. Das fehlt:",
       "note": "So sah es auf dem Host aus, als es fertig war:"
     },
     "only": {
