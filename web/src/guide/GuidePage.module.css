@@ -101,7 +101,6 @@
 
 .kicker {
   composes: kicker from "../styles/hero.module.css";
-  color: var(--color-accent-strong);
 }
 
 .sectionTitle {
