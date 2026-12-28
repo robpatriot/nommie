@@ -24,7 +24,35 @@ value" in `docs/operator-guide.md` says how.
 round and a person's game. Open points: what the leaderboard ranks
 by, and how many games a person needs to be in either.
 
+### What a review of the front end found
+
+In this order, each a unit of its own unless it says otherwise:
+
+- **A stream that died while the tab slept is replaced on waking.** With its
+  stream cut in silence, a tab woken after 2 seconds took about 24 to open
+  another, since only the 25-second silence limit ends it. Suggested: on
+  waking, replace any stream silent for longer than the ten-second heartbeat.
+- **Page titles, a site icon, and the focus after moving between pages,** as
+  one unit. Every page is titled "Nommie", there is no icon, and the focus
+  falls to the body after a choice in the header's menu.
+- **Small ones,** taken as wanted: load only the chosen language's messages
+  (about 49 KB less); inputs set at 14px, at which iOS zooms the page; the
+  confirmation of a delete in the danger colour; the "Score sheet" control,
+  21px high; the guide, 1px too wide at 320px; and `docs/testing.md` and
+  the help of `scripts/test`, which name `src/App.test.tsx`, a file that does
+  not exist.
+- **The table on a phone, last.** In Chromium's emulation at 390 by 664, with
+  a 13-card hand, bidding scrolls the table and shows 6 cards whole, and on
+  the first turn to play neither the trick nor the Play button is on screen.
+  Nobody has reported it: check it on a real phone before designing anything.
+
 ## Future ideas
+
+### Reporting the page's crashes to the server
+
+A page that crashes tells only the person looking at it. A report would need
+a new API call with a rate limit, and care over personal data: an error's
+text may hold what was typed.
 
 ### Paginating the lobby lists
 

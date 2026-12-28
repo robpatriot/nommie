@@ -33,15 +33,15 @@ export interface AppOptions {
   readonly build: string;
   /** Reads the published page's build id: from the server's page, unless a test gives one. */
   readonly publishedBuild?: () => Promise<string | null>;
-  /** Ends the session on the server. */
-  readonly signOut: () => Promise<void>;
-  /** Ends every session of the person on the server. */
-  readonly signOutEverywhere: () => Promise<void>;
+  /** Ends the session on the server, within the limit on a request. */
+  readonly signOut: (clock: Clock) => Promise<void>;
+  /** Ends every session of the person on the server, within the same limit. */
+  readonly signOutEverywhere: (clock: Clock) => Promise<void>;
   /** The browser's languages, most preferred first. */
   readonly languages: readonly string[];
   /** Where the address is kept. The browser's, unless a test gives one. */
   readonly history?: RouterHistory;
-  /** The connections' time, their jitter and their wake-ups: the browser's unless a test gives fakes. */
+  /** The connections' time and the calls', the connections' jitter and their wake-ups: the browser's unless a test gives fakes. */
   readonly clock?: Clock;
   readonly random?: () => number;
   readonly wake?: Wake;
@@ -59,9 +59,11 @@ export interface AppOptions {
  * is signed in once, here, and keeps the user stream open while someone is.
  */
 export function createApp(options: AppOptions): ReactElement {
+  const clock = options.clock ?? browserClock;
   const api = createApi({
     transport: options.transport,
     build: options.build,
+    clock,
     onSignedOut: () => {
       session.signedOut();
     },
@@ -69,7 +71,6 @@ export function createApp(options: AppOptions): ReactElement {
       session.outdated();
     },
   });
-  const clock = options.clock ?? browserClock;
   const live: LiveDeps = {
     clock,
     random: options.random ?? Math.random,
@@ -88,7 +89,7 @@ export function createApp(options: AppOptions): ReactElement {
   const session = createSession(api, live, settings.receive);
   const update = createUpdate({
     own: options.build,
-    read: options.publishedBuild ?? readPublishedBuild,
+    read: options.publishedBuild ?? (() => readPublishedBuild(clock)),
     wake: live.wake,
     // An outdated page calls the server no more.
     active: () => session.get().status !== "outdated",
@@ -115,8 +116,8 @@ export function createApp(options: AppOptions): ReactElement {
     lobby: createLobby(api, live),
     waiting: user,
     retried: createRetried(live),
-    signOut: options.signOut,
-    signOutEverywhere: options.signOutEverywhere,
+    signOut: () => options.signOut(clock),
+    signOutEverywhere: () => options.signOutEverywhere(clock),
     reload:
       options.reload ??
       (() => {
