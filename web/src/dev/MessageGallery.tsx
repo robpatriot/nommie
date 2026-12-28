@@ -8,6 +8,7 @@ import { AdminsOnly } from "../admin/AdminsOnly";
 import { ApiError } from "../api/apiError";
 import { Outdated } from "../app/Outdated";
 import { createAppRouter } from "../app/router";
+import { SignInView } from "../app/SignInView";
 import { StartFailed } from "../app/StartFailed";
 import { GameMessage } from "../game/GameMessage";
 import { LockedGame } from "../game/LockedGame";
@@ -39,7 +40,20 @@ const startFailed = (retrying: boolean) => (
 const FIXTURES: readonly {
   readonly id: string;
   readonly view: () => ReactNode;
+  /** The address the page reads, where it reads one. */
+  readonly address?: string;
 }[] = [
+  { id: "sign in", view: () => <SignInView /> },
+  {
+    id: "sign in, failed",
+    view: () => <SignInView />,
+    address: "/?sign_in_error=restricted",
+  },
+  {
+    id: "sign in, to a game",
+    view: () => <SignInView />,
+    address: "/games/7",
+  },
   { id: "page not found", view: () => <NotFoundPage /> },
   { id: "admins only", view: () => <AdminsOnly /> },
   { id: "game not found", view: () => <GameMessage text="notFound" /> },
@@ -64,9 +78,25 @@ const FIXTURES: readonly {
   },
 ];
 
+/** The router the screens' links need, its address kept in memory. */
+function AtAddress({
+  address,
+  children,
+}: {
+  address: string;
+  children: ReactNode;
+}) {
+  const [router] = useState(() =>
+    createAppRouter(createMemoryHistory({ initialEntries: [address] })),
+  );
+  return (
+    <RouterContextProvider router={router}>{children}</RouterContextProvider>
+  );
+}
+
 /**
- * The pages that are one card with a few words, in each situation, at
- * several widths, with no server and no sign-in. Only development builds
+ * Sign-in and the pages that are one card with a few words, in each
+ * situation, at several widths, with no server. Only development builds
  * have it, at `/dev/messages`. `?fixture=<id>&width=<px>` shows one alone,
  * for a screenshot; `&locale=` chooses the language, and `&theme=` and
  * `&scheme=` the look.
@@ -80,8 +110,6 @@ export function MessageGallery({ search }: { search: string }) {
   const [fixtureId, setFixtureId] = useState(
     () => params.get("fixture") ?? FIXTURES[0]?.id,
   );
-  // The screens' links need a router; this one's address is kept in memory.
-  const [router] = useState(() => createAppRouter(createMemoryHistory()));
   const fixture = FIXTURES.find((each) => each.id === fixtureId) ?? FIXTURES[0];
   if (!fixture) return null;
 
@@ -93,7 +121,7 @@ export function MessageGallery({ search }: { search: string }) {
   );
 
   return (
-    <RouterContextProvider router={router}>
+    <AtAddress key={fixture.address} address={fixture.address ?? "/"}>
       <IntlProvider locale={locale} messages={MESSAGES[locale]}>
         {width > 0 ? (
           shown(width)
@@ -141,6 +169,6 @@ export function MessageGallery({ search }: { search: string }) {
           </main>
         )}
       </IntlProvider>
-    </RouterContextProvider>
+    </AtAddress>
   );
 }

@@ -1,0 +1,69 @@
+/* Behind the page's content, so the cards never cover it, even as they move. */
+.hands {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  container-type: size;
+  pointer-events: none;
+}
+
+/*
+ * A point in the middle of its side, turned so that up is towards the middle
+ * of the page. The cards are placed from it alike on every side.
+ */
+.hand {
+  --card-width: clamp(5rem, 20cqmin, 10rem);
+  --to-middle: 50cqh;
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.hand[data-side="bottom"] {
+  top: 100%;
+  left: 50%;
+}
+
+.hand[data-side="left"] {
+  --to-middle: 50cqw;
+  top: 50%;
+  left: 0;
+  rotate: 90deg;
+}
+
+.hand[data-side="top"] {
+  top: 0;
+  left: 50%;
+  rotate: 180deg;
+}
+
+.hand[data-side="right"] {
+  --to-middle: 50cqw;
+  top: 50%;
+  left: 100%;
+  rotate: -90deg;
+}
+
+/* One card's place in the fan. Its lower part lies off the page. */
+.place {
+  position: absolute;
+  top: calc(-1.15 * var(--card-width));
+  left: calc(var(--card-width) / -2);
+  width: var(--card-width);
+  height: calc(1.4 * var(--card-width));
+  transform: rotate(calc(var(--from-middle) * 13deg));
+  transform-origin: 50% 170%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .place {
+    animation: deal 350ms ease-out calc(var(--dealt-before) * 35ms) backwards;
+  }
+}
+
+@keyframes deal {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--to-middle)));
+  }
+}

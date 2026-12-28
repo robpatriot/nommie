@@ -91,7 +91,7 @@ reconnect.
   `index.html`.
 - **Every page is at most `--page-width` wide,** as the header and the table
   are, so that nothing changes width from one page to the next. The settings
-  alone are narrower.
+  are narrower, and sign-in, which has no header, fills the window.
 - **Nothing changes at a set width or height of the window.** A component
   changes by the space it has, and smoothly where it can: sizes scale
   between a least and a most, and what does not fit gives way by the space and

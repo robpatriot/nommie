@@ -1,0 +1,35 @@
+/*
+ * The felt of the table, which the game room and the sign-in page share: a
+ * gradient lit from two corners. In the light scheme each of its colours is
+ * transparent, and the plain background shows.
+ */
+.felt {
+  background-image:
+    radial-gradient(
+      circle at 20% 20%,
+      light-dark(
+        transparent,
+        color-mix(in srgb, var(--color-felt-highlight) 40%, transparent)
+      ),
+      transparent 45%
+    ),
+    radial-gradient(
+      circle at 80% 0%,
+      light-dark(
+        transparent,
+        color-mix(in srgb, var(--color-felt-highlight) 25%, transparent)
+      ),
+      transparent 50%
+    ),
+    linear-gradient(
+      135deg,
+      light-dark(
+        transparent,
+        color-mix(in srgb, var(--color-felt-base) 90%, transparent)
+      ),
+      light-dark(
+        transparent,
+        color-mix(in srgb, var(--color-felt-shadow) 85%, transparent)
+      )
+    );
+}

@@ -1,35 +1,49 @@
-/* A card a little below the top of the window, centred across it. */
+/*
+ * A table seen from above, as high as the window, with the panel in its
+ * middle. In the dark scheme the ground is the game room's felt; in the
+ * light scheme each of its colours is transparent.
+ */
 .page {
-  padding: clamp(var(--space-8), 15vh, 12rem) var(--space-4) var(--space-8);
+  composes: felt from "../styles/felt.module.css";
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: var(--space-8) var(--space-4);
+  overflow: hidden;
 }
 
-.card {
+.panel {
   display: grid;
   gap: var(--space-4);
-  justify-items: start;
-  width: min(100%, var(--page-width));
-  margin: 0 auto;
+  justify-items: center;
+  width: min(100%, calc(var(--part-width) * 1.6));
   padding: var(--space-8) var(--space-6);
   border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
   border-radius: var(--radius-panel);
   background: var(--color-surface);
   box-shadow: var(--shadow-elevated);
+  text-align: center;
 }
 
-.card > * {
+.panel > * {
   margin: 0;
 }
 
 .title {
   composes: title from "../styles/title.module.css";
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  font-size: var(--font-size-display);
+  font-size: clamp(3rem, 14vw, 4.5rem);
+  line-height: 1;
 }
 
-.mark {
-  flex: none;
+.greeting {
+  font-size: var(--font-size-title);
+  font-weight: 600;
+}
+
+.line {
+  color: var(--color-text-muted);
 }
 
 .alert {

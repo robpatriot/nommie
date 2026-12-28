@@ -4,7 +4,9 @@
   },
   "loading": "Cargando…",
   "signIn": {
-    "prompt": "Inicia sesión para jugar.",
+    "prompt": "¡Toma asiento!",
+    "line": "4 jugadores, 26 rondas y siempre hay alguien que falla su apuesta.",
+    "game": "Hay una partida esperándote.",
     "button": "Iniciar sesión",
     "failed": {
       "cancelled": "Se canceló el inicio de sesión.",

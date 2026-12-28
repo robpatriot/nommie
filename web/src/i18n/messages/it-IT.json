@@ -4,7 +4,9 @@
   },
   "loading": "Caricamento…",
   "signIn": {
-    "prompt": "Accedi per giocare.",
+    "prompt": "Accomodati!",
+    "line": "4 giocatori, 26 mani e c’è sempre qualcuno che sbaglia la dichiarazione.",
+    "game": "C’è una partita che ti aspetta.",
     "button": "Accedi",
     "failed": {
       "cancelled": "L’accesso è stato annullato.",
