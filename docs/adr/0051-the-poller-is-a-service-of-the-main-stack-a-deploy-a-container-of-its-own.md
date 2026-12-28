@@ -1,6 +1,7 @@
 # 51. The poller is a service of the main stack; a deploy is a container of its own
 
-Status: accepted, on 2026-12-18; amended on 2026-12-21; amended on 2026-12-22
+Status: accepted, on 2026-12-18; amended on 2026-12-21; amended on 2026-12-22; amended on
+2026-12-28
 
 ## Context
 An environment that deploys itself needs something that stays up, looks at
@@ -23,8 +24,19 @@ output, its exit code and Ctrl-C, and `values set` reads standard input.
   environment that does not poll and `0/1` for a fault.
 - A deploy runs in a plain container the poller creates and starts,
   `nommie-<environment>-automatic-deploy`, of the new version's deployer,
-  with `up <environment>` and `DEPLOY_STARTED_BY=automatic`. Nothing
-  else is asked of it: it is of another commit than the poller.
+  with `up <environment>` and `DEPLOY_STARTED_BY=automatic`.
+- Before that, and before it records the version, the poller runs
+  `check <environment>` in a container of the same image, which says whether
+  the environment has the stored values and secrets that version needs. Only
+  the version itself knows. Nothing but `check` and `up` is asked of it: it is
+  of another commit than the poller. The command, its exit codes and its lines
+  on standard output (`deploy/scripts/check`) are therefore an interface
+  between versions.
+- If something is missing the poller holds the environment (record 50). An
+  answer of 2 comes from a version from before the check, which is deployed
+  without one, so that an old commit tagged again as a rollback still
+  deploys. Any other answer may be a passing fault: nothing starts, and the
+  next look asks again.
 - The deploy's wait for the main stack passes over the poller, and a last
   step after the check of the site waits up to 60 seconds for it: the
   deployer is optional, and a poller that does not start must not keep the
@@ -45,6 +57,11 @@ output, its exit code and Ctrl-C, and `values set` reads standard input.
   deploying a stack runs its jobs again; Swarm must never restart or update
   a deploy; a service cannot read standard input; and by hand a job is
   slower to start and harder to watch and stop.
+- **Reading the new version's `public.env.example` and applying the running
+  version's rules.** Those do not know a new variable's.
+- **Recording the version and letting its deploy fail.** A version is never
+  started twice, so storing what it lacked would not help.
+- **A default for a missing value.** Record 49 has none.
 
 ## Consequences
 - A deploy of a version older than the poller removes its service, since
@@ -53,6 +70,8 @@ output, its exit code and Ctrl-C, and `values set` reads standard input.
 - While a deploy the poller started runs, Swarm starts the new version's
   poller, which finds the deploy's container running, or the lock taken,
   and starts nothing.
+- A version whose `check` is itself at fault is never deployed by the poller;
+  a newer version follows.
 - A deploy whose site is up but whose poller does not start fails, after
   the site is on the new version.
 - The poller holds the host's Docker socket and runs as root, like the

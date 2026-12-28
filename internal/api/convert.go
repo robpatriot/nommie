@@ -388,6 +388,13 @@ func deployReportToWire(report storage.DeployReport) *nommiev1.DeployReport {
 		Tag:        report.Tag,
 		Version:    report.Version,
 	}
+	if hold := report.Hold; hold != nil {
+		wire.Hold = &nommiev1.DeployHold{
+			HeldAt:  timestamppb.New(hold.HeldAt),
+			Version: hold.Version,
+			Reason:  hold.Reason,
+		}
+	}
 	for line := range strings.Lines(report.Status) {
 		line = strings.TrimRight(line, "\r\n")
 		if line == "" {

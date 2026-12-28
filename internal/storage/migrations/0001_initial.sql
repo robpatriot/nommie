@@ -261,7 +261,9 @@ CREATE TYPE deploy_starter AS ENUM ('manual', 'automatic');
 -- The report of the environment's last deploy, written by the deploy as it
 -- ends (deploy/scripts/deploy), through psql in Postgres's container. One row
 -- at most: each deploy replaces it. status is deploy/scripts/status's output
--- as printed.
+-- as printed. The three held columns are set while the poller holds the
+-- environment for a version that lacks a stored value or a secret
+-- (deploy/scripts/poll), and null otherwise.
 CREATE TABLE deploy_report (
     only_row    boolean        PRIMARY KEY DEFAULT true CHECK (only_row),
     finished_at timestamptz    NOT NULL DEFAULT now(),
@@ -269,7 +271,11 @@ CREATE TABLE deploy_report (
     exit_code   integer        NOT NULL CHECK (exit_code BETWEEN 0 AND 255),
     tag         text           NOT NULL,
     version     text           NOT NULL,
-    status      text           NOT NULL
+    status      text           NOT NULL,
+    held_at      timestamptz,
+    held_version text,
+    held_reason  text,
+    CHECK (num_nulls(held_at, held_version, held_reason) IN (0, 3))
 );
 
 -- Which versions the schema here serves: the record of the newest build, by

@@ -114,6 +114,11 @@ backends and Caddy, and the page last. In a rollback, to a commit older than
 the one running, the page goes before the backends, so that no page is newer
 than the backend that answers it.
 
+- **Before an automatic deploy, the new version's own deployer says whether
+  the environment has the stored values and secrets it needs**
+  (`deploy/scripts/check`). If not, the poller holds the environment and
+  records nothing, so the version is deployed once that is put right and
+  `resume` is run.
 - A step that fails ends the deploy. Swarm rolls back an update that fails,
   and the deploy waits for that before it reports the failure.
 - **A rollback of Caddy can take over a minute with the site down:** Swarm
@@ -125,7 +130,8 @@ than the backend that answers it.
 - A page loaded before a deploy still names its own build's files, so they
   stay for thirty days after the build is replaced.
 - As it ends, a deploy that held the lock writes a report, which the admin
-  page shows. It is of the last deploy, not of now. One killed outright writes
+  page shows. It is of the last deploy, not of now, except that a hold by
+  the poller shows with it while it lasts. One killed outright writes
   none, and the report before it stays, with its time.
 
 Caddy's files are not in its image. The deploy copies them into Caddy's

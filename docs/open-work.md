@@ -11,7 +11,8 @@ The AI players' work is in `docs/open-work-ai.md` and monitoring's in
 ### Store `SITE_BACKENDS` before the next version is tagged
 
 Every public environment's stored values need it, or the next version's
-deploy is refused, and the poller does not try that version again. "Change a
+deploy is refused, and the poller does not try that version again: the one
+running there is from before it checked what a version needs. "Change a
 value" in `docs/operator-guide.md` says how.
 
 ### Characters and a leaderboard on the stats page

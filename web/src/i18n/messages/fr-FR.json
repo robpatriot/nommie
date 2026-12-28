@@ -735,6 +735,8 @@
       "manual": "Lancé par une personne.",
       "automatic": "Lancé automatiquement, à l’arrivée d’une nouvelle version.",
       "finished": "Terminé le <time>{date}</time>.",
+      "held": "⏸️ Les déploiements automatiques sont en pause : {version} a besoin de quelque chose qui manque encore ici.",
+      "heldSince": "En pause depuis le <time>{date}</time>. Il manque :",
       "note": "Voici où en était le serveur quand il s’est terminé :"
     },
     "only": {

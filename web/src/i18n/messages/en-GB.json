@@ -735,6 +735,8 @@
       "manual": "Started by a person.",
       "automatic": "Started automatically, when a new version arrived.",
       "finished": "Finished <time>{date}</time>.",
+      "held": "⏸️ Automatic deploys are on hold: {version} needs something this site doesn’t have yet.",
+      "heldSince": "Held since <time>{date}</time>. What’s missing:",
       "note": "Here’s how things stood on the host when it finished:"
     },
     "only": {

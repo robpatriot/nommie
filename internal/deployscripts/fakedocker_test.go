@@ -99,8 +99,22 @@ import (
 //	                     container that does not exist
 //	DOCKER_CONFIG_CREATE_FAIL_FOR names of configs whose `config create`
 //	                     fails, space separated
+//	DOCKER_CHECK_EXITS   the exit codes of the containers that `run` a
+//	                     deployer's check, one for each call and the last for
+//	                     ever after, 0 when unset
+//	DOCKER_CHECK_OUT     what such a container prints on standard output when
+//	                     it exits 3
+//	DOCKER_CHECK_ERR     what it prints on standard error when it exits other
+//	                     than 0
+//	DOCKER_CHECK_BLOCK   the number of the call, from 1, that sleeps 60 seconds
+//	                     instead, once DOCKER_STATE/check-blocked exists
+//	DOCKER_CHECK_PRUNED  1: the first such container finds its image gone from
+//	                     the host, as after a prune, and exits 125
+//	DOCKER_NO_REPORT     1: deploy_report holds no row, so an update of it
+//	                     that returns its rows prints none, instead of 1
 //	DOCKER_RUN_EXIT      the exit code of a container `run` with a --name,
-//	                     other than the last check's, 0 when unset
+//	                     other than the last check's and a deployer's check, 0
+//	                     when unset
 //	DOCKER_RUN_BLOCK     1: such a container runs until `kill` sends it a
 //	                     signal, then ends as a process ended by it does
 //	                     (130 for INT, 143 for TERM); while it runs,
@@ -141,6 +155,7 @@ import (
 const statefulDocker = `#!/bin/bash
 echo "$*" >> "$DOCKER_LOG"
 state=$DOCKER_STATE
+shopt -s extglob
 verb=${1:-} noun=${2:-}
 
 # The stack's rendering is where a test reads the environment the deploy made.
@@ -271,6 +286,13 @@ case "$verb $noun" in
         fi
         echo "$value"
         ;;
+      *'Spec.Labels "nommie.held-for"'*)
+        value=
+        if [ -f "$state/services/$name.labels" ]; then
+          value=$(sed -n 's/^nommie.held-for=//p' "$state/services/$name.labels" | tail -n 1)
+        fi
+        echo "$value"
+        ;;
       *'Spec.Labels "nommie.version"'*)
         value=
         if [ -f "$state/services/$name.labels" ]; then
@@ -304,6 +326,9 @@ case "$verb $noun" in
     prev=
     for a in "$@"; do
       if [ "$prev" = --label-add ]; then echo "$a" >> "$state/services/$name.labels"; fi
+      if [ "$prev" = --label-rm ] && [ -f "$state/services/$name.labels" ]; then
+        sed -i "/^$a=/d" "$state/services/$name.labels"
+      fi
       prev=$a
     done
     ;;
@@ -523,6 +548,7 @@ case "$verb $noun" in
       fi
       if [ -n "${DOCKER_PSQL_FAIL:-}" ]; then echo "$DOCKER_PSQL_FAIL" >&2; exit 1; fi
       if [ "${DOCKER_PSQL_BLOCK:-}" = 1 ]; then exec sleep 60; fi
+      if [[ $sql == *RETURNING* ]] && [ "${DOCKER_NO_REPORT:-}" != 1 ]; then echo 1; fi
       exit 0
     fi
     [[ $id == caddy-container* ]] || { echo "Error response from daemon: No such container: $id" >&2; exit 1; }
@@ -627,6 +653,26 @@ case "$verb $noun" in
         done
         echo "fake docker: no built-from for $image" >&2
         exit 1
+        ;;
+      # The command follows the image; an environment may be named check.
+      *"/nommie-deployer:"+([^ ])" check "*)
+        echo >> "$state/checks"
+        n=$(wc -l < "$state/checks")
+        if [ "${DOCKER_CHECK_BLOCK:-}" = "$n" ]; then
+          touch "$state/check-blocked"
+          exec sleep 60
+        fi
+        if [ "${DOCKER_CHECK_PRUNED:-}" = 1 ] && [ "$n" -eq 1 ]; then
+          rm -f "$state/pulled"
+          echo "docker: Error response from daemon: No such image" >&2
+          exit 125
+        fi
+        exits=(${DOCKER_CHECK_EXITS:-0})
+        if [ "$n" -gt ${#exits[@]} ]; then n=${#exits[@]}; fi
+        code=${exits[$((n - 1))]}
+        if [ "$code" = 3 ]; then printf '%s\n' "${DOCKER_CHECK_OUT:-}"; fi
+        if [ "$code" != 0 ]; then printf '%s\n' "${DOCKER_CHECK_ERR:-}" >&2; fi
+        exit "$code"
         ;;
       *" ask-site "*)
         echo "ASK-SITE-RUNNING"
@@ -1082,6 +1128,23 @@ func (e *engine) labels(service string) []string {
 	return strings.Fields(string(body))
 }
 
+// label is the last value a service's label was given, spaces and all, and
+// whether the service has the label.
+func (e *engine) label(service, key string) (string, bool) {
+	e.tb.Helper()
+	body, err := os.ReadFile(filepath.Join(e.state, "services", service+".labels"))
+	if err != nil {
+		return "", false
+	}
+	value, found := "", false
+	for _, line := range strings.Split(string(body), "\n") {
+		if k, v, ok := strings.Cut(line, "="); ok && k == key {
+			value, found = v, true
+		}
+	}
+	return value, found
+}
+
 // configEnv reads the environment the last `docker stack config` was run in.
 func (e *engine) configEnv() map[string]string {
 	e.tb.Helper()
@@ -1119,7 +1182,7 @@ type stage struct {
 var realScripts = []string{
 	"deploy", "deployer", "down", "lock", "values", "resume", "order", "pull-images",
 	"ask-registry", "ask-site", "poll", "status", "serves",
-	"environment-state", "dns-names", "list-tags", "highest-version",
+	"check", "environment-state", "stored-values", "dns-names", "list-tags", "highest-version",
 	"upstream",
 }
 

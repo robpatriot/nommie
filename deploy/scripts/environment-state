@@ -1,6 +1,8 @@
 # The questions deploy/scripts/deploy, deploy/scripts/deployer,
 # deploy/scripts/poll and deploy/scripts/status ask about an environment,
-# sourced by each with env_name set. No answer is never taken for
+# sourced by each with env_name set, as by deploy/scripts/check and
+# deploy/scripts/resume; and the copy of a hold that the admin page shows. No
+# answer is never taken for
 # "none": what may be absent is listed with a filter and compared in full,
 # since an inspection fails alike for a thing that is not there and for a
 # Docker that cannot be asked. Every function fails when Docker cannot be
@@ -26,6 +28,19 @@ listed() {
 # started_by prints the backend service's label nommie.started-by.
 started_by() {
   docker service inspect "$backend" --format '{{index .Spec.Labels "nommie.started-by"}}'
+}
+
+# held_for prints the backend service's label nommie.held-for, what a version
+# lacks that the poller held the environment for, or nothing when there is
+# none. The next deploy of the main stack removes the label.
+held_for() {
+  docker service inspect "$backend" --format '{{index .Spec.Labels "nommie.held-for"}}'
+}
+
+# update_state SERVICE prints the state of the service's last update and
+# Swarm's message, or nothing when it has none.
+update_state() {
+  docker service inspect "$1" --format '{{with .UpdateStatus}}{{.State}} {{.Message}}{{end}}'
 }
 
 # version_label prints the backend service's label nommie.version, the
@@ -137,4 +152,37 @@ SQL
   echo "psql ended with exit code $failed: $(tr '\n' ' ' <"$errors")${out//$'\n'/ }" >&2
   rm -f "$errors"
   return 1
+}
+
+# write_hold SQL [psql argument...] runs an update of the one row of
+# deploy_report, the admin page's copy of a hold, in Postgres's container, as
+# a deploy writes its report. It is given up after 10 seconds. It fails, with
+# the reason in one line on standard error, when it cannot, or when no deploy
+# has written the row.
+write_hold() {
+  local sql=$1 service=nommie-${env_name}_postgres deadline=$((SECONDS + 10)) left ids out failed=0
+  shift
+  ids=$(timeout 9 docker ps -q --filter "label=com.docker.swarm.service.name=$service" --filter status=running 2>&1) ||
+    { echo "Docker cannot list Postgres's containers: ${ids//$'\n'/ }" >&2; return 1; }
+  [ "$(wc -w <<<"$ids")" -eq 1 ] ||
+    { echo "$service has not exactly one running container on the daemon's host (${ids//$'\n'/ })" >&2; return 1; }
+  left=$((deadline - SECONDS))
+  ((left > 0)) || left=1
+  out=$(timeout "$left" docker exec -i "$ids" \
+    psql -X -q -A -t -v ON_ERROR_STOP=1 -U nommie -d nommie "$@" 2>&1 <<<"$sql") || failed=$?
+  if ((failed != 0)); then
+    echo "psql ended with exit code $failed: ${out//$'\n'/ }" >&2
+    return 1
+  fi
+  [ -n "$out" ] || { echo "no deploy has written a report" >&2; return 1; }
+}
+
+# store_hold VERSION REASON writes the hold for the admin page, and clear_hold
+# removes it. The labels are what holds an environment: these are a copy.
+store_hold() {
+  write_hold "UPDATE deploy_report SET held_at = now(), held_version = :'held_version', held_reason = :'held_reason' RETURNING 1;" \
+    -v held_version="$1" -v held_reason="$2"
+}
+clear_hold() {
+  write_hold "UPDATE deploy_report SET held_at = NULL, held_version = NULL, held_reason = NULL RETURNING 1;"
 }

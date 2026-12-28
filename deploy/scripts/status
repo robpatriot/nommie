@@ -23,7 +23,10 @@
 #                           checkout held; none without one, unknown when it
 #                           cannot be read, - when not deployed
 #   held:                   yes when deployed by a person, until
-#                           deploy/scripts/resume; no; - when not deployed
+#                           deploy/scripts/resume; "yes, <version> needs:
+#                           <what it lacks>" when the poller held it for a
+#                           stored value or a secret; no; - when not
+#                           deployed
 #   polling:                on, off, or not running when the poller
 #                           (deploy/scripts/poll) should run and does not
 #   highest:                the highest version the stored SITE_ACCEPTS
@@ -99,7 +102,12 @@ case $found in
     # A deploy from before the label was recorded has none.
     if recorded=$(version_label); then [ -n "$recorded" ] || recorded=unknown; else recorded=unknown; fi
     if by=$(started_by); then
-      if [ "$by" = automatic ]; then held=no; else held=yes; fi
+      if [ "$by" = automatic ]; then
+        held=no
+      else
+        held=yes
+        if reason=$(held_for) && [ -n "$reason" ]; then held="yes, $reason"; fi
+      fi
     fi
     if image=$(backend_image); then
       case $image in
