@@ -17,10 +17,11 @@ staging first:
 3. Start monitoring (`docs/monitoring.md`).
 4. From another machine on the host's network, see that Grafana's port
    refuses a connection.
-5. Reboot the host, and see that all three containers run. Docker Desktop
+5. Reboot the host, and see that all four containers run. Docker Desktop
    can show neither this nor the refusal.
 6. A week later, measure Loki's store, which decides its limit, under
-   "Agreed".
+   "Agreed", and read the size of Prometheus's store from the dashboard: at
+   that rate, do 180 days fit in its 10 GB?
 
 Grafana's purpose is to see what public staging does day to day, and to
 learn the stack. Readiness for a load test is configured later, and alerts
@@ -28,12 +29,23 @@ wait until there is a baseline to set them against.
 
 ## Agreed
 
-### Metrics
+### Metrics of the backend and Postgres
 
-Metrics are to be turned on. Grafana's own page, `/metrics`, is left on for
-that, and answers under any host name, so a scraper can reach it by the
-container's. What is gathered, and when, is not settled: the idea is under
-"Future ideas".
+What comes next. Prometheus runs, and collects from monitoring's own
+containers alone. The backend is to serve metrics that only it knows, such
+as open streams, response times and its database pool, and Postgres's are to
+come from an exporter. It can be built and tested on local staging.
+
+Two points are open:
+
+- **The network.** Prometheus would find each backend by Swarm's DNS name
+  `tasks.backend` rather than through the Docker socket. Monitoring's
+  containers are not on Swarm, so that needs a network of the site's which
+  they may join. No network of the site is attachable, and
+  `docs/adr/0072-each-service-shares-a-network-only-with-those-it-works-with.md`
+  rules out sharing one with monitoring.
+- **The Go metrics library,** `prometheus/client_golang` or OpenTelemetry,
+  chosen with tracing in view.
 
 ### A limit on the size of Loki's store
 
@@ -48,19 +60,14 @@ as well is decided from the measurement `docs/monitoring.md` asks for under
   stops goes unnoticed. The uptime check would fetch the public version
   endpoint, since `/healthz` and `/readyz` are private behind Caddy.
 - **Error reporting to a service** such as Sentry.
-- **Metrics and dashboards,** part of learning how the system scales. The
-  first load test is the natural point. In order, each working before the
-  next: Prometheus with its default scrapes and the Postgres exporter;
-  tracing, carrying the trace id into spans. Keep about six months of
-  each, logs included. The first alerts: the backend's
-  response time, and open streams growing faster than signed-in users,
-  which points to streams that are not being closed.
-  Prometheus would find each backend by Swarm's DNS name `tasks.backend`
-  rather than through the Docker socket. Monitoring's containers are not on
-  Swarm, so that needs a network of the site's which they may join, and no
-  network of the site is attachable. The Go metrics library,
-  `prometheus/client_golang` or OpenTelemetry, is chosen with tracing in
-  view.
+- **Tracing and the first alerts,** part of learning how the system scales.
+  The first load test is the natural point. Tracing carries the trace id
+  into spans. Keep about six months of traces and logs, as of metrics. The
+  first alerts: the backend's response time, and open streams growing faster
+  than signed-in users, which points to streams that are not being closed.
+- **Metrics of the host, the containers and Caddy.** The host's, disk space
+  and the age of the last backup among them, mean little on Docker Desktop,
+  so they wait for a public environment.
 - Each of these is an optional container, so a fault in one never stops a
   deploy: production must run without them.
 - **The logs of a deploy started by a person in Loki.** Alloy keeps the
@@ -87,6 +94,6 @@ as well is decided from the measurement `docs/monitoring.md` asks for under
   each method against an anchored pattern; Tecnativa's
   `docker-socket-proxy` matches by prefix, which is that trap.
   It waits until Alloy is to accept connections, as for traces. Until then
-  nothing but Loki can reach Alloy, and the proxy would be a third-party
-  image holding the same socket, which the poller holds directly in any
-  case.
+  only Loki and Prometheus share a network with Alloy, and the proxy would
+  be a third-party image holding the same socket, which the poller holds
+  directly in any case.

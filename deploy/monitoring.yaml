@@ -1,15 +1,18 @@
 # Monitoring, a Docker Compose project of its own for each environment,
 # nommie-<environment>-monitoring: Loki keeps the logs of the environment's
 # containers, Alloy reads them through the host's Docker and sends them to
-# Loki, and Grafana shows them. Start it only with deploy/scripts/monitoring;
+# Loki, Prometheus keeps the numbers monitoring's containers give of
+# themselves, and Grafana shows both. Start it only with deploy/scripts/monitoring;
 # no site deploy starts, waits for or checks it. Not a Swarm stack, because
 # Swarm cannot publish a port on loopback alone, which is how Grafana is
 # reached.
 #
 # Read from the environment: STACK, the environment's main stack,
 # GRAFANA_PORT, the images, each configuration file's contents (LOKI_CONFIG,
-# ALLOY_CONFIG, GRAFANA_CONFIG, GRAFANA_DATASOURCES), and a hash of what each
-# service reads (LOKI_CONFIG_HASH, ALLOY_CONFIG_HASH, GRAFANA_CONFIG_HASH).
+# ALLOY_CONFIG, PROMETHEUS_CONFIG, GRAFANA_CONFIG, GRAFANA_DATASOURCES,
+# GRAFANA_DASHBOARDS, GRAFANA_DASHBOARD_MONITORING), and a hash of what each
+# service reads (LOKI_CONFIG_HASH, ALLOY_CONFIG_HASH, PROMETHEUS_CONFIG_HASH,
+# GRAFANA_CONFIG_HASH).
 #
 # The contents come through the environment because the deployer's files are
 # in its own container, where the host's Docker could not mount them from.
@@ -112,6 +115,44 @@ services:
           pids: 200
     logging: *logging
 
+  prometheus:
+    # Runs as user nobody, which owns /prometheus in the image, and so a new
+    # volume mounted there.
+    image: ${PROMETHEUS_IMAGE:?}
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --storage.tsdb.path=/prometheus
+      # Whichever comes first. The size keeps a fault that makes series
+      # without end from filling the disk Postgres writes to.
+      - --storage.tsdb.retention.time=180d
+      - --storage.tsdb.retention.size=10GB
+      # Alloy sends its own numbers rather than open a port to be asked.
+      - --web.enable-remote-write-receiver
+    labels:
+      nommie.config: ${PROMETHEUS_CONFIG_HASH:?}
+    configs:
+      - source: prometheus
+        target: /etc/prometheus/prometheus.yaml
+    volumes:
+      - prometheus-data:/prometheus
+    networks: [loki, default]
+    restart: unless-stopped
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      # A start reads back the numbers not yet written to a block.
+      start_period: 60s
+      start_interval: 1s
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          pids: 200
+    logging: *logging
+
   grafana:
     # Runs as user 472, which owns /var/lib/grafana in the image, and so a
     # new volume mounted there. Not a -slim tag, which lacks the Loki
@@ -127,6 +168,10 @@ services:
         target: /etc/grafana/grafana.ini
       - source: grafana-datasources
         target: /etc/grafana/provisioning/datasources/loki.yaml
+      - source: grafana-dashboards
+        target: /etc/grafana/provisioning/dashboards/nommie.yaml
+      - source: grafana-dashboard-monitoring
+        target: /etc/grafana/dashboards/monitoring.json
     volumes:
       # Grafana's own database: dashboards made by hand.
       - grafana-data:/var/lib/grafana
@@ -154,12 +199,12 @@ services:
     logging: *logging
 
 networks:
-  # Loki and Alloy alone. Nothing signs in to Loki, so its networks are its
-  # guard: both are internal, which leaves Loki and Alloy no way out of
-  # Docker.
+  # Alloy, and Loki and Prometheus, which it writes to. Nothing signs in to
+  # those two, so their networks are their guard: both are internal, which
+  # leaves all three no way out of Docker.
   default:
     internal: true
-  # Grafana and Loki alone.
+  # Grafana, and Loki and Prometheus, which it reads from. Never Alloy.
   loki:
     internal: true
   # Grafana alone, and not internal: Docker publishes no port of a container
@@ -171,12 +216,19 @@ configs:
     environment: LOKI_CONFIG
   alloy:
     environment: ALLOY_CONFIG
+  prometheus:
+    environment: PROMETHEUS_CONFIG
   grafana:
     environment: GRAFANA_CONFIG
   grafana-datasources:
     environment: GRAFANA_DATASOURCES
+  grafana-dashboards:
+    environment: GRAFANA_DASHBOARDS
+  grafana-dashboard-monitoring:
+    environment: GRAFANA_DASHBOARD_MONITORING
 
 volumes:
   loki-data:
   alloy-data:
+  prometheus-data:
   grafana-data:
