@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Monitoring of one environment: Loki, which keeps the logs of the
 # environment's containers, Alloy, which reads them through the host's
-# Docker and sends them to Loki, and Grafana, which shows them. It is a
-# Docker Compose project of its own, nommie-<environment>-monitoring
+# Docker and sends them to Loki, Prometheus, which keeps the numbers these
+# four give of themselves, and Grafana, which shows both. It is a Docker
+# Compose project of its own, nommie-<environment>-monitoring
 # (monitoring.yaml), and optional: no site deploy starts, waits for or checks
 # it, and the site runs the same without it. This command alone starts,
 # updates and removes it.
@@ -12,12 +13,12 @@
 #   deploy/scripts/monitoring <environment> logs <service>|<LogQL> [logcli flags]
 #
 # up     starts the project, or updates it to this checkout's files, pulling
-#        an image the host does not hold, and waits until Loki, Alloy and
-#        Grafana are ready. Run again with nothing changed, it replaces
+#        an image the host does not hold, and waits until all four are
+#        ready. Run again with nothing changed, it replaces
 #        nothing. When a container is not ready in time it prints the end of
 #        its log, and leaves it: down and then up starts afresh.
 # down   removes the project's containers and networks and keeps its
-#        volumes, so that the logs are there at the next up.
+#        volumes, so that the logs and numbers are there at the next up.
 # logs   prints the lines of a service, such as backend, or of a LogQL query,
 #        an argument that begins with {, taken as written. Every later
 #        argument goes to `logcli query` unchanged: --since, --limit,
@@ -91,20 +92,28 @@ up() {
   esac
   LOKI_IMAGE=$(scripts/upstream loki)
   ALLOY_IMAGE=$(scripts/upstream alloy)
+  PROMETHEUS_IMAGE=$(scripts/upstream prometheus)
   GRAFANA_IMAGE=$(scripts/upstream grafana)
   # Each configuration file reaches its container through a variable, and a
   # hash of a service's files, in a label, has Compose replace that service
-  # and no other when one changes.
+  # and no other when one changes. Linux allows one variable 128 KiB: a
+  # larger file, which only a dashboard could be, stops up.
   LOKI_CONFIG=$(<loki-config.yaml)
   ALLOY_CONFIG=$(<alloy-config.alloy)
+  PROMETHEUS_CONFIG=$(<prometheus.yaml)
   GRAFANA_CONFIG=$(<grafana.ini)
   GRAFANA_DATASOURCES=$(<grafana-datasources.yaml)
+  GRAFANA_DASHBOARDS=$(<grafana-dashboards.yaml)
+  GRAFANA_DASHBOARD_MONITORING=$(<grafana-dashboard-monitoring.json)
   LOKI_CONFIG_HASH=$(sha256sum loki-config.yaml | sha256sum | cut -c1-12)
   ALLOY_CONFIG_HASH=$(sha256sum alloy-config.alloy | sha256sum | cut -c1-12)
-  GRAFANA_CONFIG_HASH=$(sha256sum grafana.ini grafana-datasources.yaml | sha256sum | cut -c1-12)
-  export GRAFANA_PORT LOKI_IMAGE ALLOY_IMAGE GRAFANA_IMAGE
-  export LOKI_CONFIG ALLOY_CONFIG GRAFANA_CONFIG GRAFANA_DATASOURCES
-  export LOKI_CONFIG_HASH ALLOY_CONFIG_HASH GRAFANA_CONFIG_HASH
+  PROMETHEUS_CONFIG_HASH=$(sha256sum prometheus.yaml | sha256sum | cut -c1-12)
+  GRAFANA_CONFIG_HASH=$(sha256sum grafana.ini grafana-datasources.yaml \
+    grafana-dashboards.yaml grafana-dashboard-monitoring.json | sha256sum | cut -c1-12)
+  export GRAFANA_PORT LOKI_IMAGE ALLOY_IMAGE PROMETHEUS_IMAGE GRAFANA_IMAGE
+  export LOKI_CONFIG ALLOY_CONFIG PROMETHEUS_CONFIG GRAFANA_CONFIG
+  export GRAFANA_DATASOURCES GRAFANA_DASHBOARDS GRAFANA_DASHBOARD_MONITORING
+  export LOKI_CONFIG_HASH ALLOY_CONFIG_HASH PROMETHEUS_CONFIG_HASH GRAFANA_CONFIG_HASH
   if ! docker compose --progress quiet --project-name "$project" --file monitoring.yaml \
     up --detach --wait --wait-timeout "$UP_TIMEOUT" --remove-orphans; then
     log "$project did not come up"

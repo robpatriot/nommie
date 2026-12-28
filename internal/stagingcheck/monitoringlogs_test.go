@@ -177,7 +177,7 @@ func TestMonitoringEveryServiceHasLines(t *testing.T) {
 	// own container is asked before Loki is.
 	stacks := map[string]string{
 		"postgres": "nommie-local", "backend": "nommie-local", "caddy": "nommie-local", "fakeidp": "nommie-local",
-		monAlloy: monProject, monGrafana: monProject,
+		monAlloy: monProject, monPrometheus: monProject, monGrafana: monProject,
 	}
 	if strings.TrimSpace(mustDocker(t, "logs", monContainer(t, monLoki))) != "" {
 		stacks[monLoki] = monProject
@@ -281,6 +281,11 @@ func TestMonitoringNoLineFromOutsideTheEnvironmentArrives(t *testing.T) {
 	if r := runMonitoring(t, 5*time.Minute, other, "up"); r.code != 0 {
 		t.Fatalf("%s up exited %d:\n%s", other, r.code, r.all())
 	}
+	// This up was on empty volumes, so what a first one leaves is read here,
+	// on the port of an environment with none of its own.
+	collected := time.Now().Add(90 * time.Second)
+	requireMonitoringDashboard(t, onPort("3003"))
+	defer requireFourJobsUp(t, collected, onPort("3003"))
 	// The control: it writes lines.
 	if strings.TrimSpace(mustDocker(t, "logs", containerOf(t, projectOf(other), monGrafana))) == "" {
 		t.Fatalf("Grafana of %s has written no line", other)

@@ -1,11 +1,11 @@
 # 60. Monitoring runs apart from the site, and no site deploy runs it
 
 Status: accepted, on 2026-12-19; amended on 2026-12-21; amended on
-2026-12-26
+2026-12-26; amended on 2026-12-27
 
 ## Context
-Alloy gathers logs into Loki and Grafana shows them, and later metrics will
-join them. Production must be able to run without any of
+Alloy gathers logs into Loki, Prometheus collects metrics, and Grafana shows
+both. Production must be able to run without any of
 it, and a fault in monitoring, such as a bad configuration or an image
 that cannot be pulled, must never fail or delay a deploy of the site. A
 Swarm stack cannot leave out a service it names.

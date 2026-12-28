@@ -15,7 +15,7 @@ import (
 )
 
 // upstreamNames are the stages deploy/Dockerfile.upstream holds.
-var upstreamNames = []string{"postgres", "loki", "alloy", "grafana", "logcli", "golang", "trivy"}
+var upstreamNames = []string{"postgres", "loki", "alloy", "prometheus", "grafana", "logcli", "golang", "trivy"}
 
 // taggedAndPinned is a reference with both a tag and a digest.
 var taggedAndPinned = regexp.MustCompile(`^[^@\s]+:[A-Za-z0-9_][A-Za-z0-9_.-]*@sha256:[0-9a-f]{64}$`)
@@ -162,6 +162,8 @@ func renderImages(t *testing.T, file string, images map[string]string) (names []
 		"STACK=nommie-check", "DEPLOY_ENVIRONMENT=check", "POLLER_REPLICAS=0",
 		"LOKI_CONFIG=check", "ALLOY_CONFIG=check", "GRAFANA_CONFIG=check", "GRAFANA_DATASOURCES=check",
 		"LOKI_CONFIG_HASH=check", "ALLOY_CONFIG_HASH=check", "GRAFANA_CONFIG_HASH=check",
+		"PROMETHEUS_CONFIG=check", "PROMETHEUS_CONFIG_HASH=check",
+		"GRAFANA_DASHBOARDS=check", "GRAFANA_DASHBOARD_MONITORING=check",
 		"GRAFANA_PORT=3003", "EDGE_SUBNET=192.0.2.0/24")
 	for name, value := range images {
 		cmd.Env = append(cmd.Env, name+"="+value)
@@ -189,7 +191,9 @@ func TestStacksNameTheListsImages(t *testing.T) {
 	}{
 		{"postgres.yaml", map[string]string{"POSTGRES_IMAGE": "postgres"}},
 		{"stack.yaml", map[string]string{}},
-		{"monitoring.yaml", map[string]string{"LOKI_IMAGE": "loki", "ALLOY_IMAGE": "alloy", "GRAFANA_IMAGE": "grafana"}},
+		{"monitoring.yaml", map[string]string{
+			"LOKI_IMAGE": "loki", "ALLOY_IMAGE": "alloy", "PROMETHEUS_IMAGE": "prometheus", "GRAFANA_IMAGE": "grafana",
+		}},
 	} {
 		t.Run(tc.file, func(t *testing.T) {
 			t.Parallel()

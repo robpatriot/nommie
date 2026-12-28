@@ -501,7 +501,7 @@ jobs:
       # still running, and pulls again any that failed. Their output is
       # discarded so that the step does not wait on it.
       - run: |
-          for name in loki alloy grafana logcli; do
+          for name in loki alloy prometheus grafana logcli; do
             nohup docker pull --quiet "$(deploy/scripts/upstream "$name")" >/dev/null 2>&1 &
           done
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0

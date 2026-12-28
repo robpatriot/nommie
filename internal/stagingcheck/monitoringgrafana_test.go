@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -130,23 +131,32 @@ func dataSources(t *testing.T) []frontendSource {
 	return sources
 }
 
-func TestMonitoringGrafanaHasOneDataSourceItsPagesCannotEdit(t *testing.T) {
+func TestMonitoringGrafanaHasTwoDataSourcesItsPagesCannotEdit(t *testing.T) {
 	monUp(t)
 	sources := dataSources(t)
-	if len(sources) != 1 {
-		t.Fatalf("Grafana's data sources are %+v, want Loki alone", sources)
+	if len(sources) != 2 {
+		t.Fatalf("Grafana's data sources are %+v, want Loki and Prometheus alone", sources)
 	}
+	slices.SortFunc(sources, func(a, b frontendSource) int { return strings.Compare(a.Name, b.Name) })
 	if s := sources[0]; s.Name != "Loki" || s.Type != "loki" || !s.IsDefault || !s.ReadOnly {
 		t.Errorf("the data source is %+v, want Loki, of type loki, the default and read-only", s)
 	}
+	if s := sources[1]; s.Name != "Prometheus" || s.UID != "prometheus" || s.Type != "prometheus" || s.IsDefault || !s.ReadOnly {
+		t.Errorf("the data source is %+v, want Prometheus, with the uid prometheus, read-only and not the default", s)
+	}
 
 	visitor := newClient(nil)
-	change := `{"name":"Loki","type":"loki","access":"proxy","url":"http://elsewhere:3100"}`
-	if status, body := grafanaDo(t, visitor, http.MethodPut, "/api/datasources/uid/loki", change); status != http.StatusForbidden {
-		t.Errorf("changing the data source answered %d, want 403:\n%s", status, body)
-	}
-	if status, body := grafanaDo(t, visitor, http.MethodDelete, "/api/datasources/uid/loki", ""); status != http.StatusForbidden {
-		t.Errorf("deleting the data source answered %d, want 403:\n%s", status, body)
+	for uid, change := range map[string]string{
+		"loki":       `{"name":"Loki","type":"loki","access":"proxy","url":"http://elsewhere:3100"}`,
+		"prometheus": `{"name":"Prometheus","type":"prometheus","access":"proxy","url":"http://elsewhere:9090"}`,
+	} {
+		path := "/api/datasources/uid/" + uid
+		if status, body := grafanaDo(t, visitor, http.MethodPut, path, change); status != http.StatusForbidden {
+			t.Errorf("changing the data source %s answered %d, want 403:\n%s", uid, status, body)
+		}
+		if status, body := grafanaDo(t, visitor, http.MethodDelete, path, ""); status != http.StatusForbidden {
+			t.Errorf("deleting the data source %s answered %d, want 403:\n%s", uid, status, body)
+		}
 	}
 }
 
@@ -256,12 +266,15 @@ func TestMonitoringGrafanaRefusesToDeleteOrWriteThroughLoki(t *testing.T) {
 	}
 	// The proxy's path by the data source's number, which Grafana may refuse
 	// in any way.
-	if sources := dataSources(t); len(sources) == 1 {
-		byID := "/api/datasources/proxy/" + strconv.Itoa(sources[0].ID)
-		for path, body := range map[string]string{deletePath: "", "/loki/api/v1/push": push} {
-			if status, reply := grafanaDo(t, visitor, http.MethodPost, byID+path, body); status < 300 {
-				t.Errorf("POST %s%s answered %d, want a refusal:\n%s", byID, path, status, reply)
-			}
+	sources := dataSources(t)
+	loki := slices.IndexFunc(sources, func(s frontendSource) bool { return s.UID == "loki" })
+	if loki < 0 {
+		t.Fatalf("Grafana has no data source with the uid loki: %+v", sources)
+	}
+	byID := "/api/datasources/proxy/" + strconv.Itoa(sources[loki].ID)
+	for path, body := range map[string]string{deletePath: "", "/loki/api/v1/push": push} {
+		if status, reply := grafanaDo(t, visitor, http.MethodPost, byID+path, body); status < 300 {
+			t.Errorf("POST %s%s answered %d, want a refusal:\n%s", byID, path, status, reply)
 		}
 	}
 
