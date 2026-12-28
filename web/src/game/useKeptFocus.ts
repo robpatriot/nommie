@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { focusIsFree } from "../app/focus";
 import type { RoomAction } from "../live/roomActions";
 
 /**
@@ -37,7 +38,7 @@ export function useKeptFocus(action: RoomAction | null): {
   }, []);
 
   useEffect(() => {
-    if (nothingFocused()) heading.current?.focus({ preventScroll: true });
+    if (focusIsFree()) heading.current?.focus({ preventScroll: true });
   }, []);
 
   const inHand = action !== null;
@@ -45,7 +46,7 @@ export function useKeptFocus(action: RoomAction | null): {
   useEffect(() => {
     const ended = wasInHand.current && !inHand;
     wasInHand.current = inHand;
-    if (!ended || !last.current || !nothingFocused()) return;
+    if (!ended || !last.current || !focusIsFree()) return;
     if (last.current.isConnected && !last.current.matches(":disabled")) {
       last.current.focus({ preventScroll: true });
     } else {
@@ -54,8 +55,4 @@ export function useKeptFocus(action: RoomAction | null): {
   }, [inHand]);
 
   return { page, heading };
-}
-
-function nothingFocused(): boolean {
-  return !document.activeElement || document.activeElement === document.body;
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "use-intl";
+import { focusIsFree } from "../app/focus";
 import type { Card, Trump } from "../gen/nommie/v1/game_pb";
 import { cardKey, sameCard, trumpSuit } from "./cards";
 import type { PendingMove } from "../live/pendingMove";
@@ -78,10 +79,7 @@ export function Table({
   const handList = useRef<HTMLUListElement>(null);
   const canChoose = playable !== null;
   useEffect(() => {
-    if (
-      canChoose &&
-      (!document.activeElement || document.activeElement === document.body)
-    ) {
+    if (canChoose && focusIsFree()) {
       handList.current?.querySelector<HTMLElement>("button")?.focus();
     }
   }, [canChoose]);
