@@ -38,7 +38,8 @@
       "spoken": "Partie suivante, {count} en attente"
     },
     "settings": "Paramètres",
-    "history": "Historique"
+    "history": "Historique",
+    "stats": "Statistiques"
   },
   "notFound": {
     "title": "Page introuvable",
@@ -614,6 +615,71 @@
     "row": {
       "view": "Voir la partie",
       "winner": "Gagnant"
+    }
+  },
+  "stats": {
+    "kicker": "Statistiques",
+    "title": "Ce que les cartes ont à dire.",
+    "description": "D’après toutes les parties terminées. Les parties en cours ne comptent pas encore.",
+    "empty": "Aucune partie n’est encore terminée. Terminez-en une et elle apparaîtra ici.",
+    "totals": {
+      "games": {
+        "label": "Parties",
+        "description": "Terminées"
+      },
+      "rounds": {
+        "label": "Manches",
+        "description": "Jouées"
+      },
+      "tricks": {
+        "label": "Plis",
+        "description": "Remportés"
+      }
+    },
+    "everyoneElse": "Les autres",
+    "you": "Vous",
+    "percent": "{value} %",
+    "of": "sur {count, number}",
+    "notEnough": "Pas encore assez",
+    "play": {
+      "title": "Comment ça se joue",
+      "note": "À quelle fréquence les contrats sont réussis. Les manches où un joueur IA a aidé ne comptent pas.",
+      "bidsMade": "Contrats réussis",
+      "winningScore": "Score gagnant moyen",
+      "halfway": "En tête à mi-parcours",
+      "goOnToWin": "finissent par gagner",
+      "byBid": "Selon le contrat",
+      "bid": "Contrat",
+      "orMore": "{bid} ou plus",
+      "byHandSize": "Selon la taille de la main",
+      "cards": "Cartes",
+      "biddingLast": "Parler en dernier",
+      "seat": "Place",
+      "dealer": "Donneur",
+      "otherSeats": "Autres places",
+      "trumpsChosen": "Atouts choisis",
+      "madeAfterChoosing": "Contrat réussi après le choix",
+      "trump": "Atout"
+    },
+    "records": {
+      "title": "Records",
+      "highestScore": "Meilleur score",
+      "longestRun": "Plus longue série de contrats réussis",
+      "highestBid": "Plus haut contrat réussi",
+      "biggestWin": "Plus large victoire",
+      "biggestComeback": "Plus belle remontée",
+      "points": "{value, plural, one {# point} other {# points}}",
+      "bids": "{value, plural, one {# contrat} other {# contrats}}",
+      "holder": "{name}, <time>{date}</time>"
+    },
+    "ai": {
+      "title": "Les joueurs IA",
+      "picked": "des places confiées aux joueurs IA",
+      "score": "Score moyen",
+      "won": "Gagnées",
+      "bidsMade": "Contrats réussis",
+      "result": "Résultat",
+      "beaten": "Battu par des humains"
     }
   },
   "admin": {

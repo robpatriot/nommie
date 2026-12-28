@@ -41,6 +41,8 @@ export function Header() {
     here = t("settings");
   } else if (matchRoute({ to: "/history" }) !== false) {
     here = t("history");
+  } else if (matchRoute({ to: "/stats" }) !== false) {
+    here = t("stats");
   } else if (matchRoute({ to: "/guide" }) !== false) {
     here = t("brand.guide");
   } else if (
@@ -124,6 +126,11 @@ function BrandMenu({
               {t("header.history")}
             </Link>
           </li>
+          <li>
+            <Link to="/stats" className={styles.item} onClick={close}>
+              {t("header.stats")}
+            </Link>
+          </li>
           {user.admin && (
             <li>
               {/* Current at every address under /admin; the route leads on to the users. */}
@@ -140,7 +147,8 @@ function BrandMenu({
 
 /**
  * "Lobby / Game 12" in the game room, "Lobby / Settings" in the settings,
- * "Lobby / History" in the history, "Lobby / Guide" in the guide,
+ * "Lobby / History" in the history, "Lobby / Stats" on the stats page,
+ * "Lobby / Guide" in the guide,
  * "Lobby / Admin" on the admin pages. Where it does not fit its box, the
  * wrap hides it from the eye, and a measurement makes it inert and hidden
  * from assistive technology, so Tab and screen readers pass it by.

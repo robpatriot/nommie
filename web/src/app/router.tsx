@@ -15,6 +15,7 @@ import { HistoryPage } from "../history/HistoryPage";
 import { LobbyPage } from "../lobby/LobbyPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { SettingsPage } from "../settings/SettingsPage";
+import { StatsPage } from "../stats/StatsPage";
 import { Root } from "./Root";
 
 const rootRoute = createRootRoute({
@@ -47,6 +48,12 @@ const historyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/history",
   component: HistoryPage,
+});
+
+const statsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/stats",
+  component: StatsPage,
 });
 
 const guideRoute = createRoute({
@@ -108,6 +115,7 @@ const routeTree = rootRoute.addChildren([
   gameRoute,
   settingsRoute,
   historyRoute,
+  statsRoute,
   guideRoute,
   adminRoute,
   adminUsersRoute,

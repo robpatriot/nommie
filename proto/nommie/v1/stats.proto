@@ -1,0 +1,131 @@
+syntax = "proto3";
+
+package nommie.v1;
+
+import "google/protobuf/timestamp.proto";
+import "nommie/v1/game.proto";
+
+// StatsService answers what the stats page shows.
+service StatsService {
+  // GetStats returns the figures drawn from every finished game, as the
+  // caller sees them: their own are apart from everyone else's.
+  rpc GetStats(GetStatsRequest) returns (GetStatsResponse);
+}
+
+message GetStatsRequest {}
+
+// GetStatsResponse holds counts and no percentages, so that the page can say
+// how many instances a figure comes from.
+//
+// A person's figures count only the rounds in which they made every move of
+// their seat themselves. "A person's game" is one in which those are more
+// than half of the rounds.
+message GetStatsResponse {
+  // Every finished game, locked ones included. Every other figure is of
+  // these games.
+  int32 games = 1;
+  int32 rounds = 2;
+  // The tricks of every seat.
+  int32 tricks = 3;
+
+  // How often people made their bid.
+  ComparedTally bids_made = 4;
+  // The same for each bid, from 0 to 13.
+  repeated BidStats by_bid = 5;
+  // The same for each hand size, smallest first.
+  repeated HandSizeStats by_hand_size = 6;
+  // The same when they dealt, and so bid last, and when they did not.
+  ComparedTally dealer = 7;
+  ComparedTally not_dealer = 8;
+  // Every choice of trump.
+  repeated TrumpStats trumps = 9;
+
+  // The winning score of each game, whoever won.
+  Mean winning_score = 10;
+  // How often the sole leader after half the rounds won. A game with no sole
+  // leader then is not counted.
+  Tally halfway_leader = 11;
+
+  StatsRecords records = 12;
+  // Every AI player a host may choose, in the order to offer them.
+  repeated AiPlayerStats ai_players = 13;
+}
+
+// Tally is how many of a number of instances something was true of.
+message Tally {
+  int32 count = 1;
+  int32 of = 2;
+}
+
+// ComparedTally is a figure for the caller and for every other person. No
+// instance is in both.
+message ComparedTally {
+  Tally others = 1;
+  Tally caller = 2;
+}
+
+// Mean is a total over a number of instances.
+message Mean {
+  int64 total = 1;
+  int32 count = 2;
+}
+
+message BidStats {
+  int32 bid = 1;
+  ComparedTally made = 2;
+}
+
+message HandSizeStats {
+  int32 cards = 1;
+  ComparedTally made = 2;
+}
+
+message TrumpStats {
+  Trump trump = 1;
+  // How many of all the choices people made were this one.
+  ComparedTally chosen = 2;
+  // How often the person who chose it made their bid.
+  ComparedTally made = 3;
+}
+
+// StatsRecords holds what people have done best. One nobody holds is unset.
+message StatsRecords {
+  StatsRecord highest_score = 1;
+  // Bids made in consecutive rounds of one game.
+  StatsRecord longest_run = 2;
+  // The highest bid that was made.
+  StatsRecord highest_bid = 3;
+  // The most points between a sole winner and second place.
+  StatsRecord biggest_win = 4;
+  // The most points a winner was behind the leader after any round.
+  StatsRecord biggest_comeback = 5;
+}
+
+// StatsRecord is a record and who holds it. It does not name the game, which
+// may be locked.
+message StatsRecord {
+  int64 user_id = 1;
+  string display_name = 2;
+  int32 value = 3;
+  // When the game ended.
+  google.protobuf.Timestamp ended_at = 4;
+}
+
+// AiPlayerStats is how one AI personality is chosen and how it does. AI
+// players standing in for a person are not counted.
+message AiPlayerStats {
+  string personality = 1;
+  // The personality as people read it.
+  string name = 2;
+  // The current version. Everything but picked is of this version alone.
+  AiVersion version = 3;
+  // How many of the seats given to AI players it filled, at any version.
+  Tally picked = 4;
+  // Its final score in each game.
+  Mean score = 5;
+  Tally won = 6;
+  Tally bids_made = 7;
+  // How often a person finished above it, over each pairing of a person's
+  // game with a seat it held. A level score is not above.
+  ComparedTally beaten = 8;
+}

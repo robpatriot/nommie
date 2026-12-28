@@ -121,7 +121,7 @@ describe("the brand's menu items", () => {
       "link",
     );
 
-  it("are Lobby, Guide and History, in that order, for anyone else", async () => {
+  it("are Lobby, Guide, History and Stats, in that order, for anyone else", async () => {
     const s = setup("/", false);
     await s.load();
     fireEvent.click(brandButton());
@@ -129,10 +129,11 @@ describe("the brand's menu items", () => {
       t("header.brand.lobby"),
       t("header.brand.guide"),
       t("header.history"),
+      t("header.stats"),
     ]);
   });
 
-  it("are Lobby, Guide, History and Admin, in that order, for an admin", async () => {
+  it("are Lobby, Guide, History, Stats and Admin, in that order, for an admin", async () => {
     const s = setup("/", true);
     await s.load();
     fireEvent.click(brandButton());
@@ -140,6 +141,7 @@ describe("the brand's menu items", () => {
       t("header.brand.lobby"),
       t("header.brand.guide"),
       t("header.history"),
+      t("header.stats"),
       t("header.brand.admin"),
     ]);
   });

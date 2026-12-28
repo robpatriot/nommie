@@ -9,6 +9,7 @@ import type { DescMessage, MessageShape } from "@bufbuild/protobuf";
 import { AdminService } from "../gen/nommie/v1/admin_pb";
 import { GameService } from "../gen/nommie/v1/game_service_pb";
 import { LobbyService } from "../gen/nommie/v1/lobby_pb";
+import { StatsService } from "../gen/nommie/v1/stats_pb";
 import { UserService } from "../gen/nommie/v1/user_pb";
 import { COMPATIBILITY } from "../gen/compatibility";
 import { ApiError, toApiError } from "./apiError";
@@ -22,6 +23,7 @@ export interface Api {
   readonly game: Client<typeof GameService>;
   readonly lobby: Client<typeof LobbyService>;
   readonly admin: Client<typeof AdminService>;
+  readonly stats: Client<typeof StatsService>;
 }
 
 export interface ApiOptions {
@@ -106,6 +108,7 @@ export function createApi({
     game: createClient(GameService, traced),
     lobby: createClient(LobbyService, traced),
     admin: createClient(AdminService, traced),
+    stats: createClient(StatsService, traced),
   };
 }
 

@@ -77,6 +77,7 @@ type Games interface {
 	Version(ctx context.Context, id storage.GameID) (int64, error)
 	WaitingGames(ctx context.Context, player engine.PlayerID) ([]storage.GameID, error)
 	FinishedGames(ctx context.Context, player engine.PlayerID, after *storage.FinishedAfter, limit int) ([]storage.FinishedGame, error)
+	PlayedGames(ctx context.Context) ([]storage.PlayedGame, error)
 }
 
 // A Notifier carries the news that a game or an account changed to every
@@ -165,6 +166,7 @@ func NewHandler(cfg Config) http.Handler {
 	}
 	calls.Handle(nommiev1connect.NewGameServiceHandler(games, options))
 	calls.Handle(nommiev1connect.NewLobbyServiceHandler(lobbyService{hub: cfg.Lobby, games: cfg.Games}, options))
+	calls.Handle(nommiev1connect.NewStatsServiceHandler(statsService{games: cfg.Games}, options))
 	admins := adminService{admin: cfg.Admin, notifier: cfg.Notifier, log: cfg.Log}
 	calls.Handle(nommiev1connect.NewAdminServiceHandler(admins, options))
 	callLimit := ratelimit.NewByAddress(cfg.Log, cfg.Limits.Calls, cfg.Proxies)

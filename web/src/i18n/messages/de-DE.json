@@ -38,7 +38,8 @@
       "spoken": "Nächstes Spiel, {count} warten"
     },
     "settings": "Einstellungen",
-    "history": "Verlauf"
+    "history": "Verlauf",
+    "stats": "Statistik"
   },
   "notFound": {
     "title": "Seite nicht gefunden",
@@ -614,6 +615,71 @@
     "row": {
       "view": "Spiel ansehen",
       "winner": "Sieger"
+    }
+  },
+  "stats": {
+    "kicker": "Statistik",
+    "title": "Was die Karten zu erzählen haben.",
+    "description": "Aus allen beendeten Spielen. Laufende Spiele zählen noch nicht.",
+    "empty": "Noch ist kein Spiel beendet. Beende eines, dann erscheint es hier.",
+    "totals": {
+      "games": {
+        "label": "Spiele",
+        "description": "Beendet"
+      },
+      "rounds": {
+        "label": "Runden",
+        "description": "Gespielt"
+      },
+      "tricks": {
+        "label": "Stiche",
+        "description": "Gemacht"
+      }
+    },
+    "everyoneElse": "Alle anderen",
+    "you": "Du",
+    "percent": "{value} %",
+    "of": "von {count, number}",
+    "notEnough": "Noch zu wenig",
+    "play": {
+      "title": "So läuft es",
+      "note": "Wie oft Ansagen erfüllt werden. Runden, in denen ein KI-Spieler ausgeholfen hat, zählen nicht.",
+      "bidsMade": "Ansagen erfüllt",
+      "winningScore": "Siegpunkte im Schnitt",
+      "halfway": "Zur Halbzeit vorn",
+      "goOnToWin": "gewinnen am Ende",
+      "byBid": "Nach Ansage",
+      "bid": "Ansage",
+      "orMore": "{bid} oder mehr",
+      "byHandSize": "Nach Handgröße",
+      "cards": "Karten",
+      "biddingLast": "Zuletzt ansagen",
+      "seat": "Platz",
+      "dealer": "Geber",
+      "otherSeats": "Andere Plätze",
+      "trumpsChosen": "Gewählte Trümpfe",
+      "madeAfterChoosing": "Ansage erfüllt nach Trumpfwahl",
+      "trump": "Trumpf"
+    },
+    "records": {
+      "title": "Rekorde",
+      "highestScore": "Höchste Punktzahl",
+      "longestRun": "Längste Serie erfüllter Ansagen",
+      "highestBid": "Höchste erfüllte Ansage",
+      "biggestWin": "Höchster Sieg",
+      "biggestComeback": "Größte Aufholjagd",
+      "points": "{value, plural, one {# Punkt} other {# Punkte}}",
+      "bids": "{value, plural, one {# Ansage} other {# Ansagen}}",
+      "holder": "{name}, <time>{date}</time>"
+    },
+    "ai": {
+      "title": "Die KI-Spieler",
+      "picked": "der Plätze, die an KI-Spieler gingen",
+      "score": "Punkte im Schnitt",
+      "won": "Gewonnen",
+      "bidsMade": "Ansagen erfüllt",
+      "result": "Ergebnis",
+      "beaten": "Von Menschen geschlagen"
     }
   },
   "admin": {

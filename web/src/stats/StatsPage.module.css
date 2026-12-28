@@ -1,0 +1,269 @@
+/* A column of at most the page's width, which scrolls with the page. */
+.page {
+  display: grid;
+  gap: var(--space-6);
+  align-content: start;
+  width: min(100%, var(--page-width));
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-4);
+}
+
+.hero {
+  composes: hero from "../styles/hero.module.css";
+}
+
+.intro {
+  composes: part heading from "../styles/hero.module.css";
+}
+
+.aside {
+  composes: part from "../styles/hero.module.css";
+}
+
+.kicker {
+  composes: kicker from "../styles/hero.module.css";
+}
+
+.title {
+  composes: title from "../styles/hero.module.css";
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.totals {
+  composes: stats from "../styles/hero.module.css";
+}
+
+.total {
+  composes: stat from "../styles/hero.module.css";
+}
+
+.totalLabel {
+  composes: statLabel from "../styles/hero.module.css";
+}
+
+.totalFigure {
+  composes: figure from "../styles/hero.module.css";
+}
+
+.note {
+  composes: note from "../styles/hero.module.css";
+}
+
+.message {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.empty {
+  composes: empty from "../history/HistoryPage.module.css";
+}
+
+.card {
+  composes: card from "../styles/figures.module.css";
+}
+
+.label {
+  composes: label from "../styles/figures.module.css";
+}
+
+.tiles {
+  composes: grid from "../styles/figures.module.css";
+}
+
+.tile {
+  composes: tile from "../styles/figures.module.css";
+}
+
+.symbol {
+  composes: symbol from "../styles/figures.module.css";
+}
+
+.star {
+  composes: star from "../styles/figures.module.css";
+}
+
+.tileValue {
+  composes: tileValue from "../styles/figures.module.css";
+}
+
+.tile .label {
+  letter-spacing: 0.1em;
+}
+
+/* One of a tile's two figures, with what it is of. */
+.part {
+  display: inline-block;
+  margin-right: var(--space-2);
+}
+
+/* Words beside a figure. */
+.quiet {
+  composes: times from "../styles/figures.module.css";
+}
+
+.notEnough {
+  font-size: var(--font-size-small);
+  font-weight: normal;
+  letter-spacing: normal;
+  color: var(--color-text-muted);
+}
+
+/* The tables, two across where both fit. */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(var(--part-width) * 1.5)), 1fr)
+  );
+  align-items: start;
+  gap: var(--space-6);
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.titled {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.titled > h3 {
+  margin: 0;
+  font-size: var(--font-size-body);
+}
+
+/* The same columns in every table, so that the bars line up. */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.table th,
+.table td {
+  padding: var(--space-1) var(--space-2) var(--space-2) 0;
+  text-align: start;
+  vertical-align: top;
+  font-weight: normal;
+  overflow-wrap: anywhere;
+}
+
+.table :is(th, td):last-child {
+  padding-right: 0;
+}
+
+/* Room for the longest suit's name beside its symbol on a phone. */
+.table thead th:first-child {
+  width: 40%;
+}
+
+.table tbody th {
+  font-size: var(--font-size-small);
+}
+
+.table thead th {
+  font-size: var(--font-size-tiny);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.trump {
+  composes: suits from "../styles/figures.module.css";
+  display: flex;
+  gap: var(--space-1);
+}
+
+/* One width for every symbol, so that the names line up. */
+.trump > :first-child {
+  flex: 0 0 1.25em;
+}
+
+.trump > :last-child {
+  min-width: 0;
+}
+
+.value {
+  composes: value from "../styles/figures.module.css";
+}
+
+.fraction {
+  composes: fraction from "../styles/figures.module.css";
+  white-space: nowrap;
+}
+
+.bar {
+  composes: bar from "../styles/figures.module.css";
+}
+
+/* The accent marks the person's own figures, and no figure as better. */
+.othersBar {
+  composes: bar;
+}
+
+.table .othersBar > span {
+  background: var(--color-text-muted);
+}
+
+.players {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(var(--part-width) * 1.5)), 1fr)
+  );
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.playerCard {
+  composes: playerCard from "../styles/figures.module.css";
+}
+
+.playerHead {
+  composes: playerHead from "../styles/figures.module.css";
+}
+
+.playerCard .playerHead {
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+
+.playerName {
+  composes: playerName from "../styles/figures.module.css";
+  font-size: var(--font-size-body);
+}
+
+.score {
+  composes: score from "../styles/figures.module.css";
+}
+
+.figures {
+  composes: figures from "../styles/figures.module.css";
+}
+
+.playerCard .figures {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, var(--stat-width)), 1fr)
+  );
+}
+
+.figure {
+  composes: figure from "../styles/figures.module.css";
+}
+
+/* Tighter than the finished game's, so that a phone breaks no word. */
+.playerCard .figure {
+  padding-inline: var(--space-2);
+}
+
+.playerCard .figure .label {
+  letter-spacing: 0;
+}

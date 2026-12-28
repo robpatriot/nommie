@@ -38,7 +38,8 @@
       "spoken": "Próxima partida, {count} en espera"
     },
     "settings": "Ajustes",
-    "history": "Historial"
+    "history": "Historial",
+    "stats": "Estadísticas"
   },
   "notFound": {
     "title": "Página no encontrada",
@@ -614,6 +615,71 @@
     "row": {
       "view": "Ver partida",
       "winner": "Ganador"
+    }
+  },
+  "stats": {
+    "kicker": "Estadísticas",
+    "title": "Lo que cuentan las cartas.",
+    "description": "A partir de todas las partidas terminadas. Las que aún se están jugando todavía no cuentan.",
+    "empty": "Aún no se ha terminado ninguna partida. Termina una y aparecerá aquí.",
+    "totals": {
+      "games": {
+        "label": "Partidas",
+        "description": "Terminadas"
+      },
+      "rounds": {
+        "label": "Rondas",
+        "description": "Jugadas"
+      },
+      "tricks": {
+        "label": "Bazas",
+        "description": "Ganadas"
+      }
+    },
+    "everyoneElse": "Los demás",
+    "you": "Tú",
+    "percent": "{value} %",
+    "of": "de {count, number}",
+    "notEnough": "Aún no hay suficientes",
+    "play": {
+      "title": "Cómo se desarrolla",
+      "note": "Con qué frecuencia se cumplen las apuestas. No cuentan las rondas en las que ayudó un jugador IA.",
+      "bidsMade": "Apuestas cumplidas",
+      "winningScore": "Puntuación ganadora media",
+      "halfway": "En cabeza a mitad de partida",
+      "goOnToWin": "acaban ganando",
+      "byBid": "Según la apuesta",
+      "bid": "Apuesta",
+      "orMore": "{bid} o más",
+      "byHandSize": "Según el tamaño de la mano",
+      "cards": "Cartas",
+      "biddingLast": "Apostar en último lugar",
+      "seat": "Puesto",
+      "dealer": "Quien reparte",
+      "otherSeats": "Otros puestos",
+      "trumpsChosen": "Triunfos elegidos",
+      "madeAfterChoosing": "Apuesta cumplida tras elegir",
+      "trump": "Triunfo"
+    },
+    "records": {
+      "title": "Récords",
+      "highestScore": "Puntuación más alta",
+      "longestRun": "Racha más larga de apuestas cumplidas",
+      "highestBid": "Apuesta cumplida más alta",
+      "biggestWin": "Mayor victoria",
+      "biggestComeback": "Mayor remontada",
+      "points": "{value, plural, one {# punto} other {# puntos}}",
+      "bids": "{value, plural, one {# apuesta} other {# apuestas}}",
+      "holder": "{name}, <time>{date}</time>"
+    },
+    "ai": {
+      "title": "Los jugadores IA",
+      "picked": "de los puestos dados a jugadores IA",
+      "score": "Puntuación media",
+      "won": "Ganadas",
+      "bidsMade": "Apuestas cumplidas",
+      "result": "Resultado",
+      "beaten": "Superado por personas"
     }
   },
   "admin": {

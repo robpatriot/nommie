@@ -38,7 +38,8 @@
       "spoken": "Next game, {count} waiting"
     },
     "settings": "Settings",
-    "history": "History"
+    "history": "History",
+    "stats": "Stats"
   },
   "notFound": {
     "title": "Page not found",
@@ -614,6 +615,71 @@
     "row": {
       "view": "View game",
       "winner": "Winner"
+    }
+  },
+  "stats": {
+    "kicker": "Stats",
+    "title": "What the cards have to say.",
+    "description": "Drawn from every finished game. Games still being played don’t count yet.",
+    "empty": "No game has been finished yet. Finish one and it’ll show up here.",
+    "totals": {
+      "games": {
+        "label": "Games",
+        "description": "Finished"
+      },
+      "rounds": {
+        "label": "Rounds",
+        "description": "Played"
+      },
+      "tricks": {
+        "label": "Tricks",
+        "description": "Taken"
+      }
+    },
+    "everyoneElse": "Everyone else",
+    "you": "You",
+    "percent": "{value}%",
+    "of": "of {count, number}",
+    "notEnough": "Not enough yet",
+    "play": {
+      "title": "How it plays out",
+      "note": "How often people make their bid. Rounds an AI player helped with are left out.",
+      "bidsMade": "Bids made",
+      "winningScore": "Average winning score",
+      "halfway": "Ahead at halfway",
+      "goOnToWin": "go on to win",
+      "byBid": "By bid",
+      "bid": "Bid",
+      "orMore": "{bid} or more",
+      "byHandSize": "By hand size",
+      "cards": "Cards",
+      "biddingLast": "Bidding last",
+      "seat": "Seat",
+      "dealer": "Dealer",
+      "otherSeats": "Other seats",
+      "trumpsChosen": "Trumps chosen",
+      "madeAfterChoosing": "Bid made after choosing",
+      "trump": "Trump"
+    },
+    "records": {
+      "title": "Records",
+      "highestScore": "Highest score",
+      "longestRun": "Longest run of bids made",
+      "highestBid": "Highest bid made",
+      "biggestWin": "Biggest win",
+      "biggestComeback": "Biggest comeback",
+      "points": "{value, plural, one {# point} other {# points}}",
+      "bids": "{value, plural, one {# bid} other {# bids}}",
+      "holder": "{name}, <time>{date}</time>"
+    },
+    "ai": {
+      "title": "The AI players",
+      "picked": "of the seats given to AI players",
+      "score": "Average score",
+      "won": "Won",
+      "bidsMade": "Bids made",
+      "result": "Result",
+      "beaten": "Beaten by people"
     }
   },
   "admin": {
