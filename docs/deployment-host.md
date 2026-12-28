@@ -29,7 +29,7 @@ ends with the jobs set up on it.
   cannot set it for a service. It applies to every container on the host. The backend, Caddy, Postgres, the migration and the
   publish step have run with it on; the poller and monitoring's services
   have not been tried with it.
-- **4 GB of memory for the stacks.** It covers the main stack's limits
+- **4.5 GB of memory for the stacks.** It covers the main stack's limits
   (set in the stack files under `deploy/`) with one backend, a second
   one while a deploy replaces it, and monitoring's. A host with less can run
   out before any service reaches its own limit. Each further backend adds its

@@ -66,6 +66,7 @@ func TestMonitoringContainersAreConfined(t *testing.T) {
 	}{
 		{service: monLoki, memory: 512 << 20, pids: 200},
 		{service: monAlloy, root: true, memory: 256 << 20, pids: 200, binds: []string{dockerSocket}},
+		{service: monPrometheus, memory: 256 << 20, pids: 200},
 		{service: monGrafana, memory: 512 << 20, pids: 500},
 	} {
 		t.Run(s.service, func(t *testing.T) {

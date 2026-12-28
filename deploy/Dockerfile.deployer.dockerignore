@@ -20,6 +20,9 @@
 !deploy/monitoring.yaml
 !deploy/grafana.ini
 !deploy/grafana-datasources.yaml
+!deploy/grafana-dashboards.yaml
+!deploy/grafana-dashboard-monitoring.json
+!deploy/prometheus.yaml
 !deploy/loki-config.yaml
 !deploy/alloy-config.alloy
 deploy/*.env

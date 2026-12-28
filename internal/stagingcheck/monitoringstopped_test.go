@@ -5,9 +5,11 @@ package stagingcheck
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -39,6 +41,15 @@ func TestMonitoringDownKeepsTheVolumesAndTheirLines(t *testing.T) {
 	if _, ok := pollEntries(t, 30*time.Second, query, "30m", atLeast(1)); !ok {
 		t.Fatal("the marked line did not reach Loki")
 	}
+	const up = `up{job="prometheus"}`
+	stored, ok := pollProm(t, time.Now().Add(90*time.Second), up+"[5m]", anySeries)
+	if !ok || len(stored[0].Values) == 0 {
+		t.Fatal("Prometheus holds no sample of up")
+	}
+	sampled, ok := stored[0].Values[len(stored[0].Values)-1][0].(json.Number)
+	if !ok {
+		t.Fatalf("a sample's time is not a number: %v", stored[0].Values)
+	}
 	monDown(t)
 	requireDown(t)
 	// With nothing running, down still exits 0.
@@ -50,6 +61,19 @@ func TestMonitoringDownKeepsTheVolumesAndTheirLines(t *testing.T) {
 	monUp(t)
 	if _, ok := pollEntries(t, 30*time.Second, query, "30m", atLeast(1)); !ok {
 		t.Error("the line logged before down is not found after the next up")
+	}
+	// A window of a second that ends at the sample's own time.
+	var last []promSeries
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(2 * time.Second) {
+		series, err := promQuery(t, up+"[1s]", sampled.String())
+		last = series
+		if err == nil && len(series) == 1 && slices.ContainsFunc(series[0].Values, func(v []any) bool { return v[0] == sampled }) {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Errorf("the sample stored at %s before down is not returned after the next up: %v, %v", sampled, last, err)
+			return
+		}
 	}
 }
 
@@ -86,7 +110,8 @@ func TestMonitoringUpAndDownThroughTheDeployer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the deployer's monitoring up: %v\n%s", err, out)
 	}
-	requireThreeReady(t)
+	requireAllReady(t)
+	requireMonitoringDashboard(t)
 	if _, err := logcli(t, "labels", "--since=1m"); err != nil {
 		t.Errorf("Loki does not answer right after the deployer's up: %v", err)
 	}

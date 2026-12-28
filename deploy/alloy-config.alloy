@@ -1,6 +1,7 @@
 // Alloy's configuration: it reads the logs of one environment's containers
-// through the host's Docker and sends them to Loki. STACK, from the
-// service's environment, is the environment's stack, nommie-<environment>.
+// through the host's Docker and sends them to Loki, and sends its own numbers
+// to Prometheus. STACK, from the service's environment, is the environment's
+// stack, nommie-<environment>.
 
 discovery.docker "containers" {
   host = "unix:///var/run/docker.sock"
@@ -95,5 +96,39 @@ loki.process "task" {
 loki.write "loki" {
   endpoint {
     url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+
+// Alloy's own numbers, lines dropped among them. It sends them, where
+// Prometheus asks the others for theirs: being asked would mean opening
+// Alloy's port, and Alloy holds the host's Docker.
+prometheus.exporter.self "alloy" { }
+
+// Alloy would name the job integrations/self, whatever the scrape says, and
+// the instance after its container's id, which starts every series afresh at
+// each update.
+discovery.relabel "alloy" {
+  targets = prometheus.exporter.self.alloy.targets
+
+  rule {
+    target_label = "job"
+    replacement  = "alloy"
+  }
+
+  rule {
+    target_label = "instance"
+    replacement  = "alloy"
+  }
+}
+
+prometheus.scrape "alloy" {
+  targets         = discovery.relabel.alloy.output
+  scrape_interval = "30s"
+  forward_to      = [prometheus.remote_write.prometheus.receiver]
+}
+
+prometheus.remote_write "prometheus" {
+  endpoint {
+    url = "http://prometheus:9090/api/v1/write"
   }
 }

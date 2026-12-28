@@ -1,21 +1,24 @@
 # Monitoring
 
 Monitoring keeps the logs of an environment's containers, so that they can
-still be searched after those containers are gone. Three containers run as a
+still be searched after those containers are gone, and metrics, which are so
+far those of its own containers alone. Four containers run as a
 Docker Compose project, `nommie-<environment>-monitoring`
 (`deploy/monitoring.yaml`), beside the site's Swarm stacks:
 
 - **Alloy** reads the logs of the environment's containers through the
   host's Docker socket and sends them to Loki.
 - **Loki** stores them on a volume and answers queries.
-- **Grafana** shows them in a browser.
+- **Prometheus** asks Loki, Grafana and itself for their metrics every 30
+  seconds and stores them on a volume. Alloy sends its own.
+- **Grafana** shows logs and metrics in a browser.
 
 Monitoring is optional: the site runs the same without it, no deploy touches
 it, and production may run without it. It is updated only when `up` runs
 again. `deploy/scripts/monitoring` says how it is started, stopped and read,
 from a checkout or through the deployer; the Compose file and the
 configuration files carry the reasons for what they set. Nothing signs in to
-Loki: its networks are its guard
+Loki or Prometheus: their networks are their guard
 (`docs/adr/0074-loki-has-no-sign-in-and-its-networks-are-its-guard.md`).
 
 ## Opening Grafana
@@ -32,12 +35,24 @@ ssh -L 3001:127.0.0.1:3001 <host>
 and then `http://localhost:3001`. Keep the port the same at both ends, and use
 the name `localhost`: Grafana redirects any other name to that address.
 
-There is no sign-in. Whoever reaches the port may read every log and change
-the dashboards, so any program on the host, or on the machine that holds the
-tunnel, can. Why that is accepted, and what reopens it, is in
+There is no sign-in. Whoever reaches the port may read every log and metric
+and save dashboards, so any program on the host, or on the machine that holds
+the tunnel, can. Why that is accepted, and what reopens it, is in
 `docs/adr/0075-monitoring-runs-under-compose-with-grafana-on-the-hosts-loopback.md`.
 
-Logs are read in Explore.
+Logs are read in Explore, and a metric can be queried there too, with
+Prometheus chosen as the source. The dashboard **Monitoring** shows how the
+four containers are doing.
+
+## Dashboards
+
+A dashboard that ships is a file, `deploy/grafana-dashboard-<name>.json`, the
+same in every environment, and Grafana's pages cannot change it. One saved in
+Grafana is in that environment's volume alone. To ship one, export it as
+JSON, name its data source by the uid `prometheus` or `loki`, and add it
+beside the one for monitoring in `deploy/monitoring.yaml`,
+`deploy/scripts/monitoring`, `deploy/Dockerfile.deployer.dockerignore` and
+`scripts/check-environments`.
 
 ## Reading logs
 
@@ -75,6 +90,11 @@ docker system df -v
 If 30 days at that rate is more than the disk can spare, the retention needs
 a decision (`docs/open-work-monitoring.md`).
 
+Prometheus keeps 180 days or 10 GB, whichever comes first, set in
+`deploy/monitoring.yaml`. The dashboard shows the size of its store. At the
+start it held about 6,500 series, which at an assumed 1.5 bytes a sample is
+some 5 GB in 180 days.
+
 ## What is missing
 
 Alloy finds containers by listing the running ones every five seconds, so
@@ -90,7 +110,7 @@ nommie-<environment>-migrate_migrate` shows.
 Docker starts a container again when it exits, but not when it runs and does
 not answer. `docker ps` shows such a one as unhealthy, and `up` names it and
 prints the end of its log, but leaves it. `down` and then `up` starts all
-three afresh and keeps the logs.
+four afresh and keeps the logs and metrics.
 
 ## Removing the data
 
@@ -102,5 +122,5 @@ docker volume rm nommie-<environment>-monitoring_loki-data \
   nommie-<environment>-monitoring_alloy-data
 ```
 
-and `nommie-<environment>-monitoring_grafana-data` likewise to start
-Grafana afresh.
+`nommie-<environment>-monitoring_prometheus-data` likewise for the metrics,
+and `nommie-<environment>-monitoring_grafana-data` to start Grafana afresh.
