@@ -53,9 +53,10 @@
 #                           line, on the first service it names, unknown when
 #                           that cannot be read and unset when the service
 #                           lacks the setting; with no such service there is
-#                           no arrow. SITE_ALLOWED_EMAILS shows how many
-#                           entries, and the entries a change adds and
-#                           removes, never the whole list.
+#                           no arrow. SITE_BACKENDS is compared with the
+#                           number on backends:. SITE_ALLOWED_EMAILS shows
+#                           how many entries, and the entries a change adds
+#                           and removes, never the whole list.
 #
 # After a failed automatic deploy it also says, on standard error, how to
 # read that deploy's log. It takes no lock and changes nothing. A value that
@@ -262,6 +263,15 @@ declare -A env_text env_read
 effect_of() {
   local variable=$1 service setting text entry value=
   effect_kind=none effect=
+  # No setting holds this one: it is how many backends the service wants.
+  if [ "$variable" = SITE_BACKENDS ]; then
+    case $backends in
+      -) ;;
+      unknown) effect_kind=unknown ;;
+      *) effect_kind=value effect=$backends ;;
+    esac
+    return 0
+  fi
   service=${to_service[$variable]:-}
   [ -n "$service" ] || return 0
   [ $services_listed -eq 1 ] || { effect_kind=unknown; return 0; }

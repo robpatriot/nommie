@@ -28,7 +28,8 @@
 #   - has a line of any other form;
 #   - gives SITE_DEPLOYS other than poll or manual, SITE_ACCEPTS other
 #     than candidates or releases, SITE_DNS_RECORD other than dynamic or
-#     manual, or SITE_POLL_INTERVAL other than a whole number above 0;
+#     manual, or SITE_POLL_INTERVAL or SITE_BACKENDS other than a whole
+#     number above 0;
 #   - gives SITE_HOST other than a DNS name (scripts/dns-names): it is the
 #     site's address in Caddy's configuration, and the backend's
 #     PUBLIC_URL;
@@ -127,6 +128,9 @@ for variable in "${listed[@]}"; do
   elif [ "$variable" = SITE_POLL_INTERVAL ] && [ -n "${given[$variable]}" ] &&
     ! [[ ${given[$variable]} =~ ^[1-9][0-9]*$ ]]; then
     faults+=("SITE_POLL_INTERVAL is a whole number of seconds above 0, not ${given[$variable]}")
+  elif [ "$variable" = SITE_BACKENDS ] && [ -n "${given[$variable]}" ] &&
+    ! [[ ${given[$variable]} =~ ^[1-9][0-9]*$ ]]; then
+    faults+=("SITE_BACKENDS is a whole number above 0, not ${given[$variable]}")
   fi
 done
 # Whether a zone is given or not. A host that is empty or holds a quote has

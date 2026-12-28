@@ -28,10 +28,12 @@
 #     staging;
 #   - stack.public.yaml renders with one of the example's values unset, that
 #     is, when a value has a fallback, apart from the DNS values, which the
-#     deploy writes into Caddy's files;
+#     deploy writes into Caddy's files, and SITE_BACKENDS;
 #   - a stack file names one of the DNS values, which Caddy's environment
 #     must not hold: a Caddy started on the set before would meet values
-#     that set cannot read.
+#     that set cannot read;
+#   - a stack file names SITE_BACKENDS: the deploy passes it on as
+#     BACKEND_REPLICAS, and a first deploy starts the stack with 0 instead.
 #
 # Run by scripts/lint. Takes no arguments; exits 0 or 1.
 set -euo pipefail
@@ -246,7 +248,7 @@ fi
 
 # Every value of a public environment must come from its file of values.
 for name in "${site_values[@]}"; do
-  [[ " ${DNS_VALUES[*]} " != *" $name "* ]] || continue
+  [[ " ${DNS_VALUES[*]} SITE_BACKENDS " != *" $name "* ]] || continue
   if (
     set -a
     . ./public.env.example
@@ -262,6 +264,11 @@ for name in "${DNS_VALUES[@]}"; do
   for file in postgres.yaml stack*.yaml; do
     ! grep -q "$name" "$file" || fail "$file names $name, which the deploy writes into Caddy's files alone"
   done
+done
+
+for file in postgres.yaml stack*.yaml; do
+  ! grep -q SITE_BACKENDS "$file" ||
+    fail "$file names SITE_BACKENDS, which the deploy passes to the stack as BACKEND_REPLICAS"
 done
 
 exit $failed

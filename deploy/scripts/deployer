@@ -61,10 +61,11 @@
 #                        unchanged, logcli's flags included
 #
 # BACKEND_REPLICAS, DEPLOY_STARTED_BY, REGISTRY_USER and REGISTRY_PASSWORD
-# are read as deploy/scripts/deploy and deploy/scripts/pull-images read them,
-# and ACCEPTS and POLL_INTERVAL as deploy/scripts/poll reads them, passed with
-# -e. up with a version passes on those of the four that are set, and no
-# other, by name alone, so that no value shows in the command's arguments.
+# are read as deploy/scripts/deploy and deploy/scripts/pull-images read
+# them, and ACCEPTS and POLL_INTERVAL as deploy/scripts/poll reads them,
+# passed with -e. BACKEND_REPLICAS counts for local staging alone. up with a
+# version passes on those of the four that are set, and no other, by name
+# alone, so that no value shows in the command's arguments.
 #
 # up sets DEPLOY_VERSION for deploy/scripts/deploy itself, from the name its
 # container was started under, which Docker gives: under

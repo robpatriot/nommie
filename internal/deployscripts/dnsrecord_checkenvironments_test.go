@@ -62,13 +62,13 @@ func wantExitOne(t *testing.T, out string, err error) {
 
 // Criterion 15: scripts/check-environments still fails when stack.public.yaml
 // renders with any value of the example unset, apart from the two DNS
-// values, which the stack does not read.
+// values and SITE_BACKENDS, which the stack does not read.
 func TestCheckEnvironmentsFailsForAFallbackOfAnyOtherValue(t *testing.T) {
 	root := repoRoot(t)
 	readFiles(t, root, "scripts/check-environments", "deploy/postgres.yaml", "deploy/stack.yaml", "deploy/stack.public.yaml", "deploy/stack.local.yaml", "deploy/public.env.example")
-	dns := []string{recordName, zoneName}
+	unread := []string{recordName, zoneName, "SITE_BACKENDS"}
 	for _, name := range exampleVariables(t) {
-		if slices.Contains(dns, name) {
+		if slices.Contains(unread, name) {
 			continue
 		}
 		t.Run(name, func(t *testing.T) {

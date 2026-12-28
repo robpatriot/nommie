@@ -55,7 +55,7 @@ func TestPollWhenTheStartFailsAndTheContainerCannotBeRemoved(t *testing.T) {
 
 	p.eng.set("DOCKER_START_FAIL", "")
 	p.eng.set("DOCKER_FAIL", "")
-	p.wantStarted(t, p.look("releases"), "v2027.3.1", 2)
+	p.wantStarted(t, p.look("releases"), "v2027.3.1")
 }
 
 // A stop signal that arrives while the record is being written is held until
@@ -111,7 +111,7 @@ func TestPollWhenTheStartFailsAndNothingRan(t *testing.T) {
 	p.wantForbiddenNever(t)
 
 	p.eng.set("DOCKER_START_FAIL", "")
-	p.wantStarted(t, p.look("releases"), "v2027.3.1", 2)
+	p.wantStarted(t, p.look("releases"), "v2027.3.1")
 }
 
 // Looks that find the backend running the highest version do not pull or run

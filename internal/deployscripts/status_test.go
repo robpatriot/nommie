@@ -16,6 +16,11 @@ type statusWant struct {
 }
 
 func (w statusWant) String() string {
+	// The example stores one backend: with a service that wants another
+	// number, or one that cannot be read, its row has an arrow.
+	if w.backends != "1" && w.backends != "-" {
+		w.site = strings.Replace(w.site, "SITE_BACKENDS: 1\n", "SITE_BACKENDS: "+w.backends+" -> 1\n", 1)
+	}
 	return fmt.Sprintf("environment: %s\nrunning: %s\nversion: %s\nlast deployed: %s\nschema: %s\nheld: %s\npolling: %s\nhighest: %s\nlast automatic: %s\nlast automatic result: %s\nregistry: %s\nbackends: %s\nsecrets: %s\nvalues: %s\n%s",
 		w.environment, w.running, w.version, w.lastDeployed, w.schema, w.held, w.polling, w.highest, w.last, w.result,
 		w.registry, w.backends, w.secrets, w.values, w.site)
@@ -23,7 +28,8 @@ func (w statusWant) String() string {
 
 // siteRows is the SITE_ rows of the example's values, in its order, with
 // these values in place of the example's; the allowlist as a count alone.
-// The stage's stack.public.yaml passes nothing, so no row has an arrow.
+// The stage's stack.public.yaml passes nothing, so no row has an arrow here;
+// statusWant.String adds that of SITE_BACKENDS.
 func siteRows(tb testing.TB, overrides map[string]string) string {
 	tb.Helper()
 	var out strings.Builder

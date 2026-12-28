@@ -62,8 +62,11 @@
 # IMAGE_TAG is required: the tag of nommie-backend, nommie-frontend,
 # nommie-deployer and, on local staging, nommie-fakeidp. Caddy's image is
 # tagged with a hash of its Dockerfile, as scripts/build-images tags it.
-# BACKEND_REPLICAS is the number of backends, 1 when unset. The stack is
-# nommie-<environment>.
+# The stack is nommie-<environment>.
+#
+# A public environment runs as many backends as its stored SITE_BACKENDS
+# says, whatever runs now. BACKEND_REPLICAS is local staging's number, 1 when
+# unset; a public deploy ignores it and says so.
 #
 # ROLLBACK_TIMEOUT, 120 when unset, is how many seconds the deploy waits for
 # a rollback from when it first sees one, so that the lock is not released
@@ -303,6 +306,8 @@ case $env_name in
     fi
     [[ ${SITE_POLL_INTERVAL:-} =~ ^([1-9][0-9]*)?$ ]] ||
       faults+=("SITE_POLL_INTERVAL is a whole number of seconds above 0, not $SITE_POLL_INTERVAL")
+    [[ ${SITE_BACKENDS:-} =~ ^([1-9][0-9]*)?$ ]] ||
+      faults+=("SITE_BACKENDS is a whole number above 0, not $SITE_BACKENDS")
     if [ ${#faults[@]} -gt 0 ]; then
       log "the values stored for $env_name are not complete: ${faults[*]}." \
         "Store them again with deploy/scripts/values $env_name set < <file>, or the deployer's values $env_name set"
@@ -317,6 +322,13 @@ POLLER_REPLICAS=0
 if [ "$DIFFERENCES" = public ] && [ "$SITE_DEPLOYS" = poll ]; then POLLER_REPLICAS=1; fi
 DEPLOY_ENVIRONMENT=$env_name
 export IMAGE_PREFIX IMAGE_TAG DIFFERENCES DEPLOY_STARTED_BY DEPLOY_VERSION POLLER_REPLICAS DEPLOY_ENVIRONMENT
+if [ "$DIFFERENCES" = public ]; then
+  # Not refused: the poller of a version that does not know SITE_BACKENDS
+  # passes one, and a version whose automatic deploy fails is not tried again.
+  [ -z "${BACKEND_REPLICAS:-}" ] ||
+    log "BACKEND_REPLICAS is ignored: the stored SITE_BACKENDS says how many backends $env_name runs"
+  BACKEND_REPLICAS=$SITE_BACKENDS
+fi
 export BACKEND_REPLICAS=${BACKEND_REPLICAS:-1}
 export STACK=nommie-$env_name
 CADDY_TAG=$(sha256sum Dockerfile.caddy | cut -c1-12)

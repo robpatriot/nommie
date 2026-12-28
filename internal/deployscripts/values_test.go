@@ -84,7 +84,7 @@ func TestValuesSetThenShowIsExactAndLiteral(t *testing.T) {
 				value = host
 			} else if words, ok := wordVariables[v]; ok {
 				value = rapid.SampledFrom(words).Draw(rt, label+" word of "+v)
-			} else if v == pollIntervalName {
+			} else if v == pollIntervalName || v == "SITE_BACKENDS" {
 				value = rapid.StringMatching(`[1-9][0-9]{0,8}`).Draw(rt, label+" number of "+v)
 			} else if v != emailsVariable || rapid.Bool().Draw(rt, label+" has "+v) {
 				first := rapid.SampledFrom(nonSpace).Draw(rt, label+" first of "+v)

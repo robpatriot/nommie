@@ -33,16 +33,15 @@
 #
 # The first version that may be deployed is: it creates a container of the
 # version's deployer image, nommie-<environment>-automatic-deploy, which
-# runs `up <environment>` with DEPLOY_STARTED_BY=automatic and the
-# number of backends the service has; it records the version as the config
-# nommie-<environment>_automatic-deploy, "<UTC time> <version>"; and then
-# it starts the container. A container that fails to start, and never ran,
-# is removed with the record, and the next look tries again. A version
-# recorded is never started again, so a version whose deploy fails is not
-# tried again, nor is any below it: a newer version, or a deploy by a person,
-# follows. The container is kept, for its exit code and its log, until the
-# next automatic deploy removes it. Nothing more may be asked of that
-# deployer: it is of another commit than this one.
+# runs `up <environment>` with DEPLOY_STARTED_BY=automatic; it records the
+# version as the config nommie-<environment>_automatic-deploy, "<UTC time>
+# <version>"; and then it starts the container. A container that fails to
+# start, and never ran, is removed with the record, and the next look tries
+# again. A version recorded is never started again, so a version whose
+# deploy fails is not tried again, nor is any below it: a newer version, or
+# a deploy by a person, follows. The container is kept, for its exit code
+# and its log, until the next automatic deploy removes it. Nothing more may
+# be asked of that deployer: it is of another commit than this one.
 #
 # The backend's image is tagged last when a version is published, so its
 # tag means that the other images are in the registry.
@@ -250,8 +249,6 @@ look() {
     return
   fi
   image=$registry/nommie-deployer:$chosen
-  # A first deploy that failed leaves no backend wanted; the site needs one.
-  [ "$replicas" != 0 ] || replicas=1
 
   # The container of the deploy before, if it has ended or never started.
   if [ -n "$state" ]; then
@@ -259,7 +256,7 @@ look() {
       { say "${passed}the container of the last automatic deploy, $deploy_container, could not be removed"; return; }
   fi
   if ! docker create --name "$deploy_container" --label "nommie.automatic-deploy=$chosen" \
-    --log-opt max-size=10m -e DEPLOY_STARTED_BY=automatic -e "BACKEND_REPLICAS=$replicas" \
+    --log-opt max-size=10m -e DEPLOY_STARTED_BY=automatic \
     -v /var/run/docker.sock:/var/run/docker.sock --pull never "$image" up "$env_name" \
     >/dev/null 2>"$work/error"; then
     say "${passed}the container for a deploy of $chosen could not be created: $(tr '\n' ' ' <"$work/error")"

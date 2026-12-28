@@ -32,8 +32,8 @@ ends with the jobs set up on it.
 - **4.5 GB of memory for the stacks.** It covers the main stack's limits
   (set in the stack files under `deploy/`) with one backend, a second
   one while a deploy replaces it, and monitoring's. A host with less can run
-  out before any service reaches its own limit. Each further backend adds its
-  limit.
+  out before any service reaches its own limit. Each further backend, set
+  with `SITE_BACKENDS`, adds its limit.
 - **Addresses free for Swarm's networks.** Every network of the site's stacks is a
   Swarm overlay, given a /24 from `10.0.0.0/8` unless `docker swarm init`
   is given another pool (`--default-addr-pool <range>`). A host whose own
