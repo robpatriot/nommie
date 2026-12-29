@@ -253,6 +253,7 @@ function Controls({
           confirm={room("confirm")}
           cancel={room("cancel")}
           busy={false}
+          danger
           opener={deleteButton}
           onConfirm={() => void actions.confirmDelete()}
           onCancel={() => {

@@ -7,8 +7,6 @@
   margin: 0 auto;
   padding: var(--space-8) var(--space-4);
 
-  --guide-card-width: 3.75rem;
-  --guide-card-step: 4.25rem;
   --guide-pill-height: 2rem;
   --guide-pill-wide: 3.5rem;
 }
@@ -263,10 +261,14 @@
   background: var(--color-accent);
 }
 
+/*
+ * Four cards of 60px by 84px, 8px apart. The cards' places and widths are
+ * shares of its width, so that they shrink with it on a narrow screen.
+ */
 .trick {
   position: relative;
-  width: calc(3 * var(--guide-card-step) + var(--guide-card-width));
-  height: calc(1.4 * var(--guide-card-width));
+  width: 16.5rem;
+  aspect-ratio: 264 / 84;
 }
 
 .seats {

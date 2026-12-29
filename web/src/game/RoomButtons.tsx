@@ -60,6 +60,7 @@ export function LeaveButton({
       title={t("title")}
       body={t(body)}
       confirm={control.action?.kind === "leave" ? t("leaving") : t("confirm")}
+      danger={body === "pregameLast" || body === "startedLast"}
       cancel={t("cancel")}
     />
   );
@@ -271,6 +272,7 @@ export function DeleteButton({ control }: { control: RoomControl }) {
       title={t("title")}
       body={t("body")}
       confirm={control.action?.kind === "delete" ? t("deleting") : t("confirm")}
+      danger
       cancel={t("cancel")}
     />
   );
@@ -290,6 +292,7 @@ function ConfirmedButton({
   title,
   body,
   confirm,
+  danger,
   cancel,
 }: {
   control: RoomControl;
@@ -300,6 +303,8 @@ function ConfirmedButton({
   title: string;
   body: string;
   confirm: string;
+  /** Whether confirming deletes the game. */
+  danger?: boolean;
   cancel: string;
 }) {
   const [isOpen, setOpen] = useState(false);
@@ -326,6 +331,7 @@ function ConfirmedButton({
           title={title}
           body={body}
           confirm={confirm}
+          danger={danger}
           cancel={cancel}
           busy={control.action !== null}
           opener={opener}
