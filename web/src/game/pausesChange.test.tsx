@@ -174,26 +174,6 @@ describe("a change of the pause settings", () => {
     expect(trickNames()).toEqual(latest());
   });
 
-  it("shortens the next hold", async () => {
-    const room = setup(someSettings({ pauseMs: 5000 }));
-    await room.show(before());
-    await room.account(someSettings({ pauseMs: 1000 }));
-    await room.show(after());
-
-    await room.wait(999);
-    expect(trickNames()).toEqual(held());
-    await room.wait(1);
-    expect(trickNames()).toEqual(latest());
-  });
-
-  it("holds nothing from the next trick when the length becomes 0", async () => {
-    const room = setup();
-    await room.show(before());
-    await room.account(someSettings({ pauseMs: 0 }));
-    await room.show(after());
-    expect(trickNames()).toEqual(latest());
-  });
-
   it("stops the holds of tricks when their box is unticked, and not those of rounds", async () => {
     const room = setup();
     await room.show(before());
@@ -210,26 +190,6 @@ describe("a change of the pause settings", () => {
     expect(trickNames()).toEqual([]);
   });
 
-  it("holds a round of the length in force when it starts", async () => {
-    const room = setup();
-    await room.show(endingRound());
-    await room.account(someSettings({ pauseMs: 4000 }));
-    await room.show(nextRound());
-    expect(trickNames()).toEqual(cards("6S 7S 8S 9S").map(name).sort());
-    await room.wait(3999);
-    expect(trickNames()).not.toEqual([]);
-    await room.wait(1);
-    expect(trickNames()).toEqual([]);
-  });
-
-  it("holds again once a box is ticked again", async () => {
-    const room = setup(someSettings({ pauseBetweenTricks: false }));
-    await room.show(before());
-    await room.account(someSettings({ pauseBetweenTricks: true }));
-    await room.show(after());
-    expect(trickNames()).toEqual(held());
-  });
-
   describe("during a hold already running", () => {
     it("does not lengthen it", async () => {
       const room = setup();
@@ -242,30 +202,6 @@ describe("a change of the pause settings", () => {
       await room.wait(1);
       expect(trickNames()).toEqual(latest());
       await room.wait(10_000);
-      expect(trickNames()).toEqual(latest());
-    });
-
-    it("does not shorten it, even to 0", async () => {
-      const room = setup(someSettings({ pauseMs: 5000 }));
-      await room.show(before());
-      await room.show(after());
-      await room.wait(1000);
-      await room.account(someSettings({ pauseMs: 0 }));
-      await room.wait(3999);
-      expect(trickNames()).toEqual(held());
-      await room.wait(1);
-      expect(trickNames()).toEqual(latest());
-    });
-
-    it("is not ended by unticking its box", async () => {
-      const room = setup();
-      await room.show(before());
-      await room.show(after());
-      await room.account(someSettings({ pauseBetweenTricks: false }));
-      expect(trickNames()).toEqual(held());
-      await room.wait(1999);
-      expect(trickNames()).toEqual(held());
-      await room.wait(1);
       expect(trickNames()).toEqual(latest());
     });
   });

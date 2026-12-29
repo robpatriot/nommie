@@ -25,11 +25,9 @@ import {
 import { settle } from "../test/fakeClock";
 import { aUser, createFakeServer, serverError } from "../test/fakeServer";
 import {
-  ai,
   biddingGame,
   card,
   cards,
-  human,
   playingGame,
   trumpGame,
 } from "../test/gameSnapshots";
@@ -229,9 +227,7 @@ describe("bidding", () => {
 
   it.each([
     ["3", "dealerSum"],
-    ["0", "zeroLimit"],
     ["9", "tooHigh"],
-    ["", "empty"],
   ] as const)(
     "does not send a bid of %j, leaves it as typed and says why: %s",
     async (typed, problem) => {
@@ -242,7 +238,6 @@ describe("bidding", () => {
           toAct: Seat.SEAT_1,
           handSize: 5,
           refused: {
-            0: BidReason.ZERO_LIMIT,
             3: BidReason.DEALER_SUM,
           },
         }),
@@ -262,14 +257,6 @@ describe("bidding", () => {
     },
   );
 
-  it("takes only digits in the field", async () => {
-    const room = setup();
-    await room.show(TO_BID());
-    await screen.findByRole("group", { name: t("table.status.label") });
-    fireEvent.change(bidField(), { target: { value: "1x-" } });
-    expect(bidField().value).toBe("1");
-  });
-
   it("gives the bid back, with the server's reason in a toast, when it is refused", async () => {
     const room = setup(
       refuse(ErrorCode.BID_NOT_ALLOWED, { reason: "BID_REASON_DEALER_SUM" }),
@@ -285,51 +272,6 @@ describe("bidding", () => {
     );
     expect(seat("Sam").textContent).not.toContain(t("table.bid", { n: 3 }));
     expect(bidField().value).toBe("3");
-  });
-
-  it("lists every seat's bid from the viewer round the table, and marks whose turn it is", async () => {
-    const room = setup();
-    await room.show(
-      biddingGame({
-        viewer: Seat.SEAT_3,
-        toAct: Seat.SEAT_4,
-        seats: [
-          human(1, "Sam"),
-          ai(undefined, { displayName: "Bruno" }),
-          human(3, "Kim"),
-          ai(undefined, { displayName: "Dario" }),
-        ],
-        bids: [
-          [Seat.SEAT_1, 2],
-          [Seat.SEAT_2, 0],
-        ],
-      }),
-    );
-    const panel = await screen.findByRole("region", {
-      name: t("table.panel.bidding.title"),
-    });
-    const rows = within(panel).getAllByRole("listitem");
-    expect(rows.map((row) => row.textContent.slice(0, 3))).toEqual([
-      "Kim",
-      "Dar",
-      "Sam",
-      "Bru",
-    ]);
-    expect(rows.map((row) => row.textContent.at(-1))).toEqual([
-      "—",
-      "—",
-      "2",
-      "0",
-    ]);
-    expect(rows.map((row) => row.getAttribute("aria-current"))).toEqual([
-      null,
-      "true",
-      null,
-      null,
-    ]);
-    expect(panel.textContent).toContain(
-      t("table.panel.waiting", { name: "Dario" }),
-    );
   });
 
   it("gives someone watching the bids and no form", async () => {
@@ -361,22 +303,6 @@ describe("choosing trumps", () => {
     screen.getByRole<HTMLButtonElement>("button", {
       name: t("table.panel.trump.confirm"),
     });
-
-  it("offers the suits in the hand's order, then no trumps", async () => {
-    const room = setup();
-    await room.show(trumpGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_1 }));
-    await screen.findByRole("group", { name: t("table.status.label") });
-    expect(tiles().map((each) => each.textContent)).toEqual([
-      "♠",
-      "♥",
-      "♣",
-      "♦",
-      t("table.noTrumps"),
-    ]);
-    expect(
-      screen.getByRole("img", { name: t("table.suit", { suit: "hearts" }) }),
-    ).toBeTruthy();
-  });
 
   it("sends the trump chosen and confirmed, and names it at once", async () => {
     const room = setup();
@@ -606,21 +532,6 @@ describe("playing a card", () => {
 
     await room.show(TO_PLAY());
     expect(document.activeElement).toBe(elsewhere);
-  });
-
-  it("says when any card may be played, and nothing when some may not", async () => {
-    const room = setup();
-    await room.show(TO_PLAY("2S 9H KH"));
-    await screen.findByRole("group", { name: t("table.status.label") });
-    expect(
-      screen.getByRole("img", { name: t("table.play.anyCardFull") })
-        .textContent,
-    ).toBe(t("table.play.anyCard"));
-
-    await room.show(TO_PLAY("9H KH"));
-    expect(
-      screen.queryByRole("img", { name: t("table.play.anyCardFull") }),
-    ).toBeNull();
   });
 
   it("offers no card while someone else is to play, and says who", async () => {

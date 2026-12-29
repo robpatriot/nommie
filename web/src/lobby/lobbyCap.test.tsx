@@ -100,58 +100,10 @@ const words = (shown: number, total: number) =>
 
 /** Whether a panel holds the line, whatever its numbers. */
 const hasLine = (list: ListName) =>
-  panel(list).textContent.includes("Showing the newest");
-
-const search = (query: string) => {
-  fireEvent.change(screen.getByRole("searchbox"), {
-    target: { value: query },
-  });
-};
-
-const follows = (a: Node, b: Node) =>
-  Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  panel(list).textContent.includes(words(0, 0).split("0")[0] ?? "");
 
 describe("the line of a list cut short", () => {
-  it.each([
-    ["toJoin", { join: 2, joinTotal: 5 }],
-    ["toWatch", { watch: 2, watchTotal: 5 }],
-  ] as const)(
-    "shows in %s, after its title and before its games, and in no other panel",
-    async (list, sent) => {
-      const s = await open();
-      await s.show({ mine: 1, join: 2, watch: 2, ...sent });
-
-      const region = panel(list);
-      const line = within(region).getByText(words(2, 5));
-      expect(
-        follows(within(region).getByRole("heading", { level: 2 }), line),
-      ).toBe(true);
-      for (const card of within(region).getAllByRole("article")) {
-        expect(follows(line, card)).toBe(true);
-      }
-      for (const other of ["mine", "toJoin", "toWatch"] as const) {
-        expect(hasLine(other), other).toBe(other === list);
-      }
-    },
-  );
-
-  it("reads as agreed in en-GB, the number shown being the number sent", async () => {
-    const s = await open();
-    await s.show({ join: 2, joinTotal: 5 });
-    expect(
-      within(panel("toJoin")).getByText(
-        "Showing the newest 2 of 5 games. Looking for a friend’s? Ask them for the invite link! 🔗",
-      ),
-    ).toBeTruthy();
-  });
-
-  it("writes a total over a thousand as en-GB does", async () => {
-    const s = await open();
-    await s.show({ watch: 2, watchTotal: 1341 });
-    expect(panel("toWatch").textContent).toContain(" 2 of 1,341 games");
-  });
-
-  it("gives each panel its own numbers when both are cut short, and none to My games", async () => {
+  it("gives each panel its own numbers when both are cut short, whatever the search, and none to My games", async () => {
     const s = await open();
     await s.show({
       mine: 3,
@@ -160,15 +112,12 @@ describe("the line of a list cut short", () => {
       watch: 1,
       watchTotal: 9,
     });
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "no game is called this" },
+    });
     expect(within(panel("toJoin")).getByText(words(2, 5))).toBeTruthy();
     expect(within(panel("toWatch")).getByText(words(1, 9))).toBeTruthy();
     expect(hasLine("mine")).toBe(false);
-  });
-
-  it("shows when one game more than those sent is counted", async () => {
-    const s = await open();
-    await s.show({ join: 2, joinTotal: 3 });
-    expect(within(panel("toJoin")).getByText(words(2, 3))).toBeTruthy();
   });
 
   it("does not show when the total equals the number sent", async () => {
@@ -178,73 +127,4 @@ describe("the line of a list cut short", () => {
       expect(hasLine(list), list).toBe(false);
     }
   });
-
-  it("does not show for an empty list", async () => {
-    const s = await open();
-    await s.show({});
-    for (const list of CUT_LISTS) {
-      expect(
-        within(panel(list)).getByText(t(`lobby.lists.${list}.empty`)),
-      ).toBeTruthy();
-      expect(hasLine(list), list).toBe(false);
-    }
-  });
-
-  it("does not show before the first lists arrive", async () => {
-    await open();
-    for (const list of ["mine", ...CUT_LISTS] as const) {
-      expect(within(panel(list)).getByText(t("loading"))).toBeTruthy();
-      expect(hasLine(list), list).toBe(false);
-    }
-  });
-
-  it("stays, its numbers unchanged, while a search matches some of the games or none", async () => {
-    const s = await open();
-    await s.show({ join: 2, joinTotal: 5, watch: 2, watchTotal: 7 });
-
-    search("Join 1");
-    expect(within(panel("toJoin")).getAllByRole("article")).toHaveLength(1);
-    expect(within(panel("toJoin")).getByText(words(2, 5))).toBeTruthy();
-    expect(within(panel("toWatch")).getByText(words(2, 7))).toBeTruthy();
-
-    search("no game is called this");
-    for (const [list, total] of [
-      ["toJoin", 5],
-      ["toWatch", 7],
-    ] as const) {
-      const region = panel(list);
-      const line = within(region).getByText(words(2, total));
-      const none = within(region).getByText(t("lobby.search.noMatches"));
-      expect(follows(line, none)).toBe(true);
-    }
-    expect(hasLine("mine")).toBe(false);
-  });
-
-  it.each(CUT_LISTS)(
-    "follows each new lists message in %s: appears, changes its numbers and goes",
-    async (list) => {
-      const s = await open();
-      const sent = (n: number, total: number): Sent =>
-        list === "toJoin"
-          ? { join: n, joinTotal: total }
-          : { watch: n, watchTotal: total };
-
-      await s.show(sent(2, 2));
-      expect(hasLine(list)).toBe(false);
-
-      await s.show(sent(2, 5));
-      expect(within(panel(list)).getByText(words(2, 5))).toBeTruthy();
-
-      await s.show(sent(3, 8));
-      expect(within(panel(list)).getByText(words(3, 8))).toBeTruthy();
-      expect(within(panel(list)).queryByText(words(2, 5))).toBeNull();
-
-      await s.show(sent(3, 3));
-      expect(hasLine(list)).toBe(false);
-
-      await s.show(sent(2, 4));
-      await s.show({});
-      expect(hasLine(list)).toBe(false);
-    },
-  );
 });

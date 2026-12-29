@@ -180,6 +180,15 @@ answer that settles a kind of test is added to the list below.
   screen in each language.
 - **A save whose answer was lost**, shown as saved because the server holds
   it, gets one test for each piece of code that decides it.
+- **Actions that one function runs**, such as a room's buttons, get one test
+  each of what they send. What the function does with every one of them, such as
+  taking one press only or saying that it failed, is tested on one.
+- **Whether a button shows** gets one test for each button, of who sees it and
+  who does not: the server refuses the call whatever the page shows.
+- **Spoken announcements** get one test for each kind of event, and tests of
+  when they are said, of moves that were missed and that they never say what a
+  hold still hides.
+- **Look and position** get no test, except what a screen reader is told.
 - Extend or replace a test before adding one beside it. A change that makes
   a test surplus deletes it.
 - A fault that got past the tests may earn one, if it could return and

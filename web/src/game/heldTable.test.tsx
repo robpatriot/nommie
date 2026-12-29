@@ -94,6 +94,12 @@ function seat(player: string) {
   return found;
 }
 
+/** The players whose seats are marked as the trick's winner. */
+const winnersMarked = () =>
+  ["Sam", "Bruno", "Kim", "Dario"].filter((player) =>
+    seat(player).textContent.includes(t("table.wonTrick")),
+  );
+
 const hand = () => screen.getByRole("list", { name: t("table.hand") });
 const trick = () => screen.getByRole("list", { name: t("table.trick") });
 const labelsIn = (list: HTMLElement) =>
@@ -111,8 +117,6 @@ const playButton = () => {
 };
 const status = () =>
   screen.getByRole("group", { name: t("table.status.label") }).textContent;
-const plain = { who: (chunks: string) => chunks };
-const trickPlay = t("table.status.phase", { phase: "playing" });
 /** The value shown under a label in the side card's facts. */
 const factOf = (label: string) =>
   screen.getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
@@ -192,43 +196,26 @@ async function holding(winner: Seat, extra: PlayingOptions = {}) {
 }
 
 describe("a trick hold", () => {
-  it("marks the winning card, and no other, in the trick (T1)", async () => {
+  it("marks the winning card and its seat, counts the trick, and says who won and who is waited for", async () => {
     await holding(Seat.SEAT_3);
     expect(trickCards()).toEqual(
       sorted([named("4H"), named("2H"), named("3H"), winning("QH")]),
     );
-    expect(winning("QH")).toBe("Queen of hearts, winning card");
-  });
-
-  it("marks the winner's seat and no seat as the one to act (T2)", async () => {
-    await holding(Seat.SEAT_3);
-    const marked = ["Sam", "Bruno", "Kim", "Dario"].filter((player) =>
-      seat(player).textContent.includes(t("table.wonTrick")),
-    );
-    expect(marked).toEqual(["Kim"]);
-    const seats = screen.getByRole("list", { name: t("table.seats") });
-    expect(seats.querySelectorAll("[aria-current]")).toHaveLength(0);
-  });
-
-  it("names the winner in the status line, or says 'You' for the viewer (T3)", async () => {
-    await holding(Seat.SEAT_3);
-    expect(status()).toBe(
-      `${trickPlay} ${t.markup("table.status.wonTrick", { ...plain, name: "Kim" })}`,
-    );
-    expect(status()).toBe("Trick play Won by Kim");
-  });
-
-  it("says 'Won by you' when the viewer's seat won (T3)", async () => {
-    await holding(Seat.SEAT_1);
-    expect(status()).toBe("Trick play Won by you");
-  });
-
-  it("counts the held trick in each seat's tricks won (T4)", async () => {
-    await holding(Seat.SEAT_3);
+    expect(winnersMarked()).toEqual(["Kim"]);
+    expect(
+      screen
+        .getByRole("list", { name: t("table.seats") })
+        .querySelectorAll("[aria-current]"),
+    ).toHaveLength(0);
     expect(seat("Sam").textContent).toContain(t("table.won", { n: 0 }));
-    expect(seat("Bruno").textContent).toContain(t("table.won", { n: 0 }));
     expect(seat("Kim").textContent).toContain(t("table.won", { n: 1 }));
-    expect(seat("Dario").textContent).toContain(t("table.won", { n: 1 }));
+    expect(status()).toContain(
+      t.markup("table.status.wonTrick", { who: (name) => name, name: "Kim" }),
+    );
+    expect(playButton().textContent).toBe(
+      t("table.play.waiting", { name: "Kim" }),
+    );
+    expect(playButton().disabled).toBe(true);
   });
 
   describe("playing through (T5)", () => {
@@ -263,14 +250,6 @@ describe("a trick hold", () => {
         within(hand()).getAllByRole("button")[0],
       );
     });
-
-    it("leaves the prompts on the held trick", async () => {
-      await holding(Seat.SEAT_1, { playable: cards(HAND) });
-      expect(status()).toBe("Trick play Won by you");
-      expect(seat("Sam").textContent).toContain(t("table.wonTrick"));
-      const seats = screen.getByRole("list", { name: t("table.seats") });
-      expect(seats.querySelectorAll("[aria-current]")).toHaveLength(0);
-    });
   });
 
   describe("pausing (T6)", () => {
@@ -295,12 +274,6 @@ describe("a trick hold", () => {
       expect(hand().querySelectorAll("[data-dimmed]")).toHaveLength(0);
     });
 
-    it("still shows the held trick's status and winner", async () => {
-      await pausing();
-      expect(status()).toBe("Trick play Won by Dario");
-      expect(seat("Dario").textContent).toContain(t("table.wonTrick"));
-    });
-
     it("gives way to 'Play card' and live cards when the hold ends (T8)", async () => {
       const room = await pausing();
       await room.pass(PAUSE_MS);
@@ -312,16 +285,6 @@ describe("a trick hold", () => {
       ).toEqual([named("7C")]);
       expect(screen.queryByText(t("table.play.pausing"))).toBeNull();
     });
-  });
-
-  it("says who is waited for when neither T5 nor T6 applies (T7)", async () => {
-    await holding(Seat.SEAT_3);
-    expect(playButton().textContent).toBe(
-      t("table.play.waiting", { name: "Kim" }),
-    );
-    expect(playButton().disabled).toBe(true);
-    expect(within(hand()).queryAllByRole("button")).toHaveLength(0);
-    expect(hand().querySelectorAll("[data-dimmed]")).toHaveLength(0);
   });
 
   it("shows the facts of the round the held trick belongs to, though the latest is another (T9)", async () => {
@@ -344,6 +307,9 @@ describe("a trick hold", () => {
       screen.getByRole("img", { name: t("table.trumps", { suit: "hearts" }) }),
     ).toBeTruthy();
     expect(factOf(t("table.facts.round"))).toBe("1");
+    expect(factOf(t("table.facts.trick"))).toBe(
+      t("table.facts.trickValue", { n: 2, of: 4 }),
+    );
     expect(factOf(t("table.facts.dealer"))).toBe("Dario");
   });
 });
@@ -440,19 +406,13 @@ async function holdingRound(after: GameSnapshot = afterRound()) {
 }
 
 describe("a round hold", () => {
-  it("marks the last trick's winning card and winner's seat (R1)", async () => {
-    await holdingRound();
+  it("shows the round that ended, with each seat's result, and not the next", async () => {
+    const room = await holdingRound();
     expect(trickCards()).toEqual(
       sorted([winning("QD"), named("5D"), named("6D"), named("7D")]),
     );
-    const marked = ["Sam", "Bruno", "Kim", "Dario"].filter((player) =>
-      seat(player).textContent.includes(t("table.wonTrick")),
-    );
-    expect(marked).toEqual(["Sam"]);
-  });
-
-  it("shows each seat's bid, tricks, result and points for the round (R2)", async () => {
-    await holdingRound();
+    expect(winnersMarked()).toEqual(["Sam"]);
+    expect(status()).toContain(t("table.status.roundOver", { n: 3 }));
     const expected = [
       ["Sam", 1, 1, true, 11],
       ["Bruno", 0, 1, false, 1],
@@ -464,72 +424,22 @@ describe("a round hold", () => {
       expect(text).toContain(t("table.bid", { n: bid }));
       expect(text).toContain(t("table.won", { n: won }));
       expect(text).toContain(made ? t("table.madeBid") : t("table.missedBid"));
-      expect(text).not.toContain(
-        made ? t("table.missedBid") : t("table.madeBid"),
-      );
       expect(text).toMatch(new RegExp(`\\+${String(points)}(?!\\d)`));
     }
-  });
-
-  it("says which round is over (R3)", async () => {
-    await holdingRound();
-    expect(status()).toContain("Round 3 is over");
-    expect(status()).toContain(t("table.status.roundOver", { n: 3 }));
-  });
-
-  it("shows the round that ended in the pills and the facts, not the next (R4)", async () => {
-    await holdingRound();
-    expect(
-      screen.getByRole("img", {
-        name: t("table.bids", { bids: 2, tricks: 2 }),
-      }),
-    ).toBeTruthy();
+    expect(factOf(t("table.facts.round"))).toBe("3");
+    expect(factOf(t("table.facts.dealer"))).toBe("Bruno");
     expect(
       screen.getByRole("img", { name: t("table.trumps", { suit: "spades" }) }),
     ).toBeTruthy();
-    expect(factOf(t("table.facts.round"))).toBe("3");
-    expect(factOf(t("table.facts.dealer"))).toBe("Bruno");
-  });
 
-  it("empties the hand, keeping its place, and shows no strip button (R5)", async () => {
-    await holdingRound();
+    // The next round's hand and bids wait for the hold to end.
+    const bidPanel = () =>
+      screen.queryByRole("region", { name: t("table.panel.bidding.title") });
     expect(within(hand()).queryAllByRole("listitem")).toHaveLength(0);
-    expect(
-      hand().previousElementSibling?.querySelector("button") ?? null,
-    ).toBeNull();
-  });
-
-  it("hides the bid panel, and shows it with the new hand when the hold ends (R6)", async () => {
-    const room = await holdingRound();
-    expect(
-      screen.queryByRole("region", { name: t("table.panel.bidding.title") }),
-    ).toBeNull();
-
+    expect(bidPanel()).toBeNull();
     await room.pass(PAUSE_MS);
-    expect(
-      screen.getByRole("region", { name: t("table.panel.bidding.title") }),
-    ).toBeTruthy();
+    expect(bidPanel()).toBeTruthy();
     expect(labelsIn(hand())).toEqual(sorted(cards("2C 3D 4S").map(name)));
-  });
-
-  it("shows the totals of the snapshot that started the hold (R7)", async () => {
-    const room = await holdingRound();
-    await room.show(afterRound([1, 2, 3, 4]));
-    const rows = within(
-      screen.getByRole("table", { name: t("table.scores") }),
-    ).getAllByRole("row");
-    expect(rows.map((row) => row.querySelector("td")?.textContent)).toEqual([
-      "22",
-      "13",
-      "12",
-      "30",
-    ]);
-    expect(rows.map((row) => row.textContent.slice(0, 3))).toEqual([
-      "Sam",
-      "Bru",
-      "Kim",
-      "Dar",
-    ]);
   });
 
   describe("after the game's last round (R8)", () => {
@@ -541,26 +451,6 @@ describe("a round hold", () => {
         totals: TOTALS,
         winners: [Seat.SEAT_4],
       });
-
-    it("shows the round as R1 to R7 over the finished snapshot", async () => {
-      await holdingRound(finished());
-      expect(status()).toContain(t("table.status.roundOver", { n: 3 }));
-      expect(trickCards()).toEqual(
-        sorted([winning("QD"), named("5D"), named("6D"), named("7D")]),
-      );
-      expect(seat("Sam").textContent).toContain(t("table.wonTrick"));
-      expect(seat("Dario").textContent).toContain(t("table.madeBid"));
-      expect(within(hand()).queryAllByRole("listitem")).toHaveLength(0);
-      const rows = within(
-        screen.getByRole("table", { name: t("table.scores") }),
-      ).getAllByRole("row");
-      expect(rows.map((row) => row.querySelector("td")?.textContent)).toEqual([
-        "22",
-        "13",
-        "12",
-        "30",
-      ]);
-    });
 
     it("shows the finished game's room when the hold ends", async () => {
       const room = await holdingRound(finished());

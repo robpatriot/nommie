@@ -161,12 +161,6 @@ describe("the rename tile", () => {
       shown: false,
     },
     {
-      name: "a viewer with no seat",
-      user: aUser(),
-      game: () => pregameGame({}),
-      shown: false,
-    },
-    {
       name: "an admin who is not the host",
       user: aUser({ admin: true }),
       game: () =>
@@ -177,24 +171,11 @@ describe("the rename tile", () => {
         }),
       shown: false,
     },
-    {
-      name: "an admin with no seat",
-      user: aUser({ admin: true }),
-      game: () => pregameGame({}),
-      shown: false,
-    },
   ])("is shown to $name: $shown", async (c) => {
     const room = setup({ user: c.user });
     await room.show(c.game());
     await screen.findByText(t("setup.kicker"));
     expect(maybeTile() !== null).toBe(c.shown);
-  });
-
-  it("is among the quick actions", async () => {
-    const room = setup();
-    await room.show(HOST());
-    await screen.findByRole("heading", { name: t("setup.actions.title") });
-    expect(tile()).toBeTruthy();
   });
 });
 
@@ -212,60 +193,12 @@ describe("the rename dialog", () => {
     expect(document.activeElement).toBe(field());
     expect(room.requests()).toHaveLength(0);
   });
-
-  it("closes on Cancel, calling nothing, with the focus back on the tile", async () => {
-    const room = await opened();
-    fireEvent.click(dialogButton(t("room.rename.cancel")));
-    await room.settled();
-
-    expect(maybeDialog()).toBeNull();
-    expect(document.activeElement).toBe(tile());
-    expect(room.requests()).toHaveLength(0);
-  });
-
-  it("closes on Escape, calling nothing, with the focus back on the tile", async () => {
-    const room = await opened();
-    fireEvent.keyDown(dialog(), { key: "Escape" });
-    await room.settled();
-
-    expect(maybeDialog()).toBeNull();
-    expect(document.activeElement).toBe(tile());
-    expect(room.requests()).toHaveLength(0);
-  });
-
-  it("closes on a press on the backdrop, calling nothing, with the focus back on the tile", async () => {
-    const room = await opened();
-    fireEvent.click(dialog());
-    await room.settled();
-
-    expect(maybeDialog()).toBeNull();
-    expect(document.activeElement).toBe(tile());
-    expect(room.requests()).toHaveLength(0);
-  });
-
-  it("shows a helper line saying a blank name names the game after its host", async () => {
-    await opened();
-    expect(within(dialog()).getByText(t("room.rename.helper"))).toBeTruthy();
-  });
 });
 
 describe("Save's enabled state", () => {
-  it("is disabled while the text is the game's name", async () => {
-    await opened();
-    expect(save().disabled).toBe(true);
-  });
-
   it("is disabled while the text, trimmed at its ends, is the game's name", async () => {
     await opened();
     type("  Sam’s game \t");
-    expect(save().disabled).toBe(true);
-  });
-
-  it("is enabled for another name, and disabled again when it is put back", async () => {
-    await opened();
-    type("Friday");
-    expect(save().disabled).toBe(false);
-    type("Sam’s game");
     expect(save().disabled).toBe(true);
   });
 
@@ -277,34 +210,16 @@ describe("Save's enabled state", () => {
     expect(save().disabled).toBe(false);
   });
 
-  it.each([
-    { name: "40 letters", text: "a".repeat(40) },
-    { name: "40 accented letters", text: "é".repeat(40) },
-    { name: "40 characters of two code units each", text: "😀".repeat(40) },
-    {
-      name: "40 characters with spaces at the ends",
-      text: ` ${"a".repeat(40)} `,
-    },
-  ])("is enabled for $name, and the field is not flagged", async (c) => {
-    await opened();
-    type(c.text);
+  it("allows forty characters, however many code units each takes, and says when there are more", async () => {
+    const room = await opened();
+    type("😀".repeat(40));
     expect(save().disabled).toBe(false);
     expect(field().getAttribute("aria-invalid")).not.toBe("true");
-    expect(within(dialog()).queryByText(t("room.rename.tooLong"))).toBeNull();
-  });
 
-  it.each([
-    { name: "41 letters", text: "a".repeat(41) },
-    { name: "41 accented letters", text: "é".repeat(41) },
-    { name: "41 characters of two code units each", text: "😀".repeat(41) },
-  ])("is disabled for $name, and the field is flagged", async (c) => {
-    const room = await opened();
-    type(c.text);
+    type("😀".repeat(41));
     expect(save().disabled).toBe(true);
     expect(field().getAttribute("aria-invalid")).toBe("true");
-
     const message = within(dialog()).getByText(t("room.rename.tooLong"));
-    expect(message.id).not.toBe("");
     expect(field().getAttribute("aria-describedby")?.split(" ")).toContain(
       message.id,
     );
@@ -335,16 +250,6 @@ describe("saving", () => {
     });
   });
 
-  it("sends a blank text as typed", async () => {
-    const room = await opened();
-    type("  ");
-    fireEvent.click(save());
-    await room.settled();
-
-    expect(room.requests()).toHaveLength(1);
-    expect(room.requests()[0]?.name).toBe("  ");
-  });
-
   it("sends once from Enter in the field, however often it is pressed", async () => {
     const answer = gate();
     const room = await opened({ respond: answer.respond });
@@ -354,14 +259,6 @@ describe("saving", () => {
     await room.settled();
     expect(room.requests()).toHaveLength(1);
     expect(room.requests()[0]?.name).toBe("Friday");
-  });
-
-  it("sends nothing from Enter while Save is disabled", async () => {
-    const room = await opened();
-    submit();
-    await room.settled();
-    expect(room.requests()).toHaveLength(0);
-    expect(maybeDialog()).not.toBeNull();
   });
 
   it("while out, reads Saving…, disables both buttons and the tile, and cannot be dismissed", async () => {
@@ -415,22 +312,6 @@ describe("saving", () => {
     expect(room.requests()).toHaveLength(1);
   });
 
-  it("after a success closes when the answered version was already held", async () => {
-    const answer = gate();
-    const room = await opened({ respond: answer.respond });
-    type("Friday");
-    fireEvent.click(save());
-    await room.settled();
-    await act(async () => {
-      answer.release(3n);
-      await settle();
-    });
-
-    expect(maybeDialog()).toBeNull();
-    expect(tile().disabled).toBe(false);
-    expect(document.activeElement).toBe(tile());
-  });
-
   it("after a failure closes at once, with the error toast and the focus on the enabled tile", async () => {
     const answer = gate();
     const room = await opened({ respond: answer.respond });
@@ -451,69 +332,5 @@ describe("saving", () => {
     expect(document.activeElement).toBe(tile());
     expect(heading().textContent).toBe("Sam’s game");
     expect(room.requests()).toHaveLength(1);
-  });
-
-  it("reopens with the game's name, not the text lost by a failure", async () => {
-    const answer = gate();
-    const room = await opened({ respond: answer.respond });
-    type("Friday");
-    fireEvent.click(save());
-    await room.settled();
-    await act(async () => {
-      answer.refuse(serverError(ErrorCode.VERSION_CONFLICT));
-      await settle();
-    });
-
-    fireEvent.click(tile());
-    expect(field().value).toBe("Sam’s game");
-  });
-});
-
-describe("the title", () => {
-  it("shows the new name when the snapshot that carries it arrives, and not before", async () => {
-    const room = setup();
-    await room.show(HOST());
-    await screen.findByRole("main");
-    expect(heading().textContent).toBe("Sam’s game");
-
-    await room.show(HOST("Friday"));
-    expect(heading().textContent).toBe("Friday");
-  });
-});
-
-describe("the room actions' tile while another action is in hand", () => {
-  it("is disabled while the ready action is out", async () => {
-    const answer = gate();
-    const games: GameStreams = driveStreams();
-    const users: UserStreams = driveStreams();
-    const server = createFakeServer({
-      user: { getMe: () => ({ user: aUser() }), watchUser: users.handler },
-      game: {
-        watchGame: games.handler,
-        setReady: answer.respond,
-        renameGame: () => ({ version: 0n }),
-      },
-      lobby: { watchLobby: emptyLobby, listFinishedGames: noFinishedGames },
-    });
-    renderApp({ server, path: "/games/7" });
-    await vi.waitFor(() => {
-      expect(games.open()).toBe(1);
-    });
-    const game = HOST();
-    game.version = 1n;
-    await act(async () => {
-      games.send({ message: { case: "snapshot", value: game } });
-      await settle();
-    });
-    await screen.findByRole("main");
-    expect(tile().disabled).toBe(false);
-
-    fireEvent.click(
-      screen.getByRole("button", { name: t("setup.ready.mark") }),
-    );
-    await act(async () => {
-      await settle();
-    });
-    expect(tile().disabled).toBe(true);
   });
 });

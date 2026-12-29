@@ -27,13 +27,7 @@ import {
 import { FAKE_CLOCK_START_MS, settle } from "../test/fakeClock";
 import { aUser, createFakeServer, serverError } from "../test/fakeServer";
 import { noFinishedGames } from "../test/finishedGames";
-import {
-  ai,
-  biddingGame,
-  human,
-  playingGame,
-  pregameGame,
-} from "../test/gameSnapshots";
+import { ai, biddingGame, human, pregameGame } from "../test/gameSnapshots";
 import { renderApp, t } from "../test/renderApp";
 
 const TRACE_ID = "fedcba9876543210fedcba9876543210";
@@ -66,14 +60,6 @@ function entry(e: Entry) {
 
 /** A game to join, with a free seat. */
 const JOINABLE: Entry = { id: 7n, name: NAME, seats: [KIM], host: 2 };
-/** A game to join whose only open seat is an AI player's. */
-const AI_SEAT: Entry = {
-  id: 7n,
-  name: NAME,
-  seats: [KIM, ai(), ai(), ai()],
-  host: 2,
-  join: JoinOption.AI_SEAT,
-};
 /** A game of the person's, whose seat an AI player took. */
 const AWAY: Entry = { id: 7n, name: NAME, seats: [KIM, ai("Ada")], host: 2 };
 /** A game of the person's, who is its host and sits at it. */
@@ -252,7 +238,6 @@ const confirmDelete = () =>
 const noDialog = () => screen.queryByRole("dialog") === null;
 const notices = (key: "gameDeleted" | "notJoinable", name = NAME) =>
   screen.queryAllByText(t(`notice.${key}`, { name }));
-const allButtons = () => screen.getAllByRole<HTMLButtonElement>("button");
 
 /** Opens the lobby with one card, and presses its button. */
 async function pressed(
@@ -286,29 +271,14 @@ describe("Join", () => {
     expect(s.actions()).toEqual(["JoinGame"]);
   });
 
-  it("uses the version of the snapshot, whatever the card said", async () => {
-    const s = await pressed("join", JOINABLE, JOIN);
-    await s.send(
-      snap(pregameGame({ seats: [KIM, null, null, null] }), { version: 41n }),
-    );
-    expect(s.requests<JoinGameRequest>("JoinGame")[0]?.version).toBe(41n);
-  });
-
-  it("calls TakeAISeat with the snapshot's version when the seat is an AI player's", async () => {
-    const s = await pressed("join", AI_SEAT, JOIN);
-    await s.send(aiSeat());
-    expect(s.requests<TakeAISeatRequest>("TakeAISeat")).toHaveLength(1);
-    expect(s.requests<TakeAISeatRequest>("TakeAISeat")[0]).toMatchObject({
-      gameId: 7n,
-      version: 5n,
-    });
-    expect(s.actions()).toEqual(["TakeAISeat"]);
-  });
-
   it("acts on the snapshot, not the card: a game the card showed with a free seat but the snapshot shows with an AI player's calls TakeAISeat", async () => {
     const s = await pressed("join", JOINABLE, JOIN);
     await s.send(aiSeat());
     expect(s.actions()).toEqual(["TakeAISeat"]);
+    expect(s.requests<TakeAISeatRequest>("TakeAISeat")[0]).toMatchObject({
+      gameId: 7n,
+      version: 5n,
+    });
   });
 
   it("calls nothing and goes to the game when the viewer already holds a seat", async () => {
@@ -327,54 +297,23 @@ describe("Join", () => {
     expect(notices("notJoinable")).toHaveLength(0);
   });
 
-  describe("when the game is no longer open", () => {
-    const full = () =>
+  it("calls nothing, raises the notice by the snapshot's name and works the button again when the game is no longer open", async () => {
+    const s = await pressed("join", JOINABLE, JOIN);
+    await s.send(
       snap(
         pregameGame({
           seats: [KIM, human(3, "Lee"), human(4, "Sam"), human(5, "Joe")],
           join: JoinOption.FULL,
         }),
-      );
-    const started = () =>
-      snap(
-        playingGame({
-          seats: [KIM, human(3, "Lee"), human(4, "Sam"), human(5, "Joe")],
-        }),
-      );
-
-    it.each([
-      ["full", full],
-      ["started", started],
-    ])(
-      "calls nothing, raises the notice and stays in the lobby when the game is %s",
-      async (_what, game) => {
-        const s = await pressed("join", JOINABLE, JOIN);
-        await s.send(game());
-        await s.settled();
-        expect(s.actions()).toEqual([]);
-        expect(notices("notJoinable")).toHaveLength(1);
-        expect(s.pathname()).toBe("/");
-        expect(screen.queryByRole("alert")).toBeNull();
-      },
+        { name: "Renamed" },
+      ),
     );
-
-    it("names the game in the notice by the snapshot's name", async () => {
-      const s = await pressed("join", JOINABLE, JOIN);
-      await s.send(
-        snap(full().state.case ? full() : full(), { name: "Renamed" }),
-      );
-      await s.settled();
-      expect(notices("notJoinable", "Renamed")).toHaveLength(1);
-      expect(notices("notJoinable", NAME)).toHaveLength(0);
-    });
-
-    it("lets the person press again, the buttons being live", async () => {
-      const s = await pressed("join", JOINABLE, JOIN);
-      await s.send(full());
-      await s.settled();
-      expect(inCard(JOIN).disabled).toBe(false);
-      expect(inCard(JOIN).textContent).toBe(JOIN);
-    });
+    await s.settled();
+    expect(s.actions()).toEqual([]);
+    expect(notices("notJoinable", "Renamed")).toHaveLength(1);
+    expect(s.pathname()).toBe("/");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(inCard(JOIN).disabled).toBe(false);
   });
 
   describe("when the call succeeds", () => {
@@ -387,72 +326,28 @@ describe("Join", () => {
       expect(s.games.requests).toHaveLength(1);
       expect(s.games.open()).toBe(1);
     });
-
-    it("goes to the game after TakeAISeat too, on the one stream", async () => {
-      const s = await pressed("join", AI_SEAT, JOIN);
-      await s.send(aiSeat());
-      await s.settled();
-      expect(s.pathname()).toBe("/games/7");
-      expect(await screen.findByText(t("setup.kicker"))).toBeTruthy();
-      expect(s.games.requests).toHaveLength(1);
-    });
-
-    it("keeps the one stream open as the game's room takes over", async () => {
-      const s = await pressed("join", JOINABLE, JOIN);
-      await s.send(freeSeat());
-      await s.settled();
-      await s.advance(0);
-      expect(s.games.open()).toBe(1);
-    });
   });
 
   describe("when the call fails", () => {
-    async function failing(
-      list: "join" | "mine",
-      e: Entry,
-      label: string,
-      method: "joinGame" | "takeAISeat" | "takeSeatBack",
-      snapshot: GameSnapshot,
-    ) {
+    it("raises an error toast, stays in the lobby, sends nothing again and works the button again", async () => {
       const s = setup();
-      s.answers[method] = () => {
+      s.answers.joinGame = () => {
         throw serverError(ErrorCode.INTERNAL, {}, TRACE_ID);
       };
-      await s.show({ [list]: [e] });
-      press(label);
+      await s.show({ join: [JOINABLE] });
+      press(JOIN);
       await s.settled();
-      await s.send(snapshot);
+      await s.send(freeSeat());
       await s.settled();
-      return s;
-    }
+      expect(s.pathname()).toBe("/");
+      const alert = screen.getByRole("alert");
+      expect(alert.textContent).toContain(t("errors.INTERNAL"));
+      expect(alert.textContent).toContain(TRACE_ID);
 
-    it.each([
-      ["Join, to a free seat", "join", JOINABLE, JOIN, "joinGame", freeSeat],
-      ["Join, to an AI seat", "join", AI_SEAT, JOIN, "takeAISeat", aiSeat],
-      [
-        "Rejoin",
-        "mine",
-        AWAY,
-        REJOIN,
-        "takeSeatBack",
-        () =>
-          snap(biddingGame({ awayFrom: Seat.SEAT_2, canTakeSeatBack: true })),
-      ],
-    ] as const)(
-      "raises an error toast, stays in the lobby, sends nothing again and works the buttons again: %s",
-      async (_what, list, e, label, method, snapshot) => {
-        const s = await failing(list, e, label, method, snapshot());
-        expect(s.pathname()).toBe("/");
-        const alert = screen.getByRole("alert");
-        expect(alert.textContent).toContain(t("errors.INTERNAL"));
-        expect(alert.textContent).toContain(TRACE_ID);
-
-        await s.advance(60_000);
-        expect(s.actions()).toHaveLength(1);
-        expect(inCard(label).disabled).toBe(false);
-        expect(inCard(label).textContent).toBe(label);
-      },
-    );
+      await s.advance(60_000);
+      expect(s.actions()).toHaveLength(1);
+      expect(inCard(JOIN).disabled).toBe(false);
+    });
 
     it("raises no toast for UNAUTHENTICATED, which the session handles", async () => {
       const s = setup();
@@ -475,13 +370,6 @@ describe("Rejoin", () => {
     snap(biddingGame({ awayFrom: Seat.SEAT_2, canTakeSeatBack: true }));
   const noTakeBack = () =>
     snap(biddingGame({ awayFrom: Seat.SEAT_2, canTakeSeatBack: false }));
-
-  it("opens the game's stream, and calls nothing until its first snapshot", async () => {
-    const s = await pressed("mine", AWAY, REJOIN);
-    expect(s.games.requests).toHaveLength(1);
-    expect(s.games.requests[0]?.gameId).toBe(7n);
-    expect(s.actions()).toEqual([]);
-  });
 
   it("calls TakeSeatBack with the snapshot's version when the seat can be taken back", async () => {
     const s = await pressed("mine", AWAY, REJOIN);
@@ -534,59 +422,19 @@ describe("Delete", () => {
     expect(s.actions()).toEqual([]);
   });
 
-  it("is not in hand while the dialog is open and unconfirmed: the button reads Delete and no button is disabled", async () => {
+  it("closes the dialog on Keep it, calls nothing, closes the stream and returns the focus to Delete", async () => {
     const s = setup();
-    await s.show({
-      mine: [HOSTED],
-      join: [{ ...JOINABLE, id: 8n, name: "Other" }],
-    });
+    await s.show({ mine: [HOSTED] });
     press(DELETE);
     await s.settled();
     await s.send(snap(pregameGame({ seats: [ME, KIM, null, null] })));
 
-    expect(inCard(DELETE).textContent).toBe(DELETE);
-    expect(allButtons().every((button) => !button.disabled)).toBe(true);
-  });
-
-  describe("by Keep it, Escape or the backdrop", () => {
-    const ways: readonly [string, () => void][] = [
-      ["Keep it", () => fireEvent.click(keepIt())],
-      ["Escape", () => fireEvent.keyDown(confirmDialog(), { key: "Escape" })],
-      ["a press on the backdrop", () => fireEvent.click(confirmDialog())],
-    ];
-
-    it.each(ways)(
-      "%s closes the dialog, calls nothing, closes the stream and returns the focus to Delete",
-      async (_way, close) => {
-        const s = setup();
-        await s.show({ mine: [HOSTED] });
-        press(DELETE);
-        await s.settled();
-        await s.send(snap(pregameGame({ seats: [ME, KIM, null, null] })));
-
-        close();
-        await s.advance(0);
-        expect(noDialog()).toBe(true);
-        expect(s.actions()).toEqual([]);
-        expect(s.games.open()).toBe(0);
-        expect(document.activeElement).toBe(inCard(DELETE));
-      },
-    );
-
-    it.each(ways)(
-      "%s before any snapshot also closes the stream",
-      async (_way, close) => {
-        const s = setup();
-        await s.show({ mine: [HOSTED] });
-        press(DELETE);
-        await s.settled();
-        close();
-        await s.advance(0);
-        expect(noDialog()).toBe(true);
-        expect(s.games.open()).toBe(0);
-        expect(s.actions()).toEqual([]);
-      },
-    );
+    fireEvent.click(keepIt());
+    await s.advance(0);
+    expect(noDialog()).toBe(true);
+    expect(s.actions()).toEqual([]);
+    expect(s.games.open()).toBe(0);
+    expect(document.activeElement).toBe(inCard(DELETE));
   });
 
   describe("confirming", () => {
@@ -691,35 +539,6 @@ describe("an action in hand", () => {
       { name: label },
     );
 
-  function lobbyButtons() {
-    return allButtons().filter((button) =>
-      [JOIN, REJOIN, DELETE].includes(button.textContent),
-    );
-  }
-
-  it.each([
-    ["Open", JOIN, "joining"],
-    ["Away", REJOIN, "rejoining"],
-  ] as const)(
-    "from the press of %s: the button pressed reads its working words and every Join, Rejoin and Delete is disabled",
-    async (name, label, working) => {
-      const s = setup();
-      await s.show(MIXED);
-      fireEvent.click(named(name, label));
-      await s.settled();
-
-      const busy = within(
-        screen.getByRole("article", { name }),
-      ).getByRole<HTMLButtonElement>("button", {
-        name: t(`lobby.actions.${working}`),
-      });
-      expect(busy.disabled).toBe(true);
-      // The two others of the three kinds keep their words, and are disabled.
-      expect(lobbyButtons()).toHaveLength(2);
-      expect(lobbyButtons().every((button) => button.disabled)).toBe(true);
-    },
-  );
-
   it("disables every Join, Rejoin and Delete, and nothing else, while a Join waits", async () => {
     const s = setup();
     await s.show(MIXED);
@@ -759,29 +578,6 @@ describe("an action in hand", () => {
     ).toBeTruthy();
   });
 
-  it("reads Deleting… and disables the other three-kind buttons while a deletion waits for its snapshot", async () => {
-    const s = setup();
-    await s.show(MIXED);
-    fireEvent.click(named("Hosted", DELETE));
-    await s.settled();
-    fireEvent.click(confirmDelete());
-    await s.settled();
-
-    expect(
-      within(
-        screen.getByRole("article", { name: "Hosted" }),
-      ).getByRole<HTMLButtonElement>("button", {
-        name: t("lobby.actions.deleting"),
-      }).disabled,
-    ).toBe(true);
-    expect(named("Away", REJOIN).disabled).toBe(true);
-    expect(named("Open", JOIN).disabled).toBe(true);
-    expect(
-      screen.getByRole<HTMLButtonElement>("button", { name: t("lobby.create") })
-        .disabled,
-    ).toBe(false);
-  });
-
   it("lasts until the call has answered: the buttons are disabled while the call is out, and the page then goes to the game", async () => {
     const s = setup();
     const call = deferred();
@@ -802,38 +598,6 @@ describe("an action in hand", () => {
       await settle();
     });
     expect(s.pathname()).toBe("/games/9");
-  });
-
-  it("ends, with the buttons live, when it ended without a call", async () => {
-    const s = setup();
-    await s.show(MIXED);
-    fireEvent.click(named("Open", JOIN));
-    await s.settled();
-    await s.send(
-      snap(
-        pregameGame({
-          seats: [KIM, human(3, "Lee"), human(4, "Sam"), human(5, "Joe")],
-          join: JoinOption.FULL,
-        }),
-        { name: "Open" },
-      ),
-    );
-    await s.settled();
-    expect(named("Hosted", DELETE).disabled).toBe(false);
-    expect(named("Away", REJOIN).disabled).toBe(false);
-    expect(named("Open", JOIN).disabled).toBe(false);
-  });
-
-  it("is one at a time: no second action is started while one is in hand", async () => {
-    const s = setup();
-    await s.show(MIXED);
-    fireEvent.click(named("Open", JOIN));
-    await s.settled();
-    fireEvent.click(named("Away", REJOIN));
-    fireEvent.click(named("Hosted", DELETE));
-    await s.settled();
-    expect(s.games.requests.map((r) => r.gameId)).toEqual([9n]);
-    expect(noDialog()).toBe(true);
   });
 });
 
@@ -859,40 +623,32 @@ describe("a game found missing or deleted", () => {
   }
 
   it.each([
-    ["Join", "join", JOINABLE, JOIN],
-    ["Rejoin", "mine", AWAY, REJOIN],
+    ["Join", "join", JOINABLE, JOIN, "notFound"],
+    ["Rejoin", "mine", AWAY, REJOIN, "deleted"],
   ] as const)(
     "while %s waits for its snapshot, raises the notice once by the card's name, calls nothing and stays",
-    async (_what, list, e, label) => {
-      for (const how of ["notFound", "deleted"] as const) {
-        const s = await pressed(list, e, label);
-        await lost(s, how);
-        expect(notices("gameDeleted")).toHaveLength(1);
-        expect(s.actions()).toEqual([]);
-        expect(s.pathname()).toBe("/");
-        expect(inCard(label).disabled).toBe(false);
-        expect(screen.queryByRole("alert")).toBeNull();
-        screen.getAllByRole("button").forEach(() => undefined);
-        // A fresh page for the next way.
-        document.body.innerHTML = "";
-      }
+    async (_what, list, e, label, how) => {
+      const s = await pressed(list, e, label);
+      await lost(s, how);
+      expect(notices("gameDeleted")).toHaveLength(1);
+      expect(s.actions()).toEqual([]);
+      expect(s.pathname()).toBe("/");
+      expect(inCard(label).disabled).toBe(false);
+      expect(screen.queryByRole("alert")).toBeNull();
     },
   );
 
-  it.each(["notFound", "deleted"] as const)(
-    "while the Delete dialog is open with no snapshot held (%s), closes it, calls nothing and raises the notice once",
-    async (how) => {
-      const s = setup();
-      await s.show({ mine: [HOSTED] });
-      press(DELETE);
-      await s.settled();
-      await lost(s, how);
-      expect(noDialog()).toBe(true);
-      expect(s.actions()).toEqual([]);
-      expect(notices("gameDeleted")).toHaveLength(1);
-      expect(s.pathname()).toBe("/");
-    },
-  );
+  it("while the Delete dialog is open with no snapshot held, closes it, calls nothing and raises the notice once", async () => {
+    const s = setup();
+    await s.show({ mine: [HOSTED] });
+    press(DELETE);
+    await s.settled();
+    await lost(s, "notFound");
+    expect(noDialog()).toBe(true);
+    expect(s.actions()).toEqual([]);
+    expect(notices("gameDeleted")).toHaveLength(1);
+    expect(s.pathname()).toBe("/");
+  });
 
   it("while the Delete dialog is open with a snapshot held, closes it, calls nothing and raises the notice once", async () => {
     const s = setup();
@@ -906,21 +662,18 @@ describe("a game found missing or deleted", () => {
     expect(notices("gameDeleted")).toHaveLength(1);
   });
 
-  it.each(["notFound", "deleted"] as const)(
-    "while a confirmed Delete waits for its snapshot (%s), calls nothing and raises the notice once",
-    async (how) => {
-      const s = setup();
-      await s.show({ mine: [HOSTED] });
-      press(DELETE);
-      await s.settled();
-      fireEvent.click(confirmDelete());
-      await s.settled();
-      await lost(s, how);
-      expect(s.actions()).toEqual([]);
-      expect(notices("gameDeleted")).toHaveLength(1);
-      expect(inCard(DELETE).disabled).toBe(false);
-    },
-  );
+  it("while a confirmed Delete waits for its snapshot, calls nothing and raises the notice once", async () => {
+    const s = setup();
+    await s.show({ mine: [HOSTED] });
+    press(DELETE);
+    await s.settled();
+    fireEvent.click(confirmDelete());
+    await s.settled();
+    await lost(s, "deleted");
+    expect(s.actions()).toEqual([]);
+    expect(notices("gameDeleted")).toHaveLength(1);
+    expect(inCard(DELETE).disabled).toBe(false);
+  });
 });
 
 describe("leaving the lobby while an action waits for its snapshot", () => {

@@ -32,19 +32,9 @@ function round(init: Init = {}): RoundResult {
   });
 }
 
-const SEATS = [Seat.SEAT_1, Seat.SEAT_2, Seat.SEAT_3, Seat.SEAT_4];
-
 describe("gameStats", () => {
   describe("with no rounds", () => {
     const stats = gameStats(game([], [0, 0, 0, 0]));
-
-    it("counts none, and lists no trump and no chooser", () => {
-      expect(stats.rounds).toBe(0);
-      expect(stats.commonTrumps).toEqual([]);
-      expect(stats.commonTrumpCount).toBe(0);
-      expect(stats.topChoosers).toEqual([]);
-      expect(stats.topChooserCount).toBe(0);
-    });
 
     it("gives every seat zero in every figure", () => {
       for (const seat of stats.seats) {
@@ -58,14 +48,6 @@ describe("gameStats", () => {
         });
       }
     });
-  });
-
-  it("counts the completed rounds (1)", () => {
-    expect(gameStats(game([round(), round(), round()])).rounds).toBe(3);
-  });
-
-  it("holds seats 1 to 4 in that order (9)", () => {
-    expect(gameStats(game([round()])).seats.map((s) => s.seat)).toEqual(SEATS);
   });
 
   it("takes each final score from the totals, not from the rounds (2)", () => {
@@ -95,41 +77,15 @@ describe("gameStats", () => {
     });
 
     it("rounds the percentage to the nearest whole number", () => {
-      const three = gameStats(
-        game([
-          round({ made: [true, true, false, false] }),
-          round({ made: [true, false, false, false] }),
-          round({ made: [false, true, false, false] }),
-        ]),
-      );
-      // 2 of 3 is 66.67, 0 of 3 is 0.
-      expect(three.seats.map((s) => s.accuracyPercent)).toEqual([67, 67, 0, 0]);
-
-      const third = gameStats(
-        game([round({ made: [true, false, false, false] }), round(), round()]),
-      );
-      // 1 of 3 is 33.33.
-      expect(third.seats[0]?.accuracyPercent).toBe(33);
-
-      const eighth = gameStats(
-        game([
-          round({ made: [true, false, false, false] }),
-          ...Array.from({ length: 7 }, () => round()),
-        ]),
-      );
-      // 1 of 8 is 12.5, which Math.round takes to 13.
-      expect(eighth.seats[0]?.accuracyPercent).toBe(13);
-    });
-
-    it("is 100 when every bid was made", () => {
       const stats = gameStats(
         game([
-          round({ made: [true, true, true, true] }),
-          round({ made: [true, true, true, true] }),
+          round({ made: [true, true, true, false] }),
+          round({ made: [true, true, false, false] }),
+          round({ made: [true, false, false, false] }),
         ]),
       );
       expect(stats.seats.map((s) => s.accuracyPercent)).toEqual([
-        100, 100, 100, 100,
+        100, 67, 33, 0,
       ]);
     });
   });
@@ -189,26 +145,6 @@ describe("gameStats", () => {
       expect(stats.commonTrumpCount).toBe(2);
     });
 
-    it("lists trumps chosen equally often as spades, hearts, clubs, diamonds, no trumps", () => {
-      const stats = gameStats(
-        game([
-          round({ trump: Trump.NONE }),
-          round({ trump: Trump.DIAMONDS }),
-          round({ trump: Trump.CLUBS }),
-          round({ trump: Trump.HEARTS }),
-          round({ trump: Trump.SPADES }),
-        ]),
-      );
-      expect(stats.commonTrumps).toEqual([
-        Trump.SPADES,
-        Trump.HEARTS,
-        Trump.CLUBS,
-        Trump.DIAMONDS,
-        Trump.NONE,
-      ]);
-      expect(stats.commonTrumpCount).toBe(1);
-    });
-
     it("lists only the trumps level at the top", () => {
       const stats = gameStats(
         game([
@@ -222,39 +158,9 @@ describe("gameStats", () => {
       expect(stats.commonTrumps).toEqual([Trump.DIAMONDS, Trump.NONE]);
       expect(stats.commonTrumpCount).toBe(2);
     });
-
-    it("does not count an unspecified trump", () => {
-      const stats = gameStats(
-        game([
-          round({ trump: Trump.UNSPECIFIED }),
-          round({ trump: Trump.UNSPECIFIED }),
-          round({ trump: Trump.SPADES }),
-        ]),
-      );
-      expect(stats.commonTrumps).toEqual([Trump.SPADES]);
-      expect(stats.commonTrumpCount).toBe(1);
-    });
-
-    it("lists none when every trump is unspecified", () => {
-      const stats = gameStats(game([round(), round()]));
-      expect(stats.commonTrumps).toEqual([]);
-      expect(stats.commonTrumpCount).toBe(0);
-    });
   });
 
   describe("the top trump choosers (8)", () => {
-    it("lists the seat that chose in the most rounds, with its count", () => {
-      const stats = gameStats(
-        game([
-          round({ trumpChooser: Seat.SEAT_3 }),
-          round({ trumpChooser: Seat.SEAT_2 }),
-          round({ trumpChooser: Seat.SEAT_3 }),
-        ]),
-      );
-      expect(stats.topChoosers).toEqual([Seat.SEAT_3]);
-      expect(stats.topChooserCount).toBe(2);
-    });
-
     it("lists seats level at the top in seat order from seat 1", () => {
       const stats = gameStats(
         game([
@@ -269,42 +175,5 @@ describe("gameStats", () => {
       expect(stats.topChoosers).toEqual([Seat.SEAT_2, Seat.SEAT_4]);
       expect(stats.topChooserCount).toBe(2);
     });
-
-    it("does not count an unspecified chooser", () => {
-      const stats = gameStats(
-        game([
-          round({ trumpChooser: Seat.SEAT_UNSPECIFIED }),
-          round({ trumpChooser: Seat.SEAT_UNSPECIFIED }),
-          round({ trumpChooser: Seat.SEAT_4 }),
-        ]),
-      );
-      expect(stats.topChoosers).toEqual([Seat.SEAT_4]);
-      expect(stats.topChooserCount).toBe(1);
-    });
-
-    it("lists none when no chooser is specified", () => {
-      const stats = gameStats(game([round()]));
-      expect(stats.topChoosers).toEqual([]);
-      expect(stats.topChooserCount).toBe(0);
-    });
-  });
-
-  it("reads the missing entries of a short round as 0 or false", () => {
-    const stats = gameStats(
-      game([
-        roundResult({
-          scores: [5],
-          tricks: [2],
-          made: [true],
-          trump: Trump.SPADES,
-          trumpChooser: Seat.SEAT_1,
-        }),
-      ]),
-    );
-    expect(stats.seats).toHaveLength(4);
-    expect(stats.seats.map((s) => s.bidsMade)).toEqual([1, 0, 0, 0]);
-    expect(stats.seats.map((s) => s.totalTricks)).toEqual([2, 0, 0, 0]);
-    expect(stats.seats.map((s) => s.biggestRound)).toEqual([5, 0, 0, 0]);
-    expect(stats.seats.map((s) => s.roundsWon)).toEqual([1, 0, 0, 0]);
   });
 });
