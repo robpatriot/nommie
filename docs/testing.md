@@ -167,6 +167,16 @@ answer that settles a kind of test is added to the list below.
   personal data stays: that is privacy.
 - **A game that nobody can move** breaks the rules of the game, so an AI
   player's turn that could stall is tested in full.
+- **Front-end code that several pages share**, such as a paged list or a
+  retry, is tested on one page or by itself. Each other page gets one test
+  that it uses it.
+- **Where the focus goes after an action** gets one test for each piece of
+  shared code that moves it, not one for each page or way of arriving.
+- **Wording and languages:** `web/src/i18n/messages.test.ts` checks that every
+  language has every message. No test pins a message's wording or repeats a
+  screen in each language.
+- **A save whose answer was lost**, shown as saved because the server holds
+  it, gets one test for each piece of code that decides it.
 - Extend or replace a test before adding one beside it. A change that makes
   a test surplus deletes it.
 - A fault that got past the tests may earn one, if it could return and

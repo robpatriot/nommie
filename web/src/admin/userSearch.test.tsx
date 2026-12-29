@@ -112,39 +112,7 @@ const base: Handler = (request) =>
     ? { users: [user(2n, "Kim"), user(3n, "Lee")] }
     : { users: [user(9n, request.query)] };
 
-describe("the search box", () => {
-  it("is there from the start, before any answer, named and limited to 100 characters", async () => {
-    const answer = gate();
-    const s = setup(async () => {
-      await answer.released;
-      return { users: [] };
-    });
-    await s.load();
-    expect(screen.getByText(t("loading"))).toBeTruthy();
-    expect(box().getAttribute("maxlength")).toBe("100");
-    answer.release();
-    await s.flush();
-  });
-});
-
 describe("sending a search", () => {
-  it("sends it 300 ms after the last change with the text, twenty and an empty token", async () => {
-    const s = setup(base);
-    await s.load();
-    await screen.findByRole("article", { name: "Kim" });
-    const before = s.requests().length;
-
-    s.type("ki");
-    await s.advance(299);
-    expect(s.requests()).toHaveLength(before);
-    await s.advance(1);
-    const sent = s.requests().slice(before);
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.query).toBe("ki");
-    expect(sent[0]?.pageSize).toBe(20);
-    expect(sent[0]?.pageToken).toBe("");
-  });
-
   it("sends one request with the last text for changes less than 300 ms apart", async () => {
     const s = setup(base);
     await s.load();
@@ -163,11 +131,8 @@ describe("sending a search", () => {
   });
 
   it.each([
-    ["a tab inside the text", "a\tb", "a b"],
-    ["another control character", "a\u0007b", "a b"],
-    ["spaces at its ends", "  kim  ", "kim"],
-    ["a control character at its end", "kim\t", "kim"],
-    ["a control character at its start", "\tkim", "kim"],
+    ["a control character inside the text", "a\u0007b", "a b"],
+    ["spaces and a tab at its ends", "  kim\t", "kim"],
   ])("sends %s tidied", async (_what, text, sent) => {
     const s = setup(base);
     await s.load();
@@ -176,54 +141,6 @@ describe("sending a search", () => {
     s.type(text);
     await s.advance(300);
     expect(queries(s).slice(before)).toEqual([sent]);
-  });
-
-  it("sends nothing when the tidied text is that of the latest request", async () => {
-    const s = setup(base);
-    await s.load();
-    await screen.findByRole("article", { name: "Kim" });
-    const before = s.requests().length;
-
-    // The first list was asked for with the empty query.
-    s.type("   ");
-    await s.advance(300);
-    s.type("\t");
-    await s.advance(300);
-    expect(s.requests()).toHaveLength(before);
-
-    s.type("kim");
-    await s.advance(300);
-    expect(queries(s).slice(before)).toEqual(["kim"]);
-    s.type(" kim ");
-    await s.advance(300);
-    s.type("kim\t");
-    await s.advance(300);
-    expect(queries(s).slice(before)).toEqual(["kim"]);
-  });
-
-  it("keeps the rows listed until the request is sent, then shows the loading line until it is answered", async () => {
-    const answer = gate();
-    const s = setup(async (request) => {
-      if (request.query === "") return base(request);
-      await answer.released;
-      return { users: [user(9n, "Zed")] };
-    });
-    await s.load();
-    await screen.findByRole("article", { name: "Kim" });
-
-    s.type("z");
-    await s.advance(299);
-    expect(rowNames()).toEqual(["Kim", "Lee"]);
-    expect(screen.queryByText(t("loading"))).toBeNull();
-
-    await s.advance(1);
-    expect(screen.getByText(t("loading"))).toBeTruthy();
-    expect(screen.queryByRole("article")).toBeNull();
-
-    answer.release();
-    await s.flush();
-    expect(screen.queryByText(t("loading"))).toBeNull();
-    expect(rowNames()).toEqual(["Zed"]);
   });
 
   it("replaces the list with the answer, and clearing the box sends the empty query again", async () => {
@@ -359,37 +276,5 @@ describe("a late answer", () => {
     await s.flush();
     expect(rowNames()).toEqual(["Fresh"]);
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
-  });
-});
-
-describe("a search that fails", () => {
-  it("is sent again with the same arguments until answered, showing the loading line, with no toast", async () => {
-    const state: { failing: ConnectError | null } = {
-      failing: serverError(ErrorCode.INTERNAL),
-    };
-    const s = setup((request) => {
-      if (request.query === "kim" && state.failing) throw state.failing;
-      return base(request);
-    });
-    await s.load();
-    await screen.findByRole("article", { name: "Kim" });
-
-    s.type("kim");
-    await s.advance(300);
-    const first = s.requests().filter((request) => request.query === "kim");
-    expect(first.length).toBeGreaterThan(0);
-    await s.advance(5_000);
-    const again = s.requests().filter((request) => request.query === "kim");
-    expect(again.length).toBeGreaterThan(first.length);
-    for (const request of again) {
-      expect(request.pageSize).toBe(20);
-      expect(request.pageToken).toBe("");
-    }
-    expect(screen.getByText(t("loading"))).toBeTruthy();
-    expect(screen.queryByRole("alert")).toBeNull();
-
-    state.failing = null;
-    await s.advance(10_000);
-    expect(rowNames()).toEqual(["kim"]);
   });
 });

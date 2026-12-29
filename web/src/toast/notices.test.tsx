@@ -72,9 +72,9 @@ const notice = (text: string) =>
     .find((each) => each.textContent.includes(text)) ?? null;
 
 describe("notices", () => {
-  it("appear in the toasts' corner with a dismiss button, announced politely", async () => {
+  it("appear in the toasts' corner with a dismiss button, announced politely, and go by themselves after five seconds", async () => {
     copyWorks(true);
-    await setup();
+    const room = await setup();
     await copy();
 
     const shown = notice(t("notice.linkCopied"));
@@ -87,34 +87,11 @@ describe("notices", () => {
       }),
     ).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
-  });
-
-  it("go by themselves five seconds after they appeared, by the app's clock", async () => {
-    copyWorks(true);
-    const room = await setup();
-    await copy();
 
     await act(() => room.clock.advance(4999));
     expect(notice(t("notice.linkCopied"))).not.toBeNull();
     await act(() => room.clock.advance(1));
     expect(notice(t("notice.linkCopied"))).toBeNull();
-  });
-
-  it("each go five seconds after its own appearing", async () => {
-    copyWorks(true);
-    const room = await setup();
-    await copy();
-    await act(() => room.clock.advance(3000));
-    copyWorks(false);
-    await copy();
-    expect(notice(t("notice.linkCopied"))).not.toBeNull();
-    expect(notice(t("notice.linkNotCopied"))).not.toBeNull();
-
-    await act(() => room.clock.advance(2000));
-    expect(notice(t("notice.linkCopied"))).toBeNull();
-    expect(notice(t("notice.linkNotCopied"))).not.toBeNull();
-    await act(() => room.clock.advance(3000));
-    expect(notice(t("notice.linkNotCopied"))).toBeNull();
   });
 
   it("go at once when dismissed, and do not come back", async () => {

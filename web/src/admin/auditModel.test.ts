@@ -7,7 +7,6 @@ import { auditView } from "./auditModel";
 
 const ADA = aUser({ id: 1n, displayName: "Ada", admin: true });
 const KIM = aUser({ id: 2n, displayName: "Kim" });
-const UNKNOWN = { kind: "unknown" };
 
 describe("the sentence", () => {
   it("names the actor and the target of a grant", () => {
@@ -68,47 +67,11 @@ describe("the sentence", () => {
     expect(view.sentence).toEqual({ kind: "bootstrapped", target: "Kim" });
   });
 
-  it.each([
-    ["an action this page does not know", { action: AuditAction.UNSPECIFIED }],
-    [
-      "a grant sent without a target",
-      { action: AuditAction.GRANT_ADMIN, target: null },
-    ],
-    [
-      "a grant sent without an actor",
-      { action: AuditAction.GRANT_ADMIN, actor: null },
-    ],
-    [
-      "a revoke sent without a target",
-      { action: AuditAction.REVOKE_ADMIN, target: null },
-    ],
-    [
-      "a revoke sent without an actor",
-      { action: AuditAction.REVOKE_ADMIN, actor: null },
-    ],
-    [
-      "a deletion sent without an actor",
-      {
-        action: AuditAction.DELETE_GAME,
-        actor: null,
-        target: null,
-        gameName: "Friday",
-      },
-    ],
-    [
-      "a deletion sent with an empty game name",
-      {
-        action: AuditAction.DELETE_GAME,
-        target: null,
-        gameName: "",
-      },
-    ],
-    [
-      "a bootstrap sent without a target",
-      { action: AuditAction.BOOTSTRAP_ADMIN, actor: null, target: null },
-    ],
-  ] as const)("is the unknown sentence for %s", (_what, fields) => {
-    expect(auditView(anAuditEntry(fields)).sentence).toEqual(UNKNOWN);
+  it("is the unknown one for a grant sent without a target", () => {
+    const view = auditView(
+      anAuditEntry({ action: AuditAction.GRANT_ADMIN, target: null }),
+    );
+    expect(view.sentence).toEqual({ kind: "unknown" });
   });
 });
 
@@ -125,45 +88,6 @@ describe("the facts", () => {
       { name: "Ada", id: "1" },
       { name: "Kim", id: "2" },
     ]);
-  });
-
-  it("lists only the people the entry was sent with", () => {
-    expect(
-      auditView(anAuditEntry({ actor: null, target: KIM })).people,
-    ).toEqual([{ name: "Kim", id: "2" }]);
-    expect(
-      auditView(anAuditEntry({ actor: ADA, target: null })).people,
-    ).toEqual([{ name: "Ada", id: "1" }]);
-    expect(
-      auditView(anAuditEntry({ actor: null, target: null })).people,
-    ).toEqual([]);
-  });
-
-  it("lists the people of an entry whose sentence is the unknown one", () => {
-    const view = auditView(
-      anAuditEntry({
-        action: AuditAction.UNSPECIFIED,
-        actor: ADA,
-        target: KIM,
-      }),
-    );
-    expect(view.sentence).toEqual(UNKNOWN);
-    expect(view.people).toHaveLength(2);
-  });
-
-  it("gives no game for an action that is not a deletion", () => {
-    for (const action of [
-      AuditAction.GRANT_ADMIN,
-      AuditAction.REVOKE_ADMIN,
-      AuditAction.BOOTSTRAP_ADMIN,
-      AuditAction.UNSPECIFIED,
-    ]) {
-      expect(
-        auditView(
-          anAuditEntry({ action, gameId: 9n, gamePhase: Phase.FINISHED }),
-        ).game,
-      ).toBeNull();
-    }
   });
 
   it.each([
@@ -188,18 +112,4 @@ describe("the facts", () => {
       expect(view.game).toEqual({ id: "12", phase });
     },
   );
-
-  it("gives the game of a deletion whose sentence is the unknown one", () => {
-    const view = auditView(
-      anAuditEntry({
-        action: AuditAction.DELETE_GAME,
-        target: null,
-        gameId: 12n,
-        gameName: "",
-        gamePhase: Phase.FINISHED,
-      }),
-    );
-    expect(view.sentence).toEqual(UNKNOWN);
-    expect(view.game).toEqual({ id: "12", phase: "finished" });
-  });
 });

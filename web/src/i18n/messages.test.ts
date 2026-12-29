@@ -73,6 +73,12 @@ describe.each(LOCALES)("the messages of %s", (locale) => {
     expect([...messages.keys()].sort()).toEqual([...reference.keys()].sort());
   });
 
+  test("are none of them empty", () => {
+    for (const [key, message] of messages) {
+      expect(message.trim(), key).not.toBe("");
+    }
+  });
+
   test("each parse and have the placeholders of en-GB", () => {
     for (const [key, message] of messages) {
       const expected = reference.get(key);
