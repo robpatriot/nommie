@@ -11,7 +11,8 @@ paths: "web/**/*"
   it through a function or an object's field.
 - Text hidden for screen readers with `position: absolute` needs a
   positioned ancestor inside a scroller, or it is placed against the page
-  and makes the page scroll.
+  and makes the page scroll. An ancestor with no height, last on the page, is
+  not enough: the text hangs below it unless it is given `bottom: 0`.
 - The build puts the rules a class takes with `composes ... from` once, beside
   the last page that uses them, so on every other page they win over the
   class's own. To change a property they set, use a selector more specific

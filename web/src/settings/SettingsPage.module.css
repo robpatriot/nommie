@@ -221,8 +221,8 @@
   border-radius: var(--radius-large);
   background: var(--color-surface);
   color: var(--color-text);
+  /* iOS zooms the page into a field whose text is under 16px. */
   font: inherit;
-  font-size: var(--font-size-small);
 }
 
 .input[aria-invalid="true"] {

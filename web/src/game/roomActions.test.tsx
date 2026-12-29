@@ -8,6 +8,7 @@ import {
   type GameSnapshot,
 } from "../gen/nommie/v1/game_pb";
 import type { User } from "../gen/nommie/v1/user_pb";
+import controls from "../styles/controls.module.css";
 import {
   driveStreams,
   type GameStreams,
@@ -657,6 +658,11 @@ describe("the leave dialog", () => {
     const room = setup();
     await open(room);
     expect(within(dialog()).getByText(t("room.leave.pregame"))).toBeTruthy();
+    // The class only the danger look carries: the first its name stands for.
+    const danger = (controls.danger ?? "").split(" ")[0] ?? "";
+    expect(danger).not.toBe("");
+    const confirm = () => dialogButton(t("room.leave.confirm"));
+    expect(confirm().classList.contains(danger)).toBe(false);
 
     await room.show(
       pregameGame({
@@ -670,6 +676,7 @@ describe("the leave dialog", () => {
       within(dialog()).getByText(t("room.leave.pregameLast")),
     ).toBeTruthy();
     expect(within(dialog()).queryByText(t("room.leave.pregame"))).toBeNull();
+    expect(confirm().classList.contains(danger)).toBe(true);
   });
 
   it("calls LeaveGame on confirming, then closes and goes home", async () => {

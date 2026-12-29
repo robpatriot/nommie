@@ -5,7 +5,7 @@ needs and how to pass arguments to the runner.
 
 ```
 scripts/test backend --unit -- -count=1 -run TestName ./internal/engine
-scripts/test frontend --unit -- src/App.test.tsx
+scripts/test frontend --unit -- src/app/app.test.tsx
 ```
 
 Go caches passing unit results; add `-count=1` to force a run or to time one.

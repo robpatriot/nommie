@@ -64,15 +64,13 @@ by, and how many games a person needs to be in either.
 
 ### What a review of the front end found
 
-In this order, each a unit of its own unless it says otherwise:
+In this order, each a unit of its own:
 
-- **Small ones,** taken as wanted: load only the chosen language's messages
-  (about 49 KB less); inputs set at 14px, at which iOS zooms the page; the
-  confirmation of a delete in the danger colour; the "Score sheet" control,
-  21px high; the guide, 1px too wide at 320px; the game room, 1px taller than
-  the window, so that it scrolls; and `docs/testing.md` and
-  the help of `scripts/test`, which name `src/App.test.tsx`, a file that does
-  not exist.
+- **Load only the chosen language's messages:** about 49 KB less, compressed,
+  for a page in en-GB. It needs a design for what shows while a language loads
+  and when it fails to. The approach to weigh first keeps en-GB in the page as
+  the fallback and fetches the other four as files, which is about 37 KB less
+  for a page in another language.
 - **The table on a phone, last.** In Chromium's emulation at 390 by 664, with
   a 13-card hand, bidding scrolls the table and shows 6 cards whole, and on
   the first turn to play neither the trick nor the Play button is on screen.
