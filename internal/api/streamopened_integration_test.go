@@ -13,7 +13,6 @@ import (
 	"connectrpc.com/connect"
 
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
-	"github.com/robpatriot/nommie/internal/ratelimit"
 	"github.com/robpatriot/nommie/internal/trace"
 )
 
@@ -126,47 +125,5 @@ func TestTheStreamOpenedLineHoldsNoPersonalData(t *testing.T) {
 		if v == strconv.FormatInt(int64(user.ID), 10) {
 			t.Errorf("attribute %s holds the user id: %v", k, lines[0])
 		}
-	}
-}
-
-// A unary call by a signed-in caller logs no such line.
-func TestAnAdmittedUnaryCallLogsNoStreamOpenedLine(t *testing.T) {
-	t.Parallel()
-	a := newAccounts(t, nil)
-	token, _ := a.signIn("sub-1", "one@example.test", "One")
-	logs := &sink{}
-	impl := userFunc(func(context.Context, *connect.Request[nommiev1.GetMeRequest]) (*connect.Response[nommiev1.GetMeResponse], error) {
-		return connect.NewResponse(&nommiev1.GetMeResponse{}), nil
-	})
-	srv := serveUnary(t, impl, newInterceptor(tracedTo(logs)), a.front())
-	if _, err := callUnary(t, srv.URL, srv.Client(), cookie(token)); err != nil {
-		t.Fatalf("the call failed: %v", err)
-	}
-	if lines := opened(logs); len(lines) != 0 {
-		t.Errorf("a unary call logged %v", lines)
-	}
-}
-
-// A stream refused for the rate limit, from a caller who has a valid session,
-// logs no such line.
-func TestASignedInStreamOverTheLimitLogsNoStreamOpenedLine(t *testing.T) {
-	t.Parallel()
-	a := newAccounts(t, nil)
-	token, _ := a.signIn("sub-1", "one@example.test", "One")
-	logs := &sink{}
-	impl := streamFunc(func(context.Context, *connect.Request[nommiev1.GetMeRequest], *connect.ServerStream[nommiev1.GetMeResponse]) error {
-		return nil
-	})
-	srv := serveStream(t, impl, newInterceptor(tracedTo(logs)),
-		through(tracedTo(logs), slow(1), ratelimit.Proxies{}, a.svc.Middleware))
-	if _, err := callStream(t, srv.URL, srv.Client(), cookie(token)); err != nil {
-		t.Fatalf("the stream within the limit failed: %v", err)
-	}
-	_, err := callStream(t, srv.URL, srv.Client(), cookie(token))
-	if connect.CodeOf(err) != connect.CodeResourceExhausted {
-		t.Fatalf("the second stream: %v, want it rate limited", err)
-	}
-	if lines := opened(logs); len(lines) != 1 {
-		t.Errorf("%d %q lines for one admitted and one refused stream, want 1: %v", len(lines), streamOpened, lines)
 	}
 }

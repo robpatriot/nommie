@@ -116,27 +116,3 @@ func TestStrangerAndNonHostAreRefused(t *testing.T) {
 		})
 	}
 }
-
-func TestStrangerMayTakeAnAISeatInAFullPregame(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	id, host := e.pregame()
-	e.table(id, host, engine.AddAI{AI: ai.Default()})
-	e.table(id, e.user(), engine.Join{})
-	e.table(id, e.user(), engine.Join{})
-	stranger := e.user()
-
-	c := e.table(id, stranger, engine.TakeAISeat{})
-	if len(c.Events) == 0 {
-		t.Fatal("taking the AI's seat produced no events")
-	}
-	v := e.view(id, stranger)
-	if _, seated := viewerOf(v.View).Seat(); !seated {
-		t.Fatal("the stranger has no seat after taking the AI's")
-	}
-	for _, o := range seatsOf(t, v.View) {
-		if _, isAI := o.(engine.AI); isAI {
-			t.Fatal("an AI still holds a seat")
-		}
-	}
-}

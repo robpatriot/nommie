@@ -158,6 +158,15 @@ answer that settles a kind of test is added to the list below.
   the wire, who may call, and what is announced, by tests that cover every
   call at once where they can. A rule of `internal/nametext`, the engine or
   the game service is not proved again through the API.
+  Who may open a private game is such a rule. The API tests that a refusal
+  reaches the caller without the code, on a call and on a stream, and who is
+  sent the code.
+- **Limits on calls and streams** get one test of each limit, one of each way
+  a place in it is freed, and one that a refusal costs no query.
+- **Log lines for the operator** get one test. Every test that a log holds no
+  personal data stays: that is privacy.
+- **A game that nobody can move** breaks the rules of the game, so an AI
+  player's turn that could stall is tested in full.
 - Extend or replace a test before adding one beside it. A change that makes
   a test surplus deletes it.
 - A fault that got past the tests may earn one, if it could return and

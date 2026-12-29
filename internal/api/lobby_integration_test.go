@@ -5,23 +5,14 @@ package api_test
 import (
 	"context"
 	"errors"
-	"log/slog"
-	"net"
 	"net/http"
 	"slices"
-	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
-	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/robpatriot/nommie/internal/account"
-	"github.com/robpatriot/nommie/internal/api"
-	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
-	"github.com/robpatriot/nommie/internal/liveness"
-	"github.com/robpatriot/nommie/internal/lobbystream"
 )
 
 // ---- reading a lobby stream ----
@@ -158,26 +149,6 @@ func (w *lobbyWatcher) until(mine, join, watch []int64) *nommiev1.LobbyLists {
 	}
 }
 
-func (w *lobbyWatcher) expectEnd() error {
-	w.t.Helper()
-	select {
-	case m, ok := <-w.msgs:
-		if ok {
-			w.t.Fatalf("%s: the stream sent %v where its end was due", w.name, m)
-		}
-		return w.err
-	case <-w.t.Context().Done():
-		w.t.Fatalf("%s: the test ended while waiting for the stream to end", w.name)
-	}
-	return nil
-}
-
-func (w *lobbyWatcher) failed(want failure) {
-	w.t.Helper()
-	err := w.expectEnd()
-	requireFailure(w.t, err, w.header, want)
-}
-
 func games(v ...int64) []int64 { return v }
 
 // ---- the lists ----
@@ -281,88 +252,4 @@ func TestALobbyOpenedWithTheCurrentTokenOpensWithAHeartbeat(t *testing.T) {
 	}
 	join(guest, id)
 	again.until(games(id), nil, nil)
-}
-
-// ---- refusals and stopping ----
-
-func TestWatchingTheLobbySignedOutIsRefused(t *testing.T) {
-	t.Parallel()
-	e := newStreamEnv(t)
-	e.watchLobbyWith("nobody", "", "").failed(wantUnauthenticated)
-	e.watchLobbyWith("a stale session", "not-a-session", "").failed(wantUnauthenticated)
-}
-
-// Closing Config.Stopping ends an open lobby stream without an error, and
-// one opened afterwards is answered SERVICE_UNAVAILABLE.
-func TestStoppingTheServerEndsOpenLobbyStreamsCleanly(t *testing.T) {
-	t.Parallel()
-	e := newStreamEnv(t)
-	p := e.person("Lia")
-	w := e.watchLobby(p, "")
-	w.requireLobby(nil, nil, nil)
-
-	close(e.stopping)
-	if err := w.expectEnd(); err != nil {
-		t.Errorf("the stream ended with %v, want no error", err)
-	}
-	e.watchLobby(p, "").failed(wantUnavailable)
-}
-
-// ---- the database failing ----
-
-// A lobby whose read could not reach the database ends as unavailable, and
-// is logged as such.
-func TestALobbyThatCannotReachTheDatabaseIsUnavailable(t *testing.T) {
-	t.Parallel()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	gone := "postgres://nobody@" + ln.Addr().String() + "/nothing"
-	if err := ln.Close(); err != nil {
-		t.Fatal(err)
-	}
-	pool, err := pgxpool.New(t.Context(), gone)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pool.Close)
-
-	acc := newAccounts(t, nil)
-	logs := &sink{}
-	notifier := &announced{}
-	reads := liveness.NewPermits(6)
-	lobby := lobbystream.New(gameservice.New(pool, discard(), nil), notifier, reads, nil, discard())
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		lobby.Run(ctx)
-	}()
-	t.Cleanup(func() {
-		cancel()
-		<-done
-	})
-	srv := start(t, api.NewHandler(api.Config{
-		Log:         slogTo(logs),
-		Auth:        acc.svc,
-		Accounts:    account.New(acc.pool),
-		Games:       gameservice.New(acc.pool, discard(), nil),
-		Notifier:    notifier,
-		AITurns:     noAITurns{},
-		Lobby:       lobby,
-		Streams:     uncheckedStreams(),
-		StreamReads: reads,
-		Limits:      api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
-	}))
-	g := &gameEnv{t: t, acc: acc, base: srv.URL + api.Prefix, logs: logs}
-
-	g.watchLobby(g.person("Hana"), "").failed(wantUnavailable)
-	lines := logs.about(nommiev1connect.LobbyServiceWatchLobbyProcedure)
-	if len(lines) != 1 {
-		t.Fatalf("%d lines logged about the stream, want 1: %v", len(lines), lines)
-	}
-	if got := lines[0].attrs["code"]; !strings.Contains(got, "SERVICE_UNAVAILABLE") || lines[0].level != slog.LevelWarn {
-		t.Errorf("logged code %q at %v, want SERVICE_UNAVAILABLE at %v", got, lines[0].level, slog.LevelWarn)
-	}
 }

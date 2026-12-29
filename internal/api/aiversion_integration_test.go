@@ -8,8 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"google.golang.org/protobuf/reflect/protoreflect"
-
 	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
@@ -170,79 +168,6 @@ func TestASnapshotCarriesBothNumbersOfAStoredVersion(t *testing.T) {
 	check("started game", occupants(host.game(id)))
 }
 
-// The lobby's lists and the finished games state no version for an AI seat,
-// while the game's own snapshot does.
-func TestTheLobbyAndTheFinishedGamesSendNoAIVersion(t *testing.T) {
-	t.Parallel()
-	e := newStreamEnv(t)
-	host := e.person("Hana")
-	id := e.pregameWithAIs(host)
-
-	requireNoVersion := func(where string, seats []*nommiev1.Occupant) {
-		t.Helper()
-		n := 0
-		for i, o := range seats {
-			if o.GetAi() == nil {
-				continue
-			}
-			n++
-			if o.GetAi().GetVersion() != nil {
-				t.Errorf("%s: the AI in seat %d carries version %v, want none", where, i+1, o.GetAi().GetVersion())
-			}
-		}
-		if n != 3 {
-			t.Errorf("%s: %d AI seats listed, want 3", where, n)
-		}
-	}
-	requireVersion := func(where string, game int64) {
-		t.Helper()
-		if n := requireCurrentVersion(t, where, occupantsOfAny(host.game(game))); n != 3 {
-			t.Errorf("%s: the game's own snapshot shows %d AI players, want 3", where, n)
-		}
-	}
-
-	lobby := e.watchLobby(host, "")
-	lists := lobby.requireLobby(games(id), nil, nil)
-	requireNoVersion("lobby, pregame", lists.GetMyGames()[0].GetSeats())
-	requireVersion("pregame", id)
-
-	gok(host, e.client.SetReady, &nommiev1.SetReadyRequest{GameId: id, Version: host.current(id), Ready: true})
-	gok(host, e.client.StartGame, &nommiev1.StartGameRequest{GameId: id, Version: host.current(id)})
-	lists = lobby.until(games(id), nil, nil)
-	for !lists.GetMyGames()[0].GetStarted() {
-		lists = lobby.until(games(id), nil, nil)
-	}
-	requireNoVersion("lobby, started", lists.GetMyGames()[0].GetSeats())
-	requireVersion("started game", id)
-
-	finished := e.finishedWithAIs(host, ai.Random)
-	page, err := host.listFinished(10, "")
-	if err != nil {
-		t.Fatalf("listing the finished games: %v", err)
-	}
-	if len(page.GetGames()) != 1 {
-		t.Fatalf("%d finished games listed, want 1", len(page.GetGames()))
-	}
-	var seats []*nommiev1.Occupant
-	for _, s := range page.GetGames()[0].GetSeats() {
-		seats = append(seats, s.GetOccupant())
-	}
-	requireNoVersion("finished games", seats)
-	requireVersion("finished game", finished)
-}
-
-// occupantsOfAny returns the seats of a game in any phase.
-func occupantsOfAny(s *nommiev1.GameSnapshot) []*nommiev1.Occupant {
-	if s.GetPregame() != nil {
-		var seats []*nommiev1.Occupant
-		for _, seat := range s.GetPregame().GetSeats() {
-			seats = append(seats, seat.GetOccupant())
-		}
-		return seats
-	}
-	return occupants(s)
-}
-
 func TestAStandInCarriesAVersion(t *testing.T) {
 	t.Parallel()
 	g := newGameEnv(t)
@@ -253,25 +178,6 @@ func TestAStandInCarriesAVersion(t *testing.T) {
 	seats := occupants(tb.seats[0].game(tb.id))
 	if n := requireCurrentVersion(t, "stand-in", seats[2:3]); n != 1 {
 		t.Fatalf("seat 3 holds no AI player after its human left")
-	}
-}
-
-func TestAddAIAndChangeAIHaveNoFieldForAVersion(t *testing.T) {
-	for _, m := range []protoreflect.MessageDescriptor{
-		(&nommiev1.AddAIRequest{}).ProtoReflect().Descriptor(),
-		(&nommiev1.ChangeAIRequest{}).ProtoReflect().Descriptor(),
-	} {
-		fields := m.Fields()
-		for i := range fields.Len() {
-			f := fields.Get(i)
-			if f.Message() != nil && f.Message().FullName() == (&nommiev1.AiVersion{}).ProtoReflect().Descriptor().FullName() {
-				t.Errorf("%s has field %s of the AI version", m.Name(), f.Name())
-			}
-			// The one field called version is the game's own.
-			if f.Name() == "version" && f.Kind() != protoreflect.Int64Kind {
-				t.Errorf("%s: field version is a %v, want the game's int64", m.Name(), f.Kind())
-			}
-		}
 	}
 }
 

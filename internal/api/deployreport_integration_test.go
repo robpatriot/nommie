@@ -4,11 +4,8 @@ package api_test
 
 import (
 	"slices"
-	"strings"
 	"testing"
 	"time"
-
-	"pgregory.net/rapid"
 
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/testdb"
@@ -41,39 +38,6 @@ func statusEntries(report *nommiev1.DeployReport) [][2]string {
 		out = append(out, [2]string{l.GetName(), l.GetValue()})
 	}
 	return out
-}
-
-// A caller who is not an admin is refused, whether or not a report is stored.
-func TestGetDeployReportRefusesWhoIsNotAnAdmin(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	ann := g.person("Ann")
-
-	_, err := ann.deployReport()
-	if code := refusedAny(t, err); code != nommiev1.ErrorCode_ERROR_CODE_NOT_ADMIN {
-		t.Errorf("with no report stored, code = %v, want NOT_ADMIN", code)
-	}
-
-	g.storeDeployReport("manual", 0, "abc123", "none", "environment: local\n", time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC))
-	_, err = ann.deployReport()
-	if code := refusedAny(t, err); code != nommiev1.ErrorCode_ERROR_CODE_NOT_ADMIN {
-		t.Errorf("with a report stored, code = %v, want NOT_ADMIN", code)
-	}
-}
-
-// With no row stored, report is unset.
-func TestGetDeployReportWithNoRowHasNoReport(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	root := g.newAdmin("Root")
-
-	res, err := root.deployReport()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Report != nil {
-		t.Errorf("report = %v, want unset", res.Report)
-	}
 }
 
 // A stored row is given with its time, starter, exit code, tag and version,
@@ -123,72 +87,4 @@ func TestGetDeployReportGivesTheStoredRow(t *testing.T) {
 	if got := statusEntries(r); !slices.Equal(got, want) {
 		t.Errorf("status entries = %q, want %q", got, want)
 	}
-}
-
-// Each deploy replaces the row, so the call answers with the latest, and each
-// kind of starter is given as its own value.
-func TestGetDeployReportGivesTheLatestRowAndEachStarter(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	root := g.newAdmin("Root")
-	at := time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC)
-
-	for _, c := range []struct {
-		startedBy string
-		want      nommiev1.DeployStarter
-		exit      int
-	}{
-		{"automatic", nommiev1.DeployStarter_DEPLOY_STARTER_AUTOMATIC, 130},
-		{"manual", nommiev1.DeployStarter_DEPLOY_STARTER_MANUAL, 0},
-	} {
-		at = at.Add(time.Hour)
-		g.storeDeployReport(c.startedBy, c.exit, "tag-"+c.startedBy, "none", "environment: x\n", at)
-		res, err := root.deployReport()
-		if err != nil {
-			t.Fatal(err)
-		}
-		r := res.GetReport()
-		if r.GetStartedBy() != c.want || int(r.GetExitCode()) != c.exit || r.GetTag() != "tag-"+c.startedBy || r.GetVersion() != "none" {
-			t.Errorf("after storing %s: report = %v", c.startedBy, r)
-		}
-		if !r.GetFinishedAt().AsTime().Equal(at) {
-			t.Errorf("after storing %s: finished_at = %v, want %v", c.startedBy, r.GetFinishedAt().AsTime(), at)
-		}
-	}
-}
-
-// Any lines of names without ": " and values of any text, written as "name:
-// value", come back as the same entries in the same order.
-func TestGetDeployReportStatusSplitsAtTheFirstColonSpace(t *testing.T) {
-	g := newGameEnv(t)
-	root := g.newAdmin("Root")
-	at := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
-
-	// A name has no ": " and no line break; a value has no line break.
-	entry := rapid.Custom(func(t *rapid.T) [2]string {
-		name := rapid.StringMatching(`[a-zA-Z0-9_:./-]{1,12}`).Draw(t, "name")
-		return [2]string{name, rapid.StringMatching(`[ -~]{0,20}`).Draw(t, "value")}
-	})
-	rapid.Check(t, func(t *rapid.T) {
-		entries := rapid.SliceOfN(entry, 0, 8).Draw(t, "entries")
-		blanks := rapid.SliceOfN(rapid.IntRange(0, 2), len(entries), len(entries)).Draw(t, "blank lines")
-		var b strings.Builder
-		for i, e := range entries {
-			b.WriteString(strings.Repeat("\n", blanks[i]))
-			b.WriteString(e[0] + ": " + e[1] + "\n")
-		}
-		g.storeDeployReport("manual", 0, "t", "none", b.String(), at)
-
-		res, err := root.deployReport()
-		if err != nil {
-			t.Fatal(err)
-		}
-		got := statusEntries(res.GetReport())
-		if len(got) == 0 && len(entries) == 0 {
-			return
-		}
-		if !slices.Equal(got, entries) {
-			t.Fatalf("status %q gave entries %q, want %q", b.String(), got, entries)
-		}
-	})
 }

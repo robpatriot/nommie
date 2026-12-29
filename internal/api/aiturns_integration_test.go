@@ -13,7 +13,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robpatriot/nommie/internal/account"
-	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/aiturns"
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/engine"
@@ -23,7 +22,6 @@ import (
 	"github.com/robpatriot/nommie/internal/liveness"
 	"github.com/robpatriot/nommie/internal/notify"
 	"github.com/robpatriot/nommie/internal/storage"
-	"github.com/robpatriot/nommie/internal/storage/storagetest"
 	"log/slog"
 )
 
@@ -325,45 +323,6 @@ func TestAIPlayersMoveOnAfterEachHumanAction(t *testing.T) {
 	snap, moves := a.play(snap, 40)
 	if moves == 0 && snap.GetFinished() == nil {
 		t.Fatal("no move was made")
-	}
-	e.requireNoRunnerTrouble()
-}
-
-// A person can play a game against three AI players alone, to its finish.
-// The rounds before the last are a copy of the fixture game: the whole-game
-// test plays them all through the API, and what this test adds is the AI
-// players and the runner carrying the game through its last round to the
-// finish.
-func TestAHumanAloneCanPlayTheLastRoundWithThreeAIPlayersToTheFinish(t *testing.T) {
-	t.Parallel()
-	e := newAIEnv(t, true)
-	human := e.person("Hana")
-	version, ok := ai.Version(ai.Random)
-	if !ok {
-		t.Fatalf("no version of the %s personality", ai.Random)
-	}
-	at := time.Now()
-	c := storagetest.Copy{Name: "table", Host: engine.PlayerID(human.id), Created: at, Started: at, Round: engine.Rounds}
-	c.Seats[0] = engine.Human{Player: engine.PlayerID(human.id), Joined: 1}
-	for i := 1; i < engine.Seats; i++ {
-		c.Seats[i] = engine.AI{Personality: ai.Random, Difficulty: ai.Medium, Version: version, Name: "HAL"}
-	}
-	id := int64(storagetest.CopyFinished(t, e.acc.pool, c).ID)
-	// With one person at the table, the game waits on someone only when it is
-	// that person's turn, so no AI move is left for the runner to find.
-	storagetest.Advance(t, e.acc.pool, storage.GameID(id), at, func(s engine.State) bool {
-		return storagetest.RoundBegun(engine.Rounds)(s) && len(engine.WaitingOn(s)) > 0
-	})
-	a := &aiTable{e: e, human: human, id: id, seat: nommiev1.Seat_SEAT_1, tb: &gameTable{g: e.gameEnv, id: id}}
-	a.w = e.watch(human, id, 0)
-	a.w.nextSnapshot()
-	snap, _ := a.play(human.game(id), 500)
-	fin := snap.GetFinished()
-	if fin == nil {
-		t.Fatalf("the game ended in phase %v, want finished", phaseOf(snap))
-	}
-	if n := len(fin.GetGame().GetCompleted()); n != 26 {
-		t.Errorf("%d rounds completed, want 26", n)
 	}
 	e.requireNoRunnerTrouble()
 }

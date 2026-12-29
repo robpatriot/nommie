@@ -5,7 +5,6 @@ package gameservice_test
 import (
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -51,47 +50,6 @@ func TestCreateGameSeatsTheHostInSeatZero(t *testing.T) {
 	}
 }
 
-func TestCreateGameNameLength(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	tests := []struct {
-		name    string
-		input   string
-		invalid bool
-		length  int // characters of the trimmed name, when invalid
-		want    string
-	}{
-		{"one character", "x", false, 0, "x"},
-		{"40 ASCII", strings.Repeat("a", 40), false, 0, strings.Repeat("a", 40)},
-		{"41 ASCII", strings.Repeat("a", 41), true, 41, ""},
-		{"40 multi-byte characters", strings.Repeat("界", 40), false, 0, strings.Repeat("界", 40)},
-		{"41 multi-byte characters", strings.Repeat("界", 41), true, 41, ""},
-		{"40 after trimming", "  " + strings.Repeat("b", 40) + "  ", false, 0, strings.Repeat("b", 40)},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			host := e.user()
-			created, err := e.svc.CreateGame(t.Context(), host, tc.input, false)
-			if tc.invalid {
-				var inv gameservice.InvalidNameError
-				if !errors.As(err, &inv) {
-					t.Fatalf("got %v, want an InvalidNameError", err)
-				}
-				if inv.Length != tc.length {
-					t.Fatalf("length %d, want %d", inv.Length, tc.length)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := e.view(created.ID, host).Name; got != tc.want {
-				t.Fatalf("name %q, want %q", got, tc.want)
-			}
-		})
-	}
-}
-
 func TestViewHands(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -112,15 +70,6 @@ func TestViewHands(t *testing.T) {
 	}
 	if _, away := viewerOf(v.View).AwayFrom(); !away {
 		t.Fatal("a player who left is not shown as away from their seat")
-	}
-}
-
-func TestViewMissingGame(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	_, err := e.svc.View(t.Context(), missingGame, e.user())
-	if !errors.Is(err, storage.ErrNoGame) {
-		t.Fatalf("got %v, want ErrNoGame", err)
 	}
 }
 

@@ -92,25 +92,6 @@ func TestRepeatedRequestIsNotAppliedTwice(t *testing.T) {
 	sameGame(t, e.view(id, host), after)
 }
 
-func TestRepeatedMoveIsNotAppliedTwice(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	id, users := e.started(1)
-	host := users[0]
-	v := e.advanceToHuman(id, host)
-	move := legalMove(t, v.View)
-	if _, err := e.svc.Move(t.Context(), id, host, v.Version, move, time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	after := e.view(id, host)
-	_, err := e.svc.Move(t.Context(), id, host, v.Version, move, time.Now())
-	var vc gameservice.VersionConflictError
-	if !errors.As(err, &vc) {
-		t.Fatalf("got %v, want a VersionConflictError", err)
-	}
-	sameGame(t, e.view(id, host), after)
-}
-
 func TestRefusedChangeLeavesTheGameAsItWas(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -230,29 +211,4 @@ func TestMissingGameIsNotAVersionConflict(t *testing.T) {
 			t.Errorf("%s: got a version conflict", name)
 		}
 	}
-}
-
-func TestReadAITurnWhereNoAIIsToAct(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	id, host := e.pregame()
-
-	check := func(label string) {
-		t.Helper()
-		before := e.view(id, host)
-		turn, err := e.svc.ReadAITurn(t.Context(), id)
-		if err != nil {
-			t.Fatalf("%s: %v", label, err)
-		}
-		if turn.Due || turn.Game.Version != before.Version {
-			t.Fatalf("%s: read Due %v at version %d, want false at %d", label, turn.Due, turn.Game.Version, before.Version)
-		}
-		sameGame(t, e.view(id, host), before)
-	}
-	check("pregame")
-
-	id, users := e.started(1)
-	host = users[0]
-	e.advanceToHuman(id, host)
-	check("a human's turn")
 }

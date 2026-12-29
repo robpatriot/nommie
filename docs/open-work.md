@@ -15,31 +15,27 @@ them. Each area is cut to what "What earns a test" in `docs/testing.md` asks
 for, as a unit with its own pull request, whose description lists the
 protection given up. What is to go is listed and agreed before anything is
 deleted, with the unclear cases asked about. Before a test goes because
-another covers it, plant the fault and see the other catch it. The targets are estimates, to be corrected
-by the first unit:
+another covers it, plant the fault and see the other catch it.
 
 | Area, in order | Test lines | Target |
 |---|---|---|
-| `internal/api` and `internal/gameservice` | 21,800 | 11,000 |
 | The simulator, `internal/simulator` and `cmd/simulator` | 7,700 | 2,000 |
 | `internal/stagingcheck`, monitoring first | 8,100 | 5,000 |
 | `internal/deployscripts` | 23,400 | 10,000 |
 | The front end | 40,000 | 25,000 |
 
-The rest, some 38,000 lines, is left as it is until these are done.
+The targets are estimates made without reading the tests, and stand until
+each area is read. They are likely to be too low: `internal/api` and
+`internal/gameservice`, cut by the rule, keep three quarters of their lines,
+not the half once estimated. The rule decides what goes, not the target. The
+rest, some 38,000 lines, is left as it is until these are done.
 
-Where to start in `internal/api`:
+When two layers test the same rule, name the test that stays before cutting
+the other, or both go. A test folded into a broader one goes only once the
+broader one checks what it did.
 
-- `gamerename_integration_test.go`, `gamedelete_integration_test.go`,
-  `privategames_integration_test.go` and `toomanygames_integration_test.go`
-  prove the game service's rules again. `gameerrors_integration_test.go`
-  covers every action at once, and stays.
-- Most of `reckoner_integration_test.go` is covered by
-  `aipersonality_integration_test.go`, and most of
-  `announce_integration_test.go` by `userannounce_integration_test.go`. The
-  test that a failed announcement does not fail the call is not.
-- Three stand-ins for the notifier, each with a server set-up of its own,
-  could be one.
+Three stand-ins for the notifier in the tests of `internal/api`, each with a
+server set-up of its own, could be one.
 
 Open point: whether the decisions of `deploy/scripts/deploy` and
 `deploy/scripts/poll` move into Go before their tests are cut, so that plain

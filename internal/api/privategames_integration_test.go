@@ -3,14 +3,10 @@
 package api_test
 
 import (
-	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
-	"github.com/robpatriot/nommie/internal/engine"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/storage"
 	"github.com/robpatriot/nommie/internal/storage/storagetest"
@@ -61,16 +57,6 @@ func requireNoCode(t *testing.T, err error, codes ...string) {
 	}
 }
 
-func (g *gameEnv) revokeAdmin(p *gamer) {
-	g.t.Helper()
-	err := pgx.BeginFunc(g.t.Context(), g.acc.pool, func(tx pgx.Tx) error {
-		return storage.SetUserAdmin(g.t.Context(), tx, engine.PlayerID(p.id), false)
-	})
-	if err != nil {
-		g.t.Fatal(err)
-	}
-}
-
 // Every call that opens a game or takes a seat in it is refused to a person
 // who has not given the code, and allowed once they have.
 func TestALockedGameIsOpenToThoseWhoGiveItsCode(t *testing.T) {
@@ -108,137 +94,6 @@ func TestALockedGameIsOpenToThoseWhoGiveItsCode(t *testing.T) {
 	if got := sid.game(id).GetJoinCode(); got != code {
 		t.Errorf("a seated guest is shown %q, want %q", got, code)
 	}
-}
-
-// A missing version, a missing game and a stale version are refused before
-// the lock is looked at; the rules and the limit on live games after it.
-func TestTheOrderOfTheRefusalsOfASeatInALockedGame(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	c := g.client
-	sid, busy := g.person("Sid"), g.person("Bea")
-	createGames(busy, 20)
-
-	// seats returns the two calls that take a seat.
-	seats := func(p *gamer, id, version int64) map[string]error {
-		_, join := gcall(p, c.JoinGame, &nommiev1.JoinGameRequest{GameId: id, Version: version})
-		_, take := gcall(p, c.TakeAISeat, &nommiev1.TakeAISeatRequest{GameId: id, Version: version})
-		return map[string]error{"JoinGame": join, "TakeAISeat": take}
-	}
-	all := func(p *gamer, id, version int64, want failure) {
-		t.Helper()
-		for name, err := range seats(p, id, version) {
-			t.Run(name+" "+want.code.String()+" of game "+strconv.FormatInt(id, 10), func(t *testing.T) {
-				refused(t, err, want)
-			})
-		}
-	}
-
-	// A game with a free seat: by the rules TakeAISeat is refused.
-	hana := g.person("Hana")
-	open, openCode := hana.createLocked("free seats")
-	v := hana.current(open)
-	all(sid, open, 0, wantInvalid("version"))
-	all(sid, open, v+1, wantConflict(v+1, v))
-	all(sid, missingGameID, 1, wantNotFound)
-	all(sid, open, v, wantLocked)
-	all(busy, open, v, wantLocked)
-
-	// Four people: by the rules the game is full.
-	people := []*gamer{g.person("Ann"), g.person("Ben"), g.person("Cat"), g.person("Don")}
-	full, fullCode := people[0].createLocked("full")
-	for _, p := range people[1:] {
-		p.mustEnter(full, fullCode)
-		join(p, full)
-	}
-	fv := people[0].current(full)
-	all(sid, full, fv, wantLocked)
-	sid.mustEnter(full, fullCode)
-	all(sid, full, fv, wantRule(nommiev1.ErrorCode_ERROR_CODE_GAME_FULL))
-
-	// A started game: by the rules no seat is taken.
-	readyAll(full, people)
-	startPregame(full, people)
-	late := g.person("Lou")
-	for _, err := range seats(late, full, people[0].current(full)) {
-		refused(t, err, wantLocked)
-	}
-
-	// Once in, the limit and the rules answer as for any game.
-	busy.mustEnter(open, openCode)
-	_, err := gcall(busy, c.JoinGame, &nommiev1.JoinGameRequest{GameId: open, Version: v})
-	refused(t, err, wantTooManyGames)
-	sid.mustEnter(open, openCode)
-	_, err = gcall(sid, c.TakeAISeat, &nommiev1.TakeAISeatRequest{GameId: open, Version: v})
-	refused(t, err, wantRule(nommiev1.ErrorCode_ERROR_CODE_FREE_SEAT_AVAILABLE))
-
-	// And an AI player's seat is taken once no seat is free.
-	for range 3 {
-		v = gok(hana, c.AddAI, &nommiev1.AddAIRequest{GameId: open, Version: v,
-			Personality: pRandom, Difficulty: nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG}).GetVersion()
-	}
-	gok(sid, c.TakeAISeat, &nommiev1.TakeAISeatRequest{GameId: open, Version: v})
-}
-
-func TestEnteringAGameThatIsOpenToTheCallerAlready(t *testing.T) {
-	t.Parallel()
-	g, notifier := newAnnouncedEnv(t)
-	hana, sid, root := g.person("Hana"), g.person("Sid"), g.person("Root")
-	root.makeAdmin()
-
-	open, _ := hana.create("open")
-	locked, code := hana.createLocked("locked")
-	openBefore, lockedBefore := hana.game(open), hana.game(locked)
-	notifier.take()
-
-	for _, typed := range []string{"", "nonsense", code} {
-		sid.mustEnter(open, typed)
-		hana.mustEnter(locked, typed)
-		root.mustEnter(locked, typed)
-		refused(t, sid.enter(missingGameID, typed), wantNotFound)
-	}
-	// And by one who is not in yet: refused, then let in.
-	refused(t, sid.enter(locked, wrongFor(code)), wantWrongCode)
-	sid.mustEnter(locked, code)
-
-	hana.unchanged(open, openBefore)
-	hana.unchanged(locked, lockedBefore)
-	if got := notifier.take(); len(got) != 0 {
-		t.Errorf("EnterGame announced %v", got)
-	}
-	g.revokeAdmin(root)
-	_, err := root.get(locked)
-	refused(t, err, wantLocked)
-}
-
-// Entering leaves the lobby's lists as they were.
-func TestEnteringChangesNoLobbyList(t *testing.T) {
-	t.Parallel()
-	e := newStreamEnv(t)
-	hana, sid := e.person("Hana"), e.person("Sid")
-	id, code := hana.createLocked("table")
-	token := e.watchLobby(sid, "").requireLobby(nil, games(id), nil).GetToken()
-	sid.mustEnter(id, code)
-	if m := e.watchLobby(sid, token).next(); m.GetHeartbeat() == nil {
-		t.Errorf("after entering, a lobby opened with the earlier token began with %v, want a heartbeat", m)
-	}
-}
-
-func TestAnEntryHoldsOnAnotherSession(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	hana := g.person("Hana")
-	sid := g.person("Sid")
-	n := strconv.Itoa(g.people)
-	id, code := hana.createLocked("table")
-	sid.mustEnter(id, code)
-
-	token, user := g.acc.signIn("sub-"+n, "person"+n+"@example.test", "Sid")
-	if int64(user.ID) != sid.id || token == sid.token {
-		t.Fatalf("signing in again gave user %d and the same session %v", user.ID, token == sid.token)
-	}
-	phone := &gamer{g: g, id: sid.id, name: "Sid on a phone", token: token}
-	phone.game(id)
 }
 
 func TestTheSnapshotOfALockedGameHoldsItsCodeForTheSeatedAlone(t *testing.T) {
@@ -312,63 +167,6 @@ func TestNoLogLineHoldsACode(t *testing.T) {
 			}
 		}
 	}
-}
-
-func TestRemovingAPersonFromALockedGame(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	c := g.client
-	hana, ben, sid := g.person("Hana"), g.person("Ben"), g.person("Sid")
-	id, code := hana.createLocked("table")
-	ben.mustEnter(id, code)
-	join(ben, id)
-	sid.mustEnter(id, code)
-
-	gok(hana, c.RemovePlayer, &nommiev1.RemovePlayerRequest{GameId: id, Version: hana.current(id), UserId: ben.id})
-	next := hana.game(id).GetJoinCode()
-	if next == code || len(next) != 4 {
-		t.Fatalf("after a removal the code is %q, was %q", next, code)
-	}
-	v := hana.current(id)
-
-	_, err := ben.get(id)
-	refused(t, err, wantLocked)
-	_, err = gcall(ben, c.JoinGame, &nommiev1.JoinGameRequest{GameId: id, Version: v})
-	refused(t, err, wantLocked)
-	_, err = gcall(ben, c.TakeAISeat, &nommiev1.TakeAISeatRequest{GameId: id, Version: v})
-	refused(t, err, wantLocked)
-	refused(t, ben.enter(id, code), wantWrongCode)
-	sid.game(id)
-
-	ben.mustEnter(id, next)
-	ben.game(id)
-	join(ben, id)
-}
-
-// A removal that is refused changes neither the code nor anyone's entry.
-func TestARefusedRemovalKeepsTheCode(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	c := g.client
-	hana, ben, sid := g.person("Hana"), g.person("Ben"), g.person("Sid")
-	id, code := hana.createLocked("table")
-	ben.mustEnter(id, code)
-	join(ben, id)
-	sid.mustEnter(id, code)
-	before := hana.game(id)
-	v := before.GetVersion()
-
-	remove := func(by *gamer, version, victim int64) error {
-		_, err := gcall(by, c.RemovePlayer, &nommiev1.RemovePlayerRequest{GameId: id, Version: version, UserId: victim})
-		return err
-	}
-	refused(t, remove(ben, v, hana.id), wantDenied(nommiev1.ErrorCode_ERROR_CODE_NOT_HOST))
-	refused(t, remove(hana, v, hana.id), wantRule(nommiev1.ErrorCode_ERROR_CODE_CANNOT_REMOVE_SELF))
-	refused(t, remove(hana, v, sid.id), wantDenied(nommiev1.ErrorCode_ERROR_CODE_NOT_SEATED, "user_id", strconv.FormatInt(sid.id, 10)))
-	refused(t, remove(hana, v-1, ben.id), wantConflict(v-1, v))
-	hana.unchanged(id, before)
-	sid.game(id)
-	ben.game(id)
 }
 
 func TestTheLobbyListsLockedGamesAsItListsOthers(t *testing.T) {

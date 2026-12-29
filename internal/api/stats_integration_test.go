@@ -3,18 +3,12 @@
 package api_test
 
 import (
-	"context"
 	"net/http"
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-
-	"github.com/robpatriot/nommie/internal/ai"
-	"github.com/robpatriot/nommie/internal/engine"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
-	"github.com/robpatriot/nommie/internal/storage/storagetest"
 )
 
 func (g *gameEnv) statsClient() nommiev1connect.StatsServiceClient {
@@ -52,40 +46,6 @@ func recordsOf(s *nommiev1.GetStatsResponse) map[string]*nommiev1.StatsRecord {
 		"highest bid":      r.GetHighestBid(),
 		"biggest win":      r.GetBiggestWin(),
 		"biggest comeback": r.GetBiggestComeback(),
-	}
-}
-
-func TestStatsNeedASession(t *testing.T) {
-	t.Parallel()
-	e := newGameEnv(t)
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-	defer cancel()
-	_, err := e.statsClient().GetStats(ctx, connect.NewRequest(&nommiev1.GetStatsRequest{}))
-	refused(t, err, failure{connect.CodeUnauthenticated, nommiev1.ErrorCode_ERROR_CODE_UNAUTHENTICATED, nil})
-}
-
-// With no finished game there is nothing to count and nobody holds a record.
-// The AI players are still listed, in the order they are offered.
-func TestStatsWithNoFinishedGame(t *testing.T) {
-	t.Parallel()
-	e := newGameEnv(t)
-	s := e.person("Hana").stats()
-	requireStatsOfGames(t, s, 0)
-	for what, r := range recordsOf(s) {
-		if r != nil {
-			t.Errorf("%s: %v, want nobody", what, r)
-		}
-	}
-	players := s.GetAiPlayers()
-	if len(players) != len(ai.Personalities()) {
-		t.Fatalf("%d AI players, want %d", len(players), len(ai.Personalities()))
-	}
-	for i, label := range ai.Personalities() {
-		version, _ := ai.Version(label)
-		p := players[i]
-		if p.GetPersonality() != label || p.GetVersion().GetMajor() != int32(version.Major) || p.GetVersion().GetMinor() != int32(version.Minor) {
-			t.Errorf("AI player %d is %v, want %s at %v", i, p, label, version)
-		}
 	}
 }
 
@@ -195,33 +155,6 @@ func TestStatsCountTheFinishedGames(t *testing.T) {
 	for what, r := range recordsOf(outsider.stats()) {
 		if r != nil {
 			t.Errorf("%s after every finished game is deleted: %v", what, r)
-		}
-	}
-}
-
-// A game in which nobody is a person gives no record.
-func TestStatsRecordNothingForNobody(t *testing.T) {
-	t.Parallel()
-	e := newGameEnv(t)
-	version, _ := ai.Version(ai.Random)
-	at := time.Date(2023, 5, 1, 9, 30, 0, 0, time.UTC)
-	c := storagetest.Copy{Name: "table", Created: at, Started: at, Ended: at}
-	for i, name := range []string{"HAL", "Ada", "Zen", "Max"} {
-		c.Seats[i] = engine.AI{Personality: ai.Random, Difficulty: ai.Strong, Version: version, Name: name}
-	}
-	storagetest.CopyFinished(t, e.acc.pool, c)
-	s := e.person("Kit").stats()
-	if s.GetGames() != 1 || s.GetBidsMade().GetOthers().GetOf() != 0 || s.GetBidsMade().GetCaller().GetOf() != 0 {
-		t.Errorf("games %d, bids %v; want one game and no person's bid", s.GetGames(), s.GetBidsMade())
-	}
-	for what, r := range recordsOf(s) {
-		if r != nil {
-			t.Errorf("%s: %v, want nobody", what, r)
-		}
-	}
-	for _, p := range s.GetAiPlayers() {
-		if p.GetPersonality() == ai.Random && (p.GetPicked().GetCount() != 4 || p.GetPicked().GetOf() != 4 || p.GetScore().GetCount() != 4) {
-			t.Errorf("the random player is %v, want all four seats", p)
 		}
 	}
 }

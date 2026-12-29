@@ -501,3 +501,22 @@ func together[T any](n int, f func(i int) T) []T {
 	wg.Wait()
 	return out
 }
+
+// copyWith stores a copy of the fixture game, finished for round zero, else at
+// the start of that round's bidding. The humans take the first seats in order,
+// the first hosting, and the default AI takes the others.
+func (e *env) copyWith(round int, humans ...engine.PlayerID) storage.GameID {
+	e.t.Helper()
+	now := time.Now()
+	c := storagetest.Copy{Name: "table", Host: humans[0], Created: now, Started: now, Ended: now, Round: round}
+	for seat := range c.Seats {
+		if seat < len(humans) {
+			c.Seats[seat] = engine.Human{Player: humans[seat], Joined: seat + 1}
+		} else {
+			player := ai.Default()
+			player.Name = "HAL"
+			c.Seats[seat] = player
+		}
+	}
+	return storagetest.CopyFinished(e.t, e.pool, c).ID
+}

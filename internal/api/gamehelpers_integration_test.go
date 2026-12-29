@@ -29,6 +29,15 @@ import (
 	"github.com/robpatriot/nommie/internal/trace"
 )
 
+// The labels and difficulties of AI players, as a request names them.
+const (
+	pReckoner = "reckoner"
+	pRandom   = "random"
+	dStrong   = nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG
+	dMedium   = nommiev1.AiDifficulty_AI_DIFFICULTY_MEDIUM
+	dWeak     = nommiev1.AiDifficulty_AI_DIFFICULTY_WEAK
+)
+
 // gameLimit is a limit on calls that no game test comes near: a whole game
 // makes thousands of calls.
 var gameLimit = ratelimit.Limit{Burst: 1 << 24, Every: time.Nanosecond}

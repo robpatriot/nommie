@@ -4,7 +4,6 @@ package api_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -38,42 +37,6 @@ func signedInContext(t *testing.T, a *accounts, token string) context.Context {
 	return trace.WithID(<-captured, trace.NewID())
 }
 
-// The call's own deadline passing is a timeout of the call.
-func TestTheCallsOwnDeadlineIsATimeout(t *testing.T) {
-	t.Parallel()
-	a := newAccounts(t, nil)
-	token, _ := a.signIn("sub-1", "one@example.test", "One")
-	logs := &sink{}
-	in := newInterceptor(slogTo(logs))
-
-	// The deadline has passed by the time the call returns.
-	ctx, cancel := context.WithDeadline(signedInContext(t, a, token), time.Now().Add(-time.Second))
-	defer cancel()
-	call := in.WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
-		return nil, ctx.Err()
-	})
-	_, err := call(ctx, compatibleRequest())
-
-	var ce *connect.Error
-	if !errors.As(err, &ce) {
-		t.Fatalf("got %v, want a connect error", err)
-	}
-	if ce.Code() != connect.CodeDeadlineExceeded {
-		t.Errorf("code = %v, want deadline_exceeded", ce.Code())
-	}
-	if len(ce.Details()) != 1 {
-		t.Fatalf("%d details, want 1", len(ce.Details()))
-	}
-	msg, verr := ce.Details()[0].Value()
-	if verr != nil {
-		t.Fatal(verr)
-	}
-	if got := msg.(*nommiev1.ErrorDetail).GetCode(); got != nommiev1.ErrorCode_ERROR_CODE_TIMEOUT {
-		t.Errorf("detail code = %v, want TIMEOUT", got)
-	}
-	requireOneLineWithCode(t, logs, "TIMEOUT")
-}
-
 // requireOneLineWithCode is requireLoggedOnce for a call made directly, which
 // has no procedure.
 func requireOneLineWithCode(t *testing.T, logs *sink, codeName string) {
@@ -85,33 +48,6 @@ func requireOneLineWithCode(t *testing.T, logs *sink, codeName string) {
 	if got := lines[0].attrs["code"]; !strings.Contains(got, codeName) {
 		t.Errorf("the line's code is %q, want %s", got, codeName)
 	}
-}
-
-// The same error from a step that ran out of its own limit, while the call's
-// context is live, is an internal fault.
-func TestAnInnerDeadlineWithALiveCallIsInternal(t *testing.T) {
-	t.Parallel()
-	a := newAccounts(t, nil)
-	token, _ := a.signIn("sub-1", "one@example.test", "One")
-	logs := &sink{}
-	in := newInterceptor(slogTo(logs))
-
-	ctx := signedInContext(t, a, token)
-	call := in.WrapUnary(func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) {
-		inner, cancel := context.WithTimeout(context.Background(), time.Nanosecond)
-		defer cancel()
-		<-inner.Done()
-		return nil, inner.Err()
-	})
-	_, err := call(ctx, compatibleRequest())
-	var ce *connect.Error
-	if !errors.As(err, &ce) {
-		t.Fatalf("got %v, want a connect error", err)
-	}
-	if ce.Code() != connect.CodeInternal {
-		t.Errorf("code = %v, want internal", ce.Code())
-	}
-	requireOneLineWithCode(t, logs, "INTERNAL")
 }
 
 // A unary call that is still running when its time limit passes is ended
@@ -139,31 +75,6 @@ func TestAUnaryCallIsGivenATimeLimit(t *testing.T) {
 		if got := time.Since(began); got != 3*time.Second {
 			t.Errorf("the call was ended after %v, want 3s", got)
 		}
-		if got := connect.CodeOf(err); got != connect.CodeDeadlineExceeded {
-			t.Errorf("code = %v, want deadline_exceeded", got)
-		}
-		requireOneLineWithCode(t, logs, "TIMEOUT")
-	})
-}
-
-// A call that cancels a step of its own once the limit has passed, and
-// reports that step's error, has timed out. Its caller has not gone away.
-func TestAStepCancelledAtTheTimeLimitIsATimeout(t *testing.T) {
-	t.Parallel()
-	a := newAccounts(t, nil)
-	token, _ := a.signIn("sub-1", "one@example.test", "One")
-	ctx := signedInContext(t, a, token)
-
-	synctest.Test(t, func(t *testing.T) {
-		logs := &sink{}
-		call := newInterceptor(slogTo(logs)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
-			step, cancel := context.WithCancel(context.Background())
-			<-ctx.Done()
-			cancel()
-			return nil, fmt.Errorf("loading the game: %w", step.Err())
-		})
-		_, err := call(ctx, compatibleRequest())
-
 		if got := connect.CodeOf(err); got != connect.CodeDeadlineExceeded {
 			t.Errorf("code = %v, want deadline_exceeded", got)
 		}
@@ -239,21 +150,4 @@ func TestACallThatCannotReachTheDatabaseIsUnavailable(t *testing.T) {
 	if line := requireLoggedOnce(t, logs, "SERVICE_UNAVAILABLE"); line.level != slog.LevelWarn {
 		t.Errorf("logged at %v, want a warning", line.level)
 	}
-}
-
-// An error the database returned for a statement it ran stays an internal
-// fault.
-func TestAStatementTheDatabaseRefusesIsInternal(t *testing.T) {
-	t.Parallel()
-	a := newAccounts(t, nil)
-	token, _ := a.signIn("sub-1", "one@example.test", "One")
-	logs := &sink{}
-	srv := serveUnary(t, userFunc(func(ctx context.Context, _ *connect.Request[nommiev1.GetMeRequest]) (*connect.Response[nommiev1.GetMeResponse], error) {
-		_, err := a.pool.Exec(ctx, "SELECT 1/0")
-		return nil, fmt.Errorf("moving in game 7: %w", err)
-	}), newInterceptor(slogTo(logs)), a.front())
-
-	_, err := callUnary(t, srv.URL, srv.Client(), cookie(token))
-	requireFailure(t, err, metaOf(t, err), failure{connect.CodeInternal, nommiev1.ErrorCode_ERROR_CODE_INTERNAL, nil})
-	requireLoggedOnce(t, logs, "INTERNAL")
 }

@@ -61,20 +61,6 @@ func TestCreateGameDefaultName(t *testing.T) {
 	}
 }
 
-// A name that is given is kept, whatever the host is called.
-func TestCreateGameKeepsAGivenName(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	host := e.userCalled("Hana")
-	created, err := e.svc.CreateGame(t.Context(), host, " Friday ", false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := e.view(created.ID, host).Name; got != "Friday" {
-		t.Errorf("name %q, want Friday", got)
-	}
-}
-
 // A view names everyone it shows: the humans seated and the people whose seats
 // an AI player holds, each by the display name now stored. Nobody else is
 // named, the viewer included when they have no seat.

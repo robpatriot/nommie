@@ -3,7 +3,6 @@
 package api_test
 
 import (
-	"maps"
 	"testing"
 
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
@@ -46,78 +45,6 @@ func TestTheHostDeletesAPregame(t *testing.T) {
 	bo.unchanged(otherID, other)
 	if rows := storedRows(t, g.acc.pool, otherID); rows["games"] != 1 || rows["game_seats"] != 1 {
 		t.Errorf("the other game stores %v, want its game and its one seat", rows)
-	}
-}
-
-// Anyone but the host is refused, in the pregame and in a game in progress, and
-// nothing is removed.
-func TestOnlyTheHostMayDelete(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	c := g.client
-	eve := g.person("Eve")
-
-	pregame, people := g.fullPregame("Ann", "Ben")
-	tb := g.startedTable("Cal", "Dot", "Eli", "Fay")
-	for _, s := range []struct {
-		name  string
-		id    int64
-		host  *gamer
-		other []*gamer
-	}{
-		{"an unstarted game", pregame, people[0], []*gamer{people[1], eve}},
-		{"a game in progress", tb.id, tb.seats[0], []*gamer{tb.seats[1], tb.seats[3], eve}},
-	} {
-		before := s.host.game(s.id)
-		rows := storedRows(t, g.acc.pool, s.id)
-		for _, p := range s.other {
-			_, err := gcall(p, c.DeleteGame, &nommiev1.DeleteGameRequest{GameId: s.id, Version: before.GetVersion()})
-			if err == nil {
-				t.Fatalf("%s: %s deleted a game that is not theirs", s.name, p.name)
-			}
-			refused(t, err, wantDenied(nommiev1.ErrorCode_ERROR_CODE_NOT_HOST))
-		}
-		s.host.unchanged(s.id, before)
-		if got := storedRows(t, g.acc.pool, s.id); !maps.Equal(got, rows) {
-			t.Errorf("%s: rows were %v, now %v", s.name, rows, got)
-		}
-	}
-}
-
-// A game in progress is deleted with its rounds, bids, tricks and plays.
-func TestTheHostDeletesAGameInProgress(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	c := g.client
-	tb := g.startedTable("Ann", "Ben", "Cat", "Don")
-	// Four bids, a trump and three cards.
-	for range 8 {
-		actor, own := tb.toAct(tb.seats[0].game(tb.id))
-		tb.move(actor, own, 0)
-	}
-	other := g.startedTable("Eli", "Fay", "Gus", "Ida")
-	otherSnap := other.seats[0].game(other.id)
-
-	rows := storedRows(t, g.acc.pool, tb.id)
-	for _, table := range []string{"games", "game_seats", "rounds", "bids", "tricks", "plays"} {
-		if rows[table] == 0 {
-			t.Fatalf("a game in progress has no rows in %s: %v", table, rows)
-		}
-	}
-	otherRows := storedRows(t, g.acc.pool, other.id)
-	gok(tb.seats[0], c.DeleteGame, &nommiev1.DeleteGameRequest{GameId: tb.id, Version: tb.seats[0].current(tb.id)})
-	for table, n := range storedRows(t, g.acc.pool, tb.id) {
-		if n != 0 {
-			t.Errorf("%d rows remain in %s", n, table)
-		}
-	}
-	for _, p := range tb.seats {
-		_, err := p.get(tb.id)
-		refused(t, err, wantNotFound)
-	}
-	other.seats[0].unchanged(other.id, otherSnap)
-	if got := storedRows(t, g.acc.pool, other.id); !maps.Equal(got, otherRows) {
-		t.Errorf("the other game stored %v, now %v", otherRows, got)
 	}
 }
 

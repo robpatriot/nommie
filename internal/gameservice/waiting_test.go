@@ -186,18 +186,6 @@ func ordered(ws []waitModel) []storage.GameID {
 	return ids
 }
 
-func TestACreatedPregameIsInNobodysList(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	host := e.user()
-	if _, err := e.svc.CreateGame(t.Context(), host, "table", false); err != nil {
-		t.Fatal(err)
-	}
-	if got := e.waiting(host); len(got) != 0 {
-		t.Fatalf("the host's list is %v, want none", got)
-	}
-}
-
 func TestPregameChangesWaitOnNobody(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -226,19 +214,6 @@ func TestPregameChangesWaitOnNobody(t *testing.T) {
 	c = e.table(id, guest, engine.SetReady{Ready: false})
 	sameWaited(t, "taking back a ready mark", c.Waited)
 	e.requireNotListed("taking back a ready mark", id, host, guest)
-}
-
-func TestWaitedOfTheLastReadyMarkOfAFullPregame(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	id, host, guest := e.fullPregame()
-
-	c := e.table(id, host, engine.SetReady{Ready: true})
-	sameWaited(t, "the host's ready mark", c.Waited)
-
-	c = e.table(id, guest, engine.SetReady{Ready: true})
-	sameWaited(t, "the last ready mark", c.Waited)
-	e.requireNotListed("a full, ready unstarted game", id, host, guest)
 }
 
 func TestWaitedOfAGameStarting(t *testing.T) {
@@ -368,20 +343,6 @@ func TestWaitedOfALeaveThatDeletesThePregame(t *testing.T) {
 		t.Fatalf("the last human leaving: %+v, want a deleted game", c)
 	}
 	sameWaited(t, "the last human leaving a ready unstarted game", c.Waited)
-}
-
-func TestWaitedOfALeaveThatLeavesThePregame(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	id, host := e.pregame()
-	guest := e.user()
-	e.table(id, guest, engine.Join{})
-	c := e.table(id, guest, engine.Leave{})
-	if c.Deleted {
-		t.Fatal("a guest leaving deleted the game")
-	}
-	sameWaited(t, "a guest leaving", c.Waited)
-	e.requireNotListed("a guest leaving", id, host, guest)
 }
 
 func TestWaitedOfADelete(t *testing.T) {

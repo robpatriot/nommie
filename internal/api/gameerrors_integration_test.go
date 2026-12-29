@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/dynamicpb"
 
 	"github.com/robpatriot/nommie/internal/api"
@@ -362,9 +363,9 @@ func TestLeavingTellsWhoseLeaveDeletesTheGame(t *testing.T) {
 
 // post sends a request as JSON, the other encoding the server accepts, and
 // returns the code and the ErrorDetail of its answer.
-func (g *gameEnv) postJSON(t *testing.T, p *gamer, method string, body []byte) (string, *nommiev1.ErrorDetail) {
+func (g *gameEnv) postJSON(t *testing.T, p *gamer, procedure string, body []byte) (string, *nommiev1.ErrorDetail) {
 	t.Helper()
-	res, out := post(t, g.base+"/nommie.v1.GameService/"+method, "application/json", body,
+	res, out := post(t, g.base+"/"+procedure, "application/json", body,
 		http.Header{"Cookie": {sessionCookie + "=" + p.token}})
 	var answer struct {
 		Code    string `json:"code"`
@@ -375,10 +376,10 @@ func (g *gameEnv) postJSON(t *testing.T, p *gamer, method string, body []byte) (
 		} `json:"details"`
 	}
 	if err := json.Unmarshal(out, &answer); err != nil {
-		t.Fatalf("%s: HTTP %d, body %q: %v", method, res.StatusCode, out, err)
+		t.Fatalf("%s: HTTP %d, body %q: %v", procedure, res.StatusCode, out, err)
 	}
 	if len(answer.Details) != 1 {
-		t.Fatalf("%s: HTTP %d, %d details in %q, want one", method, res.StatusCode, len(answer.Details), out)
+		t.Fatalf("%s: HTTP %d, %d details in %q, want one", procedure, res.StatusCode, len(answer.Details), out)
 	}
 	raw, err := base64.RawStdEncoding.DecodeString(strings.TrimRight(answer.Details[0].Value, "="))
 	if err != nil {
@@ -461,7 +462,7 @@ func TestEveryEnumOfEveryRequestIsRefusedWhenUnspecifiedOrUndefined(t *testing.T
 					if err != nil {
 						t.Fatal(err)
 					}
-					code, detail := g.postJSON(t, hana, string(method.Name()), body)
+					code, detail := g.postJSON(t, hana, "nommie.v1.GameService/"+string(method.Name()), body)
 					if code != "invalid_argument" || detail.GetCode() != nommiev1.ErrorCode_ERROR_CODE_VALIDATION_ERROR ||
 						detail.GetParams()[api.FieldParam] != path || len(detail.GetParams()) != 1 {
 						t.Errorf("body %s: answered %s with %v, want invalid_argument, VALIDATION_ERROR for %s", body, code, detail, path)
@@ -550,32 +551,35 @@ func TestABidOfZeroIsABidAndNoNumberIsRefused(t *testing.T) {
 
 // ---- who may call, and how often ----
 
-func TestGameCallsNeedASignedInUser(t *testing.T) {
+// Every unary call of every service is refused to a caller with no session, and
+// to one whose session the server does not know. The streams are covered where
+// a session ends (sessionend_integration_test.go).
+func TestEveryUnaryCallNeedsASignedInUser(t *testing.T) {
 	t.Parallel()
 	g := newGameEnv(t)
-	hana := g.person("Hana")
-	id, v := hana.create("table")
-	want := failure{connect.CodeUnauthenticated, nommiev1.ErrorCode_ERROR_CODE_UNAUTHENTICATED, nil}
-	for _, tc := range []struct {
-		name string
-		call func(ctx context.Context) error
-	}{
-		{"CreateGame", func(ctx context.Context) error {
-			_, err := g.client.CreateGame(ctx, connect.NewRequest(&nommiev1.CreateGameRequest{}))
-			return err
-		}},
-		{"GetGame", func(ctx context.Context) error {
-			_, err := g.client.GetGame(ctx, connect.NewRequest(&nommiev1.GetGameRequest{GameId: id}))
-			return err
-		}},
-		{"JoinGame", func(ctx context.Context) error {
-			_, err := g.client.JoinGame(ctx, connect.NewRequest(&nommiev1.JoinGameRequest{GameId: id, Version: v}))
-			return err
-		}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			refused(t, tc.call(t.Context()), want)
-		})
+	calls := 0
+	protoregistry.GlobalFiles.RangeFilesByPackage("nommie.v1", func(file protoreflect.FileDescriptor) bool {
+		for i := range file.Services().Len() {
+			methods := file.Services().Get(i).Methods()
+			for j := range methods.Len() {
+				method := methods.Get(j)
+				if method.IsStreamingServer() {
+					continue
+				}
+				calls++
+				procedure := string(method.Parent().FullName()) + "/" + string(method.Name())
+				for _, token := range []string{"", "not-a-session"} {
+					code, detail := g.postJSON(t, &gamer{token: token}, procedure, []byte("{}"))
+					if code != "unauthenticated" || detail.GetCode() != nommiev1.ErrorCode_ERROR_CODE_UNAUTHENTICATED {
+						t.Errorf("%s with the session %q: answered %s with %v, want unauthenticated", procedure, token, code, detail)
+					}
+				}
+			}
+		}
+		return true
+	})
+	if calls < 25 {
+		t.Errorf("only %d calls were found in the services", calls)
 	}
 }
 

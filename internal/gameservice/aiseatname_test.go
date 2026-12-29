@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -98,85 +97,6 @@ func TestAddAINamesTheSeatFromThePoolAndAvoidsTheTable(t *testing.T) {
 	}
 }
 
-// Criterion 5: with three AI players at the table, none shares a name.
-func TestThreeAddedAIPlayersHaveDifferentNames(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	for range 30 {
-		id, host := e.pregame()
-		for range 3 {
-			e.table(id, host, engine.AddAI{AI: ai.Default()})
-		}
-		var names []string
-		for _, a := range e.aiSeats(id, host) {
-			names = append(names, a.Name)
-		}
-		if len(names) != 3 {
-			t.Fatalf("%d AI seats, want 3", len(names))
-		}
-		requireFreshNames(t, "three AI players added", names)
-	}
-}
-
-// Criterion 6.
-func TestChangeAIKeepsTheSeatsNameThroughTheService(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	id, host := e.pregame()
-	e.table(id, host, engine.AddAI{AI: ai.Default()})
-	before := e.aiSeats(id, host)[1]
-	if before.Name == "" {
-		t.Fatal("the added AI has no name")
-	}
-
-	other := engine.AI{Personality: ai.Random, Difficulty: ai.Weak}
-	c := e.table(id, host, engine.ChangeAI{Seat: 1, AI: other})
-	if len(c.Events) == 0 {
-		t.Fatal("changing the personality gave no event")
-	}
-	after := e.aiSeats(id, host)[1]
-	if after.Personality != ai.Random || after.Difficulty != ai.Weak {
-		t.Fatalf("the seat holds %+v after the change, want the new personality", after)
-	}
-	if after.Name != before.Name {
-		t.Fatalf("the seat was named %q and is named %q after a change of personality", before.Name, after.Name)
-	}
-
-	// The labels it already has: no event, no new version.
-	version := e.view(id, host).Version
-	same, err := e.svc.ChangeTable(t.Context(), id, host, version, engine.ChangeAI{Seat: 1, AI: other}, time.Now())
-	if err != nil {
-		t.Fatalf("the same labels again: %v", err)
-	}
-	if len(same.Events) != 0 || same.Version != version {
-		t.Fatalf("the same labels again gave events %v and version %d, want none and %d", same.Events, same.Version, version)
-	}
-	if got := e.aiSeats(id, host)[1].Name; got != before.Name {
-		t.Fatalf("the name is %q after a change to the same labels, want %q", got, before.Name)
-	}
-}
-
-// Criterion 7: removing an AI and adding another in the seat draws a name
-// afresh. A name that went with the seat would be the same every time.
-func TestAddAIAfterRemoveAIDrawsAFreshName(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	id, host := e.pregame()
-	seen := map[string]bool{}
-	for range 30 {
-		e.table(id, host, engine.AddAI{AI: ai.Default()})
-		a := e.aiSeats(id, host)[1]
-		if !slices.Contains(ai.Names(), a.Name) {
-			t.Fatalf("the name %q is not from the pool", a.Name)
-		}
-		seen[a.Name] = true
-		e.table(id, host, engine.RemoveAI{Seat: 1})
-	}
-	if len(seen) < 2 {
-		t.Fatalf("30 AI players in one seat all had the name %v: the removed seat's name was kept", seen)
-	}
-}
-
 // Criterion 8: the stand-in's name is from the pool and clashes with no other
 // AI seat, no person seated (the leaver included) and no person another
 // stand-in plays for. The four people have pool names in lower case, so that a
@@ -229,63 +149,6 @@ func TestAStandInIsNamedAwayFromEveryNameAtTheTable(t *testing.T) {
 		}
 		if got := e.aiSeats(id, users[0]); len(got) != 0 {
 			t.Fatalf("AI seats %v remain after both took their seats back", got)
-		}
-	}
-}
-
-// Criterion 8, with AI players already at the table: the stand-in's name is
-// not the name of any of them.
-func TestAStandInIsNamedAwayFromTheAIPlayersAtTheTable(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	for range 30 {
-		id, users := e.started(2)
-		e.table(id, users[1], engine.Leave{})
-		var names []string
-		for seat, a := range e.aiSeats(id, users[0]) {
-			names = append(names, a.Name)
-			if a.Original.Player == users[1] && seat != 1 {
-				t.Fatalf("the stand-in is in seat %d, want seat 1", seat)
-			}
-		}
-		if len(names) != 3 {
-			t.Fatalf("%d AI seats, want 3", len(names))
-		}
-		requireFreshNames(t, "AI players and a stand-in", names)
-	}
-}
-
-// Criterion 9: a person leaving an unstarted game frees the seat.
-func TestLeavingAnUnstartedGameFreesTheSeatWithNoAI(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	id, host := e.pregame()
-	guest := e.user()
-	e.table(id, guest, engine.Join{})
-	e.table(id, guest, engine.Leave{})
-	if got := seatsOf(t, e.view(id, host).View)[1]; got != nil {
-		t.Fatalf("seat 1 holds %+v after its player left an unstarted game, want it free", got)
-	}
-}
-
-// Criterion 10: a start leaves every AI seat's name as it was.
-func TestStartingTheGameKeepsEveryAISeatsName(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	id, host := e.pregame()
-	for range 3 {
-		e.table(id, host, engine.AddAI{AI: ai.Default()})
-	}
-	before := e.aiSeats(id, host)
-	e.table(id, host, engine.SetReady{Ready: true})
-	e.table(id, host, engine.StartGame{})
-	after := e.aiSeats(id, host)
-	if len(after) != 3 {
-		t.Fatalf("%d AI seats after the start, want 3", len(after))
-	}
-	for seat, a := range before {
-		if after[seat].Name != a.Name {
-			t.Errorf("seat %d was named %q and is named %q after the start", seat, a.Name, after[seat].Name)
 		}
 	}
 }

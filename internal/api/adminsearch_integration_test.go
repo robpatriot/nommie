@@ -5,7 +5,6 @@ package api_test
 import (
 	"encoding/base64"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -13,20 +12,6 @@ import (
 
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 )
-
-// An empty query, or one of whitespace alone, lists every user, newest first.
-func TestAnEmptyQueryListsEveryUser(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	root := g.newAdmin("Root")
-	a, b, c := g.person("Ann"), g.person("Ben"), g.person("Cat")
-	want := []int64{c.id, b.id, a.id, root.id}
-	for _, q := range []string{"", " ", "  \t \n "} {
-		if got := root.adminSearchIDs(q); !slices.Equal(got, want) {
-			t.Errorf("query %q gave %v, want %v", q, got, want)
-		}
-	}
-}
 
 // A query matches the users whose name or email holds it, whatever the case,
 // after its ends are trimmed; % and _ match only themselves.
@@ -112,27 +97,6 @@ func TestASearchResultHoldsTheUsersDetails(t *testing.T) {
 		}
 		if at := u.GetCreatedAt().AsTime(); u.GetCreatedAt() == nil || at.Before(before) || at.After(after) {
 			t.Errorf("query %q: created at %v, want between %v and %v", tc.query, u.GetCreatedAt(), before, after)
-		}
-	}
-}
-
-// A page size must be 1 to 50, for the search and the audit log alike.
-func TestAPageSizeOutOfRangeIsRefused(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	root := g.newAdmin("Root")
-	for _, size := range []int32{-1, 0, 51, 1000} {
-		_, err := root.adminSearch("", size, "")
-		refused(t, err, wantInvalid("page_size"))
-		_, err = root.adminAudit(size, "")
-		refused(t, err, wantInvalid("page_size"))
-	}
-	for _, size := range []int32{1, 50} {
-		if _, err := root.adminSearch("", size, ""); err != nil {
-			t.Errorf("a search page of %d: %v", size, err)
-		}
-		if _, err := root.adminAudit(size, ""); err != nil {
-			t.Errorf("an audit page of %d: %v", size, err)
 		}
 	}
 }
@@ -228,36 +192,5 @@ func TestAPageTokenTheServerDidNotGiveIsRefused(t *testing.T) {
 		refused(t, err, want)
 		_, err = root.adminAudit(5, token)
 		refused(t, err, want)
-	}
-}
-
-// A query over 100 characters once trimmed, or holding a control character, is
-// refused; characters are counted, not bytes.
-func TestAMalformedQueryIsRefused(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	root := g.newAdmin("Root")
-	for _, q := range []string{
-		strings.Repeat("a", 101),
-		strings.Repeat("é", 101),
-		strings.Repeat("日", 101),
-		" " + strings.Repeat("a", 101) + " ",
-		"a\x00b",
-		"a\x01b",
-		"a\x1bb",
-		"a\x7fb",
-	} {
-		_, err := root.adminSearch(q, 5, "")
-		refused(t, err, wantInvalid("query"))
-	}
-	for _, q := range []string{
-		strings.Repeat("a", 100),
-		strings.Repeat("é", 100),
-		strings.Repeat("日", 100),
-		"  " + strings.Repeat("a", 100) + "  ",
-	} {
-		if _, err := root.adminSearch(q, 5, ""); err != nil {
-			t.Errorf("a query of 100 characters (%d bytes): %v", len(q), err)
-		}
 	}
 }

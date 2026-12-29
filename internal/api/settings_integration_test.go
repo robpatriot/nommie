@@ -4,10 +4,8 @@ package api_test
 
 import (
 	"net/http"
-	"strings"
 	"testing"
 
-	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
@@ -34,12 +32,6 @@ func (p *gamer) me() *nommiev1.GetMeResponse {
 func (p *gamer) settings() *nommiev1.Settings {
 	p.g.t.Helper()
 	return p.me().GetSettings()
-}
-
-// setSetting makes the change and returns the call's own error.
-func (p *gamer) setSetting(req *nommiev1.SetSettingRequest) (*nommiev1.SetSettingResponse, error) {
-	p.g.t.Helper()
-	return gcall(p, p.g.users().SetSetting, req)
 }
 
 // mustSet makes the change and requires it to succeed.
@@ -159,23 +151,6 @@ func everyA(p *gamer) *nommiev1.Settings {
 	return want
 }
 
-// ---- the settings and their defaults ----
-
-// 1, 2
-func TestAPersonWhoChangedNothingHasTheDefaultSettings(t *testing.T) {
-	t.Parallel()
-	e := newGameEnv(t)
-	p := e.person("Pia")
-	res := p.me()
-	if res.GetSettings() == nil {
-		t.Fatal("GetMe answers no settings")
-	}
-	requireSettings(t, "a new person", res.GetSettings(), settingsOf())
-	if res.GetUser().GetId() != p.id || res.GetUser().GetDisplayName() != "Pia" {
-		t.Errorf("GetMe answers the user %v beside the settings", res.GetUser())
-	}
-}
-
 // ---- changing a setting ----
 
 // 3: one setting named, all seven answered, and the same from GetMe after.
@@ -232,123 +207,6 @@ func TestOnePersonsChangeAltersNothingOfAnothers(t *testing.T) {
 	requireSettings(t, "Ann's", a.settings(), want)
 }
 
-// 6
-func TestSettingAValueToWhatItIsSucceedsUnchanged(t *testing.T) {
-	t.Parallel()
-	e := newGameEnv(t)
-	p := e.person("Pia")
-	want := settingsOf()
-	for _, c := range settingCases() {
-		// To the default it already holds.
-		requireSettings(t, c.name+" to its default", p.mustSet(settingRequestOf(c.name, settingsOf())), want)
-		c.setA(want)
-		p.mustSet(c.a)
-		requireSettings(t, c.name+" to what it was", p.mustSet(c.a), want)
-	}
-	requireSettings(t, "GetMe", p.settings(), want)
-}
-
-// settingRequestOf returns the request that sets the named setting to the
-// value it has in s.
-func settingRequestOf(name string, s *nommiev1.Settings) *nommiev1.SetSettingRequest {
-	switch name {
-	case "colour_scheme":
-		return &nommiev1.SetSettingRequest{Setting: &nommiev1.SetSettingRequest_ColourScheme{ColourScheme: s.GetColourScheme()}}
-	case "theme":
-		return &nommiev1.SetSettingRequest{Setting: &nommiev1.SetSettingRequest_Theme{Theme: s.GetTheme()}}
-	case "locale":
-		return &nommiev1.SetSettingRequest{Setting: &nommiev1.SetSettingRequest_Locale{Locale: s.GetLocale()}}
-	case "confirm_card_play":
-		return &nommiev1.SetSettingRequest{Setting: &nommiev1.SetSettingRequest_ConfirmCardPlay{ConfirmCardPlay: s.GetConfirmCardPlay()}}
-	case "pause_ms":
-		return pauseReq(s.GetPauseMs())
-	case "pause_between_tricks":
-		return &nommiev1.SetSettingRequest{Setting: &nommiev1.SetSettingRequest_PauseBetweenTricks{PauseBetweenTricks: s.GetPauseBetweenTricks()}}
-	case "pause_at_round_end":
-		return &nommiev1.SetSettingRequest{Setting: &nommiev1.SetSettingRequest_PauseAtRoundEnd{PauseAtRoundEnd: s.GetPauseAtRoundEnd()}}
-	}
-	panic("no setting " + name)
-}
-
-// 7
-func TestThePauseHasItsLimits(t *testing.T) {
-	t.Parallel()
-	e := newGameEnv(t)
-	p := e.person("Pia")
-
-	for _, ms := range []int32{0, 10000} {
-		got := p.mustSet(pauseReq(ms))
-		requireSettings(t, "an accepted pause", got, settingsOf(func(s *nommiev1.Settings) { s.PauseMs = ms }))
-	}
-
-	p.mustSet(pauseReq(1500))
-	for _, ms := range []int32{-1, 10001} {
-		_, err := p.setSetting(pauseReq(ms))
-		refused(t, err, wantInvalid("pause_ms"))
-		requireSettings(t, "after a refused pause", p.settings(), settingsOf(func(s *nommiev1.Settings) { s.PauseMs = 1500 }))
-	}
-}
-
-// 8
-func TestARequestNamingNoSettingIsRefused(t *testing.T) {
-	t.Parallel()
-	e := newGameEnv(t)
-	p := e.person("Pia")
-	everyA(p)
-	before := p.settings()
-	_, err := p.setSetting(&nommiev1.SetSettingRequest{})
-	refused(t, err, wantInvalid("setting"))
-	requireSettings(t, "after the refusal", p.settings(), before)
-}
-
-// 9
-func TestAnEnumLeftUnspecifiedOrUndefinedIsRefused(t *testing.T) {
-	t.Parallel()
-	e := newGameEnv(t)
-	p := e.person("Pia")
-	everyA(p)
-	before := p.settings()
-
-	cases := []struct {
-		field string
-		req   func(n int32) *nommiev1.SetSettingRequest
-	}{
-		{"colour_scheme", func(n int32) *nommiev1.SetSettingRequest {
-			return &nommiev1.SetSettingRequest{Setting: &nommiev1.SetSettingRequest_ColourScheme{ColourScheme: nommiev1.ColourScheme(n)}}
-		}},
-		{"theme", func(n int32) *nommiev1.SetSettingRequest {
-			return &nommiev1.SetSettingRequest{Setting: &nommiev1.SetSettingRequest_Theme{Theme: nommiev1.Theme(n)}}
-		}},
-		{"locale", func(n int32) *nommiev1.SetSettingRequest {
-			return &nommiev1.SetSettingRequest{Setting: &nommiev1.SetSettingRequest_Locale{Locale: nommiev1.Locale(n)}}
-		}},
-	}
-	for _, c := range cases {
-		for _, n := range []int32{0, 99} {
-			_, err := p.setSetting(c.req(n))
-			refused(t, err, wantInvalid(c.field))
-			requireSettings(t, c.field+" refused", p.settings(), before)
-		}
-	}
-}
-
-// 10
-func TestSettingsCallsWithoutASessionAreUnauthenticated(t *testing.T) {
-	t.Parallel()
-	e := newGameEnv(t)
-	client := e.users()
-	_, err := client.SetSetting(t.Context(), connect.NewRequest(pauseReq(1000)))
-	refused(t, err, wantUnauthenticated)
-	_, err = client.SetDisplayName(t.Context(), connect.NewRequest(&nommiev1.SetDisplayNameRequest{DisplayName: "Nobody"}))
-	refused(t, err, wantUnauthenticated)
-
-	// A session that does not exist.
-	req := connect.NewRequest(pauseReq(1000))
-	req.Header().Set("Cookie", sessionCookie+"=not-a-session")
-	_, err = client.SetSetting(t.Context(), req)
-	refused(t, err, wantUnauthenticated)
-}
-
 // ---- changing the display name ----
 
 // 11
@@ -371,215 +229,6 @@ func TestTheDisplayNameIsStoredTidied(t *testing.T) {
 		if got := p.me().GetUser().GetDisplayName(); got != c.want {
 			t.Errorf("%q: GetMe answers %q, want %q", c.in, got, c.want)
 		}
-	}
-}
-
-// 12
-func TestTheDisplayNameHasALimitOfTwentyCharacters(t *testing.T) {
-	t.Parallel()
-	e := newGameEnv(t)
-	p := e.person("Pia")
-
-	accepted := []struct{ what, in, want string }{
-		{"20 ASCII characters", strings.Repeat("a", 20), strings.Repeat("a", 20)},
-		{"20 two-byte characters", strings.Repeat("é", 20), strings.Repeat("é", 20)},
-		{"20 three-byte characters", strings.Repeat("日", 20), strings.Repeat("日", 20)},
-		{"20 four-byte characters", strings.Repeat("😀", 20), strings.Repeat("😀", 20)},
-		{"20 characters among spaces at its ends", "  " + strings.Repeat("b", 20) + "  ", strings.Repeat("b", 20)},
-		{"more than 20 before the whitespace is tidied", "aaaaaaaaa" + strings.Repeat(" ", 8) + "bbbbbbbbbb", "aaaaaaaaa bbbbbbbbbb"},
-	}
-	for _, c := range accepted {
-		res, err := p.setName(c.in)
-		if err != nil {
-			t.Errorf("%s: refused: %v", c.what, err)
-			continue
-		}
-		if got := res.GetUser().GetDisplayName(); got != c.want {
-			t.Errorf("%s: stored %q, want %q", c.what, got, c.want)
-		}
-	}
-
-	if _, err := p.setName("Keeper"); err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range []struct{ what, in string }{
-		{"21 ASCII characters", strings.Repeat("a", 21)},
-		{"21 two-byte characters", strings.Repeat("é", 21)},
-		{"21 three-byte characters", strings.Repeat("日", 21)},
-		{"21 characters after tidying", "aaaaaaaaaa  bbbbbbbbbb"},
-	} {
-		_, err := p.setName(c.in)
-		refused(t, err, wantInvalid("display_name"))
-		if got := p.me().GetUser().GetDisplayName(); got != "Keeper" {
-			t.Errorf("%s: refused, but the name is now %q", c.what, got)
-		}
-	}
-}
-
-// 13
-func TestAnEmptyDisplayNameIsRefused(t *testing.T) {
-	t.Parallel()
-	e := newGameEnv(t)
-	p := e.person("Pia")
-	for _, in := range []string{"", " ", "   ", "\t\n  \t"} {
-		_, err := p.setName(in)
-		refused(t, err, wantInvalid("display_name"))
-	}
-	if got := p.me().GetUser().GetDisplayName(); got != "Pia" {
-		t.Errorf("the name is %q after refusals, want Pia", got)
-	}
-}
-
-// A name holding a control character (category Cc) is refused, and nothing is
-// stored.
-func TestADisplayNameHoldingAControlCharacterIsRefused(t *testing.T) {
-	t.Parallel()
-	e := newGameEnv(t)
-	p := e.person("Pia")
-	if _, err := p.setName("Keeper"); err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range []struct{ what, in string }{
-		{"NUL alone", "\x00"},
-		{"NUL inside", "Sa\x00m"},
-		{"NUL at the start", "\x00Sam"},
-		{"NUL at the end", "Sam\x00"},
-		{"U+0001", "Sa\x01m"},
-		{"BEL inside", "Sa\x07m"},
-		{"BEL alone", "\x07"},
-		{"ESC", "Sa\x1bm"},
-		{"DEL inside", "Sa\x7fm"},
-		{"DEL at the end", "Sam\x7f"},
-		{"C1 control U+0090", "Sa\u0090m"},
-		{"control character among spaces", "  Sa\x07m  "},
-		{"control character beside a tidied tab", "S\ta\x07m"},
-	} {
-		_, err := p.setName(c.in)
-		refused(t, err, wantHidden)
-		if got := p.me().GetUser().GetDisplayName(); got != "Keeper" {
-			t.Errorf("%s: refused, but the name is now %q", c.what, got)
-		}
-	}
-}
-
-// The check follows the tidying of whitespace: a tab or newline inside a name
-// becomes a space, so the name is accepted; a name without a control character
-// is accepted as before.
-func TestATabOrNewlineInADisplayNameIsTidiedNotRefused(t *testing.T) {
-	t.Parallel()
-	e := newGameEnv(t)
-	p := e.person("Pia")
-	for _, c := range []struct{ what, in, want string }{
-		{"a tab inside", "Sam\tSmith", "Sam Smith"},
-		{"a newline inside", "Sam\nSmith", "Sam Smith"},
-		{"tabs and newlines at the ends", "\t\nSam\n\t", "Sam"},
-		{"no control character", "Zoë 日本 😀", "Zoë 日本 😀"},
-	} {
-		res, err := p.setName(c.in)
-		if err != nil {
-			t.Errorf("%s: refused: %v", c.what, err)
-			continue
-		}
-		if got := res.GetUser().GetDisplayName(); got != c.want {
-			t.Errorf("%s: answered %q, want %q", c.what, got, c.want)
-		}
-		if got := p.me().GetUser().GetDisplayName(); got != c.want {
-			t.Errorf("%s: GetMe answers %q, want %q", c.what, got, c.want)
-		}
-	}
-}
-
-// 14
-func TestTwoPeopleMayHoldTheSameDisplayName(t *testing.T) {
-	t.Parallel()
-	e := newGameEnv(t)
-	a, b := e.person("Ann"), e.person("Bo")
-	for _, p := range []*gamer{a, b} {
-		if _, err := p.setName("Twin"); err != nil {
-			t.Fatalf("%s: %v", p.name, err)
-		}
-	}
-	for _, p := range []*gamer{a, b} {
-		if got := p.me().GetUser().GetDisplayName(); got != "Twin" {
-			t.Errorf("%s: the name is %q, want Twin", p.name, got)
-		}
-	}
-}
-
-// 15
-func TestSigningInAgainKeepsTheChangedName(t *testing.T) {
-	t.Parallel()
-	e := newGameEnv(t)
-	token, user := e.acc.signIn("sub-renamed", "renamed@example.test", "Provider Name")
-	p := &gamer{g: e, id: int64(user.ID), name: "Provider Name", token: token}
-	if _, err := p.setName("My Own Name"); err != nil {
-		t.Fatal(err)
-	}
-
-	again, same := e.acc.signIn("sub-renamed", "renamed@example.test", "Provider Name Changed")
-	if same.ID != user.ID {
-		t.Fatalf("signing in again made user %d, want %d", same.ID, user.ID)
-	}
-	q := &gamer{g: e, id: int64(same.ID), name: "again", token: again}
-	if got := q.me().GetUser().GetDisplayName(); got != "My Own Name" {
-		t.Errorf("after signing in again GetMe answers %q, want the changed name", got)
-	}
-	// The earlier session too.
-	if got := p.me().GetUser().GetDisplayName(); got != "My Own Name" {
-		t.Errorf("the earlier session reads %q, want the changed name", got)
-	}
-}
-
-// 16
-func TestAChangeOfDisplayNameMovesNoGamesVersion(t *testing.T) {
-	t.Parallel()
-	e := newGameEnv(t)
-	host, guest := e.person("Hana"), e.person("Gus")
-	id, _ := host.create("table")
-	join(guest, id)
-
-	seatName := func(s *nommiev1.GameSnapshot, user int64) string {
-		for _, seat := range s.GetPregame().GetSeats() {
-			if h := seat.GetOccupant().GetHuman(); h.GetUserId() == user {
-				return h.GetDisplayName()
-			}
-		}
-		return "<not seated>"
-	}
-	before := guest.game(id)
-	if got := seatName(before, host.id); got != "Hana" {
-		t.Fatalf("the host's seat is named %q before, want Hana", got)
-	}
-
-	if _, err := host.setName("Hanna  Two"); err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range []*gamer{host, guest} {
-		after := p.game(id)
-		if after.GetVersion() != before.GetVersion() {
-			t.Errorf("%s: the version moved from %d to %d", p.name, before.GetVersion(), after.GetVersion())
-		}
-		if got := seatName(after, host.id); got != "Hanna Two" {
-			t.Errorf("%s: the host's seat is named %q, want the new name", p.name, got)
-		}
-	}
-}
-
-// 17
-func TestADefaultGameNameKeepsTheHostsNameAtCreation(t *testing.T) {
-	t.Parallel()
-	e := newGameEnv(t)
-	host := e.person("Sam")
-	res := gok(host, e.client.CreateGame, &nommiev1.CreateGameRequest{})
-	id := res.GetGameId()
-	if got := host.game(id).GetName(); got != "Sam's game" {
-		t.Fatalf("the game is named %q, want Sam's game", got)
-	}
-	if _, err := host.setName("Samuel"); err != nil {
-		t.Fatal(err)
-	}
-	if got := host.game(id).GetName(); got != "Sam's game" {
-		t.Errorf("after the host's change of name the game is named %q, want Sam's game", got)
 	}
 }
 
@@ -690,34 +339,6 @@ func TestAUserStreamOpensWithTheAccountWhateverTokenIsSent(t *testing.T) {
 	}
 }
 
-// 20: a change of setting, made through another server process, reaches each
-// of the caller's open streams on both.
-func TestAChangeOfSettingReachesEveryOpenStream(t *testing.T) {
-	t.Parallel()
-	e := newStreamEnv(t)
-	other := e.elsewhere()
-	p := e.person("Pia")
-	across := p.through(other)
-	streams := openedStreams(e, p, e.gameEnv, e.gameEnv, other)
-
-	want := settingsOf()
-	for i, c := range settingCases() {
-		c.setA(want)
-		// Through the other server, then through the first.
-		caller := across
-		if i%2 == 1 {
-			caller = p
-		}
-		caller.mustSet(c.a)
-		for n, w := range streams {
-			acc := w.accountWhere(func(a *nommiev1.Account) bool { return proto.Equal(a.GetSettings(), want) })
-			if acc.GetUser().GetId() != p.id || acc.GetUser().GetDisplayName() != "Pia" {
-				t.Errorf("stream %d after %s: the account's user is %v", n, c.name, acc.GetUser())
-			}
-		}
-	}
-}
-
 // 21
 func TestAChangeOfDisplayNameReachesEveryOpenStream(t *testing.T) {
 	t.Parallel()
@@ -767,66 +388,4 @@ func TestAChangeByOnePersonSendsNothingOnAnothersStream(t *testing.T) {
 	a.mustSet(pause.b)
 	acc = sa.nextAccount()
 	requireSettings(t, "Ann's stream after Bo's change", acc.GetSettings(), settingsOf(theme.setA, pause.setB))
-}
-
-// 25: the heartbeat's token still names the list alone.
-func TestAChangeOfAccountLeavesTheListsTokenAlone(t *testing.T) {
-	t.Parallel()
-	e := newStreamEnv(t)
-	p := e.person("Pia")
-	token := e.watchUser(p, "").requireList().GetToken()
-
-	p.mustSet(settingCases()[1].a)
-	if _, err := p.setName("Other Name"); err != nil {
-		t.Fatal(err)
-	}
-
-	w := e.watchUserRaw(p.name, p.token, token)
-	acc := w.next().GetAccount()
-	if acc == nil || acc.GetUser().GetDisplayName() != "Other Name" {
-		t.Fatalf("the first message is not the changed account: %v", acc)
-	}
-	if hb := w.next().GetHeartbeat(); hb == nil || hb.GetToken() != token {
-		t.Errorf("after a change of account the token %q is not answered with a heartbeat of it", token)
-	}
-	if got := e.watchUser(p, "").requireList().GetToken(); got != token {
-		t.Errorf("the list's token is %q after a change of account, was %q", got, token)
-	}
-}
-
-// ---- the lobby ----
-
-// 27
-func TestAChangeOfDisplayNameRefreshesTheLobbyOfAnUnstartedGame(t *testing.T) {
-	t.Parallel()
-	e := newStreamEnv(t)
-	host, guest := e.person("Hana"), e.person("Gus")
-	id, _ := host.create("table")
-	join(guest, id)
-	before := guest.game(id).GetVersion()
-
-	watcher := e.watchLobby(guest, "")
-	watcher.requireLobby(games(id), nil, nil)
-
-	if _, err := host.setName("Hanna"); err != nil {
-		t.Fatal(err)
-	}
-	named := func(lists *nommiev1.LobbyLists) bool {
-		for _, g := range lists.GetMyGames() {
-			if g.GetGameId() != id {
-				continue
-			}
-			for _, seat := range g.GetSeats() {
-				if h := seat.GetHuman(); h.GetUserId() == host.id && h.GetDisplayName() == "Hanna" {
-					return true
-				}
-			}
-		}
-		return false
-	}
-	for !named(watcher.nextLists()) {
-	}
-	if got := guest.game(id).GetVersion(); got != before {
-		t.Errorf("the game's version moved from %d to %d", before, got)
-	}
 }

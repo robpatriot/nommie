@@ -3,7 +3,6 @@
 package api_test
 
 import (
-	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -59,59 +58,19 @@ func TestAHiddenCharacterRefusesADisplayName(t *testing.T) {
 	}
 }
 
-func TestAHiddenCharacterRefusesAGamesName(t *testing.T) {
+// The game service refuses the name; the API gives each reason a code of its
+// own, for a new game and for a rename.
+func TestAGamesNameIsRefusedWithTheReasonsCode(t *testing.T) {
 	t.Parallel()
 	g := newGameEnv(t)
 	host := g.person("Sam")
 	id, _ := host.create("Old")
 	before := host.game(id)
-	games := countGamesOf(t, g)
-	names := append([]struct{ what, name string }{
-		{"a tab inside", "Fri\tday"},
-		{"a newline inside", "Fri\nday"},
-		{"a line separator inside", "Fri\u2028day"},
-		{"a paragraph separator inside", "Fri\u2029day"},
-	}, hiddenNames...)
-	for _, c := range names {
-		t.Log(c.what)
-		_, err := g.rename(host, id, before.GetVersion(), " "+c.name+" ")
-		refused(t, err, wantHidden)
-		_, err = gcall(host, g.client.CreateGame, &nommiev1.CreateGameRequest{Name: c.name})
-		refused(t, err, wantHidden)
+	for name, want := range map[string]failure{"Sa\u202em": wantHidden, "Friday" + fourMarks: wantStacked} {
+		_, err := g.rename(host, id, before.GetVersion(), name)
+		refused(t, err, want)
+		_, err = gcall(host, g.client.CreateGame, &nommiev1.CreateGameRequest{Name: name})
+		refused(t, err, want)
 	}
 	host.unchanged(id, before)
-	if got := countGamesOf(t, g); got != games {
-		t.Errorf("refused CreateGame calls left %d games, want %d", got, games)
-	}
-
-	g.mustRename(host, id, rainbowName)
-	if got := host.game(id).GetName(); got != rainbowName {
-		t.Errorf("renamed to %+q, want %+q", got, rainbowName)
-	}
-	created, _ := host.create(rainbowName)
-	if got := host.game(created).GetName(); got != rainbowName {
-		t.Errorf("created as %+q, want %+q", got, rainbowName)
-	}
-}
-
-func TestLengthIsCheckedBeforeHiddenCharacters(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	p := g.person("Sam")
-	id, v := p.create("Old")
-
-	_, err := p.setName(strings.Repeat("a", 20) + "\u200b")
-	refused(t, err, wantInvalid("display_name"))
-	_, err = p.setName(strings.Repeat("a", 19) + "\u200b")
-	refused(t, err, wantHidden)
-
-	long, fits := strings.Repeat("a", 40)+"\u200b", strings.Repeat("a", 39)+"\u200b"
-	_, err = g.rename(p, id, v, long)
-	refused(t, err, wantInvalid("name"))
-	_, err = gcall(p, g.client.CreateGame, &nommiev1.CreateGameRequest{Name: long})
-	refused(t, err, wantInvalid("name"))
-	_, err = g.rename(p, id, v, fits)
-	refused(t, err, wantHidden)
-	_, err = gcall(p, g.client.CreateGame, &nommiev1.CreateGameRequest{Name: fits})
-	refused(t, err, wantHidden)
 }
