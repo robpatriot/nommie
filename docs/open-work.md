@@ -19,7 +19,6 @@ another covers it, plant the fault and see the other catch it.
 
 | Area, in order | Test lines | Target |
 |---|---|---|
-| The simulator, `internal/simulator` and `cmd/simulator` | 7,700 | 2,000 |
 | `internal/stagingcheck`, monitoring first | 8,100 | 5,000 |
 | `internal/deployscripts` | 23,400 | 10,000 |
 | The front end: `game`, `lobby` | 16,900 | 10,000 |

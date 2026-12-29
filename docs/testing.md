@@ -161,6 +161,9 @@ answer that settles a kind of test is added to the list below.
   Who may open a private game is such a rule. The API tests that a refusal
   reaches the caller without the code, on a call and on a stream, and who is
   sent the code.
+- **The simulator's figures** decide which change to an AI player is kept,
+  and a wrong one is silent. Each figure keeps its one strongest test, and
+  each guard against comparing unlike or invalid runs keeps one case.
 - **Limits on calls and streams** get one test of each limit, one of each way
   a place in it is freed, and one that a refusal costs no query.
 - **Log lines for the operator** get one test. Every test that a log holds no
