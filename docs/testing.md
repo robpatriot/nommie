@@ -167,6 +167,11 @@ answer that settles a kind of test is added to the list below.
   personal data stays: that is privacy.
 - **A game that nobody can move** breaks the rules of the game, so an AI
   player's turn that could stall is tested in full.
+- **A setting that `scripts/check-environments` requires of a file** is read
+  again from a running container only where Docker could ignore it, as
+  `docker stack deploy` does with what it does not support.
+- **Monitoring** gets one test that each part works, and in full what guards
+  the logs it holds: who can reach them, and that `down` keeps them.
 - Extend or replace a test before adding one beside it. A change that makes
   a test surplus deletes it.
 - A fault that got past the tests may earn one, if it could return and

@@ -9,7 +9,6 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/robpatriot/nommie/internal/api"
@@ -34,7 +33,6 @@ var (
 	htmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
 	scriptTag   = regexp.MustCompile(`(?is)<script\b([^>]*)>(.*?)</script>`)
 	scriptFrom  = regexp.MustCompile(`(?i)\ssrc\s*=`)
-	policyHash  = regexp.MustCompile(`'sha256-([^']*)'`)
 )
 
 // inlineScriptHash is the hash of the one inline script of the page served at
@@ -100,6 +98,7 @@ func siteAnswers(t *testing.T) []siteAnswer {
 	return answers
 }
 
+// Local staging sends no HSTS, which a browser would remember for localhost.
 func TestEveryAnswerCarriesTheSecurityHeaders(t *testing.T) {
 	policy := sitePolicy(inlineScriptHash(t))
 	for _, a := range siteAnswers(t) {
@@ -112,28 +111,10 @@ func TestEveryAnswerCarriesTheSecurityHeaders(t *testing.T) {
 				t.Errorf("%s: %s is %q, want %q, once", a.what, name, got, want)
 			}
 		}
-	}
-}
-
-func TestNoAnswerCarriesHSTSOrAReportOnlyPolicy(t *testing.T) {
-	for _, a := range siteAnswers(t) {
 		for _, name := range []string{hstsHeader, reportOnlyHeader} {
 			if got := a.header.Values(name); len(got) != 0 {
 				t.Errorf("%s carries %s %q, want none", a.what, name, got)
 			}
 		}
-	}
-}
-
-func TestPolicyHashIsThatOfThePagesInlineScript(t *testing.T) {
-	want := inlineScriptHash(t)
-	resp, _ := getBody(t, "/", nil)
-	policy := strings.Join(resp.Header.Values(policyHeader), ", ")
-	var got []string
-	for _, m := range policyHash.FindAllStringSubmatch(policy, -1) {
-		got = append(got, m[1])
-	}
-	if !slices.Equal(got, []string{want}) {
-		t.Errorf("the policy %q holds the hashes %q, want %q alone", policy, got, want)
 	}
 }

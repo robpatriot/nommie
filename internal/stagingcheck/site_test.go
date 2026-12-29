@@ -33,17 +33,6 @@ func pageAssets(t *testing.T) []string {
 	return paths
 }
 
-// Criterion 10.
-func TestRootServesTheApp(t *testing.T) {
-	resp, body := getBody(t, "/", nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("GET / = %d, want 200", resp.StatusCode)
-	}
-	if !strings.Contains(body, rootMarker) {
-		t.Fatalf("GET / body lacks %s:\n%s", rootMarker, body)
-	}
-}
-
 // An open page compares its build id with the published page's to offer a
 // reload, so the page served carries one.
 func TestRootCarriesABuildID(t *testing.T) {

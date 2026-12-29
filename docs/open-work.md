@@ -20,19 +20,24 @@ another covers it, plant the fault and see the other catch it.
 | Area, in order | Test lines | Target |
 |---|---|---|
 | The simulator, `internal/simulator` and `cmd/simulator` | 7,700 | 2,000 |
-| `internal/stagingcheck`, monitoring first | 8,100 | 5,000 |
 | `internal/deployscripts` | 23,400 | 10,000 |
 | The front end | 40,000 | 25,000 |
 
 The targets are estimates made without reading the tests, and stand until
 each area is read. They are likely to be too low: `internal/api` and
 `internal/gameservice`, cut by the rule, keep three quarters of their lines,
-not the half once estimated. The rule decides what goes, not the target. The
-rest, some 38,000 lines, is left as it is until these are done.
+not the half once estimated, and `internal/stagingcheck` two thirds. The rule
+decides what goes, not the target. The rest, some 38,000 lines, is left as it
+is until these are done.
 
 When two layers test the same rule, name the test that stays before cutting
 the other, or both go. A test folded into a broader one goes only once the
 broader one checks what it did.
+
+In `internal/deployscripts`, the tests that a deploy is refused over missing
+values or images, that `resume` is refused with no stack, and those
+of monitoring's command are the only ones of their rules: the staging check
+leaves these to them.
 
 Three stand-ins for the notifier in the tests of `internal/api`, each with a
 server set-up of its own, could be one.

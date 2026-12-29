@@ -23,10 +23,7 @@ import (
 
 const (
 	// monProject is local staging's monitoring, a Compose project.
-	monProject        = "nommie-local-monitoring"
-	monDefaultNetwork = monProject + "_default"
-	monLokiNetwork    = monProject + "_loki"
-	monGrafanaNetwork = monProject + "_grafana"
+	monProject = "nommie-local-monitoring"
 
 	// The services of the project.
 	monLoki       = "loki"
@@ -138,36 +135,6 @@ func appendToFile(t *testing.T, path, text string) {
 	}
 }
 
-func projectOf(environment string) string { return "nommie-" + environment + "-monitoring" }
-
-// ownEnvironment claims the monitoring of an environment other than local for
-// one test, and removes it, volumes and all, when the test ends. An
-// environment the host already holds something of is left alone, and the test
-// skipped.
-func ownEnvironment(t *testing.T, environment string) {
-	t.Helper()
-	project := projectOf(environment)
-	containers := composeContainers(t, project, "", true)
-	volumes := strings.Fields(mustDocker(t, "volume", "ls", "--quiet", "--filter", "label="+composeProjectLabel+"="+project))
-	if len(containers) != 0 || len(volumes) != 0 {
-		t.Skipf("the host already holds %s (containers %v, volumes %v), which the test would remove", project, containers, volumes)
-	}
-	t.Cleanup(func() {
-		r := runMonitoring(t, 3*time.Minute, environment, "down")
-		if r.code != 0 {
-			t.Errorf("%s down exited %d:\n%s", environment, r.code, r.all())
-		}
-		for _, volume := range []string{
-			project + "_loki-data", project + "_alloy-data",
-			project + "_prometheus-data", project + "_grafana-data",
-		} {
-			if out, err := docker(time.Minute, "volume", "rm", "--force", volume); err != nil {
-				t.Errorf("removing %s: %v\n%s", volume, err, out)
-			}
-		}
-	})
-}
-
 // listedImage is the image deploy/Dockerfile.upstream gives a name, as
 // deploy/scripts/upstream prints it.
 func listedImage(t *testing.T, name string) string {
@@ -203,14 +170,9 @@ func composeContainers(t *testing.T, project, service string, all bool) []string
 // monitoring.
 func monContainer(t *testing.T, service string) string {
 	t.Helper()
-	return containerOf(t, monProject, service)
-}
-
-func containerOf(t *testing.T, project, service string) string {
-	t.Helper()
-	ids := composeContainers(t, project, service, false)
+	ids := composeContainers(t, monProject, service, false)
 	if len(ids) != 1 {
-		t.Fatalf("running containers of %s in %s: %v, want one", service, project, ids)
+		t.Fatalf("running containers of %s in %s: %v, want one", service, monProject, ids)
 	}
 	return ids[0]
 }
@@ -226,12 +188,6 @@ func monIDs(t *testing.T) map[string]string {
 	return ids
 }
 
-// inspectFormat is one field of `docker inspect` of a container.
-func inspectFormat(t *testing.T, id, format string) string {
-	t.Helper()
-	return strings.TrimSpace(mustDocker(t, "inspect", "--format", format, id))
-}
-
 // wgetFrom asks a URL from the network namespace of a container, with a
 // throwaway container of Grafana's image, which has wget.
 func wgetFrom(t *testing.T, id, url string) (string, error) {
@@ -240,51 +196,9 @@ func wgetFrom(t *testing.T, id, url string) (string, error) {
 		"--entrypoint", "wget", listedImage(t, "grafana"), "-q", "-O", "-", url)
 }
 
-// logcli runs logcli itself, in a container in the network namespace of local
-// staging's Loki, and returns its standard output.
-func logcli(t *testing.T, args ...string) (string, error) {
-	t.Helper()
-	return logcliOn(t, monContainer(t, monLoki), args...)
-}
-
-// logcliOn is logcli for the Loki of the container with the id.
-func logcliOn(t *testing.T, id string, args ...string) (string, error) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-	full := []string{"run", "--rm", "--quiet", "--network", "container:" + id,
-		listedImage(t, "logcli"), "--addr=http://127.0.0.1:3100", "-q"}
-	full = append(full, args...)
-	cmd := exec.CommandContext(ctx, "docker", full...)
-	var out, errOut bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &errOut
-	cmd.WaitDelay = 5 * time.Second
-	if err := cmd.Run(); err != nil {
-		return out.String(), fmt.Errorf("logcli %s: %w\n%s", strings.Join(args, " "), err, errOut.String())
-	}
-	return out.String(), nil
-}
-
 // monEntry is a line of `logs --output=jsonl --include-common-labels`.
 type monEntry struct {
-	Labels    map[string]string `json:"labels"`
-	Line      string            `json:"line"`
-	Timestamp string            `json:"timestamp"`
-}
-
-func parseEntries(out string) ([]monEntry, error) {
-	var entries []monEntry
-	for _, line := range strings.Split(out, "\n") {
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-		var e monEntry
-		if err := json.Unmarshal([]byte(line), &e); err != nil {
-			return nil, fmt.Errorf("a line of jsonl output is not JSON: %q: %w", line, err)
-		}
-		entries = append(entries, e)
-	}
-	return entries, nil
+	Labels map[string]string `json:"labels"`
 }
 
 // queryEntries asks Loki, through deploy/scripts/monitoring logs, for the
@@ -296,7 +210,18 @@ func queryEntries(t *testing.T, query, since string) ([]monEntry, error) {
 	if r.code != 0 {
 		return nil, fmt.Errorf("logs %s exited %d:\n%s", query, r.code, r.all())
 	}
-	return parseEntries(r.stdout)
+	var entries []monEntry
+	for line := range strings.Lines(r.stdout) {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		var e monEntry
+		if err := json.Unmarshal([]byte(line), &e); err != nil {
+			return nil, fmt.Errorf("a line of jsonl output is not JSON: %q: %w", line, err)
+		}
+		entries = append(entries, e)
+	}
+	return entries, nil
 }
 
 // pollEntries repeats a query until done accepts its entries or the limit
@@ -361,65 +286,18 @@ func mustMarkedCall(t *testing.T) string {
 	return id
 }
 
-// swarmSnapshot is what there is of Swarm's: stacks, services with the
-// version of each definition, secrets, configs and networks.
-func swarmSnapshot(t *testing.T) string {
+// grafanaDo sends a request to Grafana, with no cookie and no credentials, and
+// returns the status and the body. A body is sent as JSON.
+func grafanaDo(t *testing.T, method, path, body string) (int, string) {
 	t.Helper()
-	services := strings.Fields(mustDocker(t, "service", "ls", "--quiet"))
-	slices.Sort(services)
-	versions := ""
-	if len(services) > 0 {
-		versions = mustDocker(t, append([]string{"service", "inspect", "--format",
-			"{{.ID}} {{.Spec.Name}} {{.Version.Index}}"}, services...)...)
-	}
-	sorted := func(out string) string {
-		lines := strings.Split(strings.TrimSpace(out), "\n")
-		slices.Sort(lines)
-		return strings.Join(lines, "\n")
-	}
-	return strings.Join([]string{
-		sorted(mustDocker(t, "stack", "ls", "--format", "{{.Name}} {{.Services}}")),
-		sorted(versions),
-		sorted(mustDocker(t, "secret", "ls", "--format", "{{.ID}} {{.Name}}")),
-		sorted(mustDocker(t, "config", "ls", "--format", "{{.ID}} {{.Name}}")),
-		sorted(mustDocker(t, "network", "ls", "--filter", "scope=swarm", "--format", "{{.ID}} {{.Name}}")),
-	}, "\n--\n")
-}
-
-// monitoringSnapshot is what deploy/scripts/monitoring could change on the
-// host.
-func monitoringSnapshot(t *testing.T) string {
-	t.Helper()
-	return strings.Join([]string{
-		swarmSnapshot(t),
-		mustDocker(t, "network", "ls", "--format", "{{.Name}}"),
-		mustDocker(t, "volume", "ls", "--format", "{{.Name}}"),
-		strings.Join(composeContainers(t, monProject, "", true), ","),
-		strings.Join(composeContainers(t, monProject, "", false), ","),
-	}, "\n--\n")
-}
-
-// grafanaDo sends a request to Grafana with the client and returns the status
-// and the body. A body is sent as JSON.
-func grafanaDo(t *testing.T, client *http.Client, method, path, body string, mods ...func(*http.Request)) (int, string) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	var reader io.Reader
-	if body != "" {
-		reader = strings.NewReader(body)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, grafanaURL+path, reader)
+	req, err := http.NewRequestWithContext(t.Context(), method, grafanaURL+path, strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	for _, mod := range mods {
-		mod(req)
-	}
-	resp, err := client.Do(req)
+	resp, err := newClient(nil).Do(req)
 	if err != nil {
 		t.Fatalf("%s %s: %v", method, path, err)
 	}
@@ -429,30 +307,4 @@ func grafanaDo(t *testing.T, client *http.Client, method, path, body string, mod
 		t.Fatalf("%s %s: reading the body: %v", method, path, err)
 	}
 	return resp.StatusCode, string(b)
-}
-
-// grafanaGet asks Grafana for a path with the client, and returns the status
-// and the body.
-func grafanaGet(t *testing.T, client *http.Client, path string) (int, string) {
-	t.Helper()
-	return grafanaDo(t, client, http.MethodGet, path, "")
-}
-
-// requireGrafanaHealthy fails unless /api/health answers 200 with the database
-// ok.
-func requireGrafanaHealthy(t *testing.T) {
-	t.Helper()
-	status, body := grafanaGet(t, newClient(nil), "/api/health")
-	if status != http.StatusOK {
-		t.Fatalf("GET /api/health answered %d, want 200:\n%s", status, body)
-	}
-	var health struct {
-		Database string `json:"database"`
-	}
-	if err := json.Unmarshal([]byte(body), &health); err != nil {
-		t.Fatalf("decoding /api/health: %v\n%s", err, body)
-	}
-	if health.Database != "ok" {
-		t.Errorf("Grafana's database is %q, want ok:\n%s", health.Database, body)
-	}
 }
