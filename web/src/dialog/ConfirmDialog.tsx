@@ -15,6 +15,7 @@ export function ConfirmDialog({
   confirm,
   cancel,
   busy,
+  danger = false,
   opener,
   onConfirm,
   onCancel,
@@ -25,6 +26,8 @@ export function ConfirmDialog({
   confirm: string;
   cancel: string;
   busy: boolean;
+  /** Fills the confirm button with the danger colour, for what cannot be undone. */
+  danger?: boolean;
   /** Has the focus on closing; left out by an owner that places it itself. */
   opener?: RefObject<HTMLElement | null>;
   onConfirm: () => void;
@@ -57,7 +60,7 @@ export function ConfirmDialog({
           </button>
           <button
             type="button"
-            className={controls.button}
+            className={danger ? controls.danger : controls.button}
             disabled={busy}
             onClick={onConfirm}
           >

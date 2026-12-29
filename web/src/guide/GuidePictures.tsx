@@ -92,10 +92,10 @@ export function TrumpTrick() {
             card={create(CardSchema, each)}
             winning={each.suit === Suit.HEARTS}
             style={{
-              left: `calc(${String(index)} * var(--guide-card-step))`,
+              left: `${String((index * 68 * 100) / 264)}%`,
               top: 0,
-              width: "var(--guide-card-width)",
-              height: "calc(1.4 * var(--guide-card-width))",
+              width: `${String((60 * 100) / 264)}%`,
+              height: "100%",
             }}
           />
         ))}
