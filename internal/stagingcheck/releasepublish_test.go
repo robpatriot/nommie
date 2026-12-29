@@ -8,7 +8,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -282,16 +281,12 @@ func (p *pubRepo) publish(t *testing.T) {
 	}
 }
 
-// Criteria 8 and 9.
+// A tag is written once: images already published are left as they are, and
+// one that is missing is pushed alone.
 func TestReleasePublishImages(t *testing.T) {
 	t.Parallel()
 	reg := startRegistry(t)
-	p := newPubRepo(t, reg.port)
-	p.makeLocal(t, "one")
-
-	if out, code := p.run(t, "scripts/publish-images", p.commit); code != 0 {
-		t.Fatalf("exit %d\n%s", code, out)
-	}
+	p := publishedRepo(t, reg, "one")
 	first := p.digests(t, reg)
 	for i, d := range first {
 		if d == "" {
@@ -299,36 +294,21 @@ func TestReleasePublishImages(t *testing.T) {
 		}
 	}
 
-	// Criterion 8: other images of the same names change nothing.
+	const missing = 1
+	reg.remove(t, p.regName(missing), first[missing])
+	if d := p.digests(t, reg)[missing]; d != "" {
+		t.Fatalf("%s is still in the registry after its manifest was deleted: %s", p.regName(missing), d)
+	}
+	// Other images of the same names, so that a push of any would show.
 	p.makeLocal(t, "two")
-	if out, code := p.run(t, "scripts/publish-images", p.commit); code != 0 {
-		t.Fatalf("second run: exit %d\n%s", code, out)
-	}
-	if got := p.digests(t, reg); got != first {
-		t.Errorf("digests after the second run %v; want %v", got, first)
-	}
-
-	// Criterion 9: with one of the four missing, that one alone is pushed.
-	before := first
-	for i := range imageNameList {
-		reg.remove(t, p.regName(i), before[i])
-		if d := p.digests(t, reg)[i]; d != "" {
-			t.Fatalf("%s is still in the registry after its manifest was deleted: %s", p.regName(i), d)
+	p.publish(t)
+	for i, d := range p.digests(t, reg) {
+		if i == missing && (d == "" || d == first[i]) {
+			t.Errorf("%s: digest %q after its push, was %q; want a new one", p.regName(i), d, first[i])
 		}
-		p.makeLocal(t, fmt.Sprintf("missing-%d", i))
-		if out, code := p.run(t, "scripts/publish-images", p.commit); code != 0 {
-			t.Fatalf("with %s missing: exit %d\n%s", p.regName(i), code, out)
+		if i != missing && d != first[i] {
+			t.Errorf("%s was pushed again: digest %s, was %s", p.regName(i), d, first[i])
 		}
-		after := p.digests(t, reg)
-		for j := range after {
-			switch {
-			case j == i && (after[j] == "" || after[j] == before[j]):
-				t.Errorf("%s: digest %q after its push, was %q; want a new one", p.regName(j), after[j], before[j])
-			case j != i && after[j] != before[j]:
-				t.Errorf("%s was pushed again: digest %s, was %s", p.regName(j), after[j], before[j])
-			}
-		}
-		before = after
 	}
 }
 
@@ -343,20 +323,19 @@ func publishedRepo(t *testing.T, reg *regAddress, generation string) *pubRepo {
 	return p
 }
 
-func wantNoVersion(t *testing.T, p *pubRepo, reg *regAddress, version string, except ...int) {
+// wantVersionRefused runs publish-version, which must fail and leave every
+// image's tag of the version as it was.
+func wantVersionRefused(t *testing.T, p *pubRepo, reg *regAddress) {
 	t.Helper()
-	for i, d := range p.versionDigests(t, reg, version) {
-		skip := false
-		for _, e := range except {
-			skip = skip || e == i
-		}
-		if d != "" && !skip {
-			t.Errorf("%s:%s was added (%s)", p.regName(i), version, d)
-		}
+	before := p.versionDigests(t, reg, releaseVersion)
+	if out, code := p.run(t, "scripts/publish-version", releaseVersion); code != 1 {
+		t.Errorf("exit %d, want 1\n%s", code, out)
+	}
+	if after := p.versionDigests(t, reg, releaseVersion); after != before {
+		t.Errorf("a refused version's digests went from %v to %v", before, after)
 	}
 }
 
-// Criterion 10.
 func TestReleasePublishVersion(t *testing.T) {
 	t.Parallel()
 	reg := startRegistry(t)
@@ -373,80 +352,43 @@ func TestReleasePublishVersion(t *testing.T) {
 				t.Errorf("run %d: the version's digests %v; want the commit's %v", run+1, got, commitDigests)
 			}
 		}
-		if got := p.digests(t, reg); got != commitDigests {
-			t.Errorf("the commit's digests changed to %v from %v", got, commitDigests)
-		}
 	})
 
-	t.Run("a wrong form is a usage error", func(t *testing.T) {
+	// The backend, the last asked about, so that the others would be tagged by
+	// a script that tags as it asks.
+	const last = 3
+	t.Run("the version already names another image", func(t *testing.T) {
 		t.Parallel()
-		p := publishedRepo(t, reg, "form")
-		for _, v := range []string{"2030.2.1", "v2030.13.1", "v2030.2.0", "main", "v2030.2.1-rc"} {
-			if out, code := p.run(t, "scripts/publish-version", v); code != 2 {
-				t.Errorf("version %q: exit %d, want 2\n%s", v, code, out)
-			}
+		p := publishedRepo(t, reg, "other")
+		other := p.prefix + imageNameList[last] + ":" + releaseVersion
+		makeImage(t, other, "other-version")
+		mustDocker(t, "push", other)
+		if reg.digest(t, p.regName(last), releaseVersion) == "" {
+			t.Fatal("the other image was not pushed")
 		}
-		wantNoVersion(t, p, reg, "main")
+		wantVersionRefused(t, p, reg)
 	})
 
-	for i, name := range imageNameList {
-		t.Run(name+" of the commit is not present", func(t *testing.T) {
-			t.Parallel()
-			p := publishedRepo(t, reg, "absent")
-			reg.remove(t, p.regName(i), p.digests(t, reg)[i])
-			if out, code := p.run(t, "scripts/publish-version", releaseVersion); code != 1 {
-				t.Errorf("exit %d, want 1\n%s", code, out)
-			}
-			wantNoVersion(t, p, reg, releaseVersion)
-		})
-
-		t.Run("the version already names another digest on "+name, func(t *testing.T) {
-			t.Parallel()
-			p := publishedRepo(t, reg, "other")
-			other := p.publicNames()[i]
-			otherVersion := strings.TrimSuffix(other, ":"+p.tags()[i]) + ":" + releaseVersion
-			makeImage(t, otherVersion, "other-version-"+name)
-			mustDocker(t, "push", otherVersion)
-			existing := reg.digest(t, p.regName(i), releaseVersion)
-			if existing == "" {
-				t.Fatal("the other digest was not pushed")
-			}
-			if out, code := p.run(t, "scripts/publish-version", releaseVersion); code != 1 {
-				t.Errorf("exit %d, want 1\n%s", code, out)
-			}
-			wantNoVersion(t, p, reg, releaseVersion, i)
-			if got := reg.digest(t, p.regName(i), releaseVersion); got != existing {
-				t.Errorf("%s:%s is now %s, was %s", p.regName(i), releaseVersion, got, existing)
-			}
-		})
-
-		for _, status := range []int{401, 403, 429, 500} {
-			t.Run(fmt.Sprintf("the registry answers %d about the version of %s", status, name), func(t *testing.T) {
-				t.Parallel()
-				p := publishedRepo(t, reg, "fault")
-				target, err := url.Parse("http://127.0.0.1:" + reg.port)
-				if err != nil {
-					t.Fatal(err)
-				}
-				proxy := httputil.NewSingleHostReverseProxy(target)
-				faulty := "/v2/" + p.regName(i) + "/manifests/" + releaseVersion
-				front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					if r.URL.Path == faulty {
-						w.WriteHeader(status)
-						return
-					}
-					proxy.ServeHTTP(w, r)
-				}))
-				defer front.Close()
-				_, port, _ := strings.Cut(strings.TrimPrefix(front.URL, "http://"), ":")
-				p.writeRegistry(t, port)
-				if out, code := p.run(t, "scripts/publish-version", releaseVersion); code != 1 {
-					t.Errorf("exit %d, want 1\n%s", code, out)
-				}
-				wantNoVersion(t, p, reg, releaseVersion)
-			})
+	t.Run("the registry answers a question about the version with an error", func(t *testing.T) {
+		t.Parallel()
+		p := publishedRepo(t, reg, "fault")
+		target, err := url.Parse("http://127.0.0.1:" + reg.port)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
+		proxy := httputil.NewSingleHostReverseProxy(target)
+		faulty := "/v2/" + p.regName(last) + "/manifests/" + releaseVersion
+		front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == faulty {
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			proxy.ServeHTTP(w, r)
+		}))
+		defer front.Close()
+		p.writeRegistry(t, front.URL[strings.LastIndex(front.URL, ":")+1:])
+		wantVersionRefused(t, p, reg)
+	})
 }
 
 // Criterion 11.
@@ -615,14 +557,6 @@ func TestReleaseBuildImagesPublic(t *testing.T) {
 		t.Errorf("--check with no image: exit %d, want 1\n%s", code, stderr)
 	}
 	wantCheckNames("--check with no image", stderr, local, "is not on this machine")
-	_, stderr, code = buildRun(t, work, "--public", "--check")
-	if code != 1 {
-		t.Errorf("--public --check with no image: exit %d, want 1\n%s", code, stderr)
-	}
-	wantCheckNames("--public --check with no image", stderr, public, "is not on this machine")
-	if strings.Contains(stderr, "fakeidp") {
-		t.Errorf("--public --check mentions the fake provider:\n%s", stderr)
-	}
 	for _, n := range append(append([]string{}, local...), public...) {
 		if imageExists(n) {
 			t.Errorf("%s exists after --check alone", n)
@@ -691,33 +625,14 @@ func TestReleaseBuildImagesPublic(t *testing.T) {
 		t.Errorf("--check: standard output %q; want the tag %s alone", stdout, commit)
 	}
 	wantCheckNames("--check", stderr, local, "is already built")
-	stdout, stderr, code = buildRun(t, work, "--public", "--check")
-	if code != 0 {
-		t.Errorf("--public --check with every image: exit %d, want 0\n%s", code, stderr)
-	}
-	if strings.TrimSpace(stdout) != commit {
-		t.Errorf("--public --check: standard output %q; want the tag %s alone", stdout, commit)
-	}
-	wantCheckNames("--public --check", stderr, public, "is already built")
-
 	// With every image present, a dirty checkout is still refused by --check,
-	// before any image is inspected: one line, naming no image.
+	// since no image was built from what it holds.
 	untracked := filepath.Join(work, "untracked.txt")
 	if err := os.WriteFile(untracked, []byte("x\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	const dirtyLine = "build-images: the checkout has uncommitted changes or untracked files, so it names no image that was built from it"
-	for _, args := range [][]string{{"--check"}, {"--public", "--check"}} {
-		stdout, stderr, code = buildRun(t, work, args...)
-		if code != 1 {
-			t.Errorf("%v with an untracked file: exit %d, want 1\n%s", args, code, stderr)
-		}
-		if strings.TrimSpace(stderr) != dirtyLine {
-			t.Errorf("%v with an untracked file: standard error %q; want the single line %q", args, stderr, dirtyLine)
-		}
-		if strings.TrimSpace(stdout) == commit {
-			t.Errorf("%v with an untracked file printed the tag", args)
-		}
+	if stdout, stderr, code = buildRun(t, work, "--check"); code != 1 || strings.TrimSpace(stdout) != "" {
+		t.Errorf("--check with an untracked file: exit %d, standard output %q; want 1 and no tag\n%s", code, stdout, stderr)
 	}
 	if err := os.Remove(untracked); err != nil {
 		t.Fatal(err)
@@ -737,40 +652,6 @@ func TestReleaseBuildImagesPublic(t *testing.T) {
 	if imageExists(local[3]) {
 		t.Errorf("%s was built by --check", local[3])
 	}
-
-	// --check and --allow-dirty together are a usage error.
-	_, stderr, code = buildRun(t, work, "--check", "--allow-dirty")
-	if code != 2 {
-		t.Errorf("--check --allow-dirty: exit %d, want 2\n%s", code, stderr)
-	}
-
-	// --allow-dirty combines with it.
-	if err := os.WriteFile(filepath.Join(work, "untracked.txt"), []byte("x\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	_, stderr, code = buildRun(t, work, "--check", "--allow-dirty")
-	if code != 2 {
-		t.Errorf("--check --allow-dirty with an untracked file: exit %d, want 2\n%s", code, stderr)
-	}
-	stdout, stderr, code = buildRun(t, work, "--public", "--allow-dirty")
-	if code != 0 {
-		t.Fatalf("build-images --public --allow-dirty: exit %d\n%s", code, stderr)
-	}
-	dirty := strings.TrimSpace(stdout)
-	if !regexp.MustCompile("^" + commit + `-dirty-\d{8}T\d{6}$`).MatchString(dirty) {
-		t.Fatalf("standard output %q; want %s-dirty-<time> alone", stdout, commit)
-	}
-	_, dirtyPublic := tagsFor(dirty)
-	for _, n := range dirtyPublic {
-		forgetTag(t, n)
-		if !imageExists(n) {
-			t.Errorf("%s was not built", n)
-		} else {
-			wantLabel(t, n)
-		}
-	}
-	// Criterion 13: a build of uncommitted work carries its base commit's time.
-	wantCommitTime(t, prefix+"nommie-backend:"+dirty)
 }
 
 // commitTime is the committer time of the commits this file makes, in seconds

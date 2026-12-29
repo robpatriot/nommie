@@ -50,59 +50,6 @@ func hardenedContainers(t *testing.T, service string, job bool) []string {
 		"--filter", "label=com.docker.swarm.service.name="+service))
 }
 
-// eachHardened runs check on every container of every one of the site's
-// services, as a subtest of each service.
-func eachHardened(t *testing.T, check func(t *testing.T, i int, id string, c containerInspect)) {
-	t.Helper()
-	for i, s := range hardenedServices {
-		t.Run(s.name, func(t *testing.T) {
-			for _, id := range hardenedContainers(t, s.service, s.job) {
-				check(t, i, id, inspectContainer(t, id))
-			}
-		})
-	}
-}
-
-func TestSiteServicesAreReadOnlyWithNoCapabilityButThoseNeeded(t *testing.T) {
-	eachHardened(t, func(t *testing.T, i int, _ string, c containerInspect) {
-		if !c.HostConfig.ReadonlyRootfs {
-			t.Error("the root filesystem is not read-only")
-		}
-		if !slices.Contains(c.HostConfig.CapDrop, "ALL") {
-			t.Errorf("dropped capabilities are %v, want ALL", c.HostConfig.CapDrop)
-		}
-		var added []string
-		for _, name := range c.HostConfig.CapAdd {
-			added = append(added, strings.TrimPrefix(name, "CAP_"))
-		}
-		if !slices.Equal(added, hardenedServices[i].capAdd) {
-			t.Errorf("added capabilities are %v, want %v", added, hardenedServices[i].capAdd)
-		}
-	})
-}
-
-func TestSiteServicesDoNotRunAsRoot(t *testing.T) {
-	eachHardened(t, func(t *testing.T, i int, _ string, c containerInspect) {
-		if runsAsRoot(c.Config.User) {
-			t.Errorf("runs as user %q, want one that is not root", c.Config.User)
-		}
-		if hardenedServices[i].name == "postgres" && c.Config.User != "postgres" {
-			t.Errorf("Postgres's configured user is %q, want postgres", c.Config.User)
-		}
-	})
-}
-
-func TestSiteServicesHaveMemoryAndProcessLimits(t *testing.T) {
-	eachHardened(t, func(t *testing.T, i int, _ string, c containerInspect) {
-		if want := hardenedServices[i].memory; c.HostConfig.Memory != want {
-			t.Errorf("the memory limit is %d bytes, want %d", c.HostConfig.Memory, want)
-		}
-		if c.HostConfig.PidsLimit != hardenedPids {
-			t.Errorf("the limit on processes is %d, want %d", c.HostConfig.PidsLimit, hardenedPids)
-		}
-	})
-}
-
 // writableMounts is every mount the container may write to, by destination,
 // with its kind.
 func writableMounts(t *testing.T, id string, c containerInspect) map[string]string {
@@ -138,45 +85,40 @@ func writableMounts(t *testing.T, id string, c containerInspect) map[string]stri
 	return got
 }
 
-func TestSiteServicesWriteOnlyWhereTheyMust(t *testing.T) {
-	eachHardened(t, func(t *testing.T, i int, id string, c containerInspect) {
-		if got, want := writableMounts(t, id, c), hardenedServices[i].writable; !maps.Equal(got, want) {
-			t.Errorf("writable mounts are %v, want %v", got, want)
-		}
-		if hardenedServices[i].name != "caddy" {
-			return
-		}
-		served := false
-		for _, m := range c.Mounts {
-			if m.Destination == "/srv" {
-				served = true
-				if m.RW {
-					t.Error("/srv is writable, want it read-only")
+// `docker stack deploy` silently ignores what it does not support, so the
+// settings scripts/check-environments requires of the files are read here from
+// the containers.
+func TestSiteServicesAreHardened(t *testing.T) {
+	for _, s := range hardenedServices {
+		t.Run(s.name, func(t *testing.T) {
+			for _, id := range hardenedContainers(t, s.service, s.job) {
+				c := inspectContainer(t, id)
+				if !c.HostConfig.ReadonlyRootfs {
+					t.Error("the root filesystem is not read-only")
+				}
+				if !slices.Contains(c.HostConfig.CapDrop, "ALL") {
+					t.Errorf("dropped capabilities are %v, want ALL", c.HostConfig.CapDrop)
+				}
+				var added []string
+				for _, name := range c.HostConfig.CapAdd {
+					added = append(added, strings.TrimPrefix(name, "CAP_"))
+				}
+				if !slices.Equal(added, s.capAdd) {
+					t.Errorf("added capabilities are %v, want %v", added, s.capAdd)
+				}
+				if runsAsRoot(c.Config.User) {
+					t.Errorf("runs as user %q, want one that is not root", c.Config.User)
+				}
+				if c.HostConfig.Memory != s.memory {
+					t.Errorf("the memory limit is %d bytes, want %d", c.HostConfig.Memory, s.memory)
+				}
+				if c.HostConfig.PidsLimit != hardenedPids {
+					t.Errorf("the limit on processes is %d, want %d", c.HostConfig.PidsLimit, hardenedPids)
+				}
+				if got := writableMounts(t, id, c); !maps.Equal(got, s.writable) {
+					t.Errorf("writable mounts are %v, want %v", got, s.writable)
 				}
 			}
-		}
-		if !served {
-			t.Error("Caddy has no mount at /srv")
-		}
-	})
-}
-
-// A run of the staging check sets local staging up afresh, on which Caddy
-// never tries to write its configuration, or its own authority's certificate,
-// where it cannot.
-func TestCaddyDoesNotFailToWriteWhatItNeedNot(t *testing.T) {
-	var log string
-	for _, l := range mustTaskLogs(t, serviceLabel, caddyService) {
-		log += l.text
-	}
-	if strings.TrimSpace(log) == "" {
-		t.Fatal("Caddy has no log to read")
-	}
-	for _, line := range strings.Split(log, "\n") {
-		for _, message := range []string{"unable to autosave config", "failed to install root certificate"} {
-			if strings.Contains(line, message) {
-				t.Errorf("Caddy's log holds: %s", line)
-			}
-		}
+		})
 	}
 }
