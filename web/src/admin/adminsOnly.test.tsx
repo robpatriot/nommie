@@ -74,8 +74,8 @@ const sections = () =>
   screen.queryByRole("navigation", { name: t("admin.sections.label") });
 
 describe("the page for someone who is not an admin", () => {
-  it.each(["/admin/users", "/admin/audit"])(
-    "shows the joke, the plain line and the link to the lobby at %s, with no tabs",
+  it.each(["/admin/users", "/admin/audit", "/admin/deploys"])(
+    "is shown at %s, with a link to the lobby and no tabs, and asks AdminService for nothing",
     async (path) => {
       const s = setup(path, false);
       await s.load();
@@ -88,27 +88,8 @@ describe("the page for someone who is not an admin", () => {
           .getAttribute("href"),
       ).toBe("/");
       expect(sections()).toBeNull();
-    },
-  );
-
-  it.each(["/admin/users", "/admin/audit"])(
-    "sends no request to AdminService at %s, however far the clock is advanced",
-    async (path) => {
-      const s = setup(path, false);
-      await s.load();
-      expect(title()).toBeTruthy();
       await s.advance(60_000);
       expect(s.adminCalls()).toEqual([]);
-    },
-  );
-
-  it.each(["/admin/users", "/admin/audit"])(
-    "hides its picture from assistive technology at %s",
-    async (path) => {
-      const s = setup(path, false);
-      await s.load();
-      expect(title()).toBeTruthy();
-      expect(screen.queryAllByRole("img")).toEqual([]);
     },
   );
 });

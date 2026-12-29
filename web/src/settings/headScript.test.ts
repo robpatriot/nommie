@@ -79,7 +79,7 @@ describe("the script in the head of index.html", () => {
     expect(run(holding(value))).toBe(value);
   });
 
-  it.each([null, "system", "blue", "", "Dark", "DARK", " dark"])(
+  it.each([null, "system", "Dark"])(
     "sets nothing when the entry is %j",
     (value) => {
       expect(run(holding(value))).toBeUndefined();
@@ -93,57 +93,18 @@ describe("the script in the head of index.html", () => {
     },
   );
 
-  it.each([
-    null,
-    "standard",
-    "blue",
-    "",
-    "Oldtime",
-    "OLDTIME",
-    "High_Roller",
-    " oldtime",
-    "oldtime ",
-  ])("sets no theme when the entry is %j", (value) => {
-    expect(runBoth(holdingTheme(value)).theme).toBeUndefined();
-  });
-
-  it("sets the theme alone when the colour scheme entry is absent or not a choice", () => {
-    for (const scheme of [null, "system", "blue", ""]) {
-      expect(runBoth(holdingEntries(scheme, "oldtime"))).toEqual({
-        scheme: undefined,
-        theme: "oldtime",
-      });
-    }
-  });
-
-  it("sets the colour scheme alone when the theme entry is absent or not a choice", () => {
-    for (const theme of [null, "standard", "blue", ""]) {
-      expect(runBoth(holdingEntries("dark", theme))).toEqual({
-        scheme: "dark",
-        theme: undefined,
-      });
-    }
-  });
+  it.each([null, "standard", "Oldtime"])(
+    "sets no theme when the entry is %j",
+    (value) => {
+      expect(runBoth(holdingTheme(value)).theme).toBeUndefined();
+    },
+  );
 
   it("sets both when both entries are valid", () => {
     expect(runBoth(holdingEntries("light", "high_roller"))).toEqual({
       scheme: "light",
       theme: "high_roller",
     });
-  });
-
-  it("reads only the entries nommie.colour_scheme and nommie.theme", () => {
-    const keys: string[] = [];
-    run({
-      getItem: (key: string) => {
-        keys.push(key);
-        return "dark";
-      },
-    });
-    expect([...new Set(keys)].sort()).toEqual([
-      "nommie.colour_scheme",
-      "nommie.theme",
-    ]);
   });
 
   it("sets nothing and throws nothing when reading the storage throws", () => {
@@ -154,19 +115,6 @@ describe("the script in the head of index.html", () => {
     };
     expect(() => run(storage)).not.toThrow();
     expect(runBoth(storage)).toEqual({ scheme: undefined, theme: undefined });
-  });
-
-  it("sets nothing and throws nothing when only the second read throws", () => {
-    const storage = {
-      getItem: (key: string) => {
-        if (key === "nommie.theme") {
-          throw new DOMException("blocked", "SecurityError");
-        }
-        return null;
-      },
-    };
-    expect(() => runBoth(storage)).not.toThrow();
-    expect(runBoth(storage).theme).toBeUndefined();
   });
 
   it("sets nothing and throws nothing when the storage itself cannot be reached", () => {

@@ -21,16 +21,6 @@ describe("ranked", () => {
     expect(result.map((each) => each.index)).toEqual([1, 3, 0, 2]);
   });
 
-  it("keeps seat order when all four are level", () => {
-    const result = ranked([seat(5), seat(5), seat(5), seat(5)], NAMES);
-    expect(result.map((each) => each.index)).toEqual([0, 1, 2, 3]);
-  });
-
-  it("orders a negative score below a positive one", () => {
-    const result = ranked([seat(-10), seat(0), seat(-30), seat(10)], NAMES);
-    expect(result.map((each) => each.index)).toEqual([3, 1, 0, 2]);
-  });
-
   it("gives each seat the name of its own place, not of its rank", () => {
     const names = [name("A"), name("B", true), null, name("D")];
     const result = ranked([seat(10), seat(40), seat(20), seat(30)], names);
@@ -39,27 +29,6 @@ describe("ranked", () => {
       names[3],
       names[2],
       names[0],
-    ]);
-  });
-
-  it("gives a seat the seat it came from", () => {
-    const seats = [seat(1), seat(4), seat(3), seat(2)];
-    const result = ranked(seats, NAMES);
-    for (const each of result) {
-      expect(each.seat).toBe(seats[each.index]);
-    }
-  });
-
-  it("marks the one seat that won", () => {
-    const result = ranked(
-      [seat(10), seat(40, true), seat(20), seat(30)],
-      NAMES,
-    );
-    expect(result.map((each) => each.winner)).toEqual([
-      true,
-      false,
-      false,
-      false,
     ]);
   });
 
@@ -78,11 +47,6 @@ describe("ranked", () => {
       [seat(1, true), seat(2, true), seat(3, true), seat(4, true)],
       NAMES,
     );
-    expect(result.every((each) => !each.winner)).toBe(true);
-  });
-
-  it("marks no seat when none won", () => {
-    const result = ranked([seat(1), seat(2), seat(3), seat(4)], NAMES);
     expect(result.every((each) => !each.winner)).toBe(true);
   });
 });

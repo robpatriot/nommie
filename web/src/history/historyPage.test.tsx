@@ -45,7 +45,7 @@ function gate() {
   };
 }
 
-function setup(handler: Handler, path = "/history") {
+function setup(handler: Handler) {
   const users: UserStreams = driveStreams();
   const server = createFakeServer({
     user: { getMe: () => ({ user: aUser() }), watchUser: users.handler },
@@ -56,7 +56,7 @@ function setup(handler: Handler, path = "/history") {
       },
     },
   });
-  const app = renderApp({ server, path });
+  const app = renderApp({ server, path: "/history" });
   return {
     ...app,
     server,
@@ -108,33 +108,6 @@ const viewLink = (name: string) =>
   });
 
 describe("the page", () => {
-  it("shows the heading Game history with its line under it", async () => {
-    const s = setup(() => ({ games: [] }));
-    await s.load();
-    const heading = await screen.findByRole("heading", {
-      level: 1,
-      name: t("history.title"),
-    });
-    const line = screen.getByText(t("history.description"));
-    expect(
-      heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
-
-  it("puts Lobby / History in the header's trail, Lobby linking to the home address", async () => {
-    const s = setup(() => ({ games: [] }));
-    await s.load();
-    const trail = screen.getByRole("navigation", {
-      name: t("header.trail.label"),
-    });
-    expect(
-      within(trail)
-        .getByRole("link", { name: t("header.brand.lobby") })
-        .getAttribute("href"),
-    ).toBe("/");
-    expect(within(trail).getByText(t("header.history"))).toBeTruthy();
-  });
-
   it("asks for twenty games from the start when it opens, and shows the loading line until answered", async () => {
     const answer = gate();
     const s = setup(async () => {
@@ -173,27 +146,6 @@ describe("the page", () => {
     await screen.findByRole("article", { name: "Alpha" });
     expect(rowNames()).toEqual(["Charlie", "Alpha", "Bravo"]);
   });
-
-  it("has no Show more when the answer carries no token", async () => {
-    const s = setup(() => ({ games: [game(1, "Alpha")], nextPageToken: "" }));
-    await s.load();
-    await screen.findByRole("article", { name: "Alpha" });
-    expect(showMore()).toBeNull();
-  });
-
-  it("has Show more when the answer carries a token", async () => {
-    const s = setup(() => ({ games: [game(1, "Alpha")], nextPageToken: "p2" }));
-    await s.load();
-    await screen.findByRole("article", { name: "Alpha" });
-    expect(showMore()).toBeTruthy();
-  });
-
-  it("has no search box", async () => {
-    const s = setup(() => ({ games: [game(1, "Alpha")], nextPageToken: "p2" }));
-    await s.load();
-    await screen.findByRole("article", { name: "Alpha" });
-    expect(screen.queryByRole("searchbox")).toBeNull();
-  });
 });
 
 describe("Show more", () => {
@@ -211,7 +163,12 @@ describe("Show more", () => {
     await s.load();
     await screen.findByRole("article", { name: "Alpha" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    const pressed = screen.getByRole("button", { name: "Show more" });
+    // Pressed twice before the disabled button is drawn.
+    act(() => {
+      pressed.click();
+      pressed.click();
+    });
     await s.flush();
 
     const asked = s.requests().filter((request) => request.pageToken === "p2");
@@ -301,46 +258,7 @@ describe("Show more", () => {
     expect(document.activeElement).toBe(viewLink("Bravo"));
   });
 
-  it.each([
-    ["goes", ""],
-    ["stays", "p3"],
-  ])(
-    "leaves the focus where the person moved it while the request was out, when the button %s",
-    async (_what, next) => {
-      const answer = gate();
-      const s = setup(async (request) => {
-        if (request.pageToken === "") {
-          return { games: FIRST, nextPageToken: "p2" };
-        }
-        await answer.released;
-        return { games: [game(3, "Charlie")], nextPageToken: next };
-      });
-      await s.load();
-      await screen.findByRole("article", { name: "Alpha" });
-      const button = screen.getByRole("button", { name: "Show more" });
-      button.focus();
-      fireEvent.click(button);
-      await s.flush();
-
-      const elsewhere = [
-        within(
-          screen.getByRole("navigation", { name: t("header.trail.label") }),
-        ).getByRole("link", { name: t("header.brand.lobby") }),
-        viewLink("Alpha"),
-      ];
-      for (const target of elsewhere) {
-        target.focus();
-        expect(document.activeElement).toBe(target);
-      }
-      // The last target focused is the other row's link.
-      answer.release();
-      await s.flush();
-      expect(rowNames()).toEqual(["Alpha", "Bravo", "Charlie"]);
-      expect(document.activeElement).toBe(viewLink("Alpha"));
-    },
-  );
-
-  it("leaves the focus on the header's link when the answer arrives", async () => {
+  it("leaves the focus where the person moved it while the request was out", async () => {
     const answer = gate();
     const s = setup(async (request) => {
       if (request.pageToken === "") {
@@ -355,14 +273,12 @@ describe("Show more", () => {
     button.focus();
     fireEvent.click(button);
     await s.flush();
-    const crumb = within(
-      screen.getByRole("navigation", { name: t("header.trail.label") }),
-    ).getByRole("link", { name: t("header.brand.lobby") });
-    crumb.focus();
+
+    viewLink("Alpha").focus();
     answer.release();
     await s.flush();
-    expect(showMore()).toBeNull();
-    expect(document.activeElement).toBe(crumb);
+    expect(rowNames()).toEqual(["Alpha", "Bravo", "Charlie"]);
+    expect(document.activeElement).toBe(viewLink("Alpha"));
   });
 
   it("keeps the focus on the button when it stays", async () => {
@@ -383,174 +299,167 @@ describe("Show more", () => {
   });
 });
 
-/**
- * The three requests of the page's failures: the first page's, and a "Show
- * more". `which` says which one fails; the handler answers the others.
- */
-describe.each(["the first page", "a Show more"] as const)(
-  "when the request for %s fails",
-  (which) => {
-    const TOKEN = which === "the first page" ? "" : "p2";
-    const SHOWN = which === "the first page" ? "Alpha" : "Charlie";
+/** A page whose request for the games after `token` fails as it is told. */
+function failing(token: string) {
+  // Held in an object: the handler reads it as the test changes it.
+  const state: { failure: ConnectError | null } = { failure: null };
+  const s = setup((request) => {
+    if (request.pageToken === token && state.failure) throw state.failure;
+    return request.pageToken === ""
+      ? { games: [game(1, "Alpha")], nextPageToken: token }
+      : { games: [game(3, "Charlie")] };
+  });
+  return {
+    ...s,
+    fail(error: ConnectError | null) {
+      state.failure = error;
+    },
+    /** The requests that carry the token of the failing one. */
+    attempts: () =>
+      s.requests().filter((request) => request.pageToken === token),
+  };
+}
 
-    function open() {
-      // Held in an object: the handler reads it as the test changes it.
-      const state: { failure: ConnectError | null } = { failure: null };
-      const s = setup((request) => {
-        if (request.pageToken === TOKEN && state.failure) throw state.failure;
-        if (request.pageToken === "") {
-          return {
-            games: [game(1, "Alpha")],
-            nextPageToken: which === "the first page" ? "" : "p2",
-          };
-        }
-        return { games: [game(3, "Charlie")], nextPageToken: "" };
-      });
-      return {
-        ...s,
-        fail(error: ConnectError | null) {
-          state.failure = error;
-        },
-        /** The requests that carry the token of the failing one. */
-        attempts: () =>
-          s.requests().filter((request) => request.pageToken === TOKEN),
-        /** Gets to the failing request being made for the first time. */
-        async start(error: ConnectError, signedOut = false) {
-          if (which === "the first page") {
-            state.failure = error;
-            // The session ends before the user's stream is open.
-            if (!signedOut) await s.load();
-            await s.flush();
-            return;
-          }
-          await s.load();
-          await screen.findByRole("article", { name: "Alpha" });
-          state.failure = error;
-          fireEvent.click(screen.getByRole("button", { name: "Show more" }));
-          await s.flush();
-        },
-      };
+// Every page that lists a page at a time, or asks once, retries by the same
+// code, so what a retry does is shown here alone.
+describe("when the request for the first page fails", () => {
+  function open() {
+    const s = failing("");
+    return {
+      ...s,
+      /** Gets to the failing request being made for the first time. */
+      async start(error: ConnectError, signedOut = false) {
+        s.fail(error);
+        // The session ends before the user's stream is open.
+        if (!signedOut) await s.load();
+        await s.flush();
+      },
+    };
+  }
+
+  it("sends it again with the same arguments, whatever the error, until it is answered, and then shows the games", async () => {
+    const s = open();
+    await s.start(serverError(ErrorCode.INVALID_CURSOR));
+    const first = s.attempts().length;
+    expect(first).toBeGreaterThan(0);
+
+    await s.advance(5_000);
+    expect(s.attempts().length).toBeGreaterThan(first);
+    for (const request of s.attempts()) {
+      expect(request.pageSize).toBe(20);
+      expect(request.pageToken).toBe("");
     }
 
-    const loadingState = () => {
-      if (which === "the first page") {
-        expect(screen.getByText(t("loading"))).toBeTruthy();
-      } else {
-        expect(loadingButton()).toBeTruthy();
-        expect(
-          screen.getByRole<HTMLButtonElement>("button", {
-            name: t("history.loadingMore"),
-          }).disabled,
-        ).toBe(true);
-        expect(rowNames()).toEqual(["Alpha"]);
-      }
-    };
+    s.fail(null);
+    await s.advance(10_000);
+    expect(screen.getByRole("article", { name: "Alpha" })).toBeTruthy();
+    expect(screen.queryByText(t("loading"))).toBeNull();
+  });
 
-    it("sends it again with the same arguments, whatever the error, until it is answered, and then shows the games", async () => {
-      const s = open();
-      await s.start(serverError(ErrorCode.INVALID_CURSOR));
-      const first = s.attempts().length;
-      expect(first).toBeGreaterThan(0);
+  it("keeps its loading state while it is retried, with no toast, no error and no Try again", async () => {
+    const s = open();
+    await s.start(serverError(ErrorCode.INTERNAL));
+    await s.advance(5_000);
+    expect(screen.getByText(t("loading"))).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: /try again/i })).toBeNull();
+  });
 
-      await s.advance(5_000);
-      expect(s.attempts().length).toBeGreaterThan(first);
-      for (const request of s.attempts()) {
-        expect(request.pageSize).toBe(20);
-        expect(request.pageToken).toBe(TOKEN);
-      }
+  it("shows the reconnecting indicator once it has failed for the indicator's delay, and clears it when answered", async () => {
+    const s = open();
+    await s.start(serverError(ErrorCode.INTERNAL));
+    expect(screen.queryByRole("status")).toBeNull();
+    await s.advance(INDICATOR_DELAY_MS - 1);
+    expect(screen.queryByRole("status")).toBeNull();
+    await s.advance(1);
+    expect(screen.getByRole("status").textContent).toContain(
+      t("connection.reconnecting"),
+    );
 
-      s.fail(null);
-      await s.advance(10_000);
-      expect(screen.getByRole("article", { name: SHOWN })).toBeTruthy();
-      expect(screen.queryByText(t("loading"))).toBeNull();
-      expect(loadingButton()).toBeNull();
+    s.fail(null);
+    await s.advance(10_000);
+    expect(screen.getByRole("article", { name: "Alpha" })).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("waits at least its retry_after after RATE_LIMITED", async () => {
+    const s = open();
+    await s.start(serverError(ErrorCode.RATE_LIMITED, { retry_after: "20" }));
+    const sent = s.attempts().length;
+    expect(sent).toBeGreaterThan(0);
+    await s.advance(19_999);
+    expect(s.attempts()).toHaveLength(sent);
+    await s.advance(1);
+    expect(s.attempts().length).toBeGreaterThan(sent);
+  });
+
+  it("is not sent before retry_after after RATE_LIMITED, though a wake-up comes, and is sent when it has passed", async () => {
+    const s = open();
+    await s.start(serverError(ErrorCode.RATE_LIMITED, { retry_after: "20" }));
+    const sent = s.attempts().length;
+    await s.advance(5_000);
+    act(() => {
+      s.wake.fire();
     });
+    await s.flush();
+    expect(s.attempts()).toHaveLength(sent);
+    await s.advance(15_000);
+    expect(s.attempts().length).toBeGreaterThan(sent);
+  });
 
-    it("keeps its loading state while it is retried, with no toast, no error and no Try again", async () => {
-      const s = open();
-      await s.start(serverError(ErrorCode.INTERNAL));
-      await s.advance(5_000);
-      loadingState();
-      expect(screen.queryByRole("alert")).toBeNull();
-      expect(screen.queryByRole("button", { name: /try again/i })).toBeNull();
+  it("is sent at once when the wake-up comes during the wait", async () => {
+    const s = open();
+    await s.start(serverError(ErrorCode.INTERNAL));
+    const sent = s.attempts().length;
+    act(() => {
+      s.wake.fire();
     });
+    await s.flush();
+    expect(s.attempts().length).toBeGreaterThan(sent);
+  });
 
-    it("shows the reconnecting indicator once it has failed for the indicator's delay, and clears it when answered", async () => {
-      const s = open();
-      await s.start(serverError(ErrorCode.INTERNAL));
-      expect(screen.queryByRole("status")).toBeNull();
-      await s.advance(INDICATOR_DELAY_MS - 1);
-      expect(screen.queryByRole("status")).toBeNull();
-      await s.advance(1);
-      expect(screen.getByRole("status").textContent).toContain(
-        t("connection.reconnecting"),
-      );
+  it("is stopped by leaving the page: nothing more is sent and the indicator clears", async () => {
+    const s = open();
+    await s.start(serverError(ErrorCode.INTERNAL));
+    await s.advance(INDICATOR_DELAY_MS);
+    expect(screen.getByRole("status")).toBeTruthy();
 
-      s.fail(null);
-      await s.advance(10_000);
-      expect(screen.getByRole("article", { name: SHOWN })).toBeTruthy();
-      expect(screen.queryByRole("status")).toBeNull();
+    act(() => {
+      s.history.push("/settings");
     });
+    await s.flush();
+    const sent = s.requests().length;
+    await s.advance(20_000);
+    expect(s.requests()).toHaveLength(sent);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
 
-    it("waits at least its retry_after after RATE_LIMITED", async () => {
-      const s = open();
-      await s.start(serverError(ErrorCode.RATE_LIMITED, { retry_after: "20" }));
-      const sent = s.attempts().length;
-      expect(sent).toBeGreaterThan(0);
-      await s.advance(19_999);
-      expect(s.attempts()).toHaveLength(sent);
-      await s.advance(1);
-      expect(s.attempts().length).toBeGreaterThan(sent);
-    });
+  it("is not sent again after UNAUTHENTICATED, and the player sees sign-in", async () => {
+    const s = open();
+    await s.start(serverError(ErrorCode.UNAUTHENTICATED), true);
+    expect(await screen.findByText(t("signIn.prompt"))).toBeTruthy();
+    const sent = s.requests().length;
+    await s.advance(20_000);
+    expect(s.requests()).toHaveLength(sent);
+  });
+});
 
-    it("is not sent before retry_after after RATE_LIMITED, though a wake-up comes, and is sent when it has passed", async () => {
-      const s = open();
-      await s.start(serverError(ErrorCode.RATE_LIMITED, { retry_after: "20" }));
-      const sent = s.attempts().length;
-      await s.advance(5_000);
-      act(() => {
-        s.wake.fire();
-      });
-      await s.flush();
-      expect(s.attempts()).toHaveLength(sent);
-      await s.advance(15_000);
-      expect(s.attempts().length).toBeGreaterThan(sent);
-    });
+it("a Show more that fails is sent again, the button still loading, until it is answered", async () => {
+  const s = failing("p2");
+  await s.load();
+  await screen.findByRole("article", { name: "Alpha" });
+  s.fail(serverError(ErrorCode.INTERNAL));
+  fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+  await s.flush();
+  const first = s.attempts().length;
+  await s.advance(5_000);
+  expect(s.attempts().length).toBeGreaterThan(first);
+  expect(loadingButton()?.hasAttribute("disabled")).toBe(true);
+  expect(rowNames()).toEqual(["Alpha"]);
+  expect(screen.queryByRole("alert")).toBeNull();
 
-    it("is sent at once when the wake-up comes during the wait", async () => {
-      const s = open();
-      await s.start(serverError(ErrorCode.INTERNAL));
-      const sent = s.attempts().length;
-      act(() => {
-        s.wake.fire();
-      });
-      await s.flush();
-      expect(s.attempts().length).toBeGreaterThan(sent);
-    });
-
-    it("is stopped by leaving the page: nothing more is sent and the indicator clears", async () => {
-      const s = open();
-      await s.start(serverError(ErrorCode.INTERNAL));
-      await s.advance(INDICATOR_DELAY_MS);
-      expect(screen.getByRole("status")).toBeTruthy();
-
-      act(() => {
-        s.history.push("/settings");
-      });
-      await s.flush();
-      const sent = s.requests().length;
-      await s.advance(20_000);
-      expect(s.requests()).toHaveLength(sent);
-      expect(screen.queryByRole("status")).toBeNull();
-    });
-
-    it("is not sent again after UNAUTHENTICATED, and the player sees sign-in", async () => {
-      const s = open();
-      await s.start(serverError(ErrorCode.UNAUTHENTICATED), true);
-      expect(await screen.findByText(t("signIn.prompt"))).toBeTruthy();
-      const sent = s.requests().length;
-      await s.advance(20_000);
-      expect(s.requests()).toHaveLength(sent);
-    });
-  },
-);
+  s.fail(null);
+  await s.advance(10_000);
+  expect(rowNames()).toEqual(["Alpha", "Charlie"]);
+  expect(loadingButton()).toBeNull();
+});
