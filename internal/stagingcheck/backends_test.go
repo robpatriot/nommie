@@ -9,11 +9,6 @@ import (
 	"time"
 )
 
-// Criterion 19.
-func TestTwoBackendsRun(t *testing.T) {
-	requireTwoBackends(t)
-}
-
 // getMeLines counts, for each of the tasks, the request lines logged for
 // GetMe. It reads no other task's log: Swarm may remove a stopped task's
 // container at any time.

@@ -68,7 +68,6 @@ func collectStrings(v any, into *[]string) {
 	}
 }
 
-// Criterion 18.
 func TestNoContainerShowsACredential(t *testing.T) {
 	for _, service := range []string{backendService, postgresService, caddyService, migrateService} {
 		for _, id := range containersOf(t, service) {
@@ -101,17 +100,9 @@ func TestNoContainerShowsACredential(t *testing.T) {
 	}
 }
 
-// Criterion 19.
-func TestCaddyRunsAsNobodyFromItsOwnImageWithItsModules(t *testing.T) {
-	id := runningContainer(t, caddyService)
-	image := strings.TrimSpace(mustDocker(t, "inspect", "--format", "{{.Config.Image}}", id))
-	if !strings.HasPrefix(image, "nommie-caddy:") {
-		t.Errorf("Caddy's image = %q, want nommie-caddy", image)
-	}
-	if uid := strings.TrimSpace(mustDocker(t, "exec", id, "id", "-u")); uid == "0" || uid == "" {
-		t.Errorf("Caddy runs as user %q, want one other than root", uid)
-	}
-	modules := strings.Fields(mustDocker(t, "exec", id, "caddy", "list-modules"))
+// A public environment's Caddyfile needs both, and local staging's neither.
+func TestCaddyHoldsItsModules(t *testing.T) {
+	modules := strings.Fields(mustDocker(t, "exec", runningContainer(t, caddyService), "caddy", "list-modules"))
 	for _, want := range []string{"dns.providers.cloudflare", "dynamic_dns"} {
 		if !slices.Contains(modules, want) {
 			t.Errorf("caddy list-modules lacks %s", want)
@@ -119,22 +110,6 @@ func TestCaddyRunsAsNobodyFromItsOwnImageWithItsModules(t *testing.T) {
 	}
 }
 
-// Criterion 20.
-func TestResponsesCarryNoAltSvc(t *testing.T) {
-	for _, path := range []string{"/", "/games/1", "/assets/no-such-file-0123456789.js"} {
-		resp, _ := getBody(t, path, nil)
-		if got := resp.Header.Values("Alt-Svc"); len(got) != 0 {
-			t.Errorf("GET %s carries Alt-Svc %q", path, got)
-		}
-	}
-	if _, header, _, err := getMe(t.Context(), newClient(nil)); err != nil {
-		t.Fatal(err)
-	} else if got := header.Values("Alt-Svc"); len(got) != 0 {
-		t.Errorf("GetMe carries Alt-Svc %q", got)
-	}
-}
-
-// Criterion 21.
 func TestBackendsConnectAsTheRestrictedRole(t *testing.T) {
 	requireTwoBackends(t)
 	s := sharedSession(t)

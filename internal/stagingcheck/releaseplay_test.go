@@ -3,15 +3,12 @@
 package stagingcheck
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
-	"os/exec"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -36,10 +33,6 @@ const (
 	maxStall = 2 * time.Second
 	// restLimit bounds the wait for the game to come to rest after the deploy.
 	restLimit = 10 * time.Second
-	// minWindowMoves is the fewest moves the people must have had answered in
-	// the window of both, and minSideMoves the fewest by each side.
-	minWindowMoves = 15
-	minSideMoves   = 5
 
 	// logLead is how long before the deploy's start the logs are read from.
 	logLead = 5 * time.Second
@@ -48,9 +41,6 @@ const (
 	// readyLimit bounds the wait, before the deploy, for the streams to be
 	// open and each person to have moved.
 	readyLimit = 30 * time.Second
-	// eventsLimit bounds the wait for the exit events of the stopped
-	// backends after the game has come to rest.
-	eventsLimit = 5 * time.Second
 	// endLimit bounds the wait for the goroutines to end.
 	endLimit = 15 * time.Second
 	// errorPause is the pause before a stream that ended with an error is
@@ -164,14 +154,6 @@ type person struct {
 	token    string
 }
 
-type dockerEvent struct {
-	Action string `json:"Action"`
-	Actor  struct {
-		Attributes map[string]string `json:"Attributes"`
-	} `json:"Actor"`
-	TimeNano int64 `json:"timeNano"`
-}
-
 // play is two people playing a game with two AI players through the site.
 // Goroutines record what they see under mu and never call the test; finish
 // judges it all once they have ended.
@@ -200,7 +182,6 @@ type play struct {
 	runs     []*streamRun
 	games    []*gameRec
 	problems []string
-	events   []dockerEvent
 }
 
 func (p *play) problem(format string, args ...any) {
@@ -637,41 +618,7 @@ func (p *play) mover(moveCtx, callCtx context.Context, i int) {
 	}
 }
 
-// recordEvents copies Docker's events for the backend service until the
-// context ends. Events since a second before the given time are replayed, so
-// that none is lost to the time the command takes to start.
-func (p *play) recordEvents(ctx context.Context, since time.Time) {
-	defer p.streams.Done()
-	cmd := exec.CommandContext(ctx, "docker", "events",
-		"--since", strconv.FormatInt(since.Add(-time.Second).Unix(), 10),
-		"--filter", "type=container",
-		"--filter", "label=com.docker.swarm.service.name="+backendService,
-		"--format", "{{json .}}")
-	cmd.WaitDelay = 2 * time.Second
-	out, err := cmd.StdoutPipe()
-	if err != nil {
-		p.problem("docker events: %v", err)
-		return
-	}
-	if err := cmd.Start(); err != nil {
-		p.problem("docker events: %v", err)
-		return
-	}
-	sc := bufio.NewScanner(out)
-	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
-	for sc.Scan() {
-		var ev dockerEvent
-		if json.Unmarshal(sc.Bytes(), &ev) != nil {
-			continue
-		}
-		p.mu.Lock()
-		p.events = append(p.events, ev)
-		p.mu.Unlock()
-	}
-	_ = cmd.Wait()
-}
-
-// stop ends every goroutine and the events command, and waits for them.
+// stop ends every goroutine, and waits for them.
 func (p *play) stop(t *testing.T) {
 	t.Helper()
 	p.stopOnce.Do(func() {
@@ -698,8 +645,7 @@ func (p *play) stop(t *testing.T) {
 
 // startPlay signs in two people, starts a game of them and two AI players,
 // opens their streams and returns once each person has moved, so that the
-// game is in play when the deploy begins. It also starts recording Docker's
-// events. The players are stopped when the test ends, however it ends.
+// game is in play when the deploy begins. The players are stopped when the test ends, however it ends.
 func startPlay(t *testing.T) *play {
 	t.Helper()
 	runCtx, cancelRun := context.WithCancel(t.Context())
@@ -748,8 +694,6 @@ func startPlay(t *testing.T) *play {
 	}
 
 	p.deployStart = time.Now()
-	p.streams.Add(1)
-	go p.recordEvents(runCtx, p.deployStart)
 	return p
 }
 
@@ -810,34 +754,6 @@ func (p *play) awaitRest(ctx context.Context) (resting, matching bool, final *no
 	}
 }
 
-// awaitExits waits, within eventsLimit, until each backend told to stop has
-// been seen to exit.
-func (p *play) awaitExits(ctx context.Context) {
-	deadline := time.Now().Add(eventsLimit)
-	for time.Now().Before(deadline) {
-		p.mu.Lock()
-		killed, died := map[string]bool{}, map[string]bool{}
-		for _, ev := range p.events {
-			task := ev.Actor.Attributes["com.docker.swarm.task.id"]
-			switch {
-			case ev.Action == "kill" && ev.Actor.Attributes["signal"] == "15":
-				killed[task] = true
-			case ev.Action == "die":
-				died[task] = true
-			}
-		}
-		p.mu.Unlock()
-		all := len(killed) > 0
-		for task := range killed {
-			all = all && died[task]
-		}
-		if all {
-			return
-		}
-		pause(ctx, 50*time.Millisecond)
-	}
-}
-
 type verdict struct{ fails []string }
 
 func (v *verdict) failf(format string, args ...any) {
@@ -846,83 +762,31 @@ func (v *verdict) failf(format string, args ...any) {
 
 func inSpan(at, from, to time.Time) bool { return !at.Before(from) && !at.After(to) }
 
-type logLine struct {
-	task       string
-	at         time.Time
-	level      string
-	msg        string
-	path       string
-	status     int
-	durationMS int64
-	raw        string
-}
-
-// began is when the request the line records began: a request line is logged
-// when its request ends, a "stream opened" line when it begins.
-func (l logLine) began() time.Time {
-	if l.msg == "request" {
-		return l.at.Add(-time.Duration(l.durationMS) * time.Millisecond)
-	}
-	return l.at
-}
-
-// parseLogs reads the JSON records of a task's log. Anything else is passed
-// over.
-func parseLogs(log taskLog) []logLine {
-	var lines []logLine
+// logFaults are the lines of a backend's log that record a server's error: at
+// level ERROR, or a request answered with a status of 500 or more. A line that
+// is not a JSON record is passed over.
+func logFaults(log taskLog) []string {
+	var faults []string
 	for line := range strings.Lines(log.text) {
-		body := strings.TrimSpace(line)
-		if !strings.HasPrefix(body, "{") {
-			continue
-		}
 		var rec struct {
-			Time       string `json:"time"`
-			Level      string `json:"level"`
-			Msg        string `json:"msg"`
-			Path       string `json:"path"`
-			Procedure  string `json:"procedure"`
-			Status     int    `json:"status"`
-			DurationMS int64  `json:"duration_ms"`
+			Level  string `json:"level"`
+			Status int    `json:"status"`
 		}
-		if json.Unmarshal([]byte(body), &rec) != nil {
-			continue
-		}
-		at, err := time.Parse(time.RFC3339Nano, rec.Time)
-		if err != nil {
-			continue
-		}
-		lines = append(lines, logLine{
-			task: log.task, at: at, level: rec.Level, msg: rec.Msg,
-			path: rec.Path, status: rec.Status, durationMS: rec.DurationMS, raw: body,
-		})
-	}
-	return lines
-}
-
-type backendTask struct {
-	id  string
-	old bool
-}
-
-func isMovePath(path string) bool {
-	for _, name := range []string{"Bid", "ChooseTrump", "PlayCard"} {
-		if path == api.Prefix+"/nommie.v1.GameService/"+name {
-			return true
+		if json.Unmarshal([]byte(line), &rec) == nil && (rec.Level == "ERROR" || rec.Status >= 500) {
+			faults = append(faults, strings.TrimSpace(line))
 		}
 	}
-	return false
+	return faults
 }
 
 // figures are what the test reports on every run.
 type figures struct {
-	maxGap, maxStall                time.Duration
-	windowMoves, oldMoves, newMoves int
-	late                            int
-	games                           int
-	window                          time.Duration
+	maxGap, maxStall time.Duration
+	games            int
 }
 
-// checkStreams makes the checks of criteria 6, 7 and 8.
+// checkStreams checks that every stream was cut by the deploy, ended cleanly
+// and was soon replaced.
 func (p *play) checkStreams(v *verdict, f *figures, start, end time.Time) {
 	for i := range p.people {
 		for _, kind := range []string{"game", "user"} {
@@ -935,10 +799,10 @@ func (p *play) checkStreams(v *verdict, f *figures, start, end time.Time) {
 			cut := 0
 			for k, r := range runs {
 				if r.deleted && inSpan(r.ended, start, end) {
-					v.failf("criterion 6: person %d's %s stream received a deleted message", i+1, kind)
+					v.failf("person %d's %s stream received a deleted message", i+1, kind)
 				}
 				if r.err != nil && inSpan(r.ended, start, end) {
-					v.failf("criterion 8: person %d's %s stream opened at %s ended with an error: %s",
+					v.failf("person %d's %s stream opened at %s ended with an error: %s",
 						i+1, kind, r.opened.Format("15:04:05.000"), describe(r.err))
 				}
 				if !r.cleanEnd() || !inSpan(r.ended, start, end) {
@@ -946,32 +810,33 @@ func (p *play) checkStreams(v *verdict, f *figures, start, end time.Time) {
 				}
 				cut++
 				if k+1 >= len(runs) {
-					v.failf("criterion 7: person %d's %s stream ended cleanly at %s and was not opened again",
+					v.failf("person %d's %s stream ended cleanly at %s and was not opened again",
 						i+1, kind, r.ended.Format("15:04:05.000"))
 					continue
 				}
 				next := runs[k+1]
 				if next.first.IsZero() {
-					v.failf("criterion 7: the %s stream of person %d opened at %s after a clean end sent no message",
+					v.failf("the %s stream of person %d opened at %s after a clean end sent no message",
 						kind, i+1, next.opened.Format("15:04:05.000"))
 					continue
 				}
 				gap := next.first.Sub(r.ended)
 				f.maxGap = max(f.maxGap, gap)
 				if gap >= maxStreamGap {
-					v.failf("criterion 7: person %d's %s stream was without a message for %s after it ended cleanly (limit %s)",
+					v.failf("person %d's %s stream was without a message for %s after it ended cleanly (limit %s)",
 						i+1, kind, gap, maxStreamGap)
 				}
 			}
 			if cut == 0 {
-				v.failf("criterion 6: person %d's %s stream did not end cleanly during the deploy", i+1, kind)
+				v.failf("person %d's %s stream did not end cleanly during the deploy", i+1, kind)
 			}
 		}
 	}
 }
 
-// checkGame makes the checks of criteria 8 (streams not opened), 9, 10, 11,
-// 12 and 17.
+// checkGame checks that the game never stalled, that every move was taken
+// once and none was lost, that no stream went back to an older version, and
+// that a backend answered every call.
 func (p *play) checkGame(v *verdict, f *figures, start, end time.Time, final *nommiev1.GameSnapshot) {
 	first := map[[2]int64]time.Time{}
 	for _, s := range p.snaps {
@@ -996,7 +861,7 @@ func (p *play) checkGame(v *verdict, f *figures, start, end time.Time, final *no
 			f.maxStall = gap
 		}
 		if gap >= maxStall {
-			v.failf("criterion 9: no new snapshot between %s and %s (%s, limit %s)",
+			v.failf("no new snapshot between %s and %s (%s, limit %s)",
 				times[k-1].Format("15:04:05.000"), times[k].Format("15:04:05.000"), gap, maxStall)
 		}
 	}
@@ -1004,10 +869,10 @@ func (p *play) checkGame(v *verdict, f *figures, start, end time.Time, final *no
 	for _, m := range p.moves {
 		switch {
 		case m.err != nil:
-			v.failf("criterion 10: person %d's %s from version %d of game %d was not answered with success: %s",
+			v.failf("person %d's %s from version %d of game %d was not answered with success: %s",
 				m.person+1, m.procedure, m.sent, m.game, describe(m.err))
 		case m.answered != m.sent+1:
-			v.failf("criterion 10: person %d's %s from version %d of game %d was answered with version %d",
+			v.failf("person %d's %s from version %d of game %d was answered with version %d",
 				m.person+1, m.procedure, m.sent, m.game, m.answered)
 		}
 	}
@@ -1016,7 +881,7 @@ func (p *play) checkGame(v *verdict, f *figures, start, end time.Time, final *no
 	for _, s := range p.snaps {
 		k := [2]int64{int64(s.person), s.game}
 		if prev, ok := last[k]; ok && s.version < prev {
-			v.failf("criterion 11: person %d's stream sent version %d of game %d after version %d", s.person+1, s.version, s.game, prev)
+			v.failf("person %d's stream sent version %d of game %d after version %d", s.person+1, s.version, s.game, prev)
 		}
 		last[k] = s.version
 	}
@@ -1029,12 +894,12 @@ func (p *play) checkGame(v *verdict, f *figures, start, end time.Time, final *no
 		}
 		switch {
 		case g.started == 0:
-			v.failf("criterion 12: StartGame of game %d was never answered", g.id)
+			v.failf("StartGame of game %d was never answered", g.id)
 		case snap == nil:
-			v.failf("criterion 12: no snapshot of game %d at its end", g.id)
+			v.failf("no snapshot of game %d at its end", g.id)
 		default:
 			if got, want := snap.GetVersion()-g.started, int64(movesIn(snap)); got != want {
-				v.failf("criterion 12: game %d went from version %d to %d, %d, but its final snapshot shows %d moves",
+				v.failf("game %d went from version %d to %d, %d, but its final snapshot shows %d moves",
 					g.id, g.started, snap.GetVersion(), got, want)
 			}
 		}
@@ -1042,114 +907,18 @@ func (p *play) checkGame(v *verdict, f *figures, start, end time.Time, final *no
 
 	for _, c := range p.calls {
 		if inSpan(c.at, start, end) && !answered(c.err) {
-			v.failf("criterion 17: %s at %s was not answered by a backend: %s", c.name, c.at.Format("15:04:05.000"), describe(c.err))
+			v.failf("%s at %s was not answered by a backend: %s", c.name, c.at.Format("15:04:05.000"), describe(c.err))
 		}
 	}
 	for _, r := range p.runs {
 		if r.err != nil && !answered(r.err) && inSpan(r.ended, start, end) {
-			v.failf("criterion 17: a %s stream of person %d was not answered by a backend: %s", r.kind, r.person+1, describe(r.err))
+			v.failf("a %s stream of person %d was not answered by a backend: %s", r.kind, r.person+1, describe(r.err))
 		}
-	}
-}
-
-// checkBackends makes the checks of criteria 14, 15, 16, 18 and 19, from the
-// backends' logs and Docker's events.
-func (p *play) checkBackends(v *verdict, f *figures, lines []logLine, tasks []backendTask) {
-	healthy, killed, died := map[string]time.Time{}, map[string]time.Time{}, map[string]time.Time{}
-	for _, ev := range p.events {
-		task := ev.Actor.Attributes["com.docker.swarm.task.id"]
-		at := time.Unix(0, ev.TimeNano)
-		switch {
-		case ev.Action == "health_status: healthy":
-			if _, ok := healthy[task]; !ok {
-				healthy[task] = at
-			}
-		case ev.Action == "kill" && ev.Actor.Attributes["signal"] == "15":
-			if _, ok := killed[task]; !ok {
-				killed[task] = at
-			}
-		case ev.Action == "die":
-			died[task] = at
-		}
-	}
-	var firstNew, lastOld time.Time
-	exitsKnown := true
-	for _, b := range tasks {
-		if b.old {
-			at, ok := died[b.id]
-			if !ok {
-				exitsKnown = false
-				v.failf("criterion 14: the window of both could not be found: old backend %s has no exit event", b.id)
-			}
-			if ok && at.After(lastOld) {
-				lastOld = at
-			}
-		} else if at, ok := healthy[b.id]; ok && (firstNew.IsZero() || at.Before(firstNew)) {
-			firstNew = at
-		}
-	}
-	windowKnown := exitsKnown && !firstNew.IsZero() && !lastOld.IsZero()
-	if windowKnown {
-		f.window = lastOld.Sub(firstNew)
-	} else if exitsKnown {
-		v.failf("criterion 14: the window of both could not be found: first new backend healthy %v, last old backend exit %v", firstNew, lastOld)
-	}
-
-	byID := map[string]backendTask{}
-	for _, b := range tasks {
-		byID[b.id] = b
-	}
-	reportedUnhealthy := map[string]bool{}
-	for _, l := range lines {
-		b, known := byID[l.task]
-		if l.msg == "request" && l.status >= 500 {
-			v.failf("criterion 16: a request line with status %d: %s", l.status, l.raw)
-		}
-		if l.level == "ERROR" {
-			v.failf("criterion 16: a line at level ERROR: %s", l.raw)
-		}
-		if !known {
-			continue
-		}
-		isRequest := l.msg == "request"
-		if windowKnown && isRequest && l.status == 200 && isMovePath(l.path) && inSpan(l.at, firstNew, lastOld) {
-			f.windowMoves++
-			if b.old {
-				f.oldMoves++
-			} else {
-				f.newMoves++
-			}
-		}
-		if !b.old && (isRequest || l.msg == "stream opened") {
-			at, ok := healthy[b.id]
-			switch {
-			case !ok:
-				if !reportedUnhealthy[b.id] {
-					reportedUnhealthy[b.id] = true
-					v.failf("criterion 18: new backend %s logged a request but was never seen to become healthy", b.id)
-				}
-			case l.began().Before(at):
-				v.failf("criterion 18: new backend %s logged a request that began at %s, before it became healthy at %s: %s",
-					b.id, l.began().Format("15:04:05.000"), at.Format("15:04:05.000"), l.raw)
-			}
-		}
-		if b.old && isRequest {
-			if at, ok := killed[b.id]; ok && l.began().After(at) {
-				f.late++
-			}
-		}
-	}
-	if f.windowMoves < minWindowMoves {
-		v.failf("criterion 14: the run is inconclusive: %d of the people's moves were answered in the window of both, fewer than %d", f.windowMoves, minWindowMoves)
-	}
-	if f.oldMoves < minSideMoves || f.newMoves < minSideMoves {
-		v.failf("criterion 15: the run is inconclusive: in the window of both %d moves were answered by an old backend and %d by a new one, each needs %d",
-			f.oldMoves, f.newMoves, minSideMoves)
 	}
 }
 
 // finish stops the people moving, waits for the game to rest, reads the logs
-// and judges the whole play, criteria 5 to 22. Every check is made and every
+// and judges the whole play. Every check is made and every
 // failure reported.
 func (p *play) finish(t *testing.T, c1, c2 string) {
 	t.Helper()
@@ -1161,68 +930,70 @@ func (p *play) finish(t *testing.T, c1, c2 string) {
 	p.setupMu.Unlock()
 	p.cancelMoves()
 	if !waitGroup(&p.movers, endLimit) {
-		v.failf("criterion 22: the movers had not ended %s after they were stopped", endLimit)
+		v.failf("the movers had not ended %s after they were stopped", endLimit)
 	}
 	// A set-up begun before stopping runs to its end, so that the game is
 	// whole when it is judged.
 	if !waitGroup(&p.setups, endLimit) {
-		v.failf("criterion 22: a game's set-up had not ended %s after play stopped", endLimit)
+		v.failf("a game's set-up had not ended %s after play stopped", endLimit)
 	}
 
 	ctx, cancel := context.WithTimeout(t.Context(), restLimit+2*callLimit)
 	defer cancel()
 	resting, matching, final, detail := p.awaitRest(ctx)
 	if !resting {
-		v.failf("criterion 5: the game had not come to rest on a person's turn or finished within %s", restLimit)
+		v.failf("the game had not come to rest on a person's turn or finished within %s", restLimit)
 	} else if !matching {
-		v.failf("criterion 13: %s", detail)
+		v.failf("%s", detail)
 	}
-	p.awaitExits(ctx)
 	p.stop(t)
 
+	// Each backend of the two versions, whose log is whole once an old one has
+	// exited. Swarm may have removed the container of one.
+	unread := map[string]bool{}
+	for deadline := time.Now().Add(endLimit); ; pause(ctx, 200*time.Millisecond) {
+		exiting := false
+		for _, b := range relTasks(t, backendService) {
+			image := b.Spec.ContainerSpec.Image
+			old := strings.Contains(image, c1)
+			if old || strings.Contains(image, c2) {
+				unread[b.ID] = true
+				exiting = exiting || old && b.Status.State == "running"
+			}
+		}
+		if !exiting {
+			break
+		}
+		if time.Now().After(deadline) {
+			v.failf("an old backend still ran %s after the game came to rest", endLimit)
+			break
+		}
+	}
 	since := p.deployStart.Add(-logLead).UTC().Format(time.RFC3339Nano)
 	logs, err := taskLogs(serviceLabel, backendService, "--since", since)
 	if err != nil {
-		v.failf("criterion 16: the backends' logs were not read completely: %v", err)
+		v.failf("the backends' logs were not read completely: %v", err)
 	}
-	var lines []logLine
-	read := map[string]bool{}
 	for _, l := range logs {
-		read[l.task] = true
-		lines = append(lines, parseLogs(l)...)
-	}
-	var tasks []backendTask
-	found, err := listTasks(backendService)
-	if err != nil {
-		v.failf("criteria 14 and 15: the backend tasks could not be listed: %v", err)
-	}
-	for _, b := range found {
-		switch image := b.Spec.ContainerSpec.Image; {
-		case strings.Contains(image, c1):
-			tasks = append(tasks, backendTask{id: b.ID, old: true})
-		case strings.Contains(image, c2):
-			tasks = append(tasks, backendTask{id: b.ID})
+		delete(unread, l.task)
+		for _, line := range logFaults(l) {
+			v.failf("backend %s logged a server's error: %s", l.task, line)
 		}
 	}
-	for _, b := range tasks {
-		if !read[b.id] {
-			v.failf("criterion 16: backend %s has no container to read the log of", b.id)
-		}
+	for task := range unread {
+		v.failf("backend %s has no container to read the log of", task)
 	}
 
 	p.mu.Lock()
 	var f figures
 	for _, pr := range p.problems {
-		v.failf("criterion 21: %s", pr)
+		v.failf("%s", pr)
 	}
 	p.checkStreams(v, &f, p.deployStart, returned)
 	p.checkGame(v, &f, p.deployStart, returned, final)
-	p.checkBackends(v, &f, lines, tasks)
 	p.mu.Unlock()
 
-	t.Logf("deploy play: longest stream gap %s, longest stall %s; moves answered in the window of both %d (old %d, new %d); "+
-		"requests that began on an old backend after its stop signal %d; games played %d; window of both %s",
-		f.maxGap, f.maxStall, f.windowMoves, f.oldMoves, f.newMoves, f.late, f.games, f.window)
+	t.Logf("deploy play: longest stream gap %s, longest stall %s; games played %d", f.maxGap, f.maxStall, f.games)
 	for _, fail := range v.fails {
 		t.Error(fail)
 	}

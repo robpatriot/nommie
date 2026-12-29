@@ -449,22 +449,13 @@ type containerInspect struct {
 		ReadonlyRootfs bool
 		CapDrop        []string
 		CapAdd         []string
-		PortBindings   map[string]json.RawMessage
 		Memory         int64
 		PidsLimit      int64
-		LogConfig      struct {
-			Type   string
-			Config map[string]string
-		}
 	}
 	Mounts []struct {
 		Type        string
 		Destination string
 		RW          bool
-	}
-	NetworkSettings struct {
-		Ports    map[string][]struct{ HostPort string }
-		Networks map[string]json.RawMessage
 	}
 }
 
