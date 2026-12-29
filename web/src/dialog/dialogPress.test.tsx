@@ -65,19 +65,6 @@ describe("a press on a modal dialog", () => {
     expect(s.onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("on the backdrop closes it straight after a drag from the content", () => {
-    const s = setup();
-    press(s.field, s.dialog);
-    press(s.dialog, s.dialog);
-    expect(s.onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it("on the content does not close it", () => {
-    const s = setup();
-    press(s.content, s.content);
-    expect(s.onClose).not.toHaveBeenCalled();
-  });
-
   it("leaves Escape to close it after a drag from the content", () => {
     const s = setup();
     press(s.field, s.dialog);

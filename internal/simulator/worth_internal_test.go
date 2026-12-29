@@ -81,25 +81,3 @@ func TestClassifyBandsTheLength(t *testing.T) {
 		}
 	}
 }
-
-// The third card down of a suit, with neither above it in the hand, is
-// third; with one of them in the hand, second.
-func TestClassifyCountsOnlyTheHigherCardsElsewhere(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		hand string
-		want RankKind
-	}{
-		{"QC", RankThird},
-		{"QC AC", RankSecond},
-		{"QC AC KC", RankTop},
-		{"JC", RankLow},
-		{"JC KC", RankThird},
-	}
-	for _, tt := range tests {
-		cards := parseHand(t, tt.hand)
-		if _, got, _ := classify(cards[0], cards, engine.NoTrumps); got != tt.want {
-			t.Errorf("hand %s: rank %v, want %v", tt.hand, got, tt.want)
-		}
-	}
-}

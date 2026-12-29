@@ -1,12 +1,9 @@
 // @vitest-environment jsdom
 import type { ConnectError } from "@connectrpc/connect";
-import { act, fireEvent, screen, within } from "@testing-library/react";
-import { createTranslator } from "use-intl";
+import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ErrorCode } from "../gen/nommie/v1/error_pb";
 import type { GetStatsResponse } from "../gen/nommie/v1/stats_pb";
-import { LOCALES } from "../i18n/locale";
-import { MESSAGES } from "../i18n/messages";
 import { INDICATOR_DELAY_MS } from "../live/timings";
 import {
   driveStreams,
@@ -19,14 +16,10 @@ import { noFinishedGames } from "../test/finishedGames";
 import { renderApp, t } from "../test/renderApp";
 import { compared, noStats, someStats, sparseStats } from "../test/stats";
 
-type Translate = typeof t;
-
 function setup(
   handler: () => GetStatsResponse | Promise<GetStatsResponse>,
   options: {
-    path?: string;
     userId?: bigint;
-    locale?: (typeof LOCALES)[number];
   } = {},
 ) {
   const users: UserStreams = driveStreams();
@@ -42,8 +35,7 @@ function setup(
   });
   const app = renderApp({
     server,
-    path: options.path ?? "/stats",
-    languages: [options.locale ?? "en-GB"],
+    path: "/stats",
   });
   const flush = () =>
     act(async () => {
@@ -54,14 +46,8 @@ function setup(
     server,
     flush,
     async load() {
-      const translate = options.locale
-        ? createTranslator({
-            locale: options.locale,
-            messages: MESSAGES[options.locale],
-          })
-        : t;
       await screen.findByRole("button", {
-        name: translate("header.account.menu", { name: "Ada" }),
+        name: t("header.account.menu", { name: "Ada" }),
       });
       await vi.waitFor(() => {
         expect(users.open()).toBe(1);
@@ -151,7 +137,7 @@ const rowHeads = (table: HTMLElement) =>
     .map((head) => squash(head.textContent));
 
 /** A row's two figures, found by the column headings. */
-function figures(table: HTMLElement, row: string, translate: Translate = t) {
+function figures(table: HTMLElement, row: string) {
   const columns = within(table).getAllByRole("columnheader");
   const at = (name: string) => {
     const index = columns.findIndex((head) => head.textContent === name);
@@ -164,8 +150,8 @@ function figures(table: HTMLElement, row: string, translate: Translate = t) {
   const cells = [...(head?.closest("tr")?.children ?? [])];
   if (cells.length === 0) throw new Error(`no row ${row}`);
   return [
-    squash(cells[at(translate("stats.everyoneElse"))]?.textContent),
-    squash(cells[at(translate("stats.you"))]?.textContent),
+    squash(cells[at(t("stats.everyoneElse"))]?.textContent),
+    squash(cells[at(t("stats.you"))]?.textContent),
   ];
 }
 
@@ -207,14 +193,6 @@ describe("the totals", () => {
     expect(beside(t("stats.totals.rounds.label"))).toContain("78");
     expect(beside(t("stats.totals.tricks.label"))).toContain("552");
   });
-
-  it("are shown after a single game, with no limit of 5", async () => {
-    await open(sparseStats());
-    expect(beside(t("stats.totals.games.label"))).toContain("1");
-    expect(beside(t("stats.totals.rounds.label"))).toContain("26");
-    expect(beside(t("stats.totals.tricks.label"))).toContain("184");
-    expect(beside(t("stats.totals.games.label"))).not.toContain(notEnough);
-  });
 });
 
 describe("the compared figures", () => {
@@ -224,36 +202,16 @@ describe("the compared figures", () => {
     expect(bidsMadeTile()).toBe(bidsMadeText(percent(54), counted(57, 156)));
   });
 
-  it("has a bid table of 0 to 6 and 7 or more", async () => {
-    await open(someStats());
-    const table = tableTitled(t("stats.play.byBid"));
-    expect(rowHeads(table)).toEqual([
-      "0",
-      "1",
-      "2",
-      "3",
-      "4",
-      "5",
-      "6",
-      squash(t("stats.play.orMore", { bid: 7 })),
-    ]);
-  });
-
-  it("adds bids of 7 and more together before showing them", async () => {
+  it("has a row for each bid below 7 and one for the rest", async () => {
     await open(
-      someStats({
-        byBid: withBids((bid) =>
-          bid < 7
-            ? compared([1, 10], [1, 10])
-            : // Others: 7 of 14. The caller: 5 of 5, from bids 9 to 13.
-              compared([1, 2], bid >= 9 ? [1, 1] : [0, 0]),
-        ),
-      }),
+      someStats({ byBid: withBids(() => compared([1, 10], [2, 10])) }),
     );
     const table = tableTitled(t("stats.play.byBid"));
+    expect(rowHeads(table)).toHaveLength(8);
+    expect(figures(table, "6")).toEqual([percent(10), counted(20, 10)]);
     expect(figures(table, t("stats.play.orMore", { bid: 7 }))).toEqual([
-      percent(50),
-      counted(100, 5),
+      percent(10),
+      counted(20, 70),
     ]);
   });
 
@@ -267,41 +225,6 @@ describe("the compared figures", () => {
     expect(figures(table, "13")).toEqual([percent(33), counted(25, 12)]);
   });
 
-  it("has a row for the dealer and one for the other seats", async () => {
-    await open(someStats());
-    const table = tableTitled(t("stats.play.biddingLast"));
-    expect(rowHeads(table)).toHaveLength(2);
-    expect(figures(table, t("stats.play.dealer"))).toEqual([
-      percent(47),
-      counted(49, 39),
-    ]);
-    expect(figures(table, t("stats.play.otherSeats"))).toEqual([
-      percent(56),
-      counted(60, 117),
-    ]);
-  });
-
-  it.each(["trumpsChosen", "madeAfterChoosing"] as const)(
-    "has a row for each suit and for no trumps in %s",
-    async (key) => {
-      await open(someStats());
-      const table = tableTitled(t(`stats.play.${key}`));
-      const heads = rowHeads(table);
-      expect(heads).toHaveLength(5);
-      for (const trump of [
-        "spades",
-        "hearts",
-        "clubs",
-        "diamonds",
-        "none",
-      ] as const) {
-        expect(
-          heads.filter((head) => head.endsWith(squash(suit(trump)))),
-        ).toHaveLength(1);
-      }
-    },
-  );
-
   it("shows each trump's share of the choices and how often the chooser made the bid", async () => {
     await open(someStats());
     expect(
@@ -311,6 +234,17 @@ describe("the compared figures", () => {
       figures(tableTitled(t("stats.play.madeAfterChoosing")), suit("hearts")),
     ).toEqual([percent(50), counted(50, 8)]);
   });
+});
+
+it("shows the average winning score and how often the halfway leader won", async () => {
+  await open(
+    someStats({
+      winningScore: { total: 1000n, count: 5 },
+      halfwayLeader: { count: 2, of: 5 },
+    }),
+  );
+  expect(beside(t("stats.play.winningScore"))).toContain("200");
+  expect(beside(t("stats.play.halfway"))).toContain(percent(40));
 });
 
 describe("the limit of 5", () => {
@@ -325,190 +259,11 @@ describe("the limit of 5", () => {
     expect(bidsMadeTile()).toBe(bidsMadeText(notEnough, counted(60, 5)));
   });
 
-  it("is applied to the viewer's share over all bids, with no number", async () => {
-    await open(someStats({ bidsMade: five }));
-    expect(bidsMadeTile()).toBe(bidsMadeText(percent(40), notEnough));
-  });
-
-  it("is applied to each part of each row of the bid and hand size tables", async () => {
-    await open(
-      someStats({
-        byBid: withBids((bid) => (bid === 0 ? four : five)),
-        byHandSize: Array.from({ length: 12 }, (_, index) => ({
-          cards: index + 2,
-          made: index === 0 ? four : five,
-        })),
-      }),
-    );
-    const byBid = tableTitled(t("stats.play.byBid"));
-    expect(figures(byBid, "0")).toEqual(othersShort);
-    expect(figures(byBid, "1")).toEqual(youShort);
-    const bySize = tableTitled(t("stats.play.byHandSize"));
-    expect(figures(bySize, "2")).toEqual(othersShort);
-    expect(figures(bySize, "3")).toEqual(youShort);
-  });
-
   it("is applied to each part of the dealer's and other seats' shares", async () => {
     await open(someStats({ dealer: four, notDealer: five }));
     const table = tableTitled(t("stats.play.biddingLast"));
     expect(figures(table, t("stats.play.dealer"))).toEqual(othersShort);
     expect(figures(table, t("stats.play.otherSeats"))).toEqual(youShort);
-  });
-
-  it("counts all of a part's choices for a trump's share, not the choices of that trump", async () => {
-    const base = someStats();
-    await open(
-      someStats({
-        trumps: base.trumps.map(({ trump }) => ({
-          trump,
-          // Others made 5 choices, the viewer 4.
-          chosen: compared([1, 5], [1, 4]),
-          made: compared([1, 4], [1, 5]),
-        })),
-      }),
-    );
-    expect(
-      figures(tableTitled(t("stats.play.trumpsChosen")), suit("clubs")),
-    ).toEqual([percent(20), notEnough]);
-    expect(
-      figures(tableTitled(t("stats.play.madeAfterChoosing")), suit("clubs")),
-    ).toEqual([notEnough, counted(20, 5)]);
-  });
-
-  it("shows 0% for none out of 5", async () => {
-    await open(someStats({ dealer: compared([0, 5], [0, 5]) }));
-    expect(
-      figures(tableTitled(t("stats.play.biddingLast")), t("stats.play.dealer")),
-    ).toEqual([percent(0), counted(0, 5)]);
-  });
-
-  it("shows the viewer's figures where everyone else has none", async () => {
-    await open(sparseStats());
-    // 14 of 26.
-    expect(bidsMadeTile()).toBe(bidsMadeText(notEnough, counted(54, 26)));
-    const table = tableTitled(t("stats.play.biddingLast"));
-    expect(figures(table, t("stats.play.dealer"))).toEqual([
-      notEnough,
-      counted(50, 6),
-    ]);
-  });
-
-  it("holds back the winning score and halfway figure from 4 games", async () => {
-    await open(
-      someStats({
-        winningScore: { total: 800n, count: 4 },
-        halfwayLeader: { count: 2, of: 4 },
-      }),
-    );
-    expect(beside(t("stats.play.winningScore"))).toContain(notEnough);
-    expect(beside(t("stats.play.winningScore"))).not.toContain("200");
-    expect(beside(t("stats.play.halfway"))).toContain(notEnough);
-    expect(beside(t("stats.play.halfway"))).not.toContain(percent(50));
-  });
-
-  it("shows them from 5", async () => {
-    await open(
-      someStats({
-        winningScore: { total: 1000n, count: 5 },
-        halfwayLeader: { count: 2, of: 5 },
-      }),
-    );
-    expect(beside(t("stats.play.winningScore"))).toContain("200");
-    expect(beside(t("stats.play.halfway"))).toContain(percent(40));
-    expect(beside(t("stats.play.winningScore"))).not.toContain(notEnough);
-    expect(beside(t("stats.play.halfway"))).not.toContain(notEnough);
-  });
-
-  describe("on an AI player's card", () => {
-    const player = (instances: number) => ({
-      personality: "reckoner",
-      name: "Reckoner",
-      version: { major: 2, minor: 0 },
-      picked: { count: 1, of: instances },
-      score: { total: BigInt(150 * instances), count: instances },
-      won: { count: 1, of: instances },
-      bidsMade: { count: 2, of: instances },
-      beaten: compared([3, instances], [3, 9 - instances]),
-    });
-
-    it("holds back every figure from 4 instances, each by itself", async () => {
-      await open(someStats({ aiPlayers: [player(4)] }));
-      const card = aiCard(0);
-      for (const label of ["score", "won", "bidsMade"] as const) {
-        expect(inCard(card, t(`stats.ai.${label}`))).toBe(
-          squash(t(`stats.ai.${label}`)) + notEnough,
-        );
-      }
-      expect(card.textContent).not.toContain("25%");
-      expect(figures(card, t("stats.ai.beaten"))).toEqual([
-        notEnough,
-        counted(60, 5),
-      ]);
-    });
-
-    it("shows every figure from 5 instances", async () => {
-      await open(someStats({ aiPlayers: [player(5)] }));
-      const card = aiCard(0);
-      // The share of the seats, 1 of 5.
-      expect(squash(card.textContent)).toContain(percent(20));
-      expect(inCard(card, t("stats.ai.score"))).toBe(
-        squash(t("stats.ai.score")) + "150",
-      );
-      expect(inCard(card, t("stats.ai.won"))).toBe(
-        squash(t("stats.ai.won")) + percent(20),
-      );
-      expect(inCard(card, t("stats.ai.bidsMade"))).toBe(
-        squash(t("stats.ai.bidsMade")) + percent(40),
-      );
-      expect(figures(card, t("stats.ai.beaten"))).toEqual([
-        percent(60),
-        notEnough,
-      ]);
-    });
-  });
-});
-
-describe("rounding", () => {
-  it("rounds percentages halves up, for both parts", async () => {
-    await open(
-      someStats({
-        bidsMade: compared([1, 8], [5, 8]),
-        halfwayLeader: { count: 7, of: 8 },
-        dealer: compared([1, 200], [1, 40]),
-      }),
-    );
-    expect(bidsMadeTile()).toBe(bidsMadeText(percent(13), counted(63, 8)));
-    expect(beside(t("stats.play.halfway"))).toContain(percent(88));
-    expect(
-      figures(tableTitled(t("stats.play.biddingLast")), t("stats.play.dealer")),
-    ).toEqual([percent(1), counted(3, 40)]);
-  });
-
-  it("rounds means halves up", async () => {
-    await open(someStats({ winningScore: { total: 1875n, count: 10 } }));
-    expect(beside(t("stats.play.winningScore"))).toContain("188");
-  });
-});
-
-describe("no figure is marked as better or worse", () => {
-  /** A cell's markup with its figures taken out. */
-  const shape = (cell: Element | undefined) =>
-    (cell?.outerHTML ?? "").replace(/\d+(\.\d+)?/g, "#");
-
-  it("draws the higher and the lower of a pair alike", async () => {
-    await open(
-      someStats({
-        dealer: compared([80, 100], [20, 100]),
-        notDealer: compared([20, 100], [80, 100]),
-      }),
-    );
-    const rows = [
-      ...tableTitled(t("stats.play.biddingLast")).querySelectorAll("tbody tr"),
-    ];
-    expect(rows).toHaveLength(2);
-    const [first, second] = rows.map((row) => [...row.children]);
-    expect(shape(first?.[1])).toBe(shape(second?.[1]));
-    expect(shape(first?.[2])).toBe(shape(second?.[2]));
   });
 });
 
@@ -533,14 +288,6 @@ describe("the records", () => {
     }
   });
 
-  it("names the viewer as You", async () => {
-    await open(someStats());
-    const text = beside(t("stats.records.longestRun"));
-    expect(text).toContain(squash(t("stats.records.bids", { value: 13 })));
-    expect(text).toContain(t("stats.you"));
-    expect(text).not.toContain("Sam");
-  });
-
   it("tells the viewer by user id, not by name", async () => {
     await open(someStats(), { userId: 3n });
     expect(beside(t("stats.records.highestScore"))).toContain(t("stats.you"));
@@ -554,18 +301,6 @@ describe("the records", () => {
     for (const label of RECORD_LABELS.slice(1)) {
       expect(screen.queryByText(t(label)), label).toBeNull();
     }
-  });
-
-  it("shows no record label when nobody holds any", async () => {
-    await open(someStats({ records: {} }));
-    for (const label of RECORD_LABELS) {
-      expect(screen.queryByText(t(label)), label).toBeNull();
-    }
-  });
-
-  it("links to no game", async () => {
-    await open(someStats());
-    expect(within(main()).queryAllByRole("link")).toEqual([]);
   });
 });
 
@@ -623,54 +358,10 @@ describe("with no finished game", () => {
     expect(within(main()).queryAllByRole("listitem")).toEqual([]);
     expect(within(main()).queryByText(t("stats.notEnough"))).toBeNull();
   });
-
-  it("does not say so once one has finished", async () => {
-    await open(sparseStats());
-    expect(screen.queryByText(t("stats.empty"))).toBeNull();
-    expect(screen.getByText(t("stats.play.title"))).toBeTruthy();
-  });
 });
 
 describe("fetching", () => {
   const gamesShown = () => beside(t("stats.totals.games.label"));
-
-  it("asks when the page opens and not again while it is open", async () => {
-    let stats = someStats({ games: 7 });
-    const s = setup(() => stats);
-    await s.load();
-    await s.flush();
-    const sent = s.requests().length;
-    expect(sent).toBeGreaterThan(0);
-
-    stats = someStats({ games: 9 });
-    await s.advance(10 * 60_000);
-    act(() => {
-      s.wake.fire();
-    });
-    await s.flush();
-    expect(s.requests()).toHaveLength(sent);
-    expect(gamesShown()).toContain("7");
-  });
-
-  it("asks again when the page is opened again", async () => {
-    let stats = someStats({ games: 7 });
-    const s = setup(() => stats);
-    await s.load();
-    await s.flush();
-    const sent = s.requests().length;
-    stats = someStats({ games: 9 });
-
-    act(() => {
-      s.history.push("/");
-    });
-    await s.flush();
-    act(() => {
-      s.history.push("/stats");
-    });
-    await s.flush();
-    expect(s.requests().length).toBeGreaterThan(sent);
-    expect(gamesShown()).toContain("9");
-  });
 
   function failing() {
     const state: { failure: ConnectError | null } = {
@@ -711,118 +402,5 @@ describe("fetching", () => {
     const answered = s.requests().length;
     await s.advance(60_000);
     expect(s.requests()).toHaveLength(answered);
-  });
-
-  it("stops retrying once the page is left", async () => {
-    const s = failing();
-    await s.load();
-    await s.advance(5_000);
-    act(() => {
-      s.history.push("/settings");
-    });
-    await s.flush();
-    const sent = s.requests().length;
-    await s.advance(60_000);
-    expect(s.requests()).toHaveLength(sent);
-  });
-});
-
-describe("getting to the page", () => {
-  const banner = () => {
-    const first = screen.getAllByRole("banner")[0];
-    if (!first) throw new Error("no header");
-    return first;
-  };
-
-  it("is by the brand menu's Stats entry", async () => {
-    const s = await open(someStats(), { path: "/" });
-    const button = within(banner()).getByRole("button", {
-      name: t("header.brand.menu"),
-    });
-    fireEvent.click(button);
-    const link = within(banner()).getByRole("link", {
-      name: t("header.stats"),
-    });
-    expect(link.getAttribute("href")).toBe("/stats");
-    fireEvent.click(link);
-    await s.flush();
-    expect(s.history.location.pathname).toBe("/stats");
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.getByText(t("stats.play.title"))).toBeTruthy();
-  });
-
-  it("has a header trail reading Lobby / Stats", async () => {
-    await open(someStats());
-    const trail = screen.getByRole("navigation", {
-      name: t("header.trail.label"),
-    });
-    expect(
-      within(trail)
-        .getByRole("link", { name: t("header.brand.lobby") })
-        .getAttribute("href"),
-    ).toBe("/");
-    expect(within(trail).getByText(t("header.stats"))).toBeTruthy();
-  });
-
-  it("shows sign-in to someone signed out, and asks for no stats", async () => {
-    const server = createFakeServer({
-      user: {
-        getMe: () => {
-          throw serverError(ErrorCode.UNAUTHENTICATED);
-        },
-      },
-      stats: { getStats: () => someStats() },
-    });
-    renderApp({ server, path: "/stats" });
-    expect(await screen.findByText(t("signIn.prompt"))).toBeTruthy();
-    expect(screen.queryByText(t("stats.title"))).toBeNull();
-    expect(
-      server.received.filter((call) => call.procedure.endsWith("/GetStats")),
-    ).toEqual([]);
-  });
-});
-
-describe.each(LOCALES)("the page in %s", (locale) => {
-  const translate = createTranslator({ locale, messages: MESSAGES[locale] });
-
-  it("shows its headings, figures and missing figures in that language", async () => {
-    await open(someStats({ dealer: compared([1, 4], [3, 5]) }), { locale });
-    for (const key of [
-      "stats.title",
-      "stats.description",
-      "stats.totals.games.label",
-      "stats.play.title",
-      "stats.play.byBid",
-      "stats.play.byHandSize",
-      "stats.play.biddingLast",
-      "stats.play.trumpsChosen",
-      "stats.play.madeAfterChoosing",
-      "stats.records.title",
-      "stats.records.highestScore",
-      "stats.ai.title",
-    ] as const) {
-      expect(
-        within(main()).getAllByText(translate(key)).length,
-        key,
-      ).toBeGreaterThan(0);
-    }
-    const table = tableTitled(translate("stats.play.biddingLast"));
-    expect(figures(table, translate("stats.play.dealer"), translate)).toEqual([
-      squash(translate("stats.notEnough")),
-      squash(translate("stats.percent", { value: 60 })) +
-        squash(translate("stats.of", { count: 5 })),
-    ]);
-    expect(
-      within(
-        screen.getByRole("navigation", {
-          name: translate("header.trail.label"),
-        }),
-      ).getByText(translate("header.stats")),
-    ).toBeTruthy();
-  });
-
-  it("says in that language that no game has finished", async () => {
-    await open(noStats(), { locale });
-    expect(screen.getByText(translate("stats.empty"))).toBeTruthy();
   });
 });

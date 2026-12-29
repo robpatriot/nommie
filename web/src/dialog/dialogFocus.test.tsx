@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Seat } from "../gen/nommie/v1/game_pb";
 import {
   driveStreams,
@@ -56,58 +56,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** A way of closing a dialog, given the dialog and its button's name. */
-type Close = (dialog: HTMLElement, button: string) => void;
-
-const WAYS: readonly [string, Close][] = [
-  [
-    "Escape",
-    (dialog) => {
-      fireEvent.keyDown(document.activeElement ?? dialog, { key: "Escape" });
-    },
-  ],
-  [
-    "the browser's cancel",
-    (dialog) => {
-      fireEvent(dialog, new Event("cancel", { cancelable: true }));
-    },
-  ],
-  [
-    "its button",
-    (dialog, button) => {
-      fireEvent.click(within(dialog).getByRole("button", { name: button }));
-    },
-  ],
-  [
-    "a press on the backdrop",
-    (dialog) => {
-      fireEvent.click(dialog);
-    },
-  ],
-];
-
-/**
- * How the opener is pressed: from the keyboard it has the focus; by pointer
- * some browsers give a button none.
- */
-const PRESSES: readonly [string, boolean][] = [
-  ["pressed with the focus", true],
-  ["pressed without taking the focus", false],
-];
-
-const CASES = PRESSES.flatMap(([how, focused]) =>
-  WAYS.map(([way, close]) => [way, how, focused, close] as const),
-);
-
-function openBy(opener: HTMLElement, focused: boolean) {
-  if (focused) {
-    act(() => {
-      opener.focus();
-    });
-  }
-  fireEvent.click(opener);
-}
-
 async function lobby() {
   const lobbies: LobbyStreams = driveStreams();
   const users: UserStreams = driveStreams();
@@ -160,36 +108,34 @@ async function table() {
 
 const DIALOGS = [
   {
-    what: "the lobby's Create game dialog (18)",
+    what: "the lobby's Create game dialog",
     open: lobby,
     opener: () => screen.getByRole("button", { name: t("lobby.create") }),
     title: t("lobby.createDialog.title"),
-    button: t("lobby.createDialog.cancel"),
   },
   {
-    what: "the score sheet (18)",
+    what: "the score sheet",
     open: table,
     opener: () =>
       screen.getByRole("button", { name: t("table.history.button") }),
     title: t("table.history.title"),
-    button: t("table.history.close"),
   },
 ];
 
-describe.each(DIALOGS)("$what", ({ open, opener, title, button }) => {
-  it.each(CASES)(
-    "gives its opener the focus, closed by %s, the opener %s",
-    async (_, __, focused, close) => {
-      await open();
-      const from = opener();
-      openBy(from, focused);
-      const dialog = screen.getByRole("dialog", { name: title });
-      expect(dialog.contains(document.activeElement)).toBe(true);
+// In a browser `web/e2e` closes both dialogs in every other way. Chromium gives
+// a pressed button the focus, so it cannot show the opener that never had it.
+it.each(DIALOGS)(
+  "$what gives its opener the focus, though a press by pointer gave it none",
+  async ({ open, opener, title }) => {
+    await open();
+    const from = opener();
+    fireEvent.click(from);
+    const dialog = screen.getByRole("dialog", { name: title });
+    expect(dialog.contains(document.activeElement)).toBe(true);
 
-      close(dialog, button);
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
 
-      expect(screen.queryByRole("dialog")).toBeNull();
-      expect(document.activeElement).toBe(from);
-    },
-  );
-});
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(from);
+  },
+);
