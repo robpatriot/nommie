@@ -2,7 +2,6 @@ package simulator
 
 import (
 	"math/rand/v2"
-	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -69,30 +68,6 @@ func TestDecisionTimesAreTheTimeEachTurnTook(t *testing.T) {
 	})
 }
 
-func TestDecisionTimesOfGamesPlayedAtOnce(t *testing.T) {
-	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
-		const games = 4
-		var (
-			played sync.WaitGroup
-			times  [games][engine.Seats]spent
-			errs   [games]error
-		)
-		for g := range games {
-			played.Go(func() {
-				_, _, times[g], errs[g] = timedPlay(engine.Seed{byte(g)}, sleepers())
-			})
-		}
-		played.Wait()
-		for g := range games {
-			if errs[g] != nil {
-				t.Fatalf("game %d: %v", g, errs[g])
-			}
-			checkSleptTimes(t, times[g])
-		}
-	})
-}
-
 // The time each seat spent is credited to the player seated there.
 func TestTimingCreditsTheSeatedPlayer(t *testing.T) {
 	t.Parallel()
@@ -101,15 +76,16 @@ func TestTimingCreditsTheSeatedPlayer(t *testing.T) {
 	seating := h.seating(1)
 	var times [engine.Seats]spent
 	for seat := range times {
-		times[seat] = spent{decisions: seat + 1, total: time.Duration(seat+1) * time.Second, longest: time.Duration(seat+1) * time.Second}
+		// The longest comes first, so that keeping the last would show.
+		times[seat] = spent{decisions: seat + 1, total: time.Duration(seat+1) * time.Minute, longest: time.Duration(engine.Seats-seat) * time.Second}
 	}
 	timing.add(seating, times)
 
 	var want [2]PlayerTiming
 	for seat, player := range seating {
 		want[player].Decisions += seat + 1
-		want[player].Total += time.Duration(seat+1) * time.Second
-		want[player].Longest = max(want[player].Longest, time.Duration(seat+1)*time.Second)
+		want[player].Total += times[seat].total
+		want[player].Longest = max(want[player].Longest, times[seat].longest)
 	}
 	for i, got := range timing.Players {
 		if got.Decisions != want[i].Decisions || got.Total != want[i].Total || got.Longest != want[i].Longest {

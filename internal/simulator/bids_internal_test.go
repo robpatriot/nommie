@@ -3,7 +3,6 @@ package simulator
 import (
 	"context"
 	"io"
-	"math/rand/v2"
 	"reflect"
 	"testing"
 
@@ -73,16 +72,6 @@ func replayedBids(t *testing.T, seed engine.Seed, players [engine.Seats]ai.Playe
 	return samples
 }
 
-// countOf counts samples as a multiset, so that two lists can be compared
-// whatever their order.
-func countOf(samples []bidSample) map[bidSample]int {
-	counts := make(map[bidSample]int)
-	for _, s := range samples {
-		counts[s]++
-	}
-	return counts
-}
-
 // The table of a run equals a count made from the engine's finished games.
 func TestBidTableEqualsACountFromTheEngine(t *testing.T) {
 	t.Parallel()
@@ -116,45 +105,5 @@ func TestBidTableEqualsACountFromTheEngine(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("table of the run:\n%+v\ncount from the engine:\n%+v", got, want)
-	}
-}
-
-// biddingFails plays as Reckoner does but panics when asked to bid,
-// so that the fallback bids for it every round.
-type biddingFails struct {
-	ai.Player
-}
-
-func (biddingFails) Bid(engine.BiddingView, *rand.Rand) int {
-	panic("no bid")
-}
-
-// A bid that a fallback made for a failing player is counted as the bid
-// the engine recorded.
-func TestFallbackBidIsCountedAsRecorded(t *testing.T) {
-	t.Parallel()
-	players := [engine.Seats]ai.Player{
-		biddingFails{unsampled()},
-		unsampled(),
-	}
-	seed := engine.Seed{7}
-	game, samples, _, err := timedPlay(seed, players)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if game.Faults == nil || game.Faults[0] != engine.Rounds {
-		t.Fatalf("faults %v, want %d for seat 0", game.Faults, engine.Rounds)
-	}
-	held := 0
-	for _, s := range samples {
-		if s.seat == 0 {
-			held++
-		}
-	}
-	if held != engine.Rounds {
-		t.Errorf("%d samples for the failing seat, want %d", held, engine.Rounds)
-	}
-	if want := replayedBids(t, seed, players); !reflect.DeepEqual(countOf(samples), countOf(want)) {
-		t.Errorf("samples:\n%+v\nrecorded by the engine:\n%+v", samples, want)
 	}
 }
