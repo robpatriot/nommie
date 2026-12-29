@@ -1,15 +1,8 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Seat, type GameSnapshot } from "../gen/nommie/v1/game_pb";
-import type {
-  DeleteGameRequest,
-  LeaveGameRequest,
-  TakeSeatBackRequest,
-} from "../gen/nommie/v1/game_service_pb";
-import { IntlProvider } from "use-intl";
-import { MESSAGES } from "../i18n/messages";
-import { PlayView } from "../table/PlayView";
+import type { LeaveGameRequest } from "../gen/nommie/v1/game_service_pb";
 import type { User } from "../gen/nommie/v1/user_pb";
 import {
   driveStreams,
@@ -21,13 +14,10 @@ import { settle } from "../test/fakeClock";
 import { aUser, createFakeServer, type ReceivedCall } from "../test/fakeServer";
 import { noFinishedGames } from "../test/finishedGames";
 import {
-  biddingGame,
   cards,
   finishedGame,
   playingGame,
   roundResult,
-  trumpGame,
-  type TableOptions,
   type TrickSpec,
 } from "../test/gameSnapshots";
 import { renderApp, t } from "../test/renderApp";
@@ -125,80 +115,36 @@ function shown() {
     .map(([key]) => key);
 }
 
-const TABLES = [
-  ["bidding", (o: TableOptions) => biddingGame(o)],
-  ["trump choice", (o: TableOptions) => trumpGame(o)],
-  ["play", (o: TableOptions) => playingGame(o)],
-] as const;
-
 describe("the table's actions", () => {
-  describe.each(TABLES)("during %s", (_phase, table) => {
-    it("end the side column with Leave and Delete for the host", async () => {
-      const room = setup();
-      await room.show(table({ viewer: Seat.SEAT_1, hostUserId: 1 }));
-
-      expect(shown()).toEqual(["leave", "delete"]);
-    });
-
-    it("end it with Leave alone for a player who is not the host", async () => {
-      const room = setup();
-      await room.show(table({ viewer: Seat.SEAT_1, hostUserId: 2 }));
-
-      expect(shown()).toEqual(["leave"]);
-    });
-
-    it("end it with Leave and Delete for an admin who is not the host, with no seat", async () => {
-      const room = setup({ user: aUser({ admin: true }) });
-      await room.show(table({ hostUserId: 2 }));
-
-      expect(shown()).toEqual(["leave", "delete"]);
-    });
-
-    it("add Take your seat back when the snapshot allows it", async () => {
-      const room = setup();
-      await room.show(
-        table({
-          awayFrom: Seat.SEAT_1,
-          canTakeSeatBack: true,
-          hostUserId: 2,
-        }),
-      );
-
-      expect(shown()).toEqual(["leave", "seatBack"]);
-    });
-
-    it("leave out Take your seat back when it is not allowed", async () => {
-      const room = setup();
-      await room.show(table({ viewer: Seat.SEAT_1, canTakeSeatBack: false }));
-
-      expect(shown()).not.toContain("seatBack");
-    });
-  });
-
-  it("come under the scores", async () => {
-    const room = setup();
-    await room.show(playingGame({ viewer: Seat.SEAT_1, hostUserId: 1 }));
-
-    const scores = screen.getByRole("table", { name: t("table.scores") });
-    for (const name of Object.values(BUTTONS)) {
-      const found = maybePageButton(name);
-      if (!found) continue;
-      expect(
-        scores.compareDocumentPosition(found) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-        name,
-      ).toBeTruthy();
-    }
-    expect(shown()).toContain("leave");
-  });
-
-  it("show Delete to the host by user id, not by seat", async () => {
-    const room = setup({ user: aUser({ id: 5n }) });
-    await room.show(playingGame({ viewer: Seat.SEAT_1, hostUserId: 5 }));
-    expect(shown()).toContain("delete");
-
-    await room.show(playingGame({ viewer: Seat.SEAT_1, hostUserId: 1 }));
-    expect(shown()).not.toContain("delete");
+  it.each([
+    [
+      "Leave and Delete to the host",
+      false,
+      { viewer: Seat.SEAT_1, hostUserId: 1 },
+      ["leave", "delete"],
+    ],
+    [
+      "Leave alone to another player",
+      false,
+      { viewer: Seat.SEAT_1, hostUserId: 2 },
+      ["leave"],
+    ],
+    [
+      "Leave and Delete to an admin with no seat",
+      true,
+      { hostUserId: 2 },
+      ["leave", "delete"],
+    ],
+    [
+      "Take your seat back to someone who may",
+      false,
+      { awayFrom: Seat.SEAT_1, canTakeSeatBack: true, hostUserId: 2 },
+      ["leave", "seatBack"],
+    ],
+  ] as const)("show %s", async (_what, admin, options, expected) => {
+    const room = setup({ user: aUser({ admin }) });
+    await room.show(playingGame(options));
+    expect(shown()).toEqual(expected);
   });
 
   it("let a viewer with no seat leave by going home, calling nothing", async () => {
@@ -213,93 +159,20 @@ describe("the table's actions", () => {
     expect(notLobby(room.server.received.slice(before))).toEqual([]);
   });
 
-  it("call TakeSeatBack from Take your seat back", async () => {
-    const room = setup();
-    await room.show(
-      biddingGame({ awayFrom: Seat.SEAT_1, canTakeSeatBack: true }),
-    );
-    click(pageButton(BUTTONS.seatBack));
-    await room.settled();
-
-    const calls = room.requests("TakeSeatBack") as TakeSeatBackRequest[];
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.gameId).toBe(7n);
-    expect(calls[0]?.version).toBe(1n);
-  });
-
-  describe("the leave dialog", () => {
-    it.each([
-      ["a game with other players", false, "started"],
-      ["the last player", true, "startedLast"],
-    ] as const)("tells %s what leaving does", async (_n, ends, body) => {
+  it.each([
+    [false, "started"],
+    [true, "startedLast"],
+  ] as const)(
+    "say in the leave dialog what leaving does, deleting the game as %s",
+    async (deletes, body) => {
       const room = setup();
       await room.show(
-        playingGame({ viewer: Seat.SEAT_1, leaveDeletesGame: ends }),
+        playingGame({ viewer: Seat.SEAT_1, leaveDeletesGame: deletes }),
       );
       click(pageButton(BUTTONS.leave));
-
-      expect(
-        screen.getByRole("dialog", { name: t("room.leave.title") }),
-      ).toBeTruthy();
       expect(within(dialog()).getByText(t(`room.leave.${body}`))).toBeTruthy();
-      expect(document.activeElement).toBe(dialogButton(t("room.leave.cancel")));
-    });
-
-    it("follows the latest snapshot while it is open", async () => {
-      const room = setup();
-      await room.show(playingGame({ viewer: Seat.SEAT_1 }));
-      click(pageButton(BUTTONS.leave));
-      expect(within(dialog()).getByText(t("room.leave.started"))).toBeTruthy();
-
-      await room.show(
-        playingGame({ viewer: Seat.SEAT_1, leaveDeletesGame: true }),
-      );
-      expect(
-        within(dialog()).getByText(t("room.leave.startedLast")),
-      ).toBeTruthy();
-    });
-
-    it("calls LeaveGame on confirming, then goes home", async () => {
-      const room = setup();
-      await room.show(playingGame({ viewer: Seat.SEAT_1 }));
-      click(pageButton(BUTTONS.leave));
-      click(dialogButton(t("room.leave.confirm")));
-      await room.settled();
-
-      const calls = room.requests("LeaveGame") as LeaveGameRequest[];
-      expect(calls).toHaveLength(1);
-      expect(calls[0]?.gameId).toBe(7n);
-      expect(room.history.location.pathname).toBe("/");
-    });
-
-    it("is closed by Stay, calling nothing, with the focus back on Leave", async () => {
-      const room = setup();
-      await room.show(playingGame({ viewer: Seat.SEAT_1 }));
-      click(pageButton(BUTTONS.leave));
-      click(dialogButton(t("room.leave.cancel")));
-      await room.settled();
-
-      expect(screen.queryByRole("dialog")).toBeNull();
-      expect(room.requests("LeaveGame")).toHaveLength(0);
-      expect(document.activeElement).toBe(pageButton(BUTTONS.leave));
-    });
-  });
-
-  it("call DeleteGame from the delete dialog, then go home", async () => {
-    const room = setup();
-    await room.show(playingGame({ viewer: Seat.SEAT_1, hostUserId: 1 }));
-    click(pageButton(BUTTONS.delete));
-    expect(
-      screen.getByRole("dialog", { name: t("room.delete.title") }),
-    ).toBeTruthy();
-    click(dialogButton(t("room.delete.confirm")));
-    await room.settled();
-
-    const calls = room.requests("DeleteGame") as DeleteGameRequest[];
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.gameId).toBe(7n);
-    expect(room.history.location.pathname).toBe("/");
-  });
+    },
+  );
 });
 
 const T1: TrickSpec = {
@@ -411,28 +284,5 @@ describe("the table's actions during a hold", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(room.history.location.pathname).toBe("/");
     expect(notLobby(room.server.received.slice(before))).toEqual([]);
-  });
-});
-
-describe("the table gallery's play view, drawn with no actions", () => {
-  it("shows none of the room's buttons", async () => {
-    render(
-      <IntlProvider locale="en-GB" messages={MESSAGES["en-GB"]}>
-        <PlayView
-          snapshot={playingGame({
-            viewer: Seat.SEAT_1,
-            hostUserId: 1,
-            canTakeSeatBack: true,
-          })}
-        />
-      </IntlProvider>,
-    );
-
-    expect(
-      await screen.findByRole("list", { name: t("table.seats") }),
-    ).toBeTruthy();
-    for (const name of Object.values(BUTTONS)) {
-      expect(screen.queryAllByRole("button", { name }), name).toHaveLength(0);
-    }
   });
 });

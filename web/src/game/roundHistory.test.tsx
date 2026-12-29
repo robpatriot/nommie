@@ -131,8 +131,6 @@ const open = () =>
 const dialog = () =>
   screen.getByRole("dialog", { name: t("table.history.title") });
 const noDialog = () => screen.queryByRole("dialog");
-const historyButton = () =>
-  screen.getByRole("button", { name: t("table.history.button") });
 const trumpWords = (trump: string, name: string) =>
   t("table.history.trump", { trump, name });
 
@@ -194,8 +192,6 @@ describe("the round history", () => {
         expect(row.textContent).toContain(fact);
       }
     });
-    expect(trumpWords("none", "Kim")).toBe("No trumps by Kim");
-    expect(trumpWords("hearts", "Sam")).toBe("Hearts by Sam");
   });
 
   it("gives each seat's cell its bid, tricks, result, points and running total, in order (G2)", async () => {
@@ -212,11 +208,11 @@ describe("the round history", () => {
       // The viewer is seat 1, so the columns are seats 1 to 4.
       cells.forEach((cell, i) => {
         const words = [
-          `Bid ${String(round.bids[i])}`,
-          `Won ${String(round.tricks[i])}`,
-          round.made[i] ? "Made bid" : "Missed bid",
+          t("table.bid", { n: round.bids[i] ?? 0 }),
+          t("table.won", { n: round.tricks[i] ?? 0 }),
+          round.made[i] ? t("table.madeBid") : t("table.missedBid"),
           `\\+${String(round.scores[i])}(?!\\d)`,
-          `Total ${String(runningTotal(ALL, i, r))}(?!\\d)`,
+          `${t("table.history.total", { n: runningTotal(ALL, i, r) })}(?!\\d)`,
         ];
         const order = new RegExp(`^${words.join(".*")}`);
         expect(within(row).getAllByRole("cell", { name: order })).toContain(
@@ -270,10 +266,8 @@ describe("the round history", () => {
     // The cells follow the same order: the viewer, seat 3, first.
     const first = within(roundRows()[0] as HTMLElement).getAllByRole("cell");
     [2, 3, 0, 1].forEach((seatIndex, column) => {
-      const bid = String(ROUND_4.bids[seatIndex]);
-      expect(first[column]?.textContent).toMatch(
-        new RegExp(`^Bid ${bid}(?!\\d)`),
-      );
+      const bid = t("table.bid", { n: ROUND_4.bids[seatIndex] ?? 0 });
+      expect(first[column]?.textContent).toMatch(new RegExp(`^${bid}(?!\\d)`));
     });
   });
 
@@ -284,47 +278,6 @@ describe("the round history", () => {
     open();
     expect(within(dialog()).getByText(t("table.history.none"))).toBeTruthy();
     expect(within(dialog()).queryAllByRole("row")).toHaveLength(0);
-  });
-
-  describe("closing (G5)", () => {
-    async function opened() {
-      const room = setup();
-      await room.show(playingWith(ALL));
-      await screen.findByRole("group", { name: t("table.status.label") });
-      open();
-      return room;
-    }
-
-    it("closes on its close button, and the focus returns to History", async () => {
-      await opened();
-      fireEvent.click(
-        within(dialog()).getByRole("button", {
-          name: t("table.history.close"),
-        }),
-      );
-      expect(noDialog()).toBeNull();
-      expect(document.activeElement).toBe(historyButton());
-    });
-
-    it("closes on Escape, and the focus returns to History", async () => {
-      await opened();
-      fireEvent.keyDown(dialog(), { key: "Escape" });
-      expect(noDialog()).toBeNull();
-      expect(document.activeElement).toBe(historyButton());
-    });
-
-    it("closes on a press on the backdrop, and the focus returns to History", async () => {
-      await opened();
-      fireEvent.click(dialog());
-      expect(noDialog()).toBeNull();
-      expect(document.activeElement).toBe(historyButton());
-    });
-
-    it("stays open on a press inside the sheet", async () => {
-      await opened();
-      fireEvent.click(within(dialog()).getByRole("table"));
-      expect(dialog()).toBeTruthy();
-    });
   });
 
   describe("which snapshot it reads (G6)", () => {
@@ -367,14 +320,6 @@ describe("the round history", () => {
         completed,
         lastTrick: LAST,
       });
-
-    it("lists the completed rounds of the latest when up to date", async () => {
-      const room = setup();
-      await room.show(playingWith([ROUND_1, ROUND_2]));
-      await screen.findByRole("group", { name: t("table.status.label") });
-      open();
-      expect(roundRows()).toHaveLength(2);
-    });
 
     it("includes the round that just ended during a round hold, and takes nothing from a snapshot that arrives meanwhile until the hold ends", async () => {
       const room = setup();

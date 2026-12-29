@@ -10,13 +10,7 @@ import {
 import { settle } from "../test/fakeClock";
 import { aUser, createFakeServer } from "../test/fakeServer";
 import { noFinishedGames } from "../test/finishedGames";
-import {
-  biddingGame,
-  finishedGame,
-  playingGame,
-  pregameGame,
-  trumpGame,
-} from "../test/gameSnapshots";
+import { finishedGame, playingGame, pregameGame } from "../test/gameSnapshots";
 import { renderApp, t } from "../test/renderApp";
 
 const CODE = "K7M4";
@@ -68,136 +62,66 @@ async function copy() {
   });
 }
 
-const SETUP = [
-  {
-    name: "a seated host of a locked game",
-    game: () => pregameGame({ viewer: Seat.SEAT_1, joinCode: CODE }),
-    code: CODE,
-  },
-  {
-    name: "a seated guest of a locked game",
-    game: () =>
-      pregameGame({ viewer: Seat.SEAT_1, hostUserId: 2, joinCode: CODE }),
-    code: CODE,
-  },
-  {
-    name: "a seated viewer of a game that is not locked",
-    game: () => pregameGame({ viewer: Seat.SEAT_1 }),
-    code: "",
-  },
-  {
-    name: "a viewer with no seat",
-    game: () => pregameGame({}),
-    code: "",
-  },
-];
-
 describe("the setup screen", () => {
-  it("shows a seated viewer the code of a locked game, and what it is for", async () => {
+  it("shows the code of a locked game to a seated viewer", async () => {
     await shown(pregameGame({ viewer: Seat.SEAT_1, joinCode: CODE }));
-
     expect(screen.getByText(CODE)).toBeTruthy();
     expect(screen.getByText(t("setup.code.description"))).toBeTruthy();
   });
 
-  it.each([
-    ["a seated viewer of a game that is not locked", Seat.SEAT_1],
-    ["a viewer with no seat", undefined],
-  ])("shows %s no code", async (_name, viewer) => {
-    await shown(pregameGame({ viewer }));
-
+  it("shows no code when the game has none to give", async () => {
+    await shown(pregameGame({}));
     expect(screen.queryByText(t("setup.code.description"))).toBeNull();
   });
 
-  it.each(SETUP)("copies the right link for $name", async ({ game, code }) => {
+  it.each([
+    ["with its code, of a locked game", CODE, () => `${link()}?code=${CODE}`],
+    ["without one, of a game that is not locked", "", link],
+  ])("copies the link %s", async (_what, joinCode, expected) => {
     const writeText = clipboard(() => Promise.resolve());
-    await shown(game());
+    await shown(pregameGame({ viewer: Seat.SEAT_1, joinCode }));
     await copy();
-
-    expect(writeText).toHaveBeenCalledExactlyOnceWith(
-      code ? `${link()}?code=${code}` : link(),
-    );
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(expected());
     expect(screen.getByText(t("notice.linkCopied"))).toBeTruthy();
   });
 
-  it.each(SETUP)(
-    "says what to share when copying fails for $name",
-    async ({ game, code }) => {
-      clipboard(() => Promise.reject(new Error("denied")));
-      await shown(game());
-      await copy();
-
-      const notCopied = t("notice.linkNotCopied");
-      const withCode = t("notice.codeNotCopied", { code: CODE });
-      expect(screen.queryByText(withCode) !== null).toBe(code !== "");
-      expect(screen.queryByText(notCopied) !== null).toBe(code === "");
-      expect(screen.queryByText(t("notice.linkCopied"))).toBeNull();
-      if (code) expect(withCode).toContain(code);
-    },
-  );
-});
-
-const TABLE = [
-  { phase: "bidding", game: biddingGame },
-  { phase: "trump selection", game: trumpGame },
-  { phase: "playing", game: playingGame },
-] as const;
-
-describe("the table's actions", () => {
-  describe.each(TABLE)("while $phase", ({ game }) => {
-    it.each([
-      ["a locked game", CODE],
-      ["a game that is not locked", ""],
-    ])("copy the link for a seated viewer of %s", async (_name, joinCode) => {
-      const writeText = clipboard(() => Promise.resolve());
-      await shown(game({ viewer: Seat.SEAT_1, joinCode }));
-      // The code is in the link alone at the table.
-      expect(screen.queryByText(CODE)).toBeNull();
-      await copy();
-
-      expect(writeText).toHaveBeenCalledExactlyOnceWith(
-        joinCode ? `${link()}?code=${joinCode}` : link(),
-      );
-      expect(screen.getByText(t("notice.linkCopied"))).toBeTruthy();
-    });
-
-    it.each([
-      ["a locked game", CODE],
-      ["a game that is not locked", ""],
-    ])(
-      "say what to share when copying fails for %s",
-      async (_name, joinCode) => {
-        clipboard(() => Promise.reject(new Error("denied")));
-        await shown(game({ viewer: Seat.SEAT_1, joinCode }));
-        await copy();
-
-        expect(
-          screen.getByText(
-            joinCode
-              ? t("notice.codeNotCopied", { code: joinCode })
-              : t("notice.linkNotCopied"),
-          ),
-        ).toBeTruthy();
-      },
-    );
-
-    it("offer no link to a viewer with no seat", async () => {
-      await shown(game({}));
-
-      expect(screen.getByRole("list", { name: t("table.seats") })).toBeTruthy();
-      expect(copyButton()).toBeNull();
-    });
+  it.each([
+    ["the code of a locked game", CODE],
+    ["the address of a game that is not locked", ""],
+  ])("says to share %s when copying fails", async (_what, joinCode) => {
+    clipboard(() => Promise.reject(new Error("denied")));
+    await shown(pregameGame({ viewer: Seat.SEAT_1, joinCode }));
+    await copy();
+    expect(
+      screen.getByText(
+        joinCode
+          ? t("notice.codeNotCopied", { code: joinCode })
+          : t("notice.linkNotCopied"),
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(t("notice.linkCopied"))).toBeNull();
   });
 });
 
-describe("Game Over", () => {
-  it.each([
-    ["a seated viewer", Seat.SEAT_1],
-    ["a viewer with no seat", undefined],
-  ])("offers %s no invite link", async (_name, viewer) => {
-    await shown(finishedGame({ viewer }));
+describe("the table", () => {
+  it("copies the same link for a seated viewer", async () => {
+    const writeText = clipboard(() => Promise.resolve());
+    await shown(playingGame({ viewer: Seat.SEAT_1, joinCode: CODE }));
+    // The code is in the link alone at the table.
+    expect(screen.queryByText(CODE)).toBeNull();
+    await copy();
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(`${link()}?code=${CODE}`);
+  });
 
-    expect(screen.getByText(t("gameOver.kicker"))).toBeTruthy();
+  it("offers no link to a viewer with no seat", async () => {
+    await shown(playingGame({}));
+    expect(screen.getByRole("list", { name: t("table.seats") })).toBeTruthy();
     expect(copyButton()).toBeNull();
   });
+});
+
+it("offers no link once the game is over", async () => {
+  await shown(finishedGame({ viewer: Seat.SEAT_1 }));
+  expect(screen.getByText(t("gameOver.kicker"))).toBeTruthy();
+  expect(copyButton()).toBeNull();
 });

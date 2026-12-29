@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
-import { act, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, screen } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
 import { Seat, type GameSnapshot } from "../gen/nommie/v1/game_pb";
 import { handSuit } from "../table/cards";
 import { rankKey } from "../table/PlayingCard";
-import type { Size } from "../table/layout";
 import {
   driveStreams,
   type GameStreams,
@@ -80,13 +79,13 @@ function drawnNames(): Element[] {
 
 const HAND = "7C 9D";
 
-/** Each seat has a card down, the viewer's included. */
+/** Three cards down, the viewer's among them. */
 const inPlay = () =>
   playingGame({
     seats: TABLE(),
     viewer: Seat.SEAT_1,
     leader: Seat.SEAT_1,
-    plays: cards("2H 3H 4H"),
+    plays: cards("2S 3S 4S"),
     toAct: Seat.SEAT_4,
     hand: cards(HAND),
   });
@@ -106,104 +105,37 @@ const completedTrick = () =>
     hand: cards(HAND),
   });
 
-const LAYOUTS: readonly [string, Size, boolean][] = [
-  ["a narrow table", { width: 375, height: 640 }, true],
-  ["a wide table", { width: 1024, height: 700 }, false],
-];
+it("a trick's cards are named with their players, and the winner's as winning", async () => {
+  const show = setup();
+  await show(inPlay());
+  await screen.findByRole("group", { name: t("table.status.label") });
+  expect(labelsIn(trick())).toEqual(
+    [
+      by(name("2S"), t("table.you")),
+      by(name("3S"), "Bruno"),
+      by(name("4S"), "Kim"),
+    ].sort(),
+  );
 
-describe.each(LAYOUTS)(
-  "the names of the trick's cards on %s",
-  (_, size, drawn) => {
-    it("name each card with its player, and the viewer's with you (16)", async () => {
-      setObservedSize(size);
-      const show = setup();
-      await show(inPlay());
-      await screen.findByRole("group", { name: t("table.status.label") });
+  await show(completedTrick());
+  expect(labelsIn(trick())).toEqual(
+    [
+      by(name("2S"), t("table.you")),
+      by(name("3S"), "Bruno"),
+      by(winning("4S"), "Kim"),
+      by(name("5S"), "Dario"),
+    ].sort(),
+  );
+});
 
-      expect(labelsIn(trick())).toEqual(
-        [
-          by(name("2H"), t("table.you")),
-          by(name("3H"), "Bruno"),
-          by(name("4H"), "Kim"),
-        ].sort(),
-      );
-      expect(by(name("4H"), "Kim")).toBe("Four of hearts, Kim");
-    });
+it("a name drawn under a card on a narrow table is not heard again", async () => {
+  setObservedSize({ width: 375, height: 640 });
+  const show = setup();
+  await show(inPlay());
+  await screen.findByRole("group", { name: t("table.status.label") });
 
-    it("say the winner between the card and its player (16)", async () => {
-      setObservedSize(size);
-      const show = setup();
-      await show(
-        playingGame({
-          seats: TABLE(),
-          viewer: Seat.SEAT_1,
-          leader: Seat.SEAT_1,
-          plays: cards("2S 3S 4S"),
-          toAct: Seat.SEAT_4,
-          hand: cards(HAND),
-        }),
-      );
-      await screen.findByRole("group", { name: t("table.status.label") });
-      await show(completedTrick());
-
-      expect(labelsIn(trick())).toEqual(
-        [
-          by(name("2S"), t("table.you")),
-          by(name("3S"), "Bruno"),
-          by(winning("4S"), "Kim"),
-          by(name("5S"), "Dario"),
-        ].sort(),
-      );
-      expect(by(winning("4S"), "Kim")).toBe(
-        "Four of spades, winning card, Kim",
-      );
-    });
-
-    it("keep any name drawn under a card from being heard again (17)", async () => {
-      setObservedSize(size);
-      const show = setup();
-      await show(inPlay());
-      await screen.findByRole("group", { name: t("table.status.label") });
-
-      // That the layout is the one this case is for.
-      expect(drawnNames().length > 0).toBe(drawn);
-      for (const each of drawnNames()) {
-        expect(each.closest('[aria-hidden="true"]')).not.toBeNull();
-      }
-    });
-
-    it("keep the hand's cards' names as they are (17)", async () => {
-      setObservedSize(size);
-      const show = setup();
-      await show(inPlay());
-      await screen.findByRole("group", { name: t("table.status.label") });
-
-      const hand = screen.getByRole("list", { name: t("table.hand") });
-      expect(labelsIn(hand)).toEqual([name("7C"), name("9D")].sort());
-    });
-  },
-);
-
-describe("the cards of the last trick (17)", () => {
-  it("keep their names, with no player in them", async () => {
-    // Wide enough for the side column that holds the last trick.
-    setObservedSize({ width: 1024, height: 700 });
-    const show = setup();
-    await show(completedTrick());
-    await screen.findByRole("group", { name: t("table.status.label") });
-
-    const panel = screen.getByRole("region", {
-      name: t("table.lastTrick.title"),
-    });
-    const found = within(panel)
-      .getAllByRole("img")
-      .map((each) => each.getAttribute("aria-label") ?? "")
-      .filter((label) => label !== "");
-    for (const of of ["2S", "3S", "4S", "5S"]) {
-      expect(
-        found.some((label) => label === name(of) || label === winning(of)),
-        of,
-      ).toBe(true);
-    }
-  });
+  expect(drawnNames()).toHaveLength(3);
+  for (const each of drawnNames()) {
+    expect(each.closest('[aria-hidden="true"]')).not.toBeNull();
+  }
 });

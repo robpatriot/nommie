@@ -195,18 +195,6 @@ describe("after a room action (criterion 19)", () => {
     expect(document.activeElement).toBe(ready);
   });
 
-  it("stays on Add AI player while seats are free", async () => {
-    const room = setup();
-    await room.show(host());
-    const add = button(t("setup.ai.add"));
-    use(add);
-    loseToDisabled(add);
-
-    await room.done(host({ seats: [SAM, BOT(), null, null] }));
-
-    expect(document.activeElement).toBe(button(t("setup.ai.add")));
-  });
-
   it("goes to the game's name after the last free seat is filled", async () => {
     const room = setup();
     await room.show(host({ seats: [SAM, KIM, BOT(), null] }));
@@ -218,110 +206,6 @@ describe("after a room action (criterion 19)", () => {
 
     expect(button(t("setup.ai.add")).disabled).toBe(true);
     expect(document.activeElement).toBe(heading());
-  });
-
-  it("goes to the game's name after an AI player is removed", async () => {
-    const room = setup();
-    await room.show(host({ seats: [SAM, BOT(), BOT2(), null] }));
-    const remove = button(t("setup.ai.remove", { n: 2 }));
-    use(remove);
-    loseToDisabled(remove);
-
-    await room.done(host({ seats: [SAM, null, BOT2(), null] }));
-
-    expect(document.activeElement).toBe(heading());
-  });
-
-  it("goes to the game's name after a free seat is taken", async () => {
-    const room = setup();
-    await room.show(
-      pregameGame({ seats: [KIM, null, null, null], hostUserId: 2 }),
-    );
-    const take = button(t("setup.join.free"));
-    use(take);
-    loseToDisabled(take);
-
-    await room.done(
-      pregameGame({
-        seats: [KIM, SAM, null, null],
-        hostUserId: 2,
-        viewer: Seat.SEAT_2,
-      }),
-    );
-
-    expect(document.activeElement).toBe(heading());
-  });
-
-  it("gives an AI seat's menu the focus again after a change of player", async () => {
-    const room = setup();
-    await room.show(host({ seats: [SAM, BOT(), null, null] }));
-    const menu = screen.getByRole<HTMLSelectElement>("combobox", {
-      name: t("setup.ai.player.label", { n: 2 }),
-    });
-    act(() => {
-      menu.focus();
-    });
-    fireEvent.change(menu, { target: { value: "random" } });
-    expect(menu.disabled).toBe(true);
-    // As for a button: a browser takes the focus from a disabled control.
-    act(() => {
-      menu.disabled = false;
-      menu.blur();
-      menu.disabled = true;
-    });
-    expect(document.activeElement).toBe(document.body);
-
-    await room.done(
-      host({
-        seats: [SAM, ai(undefined, { personality: "random" }), null, null],
-      }),
-    );
-
-    expect(document.activeElement).toBe(
-      screen.getByRole("combobox", {
-        name: t("setup.ai.player.label", { n: 2 }),
-      }),
-    );
-  });
-
-  it("gives Rename game the focus after its dialog's action ends", async () => {
-    const room = setup();
-    await room.show(host());
-    const tile = () => button(t("setup.actions.rename"));
-    use(tile());
-    const dialog = screen.getByRole("dialog", { name: t("room.rename.title") });
-    const field = within(dialog).getByLabelText(t("room.rename.name"));
-    fireEvent.change(field, { target: { value: "New name" } });
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: t("room.rename.save") }),
-    );
-
-    const renamed = host();
-    renamed.name = "New name";
-    await room.done(renamed);
-
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.activeElement).toBe(tile());
-  });
-
-  it("gives Delete game the focus when deleting is refused", async () => {
-    const room = setup();
-    await room.show(host());
-    const tile = () => button(t("room.delete.button"));
-    use(tile());
-    const dialog = screen.getByRole("dialog", { name: t("room.delete.title") });
-    const confirm = within(dialog).getByRole<HTMLButtonElement>("button", {
-      name: t("room.delete.confirm"),
-    });
-    act(() => {
-      confirm.focus();
-    });
-    fireEvent.click(confirm);
-
-    await room.refused();
-
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.activeElement).toBe(tile());
   });
 
   it("gives Delete game the focus when its dialog was cancelled before the refusal", async () => {
@@ -381,21 +265,5 @@ describe("after a room action (criterion 19)", () => {
     await room.done(host({ ready: [Seat.SEAT_1] }));
 
     expect(document.activeElement).toBe(invite);
-  });
-
-  it("leaves focus put outside the room during the action (21)", async () => {
-    const room = setup();
-    await room.show(host());
-    const ready = button(t("setup.ready.mark"));
-    use(ready);
-    loseToDisabled(ready);
-    const account = button(t("header.account.menu", { name: "Ada" }));
-    act(() => {
-      account.focus();
-    });
-
-    await room.done(host({ ready: [Seat.SEAT_1] }));
-
-    expect(document.activeElement).toBe(account);
   });
 });

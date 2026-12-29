@@ -19,10 +19,8 @@ import {
 } from "../test/drivenStreams";
 import { aUser, createFakeServer, serverError } from "../test/fakeServer";
 import {
-  ai,
   biddingGame,
   cards,
-  human,
   playingGame,
   pregameGame,
 } from "../test/gameSnapshots";
@@ -67,15 +65,6 @@ function label(card: Card): string {
   });
 }
 
-function seat(name: string) {
-  const seats = screen.getByRole("list", { name: t("table.seats") });
-  const found = within(seats)
-    .getAllByRole("listitem")
-    .find((item) => item.textContent.startsWith(name));
-  if (!found) throw new Error(`no seat for ${name}`);
-  return found;
-}
-
 function handLabels(): (string | null)[] {
   const hand = screen.getByRole("list", { name: t("table.hand") });
   return within(hand)
@@ -101,87 +90,20 @@ describe("the game room", () => {
   });
 
   it("says whose turn it is", async () => {
+    const who = { who: (chunks: string) => chunks };
     const room = setup();
     await room.show(biddingGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_2 }));
-    const plain = { who: (chunks: string) => chunks };
-    expect(
-      (await screen.findByRole("group", { name: t("table.status.label") }))
-        .textContent,
-    ).toBe(
-      `${t("table.status.phase", { phase: "bidding" })} ${t.markup("table.status.turn", { ...plain, name: "HAL" })}`,
+    const status = await screen.findByRole("group", {
+      name: t("table.status.label"),
+    });
+    expect(status.textContent).toBe(
+      `${t("table.status.phase", { phase: "bidding" })} ${t.markup("table.status.turn", { ...who, name: "HAL" })}`,
     );
 
     await room.show(playingGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_1 }));
-    expect(
-      screen.getByRole("group", { name: t("table.status.label") }).textContent,
-    ).toBe(
-      `${t("table.status.phase", { phase: "playing" })} ${t.markup("table.status.yourTurn", plain)}`,
+    expect(status.textContent).toBe(
+      `${t("table.status.phase", { phase: "playing" })} ${t.markup("table.status.yourTurn", who)}`,
     );
-  });
-
-  it("names every seat, and marks the viewer, the AI players and the dealer", async () => {
-    const room = setup();
-    await room.show(
-      biddingGame({
-        viewer: Seat.SEAT_3,
-        seats: [
-          human(1, "Sam"),
-          ai(undefined, { displayName: "Bruno" }),
-          human(3, "Kim"),
-          ai("Sam", { displayName: "Dario" }),
-        ],
-        dealer: Seat.SEAT_2,
-      }),
-    );
-    await screen.findByRole("group", { name: t("table.status.label") });
-
-    expect(seat("Kim").textContent).toContain(t("table.you"));
-    expect(seat("Bruno").textContent).toContain(t("table.ai"));
-    expect(seat("Bruno").textContent).toContain(t("table.dealerShort"));
-    expect(seat("Dario").textContent).toContain(t("table.ai"));
-    expect(seat("Sam").textContent).not.toContain(t("table.ai"));
-    expect(seat("Sam").textContent).not.toContain(t("table.you"));
-  });
-
-  it("names a stand-in by its own name, and says whom it stands in for in the scores and on hover", async () => {
-    const room = setup();
-    await room.show(
-      biddingGame({
-        viewer: Seat.SEAT_3,
-        seats: [
-          human(1, "Sam"),
-          ai(undefined, { displayName: "Bruno", major: 2, minor: 0 }),
-          human(3, "Kim"),
-          ai("Sam", { displayName: "Dario", major: 2, minor: 0 }),
-        ],
-      }),
-    );
-    await screen.findByRole("group", { name: t("table.status.label") });
-
-    const scores = within(
-      await screen.findByRole("table", { name: t("table.scores") }),
-    );
-    expect(
-      scores.getByText("Reckoner 2.0 · standing in for Sam (2)"),
-    ).toBeTruthy();
-    expect(scores.getByText("Reckoner 2.0")).toBeTruthy();
-    expect(within(seat("Dario")).getByText("Dario").getAttribute("title")).toBe(
-      "Standing in for Sam (2)",
-    );
-    expect(
-      within(seat("Bruno")).getByText("Bruno").getAttribute("title"),
-    ).toBeNull();
-  });
-
-  it("shows each seat's bid for this round once it is made", async () => {
-    const room = setup();
-    await room.show(
-      biddingGame({ viewer: Seat.SEAT_1, bids: [[Seat.SEAT_2, 4]] }),
-    );
-    await screen.findByRole("group", { name: t("table.status.label") });
-
-    expect(seat("HAL").textContent).toContain(t("table.bid", { n: 4 }));
-    expect(seat("Kim").textContent).not.toMatch(/\d/);
   });
 
   it("shows the bids and the trump in the trick area's pills, and in full with the dealer and round in the side card", async () => {
@@ -264,27 +186,6 @@ describe("the game room", () => {
     ]);
   });
 
-  it("gives each seat's bid its position only where the table is a cross", async () => {
-    const word = (position: string) => t("table.panel.position", { position });
-    setObservedSize({ width: 375, height: 640 });
-    const phone = setup();
-    await phone.show(biddingGame({ viewer: Seat.SEAT_1 }));
-    const stacked = await screen.findByRole("region", {
-      name: t("table.panel.bidding.title"),
-    });
-    expect(within(stacked).getByText(t("table.panel.tableBids"))).toBeTruthy();
-    expect(within(stacked).queryByText(word("left"))).toBeNull();
-    phone.unmount();
-
-    setObservedSize({ width: 1024, height: 700 });
-    const desktop = setup();
-    await desktop.show(biddingGame({ viewer: Seat.SEAT_1 }));
-    const cross = await screen.findByRole("region", {
-      name: t("table.panel.bidding.title"),
-    });
-    expect(within(cross).getByText(word("left"))).toBeTruthy();
-  });
-
   it("keeps a hand's two rows as it is played, until the next round", async () => {
     setObservedSize({ width: 375, height: 640 });
     const room = setup();
@@ -310,28 +211,6 @@ describe("the game room", () => {
     );
   });
 
-  it("draws the table once a game can be shown, after one that could not", async () => {
-    const room = setup();
-    const partial = biddingGame({ viewer: Seat.SEAT_1 });
-    if (partial.state.case === "bidding") partial.state.value.game = undefined;
-    await room.show(partial);
-    expect(screen.queryByRole("list", { name: t("table.seats") })).toBeNull();
-
-    await room.show(biddingGame({ viewer: Seat.SEAT_1 }));
-    await screen.findByRole("list", { name: t("table.seats") });
-  });
-
-  it("shows the scores beside the table", async () => {
-    const room = setup();
-    await room.show(
-      playingGame({ viewer: Seat.SEAT_1, totals: [12, 7, 0, 23] }),
-    );
-    const scores = await screen.findByRole("table", {
-      name: t("table.scores"),
-    });
-    expect(within(scores).getByText("23")).toBeTruthy();
-  });
-
   it("shows the setup screen in place of the table for a pregame", async () => {
     const room = setup();
     await room.show(pregameGame({ viewer: Seat.SEAT_1 }));
@@ -339,20 +218,17 @@ describe("the game room", () => {
     expect(screen.queryByRole("list", { name: t("table.seats") })).toBeNull();
   });
 
-  it.each([
-    ["unknown", { case: undefined }],
-    ["unknown", { case: "finished", value: {} }],
-  ] as const)(
-    "shows the %s message in place of the table",
-    async (text, state) => {
-      const room = setup();
-      await room.show(create(GameSnapshotSchema, { gameId: 7n, state }));
-      await screen.findByText(t(`game.${text}.body`));
-      expect(screen.queryByRole("list", { name: t("table.seats") })).toBeNull();
-    },
-  );
+  it("says when it cannot show the game's state, with a link to the lobby", async () => {
+    const room = setup();
+    await room.show(create(GameSnapshotSchema, { gameId: 7n }));
+    await screen.findByText(t("game.unknown.body"));
+    expect(screen.queryByRole("list", { name: t("table.seats") })).toBeNull();
+    expect(
+      screen.getByRole("link", { name: t("game.lobby") }).getAttribute("href"),
+    ).toBe("/");
+  });
 
-  it("says when the game does not exist", async () => {
+  it("says when the game does not exist, with a link to the lobby", async () => {
     const room = setup();
     await room.opened();
     await act(async () => {
@@ -360,6 +236,21 @@ describe("the game room", () => {
       await Promise.resolve();
     });
     await screen.findByText(t("game.notFound.body"));
+    expect(
+      screen.getByRole("link", { name: t("game.lobby") }).getAttribute("href"),
+    ).toBe("/");
+  });
+
+  it("describes the delete button by its warning", async () => {
+    const room = setup();
+    await room.show(pregameGame({ viewer: Seat.SEAT_1 }));
+    const button = await screen.findByRole("button", {
+      name: t("room.delete.button"),
+    });
+    const id = button.getAttribute("aria-describedby") ?? "";
+    expect(document.getElementById(id)?.textContent).toBe(
+      t("room.delete.kicker"),
+    );
   });
 
   it("sends the viewer home with a notice when the game is deleted", async () => {

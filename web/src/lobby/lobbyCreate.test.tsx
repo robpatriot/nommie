@@ -79,8 +79,6 @@ async function setup(...answers: Answer[]) {
   };
 }
 
-type Setup = Awaited<ReturnType<typeof setup>>;
-
 const pageButton = () => {
   const found = screen
     .getAllByRole<HTMLButtonElement>("button", { name: t("lobby.create") })
@@ -118,33 +116,6 @@ const submitForm = () => {
 const closed = () => screen.queryByRole("dialog") === null;
 
 describe("the Create game dialog", () => {
-  describe("opening", () => {
-    it("shows a dialog titled Name your game, with its kicker, description, field, helper and buttons", async () => {
-      await setup();
-      expect(closed()).toBe(true);
-      open();
-
-      const shown = within(dialog());
-      expect(
-        shown.getByRole("heading", { name: t("lobby.createDialog.title") }),
-      ).toBeTruthy();
-      expect(shown.getByText(t("lobby.createDialog.kicker"))).toBeTruthy();
-      expect(shown.getByText(t("lobby.createDialog.description"))).toBeTruthy();
-      expect(shown.getByText(t("lobby.createDialog.helper"))).toBeTruthy();
-      expect(field().type).toBe("text");
-      expect(field().value).toBe("");
-      expect(field().getAttribute("placeholder") ?? "").toBe("");
-      expect(cancel()).toBeTruthy();
-      expect(submit().textContent).toBe(t("lobby.createDialog.create"));
-    });
-
-    it("puts the focus in the field", async () => {
-      await setup();
-      open();
-      expect(document.activeElement).toBe(field());
-    });
-  });
-
   describe("submitting", () => {
     it("calls CreateGame once with the name exactly as typed", async () => {
       const s = await setup();
@@ -156,79 +127,22 @@ describe("the Create game dialog", () => {
       expect(s.created()[0]?.name).toBe("  Friday  night ");
     });
 
-    it("sends an empty name as it is", async () => {
-      const s = await setup();
-      open();
-      submitForm();
-      await s.settled();
-      expect(s.created()).toHaveLength(1);
-      expect(s.created()[0]?.name).toBe("");
-    });
-
-    it("sends by the Create game button too", async () => {
-      const s = await setup();
-      open();
-      type("Table");
-      fireEvent.click(submit());
-      await s.settled();
-      expect(s.created().map((r) => r.name)).toEqual(["Table"]);
-    });
-
-    describe("while the call is out", () => {
-      async function pending() {
-        const call = deferred();
-        const s = await setup(() => call.promise);
-        open();
-        type("Table");
-        submitForm();
-        await s.settled();
-        return { s, call };
-      }
-
-      it("reads Creating… on a disabled submit button, and disables Cancel", async () => {
-        await pending();
-        expect(submit().textContent).toBe(t("lobby.createDialog.creating"));
-        expect(submit().disabled).toBe(true);
-        expect(cancel().disabled).toBe(true);
-      });
-
-      it("calls once however often the form is submitted", async () => {
-        const { s } = await pending();
-        submitForm();
-        submitForm();
-        fireEvent.click(submit());
-        await s.settled();
-        expect(s.created()).toHaveLength(1);
-      });
-
-      it("is not dismissed by Escape or a press on the backdrop", async () => {
-        const { s } = await pending();
-        fireEvent.keyDown(dialog(), { key: "Escape" });
-        fireEvent.click(dialog());
-        fireEvent.click(cancel());
-        await s.settled();
-        expect(closed()).toBe(false);
-        expect(submit().textContent).toBe(t("lobby.createDialog.creating"));
-      });
-    });
-  });
-
-  describe("on success", () => {
-    it("goes to the new game's page", async () => {
-      const s = await setup(() => ({ gameId: 42n }));
-      open();
-      submitForm();
-      await s.settled();
-      expect(s.history.location.pathname).toBe("/games/42");
-    });
-
-    it("goes to the page of whichever game the server made", async () => {
+    it("calls once, and cannot be dismissed, while the call is out, and then goes to the new game", async () => {
       const call = deferred();
       const s = await setup(() => call.promise);
       open();
       submitForm();
       await s.settled();
-      expect(s.history.location.pathname).toBe("/");
+      expect(submit().disabled).toBe(true);
+      expect(cancel().disabled).toBe(true);
+
+      submitForm();
+      fireEvent.keyDown(dialog(), { key: "Escape" });
+      fireEvent.click(dialog());
+      await s.settled();
+      expect(closed()).toBe(false);
+      expect(s.created()).toHaveLength(1);
+
       await act(async () => {
         call.resolve(9007199254740993n);
         await settle();
@@ -251,27 +165,15 @@ describe("the Create game dialog", () => {
       return s;
     }
 
-    it("keeps the dialog open with the name as typed, and shows the error inside it", async () => {
+    it("keeps the dialog open with the name as typed, and shows the error inside it alone", async () => {
       await failed();
       expect(closed()).toBe(false);
       expect(field().value).toBe("Table");
-      const alert = within(dialog()).getByRole("alert");
+      // The only alert on the page: no toast is raised too.
+      const alert = screen.getByRole("alert");
+      expect(dialog().contains(alert)).toBe(true);
       expect(alert.textContent).toContain(t("errors.INTERNAL"));
       expect(alert.textContent).toContain(TRACE_ID);
-    });
-
-    it("raises no toast", async () => {
-      await failed();
-      const alerts = screen.getAllByRole("alert");
-      expect(alerts).toHaveLength(1);
-      expect(dialog().contains(alerts[0] ?? null)).toBe(true);
-    });
-
-    it("works both buttons again", async () => {
-      await failed();
-      expect(submit().disabled).toBe(false);
-      expect(submit().textContent).toBe(t("lobby.createDialog.create"));
-      expect(cancel().disabled).toBe(false);
     });
 
     it("removes the error at the next submit, and succeeds", async () => {
@@ -291,17 +193,6 @@ describe("the Create game dialog", () => {
       expect(s.history.location.pathname).toBe("/games/42");
     });
 
-    it("shows a failed second try's error too", async () => {
-      const s = await setup(refuse, refuse);
-      open();
-      submitForm();
-      await s.settled();
-      submitForm();
-      await s.settled();
-      expect(within(dialog()).getAllByRole("alert")).toHaveLength(1);
-      expect(s.created()).toHaveLength(2);
-    });
-
     it("shows nothing in the dialog for UNAUTHENTICATED, which the session handles", async () => {
       const s = await setup(() => {
         throw serverError(ErrorCode.UNAUTHENTICATED);
@@ -314,48 +205,22 @@ describe("the Create game dialog", () => {
     });
   });
 
-  describe("closing", () => {
-    const ways: readonly [string, (s: Setup) => void][] = [
-      ["Cancel", () => fireEvent.click(cancel())],
-      ["Escape", () => fireEvent.keyDown(dialog(), { key: "Escape" })],
-      ["a press on the backdrop", () => fireEvent.click(dialog())],
-    ];
+  it("is empty, with no error, when opened again after a failure", async () => {
+    const s = await setup(() => {
+      throw serverError(ErrorCode.INTERNAL, {}, TRACE_ID);
+    });
+    open();
+    type("Table");
+    submitForm();
+    await s.settled();
+    expect(within(dialog()).queryByRole("alert")).toBeTruthy();
 
-    it.each(ways)(
-      "by %s closes it, calls nothing and returns the focus to Create game",
-      async (_way, close) => {
-        const s = await setup();
-        open();
-        type("Table");
-        close(s);
-        await s.settled();
-        expect(closed()).toBe(true);
-        expect(s.created()).toHaveLength(0);
-        expect(document.activeElement).toBe(pageButton());
-      },
-    );
+    fireEvent.click(cancel());
+    await s.settled();
+    expect(closed()).toBe(true);
 
-    it.each(ways)(
-      "by %s leaves nothing behind: opened again it has an empty field and no error",
-      async (_way, close) => {
-        const s = await setup(() => {
-          throw serverError(ErrorCode.INTERNAL, {}, TRACE_ID);
-        });
-        open();
-        type("Table");
-        submitForm();
-        await s.settled();
-        expect(within(dialog()).queryByRole("alert")).toBeTruthy();
-
-        close(s);
-        await s.settled();
-        expect(closed()).toBe(true);
-
-        open();
-        expect(field().value).toBe("");
-        expect(within(dialog()).queryByRole("alert")).toBeNull();
-        expect(document.activeElement).toBe(field());
-      },
-    );
+    open();
+    expect(field().value).toBe("");
+    expect(within(dialog()).queryByRole("alert")).toBeNull();
   });
 });

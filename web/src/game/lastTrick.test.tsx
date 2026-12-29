@@ -113,14 +113,6 @@ function playing(
 }
 
 describe("the Last trick panel", () => {
-  it("is at the head of the side column while a round is played (L1)", async () => {
-    const room = setup();
-    await room.show(playing([FIRST]));
-    await screen.findByRole("group", { name: t("table.status.label") });
-    const shown = panel();
-    expect(shown.parentElement?.firstElementChild).toBe(shown);
-  });
-
   it("is not shown while a round is bid or awaits its trump (L1)", async () => {
     const room = setup();
     await room.show(biddingGame({ viewer: Seat.SEAT_1 }));
@@ -174,15 +166,6 @@ describe("the Last trick panel", () => {
 
     await room.pass(2000);
     expect(entries().map((entry) => entry.card)).toContain(winning("QH"));
-  });
-
-  it("says no trick completed when the held trick is the round's first (L3)", async () => {
-    const room = setup();
-    await room.show(playing([]));
-    await screen.findByRole("group", { name: t("table.status.label") });
-    await room.show(playing([FIRST]));
-    expect(within(panel()).getByText(t("table.lastTrick.none"))).toBeTruthy();
-    expect(within(panel()).queryAllByRole("listitem")).toHaveLength(0);
   });
 
   it("shows the trick before the round's last during a round hold, though the latest is a bid (L4)", async () => {

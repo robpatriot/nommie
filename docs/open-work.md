@@ -20,16 +20,15 @@ another covers it, plant the fault and see the other catch it.
 | Area, in order | Test lines | Target |
 |---|---|---|
 | `internal/deployscripts` | 23,400 | 10,000 |
-| The front end: `game`, `lobby` | 16,900 | 10,000 |
 | The front end: `app`, `table`, `live`, `api` and the small folders | 12,200 | 8,000 |
 
 The targets are estimates made without reading the tests, and stand until
 each area is read. They are likely to be too low: `internal/api` and
 `internal/gameservice`, cut by the rule, keep three quarters of their lines,
 not the half once estimated, and `internal/stagingcheck` two thirds. The front
-end's other folders, cut by the rule, keep half. The rule decides what goes,
-not the target. The rest, some 38,000 lines, is left as it is until these are
-done.
+end's folders cut by the rule keep between half and three fifths. The rule
+decides what goes, not the target. The rest, some 38,000 lines, is left as it
+is until these are done.
 
 In the front end's folders still to cut, the tests of connecting again, missed
 updates and a move that is out are kept in full, as are those of signing out
