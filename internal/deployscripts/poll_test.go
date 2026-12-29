@@ -1,7 +1,9 @@
 package deployscripts_test
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -537,7 +539,16 @@ type background struct {
 	done   chan struct{}
 }
 
-// startPoll starts deploy/scripts/poll for the environment without --once.
+// startPoll starts deploy/scripts/poll for the environment without --once. When
+// the test ends, the script and every process it started are ended before the
+// stage's folders are removed: one still running would write to them meanwhile.
+//
+// The script has a process group of its own, which is killed. That misses a
+// command run through timeout, which moves to another group, so the script also
+// inherits the write end of a pipe that nothing writes to. Whatever it starts
+// inherits that end too, and the pipe closes once the last of them has ended.
+// Waiting for the group to empty would not do: it also counts killed processes
+// that process 1 has yet to collect.
 func (p *pollStage) startPoll(t *testing.T, extra ...string) *background {
 	t.Helper()
 	dir := t.TempDir()
@@ -550,13 +561,21 @@ func (p *pollStage) startPoll(t *testing.T, extra ...string) *background {
 	if err != nil {
 		t.Fatal(err)
 	}
+	alive, held, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
 	cmd, err := start(func() *exec.Cmd {
 		cmd := exec.Command(filepath.Join(p.deploy, "scripts", "poll"), plEnv)
 		cmd.Dir = p.root
 		cmd.Env = p.env(extra...)
 		cmd.Stdout, cmd.Stderr = stdout, errFile
+		cmd.ExtraFiles = []*os.File{held}
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 		return cmd
 	})
+	// The test's own copy would keep the pipe open.
+	_ = held.Close()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -566,11 +585,14 @@ func (p *pollStage) startPoll(t *testing.T, extra ...string) *background {
 		close(b.done)
 	}()
 	t.Cleanup(func() {
-		_ = cmd.Process.Signal(syscall.SIGKILL)
-		select {
-		case <-b.done:
-		case <-time.After(10 * time.Second):
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		_ = alive.SetReadDeadline(time.Now().Add(10 * time.Second))
+		if _, err := alive.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
+			t.Errorf("a process the poller started was still running 10s after the kill: %v", err)
+		} else {
+			<-b.done
 		}
+		_ = alive.Close()
 		_ = stdout.Close()
 		_ = errFile.Close()
 	})
