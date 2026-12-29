@@ -62,19 +62,12 @@ value" in `docs/operator-guide.md` says how.
 round and a person's game. Open points: what the leaderboard ranks
 by, and how many games a person needs to be in either.
 
-### What a review of the front end found
+### The table on a phone
 
-In this order, each a unit of its own:
-
-- **Load only the chosen language's messages:** about 49 KB less, compressed,
-  for a page in en-GB. It needs a design for what shows while a language loads
-  and when it fails to. The approach to weigh first keeps en-GB in the page as
-  the fallback and fetches the other four as files, which is about 37 KB less
-  for a page in another language.
-- **The table on a phone, last.** In Chromium's emulation at 390 by 664, with
-  a 13-card hand, bidding scrolls the table and shows 6 cards whole, and on
-  the first turn to play neither the trick nor the Play button is on screen.
-  Nobody has reported it: check it on a real phone before designing anything.
+In Chromium's emulation at 390 by 664, with a 13-card hand, bidding scrolls
+the table and shows 6 cards whole, and on the first turn to play neither the
+trick nor the Play button is on screen. Nobody has reported it: check it on a
+real phone before designing anything.
 
 ## Future ideas
 
