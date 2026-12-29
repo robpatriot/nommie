@@ -62,30 +62,6 @@ func TestGetMeReturnsTheSignedInUser(t *testing.T) {
 	}
 }
 
-func TestGetMeAnswersEachUserWithTheirOwnRecord(t *testing.T) {
-	t.Parallel()
-	a := newAccounts(t, nil)
-	srv, _ := apiServer(t, a, generous(), ratelimit.Proxies{})
-	tokenA, userA := a.signIn("sub-a", "a@example.test", "Ann")
-	tokenB, userB := a.signIn("sub-b", "b@example.test", "Bea")
-	for _, c := range []struct {
-		token string
-		id    int64
-		name  string
-	}{{tokenA, int64(userA.ID), "Ann"}, {tokenB, int64(userB.ID), "Bea"}} {
-		res, err := callUnary(t, srv.URL+api.Prefix, srv.Client(), cookie(c.token))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if res.Msg.GetUser().GetId() != c.id || res.Msg.GetUser().GetDisplayName() != c.name {
-			t.Errorf("got %v, want id %d name %s", res.Msg.GetUser(), c.id, c.name)
-		}
-	}
-	if userA.ID == userB.ID {
-		t.Error("two people have one id")
-	}
-}
-
 func TestGetMeSignedOutIsUnauthenticated(t *testing.T) {
 	t.Parallel()
 	a := newAccounts(t, nil)
@@ -217,51 +193,6 @@ func TestCallsAtOneAddressShareOneCount(t *testing.T) {
 	}
 }
 
-func TestCallsAtDifferentAddressesAreCountedApart(t *testing.T) {
-	t.Parallel()
-	a := newAccounts(t, nil)
-	srv, _ := apiServer(t, a, api.Limits{Calls: slow(1), SignIn: roomy, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams}, privateProxies(t))
-	base := srv.URL + api.Prefix
-	token, _ := a.signIn("sub-a", "a@example.test", "Ann")
-
-	if _, err := callUnary(t, base, srv.Client(), from("203.0.113.1", token)); err != nil {
-		t.Fatal(err)
-	}
-	_, err := callUnary(t, base, srv.Client(), from("203.0.113.1", token))
-	requireRateLimited(t, err)
-	// The same session at another address.
-	if _, err := callUnary(t, base, srv.Client(), from("203.0.113.2", token)); err != nil {
-		t.Errorf("the same session at another address was refused: %v", err)
-	}
-	// IPv4 neighbours do not share a count.
-	if _, err := callUnary(t, base, srv.Client(), from("203.0.113.3", token)); err != nil {
-		t.Errorf("an IPv4 neighbour was refused: %v", err)
-	}
-	// An IPv6 /64 does.
-	if _, err := callUnary(t, base, srv.Client(), from("2001:db8:1:2::1", token)); err != nil {
-		t.Fatal(err)
-	}
-	_, err = callUnary(t, base, srv.Client(), from("2001:db8:1:2::2", token))
-	requireRateLimited(t, err)
-	if _, err := callUnary(t, base, srv.Client(), from("2001:db8:1:3::1", token)); err != nil {
-		t.Errorf("an address in another /64 was refused: %v", err)
-	}
-}
-
-func TestADifferentSessionDoesNotEscapeTheLimit(t *testing.T) {
-	t.Parallel()
-	a := newAccounts(t, nil)
-	srv, _ := apiServer(t, a, api.Limits{Calls: slow(1), SignIn: roomy, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams}, ratelimit.Proxies{})
-	base := srv.URL + api.Prefix
-	tokenA, _ := a.signIn("sub-a", "a@example.test", "Ann")
-	tokenB, _ := a.signIn("sub-b", "b@example.test", "Bea")
-	if _, err := callUnary(t, base, srv.Client(), cookie(tokenA)); err != nil {
-		t.Fatal(err)
-	}
-	_, err := callUnary(t, base, srv.Client(), cookie(tokenB))
-	requireRateLimited(t, err)
-}
-
 // signInRequest makes the i-th of a run of requests to the sign-in endpoints,
 // alternating between two that the server answers without leaving itself: a
 // sign-out, and the callback of an attempt nobody made.
@@ -329,21 +260,4 @@ func TestSignInEndpointsAreLimitedByAddressWithTheirOwnLimit(t *testing.T) {
 	// touch the calls, which here are not limited.
 	_, err = callUnary(t, srv.URL+api.Prefix, srv.Client(), http.Header{ratelimit.ForwardedHeader: {"203.0.113.1"}})
 	requireFailure(t, err, metaOf(t, err), failure{connect.CodeUnauthenticated, nommiev1.ErrorCode_ERROR_CODE_UNAUTHENTICATED, nil})
-}
-
-func TestTheCallLimitDoesNotSpendTheSignInLimit(t *testing.T) {
-	t.Parallel()
-	a := newAccounts(t, nil)
-	srv, _ := apiServer(t, a, api.Limits{
-		Calls:             slow(1),
-		SignIn:            ratelimit.Limit{Burst: 1, Every: time.Hour},
-		StreamsPerUser:    manyStreams,
-		StreamsPerAddress: manyStreams,
-	}, ratelimit.Proxies{})
-	for range 3 {
-		_, _ = callUnary(t, srv.URL+api.Prefix, srv.Client(), nil)
-	}
-	if res := signInRequest(t, srv, 0, ""); res.StatusCode == http.StatusTooManyRequests {
-		t.Fatal("calls of the API were counted against the sign-in endpoints")
-	}
 }

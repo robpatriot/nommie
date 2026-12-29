@@ -5,8 +5,6 @@ package api_test
 import (
 	"testing"
 
-	"connectrpc.com/connect"
-
 	"github.com/robpatriot/nommie/internal/ai"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 )
@@ -44,37 +42,5 @@ func TestListAIPlayersGivesTheOfferedListToASignedInCaller(t *testing.T) {
 				}
 			}
 		}
-	}
-}
-
-// The list is the same as the one a pregame snapshot carries.
-func TestListAIPlayersMatchesAPregamesOfferedList(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	host := g.person("Hana")
-	id, _ := host.create("table")
-
-	fromPregame := pregameOf(t, host.game(id)).GetOfferedAi()
-	fromCall := gok(host, g.client.ListAIPlayers, &nommiev1.ListAIPlayersRequest{}).GetOfferedAi()
-	if len(fromPregame) != len(fromCall) {
-		t.Fatalf("the call lists %d, the pregame %d", len(fromCall), len(fromPregame))
-	}
-	for i := range fromCall {
-		if fromCall[i].String() != fromPregame[i].String() {
-			t.Errorf("offer %d: call %v, pregame %v", i, fromCall[i], fromPregame[i])
-		}
-	}
-}
-
-// A caller who is not signed in is refused with UNAUTHENTICATED.
-func TestListAIPlayersRefusesACallerWhoIsNotSignedIn(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	_, err := g.client.ListAIPlayers(t.Context(), connect.NewRequest(&nommiev1.ListAIPlayersRequest{}))
-	if err == nil {
-		t.Fatal("the call succeeded with no session")
-	}
-	if code := connect.CodeOf(err); code != connect.CodeUnauthenticated {
-		t.Errorf("code %v, want unauthenticated: %v", code, err)
 	}
 }

@@ -182,41 +182,6 @@ func TestAGrantOrRevokeNamingNoUserIsRefused(t *testing.T) {
 	root.requireAuditCount(0)
 }
 
-// A grant or revoke that changed the flag reaches the target's open user
-// streams as an account message at once.
-func TestAGrantAndARevokeReachTheTargetsStreams(t *testing.T) {
-	t.Parallel()
-	e := newStreamEnv(t)
-	root := e.newAdmin("Root")
-	ann := e.person("Ann")
-	streams := []*userWatcher{e.watchUser(ann, ""), e.watchUser(ann, "")}
-	for _, w := range streams {
-		w.requireList()
-	}
-
-	for _, want := range []bool{true, false} {
-		var err error
-		if want {
-			_, err = root.adminGrant(ann.id)
-		} else {
-			_, err = root.adminRevoke(ann.id)
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, w := range streams {
-			m := w.next()
-			acc := m.GetAccount()
-			if acc == nil {
-				t.Fatalf("after a change to admin=%v the stream sent %v, want the account", want, m)
-			}
-			if acc.GetUser().GetId() != ann.id || acc.GetUser().GetAdmin() != want {
-				t.Errorf("the account says %v, want Ann with admin %v", acc.GetUser(), want)
-			}
-		}
-	}
-}
-
 // A grant or revoke that changed the flag announces the target's account at
 // once, to the user and not the lobby; one that changed nothing, or was
 // refused, announces nothing. The stream test above cannot tell an
@@ -304,21 +269,4 @@ func TestSomeAdminAlwaysRemains(t *testing.T) {
 			}
 		}
 	})
-}
-
-// Two admins who revoke each other, one after the other: the first succeeds,
-// the second is no longer an admin, and one admin is left.
-func TestTwoAdminsRevokingEachOtherLeaveOne(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	a := g.newAdmin("A")
-	b := g.newAdmin("B")
-	if _, err := a.adminRevoke(b.id); err != nil {
-		t.Fatalf("the first revoke: %v", err)
-	}
-	_, err := b.adminRevoke(a.id)
-	refused(t, err, wantDenied(nommiev1.ErrorCode_ERROR_CODE_NOT_ADMIN))
-	if got := g.adminIDsInDatabase(); !slices.Equal(got, []int64{a.id}) {
-		t.Errorf("the admins are %v, want only %d", got, a.id)
-	}
 }

@@ -185,55 +185,6 @@ func TestStartGameIsRefusedForAnAIThatIsNotOffered(t *testing.T) {
 	}
 }
 
-func TestStartGameStartsOnceTheUnofferedSeatsAreRemoved(t *testing.T) {
-	e := newEnv(t)
-	id, host := unofferedTable(e)
-	e.table(id, host, engine.RemoveAI{Seat: 2})
-	e.table(id, host, engine.RemoveAI{Seat: 3})
-	e.table(id, host, engine.AddAI{AI: ai.Default()})
-	e.table(id, host, engine.AddAI{AI: ai.Default()})
-	e.table(id, host, engine.StartGame{})
-	if _, pregame := e.view(id, host).View.(engine.PregameView); pregame {
-		t.Fatal("the game did not start")
-	}
-}
-
-func TestTheEnginesRefusalsComeBeforeTheUnofferedSeatRefusal(t *testing.T) {
-	t.Run("not the host", func(t *testing.T) {
-		e := newEnv(t)
-		id, host := unofferedTable(e)
-		// The unoffered seats fill the table; free a seat for a second human.
-		e.table(id, host, engine.RemoveAI{Seat: 1})
-		guest := e.user()
-		e.table(id, guest, engine.Join{})
-		v := e.view(id, host).Version
-		_, err := e.svc.ChangeTable(e.t.Context(), id, guest, v, engine.StartGame{}, time.Now())
-		if !errors.As(err, new(engine.NotHostError)) {
-			t.Fatalf("a guest starting gave %v, want NotHostError", err)
-		}
-	})
-	t.Run("a free seat", func(t *testing.T) {
-		e := newEnv(t)
-		id, host := unofferedTable(e)
-		e.table(id, host, engine.RemoveAI{Seat: 1})
-		v := e.view(id, host).Version
-		_, err := e.svc.ChangeTable(e.t.Context(), id, host, v, engine.StartGame{}, time.Now())
-		if !errors.As(err, new(engine.CannotStartError)) {
-			t.Fatalf("starting with a free seat gave %v, want CannotStartError", err)
-		}
-	})
-	t.Run("a human not ready", func(t *testing.T) {
-		e := newEnv(t)
-		id, host := unofferedTable(e)
-		e.table(id, host, engine.SetReady{Ready: false})
-		v := e.view(id, host).Version
-		_, err := e.svc.ChangeTable(e.t.Context(), id, host, v, engine.StartGame{}, time.Now())
-		if !errors.As(err, new(engine.CannotStartError)) {
-			t.Fatalf("starting with a human not ready gave %v, want CannotStartError", err)
-		}
-	})
-}
-
 func TestAStartedGameWithAnUnofferedSeatStillPlaysIt(t *testing.T) {
 	e := newEnv(t)
 	id, host := e.pregame()

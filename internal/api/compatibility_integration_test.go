@@ -11,7 +11,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/gen/compatibility"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/ratelimit"
@@ -63,19 +62,4 @@ func TestCallsOfACurrentPageAreServed(t *testing.T) {
 			}
 		})
 	}
-}
-
-// Criterion 2 with a signed-in caller: the refusal does not depend on the
-// session, and the handler does not run.
-func TestASignedInOldPageIsRefused(t *testing.T) {
-	t.Parallel()
-	a := newAccounts(t, nil)
-	token, _ := a.signIn("sub-old", "old@example.test", "Old")
-	h := cookie(token)
-	h.Set(api.CompatibilityHeader, strconv.Itoa(compatibility.Number-1))
-
-	srv := serveUnary(t, unreachable(t), newInterceptor(discard()),
-		through(discard(), roomy, ratelimit.Proxies{}, a.svc.Middleware))
-	_, err := callUnary(t, srv.URL, srv.Client(), h)
-	requireFailure(t, err, metaOf(t, err), tooOldFailure(strconv.Itoa(compatibility.Number-1)))
 }

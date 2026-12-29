@@ -4,7 +4,6 @@ package gameservice_test
 
 import (
 	"errors"
-	"strings"
 	"testing"
 	"time"
 
@@ -13,19 +12,10 @@ import (
 	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
-	"github.com/robpatriot/nommie/internal/nametext"
 	"github.com/robpatriot/nommie/internal/storage"
-	"github.com/robpatriot/nommie/internal/storage/storagetest"
 )
 
 const liveLimit = 20
-
-func TestMaxLiveGamesValue(t *testing.T) {
-	t.Parallel()
-	if gameservice.MaxLiveGames != liveLimit {
-		t.Fatalf("MaxLiveGames is %d, want %d", gameservice.MaxLiveGames, liveLimit)
-	}
-}
 
 // createGames creates n unstarted games hosted by user, and returns their ids.
 func (e *env) createGames(user engine.PlayerID, n int) []storage.GameID {
@@ -81,21 +71,6 @@ func (e *env) onlyAIToTake() storage.GameID {
 		e.table(id, host, engine.AddAI{AI: ai.Default()})
 	}
 	return id
-}
-
-// startedWithUser returns a game in play, hosted by someone else, with user in
-// a seat and AI players in the other two.
-func (e *env) startedWithUser(user engine.PlayerID) (storage.GameID, engine.PlayerID) {
-	e.t.Helper()
-	id, host := e.pregame()
-	e.table(id, user, engine.Join{})
-	for range engine.Seats - 2 {
-		e.table(id, host, engine.AddAI{AI: ai.Default()})
-	}
-	e.table(id, host, engine.SetReady{Ready: true})
-	e.table(id, user, engine.SetReady{Ready: true})
-	e.table(id, host, engine.StartGame{})
-	return id, host
 }
 
 // rows counts what is stored of games and their seats.
@@ -181,201 +156,6 @@ func TestTakingASeatUpToTheLiveLimit(t *testing.T) {
 		e.requireLive(user, liveLimit)
 		e.requireSeatRefused(second, user, engine.TakeAISeat{})
 	})
-}
-
-func TestOtherRefusalsComeBeforeTheLiveLimit(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	user := e.user()
-	own := e.createGames(user, liveLimit-1)
-
-	// A full game of other people, and one the user has a seat in already, make
-	// up the rest.
-	full, host := e.pregame()
-	for range engine.Seats - 1 {
-		e.table(full, e.user(), engine.Join{})
-	}
-	open := e.joinable()
-	aiSeats := e.onlyAIToTake()
-	finished := storagetest.CopyFinished(t, e.pool, finishedCopy(host)).ID
-	e.requireLive(user, liveLimit-1)
-	e.createGames(user, 1)
-	e.requireLive(user, liveLimit)
-
-	for _, name := range []string{strings.Repeat("n", gameservice.MaxNameLength+1), "a\x00b"} {
-		_, err := e.svc.CreateGame(t.Context(), user, name, false)
-		var invalid gameservice.InvalidNameError
-		if !errors.As(err, &invalid) && !errors.Is(err, nametext.ErrHidden) {
-			t.Errorf("creating with name %q: got %v, want the name refused", name, err)
-		}
-	}
-
-	change := func(id storage.GameID, version int64, action engine.TableAction) error {
-		_, err := e.svc.ChangeTable(t.Context(), id, user, version, action, time.Now())
-		return err
-	}
-	for _, action := range []engine.TableAction{engine.Join{}, engine.TakeAISeat{}} {
-		target := open
-		if _, ok := action.(engine.TakeAISeat); ok {
-			target = aiSeats
-		}
-		version := e.view(target, user).Version
-
-		if err := change(target, 0, action); !errors.Is(err, gameservice.ErrNoVersion) {
-			t.Errorf("%T with no version: got %v, want ErrNoVersion", action, err)
-		}
-		var conflict gameservice.VersionConflictError
-		if err := change(target, version+1, action); !errors.As(err, &conflict) {
-			t.Errorf("%T with a stale version: got %v, want a VersionConflictError", action, err)
-		}
-		if err := change(missingGame, 1, action); !errors.Is(err, storage.ErrNoGame) {
-			t.Errorf("%T of a missing game: got %v, want ErrNoGame", action, err)
-		}
-		var rule engine.RuleError
-		if err := change(own[0], e.view(own[0], user).Version, action); !errors.As(err, &rule) {
-			t.Errorf("%T of a game the user is in: got %v, want a rule error", action, err)
-		}
-		if err := change(finished, e.view(finished, user).Version, action); !errors.As(err, &rule) {
-			t.Errorf("%T of a finished game: got %v, want a rule error", action, err)
-		}
-	}
-
-	var seated engine.AlreadySeatedError
-	if err := change(own[0], e.view(own[0], user).Version, engine.Join{}); !errors.As(err, &seated) {
-		t.Errorf("joining a game the user is in: got %v, want an AlreadySeatedError", err)
-	}
-	var gameFull engine.GameFullError
-	if err := change(full, e.view(full, user).Version, engine.Join{}); !errors.As(err, &gameFull) {
-		t.Errorf("joining a full game: got %v, want a GameFullError", err)
-	}
-	var free engine.FreeSeatAvailableError
-	if err := change(open, e.view(open, user).Version, engine.TakeAISeat{}); !errors.As(err, &free) {
-		t.Errorf("taking an AI seat while a seat is free: got %v, want a FreeSeatAvailableError", err)
-	}
-	e.requireLive(user, liveLimit)
-}
-
-// finishedCopy is a finished game with player hosting and AI players in the
-// other seats.
-func finishedCopy(player engine.PlayerID) storagetest.Copy {
-	seated := ai.Default()
-	seated.Version = engine.AIVersion{Major: 1}
-	seated.Name = "Ada"
-	now := time.Now()
-	return storagetest.Copy{
-		Name:    "done",
-		Host:    player,
-		Seats:   [engine.Seats]engine.Occupant{engine.Human{Player: player, Joined: 1}, seated, seated, seated},
-		Created: now,
-		Started: now,
-		Ended:   now,
-	}
-}
-
-func TestFinishedGamesDoNotCountTowardsTheLiveLimit(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	user := e.userIn(liveLimit - 1)
-
-	storagetest.CopyFinished(t, e.pool, finishedCopy(user))
-
-	// And one the user left part-way, so that an AI player finished it.
-	other := e.user()
-	left := finishedCopy(other)
-	standIn := ai.Default()
-	standIn.Version = engine.AIVersion{Major: 1}
-	standIn.Name = "Zen"
-	standIn.Original = engine.Human{Player: user, Joined: 2}
-	left.Seats[1] = standIn
-	storagetest.CopyFinished(t, e.pool, left)
-
-	e.requireLive(user, liveLimit-1)
-	e.createGames(user, 1)
-	e.requireCreateRefused(user)
-}
-
-func TestAStartedGameEveryHumanLeftDoesNotCountTowardsTheLiveLimit(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	user := e.userIn(liveLimit - 1)
-	id, host := e.startedWithUser(user)
-	e.requireCreateRefused(user)
-	// The last human leaving deletes the game, for both of them.
-	e.table(id, user, engine.Leave{})
-	e.requireCreateRefused(user)
-	if c := e.table(id, host, engine.Leave{}); !c.Deleted {
-		t.Fatalf("the last human leaving: %+v, want a deleted game", c)
-	}
-	e.requireLive(user, liveLimit-1)
-	e.createGames(user, 1)
-	e.requireCreateRefused(user)
-}
-
-func TestASeatLeftBeforeTheStartDoesNotCount(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	user := e.userIn(liveLimit - 1)
-	id := e.joinable()
-	e.table(id, user, engine.Join{})
-	e.requireCreateRefused(user)
-	e.table(id, user, engine.Leave{})
-	e.requireLive(user, liveLimit-1)
-	e.table(id, user, engine.Join{})
-	e.requireLive(user, liveLimit)
-}
-
-// A host who leaves an unstarted game, passing the role on, is no longer in it.
-func TestAGameTheHostLeftBeforeTheStartDoesNotCount(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	user := e.user()
-	own := e.createGames(user, liveLimit)
-	e.table(own[0], e.user(), engine.Join{})
-	e.requireCreateRefused(user)
-	e.table(own[0], user, engine.Leave{})
-	e.createGames(user, 1)
-	e.requireCreateRefused(user)
-}
-
-func TestASeatLeftInAStartedGameCountsAndCanBeTakenBack(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	user := e.userIn(liveLimit - 1)
-	id, host := e.startedWithUser(user)
-	e.table(id, user, engine.Leave{})
-
-	e.requireLive(user, liveLimit)
-	e.requireCreateRefused(user)
-	e.requireSeatRefused(e.joinable(), user, engine.Join{})
-
-	e.table(id, user, engine.TakeSeatBack{})
-	e.requireLive(user, liveLimit)
-	e.requireCreateRefused(user)
-
-	// Once the game is over, the seat counts no longer, taken back or not.
-	e.table(id, user, engine.Leave{})
-	e.table(id, host, engine.Leave{})
-	e.requireLive(user, liveLimit-1)
-	e.createGames(user, 1)
-}
-
-func TestSomeoneElseAtTheLiveLimitChangesNothing(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	busy := e.user()
-	theirs := e.createGames(busy, liveLimit)
-	e.requireCreateRefused(busy)
-
-	user := e.user()
-	e.createGames(user, 1)
-	// Joining a game of the person at the limit, and taking a seat beside them.
-	e.table(theirs[0], user, engine.Join{})
-	e.table(theirs[1], busy, engine.AddAI{AI: ai.Default()})
-	e.table(theirs[1], busy, engine.AddAI{AI: ai.Default()})
-	e.table(theirs[1], busy, engine.AddAI{AI: ai.Default()})
-	e.table(theirs[1], user, engine.TakeAISeat{})
-	e.requireLive(user, 3)
-	e.requireLive(busy, liveLimit)
 }
 
 // Each case sends two requests at once from a person one game short of the

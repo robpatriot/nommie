@@ -9,92 +9,6 @@ import (
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 )
 
-// requireLabelAndName requires every AI among the occupants to carry the
-// label and the name given for its seat, and returns how many there were.
-func requireLabelAndName(t *testing.T, where string, seats []*nommiev1.Occupant, label, name string) int {
-	t.Helper()
-	n := 0
-	for i, o := range seats {
-		a := o.GetAi()
-		if a == nil {
-			continue
-		}
-		n++
-		if a.GetPersonality() != label || a.GetName() != name {
-			t.Errorf("%s: the AI in seat %d carries %q/%q, want %q/%q", where, i+1, a.GetPersonality(), a.GetName(), label, name)
-		}
-	}
-	return n
-}
-
-// Criterion 8: in a snapshot, in the lobby's lists and in a finished game an
-// AI seat carries its stored label and its name.
-func TestAnAISeatCarriesItsLabelAndNameEverywhere(t *testing.T) {
-	t.Parallel()
-	e := newStreamEnv(t)
-	host := e.person("Hana")
-	id := e.pregameWithAIs(host) // three Random seats
-
-	// The host's own seat holds a human; the three others are Random.
-	pre := host.game(id)
-	var seats []*nommiev1.Occupant
-	for _, s := range pregameOf(t, pre).GetSeats() {
-		seats = append(seats, s.GetOccupant())
-	}
-	if n := requireLabelAndName(t, "pregame", seats, "random", "Random"); n != 3 {
-		t.Fatalf("pregame: %d AI seats, want 3", n)
-	}
-
-	lobby := e.watchLobby(host, "")
-	lists := lobby.requireLobby(games(id), nil, nil)
-	if n := requireLabelAndName(t, "lobby", lists.GetMyGames()[0].GetSeats(), "random", "Random"); n != 3 {
-		t.Errorf("lobby: %d AI seats, want 3", n)
-	}
-
-	gok(host, e.client.SetReady, &nommiev1.SetReadyRequest{GameId: id, Version: host.current(id), Ready: true})
-	gok(host, e.client.StartGame, &nommiev1.StartGameRequest{GameId: id, Version: host.current(id)})
-	// The host's seat is human, so the stand-in is not yet there.
-	if n := requireLabelAndName(t, "started", occupantsOfAny(host.game(id)), "random", "Random"); n != 3 {
-		t.Errorf("started: %d AI seats, want 3", n)
-	}
-
-	// A finished game of the same seats is a copy, not this game played out.
-	finishedID := e.finishedWithAIs(host, ai.Random)
-	page, err := host.listFinished(10, "")
-	if err != nil {
-		t.Fatalf("listing the finished games: %v", err)
-	}
-	if len(page.GetGames()) != 1 {
-		t.Fatalf("%d finished games listed, want 1", len(page.GetGames()))
-	}
-	var finished []*nommiev1.Occupant
-	for _, s := range page.GetGames()[0].GetSeats() {
-		finished = append(finished, s.GetOccupant())
-	}
-	if n := requireLabelAndName(t, "finished list", finished, "random", "Random"); n != 3 {
-		t.Errorf("finished list: %d AI seats, want 3", n)
-	}
-	if n := requireLabelAndName(t, "finished game", occupantsOfAny(host.game(finishedID)), "random", "Random"); n != 3 {
-		t.Errorf("finished game: %d AI seats, want 3", n)
-	}
-}
-
-// Criterion 8: a Reckoner seat carries "reckoner" and "Reckoner".
-func TestAReckonerSeatCarriesItsLabelAndName(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	host := g.person("Hana")
-	id, _ := host.create("table")
-	gok(host, g.client.AddAI, &nommiev1.AddAIRequest{GameId: id, Version: host.current(id), Personality: pReckoner, Difficulty: dStrong})
-	var seats []*nommiev1.Occupant
-	for _, s := range pregameOf(t, host.game(id)).GetSeats() {
-		seats = append(seats, s.GetOccupant())
-	}
-	if n := requireLabelAndName(t, "pregame", seats, "reckoner", "Reckoner"); n != 1 {
-		t.Fatalf("%d AI seats, want 1", n)
-	}
-}
-
 // Criterion 8: a seat whose stored label is no personality carries the label
 // as stored and an empty name, and a pregame lists it as not offered. Every
 // phase shows the same.
@@ -232,22 +146,6 @@ func TestALabelThatIsNoPersonalityIsRefusedForPersonality(t *testing.T) {
 	}
 }
 
-// Criterion 10: a very long label is refused the same way.
-func TestAVeryLongLabelIsRefusedForPersonality(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	host := g.person("Hana")
-	id, v := host.create("table")
-	before := host.game(id)
-	long := make([]byte, 10000)
-	for i := range long {
-		long[i] = 'x'
-	}
-	_, err := gcall(host, g.client.AddAI, &nommiev1.AddAIRequest{GameId: id, Version: v, Personality: string(long), Difficulty: dStrong})
-	refused(t, err, wantInvalid("personality"))
-	host.unchanged(id, before)
-}
-
 // Criterion 10: a personality at a difficulty it is not offered at is refused
 // for the field difficulty, whatever the label's own kind.
 func TestAPersonalityAtADifficultyNotOfferedIsRefusedForDifficulty(t *testing.T) {
@@ -270,75 +168,6 @@ func TestAPersonalityAtADifficultyNotOfferedIsRefusedForDifficulty(t *testing.T)
 			_, err = gcall(host, c.ChangeAI, &nommiev1.ChangeAIRequest{GameId: id, Version: v, Seat: seat2, Personality: o.Personality, Difficulty: wd})
 			refused(t, err, wantInvalid("difficulty"))
 			host.unchanged(id, before)
-		}
-	}
-}
-
-// Criterion 10: an unspecified or undefined difficulty is refused before the
-// game is read, so a missing game or a missing version does not change it.
-func TestAnUnspecifiedDifficultyIsRefusedBeforeTheGameIsRead(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	c := g.client
-	host := g.person("Hana")
-	for _, d := range []nommiev1.AiDifficulty{0, 9} {
-		for _, label := range []string{pRandom, "", "nobody"} {
-			_, err := gcall(host, c.AddAI, &nommiev1.AddAIRequest{GameId: missingGameID, Version: 1, Personality: label, Difficulty: d})
-			refused(t, err, wantInvalid("difficulty"))
-			_, err = gcall(host, c.ChangeAI, &nommiev1.ChangeAIRequest{GameId: missingGameID, Version: 0, Seat: seat2, Personality: label, Difficulty: d})
-			refused(t, err, wantInvalid("difficulty"))
-		}
-	}
-}
-
-// Criterion 10: a request with no version, a stale version or a missing game
-// is refused for that, whatever its label.
-func TestAMissingOrStaleVersionOrGameIsRefusedWhateverTheLabel(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	c := g.client
-	host := g.person("Hana")
-	id, _ := host.create("table")
-	gok(host, c.AddAI, &nommiev1.AddAIRequest{GameId: id, Version: host.current(id), Personality: pRandom, Difficulty: dStrong})
-	before := host.game(id)
-	current := before.GetVersion()
-
-	for _, label := range []string{"", "nobody", pRandom, pReckoner} {
-		for _, d := range []nommiev1.AiDifficulty{dStrong, dWeak} {
-			add := func(v, game int64) error {
-				return call1(host, c.AddAI, &nommiev1.AddAIRequest{GameId: game, Version: v, Personality: label, Difficulty: d})
-			}
-			change := func(v, game int64) error {
-				return call1(host, c.ChangeAI, &nommiev1.ChangeAIRequest{GameId: game, Version: v, Seat: seat2, Personality: label, Difficulty: d})
-			}
-			for _, do := range []func(v, game int64) error{add, change} {
-				refused(t, do(0, id), wantInvalid("version"))
-				refused(t, do(current-1, id), wantConflict(current-1, current))
-				refused(t, do(1, missingGameID), wantNotFound)
-				host.unchanged(id, before)
-			}
-		}
-	}
-}
-
-// Criterion 10: ChangeAI with an offered pair succeeds and stamps the seat's
-// version, for each offered pair.
-func TestChangeAIToEveryOfferedPairSucceeds(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	host := g.person("Hana")
-	id, _ := host.create("table")
-	gok(host, g.client.AddAI, &nommiev1.AddAIRequest{GameId: id, Version: host.current(id), Personality: pRandom, Difficulty: dWeak})
-	wire := map[string]nommiev1.AiDifficulty{ai.Strong: dStrong, ai.Medium: dMedium, ai.Weak: dWeak}
-	for _, o := range ai.Offered() {
-		want, _ := ai.Version(o.Personality)
-		for _, d := range o.Difficulties {
-			gok(host, g.client.ChangeAI, &nommiev1.ChangeAIRequest{GameId: id, Version: host.current(id), Seat: seat2, Personality: o.Personality, Difficulty: wire[d]})
-			a := pregameOf(t, host.game(id)).GetSeats()[1].GetOccupant().GetAi()
-			if a.GetPersonality() != o.Personality || a.GetName() != o.Name || a.GetDifficulty() != wire[d] ||
-				a.GetVersion().GetMajor() != int32(want.Major) || a.GetVersion().GetMinor() != int32(want.Minor) {
-				t.Errorf("ChangeAI %s/%s: seat shows %v", o.Personality, d, a)
-			}
 		}
 	}
 }

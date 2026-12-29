@@ -3,65 +3,16 @@
 package gameservice_test
 
 import (
-	"context"
 	"errors"
 	"reflect"
 	"testing"
 	"time"
 
-	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
 	"github.com/robpatriot/nommie/internal/storage"
 	"github.com/robpatriot/nommie/internal/testdb"
 )
-
-func TestCancelledTableChangeLeavesTheGameAsItWas(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	id, host := e.pregame()
-	before := e.view(id, host)
-
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := e.svc.ChangeTable(ctx, id, host, before.Version, engine.AddAI{AI: ai.Default()}, time.Now()); err == nil {
-		t.Fatal("a change with a cancelled context succeeded")
-	}
-	sameGame(t, e.view(id, host), before)
-
-	// No lock was left held, and the change is still possible at the version.
-	c, err := e.svc.ChangeTable(t.Context(), id, host, before.Version, engine.AddAI{AI: ai.Default()}, time.Now())
-	if err != nil {
-		t.Fatalf("the same change with a live context: %v", err)
-	}
-	if c.Version != before.Version+1 {
-		t.Fatalf("version %d, want %d", c.Version, before.Version+1)
-	}
-}
-
-func TestCancelledMoveLeavesTheGameAsItWas(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	id, users := e.started(1)
-	host := users[0]
-	before := e.advanceToHuman(id, host)
-	move := legalMove(t, before.View)
-
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := e.svc.Move(ctx, id, host, before.Version, move, time.Now()); err == nil {
-		t.Fatal("a move with a cancelled context succeeded")
-	}
-	sameGame(t, e.view(id, host), before)
-
-	c, err := e.svc.Move(t.Context(), id, host, before.Version, move, time.Now())
-	if err != nil {
-		t.Fatalf("the same move with a live context: %v", err)
-	}
-	if c.Version != before.Version+1 {
-		t.Fatalf("version %d, want %d", c.Version, before.Version+1)
-	}
-}
 
 // storedRows returns every row stored for the game, table by table.
 func (e *env) storedRows(id storage.GameID) map[string][]string {

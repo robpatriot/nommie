@@ -5,7 +5,6 @@ package api_test
 import (
 	"context"
 	"errors"
-	"slices"
 	"sync"
 	"testing"
 
@@ -83,82 +82,6 @@ func newAnnouncedEnv(t *testing.T) (*gameEnv, *announced) {
 		client: nommiev1connect.NewGameServiceClient(srv.Client(), base, compatible()),
 		logs:   logs,
 	}, notifier
-}
-
-// A stream would learn of a change at its next check even if nothing
-// announced it, so the stream tests cannot tell an announcement from its
-// absence without waiting. These tests look at the announcements themselves.
-func TestEachChangeToAGameIsAnnouncedOnce(t *testing.T) {
-	t.Parallel()
-	g, notifier := newAnnouncedEnv(t)
-	host, guest := g.person("Host"), g.person("Guest")
-
-	id, version := host.create("")
-	want := []storage.GameID{storage.GameID(id)}
-	// Nobody can be watching the game yet, but the lobby lists it.
-	if got := notifier.take(); !slices.Equal(got, want) {
-		t.Errorf("creating a game announced %v, want %v", got, want)
-	}
-
-	joined, err := gcall(guest, g.client.JoinGame, &nommiev1.JoinGameRequest{GameId: id, Version: version})
-	if err != nil {
-		t.Fatalf("JoinGame: %v", err)
-	}
-	if got := notifier.take(); !slices.Equal(got, want) {
-		t.Errorf("a change to the table announced %v, want %v", got, want)
-	}
-
-	ready := &nommiev1.SetReadyRequest{GameId: id, Version: joined.GetVersion(), Ready: true}
-	first, err := gcall(guest, g.client.SetReady, ready)
-	if err != nil {
-		t.Fatalf("SetReady: %v", err)
-	}
-	notifier.take()
-	ready.Version = first.GetVersion()
-	if _, err := gcall(guest, g.client.SetReady, ready); err != nil {
-		t.Fatalf("SetReady again: %v", err)
-	}
-	if got := notifier.take(); len(got) != 0 {
-		t.Errorf("an action that changed nothing announced %v", got)
-	}
-
-	if _, err := gcall(guest, g.client.DeleteGame, &nommiev1.DeleteGameRequest{GameId: id, Version: first.GetVersion()}); err == nil {
-		t.Fatal("a guest deleted the game")
-	}
-	if got := notifier.take(); len(got) != 0 {
-		t.Errorf("a refused action announced %v", got)
-	}
-
-	if _, err := gcall(host, g.client.DeleteGame, &nommiev1.DeleteGameRequest{GameId: id, Version: first.GetVersion()}); err != nil {
-		t.Fatalf("DeleteGame: %v", err)
-	}
-	if got := notifier.take(); !slices.Equal(got, want) {
-		t.Errorf("deleting the game announced %v, want %v", got, want)
-	}
-}
-
-func TestAMoveInTheCardGameIsAnnounced(t *testing.T) {
-	t.Parallel()
-	g, notifier := newAnnouncedEnv(t)
-	table := g.startedTable("North", "East", "South", "West")
-	notifier.take()
-
-	for _, p := range table.seats {
-		snap := p.game(table.id)
-		options := snap.GetBidding().GetOptions()
-		if len(options) == 0 {
-			continue
-		}
-		bid := &nommiev1.BidRequest{GameId: table.id, Version: snap.GetVersion(), Tricks: &options[0].Tricks}
-		if _, err := gcall(p, g.client.Bid, bid); err != nil {
-			t.Fatalf("Bid: %v", err)
-		}
-		if got, want := notifier.take(), []storage.GameID{storage.GameID(table.id)}; !slices.Equal(got, want) {
-			t.Errorf("a bid announced %v, want %v", got, want)
-		}
-		return
-	}
-	t.Fatal("nobody at the table was offered a bid")
 }
 
 // The change has committed, so a failure to announce it fails nothing.

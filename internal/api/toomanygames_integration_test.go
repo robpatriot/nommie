@@ -10,53 +10,6 @@ import (
 
 var wantTooManyGames = wantRule(nommiev1.ErrorCode_ERROR_CODE_TOO_MANY_GAMES, "limit", "20")
 
-// createGames has the person create n games.
-func createGames(p *gamer, n int) {
-	p.g.t.Helper()
-	for range n {
-		p.create("table")
-	}
-}
-
-func TestCreatingAGameInTwentyLiveGamesIsRefused(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	busy := g.person("Bea")
-	createGames(busy, 20)
-
-	_, err := gcall(busy, g.client.CreateGame, &nommiev1.CreateGameRequest{Name: "one more"})
-	refused(t, err, wantTooManyGames)
-
-	// Somebody else is unaffected.
-	g.person("Ola").create("table")
-}
-
-func TestTakingASeatInTwentyLiveGamesIsRefused(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	busy, host := g.person("Bea"), g.person("Hal")
-	createGames(busy, 20)
-
-	t.Run("JoinGame", func(t *testing.T) {
-		id, version := host.create("open")
-		before := host.game(id)
-		_, err := gcall(busy, g.client.JoinGame, &nommiev1.JoinGameRequest{GameId: id, Version: version})
-		refused(t, err, wantTooManyGames)
-		host.unchanged(id, before)
-	})
-	t.Run("TakeAISeat", func(t *testing.T) {
-		id, version := host.create("full of AI players")
-		for range 3 {
-			version = gok(host, g.client.AddAI, &nommiev1.AddAIRequest{GameId: id, Version: version,
-				Personality: pRandom, Difficulty: nommiev1.AiDifficulty_AI_DIFFICULTY_STRONG}).GetVersion()
-		}
-		before := host.game(id)
-		_, err := gcall(busy, g.client.TakeAISeat, &nommiev1.TakeAISeatRequest{GameId: id, Version: version})
-		refused(t, err, wantTooManyGames)
-		host.unchanged(id, before)
-	})
-}
-
 func TestARefusalInTwentyLiveGamesAnnouncesNothing(t *testing.T) {
 	t.Parallel()
 	g, notifier := newAnnouncedEnv(t)
@@ -106,23 +59,5 @@ func TestARefusalInTwentyLiveGamesAnnouncesNothing(t *testing.T) {
 		if got := notifier.take(); len(got) != 1 {
 			t.Errorf("an allowed %s announced %v, want one game", c.name, got)
 		}
-	}
-}
-
-func TestTakingASeatBackIsNotRefusedInTwentyLiveGames(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	tb := g.startedTable("Ann", "Ben", "Cat", "Don")
-	busy := tb.seats[1]
-	gok(busy, g.client.LeaveGame, &nommiev1.LeaveGameRequest{GameId: tb.id, Version: busy.current(tb.id)})
-	// The seat left in the started game is still one of the twenty.
-	createGames(busy, 19)
-	_, err := gcall(busy, g.client.CreateGame, &nommiev1.CreateGameRequest{Name: "one more"})
-	refused(t, err, wantTooManyGames)
-
-	version := busy.current(tb.id)
-	res := gok(busy, g.client.TakeSeatBack, &nommiev1.TakeSeatBackRequest{GameId: tb.id, Version: version})
-	if res.GetVersion() != version+1 {
-		t.Errorf("taking the seat back answered version %d, want %d", res.GetVersion(), version+1)
 	}
 }

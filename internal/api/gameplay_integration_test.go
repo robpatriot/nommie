@@ -629,6 +629,17 @@ func (r *gameRun) playEffect(own *nommiev1.GameSnapshot, picked chosen, post *no
 	switch {
 	case lastOfRound:
 		before := len(pre.GetGame().GetCompleted())
+		if last := pre.GetGame().GetLastTrick(); before == 0 && last != nil {
+			t.Errorf("last_trick is set before any round is completed: %v", last)
+		}
+		want := &nommiev1.Trick{Leader: pre.GetLeader(), Cards: make([]*nommiev1.Card, 4)}
+		for k, card := range append(slices.Clone(pre.GetPlays()), picked.card) {
+			want.Cards[(int(pre.GetLeader())-1+k)%4] = card
+		}
+		want.Winner = trickWinner(pre.GetTrump(), want)
+		if got := progressOf(post).GetLastTrick(); !proto.Equal(got, want) {
+			t.Errorf("after round %d last_trick is %v, want %v", rd.GetNumber(), got, want)
+		}
 		if rd.GetNumber() == 26 {
 			if post.GetFinished() == nil || len(progressOf(post).GetCompleted()) != before+1 {
 				t.Errorf("after the last card of the last round the game is %v", phaseOf(post))
@@ -688,8 +699,15 @@ func (r *gameRun) finished(fin *nommiev1.GameSnapshot) {
 		if i > 0 && res.GetDealer() != nommiev1.Seat(int(completed[i-1].GetDealer())%4+1) {
 			t.Errorf("round %d was dealt by %v after %v: the deal rotates clockwise", i+1, res.GetDealer(), completed[i-1].GetDealer())
 		}
-		if len(res.GetBids()) != 4 || len(res.GetTricks()) != 4 || len(res.GetScores()) != 4 {
-			t.Fatalf("round %d: lists of %d, %d and %d entries, want four each", i+1, len(res.GetBids()), len(res.GetTricks()), len(res.GetScores()))
+		if len(res.GetBids()) != 4 || len(res.GetTricks()) != 4 || len(res.GetScores()) != 4 || len(res.GetMade()) != 4 {
+			t.Fatalf("round %d: lists of %d, %d, %d and %d entries, want four each", i+1,
+				len(res.GetBids()), len(res.GetTricks()), len(res.GetScores()), len(res.GetMade()))
+		}
+		if res.GetHandSize() != hs {
+			t.Errorf("round %d has hand size %d, want %d", i+1, res.GetHandSize(), hs)
+		}
+		if want := nommiev1.Seat(winnerOf(res.GetDealer(), res.GetBids()) + 1); res.GetTrumpChooser() != want {
+			t.Errorf("round %d: the trump was chosen by %v, want %v", i+1, res.GetTrumpChooser(), want)
 		}
 		var bidSum, trickSum int32
 		for seat := range 4 {
@@ -702,6 +720,9 @@ func (r *gameRun) finished(fin *nommiev1.GameSnapshot) {
 			}
 			if res.GetScores()[seat] != want {
 				t.Errorf("round %d, seat %d: bid %d, won %d, scored %d, want %d", i+1, seat+1, bid, tricks, res.GetScores()[seat], want)
+			}
+			if res.GetMade()[seat] != (bid == tricks) {
+				t.Errorf("round %d, seat %d: bid %d, won %d, made is %t", i+1, seat+1, bid, tricks, res.GetMade()[seat])
 			}
 			totals[seat] += res.GetScores()[seat]
 			if bid == 0 {

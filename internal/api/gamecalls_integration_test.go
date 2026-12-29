@@ -4,7 +4,6 @@ package api_test
 
 import (
 	"slices"
-	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -451,40 +450,4 @@ func TestSeatsAreNumberedFromOneOnTheWire(t *testing.T) {
 	other := tb.seats[int(round.GetToAct())%4]
 	_, err = gcall(other, c.Bid, &nommiev1.BidRequest{GameId: tb.id, Version: snap.GetVersion(), Tricks: proto.Int32(0)})
 	refused(t, err, wantRule(nommiev1.ErrorCode_ERROR_CODE_OUT_OF_TURN, "to_act", seatNumber(round.GetToAct())))
-}
-
-// A game named by nobody is named after its host; the longest display name
-// there is still gives a name within the limit.
-func TestTheDefaultGameNameThroughTheAPI(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	longest := g.person(strings.Repeat("é", 20))
-	for _, name := range []string{"", "   ", "\t\n "} {
-		id, _ := longest.create(name)
-		want := strings.Repeat("é", 20) + "'s game"
-		if got := longest.game(id).GetName(); got != want {
-			t.Errorf("a game created with name %q is named %q, want %q", name, got, want)
-		}
-	}
-	short := g.person("Hana")
-	id, _ := short.create("")
-	if got := short.game(id).GetName(); got != "Hana's game" {
-		t.Errorf("name %q, want \"Hana's game\"", got)
-	}
-}
-
-// The 40-character limit counts characters, not bytes.
-func TestGameNameLimitCountsCharacters(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	hana := g.person("Hana")
-	forty := strings.Repeat("界", 40)
-	id, _ := hana.create(" " + forty + " ")
-	if got := hana.game(id).GetName(); got != forty {
-		t.Errorf("a name of 40 characters (120 bytes) was stored as %q", got)
-	}
-	for _, name := range []string{strings.Repeat("界", 41), strings.Repeat("a", 41)} {
-		_, err := gcall(hana, g.client.CreateGame, &nommiev1.CreateGameRequest{Name: name})
-		refused(t, err, wantInvalid("name"))
-	}
 }

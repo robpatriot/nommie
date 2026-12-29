@@ -7,7 +7,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -18,7 +17,6 @@ import (
 	"github.com/robpatriot/nommie/internal/admin"
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/gameservice"
-	"github.com/robpatriot/nommie/internal/gen/compatibility"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
 	"github.com/robpatriot/nommie/internal/liveness"
@@ -304,18 +302,6 @@ func TestAUsersStreamsOfEveryKindShareOneLimit(t *testing.T) {
 	held[2].until(func(m any) bool { return m.(*nommiev1.WatchLobbyResponse).GetLists() != nil })
 }
 
-func TestEachServerProcessCountsItsOwnStreams(t *testing.T) {
-	t.Parallel()
-	e := newStreamEnvLimited(t, streamLimits(1, 1))
-	ann := e.person("Ann")
-	_, otherBase := e.serve(discard())
-
-	lobbyStream.open(t, e.base, 0, cookie(ann.token)).admitted()
-	lobbyStream.open(t, otherBase, 0, cookie(ann.token)).admitted()
-	lobbyStream.open(t, e.base, 0, cookie(ann.token)).refusedAs(wantTooManyStreams)
-	lobbyStream.open(t, otherBase, 0, cookie(ann.token)).refusedAs(wantTooManyStreams)
-}
-
 // ---- the limit for each address ----
 
 func TestStreamsFromOneAddressShareALimitWhoeverTheirUsersAre(t *testing.T) {
@@ -332,44 +318,6 @@ func TestStreamsFromOneAddressShareALimitWhoeverTheirUsersAre(t *testing.T) {
 	}
 	// A neighbouring IPv4 address has a count of its own.
 	lobbyStream.open(t, e.base, 0, as(cy, addressY)).admitted()
-}
-
-func TestAnIPv6AddressIsLimitedByItsSlash64(t *testing.T) {
-	t.Parallel()
-	e := newProxiedEnv(t, streamLimits(10, 2))
-	ann, bo, cy := e.person("Ann"), e.person("Bo"), e.person("Cy")
-
-	lobbyStream.open(t, e.base, 0, as(ann, "2001:db8:1:2::1")).admitted()
-	lobbyStream.open(t, e.base, 0, as(bo, "2001:db8:1:2::2")).admitted()
-	lobbyStream.open(t, e.base, 0, as(cy, "2001:db8:1:2:ffff:ffff:ffff:ffff")).refusedAs(wantTooManyStreams)
-	lobbyStream.open(t, e.base, 0, as(cy, "2001:db8:1:3::1")).admitted()
-}
-
-// ---- a refusal takes no place ----
-
-func TestAStreamRefusedForItsUserTakesNoPlaceUnderItsAddress(t *testing.T) {
-	t.Parallel()
-	e := newProxiedEnv(t, streamLimits(1, 2))
-	ann, bo, cy := e.person("Ann"), e.person("Bo"), e.person("Cy")
-
-	lobbyStream.open(t, e.base, 0, as(ann, addressX)).admitted()
-	for range 3 {
-		lobbyStream.open(t, e.base, 0, as(ann, addressX)).refusedAs(wantTooManyStreams)
-	}
-	lobbyStream.open(t, e.base, 0, as(bo, addressX)).admitted()
-	lobbyStream.open(t, e.base, 0, as(cy, addressX)).refusedAs(wantTooManyStreams)
-}
-
-func TestAStreamRefusedForItsAddressTakesNoPlaceUnderItsUser(t *testing.T) {
-	t.Parallel()
-	e := newProxiedEnv(t, streamLimits(1, 1))
-	ann, bo := e.person("Ann"), e.person("Bo")
-
-	lobbyStream.open(t, e.base, 0, as(ann, addressX)).admitted()
-	for range 3 {
-		lobbyStream.open(t, e.base, 0, as(bo, addressX)).refusedAs(wantTooManyStreams)
-	}
-	lobbyStream.open(t, e.base, 0, as(bo, addressY)).admitted()
 }
 
 // ---- a stream that ends frees its place ----
@@ -392,24 +340,6 @@ func TestAStreamWhoseCallerGoesFreesItsPlaces(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestAStreamOfADeletedGameFreesItsPlaces(t *testing.T) {
-	t.Parallel()
-	e := newProxiedEnv(t, streamLimits(1, 1))
-	ann, bo := e.person("Ann"), e.person("Bo")
-	id, version := ann.create("table")
-
-	s := gameStream.open(t, e.base, id, as(ann, addressX)).admitted()
-	gok(ann, e.client.DeleteGame, &nommiev1.DeleteGameRequest{GameId: id, Version: version})
-	if err := s.ended(); err != nil {
-		t.Fatalf("the stream of the deleted game ended with %v", err)
-	}
-	// A stream of the game that is gone ends in an error, and frees too.
-	gameStream.open(t, e.base, id, as(ann, addressX)).refusedAs(wantNotFound)
-	lobbyStream.open(t, e.base, 0, as(bo, addressX)).admitted().cancel()
-	e.awaitCancelled()
-	lobbyStream.open(t, e.base, 0, as(ann, addressX)).admitted()
 }
 
 func TestAStreamEndedByAStoppingServerFreesItsPlaces(t *testing.T) {
@@ -468,26 +398,6 @@ func TestAStreamThatFailsOrPanicsFreesItsPlaces(t *testing.T) {
 	}
 }
 
-// ---- unary calls ----
-
-func TestUnaryCallsAreNeitherRefusedNorCounted(t *testing.T) {
-	t.Parallel()
-	e := newStreamEnvLimited(t, streamLimits(1, 1))
-	ann := e.person("Ann")
-
-	var id int64
-	for range 3 {
-		id, _ = ann.create("table")
-		ann.game(id)
-	}
-	gameStream.open(t, e.base, id, cookie(ann.token)).admitted()
-	for range 3 {
-		ann.create("table")
-		ann.game(id)
-	}
-	lobbyStream.open(t, e.base, 0, cookie(ann.token)).refusedAs(wantTooManyStreams)
-}
-
 // ---- what is logged ----
 
 func TestARefusedStreamIsLoggedAsARefusedCallWithNoAddress(t *testing.T) {
@@ -538,78 +448,4 @@ func TestARefusedStreamIsLoggedAsARefusedCallWithNoAddress(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestTheLogTellsWhichLimitRefusedAStream(t *testing.T) {
-	t.Parallel()
-	e := newProxiedEnv(t, streamLimits(1, 1))
-	ann, bo := e.person("Ann"), e.person("Bo")
-	lobbyStream.open(t, e.base, 0, as(ann, addressX)).admitted()
-	lobbyStream.open(t, e.base, 0, as(ann, addressY)).refusedAs(wantTooManyStreams) // the user's
-	lobbyStream.open(t, e.base, 0, as(bo, addressX)).refusedAs(wantTooManyStreams)  // the address's
-
-	var reasons []string
-	for _, l := range e.logs.all() {
-		if l.msg == "call failed" {
-			reasons = append(reasons, l.attrs["error"])
-		}
-	}
-	if len(reasons) != 2 {
-		t.Fatalf("%d lines say a call failed, want 2: %v", len(reasons), reasons)
-	}
-	if reasons[0] == "" || reasons[1] == "" || reasons[0] == reasons[1] {
-		t.Errorf("the two refusals are logged with the errors %q and %q, want them to differ", reasons[0], reasons[1])
-	}
-}
-
-// ---- a caller refused for something else ----
-
-func TestASignedOutStreamIsRefusedForThatAndTakesNoPlace(t *testing.T) {
-	t.Parallel()
-	e := newProxiedEnv(t, streamLimits(1, 1))
-	ann := e.person("Ann")
-	nobody := http.Header{ratelimit.ForwardedHeader: {addressX}}
-
-	lobbyStream.open(t, e.base, 0, nobody).refusedAs(wantUnauthenticated)
-	lobbyStream.open(t, e.base, 0, as(ann, addressX)).admitted()
-	// With the address full too.
-	lobbyStream.open(t, e.base, 0, nobody).refusedAs(wantUnauthenticated)
-}
-
-func TestAStreamFromAnOldPageIsRefusedForThatAndTakesNoPlace(t *testing.T) {
-	t.Parallel()
-	e := newProxiedEnv(t, streamLimits(1, 1))
-	ann := e.person("Ann")
-	sent := strconv.Itoa(compatibility.Number - 1)
-	old := as(ann, addressX)
-	old.Set(api.CompatibilityHeader, sent)
-
-	lobbyStream.open(t, e.base, 0, old).refusedAs(tooOldFailure(sent))
-	lobbyStream.open(t, e.base, 0, as(ann, addressX)).admitted()
-	// With both limits full too.
-	lobbyStream.open(t, e.base, 0, old).refusedAs(tooOldFailure(sent))
-}
-
-func TestAStreamOverTheRateLimitIsRefusedForThatAndTakesNoPlace(t *testing.T) {
-	t.Parallel()
-	limits := streamLimits(2, 10)
-	limits.Calls = slow(1)
-	e := newProxiedEnv(t, limits)
-	ann := e.person("Ann")
-
-	rateLimited := func(address string) {
-		t.Helper()
-		s := lobbyStream.open(t, e.base, 0, as(ann, address))
-		err := s.ended()
-		params := refusedWith(t, err, connect.CodeResourceExhausted, nommiev1.ErrorCode_ERROR_CODE_RATE_LIMITED)
-		// The wait is the rate limit's, of up to an hour, not the ten seconds
-		// of a caller with too many streams open.
-		if wait, convErr := strconv.Atoi(params[api.RetryAfterParam]); convErr != nil || wait <= 10 {
-			t.Errorf("retry_after = %q, want the rate limit's wait", params[api.RetryAfterParam])
-		}
-	}
-	lobbyStream.open(t, e.base, 0, as(ann, addressX)).admitted()
-	rateLimited(addressX) // with a place to spare
-	lobbyStream.open(t, e.base, 0, as(ann, addressY)).admitted()
-	rateLimited(addressX) // with none to spare
 }

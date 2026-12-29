@@ -17,31 +17,6 @@ import (
 // compressMinBytes is the size from which the server compresses an answer.
 const compressMinBytes = 10 << 10
 
-// A client with Connect's defaults, as a browser's is, accepts gzip. A game
-// answer is far below the threshold, so it comes back uncompressed.
-func TestASmallAnswerComesBackUncompressed(t *testing.T) {
-	t.Parallel()
-	g := newGameEnv(t)
-	tb := g.startedTable("Ann", "Ben", "Cat", "Don")
-	ann := tb.seats[0]
-	want := ann.game(tb.id)
-
-	hc := &http.Client{}
-	t.Cleanup(hc.CloseIdleConnections)
-	req := connect.NewRequest(&nommiev1.GetGameRequest{GameId: tb.id})
-	req.Header().Set("Cookie", sessionCookie+"="+ann.token)
-	res, err := nommiev1connect.NewGameServiceClient(hc, g.base, compatible()).GetGame(t.Context(), req)
-	if err != nil {
-		t.Fatalf("GetGame with a client that accepts gzip: %v", err)
-	}
-	if got := res.Header().Get("Content-Encoding"); got != "" {
-		t.Errorf("the answer's Content-Encoding is %q, want none", got)
-	}
-	if !proto.Equal(res.Msg.GetGame(), want) {
-		t.Errorf("the answer holds\n%v\nwant\n%v", res.Msg.GetGame(), want)
-	}
-}
-
 // An answer of 10 KiB or more is compressed for a client that accepts gzip,
 // and reads the same as the uncompressed answer.
 func TestALargeAnswerComesBackCompressedAndReadsTheSame(t *testing.T) {

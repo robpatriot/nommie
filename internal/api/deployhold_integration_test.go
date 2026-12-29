@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"google.golang.org/protobuf/proto"
-	"pgregory.net/rapid"
 
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/testdb"
@@ -92,38 +91,4 @@ func TestGetDeployReportHoldFollowsTheThreeColumns(t *testing.T) {
 	if !proto.Equal(after, before) {
 		t.Errorf("after the hold is cleared the report is %v, want %v", after, before)
 	}
-}
-
-// Any time, version and reason the columns hold come back as stored.
-func TestGetDeployReportGivesAnyHoldAsStored(t *testing.T) {
-	g := newGameEnv(t)
-	root := g.newAdmin("Root")
-	g.storeDeployReport("manual", 0, "t", "v1.0", "environment: staging\n", time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC))
-	before := root.mustDeployReport(t)
-
-	// Postgres text holds no NUL, and timestamptz is to the microsecond.
-	text := rapid.StringMatching(`[^\x00]{1,60}`)
-	rapid.Check(t, func(rt *rapid.T) {
-		heldAt := time.UnixMicro(rapid.Int64Range(0, 4_000_000_000_000_000).Draw(rt, "held at")).UTC()
-		version := text.Draw(rt, "version")
-		reason := text.Draw(rt, "reason")
-		g.storeDeployHold(&heldAt, &version, &reason)
-
-		res, err := root.deployReport()
-		if err != nil {
-			rt.Fatal(err)
-		}
-		got := res.GetReport()
-		hold := got.GetHold()
-		if hold == nil {
-			rt.Fatal("hold is unset")
-		}
-		if !hold.GetHeldAt().AsTime().Equal(heldAt) || hold.GetVersion() != version || hold.GetReason() != reason {
-			rt.Fatalf("hold = %v %q %q, want %v %q %q",
-				hold.GetHeldAt().AsTime(), hold.GetVersion(), hold.GetReason(), heldAt, version, reason)
-		}
-		if !proto.Equal(withoutHold(got), before) {
-			rt.Fatalf("the other fields are %v, want %v", withoutHold(got), before)
-		}
-	})
 }

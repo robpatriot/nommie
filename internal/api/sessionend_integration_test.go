@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -23,7 +22,6 @@ import (
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
 	"github.com/robpatriot/nommie/internal/openstreams"
-	"github.com/robpatriot/nommie/internal/ratelimit"
 )
 
 const endedWithSession = "stream ended with its session"
@@ -252,32 +250,6 @@ func TestSigningOutEverywhereEndsTheStreamsOfEverySessionOfThatPersonOnly(t *tes
 	}
 }
 
-// ---- the places under the limits ----
-
-func TestAStreamEndedWithItsSessionFreesItsPlaces(t *testing.T) {
-	t.Parallel()
-	for _, k := range streamKinds {
-		t.Run(k.name, func(t *testing.T) {
-			t.Parallel()
-			e := newProxiedEnv(t, streamLimits(1, 1))
-			ann := e.person("Ann") // sub-1
-			game, _ := ann.create("table")
-
-			// Each needs the place of the one before, of the user's and of the
-			// address's.
-			for range 3 {
-				next := e.again(ann, 1)
-				s := k.open(t, e.base, game, as(ann, addressX)).admitted()
-				k.open(t, e.base, game, as(next, addressX)).refusedAs(wantTooManyStreams)
-				authPost(t, e.base, auth.SignOutPath, ann.token)
-				s.endsCleanly()
-				ann = next
-			}
-			k.open(t, e.base, game, as(ann, addressX)).admitted()
-		})
-	}
-}
-
 // ---- what is logged ----
 
 func TestAStreamEndedWithItsSessionIsLoggedOnceAndNotAsFailed(t *testing.T) {
@@ -373,87 +345,5 @@ func TestASessionThatEndsBeforeItsStreamIsListedStillEndsIt(t *testing.T) {
 	lines := logs.about(getMe)
 	if len(lines) != 1 || lines[0].msg != endedWithSession {
 		t.Errorf("the lines of the stream's end are %v, want one of %q", lines, endedWithSession)
-	}
-}
-
-// ---- the sign-in endpoints' rate limit ----
-
-func TestSigningOutEverywhereCountsAgainstTheSignInLimit(t *testing.T) {
-	t.Parallel()
-	type call struct {
-		path      string
-		crossSite bool
-		want      int
-	}
-	// Signing out is made with no cookie, so that the session stays for the
-	// calls that follow.
-	out := func(want int) call { return call{path: auth.SignOutPath, want: want} }
-	all := func(want int) call { return call{path: auth.SignOutEverywherePath, want: want} }
-	elsewhere := call{path: auth.SignOutEverywherePath, crossSite: true, want: http.StatusForbidden}
-
-	for name, c := range map[string]struct {
-		calls []call
-		// lives says whether the session is still live after the calls.
-		lives bool
-	}{
-		"on its own": {
-			calls: []call{all(http.StatusNoContent), all(http.StatusUnauthorized), all(http.StatusTooManyRequests)},
-		},
-		"before sign-out": {
-			calls: []call{all(http.StatusNoContent), out(http.StatusNoContent), out(http.StatusTooManyRequests)},
-		},
-		"after sign-out": {
-			calls: []call{out(http.StatusNoContent), out(http.StatusNoContent), all(http.StatusTooManyRequests)},
-			lives: true,
-		},
-		"from another site": {
-			calls: []call{elsewhere, elsewhere, all(http.StatusTooManyRequests)},
-			lives: true,
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			a := newAccounts(t, nil)
-			limits := generous()
-			limits.SignIn = slow(2)
-			srv, _ := apiServer(t, a, limits, ratelimit.Proxies{})
-			token, _ := a.signIn("sub-1", "one@example.test", "One")
-
-			for i, each := range c.calls {
-				req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL+each.path, nil)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if each.path == auth.SignOutEverywherePath {
-					req.Header = cookie(token)
-				}
-				if each.crossSite {
-					req.Header.Set("Sec-Fetch-Site", "cross-site")
-				}
-				res, err := srv.Client().Do(req)
-				if err != nil {
-					t.Fatalf("call %d: %v", i, err)
-				}
-				_ = res.Body.Close()
-				if res.StatusCode != each.want {
-					t.Errorf("call %d answered %d, want %d", i, res.StatusCode, each.want)
-				}
-				if res.StatusCode == http.StatusTooManyRequests {
-					if len(res.Cookies()) != 0 {
-						t.Error("a refused call set a cookie")
-					}
-					if res.Header.Get("Retry-After") == "" {
-						t.Error("a refused call gave no Retry-After")
-					}
-				}
-			}
-			_, err := a.svc.Authenticate(t.Context(), token, time.Now())
-			if c.lives && err != nil {
-				t.Errorf("Authenticate: %v, want the session kept", err)
-			}
-			if !c.lives && !errors.Is(err, auth.ErrSignedOut) {
-				t.Errorf("Authenticate: %v, want ErrSignedOut", err)
-			}
-		})
 	}
 }

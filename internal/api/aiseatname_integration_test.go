@@ -53,52 +53,6 @@ func requireSameNames(t *testing.T, where string, got, want []string) {
 	}
 }
 
-// Criterion 13: an AI the host added carries its display name in the game's
-// snapshot at every phase, in the lobby's list and in the finished games,
-// alongside the personality's name.
-func TestAnAIAddedByTheHostCarriesItsDisplayNameEverywhere(t *testing.T) {
-	t.Parallel()
-	e := newStreamEnv(t)
-	host := e.person("Hana")
-	id := e.pregameWithAIs(host)
-
-	pregame := host.game(id)
-	var seats []*nommiev1.Occupant
-	for _, s := range pregameOf(t, pregame).GetSeats() {
-		seats = append(seats, s.GetOccupant())
-	}
-	names := requirePoolNames(t, "pregame", seats)
-	for i, o := range seats {
-		if a := o.GetAi(); a != nil && a.GetName() != "Random" {
-			t.Errorf("pregame: the AI in seat %d has the personality name %q, want Random", i+1, a.GetName())
-		}
-	}
-
-	lobby := e.watchLobby(host, "")
-	lists := lobby.requireLobby(games(id), nil, nil)
-	requireSameNames(t, "lobby, pregame", aiDisplayNames(lists.GetMyGames()[0].GetSeats()), names)
-
-	gok(host, e.client.SetReady, &nommiev1.SetReadyRequest{GameId: id, Version: host.current(id), Ready: true})
-	gok(host, e.client.StartGame, &nommiev1.StartGameRequest{GameId: id, Version: host.current(id)})
-	requireSameNames(t, "started", aiDisplayNames(occupantsOfAny(host.game(id))), names)
-
-	finished := e.finishedWithAIs(host, ai.Random)
-	want := []string{"", "HAL", "Ada", "Zen"}
-	requireSameNames(t, "finished game", aiDisplayNames(occupantsOfAny(host.game(finished))), want)
-	page, err := host.listFinished(10, "")
-	if err != nil {
-		t.Fatalf("listing the finished games: %v", err)
-	}
-	if len(page.GetGames()) != 1 {
-		t.Fatalf("%d finished games listed, want 1", len(page.GetGames()))
-	}
-	var listed []*nommiev1.Occupant
-	for _, s := range page.GetGames()[0].GetSeats() {
-		listed = append(listed, s.GetOccupant())
-	}
-	requireSameNames(t, "finished list", aiDisplayNames(listed), want)
-}
-
 // Criterion 13: a stand-in carries a display name from the pool, and the
 // personality's name still, in the snapshot and in the lobby's list.
 func TestAStandInCarriesItsDisplayName(t *testing.T) {
@@ -131,23 +85,46 @@ func TestAStandInCarriesItsDisplayName(t *testing.T) {
 	}
 }
 
-// A stand-in is drawn a name that clashes with no human's display name at the
-// table, the leaver's included.
-func TestAStandInsDisplayNameIsNotAnyPersonsAtTheTable(t *testing.T) {
+// An AI seat shows its label, its personality's name and its own display name
+// in a snapshot, in the lobby and in the list of finished games. Only a
+// snapshot shows its version.
+func TestAnAISeatIsShownAlikeEverywhere(t *testing.T) {
 	t.Parallel()
-	e := newGameEnv(t)
-	for range 10 {
-		tb := e.startedTable("ada", "hal", "zen", "orac")
-		leaver := tb.seats[1]
-		gok(leaver, e.client.LeaveGame, &nommiev1.LeaveGameRequest{GameId: tb.id, Version: leaver.current(tb.id)})
-		standIn := occupants(tb.seats[0].game(tb.id))[1].GetAi()
-		if standIn == nil {
-			t.Fatal("seat 2 holds no AI after its person left")
-		}
-		for _, person := range []string{"ada", "hal", "zen", "orac"} {
-			if strings.EqualFold(standIn.GetDisplayName(), person) {
-				t.Fatalf("the stand-in is named %q, as a person at the table is", standIn.GetDisplayName())
+	e := newStreamEnv(t)
+	host := e.person("Hana")
+	id := e.pregameWithAIs(host) // three Random seats
+
+	check := func(where string, seats []*nommiev1.Occupant, versioned bool, names []string) {
+		t.Helper()
+		requireSameNames(t, where, aiDisplayNames(seats), names)
+		for i, o := range seats {
+			a := o.GetAi()
+			if a == nil {
+				continue
+			}
+			if a.GetPersonality() != "random" || a.GetName() != "Random" || (a.GetVersion() != nil) != versioned {
+				t.Errorf("%s: the AI in seat %d is %v, want Random, with a version: %t", where, i+1, a, versioned)
 			}
 		}
 	}
+	var seats []*nommiev1.Occupant
+	for _, s := range pregameOf(t, host.game(id)).GetSeats() {
+		seats = append(seats, s.GetOccupant())
+	}
+	names := requirePoolNames(t, "pregame", seats)
+	check("pregame", seats, true, names)
+	check("lobby", e.watchLobby(host, "").requireLobby(games(id), nil, nil).GetMyGames()[0].GetSeats(), false, names)
+
+	finished := e.finishedWithAIs(host, ai.Random)
+	names = []string{"", "HAL", "Ada", "Zen"}
+	check("finished game", occupants(host.game(finished)), true, names)
+	page, err := host.listFinished(10, "")
+	if err != nil || len(page.GetGames()) != 1 {
+		t.Fatalf("listing the finished games: %v, %v; want one", page, err)
+	}
+	seats = nil
+	for _, s := range page.GetGames()[0].GetSeats() {
+		seats = append(seats, s.GetOccupant())
+	}
+	check("finished list", seats, false, names)
 }

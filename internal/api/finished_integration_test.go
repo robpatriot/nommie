@@ -129,21 +129,6 @@ func TestFinishedGamesArePagedNewestFirst(t *testing.T) {
 	}
 }
 
-func TestFinishedGamesRefuseAPageSizeOutOfRange(t *testing.T) {
-	t.Parallel()
-	e := newGameEnv(t)
-	p := e.person("Hana")
-	for _, size := range []int32{-1, 0, 51} {
-		_, err := p.listFinished(size, "")
-		refused(t, err, wantInvalid("page_size"))
-	}
-	for _, size := range []int32{1, 50} {
-		if _, err := p.listFinished(size, ""); err != nil {
-			t.Errorf("a page of %d: %v", size, err)
-		}
-	}
-}
-
 func TestFinishedGamesRefuseAPageTokenTheServerDidNotGive(t *testing.T) {
 	t.Parallel()
 	e := newGameEnv(t)

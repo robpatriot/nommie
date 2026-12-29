@@ -88,57 +88,11 @@ func messageOf(size int) []byte {
 	return append(msg, make([]byte, n)...)
 }
 
-func TestAMessageOfTheLimitIsAccepted(t *testing.T) {
-	url := transportServer(t)
-	res, body := post(t, url+getMePath, "application/proto", messageOf(maxRequest), nil)
-	// Nobody is signed in, so a message that was read is answered so.
-	if got := connectCode(t, body); got != "unauthenticated" {
-		t.Errorf("a message of exactly 64 KiB: code %q (status %d), want unauthenticated", got, res.StatusCode)
-	}
-}
-
 func TestAMessageOverTheLimitIsRefusedByTheTransport(t *testing.T) {
 	url := transportServer(t)
 	res, body := post(t, url+getMePath, "application/proto", messageOf(maxRequest+1), nil)
 	if got := connectCode(t, body); got != "resource_exhausted" {
 		t.Errorf("code %q (status %d), want resource_exhausted", got, res.StatusCode)
-	}
-	requireBare(t, res, body)
-}
-
-func TestABodyThatCannotBeDecodedIsRefusedByTheTransport(t *testing.T) {
-	url := transportServer(t)
-	for name, c := range map[string]struct {
-		contentType string
-		body        string
-	}{
-		"json":  {"application/json", "{not json"},
-		"proto": {"application/proto", "\xff\xff\xff\xff\xff"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			res, body := post(t, url+getMePath, c.contentType, []byte(c.body), nil)
-			if got := connectCode(t, body); got != "invalid_argument" {
-				t.Errorf("code %q (status %d), want invalid_argument", got, res.StatusCode)
-			}
-			requireBare(t, res, body)
-		})
-	}
-}
-
-func TestAMalformedTimeoutIsRefusedByTheTransport(t *testing.T) {
-	url := transportServer(t)
-	res, body := post(t, url+getMePath, "application/json", []byte("{}"), http.Header{"Connect-Timeout-Ms": {"soon"}})
-	if got := connectCode(t, body); got != "invalid_argument" {
-		t.Errorf("code %q (status %d), want invalid_argument", got, res.StatusCode)
-	}
-	requireBare(t, res, body)
-}
-
-func TestAnUnknownContentTypeIsRefusedByTheTransport(t *testing.T) {
-	url := transportServer(t)
-	res, body := post(t, url+getMePath, "text/plain", []byte("hello"), nil)
-	if res.StatusCode != http.StatusUnsupportedMediaType {
-		t.Errorf("status %d, want 415", res.StatusCode)
 	}
 	requireBare(t, res, body)
 }

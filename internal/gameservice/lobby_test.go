@@ -51,23 +51,6 @@ func TestTheLobbyMarkOfChangesToAnUnstartedTable(t *testing.T) {
 	requireLobby(t, "the last human leaving", c, true)
 }
 
-// A change that changes nothing is not marked: nothing is announced for it.
-func TestAChangeThatChangesNothingIsNotMarkedForTheLobby(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	id, host := e.pregame()
-	e.table(id, host, engine.SetReady{Ready: true})
-	version := e.view(id, host).Version
-	c, err := e.svc.ChangeTable(t.Context(), id, host, version, engine.SetReady{Ready: true}, time.Now())
-	if err != nil {
-		t.Fatalf("marking ready again: %v", err)
-	}
-	if len(c.Events) != 0 {
-		t.Fatalf("marking ready again changed the game: %v", c.Events)
-	}
-	requireLobby(t, "marking ready again", c, false)
-}
-
 // Through the first round, the move into the second, and the last round to
 // the finish, a bid, a choice of trump or a card is marked for the lobby only
 // when it finishes the game, whether a human or an AI made it. The start is

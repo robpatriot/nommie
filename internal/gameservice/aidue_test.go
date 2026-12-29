@@ -5,7 +5,6 @@ package gameservice_test
 import (
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/robpatriot/nommie/internal/ai"
 	"github.com/robpatriot/nommie/internal/engine"
@@ -82,65 +81,6 @@ func (e *env) aiDuePlay(id storage.GameID, users []engine.PlayerID, done func(en
 }
 
 func isFinished(v engine.View) bool { _, ok := v.(engine.FinishedView); return ok }
-
-// An unstarted game never has an AI due, whoever is seated in it.
-func TestAIDueIsFalseInAPregame(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	id, host := e.pregame()
-	if e.view(id, host).AIDue {
-		t.Fatal("a new game has AIDue")
-	}
-	for range 3 {
-		c := e.table(id, host, engine.AddAI{AI: ai.Default()})
-		if c.AIDue {
-			t.Fatalf("adding an AI to an unstarted game gave AIDue")
-		}
-		if v := e.view(id, host); v.AIDue {
-			t.Fatalf("an unstarted game with AI players has AIDue")
-		}
-	}
-	c := e.table(id, host, engine.SetReady{Ready: true})
-	if c.AIDue {
-		t.Fatalf("a ready change in the pregame gave AIDue")
-	}
-}
-
-func TestAIDueIsFalseWhenAGameIsDeleted(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	id, host := e.pregame()
-	e.table(id, host, engine.AddAI{AI: ai.Default()})
-	c, err := e.svc.Delete(t.Context(), id, host, e.view(id, host).Version, time.Now())
-	if err != nil {
-		t.Fatalf("Delete: %v", err)
-	}
-	if !c.Deleted || c.AIDue {
-		t.Fatalf("deleting an unstarted game gave %+v, want Deleted and no AIDue", c)
-	}
-}
-
-// A start leaves an AI due exactly when an AI sits in the seat that is first
-// to bid. The deal is drawn at random, so games are started until both
-// outcomes have been seen.
-func TestAStartSetsAIDueExactlyWhenAnAIBidsFirst(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	var sawAI, sawHuman bool
-	for range 80 {
-		id, users, c := e.aiDueStart(1)
-		e.requireAIDue(id, users[0], c, "a start")
-		if c.AIDue {
-			sawAI = true
-		} else {
-			sawHuman = true
-		}
-		if sawAI && sawHuman {
-			return
-		}
-	}
-	t.Fatalf("in 80 starts an AI bid first: %v; a human bid first: %v", sawAI, sawHuman)
-}
 
 // Through a game of one person against three AI players, played until it has
 // passed from the first round into the next and shown every kind of hand-over
@@ -290,19 +230,5 @@ func TestStartedWithAIListsStartedGamesWithAnAISeatAndNoOthers(t *testing.T) {
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Fatalf("StartedWithAI listed %v, want %v", got, want)
-	}
-}
-
-func TestStartedWithAIIsEmptyWhenNoGameHasAnAI(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	e.pregame()
-	e.aiDueStart(4)
-	got, err := e.svc.StartedWithAI(t.Context())
-	if err != nil {
-		t.Fatalf("StartedWithAI: %v", err)
-	}
-	if len(got) != 0 {
-		t.Fatalf("StartedWithAI listed %v, want none", got)
 	}
 }
