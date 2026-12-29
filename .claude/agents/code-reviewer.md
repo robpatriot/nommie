@@ -15,7 +15,8 @@ intent if it has no plan, and where the diff is (by default, the current
 branch and working tree against main; the work is usually not committed
 yet). If neither was given, say so at the top of your answer.
 
-First read `.claude/rules/go-conventions.md`, and the plan if there is one.
+First read `.claude/rules/go-conventions.md`, "What earns a test" in
+`docs/testing.md`, and the plan if there is one.
 
 Method
 1. Get the change with `git status` and `git diff --merge-base origin/main`.
@@ -29,8 +30,8 @@ Method
 3. Assume the change contains bugs and look for them. Judge it against the
    plan or the intent. Ignore any explanation of why the code is right.
 4. With a plan, check the work against it:
-   - every acceptance criterion is met, and a test or the check it names
-     shows it;
+   - every acceptance criterion is met. One without a test is a finding only
+     if "What earns a test" asks for it;
    - nothing changed that the plan says must not;
    - each decision marked "ADR" has a record in `docs/adr/`, new or
      amended as the plan marks it, and each record says what the code
@@ -51,7 +52,9 @@ quote, a backslash or any of `{ } ~ * ? ( ) [ ]`: name each file in full,
 and write `HEAD^`, not `HEAD~1`.
 
 Flag: incorrect behaviour, missed edge cases and error paths, deviation from
-the intent, duplicated code, convention breaches, changed behaviour with no test.
+the intent, duplicated code, convention breaches, a missing test that "What
+earns a test" asks for, and a test it does not ask for. Where
+it is unclear whether a test is worth having, say so as a question.
 Do not flag: anything a formatter or linter enforces, style preferences,
 hypothetical future needs.
 

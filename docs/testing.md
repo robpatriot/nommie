@@ -137,6 +137,32 @@ named, as rarely and as late as possible; `CLAUDE.md` says when. Its parts:
 - For a deliberate deep run, pass a count:
   `scripts/test backend --unit -- -rapid.checks=2000 ./internal/engine`.
 
+## What earns a test
+Every test is code to maintain, so each needs a reason to exist.
+
+**When it is unclear whether a test is worth having, ask.** Neither add nor
+delete it on a guess: say what it protects, what else would catch the
+fault, and which way you lean. Put such cases together, grouped by kind. An
+answer that settles a kind of test is added to the list below.
+
+- **Tested in full:** behaviour whose failure would
+  - lose or corrupt stored data;
+  - breach security or privacy;
+  - break the rules of the game;
+  - leave a deployment broken or hard to recover.
+- **Everything else** gets one test that it works and one of its most
+  important refusal, if it has one. The order of refusals, variations of an
+  input, and the same check in every phase or on every screen get none.
+- **A rule is tested once, in the layer that decides it.** A layer above
+  tests only what it adds. For the API that is the translation to and from
+  the wire, who may call, and what is announced, by tests that cover every
+  call at once where they can. A rule of `internal/nametext`, the engine or
+  the game service is not proved again through the API.
+- Extend or replace a test before adding one beside it. A change that makes
+  a test surplus deletes it.
+- A fault that got past the tests may earn one, if it could return and
+  matters enough. This is how a gap is filled: not by guessing ahead.
+
 ## Writing tests
 - Tests are deterministic. Never wait on real time: no sleeps or delays.
   Control when asynchronous work progresses. The `e2e` area is the one
@@ -145,8 +171,8 @@ named, as rarely and as late as possible; `CLAUDE.md` says when. Its parts:
   `web/src/test/fakeClock.ts`, not a zero timer: Node holds each timer for at
   least a millisecond, which adds up to seconds in a test of many steps.
 - Assert on structure (types, codes, fields), not on message strings.
-- Cover complex logic, edge cases and error paths.
-- When behaviour changes, add or update the tests in the same change.
+- When behaviour changes, change or delete its tests in the same change, and
+  add one only as "What earns a test" says.
 - A test that depends on time chooses its instants. None may rely on the
   clock moving forward between two changes.
 - A test of a game served with a random seed never skips on a deal it does
@@ -170,9 +196,10 @@ named, as rarely and as late as possible; `CLAUDE.md` says when. Its parts:
 ## Who writes the tests
 - The `test-engineer` subagent writes every test that comes from a
   specification, worked examples and properties alike. A plan's acceptance
-  criteria are a specification. It can write test files only, so a helper
-  in another file or a fixture is the lead session's to write,
-  and it changes an existing test only when that test is named to it. The
+  criteria are a specification; they say what is correct, and "What earns a
+  test" says which of them get a test. It can write test files only, so a
+  helper in another file or a fixture is the lead session's to write, and it
+  changes an existing test only when that test is named to it. The
   lead session writes only tests of what no specification mentions, such as "a view is a
   copy", and tests that must sit inside a package: those of `cmd/server`,
   which is package `main`, and files such as `watch_internal_test.go`.
@@ -180,9 +207,9 @@ named, as rarely and as late as possible; `CLAUDE.md` says when. Its parts:
   nothing but new test files, and the tests named to it, should have
   changed. Its hooks block direct
   edits and commands only; a test it writes still runs with full access.
-- Then plant faults in the code one at a time and confirm its tests catch
-  them. A planted fault must still compile: one that leaves an import unused
-  fails the build, which looks like the tests catching it. Run with a short
-  `-timeout`: a fault that loses a wake-up makes a test hang until the
+- Then plant faults in the code one at a time, only in behaviour that is
+  tested in full, and confirm its tests catch them. A planted fault must
+  still compile: one that leaves an import unused fails the build, which
+  looks like the tests catching it. Run with a short `-timeout`: a fault that loses a wake-up makes a test hang until the
   run's limit, not fail by name. A fault no test catches is first a question
   about the code: it may be no fault at all.
