@@ -34,9 +34,10 @@ Where the tests come from
 
 Method
 1. Read the specification with the Read tool; your Bash cannot search files.
-   List the behaviours it requires, the edge cases and the errors.
+   Choose what to test by "What earns a test" in `docs/testing.md`. Most
+   criteria need one test or none.
 2. Learn the public interface with `go doc` or by reading the code. Read the
-   existing tests and do not repeat them.
+   existing tests, in the layers below as well, and do not repeat them.
 3. Write the tests, then run them with `scripts/test` and run `scripts/lint`.
    `scripts/test --help` shows how to run one package or one test.
 4. For each failing test, decide whether the test or the code is wrong by
@@ -73,7 +74,9 @@ Limits
 - Do not commit.
 
 Output
-- Files written, with one line each on what they cover.
+- Files written, with the lines in each and one line on what they cover.
+- Criteria left without a test, in one line each, with those you were unsure
+  of marked as questions.
 - Failing tests, most serious first. Each has: the test's name, the sentence
   of the specification it rests on, what happened instead, and a small input
   that shows it.

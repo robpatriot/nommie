@@ -13,8 +13,9 @@ Under these headings, in this order:
 
 - **Goal:** what the unit is for, in a few sentences.
 - **Acceptance criteria:** each one a behaviour that a test or a named check
-  can show. The test engineer writes the tests from these, so a criterion
-  that needs the code read to be understood is not finished.
+  could show. The test engineer writes the tests from these, so a criterion
+  that needs the code read to be understood is not finished. Not every
+  criterion gets a test: "What earns a test" in `docs/testing.md` decides.
 - **Decisions:** each with its reason and the alternatives rejected. Mark
   with "ADR" each one that `docs/adr/README.md` says deserves a record. A
   decision that changes a merged record is marked "ADR, amends record N" or
