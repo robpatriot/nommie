@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file nommie/v1/stats.proto.
  */
 export const file_nommie_v1_stats: GenFile = /*@__PURE__*/
-  fileDesc("ChVub21taWUvdjEvc3RhdHMucHJvdG8SCW5vbW1pZS52MSIRCg9HZXRTdGF0c1JlcXVlc3Qi7AMKEEdldFN0YXRzUmVzcG9uc2USDQoFZ2FtZXMYASABKAUSDgoGcm91bmRzGAIgASgFEg4KBnRyaWNrcxgDIAEoBRIrCgliaWRzX21hZGUYBCABKAsyGC5ub21taWUudjEuQ29tcGFyZWRUYWxseRIjCgZieV9iaWQYBSADKAsyEy5ub21taWUudjEuQmlkU3RhdHMSLgoMYnlfaGFuZF9zaXplGAYgAygLMhgubm9tbWllLnYxLkhhbmRTaXplU3RhdHMSKAoGZGVhbGVyGAcgASgLMhgubm9tbWllLnYxLkNvbXBhcmVkVGFsbHkSLAoKbm90X2RlYWxlchgIIAEoCzIYLm5vbW1pZS52MS5Db21wYXJlZFRhbGx5EiUKBnRydW1wcxgJIAMoCzIVLm5vbW1pZS52MS5UcnVtcFN0YXRzEiYKDXdpbm5pbmdfc2NvcmUYCiABKAsyDy5ub21taWUudjEuTWVhbhIoCg5oYWxmd2F5X2xlYWRlchgLIAEoCzIQLm5vbW1pZS52MS5UYWxseRIoCgdyZWNvcmRzGAwgASgLMhcubm9tbWllLnYxLlN0YXRzUmVjb3JkcxIsCgphaV9wbGF5ZXJzGA0gAygLMhgubm9tbWllLnYxLkFpUGxheWVyU3RhdHMiIgoFVGFsbHkSDQoFY291bnQYASABKAUSCgoCb2YYAiABKAUiUwoNQ29tcGFyZWRUYWxseRIgCgZvdGhlcnMYASABKAsyEC5ub21taWUudjEuVGFsbHkSIAoGY2FsbGVyGAIgASgLMhAubm9tbWllLnYxLlRhbGx5IiQKBE1lYW4SDQoFdG90YWwYASABKAMSDQoFY291bnQYAiABKAUiPwoIQmlkU3RhdHMSCwoDYmlkGAEgASgFEiYKBG1hZGUYAiABKAsyGC5ub21taWUudjEuQ29tcGFyZWRUYWxseSJGCg1IYW5kU2l6ZVN0YXRzEg0KBWNhcmRzGAEgASgFEiYKBG1hZGUYAiABKAsyGC5ub21taWUudjEuQ29tcGFyZWRUYWxseSJ/CgpUcnVtcFN0YXRzEh8KBXRydW1wGAEgASgOMhAubm9tbWllLnYxLlRydW1wEigKBmNob3NlbhgCIAEoCzIYLm5vbW1pZS52MS5Db21wYXJlZFRhbGx5EiYKBG1hZGUYAyABKAsyGC5ub21taWUudjEuQ29tcGFyZWRUYWxseSL2AQoMU3RhdHNSZWNvcmRzEi0KDWhpZ2hlc3Rfc2NvcmUYASABKAsyFi5ub21taWUudjEuU3RhdHNSZWNvcmQSKwoLbG9uZ2VzdF9ydW4YAiABKAsyFi5ub21taWUudjEuU3RhdHNSZWNvcmQSKwoLaGlnaGVzdF9iaWQYAyABKAsyFi5ub21taWUudjEuU3RhdHNSZWNvcmQSKwoLYmlnZ2VzdF93aW4YBCABKAsyFi5ub21taWUudjEuU3RhdHNSZWNvcmQSMAoQYmlnZ2VzdF9jb21lYmFjaxgFIAEoCzIWLm5vbW1pZS52MS5TdGF0c1JlY29yZCJxCgtTdGF0c1JlY29yZBIPCgd1c2VyX2lkGAEgASgDEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRINCgV2YWx1ZRgDIAEoBRIsCghlbmRlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiiQIKDUFpUGxheWVyU3RhdHMSEwoLcGVyc29uYWxpdHkYASABKAkSDAoEbmFtZRgCIAEoCRIlCgd2ZXJzaW9uGAMgASgLMhQubm9tbWllLnYxLkFpVmVyc2lvbhIgCgZwaWNrZWQYBCABKAsyEC5ub21taWUudjEuVGFsbHkSHgoFc2NvcmUYBSABKAsyDy5ub21taWUudjEuTWVhbhIdCgN3b24YBiABKAsyEC5ub21taWUudjEuVGFsbHkSIwoJYmlkc19tYWRlGAcgASgLMhAubm9tbWllLnYxLlRhbGx5EigKBmJlYXRlbhgIIAEoCzIYLm5vbW1pZS52MS5Db21wYXJlZFRhbGx5MlMKDFN0YXRzU2VydmljZRJDCghHZXRTdGF0cxIaLm5vbW1pZS52MS5HZXRTdGF0c1JlcXVlc3QaGy5ub21taWUudjEuR2V0U3RhdHNSZXNwb25zZUKeAQoNY29tLm5vbW1pZS52MUIKU3RhdHNQcm90b1ABWjxnaXRodWIuY29tL3JvYnBhdHJpb3Qvbm9tbWllL2ludGVybmFsL2dlbi9ub21taWUvdjE7bm9tbWlldjGiAgNOWFiqAglOb21taWUuVjHKAglOb21taWVcVjHiAhVOb21taWVcVjFcR1BCTWV0YWRhdGHqAgpOb21taWU6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_nommie_v1_game]);
+  fileDesc("ChVub21taWUvdjEvc3RhdHMucHJvdG8SCW5vbW1pZS52MSIRCg9HZXRTdGF0c1JlcXVlc3QizgQKEEdldFN0YXRzUmVzcG9uc2USDQoFZ2FtZXMYASABKAUSDgoGcm91bmRzGAIgASgFEg4KBnRyaWNrcxgDIAEoBRIrCgliaWRzX21hZGUYBCABKAsyGC5ub21taWUudjEuQ29tcGFyZWRUYWxseRIjCgZieV9iaWQYBSADKAsyEy5ub21taWUudjEuQmlkU3RhdHMSLgoMYnlfaGFuZF9zaXplGAYgAygLMhgubm9tbWllLnYxLkhhbmRTaXplU3RhdHMSKAoGZGVhbGVyGAcgASgLMhgubm9tbWllLnYxLkNvbXBhcmVkVGFsbHkSLAoKbm90X2RlYWxlchgIIAEoCzIYLm5vbW1pZS52MS5Db21wYXJlZFRhbGx5EiUKBnRydW1wcxgJIAMoCzIVLm5vbW1pZS52MS5UcnVtcFN0YXRzEiYKDXdpbm5pbmdfc2NvcmUYCiABKAsyDy5ub21taWUudjEuTWVhbhIoCg5oYWxmd2F5X2xlYWRlchgLIAEoCzIQLm5vbW1pZS52MS5UYWxseRIoCgdyZWNvcmRzGAwgASgLMhcubm9tbWllLnYxLlN0YXRzUmVjb3JkcxIsCgphaV9wbGF5ZXJzGA0gAygLMhgubm9tbWllLnYxLkFpUGxheWVyU3RhdHMSLgoKY2hhcmFjdGVycxgOIAEoCzIaLm5vbW1pZS52MS5TdGF0c0NoYXJhY3RlcnMSMAoLbGVhZGVyYm9hcmQYDyABKAsyGy5ub21taWUudjEuU3RhdHNMZWFkZXJib2FyZCIiCgVUYWxseRINCgVjb3VudBgBIAEoBRIKCgJvZhgCIAEoBSJTCg1Db21wYXJlZFRhbGx5EiAKBm90aGVycxgBIAEoCzIQLm5vbW1pZS52MS5UYWxseRIgCgZjYWxsZXIYAiABKAsyEC5ub21taWUudjEuVGFsbHkiJAoETWVhbhINCgV0b3RhbBgBIAEoAxINCgVjb3VudBgCIAEoBSI/CghCaWRTdGF0cxILCgNiaWQYASABKAUSJgoEbWFkZRgCIAEoCzIYLm5vbW1pZS52MS5Db21wYXJlZFRhbGx5IkYKDUhhbmRTaXplU3RhdHMSDQoFY2FyZHMYASABKAUSJgoEbWFkZRgCIAEoCzIYLm5vbW1pZS52MS5Db21wYXJlZFRhbGx5In8KClRydW1wU3RhdHMSHwoFdHJ1bXAYASABKA4yEC5ub21taWUudjEuVHJ1bXASKAoGY2hvc2VuGAIgASgLMhgubm9tbWllLnYxLkNvbXBhcmVkVGFsbHkSJgoEbWFkZRgDIAEoCzIYLm5vbW1pZS52MS5Db21wYXJlZFRhbGx5IvYBCgxTdGF0c1JlY29yZHMSLQoNaGlnaGVzdF9zY29yZRgBIAEoCzIWLm5vbW1pZS52MS5TdGF0c1JlY29yZBIrCgtsb25nZXN0X3J1bhgCIAEoCzIWLm5vbW1pZS52MS5TdGF0c1JlY29yZBIrCgtoaWdoZXN0X2JpZBgDIAEoCzIWLm5vbW1pZS52MS5TdGF0c1JlY29yZBIrCgtiaWdnZXN0X3dpbhgEIAEoCzIWLm5vbW1pZS52MS5TdGF0c1JlY29yZBIwChBiaWdnZXN0X2NvbWViYWNrGAUgASgLMhYubm9tbWllLnYxLlN0YXRzUmVjb3JkInEKC1N0YXRzUmVjb3JkEg8KB3VzZXJfaWQYASABKAMSFAoMZGlzcGxheV9uYW1lGAIgASgJEg0KBXZhbHVlGAMgASgFEiwKCGVuZGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKJAgoNQWlQbGF5ZXJTdGF0cxITCgtwZXJzb25hbGl0eRgBIAEoCRIMCgRuYW1lGAIgASgJEiUKB3ZlcnNpb24YAyABKAsyFC5ub21taWUudjEuQWlWZXJzaW9uEiAKBnBpY2tlZBgEIAEoCzIQLm5vbW1pZS52MS5UYWxseRIeCgVzY29yZRgFIAEoCzIPLm5vbW1pZS52MS5NZWFuEh0KA3dvbhgGIAEoCzIQLm5vbW1pZS52MS5UYWxseRIjCgliaWRzX21hZGUYByABKAsyEC5ub21taWUudjEuVGFsbHkSKAoGYmVhdGVuGAggASgLMhgubm9tbWllLnYxLkNvbXBhcmVkVGFsbHki1QEKD1N0YXRzQ2hhcmFjdGVycxIqCgdib2xkZXN0GAEgASgLMhkubm9tbWllLnYxLlN0YXRzQ2hhcmFjdGVyEjAKDW1vc3RfY2F1dGlvdXMYAiABKAsyGS5ub21taWUudjEuU3RhdHNDaGFyYWN0ZXISMgoPemVyb19zcGVjaWFsaXN0GAMgASgLMhkubm9tbWllLnYxLlN0YXRzQ2hhcmFjdGVyEjAKDXRydW1wX2Rldm90ZWUYBCABKAsyGS5ub21taWUudjEuU3RhdHNDaGFyYWN0ZXIieQoOU3RhdHNDaGFyYWN0ZXISDwoHdXNlcl9pZBgBIAEoAxIUCgxkaXNwbGF5X25hbWUYAiABKAkSHwoFc2hhcmUYAyABKAsyEC5ub21taWUudjEuVGFsbHkSHwoFdHJ1bXAYBCABKA4yEC5ub21taWUudjEuVHJ1bXAiZQoQU3RhdHNMZWFkZXJib2FyZBIlCgZwbGFjZXMYASADKAsyFS5ub21taWUudjEuU3RhdHNQbGFjZRIUCgxnYW1lc19uZWVkZWQYAiABKAUSFAoMY2FsbGVyX2dhbWVzGAMgASgFIoQBCgpTdGF0c1BsYWNlEhAKCHBvc2l0aW9uGAEgASgFEg8KB3VzZXJfaWQYAiABKAMSFAoMZGlzcGxheV9uYW1lGAMgASgJEh4KBXNjb3JlGAQgASgLMg8ubm9tbWllLnYxLk1lYW4SHQoDd29uGAUgASgLMhAubm9tbWllLnYxLlRhbGx5MlMKDFN0YXRzU2VydmljZRJDCghHZXRTdGF0cxIaLm5vbW1pZS52MS5HZXRTdGF0c1JlcXVlc3QaGy5ub21taWUudjEuR2V0U3RhdHNSZXNwb25zZUKeAQoNY29tLm5vbW1pZS52MUIKU3RhdHNQcm90b1ABWjxnaXRodWIuY29tL3JvYnBhdHJpb3Qvbm9tbWllL2ludGVybmFsL2dlbi9ub21taWUvdjE7bm9tbWlldjGiAgNOWFiqAglOb21taWUuVjHKAglOb21taWVcVjHiAhVOb21taWVcVjFcR1BCTWV0YWRhdGHqAgpOb21taWU6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_nommie_v1_game]);
 
 /**
  * @generated from message nommie.v1.GetStatsRequest
@@ -126,6 +126,18 @@ export type GetStatsResponse = Message<"nommie.v1.GetStatsResponse"> & {
    * @generated from field: repeated nommie.v1.AiPlayerStats ai_players = 13;
    */
   aiPlayers: AiPlayerStats[];
+
+  /**
+   * Unset until enough people have finished enough games.
+   *
+   * @generated from field: nommie.v1.StatsCharacters characters = 14;
+   */
+  characters?: StatsCharacters | undefined;
+
+  /**
+   * @generated from field: nommie.v1.StatsLeaderboard leaderboard = 15;
+   */
+  leaderboard?: StatsLeaderboard | undefined;
 };
 
 /**
@@ -432,6 +444,158 @@ export type AiPlayerStats = Message<"nommie.v1.AiPlayerStats"> & {
  */
 export const AiPlayerStatsSchema: GenMessage<AiPlayerStats> = /*@__PURE__*/
   messageDesc(file_nommie_v1_stats, 10);
+
+/**
+ * StatsCharacters names people for how they play, not how well. One nobody
+ * holds is unset.
+ *
+ * @generated from message nommie.v1.StatsCharacters
+ */
+export type StatsCharacters = Message<"nommie.v1.StatsCharacters"> & {
+  /**
+   * Tricks bid, of the cards held: the highest share and the lowest.
+   *
+   * @generated from field: nommie.v1.StatsCharacter boldest = 1;
+   */
+  boldest?: StatsCharacter | undefined;
+
+  /**
+   * @generated from field: nommie.v1.StatsCharacter most_cautious = 2;
+   */
+  mostCautious?: StatsCharacter | undefined;
+
+  /**
+   * Zero bids made, of all their rounds.
+   *
+   * @generated from field: nommie.v1.StatsCharacter zero_specialist = 3;
+   */
+  zeroSpecialist?: StatsCharacter | undefined;
+
+  /**
+   * Choices of one trump, of all their choices.
+   *
+   * @generated from field: nommie.v1.StatsCharacter trump_devotee = 4;
+   */
+  trumpDevotee?: StatsCharacter | undefined;
+};
+
+/**
+ * Describes the message nommie.v1.StatsCharacters.
+ * Use `create(StatsCharactersSchema)` to create a new message.
+ */
+export const StatsCharactersSchema: GenMessage<StatsCharacters> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_stats, 11);
+
+/**
+ * @generated from message nommie.v1.StatsCharacter
+ */
+export type StatsCharacter = Message<"nommie.v1.StatsCharacter"> & {
+  /**
+   * @generated from field: int64 user_id = 1;
+   */
+  userId: bigint;
+
+  /**
+   * @generated from field: string display_name = 2;
+   */
+  displayName: string;
+
+  /**
+   * @generated from field: nommie.v1.Tally share = 3;
+   */
+  share?: Tally | undefined;
+
+  /**
+   * Set for the trump devotee alone.
+   *
+   * @generated from field: nommie.v1.Trump trump = 4;
+   */
+  trump: Trump;
+};
+
+/**
+ * Describes the message nommie.v1.StatsCharacter.
+ * Use `create(StatsCharacterSchema)` to create a new message.
+ */
+export const StatsCharacterSchema: GenMessage<StatsCharacter> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_stats, 12);
+
+/**
+ * StatsLeaderboard ranks people by their average final score.
+ *
+ * @generated from message nommie.v1.StatsLeaderboard
+ */
+export type StatsLeaderboard = Message<"nommie.v1.StatsLeaderboard"> & {
+  /**
+   * The first places, then the caller's own if it is below them. Nobody
+   * else below them is named.
+   *
+   * @generated from field: repeated nommie.v1.StatsPlace places = 1;
+   */
+  places: StatsPlace[];
+
+  /**
+   * How many games of their own a person needs to be listed.
+   *
+   * @generated from field: int32 games_needed = 2;
+   */
+  gamesNeeded: number;
+
+  /**
+   * How many the caller has.
+   *
+   * @generated from field: int32 caller_games = 3;
+   */
+  callerGames: number;
+};
+
+/**
+ * Describes the message nommie.v1.StatsLeaderboard.
+ * Use `create(StatsLeaderboardSchema)` to create a new message.
+ */
+export const StatsLeaderboardSchema: GenMessage<StatsLeaderboard> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_stats, 13);
+
+/**
+ * @generated from message nommie.v1.StatsPlace
+ */
+export type StatsPlace = Message<"nommie.v1.StatsPlace"> & {
+  /**
+   * Shared by equal averages.
+   *
+   * @generated from field: int32 position = 1;
+   */
+  position: number;
+
+  /**
+   * @generated from field: int64 user_id = 2;
+   */
+  userId: bigint;
+
+  /**
+   * @generated from field: string display_name = 3;
+   */
+  displayName: string;
+
+  /**
+   * @generated from field: nommie.v1.Mean score = 4;
+   */
+  score?: Mean | undefined;
+
+  /**
+   * Of the same games as the score.
+   *
+   * @generated from field: nommie.v1.Tally won = 5;
+   */
+  won?: Tally | undefined;
+};
+
+/**
+ * Describes the message nommie.v1.StatsPlace.
+ * Use `create(StatsPlaceSchema)` to create a new message.
+ */
+export const StatsPlaceSchema: GenMessage<StatsPlace> = /*@__PURE__*/
+  messageDesc(file_nommie_v1_stats, 14);
 
 /**
  * StatsService answers what the stats page shows.

@@ -90,7 +90,10 @@ type GetStatsResponse struct {
 	HalfwayLeader *Tally        `protobuf:"bytes,11,opt,name=halfway_leader,json=halfwayLeader,proto3" json:"halfway_leader,omitempty"`
 	Records       *StatsRecords `protobuf:"bytes,12,opt,name=records,proto3" json:"records,omitempty"`
 	// Every AI player a host may choose, in the order to offer them.
-	AiPlayers     []*AiPlayerStats `protobuf:"bytes,13,rep,name=ai_players,json=aiPlayers,proto3" json:"ai_players,omitempty"`
+	AiPlayers []*AiPlayerStats `protobuf:"bytes,13,rep,name=ai_players,json=aiPlayers,proto3" json:"ai_players,omitempty"`
+	// Unset until enough people have finished enough games.
+	Characters    *StatsCharacters  `protobuf:"bytes,14,opt,name=characters,proto3" json:"characters,omitempty"`
+	Leaderboard   *StatsLeaderboard `protobuf:"bytes,15,opt,name=leaderboard,proto3" json:"leaderboard,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -212,6 +215,20 @@ func (x *GetStatsResponse) GetRecords() *StatsRecords {
 func (x *GetStatsResponse) GetAiPlayers() []*AiPlayerStats {
 	if x != nil {
 		return x.AiPlayers
+	}
+	return nil
+}
+
+func (x *GetStatsResponse) GetCharacters() *StatsCharacters {
+	if x != nil {
+		return x.Characters
+	}
+	return nil
+}
+
+func (x *GetStatsResponse) GetLeaderboard() *StatsLeaderboard {
+	if x != nil {
+		return x.Leaderboard
 	}
 	return nil
 }
@@ -802,12 +819,297 @@ func (x *AiPlayerStats) GetBeaten() *ComparedTally {
 	return nil
 }
 
+// StatsCharacters names people for how they play, not how well. One nobody
+// holds is unset.
+type StatsCharacters struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Tricks bid, of the cards held: the highest share and the lowest.
+	Boldest      *StatsCharacter `protobuf:"bytes,1,opt,name=boldest,proto3" json:"boldest,omitempty"`
+	MostCautious *StatsCharacter `protobuf:"bytes,2,opt,name=most_cautious,json=mostCautious,proto3" json:"most_cautious,omitempty"`
+	// Zero bids made, of all their rounds.
+	ZeroSpecialist *StatsCharacter `protobuf:"bytes,3,opt,name=zero_specialist,json=zeroSpecialist,proto3" json:"zero_specialist,omitempty"`
+	// Choices of one trump, of all their choices.
+	TrumpDevotee  *StatsCharacter `protobuf:"bytes,4,opt,name=trump_devotee,json=trumpDevotee,proto3" json:"trump_devotee,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StatsCharacters) Reset() {
+	*x = StatsCharacters{}
+	mi := &file_nommie_v1_stats_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StatsCharacters) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StatsCharacters) ProtoMessage() {}
+
+func (x *StatsCharacters) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_stats_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StatsCharacters.ProtoReflect.Descriptor instead.
+func (*StatsCharacters) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_stats_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *StatsCharacters) GetBoldest() *StatsCharacter {
+	if x != nil {
+		return x.Boldest
+	}
+	return nil
+}
+
+func (x *StatsCharacters) GetMostCautious() *StatsCharacter {
+	if x != nil {
+		return x.MostCautious
+	}
+	return nil
+}
+
+func (x *StatsCharacters) GetZeroSpecialist() *StatsCharacter {
+	if x != nil {
+		return x.ZeroSpecialist
+	}
+	return nil
+}
+
+func (x *StatsCharacters) GetTrumpDevotee() *StatsCharacter {
+	if x != nil {
+		return x.TrumpDevotee
+	}
+	return nil
+}
+
+type StatsCharacter struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	UserId      int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	DisplayName string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	Share       *Tally                 `protobuf:"bytes,3,opt,name=share,proto3" json:"share,omitempty"`
+	// Set for the trump devotee alone.
+	Trump         Trump `protobuf:"varint,4,opt,name=trump,proto3,enum=nommie.v1.Trump" json:"trump,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StatsCharacter) Reset() {
+	*x = StatsCharacter{}
+	mi := &file_nommie_v1_stats_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StatsCharacter) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StatsCharacter) ProtoMessage() {}
+
+func (x *StatsCharacter) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_stats_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StatsCharacter.ProtoReflect.Descriptor instead.
+func (*StatsCharacter) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_stats_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *StatsCharacter) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *StatsCharacter) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *StatsCharacter) GetShare() *Tally {
+	if x != nil {
+		return x.Share
+	}
+	return nil
+}
+
+func (x *StatsCharacter) GetTrump() Trump {
+	if x != nil {
+		return x.Trump
+	}
+	return Trump_TRUMP_UNSPECIFIED
+}
+
+// StatsLeaderboard ranks people by their average final score.
+type StatsLeaderboard struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The first places, then the caller's own if it is below them. Nobody
+	// else below them is named.
+	Places []*StatsPlace `protobuf:"bytes,1,rep,name=places,proto3" json:"places,omitempty"`
+	// How many games of their own a person needs to be listed.
+	GamesNeeded int32 `protobuf:"varint,2,opt,name=games_needed,json=gamesNeeded,proto3" json:"games_needed,omitempty"`
+	// How many the caller has.
+	CallerGames   int32 `protobuf:"varint,3,opt,name=caller_games,json=callerGames,proto3" json:"caller_games,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StatsLeaderboard) Reset() {
+	*x = StatsLeaderboard{}
+	mi := &file_nommie_v1_stats_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StatsLeaderboard) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StatsLeaderboard) ProtoMessage() {}
+
+func (x *StatsLeaderboard) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_stats_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StatsLeaderboard.ProtoReflect.Descriptor instead.
+func (*StatsLeaderboard) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_stats_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *StatsLeaderboard) GetPlaces() []*StatsPlace {
+	if x != nil {
+		return x.Places
+	}
+	return nil
+}
+
+func (x *StatsLeaderboard) GetGamesNeeded() int32 {
+	if x != nil {
+		return x.GamesNeeded
+	}
+	return 0
+}
+
+func (x *StatsLeaderboard) GetCallerGames() int32 {
+	if x != nil {
+		return x.CallerGames
+	}
+	return 0
+}
+
+type StatsPlace struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Shared by equal averages.
+	Position    int32  `protobuf:"varint,1,opt,name=position,proto3" json:"position,omitempty"`
+	UserId      int64  `protobuf:"varint,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	DisplayName string `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	Score       *Mean  `protobuf:"bytes,4,opt,name=score,proto3" json:"score,omitempty"`
+	// Of the same games as the score.
+	Won           *Tally `protobuf:"bytes,5,opt,name=won,proto3" json:"won,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StatsPlace) Reset() {
+	*x = StatsPlace{}
+	mi := &file_nommie_v1_stats_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StatsPlace) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StatsPlace) ProtoMessage() {}
+
+func (x *StatsPlace) ProtoReflect() protoreflect.Message {
+	mi := &file_nommie_v1_stats_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StatsPlace.ProtoReflect.Descriptor instead.
+func (*StatsPlace) Descriptor() ([]byte, []int) {
+	return file_nommie_v1_stats_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *StatsPlace) GetPosition() int32 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
+func (x *StatsPlace) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *StatsPlace) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *StatsPlace) GetScore() *Mean {
+	if x != nil {
+		return x.Score
+	}
+	return nil
+}
+
+func (x *StatsPlace) GetWon() *Tally {
+	if x != nil {
+		return x.Won
+	}
+	return nil
+}
+
 var File_nommie_v1_stats_proto protoreflect.FileDescriptor
 
 const file_nommie_v1_stats_proto_rawDesc = "" +
 	"\n" +
 	"\x15nommie/v1/stats.proto\x12\tnommie.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x14nommie/v1/game.proto\"\x11\n" +
-	"\x0fGetStatsRequest\"\xec\x04\n" +
+	"\x0fGetStatsRequest\"\xe7\x05\n" +
 	"\x10GetStatsResponse\x12\x14\n" +
 	"\x05games\x18\x01 \x01(\x05R\x05games\x12\x16\n" +
 	"\x06rounds\x18\x02 \x01(\x05R\x06rounds\x12\x16\n" +
@@ -825,7 +1127,11 @@ const file_nommie_v1_stats_proto_rawDesc = "" +
 	"\x0ehalfway_leader\x18\v \x01(\v2\x10.nommie.v1.TallyR\rhalfwayLeader\x121\n" +
 	"\arecords\x18\f \x01(\v2\x17.nommie.v1.StatsRecordsR\arecords\x127\n" +
 	"\n" +
-	"ai_players\x18\r \x03(\v2\x18.nommie.v1.AiPlayerStatsR\taiPlayers\"-\n" +
+	"ai_players\x18\r \x03(\v2\x18.nommie.v1.AiPlayerStatsR\taiPlayers\x12:\n" +
+	"\n" +
+	"characters\x18\x0e \x01(\v2\x1a.nommie.v1.StatsCharactersR\n" +
+	"characters\x12=\n" +
+	"\vleaderboard\x18\x0f \x01(\v2\x1b.nommie.v1.StatsLeaderboardR\vleaderboard\"-\n" +
 	"\x05Tally\x12\x14\n" +
 	"\x05count\x18\x01 \x01(\x05R\x05count\x12\x0e\n" +
 	"\x02of\x18\x02 \x01(\x05R\x02of\"c\n" +
@@ -868,7 +1174,28 @@ const file_nommie_v1_stats_proto_rawDesc = "" +
 	"\x05score\x18\x05 \x01(\v2\x0f.nommie.v1.MeanR\x05score\x12\"\n" +
 	"\x03won\x18\x06 \x01(\v2\x10.nommie.v1.TallyR\x03won\x12-\n" +
 	"\tbids_made\x18\a \x01(\v2\x10.nommie.v1.TallyR\bbidsMade\x120\n" +
-	"\x06beaten\x18\b \x01(\v2\x18.nommie.v1.ComparedTallyR\x06beaten2S\n" +
+	"\x06beaten\x18\b \x01(\v2\x18.nommie.v1.ComparedTallyR\x06beaten\"\x8a\x02\n" +
+	"\x0fStatsCharacters\x123\n" +
+	"\aboldest\x18\x01 \x01(\v2\x19.nommie.v1.StatsCharacterR\aboldest\x12>\n" +
+	"\rmost_cautious\x18\x02 \x01(\v2\x19.nommie.v1.StatsCharacterR\fmostCautious\x12B\n" +
+	"\x0fzero_specialist\x18\x03 \x01(\v2\x19.nommie.v1.StatsCharacterR\x0ezeroSpecialist\x12>\n" +
+	"\rtrump_devotee\x18\x04 \x01(\v2\x19.nommie.v1.StatsCharacterR\ftrumpDevotee\"\x9c\x01\n" +
+	"\x0eStatsCharacter\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\x03R\x06userId\x12!\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12&\n" +
+	"\x05share\x18\x03 \x01(\v2\x10.nommie.v1.TallyR\x05share\x12&\n" +
+	"\x05trump\x18\x04 \x01(\x0e2\x10.nommie.v1.TrumpR\x05trump\"\x87\x01\n" +
+	"\x10StatsLeaderboard\x12-\n" +
+	"\x06places\x18\x01 \x03(\v2\x15.nommie.v1.StatsPlaceR\x06places\x12!\n" +
+	"\fgames_needed\x18\x02 \x01(\x05R\vgamesNeeded\x12!\n" +
+	"\fcaller_games\x18\x03 \x01(\x05R\vcallerGames\"\xaf\x01\n" +
+	"\n" +
+	"StatsPlace\x12\x1a\n" +
+	"\bposition\x18\x01 \x01(\x05R\bposition\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\x03R\x06userId\x12!\n" +
+	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\x12%\n" +
+	"\x05score\x18\x04 \x01(\v2\x0f.nommie.v1.MeanR\x05score\x12\"\n" +
+	"\x03won\x18\x05 \x01(\v2\x10.nommie.v1.TallyR\x03won2S\n" +
 	"\fStatsService\x12C\n" +
 	"\bGetStats\x12\x1a.nommie.v1.GetStatsRequest\x1a\x1b.nommie.v1.GetStatsResponseB\x9e\x01\n" +
 	"\rcom.nommie.v1B\n" +
@@ -887,7 +1214,7 @@ func file_nommie_v1_stats_proto_rawDescGZIP() []byte {
 	return file_nommie_v1_stats_proto_rawDescData
 }
 
-var file_nommie_v1_stats_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_nommie_v1_stats_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_nommie_v1_stats_proto_goTypes = []any{
 	(*GetStatsRequest)(nil),       // 0: nommie.v1.GetStatsRequest
 	(*GetStatsResponse)(nil),      // 1: nommie.v1.GetStatsResponse
@@ -900,9 +1227,13 @@ var file_nommie_v1_stats_proto_goTypes = []any{
 	(*StatsRecords)(nil),          // 8: nommie.v1.StatsRecords
 	(*StatsRecord)(nil),           // 9: nommie.v1.StatsRecord
 	(*AiPlayerStats)(nil),         // 10: nommie.v1.AiPlayerStats
-	(Trump)(0),                    // 11: nommie.v1.Trump
-	(*timestamppb.Timestamp)(nil), // 12: google.protobuf.Timestamp
-	(*AiVersion)(nil),             // 13: nommie.v1.AiVersion
+	(*StatsCharacters)(nil),       // 11: nommie.v1.StatsCharacters
+	(*StatsCharacter)(nil),        // 12: nommie.v1.StatsCharacter
+	(*StatsLeaderboard)(nil),      // 13: nommie.v1.StatsLeaderboard
+	(*StatsPlace)(nil),            // 14: nommie.v1.StatsPlace
+	(Trump)(0),                    // 15: nommie.v1.Trump
+	(*timestamppb.Timestamp)(nil), // 16: google.protobuf.Timestamp
+	(*AiVersion)(nil),             // 17: nommie.v1.AiVersion
 }
 var file_nommie_v1_stats_proto_depIdxs = []int32{
 	3,  // 0: nommie.v1.GetStatsResponse.bids_made:type_name -> nommie.v1.ComparedTally
@@ -915,32 +1246,43 @@ var file_nommie_v1_stats_proto_depIdxs = []int32{
 	2,  // 7: nommie.v1.GetStatsResponse.halfway_leader:type_name -> nommie.v1.Tally
 	8,  // 8: nommie.v1.GetStatsResponse.records:type_name -> nommie.v1.StatsRecords
 	10, // 9: nommie.v1.GetStatsResponse.ai_players:type_name -> nommie.v1.AiPlayerStats
-	2,  // 10: nommie.v1.ComparedTally.others:type_name -> nommie.v1.Tally
-	2,  // 11: nommie.v1.ComparedTally.caller:type_name -> nommie.v1.Tally
-	3,  // 12: nommie.v1.BidStats.made:type_name -> nommie.v1.ComparedTally
-	3,  // 13: nommie.v1.HandSizeStats.made:type_name -> nommie.v1.ComparedTally
-	11, // 14: nommie.v1.TrumpStats.trump:type_name -> nommie.v1.Trump
-	3,  // 15: nommie.v1.TrumpStats.chosen:type_name -> nommie.v1.ComparedTally
-	3,  // 16: nommie.v1.TrumpStats.made:type_name -> nommie.v1.ComparedTally
-	9,  // 17: nommie.v1.StatsRecords.highest_score:type_name -> nommie.v1.StatsRecord
-	9,  // 18: nommie.v1.StatsRecords.longest_run:type_name -> nommie.v1.StatsRecord
-	9,  // 19: nommie.v1.StatsRecords.highest_bid:type_name -> nommie.v1.StatsRecord
-	9,  // 20: nommie.v1.StatsRecords.biggest_win:type_name -> nommie.v1.StatsRecord
-	9,  // 21: nommie.v1.StatsRecords.biggest_comeback:type_name -> nommie.v1.StatsRecord
-	12, // 22: nommie.v1.StatsRecord.ended_at:type_name -> google.protobuf.Timestamp
-	13, // 23: nommie.v1.AiPlayerStats.version:type_name -> nommie.v1.AiVersion
-	2,  // 24: nommie.v1.AiPlayerStats.picked:type_name -> nommie.v1.Tally
-	4,  // 25: nommie.v1.AiPlayerStats.score:type_name -> nommie.v1.Mean
-	2,  // 26: nommie.v1.AiPlayerStats.won:type_name -> nommie.v1.Tally
-	2,  // 27: nommie.v1.AiPlayerStats.bids_made:type_name -> nommie.v1.Tally
-	3,  // 28: nommie.v1.AiPlayerStats.beaten:type_name -> nommie.v1.ComparedTally
-	0,  // 29: nommie.v1.StatsService.GetStats:input_type -> nommie.v1.GetStatsRequest
-	1,  // 30: nommie.v1.StatsService.GetStats:output_type -> nommie.v1.GetStatsResponse
-	30, // [30:31] is the sub-list for method output_type
-	29, // [29:30] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	11, // 10: nommie.v1.GetStatsResponse.characters:type_name -> nommie.v1.StatsCharacters
+	13, // 11: nommie.v1.GetStatsResponse.leaderboard:type_name -> nommie.v1.StatsLeaderboard
+	2,  // 12: nommie.v1.ComparedTally.others:type_name -> nommie.v1.Tally
+	2,  // 13: nommie.v1.ComparedTally.caller:type_name -> nommie.v1.Tally
+	3,  // 14: nommie.v1.BidStats.made:type_name -> nommie.v1.ComparedTally
+	3,  // 15: nommie.v1.HandSizeStats.made:type_name -> nommie.v1.ComparedTally
+	15, // 16: nommie.v1.TrumpStats.trump:type_name -> nommie.v1.Trump
+	3,  // 17: nommie.v1.TrumpStats.chosen:type_name -> nommie.v1.ComparedTally
+	3,  // 18: nommie.v1.TrumpStats.made:type_name -> nommie.v1.ComparedTally
+	9,  // 19: nommie.v1.StatsRecords.highest_score:type_name -> nommie.v1.StatsRecord
+	9,  // 20: nommie.v1.StatsRecords.longest_run:type_name -> nommie.v1.StatsRecord
+	9,  // 21: nommie.v1.StatsRecords.highest_bid:type_name -> nommie.v1.StatsRecord
+	9,  // 22: nommie.v1.StatsRecords.biggest_win:type_name -> nommie.v1.StatsRecord
+	9,  // 23: nommie.v1.StatsRecords.biggest_comeback:type_name -> nommie.v1.StatsRecord
+	16, // 24: nommie.v1.StatsRecord.ended_at:type_name -> google.protobuf.Timestamp
+	17, // 25: nommie.v1.AiPlayerStats.version:type_name -> nommie.v1.AiVersion
+	2,  // 26: nommie.v1.AiPlayerStats.picked:type_name -> nommie.v1.Tally
+	4,  // 27: nommie.v1.AiPlayerStats.score:type_name -> nommie.v1.Mean
+	2,  // 28: nommie.v1.AiPlayerStats.won:type_name -> nommie.v1.Tally
+	2,  // 29: nommie.v1.AiPlayerStats.bids_made:type_name -> nommie.v1.Tally
+	3,  // 30: nommie.v1.AiPlayerStats.beaten:type_name -> nommie.v1.ComparedTally
+	12, // 31: nommie.v1.StatsCharacters.boldest:type_name -> nommie.v1.StatsCharacter
+	12, // 32: nommie.v1.StatsCharacters.most_cautious:type_name -> nommie.v1.StatsCharacter
+	12, // 33: nommie.v1.StatsCharacters.zero_specialist:type_name -> nommie.v1.StatsCharacter
+	12, // 34: nommie.v1.StatsCharacters.trump_devotee:type_name -> nommie.v1.StatsCharacter
+	2,  // 35: nommie.v1.StatsCharacter.share:type_name -> nommie.v1.Tally
+	15, // 36: nommie.v1.StatsCharacter.trump:type_name -> nommie.v1.Trump
+	14, // 37: nommie.v1.StatsLeaderboard.places:type_name -> nommie.v1.StatsPlace
+	4,  // 38: nommie.v1.StatsPlace.score:type_name -> nommie.v1.Mean
+	2,  // 39: nommie.v1.StatsPlace.won:type_name -> nommie.v1.Tally
+	0,  // 40: nommie.v1.StatsService.GetStats:input_type -> nommie.v1.GetStatsRequest
+	1,  // 41: nommie.v1.StatsService.GetStats:output_type -> nommie.v1.GetStatsResponse
+	41, // [41:42] is the sub-list for method output_type
+	40, // [40:41] is the sub-list for method input_type
+	40, // [40:40] is the sub-list for extension type_name
+	40, // [40:40] is the sub-list for extension extendee
+	0,  // [0:40] is the sub-list for field type_name
 }
 
 func init() { file_nommie_v1_stats_proto_init() }
@@ -955,7 +1297,7 @@ func file_nommie_v1_stats_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nommie_v1_stats_proto_rawDesc), len(file_nommie_v1_stats_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

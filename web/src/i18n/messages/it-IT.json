@@ -678,6 +678,17 @@
       "bids": "{value, plural, one {# puntata} other {# puntate}}",
       "holder": "{name}, <time>{date}</time>"
     },
+    "characters": {
+      "title": "Personaggi",
+      "boldest": "Puntate più audaci",
+      "mostCautious": "Puntate più prudenti",
+      "zeroSpecialist": "Specialista dello zero",
+      "trumpDevotee": "Maggiore fedeltà a una briscola",
+      "bids": "Puntate pari al {value}% delle carte in mano",
+      "zeros": "Zero puntato e riuscito nel {value}% delle mani",
+      "trump": "{value}% delle scelte di briscola",
+      "waiting": "I personaggi appariranno quando più persone avranno terminato {games} partite ciascuna. A chi andrà il premio per l’audacia? 🎭"
+    },
     "ai": {
       "title": "I giocatori IA",
       "picked": "dei posti dati ai giocatori IA",
@@ -686,6 +697,17 @@
       "bidsMade": "Puntate riuscite",
       "result": "Risultato",
       "beaten": "Battuto da persone"
+    },
+    "leaderboard": {
+      "title": "Classifica",
+      "note": "Per punteggio medio, da {games} partite in su. Le partite giocate per lo più da un giocatore IA al posto tuo non contano.",
+      "position": "Posto",
+      "player": "Giocatore",
+      "score": "Media",
+      "won": "Vinte",
+      "wins": "{count, number} su {games, number}",
+      "empty": "Nessuno ha ancora terminato {games} partite. Il primo posto è libero! 🏆",
+      "more": "{count, plural, one {Ancora # partita} other {Ancora # partite}} e sarai in classifica."
     }
   },
   "admin": {

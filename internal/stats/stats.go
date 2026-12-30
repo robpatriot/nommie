@@ -12,6 +12,8 @@
 //   - A person's game is one in which more than half the rounds are own
 //     rounds of that person's seat, so that a short absence does not lose
 //     them the game.
+//   - A person qualifies, for the characters and the leaderboard, with enough
+//     person's games of theirs.
 //
 // Every figure of how people play counts own rounds alone: AIs hold many
 // seats, and their bids would drown people's.
@@ -139,6 +141,9 @@ type Stats struct {
 
 	// AIs holds every personality offered, in the order to offer them.
 	AIs []AI
+
+	Characters  *Characters // nil until enough people qualify
+	Leaderboard Leaderboard
 }
 
 // Compute works out the figures for the viewer from every finished game.
@@ -150,7 +155,7 @@ func Compute(games []storage.PlayedGame, viewer engine.PlayerID) Stats {
 		return cmp.Or(a.Ended.Compare(b.Ended), cmp.Compare(a.ID, b.ID))
 	})
 
-	c := computation{viewer: viewer}
+	c := computation{viewer: viewer, people: make(map[engine.PlayerID]*person)}
 	c.stats.Trumps = []Trump{
 		{Trump: engine.TrumpClubs},
 		{Trump: engine.TrumpDiamonds},
@@ -172,11 +177,15 @@ func Compute(games []storage.PlayedGame, viewer engine.PlayerID) Stats {
 	for _, game := range games {
 		c.game(game)
 	}
+	people := c.qualifying()
+	c.stats.Characters = characters(people)
+	c.stats.Leaderboard = c.leaderboard(people)
 	return c.stats
 }
 
 type computation struct {
 	viewer engine.PlayerID
+	people map[engine.PlayerID]*person
 	stats  Stats
 }
 
@@ -215,6 +224,9 @@ func (c *computation) game(played storage.PlayedGame) {
 			continue
 		}
 		people = append(people, seat)
+		totalled := c.person(person, played.Names[person])
+		totalled.score.add(totals[seat])
+		totalled.won.add(slices.Contains(winners, seat))
 		hold := func(record **Record, value int) { improve(record, played, person, value) }
 		hold(&c.stats.HighestScore, totals[seat])
 		if !slices.Contains(winners, seat) {
@@ -242,6 +254,7 @@ func (c *computation) ownRounds(played storage.PlayedGame, rounds []engine.Compl
 			continue
 		}
 		own++
+		c.person(person, played.Names[person]).round(round, seat, played.Rounds[i].TrumpSeat == seat)
 		made, bid := round.Made[seat], round.Bids[seat]
 		c.stats.Made.add(viewer, made)
 		c.stats.ByBid[bid].add(viewer, made)

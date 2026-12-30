@@ -105,16 +105,6 @@ leaves these to them.
 Three stand-ins for the notifier in the tests of `internal/api`, each with a
 server set-up of its own, could be one.
 
-### Characters and a leaderboard on the stats page
-
-- "Characters": the boldest bidder, the most cautious, the zero specialist
-  and the one most devoted to a trump.
-- A short leaderboard, low on the page: it is more facts than ranking.
-
-`internal/stats` holds the terms they build on: a person's seat, an own
-round and a person's game. Open points: what the leaderboard ranks
-by, and how many games a person needs to be in either.
-
 ## Future ideas
 
 ### Reporting the page's crashes to the server
