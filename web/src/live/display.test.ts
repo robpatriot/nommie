@@ -104,16 +104,6 @@ describe("holdFor: a trick", () => {
   ])("is not held with %s", (_, before, next) => {
     expect(holdFor(before, next, DEFAULT_PAUSES)).toBeNull();
   });
-
-  it("is not the round's end when the last trick has not completed", () => {
-    expect(
-      holdFor(
-        playing(1, { handSize: 5 }),
-        AFTER_ROUND.bidding(),
-        DEFAULT_PAUSES,
-      ),
-    ).toBeNull();
-  });
 });
 
 describe("holdFor: the end of a round", () => {
@@ -133,9 +123,13 @@ describe("holdFor: the end of a round", () => {
     },
   );
 
-  it("is not held when no round completed", () => {
+  it("is not held when the round's last trick was not the one before", () => {
     expect(
-      holdFor(before(), AFTER_ROUND.bidding(0), DEFAULT_PAUSES),
+      holdFor(
+        playing(1, { handSize: 3 }),
+        AFTER_ROUND.bidding(),
+        DEFAULT_PAUSES,
+      ),
     ).toBeNull();
   });
 
@@ -146,16 +140,6 @@ describe("holdFor: the end of a round", () => {
     }
     next.state.value.game.lastTrick = undefined;
     expect(holdFor(before(), next, DEFAULT_PAUSES)).toBeNull();
-  });
-
-  it("is not held when the round's last trick was not the one before", () => {
-    expect(
-      holdFor(
-        playing(1, { handSize: 3 }),
-        AFTER_ROUND.bidding(),
-        DEFAULT_PAUSES,
-      ),
-    ).toBeNull();
   });
 
   it("is not held when a trick of the next round has completed", () => {
@@ -193,11 +177,6 @@ describe("holdFor: the settings", () => {
   it("holds nothing with no seconds", () => {
     expect(holdFor(...trickPair, SECONDS(0))).toBeNull();
     expect(holdFor(...roundPair, SECONDS(0))).toBeNull();
-  });
-
-  it("holds with any positive length", () => {
-    expect(holdFor(...trickPair, SECONDS(5))).toBe("trick");
-    expect(holdFor(...roundPair, SECONDS(0.5))).toBe("round");
   });
 });
 

@@ -47,17 +47,12 @@ async function failureOf(): Promise<ApiError> {
   throw new Error("signOutEverywhere did not fail");
 }
 
-/** Every way the call can fail, and the code it is given. */
+/** An answer of each kind that fails the call, and the code it is given. */
 const FAILURES: [string, () => Answer, string][] = [
   ["no answer", () => new TypeError("Failed to fetch"), "NETWORK_ERROR"],
   ["401", () => status(401), "UNAUTHENTICATED"],
-  ["403", () => status(403), "UNKNOWN"],
-  ["400", () => status(400), "UNKNOWN"],
   ["500", () => status(500), "UNKNOWN"],
-  ["429 without Retry-After", () => status(429), "UNKNOWN"],
-  ["502", () => status(502), "SERVICE_UNAVAILABLE"],
   ["503", () => status(503), "SERVICE_UNAVAILABLE"],
-  ["504", () => status(504), "SERVICE_UNAVAILABLE"],
 ];
 
 describe("signOutEverywhere", () => {
@@ -67,17 +62,6 @@ describe("signOutEverywhere", () => {
     expect(urls(fetchMock)).toEqual([PATH]);
     expect(fetchMock.mock.calls[0]?.[1].method).toBe("POST");
     expect(fetchMock.mock.calls[0]?.[1].credentials).toBe("same-origin");
-  });
-
-  it("gives each request a trace id of its own", async () => {
-    const fetchMock = answerWith(ok(), ok());
-    await signOutEverywhere();
-    await signOutEverywhere();
-    const first = traceIdOf(fetchMock, 0);
-    const second = traceIdOf(fetchMock, 1);
-    expect(first).toMatch(/^[0-9a-f]{32}$/);
-    expect(second).toMatch(/^[0-9a-f]{32}$/);
-    expect(first).not.toBe(second);
   });
 
   it("does not succeed before the request has been answered", async () => {

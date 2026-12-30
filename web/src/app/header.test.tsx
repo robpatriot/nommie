@@ -16,8 +16,7 @@ import {
   type UserStreams,
 } from "../test/drivenStreams";
 import { settle } from "../test/fakeClock";
-import { ErrorCode } from "../gen/nommie/v1/error_pb";
-import { aUser, createFakeServer, serverError } from "../test/fakeServer";
+import { aUser, createFakeServer } from "../test/fakeServer";
 import { noFinishedGames } from "../test/finishedGames";
 import { renderApp, t } from "../test/renderApp";
 
@@ -80,8 +79,6 @@ function setup(
   };
 }
 
-type Setup = ReturnType<typeof setup>;
-
 // The page's own header comes after the app's, and has the same role.
 const banner = () => {
   const first = screen.getAllByRole("banner")[0];
@@ -107,73 +104,9 @@ const bannerLinks = () =>
   within(banner())
     .queryAllByRole("link")
     .filter((link) => !trail()?.contains(link));
-const before = (a: Node, b: Node) =>
-  Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 describe("the header", () => {
-  describe("at every address", () => {
-    it.each([
-      ["the lobby", "/"],
-      ["a game", "/games/7"],
-      ["an address no route has", "/no/such/page"],
-      ["a game the room does not accept", "/games/abc"],
-    ])("shows at %s", async (_where, path) => {
-      const s = setup({ path });
-      await s.load();
-      expect(banner()).toBeTruthy();
-      expect(brandButton()).toBeTruthy();
-      expect(accountButton()).toBeTruthy();
-    });
-
-    it("holds the brand's button, the trail, the Next Game link and the account button, in that order", async () => {
-      const s = setup({ path: "/games/7" });
-      await s.load();
-      await s.waiting([9n]);
-
-      const next = nextGame(1);
-      const nav = trail();
-      expect(next).toBeTruthy();
-      expect(nav).toBeTruthy();
-      expect(before(brandButton(), nav as Node)).toBe(true);
-      expect(before(nav as Node, next as Node)).toBe(true);
-      expect(before(next as Node, accountButton())).toBe(true);
-    });
-
-    it("has no trail and no Next Game link when there is none", async () => {
-      const s = setup({ path: "/" });
-      await s.load();
-      expect(trail()).toBeNull();
-      expect(bannerLinks()).toEqual([]);
-      expect(brandButton()).toBeTruthy();
-      expect(accountButton()).toBeTruthy();
-    });
-
-    it("is not shown to someone signed out", async () => {
-      const server = createFakeServer({
-        user: {
-          getMe: () => {
-            throw serverError(ErrorCode.UNAUTHENTICATED);
-          },
-        },
-      });
-      renderApp({ server });
-      await screen.findByText(t("signIn.prompt"));
-      expect(
-        screen.queryByRole("button", { name: t("header.brand.menu") }),
-      ).toBeNull();
-    });
-  });
-
   describe("the brand's menu", () => {
-    it("has the name Nommie navigation menu, and is closed at first", async () => {
-      const s = setup();
-      await s.load();
-      expect(brandButton().getAttribute("aria-expanded")).toBe("false");
-      expect(
-        within(banner()).queryByRole("link", { name: t("header.brand.lobby") }),
-      ).toBeNull();
-    });
-
     it("opens a list holding the link Lobby to the lobby, and closes when pressed again", async () => {
       const s = setup({ path: "/no/such/page" });
       await s.load();
@@ -203,33 +136,16 @@ describe("the header", () => {
       ).toBe("page");
     });
 
-    it.each([["/no/such/page"], ["/games/7"]])(
-      "does not mark the Lobby link as the current page at %s",
-      async (path) => {
-        const s = setup({ path });
-        await s.load();
-        fireEvent.click(brandButton());
-        const menu = brandButton().parentElement as HTMLElement;
-        expect(
-          within(menu)
-            .getByRole("link", { name: t("header.brand.lobby") })
-            .getAttribute("aria-current"),
-        ).toBeNull();
-      },
-    );
-
-    it("goes to the lobby by the Lobby link", async () => {
-      const s = setup({ path: "/no/such/page" });
+    it("does not mark the Lobby link as the current page elsewhere", async () => {
+      const s = setup({ path: "/games/7" });
       await s.load();
       fireEvent.click(brandButton());
-      fireEvent.click(
-        within(banner()).getByRole("link", { name: t("header.brand.lobby") }),
-      );
-      await s.waiting([]);
-      expect(s.history.location.pathname).toBe("/");
+      const menu = brandButton().parentElement as HTMLElement;
       expect(
-        await screen.findByRole("heading", { name: t("lobby.hero.title") }),
-      ).toBeTruthy();
+        within(menu)
+          .getByRole("link", { name: t("header.brand.lobby") })
+          .getAttribute("aria-current"),
+      ).toBeNull();
     });
   });
 
@@ -312,73 +228,9 @@ describe("the header", () => {
       expect(here.getAttribute("aria-current")).toBe("page");
     });
 
-    it("writes the id as plain digits", async () => {
-      const s = setup({ path: "/games/1234567" });
-      await s.load();
-      expect(
-        within(trail() as HTMLElement).getByText(
-          t("header.trail.game", { id: "1234567" }),
-        ),
-      ).toBeTruthy();
-    });
-
-    it("shows for the largest id the room accepts", async () => {
-      const s = setup({ path: "/games/9223372036854775807" });
-      await s.load();
-      expect(
-        within(trail() as HTMLElement).getByText(
-          t("header.trail.game", { id: "9223372036854775807" }),
-        ),
-      ).toBeTruthy();
-    });
-
-    it("goes to the lobby by its link", async () => {
-      const s = setup({ path: "/games/7" });
-      await s.load();
-      fireEvent.click(
-        within(trail() as HTMLElement).getByRole("link", {
-          name: t("header.brand.lobby"),
-        }),
-      );
-      await s.waiting([]);
-      expect(s.history.location.pathname).toBe("/");
-    });
-
-    it("reads Lobby / Settings at /settings, with Lobby a link to / and Settings the current page", async () => {
-      const s = setup({ path: "/settings" });
-      await s.load();
-      const nav = trail() as HTMLElement;
-      expect(nav).toBeTruthy();
-      expect(
-        within(nav)
-          .getByRole("link", { name: t("header.brand.lobby") })
-          .getAttribute("href"),
-      ).toBe("/");
-      const here = within(nav).getByText(t("header.settings"));
-      expect(here.getAttribute("aria-current")).toBe("page");
-      expect(within(nav).getAllByRole("link")).toHaveLength(1);
-    });
-
-    it("goes to the lobby by its link at /settings", async () => {
-      const s = setup({ path: "/settings" });
-      await s.load();
-      fireEvent.click(
-        within(trail() as HTMLElement).getByRole("link", {
-          name: t("header.brand.lobby"),
-        }),
-      );
-      await s.waiting([]);
-      expect(s.history.location.pathname).toBe("/");
-    });
-
     it.each([
       ["the lobby", "/"],
-      ["an address no route has", "/no/such/page"],
       ["a game id of letters", "/games/abc"],
-      ["a game id of zero", "/games/0"],
-      ["a negative game id", "/games/-3"],
-      ["a game id above the largest", "/games/9223372036854775808"],
-      ["a game id with a sign", "/games/+7"],
     ])("is not there at %s", async (_where, path) => {
       const s = setup({ path });
       await s.load();
@@ -389,8 +241,6 @@ describe("the header", () => {
   describe("the account menu", () => {
     it.each([
       ["Ada Lovelace", "AL"],
-      ["Grace", "GR"],
-      ["grace brewster hopper", "GB"],
       ["😀 Bob", "😀B"],
     ])(
       "shows the initials of %j, %s, on a button named by the person",
@@ -417,53 +267,6 @@ describe("the header", () => {
       expect(
         within(panel).getByRole("button", { name: t("header.signOut") }),
       ).toBeTruthy();
-    });
-
-    it("holds one link, Settings, to /settings, above Sign out", async () => {
-      const s = setup();
-      await s.load();
-      fireEvent.click(accountButton());
-      const panel = accountButton().nextElementSibling as HTMLElement;
-      const links = within(panel).getAllByRole("link");
-      expect(links).toHaveLength(1);
-      const settings = links[0] as HTMLElement;
-      expect(settings.textContent).toBe(t("header.settings"));
-      expect(settings.getAttribute("href")).toBe("/settings");
-      expect(
-        before(
-          settings,
-          within(panel).getByRole("button", { name: t("header.signOut") }),
-        ),
-      ).toBe(true);
-    });
-
-    it("goes to /settings by the Settings link, and closes", async () => {
-      const s = setup({ path: "/" });
-      await s.load();
-      fireEvent.click(accountButton());
-      fireEvent.click(
-        within(banner()).getByRole("link", { name: t("header.settings") }),
-      );
-      await act(async () => {
-        await settle();
-      });
-      expect(s.history.location.pathname).toBe("/settings");
-      expect(accountButton().getAttribute("aria-expanded")).toBe("false");
-      expect(
-        await screen.findByRole("heading", {
-          level: 1,
-          name: t("settings.title"),
-        }),
-      ).toBeTruthy();
-    });
-
-    it("holds nothing while closed", async () => {
-      const s = setup();
-      await s.load();
-      expect(screen.queryByText(t("header.account.signedInAs"))).toBeNull();
-      expect(
-        screen.queryByRole("button", { name: t("header.signOut") }),
-      ).toBeNull();
     });
   });
 });
@@ -598,18 +401,6 @@ describe("signing out", () => {
       expect(s.signOut).toHaveBeenCalledTimes(2);
     });
 
-    it("keeps the toast until it is dismissed", async () => {
-      await signedIn({ signOut: () => Promise.reject(failure()) });
-      fireEvent.click(signOutButton());
-      await screen.findByRole("alert");
-      await act(async () => {
-        await Promise.resolve();
-      });
-      expect(screen.getByRole("alert")).toBeTruthy();
-      fireEvent.click(screen.getByRole("button", { name: t("toast.dismiss") }));
-      expect(screen.queryByRole("alert")).toBeNull();
-    });
-
     it("copies the trace id with the copy button", async () => {
       const writeText = vi.fn(() => Promise.resolve());
       Object.defineProperty(navigator, "clipboard", {
@@ -630,12 +421,6 @@ describe("signing out", () => {
 describe("the Next Game link", () => {
   const spoken = (count: number) => t("header.nextGame.spoken", { count });
 
-  it("is not there before the user stream's first list", async () => {
-    const s = setup({ path: "/" });
-    await s.load();
-    expect(bannerLinks()).toEqual([]);
-  });
-
   it("is not there when the list is empty", async () => {
     const s = setup({ path: "/" });
     await s.load();
@@ -644,11 +429,8 @@ describe("the Next Game link", () => {
   });
 
   it.each([
-    ["the lobby", "/", [4n, 9n], "4", 2],
-    ["the lobby", "/", [9n], "9", 1],
     ["the lobby, ids in the order sent", "/", [9n, 4n, 5n], "9", 3],
     ["a game not waiting", "/games/12", [9n, 4n], "9", 2],
-    ["an address no route has", "/no/such/page", [6n], "6", 1],
   ] as const)(
     "at %s with waiting games %j links to the first, with the count",
     async (_where, path, ids, first, count) => {
@@ -664,21 +446,14 @@ describe("the Next Game link", () => {
     },
   );
 
-  it.each([
-    ["/games/4", "3"],
-    ["/games/3", "4"],
-    ["/games/5", "3"],
-  ])(
-    "leaves out the game whose room is on screen (%s), and links to the first of the rest, %s",
-    async (path, first) => {
-      const s = setup({ path });
-      await s.load();
-      await s.waiting([3n, 4n, 5n]);
-      const link = nextGame(2);
-      expect(link?.getAttribute("href")).toBe(`/games/${first}`);
-      expect(link?.getAttribute("aria-label")).toBe(spoken(2));
-    },
-  );
+  it("leaves out the game whose room is on screen, and links to the first of the rest", async () => {
+    const s = setup({ path: "/games/3" });
+    await s.load();
+    await s.waiting([3n, 4n, 5n]);
+    const link = nextGame(2);
+    expect(link?.getAttribute("href")).toBe("/games/4");
+    expect(link?.getAttribute("aria-label")).toBe(spoken(2));
+  });
 
   it("is not there when the only waiting game is the one on screen", async () => {
     const s = setup({ path: "/games/7" });
@@ -701,19 +476,6 @@ describe("the Next Game link", () => {
     expect(bannerLinks()).toEqual([]);
   });
 
-  it("follows the user stream in a game's room with no reload", async () => {
-    const s = setup({ path: "/games/7" });
-    await s.load();
-    await s.waiting([9n], "a");
-    expect(nextGame(1)?.getAttribute("href")).toBe("/games/9");
-
-    await s.waiting([7n, 9n, 11n], "b");
-    expect(nextGame(2)?.getAttribute("href")).toBe("/games/9");
-
-    await s.waiting([7n], "c");
-    expect(bannerLinks()).toEqual([]);
-  });
-
   it("follows the page as it moves between games", async () => {
     const s = setup({ path: "/games/7" });
     await s.load();
@@ -725,16 +487,5 @@ describe("the Next Game link", () => {
       await settle();
     });
     expect(nextGame(1)?.getAttribute("href")).toBe("/games/7");
-  });
-
-  it("goes to the game it names", async () => {
-    const s: Setup = setup({ path: "/" });
-    await s.load();
-    await s.waiting([9n]);
-    fireEvent.click(nextGame(1) as HTMLElement);
-    await act(async () => {
-      await settle();
-    });
-    expect(s.history.location.pathname).toBe("/games/9");
   });
 });

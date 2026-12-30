@@ -12,7 +12,6 @@ import {
 import { settle } from "../test/fakeClock";
 import { aUser, createFakeServer, serverError } from "../test/fakeServer";
 import { noFinishedGames } from "../test/finishedGames";
-import { pregameGame } from "../test/gameSnapshots";
 import { renderApp, t } from "../test/renderApp";
 
 // The title the page is served with, which jsdom does not load by itself.
@@ -23,13 +22,9 @@ beforeEach(() => {
 const titled = (name: string) => `${name} · Nommie`;
 const game = (id: string) => t("header.trail.game", { id });
 
-function setup(
-  path: string,
-  options: { signedOut?: boolean; refusal?: ErrorCode } = {},
-) {
+function setup(path: string, options: { signedOut?: boolean } = {}) {
   const users: UserStreams = driveStreams();
   const games: GameStreams = driveStreams();
-  const refusal = options.refusal;
   const server = createFakeServer({
     user: {
       getMe: () => {
@@ -38,14 +33,7 @@ function setup(
       },
       watchUser: users.handler,
     },
-    game: {
-      watchGame:
-        refusal === undefined
-          ? games.handler
-          : () => {
-              throw serverError(refusal);
-            },
-    },
+    game: { watchGame: games.handler },
     lobby: { watchLobby: emptyLobby, listFinishedGames: noFinishedGames },
     admin: { searchUsers: () => ({ users: [] }), listAuditLog: () => ({}) },
   });
@@ -87,57 +75,13 @@ describe("the window's title when signed in", () => {
     ["/history", t("header.history")],
     ["/stats", t("header.stats")],
     ["/guide", t("header.brand.guide")],
-    ["/admin", t("header.brand.admin")],
     ["/admin/users", t("header.brand.admin")],
-    ["/admin/audit", t("header.brand.admin")],
-    ["/admin/deploys", t("header.brand.admin")],
     ["/games/12", game("12")],
     ["/no/such/page", t("notFound.title")],
-    ["/admin/no-such-page", t("notFound.title")],
-    ["/games/abc", t("notFound.title")],
-    ["/games/0", t("notFound.title")],
-    ["/games/-3", t("notFound.title")],
-    ["/games/9223372036854775808", t("notFound.title")],
-    ["/settings/x", t("notFound.title")],
-    ["/games/7/x", t("notFound.title")],
-    ["/admin/x", t("notFound.title")],
-    ["/history/x/y", t("notFound.title")],
-    ["/settings/", t("header.settings")],
-    ["/Settings", t("header.settings")],
-    ["/games/12/", t("header.trail.game", { id: "12" })],
   ])("at %s is the page's name, %s, then Nommie", async (path, name) => {
     const s = setup(path);
     await s.load();
     expect(document.title).toBe(titled(name));
-  });
-
-  it("is Game 12 while the game has not loaded, and once it has", async () => {
-    const s = setup("/games/12");
-    await s.load();
-    await vi.waitFor(() => {
-      expect(s.games.open()).toBe(1);
-    });
-    expect(document.title).toBe(titled(game("12")));
-
-    const snapshot = pregameGame({});
-    snapshot.gameId = 12n;
-    await act(async () => {
-      s.games.send({ message: { case: "snapshot", value: snapshot } });
-      await settle();
-    });
-    expect(screen.getByRole("heading", { name: snapshot.name })).toBeTruthy();
-    expect(document.title).toBe(titled(game("12")));
-  });
-
-  it.each([
-    ["is not found", ErrorCode.GAME_NOT_FOUND],
-    ["is locked", ErrorCode.GAME_LOCKED],
-    ["fails to load", ErrorCode.INTERNAL],
-  ])("is Game 12 when the game %s", async (_what, refusal) => {
-    const s = setup("/games/12", { refusal });
-    await s.load();
-    await s.flush();
-    expect(document.title).toBe(titled(game("12")));
   });
 
   it("follows the page from one to the next, and back", async () => {
@@ -212,62 +156,25 @@ describe("every title the window takes on a move", () => {
     });
     expectOnly(again, settings(), inGame());
   });
-
-  it("is only the game's or the settings', moving by links", async () => {
-    const s = setup("/games/7");
-    await s.load();
-    await act(async () => {
-      s.users.send({
-        message: {
-          case: "waitingGames",
-          value: { gameIds: [7n], token: "w" },
-        },
-      });
-      await settle();
-    });
-
-    fireEvent.click(accountButton());
-    const toSettings = menuLink(accountButton(), t("header.settings"));
-    const there = await titlesDuring(() => {
-      fireEvent.click(toSettings);
-    });
-    expectOnly(there, inGame(), settings());
-
-    const nextGame = screen.getByRole("link", {
-      name: t("header.nextGame.spoken", { count: 1 }),
-    });
-    const again = await titlesDuring(() => {
-      fireEvent.click(nextGame);
-    });
-    expectOnly(again, settings(), inGame());
-  });
 });
 
 describe("the window's title when signed out", () => {
-  it.each(["/", "/settings", "/games/12", "/no/such/page"])(
-    "is Nommie at %s",
-    async (path) => {
-      setup(path, { signedOut: true });
-      await screen.findByText(t("signIn.prompt"));
-      expect(document.title).toBe("Nommie");
-    },
-  );
+  it("is Nommie", async () => {
+    setup("/settings", { signedOut: true });
+    await screen.findByText(t("signIn.prompt"));
+    expect(document.title).toBe("Nommie");
+  });
 
-  it.each(["/", "/settings", "/games/12", "/no/such/page"])(
-    "is Nommie after signing out from %s",
-    async (path) => {
-      const s = setup(path);
-      await s.load();
-      expect(document.title).not.toBe("Nommie");
+  it("is Nommie after signing out", async () => {
+    const s = setup("/settings");
+    await s.load();
+    expect(document.title).not.toBe("Nommie");
 
-      fireEvent.click(accountButton());
-      fireEvent.click(
-        screen.getByRole("button", { name: t("header.signOut") }),
-      );
-      await screen.findByText(t("signIn.prompt"));
-      expect(document.title).toBe("Nommie");
-    },
-  );
+    fireEvent.click(accountButton());
+    fireEvent.click(screen.getByRole("button", { name: t("header.signOut") }));
+    await screen.findByText(t("signIn.prompt"));
+    expect(document.title).toBe("Nommie");
+  });
 
   it("is Nommie after the server ends the session", async () => {
     const s = setup("/history");

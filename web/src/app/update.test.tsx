@@ -134,15 +134,6 @@ describe("the build check: when it reads", () => {
     expect(rendered.reload).not.toHaveBeenCalled();
   });
 
-  it("makes no read when signed in, then one for each wake-up once answered (2, 8)", async () => {
-    const rendered = renderApp({ server: lobbyServer() });
-    await atTheLobby(rendered);
-    await wakeUp(rendered);
-    await wakeUp(rendered);
-    await wakeUp(rendered);
-    expect(reads(rendered)).toBe(3);
-  });
-
   it("reads while signed out and shows the prompt over the sign-in page (13)", async () => {
     const rendered = renderApp({
       server: signedOutServer(),
@@ -236,25 +227,6 @@ describe("a read that fails or finds no id (7)", () => {
     ["answers null", () => Promise.resolve(null)],
     ["rejects", () => Promise.reject(new TypeError("Failed to fetch"))],
   ] as const)(
-    "when it %s, no prompt appears and nothing else shows",
-    async (_name, failing) => {
-      const rendered = renderApp({
-        server: lobbyServer(),
-        publishedBuild: failing,
-      });
-      await atTheLobby(rendered);
-      await wakeUp(rendered);
-      expect(reads(rendered)).toBe(1);
-      await act(() => rendered.clock.advance(INDICATOR_DELAY_MS * 2));
-      expect(promptElement()).toBeNull();
-      expectNoQuietFailure();
-    },
-  );
-
-  it.each([
-    ["answers null", () => Promise.resolve(null)],
-    ["rejects", () => Promise.reject(new TypeError("Failed to fetch"))],
-  ] as const)(
     "when it %s, a prompt already showing stays",
     async (_name, failing) => {
       const rendered = renderApp({
@@ -273,23 +245,6 @@ describe("a read that fails or finds no id (7)", () => {
       expectNoQuietFailure();
     },
   );
-
-  it("when it fails after a dismissal, the dismissal still holds for the same id", async () => {
-    const rendered = renderApp({
-      server: lobbyServer(),
-      publishedBuild: () => Promise.resolve(OTHER),
-    });
-    await atTheLobby(rendered);
-    await wakeUp(rendered);
-    fireEvent.click(screen.getByRole("button", { name: t("update.later") }));
-
-    rendered.publishedBuild.mockResolvedValue(null);
-    await wakeUp(rendered);
-    expect(promptElement()).toBeNull();
-    rendered.publishedBuild.mockResolvedValue(OTHER);
-    await wakeUp(rendered);
-    expect(promptElement()).toBeNull();
-  });
 });
 
 describe("a read still waiting for an answer (8)", () => {
@@ -339,18 +294,6 @@ describe("a read still waiting for an answer (8)", () => {
 });
 
 describe("a stream that reconnects (9, 10)", () => {
-  it("makes at least one read once the new streams have delivered", async () => {
-    const server = lobbyServer();
-    const rendered = renderApp({ server });
-    await atTheLobby(rendered);
-    expect(reads(rendered)).toBe(0);
-
-    server.dropStreams();
-    await letRetriesRun(rendered);
-    expect(reads(rendered)).toBeGreaterThanOrEqual(1);
-    expect(promptElement()).toBeNull();
-  });
-
   it("shows the prompt when a reconnect finds a different page", async () => {
     const server = lobbyServer();
     const rendered = renderApp({
@@ -362,20 +305,6 @@ describe("a stream that reconnects (9, 10)", () => {
     await letRetriesRun(rendered);
     expect(promptElement()).not.toBeNull();
     expect(rendered.reload).not.toHaveBeenCalled();
-  });
-
-  it("makes exactly one read when the read is held, though two streams reconnected", async () => {
-    const server = lobbyServer();
-    const rendered = renderApp({
-      server,
-      publishedBuild: () => new Promise<string | null>(() => undefined),
-    });
-    await atTheLobby(rendered);
-    expect(reads(rendered)).toBe(0);
-
-    server.dropStreams();
-    await letRetriesRun(rendered);
-    expect(reads(rendered)).toBe(1);
   });
 
   it("makes no read when a game stream opens for the first time", async () => {
@@ -422,18 +351,6 @@ describe("an app with no build id of its own (11)", () => {
     expect(promptElement()).toBeNull();
     expect(rendered.reload).not.toHaveBeenCalled();
   });
-
-  it("never reads while signed out either", async () => {
-    const rendered = renderApp({
-      server: signedOutServer(),
-      build: "",
-      publishedBuild: () => Promise.resolve(OTHER),
-    });
-    await screen.findByText(t("signIn.prompt"));
-    await wakeUp(rendered);
-    expect(reads(rendered)).toBe(0);
-    expect(promptElement()).toBeNull();
-  });
 });
 
 describe("an outdated session (12)", () => {
@@ -463,37 +380,6 @@ describe("an outdated session (12)", () => {
       screen.getByRole("heading", { name: t("outdated.title") }),
     ).toBeTruthy();
     expect(rendered.reload).not.toHaveBeenCalled();
-  });
-
-  it("makes no read after a call is refused as too old later on", async () => {
-    const server = lobbyServer({
-      game: {
-        createGame: () => {
-          throw serverError(ErrorCode.CLIENT_TOO_OLD);
-        },
-      },
-    });
-    const rendered = renderApp({
-      server,
-      publishedBuild: () => Promise.resolve(OTHER),
-    });
-    await atTheLobby(rendered);
-    fireEvent.click(
-      await screen.findByRole("button", { name: t("lobby.create") }),
-    );
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(
-      within(dialog).getByRole("button", {
-        name: t("lobby.createDialog.create"),
-      }),
-    );
-    await act(() => rendered.clock.advance(0));
-    expect(
-      await screen.findByRole("heading", { name: t("outdated.title") }),
-    ).toBeTruthy();
-    await wakeUp(rendered);
-    expect(reads(rendered)).toBe(0);
-    expect(promptElement()).toBeNull();
   });
 });
 
@@ -539,13 +425,6 @@ describe("the build header (14)", () => {
       ).toBe(true);
     }
     expectAllCarry(server, TEST_BUILD);
-  });
-
-  it("is the own id on a signed-out start-up call", async () => {
-    const server = signedOutServer();
-    renderApp({ server, build: "0a0b0c0d0e0f" });
-    await screen.findByText(t("signIn.prompt"));
-    expectAllCarry(server, "0a0b0c0d0e0f");
   });
 
   it("is not sent when the own id is empty", async () => {

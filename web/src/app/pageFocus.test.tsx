@@ -154,8 +154,6 @@ describe("moving to another page puts the focus at its start", () => {
     ["/", t("header.history")],
     ["/", t("header.stats")],
     ["/", t("header.brand.admin")],
-    ["/settings", t("header.brand.lobby")],
-    ["/no/such/page", t("header.brand.lobby")],
   ])("from %s, by %s in the brand's menu", async (path, item) => {
     const s = setup(path);
     await s.load();
@@ -172,25 +170,14 @@ describe("moving to another page puts the focus at its start", () => {
     expectAtStartOf(t("header.settings"));
   });
 
-  it.each(["/settings", "/games/7", "/admin/audit"])(
-    "by the trail's Lobby link at %s",
-    async (path) => {
-      const s = setup(path);
-      await s.load();
-      follow(
-        within(
-          screen.getByRole("navigation", { name: t("header.trail.label") }),
-        ).getByRole("link", { name: lobby() }),
-      );
-      await s.flush();
-      expectAtStartOf(lobby());
-    },
-  );
-
-  it("by the link to the lobby within the not-found page", async () => {
-    const s = setup("/no/such/page");
+  it("by the trail's Lobby link", async () => {
+    const s = setup("/games/7");
     await s.load();
-    follow(screen.getByRole("link", { name: t("notFound.lobby") }));
+    follow(
+      within(
+        screen.getByRole("navigation", { name: t("header.trail.label") }),
+      ).getByRole("link", { name: lobby() }),
+    );
     await s.flush();
     expectAtStartOf(lobby());
   });
@@ -201,15 +188,6 @@ describe("moving to another page puts the focus at its start", () => {
     follow(screen.getByRole("link", { name: t("admin.sections.audit") }));
     await s.flush();
     expect(s.history.location.pathname).toBe("/admin/audit");
-    expectAtStartOf(admin());
-  });
-
-  it("by Admin in the brand's menu at another admin page", async () => {
-    const s = setup("/admin/audit");
-    await s.load();
-    choose(brandButton, admin());
-    await s.flush();
-    expect(s.history.location.pathname).toBe("/admin/users");
     expectAtStartOf(admin());
   });
 
@@ -251,10 +229,7 @@ describe("moving to another page puts the focus at its start", () => {
 describe("the focus is not moved to the page", () => {
   it.each([
     ["/", t("header.brand.lobby")],
-    ["/settings", t("header.settings")],
     ["/games/7", t("header.trail.game", { id: "7" })],
-    ["/no/such/page", t("notFound.title")],
-    ["/admin", t("header.brand.admin")],
   ])("on the first load of %s", async (path, name) => {
     const s = setup(path);
     await s.load();
@@ -297,17 +272,6 @@ describe("the focus is not moved to the page", () => {
     expect(holderFocused(holder(t("header.settings")))).toBe(0);
   });
 
-  it("when an invite code is taken out of a game's address", async () => {
-    const s = setup("/games/7?code=K7M4");
-    await s.load();
-    accountButton().focus();
-    await s.show(pregameGame({ viewer: Seat.SEAT_1, joinCode: "K7M4" }));
-    await s.flush();
-    expect(s.history.location.search).toBe("");
-    expect(document.activeElement).toBe(accountButton());
-    expect(holderFocused(holder(game("7")))).toBe(0);
-  });
-
   it("again, once the table has taken it for the bid's box", async () => {
     const s = setup("/");
     await s.load();
@@ -338,39 +302,30 @@ describe("the focus is not moved to the page", () => {
 });
 
 describe("after moving to a page, its own controls take the focus", () => {
-  const WAYS = ["from the lobby", "by Next Game"] as const;
-
   /** Moves from the lobby to game 7, whose page then has the focus. */
-  async function arrive(way: (typeof WAYS)[number]) {
+  async function arrive() {
     const s = setup("/");
     await s.load();
-    if (way === "by Next Game") {
-      await s.waiting([7n]);
-      follow(
-        screen.getByRole("link", {
-          name: t("header.nextGame.spoken", { count: 1 }),
-        }),
-      );
-    } else {
-      await act(async () => {
-        s.history.push("/games/7");
-        await settle();
-      });
-    }
+    await s.waiting([7n]);
+    follow(
+      screen.getByRole("link", {
+        name: t("header.nextGame.spoken", { count: 1 }),
+      }),
+    );
     await s.flush();
     expectAtStartOf(game("7"));
     return s;
   }
 
-  it.each(WAYS)("the first playable card, %s", async (way) => {
-    const s = await arrive(way);
+  it("the first playable card", async () => {
+    const s = await arrive();
     await s.show(toPlay());
     expect(playableCards()).toHaveLength(2);
     expect(document.activeElement).toBe(playableCards()[0]);
   });
 
-  it.each(WAYS)("the first trump choice, %s", async (way) => {
-    const s = await arrive(way);
+  it("the first trump choice", async () => {
+    const s = await arrive();
     await s.show(trumpGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_1 }));
     const choices = within(
       screen.getByRole("region", { name: t("table.panel.trump.title") }),
@@ -380,8 +335,8 @@ describe("after moving to a page, its own controls take the focus", () => {
     expect(document.activeElement).toBe(choices[0]);
   });
 
-  it.each(WAYS)("the heading of a game not yet started, %s", async (way) => {
-    const s = await arrive(way);
+  it("the heading of a game not yet started", async () => {
+    const s = await arrive();
     const snapshot = pregameGame({ viewer: Seat.SEAT_1 });
     await s.show(snapshot);
     expect(document.activeElement).toBe(
@@ -430,10 +385,6 @@ describe("the viewer's turn to play coming in a game on screen", () => {
 describe("choosing the page already shown from a menu", () => {
   it.each([
     ["/", "brand", t("header.brand.lobby")],
-    ["/guide", "brand", t("header.brand.guide")],
-    ["/history", "brand", t("header.history")],
-    ["/stats", "brand", t("header.stats")],
-    ["/admin/users", "brand", t("header.brand.admin")],
     ["/settings", "account", t("header.settings")],
   ])(
     "at %s closes the menu and leaves the focus on the %s button",

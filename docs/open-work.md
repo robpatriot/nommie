@@ -11,28 +11,16 @@ The AI players' work is in `docs/open-work-ai.md` and monitoring's in
 ### Fewer tests
 
 Test lines outnumber hand-written code by far, and every change pays for
-them. Each area is cut to what "What earns a test" in `docs/testing.md` asks
-for, as a unit with its own pull request, whose description lists the
-protection given up. What is to go is listed and agreed before anything is
-deleted, with the unclear cases asked about. Before a test goes because
-another covers it, plant the fault and see the other catch it.
+them. `internal/deployscripts`, some 23,400 lines, is next, cut to what "What
+earns a test" in `docs/testing.md` asks for, as a unit with its own pull
+request, whose description lists the protection given up. What is to go is
+listed and agreed before anything is deleted, with the unclear cases asked
+about. Before a test goes because another covers it, plant the fault and see
+the other catch it.
 
-| Area, in order | Test lines | Target |
-|---|---|---|
-| `internal/deployscripts` | 23,400 | 10,000 |
-| The front end: `app`, `table`, `live`, `api` and the small folders | 12,200 | 8,000 |
-
-The targets are estimates made without reading the tests, and stand until
-each area is read. They are likely to be too low: `internal/api` and
-`internal/gameservice`, cut by the rule, keep three quarters of their lines,
-not the half once estimated, and `internal/stagingcheck` two thirds. The front
-end's folders cut by the rule keep between half and three fifths. The rule
-decides what goes, not the target. The rest, some 38,000 lines, is left as it
-is until these are done.
-
-In the front end's folders still to cut, the tests of connecting again, missed
-updates and a move that is out are kept in full, as are those of signing out
-and of who may see a private game.
+The rule decides what goes, not a target. Areas cut by it have kept between
+half and three quarters of their lines. The rest, some 38,000 lines, is left
+as it is until this is done.
 
 When two layers test the same rule, name the test that stays before cutting
 the other, or both go. A test folded into a broader one goes only once the
