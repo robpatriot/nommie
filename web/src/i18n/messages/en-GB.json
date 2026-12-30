@@ -678,6 +678,17 @@
       "bids": "{value, plural, one {# bid} other {# bids}}",
       "holder": "{name}, <time>{date}</time>"
     },
+    "characters": {
+      "title": "Characters",
+      "boldest": "Boldest bidder",
+      "mostCautious": "Most cautious bidder",
+      "zeroSpecialist": "Zero specialist",
+      "trumpDevotee": "Most devoted to a trump",
+      "bids": "Bids {value}% of cards held",
+      "zeros": "Zero bid and made in {value}% of rounds",
+      "trump": "{value}% of trump choices",
+      "waiting": "Characters appear once more people have finished {games} games each. Who’ll be the bold one? 🎭"
+    },
     "ai": {
       "title": "The AI players",
       "picked": "of the seats given to AI players",
@@ -686,6 +697,17 @@
       "bidsMade": "Bids made",
       "result": "Result",
       "beaten": "Beaten by people"
+    },
+    "leaderboard": {
+      "title": "Leaderboard",
+      "note": "Ranked by average score, from {games} games up. Games an AI player mostly played for you don’t count.",
+      "position": "Place",
+      "player": "Player",
+      "score": "Average",
+      "won": "Won",
+      "wins": "{count, number} of {games, number}",
+      "empty": "Nobody has finished {games} games yet. The top spot is wide open! 🏆",
+      "more": "{count, plural, one {# more game} other {# more games}} and you’ll be on the board."
     }
   },
   "admin": {

@@ -49,6 +49,10 @@ message GetStatsResponse {
   StatsRecords records = 12;
   // Every AI player a host may choose, in the order to offer them.
   repeated AiPlayerStats ai_players = 13;
+
+  // Unset until enough people have finished enough games.
+  StatsCharacters characters = 14;
+  StatsLeaderboard leaderboard = 15;
 }
 
 // Tally is how many of a number of instances something was true of.
@@ -128,4 +132,45 @@ message AiPlayerStats {
   // How often a person finished above it, over each pairing of a person's
   // game with a seat it held. A level score is not above.
   ComparedTally beaten = 8;
+}
+
+// StatsCharacters names people for how they play, not how well. One nobody
+// holds is unset.
+message StatsCharacters {
+  // Tricks bid, of the cards held: the highest share and the lowest.
+  StatsCharacter boldest = 1;
+  StatsCharacter most_cautious = 2;
+  // Zero bids made, of all their rounds.
+  StatsCharacter zero_specialist = 3;
+  // Choices of one trump, of all their choices.
+  StatsCharacter trump_devotee = 4;
+}
+
+message StatsCharacter {
+  int64 user_id = 1;
+  string display_name = 2;
+  Tally share = 3;
+  // Set for the trump devotee alone.
+  Trump trump = 4;
+}
+
+// StatsLeaderboard ranks people by their average final score.
+message StatsLeaderboard {
+  // The first places, then the caller's own if it is below them. Nobody
+  // else below them is named.
+  repeated StatsPlace places = 1;
+  // How many games of their own a person needs to be listed.
+  int32 games_needed = 2;
+  // How many the caller has.
+  int32 caller_games = 3;
+}
+
+message StatsPlace {
+  // Shared by equal averages.
+  int32 position = 1;
+  int64 user_id = 2;
+  string display_name = 3;
+  Mean score = 4;
+  // Of the same games as the score.
+  Tally won = 5;
 }

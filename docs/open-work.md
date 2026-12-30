@@ -118,16 +118,6 @@ deploy is refused, and the poller does not try that version again: the one
 running there is from before it checked what a version needs. "Change a
 value" in `docs/operator-guide.md` says how.
 
-### Characters and a leaderboard on the stats page
-
-- "Characters": the boldest bidder, the most cautious, the zero specialist
-  and the one most devoted to a trump.
-- A short leaderboard, low on the page: it is more facts than ranking.
-
-`internal/stats` holds the terms they build on: a person's seat, an own
-round and a person's game. Open points: what the leaderboard ranks
-by, and how many games a person needs to be in either.
-
 ### The table on a phone
 
 In Chromium's emulation at 390 by 664, with a 13-card hand, bidding scrolls

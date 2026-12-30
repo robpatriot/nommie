@@ -678,6 +678,17 @@
       "bids": "{value, plural, one {# apuesta} other {# apuestas}}",
       "holder": "{name}, <time>{date}</time>"
     },
+    "characters": {
+      "title": "Personajes",
+      "boldest": "Apuestas más atrevidas",
+      "mostCautious": "Apuestas más prudentes",
+      "zeroSpecialist": "Especialista en ceros",
+      "trumpDevotee": "Mayor fidelidad a un triunfo",
+      "bids": "Apuestas por el {value} % de las cartas en mano",
+      "zeros": "Cero apostado y cumplido en el {value} % de las rondas",
+      "trump": "{value} % de las elecciones de triunfo",
+      "waiting": "Los personajes aparecerán cuando más personas hayan terminado {games} partidas cada una. ¿Quién se llevará el premio al atrevimiento? 🎭"
+    },
     "ai": {
       "title": "Los jugadores IA",
       "picked": "de los puestos dados a jugadores IA",
@@ -686,6 +697,17 @@
       "bidsMade": "Apuestas cumplidas",
       "result": "Resultado",
       "beaten": "Superado por personas"
+    },
+    "leaderboard": {
+      "title": "Clasificación",
+      "note": "Por puntuación media, a partir de {games} partidas. No cuentan las partidas que un jugador IA jugó casi siempre por ti.",
+      "position": "Puesto",
+      "player": "Jugador",
+      "score": "Media",
+      "won": "Ganadas",
+      "wins": "{count, number} de {games, number}",
+      "empty": "Nadie ha terminado {games} partidas todavía. ¡El primer puesto está libre! 🏆",
+      "more": "{count, plural, one {# partida más} other {# partidas más}} y entrarás en la clasificación."
     }
   },
   "admin": {

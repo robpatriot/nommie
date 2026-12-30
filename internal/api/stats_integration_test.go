@@ -7,8 +7,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/robpatriot/nommie/internal/engine"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
 	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
+	"github.com/robpatriot/nommie/internal/stats"
+	"github.com/robpatriot/nommie/internal/storage"
 )
 
 func (g *gameEnv) statsClient() nommiev1connect.StatsServiceClient {
@@ -114,6 +120,93 @@ func TestStatsSetTheCallerApart(t *testing.T) {
 	if record.GetUserId() != people[best].id || record.GetDisplayName() != people[best].name ||
 		record.GetValue() != totals[best] || !record.GetEndedAt().AsTime().Equal(ended) {
 		t.Errorf("the highest score is %v, want %d by %s ended %v", record, totals[best], people[best].name, ended)
+	}
+}
+
+// wireCharacter is the character as the wire should carry it.
+func wireCharacter(c *stats.Character) *nommiev1.StatsCharacter {
+	if c == nil {
+		return nil
+	}
+	trumps := map[engine.Trump]nommiev1.Trump{
+		engine.TrumpClubs:    nommiev1.Trump_TRUMP_CLUBS,
+		engine.TrumpDiamonds: nommiev1.Trump_TRUMP_DIAMONDS,
+		engine.TrumpHearts:   nommiev1.Trump_TRUMP_HEARTS,
+		engine.TrumpSpades:   nommiev1.Trump_TRUMP_SPADES,
+		engine.NoTrumps:      nommiev1.Trump_TRUMP_NONE,
+	}
+	return &nommiev1.StatsCharacter{
+		UserId:      int64(c.Holder),
+		DisplayName: c.Name,
+		Share:       &nommiev1.Tally{Count: int32(c.Share.Count), Of: int32(c.Share.Of)},
+		Trump:       trumps[c.Trump],
+	}
+}
+
+// The characters and the leaderboard reach the wire as the figures have them,
+// for the caller who asks.
+func TestStatsNamePeople(t *testing.T) {
+	t.Parallel()
+	e := newGameEnv(t)
+	people := [4]*gamer{e.person("Hana"), e.person("Gus"), e.person("Ivy"), e.person("Jo")}
+	outsider := e.person("Kit")
+
+	none := outsider.stats()
+	if board := none.GetLeaderboard(); board == nil || board.GetGamesNeeded() == 0 ||
+		board.GetCallerGames() != 0 || len(board.GetPlaces()) != 0 {
+		t.Errorf("the leaderboard of no games is %v, want it set with nobody on it", board)
+	}
+	if c := none.GetCharacters(); c != nil {
+		t.Errorf("the characters of no games are %v, want unset", c)
+	}
+
+	// Enough games for all four to qualify.
+	ended := time.Date(2023, 5, 1, 9, 30, 0, 0, time.UTC)
+	for i := range 5 {
+		e.finishedAt(ended.Add(time.Duration(i)*time.Hour), people)
+	}
+	var games []storage.PlayedGame
+	read := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+	if err := pgx.BeginTxFunc(t.Context(), e.acc.pool, read, func(tx pgx.Tx) (err error) {
+		games, err = storage.PlayedGames(t.Context(), tx)
+		return err
+	}); err != nil {
+		t.Fatalf("reading the finished games: %v", err)
+	}
+
+	for _, caller := range []*gamer{people[2], outsider} {
+		want := stats.Compute(games, engine.PlayerID(caller.id))
+		// Someone always holds the trump character over five games.
+		if want.Characters == nil || want.Characters.TrumpDevotee == nil || len(want.Leaderboard.Places) != 4 {
+			t.Fatalf("%s: too little to translate: %+v and %+v", caller.name, want.Characters, want.Leaderboard)
+		}
+		characters := &nommiev1.StatsCharacters{
+			Boldest:        wireCharacter(want.Characters.Boldest),
+			MostCautious:   wireCharacter(want.Characters.MostCautious),
+			ZeroSpecialist: wireCharacter(want.Characters.ZeroSpecialist),
+			TrumpDevotee:   wireCharacter(want.Characters.TrumpDevotee),
+		}
+		board := &nommiev1.StatsLeaderboard{
+			GamesNeeded: int32(want.Leaderboard.GamesNeeded),
+			CallerGames: int32(want.Leaderboard.ViewerGames),
+		}
+		for _, p := range want.Leaderboard.Places {
+			board.Places = append(board.Places, &nommiev1.StatsPlace{
+				Position:    int32(p.Position),
+				UserId:      int64(p.Player),
+				DisplayName: p.Name,
+				Score:       &nommiev1.Mean{Total: int64(p.Score.Total), Count: int32(p.Score.Count)},
+				Won:         &nommiev1.Tally{Count: int32(p.Won.Count), Of: int32(p.Won.Of)},
+			})
+		}
+
+		got := caller.stats()
+		if !proto.Equal(got.GetCharacters(), characters) {
+			t.Errorf("%s: characters %v, want %v", caller.name, got.GetCharacters(), characters)
+		}
+		if !proto.Equal(got.GetLeaderboard(), board) {
+			t.Errorf("%s: leaderboard %v, want %v", caller.name, got.GetLeaderboard(), board)
+		}
 	}
 }
 

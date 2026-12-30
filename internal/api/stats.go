@@ -44,6 +44,8 @@ func statsToWire(s stats.Stats) *nommiev1.GetStatsResponse {
 			BiggestWin:      recordToWire(s.BiggestWin),
 			BiggestComeback: recordToWire(s.BiggestComeback),
 		},
+		Characters:  charactersToWire(s.Characters),
+		Leaderboard: leaderboardToWire(s.Leaderboard),
 	}
 	for bid, made := range s.ByBid {
 		res.ByBid = append(res.ByBid, &nommiev1.BidStats{Bid: int32(bid), Made: comparedToWire(made)})
@@ -96,4 +98,47 @@ func recordToWire(r *stats.Record) *nommiev1.StatsRecord {
 		Value:       int32(r.Value),
 		EndedAt:     timestamppb.New(r.Ended),
 	}
+}
+
+// charactersToWire returns nil while too few people qualify.
+func charactersToWire(c *stats.Characters) *nommiev1.StatsCharacters {
+	if c == nil {
+		return nil
+	}
+	return &nommiev1.StatsCharacters{
+		Boldest:        characterToWire(c.Boldest),
+		MostCautious:   characterToWire(c.MostCautious),
+		ZeroSpecialist: characterToWire(c.ZeroSpecialist),
+		TrumpDevotee:   characterToWire(c.TrumpDevotee),
+	}
+}
+
+// characterToWire returns nil for a character nobody holds.
+func characterToWire(c *stats.Character) *nommiev1.StatsCharacter {
+	if c == nil {
+		return nil
+	}
+	return &nommiev1.StatsCharacter{
+		UserId:      int64(c.Holder),
+		DisplayName: c.Name,
+		Share:       tallyToWire(c.Share),
+		Trump:       trumpToWire(c.Trump),
+	}
+}
+
+func leaderboardToWire(l stats.Leaderboard) *nommiev1.StatsLeaderboard {
+	board := &nommiev1.StatsLeaderboard{
+		GamesNeeded: int32(l.GamesNeeded),
+		CallerGames: int32(l.ViewerGames),
+	}
+	for _, place := range l.Places {
+		board.Places = append(board.Places, &nommiev1.StatsPlace{
+			Position:    int32(place.Position),
+			UserId:      int64(place.Player),
+			DisplayName: place.Name,
+			Score:       meanToWire(place.Score),
+			Won:         tallyToWire(place.Won),
+		})
+	}
+	return board
 }

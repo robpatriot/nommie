@@ -678,6 +678,17 @@
       "bids": "{value, plural, one {# Ansage} other {# Ansagen}}",
       "holder": "{name}, <time>{date}</time>"
     },
+    "characters": {
+      "title": "Charaktere",
+      "boldest": "Mutigste Ansagen",
+      "mostCautious": "Vorsichtigste Ansagen",
+      "zeroSpecialist": "Null-Spezialist",
+      "trumpDevotee": "Größte Trumpftreue",
+      "bids": "{value} % der Karten angesagt",
+      "zeros": "Null angesagt und erfüllt in {value} % der Runden",
+      "trump": "{value} % der Trumpfwahlen",
+      "waiting": "Charaktere erscheinen, sobald mehr Leute je {games} Spiele beendet haben. Wer wird wohl am mutigsten? 🎭"
+    },
     "ai": {
       "title": "Die KI-Spieler",
       "picked": "der Plätze, die an KI-Spieler gingen",
@@ -686,6 +697,17 @@
       "bidsMade": "Ansagen erfüllt",
       "result": "Ergebnis",
       "beaten": "Von Menschen geschlagen"
+    },
+    "leaderboard": {
+      "title": "Rangliste",
+      "note": "Nach Punkteschnitt, ab {games} Spielen. Spiele, die größtenteils ein KI-Spieler für dich gespielt hat, zählen nicht.",
+      "position": "Platz",
+      "player": "Spieler",
+      "score": "Schnitt",
+      "won": "Siege",
+      "wins": "{count, number} von {games, number}",
+      "empty": "Noch hat niemand {games} Spiele beendet. Der Spitzenplatz ist noch frei! 🏆",
+      "more": "{count, plural, one {Noch # Spiel} other {Noch # Spiele}}, und du stehst auf der Rangliste."
     }
   },
   "admin": {

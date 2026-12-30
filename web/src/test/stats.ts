@@ -27,7 +27,8 @@ const ENDED = timestampFromMs(Date.UTC(2026, 11, 14, 20, 0));
 /**
  * The stats as the server sends them, with whatever a test does not say
  * filled in: 148 games with enough of everything for each of everyone
- * else's figures, the caller being user 1 and holding the longest run.
+ * else's figures, the caller being user 1, holding the longest run and
+ * seventh on the leaderboard.
  */
 export function someStats(
   fields: Exclude<
@@ -121,8 +122,61 @@ export function someStats(
       player("heuristic", "Heuristic", { major: 1, minor: 1 }, 24, 110),
       player("random", "Random", { major: 1, minor: 0 }, 12, 82),
     ],
+    characters: {
+      boldest: {
+        userId: 3n,
+        displayName: "Kim",
+        share: { count: 1610, of: 4600 },
+      },
+      mostCautious: {
+        userId: 1n,
+        displayName: "Sam",
+        share: { count: 270, of: 1104 },
+      },
+      zeroSpecialist: {
+        userId: 4n,
+        displayName: "Alex",
+        share: { count: 52, of: 260 },
+      },
+      trumpDevotee: {
+        userId: 5n,
+        displayName: "Robin",
+        share: { count: 21, of: 50 },
+        trump: Trump.HEARTS,
+      },
+    },
+    leaderboard: {
+      gamesNeeded: 5,
+      callerGames: 6,
+      places: [
+        place(1, 3n, "Kim", 4212, 25, 11),
+        place(2, 4n, "Alex", 1500, 10, 3),
+        place(2, 5n, "Robin", 1200, 8, 2),
+        place(4, 6n, "Jo", 1773, 12, 3),
+        place(5, 7n, "Max", 731, 5, 1),
+        place(7, 1n, "Sam", 811, 6, 1),
+      ],
+    },
     ...fields,
   });
+}
+
+/** A place on the leaderboard: the points and the wins are of the games. */
+export function place(
+  position: number,
+  userId: bigint,
+  displayName: string,
+  points: number,
+  games: number,
+  won: number,
+) {
+  return {
+    position,
+    userId,
+    displayName,
+    score: { total: BigInt(points), count: games },
+    won: { count: won, of: games },
+  };
 }
 
 /** The stats before any game has finished. */
@@ -130,6 +184,7 @@ export function noStats(): GetStatsResponse {
   return create(GetStatsResponseSchema, {
     bidsMade: NOTHING,
     records: {},
+    leaderboard: { gamesNeeded: 5 },
   });
 }
 
@@ -156,6 +211,8 @@ export function sparseStats(): GetStatsResponse {
       chosen: compared([0, 0], [1, 5]),
       made: compared([0, 0], [1, 1]),
     })),
+    characters: undefined,
+    leaderboard: { gamesNeeded: 5, callerGames: 1 },
     winningScore: { total: 190n, count: 1 },
     halfwayLeader: { count: 1, of: 1 },
     records: {
