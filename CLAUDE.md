@@ -164,7 +164,10 @@ it says what `scripts/worktree` checks before it deletes anything.
   resolved.
 
 ## Code changes
-- Keep changes scoped to the goal. No unrelated refactors or cosmetic churn.
+- Prefer the correct, best-practice solution to the smallest change. Where
+  doing the goal properly means restructuring existing code, restructure it.
+- Keep changes scoped to the goal: no refactors unrelated to it and no
+  cosmetic churn.
 - No legacy or compatibility shims. Change the callers instead.
 - Prefer the standard library. A new dependency needs a reason, and one
   library serves each concern. No pre-release library on the sign-in path.
@@ -184,6 +187,11 @@ Tier definitions and rules for writing tests: `docs/testing.md`.
 
 ## Gotchas
 <!-- Grows only from real mistakes -->
+- The SSH key for GitHub is held in `ssh-agent` for a limited time. When a
+  git command, or a script that runs one (`scripts/pr`, `scripts/worktree`),
+  is refused access (`Permission denied (publickey)`), stop and ask for the
+  key to be added again with `ssh-add`. Do not retry, switch the remote to
+  HTTPS or work around it. Once the key is back, run the same command again.
 - Arguments for the test runner go after `--`, with the area and one tier
   or part named first:
   `scripts/test backend --unit -- -count=1 -run TestName ./internal/engine`. Never
