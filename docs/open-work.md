@@ -111,13 +111,6 @@ leaves these to them.
 Three stand-ins for the notifier in the tests of `internal/api`, each with a
 server set-up of its own, could be one.
 
-### Store `SITE_BACKENDS` before the next version is tagged
-
-Every public environment's stored values need it, or the next version's
-deploy is refused, and the poller does not try that version again: the one
-running there is from before it checked what a version needs. "Change a
-value" in `docs/operator-guide.md` says how.
-
 ### Characters and a leaderboard on the stats page
 
 - "Characters": the boldest bidder, the most cautious, the zero specialist
@@ -127,13 +120,6 @@ value" in `docs/operator-guide.md` says how.
 `internal/stats` holds the terms they build on: a person's seat, an own
 round and a person's game. Open points: what the leaderboard ranks
 by, and how many games a person needs to be in either.
-
-### The table on a phone
-
-In Chromium's emulation at 390 by 664, with a 13-card hand, bidding scrolls
-the table and shows 6 cards whole, and on the first turn to play neither the
-trick nor the Play button is on screen. Nobody has reported it: check it on a
-real phone before designing anything.
 
 ## Future ideas
 
@@ -154,7 +140,15 @@ Search would move to the server with it (ADR 0034).
 seconds for 2,000 made-up games on a development machine. At about 5,000
 games, where it should take about a second, consider keeping totals.
 
-### Playing a game through a deploy of one backend
+### Comments count in the check of the first migration
 
-The release test plays through a deploy of two backends. One is replaced by
-the same rolling update, but no test plays through it.
+To discuss. `scripts/schema-record` and `scripts/check-removals` ask whether
+the first migration is the one an earlier version had by comparing the whole
+file, comments included. Once a version is tagged, a changed comment alone
+makes the next build's record say that it serves no earlier version: a deploy
+over a running version is refused with advice to start a new database, and
+`scripts/check-removals` skips its check. The schema is the same in both.
+
+Either only the SQL is compared, which needs a way to leave comments out that
+is never fooled by a `--` inside a string, or the file is not touched for a
+comment's sake and a note at its head says so.
