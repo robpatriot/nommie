@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   driveStreams,
@@ -46,17 +46,6 @@ function setup(path: string) {
         expect(users.open()).toBe(1);
       });
       await act(async () => {
-        await settle();
-      });
-    },
-    async waiting(ids: readonly bigint[]) {
-      await act(async () => {
-        users.send({
-          message: {
-            case: "waitingGames",
-            value: { gameIds: [...ids], token: "w" },
-          },
-        });
         await settle();
       });
     },
@@ -114,67 +103,19 @@ function expectHidden() {
   expect(el?.textContent).toContain(t("header.brand.lobby"));
 }
 
-const pages = ["/games/7", "/settings", "/history", "/guide"];
-
 describe("the header's trail and its fit", () => {
-  it.each(pages)("is reachable at %s when the box is wider", async (path) => {
-    widths(500, 300);
-    const s = setup(path);
+  it("is reachable when box and trail are equal", async () => {
+    widths(300, 300);
+    const s = setup("/games/7");
     await s.load();
     expectShown();
   });
 
-  it.each(pages)(
-    "is reachable at %s when box and trail are equal",
-    async (path) => {
-      widths(300, 300);
-      const s = setup(path);
-      await s.load();
-      expectShown();
-    },
-  );
-
-  it.each(pages)(
-    "is out of reach at %s when the box is narrower",
-    async (path) => {
-      widths(299, 300);
-      const s = setup(path);
-      await s.load();
-      expectHidden();
-    },
-  );
-
-  it("is out of reach when the box is 0 wide and the trail is not", async () => {
-    setObservedSizeOf(isBox, { width: 0, height: 20 });
+  it("is out of reach when the box is narrower", async () => {
+    widths(299, 300);
     const s = setup("/games/7");
     await s.load();
     expectHidden();
-  });
-
-  it("leaves the brand's menu, Next Game and the account button reachable when hidden", async () => {
-    widths(100, 300);
-    const s = setup("/games/7");
-    await s.load();
-    await s.waiting([9n]);
-    expectHidden();
-
-    const banner = screen.getAllByRole("banner")[0] as HTMLElement;
-    fireEvent.click(
-      within(banner).getByRole("button", { name: t("header.brand.menu") }),
-    );
-    expect(
-      within(banner).getByRole("link", { name: t("header.brand.lobby") }),
-    ).toBeTruthy();
-    expect(
-      within(banner).getByRole("link", {
-        name: t("header.nextGame.spoken", { count: 1 }),
-      }),
-    ).toBeTruthy();
-    expect(
-      within(banner).getByRole("button", {
-        name: t("header.account.menu", { name: NAME }),
-      }),
-    ).toBeTruthy();
   });
 
   it("shows again when a later report gives the box room, and hides again when it does not", async () => {

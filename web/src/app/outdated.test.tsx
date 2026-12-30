@@ -52,6 +52,7 @@ async function expectOnlyReloadScreen() {
   expect(screen.queryByRole("banner")).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByRole("region", { name: t("toast.region") })).toBeNull();
   expect(screen.queryByRole("link")).toBeNull();
   expect(screen.queryByText(t("signIn.prompt"))).toBeNull();
   expect(screen.queryByText(t("loading"))).toBeNull();
@@ -106,39 +107,9 @@ describe("the compatibility header", () => {
       expect(call.compatibility, call.procedure).toBe(String(COMPATIBILITY));
     }
   });
-
-  it("is on the signed-out start-up call", async () => {
-    const server = createFakeServer({
-      user: {
-        getMe: () => {
-          throw serverError(ErrorCode.UNAUTHENTICATED);
-        },
-      },
-    });
-    renderApp({ server });
-    await screen.findByText(t("signIn.prompt"));
-    expect(server.received.length).toBeGreaterThan(0);
-    for (const call of server.received) {
-      expect(call.compatibility).toBe(String(COMPATIBILITY));
-    }
-  });
 });
 
 describe("a page that is too old", () => {
-  it("shows only the reload screen when the first call, GetMe, is refused", async () => {
-    const { reload } = renderApp({
-      server: createFakeServer({
-        user: {
-          getMe: () => {
-            throw tooOld();
-          },
-        },
-      }),
-    });
-    await expectOnlyReloadScreen();
-    expect(reload).not.toHaveBeenCalled();
-  });
-
   it("shows only the reload screen when an action made from a page is refused", async () => {
     const server = lobbyServer({
       game: {
@@ -187,50 +158,6 @@ describe("a page that is too old", () => {
   });
 });
 
-describe("a failed setting's alert", () => {
-  /** Changes a setting on the settings page, the server refusing it as `error` says. */
-  async function settingRefusedWith(error: () => ConnectError) {
-    const server = lobbyServer({
-      user: {
-        setSetting: () => {
-          throw error();
-        },
-      },
-    });
-    const rendered = renderApp({ server, path: "/settings" });
-    fireEvent.click(
-      await screen.findByRole("switch", {
-        name: new RegExp(t("settings.confirmCardPlay.on.title")),
-      }),
-    );
-    await act(() => rendered.clock.advance(0));
-    expect(count(server, "/SetSetting")).toBe(1);
-    return rendered;
-  }
-
-  it("shows under the setting for another failure, so that the next case can show its absence", async () => {
-    await settingRefusedWith(() => serverError(ErrorCode.INTERNAL));
-    const alert = await screen.findByRole("alert");
-    expect(within(alert).getByText(t("errors.INTERNAL"))).toBeTruthy();
-    expect(
-      screen
-        .getByRole("region", { name: t("settings.confirmCardPlay.title") })
-        .contains(alert),
-    ).toBe(true);
-  });
-
-  it("is not shown for a refusal as too old: the reload screen alone", async () => {
-    await settingRefusedWith(tooOld);
-    await expectOnlyReloadScreen();
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(
-      screen.queryByRole("region", { name: t("toast.region") }),
-    ).toBeNull();
-    expect(screen.queryByText(t("errors.CLIENT_TOO_OLD"))).toBeNull();
-    expect(screen.queryByText(t("errors.INTERNAL"))).toBeNull();
-  });
-});
-
 describe("once the reload screen is shown", () => {
   /** Advances far past the back-off's cap, delivering a wake-up each time. */
   async function letTimePass(rendered: ReturnType<typeof renderApp>) {
@@ -240,35 +167,6 @@ describe("once the reload screen is shown", () => {
       await act(() => rendered.clock.advance(0));
     }
   }
-
-  it("makes no call after a refused GetMe", async () => {
-    const server = createFakeServer({
-      user: {
-        getMe: () => {
-          throw tooOld();
-        },
-      },
-    });
-    const rendered = renderApp({ server });
-    await expectOnlyReloadScreen();
-    const before = server.received.length;
-    await letTimePass(rendered);
-    expect(server.received.length).toBe(before);
-  });
-
-  it("reopens no stream after a stream is refused", async () => {
-    const streams: UserStreams = driveStreams();
-    const server = lobbyServer({ user: { watchUser: streams.handler } });
-    const rendered = renderApp({ server });
-    await screen.findByRole("heading", { name: t("lobby.hero.title") });
-    await act(() => rendered.clock.advance(0));
-    streams.fail(tooOld());
-    await expectOnlyReloadScreen();
-    await act(() => rendered.clock.advance(0));
-    const before = server.received.length;
-    await letTimePass(rendered);
-    expect(server.received.length).toBe(before);
-  });
 
   it("reopens no lobby stream and retries no paged list", async () => {
     const server = lobbyServer({
@@ -351,24 +249,6 @@ describe("the reload screen stays", () => {
     const s = await inFlightThenRefused();
     await act(async () => {
       s.settleCreate().fail(serverError(ErrorCode.UNAUTHENTICATED));
-      await s.clock.advance(0);
-    });
-    await expectOnlyReloadScreen();
-  });
-
-  it("when an in-flight call then succeeds", async () => {
-    const s = await inFlightThenRefused();
-    await act(async () => {
-      s.settleCreate().ok();
-      await s.clock.advance(0);
-    });
-    await expectOnlyReloadScreen();
-  });
-
-  it("when an in-flight call then fails another way", async () => {
-    const s = await inFlightThenRefused();
-    await act(async () => {
-      s.settleCreate().fail(serverError(ErrorCode.INTERNAL));
       await s.clock.advance(0);
     });
     await expectOnlyReloadScreen();

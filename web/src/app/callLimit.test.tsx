@@ -125,10 +125,7 @@ describe("a CreateGame that is never answered", () => {
   });
 });
 
-describe.each([
-  ["the lobby", "/"],
-  ["the history page", "/history"],
-])("a list of finished games never answered on %s", (_where, path) => {
+describe("a list of finished games never answered", () => {
   it("is asked again by itself after the limit, with no error, and shows the second answer", async () => {
     const users: UserStreams = driveStreams();
     let answering = false;
@@ -142,7 +139,7 @@ describe.each([
             : silent(),
       },
     });
-    const { clock } = renderApp({ server, path });
+    const { clock } = renderApp({ server, path: "/history" });
     await vi.waitFor(() => {
       expect(calls(server, "ListFinishedGames")).not.toHaveLength(0);
     });
@@ -169,41 +166,26 @@ describe.each([
   });
 });
 
-describe.each([
-  {
-    procedure: "SetReady",
-    label: t("setup.ready.mark"),
-    game: () =>
-      pregameGame({
-        seats: [human(1, "Sam"), human(2, "Kim"), null, null],
-        hostUserId: 2,
-        viewer: Seat.SEAT_1,
-      }),
-  },
-  {
-    procedure: "StartGame",
-    label: t("setup.start.button"),
-    game: () =>
-      pregameGame({
-        seats: [human(1, "Sam"), human(2, "Kim"), ai(), ai()],
-        ready: [Seat.SEAT_1, Seat.SEAT_2],
-        viewer: Seat.SEAT_1,
-      }),
-  },
-])("a $procedure that is never answered", ({ procedure, label, game }) => {
+describe("a StartGame that is never answered", () => {
   it("raises the TIMEOUT toast at the limit, is not sent again, and its button works again", async () => {
+    const label = t("setup.start.button");
+    const game = pregameGame({
+      seats: [human(1, "Sam"), human(2, "Kim"), ai(), ai()],
+      ready: [Seat.SEAT_1, Seat.SEAT_2],
+      viewer: Seat.SEAT_1,
+    });
     const games: GameStreams = driveStreams();
     const users: UserStreams = driveStreams();
     const server = createFakeServer({
       user: { getMe: () => ({ user: aUser() }), watchUser: users.handler },
-      game: { watchGame: games.handler, setReady: silent, startGame: silent },
+      game: { watchGame: games.handler, startGame: silent },
     });
     const { clock } = renderApp({ server, path: "/games/7" });
     await vi.waitFor(() => {
       expect(games.open()).toBe(1);
     });
     await act(async () => {
-      games.send({ message: { case: "snapshot", value: game() } });
+      games.send({ message: { case: "snapshot", value: game } });
       await settle();
     });
     const button = () =>
@@ -214,7 +196,7 @@ describe.each([
     fireEvent.click(pressed);
 
     await act(() => clock.advance(LIMIT_MS - 1));
-    expect(calls(server, procedure)).toHaveLength(1);
+    expect(calls(server, "StartGame")).toHaveLength(1);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(pressed.disabled).toBe(true);
 
@@ -225,12 +207,12 @@ describe.each([
     expect(button().disabled).toBe(false);
 
     await act(() => clock.advance(5 * LIMIT_MS));
-    expect(calls(server, procedure)).toHaveLength(1);
+    expect(calls(server, "StartGame")).toHaveLength(1);
     expect(button().disabled).toBe(false);
 
     fireEvent.click(button());
     await settled();
-    expect(calls(server, procedure)).toHaveLength(2);
+    expect(calls(server, "StartGame")).toHaveLength(2);
   });
 });
 

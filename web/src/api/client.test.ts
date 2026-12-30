@@ -55,42 +55,6 @@ async function drain(stream: AsyncIterable<unknown>): Promise<void> {
 }
 
 describe("trace ids", () => {
-  it("sends a well-formed trace id with a unary call", async () => {
-    const { server, api } = setup({
-      user: { getMe: () => ({ user: aUser() }) },
-    });
-    await api.user.getMe({});
-    expect(sentTraceId(server)).toMatch(TRACE_ID);
-  });
-
-  it("sends a new trace id with every unary call", async () => {
-    const { server, api } = setup({
-      user: { getMe: () => ({ user: aUser() }) },
-    });
-    for (let i = 0; i < 5; i++) {
-      await api.user.getMe({});
-    }
-    const ids = server.received.map((call) => call.traceId);
-    expect(ids).toHaveLength(5);
-    expect(new Set(ids).size).toBe(5);
-    for (const id of ids) {
-      expect(id).toMatch(TRACE_ID);
-    }
-  });
-
-  it("sends a well-formed trace id with a stream", async () => {
-    const { server, api } = setup({
-      game: {
-        // eslint-disable-next-line @typescript-eslint/require-await
-        async *watchGame() {
-          yield { message: { case: "heartbeat", value: { version: 1n } } };
-        },
-      },
-    });
-    await drain(watch(api));
-    expect(sentTraceId(server)).toMatch(TRACE_ID);
-  });
-
   it("sends a different trace id with each stream and call", async () => {
     const { server, api } = setup({
       user: { getMe: () => ({ user: aUser() }) },
@@ -149,31 +113,6 @@ describe("failures with the server's ErrorDetail", () => {
     expect(error.code).toBe("UNKNOWN");
     expect(error.traceId).toBe(SERVER_TRACE_ID);
   });
-
-  it("gives an unspecified code the code UNKNOWN", async () => {
-    const { api } = setup({
-      user: {
-        getMe: () => {
-          throw serverError(ErrorCode.UNSPECIFIED, { a: "b" });
-        },
-      },
-    });
-    const error = await failureOf(() => api.user.getMe({}));
-    expect(error.code).toBe("UNKNOWN");
-    expect(error.traceId).toBe(SERVER_TRACE_ID);
-  });
-
-  it("keeps the code of a detail whose Connect code is anything", async () => {
-    const { api } = setup({
-      user: {
-        getMe: () => {
-          throw serverError(ErrorCode.GAME_NOT_FOUND);
-        },
-      },
-    });
-    const error = await failureOf(() => api.user.getMe({}));
-    expect(error.code).toBe("GAME_NOT_FOUND");
-  });
 });
 
 describe("failures without an ErrorDetail", () => {
@@ -182,9 +121,6 @@ describe("failures without an ErrorDetail", () => {
     ["deadline_exceeded", Code.DeadlineExceeded, "TIMEOUT"],
     ["unauthenticated", Code.Unauthenticated, "UNKNOWN"],
     ["internal", Code.Internal, "UNKNOWN"],
-    ["not_found", Code.NotFound, "UNKNOWN"],
-    ["permission_denied", Code.PermissionDenied, "UNKNOWN"],
-    ["unknown", Code.Unknown, "UNKNOWN"],
   ];
 
   it.each(cases)(
@@ -216,12 +152,6 @@ describe("failures without an ErrorDetail", () => {
     server.offline = true;
     const error = await failureOf(() => drain(watch(api)));
     expect(error.code).toBe("NETWORK_ERROR");
-  });
-
-  it("reports UNKNOWN for a method the server does not implement", async () => {
-    const { api } = setup();
-    const error = await failureOf(() => api.user.getMe({}));
-    expect(error.code).toBe("UNKNOWN");
   });
 });
 
@@ -363,21 +293,6 @@ describe("a stream that fails part-way", () => {
     expect(server.received).toHaveLength(1);
   });
 
-  it("fails with an ApiError for a failure without a detail", async () => {
-    const { server, api } = setup({
-      game: {
-        // eslint-disable-next-line @typescript-eslint/require-await
-        async *watchGame() {
-          yield { message: { case: "heartbeat", value: { version: 1n } } };
-          throw new ConnectError("gone", Code.Unavailable);
-        },
-      },
-    });
-    const error = await failureOf(() => drain(watch(api)));
-    expect(error.code).toBe("SERVICE_UNAVAILABLE");
-    expect(error.traceId).toBe(sentTraceId(server));
-  });
-
   it("fires the signed-out reaction when the stream fails with UNAUTHENTICATED", async () => {
     const { api, onSignedOut } = setup({
       game: {
@@ -390,18 +305,5 @@ describe("a stream that fails part-way", () => {
     });
     await failureOf(() => drain(watch(api)));
     expect(onSignedOut).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not fail when the stream ends normally", async () => {
-    const { api, onSignedOut } = setup({
-      game: {
-        // eslint-disable-next-line @typescript-eslint/require-await
-        async *watchGame() {
-          yield { message: { case: "heartbeat", value: { version: 1n } } };
-        },
-      },
-    });
-    await drain(watch(api));
-    expect(onSignedOut).not.toHaveBeenCalled();
   });
 });

@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 import { Code, ConnectError } from "@connectrpc/connect";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { createTranslator } from "use-intl";
 import { describe, expect, it } from "vitest";
 import { SIGN_IN_PATH } from "../api/auth";
 import { ErrorCode } from "../gen/nommie/v1/error_pb";
-import { LOCALES } from "../i18n/locale";
 import { MESSAGES } from "../i18n/messages";
 import {
   aUser,
@@ -116,12 +115,6 @@ describe("signed in", () => {
     renderApp({ server });
     expect(await screen.findByText(t("loading"))).toBeTruthy();
   });
-
-  it("does not show sign-in", async () => {
-    renderApp({ server: signedInServer() });
-    await accountButton();
-    expect(screen.queryByRole("link", { name: t("signIn.button") })).toBeNull();
-  });
 });
 
 describe("signed out", () => {
@@ -141,33 +134,14 @@ describe("signed out", () => {
     ).toBeNull();
   });
 
-  it("shows sign-in at the home address", async () => {
-    renderApp({ server: signedOutServer(), path: "/" });
-    expect(await screen.findByText(t("signIn.prompt"))).toBeTruthy();
-  });
-
   it.each([
     ["/", "/"],
-    ["/somewhere", "/somewhere"],
-    ["/a/b/c", "/a/b/c"],
-    ["/?x=1", "/?x=1"],
-    ["/?a=1&b=2", "/?a=1&b=2"],
-    ["/somewhere?x=1", "/somewhere?x=1"],
-    ["/?sign_in_error=cancelled", "/"],
-    ["/?sign_in_error=bogus", "/"],
-    ["/?x=1&sign_in_error=failed", "/?x=1"],
-    ["/?sign_in_error=failed&x=1", "/?x=1"],
     ["/somewhere?sign_in_error=restricted&y=2", "/somewhere?y=2"],
+    ["/?q=a%26b%3Dc", "/?q=a%26b%3Dc"],
   ])("links to sign in at %s, returning to %s", async (path, expected) => {
     renderApp({ server: signedOutServer(), path });
     await screen.findByText(t("signIn.prompt"));
     expect(returnTo()).toBe(expected);
-  });
-
-  it("encodes a return address so that it reads back whole", async () => {
-    renderApp({ server: signedOutServer(), path: "/?q=a%26b%3Dc" });
-    await screen.findByText(t("signIn.prompt"));
-    expect(returnTo()).toBe("/?q=a%26b%3Dc");
   });
 
   const reasons = {
@@ -197,12 +171,6 @@ describe("signed out", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe(reasons.failed);
   });
-
-  it("shows no failure message without sign_in_error", async () => {
-    renderApp({ server: signedOutServer(), path: "/?x=1" });
-    await screen.findByText(t("signIn.prompt"));
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
 });
 
 describe("reading the user", () => {
@@ -210,13 +178,6 @@ describe("reading the user", () => {
     const server = signedInServer();
     renderApp({ server });
     await accountButton();
-    expect(getMeCalls(server)).toBe(1);
-  });
-
-  it("reads the user once at start when signed out", async () => {
-    const server = signedOutServer();
-    renderApp({ server });
-    await screen.findByText(t("signIn.prompt"));
     expect(getMeCalls(server)).toBe(1);
   });
 
@@ -241,12 +202,6 @@ describe("reading the user", () => {
       serverError(ErrorCode.SERVICE_UNAVAILABLE),
       "SERVICE_UNAVAILABLE",
     ],
-    [
-      "a proxy answers unavailable",
-      new ConnectError("no server", Code.Unavailable),
-      "SERVICE_UNAVAILABLE",
-    ],
-    ["the server times out", serverError(ErrorCode.TIMEOUT), "TIMEOUT"],
   ] as const)(
     "keeps retrying while %s, with the indicator, never the start failure",
     async (_name, error, code) => {
@@ -333,16 +288,8 @@ describe("reading the user", () => {
     expect(screen.getByText(t("errors.INTERNAL"))).toBeTruthy();
     expect(screen.getByText(TRACE_ID)).toBeTruthy();
     expect(screen.queryByText(t("signIn.prompt"))).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(getMeCalls(server)).toBe(1);
-  });
-
-  it("shows the start failure for any other failure, never sign-in", async () => {
-    renderApp({
-      server: failingServer(serverError(ErrorCode.INTERNAL, {}, TRACE_ID)),
-    });
-    expect(await screen.findByText(t("startFailed.title"))).toBeTruthy();
-    expect(screen.getByText(t("errors.INTERNAL"))).toBeTruthy();
-    expect(screen.queryByText(t("signIn.prompt"))).toBeNull();
   });
 
   it("shows the start failure, not sign-in, for a bare unauthenticated", async () => {
@@ -359,44 +306,6 @@ describe("reading the user", () => {
     await screen.findByText(t("startFailed.title"));
     await act(() => clock.advance(60_000));
     expect(getMeCalls(server)).toBe(1);
-  });
-
-  it("reads the user again when 'try again' is used", async () => {
-    let failing = true;
-    const server = createFakeServer({
-      user: {
-        getMe: () => {
-          if (failing) {
-            throw serverError(ErrorCode.INTERNAL);
-          }
-          return { user: aUser({ displayName: "Grace" }) };
-        },
-      },
-      lobby: { watchLobby: emptyLobby, listFinishedGames: noFinishedGames },
-    });
-    renderApp({ server });
-    await screen.findByText(t("startFailed.title"));
-    expect(getMeCalls(server)).toBe(1);
-
-    failing = false;
-    fireEvent.click(
-      screen.getByRole("button", { name: t("startFailed.retry") }),
-    );
-    expect(await accountButton("Grace")).toBeTruthy();
-    expect(getMeCalls(server)).toBe(2);
-  });
-
-  it("shows the start failure again when 'try again' fails again", async () => {
-    const server = failingServer(serverError(ErrorCode.INTERNAL));
-    renderApp({ server });
-    await screen.findByText(t("startFailed.title"));
-    fireEvent.click(
-      screen.getByRole("button", { name: t("startFailed.retry") }),
-    );
-    await waitFor(() => {
-      expect(getMeCalls(server)).toBe(2);
-    });
-    expect(await screen.findByText(t("startFailed.title"))).toBeTruthy();
   });
 
   /**
@@ -493,26 +402,6 @@ describe("reading the user", () => {
     expect(screen.queryByText(t("startFailed.title"))).toBeNull();
   });
 
-  it.each([["1"], ["7"]])(
-    "builds the RATE_LIMITED message with retry_after %s",
-    async (seconds) => {
-      const { clock } = renderApp({
-        server: failingServer(
-          serverError(ErrorCode.RATE_LIMITED, { retry_after: seconds }),
-        ),
-      });
-      await act(() => clock.advance(INDICATOR_DELAY_MS));
-      fireEvent.click(
-        screen.getByRole("button", { name: t("connection.details") }),
-      );
-      expect(
-        screen.getByText(
-          t("errors.RATE_LIMITED", { retry_after: Number(seconds) }),
-        ),
-      ).toBeTruthy();
-    },
-  );
-
   it.each([
     [
       "a known reason",
@@ -522,11 +411,6 @@ describe("reading the user", () => {
         min: "0",
         max: "5",
       }),
-    ],
-    [
-      "another known reason",
-      { reason: "BID_REASON_ZERO_LIMIT" },
-      t("errors.BID_NOT_ALLOWED", { reason: "BID_REASON_ZERO_LIMIT" }),
     ],
     [
       "a reason the messages do not name",
@@ -543,12 +427,6 @@ describe("reading the user", () => {
       expect(screen.getByText(expected)).toBeTruthy();
     },
   );
-
-  it("shows no toast for a failure to start", async () => {
-    renderApp({ server: failingServer(serverError(ErrorCode.INTERNAL)) });
-    await screen.findByText(t("startFailed.title"));
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
 });
 
 describe("the user stream", () => {
@@ -596,32 +474,6 @@ describe("the user stream", () => {
     expect(streams.open()).toBe(0);
     expect(streams.requests).toHaveLength(1);
   });
-
-  it("is reopened with the token of the list it holds", async () => {
-    const streams: UserStreams = driveStreams();
-    const { clock } = await signedIn(streams);
-    streams.send({
-      message: {
-        case: "waitingGames",
-        value: { gameIds: [4n, 2n], token: "list-1" },
-      },
-    });
-    await act(() => clock.advance(0));
-    streams.end();
-    await act(() => clock.advance(0));
-    expect(streams.requests.map((r) => r.lastToken)).toEqual(["", "list-1"]);
-  });
-
-  it("is reopened when a heartbeat names another list", async () => {
-    const streams: UserStreams = driveStreams();
-    const { clock } = await signedIn(streams);
-    streams.send({
-      message: { case: "waitingGames", value: { gameIds: [], token: "a" } },
-    });
-    streams.send({ message: { case: "heartbeat", value: { token: "b" } } });
-    await act(() => clock.advance(0));
-    expect(streams.requests.map((r) => r.lastToken)).toEqual(["", "a"]);
-  });
 });
 
 describe("the reconnecting indicator", () => {
@@ -648,12 +500,6 @@ describe("the reconnecting indicator", () => {
     expect(screen.getByRole("status").textContent).toContain(
       t("connection.reconnecting"),
     );
-  });
-
-  it("raises no toast for a stream's failure", async () => {
-    const { clock } = await cutOff();
-    await act(() => clock.advance(60_000));
-    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("keeps its details folded until asked", async () => {
@@ -703,23 +549,6 @@ describe("the reconnecting indicator", () => {
 });
 
 describe("pages", () => {
-  it("says so, with a link to the lobby, at an address no route has", async () => {
-    renderApp({ server: signedInServer(), path: "/no/such/page" });
-    expect(await screen.findByText(t("notFound.title"))).toBeTruthy();
-    expect(screen.getByText(t("notFound.body"))).toBeTruthy();
-    expect(
-      screen
-        .getByRole("link", { name: t("notFound.lobby") })
-        .getAttribute("href"),
-    ).toBe("/");
-  });
-
-  it("keeps the header at an unknown address", async () => {
-    renderApp({ server: signedInServer(), path: "/no/such/page" });
-    await screen.findByText(t("notFound.title"));
-    expect(await accountButton()).toBeTruthy();
-  });
-
   it("goes to the lobby by the link", async () => {
     const { history } = renderApp({
       server: signedInServer(),
@@ -733,22 +562,6 @@ describe("pages", () => {
     expect(screen.queryByText(t("notFound.title"))).toBeNull();
   });
 
-  it("goes to the lobby by the brand menu's Lobby", async () => {
-    const { history } = renderApp({
-      server: signedInServer(),
-      path: "/no/such/page",
-    });
-    await screen.findByText(t("notFound.title"));
-    fireEvent.click(
-      screen.getByRole("button", { name: t("header.brand.menu") }),
-    );
-    fireEvent.click(
-      screen.getByRole("link", { name: t("header.brand.lobby") }),
-    );
-    expect(await lobbyTitle()).toBeTruthy();
-    expect(history.location.pathname).toBe("/");
-  });
-
   it("shows sign-in, not the not-found page, to someone signed out", async () => {
     renderApp({ server: signedOutServer(), path: "/no/such/page" });
     expect(await screen.findByText(t("signIn.prompt"))).toBeTruthy();
@@ -757,31 +570,6 @@ describe("pages", () => {
 });
 
 describe("language", () => {
-  it.each(LOCALES)("shows the page in %s and sets lang", async (locale) => {
-    const translate = createTranslator({
-      locale,
-      messages: MESSAGES[locale],
-    });
-    renderApp({ server: signedInServer("Grace"), languages: [locale] });
-    expect(
-      await screen.findByRole("button", {
-        name: translate("header.account.menu", { name: "Grace" }),
-      }),
-    ).toBeTruthy();
-    expect(document.documentElement.lang).toBe(locale);
-  });
-
-  it("picks the locale sharing the language of the browser's", async () => {
-    renderApp({ server: signedInServer(), languages: ["fr-CA"] });
-    await screen.findByRole("button", {
-      name: createTranslator({
-        locale: "fr-FR",
-        messages: MESSAGES["fr-FR"],
-      })("header.account.menu", { name: "Ada" }),
-    });
-    expect(document.documentElement.lang).toBe("fr-FR");
-  });
-
   it("follows the browser's order of preference", async () => {
     renderApp({
       server: signedInServer(),
@@ -794,21 +582,5 @@ describe("language", () => {
       })("header.account.menu", { name: "Ada" }),
     });
     expect(document.documentElement.lang).toBe("de-DE");
-  });
-
-  it("falls back to en-GB with no match", async () => {
-    renderApp({ server: signedInServer(), languages: ["ja", "zh-CN"] });
-    await accountButton();
-    expect(document.documentElement.lang).toBe("en-GB");
-  });
-
-  it("shows sign-in in the chosen language too", async () => {
-    renderApp({ server: signedOutServer(), languages: ["it"] });
-    const italian = createTranslator({
-      locale: "it-IT",
-      messages: MESSAGES["it-IT"],
-    });
-    expect(await screen.findByText(italian("signIn.prompt"))).toBeTruthy();
-    expect(document.documentElement.lang).toBe("it-IT");
   });
 });

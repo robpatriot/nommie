@@ -193,7 +193,12 @@ answer that settles a kind of test is added to the list below.
 - **Spoken announcements** get one test for each kind of event, and tests of
   when they are said, of moves that were missed and that they never say what a
   hold still hides.
-- **Look and position** get no test, except what a screen reader is told.
+- **Look and position** get no test, except:
+  - what a screen reader is told;
+  - what would make the table unplayable: a card with no place, something
+    outside the table's area, or one part over another;
+  - that text and symbols stand out from what is behind them, in every theme
+    and scheme, which is easily missed by eye.
 - Extend or replace a test before adding one beside it. A change that makes
   a test surplus deletes it.
 - A fault that got past the tests may earn one, if it could return and
