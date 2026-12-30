@@ -11,12 +11,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -368,67 +366,30 @@ func backendTag(t *testing.T) string {
 	return tag
 }
 
-// deploy runs deploy/scripts/deploy local with two backends on the tag the
-// backend runs now, within the limit. extraEnv is added to the environment.
+// deploy deploys local staging as a host does, by the deployer's image, with
+// two backends on the tag the backend runs now, within the limit. extraEnv is
+// added to the deployer's environment.
 func deploy(t *testing.T, limit time.Duration, extraEnv ...string) (string, time.Duration, error) {
 	t.Helper()
-	return deployFrom(t, filepath.Join(repoRoot(t), "deploy"), limit, extraEnv...)
+	return deployWith(t, nil, limit, extraEnv...)
 }
 
-// deployFrom is deploy for the script and files in the given folder, which
-// is a copy of deploy/ when a test needs to change a file without touching
-// the checkout.
-func deployFrom(t *testing.T, folder string, limit time.Duration, extraEnv ...string) (string, time.Duration, error) {
+// deployWithCaddyfile is deploy with the Caddyfile at a path in place of the
+// image's own.
+func deployWithCaddyfile(t *testing.T, path string, limit time.Duration) (string, time.Duration, error) {
 	t.Helper()
-	tag := backendTag(t)
-	ctx, cancel := context.WithTimeout(context.Background(), limit)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(folder, "scripts", "deploy"), "local")
-	cmd.Dir = repoRoot(t)
-	cmd.Env = append(cmd.Environ(), "IMAGE_TAG="+tag, "BACKEND_REPLICAS=2")
-	cmd.Env = append(cmd.Env, extraEnv...)
-	cmd.WaitDelay = 5 * time.Second
+	return deployWith(t, []string{"-v", path + ":/deploy/Caddyfile:ro"}, limit)
+}
+
+func deployWith(t *testing.T, flags []string, limit time.Duration, extraEnv ...string) (string, time.Duration, error) {
+	t.Helper()
 	start := time.Now()
-	out, err := cmd.CombinedOutput()
-	return string(out), time.Since(start), err
-}
-
-// copyDir copies the files of src into dst with their modes, so the deploy
-// script stays executable.
-func copyDir(t *testing.T, src, dst string) {
-	t.Helper()
-	err := filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(src, path)
-		if err != nil {
-			return err
-		}
-		target := filepath.Join(dst, rel)
-		if d.IsDir() {
-			return os.MkdirAll(target, 0o755)
-		}
-		// Files of values are never copied, so that a real one is not.
-		if strings.HasSuffix(d.Name(), ".env") {
-			return nil
-		}
-		info, err := d.Info()
-		if err != nil {
-			return err
-		}
-		if !info.Mode().IsRegular() {
-			return nil
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(target, data, info.Mode().Perm())
-	})
+	r, err := startDeployer(deployerImage(t), flags, extraEnv, "up", "local")
 	if err != nil {
-		t.Fatalf("copying %s: %v", src, err)
+		t.Fatal(err)
 	}
+	out, err := r.wait(limit)
+	return out, time.Since(start), err
 }
 
 // requireTwoBackends fails unless the backend service shows 2/2.

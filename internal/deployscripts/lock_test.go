@@ -251,6 +251,7 @@ func TestStagingDownAndResetTakeAndReleaseTheLock(t *testing.T) {
 	t.Parallel()
 	st := newStage(t)
 	installFromScripts(t, st.root, "staging")
+	st.eng.set("DOCKER_HAVE", "nommie-deployer:built")
 	st.eng.set("DOCKER_NETWORK_UP", "")
 	for _, command := range []string{"down", "reset"} {
 		if res := st.runScripts(nil, "staging", command); res.code != 0 {

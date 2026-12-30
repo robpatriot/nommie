@@ -429,6 +429,7 @@ func TestStagingDownAndResetHoldTheLock(t *testing.T) {
 		t.Run(command, func(t *testing.T) {
 			st := newStage(t)
 			installFromScripts(t, st.root, "staging")
+			st.eng.set("DOCKER_HAVE", "nommie-deployer:built")
 			for _, name := range threeStacks("local") {
 				st.eng.addStack(name)
 			}

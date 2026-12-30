@@ -5,15 +5,21 @@
 #
 #   scripts/staging up      build the images from the working tree, make the
 #                           stack's secrets if they are missing, and deploy
-#   scripts/staging down    remove the stacks (deploy/scripts/down); the
-#                           data and the secrets are kept, since the data
-#                           was made with the secrets
+#   scripts/staging down    remove the stacks; the data and the secrets are
+#                           kept, since the data was made with the secrets
 #   scripts/staging reset   down, then remove the data and the secrets,
 #                           the record of the last deploy and the name
 #                           nommie-deployer:local it gave its deployer's
 #                           image
 #
 # None of them touches monitoring (deploy/scripts/monitoring).
+#
+# The site is deployed and taken down by the deployer's image, run as a host
+# runs it (deploy/scripts/deployer), so that local staging tests the path a
+# host takes. up runs the image it has just built. down and reset run
+# nommie-deployer:local, the deployer of what was deployed, or without that
+# name, as after a first deploy that failed, the nommie-deployer image made
+# last.
 #
 # BACKEND_REPLICAS sets the number of backends for up, 1 when unset.
 #
@@ -23,8 +29,8 @@
 # command holds it; with STAGING_RUN_LOCK_HELD=1 its caller holds it already,
 # and it takes none. Each also holds local staging's deploy lock
 # (deploy/scripts/lock) while it changes the stack, and is refused while
-# another holds it: up from when its build is done, through
-# deploy/scripts/deploy, and down and reset throughout.
+# another holds it: up from when its build is done, taken by the deploy
+# itself, and down and reset throughout.
 # It reads nothing from .env.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -58,6 +64,10 @@ esac
 
 log() { printf 'staging: %s\n' "$*" >&2; }
 
+# The start of every `docker run` of the deployer. The images are this
+# machine's own: nothing is pulled.
+RUN_DEPLOYER=(docker run --rm --pull never -v /var/run/docker.sock:/var/run/docker.sock)
+
 up() {
   if [ "$(docker info --format '{{.Swarm.LocalNodeState}}')" != active ]; then
     log "no swarm is active on this machine. Start one, kept to loopback, with:"
@@ -73,13 +83,40 @@ up() {
   done
   local tag
   tag=$(scripts/build-images --allow-dirty | tail -n 1)
-  IMAGE_TAG=$tag deploy/scripts/deploy local
+  local flags=()
+  [ -z "${BACKEND_REPLICAS+set}" ] || flags=(-e BACKEND_REPLICAS)
+  "${RUN_DEPLOYER[@]}" "${flags[@]}" "nommie-deployer:$tag" up local
   log "up at https://localhost:8443"
 }
 
+# deployer_image prints the deployer's image that takes the site down, or
+# nothing when the machine has none. Docker lists the image made last first.
+deployer_image() {
+  local images
+  images=$(docker image ls nommie-deployer --format '{{.Repository}}:{{.Tag}}') || return 1
+  if grep -qxF nommie-deployer:local <<<"$images"; then
+    echo nommie-deployer:local
+  else
+    sed '/:<none>$/d; q' <<<"$images"
+  fi
+}
+
 down() {
-  # The lock is this script's, taken below.
-  LOCK_ID=$lock_id deploy/scripts/down local
+  local image stacks
+  image=$(deployer_image)
+  if [ -z "$image" ]; then
+    stacks=$(docker stack ls --format '{{.Name}}')
+    if grep -qxE -- "$STACK(-migrate|-publish)?" <<<"$stacks"; then
+      log "local staging is up, and no nommie-deployer image is on this machine to take it down." \
+        "Build one with scripts/build-images --allow-dirty"
+      exit 1
+    fi
+    log "no nommie-deployer image and no stack of local staging: nothing to take down"
+    return
+  fi
+  # The lock is this script's, taken below: a stop signal is passed on to the
+  # container, and bash releases the lock only once the container has ended.
+  LOCK_ID=$lock_id "${RUN_DEPLOYER[@]}" -e LOCK_ID "$image" down local
 }
 
 reset() {
@@ -117,7 +154,7 @@ reset() {
   log "reset: data, secrets and the record of the last deploy removed"
 }
 
-# up takes the lock in deploy/scripts/deploy, once the build is done.
+# up's lock is taken by the deploy, once the build is done.
 if [ "$1" != up ]; then
   # The traps are set before the lock is taken: a signal that arrives
   # while it is taken runs its trap only once the id is known.

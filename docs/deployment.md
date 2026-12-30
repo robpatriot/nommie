@@ -28,11 +28,13 @@ Each script's header says what it does and how it is run; the stack files,
 ## Local staging
 
 `just staging` builds the images from the working tree and deploys them;
-`just staging-down` keeps the data and `just staging-reset` removes it. It
-needs a swarm, kept to the host, and prints the command that makes one when
-there is none. There is one local staging for the machine: its stack name and
-ports are fixed, so whichever checkout runs `up` replaces what was deployed,
-and a worktree has none of its own.
+`just staging-down` keeps the data and `just staging-reset` removes it. Each
+runs the deployer's image, as a host does, so a change to a file of `deploy/`
+counts once the image is built again. It needs a swarm, kept to the host, and
+prints the command that makes one when there is none. There is one local
+staging for the machine: its stack name and ports are fixed, so whichever
+checkout runs `up` replaces what was deployed, and a worktree has none of its
+own.
 
 The fake provider signs in anyone, and a Swarm service cannot publish a port
 on loopback alone, so another machine on the same network can sign in to
@@ -48,7 +50,7 @@ router may forward ports 8443 or 8091.
   cleared by hand, once nothing is deploying.
 - **The run lock** lets one user at a time have local staging, across many
   deploys (`scripts/staging-run-lock`). It frees itself. A container does not
-  see it: a deploy made with `deploy/scripts/deploy local` or the deployer
+  see it: a deploy made with the deployer or `deploy/scripts/deploy local`
   during an end-to-end run is stopped only by the deploy lock.
 
 ## The files

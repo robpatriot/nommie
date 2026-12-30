@@ -159,8 +159,7 @@ func TestReleaseDeployVersions(t *testing.T) {
 	// At the end, pass or fail: the tag the backend ran at the start again,
 	// with two backends.
 	t.Cleanup(func() {
-		env := append(os.Environ(), "IMAGE_TAG="+startTag, "BACKEND_REPLICAS=2")
-		out, err := relRun(root, env, 110*time.Second, filepath.Join(root, "deploy", "scripts", "deploy"), "local")
+		out, err := runDeployerAs("nommie-deployer:"+startTag, 110*time.Second, nil, "up", "local")
 		if err != nil {
 			t.Errorf("restoring %s: %v\n%s", startTag, err, out)
 		}
