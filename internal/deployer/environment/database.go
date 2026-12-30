@@ -1,0 +1,123 @@
+package environment
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/robpatriot/nommie/internal/deployer/docker"
+	"github.com/robpatriot/nommie/internal/deployer/schema"
+)
+
+// Both are asked through psql in Postgres's own container, as the schema's
+// owner, nommie, which every database has: the image lets a connection from
+// inside the container sign in as any role with no password.
+
+const readSchemaRecord = `SELECT to_regclass('public.schema_record') IS NOT NULL AS found \gset
+\if :found
+SELECT tag, commit_time, boundary_time, boundary_name, reason,
+       CASE WHEN tags_as_held THEN 'yes' ELSE 'no' END
+FROM schema_record;
+\endif
+`
+
+// SchemaRecord reads the schema record of the environment's database. There
+// is none in a database made before the table, or not yet migrated. Each of
+// its two questions is given up after limit.
+func (e *Environment) SchemaRecord(ctx context.Context, limit time.Duration) (record schema.Record, found bool, err error) {
+	id, err := e.postgresWithin(ctx, limit)
+	if err != nil {
+		return schema.Record{}, false, err
+	}
+	ctx, cancel := withLimit(ctx, limit)
+	defer cancel()
+	out, err := e.psql(ctx, id, readSchemaRecord, "-F", " ")
+	if err != nil {
+		return schema.Record{}, false, err
+	}
+	line := strings.TrimSpace(out)
+	if line == "" {
+		return schema.Record{}, false, nil
+	}
+	record, ok := schema.ParseRecord(line)
+	if !ok {
+		return schema.Record{}, false, fmt.Errorf("the schema record is not one this version reads: %s", oneLine(line))
+	}
+	return record, true, nil
+}
+
+func (e *Environment) postgresWithin(ctx context.Context, limit time.Duration) (id string, err error) {
+	ctx, cancel := withLimit(ctx, limit)
+	defer cancel()
+	return e.postgres(ctx)
+}
+
+// holdLimit is how long a hold's write is given in all.
+const holdLimit = 10 * time.Second
+
+// StoreHold writes a hold for the admin page, and ClearHold removes it, in the
+// one row of deploy_report. The labels are what holds an environment: these
+// are a copy. Each fails when no deploy has written the row.
+func (e *Environment) StoreHold(ctx context.Context, version, reason string) error {
+	return e.writeHold(ctx,
+		"UPDATE deploy_report SET held_at = now(), held_version = :'held_version', held_reason = :'held_reason' RETURNING 1;\n",
+		"-v", "held_version="+version, "-v", "held_reason="+reason)
+}
+
+// ClearHold removes the hold from the admin page.
+func (e *Environment) ClearHold(ctx context.Context) error {
+	return e.writeHold(ctx,
+		"UPDATE deploy_report SET held_at = NULL, held_version = NULL, held_reason = NULL RETURNING 1;\n")
+}
+
+func (e *Environment) writeHold(ctx context.Context, sql string, args ...string) error {
+	begun := time.Now()
+	id, err := e.postgresWithin(ctx, holdLimit)
+	if err != nil {
+		return err
+	}
+	// A change: only the time ends it.
+	ctx, cancel := withLimit(context.WithoutCancel(ctx), holdLimit-time.Since(begun))
+	defer cancel()
+	out, err := e.psql(ctx, id, sql, args...)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(out) == "" {
+		return errors.New("no deploy has written a report")
+	}
+	return nil
+}
+
+// psql runs sql in Postgres's container, and gives the rows alone. psql reads
+// each value given with -v as :'name', so nothing in one is read as SQL.
+func (e *Environment) psql(ctx context.Context, container, sql string, args ...string) (string, error) {
+	command := append([]string{"psql", "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-U", "nommie", "-d", "nommie"}, args...)
+	out, err := e.docker.Exec(ctx, container, sql, command...)
+	var failed *docker.Error
+	if errors.As(err, &failed) {
+		return "", fmt.Errorf("psql ended with exit code %d: %s", failed.Code, oneLine(failed.Message+" "+out))
+	}
+	return out, err
+}
+
+func withLimit(ctx context.Context, limit time.Duration) (context.Context, context.CancelFunc) {
+	return context.WithTimeoutCause(ctx, limit, fmt.Errorf("no answer within %s", limit.Round(time.Second)))
+}
+
+func oneLine(text string) string { return strings.Join(strings.Fields(text), " ") }
+
+// ImageRecord reads the record that a backend's or a deployer's image carries
+// in its labels, under the tag given. An image that is not on the host, or
+// that carries none that is whole, has none: its callers refuse one.
+func ImageRecord(ctx context.Context, client *docker.Client, image, tag string) (schema.Record, bool) {
+	labels, err := client.ImageLabels(ctx, image)
+	if err != nil {
+		return schema.Record{}, false
+	}
+	return schema.ParseRecord(strings.Join([]string{
+		tag, labels["nommie.commit-time"], labels["nommie.serves-from"], labels["nommie.tags-as-held"],
+	}, " "))
+}

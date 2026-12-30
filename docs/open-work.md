@@ -45,27 +45,25 @@ on it:
 - the commands and flags of the deployer, and the exit codes of `check`;
 - the variables passed with `-e`, and a stop signal ending a deploy that
   then releases its lock;
-- the names and contents of the lock, the stored values and the two records
-  of deploys, the names of containers, and every `nommie.` label;
+- the name of the lock and its form, `<UTC time> <what took it>`, the names and
+  contents of the stored values and the two records of deploys, the names of containers, and every `nommie.` label;
 - until step 5, `/deploy/built-from`, which a poller from before step 3 reads
   by running `cat` in the new version's image.
 
 The steps, each a unit with its own plan and pull request, the site
 deployable after each. A step keeps its number when an earlier one is done:
 
-- **Step 2.** The program, with the rules shared by the commands, and
-  `status`, `check`, `values`, `lock` and `resume`. The scripts that are left
-  ask it. An ADR records one program and the use of the `docker` command.
 - **Step 3.** The poller. Then a tagged version is deployed to a real
   environment before the next step.
-- **Step 4.** `deploy`, `down`, what only they use, and the entry point. Then
-  a tagged version again.
+- **Step 4.** `deploy`, `down`, what only they use, and the entry point.
+  `ask-registry` goes too: its rule for tokens joins that of
+  `internal/deployer/registry`. Then a tagged version again.
 - **Step 5.** Monitoring, and the image without a shell. A poller from before
   step 3 needs `cat` in the image, so every environment that polls runs a
   version from step 3 or later first. Nothing is rolled back to an earlier
   one: no rollback is made before go-live.
 
-In steps 2 to 5:
+In each step:
 
 - First list what the script does, from its comments, the ADRs and its tests.
   Each item is carried over, or dropped by agreement.
@@ -76,18 +74,14 @@ In steps 2 to 5:
 
 Open points, each for the plan of its step:
 
-- Step 2: how a script outside the image asks the program. `go run` needs Go,
-  which the workflow that publishes a version does not set up. And
-  how `scripts/staging reset` takes the deploy lock, which it holds beyond
-  the take-down.
-- Step 4: `docs/test-speed.md` deploys a tag that is not the image's own by
-  calling `deploy/scripts/deploy`, and a test of the staging check runs that
-  script for an environment with secrets missing. Both need another way.
+- Step 4: `scripts/publish-images` and `scripts/scan-images` ask
+  `ask-registry`, in jobs that do not set up Go, which `go tool deployer`
+  needs.
 
 ### Fewer tests
 
 Test lines outnumber hand-written code by far, and every change pays for
-them. `internal/deployscripts`, some 23,400 lines, is next, cut to what "What
+them. `internal/deployscripts`, some 21,500 lines, is next, cut to what "What
 earns a test" in `docs/testing.md` asks for. The tests of a script that moves
 into Go are cut in the step that moves it; those of the scripts that stay, as
 a unit of their own. Each pull request's description lists the protection
@@ -111,20 +105,6 @@ leaves these to them.
 Three stand-ins for the notifier in the tests of `internal/api`, each with a
 server set-up of its own, could be one.
 
-### Store `SITE_BACKENDS` before the next version is tagged
-
-Every public environment's stored values need it, or the next version's
-deploy is refused, and the poller does not try that version again: the one
-running there is from before it checked what a version needs. "Change a
-value" in `docs/operator-guide.md` says how.
-
-### The table on a phone
-
-In Chromium's emulation at 390 by 664, with a 13-card hand, bidding scrolls
-the table and shows 6 cards whole, and on the first turn to play neither the
-trick nor the Play button is on screen. Nobody has reported it: check it on a
-real phone before designing anything.
-
 ## Future ideas
 
 ### Reporting the page's crashes to the server
@@ -144,7 +124,18 @@ Search would move to the server with it (ADR 0034).
 seconds for 2,000 made-up games on a development machine. At about 5,000
 games, where it should take about a second, consider keeping totals.
 
-### Playing a game through a deploy of one backend
+### Comments count in the check of the first migration
 
-The release test plays through a deploy of two backends. One is replaced by
-the same rolling update, but no test plays through it.
+To discuss. `scripts/schema-record` and `scripts/check-removals` ask whether
+the first migration is the one an earlier version had by comparing the whole
+file, comments included. Once a version is tagged, a changed comment alone
+makes the next build's record say that it serves no earlier version: a deploy
+over a running version is refused with advice to start a new database, and
+`scripts/check-removals` skips its check. The schema is the same in both.
+
+Comments in the file name old scripts of the deployer. They are put right when
+the file next changes for another reason.
+
+Either only the SQL is compared, which needs a way to leave comments out that
+is never fooled by a `--` inside a string, or the file is not touched for a
+comment's sake and a note at its head says so.

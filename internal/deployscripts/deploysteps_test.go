@@ -505,7 +505,7 @@ func wantHeld(t *testing.T, st *stage, environment string, res result) {
 	if len(labels) == 0 || labels[len(labels)-1] != "nommie.started-by=manual" {
 		t.Errorf("the backend's labels are %v; want nommie.started-by=manual last", labels)
 	}
-	for _, want := range []string{"held", "deploy/scripts/resume " + environment} {
+	for _, want := range []string{"held", "deployer's resume " + environment} {
 		if !strings.Contains(res.stderr, want) {
 			t.Errorf("stderr %q; want it to hold %q", res.stderr, want)
 		}
@@ -739,7 +739,7 @@ func TestDeployHoldsAfterAFailedUpdateByAPerson(t *testing.T) {
 				if len(calls) != 0 {
 					t.Errorf("the deploy ran %v; want a backend under way left alone", calls)
 				}
-				for _, want := range []string{"local is held", "deploy/scripts/resume local"} {
+				for _, want := range []string{"local is held", "deployer's resume local"} {
 					if !strings.Contains(res.stderr, want) {
 						t.Errorf("stderr %q; want it to hold %q", res.stderr, want)
 					}
@@ -748,7 +748,7 @@ func TestDeployHoldsAfterAFailedUpdateByAPerson(t *testing.T) {
 				if len(calls) != 0 {
 					t.Errorf("the deploy ran %v; want a backend rolling back left alone", calls)
 				}
-				for _, want := range []string{"may not be held", c.states[len(c.states)-1], "deploy/scripts/status local"} {
+				for _, want := range []string{"may not be held", c.states[len(c.states)-1], "deployer's status local"} {
 					if !strings.Contains(res.stderr, want) {
 						t.Errorf("stderr %q; want it to hold %q", res.stderr, want)
 					}

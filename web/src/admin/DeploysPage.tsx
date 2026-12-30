@@ -8,7 +8,7 @@ import styles from "./DeploysPage.module.css";
 
 /**
  * The report the environment's last deploy wrote as it ended: a headline
- * saying how it went, then deploy/scripts/status's lines as the host
+ * saying how it went, then the lines of the deployer's status as the host
  * printed them, untranslated. It is of that deploy, not of now: a poller
  * stopped since, or a value set, shows only after the next. A hold by the
  * poller is the exception: it stands above the rest while it lasts, its

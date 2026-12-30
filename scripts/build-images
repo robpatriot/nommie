@@ -2,7 +2,8 @@
 # Builds the images a stack runs, from this checkout:
 #   nommie-backend    the server, the migration runner and the health check
 #   nommie-frontend   the front end's build and the step that publishes it
-#   nommie-deployer   the deploy/ folder, which deploys these images
+#   nommie-deployer   the deploy/ folder and the program its scripts ask,
+#                     which deploy these images
 #   nommie-fakeidp    the fake identity provider, for local staging alone
 #   nommie-caddy      Caddy with its plugins
 #
@@ -12,7 +13,7 @@
 # deploy/scripts/deploy expects.
 #
 # The backend's and the deployer's images carry, as labels, what a deploy
-# compares (deploy/scripts/serves):
+# compares (cmd/deployer, serves):
 #   nommie.commit-time    the commit's committer time; a build of uncommitted
 #                         work carries its base commit's
 #   nommie.serves-from    which earlier versions the schema still serves
@@ -123,7 +124,7 @@ if [ ${#targets[@]} -gt 0 ]; then
   go_version=$(awk '$1 == "go" { print $2; exit }' go.mod)
   binaries=$(mktemp -d)
   trap 'rm -rf "$binaries"' EXIT
-  mkdir "$binaries/backend" "$binaries/fakeidp"
+  mkdir "$binaries/backend" "$binaries/deployer" "$binaries/fakeidp"
   # Where this machine keeps and fetches things, by the environment or by
   # `go env -w`, which GOENV=off below would hide. Read outside the checkout,
   # so that go.mod starts no other toolchain.
@@ -148,6 +149,7 @@ if [ ${#targets[@]} -gt 0 ]; then
         go_build -ldflags "-X main.commit=$tag -X main.commitTime=$commit_time -X 'main.servesFrom=$serves_from' -X main.tagsAsHeld=$tags_as_held" \
           -o "$binaries/backend/" ./cmd/server ./cmd/migrate ./cmd/healthcheck
         ;;
+      deployer) go_build -o "$binaries/deployer/" ./cmd/deployer ;;
       fakeidp) go_build -o "$binaries/fakeidp/" ./cmd/fakeidp ;;
     esac
   done

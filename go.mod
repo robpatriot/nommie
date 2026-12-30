@@ -4,6 +4,7 @@ go 1.27.5
 
 tool (
 	connectrpc.com/connect/cmd/protoc-gen-connect-go
+	github.com/robpatriot/nommie/cmd/deployer
 	github.com/sqlc-dev/sqlc/cmd/sqlc
 	golang.org/x/vuln/cmd/govulncheck
 	google.golang.org/protobuf/cmd/protoc-gen-go

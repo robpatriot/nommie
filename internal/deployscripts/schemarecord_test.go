@@ -32,7 +32,6 @@ func srNew(t *testing.T) *srRepo {
 	for _, name := range []string{"schema-record", "check-removals"} {
 		installFromScripts(t, r.dir, name)
 	}
-	installScript(t, r.dir, "highest-version")
 	// As GitHub allows: a fetch may leave files out.
 	r.git(r.origin, "config", "uploadpack.allowFilter", "true")
 	return &srRepo{repo: r, t: t, bin: bin}
@@ -737,7 +736,7 @@ func srDescending(a, b srVersion) int {
 func TestHighestVersionAll(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	script := installScript(t, dir, "highest-version")
+	program := installProgram(t, dir)
 	env := baseEnv(dir)
 	rapid.Check(t, func(rt *rapid.T) {
 		versions := rapid.SliceOfNDistinct(rapid.Custom(func(rt *rapid.T) srVersion {
@@ -761,7 +760,7 @@ func TestHighestVersionAll(t *testing.T) {
 					want += v.name() + "\n"
 				}
 			}
-			res := run(dir, env, strings.Join(names, "\n"), script, accepts, "--all")
+			res := run(dir, env, strings.Join(names, "\n"), program, "version", "highest", accepts, "--all")
 			if res.code != 0 || res.stdout != want {
 				rt.Fatalf("%s --all of %q: exit %d, %q; want %q", accepts, names, res.code, res.stdout, want)
 			}

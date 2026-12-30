@@ -69,6 +69,9 @@ func baseEnv(home string, extra ...string) []string {
 		"PATH=" + os.Getenv("PATH"),
 		"HOME=" + home,
 		"LANG=C",
+		// Under the race detector a program sleeps a second as it ends, and the
+		// scripts start the deployer's many times.
+		"GORACE=atexit_sleep_ms=0",
 		"GIT_CONFIG_GLOBAL=/dev/null",
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_AUTHOR_NAME=Test",
@@ -97,6 +100,48 @@ func installScript(tb testing.TB, dir, name string) string {
 		tb.Fatal(err)
 	}
 	return path
+}
+
+// installProgram puts the deployer's program at dir/deploy/deployer, where the
+// scripts of deploy/scripts/ ask it: the test binary itself, which TestMain
+// makes the program when it is started under that name.
+func installProgram(tb testing.TB, dir string) string {
+	tb.Helper()
+	path := filepath.Join(dir, "deploy", "deployer")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		tb.Fatal(err)
+	}
+	if err := os.Symlink(testBinary(tb), path); err != nil {
+		tb.Fatal(err)
+	}
+	return path
+}
+
+func testBinary(tb testing.TB) string {
+	tb.Helper()
+	path, err := os.Executable()
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return path
+}
+
+// installGo puts a stand-in for go in bin that knows `go tool deployer` alone,
+// which the scripts of scripts/ ask, and runs the program in the caller's
+// folder.
+func installGo(tb testing.TB, bin string) {
+	tb.Helper()
+	body := "#!/bin/bash\n" + goToolDeployer(tb) + "echo \"unexpected: go $*\" >&2\nexit 64\n"
+	if err := os.WriteFile(filepath.Join(bin, "go"), []byte(body), 0o755); err != nil {
+		tb.Fatal(err)
+	}
+}
+
+// goToolDeployer is the part of a stand-in for go, in bash, that answers `go
+// tool deployer`.
+func goToolDeployer(tb testing.TB) string {
+	tb.Helper()
+	return "if [ \"$1 $2\" = 'tool deployer' ]; then shift 2; exec -a deployer '" + testBinary(tb) + "' \"$@\"; fi\n"
 }
 
 // repo is a temporary git repository on branch main with a bare origin.

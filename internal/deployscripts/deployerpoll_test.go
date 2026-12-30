@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// stubCommand stands for deploy/scripts/poll and deploy/scripts/status: it
+// stubCommand stands for deploy/scripts/poll and the program: it
 // says how it was called and what its process id is.
 const stubCommand = `#!/usr/bin/env bash
 echo "$(basename "$0") $*"
@@ -49,19 +49,19 @@ func (d *deployerStage) ranDeployer(extra []string, args ...string) ran {
 	return r
 }
 
-// Criterion 31: poll and status run their scripts, each by exec.
+// Criterion 31: poll and status run the script and the program, each by exec.
 func TestDeployerRunsPollAndStatusByExec(t *testing.T) {
 	t.Parallel()
 	d := newDeployerStage(t, wholeCommit, false)
 	d.write("deploy/scripts/poll", stubCommand, 0o755)
-	d.write("deploy/scripts/status", stubCommand, 0o755)
+	d.write("deploy/deployer", stubCommand, 0o755)
 	for _, c := range []struct {
 		args []string
 		want string
 	}{
 		{[]string{"poll", "staging"}, "poll staging"},
 		{[]string{"poll", "staging", "--once"}, "poll staging --once"},
-		{[]string{"status", "staging"}, "status staging"},
+		{[]string{"status", "staging"}, "deployer status staging"},
 	} {
 		t.Run(strings.Join(c.args, " "), func(t *testing.T) {
 			r := d.ranDeployer(nil, c.args...)
@@ -86,7 +86,7 @@ func TestDeployerPollAndStatusUsage(t *testing.T) {
 	t.Parallel()
 	d := newDeployerStage(t, wholeCommit, false)
 	d.write("deploy/scripts/poll", stubCommand, 0o755)
-	d.write("deploy/scripts/status", stubCommand, 0o755)
+	d.write("deploy/deployer", stubCommand, 0o755)
 	for _, args := range [][]string{
 		{"poll"}, {"status"}, {"poll", "a", "b"}, {"status", "a", "b"}, {"status", "staging", "--once"},
 		{"up", "check", "--once"}, {"resume", "check", "--once"}, {"poll", "staging", "--frobnicate"},

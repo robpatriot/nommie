@@ -1,17 +1,13 @@
 package deployscripts_test
 
 import (
-	"slices"
 	"strconv"
 	"strings"
-	"testing"
 	"time"
-
-	"pgregory.net/rapid"
 )
 
-// These tests run the real deploy/scripts/serves, the rule that
-// deploy/scripts/deploy and deploy/scripts/poll share.
+// The rule for which versions a schema serves, written apart from the
+// program's own, for the tests of the scripts that ask it.
 
 // svBuild is a version's record. A commit time, svAt(n), is n steps after a
 // fixed instant.
@@ -31,7 +27,7 @@ func svYesNo(b bool) string {
 	return "no"
 }
 
-// record is the record as deploy/scripts/serves takes it.
+// record is the record as serves takes it.
 func (b svBuild) record() string {
 	return strings.Join([]string{b.tag, strconv.FormatInt(b.at, 10), strconv.FormatInt(b.boundary, 10), b.name, b.reason, svYesNo(b.held)}, " ")
 }
@@ -40,13 +36,6 @@ func (b svBuild) record() string {
 type svRunning struct {
 	tag string
 	at  int64
-}
-
-func (r *svRunning) arg() string {
-	if r == nil {
-		return ""
-	}
-	return r.tag + " " + strconv.FormatInt(r.at, 10)
 }
 
 // svVerdict is the rule as the specification states it: N is the newer of H
@@ -58,8 +47,6 @@ type svVerdict struct {
 	nIsTarget          bool
 	rUnserved, tUnable bool
 }
-
-func (v svVerdict) allowed() bool { return !v.rUnserved && !v.tUnable }
 
 func svJudge(running *svRunning, target svBuild, stored *svBuild) svVerdict {
 	v := svVerdict{n: target, nIsTarget: true}
@@ -160,40 +147,6 @@ func svCheckMessage(t svFatal, environment, message string, running *svRunning, 
 	// backend: the specification gives no advice for it.
 }
 
-// svCheckServes runs the rule and compares it with the specification's.
-func svCheckServes(t svFatal, st *stage, environment string, running *svRunning, target svBuild, stored *svBuild) {
-	t.Helper()
-	h := ""
-	if stored != nil {
-		h = stored.record()
-	}
-	res := run(st.root, st.env(), "", st.deploy+"/scripts/serves", environment, running.arg(), target.record(), h)
-	v := svJudge(running, target, stored)
-	lines := strings.Split(strings.TrimSuffix(res.stdout, "\n"), "\n")
-	input := "running " + strconv.Quote(running.arg()) + ", target " + strconv.Quote(target.record()) + ", stored " + strconv.Quote(h)
-	if v.allowed() {
-		if res.code != 0 || lines[0] != "allowed" {
-			t.Errorf("%s: exit %d, stdout %q, stderr %q; want allowed", input, res.code, res.stdout, res.stderr)
-			return
-		}
-		warned := v.n.held || target.held
-		if warned != (len(lines) > 1) {
-			t.Errorf("%s: stdout %q; want a warning: %v", input, res.stdout, warned)
-		}
-		for _, line := range lines[1:] {
-			if !strings.Contains(line, "tags-as-held") {
-				t.Errorf("%s: warning %q does not name --tags-as-held", input, line)
-			}
-		}
-		return
-	}
-	if res.code != 1 {
-		t.Errorf("%s: exit %d, stdout %q, stderr %q; want 1, refused", input, res.code, res.stdout, res.stderr)
-		return
-	}
-	svCheckMessage(t, environment, res.stdout, running, target, stored)
-}
-
 // svCase is a worked example of the rule.
 type svCase struct {
 	name    string
@@ -237,84 +190,4 @@ func svCases() []svCase {
 		{"the stored record of the same second, the target's refuses", r(1), target(5, 5, "none", "removal"), &allStored, false},
 		{"an older stored record does not count", r(2), target(5, 2, "v2027.1.2", "removal"), stored(3, 3, "none", "removal"), true},
 	}
-}
-
-// Criteria 7, 14, 19 and 20: the rule, by example.
-func TestServesExamples(t *testing.T) {
-	t.Parallel()
-	st := newStage(t)
-	for _, environment := range environments {
-		for _, c := range svCases() {
-			t.Run(environment+", "+c.name, func(t *testing.T) {
-				t.Parallel()
-				if got := svJudge(c.running, c.target, c.stored).allowed(); got != c.allowed {
-					t.Fatalf("the test's own rule says allowed %v; the example says %v", got, c.allowed)
-				}
-				svCheckServes(t, st, environment, c.running, c.target, c.stored)
-			})
-		}
-	}
-}
-
-// Criterion 9: a warning when the record of N or T was made with
-// --tags-as-held, and none for a record that is neither.
-func TestServesWarnsOfTagsAsHeld(t *testing.T) {
-	t.Parallel()
-	st := newStage(t)
-	for _, c := range []struct {
-		name                 string
-		targetAt, storedAt   int
-		targetHeld, heldKept bool
-	}{
-		{"neither", 5, 3, false, false},
-		{"the target, which is the schema", 5, 3, true, false},
-		{"the target, under a newer schema", 3, 5, true, false},
-		{"the newer stored record", 3, 5, false, true},
-		{"both", 3, 5, true, true},
-		{"an older stored record", 5, 3, false, true},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			target := svBuild{"targettag", svAt(c.targetAt), 0, "all", "history", c.targetHeld}
-			stored := svBuild{"storedtag", svAt(c.storedAt), 0, "all", "history", c.heldKept}
-			svCheckServes(t, st, "local", nil, target, &stored)
-		})
-	}
-}
-
-func svDrawBuild(rt *rapid.T, label, tag, version string) svBuild {
-	at := rapid.IntRange(1, 7).Draw(rt, label+" time")
-	b := svBuild{tag: tag, at: svAt(at), held: rapid.Bool().Draw(rt, label+" held")}
-	b.reason = rapid.SampledFrom([]string{"history", "removal", "limit", "first-migration"}).Draw(rt, label+" reason")
-	switch {
-	case b.reason == "history":
-		b.boundary, b.name = 0, "all"
-	case b.reason != "limit" && rapid.Bool().Draw(rt, label+" none passed"):
-		b.boundary, b.name = b.at, "none"
-	default:
-		b.boundary, b.name = svAt(rapid.IntRange(1, at).Draw(rt, label+" boundary")), version
-	}
-	return b
-}
-
-// Criteria 7, 9, 14 and 20: for any running backend, target and schema
-// record, the verdict is that of the specification's definition of N, R and T,
-// and a refusal gives its parts.
-func TestServesProperty(t *testing.T) {
-	t.Parallel()
-	st := newStage(t)
-	rapid.Check(t, func(rt *rapid.T) {
-		environment := rapid.SampledFrom(slices.Clone(environments)).Draw(rt, "environment")
-		var running *svRunning
-		if rapid.Bool().Draw(rt, "a backend runs") {
-			running = &svRunning{"runtag", svAt(rapid.IntRange(1, 7).Draw(rt, "running time"))}
-		}
-		target := svDrawBuild(rt, "target", "targettag", "v2027.1.7")
-		var stored *svBuild
-		if rapid.Bool().Draw(rt, "a schema record") {
-			s := svDrawBuild(rt, "stored", "storedtag", "v2027.1.8")
-			stored = &s
-		}
-		svCheckServes(rt, st, environment, running, target, stored)
-	})
 }

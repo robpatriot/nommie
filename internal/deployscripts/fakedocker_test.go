@@ -3,8 +3,11 @@ package deployscripts_test
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -74,6 +77,10 @@ import (
 //	                     waiting
 //	DOCKER_CONFIG_CREATE_WAIT the same for `config create`, recorded in
 //	                     DOCKER_STATE/config-create-waiting
+//	DOCKER_CONFIG_CREATE_WAIT_FOR the name of a config: only its creation
+//	                     waits
+//	DOCKER_CONFIG_RM_WAIT the same for `config rm`, recorded in
+//	                     DOCKER_STATE/config-rm-waiting
 //	DOCKER_CADDY_CONTAINERS how many running containers `ps -q` finds for a
 //	                     Caddy service, 1 when unset
 //	DOCKER_CADDY_REFUSE  set: `caddy reload` in Caddy's container fails,
@@ -92,14 +99,16 @@ import (
 //	                     standard error and exits 1, after recording the call
 //	DOCKER_PSQL_BLOCK    1: `exec` into Postgres's container records the call
 //	                     and then sleeps 60 seconds
-//	DOCKER_SECRET_LS_BLOCK 1: `secret ls` sleeps 60 seconds. Only
-//	                     deploy/scripts/status runs it
+//	DOCKER_SECRET_LS_BLOCK 1: `secret ls` sleeps 60 seconds. Of what a deploy
+//	                     runs, status alone asks it
 //	DOCKER_SELF_IMAGE    the image the deployer's own container was started
 //	                     under, which `container inspect` of .Config.Image
 //	                     prints for any container; unset, it fails as for a
 //	                     container that does not exist
 //	DOCKER_CONFIG_CREATE_FAIL_FOR names of configs whose `config create`
 //	                     fails, space separated
+//	DOCKER_CONFIG_CREATE_FAIL_ONCE the name of a config whose next
+//	                     `config create` fails, and none after it
 //	DOCKER_CHECK_EXITS   the exit codes of the containers that `run` a
 //	                     deployer's check, one for each call and the last for
 //	                     ever after, 0 when unset
@@ -125,6 +134,9 @@ import (
 //	                     `kill` fails as for no container, until the file
 //	                     exists, up to 30s; meanwhile
 //	                     DOCKER_STATE/run.<name>.starting exists
+//
+// DOCKER_STATE/config-changes holds a line, "created <name>" or "removed
+// <name>", for each `config create` and `config rm` that ran to its end.
 //
 // `run` of nommie-deployer with `down local` runs the stage's own deployer.
 // `image tag SOURCE TARGET` names an image (engine.imageName), and `image rm`
@@ -180,6 +192,24 @@ format_arg() {
   done
 }
 
+# json TEXT prints a JSON string, and json_object an object from the
+# NAME=value lines on standard input.
+json() {
+  local s=$1
+  s=${s//\\/\\\\} s=${s//\"/\\\"} s=${s//$'\t'/\\t} s=${s//$'\r'/\\r}
+  printf '"%s"' "$s"
+}
+json_object() {
+  local line sep=
+  printf '{'
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    printf '%s%s:%s' "$sep" "$(json "${line%%=*}")" "$(json "${line#*=}")"
+    sep=,
+  done
+  printf '}'
+}
+
 # service_kept NAME succeeds when a test kept the service under the state.
 service_kept() { [ -e "$state/services/$1" ]; }
 
@@ -208,7 +238,7 @@ config_find() {
 case "$verb $noun" in
   "config create")
     no_swarm
-    if [ -n "${DOCKER_CONFIG_CREATE_WAIT:-}" ]; then
+    if [ -n "${DOCKER_CONFIG_CREATE_WAIT:-}" ] && [ "${DOCKER_CONFIG_CREATE_WAIT_FOR:-$3}" = "$3" ]; then
       touch "$state/config-create-waiting"
       for ((i = 0; i < 300; i++)); do [ -e "$DOCKER_CONFIG_CREATE_WAIT" ] && break; sleep 0.1; done
     fi
@@ -216,6 +246,11 @@ case "$verb $noun" in
     for failing in ${DOCKER_CONFIG_CREATE_FAIL_FOR:-}; do
       if [ "$failing" = "$name" ]; then echo "fake docker: creating the config $name fails" >&2; exit 1; fi
     done
+    if [ "${DOCKER_CONFIG_CREATE_FAIL_ONCE:-}" = "$name" ] && [ ! -e "$state/config-create-failed" ]; then
+      touch "$state/config-create-failed"
+      echo "fake docker: creating the config $name fails once" >&2
+      exit 1
+    fi
     mkdir -p "$state/configs"
     if ! mkdir "$state/configs/$name" 2>/dev/null; then
       echo "Error response from daemon: rpc error: code = AlreadyExists desc = config $name already exists" >&2
@@ -230,11 +265,16 @@ case "$verb $noun" in
     id=cfg$RANDOM$RANDOM$RANDOM
     echo "$id" > "$state/configs/$name/id"
     echo "$id"
+    echo "created $name" >> "$state/config-changes"
     ;;
   "config inspect")
     no_swarm
     name=$(config_find "$3") || { echo "Status: Error: no such config: $3, Code: 1" >&2; exit 1; }
     case $(format_arg "$@") in
+      '{{json .}}')
+        printf '{"ID":"%s","Spec":{"Name":"%s","Data":"%s"}}\n' \
+          "$(cat "$state/configs/$name/id")" "$name" "$(base64 -w0 < "$state/configs/$name/data")"
+        ;;
       *Spec.Data*) printf '"%s"\n' "$(base64 -w0 < "$state/configs/$name/data")" ;;
       *Spec.Name*) echo "$name" ;;
       *) echo "fake docker: format not supported" >&2; exit 1 ;;
@@ -251,14 +291,22 @@ case "$verb $noun" in
     for d in "$state"/configs/*/; do
       [ -f "$d/id" ] || continue
       n=$(basename "$d")
-      case $n in "$filter"*) echo "$n" ;; esac
+      case $n in "$filter"*)
+        case $(format_arg "$@") in *.ID*) echo "$(cat "$d/id") $n" ;; *) echo "$n" ;; esac
+        ;;
+      esac
     done
     ;;
   "config rm")
     no_swarm
+    if [ -n "${DOCKER_CONFIG_RM_WAIT:-}" ]; then
+      touch "$state/config-rm-waiting"
+      for ((i = 0; i < 300; i++)); do [ -e "$DOCKER_CONFIG_RM_WAIT" ] && break; sleep 0.1; done
+    fi
     name=$(config_find "$3") || { echo "Error response from daemon: config $3 not found" >&2; exit 1; }
     rm -rf "$state/configs/$name"
     echo "$3"
+    echo "removed $name" >> "$state/config-changes"
     ;;
   "service inspect")
     name=$3
@@ -268,6 +316,24 @@ case "$verb $noun" in
       exit 1
     fi
     case $format in
+      '{{json .}}')
+        image=
+        if [ -f "$state/services/$name.image" ]; then
+          image=$(cat "$state/services/$name.image")
+        elif [[ $name == *_backend ]]; then
+          if [ -z "${DOCKER_RUNNING_IMAGE:-}" ] && ! service_kept "$name"; then exit 1; fi
+          image=${DOCKER_RUNNING_IMAGE:-nommie-backend:kept}
+        fi
+        labels={}
+        if [ -f "$state/services/$name.labels" ]; then labels=$(json_object < "$state/services/$name.labels"); fi
+        env= sep=
+        while IFS= read -r line; do
+          [ -n "$line" ] || continue
+          env+=$sep$(json "$line") sep=,
+        done < <(if [ -f "$state/services/$name.env" ]; then cat "$state/services/$name.env"; else echo "SITE_ADDRESS=https://localhost:8443"; fi)
+        printf '{"Spec":{"Labels":%s,"TaskTemplate":{"ContainerSpec":{"Image":%s,"Env":[%s]}},"Mode":{"Replicated":{"Replicas":%s}}}}\n' \
+          "$labels" "$(json "$image")" "$env" "$(service_value "$name" replicas 1)"
+        ;;
       *ContainerSpec.Image*)
         if [ -f "$state/services/$name.image" ]; then
           cat "$state/services/$name.image"
@@ -355,6 +421,17 @@ case "$verb $noun" in
       [[ $n != *.* ]] || continue
       case $n in "$filter"*) service_line "$n" "$@"; listed=1 ;; esac
     done
+    # A filter that ends in _ asks for every service of a stack.
+    if [[ $filter == *_ ]]; then
+      if [ "${DOCKER_SERVICES:-}" != kept ]; then
+        for short in backend caddy poller postgres; do
+          if service_kept "$filter$short"; then continue; fi
+          if [ $short = backend ] && [ -z "${DOCKER_RUNNING_IMAGE:-}" ]; then continue; fi
+          service_line "$filter$short" "$@"
+        done
+      fi
+      exit 0
+    fi
     # A backend that runs no image is not deployed.
     if [ $listed -eq 0 ] && [ "${DOCKER_SERVICES:-}" != kept ] &&
       [[ $filter != *_backend || -n "${DOCKER_RUNNING_IMAGE:-}" ]]; then service_line "$filter" "$@"; fi
@@ -503,6 +580,12 @@ case "$verb $noun" in
     done
     [ $known -eq 1 ] || exit 1
     case $(format_arg "$@") in
+      '{{json .Config.Labels}}')
+        printf 'nommie.commit-time=%s\nnommie.serves-from=%s\nnommie.tags-as-held=%s\n' \
+          "$(label_of "${DOCKER_TIMES:-}" 100)" "$(label_of "${DOCKER_SERVES:-}" 0,all,history | tr , ' ')" \
+          "$(label_of "${DOCKER_TAGS_AS_HELD:-}" no)" | json_object
+        echo
+        ;;
       *nommie.commit-time*) label_of "${DOCKER_TIMES:-}" 100 ;;
       *nommie.serves-from*) label_of "${DOCKER_SERVES:-}" 0,all,history | tr , ' ' ;;
       *nommie.tags-as-held*) label_of "${DOCKER_TAGS_AS_HELD:-}" no ;;
@@ -603,6 +686,11 @@ case "$verb $noun" in
     esac
     d=$state/containers/$3
     [ -d "$d" ] || { echo "Error: No such container: $3" >&2; exit 1; }
+    if [ "$(format_arg "$@")" = '{{json .}}' ]; then
+      printf '{"State":{"Status":"%s","ExitCode":%s},"Config":{"Labels":%s}}\n' \
+        "$(cat "$d/status")" "$(cat "$d/exit")" "$(json_object < "$d/labels")"
+      exit 0
+    fi
     version=$(sed -n 's/^nommie.automatic-deploy=//p' "$d/labels")
     echo "$(cat "$d/status") $(cat "$d/exit") $version"
     ;;
@@ -763,6 +851,7 @@ func newEngine(tb testing.TB) *engine {
 	if err := os.WriteFile(filepath.Join(e.bin, "docker"), []byte(statefulDocker), 0o755); err != nil {
 		tb.Fatal(err)
 	}
+	installGo(tb, e.bin)
 	e.fresh()
 	return e
 }
@@ -1180,9 +1269,16 @@ func hash12(content string) string {
 	return hex.EncodeToString(sum[:])[:12]
 }
 
+// programCommands are the commands of the program that run and runWith call by
+// a name of one word, with the words of each.
+var programCommands = map[string][]string{
+	"status": {"status"}, "check": {"check"}, "values": {"values"}, "resume": {"resume"}, "unlock": {"unlock"},
+	"lock": {"lock"}, "serves": {"serves"}, "stored-values": {"stored-values"},
+}
+
 // stage is a folder laid out as the deployer's image is: deploy/ holding the
-// scripts a deploy runs, which are the real ones, and the files they read,
-// which are stand-ins; and a scripts/ folder beside it.
+// scripts a deploy runs and the program they ask, which are the real ones, and
+// the files they read, which are stand-ins; and a scripts/ folder beside it.
 type stage struct {
 	tb     testing.TB
 	root   string
@@ -1194,10 +1290,8 @@ type stage struct {
 
 // realScripts are the scripts a stage holds as they are in deploy/scripts/.
 var realScripts = []string{
-	"deploy", "deployer", "down", "lock", "values", "resume", "order", "pull-images",
-	"ask-registry", "ask-site", "poll", "status", "serves",
-	"check", "environment-state", "stored-values", "dns-names", "list-tags", "highest-version",
-	"upstream",
+	"deploy", "deployer", "down", "order", "pull-images",
+	"ask-registry", "ask-site", "poll", "environment-state", "upstream",
 }
 
 const stageRegistry = "registry.example.invalid/owner\n"
@@ -1225,6 +1319,7 @@ func newStage(tb testing.TB) *stage {
 	for _, name := range realScripts {
 		installScript(tb, root, name)
 	}
+	installProgram(tb, root)
 	for name, body := range map[string]string{
 		"registry":            stageRegistry,
 		"Caddyfile":           "# a Caddyfile\n",
@@ -1266,9 +1361,20 @@ func (st *stage) write(rel, body string, mode os.FileMode) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		st.tb.Fatal(err)
 	}
+	// The program is a link to the test binary, which is not to be written.
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		st.tb.Fatal(err)
+	}
 	if err := os.WriteFile(path, []byte(body), mode); err != nil {
 		st.tb.Fatal(err)
 	}
+}
+
+// standInStatus puts bash code in the place of the program's status, and leaves
+// it every other command.
+func (st *stage) standInStatus(body string) {
+	st.tb.Helper()
+	st.write("deploy/deployer", "#!/bin/bash\nif [ \"$1\" = status ]; then\n"+body+"\nexit\nfi\nexec -a deployer '"+testBinary(st.tb)+"' \"$@\"\n", 0o755)
 }
 
 // runLock is the file that stands for local staging's run lock
@@ -1283,13 +1389,16 @@ func (st *stage) env(extra ...string) []string {
 }
 
 // run runs a script of the stage's deploy/scripts/ folder from the stage's
-// root.
+// root, or the program in deploy/, for one of its commands.
 func (st *stage) run(stdin, script string, args ...string) result {
 	return st.runWith(nil, stdin, script, args...)
 }
 
 func (st *stage) runWith(extra []string, stdin, script string, args ...string) result {
 	st.tb.Helper()
+	if words, ok := programCommands[script]; ok {
+		return run(st.deploy, st.env(extra...), stdin, filepath.Join(st.deploy, "deployer"), append(slices.Clone(words), args...)...)
+	}
 	return run(st.root, st.env(extra...), stdin, filepath.Join(st.deploy, "scripts", script), args...)
 }
 

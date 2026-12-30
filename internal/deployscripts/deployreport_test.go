@@ -127,7 +127,7 @@ var psqlReference = regexp.MustCompile(`(?:^|[^:\w]):([A-Za-z_'"][A-Za-z0-9_']*)
 
 var reportVariables = []string{"started_by", "exit_code", "tag", "version"}
 
-// statusNow is what deploy/scripts/status prints for the environment now.
+// statusNow is what the deployer's status prints for the environment now.
 func (st *stage) statusNow(t *testing.T, environment string) string {
 	t.Helper()
 	res := st.runWith([]string{"REGISTRY_TIMEOUT=3"}, "", "status", environment)
@@ -722,7 +722,7 @@ func TestDeployLogHoldsNothingStatusSaysOfAnEarlierDeploy(t *testing.T) {
 }
 
 // holdStatus wraps the stand-in for docker so that `secret ls`, which
-// deploy/scripts/status alone runs, waits until the function returned is
+// status alone runs, waits until the function returned is
 // called, or for 60 seconds.
 func holdStatus(t *testing.T, st *stage) (release func()) {
 	t.Helper()

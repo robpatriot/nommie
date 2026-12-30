@@ -9,8 +9,7 @@ import (
 )
 
 // wantBusy checks a refusal because the environment is locked: exit 1 and a
-// message that says so, since when, and how to clear the lock, with both
-// commands.
+// message that says so, since when, and how to clear the lock.
 func wantBusy(t *testing.T, res result, environment string) {
 	t.Helper()
 	if res.code != 1 {
@@ -18,7 +17,6 @@ func wantBusy(t *testing.T, res result, environment string) {
 	}
 	for _, want := range []string{
 		"busy",
-		"deploy/scripts/lock clear " + environment,
 		"unlock " + environment,
 		time.Now().UTC().Format("2006"),
 	} {
@@ -121,7 +119,7 @@ func TestLockIsOfOneEnvironment(t *testing.T) {
 		t.Errorf("exit %d; want 0", res.code)
 	}
 	st.wantLockHeld(t, "other", otherID)
-	st.run("", "lock", "clear", "check")
+	st.run("", "unlock", "check")
 	st.wantNoLock(t, "check")
 	st.wantLockHeld(t, "other", otherID)
 }
@@ -132,7 +130,7 @@ func TestLockClearRemovesTheLockAndSaysWhat(t *testing.T) {
 	t.Parallel()
 	st := newStage(t)
 	st.hold("check", "a deploy that was killed")
-	res := st.run("", "lock", "clear", "check")
+	res := st.run("", "unlock", "check")
 	if res.code != 0 {
 		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 	}
@@ -151,7 +149,7 @@ func TestLockClearWithNoLock(t *testing.T) {
 	st := newStage(t)
 	longer := lockName("check") + "-old"
 	st.eng.addConfig(longer, "x")
-	res := st.run("", "lock", "clear", "check")
+	res := st.run("", "unlock", "check")
 	if res.code != 0 {
 		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 	}
@@ -181,27 +179,24 @@ func TestLockNoSwarmIsNotBusy(t *testing.T) {
 	}
 }
 
-func TestLockUsageErrors(t *testing.T) {
+// With a swarm and no lock there, a creation that fails is not another's lock.
+func TestLockThatCannotBeCreatedIsNotBusy(t *testing.T) {
 	t.Parallel()
 	st := newStage(t)
-	for _, args := range [][]string{
-		nil,
-		{"take"},
-		{"take", "check"},
-		{"release", "check"},
-		{"clear"},
-		{"frob", "check"},
-	} {
-		if res := st.run("", "lock", args...); res.code != 2 {
-			t.Errorf("args %q: exit %d, stderr %q; want 2", args, res.code, res.stderr)
-		}
+	st.eng.set("DOCKER_CONFIG_CREATE_FAIL_ONCE", lockName("check"))
+	res := st.run("", "lock", "take", "check", "a test")
+	if res.code != 1 || res.stdout != "" {
+		t.Errorf("exit %d, stdout %q; want 1 and nothing", res.code, res.stdout)
 	}
-	if names := st.eng.configNames(); len(names) != 0 {
-		t.Errorf("a usage error left configs %v", names)
+	if !strings.Contains(res.stderr, "creating the config "+lockName("check")+" fails once") {
+		t.Errorf("stderr %q does not hold Docker's message", res.stderr)
+	}
+	if strings.Contains(res.stderr, "busy") {
+		t.Errorf("stderr %q calls the failure busy", res.stderr)
 	}
 }
 
-// Criterion 23: deploy/scripts/resume and deploy/scripts/values set are
+// Criterion 23: resume and values set are
 // refused as busy while the lock is held, and leave it.
 func TestResumeAndValuesSetAreRefusedWhileLocked(t *testing.T) {
 	t.Parallel()

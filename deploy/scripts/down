@@ -12,7 +12,7 @@
 # and monitoring (deploy/scripts/monitoring). A deploy
 # (the deployer's up) brings the site back.
 #
-# It holds the environment's lock (deploy/scripts/lock) throughout, and is
+# It holds the environment's lock (the program's lock) throughout, and is
 # refused while another holds it. With LOCK_ID set, the caller holds the
 # lock already: none is taken or released, and it runs although the lock is
 # held.
@@ -38,11 +38,11 @@ log() { printf '%s down: %s\n' "$(date +%T)" "$*" >&2; }
 # The traps are set before the lock is taken: a signal that arrives while
 # it is taken runs its trap only once the id is known.
 lock_id=
-trap '[ -z "$lock_id" ] || scripts/lock release "$env_name" "$lock_id"' EXIT
+trap '[ -z "$lock_id" ] || ./deployer lock release "$env_name" "$lock_id"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 if [ -z "${LOCK_ID:-}" ]; then
-  lock_id=$(scripts/lock take "$env_name" "deploy/scripts/down") || exit 1
+  lock_id=$(./deployer lock take "$env_name" down) || exit 1
 fi
 
 # The job stacks first: one still attached to the network stops the main

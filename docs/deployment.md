@@ -45,13 +45,13 @@ router may forward ports 8443 or 8091.
 ## The locks
 
 - **The deploy lock** lets one deploy at a time change an environment,
-  however it is started (`deploy/scripts/lock`). One left by a deploy killed
+  however it is started. One left by a deploy killed
   outright never expires, since no age shows that a deploy is over: it is
   cleared by hand, once nothing is deploying.
 - **The run lock** lets one user at a time have local staging, across many
   deploys (`scripts/staging-run-lock`). It frees itself. A container does not
-  see it: a deploy made with the deployer or `deploy/scripts/deploy local`
-  during an end-to-end run is stopped only by the deploy lock.
+  see it: a deploy made with the deployer during an end-to-end run is stopped
+  only by the deploy lock.
 
 ## The files
 
@@ -118,7 +118,7 @@ than the backend that answers it.
 
 - **Before an automatic deploy, the new version's own deployer says whether
   the environment has the stored values and secrets it needs**
-  (`deploy/scripts/check`). If not, the poller holds the environment and
+  (`check`). If not, the poller holds the environment and
   records nothing, so the version is deployed once that is put right and
   `resume` is run.
 - A step that fails ends the deploy. Swarm rolls back an update that fails,
@@ -215,7 +215,7 @@ its limit, so it slows down before that.
 The migration only goes forward, so after a rollback the schema is still the
 newer one. A deploy is refused, with nothing changed, unless the schema it
 leaves serves both the backend running and the target
-(`deploy/scripts/serves`). Each image carries which earlier versions its
+(`internal/deployer/schema`). Each image carries which earlier versions its
 schema serves, found by `scripts/schema-record` as it was built, and the
 database keeps the record of the newest build migrated into it. Nothing
 overrides a refusal: the way out is a version the schema serves or, before

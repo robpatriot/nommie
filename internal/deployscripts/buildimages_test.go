@@ -13,8 +13,9 @@ import (
 
 // The programs each image holds.
 var (
-	biBackend = []string{"./cmd/healthcheck", "./cmd/migrate", "./cmd/server"}
-	biFakeIDP = []string{"./cmd/fakeidp"}
+	biBackend  = []string{"./cmd/healthcheck", "./cmd/migrate", "./cmd/server"}
+	biDeployer = []string{"./cmd/deployer"}
+	biFakeIDP  = []string{"./cmd/fakeidp"}
 )
 
 // biCompile is one run of `go build`.
@@ -274,7 +275,7 @@ func TestBuildImagesCompilesThePrograms(t *testing.T) {
 	if backend != filepath.Join(root, "backend") || fake != filepath.Join(root, "fakeidp") {
 		t.Errorf("compiled into %s and %s, want backend/ and fakeidp/ of %s", backend, fake, root)
 	}
-	b.wantBinaries("backend/healthcheck", "backend/migrate", "backend/server", "fakeidp/fakeidp")
+	b.wantBinaries("backend/healthcheck", "backend/migrate", "backend/server", "deployer/deployer", "fakeidp/fakeidp")
 	b.wantNoTemporaries()
 	if after := b.checkoutFiles(); !slices.Equal(after, files) {
 		t.Errorf("the checkout held %q, now %q", files, after)
@@ -326,7 +327,7 @@ func TestBuildImagesCompilesWithThePlacesGoEnvWrote(t *testing.T) {
 
 // Criteria 3, 5 and 8 with --public, on uncommitted work: the fake provider is
 // not compiled, and the dirty tag is the one linked in.
-func TestBuildImagesPublicCompilesTheBackendAlone(t *testing.T) {
+func TestBuildImagesPublicDoesNotCompileTheFakeProvider(t *testing.T) {
 	t.Parallel()
 	b := srNewBuild(t, false)
 	head := b.good(9000)
@@ -339,14 +340,15 @@ func TestBuildImagesPublicCompilesTheBackendAlone(t *testing.T) {
 	if !strings.HasPrefix(tag, head+"-dirty-") {
 		t.Fatalf("stdout %q, want a dirty tag of %s", res.stdout, head)
 	}
-	if n := len(b.compiled()); n != 1 {
-		t.Errorf("%d builds, want the backend's alone: %q", n, srRead(t, b.compiles))
+	if n := len(b.compiled()); n != 2 {
+		t.Errorf("%d builds, want the backend's and the deployer's alone: %q", n, srRead(t, b.compiles))
 	}
+	b.compiledOf(biDeployer)
 	if strings.Contains(srRead(t, b.compiles), "fakeidp") {
 		t.Errorf("fakeidp was compiled: %q", srRead(t, b.compiles))
 	}
 	b.wantLinked(tag, srAll, "no", 9000)
-	b.wantBinaries("backend/healthcheck", "backend/migrate", "backend/server")
+	b.wantBinaries("backend/healthcheck", "backend/migrate", "backend/server", "deployer/deployer")
 	b.wantNoTemporaries()
 	if after := b.checkoutFiles(); !slices.Equal(after, files) {
 		t.Errorf("the checkout held %q, now %q", files, after)
@@ -358,7 +360,7 @@ func TestBuildImagesCompilesOnlyForMissingImages(t *testing.T) {
 	t.Parallel()
 	b := srNewBuild(t, false)
 	b.good(9000)
-	b.set = []string{"PRESENT=nommie-backend"}
+	b.set = []string{"PRESENT=nommie-backend nommie-deployer"}
 	wantExit(t, b.build(), 0)
 	if n := len(b.compiled()); n != 1 {
 		t.Errorf("%d builds, want the fake provider's alone: %q", n, srRead(t, b.compiles))

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// statusWant is what deploy/scripts/status prints, line by line.
+// statusWant is what the deployer's status prints, line by line.
 type statusWant struct {
 	environment, running, version, lastDeployed, schema, held, polling, highest string
 	last, result, registry, backends, secrets, values                           string
@@ -105,103 +105,39 @@ func baseWant(p *pollStage) statusWant {
 	}
 }
 
-// Criterion 27: the lines, in order.
-func TestStatusLines(t *testing.T) {
+// Where the facts come from: what the services, the configs, Postgres and the
+// registry each cost when they do not answer or hold nothing.
+func TestStatusGathersItsFacts(t *testing.T) {
 	t.Parallel()
-	const at = "2027-03-01T10:20:30Z"
-	digest := "@sha256:" + strings.Repeat("a", 64)
 	cases := []struct {
 		name  string
 		setup func(p *pollStage)
 		want  func(w *statusWant)
 	}{
-		{"a quiet environment", func(p *pollStage) {}, func(w *statusWant) {}},
-		{"the backend's image has a digest", func(p *pollStage) {
-			p.eng.setService(plBackend, service{
-				Image: p.prefix + "nommie-backend:run0" + digest, Labels: []string{"nommie.started-by=automatic"}, Replicas: 1, Running: 1,
-			})
-		}, func(w *statusWant) { w.backends = "1" }},
-		{"held by a person", func(p *pollStage) { p.backend("run0", "manual", 1) }, func(w *statusWant) { w.held, w.backends = "yes", "1" }},
-		{"held, with no label", func(p *pollStage) { p.backend("run0", "", 1) }, func(w *statusWant) { w.held, w.backends = "yes", "1" }},
 		{"no backend", func(p *pollStage) {
 			p.eng.set("DOCKER_SERVICES", "kept")
 			p.eng.removeService(plBackend)
 		}, func(w *statusWant) {
 			w.running, w.version, w.schema, w.held, w.registry, w.backends = "nothing", "-", "-", "-", "-", "-"
 		}},
-		{"the backend has a version label", func(p *pollStage) {
-			p.labelledBackend("nommie.started-by=automatic", "nommie.version=v2027.3.1")
-		}, func(w *statusWant) { w.version, w.backends = "v2027.3.1", "1" }},
-		{"the version label of a candidate", func(p *pollStage) {
-			p.labelledBackend("nommie.started-by=automatic", "nommie.version=v2027.3.2-rc.1")
-		}, func(w *statusWant) { w.version, w.backends = "v2027.3.2-rc.1", "1" }},
-		{"the version label is none", func(p *pollStage) {
-			p.labelledBackend("nommie.started-by=automatic", "nommie.version=none")
-		}, func(w *statusWant) { w.version, w.backends = "none", "1" }},
-		{"the version label is unknown", func(p *pollStage) {
-			p.labelledBackend("nommie.started-by=automatic", "nommie.version=unknown")
-		}, func(w *statusWant) { w.version, w.backends = "unknown", "1" }},
-		{"a version label and a hold", func(p *pollStage) {
-			p.labelledBackend("nommie.started-by=manual", "nommie.version=v2027.3.1")
-		}, func(w *statusWant) { w.version, w.held, w.backends = "v2027.3.1", "yes", "1" }},
-		{"a version label and no started-by label", func(p *pollStage) {
-			p.labelledBackend("nommie.version=v2027.3.1")
-		}, func(w *statusWant) { w.version, w.held, w.backends = "v2027.3.1", "yes", "1" }},
-		{"a version label and the registry's list cannot be read", func(p *pollStage) {
-			p.labelledBackend("nommie.started-by=automatic", "nommie.version=v2027.3.1")
-			p.reg.failPage(1, 500)
-		}, func(w *statusWant) { w.version, w.highest, w.backends = "v2027.3.1", "unknown", "1" }},
 		{"Docker cannot inspect the backend", func(p *pollStage) {
-			p.labelledBackend("nommie.started-by=automatic", "nommie.version=v2027.3.1")
 			p.eng.set("DOCKER_FAIL", "service:inspect")
 		}, func(w *statusWant) {
 			w.running, w.version, w.held, w.registry, w.backends = "unknown", "unknown", "unknown", "unknown", "unknown"
 		}},
-		{"Docker cannot list services", func(p *pollStage) {
-			p.labelledBackend("nommie.started-by=automatic", "nommie.version=v2027.3.1")
-			p.eng.set("DOCKER_FAIL", "service:ls")
-		}, func(w *statusWant) {
-			w.running, w.version, w.schema, w.held, w.polling = "unknown", "unknown", "unknown", "unknown", "unknown"
-			w.registry, w.backends = "unknown", "unknown"
-		}},
-		{"the poller wants none", func(p *pollStage) { p.poller(0, 0) }, func(w *statusWant) { w.polling = "off" }},
-		{"no poller service", func(p *pollStage) {
-			p.eng.set("DOCKER_SERVICES", "kept")
-			p.eng.removeService(plPoller)
-		}, func(w *statusWant) { w.polling = "off" }},
-		{"the poller wants one and has none", func(p *pollStage) { p.poller(1, 0) }, func(w *statusWant) { w.polling = "not running" }},
+		{"no Postgres container", func(p *pollStage) {
+			p.eng.set("DOCKER_SCHEMA_RECORD", "abc123 1767312000 0 all history no")
+			p.eng.set("DOCKER_POSTGRES_CONTAINERS", "0")
+		}, func(w *statusWant) { w.schema = "unknown" }},
+		{"the record of another environment", func(p *pollStage) {
+			p.eng.addConfig(fmt.Sprintf(deployedOf, "other"), "2027-03-01T10:20:30Z v2027.3.1 abc123\n")
+		}, func(*statusWant) {}},
 		{"candidates accepted", func(p *pollStage) { p.storeAccepts("candidates") }, func(w *statusWant) {
 			w.highest = "v2027.3.2-rc.1"
 			w.site = siteRows(t, map[string]string{"SITE_ACCEPTS": "candidates"})
 		}},
-		{"the registry's list cannot be read", func(p *pollStage) { p.reg.failPage(1, 500) }, func(w *statusWant) { w.highest = "unknown" }},
+		{"a page size that is no number", func(p *pollStage) { p.eng.set("LIST_TAGS_PAGE", "0") }, func(w *statusWant) { w.highest = "unknown" }},
 		{"no version accepted", func(p *pollStage) { p.listing("latest", "v2027.3", "v2027.3.1-rc.1") }, func(w *statusWant) { w.highest = "none" }},
-		{"a record and a container running", func(p *pollStage) {
-			p.eng.addConfig(plRecord, at+" v2027.2.1\n")
-			p.eng.addContainer(plContainer, container{Status: "running", Labels: []string{"nommie.automatic-deploy=v2027.2.1"}})
-		}, func(w *statusWant) { w.last, w.result = "v2027.2.1 at "+at, "running" }},
-		{"a record and a container that succeeded", func(p *pollStage) {
-			p.eng.addConfig(plRecord, at+" v2027.2.1\n")
-			p.eng.addContainer(plContainer, container{Status: "exited", Exit: 0, Labels: []string{"nommie.automatic-deploy=v2027.2.1"}})
-		}, func(w *statusWant) { w.last, w.result = "v2027.2.1 at "+at, "succeeded" }},
-		{"a record and a container that failed", func(p *pollStage) {
-			p.eng.addConfig(plRecord, at+" v2027.2.1\n")
-			p.eng.addContainer(plContainer, container{Status: "exited", Exit: 3, Labels: []string{"nommie.automatic-deploy=v2027.2.1"}})
-		}, func(w *statusWant) { w.last, w.result = "v2027.2.1 at "+at, "failed, exit 3" }},
-		{"a record and a container never started", func(p *pollStage) {
-			p.eng.addConfig(plRecord, at+" v2027.2.1\n")
-			p.eng.addContainer(plContainer, container{Status: "created", Labels: []string{"nommie.automatic-deploy=v2027.2.1"}})
-		}, func(w *statusWant) { w.last, w.result = "v2027.2.1 at "+at, "not started" }},
-		{"a record and no container", func(p *pollStage) {
-			p.eng.addConfig(plRecord, at+" v2027.2.1\n")
-		}, func(w *statusWant) { w.last, w.result = "v2027.2.1 at "+at, "unknown" }},
-		{"a record and a container of another version", func(p *pollStage) {
-			p.eng.addConfig(plRecord, at+" v2027.3.1\n")
-			p.eng.addContainer(plContainer, container{Status: "exited", Exit: 0, Labels: []string{"nommie.automatic-deploy=v2027.2.1"}})
-		}, func(w *statusWant) { w.last, w.result = "v2027.3.1 at "+at, "unknown" }},
-		{"a container and no record", func(p *pollStage) {
-			p.eng.addContainer(plContainer, container{Status: "exited", Exit: 0, Labels: []string{"nommie.automatic-deploy=v2027.2.1"}})
-		}, func(w *statusWant) {}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -210,14 +146,9 @@ func TestStatusLines(t *testing.T) {
 			want := baseWant(p)
 			c.want(&want)
 			res := p.status()
-			if res.code != 0 {
-				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+			if res.code != 0 || res.stdout != want.String() {
+				t.Errorf("exit %d, stdout\n%s\nwant 0 and\n%s", res.code, res.stdout, want)
 			}
-			if res.stdout != want.String() {
-				t.Errorf("stdout\n%s\nwant\n%s", res.stdout, want)
-			}
-			// Criterion 30: only inspections and listings.
-			p.wantOnlyLooked(t)
 		})
 	}
 }
@@ -238,24 +169,6 @@ func TestStatusWithNoValuesStored(t *testing.T) {
 		t.Errorf("stdout\n%s\nwant\n%s", res.stdout, want)
 	}
 	p.wantOnlyLooked(t)
-}
-
-// Criterion 28: a failed last automatic deploy says how to read its log.
-func TestStatusSaysHowToReadAFailedDeploy(t *testing.T) {
-	t.Parallel()
-	p := newStatusStage(t)
-	p.eng.addConfig(plRecord, "2027-03-01T10:20:30Z v2027.2.1\n")
-	p.eng.addContainer(plContainer, container{Status: "exited", Exit: 1, Labels: []string{"nommie.automatic-deploy=v2027.2.1"}})
-	res := p.status()
-	if res.code != 0 {
-		t.Fatalf("exit %d; want 0", res.code)
-	}
-	if want := "docker logs " + plContainer; !strings.Contains(res.stderr, want) {
-		t.Errorf("stderr %q does not say %q", res.stderr, want)
-	}
-	if strings.Contains(res.stdout, "docker logs") {
-		t.Errorf("stdout %q holds the command; want it on standard error", res.stdout)
-	}
 }
 
 // Criterion 29: local staging has no registry and no values.
@@ -304,15 +217,5 @@ func (p *pollStage) wantOnlyLooked(t *testing.T) {
 	// to psql.
 	if calls := p.eng.psqlCalls(); len(calls) != 0 {
 		t.Errorf("psql was sent %v; want the schema record read alone", calls)
-	}
-}
-
-func TestStatusUsage(t *testing.T) {
-	t.Parallel()
-	p := newStatusStage(t)
-	for _, args := range [][]string{nil, {plEnv, "extra"}} {
-		if res := p.run("", "status", args...); res.code != 2 {
-			t.Errorf("args %q: exit %d; want 2", args, res.code)
-		}
 	}
 }

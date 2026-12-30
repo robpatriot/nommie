@@ -1,0 +1,291 @@
+// Package deployer is the program that answers the deployer's commands
+// status, check, values, resume and unlock, and the questions that the
+// scripts of deploy/scripts and scripts/ ask of the rules those commands
+// share with them. deploy/scripts/deployer, the entry point of the deployer's
+// image, passes the five commands on to it and describes them.
+//
+// It works in the folder deploy/, where it reads public.env.example, registry
+// and the stack files. version and lock read no file, and are asked from
+// anywhere.
+package deployer
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"regexp"
+	"runtime/debug"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/robpatriot/nommie/internal/deployer/docker"
+	"github.com/robpatriot/nommie/internal/deployer/environment"
+	"github.com/robpatriot/nommie/internal/deployer/registry"
+)
+
+// The exit codes. Those of check are an interface between versions: a poller
+// of another version reads them (deploy/scripts/poll).
+const (
+	exitDone   = 0
+	exitFailed = 1
+	exitUsage  = 2
+	exitFaults = 3
+)
+
+// command is one command. Its name is one word or two.
+type command struct {
+	name string
+	// params are the arguments as the usage message gives them.
+	params   string
+	min, max int
+	// ofEnvironment says that the first argument is an environment's name.
+	ofEnvironment bool
+	// uncut says that the command runs to its end whatever signal comes: the
+	// script that asks has the trap, and must learn the answer.
+	uncut bool
+	run   func(ctx context.Context, c *call) error
+}
+
+// call is one run of a command: its arguments and what it may use.
+type call struct {
+	// name begins what the command says on standard error.
+	name   string
+	args   []string
+	docker *docker.Client
+	getenv func(string) string
+	stdin  io.Reader
+	stdout io.Writer
+	stderr io.Writer
+}
+
+// environment is the one that the first argument names.
+func (c *call) environment() *environment.Environment {
+	return environment.New(c.args[0], c.docker)
+}
+
+func (c *call) log(format string, args ...any) {
+	say(c.stderr, c.name+": "+fmt.Sprintf(format, args...))
+}
+
+// say writes a line to standard error. That it cannot be written changes
+// nothing of what the command did.
+func say(stderr io.Writer, line string) { _, _ = fmt.Fprintln(stderr, line) }
+
+// print writes an answer to standard output, unless a signal has ended the
+// command.
+func (c *call) print(ctx context.Context, answer string) error {
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
+	_, err := io.WriteString(c.stdout, answer)
+	return err
+}
+
+// readAll reads standard input to its end, or until a signal: a terminal
+// may never end it.
+func (c *call) readAll(ctx context.Context) ([]byte, error) {
+	type input struct {
+		text []byte
+		err  error
+	}
+	read := make(chan input, 1)
+	// A read cannot be cut off. One still waiting ends with the program.
+	go func() {
+		text, err := io.ReadAll(c.stdin)
+		read <- input{text, err}
+	}()
+	select {
+	case in := <-read:
+		return in.text, in.err
+	case <-ctx.Done():
+		return nil, context.Cause(ctx)
+	}
+}
+
+// number reads a setting that is a whole number above 0.
+func (c *call) number(variable string, unset int) (int, error) {
+	text := c.getenv(variable)
+	if text == "" {
+		return unset, nil
+	}
+	n, err := strconv.Atoi(text)
+	if err != nil || !wholeNumber.MatchString(text) {
+		return 0, &ended{exitUsage, fmt.Sprintf("%s: %s is a whole number above 0, not %s", c.name, variable, text)}
+	}
+	return n, nil
+}
+
+var wholeNumber = regexp.MustCompile(`^[1-9][0-9]{0,8}$`)
+
+func (c *call) credentials() registry.Credentials {
+	return registry.Credentials{User: c.getenv("REGISTRY_USER"), Password: c.getenv("REGISTRY_PASSWORD")}
+}
+
+// ended is an error that gives the exit code, and the message whole.
+type ended struct {
+	code    int
+	message string
+}
+
+func (e *ended) Error() string { return e.message }
+
+// signalled is why a context ended when a signal ended it.
+type signalled struct{ signal syscall.Signal }
+
+func (s signalled) Error() string { return "stopped by a signal (" + s.signal.String() + ")" }
+
+// Main runs the command that args name, without the program's own name, and
+// gives the exit code. It alone reads environ.
+func Main(ctx context.Context, args, environ []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	getenv := func(name string) (value string) {
+		for _, entry := range environ {
+			if v, ok := strings.CutPrefix(entry, name+"="); ok {
+				value = v
+			}
+		}
+		return value
+	}
+	cmd, args, err := choose(commands(), args)
+	if err != nil {
+		say(stderr, err.Error())
+		return exitUsage
+	}
+	return run(ctx, cmd, &call{
+		name: label(cmd), args: args, docker: docker.New(environ), getenv: getenv,
+		stdin: stdin, stdout: stdout, stderr: stderr,
+	})
+}
+
+// label is the first word of a command's name.
+func label(cmd command) string {
+	word, _, _ := strings.Cut(cmd.name, " ")
+	return word
+}
+
+// choose finds the command that args begin with, and gives the arguments
+// after its name. An error is one of usage.
+func choose(commands []command, args []string) (command, []string, error) {
+	for _, cmd := range commands {
+		words := strings.Split(cmd.name, " ")
+		if len(args) < len(words) || strings.Join(args[:len(words)], " ") != cmd.name {
+			continue
+		}
+		rest := args[len(words):]
+		if len(rest) < cmd.min || len(rest) > cmd.max {
+			return command{}, nil, fmt.Errorf("usage: deployer %s %s", cmd.name, cmd.params)
+		}
+		if cmd.ofEnvironment && !environment.ValidName(rest[0]) {
+			return command{}, nil, fmt.Errorf("%s: an environment's name is lower-case letters, digits and hyphens", label(cmd))
+		}
+		return cmd, rest, nil
+	}
+	if len(args) == 0 {
+		return command{}, nil, errors.New("usage: deployer <command> [<argument>]")
+	}
+	return command{}, nil, fmt.Errorf("deployer: unknown command: %s", args[0])
+}
+
+// run runs a command under the rules every one has. A signal ends its
+// context, and the exit code is then 128 and the signal's number, whatever
+// the command came to.
+func run(ctx context.Context, cmd command, c *call) int {
+	ctx, cancel := context.WithCancelCause(ctx)
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
+	watched := make(chan int)
+	go func() {
+		code := 0
+		// Closed once the command is over, and read to its end, so that a
+		// signal that comes at the last moment counts too.
+		for s := range signals {
+			if s, ok := s.(syscall.Signal); ok && !cmd.uncut && code == 0 {
+				code = 128 + int(s)
+				cancel(signalled{s})
+			}
+		}
+		watched <- code
+	}()
+
+	err := recovered(ctx, cmd, c)
+	signal.Stop(signals)
+	close(signals)
+	stopped := <-watched
+	cancel(nil)
+
+	code := exitDone
+	var end *ended
+	switch {
+	case err == nil:
+	case errors.As(err, &signalled{}): // Said by the exit code.
+	case errors.As(err, &end):
+		code = end.code
+		if end.message != "" {
+			say(c.stderr, end.message)
+		}
+	default:
+		code = exitFailed
+		c.log("%v", err)
+	}
+	if stopped != 0 {
+		return stopped
+	}
+	return code
+}
+
+// recovered runs the command, and turns a panic into an error. Go ends a
+// program that panics with 2, which a poller reads as "this version has no
+// check" and answers by deploying without one.
+func recovered(ctx context.Context, cmd command, c *call) (err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			err = fmt.Errorf("a fault in the program: %v\n%s", p, debug.Stack())
+		}
+	}()
+	return cmd.run(ctx, c)
+}
+
+// withLock runs f while this command holds the environment's lock, recorded
+// as what. It releases the lock however f ends.
+func withLock(ctx context.Context, c *call, what string, f func(*environment.Environment) error) error {
+	env := c.environment()
+	id, err := env.TakeLock(ctx, what)
+	if err != nil {
+		return lockError(err)
+	}
+	defer func() {
+		if err := env.ReleaseLock(ctx, id); err != nil {
+			say(c.stderr, "lock: "+err.Error())
+		}
+	}()
+	return f(env)
+}
+
+func lockError(err error) error {
+	if errors.As(err, &signalled{}) {
+		return err
+	}
+	return &ended{exitFailed, "lock: " + err.Error()}
+}
+
+// readLines reads the names on standard input, one a line.
+func (c *call) readLines(ctx context.Context) ([]string, error) {
+	text, err := c.readAll(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("reading standard input: %w", err)
+	}
+	var out []string
+	scanner := bufio.NewScanner(strings.NewReader(string(text)))
+	scanner.Buffer(nil, len(text)+1)
+	for scanner.Scan() {
+		out = append(out, scanner.Text())
+	}
+	return out, scanner.Err()
+}
+
+const recordLimit = 10 * time.Second

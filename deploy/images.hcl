@@ -12,7 +12,7 @@ variable "COMMIT_TIME" {}
 variable "SERVES_FROM" {}
 variable "TAGS_AS_HELD" {}
 variable "PNPM_VERSION" {}
-# The folder of compiled Go programs: backend/ and fakeidp/, each with what
+# The folder of compiled Go programs: backend/, deployer/ and fakeidp/, each with what
 # its image holds and nothing else.
 variable "GO_BINARIES" {}
 variable "CADDY_TAG" {}
@@ -32,10 +32,12 @@ target "backend" {
   output     = ["type=docker"]
 }
 
-# The deployer: the commit's deploy/ folder, which deploys the commit's own
-# images. It knows them by the tag it was built with.
+# The deployer: the commit's deploy/ folder and the program its scripts ask,
+# which deploy the commit's own images. It knows them by the tag it was built
+# with.
 target "deployer" {
   context    = "."
+  contexts   = { binaries = "${GO_BINARIES}/deployer" }
   dockerfile = "deploy/Dockerfile.deployer"
   args       = { COMMIT = IMAGE_TAG, COMMIT_TIME = COMMIT_TIME, SERVES_FROM = SERVES_FROM, TAGS_AS_HELD = TAGS_AS_HELD }
   tags       = ["${IMAGE_PREFIX}nommie-deployer:${IMAGE_TAG}"]

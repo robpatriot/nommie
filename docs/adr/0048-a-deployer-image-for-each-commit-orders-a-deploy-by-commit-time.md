@@ -1,6 +1,6 @@
 # 48. A deployer image for each commit, and a deploy ordered by commit time
 
-Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-23
+Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-23; amended on 2026-12-30
 
 ## Context
 A deploy ran from a checkout on the host: the script `deploy-version` cloned
@@ -18,10 +18,11 @@ after it.
 
 ## Decision
 - Each commit has an image `nommie-deployer`, built and published with the
-  others under the commit's tag. It holds the commit's `deploy/` folder and
-  the tag it was built with, and deploys that commit's images: started
-  once with the host's Docker socket, it pulls them (for a public
-  environment), deploys and exits. A host needs Docker alone.
+  others under the commit's tag. It holds the commit's `deploy/` folder, the
+  deployer's program (record 76) and the tag it was built with, and deploys
+  that commit's images: started once with the host's Docker socket, it pulls
+  them (for a public environment), deploys and exits. A host needs Docker
+  alone.
 - The deployer is the one way to deploy a version. The release test
   deploys each of its versions through that commit's own deployer, started
   under the version's name, so it proves the path a host takes.
@@ -54,7 +55,7 @@ after it.
 
 ## Consequences
 - The stack files and the images are published together, and a rollback
-  runs the older commit's scripts. No deployer ever replaces itself.
+  runs the older commit's deployer. No deployer ever replaces itself.
 - Versions up to `v2026.12.6` have no deployer and cannot be deployed.
 - No script deploys a version from a checkout.
 - An image published before the label has no commit time, and a deploy to or

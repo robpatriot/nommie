@@ -20,7 +20,9 @@ Integration tests always run.
   the Docker CLI with its Compose plugin, which render the stacks and
   monitoring, but no running Docker. They copy each script with
   `os.ReadFile`, since Go's test cache notices a change only to files the test
-  itself opens.
+  itself opens. Where a script asks the deployer's program, the test binary
+  answers, started under the name `deployer`: nothing is compiled during a
+  test, and the cache sees a change to the program.
 - **Integration** (`--integration`): the area against real neighbours, such as
   the server against a real Postgres. It needs Docker.
 - **End to end** (`scripts/test e2e`): the whole app as deployed, tested from

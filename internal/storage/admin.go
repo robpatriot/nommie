@@ -251,7 +251,7 @@ type DeployReport struct {
 	Tag string
 	// Version is the version it was started as, none or unknown.
 	Version string
-	// Status is deploy/scripts/status's output as printed.
+	// Status is the output of the deployer's status as printed.
 	Status string
 	// Hold is nil unless the poller has held the environment since.
 	Hold *DeployHold

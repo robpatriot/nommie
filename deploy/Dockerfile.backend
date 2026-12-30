@@ -4,7 +4,7 @@
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 # Links the image, once published, to its repository.
 LABEL org.opencontainers.image.source="https://github.com/robpatriot/nommie"
-# What a deploy compares before it changes anything (deploy/scripts/serves).
+# What a deploy compares before it changes anything (cmd/deployer, serves).
 ARG COMMIT_TIME
 ARG SERVES_FROM
 ARG TAGS_AS_HELD

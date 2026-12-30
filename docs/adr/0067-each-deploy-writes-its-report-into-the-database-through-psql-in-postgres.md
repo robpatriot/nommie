@@ -1,11 +1,11 @@
 # 67. Each deploy writes its report into the database, through psql in Postgres
 
 Status: accepted, on 2026-12-22; amended on 2026-12-23; amended on 2026-12-24; amended on
-2026-12-25; amended on 2026-12-28
+2026-12-25; amended on 2026-12-28; amended on 2026-12-30
 
 ## Context
 Whether a deploy ran, how it ended, and where the environment then stood
-could be seen only on the host: `deploy/scripts/status`, the poller's log
+could be seen only on the host: the deployer's `status`, the poller's log
 and the kept container of the last automatic deploy. The admin page is
 the place an admin looks, but the backend holds no Docker socket and must
 not, so what the page shows has to be handed to the database by something
@@ -20,7 +20,7 @@ person or by the poller, on every environment, runs
 - As it ends, if it held the environment's lock, `deploy/scripts/deploy`
   writes its report, from the trap on exit, once the lock is released,
   success or failure: its exit code, who started it, the tag and the version, and
-  what `deploy/scripts/status` then prints. Only the deploy writes those; the
+  what `status` then prints. Only the deploy writes those; the
   poller does not report between deploys.
 - The report replaces the one row of `deploy_report`. It is written with
   `psql` run in Postgres's own container through `docker exec`, signed in as
@@ -72,7 +72,7 @@ person or by the poller, on every environment, runs
   monitoring runs, Loki holds how each automatic deploy ended.
 - **Printing what `status` says to the log too.** It pushes a failed
   deploy's error off the screen, its emails must be masked, and
-  `deploy/scripts/status` prints it whenever it is wanted.
+  `status` prints it whenever it is wanted.
 
 ## Consequences
 - Every environment, local staging included, has a report after its first

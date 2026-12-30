@@ -1,6 +1,6 @@
 # 52. Each version is started automatically once
 
-Status: accepted, on 2026-12-18; amended on 2026-12-21; amended on 2026-12-23
+Status: accepted, on 2026-12-18; amended on 2026-12-21; amended on 2026-12-23; amended on 2026-12-30
 
 ## Context
 A version whose automatic deploy failed must not be tried again by the
@@ -28,7 +28,7 @@ starts, older or newer.
   are passed over, not recorded, and considered again.
 - The deploy's container is kept, labelled with its version, until the next
   automatic deploy removes it, for its exit code and log;
-  `deploy/scripts/status` reads it.
+  the deployer's `status` reads it.
 
 ## Alternatives rejected
 - **Recording only failures,** by an exit code of the deploy script that
