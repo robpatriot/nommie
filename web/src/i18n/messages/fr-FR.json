@@ -678,6 +678,17 @@
       "bids": "{value, plural, one {# contrat} other {# contrats}}",
       "holder": "{name}, <time>{date}</time>"
     },
+    "characters": {
+      "title": "Tempéraments",
+      "boldest": "Contrats les plus audacieux",
+      "mostCautious": "Contrats les plus prudents",
+      "zeroSpecialist": "Spécialiste du zéro",
+      "trumpDevotee": "Plus grande fidélité à un atout",
+      "bids": "Contrats à {value} % des cartes en main",
+      "zeros": "Zéro annoncé et réussi dans {value} % des manches",
+      "trump": "{value} % des choix d’atout",
+      "waiting": "Les tempéraments apparaîtront quand plus de personnes auront terminé {games} parties chacune. À qui la palme de l’audace ? 🎭"
+    },
     "ai": {
       "title": "Les joueurs IA",
       "picked": "des places confiées aux joueurs IA",
@@ -686,6 +697,17 @@
       "bidsMade": "Contrats réussis",
       "result": "Résultat",
       "beaten": "Battu par des humains"
+    },
+    "leaderboard": {
+      "title": "Classement",
+      "note": "Par score moyen, à partir de {games} parties. Celles qu’un joueur IA a surtout jouées à votre place ne comptent pas.",
+      "position": "Rang",
+      "player": "Joueur",
+      "score": "Moyenne",
+      "won": "Gagnées",
+      "wins": "{count, number} sur {games, number}",
+      "empty": "Personne n’a encore terminé {games} parties. La première place est à prendre ! 🏆",
+      "more": "{count, plural, one {Encore # partie} other {Encore # parties}} et vous serez au classement."
     }
   },
   "admin": {

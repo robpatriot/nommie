@@ -14,7 +14,13 @@ import { settle } from "../test/fakeClock";
 import { aUser, createFakeServer, serverError } from "../test/fakeServer";
 import { noFinishedGames } from "../test/finishedGames";
 import { renderApp, t } from "../test/renderApp";
-import { compared, noStats, someStats, sparseStats } from "../test/stats";
+import {
+  compared,
+  noStats,
+  place,
+  someStats,
+  sparseStats,
+} from "../test/stats";
 
 function setup(
   handler: () => GetStatsResponse | Promise<GetStatsResponse>,
@@ -343,6 +349,100 @@ describe("the AI players", () => {
   });
 });
 
+describe("the characters", () => {
+  it("shows each with its figure and holder, the viewer told by user id", async () => {
+    await open(someStats());
+    // 1610 of 4600, 270 of 1104, 52 of 260 and 21 of 50.
+    const expected = [
+      ["boldest", "bids", 35, "Kim"],
+      ["mostCautious", "bids", 24, t("stats.you")],
+      ["zeroSpecialist", "zeros", 20, "Alex"],
+      ["trumpDevotee", "trump", 42, "Robin"],
+    ] as const;
+    for (const [character, share, value, holder] of expected) {
+      const text = beside(t(`stats.characters.${character}`));
+      expect(text, character).toContain(
+        squash(t(`stats.characters.${share}`, { value })),
+      );
+      expect(text, character).toContain(squash(holder));
+    }
+    expect(beside(t("stats.characters.trumpDevotee"))).toContain(
+      squash(suit("hearts")),
+    );
+    // The viewer is user 1, signed in as Ada: the holder's name is Sam.
+    expect(beside(t("stats.characters.mostCautious"))).not.toContain("Sam");
+  });
+
+  it("says what they wait for while they are unset", async () => {
+    await open(sparseStats());
+    expect(within(main()).getByText(t("stats.characters.title"))).toBeTruthy();
+    expect(
+      within(main()).getByText(t("stats.characters.waiting", { games: 5 })),
+    ).toBeTruthy();
+  });
+});
+
+describe("the leaderboard", () => {
+  it("has a row for each place in the order sent, the viewer's as theirs", async () => {
+    await open(
+      someStats({
+        leaderboard: {
+          gamesNeeded: 5,
+          callerGames: 6,
+          places: [
+            place(1, 3n, "Kim", 4212, 25, 11),
+            place(2, 5n, "Robin", 1200, 8, 2),
+            place(2, 4n, "Alex", 1500, 10, 3),
+            place(4, 6n, "Jo", 1772, 12, 3),
+            place(7, 1n, "Sam", 811, 6, 1),
+          ],
+        },
+      }),
+    );
+    const rows = within(tableTitled(t("stats.leaderboard.title")))
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => [...row.children].map((cell) => squash(cell.textContent)));
+    const row = (
+      position: string,
+      name: string,
+      average: string,
+      count: number,
+      games: number,
+    ) => [
+      position,
+      squash(name),
+      average,
+      squash(t("stats.leaderboard.wins", { count, games })),
+    ];
+    expect(rows).toEqual([
+      row("1", "Kim", "168.5", 11, 25),
+      row("2", "Robin", "150.0", 2, 8),
+      row("2", "Alex", "150.0", 3, 10),
+      row("4", "Jo", "147.7", 3, 12),
+      row("7", t("stats.you"), "135.2", 1, 6),
+    ]);
+  });
+
+  it("tells a viewer short of games how many more, after saying nobody is on it", async () => {
+    // One game of the viewer's, of the 5 needed.
+    await open(sparseStats());
+    const empty = within(main()).getByText(
+      t("stats.leaderboard.empty", { games: 5 }),
+    );
+    const more = within(main()).getByText(
+      t("stats.leaderboard.more", { count: 4 }),
+    );
+    expect(
+      empty.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const section = within(main())
+      .getByText(t("stats.leaderboard.title"))
+      .closest("section");
+    expect(section?.querySelector("table")).toBeNull();
+  });
+});
+
 describe("with no finished game", () => {
   it("says so and shows no section", async () => {
     await open(noStats());
@@ -351,6 +451,8 @@ describe("with no finished game", () => {
       "stats.play.title",
       "stats.records.title",
       "stats.ai.title",
+      "stats.characters.title",
+      "stats.leaderboard.title",
     ] as const) {
       expect(screen.queryByText(t(key)), key).toBeNull();
     }

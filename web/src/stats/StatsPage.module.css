@@ -104,6 +104,12 @@
   composes: times from "../styles/figures.module.css";
 }
 
+/* Who holds a character, on a line of their own below the figure. */
+.holder {
+  composes: quiet;
+  display: block;
+}
+
 .notEnough {
   font-size: var(--font-size-small);
   font-weight: normal;
@@ -171,6 +177,36 @@
   font-size: var(--font-size-tiny);
   font-weight: 600;
   color: var(--color-text-muted);
+}
+
+/* The leaderboard: columns as wide as their figures, and the rest for the
+   names, which alone may break. */
+.places {
+  composes: table;
+}
+
+/* No wider than keeps a name near its figures. */
+.table.places {
+  table-layout: auto;
+  max-width: calc(var(--part-width) * 2);
+}
+
+.table.places tr > :is(th, td):not(:nth-child(2)) {
+  width: 1px;
+  white-space: nowrap;
+}
+
+.table.places thead th {
+  overflow-wrap: normal;
+}
+
+.places td {
+  font-size: var(--font-size-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.places .yours :is(th, td) {
+  font-weight: 600;
 }
 
 .trump {

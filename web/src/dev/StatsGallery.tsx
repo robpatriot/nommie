@@ -1,6 +1,8 @@
+import { create } from "@bufbuild/protobuf";
 import { useState } from "react";
 import { IntlProvider } from "use-intl";
-import type { GetStatsResponse } from "../gen/nommie/v1/stats_pb";
+import { Trump } from "../gen/nommie/v1/game_pb";
+import { TallySchema, type GetStatsResponse } from "../gen/nommie/v1/stats_pb";
 import { LOCALES, pickLocale, type Locale } from "../i18n/locale";
 import { MESSAGES } from "../i18n/messages";
 import { StatsView } from "../stats/StatsPage";
@@ -24,6 +26,26 @@ function longNames(): GetStatsResponse {
   ]) {
     if (record) record.displayName = LONG_NAME;
   }
+  const { characters, leaderboard } = stats;
+  for (const named of [
+    characters?.boldest,
+    characters?.mostCautious,
+    characters?.zeroSpecialist,
+    characters?.trumpDevotee,
+    ...(leaderboard?.places ?? []),
+  ]) {
+    // Nobody is the viewer, whose name would not be shown.
+    if (named) {
+      named.displayName = LONG_NAME;
+      named.userId += 100n;
+    }
+  }
+  if (characters?.trumpDevotee) characters.trumpDevotee.trump = Trump.NONE;
+  // As wide as the figures get in years of play.
+  const first = leaderboard?.places[0];
+  if (first?.won) first.won = create(TallySchema, { count: 118, of: 250 });
+  // The viewer does not qualify.
+  if (leaderboard) leaderboard.callerGames = 3;
   return stats;
 }
 

@@ -6,6 +6,8 @@ import { Trump } from "../gen/nommie/v1/game_pb";
 import type {
   AiPlayerStats,
   GetStatsResponse,
+  StatsCharacters,
+  StatsLeaderboard,
   StatsRecord,
   StatsRecords,
   Tally,
@@ -14,13 +16,20 @@ import type {
 import { formatVersion } from "../table/AiLabel";
 import { trumpSuit } from "../table/cards";
 import { suitSymbol } from "../table/PlayingCard";
-import { bidRows, meanOf, percentOf, type Compared } from "./statsModel";
+import {
+  bidRows,
+  meanOf,
+  percentOf,
+  tenthsOf,
+  type Compared,
+} from "./statsModel";
 import styles from "./StatsPage.module.css";
 
 /**
  * Facts drawn from every finished game, at `/stats`: totals, how the game
- * plays out, records and how the AI players do. Where a figure is about how
- * people play, everyone else's is beside the person's own. Fetched each time
+ * plays out, records, who stands out for how they play, how the AI players do
+ * and a short leaderboard. Where a figure is about how people play, everyone
+ * else's is beside the person's own. Fetched each time
  * the page opens, and asked again after a failure until answered.
  */
 export function StatsPage() {
@@ -83,7 +92,17 @@ export function StatsView({
         <>
           <Play stats={stats} />
           {stats.records && <Records records={stats.records} userId={userId} />}
+          {stats.leaderboard && (
+            <Characters
+              characters={stats.characters}
+              gamesNeeded={stats.leaderboard.gamesNeeded}
+              userId={userId}
+            />
+          )}
           <AiPlayers players={stats.aiPlayers} />
+          {stats.leaderboard && (
+            <Leaderboard board={stats.leaderboard} userId={userId} />
+          )}
         </>
       )}
     </main>
@@ -431,6 +450,68 @@ function Holder({ record, you }: { record: StatsRecord; you: boolean }) {
   );
 }
 
+/** What each character's share is of, and its symbol. */
+const CHARACTERS = [
+  { character: "boldest", share: "bids", symbol: "🦁" },
+  { character: "mostCautious", share: "bids", symbol: "🐢" },
+  { character: "zeroSpecialist", share: "zeros", symbol: "🥚" },
+  { character: "trumpDevotee", share: "trump", symbol: "💘" },
+] as const;
+
+/**
+ * Who stands out for how they play, or what it takes for anyone to. Nothing
+ * where people could but nobody does.
+ */
+function Characters({
+  characters,
+  gamesNeeded,
+  userId,
+}: {
+  /** Unset until enough people have finished enough games. */
+  characters: StatsCharacters | undefined;
+  gamesNeeded: number;
+  userId: bigint;
+}) {
+  const t = useTranslations("stats");
+  if (!characters) {
+    return (
+      <Section title={t("characters.title")}>
+        <p className={styles.muted}>
+          {t("characters.waiting", { games: gamesNeeded })}
+        </p>
+      </Section>
+    );
+  }
+  const held = CHARACTERS.flatMap(({ character, share, symbol }) => {
+    const found = characters[character];
+    const value = percentOf(found?.share);
+    return found && value !== null
+      ? [{ character, share, symbol, found, value }]
+      : [];
+  });
+  if (held.length === 0) return null;
+
+  return (
+    <Section title={t("characters.title")}>
+      <div className={styles.tiles}>
+        {held.map(({ character, share, symbol, found, value }) => (
+          <Tile
+            key={character}
+            symbol={symbol}
+            label={t(`characters.${character}`)}
+          >
+            {share === "trump" && <TrumpName trump={found.trump} />}
+            {t(`characters.${share}`, { value })}{" "}
+            <span className={styles.holder}>
+              {found.userId === userId ? t("you") : found.displayName}
+            </span>
+          </Tile>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
 function AiPlayers({ players }: { players: readonly AiPlayerStats[] }) {
   const t = useTranslations("stats.ai");
   return (
@@ -487,5 +568,77 @@ function AiCard({ player }: { player: AiPlayerStats }) {
         rows={[{ key: "beaten", head: t("beaten"), figure: player.beaten }]}
       />
     </li>
+  );
+}
+
+/** The first places by average score, and how far the person is from one. */
+function Leaderboard({
+  board,
+  userId,
+}: {
+  board: StatsLeaderboard;
+  userId: bigint;
+}) {
+  const t = useTranslations("stats.leaderboard");
+  const missing = board.gamesNeeded - board.callerGames;
+  return (
+    <Section title={t("title")}>
+      <p className={styles.muted}>{t("note", { games: board.gamesNeeded })}</p>
+      {board.places.length > 0 ? (
+        <Places board={board} userId={userId} />
+      ) : (
+        <p>{t("empty", { games: board.gamesNeeded })}</p>
+      )}
+      {missing > 0 && <p>{t("more", { count: missing })}</p>}
+    </Section>
+  );
+}
+
+function Places({
+  board,
+  userId,
+}: {
+  board: StatsLeaderboard;
+  userId: bigint;
+}) {
+  const t = useTranslations("stats");
+  const format = useFormatter();
+  return (
+    <table className={styles.places} aria-label={t("leaderboard.title")}>
+      <thead>
+        <tr>
+          <th scope="col">{t("leaderboard.position")}</th>
+          <th scope="col">{t("leaderboard.player")}</th>
+          <th scope="col">{t("leaderboard.score")}</th>
+          <th scope="col">{t("leaderboard.won")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {board.places.map((place) => {
+          const you = place.userId === userId;
+          const score = tenthsOf(place.score);
+          return (
+            <tr
+              key={String(place.userId)}
+              className={you ? styles.yours : undefined}
+            >
+              <td>{place.position}</td>
+              <th scope="row">{you ? t("you") : place.displayName}</th>
+              <td>
+                {score !== null &&
+                  format.number(score, { minimumFractionDigits: 1 })}
+              </td>
+              <td>
+                {place.won &&
+                  t("leaderboard.wins", {
+                    count: place.won.count,
+                    games: place.won.of,
+                  })}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }

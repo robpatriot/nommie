@@ -27,6 +27,15 @@ export function meanOf(mean: Mean | undefined): number | null {
   return Math.round(Number(mean.total) / mean.count);
 }
 
+/**
+ * The mean to one decimal place, halves up, or null of nothing. It has no
+ * least number of instances: the server decides who is ranked.
+ */
+export function tenthsOf(mean: Mean | undefined): number | null {
+  if (!mean || mean.count === 0) return null;
+  return Math.round((10 * Number(mean.total)) / mean.count) / 10;
+}
+
 type Counts = Pick<Tally, "count" | "of">;
 
 /** A figure's two parts, of which either may be unset. */
