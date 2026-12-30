@@ -395,7 +395,7 @@ func (st *stage) networkAsked(network string) func() bool {
 	}
 }
 
-// Criteria 13 and 14: down holds the lock, recording deploy/scripts/down,
+// Criteria 13 and 14: down holds the lock, recording down,
 // while it waits for the network, after the stacks are removed; it does not
 // end while the network is there.
 func TestDownHoldsTheLockWhileItWaitsForTheNetwork(t *testing.T) {
@@ -410,8 +410,8 @@ func TestDownHoldsTheLockWhileItWaitsForTheNetwork(t *testing.T) {
 		t.Error("down ended while the network was there")
 	}
 	held, ok := st.eng.config(lockName("check"))
-	if !ok || !strings.HasSuffix(strings.TrimSpace(held), " deploy/scripts/down") {
-		t.Errorf("the lock holds %q (kept %v); want it to record deploy/scripts/down", held, ok)
+	if !ok || !strings.HasSuffix(strings.TrimSpace(held), " down") {
+		t.Errorf("the lock holds %q (kept %v); want it to record down", held, ok)
 	}
 	if got := st.removedStacks(); !slices.Equal(got, threeStacks("check")) {
 		t.Errorf("stacks removed %v; want %v before the wait", got, threeStacks("check"))

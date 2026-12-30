@@ -805,7 +805,7 @@ type DeployReport struct {
 	// when it could not be told.
 	Version string `protobuf:"bytes,5,opt,name=version,proto3" json:"version,omitempty"`
 	// Where the environment stood as the deploy ended, as
-	// deploy/scripts/status printed it, one entry for each line.
+	// the deployer's status printed it, one entry for each line.
 	Status []*DeployStatusLine `protobuf:"bytes,6,rep,name=status,proto3" json:"status,omitempty"`
 	// Set while the poller holds the environment for a newer version.
 	Hold          *DeployHold `protobuf:"bytes,7,opt,name=hold,proto3" json:"hold,omitempty"`
@@ -898,7 +898,7 @@ type DeployHold struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	HeldAt  *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=held_at,json=heldAt,proto3" json:"held_at,omitempty"`
 	Version string                 `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
-	// What is missing, as deploy/scripts/check printed it.
+	// What is missing, as the deployer's check printed it.
 	Reason        string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -955,7 +955,7 @@ func (x *DeployHold) GetReason() string {
 	return ""
 }
 
-// DeployStatusLine is one line of deploy/scripts/status, "name: value".
+// DeployStatusLine is one line of the deployer's status, "name: value".
 type DeployStatusLine struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`

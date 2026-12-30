@@ -166,6 +166,36 @@ func TestPollRefusesABadInterval(t *testing.T) {
 	})
 }
 
+const backendTags = "owner/nommie-backend"
+
+// lister runs the program's tags.
+type lister struct{ program, home string }
+
+func newLister(tb testing.TB) *lister {
+	tb.Helper()
+	return &lister{program: installProgram(tb, tb.TempDir()), home: tb.TempDir()}
+}
+
+func (l *lister) list(image string, extraEnv ...string) result {
+	return run(l.home, baseEnv(l.home, extraEnv...), "", l.program, "tags", image)
+}
+
+// wantWord checks the whole failure: no tags on standard output, exit 1, and
+// one word first on standard error.
+func wantListFailure(t *testing.T, res result, word string) {
+	t.Helper()
+	if res.stdout != "" {
+		t.Errorf("stdout %q; want nothing", res.stdout)
+	}
+	if res.code != 1 {
+		t.Errorf("exit %d, stderr %q; want 1", res.code, res.stderr)
+	}
+	first, _, _ := strings.Cut(res.stderr, "\n")
+	if strings.TrimSpace(first) != word {
+		t.Errorf("first line of stderr %q; want %q (stderr %q)", first, word, res.stderr)
+	}
+}
+
 func TestListTagsRefusesABadPage(t *testing.T) {
 	t.Parallel()
 	l := newLister(t)

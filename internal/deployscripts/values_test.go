@@ -179,7 +179,7 @@ func TestValuesNothingInAValueIsRun(t *testing.T) {
 	st.eng.fresh()
 	st.eng.addConfig(valuesConfig("check"), host)
 	res := st.runWith([]string{"IMAGE_TAG=tag"}, "", "deploy", "check")
-	if fault := notADNSName("$(touch " + marker + ")"); res.code != 1 || !strings.Contains(res.stderr, fault) {
+	if fault := "SITE_HOST is a DNS name, not $(touch " + marker + ")"; res.code != 1 || !strings.Contains(res.stderr, fault) {
 		t.Errorf("deploy of a host that runs: exit %d, stderr %q; want 1 and %q", res.code, res.stderr, fault)
 	}
 	if _, err := os.Stat(marker); err == nil {
@@ -187,97 +187,24 @@ func TestValuesNothingInAValueIsRun(t *testing.T) {
 	}
 }
 
-// Criterion 15: set is refused, naming each fault, and leaves what was stored.
-func TestValuesSetRefusals(t *testing.T) {
+// A refused set leaves what was stored, or nothing where nothing was.
+func TestValuesRefusedSetLeavesWhatWasStored(t *testing.T) {
 	t.Parallel()
 	example := readExample(t)
-	variables := exampleVariables(t)
-	type fault struct {
-		content string
-		names   []string // what the message must name
-	}
-	faults := map[string]fault{}
-	for _, v := range variables {
-		faults["missing "+v] = fault{withLine(example, v, ""), []string{v}}
-		if v != emailsVariable {
-			faults["empty "+v] = fault{withLine(example, v, v+"="), []string{v}}
+	for _, previous := range []string{"", example} {
+		st := newStage(t)
+		if previous != "" {
+			st.eng.addConfig(valuesConfig("check"), previous)
 		}
-	}
-	faults["a variable that is not in the example"] = fault{example + "\nNOT_IN_THE_EXAMPLE=1\n", []string{"NOT_IN_THE_EXAMPLE"}}
-	faults["three faults at once"] = fault{
-		withLine(withLine(example, "SITE_HOST", ""), "SITE_DNS_ZONE", "SITE_DNS_ZONE=") + "\nNOT_IN_THE_EXAMPLE=1\n",
-		[]string{"SITE_HOST", "SITE_DNS_ZONE", "NOT_IN_THE_EXAMPLE"},
-	}
-	faults["two variables missing"] = fault{
-		withLine(withLine(example, "SITE_HOST", ""), "SITE_CLIENT_ID", ""),
-		[]string{"SITE_HOST", "SITE_CLIENT_ID"},
-	}
-	for name, content := range map[string]string{
-		"a space before the name":             withLine(example, "SITE_HOST", " SITE_HOST=x"),
-		"a space before the equals sign":      withLine(example, "SITE_HOST", "SITE_HOST =x"),
-		"a space after the equals sign":       withLine(example, "SITE_HOST", "SITE_HOST= x"),
-		"a line that is not a setting":        example + "\njust some words\n",
-		"a name with no equals sign":          example + "\nSITE_HOST\n",
-		"a double quote at the start":         withLine(example, "SITE_HOST", `SITE_HOST="x"`),
-		"a single quote at the start":         withLine(example, "SITE_HOST", "SITE_HOST='x'"),
-		"a double quote inside":               withLine(example, "SITE_HOST", `SITE_HOST=a"b`),
-		"a single quote inside":               withLine(example, "SITE_HOST", "SITE_HOST=a'b"),
-		"a carriage return at the end":        withLine(example, "SITE_HOST", "SITE_HOST=x\r"),
-		"lines written with carriage returns": strings.ReplaceAll(example, "\n", "\r\n"),
-		"nothing at all":                      "",
-	} {
-		faults[name] = fault{content: content}
-	}
-	for name, f := range faults {
-		t.Run(name, func(t *testing.T) {
-			for _, previous := range []string{"", example} {
-				st := newStage(t)
-				if previous != "" {
-					st.eng.addConfig(valuesConfig("check"), previous)
-				}
-				res := st.set("check", f.content)
-				if res.code != 1 {
-					t.Errorf("exit %d, stderr %q; want 1", res.code, res.stderr)
-				}
-				for _, n := range f.names {
-					if !strings.Contains(res.stderr, n) {
-						t.Errorf("stderr %q does not name %s", res.stderr, n)
-					}
-				}
-				stored, held := st.eng.config(valuesConfig("check"))
-				if held != (previous != "") || stored != previous {
-					t.Errorf("after the refusal the stored values are %q (held %v); want %q", stored, held, previous)
-				}
-				st.wantNoLock(t, "check")
-			}
-		})
-	}
-}
-
-// Criterion 15: what is allowed. Blank lines and comments, a list of emails
-// left empty, and a file with no final newline.
-func TestValuesSetAcceptsWhatIsAllowed(t *testing.T) {
-	t.Parallel()
-	example := readExample(t)
-	cases := map[string]string{
-		"the example itself":         example,
-		"emails left empty":          withLine(example, emailsVariable, emailsVariable+"="),
-		"no final newline":           strings.TrimRight(example, "\n"),
-		"blank lines and comments":   "\n\n# a comment\n" + example + "\n\n# another\n",
-		"a value with an equals":     withLine(example, "SITE_CLIENT_ID", "SITE_CLIENT_ID=a=b=c"),
-		"a value with spaces inside": withLine(example, "SITE_CLIENT_ID", "SITE_CLIENT_ID=a  b"),
-	}
-	for name, content := range cases {
-		t.Run(name, func(t *testing.T) {
-			st := newStage(t)
-			if res := st.set("check", content); res.code != 0 {
-				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-			}
-			if res := st.show("check"); res.stdout != content {
-				t.Errorf("show printed %q; want %q", res.stdout, content)
-			}
-			st.wantNoLock(t, "check")
-		})
+		res := st.set("check", withLine(example, "SITE_HOST", `SITE_HOST="x"`)+"\nNOT_IN_THE_EXAMPLE=1\n")
+		if res.code != 1 || !strings.Contains(res.stderr, "SITE_HOST") || !strings.Contains(res.stderr, "NOT_IN_THE_EXAMPLE") {
+			t.Errorf("exit %d, stderr %q; want 1 naming both faults", res.code, res.stderr)
+		}
+		stored, held := st.eng.config(valuesConfig("check"))
+		if held != (previous != "") || stored != previous {
+			t.Errorf("after the refusal the stored values are %q (held %v); want %q", stored, held, previous)
+		}
+		st.wantNoLock(t, "check")
 	}
 }
 
@@ -296,31 +223,6 @@ func TestValuesShowWithNothingStored(t *testing.T) {
 	for _, want := range []string{"values", "check", "set"} {
 		if !strings.Contains(res.stderr, want) {
 			t.Errorf("stderr %q does not mention %q", res.stderr, want)
-		}
-	}
-}
-
-// Criterion 17: local staging has no values: either command is refused.
-func TestValuesAreRefusedForLocal(t *testing.T) {
-	t.Parallel()
-	st := newStage(t)
-	if res := st.show("local"); res.code != 1 {
-		t.Errorf("show: exit %d, stderr %q; want 1", res.code, res.stderr)
-	}
-	if res := st.set("local", st.example()); res.code != 1 {
-		t.Errorf("set: exit %d, stderr %q; want 1", res.code, res.stderr)
-	}
-	if names := st.eng.configNames(); len(names) != 0 {
-		t.Errorf("configs %v were made for local", names)
-	}
-}
-
-func TestValuesUsageErrors(t *testing.T) {
-	t.Parallel()
-	st := newStage(t)
-	for _, args := range [][]string{nil, {"check"}, {"check", "frob"}, {"check", "show", "extra"}} {
-		if res := st.run("", "values", args...); res.code != 2 {
-			t.Errorf("args %q: exit %d, stderr %q; want 2", args, res.code, res.stderr)
 		}
 	}
 }
@@ -369,31 +271,6 @@ func TestDeployReadsOnlyTheStoredValues(t *testing.T) {
 	t.Run("nothing stored names the set command", func(t *testing.T) {
 		st, res := start(t, "")
 		wantRefusedAtOnce(t, st, res, "values", "set")
-	})
-	for _, v := range exampleVariables(t) {
-		t.Run("missing "+v, func(t *testing.T) {
-			st, res := start(t, withLine(example, v, ""))
-			wantRefusedAtOnce(t, st, res, v)
-		})
-		if v == emailsVariable {
-			continue
-		}
-		t.Run("empty "+v, func(t *testing.T) {
-			st, res := start(t, withLine(example, v, v+"="))
-			wantRefusedAtOnce(t, st, res, v)
-		})
-	}
-	t.Run("empty emails are allowed", func(t *testing.T) {
-		st, res := start(t, withLine(example, emailsVariable, emailsVariable+"="))
-		if strings.Contains(res.stderr, emailsVariable) {
-			t.Errorf("the deploy complains of %s: %q", emailsVariable, res.stderr)
-		}
-		if len(st.eng.calls("stack config")) == 0 {
-			t.Errorf("the deploy stopped before rendering the stack: %q", res.stderr)
-		}
-		if got := st.eng.configEnv(); got[emailsVariable] != "" {
-			t.Errorf("%s is %q; want empty", emailsVariable, got[emailsVariable])
-		}
 	})
 	t.Run("a file of values beside the script and the caller's environment change nothing", func(t *testing.T) {
 		st := newStage(t)

@@ -10,13 +10,13 @@
 # exits 0, whatever it found. A look starts nothing, and says why, when:
 #
 #   - the environment is not deployed, or is held: deployed by a person, or
-#     held by the poller as below, until deploy/scripts/resume (no registry
+#     held by the poller as below, until the deployer's resume (no registry
 #     is asked then);
 #   - the last automatic deploy's container is still running, or the
-#     environment's lock (deploy/scripts/lock) is taken;
+#     environment's lock (the program's lock) is taken;
 #   - the registry's list of the backend's tags cannot be read
-#     (deploy/scripts/list-tags), or holds no version the environment accepts;
-#   - the highest version accepted (deploy/scripts/highest-version) was started
+#     (the program's tags), or holds no version the environment accepts;
+#   - the highest version accepted (the program's version highest) was started
 #     automatically before, by the record below, or is not above the version
 #     running;
 #   - the deployer image of a version it considers cannot be pulled;
@@ -30,19 +30,19 @@
 # highest down; the highest alone when there is neither. A version built from
 # the commit the backend runs ends the search: the environment runs it. One
 # whose deploy the schema could not serve, by the rule a deploy itself
-# applies (deploy/scripts/serves), is passed over with a message and
+# applies (the program's serves), is passed over with a message and
 # considered again at the next look: once a version between has been
 # deployed, it may be reached.
 #
 # Before the first version that may be deployed is, its own deployer says
 # whether the environment has the stored values and the secrets it needs
-# (deploy/scripts/check): only that version knows. If something is missing,
+# (its check): only that version knows. If something is missing,
 # the poller takes the environment's lock, asks again, since a change of the
 # values takes the lock too, and holds the environment: it sets the backend's
 # label nommie.started-by to manual, as a deploy by a person does, and
 # nommie.held-for to the version and what it lacks, and hands both to the
 # admin page. Nothing is recorded, so once a person has put it right,
-# deploy/scripts/resume has the version checked and deployed. A lower version
+# the deployer's resume has the version checked and deployed. A lower version
 # is not tried instead: that would hide that the newest waits for a person. A
 # version from before the check answers 2 and is deployed without one. Any
 # other answer, or none in CHECK_TIMEOUT seconds, 30 when unset, may be a
@@ -109,7 +109,7 @@ check_container=nommie-$env_name-check
 # and a lock left behind never expires.
 stop() {
   trap '' INT TERM
-  [ -z "$lock_id" ] || scripts/lock release "$env_name" "$lock_id" || true
+  [ -z "$lock_id" ] || ./deployer lock release "$env_name" "$lock_id" || true
   [ -z "$sleeper" ] || kill "$sleeper" 2>/dev/null || true
   if [ -n "$checker" ]; then
     kill "$checker" 2>/dev/null || true
@@ -148,14 +148,14 @@ learn() {
   fi
   commit=$(docker run --rm --pull never --entrypoint cat "$image" /deploy/built-from) && [ -n "$commit" ] ||
     { say "${passed}the commit of $1 could not be read from $image"; return 1; }
-  record_of[$1]=$(image_record "$image" "$1")
+  record_of[$1]=$(./deployer image-record "$image" "$1")
   commit_of[$1]=$commit
 }
 
 # above VERSION FLOOR succeeds when the version is higher than the floor, or
 # there is no floor.
 above() {
-  [ -z "$2" ] || { [ "$1" != "$2" ] && [ "$(printf '%s\n' "$1" "$2" | scripts/highest-version candidates)" = "$1" ]; }
+  [ -z "$2" ] || { [ "$1" != "$2" ] && [ "$(printf '%s\n' "$1" "$2" | ./deployer version highest candidates)" = "$1" ]; }
 }
 
 # write_record VERSION replaces the record with one of the version. Only the
@@ -221,7 +221,7 @@ check_needs() {
 
 # unlock releases the environment's lock.
 unlock() {
-  scripts/lock release "$env_name" "$lock_id"
+  ./deployer lock release "$env_name" "$lock_id"
   lock_id=
 }
 
@@ -238,7 +238,7 @@ unanswered() {
 # look starts afresh.
 hold() {
   local state reason fault
-  if ! lock_id=$(scripts/lock take "$env_name" "the poller, to hold $env_name for $1" 2>"$work/error"); then
+  if ! lock_id=$(./deployer lock take "$env_name" "the poller, to hold $env_name for $1" 2>"$work/error"); then
     lock_id=
     say "${passed}$1 needs: $needs. $env_name could not be held yet: $(tr '\n' ' ' <"$work/error")"
     return
@@ -281,7 +281,7 @@ hold() {
   # Said even when the hold before it, since lifted, was for the same.
   last=
   say "${passed}held: $reason"
-  fault=$(store_hold "$1" "$needs" 2>&1) ||
+  fault=$(./deployer store-hold "$env_name" "$1" "$needs" 2>&1) ||
     printf '%s poll: the hold is not on the admin page: %s\n' "$(date +%T)" "$fault" >&2
 }
 
@@ -300,7 +300,8 @@ look() {
   state=$(started_by) || { say "$unreachable"; return; }
   if [ "$state" != automatic ]; then
     state=$(held_for) || { say "$unreachable"; return; }
-    say "held: ${state:-$env_name was deployed by a person; deploy/scripts/resume lifts the hold}"
+    [ -n "$state" ] || state="$env_name was deployed by a person; the deployer's resume lifts the hold"
+    say "held: $state"
     return
   fi
 
@@ -318,12 +319,12 @@ look() {
     2) say "$unreachable"; return ;;
   esac
 
-  if ! tags=$(scripts/list-tags "$registry/nommie-backend" 2>"$work/error"); then
+  if ! tags=$(./deployer tags "$registry/nommie-backend" 2>"$work/error"); then
     word=$(head -n 1 "$work/error")
     say "$word: the registry's list of versions could not be read"
     return
   fi
-  versions=$(scripts/highest-version "$ACCEPTS" --all <<<"$tags")
+  versions=$(./deployer version highest "$ACCEPTS" --all <<<"$tags")
   highest=${versions%%$'\n'*}
   [ -n "$highest" ] || { say "no version: the registry holds none that $env_name accepts ($ACCEPTS)"; return; }
   done_before=$(record) || { say "$unreachable"; return; }
@@ -336,7 +337,7 @@ look() {
     { say "$unreachable"; return; }
   # The higher of the version running, when it is one, and the version
   # recorded.
-  floor=$(printf '%s\n' "$floor" "${done_before#* }" | scripts/highest-version candidates)
+  floor=$(printf '%s\n' "$floor" "${done_before#* }" | ./deployer version highest candidates)
   while IFS= read -r version; do
     above "$version" "$floor" || break
     considered+=("$version")
@@ -365,12 +366,12 @@ look() {
           { say "${passed}$running_image, which runs now, carries no commit time: nothing started, and $env_name waits for a person"; return; }
         running_now="$running $running_time"
       fi
-      stored=$(schema_record 2>"$work/error") ||
+      stored=$(./deployer schema-record "$env_name" 2>"$work/error") ||
         { say "${passed}the schema record of $env_name cannot be read: nothing started: $(tr '\n' ' ' <"$work/error")"; return; }
     fi
     if [ -z "${record_of[$version]}" ]; then
       passed+="$version is refused: its image carries no record of the versions its schema serves. "
-    elif verdict=$(scripts/serves "$env_name" "$running_now" "${record_of[$version]}" "$stored"); then
+    elif verdict=$(./deployer serves "$env_name" "$running_now" "${record_of[$version]}" "$stored"); then
       chosen=$version
       break
     else

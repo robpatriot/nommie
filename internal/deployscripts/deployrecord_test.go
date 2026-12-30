@@ -9,7 +9,7 @@ import (
 )
 
 // deployedPattern is the record of a deploy: one line, <UTC time> <version>
-// <tag>, the time as deploy/scripts/lock writes its own.
+// <tag>, the time as the lock writes its own.
 var deployedPattern = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z) (\S+) (\S+)\n$`)
 
 func deployerName(environment string) string { return "nommie-deployer:" + environment }

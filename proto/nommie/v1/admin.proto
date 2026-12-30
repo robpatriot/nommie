@@ -147,7 +147,7 @@ message DeployReport {
   // when it could not be told.
   string version = 5;
   // Where the environment stood as the deploy ended, as
-  // deploy/scripts/status printed it, one entry for each line.
+  // the deployer's status printed it, one entry for each line.
   repeated DeployStatusLine status = 6;
   // Set while the poller holds the environment for a newer version.
   DeployHold hold = 7;
@@ -158,11 +158,11 @@ message DeployReport {
 message DeployHold {
   google.protobuf.Timestamp held_at = 1;
   string version = 2;
-  // What is missing, as deploy/scripts/check printed it.
+  // What is missing, as the deployer's check printed it.
   string reason = 3;
 }
 
-// DeployStatusLine is one line of deploy/scripts/status, "name: value".
+// DeployStatusLine is one line of the deployer's status, "name: value".
 message DeployStatusLine {
   string name = 1;
   // Empty for a line with no ": ".

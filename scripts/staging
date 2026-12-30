@@ -28,7 +28,7 @@
 # to its end, and is refused at once while an end-to-end run or another
 # command holds it; with STAGING_RUN_LOCK_HELD=1 its caller holds it already,
 # and it takes none. Each also holds local staging's deploy lock
-# (deploy/scripts/lock) while it changes the stack, and is refused while
+# (cmd/deployer, lock) while it changes the stack, and is refused while
 # another holds it: up from when its build is done, taken by the deploy
 # itself, and down and reset throughout.
 # It reads nothing from .env.
@@ -159,9 +159,9 @@ if [ "$1" != up ]; then
   # The traps are set before the lock is taken: a signal that arrives
   # while it is taken runs its trap only once the id is known.
   lock_id=
-  trap '[ -z "$lock_id" ] || deploy/scripts/lock release local "$lock_id"' EXIT
+  trap '[ -z "$lock_id" ] || go tool deployer lock release local "$lock_id"' EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
-  lock_id=$(deploy/scripts/lock take local "scripts/staging $1") || exit 1
+  lock_id=$(go tool deployer lock take local "scripts/staging $1") || exit 1
 fi
 "$1"

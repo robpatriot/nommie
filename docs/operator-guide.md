@@ -2,8 +2,8 @@
 
 What to do, on the host, to run a public environment. Each task says when,
 what to type and what shows it worked; why it works so is in
-`docs/deployment.md` and in the header of each script under
-`deploy/scripts/`. The examples use `staging`;
+`docs/deployment.md`, in the header of each script under `deploy/scripts/`
+and in the comments of `internal/deployer`. The examples use `staging`;
 another environment is named in its place. `vX.Y.Z` stands for a version.
 
 A new environment is set up once, before anything else here: see "Setting
@@ -17,8 +17,8 @@ access.
 Beyond Docker, the host's two jobs and the `age` that the backup needs,
 nothing is installed on the host: every command is the deployer image's, and
 the deployer is the standard way in. The scripts in a
-checkout serve local staging, and emergencies (see "Deploy images built
-elsewhere"). Define it once in the shell (or in the shell's profile):
+checkout serve local staging and, in an emergency, build the images (see
+"Deploy images built elsewhere"). Define it once in the shell (or in the shell's profile):
 
 ```
 deployer() {
@@ -399,7 +399,8 @@ in its top folder.
 2. On the host itself, deploy them, and stop here:
 
    ```
-   IMAGE_TAG=$tag deploy/scripts/deploy staging
+   docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+     "$(cat deploy/registry)/nommie-deployer:$tag" up staging --images-on-host
    ```
 
    On another machine, go on.

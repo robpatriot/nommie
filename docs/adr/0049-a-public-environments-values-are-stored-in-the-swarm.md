@@ -1,6 +1,6 @@
 # 49. A public environment's values are stored in the swarm
 
-Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-26
+Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-26; amended on 2026-12-30
 
 ## Context
 Public staging and production share one file of differences and differ only
@@ -13,7 +13,7 @@ backend service's settings.
 
 ## Decision
 - Each public environment's values are the swarm's config
-  `nommie-<environment>_values`, stored and shown with `deploy/scripts/values
+  `nommie-<environment>_values`, stored and shown with the deployer's `values
   <environment> set|show`. Every way of deploying reads the one copy
   through Docker. There is no fallback to a file.
 - The file stored has the form of `deploy/public.env.example`: lines of

@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// deploy/scripts/values against a real swarm, for an environment named check,
+// The deployer's values against a real swarm, for an environment named check,
 // so that no real environment's values are touched: show prints back exactly
 // what was stored, a second set replaces it, and a refused one leaves it.
 func TestValuesAndSecretsOfAPublicEnvironment(t *testing.T) {
@@ -31,7 +31,7 @@ func TestValuesAndSecretsOfAPublicEnvironment(t *testing.T) {
 	values := func(stdin, command string) (string, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, filepath.Join(deploy, "scripts", "values"), environment, command)
+		cmd := exec.CommandContext(ctx, "docker", deployerArgs(t, []string{"--rm", "--interactive"}, nil, "values", environment, command)...)
 		cmd.Stdin = strings.NewReader(stdin)
 		out, err := cmd.Output()
 		return string(out), err
@@ -73,21 +73,16 @@ func TestValuesAndSecretsOfAPublicEnvironment(t *testing.T) {
 			t.Errorf("removing the secret %s: %v\n%s", existing, err, out)
 		}
 	})
-	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(deploy, "scripts", "deploy"), environment)
-	cmd.Env = append(cmd.Environ(), "IMAGE_TAG=checktag")
-	cmd.WaitDelay = 5 * time.Second
-	out, err := cmd.CombinedOutput()
+	out, err := runDeployer(t, 60*time.Second, nil, "up", environment, "--images-on-host")
 	if err == nil {
 		t.Errorf("a deploy with secrets missing succeeded:\n%s", out)
 	}
 	for _, secret := range []string{"database_owner_password", "google_client_secret", "cloudflare_api_token"} {
-		if !strings.Contains(string(out), stack+"_"+secret) {
+		if !strings.Contains(out, stack+"_"+secret) {
 			t.Errorf("the deploy does not name the missing %s:\n%s", secret, out)
 		}
 	}
-	if strings.Contains(string(out), existing) {
+	if strings.Contains(out, existing) {
 		t.Errorf("the deploy names %s, which exists:\n%s", existing, out)
 	}
 	if stacks := mustDocker(t, "stack", "ls", "--format", "{{.Name}}"); strings.Contains(stacks, stack) {

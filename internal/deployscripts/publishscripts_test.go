@@ -56,7 +56,7 @@ func newPublished(t *testing.T) *published {
 
 	const dockerfile = "FROM scratch\n# a caddy of this test\n"
 	var files []string
-	for _, name := range []string{"check-version", "ask-registry", "pull-images"} {
+	for _, name := range []string{"ask-registry", "pull-images"} {
 		installScript(t, r.dir, name)
 		files = append(files, "deploy/scripts/"+name)
 	}

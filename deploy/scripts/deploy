@@ -14,7 +14,7 @@
 #      the main stack with no backend, so that Postgres and its network exist;
 #   2. wait until Postgres is running and healthy;
 #   3. check that the schema the migration would leave serves the backend
-#      running now and the target (deploy/scripts/serves), from the records
+#      running now and the target (the program's serves), from the records
 #      in their images' labels and the schema record in the database. A
 #      deploy that fails the check, or whose record cannot be read, is
 #      refused with nothing changed: a main stack made at step 1 is taken
@@ -41,7 +41,7 @@
 #
 # As it ends, if it held the lock, the deploy writes its report, success or
 # failure: how it ended, who started it, the tag and the version, and what
-# deploy/scripts/status then prints. It replaces the one row of the table
+# the deployer's status then prints. It replaces the one row of the table
 # deploy_report, which the admin page shows, through psql in Postgres's own
 # container as the schema's owner, nommie: the image lets a connection from
 # inside the container sign in as any role with no password. The deploy's
@@ -83,26 +83,26 @@
 # POLLER_TIMEOUT is how many seconds step 7 waits for the poller, 60 when
 # unset; tests set a shorter one.
 #
-# REPORT_TIMEOUT is how many seconds each of deploy/scripts/status and the
+# REPORT_TIMEOUT is how many seconds each of the deployer's status and the
 # report's write may take, 30 when unset; tests set a shorter one.
 #
 # DEPLOY_STARTED_BY says who started the deploy: manual, a person, when
 # unset; automatic otherwise. It is recorded on the backend service as the
 # label nommie.started-by: a deploy by a person holds the environment until
-# deploy/scripts/resume lifts the hold. Any other value is refused. A rollback
+# the deployer's resume lifts the hold. Any other value is refused. A rollback
 # restores the label of the deploy before, so a deploy by a person whose
 # update of the main stack fails sets it to manual again: the poller must
 # not act on its own while a person sees to the failure.
 #
 # DEPLOY_VERSION is the version the deploy was started as, recorded on the
-# backend service as the label nommie.version for deploy/scripts/status: a
-# version name (deploy/scripts/highest-version), none when the deploy is not of
+# backend service as the label nommie.version for the deployer's status: a
+# version name, none when the deploy is not of
 # a version, as when unset or empty, or unknown when it could not be told. Any
 # other value is refused.
 #
-# The script runs wherever the Docker command reaches the daemon: on its
-# host, in the deployer's container with the host's socket, or on another
-# machine with DOCKER_HOST. The images must be on the daemon's host already:
+# The script runs in the deployer's image alone, which holds the program it
+# asks (cmd/deployer, at /deploy/deployer there): with the socket of the
+# daemon's host, which may be another machine's (DOCKER_HOST). The images must be on the daemon's host already:
 # the deploy pulls nothing. Local staging runs images named nommie-<name>; a
 # public environment runs them under the registry's prefix (deploy/registry),
 # as deploy/scripts/pull-images pulls them and `scripts/build-images --public`
@@ -112,11 +112,11 @@
 # The environment chooses the file of differences by one rule. `local`, local
 # staging, uses stack.local.yaml and migrate.local.yaml and no values. Any
 # other name is a public environment: it uses stack.public.yaml with the
-# values stored in the swarm (deploy/scripts/values), and is refused without
+# values stored in the swarm (the deployer's values), and is refused without
 # them. Its secrets, <stack>_<name>, are made beforehand (docs/deployment.md).
 #
 # One deploy runs at a time for each environment: the script holds the
-# environment's lock (deploy/scripts/lock) from after its arguments are checked
+# environment's lock (the program's lock) from after its arguments are checked
 # until it ends, however it ends short of being killed outright, and is
 # refused while another holds it.
 #
@@ -139,10 +139,6 @@ env_name=$1
 [ -n "${IMAGE_TAG:-}" ] || { echo "deploy: IMAGE_TAG is required" >&2; exit 2; }
 # shellcheck source=deploy/scripts/environment-state
 . scripts/environment-state
-# shellcheck source=deploy/scripts/dns-names
-. scripts/dns-names
-# shellcheck source=deploy/scripts/stored-values
-. scripts/stored-values
 ROLLBACK_TIMEOUT=${ROLLBACK_TIMEOUT:-120}
 [[ $ROLLBACK_TIMEOUT =~ ^[1-9][0-9]*$ ]] ||
   { echo "deploy: ROLLBACK_TIMEOUT is a whole number of seconds above 0, not $ROLLBACK_TIMEOUT" >&2; exit 2; }
@@ -154,7 +150,7 @@ DEPLOY_VERSION=${DEPLOY_VERSION:-none}
 case $DEPLOY_VERSION in
   none | unknown) ;;
   *)
-    [ "$(scripts/highest-version candidates <<<"$DEPLOY_VERSION")" = "$DEPLOY_VERSION" ] ||
+    ./deployer version check "$DEPLOY_VERSION" 2>/dev/null ||
       { echo "deploy: DEPLOY_VERSION is a version name, none or unknown, not $DEPLOY_VERSION" >&2; exit 2; }
     ;;
 esac
@@ -178,7 +174,7 @@ release() {
   trap '' INT TERM
   [ -z "$ask_site_container" ] || docker rm --force "$ask_site_container" >/dev/null 2>&1 || true
   [ -z "$caddy_set" ] || rm -rf "$caddy_set"
-  [ -z "$lock_id" ] || scripts/lock release "$env_name" "$lock_id"
+  [ -z "$lock_id" ] || ./deployer lock release "$env_name" "$lock_id"
   [ -z "$lock_id" ] || report "$code"
 }
 
@@ -197,12 +193,12 @@ report() {
   log "$outcome, started by $DEPLOY_STARTED_BY, tag $IMAGE_TAG, version $DEPLOY_VERSION"
 
   local status_code=0
-  status=$(timeout "$REPORT_TIMEOUT" scripts/status "$env_name" 2>/dev/null) || status_code=$?
+  status=$(timeout "$REPORT_TIMEOUT" ./deployer status "$env_name" 2>/dev/null) || status_code=$?
   if ((status_code == 124)); then
-    log "deploy/scripts/status did not finish within ${REPORT_TIMEOUT}s: the report holds what it printed"
+    log "the deployer's status did not finish within ${REPORT_TIMEOUT}s: the report holds what it printed"
   elif ((status_code != 0)); then
-    log "deploy/scripts/status ended with exit code $status_code: the report holds what it printed." \
-      "deploy/scripts/status $env_name says why"
+    log "the deployer's status ended with exit code $status_code: the report holds what it printed." \
+      "The deployer's status $env_name says why"
   fi
 
   ids=$(timeout "$REPORT_TIMEOUT" docker ps -q --filter "label=com.docker.swarm.service.name=nommie-${env_name}_postgres" --filter status=running 2>&1) || {
@@ -222,7 +218,7 @@ report() {
   # line either.
   local status_base64
   status_base64=$(printf '%s' "$status" | base64 -w0) || {
-    log "the report of this deploy is stored without what deploy/scripts/status printed: base64 could not encode it"
+    log "the report of this deploy is stored without what the deployer's status printed: base64 could not encode it"
     status_base64=
   }
   local sql="\\set status_base64 '$status_base64'
@@ -251,7 +247,7 @@ ON CONFLICT (only_row) DO UPDATE SET
 # runs its trap only once the id is known, and the release must follow.
 lock_id=
 trap release EXIT
-lock_id=$(scripts/lock take "$env_name" "a deploy of $IMAGE_TAG") || exit 1
+lock_id=$(./deployer lock take "$env_name" "a deploy of $IMAGE_TAG") || exit 1
 
 case $env_name in
   local)
@@ -261,13 +257,18 @@ case $env_name in
   *)
     DIFFERENCES=public
     IMAGE_PREFIX=$(cat registry)/
-    stored=$(scripts/values "$env_name" show) || exit 1
-    read_stored_values "$stored"
-    if [ ${#faults[@]} -gt 0 ]; then
-      log "the values stored for $env_name are not complete: ${faults[*]}." \
-        "Store them again with deploy/scripts/values $env_name set < <file>, or the deployer's values $env_name set"
-      exit 1
+    # Only the stored values count: one left out of them must not be taken
+    # from the environment the script was run in. Each line is NAME=value,
+    # taken as it is written and never run.
+    while read -r name; do unset "$name"; done < <(compgen -v SITE_)
+    stored_code=0
+    stored=$(./deployer stored-values "$env_name") || stored_code=$?
+    if ((stored_code == 3)); then
+      log "the values stored for $env_name are not complete: ${stored//$'\n'/ }." \
+        "Store them again with the deployer's values $env_name set"
     fi
+    ((stored_code == 0)) || exit 1
+    while IFS= read -r line; do export "${line?}"; done <<<"$stored"
     ;;
 esac
 
@@ -580,7 +581,7 @@ refuse() {
 }
 
 target_image=${IMAGE_PREFIX}nommie-backend:$IMAGE_TAG
-target_record=$(image_record "$target_image" "$IMAGE_TAG")
+target_record=$(./deployer image-record "$target_image" "$IMAGE_TAG")
 [ -n "$target_record" ] ||
   refuse "$target_image carries no record of the versions its schema serves: it was built before images had one, or not by scripts/build-images"
 
@@ -641,10 +642,10 @@ if ! docker network inspect "${STACK}_default" >/dev/null 2>&1; then
 fi
 wait_healthy "${STACK}_postgres"
 
-# On success the function writes nothing to standard error.
-stored_record=$(schema_record 2>&1) ||
+# On success it writes nothing to standard error.
+stored_record=$(./deployer schema-record "$env_name" 2>&1) ||
   refuse "the schema record cannot be read from the database: $stored_record"
-verdict=$(scripts/serves "$env_name" "$running_now" "$target_record" "$stored_record") || refuse "$verdict"
+verdict=$(./deployer serves "$env_name" "$running_now" "$target_record" "$stored_record") || refuse "$verdict"
 while read -r warning; do
   [ "$warning" = allowed ] || log "warning: $warning"
 done <<<"$verdict"
@@ -666,7 +667,7 @@ update_postgres
 run_job migrate
 
 # The held message of a deploy by a person whose update failed.
-held() { log "$env_name is held: deploy/scripts/resume $env_name lifts the hold"; }
+held() { log "$env_name is held: the deployer's resume $env_name lifts the hold"; }
 
 # hold_after_failure keeps the environment held after a deploy by a person
 # whose update failed. A rollback restores the label of the deploy before,
@@ -689,7 +690,7 @@ hold_after_failure() {
     paused) held ;;
     *)
       log "$env_name may not be held: $service is ${state%% *}, and its label is left to Swarm." \
-        "deploy/scripts/status $env_name says whether it is held"
+        "The deployer's status $env_name says whether it is held"
       ;;
   esac
 }
@@ -724,7 +725,7 @@ reload_caddy() {
   cp Caddyfile "$caddy_set/Caddyfile"
   if [ "$DIFFERENCES" = public ] && [ "$SITE_DNS_RECORD" = dynamic ]; then
     local block label
-    label=$(dns_label_of "$SITE_HOST" "$SITE_DNS_ZONE")
+    label=$(./deployer dns-label "$SITE_HOST" "$SITE_DNS_ZONE")
     block=$(<dynamic-dns.dynamic)
     block=${block//ZONE LABEL/"$SITE_DNS_ZONE $label"}
     printf '%s\n' "$block" >"$caddy_set/dynamic-dns"

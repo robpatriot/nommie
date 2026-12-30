@@ -9,7 +9,7 @@
 # boundary time runs on this schema. What was compared goes to standard
 # error.
 #
-# The version tags of origin (deploy/scripts/highest-version) are walked by
+# The version tags of origin (cmd/deployer, version highest) are walked by
 # their commits' times, newest first, from HEAD's time back, and each one's
 # queries are compiled against the working tree's migrations as
 # scripts/check-removals <tag> does. By time and not by version, because a
@@ -62,12 +62,22 @@ unread() {
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+# descending NAMES sets ordered to the versions among the names, one a line,
+# the highest first. Not in a process substitution, whose failure would pass
+# for no versions, and the record would claim too much.
+descending() {
+  ordered=$(go tool deployer version highest candidates --all <<<"$1") ||
+    { log "the versions could not be put in order"; exit 1; }
+}
+
 # commit_of and time_of hold each version's commit and each commit's time.
 declare -A commit_of=() time_of=()
 if [ $as_held -eq 1 ]; then
+  names=$(git tag --list 'v*')
+  descending "$names"
   while IFS= read -r version; do
-    commit_of[$version]=$(git rev-parse --verify "refs/tags/$version^{commit}")
-  done < <(git tag --list 'v*' | deploy/scripts/highest-version candidates --all)
+    [ -z "$version" ] || commit_of[$version]=$(git rev-parse --verify "refs/tags/$version^{commit}")
+  done <<<"$ordered"
 else
   listing=$(git ls-remote --tags origin 'v*') || unread "origin's tags could not be listed"
   # An annotated tag is listed twice, the second time peeled to its commit
@@ -77,9 +87,10 @@ else
     ref=${ref#refs/tags/}
     [ -z "$ref" ] || listed[${ref%"^{}"}]=$commit
   done <<<"$listing"
+  descending "$(printf '%s\n' "${!listed[@]}")"
   while IFS= read -r version; do
-    commit_of[$version]=${listed[$version]}
-  done < <(printf '%s\n' "${!listed[@]}" | deploy/scripts/highest-version candidates --all)
+    [ -z "$version" ] || commit_of[$version]=${listed[$version]}
+  done <<<"$ordered"
 fi
 
 held() { git cat-file -e "$1^{commit}" 2>/dev/null; }
@@ -121,11 +132,11 @@ done
 # and the names go into it in descending order of version.
 walk=()
 if [ ${#commit_of[@]} -gt 0 ]; then
-  mapfile -t walk < <(printf '%s\n' "${!commit_of[@]}" | deploy/scripts/highest-version candidates --all |
-    while IFS= read -r version; do
-      time=${time_of[${commit_of[$version]}]}
-      ((time > head_time)) || echo "$time $version"
-    done | sort -s -k1,1nr)
+  descending "$(printf '%s\n' "${!commit_of[@]}")"
+  mapfile -t walk < <(while IFS= read -r version; do
+    time=${time_of[${commit_of[$version]}]}
+    ((time > head_time)) || echo "$time $version"
+  done <<<"$ordered" | sort -s -k1,1nr)
 fi
 
 here=$(git hash-object --no-filters "$first")

@@ -88,8 +88,8 @@ DROP TABLE badges;
 `
 )
 
-// removals is a repository holding the removal check and the highest-version
-// script, with the real sqlc reachable through a stand-in go.
+// removals is a repository holding the removal check, with the deployer's
+// program and the real sqlc reachable through a stand-in go.
 type removals struct {
 	*repo
 	script string
@@ -117,7 +117,8 @@ var builtSqlc = sync.OnceValues(func() (string, error) {
 // HOME is a temporary folder, and a go that runs the real one in the
 // project's root, where go.mod is. That go runs `go tool sqlc` as the built
 // sqlc itself: the go command takes many times as long to find a tool as
-// sqlc takes to run, and one test may ask for it ten times.
+// sqlc takes to run, and one test may ask for it ten times. `go tool deployer`
+// is the test binary, for the reason TestMain gives.
 func goEnvironment(t *testing.T, bin string) []string {
 	t.Helper()
 	realGo, err := exec.LookPath("go")
@@ -140,7 +141,7 @@ func goEnvironment(t *testing.T, bin string) []string {
 	if len(lines) != 6 {
 		t.Fatalf("go env printed %q", res.stdout)
 	}
-	writeFile(t, filepath.Join(bin, "go"), `#!/bin/sh
+	writeFile(t, filepath.Join(bin, "go"), "#!/bin/bash\n"+goToolDeployer(t)+`
 if [ "$1 $2" = "tool sqlc" ]; then
   shift 2
   cd "$PROJECT_ROOT" && exec "$BUILT_SQLC" "$@"
@@ -174,7 +175,6 @@ func newRemovals(t *testing.T) *removals {
 	r.extra = goEnvironment(t, filepath.Join(filepath.Dir(r.dir), "bin"))
 	x := &removals{repo: r, t: t}
 	x.script = installFromScripts(t, r.dir, "check-removals")
-	installScript(t, r.dir, "highest-version")
 	x.commitAll("scripts")
 	return x
 }
@@ -557,6 +557,9 @@ func newTagged(t *testing.T, tags ...string) *fetchRepos {
 func newTaggedAs(t *testing.T, annotated bool, tags ...string) *fetchRepos {
 	t.Helper()
 	r := newRepo(t)
+	bin := t.TempDir()
+	installGo(t, bin)
+	r.extra = []string{"PATH=" + bin + ":" + os.Getenv("PATH")}
 	f := &fetchRepos{repo: r, annotated: annotated}
 	for range tags {
 		f.commits = append(f.commits, r.commit())
@@ -605,7 +608,6 @@ func (f *fetchRepos) cloneDepth(t *testing.T, depth int) (script, dir string) {
 	// fetch, which a developer's clone or CI's checkout does not have.
 	f.git(dir, "config", "--unset", "remote.origin.tagOpt")
 	script = installFromScripts(t, dir, "fetch-release-tag")
-	installScript(t, dir, "highest-version")
 	return script, dir
 }
 

@@ -373,7 +373,7 @@ export type DeployReport = Message<"nommie.v1.DeployReport"> & {
 
   /**
    * Where the environment stood as the deploy ended, as
-   * deploy/scripts/status printed it, one entry for each line.
+   * the deployer's status printed it, one entry for each line.
    *
    * @generated from field: repeated nommie.v1.DeployStatusLine status = 6;
    */
@@ -412,7 +412,7 @@ export type DeployHold = Message<"nommie.v1.DeployHold"> & {
   version: string;
 
   /**
-   * What is missing, as deploy/scripts/check printed it.
+   * What is missing, as the deployer's check printed it.
    *
    * @generated from field: string reason = 3;
    */
@@ -427,7 +427,7 @@ export const DeployHoldSchema: GenMessage<DeployHold> = /*@__PURE__*/
   messageDesc(file_nommie_v1_admin, 13);
 
 /**
- * DeployStatusLine is one line of deploy/scripts/status, "name: value".
+ * DeployStatusLine is one line of the deployer's status, "name: value".
  *
  * @generated from message nommie.v1.DeployStatusLine
  */

@@ -171,7 +171,7 @@ func newPubRepo(t *testing.T, port string) *pubRepo {
 	root := repoRoot(t)
 	for _, f := range []string{
 		"scripts/publish-images", "scripts/publish-version",
-		"deploy/scripts/ask-registry", "deploy/scripts/pull-images", "deploy/scripts/check-version",
+		"deploy/scripts/ask-registry", "deploy/scripts/pull-images",
 	} {
 		body, err := os.ReadFile(filepath.Join(root, f))
 		if err != nil {
@@ -183,6 +183,17 @@ func newPubRepo(t *testing.T, port string) *pubRepo {
 		if err := os.WriteFile(filepath.Join(p.dir, f), body, 0o755); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// publish-version asks the deployer's program with go tool.
+	for _, folder := range []string{"cmd/deployer", "internal/deployer"} {
+		if err := os.CopyFS(filepath.Join(p.dir, folder), os.DirFS(filepath.Join(root, folder))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	module := "module github.com/robpatriot/nommie\n\ngo " + goVersionOf(t, root) +
+		"\n\ntool github.com/robpatriot/nommie/cmd/deployer\n"
+	if err := os.WriteFile(filepath.Join(p.dir, "go.mod"), []byte(module), 0o644); err != nil {
+		t.Fatal(err)
 	}
 	dockerfile := []byte("FROM scratch\n# a caddy of this test: " + random + "\n")
 	sum := sha256.Sum256(dockerfile)
@@ -203,6 +214,22 @@ func newPubRepo(t *testing.T, port string) *pubRepo {
 		forgetTag(t, n)
 	}
 	return p
+}
+
+// goVersionOf is the version of Go that a module's go.mod asks for.
+func goVersionOf(t *testing.T, root string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(string(b)) {
+		if version, ok := strings.CutPrefix(line, "go "); ok {
+			return strings.TrimSpace(version)
+		}
+	}
+	t.Fatal("go.mod names no version of Go")
+	return ""
 }
 
 // writeRegistry names the registry of the working tree, which the scripts

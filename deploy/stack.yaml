@@ -78,11 +78,11 @@ services:
           pids: 200
       replicas: ${BACKEND_REPLICAS:-1}
       # Whether a person started the deploy, which holds the environment
-      # until deploy/scripts/resume. Set here, since a deploy of the stack
+      # until the deployer's resume. Set here, since a deploy of the stack
       # replaces a label set any other way; manual when unsaid, so that a way
       # of deploying that says nothing holds. A label under deploy belongs to
       # the service, not its tasks, so changing it replaces none.
-      # The version the deploy was started as, for deploy/scripts/status: none
+      # The version the deploy was started as, for the deployer's status: none
       # for a deploy not of a version. A rollback restores it with the image.
       labels:
         nommie.started-by: ${DEPLOY_STARTED_BY:-manual}

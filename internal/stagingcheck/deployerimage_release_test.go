@@ -7,13 +7,12 @@ import (
 	"time"
 )
 
-// wantPollerFilesIn checks that the deployer's image holds the scripts of
-// polling and the file two of them source.
+// wantPollerFilesIn checks that the deployer's image holds the program, the
+// script of polling and the file it sources.
 func wantPollerFilesIn(t *testing.T, image string) {
 	t.Helper()
 	for _, file := range []string{
-		"/deploy/scripts/poll", "/deploy/scripts/status", "/deploy/scripts/list-tags", "/deploy/scripts/highest-version",
-		"/deploy/scripts/environment-state",
+		"/deploy/deployer", "/deploy/scripts/poll", "/deploy/scripts/environment-state",
 	} {
 		if out, err := docker(2*time.Minute, "run", "--rm", "--entrypoint", "test", image, "-f", file); err != nil {
 			t.Errorf("%s does not hold %s: %v\n%s", image, file, err, out)

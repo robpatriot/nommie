@@ -109,6 +109,30 @@ linters:
           deny:
             - pkg: github.com/robpatriot/nommie/internal/fakeidp
               desc: only cmd/fakeidp and tests may use the fake identity provider
+        # The deployer's program compiles with no module downloaded, which the
+        # release workflow relies on, so it uses the standard library alone.
+        deployer:
+          list-mode: strict
+          files:
+            - "**/cmd/deployer/*.go"
+            - "**/internal/deployer/*.go"
+            - "**/internal/deployer/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - github.com/robpatriot/nommie/internal/deployer
+        # One package runs the docker command, so that what a signal ends and
+        # what it does not is decided in one place.
+        deployer-commands:
+          files:
+            - "**/cmd/deployer/*.go"
+            - "**/internal/deployer/*.go"
+            - "**/internal/deployer/**/*.go"
+            - "!**/internal/deployer/docker/*.go"
+            - "!$test"
+          deny:
+            - pkg: os/exec
+              desc: only internal/deployer/docker runs commands
   exclusions:
     # Generated code is linted too. By default it is skipped, and the rule
     # that keeps the engine out of the generated queries would never fire.

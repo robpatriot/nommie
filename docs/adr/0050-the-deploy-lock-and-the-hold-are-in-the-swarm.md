@@ -1,6 +1,6 @@
 # 50. The deploy lock and the hold are in the swarm
 
-Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-23; amended on 2026-12-28
+Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-23; amended on 2026-12-28; amended on 2026-12-30
 
 ## Context
 One deploy at a time may change an environment. The lock was a file in
@@ -15,9 +15,8 @@ person, and must not undo a version a person chose to run.
   killed outright. The swarm refuses a second config of a name, so
   creating it is the test and the taking at once. It records when it was
   taken and by what. It is the only deploy lock, for local staging too:
-  `scripts/staging down` and `reset`, `deploy/scripts/resume` and
-  `deploy/scripts/values set` take it as well, as does the poller to hold an
-  environment.
+  `scripts/staging down` and `reset`, and the deployer's `down`, `resume` and
+  `values set` take it as well, as does the poller to hold an environment.
 - Local staging also has a run lock, which answers another question: which
   one user, an end-to-end run or a `scripts/staging` command, has the
   staging, across the many deploys a run makes. It is a `flock` on one file
@@ -30,12 +29,12 @@ person, and must not undo a version a person chose to run.
   on the host ask, and the lock must be gone when its holder is, however it
   ends.
 - A lock never expires. A person clears one left by a killed deploy with
-  `deploy/scripts/lock clear <environment>`, or the deployer's `unlock`.
+  the deployer's `unlock`.
 - Every deploy records who started it as the backend service's label
   `nommie.started-by`: `manual` unless `DEPLOY_STARTED_BY=automatic`. The
   label comes through a variable in `deploy/stack.yaml`, since a stack
   deploy overwrites labels set any other way, and defaults to `manual`, so
-  a way of deploying that says nothing holds. `deploy/scripts/resume` sets it
+  a way of deploying that says nothing holds. The deployer's `resume` sets it
   to `automatic`. A service's label is not part of its tasks, so changing it
   restarts nothing.
 - A deploy by a person whose update of the main stack fails holds the
@@ -57,7 +56,7 @@ person, and must not undo a version a person chose to run.
   has recorded the version and does not try it again.
 - The poller holds an environment too, when the version it is about to deploy
   lacks a stored value or a secret (record 51). It sets the label to `manual`,
-  which every script that asks about a hold reads, those of other versions
+  which everything that asks about a hold reads, those of other versions
   included, and gives the reason in a second label, `nommie.held-for`.
   `resume` removes that one, as does the next deploy of the main stack. The
   poller checks a second time under the lock, since `values set` takes it,
@@ -70,15 +69,15 @@ person, and must not undo a version a person chose to run.
 - **The poller deploying a lower version that lacks nothing.** It would hide
   that the newest one waits for a person.
 - **A third word in `nommie.started-by`, or the reason in a swarm config.**
-  Scripts of other versions would not know the word, and a config would
+  Deployers of other versions would not know the word, and a config would
   outlive the hold it describes.
 - **A file for the deploy lock, beside the config.** Two locks for one
   question, and a container sees neither the other's file nor the host's.
 - **A second swarm config for the run lock.** Like the deploy lock, it would
   outlive a run killed outright and need clearing by hand.
-- **The run lock in `deploy/scripts/deploy` too.** The same script runs in
-  the deployer's container, which does not see the host's file: it would
-  guard on the host and silently not in a container.
+- **The run lock in `deploy/scripts/deploy` too.** It runs in the deployer's
+  container, which does not see the host's file: it would silently guard
+  nothing.
 - **A lock that expires after a time.** No age shows that a deploy is over:
   one that has stalled would be overrun.
 - **The hold as a label set by `docker service update` alone.** The next
@@ -93,10 +92,9 @@ person, and must not undo a version a person chose to run.
   a person must clear it; the refusal says how.
 - `scripts/staging up` takes the deploy lock only when its build is done;
   the run lock refuses a second `up` at its start.
-- A deploy made with `deploy/scripts/deploy local` or the deployer during an
-  end-to-end run is stopped only by the deploy lock, between the run's own
-  deploys.
+- A deploy made with the deployer during an end-to-end run is stopped only by
+  the deploy lock, between the run's own deploys.
 - The poller deploys nothing while the environment is held, a later version
   that would lack nothing included.
 - A person's deploy whose backend rollback did not end may leave the
-  environment unheld; the deploy says so, and `deploy/scripts/status` shows it.
+  environment unheld; the deploy says so, and `status` shows it.

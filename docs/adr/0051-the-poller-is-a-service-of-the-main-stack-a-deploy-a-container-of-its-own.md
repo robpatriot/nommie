@@ -1,7 +1,7 @@
 # 51. The poller is a service of the main stack; a deploy is a container of its own
 
 Status: accepted, on 2026-12-18; amended on 2026-12-21; amended on 2026-12-22; amended on
-2026-12-28
+2026-12-28; amended on 2026-12-30
 
 ## Context
 An environment that deploys itself needs something that stays up, looks at
@@ -30,8 +30,7 @@ output, its exit code and Ctrl-C, and `values set` reads standard input.
   the environment has the stored values and secrets that version needs. Only
   the version itself knows. Nothing but `check` and `up` is asked of it: it is
   of another commit than the poller. The command, its exit codes and its lines
-  on standard output (`deploy/scripts/check`) are therefore an interface
-  between versions.
+  on standard output are therefore an interface between versions.
 - If something is missing the poller holds the environment (record 50). An
   answer of 2 comes from a version from before the check, which is deployed
   without one, so that an old commit tagged again as a rollback still

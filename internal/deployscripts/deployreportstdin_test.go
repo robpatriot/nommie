@@ -14,14 +14,8 @@ import (
 	"pgregory.net/rapid"
 )
 
-// What deploy/scripts/status printed reaches psql on standard input, in
+// What the deployer's status printed reaches psql on standard input, in
 // base64, and is on no command line.
-
-// statusStandIn takes the place of deploy/scripts/status and prints a file of
-// the test's.
-const statusStandIn = `#!/bin/bash
-cat "$STATUS_TEXT"
-`
 
 // refusedDeploy runs a deploy of check that ends at once, with nothing stored,
 // and so writes its report, with status printing text.
@@ -65,7 +59,8 @@ func statusStored(st *stage) (string, string) {
 func statusTextStage(tb testing.TB) *stage {
 	tb.Helper()
 	st := newStage(tb)
-	st.write("deploy/scripts/status", statusStandIn, 0o755)
+	// It prints a file of the test's.
+	st.standInStatus(`cat "$STATUS_TEXT"`)
 	return st
 }
 
@@ -139,7 +134,7 @@ REAL "$@" <"$input"
 
 func TestDeployStoresAnEmptyStatusWhenBase64CannotEncodeIt(t *testing.T) {
 	t.Parallel()
-	const said = "the report of this deploy is stored without what deploy/scripts/status printed: base64 could not encode it"
+	const said = "the report of this deploy is stored without what the deployer's status printed: base64 could not encode it"
 	const marker = "quite-unlikely-line"
 	const email = "report.sentinel@example.invalid"
 	for _, c := range []struct {
@@ -161,7 +156,7 @@ func TestDeployStoresAnEmptyStatusWhenBase64CannotEncodeIt(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(st.eng.bin, "base64"), []byte(body), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			st.write("deploy/scripts/status", "#!/bin/bash\nprintf '%s\\n' '"+marker+": one' 'SITE_ADMIN_EMAIL: "+email+"'\n", 0o755)
+			st.standInStatus("printf '%s\\n' '" + marker + ": one' 'SITE_ADMIN_EMAIL: " + email + "'")
 			res := st.deployRun("local", c.extra...)
 			if res.code != c.code {
 				t.Errorf("exit %d, stderr %q; want %d", res.code, res.stderr, c.code)
@@ -220,7 +215,7 @@ func TestDeployPutsStatusOnNoCommandLine(t *testing.T) {
 			}
 			const marker = "quite-unlikely-line"
 			const email = "report.sentinel@example.invalid"
-			st.write("deploy/scripts/status", "#!/bin/bash\nprintf '%s\\n' '"+marker+": one' 'SITE_ADMIN_EMAIL: "+email+"'\n", 0o755)
+			st.standInStatus("printf '%s\\n' '" + marker + ": one' 'SITE_ADMIN_EMAIL: " + email + "'")
 			res := st.deployRun(environment, "ARGV_LOG="+argv)
 			if res.code != 0 {
 				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)

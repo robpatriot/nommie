@@ -23,6 +23,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # scripts/publish-version asks cmd/deployer whether the name is a
+      # version. The program needs the standard library alone, so there is no
+      # cache to restore.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
       # With the job's token: see the publish job in ci.yml.
       - env:
           REGISTRY_USER: ${{ github.actor }}

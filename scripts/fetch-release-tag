@@ -15,9 +15,9 @@ cd "$(dirname "$0")/.."
 # Listed first, so that an unreachable origin fails here rather than reading
 # as one with no version.
 # An annotated tag is listed twice, the second time peeled to its commit with
-# ^{} appended; highest-version passes over that name.
+# ^{} appended, a name the program passes over.
 listing=$(git ls-remote --tags origin 'v*')
-version=$(sed 's|.*refs/tags/||' <<<"$listing" | deploy/scripts/highest-version releases)
+version=$(sed 's|.*refs/tags/||' <<<"$listing" | go tool deployer version highest releases)
 if [ -z "$version" ]; then
   echo "origin has no full version among its tags" >&2
   exit 1

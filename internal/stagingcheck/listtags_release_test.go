@@ -3,15 +3,14 @@
 package stagingcheck
 
 import (
-	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
-	"time"
+
+	"github.com/robpatriot/nommie/internal/deployer/registry"
 )
 
-// Against the real registry, deploy/scripts/list-tags prints
-// exactly the tags pushed for an image, with a page size below their number.
+// Against the real registry, the list holds exactly the tags pushed for an
+// image, with a page size below their number.
 func TestReleaseListTags(t *testing.T) {
 	t.Parallel()
 	reg := startRegistry(t)
@@ -29,14 +28,16 @@ func TestReleaseListTags(t *testing.T) {
 	want := slices.Clone(tags)
 	slices.Sort(want)
 
-	out, err := relRun(repoRoot(t), append(relEnv(), "LIST_TAGS_PAGE=2"), time.Minute,
-		filepath.Join(repoRoot(t), "deploy", "scripts", "list-tags"), image)
-	if err != nil {
-		t.Fatalf("list-tags: %v\n%s", err, out)
+	parsed, ok := registry.ParseImage(image)
+	if !ok {
+		t.Fatalf("%s is not taken for an image", image)
 	}
-	got := strings.Fields(out)
+	got, err := registry.Tags(t.Context(), parsed, 2, registry.Credentials{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	slices.Sort(got)
 	if !slices.Equal(got, want) {
-		t.Errorf("tags printed %v; want %v", got, want)
+		t.Errorf("tags listed %v; want %v", got, want)
 	}
 }

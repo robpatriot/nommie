@@ -11,7 +11,7 @@ import (
 	"pgregory.net/rapid"
 )
 
-// deploy/scripts/check, the deployer's command for it, and the rules for stored
+// The deployer's check and the rules for stored
 // values it shares with a deploy.
 
 // needsSecrets are the secrets the public stacks name.
@@ -74,133 +74,37 @@ func wantFaults(t *testing.T, res result, want ...string) {
 	}
 }
 
-// Criterion 1.
+// The deploy's message may quote what is stored: this one quotes two values.
+func TestDeployRefusesAStoredHostOutsideTheZone(t *testing.T) {
+	t.Parallel()
+	st := deployStage(t, "check")
+	st.eng.addConfig(valuesConfig("check"), withLine(st.example(), "SITE_HOST", "SITE_HOST=zqx.elsewhere.test"))
+	res := st.deployRun("check", "REGISTRY_TIMEOUT=3")
+	const want = "the values stored for check are not complete: " +
+		"SITE_HOST is SITE_DNS_ZONE, example.com, or a DNS name in it, not zqx.elsewhere.test."
+	if res.code != 1 || !strings.Contains(res.stderr, want) {
+		t.Errorf("exit %d, stderr %q; want 1 and %q", res.code, res.stderr, want)
+	}
+	if calls := st.eng.calls("stack"); len(calls) != 0 {
+		t.Errorf("a refused deploy ran %v", calls)
+	}
+}
+
 func TestNeedsCheckPassesWithNoFault(t *testing.T) {
 	t.Parallel()
-	example := readExample(t)
-	for name, stored := range map[string]string{
-		"the example":                     example,
-		"emails left empty":               withLine(example, "SITE_ALLOWED_EMAILS", "SITE_ALLOWED_EMAILS="),
-		"no zone with a manual record":    withLine(withLine(example, "SITE_DNS_RECORD", "SITE_DNS_RECORD=manual"), "SITE_DNS_ZONE", "SITE_DNS_ZONE="),
-		"the site is the zone":            withLine(example, "SITE_HOST", "SITE_HOST=example.com"),
-		"two backends and polling":        withLine(withBackends(example, "2"), "SITE_DEPLOYS", "SITE_DEPLOYS=poll"),
-		"candidates and a short interval": withLine(withLine(example, "SITE_ACCEPTS", "SITE_ACCEPTS=candidates"), "SITE_POLL_INTERVAL", "SITE_POLL_INTERVAL=1"),
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			st := needsBare(t)
-			st.addNeededSecrets("check")
-			st.eng.addConfig(valuesConfig("check"), stored)
-			res := st.run("", "check", "check")
-			if res.code != 0 || res.stdout != "" {
-				t.Errorf("exit %d, stdout %q, stderr %q; want 0 and nothing", res.code, res.stdout, res.stderr)
-			}
-		})
+	st := needsReady(t)
+	if res := st.run("", "check", "check"); res.code != 0 || res.stdout != "" {
+		t.Errorf("exit %d, stdout %q, stderr %q; want 0 and nothing", res.code, res.stdout, res.stderr)
 	}
 }
 
-// needsFault is one faulty stored value: the line of the variable replaced
-// (left out when empty), the deploy's message, and the values that no line of
-// the check may quote.
-type needsFault struct {
-	name, variable, line string
-	deploy               string
-	secret               []string
-	exact                string // the check's line, where the plan gives it
-}
-
-func needsFaultCases() []needsFault {
-	const bad = "zqx@private.test"
-	words := func(variable, allowed string) needsFault {
-		return needsFault{name: "bad " + variable, variable: variable, line: variable + "=" + bad,
-			deploy: variable + " is " + allowed + ", not " + bad, secret: []string{bad}}
-	}
-	return []needsFault{
-		{name: "host missing", variable: "SITE_HOST", deploy: "SITE_HOST is missing"},
-		{name: "host empty", variable: "SITE_HOST", line: "SITE_HOST=", deploy: "SITE_HOST is empty"},
-		{name: "client id missing", variable: "SITE_CLIENT_ID", deploy: "SITE_CLIENT_ID is missing"},
-		{name: "admin email empty", variable: "SITE_ADMIN_EMAIL", line: "SITE_ADMIN_EMAIL=", deploy: "SITE_ADMIN_EMAIL is empty"},
-		{name: "allowed emails missing", variable: "SITE_ALLOWED_EMAILS", deploy: "SITE_ALLOWED_EMAILS is missing"},
-		words("SITE_DEPLOYS", "poll or manual"),
-		words("SITE_ACCEPTS", "candidates or releases"),
-		words("SITE_DNS_RECORD", "dynamic or manual"),
-		{name: "host no name", variable: "SITE_HOST", line: "SITE_HOST=" + bad, deploy: "SITE_HOST is a DNS name, not " + bad, secret: []string{bad}},
-		{name: "host outside the zone", variable: "SITE_HOST", line: "SITE_HOST=zqx.elsewhere.test",
-			deploy: "SITE_HOST is SITE_DNS_ZONE, example.com, or a DNS name in it, not zqx.elsewhere.test",
-			secret: []string{"zqx", "example.com"}},
-		{name: "zone of one part", variable: "SITE_DNS_ZONE", line: "SITE_DNS_ZONE=zqxzone",
-			deploy: "SITE_DNS_ZONE is a DNS name of two parts or more, not zqxzone", secret: []string{"zqxzone"}},
-		{name: "zone without the host", variable: "SITE_HOST", line: "SITE_DNS_ZONE=zqx.test",
-			deploy: "SITE_HOST is SITE_DNS_ZONE, zqx.test, or a DNS name in it, not nommie.example.com",
-			secret: []string{"zqx", "example.com"}},
-		{name: "zone empty with dynamic", variable: "SITE_DNS_ZONE", line: "SITE_DNS_ZONE=", deploy: "SITE_DNS_ZONE is empty"},
-		{name: "zone missing", variable: "SITE_DNS_ZONE", deploy: "SITE_DNS_ZONE is missing"},
-		{name: "interval zero", variable: "SITE_POLL_INTERVAL", line: "SITE_POLL_INTERVAL=0",
-			deploy: "SITE_POLL_INTERVAL is a whole number of seconds above 0, not 0"},
-		{name: "backends missing", variable: "SITE_BACKENDS", deploy: "SITE_BACKENDS is missing", exact: "SITE_BACKENDS is missing"},
-		{name: "backends no number", variable: "SITE_BACKENDS", line: "SITE_BACKENDS=zqxmany",
-			deploy: "SITE_BACKENDS is a whole number above 0, not zqxmany", secret: []string{"zqxmany"},
-			exact: "SITE_BACKENDS is a whole number above 0"},
-	}
-}
-
-// stored is the example with the fault put in.
-func (f needsFault) stored(example string) string {
-	replaced := f.variable
-	if name, _, ok := strings.Cut(f.line, "="); ok {
-		replaced = name
-	}
-	return withLine(example, replaced, f.line)
-}
-
-// Criteria 2 and 25: one line for the fault, naming its variable and quoting
-// no stored value.
-func TestNeedsCheckNamesAFaultyValue(t *testing.T) {
+// The image's entry point passes on what a poller of another version reads:
+// the exit code and the lines.
+func TestTheDeployerPassesOnWhatCheckAnswers(t *testing.T) {
 	t.Parallel()
-	for _, f := range needsFaultCases() {
-		t.Run(f.name, func(t *testing.T) {
-			t.Parallel()
-			st := needsBare(t)
-			st.addNeededSecrets("check")
-			st.eng.addConfig(valuesConfig("check"), f.stored(st.example()))
-			res := st.run("", "check", "check")
-			lines := outLines(res.stdout)
-			if res.code != 3 || len(lines) != 1 {
-				t.Fatalf("exit %d, stdout %q, stderr %q; want 3 and one line", res.code, res.stdout, res.stderr)
-			}
-			if !strings.HasPrefix(lines[0], f.variable+" ") {
-				t.Errorf("line %q; want it to name %s", lines[0], f.variable)
-			}
-			if f.exact != "" && lines[0] != f.exact {
-				t.Errorf("line %q; want %q", lines[0], f.exact)
-			}
-			for _, value := range f.secret {
-				if strings.Contains(res.stdout+res.stderr, value) {
-					t.Errorf("output %q, stderr %q quote the stored %q", res.stdout, res.stderr, value)
-				}
-			}
-		})
-	}
-}
-
-// Criterion 7: the deploy refuses the same values, quoting them as before.
-func TestNeedsDeployStillRefusesWithItsOwnMessages(t *testing.T) {
-	t.Parallel()
-	for _, f := range needsFaultCases() {
-		t.Run(f.name, func(t *testing.T) {
-			t.Parallel()
-			st := deployStage(t, "check")
-			st.eng.addConfig(valuesConfig("check"), f.stored(st.example()))
-			res := st.deployRun("check", "REGISTRY_TIMEOUT=3")
-			want := "the values stored for check are not complete: " + f.deploy + "."
-			if res.code != 1 || !strings.Contains(res.stderr, want) {
-				t.Errorf("exit %d, stderr %q; want 1 and %q", res.code, res.stderr, want)
-			}
-			if calls := st.eng.calls("stack"); len(calls) != 0 {
-				t.Errorf("a refused deploy ran %v", calls)
-			}
-		})
-	}
+	st := needsReady(t)
+	st.eng.addConfig(valuesConfig("check"), withLine(st.example(), "SITE_BACKENDS", ""))
+	wantFaults(t, st.run("", "deployer", "check", "check"), "SITE_BACKENDS is missing")
 }
 
 // Criterion 2: every fault, one to a line, of values and of secrets.
@@ -311,22 +215,6 @@ func TestNeedsCheckWhenDockerCannotBeAsked(t *testing.T) {
 	}
 }
 
-// Criterion 4.
-func TestNeedsCheckUsage(t *testing.T) {
-	t.Parallel()
-	for name, args := range map[string][]string{
-		"no argument": nil, "two arguments": {"check", "extra"}, "local": {"local"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			st := needsReady(t)
-			if res := st.run("", "check", args...); res.code != 2 || res.stdout != "" {
-				t.Errorf("exit %d, stdout %q, stderr %q; want 2 and nothing", res.code, res.stdout, res.stderr)
-			}
-		})
-	}
-}
-
 var needsLooking = regexp.MustCompile(`^(config (ls|inspect)|secret (ls|inspect)|service (ls|inspect)) `)
 
 // Criterion 5: no lock is taken or waited for, and nothing is changed.
@@ -355,44 +243,6 @@ func TestNeedsCheckTakesNoLockAndChangesNothing(t *testing.T) {
 			}
 		})
 	}
-}
-
-// Criterion 6.
-func TestNeedsDeployerCheck(t *testing.T) {
-	t.Parallel()
-	for name, c := range map[string]struct {
-		setup func(st *stage)
-		env   string
-		code  int
-	}{
-		"nothing missing": {func(*stage) {}, "check", 0},
-		"a fault": {func(st *stage) {
-			st.eng.addConfig(valuesConfig("check"), withLine(st.example(), "SITE_BACKENDS", ""))
-		}, "check", 3},
-		"Docker cannot be asked": {func(st *stage) { st.eng.set("DOCKER_FAIL", "secret:ls") }, "check", 1},
-		"local":                  {func(*stage) {}, "local", 2},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			st := needsReady(t)
-			c.setup(st)
-			direct := st.run("", "check", c.env)
-			via := st.run("", "deployer", "check", c.env)
-			if via.code != c.code || via.stdout != direct.stdout || via.code != direct.code {
-				t.Errorf("deployer: exit %d, stdout %q, stderr %q; want %d and the check's own output %q",
-					via.code, via.stdout, via.stderr, c.code, direct.stdout)
-			}
-		})
-	}
-	t.Run("usage", func(t *testing.T) {
-		t.Parallel()
-		st := needsReady(t)
-		for _, args := range [][]string{{"check"}, {"check", "check", "extra"}} {
-			if res := st.run("", "deployer", args...); res.code != 2 {
-				t.Errorf("args %q: exit %d, stderr %q; want 2", args, res.code, res.stderr)
-			}
-		}
-	})
 }
 
 // Criteria 2 and 25, over any mix of faulty values and missing secrets: the

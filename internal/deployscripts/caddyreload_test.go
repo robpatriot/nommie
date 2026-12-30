@@ -171,7 +171,7 @@ func TestDeployFailsWhenCaddyRefusesTheReload(t *testing.T) {
 					}
 					st.wantNoLock(t, environment)
 
-					held := strings.Contains(res.stderr, "held") && strings.Contains(res.stderr, "deploy/scripts/resume "+environment)
+					held := strings.Contains(res.stderr, "held") && strings.Contains(res.stderr, "deployer's resume "+environment)
 					if wantHeld := startedBy != "automatic"; held != wantHeld {
 						t.Errorf("stderr %q: says the environment is held: %v, want %v", res.stderr, held, wantHeld)
 					}

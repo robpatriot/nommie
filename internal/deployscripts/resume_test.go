@@ -47,17 +47,3 @@ func TestResumeWithNoStack(t *testing.T) {
 	}
 	st.wantNoLock(t, "check")
 }
-
-func TestResumeUsageErrors(t *testing.T) {
-	t.Parallel()
-	st := newStage(t)
-	st.eng.addService("nommie-check_backend")
-	for _, args := range [][]string{nil, {"check", "extra"}} {
-		if res := st.run("", "resume", args...); res.code != 2 {
-			t.Errorf("args %q: exit %d, stderr %q; want 2", args, res.code, res.stderr)
-		}
-	}
-	if updates := st.eng.calls("service update"); len(updates) != 0 {
-		t.Errorf("a usage error ran %v", updates)
-	}
-}

@@ -12,6 +12,10 @@
 # name: <registry>/nommie-deployer:<version>. With DOCKER_HOST=ssh://<host>
 # the socket mounted is that host's own.
 #
+# resume, unlock, check, values and status are answered by the program
+# /deploy/deployer (cmd/deployer), and the others by the scripts beside this
+# one, which ask it for the rules they share.
+#
 # Commands:
 #   up <environment> [<version>] [--images-on-host]
 #                        deploy this commit's images (deploy/scripts/deploy):
@@ -38,22 +42,19 @@
 #   down <environment>   take the site down, keeping its data, secrets and
 #                        values (deploy/scripts/down); up brings it back
 #   resume <environment> lift the hold on the environment
-#                        (deploy/scripts/resume)
 #   unlock <environment> remove a lock left by a deploy killed outright
-#                        (deploy/scripts/lock clear)
 #   check <environment>  say what this commit's deploy needs that the
-#                        environment lacks (deploy/scripts/check); the poller
-#                        of another version runs it
+#                        environment lacks; the poller of another version
+#                        runs it
 #   values <environment> show|set
-#                        show or store the environment's values
-#                        (deploy/scripts/values); set reads standard input,
-#                        which docker run passes on with -i
+#                        show or store the environment's values; set
+#                        reads standard input, which docker run passes on
+#                        with -i
 #   status <environment> say where the environment stands: what runs, what
 #                        was last deployed, whether it is held or polls, how
 #                        the last automatic deploy ended, the registry, the
 #                        number of backends, whether the secrets exist, and
 #                        the stored values with what the next deploy changes
-#                        (deploy/scripts/status)
 #   poll <environment> [--once]
 #                        deploy each new version the environment accepts
 #                        (deploy/scripts/poll): what the poller's service runs.
@@ -176,7 +177,7 @@ case $command in
     fi
     if [ ${#args[@]} -eq 3 ]; then
       version=${args[2]}
-      [ "$(scripts/highest-version candidates <<<"$version")" = "$version" ] ||
+      ./deployer version check "$version" 2>/dev/null ||
         usage_error "$version is not a version, such as v2027.3.1 or v2027.3.1-rc.2"
       hand_over "$version"
     fi
@@ -208,7 +209,7 @@ case $command in
       else
         ref_tag=${ref##*/} ref_tag=${ref_tag%%@*}
         if [[ $ref_tag == *:* ]]; then ref_tag=${ref_tag##*:}; else ref_tag=; fi
-        if [ -n "$ref_tag" ] && [ "$(scripts/highest-version candidates <<<"$ref_tag")" = "$ref_tag" ]; then
+        if [ -n "$ref_tag" ] && ./deployer version check "$ref_tag" 2>/dev/null; then
           DEPLOY_VERSION=$ref_tag
         fi
       fi
@@ -227,23 +228,23 @@ case $command in
     ;;
   resume)
     [ ${#args[@]} -eq 2 ] || usage_error
-    exec scripts/resume "${args[1]}"
+    exec ./deployer resume "${args[1]}"
     ;;
   unlock)
     [ ${#args[@]} -eq 2 ] || usage_error
-    exec scripts/lock clear "${args[1]}"
+    exec ./deployer unlock "${args[1]}"
     ;;
   check)
     [ ${#args[@]} -eq 2 ] || usage_error
-    exec scripts/check "${args[1]}"
+    exec ./deployer check "${args[1]}"
     ;;
   values)
     [ ${#args[@]} -eq 3 ] || usage_error
-    exec scripts/values "${args[1]}" "${args[2]}"
+    exec ./deployer values "${args[1]}" "${args[2]}"
     ;;
   status)
     [ ${#args[@]} -eq 2 ] || usage_error
-    exec scripts/status "${args[1]}"
+    exec ./deployer status "${args[1]}"
     ;;
   poll)
     [ ${#args[@]} -eq 2 ] || usage_error

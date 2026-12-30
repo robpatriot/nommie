@@ -16,6 +16,29 @@ import (
 // stored values, and the dynamic DNS import it writes into Caddy's set of
 // files.
 
+const (
+	recordName = "SITE_DNS_RECORD"
+	zoneName   = "SITE_DNS_ZONE"
+	hostName   = "SITE_HOST"
+)
+
+// withDNS returns the example with the record and zone lines replaced, and
+// SITE_HOST too unless host is empty. A record or zone of "-" leaves its line
+// out.
+func withDNS(example, record, zone, host string) string {
+	for name, value := range map[string]string{recordName: record, zoneName: zone} {
+		line := name + "=" + value
+		if value == "-" {
+			line = ""
+		}
+		example = withLine(example, name, line)
+	}
+	if host != "" {
+		example = withLine(example, hostName, hostName+"="+host)
+	}
+	return example
+}
+
 // realDNSStage is a stage for a deploy of the public environment "check"
 // holding the real dynamic DNS files of the repository, with these values
 // stored, SITE_HOST being host unless that is empty.
@@ -87,15 +110,15 @@ func TestDeployRefusesStoredDNSFaults(t *testing.T) {
 		{"a fault of the record with the others", withDNS(withLine(example, "SITE_HOST", ""), "auto", "a", ""),
 			[]string{"SITE_HOST", recordName, zoneName}},
 	}
-	for _, record := range recordsOfRules {
-		for _, zone := range []string{"example", "example.com.", "-a.com", "a..com", "a com", "a}.com", "a;b.com", "a.com ", tooLong + ".com"} {
+	for _, record := range wordVariables[recordName] {
+		for _, zone := range []string{"example", "example.com.", "-a.com", "a..com", "a com", "a}.com", "a;b.com", "a.com ", strings.Repeat("a", 64) + ".com"} {
 			faults = append(faults, fault{record + " with the zone " + zone, withDNS(example, record, zone, ""), []string{zoneName}})
 		}
 		for _, host := range []string{"nommie.example.org", "notexample.com"} {
 			faults = append(faults, fault{record + " with the host " + host, withDNS(example, record, "example.com", host), []string{hostName, zoneName}})
 		}
 		for _, host := range []string{"a b.example.com", ".example.com", "a..example.com", "nommie.example.com."} {
-			faults = append(faults, fault{record + " with the host " + host, withDNS(example, record, "example.com", host), []string{notADNSName(host)}})
+			faults = append(faults, fault{record + " with the host " + host, withDNS(example, record, "example.com", host), []string{"SITE_HOST is a DNS name, not " + host}})
 		}
 	}
 	for _, f := range faults {
@@ -365,7 +388,7 @@ func TestDeployOfManualKeepsTheSetWhateverTheZoneHolds(t *testing.T) {
 // other DNS setting in its environment, whatever the stored values are.
 func TestMainStackGivesCaddyNoDNSSetting(t *testing.T) {
 	t.Parallel()
-	for _, record := range recordsOfRules {
+	for _, record := range wordVariables[recordName] {
 		t.Run(record, func(t *testing.T) {
 			t.Parallel()
 			st := realDNSStage(t, record, "leakzone.example", "site.leakzone.example")

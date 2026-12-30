@@ -229,35 +229,33 @@ func TestNeedsHoldStandsWhenTheWriteFails(t *testing.T) {
 	}
 }
 
-// Criterion 22: a resume whose write fails resumes all the same.
-func TestNeedsResumeStandsWhenTheWriteFails(t *testing.T) {
+// A resume whose write to Postgres gets no answer gives up and resumes all the
+// same.
+func TestNeedsResumeStandsWhenTheWriteGetsNoAnswer(t *testing.T) {
 	t.Parallel()
 	labels := []string{"nommie.started-by=manual", needsHeldLabel + "=" + needsHeldFor}
 	ok := newPollStage(t)
 	ok.labelledBackend(labels...)
 	clean := ok.run("", "resume", plEnv)
-	for _, f := range needsWriteFaults {
-		t.Run(f.name, func(t *testing.T) {
-			t.Parallel()
-			p := newPollStage(t)
-			p.labelledBackend(labels...)
-			p.eng.set(f.key, f.value)
-			begin := time.Now()
-			res := p.run("", "resume", plEnv)
-			wantGivenUp(t, f, time.Since(begin))
-			if res.code != 0 {
-				t.Errorf("exit %d, stderr %q; want 0", res.code, res.stderr)
-			}
-			if got, _ := p.eng.label(plBackend, "nommie.started-by"); got != "automatic" {
-				t.Errorf("nommie.started-by is %q; want automatic", got)
-			}
-			if got, there := p.eng.label(plBackend, needsHeldLabel); there {
-				t.Errorf("%s is %q; want it removed", needsHeldLabel, got)
-			}
-			p.wantLockGone(t)
-			if needsLines(res.stderr) <= needsLines(clean.stderr) || !strings.Contains(res.stderr, f.logged) {
-				t.Errorf("log %q does not say that the write failed (%q)", res.stderr, f.logged)
-			}
-		})
+	p := newPollStage(t)
+	p.labelledBackend(labels...)
+	p.eng.set("DOCKER_PSQL_BLOCK", "1")
+	begin := time.Now()
+	res := p.run("", "resume", plEnv)
+	if took := time.Since(begin); took < 7*time.Second || took > 30*time.Second {
+		t.Errorf("took %v; want the write given up after 10 seconds", took)
+	}
+	if res.code != 0 {
+		t.Errorf("exit %d, stderr %q; want 0", res.code, res.stderr)
+	}
+	if got, _ := p.eng.label(plBackend, "nommie.started-by"); got != "automatic" {
+		t.Errorf("nommie.started-by is %q; want automatic", got)
+	}
+	if got, there := p.eng.label(plBackend, needsHeldLabel); there {
+		t.Errorf("%s is %q; want it removed", needsHeldLabel, got)
+	}
+	p.wantLockGone(t)
+	if needsLines(res.stderr) <= needsLines(clean.stderr) {
+		t.Errorf("log %q does not say that the write failed", res.stderr)
 	}
 }

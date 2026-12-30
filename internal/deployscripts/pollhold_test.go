@@ -17,7 +17,7 @@ const (
 	needsHeldLabel = "nommie.held-for"
 	needsReason    = "SITE_BACKENDS is missing; the secret google_client_secret is missing"
 	needsHeldFor   = "v2027.3.1 needs: " + needsReason
-	needsTodayHeld = "held: staging was deployed by a person; deploy/scripts/resume lifts the hold"
+	needsTodayHeld = "held: staging was deployed by a person; the deployer's resume lifts the hold"
 )
 
 var needsOut = []string{"SITE_BACKENDS is missing", "the secret google_client_secret is missing"}

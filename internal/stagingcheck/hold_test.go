@@ -38,13 +38,13 @@ func TestDeployLockAndHold(t *testing.T) {
 	waitForConfig(t, lock, 60*time.Second)
 	idWhileRunning := strings.TrimSpace(mustDocker(t, "config", "inspect", lock, "--format", "{{.ID}}"))
 
-	// Another deploy is refused as busy, with both ways to clear the lock, and
+	// Another deploy is refused as busy, with the way to clear the lock, and
 	// leaves the lock it was refused by.
 	out, err := runDeployer(t, 60*time.Second, nil, "up", "local")
 	if err == nil {
 		t.Errorf("a second deploy was not refused while one runs:\n%s", out)
 	}
-	for _, want := range []string{"busy", "deploy/scripts/lock clear local", "unlock local"} {
+	for _, want := range []string{"busy", "unlock local"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the refusal does not mention %q:\n%s", want, out)
 		}
