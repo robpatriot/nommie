@@ -54,7 +54,7 @@ func TestDeployLockAndHold(t *testing.T) {
 	}
 
 	// The running deploy ends, and its lock with it.
-	out, err = running.wait()
+	out, err = running.wait(5 * time.Minute)
 	if err != nil {
 		t.Fatalf("the deploy that ran in the background: %v\n%s", err, out)
 	}

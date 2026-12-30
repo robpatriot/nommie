@@ -4,9 +4,8 @@ package stagingcheck
 
 import (
 	"bytes"
-	"context"
+	"fmt"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -52,7 +51,88 @@ func runDeployer(t *testing.T, limit time.Duration, extraEnv []string, command .
 // runDeployerAs is runDeployer with the deployer's image started under
 // another name.
 func runDeployerAs(image string, limit time.Duration, extraEnv []string, command ...string) (string, error) {
-	return docker(limit, deployerArgsFor(image, []string{"--rm"}, extraEnv, command...)...)
+	r, err := startDeployer(image, nil, extraEnv, command...)
+	if err != nil {
+		return "", err
+	}
+	return r.wait(limit)
+}
+
+// deployerRun is a container of the deployer's image, started and attached
+// to. Killing the docker command would leave its container running, so it is
+// ended by stop.
+type deployerRun struct {
+	name  string
+	next  string // the container an `up` with a version hands over to
+	out   bytes.Buffer
+	ended chan struct{}
+	err   error // set once ended is closed
+}
+
+// startDeployer starts the deployer's image with a command and does not wait
+// for it. flags are further flags of `docker run`.
+func startDeployer(image string, flags, extraEnv []string, command ...string) (*deployerRun, error) {
+	suffix, err := randomHex(4)
+	if err != nil {
+		return nil, err
+	}
+	r := &deployerRun{name: "nommie-check-deployer-" + suffix, ended: make(chan struct{})}
+	if len(command) > 2 && command[0] == "up" {
+		r.next = "nommie-" + command[1] + "-up"
+	}
+	flags = append([]string{"--rm", "--name", r.name}, flags...)
+	cmd := exec.Command("docker", deployerArgsFor(image, flags, extraEnv, command...)...)
+	cmd.Stdout, cmd.Stderr = &r.out, &r.out
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	go func() {
+		r.err = cmd.Wait()
+		close(r.ended)
+	}()
+	return r, nil
+}
+
+// wait returns what the container printed and how it ended. One that has not
+// ended within the limit is stopped, and that is the error.
+func (r *deployerRun) wait(limit time.Duration) (string, error) {
+	select {
+	case <-r.ended:
+		return r.out.String(), r.err
+	case <-time.After(limit):
+		if err := r.stop(); err != nil {
+			return "", fmt.Errorf("the deployer passed its limit of %s: %w", limit, err)
+		}
+		return r.out.String(), fmt.Errorf("the deployer passed its limit of %s and was stopped", limit)
+	}
+}
+
+// stop ends the container, if it still runs, and the one it handed over to.
+// Each has 30 seconds to release the deploy's lock before Docker kills it. The
+// container may not have been made yet, so the stop is repeated.
+func (r *deployerRun) stop() error {
+	select {
+	case <-r.ended:
+		return nil
+	default:
+	}
+	var out string
+	var err error
+	for deadline := time.Now().Add(time.Minute); ; {
+		out, err = docker(time.Minute, "stop", "-t", "30", r.name)
+		if r.next != "" {
+			// Usually gone by now: the first passes the signal on and waits.
+			_, _ = docker(time.Minute, "stop", "-t", "30", r.next)
+		}
+		select {
+		case <-r.ended:
+			return nil
+		case <-time.After(200 * time.Millisecond):
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("stopping the container %s: %v\n%s", r.name, err, out)
+		}
+	}
 }
 
 // configExists says whether a config of exactly this name is in the swarm.
@@ -124,43 +204,19 @@ func requireSameTasks(t *testing.T, before, after map[string][]string, what stri
 	}
 }
 
-// runningDeploy is a deploy started in the background.
-type runningDeploy struct {
-	out    *bytes.Buffer
-	done   chan error
-	cancel context.CancelFunc
-}
-
-// startDeploy starts deploy/scripts/deploy local, as up does, with the tag
-// the backend runs and two backends, and does not wait for it.
-func startDeploy(t *testing.T, extraEnv ...string) *runningDeploy {
+// startDeploy starts a deploy of local staging, on the tag the backend runs
+// and with two backends, and does not wait for it. It is stopped when the test
+// ends, if it still runs.
+func startDeploy(t *testing.T, extraEnv ...string) *deployerRun {
 	t.Helper()
-	tag := backendTag(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	cmd := exec.CommandContext(ctx, filepath.Join(repoRoot(t), "deploy", "scripts", "deploy"), "local")
-	cmd.Dir = repoRoot(t)
-	cmd.Env = append(cmd.Environ(), "IMAGE_TAG="+tag, "BACKEND_REPLICAS=2")
-	cmd.Env = append(cmd.Env, extraEnv...)
-	cmd.WaitDelay = 5 * time.Second
-	r := &runningDeploy{out: new(bytes.Buffer), done: make(chan error, 1), cancel: cancel}
-	cmd.Stdout, cmd.Stderr = r.out, r.out
-	if err := cmd.Start(); err != nil {
-		cancel()
+	r, err := startDeployer(deployerImage(t), nil, extraEnv, "up", "local")
+	if err != nil {
 		t.Fatal(err)
 	}
-	go func() { r.done <- cmd.Wait() }()
 	t.Cleanup(func() {
-		cancel()
-		if err := <-r.done; err != nil {
-			t.Logf("the deploy started in the background ended with %v", err)
+		if err := r.stop(); err != nil {
+			t.Error(err)
 		}
 	})
 	return r
-}
-
-// wait waits for the deploy to end, and returns its output and result.
-func (r *runningDeploy) wait() (string, error) {
-	err := <-r.done
-	r.done <- err
-	return r.out.String(), err
 }

@@ -68,10 +68,11 @@ release sooner, and the gain ends where the next job to end takes over.
     `docker inspect --format '{{.HostConfig.CpusetCpus}}'`.
 - **A deploy's step times:** `deploy/scripts/deploy` timestamps its log lines.
   To redeploy the running staging,
-  `BACKEND_REPLICAS=2 IMAGE_TAG=<running tag> deploy/scripts/deploy local`.
-  Read the tag from `docker service inspect nommie-local_backend`.
+  `docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -e BACKEND_REPLICAS=2 nommie-deployer:local up local`.
 - **A changed deploy without a rebuild:** `docker tag` the four images
-  under a new tag and deploy that tag. Remove the tags afterwards.
+  under a new tag and deploy that tag, with the scripts of the checkout:
+  `BACKEND_REPLICAS=2 IMAGE_TAG=<new tag> deploy/scripts/deploy local`. The
+  deployer's image deploys its own tag alone. Remove the tags afterwards.
 - **Cold builds:** `scripts/build-images` compiles the Go programs from this
   machine's Go cache. Give it an empty one with `GOCACHE=$(mktemp -d)`; the
   modules stay cached. `docker buildx build --no-cache` covers the rest of an

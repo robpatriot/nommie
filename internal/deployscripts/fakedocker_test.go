@@ -19,7 +19,8 @@ import (
 //
 //	DOCKER_HAVE          images on the host, space separated; `image inspect`
 //	                     succeeds for these alone
-//	                     and for those pulled or run by a service
+//	                     and for those pulled or run by a service. `image ls`
+//	                     of a repository lists its own, in this order
 //	DOCKER_TIMES         image=commit-time pairs, the label nommie.commit-time,
 //	                     100 for an image not named; image= is one with none
 //	DOCKER_SERVES        image=boundary-time,boundary-name,reason, separated by
@@ -125,6 +126,7 @@ import (
 //	                     exists, up to 30s; meanwhile
 //	                     DOCKER_STATE/run.<name>.starting exists
 //
+// `run` of nommie-deployer with `down local` runs the stage's own deployer.
 // `image tag SOURCE TARGET` names an image (engine.imageName), and `image rm`
 // of a name removes it. `stack ls` lists the stacks kept (engine.addStack),
 // and `stack rm` removes one, with the networks kept that were created with its
@@ -475,6 +477,12 @@ case "$verb $noun" in
     printf '%s\n' "$DOCKER_TASK_LOG" >&2
     [ "${DOCKER_LOGS_FAIL:-}" != 1 ] || exit 1
     ;;
+  "image ls")
+    # Of one repository, in the order DOCKER_HAVE names them.
+    for have in ${DOCKER_HAVE:-}; do
+      if [ "${have%%:*}" = "$3" ]; then echo "$have"; fi
+    done
+    ;;
   "image inspect")
     # label_of PAIRS DEFAULT prints the value PAIRS gives the image.
     label_of() {
@@ -673,6 +681,12 @@ case "$verb $noun" in
         if [ "$code" = 3 ]; then printf '%s\n' "${DOCKER_CHECK_OUT:-}"; fi
         if [ "$code" != 0 ]; then printf '%s\n' "${DOCKER_CHECK_ERR:-}" >&2; fi
         exit "$code"
+        ;;
+      # A take-down of local staging runs the stage's own deployer, with only
+      # the variables that -e names. LOCK_ID is the one it reads.
+      *" nommie-deployer:"+([^ ])" down local ")
+        [[ " $* " == *" -e LOCK_ID "* ]] || unset LOCK_ID
+        exec "$PWD/deploy/scripts/deployer" down local
         ;;
       *" ask-site "*)
         echo "ASK-SITE-RUNNING"

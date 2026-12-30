@@ -85,29 +85,28 @@ func TestDeployWithFailingMigrationLeavesBackends(t *testing.T) {
 		t.Fatalf("next ordinary deploy: %v\n%s", err, out)
 	}
 	if got := holdOf(t); got != "manual" {
-		t.Errorf("the label is %q after a deploy by the script that said nothing, want manual", got)
+		t.Errorf("the label is %q after a deploy that said nothing, want manual", got)
 	}
 	restored = true
 	requireTwoBackends(t)
 }
 
-// deployCopy is a copy of deploy/ whose Caddyfile change has rewritten.
-func deployCopy(t *testing.T, change func(caddyfile string) string) string {
+// changedCaddyfile writes the checkout's Caddyfile, as change has rewritten
+// it, to a file of the test's own.
+func changedCaddyfile(t *testing.T, change func(caddyfile string) string) string {
 	t.Helper()
-	folder := t.TempDir()
-	copyDir(t, filepath.Join(repoRoot(t), "deploy"), folder)
-	caddyfile := filepath.Join(folder, "Caddyfile")
-	body, err := os.ReadFile(caddyfile)
+	body, err := os.ReadFile(filepath.Join(repoRoot(t), "deploy", "Caddyfile"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(caddyfile, []byte(change(string(body))), 0o644); err != nil {
+	path := filepath.Join(t.TempDir(), "Caddyfile")
+	if err := os.WriteFile(path, []byte(change(string(body))), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return folder
+	return path
 }
 
-// restoreAfter deploys from deploy/ when the test ends, unless it ends
+// restoreAfter makes an ordinary deploy when the test ends, unless it ends
 // having passed and *unchanged says that it left the environment as an
 // ordinary deploy does.
 func restoreAfter(t *testing.T, unchanged *bool) {
@@ -192,7 +191,7 @@ func (w *pageWatch) end() {
 func TestDeployWithBrokenCaddyfileFails(t *testing.T) {
 	unchanged := false
 	restoreAfter(t, &unchanged)
-	folder := deployCopy(t, func(caddyfile string) string { return caddyfile + "\nnot a directive {\n" })
+	caddyfile := changedCaddyfile(t, func(caddyfile string) string { return caddyfile + "\nnot a directive {\n" })
 
 	caddyBefore := sortedTasks(t, caddyService)
 	backendsBefore := sortedTasks(t, backendService)
@@ -200,7 +199,7 @@ func TestDeployWithBrokenCaddyfileFails(t *testing.T) {
 	currentBefore := caddyCurrent(t)
 
 	watch := watchPage(t)
-	out, elapsed, err := deployFrom(t, folder, 90*time.Second)
+	out, elapsed, err := deployWithCaddyfile(t, caddyfile, 90*time.Second)
 	watch.end()
 	var exitErr *exec.ExitError
 	if !errors.As(err, &exitErr) || exitErr.ExitCode() == 0 {
@@ -258,12 +257,12 @@ func TestDeployWithBrokenCaddyfileFails(t *testing.T) {
 // A deploy of a Caddyfile that Caddy accepts reloads Caddy without
 // replacing its task, and the site answers as the new Caddyfile says.
 func TestDeployWithNewCaddyfileReloadsCaddy(t *testing.T) {
-	// The new Caddyfile stays until a deploy from deploy/ replaces it.
+	// The new Caddyfile stays until an ordinary deploy replaces it.
 	unchanged := false
 	restoreAfter(t, &unchanged)
 	value := rand.Text()
 	const site = "{$SITE_ADDRESS} {\n"
-	folder := deployCopy(t, func(caddyfile string) string {
+	caddyfile := changedCaddyfile(t, func(caddyfile string) string {
 		if !strings.Contains(caddyfile, site) {
 			t.Fatalf("the Caddyfile has no line %q to add a header under", strings.TrimSpace(site))
 		}
@@ -272,7 +271,7 @@ func TestDeployWithNewCaddyfileReloadsCaddy(t *testing.T) {
 	caddyBefore := sortedTasks(t, caddyService)
 	tag := backendTag(t)
 
-	if out, _, err := deployFrom(t, folder, 5*time.Minute); err != nil {
+	if out, _, err := deployWithCaddyfile(t, caddyfile, 5*time.Minute); err != nil {
 		t.Fatalf("deploy of the changed Caddyfile: %v\n%s", err, out)
 	}
 

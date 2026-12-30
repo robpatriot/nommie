@@ -398,6 +398,7 @@ func TestStagingWithTheCallerHoldingIsNotRefused(t *testing.T) {
 			t.Parallel()
 			st := downStage(t)
 			installFromScripts(t, st.root, "staging")
+			st.eng.set("DOCKER_HAVE", "nommie-deployer:built")
 			for _, name := range threeStacks("local") {
 				st.eng.addStack(name)
 			}
@@ -447,6 +448,7 @@ func TestStagingCommandHoldsTheRunLockThroughout(t *testing.T) {
 			t.Parallel()
 			st := newStage(t)
 			installFromScripts(t, st.root, "staging")
+			st.eng.set("DOCKER_HAVE", "nommie-deployer:built")
 			installTestScript(t, st)
 			from := time.Now()
 			var b *blockedRun
@@ -588,6 +590,7 @@ func TestStagesUseARunLockOfTheirOwn(t *testing.T) {
 	t.Parallel()
 	st := downStage(t)
 	installFromScripts(t, st.root, "staging")
+	st.eng.set("DOCKER_HAVE", "nommie-deployer:built")
 	var path string
 	for _, kv := range st.env() {
 		if v, ok := strings.CutPrefix(kv, "STAGING_RUN_LOCK="); ok {
