@@ -12,7 +12,7 @@
 # name: <registry>/nommie-deployer:<version>. With DOCKER_HOST=ssh://<host>
 # the socket mounted is that host's own.
 #
-# resume, unlock, check, values and status are answered by the program
+# resume, unlock, check, values, status and poll are answered by the program
 # /deploy/deployer (cmd/deployer), and the others by the scripts beside this
 # one, which ask it for the rules they share.
 #
@@ -57,7 +57,8 @@
 #                        the stored values with what the next deploy changes
 #   poll <environment> [--once]
 #                        deploy each new version the environment accepts
-#                        (deploy/scripts/poll): what the poller's service runs.
+#                        (internal/deployer/poller): what the poller's
+#                        service runs.
 #                        --once looks once and exits
 #   monitoring <environment> up|down|logs ...
 #                        start, stop or read the environment's monitoring
@@ -66,8 +67,8 @@
 #
 # BACKEND_REPLICAS, DEPLOY_STARTED_BY, REGISTRY_USER and REGISTRY_PASSWORD
 # are read as deploy/scripts/deploy and deploy/scripts/pull-images read
-# them, and ACCEPTS, POLL_INTERVAL and CHECK_TIMEOUT as deploy/scripts/poll reads them,
-# passed with -e. BACKEND_REPLICAS counts for local staging alone. up with a
+# them, and ACCEPTS, POLL_INTERVAL and CHECK_TIMEOUT as the program's poll
+# reads them (internal/deployer/commands.go), passed with -e. BACKEND_REPLICAS counts for local staging alone. up with a
 # version passes on those of the four that are set, and no other, by name
 # alone, so that no value shows in the command's arguments.
 #
@@ -248,8 +249,8 @@ case $command in
     ;;
   poll)
     [ ${#args[@]} -eq 2 ] || usage_error
-    if [ $once -eq 1 ]; then exec scripts/poll "${args[1]}" --once; fi
-    exec scripts/poll "${args[1]}"
+    if [ $once -eq 1 ]; then exec ./deployer poll "${args[1]}" --once; fi
+    exec ./deployer poll "${args[1]}"
     ;;
   ask-site)
     # For deploy/scripts/deploy alone: its last check, run in a container of

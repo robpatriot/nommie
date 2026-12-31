@@ -109,15 +109,16 @@ func withLimit(ctx context.Context, limit time.Duration) (context.Context, conte
 
 func oneLine(text string) string { return strings.Join(strings.Fields(text), " ") }
 
-// ImageRecord reads the record that a backend's or a deployer's image carries
-// in its labels, under the tag given. An image that is not on the host, or
-// that carries none that is whole, has none: its callers refuse one.
-func ImageRecord(ctx context.Context, client *docker.Client, image, tag string) (schema.Record, bool) {
-	labels, err := client.ImageLabels(ctx, image)
-	if err != nil {
-		return schema.Record{}, false
-	}
+// ImageLabels reads the labels of an image on the host.
+func (e *Environment) ImageLabels(ctx context.Context, image string) (map[string]string, error) {
+	return e.docker.ImageLabels(ctx, image)
+}
+
+// BuildRecord reads the schema record that a backend's or a deployer's image
+// carries in its labels, under the tag given. It reports false when they hold
+// none that is whole.
+func BuildRecord(labels map[string]string, tag string) (schema.Record, bool) {
 	return schema.ParseRecord(strings.Join([]string{
-		tag, labels["nommie.commit-time"], labels["nommie.serves-from"], labels["nommie.tags-as-held"],
+		tag, labels[CommitTime], labels["nommie.serves-from"], labels["nommie.tags-as-held"],
 	}, " "))
 }

@@ -19,8 +19,8 @@ Every task on a public environment, with what to type, is in
 `docs/operator-guide.md`. This document is how every environment is built
 and deployed. What a public environment adds is described where it is done:
 its values in `deploy/public.env.example`, the deployer in
-`deploy/scripts/deployer`, polling in `deploy/scripts/poll`, and publishing
-in `scripts/publish-images` and `scripts/publish-version`.
+`deploy/scripts/deployer`, polling in `internal/deployer/poller`, and
+publishing in `scripts/publish-images` and `scripts/publish-version`.
 
 Each script's header says what it does and how it is run; the stack files,
 `deploy/Caddyfile` and the Dockerfiles carry the reasons for what they set.
@@ -203,10 +203,11 @@ its limit, so it slows down before that.
   is ended. Postgres then ends every other connection, recovers from its log
   and serves again, all in the same container. Calls fail for some seconds;
   no move that was committed is lost.
-- **The poller:** normally the command it is running is ended. The poller logs
-  that the look failed and looks again at the next. Swarm starts another only
-  when the script itself is ended. A deploy it started goes on, in a container
-  of its own.
+- **The poller:** either the `docker` command it is running is ended, and the
+  look that failed is logged and followed by the next, or the poller itself
+  is, and Swarm starts another. One ended while it holds the environment's lock
+  leaves it taken, until the deployer's `unlock`. A deploy it started goes on,
+  in a container of its own.
 - **A job:** it fails, and the deploy stops there. A failed migration leaves
   the backends as they were, and a failed publish step the page before.
 

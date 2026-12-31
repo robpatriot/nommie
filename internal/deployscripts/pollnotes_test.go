@@ -1,7 +1,6 @@
 package deployscripts_test
 
 import (
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,28 +37,8 @@ func TestPollWhenTheStartFailsAndTheContainerRuns(t *testing.T) {
 	p.wantNothing(t, before, p.look("releases"), "already started", "v2027.3.1")
 }
 
-// A failed start with the container still created, when its removal fails too:
-// the record is still removed, and the next look deploys the version.
-func TestPollWhenTheStartFailsAndTheContainerCannotBeRemoved(t *testing.T) {
-	t.Parallel()
-	p := newPollStage(t)
-	p.eng.set("DOCKER_START_FAIL", "1")
-	p.eng.set("DOCKER_FAIL", "rm:"+plContainer)
-	res := p.look("releases")
-	if res.code != 0 {
-		t.Errorf("exit %d, stderr %q; want 0", res.code, res.stderr)
-	}
-	if record, ok := p.eng.config(plRecord); ok {
-		t.Errorf("record %q kept; want it removed", record)
-	}
-
-	p.eng.set("DOCKER_START_FAIL", "")
-	p.eng.set("DOCKER_FAIL", "")
-	p.wantStarted(t, p.look("releases"), "v2027.3.1")
-}
-
 // A stop signal that arrives while the record is being written is held until
-// the start is done, and the script then ends.
+// the start is done, and the program then ends.
 func TestPollHoldsASignalUntilTheStartIsDone(t *testing.T) {
 	t.Parallel()
 	p := newPollStage(t)
@@ -78,7 +57,7 @@ func TestPollHoldsASignalUntilTheStartIsDone(t *testing.T) {
 	select {
 	case <-b.done:
 	case <-time.After(5 * time.Second):
-		t.Fatalf("the script did not end after the start was done; log %q", b.log())
+		t.Fatalf("the program did not end after the start was done; log %q", b.log())
 	}
 	c, ok := p.eng.containerOf(plContainer)
 	if !ok || c.Status != "running" {
@@ -112,132 +91,6 @@ func TestPollWhenTheStartFailsAndNothingRan(t *testing.T) {
 
 	p.eng.set("DOCKER_START_FAIL", "")
 	p.wantStarted(t, p.look("releases"), "v2027.3.1")
-}
-
-// Looks that find the backend running the highest version do not pull or run
-// the deployer again; once the backend's image changes, the next look deploys.
-func TestPollLoopDoesNotPullAgainWhileNothingChanges(t *testing.T) {
-	t.Parallel()
-	p := newPollStage(t)
-	p.backend("commit1", "automatic", 1)
-	b := p.startPoll(t, "ACCEPTS=releases", "POLL_INTERVAL=1")
-	if !waitFor(10*time.Second, func() bool { return p.backendListings() >= 4 }) {
-		t.Fatalf("only %d looks in ten seconds; log %q", p.backendListings(), b.log())
-	}
-	if pulls := p.eng.calls("pull "); len(pulls) != 1 {
-		t.Errorf("pulls %v over four looks; want one", pulls)
-	}
-	if runs := p.eng.calls("run "); len(runs) != 1 {
-		t.Errorf("runs %v over four looks; want one", runs)
-	}
-
-	p.backend("run9", "automatic", 1)
-	if !waitFor(10*time.Second, func() bool { return len(p.eng.calls("start ")) == 1 }) {
-		t.Errorf("the backend's image changed and no deploy was started; log %q", b.log())
-	}
-	if _, ended := b.stop(2 * time.Second); !ended {
-		t.Error("the script did not end after SIGTERM")
-	}
-}
-
-// POLL_INTERVAL and LIST_TAGS_PAGE are numbers above 0.
-func TestPollRefusesABadInterval(t *testing.T) {
-	t.Parallel()
-	for _, bad := range []string{"0", "-1", "x", "1.5", "1x", " 5"} {
-		t.Run(bad, func(t *testing.T) {
-			p := newPollStage(t)
-			res := p.look("releases", "POLL_INTERVAL="+bad)
-			if res.code != 2 {
-				t.Errorf("exit %d, stderr %q; want 2", res.code, res.stderr)
-			}
-			if calls := p.eng.calls(""); len(calls) != 0 {
-				t.Errorf("docker was asked %v before the refusal", calls)
-			}
-			if n := p.reg.asked(); n != 0 {
-				t.Errorf("the registry was asked %d times", n)
-			}
-		})
-	}
-	t.Run("empty is the default", func(t *testing.T) {
-		p := newPollStage(t)
-		p.backend("run0", "manual", 1)
-		before := p.state()
-		p.wantNothing(t, before, p.look("releases", "POLL_INTERVAL="), "held")
-	})
-}
-
-const backendTags = "owner/nommie-backend"
-
-// lister runs the program's tags.
-type lister struct{ program, home string }
-
-func newLister(tb testing.TB) *lister {
-	tb.Helper()
-	return &lister{program: installProgram(tb, tb.TempDir()), home: tb.TempDir()}
-}
-
-func (l *lister) list(image string, extraEnv ...string) result {
-	return run(l.home, baseEnv(l.home, extraEnv...), "", l.program, "tags", image)
-}
-
-// wantWord checks the whole failure: no tags on standard output, exit 1, and
-// one word first on standard error.
-func wantListFailure(t *testing.T, res result, word string) {
-	t.Helper()
-	if res.stdout != "" {
-		t.Errorf("stdout %q; want nothing", res.stdout)
-	}
-	if res.code != 1 {
-		t.Errorf("exit %d, stderr %q; want 1", res.code, res.stderr)
-	}
-	first, _, _ := strings.Cut(res.stderr, "\n")
-	if strings.TrimSpace(first) != word {
-		t.Errorf("first line of stderr %q; want %q (stderr %q)", first, word, res.stderr)
-	}
-}
-
-func TestListTagsRefusesABadPage(t *testing.T) {
-	t.Parallel()
-	l := newLister(t)
-	for _, bad := range []string{"0", "-1", "x", "1.5"} {
-		t.Run(bad, func(t *testing.T) {
-			reg := newFakeRegistry(t)
-			reg.setTags(backendTags, "a", "b")
-			res := l.list(hostOf(reg.srv)+"/"+backendTags, "LIST_TAGS_PAGE="+bad)
-			if res.code != 2 || res.stdout != "" {
-				t.Errorf("exit %d, stdout %q, stderr %q; want 2 and nothing", res.code, res.stdout, res.stderr)
-			}
-			if n := reg.asked(); n != 0 {
-				t.Errorf("the registry was asked %d times", n)
-			}
-		})
-	}
-}
-
-// A Link to another host is not followed: the list is unknown. A null list is
-// an empty one.
-func TestListTagsLinkAndNullBody(t *testing.T) {
-	t.Parallel()
-	l := newLister(t)
-	t.Run("a next page at another host", func(t *testing.T) {
-		other := serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(`{"name":"x","tags":["z"]}`))
-		}))
-		srv := serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Link", `<`+other.URL+`/v2/`+backendTags+`/tags/list?n=2&last=b>; rel="next"`)
-			_, _ = w.Write([]byte(`{"name":"x","tags":["a","b"]}`))
-		}))
-		wantListFailure(t, l.list(hostOf(srv)+"/"+backendTags), "unknown")
-	})
-	t.Run("tags null", func(t *testing.T) {
-		srv := serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(`{"name":"x","tags":null}`))
-		}))
-		res := l.list(hostOf(srv) + "/" + backendTags)
-		if res.code != 0 || res.stdout != "" {
-			t.Errorf("exit %d, stdout %q, stderr %q; want 0 and nothing", res.code, res.stdout, res.stderr)
-		}
-	})
 }
 
 // statusLines reads the name: value lines of the status.

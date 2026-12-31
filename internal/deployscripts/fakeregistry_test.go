@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -24,21 +23,20 @@ import (
 //
 // It also lists an image's tags (setTags), in pages of the size asked for
 // with n, in the order set, with a Link header to the next page, as GHCR
-// does. failPage makes a page of the list answer with a status instead.
+// does.
 type fakeRegistry struct {
 	srv *httptest.Server
 
-	mu         sync.Mutex
-	status     map[string]int
-	tagged     string
-	requests   int
-	tags       map[string][]string
-	pageStatus map[int]int
+	mu       sync.Mutex
+	status   map[string]int
+	tagged   string
+	requests int
+	tags     map[string][]string
 }
 
 func newFakeRegistry(t *testing.T) *fakeRegistry {
 	t.Helper()
-	f := &fakeRegistry{status: map[string]int{}, tags: map[string][]string{}, pageStatus: map[int]int{}}
+	f := &fakeRegistry{status: map[string]int{}, tags: map[string][]string{}}
 	f.srv = serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		f.requests++
@@ -109,7 +107,6 @@ func (f *fakeRegistry) listTags(w http.ResponseWriter, r *http.Request, name str
 	f.mu.Lock()
 	all, known := f.tags[name]
 	all = append([]string(nil), all...)
-	pageStatus := maps.Clone(f.pageStatus)
 	f.mu.Unlock()
 	if !known {
 		w.WriteHeader(http.StatusNotFound)
@@ -125,14 +122,6 @@ func (f *fakeRegistry) listTags(w http.ResponseWriter, r *http.Request, name str
 		if v, err := strconv.Atoi(q); err == nil && v > 0 {
 			n = v
 		}
-	}
-	page := 1
-	if n > 0 {
-		page = start/n + 1
-	}
-	if status, ok := pageStatus[page]; ok {
-		w.WriteHeader(status)
-		return
 	}
 	end := min(start+n, len(all))
 	if end < len(all) {
@@ -153,13 +142,6 @@ func (f *fakeRegistry) setTags(name string, tags ...string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.tags[name] = append([]string(nil), tags...)
-}
-
-// failPage makes a page of every list, counted from 1, answer with a status.
-func (f *fakeRegistry) failPage(page, status int) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.pageStatus[page] = status
 }
 
 func (f *fakeRegistry) set(key string, status int) {

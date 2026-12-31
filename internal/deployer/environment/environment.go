@@ -20,6 +20,7 @@ const (
 	// holds it, and automatic otherwise.
 	StartedBy = "nommie.started-by"
 	Automatic = "automatic"
+	Manual    = "manual"
 	// HeldFor is what a version lacks that the poller held the environment
 	// for.
 	HeldFor = "nommie.held-for"
@@ -30,6 +31,10 @@ const (
 // AutomaticDeploy is the label, on the container of an automatic deploy, of
 // the version it deploys.
 const AutomaticDeploy = "nommie.automatic-deploy"
+
+// CommitTime is the label, on a backend's and a deployer's image, of the time
+// of the commit it was built from, in seconds.
+const CommitTime = "nommie.commit-time"
 
 // Local is the name of local staging, which has no stored values and no
 // registry.
@@ -99,10 +104,29 @@ func (e *Environment) MissingSecrets(ctx context.Context, names []string) ([]str
 	return missing, nil
 }
 
+// BackendService reads the backend service, when there is one.
+func (e *Environment) BackendService(ctx context.Context) (service docker.Service, found bool, err error) {
+	listed, err := e.docker.Services(ctx, e.Backend())
+	if err != nil {
+		return docker.Service{}, false, err
+	}
+	if _, found := listed[e.Backend()]; !found {
+		return docker.Service{}, false, nil
+	}
+	service, err = e.docker.Service(ctx, e.Backend())
+	return service, err == nil, err
+}
+
 // Resume lets the environment deploy by itself again: the backend's label
 // says automatic, and the poller's reason for a hold goes.
 func (e *Environment) Resume(ctx context.Context) error {
-	return e.docker.SetServiceLabel(ctx, e.Backend(), StartedBy, Automatic, HeldFor)
+	return e.docker.SetServiceLabels(ctx, e.Backend(), map[string]string{StartedBy: Automatic}, HeldFor)
+}
+
+// Hold keeps the environment at the version it runs, as a deploy by a person
+// does, and says why. The caller holds the lock.
+func (e *Environment) Hold(ctx context.Context, reason string) error {
+	return e.docker.SetServiceLabels(ctx, e.Backend(), map[string]string{StartedBy: Manual, HeldFor: reason})
 }
 
 // Deployed is the record of a deploy that a config holds.
@@ -117,24 +141,11 @@ func (e *Environment) LastDeployed(ctx context.Context) (record Deployed, found 
 	return Deployed{at, version, tag}, found, err
 }
 
-// LastAutomatic reads the record of the version the poller last started, and
-// has no tag.
-func (e *Environment) LastAutomatic(ctx context.Context) (record Deployed, found bool, err error) {
-	line, found, err := e.record(ctx, e.Stack()+"_automatic-deploy")
-	at, version, _ := strings.Cut(line, " ")
-	return Deployed{At: at, Version: version}, found, err
-}
-
 // record reads the first line of a config. An empty one is no record.
 func (e *Environment) record(ctx context.Context, name string) (line string, found bool, err error) {
 	config, _, err := e.docker.Config(ctx, name)
 	line, _, _ = strings.Cut(string(config.Data), "\n")
 	return line, line != "", err
-}
-
-// AutomaticContainer reads the container of the last automatic deploy.
-func (e *Environment) AutomaticContainer(ctx context.Context) (container docker.Container, found bool, err error) {
-	return e.docker.Container(ctx, e.DeployContainer())
 }
 
 // postgres finds the one running container of the environment's Postgres.

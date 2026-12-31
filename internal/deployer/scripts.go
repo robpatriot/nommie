@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/robpatriot/nommie/internal/deployer/environment"
-	"github.com/robpatriot/nommie/internal/deployer/registry"
 	"github.com/robpatriot/nommie/internal/deployer/schema"
 	"github.com/robpatriot/nommie/internal/deployer/values"
 	"github.com/robpatriot/nommie/internal/deployer/version"
@@ -20,7 +19,6 @@ func scriptCommands() []command {
 	return []command{
 		{name: "version check", params: "<name>", min: 1, max: 1, run: versionCheck},
 		{name: "version highest", params: "candidates|releases [--all]", min: 1, max: 2, run: versionHighest},
-		{name: "tags", params: "<registry>/<name>", min: 1, max: 1, run: tags},
 		{name: "lock take", params: "<environment> <what>", min: 2, max: 2, ofEnvironment: true, uncut: true, run: lockTake},
 		{name: "lock release", params: "<environment> <id>", min: 2, max: 2, ofEnvironment: true, uncut: true, run: lockRelease},
 		{name: "stored-values", params: "<environment>", min: 1, max: 1, ofEnvironment: true, run: storedValues},
@@ -28,7 +26,6 @@ func scriptCommands() []command {
 		{name: "image-record", params: "<image> <tag>", min: 2, max: 2, run: imageRecord},
 		{name: "schema-record", params: "<environment>", min: 1, max: 1, ofEnvironment: true, run: schemaRecord},
 		{name: "serves", params: "<environment> <running> <target> <stored>", min: 4, max: 4, ofEnvironment: true, run: serves},
-		{name: "store-hold", params: "<environment> <version> <reason>", min: 3, max: 3, ofEnvironment: true, run: storeHold},
 	}
 }
 
@@ -60,34 +57,6 @@ func versionHighest(ctx context.Context, c *call) error {
 		}
 	}
 	return c.print(ctx, out.String())
-}
-
-// page is how many tags to ask a registry for at a time.
-func (c *call) page() (int, error) { return c.number("LIST_TAGS_PAGE", 100) }
-
-// tags prints every tag a registry lists for an image. When the list cannot
-// be read, the first line of standard error is one word: denied when the
-// caller was refused, and unknown for anything else.
-func tags(ctx context.Context, c *call) error {
-	image, ok := registry.ParseImage(c.args[0])
-	if !ok {
-		return &ended{exitUsage, "usage: deployer tags <registry>/<name>"}
-	}
-	page, err := c.page()
-	if err != nil {
-		return err
-	}
-	listed, err := registry.Tags(ctx, image, page, c.credentials())
-	var unread *registry.Error
-	switch {
-	case ctx.Err() != nil:
-		return context.Cause(ctx)
-	case errors.As(err, &unread):
-		return &ended{exitFailed, unread.Word() + "\ntags: " + err.Error()}
-	case err != nil:
-		return err
-	}
-	return c.print(ctx, lines(listed))
 }
 
 func lines(texts []string) string {
@@ -168,8 +137,11 @@ func dnsLabel(ctx context.Context, c *call) error {
 	return c.print(ctx, label+"\n")
 }
 
+// imageRecord prints nothing for an image that is not on the host too: the
+// deploy refuses either.
 func imageRecord(ctx context.Context, c *call) error {
-	record, ok := environment.ImageRecord(ctx, c.docker, c.args[0], c.args[1])
+	labels, _ := c.docker.ImageLabels(ctx, c.args[0])
+	record, ok := environment.BuildRecord(labels, c.args[1])
 	if !ok {
 		return nil
 	}
@@ -180,24 +152,16 @@ func imageRecord(ctx context.Context, c *call) error {
 // message of the script that asks.
 func schemaRecord(ctx context.Context, c *call) error {
 	record, found, err := c.environment().SchemaRecord(ctx, recordLimit)
+	if errors.As(err, &signalled{}) {
+		return err
+	}
 	if err != nil {
-		return reasonAlone(err)
+		return &ended{exitFailed, strings.Join(strings.Fields(err.Error()), " ")}
 	}
 	if !found {
 		return nil
 	}
 	return c.print(ctx, record.String()+"\n")
-}
-
-func storeHold(ctx context.Context, c *call) error {
-	return reasonAlone(c.environment().StoreHold(ctx, c.args[1], c.args[2]))
-}
-
-func reasonAlone(err error) error {
-	if err == nil || errors.As(err, &signalled{}) {
-		return err
-	}
-	return &ended{exitFailed, strings.Join(strings.Fields(err.Error()), " ")}
 }
 
 // serves prints "allowed" and then a line for each warning, or the one line

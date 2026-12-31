@@ -85,7 +85,7 @@ const (
 	isEmpty   = "is empty"
 	aName     = "is a DNS name"
 	aZone     = "is a DNS name of two parts or more"
-	interval  = "is a whole number of seconds above 0"
+	interval  = "is a whole number of seconds above 0, of at most nine digits"
 	backends  = "is a whole number above 0"
 )
 
@@ -115,6 +115,7 @@ func TestFaults(t *testing.T) {
 		{"bad accepts", file("SITE_ACCEPTS=Releases"), []fault{quoting("SITE_ACCEPTS", "is candidates or releases", "Releases")}},
 		{"bad record", file("SITE_DNS_RECORD=dynamic "), []fault{quoting("SITE_DNS_RECORD", "is dynamic or manual", "dynamic ")}},
 		{"interval zero", file("SITE_POLL_INTERVAL=0"), []fault{quoting("SITE_POLL_INTERVAL", interval, "0")}},
+		{"interval of ten digits", file("SITE_POLL_INTERVAL=1000000000"), []fault{quoting("SITE_POLL_INTERVAL", interval, "1000000000")}},
 		{"interval with a unit", file("SITE_POLL_INTERVAL=1h"), []fault{quoting("SITE_POLL_INTERVAL", interval, "1h")}},
 		{"backends with a leading zero", file("SITE_BACKENDS=01"), []fault{quoting("SITE_BACKENDS", backends, "01")}},
 		{"host no name", file("SITE_HOST=a b"), []fault{quoting("SITE_HOST", aName, "a b")}},
@@ -217,7 +218,7 @@ func TestFileFaults(t *testing.T) {
 		{"quoted zone", file(`SITE_DNS_ZONE='example.com'`), []string{quote(3, "SITE_DNS_ZONE")}},
 		{"quoted word", file(`SITE_DEPLOYS="poll"`), []string{quote(8, "SITE_DEPLOYS"), `SITE_DEPLOYS is poll or manual, not "poll"`}},
 		{"quoted number", file(`SITE_BACKENDS='2'`), []string{quote(7, "SITE_BACKENDS"), "SITE_BACKENDS is a whole number above 0, not '2'"}},
-		{"bad interval", file("SITE_POLL_INTERVAL=0"), []string{"SITE_POLL_INTERVAL is a whole number of seconds above 0, not 0"}},
+		{"bad interval", file("SITE_POLL_INTERVAL=0"), []string{"SITE_POLL_INTERVAL is a whole number of seconds above 0, of at most nine digits, not 0"}},
 		{"host no name", file("SITE_HOST=a_b"), []string{"line 1: SITE_HOST is a DNS name, not a_b"}},
 		{"zone of one part", file("SITE_DNS_ZONE=zone"), []string{"line 3: SITE_DNS_ZONE is a DNS name of two parts or more, not zone"}},
 		{"host outside the zone", file("SITE_HOST=x.other.test"),

@@ -1,7 +1,7 @@
 # 51. The poller is a service of the main stack; a deploy is a container of its own
 
 Status: accepted, on 2026-12-18; amended on 2026-12-21; amended on 2026-12-22; amended on
-2026-12-28; amended on 2026-12-30
+2026-12-28; amended on 2026-12-30; amended on 2026-12-31
 
 ## Context
 An environment that deploys itself needs something that stays up, looks at
@@ -14,7 +14,7 @@ output, its exit code and Ctrl-C, and `values set` reads standard input.
 
 ## Decision
 - The poller is the service `poller` of the main stack, `deploy/stack.yaml`:
-  the deployed version's deployer image running `deploy/scripts/poll`, with the
+  the deployed version's deployer image running the deployer's `poll`, with the
   host's Docker socket. Every deploy, by a person or automatic, replaces it
   with the backends.
 - It is switched by its replicas: `POLLER_REPLICAS`, which
@@ -36,6 +36,13 @@ output, its exit code and Ctrl-C, and `values set` reads standard input.
   without one, so that an old commit tagged again as a rollback still
   deploys. Any other answer may be a passing fault: nothing starts, and the
   next look asks again.
+- The poller does not ask which commit a version was built from. A higher name
+  for the commit that runs, a second tag on it, is deployed like any other,
+  once: no backend, Caddy or poller is replaced when the stored values are
+  unchanged, the migration and the publish job run again, and the environment
+  shows the new name.
+- Just before it creates the deploy's container, the poller reads the hold and
+  the lock again (record 52).
 - The deploy's wait for the main stack passes over the poller, and a last
   step after the check of the site waits up to 60 seconds for it: the
   deployer is optional, and a poller that does not start must not keep the
@@ -60,6 +67,9 @@ output, its exit code and Ctrl-C, and `values set` reads standard input.
   version's rules.** Those do not know a new variable's.
 - **Recording the version and letting its deploy fail.** A version is never
   started twice, so storing what it lacked would not help.
+- **The commit in a label of the image, to pass over a second name for the
+  commit that runs.** It would be kept only to save that deploy, and versions
+  built before the label would need a rule of their own.
 - **A default for a missing value.** Record 49 has none.
 
 ## Consequences

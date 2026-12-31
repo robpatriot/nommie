@@ -1,8 +1,8 @@
 // Package deployer is the program that answers the deployer's commands
-// status, check, values, resume and unlock, and the questions that the
+// status, check, values, resume, unlock and poll, and the questions that the
 // scripts of deploy/scripts and scripts/ ask of the rules those commands
 // share with them. deploy/scripts/deployer, the entry point of the deployer's
-// image, passes the five commands on to it and describes them.
+// image, passes the six commands on to it and describes them.
 //
 // It works in the folder deploy/, where it reads public.env.example, registry
 // and the stack files. version and lock read no file, and are asked from
@@ -17,7 +17,6 @@ import (
 	"io"
 	"os"
 	"os/signal"
-	"regexp"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -27,10 +26,11 @@ import (
 	"github.com/robpatriot/nommie/internal/deployer/docker"
 	"github.com/robpatriot/nommie/internal/deployer/environment"
 	"github.com/robpatriot/nommie/internal/deployer/registry"
+	"github.com/robpatriot/nommie/internal/deployer/values"
 )
 
 // The exit codes. Those of check are an interface between versions: a poller
-// of another version reads them (deploy/scripts/poll).
+// of another version reads them (package poller).
 const (
 	exitDone   = 0
 	exitFailed = 1
@@ -108,20 +108,22 @@ func (c *call) readAll(ctx context.Context) ([]byte, error) {
 	}
 }
 
-// number reads a setting that is a whole number above 0.
+// number reads a setting that is a whole number above 0, of at most nine
+// digits.
 func (c *call) number(variable string, unset int) (int, error) {
 	text := c.getenv(variable)
 	if text == "" {
 		return unset, nil
 	}
 	n, err := strconv.Atoi(text)
-	if err != nil || !wholeNumber.MatchString(text) {
-		return 0, &ended{exitUsage, fmt.Sprintf("%s: %s is a whole number above 0, not %s", c.name, variable, text)}
+	if err != nil || !values.IsShortNumber(text) {
+		return 0, &ended{exitUsage, fmt.Sprintf("%s: %s is a whole number above 0, of at most nine digits, not %s", c.name, variable, text)}
 	}
 	return n, nil
 }
 
-var wholeNumber = regexp.MustCompile(`^[1-9][0-9]{0,8}$`)
+// page is how many tags to ask a registry for at a time.
+func (c *call) page() (int, error) { return c.number("LIST_TAGS_PAGE", 100) }
 
 func (c *call) credentials() registry.Credentials {
 	return registry.Credentials{User: c.getenv("REGISTRY_USER"), Password: c.getenv("REGISTRY_PASSWORD")}
@@ -288,4 +290,5 @@ func (c *call) readLines(ctx context.Context) ([]string, error) {
 	return out, scanner.Err()
 }
 
+// recordLimit is how long each question for the schema record is given.
 const recordLimit = 10 * time.Second
