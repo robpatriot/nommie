@@ -15,9 +15,13 @@ Docker Compose project, `nommie-<environment>-monitoring`
 
 Monitoring is optional: the site runs the same without it, no deploy touches
 it, and production may run without it. It is updated only when `up` runs
-again. `deploy/scripts/monitoring` says how it is started, stopped and read,
-from a checkout or through the deployer; the Compose file and the
-configuration files carry the reasons for what they set. Nothing signs in to
+again. The deployer's `monitoring` command starts, stops and reads it, and its
+`--help` says how. For a public environment that is
+`deployer monitoring staging up`, with the function of
+`docs/operator-guide.md`. For local staging it is `just monitoring local up`,
+which reads the files of the checkout, so a changed one is tried without
+building an image. The Compose file and the configuration files carry the
+reasons for what they set. Nothing signs in to
 Loki or Prometheus: their networks are their guard
 (`docs/adr/0074-loki-has-no-sign-in-and-its-networks-are-its-guard.md`).
 
@@ -51,22 +55,22 @@ same in every environment, and Grafana's pages cannot change it. One saved in
 Grafana is in that environment's volume alone. To ship one, export it as
 JSON, name its data source by the uid `prometheus` or `loki`, and add it
 beside the one for monitoring in `deploy/monitoring.yaml`,
-`deploy/scripts/monitoring`, `deploy/Dockerfile.deployer.dockerignore` and
+`internal/deployer/monitoring`, `deploy/Dockerfile.deployer.dockerignore` and
 `scripts/check-environments`.
 
 ## Reading logs
 
 ```
-deploy/scripts/monitoring staging logs backend --since=1h
-deploy/scripts/monitoring staging logs '{service="caddy"}' --limit=50
+deployer monitoring staging logs backend --since=1h
+deployer monitoring staging logs '{service="caddy"}' --limit=50
 # one request across every service, by its trace id
-deploy/scripts/monitoring staging logs '{stack="nommie-staging"} |= "<trace id>"'
+deployer monitoring staging logs '{stack="nommie-staging"} |= "<trace id>"'
 # the backends' errors, parsed when queried
-deploy/scripts/monitoring staging logs '{service="backend"} | json | level="ERROR"'
+deployer monitoring staging logs '{service="backend"} | json | level="ERROR"'
 # one task's lines
-deploy/scripts/monitoring staging logs '{service="backend"} | task="nommie-staging_backend.1.<id>"'
+deployer monitoring staging logs '{service="backend"} | task="nommie-staging_backend.1.<id>"'
 # one JSON object a line
-deploy/scripts/monitoring staging logs backend --output=jsonl --include-common-labels
+deployer monitoring staging logs backend --output=jsonl --include-common-labels
 ```
 
 Without `--since` logcli looks back one hour, and without `--limit` it

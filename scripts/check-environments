@@ -58,7 +58,7 @@ export GRAFANA_DATASOURCES=check GRAFANA_DASHBOARDS=check GRAFANA_DASHBOARD_MONI
 export LOKI_CONFIG_HASH=check ALLOY_CONFIG_HASH=check PROMETHEUS_CONFIG_HASH=check
 export GRAFANA_CONFIG_HASH=check GRAFANA_PORT=3003
 for name in postgres loki alloy prometheus grafana; do
-  image=$(scripts/upstream "$name")
+  image=$(go tool deployer upstream "$name" <Dockerfile.upstream)
   export "${name^^}_IMAGE=$image"
 done
 unset MIGRATE_DATABASE_URL DEPLOY_STARTED_BY

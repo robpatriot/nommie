@@ -53,9 +53,24 @@ Commands:
   poll <environment> [--once]
                        deploy each new version the environment accepts: what
                        the poller's service runs. --once looks once and exits
-  monitoring <environment> up|down|logs ...
-                       start, stop or read the environment's monitoring, every
-                       argument passed on unchanged, logcli's flags included
+  monitoring <environment> up
+                       start the environment's monitoring, or update it to
+                       this version's files, and wait until it is ready.
+                       When a container is not, the end of its log is printed
+                       and it is left: down and then up starts afresh.
+                       Grafana is then at http://localhost:<port> on the host
+                       alone, with no sign-in: port 3000 for local, 3001 for
+                       staging, 3002 for production, 3003 for any other.
+                       No deploy starts, updates or waits for monitoring.
+  monitoring <environment> down
+                       remove its containers and networks, keeping its
+                       volumes, so the logs and metrics are there at the
+                       next up
+  monitoring <environment> logs <service>|<LogQL> [logcli flags]
+                       print the lines of a service, such as backend, or of a
+                       LogQL query, an argument that begins with {. All that
+                       follows goes to logcli query unchanged: --since,
+                       --limit, --output=jsonl, --forward, --tail and the rest
 
 Settings, passed with -e:
   BACKEND_REPLICAS     the number of backends, for local staging alone, 1 when

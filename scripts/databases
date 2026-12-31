@@ -63,8 +63,14 @@ EOF
 
 die() { echo "databases: $*" >&2; exit 1; }
 
-POSTGRES_IMAGE=$(deploy/scripts/upstream postgres) || exit 1
-export POSTGRES_IMAGE
+# Asked only for a command that runs Compose: a test run calls this script
+# several times, and `go tool` takes a moment.
+case "${1:-}" in
+  up | recreate | down | create-dev | reset-dev | prune | drop-slug | check-cap | drop-run | sql)
+    POSTGRES_IMAGE=$(go tool deployer upstream postgres <deploy/Dockerfile.upstream) || exit 1
+    export POSTGRES_IMAGE
+    ;;
+esac
 COMPOSE=(docker compose -f dev/compose.yaml)
 
 TEST_PREFIX=nommie_test_

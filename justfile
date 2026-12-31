@@ -1,6 +1,10 @@
 # Development settings come from .env; .env.example lists them.
 set dotenv-load
 
+# So that a recipe can pass "$@" on: {{args}} is pasted into the shell's line,
+# which would split a LogQL query and take its | for a pipe.
+set positional-arguments
+
 # In a worktree the settings are moved to that worktree's own ports and
 # database before a command sees them: scripts/dev-env does it.
 dev := "scripts/dev-env"
@@ -106,3 +110,8 @@ staging-down:
 # Remove local staging's stacks, its data and its secrets.
 staging-reset:
     @scripts/staging reset
+
+# Start, stop or read monitoring. Arguments pass through to the deployer's
+# monitoring: `just monitoring local up`.
+monitoring *args:
+    @go -C deploy tool deployer monitoring "$@"

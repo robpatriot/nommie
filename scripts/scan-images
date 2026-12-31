@@ -42,7 +42,7 @@ caddy_tag=$(printf '%s' "${caddyfile%.}" | sha256sum | cut -c1-12)
 images=()
 for name in backend frontend deployer; do images+=("$registry/nommie-$name:$commit"); done
 images+=("$registry/nommie-caddy:$caddy_tag")
-trivy=$(deploy/scripts/upstream trivy) || exit 2
+trivy=$(go tool deployer upstream trivy <deploy/Dockerfile.upstream) || exit 2
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

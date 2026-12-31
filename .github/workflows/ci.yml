@@ -481,7 +481,7 @@ jobs:
             exit 1
           fi
 
-  # Monitoring (deploy/scripts/monitoring) beside local staging. No other job
+  # Monitoring (docs/monitoring.md) beside local staging. No other job
   # needs it, and it is no required check: monitoring is optional, and a fault
   # in it, such as Docker Hub failing to serve an image, must not block a
   # merge or a publish. It runs only on a push to main that changes code:
@@ -496,14 +496,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Monitoring's images are never cached here. Pulled in the background,
-      # they arrive while local staging starts: monitoring up joins a pull
-      # still running, and pulls again any that failed. Their output is
-      # discarded so that the step does not wait on it.
-      - run: |
-          for name in loki alloy prometheus grafana logcli; do
-            nohup docker pull --quiet "$(deploy/scripts/upstream "$name")" >/dev/null 2>&1 &
-          done
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -517,6 +509,15 @@ jobs:
             ~/.cache/go-build
           key: go-staging-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
           restore-keys: go-staging-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}-
+      # Monitoring's images are never cached here. Pulled in the background,
+      # they arrive while local staging starts: monitoring up joins a pull
+      # still running, and pulls again any that failed. Their output is
+      # discarded so that the step does not wait on it.
+      - run: |
+          for name in loki alloy prometheus grafana logcli; do
+            image=$(go tool deployer upstream "$name" <deploy/Dockerfile.upstream) || continue
+            nohup docker pull --quiet "$image" >/dev/null 2>&1 &
+          done
       - run: docker swarm init --advertise-addr 127.0.0.1 --listen-addr 127.0.0.1:2377 --data-path-addr 127.0.0.1
       # Caddy's image, as the staging-build job keeps it. That job saves it.
       - id: caddy-image

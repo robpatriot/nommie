@@ -47,6 +47,7 @@ func runCheckEnvironmentsWithChanges(t *testing.T, changes map[string]func(strin
 	defer cancel()
 	cmd := exec.CommandContext(ctx, filepath.Join(root, "scripts", "check-environments"))
 	cmd.Dir = root
+	cmd.Env = environWithGo(t)
 	cmd.WaitDelay = 5 * time.Second
 	out, err := cmd.CombinedOutput()
 	return string(out), err

@@ -1,7 +1,6 @@
 // Package stack reads what the commands need to know of a stack file: the
-// secrets it names, and which setting of which service each stored value
-// reaches, and the images the list of outside images
-// names. It reads the form the files of deploy/ are written in, and not
+// secrets it names, which setting of which service each stored value reaches,
+// and the images the list of outside images names. It reads the form the files of deploy/ are written in, and not
 // YAML at large.
 package stack
 
@@ -85,8 +84,7 @@ func Settings(file string) map[string]Setting {
 }
 
 // Upstream finds the image, with its tag and digest, that the text of
-// Dockerfile.upstream gives a name. The script deploy/scripts/upstream reads the
-// same list.
+// Dockerfile.upstream gives a name.
 func Upstream(list, name string) (image string, found bool) {
 	for line := range strings.Lines(list) {
 		fields := strings.Fields(line)

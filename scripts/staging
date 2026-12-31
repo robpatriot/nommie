@@ -12,7 +12,7 @@
 #                           nommie-deployer:local it gave its deployer's
 #                           image
 #
-# None of them touches monitoring (deploy/scripts/monitoring).
+# None of them touches monitoring (`just monitoring`).
 #
 # The site is deployed and taken down by the deployer's image, run as a host
 # runs it (cmd/deployer), so that local staging tests the path a

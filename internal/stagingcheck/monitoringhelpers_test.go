@@ -20,6 +20,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/robpatriot/nommie/internal/deployer/stack"
 )
 
 const (
@@ -47,18 +49,33 @@ var monVolumes = []string{
 	monProject + "_prometheus-data", monProject + "_grafana-data",
 }
 
-// TestMain leaves local staging as it found it: monitoring stopped and its
-// volumes removed, so that a later run starts from nothing.
-func TestMain(m *testing.M) {
-	code := m.Run()
-	root, err := filepath.Abs("../..")
-	if err == nil {
-		cmd := exec.Command(filepath.Join(root, "deploy", "scripts", "monitoring"), "local", "down")
-		cmd.WaitDelay = 5 * time.Second
-		_, _ = cmd.CombinedOutput()
+// monProgram is the deployer's program, which TestMain compiles.
+var monProgram string
+
+// TestMain compiles the deployer's program once: `go tool` cannot serve a test
+// that changes a copy of deploy/, which is outside the module. It leaves local
+// staging as it found it: monitoring stopped and its volumes removed, so that a
+// later run starts from nothing.
+func TestMain(m *testing.M) { os.Exit(runMonitoringTests(m)) }
+
+func runMonitoringTests(m *testing.M) int {
+	dir, err := os.MkdirTemp("", "nommie-deployer-")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
 	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	monProgram = filepath.Join(dir, "deployer")
+	if out, err := exec.Command("go", "build", "-o", monProgram, "../../cmd/deployer").CombinedOutput(); err != nil {
+		fmt.Fprintf(os.Stderr, "compiling the deployer: %v\n%s", err, out)
+		return 1
+	}
+	code := m.Run()
+	cmd := exec.Command(monProgram, "monitoring", "local", "down")
+	cmd.WaitDelay = 5 * time.Second
+	_, _ = cmd.CombinedOutput()
 	_, _ = docker(time.Minute, append([]string{"volume", "rm"}, monVolumes...)...)
-	os.Exit(code)
+	return code
 }
 
 type monResult struct {
@@ -68,21 +85,20 @@ type monResult struct {
 
 func (r monResult) all() string { return r.stdout + r.stderr }
 
-// runMonitoring runs deploy/scripts/monitoring with the arguments, within the
+// runMonitoring runs the deployer's monitoring with the arguments, within the
 // limit. code is -1 when the command could not run or was cut off.
 func runMonitoring(t *testing.T, limit time.Duration, args ...string) monResult {
 	t.Helper()
 	return runMonitoringIn(t, filepath.Join(repoRoot(t), "deploy"), limit, args...)
 }
 
-// runMonitoringIn is runMonitoring for the command and files in the given
-// folder, which is a copy of deploy/ when a test changes a file.
+// runMonitoringIn is runMonitoring with the files in the given folder, which is a copy of deploy/ when a test changes a file.
 func runMonitoringIn(t *testing.T, folder string, limit time.Duration, args ...string) monResult {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(folder, "scripts", "monitoring"), args...)
-	cmd.Dir = repoRoot(t)
+	cmd := exec.CommandContext(ctx, monProgram, append([]string{"monitoring"}, args...)...)
+	cmd.Dir = folder
 	var out, errOut bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	cmd.WaitDelay = 5 * time.Second
@@ -104,7 +120,7 @@ func monUp(t *testing.T) {
 	t.Helper()
 	r := runMonitoring(t, 5*time.Minute, "local", "up")
 	if r.code != 0 {
-		t.Fatalf("deploy/scripts/monitoring local up exited %d:\n%s", r.code, r.all())
+		t.Fatalf("monitoring local up exited %d:\n%s", r.code, r.all())
 	}
 }
 
@@ -112,7 +128,7 @@ func monDown(t *testing.T) {
 	t.Helper()
 	r := runMonitoring(t, 3*time.Minute, "local", "down")
 	if r.code != 0 {
-		t.Fatalf("deploy/scripts/monitoring local down exited %d:\n%s", r.code, r.all())
+		t.Fatalf("monitoring local down exited %d:\n%s", r.code, r.all())
 	}
 }
 
@@ -136,19 +152,18 @@ func appendToFile(t *testing.T, path, text string) {
 	}
 }
 
-// listedImage is the image deploy/Dockerfile.upstream gives a name, as
-// deploy/scripts/upstream prints it.
+// listedImage is the image deploy/Dockerfile.upstream gives a name.
 func listedImage(t *testing.T, name string) string {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(repoRoot(t), "deploy", "scripts", "upstream"), name)
-	cmd.WaitDelay = 5 * time.Second
-	out, err := cmd.Output()
+	list, err := os.ReadFile(filepath.Join(repoRoot(t), "deploy", "Dockerfile.upstream"))
 	if err != nil {
-		t.Fatalf("deploy/scripts/upstream %s: %v", name, err)
+		t.Fatal(err)
 	}
-	return strings.TrimSpace(string(out))
+	image, found := stack.Upstream(string(list), name)
+	if !found {
+		t.Fatalf("deploy/Dockerfile.upstream names no image %s", name)
+	}
+	return image
 }
 
 // composeContainers lists the full ids of a project's containers, or of one
@@ -202,7 +217,7 @@ type monEntry struct {
 	Labels map[string]string `json:"labels"`
 }
 
-// queryEntries asks Loki, through deploy/scripts/monitoring logs, for the
+// queryEntries asks Loki, through the deployer's monitoring logs, for the
 // lines of a LogQL query of the last since.
 func queryEntries(t *testing.T, query, since string) ([]monEntry, error) {
 	t.Helper()
@@ -310,8 +325,7 @@ func grafanaDo(t *testing.T, method, path, body string) (int, string) {
 	return resp.StatusCode, string(b)
 }
 
-// copyDir copies the files of src into dst with their modes, so the deploy
-// script stays executable.
+// copyDir copies the files of src into dst with their modes.
 func copyDir(t *testing.T, src, dst string) {
 	t.Helper()
 	err := filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {

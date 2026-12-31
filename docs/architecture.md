@@ -145,7 +145,7 @@ Programs, in `cmd/`:
 | `cmd/migrate` | Applies the schema, as its owner, records which versions it serves, then gives the restricted role the backends connect as its password and its rights |
 | `cmd/healthcheck` | Asks a server whether it is ready, for the container health check of an image with no shell |
 | `cmd/fakeidp` | A fake identity provider for development, tests and local staging |
-| `cmd/deployer` | The deployer's program, the entry point of the deployer's image: it deploys, polls, takes down and answers for a public environment and local staging, and answers the scripts that ask its rules |
+| `cmd/deployer` | The deployer's program, the entry point of the deployer's image: it deploys, polls, takes down and answers for a public environment and local staging, runs their monitoring, and answers the scripts that ask its rules |
 | `cmd/simulator` | Plays AI-only games in memory to compare players |
 
 Go packages, in `internal/`, from the rules outwards:
@@ -179,8 +179,8 @@ Go packages, in `internal/`, from the rules outwards:
 | `simulator` | The simulator's games and records |
 | `fakeidp`, `testdb`, `storage/storagetest` | Test support: the fake identity provider, per-test databases, stored games brought to a late point of play or copied from the fixture game |
 | `stagingcheck` | The staging check: tests of local staging as a whole |
-| `deployer` | The deployer's commands. Of the packages below it, `deploy` holds the order of a deploy, `poller` decides what an environment that polls deploys, and `docker` alone runs the `docker` command |
-| `deployscripts` | Tests of the deployer's program as a process, and of the scripts in `deploy/scripts` and `scripts` |
+| `deployer` | The deployer's commands. Of the packages below it, `deploy` holds the order of a deploy, `poller` decides what an environment that polls deploys, `monitoring` runs monitoring and shares nothing with a deploy but how Docker and the list of images are read, and `docker` alone runs the `docker` command |
+| `deployscripts` | Tests of the deployer's program as a process, and of `deploy/scripts/publish` and the scripts in `scripts` |
 | `gen` | Generated from `proto/`; never edited |
 
 The front end, in `web/src/`:
@@ -211,8 +211,8 @@ The front end, in `web/src/`:
 Elsewhere: `proto/nommie/v1/` defines the API, and `scripts/generate`
 produces both `gen` folders from it; `deploy/` holds the images, stack files
 and Caddyfile of every environment (`docs/deployment.md`) and the Compose
-file of monitoring (`docs/monitoring.md`), and `deploy/scripts/` the scripts
-that start monitoring and publish the page; `dev/` holds what a developer's machine needs to run the
+file of monitoring (`docs/monitoring.md`), and `deploy/scripts/publish`
+publishes the page, in the front end's image; `dev/` holds what a developer's machine needs to run the
 app, Postgres's Compose file and throwaway secrets, and none of it ships;
 `scripts/` holds the tools every check runs through; the `justfile` names
 the everyday commands.

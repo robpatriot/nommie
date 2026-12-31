@@ -1,8 +1,8 @@
 # The images Nommie runs as their publishers make them. This file is never
 # built: it is a list, in the one form Dependabot can both find and update,
-# since it reads no stack file. A deploy (internal/deployer/stack) and
-# monitoring (deploy/scripts/upstream) find a line's image by its name after AS,
-# and pass it to the stack and Compose files.
+# since it reads no stack file. The deployer (internal/deployer/stack)
+# finds a line's image by its name after AS, for a deploy, for monitoring and
+# for the scripts that ask it (`go tool deployer upstream`).
 #
 # A changed line replaces that service at the next deploy: Postgres restarts.
 

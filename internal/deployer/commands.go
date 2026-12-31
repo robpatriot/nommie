@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/robpatriot/nommie/internal/deployer/environment"
+	"github.com/robpatriot/nommie/internal/deployer/monitoring"
 	"github.com/robpatriot/nommie/internal/deployer/poller"
 	"github.com/robpatriot/nommie/internal/deployer/registry"
 	"github.com/robpatriot/nommie/internal/deployer/stack"
@@ -19,8 +21,8 @@ import (
 	"github.com/robpatriot/nommie/internal/deployer/version"
 )
 
-// commands are every command but monitoring: those that help describes, the
-// one a deploy runs in a container, and in scripts.go those for scripts alone.
+// commands are every command: those that help describes, the one a deploy runs
+// in a container, and in scripts.go those for scripts alone.
 func commands() []command {
 	return append([]command{
 		{name: "up", params: "<environment> [<version>] [--images-on-host]", min: 1, max: 2, flags: []string{imagesOnHost}, ofEnvironment: true, run: up},
@@ -32,6 +34,7 @@ func commands() []command {
 		{name: "resume", params: "<environment>", min: 1, max: 1, ofEnvironment: true, run: resume},
 		{name: "unlock", params: "<environment>", min: 1, max: 1, ofEnvironment: true, run: unlock},
 		{name: "poll", params: "<environment> [--once]", min: 1, max: 1, flags: []string{"--once"}, ofEnvironment: true, run: poll},
+		{name: "monitoring", params: monitoringParams, min: 2, max: math.MaxInt, ofEnvironment: true, run: monitoringCommand},
 	}, scriptCommands()...)
 }
 
@@ -307,4 +310,23 @@ func poll(ctx context.Context, c *call) error {
 		},
 		Log: c.stderr,
 	}).Run(ctx, len(c.flags) > 0)
+}
+
+const monitoringParams = "<environment> up | down | logs <service>|<LogQL> [logcli flags]"
+
+// monitoringCommand runs the environment's monitoring, as package monitoring
+// describes. It takes no lock, so it can run while a deploy does.
+func monitoringCommand(ctx context.Context, c *call) error {
+	env := c.environment()
+	m := monitoring.New(c.docker, env.Name, env.Stack(), os.DirFS("."), c.stdout, c.stderr)
+	action, rest := c.args[1], c.args[2:]
+	switch {
+	case action == "up" && len(rest) == 0:
+		return m.Up(ctx)
+	case action == "down" && len(rest) == 0:
+		return m.Down(ctx)
+	case action == "logs" && len(rest) > 0 && rest[0] != "" && !strings.HasPrefix(rest[0], "-"):
+		return m.Logs(ctx, rest[0], rest[1:])
+	}
+	return &ended{exitUsage, "usage: deployer monitoring " + monitoringParams}
 }

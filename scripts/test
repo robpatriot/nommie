@@ -54,9 +54,8 @@ them, then deploys again what staging ran before. --publishing runs the
 other release tests, of the scripts that build, publish, pull and list
 images and versions, each against a registry of its own; it starts no
 staging, holds nothing and leaves it as it was. CI runs both only on main.
---monitoring starts monitoring (deploy/scripts/monitoring) beside local
-staging, checks the logs it gathers, then stops it and removes its
-volumes.
+--monitoring starts monitoring (docs/monitoring.md) beside local staging,
+checks the logs it gathers, then stops it and removes its volumes.
 
 Output: one line on success; failing tests and their errors on failure.
         With --verbose, everything the runner prints, then that one line.

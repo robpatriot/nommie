@@ -39,6 +39,7 @@ func newCITree(t *testing.T) *ciTree {
 	if err := os.Chmod(filepath.Join(c.bin, "docker"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	installGo(t, c.bin)
 	writeFile(t, filepath.Join(c.root, ciIgnore), "vulnerabilities: []\n")
 	return c
 }
