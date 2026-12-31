@@ -1,12 +1,13 @@
 # 74. Loki has no sign-in, and its networks are its guard
 
 Status: accepted, on 2026-12-26; amended on 2026-12-26; amended on
-2026-12-27
+2026-12-27; amended on 2026-12-31
 
 ## Context
 Loki signs nobody in by itself: whatever reaches it may read every log, add
 lines, delete them and stop it. Alloy must write to it, Grafana must read
-from it, and `deploy/scripts/monitoring logs` reads from it for a person.
+from it, and the deployer's `monitoring <environment> logs` reads from
+it for a person.
 Prometheus signs nobody in either: whatever reaches it may read every metric
 and, since it accepts Alloy's, write any. It must reach Loki and Grafana to
 ask for theirs, and Grafana must read from it. Alloy holds the host's Docker

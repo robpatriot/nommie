@@ -2,10 +2,10 @@
 # nommie-<environment>-monitoring: Loki keeps the logs of the environment's
 # containers, Alloy reads them through the host's Docker and sends them to
 # Loki, Prometheus keeps the numbers monitoring's containers give of
-# themselves, and Grafana shows both. Start it only with deploy/scripts/monitoring;
-# no site deploy starts, waits for or checks it. Not a Swarm stack, because
-# Swarm cannot publish a port on loopback alone, which is how Grafana is
-# reached.
+# themselves, and Grafana shows both. Start it only with the deployer's
+# monitoring command, which gives it what it reads; no site deploy starts,
+# waits for or checks it. Not a Swarm stack, because Swarm cannot publish a
+# port on loopback alone, which is how Grafana is reached.
 #
 # Read from the environment: STACK, the environment's main stack,
 # GRAFANA_PORT, the images, each configuration file's contents (LOKI_CONFIG,

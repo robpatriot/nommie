@@ -47,6 +47,18 @@ func TestProgramWrongArguments(t *testing.T) {
 			{"poll"}, {"poll", env, "--once", "x"}, {"poll", env, "x"},
 			{"poll", bad, "--once"}, {"poll", "local", "--once"},
 		},
+		// down --volumes would delete the logs.
+		"monitoring": {
+			{"monitoring"}, {"monitoring", env}, {"monitoring", bad, "up"}, {"monitoring", bad, "logs", "backend"},
+			{"monitoring", env, "start"},
+			{"monitoring", env, "up", "x"}, {"monitoring", env, "down", "x"},
+			{"monitoring", env, "up", "--volumes"}, {"monitoring", env, "down", "--volumes"},
+			{"monitoring", env, "down", "-v"}, {"monitoring", env, "--volumes", "down"},
+			{"monitoring", env, "logs"}, {"monitoring", env, "logs", ""},
+			{"monitoring", env, "logs", "--tail"}, {"monitoring", env, "logs", "--help"},
+			{"--volumes", "monitoring", env, "down"}, {"--frobnicate", "monitoring", env, "up"},
+		},
+		"upstream": {{"upstream"}, {"upstream", "loki", "alloy"}, {"upstream", ""}},
 	}
 	for name, calls := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -189,11 +201,31 @@ func TestProgramHelp(t *testing.T) {
 				t.Errorf("%q: the help does not describe %s:\n%s", args, name, res.stdout)
 			}
 		}
-		if m := regexp.MustCompile(`ask-site|ask-registry|(?m:^  (version|lock) )`).FindString(res.stdout); m != "" {
+		if m := regexp.MustCompile(`ask-site|ask-registry|(?m:^  (version|lock|upstream) )`).FindString(res.stdout); m != "" {
 			t.Errorf("%q: the help holds %q", args, m)
 		}
 	}
 	d.wantNothingAsked(t)
+}
+
+// upstream reads the list on standard input, from any folder, and calls no
+// Docker.
+func TestProgramUpstream(t *testing.T) {
+	t.Parallel()
+	st := newStage(t)
+	const list = "# a list\nFROM example/loki:1@sha256:aa AS loki\n"
+	upstream := func(name string) result {
+		return run(t.TempDir(), st.env(), list, filepath.Join(st.deploy, "deployer"), "upstream", name)
+	}
+	if res := upstream("loki"); res.code != 0 || res.stdout != "example/loki:1@sha256:aa\n" {
+		t.Errorf("loki: exit %d, stdout %q, stderr %q; want 0 and its image", res.code, res.stdout, res.stderr)
+	}
+	if res := upstream("nginx"); res.code != 1 || res.stdout != "" || !strings.Contains(res.stderr, "nginx") {
+		t.Errorf("nginx: exit %d, stdout %q, stderr %q; want 1 and the name on standard error", res.code, res.stdout, res.stderr)
+	}
+	if docker := st.eng.calls(""); len(docker) != 0 {
+		t.Errorf("docker was called: %q", docker)
+	}
 }
 
 // Docker may give the name a container was started under with a digest.

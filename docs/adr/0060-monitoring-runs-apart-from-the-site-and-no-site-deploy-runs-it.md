@@ -15,8 +15,9 @@ Swarm stack cannot leave out a service it names.
 - Monitoring is a Docker Compose project of its own for each environment,
   `nommie-<environment>-monitoring` (`deploy/monitoring.yaml`), with
   networks and volumes of its own. It shares none with the site.
-- `deploy/scripts/monitoring <environment> up|down|logs` alone starts, updates
-  and removes it. The deployer's image runs the same command.
+- The deployer's `monitoring <environment> up|down|logs` alone starts, updates
+  and removes it. `scripts/lint` keeps the package it is in and those of a
+  deploy from importing each other.
 - A deploy of the site, the poller and `scripts/staging` never start it,
   wait for it or check it, and it takes no deploy lock.
 

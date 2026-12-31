@@ -9,11 +9,17 @@
 // its end and a removal by force. Any other change is not begun once its context
 // has ended, and once begun is never cut off: it runs to its end, so that a
 // lock is not released while Docker still works.
+//
+// What ends a command with its context is KILL, but for ComposeUp, ComposeDown
+// and RunAttached, which hold no lock and are asked by TERM first: Compose then
+// stops in order, and `docker run` passes the signal on to its container, which
+// a KILL would leave running.
 package docker
 
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -69,7 +75,15 @@ type invocation struct {
 	// stdout and stderr are given what it prints as it comes, when they are
 	// set. An error then holds no message, and no output is returned.
 	stdout, stderr io.Writer
+	// dir is the folder it runs in, this program's own when empty.
+	dir string
+	// endedBy is the signal that ends it when its context does, KILL when
+	// unset. After any other, it is killed if it is still there after endLimit.
+	endedBy syscall.Signal
 }
+
+// endLimit is how long a command has to end after a signal that asks it to.
+const endLimit = 10 * time.Second
 
 func (c *Client) invoke(ctx context.Context, in invocation) (string, error) {
 	var out, errOut bytes.Buffer
@@ -81,12 +95,29 @@ func (c *Client) invoke(ctx context.Context, in invocation) (string, error) {
 	}
 	cmd := exec.CommandContext(ctx, "docker", in.args...)
 	cmd.Env = slices.Concat(c.environ, in.vars)
+	cmd.Dir = in.dir
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = in.stdin, in.stdout, in.stderr
 	// In a process group of its own, so that Ctrl-C reaches this program and
 	// not the call in hand, and a question given up takes its children along.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	kill := func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.Cancel = kill
 	cmd.WaitDelay = time.Second
+	if in.endedBy != 0 {
+		var late *time.Timer
+		cmd.Cancel = func() error {
+			// The whole group: WaitDelay alone would kill the docker command
+			// and leave the plugin it started.
+			late = time.AfterFunc(endLimit, func() { _ = kill() })
+			return syscall.Kill(-cmd.Process.Pid, in.endedBy)
+		}
+		cmd.WaitDelay += endLimit
+		defer func() {
+			if late != nil {
+				late.Stop()
+			}
+		}()
+	}
 	err := cmd.Run()
 	if err == nil {
 		return out.String(), nil
@@ -313,6 +344,44 @@ func (c *Client) RunTo(ctx context.Context, stdout, stderr io.Writer, args ...st
 		command: "docker run", args: append([]string{"run"}, args...), stdout: stdout, stderr: stderr,
 	})
 	return err
+}
+
+// RunAttached runs a container as RunTo does, but one that is gone when the
+// command has ended, also when ctx ended it. It is removed by name: a signal
+// that comes while it is being made is passed on to nothing, and
+// `docker run --rm` then leaves it behind, or running.
+func (c *Client) RunAttached(ctx context.Context, stdout, stderr io.Writer, args ...string) error {
+	name := "nommie-run-" + strings.ToLower(rand.Text())
+	_, err := c.invoke(ctx, invocation{
+		command: "docker run", args: append([]string{"run", "--rm", "--name", name}, args...),
+		stdout: stdout, stderr: stderr, endedBy: syscall.SIGTERM,
+	})
+	if ctx.Err() == nil {
+		return err
+	}
+	limited, cancel := context.WithTimeout(context.WithoutCancel(ctx), endLimit)
+	defer cancel()
+	if left := c.removeLeft(limited, name); left != nil {
+		_, _ = fmt.Fprintf(stderr, "the container %s may be left: %v\n", name, left)
+	}
+	return err
+}
+
+// removeLeft removes the container of a `docker run` that has ended, if there
+// is one. One that runs is there at the first look, since only the command that
+// ended could start it. One still being made may come a moment later.
+func (c *Client) removeLeft(ctx context.Context, name string) error {
+	for range 5 {
+		out, err := c.run(ctx, "docker ps", nil, "ps", "--all", "--quiet", "--filter", "name="+name)
+		if err != nil {
+			return err
+		}
+		if strings.TrimSpace(out) != "" {
+			return c.RemoveByForce(ctx, name)
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return nil
 }
 
 // Signal sends a signal, such as TERM, to a running container.

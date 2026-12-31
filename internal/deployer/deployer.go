@@ -4,8 +4,8 @@
 // and the questions that the scripts of scripts/ ask of the rules those commands
 // use.
 //
-// It works in the folder deploy/. version, lock and ask-registry read no file,
-// and are asked from anywhere.
+// It works in the folder deploy/. version, lock, ask-registry and upstream read
+// no file there, and are asked from anywhere.
 package deployer
 
 import (
@@ -177,11 +177,7 @@ func Main(ctx context.Context, args, environ []string, stdin io.Reader, stdout, 
 		}
 		return value
 	}
-	// Monitoring's arguments are its own, flags included.
-	if len(args) > 0 && args[0] == "monitoring" {
-		say(stderr, "monitoring: "+monitoring(args[1:], environ).Error())
-		return exitFailed
-	}
+	args, forLogs := cutLogs(args)
 	words, flags := split(args)
 	if slices.Contains(flags, "-h") || slices.Contains(flags, "--help") {
 		if _, err := io.WriteString(stdout, help); err != nil {
@@ -189,11 +185,7 @@ func Main(ctx context.Context, args, environ []string, stdin io.Reader, stdout, 
 		}
 		return exitDone
 	}
-	if len(words) > 0 && words[0] == "monitoring" {
-		say(stderr, "deployer: monitoring's flags stand after its name")
-		return exitUsage
-	}
-	cmd, args, err := choose(commands(), words, flags)
+	cmd, args, err := choose(commands(), append(words, forLogs...), flags)
 	if err != nil {
 		say(stderr, err.Error())
 		return exitUsage
@@ -208,6 +200,24 @@ func Main(ctx context.Context, args, environ []string, stdin io.Reader, stdout, 
 func label(cmd command) string {
 	word, _, _ := strings.Cut(cmd.name, " ")
 	return word
+}
+
+// cutLogs cuts off what follows `monitoring <environment> logs`: that is a
+// query and logcli's flags, which are passed on as they are.
+func cutLogs(args []string) (before, after []string) {
+	var words []string
+	for i, arg := range args {
+		if strings.HasPrefix(arg, "-") {
+			continue
+		}
+		if words = append(words, arg); len(words) == 3 {
+			if words[0] == "monitoring" && words[2] == "logs" {
+				return args[:i+1], args[i+1:]
+			}
+			break
+		}
+	}
+	return args, nil
 }
 
 // split parts the flags from the other words.

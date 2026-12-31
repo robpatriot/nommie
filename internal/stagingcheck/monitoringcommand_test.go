@@ -11,7 +11,7 @@ import (
 )
 
 // Compose does not replace a container whose configuration changed: the hash
-// that deploy/scripts/monitoring puts in a label does.
+// that the deployer puts in a label does.
 func TestMonitoringUpReplacesOnlyTheReaderOfAChangedFile(t *testing.T) {
 	monUp(t)
 	t.Cleanup(func() { monUp(t) })

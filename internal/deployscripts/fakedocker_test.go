@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1207,13 +1206,6 @@ func hash12(content string) string {
 	return hex.EncodeToString(sum[:])[:12]
 }
 
-// programCommands are the commands of the program that run and runWith call by
-// a name of one word, with the words of each.
-var programCommands = map[string][]string{
-	"status": {"status"}, "check": {"check"}, "values": {"values"}, "resume": {"resume"}, "unlock": {"unlock"},
-	"poll": {"poll"}, "lock": {"lock"}, "down": {"down"}, "deployer": {},
-}
-
 // deployed turns the settings of a deploy as these tests give them into what up
 // reads: IMAGE_TAG, the tag the deployer's image was built with, and
 // DEPLOY_VERSION, the tag of the name its container was started under, or unknown
@@ -1239,8 +1231,8 @@ func (st *stage) deployed(extra []string) []string {
 }
 
 // stage is a folder laid out as the deployer's image is: deploy/ holding the
-// scripts a deploy runs and the program they ask, which are the real ones, and
-// the files they read, which are stand-ins; and a scripts/ folder beside it.
+// program, which is the real one, and the files it reads, which are stand-ins;
+// and a scripts/ folder beside it.
 type stage struct {
 	tb     testing.TB
 	root   string
@@ -1248,11 +1240,6 @@ type stage struct {
 	tmp    string
 	home   string
 	eng    *engine
-}
-
-// realScripts are the scripts a stage holds as they are in deploy/scripts/.
-var realScripts = []string{
-	"upstream",
 }
 
 const stageRegistry = "registry.example.invalid/owner\n"
@@ -1276,9 +1263,6 @@ func newStage(tb testing.TB) *stage {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			tb.Fatal(err)
 		}
-	}
-	for _, name := range realScripts {
-		installScript(tb, root, name)
 	}
 	installProgram(tb, root)
 	for name, body := range map[string]string{
@@ -1342,21 +1326,22 @@ func (st *stage) env(extra ...string) []string {
 	return baseEnv(st.home, append(env, extra...)...)
 }
 
-// run runs a script of the stage's deploy/scripts/ folder from the stage's
-// root, or the program in deploy/, for one of its commands.
-func (st *stage) run(stdin, script string, args ...string) result {
-	return st.runWith(nil, stdin, script, args...)
+// run runs a command of the program in deploy/. The command deployer is the
+// program with these arguments alone, and deploy is up (deployed).
+func (st *stage) run(stdin, command string, args ...string) result {
+	return st.runWith(nil, stdin, command, args...)
 }
 
-func (st *stage) runWith(extra []string, stdin, script string, args ...string) result {
+func (st *stage) runWith(extra []string, stdin, command string, args ...string) result {
 	st.tb.Helper()
-	if script == "deploy" {
-		script, args, extra = "deployer", append([]string{"up"}, args...), st.deployed(extra)
+	switch command {
+	case "deployer":
+	case "deploy":
+		args, extra = append([]string{"up"}, args...), st.deployed(extra)
+	default:
+		args = append([]string{command}, args...)
 	}
-	if words, ok := programCommands[script]; ok {
-		return run(st.deploy, st.env(extra...), stdin, filepath.Join(st.deploy, "deployer"), append(slices.Clone(words), args...)...)
-	}
-	return run(st.root, st.env(extra...), stdin, filepath.Join(st.deploy, "scripts", script), args...)
+	return run(st.deploy, st.env(extra...), stdin, filepath.Join(st.deploy, "deployer"), args...)
 }
 
 // runScripts runs a script of the stage's scripts/ folder.

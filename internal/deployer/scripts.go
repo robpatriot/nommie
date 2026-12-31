@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/robpatriot/nommie/internal/deployer/registry"
+	"github.com/robpatriot/nommie/internal/deployer/stack"
 	"github.com/robpatriot/nommie/internal/deployer/version"
 )
 
@@ -19,6 +20,7 @@ func scriptCommands() []command {
 		{name: "lock take", params: "<environment> <what>", min: 2, max: 2, ofEnvironment: true, uncut: true, run: lockTake},
 		{name: "lock release", params: "<environment> <id>", min: 2, max: 2, ofEnvironment: true, uncut: true, run: lockRelease},
 		{name: "ask-registry", params: "<registry>/<name>:<tag>", min: 1, max: 1, run: askRegistry},
+		{name: "upstream", params: "<name> < Dockerfile.upstream", min: 1, max: 1, run: upstream},
 	}
 }
 
@@ -89,4 +91,22 @@ func askRegistry(ctx context.Context, c *call) error {
 		return &ended{exitUsage, "usage: deployer ask-registry <registry>/<name>:<tag>"}
 	}
 	return c.print(ctx, registry.Ask(ctx, image, tag, c.credentials()).String()+"\n")
+}
+
+// upstream prints the image, with its tag and digest, that the list on standard
+// input, deploy/Dockerfile.upstream, gives a name.
+func upstream(ctx context.Context, c *call) error {
+	name := c.args[0]
+	if name == "" {
+		return &ended{exitUsage, "usage: deployer upstream <name> < Dockerfile.upstream"}
+	}
+	list, err := c.readAll(ctx)
+	if err != nil {
+		return fmt.Errorf("reading standard input: %w", err)
+	}
+	image, found := stack.Upstream(string(list), name)
+	if !found {
+		return fmt.Errorf("the list on standard input names no image %s", name)
+	}
+	return c.print(ctx, image+"\n")
 }

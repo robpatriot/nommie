@@ -102,9 +102,9 @@ func installScript(tb testing.TB, dir, name string) string {
 	return path
 }
 
-// installProgram puts the deployer's program at dir/deploy/deployer, where the
-// scripts of deploy/scripts/ ask it: the test binary itself, which TestMain
-// makes the program when it is started under that name.
+// installProgram puts the deployer's program at dir/deploy/deployer, where its
+// image holds it: the test binary itself, which TestMain makes the program when
+// it is started under that name.
 func installProgram(tb testing.TB, dir string) string {
 	tb.Helper()
 	path := filepath.Join(dir, "deploy", "deployer")
@@ -135,6 +135,15 @@ func installGo(tb testing.TB, bin string) {
 	if err := os.WriteFile(filepath.Join(bin, "go"), []byte(body), 0o755); err != nil {
 		tb.Fatal(err)
 	}
+}
+
+// environWithGo is the test's own environment with that stand-in first on PATH,
+// for a script that needs the real tools beside it.
+func environWithGo(tb testing.TB) []string {
+	tb.Helper()
+	bin := tb.TempDir()
+	installGo(tb, bin)
+	return append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "GORACE=atexit_sleep_ms=0")
 }
 
 // goToolDeployer is the part of a stand-in for go, in bash, that answers `go

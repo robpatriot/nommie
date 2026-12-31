@@ -11,150 +11,17 @@ import (
 	"testing"
 	"time"
 
-	"pgregory.net/rapid"
-
 	"github.com/robpatriot/nommie/internal/deployer/stack"
 )
 
-// upstreamNames are the stages deploy/Dockerfile.upstream holds.
-var upstreamNames = []string{"postgres", "loki", "alloy", "prometheus", "grafana", "logcli", "golang", "trivy"}
-
-// taggedAndPinned is a reference with both a tag and a digest.
-var taggedAndPinned = regexp.MustCompile(`^[^@\s]+:[A-Za-z0-9_][A-Za-z0-9_.-]*@sha256:[0-9a-f]{64}$`)
-
-// upstreamList reads the real list's "FROM <reference> AS <name>" lines.
-func upstreamList(t *testing.T) map[string]string {
-	t.Helper()
-	refs := map[string]string{}
-	for _, line := range strings.Split(readUpstreamList(t), "\n") {
-		f := strings.Fields(line)
-		if len(f) == 4 && f[0] == "FROM" && f[2] == "AS" {
-			refs[f[3]] = f[1]
-		}
-	}
-	return refs
-}
-
-// upstreamImage is what deploy/scripts/upstream prints for a name.
+// upstreamImage is the image that deploy/Dockerfile.upstream gives a name.
 func upstreamImage(t *testing.T, name string) string {
 	t.Helper()
-	readFiles(t, repoRoot(t), "deploy/scripts/upstream", "deploy/Dockerfile.upstream")
-	res := run(repoRoot(t), baseEnv(t.TempDir()), "", filepath.Join(repoRoot(t), "deploy", "scripts", "upstream"), name)
-	if res.code != 0 {
-		t.Fatalf("upstream %s: exit %d: %s", name, res.code, res.stderr)
+	image, found := stack.Upstream(readUpstreamList(t), name)
+	if !found {
+		t.Fatalf("deploy/Dockerfile.upstream has no stage %s", name)
 	}
-	return strings.TrimSuffix(res.stdout, "\n")
-}
-
-// Criteria 2 and 3: each name of the list prints its reference and nothing
-// else, with a tag and a digest.
-func TestUpstreamPrintsTheListsReferences(t *testing.T) {
-	t.Parallel()
-	script := filepath.Join(repoRoot(t), "deploy", "scripts", "upstream")
-	readFiles(t, repoRoot(t), "deploy/scripts/upstream")
-	list := upstreamList(t)
-	for _, name := range upstreamNames {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			want, ok := list[name]
-			if !ok {
-				t.Fatalf("deploy/Dockerfile.upstream has no stage %s", name)
-			}
-			res := run(repoRoot(t), baseEnv(t.TempDir()), "", script, name)
-			if res.code != 0 || res.stdout != want+"\n" {
-				t.Errorf("exit %d, stdout %q, stderr %q; want 0 and %q", res.code, res.stdout, res.stderr, want+"\n")
-			}
-			if !taggedAndPinned.MatchString(want) {
-				t.Errorf("%q has not both a tag and a digest", want)
-			}
-		})
-	}
-}
-
-// Criterion 2: a name the list does not hold exits 1, naming it; no argument,
-// or more than one, exits 2.
-func TestUpstreamRefusals(t *testing.T) {
-	t.Parallel()
-	script := filepath.Join(repoRoot(t), "deploy", "scripts", "upstream")
-	readFiles(t, repoRoot(t), "deploy/scripts/upstream", "deploy/Dockerfile.upstream")
-	for _, tc := range []struct {
-		name string
-		args []string
-		code int
-	}{
-		{"an unknown name", []string{"nginx"}, 1},
-		{"the start of a name", []string{"postgre"}, 1},
-		{"a name and more", []string{"loki2"}, 1},
-		{"a pattern", []string{".*"}, 1},
-		{"an image rather than its name", []string{"grafana/loki"}, 1},
-		{"the word AS", []string{"AS"}, 1},
-		{"no argument", nil, 2},
-		{"two names", []string{"loki", "alloy"}, 2},
-		{"a name twice", []string{"loki", "loki"}, 2},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			res := run(repoRoot(t), baseEnv(t.TempDir()), "", script, tc.args...)
-			if res.code != tc.code || res.stdout != "" {
-				t.Errorf("upstream %q: exit %d, stdout %q; want %d and nothing", tc.args, res.code, res.stdout, tc.code)
-			}
-			if tc.code == 1 && !strings.Contains(res.stderr, tc.args[0]) {
-				t.Errorf("stderr %q does not name %s", res.stderr, tc.args[0])
-			}
-		})
-	}
-}
-
-// Criterion 2 for any list: the reference printed is that of the stage of the
-// name asked for.
-func TestUpstreamReadsAnyList(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	script := installScript(t, dir, "upstream")
-	env := baseEnv(dir)
-	rapid.Check(t, func(rt *rapid.T) {
-		names := rapid.SliceOfNDistinct(rapid.StringMatching(`[a-z]{1,6}`), 1, 8, rapid.ID[string]).Draw(rt, "names")
-		held := rapid.IntRange(1, len(names)).Draw(rt, "held")
-		list := "# FROM commented:1 AS " + names[0] + "\n\n"
-		refs := map[string]string{}
-		for i, name := range names[:held] {
-			ref := rapid.StringMatching(`([a-z]{1,5}/)?[a-z]{1,6}:v?[0-9]{1,2}\.[0-9]@sha256:[0-9a-f]{64}`).Draw(rt, "ref")
-			refs[name] = ref
-			list += "FROM " + ref + " AS " + name + "\n"
-			if i%2 == 0 {
-				list += "# a comment\n"
-			}
-		}
-		if err := os.WriteFile(filepath.Join(dir, "deploy", "Dockerfile.upstream"), []byte(list), 0o644); err != nil {
-			rt.Fatal(err)
-		}
-		asked := rapid.SampledFrom(names).Draw(rt, "asked")
-		res := run(dir, env, "", script, asked)
-		want, ok := refs[asked]
-		switch {
-		case ok && (res.code != 0 || res.stdout != want+"\n"):
-			rt.Fatalf("%s of\n%s: exit %d, %q; want %q", asked, list, res.code, res.stdout, want)
-		case !ok && (res.code != 1 || res.stdout != "" || !strings.Contains(res.stderr, asked)):
-			rt.Fatalf("%s of\n%s: exit %d, %q, %q; want 1 naming it", asked, list, res.code, res.stdout, res.stderr)
-		}
-	})
-}
-
-// A deploy reads the list in Go, and monitoring asks the script: the two give
-// the same image for every stage.
-func TestTheProgramAndTheScriptReadTheSameList(t *testing.T) {
-	t.Parallel()
-	list := readUpstreamList(t)
-	stages := upstreamList(t)
-	if len(stages) < len(upstreamNames) {
-		t.Fatalf("the list holds the stages %v; want at least %q", stages, upstreamNames)
-	}
-	for name := range stages {
-		want := upstreamImage(t, name)
-		if got, found := stack.Upstream(list, name); !found || got != want {
-			t.Errorf("stage %s: the program gives %q (%v), the script %q", name, got, found, want)
-		}
-	}
+	return image
 }
 
 // renderImages renders a stack file of deploy/ with `docker stack config`,

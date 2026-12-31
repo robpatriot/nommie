@@ -91,7 +91,6 @@ func newSIRepo(t *testing.T) *siRepo {
 	r.extra = []string{"PATH=" + x.bin + ":" + os.Getenv("PATH"), "SI=" + x.fake}
 	x.gits = srGitShim(t, r, x.bin, false)
 
-	installScript(t, r.dir, "upstream")
 	installGo(t, x.bin)
 	script := filepath.Join(r.dir, "scripts", "scan-images")
 	writeFile(t, script, readFile(t, filepath.Join(repoRoot(t), "scripts", "scan-images")))
@@ -280,10 +279,7 @@ func TestScanImagesScansThisProjectsImagesAlone(t *testing.T) {
 	if got := x.scanned(); !slices.Equal(got, sorted(images)) {
 		t.Errorf("scanned %q, want %q", got, sorted(images))
 	}
-	trivy := upstreamList(t)["trivy"]
-	if trivy == "" {
-		t.Fatal("the list names no Trivy")
-	}
+	trivy := upstreamImage(t, "trivy")
 	for _, args := range x.scans() {
 		image := args[len(args)-1]
 		if !slices.Contains(args, trivy) {
@@ -358,11 +354,7 @@ func TestScanImagesExcusesTheDeployerAloneAndLeavesOutsideImages(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			x, images := siPublished(t)
-			outside := upstreamList(t)[name]
-			if outside == "" {
-				t.Fatalf("the list names no %s", name)
-			}
-			x.found(t, outside, []siVuln{finding})
+			x.found(t, upstreamImage(t, name), []siVuln{finding})
 
 			res := x.scan()
 			wantExit(t, res, 0)
@@ -370,7 +362,7 @@ func TestScanImagesExcusesTheDeployerAloneAndLeavesOutsideImages(t *testing.T) {
 				t.Errorf("scanned %q, want %q", got, sorted(images))
 			}
 			if strings.Contains(output(res), finding.VulnerabilityID) {
-				t.Errorf("a finding of %s is reported:\n%s", outside, output(res))
+				t.Errorf("a finding of %s is reported:\n%s", name, output(res))
 			}
 		})
 	}

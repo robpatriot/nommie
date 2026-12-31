@@ -21,14 +21,14 @@ import (
 func TestCheckEnvironmentsPassesWhateverWhoStartedTheDeploy(t *testing.T) {
 	// Go replays a passing result unless a file the test opened has changed,
 	// and this test runs the script and the stacks in place.
-	readFiles(t, repoRoot(t), "scripts/check-environments", "deploy/postgres.yaml", "deploy/stack.yaml", "deploy/stack.public.yaml", "deploy/stack.local.yaml")
+	readFiles(t, repoRoot(t), "scripts/check-environments", "deploy/Dockerfile.upstream", "deploy/postgres.yaml", "deploy/stack.yaml", "deploy/stack.public.yaml", "deploy/stack.local.yaml")
 	for _, value := range []string{"", "automatic", "manual", "anything"} {
 		t.Run("DEPLOY_STARTED_BY="+value, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, filepath.Join(repoRoot(t), "scripts", "check-environments"))
 			cmd.Dir = repoRoot(t)
-			cmd.Env = cmd.Environ()
+			cmd.Env = environWithGo(t)
 			if value != "" {
 				cmd.Env = append(cmd.Env, "DEPLOY_STARTED_BY="+value)
 			}
@@ -94,6 +94,7 @@ func TestCheckEnvironmentsRequiresRollbacks(t *testing.T) {
 			defer cancel()
 			cmd := exec.CommandContext(ctx, filepath.Join(root, "scripts", "check-environments"))
 			cmd.Dir = root
+			cmd.Env = environWithGo(t)
 			cmd.WaitDelay = 5 * time.Second
 			out, err := cmd.CombinedOutput()
 			var exit *exec.ExitError
@@ -137,6 +138,7 @@ func TestCheckEnvironmentsFailsForAFallbackOfThePollerValues(t *testing.T) {
 		defer cancel()
 		cmd := exec.CommandContext(ctx, filepath.Join(dir, "scripts", "check-environments"))
 		cmd.Dir = dir
+		cmd.Env = environWithGo(t)
 		cmd.WaitDelay = 5 * time.Second
 		out, err := cmd.CombinedOutput()
 		return string(out), err

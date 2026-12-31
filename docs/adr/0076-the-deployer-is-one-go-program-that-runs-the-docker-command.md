@@ -12,25 +12,40 @@ written twice. Scripts outside the image, in `scripts/`, need the same rules.
 - The deployer is one program, `cmd/deployer`, at `/deploy/deployer` in its
   image, and the image's entry point. It answers every command, and holds the
   rules that scripts ask of it: a version's form and order, the lock, and what
-  the registry says of an image. Each is written in Go alone.
-- `monitoring` is the one command that is still a script,
-  `deploy/scripts/monitoring`. The program replaces itself with it, so that a
-  signal reaches it, and passes every argument on unread.
+  the registry says of an image, and which outside image a name stands for.
+  Each is written in Go alone.
+- The image holds the program, the `docker` command with Compose, the files a
+  deploy or monitoring reads, and no shell. Its base is the backend's, with the
+  user set to root, which the Docker socket needs.
 - It runs the `docker` command and reads its JSON, in
-  `internal/deployer/docker`, the one package that starts a process,
-  but for the step into monitoring's script.
+  `internal/deployer/docker`, the one package that starts a process.
   What may be absent is listed, so that "not there" is never taken from a
   lookup that failed.
 - It uses the standard library alone, so it compiles with no module
   downloaded, in a job that sets up Go and nothing else. `scripts/lint` checks
   this and the rule above.
 - Scripts in a checkout, which holds the source and no binary, run
-  `go tool deployer`. A deploy runs in the image alone.
+  `go tool deployer`. A deploy runs in the image alone. Monitoring runs from a
+  checkout too, with `go -C deploy tool deployer monitoring`
+  (`just monitoring`), so that a changed configuration file is tried without
+  building an image.
 - The program ends with 1 on a fault of its own. Go's code for a panic is 2,
   which a poller reads as a version from before the check (record 51).
 - A signal ends a question to Docker, a pull and a version's check, and never
   a change, which finishes before the lock is released. The record of an
-  automatic deploy and its start are one change.
+  automatic deploy and its start are one change. Monitoring's commands, which
+  hold no lock, are the exception: a signal ends them, passed on as TERM, since
+  a `docker run` that is killed leaves its container running. One that does not
+  end within 10 seconds is killed, and the container of `logs` is removed by its
+  name.
+- What a deployer or a poller of another version relies on does not change:
+  - the commands and flags of the deployer, and the exit codes of `check`;
+  - the variables passed with `-e`;
+  - that a stop signal ends a deploy, which then releases its lock;
+  - the name of the lock and its form, `<UTC time> <what took it>`;
+  - the names and contents of the stored values and of the two records of
+    deploys;
+  - the names of containers, and every `nommie.` label.
 
 ## Alternatives rejected
 - **Docker's Go library.** It has no `docker stack deploy`, so the command
@@ -44,19 +59,22 @@ written twice. Scripts outside the image, in `scripts/`, need the same rules.
   needs to run in both places.
 - **A `reset` command in the program.** The image that runs production would
   hold a command that deletes an environment's data.
-
-- **A shell entry point for as long as one command is a script.** It would
-  read the arguments a second time, by rules of its own.
+- **An image with a shell.** It holds root on the host, and nothing in it runs
+  a shell.
+- **`scratch` as the image's base.** The certificates and `/tmp` would have to
+  be put together by hand.
+- **Monitoring's commands running to their end whatever the signal,** as a
+  deploy's changes do. That protects the lock, which they do not hold, and
+  Ctrl-C would do nothing for up to three minutes.
 - **A command that deploys a tag given to it.** A deployer deploys the commit
   its image was built from, and no other.
 
 ## Consequences
 - A decision is a function from facts to an answer, tested without a process.
-- `scripts/staging`, the build, and the CI jobs that publish, release and scan
-  images need Go. The first use
+- `scripts/staging`, `scripts/databases`, `scripts/lint`, the build, and the CI
+  jobs that publish, release and scan images need Go. The first use
   after a change compiles the program: about 12 seconds with no cache.
 - A deploy cannot be run from a checkout. Changing how one works means
   building the deployer's image again.
-- Until monitoring has moved, the image holds bash, and the list of outside
-  images is read in both languages: `deploy/scripts/upstream` serves
-  monitoring, in the image and in a checkout alike.
+- Nothing can be looked at from inside the deployer's container. Its files are
+  read with `docker cp` or `docker export`.

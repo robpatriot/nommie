@@ -32,8 +32,8 @@ target "backend" {
   output     = ["type=docker"]
 }
 
-# The deployer: the commit's deploy/ folder and the program its scripts ask,
-# which deploy the commit's own images. It knows them by the tag it was built
+# The deployer: the commit's deploy/ folder and the program, which deploys the
+# commit's own images. It knows them by the tag it was built
 # with.
 target "deployer" {
   context    = "."

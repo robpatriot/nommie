@@ -55,13 +55,11 @@ updates:
         patterns: ["*"]
         exclude-patterns: ["golang"]
     ignore:
-      # Postgres needs its data migrated, Node follows .nvmrc, Docker the
-      # hosts, and Debian changes with distroless's.
+      # Postgres needs its data migrated, Node follows .nvmrc and Docker the
+      # hosts.
       - dependency-name: postgres
         update-types: ["version-update:semver-major"]
       - dependency-name: node
         update-types: ["version-update:semver-major"]
       - dependency-name: docker
-        update-types: ["version-update:semver-major"]
-      - dependency-name: debian
         update-types: ["version-update:semver-major"]

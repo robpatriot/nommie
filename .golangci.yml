@@ -133,6 +133,26 @@ linters:
           deny:
             - pkg: os/exec
               desc: only internal/deployer/docker runs commands
+        # No deploy runs monitoring, and monitoring knows nothing of a deploy:
+        # the two rules keep the packages of each from importing the other's.
+        # They share the one that runs commands and the one that reads the
+        # list of outside images.
+        deployer-monitoring:
+          list-mode: strict
+          files:
+            - "**/internal/deployer/monitoring/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - github.com/robpatriot/nommie/internal/deployer/docker
+            - github.com/robpatriot/nommie/internal/deployer/stack
+        deployer-without-monitoring:
+          files:
+            - "**/internal/deployer/*/*.go"
+            - "!**/internal/deployer/monitoring/*.go"
+          deny:
+            - pkg: github.com/robpatriot/nommie/internal/deployer/monitoring
+              desc: only the package deployer runs monitoring
   exclusions:
     # Generated code is linted too. By default it is skipped, and the rule
     # that keeps the engine out of the generated queries would never fire.

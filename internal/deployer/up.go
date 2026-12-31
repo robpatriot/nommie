@@ -336,10 +336,3 @@ func askSite(ctx context.Context, c *call) error {
 	log("the site answers")
 	return nil
 }
-
-// monitoring puts the script deploy/scripts/monitoring in this program's place,
-// so that signals reach it. It returns only when that fails.
-func monitoring(args, environ []string) error {
-	const script = "scripts/monitoring"
-	return fmt.Errorf("%s: %w", script, syscall.Exec(script, append([]string{script}, args...), environ))
-}

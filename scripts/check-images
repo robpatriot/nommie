@@ -72,7 +72,8 @@ while read -r image; do
 done < <(froms deploy/Dockerfile.caddy)
 [ "$(printf '%s\n' "${caddy[@]}" | sort -u | wc -l)" -eq 1 ] ||
   fail "deploy/Dockerfile.caddy: its caddy images are of different versions: ${caddy[*]}"
-if loki=$(deploy/scripts/upstream loki) && logcli=$(deploy/scripts/upstream logcli); then
+if loki=$(go tool deployer upstream loki <deploy/Dockerfile.upstream) &&
+  logcli=$(go tool deployer upstream logcli <deploy/Dockerfile.upstream); then
   [ "$(version "$loki")" = "$(version "$logcli")" ] ||
     fail "deploy/Dockerfile.upstream: loki is $(version "$loki") and logcli $(version "$logcli")"
 else
