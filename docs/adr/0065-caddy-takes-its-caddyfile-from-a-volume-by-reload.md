@@ -1,7 +1,8 @@
 # 65. Caddy takes its Caddyfile from a volume, by reload
 
 Status: accepted, on 2026-12-20; amended on
-2026-12-21 and 2026-12-24
+2026-12-21 and 2026-12-24; amended on
+2026-12-31
 
 ## Context
 The Caddyfile and the files it imports were Swarm configs on the Caddy
@@ -19,7 +20,7 @@ must still read a configuration that loads.
 ## Decision
 - The Caddy service mounts a named volume, `caddy-config`, at
   `/etc/caddy`. None of the files is a Swarm config. Once the main stack
-  has converged, `deploy/scripts/deploy` copies them into the volume through
+  has converged, the deploy copies them into the volume through
   Caddy's running container (`docker exec`) and runs `caddy reload` there.
   Every file in the volume is root's; Caddy only reads them.
 - Caddy's admin endpoint is on, at `localhost:2019` in Caddy's own network

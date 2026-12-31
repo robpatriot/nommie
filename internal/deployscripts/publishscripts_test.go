@@ -33,8 +33,8 @@ func installFromScripts(t *testing.T, dir, name string) string {
 const version = "v2027.3.1"
 
 // published is a repository whose HEAD holds what the scripts that publish
-// and pull images read: a registry file that names a fake registry, the
-// Dockerfile of Caddy and the scripts they call.
+// images read: a registry file that names a fake registry and the Dockerfile of
+// Caddy.
 type published struct {
 	*repo
 	reg    *fakeRegistry
@@ -56,9 +56,8 @@ func newPublished(t *testing.T) *published {
 
 	const dockerfile = "FROM scratch\n# a caddy of this test\n"
 	var files []string
-	for _, name := range []string{"ask-registry", "pull-images"} {
-		installScript(t, r.dir, name)
-		files = append(files, "deploy/scripts/"+name)
+	if err := os.MkdirAll(filepath.Join(r.dir, "deploy"), 0o755); err != nil {
+		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
 		"registry":         addr + "/owner\n",
@@ -110,30 +109,25 @@ func (p *published) localImages() []string {
 	return out
 }
 
-// Binding: pull-images and publish-images read the prefix and Dockerfile.caddy
-// of their own checkout, so a commit that is not its HEAD is refused.
-func TestPullAndPublishImagesNeedTheCheckoutsHead(t *testing.T) {
+// Binding: publish-images reads the prefix and Dockerfile.caddy of its own
+// checkout, so a commit that is not its HEAD is refused.
+func TestPublishImagesNeedsTheCheckoutsHead(t *testing.T) {
 	t.Parallel()
 	p := newPublished(t)
 	p.allPresent()
 	publish := installFromScripts(t, p.dir, "publish-images")
-	pull := p.dir + "/deploy/scripts/pull-images"
 	other := p.commit
 	p.git(p.dir, "commit", "--quiet", "--allow-empty", "-m", "moves HEAD")
 	head := p.git(p.dir, "rev-parse", "HEAD")
 	p.onHost(p.images[:]...)
 
-	for name, script := range map[string]string{"pull-images": pull, "publish-images": publish} {
-		t.Run(name, func(t *testing.T) {
-			if res := run(p.dir, p.env(), "", script, other); res.code != 1 {
-				t.Errorf("a commit that is not HEAD: exit %d, stderr %q; want 1", res.code, res.stderr)
-			}
-			for _, args := range [][]string{nil, {head, "extra"}} {
-				if res := run(p.dir, p.env(), "", script, args...); res.code != 2 {
-					t.Errorf("args %v: exit %d; want 2", args, res.code)
-				}
-			}
-		})
+	if res := run(p.dir, p.env(), "", publish, other); res.code != 1 {
+		t.Errorf("a commit that is not HEAD: exit %d, stderr %q; want 1", res.code, res.stderr)
+	}
+	for _, args := range [][]string{nil, {head, "extra"}} {
+		if res := run(p.dir, p.env(), "", publish, args...); res.code != 2 {
+			t.Errorf("args %v: exit %d; want 2", args, res.code)
+		}
 	}
 	if pushes := p.dockerCalls("push"); len(pushes) != 0 {
 		t.Errorf("pushed %v; want nothing", pushes)
@@ -262,66 +256,6 @@ func TestPublishVersionNeedsTheDeployerImage(t *testing.T) {
 	}
 	if calls := p.dockerCalls("buildx"); len(calls) != 0 {
 		t.Errorf("tagging calls %v; want none", calls)
-	}
-}
-
-// Criterion 8: in the deployer, whose folder holds no git repository, a commit
-// other than the tag its image was built with is refused; the tag it holds
-// takes the place of git's HEAD even where there is a repository.
-func TestPullImagesAnswersToTheTagItWasBuiltWith(t *testing.T) {
-	t.Parallel()
-	const built = "0123456789abcdef0123456789abcdef01234567"
-	const other = "fedcba9876543210fedcba9876543210fedcba98"
-	setup := func(t *testing.T, inRepo bool) (*stage, *fakeRegistry, [4]string) {
-		st := newStage(t)
-		reg := newFakeRegistry(t)
-		addr := hostOf(reg.srv)
-		st.write("deploy/registry", addr+"/owner\n", 0o644)
-		st.write("deploy/built-from", built+"\n", 0o644)
-		var images [4]string
-		tags := [4]string{st.caddyTag(), built, built, built}
-		for i, n := range imageNames {
-			key := "owner/" + n + ":" + tags[i]
-			reg.set(key, 200)
-			images[i] = addr + "/" + key
-		}
-		st.eng.set("DOCKER_HAVE", strings.Join(images[:], " "))
-		if inRepo {
-			r := &repo{tb: t, dir: st.root, tmp: st.tmp, home: st.home}
-			r.git(st.root, "init", "--quiet", "-b", "main")
-			r.git(st.root, "commit", "--quiet", "--allow-empty", "-m", "head")
-		}
-		return st, reg, images
-	}
-	for _, inRepo := range []bool{false, true} {
-		t.Run(fmt.Sprintf("in a repository: %v", inRepo), func(t *testing.T) {
-			st, reg, images := setup(t, inRepo)
-			if res := st.run("", "pull-images", other); res.code != 1 {
-				t.Errorf("another commit: exit %d, stderr %q; want 1", res.code, res.stderr)
-			}
-			if reg.asked() != 0 || len(st.eng.calls("pull")) != 0 {
-				t.Errorf("a refused commit asked the registry %d times and pulled %v", reg.asked(), st.eng.calls("pull"))
-			}
-			if inRepo {
-				head := run(st.root, st.env(), "", "git", "rev-parse", "HEAD")
-				if res := st.run("", "pull-images", strings.TrimSpace(head.stdout)); res.code != 1 {
-					t.Errorf("the repository's HEAD: exit %d, stderr %q; want 1", res.code, res.stderr)
-				}
-			}
-			res := st.run("", "pull-images", built)
-			if res.code != 0 {
-				t.Fatalf("the tag it was built with: exit %d, stderr %q; want 0", res.code, res.stderr)
-			}
-			pulls := st.eng.calls("pull")
-			if len(pulls) != 4 {
-				t.Fatalf("pulls %v; want four", pulls)
-			}
-			for i, image := range images {
-				if !strings.HasSuffix(pulls[i], image) {
-					t.Errorf("pull %d is %q; want %s (caddy, front end, deployer, backend in order)", i, pulls[i], image)
-				}
-			}
-		})
 	}
 }
 

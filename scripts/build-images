@@ -2,7 +2,7 @@
 # Builds the images a stack runs, from this checkout:
 #   nommie-backend    the server, the migration runner and the health check
 #   nommie-frontend   the front end's build and the step that publishes it
-#   nommie-deployer   the deploy/ folder and the program its scripts ask,
+#   nommie-deployer   the deployer's program and the deploy/ folder it reads,
 #                     which deploy these images
 #   nommie-fakeidp    the fake identity provider, for local staging alone
 #   nommie-caddy      Caddy with its plugins
@@ -10,10 +10,10 @@
 # The first four are tagged with the checkout's commit, and that tag alone
 # is the last line of standard output; everything else goes to standard
 # error. Caddy's image is tagged with a hash of its Dockerfile, as
-# deploy/scripts/deploy expects.
+# a deploy expects (internal/deployer/images).
 #
 # The backend's and the deployer's images carry, as labels, what a deploy
-# compares (cmd/deployer, serves):
+# compares (internal/deployer/schema):
 #   nommie.commit-time    the commit's committer time; a build of uncommitted
 #                         work carries its base commit's
 #   nommie.serves-from    which earlier versions the schema still serves

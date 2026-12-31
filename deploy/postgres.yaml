@@ -1,6 +1,6 @@
 # Postgres, of the main stack, which is this file and stack.yaml together.
-# It has a file of its own so that deploy/scripts/deploy can update it alone
-# and wait for it before anything else changes: Swarm updates every service
+# It has a file of its own so that a deploy (internal/deployer/deploy) can
+# update it alone and wait for it before anything else changes: Swarm updates every service
 # of a stack at once, and a backend that starts while its database is being
 # replaced exits, which fails the backends' update.
 #
@@ -33,9 +33,9 @@ services:
       POSTGRES_DB: nommie
     secrets:
       - database_owner_password
-    # The deploy stores its report (deploy/scripts/deploy) and reads the
-    # schema record (deploy/scripts/environment-state) through psql in this
-    # container, as that superuser. Both rely on the image's
+    # The deploy stores its report and reads the schema record
+    # (internal/deployer/environment) through psql in this container, as that
+    # superuser. Both rely on the image's
     # `local all all trust`, written when the volume is first set up: a
     # change to how local connections sign in stops every deploy, which
     # cannot go on without the record, and its report being stored.
@@ -69,7 +69,7 @@ services:
 
 networks:
   # The data network: Postgres and what uses the database, the backends and
-  # the migration, and nothing else. deploy/scripts/deploy takes the site for
+  # the migration, and nothing else. A deploy takes the site for
   # one that is not up when no network has this name, so it keeps it.
   #
   # Internal: it gives nothing on it a way out, and Postgres and the migration

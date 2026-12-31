@@ -1,7 +1,8 @@
 # 67. Each deploy writes its report into the database, through psql in Postgres
 
 Status: accepted, on 2026-12-22; amended on 2026-12-23; amended on 2026-12-24; amended on
-2026-12-25; amended on 2026-12-28; amended on 2026-12-30
+2026-12-25; amended on 2026-12-28; amended on 2026-12-30; amended on
+2026-12-31
 
 ## Context
 Whether a deploy ran, how it ended, and where the environment then stood
@@ -14,13 +15,12 @@ that can read the host.
 The deployer can. It already holds the host's Docker socket, which amounts
 to root on the host and to every secret, and every deploy, started by a
 person or by the poller, on every environment, runs
-`deploy/scripts/deploy`.
+in its container.
 
 ## Decision
-- As it ends, if it held the environment's lock, `deploy/scripts/deploy`
-  writes its report, from the trap on exit, once the lock is released,
-  success or failure: its exit code, who started it, the tag and the version, and
-  what `status` then prints. Only the deploy writes those; the
+- As it ends, if it held the environment's lock, the deploy writes its
+  report, once the lock is released, success or failure, a stop signal
+  included: its exit code, who started it, the tag and the version, and what `status` then prints. Only the deploy writes those; the
   poller does not report between deploys.
 - The report replaces the one row of `deploy_report`. It is written with
   `psql` run in Postgres's own container through `docker exec`, signed in as

@@ -15,8 +15,8 @@ Integration tests always run.
 
 - **Unit** (`--unit`): no network, database or filesystem. Runs in seconds.
   The script tests (`internal/deployscripts`) are the exception. They run the
-  deploy scripts against temporary folders and git repositories, with a
-  stand-in on `PATH` where a script would call the Docker daemon. They need
+  deployer's program and the scripts against temporary folders and git repositories, with a
+  stand-in on `PATH` where one would call the Docker daemon. They need
   the Docker CLI with its Compose plugin, which render the stacks and
   monitoring, but no running Docker. They copy each script with
   `os.ReadFile`, since Go's test cache notices a change only to files the test

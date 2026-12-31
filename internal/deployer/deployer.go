@@ -1,12 +1,11 @@
-// Package deployer is the program that answers the deployer's commands
-// status, check, values, resume, unlock and poll, and the questions that the
-// scripts of deploy/scripts and scripts/ ask of the rules those commands
-// share with them. deploy/scripts/deployer, the entry point of the deployer's
-// image, passes the six commands on to it and describes them.
+// Package deployer is the deployer's program: the entry point of the deployer's
+// image, which holds the deploy/ folder of the commit it was built from and
+// deploys that commit's images. It answers the commands that help describes,
+// and the questions that the scripts of scripts/ ask of the rules those commands
+// use.
 //
-// It works in the folder deploy/, where it reads public.env.example, registry
-// and the stack files. version and lock read no file, and are asked from
-// anywhere.
+// It works in the folder deploy/. version, lock and ask-registry read no file,
+// and are asked from anywhere.
 package deployer
 
 import (
@@ -18,6 +17,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -44,6 +44,8 @@ type command struct {
 	// params are the arguments as the usage message gives them.
 	params   string
 	min, max int
+	// flags are the flags it takes, which may stand anywhere among the words.
+	flags []string
 	// ofEnvironment says that the first argument is an environment's name.
 	ofEnvironment bool
 	// uncut says that the command runs to its end whatever signal comes: the
@@ -55,18 +57,27 @@ type command struct {
 // call is one run of a command: its arguments and what it may use.
 type call struct {
 	// name begins what the command says on standard error.
-	name   string
+	name string
+	// args are the words after the command's name, and flags the flags given.
 	args   []string
+	flags  []string
 	docker *docker.Client
 	getenv func(string) string
-	stdin  io.Reader
-	stdout io.Writer
-	stderr io.Writer
+	// environ is what getenv reads.
+	environ []string
+	stdin   io.Reader
+	stdout  io.Writer
+	stderr  io.Writer
 }
 
 // environment is the one that the first argument names.
 func (c *call) environment() *environment.Environment {
 	return environment.New(c.args[0], c.docker)
+}
+
+// isSet says whether a variable is set, to nothing too.
+func (c *call) isSet(variable string) bool {
+	return slices.ContainsFunc(c.environ, func(entry string) bool { return strings.HasPrefix(entry, variable+"=") })
 }
 
 func (c *call) log(format string, args ...any) {
@@ -129,6 +140,13 @@ func (c *call) credentials() registry.Credentials {
 	return registry.Credentials{User: c.getenv("REGISTRY_USER"), Password: c.getenv("REGISTRY_PASSWORD")}
 }
 
+// handedOver is the end of a command that another process did the work of. Its
+// exit code stands whatever signal came, since the signal was passed on and the
+// other answered it. A code of 0 is no failure.
+type handedOver struct{ code int }
+
+func (h handedOver) Error() string { return fmt.Sprintf("ended with exit code %d", h.code) }
+
 // ended is an error that gives the exit code, and the message whole.
 type ended struct {
 	code    int
@@ -140,11 +158,17 @@ func (e *ended) Error() string { return e.message }
 // signalled is why a context ended when a signal ended it.
 type signalled struct{ signal syscall.Signal }
 
+// code is what a process that the signal ended exits with.
+func (s signalled) code() int { return 128 + int(s.signal) }
+
 func (s signalled) Error() string { return "stopped by a signal (" + s.signal.String() + ")" }
 
 // Main runs the command that args name, without the program's own name, and
 // gives the exit code. It alone reads environ.
 func Main(ctx context.Context, args, environ []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	// Only the stored values reach a stack: one left out of them must not be
+	// taken from the environment the program was started in.
+	environ = slices.DeleteFunc(slices.Clone(environ), func(entry string) bool { return strings.HasPrefix(entry, "SITE_") })
 	getenv := func(name string) (value string) {
 		for _, entry := range environ {
 			if v, ok := strings.CutPrefix(entry, name+"="); ok {
@@ -153,13 +177,29 @@ func Main(ctx context.Context, args, environ []string, stdin io.Reader, stdout, 
 		}
 		return value
 	}
-	cmd, args, err := choose(commands(), args)
+	// Monitoring's arguments are its own, flags included.
+	if len(args) > 0 && args[0] == "monitoring" {
+		say(stderr, "monitoring: "+monitoring(args[1:], environ).Error())
+		return exitFailed
+	}
+	words, flags := split(args)
+	if slices.Contains(flags, "-h") || slices.Contains(flags, "--help") {
+		if _, err := io.WriteString(stdout, help); err != nil {
+			return exitFailed
+		}
+		return exitDone
+	}
+	if len(words) > 0 && words[0] == "monitoring" {
+		say(stderr, "deployer: monitoring's flags stand after its name")
+		return exitUsage
+	}
+	cmd, args, err := choose(commands(), words, flags)
 	if err != nil {
 		say(stderr, err.Error())
 		return exitUsage
 	}
 	return run(ctx, cmd, &call{
-		name: label(cmd), args: args, docker: docker.New(environ), getenv: getenv,
+		name: label(cmd), args: args, flags: flags, docker: docker.New(environ), getenv: getenv, environ: environ,
 		stdin: stdin, stdout: stdout, stderr: stderr,
 	})
 }
@@ -170,15 +210,32 @@ func label(cmd command) string {
 	return word
 }
 
-// choose finds the command that args begin with, and gives the arguments
-// after its name. An error is one of usage.
-func choose(commands []command, args []string) (command, []string, error) {
+// split parts the flags from the other words.
+func split(args []string) (words, flags []string) {
+	for _, arg := range args {
+		if strings.HasPrefix(arg, "-") {
+			flags = append(flags, arg)
+		} else {
+			words = append(words, arg)
+		}
+	}
+	return words, flags
+}
+
+// choose finds the command that words begin with, and gives the words after
+// its name. An error is one of usage.
+func choose(commands []command, words, flags []string) (command, []string, error) {
 	for _, cmd := range commands {
-		words := strings.Split(cmd.name, " ")
-		if len(args) < len(words) || strings.Join(args[:len(words)], " ") != cmd.name {
+		name := strings.Split(cmd.name, " ")
+		if len(words) < len(name) || strings.Join(words[:len(name)], " ") != cmd.name {
 			continue
 		}
-		rest := args[len(words):]
+		rest := words[len(name):]
+		for _, flag := range flags {
+			if !slices.Contains(cmd.flags, flag) {
+				return command{}, nil, fmt.Errorf("deployer: %s takes no flag %s", cmd.name, flag)
+			}
+		}
 		if len(rest) < cmd.min || len(rest) > cmd.max {
 			return command{}, nil, fmt.Errorf("usage: deployer %s %s", cmd.name, cmd.params)
 		}
@@ -187,10 +244,10 @@ func choose(commands []command, args []string) (command, []string, error) {
 		}
 		return cmd, rest, nil
 	}
-	if len(args) == 0 {
-		return command{}, nil, errors.New("usage: deployer <command> [<argument>]")
+	if len(words) == 0 {
+		return command{}, nil, errors.New(strings.TrimSuffix(help, "\n"))
 	}
-	return command{}, nil, fmt.Errorf("deployer: unknown command: %s", args[0])
+	return command{}, nil, fmt.Errorf("deployer: unknown command: %s\n%s", words[0], strings.TrimSuffix(help, "\n"))
 }
 
 // run runs a command under the rules every one has. A signal ends its
@@ -207,14 +264,14 @@ func run(ctx context.Context, cmd command, c *call) int {
 		// signal that comes at the last moment counts too.
 		for s := range signals {
 			if s, ok := s.(syscall.Signal); ok && !cmd.uncut && code == 0 {
-				code = 128 + int(s)
+				code = signalled{s}.code()
 				cancel(signalled{s})
 			}
 		}
 		watched <- code
 	}()
 
-	err := recovered(ctx, cmd, c)
+	err := recovered(func() error { return cmd.run(ctx, c) })
 	signal.Stop(signals)
 	close(signals)
 	stopped := <-watched
@@ -222,8 +279,11 @@ func run(ctx context.Context, cmd command, c *call) int {
 
 	code := exitDone
 	var end *ended
+	var other handedOver
 	switch {
 	case err == nil:
+	case errors.As(err, &other):
+		return other.code
 	case errors.As(err, &signalled{}): // Said by the exit code.
 	case errors.As(err, &end):
 		code = end.code
@@ -240,16 +300,21 @@ func run(ctx context.Context, cmd command, c *call) int {
 	return code
 }
 
-// recovered runs the command, and turns a panic into an error. Go ends a
+// panicked is a fault in the program.
+type panicked struct{ what string }
+
+func (p *panicked) Error() string { return "a fault in the program: " + p.what }
+
+// recovered runs f, and turns a panic into an error. Go ends a
 // program that panics with 2, which a poller reads as "this version has no
 // check" and answers by deploying without one.
-func recovered(ctx context.Context, cmd command, c *call) (err error) {
+func recovered(f func() error) (err error) {
 	defer func() {
 		if p := recover(); p != nil {
-			err = fmt.Errorf("a fault in the program: %v\n%s", p, debug.Stack())
+			err = &panicked{fmt.Sprintf("%v\n%s", p, debug.Stack())}
 		}
 	}()
-	return cmd.run(ctx, c)
+	return f()
 }
 
 // withLock runs f while this command holds the environment's lock, recorded
@@ -260,12 +325,14 @@ func withLock(ctx context.Context, c *call, what string, f func(*environment.Env
 	if err != nil {
 		return lockError(err)
 	}
-	defer func() {
-		if err := env.ReleaseLock(ctx, id); err != nil {
-			say(c.stderr, "lock: "+err.Error())
-		}
-	}()
+	defer releaseLock(ctx, c, env, id)
 	return f(env)
+}
+
+func releaseLock(ctx context.Context, c *call, env *environment.Environment, id string) {
+	if err := env.ReleaseLock(ctx, id); err != nil {
+		say(c.stderr, "lock: "+err.Error())
+	}
 }
 
 func lockError(err error) error {

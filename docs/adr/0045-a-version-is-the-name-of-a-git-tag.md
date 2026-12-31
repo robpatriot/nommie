@@ -1,6 +1,6 @@
 # 45. A version is the name of a git tag
 
-Status: accepted, on 2026-12-16; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-22; amended on 2026-12-30
+Status: accepted, on 2026-12-16; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-22; amended on 2026-12-30; amended on 2026-12-31
 
 ## Context
 A deploy to a public environment needs a name for what is deployed, one
@@ -18,8 +18,8 @@ before.
   names.
 - The operator's commands are `up` and `down`, the pair `scripts/staging`
   and monitoring use. `up` covers a first deploy, a new version, a changed
-  value and a return after `down`. "A deploy" stays the name of the work, and `deploy/scripts/deploy` keeps
-  its name.
+  value and a return after `down`. "A deploy" stays the name of the work, and
+  `internal/deployer/deploy` is named after it.
 - Each deploy, once its backends have converged, names its own deployer
   image `nommie-deployer:<environment>` on the host, and records what it
   deployed, `<UTC time> <version> <tag>`, in the swarm config

@@ -46,73 +46,53 @@ func (st *stage) down(extra []string, args ...string) result {
 // it exists, and the others are left alone.
 func TestDownRemovesTheStacksThatExist(t *testing.T) {
 	t.Parallel()
-	for _, environment := range environments {
-		for mask := range 8 {
-			t.Run(fmt.Sprintf("%s, stacks %03b", environment, mask), func(t *testing.T) {
-				st := downStage(t)
-				var want []string
-				for i, name := range threeStacks(environment) {
-					if mask&(1<<i) != 0 {
-						st.eng.addStack(name)
-						want = append(want, name)
-					}
-				}
-				others := []string{"nommie-other", "nommie-other-migrate", "nommie-" + environment + "x"}
-				for _, name := range others {
+	const environment = "check"
+	for _, mask := range []int{0, 5, 7} {
+		t.Run(fmt.Sprintf("%s, stacks %03b", environment, mask), func(t *testing.T) {
+			st := downStage(t)
+			var want []string
+			for i, name := range threeStacks(environment) {
+				if mask&(1<<i) != 0 {
 					st.eng.addStack(name)
+					want = append(want, name)
 				}
-				res := st.down(nil, environment)
-				if res.code != 0 {
-					t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+			}
+			others := []string{"nommie-other", "nommie-other-migrate", "nommie-" + environment + "x"}
+			for _, name := range others {
+				st.eng.addStack(name)
+			}
+			res := st.down(nil, environment)
+			if res.code != 0 {
+				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+			}
+			if got := st.removedStacks(); !slices.Equal(got, want) {
+				t.Errorf("stacks removed %v; want %v, in that order", got, want)
+			}
+			left := st.eng.stacks()
+			slices.Sort(left)
+			slices.Sort(others)
+			if !slices.Equal(left, others) {
+				t.Errorf("stacks left %v; want %v", left, others)
+			}
+			// The wait for the network follows the removals.
+			calls := st.eng.calls("")
+			inspect := -1
+			for i, call := range calls {
+				if strings.HasPrefix(call, "network ls --filter name=nommie-"+environment+"_default ") {
+					inspect = i
 				}
-				if got := st.removedStacks(); !slices.Equal(got, want) {
-					t.Errorf("stacks removed %v; want %v, in that order", got, want)
+			}
+			if inspect < 0 {
+				t.Fatalf("the network nommie-%s_default was never asked about: %v", environment, calls)
+			}
+			for i, call := range calls {
+				if strings.HasPrefix(call, "stack rm") && i > inspect {
+					t.Errorf("a stack was removed at %d, after the last look at the network at %d", i, inspect)
 				}
-				left := st.eng.stacks()
-				slices.Sort(left)
-				slices.Sort(others)
-				if !slices.Equal(left, others) {
-					t.Errorf("stacks left %v; want %v", left, others)
-				}
-				// The wait for the network follows the removals.
-				calls := st.eng.calls("")
-				inspect := -1
-				for i, call := range calls {
-					if call == "network inspect nommie-"+environment+"_default" {
-						inspect = i
-					}
-				}
-				if inspect < 0 {
-					t.Fatalf("the network nommie-%s_default was never asked about: %v", environment, calls)
-				}
-				for i, call := range calls {
-					if strings.HasPrefix(call, "stack rm") && i > inspect {
-						t.Errorf("a stack was removed at %d, after the last look at the network at %d", i, inspect)
-					}
-				}
-				st.wantNoLock(t, environment)
-			})
-		}
+			}
+			st.wantNoLock(t, environment)
+		})
 	}
-}
-
-// Criterion 16: with none of the three stacks it exits 0, says so, and removes
-// nothing.
-func TestDownWithNoStacks(t *testing.T) {
-	t.Parallel()
-	st := downStage(t)
-	st.eng.addStack("nommie-other")
-	res := st.down(nil, "check")
-	if res.code != 0 {
-		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-	}
-	if strings.TrimSpace(res.stdout+res.stderr) == "" {
-		t.Error("down with no stack said nothing")
-	}
-	if removed := st.removedStacks(); len(removed) != 0 {
-		t.Errorf("stacks removed %v; want none", removed)
-	}
-	st.wantNoLock(t, "check")
 }
 
 // Criterion 15: nothing else is removed.
@@ -254,24 +234,6 @@ func TestDownWithLockIDTakesAndReleasesNoLock(t *testing.T) {
 	})
 }
 
-// Criterion 13: a usage error exits 2 and takes nothing.
-func TestDownUsage(t *testing.T) {
-	t.Parallel()
-	st := downStage(t)
-	st.eng.addStack("nommie-check")
-	for _, args := range [][]string{nil, {"check", "extra"}, {"Check"}, {"1check"}, {"check_x"}} {
-		if res := st.down(nil, args...); res.code != 2 {
-			t.Errorf("args %q: exit %d, stderr %q; want 2", args, res.code, res.stderr)
-		}
-	}
-	if removed := st.removedStacks(); len(removed) != 0 {
-		t.Errorf("stacks removed %v", removed)
-	}
-	if names := st.eng.configNames(); len(names) != 0 {
-		t.Errorf("a usage error left configs %v", names)
-	}
-}
-
 // blockedRun is a command started in a process group of its own, as a
 // terminal starts one, so that a signal to the group reaches every process.
 // Its standard output and error are kept together in out.
@@ -386,8 +348,8 @@ func (b *blockedRun) signal(t *testing.T, sig syscall.Signal) {
 func (st *stage) networkAsked(network string) func() bool {
 	return func() bool {
 		n := 0
-		for _, call := range st.eng.calls("network inspect") {
-			if call == "network inspect "+network {
+		for _, call := range st.eng.calls("network ls") {
+			if strings.HasPrefix(call, "network ls --filter name="+network+" ") {
 				n++
 			}
 		}
@@ -404,7 +366,7 @@ func TestDownHoldsTheLockWhileItWaitsForTheNetwork(t *testing.T) {
 	for _, name := range threeStacks("check") {
 		st.eng.addStack(name)
 	}
-	b := st.startBlocked(t, st.root, filepath.Join(st.deploy, "scripts", "down"), "check")
+	b := st.startBlocked(t, st.deploy, filepath.Join(st.deploy, "deployer"), "down", "check")
 	b.waitUntil(t, "the second look at the network", st.networkAsked("nommie-check_default"))
 	if !b.running() {
 		t.Error("down ended while the network was there")

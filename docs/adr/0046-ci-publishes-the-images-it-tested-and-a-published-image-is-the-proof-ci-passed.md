@@ -1,6 +1,6 @@
 # 46. CI publishes the images it tested, and a published image is the proof that CI passed
 
-Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-22; amended on 2026-12-23; amended on 2026-12-24; amended on 2026-12-25; amended on 2026-12-26
+Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-22; amended on 2026-12-23; amended on 2026-12-24; amended on 2026-12-25; amended on 2026-12-26; amended on 2026-12-31
 
 ## Context
 A public environment built its images on the host from the tagged commit,
@@ -43,8 +43,8 @@ round it for when the API was down.
 - `staging` is a gate over the three staging jobs, passing only when all
   three did, and is the check a pull request must pass and the one
   `publish` waits on.
-- A published image is the proof that CI passed. The deployer, through
-  `deploy/scripts/pull-images`, asks the registry for a commit's images and
+- A published image is the proof that CI passed. The deployer
+  (`internal/deployer/images`) asks the registry for a commit's images and
   refuses the deploy when any is absent or denied. Nothing asks GitHub's API.
 - A tag in the registry is written once. The publishing scripts ask whether
   a tag is there before writing it and leave it if so; an answer other
@@ -88,8 +88,9 @@ round it for when the API was down.
 - **Compiling them from the Go cache on pull requests alone.** What is
   published would be built another way than what the pull request tested.
 - **Asking Docker whether an image is published.** Its commands tell
-  absent from unreachable only in the wording of their errors; the scripts
-  ask the registry's API with curl.
+  absent from unreachable only in the wording of their errors; the deployer's
+  program asks the registry's API, for a deploy and for the scripts that
+  publish.
 
 ## Consequences
 - What is published is compiled in part from packages an earlier run on `main`

@@ -10,21 +10,22 @@ written twice. Scripts outside the image, in `scripts/`, need the same rules.
 
 ## Decision
 - The deployer is one program, `cmd/deployer`, at `/deploy/deployer` in its
-  image. It answers `status`, `check`, `values`, `resume`, `unlock` and
-  `poll`, and holds the rules they share with the scripts: a version's form and
-  order, the stored values, the lock and the schema record. `deploy` and `down`
-  are scripts that ask it, and are to follow. A rule that has moved is written
-  in Go alone.
+  image, and the image's entry point. It answers every command, and holds the
+  rules that scripts ask of it: a version's form and order, the lock, and what
+  the registry says of an image. Each is written in Go alone.
+- `monitoring` is the one command that is still a script,
+  `deploy/scripts/monitoring`. The program replaces itself with it, so that a
+  signal reaches it, and passes every argument on unread.
 - It runs the `docker` command and reads its JSON, in
-  `internal/deployer/docker`, the one package that starts a process.
+  `internal/deployer/docker`, the one package that starts a process,
+  but for the step into monitoring's script.
   What may be absent is listed, so that "not there" is never taken from a
   lookup that failed.
 - It uses the standard library alone, so it compiles with no module
   downloaded, in a job that sets up Go and nothing else. `scripts/lint` checks
   this and the rule above.
-- Scripts in the image run `./deployer`. Scripts in a checkout, which holds
-  the source and no binary, run `go tool deployer`.
-- `deploy/scripts/deploy` runs in the image alone.
+- Scripts in a checkout, which holds the source and no binary, run
+  `go tool deployer`. A deploy runs in the image alone.
 - The program ends with 1 on a fault of its own. Go's code for a panic is 2,
   which a poller reads as a version from before the check (record 51).
 - A signal ends a question to Docker, a pull and a version's check, and never
@@ -44,11 +45,18 @@ written twice. Scripts outside the image, in `scripts/`, need the same rules.
 - **A `reset` command in the program.** The image that runs production would
   hold a command that deletes an environment's data.
 
+- **A shell entry point for as long as one command is a script.** It would
+  read the arguments a second time, by rules of its own.
+- **A command that deploys a tag given to it.** A deployer deploys the commit
+  its image was built from, and no other.
+
 ## Consequences
 - A decision is a function from facts to an answer, tested without a process.
-- `scripts/staging`, the build and the release workflow need Go. The first use
+- `scripts/staging`, the build, and the CI jobs that publish, release and scan
+  images need Go. The first use
   after a change compiles the program: about 12 seconds with no cache.
 - A deploy cannot be run from a checkout. Changing how one works means
   building the deployer's image again.
-- Until the scripts have moved, some lookups and the registry's rule for tokens
-  are written in both languages.
+- Until monitoring has moved, the image holds bash, and the list of outside
+  images is read in both languages: `deploy/scripts/upstream` serves
+  monitoring, in the image and in a checkout alike.

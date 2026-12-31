@@ -2,7 +2,7 @@
 # with this file: every long-running service, defined once, with nothing
 # that differs between environments. stack.local.yaml, for local staging, or
 # stack.public.yaml, for every public environment, adds what does. Deploy
-# only with deploy/scripts/deploy, which holds the order of a deploy; the
+# only with the deployer, which holds the order of a deploy; the
 # migration and the publish step are stacks of their own, migrate.yaml and
 # publish.yaml.
 #
@@ -165,7 +165,7 @@ networks:
     name: ${STACK:?}_default
     internal: true
   edge:
-    # Caddy and the backends it calls. deploy/scripts/deploy makes it, since
+    # Caddy and the backends it calls. The deploy makes it, since
     # the backends' definition holds its range, and labels it as this stack's,
     # so that it is removed with the stack. External, so that a deploy without
     # it fails instead of making one with another range.

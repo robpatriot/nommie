@@ -19,7 +19,7 @@ Every task on a public environment, with what to type, is in
 `docs/operator-guide.md`. This document is how every environment is built
 and deployed. What a public environment adds is described where it is done:
 its values in `deploy/public.env.example`, the deployer in
-`deploy/scripts/deployer`, polling in `internal/deployer/poller`, and
+`cmd/deployer` (its `--help` lists the commands), polling in `internal/deployer/poller`, and
 publishing in `scripts/publish-images` and `scripts/publish-version`.
 
 Each script's header says what it does and how it is run; the stack files,
@@ -110,7 +110,7 @@ exits non-zero.
 
 ## A deploy
 
-`deploy/scripts/deploy` lists its steps at its head. In short: everything is
+The comment of `internal/deployer/deploy` lists the steps. In short: everything is
 checked before anything changes; then Postgres alone, the migration, the
 backends and Caddy, and the page last. In a rollback, to a commit older than
 the one running, the page goes before the backends, so that no page is newer

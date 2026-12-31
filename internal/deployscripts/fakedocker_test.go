@@ -17,7 +17,7 @@ import (
 // statefulDocker stands for the docker command. It records every call in
 // DOCKER_LOG and keeps a swarm's configs and services as files under
 // DOCKER_STATE, so that the scripts' use of configs (the lock and the values)
-// can be run for real. It answers the questions deploy/scripts/deploy asks
+// can be run for real. It answers the questions a deploy asks
 // with fixed, healthy answers, and is set through the environment:
 //
 //	DOCKER_HAVE          images on the host, space separated; `image inspect`
@@ -97,8 +97,8 @@ import (
 //	                     standard error and exits 1, after recording the call
 //	DOCKER_PSQL_BLOCK    1: `exec` into Postgres's container records the call
 //	                     and then sleeps 60 seconds
-//	DOCKER_SECRET_LS_BLOCK 1: `secret ls` sleeps 60 seconds. Of what a deploy
-//	                     runs, status alone asks it
+//	DOCKER_SECRET_LS_BLOCK 1: `secret ls` sleeps 60 seconds from the second
+//	                     call on. A deploy asks it once, and then its status
 //	DOCKER_SELF_IMAGE    the image the deployer's own container was started
 //	                     under, which `container inspect` of .Config.Image
 //	                     prints for any container; unset, it fails as for a
@@ -334,61 +334,14 @@ case "$verb $noun" in
           [ -n "$line" ] || continue
           env+=$sep$(json "$line") sep=,
         done < <(if [ -f "$state/services/$name.env" ]; then cat "$state/services/$name.env"; else echo "SITE_ADDRESS=https://localhost:8443"; fi)
-        # The first of the update's states, left for the question below to use up.
-        update= updates=$state/services/$name.updates
-        if [ -s "$updates" ]; then update=",\"UpdateStatus\":{\"State\":$(json "$(head -n 1 "$updates")")}"; fi
-        printf '{"Spec":{"Labels":%s,"TaskTemplate":{"ContainerSpec":{"Image":%s,"Env":[%s]}},"Mode":{"Replicated":{"Replicas":%s}}}%s}\n' \
-          "$labels" "$(json "$image")" "$env" "$(service_value "$name" replicas 1)" "$update"
-        ;;
-      *ContainerSpec.Image*)
-        if [ -f "$state/services/$name.image" ]; then
-          cat "$state/services/$name.image"
-          exit 0
-        fi
-        case $name in
-          *_backend) 
-            if [ -z "${DOCKER_RUNNING_IMAGE:-}" ] && ! service_kept "$name"; then exit 1; fi
-            echo "${DOCKER_RUNNING_IMAGE:-nommie-backend:kept}"
-            ;;
-          *) exit 1 ;;
-        esac
-        ;;
-      *Spec.Labels*nommie.started-by*)
-        value=
-        if [ -f "$state/services/$name.labels" ]; then
-          value=$(sed -n 's/^nommie.started-by=//p' "$state/services/$name.labels" | tail -n 1)
-        fi
-        echo "$value"
-        ;;
-      *'Spec.Labels "nommie.held-for"'*)
-        value=
-        if [ -f "$state/services/$name.labels" ]; then
-          value=$(sed -n 's/^nommie.held-for=//p' "$state/services/$name.labels" | tail -n 1)
-        fi
-        echo "$value"
-        ;;
-      *'Spec.Labels "nommie.version"'*)
-        value=
-        if [ -f "$state/services/$name.labels" ]; then
-          value=$(sed -n 's/^nommie.version=//p' "$state/services/$name.labels" | tail -n 1)
-        fi
-        echo "$value"
-        ;;
-      *ContainerSpec.Env*)
-        if [ -f "$state/services/$name.env" ]; then cat "$state/services/$name.env"; else echo "SITE_ADDRESS=https://localhost:8443"; fi
-        echo
-        ;;
-      *JobStatus*) echo 1 ;;
-      *Replicated.Replicas*) service_value "$name" replicas 1 ;;
-      *UpdateStatus*)
         # One state for each question, the last for ever after.
-        updates=$state/services/$name.updates
+        update= updates=$state/services/$name.updates
         if [ -s "$updates" ]; then
-          echo "$(head -n 1 "$updates") the fake's message"
+          update=",\"UpdateStatus\":{\"State\":$(json "$(head -n 1 "$updates")"),\"Message\":\"the fake's message\"}"
           if [ "$(wc -l < "$updates")" -gt 1 ]; then sed -i 1d "$updates"; fi
-        else
-          echo
         fi
+        printf '{"Spec":{"Labels":%s,"TaskTemplate":{"ContainerSpec":{"Image":%s,"Env":[%s]}},"Mode":{"Replicated":{"Replicas":%s}}},"JobStatus":{"JobIteration":{"Index":1}}%s}\n' \
+          "$labels" "$(json "$image")" "$env" "$(service_value "$name" replicas 1)" "$update"
         ;;
       '') [ -e "$state/services/$name" ] || { echo "Status: Error: no such service: $name, Code: 1" >&2; exit 1; } ;;
       *) echo "fake docker: format not supported" >&2; exit 1 ;;
@@ -443,17 +396,11 @@ case "$verb $noun" in
       [[ $filter != *_backend || -n "${DOCKER_RUNNING_IMAGE:-}" ]]; then service_line "$filter" "$@"; fi
     ;;
   "service ps")
+    # A job's tasks are task1 and on, and any other service's running1 and on.
     count=$(service_value "${!#}" running 1)
-    for ((i = 1; i <= count; i++)); do echo "task$i"; done
-    ;;
-  "stack services")
-    echo "${3}_backend"
-    for f in "$state/services/${3}"_*; do
-      [ -f "$f" ] || continue
-      n=$(basename "$f")
-      [[ $n != *.* && $n != "${3}_backend" ]] || continue
-      echo "$n"
-    done
+    of=running
+    case ${!#} in *-migrate_migrate | *-publish_publish) of=task ;; esac
+    for ((i = 1; i <= count; i++)); do echo "$of$i"; done
     ;;
   "stack ls")
     for f in "$state"/stacks/*; do
@@ -480,32 +427,34 @@ case "$verb $noun" in
   "secret inspect") exit 1 ;;
   "secret ls")
     no_swarm
-    if [ "${DOCKER_SECRET_LS_BLOCK:-}" = 1 ]; then exec sleep 60; fi
+    echo >> "$state/secret-ls"
+    if [ "${DOCKER_SECRET_LS_BLOCK:-}" = 1 ] && [ "$(wc -l < "$state/secret-ls")" -gt 1 ]; then exec sleep 60; fi
     for f in "$state"/secrets/*; do
       [ -f "$f" ] && basename "$f"
     done
     ;;
-  "network inspect")
+  "network ls" | "network inspect")
+    name=$3
+    if [ "$noun" = ls ]; then name=${4#name=}; fi
     found=0
-    [ ! -f "$state/networks/$3" ] || found=1
+    [ ! -f "$state/networks/$name" ] || found=1
     case ${DOCKER_NETWORK_UP:-} in
       1) found=1 ;;
       stack)
-        case $3 in
-          *_default | *_edge | *_poller) [ ! -f "$state/stacks/${3%_*}" ] || found=1 ;;
+        case $name in
+          *_default | *_edge | *_poller) [ ! -f "$state/stacks/${name%_*}" ] || found=1 ;;
         esac
         ;;
     esac
-    [ $found -eq 1 ] || { echo "Error response from daemon: network $3 not found" >&2; exit 1; }
-    case $(format_arg "$@") in
-      '') ;;
-      *IPAM*Subnet*)
-        ranges=${DOCKER_NETWORK_RANGES:-10.0.5.0/24}
-        [ "$ranges" = none ] || printf '%s\n' $ranges
-        echo
-        ;;
-      *) echo "fake docker: format not supported" >&2; exit 1 ;;
-    esac
+    if [ "$noun" = ls ]; then
+      [ $found -eq 0 ] || echo "$name"
+      exit 0
+    fi
+    [ $found -eq 1 ] || { echo "Error response from daemon: network $name not found" >&2; exit 1; }
+    ranges=${DOCKER_NETWORK_RANGES:-10.0.5.0/24} configs= sep=
+    [ "$ranges" != none ] || ranges=
+    for range in $ranges; do configs+="$sep{\"Subnet\":\"$range\"}" sep=,; done
+    printf '{"Name":"%s","IPAM":{"Config":[%s]}}\n' "$name" "$configs"
     ;;
   "network create")
     mkdir -p "$state/networks"
@@ -547,12 +496,14 @@ case "$verb $noun" in
     echo "${signal:-KILL}" > "$state/run.${!#}.signal"
     ;;
   "info --format") echo "2026-01-01T00:01:00Z" ;;
-  "inspect --type") echo 'running "2026-01-01T00:00:00Z"' ;;
-  inspect\ *)
-    case $(format_arg "$@") in
-      *Status.Err*) echo "the fake's task error" ;;
-      *) echo "1 ${DOCKER_JOB_STATE:-complete}" ;;
-    esac
+  "inspect --type")
+    shift 5
+    for id in "$@"; do
+      task_state=running task_error=
+      if [[ $id == task* ]]; then task_state=${DOCKER_JOB_STATE:-complete} task_error="the fake's task error"; fi
+      printf '{"ID":"%s","JobIteration":{"Index":1},"Status":{"State":"%s","Err":"%s","Timestamp":"2026-01-01T00:00:00Z"}}\n' \
+        "$id" "$task_state" "$task_error"
+    done
     ;;
   logs\ *)
     [ "${!#}" = task-container ] && [ -n "${DOCKER_TASK_LOG:-}" ] ||
@@ -561,10 +512,11 @@ case "$verb $noun" in
     [ "${DOCKER_LOGS_FAIL:-}" != 1 ] || exit 1
     ;;
   "image ls")
-    # Of one repository, in the order DOCKER_HAVE names them.
+    # Of one repository, in the order DOCKER_HAVE names them, or one image.
     for have in ${DOCKER_HAVE:-}; do
-      if [ "${have%%:*}" = "$3" ]; then echo "$have"; fi
+      if [ "${have%%:*}" = "$3" ] || [ "$have" = "$3" ]; then echo "$have"; fi
     done
+    grep -xF -- "$3" "$state/pulled" 2>/dev/null || true
     ;;
   "image inspect")
     # label_of PAIRS DEFAULT prints the value PAIRS gives the image.
@@ -766,7 +718,7 @@ case "$verb $noun" in
       # the variables that -e names. LOCK_ID is the one it reads.
       *" nommie-deployer:"+([^ ])" down local ")
         [[ " $* " == *" -e LOCK_ID "* ]] || unset LOCK_ID
-        exec "$PWD/deploy/scripts/deployer" down local
+        cd "$PWD/deploy" && exec ./deployer down local
         ;;
       *" ask-site "*)
         echo "ASK-SITE-RUNNING"
@@ -1084,12 +1036,6 @@ func (e *engine) addNetwork(name, stack string) {
 	}
 }
 
-// networkKept reports whether a network is kept in the swarm.
-func (e *engine) networkKept(name string) bool {
-	_, err := os.Stat(filepath.Join(e.state, "networks", name))
-	return err == nil
-}
-
 // stacks lists the stacks kept in the swarm.
 func (e *engine) stacks() []string {
 	entries, err := os.ReadDir(filepath.Join(e.state, "stacks"))
@@ -1265,7 +1211,31 @@ func hash12(content string) string {
 // a name of one word, with the words of each.
 var programCommands = map[string][]string{
 	"status": {"status"}, "check": {"check"}, "values": {"values"}, "resume": {"resume"}, "unlock": {"unlock"},
-	"poll": {"poll"}, "lock": {"lock"}, "serves": {"serves"}, "stored-values": {"stored-values"},
+	"poll": {"poll"}, "lock": {"lock"}, "down": {"down"}, "deployer": {},
+}
+
+// deployed turns the settings of a deploy as these tests give them into what up
+// reads: IMAGE_TAG, the tag the deployer's image was built with, and
+// DEPLOY_VERSION, the tag of the name its container was started under, or unknown
+// when Docker cannot say.
+func (st *stage) deployed(extra []string) []string {
+	st.tb.Helper()
+	version := "none"
+	var env []string
+	for _, entry := range extra {
+		if tag, ok := strings.CutPrefix(entry, "IMAGE_TAG="); ok {
+			st.write("deploy/built-from", tag+"\n", 0o644)
+		} else if v, ok := strings.CutPrefix(entry, "DEPLOY_VERSION="); ok {
+			version = v
+		} else {
+			env = append(env, entry)
+		}
+	}
+	env = append(env, "HOSTNAME=0123abcd4567")
+	if version == "unknown" {
+		return env
+	}
+	return append(env, "DOCKER_SELF_IMAGE=registry.example/nommie-deployer:"+version)
 }
 
 // stage is a folder laid out as the deployer's image is: deploy/ holding the
@@ -1282,8 +1252,7 @@ type stage struct {
 
 // realScripts are the scripts a stage holds as they are in deploy/scripts/.
 var realScripts = []string{
-	"deploy", "deployer", "down", "order", "pull-images",
-	"ask-registry", "ask-site", "environment-state", "upstream",
+	"upstream",
 }
 
 const stageRegistry = "registry.example.invalid/owner\n"
@@ -1362,13 +1331,6 @@ func (st *stage) write(rel, body string, mode os.FileMode) {
 	}
 }
 
-// standInStatus puts bash code in the place of the program's status, and leaves
-// it every other command.
-func (st *stage) standInStatus(body string) {
-	st.tb.Helper()
-	st.write("deploy/deployer", "#!/bin/bash\nif [ \"$1\" = status ]; then\n"+body+"\nexit\nfi\nexec -a deployer '"+testBinary(st.tb)+"' \"$@\"\n", 0o755)
-}
-
 // runLock is the file that stands for local staging's run lock
 // (scripts/staging-run-lock).
 func (st *stage) runLock() string { return filepath.Join(st.tmp, "run.lock") }
@@ -1388,6 +1350,9 @@ func (st *stage) run(stdin, script string, args ...string) result {
 
 func (st *stage) runWith(extra []string, stdin, script string, args ...string) result {
 	st.tb.Helper()
+	if script == "deploy" {
+		script, args, extra = "deployer", append([]string{"up"}, args...), st.deployed(extra)
+	}
 	if words, ok := programCommands[script]; ok {
 		return run(st.deploy, st.env(extra...), stdin, filepath.Join(st.deploy, "deployer"), append(slices.Clone(words), args...)...)
 	}

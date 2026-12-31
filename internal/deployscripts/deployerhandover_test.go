@@ -16,14 +16,14 @@ import (
 // it starts is stopped, not left to run unwatched.
 func TestDeployerUpKeepsASignalUntilTheContainerCanTakeIt(t *testing.T) {
 	t.Parallel()
-	d := newDeployerStage(t, wholeCommit, false)
+	d := newDeployerStage(t, wholeCommit)
 	made := filepath.Join(t.TempDir(), "made")
 	d.eng.set("DOCKER_RUN_BLOCK", "1")
 	d.eng.set("DOCKER_RUN_START_WAIT", made)
 	var errOut bytes.Buffer
 	cmd, err := start(func() *exec.Cmd {
-		cmd := exec.CommandContext(t.Context(), filepath.Join(d.deploy, "scripts", "deployer"), "up", "local", nextVersion)
-		cmd.Dir = d.root
+		cmd := exec.CommandContext(t.Context(), filepath.Join(d.deploy, "deployer"), "up", "local", nextVersion)
+		cmd.Dir = d.deploy
 		cmd.Env = d.env()
 		cmd.Stderr = &errOut
 		cmd.WaitDelay = 2 * time.Second

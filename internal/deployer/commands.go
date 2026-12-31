@@ -19,16 +19,19 @@ import (
 	"github.com/robpatriot/nommie/internal/deployer/version"
 )
 
-// commands are every command: the six that deploy/scripts/deployer passes
-// on, and in scripts.go those for scripts alone.
+// commands are every command but monitoring: those that help describes, the
+// one a deploy runs in a container, and in scripts.go those for scripts alone.
 func commands() []command {
 	return append([]command{
+		{name: "up", params: "<environment> [<version>] [--images-on-host]", min: 1, max: 2, flags: []string{imagesOnHost}, ofEnvironment: true, run: up},
+		{name: "down", params: "<environment>", min: 1, max: 1, ofEnvironment: true, run: down},
+		{name: "ask-site", params: "<address>", min: 1, max: 1, run: askSite},
 		{name: "status", params: "<environment>", min: 1, max: 1, ofEnvironment: true, run: showStatus},
 		{name: "check", params: "<environment>", min: 1, max: 1, ofEnvironment: true, run: check},
 		{name: "values", params: "<environment> show | set < <file>", min: 2, max: 2, ofEnvironment: true, run: valuesCommand},
 		{name: "resume", params: "<environment>", min: 1, max: 1, ofEnvironment: true, run: resume},
 		{name: "unlock", params: "<environment>", min: 1, max: 1, ofEnvironment: true, run: unlock},
-		{name: "poll", params: "<environment> [--once]", min: 1, max: 2, ofEnvironment: true, run: poll},
+		{name: "poll", params: "<environment> [--once]", min: 1, max: 1, flags: []string{"--once"}, ofEnvironment: true, run: poll},
 	}, scriptCommands()...)
 }
 
@@ -268,9 +271,6 @@ func unlock(ctx context.Context, c *call) error {
 // sets both from the stored values. CHECK_TIMEOUT is the seconds a version's
 // check is given, 30 when unset.
 func poll(ctx context.Context, c *call) error {
-	if len(c.args) == 2 && c.args[1] != "--once" {
-		return &ended{exitUsage, "usage: deployer poll <environment> [--once]"}
-	}
 	env := c.environment()
 	if env.Name == environment.Local {
 		return &ended{exitUsage, "poll: local staging has no registry to look at"}
@@ -306,5 +306,5 @@ func poll(ctx context.Context, c *call) error {
 			return registry.Tags(ctx, backend, page, c.credentials())
 		},
 		Log: c.stderr,
-	}).Run(ctx, len(c.args) == 2)
+	}).Run(ctx, len(c.flags) > 0)
 }

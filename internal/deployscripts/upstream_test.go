@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"pgregory.net/rapid"
+
+	"github.com/robpatriot/nommie/internal/deployer/stack"
 )
 
 // upstreamNames are the stages deploy/Dockerfile.upstream holds.
@@ -136,6 +138,23 @@ func TestUpstreamReadsAnyList(t *testing.T) {
 			rt.Fatalf("%s of\n%s: exit %d, %q, %q; want 1 naming it", asked, list, res.code, res.stdout, res.stderr)
 		}
 	})
+}
+
+// A deploy reads the list in Go, and monitoring asks the script: the two give
+// the same image for every stage.
+func TestTheProgramAndTheScriptReadTheSameList(t *testing.T) {
+	t.Parallel()
+	list := readUpstreamList(t)
+	stages := upstreamList(t)
+	if len(stages) < len(upstreamNames) {
+		t.Fatalf("the list holds the stages %v; want at least %q", stages, upstreamNames)
+	}
+	for name := range stages {
+		want := upstreamImage(t, name)
+		if got, found := stack.Upstream(list, name); !found || got != want {
+			t.Errorf("stage %s: the program gives %q (%v), the script %q", name, got, found, want)
+		}
+	}
 }
 
 // renderImages renders a stack file of deploy/ with `docker stack config`,

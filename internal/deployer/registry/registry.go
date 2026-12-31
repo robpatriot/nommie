@@ -1,5 +1,6 @@
-// Package registry reads the list of an image's tags from a registry's own
-// API. Docker is not asked.
+// Package registry asks a registry's own API for the list of an image's tags,
+// and whether it holds an image. Docker is not asked: its commands tell absent
+// from unreachable only in the wording of their errors.
 package registry
 
 import (
@@ -29,7 +30,7 @@ type Error struct {
 
 func (e *Error) Error() string { return e.What }
 
-// Word is denied or unknown, as deploy/scripts/ask-registry says it.
+// Word is denied or unknown, the words of State.
 func (e *Error) Word() string {
 	if e.Denied {
 		return "denied"
@@ -78,31 +79,12 @@ var (
 // an older one. When any request fails, a later page included, there is no
 // list, and the error is an *Error.
 //
-// When the registry asks for a token (401 naming a Bearer realm), one is asked
-// for by the rules of deploy/scripts/ask-registry. The registry names the
-// address, and the credentials go to it: so it is asked over https alone, or
-// over http for a registry that is itself asked over http. No redirect is
-// followed, for the same reason.
+// A token is asked for when the registry wants one (open).
 func Tags(ctx context.Context, image Image, page int, credentials Credentials) ([]string, error) {
-	client := &http.Client{
-		Timeout:       30 * time.Second,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
 	base := image.scheme() + "://" + image.host
-	address := fmt.Sprintf("%s/v2/%s/tags/list?n=%d", base, image.name, page)
-
-	token := ""
-	a, err := get(ctx, client, address, token)
+	client, token, a, err := open(ctx, image, http.MethodGet, fmt.Sprintf("%s/v2/%s/tags/list?n=%d", base, image.name, page), credentials)
 	if err != nil {
 		return nil, err
-	}
-	if challenge, ok := bearer(a.header); ok && a.status == http.StatusUnauthorized {
-		if token, err = askToken(ctx, client, image, challenge, credentials); err != nil {
-			return nil, err
-		}
-		if a, err = get(ctx, client, address, token); err != nil {
-			return nil, err
-		}
 	}
 
 	var tags []string
@@ -134,10 +116,106 @@ func Tags(ctx context.Context, image Image, page int, credentials Credentials) (
 		} else if !strings.HasPrefix(next, base+"/") {
 			return nil, unknown("the next page is at another address: %s", next)
 		}
-		if a, err = get(ctx, client, next, token); err != nil {
+		if a, err = ask(ctx, client, http.MethodGet, next, token); err != nil {
 			return nil, err
 		}
 	}
+}
+
+// open makes the first request to a registry, and gives what the next ones
+// need and its answer.
+//
+// When the registry asks for a token (401 naming a Bearer realm), one is asked
+// for and the request made again. With credentials the token is asked for with
+// them, and otherwise anonymously, which a public image needs. The registry
+// names the address, and the credentials go to it: so it is asked over https
+// alone, or over http too for a registry that is itself asked over http. No
+// redirect is followed, for the same reason.
+func open(ctx context.Context, image Image, method, address string, credentials Credentials) (client *http.Client, token string, a answer, err error) {
+	client = &http.Client{
+		Timeout:       30 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	if a, err = ask(ctx, client, method, address, ""); err != nil {
+		return nil, "", answer{}, err
+	}
+	if challenge, ok := bearer(a.header); ok && a.status == http.StatusUnauthorized {
+		if token, err = askToken(ctx, client, image, challenge, credentials); err != nil {
+			return nil, "", answer{}, err
+		}
+		if a, err = ask(ctx, client, method, address, token); err != nil {
+			return nil, "", answer{}, err
+		}
+	}
+	return client, token, a, nil
+}
+
+// State says what a registry answered about an image.
+type State string
+
+// Only Absent says that nothing is there. A caller about to write a tag must
+// not take Denied or Unknown for it.
+const (
+	Present State = "present"
+	Absent  State = "absent"
+	// Denied is a registry, or the address that gives its tokens, that
+	// refused the caller.
+	Denied State = "denied"
+	// Unknown is anything else: no connection, a limit on requests, a fault
+	// of the registry.
+	Unknown State = "unknown"
+)
+
+// Held is what a registry answered about an image. Digest is the manifest's,
+// of one that is Present.
+type Held struct {
+	State  State
+	Digest string
+}
+
+func (h Held) String() string {
+	if h.State == Present {
+		return string(Present) + " " + h.Digest
+	}
+	return string(h.State)
+}
+
+// manifests are every type of manifest, so that the registry answers with
+// what it holds and does not convert it.
+const manifests = "application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, " +
+	"application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json"
+
+// ParseReference reads <registry>/<name>:<tag>. A digest is not a tag.
+func ParseReference(s string) (image Image, tag string, ok bool) {
+	i := strings.LastIndex(s, ":")
+	if i < 0 || strings.Contains(s, "@") {
+		return Image{}, "", false
+	}
+	image, ok = ParseImage(s[:i])
+	return image, s[i+1:], ok && tagForm.MatchString(s[i+1:])
+}
+
+// Ask asks whether the registry holds an image under a tag. A token is asked
+// for when the registry wants one (open).
+func Ask(ctx context.Context, image Image, tag string, credentials Credentials) Held {
+	_, _, a, err := open(ctx, image, http.MethodHead,
+		fmt.Sprintf("%s://%s/v2/%s/manifests/%s", image.scheme(), image.host, image.name, tag), credentials)
+	if refused := (*Error)(nil); errors.As(err, &refused) && refused.Denied {
+		return Held{State: Denied}
+	}
+	if err != nil {
+		return Held{State: Unknown}
+	}
+	digest := a.header.Get("Docker-Content-Digest")
+	switch {
+	case a.status == http.StatusOK && digest != "":
+		return Held{Present, digest}
+	case a.status == http.StatusNotFound:
+		return Held{State: Absent}
+	case a.status == http.StatusUnauthorized, a.status == http.StatusForbidden:
+		return Held{State: Denied}
+	}
+	return Held{State: Unknown}
 }
 
 // readTags reads the tags of one page: an array of strings, or null for an
@@ -235,10 +313,13 @@ type answer struct {
 	body   []byte
 }
 
-func get(ctx context.Context, client *http.Client, address, token string) (answer, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+func ask(ctx context.Context, client *http.Client, method, address, token string) (answer, error) {
+	request, err := http.NewRequestWithContext(ctx, method, address, nil)
 	if err != nil {
 		return answer{}, unknown("the registry cannot be asked: %v", err)
+	}
+	if method == http.MethodHead {
+		request.Header.Set("Accept", manifests)
 	}
 	if token != "" {
 		request.Header.Set("Authorization", "Bearer "+token)

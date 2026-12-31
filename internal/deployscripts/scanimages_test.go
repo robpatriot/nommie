@@ -92,7 +92,7 @@ func newSIRepo(t *testing.T) *siRepo {
 	x.gits = srGitShim(t, r, x.bin, false)
 
 	installScript(t, r.dir, "upstream")
-	installScript(t, r.dir, "ask-registry")
+	installGo(t, x.bin)
 	script := filepath.Join(r.dir, "scripts", "scan-images")
 	writeFile(t, script, readFile(t, filepath.Join(repoRoot(t), "scripts", "scan-images")))
 	if err := os.Chmod(script, 0o755); err != nil {

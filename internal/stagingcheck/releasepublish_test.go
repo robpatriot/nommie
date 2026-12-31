@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -19,6 +20,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	dockercommand "github.com/robpatriot/nommie/internal/deployer/docker"
+	"github.com/robpatriot/nommie/internal/deployer/images"
+	"github.com/robpatriot/nommie/internal/deployer/registry"
 )
 
 // The registry, pinned by its version and by the digest Docker Hub serves
@@ -169,10 +174,7 @@ func newPubRepo(t *testing.T, port string) *pubRepo {
 	p := &pubRepo{dir: t.TempDir(), owner: "reltest" + random, port: port}
 	p.prefix = "127.0.0.1:" + port + "/" + p.owner + "/"
 	root := repoRoot(t)
-	for _, f := range []string{
-		"scripts/publish-images", "scripts/publish-version",
-		"deploy/scripts/ask-registry", "deploy/scripts/pull-images",
-	} {
+	for _, f := range []string{"scripts/publish-images", "scripts/publish-version"} {
 		body, err := os.ReadFile(filepath.Join(root, f))
 		if err != nil {
 			t.Fatal(err)
@@ -184,7 +186,7 @@ func newPubRepo(t *testing.T, port string) *pubRepo {
 			t.Fatal(err)
 		}
 	}
-	// publish-version asks the deployer's program with go tool.
+	// Both ask the deployer's program with go tool.
 	for _, folder := range []string{"cmd/deployer", "internal/deployer"} {
 		if err := os.CopyFS(filepath.Join(p.dir, folder), os.DirFS(filepath.Join(root, folder))); err != nil {
 			t.Fatal(err)
@@ -198,6 +200,9 @@ func newPubRepo(t *testing.T, port string) *pubRepo {
 	dockerfile := []byte("FROM scratch\n# a caddy of this test: " + random + "\n")
 	sum := sha256.Sum256(dockerfile)
 	p.caddyTag = hex.EncodeToString(sum[:])[:12]
+	if err := os.Mkdir(filepath.Join(p.dir, "deploy"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	p.writeRegistry(t, port)
 	if err := os.WriteFile(filepath.Join(p.dir, "deploy/Dockerfile.caddy"), dockerfile, 0o644); err != nil {
 		t.Fatal(err)
@@ -434,8 +439,8 @@ func TestReleasePullImages(t *testing.T) {
 			t.Fatalf("removing the tag %s: %v\n%s", n, err, out)
 		}
 	}
-	if out, code := p.run(t, "deploy/scripts/pull-images", p.commit); code != 0 {
-		t.Fatalf("pull-images: exit %d\n%s", code, out)
+	if out, err := p.bring(t); err != nil {
+		t.Fatalf("the images are not brought: %v\n%s", err, out)
 	}
 	for i, n := range p.publicNames() {
 		repoDigests := mustDocker(t, "image", "inspect", "--format", "{{json .RepoDigests}}", n)
@@ -445,9 +450,9 @@ func TestReleasePullImages(t *testing.T) {
 	}
 
 	mustDocker(t, "stop", reg.name)
-	out, code := p.run(t, "deploy/scripts/pull-images", p.commit)
-	if code != 0 {
-		t.Fatalf("registry stopped, every image on the host: exit %d\n%s", code, out)
+	out, err := p.bring(t)
+	if err != nil {
+		t.Fatalf("registry stopped, every image on the host: %v\n%s", err, out)
 	}
 	if !regexp.MustCompile(`(?i)go(es|ing) on`).MatchString(out) {
 		t.Errorf("the output does not say that it goes on with the images on the host:\n%s", out)
@@ -456,9 +461,20 @@ func TestReleasePullImages(t *testing.T) {
 	if o, err := docker(30*time.Second, "rmi", p.publicNames()[3]); err != nil {
 		t.Fatalf("removing the tag %s: %v\n%s", p.publicNames()[3], err, o)
 	}
-	if out, code := p.run(t, "deploy/scripts/pull-images", p.commit); code != 1 {
-		t.Errorf("registry stopped, the backend not on the host: exit %d, want 1\n%s", code, out)
+	if out, err := p.bring(t); err == nil || !strings.Contains(err.Error(), p.publicNames()[3]) {
+		t.Errorf("registry stopped, the backend not on the host: %v; want an error naming it\n%s", err, out)
 	}
+}
+
+// bring brings the images to the host as a deploy does, and gives what it logs.
+func (p *pubRepo) bring(t *testing.T) (log string, err error) {
+	t.Helper()
+	var said strings.Builder
+	set := images.Set{Prefix: p.prefix, Tag: p.commit, CaddyTag: p.caddyTag}
+	err = set.Bring(t.Context(), dockercommand.New(relEnv()), registry.Credentials{}, func(format string, args ...any) {
+		fmt.Fprintf(&said, format+"\n", args...)
+	})
+	return said.String(), err
 }
 
 // buildRun runs scripts/build-images and returns its standard output and error
