@@ -14,7 +14,8 @@ import (
 // started, a config of one line, "<UTC time> <version>", and the container of
 // that deploy. Only the poller writes either, and one poller runs.
 
-const socket = "/var/run/docker.sock:/var/run/docker.sock"
+// Socket mounts the host's Docker socket in a container that runs a deployer.
+const Socket = "/var/run/docker.sock:/var/run/docker.sock"
 
 func (e *Environment) automaticName() string { return e.Stack() + "_automatic-deploy" }
 
@@ -80,7 +81,7 @@ func (e *Environment) AutomaticContainer(ctx context.Context) (container docker.
 // how the deploy went.
 func (e *Environment) CreateAutomatic(ctx context.Context, image, version string) error {
 	return e.docker.Create(ctx, "--name", e.DeployContainer(), "--label", AutomaticDeploy+"="+version,
-		"--log-opt", "max-size=10m", "-e", "DEPLOY_STARTED_BY="+Automatic, "-v", socket,
+		"--log-opt", "max-size=10m", "-e", "DEPLOY_STARTED_BY="+Automatic, "-v", Socket,
 		"--pull", "never", image, "up", e.Name)
 }
 
@@ -105,7 +106,7 @@ func (e *Environment) checkContainer() string { return e.Stack() + "-check" }
 // exit code is in a *docker.Error. The container has a fixed name and may
 // outlive ctx, or a poller killed outright: RemoveCheck removes it.
 func (e *Environment) Check(ctx context.Context, image string) (string, error) {
-	return e.docker.Run(ctx, "--rm", "--pull", "never", "--name", e.checkContainer(), "-v", socket, image, "check", e.Name)
+	return e.docker.Run(ctx, "--rm", "--pull", "never", "--name", e.checkContainer(), "-v", Socket, image, "check", e.Name)
 }
 
 // RemoveCheck removes the container of a check, running or not. It ends when

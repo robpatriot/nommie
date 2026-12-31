@@ -1,7 +1,8 @@
 # 60. Monitoring runs apart from the site, and no site deploy runs it
 
 Status: accepted, on 2026-12-19; amended on 2026-12-21; amended on
-2026-12-26; amended on 2026-12-27
+2026-12-26; amended on 2026-12-27; amended on
+2026-12-31
 
 ## Context
 Alloy gathers logs into Loki, Prometheus collects metrics, and Grafana shows
@@ -16,7 +17,7 @@ Swarm stack cannot leave out a service it names.
   networks and volumes of its own. It shares none with the site.
 - `deploy/scripts/monitoring <environment> up|down|logs` alone starts, updates
   and removes it. The deployer's image runs the same command.
-- `deploy/scripts/deploy`, the poller and `scripts/staging` never start it,
+- A deploy of the site, the poller and `scripts/staging` never start it,
   wait for it or check it, and it takes no deploy lock.
 
 ## Alternatives rejected

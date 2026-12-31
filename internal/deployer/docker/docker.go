@@ -54,10 +54,34 @@ func (e *Error) Error() string {
 // run runs `docker args...` and gives what it printed on standard output.
 // command names it in an error.
 func (c *Client) run(ctx context.Context, command string, stdin io.Reader, args ...string) (string, error) {
+	return c.invoke(ctx, invocation{command: command, stdin: stdin, args: args})
+}
+
+// invocation is one run of the docker command.
+type invocation struct {
+	// command names it in an error.
+	command string
+	args    []string
+	// vars are NAME=value settings beside the client's own, in whose place
+	// they come.
+	vars  []string
+	stdin io.Reader
+	// stdout and stderr are given what it prints as it comes, when they are
+	// set. An error then holds no message, and no output is returned.
+	stdout, stderr io.Writer
+}
+
+func (c *Client) invoke(ctx context.Context, in invocation) (string, error) {
 	var out, errOut bytes.Buffer
-	cmd := exec.CommandContext(ctx, "docker", args...)
-	cmd.Env = c.environ
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, &out, &errOut
+	if in.stdout == nil {
+		in.stdout = &out
+	}
+	if in.stderr == nil {
+		in.stderr = &errOut
+	}
+	cmd := exec.CommandContext(ctx, "docker", in.args...)
+	cmd.Env = slices.Concat(c.environ, in.vars)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = in.stdin, in.stdout, in.stderr
 	// In a process group of its own, so that Ctrl-C reaches this program and
 	// not the call in hand, and a question given up takes its children along.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -68,13 +92,13 @@ func (c *Client) run(ctx context.Context, command string, stdin io.Reader, args 
 		return out.String(), nil
 	}
 	if ctx.Err() != nil {
-		return "", fmt.Errorf("%s: %w", command, context.Cause(ctx))
+		return "", fmt.Errorf("%s: %w", in.command, context.Cause(ctx))
 	}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
-		return out.String(), &Error{Command: command, Code: exit.ExitCode(), Message: errOut.String()}
+		return out.String(), &Error{Command: in.command, Code: exit.ExitCode(), Message: errOut.String()}
 	}
-	return "", fmt.Errorf("%s: %w", command, err)
+	return "", fmt.Errorf("%s: %w", in.command, err)
 }
 
 // change runs a command that changes something, to its end.
@@ -197,6 +221,10 @@ type Service struct {
 	// UpdateState is where Swarm stands with the service's last update, such
 	// as updating or completed, and empty when it has had none.
 	UpdateState string
+	// UpdateMessage is what Swarm says of that update.
+	UpdateMessage string
+	// JobRun is the number of a job's last run.
+	JobRun int
 }
 
 // Service reads a service that exists.
@@ -214,7 +242,8 @@ func (c *Client) Service(ctx context.Context, name string) (Service, error) {
 				Replicated struct{ Replicas *int }
 			}
 		}
-		UpdateStatus struct{ State string }
+		UpdateStatus struct{ State, Message string }
+		JobStatus    struct{ JobIteration struct{ Index int } }
 	}
 	if err := c.inspect(ctx, "service", name, &inspected); err != nil {
 		return Service{}, err
@@ -223,7 +252,8 @@ func (c *Client) Service(ctx context.Context, name string) (Service, error) {
 	return Service{
 		Labels: spec.Labels, Replicas: spec.Mode.Replicated.Replicas,
 		Image: spec.TaskTemplate.ContainerSpec.Image, Env: spec.TaskTemplate.ContainerSpec.Env,
-		UpdateState: inspected.UpdateStatus.State,
+		UpdateState: inspected.UpdateStatus.State, UpdateMessage: inspected.UpdateStatus.Message,
+		JobRun: inspected.JobStatus.JobIteration.Index,
 	}, nil
 }
 
@@ -276,6 +306,37 @@ func (c *Client) Run(ctx context.Context, args ...string) (string, error) {
 	return c.run(ctx, "docker run", nil, append([]string{"run"}, args...)...)
 }
 
+// RunTo runs a container as Run does, and passes on what it prints as it
+// comes. An *Error holds its exit code alone.
+func (c *Client) RunTo(ctx context.Context, stdout, stderr io.Writer, args ...string) error {
+	_, err := c.invoke(ctx, invocation{
+		command: "docker run", args: append([]string{"run"}, args...), stdout: stdout, stderr: stderr,
+	})
+	return err
+}
+
+// Signal sends a signal, such as TERM, to a running container.
+func (c *Client) Signal(ctx context.Context, container, signal string) error {
+	_, err := c.run(ctx, "docker kill", nil, "kill", "--signal", signal, container)
+	return err
+}
+
+// ContainerImage is the name of the image a container was started under.
+func (c *Client) ContainerImage(ctx context.Context, container string) (string, error) {
+	out, err := c.run(ctx, "docker container inspect", nil,
+		"container", "inspect", "--format", "{{.Config.Image}}", container)
+	return strings.TrimSpace(out), err
+}
+
+// Logs passes on the log of a container, running or not, both its outputs to
+// one writer. It ends when ctx does.
+func (c *Client) Logs(ctx context.Context, container string, to io.Writer) error {
+	_, err := c.invoke(ctx, invocation{
+		command: "docker logs", args: []string{"logs", container}, stdout: to, stderr: to,
+	})
+	return err
+}
+
 // Create makes a container, with these arguments of `docker create`.
 func (c *Client) Create(ctx context.Context, args ...string) error {
 	_, err := c.change(ctx, "docker create", nil, append([]string{"create"}, args...)...)
@@ -315,6 +376,18 @@ func (c *Client) Pull(ctx context.Context, image string) error {
 	return err
 }
 
+// HasImage says whether the host holds an image of this name and tag.
+func (c *Client) HasImage(ctx context.Context, image string) (bool, error) {
+	out, err := c.run(ctx, "docker image ls", nil, "image", "ls", image, "--format", "{{.Repository}}:{{.Tag}}")
+	return slices.Contains(lines(out), image), err
+}
+
+// TagImage gives an image on the host another name.
+func (c *Client) TagImage(ctx context.Context, image, name string) error {
+	_, err := c.change(ctx, "docker image tag", nil, "image", "tag", image, name)
+	return err
+}
+
 // ImageLabels reads the labels of an image on the host.
 func (c *Client) ImageLabels(ctx context.Context, image string) (map[string]string, error) {
 	const command = "docker image inspect"
@@ -334,4 +407,9 @@ func (c *Client) ImageLabels(ctx context.Context, image string) (map[string]stri
 // whose command changes something passes one that only a time limit ends.
 func (c *Client) Exec(ctx context.Context, container, stdin string, command ...string) (string, error) {
 	return c.run(ctx, command[0], strings.NewReader(stdin), append([]string{"exec", "-i", container}, command...)...)
+}
+
+// ExecAsRoot is Exec as the user root, whichever user the container runs as.
+func (c *Client) ExecAsRoot(ctx context.Context, container, stdin string, command ...string) (string, error) {
+	return c.run(ctx, command[0], strings.NewReader(stdin), append([]string{"exec", "-i", "-u", "0", container}, command...)...)
 }

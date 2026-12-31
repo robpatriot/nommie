@@ -15,7 +15,7 @@
 # None of them touches monitoring (deploy/scripts/monitoring).
 #
 # The site is deployed and taken down by the deployer's image, run as a host
-# runs it (deploy/scripts/deployer), so that local staging tests the path a
+# runs it (cmd/deployer), so that local staging tests the path a
 # host takes. up runs the image it has just built. down and reset run
 # nommie-deployer:local, the deployer of what was deployed, or without that
 # name, as after a first deploy that failed, the nommie-deployer image made

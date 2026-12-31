@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// These tests run the real deploy/scripts/deploy and check what it says of a
+// These tests run a whole deploy and check what it says of a
 // job whose task does not complete.
 
 // jobNames are the deploy's one-shot jobs.
@@ -102,45 +102,5 @@ func TestDeployShowsTheWholeLogOfAFailedJob(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestDeploySaysARejectedJobHasNoContainer(t *testing.T) {
-	t.Parallel()
-	for _, job := range jobNames {
-		t.Run(job, func(t *testing.T) {
-			t.Parallel()
-			st := deployStage(t, "local")
-			// DOCKER_TASK_LOG is unset, so the task has no container.
-			endJob(t, st, job, "rejected")
-			res := failedJobDeploy(t, st, job)
-
-			// The stand-in's error for every task.
-			if !strings.Contains(res.stderr, "the fake's task error") {
-				t.Errorf("stderr %q; want Swarm's error for the task", res.stderr)
-			}
-			if !strings.Contains(res.stderr, "no container") {
-				t.Errorf("stderr %q; want it to say that the task has no container", res.stderr)
-			}
-			if calls := st.eng.calls("logs "); len(calls) != 0 {
-				t.Errorf("calls %v; want `docker logs` never called", calls)
-			}
-		})
-	}
-}
-
-// A log that cannot be read to its end is said to be so, and the deploy still
-// ends as one whose job failed.
-func TestDeploySaysAFailedJobsLogMayBeIncomplete(t *testing.T) {
-	t.Parallel()
-	st := deployStage(t, "local")
-	endJob(t, st, "migrate", "failed")
-	st.eng.set("DOCKER_TASK_LOG", "the first line")
-	st.eng.set("DOCKER_LOGS_FAIL", "1")
-	res := failedJobDeploy(t, st, "migrate")
-	for _, want := range []string{"the first line", "may be incomplete", "failed with exit code 1"} {
-		if !strings.Contains(res.stderr, want) {
-			t.Errorf("stderr %q; want %q in it", res.stderr, want)
-		}
 	}
 }

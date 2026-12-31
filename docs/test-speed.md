@@ -66,7 +66,7 @@ release sooner, and the gain ends where the next job to end takes over.
     `.Actor.ID`; `.ID` fails.
   - Check afterwards with
     `docker inspect --format '{{.HostConfig.CpusetCpus}}'`.
-- **A deploy's step times:** `deploy/scripts/deploy` timestamps its log lines.
+- **A deploy's step times:** the deployer timestamps its log lines.
   To redeploy the running staging,
   `docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -e BACKEND_REPLICAS=2 nommie-deployer:local up local`.
 - **Cold builds:** `scripts/build-images` compiles the Go programs from this

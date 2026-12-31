@@ -100,7 +100,7 @@ some 5 GB in 180 days.
 Alloy finds containers by listing the running ones every five seconds, so
 a container that starts and exits between two looks is never read. The
 migration and publish jobs run for under a second, and their lines do not
-reach Loki. A failed job's log is printed by `deploy/scripts/deploy`, so for an
+reach Loki. A failed job's log is printed by the deploy, so for an
 automatic deploy it is in Loki under `service="automatic-deploy"`; Docker
 keeps the last few runs of each job, which `docker service logs
 nommie-<environment>-migrate_migrate` shows.

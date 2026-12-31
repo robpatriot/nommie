@@ -1,6 +1,6 @@
 # 50. The deploy lock and the hold are in the swarm
 
-Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-23; amended on 2026-12-28; amended on 2026-12-30
+Status: accepted, on 2026-12-17; amended on 2026-12-20; amended on 2026-12-21; amended on 2026-12-23; amended on 2026-12-28; amended on 2026-12-30; amended on 2026-12-31
 
 ## Context
 One deploy at a time may change an environment. The lock was a file in
@@ -10,9 +10,9 @@ person, and must not undo a version a person chose to run.
 
 ## Decision
 - The lock is the swarm's config `nommie-<environment>_deploy-lock`,
-  created by `deploy/scripts/deploy` itself after its arguments are checked and
-  removed, by its id, when the deploy ends however it ends short of being
-  killed outright. The swarm refuses a second config of a name, so
+  created by the deploy itself after its arguments are checked and its images
+  brought, and removed, by its id, when the deploy ends however it ends short
+  of being killed outright. The swarm refuses a second config of a name, so
   creating it is the test and the taking at once. It records when it was
   taken and by what. It is the only deploy lock, for local staging too:
   `scripts/staging down` and `reset`, and the deployer's `down`, `resume` and
@@ -51,7 +51,11 @@ person, and must not undo a version a person chose to run.
   `manual`. One whose update or rollback has not ended, or whose rollback
   stopped paused, is left alone, and the deploy says that the environment
   may not be held: an update that fails later is rolled back to the label
-  before. An automatic deploy that fails leaves the
+  before. When Docker refuses the main stack itself, the label also tells
+  whether it reached the backend: one that is not `manual` was not reached and
+  is set by the same rule, but that a paused one, whose update is an earlier
+  deploy's, is left alone and may not be held. One that is may have an update about to start, so it
+  is left alone and the deploy says the same. An automatic deploy that fails leaves the
   label as Swarm left it: its rollback restores `automatic`, and the poller
   has recorded the version and does not try it again.
 - The poller holds an environment too, when the version it is about to deploy
@@ -75,7 +79,7 @@ person, and must not undo a version a person chose to run.
   question, and a container sees neither the other's file nor the host's.
 - **A second swarm config for the run lock.** Like the deploy lock, it would
   outlive a run killed outright and need clearing by hand.
-- **The run lock in `deploy/scripts/deploy` too.** It runs in the deployer's
+- **The run lock in the deployer too.** A deploy runs in the deployer's
   container, which does not see the host's file: it would silently guard
   nothing.
 - **A lock that expires after a time.** No age shows that a deploy is over:

@@ -241,7 +241,7 @@ const (
 )
 
 // DeployReport is what the environment's last deploy wrote as it ended
-// (deploy/scripts/deploy).
+// (internal/deployer/environment).
 type DeployReport struct {
 	FinishedAt time.Time
 	StartedBy  DeployStarter

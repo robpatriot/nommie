@@ -1,6 +1,6 @@
 # 72. Each service shares a network only with those it works with
 
-Status: accepted, on 2026-12-24; amended on 2026-12-25; amended on 2026-12-26
+Status: accepted, on 2026-12-24; amended on 2026-12-25; amended on 2026-12-26; amended on 2026-12-31
 
 ## Context
 The site's services need few of each other: Caddy calls the backends, the
@@ -26,7 +26,7 @@ container. A deploy tells whether a site is up by the network
 - The data network has the name `<stack>_default`, which does not say what it
   is for.
 - The backends' `TRUSTED_PROXIES` is the edge network's range.
-  `deploy/scripts/deploy` makes that network when it is missing, reads its
+  A deploy makes that network when it is missing, reads its
   range at every deploy and gives it to the stack, which names the network as
   external. The network carries the stack's label, so `docker stack rm`
   removes it.

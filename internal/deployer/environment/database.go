@@ -2,6 +2,7 @@ package environment
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"strings"
@@ -11,7 +12,7 @@ import (
 	"github.com/robpatriot/nommie/internal/deployer/schema"
 )
 
-// Both are asked through psql in Postgres's own container, as the schema's
+// All are asked through psql in Postgres's own container, as the schema's
 // owner, nommie, which every database has: the image lets a connection from
 // inside the container sign in as any role with no password.
 
@@ -89,6 +90,45 @@ func (e *Environment) writeHold(ctx context.Context, sql string, args ...string)
 		return errors.New("no deploy has written a report")
 	}
 	return nil
+}
+
+// Report is how a deploy ended.
+type Report struct {
+	StartedBy    string
+	ExitCode     int
+	Tag, Version string
+	// Status is what the deployer's status printed as the deploy ended.
+	Status string
+}
+
+const storeReport = `INSERT INTO deploy_report (started_by, exit_code, tag, version, status)
+VALUES (:'started_by', :'exit_code'::integer, :'tag', :'version',
+  convert_from(decode(:'status_base64', 'base64'), 'UTF8'))
+ON CONFLICT (only_row) DO UPDATE SET
+  finished_at = EXCLUDED.finished_at, started_by = EXCLUDED.started_by,
+  exit_code = EXCLUDED.exit_code, tag = EXCLUDED.tag,
+  version = EXCLUDED.version, status = EXCLUDED.status,
+  held_at = NULL, held_version = NULL, held_reason = NULL;
+`
+
+// StoreReport puts the report in the one row of deploy_report, which the admin
+// page shows, and takes a hold off it. Each of its two steps is given up after
+// limit.
+func (e *Environment) StoreReport(ctx context.Context, report Report, limit time.Duration) error {
+	id, err := e.postgresWithin(ctx, limit)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := withLimit(ctx, limit)
+	defer cancel()
+	// What status printed holds emails, so it is kept off every command line:
+	// it is set on standard input, ahead of the statement, in base64, whose
+	// characters mean nothing to psql.
+	sql := `\set status_base64 '` + base64.StdEncoding.EncodeToString([]byte(report.Status)) + "'\n" + storeReport
+	_, err = e.psql(ctx, id, sql,
+		"-v", "started_by="+report.StartedBy, "-v", fmt.Sprintf("exit_code=%d", report.ExitCode),
+		"-v", "tag="+report.Tag, "-v", "version="+report.Version)
+	return err
 }
 
 // psql runs sql in Postgres's container, and gives the rows alone. psql reads

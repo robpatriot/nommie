@@ -28,7 +28,7 @@ give_up() { echo "scan-images: $*" >&2; exit 2; }
 registry=$(cat deploy/registry)
 commit=
 while read -r candidate; do
-  answer=$(deploy/scripts/ask-registry "$registry/nommie-backend:$candidate")
+  answer=$(go tool deployer ask-registry "$registry/nommie-backend:$candidate")
   case $answer in
     present*) commit=$candidate; break ;;
     absent) ;;

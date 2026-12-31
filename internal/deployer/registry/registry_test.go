@@ -413,6 +413,309 @@ func overTLS(t *testing.T, h http.HandlerFunc) {
 	})
 }
 
+const digest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+// manifest answers a question about an image with a status, and a 200 with a
+// digest.
+func manifest(status int, digest string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		if status == http.StatusOK {
+			w.Header().Set("Docker-Content-Digest", digest)
+		}
+		w.WriteHeader(status)
+	}
+}
+
+// ask gives the answer in its printed form, about the tag "tag".
+func ask(t testing.TB, address string, c registry.Credentials) string {
+	t.Helper()
+	image, tag, ok := registry.ParseReference(address + "/" + repository + ":tag")
+	if !ok {
+		t.Fatalf("ParseReference refused %q", address)
+	}
+	return registry.Ask(context.Background(), image, tag, c).String()
+}
+
+func TestAskByStatus(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name      string
+		status    int
+		challenge string
+		state     registry.State
+		digest    string
+		printed   string
+	}{
+		{"200", 200, "", registry.Present, digest, "present " + digest},
+		{"404", 404, "", registry.Absent, "", "absent"},
+		{"401 with no challenge", 401, "", registry.Denied, "", "denied"},
+		{"401 with a Basic challenge", 401, `Basic realm="x"`, registry.Denied, "", "denied"},
+		{"401 with a challenge naming no realm", 401, `Bearer service="x"`, registry.Denied, "", "denied"},
+		{"403", 403, "", registry.Denied, "", "denied"},
+		{"400", 400, "", registry.Unknown, "", "unknown"},
+		{"429", 429, "", registry.Unknown, "", "unknown"},
+		{"500", 500, "", registry.Unknown, "", "unknown"},
+		{"502", 502, "", registry.Unknown, "", "unknown"},
+		{"503", 503, "", registry.Unknown, "", "unknown"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			srv := serve(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/v2/"+repository+"/manifests/tag" {
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				if c.challenge != "" {
+					w.Header().Set("WWW-Authenticate", c.challenge)
+				}
+				manifest(c.status, digest)(w, r)
+			})
+			image, tag, ok := registry.ParseReference(host(srv) + "/" + repository + ":tag")
+			if !ok {
+				t.Fatal("ParseReference refused the reference")
+			}
+			got := registry.Ask(context.Background(), image, tag, registry.Credentials{})
+			if got != (registry.Held{State: c.state, Digest: c.digest}) || got.String() != c.printed {
+				t.Errorf("%+v, printed %q; want %s %q, printed %q", got, got, c.state, c.digest, c.printed)
+			}
+		})
+	}
+	t.Run("no connection", func(t *testing.T) {
+		t.Parallel()
+		srv := httptest.NewServer(http.NotFoundHandler())
+		address := host(srv)
+		srv.Close()
+		if got := ask(t, address, registry.Credentials{}); got != "unknown" {
+			t.Errorf("%q; want unknown", got)
+		}
+	})
+}
+
+// Only 401, 403 and 404 say anything but unknown, beside a 200, which gives the
+// digest the registry sent.
+func TestAskAnyStatus(t *testing.T) {
+	t.Parallel()
+	rapid.Check(t, func(rt *rapid.T) {
+		status := rapid.IntRange(201, 599).Filter(func(s int) bool {
+			return s != 401 && s != 403 && s != 404
+		}).Draw(rt, "status")
+		other := httptest.NewServer(manifest(status, ""))
+		defer other.Close()
+		if got := ask(t, host(other), registry.Credentials{}); got != "unknown" {
+			rt.Fatalf("status %d: %q; want unknown", status, got)
+		}
+
+		sent := rapid.StringMatching(`sha256:[0-9a-f]{64}`).Draw(rt, "digest")
+		ok := httptest.NewServer(manifest(200, sent))
+		defer ok.Close()
+		if got := ask(t, host(ok), registry.Credentials{}); got != "present "+sent {
+			rt.Fatalf("%q; want present %s", got, sent)
+		}
+	})
+}
+
+func TestParseReference(t *testing.T) {
+	t.Parallel()
+	for reference, tag := range map[string]string{
+		"registry.example/owner/nommie-backend:v2027.3.1-rc.2": "v2027.3.1-rc.2",
+		"localhost:5000/owner/nommie-backend:latest":           "latest",
+		"127.0.0.1:5000/nommie-backend:_a":                     "_a",
+	} {
+		if _, got, ok := registry.ParseReference(reference); !ok || got != tag {
+			t.Errorf("%q: tag %q, %v; want %q", reference, got, ok, tag)
+		}
+	}
+	for _, reference := range []string{
+		"", "nommie-backend", "nommie-backend:tag", "registry.example/owner/nommie-backend",
+		"localhost:5000/owner/nommie-backend", "registry.example/owner/nommie-backend:",
+		"registry.example/:tag", "/owner/nommie-backend:tag", "registry.example/owner/nommie-backend:a b",
+		"registry.example/owner/nommie-backend:.a", "registry.example/owner/nommie-backend@sha256:0a", "registry.example/owner/nommie-backend:a:b",
+	} {
+		if _, tag, ok := registry.ParseReference(reference); ok {
+			t.Errorf("%q was read, with tag %q; want it refused", reference, tag)
+		}
+	}
+}
+
+func TestAskWithAToken(t *testing.T) {
+	t.Parallel()
+	const challenge = `,service="registry.test",scope="repository:other:pull"`
+	for _, c := range []struct {
+		name, on    string
+		credentials registry.Credentials
+	}{
+		{"anonymously", "127.0.0.1", registry.Credentials{}},
+		{"with credentials", "127.0.0.1", creds},
+		{"a password of quotes and semicolons", "127.0.0.1", registry.Credentials{User: "someone", Password: "it's=a;test"}},
+		{"a user alone", "127.0.0.1", registry.Credentials{User: "someone"}},
+		{"a password alone", "127.0.0.1", registry.Credentials{Password: "x"}},
+		{"a registry on localhost", "localhost", creds},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			a := giving()
+			realm := serve(t, a.ServeHTTP)
+			var mu sync.Mutex
+			var sent []string
+			front := guarded(func() string { return realm.URL + "/token" }, challenge, manifest(200, digest))
+			srv := serve(t, func(w http.ResponseWriter, r *http.Request) {
+				mu.Lock()
+				sent = append(sent, r.Header.Get("Authorization"))
+				mu.Unlock()
+				front(w, r)
+			})
+			got := ask(t, strings.Replace(host(srv), "127.0.0.1", c.on, 1), c.credentials)
+			if got != "present "+digest {
+				t.Fatalf("%q; want present %s", got, digest)
+			}
+			wantAsked(t, a, c.credentials, "registry.test", "repository:other:pull")
+			mu.Lock()
+			defer mu.Unlock()
+			if !slices.Equal(sent, []string{"", "Bearer " + goodToken}) {
+				t.Errorf("the registry was sent %q; want nothing, then the token", sent)
+			}
+		})
+	}
+}
+
+func TestAskByTheTokensOutcome(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name          string
+		token, final  int
+		body          string
+		want          string
+		unreachable   bool
+		anotherIssued bool
+	}{
+		{name: "token 401", token: 401, final: 200, want: "denied"},
+		{name: "token 403", token: 403, final: 200, want: "denied"},
+		{name: "token 404", token: 404, final: 200, want: "unknown"},
+		{name: "token 429", token: 429, final: 200, want: "unknown"},
+		{name: "token 500", token: 500, final: 200, want: "unknown"},
+		{name: "token 503", token: 503, final: 200, want: "unknown"},
+		{name: "no token in the answer", token: 200, final: 200, body: `{}`, want: "unknown"},
+		{name: "the token address cannot be reached", token: 200, final: 200, unreachable: true, want: "unknown"},
+		{name: "the registry refuses the token", token: 200, final: 200, anotherIssued: true, want: "denied"},
+		{name: "then 200", token: 200, final: 200, want: "present " + digest},
+		{name: "then 401", token: 200, final: 401, want: "denied"},
+		{name: "then 403", token: 200, final: 403, want: "denied"},
+		{name: "then 404", token: 200, final: 404, want: "absent"},
+		{name: "then 429", token: 200, final: 429, want: "unknown"},
+		{name: "then 500", token: 200, final: 500, want: "unknown"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			a := giving()
+			a.status = c.token
+			if c.body != "" {
+				a.body = c.body
+			}
+			if c.anotherIssued {
+				a.body = `{"token":"another"}`
+			}
+			realm := serve(t, a.ServeHTTP)
+			if c.unreachable {
+				realm.Close()
+			}
+			srv := serve(t, guarded(func() string { return realm.URL }, "", manifest(c.final, digest)))
+			if got := ask(t, host(srv), creds); got != c.want {
+				t.Errorf("%q; want %q", got, c.want)
+			}
+		})
+	}
+}
+
+func TestAskFollowsNoRedirect(t *testing.T) {
+	t.Parallel()
+	for _, redirected := range []string{"the registry", "the token address"} {
+		t.Run(redirected, func(t *testing.T) {
+			t.Parallel()
+			other := newElsewhere(t)
+			to := http.RedirectHandler(other.URL, http.StatusTemporaryRedirect)
+			realm := serve(t, to.ServeHTTP)
+			h := to.ServeHTTP
+			if redirected == "the token address" {
+				h = guarded(func() string { return realm.URL }, "", manifest(200, digest))
+			}
+			if got := ask(t, host(serve(t, h)), creds); got != "unknown" {
+				t.Errorf("%q; want unknown", got)
+			}
+			other.wantUnasked(t)
+		})
+	}
+}
+
+// A registry that is not on this machine is asked over https alone. 127.0.0.2
+// is this machine, and neither name that is asked over http.
+func TestAskDoesNotUseHTTPForAnotherAddress(t *testing.T) {
+	t.Parallel()
+	listener, err := net.Listen("tcp", "127.0.0.2:0")
+	if err != nil {
+		t.Skipf("cannot listen on 127.0.0.2: %v", err)
+	}
+	var mu sync.Mutex
+	handled := false
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		handled = true
+		mu.Unlock()
+		manifest(200, digest)(w, r)
+	}))
+	_ = srv.Listener.Close()
+	srv.Listener = listener
+	srv.Start()
+	t.Cleanup(srv.Close)
+	got := ask(t, host(srv), creds)
+	mu.Lock()
+	defer mu.Unlock()
+	if handled || got != "unknown" {
+		t.Errorf("%q, asked over http: %v; want unknown and no request", got, handled)
+	}
+}
+
+// Ask sends the token's request, and the credentials, only where Tags would.
+// Not parallel: see overTLS.
+func TestWhereAskSendsCredentials(t *testing.T) {
+	for name, realm := range map[string]func(other string) string{
+		"http":             func(other string) string { return other + "/token" },
+		"http in capitals": func(other string) string { return "HTTP" + strings.TrimPrefix(other, "http") + "/token" },
+		"no scheme":        func(other string) string { return strings.TrimPrefix(other, "http://") + "/token" },
+	} {
+		t.Run("a registry over https, a realm of "+name, func(t *testing.T) {
+			for _, c := range []registry.Credentials{{}, creds} {
+				other := newElsewhere(t)
+				overTLS(t, guarded(func() string { return realm(other.URL) }, "", manifest(200, digest)))
+				if got := ask(t, "example.com", c); got != "unknown" {
+					t.Errorf("%q; want unknown", got)
+				}
+				other.wantUnasked(t)
+			}
+		})
+	}
+	for _, on := range []string{"example.com", "127.0.0.1"} {
+		t.Run("a realm over https, a registry at "+on, func(t *testing.T) {
+			a := giving()
+			front := guarded(func() string { return "https://example.com/token" }, "", manifest(200, digest))
+			overTLS(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/token" {
+					a.ServeHTTP(w, r)
+					return
+				}
+				front(w, r)
+			})
+			address := on
+			if on == "127.0.0.1" {
+				address = host(serve(t, front))
+			}
+			if got := ask(t, address, creds); got != "present "+digest {
+				t.Fatalf("%q; want present %s", got, digest)
+			}
+			wantAsked(t, a, creds, "", "repository:"+repository+":pull")
+		})
+	}
+}
+
 // The registry names the address the credentials go to: it is asked over https,
 // or over http for a registry that is itself on this machine.
 func TestWhereCredentialsGo(t *testing.T) {

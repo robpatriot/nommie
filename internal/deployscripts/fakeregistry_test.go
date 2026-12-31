@@ -16,6 +16,29 @@ import (
 	"testing"
 )
 
+const repoName = "owner/nommie-backend"
+
+// hostOf is the address of a test server without its scheme.
+func hostOf(srv *httptest.Server) string {
+	return strings.TrimPrefix(strings.TrimPrefix(srv.URL, "https://"), "http://")
+}
+
+func serveHandler(t *testing.T, h http.Handler) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// closedAddress is an address on which nothing listens.
+func closedAddress(t *testing.T) string {
+	t.Helper()
+	srv := httptest.NewServer(http.NotFoundHandler())
+	addr := hostOf(srv)
+	srv.Close()
+	return addr
+}
+
 // fakeRegistry answers HEAD requests for manifests from a table of
 // "<name>:<tag>" to a status. A tag not in the table is a 404, unless the
 // stand-in for docker recorded tagging it (the file tagged). A 200 carries a
@@ -161,4 +184,36 @@ func (f *fakeRegistry) asked() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.requests
+}
+
+// ask-registry gives the credentials of its environment for a token, and prints
+// the registry's answer.
+func TestProgramAskRegistryWithCredentials(t *testing.T) {
+	t.Parallel()
+	const digest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	var srv *httptest.Server
+	srv = serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/token" {
+			if user, password, _ := r.BasicAuth(); user != "someone" || password != "secret" {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			_, _ = w.Write([]byte(`{"token":"given"}`))
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer given" {
+			w.Header().Set("Www-Authenticate", `Bearer realm="`+srv.URL+`/token",service="registry.test"`)
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Docker-Content-Digest", digest)
+	}))
+	st := newStage(t)
+	for password, want := range map[string]string{"secret": "present " + digest + "\n", "wrong": "denied\n"} {
+		res := st.runWith([]string{"REGISTRY_USER=someone", "REGISTRY_PASSWORD=" + password}, "",
+			"deployer", "ask-registry", hostOf(srv)+"/"+repoName+":tag")
+		if res.code != 0 || res.stdout != want {
+			t.Errorf("password %s: exit %d, stdout %q, stderr %q; want 0 and %q", password, res.code, res.stdout, res.stderr, want)
+		}
+	}
 }

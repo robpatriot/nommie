@@ -1,5 +1,5 @@
-# Only the deployer's scripts and the files a deploy reads reach the
-# builder: never a file of values.
+# Only monitoring's scripts, the publish step's and the files a deploy reads
+# reach the builder: never a file of values.
 *
 # Every script, as one folder, so that a new script cannot be left out. The
 # folder holds scripts alone, never values or secrets.

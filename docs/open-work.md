@@ -53,13 +53,9 @@ on it:
 The steps, each a unit with its own plan and pull request, the site
 deployable after each. A step keeps its number when an earlier one is done:
 
-- **Step 4.** `deploy`, `down`, what only they use, and the entry point. It
-  begins once a real environment has been deployed to twice by its poller, in
-  versions from step 3 or later: the poller running before the first of them is
-  still the script, and only the second deploy is started by the program.
-  `ask-registry` goes too: its rule for tokens joins that of
-  `internal/deployer/registry`. Then a tagged version again.
-- **Step 5.** Monitoring, and the image without a shell. A poller from before
+- **Step 5.** Monitoring, `deploy/scripts/upstream`, which it asks, and the
+  image without a shell. The program then no longer replaces itself with the
+  script (`syscall.Exec` in `internal/deployer/up.go`). A poller from before
   step 3 needs `cat` in the image, so every environment that polls runs a
   version from step 3 or later first. Nothing is rolled back to an earlier
   one: no rollback is made before go-live.
@@ -73,16 +69,10 @@ In each step:
   which it runs too. Once they pass, unit tests replace them, and the rest is
   cut as "Fewer tests" says.
 
-Open points, each for the plan of its step:
-
-- Step 4: `scripts/publish-images` and `scripts/scan-images` ask
-  `ask-registry`, in jobs that do not set up Go, which `go tool deployer`
-  needs.
-
 ### Fewer tests
 
 Test lines outnumber hand-written code by far, and every change pays for
-them. `internal/deployscripts`, some 21,500 lines, is next, cut to what "What
+them. `internal/deployscripts`, some 16,300 lines, is next, cut to what "What
 earns a test" in `docs/testing.md` asks for. The tests of a script that moves
 into Go are cut in the step that moves it; those of the scripts that stay, as
 a unit of their own. Each pull request's description lists the protection

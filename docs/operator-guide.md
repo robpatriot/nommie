@@ -2,8 +2,7 @@
 
 What to do, on the host, to run a public environment. Each task says when,
 what to type and what shows it worked; why it works so is in
-`docs/deployment.md`, in the header of each script under `deploy/scripts/`
-and in the comments of `internal/deployer`. The examples use `staging`;
+`docs/deployment.md` and in the comments of `internal/deployer`. The examples use `staging`;
 another environment is named in its place. `vX.Y.Z` stands for a version.
 
 A new environment is set up once, before anything else here: see "Setting

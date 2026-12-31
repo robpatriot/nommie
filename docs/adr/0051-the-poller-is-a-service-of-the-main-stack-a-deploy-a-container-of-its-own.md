@@ -18,7 +18,7 @@ output, its exit code and Ctrl-C, and `values set` reads standard input.
   host's Docker socket. Every deploy, by a person or automatic, replaces it
   with the backends.
 - It is switched by its replicas: `POLLER_REPLICAS`, which
-  `deploy/scripts/deploy` sets to 1 when the environment's stored
+  a deploy sets to 1 when the environment's stored
   `SITE_DEPLOYS` is `poll` and to 0 otherwise, local staging included.
   `docker service ls` then shows `1/1` for a poller running, `0/0` for an
   environment that does not poll and `0/1` for a fault.

@@ -1,8 +1,6 @@
 // Package environment knows what an environment has in the swarm and its
 // database, by the names of its configs, services and labels: the lock, the
 // stored values, the records of its deploys, a hold and the schema record.
-// deploy/scripts/environment-state writes some of the names too, for the
-// scripts that ask Docker themselves.
 package environment
 
 import (
@@ -10,6 +8,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/robpatriot/nommie/internal/deployer/docker"
 )
@@ -117,6 +116,12 @@ func (e *Environment) BackendService(ctx context.Context) (service docker.Servic
 	return service, err == nil, err
 }
 
+// SetManual holds the environment as a deploy by a person does. The caller
+// holds the lock.
+func (e *Environment) SetManual(ctx context.Context) error {
+	return e.docker.SetServiceLabels(ctx, e.Backend(), map[string]string{StartedBy: Manual})
+}
+
 // Resume lets the environment deploy by itself again: the backend's label
 // says automatic, and the poller's reason for a hold goes.
 func (e *Environment) Resume(ctx context.Context) error {
@@ -132,10 +137,32 @@ func (e *Environment) Hold(ctx context.Context, reason string) error {
 // Deployed is the record of a deploy that a config holds.
 type Deployed struct{ At, Version, Tag string }
 
+func (e *Environment) deployedName() string { return e.Stack() + "_deployed" }
+
+// RecordDeployed records a deploy whose main stack converged, in the place of
+// the record before. When it fails that one may be gone: it is not put back,
+// since what it names runs no more.
+func (e *Environment) RecordDeployed(ctx context.Context, version, tag string, at time.Time) error {
+	config, found, err := e.docker.Config(ctx, e.deployedName())
+	if err != nil {
+		return fmt.Errorf("reading the record before: %w", err)
+	}
+	var old *docker.Config
+	if found {
+		old = &config
+	}
+	line := at.UTC().Format("2006-01-02T15:04:05Z") + " " + version + " " + tag + "\n"
+	return e.replace(ctx, e.deployedName(), "the record", old, []byte(line))
+}
+
+// DeployerName is the name that the deployer's image of what an environment
+// runs has on the host. It is the host's alone, and never pushed.
+func (e *Environment) DeployerName() string { return "nommie-deployer:" + e.Name }
+
 // LastDeployed reads the record of the last deploy whose main stack
 // converged. A deploy writes it, and a take-down keeps it.
 func (e *Environment) LastDeployed(ctx context.Context) (record Deployed, found bool, err error) {
-	line, found, err := e.record(ctx, e.Stack()+"_deployed")
+	line, found, err := e.record(ctx, e.deployedName())
 	at, rest, _ := strings.Cut(line, " ")
 	version, tag, _ := strings.Cut(rest, " ")
 	return Deployed{at, version, tag}, found, err
