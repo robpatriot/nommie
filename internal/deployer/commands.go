@@ -34,7 +34,7 @@ func commands() []command {
 		{name: "resume", params: "<environment>", min: 1, max: 1, ofEnvironment: true, run: resume},
 		{name: "unlock", params: "<environment>", min: 1, max: 1, ofEnvironment: true, run: unlock},
 		{name: "poll", params: "<environment> [--once]", min: 1, max: 1, flags: []string{"--once"}, ofEnvironment: true, run: poll},
-		{name: "monitoring", params: monitoringParams, min: 2, max: math.MaxInt, ofEnvironment: true, run: monitoringCommand},
+		{name: "monitoring", params: monitoringParams, min: 2, max: math.MaxInt, ofEnvironment: true, hangup: true, run: monitoringCommand},
 	}, scriptCommands()...)
 }
 
