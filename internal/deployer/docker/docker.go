@@ -5,7 +5,8 @@
 // may be absent is listed, and compared in full, since Docker's filter by name
 // matches a prefix.
 //
-// A question ends when its context does. A change is not begun once its context
+// A question ends when its context does, and so do a pull, a container run to
+// its end and a removal by force. Any other change is not begun once its context
 // has ended, and once begun is never cut off: it runs to its end, so that a
 // lock is not released while Docker still works.
 package docker
@@ -17,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os/exec"
 	"slices"
 	"strconv"
@@ -192,6 +194,9 @@ type Service struct {
 	Env []string
 	// Replicas is nil for a service that runs one task on each node.
 	Replicas *int
+	// UpdateState is where Swarm stands with the service's last update, such
+	// as updating or completed, and empty when it has had none.
+	UpdateState string
 }
 
 // Service reads a service that exists.
@@ -209,6 +214,7 @@ func (c *Client) Service(ctx context.Context, name string) (Service, error) {
 				Replicated struct{ Replicas *int }
 			}
 		}
+		UpdateStatus struct{ State string }
 	}
 	if err := c.inspect(ctx, "service", name, &inspected); err != nil {
 		return Service{}, err
@@ -217,15 +223,21 @@ func (c *Client) Service(ctx context.Context, name string) (Service, error) {
 	return Service{
 		Labels: spec.Labels, Replicas: spec.Mode.Replicated.Replicas,
 		Image: spec.TaskTemplate.ContainerSpec.Image, Env: spec.TaskTemplate.ContainerSpec.Env,
+		UpdateState: inspected.UpdateStatus.State,
 	}, nil
 }
 
-// SetServiceLabel sets one label of a service and removes another, in one
-// update. Labels belong to the service and not to its tasks, so none is
-// replaced.
-func (c *Client) SetServiceLabel(ctx context.Context, service, label, value, remove string) error {
-	_, err := c.change(ctx, "docker service update", nil, "service", "update", "--detach", "--quiet",
-		"--label-add", label+"="+value, "--label-rm", remove, service)
+// SetServiceLabels sets labels of a service and removes others, in one update.
+// Labels belong to the service and not to its tasks, so none is replaced.
+func (c *Client) SetServiceLabels(ctx context.Context, service string, set map[string]string, remove ...string) error {
+	args := []string{"service", "update", "--detach", "--quiet"}
+	for _, label := range slices.Sorted(maps.Keys(set)) {
+		args = append(args, "--label-add", label+"="+set[label])
+	}
+	for _, label := range remove {
+		args = append(args, "--label-rm", label)
+	}
+	_, err := c.change(ctx, "docker service update", nil, append(args, service)...)
 	return err
 }
 
@@ -256,12 +268,51 @@ func (c *Client) Container(ctx context.Context, name string) (container Containe
 	return Container{inspected.State.Status, inspected.State.ExitCode, inspected.Config.Labels}, true, nil
 }
 
+// Run runs a container to its end, with these arguments of `docker run`, and
+// gives what it printed on standard output, also when it fails: an *Error then
+// holds its exit code and standard error. It ends when ctx does. That ends the
+// command alone and leaves the container running, for the caller to remove.
+func (c *Client) Run(ctx context.Context, args ...string) (string, error) {
+	return c.run(ctx, "docker run", nil, append([]string{"run"}, args...)...)
+}
+
+// Create makes a container, with these arguments of `docker create`.
+func (c *Client) Create(ctx context.Context, args ...string) error {
+	_, err := c.change(ctx, "docker create", nil, append([]string{"create"}, args...)...)
+	return err
+}
+
+// Start starts a container that was created.
+func (c *Client) Start(ctx context.Context, name string) error {
+	_, err := c.change(ctx, "docker start", nil, "start", name)
+	return err
+}
+
+// Remove removes a container that does not run.
+func (c *Client) Remove(ctx context.Context, name string) error {
+	_, err := c.change(ctx, "docker rm", nil, "rm", name)
+	return err
+}
+
+// RemoveByForce removes a container, running or not. Unlike other changes it
+// ends when ctx does, so that a caller about to be killed can give it a time.
+func (c *Client) RemoveByForce(ctx context.Context, name string) error {
+	_, err := c.run(ctx, "docker rm", nil, "rm", "--force", name)
+	return err
+}
+
 // RunningContainers lists the ids of a service's running containers on the
 // daemon's host.
 func (c *Client) RunningContainers(ctx context.Context, service string) ([]string, error) {
 	out, err := c.run(ctx, "docker ps", nil, "ps", "-q",
 		"--filter", "label=com.docker.swarm.service.name="+service, "--filter", "status=running")
 	return strings.Fields(out), err
+}
+
+// Pull brings an image to the host. It ends when ctx does.
+func (c *Client) Pull(ctx context.Context, image string) error {
+	_, err := c.run(ctx, "docker pull", nil, "pull", "--quiet", image)
+	return err
 }
 
 // ImageLabels reads the labels of an image on the host.

@@ -11,13 +11,15 @@ import (
 	"time"
 
 	"github.com/robpatriot/nommie/internal/deployer/environment"
+	"github.com/robpatriot/nommie/internal/deployer/poller"
 	"github.com/robpatriot/nommie/internal/deployer/registry"
 	"github.com/robpatriot/nommie/internal/deployer/stack"
 	"github.com/robpatriot/nommie/internal/deployer/status"
 	"github.com/robpatriot/nommie/internal/deployer/values"
+	"github.com/robpatriot/nommie/internal/deployer/version"
 )
 
-// commands are every command: the five that deploy/scripts/deployer passes
+// commands are every command: the six that deploy/scripts/deployer passes
 // on, and in scripts.go those for scripts alone.
 func commands() []command {
 	return append([]command{
@@ -26,6 +28,7 @@ func commands() []command {
 		{name: "values", params: "<environment> show | set < <file>", min: 2, max: 2, ofEnvironment: true, run: valuesCommand},
 		{name: "resume", params: "<environment>", min: 1, max: 1, ofEnvironment: true, run: resume},
 		{name: "unlock", params: "<environment>", min: 1, max: 1, ofEnvironment: true, run: unlock},
+		{name: "poll", params: "<environment> [--once]", min: 1, max: 2, ofEnvironment: true, run: poll},
 	}, scriptCommands()...)
 }
 
@@ -60,15 +63,9 @@ func showStatus(ctx context.Context, c *call) error {
 		return err
 	}
 	from.Settings = stack.Settings(string(public))
-	host, err := os.ReadFile("registry")
-	if err != nil {
+	if _, from.Image, err = publishedImages(); err != nil {
 		return err
 	}
-	image, ok := registry.ParseImage(strings.TrimSpace(string(host)) + "/nommie-backend")
-	if !ok {
-		return errors.New("the file registry names no registry")
-	}
-	from.Image = image
 
 	facts := status.Gather(ctx, env, from, func(err error) {
 		if ctx.Err() == nil {
@@ -104,6 +101,21 @@ func secretsNamed(variant string) ([]string, error) {
 	return stack.Secrets(texts...), nil
 }
 
+// publishedImages reads the file registry: what the names of the published
+// images begin with, and the backend's, whose tags name the versions.
+func publishedImages() (prefix string, backend registry.Image, err error) {
+	host, err := os.ReadFile("registry")
+	if err != nil {
+		return "", registry.Image{}, err
+	}
+	prefix = strings.TrimSpace(string(host)) + "/"
+	backend, ok := registry.ParseImage(prefix + "nommie-backend")
+	if !ok {
+		return "", registry.Image{}, errors.New("the file registry names no registry")
+	}
+	return prefix, backend, nil
+}
+
 func exampleNames() ([]string, error) {
 	example, err := os.ReadFile("public.env.example")
 	return values.Names(string(example)), err
@@ -114,8 +126,7 @@ func exampleNames() ([]string, error) {
 // changes nothing.
 //
 // The poller of another version runs it, in a container of this commit's
-// deployer, before it starts this commit's deploy (deploy/scripts/poll). So
-// the command, the exit codes and what is printed are an interface between
+// deployer, before it starts this commit's deploy (package poller). So the command, the exit codes and what is printed are an interface between
 // versions: a poller already running reads them as they were when it was
 // built. It logs standard error too, so no stored value may be printed there
 // either. A deployer from before this command answers it with 2.
@@ -246,4 +257,54 @@ func unlock(ctx context.Context, c *call) error {
 		return c.print(ctx, fmt.Sprintf("lock: %s holds no lock\n", env.Name))
 	}
 	return c.print(ctx, fmt.Sprintf("lock: removed the lock of %s: %s\n", env.Name, record))
+}
+
+// poll deploys each new version the environment accepts, as package poller
+// describes, until it is stopped. With --once it looks once, and ends with 0
+// whatever it found.
+//
+// ACCEPTS, candidates or releases, says which versions the environment takes,
+// and POLL_INTERVAL, 60 when unset, is the seconds between two looks: the stack
+// sets both from the stored values. CHECK_TIMEOUT is the seconds a version's
+// check is given, 30 when unset.
+func poll(ctx context.Context, c *call) error {
+	if len(c.args) == 2 && c.args[1] != "--once" {
+		return &ended{exitUsage, "usage: deployer poll <environment> [--once]"}
+	}
+	env := c.environment()
+	if env.Name == environment.Local {
+		return &ended{exitUsage, "poll: local staging has no registry to look at"}
+	}
+	accepts := version.Accepts(c.getenv("ACCEPTS"))
+	if !accepts.Valid() {
+		return &ended{exitUsage, fmt.Sprintf("poll: ACCEPTS is candidates or releases, not '%s'", accepts)}
+	}
+	interval, err := c.number("POLL_INTERVAL", 60)
+	if err != nil {
+		return err
+	}
+	checkLimit, err := c.number("CHECK_TIMEOUT", 30)
+	if err != nil {
+		return err
+	}
+	page, err := c.page()
+	if err != nil {
+		return err
+	}
+	prefix, backend, err := publishedImages()
+	if err != nil {
+		return err
+	}
+	return poller.New(env, poller.Settings{
+		Name:        env.Name,
+		Accepts:     accepts,
+		Interval:    time.Duration(interval) * time.Second,
+		CheckLimit:  time.Duration(checkLimit) * time.Second,
+		RecordLimit: recordLimit,
+		Deployer:    func(version string) string { return prefix + "nommie-deployer:" + version },
+		Tags: func(ctx context.Context) ([]string, error) {
+			return registry.Tags(ctx, backend, page, c.credentials())
+		},
+		Log: c.stderr,
+	}).Run(ctx, len(c.args) == 2)
 }

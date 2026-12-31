@@ -145,7 +145,7 @@ Programs, in `cmd/`:
 | `cmd/migrate` | Applies the schema, as its owner, records which versions it serves, then gives the restricted role the backends connect as its password and its rights |
 | `cmd/healthcheck` | Asks a server whether it is ready, for the container health check of an image with no shell |
 | `cmd/fakeidp` | A fake identity provider for development, tests and local staging |
-| `cmd/deployer` | The deployer's program, in the deployer's image: `status`, `check`, `values`, `resume` and `unlock`, and the rules the deploy scripts ask it |
+| `cmd/deployer` | The deployer's program, in the deployer's image: `status`, `check`, `values`, `resume`, `unlock` and `poll`, and the rules the deploy scripts ask it |
 | `cmd/simulator` | Plays AI-only games in memory to compare players |
 
 Go packages, in `internal/`, from the rules outwards:
@@ -179,7 +179,7 @@ Go packages, in `internal/`, from the rules outwards:
 | `simulator` | The simulator's games and records |
 | `fakeidp`, `testdb`, `storage/storagetest` | Test support: the fake identity provider, per-test databases, stored games brought to a late point of play or copied from the fixture game |
 | `stagingcheck` | The staging check: tests of local staging as a whole |
-| `deployer` | The deployer's commands. The packages below it hold the rules they share with the deploy scripts; `docker` alone runs the `docker` command |
+| `deployer` | The deployer's commands. The packages below it hold the rules they share with the deploy scripts; `poller` decides what an environment that polls deploys, and `docker` alone runs the `docker` command |
 | `deployscripts` | Tests of the scripts in `deploy/scripts`, of the deployer's program as they ask it, and of the checks in `scripts` |
 | `gen` | Generated from `proto/`; never edited |
 

@@ -89,132 +89,61 @@ func (p *pollStage) wantHeldFor(t *testing.T, reason string) {
 	}
 }
 
-// Criteria 8 and 9: the chosen version's deployer is asked before anything is
-// created or recorded, and on 0 the deploy goes on.
-func TestNeedsPollChecksBeforeItStarts(t *testing.T) {
-	t.Parallel()
-	p := needsPoll(t, "0")
-	old := container{Status: "exited", Labels: []string{"nommie.automatic-deploy=v2027.2.1"}}
-	p.eng.addContainer(plContainer, old)
-	p.eng.addConfig(plRecord, plOld)
-	res := p.look("releases")
-	p.wantStarted(t, res, "v2027.3.1")
-
-	runs := p.checkRuns()
-	if len(runs) != 1 || !strings.HasSuffix(runs[0], " "+p.deployer("v2027.3.1")+" check "+plEnv) {
-		t.Fatalf("checks %v; want one, by the deployer of v2027.3.1", runs)
-	}
-	calls := p.eng.calls("")
-	at := slices.Index(calls, runs[0])
-	for _, later := range []string{"create ", "config rm " + plRecord, "config create " + plRecord, "rm " + plContainer} {
-		if i := lastCall(calls, later); i >= 0 && i < at {
-			t.Errorf("%q at %d, before the check at %d", later, i, at)
-		}
-	}
-}
-
-// Criterion 10.
-func TestNeedsPollDeploysAVersionWithNoCheck(t *testing.T) {
-	t.Parallel()
-	p := needsPoll(t, "2")
-	res := p.look("releases")
-	p.wantStarted(t, res, "v2027.3.1")
-	if !slices.ContainsFunc(strings.Split(res.stderr, "\n"), func(l string) bool {
-		return strings.Contains(l, "v2027.3.1") && strings.Contains(l, "no check")
-	}) {
-		t.Errorf("log %q does not say that v2027.3.1 has no check", res.stderr)
-	}
-}
-
 // Criteria 11 and 16.
 func TestNeedsPollHoldsForWhatIsMissing(t *testing.T) {
 	t.Parallel()
-	for name, c := range map[string]struct {
-		record string
-		out    []string
-	}{
-		"a record, two faults": {plOld, needsOut},
-		"no record, one fault": {"", []string{"no values are stored"}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			p := needsPoll(t, "3 3")
-			p.eng.set("DOCKER_CHECK_OUT", strings.Join(c.out, "\n"))
-			if c.record != "" {
-				p.eng.addConfig(plRecord, c.record)
-			}
-			old := container{Status: "exited", Exit: 0, Labels: []string{"nommie.automatic-deploy=v2027.2.1"}, Args: "as before"}
-			p.eng.addContainer(plContainer, old)
+	p := needsPoll(t, "3 3")
+	p.eng.addConfig(plRecord, plOld)
+	old := container{Status: "exited", Exit: 0, Labels: []string{"nommie.automatic-deploy=v2027.2.1"}, Args: "as before"}
+	p.eng.addContainer(plContainer, old)
 
-			res := p.look("releases")
-			if res.code != 0 {
-				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-			}
-			p.wantHeldFor(t, "v2027.3.1 needs: "+strings.Join(c.out, "; "))
-			p.wantNothingDeployed(t, c.record)
-			if got, ok := p.eng.containerOf(plContainer); !ok || got.Status != old.Status || got.Args != old.Args {
-				t.Errorf("container %+v (kept %v); want the last deploy's left as it was", got, ok)
-			}
-			p.wantLockGone(t)
-
-			updates := p.eng.calls("service update")
-			if len(updates) != 1 {
-				t.Fatalf("service updates %v; want one", updates)
-			}
-			// Flags that would replace a task.
-			for _, flag := range []string{"--force", "--image", "--container-label", "--env-"} {
-				if strings.Contains(updates[0], flag) {
-					t.Errorf("update %q has %s; want no task replaced", updates[0], flag)
-				}
-			}
-			runs := p.checkRuns()
-			if len(runs) != 2 {
-				t.Fatalf("checks %v; want two", runs)
-			}
-			calls := p.eng.calls("")
-			taken := lastCall(calls, "config create "+plLock)
-			second := lastCall(calls, runs[1])
-			update := lastCall(calls, "service update")
-			released := lastCall(calls, "config rm")
-			if taken < 0 || second <= taken || update <= second || released <= update {
-				t.Errorf("lock at %d, second check at %d, update at %d, release at %d; want in that order (%v)",
-					taken, second, update, released, calls)
-			}
-			if first := slices.Index(calls, runs[0]); first > taken {
-				t.Errorf("the first check at %d is after the lock at %d; want it to need no lock", first, taken)
-			}
-
-			for _, want := range append([]string{"held", "v2027.3.1"}, c.out...) {
-				if !strings.Contains(res.stderr, want) {
-					t.Errorf("log %q does not hold %q", res.stderr, want)
-				}
-			}
-			for _, command := range []string{"resume", "deploy/scripts", "docker secret", "values staging"} {
-				if strings.Contains(res.stderr, command) {
-					t.Errorf("log %q gives %q; want no command or instructions", res.stderr, command)
-				}
-			}
-		})
+	res := p.look("releases")
+	if res.code != 0 {
+		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
 	}
-}
+	p.wantHeldFor(t, needsHeldFor)
+	p.wantNothingDeployed(t, plOld)
+	if got, ok := p.eng.containerOf(plContainer); !ok || got.Status != old.Status || got.Args != old.Args {
+		t.Errorf("container %+v (kept %v); want the last deploy's left as it was", got, ok)
+	}
+	p.wantLockGone(t)
 
-// Criterion 12: a value stored between the two checks, or a second check with
-// no check to make, changes nothing; the next look deploys.
-func TestNeedsPollSecondCheckPasses(t *testing.T) {
-	t.Parallel()
-	for name, exits := range map[string]string{"stored meanwhile": "3 0", "no check": "3 2 0"} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			p := needsPoll(t, exits)
-			p.eng.addConfig(plRecord, plOld)
-			res := p.look("releases")
-			if res.code != 0 || res.stderr == "" {
-				t.Errorf("exit %d, stderr %q; want 0 and why nothing changed", res.code, res.stderr)
-			}
-			p.wantUnheld(t, plOld)
-			p.wantLockGone(t)
-			p.wantStarted0(t, p.look("releases"))
-		})
+	updates := p.eng.calls("service update")
+	if len(updates) != 1 {
+		t.Fatalf("service updates %v; want one", updates)
+	}
+	// Flags that would replace a task.
+	for _, flag := range []string{"--force", "--image", "--container-label", "--env-"} {
+		if strings.Contains(updates[0], flag) {
+			t.Errorf("update %q has %s; want no task replaced", updates[0], flag)
+		}
+	}
+	runs := p.checkRuns()
+	if len(runs) != 2 {
+		t.Fatalf("checks %v; want two", runs)
+	}
+	calls := p.eng.calls("")
+	taken := lastCall(calls, "config create "+plLock)
+	second := lastCall(calls, runs[1])
+	update := lastCall(calls, "service update")
+	released := lastCall(calls, "config rm")
+	if taken < 0 || second <= taken || update <= second || released <= update {
+		t.Errorf("lock at %d, second check at %d, update at %d, release at %d; want in that order (%v)",
+			taken, second, update, released, calls)
+	}
+	if first := slices.Index(calls, runs[0]); first > taken {
+		t.Errorf("the first check at %d is after the lock at %d; want it to need no lock", first, taken)
+	}
+
+	for _, want := range append([]string{"held", "v2027.3.1"}, needsOut...) {
+		if !strings.Contains(res.stderr, want) {
+			t.Errorf("log %q does not hold %q", res.stderr, want)
+		}
+	}
+	for _, command := range []string{"resume", "deploy/scripts", "docker secret", "values staging"} {
+		if strings.Contains(res.stderr, command) {
+			t.Errorf("log %q gives %q; want no command or instructions", res.stderr, command)
+		}
 	}
 }
 
@@ -249,41 +178,6 @@ func (p *pollStage) lookWhileTakingTheLock(t *testing.T, meanwhile func()) resul
 	return <-done
 }
 
-// Criterion 12: a person holds the environment before the lock is taken.
-func TestNeedsPollHeldByAPersonMeanwhile(t *testing.T) {
-	t.Parallel()
-	p := needsPoll(t, "3")
-	p.eng.addConfig(plRecord, plOld)
-	res := p.lookWhileTakingTheLock(t, func() { p.backend("run0", "manual", 2) })
-	if res.code != 0 || res.stderr == "" {
-		t.Errorf("exit %d, stderr %q; want 0 and why nothing changed", res.code, res.stderr)
-	}
-	if updates := p.eng.calls("service update"); len(updates) != 0 {
-		t.Errorf("service updates %v; want none", updates)
-	}
-	if got := p.eng.labels(plBackend); !slices.Equal(got, []string{"nommie.started-by=manual"}) {
-		t.Errorf("labels %v; want the person's hold as it was", got)
-	}
-	p.wantNothingDeployed(t, plOld)
-	p.wantLockGone(t)
-
-	// It says which of the two it was: not what it says when the value was
-	// stored meanwhile.
-	other := needsPoll(t, "3 0")
-	stored := other.look("releases")
-	without := func(log string) string {
-		var out []string
-		for _, line := range strings.Split(log, "\n") {
-			_, rest, _ := strings.Cut(line, " ")
-			out = append(out, rest)
-		}
-		return strings.Join(out, "\n")
-	}
-	if without(res.stderr) == without(stored.stderr) {
-		t.Errorf("both reasons are logged as %q; want them told apart", res.stderr)
-	}
-}
-
 // Criterion 14: another takes the lock first.
 func TestNeedsPollLockTakenByAnother(t *testing.T) {
 	t.Parallel()
@@ -301,213 +195,35 @@ func TestNeedsPollLockTakenByAnother(t *testing.T) {
 	}
 }
 
-// Criterion 14: the backend's last update.
-func TestNeedsPollHoldsOnlyASettledBackend(t *testing.T) {
-	t.Parallel()
-	for state, settled := range map[string]bool{
-		"completed": true, "rollback_completed": true,
-		"updating": false, "paused": false, "rollback_started": false, "rollback_paused": false,
-	} {
-		t.Run(state, func(t *testing.T) {
-			t.Parallel()
-			p := needsPoll(t, "3")
-			p.eng.setUpdates(plBackend, state)
-			res := p.look("releases")
-			if res.code != 0 {
-				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-			}
-			p.wantLockGone(t)
-			if settled {
-				p.wantHeldFor(t, needsHeldFor)
-				return
-			}
-			p.wantUnheld(t, "")
-			if !strings.Contains(res.stderr, state) {
-				t.Errorf("log %q does not say why: the update is %s", res.stderr, state)
-			}
-		})
-	}
-}
-
-// Criterion 15: no lower version is tried.
-func TestNeedsPollHoldsWithoutTryingALowerVersion(t *testing.T) {
-	t.Parallel()
-	p := needsPoll(t, "3 3 0")
-	res := p.look("candidates")
-	if res.code != 0 {
-		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-	}
-	p.wantHeldFor(t, "v2027.3.2-rc.1 needs: "+needsReason)
-	p.wantNothingDeployed(t, "")
-	for _, run := range p.checkRuns() {
-		if !strings.Contains(run, " "+p.deployer("v2027.3.2-rc.1")+" ") {
-			t.Errorf("check %q; want the newest version's alone", run)
-		}
-	}
-}
-
-// Criterion 15: a version the schema refuses is passed over, and the one then
-// chosen is checked and held for.
-func TestNeedsPollPassesOverForTheSchemaAsBefore(t *testing.T) {
-	t.Parallel()
-	p := psChain(t)
-	p.eng.set("DOCKER_CHECK_EXITS", "3")
-	p.eng.set("DOCKER_CHECK_OUT", needsOut[0])
-	res := p.look("releases")
-	if res.code != 0 {
-		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-	}
-	p.wantHeldFor(t, "v2027.2.1 needs: "+needsOut[0])
-	p.wantNothingDeployed(t, "")
-	runs := p.checkRuns()
-	if len(runs) == 0 {
-		t.Fatal("no check ran")
-	}
-	for _, run := range runs {
-		if !strings.Contains(run, " "+p.deployer("v2027.2.1")+" ") {
-			t.Errorf("check %q; want the chosen version's alone", run)
-		}
-	}
-}
-
-// Criteria 13 and 12: any other answer starts, records and holds nothing, says
-// why, and the next look asks again.
-func TestNeedsPollOtherAnswers(t *testing.T) {
-	t.Parallel()
-	const why = "the-stand-in-could-not-ask"
-	for name, exits := range map[string]string{
-		"first exits 1": "1", "first exits 125": "125", "first exits 127": "127", "first exits 139": "139",
-		"second exits 1": "3 1", "second exits 125": "3 125",
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			p := needsPoll(t, exits)
-			p.eng.set("DOCKER_CHECK_ERR", why)
-			p.eng.addConfig(plRecord, plOld)
-			res := p.look("releases")
-			if res.code != 0 || !strings.Contains(res.stderr, why) {
-				t.Errorf("exit %d, stderr %q; want 0 and the reason %q", res.code, res.stderr, why)
-			}
-			p.wantUnheld(t, plOld)
-			p.wantLockGone(t)
-			if !strings.Contains(exits, " ") {
-				p.wantForbiddenNever(t)
-			}
-			before := len(p.checkRuns())
-			p.look("releases")
-			if len(p.checkRuns()) == before {
-				t.Error("the next look did not ask again")
-			}
-		})
-	}
-}
-
-// Criterion 13 and 12: a check that does not end within CHECK_TIMEOUT.
-func TestNeedsPollGivesUpOnACheck(t *testing.T) {
-	t.Parallel()
-	for name, block := range map[string]string{"first": "1", "second": "2"} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			p := needsPoll(t, "3")
-			p.eng.set("DOCKER_CHECK_BLOCK", block)
-			p.eng.addConfig(plRecord, plOld)
-			begin := time.Now()
-			res := p.look("releases", "CHECK_TIMEOUT=1")
-			if took := time.Since(begin); took > 25*time.Second {
-				t.Errorf("the look took %v with CHECK_TIMEOUT=1", took)
-			}
-			if res.code != 0 || res.stderr == "" {
-				t.Errorf("exit %d, stderr %q; want 0 and why", res.code, res.stderr)
-			}
-			p.wantUnheld(t, plOld)
-			p.wantLockGone(t)
-		})
-	}
-}
-
-// Criterion 13.
-func TestNeedsPollRefusesABadCheckTimeout(t *testing.T) {
-	t.Parallel()
-	for _, bad := range []string{"0", "-1", "x", "1.5", "1s", " 5"} {
-		t.Run(bad, func(t *testing.T) {
-			t.Parallel()
-			p := needsPoll(t, "0")
-			res := p.look("releases", "CHECK_TIMEOUT="+bad)
-			if res.code != 2 {
-				t.Errorf("exit %d, stderr %q; want 2", res.code, res.stderr)
-			}
-			p.wantUnheld(t, "")
-		})
-	}
-}
-
-// Criteria 12 and 13: the loop looks again at the next interval.
-func TestNeedsPollLoopLooksAgain(t *testing.T) {
-	t.Parallel()
-	for name, exits := range map[string]string{"after a failed check": "1 0", "after a value was stored": "3 0 0"} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			p := needsPoll(t, exits)
-			b := p.startPoll(t, "ACCEPTS=releases", "POLL_INTERVAL=1")
-			if !waitFor(20*time.Second, func() bool { return len(p.eng.calls("start ")) >= 1 }) {
-				t.Fatalf("no deploy followed; log %q", b.log())
-			}
-			if updates := p.eng.calls("service update"); len(updates) != 0 {
-				t.Errorf("service updates %v; want none", updates)
-			}
-		})
-	}
-}
-
-// Criterion 17.
-func TestNeedsPollAHeldEnvironmentIsNotAsked(t *testing.T) {
+// Swarm's last word on the backend is read from the service: a hold waits
+// while an update is under way.
+func TestNeedsPollDoesNotHoldWhileTheBackendUpdates(t *testing.T) {
 	t.Parallel()
 	p := needsPoll(t, "3")
-	b := p.startPoll(t, "ACCEPTS=releases", "POLL_INTERVAL=1")
-	if !waitFor(20*time.Second, func() bool { return len(p.eng.calls("service update")) >= 1 }) {
-		t.Fatalf("never held; log %q", b.log())
+	p.eng.setUpdates(plBackend, "updating")
+	if res := p.look("releases"); res.code != 0 || !strings.Contains(res.stderr, "updating") {
+		t.Errorf("exit %d, stderr %q; want 0 and that the backend is updating", res.code, res.stderr)
 	}
-	asked := p.reg.asked()
-	looks := p.backendListings()
-	if !waitFor(20*time.Second, func() bool { return p.backendListings() >= looks+3 }) {
-		t.Fatalf("the poller stopped looking; log %q", b.log())
-	}
-	if n := len(p.checkRuns()); n != 2 {
-		t.Errorf("%d checks; want the two of the hold alone", n)
-	}
-	if n := p.reg.asked(); n != asked {
-		t.Errorf("the registry was asked %d times more", n-asked)
-	}
-	if !strings.Contains(b.log(), "held: "+needsHeldFor+"\n") {
-		t.Errorf("log %q does not say held: %s", b.log(), needsHeldFor)
-	}
+	p.wantLockGone(t)
+	p.wantUnheld(t, "")
 }
 
-// Criterion 17: what the log of a held environment says.
-func TestNeedsPollLogsWhyItIsHeld(t *testing.T) {
+// A check that does not end within CHECK_TIMEOUT, as the lock is held: the lock
+// is released and then the check's container removed, which still runs.
+func TestNeedsPollGivesUpOnACheck(t *testing.T) {
 	t.Parallel()
-	for name, c := range map[string]struct {
-		labels []string
-		want   string
-	}{
-		"with the label": {[]string{"nommie.started-by=manual", needsHeldLabel + "=" + needsHeldFor}, "held: " + needsHeldFor},
-		"without":        {[]string{"nommie.started-by=manual"}, needsTodayHeld},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			p := needsPoll(t, "3")
-			p.labelledBackend(c.labels...)
-			res := p.look("releases")
-			if res.code != 0 || !strings.HasSuffix(res.stderr, " poll: "+c.want+"\n") {
-				t.Errorf("exit %d, stderr %q; want 0 and %q", res.code, res.stderr, c.want)
-			}
-			if runs := p.checkRuns(); len(runs) != 0 {
-				t.Errorf("checks %v; want none", runs)
-			}
-			if n := p.reg.asked(); n != 0 {
-				t.Errorf("the registry was asked %d times", n)
-			}
-		})
+	p := needsPoll(t, "3")
+	p.eng.set("DOCKER_CHECK_BLOCK", "2")
+	p.eng.addConfig(plRecord, plOld)
+	if res := p.look("releases", "CHECK_TIMEOUT=1"); res.code != 0 || res.stderr == "" {
+		t.Errorf("exit %d, stderr %q; want 0 and why", res.code, res.stderr)
+	}
+	p.wantUnheld(t, plOld)
+	p.wantLockGone(t)
+	calls := p.eng.calls("")
+	released, removed := lastCall(calls, "config rm"), lastCall(calls, "rm --force nommie-staging-check")
+	if released < 0 || removed < released {
+		t.Errorf("lock released at %d, container removed at %d; want both, in that order (%v)", released, removed, calls)
 	}
 }
 

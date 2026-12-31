@@ -78,15 +78,15 @@ func TestLocalPollerServiceIsHardened(t *testing.T) {
 	for _, m := range c.Mounts {
 		got[m.Target] = m.Type
 	}
-	want := map[string]string{dockerSocket: "bind", "/tmp": "tmpfs"}
+	want := map[string]string{dockerSocket: "bind"}
 	if len(c.Mounts) != len(want) || !maps.Equal(got, want) {
 		t.Errorf("mounts are %+v, want %v", c.Mounts, want)
 	}
 }
 
 // One look of the poller, at an environment that does not exist, so that it
-// starts nothing and asks no registry. It shows that the script starts, writes
-// its folder and reaches Docker within the limits, and nothing of what a look
+// starts nothing and asks no registry. It shows that the program starts
+// and reaches Docker within the limits, and nothing of what a look
 // does after that.
 func TestPollerLooksWithinItsLimits(t *testing.T) {
 	image := inspectPoller(t).ContainerSpec.Image
@@ -97,7 +97,7 @@ func TestPollerLooksWithinItsLimits(t *testing.T) {
 	environment := "absent-" + suffix
 
 	out, err := docker(2*time.Minute, "run", "--rm",
-		"--read-only", "--cap-drop", "ALL", "--tmpfs", "/tmp",
+		"--read-only", "--cap-drop", "ALL",
 		"--memory", strconv.Itoa(pollerMemory), "--pids-limit", strconv.Itoa(hardenedPids),
 		"-v", dockerSocket+":"+dockerSocket, "-e", "ACCEPTS=candidates",
 		image, "poll", environment, "--once")

@@ -73,7 +73,7 @@
 # while Swarm still restores a service and a second deploy cannot start on a
 # half-restored one; tests set a shorter one.
 #
-# The poller (deploy/scripts/poll), a service of the main stack, runs where the
+# The poller (internal/deployer/poller), a service of the main stack, runs where the
 # stored SITE_DEPLOYS is poll, and has no replica elsewhere, local staging
 # included. It is optional: the wait at step 4 passes over it, so that a
 # poller that does not start never keeps the front end from being

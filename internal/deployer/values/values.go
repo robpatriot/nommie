@@ -15,9 +15,16 @@ import (
 )
 
 var (
-	setting = regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_]*)=(.*)$`)
-	number  = regexp.MustCompile(`^[1-9][0-9]*$`)
+	setting     = regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_]*)=(.*)$`)
+	number      = regexp.MustCompile(`^[1-9][0-9]*$`)
+	shortNumber = regexp.MustCompile(`^[1-9][0-9]{0,8}$`)
 )
+
+// IsShortNumber says whether text is a number that a command of the program takes
+// in a setting: a whole number above 0, of at most nine digits. The poller
+// reads its stored interval so, and one given a longer number would end each
+// time Swarm starts it.
+func IsShortNumber(text string) bool { return shortNumber.MatchString(text) }
 
 // Names are the variables that the text of the example lists, in its order.
 func Names(example string) []string {
@@ -114,8 +121,8 @@ func Faults(stored map[string]string, names []string) []Fault {
 		}
 	}
 
-	if v := stored["SITE_POLL_INTERVAL"]; v != "" && !number.MatchString(v) {
-		add(other, "SITE_POLL_INTERVAL", "is a whole number of seconds above 0", v)
+	if v := stored["SITE_POLL_INTERVAL"]; v != "" && !IsShortNumber(v) {
+		add(other, "SITE_POLL_INTERVAL", "is a whole number of seconds above 0, of at most nine digits", v)
 	}
 	if v := stored["SITE_BACKENDS"]; v != "" && !number.MatchString(v) {
 		add(other, "SITE_BACKENDS", "is a whole number above 0", v)

@@ -258,7 +258,7 @@ type DeployReport struct {
 }
 
 // DeployHold is why the poller deploys nothing until a person resumes it
-// (deploy/scripts/poll): Version needs what Reason says is missing.
+// (internal/deployer/poller): Version needs what Reason says is missing.
 type DeployHold struct {
 	HeldAt  time.Time
 	Version string

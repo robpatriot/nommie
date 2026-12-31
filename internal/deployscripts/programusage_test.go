@@ -34,7 +34,6 @@ func TestProgramWrongArguments(t *testing.T) {
 			{"version", "highest"}, {"version", "highest", "all"},
 			{"version", "highest", "releases", "--every"}, {"version", "highest", "releases", "--all", "x"},
 		},
-		"tags": {{"tags"}, {"tags", "registry.example.invalid/owner/name", "x"}},
 		"lock": {
 			{"lock"}, {"lock", "steal", env},
 			{"lock", "take", env}, {"lock", "take", env, "what", "x"}, {"lock", "take", bad, "what"},
@@ -47,15 +46,19 @@ func TestProgramWrongArguments(t *testing.T) {
 		"serves": {
 			{"serves", env, "", record}, {"serves", env, "", record, "", "x"}, {"serves", bad, "", record, ""},
 		},
-		"store-hold": {
-			{"store-hold", env, "v2027.1.1"}, {"store-hold", env, "v2027.1.1", "why", "x"},
-			{"store-hold", bad, "v2027.1.1", "why"},
+		// --once where the arguments allow it, so that a call wrongly taken
+		// ends and does not poll for ever.
+		"poll": {
+			{"poll"}, {"poll", env, "--once", "x"}, {"poll", env, "x"},
+			{"poll", bad, "--once"}, {"poll", "local", "--once"},
 		},
 	}
 	for name, calls := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			st := newStage(t)
+			// Without it poll refuses every call, whatever its arguments.
+			st.eng.set("ACCEPTS", "releases")
 			for _, args := range calls {
 				res := st.program(args...)
 				if res.code != 2 || res.stdout != "" {
@@ -68,6 +71,37 @@ func TestProgramWrongArguments(t *testing.T) {
 			}
 		})
 	}
+}
+
+// poll's settings are refused as its arguments are, before Docker or the
+// registry is asked. An empty number stands for its default.
+func TestProgramWrongPollSettings(t *testing.T) {
+	t.Parallel()
+	p := newPollStage(t)
+	cases := [][]string{
+		nil, // ACCEPTS missing
+		{"ACCEPTS=all"},
+	}
+	for _, name := range []string{"POLL_INTERVAL", "CHECK_TIMEOUT", "LIST_TAGS_PAGE"} {
+		for _, value := range []string{"0", "x", "1.5", " 5", "1234567890"} {
+			cases = append(cases, []string{"ACCEPTS=releases", name + "=" + value})
+		}
+	}
+	for _, settings := range cases {
+		res := p.runWith(settings, "", "poll", plEnv, "--once")
+		if res.code != 2 || res.stdout != "" {
+			t.Errorf("%q: exit %d, stdout %q, stderr %q; want 2 and nothing on standard output",
+				settings, res.code, res.stdout, res.stderr)
+		}
+	}
+	if docker := p.eng.calls(""); len(docker) != 0 {
+		t.Errorf("docker was called: %q", docker)
+	}
+	if n := p.reg.asked(); n != 0 {
+		t.Errorf("the registry was asked %d times", n)
+	}
+
+	p.wantStarted(t, p.look("releases", "POLL_INTERVAL=", "CHECK_TIMEOUT=", "LIST_TAGS_PAGE="), "v2027.3.1")
 }
 
 // Local staging has no stored values: that is a refusal, not a wrong call.

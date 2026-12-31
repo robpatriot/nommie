@@ -10,8 +10,7 @@ import (
 	"testing"
 )
 
-// stubCommand stands for deploy/scripts/poll and the program: it
-// says how it was called and what its process id is.
+// stubCommand stands for the program: it says how it was called and what its process id is.
 const stubCommand = `#!/usr/bin/env bash
 echo "$(basename "$0") $*"
 echo "pid $$"
@@ -49,18 +48,17 @@ func (d *deployerStage) ranDeployer(extra []string, args ...string) ran {
 	return r
 }
 
-// Criterion 31: poll and status run the script and the program, each by exec.
+// Criterion 31: poll and status run the program by exec.
 func TestDeployerRunsPollAndStatusByExec(t *testing.T) {
 	t.Parallel()
 	d := newDeployerStage(t, wholeCommit, false)
-	d.write("deploy/scripts/poll", stubCommand, 0o755)
 	d.write("deploy/deployer", stubCommand, 0o755)
 	for _, c := range []struct {
 		args []string
 		want string
 	}{
-		{[]string{"poll", "staging"}, "poll staging"},
-		{[]string{"poll", "staging", "--once"}, "poll staging --once"},
+		{[]string{"poll", "staging"}, "deployer poll staging"},
+		{[]string{"poll", "staging", "--once"}, "deployer poll staging --once"},
 		{[]string{"status", "staging"}, "deployer status staging"},
 	} {
 		t.Run(strings.Join(c.args, " "), func(t *testing.T) {
@@ -70,13 +68,13 @@ func TestDeployerRunsPollAndStatusByExec(t *testing.T) {
 			}
 			first, rest, _ := strings.Cut(r.stdout, "\n")
 			if first != c.want {
-				t.Errorf("the script ran as %q; want %q", first, c.want)
+				t.Errorf("the program ran as %q; want %q", first, c.want)
 			}
 			if want := fmt.Sprintf("pid %d\n", r.pid); rest != want {
-				t.Errorf("the script's process is %q; want %q: the deployer's own process, by exec", rest, want)
+				t.Errorf("the program's process is %q; want %q: the deployer's own process, by exec", rest, want)
 			}
 			if r := d.ranDeployer([]string{"STUB_EXIT=7"}, c.args...); r.code != 7 {
-				t.Errorf("exit %d; want the script's 7", r.code)
+				t.Errorf("exit %d; want the program's 7", r.code)
 			}
 		})
 	}
@@ -85,7 +83,6 @@ func TestDeployerRunsPollAndStatusByExec(t *testing.T) {
 func TestDeployerPollAndStatusUsage(t *testing.T) {
 	t.Parallel()
 	d := newDeployerStage(t, wholeCommit, false)
-	d.write("deploy/scripts/poll", stubCommand, 0o755)
 	d.write("deploy/deployer", stubCommand, 0o755)
 	for _, args := range [][]string{
 		{"poll"}, {"status"}, {"poll", "a", "b"}, {"status", "a", "b"}, {"status", "staging", "--once"},
@@ -93,7 +90,7 @@ func TestDeployerPollAndStatusUsage(t *testing.T) {
 	} {
 		r := d.ranDeployer(nil, args...)
 		if r.code != 2 || r.stdout != "" {
-			t.Errorf("args %q: exit %d, stdout %q; want 2 and no script run", args, r.code, r.stdout)
+			t.Errorf("args %q: exit %d, stdout %q; want 2 and no program run", args, r.code, r.stdout)
 		}
 	}
 }
@@ -113,7 +110,7 @@ func TestDeployerHelpListsPollAndStatus(t *testing.T) {
 	}
 }
 
-// Criterion 31, with the real scripts: status of an environment through the
+// Criterion 31, with the real program: status of an environment through the
 // deployer, and poll --once of an environment with no backend.
 func TestDeployerReachesTheRealPollAndStatus(t *testing.T) {
 	t.Parallel()

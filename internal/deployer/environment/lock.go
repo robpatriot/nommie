@@ -46,6 +46,12 @@ func (e *Environment) TakeLock(ctx context.Context, what string) (id string, err
 	return "", &BusyError{e.Name, since, by}
 }
 
+// Locked says whether the lock is taken.
+func (e *Environment) Locked(ctx context.Context) (bool, error) {
+	_, taken, err := e.docker.ConfigID(ctx, e.lockName())
+	return taken, err
+}
+
 // ReleaseLock removes the lock if it is still the one with this id. So a
 // command refused by another's lock, or one whose lock was cleared and taken
 // again, never removes a lock that is not its own. It goes on to its end

@@ -131,21 +131,18 @@ services:
     logging: *logging
 
   poller:
-    # Deploys each new version the environment accepts (deploy/scripts/poll),
-    # from the deployer's image of the version deployed, so that every deploy
-    # replaces it. It has no replica unless the environment polls: a stack
-    # cannot leave a service out. It listens to nothing. Swarm's default
-    # update stops the old task before it starts the new one, so two pollers
-    # never run together.
+    # Deploys each new version the environment accepts
+    # (internal/deployer/poller), from the deployer's image of the version
+    # deployed, so that every deploy replaces it. It has no replica unless the
+    # environment polls: a stack cannot leave a service out. It listens to
+    # nothing and writes no file. Swarm's default update stops the old task
+    # before it starts the new one, so two pollers never run together.
     image: ${IMAGE_PREFIX?}nommie-deployer:${IMAGE_TAG:?}
     command: ["poll", "${DEPLOY_ENVIRONMENT:?}"]
     networks: [poller]
     volumes:
       # The host's Docker, which amounts to root on the host.
       - /var/run/docker.sock:/var/run/docker.sock
-      # What its scripts write as they work.
-      - type: tmpfs
-        target: /tmp
     # These keep a fault in it from exhausting the host. They do not contain
     # it: the socket above does not heed them. Root owns the socket, so
     # reaching it needs no capability.

@@ -53,9 +53,10 @@ on it:
 The steps, each a unit with its own plan and pull request, the site
 deployable after each. A step keeps its number when an earlier one is done:
 
-- **Step 3.** The poller. Then a tagged version is deployed to a real
-  environment before the next step.
-- **Step 4.** `deploy`, `down`, what only they use, and the entry point.
+- **Step 4.** `deploy`, `down`, what only they use, and the entry point. It
+  begins once a real environment has been deployed to twice by its poller, in
+  versions from step 3 or later: the poller running before the first of them is
+  still the script, and only the second deploy is started by the program.
   `ask-registry` goes too: its rule for tokens joins that of
   `internal/deployer/registry`. Then a tagged version again.
 - **Step 5.** Monitoring, and the image without a shell. A poller from before
@@ -123,19 +124,3 @@ Search would move to the server with it (ADR 0034).
 `GetStats` reads every finished game each time the page opens: about 0.4
 seconds for 2,000 made-up games on a development machine. At about 5,000
 games, where it should take about a second, consider keeping totals.
-
-### Comments count in the check of the first migration
-
-To discuss. `scripts/schema-record` and `scripts/check-removals` ask whether
-the first migration is the one an earlier version had by comparing the whole
-file, comments included. Once a version is tagged, a changed comment alone
-makes the next build's record say that it serves no earlier version: a deploy
-over a running version is refused with advice to start a new database, and
-`scripts/check-removals` skips its check. The schema is the same in both.
-
-Comments in the file name old scripts of the deployer. They are put right when
-the file next changes for another reason.
-
-Either only the SQL is compared, which needs a way to leave comments out that
-is never fooled by a `--` inside a string, or the file is not touched for a
-comment's sake and a note at its head says so.

@@ -60,8 +60,6 @@ import (
 //	                     exist; otherwise every service asked about exists,
 //	                     healthy, unless kept with other answers
 //	DOCKER_PULL_FAIL_FOR images whose `pull` fails, space separated
-//	DOCKER_BUILT_FROM    image=commit pairs: the /deploy/built-from that
-//	                     `run --entrypoint cat` reads from a deployer image
 //	DOCKER_JOB_STATE     the state of a job's task, complete when unset; its
 //	                     error is "the fake's task error"
 //	DOCKER_TASK_LOG      set: a task has a container, task-container, whose
@@ -109,6 +107,8 @@ import (
 //	                     fails, space separated
 //	DOCKER_CONFIG_CREATE_FAIL_ONCE the name of a config whose next
 //	                     `config create` fails, and none after it
+//	DOCKER_CONFIG_CREATE_LIE_ONCE the name of a config whose next
+//	                     `config create` makes it and fails all the same
 //	DOCKER_CHECK_EXITS   the exit codes of the containers that `run` a
 //	                     deployer's check, one for each call and the last for
 //	                     ever after, 0 when unset
@@ -118,8 +118,6 @@ import (
 //	                     than 0
 //	DOCKER_CHECK_BLOCK   the number of the call, from 1, that sleeps 60 seconds
 //	                     instead, once DOCKER_STATE/check-blocked exists
-//	DOCKER_CHECK_PRUNED  1: the first such container finds its image gone from
-//	                     the host, as after a prune, and exits 125
 //	DOCKER_NO_REPORT     1: deploy_report holds no row, so an update of it
 //	                     that returns its rows prints none, instead of 1
 //	DOCKER_RUN_EXIT      the exit code of a container `run` with a --name,
@@ -266,6 +264,11 @@ case "$verb $noun" in
     echo "$id" > "$state/configs/$name/id"
     echo "$id"
     echo "created $name" >> "$state/config-changes"
+    if [ "${DOCKER_CONFIG_CREATE_LIE_ONCE:-}" = "$name" ] && [ ! -e "$state/config-create-lied" ]; then
+      touch "$state/config-create-lied"
+      echo "fake docker: creating the config $name fails, though it is made" >&2
+      exit 1
+    fi
     ;;
   "config inspect")
     no_swarm
@@ -331,8 +334,11 @@ case "$verb $noun" in
           [ -n "$line" ] || continue
           env+=$sep$(json "$line") sep=,
         done < <(if [ -f "$state/services/$name.env" ]; then cat "$state/services/$name.env"; else echo "SITE_ADDRESS=https://localhost:8443"; fi)
-        printf '{"Spec":{"Labels":%s,"TaskTemplate":{"ContainerSpec":{"Image":%s,"Env":[%s]}},"Mode":{"Replicated":{"Replicas":%s}}}}\n' \
-          "$labels" "$(json "$image")" "$env" "$(service_value "$name" replicas 1)"
+        # The first of the update's states, left for the question below to use up.
+        update= updates=$state/services/$name.updates
+        if [ -s "$updates" ]; then update=",\"UpdateStatus\":{\"State\":$(json "$(head -n 1 "$updates")")}"; fi
+        printf '{"Spec":{"Labels":%s,"TaskTemplate":{"ContainerSpec":{"Image":%s,"Env":[%s]}},"Mode":{"Replicated":{"Replicas":%s}}}%s}\n' \
+          "$labels" "$(json "$image")" "$env" "$(service_value "$name" replicas 1)" "$update"
         ;;
       *ContainerSpec.Image*)
         if [ -f "$state/services/$name.image" ]; then
@@ -741,15 +747,6 @@ case "$verb $noun" in
     ;;
   run\ *)
     case " $* " in
-      *" --entrypoint cat "*" /deploy/built-from ")
-        args=("$@")
-        image=${args[$((${#args[@]} - 2))]}
-        for entry in ${DOCKER_BUILT_FROM:-}; do
-          if [ "${entry%%=*}" = "$image" ]; then echo "${entry#*=}"; exit 0; fi
-        done
-        echo "fake docker: no built-from for $image" >&2
-        exit 1
-        ;;
       # The command follows the image; an environment may be named check.
       *"/nommie-deployer:"+([^ ])" check "*)
         echo >> "$state/checks"
@@ -757,11 +754,6 @@ case "$verb $noun" in
         if [ "${DOCKER_CHECK_BLOCK:-}" = "$n" ]; then
           touch "$state/check-blocked"
           exec sleep 60
-        fi
-        if [ "${DOCKER_CHECK_PRUNED:-}" = 1 ] && [ "$n" -eq 1 ]; then
-          rm -f "$state/pulled"
-          echo "docker: Error response from daemon: No such image" >&2
-          exit 125
         fi
         exits=(${DOCKER_CHECK_EXITS:-0})
         if [ "$n" -gt ${#exits[@]} ]; then n=${#exits[@]}; fi
@@ -1273,7 +1265,7 @@ func hash12(content string) string {
 // a name of one word, with the words of each.
 var programCommands = map[string][]string{
 	"status": {"status"}, "check": {"check"}, "values": {"values"}, "resume": {"resume"}, "unlock": {"unlock"},
-	"lock": {"lock"}, "serves": {"serves"}, "stored-values": {"stored-values"},
+	"poll": {"poll"}, "lock": {"lock"}, "serves": {"serves"}, "stored-values": {"stored-values"},
 }
 
 // stage is a folder laid out as the deployer's image is: deploy/ holding the
@@ -1291,7 +1283,7 @@ type stage struct {
 // realScripts are the scripts a stage holds as they are in deploy/scripts/.
 var realScripts = []string{
 	"deploy", "deployer", "down", "order", "pull-images",
-	"ask-registry", "ask-site", "poll", "environment-state", "upstream",
+	"ask-registry", "ask-site", "environment-state", "upstream",
 }
 
 const stageRegistry = "registry.example.invalid/owner\n"

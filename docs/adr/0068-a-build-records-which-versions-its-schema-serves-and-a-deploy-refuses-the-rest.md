@@ -1,6 +1,6 @@
 # 68. A build records which versions its schema serves, and a deploy refuses the rest
 
-Status: accepted, on 2026-12-23
+Status: accepted, on 2026-12-23; amended on 2026-12-31
 
 ## Context
 A removal from the schema waits one release, so a deploy of the next
@@ -32,8 +32,8 @@ schemas.
 - Before the migration, a deploy takes the newer of the target's record and
   the database's, the schema the deploy leaves, and is refused unless that
   serves both the backend running, which meets it during the deploy, and
-  the target, which after a rollback is older than it. One script holds the
-  rule for the deploy and the poller.
+  the target, which after a rollback is older than it. One package,
+  `internal/deployer/schema`, holds the rule for the deploy and the poller.
 - The poller, when the highest version is refused, deploys the newest it
   can reach, and goes on from there. A person, who named a version, is
   refused outright. Nothing overrides a refusal, and local staging applies

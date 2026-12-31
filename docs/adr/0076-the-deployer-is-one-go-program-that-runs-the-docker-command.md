@@ -1,6 +1,6 @@
 # 76. The deployer is one Go program that runs the `docker` command
 
-Status: accepted, on 2026-12-30
+Status: accepted, on 2026-12-30; amended on 2026-12-31
 
 ## Context
 What runs in the deployer's image was a set of bash scripts. They hold
@@ -10,11 +10,11 @@ written twice. Scripts outside the image, in `scripts/`, need the same rules.
 
 ## Decision
 - The deployer is one program, `cmd/deployer`, at `/deploy/deployer` in its
-  image. It answers `status`, `check`, `values`, `resume` and `unlock`, and
-  holds the rules they share with the scripts: a version's form and order, a
-  registry's tags, the stored values, the lock, the hold and the schema
-  record. The poller, `deploy` and `down` are scripts that ask it, and are to
-  follow. A rule that has moved is written in Go alone.
+  image. It answers `status`, `check`, `values`, `resume`, `unlock` and
+  `poll`, and holds the rules they share with the scripts: a version's form and
+  order, the stored values, the lock and the schema record. `deploy` and `down`
+  are scripts that ask it, and are to follow. A rule that has moved is written
+  in Go alone.
 - It runs the `docker` command and reads its JSON, in
   `internal/deployer/docker`, the one package that starts a process.
   What may be absent is listed, so that "not there" is never taken from a
@@ -27,8 +27,9 @@ written twice. Scripts outside the image, in `scripts/`, need the same rules.
 - `deploy/scripts/deploy` runs in the image alone.
 - The program ends with 1 on a fault of its own. Go's code for a panic is 2,
   which a poller reads as a version from before the check (record 51).
-- A signal ends a question to Docker and never a change, which finishes before
-  the lock is released.
+- A signal ends a question to Docker, a pull and a version's check, and never
+  a change, which finishes before the lock is released. The record of an
+  automatic deploy and its start are one change.
 
 ## Alternatives rejected
 - **Docker's Go library.** It has no `docker stack deploy`, so the command

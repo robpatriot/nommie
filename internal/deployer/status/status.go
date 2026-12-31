@@ -21,7 +21,7 @@
 //	                        it lacks>" when the poller held it for a stored
 //	                        value or a secret; no; - when not deployed
 //	polling:                on, off, or not running when the poller
-//	                        (deploy/scripts/poll) should run and does not
+//	                        (package poller) should run and does not
 //	highest:                the highest version the stored SITE_ACCEPTS
 //	                        accepts in the registry, none, unknown when it
 //	                        cannot be read in time or nothing is stored, -
