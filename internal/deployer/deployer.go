@@ -51,7 +51,10 @@ type command struct {
 	// uncut says that the command runs to its end whatever signal comes: the
 	// script that asks has the trap, and must learn the answer.
 	uncut bool
-	run   func(ctx context.Context, c *call) error
+	// hangup says that a closed terminal ends the command as Ctrl-C does. Any
+	// other ends there and then, and what it started in Docker runs on.
+	hangup bool
+	run    func(ctx context.Context, c *call) error
 }
 
 // call is one run of a command: its arguments and what it may use.
@@ -267,6 +270,10 @@ func run(ctx context.Context, cmd command, c *call) int {
 	ctx, cancel := context.WithCancelCause(ctx)
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
+	// Under nohup it is ignored, and stays so.
+	if cmd.hangup && !signal.Ignored(syscall.SIGHUP) {
+		signal.Notify(signals, syscall.SIGHUP)
+	}
 	watched := make(chan int)
 	go func() {
 		code := 0

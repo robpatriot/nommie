@@ -34,10 +34,11 @@ written twice. Scripts outside the image, in `scripts/`, need the same rules.
 - A signal ends a question to Docker, a pull and a version's check, and never
   a change, which finishes before the lock is released. The record of an
   automatic deploy and its start are one change. Monitoring's commands, which
-  hold no lock, are the exception: a signal ends them, passed on as TERM, since
-  a `docker run` that is killed leaves its container running. One that does not
-  end within 10 seconds is killed, and the container of `logs` is removed by its
-  name.
+  hold no lock, are the exception: a signal ends them, and so does the terminal
+  closing. Compose is sent TERM, and killed if it does not end within 10
+  seconds. The `docker run` of `logs` is killed at once and its container, which
+  only reads, removed by name: a signal passed on to it would be lost while it
+  is being made, and leave it running.
 - What a deployer or a poller of another version relies on does not change:
   - the commands and flags of the deployer, and the exit codes of `check`;
   - the variables passed with `-e`;

@@ -10,10 +10,10 @@
 // has ended, and once begun is never cut off: it runs to its end, so that a
 // lock is not released while Docker still works.
 //
-// What ends a command with its context is KILL, but for ComposeUp, ComposeDown
-// and RunAttached, which hold no lock and are asked by TERM first: Compose then
-// stops in order, and `docker run` passes the signal on to its container, which
-// a KILL would leave running.
+// What ends a command with its context is KILL, but for ComposeUp and
+// ComposeDown, which hold no lock and are asked by TERM first, so that Compose
+// stops in order. A `docker run` that is killed leaves its container running:
+// RunAttached removes it.
 package docker
 
 import (
@@ -347,19 +347,19 @@ func (c *Client) RunTo(ctx context.Context, stdout, stderr io.Writer, args ...st
 }
 
 // RunAttached runs a container as RunTo does, but one that is gone when the
-// command has ended, also when ctx ended it. It is removed by name: a signal
-// that comes while it is being made is passed on to nothing, and
-// `docker run --rm` then leaves it behind, or running.
+// command has ended, also when ctx ended it. It is then removed by name, and by
+// force, so it is for one that changes nothing. A signal passed on to it instead
+// would be lost while it is being made, and leave it running.
 func (c *Client) RunAttached(ctx context.Context, stdout, stderr io.Writer, args ...string) error {
 	name := "nommie-run-" + strings.ToLower(rand.Text())
 	_, err := c.invoke(ctx, invocation{
 		command: "docker run", args: append([]string{"run", "--rm", "--name", name}, args...),
-		stdout: stdout, stderr: stderr, endedBy: syscall.SIGTERM,
+		stdout: stdout, stderr: stderr,
 	})
 	if ctx.Err() == nil {
 		return err
 	}
-	limited, cancel := context.WithTimeout(context.WithoutCancel(ctx), endLimit)
+	limited, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	if left := c.removeLeft(limited, name); left != nil {
 		_, _ = fmt.Fprintf(stderr, "the container %s may be left: %v\n", name, left)
