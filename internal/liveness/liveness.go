@@ -1,6 +1,8 @@
-// Package liveness holds what every stream shares about staying alive: how
-// long one may be silent, how long one of its reads may take, how many reads
-// run at once, and the errors it ends with when the server is stopping or a read ran out of time.
+// Package liveness holds what every stream shares about staying alive: the
+// loop that decides when one looks for a change and when it ends, how long
+// one may be silent, how long one of its reads may take, how many reads run
+// at once, and the errors it ends with when the server is stopping or a read
+// ran out of time.
 package liveness
 
 import (

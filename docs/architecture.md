@@ -88,7 +88,8 @@ Postgres ◄──────────────────────�
   from.
 - **Stream logic is separate from the network.** Each stream's logic
   (`internal/gamestream`, `internal/userstream`, `internal/lobbystream`)
-  decides what to send and when, and hands it to a small `Sink` interface.
+  decides what to send and hands it to a small `Sink` interface;
+  `liveness.Follow`, the loop they share, decides when.
   `internal/api` implements that interface by writing Connect messages.
   Tests swap in a recording sink and a fake clock, so timing is checked
   without a network or real waits. In the page, the same split: plain
@@ -169,7 +170,7 @@ Go packages, in `internal/`, from the rules outwards:
 | `aiturns` | Has AI moves made when one is due |
 | `notify` | Announcements between processes, over `LISTEN/NOTIFY` |
 | `openstreams` | The list of the streams a process holds open: how many each user and address has, and ending those whose session has ended |
-| `gamestream`, `userstream`, `lobbystream`, `liveness` | What each stream sends and when, and what they share |
+| `gamestream`, `userstream`, `lobbystream`, `liveness` | What each stream sends, and in `liveness` the loop that decides when |
 | `api` | Everything under `/api/`: handlers, the interceptor, wire conversion |
 | `apierror` | The one error type the API answers with, and its codes |
 | `auth` | Sign-in, sessions, the user of a request |
@@ -250,7 +251,7 @@ the everyday commands.
   default, an enum that loses a value or is replaced, and a column that
   keeps its name and changes its meaning.
 - **A stream:** its logic in a package of its own beside the existing
-  three, free of the transport; the shared pieces from `internal/liveness`;
+  three, free of the transport, run by `liveness.Follow`;
   a thin handler in `internal/api`. In the page, a live object in
   `web/src/live`.
 - **Text on screen:** a key in `web/src/i18n/messages/en-GB.json` and the

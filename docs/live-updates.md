@@ -4,9 +4,10 @@ How a change to a game or to a person's account reaches every page it
 matters to, and what happens when a session ends or a server stops. The code
 is `internal/notify`, which carries the announcements;
 `internal/gamestream`, `internal/userstream` and `internal/lobbystream`,
-which decide what a stream sends and when; `internal/liveness`, what they
-share; and `internal/api`, which writes the messages. Each package's comments
-describe it; the messages are defined in `proto/nommie/v1/`.
+which decide what each stream sends; `internal/liveness`, whose loop they
+share and which decides when; and `internal/api`, which writes the messages.
+Each package's comments describe it; the messages are defined in
+`proto/nommie/v1/`.
 
 ## The shape of it
 
