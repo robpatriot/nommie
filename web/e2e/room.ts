@@ -1,5 +1,14 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import type { Person } from "./players";
+
+/** Creates a game named `name` from the lobby `page` shows, and leaves it in the game's room. */
+export async function createGame(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: "Create game" }).click();
+  const dialog = page.getByRole("dialog", { name: "Name your game" });
+  await dialog.getByLabel("Game name (optional)").fill(name);
+  await dialog.getByRole("button", { name: "Create game" }).click();
+  await expect(page).toHaveURL(/\/games\//);
+}
 
 /**
  * Creates a game through the host's lobby and sets its table: the guest
@@ -14,11 +23,7 @@ import type { Person } from "./players";
 export async function setTable(host: Person, guest: Person): Promise<void> {
   // The host's name is new on each run, so the table's is too.
   const table = `${host.name} table`;
-  await host.page.getByRole("button", { name: "Create game" }).click();
-  const dialog = host.page.getByRole("dialog", { name: "Name your game" });
-  await dialog.getByLabel("Game name (optional)").fill(table);
-  await dialog.getByRole("button", { name: "Create game" }).click();
-  await expect(host.page).toHaveURL(/\/games\//);
+  await createGame(host.page, table);
   // The guest is in the lobby, where the new game shows by itself.
   await guest.page
     .getByRole("article", { name: table })

@@ -8,7 +8,6 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
-	"time"
 
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/liveness"
@@ -67,6 +66,7 @@ func New(games Games, accounts Accounts, notifier Notifier, permits *liveness.Pe
 type stream struct {
 	games    Games
 	accounts Accounts
+	notifier Notifier
 	permits  *liveness.Permits
 	player   engine.PlayerID
 	sink     Sink
@@ -75,8 +75,6 @@ type stream struct {
 	held string
 	// account is the account last sent. The person holds it.
 	account storage.Account
-	// sent counts the messages sent.
-	sent int
 }
 
 // Run sends player's account and then their waiting games to sink, and
@@ -87,87 +85,67 @@ type stream struct {
 //
 // It returns nil when the server stopped, and ctx's error when ctx ended.
 func (s *Streams) Run(ctx context.Context, player engine.PlayerID, lastToken string, sink Sink) error {
-	select {
-	case <-s.stopping:
-		// Ending this stream cleanly would have the page open another at
-		// once, on a server that is leaving.
-		return liveness.ErrStopping
-	default:
-	}
-
-	// Watch before reading, so that a change that commits between the two
-	// still wakes the stream.
-	changed, stop := s.notifier.WatchUser(player)
-	defer stop()
-
-	// No list has the empty token, so someone who holds nothing is sent the
-	// list, even an empty one.
-	st := &stream{games: s.games, accounts: s.accounts, permits: s.permits, player: player, sink: sink, held: lastToken}
-	account, err := st.readAccount(ctx)
-	if err != nil {
-		return err
-	}
-	if err := st.sendAccount(account); err != nil {
-		return err
-	}
-	opened := st.sent
-	if err := st.update(ctx); err != nil {
-		return err
-	}
-	if st.sent == opened {
-		if err := st.heartbeat(); err != nil {
-			return err
-		}
-	}
-
-	silence := time.NewTimer(liveness.HeartbeatInterval)
-	defer silence.Stop()
-	for {
-		before := st.sent
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-s.stopping:
-			return nil
-		case <-changed:
-			if err := st.updateAll(ctx); err != nil {
-				return err
-			}
-		case <-silence.C:
-			// A change that went unannounced is found here, and a list and
-			// account that have not changed are answered with the sign of
-			// life due.
-			if err := st.updateAll(ctx); err != nil {
-				return err
-			}
-			if st.sent == before {
-				if err := st.heartbeat(); err != nil {
-					return err
-				}
-			}
-		}
-		// Only a message breaks the silence. A wake-up that found nothing
-		// new leaves the heartbeat due when it was, or wake-ups arriving
-		// often enough would hold it off for good.
-		if st.sent != before {
-			silence.Reset(liveness.HeartbeatInterval)
-		}
-	}
+	return liveness.Follow(ctx, s.stopping, &stream{
+		games: s.games, accounts: s.accounts, notifier: s.notifier, permits: s.permits,
+		player: player, sink: sink, held: lastToken,
+	})
 }
 
-// updateAll sends the list and the account, each only if it changed.
-func (st *stream) updateAll(ctx context.Context) error {
-	if err := st.update(ctx); err != nil {
-		return err
+func (st *stream) Watch() (<-chan struct{}, func(), error) {
+	changed, stop := st.notifier.WatchUser(st.player)
+	return changed, stop, nil
+}
+
+// Open sends the account, and then the list or, to someone who holds it
+// already, a heartbeat. No list has the empty token, so someone who holds
+// nothing is sent the list, even an empty one.
+func (st *stream) Open(ctx context.Context) (liveness.Outcome, error) {
+	account, err := st.readAccount(ctx)
+	if err != nil {
+		return liveness.Quiet, err
+	}
+	if err := st.sendAccount(account); err != nil {
+		return liveness.Quiet, err
+	}
+	sent, err := st.updateList(ctx)
+	if err != nil {
+		return liveness.Quiet, err
+	}
+	if !sent {
+		if err := st.sink.Heartbeat(st.held); err != nil {
+			return liveness.Quiet, err
+		}
+	}
+	return liveness.Sent, nil
+}
+
+// Changed sends the list and the account, each only if it changed.
+func (st *stream) Changed(ctx context.Context) (liveness.Outcome, error) {
+	listSent, err := st.updateList(ctx)
+	if err != nil {
+		return liveness.Quiet, err
 	}
 	account, err := st.readAccount(ctx)
 	if err != nil {
-		return err
+		return liveness.Quiet, err
 	}
-	if account == st.account {
-		return nil
+	if account != st.account {
+		return liveness.Sent, st.sendAccount(account)
 	}
-	return st.sendAccount(account)
+	if listSent {
+		return liveness.Sent, nil
+	}
+	return liveness.Quiet, nil
+}
+
+// Silent finds a change that went unannounced. A list and account that have
+// not changed are answered with the sign of life due.
+func (st *stream) Silent(ctx context.Context) (liveness.Outcome, error) {
+	outcome, err := st.Changed(ctx)
+	if err != nil || outcome == liveness.Sent {
+		return outcome, err
+	}
+	return liveness.Sent, st.sink.Heartbeat(st.held)
 }
 
 func (st *stream) readAccount(ctx context.Context) (storage.Account, error) {
@@ -181,36 +159,27 @@ func (st *stream) sendAccount(account storage.Account) error {
 		return err
 	}
 	st.account = account
-	st.sent++
 	return nil
 }
 
-// update reads the list and sends it if it is not the one the person holds.
-func (st *stream) update(ctx context.Context) error {
+// updateList reads the list and sends it if it is not the one the person
+// holds. It reports whether it sent it.
+func (st *stream) updateList(ctx context.Context) (sent bool, err error) {
 	games, err := liveness.Read(ctx, st.permits, func(ctx context.Context) ([]storage.GameID, error) {
 		return st.games.WaitingGames(ctx, st.player)
 	})
 	if err != nil {
-		return err
+		return false, err
 	}
 	token := tokenOf(games)
 	if token == st.held {
-		return nil
+		return false, nil
 	}
 	if err := st.sink.Waiting(games, token); err != nil {
-		return err
+		return false, err
 	}
 	st.held = token
-	st.sent++
-	return nil
-}
-
-func (st *stream) heartbeat() error {
-	if err := st.sink.Heartbeat(st.held); err != nil {
-		return err
-	}
-	st.sent++
-	return nil
+	return true, nil
 }
 
 // tokenOf names a list by its content, so that no count of its changes need

@@ -4,7 +4,6 @@ package api_test
 
 import (
 	"encoding/base64"
-	"net/http"
 	"slices"
 	"testing"
 	"time"
@@ -19,9 +18,7 @@ import (
 
 // listFinished asks for a page of the person's finished games.
 func (p *gamer) listFinished(size int32, token string) (*nommiev1.ListFinishedGamesResponse, error) {
-	hc := &http.Client{}
-	p.g.t.Cleanup(hc.CloseIdleConnections)
-	client := nommiev1connect.NewLobbyServiceClient(hc, p.g.base, compatible())
+	client := nommiev1connect.NewLobbyServiceClient(newHTTPClient(p.g.t), p.g.base, compatible())
 	return gcall(p, client.ListFinishedGames, &nommiev1.ListFinishedGamesRequest{PageSize: size, PageToken: token})
 }
 

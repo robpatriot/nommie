@@ -64,16 +64,11 @@ func TestValuesSetStoppedMidway(t *testing.T) {
 	locking := held{"create", lock, true, []string{"created " + lock, "removed " + lock}, false}
 	for _, c := range []struct {
 		name string
-		sig  syscall.Signal
-		code int
 		held held
 	}{
-		{"TERM while the old values are removed", syscall.SIGTERM, 143, removal},
-		{"INT while the old values are removed", syscall.SIGINT, 130, removal},
-		{"TERM while the values are created", syscall.SIGTERM, 143, creation},
-		{"INT while the values are created", syscall.SIGINT, 130, creation},
-		{"TERM while the lock is created", syscall.SIGTERM, 143, locking},
-		{"INT while the lock is created", syscall.SIGINT, 130, locking},
+		{"TERM while the old values are removed", removal},
+		{"TERM while the values are created", creation},
+		{"TERM while the lock is created", locking},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -97,15 +92,15 @@ func TestValuesSetStoppedMidway(t *testing.T) {
 			if _, there := st.eng.config(values); there != c.held.there {
 				t.Fatalf("values there: %v while %s of %s is in progress", there, c.held.op, c.held.config)
 			}
-			if err := syscall.Kill(-b.cmd.Process.Pid, c.sig); err != nil {
+			if err := syscall.Kill(-b.cmd.Process.Pid, syscall.SIGTERM); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.WriteFile(release, nil, 0o644); err != nil {
 				t.Fatal(err)
 			}
 
-			if code := b.wait(t); code != c.code {
-				t.Errorf("exit %d; want %d\n%s", code, c.code, b.out)
+			if code := b.wait(t); code != 143 {
+				t.Errorf("exit %d; want 143\n%s", code, b.out)
 			}
 			want := before
 			if c.held.stored {

@@ -8,7 +8,6 @@ import (
 	"encoding/binary"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 	"strings"
 	"testing"
@@ -16,7 +15,6 @@ import (
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/robpatriot/nommie/internal/account"
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
@@ -30,27 +28,10 @@ import (
 // still sign in against a real database.
 func envOver(t *testing.T, games api.Games) *gameEnv {
 	t.Helper()
-	acc := newAccounts(t, nil)
-	logs := &sink{}
-	srv := start(t, api.NewHandler(api.Config{
-		Log:         slogTo(logs),
-		Auth:        acc.svc,
-		Accounts:    account.New(acc.pool),
-		Games:       games,
-		Notifier:    &announced{},
-		AITurns:     noAITurns{},
-		Streams:     uncheckedStreams(),
-		StreamReads: liveness.NewPermits(6),
-		Limits:      api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
-	}))
-	base := srv.URL + api.Prefix
-	return &gameEnv{
-		t:      t,
-		acc:    acc,
-		base:   base,
-		client: nommiev1connect.NewGameServiceClient(srv.Client(), base, compatible()),
-		logs:   logs,
-	}
+	return newGameEnvWith(t, func(cfg *api.Config) {
+		cfg.Games = games
+		cfg.Notifier = &recorded{}
+	})
 }
 
 // failingGames is a game service whose every read fails.
@@ -93,17 +74,7 @@ func TestAStreamWhoseReadRanOutOfTimeIsATimeout(t *testing.T) {
 // A stream that could not reach the database ends as unavailable.
 func TestAStreamThatCannotReachTheDatabaseIsUnavailable(t *testing.T) {
 	t.Parallel()
-	// A pool whose database refuses every connection: the address is of a
-	// listener that has closed.
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	gone := "postgres://nobody@" + ln.Addr().String() + "/nothing"
-	if err := ln.Close(); err != nil {
-		t.Fatal(err)
-	}
-	pool, err := pgxpool.New(t.Context(), gone)
+	pool, err := pgxpool.New(t.Context(), unreachableDatabase)
 	if err != nil {
 		t.Fatal(err)
 	}

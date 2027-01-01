@@ -163,13 +163,44 @@ answer that settles a kind of test is added to the list below.
   Who may open a private game is such a rule. The API tests that a refusal
   reaches the caller without the code, on a call and on a stream, and who is
   sent the code.
+  The `--publishing` tests count as a layer: they run only on `main`, but
+  before any image is published, so what they cover is not tested again in
+  `internal/deployscripts`.
+  The staging check counts too, but for some rules that it leaves to
+  `internal/deployscripts`, whose tests are the only ones of them: that a
+  deploy is refused over missing values or images, that `resume` is refused
+  with no stack, that monitoring's `down` removes no volume
+  (`TestMonitoringDownRemovesNoVolume`) and refuses `--volumes`
+  (`TestProgramWrongArguments`), and that `logs` passes its arguments on
+  (`TestMonitoringLogsPassesItsArgumentsOn`).
 - **The simulator's figures** decide which change to an AI player is kept,
   and a wrong one is silent. Each figure keeps its one strongest test, and
   each guard against comparing unlike or invalid runs keeps one case.
 - **Limits on calls and streams** get one test of each limit, one of each way
   a place in it is freed, and one that a refusal costs no query.
+- **The rules every stream shares** are tested on `liveness.Follow` and
+  `liveness.Read`, and not again through each stream. Each stream keeps one
+  test that it says truly whether it sent something, and for each of its
+  reads one that it waits for a permit and one that it is cut when it hangs.
+  What a stream decides about recovering is tested in full, since one that
+  does not recover leaves a page stale. The game's stream and the user's each
+  keep a test of random sequences too: a fault may need an unusual order of
+  lost announcements, wake-ups and silences.
+- **That an AI player's move is not asked for needlessly** gets one test: one
+  asked for too often does no harm.
+- **The lobby's cap and totals** get one test, and one that a game left out of
+  the lists sends them again when it moves a total.
 - **Log lines for the operator** get one test. Every test that a log holds no
   personal data stays: that is privacy.
+- **Tools for development alone**, `scripts/staging` and its run lock, get one
+  test that each part works and one refusal: a fault costs a clash or a
+  rebuild on one machine, never a live site.
+- **The image scan and its ignore file** get one fault for each rule of an
+  entry, not one for each way of writing it: an entry that covers too much
+  hides a vulnerability.
+- **A deploy's report and `status`** inform the operator and no deploy depends
+  on them, so they fall under "everything else". Every test that they keep
+  personal data out of a log or a command line stays.
 - **A game that nobody can move** breaks the rules of the game, so an AI
   player's turn that could stall is tested in full.
 - **A setting that `scripts/check-environments` requires of a file** is read
@@ -213,6 +244,12 @@ answer that settles a kind of test is added to the list below.
 - In the front end, let pending asynchronous work run with `settle()` from
   `web/src/test/fakeClock.ts`, not a zero timer: Node holds each timer for at
   least a millisecond, which adds up to seconds in a test of many steps.
+- A parallel test sends its requests through a transport of its own, never
+  through `http.DefaultTransport`, which a bare `http.Client` uses. Any
+  `httptest.Server` that closes also closes that transport's idle
+  connections, and an answer with no body arriving on one is lost.
+- A test that needs an address where nothing listens uses `127.0.0.1:1`, not
+  the port of a server it closed: another test's server may be given it.
 - Assert on structure (types, codes, fields), not on message strings.
 - When behaviour changes, change or delete its tests in the same change, and
   add one only as "What earns a test" says.

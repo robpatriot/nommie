@@ -47,77 +47,64 @@ func firstStackDeploy(calls []string) int {
 }
 
 // A missing edge network is made once, as an overlay network labelled as the
-// main stack's and not attachable, before any stack is deployed: on a first
-// deploy and over a site that has no edge network yet. The stacks are
+// main stack's and not attachable, before any stack is deployed. The stacks are
 // deployed with its range as EDGE_SUBNET.
 func TestDeployMakesTheMissingEdgeNetworkBeforeAnyStack(t *testing.T) {
 	t.Parallel()
 	const subnet = "10.77.3.0/24"
 	const environment = "local"
-	for _, siteUp := range []bool{false, true} {
-		name := environment + ", first deploy"
-		if siteUp {
-			name = environment + ", over a site without it"
+	st := deployStage(t, environment)
+	recordEdgeSubnet(t, st)
+	stack, edge := "nommie-"+environment, edgeOf(environment)
+	st.eng.set("DOCKER_NETWORK_UP", "none")
+	st.eng.set("DOCKER_NETWORK_RANGES", subnet)
+	res := st.deployRun(environment)
+	if res.code != 0 {
+		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+	}
+
+	calls := st.eng.calls("")
+	creates := edgeCreates(calls, edge)
+	if len(creates) != 1 {
+		t.Fatalf("%s was made %d times; want once: %v", edge, len(creates), st.eng.calls("network create"))
+	}
+	create := calls[creates[0]]
+	fields := strings.Fields(create)
+	if !slices.Contains(fields, "overlay") && !slices.Contains(fields, "--driver=overlay") {
+		t.Errorf("made as %q; want an overlay network", create)
+	}
+	label := "com.docker.stack.namespace=" + stack
+	if !strings.Contains(create, "--label "+label+" ") && !strings.Contains(create, "--label="+label+" ") {
+		t.Errorf("made as %q; want the label %s", create, label)
+	}
+	if strings.Contains(create, "--attachable") {
+		t.Errorf("made as %q; want it not attachable", create)
+	}
+	if first := firstStackDeploy(calls); first < creates[0] {
+		t.Errorf("a stack was deployed at call %d, before %s was made at %d", first, edge, creates[0])
+	}
+	// The stacks are rendered before anything changes, the edge
+	// network's making included.
+	if rendered := indexOfCall(calls, "stack config", ""); rendered < 0 || rendered > creates[0] {
+		t.Errorf("first rendering at call %d, network made at %d; want the rendering first", rendered, creates[0])
+	}
+
+	body, err := os.ReadFile(filepath.Join(st.eng.state, "edge-deploys"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	main := 0
+	for _, line := range strings.Split(strings.TrimSpace(string(body)), "\n") {
+		if !strings.Contains(line, " stack.yaml ") {
+			continue
 		}
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			st := deployStage(t, environment)
-			recordEdgeSubnet(t, st)
-			stack, edge := "nommie-"+environment, edgeOf(environment)
-			st.eng.set("DOCKER_NETWORK_UP", "none")
-			st.eng.set("DOCKER_NETWORK_RANGES", subnet)
-			if siteUp {
-				st.eng.addNetwork(stack+"_default", stack)
-			}
-			res := st.deployRun(environment)
-			if res.code != 0 {
-				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-			}
-
-			calls := st.eng.calls("")
-			creates := edgeCreates(calls, edge)
-			if len(creates) != 1 {
-				t.Fatalf("%s was made %d times; want once: %v", edge, len(creates), st.eng.calls("network create"))
-			}
-			create := calls[creates[0]]
-			fields := strings.Fields(create)
-			if !slices.Contains(fields, "overlay") && !slices.Contains(fields, "--driver=overlay") {
-				t.Errorf("made as %q; want an overlay network", create)
-			}
-			label := "com.docker.stack.namespace=" + stack
-			if !strings.Contains(create, "--label "+label+" ") && !strings.Contains(create, "--label="+label+" ") {
-				t.Errorf("made as %q; want the label %s", create, label)
-			}
-			if strings.Contains(create, "--attachable") {
-				t.Errorf("made as %q; want it not attachable", create)
-			}
-			if first := firstStackDeploy(calls); first < creates[0] {
-				t.Errorf("a stack was deployed at call %d, before %s was made at %d", first, edge, creates[0])
-			}
-			// The stacks are rendered before anything changes, the edge
-			// network's making included.
-			if rendered := indexOfCall(calls, "stack config", ""); rendered < 0 || rendered > creates[0] {
-				t.Errorf("first rendering at call %d, network made at %d; want the rendering first", rendered, creates[0])
-			}
-
-			body, err := os.ReadFile(filepath.Join(st.eng.state, "edge-deploys"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			main := 0
-			for _, line := range strings.Split(strings.TrimSpace(string(body)), "\n") {
-				if !strings.Contains(line, " stack.yaml ") {
-					continue
-				}
-				main++
-				if got, _, _ := strings.Cut(line, " "); got != subnet {
-					t.Errorf("main stack deployed with EDGE_SUBNET %s; want %s: %s", got, subnet, line)
-				}
-			}
-			if main == 0 {
-				t.Error("the main stack was never deployed")
-			}
-		})
+		main++
+		if got, _, _ := strings.Cut(line, " "); got != subnet {
+			t.Errorf("main stack deployed with EDGE_SUBNET %s; want %s: %s", got, subnet, line)
+		}
+	}
+	if main == 0 {
+		t.Error("the main stack was never deployed")
 	}
 }
 

@@ -62,11 +62,9 @@ func TestRunStatuses(t *testing.T) {
 }
 
 func TestRunNothingListening(t *testing.T) {
-	srv := httptest.NewServer(http.NotFoundHandler())
-	addr := serverAddr(srv)
-	srv.Close()
 	var stderr bytes.Buffer
-	if got := run([]string{addr}, &stderr, time.Second); got != 1 {
+	// Nothing listens at port 1.
+	if got := run([]string{"127.0.0.1:1"}, &stderr, time.Second); got != 1 {
 		t.Fatalf("exit %d, want 1", got)
 	}
 	if strings.TrimSpace(stderr.String()) == "" {

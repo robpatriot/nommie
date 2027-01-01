@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 )
@@ -67,13 +66,12 @@ func (e *pubEnv) publish(dir string) result {
 	return run(e.t.TempDir(), baseEnv(e.home), "", "sh", e.script, dir, e.site)
 }
 
-func (e *pubEnv) mustPublish(dir string) result {
+func (e *pubEnv) mustPublish(dir string) {
 	e.t.Helper()
 	res := e.publish(dir)
 	if res.code != 0 {
 		e.t.Fatalf("publish exit %d: %s", res.code, res.stderr)
 	}
-	return res
 }
 
 // age sets the modification time of the named files (relative to the site
@@ -186,23 +184,14 @@ func names(b build) []string {
 	return out
 }
 
-func TestPublishIntoEmptySiteCopiesEverything(t *testing.T) {
-	t.Parallel()
-	e := newPubEnv(t)
-	res := e.publish(e.folder(buildA))
-	if res.code != 0 {
-		t.Fatalf("exit %d: %s", res.code, res.stderr)
-	}
-	if got := e.read("index.html"); got != buildA.index {
-		t.Errorf("index.html = %q, want %q", got, buildA.index)
-	}
-	e.wantAssets(buildA)
-}
-
 func TestPublishSecondBuildKeepsEveryAsset(t *testing.T) {
 	t.Parallel()
 	e := newPubEnv(t)
 	e.mustPublish(e.folder(buildA))
+	if got := e.read("index.html"); got != buildA.index {
+		t.Errorf("index.html = %q, want A's %q", got, buildA.index)
+	}
+	e.wantAssets(buildA)
 	e.mustPublish(e.folder(buildB))
 	if got := e.read("index.html"); got != buildB.index {
 		t.Errorf("index.html = %q, want B's %q", got, buildB.index)
@@ -274,19 +263,6 @@ func TestPublishSharedAssetIsNeverRemoved(t *testing.T) {
 	e.wantAssets(b)
 }
 
-func TestPublishCurrentBuildSurvivesAnyAge(t *testing.T) {
-	t.Parallel()
-	e := newPubEnv(t)
-	dir := e.folder(buildA)
-	e.mustPublish(dir)
-	e.age(400 * day)
-	e.mustPublish(dir)
-	e.wantAssets(buildA)
-	if got := e.read("index.html"); got != buildA.index {
-		t.Errorf("index.html = %q, want %q", got, buildA.index)
-	}
-}
-
 func TestPublishRollbackIsWholeAndCurrent(t *testing.T) {
 	t.Parallel()
 	e := newPubEnv(t)
@@ -316,90 +292,25 @@ func TestPublishRollbackIsWholeAndCurrent(t *testing.T) {
 	e.wantGone(names(buildB)...)
 }
 
-func TestPublishWithoutListTreatsExistingFilesAsReplacedNow(t *testing.T) {
+func TestPublishFailureLeavesSiteAsItWas(t *testing.T) {
 	t.Parallel()
 	e := newPubEnv(t)
 	e.mustPublish(e.folder(buildA))
-	if err := os.Remove(filepath.Join(e.site, ".meta", "published")); err != nil {
+	e.age(400 * day)
+	before := e.files()
+	dir := e.folder(buildB)
+	if err := os.Remove(filepath.Join(dir, "index.html")); err != nil {
 		t.Fatal(err)
 	}
-	e.age(400 * day)
-	e.mustPublish(e.folder(buildB))
+	res := e.publish(dir)
+	if res.code == 0 {
+		t.Errorf("exit 0, want non-zero")
+	}
+	if got := e.read("index.html"); got != buildA.index {
+		t.Errorf("index.html = %q, want %q", got, buildA.index)
+	}
+	if after := e.files(); !slices.Equal(before, after) {
+		t.Errorf("files = %v, want %v", after, before)
+	}
 	e.wantAssets(buildA)
-	e.wantAssets(buildB)
-}
-
-func TestPublishFailureLeavesSiteAsItWas(t *testing.T) {
-	t.Parallel()
-	cases := map[string]func(e *pubEnv) string{
-		"build without index.html": func(e *pubEnv) string {
-			dir := e.folder(buildB)
-			if err := os.Remove(filepath.Join(dir, "index.html")); err != nil {
-				t.Fatal(err)
-			}
-			return dir
-		},
-		"build folder missing": func(e *pubEnv) string {
-			return filepath.Join(t.TempDir(), "absent")
-		},
-	}
-	for name, mk := range cases {
-		t.Run(name, func(t *testing.T) {
-			e := newPubEnv(t)
-			e.mustPublish(e.folder(buildA))
-			e.age(400 * day)
-			before := e.files()
-			res := e.publish(mk(e))
-			if res.code == 0 {
-				t.Errorf("exit 0, want non-zero")
-			}
-			if got := e.read("index.html"); got != buildA.index {
-				t.Errorf("index.html = %q, want %q", got, buildA.index)
-			}
-			if after := e.files(); !slices.Equal(before, after) {
-				t.Errorf("files = %v, want %v", after, before)
-			}
-			e.wantAssets(buildA)
-			for _, line := range strings.Split(res.stdout, "\n") {
-				if strings.TrimSpace(line) == "published" {
-					t.Errorf("printed published after a failure")
-				}
-			}
-		})
-	}
-}
-
-func TestPublishPrintsEachRemovedFileAndThenPublished(t *testing.T) {
-	t.Parallel()
-	e := newPubEnv(t)
-	replacedThenPublished(e)
-	e.age(31*day, prefixed("assets/", names(buildA))...)
-	res := e.mustPublish(e.folder(buildC))
-	lines := strings.Split(strings.TrimRight(res.stdout, "\n"), "\n")
-	if len(lines) != len(buildA.assets)+1 {
-		t.Fatalf("stdout has %d lines, want %d: %q", len(lines), len(buildA.assets)+1, res.stdout)
-	}
-	if last := lines[len(lines)-1]; last != "published" {
-		t.Errorf("last line = %q, want published", last)
-	}
-	for _, n := range names(buildA) {
-		count := 0
-		for _, l := range lines[:len(lines)-1] {
-			if strings.Contains(l, n) {
-				count++
-			}
-		}
-		if count != 1 {
-			t.Errorf("removed file %s named on %d lines, want 1: %q", n, count, res.stdout)
-		}
-	}
-}
-
-func TestPublishPrintsOnlyPublishedWhenNothingIsRemoved(t *testing.T) {
-	t.Parallel()
-	e := newPubEnv(t)
-	res := e.mustPublish(e.folder(buildA))
-	if strings.TrimSpace(res.stdout) != "published" {
-		t.Errorf("stdout = %q, want only published", res.stdout)
-	}
 }

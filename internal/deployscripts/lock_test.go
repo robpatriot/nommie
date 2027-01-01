@@ -2,7 +2,6 @@ package deployscripts_test
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -142,43 +141,6 @@ func TestLockClearRemovesTheLockAndSaysWhat(t *testing.T) {
 	st.hold("check", "the next")
 }
 
-// Criterion 22: with no lock, clear says so and exits 0, and leaves other
-// configs whose names only begin like the lock's.
-func TestLockClearWithNoLock(t *testing.T) {
-	t.Parallel()
-	st := newStage(t)
-	longer := lockName("check") + "-old"
-	st.eng.addConfig(longer, "x")
-	res := st.run("", "unlock", "check")
-	if res.code != 0 {
-		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-	}
-	if strings.TrimSpace(res.stdout+res.stderr) == "" {
-		t.Error("clear with no lock said nothing")
-	}
-	if _, kept := st.eng.config(longer); !kept {
-		t.Errorf("clear removed %s, which is not the lock", longer)
-	}
-}
-
-// Criterion 24: a lock that cannot be taken for another reason is reported
-// with Docker's own message and not as busy.
-func TestLockNoSwarmIsNotBusy(t *testing.T) {
-	t.Parallel()
-	st := newStage(t)
-	st.eng.set("DOCKER_NO_SWARM", "1")
-	res := st.run("", "lock", "take", "check", "a test")
-	if res.code != 1 {
-		t.Errorf("exit %d; want 1", res.code)
-	}
-	if !strings.Contains(res.stderr, "not a swarm manager") {
-		t.Errorf("stderr %q does not hold Docker's message", res.stderr)
-	}
-	if strings.Contains(res.stderr, "busy") {
-		t.Errorf("stderr %q calls a missing swarm busy", res.stderr)
-	}
-}
-
 // With a swarm and no lock there, a creation that fails is not another's lock.
 func TestLockThatCannotBeCreatedIsNotBusy(t *testing.T) {
 	t.Parallel()
@@ -220,41 +182,18 @@ func TestResumeAndValuesSetAreRefusedWhileLocked(t *testing.T) {
 	}
 }
 
-// Criterion 23: scripts/staging down and reset are refused in the same way.
-func TestStagingDownAndResetAreRefusedWhileLocked(t *testing.T) {
+// scripts/staging reset is refused in the same way.
+func TestStagingResetIsRefusedWhileLocked(t *testing.T) {
 	t.Parallel()
 	st := newStage(t)
 	installFromScripts(t, st.root, "staging")
 	st.eng.set("DOCKER_NETWORK_UP", "")
 	id := st.hold("local", "a deploy")
-	for _, command := range []string{"down", "reset"} {
-		t.Run(command, func(t *testing.T) {
-			res := st.runScripts(nil, "staging", command)
-			wantBusy(t, res, "local")
-			st.wantLockHeld(t, "local", id)
-			for _, verb := range []string{"stack", "volume", "secret", "network"} {
-				if calls := st.eng.calls(verb); len(calls) != 0 {
-					t.Errorf("a refused %s ran %v", command, calls)
-				}
-			}
-		})
-	}
-}
-
-// Criterion 23: when the lock is free they run, and it is gone again at the end.
-func TestStagingDownAndResetTakeAndReleaseTheLock(t *testing.T) {
-	t.Parallel()
-	st := newStage(t)
-	installFromScripts(t, st.root, "staging")
-	st.eng.set("DOCKER_HAVE", "nommie-deployer:built")
-	st.eng.set("DOCKER_NETWORK_UP", "")
-	for _, command := range []string{"down", "reset"} {
-		if res := st.runScripts(nil, "staging", command); res.code != 0 {
-			t.Fatalf("%s: exit %d, stderr %q; want 0", command, res.code, res.stderr)
+	wantBusy(t, st.runScripts(nil, "staging", "reset"), "local")
+	st.wantLockHeld(t, "local", id)
+	for _, verb := range []string{"stack", "volume", "secret", "network"} {
+		if calls := st.eng.calls(verb); len(calls) != 0 {
+			t.Errorf("a refused reset ran %v", calls)
 		}
-		st.wantNoLock(t, "local")
-	}
-	if slices.Contains(st.eng.configNames(), lockName("local")) {
-		t.Error("the lock is left")
 	}
 }

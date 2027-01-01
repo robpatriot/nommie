@@ -37,9 +37,7 @@ func (g *gameEnv) watchLobby(p *gamer, lastToken string) *lobbyWatcher {
 // watchLobbyWith opens a stream. An empty session token sends no session.
 func (g *gameEnv) watchLobbyWith(name, session, lastToken string) *lobbyWatcher {
 	g.t.Helper()
-	hc := &http.Client{}
-	g.t.Cleanup(hc.CloseIdleConnections)
-	client := nommiev1connect.NewLobbyServiceClient(hc, g.base, compatible())
+	client := nommiev1connect.NewLobbyServiceClient(newHTTPClient(g.t), g.base, compatible())
 	ctx, cancel := context.WithCancel(g.t.Context())
 	w := &lobbyWatcher{
 		t: g.t, name: name,

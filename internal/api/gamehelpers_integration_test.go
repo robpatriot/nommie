@@ -5,7 +5,6 @@ package api_test
 import (
 	"context"
 	"errors"
-	"net/http"
 	"strconv"
 	"testing"
 	"time"
@@ -66,27 +65,35 @@ type gameEnv struct {
 
 func newGameEnv(t *testing.T) *gameEnv {
 	t.Helper()
-	return newGameEnvLimited(t, api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams})
+	return newGameEnvWith(t, func(*api.Config) {})
 }
 
 func newGameEnvLimited(t *testing.T, limits api.Limits) *gameEnv {
 	t.Helper()
+	return newGameEnvWith(t, func(cfg *api.Config) { cfg.Limits = limits })
+}
+
+// newGameEnvWith serves the API as newGameEnv does, from a config that change
+// has altered.
+func newGameEnvWith(t *testing.T, change func(*api.Config)) *gameEnv {
+	t.Helper()
 	a := newAccounts(t, nil)
 	logs := &sink{}
-	h := api.NewHandler(api.Config{
+	cfg := api.Config{
 		Log:      slogTo(logs),
 		Auth:     a.svc,
 		Accounts: account.New(a.pool),
 		Admin:    admin.New(a.pool),
 		Games:    gameservice.New(a.pool, discard(), nil),
-		// Nothing listens: these tests hold no stream open.
+		// Nothing listens, so a stream finds a change only at its own checks.
 		Notifier:    notify.New(a.pool, discard()),
 		AITurns:     noAITurns{},
 		Streams:     uncheckedStreams(),
 		StreamReads: liveness.NewPermits(6),
-		Limits:      limits,
-	})
-	srv := start(t, h)
+		Limits:      api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
+	}
+	change(&cfg)
+	srv := start(t, api.NewHandler(cfg))
 	base := srv.URL + api.Prefix
 	return &gameEnv{
 		t:      t,
@@ -113,6 +120,11 @@ func (g *gameEnv) person(name string) *gamer {
 	return &gamer{g: g, id: int64(user.ID), name: name, token: token}
 }
 
+// unreachableDatabase is the URL of a database where nothing listens, so every
+// connection is refused. The port of a listener that has closed is no such
+// place: another test's server may be given it.
+const unreachableDatabase = "postgres://nobody@127.0.0.1:1/nothing"
+
 // makeAdmin makes the person an admin, as a grant would, but records
 // nothing in the audit log.
 func (p *gamer) makeAdmin() {
@@ -123,7 +135,7 @@ func (p *gamer) makeAdmin() {
 // adminClient returns a client of the admin service, at the address the
 // game client calls.
 func (g *gameEnv) adminClient() nommiev1connect.AdminServiceClient {
-	return nommiev1connect.NewAdminServiceClient(http.DefaultClient, g.base, compatible())
+	return nommiev1connect.NewAdminServiceClient(newHTTPClient(g.t), g.base, compatible())
 }
 
 // gcall makes one call as the person, with the generated client.

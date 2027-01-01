@@ -1,14 +1,10 @@
 package deployscripts_test
 
 import (
-	"context"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 // These tests are of what a deploy does with SITE_DNS_RECORD,
@@ -128,66 +124,4 @@ func TestDeployWritesTheRepositorysFilesForCaddy(t *testing.T) {
 		wantCommentAlone(t, dns)
 		wantCommentAlone(t, hsts)
 	})
-}
-
-// renderMainStack renders the repository's main stack with the real Docker
-// command, which needs no daemon, in the environment the deploy rendered it
-// in, as the fake docker recorded it.
-func renderMainStack(t *testing.T, st *stage) string {
-	t.Helper()
-	docker, err := exec.LookPath("docker")
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, docker, "stack", "config", "-c", "postgres.yaml", "-c", "stack.yaml", "-c", "stack.public.yaml")
-	cmd.Dir = filepath.Join(repoRoot(t), "deploy")
-	cmd.Env = os.Environ()
-	for name, value := range st.eng.configEnv() {
-		switch {
-		case strings.HasPrefix(name, "DOCKER_"), slices.Contains([]string{"PATH", "HOME", "TMPDIR", "PWD", "OLDPWD", "SHLVL", "_"}, name):
-			continue
-		}
-		cmd.Env = append(cmd.Env, name+"="+value)
-	}
-	cmd.WaitDelay = 5 * time.Second
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("docker stack config: %v\n%s", err, out)
-	}
-	return string(out)
-}
-
-// Criterion 13: the rendered main stack gives Caddy no DNS_ZONE, DNS_LABEL or
-// other DNS setting in its environment, whatever the stored values are.
-func TestMainStackGivesCaddyNoDNSSetting(t *testing.T) {
-	t.Parallel()
-	for _, record := range wordVariables[recordName] {
-		t.Run(record, func(t *testing.T) {
-			t.Parallel()
-			st := realDNSStage(t, record, "leakzone.example", "site.leakzone.example")
-			if res := st.deployRun("check"); res.code != 0 {
-				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-			}
-			env := st.eng.configEnv()
-			if env[zoneName] != "leakzone.example" || env[recordName] != record {
-				t.Fatalf("the stack was rendered with %s=%q, %s=%q; want the stored values in reach",
-					recordName, env[recordName], zoneName, env[zoneName])
-			}
-			out := renderMainStack(t, st)
-			block := serviceBlock(t, out, "caddy")
-			if !strings.Contains(block, "SITE_ADDRESS") {
-				t.Fatalf("Caddy's service shows no SITE_ADDRESS, so the block was not read:\n%s", block)
-			}
-			if strings.Contains(strings.ToUpper(block), "DNS") {
-				t.Errorf("Caddy's service holds a DNS setting:\n%s", block)
-			}
-			for _, name := range []string{"DNS_ZONE", "DNS_LABEL", "DNS_RECORD"} {
-				if strings.Contains(out, name) {
-					t.Errorf("the rendered stack holds %s", name)
-				}
-			}
-		})
-	}
 }

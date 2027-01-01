@@ -4,9 +4,10 @@ How a change to a game or to a person's account reaches every page it
 matters to, and what happens when a session ends or a server stops. The code
 is `internal/notify`, which carries the announcements;
 `internal/gamestream`, `internal/userstream` and `internal/lobbystream`,
-which decide what a stream sends and when; `internal/liveness`, what they
-share; and `internal/api`, which writes the messages. Each package's comments
-describe it; the messages are defined in `proto/nommie/v1/`.
+which decide what each stream sends; `internal/liveness`, whose loop they
+share and which decides when; and `internal/api`, which writes the messages.
+Each package's comments describe it; the messages are defined in
+`proto/nommie/v1/`.
 
 ## The shape of it
 
@@ -36,7 +37,14 @@ describe it; the messages are defined in `proto/nommie/v1/`.
 
 ## What every stream keeps to
 
-These are the rules the streams' tests are written from.
+These are the rules the streams' tests are written from. Those that
+`liveness.Follow` decides are tested on it alone: the watch that comes first
+and always ends, when the 10 seconds run, and how a stream ends. The time a
+read has is tested on `liveness.Read`. Each stream is tested for what it
+decides: what it sends, whether it tells `Follow` truly that it sent
+something, and that each of its reads goes through `liveness.Read`. That each
+passes on its caller's context and the server's stop is tested in
+`internal/api`, over all three.
 
 - Announcements are watched for before the first read, so a change that
   commits between the two is not missed.

@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 	"strings"
 	"testing"
@@ -114,24 +113,12 @@ func (specOnly) RequestHeader() http.Header { return requestHeader(nil) }
 
 // A call that could not reach the database is answered unavailable, with a
 // warning in the logs and nothing of the cause in the answer.
-//
-// Not parallel: the port the test gives up must stay free until the pool
-// dials it, and a parallel test starting a server could be handed it.
 func TestACallThatCannotReachTheDatabaseIsUnavailable(t *testing.T) {
+	t.Parallel()
 	a := newAccounts(t, nil)
 	token, _ := a.signIn("sub-1", "one@example.test", "One")
 
-	// A pool whose database refuses every connection: the address is of a
-	// listener that has closed.
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	gone := "postgres://nobody@" + ln.Addr().String() + "/nothing"
-	if err := ln.Close(); err != nil {
-		t.Fatal(err)
-	}
-	pool, err := pgxpool.New(t.Context(), gone)
+	pool, err := pgxpool.New(t.Context(), unreachableDatabase)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -40,7 +40,7 @@ func checkWithEdit(t *testing.T, edits ...networkEdit) string {
 }
 
 // scripts/check-environments fails, naming the service, when a service of the
-// main stack or a job is on a network too many, on a wrong one, or names none.
+// main stack or a job is on a network too many, or names none.
 func TestCheckEnvironmentsRequiresEachServicesNetworks(t *testing.T) {
 	const (
 		backend = "    networks: [default, edge]\n"
@@ -81,17 +81,6 @@ func TestCheckEnvironmentsRequiresEachServicesNetworks(t *testing.T) {
 			{"publish.yaml", only, "    networks: [default, other]\n"},
 			{"publish.yaml", publishDeclared, publishOther},
 		}, everywhere},
-		{"a wrong one", []networkEdit{
-			{"postgres.yaml", only, "    networks: [edge]\n"},
-			{"stack.yaml", backend, "    networks: [default, poller]\n"},
-			{"stack.yaml", caddy, "    networks: [default]\n"},
-			{"stack.yaml", poller, "    networks: [edge]\n"},
-			{"stack.local.yaml", fakeEdge, "      default:\n        aliases: [fakeidp.localhost]\n"},
-			{"migrate.yaml", only, "    networks: [other]\n"},
-			{"migrate.yaml", migrateDeclared, migrateOther},
-			{"publish.yaml", only, "    networks: [other]\n"},
-			{"publish.yaml", publishDeclared, publishOther},
-		}, everywhere},
 		{"none named", []networkEdit{
 			{"postgres.yaml", only, ""},
 			{"stack.yaml", backend, ""},
@@ -101,8 +90,6 @@ func TestCheckEnvironmentsRequiresEachServicesNetworks(t *testing.T) {
 			{"migrate.yaml", only, ""},
 			{"publish.yaml", only, ""},
 		}, everywhere},
-		{"one too few", []networkEdit{{"stack.yaml", backend, only}},
-			[]string{"local main backend", "public main backend"}},
 		{"one more in the local files", []networkEdit{
 			{"stack.local.yaml", "  backend:\n", "  backend:\n    networks: [poller]\n"},
 			{"stack.local.yaml", "  caddy:\n", "  caddy:\n    networks: [default]\n"},
@@ -144,9 +131,6 @@ func TestCheckEnvironmentsRefusesAnAttachableNetwork(t *testing.T) {
 		// stack.yaml's definition of the network is the one the two files of
 		// the main stack make.
 		{"the data network", networkEdit{"stack.yaml", data, data + attachable}},
-		{"the poller's network", networkEdit{"stack.yaml", "    name: ${STACK:?}_poller\n", "    name: ${STACK:?}_poller\n" + attachable}},
-		{"the publish step's network", networkEdit{"publish.yaml", "    internal: true\n", "    internal: true\n" + attachable}},
-		{"the data network, locally", networkEdit{"stack.local.yaml", "", "\nnetworks:\n  default:\n" + attachable}},
 		{"the poller's network, in public", networkEdit{"stack.public.yaml", "", "\nnetworks:\n  poller:\n" + attachable}},
 	}
 	for _, c := range cases {

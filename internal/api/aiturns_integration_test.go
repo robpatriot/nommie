@@ -4,7 +4,6 @@ package api_test
 
 import (
 	"context"
-	"net"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -446,17 +445,7 @@ func TestAnAIMoveIsRetriedAfterAnOutage(t *testing.T) {
 	a := e.pregameOfOne(true)
 	stuck := a.leaveAtAnAIsTurn()
 
-	// A pool whose address is of a listener that has closed: every connection
-	// is refused.
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	gone := "postgres://nobody@" + ln.Addr().String() + "/nothing"
-	if err := ln.Close(); err != nil {
-		t.Fatal(err)
-	}
-	deadPool, err := pgxpool.New(t.Context(), gone)
+	deadPool, err := pgxpool.New(t.Context(), unreachableDatabase)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,13 +2,11 @@ package gamestream_test
 
 import (
 	"context"
-	"errors"
 	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
 
-	"github.com/robpatriot/nommie/internal/gamestream"
 	"github.com/robpatriot/nommie/internal/liveness"
 )
 
@@ -47,19 +45,6 @@ func (o *otherReads) release() {
 	o.wg.Wait()
 }
 
-// startSharing opens the harness's stream with the permits the other reads
-// use.
-func (h *harness) startSharing(o *otherReads, lastVersion int64) {
-	streams := gamestream.New(h.games, h.notifier, h.aiTurns, o.permits, h.stopping)
-	h.begin = time.Now()
-	go func() {
-		err := streams.Run(h.ctx, gameID, playerID, lastVersion, h.sink)
-		h.endedAt = time.Now()
-		h.done <- err
-	}()
-	synctest.Wait()
-}
-
 func (h *harness) queries() (views, versions int) {
 	h.games.mu.Lock()
 	defer h.games.mu.Unlock()
@@ -82,7 +67,7 @@ func TestTheOpeningReadWaitsForAPermit(t *testing.T) {
 		o.take(permitCount)
 		synctest.Wait()
 
-		h.startSharing(o, 0)
+		h.startWith(o.permits, 0)
 		defer h.end()
 		h.pass(readLimit - justUnder)
 		h.mustBeOpen()
@@ -96,38 +81,13 @@ func TestTheOpeningReadWaitsForAPermit(t *testing.T) {
 	})
 }
 
-func TestTheReadAfterAnAnnouncementWaitsForAPermit(t *testing.T) {
-	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
-		h := setup(t, 5)
-		o := newOtherReads()
-		defer o.release()
-		h.startSharing(o, 0)
-		defer h.end()
-		o.take(permitCount)
-		synctest.Wait()
-
-		h.games.bump(1)
-		h.wake()
-		h.pass(2 * time.Second)
-		h.requireQueries(1, 0)
-		h.expect(snap(5))
-
-		o.release()
-		synctest.Wait()
-		h.requireQueries(2, 0)
-		h.expect(snap(5), snap(6))
-		h.mustBeOpen()
-	})
-}
-
 func TestTheCheckAfterTheSilenceWaitsForAPermit(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		h := setup(t, 5)
 		o := newOtherReads()
 		defer o.release()
-		h.startSharing(o, 0)
+		h.startWith(o.permits, 0)
 		defer h.end()
 		o.take(permitCount)
 		synctest.Wait()
@@ -141,59 +101,5 @@ func TestTheCheckAfterTheSilenceWaitsForAPermit(t *testing.T) {
 		h.requireQueries(1, 1)
 		h.expect(snap(5), beat(5))
 		h.mustBeOpen()
-	})
-}
-
-// The view that follows a check which found a change is a read of its own, and
-// waits like any other.
-func TestTheViewAfterTheCheckWaitsForAPermit(t *testing.T) {
-	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
-		h := setup(t, 5)
-		o := newOtherReads()
-		defer o.release()
-		h.games.onVersion = func(context.Context, int) error {
-			time.Sleep(time.Second)
-			return nil
-		}
-		h.startSharing(o, 0)
-		defer h.end()
-
-		h.games.bump(1)
-		h.pass(silence)
-		// The check is under way and holds one permit: the others take the
-		// rest, and the last of them waits for the check's.
-		o.take(permitCount)
-		synctest.Wait()
-		h.pass(2 * time.Second)
-		h.requireQueries(1, 1)
-		h.expect(snap(5))
-
-		o.release()
-		synctest.Wait()
-		h.requireQueries(2, 1)
-		h.expect(snap(5), snap(6))
-		h.mustBeOpen()
-	})
-}
-
-func TestAStreamThatNeverGetsAPermitTimesOut(t *testing.T) {
-	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
-		h := setup(t, 5)
-		o := newOtherReads()
-		defer o.release()
-		o.take(permitCount)
-		synctest.Wait()
-
-		h.startSharing(o, 0)
-		defer h.end()
-		h.pass(readLimit)
-		if err := h.result(); !errors.Is(err, liveness.ErrReadTimeout) {
-			t.Fatalf("the stream ended with %v, want ErrReadTimeout", err)
-		}
-		h.requireQueries(0, 0)
-		h.expect()
-		h.watchEnded()
 	})
 }

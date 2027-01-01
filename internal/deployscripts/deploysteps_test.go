@@ -3,7 +3,6 @@ package deployscripts_test
 import (
 	"bufio"
 	"context"
-	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -123,46 +122,23 @@ func TestDeploySucceedsReleasesTheLockAndAsksFromTheHostsNetwork(t *testing.T) {
 	}
 }
 
-// Criteria 19 and 21: a deploy is refused while the environment's lock is
-// held, changes nothing and leaves the lock; another environment is free.
+// A deploy is refused while the environment's lock is held: it changes nothing,
+// writes no report and leaves the lock.
 func TestDeployIsRefusedWhileTheEnvironmentIsLocked(t *testing.T) {
 	t.Parallel()
-	for _, environment := range environments {
-		t.Run(environment, func(t *testing.T) {
-			st := deployStage(t, environment)
-			id := st.hold(environment, "another deploy")
-			res := st.deployRun(environment)
-			wantBusy(t, res, environment)
-			st.wantLockHeld(t, environment, id)
-			if calls := st.eng.calls("stack"); len(calls) != 0 {
-				t.Errorf("a refused deploy ran %v", calls)
-			}
-			if calls := st.eng.calls("run "); len(calls) != 0 {
-				t.Errorf("a refused deploy ran %v", calls)
-			}
-		})
-	}
-	t.Run("another environment is not affected", func(t *testing.T) {
-		st := deployStage(t, "local")
-		id := st.hold("check", "another deploy")
-		if res := st.deployRun("local"); res.code != 0 {
-			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+	const environment = "check"
+	st := deployStage(t, environment)
+	id := st.hold(environment, "another deploy")
+	res := st.deployRun(environment)
+	wantBusy(t, res, environment)
+	st.wantLockHeld(t, environment, id)
+	for _, verb := range []string{"stack", "run ", "exec ", "ps "} {
+		if calls := st.eng.calls(verb); len(calls) != 0 {
+			t.Errorf("a refused deploy ran %v", calls)
 		}
-		st.wantLockHeld(t, "check", id)
-	})
-}
-
-// Criterion 24: a missing swarm is reported as Docker reports it.
-func TestDeployWithNoSwarmIsNotBusy(t *testing.T) {
-	t.Parallel()
-	st := deployStage(t, "local")
-	st.eng.set("DOCKER_NO_SWARM", "1")
-	res := st.deployRun("local")
-	if res.code == 0 {
-		t.Fatal("exit 0 with no swarm")
 	}
-	if !strings.Contains(res.stderr, "not a swarm manager") || strings.Contains(res.stderr, "busy") {
-		t.Errorf("stderr %q; want Docker's message and no mention of busy", res.stderr)
+	if outcomeLine.MatchString(res.stderr) {
+		t.Errorf("stderr %q says how the deploy ended; want no such line", res.stderr)
 	}
 }
 
@@ -208,39 +184,6 @@ func startBlockedDeploy(t *testing.T, st *stage, environment string) *exec.Cmd {
 	}
 	t.Fatalf("the deploy ended before its last check ran: %v\n%s", cmd.Wait(), seen.String())
 	return nil
-}
-
-// Criteria 19, 20 and 21: while a deploy runs another to the environment is
-// refused and leaves its lock; when the running one is stopped, by SIGINT or
-// SIGTERM, which is what docker stop sends, its lock is gone.
-func TestDeployStoppedBySignalReleasesTheLock(t *testing.T) {
-	t.Parallel()
-	for _, sig := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM} {
-		t.Run(sig.String(), func(t *testing.T) {
-			st := deployStage(t, "local")
-			cmd := startBlockedDeploy(t, st, "local")
-			id := st.eng.configID(lockName("local"))
-
-			res := st.deployRun("local")
-			wantBusy(t, res, "local")
-			st.wantLockHeld(t, "local", id)
-
-			if err := cmd.Process.Signal(sig); err != nil {
-				t.Fatal(err)
-			}
-			err := cmd.Wait()
-			var exit *exec.ExitError
-			if err == nil || !errors.As(err, &exit) || exit.ExitCode() == 0 {
-				t.Errorf("the stopped deploy ended with %v; want a non-zero exit", err)
-			}
-			st.wantNoLock(t, "local")
-			// The next deploy is not refused.
-			st.eng.set("DOCKER_ASK_SITE_BLOCK", "0")
-			if res := st.deployRun("local"); res.code != 0 {
-				t.Errorf("a deploy after the stop: exit %d, stderr %q; want 0", res.code, res.stderr)
-			}
-		})
-	}
 }
 
 // rollbackStage is a deploy stage of the environment whose backend service

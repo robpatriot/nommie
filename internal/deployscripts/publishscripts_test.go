@@ -1,7 +1,6 @@
 package deployscripts_test
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -118,16 +117,10 @@ func TestPublishImagesNeedsTheCheckoutsHead(t *testing.T) {
 	publish := installFromScripts(t, p.dir, "publish-images")
 	other := p.commit
 	p.git(p.dir, "commit", "--quiet", "--allow-empty", "-m", "moves HEAD")
-	head := p.git(p.dir, "rev-parse", "HEAD")
 	p.onHost(p.images[:]...)
 
 	if res := run(p.dir, p.env(), "", publish, other); res.code != 1 {
 		t.Errorf("a commit that is not HEAD: exit %d, stderr %q; want 1", res.code, res.stderr)
-	}
-	for _, args := range [][]string{nil, {head, "extra"}} {
-		if res := run(p.dir, p.env(), "", publish, args...); res.code != 2 {
-			t.Errorf("args %v: exit %d; want 2", args, res.code)
-		}
 	}
 	if pushes := p.dockerCalls("push"); len(pushes) != 0 {
 		t.Errorf("pushed %v; want nothing", pushes)
@@ -159,62 +152,20 @@ func TestPublishImagesWritesOnlyAbsentTags(t *testing.T) {
 			}
 		}
 	})
-	t.Run("only the deployer absent: it alone is pushed", func(t *testing.T) {
+	t.Run("the backend answered 500 stops every push", func(t *testing.T) {
 		p := newPublished(t)
-		p.allPresent()
-		p.reg.set(p.keys[2], 404)
-		p.onHost(p.localImages()...)
-		if res := publishIn(p); res.code != 0 {
-			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-		}
-		pushes := p.dockerCalls("push")
-		if len(pushes) != 1 || !strings.HasSuffix(pushes[0], p.images[2]) {
-			t.Errorf("pushes %v; want only the deployer", pushes)
-		}
-	})
-	t.Run("present ones are left", func(t *testing.T) {
-		p := newPublished(t)
-		p.allPresent()
-		p.reg.set(p.keys[1], 404)
-		p.onHost(p.localImages()...)
-		if res := publishIn(p); res.code != 0 {
-			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-		}
-		pushes := p.dockerCalls("push")
-		if len(pushes) != 1 || !strings.HasSuffix(pushes[0], p.images[1]) {
-			t.Errorf("pushes %v; want only the front end", pushes)
-		}
-	})
-	t.Run("all present: nothing pushed", func(t *testing.T) {
-		p := newPublished(t)
-		p.allPresent()
-		p.onHost(p.localImages()...)
-		if res := publishIn(p); res.code != 0 {
-			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+		p.onHost(p.localImages()...) // the others are absent, so would be pushed
+		p.reg.set(p.keys[3], 500)
+		if res := publishIn(p); res.code != 1 {
+			t.Errorf("exit %d, stderr %q; want 1", res.code, res.stderr)
 		}
 		if pushes := p.dockerCalls("push"); len(pushes) != 0 {
 			t.Errorf("pushes %v; want none", pushes)
 		}
 	})
-	for i, name := range imageNames {
-		for _, status := range []int{401, 403, 429, 500} {
-			t.Run(fmt.Sprintf("%s answered %d stops every push", name, status), func(t *testing.T) {
-				p := newPublished(t)
-				p.onHost(p.localImages()...) // the others are absent, so would be pushed
-				p.reg.set(p.keys[i], status)
-				if res := publishIn(p); res.code != 1 {
-					t.Errorf("exit %d, stderr %q; want 1", res.code, res.stderr)
-				}
-				if pushes := p.dockerCalls("push"); len(pushes) != 0 {
-					t.Errorf("pushes %v; want none", pushes)
-				}
-			})
-		}
-	}
 }
 
-// Criterion 9: publish-version tags the four images, the backend last, and a
-// second run changes nothing.
+// Criterion 9: publish-version tags the four images, the backend last.
 func TestPublishVersionTagsFourImagesBackendLast(t *testing.T) {
 	t.Parallel()
 	p := newPublished(t)
@@ -235,12 +186,6 @@ func TestPublishVersionTagsFourImagesBackendLast(t *testing.T) {
 			t.Errorf("call %d is %q; want the tag %s (caddy, front end, deployer, backend in order)", i, calls[i], target)
 		}
 	}
-	if res := run(p.dir, p.env(), "", script, version); res.code != 0 {
-		t.Fatalf("second run: exit %d, stderr %q; want 0", res.code, res.stderr)
-	}
-	if calls := p.dockerCalls("buildx"); len(calls) != 4 {
-		t.Errorf("after a second run the tagging calls are %v; want still four", calls)
-	}
 }
 
 // Criterion 9: a version is refused while the deployer's image of the commit
@@ -256,26 +201,5 @@ func TestPublishVersionNeedsTheDeployerImage(t *testing.T) {
 	}
 	if calls := p.dockerCalls("buildx"); len(calls) != 0 {
 		t.Errorf("tagging calls %v; want none", calls)
-	}
-}
-
-// Criterion 10: a version of the wrong form is a usage error.
-func TestPublishVersionBadFormIsAUsageError(t *testing.T) {
-	t.Parallel()
-	p := newPublished(t)
-	script := installFromScripts(t, p.dir, "publish-version")
-	for _, v := range []string{
-		"2027.3.1", "v2027.03.1", "v2027.13.1", "v2027.3.0", "v2027.3",
-		"v2027.3.1-rc", "v2027.3.1-beta.1", "main", "v2027.3.01", "v2027.3.1-rc.0", "",
-	} {
-		if res := run(p.dir, p.env(), "", script, v); res.code != 2 {
-			t.Errorf("version %q: exit %d, stderr %q; want 2", v, res.code, res.stderr)
-		}
-	}
-	if res := run(p.dir, p.env(), "", script); res.code != 2 {
-		t.Errorf("no argument: exit %d; want 2", res.code)
-	}
-	if calls := p.dockerCalls("buildx"); len(calls) != 0 {
-		t.Errorf("docker buildx called: %v", calls)
 	}
 }

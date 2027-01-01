@@ -11,29 +11,28 @@ The AI players' work is in `docs/open-work-ai.md` and monitoring's in
 ### Fewer tests
 
 Test lines outnumber hand-written code by far, and every change pays for
-them. `internal/deployscripts`, some 16,100 lines, is next, cut to what "What
-earns a test" in `docs/testing.md` asks for, as a unit of its own. Each pull
-request's description lists the protection given up. What is to go is listed
-and agreed before anything is deleted, with the unclear cases asked about. Before a test goes because another covers it,
-plant the fault and see the other catch it.
+them. What is left to cut to what "What earns a test" in `docs/testing.md`
+asks for is the Go tests outside `internal/api`, `internal/gameservice`,
+`internal/simulator`, `internal/stagingcheck`, `internal/deployscripts`,
+`internal/liveness` and the three stream packages that follow it: some 39,000
+lines. The largest areas are `internal/storage` (7,300), `internal/engine`
+(7,200), `internal/deployer` (5,900) and `internal/ai` (3,500). Each pull
+request takes one area or a few small ones, and its description lists the
+protection given up.
 
-The rule decides what goes, not a target. Areas cut by it have kept between
-half and three quarters of their lines. The rest, some 38,000 lines, is left
-as it is until this is done.
+`internal/openstreams` is a pull request of its own: it ends the streams of a
+session that has ended, which is security and so tested in full, and it does
+not run on `liveness.Follow` as the three streams do.
+
+What is to go is listed and agreed before anything is deleted, with the
+unclear cases asked about. The rule decides what goes, not a target: areas
+cut by it have kept between half and three quarters of their lines.
 
 When two layers test the same rule, name the test that stays before cutting
 the other, or both go. A test folded into a broader one goes only once the
-broader one checks what it did.
-
-In `internal/deployscripts`, the tests that a deploy is refused over missing
-values or images, that `resume` is refused with no stack, that monitoring's
-`down` removes no volume (`TestMonitoringDownRemovesNoVolume`) and refuses
-`--volumes` (`TestProgramWrongArguments`), and that `logs` passes its arguments
-on (`TestMonitoringLogsPassesItsArgumentsOn`) are the only ones of their rules:
-the staging check leaves these to them.
-
-Three stand-ins for the notifier in the tests of `internal/api`, each with a
-server set-up of its own, could be one.
+broader one checks what it did. Before a test goes because another covers it,
+plant the fault and see the other catch it, by the failure it names: a test
+that asserts only that something failed may pass for another reason.
 
 ## Future ideas
 
