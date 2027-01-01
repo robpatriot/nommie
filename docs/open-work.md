@@ -30,10 +30,6 @@ broader one checks what it did. Before a test goes because another covers it,
 plant the fault and see the other catch it, by the failure it names: a test
 that asserts only that something failed may pass for another reason.
 
-Three stand-ins for the notifier in the tests of `internal/api`
-(`announced`, `renameNotifier` and `recorded`), each with a server set-up of
-its own, could be one.
-
 ## Future ideas
 
 ### Reporting the page's crashes to the server

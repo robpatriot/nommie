@@ -12,7 +12,7 @@ var wantTooManyGames = wantRule(nommiev1.ErrorCode_ERROR_CODE_TOO_MANY_GAMES, "l
 
 func TestARefusalInTwentyLiveGamesAnnouncesNothing(t *testing.T) {
 	t.Parallel()
-	g, notifier := newAnnouncedEnv(t)
+	g, notifier := newRecordedEnv(t)
 	busy, host := g.person("Bea"), g.person("Hal")
 	var own, ownVersions []int64
 	for range 20 {

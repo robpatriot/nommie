@@ -3,21 +3,12 @@
 package api_test
 
 import (
-	"context"
 	"strings"
-	"sync"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/robpatriot/nommie/internal/account"
-	"github.com/robpatriot/nommie/internal/api"
-	"github.com/robpatriot/nommie/internal/engine"
-	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
-	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
-	"github.com/robpatriot/nommie/internal/liveness"
-	"github.com/robpatriot/nommie/internal/storage"
 )
 
 func (g *gameEnv) rename(p *gamer, id, version int64, name string) (int64, error) {
@@ -69,85 +60,17 @@ func TestTheHostRenamesAPregame(t *testing.T) {
 
 // ---- announcements ----
 
-// renameNotifier records each announcement in full.
-type renameNotifier struct {
-	mu    sync.Mutex
-	calls []renameCall
-}
-
-type renameCall struct {
-	id    storage.GameID
-	users []engine.PlayerID
-	lobby bool
-}
-
-func (a *renameNotifier) GameChanged(_ context.Context, id storage.GameID, users []engine.PlayerID, lobby bool) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.calls = append(a.calls, renameCall{id, users, lobby})
-	return nil
-}
-
-func (a *renameNotifier) UserChanged(context.Context, engine.PlayerID, bool) error { return nil }
-
-func (a *renameNotifier) WatchGame(storage.GameID) (<-chan struct{}, func()) {
-	return nil, func() {}
-}
-
-func (a *renameNotifier) WatchUser(engine.PlayerID) (<-chan struct{}, func()) {
-	return nil, func() {}
-}
-
-func (a *renameNotifier) WatchLobby() (<-chan struct{}, func()) { return nil, func() {} }
-
-func (a *renameNotifier) take() []renameCall {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	calls := a.calls
-	a.calls = nil
-	return calls
-}
-
-func newRenameEnv(t *testing.T) (*gameEnv, *renameNotifier) {
-	t.Helper()
-	acc := newAccounts(t, nil)
-	notifier := &renameNotifier{}
-	logs := &sink{}
-	srv := start(t, api.NewHandler(api.Config{
-		Log:         slogTo(logs),
-		Auth:        acc.svc,
-		Accounts:    account.New(acc.pool),
-		Games:       gameservice.New(acc.pool, discard(), nil),
-		Notifier:    notifier,
-		AITurns:     noAITurns{},
-		Streams:     uncheckedStreams(),
-		StreamReads: liveness.NewPermits(6),
-		Limits:      api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
-	}))
-	base := srv.URL + api.Prefix
-	return &gameEnv{
-		t:      t,
-		acc:    acc,
-		base:   base,
-		client: nommiev1connect.NewGameServiceClient(srv.Client(), base, compatible()),
-		logs:   logs,
-	}, notifier
-}
-
 // A rename that changes the name makes one announcement for the game, with the
 // lobby's mark set and no users named; one that is refused makes none.
 func TestARenameIsAnnouncedOnceForTheLobby(t *testing.T) {
 	t.Parallel()
-	g, notifier := newRenameEnv(t)
+	g, notifier := newRecordedEnv(t)
 	host, guest := g.person("Sam"), g.person("Gus")
 	id, _ := host.create("Old")
 	notifier.take()
 
 	g.mustRename(host, id, "New")
-	got := notifier.take()
-	if len(got) != 1 || got[0].id != storage.GameID(id) || !got[0].lobby || len(got[0].users) != 0 {
-		t.Errorf("a rename announced %+v, want one for game %d with the lobby's mark and no users", got, id)
-	}
+	requireAnnounced(t, "a rename", notifier.take(), id, toLobby)
 
 	if _, err := g.rename(guest, id, host.current(id), "Mine"); err == nil {
 		t.Fatal("a guest renamed the game")
@@ -155,9 +78,7 @@ func TestARenameIsAnnouncedOnceForTheLobby(t *testing.T) {
 	if _, err := g.rename(host, id, host.current(id), strings.Repeat("x", 41)); err == nil {
 		t.Fatal("a long name was accepted")
 	}
-	if got := notifier.take(); len(got) != 0 {
-		t.Errorf("refused renames announced %+v", got)
-	}
+	requireNothingAnnounced(t, "a refused rename", notifier.take())
 }
 
 // A WatchGame stream sends a snapshot with the new name and version, and a

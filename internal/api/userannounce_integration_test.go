@@ -8,14 +8,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/robpatriot/nommie/internal/account"
-	"github.com/robpatriot/nommie/internal/admin"
 	"github.com/robpatriot/nommie/internal/api"
 	"github.com/robpatriot/nommie/internal/engine"
-	"github.com/robpatriot/nommie/internal/gameservice"
 	nommiev1 "github.com/robpatriot/nommie/internal/gen/nommie/v1"
-	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
-	"github.com/robpatriot/nommie/internal/liveness"
 	"github.com/robpatriot/nommie/internal/storage"
 )
 
@@ -31,12 +26,20 @@ type announcement struct {
 	lobby bool
 }
 
-// recorded is a notifier that records what is announced. Nothing watches
-// through it.
+// recorded is a notifier that records what is announced, and can be made to
+// fail. Nothing watches through it.
 type recorded struct {
 	mu        sync.Mutex
 	calls     []announcement
 	userCalls []userAnnouncement
+	fail      error
+}
+
+// failWith has every announcement from now on recorded and then fail with err.
+func (r *recorded) failWith(err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.fail = err
 }
 
 func (r *recorded) GameChanged(_ context.Context, id storage.GameID, waited []engine.PlayerID, lobby bool) error {
@@ -50,7 +53,7 @@ func (r *recorded) GameChanged(_ context.Context, id storage.GameID, waited []en
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.calls = append(r.calls, announcement{game: id, users: users, lobby: lobby})
-	return nil
+	return r.fail
 }
 
 // userAnnouncement is one call of UserChanged.
@@ -63,7 +66,7 @@ func (r *recorded) UserChanged(_ context.Context, id engine.PlayerID, lobby bool
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.userCalls = append(r.userCalls, userAnnouncement{user: int64(id), lobby: lobby})
-	return nil
+	return r.fail
 }
 
 // takeUsers returns the announcements that a user changed made since it was
@@ -91,29 +94,8 @@ func (r *recorded) take() []announcement {
 
 func newRecordedEnv(t *testing.T) (*gameEnv, *recorded) {
 	t.Helper()
-	acc := newAccounts(t, nil)
 	notifier := &recorded{}
-	logs := &sink{}
-	srv := start(t, api.NewHandler(api.Config{
-		Log:         slogTo(logs),
-		Auth:        acc.svc,
-		Accounts:    account.New(acc.pool),
-		Admin:       admin.New(acc.pool),
-		Games:       gameservice.New(acc.pool, discard(), nil),
-		Notifier:    notifier,
-		AITurns:     noAITurns{},
-		Streams:     uncheckedStreams(),
-		StreamReads: liveness.NewPermits(6),
-		Limits:      api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
-	}))
-	base := srv.URL + api.Prefix
-	return &gameEnv{
-		t:      t,
-		acc:    acc,
-		base:   base,
-		client: nommiev1connect.NewGameServiceClient(srv.Client(), base, compatible()),
-		logs:   logs,
-	}, notifier
+	return newGameEnvWith(t, func(cfg *api.Config) { cfg.Notifier = notifier }), notifier
 }
 
 // The lobby's mark on an announcement.
