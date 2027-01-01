@@ -134,7 +134,7 @@ type heldStream struct {
 
 func holdStream[Req, Res any](t *testing.T, base, procedure string, msg *Req, header http.Header) *heldStream {
 	t.Helper()
-	client := connect.NewClient[Req, Res](http.DefaultClient, base+procedure)
+	client := connect.NewClient[Req, Res](newHTTPClient(t), base+procedure)
 	req := connect.NewRequest(msg)
 	for k, v := range requestHeader(header) {
 		req.Header()[k] = v
@@ -293,7 +293,7 @@ func TestAUsersStreamsOfEveryKindShareOneLimit(t *testing.T) {
 
 	// The streams already open go on.
 	gok(bo, e.client.JoinGame, &nommiev1.JoinGameRequest{GameId: id, Version: version})
-	users := nommiev1connect.NewUserServiceClient(http.DefaultClient, e.base, compatible())
+	users := nommiev1connect.NewUserServiceClient(newHTTPClient(t), e.base, compatible())
 	gok(ann, users.SetDisplayName, &nommiev1.SetDisplayNameRequest{DisplayName: "Annie"})
 	held[0].until(func(m any) bool {
 		return m.(*nommiev1.WatchGameResponse).GetSnapshot().GetVersion() > version

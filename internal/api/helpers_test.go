@@ -134,6 +134,16 @@ func signedOutOnly(t testing.TB) *auth.Service {
 	return svc
 }
 
+// newHTTPClient returns a client with connections of its own. A test server
+// that closes also closes the idle connections of http.DefaultTransport, which
+// loses an answer with no body that is arriving on one in a parallel test.
+func newHTTPClient(t testing.TB) *http.Client {
+	t.Helper()
+	client := &http.Client{Transport: &http.Transport{}}
+	t.Cleanup(client.CloseIdleConnections)
+	return client
+}
+
 // start serves h behind the trace middleware, which the production server
 // also puts in front.
 func start(t testing.TB, h http.Handler) *httptest.Server {

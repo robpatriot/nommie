@@ -4,7 +4,6 @@ package api_test
 
 import (
 	"fmt"
-	"net/http"
 	"strconv"
 	"strings"
 
@@ -135,7 +134,7 @@ func (p *gamer) requireAuditCount(n int) {
 // adminMe returns the person as GetMe shows them.
 func (p *gamer) adminMe() *nommiev1.User {
 	p.g.t.Helper()
-	c := nommiev1connect.NewUserServiceClient(http.DefaultClient, p.g.base, compatible())
+	c := nommiev1connect.NewUserServiceClient(newHTTPClient(p.g.t), p.g.base, compatible())
 	return gok(p, c.GetMe, &nommiev1.GetMeRequest{}).GetUser()
 }
 

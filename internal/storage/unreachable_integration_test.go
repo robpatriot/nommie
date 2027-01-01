@@ -98,9 +98,8 @@ func (f *forwarder) stop() {
 }
 
 func TestADatabaseThatRefusesConnectionsIsUnreachable(t *testing.T) {
-	f, databaseURL := forward(t, testdb.New(t))
-	f.cut()
-	pool, err := pgxpool.New(t.Context(), databaseURL)
+	// Nothing listens at port 1.
+	pool, err := pgxpool.New(t.Context(), "postgres://nobody@127.0.0.1:1/nothing")
 	if err != nil {
 		t.Fatal(err)
 	}

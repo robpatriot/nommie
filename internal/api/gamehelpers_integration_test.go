@@ -5,7 +5,6 @@ package api_test
 import (
 	"context"
 	"errors"
-	"net/http"
 	"strconv"
 	"testing"
 	"time"
@@ -113,6 +112,11 @@ func (g *gameEnv) person(name string) *gamer {
 	return &gamer{g: g, id: int64(user.ID), name: name, token: token}
 }
 
+// unreachableDatabase is the URL of a database where nothing listens, so every
+// connection is refused. The port of a listener that has closed is no such
+// place: another test's server may be given it.
+const unreachableDatabase = "postgres://nobody@127.0.0.1:1/nothing"
+
 // makeAdmin makes the person an admin, as a grant would, but records
 // nothing in the audit log.
 func (p *gamer) makeAdmin() {
@@ -123,7 +127,7 @@ func (p *gamer) makeAdmin() {
 // adminClient returns a client of the admin service, at the address the
 // game client calls.
 func (g *gameEnv) adminClient() nommiev1connect.AdminServiceClient {
-	return nommiev1connect.NewAdminServiceClient(http.DefaultClient, g.base, compatible())
+	return nommiev1connect.NewAdminServiceClient(newHTTPClient(g.t), g.base, compatible())
 }
 
 // gcall makes one call as the person, with the generated client.

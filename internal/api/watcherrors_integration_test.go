@@ -8,7 +8,6 @@ import (
 	"encoding/binary"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 	"strings"
 	"testing"
@@ -93,17 +92,7 @@ func TestAStreamWhoseReadRanOutOfTimeIsATimeout(t *testing.T) {
 // A stream that could not reach the database ends as unavailable.
 func TestAStreamThatCannotReachTheDatabaseIsUnavailable(t *testing.T) {
 	t.Parallel()
-	// A pool whose database refuses every connection: the address is of a
-	// listener that has closed.
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	gone := "postgres://nobody@" + ln.Addr().String() + "/nothing"
-	if err := ln.Close(); err != nil {
-		t.Fatal(err)
-	}
-	pool, err := pgxpool.New(t.Context(), gone)
+	pool, err := pgxpool.New(t.Context(), unreachableDatabase)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -41,7 +41,7 @@ func post(t *testing.T, url, contentType string, body []byte, header http.Header
 		req.Header.Set("Content-Type", contentType)
 	}
 	maps.Copy(req.Header, requestHeader(header))
-	res, err := http.DefaultClient.Do(req)
+	res, err := newHTTPClient(t).Do(req)
 	if err != nil {
 		t.Fatalf("POST %s: %v", url, err)
 	}
@@ -112,7 +112,7 @@ func TestAnUnknownPathUnderAPIIsA404(t *testing.T) {
 					t.Fatal(err)
 				}
 				req.Header.Set("Content-Type", "application/json")
-				res, err := http.DefaultClient.Do(req)
+				res, err := newHTTPClient(t).Do(req)
 				if err != nil {
 					t.Fatal(err)
 				}

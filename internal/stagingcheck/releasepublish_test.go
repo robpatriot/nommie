@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -18,6 +19,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -66,7 +68,7 @@ func startRegistry(t *testing.T) *regAddress {
 	r := &regAddress{name: name, port: first[i+1:]}
 	deadline := time.Now().Add(30 * time.Second)
 	for {
-		resp, err := http.Get("http://127.0.0.1:" + r.port + "/v2/") //nolint:noctx // a poll with a deadline of its own
+		resp, err := newClient(nil).Get("http://127.0.0.1:" + r.port + "/v2/") //nolint:noctx // a poll with a deadline of its own
 		if err == nil {
 			_ = resp.Body.Close()
 			if resp.StatusCode == 200 {
@@ -79,6 +81,31 @@ func startRegistry(t *testing.T) *regAddress {
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
+}
+
+// holdPort takes the port of a registry that has stopped and drops every
+// connection to it until the test ends, so that no other process's server is
+// given the port and answers in the registry's place.
+func (r *regAddress) holdPort(t *testing.T) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:"+r.port)
+	if err != nil {
+		t.Fatalf("taking the stopped registry's port: %v", err)
+	}
+	var dropping sync.WaitGroup
+	dropping.Go(func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			_ = c.Close()
+		}
+	})
+	t.Cleanup(func() {
+		_ = ln.Close()
+		dropping.Wait()
+	})
 }
 
 // requireDaemonReaches fails the test at once, with the reason, when the
@@ -106,7 +133,7 @@ func (r *regAddress) digest(t *testing.T, name, tag string) string {
 		t.Fatal(err)
 	}
 	req.Header.Set("Accept", manifestAccept)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := newClient(nil).Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +156,7 @@ func (r *regAddress) remove(t *testing.T, name, digest string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := newClient(nil).Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -409,6 +436,7 @@ func TestReleasePublishVersion(t *testing.T) {
 			t.Fatal(err)
 		}
 		proxy := httputil.NewSingleHostReverseProxy(target)
+		proxy.Transport = newTransport()
 		faulty := "/v2/" + p.regName(last) + "/manifests/" + releaseVersion
 		front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path == faulty {
@@ -425,9 +453,9 @@ func TestReleasePublishVersion(t *testing.T) {
 
 // Criterion 11.
 //
-// Not parallel: it stops its registry and wants nothing to answer on the
-// freed port, which a parallel test's fault proxy could take. go test runs it
-// before every parallel test starts.
+// Not parallel: it stops its registry and takes the freed port itself, which a
+// parallel test's fault proxy could take first. go test runs it before every
+// parallel test starts.
 func TestReleasePullImages(t *testing.T) {
 	reg := startRegistry(t)
 	p := publishedRepo(t, reg, "pull")
@@ -450,6 +478,7 @@ func TestReleasePullImages(t *testing.T) {
 	}
 
 	mustDocker(t, "stop", reg.name)
+	reg.holdPort(t)
 	out, err := p.bring(t)
 	if err != nil {
 		t.Fatalf("registry stopped, every image on the host: %v\n%s", err, out)

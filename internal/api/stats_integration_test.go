@@ -3,7 +3,6 @@
 package api_test
 
 import (
-	"net/http"
 	"testing"
 	"time"
 
@@ -18,9 +17,7 @@ import (
 )
 
 func (g *gameEnv) statsClient() nommiev1connect.StatsServiceClient {
-	hc := &http.Client{}
-	g.t.Cleanup(hc.CloseIdleConnections)
-	return nommiev1connect.NewStatsServiceClient(hc, g.base, compatible())
+	return nommiev1connect.NewStatsServiceClient(newHTTPClient(g.t), g.base, compatible())
 }
 
 func (p *gamer) stats() *nommiev1.GetStatsResponse {

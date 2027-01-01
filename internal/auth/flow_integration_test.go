@@ -515,9 +515,8 @@ func requireFailureKeeping(t *testing.T, b *browser, reason string) {
 func TestSignInWhenTheProviderIsDown(t *testing.T) {
 	t.Parallel()
 	down := func(cfg *auth.Config) {
-		// Nothing listens at this address once its server is closed.
-		dead := newClosedServerURL(t)
-		cfg.IssuerURL = dead
+		// Nothing listens at port 1.
+		cfg.IssuerURL = "http://127.0.0.1:1"
 	}
 	s := newSite(t, siteOptions{configure: down})
 	b := s.newBrowser()

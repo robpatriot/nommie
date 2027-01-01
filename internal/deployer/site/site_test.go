@@ -92,6 +92,8 @@ func (s *served) connect(ctx context.Context, _, address string) (net.Conn, erro
 	select {
 	case s.calls <- theirs:
 		return ours, nil
+	case <-s.done:
+		return nil, errors.New("nothing listens at " + address)
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
